@@ -1,8 +1,6 @@
 <!-- Page ecrite par `python tools/droz.py accueil` et rangee toute seule (centre.yml). Ne pas modifier a la main. -->
 # DROZ LAB
-
-Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).
-
+Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 **[Telecharger le Droz Software Center](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Software-Center-Setup.exe)** (Windows) : installe et met a jour tous les plugins d'un clic.
 
 | Plugin | Version | Par | Ce que ca fait | Installer |
@@ -13,6 +11,5 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).
 | **[Droz Master](plugins/master/FICHE.md)** | 0.1.0 | YoY | Chaine de mastering a modules reordonnables | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Master-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
 
-"essai" : plugin en chantier, refait a chaque mise a jour de sa branche. Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".
-
+Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".<br>
 [Participer](docs/ATELIER.md) · [Ou en est l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier) · [Proposer une idee](https://github.com/droz-lab/plugins/issues/new?template=idee-de-plugin.yml) · [Signaler un souci](https://github.com/droz-lab/plugins/issues/new?template=souci.yml) · [Mac, Linux, zips](https://github.com/droz-lab/plugins/releases)
