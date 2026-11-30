@@ -17,6 +17,8 @@ Générateur MIDI markovien sur 8 pistes. Pas d'entrée audio. Chaque piste choi
 - Tests : `markov_moteur` (30 vérifications, C++ pur), `markov_plugin` (20, plugin entier), tests communs, pluginval niveau 5 : tout vert sous Linux le 2026-11-27.
 - Pas encore vérifié dans un vrai DAW (pas de DAW dans l'environnement de Claude). A faire par yoy : Ableton et Reaper, voir plus bas.
 
+- 2026-11-30 : `FICHE.md` écrite après coup par Fx à partir du code et de ces notes (demande de Fx avant fusion). Trois suppositions à valider par yoy, en bas de la fiche. Reste une alerte d'habillage : 5 couleurs ou polices en dur dans `Views.cpp`.
+
 ## Architecture MIDI : option B (un seul port, piste n = canal n)
 
 - Option A (8 bus de sortie MIDI VST3) : **impossible avec JUCE 9.0.6**, vérifié dans le code : `juce_audio_plugin_client_VST3.cpp`, `getBusCount` renvoie 1 au plus pour les bus d'événements en sortie (`JucePlugin_ProducesMidiOutput`). Il faudrait patcher le wrapper JUCE (code commun, figé) : abandonné.
