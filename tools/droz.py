@@ -635,11 +635,15 @@ def cmd_accueil(a) -> int:
     build, ni etat du Verdict), pour que la page ne change que quand un plugin change."""
     essais = essais_en_cours(a.essais)
     out = ["<!-- Page ecrite par `python tools/droz.py accueil` et rangee toute seule (centre.yml). Ne pas modifier a la main. -->",
-           "# DROZ LAB", "",
-           "Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).", "",
+           # Page compacte (demande de Fx, 30/11) : un seul paragraphe avant le tableau et un seul apres, les
+           # lignes separees par <br>. Les lignes vides autour du tableau restent : sans elles GitHub ne le
+           # reconnait plus.
+           "# DROZ LAB",
+           "Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>",
            f"**[Telecharger le Droz Software Center]({DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE})** (Windows) : "
            "installe et met a jour tous les plugins d'un clic.", "",
            "| Plugin | Version | Par | Ce que ca fait | Installer |", "|---|---|---|---|---|"]
+    vide = len(out)
     for dossier, m in metas().items():
         if dossier.startswith("_"):
             continue
@@ -651,11 +655,10 @@ def cmd_accueil(a) -> int:
         installer = f"[Windows]({lien_essai(e['fichier'])})" if e else "bientot"
         out.append(f"| **[{m.get('nom')}]({DEPOT}/tree/{branche}/plugins/{dossier})** | {(e or m).get('version')} essai | {_qui(m)} | "
                    f"{_quoi(m)} | {installer} |")
-    if len(out) == 9:
+    if len(out) == vide:
         out.append("| - | - | - | aucun plugin pour l'instant | - |")
     out += ["",
-            "\"essai\" : plugin en chantier, refait a chaque mise a jour de sa branche. "
-            "Windows signale un editeur inconnu : \"Informations complementaires\" puis \"Executer quand meme\".", "",
+            "Windows signale un editeur inconnu : \"Informations complementaires\" puis \"Executer quand meme\".<br>",
             f"[Participer](docs/ATELIER.md) · [Ou en est l'atelier]({DEPOT}/releases/tag/dernier) · "
             f"[Proposer une idee]({DEPOT}/issues/new?template=idee-de-plugin.yml) · [Signaler un souci]({DEPOT}/issues/new?template=souci.yml) · "
             f"[Mac, Linux, zips]({DEPOT}/releases)"]
