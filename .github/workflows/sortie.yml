@@ -156,14 +156,19 @@ jobs:
 
           # Menage : on retire de la page tout ce qui n'y a pas sa place (python tools/droz.py attendus) :
           # installeurs des plugins de main, essais des chantiers en cours, Droz Software Center, catalogue.
-          gh release download dernier --pattern essais.json --output essais.json 2> /dev/null || echo '{}' > essais.json
-          attendus=$(python3 tools/droz.py attendus --essais essais.json | tr '\n' ' ')
-          for fichier in $(gh release view dernier --json assets --jq '.assets[].name'); do
-            case " $attendus " in
-              *" $fichier "*) ;;
-              *) echo "retire de la page dernier : $fichier"; gh release delete-asset dernier "$fichier" --yes ;;
-            esac
-          done
+          # Sans la liste des essais, pas de menage : un telechargement rate ferait retirer tous les installeurs
+          # a l'essai (arrive le 30/11 a la sortie de Markov).
+          if gh release download dernier --pattern essais.json --output essais.json; then
+            attendus=$(python3 tools/droz.py attendus --essais essais.json | tr '\n' ' ')
+            for fichier in $(gh release view dernier --json assets --jq '.assets[].name'); do
+              case " $attendus " in
+                *" $fichier "*) ;;
+                *) echo "retire de la page dernier : $fichier"; gh release delete-asset dernier "$fichier" --yes ;;
+              esac
+            done
+          else
+            echo "essais.json introuvable sur la page dernier : menage de la page saute cette fois."
+          fi
 
   menage:
     name: Menage des anciennes versions
