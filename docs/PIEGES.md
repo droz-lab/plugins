@@ -15,6 +15,7 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
 
 - 2026-11-27, Fx, verifie. pluginval 1.0.4 saute le validateur VST3 de Steinberg si on ne lui donne pas son chemin (`--vst3validator`) : le journal dit "Skipping vst3 validator". Un pluginval vert ne veut donc pas dire que ce validateur est passe. Suite dans `docs/METHODE.md`, partie 6.
 - 2026-11-30, Fx, verifie. Sur Mac, `major` et `minor` existent deja (fonctions de `sys/types.h`). Un `enum` qui a ces noms compile sous Linux et Windows, puis casse sur Mac avec `reference to 'major' is ambiguous` des qu'on l'utilise sans son espace de noms. Ecrire `markov::major`, ou choisir un autre nom. Vu a la premiere sortie de Markov : le Mac n'est pas compile sur les PR, l'erreur n'apparait qu'a la publication.
+- 2026-11-30, Fx. Le Mac ne bloque plus une sortie : priorite a Windows, ou tout le collectif travaille. Un job Mac rouge (erreur de compilation, ou aucune machine Mac libre chez GitHub : la premiere sortie de Markov a attendu 15 minutes pour rien) laisse passer le Verdict, et la Release sort sans zip Mac. A regarder quand meme avant un palier 1.0.0.
 
 ## Son
 

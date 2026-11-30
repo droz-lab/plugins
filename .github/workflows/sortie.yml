@@ -6,6 +6,7 @@ name: Sortie
 #   - onglet Actions > Sortie > Run workflow, en donnant le dossier du plugin ;
 #   - pousser une etiquette <dossier>-v<version>.
 # Resultat : une Release <dossier>-v<version> (installeur Windows, zips Mac, Linux, Windows)
+# Le Mac ne bloque pas : s'il ne compile pas, la Release sort sans son zip Mac (voir compilation.yml).
 # et l'installeur Windows sur la page fixe "dernier", celle que pointe le README.
 # Le Droz Software Center (apps/centre) se publie de la meme facon : monter "version" dans apps/centre/app.json
 # et fusionner. Release centre-v<version>, et Droz-Software-Center-Setup.exe sur la page "dernier".
