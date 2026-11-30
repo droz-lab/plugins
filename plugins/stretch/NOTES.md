@@ -16,6 +16,10 @@ Pour que les tests communs passent et que le plugin soit installable a l'essai.
 - Coupe-bas et coupe-haut : entree et sortie en fondu de 5 ms au lieu d'une coupure nette a 20 Hz et 20 kHz (clic en bout de course). En position neutre le son reste intact.
 - Taille de la fenetre gardee au pixel pres dans l'etat (`uiW`, `uiH`).
 
+## Fiche (2026-11-30)
+
+`FICHE.md` ecrite apres coup par Fx a partir du code et de ces notes. Les suppositions a valider par YoY sont en bas de la fiche.
+
 ## A faire
 - Compiler et corriger.
 - Appliquer le cahier des charges ci-dessus.
