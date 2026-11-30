@@ -20,15 +20,8 @@ function(droz_add_plugin dir)
   _droz_json(fabricant "${meta}" fabricant "Droz")
   _droz_json(code_fabricant "${meta}" code_fabricant "Droz")
   _droz_json(description "${meta}" description "")
-  _droz_json(midi_sortie "${meta}" midi_sortie "false") # true : le plugin envoie du MIDI (notes, CC)
   if(cible STREQUAL "" OR nom STREQUAL "" OR code STREQUAL "")
     message(FATAL_ERROR "${dir}/plugin.json : 'cible', 'nom' et 'code' sont obligatoires")
-  endif()
-
-  if(midi_sortie STREQUAL "true" OR midi_sortie STREQUAL "ON")
-    set(midi_sortie TRUE)
-  else()
-    set(midi_sortie FALSE)
   endif()
 
   if(type STREQUAL "instrument")
@@ -49,7 +42,7 @@ function(droz_add_plugin dir)
     FORMATS ${DROZ_FORMATS}
     IS_SYNTH ${synth}
     NEEDS_MIDI_INPUT ${synth}
-    NEEDS_MIDI_OUTPUT ${midi_sortie}
+    NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES ${categories}
@@ -68,12 +61,18 @@ function(droz_add_plugin dir)
   target_link_libraries(${cible}
     PRIVATE
       droz::dsp
+      droz::ui
       juce::juce_audio_utils
       juce::juce_dsp
     PUBLIC
       juce::juce_recommended_config_flags
       juce::juce_recommended_warning_flags)
   set_target_properties(${cible} PROPERTIES FOLDER "plugins/${dossier}")
+
+  # Reglages propres au plugin (ressources, fichiers fabriques) : plugins/<dossier>/plugin.cmake, facultatif.
+  if(EXISTS "${dir}/plugin.cmake")
+    include("${dir}/plugin.cmake")
+  endif()
 
   # Outil sans DAW : memes sources que le plugin, lance en ligne de commande.
   add_executable(${cible}_outil "${CMAKE_SOURCE_DIR}/tools/outil/outil.cpp")
@@ -83,5 +82,10 @@ function(droz_add_plugin dir)
   target_include_directories(${cible}_outil PRIVATE
     $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
   set_target_properties(${cible}_outil PROPERTIES FOLDER "plugins/${dossier}")
-  add_test(NAME ${dossier}_tests COMMAND ${cible}_outil test)
+  # Palier pro (version 1.0.0 et plus, docs/METHODE.md) : toute alerte des tests communs devient un echec.
+  set(palier "")
+  if(version VERSION_GREATER_EQUAL "1.0.0")
+    set(palier "--pro")
+  endif()
+  add_test(NAME ${dossier}_tests COMMAND ${cible}_outil test ${palier})
 endfunction()
