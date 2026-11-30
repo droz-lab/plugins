@@ -75,6 +75,8 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   - Tests : tests/evolution.cpp, 664 verifications (216 scenarios transport x rythme x longueur + arret,
     determinisme, seed, modification, fondu, onglets lies, multi-solo, mute/solo, depart note).
 
+- 2026-11-30 : `FICHE.md` ecrite apres coup par Fx a partir du code et de ces notes. Suppositions a valider par Zomban en bas de la fiche. La branche a beaucoup de retard sur `main` et modifie des fichiers communs (workflows, cmake pour la sortie MIDI) : a remettre a jour avant de fusionner, conflits a prevoir dans `.github/workflows/`.
+
 ## A faire / idees
 
 - Tester dans Bitwig et Ableton le routage du CC (voir "Utilisation" ci-dessous) et noter ce qui marche.
