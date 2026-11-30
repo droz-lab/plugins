@@ -116,6 +116,10 @@ jobs:
     needs: preparer
     if: needs.preparer.outputs.liste != ''
     runs-on: ${{ matrix.os }}
+    # Le collectif travaille sous Windows : le Mac est compile quand on le demande et a chaque sortie, mais
+    # il ne bloque rien. S'il echoue (ou si aucune machine Mac n'est libre), le job reste rouge dans la liste,
+    # le Verdict passe quand meme, et la sortie part sans le zip Mac.
+    continue-on-error: ${{ matrix.nom == 'Mac' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.preparer.outputs.matrice) }}
