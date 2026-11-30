@@ -7,11 +7,11 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).
 
 | Plugin | Version | Par | Ce que ca fait | Installer |
 |---|---|---|---|---|
+| **[Droz Courbes](plugins/courbes/FICHE.md)** | 0.4.0 | Zomban | Generateur de courbes synchronisees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Courbes-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
+| **[Droz Master](plugins/master/FICHE.md)** | 0.1.0 | YoY | Chaine de mastering a modules reordonnables | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Master-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
-| **[Droz Courbes](https://github.com/droz-lab/plugins/tree/zomban/courbes-famille/plugins/courbes)** | 0.4.0 essai | Zomban | Generateur de courbes synchronisees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Courbes-Setup.exe) |
-| **[Droz Master](https://github.com/droz-lab/plugins/tree/claude/eloquent-carson-svfmmm/plugins/master)** | 0.1.0 essai | YoY | Chaine de mastering a modules reordonnables | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Master-Setup.exe) |
 
 "essai" : plugin en chantier, refait a chaque mise a jour de sa branche. Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".
 
