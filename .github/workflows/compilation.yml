@@ -42,9 +42,11 @@ on:
         required: false
         default: false
 
+# Sur une branche, un nouveau push remplace le run en cours. Pas sur main : chaque fusion garde son run,
+# sinon la fusion du README par le robot annule la compilation de la fusion d'avant.
 concurrency:
   group: compilation-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
