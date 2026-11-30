@@ -19,6 +19,8 @@ Générateur MIDI markovien sur 8 pistes. Pas d'entrée audio. Chaque piste choi
 
 - 2026-11-30 : `FICHE.md` écrite après coup par Fx à partir du code et de ces notes (demande de Fx avant fusion). Trois suppositions à valider par yoy, en bas de la fiche. Reste une alerte d'habillage : 5 couleurs ou polices en dur dans `Views.cpp`.
 
+- 2026-11-30 : premiere sortie bloquee sur Mac, `major` ambigu dans `tests/engine_tests.cpp` (nom deja pris par le systeme). Corrige par Fx en ecrivant `markov::major`. Aucun changement dans le plugin.
+
 ## Architecture MIDI : option B (un seul port, piste n = canal n)
 
 - Option A (8 bus de sortie MIDI VST3) : **impossible avec JUCE 9.0.6**, vérifié dans le code : `juce_audio_plugin_client_VST3.cpp`, `getBusCount` renvoie 1 au plus pour les bus d'événements en sortie (`JucePlugin_ProducesMidiOutput`). Il faudrait patcher le wrapper JUCE (code commun, figé) : abandonné.
