@@ -20,7 +20,7 @@ void check (bool cond, const char* name, const char* detail = "")
 void testTransitionStatistics()
 {
     // 10 000 draws per row: each transition frequency matches the matrix within 2 %.
-    for (int kind : { (int) major, (int) pentatonic, (int) chromatic })
+    for (int kind : { (int) markov::major, (int) pentatonic, (int) chromatic })
     {
         const Scale scale = makeScale (kind, 0, 0);
         TrackData data {};
@@ -181,7 +181,7 @@ void testReproducibility()
 void testChainRhythm()
 {
     // afterHit 0: never two notes in a row. afterRest 1 with prob 1: always a note after a rest.
-    const Scale scale = makeScale (major, 0, 0);
+    const Scale scale = makeScale (markov::major, 0, 0);
     TrackData data {};
     resetMatrix (data);
     for (auto& p : data.prob)
@@ -229,7 +229,7 @@ void testLearning()
            "apprentissage ordre 2");
 
     // Mapping of incoming pitches to degrees (C major): C#4 -> nearest degree.
-    const Scale cMajor = makeScale (major, 0, 0);
+    const Scale cMajor = makeScale (markov::major, 0, 0);
     check (cMajor.degreeOf (60) == 0 && cMajor.degreeOf (67) == 4 && cMajor.degreeOf (71) == 6 && cMajor.degreeOf (61) == 0,
            "note entrante vers degre de la gamme");
 
@@ -249,7 +249,7 @@ void testScales()
     const Scale c = makeScale (custom, 9, (1u << 0) | (1u << 3) | (1u << 7));
     check (c.size == 3 && c.pitchClass (1) == 0 && c.pitchClass (2) == 4, "gamme personnalisee");
     check (makeScale (custom, 0, 0).size == 1, "gamme personnalisee vide : tonique seule");
-    check (nearestPitch (makeScale (major, 0, 0), 4, 60, 48, 72) == 55 && nearestPitch (makeScale (major, 0, 0), 4, 60, 61, 62) == -1,
+    check (nearestPitch (makeScale (markov::major, 0, 0), 4, 60, 48, 72) == 55 && nearestPitch (makeScale (markov::major, 0, 0), 4, 60, 61, 62) == -1,
            "hauteur la plus proche dans la tessiture");
 }
 } // namespace
