@@ -20,6 +20,8 @@ Direction artistique « cosmique » : ciel étoilé, nébuleuse lavande (la seul
     pluginval niveau 5 vert (Linux).
   - Charge mesurée : ~10 % d'un cœur (tout allumé, stéréo), ~21 % en transitoire-tonal partout.
 
+- 2026-11-30 : `FICHE.md` écrite après coup par Fx à partir du code et de ces notes. Suppositions à valider par yoy en bas de la fiche. La branche a beaucoup de retard sur `main` : à remettre à jour avant de fusionner.
+
 ## Fonctionnement (pour s'y retrouver dans le code)
 
 - `src/dsp/` : C++ pur sans JUCE, testable seul. `Base.h` (filtres TPT, répartiteur Linkwitz-Riley compensé,
