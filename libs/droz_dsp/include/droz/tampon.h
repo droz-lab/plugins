@@ -10,7 +10,7 @@
 
 namespace droz
 {
-/** Tampon stereo de taille puissance de 2. */
+/** Tampon stereo de taille puissance de 2. Utilisable avant `alloue()` : il se lit alors a zero. */
 class TamponCirculaire
 {
 public:
@@ -34,8 +34,11 @@ public:
         w = 0;
     }
 
+    /** Sans `alloue()` : ne fait rien. */
     void ecrit (float gauche, float droite) noexcept
     {
+        if (taille == 0)
+            return;
         d[0][static_cast<std::size_t> (w)] = gauche;
         d[1][static_cast<std::size_t> (w)] = droite;
         w = (w + 1) & masque;
@@ -44,6 +47,8 @@ public:
     /** Lecture fractionnaire a une position absolue (repliee si negative). Interpolation Hermite. */
     float lit (int canal, double position) const noexcept
     {
+        if (taille == 0)
+            return 0.0f; // pas encore alloue : un plugin peut traiter un bloc avant prepareToPlay
         const auto i = static_cast<std::int64_t> (std::floor (position));
         const float f = static_cast<float> (position - static_cast<double> (i));
         const auto& c = d[canal];

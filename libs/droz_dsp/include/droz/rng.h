@@ -41,7 +41,8 @@ inline float smoothNoise (double t, std::uint32_t graine) noexcept
 }
 
 /** Forme d'onde : phase 0..1 (ramenee dans 0..1), sortie -1..1.
-    0 = sinus, 1 = triangle, 2 = carre, 3 = dent de scie. */
+    0 = sinus, 1 = triangle, 2 = carre, 3 = dent de scie.
+    A la phase 0 : le sinus part de 0, le triangle et la dent de scie de -1, le carre de +1 (comme dans IDGems). */
 inline float shapeValue (int forme, float phase) noexcept
 {
     phase -= std::floor (phase);

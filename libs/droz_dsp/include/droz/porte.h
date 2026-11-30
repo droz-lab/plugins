@@ -6,12 +6,24 @@
 #include <cmath>
 #include <cstdint>
 
+#include "rng.h"
+
 namespace droz
 {
-/** Motif actif a ce pas ? 0 = toujours, 1..3 = euclidien 3/8, 5/8, 7/16, 4 = pseudo-aleatoire fixe. */
+/** Valeur pseudo-aleatoire fixe d'un pas, dans [0, 1), pour le motif 4 de `pasActif`. Meme recette qu'IDGems.
+    Periode de 16 pas, identique des deux cotes de zero (pre-roll, decompte du DAW). */
+inline float hashDuPas (std::int64_t pas) noexcept
+{
+    const auto m = static_cast<std::uint32_t> (((pas % 16) + 16) % 16);
+    return hash01 (m * 2654435761u + 77u);
+}
+
+/** Motif actif a ce pas ? 0 = toujours, 1..3 = euclidien 3/8, 5/8, 7/16, 4 = pseudo-aleatoire fixe
+    (`hashPas` = `hashDuPas (pas)`, actif au-dessus de 0,4). */
 inline bool pasActif (int motif, std::int64_t pas, float hashPas) noexcept
 {
-    auto euclide = [] (std::int64_t i, int k, int n) { return ((i % n) * k) % n < k; };
+    // Le pas est ramene dans [0, n) : en C++ `i % n` est negatif quand `i` l'est, et le motif restait ouvert.
+    auto euclide = [] (std::int64_t i, int k, int n) { const auto m = ((i % n) + n) % n; return (m * k) % n < k; };
     switch (motif)
     {
         case 0:  return true;
@@ -22,7 +34,9 @@ inline bool pasActif (int motif, std::int64_t pas, float hashPas) noexcept
     }
 }
 
-/** Lissage de la porte : un pole en double, vers la cible 0 ou 1. */
+/** Lissage de la porte : un pole en double, vers la cible 0 ou 1.
+    Meme un-pole que `droz::Smoother` (dsp.h) et `UnPole` (filtres.h) : celui-ci est garde a part parce qu'il
+    rend directement le gain avec la profondeur. Ne pas en ajouter un quatrieme. */
 class EtatPorte
 {
 public:

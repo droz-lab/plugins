@@ -7,7 +7,9 @@
 
 namespace droz
 {
-/** Filtre a variable d'etat (TPT, Cytomic), stereo. Passe-bas, passe-bande, passe-haut, coupe-bande. */
+/** Filtre a variable d'etat (TPT, Cytomic), stereo. Passe-bas, passe-bande, passe-haut, coupe-bande.
+    Chaque appel (`passeBas`, `passeHaut`...) avance le filtre d'un echantillon : un seul appel par echantillon
+    et par canal. Pour deux sorties du meme echantillon, il faut deux filtres. */
 class FiltreSVF
 {
 public:
@@ -54,7 +56,9 @@ private:
     float lp = 0.0f, bp = 0.0f, hp = 0.0f;
 };
 
-/** Filtre un pole, stereo. Etat en double : en float il se fige loin de sa cible. */
+/** Filtre un pole, stereo. Etat en double : en float il se fige loin de sa cible.
+    Meme un-pole que `droz::Smoother` (dsp.h) et `EtatPorte` (porte.h) : celui-ci est garde a part parce qu'il
+    est stereo et se regle en Hz. Ne pas en ajouter un quatrieme. */
 class UnPole
 {
 public:
