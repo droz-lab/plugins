@@ -198,7 +198,7 @@ Rien de ceci n'a ete verifie : ce sont des pistes, pas des choix.
 - [x] Meme recette et meme graine : meme fichier (test automatique, fichiers de reference : etape 6).
 - [ ] Tests verts, oracle music21 compris.
 - [ ] Chaque regle de la base a son identifiant, sa source, son niveau et son test.
-- [ ] Le serveur MCP repond a : generer une progression, analyser une suite d'accords, expliquer une regle.
+- [x] Le serveur MCP repond a : generer une progression, analyser une suite d'accords, expliquer une regle (etape 7).
 - [ ] Verdict vert sur la PR. Relecture par un second agent avant fusion.
 
 ## Hors perimetre
@@ -210,7 +210,7 @@ embarque.
 
 ## Ordre de travail
 
-Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 6 (journal dans `../NOTES.md`).
+Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 7 (journal dans `../NOTES.md`).
 
 1. Squelette : dossiers, CMake du moteur (compile sans JUCE, teste par `ctest`), format des fichiers de la base.
 2. Hauteurs, gammes, modes, accords en degres. Oracle music21.
@@ -218,7 +218,8 @@ Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 6 (journal dans `../
 4. Fonction par style, generateur de progressions, Surprise, hasard a compteur.
 5. Conduite des voix et critique minimale.
 6. Recette, ligne de commande, export MIDI et MusicXML, fichiers de reference.
-7. Serveur MCP minimal. Skill "theorie Fx" : protocole d'ajout d'une regle et d'un profil.
+7. Serveur MCP minimal (`../outils/mcp/`). Skill "theorie Fx" : protocole d'ajout d'une regle et d'un profil
+   (`../skills/theorie-fx/SKILL.md`, proposee a Fx seul).
 8. Ecoute des dix progressions dans Live (M2 allume).
 
 ## Dependances
@@ -230,6 +231,7 @@ Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 6 (journal dans `../
 | Plus court chemin (voix) | Viterbi maison | a nous |
 | Hasard a compteur | Philox4x32-10 ecrit dans le moteur, vecteurs de reference de Random123 | BSD 3 clauses (notice) |
 | Oracle (hors compilation) | music21, fige a une version | BSD-3 |
+| Serveur MCP (hors compilation) | SDK officiel `mcp` 2.3.0, Python 3.10 au moins | MIT |
 | Tables de comptage (hors compilation) | bibliotheque standard de Python ; harte-library et jams, prevus, n'ont pas servi | - |
 
 Licences du palier : moteur et recettes en MIT, donnees en CC BY, tables tirees de sources a partage a l'identique
@@ -268,11 +270,16 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
   D23), restriction des directes aux voix extremes.
 - Tranche par Fx le 2026-12-01 : pas de contrainte "accords tous differents" (pas besoin). La progression la plus
   probable de quatre accords reste une alternance de deux, ce que disent les comptes.
-- A valider par Fx (etape 6) : `export-armature` (armature modale pour les sept modes diatoniques : re dorien sans
-  alteration ; sinon celle du majeur ou du mineur de la tonique), `recette-cycle` (une section = un cycle repete),
+- Tranche par Fx le 2026-12-01 (choix A) : `export-armature`, les modes d'eglise prennent l'armature modale (re
+  dorien sans alteration) ; les autres modes, celle du majeur ou du mineur de la tonique. Fichiers de reference
+  inchanges. Reste a valider (etape 6) : `recette-cycle` (une section = un cycle repete),
   `export-portees` (moitie grave des voix en cle de fa), `export-midi` (une piste Harmonie par defaut, velocite 80).
 - SUPPOSE (etape 6) : tempo entier, mesures 2/4, 3/4 et 4/4 seulement, un accord ou deux par mesure, un seul nombre
   de voix pour toute la recette (les voix qui entrent ou se taisent d'une section a l'autre restent a faire).
+- A valider par Fx (etape 7) : `mcp-generer` (la recette gardee a cote des fichiers), `mcp-analyser` (une suite
+  analysee sans boucle par defaut, un accord par mesure, `sons` a choisir : 3 ou 4), `mcp-expliquer`.
+- SUPPOSE (etape 7) : les fichiers du serveur MCP vont dans `~/Compost` par defaut (`COMPOST_SORTIE`) ; le serveur
+  tourne en Python avec le SDK officiel, dans un environnement a part (`outils/mcp/LISEZMOI.md`).
 - A determiner : mode de creation du profil personnalise (ecoute comparee proposee).
 - A determiner : atelier hors DAW, rendu de partition, composition en notation.
 - A lire avant de publier les routes de modulation (palier 4) : brevet US 12198663.

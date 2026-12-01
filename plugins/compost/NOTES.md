@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 6 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 7 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx"). Reste : l'ecoute dans Live |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -410,5 +410,37 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     commande.
   - A valider par Fx : `export-armature`, `recette-cycle`, `export-portees`, `export-midi` (piste unique par defaut,
     velocite 80, canal 1).
-- Suite : etape 7, serveur MCP minimal et skill "theorie Fx".
+- Decision de Fx (2026-12-01, apres l'etape 6) : `export-armature` validee, choix A. Les modes d'eglise prennent
+  l'armature modale (re dorien sans alteration). Notee dans la source de la regle ; fichiers de reference inchanges.
+- Etape 7 (2026-12-01) : serveur MCP minimal et skill "theorie Fx". Toujours sans plugin. Moteur inchange (0.6.0).
+  - Sources relues par deux agents avant d'ecrire (pages ouvertes, rien de memoire) : specification MCP sur
+    modelcontextprotocol.io (derniere revision 2026-07-28 ; transport stdio : un message JSON-RPC par ligne, stdout
+    reserve au protocole, journaux sur stderr ; erreur d'outil = resultat `isError`, pas erreur JSON-RPC), SDK Python
+    officiel (`mcp` 2.3.0 du 2026-10-02, ligne stable, MIT, Python 3.10 ; en v2 `FastMCP` devient `MCPServer`, et
+    `ToolError` porte le message jusqu'au modele ; teste ici dans un environnement jetable), doc Claude Code et
+    application de bureau (declaration d'un serveur stdio), format des skills (agentskills.io, docs Anthropic :
+    `name` en minuscules, chiffres et tirets, donc `theorie-fx` ; description de 200 caracteres au plus pour un
+    televersement sur claude.ai).
+  - Ligne de commande : `compost regle <id>` (notice, voisins si inconnue) et `compost regles [<debut>]`.
+  - `outils/mcp/` : `compost_outils.py` (les trois outils, bibliotheque standard), `serveur.py` (SDK `mcp` 2.3.0,
+    fige dans `requirements.txt`). Le serveur n'a aucune theorie : generer = ecrire une recette et appeler la ligne
+    de commande, la recette gardee a cote des fichiers ; analyser = une recette dont le cycle est impose, donc le
+    modele de style, la conduite des voix et le critique existants ; expliquer = `compost regle`. Un accord illisible
+    est nomme par son rang dans la suite (`accord 2 de la suite`).
+  - Regles `mcp-generer`, `mcp-analyser`, `mcp-expliquer` (`savoir/regles/mcp.json`, niveau I, test `outil_mcp`).
+  - Tests : `compost_mcp` (20 essais, bibliotheque standard : les cinq recettes du depot passees par l'outil
+    redonnent leurs fichiers de reference a l'octet, recette gardee qui refait le meme MIDI, refus sans fichier
+    ecrit, notices, voisins, identifiants hostiles refuses) et `compost_mcp_sdk` (un client du SDK lance le serveur
+    en stdio et appelle les trois outils ; saute, code 77, si le SDK n'est pas installe, ce qui est le cas sur les
+    machines de GitHub).
+  - Constate : en triades, `V7` dans `I IV V7 I` (do majeur, rock-pop-folk) vaut 1,86 bits (lu comme `V`) ; a quatre
+    sons, 5,43 bits. Le choix de `sons` change la mesure : l'outil le dit dans sa description.
+  - Skill "theorie Fx" : `skills/theorie-fx/SKILL.md`, protocole pour ajouter une regle et un profil (fichiers,
+    champs, niveau, test, PR). Pas imposee a Droz : aucun outil pour la proposer a Fx dans la session, envoyee en
+    fichier.
+  - Pas fait, volontairement : analyse d'une realisation ecrite a la main (le moteur a `critiquer`, la ligne de
+    commande pas encore), sortie JSON structuree, ressources et invites MCP.
+  - A valider par Fx : `mcp-generer`, `mcp-analyser` (sans boucle par defaut), `mcp-expliquer`, dossier par defaut
+    `~/Compost`.
+- Suite : etape 8, ecoute des dix progressions dans Live (M2 allume), deux par famille.
 

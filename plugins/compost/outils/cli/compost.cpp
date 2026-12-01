@@ -1,7 +1,15 @@
-// Ligne de commande de Compost (paliers/PALIER-1.md, etape 6).
+// Ligne de commande de Compost (paliers/PALIER-1.md, etapes 6 et 7).
 // Usage : compost <recette.json> [--sortie <dossier>] [--savoir <dossier>]
 // Ecrit <nom>.mid, <nom>.musicxml et <nom>.rapport.txt, ou <nom> est le nom de la recette sans extension.
 // Recette illisible ou composition impossible : message qui nomme le champ, aucun fichier ecrit, code 1.
+//
+//        compost regle <identifiant> [--savoir <dossier>]
+// Notice d'une regle de la base (ou d'un systeme, d'une famille de modes, d'une table, d'un profil) :
+// identifiant, titre, niveau, famille, source, signature, profils, test, fichier. Inconnue : les identifiants
+// voisins, code 1.
+//        compost regles [<debut>] [--savoir <dossier>]
+// Les identifiants de la base, un par ligne, dans l'ordre du manifeste ; avec <debut>, ceux qui commencent ainsi.
+// Le serveur MCP (outils/mcp/) appelle ces trois commandes.
 #include "compost/recette.h"
 #include "compost/version.h"
 
@@ -21,14 +29,103 @@ bool ecrire (const std::filesystem::path& chemin, const std::string& contenu)
     f.write (contenu.data(), static_cast<std::streamsize> (contenu.size()));
     return static_cast<bool> (f);
 }
+
+const char* nomNiveau (compost::Niveau n)
+{
+    switch (n)
+    {
+        case compost::Niveau::prouve: return "prouve (mesure ou mathematique)";
+        case compost::Niveau::convention: return "convention d'une tradition nommee";
+        case compost::Niveau::imaginaire: return "imaginaire personnel (signe, remplacable)";
+    }
+    return "?";
+}
+
+const char* nomFamille (compost::Famille f)
+{
+    switch (f)
+    {
+        case compost::Famille::perceptive: return "perceptive (active par defaut, debrayable)";
+        case compost::Famille::stylistique: return "stylistique (active dans ses profils seulement)";
+        case compost::Famille::aucune: break;
+    }
+    return "";
+}
+
+int notice (const compost::Base& base, const std::string& id)
+{
+    if (const auto* r = base.trouver (id))
+    {
+        std::cout << "identifiant : " << r->id << "\n"
+                  << "titre : " << r->titre << "\n"
+                  << "niveau : " << compost::lettre (r->niveau) << ", " << nomNiveau (r->niveau) << "\n";
+        if (r->famille != compost::Famille::aucune)
+            std::cout << "famille : " << nomFamille (r->famille) << "\n";
+        std::cout << "source : " << r->source.ref << "\n";
+        if (! r->source.url.empty())
+            std::cout << "adresse : " << r->source.url << "\n";
+        std::cout << "licence : " << r->source.licence << "\n";
+        if (! r->signe.empty())
+            std::cout << "signe : " << r->signe << "\n";
+        if (! r->profils.empty())
+        {
+            std::cout << "profils :";
+            for (const auto& p : r->profils)
+                std::cout << " " << p;
+            std::cout << "\n";
+        }
+        std::cout << "test : " << r->test << "\n"
+                  << "fichier : savoir/" << r->fichier << "\n";
+        return 0;
+    }
+    // Voisins : meme debut (jusqu'au premier tiret), ou identifiant qui contient le texte demande.
+    const auto tiret = id.find ('-');
+    const auto debut = id.substr (0, tiret == std::string::npos ? id.size() : tiret + 1);
+    std::vector<std::string> voisins;
+    for (const auto& r : base.regles)
+        if ((! id.empty() && r.id.find (id) != std::string::npos) || (! debut.empty() && r.id.rfind (debut, 0) == 0))
+            voisins.push_back (r.id);
+    std::cerr << "regle inconnue : \"" << id << "\"\n";
+    if (! voisins.empty())
+    {
+        std::cerr << "identifiants voisins :";
+        for (const auto& v : voisins)
+            std::cerr << " " << v;
+        std::cerr << "\n";
+    }
+    else
+        std::cerr << "liste complete : compost regles\n";
+    return 1;
+}
 }
 
 int main (int argc, char** argv)
 {
     std::filesystem::path recette, sortie = ".", savoir = COMPOST_SAVOIR_DEFAUT;
-    for (int i = 1; i < argc; ++i)
+    std::string commande;           // "", "regle" ou "regles"
+    std::vector<std::string> mots;  // arguments de la commande
+    int premier = 1;
+    if (argc > 1 && (std::string (argv[1]) == "regle" || std::string (argv[1]) == "regles"))
+    {
+        commande = argv[1];
+        premier = 2;
+    }
+    for (int i = premier; i < argc; ++i)
     {
         const std::string a = argv[i];
+        if (! commande.empty())
+        {
+            if (a == "--savoir" && i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1][0] != 0)
+                savoir = argv[++i];
+            else if (mots.empty() && ! a.empty() && a[0] != '-')
+                mots.push_back (a);
+            else
+            {
+                std::cerr << "argument inconnu : " << a << "\n";
+                return 2;
+            }
+            continue;
+        }
         if ((a == "--sortie" || a == "--savoir") && i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1][0] != 0)
             (a == "--sortie" ? sortie : savoir) = argv[++i];
         else if (a == "--version")
@@ -45,9 +142,16 @@ int main (int argc, char** argv)
             break;
         }
     }
-    if (recette.empty())
+    if (commande == "regle" && mots.empty())
     {
-        std::cerr << "usage : compost <recette.json> [--sortie <dossier>] [--savoir <dossier>]\n";
+        std::cerr << "usage : compost regle <identifiant> [--savoir <dossier>]\n";
+        return 2;
+    }
+    if (commande.empty() && recette.empty())
+    {
+        std::cerr << "usage : compost <recette.json> [--sortie <dossier>] [--savoir <dossier>]\n"
+                     "        compost regle <identifiant> [--savoir <dossier>]\n"
+                     "        compost regles [<debut>] [--savoir <dossier>]\n";
         return 2;
     }
 
@@ -58,6 +162,15 @@ int main (int argc, char** argv)
         for (const auto& e : base.erreurs)
             std::cerr << "  " << e << "\n";
         return 1;
+    }
+    if (commande == "regle")
+        return notice (base, mots[0]);
+    if (commande == "regles")
+    {
+        for (const auto& r : base.regles)
+            if (mots.empty() || r.id.rfind (mots[0], 0) == 0)
+                std::cout << r.id << "\n";
+        return 0;
     }
     std::ifstream f (recette, std::ios::binary);
     if (! f)

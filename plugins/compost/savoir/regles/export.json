@@ -73,7 +73,7 @@
       "titre": "Armature de la partition : un mode qui est une rotation de la gamme majeure (les sept modes diatoniques) prend l'armature de cette gamme, sans alteration (re dorien : aucune). Tout autre mode prend l'armature du majeur ou du mineur de sa tonique selon sa tierce (la mineur harmonique et la fx-mineur-plus : aucune, sol# dessine), le reste en alterations. Au-dela de sept dieses ou bemols (sol# majeur), la recette est refusee et la tonique enharmonique proposee (lab)",
       "niveau": "I",
       "source": {
-        "ref": "proposition de conception (Claude), a valider par Fx : l'armature modale et l'armature du majeur ou du mineur de la tonique se rencontrent toutes deux",
+        "ref": "proposition de conception (Claude) ; l'armature modale et l'armature du majeur ou du mineur de la tonique se rencontrent toutes deux. Valide par Fx le 2026-12-01 : armature modale pour les modes d'eglise (re dorien sans alteration), choix A",
         "licence": "a nous"
       },
       "signe": "claude",

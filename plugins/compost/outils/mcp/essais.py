@@ -1,0 +1,162 @@
+"""Essais des outils du serveur MCP (compost_outils.py), bibliotheque standard seulement.
+
+Usage : python essais.py <chemin de la ligne de commande compost>
+Lance par ctest (test compost_mcp). Les recettes et fichiers de reference du depot servent d'attendus : un outil
+qui passe par une recette doit redonner, a l'octet, ce que la ligne de commande donne (export-deterministe).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+COMPOST = ICI.parents[1]  # plugins/compost
+sys.path.insert(0, str(ICI))
+import compost_outils as outils  # noqa: E402
+
+
+class Regles(unittest.TestCase):
+    def test_notice(self):
+        t = outils.expliquer_regle("export-armature")
+        for attendu in ("identifiant : export-armature", "niveau : I", "source : ", "licence : ", "signe : ",
+                        "test : export_musicxml", "fichier : savoir/regles/export.json"):
+            self.assertIn(attendu, t)
+
+    def test_notice_perceptive(self):
+        t = outils.expliquer_regle("voix-paralleles")
+        self.assertIn("famille : perceptive", t)
+        self.assertIn("adresse : https://", t)
+
+    def test_notice_profil(self):
+        self.assertIn("niveau : P", outils.expliquer_regle("rock-pop-folk"))
+
+    def test_regles_du_serveur(self):
+        for r in ("mcp-generer", "mcp-analyser", "mcp-expliquer"):
+            self.assertIn("test : outil_mcp", outils.expliquer_regle(r))
+
+    def test_liste(self):
+        liste = outils.expliquer_regle("").split()
+        self.assertIn("surprise-inclinaison", liste)
+        self.assertIn("mcp-analyser", liste)
+        self.assertEqual(len(liste), len(set(liste)))
+
+    def test_inconnue(self):
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.expliquer_regle("export")
+        self.assertIn("identifiants voisins", str(e.exception))
+        self.assertIn("export-armature", str(e.exception))
+
+    def test_identifiant_refuse(self):
+        for mauvais in ("--sortie", "Voix", "a b", "voix/../x", "x" * 81):
+            with self.assertRaises(outils.ErreurCompost):
+                outils.expliquer_regle(mauvais)
+
+
+class Generer(unittest.TestCase):
+    def setUp(self):
+        self.dossier = tempfile.TemporaryDirectory(prefix="compost-essai-")
+        self.d = Path(self.dossier.name)
+
+    def tearDown(self):
+        self.dossier.cleanup()
+
+    def test_recettes_du_depot(self):
+        """Chaque recette du depot, passee par l'outil, redonne ses fichiers de reference a l'octet."""
+        for chemin in sorted((COMPOST / "recettes").glob("*.json")):
+            recette = json.loads(chemin.read_text(encoding="utf-8"))
+            rapport = outils.generer_progression(recette=recette, dossier=str(self.d), nom=chemin.stem)
+            self.assertIn("Fichiers ecrits", rapport)
+            for ext in (".mid", ".musicxml", ".rapport.txt"):
+                reference = (COMPOST / "recettes" / "reference" / (chemin.stem + ext)).read_bytes()
+                self.assertEqual((self.d / (chemin.stem + ext)).read_bytes(), reference, chemin.stem + ext)
+            self.assertEqual(json.loads((self.d / (chemin.stem + ".json")).read_text(encoding="utf-8")), recette)
+
+    def test_reglages_simples_et_recette_gardee(self):
+        a = outils.generer_progression("la", "fx-mineur-plus", "electro", graine=7, dossier=str(self.d), nom="a")
+        outils.generer_progression("la", "fx-mineur-plus", "electro", graine=7, dossier=str(self.d), nom="b")
+        self.assertEqual((self.d / "a.mid").read_bytes(), (self.d / "b.mid").read_bytes())
+        self.assertIn("la fx-mineur-plus, style electro", a)
+        # La recette gardee refait le meme fichier.
+        gardee = json.loads((self.d / "a.json").read_text(encoding="utf-8"))
+        outils.generer_progression(recette=gardee, dossier=str(self.d), nom="c")
+        self.assertEqual((self.d / "a.mid").read_bytes(), (self.d / "c.mid").read_bytes())
+
+    def test_nom_par_defaut(self):
+        outils.generer_progression("fa#", "dorien", "rock-pop-folk", graine=3, dossier=str(self.d))
+        self.assertTrue((self.d / "fad-dorien-rock-pop-folk-g3.mid").is_file())
+
+    def test_progression_imposee(self):
+        r = outils.generer_progression("do", "ionien", "rock-pop-folk", progression=["I", "?", "V", "?"],
+                                       mesures=8, dossier=str(self.d), nom="p")
+        self.assertIn("cycle de 4 accords joue 2 fois", r)
+
+    def test_refus_sans_fichier(self):
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.generer_progression("la", "inconnu", "electro", dossier=str(self.d), nom="x")
+        self.assertIn("mode", str(e.exception))
+        self.assertNotIn("compost-", str(e.exception))  # pas de chemin provisoire dans le message
+        self.assertEqual(list(self.d.iterdir()), [])
+
+    def test_reglages_manquants(self):
+        with self.assertRaises(outils.ErreurCompost):
+            outils.generer_progression("la", "", "electro", dossier=str(self.d))
+
+
+class Analyser(unittest.TestCase):
+    def test_suite(self):
+        r = outils.analyser_suite(["I", "IV", "V7", "I"], "do", "ionien", "rock-pop-folk", sons=4)
+        self.assertIn("cycle de 4 accords joue 1 fois", r)
+        self.assertIn("V7           5.43 bits", r)  # mesure du modele de style, vocabulaire a quatre sons
+        self.assertIn("cout : 0 erreur(s)", r)
+
+    def test_texte_et_triades(self):
+        r = outils.analyser_suite("I IV V7 I", "do", "ionien", "rock-pop-folk")
+        self.assertIn("V7           1.86 bits", r)  # en triades, V7 compte comme V
+
+    def test_critique(self):
+        """Les verdicts du critique arrivent dans l'analyse : la suite de la recette perso du depot, a trois voix,
+        en boucle, garde des avertissements de note commune (recettes/reference/perso.rapport.txt)."""
+        r = outils.analyser_suite(["i", "ii°", "VI"], "mi", "eolien", "perso", voix=3, boucle=True)
+        self.assertIn("Verdicts du critique", r)
+        self.assertIn("avertissement voix-note-commune", r)
+
+    def test_accord_illisible(self):
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.analyser_suite(["i", "X9", "V"], "la", "eolien", "rock-pop-folk")
+        self.assertIn("accord 2 de la suite", str(e.exception))
+        self.assertNotIn("sections[0]", str(e.exception))
+
+    def test_suite_vide(self):
+        for vide in ([], "", ["i", ""]):
+            with self.assertRaises(outils.ErreurCompost):
+                outils.analyser_suite(vide, "la", "eolien", "rock-pop-folk")
+
+    def test_dossier(self):
+        with tempfile.TemporaryDirectory(prefix="compost-essai-") as d:
+            outils.analyser_suite(["i", "iv", "v", "i"], "la", "eolien", "rock-pop-folk", dossier=d)
+            self.assertTrue((Path(d) / "analyse.mid").is_file())
+            self.assertTrue((Path(d) / "analyse.json").is_file())
+
+
+class Cli(unittest.TestCase):
+    def test_introuvable(self):
+        ancien = os.environ["COMPOST_CLI"]
+        os.environ["COMPOST_CLI"] = str(ICI / "nulle-part")
+        try:
+            with self.assertRaises(outils.ErreurCompost):
+                outils.expliquer_regle("export-midi")
+        finally:
+            os.environ["COMPOST_CLI"] = ancien
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("usage : python essais.py <chemin de la ligne de commande compost>")
+        sys.exit(2)
+    os.environ["COMPOST_CLI"] = sys.argv.pop(1)
+    unittest.main(verbosity=1)
