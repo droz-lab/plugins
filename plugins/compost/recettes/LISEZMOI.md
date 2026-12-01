@@ -13,6 +13,12 @@ Une recette par famille de style (palier 1, etape 6). Format : `../savoir/FORMAT
 Les profils classique, jazz, electro et perso n'ont pas encore de table : leurs accords sont tires a egalite parmi
 ceux du mode, et le rapport le dit.
 
+## Ecoute du palier 1
+
+`ecoute/` : une seconde recette par famille (etape 8), et ce qu'elles donnent dans `ecoute/reference/` (pas compare
+par les tests). Pour tout poser dans Live, Set ouvert et script de controle AbletonLiveMCP actif :
+`python outils/live/preparer_ecoute.py recettes/reference/electro.mid recettes/ecoute/reference/electro-2.mid ...`
+
 ## Ecouter et lire
 
 `reference/` garde ce que le moteur en tire : `<nom>.mid`, `<nom>.musicxml` et `<nom>.rapport.txt`. Les tests les

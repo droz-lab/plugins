@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 7 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx"). Reste : l'ecoute dans Live |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -450,5 +450,15 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     accentue ne fuit plus dans les messages) ; chemins de la skill tous depuis la racine.
   - A valider par Fx : `mcp-generer`, `mcp-analyser` (sans boucle par defaut), `mcp-expliquer`, dossier par defaut
     `~/Compost`.
-- Suite : etape 8, ecoute des dix progressions dans Live (M2 allume), deux par famille.
+- Etape 8 (2026-12-01) : ecoute dans Live 12 sur M2. Dix progressions, deux par famille : les cinq recettes de
+  reference et cinq de plus (`recettes/ecoute/`, fichiers dans `recettes/ecoute/reference/`), posees par
+  `outils/live/preparer_ecoute.py` (une piste "Compost ecoute", Grand Piano, une scene par progression avec son tempo et
+  sa mesure ; chaque geste dans un appel a part au script de controle AbletonLiveMCP). Clips relus dans Live : notes,
+  longueurs, tempos et mesures conformes aux fichiers.
+  - Verdict de Fx : les progressions tiennent la route. Pas forcement les plus evidentes pour chaque style, ce qui
+    n'etait pas le but ; tout est consonant, on repere des conduites de voix et des cadences qui collent. Feu vert
+    pour le plugin (palier 2).
+  - A garder en tete : seul `rock-pop-folk` tire dans des tables mesurees ; classique, jazz, electro et perso tirent a
+    egalite parmi les accords du mode. Le style ne pesera qu'avec des tables pour ces familles.
+- Palier 1 clos le 2026-12-01. Suite : cadrage du palier 2 (premier plugin 0.1).
 
