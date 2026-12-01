@@ -1,0 +1,14 @@
+{
+  "recette": 1,
+  "titre": "Boucle mixolydienne en sol",
+  "tonique": "sol",
+  "mode": "mixolydien",
+  "style": "jazz-funk-hiphop",
+  "tempo": 96,
+  "graine": 11,
+  "harmonie": { "sons": 4, "accords_par_mesure": 2 },
+  "sections": [
+    { "nom": "A", "mesures": 4, "progression": "auto", "accords": 4, "surprise": 0.5 }
+  ],
+  "voix": { "nombre": 4, "texture": "independantes" }
+}

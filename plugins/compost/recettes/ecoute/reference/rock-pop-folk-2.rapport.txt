@@ -1,0 +1,30 @@
+Compost, moteur 0.6.0, format de base 1
+Recette : Boucle rock en mi mixolydien ; mi mixolydien, style rock-pop-folk, tempo 120, mesure 4/4, graine 3
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            1.24 bits  entropie  1.06  candidats  6  contexte  2
+  VII          0.64 bits  entropie  1.55  candidats  6  contexte  2
+  I            1.24 bits  entropie  1.06  candidats  6  contexte  2
+  VII          0.64 bits  entropie  1.55  candidats  6  contexte  2
+  total 3.76 bits
+
+Voix : 4, ecriture ecriture-libre, texture fusion
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 56 pas
+    1  I          mi3 sol#3 mi4 si4
+    2  VII        re3 la3 fa#4 la4
+    3  I          mi3 sol#3 mi4 si4
+    4  VII        re3 la3 fa#4 la4
+    5  I          mi3 sol#3 mi4 si4
+    6  VII        re3 la3 fa#4 la4
+    7  I          mi3 sol#3 mi4 si4
+    8  VII        re3 la3 fa#4 la4
+
+Verdicts du critique :
+  accord 1, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 2, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 3, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 4, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 5, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 6, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 7, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 8, voix 1 et 4 : licence voix-paralleles : quintes paralleles

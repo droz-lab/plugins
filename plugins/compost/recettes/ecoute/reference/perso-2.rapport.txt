@@ -1,0 +1,21 @@
+Compost, moteur 0.6.0, format de base 1
+Recette : Essai perso en la fx-mineur-plus ; la fx-mineur-plus, style perso, tempo 100, mesure 4/4, graine 12
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            4.32 bits  entropie  4.32  candidats 20  contexte -1  impose  egalite
+  VII7         4.32 bits  entropie  4.32  candidats 20  contexte -1  egalite
+  V            4.32 bits  entropie  4.32  candidats 20  contexte -1  egalite
+  V7           4.32 bits  entropie  4.32  candidats 20  contexte -1  impose  egalite
+  total 17.29 bits
+  remarque : le profil "perso" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 56 pas
+    1  i          la3 do4 mi4 la4
+    2  VII7       sol3 re4 fa4 si4
+    3  V          mi3 mi4 sol#4 si4
+    4  V7         mi3 re4 sol#4 si4
+    5  i          la3 do4 mi4 do5
+    6  VII7       sol3 si3 fa4 re5
+    7  V          mi3 si3 mi4 sol#4
+    8  V7         mi3 si3 re4 sol#4

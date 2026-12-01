@@ -1,0 +1,14 @@
+{
+  "recette": 1,
+  "titre": "Essai perso en la fx-mineur-plus",
+  "tonique": "la",
+  "mode": "fx-mineur-plus",
+  "style": "perso",
+  "tempo": 100,
+  "graine": 12,
+  "harmonie": { "sons": 4 },
+  "sections": [
+    { "nom": "A", "mesures": 8, "progression": ["i", "?", "?", "V7"], "surprise": 0.5 }
+  ],
+  "voix": { "nombre": 4, "texture": "independantes" }
+}

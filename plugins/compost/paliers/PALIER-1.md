@@ -194,12 +194,12 @@ Rien de ceci n'a ete verifie : ce sont des pistes, pas des choix.
 
 ## C'est fait quand
 
-- [ ] Dix progressions ecoutees dans Live par Fx, verdict note.
+- [x] Dix progressions ecoutees dans Live par Fx, verdict note (etape 8, 2026-12-01 : `../NOTES.md`).
 - [x] Meme recette et meme graine : meme fichier (test automatique, fichiers de reference : etape 6).
-- [ ] Tests verts, oracle music21 compris.
-- [ ] Chaque regle de la base a son identifiant, sa source, son niveau et son test.
+- [x] Tests verts, oracle music21 compris.
+- [x] Chaque regle de la base a son identifiant, sa source, son niveau et son test (verifie par le test `compost_moteur`).
 - [x] Le serveur MCP repond a : generer une progression, analyser une suite d'accords, expliquer une regle (etape 7).
-- [ ] Verdict vert sur la PR. Relecture par un second agent avant fusion.
+- [x] Verdict vert sur la PR. Relecture par un second agent avant fusion (etapes 1 a 7).
 
 ## Hors perimetre
 
@@ -210,7 +210,7 @@ embarque.
 
 ## Ordre de travail
 
-Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 7 (journal dans `../NOTES.md`).
+Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 8, palier clos le 2026-12-01 (journal dans `../NOTES.md`).
 
 1. Squelette : dossiers, CMake du moteur (compile sans JUCE, teste par `ctest`), format des fichiers de la base.
 2. Hauteurs, gammes, modes, accords en degres. Oracle music21.
@@ -220,7 +220,7 @@ Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 7 (journal dans `../
 6. Recette, ligne de commande, export MIDI et MusicXML, fichiers de reference.
 7. Serveur MCP minimal (`../outils/mcp/`). Skill "theorie Fx" : protocole d'ajout d'une regle et d'un profil
    (`../skills/theorie-fx/SKILL.md`, proposee a Fx seul).
-8. Ecoute des dix progressions dans Live (M2 allume).
+8. Ecoute des dix progressions dans Live (M2 allume). Recettes : `../recettes/` et `../recettes/ecoute/`.
 
 ## Dependances
 

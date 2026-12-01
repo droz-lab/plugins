@@ -1,0 +1,30 @@
+Compost, moteur 0.6.0, format de base 1
+Recette : Nappe en re phrygien ; re phrygien, style electro, tempo 140, mesure 4/4, graine 5
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            2.58 bits  entropie  2.58  candidats  6  contexte -1  egalite
+  III          2.58 bits  entropie  2.58  candidats  6  contexte -1  egalite
+  II           2.58 bits  entropie  2.58  candidats  6  contexte -1  egalite
+  iv           2.58 bits  entropie  2.58  candidats  6  contexte -1  egalite
+  total 10.34 bits
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 3, ecriture ecriture-libre, texture fusion
+  remarque : voix : 3 (auto) : texture fusion, une voix par son de l'accord le plus riche
+  cout : 0 erreur(s), 6 avertissement(s), deplacement 72 pas
+    1  i          re3 la4 fa5
+    2  III        fa3 la4 do5
+    3  II         mib3 sib4 sol5
+    4  iv         sol3 sib4 re5
+    5  i          re3 la4 fa5
+    6  III        fa3 la4 do5
+    7  II         mib3 sib4 sol5
+    8  iv         sol3 sib4 re5
+
+Verdicts du critique :
+  accord 1, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 2, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 4, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 5, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 6, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 8, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
