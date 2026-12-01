@@ -34,7 +34,7 @@ Niveaux : P = prouve (mesure ou mathematique), C = convention d'une tradition no
 | 2 | Gammes et modes | masque de bits, modes par rotation, brillance et symetries calculees ; les modes a transpositions limitees en sortent sans cas particulier | Ian Ring, etude des gammes | P (mathematique) |
 | 3 | Accords | symbole relatif au degre (chiffrage romain), noms de notes produits a l'affichage seulement | format RomanText ; pratique de Hookpad | C |
 | 4 | Fonction | un objet interchangeable par style : etiquettes par contenu en degres + table de transition | Open Music Theory (Quinn) ; Tymoczko 2003 ; de Clercq et Temperley 2011 | C + donnees |
-| 5 | Tables de transition | recalculees par nous sur Rock Corpus (CC BY 4.0) et McGill Billboard (CC0), en degres | les deux corpus | P (comptage) |
+| 5 | Tables de transition | recalculees par nous sur McGill Billboard (CC0) et Rock Corpus (licence a relire), en degres | les deux corpus | P (comptage) |
 | 6 | Elaboration | sous-ensemble des regles de Rohrmeier : dominantes secondaires, substitution tritonique, emprunts ; en generation seulement | Rohrmeier 2020 | C (theorie explicite) |
 | 7 | Progressions et Surprise | tirage dans la table du style ; le reglage Surprise choisit la bande de contenu d'information ; contraintes dures d'abord | Cheung et al. 2019 ; Gold et al. 2019 | P pour la mesure, preuves mitigees pour l'effet |
 | 8 | Conduite des voix | plus court chemin dans un graphe en couches (un accord = une couche de voicings candidats) | Tymoczko 2008 ; Pachet et Roy 2001 | P (algorithme), couts = voir plus bas |
@@ -208,4 +208,16 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
 
 ## Seconde passe de recherche
 
-A completer : resultats des cinq dossiers de la seconde passe (systemes theoriques, constantes, points non verifies).
+Faite le 2026-12-01 : `../recherche/LISEZMOI.md` (synthese) et cinq dossiers. Ce qu'elle impose a ce palier :
+
+- Structures a prevoir sans les remplir : gamme ordonnee (montante et descendante), periode en parametre, poids des
+  degres facultatifs et separes melodie / harmonie, fondamentale facultative, plusieurs etiquettes de fonction
+  possibles par accord, champ "licence des donnees" a cote de la source et du niveau.
+- Regles d'ecriture : l'interrupteur principal est le but de texture (voix independantes ou fusion). Trois groupes
+  de regles d'apres Huron 2001, listes dans la synthese.
+- Gammes en plus : l'union pentatonique du rock (1, 2, b3, 3, 4, 5, 6, b7), mesuree dans Rock Corpus.
+- Brillance des modes : ordre mathematique. Les jugements de gaite de Temperley et Tan (17 auditeurs) se rangent a
+  part, niveau P, et ne suivent pas le meme ordre pour le lydien.
+- Constantes : celles de la synthese, avec leur source. Rien de ce qui reste "STILL NOT VERIFIED" ne devient regle.
+- Avant l'etape 3 : relire la licence de Rock Corpus (deux lectures contradictoires). Billboard (CC0) est sur.
+- L'oracle music21 sert aux hauteurs et aux detections de paralleles ; il n'explique rien.
