@@ -1,0 +1,230 @@
+// Tests du plugin entier, lances par ctest (compost_routage) : ce que l'essai dans Live suppose deja acquis.
+#include "PluginProcessor.h"
+
+#include <cstdio>
+#include <memory>
+#include <vector>
+
+namespace
+{
+int echecs = 0;
+
+void verifier (bool condition, const char* nom, const juce::String& detail = {})
+{
+    std::printf ("  %s  %s %s\n", condition ? "OK   " : "ECHEC", nom, detail.toRawUTF8());
+    if (! condition)
+        ++echecs;
+}
+
+struct Tete final : juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setBpm (bpm);
+        info.setTimeSignature (TimeSignature { 4, 4 });
+        info.setPpqPosition (ppq);
+        info.setIsPlaying (lecture);
+        return info;
+    }
+    double bpm = 140.0, ppq = 0.0;
+    bool lecture = true;
+};
+
+struct Evenement
+{
+    juce::int64 echantillon;
+    int canal, hauteur;
+    bool on;
+    bool operator== (const Evenement& o) const
+    {
+        return echantillon == o.echantillon && canal == o.canal && hauteur == o.hauteur && on == o.on;
+    }
+};
+
+/** Fait tourner le plugin comme un hote et ramasse le MIDI qu'il produit. */
+struct Banc
+{
+    explicit Banc (int bloc = 512, double sr = 48000.0) : tailleBloc (bloc), frequence (sr)
+    {
+        plugin = std::make_unique<PluginProcessor>();
+        plugin->setPlayHead (&tete);
+        plugin->setRateAndBufferSizeDetails (sr, bloc);
+        plugin->prepareToPlay (sr, bloc);
+    }
+
+    void regler (const char* id, float valeur)
+    {
+        auto* p = plugin->apvts.getParameter (id);
+        p->setValueNotifyingHost (p->convertTo0to1 (valeur));
+    }
+
+    void bloc()
+    {
+        juce::AudioBuffer<float> audio (2, tailleBloc);
+        juce::MidiBuffer midi;
+        tete.ppq = static_cast<double> (position) / frequence * tete.bpm / 60.0 + decalagePpq;
+        plugin->processBlock (audio, midi);
+        for (const auto meta : midi)
+        {
+            const auto m = meta.getMessage();
+            if (m.isNoteOn() || m.isNoteOff())
+                evenements.push_back ({ total + meta.samplePosition, m.getChannel(), m.getNoteNumber(), m.isNoteOn() });
+        }
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < tailleBloc; ++i)
+                crete = std::max (crete, std::abs (audio.getSample (c, i)));
+        if (tete.lecture)
+            position += tailleBloc;
+        total += tailleBloc;
+    }
+
+    void secondes (double s)
+    {
+        const auto fin = total + static_cast<juce::int64> (s * frequence);
+        while (total < fin)
+            bloc();
+    }
+
+    int tenues() const
+    {
+        std::vector<Evenement> ouvertes;
+        for (const auto& e : evenements)
+        {
+            if (e.on)
+                ouvertes.push_back (e);
+            else
+                for (size_t i = 0; i < ouvertes.size(); ++i)
+                    if (ouvertes[i].canal == e.canal && ouvertes[i].hauteur == e.hauteur)
+                    {
+                        ouvertes.erase (ouvertes.begin() + static_cast<std::ptrdiff_t> (i));
+                        break;
+                    }
+        }
+        return static_cast<int> (ouvertes.size());
+    }
+
+    std::unique_ptr<PluginProcessor> plugin;
+    Tete tete;
+    int tailleBloc;
+    double frequence;
+    double decalagePpq = 0.0;
+    juce::int64 position = 0, total = 0;
+    std::vector<Evenement> evenements;
+    float crete = 0.0f;
+};
+} // namespace
+
+int main()
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    std::printf ("Compost : tests de routage\n");
+
+    {
+        Banc b;
+        b.regler ("sortie", 1.0f);
+        b.secondes (8.0);
+        int ons = 0;
+        bool canaux[5] = {};
+        for (const auto& e : b.evenements)
+            if (e.on)
+            {
+                ++ons;
+                if (e.canal >= 1 && e.canal <= 4)
+                    canaux[e.canal] = true;
+            }
+        verifier (ons > 150, "tous les roles : des notes sortent", juce::String (ons) + " note-on en 8 s");
+        verifier (canaux[1] && canaux[2] && canaux[3] && canaux[4], "tous les roles : canaux 1 a 4 utilises");
+        verifier (b.crete < 1.0e-9f, "temoin a zero : sortie audio muette");
+
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (b.tenues() == 0, "arret : chaque note-on a recu son note-off");
+        const auto avant = b.evenements.size();
+        b.secondes (1.0);
+        verifier (b.evenements.size() == avant, "arret : plus rien ne sort");
+    }
+
+    {
+        Banc petit (32), grand (512), irregulier (441);
+        for (auto* b : { &petit, &grand, &irregulier })
+        {
+            b->regler ("sortie", 1.0f);
+            b->secondes (6.0);
+        }
+        const auto debut = [] (const Banc& b, juce::int64 limite)
+        {
+            std::vector<Evenement> v;
+            for (const auto& e : b.evenements)
+                if (e.echantillon < limite)
+                    v.push_back (e);
+            std::stable_sort (v.begin(), v.end(), [] (const Evenement& x, const Evenement& y)
+            {
+                if (x.echantillon != y.echantillon) return x.echantillon < y.echantillon;
+                if (x.canal != y.canal) return x.canal < y.canal;
+                if (x.hauteur != y.hauteur) return x.hauteur < y.hauteur;
+                return x.on < y.on;
+            });
+            return v;
+        };
+        const juce::int64 limite = 5 * 48000;
+        verifier (debut (petit, limite) == debut (grand, limite), "memes notes aux memes echantillons : blocs de 32 et de 512");
+        verifier (debut (irregulier, limite) == debut (grand, limite), "memes notes aux memes echantillons : blocs de 441 et de 512");
+    }
+
+    {
+        Banc b;
+        b.regler ("role", 1.0f); // accords : notes longues, en cours au moment du saut
+        b.secondes (1.0);
+        const int tenuesAvant = b.tenues();
+        b.decalagePpq = -2.0; // la position recule de deux noires, comme a un point de boucle
+        b.bloc();
+        bool offAuDebut = false;
+        for (const auto& e : b.evenements)
+            if (! e.on && e.echantillon == b.total - b.tailleBloc)
+                offAuDebut = true;
+        verifier (tenuesAvant == 3 && offAuDebut, "saut : les notes tenues sont coupees au debut du bloc");
+        b.secondes (4.0);
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (b.tenues() == 0, "saut puis arret : aucune note pendue");
+    }
+
+    {
+        Banc chef, pupitre;
+        chef.regler ("mode", 0.0f);
+        chef.regler ("tonique", 0.0f); // do
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("tonique", 9.0f); // la, ignoree tant qu'un chef est la
+        chef.secondes (0.5);
+        pupitre.secondes (0.5);
+        bool enDo = ! pupitre.evenements.empty();
+        for (const auto& e : pupitre.evenements)
+            if (e.on && e.echantillon < 20000 && e.hauteur != 24)
+                enDo = false;
+        verifier (enDo && pupitre.plugin->vuChefPresent.load(), "chef et pupitre : le pupitre joue la tonique du chef");
+        verifier (partage().instances.load() == 2 && partage().chefs.load() == 1, "registre : 2 instances, 1 chef");
+
+        chef.plugin.reset();
+        pupitre.evenements.clear();
+        const auto depuis = pupitre.total;
+        pupitre.secondes (4.0);
+        bool enLa = false;
+        for (const auto& e : pupitre.evenements)
+            if (e.on && e.echantillon > depuis + 24000 && e.hauteur == 33)
+                enLa = true;
+        verifier (enLa && ! pupitre.plugin->vuChefPresent.load(), "chef retire : le pupitre reprend sa tonique");
+        verifier (partage().chefs.load() == 0, "registre : plus de chef");
+    }
+
+    {
+        Banc b;
+        b.regler ("temoin", 100.0f);
+        b.regler ("sortie", 1.0f);
+        b.secondes (4.0);
+        verifier (b.crete > 0.05f && b.crete <= 1.0f, "temoin : audible et borne", juce::String (b.crete, 3));
+    }
+
+    std::printf ("%d echec(s)\n", echecs);
+    return echecs == 0 ? 0 : 1;
+}
