@@ -1,7 +1,8 @@
-# Essai de Compost 0.0.1 dans Ableton Live
+# Essai de Compost dans Ableton Live
 
 But : savoir si la forme "un chef et des pupitres" tient dans Live, avant d'ecrire le moteur. Un quart d'heure.
 Noter chaque reponse a cote de sa question, meme "ca ne marche pas" : c'est le resultat attendu de l'essai.
+Premier passage fait le 2026-12-01 (Live 12.4.16) : resultats dans `NOTES.md`.
 
 Installer : Droz Software Center > Compost > Installer. Puis Live > Preferences > Plug-ins > Rescanner.
 
@@ -16,8 +17,8 @@ Installer : Droz Software Center > Compost > Installer. Puis Live > Preferences 
 
 ## 2. La sortie MIDI vers une autre piste
 
-1. Piste MIDI B avec un synthe. "MIDI From" = piste A ; dans la seconde liste, chercher "Compost" (et non "Post FX").
-   Monitor = In.
+1. Piste MIDI B avec un synthe. "MIDI From" = piste A. Dans la seconde liste, choisir "Compost" : Live propose
+   "Post FX" par defaut, et avec ce choix rien n'arrive. Monitor = In, ou piste armee.
    - [ ] Compost apparait-il dans la seconde liste ?
    - [ ] Le synthe de B joue-t-il la basse ?
 2. Sur A, passer Sortie a "Tous les roles".
