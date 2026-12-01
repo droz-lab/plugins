@@ -39,7 +39,7 @@ Niveaux : P = prouve (mesure ou mathematique), C = convention d'une tradition no
 | 7 | Progressions et Surprise | tirage dans la table du style ; le reglage Surprise choisit la bande de contenu d'information ; contraintes dures d'abord | Cheung et al. 2019 ; Gold et al. 2019 | P pour la mesure, preuves mitigees pour l'effet |
 | 8 | Conduite des voix | plus court chemin dans un graphe en couches (un accord = une couche de voicings candidats) | Tymoczko 2008 ; Pachet et Roy 2001 | P (algorithme), couts = voir plus bas |
 | 9 | Critique minimale | verdicts finis : identifiant de regle, endroit, voix, gravite, reference | regles SATB d'Open Music Theory ; Huron 2001 | selon la regle |
-| 10 | Recette et hasard | fichier texte ; hasard a compteur : tirage = fonction de (graine, role, section, mesure, pas, usage) | principe du plan d'architecture | P (propriete testee) |
+| 10 | Recette et hasard | fichier texte ; hasard a compteur (Philox4x32-10) : tirage = fonction de (graine, role, section, mesure, pas, usage) | principe du plan d'architecture ; Salmon et al. 2011 | P (vecteurs de reference) |
 | 11 | Export | MIDI (un fichier par role, ou multipiste) et MusicXML (partition, notes orthographiees d'apres la tonalite) | Standard MIDI File ; MusicXML | - |
 
 ### Deux familles de regles d'ecriture
@@ -208,7 +208,7 @@ embarque.
 
 ## Ordre de travail
 
-Une PR par etape, chacune avec ses tests. Fait : etapes 1, 2 et 3 (journal dans `../NOTES.md`).
+Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 4 (journal dans `../NOTES.md`).
 
 1. Squelette : dossiers, CMake du moteur (compile sans JUCE, teste par `ctest`), format des fichiers de la base.
 2. Hauteurs, gammes, modes, accords en degres. Oracle music21.
@@ -226,6 +226,7 @@ Une PR par etape, chacune avec ses tests. Fait : etapes 1, 2 et 3 (journal dans 
 | JSON et fichiers MIDI | choc (Tracktion), fige a un commit | ISC |
 | Tests de proprietes | RapidCheck, fige a un commit | BSD-2 |
 | Plus court chemin (voix) | Viterbi maison | a nous |
+| Hasard a compteur | Philox4x32-10 ecrit dans le moteur, vecteurs de reference de Random123 | BSD 3 clauses (notice) |
 | Oracle (hors compilation) | music21, fige a une version | BSD-3 |
 | Tables de comptage (hors compilation) | bibliotheque standard de Python ; harte-library et jams, prevus, n'ont pas servi | - |
 
@@ -250,6 +251,12 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
   quatre et leur ecriture (regle `chiffrage-sans-tierce`), et le reste de la regle `table-vocabulaires`.
   Restent hors des tables de triades et d'accords : la basse seule de Billboard (2 % de ses accords) et, dans le
   Rock Corpus, `V11` (0,3 %) et les ecritures que ses auteurs ne documentent pas (0,8 % : `IV9`, `V+11`, `Id9`...).
+- A valider par Fx (etape 4) : les regles `progression-contraintes` (une progression part d'un accord sur la
+  tonique et se rejoue en boucle, sauf demande contraire), `surprise-inclinaison` (0 = la plus probable, 0,5 = le
+  style mesure, 1 = tout a egalite) et `hasard-cle`. Deux manques de donnees pesent sur le resultat : les tables
+  ne trient pas par mode et ne disent pas ou commencent les sections. Le module 6 (elaboration) n'a pas d'etape.
+- A decider : faut-il une contrainte "accords tous differents" ? Sans elle, la progression la plus probable de
+  quatre accords est une alternance de deux.
 - A determiner : mode de creation du profil personnalise (ecoute comparee proposee).
 - A determiner : atelier hors DAW, rendu de partition, composition en notation.
 - A lire avant de publier les routes de modulation (palier 4) : brevet US 12198663.

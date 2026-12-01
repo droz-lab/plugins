@@ -1,0 +1,182 @@
+{
+  "format": 1,
+  "fonctions": [
+    {
+      "id": "bonne",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5",
+          "declencheurs": "1 3"
+        }
+      ]
+    },
+    {
+      "id": "f-systeme",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "31-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5",
+          "declencheurs": "1 3"
+        }
+      ]
+    },
+    {
+      "id": "f-sans-etiquette",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": []
+    },
+    {
+      "id": "f-alteration",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 b3 5",
+          "declencheurs": "1 3"
+        }
+      ]
+    },
+    {
+      "id": "f-declencheur",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5",
+          "declencheurs": "1 4"
+        }
+      ]
+    },
+    {
+      "id": "f-double",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5",
+          "declencheurs": "1 3"
+        },
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5",
+          "declencheurs": "1 3"
+        }
+      ]
+    },
+    {
+      "id": "f-degre-double",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 3 5",
+          "declencheurs": "1 3"
+        }
+      ]
+    },
+    {
+      "id": "f-champ",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5",
+          "declencheurs": "1 3",
+          "poids": 1
+        }
+      ]
+    },
+    {
+      "id": "f-exception",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5",
+          "declencheurs": "1 3"
+        }
+      ],
+      "exceptions": [
+        {
+          "degres": "1 #3",
+          "etiquette": "Tx"
+        }
+      ]
+    }
+  ]
+}

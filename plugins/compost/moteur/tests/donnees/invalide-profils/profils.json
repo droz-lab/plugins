@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "profils": [
+    {
+      "id": "p-systeme",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "profils",
+      "systeme": "31-tet",
+      "tables": []
+    },
+    {
+      "id": "p-table",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [
+        "table-absente"
+      ]
+    },
+    {
+      "id": "p-fonction",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [],
+      "fonction": "fonction-absente"
+    },
+    {
+      "id": "p-sans-tables",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "profils",
+      "systeme": "12-tet"
+    },
+    {
+      "id": "p-champ",
+      "titre": "Exemple fautif",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [],
+      "ordre": 2
+    }
+  ]
+}

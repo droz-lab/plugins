@@ -13,3 +13,5 @@ void essaisSavoir (const std::filesystem::path& exemples, const std::filesystem:
 void essaisTheorie (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // hauteurs, gammes, modes, accords
 void essaisOracle (const std::filesystem::path& exemples, const std::filesystem::path& savoir);  // contre music21
 void essaisTables (const std::filesystem::path& exemples, const std::filesystem::path& savoir);  // tables de comptage
+void essaisHasard (const std::filesystem::path& exemples, const std::filesystem::path& savoir);  // hasard a compteur, calcul reproductible
+void essaisProgression (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // modele, fonctions, profils, progressions

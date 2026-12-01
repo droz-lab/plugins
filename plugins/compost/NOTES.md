@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 3 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage), puis accords sans tierce dans le vocabulaire |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 4 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard) |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -235,5 +235,63 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Ce que ca donne : `Vsus4` est la douzieme "triade" de Billboard (1583 fois, dans 206 annotations sur 890),
     `V7sus4` s'y rencontre 947 fois, et `IV V7sus4 I` 156 fois. Le Rock Corpus n'ecrit aucune quinte a vide : ses
     auteurs la notent en majuscule ou en minuscule, au juge.
-- Suite : etape 4, fonction par style, generateur de progressions, Surprise, hasard a compteur.
+- Etape 4 (2026-12-01) : fonction par style, profils, generateur de progressions, Surprise, hasard a compteur.
+  Toujours sans plugin. Moteur 0.4.0, recale sur le vocabulaire a seize qualites (accords sans tierce).
+  - Sources relues par deux agents avant d'ecrire (pages ouvertes, rien de memoire). Ce qui en sort :
+    - Quinn, dans Open Music Theory 1e : T = 1 3 5 6 7, S = 1 2 3 4 6, D = 2 4 5 6 7 ; declencheurs 1 3, 4 6,
+      5 7. Un accord prend la fonction qui admet tous ses degres, puis celle qui a le plus de declencheurs.
+      6-1-3 = Tx. Alterations ignorees. La page limite la regle au classique et dit que la fonction depend du
+      style ; le cycle T S D T y est une tendance, pas un interdit. Donc : des etiquettes, aucun filtre.
+    - Rock et pop : aucune regle calculable publiee (Biamonte 2010 et Open Music Theory 2e donnent des
+      etiquettes au cas par cas, Nobile 2016 definit la fonction par la forme). `rock-pop-folk` n'a pas d'etiquettes.
+    - Cheung et al. 2019 : surprise = -log2 p, incertitude = entropie, modele IDyOM entraine sur McGill
+      Billboard (745 morceaux). Ils ne publient ni la borne d'ordre ni la methode d'echappement : on ne pretend
+      pas refaire leur modele. Gold et al. 2019 porte sur des melodies, pas des accords. Agres et al. 2017
+      n'a tire que des boucles de faible contenu d'information.
+    - Formules lues dans Pearce 2005 (these, chapitre 6) et Pearce et Wiggins 2004 (JNMR 33(4)), reglages dans le
+      code d'IDyOM. IDyOM par defaut : methode C, lissage interpole, ordre non borne, base 1 / (alphabet + 1 - symboles vus),
+      puis renormalisation. Ici : methode C interpolee, deux accords de contexte, base 1 / alphabet (somme 1
+      sans renormaliser).
+    - Philox : l'article ne dit pas quels mots du compteur sont multiplies ; lu dans le code de Random123
+      (BSD 3 clauses, notice dans `moteur/NOTICE.md`). Les trois vecteurs de reference passent.
+  - `hasard` : Philox4x32-10, tirage = fonction de (graine, role, section, mesure, pas, usage). `droz::hash01`
+    du depot n'a pas servi : le moteur ne depend de rien, et Philox a des vecteurs de reference publies.
+  - `calcul` : logarithme et exponentielle ecrits avec les quatre operations, compilation sans fusion
+    multiplication-addition. Raison : `std::log` et `std::exp` different d'un systeme a l'autre sur le dernier
+    chiffre, et "meme recette = meme fichier" doit tenir entre Windows, Linux et Mac. Trois valeurs sont gardees au
+    bit pres dans les tests, et sept progressions : Linux et Windows (x86-64) les verifient a chaque PR. Pas
+    encore verifie sur Mac (ARM64), qui n'est pas compile sur les PR.
+  - `modele` : probabilites a partir des tables d'un profil, comptes additionnes. Symbole = classe de la
+    fondamentale reelle + qualite.
+  - `savoir` : deux sections de plus, `fonctions` et `profils` (format inchange, 1). Cinq profils : `rock-pop-folk`
+    (mesure, deux tables), `classique-savante` (etiquettes de Quinn, pas de table), `jazz-funk-hiphop`, `electro`
+    et `perso` (vides, declares). Un profil sans table tire a egalite et le dit.
+  - `progression` : contraintes dures, puis poids P^b sur la progression entiere, calcule exactement (somme sur
+    toutes les progressions permises, pas un tirage accord par accord). Rapport par accord : contenu
+    d'information, entropie, contexte utilise, repli, etiquettes.
+  - Constate sur les vraies tables, a savoir avant l'ecoute :
+    - La progression la plus probable de quatre accords est une alternance de deux (`i iv i iv` en eolien,
+      `I IV I IV` en majeur). C'est ce que disent les comptes : les allers-retours sont tres frequents. Si on veut
+      quatre accords differents, il faut une contrainte de plus (pas faite).
+    - Les tables melangent morceaux majeurs et mineurs. Sans contexte, `V` pese plus que `i` dans
+      `fx-mineur-plus`, et `IV` plus que `i` en dorien. D'ou le depart sur la tonique par defaut. Le vrai remede
+      est de compter par mode dans le pipeline (pas fait).
+    - Un accord du mode jamais vu dans les corpus (`III+` en `fx-mineur-plus`) reste possible a Surprise haute,
+      vers 23 bits.
+  - Relecture par un second agent avant fusion (2026-12-01), rien de bloquant. Il a recalcule le modele en
+    Python sur les deux tables (ecarts sous 1e-15 bit), enumere toutes les boucles de 3 et 4 accords en ionien
+    et compare 20000 tirages par reglage a P^b (khi-deux dans la norme, Surprise 0 = la plus probable dans neuf
+    problemes, Surprise 1 = egalite), teste des demandes et des fichiers hostiles sous ASan et UBSan sans
+    plantage. Corrige dans la meme PR : garde de cout (une demande acceptee pouvait bloquer 30 s ; au-dela de
+    3e7 combinaisons elle est refusee), test par enumeration ajoute, reglage Surprise minuscule traite comme 0,
+    seuil de l'exponentielle, periode non sourcee retiree d'un titre, textes qui disaient "toutes les machines"
+    ou "parmi les accords permis ici" a tort. Reste : le calcul est lent (tables de hachage et allocations dans
+    la boucle), a reprendre avant le plugin.
+  - Pas fait, volontairement : elaboration (dominantes secondaires, substitution tritonique : module 6 de la fiche,
+    qui n'a pas d'etape a lui), rythme harmonique et recette (etape 6), tables classiques et jazz, comptage par
+    mode et debuts de section, placement des ecarts selon l'incertitude (Cheung 2019), contrainte "accords tous
+    differents".
+  - A valider par Fx : `progression-contraintes` (depart sur la tonique et boucle par defaut),
+    `surprise-inclinaison` (0,5 = le style mesure), `hasard-cle`.
+- Suite : etape 5, conduite des voix et critique minimale.
 

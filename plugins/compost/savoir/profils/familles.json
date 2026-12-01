@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "profils": [
+    {
+      "id": "rock-pop-folk",
+      "titre": "Rock, pop et folk. Mesure : les comptes du Rock Corpus et de McGill Billboard, additionnes. Rien d'ouvert pour le folk : memes tables. Pas d'etiquettes de fonction : aucune regle calculable n'est publiee pour ce repertoire",
+      "niveau": "P",
+      "source": {
+        "ref": "Rock Corpus (de Clercq et Temperley) et McGill Billboard (Burgoyne, Wild et Fujinaga) : voir les notices des deux tables",
+        "licence": "CC BY 4.0 et CC0"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [
+        "table-rock-corpus",
+        "table-billboard"
+      ]
+    },
+    {
+      "id": "classique-savante",
+      "titre": "Musique classique et savante. Etiquettes de fonction d'apres Quinn. Pas encore de table mesuree : tirage a egalite parmi les accords du mode",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory 1e, Harmonic functions ; table de comptage a venir (TAVERN, When in Rome)",
+        "licence": "CC BY-SA",
+        "url": "https://human.libretexts.org/Bookshelves/Music/Open_Music_Theory_1e/03:_Harmony/3.02:_Harmonic_Functions"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [],
+      "fonction": "fonction-quinn"
+    },
+    {
+      "id": "jazz-funk-hiphop",
+      "titre": "Jazz, funk et hip-hop. Rien de mesure a ce jour : ni table, ni etiquettes. Tirage a egalite parmi les accords du mode",
+      "niveau": "I",
+      "source": {
+        "ref": "famille decidee par Fx le 2026-12-01 ; contenu a venir (Rohrmeier 2020, Weimar Jazz Database)",
+        "licence": "aucune donnee reprise"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [],
+      "signe": "fx"
+    },
+    {
+      "id": "electro",
+      "titre": "Musiques electroniques. Aucun corpus ouvert d'accords : ni table, ni etiquettes. Tirage a egalite parmi les accords du mode",
+      "niveau": "I",
+      "source": {
+        "ref": "famille decidee par Fx le 2026-12-01 ; contenu a ecrire (conventions de praticiens)",
+        "licence": "aucune donnee reprise"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [],
+      "signe": "fx"
+    },
+    {
+      "id": "perso",
+      "titre": "Profil personnel de Fx. Vide a ce jour : il partira d'une famille choisie, puis d'ecarts enregistres",
+      "niveau": "I",
+      "source": {
+        "ref": "choix Fx",
+        "licence": "aucune donnee reprise"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [],
+      "signe": "fx"
+    }
+  ]
+}

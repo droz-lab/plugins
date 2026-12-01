@@ -1,0 +1,48 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+// Hasard a compteur (paliers/PALIER-1.md, module 10 ; regles hasard-compteur et hasard-cle).
+// Un tirage est une fonction pure de sa cle : (graine, role, section, mesure, pas, usage).
+// Pas d'etat, pas d'ordre d'appel : la meme cle rend le meme tirage (arithmetique entiere seulement),
+// qu'on parte du debut ou du milieu. Changer un seul champ de la cle donne un tirage sans rapport.
+namespace compost
+{
+// Philox4x32-10 (Salmon, Moraes, Dror et Shaw 2011, "Parallel random numbers: as easy as 1, 2, 3") :
+// un compteur de quatre mots et une cle de deux mots donnent quatre mots. Dix tours.
+std::array<std::uint32_t, 4> philox4x32 (std::array<std::uint32_t, 4> compteur, std::array<std::uint32_t, 2> cle);
+
+// A quoi sert un tirage. Les numeros sont stables a vie, comme un identifiant de parametre :
+// en changer un change toutes les compositions deja ecrites. Un nouvel usage prend un nouveau numero.
+enum class Usage : std::uint16_t
+{
+    accord = 1 // le choix d'un accord dans une progression
+};
+
+// Qui tire. Memes regles que les usages. 0 : l'harmonie, commune a tous les roles.
+inline constexpr std::uint16_t roleHarmonie = 0;
+
+struct Cle
+{
+    std::uint64_t graine = 0;
+    std::uint16_t role = roleHarmonie;
+    std::uint32_t section = 0;
+    std::uint32_t mesure = 0;
+    std::uint32_t pas = 0;
+    Usage usage = Usage::accord;
+};
+
+struct Tirage
+{
+    std::array<std::uint32_t, 4> mots {};
+
+    // Deux entiers de 64 bits par tirage : rang 0 ou 1. Tout autre rang rend le rang 0.
+    std::uint64_t entier (int rang = 0) const;
+    // Un nombre dans [0, 1), sur 53 bits : k / 2^53. Jamais 1.
+    double unite (int rang = 0) const;
+};
+
+// Mots du compteur : (role * 65536 + usage, section, mesure, pas). Cle : la graine, poids faible d'abord.
+Tirage tirer (const Cle&);
+}
