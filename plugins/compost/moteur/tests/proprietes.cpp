@@ -8,7 +8,7 @@
 #include <rapidcheck.h>
 
 #include <algorithm>
-
+#include <cstdint>
 #include <iostream>
 #include <set>
 
@@ -24,6 +24,20 @@ Gamme gammeAuHasard()
         if (*rc::gen::arbitrary<bool>())
             m |= Masque { 1 } << k;
     return { periode, m };
+}
+
+// Un comptage tire dans les tables de la base, puis une de ses lignes.
+const Comptage& comptageAuHasard (const Base& base)
+{
+    const auto& t = base.tables[*rc::gen::inRange<size_t> (0, base.tables.size())];
+    return t.comptages[*rc::gen::inRange<size_t> (0, t.comptages.size())];
+}
+
+const Ligne& ligneAuHasard (const Comptage& c)
+{
+    const auto& lignes = c.suites[*rc::gen::inRange<size_t> (0, c.suites.size())];
+    RC_PRE (! lignes.empty());
+    return lignes[*rc::gen::inRange<size_t> (0, lignes.size())];
 }
 
 Accord accordAuHasard (const Systeme& s)
@@ -162,6 +176,85 @@ int main (int argc, char** argv)
         const Degre tonique { *rc::gen::inRange (0, s.nominaux()), *rc::gen::inRange (-1, 2) };
         for (const auto& d : m.degres)
             RC_ASSERT (m.gamme.contient (s.classeNote (s.note (tonique, d)) - s.classeNote (tonique)));
+    });
+
+    if (base.tables.empty())
+    {
+        std::cout << "aucune table dans la base\n";
+        return 1;
+    }
+
+    ok &= rc::check ("table : une suite comptee se retrouve, et ce qu'elle contient est au moins aussi frequent", [&] {
+        const auto& c = comptageAuHasard (base);
+        const auto& l = ligneAuHasard (c);
+        RC_ASSERT (c.trouver (l.suite) == &l);
+        RC_ASSERT (c.occurrences (l.suite) == l.occurrences);
+        for (size_t k = 1; k < l.suite.size(); ++k)
+            RC_ASSERT (l.suite[k] != l.suite[k - 1]);
+        if (l.suite.size() > 1)
+        {
+            const auto* debut = c.trouver ({ l.suite.begin(), l.suite.end() - 1 });
+            const auto* fin = c.trouver ({ l.suite.begin() + 1, l.suite.end() });
+            RC_ASSERT (debut != nullptr && fin != nullptr);
+            RC_ASSERT (debut->occurrences >= l.occurrences && fin->occurrences >= l.occurrences);
+            RC_ASSERT (debut->analyses >= l.analyses && fin->analyses >= l.analyses);
+        }
+    });
+
+    ok &= rc::check ("table : suivants() rend exactement les suites qui prolongent le contexte, sans depasser son compte", [&] {
+        const auto& c = comptageAuHasard (base);
+        // Un contexte rencontre (le debut d'une ligne) ou tire au hasard, de zero a deux symboles.
+        std::vector<int> contexte;
+        if (*rc::gen::arbitrary<bool>())
+        {
+            const auto& l = ligneAuHasard (c);
+            contexte.assign (l.suite.begin(), l.suite.begin() + *rc::gen::inRange<std::ptrdiff_t> (0, static_cast<std::ptrdiff_t> (l.suite.size())));
+        }
+        else
+            for (int k = *rc::gen::inRange (0, 3); k > 0; --k)
+                contexte.push_back (*rc::gen::inRange (0, static_cast<int> (c.ecrits.size())));
+        RC_PRE (contexte.size() < c.suites.size());
+
+        std::vector<const Ligne*> attendues;
+        for (const auto& l : c.suites[contexte.size()])
+            if (std::equal (contexte.begin(), contexte.end(), l.suite.begin()))
+                attendues.push_back (&l);
+        const auto rendues = c.suivants (contexte);
+        RC_ASSERT (rendues.size() == attendues.size());
+        std::int64_t somme = 0;
+        for (size_t k = 0; k < rendues.size(); ++k)
+        {
+            RC_ASSERT (&rendues[k] == attendues[k]);
+            somme += rendues[k].occurrences;
+        }
+        if (! contexte.empty())
+            RC_ASSERT (somme <= c.occurrences (contexte));
+    });
+
+    ok &= rc::check ("table : une suite quelconque a le compte de sa ligne, ou zero si elle n'en a pas", [&] {
+        const auto& c = comptageAuHasard (base);
+        std::vector<int> suite;
+        for (int k = *rc::gen::inRange (0, c.longueur() + 2); k > 0; --k)
+            suite.push_back (*rc::gen::inRange (-1, static_cast<int> (c.ecrits.size()) + 1));
+        std::int64_t attendu = 0;
+        if (! suite.empty() && suite.size() <= c.suites.size())
+            for (const auto& l : c.suites[suite.size() - 1])
+                if (l.suite == suite)
+                    attendu = l.occurrences;
+        RC_ASSERT (c.occurrences (suite) == attendu);
+    });
+
+    ok &= rc::check ("table : chaque symbole se relit, et les totaux racontent les passages", [&] {
+        const auto& c = comptageAuHasard (base);
+        const auto k = *rc::gen::inRange<size_t> (0, c.ecrits.size());
+        RC_ASSERT (c.rang (c.ecrits[k]) == static_cast<int> (k));
+        if (c.enAccords)
+            RC_ASSERT (ecrireAccordReference (s, c.accords[k]) == c.ecrits[k]);
+        else
+            RC_ASSERT (s.ecrireDegre (c.degres[k]) == c.ecrits[k]);
+        RC_ASSERT (c.total (1) - c.total (2) == c.passages);
+        for (int n = 2; n < c.longueur(); ++n)
+            RC_ASSERT (c.total (n) - c.total (n + 1) <= c.total (n - 1) - c.total (n));
     });
 
     std::cout << (ok ? "proprietes : tout passe\n" : "proprietes : ECHEC\n");

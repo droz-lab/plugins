@@ -2,6 +2,46 @@
 
 Scripts Python de preparation et de verification. Jamais embarques, jamais lances par la compilation.
 
+## tables.py : les tables de comptage
+
+Compte les suites d'accords de deux corpus et ecrit `../../savoir/tables/*.json` (format : `savoir/FORMAT.md`,
+"Tables"). Bibliotheque standard seulement, rien a installer. Les corpus restent hors du depot, dans un dossier
+de cache au choix ; seuls les comptages entrent dans le depot.
+
+```
+python tables.py recuperer ~/cache-compost    # telecharge les six fichiers de sources.json, verifie leur empreinte
+python tables.py controler ~/cache-compost    # le lecteur du Rock Corpus contre les listes d'accords des auteurs
+python tables.py faire ~/cache-compost        # ecrit les tables et les fichiers d'essai du moteur
+```
+
+- `sources.json` : chaque corpus avec sa page, sa licence, sa version, la date de recuperation, et chaque fichier
+  avec son adresse et son empreinte SHA-256. Une empreinte differente fait refuser le fichier : le corpus a change,
+  il faut relire sa page et sa licence avant de mettre `sources.json` a jour.
+- `rock_corpus.py` : lecteur des analyses `.har` du Rock Corpus (regles imbriquees, tons, mesures). Reecrit d'apres
+  la description des auteurs, sans reprendre leur code. `controler` verifie qu'il rend, pour les 400 analyses, la
+  liste d'accords que les auteurs publient : memes debuts, memes symboles, memes fondamentales, memes tons.
+- `billboard.py` : lecteur des annotations McGill Billboard et de la syntaxe d'accords de Harte.
+- `faire` ecrit aussi `../../moteur/tests/donnees/tables/declercq-temperley-2011.json` : le comptage des analyses
+  d'origine de l'article de 2011. Le test `compost_moteur` y retrouve les tableaux 2, 3 et 7 de l'article, a
+  chaque PR, sans Python.
+- Meme cache, meme version de la base : memes fichiers, a l'octet. `faire` affiche le bilan de chaque corpus,
+  dont ce que chaque vocabulaire n'a pas pu ecrire et pourquoi.
+
+A relancer quand le vocabulaire d'accords du systeme change (`savoir/systemes/12-tet.json`) : les vocabulaires
+`triades` et `accords` en dependent. Les reperes de `moteur/tests/tables_tests.cpp` changent alors, et c'est voulu.
+
+Ce que les lecteurs ne devinent pas :
+
+- Rock Corpus : les auteurs disent ne pas avoir entierement normalise ce qui suit le chiffre romain. On lit
+  seulement ce que leur page documente (6, 64, 7, 65, 43, 42, o, a, d, h, x, s4, V11). Le reste (`9`, `+11`, `d9`,
+  `b5`...) reste compte comme fondamentale et sort des vocabulaires `triades` et `accords`.
+- Billboard : `1` (basse seule), `5` (quinte a vide), `sus4`, `sus2` n'ont pas de tierce. Meme traitement.
+- Les deux corpus donnent la tonique, pas le mode : une table melange les morceaux majeurs et mineurs. C'est
+  l'accord precedent qui porte le contexte (`i` est suivi de `bVII`, `I` de `IV`).
+
+Le site du Rock Corpus refuse les demandes rapprochees (erreur 429) : `recuperer` attend douze secondes entre deux
+fichiers du meme site.
+
 ## oracle_music21.py
 
 Compare le moteur a music21 : memes notes pour les modes et pour les accords chiffres.

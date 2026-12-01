@@ -10,16 +10,18 @@ Tout est du JSON en UTF-8. Un champ inconnu est une erreur : une faute de frappe
   "format": 1,
   "systemes": ["systemes/12-tet.json"],
   "modes": ["modes/tradition.json"],
-  "regles": ["regles/gammes.json"]
+  "regles": ["regles/gammes.json"],
+  "tables": ["tables/rock-corpus.json"]
 }
 ```
 
 - `format` : 1. Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.
-- `systemes`, `modes` (facultatifs), `regles` : des listes de fichiers, chemins relatifs a ce dossier. L'ordre ecrit
-  ici est l'ordre de lecture : il ne depend pas du systeme de fichiers, donc la meme base donne le meme resultat
-  partout. Les systemes sont lus d'abord, puis les modes (qui nomment leur systeme), puis les regles.
-- Un systeme et une famille de modes portent les memes champs qu'une regle (`id`, `titre`, `niveau`, `source`,
-  `signe`, `test`) : leur notice. Elle est rangee avec les regles, sous leur identifiant.
+- `systemes`, `modes`, `tables` (facultatifs), `regles` : des listes de fichiers, chemins relatifs a ce dossier.
+  L'ordre ecrit ici est l'ordre de lecture : il ne depend pas du systeme de fichiers, donc la meme base donne le
+  meme resultat partout. Les systemes sont lus d'abord, puis les modes (qui nomment leur systeme), puis les regles,
+  puis les tables (qui nomment aussi leur systeme).
+- Un systeme, une famille de modes et une table portent les memes champs qu'une regle (`id`, `titre`, `niveau`,
+  `source`, `signe`, `test`) : leur notice. Elle est rangee avec les regles, sous leur identifiant.
 
 ## Un fichier de regles
 
@@ -102,6 +104,78 @@ La notice (source, niveau, test) est celle de la famille.
 - Facultatifs, prevus par la recherche (`recherche/LISEZMOI.md`) et vides pour l'instant : `descendants` (chemin
   descendant s'il differe, fait de sons du mode), `poids` (`{ "melodie": [...], "harmonie": [...] }`, un nombre par degre).
 
+## Un fichier de tables
+
+Racine : `{ "format": 1, "tables": [ ... ] }`. Une table = un corpus compte. Elle dit combien de fois des suites
+d'accords se rencontrent ; elle ne calcule ni probabilite ni surprise (c'est le travail du generateur, etape 4).
+Les fichiers de `tables/` sont ecrits par `../outils/donnees/tables.py`, jamais a la main. Un corpus par fichier,
+pour que chaque fichier ait une seule licence d'origine ; les notices sont dans `tables/NOTICE.md`.
+
+```json
+{
+  "id": "table-rock-corpus", "titre": "...", "niveau": "P",
+  "source": { "ref": "...", "url": "https://rockcorpus.midside.com/", "licence": "CC BY 4.0" },
+  "test": "tables",
+  "systeme": "12-tet",
+  "corpus": {
+    "nom": "Rock Corpus (RS 200)", "version": "2.1", "recupere": "2026-12-01",
+    "analyses": 400, "morceaux": 200, "script": "outils/donnees/tables.py",
+    "archives": [ { "url": "https://.../rock_corpus_v2-1.zip", "sha256": "0869..." } ]
+  },
+  "comptages": [
+    {
+      "nom": "triades", "genre": "accords",
+      "symboles": ["I", "i", "IV", "V", "bVII"],
+      "passages": 1231,
+      "hors": [["sans degre 3", 316]],
+      "suites": [
+        [ [0, 9280, 336] ],
+        [ [0, 2, 3892, 247] ],
+        [ [0, 2, 0, 2423, 201] ]
+      ]
+    }
+  ]
+}
+```
+
+| Champ | Contenu |
+|---|---|
+| `corpus` | de quoi refaire le comptage : nom, version, date de recuperation, nombre d'analyses et de morceaux, script, et chaque fichier compte avec son adresse et son empreinte SHA-256 |
+| `comptages` | le meme corpus lu dans plusieurs vocabulaires. `nom` unique dans la table |
+| `genre` | `degres` : les symboles sont des degres (`b7`). `accords` : des accords en ecriture de reference (`bVII`, `ii7`, `IM7`), a l'etat fondamental, sans accord applique |
+| `symboles` | les symboles du comptage. Les lignes les designent par leur rang, depuis 0. Deux symboles ne designent jamais la meme chose |
+| `passages` | nombre de passages comptes |
+| `hors` | facultatif : les accords que ce vocabulaire n'a pas pu ecrire, par raison, avec leur nombre |
+| `suites` | `suites[n - 1]` = les suites de n symboles. Une ligne : n rangs, puis le nombre d'occurrences, puis le nombre d'analyses ou la suite se rencontre. Lignes triees |
+
+Ce qu'on compte (regles `table-comptage`, `table-vocabulaires`, `table-ponderation`) :
+
+- Un passage = des accords qui se suivent dans un meme ton, sans coupure. Rien n'est compte d'un ton a l'autre, ni
+  a travers un passage que le corpus n'annote pas.
+- Un accord qui dure ou se repete compte une fois : une suite ne contient jamais deux fois de suite le meme symbole.
+  Ce qui est "le meme" depend du vocabulaire : `I` puis `IM7` font un seul accord dans `fondamentales` et `triades`,
+  deux dans `accords`.
+- Un silence ne coupe pas : l'accord precedent est repute tenir (convention du Rock Corpus pour ses silences).
+- Un accord applique est ramene a sa fondamentale reelle : `V/ii` compte comme `VI`.
+- Les fondamentales s'ecrivent `b2`, `b3`, `#4`, `b6`, `b7` (tableau 2 de de Clercq et Temperley 2011), jamais
+  `#1` ou `b5` : une seule ecriture par hauteur.
+- Trois vocabulaires au palier 1. `fondamentales` : tout accord qui a une fondamentale. `triades` : la triade du
+  systeme qui a la tierce et la quinte annotees. `accords` : la qualite du systeme qui a la tierce, la quinte et,
+  s'il y en a une, la septieme annotees. Sixtes, neuviemes, onziemes, treiziemes et basse sont ignorees.
+- Rien n'est devine. Un accord sans tierce ou sans quinte (quinte a vide, sus4, sus2, basse seule), ou ecrit hors
+  des conventions publiees de son corpus, n'entre pas dans `triades` ni `accords` : il coupe le passage et il est
+  denombre dans `hors`. Il reste compte dans `fondamentales`.
+- Le nombre d'analyses a cote du nombre d'occurrences dit si une suite est repandue : une suite frequente dans
+  peu d'analyses vient de quelques morceaux qui la repetent.
+
+Ce que le moteur verifie au chargement, en plus de la forme : chaque symbole se relit a l'identique ; chaque
+symbole est compte ; une suite n'est ni plus frequente ni presente dans plus d'analyses que les suites plus courtes
+qu'elle contient ; les prolongements d'une suite ne la depassent pas ; le nombre de passages est exactement le
+total des suites de un moins celui des suites de deux.
+
+Les tableaux publies par de Clercq et Temperley 2011 (fondamentales, transitions, triplets) sont retrouves a
+chaque passage des tests, a partir de leurs analyses d'origine : `../moteur/tests/tables_tests.cpp`.
+
 ## Chiffrage des accords
 
 Un accord s'ecrit en degres, jamais en noms de notes. Decision de Fx (2026-12-01) : le chiffrage classique, lu dans
@@ -152,5 +226,5 @@ regles/voix.json : champ "regles[2].niveau" : "X" : attendu P, C ou I
 2. Ajouter le fichier a `base.json` s'il est nouveau.
 3. Ecrire le test nomme dans `test`.
 
-Les tables de transition et les profils de style auront leur propre section ici quand leur etape arrive
-(paliers/PALIER-1.md, etapes 3 et 4). Les exemples de `../moteur/tests/donnees/` ne sont pas de vraies regles.
+Les profils de style auront leur propre section ici quand leur etape arrive (paliers/PALIER-1.md, etape 4).
+Les exemples de `../moteur/tests/donnees/` ne sont pas de vraies regles.

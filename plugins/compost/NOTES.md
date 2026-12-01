@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 et 2 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 3 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage) |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -143,5 +143,48 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     rang inexistant rend un texte vide ; un nombre trop grand n'est plus tronque ; au chargement, le systeme ecrit
     puis relit chaque note et chaque accord (une marque ou un nom ambigu fait refuser le fichier) ; fichier trop
     imbrique refuse. Le vocabulaire d'accords a sa propre regle, `chiffrage-vocabulaire`, niveau I, a valider par Fx.
-- Suite : etape 3, pipeline de donnees (tables Rock Corpus et Billboard). Avant : relire la licence du Rock Corpus.
+- Etape 3 (2026-12-01) : pipeline de donnees et tables de comptage. Toujours sans plugin.
+  - Licences relues sur les pages des auteurs. Rock Corpus : CC BY 4.0, ecrit a la fin de la section "The Corpus"
+    de sa page d'accueil (usage et adaptation permis, y compris commercial, a condition de citer). Le dossier E de
+    la recherche avait raison, le dossier A avait manque la phrase. McGill Billboard : CC0. Notices :
+    `savoir/tables/NOTICE.md`. L'adresse de Billboard a change : `ddmal.ca`, l'ancienne rend une page d'erreur.
+  - Pipeline : `outils/donnees/tables.py` (recuperer, controler, faire), `rock_corpus.py`, `billboard.py`,
+    `sources.json` (adresse, version, date et empreinte de chaque fichier). Bibliotheque standard de Python
+    seulement : harte-library et jams, prevus dans la fiche, n'ont pas servi. Les corpus restent hors du depot.
+    Refait depuis un cache vide : memes tables, a l'octet.
+  - Lecteur du Rock Corpus, reecrit d'apres la description des auteurs : pour les 400 analyses, il rend la liste
+    d'accords qu'ils publient (debut, symbole, fondamentale, ton). Piege : un ton peut changer au milieu d'une
+    mesure (4 analyses) ; le ton se garde donc avec chaque accord, pas avec la mesure.
+  - Tableaux publies retrouves. Sur les 99 analyses d'origine de chaque auteur, le comptage redonne les tableaux
+    2 (occurrences et nombre de morceaux par fondamentale), 3 (les 144 transitions) et 7 (dix triplets, meme ordre)
+    de de Clercq et Temperley 2011, a une demi-unite pres : l'arrondi de la moyenne des deux auteurs. Total :
+    9326,5 accords en moyenne. C'est un test du moteur (`tables_tests.cpp`), relance a chaque PR.
+  - Tables livrees dans `savoir/tables/` : deux corpus, trois vocabulaires (fondamentales, triades, accords),
+    suites de un, deux et trois accords, avec pour chaque suite son nombre d'occurrences et le nombre d'analyses
+    ou elle se rencontre. Rock Corpus (400 analyses de 200 morceaux) : 36570 accords par les fondamentales,
+    31 triades et 68 accords differents. Billboard (890 annotations) : 80604 accords, 46 triades, 106 accords.
+  - Conventions, ecrites comme regles de la base (`savoir/regles/tables.json`) : `table-comptage` (celles de
+    l'article de 2011), `table-ponderation` (les deux analyses du Rock Corpus additionnees ; doublons de Billboard
+    gardes, comme le recommandent ses auteurs), `table-vocabulaires` (niveau I, signee claude, a valider par Fx).
+  - Ce qui sort des vocabulaires `triades` et `accords`, sans rien deviner. Billboard : 8,4 % des accords, presque
+    tous sans tierce (quinte a vide `5` 1782 fois, basse seule `1` 1649, famille `sus4` environ 3000, `sus2` 252).
+    Rock Corpus : 1,6 % (sans tierce : `s4`, `7s4`, `11` ; ecritures que la page des auteurs ne documente pas :
+    `9`, `+11`, `d9`, `d7#9`, `b5`, `#9`, `7b9`, `d6`). Ces accords restent comptes dans `fondamentales`.
+    Dans `triades` et `accords` ils coupent le passage : on ne compte pas une transition qu'on ne sait pas ecrire.
+  - Limite connue du Rock Corpus : les auteurs disent ne pas avoir entierement normalise ce qui suit le chiffre, et
+    notent parfois une quinte a vide en majuscule ou en minuscule au juge. Les fondamentales sont sures (c'est ce
+    qu'ils publient), les qualites le sont moins.
+  - Les deux corpus donnent la tonique, pas le mode : une table melange morceaux majeurs et mineurs. Le contexte
+    vient de l'accord precedent. Pas de tri par mode a cette etape.
+  - Billboard : l'index donne 742 couples titre et artiste distincts pour 890 annotations ; les auteurs annoncent
+    740 morceaux (au moins un ecart d'ecriture : "Righteous Brothers" et "The Righteous Brothers").
+  - Moteur 0.3.0 : `tables.h` (Table, Comptage, Ligne ; `occurrences`, `suivants`), lecture dans `savoir.cpp`.
+    Le chargeur refuse une table dont un symbole ne se relit pas, dont deux symboles designent la meme chose, dont
+    une suite depasse ce qu'elle contient, ou dont le nombre de passages ne tombe pas juste. Format de la base
+    inchange (1) : la section `tables` du manifeste est facultative.
+  - Tests : petite table ecrite a la main, 25 tables fautives (une erreur chacune), tableaux publies, reperes des
+    vraies tables, quatre proprietes RapidCheck de plus. GCC et Clang sans avertissement.
+  - Pas fait, volontairement : probabilites et surprise (etape 4), durees des accords, debuts et fins de morceau,
+    sections (Billboard les annote : a reprendre si le generateur en a besoin), tri par mode.
+- Suite : etape 4, fonction par style, generateur de progressions, Surprise, hasard a compteur.
 
