@@ -17,7 +17,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
-| 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
+| 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | cadre le 2026-12-01 |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
@@ -460,5 +460,6 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     pour le plugin (palier 2).
   - A garder en tete : seul `rock-pop-folk` tire dans des tables mesurees ; classique, jazz, electro et perso tirent a
     egalite parmi les accords du mode. Le style ne pesera qu'avec des tables pour ces familles.
-- Palier 1 clos le 2026-12-01. Suite : cadrage du palier 2 (premier plugin 0.1).
+- Palier 1 clos le 2026-12-01. Suite : palier 2 (premier plugin 0.1), cadre dans `paliers/PALIER-2.md` avec Fx le
+  2026-12-01 : accords tenus, roles Accords (3 voix) et Basse (1 voix), graine automatisable et bouton "Nouvelle".
 
