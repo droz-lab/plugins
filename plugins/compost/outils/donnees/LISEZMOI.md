@@ -40,10 +40,12 @@ Ce que les lecteurs ne devinent pas :
   seulement ce que leur page documente (6, 64, 7, 65, 43, 42, o, a, d, h, x, s4, 7s4, V11). Le reste (`9`, `+11`,
   `d9`, `b5`, un `11` ailleurs que sur V...) reste compte comme fondamentale et sort des vocabulaires `triades` et
   `accords`.
-- Billboard : `1` (basse seule), `5` (quinte a vide), `sus4`, `sus2` n'ont pas de tierce. Meme traitement.
+- Accords sans tierce : depuis le 2026-12-01 le systeme a une quinte a vide, `sus4`, `sus2` et `7sus4`. Billboard :
+  `5`, `sus4`, `sus2`, `sus4(b7)` y entrent ; `1` (basse seule) reste dehors, comme `5(b7)` et `sus2(b7)` dans
+  `accords` (aucune qualite du systeme n'a ces sons). Rock Corpus : `s4` et `7s4` entrent.
 - Chaque corpus garde ses conventions. Billboard : un `11` a une tierce (de Haas et Burgoyne 2012, tableau 1), il
-  entre donc comme accord de septieme de dominante. Rock Corpus : `V11` est un IV sur basse de V, sans tierce, il
-  sort. Le meme chiffre ne dit pas la meme chose dans les deux.
+  entre donc comme accord de septieme de dominante. Rock Corpus : `V11` est une triade de IV sur une basse de V,
+  sans tierce ni quinte de V, il reste dehors. Le meme chiffre ne dit pas la meme chose dans les deux.
 - Un fichier que le lecteur ne comprend pas arrete tout avec un message (regle definie deux fois, crochet qui
   n'est ni un ton ni une mesure, ligne d'annotation a une seule barre) : rien n'est saute en silence.
 - Les deux corpus donnent la tonique, pas le mode : une table melange les morceaux majeurs et mineurs. C'est
@@ -73,6 +75,8 @@ locrien).
 Ce que l'oracle ne couvre pas :
 
 - les modes absents de music21 (pentatoniques, union pentatonique, `fx-mineur-plus`), verifies par les tests du moteur ;
+- les accords sans tierce (`V5`, `Vsus4`, `Vsus2`, `V7sus4`) : music21 lit ces textes autrement (`Vsus4` = sol do,
+  `V5` = sol si re). Verifies par les tests du moteur ;
 - les chiffrages classiques ou music21 suit une autre regle que Compost. Trois filtres, dans `comparable()` : `vi` et
   `vii` en minuscules en mineur (music21 les hausse), septieme sur une triade etrangere au mode (music21 ne la prend
   pas dans le mode), accord hors du vocabulaire du systeme (Compost le refuse).

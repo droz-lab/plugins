@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 3 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 3 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage), puis accords sans tierce dans le vocabulaire |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -54,6 +54,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   personnalise. Mode de creation du profil personnalise a determiner : pas un entretien.
 - Mode `fx-mineur-plus` confirme : mineur naturel + sensible.
 - Chiffrage des accords : tout classique, lu dans le mode (VII = sol majeur en la mineur, I7 = do mi sol si en do).
+- Les accords sans tierce entrent dans le vocabulaire (quinte a vide, sus4, sus2, 7sus4).
 - Nombre de voix elastique selon le morceau, propose par Compost avec sa raison.
 - Voulu, a cadrer : composer hors du DAW dans un outil relie a Compost, rendu de partition complet, composition en
   notation.
@@ -206,5 +207,33 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     le chargeur.
   - Pas fait, volontairement : probabilites et surprise (etape 4), durees des accords, debuts et fins de morceau,
     sections (Billboard les annote : a reprendre si le generateur en a besoin), tri par mode.
+- Vocabulaire (2026-12-01, apres l'etape 3) : les accords sans tierce entrent, decision de Fx.
+  - Quatre qualites de plus dans `savoir/systemes/12-tet.json` : quinte a vide (`V5`), `Vsus4`, `Vsus2`, `V7sus4`.
+    Seize qualites en tout. Le choix de ces quatre et leur ecriture sont de Claude, a valider par Fx (regle
+    `chiffrage-sans-tierce`). Pas retenus, faute de poids dans les corpus : `sus2` avec septieme (37 accords de
+    Billboard), quinte a vide avec septieme (107).
+  - Format : une qualite peut dire ses sons un a un (`"degres": "4 5"`) au lieu d'etre empilee par tierces, et
+    porter un `suffixe` ecrit apres la figure (`V7sus4`, `V65sus4`). Une liste de figures pour deux sons : `5`, et
+    `4` quand la quinte est a la basse. Format de la base inchange (1) : les anciens fichiers se lisent tels quels.
+  - Moteur 0.3.1 : les sons d'un accord portent le nom que dit sa qualite (do fa sol, pas do mi# sol). Une qualite
+    a degres propres ne prolonge rien et n'est pas construite par la regle du systeme dans un mode : `accordsDuMode`
+    rend les memes accords qu'avant. En chiffrage classique elle designe le meme accord dans tous les modes, comme
+    `ø7` et `°7` ; seul le chiffre se lit dans le mode (`VII7sus4` en la mineur = sol do re fa).
+  - Pas d'oracle pour ces quatre : music21 10.5.2 lit ces textes autrement (`Vsus4` = sol do, `V5` = sol si re).
+    Il a ses propres ecritures (`V54` = sol do re, `V[no3]` = sol re, `V7[no3][add4]` = sol do re fa) : un oracle
+    par traduction est possible, pas fait. Ces quatre reposent sur les tests du moteur (notes
+    attendues ecrites a la main, relecture dans les 25 modes sur chaque degre, proprietes au hasard). L'oracle
+    relance sur les douze autres qualites compare les memes accords qu'a l'etape 2 (4788 en reference, 1372 en
+    classique) : 0 ecart.
+  - Tables refaites. Toutes les anciennes lignes sont inchangees, au nombre pres (verifie ligne a ligne contre la
+    version precedente) : seules des lignes s'ajoutent. Reduction au vocabulaire : on garde tierce, quarte ou
+    seconde suspendue, quinte et septieme telles qu'annotees, et on prend la qualite qui a exactement ces sons.
+  - Ce qui reste hors des tables de triades et d'accords. Billboard : 2,2 % des accords en triades (1810, dont la
+    basse seule `1` 1649 fois), 2,3 % en accords (1954 : s'y ajoutent `5(b7)` 107 fois et `sus2(b7)` 37 fois).
+    Rock Corpus : 1,2 % (426 : `V11` 129 fois, sans tierce ni quinte de V ; ecritures non documentees 297).
+    Avant : 8,4 % et 1,6 %.
+  - Ce que ca donne : `Vsus4` est la douzieme "triade" de Billboard (1583 fois, dans 206 annotations sur 890),
+    `V7sus4` s'y rencontre 947 fois, et `IV V7sus4 I` 156 fois. Le Rock Corpus n'ecrit aucune quinte a vide : ses
+    auteurs la notent en majuscule ou en minuscule, au juge.
 - Suite : etape 4, fonction par style, generateur de progressions, Surprise, hasard a compteur.
 

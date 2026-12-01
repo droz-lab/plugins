@@ -44,6 +44,17 @@
       },
       "signe": "claude",
       "test": "accords"
+    },
+    {
+      "id": "chiffrage-sans-tierce",
+      "titre": "Quatre accords sans tierce dans le vocabulaire du systeme 12-tet : quinte a vide (V5), quarte suspendue (Vsus4), seconde suspendue (Vsus2), septieme de dominante suspendue (V7sus4). Ils s'ecrivent en majuscules, la figure avant sus (V6sus4, V65sus4 ; V4 = quinte a vide, la quinte a la basse), et designent le meme accord dans tous les modes : le 7 de 7sus4 est toujours une septieme mineure. Aucun oracle : music21 10.5.2 lit ces textes autrement (Vsus4 = sol do, V5 = sol si re), ce sont les tests du moteur qui les verifient",
+      "niveau": "I",
+      "source": {
+        "ref": "decision de Fx du 2026-12-01 : les accords sans tierce entrent dans le vocabulaire ; choix des quatre qualites et de leur ecriture : proposition de Claude, a valider par Fx",
+        "licence": "CC BY 4.0"
+      },
+      "signe": "fx",
+      "test": "accords"
     }
   ]
 }

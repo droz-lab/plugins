@@ -18,7 +18,7 @@
       },
       "accords": {
         "saut": 2,
-        "figures": [["", "6", "64"], ["7", "65", "43", "42"]],
+        "figures": [["5", "4"], ["", "6", "64"], ["7", "65", "43", "42"]],
         "alias": [["/o", "ø"], ["o", "°"]],
         "qualites": [
           { "sons": 3, "casse": "majuscule", "marque": "", "pas": [4, 7] },
@@ -32,7 +32,11 @@
           { "sons": 4, "casse": "minuscule", "marque": "ø", "pas": [3, 6, 10], "fixe": true },
           { "sons": 4, "casse": "minuscule", "marque": "°", "pas": [3, 6, 9], "fixe": true },
           { "sons": 4, "casse": "majuscule", "marque": "+", "pas": [4, 8, 10] },
-          { "sons": 4, "casse": "majuscule", "marque": "+M", "pas": [4, 8, 11] }
+          { "sons": 4, "casse": "majuscule", "marque": "+M", "pas": [4, 8, 11] },
+          { "sons": 2, "casse": "majuscule", "marque": "", "degres": "5" },
+          { "sons": 3, "casse": "majuscule", "marque": "", "suffixe": "sus4", "degres": "4 5" },
+          { "sons": 3, "casse": "majuscule", "marque": "", "suffixe": "sus2", "degres": "2 5" },
+          { "sons": 4, "casse": "majuscule", "marque": "", "suffixe": "sus4", "degres": "4 5 b7" }
         ]
       }
     }

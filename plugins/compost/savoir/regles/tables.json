@@ -14,10 +14,10 @@
     },
     {
       "id": "table-vocabulaires",
-      "titre": "Trois lectures du meme corpus. Fondamentales : tout accord qui a une fondamentale. Triades et accords : on garde tierce, quinte et septieme telles qu'annotees, on ignore sixtes, neuviemes, onziemes, treiziemes et basse, et on cherche la qualite du systeme qui a ces sons. Rien n'est devine : un accord sans tierce ou sans quinte (quinte a vide, sus4, sus2, basse seule), ou ecrit hors des conventions publiees de son corpus, n'entre pas dans ces deux lectures ; il coupe le passage et il est denombre dans \"hors\", avec sa raison. Ses deux voisins comptent alors chacun une fois, meme identiques (V Vsus4 V : deux V, aucune transition). Chaque corpus est lu selon ses propres conventions publiees, meme quand elles divergent (un 11 a une tierce dans Billboard, V11 n'en a pas dans le Rock Corpus)",
+      "titre": "Trois lectures du meme corpus. Fondamentales : tout accord qui a une fondamentale. Triades (l'accord sans sa septieme : triade, accord suspendu ou quinte a vide) et accords : on garde, tels qu'annotes, la tierce, la quarte ou la seconde suspendue, la quinte et la septieme, on ignore sixtes, neuviemes, onziemes, treiziemes et basse, et on prend la qualite du systeme qui a exactement ces sons. Rien n'est devine : un accord sans quinte (dont une basse seule), ou dont les sons ne font aucune qualite du systeme, ou ecrit hors des conventions publiees de son corpus, n'entre pas dans ces deux lectures ; il coupe le passage et il est denombre dans \"hors\", avec sa raison. Ses deux voisins comptent alors chacun une fois, meme identiques (V V11 V : deux V, aucune transition). Chaque corpus est lu selon ses propres conventions publiees, meme quand elles divergent (un 11 a une tierce dans Billboard, V11 n'en a pas dans le Rock Corpus)",
       "niveau": "I",
       "source": {
-        "ref": "proposition de conception (Claude), a valider par Fx ; syntaxe des accords : Harte et al. 2005 (ISMIR), de Haas et Burgoyne 2012 (rapport UU-CS-2012-018, tableau 1) et page du Rock Corpus",
+        "ref": "proposition de conception (Claude) ; accords sans tierce comptes depuis la decision de Fx du 2026-12-01 ; reste a valider par Fx ; syntaxe des accords : Harte et al. 2005 (ISMIR), de Haas et Burgoyne 2012 (rapport UU-CS-2012-018, tableau 1) et page du Rock Corpus",
         "licence": "CC BY 4.0"
       },
       "signe": "claude",
