@@ -5,7 +5,7 @@
 
 // Hasard a compteur (paliers/PALIER-1.md, module 10 ; regles hasard-compteur et hasard-cle).
 // Un tirage est une fonction pure de sa cle : (graine, role, section, mesure, pas, usage).
-// Pas d'etat, pas d'ordre d'appel : la meme cle rend le meme tirage, sur toutes les machines,
+// Pas d'etat, pas d'ordre d'appel : la meme cle rend le meme tirage (arithmetique entiere seulement),
 // qu'on parte du debut ou du milieu. Changer un seul champ de la cle donne un tirage sans rapport.
 namespace compost
 {

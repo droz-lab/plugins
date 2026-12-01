@@ -51,7 +51,7 @@ double exponentielle (double x)
 {
     if (x != x)
         return x;
-    if (x > 709.78)
+    if (x > 709.782712893384) // ln du plus grand double
         return std::numeric_limits<double>::infinity();
     if (x < -745.14)
         return 0.0;

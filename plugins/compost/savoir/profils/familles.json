@@ -3,7 +3,7 @@
   "profils": [
     {
       "id": "rock-pop-folk",
-      "titre": "Rock, pop et folk. Mesure : les comptes du Rock Corpus et de McGill Billboard, additionnes (rock et pop de 1950 a 1991). Rien d'ouvert pour le folk : memes tables. Pas d'etiquettes de fonction : aucune regle calculable n'est publiee pour ce repertoire",
+      "titre": "Rock, pop et folk. Mesure : les comptes du Rock Corpus et de McGill Billboard, additionnes. Rien d'ouvert pour le folk : memes tables. Pas d'etiquettes de fonction : aucune regle calculable n'est publiee pour ce repertoire",
       "niveau": "P",
       "source": {
         "ref": "Rock Corpus (de Clercq et Temperley) et McGill Billboard (Burgoyne, Wild et Fujinaga) : voir les notices des deux tables",

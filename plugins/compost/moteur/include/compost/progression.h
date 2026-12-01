@@ -19,6 +19,7 @@
 //    mesure. 1 : toutes les progressions permises a egalite, seules les contraintes dures bornent.
 //    Le contenu d'information moyen monte avec le reglage.
 // 3. Le hasard est a compteur : meme base, meme demande, meme graine = memes accords.
+//    Verifie a chaque PR sur Linux et Windows (x86-64) ; pas encore sur Mac.
 //
 // La progression d'une section se calcule toujours entiere : elle depend de sa longueur et de ses
 // cases imposees, pas du point ou on commence a la jouer.
@@ -46,9 +47,11 @@ struct Pas
     std::string chiffrage;      // l'accord ecrit dans le mode
     bool impose = false;
     bool tenu = false;          // meme accord que la case d'avant : rien de nouveau, 0 bit
-    double information = 0.0;   // bits : -log2 de sa probabilite dans le style, parmi les accords permis ici
+    // bits : -log2 de sa probabilite dans le style, parmi les accords du mode et les emprunts (moins l'accord
+    // d'avant). Le depart sur la tonique et les cases imposees filtrent sans changer cette mesure.
+    double information = 0.0;
     double entropie = 0.0;      // bits : incertitude du style avant ce choix
-    int candidats = 0;          // nombre d'accords permis ici par les contraintes dures
+    int candidats = 0;          // nombre d'accords parmi lesquels cette probabilite se lit
     int ordre = -1;             // accords de contexte qui ont servi : 2, 1, 0, ou -1 sans aucune donnee
     bool repli = false;         // le contexte complet n'a jamais ete prolonge dans les tables
     bool uniforme = false;      // aucun accord permis n'a ete compte : tirage a egalite

@@ -331,7 +331,15 @@ Progression progression (const Base& base, const Demande& d)
 
     Calcul c { *s, modele, {}, {}, d.surprise == 0.0, 1.0, {} };
     if (d.surprise > 0.0)
+    {
         c.b = (1.0 - d.surprise) / d.surprise;
+        // Un reglage si petit que l'exposant deborde : c'est le cas limite, la plus probable.
+        if (! (c.b < 1.0e300))
+        {
+            c.b = 1.0;
+            c.maximum = true;
+        }
+    }
 
     // Rend le rang de l'element qui a ce symbole, en l'ajoutant au besoin. -1 : accord hors du vocabulaire.
     const auto element = [&] (const Accord& a, bool permis) {
@@ -436,12 +444,14 @@ Progression progression (const Base& base, const Demande& d)
     }
 
     const bool boucle = d.boucle && n >= 2;
-    if (boucle)
+    // Garde de cout : le calcul parcourt (accords possibles)^3 par evenement, et en boucle une fois par
+    // couple de depart. Au-dela, on refuse plutot que de bloquer plusieurs secondes.
     {
-        const double combinaisons = static_cast<double> (c.candidats (0).size()) * static_cast<double> (c.candidats (1).size())
-                            * n * static_cast<double> (c.taille()) * c.taille() * c.taille();
-        if (combinaisons > 4.0e8)
-            return refuser ("cases", "trop de combinaisons pour une boucle de cette taille : imposer le premier accord, ou garder departTonique");
+        const double departs = boucle ? static_cast<double> (c.candidats (0).size()) * static_cast<double> (c.candidats (1).size()) : 1.0;
+        const double combinaisons = departs * n * static_cast<double> (c.taille()) * c.taille() * c.taille();
+        if (combinaisons > 3.0e7)
+            return refuser ("cases", "trop de combinaisons (" + std::to_string (c.taille()) + " accords possibles sur " + std::to_string (n)
+                                         + " cases) : raccourcir la section, imposer des accords ou reduire les emprunts");
     }
     std::vector<int> choisis (static_cast<size_t> (n), -1);
     if (! (boucle ? enBoucle (d, c, choisis) : lineaire (d, c, choisis)))
@@ -476,7 +486,7 @@ Progression progression (const Base& base, const Demande& d)
             avant2 = t >= 2 ? choisis[static_cast<size_t> (t - 2)] : -1;
         }
         const auto& l = c.ligne (t, avant2, avant1);
-        pas.information = -l.ln[static_cast<size_t> (choisi)] / ln2;
+        pas.information = 0.0 - l.ln[static_cast<size_t> (choisi)] / ln2;
         pas.entropie = l.entropie;
         pas.candidats = l.candidats;
         pas.ordre = l.ordre;

@@ -248,7 +248,8 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
       Billboard (745 morceaux). Ils ne publient ni la borne d'ordre ni la methode d'echappement : on ne pretend
       pas refaire leur modele. Gold et al. 2019 porte sur des melodies, pas des accords. Agres et al. 2017
       n'a tire que des boucles de faible contenu d'information.
-    - IDyOM par defaut : methode C, lissage interpole, ordre non borne, base 1 / (alphabet + 1 - symboles vus),
+    - Formules lues dans Pearce 2005 (these, chapitre 6) et Pearce et Wiggins 2004 (JNMR 33(4)), reglages dans le
+      code d'IDyOM. IDyOM par defaut : methode C, lissage interpole, ordre non borne, base 1 / (alphabet + 1 - symboles vus),
       puis renormalisation. Ici : methode C interpolee, deux accords de contexte, base 1 / alphabet (somme 1
       sans renormaliser).
     - Philox : l'article ne dit pas quels mots du compteur sont multiplies ; lu dans le code de Random123
@@ -258,7 +259,8 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - `calcul` : logarithme et exponentielle ecrits avec les quatre operations, compilation sans fusion
     multiplication-addition. Raison : `std::log` et `std::exp` different d'un systeme a l'autre sur le dernier
     chiffre, et "meme recette = meme fichier" doit tenir entre Windows, Linux et Mac. Trois valeurs sont gardees au
-    bit pres dans les tests, et sept progressions : Linux et Windows les verifient a chaque PR.
+    bit pres dans les tests, et sept progressions : Linux et Windows (x86-64) les verifient a chaque PR. Pas
+    encore verifie sur Mac (ARM64), qui n'est pas compile sur les PR.
   - `modele` : probabilites a partir des tables d'un profil, comptes additionnes. Symbole = classe de la
     fondamentale reelle + qualite.
   - `savoir` : deux sections de plus, `fonctions` et `profils` (format inchange, 1). Cinq profils : `rock-pop-folk`
@@ -276,6 +278,15 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
       est de compter par mode dans le pipeline (pas fait).
     - Un accord du mode jamais vu dans les corpus (`III+` en `fx-mineur-plus`) reste possible a Surprise haute,
       vers 23 bits.
+  - Relecture par un second agent avant fusion (2026-12-01), rien de bloquant. Il a recalcule le modele en
+    Python sur les deux tables (ecarts sous 1e-15 bit), enumere toutes les boucles de 3 et 4 accords en ionien
+    et compare 20000 tirages par reglage a P^b (khi-deux dans la norme, Surprise 0 = la plus probable dans neuf
+    problemes, Surprise 1 = egalite), teste des demandes et des fichiers hostiles sous ASan et UBSan sans
+    plantage. Corrige dans la meme PR : garde de cout (une demande acceptee pouvait bloquer 30 s ; au-dela de
+    3e7 combinaisons elle est refusee), test par enumeration ajoute, reglage Surprise minuscule traite comme 0,
+    seuil de l'exponentielle, periode non sourcee retiree d'un titre, textes qui disaient "toutes les machines"
+    ou "parmi les accords permis ici" a tort. Reste : le calcul est lent (tables de hachage et allocations dans
+    la boucle), a reprendre avant le plugin.
   - Pas fait, volontairement : elaboration (dominantes secondaires, substitution tritonique : module 6 de la fiche,
     qui n'a pas d'etape a lui), rythme harmonique et recette (etape 6), tables classiques et jazz, comptage par
     mode et debuts de section, placement des ecarts selon l'incertitude (Cheung 2019), contrainte "accords tous

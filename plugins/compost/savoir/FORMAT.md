@@ -220,6 +220,7 @@ degres qu'il contient. Exemple complet : `fonctions/quinn.json`. En plus de la n
 - Regle de lecture : un accord porte l'etiquette qui admet tous ses degres ; a plusieurs, celle qui a le plus de
   declencheurs dans l'accord ; encore a egalite, toutes. Aucune ne l'admet : pas d'etiquette (`iii7` chez Quinn).
 - `exceptions` (facultatif) : un accord fait exactement de ces degres porte cette etiquette, avant toute autre regle.
+  L'etiquette d'une exception est libre : elle n'a pas a figurer dans `etiquettes` (`Tx`).
 - Une fonction etiquette, elle n'interdit rien. La source de `fonction-quinn` donne le cycle T, S, D, T comme une
   tendance du style classique, pas comme une regle : aucun enchainement n'est filtre.
 
@@ -248,16 +249,16 @@ Rien de ceci n'est dans un fichier : c'est ce que le moteur calcule a partir des
   `p_k(e) = (compte(e) + t x p_(k-1)(e)) / (n + t)`, avec n le nombre de fois ou le contexte est prolonge et t le
   nombre d'accords differents qui le prolongent. Sous l'ordre zero : tous les symboles a egalite. Un contexte jamais
   prolonge s'en remet au plus court ; le rapport le signale (`repli`).
-- Contenu d'information (`information-contenu`) : `-log2` de la probabilite, en bits, parmi les accords permis a
-  cet endroit. Entropie : l'incertitude avant le choix.
+- Contenu d'information (`information-contenu`) : `-log2` de la probabilite, en bits, parmi les accords du mode et
+  les emprunts, moins l'accord d'avant. Le depart sur la tonique et les cases imposees ne changent pas cette mesure. Entropie : l'incertitude avant le choix.
 - Contraintes dures (`progression-contraintes`), avant tout tirage : accords du mode ou emprunts declares, deux
   accords voisins differents, cases imposees. Par defaut la premiere case libre est sur le premier degre et la
   progression se rejoue en boucle (le contexte du premier accord est la fin de la boucle).
 - Surprise (`surprise-inclinaison`) : chaque progression permise pese `P^b`, `b = (1 - s) / s`. A 0, la plus
   probable ; a 0,5, le style tel qu'il est mesure ; a 1, toutes a egalite.
 - Hasard (`hasard-compteur`, `hasard-cle`) : un tirage par accord nouveau, cle = (graine, role 0, section, rang de
-  la case, pas 0, usage 1). Meme base, meme demande : memes accords, sur toutes les machines
-  (`calcul-reproductible`).
+  la case, pas 0, usage 1). Meme base, meme demande : memes accords (`calcul-reproductible`), verifie a chaque
+  PR sur Linux et Windows, pas encore sur Mac.
 
 ## Chiffrage des accords
 

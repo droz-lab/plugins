@@ -310,6 +310,69 @@ void contraintes (const Base& base)
     verifier (progression (base, demande ("eolien", { "?", "?" }, 0.5, 1)).pas[0].fonctions.empty(), "rock-pop-folk : pas d'etiquettes de fonction");
 }
 
+// Toutes les boucles de trois accords en majeur, depart sur I : 6 x 5 = 30. Leur probabilite se lit
+// dans le rapport d'une demande tout imposee, qui ne tire rien. Le generateur doit rendre la plus
+// probable a Surprise 0, tirer chacune en proportion de P^b, et toutes a egalite a Surprise 1.
+void enumeration (const Base& base)
+{
+    const char* accords[] = { "ii", "iii", "IV", "V", "vi", "vii°" };
+    std::vector<std::string> boucles;
+    std::vector<double> bits;
+    for (const char* a : accords)
+        for (const char* b : accords)
+            if (std::string (a) != b)
+            {
+                const auto r = progression (base, demande ("ionien", { "I", a, b }, 0.5, 1));
+                boucles.push_back (ecrite (r));
+                bits.push_back (r.information);
+            }
+    size_t meilleure = 0;
+    for (size_t i = 1; i < bits.size(); ++i)
+        if (bits[i] < bits[meilleure])
+            meilleure = i;
+    verifier (boucles.size() == 30 && ecrite (progression (base, demande ("ionien", { "?", "?", "?" }, 0.0, 1))) == boucles[meilleure],
+              "enumeration : Surprise 0 rend la plus probable des 30 boucles (" + boucles[meilleure] + ")");
+    verifier (ecrite (progression (base, demande ("ionien", { "?", "?", "?" }, 1e-310, 1))) == boucles[meilleure],
+              "un reglage Surprise minuscule se comporte comme 0");
+
+    const int tirages = 2000;
+    for (double surprise : { 0.5, 0.8, 1.0 })
+    {
+        const double b = (1.0 - surprise) / surprise;
+        std::vector<double> attendu;
+        double total = 0.0;
+        for (double v : bits)
+        {
+            attendu.push_back (exponentielle (-b * v * ln2));
+            total += attendu.back();
+        }
+        std::vector<int> vues (boucles.size(), 0);
+        bool connues = true;
+        for (std::uint64_t graine = 1; graine <= static_cast<std::uint64_t> (tirages); ++graine)
+        {
+            const auto tiree = ecrite (progression (base, demande ("ionien", { "?", "?", "?" }, surprise, graine)));
+            bool trouvee = false;
+            for (size_t i = 0; i < boucles.size() && ! trouvee; ++i)
+                if (boucles[i] == tiree)
+                {
+                    ++vues[i];
+                    trouvee = true;
+                }
+            connues = connues && trouvee;
+        }
+        // Ecart de chaque frequence a P^b / Z, en ecarts types : sous 4,5 partout (30 boucles, 3 reglages).
+        double pire = 0.0;
+        for (size_t i = 0; i < boucles.size(); ++i)
+        {
+            const double p = attendu[i] / total;
+            const double ecartType = std::sqrt (p * (1.0 - p) / tirages);
+            pire = std::max (pire, std::abs (static_cast<double> (vues[i]) / tirages - p) / ecartType);
+        }
+        verifier (connues && pire < 4.5, "enumeration : a Surprise " + std::to_string (surprise) + ", chaque boucle est tiree en proportion de P^b (pire ecart "
+                                             + std::to_string (pire) + " ecarts types)");
+    }
+}
+
 // Progressions gardees : elles ne changent que si les tables, le modele ou le hasard changent, et
 // alors c'est voulu et ecrit. Les memes sur toutes les machines (calcul reproductible).
 void gardees (const Base& base)
@@ -358,5 +421,6 @@ void essaisProgression (const std::filesystem::path& exemples, const std::filesy
     profils (base, exemples);
     refus (base);
     contraintes (base);
+    enumeration (base);
     gardees (base);
 }

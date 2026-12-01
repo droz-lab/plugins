@@ -25,7 +25,7 @@
     },
     {
       "id": "calcul-reproductible",
-      "titre": "Tout calcul qui decide d'une note n'utilise que les quatre operations de la norme IEEE 754, dans un ordre fixe, sans fusion multiplication-addition : logarithme et exponentielle sont ecrits dans le moteur, pas pris a la bibliotheque mathematique du systeme",
+      "titre": "Tout calcul qui decide d'une note n'utilise que les quatre operations de la norme IEEE 754, dans un ordre fixe, sans fusion multiplication-addition : logarithme et exponentielle sont ecrits dans le moteur, pas pris a la bibliotheque mathematique du systeme. Verifie a chaque PR sur Linux et Windows (x86-64), pas encore sur Mac",
       "niveau": "P",
       "source": {
         "ref": "IEEE 754-2019 (les quatre operations sont arrondies exactement ; les fonctions transcendantes ne sont que recommandees)",
@@ -57,7 +57,7 @@
     },
     {
       "id": "progression-contraintes",
-      "titre": "Contraintes dures d'une progression, appliquees avant tout tirage : un accord libre est un accord du mode ou un emprunt declare ; deux accords qui se suivent different ; les cases imposees sont respectees. Par defaut, et debrayable : la premiere case libre prend un accord pose sur le premier degre, et la progression se rejoue en boucle (son dernier accord revient au premier). La probabilite d'un accord se lit parmi les accords permis a cet endroit",
+      "titre": "Contraintes dures d'une progression, appliquees avant tout tirage : un accord libre est un accord du mode ou un emprunt declare ; deux accords qui se suivent different ; les cases imposees sont respectees. Par defaut, et debrayable : la premiere case libre prend un accord pose sur le premier degre, et la progression se rejoue en boucle (son dernier accord revient au premier). La probabilite d'un accord se lit parmi les accords du mode et les emprunts, moins l'accord d'avant : le depart sur la tonique et les cases imposees filtrent sans changer cette mesure",
       "niveau": "I",
       "source": {
         "ref": "proposition de conception (Claude), a valider par Fx ; les tables ne disent ni le mode ni le debut des sections",
