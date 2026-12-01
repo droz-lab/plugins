@@ -343,6 +343,78 @@ En memoire et dans les tables, un accord ne depend d'aucun mode : fondamentale c
 explicite. Cette ecriture de reference (`bVII`, `IM7`, `iM7`, `I+M7` ; `7` = septieme mineure) sert aux tables de
 corpus, aux tests et a l'oracle, pas a la saisie. Regle `chiffrage-reference`.
 
+## La recette
+
+Une recette n'est pas un fichier de la base : c'est ce qu'on demande au moteur (`../moteur/include/compost/recette.h`,
+regles `recette-format` et `recette-cycle`). Un fichier JSON en UTF-8, que la ligne de commande, le futur plugin et le
+serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
+
+```json
+{
+  "recette": 1,
+  "titre": "Nappe en la fx-mineur-plus",
+  "tonique": "la",
+  "mode": "fx-mineur-plus",
+  "style": "electro",
+  "tempo": 145,
+  "graine": 20261201,
+  "mesure": "4/4",
+  "harmonie": { "sons": 3, "accords_par_mesure": 1, "depart_tonique": true, "boucle": true },
+  "sections": [
+    { "nom": "A", "mesures": 8, "progression": "auto", "accords": 4, "surprise": 0.3 },
+    { "nom": "B", "mesures": 8, "progression": ["i", "iv", "V7", "i"] }
+  ],
+  "voix": { "nombre": "auto", "ecriture": "ecriture-libre", "texture": "fusion", "tessitures": [["la2", "mi5"]] },
+  "export": { "pistes": "une", "velocite": 80 }
+}
+```
+
+| Champ | Obligatoire | Contenu |
+|---|---|---|
+| `recette` | oui | 1, le format de la recette |
+| `titre` | non | nom de la sequence MIDI et titre de la partition. Defaut : `Compost` |
+| `tonique` | oui | nom de note, dans une des langues du systeme (`la`, `sib`, `F#`). Refusee si l'armature depasse sept dieses ou bemols (`sol#` ionien : ecrire `lab`) |
+| `mode` | oui | identifiant ou alias d'un mode de la base |
+| `style` | oui | identifiant d'un profil de style (`profils/`) |
+| `tempo` | oui | noires par minute, entier de 20 a 400 |
+| `graine` | oui | entier de 0 a 2^53 - 1 |
+| `mesure` | non | `2/4`, `3/4` ou `4/4` (defaut) |
+| `harmonie.sons` | non | 3 (triades, defaut) ou 4 (triades et accords de quatre sons) |
+| `harmonie.accords_par_mesure` | non | 1 (defaut) ou 2 (mesure a 2 ou 4 temps) |
+| `harmonie.depart_tonique`, `harmonie.boucle` | non | contraintes de `progression-contraintes`, vraies par defaut. `boucle` vaut aussi pour la conduite des voix de la piece |
+| `sections[].nom` | non | defaut : A, B, C... |
+| `sections[].mesures` | oui | de 1 a 256, et 256 accords au plus par section (mesures x accords par mesure) et dans la piece |
+| `sections[].progression` | non | `"auto"` (defaut) ou une liste de chiffrages classiques, `"?"` pour une case libre |
+| `sections[].accords` | non | avec `"auto"` seulement : longueur du cycle, 256 au plus. Defaut : toute la section. Un long cycle libre peut etre refuse (trop de combinaisons) : le message le dit |
+| `sections[].surprise` | non | de 0 a 1, defaut 0,5 |
+| `sections[].emprunts` | non | accords permis en plus de ceux du mode |
+| `voix.nombre` | non | `"auto"` (defaut) ou de 2 a 16. En pratique, avec les tessitures par defaut, cinq voix au plus passent la garde de cout ; au-dela, des tessitures taillees voix par voix |
+| `voix.ecriture` | non | profil d'ecriture (`ecritures/`), defaut `ecriture-libre` |
+| `voix.texture` | non | `independantes` (defaut) ou `fusion` |
+| `voix.tessitures` | non | `"defaut"` (celles du profil d'ecriture) ou des paires `["fa2", "sol5"]`, de la basse vers le haut ; une seule paire vaut pour toutes les voix |
+| `voix.eteintes` | non | regles perceptives debrayees |
+| `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
+| `export.velocite` | non | de 1 a 127, defaut 80 |
+
+- Le cycle d'une section se repete pour remplir ses cases (mesures x accords par mesure) : sa longueur doit en etre
+  un diviseur. Il se calcule une fois (hasard : graine de la recette, rang de la section).
+- Puis toute la piece est realisee a plusieurs voix d'un seul tenant : un seul nombre de voix pour la recette.
+- Un champ inconnu, d'un mauvais type, hors bornes, ou qui nomme ce que la base n'a pas : refus, le message nomme le
+  champ (`champ "sections[1].mesures" : vaut 0, attendu de 1 a 256`), et la ligne de commande n'ecrit rien. Les erreurs du
+  generateur et de la conduite des voix sont traduites en champs de la recette (`sections[0].progression[1]`,
+  `voix.tessitures`).
+
+## Exports
+
+- MIDI (`export-midi`, `export-midi-ordre`) : format 1, 480 ticks par noire, piste 1 = carte de tempo (nom,
+  mesure, tempo), puis les notes. Un accord tenu prolonge ses notes. Pas d'armature MIDI.
+- MusicXML 4.0 (`export-musicxml`, `export-orthographe`, `export-armature`, `export-portees`) : une partie sur deux
+  portees, chiffrage sous la basse, notes orthographiees d'apres leur degre dans l'accord. Valide contre le schema
+  XSD 4.0. Le systeme doit avoir sept noms de notes en douze pas (le 12-tet de la base).
+- Rapport en texte : accords, contenu d'information, voix, verdicts du critique.
+- `export-deterministe` : memes fichiers a l'octet ; les fichiers de `../recettes/reference/` sont compares a
+  chaque PR.
+
 ## Ce que le moteur refuse
 
 Avec la moindre erreur, aucune regle n'est chargee. Chaque message nomme le fichier et le champ :

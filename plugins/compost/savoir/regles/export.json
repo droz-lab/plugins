@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "recette-format",
+      "titre": "Une recette est un fichier JSON lisible (savoir/FORMAT.md, La recette) : tonique, mode, style, tempo, graine, sections, voix, export. Un champ inconnu, d'un mauvais type ou hors bornes, un mode, un style, une tonique ou un profil d'ecriture absents de la base : refus, avec un message qui nomme le champ, et aucun fichier ecrit ; une erreur du generateur ou de la conduite des voix est traduite en champ de la recette. 256 accords au plus par section et dans la piece. Une marque d'ordre des octets en tete est sautee. La graine est un entier de 0 a 2^53 - 1, que tout lecteur JSON garde exactement",
+      "niveau": "I",
+      "source": {
+        "ref": "paliers/PALIER-1.md (recette, cas limites), valide par Fx le 2026-12-01 ; noms et bornes des champs : proposition de conception (Claude)",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "recette"
+    },
+    {
+      "id": "recette-cycle",
+      "titre": "La progression d'une section est un cycle : une liste ecrite a la main (sa longueur), ou \"auto\" avec \"accords\" cases libres (par defaut, toute la section). Le cycle se repete pour remplir les mesures x accords par mesure de la section, dont sa longueur doit etre un diviseur. Le cycle se calcule une fois, avec la graine de la recette et le rang de la section",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "recette"
+    },
+    {
+      "id": "export-midi",
+      "titre": "Fichier MIDI standard de format 1, 480 ticks par noire : la piste 1 est la carte de tempo (nom de la sequence, mesure FF 58 avec 24 horloges par clic et 8 triples croches par noire, tempo FF 51), puis une piste de notes (toutes les voix, un unisson ne joue qu'une note) ou une piste par voix ; canal 1 partout (en format 1 les pistes separent deja les voix, et le canal 10 est la batterie en General MIDI). Un octet de statut a chaque evenement, temps delta en quantite a longueur variable, fin de piste FF 2F 00 a la meme date dans toutes les pistes. Fin de note : 0x8n, velocite 64. Un accord tenu prolonge ses notes au lieu de les rejouer. Pas d'armature FF 59 : elle ne sait dire que majeur ou mineur, et mentirait sur un mode",
+      "niveau": "C",
+      "source": {
+        "ref": "Standard MIDI Files 1.0 (MIDI Manufacturers Association), copie integrale lue le 2026-12-01 ; velocite de fin de note 64 : MIDI 1.0, d'apres le forum de la MIDI Association",
+        "url": "https://www.music.mcgill.ca/~ich/classes/mumt306/StandardMIDIfileformat.html",
+        "licence": "norme, aucun texte repris"
+      },
+      "test": "export_midi"
+    },
+    {
+      "id": "export-midi-ordre",
+      "titre": "A la meme date, dans une piste : les meta-evenements, puis les fins de note, puis les debuts de note, puis par hauteur et canal. Une note rejouee n'est ainsi jamais coupee par sa propre fin. La norme ne dit rien de l'ordre des notes a la meme date : c'est une pratique, que le tri rend explicite au lieu de la laisser a l'hote",
+      "niveau": "I",
+      "source": {
+        "ref": "forum de la MIDI Association, Reordering simultaneous events (lu le 2026-12-01) : aucune regle dans la norme, fins avant debuts conseillees ; choix Claude",
+        "url": "https://midi.org/community/midi-specifications/reordering-simultaneous-events",
+        "licence": "aucun texte repris"
+      },
+      "signe": "claude",
+      "test": "export_midi"
+    },
+    {
+      "id": "export-musicxml",
+      "titre": "Partition MusicXML 4.0 partwise, enfants dans l'ordre impose par le schema XSD 4.0. Une partie Harmonie sur deux portees (cle de sol, cle de fa), une division par noire, une mesure de partition par mesure de la recette, tempo affiche et joue, nom de section en repere, chiffrage de chaque nouvel accord sous la portee du bas, notes d'un accord tenu liees, double barre finale. Alteration dessinee quand elle differe de l'armature ou de ce qui court dans la mesure, a cette octave et sur cette portee",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicXML 4.0, W3C Music Notation Community Group (reference des elements et tutoriel), lue le 2026-12-01 ; fichiers valides contre le XSD 4.0 avec xmllint",
+        "url": "https://www.w3.org/2021/06/musicxml40/",
+        "licence": "W3C Community Final Specification Agreement : implementation libre"
+      },
+      "test": "export_musicxml"
+    },
+    {
+      "id": "export-orthographe",
+      "titre": "Chaque note de la partition prend le nom que son degre lui donne dans l'accord (notesAccord) : en la bemol majeur, V7 = mib sol sib reb, jamais re# ni la#. L'octave suit le nom (si#3 = do4)",
+      "niveau": "I",
+      "source": {
+        "ref": "consequence du stockage des accords en degres (module 3, paliers/PALIER-1.md) ; proposition de conception (Claude)",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "export_musicxml"
+    },
+    {
+      "id": "export-armature",
+      "titre": "Armature de la partition : un mode qui est une rotation de la gamme majeure (les sept modes diatoniques) prend l'armature de cette gamme, sans alteration (re dorien : aucune). Tout autre mode prend l'armature du majeur ou du mineur de sa tonique selon sa tierce (la mineur harmonique et la fx-mineur-plus : aucune, sol# dessine), le reste en alterations. Au-dela de sept dieses ou bemols (sol# majeur), la recette est refusee et la tonique enharmonique proposee (lab)",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx : l'armature modale et l'armature du majeur ou du mineur de la tonique se rencontrent toutes deux",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "export_musicxml"
+    },
+    {
+      "id": "export-portees",
+      "titre": "Repartition des voix sur les deux portees : la moitie grave des voix (arrondie vers le bas) en cle de fa, le reste en cle de sol. Une voix reste sur sa portee d'un bout a l'autre",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "export_musicxml"
+    },
+    {
+      "id": "export-deterministe",
+      "titre": "Meme recette, meme base, meme version du moteur : memes fichiers MIDI, MusicXML et rapport, a l'octet. Ni date ni chemin dans les fichiers. Verifie a chaque PR sur Linux et Windows contre les fichiers de reference de recettes/reference/ (une recette par famille de style)",
+      "niveau": "P",
+      "source": {
+        "ref": "paliers/PALIER-1.md, cas limites et C'est fait quand ; regle calcul-reproductible",
+        "licence": "a nous"
+      },
+      "test": "reference"
+    }
+  ]
+}

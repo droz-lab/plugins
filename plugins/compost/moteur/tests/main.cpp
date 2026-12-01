@@ -23,7 +23,8 @@ bool testConnu (const std::string& nom)
 {
     for (const char* connu : { "hauteurs", "gammes", "modes", "accords", "tables", "tables_declercq_temperley_2011",
                                "hasard", "calcul", "modele", "fonctions", "profils", "progression",
-                               "voix", "critique", "oracle_voix" })
+                               "voix", "critique", "oracle_voix",
+                               "recette", "export_midi", "export_musicxml", "reference" })
         if (nom == connu)
             return true;
     return false;
@@ -43,6 +44,7 @@ int main (int argc, char** argv)
     essaisHasard (argv[1], argv[2]);
     essaisProgression (argv[1], argv[2]);
     essaisVoix (argv[1], argv[2]);
+    essaisRecette (argv[1], argv[2]);
 
     std::cout << "moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << " : "
               << (echecs == 0 ? "tout passe" : std::to_string (echecs) + " echec(s)") << "\n";

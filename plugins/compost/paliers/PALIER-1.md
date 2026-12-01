@@ -133,12 +133,14 @@ Un fichier texte, lisible, comparable d'une version a l'autre, que Claude peut e
   "tempo": 145,
   "graine": 20261201,
   "sections": [
-    { "nom": "A", "mesures": 8, "progression": "auto", "surprise": 0.3 },
-    { "nom": "B", "mesures": 8, "progression": ["i", "iv", "V7", "i"], "surprise": 0.0 }
+    { "nom": "A", "mesures": 8, "progression": "auto", "accords": 4, "surprise": 0.3 },
+    { "nom": "B", "mesures": 8, "progression": ["i", "iv", "V7", "i"] }
   ],
-  "voix": { "nombre": "auto", "tessitures": "defaut", "texture": "fusion", "regles": { "profil": "aucun" } }
+  "voix": { "nombre": "auto", "tessitures": [["la2", "mi5"]], "texture": "fusion", "ecriture": "ecriture-libre" }
 }
 ```
+
+Format complet (etape 6) : `../savoir/FORMAT.md`, "La recette". Exemples : `../recettes/`.
 
 - Les accords se stockent en degres : changer de tonique est une simple relecture.
 - `progression` : une liste ecrite a la main, ou "auto" (tirage dans la table du style).
@@ -156,8 +158,8 @@ Ce que le palier 1 pose pour ca, sans rien trancher :
   et ecrivent le meme fichier.
 - Le moteur stocke les accords en degres : l'orthographe des notes (do diese ou re bemol) se deduit de la tonalite.
   C'est ce qui manque au MIDI pour faire une partition propre.
-- Export MusicXML en plus du MIDI (etape 6) : la partition s'ouvre tout de suite dans MuseScore, sans attendre
-  un rendu maison.
+- Export MusicXML en plus du MIDI (fait a l'etape 6) : la partition s'ouvre tout de suite dans MuseScore, sans
+  attendre un rendu maison. Notes orthographiees d'apres leur degre dans l'accord, chiffrage sous la basse.
 
 A etudier dans un cadrage a part, avant le palier 2 :
 
@@ -193,7 +195,7 @@ Rien de ceci n'a ete verifie : ce sont des pistes, pas des choix.
 ## C'est fait quand
 
 - [ ] Dix progressions ecoutees dans Live par Fx, verdict note.
-- [ ] Meme recette et meme graine : meme fichier (test automatique).
+- [x] Meme recette et meme graine : meme fichier (test automatique, fichiers de reference : etape 6).
 - [ ] Tests verts, oracle music21 compris.
 - [ ] Chaque regle de la base a son identifiant, sa source, son niveau et son test.
 - [ ] Le serveur MCP repond a : generer une progression, analyser une suite d'accords, expliquer une regle.
@@ -208,7 +210,7 @@ embarque.
 
 ## Ordre de travail
 
-Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 5 (journal dans `../NOTES.md`).
+Une PR par etape, chacune avec ses tests. Fait : etapes 1 a 6 (journal dans `../NOTES.md`).
 
 1. Squelette : dossiers, CMake du moteur (compile sans JUCE, teste par `ctest`), format des fichiers de la base.
 2. Hauteurs, gammes, modes, accords en degres. Oracle music21.
@@ -266,6 +268,11 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
   D23), restriction des directes aux voix extremes.
 - Tranche par Fx le 2026-12-01 : pas de contrainte "accords tous differents" (pas besoin). La progression la plus
   probable de quatre accords reste une alternance de deux, ce que disent les comptes.
+- A valider par Fx (etape 6) : `export-armature` (armature modale pour les sept modes diatoniques : re dorien sans
+  alteration ; sinon celle du majeur ou du mineur de la tonique), `recette-cycle` (une section = un cycle repete),
+  `export-portees` (moitie grave des voix en cle de fa), `export-midi` (une piste Harmonie par defaut, velocite 80).
+- SUPPOSE (etape 6) : tempo entier, mesures 2/4, 3/4 et 4/4 seulement, un accord ou deux par mesure, un seul nombre
+  de voix pour toute la recette (les voix qui entrent ou se taisent d'une section a l'autre restent a faire).
 - A determiner : mode de creation du profil personnalise (ecoute comparee proposee).
 - A determiner : atelier hors DAW, rendu de partition, composition en notation.
 - A lire avant de publier les routes de modulation (palier 4) : brevet US 12198663.

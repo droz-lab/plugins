@@ -1,0 +1,14 @@
+{
+  "recette": 1,
+  "titre": "Essai du profil perso en mi eolien",
+  "tonique": "mi",
+  "mode": "eolien",
+  "style": "perso",
+  "tempo": 100,
+  "graine": 42,
+  "mesure": "3/4",
+  "sections": [
+    { "nom": "A", "mesures": 6, "progression": ["i", "?", "?"], "surprise": 0.5, "emprunts": ["V"] }
+  ],
+  "voix": { "nombre": 3, "texture": "independantes" }
+}

@@ -1,0 +1,34 @@
+# Recettes de Compost
+
+Une recette par famille de style (palier 1, etape 6). Format : `../savoir/FORMAT.md`, "La recette".
+
+| Recette | Ce qu'elle montre |
+|---|---|
+| `classique-savante.json` | re majeur, quatre voix d'apres Open Music Theory, accords de quatre sons, deux accords par mesure, une section ecrite a la main |
+| `rock-pop-folk.json` | sol majeur, tables du Rock Corpus et de Billboard, deux sections a Surprise 0,5 et 0,7, voix "auto" |
+| `jazz-funk-hiphop.json` | re dorien, accords de quatre sons, une piste MIDI par voix |
+| `electro.json` | la fx-mineur-plus, texture fusion (paralleles permises), tessiture resserree |
+| `perso.json` | mi eolien, mesure a 3/4, une case imposee, un emprunt (`V`), trois voix |
+
+Les profils classique, jazz, electro et perso n'ont pas encore de table : leurs accords sont tires a egalite parmi
+ceux du mode, et le rapport le dit.
+
+## Ecouter et lire
+
+`reference/` garde ce que le moteur en tire : `<nom>.mid`, `<nom>.musicxml` et `<nom>.rapport.txt`. Les tests les
+comparent a l'octet a chaque PR.
+
+- Dans Live : glisser le `.mid` sur une piste MIDI (en Arrangement, il se place au marqueur ; en Session, dans la case
+  choisie). Avec `"pistes": "voix"`, chaque voix arrive sur sa piste.
+- Partition : ouvrir le `.musicxml` dans MuseScore.
+- Rapport : accords, contenu d'information en bits, voix, verdicts du critique.
+
+## Fabriquer
+
+```
+cmake -S plugins/compost/moteur -B build-moteur && cmake --build build-moteur
+build-moteur/compost plugins/compost/recettes/electro.json --sortie mes-essais
+```
+
+Si un changement du moteur est voulu et change ces fichiers : refaire `reference/` avec `--sortie
+plugins/compost/recettes/reference`, et reecouter avant de fusionner.

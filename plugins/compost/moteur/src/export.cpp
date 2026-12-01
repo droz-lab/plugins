@@ -1,0 +1,517 @@
+// Exports d'une composition : MIDI, MusicXML, rapport (paliers/PALIER-1.md, module 11 ; regles export-*).
+#include "compost/recette.h"
+#include "compost/version.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <tuple>
+
+namespace compost
+{
+namespace
+{
+// Resolution du fichier MIDI : ticks par noire. 480 se divise par 2, 3, 4, 5, 6, 8, 10, 12, 16.
+constexpr int ticksNoire = 480;
+
+void mot32 (std::vector<std::uint8_t>& o, std::uint32_t v)
+{
+    for (int k = 3; k >= 0; --k)
+        o.push_back (static_cast<std::uint8_t> (v >> (8 * k)));
+}
+void mot16 (std::vector<std::uint8_t>& o, std::uint32_t v)
+{
+    o.push_back (static_cast<std::uint8_t> (v >> 8));
+    o.push_back (static_cast<std::uint8_t> (v));
+}
+
+// Un evenement d'une piste. Ordre a la meme date : meta d'abord, puis fins de note, puis debuts de note
+// (regle export-midi-ordre), puis hauteur et canal : le tri ne depend que des valeurs.
+struct Evenement
+{
+    std::uint32_t tick = 0;
+    int genre = 0; // 0 meta, 1 fin de note, 2 debut de note
+    int note = 0;
+    int canal = 0;
+    std::vector<std::uint8_t> octets;
+    auto cle() const { return std::tie (tick, genre, note, canal); }
+};
+
+std::vector<std::uint8_t> meta (std::uint8_t type, const std::vector<std::uint8_t>& donnees)
+{
+    std::vector<std::uint8_t> o { 0xFF, type };
+    const auto l = quantiteVariable (static_cast<std::uint32_t> (donnees.size()));
+    o.insert (o.end(), l.begin(), l.end());
+    o.insert (o.end(), donnees.begin(), donnees.end());
+    return o;
+}
+
+std::vector<std::uint8_t> texteMeta (std::uint8_t type, const std::string& t)
+{
+    return meta (type, std::vector<std::uint8_t> (t.begin(), t.end()));
+}
+
+// Une piste : evenements tries, temps delta, un octet de statut a chaque evenement (pas de "running
+// status" : la norme le permet sans l'imposer), fin de piste obligatoire a la date "fin".
+void ecrirePiste (std::vector<std::uint8_t>& o, std::vector<Evenement> ev, std::uint32_t fin)
+{
+    std::stable_sort (ev.begin(), ev.end(), [] (const Evenement& a, const Evenement& b) { return a.cle() < b.cle(); });
+    std::vector<std::uint8_t> corps;
+    std::uint32_t avant = 0;
+    for (const auto& e : ev)
+    {
+        const auto d = quantiteVariable (e.tick - avant);
+        corps.insert (corps.end(), d.begin(), d.end());
+        corps.insert (corps.end(), e.octets.begin(), e.octets.end());
+        avant = e.tick;
+    }
+    const auto d = quantiteVariable (fin - avant);
+    corps.insert (corps.end(), d.begin(), d.end());
+    for (std::uint8_t b : { std::uint8_t (0xFF), std::uint8_t (0x2F), std::uint8_t (0x00) })
+        corps.push_back (b);
+    for (std::uint8_t b : { 'M', 'T', 'r', 'k' })
+        o.push_back (b);
+    mot32 (o, static_cast<std::uint32_t> (corps.size()));
+    o.insert (o.end(), corps.begin(), corps.end());
+}
+
+struct Note
+{
+    int hauteur = 0;
+    std::uint32_t debut = 0, fin = 0;
+};
+
+// Un accord tenu (meme accord que la case d'avant) a la meme disposition (voix.h) : ses notes se
+// prolongent au lieu d'etre rejouees.
+bool tenu (const Composition& c, size_t k)
+{
+    return k > 0 && c.accords[k] == c.accords[k - 1] && c.realisation.hauteurs[k] == c.realisation.hauteurs[k - 1];
+}
+
+std::string echapper (const std::string& t)
+{
+    std::string o;
+    for (size_t i = 0; i < t.size(); ++i)
+    {
+        const char ch = t[i];
+        // U+FFFE et U+FFFF (EF BF BE, EF BF BF) ne sont pas des caracteres XML : retires.
+        if (static_cast<unsigned char> (ch) == 0xEF && i + 2 < t.size() && static_cast<unsigned char> (t[i + 1]) == 0xBF
+            && (static_cast<unsigned char> (t[i + 2]) == 0xBE || static_cast<unsigned char> (t[i + 2]) == 0xBF))
+        {
+            i += 2;
+            continue;
+        }
+        switch (ch)
+        {
+            case '&': o += "&amp;"; break;
+            case '<': o += "&lt;"; break;
+            case '>': o += "&gt;"; break;
+            case '"': o += "&quot;"; break;
+            case '\'': o += "&apos;"; break;
+            default:
+                if (static_cast<unsigned char> (ch) >= 0x20 || ch == '\n' || ch == '\t')
+                    o += ch;
+        }
+    }
+    return o;
+}
+
+int divEntiere (int a, int b) { return (a >= 0) ? a / b : -((-a + b - 1) / b); }
+
+// Le nom d'une hauteur jouee dans un accord : celui que son degre lui donne dans l'accord (regle
+// export-orthographe), et son octave, qui suit le nom (si#3 = do4). Faux si la hauteur n'est pas un son de l'accord.
+bool nommer (const Systeme& s, const std::vector<Degre>& sons, int hauteur, Degre& nom, int& octave)
+{
+    for (const auto& son : sons)
+        if (s.classeNote (son) == s.classe (hauteur))
+        {
+            nom = son;
+            octave = divEntiere (hauteur - s.pasNote (son), s.periode) - 1;
+            return true;
+        }
+    return false;
+}
+
+// Le systeme des partitions : sept noms en douze pas, notes naturelles de la gamme majeure (do re mi fa
+// sol la si), et des noms anglais pour les lettres de MusicXML.
+const std::vector<std::string>* lettres (const Systeme& s)
+{
+    if (s.periode != 12 || s.nominaux() != 7 || s.naturels != std::vector<int> { 0, 2, 4, 5, 7, 9, 11 })
+        return nullptr;
+    for (const auto& [langue, noms] : s.noms)
+        if (langue == "en" && noms.size() == 7)
+            return &noms;
+    return nullptr;
+}
+
+// Quintes d'une note dans le cycle (do = 0, sol = 1, fa = -1), alterations comprises : celle de la
+// gamme majeure qui part de cette note.
+int quintes (Degre note)
+{
+    static constexpr std::array<int, 7> parNom { 0, 2, 4, -1, 1, 3, 5 }; // do re mi fa sol la si
+    const int n = ((note.nominal % 7) + 7) % 7;
+    return parNom[static_cast<size_t> (n)] + 7 * note.alteration;
+}
+
+// Alteration que l'armature donne a chaque nom (do = 0 ... si = 6).
+std::array<int, 7> alterationsArmature (int q)
+{
+    static constexpr std::array<int, 7> dieses { 3, 0, 4, 1, 5, 2, 6 };  // fa do sol re la mi si
+    static constexpr std::array<int, 7> bemols { 6, 2, 5, 1, 4, 0, 3 };  // si mi la re sol do fa
+    std::array<int, 7> a {};
+    for (int i = 0; i < std::abs (q); ++i)
+        a[static_cast<size_t> (q > 0 ? dieses[static_cast<size_t> (i % 7)] : bemols[static_cast<size_t> (i % 7)])] += q > 0 ? 1 : -1;
+    return a;
+}
+}
+
+std::vector<std::uint8_t> quantiteVariable (std::uint32_t v)
+{
+    v &= 0x0FFFFFFFu;
+    std::uint8_t tampon[4];
+    int n = 0;
+    do
+    {
+        tampon[n++] = static_cast<std::uint8_t> (v & 0x7Fu);
+        v >>= 7;
+    } while (v != 0);
+    std::vector<std::uint8_t> o;
+    while (n > 0)
+    {
+        --n;
+        o.push_back (static_cast<std::uint8_t> (tampon[n] | (n > 0 ? 0x80u : 0u)));
+    }
+    return o;
+}
+
+bool armature (const Systeme& s, const Mode& m, Degre tonique, Armature& a)
+{
+    if (lettres (s) == nullptr || m.degres.empty())
+        return false;
+    // Mode diatonique : une rotation de la gamme majeure. L'armature est celle de cette gamme majeure.
+    static const char* modes[7] = { "major", "dorian", "phrygian", "lydian", "mixolydian", "minor", "locrian" };
+    if (m.degres.size() == 7)
+        for (size_t t = 0; t < 7; ++t)
+        {
+            bool majeure = true;
+            for (size_t j = 0; j < 7 && majeure; ++j)
+            {
+                const Degre e = s.ecart (m.degres[(t + j) % 7], m.degres[t]);
+                majeure = e.nominal == static_cast<int> (j) && e.alteration == 0;
+            }
+            if (majeure)
+            {
+                // La tonique est le (7 - t)e degre de cette gamme majeure.
+                const size_t rang = (7 - t) % 7;
+                a.quintes = quintes (s.note (tonique, m.degres[t]));
+                a.mode = modes[rang];
+                a.modale = true;
+                return true;
+            }
+        }
+    // Sinon : l'armature du majeur ou du mineur de la tonique, selon sa tierce ; le reste en alterations.
+    bool tierceMineure = false, tierceMajeure = false;
+    for (const auto& d : m.degres)
+    {
+        tierceMineure = tierceMineure || (d.nominal == 2 && d.alteration == -1);
+        tierceMajeure = tierceMajeure || (d.nominal == 2 && d.alteration == 0);
+    }
+    const bool mineur = tierceMineure && ! tierceMajeure;
+    a.quintes = quintes (tonique) - (mineur ? 3 : 0);
+    a.mode = mineur ? "minor" : (tierceMajeure ? "major" : "none");
+    a.modale = false;
+    return true;
+}
+
+std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
+{
+    if (! c || c.accords.empty())
+        return {};
+    const Recette& r = c.recette;
+    const std::uint32_t dureeAccord = static_cast<std::uint32_t> (r.temps * ticksNoire / r.accordsParMesure);
+    const size_t n = c.accords.size();
+    const std::uint32_t fin = dureeAccord * static_cast<std::uint32_t> (n);
+    const int voix = c.realisation.voix;
+    if (voix <= 0 || voix > 16 || fin > 0x0FFFFFFFu)
+        return {};
+
+    // Les notes de chaque piste.
+    const int pistes = r.pistes == Pistes::voix ? voix : 1;
+    std::vector<std::vector<Note>> notes (static_cast<size_t> (pistes));
+    for (size_t k = 0; k < n; ++k)
+    {
+        const auto& h = c.realisation.hauteurs[k];
+        const std::uint32_t debut = dureeAccord * static_cast<std::uint32_t> (k);
+        for (int v = 0; v < voix; ++v)
+        {
+            auto& liste = notes[static_cast<size_t> (r.pistes == Pistes::voix ? v : 0)];
+            const int hauteur = h[static_cast<size_t> (v)];
+            if (r.pistes == Pistes::une)
+            {
+                // Une seule piste : un unisson entre deux voix ne fait qu'une note.
+                bool deja = false;
+                for (int w = 0; w < v; ++w)
+                    deja = deja || h[static_cast<size_t> (w)] == hauteur;
+                if (deja)
+                    continue;
+            }
+            bool prolongee = false;
+            if (tenu (c, k))
+                for (auto& note : liste)
+                    if (! prolongee && note.hauteur == hauteur && note.fin == debut)
+                    {
+                        note.fin = debut + dureeAccord;
+                        prolongee = true;
+                    }
+            if (! prolongee)
+                liste.push_back ({ hauteur, debut, debut + dureeAccord });
+        }
+    }
+
+    std::vector<std::uint8_t> o;
+    for (std::uint8_t b : { 'M', 'T', 'h', 'd' })
+        o.push_back (b);
+    mot32 (o, 6);
+    mot16 (o, 1);                                       // format 1
+    mot16 (o, static_cast<std::uint32_t> (1 + pistes)); // carte de tempo + pistes de notes
+    mot16 (o, ticksNoire);
+
+    // Piste 1 : la carte de tempo. Nom de la sequence, mesure, tempo, a la date 0.
+    std::vector<Evenement> tempo;
+    tempo.push_back ({ 0, 0, 0, 0, texteMeta (0x03, r.titre) });
+    tempo.push_back ({ 0, 0, 1, 0, meta (0x58, { static_cast<std::uint8_t> (r.temps), 2, 24, 8 }) });
+    const auto us = static_cast<std::uint32_t> (60000000 / r.tempo); // tempo entier de 20 a 400 : exact a la microseconde pres
+    tempo.push_back ({ 0, 0, 2, 0, meta (0x51, { static_cast<std::uint8_t> (us >> 16), static_cast<std::uint8_t> (us >> 8),
+                                                 static_cast<std::uint8_t> (us) }) });
+    ecrirePiste (o, tempo, fin);
+
+    for (int p = 0; p < pistes; ++p)
+    {
+        const std::uint8_t canal = 0; // canal 1 partout : en format 1, les pistes separent deja les voix (le canal 10 est la batterie en General MIDI)
+        const std::string nom = r.pistes == Pistes::voix ? "Voix " + std::to_string (p + 1) : std::string ("Harmonie");
+        std::vector<Evenement> ev;
+        ev.push_back ({ 0, 0, 0, 0, texteMeta (0x03, nom) });
+        for (const auto& note : notes[static_cast<size_t> (p)])
+        {
+            if (note.hauteur < 0 || note.hauteur > 127)
+                return {};
+            const auto h = static_cast<std::uint8_t> (note.hauteur);
+            ev.push_back ({ note.debut, 2, note.hauteur, canal,
+                            { static_cast<std::uint8_t> (0x90 | canal), h, static_cast<std::uint8_t> (r.velocite) } });
+            ev.push_back ({ note.fin, 1, note.hauteur, canal, { static_cast<std::uint8_t> (0x80 | canal), h, 64 } });
+        }
+        ecrirePiste (o, ev, fin);
+    }
+    return o;
+}
+
+std::string exporterMusicXml (const Base& base, const Composition& c)
+{
+    if (! c || c.accords.empty())
+        return {};
+    const Recette& r = c.recette;
+    const Mode* mode = base.mode (r.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr || lettres (*s) == nullptr)
+        return {};
+    const auto& lettresEn = *lettres (*s);
+    const auto ton = s->lireNote (r.tonique);
+    Armature arm;
+    if (! ton || ! armature (*s, *mode, *ton, arm))
+        return {};
+    const auto armatureNom = alterationsArmature (arm.quintes);
+
+    const int voix = c.realisation.voix;
+    const int grave = voix / 2; // voix de 0 a grave - 1 : portee du bas (regle export-portees)
+    const int quarts = r.temps / r.accordsParMesure; // duree d'un accord en noires : 4, 3, 2 ou 1
+    const char* type = quarts == 4 ? "whole" : quarts >= 2 ? "half" : "quarter";
+    const bool point = quarts == 3;
+    const size_t n = c.accords.size();
+    const size_t parMesure = static_cast<size_t> (r.accordsParMesure);
+
+    std::string x;
+    x += "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n";
+    x += "<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n";
+    x += "<score-partwise version=\"4.0\">\n";
+    x += "  <work><work-title>" + echapper (r.titre) + "</work-title></work>\n";
+    x += "  <identification><encoding><software>Compost</software></encoding></identification>\n";
+    x += "  <part-list><score-part id=\"P1\"><part-name>Harmonie</part-name></score-part></part-list>\n";
+    x += "  <part id=\"P1\">\n";
+
+    for (size_t m = 0; m * parMesure < n; ++m)
+    {
+        x += "    <measure number=\"" + std::to_string (m + 1) + "\">\n";
+        if (m == 0)
+        {
+            x += "      <attributes><divisions>1</divisions><key><fifths>" + std::to_string (arm.quintes) + "</fifths><mode>"
+                 + arm.mode + "</mode></key><time><beats>" + std::to_string (r.temps)
+                 + "</beats><beat-type>4</beat-type></time><staves>2</staves>"
+                   "<clef number=\"1\"><sign>G</sign><line>2</line></clef><clef number=\"2\"><sign>F</sign><line>4</line></clef></attributes>\n";
+            x += "      <direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>"
+                 + std::to_string (r.tempo) + "</per-minute></metronome></direction-type><staff>1</staff><sound tempo=\""
+                 + std::to_string (r.tempo) + "\"/></direction>\n";
+        }
+        for (int portee = 1; portee <= 2; ++portee)
+        {
+            if (portee == 2)
+                x += "      <backup><duration>" + std::to_string (r.temps) + "</duration></backup>\n";
+            const int vMin = portee == 1 ? grave : 0;
+            const int vMax = portee == 1 ? voix : grave;
+            // Alterations en cours dans la mesure, par nom et octave : l'armature au depart.
+            std::map<std::pair<int, int>, int> enCours;
+            for (size_t k = m * parMesure; k < std::min (n, (m + 1) * parMesure); ++k)
+            {
+                if (portee == 1 && (k == 0 || c.sectionDe[k] != c.sectionDe[k - 1]))
+                    x += "      <direction placement=\"above\"><direction-type><rehearsal>"
+                         + echapper (r.sections[static_cast<size_t> (c.sectionDe[k])].nom)
+                         + "</rehearsal></direction-type><staff>1</staff></direction>\n";
+                if (portee == 2 && (! tenu (c, k) || c.sectionDe[k] != c.sectionDe[k - 1]))
+                    x += "      <direction placement=\"below\"><direction-type><words>" + echapper (c.chiffrages[k])
+                         + "</words></direction-type><staff>2</staff></direction>\n";
+                const auto sons = notesAccord (*s, *ton, c.accords[k]);
+                bool premiere = true;
+                std::vector<int> ecrites;
+                for (int v = vMin; v < vMax; ++v)
+                {
+                    const int h = c.realisation.hauteurs[k][static_cast<size_t> (v)];
+                    if (std::find (ecrites.begin(), ecrites.end(), h) != ecrites.end())
+                        continue; // unisson sur la meme portee : une seule tete
+                    ecrites.push_back (h);
+                    // Le nom de la note : celui que son degre lui donne dans l'accord (regle export-orthographe).
+                    Degre nom;
+                    int octave = 0;
+                    if (! nommer (*s, sons, h, nom, octave))
+                        return {};
+                    const int lettre = ((nom.nominal % 7) + 7) % 7;
+                    const bool lie = tenu (c, k);
+                    const bool lieApres = k + 1 < n && tenu (c, k + 1);
+                    x += "      <note>";
+                    if (! premiere)
+                        x += "<chord/>";
+                    premiere = false;
+                    x += "<pitch><step>" + lettresEn[static_cast<size_t> (lettre)].substr (0, 1) + "</step>";
+                    if (nom.alteration != 0)
+                        x += "<alter>" + std::to_string (nom.alteration) + "</alter>";
+                    x += "<octave>" + std::to_string (octave) + "</octave></pitch><duration>" + std::to_string (quarts) + "</duration>";
+                    if (lie)
+                        x += "<tie type=\"stop\"/>";
+                    if (lieApres)
+                        x += "<tie type=\"start\"/>";
+                    x += "<voice>" + std::to_string (portee) + "</voice><type>" + type + "</type>" + (point ? "<dot/>" : "");
+                    // Alteration dessinee quand elle differe de ce qui court dans la mesure (armature, puis
+                    // alterations deja ecrites a cette octave). Une note liee depuis l'accord d'avant n'en porte pas.
+                    const auto cle = std::make_pair (lettre, octave);
+                    const int courante = enCours.count (cle) ? enCours[cle] : armatureNom[static_cast<size_t> (lettre)];
+                    if (! lie && nom.alteration != courante)
+                    {
+                        static const std::map<int, const char*> signes {
+                            { -2, "flat-flat" }, { -1, "flat" }, { 0, "natural" }, { 1, "sharp" }, { 2, "double-sharp" }
+                        };
+                        const auto signe = signes.find (nom.alteration);
+                        if (signe == signes.end())
+                            return {};
+                        x += std::string ("<accidental>") + signe->second + "</accidental>";
+                        enCours[cle] = nom.alteration;
+                    }
+                    x += "<staff>" + std::to_string (portee) + "</staff>";
+                    if (lie || lieApres)
+                    {
+                        x += "<notations>";
+                        if (lie)
+                            x += "<tied type=\"stop\"/>";
+                        if (lieApres)
+                            x += "<tied type=\"start\"/>";
+                        x += "</notations>";
+                    }
+                    x += "</note>\n";
+                }
+            }
+        }
+        if ((m + 1) * parMesure >= n)
+            x += "      <barline location=\"right\"><bar-style>light-heavy</bar-style></barline>\n";
+        x += "    </measure>\n";
+    }
+    x += "  </part>\n</score-partwise>\n";
+    return x;
+}
+
+std::string rapport (const Base& base, const Composition& c)
+{
+    const Recette& r = c.recette;
+    std::string t;
+    char tampon[160];
+    t += "Compost, moteur " + std::string (versionMoteur) + ", format de base " + std::to_string (formatBase) + "\n";
+    t += "Recette : " + r.titre + " ; " + r.tonique + " " + r.mode + ", style " + r.style + ", tempo "
+         + std::to_string (r.tempo) + ", mesure " + std::to_string (r.temps) + "/4, graine " + std::to_string (r.graine) + "\n";
+    if (! c)
+    {
+        t += "ERREUR : " + c.erreur + "\n";
+        return t;
+    }
+    const Mode* mode = base.mode (r.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    for (size_t i = 0; i < c.progressions.size(); ++i)
+    {
+        const auto& p = c.progressions[i];
+        const auto& sec = r.sections[i];
+        const int cases = sec.mesures * r.accordsParMesure;
+        std::snprintf (tampon, sizeof tampon, "%.2f", sec.surprise);
+        t += "\nSection " + sec.nom + " : " + std::to_string (sec.mesures) + " mesures, cycle de "
+             + std::to_string (p.pas.size()) + " accords joue " + std::to_string (cases / static_cast<int> (p.pas.size()))
+             + " fois, surprise " + tampon + "\n";
+        for (const auto& pas : p.pas)
+        {
+            std::snprintf (tampon, sizeof tampon, "  %-10s %6.2f bits  entropie %5.2f  candidats %2d  contexte %2d", pas.chiffrage.c_str(),
+                           pas.information, pas.entropie, pas.candidats, pas.ordre);
+            t += tampon;
+            if (pas.impose)   t += "  impose";
+            if (pas.tenu)     t += "  tenu";
+            if (pas.repli)    t += "  repli";
+            if (pas.uniforme) t += "  egalite";
+            if (! pas.fonctions.empty())
+            {
+                t += "  fonction";
+                for (const auto& f : pas.fonctions)
+                    t += " " + f;
+            }
+            t += "\n";
+        }
+        std::snprintf (tampon, sizeof tampon, "  total %.2f bits\n", p.information);
+        t += tampon;
+        for (const auto& rq : p.remarques)
+            t += "  remarque : " + rq + "\n";
+    }
+    const auto& re = c.realisation;
+    t += "\nVoix : " + std::to_string (re.voix) + ", ecriture " + r.ecriture.id + ", texture "
+         + (r.ecriture.texture == Texture::fusion ? "fusion" : "independantes") + "\n";
+    for (const auto& rq : re.remarques)
+        t += "  remarque : " + rq + "\n";
+    t += "  cout : " + std::to_string (re.cout.erreurs) + " erreur(s), " + std::to_string (re.cout.avertissements)
+         + " avertissement(s), deplacement " + std::to_string (re.cout.deplacement) + " pas\n";
+    const auto ton = s != nullptr ? s->lireNote (r.tonique) : std::nullopt;
+    for (size_t k = 0; k < re.hauteurs.size() && ton; ++k)
+    {
+        std::snprintf (tampon, sizeof tampon, "  %3zu  %-10s", k + 1, c.chiffrages[k].c_str());
+        t += tampon;
+        const auto sons = notesAccord (*s, *ton, c.accords[k]);
+        for (int h : re.hauteurs[k])
+        {
+            Degre nom;
+            int octave = 0;
+            t += " " + (nommer (*s, sons, h, nom, octave) ? s->nomNote (nom) + std::to_string (octave) : ecrireHauteur (*s, h));
+        }
+        t += "\n";
+    }
+    if (! re.verdicts.empty())
+        t += "\nVerdicts du critique :\n";
+    for (const auto& v : re.verdicts)
+    {
+        t += "  accord " + std::to_string (v.accord + 1) + (v.voix >= 0 ? ", voix " + std::to_string (v.voix + 1) : std::string())
+             + (v.autre >= 0 ? " et " + std::to_string (v.autre + 1) : std::string()) + " : " + nomGravite (v.gravite) + " "
+             + v.regle + " : " + v.texte + "\n";
+    }
+    return t;
+}
+}

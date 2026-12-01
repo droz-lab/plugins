@@ -1,0 +1,46 @@
+Compost, moteur 0.6.0, format de base 1
+Recette : Nappe en la fx-mineur-plus ; la fx-mineur-plus, style electro, tempo 145, mesure 4/4, graine 20261201
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.30
+  i            3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  III+         3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  iv           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  VI           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  total 12.68 bits
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.00
+  i            3.32 bits  entropie  3.32  candidats 10  contexte -1  impose  egalite
+  iv           3.17 bits  entropie  3.17  candidats  9  contexte -1  impose  egalite
+  V7           3.32 bits  entropie  3.32  candidats 10  contexte -1  impose  egalite
+  i            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
+  total 9.81 bits
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 4, ecriture ecriture-libre, texture fusion
+  remarque : voix : 4 (auto) : texture fusion, une voix par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 102 pas
+    1  i          la2 la3 mi4 do5
+    2  III+       do3 sol#3 mi4 do5
+    3  iv         re3 la3 fa4 re5
+    4  VI         fa3 la3 fa4 do5
+    5  i          la2 la3 mi4 do5
+    6  III+       do3 sol#3 mi4 do5
+    7  iv         re3 la3 fa4 re5
+    8  VI         fa3 la3 fa4 do5
+    9  i          la3 la3 mi4 do5
+   10  iv         re3 la3 fa4 la4
+   11  V7         mi3 sol#3 re4 si4
+   12  i          la2 la3 mi4 do5
+   13  i          la2 la3 mi4 do5
+   14  iv         re3 la3 fa4 la4
+   15  V7         mi3 sol#3 re4 si4
+   16  i          la2 la3 mi4 do5
+
+Verdicts du critique :
+  accord 3, voix 1 et 4 : licence voix-paralleles : octaves paralleles
+  accord 7, voix 1 et 4 : licence voix-paralleles : octaves paralleles
+  accord 9, voix 1 et 2 : licence voix-unisson : deux voix sur la meme hauteur
+  accord 10, voix 1 et 4 : licence voix-directes : quinte directe, aucune voix par degre conjoint
+  accord 11, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+  accord 15, voix 1 et 4 : licence voix-paralleles : quintes paralleles

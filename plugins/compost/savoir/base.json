@@ -13,7 +13,8 @@
     "regles/chiffrage.json",
     "regles/tables.json",
     "regles/progressions.json",
-    "regles/voix.json"
+    "regles/voix.json",
+    "regles/export.json"
   ],
   "tables": [
     "tables/rock-corpus.json",
