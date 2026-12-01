@@ -7,6 +7,7 @@
 #include "compost/modele.h"
 #include "compost/progression.h"
 #include "compost/savoir.h"
+#include "compost/voix.h"
 
 #include <rapidcheck.h>
 
@@ -490,6 +491,63 @@ int main (int argc, char** argv)
         // Une autre section, une autre graine : la demande reste valable.
         d.section += 1;
         RC_ASSERT (static_cast<bool> (progression (base, d)));
+    });
+
+    ok &= rc::check ("voix : basse, sons, tessitures, sans croisement ; cout = critique ; meme demande = meme realisation", [&] {
+        const auto& mode = base.modes[*rc::gen::inRange<size_t> (0, base.modes.size())];
+        const auto& s = *base.systeme (mode.systeme);
+        const int sons = *rc::gen::inRange (3, 5);
+        const auto possibles = accordsDuMode (s, mode.degres, sons);
+        RC_PRE (! possibles.empty());
+        DemandeVoix d;
+        d.mode = mode.id;
+        d.tonique = *rc::gen::element<std::string> ("do", "re", "mib", "fa#", "la", "sib");
+        const int longueur = *rc::gen::inRange (1, 6);
+        for (int k = 0; k < longueur; ++k)
+        {
+            auto a = possibles[*rc::gen::inRange<size_t> (0, possibles.size())];
+            a.renversement = *rc::gen::inRange (0, s.qualites[static_cast<size_t> (a.qualite)].sons);
+            d.accords.push_back (a);
+        }
+        d.voix = *rc::gen::element (0, 3, 4, 5);
+        d.ecriture.id = *rc::gen::element<std::string> ("ecriture-libre", "ecriture-satb-omt");
+        if (d.ecriture.id == "ecriture-satb-omt" && d.voix != 0)
+            d.voix = 4;
+        d.ecriture.texture = *rc::gen::arbitrary<bool>() ? Texture::fusion : Texture::independantes;
+        d.boucle = *rc::gen::arbitrary<bool>();
+        const auto r = realiser (base, d);
+        const auto encore = realiser (base, d);
+        RC_ASSERT (r.erreur == encore.erreur && r.hauteurs == encore.hauteurs);
+        if (! r)
+        {
+            RC_TAG ("refusee");
+            return; // demande impossible (trop peu de voix, tessiture) : un message, rien d'autre
+        }
+        const auto* e = base.ecriture (d.ecriture.id);
+        RC_ASSERT (r.hauteurs.size() == d.accords.size());
+        const int tonique = s.classeNote (*s.lireNote (d.tonique));
+        for (size_t k = 0; k < d.accords.size(); ++k)
+        {
+            const auto& h = r.hauteurs[k];
+            RC_ASSERT (static_cast<int> (h.size()) == r.voix && std::is_sorted (h.begin(), h.end()));
+            std::set<int> attendues, presentes;
+            for (int c : classesAccord (s, d.accords[k]))
+                attendues.insert (s.classe (tonique + c));
+            for (size_t v = 0; v < h.size(); ++v)
+            {
+                const auto& t = e->tessitures.size() == 1 ? e->tessitures[0] : e->tessitures[v];
+                RC_ASSERT (h[v] >= t.bas && h[v] <= t.haut);
+                presentes.insert (s.classe (h[v]));
+            }
+            RC_ASSERT (s.classe (h[0]) == s.classe (tonique + classesAccord (s, d.accords[k]).front()));
+            RC_ASSERT (std::includes (attendues.begin(), attendues.end(), presentes.begin(), presentes.end()));
+            RC_ASSERT (presentes.size() + 1 >= attendues.size());
+            if (k > 0 && d.accords[k] == d.accords[k - 1])
+                RC_ASSERT (h == r.hauteurs[k - 1]);
+        }
+        const auto c = critiquer (base, d, r.hauteurs);
+        RC_ASSERT (c.cout == r.cout);
+        RC_TAG ("realisee");
     });
 
     std::cout << (ok ? "proprietes : tout passe\n" : "proprietes : ECHEC\n");

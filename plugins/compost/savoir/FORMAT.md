@@ -13,16 +13,19 @@ Tout est du JSON en UTF-8. Un champ inconnu est une erreur : une faute de frappe
   "regles": ["regles/gammes.json"],
   "tables": ["tables/rock-corpus.json"],
   "fonctions": ["fonctions/quinn.json"],
-  "profils": ["profils/familles.json"]
+  "profils": ["profils/familles.json"],
+  "ecritures": ["ecritures/ecritures.json"]
 }
 ```
 
 - `format` : 1. Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.
-- `systemes`, `modes`, `tables`, `fonctions`, `profils` (facultatifs), `regles` : des listes de fichiers, chemins
+- `systemes`, `modes`, `tables`, `fonctions`, `profils`, `ecritures` (facultatifs), `regles` : des listes de fichiers, chemins
   relatifs a ce dossier. L'ordre ecrit ici est l'ordre de lecture : il ne depend pas du systeme de fichiers, donc la
   meme base donne le meme resultat partout. Les systemes sont lus d'abord, puis les modes (qui nomment leur systeme),
-  les regles, les tables, les fonctions, et enfin les profils (qui nomment leurs tables et leur fonction).
-- Un systeme, une famille de modes, une table, une fonction et un profil portent les memes champs qu'une regle (`id`, `titre`, `niveau`,
+  les regles, les tables, les fonctions, les profils (qui nomment leurs tables et leur fonction), et enfin les
+  profils d'ecriture.
+- Des que le manifeste declare `ecritures`, chaque profil nomme par une regle stylistique doit en etre un.
+- Un systeme, une famille de modes, une table, une fonction, un profil et un profil d'ecriture portent les memes champs qu'une regle (`id`, `titre`, `niveau`,
   `source`, `signe`, `test`) : leur notice. Elle est rangee avec les regles, sous leur identifiant.
 
 ## Un fichier de regles
@@ -236,6 +239,41 @@ Racine : `{ "format": 1, "profils": [ ... ] }`. Exemple complet : `profils/famil
 
 La notice dit ce qui est mesure et ce qui ne l'est pas : niveau `P` pour un profil qui repose sur des tables, `C`
 pour une convention sourcee, `I` signe pour le reste. Le titre le dit en clair.
+
+## Un fichier de profils d'ecriture
+
+Racine : `{ "format": 1, "ecritures": [ ... ] }`. Exemple complet : `ecritures/ecritures.json`. Un profil d'ecriture
+active les regles stylistiques qui le nomment dans leur champ `profils` ; les regles perceptives sont actives dans
+tous les profils. En plus de la notice :
+
+| Champ | Contenu |
+|---|---|
+| `systeme` | le systeme de hauteurs |
+| `voix` | facultatif : nombre de voix impose, de 2 a 16 |
+| `tessitures` | bornes comprises, la note la plus grave d'abord : `[["fa2", "sol5"]]`. Une seule paire : commune a toutes les voix (obligatoire sans `voix`). Sinon une par voix, de la basse vers le haut |
+
+Une hauteur s'ecrit nom, alterations, octave, en notation scientifique : do4 = 60 et la4 = 69 comme en MIDI, l'octave
+suit le nom (si#3 = do4). Hauteur = pas de la note + periode x (octave + 1).
+
+## Conduite des voix et critique
+
+Rien de ceci n'est dans un fichier : c'est ce que le moteur calcule (`../moteur/include/compost/voix.h`). Les regles
+sont dans `regles/voix.json`.
+
+- Une realisation donne a chaque accord N hauteurs, de la basse vers le haut. Candidats d'un accord : hauteurs dans
+  les tessitures, basse de l'accord (son renversement) dans la voix grave, tous les sons presents (seule la quinte
+  peut manquer, quand il y a moins de voix que de sons : `voix-sons`), pas de croisement.
+- Verdict : identifiant de regle, accord, voix, gravite (erreur, avertissement, licence), texte. Les gravites
+  dependent de la texture (`voix-gravites`) : en texture fusion, unissons, paralleles et directes sont des licences.
+- Cout (`voix-plus-court-chemin`) : erreurs, puis avertissements, puis deplacement total en pas, puis ecart au
+  milieu des tessitures. Plus court chemin exact dans le graphe en couches, retour en boucle compris.
+- Paralleles et directes : memes definitions que music21 10.5.2, verifiees par l'oracle
+  (`../moteur/tests/donnees/oracle/music21-voix.json`, ecrit par `../outils/donnees/oracle_music21.py voix`).
+  Ecart voulu : le mouvement semblable d'une quinte diminuee vers une quinte juste est une directe ici, music21
+  l'appelle parallele sans le compter.
+- Nombre de voix "auto" (`voix-nombre-auto`) : propose, avec sa raison dans le rapport.
+- Regles perceptives debrayables une a une (`eteintes`) ; une regle stylistique ne se debraye pas, on change de
+  profil d'ecriture. `voix-basse` et `voix-sons` ne se debrayent pas : ils definissent l'accord.
 
 ## Progressions, probabilites et Surprise
 

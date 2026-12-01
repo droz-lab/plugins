@@ -1270,7 +1270,63 @@ void lireProfil (const Vue& o, const std::string& ou, const Lecteur& l, Base& ba
     if (base.erreurs.size() == erreursAvant)
         base.profils.push_back (std::move (profil));
 }
+// Profils d'ecriture (FORMAT.md, "Profils d'ecriture").
+void lireEcriture (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "systeme", "voix", "tessitures" }))
+        return;
+    const std::string p = ou + ".";
+    ProfilEcriture e;
+    e.id = base.regles.back().id;
+    e.systeme = l.texte (o, p, "systeme", true);
+    const auto* s = base.systeme (e.systeme);
+    if (s == nullptr)
+    {
+        if (! e.systeme.empty())
+            l.erreur (p + "systeme", "\"" + e.systeme + "\" : systeme inconnu (il doit etre lu avant, dans \"systemes\")");
+        return;
+    }
+    if (o.hasObjectMember ("voix"))
+        l.entier (o, p, "voix", 2, 16, e.voix);
+    if (! o.hasObjectMember ("tessitures") || ! o["tessitures"].isArray() || o["tessitures"].size() == 0)
+    {
+        l.erreur (p + "tessitures", "manquant, ou pas une liste");
+        return;
+    }
+    const auto ts = o["tessitures"];
+    for (uint32_t i = 0; i < ts.size(); ++i)
+    {
+        const std::string pt = p + "tessitures[" + std::to_string (i) + "]";
+        const auto v = ts[i];
+        if (! v.isArray() || v.size() != 2 || ! v[0].isString() || ! v[1].isString())
+        {
+            l.erreur (pt, "attendu deux notes avec leur octave, la plus grave d'abord : [\"fa2\", \"sol5\"]");
+            continue;
+        }
+        const auto bas = lireHauteur (*s, v[0].getString());
+        const auto haut = lireHauteur (*s, v[1].getString());
+        if (! bas || ! haut)
+        {
+            l.erreur (pt, "une note ne se lit pas (nom, alterations, puis octave : \"fa2\", \"sib-1\")");
+            continue;
+        }
+        if (*haut <= *bas)
+        {
+            l.erreur (pt, "la seconde note doit etre plus aigue que la premiere");
+            continue;
+        }
+        e.tessitures.push_back ({ *bas, *haut });
+    }
+    if (e.voix > 0 && e.tessitures.size() != 1 && static_cast<int> (e.tessitures.size()) != e.voix)
+        l.erreur (p + "tessitures", "une seule tessiture, ou une par voix (" + std::to_string (e.voix) + ")");
+    if (e.voix == 0 && e.tessitures.size() != 1)
+        l.erreur (p + "tessitures", "sans nombre de voix impose, une seule tessiture, commune a toutes les voix");
+    if (base.erreurs.size() == erreursAvant)
+        base.ecritures.push_back (std::move (e));
 }
+}
+
 
 const Regle* Base::trouver (const std::string& id) const
 {
@@ -1314,6 +1370,14 @@ const Fonction* Base::fonction (const std::string& id) const
     for (const auto& f : fonctions)
         if (f.id == id)
             return &f;
+    return nullptr;
+}
+
+const ProfilEcriture* Base::ecriture (const std::string& id) const
+{
+    for (const auto& e : ecritures)
+        if (e.id == id)
+            return &e;
     return nullptr;
 }
 
@@ -1432,7 +1496,7 @@ void charger (const std::filesystem::path& dossier, Base& base)
 
     if (! ouvrir (dossier / "base.json", manifeste, racine))
         return;
-    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils" });
+    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures" });
     if (! manifeste.format (racine))
         return;
 
@@ -1443,6 +1507,17 @@ void charger (const std::filesystem::path& dossier, Base& base)
     lireSection (dossier, racine, manifeste, base, "tables", "tables", false, lireTable); // une table nomme son systeme
     lireSection (dossier, racine, manifeste, base, "fonctions", "fonctions", false, lireFonction);
     lireSection (dossier, racine, manifeste, base, "profils", "profils", false, lireProfil); // nomme tables et fonction
+    lireSection (dossier, racine, manifeste, base, "ecritures", "ecritures", false, lireEcriture);
+
+    // Une regle stylistique n'est active que dans ses profils d'ecriture : des que le manifeste en declare,
+    // ceux qu'elle nomme doivent exister.
+    if (racine.hasObjectMember ("ecritures"))
+        for (const auto& r : base.regles)
+            if (r.famille == Famille::stylistique)
+                for (const auto& p : r.profils)
+                    if (base.ecriture (p) == nullptr)
+                        base.erreurs.push_back (r.fichier + " : regle \"" + r.id + "\" : champ \"profils\" : \"" + p
+                                                + "\" : profil d'ecriture inconnu (section \"ecritures\" du manifeste)");
 
     std::set<std::string> vus;
     for (const auto& r : base.regles)
@@ -1481,6 +1556,7 @@ Base chargerBase (const std::filesystem::path& dossier)
         base.tables.clear();
         base.fonctions.clear();
         base.profils.clear();
+        base.ecritures.clear();
     }
     return base;
 }

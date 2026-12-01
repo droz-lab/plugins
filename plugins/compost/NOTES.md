@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 4 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 5 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique) |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -305,5 +305,63 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - music21 10.5.2, relance le 2026-12-01 : `V54` = sol do re (d'accord). `V74` = sol do fa, sans la quinte : ecart
     avec la decision (sol do re fa). `IV54` en do majeur = fa si do (quarte du mode) : ici fa sib do. `V4-3` y
     est un renversement (re fa sol si). Pas d'oracle possible sur ces ecritures : tests du moteur.
-- Suite : etape 5, conduite des voix et critique minimale.
+- Decisions de Fx (2026-12-01, apres l'etape 4) : `progression-contraintes` (depart sur la tonique, boucle par
+  defaut) et `surprise-inclinaison` (0 / 0,5 / 1) valides ; pas de contrainte "accords tous differents" ;
+  renversements des accords suspendus en ecriture moderne (`V6sus4`) valides. Notes dans les sources des regles.
+- Etape 5 (2026-12-01) : conduite des voix et critique minimale. Toujours sans plugin. Moteur 0.5.0.
+  - Sources relues par deux agents avant d'ecrire (pages ouvertes, rien de memoire) : Huron 2001 (les 13 regles
+    traditionnelles, D1 a D23), Open Music Theory v2 (chapitre SATB : tessitures, espacement, doublures ; CC BY-SA
+    4.0), Tymoczko 2008 (taille d'une conduite : somme des deplacements, une conduite minimale sans croisement
+    existe toujours), Pachet et Roy 2001 (domaines = tessitures, contraintes par accord et entre accords ; ils ne
+    parlent pas de programmation dynamique), music21 `voiceLeading.py` (definitions exactes).
+  - `voix` : candidats par accord (tessitures, basse, sons, pas de croisement), cout lexicographique (erreurs,
+    avertissements, deplacement, registre), plus court chemin exact dans le graphe en couches. En boucle : une
+    recherche par disposition du premier accord, retour compris. Un accord tenu garde sa disposition. Le critique
+    est le meme pour generer et pour analyser une realisation ecrite a la main (`critiquer`).
+  - Regles (`savoir/regles/voix.json`) : perceptives d'apres Huron (tessiture, espacement, croisement,
+    chevauchement, unissons, note commune, paralleles, directes), actives partout, debrayables ; structurelles
+    (basse, sons) ; stylistiques, actives dans le profil d'ecriture `ecriture-satb-omt` seulement : celles d'Open
+    Music Theory (douzieme entre basse et tenor, sensible et septieme jamais doublees) et les consecutives par
+    mouvement contraire (regle 12 de la tradition, que Huron ne derive pas de la perception).
+  - Profils d'ecriture : nouvelle section facultative du manifeste (`ecritures`), format inchange (1). Deux profils :
+    `ecriture-libre` (Huron : fa2 a sol5 pour toutes les voix) et `ecriture-satb-omt` (quatre voix, tessitures
+    d'Open Music Theory). Le chargeur refuse une regle stylistique qui nomme un profil d'ecriture absent.
+  - Texture : `independantes` ou `fusion`. Huron le dit (p. 19) : ses regles valent pour des voix a garder
+    separees. En fusion (pads, power chords, psytrance), unissons, paralleles et directes deviennent des licences.
+  - Hauteurs absolues : `lireHauteur` / `ecrireHauteur`, notation scientifique (do4 = 60, la4 = 69).
+  - Constate en ecoutant les nombres : sans regle d'espacement, la premiere version mettait la tierce juste au-dessus
+    de la basse et le soprano une onzieme au-dessus de l'alto ; avec l'octave entre voix superieures (regle 3 de la
+    tradition chez Huron) et le registre en departage, `I IV V7 I` sort en dispositions d'ecole
+    (do3 do4 sol4 mi5 ...). Le departage "le plus grave d'abord" poussait tout vers le bas : remplace par l'ecart au
+    milieu des tessitures (Huron D2 : centre vers re4), l'ordre fixe ne sert plus qu'a egalite parfaite.
+  - Oracle music21 10.5.2 (`oracle_music21.py voix`) : 4000 quatuors tires au hasard, 0 ecart sur six detections
+    (quintes, octaves ou unissons paralleles, quinte directe, octave ou unisson direct, chevauchement, croisement).
+    music21 lit unisson et octave sous le meme nom simple : par mouvement contraire ils se confondent, comme ici.
+    Ecartes et comptes : 129 quatuors qu'il orthographie autrement qu'en intervalle juste (sixte diminuee...), et
+    75 ou il appelle parallele le mouvement semblable d'une quinte diminuee vers une quinte juste sans le compter ;
+    ici c'est une directe (D22).
+  - Tests : exemples ecrits a la main par regle, profil d'ecriture inconnu, seize petits problemes compares a une
+    recherche exhaustive (meme cout minimal), cout rendu = critique de la realisation, realisation de reference
+    gardee (`I IV V7 I` a quatre voix d'Open Music Theory), demandes refusees, propriete RapidCheck (300 cas :
+    tout mode, toute tonique, renversements, 3 a 5 voix, deux profils, deux textures, boucle ou non).
+  - Temps (ici, Linux) : quatre voix, huit accords en boucle, environ 20 ms ; cinq voix, quatre accords en boucle,
+    0,3 s ; six voix, quatre accords sans boucle, 1,2 s. Garde de cout : au-dela de 20000 dispositions par accord,
+    8 millions de passages, 1,5e8 passages x paires de voix, ou 4e8 operations en boucle, la demande est refusee
+    avec un message qui dit quoi resserrer.
+  - Relecture par un second agent avant fusion (2026-12-01). Bloquant, corrige : un accord tenu ne comptait qu'une
+    fois ses verdicts et son registre dans la recherche (16 ecarts sur des milliers de problemes compares a une
+    recherche exhaustive) ; le test exhaustif a maintenant des accords tenus, et sa recherche a lui (3600 problemes)
+    ne trouve plus d'ecart. Corrige aussi : messages qui disaient "base32" au lieu de "champ" ; hauteurs extremes
+    (debordement entier) refusees par `critiquer` ; garde de cout qui ignorait le cout d'un passage (16 voix :
+    11 s et 127 Mo acceptes) ; contraire sorti de `voix-paralleles` vers `voix-consecutives` ; note commune
+    alignee sur D10 (meme hauteur, une classe perdue = un avertissement) ; centre du registre dit tel qu'il est
+    (do4, milieu de fa2-sol5) ; sensible lue dans le systeme ; profil d'ecriture a une voix refuse au chargement.
+    Verifie sans ecart par lui : 12675 quatuors contre music21, sources Huron et Open Music Theory, demandes
+    hostiles sous ASan et UBSan, Clang -Weverything et GCC sans avertissement.
+  - Pas fait, volontairement : espacement minimal entre voix graves (aucun seuil publie), resolution de la sensible
+    et de la septieme, doublures preferees, intervalles melodiques interdits, regles non traditionnelles de Huron,
+    directes limitees aux voix extremes, nombre de voix variable d'une section a l'autre (la recette arrive a
+    l'etape 6), orthographe des notes (l'export MusicXML de l'etape 6 la prendra dans les degres).
+  - A valider par Fx : `voix-gravites`, `voix-plus-court-chemin`, `voix-sons`, `voix-nombre-auto`.
+- Suite : etape 6, recette, ligne de commande, export MIDI et MusicXML.
 

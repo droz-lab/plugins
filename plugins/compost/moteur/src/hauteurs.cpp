@@ -156,6 +156,47 @@ std::optional<Degre> Systeme::lireNote (std::string_view t) const
     return trouve;
 }
 
+std::optional<int> lireHauteur (const Systeme& s, std::string_view t)
+{
+    // L'octave : des chiffres a la fin, eventuellement precedes d'un signe moins.
+    size_t fin = t.size();
+    while (fin > 0 && t[fin - 1] >= '0' && t[fin - 1] <= '9')
+        --fin;
+    if (fin == t.size() || t.size() - fin > 3)
+        return std::nullopt;
+    bool negatif = false;
+    if (fin > 0 && t[fin - 1] == '-')
+    {
+        negatif = true;
+        --fin;
+    }
+    int octave = 0;
+    for (size_t k = fin + (negatif ? 1 : 0); k < t.size(); ++k)
+        octave = octave * 10 + (t[k] - '0');
+    if (negatif)
+        octave = -octave;
+    const auto nom = t.substr (0, fin);
+    const auto note = s.lireNote (nom);
+    if (! note || nom.empty() || s.periode <= 0)
+        return std::nullopt;
+    return s.pasNote (*note) + s.periode * (octave + 1);
+}
+
+std::string ecrireHauteur (const Systeme& s, int h)
+{
+    if (s.periode <= 0 || s.naturels.empty())
+        return {};
+    const int c = s.classe (h);
+    const int octave = (h - c) / s.periode - 1;
+    // Le nom naturel s'il existe, sinon le naturel d'en dessous avec des dieses.
+    int nominal = 0;
+    for (int k = 0; k < s.nominaux(); ++k)
+        if (s.naturels[static_cast<size_t> (k)] <= c)
+            nominal = k;
+    const Degre note { nominal, c - s.naturels[static_cast<size_t> (nominal)] };
+    return s.nomNote (note) + std::to_string (octave);
+}
+
 const std::vector<std::string>* Systeme::figuresPour (int sons) const
 {
     for (const auto& f : figures)

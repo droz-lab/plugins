@@ -80,6 +80,12 @@ struct Systeme
     const std::vector<std::string>* figuresPour (int sons) const;
 };
 
+// Hauteur absolue : un pas du systeme, octave comprise, en notation scientifique. En 12-tet do4 = 60
+// et la4 = 69, comme en MIDI : hauteur = pas de la note + periode x (octave + 1). L'octave suit le
+// nom (si#3 = do4 = 60). Limite : la convention "+ 1" est celle de la notation scientifique en 12-tet.
+std::optional<int> lireHauteur (const Systeme&, std::string_view texte); // "fa2", "do#4", "sib-1"
+std::string ecrireHauteur (const Systeme&, int hauteur);                 // nom naturel ou diese : "fa#2"
+
 std::string alterations (int nombre);                // "bb", "", "#"
 std::string chiffreRomain (int rang, bool majuscule); // rang depuis 1
 }

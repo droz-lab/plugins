@@ -105,6 +105,25 @@ struct Profil
     std::string fonction;            // identifiant, ou vide
 };
 
+// Tessiture d'une voix, en hauteurs absolues (lireHauteur), bornes comprises.
+struct Tessiture
+{
+    int bas = 0;
+    int haut = 0;
+    bool operator== (const Tessiture&) const = default;
+};
+
+// Un profil d'ecriture (paliers/PALIER-1.md, "Deux familles de regles d'ecriture") : les regles
+// stylistiques qui le nomment dans leur champ "profils" s'activent avec lui ; les regles perceptives
+// sont actives dans tous. Il donne aussi les tessitures. Sa notice est rangee avec les regles.
+struct ProfilEcriture
+{
+    std::string id;
+    std::string systeme;
+    int voix = 0;                       // nombre de voix impose, 0 = libre
+    std::vector<Tessiture> tessitures;  // de la basse vers le haut ; une seule = pour toutes les voix
+};
+
 struct Base
 {
     // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme, une famille de
@@ -115,6 +134,7 @@ struct Base
     std::vector<Table> tables;
     std::vector<Fonction> fonctions;
     std::vector<Profil> profils;
+    std::vector<ProfilEcriture> ecritures;
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
     bool valide() const { return erreurs.empty(); }
@@ -124,6 +144,7 @@ struct Base
     const Table* table (const std::string& id) const;
     const Fonction* fonction (const std::string& id) const;
     const Profil* profil (const std::string& id) const;
+    const ProfilEcriture* ecriture (const std::string& id) const;
 };
 
 // Les etiquettes de fonction d'un accord (ses sons, tels que degresAccord les rend). Regle : la

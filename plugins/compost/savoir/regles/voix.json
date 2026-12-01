@@ -1,0 +1,220 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "voix-tessiture",
+      "titre": "Chaque voix reste dans sa tessiture. Les bornes viennent du profil d'ecriture (Huron : de fa2 a sol5 pour toutes les voix)",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle D2 (Registral Compass), p. 33 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "voix"
+    },
+    {
+      "id": "voix-croisement",
+      "titre": "Les voix ne se croisent pas : une voix plus grave ne passe jamais au-dessus d'une plus aigue dans un meme accord",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle D14 (Part-Crossing), p. 35 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "voix-chevauchement",
+      "titre": "Pas de chevauchement : la nouvelle note d'une voix ne passe pas au-dela de la note precedente d'une autre voix (plus haut pour une voix plus grave, plus bas pour une plus aigue ; aller sur la meme note n'en est pas un). Detection identique a music21 10.5.2 (voiceLeading.VoiceLeadingQuartet), verifiee par l'oracle.",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle D15 (Pitch Overlapping), p. 35 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "oracle_voix"
+    },
+    {
+      "id": "voix-unisson",
+      "titre": "Eviter que deux voix soient sur la meme hauteur. Avertissement si les voix doivent rester independantes ; licence en texture fusion",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle D6 (Avoid Unisons), p. 34 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "voix-espacement",
+      "titre": "Au plus une octave entre deux voix voisines au-dessus de la plus grave (soprano et alto, alto et tenor a quatre voix) ; pas de limite entre les deux plus graves. Huron derive cette regle traditionnelle du masquage minimal (D4 : intervalles plus larges entre les voix graves) ; il ne chiffre pas de minimum entre les voix graves, rien n'est donc verifie de ce cote",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle traditionnelle 3 (Chord Spacing, p. 5) et regle D4 (p. 33) ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "voix-note-commune",
+      "titre": "Chaque classe de hauteur commune a deux accords consecutifs est gardee, a la meme hauteur, par une voix qui la portait ; un avertissement par classe perdue. La voix grave ne compte pas comme porteuse quand elle doit prendre une autre basse",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle D10 (Common Tone), p. 34 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "voix-paralleles",
+      "titre": "Pas d'unissons, d'octaves ni de quintes justes paralleles entre deux voix, intervalles composes compris : deux voix qui bougent dans le meme sens, meme categorie d'intervalle avant et apres. Erreur si les voix doivent rester independantes ; licence en texture fusion, ou ce mouvement soude les voix. Le mouvement contraire est a part (voix-consecutives) : Huron ne le derive pas de la perception. Detection identique a music21 10.5.2 (voiceLeading.VoiceLeadingQuartet), verifiee par l'oracle.",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle D21 (Parallel Unisons, Octaves, Fifths) ; p. 19 : la fusion n'est a eviter que si le but est l'independance des voix, p. 37 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "oracle_voix"
+    },
+    {
+      "id": "voix-consecutives",
+      "titre": "Pas d'unissons, d'octaves ni de quintes consecutifs par mouvement contraire (unisson et octave se confondent : meme classe de hauteur). Version stricte de la tradition ; Huron ne la derive pas de la perception (la co-modulation ne couvre que le mouvement semblable). Erreur, dans le profil d'Open Music Theory seulement. music21 10.5.2 compte ces cas parmi ses paralleles : l'oracle compare l'union",
+      "niveau": "C",
+      "famille": "stylistique",
+      "profils": [
+        "ecriture-satb-omt"
+      ],
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), regle traditionnelle 12 (Consecutive Unisons, Octaves, Fifths), p. 5-6, et p. 36 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "oracle_voix"
+    },
+    {
+      "id": "voix-directes",
+      "titre": "Unisson, octave ou quinte approches par mouvement semblable (sans etre paralleles) : au moins une des deux voix bouge par degre conjoint (une seconde au plus). Toutes les paires de voix, pas seulement les voix extremes (Huron : la restriction aux voix extremes n'est pas expliquee par la perception). Avertissement ; licence en texture fusion. Detection du mouvement direct identique a music21 10.5.2 (hiddenFifth, hiddenOctave)",
+      "niveau": "C",
+      "famille": "perceptive",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle D22 (Exposed Intervals), p. 38 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "oracle_voix"
+    },
+    {
+      "id": "voix-basse",
+      "titre": "La voix la plus grave porte la basse de l'accord, celle que dit son renversement",
+      "niveau": "C",
+      "source": {
+        "ref": "chiffrage des accords (renversement = son a la basse) ; Open Music Theory v2, Roman Numerals and SATB Chord Construction",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/chords-in-satb-style/",
+        "licence": "CC BY-SA 4.0 (texte)"
+      },
+      "test": "voix"
+    },
+    {
+      "id": "voix-sons",
+      "titre": "Tous les sons de l'accord sont presents et aucune note n'est etrangere a l'accord. Seule la quinte peut manquer, et seulement quand il y a moins de voix que de sons (Open Music Theory permet aussi d'omettre la quinte d'un I de resolution : pas retenu ici)",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx ; omission de la quinte : Open Music Theory v2, Strengthening Endings with V7",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/strengthening-endings-with-v7/",
+        "licence": "CC BY-SA 4.0 (texte)"
+      },
+      "signe": "claude",
+      "test": "voix"
+    },
+    {
+      "id": "voix-gravites",
+      "titre": "Gravite des verdicts : erreur pour une regle traditionnelle ecrite comme un interdit (tessiture, espacement, croisement, chevauchement, paralleles, basse, sons, regles d'Open Music Theory) ; avertissement pour une regle ecrite comme une preference (unissons, note commune, directes). Texture fusion : unissons, paralleles et directes deviennent des licences, qui ne coutent rien",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx ; Huron 2001 p. 5-6 (les 13 regles traditionnelles et leur formulation) et p. 19",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "critique"
+    },
+    {
+      "id": "voix-plus-court-chemin",
+      "titre": "Realisation = plus court chemin dans un graphe en couches (un accord = une couche de dispositions candidates), calcule exactement, retour en boucle compris. Cout compare dans l'ordre : nombre d'erreurs, nombre d'avertissements, somme des deplacements des voix en pas (la \"smoothness\" de Tymoczko, norme taxicab), puis ecart au milieu des tessitures (do4 pour fa2-sol5, la tessiture de Huron D2 ; Huron situe le centre vers re4). Les preferences de proximite de Huron (D11 mouvement conjoint, D13 note la plus proche) passent par le deplacement. A egalite parfaite, ordre fixe des candidats (le plus grave voix par voix, basse d'abord). Un accord tenu garde sa disposition ; ses verdicts et son registre comptent a chaque repetition",
+      "niveau": "I",
+      "source": {
+        "ref": "Tymoczko 2008, Scale Theory, Serial Theory and Voice Leading, Music Analysis 27(1), p. 6 et annexe A p. 37-38 (taille d'une conduite) ; Pachet et Roy 2001 p. 4 (domaines = tessitures, contraintes par accord et entre accords) ; ordre du cout et departage : proposition de conception (Claude), a valider par Fx",
+        "url": "https://dmitri.mycpanel.princeton.edu/files/publications/scalesarrays.pdf",
+        "licence": "articles publies, aucun texte repris"
+      },
+      "signe": "claude",
+      "test": "voix"
+    },
+    {
+      "id": "voix-nombre-auto",
+      "titre": "Nombre de voix \"auto\" : celui du profil d'ecriture s'il en impose un ; sinon, voix independantes : au moins quatre (le cas courant de la tradition) et une par son de l'accord le plus riche ; texture fusion : une par son de l'accord le plus riche. Un conseil dit dans le rapport, jamais une contrainte",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx ; Huron 2001 p. 5 (Textural Density : au moins trois voix, SATB le cas courant)",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "voix"
+    },
+    {
+      "id": "omt-espacement",
+      "titre": "Au plus une douzieme entre tenor et basse (l'octave entre voix superieures est la regle perceptive voix-espacement)",
+      "niveau": "C",
+      "famille": "stylistique",
+      "profils": [
+        "ecriture-satb-omt"
+      ],
+      "source": {
+        "ref": "Open Music Theory v2 (Gotham et al.), chapitre Roman Numerals and SATB Chord Construction ; lu le 2026-12-01",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/chords-in-satb-style/",
+        "licence": "CC BY-SA 4.0 (texte) ; aucune figure reprise"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "omt-doublure-sensible",
+      "titre": "La sensible n'est jamais doublee (sensible : un demi-ton sous la tonique)",
+      "niveau": "C",
+      "famille": "stylistique",
+      "profils": [
+        "ecriture-satb-omt"
+      ],
+      "source": {
+        "ref": "Open Music Theory v2 (Gotham et al.), chapitre Roman Numerals and SATB Chord Construction ; lu le 2026-12-01",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/chords-in-satb-style/",
+        "licence": "CC BY-SA 4.0 (texte) ; aucune figure reprise"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "omt-doublure-septieme",
+      "titre": "La septieme d'un accord n'est jamais doublee",
+      "niveau": "C",
+      "famille": "stylistique",
+      "profils": [
+        "ecriture-satb-omt"
+      ],
+      "source": {
+        "ref": "Open Music Theory v2 (Gotham et al.), chapitre Roman Numerals and SATB Chord Construction ; lu le 2026-12-01",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/chords-in-satb-style/",
+        "licence": "CC BY-SA 4.0 (texte) ; aucune figure reprise"
+      },
+      "test": "critique"
+    }
+  ]
+}

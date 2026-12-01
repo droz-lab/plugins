@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "ecritures": [
+    {
+      "id": "ecriture-libre",
+      "titre": "Regles perceptives seules (Huron 2001), aucune regle de traite. Tessiture commune a toutes les voix : de fa2 a sol5",
+      "niveau": "C",
+      "source": {
+        "ref": "Huron 2001, Tone and Voice, Music Perception 19(1), p. 1-64, regle traditionnelle 1 et regle D2, p. 5 et 33 ; lu le 2026-12-01",
+        "url": "https://www.musanim.com/articles/Huron.ToneAndVoice.2001.pdf",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "voix",
+      "systeme": "12-tet",
+      "tessitures": [
+        [
+          "fa2",
+          "sol5"
+        ]
+      ]
+    },
+    {
+      "id": "ecriture-satb-omt",
+      "titre": "Ecriture a quatre voix d'apres Open Music Theory : tessitures de la basse au soprano, espacement et doublures du chapitre SATB, en plus des regles perceptives",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory v2 (Gotham et al.), chapitre Roman Numerals and SATB Chord Construction ; lu le 2026-12-01",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/chords-in-satb-style/",
+        "licence": "CC BY-SA 4.0 (texte) ; aucune figure reprise"
+      },
+      "test": "voix",
+      "systeme": "12-tet",
+      "voix": 4,
+      "tessitures": [
+        [
+          "fa2",
+          "re4"
+        ],
+        [
+          "do3",
+          "sol4"
+        ],
+        [
+          "sol3",
+          "re5"
+        ],
+        [
+          "do4",
+          "sol5"
+        ]
+      ]
+    }
+  ]
+}
