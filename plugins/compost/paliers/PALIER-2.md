@@ -1,6 +1,7 @@
 # Compost - fiche du palier 2 : le premier plugin 0.1
 
-Statut : cadree le 2026-12-01 avec Fx (rythme, roles, graine), apres le verdict d'ecoute du palier 1.
+Statut : cadree le 2026-12-01 avec Fx (rythme, roles, graine), apres le verdict d'ecoute du palier 1. Relue le meme
+jour contre le plan d'architecture annote par Fx (Drive) : nombre de reglages, emplacements de presets, notation.
 Une session neuve doit pouvoir partir de cette fiche seule, avec `../NOTES.md` et `PALIER-1.md`.
 
 ## Intention
@@ -31,6 +32,10 @@ Le moteur reste une bibliotheque sans JUCE. Le plugin passe de 0.0.2 a 0.1.0.
   voix sera elastique selon les roles poses, et la conduite s'y adaptera (pas au 0.1).
 - Graine : les deux. Un reglage `graine` automatisable et mappable dans Live (une progression par valeur), et un
   bouton "Nouvelle" qui en tire une autre.
+- Rappels du plan d'architecture annote (2026-12-01), qui priment sur la methode Droz pour ce projet : "ne suivons pas
+  toute la methode Droz, seulement les regles qui suivent l'etat de l'art" ; "pas oblige de se limiter a 6
+  [reglages en facade], faisons logique tant que l'interface est bien". Le palier 2 du plan comprend aussi les
+  emplacements de presets mappables, accordes par Fx.
 
 ## Fiche cible du 0.1
 
@@ -51,7 +56,7 @@ Le moteur reste une bibliotheque sans JUCE. Le plugin passe de 0.0.2 a 0.1.0.
 - Nouvelle table pendant la lecture : prise en compte a la mesure suivante. Arret, boucle, saut : note-off de tout.
 - Latence nulle. Rien ne joue a l'arret.
 
-### Reglages en facade (6)
+### Reglages
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -62,10 +67,15 @@ Le moteur reste une bibliotheque sans JUCE. Le plugin passe de 0.0.2 a 0.1.0.
 | style | Style | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Change les enchainements probables (seul Rock/Pop/Folk a des tables mesurees) |
 | surprise | Surprise | 0 a 1 | 0,5 | 0 : la plus probable ; 0,5 : le style tel qu'il est mesure ; 1 : tout a egalite |
 
-Reglages secondaires (cadre a part) : `graine` (0 a 9999, automatisable, bouton "Nouvelle"), `accords` (longueur du
+En facade aussi, puisque Fx l'a voulu mappable : `graine` (0 a 9999, automatisable, bouton "Nouvelle") et
+`emplacement` (preset, 1 a 8, automatisable : un changement de preset pilote depuis Live, plutot que la liste de
+programmes VST3, bugguee chez certains hotes d'apres le plan). Puis dans un cadre a part : `accords` (longueur du
 cycle, 2 a 8, defaut 4), `sons` (triades ou quatre sons), `rythme` (un ou deux accords par mesure), `texture`
 (independantes ou fusion), `sortie` (son role ou les quatre voix) et `temoin`. Identifiants existants gardes :
 `mode`, `role`, `tonique`, `sortie`, `temoin`.
+
+Le controle Verdict du depot refuse plus de 6 lignes dans le tableau "Reglages en facade" de `FICHE.md` (regle commune,
+`tools/droz.py`). Voir "Questions ouvertes".
 
 ### Cas limites
 
@@ -88,7 +98,7 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
 2. Chef : reglages vers recette, composition en tache de fond, table fixe publiee. Tests : meme reglages = meme table
    que la ligne de commande ; aucun calcul ni allocation sur le fil audio.
 3. Pupitres et lecture : accords tenus, basse, changement a la mesure suivante, transport. Tests de routage adaptes.
-4. Glisser-deposer du cycle par role.
+4. Glisser-deposer du cycle par role. Emplacements de presets (8 cases, reglages du chef ranges par case).
 5. Interface `droz::ui` : six potards ou menus, cadre secondaire, visuel du cycle (une case par accord, chiffrage,
    case jouee en orange).
 6. Ecoute dans Live sur M2 : deux pistes (chef Accords, pupitre Basse) sur deux instruments, changement de graine
@@ -106,9 +116,18 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
 ## Hors perimetre
 
 Rythme dans la mesure, arpeges, melodie, nombre de voix elastique selon les roles, plusieurs sections, modulation,
-ecriture de clips dans le Set, presets, profil personnel, interface definitive.
+ecriture de clips dans le Set (voulue par Fx, adaptative aux retouches : palier suivant), bibliotheque de presets par
+style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 
 ## Questions ouvertes
+
+- A trancher par Fx : le plafond de 6 du Verdict. (a) Le tableau de la fiche garde les 6 reglages principaux, les
+  autres sont listes dans une section a part : rien a changer dans le commun. (b) Une PR `commun:` qui fait de ce
+  plafond une alerte en 0.x, pour tout le depot (a relire par un autre membre).
+- A trancher par Fx : affichage du chiffrage dans le plugin, classique seulement ou un reglage classique / moderne
+  (Fx l'a envisage le 2026-12-01).
+- Restee ouverte depuis PALIER-1.md : composer hors du DAW, rendu de partition, mode de composition en notation
+  ("a etudier dans un cadrage a part, avant le palier 2"). Pas fait ; ne bloque pas le 0.1, a caler avec Fx.
 
 - SUPPOSE : texture par defaut `independantes` pour tous les styles ; `fusion` au choix dans le cadre secondaire.
 - SUPPOSE : la graine va de 0 a 9999 (un pas de reglage par graine, mappable).
