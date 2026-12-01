@@ -60,7 +60,7 @@
       "titre": "Contraintes dures d'une progression, appliquees avant tout tirage : un accord libre est un accord du mode ou un emprunt declare ; deux accords qui se suivent different ; les cases imposees sont respectees. Par defaut, et debrayable : la premiere case libre prend un accord pose sur le premier degre, et la progression se rejoue en boucle (son dernier accord revient au premier). La probabilite d'un accord se lit parmi les accords du mode et les emprunts, moins l'accord d'avant : le depart sur la tonique et les cases imposees filtrent sans changer cette mesure",
       "niveau": "I",
       "source": {
-        "ref": "proposition de conception (Claude), a valider par Fx ; les tables ne disent ni le mode ni le debut des sections",
+        "ref": "proposition de conception (Claude), validee par Fx le 2026-12-01 (depart sur la tonique et boucle par defaut ; pas de contrainte \"accords tous differents\") ; les tables ne disent ni le mode ni le debut des sections",
         "licence": "a nous"
       },
       "test": "progression",
@@ -71,7 +71,7 @@
       "titre": "Reglage Surprise s, de 0 a 1 : parmi les progressions permises, chacune pese P^b, P = sa probabilite dans le modele du profil, b = (1 - s) / s. A 0 : la plus probable. A 0,5 : le style tel qu'il est mesure. A 1 : toutes a egalite. C'est la forme exponentielle des distributions d'entropie maximale a moyenne imposee ; le contenu d'information moyen monte avec s. Le choix de b en fonction de s est a nous",
       "niveau": "I",
       "source": {
-        "ref": "proposition de conception (Claude), a valider par Fx ; forme exponentielle : principe d'entropie maximale (Jaynes 1957, non relu : forme lue dans une source secondaire)",
+        "ref": "proposition de conception (Claude), validee par Fx le 2026-12-01 (0 = la plus probable, 0,5 = le style mesure, 1 = tout a egalite) ; forme exponentielle : principe d'entropie maximale (Jaynes 1957, non relu : forme lue dans une source secondaire)",
         "licence": "a nous"
       },
       "test": "progression",

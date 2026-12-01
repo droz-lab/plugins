@@ -50,7 +50,7 @@
       "titre": "Quatre accords sans tierce dans le vocabulaire du systeme 12-tet : quinte a vide (V5), quarte suspendue, seconde suspendue (Vsus2), septieme de dominante suspendue. Chiffrage classique, decide par Fx : V54 pour la quarte suspendue, V74 pour la septieme suspendue (sol do re fa), et V4-3 pour le retard, lu et ecrit comme deux accords sur la meme basse (V54 puis V ; la casse dit la triade d'arrivee). L'ecriture moderne (Vsus4, V7sus4) reste lue partout et reste l'ecriture de reference des tables. V5 et Vsus2 n'ont pas de chiffrage classique et s'ecrivent ainsi dans les deux notations. Les renversements gardent l'ecriture moderne, la figure avant sus (V6sus4, V65sus4 ; V4 = quinte a vide, la quinte a la basse). Ces accords s'ecrivent en majuscules et designent le meme accord dans tous les modes : la quarte est juste, le 7 est une septieme mineure. Oracle music21 10.5.2 : V54 = sol do re, d'accord ; ecarts : V74 y est sol do fa (sans la quinte), IV54 y prend la quarte du mode (fa si do en do majeur), V4-3 y est lu comme un renversement, Vsus4 = sol do, V5 = sol si re",
       "niveau": "I",
       "source": {
-        "ref": "decisions de Fx du 2026-12-01 : les accords sans tierce entrent dans le vocabulaire ; notation classique V54, V74, V4-3. Choix des quatre qualites, ecriture moderne et ecriture des renversements : proposition de Claude, a valider par Fx",
+        "ref": "decisions de Fx du 2026-12-01 : les accords sans tierce entrent dans le vocabulaire ; notation classique V54, V74, V4-3 ; renversements en ecriture moderne (V6sus4), valides le soir. Choix des quatre qualites : proposition de Claude, a valider par Fx",
         "licence": "CC BY 4.0"
       },
       "signe": "fx",

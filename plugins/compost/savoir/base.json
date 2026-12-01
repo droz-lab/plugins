@@ -12,7 +12,8 @@
     "regles/gammes.json",
     "regles/chiffrage.json",
     "regles/tables.json",
-    "regles/progressions.json"
+    "regles/progressions.json",
+    "regles/voix.json"
   ],
   "tables": [
     "tables/rock-corpus.json",
@@ -23,5 +24,8 @@
   ],
   "profils": [
     "profils/familles.json"
+  ],
+  "ecritures": [
+    "ecritures/ecritures.json"
   ]
 }

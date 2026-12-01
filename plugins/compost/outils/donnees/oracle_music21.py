@@ -5,6 +5,9 @@
                                                      compost_moteur (moteur/tests/donnees/oracle/music21.json)
   python oracle_music21.py verifier <releve.json>    compare a music21 le releve du moteur
                                                      (sortie de compost_moteur_releve <dossier savoir>)
+  python oracle_music21.py voix <fichier.json>       ecrit les detections de music21 (paralleles, directes,
+                                                     chevauchement, croisement) sur des quatuors tires au hasard
+                                                     (moteur/tests/donnees/oracle/music21-voix.json, etape 5)
 
 Besoin : music21 (voir requirements.txt). L'oracle donne des hauteurs et des noms de notes, il n'explique rien.
 
@@ -262,10 +265,67 @@ def verifier(chemin):
     return 1 if ecarts else 0
 
 
+def voix(chemin):
+    """Quatuors (deux voix, deux accords) et ce qu'en dit music21.voiceLeading.VoiceLeadingQuartet.
+
+    Hauteurs MIDI, orthographiees par music21 (pitch.Pitch(midi=...)). Le moteur ne lit que des pas : un
+    intervalle de 7 ou 0 pas (modulo 12) que music21 orthographie autrement que quinte, octave ou unisson
+    (sixte diminuee, seconde diminuee...) ne serait pas compare a la meme chose. Ces quatuors sont ecartes
+    et comptes. Ecartes aussi, et comptes a part : le mouvement semblable d'un intervalle non juste vers le
+    juste de meme nom (quinte diminuee vers quinte juste, unisson augmente vers unisson). music21 l'appelle
+    parallele (meme intervalle generique) sans le compter comme quintes paralleles ; Compost, qui lit des pas,
+    y voit une quinte approchee par mouvement semblable, donc une directe (Huron 2001, D22)."""
+    import random
+    from music21 import voiceLeading
+
+    hasard = random.Random(20261201)
+    ecarts_orthographe = 0
+    ecarts_definition = 0
+    quatuors = []
+    ecarts = [0, 7, 12, 19, 24, 31, 3, 4, 5, 8, 9, 2, 1, 6, -3, -5]
+    while len(quatuors) < 4000:
+        bas1 = hasard.randint(36, 72)
+        haut1 = bas1 + hasard.choice(ecarts)
+        bas2 = bas1 + hasard.randint(-7, 7)
+        haut2 = haut1 + hasard.choice([hasard.randint(-7, 7), bas2 - bas1, -(bas2 - bas1)])
+        if hasard.random() < 0.3:  # viser une categorie fusionnee a l'arrivee
+            haut2 = bas2 + hasard.choice([0, 7, 12, 19, 24])
+        p = [pitch.Pitch(midi=x) for x in (bas1, bas2, haut1, haut2)]
+        douteux = False
+        for a, b in ((p[0], p[2]), (p[1], p[3])):
+            i = interval.Interval(a, b) if b.midi >= a.midi else interval.Interval(b, a)
+            if i.semitones % 12 in (0, 7) and i.generic.simpleUndirected not in (1, 5):
+                douteux = True
+        if douteux:
+            ecarts_orthographe += 1
+            continue
+        q = voiceLeading.VoiceLeadingQuartet(p[2], p[3], p[0], p[1])
+        if q.parallelMotion(allowOctaveDisplacement=True) and q.vIntervals[0].semiSimpleName != q.vIntervals[1].semiSimpleName:
+            ecarts_definition += 1
+            continue
+        # music21 lit unisson et octave sous le meme nom simple (P1) : par mouvement contraire, ils se confondent
+        # (parallelUnison et parallelOctave repondent ensemble), et hiddenOctave vise aussi l'unisson. On compare
+        # donc l'union "octaves ou unissons".
+        quatuors.append([bas1, bas2, haut1, haut2, bool(q.parallelFifth()), bool(q.parallelUnisonOrOctave()),
+                         bool(q.hiddenFifth()), bool(q.hiddenOctave()), bool(q.voiceOverlap()), bool(q.voiceCrossing())])
+    comptes = [sum(1 for q in quatuors if q[4 + k]) for k in range(6)]
+    with open(chemin, "w", encoding="utf-8") as f:
+        f.write('{\n"music21": "%s",\n"colonnes": ["basAvant", "basApres", "hautAvant", "hautApres", "quintes paralleles", '
+                '"octaves ou unissons paralleles", "quinte directe", "octave ou unisson direct", "chevauchement", '
+                '"croisement"],\n"ecartes": {"orthographe": %d, "definition": %d},\n"quatuors": [\n'
+                % (music21.__version__, ecarts_orthographe, ecarts_definition))
+        f.write(",\n".join("  " + json.dumps(q) for q in quatuors))
+        f.write("\n]\n}\n")
+    print(f"{chemin} : {len(quatuors)} quatuors, detections par colonne {comptes}, {ecarts_orthographe} ecartes "
+          f"(orthographe), {ecarts_definition} ecartes (definition), music21 {music21.__version__}")
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "generer":
         generer(sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] == "verifier":
         sys.exit(verifier(sys.argv[2]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "voix":
+        voix(sys.argv[2])
     else:
         sys.exit(__doc__)
