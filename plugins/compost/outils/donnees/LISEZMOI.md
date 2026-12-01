@@ -16,8 +16,15 @@ python -m venv venv && venv/bin/pip install -r requirements.txt
 - `python oracle_music21.py verifier releve.json` : sens inverse. `releve.json` est la sortie de
   `compost_moteur_releve <dossier savoir>` : tous les modes de la base et tous leurs accords.
 
-Ce que l'oracle ne couvre pas : les modes absents de music21 (pentatoniques, union pentatonique, `fx-mineur-plus`),
-verifies par les tests du moteur. Le chiffrage de Compost differe de celui de music21 : l'en-tete du script dit
-comment la comparaison est faite.
+Deux ecritures sont comparees : l'ecriture de reference (sans mode, music21 interroge en ton majeur) et le
+chiffrage classique, lu dans sept modes que music21 connait (majeur, mineur, dorien, phrygien, lydien, mixolydien,
+locrien).
+
+Ce que l'oracle ne couvre pas :
+
+- les modes absents de music21 (pentatoniques, union pentatonique, `fx-mineur-plus`), verifies par les tests du moteur ;
+- les chiffrages classiques ou music21 suit une autre regle que Compost. Trois filtres, dans `comparable()` : `vi` et
+  `vii` en minuscules en mineur (music21 les hausse), septieme sur une triade etrangere au mode (music21 ne la prend
+  pas dans le mode), accord hors du vocabulaire du systeme (Compost le refuse).
 
 music21 : licence BSD-3. Rien de music21 n'est copie dans le depot, seulement les noms de notes qu'il calcule.

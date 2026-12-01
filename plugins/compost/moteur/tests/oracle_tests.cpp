@@ -78,7 +78,7 @@ void essaisOracle (const std::filesystem::path& exemples, const std::filesystem:
         const auto cas = oracle["accords"][i];
         const std::string chiffrage (cas["chiffrage"].getString());
         const std::string ton (cas["tonique"].getString());
-        const auto a = lireAccord (*s, chiffrage);
+        const auto a = lireAccordReference (*s, chiffrage);
         const auto tonique = s->lireNote (ton);
         verifier (a && tonique.has_value(), "oracle : chiffrage lu : " + chiffrage + " " + a.erreur);
         if (! a || ! tonique)
@@ -88,6 +88,28 @@ void essaisOracle (const std::filesystem::path& exemples, const std::filesystem:
                                                     + attendu (cas["notes"]) + "\"");
         ++accords;
     }
-    verifier (modes == 84 && accords == 4048, "oracle : 84 modes et 4048 accords compares, comme le fichier de reference en contient");
-    std::cout << "oracle music21 " << oracle["music21"].getString() << " : " << modes << " modes, " << accords << " accords compares\n";
+    int classiques = 0;
+    for (uint32_t i = 0; i < oracle["classique"].size(); ++i)
+    {
+        const auto cas = oracle["classique"][i];
+        const std::string chiffrage (cas["chiffrage"].getString());
+        const std::string ton (cas["tonique"].getString());
+        const std::string id (cas["mode"].getString());
+        const auto* m = base.mode (id);
+        const auto tonique = s->lireNote (ton);
+        if (m == nullptr || ! tonique)
+        {
+            verifier (false, "oracle : mode ou tonique inconnus : " + id + " " + ton);
+            continue;
+        }
+        const auto a = lireAccord (*s, m->degres, chiffrage);
+        const auto lu = a ? noms (*s, notesAccord (*s, *tonique, *a.valeur)) : a.erreur;
+        verifier (lu == attendu (cas["notes"]), "oracle classique : " + chiffrage + " en " + ton + " " + id + " : moteur \"" + lu
+                                                    + "\", music21 \"" + attendu (cas["notes"]) + "\"");
+        ++classiques;
+    }
+    verifier (modes == 84 && accords == 4048 && classiques == 7520,
+              "oracle : 84 modes, 4048 accords et 7520 chiffrages classiques compares, comme le fichier de reference en contient");
+    std::cout << "oracle music21 " << oracle["music21"].getString() << " : " << modes << " modes, " << accords << " accords en reference, " << classiques
+              << " chiffrages classiques compares\n";
 }

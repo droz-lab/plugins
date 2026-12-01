@@ -393,9 +393,17 @@ bool seRelit (const Systeme& s, std::string& exemple)
                         Accord a { { k, alt }, q, r, std::nullopt };
                         if (applique)
                             a.sur = Cible { { (k + 1) % s.nominaux(), -alt }, alt == 0 };
-                        exemple = ecrireAccord (s, a);
-                        const auto relu = lireAccord (s, exemple);
+                        exemple = ecrireAccordReference (s, a);
+                        const auto relu = lireAccordReference (s, exemple);
                         if (! relu || *relu.valeur != a)
+                            return false;
+                        // Chiffrage classique, dans la gamme des notes naturelles.
+                        std::vector<Degre> naturelle;
+                        for (int n = 0; n < s.nominaux(); ++n)
+                            naturelle.push_back ({ n, 0 });
+                        exemple = ecrireAccord (s, naturelle, a);
+                        const auto classique = lireAccord (s, naturelle, exemple);
+                        if (! classique || *classique.valeur != a)
                             return false;
                     }
     return true;
@@ -520,7 +528,7 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
             l.erreur (pq, "doit etre un objet");
             return;
         }
-        l.champsConnus (v, pq + ".", { "sons", "casse", "marque", "pas" });
+        l.champsConnus (v, pq + ".", { "sons", "casse", "marque", "pas", "fixe" });
         Qualite q;
         const auto casse = l.texte (v, pq + ".", "casse", true);
         q.marque = l.texte (v, pq + ".", "marque", false);
@@ -530,6 +538,15 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
             return;
         }
         q.majuscule = casse == "majuscule";
+        if (v.hasObjectMember ("fixe"))
+        {
+            if (! v["fixe"].isBool())
+            {
+                l.erreur (pq + ".fixe", "attendu true ou false");
+                return;
+            }
+            q.fixe = v["fixe"].getBool();
+        }
         if (! l.entier (v, pq + ".", "sons", 2, s.nominaux(), q.sons) || ! l.entiers (v, pq + ".", "pas", q.pas))
             return;
         bool bons = static_cast<int> (q.pas.size()) == q.sons - 1 && q.pas.front() > 0 && q.pas.back() < s.periode;

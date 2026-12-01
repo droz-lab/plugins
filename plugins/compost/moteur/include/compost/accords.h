@@ -10,9 +10,16 @@
 
 // Accords en degres (paliers/PALIER-1.md, module 3). Ecriture : savoir/FORMAT.md, "Chiffrage".
 // Un accord ne contient aucun nom de note : changer de tonique est une simple relecture.
-// - La fondamentale est un degre relatif a la tonique, lu par rapport a la gamme des notes
-//   naturelles (en 12-tet : la gamme majeure). "bVII" designe le meme accord dans tous les modes.
-// - La qualite est entiere dans le symbole (casse, marque, figure) : elle ne depend pas du mode.
+//
+// En memoire, un Accord est explicite et ne depend d'aucun mode : sa fondamentale est un degre
+// relatif a la tonique, compte sur la gamme des notes naturelles (en 12-tet : la gamme majeure),
+// et sa qualite est un rang dans les qualites du systeme.
+//
+// Deux ecritures en texte :
+// - le chiffrage classique, celui qu'on lit et qu'on ecrit (decision de Fx, 2026-12-01) : il se lit
+//   dans un mode. Le chiffre designe le degre du mode ("VII" = sol majeur en la mineur) et le 7 est
+//   la septieme que donne le mode ("I7" = do mi sol si en do majeur) ;
+// - l'ecriture de reference, sans mode ("bVII", "IM7") : pour les tables, les tests et l'oracle.
 namespace compost
 {
 // Le degre vise par un accord applique : "ii" dans "V7/ii".
@@ -40,12 +47,17 @@ struct Lu
     explicit operator bool() const { return valeur.has_value(); }
 };
 
-Lu<Accord> lireAccord (const Systeme&, std::string_view chiffrage);
+// Chiffrage classique, lu et ecrit dans un mode (ses degres, la tonique en tete).
+Lu<Accord> lireAccord (const Systeme&, const std::vector<Degre>& mode, std::string_view chiffrage);
+std::string ecrireAccord (const Systeme&, const std::vector<Degre>& mode, const Accord&);
+
+// Ecriture de reference, sans mode.
+Lu<Accord> lireAccordReference (const Systeme&, std::string_view chiffrage);
+std::string ecrireAccordReference (const Systeme&, const Accord&);
 
 // Un Accord rempli a la main peut porter un rang de qualite ou un renversement qui n'existent pas
 // dans le systeme. Les fonctions ci-dessous rendent alors un texte vide ou une liste vide.
 bool accordValide (const Systeme&, const Accord&);
-std::string ecrireAccord (const Systeme&, const Accord&);
 
 // Les sons de l'accord, de la basse vers le haut, en degres relatifs a la tonique (noms reduits).
 std::vector<Degre> degresAccord (const Systeme&, const Accord&);

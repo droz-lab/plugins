@@ -65,7 +65,7 @@ Racine : `{ "format": 1, "systemes": [ ... ] }`. Exemple complet : `systemes/12-
 | `naturels` | pas des notes sans alteration, croissants. Leur nombre est le nombre de noms de notes |
 | `noms` | par langue, les noms des notes. La premiere langue sert a l'affichage, toutes sont lues ; casse libre pour les lettres sans accent |
 | `accords.saut` | regle de construction : un son tous les `saut` noms (2 = empilement de tierces) |
-| `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque`, `pas` au-dessus de la fondamentale |
+| `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque` (ecriture de reference), `pas` au-dessus de la fondamentale, `fixe` (vrai si la marque suffit en chiffrage classique : `ø7`, `°7`) |
 | `accords.figures` | une liste par nombre de sons : le chiffre de chaque renversement (`["", "6", "64"]`) |
 | `accords.alias` | ecritures acceptees en lecture : `["o", "°"]` |
 
@@ -104,20 +104,39 @@ La notice (source, niveau, test) est celle de la famille.
 
 ## Chiffrage des accords
 
-Un accord s'ecrit en degres, jamais en noms de notes. Forme : alterations, chiffre romain, marque, figure, puis
-`/degre` pour un accord applique. Exemples : `i`, `bVII`, `V7`, `iiø65`, `bIII+M7`, `V7/ii`.
+Un accord s'ecrit en degres, jamais en noms de notes. Decision de Fx (2026-12-01) : le chiffrage classique, lu dans
+le mode de la recette. Forme : alterations, chiffre romain, marque, figure, crochet facultatif, puis `/degre` pour un
+accord applique. Exemples : `i`, `VII`, `V7`, `iiø65`, `III+`, `I7[b7]`, `V7/ii`.
 
-- Fondamentale : par rapport a la gamme majeure de la tonique, dans tous les modes. En la mineur, sol majeur
-  s'ecrit `bVII`, do majeur `bIII`. Le meme symbole designe le meme accord quel que soit le mode de la recette.
-- Casse : minuscules si la tierce est mineure. Marques : `°` diminue, `+` augmente, `ø` demi-diminue, `M` septieme majeure.
+- Le chiffre designe le degre du mode. En la mineur naturel : `III` = do mi sol, `VI` = fa la do, `VII` = sol si re.
+  `b` et `#` alterent ce degre : `bII` = sib re fa, `#vii°` = sol# si re.
+- La casse fait la tierce, quel que soit le mode : `V` en la mineur = mi sol# si, `v` = mi sol si, `IV` = re fa# la.
+  Marques : `°` diminue, `+` augmente. Sans marque, la quinte est juste.
 - Figures : `6`, `64` pour les triades ; `7`, `65`, `43`, `42` pour les accords de quatre sons.
-- La qualite est entiere dans le symbole : `7` est toujours une septieme mineure (`I7` = do mi sol sib en do),
-  `M7` une septieme majeure, `°7` une septieme diminuee. C'est un ecart voulu avec RomanText et music21, qui lisent
-  les chiffres dans la gamme de la tonalite (`I7` = do mi sol si en do majeur). Regle `chiffrage-qualite-explicite`,
-  niveau I, a valider par Fx.
+- Le `7` est la septieme que donne le mode : `I7` = do mi sol si en do majeur, sol si re fa en sol mixolydien ;
+  `i7` = la do mi sol en la mineur naturel, la do mi sol# en la mineur harmonique.
+- `ø7` (demi-diminue) et `°7` (septieme diminuee) designent toujours le meme accord, dans tous les modes.
+- Crochet : la septieme du mode, alteree. `I7[b7]` = do mi sol sib en do majeur, `i7[#7]` = la do mi sol# en la mineur.
+- `/degre` : accord applique. Le degre vise se lit dans le mode ; ce qui precede la barre se lit dans la gamme
+  majeure de ce degre (`V7/ii`, `vii°7/V`, `V/VII`).
 - Ecritures acceptees en lecture : `o` pour `°`, `/o` pour `ø`.
-- `/degre` : la fondamentale se compte depuis ce degre, toujours en reference majeure (`V7/ii`, `V/bVII`).
 - Les qualites connues sont celles du systeme. Tout autre texte est refuse avec un message.
+
+Cas particuliers (regle `chiffrage-degre-du-mode`, niveau I, a valider par Fx) :
+
+- Deux degres du meme chiffre (`b7` et `7` dans `fx-mineur-plus`) : le chiffre seul designe celui sur lequel l'accord
+  tient dans le mode. `VII` = sol si re, `vii°` = sol# si re. A defaut, le plus bas. Avec une alteration, `#` monte
+  depuis le plus bas et `b` descend depuis le plus haut : `#VII` = sol# si# re#, `bvii°` = sol sib reb. Pour la
+  septieme, le premier des deux : `i7` = la do mi sol, `i7[#7]` = la do mi sol#.
+- Le mode n'a pas le degre (pentatonique) : la fondamentale se compte sur la gamme majeure, et le `7` demande un
+  crochet (`I7[7]` septieme majeure, `I7[b7]` septieme mineure). Sans crochet, le moteur le dit.
+- Ecarts avec music21, qui lit le meme format : en mineur, music21 hausse `vi` et `vii` en minuscules (`vii°` = sol#
+  si re) ; ici on ecrit `#vii°`, ou on prend un mode qui a la sensible. Sur une triade etrangere au mode, music21 ne
+  prend pas la septieme dans le mode (`i7` en do majeur = do mib sol sib) ; ici toujours (do mib sol si).
+
+En memoire et dans les tables, un accord ne depend d'aucun mode : fondamentale comptee sur la gamme majeure, qualite
+explicite. Cette ecriture de reference (`bVII`, `IM7`, `iM7`, `I+M7` ; `7` = septieme mineure) sert aux tables de
+corpus, aux tests et a l'oracle, pas a la saisie. Regle `chiffrage-reference`.
 
 ## Ce que le moteur refuse
 

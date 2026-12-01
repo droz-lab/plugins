@@ -29,8 +29,8 @@
           { "sons": 4, "casse": "majuscule", "marque": "M", "pas": [4, 7, 11] },
           { "sons": 4, "casse": "minuscule", "marque": "", "pas": [3, 7, 10] },
           { "sons": 4, "casse": "minuscule", "marque": "M", "pas": [3, 7, 11] },
-          { "sons": 4, "casse": "minuscule", "marque": "ø", "pas": [3, 6, 10] },
-          { "sons": 4, "casse": "minuscule", "marque": "°", "pas": [3, 6, 9] },
+          { "sons": 4, "casse": "minuscule", "marque": "ø", "pas": [3, 6, 10], "fixe": true },
+          { "sons": 4, "casse": "minuscule", "marque": "°", "pas": [3, 6, 9], "fixe": true },
           { "sons": 4, "casse": "majuscule", "marque": "+", "pas": [4, 8, 10] },
           { "sons": 4, "casse": "majuscule", "marque": "+M", "pas": [4, 8, 11] }
         ]

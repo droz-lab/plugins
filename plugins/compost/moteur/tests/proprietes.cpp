@@ -96,7 +96,17 @@ int main (int argc, char** argv)
 
     ok &= rc::check ("accord : ecrit puis relu, c'est le meme", [&] {
         const auto a = accordAuHasard (s);
-        const auto relu = lireAccord (s, ecrireAccord (s, a));
+        const auto relu = lireAccordReference (s, ecrireAccordReference (s, a));
+        RC_ASSERT (relu);
+        RC_ASSERT (*relu.valeur == a);
+    });
+
+    ok &= rc::check ("accord : n'importe lequel s'ecrit en chiffrage classique dans n'importe quel mode, et se relit", [&] {
+        const auto& m = base.modes[*rc::gen::inRange<size_t> (0, base.modes.size())];
+        const auto a = accordAuHasard (s);
+        const auto texte = ecrireAccord (s, m.degres, a);
+        RC_LOG() << m.id << " : " << ecrireAccordReference (s, a) << " -> " << texte;
+        const auto relu = lireAccord (s, m.degres, texte);
         RC_ASSERT (relu);
         RC_ASSERT (*relu.valeur == a);
     });
@@ -145,7 +155,7 @@ int main (int argc, char** argv)
         for (const auto& a : accordsDuMode (s, m.degres, sons))
         {
             RC_ASSERT (accordDansGamme (s, m.gamme, a));
-            const auto relu = lireAccord (s, ecrireAccord (s, a));
+            const auto relu = lireAccord (s, m.degres, ecrireAccord (s, m.degres, a));
             RC_ASSERT (relu && *relu.valeur == a);
         }
         // Les notes du mode sur n'importe quelle tonique retombent sur ses classes.

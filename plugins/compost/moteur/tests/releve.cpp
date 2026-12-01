@@ -51,7 +51,8 @@ int main (int argc, char** argv)
                 for (auto a : accordsDuMode (s, m.degres, sons))
                     for (a.renversement = 0; a.renversement < sons; ++a.renversement)
                         accords += std::string (accords.empty() ? "" : ",\n") + "  {\"mode\": \"" + m.id + "\", \"tonique\": \""
-                                   + ton + "\", \"chiffrage\": \"" + ecrireAccord (s, a) + "\", \"notes\": "
+                                   + ton + "\", \"chiffrage\": \"" + ecrireAccordReference (s, a) + "\", \"classique\": \""
+                                   + ecrireAccord (s, m.degres, a) + "\", \"notes\": "
                                    + liste (s, notesAccord (s, tonique, a)) + "}";
         }
     }

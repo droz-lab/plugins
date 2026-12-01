@@ -8,13 +8,13 @@
 
 Besoin : music21 (voir requirements.txt). L'oracle donne des hauteurs et des noms de notes, il n'explique rien.
 
-Le chiffrage de Compost n'est pas celui de music21 (savoir/FORMAT.md, "Chiffrage") :
-- Compost ecrit la fondamentale par rapport a la gamme majeure, dans tous les modes. On interroge donc
-  music21 dans le ton majeur de la tonique, ou sa lecture des fondamentales est la meme.
-- Compost met la qualite entiere dans le symbole (7 = septieme mineure). music21 lit les septiemes dans
-  la gamme. Pour un accord de quatre sons, on prend donc la fondamentale chez music21 (module roman) et
-  la qualite dans son module harmony. Les septiemes ou les deux lectures coincident (V7, ii7, viiø7...)
-  sont en plus comparees directement.
+Deux ecritures (savoir/FORMAT.md, "Chiffrage") :
+- Le chiffrage classique, lu dans un mode : c'est le format de music21. On lui passe le meme texte dans la
+  meme tonalite ou le meme mode, sauf la ou il suit une autre regle que Compost (fonction comparable).
+- L'ecriture de reference, sans mode : fondamentale comptee sur la gamme majeure, qualite entiere dans le
+  symbole (7 = septieme mineure). On interroge music21 dans le ton majeur de la tonique, ou sa lecture des
+  fondamentales est la meme ; pour un accord de quatre sons, on prend la fondamentale dans son module roman
+  et la qualite dans son module harmony.
 """
 import json
 import re
@@ -110,6 +110,82 @@ def modes_music21():
     return cas
 
 
+# --- Chiffrage classique : lu dans un mode, comme music21 le lit dans une tonalite ou un mode.
+CLES = {"ionien": "major", "dorien": "dorian", "phrygien": "phrygian", "lydien": "lydian",
+        "mixolydien": "mixolydian", "eolien": "minor", "locrien": "locrian"}
+VOCABULAIRE = {(0, 4, 7, 10), (0, 4, 7, 11), (0, 3, 7, 10), (0, 3, 7, 11), (0, 3, 6, 10), (0, 3, 6, 9), (0, 4, 8, 10), (0, 4, 8, 11)}
+CLASSIQUE = re.compile(r"^(b*|#*)([IViv]+)(\+|°|ø)?(64|65|43|42|6|7)?(\[[b#]*7\])?(?:/((?:b*|#*)[IViv]+))?$")
+
+
+def cle(tonique, mode):
+    return key.Key(tonique.replace("b", "-"), CLES[mode])
+
+
+def comparable(tonique, mode, chiffrage):
+    """Vrai si Compost et music21 lisent ce chiffrage de la meme facon (voir FILTRE dans LISEZMOI.md)."""
+    m = CLASSIQUE.match(chiffrage)
+    if not m:
+        raise ValueError("chiffrage classique non compris par l'oracle : " + chiffrage)
+    alt, romain, marque, figure, crochet, cible = m.groups()
+    k = cle(tonique, mode)
+    # 1. En mineur, music21 hausse le sixieme et le septieme degre quand le chiffre est en minuscules
+    #    ("vii°" = sol# si re en la mineur). Compost lit le degre du mode : pour sol#, on ecrit "#vii°"
+    #    en eolien, ou "vii°" dans un mode qui a la sensible (mineur harmonique, fx-mineur-plus).
+    if mode == "eolien" and (romain in ("vi", "vii") or (cible or "").lstrip("b#") in ("vi", "vii")):
+        return False
+    if figure in ("7", "65", "43", "42") and marque not in ("ø", "°"):
+        # 2. Sur une triade etrangere au mode, music21 ne prend pas la septieme dans le mode ("i7" en do
+        #    majeur = do mib sol sib). Compost la prend toujours dans le mode. On ne compare que les
+        #    triades faites de sons du mode.
+        if cible:
+            return True  # V7, V65... d'un degre : la septieme est la meme dans les deux lectures
+        gamme = {p.pitchClass for p in k.pitches}
+        triade = roman.RomanNumeral(alt + romain + (marque or "").replace("°", "o"), k)
+        if not {p.pitchClass for p in triade.pitches} <= gamme:
+            return False
+        # 3. La septieme du mode, ou un crochet, peut mener a un accord hors du vocabulaire du systeme
+        #    (surtout sur un degre altere dont la triade retombe sur des sons du mode par enharmonie) :
+        #    Compost le refuse avec un message.
+        rn = roman.RomanNumeral(alt + romain + (marque or "") + "7" + (crochet or ""), k)
+        forme = tuple((p.pitchClass - rn.root().pitchClass) % 12 for p in rn.pitches)
+        if forme not in VOCABULAIRE:
+            return False
+    return True
+
+
+def notes_classiques(tonique, mode, chiffrage):
+    return [nom(p) for p in roman.RomanNumeral(chiffrage.replace("°", "o"), cle(tonique, mode)).pitches]
+
+
+def grille_classique():
+    cas = []
+    for alt in ("", "b", "#"):
+        for romain in ROMAINS:
+            for marque, casse in (("", str.upper), ("", str.lower), ("°", str.lower), ("+", str.upper)):
+                for figure in ("", "6", "64"):
+                    cas.append(alt + casse(romain) + marque + figure)
+            for marque, casse in (("", str.upper), ("", str.lower), ("+", str.upper), ("ø", str.lower), ("°", str.lower)):
+                for figure in ("7", "65", "43", "42"):
+                    cas.append(alt + casse(romain) + marque + figure)
+            for casse in (str.upper, str.lower):
+                for suite in ("7[b7]", "7[#7]", "65[b7]"):
+                    cas.append(alt + casse(romain) + suite)
+    for x in ("V", "V6", "V7", "V65", "V43", "V42", "vii°", "vii°6", "vii°7", "viiø7"):
+        for y in ("ii", "iii", "III", "IV", "iv", "V", "v", "vi", "VI", "VII"):
+            cas.append(x + "/" + y)
+    return cas
+
+
+def classiques_music21():
+    cas = []
+    for mode in CLES:
+        for t in ("C", "F#"):
+            for c in grille_classique():
+                if comparable(t, mode, c):
+                    cas.append({"mode": mode, "tonique": t, "chiffrage": c, "notes": notes_classiques(t, mode, c)})
+    return cas
+
+
 def generer(chemin):
     accords = []
     for t in TONIQUES:
@@ -140,15 +216,19 @@ def generer(chemin):
         f.write(",\n".join("  " + json.dumps(m, ensure_ascii=False) for m in modes))
         f.write('\n],\n"accords": [\n')
         f.write(",\n".join("  " + json.dumps(a, ensure_ascii=False) for a in accords))
+        f.write('\n],\n"classique": [\n')
+        classiques = classiques_music21()
+        f.write(",\n".join("  " + json.dumps(a, ensure_ascii=False) for a in classiques))
         f.write("\n]\n}\n")
-    print(f"{chemin} : {len(modes)} modes, {len(accords)} accords, music21 {music21.__version__}")
+    print(f"{chemin} : {len(modes)} modes, {len(accords)} accords de reference, {len(classiques)} chiffrages classiques, "
+          f"music21 {music21.__version__}")
 
 
 def verifier(chemin):
     with open(chemin, encoding="utf-8") as f:
         releve = json.load(f)
     connus = {(i, t): n for (i, t, n) in modes_music21()}
-    ecarts, modes_vus, sans_oracle = [], 0, set()
+    ecarts, modes_vus, classiques, sans_oracle = [], 0, 0, set()
     for m in releve["modes"]:
         attendu = connus.get((m["mode"], m["tonique"]))
         if attendu is None:
@@ -167,9 +247,16 @@ def verifier(chemin):
         attendu = notes_music21(a["tonique"], a["chiffrage"])
         if attendu != a["notes"]:
             ecarts.append(f"{a['chiffrage']} en {a['tonique']} ({a['mode']}) : moteur {a['notes']}, music21 {attendu}")
+        # Le meme accord, tel que le moteur l'ecrit en chiffrage classique dans son mode.
+        if a["mode"] in CLES and comparable(a["tonique"], a["mode"], a["classique"]):
+            classiques += 1
+            attendu = notes_classiques(a["tonique"], a["mode"], a["classique"])
+            if attendu != a["notes"]:
+                ecarts.append(f"classique {a['classique']} en {a['tonique']} {a['mode']} : moteur {a['notes']}, music21 {attendu}")
     for e in ecarts[:40]:
         print("ECART :", e)
-    print(f"music21 {music21.__version__} : {modes_vus} modes et {len(releve['accords'])} accords compares, {len(ecarts)} ecart(s)")
+    print(f"music21 {music21.__version__} : {modes_vus} modes, {len(releve['accords'])} accords en reference et {classiques} en "
+          f"chiffrage classique compares, {len(ecarts)} ecart(s)")
     if sans_oracle:
         print("modes que music21 ne connait pas (verifies par les tests du moteur seulement) :", ", ".join(sorted(sans_oracle)))
     return 1 if ecarts else 0

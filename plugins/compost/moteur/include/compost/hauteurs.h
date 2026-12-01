@@ -27,8 +27,9 @@ struct Qualite
 {
     int sons = 0;
     bool majuscule = true;  // casse du chiffre romain
-    std::string marque;     // "", "°", "+", "M", "ø"...
+    std::string marque;     // "", "°", "+", "M", "ø"... : sa marque dans l'ecriture de reference
     std::vector<int> pas;   // sons - 1 valeurs, croissantes
+    bool fixe = false;      // chiffrage classique : la marque suffit a la designer (ø7, °7), quel que soit le mode
 };
 
 struct Systeme

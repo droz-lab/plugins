@@ -2,25 +2,46 @@
   "format": 1,
   "regles": [
     {
-      "id": "chiffrage-fondamentale-reference-majeure",
-      "titre": "La fondamentale d'un accord s'ecrit par rapport a la gamme majeure de la tonique, quel que soit le mode : bVII, bIII, bVI",
+      "id": "chiffrage-classique",
+      "titre": "Un accord s'ecrit en chiffrage classique, lu dans le mode : le chiffre designe le degre du mode (VII = sol majeur en la mineur), la casse fait la tierce, le 7 est la septieme que donne le mode (I7 = do mi sol si en do majeur). Decision de Fx, 2026-12-01",
       "niveau": "C",
-      "source": { "ref": "de Clercq et Temperley 2011 (analyses du Rock Corpus)", "url": "https://rockcorpus.midside.com/2011_paper/declercq_temperley_2011.pdf", "licence": "convention d'ecriture, aucun texte repris" },
+      "source": {
+        "ref": "Format RomanText, tel que le lit music21 10.5.2 (module roman) : 7520 chiffrages compares",
+        "url": "https://www.music21.org/music21docs/moduleReference/moduleRoman.html",
+        "licence": "convention d'ecriture, aucun texte repris"
+      },
       "test": "accords"
     },
     {
-      "id": "chiffrage-qualite-explicite",
-      "titre": "La qualite d'un accord est entiere dans son symbole : 7 = septieme mineure, M7 = septieme majeure, °7 = septieme diminuee, quel que soit le mode. Ecart voulu avec RomanText et music21, qui lisent les chiffres dans la gamme de la tonalite",
+      "id": "chiffrage-degre-du-mode",
+      "titre": "Ecarts voulus avec music21. En mineur naturel, vi et vii designent les degres du mode, sans hausse automatique. La septieme vient toujours du mode, meme sur une triade etrangere au mode. Quand le mode a deux degres du meme chiffre, le chiffre seul designe celui sur lequel l'accord tient dans le mode ; # monte depuis le plus bas, b descend depuis le plus haut. Quand le mode n'a pas le degre, on compte sur la gamme majeure",
       "niveau": "I",
-      "source": { "ref": "proposition de conception (Claude), a valider par Fx", "licence": "CC BY 4.0" },
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx",
+        "licence": "CC BY 4.0"
+      },
       "signe": "claude",
       "test": "accords"
     },
     {
+      "id": "chiffrage-reference",
+      "titre": "En memoire et dans les tables, un accord ne depend d'aucun mode : fondamentale comptee sur la gamme majeure de la tonique (bVII, bIII), qualite entiere dans le symbole (7 = septieme mineure, M7 = septieme majeure). Cette ecriture de reference ne sert pas a la saisie",
+      "niveau": "C",
+      "source": {
+        "ref": "de Clercq et Temperley 2011 (analyses du Rock Corpus)",
+        "url": "https://rockcorpus.midside.com/2011_paper/declercq_temperley_2011.pdf",
+        "licence": "convention d'ecriture, aucun texte repris"
+      },
+      "test": "accords"
+    },
+    {
       "id": "chiffrage-vocabulaire",
-      "titre": "Vocabulaire d'accords du systeme 12-tet : quatre triades, huit accords de quatre sons, les marques ° + ø M, les figures 6 64 7 65 43 42. Les figures et les ecritures o et /o sont celles que lit music21 10.5.2 ; le choix des douze qualites et la marque M sont de Claude",
+      "titre": "Vocabulaire d'accords du systeme 12-tet : quatre triades, huit accords de quatre sons, les marques ° + ø, les figures 6 64 7 65 43 42, les crochets [b7] [#7]. Figures, crochets et ecritures o et /o sont ceux que lit music21 10.5.2 ; le choix des douze qualites et la marque M de l'ecriture de reference sont de Claude",
       "niveau": "I",
-      "source": { "ref": "proposition de conception (Claude), a valider par Fx ; figures et alias verifies contre music21 (module roman)", "licence": "CC BY 4.0" },
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx ; figures et alias verifies contre music21 (module roman)",
+        "licence": "CC BY 4.0"
+      },
       "signe": "claude",
       "test": "accords"
     }
