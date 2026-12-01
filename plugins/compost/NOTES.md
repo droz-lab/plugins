@@ -123,7 +123,7 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     M7 = septieme majeure). SUPPOSE : c'est la lecture que Fx attend ; la regle est au niveau I, signee Claude.
   - Oracle music21 10.5.2, dans les deux sens. `outils/donnees/oracle_music21.py generer` ecrit le fichier de
     reference (84 modes, 4048 accords, notes nommees) que `ctest` relit sans Python. `verifier` compare a music21
-    le releve du moteur (`compost_moteur_releve`) : 45 modes et 4788 accords, 0 ecart. music21 ne connait ni les
+    le releve du moteur (`compost_moteur_releve`) : 84 modes et 4788 accords, 0 ecart. music21 ne connait ni les
     pentatoniques, ni l'union pentatonique, ni `fx-mineur-plus` : ces quatre-la reposent sur les tests du moteur.
   - RapidCheck (BSD-2), fige au commit 2c3c436 : dix proprietes, 300 cas chacune, graine fixe (`RC_PARAMS` dans CMake).
   - Prevu sans etre rempli : chemin descendant et poids des degres d'un mode. Pas encore prevu : fondamentale
