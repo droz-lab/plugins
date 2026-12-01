@@ -62,6 +62,8 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
 
 - 2026-11-27, Fx. Tests communs, deux faux positifs corriges dans `tools/outil/outil.cpp`. "etat" : un `juce::AudioParameterBool` garde la valeur brute qu'on lui envoie (0,37) mais se sauve en 0 ou 1 ; le test envoie maintenant un cran entier aux interrupteurs et aux listes, comme un hote. "clics" : un son a fronts raides (feedback sature, boucle tres courte) depassait le seuil sans qu'on touche au reglage ; le test compare maintenant au meme reglage tenu a chaque extreme.
 
+- 2026-12-01, Fx, verifie. Un essai et le plugin publie portent le meme nom d'installeur (`<Nom>-Setup.exe`). Le menage des essais retirait donc l'installeur publie des que le plugin arrivait dans `main` : Courbes et Master ont disparu du Droz Software Center. Parade : `tools/droz.py essais` ne retire plus un fichier d'un plugin de `main`, et `centre.yml` remet un installeur manquant depuis la Release du plugin.
+
 ## Habillage
 
 - 2026-11-27, Fx, verifie. `setLookAndFeel` appele avant `addAndMakeVisible` : les zones de texte des potards gardent l'ancien style (cadre gris). L'appeler apres avoir ajoute tous les controles.
