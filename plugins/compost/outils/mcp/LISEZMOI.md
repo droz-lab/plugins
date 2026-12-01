@@ -4,7 +4,7 @@ Palier 1, etape 7. Trois outils pour Claude (application de bureau ou Claude Cod
 
 | Outil | Ce qu'il fait | Regle |
 |---|---|---|
-| `generer_progression` | ecrit une recette, la compose, et range dans un dossier `<nom>.json`, `.mid`, `.musicxml`, `.rapport.txt` | `mcp-generer` |
+| `generer_progression` | ecrit une recette, la compose, et range dans un dossier `<nom>.json`, `.mid`, `.musicxml`, `.rapport.txt`. Nom par defaut : tonique, mode, style, graine et une empreinte de la recette (rien n'est ecrase par une autre recette) | `mcp-generer` |
 | `analyser_suite` | une suite d'accords en chiffrage classique : contenu d'information dans le style, voix, verdicts du critique | `mcp-analyser` |
 | `expliquer_regle` | la notice d'une regle de la base (titre, niveau, source, licence, test, fichier) ; vide : la liste | `mcp-expliquer` |
 
@@ -21,15 +21,25 @@ Meme recette, meme graine : memes fichiers, que ce soit par le serveur ou par la
 
 ## Installer (une fois par machine)
 
-Depuis la racine du depot, Python 3.10 au moins :
+Depuis la racine du depot, avec Python 3.10 au moins.
+
+Mac et Linux :
 
 ```
-cmake -S plugins/compost/moteur -B build-moteur && cmake --build build-moteur
+cmake -S plugins/compost/moteur -B build-moteur && cmake --build build-moteur --config Release
 python3 -m venv plugins/compost/outils/mcp/.venv
 plugins/compost/outils/mcp/.venv/bin/pip install -r plugins/compost/outils/mcp/requirements.txt
 ```
 
-Sous Windows, le Python du venv est `plugins\compost\outils\mcp\.venv\Scripts\python.exe`.
+Windows (PowerShell) :
+
+```
+cmake -S plugins/compost/moteur -B build-moteur; cmake --build build-moteur --config Release
+py -m venv plugins\compost\outils\mcp\.venv
+plugins\compost\outils\mcp\.venv\Scripts\pip install -r plugins\compost\outils\mcp\requirements.txt
+```
+
+Le Python du venv est alors `plugins\compost\outils\mcp\.venv\Scripts\python.exe`.
 
 ## Brancher dans Claude
 
@@ -56,8 +66,8 @@ Application de bureau : `claude_desktop_config.json` (Mac : `~/Library/Applicati
 
 Variables (toutes facultatives) :
 
-- `COMPOST_CLI` : chemin de la ligne de commande. Defaut : `build-moteur/` ou `build/compost_moteur/` du depot, puis
-  le PATH.
+- `COMPOST_CLI` : chemin de la ligne de commande. Defaut : `build-moteur/` ou `build/compost_moteur/` du depot (et
+  leurs sous-dossiers `Release/` et `Debug/`), puis le PATH.
 - `COMPOST_SAVOIR` : une autre base que celle du depot.
 - `COMPOST_SORTIE` : ou ranger les fichiers generes. Defaut : `~/Compost` (SUPPOSE, a confirmer par Fx).
 

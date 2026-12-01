@@ -16,12 +16,14 @@ compilee dans la ligne de commande. COMPOST_SORTIE : dossier des fichiers genere
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import unicodedata
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
@@ -41,27 +43,29 @@ def trouver_cli() -> str:
     if env:
         if not Path(env).is_file():
             raise ErreurCompost(f"COMPOST_CLI = {env} : fichier introuvable")
-        return env
-    for dossier in ("build-moteur", "build-moteur/Release", "build/compost_moteur", "build/compost_moteur/Release"):
+        return str(Path(env).resolve())  # absolu : la ligne de commande tourne dans un dossier provisoire
+    for dossier in ("build-moteur", "build-moteur/Release", "build-moteur/Debug", "build/compost_moteur",
+                    "build/compost_moteur/Release", "build/compost_moteur/Debug"):
         for nom in ("compost", "compost.exe"):
             chemin = DEPOT / dossier / nom
             if chemin.is_file():
                 return str(chemin)
     trouve = shutil.which("compost")
     if trouve:
-        return trouve
+        return str(Path(trouve).resolve())
     raise ErreurCompost(
         "ligne de commande compost introuvable. La compiler : cmake -S plugins/compost/moteur -B build-moteur "
         "&& cmake --build build-moteur (depuis la racine du depot), ou donner son chemin dans COMPOST_CLI")
 
 
-def _lancer(arguments: list[str]) -> str:
+def _lancer(arguments: list[str], dossier: Path | None = None) -> str:
     commande = [trouver_cli(), *arguments]
     savoir = os.environ.get("COMPOST_SAVOIR")
     if savoir:
-        commande += ["--savoir", savoir]
+        commande += ["--savoir", str(Path(savoir).expanduser().resolve())]
     try:
-        r = subprocess.run(commande, capture_output=True, timeout=DELAI, stdin=subprocess.DEVNULL)
+        r = subprocess.run(commande, capture_output=True, timeout=DELAI, stdin=subprocess.DEVNULL,
+                           cwd=dossier)
     except subprocess.TimeoutExpired:
         raise ErreurCompost(f"la ligne de commande n'a pas repondu en {DELAI} s") from None
     except OSError as e:
@@ -82,6 +86,8 @@ def _chiffrages(accords) -> list[str]:
 
 
 def _voix(voix, texture: str, ecriture: str | None) -> dict:
+    if isinstance(voix, str) and voix.strip().isdigit():
+        voix = int(voix)  # "4" arrive souvent d'un modele : c'est un nombre de voix
     v: dict = {"nombre": voix, "texture": texture}
     if ecriture:
         v["ecriture"] = ecriture
@@ -89,24 +95,39 @@ def _voix(voix, texture: str, ecriture: str | None) -> dict:
 
 
 def _dossier_sortie(dossier: str | None) -> Path:
+    # Absolu : le dossier courant du serveur n'est pas celui de la personne (souvent / pour l'application de bureau).
     if dossier:
-        return Path(dossier).expanduser()
+        return Path(dossier).expanduser().resolve()
     env = os.environ.get("COMPOST_SORTIE")
-    return Path(env).expanduser() if env else Path.home() / "Compost"
+    return Path(env).expanduser().resolve() if env else Path.home() / "Compost"
 
 
-def _composer(recette: dict, dossier: Path, nom: str) -> str:
-    """Ecrit la recette sous <nom>.json dans un dossier provisoire, lance la ligne de commande vers `dossier`.
-    Rend le rapport. Rien n'est ecrit dans `dossier` si la ligne de commande refuse."""
+_RESERVES = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def _nom_de_fichier(nom: str) -> str:
+    """Lettres sans accent, chiffres et tirets ; # devient d (fa# : fad). Pas de nom reserve de Windows."""
+    nom = unicodedata.normalize("NFKD", nom.replace("#", "d"))
+    nom = "".join(c for c in nom if not unicodedata.combining(c)).lower()
+    nom = _NOM.sub("-", nom).strip("-")[:80].strip("-") or "compost"
+    return nom + "-" if nom in _RESERVES else nom
+
+
+def _composer(recette: dict, dossier: Path | None, nom: str) -> str:
+    """Ecrit la recette sous <nom>.json dans un dossier provisoire, lance la ligne de commande vers `dossier`
+    (None : le dossier provisoire, efface ensuite). Rend le rapport. Rien n'est ecrit dans `dossier` si la ligne de
+    commande refuse. La recette est passee par un chemin relatif au dossier provisoire : aucun nom de compte (accents,
+    page de code de Windows) dans l'argument ni dans les messages."""
     with tempfile.TemporaryDirectory(prefix="compost-") as provisoire:
-        chemin = Path(provisoire) / f"{nom}.json"
-        chemin.write_text(json.dumps(recette, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        ici = Path(provisoire)
+        (ici / f"{nom}.json").write_text(json.dumps(recette, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         try:
-            rapport = _lancer([str(chemin), "--sortie", str(dossier)])
+            rapport = _lancer([f"{nom}.json", "--sortie", str(dossier or ici)], ici)
         except ErreurCompost as e:
-            raise ErreurCompost(str(e).replace(f"{chemin} : ", "")) from None
-        if dossier != Path(provisoire):
-            shutil.copyfile(chemin, dossier / f"{nom}.json")
+            texte = str(e)
+            raise ErreurCompost(texte[len(f"{nom}.json : "):] if texte.startswith(f"{nom}.json : ") else texte) from None
+        if dossier is not None:
+            shutil.copyfile(ici / f"{nom}.json", dossier / f"{nom}.json")
     return rapport
 
 
@@ -138,8 +159,11 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
     elif not isinstance(recette, dict):
         raise ErreurCompost("recette : un objet JSON au format de savoir/FORMAT.md, \"La recette\"")
     if not nom:
-        nom = "-".join(str(recette.get(c, "")) for c in ("tonique", "mode", "style")) + f"-g{recette.get('graine', '')}"
-    nom = _NOM.sub("-", nom.lower().replace("#", "d")).strip("-")[:80] or "compost"
+        # Deux recettes differentes n'ont jamais le meme nom par defaut : empreinte courte de la recette.
+        empreinte = hashlib.sha1(json.dumps(recette, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        nom = "-".join(str(recette.get(c, "")) for c in ("tonique", "mode", "style"))
+        nom += f"-g{recette.get('graine', '')}-{empreinte[:6]}"
+    nom = _nom_de_fichier(nom)
     cible = _dossier_sortie(dossier)
     rapport = _composer(recette, cible, nom)
     fichiers = "\n".join(f"  {cible / (nom + ext)}" for ext in (".json", ".mid", ".musicxml", ".rapport.txt"))
@@ -160,8 +184,7 @@ def analyser_suite(accords, tonique: str, mode: str, style: str, sons: int = 3, 
         if dossier:
             cible = _dossier_sortie(dossier)
             return _composer(recette, cible, "analyse") + f"\nFichiers ecrits dans {cible} (analyse.*)\n"
-        with tempfile.TemporaryDirectory(prefix="compost-") as provisoire:
-            return _composer(recette, Path(provisoire), "analyse")
+        return _composer(recette, None, "analyse")
     except ErreurCompost as e:
         # Les champs de la recette ecrite ici, traduits dans les termes de la demande.
         texte = re.sub(r"sections\[0\]\.progression\[(\d+)\]", lambda m: f"accord {int(m.group(1)) + 1} de la suite",

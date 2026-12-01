@@ -94,7 +94,7 @@ int notice (const compost::Base& base, const std::string& id)
         std::cerr << "\n";
     }
     else
-        std::cerr << "liste complete : compost regles\n";
+        std::cerr << "liste complete : compost regles (serveur MCP : expliquer_regle sans identifiant)\n";
     return 1;
 }
 }
@@ -102,43 +102,39 @@ int notice (const compost::Base& base, const std::string& id)
 int main (int argc, char** argv)
 {
     std::filesystem::path recette, sortie = ".", savoir = COMPOST_SAVOIR_DEFAUT;
+    // La commande est le premier argument qui n'est ni une option ni sa valeur : `compost --savoir X regle id` marche.
     std::string commande;           // "", "regle" ou "regles"
     std::vector<std::string> mots;  // arguments de la commande
-    int premier = 1;
-    if (argc > 1 && (std::string (argv[1]) == "regle" || std::string (argv[1]) == "regles"))
-    {
-        commande = argv[1];
-        premier = 2;
-    }
-    for (int i = premier; i < argc; ++i)
+    for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
-        if (! commande.empty())
-        {
-            if (a == "--savoir" && i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1][0] != 0)
-                savoir = argv[++i];
-            else if (mots.empty() && ! a.empty() && a[0] != '-')
-                mots.push_back (a);
-            else
-            {
-                std::cerr << "argument inconnu : " << a << "\n";
-                return 2;
-            }
-            continue;
-        }
-        if ((a == "--sortie" || a == "--savoir") && i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1][0] != 0)
-            (a == "--sortie" ? sortie : savoir) = argv[++i];
-        else if (a == "--version")
+        const bool valeur = i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1][0] != 0;
+        if (a == "--savoir" && valeur)
+            savoir = argv[++i];
+        else if (a == "--sortie" && valeur && commande.empty())
+            sortie = argv[++i];
+        else if (a == "--version" && commande.empty())
         {
             std::cout << "compost, moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << "\n";
             return 0;
         }
-        else if (recette.empty() && ! a.empty() && a[0] != '-')
+        else if (a.empty())
+        {
+            std::cerr << (commande == "regle" ? "identifiant vide" : "argument vide") << "\n";
+            return 2;
+        }
+        else if (commande.empty() && recette.empty() && (a == "regle" || a == "regles"))
+            commande = a;
+        else if (! commande.empty() && mots.empty() && a[0] != '-')
+            mots.push_back (a);
+        else if (commande.empty() && recette.empty() && a[0] != '-')
             recette = a;
         else
         {
             std::cerr << "argument inconnu : " << a << "\n";
             recette.clear();
+            commande.clear();
+            mots.clear();
             break;
         }
     }

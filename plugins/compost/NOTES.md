@@ -428,7 +428,7 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     modele de style, la conduite des voix et le critique existants ; expliquer = `compost regle`. Un accord illisible
     est nomme par son rang dans la suite (`accord 2 de la suite`).
   - Regles `mcp-generer`, `mcp-analyser`, `mcp-expliquer` (`savoir/regles/mcp.json`, niveau I, test `outil_mcp`).
-  - Tests : `compost_mcp` (20 essais, bibliotheque standard : les cinq recettes du depot passees par l'outil
+  - Tests : `compost_mcp` (22 essais, bibliotheque standard : les cinq recettes du depot passees par l'outil
     redonnent leurs fichiers de reference a l'octet, recette gardee qui refait le meme MIDI, refus sans fichier
     ecrit, notices, voisins, identifiants hostiles refuses) et `compost_mcp_sdk` (un client du SDK lance le serveur
     en stdio et appelle les trois outils ; saute, code 77, si le SDK n'est pas installe, ce qui est le cas sur les
@@ -440,6 +440,14 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     fichier.
   - Pas fait, volontairement : analyse d'une realisation ecrite a la main (le moteur a `critiquer`, la ligne de
     commande pas encore), sortie JSON structuree, ressources et invites MCP.
+  - Relecture par un second agent avant fusion (2026-12-01) : ctest 5/5, fil JSON-RPC brut propre (rien que du JSON
+    sur stdout), determinisme et refus sans fichier verifies, injection d'arguments refusee. Corrige dans la meme PR :
+    une recette complete seule etait refusee par le schema (tonique, mode, style obligatoires) ; deux recettes
+    differentes ecrasaient le meme nom par defaut (empreinte de la recette ajoutee) ; dossier relatif resolu contre
+    le dossier du serveur (rendu absolu) ; `"voix": "3"` refuse (lu comme nombre) ; ligne de commande cherchee aussi
+    dans `Debug/`, installation Windows ecrite ; `compost --savoir X regle id` accepte, identifiant vide nomme ;
+    noms de fichier sans accent ni nom reserve de Windows ; recette passee par un chemin relatif (un compte Windows
+    accentue ne fuit plus dans les messages) ; chemins de la skill tous depuis la racine.
   - A valider par Fx : `mcp-generer`, `mcp-analyser` (sans boucle par defaut), `mcp-expliquer`, dossier par defaut
     `~/Compost`.
 - Suite : etape 8, ecoute des dix progressions dans Live (M2 allume), deux par famille.

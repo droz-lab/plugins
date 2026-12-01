@@ -62,6 +62,15 @@ async def essais(cli: str, sortie: str) -> None:
         verifier(not r.is_error and (Path(sortie) / "essai.mid").is_file() and (Path(sortie) / "essai.json").is_file(),
                  "generer : " + texte(r))
 
+        r = await client.call_tool("generer_progression", {"recette": {
+            "recette": 1, "tonique": "la", "mode": "eolien", "style": "electro", "tempo": 120, "graine": 1,
+            "sections": [{"mesures": 4}]}, "nom": "seule", "voix": "3"})
+        verifier(not r.is_error and (Path(sortie) / "seule.mid").is_file(), "recette seule : " + texte(r))
+
+        r = await client.call_tool("analyser_suite", {"accords": ["i", "iv"], "tonique": "la", "mode": "eolien",
+                                                      "style": "rock-pop-folk", "voix": "3"})
+        verifier(not r.is_error and "Voix : 3" in texte(r), "voix en texte : " + texte(r))
+
         r = await client.call_tool("generer_progression", {"tonique": "re", "mode": "dorien", "style": "aucun"})
         verifier(r.is_error and "style" in texte(r), "style inconnu : " + texte(r))
 

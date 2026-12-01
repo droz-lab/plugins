@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -41,7 +41,8 @@ Sons = Annotated[int, Field(ge=3, le=4, description="3 : vocabulaire de triades 
                                                     "triades et accords de quatre sons. Mettre 4 des que la suite "
                                                     "a des septiemes, sinon leur contenu d'information est lu en "
                                                     "triades.")]
-Voix = Annotated[int | str, Field(description="\"auto\" (Compost propose et dit pourquoi) ou de 2 a 16.")]
+Voix = Annotated[Literal["auto"] | Annotated[int, Field(ge=2, le=16)],
+                 Field(description="\"auto\" (Compost propose et dit pourquoi) ou un nombre de 2 a 16.")]
 Texture = Annotated[str, Field(description="independantes (regles de Huron 2001) ou fusion (pads, power chords : "
                                            "paralleles permises).")]
 Dossier = Annotated[str | None, Field(description="Dossier ou ecrire les fichiers. Defaut : COMPOST_SORTIE, "
@@ -57,7 +58,7 @@ def _appel(fonction, **arguments) -> str:
 
 @serveur.tool()
 def generer_progression(
-    tonique: Tonique, mode: Mode, style: Style,
+    tonique: Tonique = "", mode: Mode = "", style: Style = "",
     graine: Annotated[int, Field(ge=0, description="Graine du hasard. Meme recette, meme graine : memes fichiers.")] = 0,
     mesures: Annotated[int, Field(ge=1, le=256, description="Nombre de mesures de la section.")] = 8,
     accords: Annotated[int, Field(ge=1, le=256, description="Longueur du cycle tire au hasard ; divise mesures.")] = 4,
@@ -81,6 +82,8 @@ def generer_progression(
     nom: Annotated[str | None, Field(description="Nom des fichiers, sans extension.")] = None,
 ) -> str:
     """Genere une progression d'accords et sa realisation a plusieurs voix, dans un mode et un style.
+
+    tonique, mode et style sont necessaires, sauf avec une recette complete.
 
     Ecrit dans le dossier : la recette (.json), le fichier MIDI (.mid, a glisser dans Live), la partition
     (.musicxml, pour MuseScore) et le rapport (.rapport.txt). Rend le rapport : accords, contenu d'information en

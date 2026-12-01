@@ -88,7 +88,26 @@ class Generer(unittest.TestCase):
 
     def test_nom_par_defaut(self):
         outils.generer_progression("fa#", "dorien", "rock-pop-folk", graine=3, dossier=str(self.d))
-        self.assertTrue((self.d / "fad-dorien-rock-pop-folk-g3.mid").is_file())
+        outils.generer_progression("fa#", "dorien", "rock-pop-folk", graine=3, surprise=0.9, dossier=str(self.d))
+        noms = sorted(p.name for p in self.d.glob("*.mid"))
+        self.assertEqual(len(noms), 2, noms)  # deux recettes differentes : deux noms, rien d'ecrase
+        self.assertTrue(all(n.startswith("fad-dorien-rock-pop-folk-g3-") for n in noms), noms)
+
+    def test_noms_de_fichier(self):
+        self.assertEqual(outils._nom_de_fichier("Ré mineur"), "re-mineur")
+        self.assertEqual(outils._nom_de_fichier("CON"), "con-")
+        self.assertEqual(outils._nom_de_fichier("../x"), "x")
+        self.assertFalse(outils._nom_de_fichier("a" * 79 + "-b").endswith("-"))
+
+    def test_dossier_relatif_et_voix_en_texte(self):
+        ancien = os.getcwd()
+        os.chdir(self.d)
+        try:
+            r = outils.generer_progression("la", "eolien", "electro", voix="3", dossier="ici", nom="v")
+        finally:
+            os.chdir(ancien)
+        self.assertIn(str((self.d / "ici" / "v.mid").resolve()), r)
+        self.assertIn("Voix : 3", r)
 
     def test_progression_imposee(self):
         r = outils.generer_progression("do", "ionien", "rock-pop-folk", progression=["I", "?", "V", "?"],
@@ -158,5 +177,5 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("usage : python essais.py <chemin de la ligne de commande compost>")
         sys.exit(2)
-    os.environ["COMPOST_CLI"] = sys.argv.pop(1)
+    os.environ["COMPOST_CLI"] = str(Path(sys.argv.pop(1)).resolve())
     unittest.main(verbosity=1)
