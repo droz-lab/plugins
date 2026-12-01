@@ -93,8 +93,8 @@ etiquettes de fonction restent sans etiquette d'emotion.
 ### Donnees et licences
 
 - Utilisables pour des tables livrees : McGill Billboard (CC0), Groove MIDI (CC BY 4.0).
-- Rock Corpus : les dossiers A et E se contredisent (aucune licence affichee sur le site, ou CC BY 4.0).
-  A trancher en relisant la source avant l'etape 3 du palier 1.
+- Rock Corpus : CC BY 4.0. Les dossiers A et E se contredisaient ; tranche le 2026-12-01 en relisant la page
+  d'accueil du corpus (fin de la section "The Corpus"). Le dossier A avait manque la phrase.
 - Exclus : Jazz Harmony Treebank, Dilemmadata, RWC (non commerciaux), Distant Listening Corpus (licences
   contradictoires), BiMMuDa et Yale-Classical Archives Corpus (aucune licence), The Session (interdit tout
   traitement par un modele de langage), archive Scala (aucune licence), SymbTr et corpus CompMusic (non commerciaux).

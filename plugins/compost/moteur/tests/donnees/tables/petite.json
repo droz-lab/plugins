@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "tables": [
+    {
+      "id": "exemple-table",
+      "titre": "Deux analyses ecrites a la main : I IV V7 I, puis I V7. Un accord sans tierce a ete ecarte",
+      "niveau": "I",
+      "source": { "ref": "choix Fx", "licence": "exemple de test, pas une vraie table" },
+      "signe": "fx",
+      "test": "tables",
+      "systeme": "12-tet",
+      "corpus": {
+        "nom": "exemple",
+        "version": "1",
+        "recupere": "2026-12-01",
+        "analyses": 2,
+        "morceaux": 2,
+        "script": "ecrit a la main",
+        "archives": [
+          { "url": "https://example.org/exemple.zip", "sha256": "0000000000000000000000000000000000000000000000000000000000000000" }
+        ]
+      },
+      "comptages": [
+        {
+          "nom": "accords",
+          "genre": "accords",
+          "symboles": ["I", "IV", "V7"],
+          "passages": 2,
+          "hors": [["sans degre 3", 1]],
+          "suites": [
+            [[0, 3, 2], [1, 1, 1], [2, 2, 2]],
+            [[0, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1], [2, 0, 1, 1]],
+            [[0, 1, 2, 1, 1], [1, 2, 0, 1, 1]]
+          ]
+        },
+        {
+          "nom": "fondamentales",
+          "genre": "degres",
+          "symboles": ["1", "4", "5"],
+          "passages": 2,
+          "suites": [
+            [[0, 3, 2], [1, 1, 1], [2, 2, 2]],
+            [[0, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1], [2, 0, 1, 1]]
+          ]
+        }
+      ]
+    }
+  ]
+}

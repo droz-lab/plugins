@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "table-comptage",
+      "titre": "Comment une table compte : un accord qui dure ou se repete compte une fois ; un silence ne coupe pas, l'accord precedent est repute tenir ; rien n'est compte d'un ton a l'autre, ni a travers un passage non annote ; les accords appliques sont ramenes a leur fondamentale reelle (V/ii = VI). Une seule ecriture par hauteur, avec les alterations du tableau 2 de l'article : b2 b3 #4 b6 b7 pour les fondamentales, bII bIII #IV bVI bVII pour les accords",
+      "niveau": "C",
+      "source": {
+        "ref": "de Clercq et Temperley 2011, Popular Music 30(1), 47-70 ; programmes expand6, tally.pl et trigram.pl des auteurs",
+        "url": "https://rockcorpus.midside.com/2011_paper/declercq_temperley_2011.pdf",
+        "licence": "methode publiee, aucun code ni texte repris"
+      },
+      "test": "tables_declercq_temperley_2011"
+    },
+    {
+      "id": "table-vocabulaires",
+      "titre": "Trois lectures du meme corpus. Fondamentales : tout accord qui a une fondamentale. Triades et accords : on garde tierce, quinte et septieme telles qu'annotees, on ignore sixtes, neuviemes, onziemes, treiziemes et basse, et on cherche la qualite du systeme qui a ces sons. Rien n'est devine : un accord sans tierce ou sans quinte (quinte a vide, sus4, sus2, basse seule), ou ecrit hors des conventions publiees de son corpus, n'entre pas dans ces deux lectures ; il coupe le passage et il est denombre dans \"hors\", avec sa raison. Ses deux voisins comptent alors chacun une fois, meme identiques (V Vsus4 V : deux V, aucune transition). Chaque corpus est lu selon ses propres conventions publiees, meme quand elles divergent (un 11 a une tierce dans Billboard, V11 n'en a pas dans le Rock Corpus)",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx ; syntaxe des accords : Harte et al. 2005 (ISMIR), de Haas et Burgoyne 2012 (rapport UU-CS-2012-018, tableau 1) et page du Rock Corpus",
+        "licence": "CC BY 4.0"
+      },
+      "signe": "claude",
+      "test": "tables"
+    },
+    {
+      "id": "table-ponderation",
+      "titre": "Chaque analyse compte une fois. Rock Corpus : les deux analyses de chaque morceau sont additionnees (l'article de 2011 publie leur moyenne). Billboard : un morceau tire plusieurs fois dans l'echantillon est compte autant de fois, comme le recommandent ses auteurs. Chaque ligne dit aussi dans combien d'analyses la suite se rencontre : une suite frequente dans peu d'analyses vient de quelques morceaux qui la repetent",
+      "niveau": "C",
+      "source": {
+        "ref": "de Clercq et Temperley 2011 (moyenne des deux analyses) ; Burgoyne, Wild et Fujinaga 2011, page du McGill Billboard Project (doublons a garder)",
+        "url": "https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/",
+        "licence": "methode publiee, aucun texte repris"
+      },
+      "test": "tables"
+    }
+  ]
+}

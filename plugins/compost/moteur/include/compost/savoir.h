@@ -2,13 +2,14 @@
 
 #include "compost/gammes.h"
 #include "compost/hauteurs.h"
+#include "compost/tables.h"
 
 #include <filesystem>
 #include <string>
 #include <vector>
 
-// Base de connaissances de Compost : systemes de hauteurs, modes et regles, chacun avec son
-// identifiant, sa source, son niveau de preuve et son test. Format des fichiers :
+// Base de connaissances de Compost : systemes de hauteurs, modes, regles et tables de comptage,
+// chacun avec son identifiant, sa source, son niveau de preuve et son test. Format des fichiers :
 // plugins/compost/savoir/FORMAT.md.
 namespace compost
 {
@@ -69,17 +70,19 @@ struct Mode
 
 struct Base
 {
-    // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme et une famille de
-    // modes ont chacun leur notice ici, sous leur identifiant : source, niveau et test.
+    // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme, une famille de
+    // modes et une table ont chacun leur notice ici, sous leur identifiant : source, niveau et test.
     std::vector<Regle> regles;
     std::vector<Systeme> systemes;
     std::vector<Mode> modes;
+    std::vector<Table> tables;
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
     bool valide() const { return erreurs.empty(); }
     const Regle* trouver (const std::string& id) const;
     const Systeme* systeme (const std::string& id) const;
     const Mode* mode (const std::string& idOuAlias) const;
+    const Table* table (const std::string& id) const;
 };
 
 // Lit <dossier>/base.json puis les fichiers qu'il liste, dans l'ordre ecrit.

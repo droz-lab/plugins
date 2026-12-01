@@ -21,7 +21,7 @@ void verifier (bool condition, const std::string& quoi)
 
 bool testConnu (const std::string& nom)
 {
-    for (const char* connu : { "hauteurs", "gammes", "modes", "accords" })
+    for (const char* connu : { "hauteurs", "gammes", "modes", "accords", "tables", "tables_declercq_temperley_2011" })
         if (nom == connu)
             return true;
     return false;
@@ -37,6 +37,7 @@ int main (int argc, char** argv)
     essaisSavoir (argv[1], argv[2]);
     essaisTheorie (argv[1], argv[2]);
     essaisOracle (argv[1], argv[2]);
+    essaisTables (argv[1], argv[2]);
 
     std::cout << "moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << " : "
               << (echecs == 0 ? "tout passe" : std::to_string (echecs) + " echec(s)") << "\n";

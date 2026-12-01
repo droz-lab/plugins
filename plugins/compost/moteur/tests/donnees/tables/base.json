@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "systemes": ["systemes/12-tet.json"],
+  "regles": ["regles.json"],
+  "tables": ["declercq-temperley-2011.json", "petite.json"]
+}

@@ -3,7 +3,7 @@
 # Dans le depot : inclus par plugins/compost/plugin.cmake, ses tests tournent avec ceux du plugin.
 cmake_minimum_required(VERSION 3.25)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  project(CompostMoteur VERSION 0.2.0 LANGUAGES CXX)
+  project(CompostMoteur VERSION 0.3.0 LANGUAGES CXX)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_CXX_EXTENSIONS OFF)
@@ -35,10 +35,12 @@ add_library(compost_moteur STATIC
   src/hauteurs.cpp
   src/gammes.cpp
   src/accords.cpp
+  src/tables.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
   include/compost/accords.h
+  include/compost/tables.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -51,12 +53,14 @@ else()
 endif()
 set_target_properties(compost_moteur PROPERTIES FOLDER "plugins/compost")
 
-# Tests : chargement de la base, theorie, oracle music21 (fichier de reference garde dans le depot).
+# Tests : chargement de la base, theorie, oracle music21 (fichier de reference garde dans le depot),
+# tables de comptage (dont les tableaux publies par de Clercq et Temperley 2011).
 add_executable(compost_moteur_tests
   tests/main.cpp
   tests/savoir_tests.cpp
   tests/theorie_tests.cpp
   tests/oracle_tests.cpp
+  tests/tables_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -70,6 +74,15 @@ target_link_libraries(compost_moteur_proprietes PRIVATE compost::moteur rapidche
 add_test(NAME compost_moteur_proprietes
   COMMAND compost_moteur_proprietes "${CMAKE_CURRENT_SOURCE_DIR}/../savoir")
 set_tests_properties(compost_moteur_proprietes PROPERTIES ENVIRONMENT "RC_PARAMS=seed=20261201 max_success=300")
+
+# Essais des lecteurs de corpus et du comptage (outils/donnees/tables.py essais) : des cas ecrits a la
+# main, bibliotheque standard de Python, aucun corpus. Lances seulement si Python 3 est la : ni la
+# compilation ni le moteur n'en dependent.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME compost_donnees
+    COMMAND "${Python3_EXECUTABLE}" -I -X utf8 "${CMAKE_CURRENT_SOURCE_DIR}/../outils/donnees/tables.py" essais)
+endif()
 
 # Releve pour l'oracle music21 (outils/donnees/oracle_music21.py verifier). Pas un test.
 add_executable(compost_moteur_releve tests/releve.cpp)

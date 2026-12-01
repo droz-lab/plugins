@@ -34,7 +34,7 @@ Niveaux : P = prouve (mesure ou mathematique), C = convention d'une tradition no
 | 2 | Gammes et modes | masque de bits, modes par rotation, brillance et symetries calculees ; les modes a transpositions limitees en sortent sans cas particulier | Ian Ring, etude des gammes | P (mathematique) |
 | 3 | Accords | symbole relatif au degre (chiffrage romain), noms de notes produits a l'affichage seulement | format RomanText ; pratique de Hookpad | C |
 | 4 | Fonction | un objet interchangeable par style : etiquettes par contenu en degres + table de transition | Open Music Theory (Quinn) ; Tymoczko 2003 ; de Clercq et Temperley 2011 | C + donnees |
-| 5 | Tables de transition | recalculees par nous sur McGill Billboard (CC0) et Rock Corpus (licence a relire), en degres | les deux corpus | P (comptage) |
+| 5 | Tables de transition | recalculees par nous sur McGill Billboard (CC0) et Rock Corpus (CC BY 4.0), en degres | les deux corpus | P (comptage) |
 | 6 | Elaboration | sous-ensemble des regles de Rohrmeier : dominantes secondaires, substitution tritonique, emprunts ; en generation seulement | Rohrmeier 2020 | C (theorie explicite) |
 | 7 | Progressions et Surprise | tirage dans la table du style ; le reglage Surprise choisit la bande de contenu d'information ; contraintes dures d'abord | Cheung et al. 2019 ; Gold et al. 2019 | P pour la mesure, preuves mitigees pour l'effet |
 | 8 | Conduite des voix | plus court chemin dans un graphe en couches (un accord = une couche de voicings candidats) | Tymoczko 2008 ; Pachet et Roy 2001 | P (algorithme), couts = voir plus bas |
@@ -85,7 +85,7 @@ multiples, pas d'arbre).
 | Profil | Ce qui l'appuie aujourd'hui | Ce qui manque | Niveau au palier 1 |
 |---|---|---|---|
 | `classique-savante` | Tymoczko 2003 (chorals de Bach), regles d'Open Music Theory, TAVERN | tables par epoque | C + donnees publiees |
-| `rock-pop-folk` | McGill Billboard (CC0), Rock Corpus (licence a relire), de Clercq et Temperley 2011 | rien d'ouvert pour le folk : memes tables au depart | P (comptage) |
+| `rock-pop-folk` | McGill Billboard (CC0), Rock Corpus (CC BY 4.0), de Clercq et Temperley 2011 | rien d'ouvert pour le folk : memes tables au depart | P (comptage) |
 | `jazz-funk-hiphop` | Rohrmeier 2020 (regles), Weimar Jazz Database (ODbL, solos avec accords) | aucun corpus ouvert d'accords pour le funk et le hip-hop | C pour le jazz, I pour le reste |
 | `electro` | Raveform 2026 (forme), Agres et al. 2017 (boucles de trance) | aucun corpus ouvert d'accords ; psytrance et techno = conventions de praticiens | C, affiche comme tel |
 | `perso` | part d'une famille choisie, puis ecarts enregistres | voir "Le profil personnalise" | I, signe par son auteur |
@@ -208,7 +208,7 @@ embarque.
 
 ## Ordre de travail
 
-Une PR par etape, chacune avec ses tests. Fait : etapes 1 et 2 (journal dans `../NOTES.md`).
+Une PR par etape, chacune avec ses tests. Fait : etapes 1, 2 et 3 (journal dans `../NOTES.md`).
 
 1. Squelette : dossiers, CMake du moteur (compile sans JUCE, teste par `ctest`), format des fichiers de la base.
 2. Hauteurs, gammes, modes, accords en degres. Oracle music21.
@@ -226,7 +226,8 @@ Une PR par etape, chacune avec ses tests. Fait : etapes 1 et 2 (journal dans `..
 | JSON et fichiers MIDI | choc (Tracktion), fige a un commit | ISC |
 | Tests de proprietes | RapidCheck, fige a un commit | BSD-2 |
 | Plus court chemin (voix) | Viterbi maison | a nous |
-| Preparation des donnees, oracle | music21 (BSD-3), harte-library (MIT), jams (ISC), hors compilation | - |
+| Oracle (hors compilation) | music21, fige a une version | BSD-3 |
+| Tables de comptage (hors compilation) | bibliotheque standard de Python ; harte-library et jams, prevus, n'ont pas servi | - |
 
 Licences du palier : moteur et recettes en MIT, donnees en CC BY, tables tirees de sources a partage a l'identique
 dans des fichiers separes avec leur notice. Corpus interdits pour ce projet : Hooktheory, Chordonomicon, The Session,
@@ -244,6 +245,11 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
 - Tranche par Fx (etape 2) : chiffrage classique, lu dans le mode, et ses cas particuliers (deux degres du meme
   chiffre dans `fx-mineur-plus`, mineur naturel sans hausse de la sensible, mode sans le degre) : valides le
   2026-12-01. Reste a valider : le vocabulaire d'accords (regle `chiffrage-vocabulaire`).
+- A valider par Fx (etape 3) : la regle `table-vocabulaires`. Un accord sans tierce (quinte a vide, sus4, sus2,
+  basse seule) n'entre pas dans les tables de triades et d'accords : 8,3 % des accords de Billboard, 0,8 % du
+  Rock Corpus. Faut-il faire entrer ces accords dans le vocabulaire du systeme ? Les tables se refont en une
+  commande. A part, et sans remede de ce cote : 0,8 % des accords du Rock Corpus sont ecrits hors des conventions
+  que ses auteurs documentent (`IV9`, `V+11`, `Id9`...) et restent hors des deux tables quoi qu'on decide.
 - A determiner : mode de creation du profil personnalise (ecoute comparee proposee).
 - A determiner : atelier hors DAW, rendu de partition, composition en notation.
 - A lire avant de publier les routes de modulation (palier 4) : brevet US 12198663.
@@ -261,8 +267,8 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
 - Cheung et al. 2019 : https://cms.mus.cam.ac.uk/publications/cheung-uncertainty-surprise/
 - Gold et al. 2019 : https://pmc.ncbi.nlm.nih.gov/articles/PMC6867811
 - Ian Ring, gammes : https://ianring.com/musictheory/scales/
-- Rock Corpus : http://rockcorpus.midside.com/
-- McGill Billboard : https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)
+- Rock Corpus : https://rockcorpus.midside.com/
+- McGill Billboard : https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/
 - choc : https://github.com/Tracktion/choc - RapidCheck : https://github.com/emil-e/rapidcheck
 
 ## Seconde passe de recherche
@@ -278,5 +284,6 @@ Faite le 2026-12-01 : `../recherche/LISEZMOI.md` (synthese) et cinq dossiers. Ce
 - Brillance des modes : ordre mathematique. Les jugements de gaite de Temperley et Tan (17 auditeurs) se rangent a
   part, niveau P, et ne suivent pas le meme ordre pour le lydien.
 - Constantes : celles de la synthese, avec leur source. Rien de ce qui reste "STILL NOT VERIFIED" ne devient regle.
-- Avant l'etape 3 : relire la licence de Rock Corpus (deux lectures contradictoires). Billboard (CC0) est sur.
+- Fait a l'etape 3 : licence du Rock Corpus relue sur la page des auteurs le 2026-12-01, c'est CC BY 4.0.
+  Billboard : CC0. Notices dans `../savoir/tables/NOTICE.md`.
 - L'oracle music21 sert aux hauteurs et aux detections de paralleles ; il n'explique rien.

@@ -1,0 +1,64 @@
+{
+  "recupere": "2026-12-01",
+  "corpus": {
+    "rock-corpus": {
+      "nom": "Rock Corpus (RS 200)",
+      "version": "2.1",
+      "auteurs": "David Temperley et Trevor de Clercq",
+      "page": "https://rockcorpus.midside.com/",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "reference": "Temperley et de Clercq, A Corpus Study of Rock Music, analyses harmoniques des 200 morceaux (RS 200), version 2.1 ; methode : de Clercq et Temperley 2011, Popular Music 30(1), 47-70",
+      "archives": {
+        "analyses": {
+          "url": "https://rockcorpus.midside.com/versions/rock_corpus_v2-1.zip",
+          "sha256": "0869d2ca40274ae3c67fc9bbacd9a6b81802ed001445ec68ba72bdc80d01285a"
+        },
+        "listes": {
+          "url": "https://rockcorpus.midside.com/harmonic_analyses/rs200_harmony_clt.zip",
+          "sha256": "796582dcb5e2a945cb1dcf5307dc193ccb5a2e574866a4c7d6958888fa2dd30a"
+        }
+      }
+    },
+    "rock-corpus-2011": {
+      "nom": "Rock Corpus, analyses d'origine de l'article de 2011 (RS 5 x 20)",
+      "version": "2011",
+      "auteurs": "Trevor de Clercq et David Temperley",
+      "page": "https://rockcorpus.midside.com/2011_paper.html",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "reference": "de Clercq et Temperley 2011, A corpus analysis of rock harmony, Popular Music 30(1), 47-70 : les 99 analyses d'origine de chaque auteur",
+      "archives": {
+        "tdc": {
+          "url": "https://rockcorpus.midside.com/2011_paper/tdc_analyses_pm2011.zip",
+          "sha256": "9166e16531fe34d877f582a94740ebf0c09d3db522af3efc45bd533a57bfaf53"
+        },
+        "dt": {
+          "url": "https://rockcorpus.midside.com/2011_paper/dt_analyses_pm2011.zip",
+          "sha256": "cb5d15245c517105116ef65eefd16b04f38dd7febbe1d1117141d44560741526"
+        }
+      }
+    },
+    "billboard": {
+      "nom": "McGill Billboard",
+      "version": "2.0",
+      "auteurs": "John Ashley Burgoyne, Jonathan Wild et Ichiro Fujinaga (DDMAL, McGill)",
+      "page": "https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/",
+      "licence": "CC0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reference": "Burgoyne, Wild et Fujinaga 2011, An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis, ISMIR 2011, 633-638 : annotations McGill Billboard, version 2.0",
+      "archives": {
+        "annotations": {
+          "url": "https://www.dropbox.com/s/2lvny9ves8kns4o/billboard-2.0-salami_chords.tar.gz?dl=1",
+          "fichier": "billboard-2.0-salami_chords.tar.gz",
+          "sha256": "a22e32bf24c8a18859ce18427c6501a7a72520185cddd6d882ceb3c61d02ec75"
+        },
+        "index": {
+          "url": "https://www.dropbox.com/s/o0olz0uwl9z9stb/billboard-2.0-index.csv?dl=1",
+          "fichier": "billboard-2.0-index.csv",
+          "sha256": "fc39435098814f1a4f1dd5c95c72aff399b648b78f33a59682924dfb9b5280fb"
+        }
+      }
+    }
+  }
+}

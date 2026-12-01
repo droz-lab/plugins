@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -692,6 +694,391 @@ void lireFamille (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
         base.modes.push_back (std::move (m));
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Tables de comptage (FORMAT.md, "Tables").
+
+constexpr int longueurMaxSuites = 8;
+constexpr std::int64_t compteMax = 1000000000000LL; // au-dela, ce n'est plus un comptage
+
+bool dateValide (const std::string& t) // "2026-12-01"
+{
+    if (t.size() != 10)
+        return false;
+    for (size_t i = 0; i < t.size(); ++i)
+        if (i == 4 || i == 7 ? t[i] != '-' : (t[i] < '0' || t[i] > '9'))
+            return false;
+    const int mois = (t[5] - '0') * 10 + (t[6] - '0');
+    const int jour = (t[8] - '0') * 10 + (t[9] - '0');
+    return mois >= 1 && mois <= 12 && jour >= 1 && jour <= 31;
+}
+
+bool empreinteValide (const std::string& t) // sha256 : 64 chiffres hexadecimaux en minuscules
+{
+    if (t.size() != 64)
+        return false;
+    for (char c : t)
+        if (! ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+            return false;
+    return true;
+}
+
+bool lireCorpus (const Vue& o, const std::string& ou, const Lecteur& l, Corpus& corpus)
+{
+    if (! o.hasObjectMember ("corpus") || ! o["corpus"].isObject())
+    {
+        l.erreur (ou + "corpus", "manquant, ou pas un objet : une table dit d'ou elle vient");
+        return false;
+    }
+    const auto c = o["corpus"];
+    const std::string p = ou + "corpus.";
+    l.champsConnus (c, p, { "nom", "version", "recupere", "analyses", "morceaux", "script", "archives" });
+    corpus.nom = l.texte (c, p, "nom", true);
+    corpus.version = l.texte (c, p, "version", true);
+    corpus.recupere = l.texte (c, p, "recupere", true);
+    corpus.script = l.texte (c, p, "script", true);
+    bool ok = ! corpus.nom.empty() && ! corpus.version.empty() && ! corpus.recupere.empty() && ! corpus.script.empty();
+    if (! corpus.recupere.empty() && ! dateValide (corpus.recupere))
+    {
+        l.erreur (p + "recupere", "\"" + corpus.recupere + "\" : attendu une date comme 2026-12-01");
+        ok = false;
+    }
+    ok = l.entier (c, p, "analyses", 1, 100000000, corpus.analyses) && ok;
+    ok = l.entier (c, p, "morceaux", 1, 100000000, corpus.morceaux) && ok;
+    if (ok && corpus.morceaux > corpus.analyses)
+    {
+        l.erreur (p + "morceaux", "plus de morceaux que d'analyses");
+        ok = false;
+    }
+    if (! c.hasObjectMember ("archives") || ! c["archives"].isArray() || c["archives"].size() == 0)
+    {
+        l.erreur (p + "archives", "manquant : la liste des fichiers comptes, avec leur adresse et leur empreinte");
+        return false;
+    }
+    for (uint32_t i = 0; i < c["archives"].size(); ++i)
+    {
+        const auto a = c["archives"][i];
+        const std::string pa = p + "archives[" + std::to_string (i) + "]";
+        if (! a.isObject())
+        {
+            l.erreur (pa, "doit etre un objet");
+            ok = false;
+            continue;
+        }
+        l.champsConnus (a, pa + ".", { "url", "sha256" });
+        Archive archive { l.texte (a, pa + ".", "url", true), l.texte (a, pa + ".", "sha256", true) };
+        if (archive.url.rfind ("https://", 0) != 0 && archive.url.rfind ("http://", 0) != 0)
+        {
+            if (! archive.url.empty())
+                l.erreur (pa + ".url", "attendu une adresse http ou https");
+            ok = false;
+        }
+        if (! empreinteValide (archive.sha256))
+        {
+            if (! archive.sha256.empty())
+                l.erreur (pa + ".sha256", "attendu 64 chiffres hexadecimaux en minuscules");
+            ok = false;
+        }
+        corpus.archives.push_back (std::move (archive));
+    }
+    return ok;
+}
+
+std::string ecrireSuite (const Comptage& c, const std::vector<int>& suite)
+{
+    std::string t;
+    for (int k : suite)
+        t += (t.empty() ? "" : " ") + c.ecrits[static_cast<size_t> (k)];
+    return t;
+}
+
+// Lit les symboles d'un comptage : des degres, ou des accords en ecriture de reference.
+// Chacun doit se relire a l'identique, et deux symboles ne peuvent pas designer la meme chose.
+bool lireSymboles (const Vue& v, const std::string& ou, const Lecteur& l, const Systeme& s, Comptage& c)
+{
+    if (! l.textes (v, ou, "symboles", true, c.ecrits))
+        return false;
+    if (c.ecrits.empty())
+    {
+        l.erreur (ou + "symboles", "liste vide");
+        return false;
+    }
+    std::set<std::pair<int, int>> vus; // classe de la fondamentale, rang de la qualite (-1 pour un degre)
+    for (size_t i = 0; i < c.ecrits.size(); ++i)
+    {
+        const auto& ecrit = c.ecrits[i];
+        const std::string ps = ou + "symboles[" + std::to_string (i) + "]";
+        std::pair<int, int> cle;
+        if (c.enAccords)
+        {
+            const auto lu = lireAccordReference (s, ecrit);
+            if (! lu)
+            {
+                l.erreur (ps, "\"" + ecrit + "\" : " + lu.erreur);
+                return false;
+            }
+            const auto& a = *lu.valeur;
+            if (a.sur || a.renversement != 0 || ecrireAccordReference (s, a) != ecrit || s.reduire (a.fondamentale) != a.fondamentale)
+            {
+                l.erreur (ps, "\"" + ecrit + "\" : attendu un accord a l'etat fondamental en ecriture de reference, "
+                              "sans accord applique");
+                return false;
+            }
+            c.accords.push_back (a);
+            cle = { s.classeRelative (a.fondamentale), a.qualite };
+        }
+        else
+        {
+            const auto d = s.lireDegre (ecrit);
+            if (! d || d->nominal >= s.nominaux() || s.ecrireDegre (*d) != ecrit)
+            {
+                l.erreur (ps, "\"" + ecrit + "\" : attendu un degre comme 1, b3 ou #4, de 1 a " + std::to_string (s.nominaux()));
+                return false;
+            }
+            c.degres.push_back (*d);
+            cle = { s.classeRelative (*d), -1 };
+        }
+        if (! vus.insert (cle).second)
+        {
+            l.erreur (ps, "\"" + ecrit + "\" designe la meme chose qu'un symbole deja lu");
+            return false;
+        }
+    }
+    return true;
+}
+
+void lireComptage (const Vue& v, const std::string& ou, const Lecteur& l, const Systeme& s, const Corpus& corpus, Table& table)
+{
+    if (! v.isObject())
+    {
+        l.erreur (ou, "doit etre un objet");
+        return;
+    }
+    const std::string p = ou + ".";
+    l.champsConnus (v, p, { "nom", "genre", "symboles", "passages", "hors", "suites" });
+    Comptage c;
+    c.nom = l.texte (v, p, "nom", true);
+    if (! c.nom.empty() && ! idValide (c.nom))
+        l.erreur (p + "nom", "\"" + c.nom + "\" : minuscules sans accent, chiffres et tirets simples seulement");
+    if (table.comptage (c.nom) != nullptr)
+        l.erreur (p + "nom", "\"" + c.nom + "\" existe deja dans cette table");
+    const auto genre = l.texte (v, p, "genre", true);
+    if (genre != "degres" && genre != "accords")
+    {
+        if (! genre.empty())
+            l.erreur (p + "genre", "\"" + genre + "\" : attendu degres ou accords");
+        return;
+    }
+    c.enAccords = genre == "accords";
+    if (! lireSymboles (v, p, l, s, c))
+        return;
+    const int symboles = static_cast<int> (c.ecrits.size());
+
+    if (! v.hasObjectMember ("passages") || ! v["passages"].isInt())
+    {
+        l.erreur (p + "passages", "manquant, ou pas un nombre entier");
+        return;
+    }
+    c.passages = v["passages"].getWithDefault<int64_t> (0);
+
+    if (v.hasObjectMember ("hors"))
+    {
+        const auto h = v["hors"];
+        bool ok = h.isArray();
+        std::set<std::string> raisons;
+        for (uint32_t i = 0; ok && i < h.size(); ++i)
+        {
+            ok = h[i].isArray() && h[i].size() == 2 && h[i][0].isString() && h[i][1].isInt();
+            if (! ok)
+                break;
+            const std::string raison (h[i][0].getString());
+            const auto nombre = h[i][1].getWithDefault<int64_t> (0);
+            ok = ! raison.empty() && nombre >= 1 && nombre <= compteMax && raisons.insert (raison).second;
+            c.hors.emplace_back (raison, nombre);
+        }
+        if (! ok)
+        {
+            l.erreur (p + "hors", "attendu une liste de paires [\"raison\", nombre], chaque raison une seule fois");
+            return;
+        }
+    }
+
+    if (! v.hasObjectMember ("suites") || ! v["suites"].isArray() || v["suites"].size() == 0
+        || v["suites"].size() > static_cast<uint32_t> (longueurMaxSuites))
+    {
+        l.erreur (p + "suites", "attendu de 1 a " + std::to_string (longueurMaxSuites)
+                                    + " listes : les suites de un symbole, puis de deux, puis de trois...");
+        return;
+    }
+    const auto suites = v["suites"];
+    for (uint32_t n = 0; n < suites.size(); ++n)
+    {
+        const int longueur = static_cast<int> (n) + 1;
+        const std::string pn = p + "suites[" + std::to_string (n) + "]";
+        if (! suites[n].isArray())
+        {
+            l.erreur (pn, "doit etre une liste de lignes");
+            return;
+        }
+        std::vector<Ligne> lignes;
+        lignes.reserve (suites[n].size());
+        for (uint32_t i = 0; i < suites[n].size(); ++i)
+        {
+            const auto ligne = suites[n][i];
+            const std::string pl = pn + "[" + std::to_string (i) + "]";
+            bool forme = ligne.isArray() && static_cast<int> (ligne.size()) == longueur + 2;
+            for (uint32_t k = 0; forme && k < ligne.size(); ++k)
+                forme = ligne[k].isInt();
+            if (! forme)
+            {
+                l.erreur (pl, "attendu " + std::to_string (longueur) + " symbole(s), puis occurrences et analyses, en nombres entiers");
+                return;
+            }
+            Ligne lue;
+            for (int k = 0; k < longueur; ++k)
+            {
+                const auto rang = ligne[static_cast<uint32_t> (k)].getWithDefault<int64_t> (-1);
+                if (rang < 0 || rang >= symboles)
+                {
+                    l.erreur (pl, "symbole " + std::to_string (rang) + " : le comptage en a " + std::to_string (symboles)
+                                      + ", numerotes depuis 0");
+                    return;
+                }
+                if (! lue.suite.empty() && lue.suite.back() == static_cast<int> (rang))
+                {
+                    l.erreur (pl, "deux fois de suite le meme symbole : deux accords identiques qui se suivent n'en font qu'un");
+                    return;
+                }
+                lue.suite.push_back (static_cast<int> (rang));
+            }
+            lue.occurrences = ligne[static_cast<uint32_t> (longueur)].getWithDefault<int64_t> (0);
+            const auto analyses = ligne[static_cast<uint32_t> (longueur + 1)].getWithDefault<int64_t> (0);
+            if (lue.occurrences < 1 || lue.occurrences > compteMax)
+            {
+                l.erreur (pl, "occurrences : attendu de 1 a " + std::to_string (compteMax));
+                return;
+            }
+            if (analyses < 1 || analyses > lue.occurrences || analyses > corpus.analyses)
+            {
+                l.erreur (pl, "analyses : attendu de 1 au nombre d'occurrences, sans depasser les "
+                                  + std::to_string (corpus.analyses) + " analyses du corpus");
+                return;
+            }
+            lue.analyses = static_cast<int> (analyses);
+            if (! lignes.empty() && ! (lignes.back().suite < lue.suite))
+            {
+                l.erreur (pl, "\"" + ecrireSuite (c, lue.suite) + "\" : lignes non triees, ou suite en double");
+                return;
+            }
+            lignes.push_back (std::move (lue));
+        }
+        c.suites.push_back (std::move (lignes));
+    }
+
+    // Chaque symbole sert au moins une fois.
+    if (static_cast<int> (c.suites[0].size()) != symboles)
+    {
+        l.erreur (p + "suites[0]", "attendu une ligne par symbole : un symbole qui n'est jamais compte n'a rien a faire ici");
+        return;
+    }
+
+    // Les longueurs se tiennent entre elles. Une suite de n accords contient deux suites de n - 1 :
+    // elle ne peut etre ni plus frequente qu'elles, ni presente dans plus d'analyses. Et une suite
+    // n'a qu'un accord suivant a la fois : ses prolongements ne peuvent pas la depasser.
+    for (size_t n = 1; n < c.suites.size(); ++n)
+    {
+        const std::string pn = p + "suites[" + std::to_string (n) + "]";
+        std::map<std::vector<int>, std::int64_t> parDebut, parFin;
+        for (const auto& ligne : c.suites[n])
+        {
+            const std::vector<int> debut (ligne.suite.begin(), ligne.suite.end() - 1);
+            const std::vector<int> fin (ligne.suite.begin() + 1, ligne.suite.end());
+            for (const auto* partie : { &debut, &fin })
+            {
+                const auto* courte = c.trouver (*partie);
+                if (courte == nullptr || courte->analyses < ligne.analyses)
+                {
+                    l.erreur (pn, "\"" + ecrireSuite (c, ligne.suite) + "\" : la suite \"" + ecrireSuite (c, *partie)
+                                      + "\" qu'elle contient " + (courte == nullptr ? "n'est pas comptee" : "est dans moins d'analyses qu'elle"));
+                    return;
+                }
+            }
+            parDebut[debut] += ligne.occurrences;
+            parFin[fin] += ligne.occurrences;
+        }
+        for (const auto* sommes : { &parDebut, &parFin })
+            for (const auto& [courte, somme] : *sommes)
+                if (somme > c.occurrences (courte))
+                {
+                    l.erreur (pn, "\"" + ecrireSuite (c, courte) + "\" est comptee " + std::to_string (c.occurrences (courte))
+                                      + " fois, ses prolongements " + std::to_string (somme) + " fois");
+                    return;
+                }
+    }
+
+    // Un passage de k accords donne k suites de un, k - 1 suites de deux, k - 2 suites de trois...
+    // Le total d'une longueur moins celui de la suivante = le nombre de passages assez longs pour
+    // la suivante : il part du nombre de passages et ne peut que baisser.
+    if (c.longueur() == 1)
+    {
+        if (c.passages < 1 || c.passages > c.total (1))
+        {
+            l.erreur (p + "passages", "vaut " + std::to_string (c.passages) + " : attendu de 1 au total des suites de un");
+            return;
+        }
+    }
+    else
+    {
+        if (c.passages != c.total (1) - c.total (2))
+        {
+            l.erreur (p + "passages", "vaut " + std::to_string (c.passages) + " : le total des suites de un moins celui des "
+                                          "suites de deux donne " + std::to_string (c.total (1) - c.total (2)));
+            return;
+        }
+        auto avant = c.passages;
+        for (int n = 2; n < c.longueur(); ++n)
+        {
+            const auto assezLongs = c.total (n) - c.total (n + 1);
+            if (assezLongs < 0 || assezLongs > avant)
+            {
+                l.erreur (p + "suites[" + std::to_string (n) + "]", "les totaux ne se tiennent pas d'une longueur a l'autre");
+                return;
+            }
+            avant = assezLongs;
+        }
+    }
+    table.comptages.push_back (std::move (c));
+}
+
+void lireTable (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "systeme", "corpus", "comptages" }))
+        return;
+    const std::string p = ou + ".";
+    Table table;
+    table.id = base.regles.back().id;
+    table.fichier = l.fichier;
+    table.systeme = l.texte (o, p, "systeme", true);
+    const auto* s = base.systeme (table.systeme);
+    if (s == nullptr)
+    {
+        if (! table.systeme.empty())
+            l.erreur (p + "systeme", "\"" + table.systeme + "\" : systeme inconnu (il doit etre lu avant, dans \"systemes\")");
+        return;
+    }
+    if (! lireCorpus (o, p, l, table.corpus))
+        return;
+    if (! o.hasObjectMember ("comptages") || ! o["comptages"].isArray() || o["comptages"].size() == 0)
+    {
+        l.erreur (p + "comptages", "manquant, ou pas une liste");
+        return;
+    }
+    for (uint32_t i = 0; i < o["comptages"].size(); ++i)
+        lireComptage (o["comptages"][i], p + "comptages[" + std::to_string (i) + "]", l, *s, table.corpus, table);
+    if (base.erreurs.size() == erreursAvant)
+        base.tables.push_back (std::move (table));
+}
 }
 
 const Regle* Base::trouver (const std::string& id) const
@@ -720,6 +1107,14 @@ const Mode* Base::mode (const std::string& nom) const
             if (a == nom)
                 return &m;
     }
+    return nullptr;
+}
+
+const Table* Base::table (const std::string& id) const
+{
+    for (const auto& t : tables)
+        if (t.id == id)
+            return &t;
     return nullptr;
 }
 
@@ -797,7 +1192,7 @@ void charger (const std::filesystem::path& dossier, Base& base)
 
     if (! ouvrir (dossier / "base.json", manifeste, racine))
         return;
-    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles" });
+    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables" });
     if (! manifeste.format (racine))
         return;
 
@@ -805,6 +1200,7 @@ void charger (const std::filesystem::path& dossier, Base& base)
     lireSection (dossier, racine, manifeste, base, "systemes", "systemes", false, lireSysteme);
     lireSection (dossier, racine, manifeste, base, "modes", "familles", false, lireFamille);
     lireSection (dossier, racine, manifeste, base, "regles", "regles", true, lireUneRegle);
+    lireSection (dossier, racine, manifeste, base, "tables", "tables", false, lireTable); // une table nomme son systeme
 
     std::set<std::string> vus;
     for (const auto& r : base.regles)
@@ -840,6 +1236,7 @@ Base chargerBase (const std::filesystem::path& dossier)
         base.regles.clear();
         base.systemes.clear();
         base.modes.clear();
+        base.tables.clear();
     }
     return base;
 }

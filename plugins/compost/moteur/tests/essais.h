@@ -12,3 +12,4 @@ bool testConnu (const std::string& nom);
 void essaisSavoir (const std::filesystem::path& exemples, const std::filesystem::path& savoir);
 void essaisTheorie (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // hauteurs, gammes, modes, accords
 void essaisOracle (const std::filesystem::path& exemples, const std::filesystem::path& savoir);  // contre music21
+void essaisTables (const std::filesystem::path& exemples, const std::filesystem::path& savoir);  // tables de comptage
