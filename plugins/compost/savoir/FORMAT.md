@@ -415,6 +415,17 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 - `export-deterministe` : memes fichiers a l'octet ; les fichiers de `../recettes/reference/` sont compares a
   chaque PR.
 
+## Serveur MCP et notices
+
+Le serveur MCP (`../outils/mcp/`, regles `mcp-generer`, `mcp-analyser`, `mcp-expliquer` dans `regles/mcp.json`)
+n'ajoute rien a ce format : il ecrit des recettes et appelle la ligne de commande.
+
+- `compost regle <id>` : la notice d'une regle, d'un systeme, d'une famille de modes, d'une table ou d'un profil,
+  champ par champ, telle que la base la lit. Inconnue : les identifiants voisins, code 1.
+- `compost regles [<debut>]` : les identifiants, un par ligne, dans l'ordre du manifeste.
+- Analyser une suite = une recette d'une section dont le cycle est impose, un accord par mesure, `boucle` faux par
+  defaut. Le contenu d'information se lit dans le vocabulaire de `harmonie.sons` : a 3, un `V7` compte comme `V`.
+
 ## Ce que le moteur refuse
 
 Avec la moindre erreur, aucune regle n'est chargee. Chaque message nomme le fichier et le champ :
@@ -427,6 +438,9 @@ regles/voix.json : champ "regles[2].niveau" : "X" : attendu P, C ou I
 
 1. L'ecrire dans un fichier de `regles/`, avec sa source et sa licence. Rien de non verifie ne devient regle.
 2. Ajouter le fichier a `base.json` s'il est nouveau.
-3. Ecrire le test nomme dans `test`.
+3. Ecrire le test nomme dans `test` (`../moteur/tests/main.cpp`, `testConnu`).
+4. Verifier la notice : `compost regle <id>`, ou l'outil `expliquer_regle` du serveur MCP.
+
+Protocole pas a pas, regle et profil, jusqu'a la PR : `../skills/theorie-fx/SKILL.md` (skill "theorie Fx").
 
 Les exemples de `../moteur/tests/donnees/` ne sont pas de vraies regles.

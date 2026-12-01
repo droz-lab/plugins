@@ -14,7 +14,8 @@
     "regles/tables.json",
     "regles/progressions.json",
     "regles/voix.json",
-    "regles/export.json"
+    "regles/export.json",
+    "regles/mcp.json"
   ],
   "tables": [
     "tables/rock-corpus.json",

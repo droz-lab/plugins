@@ -123,4 +123,14 @@ else()
   target_compile_options(compost_cli PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 endif()
 
+# Serveur MCP (outils/mcp/) : ses outils appellent la ligne de commande. Essais en bibliotheque standard de Python
+# (compost_mcp), et de bout en bout par le SDK officiel s'il est installe (compost_mcp_sdk, saute sinon : code 77).
+if(Python3_Interpreter_FOUND)
+  add_test(NAME compost_mcp
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 "${CMAKE_CURRENT_SOURCE_DIR}/../outils/mcp/essais.py" $<TARGET_FILE:compost_cli>)
+  add_test(NAME compost_mcp_sdk
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 "${CMAKE_CURRENT_SOURCE_DIR}/../outils/mcp/essais_sdk.py" $<TARGET_FILE:compost_cli>)
+  set_tests_properties(compost_mcp_sdk PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
 set_target_properties(compost_cli compost_moteur_tests compost_moteur_proprietes compost_moteur_releve PROPERTIES FOLDER "plugins/compost")
