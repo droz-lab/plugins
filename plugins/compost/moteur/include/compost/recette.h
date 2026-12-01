@@ -1,0 +1,106 @@
+#pragma once
+
+#include "compost/accords.h"
+#include "compost/progression.h"
+#include "compost/savoir.h"
+#include "compost/voix.h"
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Recette, composition et exports (paliers/PALIER-1.md, modules 10 et 11 ; regles recette-* et export-*).
+//
+// Une recette est un fichier JSON lisible (format : savoir/FORMAT.md, "La recette"). Elle dit la tonique,
+// le mode, le style, la graine, les sections et la conduite des voix. Le moteur en tire une composition :
+// une progression par section (un cycle d'accords repete pour remplir la section), puis une realisation a
+// plusieurs voix de la piece entiere. Les exports en font un fichier MIDI et une partition MusicXML.
+//
+// Meme recette, meme graine, meme base, meme version du moteur : memes fichiers, a l'octet (regle
+// export-deterministe, verifiee par les fichiers de reference de recettes/reference/).
+namespace compost
+{
+struct SectionRecette
+{
+    std::string nom;
+    int mesures = 0;
+    // Le cycle d'accords : des chiffrages classiques ou "?" (libre). Vide : "auto", "accords" cases libres.
+    std::vector<std::string> progression;
+    int accords = 0;                   // longueur du cycle en "auto" ; 0 = toute la section
+    double surprise = 0.5;
+    std::vector<std::string> emprunts;
+};
+
+enum class Pistes
+{
+    une,  // une piste "Harmonie", toutes les voix, canal 1
+    voix  // une piste par voix, canal = rang de la voix + 1
+};
+
+struct Recette
+{
+    std::string titre = "Compost";
+    std::string tonique;
+    std::string mode;
+    std::string style;                 // identifiant d'un profil de style
+    int tempo = 120;                   // noires par minute
+    std::uint64_t graine = 0;
+    int temps = 4;                     // mesure a temps/4 : 2, 3 ou 4
+    int accordsParMesure = 1;          // rythme harmonique : 1, ou 2 si temps est pair
+    int sons = 3;
+    bool departTonique = true;
+    bool boucle = true;
+    std::vector<SectionRecette> sections;
+
+    int voix = 0;                      // 0 = "auto"
+    std::vector<Tessiture> tessitures; // vide = "defaut" (celles du profil d'ecriture)
+    Ecriture ecriture;
+
+    Pistes pistes = Pistes::une;
+    int velocite = 80;
+};
+
+// Lit une recette JSON. Un champ inconnu, d'un mauvais type ou hors bornes, un mode, un style, une tonique
+// ou un profil d'ecriture absents de la base : erreur qui nomme le champ, aucune recette rendue.
+Lu<Recette> lireRecette (const Base&, std::string_view json);
+
+struct Composition
+{
+    Recette recette;
+    std::vector<Progression> progressions; // une par section : son cycle
+    std::vector<Accord> accords;           // la piece entiere, une case par accord
+    std::vector<std::string> chiffrages;   // memes cases
+    std::vector<int> sectionDe;            // memes cases : rang de la section
+    Realisation realisation;
+    std::string erreur;                    // non vide : rien n'a ete produit, le message nomme le champ
+
+    explicit operator bool() const { return erreur.empty(); }
+};
+
+Composition composer (const Base&, const Recette&);
+
+// Fichier MIDI standard, format 1 (regle export-midi). Rien si la composition a echoue.
+std::vector<std::uint8_t> exporterMidi (const Base&, const Composition&);
+
+// Partition MusicXML 4.0 (regles export-musicxml, export-orthographe, export-armature, export-portees).
+// Vide si la composition a echoue, ou si le systeme n'est pas celui des sept noms de notes en douze pas.
+std::string exporterMusicXml (const Base&, const Composition&);
+
+// Rapport lisible : accords, contenu d'information, verdicts du critique, remarques.
+std::string rapport (const Base&, const Composition&);
+
+// Armature d'un mode pour une tonique (regle export-armature) : nombre de quintes (positif = dieses) et
+// mode au sens de MusicXML ("major", "dorian"...). "modale" : le mode est une rotation de la gamme majeure,
+// l'armature n'a alors aucune note a alterer. Rend faux si le systeme ne s'y prete pas.
+struct Armature
+{
+    int quintes = 0;
+    std::string mode;
+    bool modale = false;
+};
+bool armature (const Systeme&, const Mode&, Degre tonique, Armature&);
+
+// Quantite a longueur variable du Standard MIDI File (de 0 a 0x0FFFFFFF). Exposee pour ses tests.
+std::vector<std::uint8_t> quantiteVariable (std::uint32_t valeur);
+}

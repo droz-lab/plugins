@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 5 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 6 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML) |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -363,5 +363,40 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     directes limitees aux voix extremes, nombre de voix variable d'une section a l'autre (la recette arrive a
     l'etape 6), orthographe des notes (l'export MusicXML de l'etape 6 la prendra dans les degres).
   - A valider par Fx : `voix-gravites`, `voix-plus-court-chemin`, `voix-sons`, `voix-nombre-auto`.
-- Suite : etape 6, recette, ligne de commande, export MIDI et MusicXML.
+- Etape 6 (2026-12-01) : recette, ligne de commande, export MIDI et MusicXML, fichiers de reference. Toujours sans
+  plugin. Moteur 0.6.0.
+  - Sources relues par deux agents avant d'ecrire (pages ouvertes, rien de memoire) : Standard MIDI Files 1.0 (copie
+    integrale a McGill : en-tete, temps delta, format 1 = carte de tempo en piste 1, meta FF 03, 51, 58, 59, 2F, fin
+    de piste obligatoire, "running status" facultatif), forum de la MIDI Association (ordre a la meme date : rien
+    dans la norme), aide d'Ableton (un fichier de format 1 donne une piste Live par piste MIDI ; le nom de piste
+    repris par Live : non verifie), MusicXML 4.0 (reference des elements, tutoriel, ordre des enfants du XSD,
+    `accidental` necessaire pour dessiner une alteration, licence W3C FSA). Le code de choc relu ici.
+  - `recette` : lecture stricte (un champ inconnu ou hors bornes est refuse, le message nomme le champ), puis
+    `composer` : un cycle par section, repete, puis toute la piece a plusieurs voix d'un seul tenant. Les erreurs
+    du generateur sont traduites en champs de la recette (`sections[0].progression[1]`).
+  - `export` : MIDI ecrit par le moteur, pas par choc. Le `File::save` de choc (commit fige) omet l'octet FF du
+    second de deux meta-evenements qui se suivent (il traite FF comme un statut courant), et passe en format 0
+    quand il n'y a qu'une piste. Verifie sur un petit programme : `ff 03 01 41 00 51 03 ...`. Ecrire soi-meme
+    coute 60 lignes ; choc sert encore de lecteur independant dans les tests.
+  - MusicXML : deux portees, une division par noire, notes nommees par leur degre dans l'accord (lab majeur : V7 =
+    mib sol sib reb), alterations dessinees d'apres l'armature et ce qui court dans la mesure, ties sur les accords
+    tenus, chiffrage sous la basse, nom de section en repere. Les cinq partitions de reference et des cas a 2/4
+    et deux accords par mesure passent le XSD 4.0 (`xmllint --schema`, ici ; pas dans les tests, faute de schema
+    dans le depot). Pas ouvert dans MuseScore : le code de MuseScore valide contre le XSD a l'import.
+  - Ligne de commande `compost` (`outils/cli/`) : recette en entree, `.mid`, `.musicxml` et `.rapport.txt` en
+    sortie ; une erreur n'ecrit aucun fichier. Cinq recettes (`recettes/`), une par famille, et leurs fichiers dans
+    `recettes/reference/`, compares a l'octet a chaque PR (Linux et Windows ; `.gitattributes` empeche la conversion
+    des fins de ligne).
+  - Tests : exemples de quantite a longueur variable de la norme, 28 recettes refusees (champ nomme), armature de
+    seize tonalites et modes, orthographe en lab majeur, sol# et becarre en la mineur harmonique, recettes du depot
+    contre les references, relecture de chaque fichier MIDI par le lecteur de choc (pistes, fin de piste, chaque
+    note ouverte puis fermee, fins avant debuts), douze graines de plus par recette.
+  - Constate en ecoutant les nombres : les profils sans table tirent a egalite, ce qui donne `III+` en electro des
+    la graine du plan (`i III+ iv VI`). Le style ne pesera qu'avec des tables pour ces familles.
+  - Pas fait, volontairement : nombre de voix different d'une section a l'autre, rythme dans la mesure (un accord
+    tient sa case), armature MIDI (FF 59 ne dit que majeur ou mineur), tempo a virgule, mesures composees,
+    verification du XSD dans les tests, ouverture dans MuseScore.
+  - A valider par Fx : `export-armature`, `recette-cycle`, `export-portees`, `export-midi` (piste unique par defaut,
+    velocite 80).
+- Suite : etape 7, serveur MCP minimal et skill "theorie Fx".
 

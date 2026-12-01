@@ -1,0 +1,24 @@
+Compost, moteur 0.6.0, format de base 1
+Recette : Essai du profil perso en mi eolien ; mi eolien, style perso, tempo 100, mesure 3/4, graine 42
+
+Section A : 6 mesures, cycle de 3 accords joue 2 fois, surprise 0.50
+  i            2.81 bits  entropie  2.81  candidats  7  contexte -1  impose  egalite
+  ii°         2.81 bits  entropie  2.81  candidats  7  contexte -1  egalite
+  VI           2.81 bits  entropie  2.81  candidats  7  contexte -1  egalite
+  total 8.42 bits
+  remarque : le profil "perso" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 3, ecriture ecriture-libre, texture independantes
+  cout : 0 erreur(s), 4 avertissement(s), deplacement 52 pas
+    1  i          mi3 si3 sol4
+    2  ii°       fa#3 do4 la4
+    3  VI         do3 mi4 sol4
+    4  i          mi3 si3 sol4
+    5  ii°       fa#3 do4 la4
+    6  VI         do3 mi4 sol4
+
+Verdicts du critique :
+  accord 1, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 3, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 4, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 6, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix

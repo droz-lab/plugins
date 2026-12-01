@@ -16,3 +16,4 @@ void essaisTables (const std::filesystem::path& exemples, const std::filesystem:
 void essaisHasard (const std::filesystem::path& exemples, const std::filesystem::path& savoir);  // hasard a compteur, calcul reproductible
 void essaisProgression (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // modele, fonctions, profils, progressions
 void essaisVoix (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // conduite des voix, critique
+void essaisRecette (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // recette, composition, exports, fichiers de reference

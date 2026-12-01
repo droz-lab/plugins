@@ -1,0 +1,5 @@
+# Fichiers de reference compares a l'octet par les tests (regle export-deterministe) : aucune conversion
+# de fins de ligne a l'extraction, Windows compris.
+recettes/reference/*.mid binary
+recettes/reference/*.musicxml -text
+recettes/reference/*.rapport.txt -text

@@ -1,0 +1,15 @@
+{
+  "recette": 1,
+  "titre": "Boucle dorienne en re",
+  "tonique": "re",
+  "mode": "dorien",
+  "style": "jazz-funk-hiphop",
+  "tempo": 90,
+  "graine": 7,
+  "harmonie": { "sons": 4 },
+  "sections": [
+    { "nom": "A", "mesures": 4, "progression": "auto", "accords": 4, "surprise": 0.5 }
+  ],
+  "voix": { "nombre": 4, "texture": "independantes" },
+  "export": { "pistes": "voix" }
+}

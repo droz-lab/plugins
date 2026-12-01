@@ -3,7 +3,7 @@
 # Dans le depot : inclus par plugins/compost/plugin.cmake, ses tests tournent avec ceux du plugin.
 cmake_minimum_required(VERSION 3.25)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  project(CompostMoteur VERSION 0.5.0 LANGUAGES CXX)
+  project(CompostMoteur VERSION 0.6.0 LANGUAGES CXX)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_CXX_EXTENSIONS OFF)
@@ -41,6 +41,8 @@ add_library(compost_moteur STATIC
   src/modele.cpp
   src/progression.cpp
   src/voix.cpp
+  src/recette.cpp
+  src/export.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -51,6 +53,7 @@ add_library(compost_moteur STATIC
   include/compost/modele.h
   include/compost/progression.h
   include/compost/voix.h
+  include/compost/recette.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -80,6 +83,7 @@ add_executable(compost_moteur_tests
   tests/hasard_tests.cpp
   tests/progression_tests.cpp
   tests/voix_tests.cpp
+  tests/recette_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -107,4 +111,10 @@ endif()
 add_executable(compost_moteur_releve tests/releve.cpp)
 target_link_libraries(compost_moteur_releve PRIVATE compost::moteur)
 
-set_target_properties(compost_moteur_tests compost_moteur_proprietes compost_moteur_releve PROPERTIES FOLDER "plugins/compost")
+# Ligne de commande : recette en entree, fichiers MIDI, MusicXML et rapport en sortie (outils/cli/).
+add_executable(compost_cli ../outils/cli/compost.cpp)
+target_link_libraries(compost_cli PRIVATE compost::moteur)
+target_compile_definitions(compost_cli PRIVATE COMPOST_SAVOIR_DEFAUT="${CMAKE_CURRENT_SOURCE_DIR}/../savoir")
+set_target_properties(compost_cli PROPERTIES OUTPUT_NAME compost)
+
+set_target_properties(compost_cli compost_moteur_tests compost_moteur_proprietes compost_moteur_releve PROPERTIES FOLDER "plugins/compost")
