@@ -136,10 +136,22 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
    que la ligne de commande ; aucun calcul ni allocation sur le fil audio.
 3. Pupitres et lecture : accords tenus, basse, changement a la mesure suivante, transport. Tests de routage adaptes.
 4. Glisser-deposer du cycle par role. Emplacements de presets (8 cases, reglages du chef ranges par case).
+   Saisie accord par accord, cote moteur : une fonction `suggestions` qui, pour une case du cycle et les accords
+   deja places autour, rend les accords permis classes par probabilite dans le style (meme modele, memes
+   contraintes que le generateur ; contenu d'information affiche), avec son test. Les cases du cycle deviennent
+   "imposees" ou "libres" dans l'etat du chef ; une case libre est tiree par la graine.
 5. Interface `droz::ui` : bande des reglages du chef, cycle au centre (cases, chiffrage, voix, case jouee en orange),
-   cadre secondaire ; reglages du chef grises sur un pupitre.
+   cadre secondaire ; reglages du chef grises sur un pupitre. Selecteur d'accords (picker) : clic sur une case, les
+   accords du mode et les emprunts, les suggestions en tete avec leur probabilite, fixer ou liberer la case. Avant
+   d'ecrire : relever comment font les plugins proches (Scaler 3, Captain Chords, Hookpad, et ce que la recherche du
+   plan cite), sources ouvertes, et retenir ce qui sert sans copier.
 6. Ecoute dans Live sur M2 : deux pistes (chef Accords, pupitre Basse) sur deux instruments, changement de graine
    mappe en lecture. Version 0.1.0.
+
+Apres le palier 2 (deja demande par Fx, a cadrer) : l'editeur de partition en duplex integral (la partition se
+lit et s'ecrit, et pilote le chef), qui rejoint "composer hors du DAW". Cadrage a faire : moteur de gravure (Verovio
+a verifier en premier : formats, licence, integration JUCE), format d'echange (MusicXML est deja exporte),
+edition par la partition.
 
 ## Comment on verifie
 
@@ -152,7 +164,7 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
 
 ## Hors perimetre
 
-Rythme dans la mesure, arpeges, melodie, nombre de voix elastique selon les roles, plusieurs sections, modulation,
+Editeur de partition (cadrage a part, ci-dessus), rythme dans la mesure, arpeges, melodie, nombre de voix elastique selon les roles, plusieurs sections, modulation,
 ecriture de clips dans le Set (voulue par Fx, adaptative aux retouches : palier suivant), bibliotheque de presets par
 style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 

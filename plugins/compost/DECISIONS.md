@@ -74,3 +74,10 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
   de voix elastique selon les roles poses.
 - 2026-12-01, conv. Graine automatisable et mappable dans Live, et bouton "Nouvelle".
 - 2026-12-01, plan. Presets : un parametre "emplacement" automatisable plutot que la liste de programmes VST3.
+- 2026-12-01, conv. En plus des progressions generees entieres : sequencer soi-meme ses progressions, accord par
+  accord, avec des suggestions intelligentes selon les accords deja places. Il faut donc un selecteur d'accords
+  (picker), en s'inspirant des plugins proches de ce que veut etre Compost.
+- 2026-12-01, conv. Rendu de partition ("sheet music") en duplex integral, qui sert aussi d'editeur (rappel d'une
+  demande deja faite).
+- 2026-12-01, conv. Autonomie : Claude avance au maximum seul, permissions larges par defaut, prise de controle de
+  l'ecran permise pour avancer sans attendre Fx ; M2 mis en hibernation quand le travail de la nuit est boucle.
