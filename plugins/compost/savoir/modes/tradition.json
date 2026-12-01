@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "familles": [
+    {
+      "id": "diatonique",
+      "titre": "Les sept modes de la gamme diatonique",
+      "niveau": "C",
+      "source": { "ref": "Noms d'usage ; hauteurs verifiees contre music21 (module scale)", "url": "https://www.music21.org/music21docs/moduleReference/moduleScale.html", "licence": "faits, aucun texte repris" },
+      "test": "modes",
+      "systeme": "12-tet",
+      "degres": "1 2 3 4 5 6 7",
+      "modes": [
+        { "id": "ionien", "nom": "Ionien (majeur)", "alias": ["majeur"], "rotation": 0, "degres": "1 2 3 4 5 6 7" },
+        { "id": "dorien", "nom": "Dorien", "rotation": 1, "degres": "1 2 b3 4 5 6 b7" },
+        { "id": "phrygien", "nom": "Phrygien", "rotation": 2, "degres": "1 b2 b3 4 5 b6 b7" },
+        { "id": "lydien", "nom": "Lydien", "rotation": 3, "degres": "1 2 3 #4 5 6 7" },
+        { "id": "mixolydien", "nom": "Mixolydien", "rotation": 4, "degres": "1 2 3 4 5 6 b7" },
+        { "id": "eolien", "nom": "Eolien (mineur naturel)", "alias": ["mineur", "mineur-naturel"], "rotation": 5, "degres": "1 2 b3 4 5 b6 b7" },
+        { "id": "locrien", "nom": "Locrien", "rotation": 6, "degres": "1 b2 b3 4 b5 b6 b7" }
+      ]
+    },
+    {
+      "id": "mineur-harmonique",
+      "titre": "Le mineur harmonique et ses sept modes",
+      "niveau": "C",
+      "source": { "ref": "Wikipedia, Harmonic minor scale (noms des modes) ; hauteurs verifiees contre music21", "url": "https://en.wikipedia.org/wiki/Harmonic_minor_scale", "licence": "CC BY-SA 4.0 pour le texte ; seuls les noms et les degres sont repris" },
+      "test": "modes",
+      "systeme": "12-tet",
+      "degres": "1 2 b3 4 5 b6 7",
+      "modes": [
+        { "id": "mineur-harmonique", "nom": "Mineur harmonique", "rotation": 0, "degres": "1 2 b3 4 5 b6 7" },
+        { "id": "locrien-becarre-6", "nom": "Locrien bécarre 6", "rotation": 1, "degres": "1 b2 b3 4 b5 6 b7" },
+        { "id": "ionien-diese-5", "nom": "Ionien dièse 5 (majeur augmenté)", "alias": ["majeur-augmente"], "rotation": 2, "degres": "1 2 3 4 #5 6 7" },
+        { "id": "dorien-diese-4", "nom": "Dorien dièse 4", "alias": ["dorien-diese-11"], "rotation": 3, "degres": "1 2 b3 #4 5 6 b7" },
+        { "id": "phrygien-dominant", "nom": "Phrygien dominant", "alias": ["phrygien-majeur"], "rotation": 4, "degres": "1 b2 3 4 5 b6 b7" },
+        { "id": "lydien-diese-2", "nom": "Lydien dièse 2", "rotation": 5, "degres": "1 #2 3 #4 5 6 7" },
+        { "id": "superlocrien-double-bemol-7", "nom": "Superlocrien double bémol 7", "alias": ["ultralocrien"], "rotation": 6, "degres": "1 b2 b3 b4 b5 b6 bb7" }
+      ]
+    },
+    {
+      "id": "mineur-melodique",
+      "titre": "Le mineur melodique ascendant (mineur jazz) et ses sept modes",
+      "niveau": "C",
+      "source": { "ref": "Wikipedia, Jazz minor scale (noms des modes) ; hauteurs verifiees contre music21", "url": "https://en.wikipedia.org/wiki/Jazz_minor_scale", "licence": "CC BY-SA 4.0 pour le texte ; seuls les noms et les degres sont repris" },
+      "test": "modes",
+      "systeme": "12-tet",
+      "degres": "1 2 b3 4 5 6 7",
+      "modes": [
+        { "id": "mineur-melodique", "nom": "Mineur mélodique ascendant", "alias": ["mineur-jazz"], "rotation": 0, "degres": "1 2 b3 4 5 6 7" },
+        { "id": "dorien-bemol-2", "nom": "Dorien bémol 2", "alias": ["phrygien-becarre-6"], "rotation": 1, "degres": "1 b2 b3 4 5 6 b7" },
+        { "id": "lydien-augmente", "nom": "Lydien augmenté", "alias": ["lydien-diese-5"], "rotation": 2, "degres": "1 2 3 #4 #5 6 7" },
+        { "id": "lydien-dominant", "nom": "Lydien dominant (gamme acoustique)", "alias": ["acoustique", "mixolydien-diese-4"], "rotation": 3, "degres": "1 2 3 #4 5 6 b7" },
+        { "id": "mixolydien-bemol-6", "nom": "Mixolydien bémol 6 (éolien dominant)", "alias": ["eolien-dominant"], "rotation": 4, "degres": "1 2 3 4 5 b6 b7" },
+        { "id": "locrien-becarre-2", "nom": "Locrien bécarre 2 (demi-diminué)", "alias": ["demi-diminue", "eolien-bemol-5"], "rotation": 5, "degres": "1 2 b3 4 b5 b6 b7" },
+        { "id": "altere", "nom": "Altéré (superlocrien)", "alias": ["superlocrien"], "rotation": 6, "degres": "1 b2 b3 b4 b5 b6 b7" }
+      ]
+    },
+    {
+      "id": "pentatonique",
+      "titre": "Les pentatoniques majeure et mineure",
+      "niveau": "C",
+      "source": { "ref": "Noms d'usage ; sous-ensembles de la gamme diatonique verifies par le test", "licence": "faits, aucun texte repris" },
+      "test": "modes",
+      "systeme": "12-tet",
+      "degres": "1 2 3 5 6",
+      "modes": [
+        { "id": "pentatonique-majeure", "nom": "Pentatonique majeure", "rotation": 0, "degres": "1 2 3 5 6" },
+        { "id": "pentatonique-mineure", "nom": "Pentatonique mineure", "rotation": 4, "degres": "1 b3 4 5 b7" }
+      ]
+    }
+  ]
+}

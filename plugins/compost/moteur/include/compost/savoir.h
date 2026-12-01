@@ -1,11 +1,15 @@
 #pragma once
 
+#include "compost/gammes.h"
+#include "compost/hauteurs.h"
+
 #include <filesystem>
 #include <string>
 #include <vector>
 
-// Base de connaissances de Compost : les regles, chacune avec son identifiant, sa source,
-// son niveau de preuve et son test. Format des fichiers : plugins/compost/savoir/FORMAT.md.
+// Base de connaissances de Compost : systemes de hauteurs, modes et regles, chacun avec son
+// identifiant, sa source, son niveau de preuve et son test. Format des fichiers :
+// plugins/compost/savoir/FORMAT.md.
 namespace compost
 {
 // Trois niveaux de savoir (paliers/PALIER-1.md).
@@ -44,17 +48,42 @@ struct Regle
     std::string fichier;              // d'ou elle vient, relatif a la base
 };
 
+// Un mode : une gamme ordonnee et orthographiee. Le masque (gamme) sert aux calculs,
+// les degres disent l'ordre et l'ecriture ("b7" et "7" peuvent cohabiter).
+struct Mode
+{
+    std::string id;
+    std::string nom;
+    std::vector<std::string> alias;
+    std::string famille;           // identifiant de sa famille, qui porte la source et le niveau
+    std::string systeme;
+    int rotation = 0;              // rang, depuis 0, du degre de la famille qui sert de tonique
+    std::vector<Degre> degres;     // chemin montant, la tonique en tete
+    Gamme gamme;
+
+    // Prevu par le format, vide tant qu'aucun mode ne s'en sert.
+    std::vector<Degre> descendants;      // chemin descendant s'il differe du montant
+    std::vector<double> poidsMelodie;    // un poids par degre
+    std::vector<double> poidsHarmonie;
+};
+
 struct Base
 {
-    std::vector<Regle> regles;        // dans l'ordre du manifeste, puis du fichier
+    // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme et une famille de
+    // modes ont chacun leur notice ici, sous leur identifiant : source, niveau et test.
+    std::vector<Regle> regles;
+    std::vector<Systeme> systemes;
+    std::vector<Mode> modes;
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
     bool valide() const { return erreurs.empty(); }
     const Regle* trouver (const std::string& id) const;
+    const Systeme* systeme (const std::string& id) const;
+    const Mode* mode (const std::string& idOuAlias) const;
 };
 
 // Lit <dossier>/base.json puis les fichiers qu'il liste, dans l'ordre ecrit.
-// Ne lance jamais d'exception. Avec la moindre erreur, aucune regle n'est rendue.
+// Ne lance jamais d'exception. Avec la moindre erreur, la base rendue est vide.
 Base chargerBase (const std::filesystem::path& dossier);
 
 const char* lettre (Niveau niveau); // "P", "C" ou "I"

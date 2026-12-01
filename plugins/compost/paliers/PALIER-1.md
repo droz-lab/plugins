@@ -208,7 +208,7 @@ embarque.
 
 ## Ordre de travail
 
-Une PR par etape, chacune avec ses tests.
+Une PR par etape, chacune avec ses tests. Fait : etapes 1 et 2 (journal dans `../NOTES.md`).
 
 1. Squelette : dossiers, CMake du moteur (compile sans JUCE, teste par `ctest`), format des fichiers de la base.
 2. Hauteurs, gammes, modes, accords en degres. Oracle music21.
@@ -241,6 +241,8 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
 - SUPPOSE : la recette est en JSON pour l'echange entre outils. Le format dans lequel Fx ecrit a la main reste a
   determiner (voir "Ecrire hors du DAW, et la partition").
 - SUPPOSE : "Hops" = hip-hop.
+- SUPPOSE (etape 2) : dans un chiffrage, `7` est toujours une septieme mineure et `M7` une septieme majeure, quel que
+  soit le mode ; la fondamentale s'ecrit en reference majeure (`bVII` en mineur). Voir `../savoir/FORMAT.md`.
 - A determiner : mode de creation du profil personnalise (ecoute comparee proposee).
 - A determiner : atelier hors DAW, rendu de partition, composition en notation.
 - A lire avant de publier les routes de modulation (palier 4) : brevet US 12198663.

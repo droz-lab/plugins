@@ -1,0 +1,10 @@
+{
+ "format": 1,
+ "systemes": [
+  "systemes.json"
+ ],
+ "modes": [
+  "modes.json"
+ ],
+ "regles": []
+}

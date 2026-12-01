@@ -1,0 +1,264 @@
+// Tests des hauteurs, des gammes, des modes et des accords en degres, sur la vraie base savoir/.
+#include "essais.h"
+
+#include "compost/accords.h"
+#include "compost/savoir.h"
+
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace
+{
+using namespace compost;
+
+Gamme gamme (std::vector<int> classes) { return Gamme::depuisClasses (12, classes).value_or (Gamme {}); }
+
+std::string chiffrages (const Systeme& s, const std::vector<Accord>& accords)
+{
+    std::string t;
+    for (const auto& a : accords)
+        t += (t.empty() ? "" : " ") + ecrireAccord (s, a);
+    return t;
+}
+
+std::string notes (const Systeme& s, const char* tonique, const char* chiffrage)
+{
+    const auto a = lireAccord (s, chiffrage);
+    const auto t = s.lireNote (tonique);
+    if (! a || ! t)
+        return "illisible";
+    std::string r;
+    for (const auto& n : notesAccord (s, *t, *a.valeur))
+        r += (r.empty() ? "" : " ") + s.nomNote (n);
+    return r;
+}
+
+void hauteurs (const Systeme& s)
+{
+    verifier (s.periode == 12 && s.nominaux() == 7, "12-tet : douze pas, sept noms");
+    verifier (s.classe (-1) == 11 && s.classe (25) == 1, "classe ramenee dans la periode");
+    verifier (std::abs (s.frequence (69) - 440.0) < 1e-9 && std::abs (s.frequence (81) - 880.0) < 1e-9
+                  && std::abs (s.frequence (60) - 261.6256) < 1e-3, "frequences : la 440, la 880, do 261,63");
+
+    verifier (s.lireNote ("la") == Degre { 5, 0 } && s.lireNote ("A") == Degre { 5, 0 }, "la et A");
+    verifier (s.lireNote ("sib") == Degre { 6, -1 } && s.lireNote ("Bb") == Degre { 6, -1 }, "sib et Bb");
+    verifier (s.lireNote ("do") == Degre { 0, 0 } && s.lireNote ("D") == Degre { 1, 0 }, "do n'est pas D suivi de o");
+    verifier (s.lireNote ("ré") == Degre { 1, 0 } && s.lireNote ("FA##") == Degre { 3, 2 }, "accent et casse libres");
+    verifier (! s.lireNote ("h") && ! s.lireNote ("la#b") && ! s.lireNote (""), "note illisible refusee");
+    verifier (s.nomNote ({ 6, -1 }) == "sib" && s.nomNote ({ 6, -1 }, "en") == "Bb" && s.nomNote ({ 3, 2 }) == "fa##",
+              "noms de notes, deux langues");
+    verifier (s.classeNote ({ 6, 1 }) == 0 && s.classeNote ({ 0, -1 }) == 11, "si# = classe 0, dob = classe 11");
+
+    verifier (s.lireDegre ("b3") == Degre { 2, -1 } && s.lireDegre ("#4") == Degre { 3, 1 } && s.lireDegre ("1") == Degre {},
+              "degres lus");
+    verifier (! s.lireDegre ("3b") && ! s.lireDegre ("b") && ! s.lireDegre ("0") && ! s.lireDegre ("b#3"), "degre illisible refuse");
+    verifier (s.ecrireDegre ({ 6, -2 }) == "bb7", "degre ecrit");
+    verifier (s.classeRelative ({ 2, -1 }) == 3 && s.classeRelative ({ 6, 0 }) == 11, "b3 = 3 pas, 7 = 11 pas");
+
+    // L'orthographe suit la tonique : la tierce mineure de la est do, celle de do# est mi.
+    const auto la = *s.lireNote ("la");
+    verifier (s.nomNote (s.note (la, { 2, -1 })) == "do" && s.nomNote (s.note (*s.lireNote ("do#"), { 2, -1 })) == "mi",
+              "note d'un degre : b3 de la = do, b3 de do# = mi");
+    verifier (s.nomNote (s.note (*s.lireNote ("mib"), { 6, 0 })) == "re" && s.nomNote (s.note (la, { 6, 0 })) == "sol#",
+              "7 de mib = re, 7 de la = sol#");
+    verifier (s.ecart ({ 0, 0 }, { 5, 0 }) == Degre { 2, -1 } && s.ecart ({ 4, 0 }, { 0, 0 }) == Degre { 4, 0 },
+              "ecart : de 6 a 1 il y a une tierce mineure");
+    verifier (s.reduire (s.monter ({ 4, 0 }, { 4, 0 })) == Degre { 1, 0 }, "une quinte au-dessus de 5 : 2");
+    verifier (chiffreRomain (4, false) == "iv" && chiffreRomain (7, true) == "VII", "chiffres romains");
+}
+
+void gammes()
+{
+    const auto majeure = gamme ({ 0, 2, 4, 5, 7, 9, 11 });
+    verifier (majeure.masque == 2741, "gamme majeure = masque 2741");
+    verifier (majeure.cardinal() == 7 && majeure.contient (16) && ! majeure.contient (1), "cardinal, appartenance");
+    verifier (! Gamme::depuisClasses (12, { 2, 4 }) && ! Gamme::depuisClasses (12, { 0, 12 }) && ! Gamme::depuisClasses (65, { 0 }),
+              "gamme sans tonique, hors periode ou trop grande : refusee");
+
+    // Modes par rotation, et brillance : l'ordre de la ligne des quintes.
+    const int rang[] = { 3, 0, 4, 1, 5, 2, 6 }; // lydien, ionien, mixolydien, dorien, eolien, phrygien, locrien
+    bool ordre = true;
+    for (int i = 0; i < 7; ++i)
+        ordre = ordre && majeure.mode (rang[i]).brillance() == 39 - i;
+    verifier (ordre, "brillance : lydien 39, puis un de moins a chaque mode le long des quintes");
+    verifier (majeure.mode (1).classes() == std::vector<int> { 0, 2, 3, 5, 7, 9, 10 }, "mode 1 de la majeure = dorien");
+    verifier (majeure.mode (7) == majeure && majeure.mode (-1) == majeure.mode (6), "rotation complete, rang negatif");
+    verifier (majeure.vecteurIntervalles() == std::vector<int> { 2, 5, 4, 3, 6, 1 }, "vecteur d'intervalles de la majeure");
+
+    int palindromes = 0;
+    for (int k = 0; k < 7; ++k)
+        palindromes += majeure.mode (k).palindrome() ? 1 : 0;
+    verifier (palindromes == 1 && majeure.mode (1).palindrome(), "le dorien est le seul mode diatonique palindrome");
+    verifier (majeure.symetrie() == 1 && majeure.transpositions() == 12 && majeure.modesDistincts() == 7 && majeure.axes() == 1,
+              "majeure : aucune symetrie de rotation, 12 transpositions, 7 modes, 1 axe");
+
+    // Modes a transpositions limitees : ils sortent du meme calcul.
+    const auto tons = gamme ({ 0, 2, 4, 6, 8, 10 });
+    verifier (tons.symetrie() == 6 && tons.transpositions() == 2 && tons.modesDistincts() == 1 && tons.axes() == 6,
+              "gamme par tons : 2 transpositions, 1 mode");
+    const auto octatonique = gamme ({ 0, 1, 3, 4, 6, 7, 9, 10 });
+    verifier (octatonique.symetrie() == 4 && octatonique.transpositions() == 3 && octatonique.modesDistincts() == 2,
+              "octatonique : 3 transpositions, 2 modes");
+    verifier (octatonique.vecteurIntervalles() == std::vector<int> { 4, 4, 8, 4, 4, 4 }, "vecteur de l'octatonique (triton compte une fois)");
+    verifier (gamme ({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }).modesDistincts() == 1, "chromatique : 1 mode");
+    verifier (majeure.miroir() == majeure.mode (2), "miroir de la majeure = phrygien");
+}
+
+void modes (const Base& base, const Systeme& s)
+{
+    verifier (base.modes.size() == 25, "25 modes livres (" + std::to_string (base.modes.size()) + ")");
+    for (const char* id : { "ionien", "dorien", "phrygien", "lydien", "mixolydien", "eolien", "locrien", "mineur-harmonique",
+                            "mineur-melodique", "pentatonique-majeure", "pentatonique-mineure", "fx-mineur-plus",
+                            "union-pentatonique", "phrygien-dominant", "altere", "lydien-dominant" })
+        verifier (base.mode (id) != nullptr, std::string ("mode present : ") + id);
+    verifier (base.mode ("mineur") == base.mode ("eolien") && base.mode ("majeur") == base.mode ("ionien")
+                  && base.mode ("phrygien-majeur") == base.mode ("phrygien-dominant"), "alias de modes");
+    verifier (base.mode ("inconnu") == nullptr, "mode inconnu : nul");
+    if (base.mode ("fx-mineur-plus") == nullptr || base.mode ("ionien") == nullptr || base.mode ("eolien") == nullptr)
+        return;
+
+    const auto& fx = *base.mode ("fx-mineur-plus");
+    verifier (fx.gamme.classes() == std::vector<int> { 0, 2, 3, 5, 7, 8, 10, 11 }, "fx-mineur-plus : 0 2 3 5 7 8 10 11");
+    verifier ((fx.gamme.masque | base.mode ("eolien")->gamme.masque) == fx.gamme.masque
+                  && (fx.gamme.masque | base.mode ("mineur-harmonique")->gamme.masque) == fx.gamme.masque
+                  && fx.gamme.cardinal() == 8, "fx-mineur-plus = mineur naturel + mineur harmonique");
+    const auto* notice = base.trouver (fx.famille);
+    verifier (notice != nullptr && notice->niveau == Niveau::imaginaire && notice->signe == "fx", "fx-mineur-plus : niveau I, signe fx");
+
+    const auto pMaj = base.mode ("pentatonique-majeure")->gamme.masque;
+    const auto pMin = base.mode ("pentatonique-mineure")->gamme.masque;
+    verifier ((pMaj & base.mode ("ionien")->gamme.masque) == pMaj && (pMin & base.mode ("eolien")->gamme.masque) == pMin,
+              "pentatoniques : dans la majeure et dans le mineur naturel");
+    verifier ((pMaj | pMin) == base.mode ("union-pentatonique")->gamme.masque, "union pentatonique = les deux pentatoniques reunies");
+
+    for (const auto& m : base.modes)
+    {
+        const auto* n = base.trouver (m.famille);
+        verifier (n != nullptr && ! n->source.ref.empty(), "le mode " + m.id + " a une famille sourcee");
+        verifier (m.gamme.cardinal() == static_cast<int> (m.degres.size()) && base.systeme (m.systeme) == &s,
+                  "le mode " + m.id + " : un degre par son, systeme connu");
+    }
+    // Les sept modes d'une famille de sept sons sont les sept rotations d'un meme masque.
+    const auto harmonique = base.mode ("mineur-harmonique")->gamme;
+    verifier (base.mode ("phrygien-dominant")->gamme == harmonique.mode (4) && base.mode ("ultralocrien")->gamme == harmonique.mode (6),
+              "modes du mineur harmonique = rotations");
+    verifier (base.mode ("altere")->gamme == base.mode ("mineur-melodique")->gamme.mode (6), "altere = 7e mode du mineur melodique");
+}
+
+void accords (const Base& base, const Systeme& s)
+{
+    // Lire puis ecrire redonne le meme texte.
+    for (const char* t : { "I", "i", "ii°", "III+", "bVII", "#iv°", "bbVII", "V6", "i64", "V7", "IM7", "i7", "iM7", "viiø7",
+                           "vii°7", "I+7", "I+M7", "V65", "V43", "V42", "IM65", "iiø65", "V7/ii", "vii°7/V", "V/bVII", "bII6" })
+    {
+        const auto a = lireAccord (s, t);
+        verifier (a && ecrireAccord (s, *a.valeur) == t, std::string ("chiffrage relu a l'identique : ") + t);
+    }
+    const auto pareil = [&] (const char* a, const char* b) {
+        const auto x = lireAccord (s, a);
+        const auto y = lireAccord (s, b);
+        return x && y && *x.valeur == *y.valeur;
+    };
+    verifier (pareil ("viio7", "vii°7") && pareil ("vii/o7", "viiø7") && pareil ("iio", "ii°") && pareil ("vii/o65/V", "viiø65/V"),
+              "ecritures acceptees : o pour °, /o pour ø");
+
+    for (const char* t : { "", "Iv", "VIII", "I°", "iø", "i+", "V7/", "V7/ii7", "H", "bb", "b#I", "V8", "IM" })
+    {
+        const auto a = lireAccord (s, t);
+        verifier (! a && ! a.erreur.empty(), std::string ("chiffrage refuse avec un message : \"") + t + "\"");
+    }
+
+    const auto classes = [&] (const char* t) {
+        const auto a = lireAccord (s, t);
+        return a ? classesAccord (s, *a.valeur) : std::vector<int> {};
+    };
+    verifier (classes ("i") == std::vector<int> { 0, 3, 7 } && classes ("V7") == std::vector<int> { 7, 11, 2, 5 }, "i et V7");
+    verifier (classes ("bVII") == std::vector<int> { 10, 2, 5 } && classes ("bIII+") == std::vector<int> { 3, 7, 11 }, "bVII et bIII+");
+    verifier (classes ("V65") == std::vector<int> { 11, 2, 5, 7 } && classes ("i64") == std::vector<int> { 7, 0, 3 }, "renversements : la basse en tete");
+    verifier (classes ("V7/ii") == std::vector<int> { 9, 1, 4, 7 } && classes ("vii°7/V") == std::vector<int> { 6, 9, 0, 3 }, "accords appliques");
+    verifier (classes ("I7") == std::vector<int> { 0, 4, 7, 10 } && classes ("IM7") == std::vector<int> { 0, 4, 7, 11 }
+                  && classes ("iM7") == std::vector<int> { 0, 3, 7, 11 }, "7 = septieme mineure, M7 = septieme majeure, dans tous les modes");
+
+    // Les noms de notes n'apparaissent qu'a l'affichage, et suivent la tonique.
+    verifier (notes (s, "la", "V7") == "mi sol# si re" && notes (s, "la", "bIII+") == "do mi sol#", "V7 et bIII+ en la");
+    verifier (notes (s, "do", "bVII") == "sib re fa" && notes (s, "fa#", "vii°7") == "mi# sol# si re", "bVII en do, vii°7 en fa#");
+    verifier (notes (s, "mib", "V7/ii") == "do mi sol sib", "V7/ii en mib");
+
+    // Accords construits par la regle du systeme dans un mode.
+    const auto du = [&] (const char* mode, int sons, std::vector<std::string>* refus = nullptr) {
+        const auto* m = base.mode (mode);
+        return m != nullptr ? chiffrages (s, accordsDuMode (s, m->degres, sons, refus)) : std::string ("mode absent");
+    };
+    verifier (du ("ionien", 3) == "I ii iii IV V vi vii°", "triades de la majeure");
+    verifier (du ("ionien", 4) == "IM7 ii7 iii7 IVM7 V7 vi7 viiø7", "septiemes de la majeure");
+    verifier (du ("eolien", 3) == "i ii° bIII iv v bVI bVII", "triades du mineur naturel, fondamentales en reference majeure");
+    verifier (du ("mineur-harmonique", 4) == "iM7 iiø7 bIII+M7 iv7 V7 bVIM7 vii°7", "septiemes du mineur harmonique");
+    verifier (du ("mineur-melodique", 3) == "i ii bIII+ IV V vi° vii°", "triades du mineur melodique");
+    verifier (du ("phrygien-dominant", 3) == "I bII iii° iv v° bVI+ bvii", "triades du phrygien dominant");
+    verifier (du ("fx-mineur-plus", 3) == "i ii° bIII bIII+ iv v V bVI bVII vii°", "fx-mineur-plus : v et V sur le cinquieme degre");
+    const auto septiemesFx = " " + du ("fx-mineur-plus", 4) + " ";
+    verifier (septiemesFx.find (" V7 ") != std::string::npos && septiemesFx.find (" v7 ") != std::string::npos
+                  && septiemesFx.find (" i7 ") != std::string::npos && septiemesFx.find (" iM7 ") != std::string::npos,
+              "fx-mineur-plus : V7 et v7, i7 et iM7 (" + septiemesFx + ")");
+
+    // Un mode a cinq sons : la regle rend ce qu'elle peut et dit pourquoi le reste manque.
+    std::vector<std::string> refus;
+    verifier (du ("pentatonique-majeure", 3, &refus) == "I vi" && refus.size() == 3, "pentatonique majeure : I et vi, trois degres refuses");
+    for (const auto& r : refus)
+        verifier (r.find ("degre ") == 0 && r.find ("pas d'accord") != std::string::npos, "refus explique : " + r);
+
+    for (const auto& m : base.modes)
+        for (int sons : { 3, 4 })
+            for (const auto& a : accordsDuMode (s, m.degres, sons))
+                verifier (accordDansGamme (s, m.gamme, a), "accord du mode " + m.id + " dans sa gamme : " + ecrireAccord (s, a));
+    const auto v7 = lireAccord (s, "V7");
+    verifier (v7 && ! accordDansGamme (s, base.mode ("eolien")->gamme, *v7.valeur)
+                  && accordDansGamme (s, base.mode ("fx-mineur-plus")->gamme, *v7.valeur), "V7 : hors du mineur naturel, dans fx-mineur-plus");
+}
+
+bool contient (const Base& base, const std::string& a, const std::string& b)
+{
+    for (const auto& e : base.erreurs)
+        if (e.find (a) != std::string::npos && e.find (b) != std::string::npos)
+            return true;
+    return false;
+}
+
+void refus (const std::filesystem::path& dossier)
+{
+    const auto base = chargerBase (dossier);
+    verifier (! base.valide() && base.systemes.empty() && base.modes.empty() && base.regles.empty(), "base fautive : rien n'est rendu");
+    verifier (contient (base, "systemes.json", "systemes[1].periode"), "periode hors bornes signalee");
+    verifier (contient (base, "systemes.json", "systemes[2].naturels"), "noms naturels non croissants signales");
+    verifier (contient (base, "systemes.json", "systemes[3].accords.qualites[1].marque"), "deux qualites ecrites pareil signalees");
+    verifier (contient (base, "systemes.json", "systemes[4].noms.fr"), "nombre de noms de notes faux signale");
+    verifier (contient (base, "modes.json", "familles[0].systeme"), "systeme inconnu signale");
+    verifier (contient (base, "modes.json", "familles[1].modes[0].degres") && contient (base, "modes.json", "attendu \"1 2 b3 4 5 6 b7\""),
+              "mode qui n'est pas la rotation annoncee : signale, avec l'ecriture attendue");
+    verifier (contient (base, "modes.json", "familles[1].modes[1].couleur"), "champ inconnu d'un mode signale");
+    verifier (contient (base, "modes.json", "familles[2].degres"), "famille qui ne part pas de 1 signalee");
+    verifier (contient (base, "mode \"deux\"", "\"un\" existe deja"), "nom de mode en double signale");
+    verifier (contient (base, "modes.json", "familles[3].modes[2].poids.melodie"), "poids : un nombre par degre");
+    if (base.erreurs.size() != 10)
+        for (const auto& e : base.erreurs)
+            std::cout << "  " << e << "\n";
+    verifier (base.erreurs.size() == 10, "dix erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
+}
+}
+
+void essaisTheorie (const std::filesystem::path& exemples, const std::filesystem::path& savoir)
+{
+    gammes();
+    refus (exemples / "invalide-theorie");
+
+    const auto base = chargerBase (savoir);
+    const auto* s = base.systeme ("12-tet");
+    verifier (s != nullptr, "le systeme 12-tet est dans la base");
+    if (s == nullptr)
+        return;
+    hauteurs (*s);
+    modes (base, *s);
+    accords (base, *s);
+}

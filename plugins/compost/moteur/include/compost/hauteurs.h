@@ -1,0 +1,77 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// Systeme de hauteurs de Compost (paliers/PALIER-1.md, module 1).
+// Tout s'ecrit modulo la periode du systeme : aucun "12" ni "7" dans ce code, ils viennent
+// du fichier du systeme (savoir/systemes/). Limite du format 1 : une alteration vaut un pas.
+namespace compost
+{
+// Une note ou un degre tel qu'on l'ecrit : un nom (rang dans les noms du systeme, depuis 0)
+// et un nombre d'alterations (-1 = bemol, +1 = diese).
+// Degre relatif ("b3") : par rapport a la tonique, le degre sans alteration etant celui de la
+// gamme des notes naturelles prise depuis son premier nom (en 12-tet : la gamme majeure).
+struct Degre
+{
+    int nominal = 0;
+    int alteration = 0;
+    bool operator== (const Degre&) const = default;
+};
+
+// Une qualite d'accord : ses pas au-dessus de la fondamentale, et comment elle s'ecrit.
+struct Qualite
+{
+    int sons = 0;
+    bool majuscule = true;  // casse du chiffre romain
+    std::string marque;     // "", "°", "+", "M", "ø"...
+    std::vector<int> pas;   // sons - 1 valeurs, croissantes
+};
+
+struct Systeme
+{
+    std::string id;
+    int periode = 0;         // nombre de pas par periode
+    double rapport = 2.0;    // rapport de frequence d'une periode (2 = octave)
+    int pasReference = 0;    // diapason : ce pas...
+    double hzReference = 0;  // ...sonne a cette frequence
+    std::vector<int> naturels;  // pas des notes sans alteration, croissants
+    std::vector<std::pair<std::string, std::vector<std::string>>> noms; // langue, noms ; la premiere s'affiche
+
+    // Regle de construction d'accords : un son tous les "saut" noms.
+    int saut = 0;
+    std::vector<Qualite> qualites;
+    std::vector<std::vector<std::string>> figures; // la liste a n entrees chiffre les accords de n sons, par renversement
+    std::vector<std::pair<std::string, std::string>> alias; // ecritures acceptees en lecture : "o" pour "°"
+
+    int nominaux() const { return static_cast<int> (naturels.size()); }
+    int classe (int pas) const;           // pas ramene dans [0, periode)
+    double frequence (int pas) const;
+
+    // Pas d'un nom sans alteration, au-dela de la periode si le rang depasse le nombre de noms.
+    int pasNaturel (int nominal) const;
+    int pasNote (Degre note) const;       // note absolue
+    int pasRelatif (Degre degre) const;   // degre relatif a la tonique : 0 pour "1"
+    int classeNote (Degre note) const { return classe (pasNote (note)); }
+    int classeRelative (Degre degre) const { return classe (pasRelatif (degre)); }
+
+    Degre reduire (Degre d) const;                          // nom ramene dans la periode
+    Degre relatif (int nominal, int pas) const;             // le degre relatif de ce nom qui tombe sur ce pas
+    Degre monter (Degre degre, Degre intervalle) const;     // degre relatif + intervalle relatif
+    Degre ecart (Degre haut, Degre bas) const;              // intervalle relatif de bas a haut, reduit
+    Degre note (Degre tonique, Degre degre) const;          // note absolue d'un degre relatif
+
+    std::string ecrireDegre (Degre degre) const;                 // "b3"
+    std::optional<Degre> lireDegre (std::string_view texte) const;
+    std::string nomNote (Degre note, std::string_view langue = {}) const; // "sib", ou "Bb" avec langue "en"
+    std::optional<Degre> lireNote (std::string_view texte) const;         // toutes les langues, casse libre
+
+    const std::vector<std::string>* figuresPour (int sons) const;
+};
+
+std::string alterations (int nombre);                // "bb", "", "#"
+std::string chiffreRomain (int rang, bool majuscule); // rang depuis 1
+}

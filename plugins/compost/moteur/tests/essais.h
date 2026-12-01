@@ -1,0 +1,14 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+
+// Outillage commun aux tests du moteur. Sans dependance : un echec s'affiche et compte.
+void verifier (bool condition, const std::string& quoi);
+
+// Les tests que les regles de la base peuvent nommer dans leur champ "test".
+bool testConnu (const std::string& nom);
+
+void essaisSavoir (const std::filesystem::path& exemples, const std::filesystem::path& savoir);
+void essaisTheorie (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // hauteurs, gammes, modes, accords
+void essaisOracle (const std::filesystem::path& exemples, const std::filesystem::path& savoir);  // contre music21

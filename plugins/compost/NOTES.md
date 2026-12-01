@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etape 1 sur 8 faite le 2026-12-01 (squelette du moteur) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 et 2 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres) |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -106,5 +106,31 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   resultat sur tous les systemes. Un champ inconnu est une erreur.
 - Pas fait a l'etape 1, volontairement : RapidCheck (arrive avec les premieres proprietes a tester, etape 2),
   aucune vraie regle dans la base (elles entrent avec leur module et leur test).
-- Suite : etape 2, hauteurs, gammes, modes, accords en degres, oracle music21.
+- Etape 2 (2026-12-01) : hauteurs, gammes, modes, accords en degres. Toujours sans plugin.
+  - `hauteurs` : le systeme de hauteurs est une donnee (`savoir/systemes/12-tet.json` : periode, noms des notes,
+    qualites d'accords, figures). Aucun 12 ni 7 dans le code. Limite : une alteration vaut un pas.
+  - `gammes` : masque de bits, modes par rotation, brillance (somme des pas), symetries, vecteur d'intervalles.
+    Les modes a transpositions limitees sortent du meme calcul (gamme par tons : 1 mode, octatonique : 2).
+  - Modes : 25, en quatre familles de tradition (diatonique, mineur harmonique, mineur melodique, pentatonique),
+    l'union pentatonique du Rock Corpus et `fx-mineur-plus`. Un mode = des degres ecrits (`1 2 b3...`), donc
+    hauteurs et orthographe ; le chargeur refuse un mode qui n'est pas la rotation annoncee de sa famille.
+  - `accords` : chiffrage romain lu et ecrit, renversements, accords appliques (`V7/ii`), notes orthographiees
+    pour une tonique. `accordsDuMode` construit les accords d'un mode par la regle du systeme (un son tous les deux
+    noms) : `fx-mineur-plus` donne v et V, v7 et V7, i7 et iM7 ; la pentatonique majeure ne donne que I et vi, et
+    le moteur dit pourquoi les autres degres n'ont pas d'accord.
+  - Choix d'ecriture, a relire par Fx (`savoir/FORMAT.md`, "Chiffrage") : fondamentale en reference majeure dans
+    tous les modes (bVII, bIII, comme le Rock Corpus) ; qualite entiere dans le symbole (7 = septieme mineure,
+    M7 = septieme majeure). SUPPOSE : c'est la lecture que Fx attend ; la regle est au niveau I, signee Claude.
+  - Oracle music21 10.5.2, dans les deux sens. `outils/donnees/oracle_music21.py generer` ecrit le fichier de
+    reference (84 modes, 4048 accords, notes nommees) que `ctest` relit sans Python. `verifier` compare a music21
+    le releve du moteur (`compost_moteur_releve`) : 45 modes et 4788 accords, 0 ecart. music21 ne connait ni les
+    pentatoniques, ni l'union pentatonique, ni `fx-mineur-plus` : ces quatre-la reposent sur les tests du moteur.
+  - RapidCheck (BSD-2), fige au commit 2c3c436 : dix proprietes, 300 cas chacune, graine fixe (`RC_PARAMS` dans CMake).
+  - Prevu sans etre rempli : chemin descendant et poids des degres d'un mode. Pas encore prevu : fondamentale
+    facultative, fragments (jins, tetracordes), periode autre que l'octave dans les noms de notes. A reprendre
+    quand un systeme non tertiaire entre dans la base.
+  - Piege : music21 lit les chiffres dans la gamme. `I7` y vaut do mi sol si en do majeur, et `IM7` aussi, sans
+    message. En mineur, `VII` et `bVII` changent de sens selon la qualite. L'oracle interroge donc music21 en ton
+    majeur, et prend la qualite des accords de quatre sons dans son module `harmony`.
+- Suite : etape 3, pipeline de donnees (tables Rock Corpus et Billboard). Avant : relire la licence du Rock Corpus.
 

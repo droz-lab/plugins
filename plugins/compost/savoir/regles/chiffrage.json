@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "chiffrage-fondamentale-reference-majeure",
+      "titre": "La fondamentale d'un accord s'ecrit par rapport a la gamme majeure de la tonique, quel que soit le mode : bVII, bIII, bVI",
+      "niveau": "C",
+      "source": { "ref": "de Clercq et Temperley 2011 (analyses du Rock Corpus)", "url": "https://rockcorpus.midside.com/2011_paper/declercq_temperley_2011.pdf", "licence": "convention d'ecriture, aucun texte repris" },
+      "test": "accords"
+    },
+    {
+      "id": "chiffrage-qualite-explicite",
+      "titre": "La qualite d'un accord est entiere dans son symbole : 7 = septieme mineure, M7 = septieme majeure, °7 = septieme diminuee, quel que soit le mode. Ecart voulu avec RomanText et music21, qui lisent les chiffres dans la gamme de la tonalite",
+      "niveau": "I",
+      "source": { "ref": "proposition de conception (Claude), a valider par Fx", "licence": "CC BY 4.0" },
+      "signe": "claude",
+      "test": "accords"
+    }
+  ]
+}

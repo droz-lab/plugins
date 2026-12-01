@@ -3,7 +3,7 @@
 # Dans le depot : inclus par plugins/compost/plugin.cmake, ses tests tournent avec ceux du plugin.
 cmake_minimum_required(VERSION 3.25)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  project(CompostMoteur VERSION 0.1.0 LANGUAGES CXX)
+  project(CompostMoteur VERSION 0.2.0 LANGUAGES CXX)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_CXX_EXTENSIONS OFF)
@@ -23,9 +23,22 @@ FetchContent_Declare(choc
   SOURCE_SUBDIR aucun) # pas de CMake a lancer chez choc
 FetchContent_MakeAvailable(choc)
 
+# RapidCheck (emil-e, licence BSD-2) : tests de proprietes. Sert aux tests seulement, fige a un commit.
+FetchContent_Declare(rapidcheck
+  GIT_REPOSITORY https://github.com/emil-e/rapidcheck.git
+  GIT_TAG 2c3c4365aca21ef4e612768fdc95b1ce8b39a651)
+FetchContent_MakeAvailable(rapidcheck)
+set_target_properties(rapidcheck PROPERTIES FOLDER "plugins/compost")
+
 add_library(compost_moteur STATIC
   src/savoir.cpp
+  src/hauteurs.cpp
+  src/gammes.cpp
+  src/accords.cpp
   include/compost/savoir.h
+  include/compost/hauteurs.h
+  include/compost/gammes.h
+  include/compost/accords.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -38,9 +51,28 @@ else()
 endif()
 set_target_properties(compost_moteur PROPERTIES FOLDER "plugins/compost")
 
-add_executable(compost_moteur_tests tests/savoir_tests.cpp)
+# Tests : chargement de la base, theorie, oracle music21 (fichier de reference garde dans le depot).
+add_executable(compost_moteur_tests
+  tests/main.cpp
+  tests/savoir_tests.cpp
+  tests/theorie_tests.cpp
+  tests/oracle_tests.cpp
+  tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
-set_target_properties(compost_moteur_tests PROPERTIES FOLDER "plugins/compost")
+target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
 # Le test recoit ses dossiers en arguments : les exemples, puis la vraie base.
 add_test(NAME compost_moteur
   COMMAND compost_moteur_tests "${CMAKE_CURRENT_SOURCE_DIR}/tests/donnees" "${CMAKE_CURRENT_SOURCE_DIR}/../savoir")
+
+# Tests de proprietes. Graine fixe : le meme passage redonne les memes cas.
+add_executable(compost_moteur_proprietes tests/proprietes.cpp)
+target_link_libraries(compost_moteur_proprietes PRIVATE compost::moteur rapidcheck)
+add_test(NAME compost_moteur_proprietes
+  COMMAND compost_moteur_proprietes "${CMAKE_CURRENT_SOURCE_DIR}/../savoir")
+set_tests_properties(compost_moteur_proprietes PROPERTIES ENVIRONMENT "RC_PARAMS=seed=20261201 max_success=300")
+
+# Releve pour l'oracle music21 (outils/donnees/oracle_music21.py verifier). Pas un test.
+add_executable(compost_moteur_releve tests/releve.cpp)
+target_link_libraries(compost_moteur_releve PRIVATE compost::moteur)
+
+set_target_properties(compost_moteur_tests compost_moteur_proprietes compost_moteur_releve PROPERTIES FOLDER "plugins/compost")

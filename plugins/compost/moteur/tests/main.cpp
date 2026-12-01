@@ -1,0 +1,44 @@
+// Tests du moteur de Compost. Usage : compost_moteur_tests <dossier des exemples> <dossier savoir>
+#include "essais.h"
+
+#include "compost/version.h"
+
+#include <iostream>
+
+namespace
+{
+int echecs = 0;
+}
+
+void verifier (bool condition, const std::string& quoi)
+{
+    if (! condition)
+    {
+        ++echecs;
+        std::cout << "ECHEC : " << quoi << "\n";
+    }
+}
+
+bool testConnu (const std::string& nom)
+{
+    for (const char* connu : { "hauteurs", "gammes", "modes", "accords" })
+        if (nom == connu)
+            return true;
+    return false;
+}
+
+int main (int argc, char** argv)
+{
+    if (argc < 3)
+    {
+        std::cout << "usage : compost_moteur_tests <dossier des exemples> <dossier savoir>\n";
+        return 2;
+    }
+    essaisSavoir (argv[1], argv[2]);
+    essaisTheorie (argv[1], argv[2]);
+    essaisOracle (argv[1], argv[2]);
+
+    std::cout << "moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << " : "
+              << (echecs == 0 ? "tout passe" : std::to_string (echecs) + " echec(s)") << "\n";
+    return echecs == 0 ? 0 : 1;
+}

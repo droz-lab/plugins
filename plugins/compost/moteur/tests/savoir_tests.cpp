@@ -1,22 +1,13 @@
 // Tests du chargement de la base de connaissances. Sans dependance : un echec s'affiche et compte.
+#include "essais.h"
+
 #include "compost/savoir.h"
-#include "compost/version.h"
 
 #include <iostream>
 #include <string>
 
 namespace
 {
-int echecs = 0;
-
-void verifier (bool condition, const std::string& quoi)
-{
-    if (! condition)
-    {
-        ++echecs;
-        std::cout << "ECHEC : " << quoi << "\n";
-    }
-}
 
 bool contient (const compost::Base& base, const std::string& a, const std::string& b)
 {
@@ -92,24 +83,19 @@ void baseReelle (const std::filesystem::path& dossier)
     for (const auto& e : base.erreurs)
         std::cout << "  " << e << "\n";
     verifier (base.valide(), "la base savoir/ est valide");
-    std::cout << "base savoir/ : " << base.regles.size() << " regle(s)\n";
+    std::cout << "base savoir/ : " << base.systemes.size() << " systeme(s), " << base.modes.size() << " mode(s), "
+              << base.regles.size() << " regle(s) et notice(s)\n";
+
+    // Chaque regle et chaque notice nomme un test qui existe ici.
+    for (const auto& r : base.regles)
+        verifier (testConnu (r.test), "la regle \"" + r.id + "\" nomme un test connu (\"" + r.test + "\")");
 }
 }
 
-int main (int argc, char** argv)
+void essaisSavoir (const std::filesystem::path& exemples, const std::filesystem::path& savoir)
 {
-    if (argc < 3)
-    {
-        std::cout << "usage : compost_moteur_tests <dossier des exemples> <dossier savoir>\n";
-        return 2;
-    }
-    const std::filesystem::path exemples (argv[1]);
     baseValide (exemples / "valide");
     baseInvalide (exemples / "invalide");
     verifier (! compost::chargerBase (exemples / "nulle-part").valide(), "dossier absent : erreur, pas de plantage");
-    baseReelle (argv[2]);
-
-    std::cout << "moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << " : "
-              << (echecs == 0 ? "tout passe" : std::to_string (echecs) + " echec(s)") << "\n";
-    return echecs == 0 ? 0 : 1;
+    baseReelle (savoir);
 }
