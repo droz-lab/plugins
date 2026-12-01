@@ -68,6 +68,43 @@ struct Mode
     std::vector<double> poidsHarmonie;
 };
 
+// Une etiquette de fonction : les noms de degres qu'elle admet, et ceux qui la declenchent.
+// Seul le nom du degre compte, pas son alteration ("b7" et "7" sont le meme nom).
+struct Etiquette
+{
+    std::string id;                 // "T", "S", "D"
+    std::string nom;                // "tonique"
+    std::vector<int> degres;        // noms de degres (rangs depuis 0), tries, sans double
+    std::vector<int> declencheurs;  // une partie des precedents
+};
+
+// Une exception : un accord fait exactement de ces noms de degres porte cette etiquette.
+struct Exception
+{
+    std::vector<int> degres;
+    std::string etiquette;
+};
+
+// Une theorie des fonctions (paliers/PALIER-1.md, module 4) : des etiquettes par contenu en degres.
+// Sa notice (source, niveau, test) est rangee avec les regles, sous son identifiant.
+struct Fonction
+{
+    std::string id;
+    std::string systeme;
+    std::vector<Etiquette> etiquettes;
+    std::vector<Exception> exceptions;
+};
+
+// Un profil de style : les tables ou il tire ses probabilites et la theorie des fonctions qui
+// l'etiquette. Les deux sont facultatives : un profil dit lui-meme ce qui est mesure.
+struct Profil
+{
+    std::string id;
+    std::string systeme;
+    std::vector<std::string> tables; // identifiants ; leurs comptes s'additionnent
+    std::string fonction;            // identifiant, ou vide
+};
+
 struct Base
 {
     // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme, une famille de
@@ -76,6 +113,8 @@ struct Base
     std::vector<Systeme> systemes;
     std::vector<Mode> modes;
     std::vector<Table> tables;
+    std::vector<Fonction> fonctions;
+    std::vector<Profil> profils;
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
     bool valide() const { return erreurs.empty(); }
@@ -83,7 +122,14 @@ struct Base
     const Systeme* systeme (const std::string& id) const;
     const Mode* mode (const std::string& idOuAlias) const;
     const Table* table (const std::string& id) const;
+    const Fonction* fonction (const std::string& id) const;
+    const Profil* profil (const std::string& id) const;
 };
+
+// Les etiquettes de fonction d'un accord (ses sons, tels que degresAccord les rend). Regle : la
+// fonction qui admet tous les noms de degres de l'accord ; a plusieurs, celle qui a le plus de
+// declencheurs dans l'accord ; encore a egalite, toutes. Aucune : liste vide. Une exception passe avant.
+std::vector<std::string> etiquettesDe (const Fonction&, const std::vector<Degre>& sons);
 
 // Lit <dossier>/base.json puis les fichiers qu'il liste, dans l'ordre ecrit.
 // Ne lance jamais d'exception. Avec la moindre erreur, la base rendue est vide.

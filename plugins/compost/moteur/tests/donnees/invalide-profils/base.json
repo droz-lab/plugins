@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "systemes": ["systemes/12-tet.json"],
+  "regles": ["regles.json"],
+  "fonctions": ["fonctions.json"],
+  "profils": ["profils.json"]
+}

@@ -1079,6 +1079,142 @@ void lireTable (const Vue& o, const std::string& ou, const Lecteur& l, Base& bas
     if (base.erreurs.size() == erreursAvant)
         base.tables.push_back (std::move (table));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Fonctions et profils de style (FORMAT.md, "Fonctions" et "Profils").
+
+// Lit "1 3 5" comme des noms de degres : rangs depuis 0, tries, sans double. L'alteration est refusee.
+bool lireNoms (const Systeme& s, const Vue& objet, const std::string& ou, const char* nom, const Lecteur& l,
+               std::vector<int>& noms)
+{
+    std::vector<Degre> degres;
+    if (! lireDegres (s, objet, ou, nom, true, l, degres))
+        return false;
+    for (const auto& d : degres)
+    {
+        if (d.alteration != 0 || d.nominal < 0 || d.nominal >= s.nominaux())
+        {
+            l.erreur (ou + nom, "\"" + s.ecrireDegre (d) + "\" : attendu un nom de degre sans alteration, de 1 a "
+                                    + std::to_string (s.nominaux()));
+            return false;
+        }
+        noms.push_back (d.nominal);
+    }
+    std::sort (noms.begin(), noms.end());
+    if (std::adjacent_find (noms.begin(), noms.end()) != noms.end())
+    {
+        l.erreur (ou + nom, "un degre est ecrit deux fois");
+        return false;
+    }
+    return true;
+}
+
+void lireFonction (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "systeme", "etiquettes", "exceptions" }))
+        return;
+    const std::string p = ou + ".";
+    Fonction f;
+    f.id = base.regles.back().id;
+    f.systeme = l.texte (o, p, "systeme", true);
+    const auto* s = base.systeme (f.systeme);
+    if (s == nullptr)
+    {
+        if (! f.systeme.empty())
+            l.erreur (p + "systeme", "\"" + f.systeme + "\" : systeme inconnu (il doit etre lu avant, dans \"systemes\")");
+        return;
+    }
+    if (! o.hasObjectMember ("etiquettes") || ! o["etiquettes"].isArray() || o["etiquettes"].size() == 0)
+    {
+        l.erreur (p + "etiquettes", "manquant, ou pas une liste");
+        return;
+    }
+    std::set<std::string> ids;
+    for (uint32_t i = 0; i < o["etiquettes"].size(); ++i)
+    {
+        const auto v = o["etiquettes"][i];
+        const std::string pe = p + "etiquettes[" + std::to_string (i) + "]";
+        if (! v.isObject())
+        {
+            l.erreur (pe, "doit etre un objet");
+            continue;
+        }
+        l.champsConnus (v, pe + ".", { "id", "nom", "degres", "declencheurs" });
+        Etiquette e;
+        e.id = l.texte (v, pe + ".", "id", true);
+        e.nom = l.texte (v, pe + ".", "nom", true);
+        if (! e.id.empty() && ! ids.insert (e.id).second)
+            l.erreur (pe + ".id", "\"" + e.id + "\" existe deja dans cette fonction");
+        if (! lireNoms (*s, v, pe + ".", "degres", l, e.degres) || ! lireNoms (*s, v, pe + ".", "declencheurs", l, e.declencheurs))
+            continue;
+        if (e.degres.empty())
+            l.erreur (pe + ".degres", "vide");
+        if (! std::includes (e.degres.begin(), e.degres.end(), e.declencheurs.begin(), e.declencheurs.end()))
+            l.erreur (pe + ".declencheurs", "un declencheur n'est pas dans les degres de l'etiquette");
+        f.etiquettes.push_back (std::move (e));
+    }
+    if (o.hasObjectMember ("exceptions"))
+    {
+        const auto x = o["exceptions"];
+        if (! x.isArray())
+            l.erreur (p + "exceptions", "doit etre une liste");
+        else
+            for (uint32_t i = 0; i < x.size(); ++i)
+            {
+                const std::string px = p + "exceptions[" + std::to_string (i) + "]";
+                if (! x[i].isObject())
+                {
+                    l.erreur (px, "doit etre un objet");
+                    continue;
+                }
+                l.champsConnus (x[i], px + ".", { "degres", "etiquette" });
+                Exception e;
+                e.etiquette = l.texte (x[i], px + ".", "etiquette", true);
+                if (lireNoms (*s, x[i], px + ".", "degres", l, e.degres) && e.degres.empty())
+                    l.erreur (px + ".degres", "vide");
+                f.exceptions.push_back (std::move (e));
+            }
+    }
+    if (base.erreurs.size() == erreursAvant)
+        base.fonctions.push_back (std::move (f));
+}
+
+void lireProfil (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "systeme", "tables", "fonction" }))
+        return;
+    const std::string p = ou + ".";
+    Profil profil;
+    profil.id = base.regles.back().id;
+    profil.systeme = l.texte (o, p, "systeme", true);
+    if (! profil.systeme.empty() && base.systeme (profil.systeme) == nullptr)
+        l.erreur (p + "systeme", "\"" + profil.systeme + "\" : systeme inconnu (il doit etre lu avant, dans \"systemes\")");
+    l.textes (o, p, "tables", true, profil.tables);
+    std::set<std::string> vues;
+    for (const auto& id : profil.tables)
+    {
+        const auto* t = base.table (id);
+        if (t == nullptr)
+            l.erreur (p + "tables", "\"" + id + "\" : table inconnue (elle doit etre lue avant, dans \"tables\")");
+        else if (t->systeme != profil.systeme)
+            l.erreur (p + "tables", "\"" + id + "\" : la table n'est pas dans le systeme du profil");
+        if (! vues.insert (id).second)
+            l.erreur (p + "tables", "\"" + id + "\" est citee deux fois : ses comptes seraient doubles");
+    }
+    profil.fonction = l.texte (o, p, "fonction", false);
+    if (! profil.fonction.empty())
+    {
+        const auto* f = base.fonction (profil.fonction);
+        if (f == nullptr)
+            l.erreur (p + "fonction", "\"" + profil.fonction + "\" : fonction inconnue (elle doit etre lue avant, dans \"fonctions\")");
+        else if (f->systeme != profil.systeme)
+            l.erreur (p + "fonction", "\"" + profil.fonction + "\" : la fonction n'est pas dans le systeme du profil");
+    }
+    if (base.erreurs.size() == erreursAvant)
+        base.profils.push_back (std::move (profil));
+}
 }
 
 const Regle* Base::trouver (const std::string& id) const
@@ -1116,6 +1252,55 @@ const Table* Base::table (const std::string& id) const
         if (t.id == id)
             return &t;
     return nullptr;
+}
+
+const Fonction* Base::fonction (const std::string& id) const
+{
+    for (const auto& f : fonctions)
+        if (f.id == id)
+            return &f;
+    return nullptr;
+}
+
+const Profil* Base::profil (const std::string& id) const
+{
+    for (const auto& p : profils)
+        if (p.id == id)
+            return &p;
+    return nullptr;
+}
+
+std::vector<std::string> etiquettesDe (const Fonction& f, const std::vector<Degre>& sons)
+{
+    std::vector<int> noms;
+    for (const auto& d : sons)
+        noms.push_back (d.nominal);
+    std::sort (noms.begin(), noms.end());
+    noms.erase (std::unique (noms.begin(), noms.end()), noms.end());
+    if (noms.empty())
+        return {};
+    for (const auto& x : f.exceptions)
+        if (x.degres == noms)
+            return { x.etiquette };
+
+    std::vector<std::string> gagnantes;
+    int meilleur = -1;
+    for (const auto& e : f.etiquettes)
+    {
+        if (! std::includes (e.degres.begin(), e.degres.end(), noms.begin(), noms.end()))
+            continue;
+        int declencheurs = 0;
+        for (int n : noms)
+            declencheurs += std::binary_search (e.declencheurs.begin(), e.declencheurs.end(), n) ? 1 : 0;
+        if (declencheurs > meilleur)
+        {
+            meilleur = declencheurs;
+            gagnantes.clear();
+        }
+        if (declencheurs == meilleur)
+            gagnantes.push_back (e.id);
+    }
+    return gagnantes;
 }
 
 const char* lettre (Niveau niveau)
@@ -1192,7 +1377,7 @@ void charger (const std::filesystem::path& dossier, Base& base)
 
     if (! ouvrir (dossier / "base.json", manifeste, racine))
         return;
-    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables" });
+    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils" });
     if (! manifeste.format (racine))
         return;
 
@@ -1201,6 +1386,8 @@ void charger (const std::filesystem::path& dossier, Base& base)
     lireSection (dossier, racine, manifeste, base, "modes", "familles", false, lireFamille);
     lireSection (dossier, racine, manifeste, base, "regles", "regles", true, lireUneRegle);
     lireSection (dossier, racine, manifeste, base, "tables", "tables", false, lireTable); // une table nomme son systeme
+    lireSection (dossier, racine, manifeste, base, "fonctions", "fonctions", false, lireFonction);
+    lireSection (dossier, racine, manifeste, base, "profils", "profils", false, lireProfil); // nomme tables et fonction
 
     std::set<std::string> vus;
     for (const auto& r : base.regles)
@@ -1237,6 +1424,8 @@ Base chargerBase (const std::filesystem::path& dossier)
         base.systemes.clear();
         base.modes.clear();
         base.tables.clear();
+        base.fonctions.clear();
+        base.profils.clear();
     }
     return base;
 }

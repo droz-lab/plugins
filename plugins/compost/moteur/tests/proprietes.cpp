@@ -3,11 +3,15 @@
 // le meme passage redonne les memes cas.
 // Usage : compost_moteur_proprietes <dossier savoir>
 #include "compost/accords.h"
+#include "compost/hasard.h"
+#include "compost/modele.h"
+#include "compost/progression.h"
 #include "compost/savoir.h"
 
 #include <rapidcheck.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -371,6 +375,114 @@ int main (int argc, char** argv)
         RC_ASSERT (c.total (1) - c.total (2) == c.passages);
         for (int n = 2; n < c.longueur(); ++n)
             RC_ASSERT (c.total (n) - c.total (n + 1) <= c.total (n - 1) - c.total (n));
+    });
+
+    ok &= rc::check ("hasard : un tirage ne depend que de sa cle, pas de l'ordre des appels", [] {
+        std::vector<Cle> cles (static_cast<size_t> (*rc::gen::inRange (2, 12)));
+        for (auto& k : cles)
+        {
+            k.graine = *rc::gen::arbitrary<std::uint64_t>();
+            k.role = *rc::gen::arbitrary<std::uint16_t>();
+            k.section = *rc::gen::arbitrary<std::uint32_t>();
+            k.mesure = *rc::gen::arbitrary<std::uint32_t>();
+            k.pas = *rc::gen::arbitrary<std::uint32_t>();
+        }
+        std::vector<std::uint64_t> aller, retour;
+        for (const auto& k : cles)
+            aller.push_back (tirer (k).entier());
+        for (auto it = cles.rbegin(); it != cles.rend(); ++it)
+            retour.push_back (tirer (*it).entier());
+        std::reverse (retour.begin(), retour.end());
+        RC_ASSERT (aller == retour);
+        for (const auto& k : cles)
+            RC_ASSERT (tirer (k).unite() >= 0.0 && tirer (k).unite() < 1.0);
+    });
+
+    ok &= rc::check ("modele : sur un comptage fabrique, la somme fait 1 et la formule du repli est suivie", [&] {
+        const auto f = comptageFabrique();
+        // Les symboles fabriques deviennent des accords : les premieres triades majeures du systeme.
+        auto c = f.comptage;
+        c.enAccords = true;
+        for (size_t k = 0; k < c.ecrits.size(); ++k)
+            c.accords.push_back ({ { static_cast<int> (k), 0 }, 0, 0, {} });
+        const auto m = Modele::depuis (s, { &c });
+        std::vector<int> symboles;
+        for (const auto& a : c.accords)
+            symboles.push_back (m.symbole (s, a));
+        const auto contexteLong = *rc::gen::container<std::vector<int>> (rc::gen::inRange (0, static_cast<int> (symboles.size())));
+        std::vector<int> contexte;
+        for (int k : contexteLong)
+            contexte.push_back (symboles[static_cast<size_t> (k)]);
+        std::vector<double> p;
+        m.distribution (contexte, p);
+        double somme = 0.0;
+        for (double v : p)
+            somme += v;
+        RC_ASSERT (std::abs (somme - 1.0) < 1e-12);
+
+        // Recalcul naif, du contexte le plus court au plus long.
+        const int ordre = std::min ({ m.ordre(), static_cast<int> (contexteLong.size()), c.longueur() - 1 });
+        for (size_t e = 0; e < symboles.size(); ++e)
+        {
+            double attendu = 1.0 / static_cast<double> (m.taille());
+            for (int k = 0; k <= ordre; ++k)
+            {
+                std::vector<int> suite (contexteLong.end() - k, contexteLong.end());
+                std::int64_t n = 0;
+                int t = 0;
+                for (int x = 0; x < static_cast<int> (symboles.size()); ++x)
+                {
+                    auto avec = suite;
+                    avec.push_back (x);
+                    const auto compte = decompte (f, avec);
+                    n += compte;
+                    t += compte > 0 ? 1 : 0;
+                }
+                if (n == 0)
+                    continue;
+                suite.push_back (static_cast<int> (e));
+                attendu = (static_cast<double> (decompte (f, suite)) + t * attendu) / static_cast<double> (n + t);
+            }
+            RC_ASSERT (std::abs (p[static_cast<size_t> (symboles[e])] - attendu) < 1e-12);
+        }
+    });
+
+    ok &= rc::check ("progression : contraintes dures tenues, meme demande = meme resultat, pour tout mode et toute graine", [&] {
+        const auto& mode = base.modes[*rc::gen::inRange<size_t> (0, base.modes.size())];
+        Demande d;
+        d.profil = *rc::gen::element<std::string> ("rock-pop-folk", "classique-savante", "electro");
+        d.mode = mode.id;
+        d.sons = *rc::gen::inRange (3, 5);
+        d.surprise = *rc::gen::element (0.0, 0.1, 0.5, 0.9, 1.0);
+        d.graine = *rc::gen::arbitrary<std::uint64_t>();
+        d.section = *rc::gen::inRange<std::uint32_t> (0, 8);
+        d.boucle = *rc::gen::arbitrary<bool>();
+        d.departTonique = *rc::gen::arbitrary<bool>();
+        d.cases.assign (static_cast<size_t> (*rc::gen::inRange (1, 7)), "?");
+        const auto r = progression (base, d);
+        const auto encore = progression (base, d);
+        RC_ASSERT (r.erreur == encore.erreur && r.pas.size() == encore.pas.size());
+        if (! r)
+        {
+            RC_ASSERT (r.pas.empty()); // mode trop pauvre pour la demande : un message, rien d'autre
+            return;
+        }
+        RC_ASSERT (r.pas.size() == d.cases.size());
+        double total = 0.0;
+        for (size_t i = 0; i < r.pas.size(); ++i)
+        {
+            const auto& pas = r.pas[i];
+            RC_ASSERT (pas.accord == encore.pas[i].accord && pas.information == encore.pas[i].information);
+            RC_ASSERT (accordDansGamme (s, mode.gamme, pas.accord));
+            RC_ASSERT (std::isfinite (pas.information) && pas.information >= 0.0 && pas.entropie >= 0.0 && ! pas.tenu);
+            if (i + 1 < r.pas.size() || (d.boucle && r.pas.size() > 1))
+                RC_ASSERT (pas.accord != r.pas[(i + 1) % r.pas.size()].accord);
+            total += pas.information;
+        }
+        RC_ASSERT (std::abs (total - r.information) < 1e-9);
+        // Une autre section, une autre graine : la demande reste valable.
+        d.section += 1;
+        RC_ASSERT (static_cast<bool> (progression (base, d)));
     });
 
     std::cout << (ok ? "proprietes : tout passe\n" : "proprietes : ECHEC\n");

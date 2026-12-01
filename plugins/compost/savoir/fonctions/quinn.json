@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "fonctions": [
+    {
+      "id": "fonction-quinn",
+      "titre": "Fonctions par contenu en degres, d'apres Ian Quinn : un accord porte la fonction qui admet tous ses degres ; a plusieurs, celle qui a le plus de declencheurs dans l'accord. Les alterations ne comptent pas. Un accord fait des degres 6, 1 et 3 est une tonique destabilisee (Tx). La source donne cette regle pour la musique classique de pratique commune, et dit que la fonction depend du style",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory 1e (ed. Wharton et Shaffer), Harmonic functions, d'apres Ian Quinn ; lu le 2026-12-01",
+        "url": "https://human.libretexts.org/Bookshelves/Music/Open_Music_Theory_1e/03:_Harmony/3.02:_Harmonic_Functions",
+        "licence": "CC BY-SA ; regle reprise, aucun texte repris"
+      },
+      "test": "fonctions",
+      "systeme": "12-tet",
+      "etiquettes": [
+        {
+          "id": "T",
+          "nom": "tonique",
+          "degres": "1 3 5 6 7",
+          "declencheurs": "1 3"
+        },
+        {
+          "id": "S",
+          "nom": "sous-dominante",
+          "degres": "1 2 3 4 6",
+          "declencheurs": "4 6"
+        },
+        {
+          "id": "D",
+          "nom": "dominante",
+          "degres": "2 4 5 6 7",
+          "declencheurs": "5 7"
+        }
+      ],
+      "exceptions": [
+        {
+          "degres": "1 3 6",
+          "etiquette": "Tx"
+        }
+      ]
+    }
+  ]
+}

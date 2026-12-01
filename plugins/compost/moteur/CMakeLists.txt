@@ -3,7 +3,7 @@
 # Dans le depot : inclus par plugins/compost/plugin.cmake, ses tests tournent avec ceux du plugin.
 cmake_minimum_required(VERSION 3.25)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  project(CompostMoteur VERSION 0.3.0 LANGUAGES CXX)
+  project(CompostMoteur VERSION 0.4.0 LANGUAGES CXX)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_CXX_EXTENSIONS OFF)
@@ -36,31 +36,46 @@ add_library(compost_moteur STATIC
   src/gammes.cpp
   src/accords.cpp
   src/tables.cpp
+  src/hasard.cpp
+  src/calcul.cpp
+  src/modele.cpp
+  src/progression.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
   include/compost/accords.h
   include/compost/tables.h
+  include/compost/hasard.h
+  include/compost/calcul.h
+  include/compost/modele.h
+  include/compost/progression.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
 target_include_directories(compost_moteur SYSTEM PRIVATE "${choc_SOURCE_DIR}")
 target_compile_features(compost_moteur PUBLIC cxx_std_20)
+# Calcul reproductible (include/compost/calcul.h) : pas de fusion multiplication-addition, qui change
+# le dernier chiffre d'une machine a l'autre.
 if(MSVC)
   target_compile_options(compost_moteur PRIVATE /W4)
+  target_compile_options(compost_moteur PRIVATE /fp:precise)
 else()
   target_compile_options(compost_moteur PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+  target_compile_options(compost_moteur PRIVATE -ffp-contract=off)
 endif()
 set_target_properties(compost_moteur PROPERTIES FOLDER "plugins/compost")
 
 # Tests : chargement de la base, theorie, oracle music21 (fichier de reference garde dans le depot),
-# tables de comptage (dont les tableaux publies par de Clercq et Temperley 2011).
+# tables de comptage (dont les tableaux publies par de Clercq et Temperley 2011), hasard a compteur
+# (vecteurs de reference publies), modele de style, fonctions, profils et progressions.
 add_executable(compost_moteur_tests
   tests/main.cpp
   tests/savoir_tests.cpp
   tests/theorie_tests.cpp
   tests/oracle_tests.cpp
   tests/tables_tests.cpp
+  tests/hasard_tests.cpp
+  tests/progression_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")

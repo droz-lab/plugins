@@ -1,7 +1,27 @@
 {
   "format": 1,
-  "systemes": ["systemes/12-tet.json"],
-  "modes": ["modes/tradition.json", "modes/corpus.json", "modes/fx.json"],
-  "regles": ["regles/gammes.json", "regles/chiffrage.json", "regles/tables.json"],
-  "tables": ["tables/rock-corpus.json", "tables/billboard.json"]
+  "systemes": [
+    "systemes/12-tet.json"
+  ],
+  "modes": [
+    "modes/tradition.json",
+    "modes/corpus.json",
+    "modes/fx.json"
+  ],
+  "regles": [
+    "regles/gammes.json",
+    "regles/chiffrage.json",
+    "regles/tables.json",
+    "regles/progressions.json"
+  ],
+  "tables": [
+    "tables/rock-corpus.json",
+    "tables/billboard.json"
+  ],
+  "fonctions": [
+    "fonctions/quinn.json"
+  ],
+  "profils": [
+    "profils/familles.json"
+  ]
 }

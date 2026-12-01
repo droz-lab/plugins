@@ -11,16 +11,18 @@ Tout est du JSON en UTF-8. Un champ inconnu est une erreur : une faute de frappe
   "systemes": ["systemes/12-tet.json"],
   "modes": ["modes/tradition.json"],
   "regles": ["regles/gammes.json"],
-  "tables": ["tables/rock-corpus.json"]
+  "tables": ["tables/rock-corpus.json"],
+  "fonctions": ["fonctions/quinn.json"],
+  "profils": ["profils/familles.json"]
 }
 ```
 
 - `format` : 1. Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.
-- `systemes`, `modes`, `tables` (facultatifs), `regles` : des listes de fichiers, chemins relatifs a ce dossier.
-  L'ordre ecrit ici est l'ordre de lecture : il ne depend pas du systeme de fichiers, donc la meme base donne le
-  meme resultat partout. Les systemes sont lus d'abord, puis les modes (qui nomment leur systeme), puis les regles,
-  puis les tables (qui nomment aussi leur systeme).
-- Un systeme, une famille de modes et une table portent les memes champs qu'une regle (`id`, `titre`, `niveau`,
+- `systemes`, `modes`, `tables`, `fonctions`, `profils` (facultatifs), `regles` : des listes de fichiers, chemins
+  relatifs a ce dossier. L'ordre ecrit ici est l'ordre de lecture : il ne depend pas du systeme de fichiers, donc la
+  meme base donne le meme resultat partout. Les systemes sont lus d'abord, puis les modes (qui nomment leur systeme),
+  les regles, les tables, les fonctions, et enfin les profils (qui nomment leurs tables et leur fonction).
+- Un systeme, une famille de modes, une table, une fonction et un profil portent les memes champs qu'une regle (`id`, `titre`, `niveau`,
   `source`, `signe`, `test`) : leur notice. Elle est rangee avec les regles, sous leur identifiant.
 
 ## Un fichier de regles
@@ -189,6 +191,63 @@ total des suites de un moins celui des suites de deux.
 Les tableaux publies par de Clercq et Temperley 2011 (fondamentales, transitions, triplets) sont retrouves a
 chaque passage des tests, a partir de leurs analyses d'origine : `../moteur/tests/tables_tests.cpp`.
 
+## Un fichier de fonctions
+
+Racine : `{ "format": 1, "fonctions": [ ... ] }`. Une fonction = une theorie qui etiquette un accord d'apres les
+degres qu'il contient. Exemple complet : `fonctions/quinn.json`. En plus de la notice :
+
+```json
+{
+  "systeme": "12-tet",
+  "etiquettes": [ { "id": "T", "nom": "tonique", "degres": "1 3 5 6 7", "declencheurs": "1 3" } ],
+  "exceptions": [ { "degres": "1 3 6", "etiquette": "Tx" } ]
+}
+```
+
+- `degres` : les noms de degres que l'etiquette admet, sans alteration. Seul le nom compte : `b7` et `7` sont le 7.
+- `declencheurs` : ceux de ces degres qui departagent. Ils font partie de `degres`.
+- Regle de lecture : un accord porte l'etiquette qui admet tous ses degres ; a plusieurs, celle qui a le plus de
+  declencheurs dans l'accord ; encore a egalite, toutes. Aucune ne l'admet : pas d'etiquette (`iii7` chez Quinn).
+- `exceptions` (facultatif) : un accord fait exactement de ces degres porte cette etiquette, avant toute autre regle.
+- Une fonction etiquette, elle n'interdit rien. La source de `fonction-quinn` donne le cycle T, S, D, T comme une
+  tendance du style classique, pas comme une regle : aucun enchainement n'est filtre.
+
+## Un fichier de profils de style
+
+Racine : `{ "format": 1, "profils": [ ... ] }`. Exemple complet : `profils/familles.json`. En plus de la notice :
+
+| Champ | Contenu |
+|---|---|
+| `systeme` | le systeme de hauteurs du profil |
+| `tables` | les tables ou le profil tire ses probabilites. Leurs comptes s'additionnent : chaque accord annote pese autant, quel que soit le corpus. Liste vide : rien n'est mesure, le tirage se fait a egalite et le rapport le dit |
+| `fonction` | facultatif : la fonction qui etiquette les accords. Absente : pas d'etiquettes |
+
+La notice dit ce qui est mesure et ce qui ne l'est pas : niveau `P` pour un profil qui repose sur des tables, `C`
+pour une convention sourcee, `I` signe pour le reste. Le titre le dit en clair.
+
+## Progressions, probabilites et Surprise
+
+Rien de ceci n'est dans un fichier : c'est ce que le moteur calcule a partir des tables d'un profil
+(`../moteur/include/compost/modele.h` et `progression.h`). Les regles sont dans `regles/progressions.json`.
+
+- Vocabulaire : une demande en triades lit le comptage `triades` de chaque table, une demande a quatre sons le
+  comptage `accords`. Un symbole = la classe de la fondamentale reelle et la qualite ; renversement et orthographe
+  ne comptent pas. Dans un vocabulaire de triades, `V7` compte comme `V`, comme dans les tables.
+- Probabilite (`modele-repli`) : du contexte le plus court au plus long (deux accords au plus),
+  `p_k(e) = (compte(e) + t x p_(k-1)(e)) / (n + t)`, avec n le nombre de fois ou le contexte est prolonge et t le
+  nombre d'accords differents qui le prolongent. Sous l'ordre zero : tous les symboles a egalite. Un contexte jamais
+  prolonge s'en remet au plus court ; le rapport le signale (`repli`).
+- Contenu d'information (`information-contenu`) : `-log2` de la probabilite, en bits, parmi les accords permis a
+  cet endroit. Entropie : l'incertitude avant le choix.
+- Contraintes dures (`progression-contraintes`), avant tout tirage : accords du mode ou emprunts declares, deux
+  accords voisins differents, cases imposees. Par defaut la premiere case libre est sur le premier degre et la
+  progression se rejoue en boucle (le contexte du premier accord est la fin de la boucle).
+- Surprise (`surprise-inclinaison`) : chaque progression permise pese `P^b`, `b = (1 - s) / s`. A 0, la plus
+  probable ; a 0,5, le style tel qu'il est mesure ; a 1, toutes a egalite.
+- Hasard (`hasard-compteur`, `hasard-cle`) : un tirage par accord nouveau, cle = (graine, role 0, section, rang de
+  la case, pas 0, usage 1). Meme base, meme demande : memes accords, sur toutes les machines
+  (`calcul-reproductible`).
+
 ## Chiffrage des accords
 
 Un accord s'ecrit en degres, jamais en noms de notes. Decision de Fx (2026-12-01) : le chiffrage classique, lu dans
@@ -239,5 +298,4 @@ regles/voix.json : champ "regles[2].niveau" : "X" : attendu P, C ou I
 2. Ajouter le fichier a `base.json` s'il est nouveau.
 3. Ecrire le test nomme dans `test`.
 
-Les profils de style auront leur propre section ici quand leur etape arrive (paliers/PALIER-1.md, etape 4).
 Les exemples de `../moteur/tests/donnees/` ne sont pas de vraies regles.

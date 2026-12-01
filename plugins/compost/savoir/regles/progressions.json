@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "hasard-compteur",
+      "titre": "Un tirage est une fonction pure de sa cle, sans etat : Philox4x32-10. La meme cle rend le meme tirage partout, quel que soit l'ordre des appels",
+      "niveau": "P",
+      "source": {
+        "ref": "Salmon, Moraes, Dror et Shaw 2011, Parallel random numbers: as easy as 1, 2, 3 (SC'11) ; vecteurs de reference de la bibliotheque Random123",
+        "licence": "article publie ; Random123 : BSD 3 clauses (moteur/NOTICE.md)",
+        "url": "https://www.thesalmons.org/john/random123/papers/random123sc11.pdf"
+      },
+      "test": "hasard"
+    },
+    {
+      "id": "hasard-cle",
+      "titre": "La cle d'un tirage : (graine, role, section, mesure, pas, usage). Compteur = (role x 65536 + usage, section, mesure, pas), cle de Philox = la graine. Les numeros de role et d'usage sont stables a vie",
+      "niveau": "I",
+      "source": {
+        "ref": "plan d'architecture de Compost, valide par Fx le 2026-12-01 ; rangement des champs : proposition de conception (Claude)",
+        "licence": "a nous"
+      },
+      "test": "hasard",
+      "signe": "claude"
+    },
+    {
+      "id": "calcul-reproductible",
+      "titre": "Tout calcul qui decide d'une note n'utilise que les quatre operations de la norme IEEE 754, dans un ordre fixe, sans fusion multiplication-addition : logarithme et exponentielle sont ecrits dans le moteur, pas pris a la bibliotheque mathematique du systeme",
+      "niveau": "P",
+      "source": {
+        "ref": "IEEE 754-2019 (les quatre operations sont arrondies exactement ; les fonctions transcendantes ne sont que recommandees)",
+        "licence": "norme, aucun texte repris"
+      },
+      "test": "calcul"
+    },
+    {
+      "id": "information-contenu",
+      "titre": "La surprise d'un accord est son contenu d'information : -log2 de sa probabilite sachant les accords precedents, en bits. L'incertitude avant un accord est l'entropie de cette distribution. Ce sont les deux mesures de Cheung et al. 2019, calculees par eux sur McGill Billboard avec un autre estimateur (IDyOM), dont ils ne publient pas tous les reglages",
+      "niveau": "P",
+      "source": {
+        "ref": "Cheung, Harrison, Meyer, Pearce, Haynes et Koelsch 2019, Current Biology 29(23) ; lu le 2026-12-01",
+        "licence": "definition, aucun texte repris",
+        "url": "https://www.marcus-pearce.com/assets/papers/CheungEtAl2019.pdf"
+      },
+      "test": "modele"
+    },
+    {
+      "id": "modele-repli",
+      "titre": "Probabilite d'un accord : lissage interpole, methode d'echappement C. A chaque longueur de contexte k, p_k(e) = (compte(e) + t x p_(k-1)(e)) / (n + t), n = occurrences du contexte prolonge, t = nombre d'accords differents qui le prolongent. Ecarts avec IDyOM : contexte de deux accords au plus (ce que les tables comptent), et sous l'ordre zero tous les symboles a egalite (1 / taille de l'alphabet), ce qui donne une somme de 1 sans renormaliser",
+      "niveau": "C",
+      "source": {
+        "ref": "Moffat 1990 (methode C) ; formules lues dans Pearce 2005, these, chapitre 6, et Pearce et Wiggins 2004 (JNMR 33(4)) le 2026-12-01",
+        "licence": "methode publiee, aucun code repris",
+        "url": "https://www.marcus-pearce.com/assets/papers/PearceWigginsJNMR04.pdf"
+      },
+      "test": "modele"
+    },
+    {
+      "id": "progression-contraintes",
+      "titre": "Contraintes dures d'une progression, appliquees avant tout tirage : un accord libre est un accord du mode ou un emprunt declare ; deux accords qui se suivent different ; les cases imposees sont respectees. Par defaut, et debrayable : la premiere case libre prend un accord pose sur le premier degre, et la progression se rejoue en boucle (son dernier accord revient au premier). La probabilite d'un accord se lit parmi les accords permis a cet endroit",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx ; les tables ne disent ni le mode ni le debut des sections",
+        "licence": "a nous"
+      },
+      "test": "progression",
+      "signe": "claude"
+    },
+    {
+      "id": "surprise-inclinaison",
+      "titre": "Reglage Surprise s, de 0 a 1 : parmi les progressions permises, chacune pese P^b, P = sa probabilite dans le modele du profil, b = (1 - s) / s. A 0 : la plus probable. A 0,5 : le style tel qu'il est mesure. A 1 : toutes a egalite. C'est la forme exponentielle des distributions d'entropie maximale a moyenne imposee ; le contenu d'information moyen monte avec s. Le choix de b en fonction de s est a nous",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), a valider par Fx ; forme exponentielle : principe d'entropie maximale (Jaynes 1957, non relu : forme lue dans une source secondaire)",
+        "licence": "a nous"
+      },
+      "test": "progression",
+      "signe": "claude"
+    }
+  ]
+}
