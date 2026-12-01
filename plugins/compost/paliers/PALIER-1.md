@@ -247,8 +247,8 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
   chiffre dans `fx-mineur-plus`, mineur naturel sans hausse de la sensible, mode sans le degre) : valides le
   2026-12-01. Reste a valider : le vocabulaire d'accords (regle `chiffrage-vocabulaire`).
 - Tranche par Fx le 2026-12-01 : les accords sans tierce entrent dans le vocabulaire. Quatre qualites de plus dans
-  le systeme (quinte a vide `V5`, `Vsus4`, `Vsus2`, `V7sus4`), tables refaites. Reste a valider : le choix de ces
-  quatre et leur ecriture (regle `chiffrage-sans-tierce`), et le reste de la regle `table-vocabulaires`.
+  le systeme (quinte a vide `V5`, `Vsus4`, `Vsus2`, `V7sus4`), tables refaites. Notation classique decidee par Fx : `V54`, `V74`, `V4-3`. Reste a valider : le choix de ces
+  quatre, l'ecriture des renversements (regle `chiffrage-sans-tierce`), et le reste de la regle `table-vocabulaires`.
   Restent hors des tables de triades et d'accords : la basse seule de Billboard (2 % de ses accords) et, dans le
   Rock Corpus, `V11` (0,3 %) et les ecritures que ses auteurs ne documentent pas (0,8 % : `IV9`, `V+11`, `Id9`...).
 - A valider par Fx (etape 4) : les regles `progression-contraintes` (une progression part d'un accord sur la

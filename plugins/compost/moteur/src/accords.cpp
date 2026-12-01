@@ -353,6 +353,10 @@ Lu<Accord> lireClassique (const Systeme& s, const Mode& mode, std::string_view t
                 if (suite == qualite.marque + (*figures)[r] + qualite.suffixe)
                     return { Accord { s.reduire (resoudre (s, mode, ecrit.nominal, ecrit.alteration, qualite.pas)),
                                       static_cast<int> (q), static_cast<int> (r), std::nullopt }, {} };
+            // L'ecriture classique de l'etat fondamental : "V54" pour "Vsus4".
+            if (! qualite.classique.empty() && suite == qualite.classique)
+                return { Accord { s.reduire (resoudre (s, mode, ecrit.nominal, ecrit.alteration, qualite.pas)),
+                                  static_cast<int> (q), 0, std::nullopt }, {} };
         }
 
     // 2. Une triade prolongee d'un son que le mode donne : "7", "65"...
@@ -387,7 +391,11 @@ std::string ecrireClassique (const Systeme& s, const Mode& mode, Degre racine, i
     const auto& q = s.qualites[static_cast<size_t> (qualite)];
     const auto& figure = (*s.figuresPour (q.sons))[static_cast<size_t> (renversement)];
     if (directe (s, qualite))
+    {
+        if (renversement == 0 && ! q.classique.empty())
+            return ecrireRacine (s, mode, racine, q.majuscule, q.pas) + q.classique;
         return ecrireRacine (s, mode, racine, q.majuscule, q.pas) + q.marque + figure + q.suffixe;
+    }
 
     const int triade = base (s, qualite);
     const auto& t = s.qualites[static_cast<size_t> (triade)];
@@ -419,6 +427,50 @@ std::string ecrireAccord (const Systeme& s, const std::vector<Degre>& mode, cons
         return ecrireClassique (s, mode, a.fondamentale, a.qualite, a.renversement);
     return ecrireClassique (s, gammeNaturelle (s), a.fondamentale, a.qualite, a.renversement) + "/"
            + ecrireRacine (s, mode, a.sur->degre, a.sur->majuscule, triadeSimple (s, a.sur->majuscule));
+}
+
+Lu<std::vector<Accord>> lireAccords (const Systeme& s, const std::vector<Degre>& mode, std::string_view texte)
+{
+    if (s.periode < 1 || s.naturels.empty())
+        return { std::nullopt, "systeme vide" };
+    // Un retard : "V4-3", "v4-3/ii". On retire le retard, on lit la triade, et l'accord retarde prend sa basse.
+    const auto barre = texte.find ('/');
+    const std::string_view tete = texte.substr (0, barre);
+    const std::string cible = barre == std::string_view::npos ? std::string() : std::string (texte.substr (barre));
+    for (size_t q = 0; q < s.qualites.size(); ++q)
+    {
+        const auto& retard = s.qualites[q].retard;
+        if (retard.empty() || tete.size() <= retard.size() || tete.substr (tete.size() - retard.size()) != retard)
+            continue;
+        const auto resolution = lireClassique (s, mode, std::string (tete.substr (0, tete.size() - retard.size())) + cible, true);
+        if (! resolution)
+            return { std::nullopt, resolution.erreur };
+        const auto& triade = s.qualites[static_cast<size_t> (resolution.valeur->qualite)];
+        if (triade.propre || triade.sons != s.qualites[q].sons || resolution.valeur->renversement != 0)
+            return { std::nullopt, "\"" + retard + "\" suit le chiffre d'une triade a l'etat fondamental (\"V" + retard + "\")" };
+        Accord retarde = *resolution.valeur;
+        retarde.qualite = static_cast<int> (q);
+        return { std::vector<Accord> { retarde, *resolution.valeur }, {} };
+    }
+    const auto seul = lireClassique (s, mode, texte, true);
+    if (! seul)
+        return { std::nullopt, seul.erreur };
+    return { std::vector<Accord> { *seul.valeur }, {} };
+}
+
+std::string ecrireRetard (const Systeme& s, const std::vector<Degre>& mode, const Accord& retarde, const Accord& resolution)
+{
+    if (! accordValide (s, retarde) || ! accordValide (s, resolution))
+        return {};
+    const auto& q = s.qualites[static_cast<size_t> (retarde.qualite)];
+    const auto& triade = s.qualites[static_cast<size_t> (resolution.qualite)];
+    if (q.retard.empty() || triade.propre || triade.sons != q.sons || retarde.renversement != 0 || resolution.renversement != 0
+        || retarde.sur != resolution.sur || s.reduire (retarde.fondamentale) != s.reduire (resolution.fondamentale))
+        return {};
+    auto texte = ecrireAccord (s, mode, resolution);
+    const auto barre = texte.find ('/');
+    texte.insert (barre == std::string::npos ? texte.size() : barre, q.retard);
+    return texte;
 }
 
 std::vector<Degre> degresAccord (const Systeme& s, const Accord& a)

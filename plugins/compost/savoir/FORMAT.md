@@ -69,7 +69,7 @@ Racine : `{ "format": 1, "systemes": [ ... ] }`. Exemple complet : `systemes/12-
 | `naturels` | pas des notes sans alteration, croissants. Leur nombre est le nombre de noms de notes |
 | `noms` | par langue, les noms des notes. La premiere langue sert a l'affichage, toutes sont lues ; casse libre pour les lettres sans accent |
 | `accords.saut` | regle de construction : un son tous les `saut` noms (2 = empilement de tierces) |
-| `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque` (avant la figure : `°`, `M`), `suffixe` (apres la figure : `sus4`), puis soit `pas` au-dessus de la fondamentale, soit `degres`. `fixe` : vrai si la marque suffit en chiffrage classique (`ø7`, `°7`) |
+| `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque` (avant la figure : `°`, `M`), `suffixe` (apres la figure : `sus4`), puis soit `pas` au-dessus de la fondamentale, soit `degres`. Pour une qualite a `degres` : `classique` (chiffrage classique de l'etat fondamental : `54`) et `retard` (`4-3`), facultatifs. `fixe` : vrai si la marque suffit en chiffrage classique (`ø7`, `°7`) |
 | `accords.figures` | une liste par nombre de sons : le chiffre de chaque renversement (`["5", "4"]` pour deux sons, `["", "6", "64"]` pour trois) |
 | `accords.alias` | ecritures acceptees en lecture : `["o", "°"]` |
 
@@ -274,10 +274,15 @@ accord applique. Exemples : `i`, `VII`, `V7`, `iiø65`, `III+`, `I7[b7]`, `V7/ii
 - Le `7` est la septieme que donne le mode : `I7` = do mi sol si en do majeur, sol si re fa en sol mixolydien ;
   `i7` = la do mi sol en la mineur naturel, la do mi sol# en la mineur harmonique.
 - `ø7` (demi-diminue) et `°7` (septieme diminuee) designent toujours le meme accord, dans tous les modes.
-- Accords sans tierce, toujours en majuscules : `V5` (quinte a vide ; `V4` quand la quinte est a la basse), `Vsus4`
-  (quarte et quinte), `Vsus2` (seconde et quinte), `V7sus4` (sus4 et septieme mineure). La figure reste avant
-  `sus` : `V6sus4`, `V65sus4`. Le chiffre designe le degre du mode, le reste ne depend pas du mode : `VII7sus4` en
-  la mineur = sol do re fa, et le 7 de `7sus4` est toujours une septieme mineure. Pas de crochet sur ces accords.
+- Accords sans tierce, toujours en majuscules. Chiffrage classique (decision de Fx, 2026-12-01) : `V54` = quarte
+  et quinte, `V74` = quarte, quinte et septieme mineure (sol do re fa). L'ecriture moderne `Vsus4` et `V7sus4` est
+  lue aussi ; le moteur ecrit la classique. `V5` (quinte a vide ; `V4` quand la quinte est a la basse) et `Vsus2`
+  n'ont pas de chiffrage classique : memes ecritures dans les deux notations. Les renversements gardent l'ecriture
+  moderne, la figure avant `sus` : `V6sus4`, `V65sus4`. Le chiffre designe le degre du mode, le reste ne depend pas
+  du mode : `VII74` en la mineur = sol do re fa. Pas de crochet sur ces accords.
+- Retard : `V4-3` designe deux accords sur la meme basse, `V54` puis `V`. La casse dit la triade d'arrivee
+  (`v4-3` = mi la si puis mi sol si en la mineur). Seulement apres le chiffre d'une triade a l'etat fondamental.
+  `lireAccords` le lit, `ecrireRetard` l'ecrit ; `lireAccord` ne lit qu'un accord et le refuse.
 - Crochet : la septieme du mode, alteree. `I7[b7]` = do mi sol sib en do majeur, `i7[#7]` = la do mi sol# en la mineur.
 - `/degre` : accord applique. Le degre vise se lit dans le mode ; ce qui precede la barre se lit dans la gamme
   majeure de ce degre (`V7/ii`, `vii°7/V`, `V/VII`).

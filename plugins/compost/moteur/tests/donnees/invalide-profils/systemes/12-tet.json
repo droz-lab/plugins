@@ -34,9 +34,9 @@
           { "sons": 4, "casse": "majuscule", "marque": "+", "pas": [4, 8, 10] },
           { "sons": 4, "casse": "majuscule", "marque": "+M", "pas": [4, 8, 11] },
           { "sons": 2, "casse": "majuscule", "marque": "", "degres": "5" },
-          { "sons": 3, "casse": "majuscule", "marque": "", "suffixe": "sus4", "degres": "4 5" },
+          { "sons": 3, "casse": "majuscule", "marque": "", "suffixe": "sus4", "degres": "4 5", "classique": "54", "retard": "4-3" },
           { "sons": 3, "casse": "majuscule", "marque": "", "suffixe": "sus2", "degres": "2 5" },
-          { "sons": 4, "casse": "majuscule", "marque": "", "suffixe": "sus4", "degres": "4 5 b7" }
+          { "sons": 4, "casse": "majuscule", "marque": "", "suffixe": "sus4", "degres": "4 5 b7", "classique": "74" }
         ]
       }
     }

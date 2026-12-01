@@ -259,6 +259,64 @@ void accords (const Base& base, const Systeme& s)
               "fx-mineur-plus : VIIsus4 et VII5 tiennent sur sol, #VII5 = sol# re#");
     verifier (dans ("ionien", "do", "V7sus4/ii") == "la re mi sol" && dans ("pentatonique-majeure", "do", "IVsus4") == "fa sib do",
               "accord sans tierce applique ; mode sans le degre : la gamme majeure");
+    // Notation classique (decision de Fx, 2026-12-01) : V54 = Vsus4, V74 = V7sus4. On lit les deux
+    // ecritures, on ecrit la classique. V5 et Vsus2 n'ont pas de chiffrage classique : inchanges.
+    const auto majeur = base.mode ("ionien")->degres;
+    const auto mineur = base.mode ("eolien")->degres;
+    const auto recrit = [&] (const std::vector<Degre>& mode, const char* chiffrage) {
+        const auto a = lireAccord (s, mode, chiffrage);
+        return a ? ecrireAccord (s, mode, *a.valeur) : "illisible : " + a.erreur;
+    };
+    verifier (pareil ("V54", "Vsus4") && pareil ("V74", "V7sus4") && pareil ("bVII54", "bVIIsus4") && pareil ("V74/ii", "V7sus4/ii"),
+              "V54 et Vsus4 designent le meme accord, V74 et V7sus4 aussi");
+    verifier (dans ("ionien", "do", "V54") == "sol do re" && dans ("ionien", "do", "V74") == "sol do re fa"
+                  && dans ("eolien", "la", "VII74") == "sol do re fa" && dans ("lydien", "fa", "IV54") == "si mi fa#",
+              "V54 = sol do re, V74 = sol do re fa ; la quarte est toujours juste, quel que soit le mode");
+    verifier (recrit (majeur, "Vsus4") == "V54" && recrit (majeur, "V7sus4") == "V74" && recrit (mineur, "VII7sus4") == "VII74"
+                  && recrit (majeur, "V7sus4/ii") == "V74/ii",
+              "ecriture classique : V54, V74");
+    verifier (recrit (majeur, "V6sus4") == "V6sus4" && recrit (majeur, "V65sus4") == "V65sus4" && recrit (majeur, "V5") == "V5"
+                  && recrit (majeur, "Vsus2") == "Vsus2" && recrit (majeur, "V4") == "V4",
+              "renversements, quinte a vide et sus2 : pas de chiffrage classique, ecriture inchangee");
+    {
+        const auto a = lireAccord (s, majeur, "V54");
+        verifier (a && ecrireAccordReference (s, *a.valeur) == "Vsus4" && ! lireAccordReference (s, "V54"),
+                  "l'ecriture de reference (tables) reste Vsus4 et ne lit pas V54");
+    }
+    verifier (! lireAccord (s, majeur, "v54") && ! lireAccord (s, majeur, "V45") && ! lireAccord (s, majeur, "V754") && ! lireAccord (s, majeur, "V47"),
+              "v54, V45, V754, V47 : refuses");
+
+    // Retard : V4-3 = deux accords sur la meme basse, Vsus4 puis V. La casse dit la triade d'arrivee.
+    const auto retard = [&] (const std::vector<Degre>& mode, const char* tonique, const char* chiffrage) {
+        const auto lus = lireAccords (s, mode, chiffrage);
+        if (! lus)
+            return "illisible : " + lus.erreur;
+        std::string texte;
+        for (const auto& a : *lus.valeur)
+            texte += (texte.empty() ? "" : " | ") + nomsDe (s, tonique, Lu<Accord> { a, {} });
+        if (lus.valeur->size() == 2)
+            texte += " = " + ecrireRetard (s, mode, (*lus.valeur)[0], (*lus.valeur)[1]);
+        return texte;
+    };
+    verifier (retard (majeur, "do", "V4-3") == "sol do re | sol si re = V4-3" && retard (mineur, "la", "v4-3") == "mi la si | mi sol si = v4-3"
+                  && retard (mineur, "la", "V4-3") == "mi la si | mi sol# si = V4-3" && retard (majeur, "do", "I4-3") == "do fa sol | do mi sol = I4-3",
+              "V4-3, v4-3, I4-3 : l'accord retarde puis la triade, et ils se recrivent pareil");
+    verifier (retard (majeur, "do", "V4-3/ii") == "la re mi | la do# mi = V4-3/ii" && retard (mineur, "la", "VII4-3") == "sol do re | sol si re = VII4-3",
+              "retard applique, retard sur un degre du mode");
+    verifier (retard (majeur, "do", "V7") == "sol si re fa" && retard (majeur, "do", "V54") == "sol do re",
+              "lireAccords : un chiffrage ordinaire rend un seul accord");
+    verifier (! lireAccords (s, majeur, "V64-3") && ! lireAccords (s, majeur, "V74-3") && ! lireAccords (s, majeur, "4-3")
+                  && ! lireAccords (s, majeur, "V4-3-3") && ! lireAccord (s, majeur, "V4-3"),
+              "retard refuse sur un renversement ou un accord de septieme ; lireAccord ne lit qu'un accord");
+    {
+        const auto sus = lireAccord (s, majeur, "V54"), cinq = lireAccord (s, majeur, "V"), quatre = lireAccord (s, majeur, "IV"),
+                   six = lireAccord (s, majeur, "V6"), sept = lireAccord (s, majeur, "V7");
+        verifier (sus && cinq && quatre && six && sept && ecrireRetard (s, majeur, *sus.valeur, *cinq.valeur) == "V4-3"
+                      && ecrireRetard (s, majeur, *sus.valeur, *quatre.valeur).empty() && ecrireRetard (s, majeur, *sus.valeur, *six.valeur).empty()
+                      && ecrireRetard (s, majeur, *sus.valeur, *sept.valeur).empty() && ecrireRetard (s, majeur, *cinq.valeur, *sus.valeur).empty(),
+                  "ecrireRetard : seulement sus4 puis triade, meme basse, etat fondamental");
+    }
+
     // Ecrits dans chaque mode sur chaque degre, ils se relisent tels quels.
     for (const auto& m : base.modes)
         for (size_t q = 0; q < s.qualites.size(); ++q)
@@ -379,10 +437,15 @@ void refus (const std::filesystem::path& dossier)
               "deux qualites ecrites pareil a cause du suffixe : signalees");
     verifier (contient (base, "systemes.json", "systemes[11].accords.qualites[12].sons"), "qualite de deux sons sans figures : signalee");
     verifier (contient (base, "systemes.json", "systemes[12].accords.qualites[12].degres"), "le 1 parmi les degres d'une qualite : refuse");
-    if (base.erreurs.size() != 21)
+    verifier (contient (base, "systemes.json", "systemes[13].accords.qualites[0].classique") && contient (base, "systemes.json", "reserve a une qualite"),
+              "chiffrage classique sur une qualite empilee par tierces : refuse");
+    verifier (contient (base, "systemes.json", "systemes[14].accords.qualites[12].classique") && contient (base, "systemes.json", "\"7\" s'ecrit deja"),
+              "chiffrage classique qui se confond avec une autre ecriture : signale");
+    verifier (contient (base, "systemes.json", "systemes[15].accords.qualites[12].retard"), "retard ecrit comme le chiffrage classique : signale");
+    if (base.erreurs.size() != 24)
         for (const auto& e : base.erreurs)
             std::cout << "  " << e << "\n";
-    verifier (base.erreurs.size() == 21, "vingt et une erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
+    verifier (base.erreurs.size() == 24, "vingt-quatre erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
 }
 }
 
