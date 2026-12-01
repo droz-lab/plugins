@@ -21,7 +21,7 @@ latence annoncee, cale au tempo ou non.
 
 ## Reglages en facade
 
-A REMPLIR : 6 au plus en facade, le reste derriere un volet.
+A REMPLIR : 8 au plus en facade ; d'autres jeux de controles sur d'autres pages.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
