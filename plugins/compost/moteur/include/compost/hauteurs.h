@@ -34,6 +34,8 @@ struct Qualite
     std::vector<int> noms;  // sons - 1 valeurs : de combien de noms chaque son est au-dessus de la fondamentale
     bool propre = false;    // ses sons sont dits un a un par le fichier ("4 5" pour sus4), pas empiles par le saut du systeme.
                             // Une telle qualite designe toujours le meme accord, quel que soit le mode
+    std::string classique;  // chiffrage classique de l'etat fondamental, s'il differe : "54" pour sus4, "74" pour 7sus4
+    std::string retard;     // "4-3" : chiffre + ce texte = cet accord, puis la triade du chiffre sur la meme basse
     bool fixe = false;      // chiffrage classique : la marque suffit a la designer (ø7, °7), quel que soit le mode
 };
 

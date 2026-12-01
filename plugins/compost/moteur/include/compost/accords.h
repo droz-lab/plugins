@@ -51,6 +51,12 @@ struct Lu
 Lu<Accord> lireAccord (const Systeme&, const std::vector<Degre>& mode, std::string_view chiffrage);
 std::string ecrireAccord (const Systeme&, const std::vector<Degre>& mode, const Accord&);
 
+// Un chiffrage qui peut designer deux accords : un retard ("V4-3" = Vsus4 puis V, sur la meme basse).
+// Tout autre chiffrage rend un seul accord, comme lireAccord.
+Lu<std::vector<Accord>> lireAccords (const Systeme&, const std::vector<Degre>& mode, std::string_view chiffrage);
+// "V4-3" si le premier accord est le retard du second (meme basse, etat fondamental, une triade pour finir). Sinon vide.
+std::string ecrireRetard (const Systeme&, const std::vector<Degre>& mode, const Accord& retarde, const Accord& resolution);
+
 // Ecriture de reference, sans mode.
 Lu<Accord> lireAccordReference (const Systeme&, std::string_view chiffrage);
 std::string ecrireAccordReference (const Systeme&, const Accord&);

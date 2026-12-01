@@ -530,11 +530,13 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
             l.erreur (pq, "doit etre un objet");
             return;
         }
-        l.champsConnus (v, pq + ".", { "sons", "casse", "marque", "suffixe", "pas", "degres", "fixe" });
+        l.champsConnus (v, pq + ".", { "sons", "casse", "marque", "suffixe", "pas", "degres", "fixe", "classique", "retard" });
         Qualite q;
         const auto casse = l.texte (v, pq + ".", "casse", true);
         q.marque = l.texte (v, pq + ".", "marque", false);
         q.suffixe = l.texte (v, pq + ".", "suffixe", false);
+        q.classique = l.texte (v, pq + ".", "classique", false);
+        q.retard = l.texte (v, pq + ".", "retard", false);
         if (casse != "majuscule" && casse != "minuscule")
         {
             l.erreur (pq + ".casse", "attendu majuscule ou minuscule");
@@ -608,6 +610,23 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
                 l.erreur (pq + ".marque", "\"" + q.marque + f + q.suffixe + "\" s'ecrit deja ainsi dans cette casse");
                 return;
             }
+        // L'ecriture classique et le retard sont reserves aux qualites qui disent leurs sons un a un,
+        // et ne doivent se confondre avec aucune autre ecriture de la meme casse.
+        for (const auto* autre : { &q.classique, &q.retard })
+        {
+            if (autre->empty())
+                continue;
+            if (! v.hasObjectMember ("degres"))
+            {
+                l.erreur (pq + (autre == &q.classique ? ".classique" : ".retard"), "reserve a une qualite ecrite par ses \"degres\"");
+                return;
+            }
+            if (! ecritures.insert (casse + " " + *autre).second)
+            {
+                l.erreur (pq + (autre == &q.classique ? ".classique" : ".retard"), "\"" + *autre + "\" s'ecrit deja ainsi dans cette casse");
+                return;
+            }
+        }
         if (! formes.insert (q.pas).second)
         {
             l.erreur (pq + ".pas", "une autre qualite a deja ces pas");

@@ -293,5 +293,17 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     differents".
   - A valider par Fx : `progression-contraintes` (depart sur la tonique et boucle par defaut),
     `surprise-inclinaison` (0,5 = le style mesure), `hasard-cle`.
+- Notation classique des accords sans tierce (2026-12-01, apres l'etape 4), decision de Fx. Moteur 0.4.1.
+  - `V54` = sus4, `V74` = 7sus4, lus et ecrits ; `Vsus4` et `V7sus4` restent lus et restent l'ecriture de reference
+    (tables inchangees). `V5` et `Vsus2` : pas de faux chiffrage classique. Le choix classique / moderne a l'ecran
+    se fera dans le plugin (palier 2).
+  - `V4-3` : deux accords sur la meme basse. Nouvelles fonctions `lireAccords` et `ecrireRetard`. Une case de
+    progression reste un accord : le retard n'y entre pas encore.
+  - Dans le fichier du systeme : champs `classique` et `retard` d'une qualite, rien en dur dans le code.
+  - SUPPOSE : les renversements gardent l'ecriture moderne (`V6sus4`) ; `v54` est refuse comme `vsus4` ; pas de
+    retard sur un accord de septieme (`V74-3`). A valider par Fx.
+  - music21 10.5.2, relance le 2026-12-01 : `V54` = sol do re (d'accord). `V74` = sol do fa, sans la quinte : ecart
+    avec la decision (sol do re fa). `IV54` en do majeur = fa si do (quarte du mode) : ici fa sib do. `V4-3` y
+    est un renversement (re fa sol si). Pas d'oracle possible sur ces ecritures : tests du moteur.
 - Suite : etape 5, conduite des voix et critique minimale.
 
