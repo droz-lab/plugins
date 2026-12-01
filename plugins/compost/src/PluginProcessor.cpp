@@ -379,7 +379,14 @@ juce::File PluginProcessor::ecrireClip() const
     constexpr int ticksParPas = ticksParNoire / 4;
     const int nbPas = compost::pasParMesure * compost::mesuresDuCycle;
 
+    // Nom en ASCII (docs/PIEGES.md, Distribution). Il sert au fichier et au clip : sans nom de piste dans le
+    // fichier, Live appelle le clip "Track 0".
+    static const char* const roles[] = { "Basse", "Accords", "Arpege", "Melodie" };
+    static const char* const notes[] = { "Do", "DoD", "Re", "ReD", "Mi", "Fa", "FaD", "Sol", "SolD", "La", "LaD", "Si" };
+    const auto nom = juce::String ("Compost-") + roles[role] + "-" + notes[juce::jlimit (0, 11, tonique)];
+
     juce::MidiMessageSequence sequence;
+    sequence.addEvent (juce::MidiMessage::textMetaEvent (3, nom), 0.0); // 3 = nom de piste
     for (int pas = 0; pas < nbPas; ++pas)
     {
         const auto m = compost::motif (role, pas, tonique);
@@ -398,11 +405,7 @@ juce::File PluginProcessor::ecrireClip() const
     fichier.setTicksPerQuarterNote (ticksParNoire);
     fichier.addTrack (sequence);
 
-    // Nom en ASCII (docs/PIEGES.md, Distribution).
-    static const char* const roles[] = { "Basse", "Accords", "Arpege", "Melodie" };
-    static const char* const notes[] = { "Do", "DoD", "Re", "ReD", "Mi", "Fa", "FaD", "Sol", "SolD", "La", "LaD", "Si" };
-    const auto cible = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                           .getChildFile (juce::String ("Compost-") + roles[role] + "-" + notes[juce::jlimit (0, 11, tonique)] + ".mid");
+    const auto cible = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (nom + ".mid");
     cible.deleteFile();
     if (auto flux = cible.createOutputStream())
     {

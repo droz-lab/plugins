@@ -15,7 +15,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 
 | Palier | Contenu | Etat |
 |---|---|---|
-| 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | en cours : essai dans Live a faire (`ESSAI-LIVE.md`) |
+| 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | fiche relue par Fx le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
@@ -30,7 +30,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   Sortie MIDI calee a la position de l'hote, note-off garanti (arret, saut, boucle, contournement).
   Temoin sonore interne, muet par defaut. Bouton qui depose un clip MIDI de 4 mesures par glisser-deposer.
 - Tests : `compost_routage` (plugin entier) et tests communs.
-- Pas encore essaye dans un vrai DAW : c'est l'objet de `ESSAI-LIVE.md`.
+- v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
+- Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
 
 ## Decisions (Fx, 2026-12-01)
 
@@ -59,7 +60,30 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 
 ## Ce que le palier 0 a appris
 
-A remplir apres l'essai dans Live. Les lecons utiles a tous vont dans `docs/PIEGES.md`.
+Essai du 2026-12-01 sur le poste de Fx : Ableton Live 12.4.16, Windows, Compost 0.0.1. Constate par Fx a l'ecran et
+par Claude en relisant des clips enregistres dans Live.
+
+| Question | Reponse |
+|---|---|
+| Le plugin se charge, joue, se restaure avec le Set | Oui |
+| La sortie MIDI apparait dans "MIDI From" | Oui : piste Compost, puis "Compost" dans la seconde liste |
+| Un synthe d'une autre piste joue les notes en direct | Oui, des que la seconde liste est sur "Compost". Sur "Post FX" (le choix par defaut) : rien n'arrive, sans message |
+| Precision des notes | Au plus un echantillon apres la grille (releve dans le clip enregistre, 144 BPM, 44,1 kHz, tampon de 32) |
+| "Tous les roles" sur une seule piste | Les quatre roles arrivent melanges, canaux fusionnes. Deux roles sur la meme note au meme instant : Live n'en garde qu'une (3 notes de melodie perdues par mesure) |
+| Chef et pupitre partagent leur etat | Oui : le pupitre joue la tonique du chef, et suit un changement de tonique a la double croche suivante |
+| Glisser-deposer vers la Session | Oui : clip de 4 mesures, notes justes. Le clip s'appelait "Track 0" (corrige en 0.0.2) |
+
+Conclusion : la forme "un chef et des pupitres, une instance par piste" tient dans Live. Une instance qui sort
+plusieurs roles ne sert a rien dans Live.
+
+Pas encore essaye : glisser-deposer vers l'Arrangement, geler ou exporter une piste pupitre seule, plus de trois
+instances, beta de Live 13, reouverture du Set avec verification que le chef revoit ses pupitres.
+
+Incident : Live a plante (violation d'acces) pendant un script de pilotage (AbletonLiveMCP) qui creait une piste MIDI
+et changeait deux fois son entree vers les pistes Compost dans le meme appel. Le meme routage fait a la main, puis
+par des appels separes (LiveMCP), ne plante pas. Cause non etablie ; rien n'indique Compost a ce stade. A surveiller.
+
+Les lecons utiles a tous sont dans `docs/PIEGES.md`.
 
 ## Pieges rencontres
 
