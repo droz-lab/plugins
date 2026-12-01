@@ -44,7 +44,7 @@ def classe_note(lettre, alterations):
 
 def lire_accord(texte):
     """"Ab:min7(11)/b3" -> (classe de la fondamentale, {numero de degre: alteration}, raison).
-    La basse est ignoree. Un degre de l'ossature (3, 5, 7) dit deux fois avec deux alterations
+    La basse est ignoree. Un degre de l'ossature (2, 3, 4, 5, 7) dit deux fois avec deux alterations
     ("maj7(b7)") : les sons valent None et la raison le dit. Texte incompris : Erreur."""
     m = RE_ACCORD.match(texte)
     if not m:
@@ -73,7 +73,7 @@ def lire_accord(texte):
             poser(ecrit.strip())
 
     racine = classe_note(lettre, alterations)
-    if any(len(degres.get(n, ())) > 1 for n in (3, 5, 7)):
+    if any(len(degres.get(n, ())) > 1 for n in (2, 3, 4, 5, 7)):
         return racine, None, DEGRE_EN_DOUBLE
     return racine, {n: min(a) for n, a in degres.items()}, None
 

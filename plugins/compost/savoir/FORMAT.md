@@ -67,9 +67,16 @@ Racine : `{ "format": 1, "systemes": [ ... ] }`. Exemple complet : `systemes/12-
 | `naturels` | pas des notes sans alteration, croissants. Leur nombre est le nombre de noms de notes |
 | `noms` | par langue, les noms des notes. La premiere langue sert a l'affichage, toutes sont lues ; casse libre pour les lettres sans accent |
 | `accords.saut` | regle de construction : un son tous les `saut` noms (2 = empilement de tierces) |
-| `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque` (ecriture de reference), `pas` au-dessus de la fondamentale, `fixe` (vrai si la marque suffit en chiffrage classique : `ø7`, `°7`) |
-| `accords.figures` | une liste par nombre de sons : le chiffre de chaque renversement (`["", "6", "64"]`) |
+| `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque` (avant la figure : `°`, `M`), `suffixe` (apres la figure : `sus4`), puis soit `pas` au-dessus de la fondamentale, soit `degres`. `fixe` : vrai si la marque suffit en chiffrage classique (`ø7`, `°7`) |
+| `accords.figures` | une liste par nombre de sons : le chiffre de chaque renversement (`["5", "4"]` pour deux sons, `["", "6", "64"]` pour trois) |
 | `accords.alias` | ecritures acceptees en lecture : `["o", "°"]` |
+
+Deux sortes de qualites. Avec `pas`, la qualite est empilee par le `saut` du systeme : ses sons portent un nom sur
+deux (tierce, quinte, septieme), et un accord de septieme prolonge sa triade. Avec `degres`, la qualite dit ses
+sons un a un, en degres au-dessus de la fondamentale, sans le 1 : `"4 5"` pour sus4, `"5"` pour la quinte a vide,
+`"4 5 b7"` pour 7sus4. Les degres donnent les hauteurs et les noms des notes (do fa sol, pas do mi# sol). Une telle
+qualite ne prolonge rien et n'est prolongee par rien : elle designe toujours le meme accord, quel que soit le mode,
+et la regle du systeme ne la construit pas dans un mode (`accordsDuMode` ne rend que des accords empiles).
 
 Limites du format 1 : une alteration (b ou #) vaut un pas ; les `pas` d'une qualite restent sous la periode, donc
 pas encore d'accord de neuvieme. Deux qualites ne peuvent ni s'ecrire pareil ni avoir les memes pas. Au chargement,
@@ -111,7 +118,7 @@ d'accords se rencontrent ; elle ne calcule ni probabilite ni surprise (c'est le 
 Les fichiers de `tables/` sont ecrits par `../outils/donnees/tables.py`, jamais a la main. Un corpus par fichier,
 pour que chaque fichier ait une seule licence d'origine ; les notices sont dans `tables/NOTICE.md`.
 
-Exemple abrege. Les comptes sont ceux du Rock Corpus ; les symboles sont renumerotes (le vrai fichier en a 31)
+Exemple abrege. Les comptes sont ceux du Rock Corpus ; les symboles sont renumerotes (le vrai fichier en a 36)
 et `hors` n'a ici qu'une de ses raisons :
 
 ```json
@@ -129,8 +136,8 @@ et `hors` n'a ici qu'une de ses raisons :
     {
       "nom": "triades", "genre": "accords",
       "symboles": ["I", "i", "IV", "V", "bVII"],
-      "passages": 1231,
-      "hors": [["sans degre 3", 316]],
+      "passages": 1057,
+      "hors": [["sans degre 5", 129]],
       "suites": [
         [ [0, 9280, 336] ],
         [ [0, 2, 3892, 247] ],
@@ -163,21 +170,25 @@ Ce qu'on compte (regles `table-comptage`, `table-vocabulaires`, `table-ponderati
 - Une seule ecriture par hauteur : `b2`, `b3`, `#4`, `b6`, `b7` pour les fondamentales, `bII`, `bIII`, `#IV`, `bVI`,
   `bVII` pour les accords. Le choix de l'alteration est celui du tableau 2 de de Clercq et Temperley 2011. C'est le
   script qui l'applique ; le chargeur verifie seulement que deux symboles ne designent pas la meme chose.
-- Trois vocabulaires au palier 1. `fondamentales` : tout accord qui a une fondamentale. `triades` : la triade du
-  systeme qui a la tierce et la quinte annotees. `accords` : la qualite du systeme qui a la tierce, la quinte et,
-  s'il y en a une, la septieme annotees. Sixtes, neuviemes, onziemes, treiziemes et basse sont ignorees.
-- Rien n'est devine. Un accord sans tierce ou sans quinte (quinte a vide, sus4, sus2, basse seule), ou ecrit hors
-  des conventions publiees de son corpus, n'entre pas dans `triades` ni `accords` : il coupe le passage et il est
-  denombre dans `hors`. Il reste compte dans `fondamentales`.
-- Les raisons de `hors` : `sans degre 3` (pas de tierce), `sans degre 5` (pas de quinte), `qualite hors du systeme`
-  (tierce, quinte et septieme annotees ne font aucune qualite du systeme : `1(b5,b7,3)`), `degre en double`
-  (`maj7(b7)` : deux septiemes), `ecriture non documentee` (Rock Corpus : ce qui suit le chiffre n'est pas dans
-  les conventions publiees par les auteurs), `fondamentale illisible`.
-- Autour d'un accord ecarte, ses deux voisins comptent chacun une fois, meme s'ils sont identiques : `V Vsus4 V`
-  donne deux `V` dans `triades` et aucune transition (73 cas dans le Rock Corpus, 505 dans Billboard). Dans
+- Trois vocabulaires au palier 1. `fondamentales` : tout accord qui a une fondamentale. `triades` : l'accord sans
+  sa septieme, c'est-a-dire une triade, un accord suspendu (`sus4`, `sus2`) ou une quinte a vide. `accords` : le
+  meme avec sa septieme s'il en a une.
+- Comment un accord annote trouve sa qualite : on garde, tels qu'annotes, la tierce, la quarte ou la seconde
+  suspendue, la quinte et la septieme ; sixtes, neuviemes, onziemes, treiziemes et basse sont ignorees. La qualite
+  est celle du systeme qui a exactement ces sons.
+- Rien n'est devine. Un accord sans quinte (dont une basse seule), ou dont les sons ne font aucune qualite du
+  systeme, ou ecrit hors des conventions publiees de son corpus, n'entre pas dans `triades` ni `accords` : il coupe
+  le passage et il est denombre dans `hors`. Il reste compte dans `fondamentales`.
+- Les raisons de `hors` : `sans degre 5` (pas de quinte : basse seule, `1(b3,b7)`, et le `V11` du Rock Corpus),
+  `qualite hors du systeme` (les sons gardes ne font aucune qualite : `5(b7)`, `sus2(b7)`, `1(b5,b7,3)`), `degre en
+  double` (`maj7(b7)` : deux septiemes), `ecriture non documentee` (Rock Corpus : ce qui suit le chiffre n'est pas
+  dans les conventions publiees par les auteurs), `fondamentale illisible`.
+- Autour d'un accord ecarte, ses deux voisins comptent chacun une fois, meme s'ils sont identiques : `V V11 V`
+  donne deux `V` dans `triades` et aucune transition (41 cas dans le Rock Corpus, 34 dans Billboard). Dans
   `fondamentales`, les trois n'en font qu'un.
 - Chaque corpus est lu selon ses propres conventions, meme quand elles divergent : dans Billboard un `11` a une
-  tierce (tableau 1 de de Haas et Burgoyne 2012), dans le Rock Corpus `V11` est un IV sur basse de V, sans tierce.
+  tierce (tableau 1 de de Haas et Burgoyne 2012) et entre comme accord de septieme ; dans le Rock Corpus `V11` est
+  une triade de IV sur une basse de V, sans tierce ni quinte de V, et reste dehors.
 - Le nombre d'analyses a cote du nombre d'occurrences dit si une suite est repandue : une suite frequente dans
   peu d'analyses vient de quelques morceaux qui la repetent.
 
@@ -203,6 +214,10 @@ accord applique. Exemples : `i`, `VII`, `V7`, `iiø65`, `III+`, `I7[b7]`, `V7/ii
 - Le `7` est la septieme que donne le mode : `I7` = do mi sol si en do majeur, sol si re fa en sol mixolydien ;
   `i7` = la do mi sol en la mineur naturel, la do mi sol# en la mineur harmonique.
 - `ø7` (demi-diminue) et `°7` (septieme diminuee) designent toujours le meme accord, dans tous les modes.
+- Accords sans tierce, toujours en majuscules : `V5` (quinte a vide ; `V4` quand la quinte est a la basse), `Vsus4`
+  (quarte et quinte), `Vsus2` (seconde et quinte), `V7sus4` (sus4 et septieme mineure). La figure reste avant
+  `sus` : `V6sus4`, `V65sus4`. Le chiffre designe le degre du mode, le reste ne depend pas du mode : `VII7sus4` en
+  la mineur = sol do re fa, et le 7 de `7sus4` est toujours une septieme mineure. Pas de crochet sur ces accords.
 - Crochet : la septieme du mode, alteree. `I7[b7]` = do mi sol sib en do majeur, `i7[#7]` = la do mi sol# en la mineur.
 - `/degre` : accord applique. Le degre vise se lit dans le mode ; ce qui precede la barre se lit dans la gamme
   majeure de ce degre (`V7/ii`, `vii°7/V`, `V/VII`).

@@ -21,7 +21,6 @@ RE_CHIFFRE = re.compile(r'^([b#]?)(VII|III|IV|VI|II|V|I|vii|iii|iv|vi|ii|v|i)(.*
 RE_SUFFIXE = re.compile(r'^(o|a|d|h|x)?(64|65|43|42|6|7)?$')
 FIGURES_DE_SEPTIEME = ('7', '65', '43', '42')
 
-SANS_TIERCE = 'sans degre 3'
 NON_DOCUMENTE = 'ecriture non documentee'
 ILLISIBLE = 'fondamentale illisible'
 
@@ -107,7 +106,9 @@ def tons(symbole):
     Conventions des auteurs : majuscule = triade majeure, minuscule = mineure, "o" diminuee, "a"
     augmentee ; majuscule + 7 = septieme majeure, sauf V7 qui est une septieme de dominante ;
     minuscule + 7 = septieme mineure ; d7 dominante, h7 demi-diminuee, x7 diminuee ; "s4" = quarte
-    suspendue, sans tierce (seule ou apres un 7) ; V11 = IV sur une basse de V, donc sans tierce.
+    suspendue, sans tierce : la quarte (degre 4) remplace la tierce, seule ou sous un 7 qui suit la
+    regle des septiemes ; V11 = triade de IV sur une basse de V : au-dessus de V, cela fait une
+    septieme mineure, une neuvieme et une onzieme, sans tierce ni quinte de V.
     Les auteurs previennent qu'ils n'ont pas entierement normalise ce qui suit le chiffre : tout ce
     qui sort de cette liste est rendu comme non documente, sans rien deviner. "ii11" en fait partie :
     les auteurs ne definissent le 11 que sur V.
@@ -117,8 +118,13 @@ def tons(symbole):
         return None, ILLISIBLE
     alteration, chiffre, suffixe = m.groups()
     majuscule = chiffre.isupper()
-    if suffixe in ('s4', '7s4') or (suffixe == '11' and chiffre == 'V' and alteration == ''):
-        return None, SANS_TIERCE
+    dominante = chiffre == 'V' and alteration == ''
+    if suffixe == 's4':
+        return {4: 0, 5: 0}, None
+    if suffixe == '7s4':
+        return {4: 0, 5: 0, 7: -1 if (dominante or not majuscule) else 0}, None
+    if suffixe == '11' and dominante:
+        return {7: -1, 9: 0, 11: 0}, None
     s = RE_SUFFIXE.match(suffixe)
     if not s:
         return None, NON_DOCUMENTE
@@ -130,7 +136,6 @@ def tons(symbole):
             return {3: 0 if majuscule else -1, 5: 0}, None
         if not majuscule:
             return {3: -1, 5: 0, 7: -1}, None
-        dominante = chiffre == 'V' and alteration == ''
         return {3: 0, 5: 0, 7: -1 if dominante else 0}, None
     if lettre == 'o' and not majuscule and not septieme:
         return {3: -1, 5: -1}, None

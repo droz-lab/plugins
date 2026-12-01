@@ -59,7 +59,6 @@ class Systeme:
         self.saut = s['accords']['saut']
         self.qualites = s['accords']['qualites']
         self.figures = {len(f): f for f in s['accords']['figures']}
-        self.sons = sorted({q['sons'] for q in self.qualites})
         self.degres = []  # par classe : (rang du nom, alteration, texte)
         for texte in ORTHOGRAPHE.split():
             m = re.fullmatch(r'([b#]*)(\d+)', texte)
@@ -67,6 +66,23 @@ class Systeme:
         classes = [(self.naturels[n] + a) % self.periode for n, a, _ in self.degres]
         if classes != list(range(self.periode)):
             raise SystemExit(f'ORTHOGRAPHE ne couvre pas les {self.periode} classes du systeme {identifiant}')
+        # L'ossature de chaque qualite : {numero de degre: pas au-dessus de la fondamentale}. Une qualite
+        # empilee prend un son tous les "saut" noms (tierce, quinte, septieme) ; une qualite qui dit ses
+        # propres degres ("4 5" pour sus4) les donne tels quels.
+        self.ossatures = []
+        for q in self.qualites:
+            if 'degres' in q:
+                sons = {}
+                for texte in q['degres'].split():
+                    m = re.fullmatch(r'([b#]*)(\d+)', texte)
+                    sons[int(m.group(2))] = self.pas(int(m.group(2)), m.group(1).count('#') - m.group(1).count('b'))
+            else:
+                sons = {1 + self.saut * (k + 1): p for k, p in enumerate(q['pas'])}
+            self.ossatures.append(sons)
+        # Les degres qui comptent pour reconnaitre une qualite : en 12-tet 2, 3, 4, 5 et 7.
+        self.numeros = sorted({n for o in self.ossatures for n in o})
+        # Nombre de sons des accords empiles : en 12-tet 3 (triades) et 4 (accords de septieme).
+        self.sons = sorted({q['sons'] for q in self.qualites if 'degres' not in q})
 
     def pas(self, numero, alteration):
         """Pas, au-dessus de la fondamentale, du degre "numero" (3 = tierce) avec son alteration."""
@@ -75,33 +91,31 @@ class Systeme:
 
     def qualite(self, sons, maximum):
         """Reduit un accord annote a une qualite du systeme d'au plus "maximum" sons : (rang, None) ou
-        (None, raison). On garde les sons de l'ossature (un tous les "saut" noms : tierce, quinte,
-        septieme) ; sixtes, neuviemes, onziemes, treiziemes et basse sont ignorees. Rien n'est devine :
-        sans tierce ou sans quinte, pas de qualite."""
-        pas = []
-        for k in range(1, maximum):
-            numero = 1 + self.saut * k
-            if numero not in sons:
-                if k < self.sons[0]:
-                    return None, f'sans degre {numero}'
-                break
-            pas.append(self.pas(numero, sons[numero]))
-        for rang, q in enumerate(self.qualites):
-            if q['pas'] == pas:
+        (None, raison). On garde, tels qu'annotes, les degres qui servent a reconnaitre une qualite (en
+        12-tet : seconde ou quarte suspendue, tierce, quinte, et la septieme si "maximum" la prend) ;
+        sixtes, neuviemes, onziemes, treiziemes et basse sont ignorees. La qualite est celle qui a
+        exactement ces sons. Rien n'est devine : sans quinte, ou avec des sons qui ne font aucune
+        qualite du systeme, pas de qualite."""
+        plafond = 1 + self.saut * (maximum - 1)  # 5 pour trois sons, 7 pour quatre
+        ossature = {n: self.pas(n, a) for n, a in sons.items() if n in self.numeros and n <= plafond}
+        for rang, attendue in enumerate(self.ossatures):
+            if attendue == ossature:
                 return rang, None
-        return None, HORS_SYSTEME
+        quinte = 1 + self.saut * 2
+        return None, HORS_SYSTEME if quinte in ossature else f'sans degre {quinte}'
 
     def ecrire_degre(self, classe):
         return self.degres[classe][2]
 
     def ecrire_accord(self, classe, rang):
-        """Ecriture de reference (savoir/FORMAT.md, "Chiffrage") : "bVII", "ii7", "IM7"."""
+        """Ecriture de reference (savoir/FORMAT.md, "Chiffrage") : "bVII", "ii7", "IM7", "V7sus4", "I5"."""
         q = self.qualites[rang]
         nominal, alteration, _ = self.degres[classe]
         chiffre = romain(nominal + 1)
         if q['casse'] == 'minuscule':
             chiffre = chiffre.lower()
-        return ('#' * alteration if alteration > 0 else 'b' * -alteration) + chiffre + q['marque'] + self.figures[q['sons']][0]
+        return (('#' * alteration if alteration > 0 else 'b' * -alteration) + chiffre + q['marque']
+                + self.figures[q['sons']][0] + q.get('suffixe', ''))
 
 
 def romain(n):
@@ -410,7 +424,9 @@ def essais():
         ('Id7', ({3: 0, 5: 0, 7: -1}, None)), ('bVIId43', ({3: 0, 5: 0, 7: -1}, None)),
         ('iih7', ({3: -1, 5: -1, 7: -1}, None)), ('iih43', ({3: -1, 5: -1, 7: -1}, None)),
         ('viix7', ({3: -1, 5: -1, 7: -2}, None)), ('viix42/V', ({3: -1, 5: -1, 7: -2}, None)),
-        ('Vs4', (None, rc.SANS_TIERCE)), ('V7s4', (None, rc.SANS_TIERCE)), ('V11', (None, rc.SANS_TIERCE)),
+        ('Vs4', ({4: 0, 5: 0}, None)), ('iis4', ({4: 0, 5: 0}, None)),                              # la quarte remplace la tierce
+        ('V7s4', ({4: 0, 5: 0, 7: -1}, None)), ('v7s4', ({4: 0, 5: 0, 7: -1}, None)), ('I7s4', ({4: 0, 5: 0, 7: 0}, None)),
+        ('V11', ({7: -1, 9: 0, 11: 0}, None)),    # IV sur basse de V : ni tierce ni quinte de V
         ('ii11', (None, rc.NON_DOCUMENTE)), ('bV11', (None, rc.NON_DOCUMENTE)), ('Vs2', (None, rc.NON_DOCUMENTE)),
         ('IV9', (None, rc.NON_DOCUMENTE)), ('V+11', (None, rc.NON_DOCUMENTE)), ('Id9', (None, rc.NON_DOCUMENTE)),
         ('Id7#9', (None, rc.NON_DOCUMENTE)), ('bVIb5', (None, rc.NON_DOCUMENTE)), ('Va7', (None, rc.NON_DOCUMENTE)),
@@ -465,6 +481,7 @@ def essais():
         ('Ab:min7(11)/b3', (8, {3: -1, 5: 0, 7: -1, 11: 0}, None)), ('C:7(#9)', (0, {3: 0, 5: 0, 7: -1, 9: 1}, None)),
         ('C:aug(b7)', (0, {3: 0, 5: 1, 7: -1}, None)), ('C:maj/5', (0, majeur, None)), ('C:maj(*5)', (0, {3: 0}, None)),
         ('C:maj7(b7)', (0, None, bb.DEGRE_EN_DOUBLE)), ('C:maj7(#5)', (0, None, bb.DEGRE_EN_DOUBLE)), ('C:7(b9,#9)', (0, {3: 0, 5: 0, 7: -1, 9: -1}, None)),
+        ('C:sus4(#4)', (0, None, bb.DEGRE_EN_DOUBLE)),
     ]:
         egal(f'Billboard, accord {texte}', bb.lire_accord(texte), attendu)
     leve('Billboard, raccourci inconnu', lambda: bb.lire_accord('C:majeur'), bb.Erreur)
@@ -514,7 +531,13 @@ def essais():
         (11, {3: -1, 5: -1, 7: -2}, quatre, 'vii°7'), (4, {3: 0, 5: 1}, quatre, 'III+'), (0, {3: 0, 5: 1, 7: -1}, quatre, 'I+7'),
         (0, {3: 0, 5: 0, 6: 0}, quatre, 'I'), (0, {3: 0, 5: 0, 7: -1, 9: 1, 13: 0}, quatre, 'I7'),   # sixte, neuvieme, treizieme ignorees
         (1, majeur, trois, 'bII'), (3, majeur, trois, 'bIII'), (8, majeur, trois, 'bVI'),
-        (0, sus4, quatre, 'sans degre 3'), (0, {5: 0}, trois, 'sans degre 3'), (0, {}, trois, 'sans degre 3'),
+        # Accords sans tierce : quinte a vide, quarte ou seconde suspendue, septieme de dominante suspendue.
+        (0, {5: 0}, trois, 'I5'), (10, {5: 0}, quatre, 'bVII5'), (0, sus4, trois, 'Isus4'), (0, sus4, quatre, 'Isus4'),
+        (5, {2: 0, 5: 0}, quatre, 'IVsus2'), (7, {4: 0, 5: 0, 7: -1}, quatre, 'V7sus4'), (7, {4: 0, 5: 0, 7: -1}, trois, 'Vsus4'),
+        (0, {4: 0, 5: 0, 9: 0, 13: 0}, quatre, 'Isus4'), (0, {5: 0, 7: -1}, trois, 'I5'),
+        (0, {5: 0, 7: -1}, quatre, HORS_SYSTEME), (0, {4: 0, 5: 0, 7: 0}, quatre, HORS_SYSTEME), (0, {2: 0, 5: 0, 7: -1}, quatre, HORS_SYSTEME),
+        (0, {3: 0, 4: 0, 5: 0}, trois, HORS_SYSTEME), (0, {2: 0, 4: 0, 5: 0}, trois, HORS_SYSTEME), (0, {4: 1, 5: 0}, trois, HORS_SYSTEME),
+        (0, {}, trois, 'sans degre 5'), (0, {7: -1, 9: 0, 11: 0}, quatre, 'sans degre 5'), (0, {4: 0}, trois, 'sans degre 5'),
         (0, {3: 0}, trois, 'sans degre 5'), (0, {3: -1, 7: -1}, quatre, 'sans degre 5'),
         (0, {3: 0, 5: -1}, trois, HORS_SYSTEME), (0, {3: 0, 5: -1, 7: -1}, quatre, HORS_SYSTEME), (0, {3: 0, 5: 0, 7: -2}, quatre, HORS_SYSTEME),
     ]:
@@ -523,7 +546,8 @@ def essais():
 
     # Comptage : deux analyses ecrites a la main.
     un = [acc(0, 0, majeur, 'I'), acc(0, 0, majeur, 'I6'), acc(0, 0, {3: 0, 5: 0, 7: 0}, 'I7'), acc(0, 5, majeur, 'IV'), S, acc(0, 5, majeur, 'IV'),
-          acc(0, 7, sus4, 'Vs4', 'sans degre 3'), acc(0, 7, sus4, 'Vs4', 'sans degre 3'), acc(0, 7, majeur, 'V'), X, acc(0, 0, majeur, 'I'),
+          acc(0, 7, sus4, 'Vs4'), acc(0, 7, sus4, 'Vs4'), acc(0, 7, majeur, 'V'), acc(0, 7, {}, 'G:1'), acc(0, 7, majeur, 'V'),
+          X, acc(0, 0, majeur, 'I'),
           acc(2, 0, majeur, 'I'), acc(2, None, None, 'X', 'fondamentale illisible'), acc(2, 5, majeur, 'IV')]
     deux = [acc(0, 0, majeur, 'I'), acc(0, 5, majeur, 'IV'), acc(0, 7, majeur, 'V'), acc(0, 0, majeur, 'I'), acc(0, 5, majeur, 'IV')]
     liste = comptages(systeme)
@@ -537,17 +561,20 @@ def essais():
                    [[0, 1, 3, 2], [1, 2, 2, 2], [2, 0, 1, 1]],
                    [[0, 1, 2, 2, 2], [1, 2, 0, 1, 1], [2, 0, 1, 1, 1]]],
     })
+    # La basse seule entre deux V coupe le passage dans triades et accords ; dans fondamentales les quatre ne font qu'un.
     egal('comptage, triades', t, {
-        'nom': 'triades', 'genre': 'accords', 'symboles': ['I', 'IV', 'V'], 'passages': 6, 'hors': [['fondamentale illisible', 1], ['sans degre 3', 1]],
-        'suites': [[[0, 5, 2], [1, 4, 2], [2, 2, 2]],
-                   [[0, 1, 3, 2], [1, 2, 1, 1], [2, 0, 1, 1]],
-                   [[0, 1, 2, 1, 1], [1, 2, 0, 1, 1], [2, 0, 1, 1, 1]]],
+        'nom': 'triades', 'genre': 'accords', 'symboles': ['I', 'IV', 'V', 'Vsus4'], 'passages': 6,
+        'hors': [['fondamentale illisible', 1], ['sans degre 5', 1]],
+        'suites': [[[0, 5, 2], [1, 4, 2], [2, 3, 2], [3, 1, 1]],
+                   [[0, 1, 3, 2], [1, 2, 1, 1], [1, 3, 1, 1], [2, 0, 1, 1], [3, 2, 1, 1]],
+                   [[0, 1, 2, 1, 1], [0, 1, 3, 1, 1], [1, 2, 0, 1, 1], [1, 3, 2, 1, 1], [2, 0, 1, 1, 1]]],
     })
     egal('comptage, accords', a, {
-        'nom': 'accords', 'genre': 'accords', 'symboles': ['I', 'IM7', 'IV', 'V'], 'passages': 6, 'hors': [['fondamentale illisible', 1], ['sans degre 3', 1]],
-        'suites': [[[0, 5, 2], [1, 1, 1], [2, 4, 2], [3, 2, 2]],
-                   [[0, 1, 1, 1], [0, 2, 2, 1], [1, 2, 1, 1], [2, 3, 1, 1], [3, 0, 1, 1]],
-                   [[0, 1, 2, 1, 1], [0, 2, 3, 1, 1], [2, 3, 0, 1, 1], [3, 0, 2, 1, 1]]],
+        'nom': 'accords', 'genre': 'accords', 'symboles': ['I', 'IM7', 'IV', 'V', 'Vsus4'], 'passages': 6,
+        'hors': [['fondamentale illisible', 1], ['sans degre 5', 1]],
+        'suites': [[[0, 5, 2], [1, 1, 1], [2, 4, 2], [3, 3, 2], [4, 1, 1]],
+                   [[0, 1, 1, 1], [0, 2, 2, 1], [1, 2, 1, 1], [2, 3, 1, 1], [2, 4, 1, 1], [3, 0, 1, 1], [4, 3, 1, 1]],
+                   [[0, 1, 2, 1, 1], [0, 2, 3, 1, 1], [1, 2, 4, 1, 1], [2, 3, 0, 1, 1], [2, 4, 3, 1, 1], [3, 0, 2, 1, 1]]],
     })
 
     for e in echecs:

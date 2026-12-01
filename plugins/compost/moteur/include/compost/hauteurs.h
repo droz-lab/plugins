@@ -23,12 +23,17 @@ struct Degre
 };
 
 // Une qualite d'accord : ses pas au-dessus de la fondamentale, et comment elle s'ecrit.
+// Elle s'ecrit chiffre + marque + figure + suffixe : "ii" + "ø" + "65", "V" + "7" + "sus4".
 struct Qualite
 {
     int sons = 0;
     bool majuscule = true;  // casse du chiffre romain
-    std::string marque;     // "", "°", "+", "M", "ø"... : sa marque dans l'ecriture de reference
+    std::string marque;     // "", "°", "+", "M", "ø"... : avant la figure
+    std::string suffixe;    // "sus4", "sus2"... : apres la figure
     std::vector<int> pas;   // sons - 1 valeurs, croissantes
+    std::vector<int> noms;  // sons - 1 valeurs : de combien de noms chaque son est au-dessus de la fondamentale
+    bool propre = false;    // ses sons sont dits un a un par le fichier ("4 5" pour sus4), pas empiles par le saut du systeme.
+                            // Une telle qualite designe toujours le meme accord, quel que soit le mode
     bool fixe = false;      // chiffrage classique : la marque suffit a la designer (ø7, °7), quel que soit le mode
 };
 

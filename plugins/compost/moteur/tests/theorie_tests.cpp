@@ -156,12 +156,15 @@ void modes (const Base& base, const Systeme& s)
 void reference (const Base& base, const Systeme& s)
 {
     for (const char* t : { "I", "i", "ii°", "III+", "bVII", "#iv°", "bbVII", "V6", "i64", "V7", "IM7", "i7", "iM7", "viiø7",
-                           "vii°7", "I+7", "I+M7", "V65", "V43", "V42", "IM65", "iiø65", "V7/ii", "vii°7/V", "V/bVII", "bII6" })
+                           "vii°7", "I+7", "I+M7", "V65", "V43", "V42", "IM65", "iiø65", "V7/ii", "vii°7/V", "V/bVII", "bII6",
+                           "V5", "V4", "bVII5", "Isus4", "I6sus4", "I64sus4", "IVsus2", "bIII6sus2", "V7sus4", "V65sus4",
+                           "V43sus4", "V42sus4", "V7sus4/ii", "Vsus4/vi", "I5/V" })
     {
         const auto a = lireAccordReference (s, t);
         verifier (a && ecrireAccordReference (s, *a.valeur) == t, std::string ("reference relue a l'identique : ") + t);
     }
-    for (const char* t : { "", "Iv", "VIII", "I°", "iø", "i+", "V7/", "V7/ii7", "H", "bb", "b#I", "V8", "IM" })
+    for (const char* t : { "", "Iv", "VIII", "I°", "iø", "i+", "V7/", "V7/ii7", "H", "bb", "b#I", "V8", "IM",
+                           "vsus4", "isus2", "v5", "Vsus", "Vsus3", "V7sus2", "VM7sus4", "V5sus4", "Vsus47", "V56", "V2" })
     {
         const auto a = lireAccordReference (s, t);
         verifier (! a && ! a.erreur.empty(), std::string ("reference refusee avec un message : \"") + t + "\"");
@@ -176,6 +179,25 @@ void reference (const Base& base, const Systeme& s)
     verifier (classes ("V7/ii") == std::vector<int> { 9, 1, 4, 7 } && classes ("vii°7/V") == std::vector<int> { 6, 9, 0, 3 }, "accords appliques");
     verifier (classes ("I7") == std::vector<int> { 0, 4, 7, 10 } && classes ("IM7") == std::vector<int> { 0, 4, 7, 11 },
               "reference : 7 = septieme mineure, M7 = septieme majeure");
+
+    // Accords sans tierce : quinte a vide, quarte ou seconde suspendue, septieme de dominante suspendue.
+    verifier (classes ("V5") == std::vector<int> { 7, 2 } && classes ("V4") == std::vector<int> { 2, 7 }, "V5 = sol re ; V4 = la quinte a la basse");
+    verifier (classes ("Isus4") == std::vector<int> { 0, 5, 7 } && classes ("Isus2") == std::vector<int> { 0, 2, 7 }
+                  && classes ("V7sus4") == std::vector<int> { 7, 0, 2, 5 } && classes ("bVIIsus4") == std::vector<int> { 10, 3, 5 },
+              "sus4 = quarte et quinte, sus2 = seconde et quinte, 7sus4 = sus4 et septieme mineure");
+    verifier (classes ("I6sus4") == std::vector<int> { 5, 7, 0 } && classes ("I64sus4") == std::vector<int> { 7, 0, 5 }
+                  && classes ("V42sus4") == std::vector<int> { 5, 7, 0, 2 } && classes ("V7sus4/ii") == std::vector<int> { 9, 2, 4, 7 },
+              "accords sans tierce : renversements et accord applique");
+    // Leurs sons portent le bon nom : une quarte, pas une tierce augmentee.
+    const auto notes = [&] (const char* tonique, const char* t) { return nomsDe (s, tonique, lireAccordReference (s, t)); };
+    verifier (notes ("do", "Isus4") == "do fa sol" && notes ("do", "Isus2") == "do re sol" && notes ("do", "V7sus4") == "sol do re fa"
+                  && notes ("do", "V5") == "sol re" && notes ("fa#", "Isus4") == "fa# si do#" && notes ("mib", "IVsus2") == "lab sib mib"
+                  && notes ("la", "bVII7sus4") == "sol do re fa" && notes ("do", "#IVsus4") == "fa# si do#",
+              "accords sans tierce : noms des notes");
+    int propres = 0;
+    for (const auto& q : s.qualites)
+        propres += q.propre ? 1 : 0;
+    verifier (s.qualites.size() == 16 && propres == 4, "seize qualites, dont quatre sans tierce");
 
     // Un accord rempli a la main avec des rangs qui n'existent pas : rien, sans plantage.
     const auto& majeur = base.mode ("ionien")->degres;
@@ -223,6 +245,32 @@ void accords (const Base& base, const Systeme& s)
     verifier (pareil ("viio7", "vii°7") && pareil ("vii/o7", "viiø7") && pareil ("iio", "ii°") && pareil ("vii/o65/V", "viiø65/V"),
               "ecritures acceptees : o pour °, /o pour ø");
 
+    // Accords sans tierce : le chiffre designe le degre du mode, le reste ne depend pas du mode.
+    verifier (dans ("ionien", "do", "Vsus4") == "sol do re" && dans ("ionien", "do", "V7sus4") == "sol do re fa"
+                  && dans ("ionien", "do", "I5") == "do sol" && dans ("ionien", "do", "IVsus2") == "fa sol do",
+              "majeur : Vsus4, V7sus4, I5, IVsus2");
+    verifier (dans ("eolien", "la", "VII7sus4") == "sol do re fa" && dans ("eolien", "la", "Isus2") == "la si mi"
+                  && dans ("eolien", "la", "V5") == "mi si" && dans ("eolien", "la", "VI5") == "fa do" && dans ("eolien", "la", "bIIsus4") == "sib mib fa",
+              "la mineur : VII7sus4 = sol do re fa, Isus2, V5, VI5, bIIsus4");
+    verifier (dans ("ionien", "do", "I7sus4") == "do fa sol sib" && dans ("lydien", "fa", "I7sus4") == "fa sib do mib",
+              "7sus4 : toujours une septieme mineure, quel que soit le mode");
+    verifier (dans ("fx-mineur-plus", "la", "VIIsus4") == "sol do re" && dans ("fx-mineur-plus", "la", "VII5") == "sol re"
+                  && dans ("fx-mineur-plus", "la", "#VII5") == "sol# re#",
+              "fx-mineur-plus : VIIsus4 et VII5 tiennent sur sol, #VII5 = sol# re#");
+    verifier (dans ("ionien", "do", "V7sus4/ii") == "la re mi sol" && dans ("pentatonique-majeure", "do", "IVsus4") == "fa sib do",
+              "accord sans tierce applique ; mode sans le degre : la gamme majeure");
+    // Ecrits dans chaque mode sur chaque degre, ils se relisent tels quels.
+    for (const auto& m : base.modes)
+        for (size_t q = 0; q < s.qualites.size(); ++q)
+            for (const auto& d : m.degres)
+                if (s.qualites[q].propre)
+                {
+                    const Accord a { d, static_cast<int> (q), 0, std::nullopt };
+                    const auto texte = ecrireAccord (s, m.degres, a);
+                    const auto relu = lireAccord (s, m.degres, texte);
+                    verifier (relu && *relu.valeur == a, "accord sans tierce du mode " + m.id + " relu a l'identique : " + texte);
+                }
+
     // Deux degres du meme chiffre (b7 et 7 dans fx-mineur-plus) : celui sur lequel l'accord tient dans le mode.
     verifier (dans ("fx-mineur-plus", "la", "VII") == "sol si re" && dans ("fx-mineur-plus", "la", "vii°") == "sol# si re"
                   && dans ("fx-mineur-plus", "la", "V7") == "mi sol# si re" && dans ("fx-mineur-plus", "la", "v7") == "mi sol si re",
@@ -238,7 +286,7 @@ void accords (const Base& base, const Systeme& s)
                   && dans ("pentatonique-majeure", "do", "vi7") == "la do mi sol", "pentatonique : I7[b7], IV, vi7");
 
     for (const char* t : { "", "Iv", "VIII", "I°", "iø", "i+", "V7/", "V7/ii7", "V7/ii/V", "H", "b#I", "V8", "I7[", "I7[]", "I7[b9]",
-                           "I[b7]", "IM7", "vii°7[b7]" })
+                           "I[b7]", "IM7", "vii°7[b7]", "vsus4", "V7sus4[b7]", "Vsus4[4]", "V7sus2", "V5[5]", "isus2" })
     {
         const auto a = lireAccord (s, base.mode ("ionien")->degres, t);
         verifier (! a && ! a.erreur.empty(), std::string ("chiffrage refuse avec un message : \"") + t + "\"");
@@ -323,10 +371,18 @@ void refus (const std::filesystem::path& dossier)
               "nombre trop grand refuse au lieu d'etre tronque");
     verifier (contient (base, "systemes.json", "systemes[7].accords"), "nom de note ambigu signale");
     verifier (contient (base, "profond.json", "imbrication"), "fichier trop imbrique refuse sans plantage");
-    if (base.erreurs.size() != 16)
+    // Qualites qui disent leurs sons un a un (accords sans tierce) et suffixes.
+    verifier (contient (base, "systemes.json", "systemes[8].accords.qualites[12].degres") && contient (base, "systemes.json", "l'un ou l'autre"),
+              "qualite avec des pas et des degres a la fois : refusee");
+    verifier (contient (base, "systemes.json", "systemes[9].accords.qualites[12].degres"), "degres d'une qualite qui ne montent pas : refuses");
+    verifier (contient (base, "systemes.json", "systemes[10].accords.qualites[13].marque") && contient (base, "systemes.json", "\"sus\" s'ecrit deja"),
+              "deux qualites ecrites pareil a cause du suffixe : signalees");
+    verifier (contient (base, "systemes.json", "systemes[11].accords.qualites[12].sons"), "qualite de deux sons sans figures : signalee");
+    verifier (contient (base, "systemes.json", "systemes[12].accords.qualites[12].degres"), "le 1 parmi les degres d'une qualite : refuse");
+    if (base.erreurs.size() != 21)
         for (const auto& e : base.erreurs)
             std::cout << "  " << e << "\n";
-    verifier (base.erreurs.size() == 16, "seize erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
+    verifier (base.erreurs.size() == 21, "vingt et une erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
 }
 }
 
