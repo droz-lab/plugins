@@ -443,7 +443,9 @@ def cmd_essais(a) -> int:
             retirer.append(essais.pop(dossier)["fichier"])
     gardes = {e["fichier"] for e in essais.values()}
     fichier.write_text(json.dumps({"plugins": essais}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    print(json.dumps({"poser": poser, "retirer": [f for f in retirer if f not in gardes]}))
+    # Un plugin arrive dans main garde le meme nom d'installeur : retirer son essai retirerait l'installeur publie
+    # (arrive a Courbes et Master le 30/11/2026). On ne retire donc jamais un fichier d'un plugin de main.
+    print(json.dumps({"poser": poser, "retirer": [f for f in retirer if f not in gardes and f not in fichiers_main]}))
     return 0
 
 

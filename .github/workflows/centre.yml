@@ -60,6 +60,26 @@ jobs:
         run: |
           # Les essais des chantiers (essais.yml) : absents tant qu'aucune branche n'a eu de Verdict vert.
           gh release download dernier --pattern essais.json --output essais.json 2> /dev/null || echo '{}' > essais.json
+          # Reparation : un plugin de main dont l'installeur manque sur la page "dernier" (retire par erreur, ou
+          # envoi rate) le retrouve depuis sa Release <dossier>-v<version>. Sans lui, le catalogue l'oublie.
+          if gh release view dernier > /dev/null 2>&1; then
+            presents=$(gh release view dernier --json assets --jq '.assets[].name')
+            for meta in plugins/*/plugin.json; do
+              dossier=$(basename "$(dirname "$meta")")
+              case "$dossier" in _*) continue ;; esac
+              fichier=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['nom'].replace(' ', '-') + '-Setup.exe')" "$meta")
+              version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$meta")
+              if ! echo "$presents" | grep -qxF "$fichier"; then
+                rm -rf repare && mkdir repare
+                if gh release download "$dossier-v$version" --pattern "$fichier" --dir repare 2> /dev/null; then
+                  gh release upload dernier "repare/$fichier" --clobber
+                  echo "Installeur remis sur la page dernier : $fichier ($dossier-v$version)" | tee -a "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "Installeur absent et introuvable dans $dossier-v$version : $fichier"
+                fi
+              fi
+            done
+          fi
           python3 tools/droz.py centre --essais essais.json > centre.md
           python3 tools/droz.py catalogue --essais essais.json > catalogue.json
           python3 -c "import json; c = json.load(open('catalogue.json')); print(len(c['plugins']), 'plugin(s) dans le catalogue')"
