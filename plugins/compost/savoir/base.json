@@ -1,4 +1,6 @@
 {
   "format": 1,
-  "regles": []
+  "systemes": ["systemes/12-tet.json"],
+  "modes": ["modes/tradition.json", "modes/corpus.json", "modes/fx.json"],
+  "regles": ["regles/gammes.json", "regles/chiffrage.json"]
 }

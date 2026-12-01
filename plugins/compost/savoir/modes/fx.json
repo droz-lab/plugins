@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "familles": [
+    {
+      "id": "fx-mineur-plus",
+      "titre": "Mineur naturel + sensible : huit sons, qui donnent a la fois v et V7 sur le cinquieme degre",
+      "niveau": "I",
+      "source": { "ref": "choix Fx", "licence": "CC BY 4.0" },
+      "signe": "fx",
+      "test": "modes",
+      "systeme": "12-tet",
+      "degres": "1 2 b3 4 5 b6 b7 7",
+      "modes": [
+        { "id": "fx-mineur-plus", "nom": "Fx mineur+", "rotation": 0, "degres": "1 2 b3 4 5 b6 b7 7" }
+      ]
+    }
+  ]
+}

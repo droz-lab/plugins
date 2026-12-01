@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "gamme-modes-par-rotation",
+      "titre": "Les modes d'une gamme sont les rotations de son masque ; une gamme a (nombre de sons / ordre de symetrie) modes distincts",
+      "niveau": "P",
+      "source": { "ref": "Ian Ring, A study of scales", "url": "https://ianring.com/musictheory/scales/", "licence": "fait mathematique, aucun texte repris" },
+      "test": "gammes"
+    },
+    {
+      "id": "gamme-brillance",
+      "titre": "Brillance d'un mode = somme de ses pas au-dessus de la tonique. Definition du moteur ; sur les modes diatoniques elle redonne l'ordre de la ligne des quintes (lydien, ionien, mixolydien, dorien, eolien, phrygien), que Temperley et Tan numerotent sans le locrien",
+      "niveau": "P",
+      "source": { "ref": "Temperley et Tan 2013, Music Perception (ordre des modes) ; voir recherche/passe2-C, 2.7", "licence": "fait mathematique, aucun texte repris" },
+      "test": "gammes"
+    }
+  ]
+}

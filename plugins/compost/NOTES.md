@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etape 1 sur 8 faite le 2026-12-01 (squelette du moteur) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 et 2 sur 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres) |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -53,6 +53,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - Styles : quatre familles (classique et savante, rock pop folk, jazz funk hip-hop, electro) et un profil
   personnalise. Mode de creation du profil personnalise a determiner : pas un entretien.
 - Mode `fx-mineur-plus` confirme : mineur naturel + sensible.
+- Chiffrage des accords : tout classique, lu dans le mode (VII = sol majeur en la mineur, I7 = do mi sol si en do).
 - Nombre de voix elastique selon le morceau, propose par Compost avec sa raison.
 - Voulu, a cadrer : composer hors du DAW dans un outil relie a Compost, rendu de partition complet, composition en
   notation.
@@ -106,5 +107,41 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   resultat sur tous les systemes. Un champ inconnu est une erreur.
 - Pas fait a l'etape 1, volontairement : RapidCheck (arrive avec les premieres proprietes a tester, etape 2),
   aucune vraie regle dans la base (elles entrent avec leur module et leur test).
-- Suite : etape 2, hauteurs, gammes, modes, accords en degres, oracle music21.
+- Etape 2 (2026-12-01) : hauteurs, gammes, modes, accords en degres. Toujours sans plugin.
+  - `hauteurs` : le systeme de hauteurs est une donnee (`savoir/systemes/12-tet.json` : periode, noms des notes,
+    qualites d'accords, figures). Aucun 12 ni 7 dans le code. Limite : une alteration vaut un pas.
+  - `gammes` : masque de bits, modes par rotation, brillance (somme des pas), symetries, vecteur d'intervalles.
+    Les modes a transpositions limitees sortent du meme calcul (gamme par tons : 1 mode, octatonique : 2).
+  - Modes : 25, en quatre familles de tradition (diatonique, mineur harmonique, mineur melodique, pentatonique),
+    l'union pentatonique du Rock Corpus et `fx-mineur-plus`. Un mode = des degres ecrits (`1 2 b3...`), donc
+    hauteurs et orthographe ; le chargeur refuse un mode qui n'est pas la rotation annoncee de sa famille.
+  - `accords` : en memoire un accord est explicite et sans mode (fondamentale sur la gamme majeure, rang de
+    qualite). `accordsDuMode` construit les accords d'un mode par la regle du systeme (un son tous les deux noms) :
+    `fx-mineur-plus` donne v et V, v7 et V7 ; la pentatonique majeure ne donne que I et vi, et le moteur dit
+    pourquoi les autres degres n'ont pas d'accord.
+  - Chiffrage classique, decision de Fx du 2026-12-01 ("tout classique") : le texte se lit dans le mode. Le chiffre
+    designe le degre du mode (VII = sol majeur en la mineur), le 7 est la septieme du mode (I7 = do mi sol si en
+    do majeur). Detail et cas particuliers : `savoir/FORMAT.md`, "Chiffrage". La premiere version de l'etape
+    (qualite entiere dans le symbole, bVII en mineur) reste comme ecriture de reference pour les tables et les tests.
+  - Valide par Fx le 2026-12-01 (regle `chiffrage-degre-du-mode`, niveau I, signee Fx) : `fx-mineur-plus` a deux septiemes degres, donc
+    `VII` = sol majeur et `vii°` = sol# diminue (l'accord qui tient dans le mode), `i7` = la do mi sol et la septieme
+    majeure s'ecrit `i7[#7]`. En mineur naturel, `vii°` = sol sib reb : pour sol# si re, ecrire `#vii°`.
+  - Oracle music21 10.5.2, dans les deux sens. `outils/donnees/oracle_music21.py generer` ecrit le fichier de
+    reference que `ctest` relit sans Python : 84 modes, 4048 accords en ecriture de reference, 7520 chiffrages
+    classiques lus dans sept modes. `verifier` compare a music21 le releve du moteur (`compost_moteur_releve`) :
+    84 modes, 4788 accords en reference, 1372 en classique, 0 ecart. music21 ne connait ni les pentatoniques, ni
+    l'union pentatonique, ni `fx-mineur-plus` : ces quatre-la reposent sur les tests du moteur. Les chiffrages ou
+    music21 suit une autre regle (trois filtres, expliques dans le script) ne sont pas compares.
+  - RapidCheck (BSD-2), fige au commit 2c3c436 : dix proprietes, 300 cas chacune, graine fixe (`RC_PARAMS` dans CMake).
+  - Prevu sans etre rempli : chemin descendant et poids des degres d'un mode. Pas encore prevu : fondamentale
+    facultative, fragments (jins, tetracordes), periode autre que l'octave dans les noms de notes. A reprendre
+    quand un systeme non tertiaire entre dans la base.
+  - Pieges music21 : `IM7` est lu comme `I7` sans message. En mineur, `vi` et `vii` en minuscules sont hausses.
+    `i7` en do majeur rend do mib sol sib : sur une triade etrangere au mode, la septieme ne vient plus du mode.
+  - Relecture par un second agent avant fusion (2026-12-01), rien de bloquant, tout corrige dans la meme PR : une
+    rotation qui demanderait un "b1" est refusee (elle donnait une gamme vide) ; un accord rempli a la main avec un
+    rang inexistant rend un texte vide ; un nombre trop grand n'est plus tronque ; au chargement, le systeme ecrit
+    puis relit chaque note et chaque accord (une marque ou un nom ambigu fait refuser le fichier) ; fichier trop
+    imbrique refuse. Le vocabulaire d'accords a sa propre regle, `chiffrage-vocabulaire`, niveau I, a valider par Fx.
+- Suite : etape 3, pipeline de donnees (tables Rock Corpus et Billboard). Avant : relire la licence du Rock Corpus.
 
