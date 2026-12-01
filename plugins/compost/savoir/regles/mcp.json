@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "mcp-generer",
+      "titre": "Le serveur MCP n'a aucune theorie a lui : generer, c'est ecrire une recette (savoir/FORMAT.md, La recette) et la donner a la ligne de commande. La recette est gardee a cote du MIDI, de la partition et du rapport, sous le meme nom : la refaire redonne les memes fichiers (export-deterministe). Une recette refusee n'ecrit rien ; le message nomme le champ",
+      "niveau": "I",
+      "source": {
+        "ref": "paliers/PALIER-1.md (le serveur depend de la ligne de commande ; une suggestion acceptee s'enregistre comme reglages et graine) ; proposition de conception (Claude), a valider par Fx",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "outil_mcp"
+    },
+    {
+      "id": "mcp-analyser",
+      "titre": "Analyser une suite d'accords, c'est la composer comme une recette dont le cycle est entierement impose : une section, un accord par mesure, sans boucle sauf demande. Le contenu d'information de chaque accord vient du modele du style (vocabulaire de triades, ou de quatre sons si sons vaut 4), la realisation et les verdicts de la conduite des voix et du critique. Un accord illisible est nomme par son rang dans la suite",
+      "niveau": "I",
+      "source": {
+        "ref": "paliers/PALIER-1.md, etape 7 (l'analyse passe par le critique et le modele de style existants) ; sans boucle par defaut : proposition de conception (Claude), a valider par Fx",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "outil_mcp"
+    },
+    {
+      "id": "mcp-expliquer",
+      "titre": "Expliquer une regle, c'est rendre sa notice telle que la base la lit : identifiant, titre, niveau (P, C, I), famille, source, adresse, licence, signature, profils, test, fichier. Rien n'est ajoute ni reformule. Identifiant inconnu : les identifiants voisins ; vide : la liste, dans l'ordre du manifeste",
+      "niveau": "I",
+      "source": {
+        "ref": "paliers/PALIER-1.md (chaque regle porte un identifiant, une source et un niveau de preuve) ; proposition de conception (Claude), a valider par Fx",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "outil_mcp"
+    }
+  ]
+}

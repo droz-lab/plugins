@@ -24,7 +24,8 @@ bool testConnu (const std::string& nom)
     for (const char* connu : { "hauteurs", "gammes", "modes", "accords", "tables", "tables_declercq_temperley_2011",
                                "hasard", "calcul", "modele", "fonctions", "profils", "progression",
                                "voix", "critique", "oracle_voix",
-                               "recette", "export_midi", "export_musicxml", "reference" })
+                               "recette", "export_midi", "export_musicxml", "reference",
+                               "outil_mcp" }) // outil_mcp : outils/mcp/essais.py, test ctest compost_mcp
         if (nom == connu)
             return true;
     return false;
