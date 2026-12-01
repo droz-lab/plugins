@@ -38,7 +38,7 @@ La fiche tient en une page. Elle s'ecrit avant le code et fait foi : quand le pl
 | Intention | savoir quand s'arreter |
 | References d'ecoute | donner une cible a l'oreille, et dire ce qu'on ne copie pas |
 | Signal | l'ordre des traitements, la latence, le lien au tempo : decides, pas decouverts en route |
-| Reglages en facade | 6 au plus, avec ce qu'on entend en tournant chacun. Les identifiants sont ceux du code |
+| Reglages en facade | 8 au plus, avec ce qu'on entend en tournant chacun. Les identifiants sont ceux du code. D'autres jeux de controles : d'autres pages, de 8 au plus |
 | Cas limites | silence, niveau maximal, transport arrete, boucle, saut de tempo, automation rapide, 192 kHz, mono |
 | Qualite attendue | repliement, charge, latence, transparence en position neutre |
 | Comment on verifie | quoi ecouter, sur quelle boucle, quoi mesurer |
@@ -59,7 +59,7 @@ Exemple. Demande : "fais-moi un gate rythmique qui respire". L'assistant suppose
 ### Ce que le Verdict refuse
 
 - une fiche incomplete : section absente, ou ligne `A REMPLIR` encore la ;
-- un tableau de reglages vide, ou plus de 6 reglages en facade ;
+- un tableau de reglages vide, ou plus de 8 reglages en facade ;
 - un reglage de la fiche qui n'existe pas dans le plugin compile ;
 - a partir de la 1.0.0 : pas de fiche du tout.
 

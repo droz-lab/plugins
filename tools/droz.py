@@ -151,8 +151,8 @@ def erreurs_fiches(dossiers=None) -> list[str]:
             n = len(ids_fiche(texte))
             if n == 0:
                 err.append(f"{dossier} : FICHE.md, tableau 'Reglages en facade' vide (une ligne par reglage, id en premiere colonne)")
-            elif n > 6:
-                err.append(f"{dossier} : FICHE.md, {n} reglages en facade (6 au plus, le reste derriere un volet et hors du tableau)")
+            elif n > 8:
+                err.append(f"{dossier} : FICHE.md, {n} reglages en facade (8 au plus ; au-dela, d'autres pages de reglages, hors de ce tableau)")
     return err
 
 

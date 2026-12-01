@@ -24,7 +24,7 @@ body:
     id: reglages
     attributes:
       label: Les reglages en facade
-      description: 4 a 6 au plus. Ce qu'on tourne en live.
+      description: 4 a 8 au plus. Ce qu'on tourne en live.
   - type: input
     id: qui
     attributes:

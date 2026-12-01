@@ -70,7 +70,8 @@ De haut en bas :
 
 1. En-tete : `drawHeader (g, zone, nom, version)`. Logo Droz a gauche, nom au centre sans le prefixe "Droz", version a droite.
 2. Visuel anime, sur toute la largeur : c'est lui qui donne son caractere au plugin.
-3. Une rangee de potards. 4 a 6 reglages en facade, pas plus.
+3. Une rangee de potards. 4 a 8 reglages en facade, pas plus. S'il faut d'autres jeux de controles : d'autres pages
+   (onglets), de 8 reglages au plus chacune.
 4. Reglages secondaires dans un cadre : `drawPanel (g, zone, titre)`.
 5. Pied : `drawFooter (g, zone, texte)`. Une ligne : etat, aide ou tempo.
 
