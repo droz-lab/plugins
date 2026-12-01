@@ -75,6 +75,15 @@ add_test(NAME compost_moteur_proprietes
   COMMAND compost_moteur_proprietes "${CMAKE_CURRENT_SOURCE_DIR}/../savoir")
 set_tests_properties(compost_moteur_proprietes PROPERTIES ENVIRONMENT "RC_PARAMS=seed=20261201 max_success=300")
 
+# Essais des lecteurs de corpus et du comptage (outils/donnees/tables.py essais) : des cas ecrits a la
+# main, bibliotheque standard de Python, aucun corpus. Lances seulement si Python 3 est la : ni la
+# compilation ni le moteur n'en dependent.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME compost_donnees
+    COMMAND "${Python3_EXECUTABLE}" -I -X utf8 "${CMAKE_CURRENT_SOURCE_DIR}/../outils/donnees/tables.py" essais)
+endif()
+
 # Releve pour l'oracle music21 (outils/donnees/oracle_music21.py verifier). Pas un test.
 add_executable(compost_moteur_releve tests/releve.cpp)
 target_link_libraries(compost_moteur_releve PRIVATE compost::moteur)

@@ -708,7 +708,9 @@ bool dateValide (const std::string& t) // "2026-12-01"
     for (size_t i = 0; i < t.size(); ++i)
         if (i == 4 || i == 7 ? t[i] != '-' : (t[i] < '0' || t[i] > '9'))
             return false;
-    return true;
+    const int mois = (t[5] - '0') * 10 + (t[6] - '0');
+    const int jour = (t[8] - '0') * 10 + (t[9] - '0');
+    return mois >= 1 && mois <= 12 && jour >= 1 && jour <= 31;
 }
 
 bool empreinteValide (const std::string& t) // sha256 : 64 chiffres hexadecimaux en minuscules
@@ -794,10 +796,11 @@ std::string ecrireSuite (const Comptage& c, const std::vector<int>& suite)
 // Chacun doit se relire a l'identique, et deux symboles ne peuvent pas designer la meme chose.
 bool lireSymboles (const Vue& v, const std::string& ou, const Lecteur& l, const Systeme& s, Comptage& c)
 {
-    if (! l.textes (v, ou, "symboles", true, c.ecrits) || c.ecrits.empty())
+    if (! l.textes (v, ou, "symboles", true, c.ecrits))
+        return false;
+    if (c.ecrits.empty())
     {
-        if (c.ecrits.empty())
-            l.erreur (ou + "symboles", "liste vide");
+        l.erreur (ou + "symboles", "liste vide");
         return false;
     }
     std::set<std::pair<int, int>> vus; // classe de la fondamentale, rang de la qualite (-1 pour un degre)
@@ -952,7 +955,7 @@ void lireComptage (const Vue& v, const std::string& ou, const Lecteur& l, const 
             const auto analyses = ligne[static_cast<uint32_t> (longueur + 1)].getWithDefault<int64_t> (0);
             if (lue.occurrences < 1 || lue.occurrences > compteMax)
             {
-                l.erreur (pl, "occurrences : attendu au moins 1");
+                l.erreur (pl, "occurrences : attendu de 1 a " + std::to_string (compteMax));
                 return;
             }
             if (analyses < 1 || analyses > lue.occurrences || analyses > corpus.analyses)

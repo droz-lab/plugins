@@ -1,6 +1,7 @@
 #include "compost/tables.h"
 
 #include <algorithm>
+#include <cstddef>
 
 namespace compost
 {

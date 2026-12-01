@@ -35,7 +35,9 @@ struct Comptage
     std::vector<Accord> accords;      // un par symbole si enAccords
     std::int64_t passages = 0;        // nombre de passages comptes
     std::vector<std::pair<std::string, std::int64_t>> hors; // accords que ce vocabulaire n'ecrit pas : raison, nombre
-    std::vector<std::vector<Ligne>> suites; // suites[n - 1] : les suites de n symboles, triees
+    // suites[n - 1] : les suites de n symboles. Les fonctions de recherche ci-dessous supposent ce que le
+    // chargeur garantit : chaque ligne a n symboles, et les lignes sont triees par ordre croissant de suite.
+    std::vector<std::vector<Ligne>> suites;
 
     int longueur() const { return static_cast<int> (suites.size()); } // la plus longue suite comptee
     int rang (std::string_view ecrit) const;                          // -1 si le symbole n'existe pas

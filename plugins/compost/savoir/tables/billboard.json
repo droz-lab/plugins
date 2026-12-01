@@ -3,9 +3,9 @@
   "tables": [
     {
       "id": "table-billboard",
-      "titre": "Suites d'accords de McGill Billboard : 890 annotations tirees au hasard des classements Billboard Hot 100 (1958-1991). Un morceau tire plusieurs fois est compte autant de fois, comme le recommandent les auteurs",
+      "titre": "Suites d'accords de McGill Billboard : 890 annotations tirees au hasard des classements Billboard Hot 100 (1958-1991). Un morceau tire plusieurs fois est compte autant de fois, comme le recommandent les auteurs. Morceaux : couples titre et artiste tels qu'ecrits dans l'index (les auteurs annoncent 740 morceaux)",
       "niveau": "P",
-      "source": { "ref": "Burgoyne, Wild et Fujinaga 2011, An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis, ISMIR 2011, 633-638 : annotations McGill Billboard, version 2.0", "url": "https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/", "licence": "CC0 1.0" },
+      "source": { "ref": "Burgoyne, Wild et Fujinaga 2011, An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis, ISMIR 2011, 633-638 : annotations McGill Billboard, version 2.0", "url": "https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/", "licence": "CC0" },
       "test": "tables",
       "systeme": "12-tet",
       "corpus": {

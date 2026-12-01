@@ -246,8 +246,10 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
   chiffre dans `fx-mineur-plus`, mineur naturel sans hausse de la sensible, mode sans le degre) : valides le
   2026-12-01. Reste a valider : le vocabulaire d'accords (regle `chiffrage-vocabulaire`).
 - A valider par Fx (etape 3) : la regle `table-vocabulaires`. Un accord sans tierce (quinte a vide, sus4, sus2,
-  basse seule) n'entre pas dans les tables de triades et d'accords : 8,4 % des accords de Billboard, 1,6 % du
-  Rock Corpus. Faut-il faire entrer ces accords dans le vocabulaire du systeme ? Les tables se refont en une commande.
+  basse seule) n'entre pas dans les tables de triades et d'accords : 8,3 % des accords de Billboard, 0,8 % du
+  Rock Corpus. Faut-il faire entrer ces accords dans le vocabulaire du systeme ? Les tables se refont en une
+  commande. A part, et sans remede de ce cote : 0,8 % des accords du Rock Corpus sont ecrits hors des conventions
+  que ses auteurs documentent (`IV9`, `V+11`, `Id9`...) et restent hors des deux tables quoi qu'on decide.
 - A determiner : mode de creation du profil personnalise (ecoute comparee proposee).
 - A determiner : atelier hors DAW, rendu de partition, composition en notation.
 - A lire avant de publier les routes de modulation (palier 4) : brevet US 12198663.

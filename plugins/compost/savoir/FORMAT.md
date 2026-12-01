@@ -111,6 +111,9 @@ d'accords se rencontrent ; elle ne calcule ni probabilite ni surprise (c'est le 
 Les fichiers de `tables/` sont ecrits par `../outils/donnees/tables.py`, jamais a la main. Un corpus par fichier,
 pour que chaque fichier ait une seule licence d'origine ; les notices sont dans `tables/NOTICE.md`.
 
+Exemple abrege. Les comptes sont ceux du Rock Corpus ; les symboles sont renumerotes (le vrai fichier en a 31)
+et `hors` n'a ici qu'une de ses raisons :
+
 ```json
 {
   "id": "table-rock-corpus", "titre": "...", "niveau": "P",
@@ -157,14 +160,24 @@ Ce qu'on compte (regles `table-comptage`, `table-vocabulaires`, `table-ponderati
   deux dans `accords`.
 - Un silence ne coupe pas : l'accord precedent est repute tenir (convention du Rock Corpus pour ses silences).
 - Un accord applique est ramene a sa fondamentale reelle : `V/ii` compte comme `VI`.
-- Les fondamentales s'ecrivent `b2`, `b3`, `#4`, `b6`, `b7` (tableau 2 de de Clercq et Temperley 2011), jamais
-  `#1` ou `b5` : une seule ecriture par hauteur.
+- Une seule ecriture par hauteur : `b2`, `b3`, `#4`, `b6`, `b7` pour les fondamentales, `bII`, `bIII`, `#IV`, `bVI`,
+  `bVII` pour les accords. Le choix de l'alteration est celui du tableau 2 de de Clercq et Temperley 2011. C'est le
+  script qui l'applique ; le chargeur verifie seulement que deux symboles ne designent pas la meme chose.
 - Trois vocabulaires au palier 1. `fondamentales` : tout accord qui a une fondamentale. `triades` : la triade du
   systeme qui a la tierce et la quinte annotees. `accords` : la qualite du systeme qui a la tierce, la quinte et,
   s'il y en a une, la septieme annotees. Sixtes, neuviemes, onziemes, treiziemes et basse sont ignorees.
 - Rien n'est devine. Un accord sans tierce ou sans quinte (quinte a vide, sus4, sus2, basse seule), ou ecrit hors
   des conventions publiees de son corpus, n'entre pas dans `triades` ni `accords` : il coupe le passage et il est
   denombre dans `hors`. Il reste compte dans `fondamentales`.
+- Les raisons de `hors` : `sans degre 3` (pas de tierce), `sans degre 5` (pas de quinte), `qualite hors du systeme`
+  (tierce, quinte et septieme annotees ne font aucune qualite du systeme : `1(b5,b7,3)`), `degre en double`
+  (`maj7(b7)` : deux septiemes), `ecriture non documentee` (Rock Corpus : ce qui suit le chiffre n'est pas dans
+  les conventions publiees par les auteurs), `fondamentale illisible`.
+- Autour d'un accord ecarte, ses deux voisins comptent chacun une fois, meme s'ils sont identiques : `V Vsus4 V`
+  donne deux `V` dans `triades` et aucune transition (73 cas dans le Rock Corpus, 505 dans Billboard). Dans
+  `fondamentales`, les trois n'en font qu'un.
+- Chaque corpus est lu selon ses propres conventions, meme quand elles divergent : dans Billboard un `11` a une
+  tierce (tableau 1 de de Haas et Burgoyne 2012), dans le Rock Corpus `V11` est un IV sur basse de V, sans tierce.
 - Le nombre d'analyses a cote du nombre d'occurrences dit si une suite est repandue : une suite frequente dans
   peu d'analyses vient de quelques morceaux qui la repetent.
 

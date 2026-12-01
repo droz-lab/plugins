@@ -44,7 +44,7 @@
       "version": "2.0",
       "auteurs": "John Ashley Burgoyne, Jonathan Wild et Ichiro Fujinaga (DDMAL, McGill)",
       "page": "https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/",
-      "licence": "CC0 1.0",
+      "licence": "CC0",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "reference": "Burgoyne, Wild et Fujinaga 2011, An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis, ISMIR 2011, 633-638 : annotations McGill Billboard, version 2.0",
       "archives": {

@@ -147,7 +147,8 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Licences relues sur les pages des auteurs. Rock Corpus : CC BY 4.0, ecrit a la fin de la section "The Corpus"
     de sa page d'accueil (usage et adaptation permis, y compris commercial, a condition de citer). Le dossier E de
     la recherche avait raison, le dossier A avait manque la phrase. McGill Billboard : CC0. Notices :
-    `savoir/tables/NOTICE.md`. L'adresse de Billboard a change : `ddmal.ca`, l'ancienne rend une page d'erreur.
+    `savoir/tables/NOTICE.md`. La page de Billboard est a `ddmal.ca` ; l'ancienne adresse
+    (`ddmal.music.mcgill.ca`) a rendu une erreur 404 au telechargement.
   - Pipeline : `outils/donnees/tables.py` (recuperer, controler, faire), `rock_corpus.py`, `billboard.py`,
     `sources.json` (adresse, version, date et empreinte de chaque fichier). Bibliotheque standard de Python
     seulement : harte-library et jams, prevus dans la fiche, n'ont pas servi. Les corpus restent hors du depot.
@@ -166,24 +167,43 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Conventions, ecrites comme regles de la base (`savoir/regles/tables.json`) : `table-comptage` (celles de
     l'article de 2011), `table-ponderation` (les deux analyses du Rock Corpus additionnees ; doublons de Billboard
     gardes, comme le recommandent ses auteurs), `table-vocabulaires` (niveau I, signee claude, a valider par Fx).
-  - Ce qui sort des vocabulaires `triades` et `accords`, sans rien deviner. Billboard : 8,4 % des accords, presque
-    tous sans tierce (quinte a vide `5` 1782 fois, basse seule `1` 1649, famille `sus4` environ 3000, `sus2` 252).
-    Rock Corpus : 1,6 % (sans tierce : `s4`, `7s4`, `11` ; ecritures que la page des auteurs ne documente pas :
-    `9`, `+11`, `d9`, `d7#9`, `b5`, `#9`, `7b9`, `d6`). Ces accords restent comptes dans `fondamentales`.
-    Dans `triades` et `accords` ils coupent le passage : on ne compte pas une transition qu'on ne sait pas ecrire.
+  - Ce qui sort des vocabulaires `triades` et `accords`, sans rien deviner. Billboard : 8,4 % des accords (7013),
+    presque tous sans tierce (6919, soit 8,3 % : quinte a vide `5` 1782 fois, basse seule `1` 1649, famille `sus4`
+    environ 3000, `sus2` 252) ; le reste : sans quinte (70), `1(b5,b7,3)` qui n'est aucune qualite du systeme (21),
+    deux septiemes a la fois (3). Rock Corpus : 1,6 % (605), a parts egales entre les accords sans tierce (308 :
+    `V11`, `s4`, `7s4`) et les ecritures que la page des auteurs ne documente pas (297 : `9`, `+11`, `d9`, `d7#9`,
+    `b5`, `#9`, `11` ailleurs que sur V, `7b9`, `d6`, `a65`, `a7`, `+9`). Ces accords restent comptes dans
+    `fondamentales`. Dans `triades` et `accords` ils coupent le passage : on ne compte pas une transition qu'on
+    ne sait pas ecrire. Consequence : `V Vsus4 V` donne deux `V` et aucune transition (73 cas dans le Rock Corpus,
+    505 dans Billboard).
+  - Chaque corpus garde ses conventions, meme quand elles divergent : dans Billboard un `11` a une tierce (tableau
+    1 du rapport de de Haas et Burgoyne 2012, lu le 2026-12-01), dans le Rock Corpus `V11` n'en a pas.
   - Limite connue du Rock Corpus : les auteurs disent ne pas avoir entierement normalise ce qui suit le chiffre, et
     notent parfois une quinte a vide en majuscule ou en minuscule au juge. Les fondamentales sont sures (c'est ce
     qu'ils publient), les qualites le sont moins.
   - Les deux corpus donnent la tonique, pas le mode : une table melange morceaux majeurs et mineurs. Le contexte
     vient de l'accord precedent. Pas de tri par mode a cette etape.
   - Billboard : l'index donne 742 couples titre et artiste distincts pour 890 annotations ; les auteurs annoncent
-    740 morceaux (au moins un ecart d'ecriture : "Righteous Brothers" et "The Righteous Brothers").
+    740 morceaux. L'index ecrit trois morceaux de deux facons ("Righteous Brothers" et "The Righteous Brothers",
+    une apostrophe en plus ou en moins pour deux autres) : 739 une fois ces ecritures rapprochees. Le champ
+    `morceaux` de la table garde 742, le compte brut de l'index, et le dit dans son titre.
   - Moteur 0.3.0 : `tables.h` (Table, Comptage, Ligne ; `occurrences`, `suivants`), lecture dans `savoir.cpp`.
     Le chargeur refuse une table dont un symbole ne se relit pas, dont deux symboles designent la meme chose, dont
     une suite depasse ce qu'elle contient, ou dont le nombre de passages ne tombe pas juste. Format de la base
     inchange (1) : la section `tables` du manifeste est facultative.
-  - Tests : petite table ecrite a la main, 25 tables fautives (une erreur chacune), tableaux publies, reperes des
-    vraies tables, quatre proprietes RapidCheck de plus. GCC et Clang sans avertissement.
+  - Tests : petite table ecrite a la main, 33 tables fautives (une erreur chacune), tableaux publies, reperes des
+    vraies tables, cinq proprietes RapidCheck de plus dont une sur des tables fabriquees au hasard et recomptees
+    naivement. Nouveau test `compost_donnees` : `tables.py essais`, une centaine de cas ecrits a la main pour les
+    lecteurs, la reduction au vocabulaire et le comptage ; lance par `ctest` quand Python est la.
+    GCC, Clang et MSVC sans avertissement.
+  - Relecture par un second agent avant fusion (2026-12-01), rien de bloquant. Il a recompte les trois vocabulaires
+    des deux corpus avec ses propres lecteurs : aucun ecart, sur toutes les cellules. Il a compare le lecteur du
+    Rock Corpus aux analyses developpees des auteurs, relu les nombres des tableaux publies, et essaye 66 bases
+    fautives sous ASan et UBSan sans plantage. Corrige dans la meme PR : un pourcentage mal attribue dans la fiche
+    du palier (sans tierce et ecritures non documentees confondus) ; aucun test ne couvrait la lecture des qualites
+    (d'ou `essais`) ; `11` hors de V dans le Rock Corpus range par erreur avec les accords sans tierce ; lecteurs
+    qui sautaient en silence un fichier mal forme ; notice de licence plus exacte ; date impossible acceptee par
+    le chargeur.
   - Pas fait, volontairement : probabilites et surprise (etape 4), durees des accords, debuts et fins de morceau,
     sections (Billboard les annote : a reprendre si le generateur en a besoin), tri par mode.
 - Suite : etape 4, fonction par style, generateur de progressions, Surprise, hasard a compteur.

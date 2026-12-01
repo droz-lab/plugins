@@ -598,7 +598,7 @@
           "genre": "accords",
           "symboles": ["I", "i", "I+", "bII", "bii°", "II", "ii", "ii°", "bIII", "biii", "III", "iii", "iii°", "IV", "iv", "#IV", "#iv°", "V", "v", "V+", "bVI", "bvi", "bvi°", "VI", "vi", "vi°", "bVII", "bvii", "VII", "vii", "vii°"],
           "passages": 1231,
-          "hors": [["ecriture non documentee", 289], ["sans degre 3", 316]],
+          "hors": [["ecriture non documentee", 297], ["sans degre 3", 308]],
           "suites": [
             [
               [0, 9280, 336],
@@ -1807,7 +1807,7 @@
           "genre": "accords",
           "symboles": ["I", "i", "I+", "I7", "IM7", "i7", "bII", "bii°", "bII7", "bIIM7", "bii°7", "II", "ii", "ii°", "II7", "IIM7", "ii7", "iiø7", "bIII", "biii", "bIII7", "bIIIM7", "biii7", "III", "iii", "iii°", "III7", "IIIM7", "iii7", "iiiø7", "IV", "iv", "IV7", "IVM7", "iv7", "#IV", "#iv°", "#IV7", "#ivø7", "#iv°7", "V", "v", "V+", "V7", "v7", "bVI", "bvi", "bVI7", "bVIM7", "bvi°7", "VI", "vi", "vi°", "VI7", "VIM7", "vi7", "viø7", "bVII", "bVII7", "bVIIM7", "bvii7", "VII", "vii", "vii°", "VII7", "vii7", "viiø7", "vii°7"],
           "passages": 1231,
-          "hors": [["ecriture non documentee", 289], ["sans degre 3", 316]],
+          "hors": [["ecriture non documentee", 297], ["sans degre 3", 308]],
           "suites": [
             [
               [0, 9167, 328],

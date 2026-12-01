@@ -40,6 +40,8 @@ def lire_regles(texte):
         if ':' not in ligne:
             raise Erreur(f'ligne {numero} : pas de deux-points')
         gauche, droite = ligne.split(':', 1)
+        if gauche.strip() in regles:
+            raise Erreur(f'ligne {numero} : la regle {gauche.strip()} est definie deux fois')
         regles[gauche.strip()] = droite.split()
     return regles
 
@@ -77,11 +79,14 @@ def developper(regles, nom='S', pile=()):
 
 
 def ton(texte):
-    """Classe de hauteur d'un ton ecrit "C", "F#" ou "Bb" ; None si ce n'est pas un ton (une mesure : "3/4")."""
+    """Classe de hauteur d'un ton ecrit "C", "F#" ou "Bb" ; None pour une mesure ("3/4", ou "0" : sans mesure).
+    Tout autre crochet est une Erreur : on ne prend pas un ton mal ecrit pour une mesure."""
     m = re.fullmatch(r'([A-G])([b#]?)', texte)
-    if not m:
+    if m:
+        return (NOTES[m.group(1)] + ALTERATIONS[m.group(2)]) % 12
+    if texte == '0' or re.fullmatch(r'\d+/\d+', texte):
         return None
-    return (NOTES[m.group(1)] + ALTERATIONS[m.group(2)]) % 12
+    raise Erreur(f'crochet incompris : [{texte}]')
 
 
 def classe(symbole):
@@ -102,16 +107,17 @@ def tons(symbole):
     Conventions des auteurs : majuscule = triade majeure, minuscule = mineure, "o" diminuee, "a"
     augmentee ; majuscule + 7 = septieme majeure, sauf V7 qui est une septieme de dominante ;
     minuscule + 7 = septieme mineure ; d7 dominante, h7 demi-diminuee, x7 diminuee ; "s4" = quarte
-    suspendue, sans tierce ; V11 = IV sur une basse de V, donc sans tierce. Les auteurs previennent
-    qu'ils n'ont pas entierement normalise ce qui suit le chiffre : tout ce qui sort de cette liste
-    est rendu comme non documente, sans rien deviner.
+    suspendue, sans tierce (seule ou apres un 7) ; V11 = IV sur une basse de V, donc sans tierce.
+    Les auteurs previennent qu'ils n'ont pas entierement normalise ce qui suit le chiffre : tout ce
+    qui sort de cette liste est rendu comme non documente, sans rien deviner. "ii11" en fait partie :
+    les auteurs ne definissent le 11 que sur V.
     """
     m = RE_CHIFFRE.match(symbole.split('/')[0])
     if not m:
         return None, ILLISIBLE
     alteration, chiffre, suffixe = m.groups()
     majuscule = chiffre.isupper()
-    if re.fullmatch(r'7?s\d+', suffixe) or suffixe == '11':
+    if suffixe in ('s4', '7s4') or (suffixe == '11' and chiffre == 'V' and alteration == ''):
         return None, SANS_TIERCE
     s = RE_SUFFIXE.match(suffixe)
     if not s:

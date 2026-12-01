@@ -2,8 +2,10 @@
 
 Format decrit par ses auteurs :
 https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/
-Accords : syntaxe de Harte et al. (ISMIR 2005), plus les raccourcis ajoutes par le projet
-(1, 5, sus2, 11, maj11, min11, 13, maj13, min13).
+Accords : syntaxe de Harte et al. (ISMIR 2005), plus les raccourcis ajoutes par le projet. Leurs
+sons sont ceux du tableau 1 de de Haas et Burgoyne, "Parsing the Billboard Chord Transcriptions"
+(rapport UU-CS-2012-018, Utrecht, 2012) : 5, sus2, 11, maj11, min11, 13, maj13, min13. Le "1"
+(basse seule, sans accord) est decrit sur la page du projet.
 
 Bibliotheque standard seulement.
 """
@@ -18,7 +20,8 @@ RACCOURCIS = {
     'minmaj7': 'b3 5 7', 'maj6': '3 5 6', 'min6': 'b3 5 6',
     '9': '3 5 b7 9', 'maj9': '3 5 7 9', 'min9': 'b3 5 b7 9',
     'sus4': '4 5', 'sus2': '2 5',
-    # Ajouts du projet Billboard : "the corresponding chords in traditional jazz notation".
+    # Ajouts du projet Billboard (de Haas et Burgoyne 2012, tableau 1). Leur "11" a une tierce ; les
+    # auteurs notent que les musiciens omettent souvent des sons des accords de onzieme et de treizieme.
     '11': '3 5 b7 9 11', 'maj11': '3 5 7 9 11', 'min11': 'b3 5 b7 9 11',
     '13': '3 5 b7 9 11 13', 'maj13': '3 5 7 9 11 13', 'min13': 'b3 5 b7 9 11 13',
     '1': '', '5': '5',
@@ -93,10 +96,12 @@ def evenements(texte):
                 note = re.fullmatch(r'([A-G])([b#]*)', m.group(1))
                 tonique = classe_note(*note.groups()) if note else None  # "?" : pas de ton
             continue
-        _, _, contenu = ligne.partition('\t')
+        _, tabulation, contenu = ligne.partition('\t')
         premier, dernier = contenu.find('|'), contenu.rfind('|')
-        if premier < 0 or premier == dernier:
+        if premier < 0 and tabulation:
             continue  # silence, end, ou une ligne sans accords
+        if premier < 0 or premier == dernier:
+            raise Erreur(f'ligne incomprise (pas de tabulation, ou une seule barre) : {ligne}')
         phrase = []
         for jeton in contenu[premier:dernier].replace('|', ' ').split():
             if jeton == '.' or re.fullmatch(r'\(\d+/\d+\)', jeton):

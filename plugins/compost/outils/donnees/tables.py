@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tables de comptage de Compost (palier 1, etape 3). Hors compilation, bibliotheque standard seulement.
 
+  python tables.py essais              verifie les lecteurs et le comptage sur des cas ecrits a la main (sans corpus)
   python tables.py recuperer <cache>   telecharge les corpus de sources.json dans <cache> et verifie leur empreinte
   python tables.py controler <cache>   compare le lecteur du Rock Corpus aux listes d'accords de ses auteurs
   python tables.py faire <cache>       ecrit savoir/tables/*.json et les fichiers d'essai du moteur
@@ -359,7 +360,8 @@ def table(identifiant, titre, corpus, cles, liste, analyses, morceaux):
 
 def ecrire(chemin, contenu):
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(contenu, encoding='utf-8', newline='\n')
+    with open(chemin, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(contenu)
     print(f'  ecrit : {chemin.relative_to(COMPOST)} ({len(contenu.encode("utf-8")) // 1024} ko)')
 
 
@@ -372,8 +374,186 @@ def bilan(nom, liste, analyses, morceaux):
               f'{len(c.suites[1]):5} paires, {len(c.suites[2]):6} triplets, hors vocabulaire {hors} '
               f'({100 * hors / max(1, accords + hors):.1f} %)')
         for raison, nombre in sorted(c.hors.items()):
-            exemples = ', '.join(f'{s or "(rien)"} x{n}' for s, n in c.exemples[raison].most_common(8))
+            exemples = ', '.join(f'{s or "(rien)"} x{n}' for s, n in c.exemples[raison].most_common())
             print(f'      {raison} : {nombre}  ({exemples})')
+
+
+# --------------------------------------------------------------------------------------------
+# Essais : des cas ecrits a la main, sans corpus. Lances par ctest quand Python est la.
+
+def essais():
+    echecs = []
+
+    def egal(quoi, obtenu, attendu):
+        if obtenu != attendu:
+            echecs.append(f'{quoi} : obtenu {obtenu!r}, attendu {attendu!r}')
+
+    def leve(quoi, fonction, erreur):
+        try:
+            fonction()
+        except erreur:
+            return
+        echecs.append(f'{quoi} : aurait du etre refuse')
+
+    majeur, mineur = {3: 0, 5: 0}, {3: -1, 5: 0}
+    rc, bb = rock_corpus, billboard
+
+    # Rock Corpus : ce qui suit le chiffre (page des auteurs, "Chord Symbols").
+    for symbole, attendu in [
+        ('I', (majeur, None)), ('i', (mineur, None)), ('bVII', (majeur, None)), ('I64', (majeur, None)), ('vi6', (mineur, None)),
+        ('viio', ({3: -1, 5: -1}, None)), ('iio6', ({3: -1, 5: -1}, None)), ('Va', ({3: 0, 5: 1}, None)),
+        ('V7', ({3: 0, 5: 0, 7: -1}, None)),      # l'exception : V7 est une septieme de dominante
+        ('V65/IV', ({3: 0, 5: 0, 7: -1}, None)),  # et ses renversements, y compris en accord applique
+        ('IV7', ({3: 0, 5: 0, 7: 0}, None)),      # majuscule + 7 : septieme majeure
+        ('bV7', ({3: 0, 5: 0, 7: 0}, None)),      # bV n'est pas V
+        ('ii7', ({3: -1, 5: 0, 7: -1}, None)), ('ii65', ({3: -1, 5: 0, 7: -1}, None)),
+        ('Id7', ({3: 0, 5: 0, 7: -1}, None)), ('bVIId43', ({3: 0, 5: 0, 7: -1}, None)),
+        ('iih7', ({3: -1, 5: -1, 7: -1}, None)), ('iih43', ({3: -1, 5: -1, 7: -1}, None)),
+        ('viix7', ({3: -1, 5: -1, 7: -2}, None)), ('viix42/V', ({3: -1, 5: -1, 7: -2}, None)),
+        ('Vs4', (None, rc.SANS_TIERCE)), ('V7s4', (None, rc.SANS_TIERCE)), ('V11', (None, rc.SANS_TIERCE)),
+        ('ii11', (None, rc.NON_DOCUMENTE)), ('bV11', (None, rc.NON_DOCUMENTE)), ('Vs2', (None, rc.NON_DOCUMENTE)),
+        ('IV9', (None, rc.NON_DOCUMENTE)), ('V+11', (None, rc.NON_DOCUMENTE)), ('Id9', (None, rc.NON_DOCUMENTE)),
+        ('Id7#9', (None, rc.NON_DOCUMENTE)), ('bVIb5', (None, rc.NON_DOCUMENTE)), ('Va7', (None, rc.NON_DOCUMENTE)),
+        ('Io', (None, rc.NON_DOCUMENTE)), ('ia', (None, rc.NON_DOCUMENTE)), ('id7', (None, rc.NON_DOCUMENTE)),
+        ('Ih7', (None, rc.NON_DOCUMENTE)), ('Ix7', (None, rc.NON_DOCUMENTE)), ('Id', (None, rc.NON_DOCUMENTE)),
+        ('X', (None, rc.ILLISIBLE)),
+    ]:
+        egal(f'Rock Corpus, sons de {symbole}', rc.tons(symbole), attendu)
+    for symbole, attendu in [('I', 0), ('bII', 1), ('#IV', 6), ('bVII', 10), ('vii', 11), ('V/ii', 9), ('viix42/V', 6),
+                             ('V7/vi', 4), ('IV/IV', 10), ('iv6', 5), ('Vs4', 7), ('X', None), ('V/x', None)]:
+        egal(f'Rock Corpus, fondamentale de {symbole}', rc.classe(symbole), attendu)
+
+    # Rock Corpus : regles imbriquees, repetitions, tons et leur portee, mesures, points, silences.
+    analyse = """
+        % un exemple
+        A: I IV | V |         % deux mesures
+        B: [D] $A I . . ii |
+        C: R | I |*3 [3/4] IV | [0] | V [E] I |
+        S: [C] $A*2 $B $A $C
+    """
+    do, re_, mi = 0, 2, 4
+    F = rc.Fraction
+    egal('Rock Corpus, analyse developpee', rc.accords(analyse), [
+        (F(0), 'I', do), (F(1, 2), 'IV', do), (F(1), 'V', do),
+        (F(2), 'I', do), (F(5, 2), 'IV', do), (F(3), 'V', do),
+        (F(4), 'I', re_), (F(9, 2), 'IV', re_), (F(5), 'V', re_),                                 # B impose son ton a A
+        (F(6), 'I', re_), (F(25, 4), 'I', re_), (F(13, 2), 'I', re_), (F(27, 4), 'ii', re_),
+        (F(7), 'I', do), (F(15, 2), 'IV', do), (F(8), 'V', do),                                   # au retour, le ton de S
+        (F(10), 'I', do), (F(11), 'I', do), (F(12), 'I', do),                                     # R ne donne rien ; |*3 = trois barres
+        (F(13), 'IV', do), (F(14), 'IV', do), (F(15), 'V', do), (F(31, 2), 'I', mi),              # mesure vide ; ton en milieu de mesure
+    ])
+    egal('Rock Corpus, fusion des auteurs', [(float(d), s, r, t) for d, s, r, t in rc.fusionner(rc.accords('S: [G] I I6 | i IV | [A] IV | X |'))],
+         [(0.0, 'I', 0, 7), (1.5, 'IV', 5, 7), (2.0, 'IV', 5, 9), (3.0, 'X', -1, 9)])
+    leve('Rock Corpus, regle inconnue', lambda: rc.accords('S: [C] $A'), rc.Erreur)
+    leve('Rock Corpus, regle qui s\'appelle', lambda: rc.accords('A: $S\nS: [C] $A'), rc.Erreur)
+    leve('Rock Corpus, regle en double', lambda: rc.accords('A: I |\nA: V |\nS: [C] $A'), rc.Erreur)
+    leve('Rock Corpus, mesure non fermee', lambda: rc.accords('S: [C] I | V'), rc.Erreur)
+    leve('Rock Corpus, crochet incompris', lambda: rc.accords('S: [Am] I |'), rc.Erreur)
+
+    # Billboard : syntaxe de Harte, raccourcis, degres ajoutes et retires, basse ignoree.
+    for texte, attendu in [
+        ('C:maj', (0, majeur, None)), ('A:min', (9, mineur, None)), ('C', (0, majeur, None)), ('C:(3,5)', (0, majeur, None)),
+        ('F#:dim', (6, {3: -1, 5: -1}, None)), ('Gb:aug', (6, {3: 0, 5: 1}, None)), ('Cb:maj', (11, majeur, None)), ('B#:min', (0, mineur, None)),
+        ('G:7', (7, {3: 0, 5: 0, 7: -1}, None)), ('C:maj7', (0, {3: 0, 5: 0, 7: 0}, None)), ('D:min7', (2, {3: -1, 5: 0, 7: -1}, None)),
+        ('B:hdim7', (11, {3: -1, 5: -1, 7: -1}, None)), ('B:dim7', (11, {3: -1, 5: -1, 7: -2}, None)), ('A:minmaj7', (9, {3: -1, 5: 0, 7: 0}, None)),
+        ('C:maj6', (0, {3: 0, 5: 0, 6: 0}, None)), ('C:min6', (0, {3: -1, 5: 0, 6: 0}, None)),
+        ('C:9', (0, {3: 0, 5: 0, 7: -1, 9: 0}, None)), ('C:maj9', (0, {3: 0, 5: 0, 7: 0, 9: 0}, None)), ('C:min9', (0, {3: -1, 5: 0, 7: -1, 9: 0}, None)),
+        ('C:11', (0, {3: 0, 5: 0, 7: -1, 9: 0, 11: 0}, None)), ('C:min11', (0, {3: -1, 5: 0, 7: -1, 9: 0, 11: 0}, None)),
+        ('C:13', (0, {3: 0, 5: 0, 7: -1, 9: 0, 11: 0, 13: 0}, None)), ('C:maj13', (0, {3: 0, 5: 0, 7: 0, 9: 0, 11: 0, 13: 0}, None)),
+        ('C:sus4', (0, {4: 0, 5: 0}, None)), ('C:sus2', (0, {2: 0, 5: 0}, None)), ('C:sus4(b7,9)', (0, {4: 0, 5: 0, 7: -1, 9: 0}, None)),
+        ('C:1', (0, {}, None)), ('C:5', (0, {5: 0}, None)), ('E:1(b3,b7)/b7', (4, {3: -1, 7: -1}, None)),
+        ('Ab:min7(11)/b3', (8, {3: -1, 5: 0, 7: -1, 11: 0}, None)), ('C:7(#9)', (0, {3: 0, 5: 0, 7: -1, 9: 1}, None)),
+        ('C:aug(b7)', (0, {3: 0, 5: 1, 7: -1}, None)), ('C:maj/5', (0, majeur, None)), ('C:maj(*5)', (0, {3: 0}, None)),
+        ('C:maj7(b7)', (0, None, bb.DEGRE_EN_DOUBLE)), ('C:maj7(#5)', (0, None, bb.DEGRE_EN_DOUBLE)), ('C:7(b9,#9)', (0, {3: 0, 5: 0, 7: -1, 9: -1}, None)),
+    ]:
+        egal(f'Billboard, accord {texte}', bb.lire_accord(texte), attendu)
+    leve('Billboard, raccourci inconnu', lambda: bb.lire_accord('C:majeur'), bb.Erreur)
+    leve('Billboard, accord incompris', lambda: bb.lire_accord('H:maj'), bb.Erreur)
+    leve('Billboard, degre incompris', lambda: bb.lire_accord('C:maj(neuf)'), bb.Erreur)
+
+    # Billboard : une annotation entiere. Phrase repetee, silences, passage non annote, ton qui change, ton inconnu.
+    annotation = '\n'.join([
+        '# title: exemple', '# artist: personne', '# metre: 4/4', '# tonic: C', '',
+        '0.0\tsilence',
+        '1.0\tA, intro, | C:maj | F:maj . G:7 . |, (guitar)',
+        '2.0\tB, verse, | A:min | (3/4) G:sus4 G:maj | x2, (voice',
+        '3.0\t| N | C:maj | &pause | * | C:maj | ->',
+        '# tonic: D',
+        '4.0\t| D:maj | A:maj/3 |',
+        '# tonic: ?',
+        '5.0\t| D:maj | N |',
+        '6.0\tend',
+    ])
+    acc = lambda ton, racine, sons, symbole, raison=None: ('accord', ton, racine, sons, raison, symbole)
+    S, X = ('silence',), ('coupure',)
+    sus4 = {4: 0, 5: 0}
+    phrase = [acc(0, 9, mineur, 'A:min'), acc(0, 7, sus4, 'G:sus4'), acc(0, 7, majeur, 'G:maj')]
+    egal('Billboard, annotation', bb.evenements(annotation), [
+        acc(0, 0, majeur, 'C:maj'), acc(0, 5, majeur, 'F:maj'), acc(0, 7, {3: 0, 5: 0, 7: -1}, 'G:7'),
+        *phrase, *phrase,
+        S, acc(0, 0, majeur, 'C:maj'), S, X, acc(0, 0, majeur, 'C:maj'),
+        acc(2, 0, majeur, 'D:maj'), acc(2, 7, majeur, 'A:maj/3'),
+        X, S,
+    ])
+    leve('Billboard, une seule barre', lambda: bb.evenements('# tonic: C\n1.0\t| C:maj'), bb.Erreur)
+    leve('Billboard, pas de tabulation', lambda: bb.evenements('# tonic: C\n1.0 | C:maj |'), bb.Erreur)
+    leve('Billboard, jeton incompris', lambda: bb.evenements('# tonic: C\n1.0\t| C:maj | x2, | D:maj |'), bb.Erreur)
+
+    # Reduction au vocabulaire du systeme.
+    systeme = Systeme(SAVOIR / 'systemes' / f'{SYSTEME}.json', SYSTEME)
+
+    def reduit(classe, sons, maximum):
+        rang, raison = systeme.qualite(sons, maximum)
+        return systeme.ecrire_accord(classe, rang) if rang is not None else raison
+
+    trois, quatre = systeme.sons[0], systeme.sons[-1]
+    for classe, sons, maximum, attendu in [
+        (0, majeur, trois, 'I'), (0, majeur, quatre, 'I'), (9, mineur, quatre, 'vi'), (10, majeur, trois, 'bVII'), (6, {3: -1, 5: -1}, trois, '#iv°'),
+        (7, {3: 0, 5: 0, 7: -1}, trois, 'V'), (7, {3: 0, 5: 0, 7: -1}, quatre, 'V7'), (0, {3: 0, 5: 0, 7: 0}, quatre, 'IM7'),
+        (2, {3: -1, 5: 0, 7: -1}, quatre, 'ii7'), (0, {3: -1, 5: 0, 7: 0}, quatre, 'iM7'), (11, {3: -1, 5: -1, 7: -1}, quatre, 'viiø7'),
+        (11, {3: -1, 5: -1, 7: -2}, quatre, 'vii°7'), (4, {3: 0, 5: 1}, quatre, 'III+'), (0, {3: 0, 5: 1, 7: -1}, quatre, 'I+7'),
+        (0, {3: 0, 5: 0, 6: 0}, quatre, 'I'), (0, {3: 0, 5: 0, 7: -1, 9: 1, 13: 0}, quatre, 'I7'),   # sixte, neuvieme, treizieme ignorees
+        (1, majeur, trois, 'bII'), (3, majeur, trois, 'bIII'), (8, majeur, trois, 'bVI'),
+        (0, sus4, quatre, 'sans degre 3'), (0, {5: 0}, trois, 'sans degre 3'), (0, {}, trois, 'sans degre 3'),
+        (0, {3: 0}, trois, 'sans degre 5'), (0, {3: -1, 7: -1}, quatre, 'sans degre 5'),
+        (0, {3: 0, 5: -1}, trois, HORS_SYSTEME), (0, {3: 0, 5: -1, 7: -1}, quatre, HORS_SYSTEME), (0, {3: 0, 5: 0, 7: -2}, quatre, HORS_SYSTEME),
+    ]:
+        egal(f'reduction de {sons} a {maximum} sons sur la classe {classe}', reduit(classe, sons, maximum), attendu)
+    egal('fondamentales ecrites', [systeme.ecrire_degre(c) for c in range(systeme.periode)], ORTHOGRAPHE.split())
+
+    # Comptage : deux analyses ecrites a la main.
+    un = [acc(0, 0, majeur, 'I'), acc(0, 0, majeur, 'I6'), acc(0, 0, {3: 0, 5: 0, 7: 0}, 'I7'), acc(0, 5, majeur, 'IV'), S, acc(0, 5, majeur, 'IV'),
+          acc(0, 7, sus4, 'Vs4', 'sans degre 3'), acc(0, 7, sus4, 'Vs4', 'sans degre 3'), acc(0, 7, majeur, 'V'), X, acc(0, 0, majeur, 'I'),
+          acc(2, 0, majeur, 'I'), acc(2, None, None, 'X', 'fondamentale illisible'), acc(2, 5, majeur, 'IV')]
+    deux = [acc(0, 0, majeur, 'I'), acc(0, 5, majeur, 'IV'), acc(0, 7, majeur, 'V'), acc(0, 0, majeur, 'I'), acc(0, 5, majeur, 'IV')]
+    liste = comptages(systeme)
+    for c in liste:
+        c.ajouter('un', un)
+        c.ajouter('deux', deux)
+    f, t, a = [c.rendre() for c in liste]
+    egal('comptage, fondamentales', f, {
+        'nom': 'fondamentales', 'genre': 'degres', 'symboles': ['1', '4', '5'], 'passages': 5, 'hors': [['fondamentale illisible', 1]],
+        'suites': [[[0, 5, 2], [1, 4, 2], [2, 2, 2]],
+                   [[0, 1, 3, 2], [1, 2, 2, 2], [2, 0, 1, 1]],
+                   [[0, 1, 2, 2, 2], [1, 2, 0, 1, 1], [2, 0, 1, 1, 1]]],
+    })
+    egal('comptage, triades', t, {
+        'nom': 'triades', 'genre': 'accords', 'symboles': ['I', 'IV', 'V'], 'passages': 6, 'hors': [['fondamentale illisible', 1], ['sans degre 3', 1]],
+        'suites': [[[0, 5, 2], [1, 4, 2], [2, 2, 2]],
+                   [[0, 1, 3, 2], [1, 2, 1, 1], [2, 0, 1, 1]],
+                   [[0, 1, 2, 1, 1], [1, 2, 0, 1, 1], [2, 0, 1, 1, 1]]],
+    })
+    egal('comptage, accords', a, {
+        'nom': 'accords', 'genre': 'accords', 'symboles': ['I', 'IM7', 'IV', 'V'], 'passages': 6, 'hors': [['fondamentale illisible', 1], ['sans degre 3', 1]],
+        'suites': [[[0, 5, 2], [1, 1, 1], [2, 4, 2], [3, 2, 2]],
+                   [[0, 1, 1, 1], [0, 2, 2, 1], [1, 2, 1, 1], [2, 3, 1, 1], [3, 0, 1, 1]],
+                   [[0, 1, 2, 1, 1], [0, 2, 3, 1, 1], [2, 3, 0, 1, 1], [3, 0, 2, 1, 1]]],
+    })
+
+    for e in echecs:
+        print('ECHEC : ' + e)
+    print('essais des lecteurs et du comptage : ' + ('tout passe' if not echecs else f'{len(echecs)} echec(s)'))
+    return not echecs
 
 
 # --------------------------------------------------------------------------------------------
@@ -450,7 +630,8 @@ def faire(cache):
     ecrire(SAVOIR / 'tables' / 'billboard.json', texte_json(table(
         'table-billboard',
         'Suites d\'accords de McGill Billboard : 890 annotations tirees au hasard des classements Billboard Hot 100 '
-        '(1958-1991). Un morceau tire plusieurs fois est compte autant de fois, comme le recommandent les auteurs',
+        '(1958-1991). Un morceau tire plusieurs fois est compte autant de fois, comme le recommandent les auteurs. '
+        'Morceaux : couples titre et artiste tels qu\'ecrits dans l\'index (les auteurs annoncent 740 morceaux)',
         'billboard', ['annotations', 'index'], liste, analyses, morceaux)))
 
     # Fichier d'essai du moteur : les analyses d'origine de l'article de 2011. Le test compost_moteur
@@ -469,6 +650,8 @@ def faire(cache):
         ecrire(dossier / 'systemes' / f'{SYSTEME}.json', systeme_ecrit)
 
 def main():
+    if sys.argv[1:] == ['essais']:
+        return 0 if essais() else 1
     if len(sys.argv) != 3 or sys.argv[1] not in ('recuperer', 'controler', 'faire'):
         print(__doc__)
         return 2

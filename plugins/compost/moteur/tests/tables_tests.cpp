@@ -214,6 +214,14 @@ void tablesFautives (const std::filesystem::path& dossier)
         { "tables[22].comptages[1].nom", "existe deja" },
         { "tables[23].comptages[0].hors", "une seule fois" },
         { "tables[24].comptages[0].suites", "attendu de 1 a" },
+        { "tables[25].comptages[0].suites[0][0]", "occurrences" },
+        { "tables[26].comptages[0].suites[0][0]", "nombres entiers" },
+        { "tables[27].comptages[0].suites[0][0]", "analyses du corpus" },
+        { "tables[28].comptages[0].hors", "paires" },
+        { "tables[29].comptages[0].suites", "attendu de 1 a" },
+        { "tables[30].comptages[0].symboles", "liste de textes" },
+        { "tables[31].corpus.recupere", "date" },
+        { "tables[32].comptages[0].suites[0][0]", "occurrences" },
     };
     for (const auto& a : attendus)
         verifier (contient (base, std::string ("fautes.json : champ \"") + a.champ + "\"", a.mot),
@@ -279,8 +287,12 @@ void tablesReelles (const Base& base)
                       "Rock Corpus : IV-I 4711 fois, V-I 3642 fois, bVII-IV-I 448 fois");
     if (billboard != nullptr)
         if (const auto* a = billboard->comptage ("accords"))
-            verifier (a->occurrences ({ a->rang ("V7"), a->rang ("I") }) == 1567 && a->occurrences ({ a->rang ("ii7"), a->rang ("V7"), a->rang ("I") }) > 0,
-                      "Billboard : V7-I 1567 fois, ii7-V7-I present");
+        {
+            const auto* cadence = a->trouver ({ a->rang ("ii7"), a->rang ("V7"), a->rang ("I") });
+            verifier (a->occurrences ({ a->rang ("V7"), a->rang ("I") }) == 1567 && cadence != nullptr
+                          && cadence->occurrences == 204 && cadence->analyses == 50,
+                      "Billboard : V7-I 1567 fois, ii7-V7-I 204 fois dans 50 annotations");
+        }
     std::cout << "tables : " << base.tables.size() << " table(s) dans savoir/\n";
 }
 }

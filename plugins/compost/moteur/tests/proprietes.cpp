@@ -8,9 +8,13 @@
 #include <rapidcheck.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <map>
 #include <set>
+#include <string>
+#include <vector>
 
 namespace
 {
@@ -38,6 +42,58 @@ const Ligne& ligneAuHasard (const Comptage& c)
     const auto& lignes = c.suites[*rc::gen::inRange<size_t> (0, c.suites.size())];
     RC_PRE (! lignes.empty());
     return lignes[*rc::gen::inRange<size_t> (0, lignes.size())];
+}
+
+// Un comptage fabrique ici, sans passer par un fichier : des passages au hasard, comptes par une
+// boucle toute simple. Sert a verifier les recherches de tables.cpp contre un decompte naif.
+struct Fabrique
+{
+    Comptage comptage;
+    std::vector<std::vector<int>> passages;
+};
+
+Fabrique comptageFabrique()
+{
+    Fabrique f;
+    const int symboles = *rc::gen::inRange (1, 6);
+    const int longueur = *rc::gen::inRange (1, 5);
+    for (int k = 0; k < symboles; ++k)
+        f.comptage.ecrits.push_back ("s" + std::to_string (k));
+    for (int p = *rc::gen::inRange (1, 8); p > 0; --p)
+    {
+        std::vector<int> passage;
+        for (int k = *rc::gen::inRange (1, 10); k > 0 || passage.empty(); --k)
+        {
+            const int symbole = *rc::gen::inRange (0, symboles);
+            if (passage.empty() || passage.back() != symbole)
+                passage.push_back (symbole);
+        }
+        f.passages.push_back (std::move (passage));
+    }
+    f.comptage.passages = static_cast<std::int64_t> (f.passages.size());
+    for (int n = 1; n <= longueur; ++n)
+    {
+        std::map<std::vector<int>, std::int64_t> comptes; // triees comme dans un fichier
+        for (const auto& passage : f.passages)
+            for (size_t i = 0; i + static_cast<size_t> (n) <= passage.size(); ++i)
+                ++comptes[{ passage.begin() + static_cast<std::ptrdiff_t> (i), passage.begin() + static_cast<std::ptrdiff_t> (i) + n }];
+        std::vector<Ligne> lignes;
+        for (const auto& [suite, nombre] : comptes)
+            lignes.push_back ({ suite, nombre, 1 });
+        f.comptage.suites.push_back (std::move (lignes));
+    }
+    return f;
+}
+
+// Combien de fois "suite" se rencontre dans les passages, suivie de "apres" symbole(s) au moins.
+std::int64_t decompte (const Fabrique& f, const std::vector<int>& suite, size_t apres = 0)
+{
+    std::int64_t n = 0;
+    for (const auto& passage : f.passages)
+        for (size_t i = 0; i + suite.size() + apres <= passage.size(); ++i)
+            if (std::equal (suite.begin(), suite.end(), passage.begin() + static_cast<std::ptrdiff_t> (i)))
+                ++n;
+    return n;
 }
 
 Accord accordAuHasard (const Systeme& s)
@@ -242,6 +298,66 @@ int main (int argc, char** argv)
                 if (l.suite == suite)
                     attendu = l.occurrences;
         RC_ASSERT (c.occurrences (suite) == attendu);
+    });
+
+    ok &= rc::check ("table fabriquee : occurrences, suivants et totaux redonnent le decompte naif des passages", [] {
+        const auto f = comptageFabrique();
+        const auto& c = f.comptage;
+        const int symboles = static_cast<int> (c.ecrits.size());
+
+        // Une suite quelconque : du passage ou du hasard, parfois trop longue ou hors des symboles.
+        std::vector<int> suite;
+        if (*rc::gen::arbitrary<bool>())
+        {
+            const auto& passage = f.passages[*rc::gen::inRange<size_t> (0, f.passages.size())];
+            const auto debut = *rc::gen::inRange<size_t> (0, passage.size());
+            const auto taille = *rc::gen::inRange<size_t> (0, passage.size() - debut + 1);
+            suite.assign (passage.begin() + static_cast<std::ptrdiff_t> (debut), passage.begin() + static_cast<std::ptrdiff_t> (debut + taille));
+        }
+        else
+            for (int k = *rc::gen::inRange (0, c.longueur() + 2); k > 0; --k)
+                suite.push_back (*rc::gen::inRange (-1, symboles + 1));
+
+        const bool comptee = ! suite.empty() && static_cast<int> (suite.size()) <= c.longueur();
+        RC_ASSERT (c.occurrences (suite) == (comptee ? decompte (f, suite) : 0));
+        RC_ASSERT ((c.trouver (suite) != nullptr) == (comptee && decompte (f, suite) > 0));
+
+        // Ce qui suit la suite : une ligne par symbole qui la prolonge, et leur somme = les fois ou elle est suivie.
+        const auto rendues = c.suivants (suite);
+        if (static_cast<int> (suite.size()) >= c.longueur())
+            RC_ASSERT (rendues.empty());
+        else
+        {
+            std::int64_t somme = 0;
+            int avant = -1;
+            for (const auto& l : rendues)
+            {
+                RC_ASSERT (l.suite.size() == suite.size() + 1 && std::equal (suite.begin(), suite.end(), l.suite.begin()));
+                RC_ASSERT (l.suite.back() > avant);
+                RC_ASSERT (l.occurrences == decompte (f, l.suite));
+                avant = l.suite.back();
+                somme += l.occurrences;
+            }
+            RC_ASSERT (somme == decompte (f, suite, 1));
+            for (int k = 0; k < symboles; ++k)
+            {
+                auto prolongee = suite;
+                prolongee.push_back (k);
+                const bool rendue = std::any_of (rendues.begin(), rendues.end(), [&] (const Ligne& l) { return l.suite == prolongee; });
+                RC_ASSERT (rendue == (decompte (f, prolongee) > 0));
+            }
+        }
+
+        // Un passage de k accords donne k - n + 1 suites de n.
+        for (int n = 1; n <= c.longueur() + 1; ++n)
+        {
+            std::int64_t attendu = 0;
+            for (const auto& passage : f.passages)
+                attendu += std::max<std::int64_t> (0, static_cast<std::int64_t> (passage.size()) - n + 1);
+            RC_ASSERT (c.total (n) == (n <= c.longueur() ? attendu : 0));
+        }
+        if (c.longueur() >= 2)
+            RC_ASSERT (c.total (1) - c.total (2) == c.passages);
     });
 
     ok &= rc::check ("table : chaque symbole se relit, et les totaux racontent les passages", [&] {
