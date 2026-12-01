@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | en cours : essai dans Live a faire (`ESSAI-LIVE.md`) |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | fiche ecrite, a valider |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | fiche relue par Fx le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -46,10 +46,15 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - Regles d'ecriture : separer ce qui vient de la perception (actif par defaut, debrayable) des conventions d'une
   tradition (profils nommes d'apres leur source).
 - Assistant : critique deterministe + citations + Claude par MCP. Pas de modele local.
-- Terrains d'ecoute en parallele : boucles mineures modales, pop et rock tonals, choral classique.
 - Licence : gratuit avant tout. Retenu par Claude a la demande de Fx : moteur et recettes en MIT, donnees en CC BY
   (tables issues de sources a partage a l'identique dans des fichiers separes, avec leur notice), plugin en AGPLv3
   (JUCE gratuit). La licence du depot reste a trancher a trois (docs/METHODE.md, 5.10).
+- Styles : quatre familles (classique et savante, rock pop folk, jazz funk hip-hop, electro) et un profil
+  personnalise. Mode de creation du profil personnalise a determiner : pas un entretien.
+- Mode `fx-mineur-plus` confirme : mineur naturel + sensible.
+- Nombre de voix elastique selon le morceau, propose par Compost avec sa raison.
+- Voulu, a cadrer : composer hors du DAW dans un outil relie a Compost, rendu de partition complet, composition en
+  notation.
 - Mode jam : hors de Compost (projet Maraboulegue), qui pourra s'appuyer sur le meme moteur.
 
 ## Ce que le palier 0 a appris
