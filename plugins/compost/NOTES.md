@@ -1,0 +1,67 @@
+# Compost
+
+Responsable : fx
+
+## But
+
+Generateur MIDI harmonique multipistes : la fonction harmonique comme moteur de plusieurs pistes coordonnees
+(progressions, voix, melodie, rythme, forme), avec une critique d'ecriture qui explique ses remarques.
+Projet de Fx, heberge au Droz Lab pour la methode, les sorties et la relecture a trois. Il ne depend d'aucun autre
+plugin du depot et ne pose pas de brique commune pour l'instant.
+
+Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible` (Compost) sont figes a la 0.0.1.
+
+## Paliers
+
+| Palier | Contenu | Etat |
+|---|---|---|
+| 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | en cours : essai dans Live a faire (`ESSAI-LIVE.md`) |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | fiche ecrite, a valider |
+| 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
+| 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
+| 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
+| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
+| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
+
+## Etat
+
+- v0.0.1 (2026-12-01) : plugin d'essai de routage. Aucune theorie : progression fixe i, iv, V, i, quatre roles
+  ecrits en dur (`src/Motifs.h`). Chef et pupitres partagent la tonique par une variable commune au processus.
+  Sortie MIDI calee a la position de l'hote, note-off garanti (arret, saut, boucle, contournement).
+  Temoin sonore interne, muet par defaut. Bouton qui depose un clip MIDI de 4 mesures par glisser-deposer.
+- Tests : `compost_routage` (plugin entier) et tests communs.
+- Pas encore essaye dans un vrai DAW : c'est l'objet de `ESSAI-LIVE.md`.
+
+## Decisions (Fx, 2026-12-01)
+
+- Forme dans Live : un chef et des pupitres, une instance par piste. Live seul pour l'instant (pas de Bitwig).
+- Le moteur de theorie s'ecrit d'abord comme une bibliotheque C++ sans JUCE, ecoutee par des clips dans Live.
+  Il vit dans `plugins/compost/moteur/`, pas dans `libs/` : pas de brique commune tant que le projet est personnel.
+- Pas de mini-DAW ni d'editeur interne : le piano roll de Live suffit. Cible : des clips generes par piste, en
+  Session ou en Arrangement, qui s'adaptent aux retouches faites a la main (conflits detectes, reparations proposees).
+- Methode Droz : on garde les regles d'etat de l'art (temps reel, etat, tests, Verdict). La limite de six reglages
+  en facade n'est pas une contrainte de conception pour Compost ; tant que le Verdict la verifie, la fiche liste
+  six reglages au plus et le reste s'ouvre sur place.
+- Trois niveaux de savoir affiches separement : prouve, convention, imaginaire personnel.
+- Regles d'ecriture : separer ce qui vient de la perception (actif par defaut, debrayable) des conventions d'une
+  tradition (profils nommes d'apres leur source).
+- Assistant : critique deterministe + citations + Claude par MCP. Pas de modele local.
+- Terrains d'ecoute en parallele : boucles mineures modales, pop et rock tonals, choral classique.
+- Licence : gratuit avant tout. Retenu par Claude a la demande de Fx : moteur et recettes en MIT, donnees en CC BY
+  (tables issues de sources a partage a l'identique dans des fichiers separes, avec leur notice), plugin en AGPLv3
+  (JUCE gratuit). La licence du depot reste a trancher a trois (docs/METHODE.md, 5.10).
+- Mode jam : hors de Compost (projet Maraboulegue), qui pourra s'appuyer sur le meme moteur.
+
+## Ce que le palier 0 a appris
+
+A remplir apres l'essai dans Live. Les lecons utiles a tous vont dans `docs/PIEGES.md`.
+
+## Pieges rencontres
+
+- `juce::MidiBuffer::addEvent` peut allouer. Le plugin ecrit dans son propre tampon, reserve dans `prepareToPlay`
+  (`ensureSize`), puis le recopie dans celui de l'hote. Ne pas les echanger (`swapWith`) : on recupere alors le
+  tampon de l'hote, sans reserve. Reste une alerte "temps reel" dans les tests communs : leur tampon MIDI part vide
+  et grandit a la premiere note. Le wrapper VST3 de JUCE reserve le sien, donc pas d'allocation dans un vrai hote
+  tant qu'un bloc reste sous environ 200 evenements.
+- Date d'un evenement dans le bloc : premier echantillon a la date ou juste apres ; s'il tombe apres le bloc, il
+  attend le suivant. La date absolue ne depend alors plus de la taille de bloc.
