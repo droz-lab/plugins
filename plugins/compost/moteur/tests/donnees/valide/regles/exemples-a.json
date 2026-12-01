@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "exemple-mesure",
+      "titre": "Exemple de test : une regle mesuree",
+      "niveau": "P",
+      "famille": "perceptive",
+      "source": { "ref": "Exemple de test, pas une vraie source", "url": "https://example.org/", "licence": "CC0" },
+      "test": "exemple_mesure"
+    },
+    {
+      "id": "exemple-traite",
+      "titre": "Exemple de test : une convention de traite",
+      "niveau": "C",
+      "famille": "stylistique",
+      "source": { "ref": "Exemple de test, pas une vraie source", "licence": "CC BY" },
+      "profils": ["exemple-profil"],
+      "test": "exemple_traite"
+    }
+  ]
+}

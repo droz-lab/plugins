@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "exemple-perso",
+      "titre": "Exemple de test : un choix personnel",
+      "niveau": "I",
+      "source": { "ref": "choix Fx", "licence": "CC BY" },
+      "signe": "fx",
+      "test": "exemple_perso"
+    }
+  ]
+}

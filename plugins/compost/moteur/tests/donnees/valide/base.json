@@ -1,0 +1,4 @@
+{
+  "format": 1,
+  "regles": ["regles/exemples-a.json", "regles/exemples-b.json"]
+}
