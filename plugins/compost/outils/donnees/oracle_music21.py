@@ -21,7 +21,7 @@ import re
 import sys
 
 import music21
-from music21 import harmony, key, pitch, roman, scale
+from music21 import harmony, interval, key, pitch, roman, scale
 
 TONIQUES = ["C", "Eb", "F#", "A"]
 ROMAINS = ["I", "II", "III", "IV", "V", "VI", "VII"]
@@ -87,6 +87,16 @@ def gamme_mere(classe, tonique):
     return [nom(x) for x in classe(p).getPitches(p, p.transpose("P8"))][:7]
 
 
+def mode_par_rotation(ident, tonique):
+    """Un mode de ROTATIONS sur la tonique voulue : music21 construit la gamme mere qui passe par cette tonique."""
+    classe, k = ROTATIONS[ident]
+    do = pitch.Pitch("C4")
+    modele = classe(do).getPitches(do, do.transpose("P8"))
+    mere = pitch.Pitch(tonique.replace("b", "-") + "4").transpose(interval.Interval(modele[k], modele[0]))
+    notes = gamme_mere(classe, mere.name.replace("-", "b"))
+    return notes[k:] + notes[:k]
+
+
 def modes_music21():
     """(mode, tonique, notes) pour tous les modes que music21 sait donner."""
     cas = []
@@ -149,7 +159,7 @@ def verifier(chemin):
             if m["mode"] in DIATONIQUES:
                 attendu = gamme_mere(DIATONIQUES[m["mode"]], m["tonique"])
             else:
-                continue
+                attendu = mode_par_rotation(m["mode"], m["tonique"])
         modes_vus += 1
         if attendu != m["notes"]:
             ecarts.append(f"mode {m['mode']} sur {m['tonique']} : moteur {m['notes']}, music21 {attendu}")

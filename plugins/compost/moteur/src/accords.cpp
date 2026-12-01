@@ -91,14 +91,23 @@ Lu<Accord> lireAccord (const Systeme& s, std::string_view texte)
                   + (majuscule ? "majuscules" : "minuscules"));
 }
 
+bool accordValide (const Systeme& s, const Accord& a)
+{
+    if (s.periode < 1 || s.naturels.empty() || a.qualite < 0 || a.qualite >= static_cast<int> (s.qualites.size()))
+        return false;
+    const auto& q = s.qualites[static_cast<size_t> (a.qualite)];
+    return a.renversement >= 0 && a.renversement < q.sons && s.figuresPour (q.sons) != nullptr
+           && static_cast<int> (q.pas.size()) == q.sons - 1;
+}
+
 std::string ecrireAccord (const Systeme& s, const Accord& a)
 {
+    if (! accordValide (s, a))
+        return {};
     const auto& q = s.qualites[static_cast<size_t> (a.qualite)];
     const auto* figures = s.figuresPour (q.sons);
     std::string t = alterations (a.fondamentale.alteration) + chiffreRomain (a.fondamentale.nominal + 1, q.majuscule)
-                    + q.marque;
-    if (figures != nullptr)
-        t += (*figures)[static_cast<size_t> (a.renversement)];
+                    + q.marque + (*figures)[static_cast<size_t> (a.renversement)];
     if (a.sur)
         t += "/" + alterations (a.sur->degre.alteration) + chiffreRomain (a.sur->degre.nominal + 1, a.sur->majuscule);
     return t;
@@ -106,12 +115,14 @@ std::string ecrireAccord (const Systeme& s, const Accord& a)
 
 std::vector<Degre> degresAccord (const Systeme& s, const Accord& a)
 {
+    if (! accordValide (s, a))
+        return {};
     const auto& q = s.qualites[static_cast<size_t> (a.qualite)];
     const auto f = fondamentaleReelle (s, a);
     std::vector<Degre> sons { s.reduire (f) };
     for (size_t k = 0; k < q.pas.size(); ++k)
         sons.push_back (s.reduire (s.relatif (f.nominal + s.saut * static_cast<int> (k + 1), s.pasRelatif (f) + q.pas[k])));
-    std::rotate (sons.begin(), sons.begin() + (a.renversement % static_cast<int> (sons.size())), sons.end());
+    std::rotate (sons.begin(), sons.begin() + a.renversement, sons.end());
     return sons;
 }
 
@@ -147,6 +158,12 @@ std::vector<Accord> accordsDuMode (const Systeme& s, const std::vector<Degre>& m
         if (refus != nullptr)
             refus->push_back (m);
     };
+
+    if (sons < 2 || n < 1)
+    {
+        dire ("un accord a au moins deux sons");
+        return accords;
+    }
 
     for (const auto& racine : mode)
     {

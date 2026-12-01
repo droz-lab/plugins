@@ -10,6 +10,8 @@ Masque plein (int periode) { return periode >= 64 ? ~Masque { 0 } : ((Masque { 1
 
 Masque tourner (Masque m, int pas, int periode)
 {
+    if (periode < 1)
+        return m;
     pas = ((pas % periode) + periode) % periode;
     if (pas == 0)
         return m;
@@ -42,10 +44,13 @@ std::optional<Gamme> Gamme::depuisClasses (int periode, const std::vector<int>& 
     return g;
 }
 
-int Gamme::cardinal() const { return std::popcount (masque); }
+// Une gamme sans periode (valeur par defaut) est vide : aucun calcul ne divise par zero.
+int Gamme::cardinal() const { return periode < 1 ? 0 : std::popcount (masque & plein (periode)); }
 
 bool Gamme::contient (int classe) const
 {
+    if (periode < 1)
+        return false;
     classe = ((classe % periode) + periode) % periode;
     return ((masque >> classe) & 1u) != 0;
 }
@@ -89,8 +94,8 @@ int Gamme::symetrie() const
     return n;
 }
 
-int Gamme::transpositions() const { return periode / symetrie(); }
-int Gamme::modesDistincts() const { return cardinal() / symetrie(); }
+int Gamme::transpositions() const { return periode < 1 ? 0 : periode / symetrie(); }
+int Gamme::modesDistincts() const { return periode < 1 ? 0 : cardinal() / symetrie(); }
 
 int Gamme::axes() const
 {

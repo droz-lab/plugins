@@ -1,6 +1,8 @@
 #include "compost/savoir.h"
+#include "compost/accords.h"
 #include "compost/version.h"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <set>
@@ -147,7 +149,16 @@ struct Lecteur
             return false;
         }
         for (uint32_t i = 0; i < objet[nom].size(); ++i)
-            valeurs.push_back (static_cast<int> (objet[nom][i].getWithDefault<int64_t> (0)));
+        {
+            const auto v = objet[nom][i].getWithDefault<int64_t> (0);
+            if (v < -1000000 || v > 1000000)
+            {
+                erreur (ou + nom, "vaut " + std::to_string (v) + " : hors bornes");
+                valeurs.clear();
+                return false;
+            }
+            valeurs.push_back (static_cast<int> (v));
+        }
         return true;
     }
 };
@@ -170,6 +181,26 @@ bool ouvrir (const std::filesystem::path& chemin, const Lecteur& l, choc::value:
     if (! lire (chemin, contenu))
     {
         l.erreurs.push_back (l.fichier + " : fichier introuvable ou illisible");
+        return false;
+    }
+    // L'analyseur descend d'un cran par crochet ou accolade : un fichier trop imbrique ferait deborder la pile.
+    int profondeur = 0, pire = 0;
+    bool dansTexte = false;
+    for (size_t i = 0; i < contenu.size(); ++i)
+    {
+        const char c = contenu[i];
+        if (dansTexte)
+        {
+            if (c == '\\')       ++i;
+            else if (c == '"')   dansTexte = false;
+        }
+        else if (c == '"')               dansTexte = true;
+        else if (c == '[' || c == '{')   pire = std::max (pire, ++profondeur);
+        else if (c == ']' || c == '}')   --profondeur;
+    }
+    if (pire > 32)
+    {
+        l.erreurs.push_back (l.fichier + " : JSON illisible : plus de 32 niveaux d'imbrication");
         return false;
     }
     try
@@ -333,12 +364,41 @@ bool montant (const Systeme& s, const std::vector<Degre>& degres)
     return s.pasRelatif (degres.back()) < s.periode;
 }
 
-Gamme gammeDe (const Systeme& s, const std::vector<Degre>& degres)
+std::optional<Gamme> gammeDe (const Systeme& s, const std::vector<Degre>& degres)
 {
     std::vector<int> classes;
     for (const auto& d : degres)
         classes.push_back (s.pasRelatif (d));
-    return Gamme::depuisClasses (s.periode, classes).value_or (Gamme {});
+    return Gamme::depuisClasses (s.periode, classes);
+}
+
+// Tout ce que le systeme sait ecrire doit se relire a l'identique : sinon une marque, une figure,
+// un alias ou un nom de note rend la lecture ambigue.
+bool seRelit (const Systeme& s, std::string& exemple)
+{
+    for (const auto& langue : s.noms)
+        for (int k = 0; k < s.nominaux(); ++k)
+            for (int alt : { -1, 0, 1 })
+            {
+                exemple = s.nomNote ({ k, alt }, langue.first);
+                if (s.lireNote (exemple) != Degre { k, alt })
+                    return false;
+            }
+    for (int q = 0; q < static_cast<int> (s.qualites.size()); ++q)
+        for (int r = 0; r < s.qualites[static_cast<size_t> (q)].sons; ++r)
+            for (int k = 0; k < s.nominaux(); ++k)
+                for (int alt : { -1, 0, 1 })
+                    for (bool applique : { false, true })
+                    {
+                        Accord a { { k, alt }, q, r, std::nullopt };
+                        if (applique)
+                            a.sur = Cible { { (k + 1) % s.nominaux(), -alt }, alt == 0 };
+                        exemple = ecrireAccord (s, a);
+                        const auto relu = lireAccord (s, exemple);
+                        if (! relu || *relu.valeur != a)
+                            return false;
+                    }
+    return true;
 }
 
 void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
@@ -500,6 +560,13 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
         }
         s.qualites.push_back (std::move (q));
     }
+    std::string exemple;
+    if (! seRelit (s, exemple))
+    {
+        l.erreur (p + "accords", "\"" + exemple + "\" ne se relit pas a l'identique : un nom de note, une marque, une figure ou "
+                                     "un alias rend la lecture ambigue");
+        return;
+    }
     base.systemes.push_back (std::move (s));
 }
 
@@ -563,16 +630,28 @@ void lireFamille (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
         for (int k = 0; k < cardinal; ++k)
             attendu.push_back (s->ecart (parent[static_cast<size_t> ((k + m.rotation) % cardinal)],
                                          parent[static_cast<size_t> (m.rotation)]));
+        const auto gamme = gammeDe (*s, attendu);
+        if (! montant (*s, attendu) || ! gamme)
+        {
+            l.erreur (pm + ".rotation", "la rotation " + std::to_string (m.rotation) + " ne s'ecrit pas comme un chemin montant "
+                                            "depuis 1 (elle donnerait \"" + ecrireDegres (*s, attendu) + "\")");
+            continue;
+        }
         if (m.degres != attendu)
         {
             l.erreur (pm + ".degres", "\"" + ecrireDegres (*s, m.degres) + "\" n'est pas la rotation " + std::to_string (m.rotation)
                                           + " de la famille : attendu \"" + ecrireDegres (*s, attendu) + "\"");
             continue;
         }
-        m.gamme = gammeDe (*s, m.degres);
+        m.gamme = *gamme;
 
-        if (v.hasObjectMember ("descendants"))
-            lireDegres (*s, v, pm + ".", "descendants", true, l, m.descendants);
+        if (v.hasObjectMember ("descendants") && lireDegres (*s, v, pm + ".", "descendants", true, l, m.descendants))
+            for (const auto& d : m.descendants)
+                if (! m.gamme.contient (s->pasRelatif (d)))
+                {
+                    l.erreur (pm + ".descendants", "\"" + s->ecrireDegre (d) + "\" n'est pas un son du mode");
+                    break;
+                }
         if (v.hasObjectMember ("poids"))
         {
             const auto poids = v["poids"];
@@ -674,7 +753,7 @@ void lireSection (const std::filesystem::path& dossier, const Vue& racine, const
         choc::value::Value contenu;
         // Le nom reste dans la base : ni chemin absolu, ni "..".
         const std::filesystem::path relatif (nom);
-        if (relatif.is_absolute() || nom.find ("..") != std::string::npos)
+        if (relatif.is_absolute() || relatif.has_root_path() || nom.find ("..") != std::string::npos)
         {
             manifeste.erreur (section, "\"" + nom + "\" : chemin relatif a la base, sans \"..\"");
             continue;

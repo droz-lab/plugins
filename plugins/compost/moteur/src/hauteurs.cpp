@@ -59,7 +59,7 @@ std::string chiffreRomain (int rang, bool majuscule)
     return r;
 }
 
-int Systeme::classe (int pas) const { return modulo (pas, periode); }
+int Systeme::classe (int pas) const { return periode < 1 ? 0 : modulo (pas, periode); }
 
 double Systeme::frequence (int pas) const
 {
@@ -127,10 +127,14 @@ std::optional<Degre> Systeme::lireDegre (std::string_view t) const
 std::string Systeme::nomNote (Degre n, std::string_view langue) const
 {
     const auto r = reduire (n);
-    for (const auto& [code, liste] : noms)
-        if (langue.empty() || code == langue)
-            return liste[static_cast<size_t> (r.nominal)] + alterations (r.alteration);
-    return {};
+    if (noms.empty() || naturels.empty())
+        return {};
+    // Langue inconnue : la premiere du systeme.
+    const auto* liste = &noms.front().second;
+    for (const auto& [code, l] : noms)
+        if (code == langue)
+            liste = &l;
+    return (*liste)[static_cast<size_t> (r.nominal)] + alterations (r.alteration);
 }
 
 std::optional<Degre> Systeme::lireNote (std::string_view t) const

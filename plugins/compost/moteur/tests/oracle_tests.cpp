@@ -88,6 +88,6 @@ void essaisOracle (const std::filesystem::path& exemples, const std::filesystem:
                                                     + attendu (cas["notes"]) + "\"");
         ++accords;
     }
-    verifier (modes >= 21 && accords >= 500, "oracle : au moins 21 modes et 500 accords compares");
+    verifier (modes == 84 && accords == 4048, "oracle : 84 modes et 4048 accords compares, comme le fichier de reference en contient");
     std::cout << "oracle music21 " << oracle["music21"].getString() << " : " << modes << " modes, " << accords << " accords compares\n";
 }

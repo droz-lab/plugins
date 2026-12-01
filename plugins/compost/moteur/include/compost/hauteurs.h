@@ -66,8 +66,8 @@ struct Systeme
 
     std::string ecrireDegre (Degre degre) const;                 // "b3"
     std::optional<Degre> lireDegre (std::string_view texte) const;
-    std::string nomNote (Degre note, std::string_view langue = {}) const; // "sib", ou "Bb" avec langue "en"
-    std::optional<Degre> lireNote (std::string_view texte) const;         // toutes les langues, casse libre
+    std::string nomNote (Degre note, std::string_view langue = {}) const; // "sib", ou "Bb" avec langue "en" ; langue inconnue = la premiere
+    std::optional<Degre> lireNote (std::string_view texte) const;         // toutes les langues ; casse libre pour les lettres sans accent
 
     const std::vector<std::string>* figuresPour (int sons) const;
 };

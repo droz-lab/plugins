@@ -3,7 +3,7 @@
  "systemes": [
   {
    "id": "12-tet",
-   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
    "niveau": "C",
    "source": {
     "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
@@ -36,7 +36,7 @@
      "si"
     ],
     "fr-accents": [
-     "ut",
+     "do",
      "ré",
      "mi",
      "fa",
@@ -201,7 +201,7 @@
   },
   {
    "id": "faute-1",
-   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
    "niveau": "C",
    "source": {
     "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
@@ -234,7 +234,7 @@
      "si"
     ],
     "fr-accents": [
-     "ut",
+     "do",
      "ré",
      "mi",
      "fa",
@@ -399,7 +399,7 @@
   },
   {
    "id": "faute-2",
-   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
    "niveau": "C",
    "source": {
     "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
@@ -432,7 +432,7 @@
      "si"
     ],
     "fr-accents": [
-     "ut",
+     "do",
      "ré",
      "mi",
      "fa",
@@ -597,7 +597,7 @@
   },
   {
    "id": "faute-3",
-   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
    "niveau": "C",
    "source": {
     "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
@@ -630,7 +630,7 @@
      "si"
     ],
     "fr-accents": [
-     "ut",
+     "do",
      "ré",
      "mi",
      "fa",
@@ -795,7 +795,7 @@
   },
   {
    "id": "faute-4",
-   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
    "niveau": "C",
    "source": {
     "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
@@ -823,7 +823,601 @@
      "re"
     ],
     "fr-accents": [
-     "ut",
+     "do",
+     "ré",
+     "mi",
+     "fa",
+     "sol",
+     "la",
+     "si"
+    ],
+    "en": [
+     "C",
+     "D",
+     "E",
+     "F",
+     "G",
+     "A",
+     "B"
+    ]
+   },
+   "accords": {
+    "saut": 2,
+    "figures": [
+     [
+      "",
+      "6",
+      "64"
+     ],
+     [
+      "7",
+      "65",
+      "43",
+      "42"
+     ]
+    ],
+    "alias": [
+     [
+      "/o",
+      "ø"
+     ],
+     [
+      "o",
+      "°"
+     ]
+    ],
+    "qualites": [
+     {
+      "sons": 3,
+      "casse": "majuscule",
+      "marque": "",
+      "pas": [
+       4,
+       7
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "minuscule",
+      "marque": "",
+      "pas": [
+       3,
+       7
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "minuscule",
+      "marque": "°",
+      "pas": [
+       3,
+       6
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "majuscule",
+      "marque": "+",
+      "pas": [
+       4,
+       8
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "",
+      "pas": [
+       4,
+       7,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "M",
+      "pas": [
+       4,
+       7,
+       11
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "",
+      "pas": [
+       3,
+       7,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "M",
+      "pas": [
+       3,
+       7,
+       11
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "ø",
+      "pas": [
+       3,
+       6,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "°",
+      "pas": [
+       3,
+       6,
+       9
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "+",
+      "pas": [
+       4,
+       8,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "+M",
+      "pas": [
+       4,
+       8,
+       11
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "faute-5",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
+   "niveau": "C",
+   "source": {
+    "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
+    "licence": "faits, aucun texte repris"
+   },
+   "test": "hauteurs",
+   "periode": 12,
+   "rapport": 2,
+   "reference": {
+    "pas": 69,
+    "hz": 440
+   },
+   "naturels": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "noms": {
+    "fr": [
+     "do",
+     "re",
+     "mi",
+     "fa",
+     "sol",
+     "la",
+     "si"
+    ],
+    "fr-accents": [
+     "do",
+     "ré",
+     "mi",
+     "fa",
+     "sol",
+     "la",
+     "si"
+    ],
+    "en": [
+     "C",
+     "D",
+     "E",
+     "F",
+     "G",
+     "A",
+     "B"
+    ]
+   },
+   "accords": {
+    "saut": 2,
+    "figures": [
+     [
+      "",
+      "6",
+      "64"
+     ],
+     [
+      "7",
+      "65",
+      "43",
+      "42"
+     ]
+    ],
+    "alias": [
+     [
+      "/o",
+      "ø"
+     ],
+     [
+      "o",
+      "°"
+     ]
+    ],
+    "qualites": [
+     {
+      "sons": 3,
+      "casse": "majuscule",
+      "marque": "",
+      "pas": [
+       4,
+       7
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "minuscule",
+      "marque": "",
+      "pas": [
+       3,
+       7
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "minuscule",
+      "marque": "i",
+      "pas": [
+       3,
+       6
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "majuscule",
+      "marque": "+",
+      "pas": [
+       4,
+       8
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "",
+      "pas": [
+       4,
+       7,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "M",
+      "pas": [
+       4,
+       7,
+       11
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "",
+      "pas": [
+       3,
+       7,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "M",
+      "pas": [
+       3,
+       7,
+       11
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "ø",
+      "pas": [
+       3,
+       6,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "°",
+      "pas": [
+       3,
+       6,
+       9
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "+",
+      "pas": [
+       4,
+       8,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "+M",
+      "pas": [
+       4,
+       8,
+       11
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "faute-6",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
+   "niveau": "C",
+   "source": {
+    "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
+    "licence": "faits, aucun texte repris"
+   },
+   "test": "hauteurs",
+   "periode": 12,
+   "rapport": 2,
+   "reference": {
+    "pas": 69,
+    "hz": 440
+   },
+   "naturels": [
+    0,
+    4294967298,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "noms": {
+    "fr": [
+     "do",
+     "re",
+     "mi",
+     "fa",
+     "sol",
+     "la",
+     "si"
+    ],
+    "fr-accents": [
+     "do",
+     "ré",
+     "mi",
+     "fa",
+     "sol",
+     "la",
+     "si"
+    ],
+    "en": [
+     "C",
+     "D",
+     "E",
+     "F",
+     "G",
+     "A",
+     "B"
+    ]
+   },
+   "accords": {
+    "saut": 2,
+    "figures": [
+     [
+      "",
+      "6",
+      "64"
+     ],
+     [
+      "7",
+      "65",
+      "43",
+      "42"
+     ]
+    ],
+    "alias": [
+     [
+      "/o",
+      "ø"
+     ],
+     [
+      "o",
+      "°"
+     ]
+    ],
+    "qualites": [
+     {
+      "sons": 3,
+      "casse": "majuscule",
+      "marque": "",
+      "pas": [
+       4,
+       7
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "minuscule",
+      "marque": "",
+      "pas": [
+       3,
+       7
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "minuscule",
+      "marque": "°",
+      "pas": [
+       3,
+       6
+      ]
+     },
+     {
+      "sons": 3,
+      "casse": "majuscule",
+      "marque": "+",
+      "pas": [
+       4,
+       8
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "",
+      "pas": [
+       4,
+       7,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "M",
+      "pas": [
+       4,
+       7,
+       11
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "",
+      "pas": [
+       3,
+       7,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "M",
+      "pas": [
+       3,
+       7,
+       11
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "ø",
+      "pas": [
+       3,
+       6,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "minuscule",
+      "marque": "°",
+      "pas": [
+       3,
+       6,
+       9
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "+",
+      "pas": [
+       4,
+       8,
+       10
+      ]
+     },
+     {
+      "sons": 4,
+      "casse": "majuscule",
+      "marque": "+M",
+      "pas": [
+       4,
+       8,
+       11
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "faute-7",
+   "titre": "Douze pas egaux par octave, sept noms de notes, la du pas 69 a 440 Hz. Le vocabulaire d'accords du fichier (qualites, marques, figures, alias) releve de la regle chiffrage-vocabulaire",
+   "niveau": "C",
+   "source": {
+    "ref": "Norme MIDI 1.0 (numeros de notes) ; ISO 16 (la 440 Hz)",
+    "licence": "faits, aucun texte repris"
+   },
+   "test": "hauteurs",
+   "periode": 12,
+   "rapport": 2,
+   "reference": {
+    "pas": 69,
+    "hz": 440
+   },
+   "naturels": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "noms": {
+    "fr": [
+     "do",
+     "do",
+     "mi",
+     "fa",
+     "sol",
+     "la",
+     "si"
+    ],
+    "fr-accents": [
+     "do",
      "ré",
      "mi",
      "fa",

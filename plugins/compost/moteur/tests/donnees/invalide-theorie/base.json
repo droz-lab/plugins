@@ -6,5 +6,7 @@
  "modes": [
   "modes.json"
  ],
- "regles": []
+ "regles": [
+  "profond.json"
+ ]
 }

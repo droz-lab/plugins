@@ -132,5 +132,10 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Piege : music21 lit les chiffres dans la gamme. `I7` y vaut do mi sol si en do majeur, et `IM7` aussi, sans
     message. En mineur, `VII` et `bVII` changent de sens selon la qualite. L'oracle interroge donc music21 en ton
     majeur, et prend la qualite des accords de quatre sons dans son module `harmony`.
+  - Relecture par un second agent avant fusion (2026-12-01), rien de bloquant, tout corrige dans la meme PR : une
+    rotation qui demanderait un "b1" est refusee (elle donnait une gamme vide) ; un accord rempli a la main avec un
+    rang inexistant rend un texte vide ; un nombre trop grand n'est plus tronque ; au chargement, le systeme ecrit
+    puis relit chaque note et chaque accord (une marque ou un nom ambigu fait refuser le fichier) ; fichier trop
+    imbrique refuse. Le vocabulaire d'accords a sa propre regle, `chiffrage-vocabulaire`, niveau I, a valider par Fx.
 - Suite : etape 3, pipeline de donnees (tables Rock Corpus et Billboard). Avant : relire la licence du Rock Corpus.
 

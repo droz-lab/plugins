@@ -45,7 +45,8 @@ void hauteurs (const Systeme& s)
     verifier (s.lireNote ("la") == Degre { 5, 0 } && s.lireNote ("A") == Degre { 5, 0 }, "la et A");
     verifier (s.lireNote ("sib") == Degre { 6, -1 } && s.lireNote ("Bb") == Degre { 6, -1 }, "sib et Bb");
     verifier (s.lireNote ("do") == Degre { 0, 0 } && s.lireNote ("D") == Degre { 1, 0 }, "do n'est pas D suivi de o");
-    verifier (s.lireNote ("ré") == Degre { 1, 0 } && s.lireNote ("FA##") == Degre { 3, 2 }, "accent et casse libres");
+    verifier (s.lireNote ("ré") == Degre { 1, 0 } && s.lireNote ("FA##") == Degre { 3, 2 }, "accent accepte, casse libre pour les lettres sans accent");
+    verifier (s.nomNote ({ 5, 0 }, "langue-inconnue") == "la", "langue inconnue : la premiere du systeme");
     verifier (! s.lireNote ("h") && ! s.lireNote ("la#b") && ! s.lireNote (""), "note illisible refusee");
     verifier (s.nomNote ({ 6, -1 }) == "sib" && s.nomNote ({ 6, -1 }, "en") == "Bb" && s.nomNote ({ 3, 2 }) == "fa##",
               "noms de notes, deux langues");
@@ -132,6 +133,11 @@ void modes (const Base& base, const Systeme& s)
     verifier ((pMaj & base.mode ("ionien")->gamme.masque) == pMaj && (pMin & base.mode ("eolien")->gamme.masque) == pMin,
               "pentatoniques : dans la majeure et dans le mineur naturel");
     verifier ((pMaj | pMin) == base.mode ("union-pentatonique")->gamme.masque, "union pentatonique = les deux pentatoniques reunies");
+    // Ces modes n'ont pas d'oracle music21 : leurs classes sont ecrites ici en clair.
+    verifier (base.mode ("pentatonique-majeure")->gamme.classes() == std::vector<int> { 0, 2, 4, 7, 9 }
+                  && base.mode ("pentatonique-mineure")->gamme.classes() == std::vector<int> { 0, 3, 5, 7, 10 }
+                  && base.mode ("union-pentatonique")->gamme.classes() == std::vector<int> { 0, 2, 3, 4, 5, 7, 9, 10 },
+              "pentatoniques et union : classes attendues");
 
     for (const auto& m : base.modes)
     {
@@ -213,6 +219,15 @@ void accords (const Base& base, const Systeme& s)
         for (int sons : { 3, 4 })
             for (const auto& a : accordsDuMode (s, m.degres, sons))
                 verifier (accordDansGamme (s, m.gamme, a), "accord du mode " + m.id + " dans sa gamme : " + ecrireAccord (s, a));
+    // Un accord rempli a la main avec des rangs qui n'existent pas : rien, sans plantage.
+    for (const Accord& faux : { Accord { {}, 99, 0, {} }, Accord { {}, -1, 0, {} }, Accord { {}, 0, 5, {} }, Accord { {}, 0, -1, {} } })
+        verifier (! accordValide (s, faux) && ecrireAccord (s, faux).empty() && degresAccord (s, faux).empty()
+                      && classesAccord (s, faux).empty(), "accord invalide : texte vide, liste vide");
+    std::vector<std::string> peu;
+    verifier (accordsDuMode (s, base.mode ("ionien")->degres, 1, &peu).empty() && peu.size() == 1, "moins de deux sons : un seul refus");
+    verifier (Gamme {}.cardinal() == 0 && ! Gamme {}.contient (0) && Gamme {}.transpositions() == 0 && Systeme {}.classe (5) == 0,
+              "gamme et systeme vides : aucun calcul ne plante");
+
     const auto v7 = lireAccord (s, "V7");
     verifier (v7 && ! accordDansGamme (s, base.mode ("eolien")->gamme, *v7.valeur)
                   && accordDansGamme (s, base.mode ("fx-mineur-plus")->gamme, *v7.valeur), "V7 : hors du mineur naturel, dans fx-mineur-plus");
@@ -241,10 +256,19 @@ void refus (const std::filesystem::path& dossier)
     verifier (contient (base, "modes.json", "familles[2].degres"), "famille qui ne part pas de 1 signalee");
     verifier (contient (base, "mode \"deux\"", "\"un\" existe deja"), "nom de mode en double signale");
     verifier (contient (base, "modes.json", "familles[3].modes[2].poids.melodie"), "poids : un nombre par degre");
-    if (base.erreurs.size() != 10)
+    verifier (contient (base, "modes.json", "familles[4].modes[0].rotation") && contient (base, "modes.json", "b1"),
+              "rotation qui demanderait un b1 : refusee");
+    verifier (contient (base, "modes.json", "familles[4].modes[1].descendants"), "chemin descendant hors du mode signale");
+    verifier (contient (base, "systemes.json", "systemes[5].accords") && contient (base, "systemes.json", "ne se relit pas"),
+              "marque qui rend la lecture ambigue signalee");
+    verifier (contient (base, "systemes.json", "systemes[6].naturels") && contient (base, "systemes.json", "hors bornes"),
+              "nombre trop grand refuse au lieu d'etre tronque");
+    verifier (contient (base, "systemes.json", "systemes[7].accords"), "nom de note ambigu signale");
+    verifier (contient (base, "profond.json", "imbrication"), "fichier trop imbrique refuse sans plantage");
+    if (base.erreurs.size() != 16)
         for (const auto& e : base.erreurs)
             std::cout << "  " << e << "\n";
-    verifier (base.erreurs.size() == 10, "dix erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
+    verifier (base.erreurs.size() == 16, "seize erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
 }
 }
 

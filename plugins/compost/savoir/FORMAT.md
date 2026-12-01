@@ -63,14 +63,16 @@ Racine : `{ "format": 1, "systemes": [ ... ] }`. Exemple complet : `systemes/12-
 | `rapport` | rapport de frequence d'une periode (2 = octave) |
 | `reference` | `{ "pas": 69, "hz": 440 }` : le diapason |
 | `naturels` | pas des notes sans alteration, croissants. Leur nombre est le nombre de noms de notes |
-| `noms` | par langue, les noms des notes. La premiere langue sert a l'affichage, toutes sont lues, casse libre |
+| `noms` | par langue, les noms des notes. La premiere langue sert a l'affichage, toutes sont lues ; casse libre pour les lettres sans accent |
 | `accords.saut` | regle de construction : un son tous les `saut` noms (2 = empilement de tierces) |
 | `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque`, `pas` au-dessus de la fondamentale |
 | `accords.figures` | une liste par nombre de sons : le chiffre de chaque renversement (`["", "6", "64"]`) |
 | `accords.alias` | ecritures acceptees en lecture : `["o", "°"]` |
 
-Limite du format 1 : une alteration (b ou #) vaut un pas. Deux qualites ne peuvent ni s'ecrire pareil ni avoir les
-memes pas.
+Limites du format 1 : une alteration (b ou #) vaut un pas ; les `pas` d'une qualite restent sous la periode, donc
+pas encore d'accord de neuvieme. Deux qualites ne peuvent ni s'ecrire pareil ni avoir les memes pas. Au chargement,
+le moteur ecrit puis relit chaque nom de note et chaque accord du systeme : une marque, une figure, un alias ou un
+nom qui rend la lecture ambigue fait refuser le fichier. Un fichier de plus de 32 niveaux d'imbrication est refuse.
 
 ## Un fichier de modes
 
@@ -95,8 +97,10 @@ La notice (source, niveau, test) est celle de la famille.
 - `rotation` : rang, depuis 0, du degre de la famille qui sert de tonique. Le moteur recalcule le mode par rotation
   et refuse le fichier si les `degres` ecrits ne sont pas exactement ceux-la (hauteurs et orthographe).
 - `id` et `alias` : les noms sous lesquels une recette appelle le mode. Uniques parmi les modes.
+- Une rotation qui ne s'ecrit pas comme un chemin montant depuis 1 est refusee (dans `fx-mineur-plus`, partir du
+  dernier degre demanderait un "b1").
 - Facultatifs, prevus par la recherche (`recherche/LISEZMOI.md`) et vides pour l'instant : `descendants` (chemin
-  descendant s'il differe), `poids` (`{ "melodie": [...], "harmonie": [...] }`, un nombre par degre).
+  descendant s'il differe, fait de sons du mode), `poids` (`{ "melodie": [...], "harmonie": [...] }`, un nombre par degre).
 
 ## Chiffrage des accords
 

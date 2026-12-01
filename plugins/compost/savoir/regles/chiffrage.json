@@ -15,6 +15,14 @@
       "source": { "ref": "proposition de conception (Claude), a valider par Fx", "licence": "CC BY 4.0" },
       "signe": "claude",
       "test": "accords"
+    },
+    {
+      "id": "chiffrage-vocabulaire",
+      "titre": "Vocabulaire d'accords du systeme 12-tet : quatre triades, huit accords de quatre sons, les marques ° + ø M, les figures 6 64 7 65 43 42. Les figures et les ecritures o et /o sont celles que lit music21 10.5.2 ; le choix des douze qualites et la marque M sont de Claude",
+      "niveau": "I",
+      "source": { "ref": "proposition de conception (Claude), a valider par Fx ; figures et alias verifies contre music21 (module roman)", "licence": "CC BY 4.0" },
+      "signe": "claude",
+      "test": "accords"
     }
   ]
 }

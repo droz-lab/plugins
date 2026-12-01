@@ -41,6 +41,10 @@ struct Lu
 };
 
 Lu<Accord> lireAccord (const Systeme&, std::string_view chiffrage);
+
+// Un Accord rempli a la main peut porter un rang de qualite ou un renversement qui n'existent pas
+// dans le systeme. Les fonctions ci-dessous rendent alors un texte vide ou une liste vide.
+bool accordValide (const Systeme&, const Accord&);
 std::string ecrireAccord (const Systeme&, const Accord&);
 
 // Les sons de l'accord, de la basse vers le haut, en degres relatifs a la tonique (noms reduits).
@@ -54,7 +58,7 @@ bool accordDansGamme (const Systeme&, const Gamme&, const Accord&);
 // Tous les accords de "sons" sons que la regle du systeme construit avec les seuls degres du mode :
 // sur chaque degre, un son tous les "saut" noms. Un mode qui a deux degres du meme nom (b7 et 7)
 // donne plusieurs accords sur une meme fondamentale. Ce qui ne peut pas se construire, ou qui
-// n'a pas de qualite connue, est explique dans "refus".
+// n'a pas de qualite connue, est explique dans "refus". Moins de deux sons : rien, avec un refus.
 std::vector<Accord> accordsDuMode (const Systeme&, const std::vector<Degre>& degresDuMode, int sons,
                                    std::vector<std::string>* refus = nullptr);
 }

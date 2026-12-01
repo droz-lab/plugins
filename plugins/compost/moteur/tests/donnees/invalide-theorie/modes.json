@@ -113,6 +113,33 @@
      }
     }
    ]
+  },
+  {
+   "id": "famille-4",
+   "titre": "exemple",
+   "niveau": "C",
+   "source": {
+    "ref": "exemple",
+    "licence": "aucune"
+   },
+   "test": "modes",
+   "systeme": "12-tet",
+   "degres": "1 2 b3 4 5 b6 b7 7",
+   "modes": [
+    {
+     "id": "d",
+     "nom": "D",
+     "rotation": 7,
+     "degres": "1 b2 b3 b4 b5 b6 bb7 b1"
+    },
+    {
+     "id": "e",
+     "nom": "E",
+     "rotation": 0,
+     "degres": "1 2 b3 4 5 b6 b7 7",
+     "descendants": "1 7 b7 6 5"
+    }
+   ]
   }
  ]
 }
