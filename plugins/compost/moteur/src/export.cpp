@@ -93,8 +93,16 @@ bool tenu (const Composition& c, size_t k)
 std::string echapper (const std::string& t)
 {
     std::string o;
-    for (char ch : t)
+    for (size_t i = 0; i < t.size(); ++i)
     {
+        const char ch = t[i];
+        // U+FFFE et U+FFFF (EF BF BE, EF BF BF) ne sont pas des caracteres XML : retires.
+        if (static_cast<unsigned char> (ch) == 0xEF && i + 2 < t.size() && static_cast<unsigned char> (t[i + 1]) == 0xBF
+            && (static_cast<unsigned char> (t[i + 2]) == 0xBE || static_cast<unsigned char> (t[i + 2]) == 0xBF))
+        {
+            i += 2;
+            continue;
+        }
         switch (ch)
         {
             case '&': o += "&amp;"; break;
@@ -217,7 +225,7 @@ bool armature (const Systeme& s, const Mode& m, Degre tonique, Armature& a)
     return true;
 }
 
-std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
+std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
 {
     if (! c || c.accords.empty())
         return {};
@@ -226,9 +234,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     const size_t n = c.accords.size();
     const std::uint32_t fin = dureeAccord * static_cast<std::uint32_t> (n);
     const int voix = c.realisation.voix;
-    if (voix <= 0 || (r.pistes == Pistes::voix && voix > 16))
+    if (voix <= 0 || voix > 16 || fin > 0x0FFFFFFFu)
         return {};
-    (void) base;
 
     // Les notes de chaque piste.
     const int pistes = r.pistes == Pistes::voix ? voix : 1;
@@ -282,7 +289,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
 
     for (int p = 0; p < pistes; ++p)
     {
-        const auto canal = static_cast<std::uint8_t> (r.pistes == Pistes::voix ? p : 0);
+        const std::uint8_t canal = 0; // canal 1 partout : en format 1, les pistes separent deja les voix (le canal 10 est la batterie en General MIDI)
         const std::string nom = r.pistes == Pistes::voix ? "Voix " + std::to_string (p + 1) : std::string ("Harmonie");
         std::vector<Evenement> ev;
         ev.push_back ({ 0, 0, 0, 0, texteMeta (0x03, nom) });
@@ -360,16 +367,9 @@ std::string exporterMusicXml (const Base& base, const Composition& c)
                     x += "      <direction placement=\"above\"><direction-type><rehearsal>"
                          + echapper (r.sections[static_cast<size_t> (c.sectionDe[k])].nom)
                          + "</rehearsal></direction-type><staff>1</staff></direction>\n";
-                if (portee == 2 && ! tenu (c, k))
+                if (portee == 2 && (! tenu (c, k) || c.sectionDe[k] != c.sectionDe[k - 1]))
                     x += "      <direction placement=\"below\"><direction-type><words>" + echapper (c.chiffrages[k])
                          + "</words></direction-type><staff>2</staff></direction>\n";
-                if (vMin >= vMax)
-                {
-                    x += "      <note><rest/><duration>" + std::to_string (quarts) + "</duration><voice>" + std::to_string (portee)
-                         + "</voice><type>" + type + "</type>" + (point ? "<dot/>" : "") + "<staff>" + std::to_string (portee)
-                         + "</staff></note>\n";
-                    continue;
-                }
                 const auto sons = notesAccord (*s, *ton, c.accords[k]);
                 bool premiere = true;
                 std::vector<int> ecrites;

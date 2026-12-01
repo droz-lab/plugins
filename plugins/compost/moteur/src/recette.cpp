@@ -4,6 +4,7 @@
 #include <choc/text/choc_JSON.h>
 
 #include <cmath>
+#include <cstdlib>
 
 namespace compost
 {
@@ -148,6 +149,26 @@ struct Lecture
     }
 };
 
+// Le generateur et la conduite des voix nomment les champs de leur demande : on les traduit en champs de la
+// recette (regle recette-format). "noms" : (champ de la demande, champ de la recette).
+std::string traduire (const std::string& erreur, const std::vector<std::pair<std::string, std::string>>& noms)
+{
+    const std::string debut = "champ \"";
+    if (erreur.rfind (debut, 0) != 0)
+        return erreur;
+    for (const auto& [demande, recette] : noms)
+    {
+        const size_t fin = debut.size() + demande.size();
+        if (erreur.compare (debut.size(), demande.size(), demande) == 0 && fin < erreur.size()
+            && (erreur[fin] == '"' || erreur[fin] == '['))
+            return debut + recette + erreur.substr (fin);
+    }
+    return erreur;
+}
+
+// Le moteur borne une section, et la piece entiere, a 256 accords (progression.h, voix.h).
+constexpr int accordsMax = 256;
+
 // Une recette peut etre ecrite par n'importe qui : on borne la taille avant toute analyse.
 constexpr size_t tailleMax = 1 << 20;
 constexpr int sectionsMax = 64;
@@ -162,6 +183,9 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         r.erreur = "base de connaissances invalide";
         return r;
     }
+    // Marque d'ordre des octets UTF-8, que des editeurs de Windows ecrivent en tete : sautee.
+    if (json.size() >= 3 && json.substr (0, 3) == "\xEF\xBB\xBF")
+        json.remove_prefix (3);
     if (json.size() > tailleMax)
     {
         r.erreur = "recette trop longue (plus de " + std::to_string (tailleMax) + " octets)";
@@ -260,8 +284,31 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             l.signaler ("style", "\"" + rec.style + "\" n'est pas un profil de style de la base");
         else if (mode != nullptr && profil->systeme != mode->systeme)
             l.signaler ("style", "le profil et le mode n'ont pas le meme systeme de hauteurs");
-        if (systeme != nullptr && ! systeme->lireNote (rec.tonique))
+        const auto ton = systeme != nullptr ? systeme->lireNote (rec.tonique) : std::nullopt;
+        if (systeme != nullptr && ! ton)
             l.signaler ("tonique", "\"" + rec.tonique + "\" n'est pas un nom de note");
+        // Partition : au-dela de sept dieses ou bemols, l'armature est theorique et illisible (regle export-armature).
+        Armature arm;
+        if (ton && mode != nullptr && armature (*systeme, *mode, *ton, arm) && std::abs (arm.quintes) > 7)
+        {
+            std::string proposition;
+            int mieux = 99;
+            for (int nominal = 0; nominal < systeme->nominaux(); ++nominal)
+                for (int alteration = -2; alteration <= 2; ++alteration)
+                {
+                    const Degre autre { nominal, alteration };
+                    Armature a;
+                    if (systeme->classeNote (autre) == systeme->classeNote (*ton) && armature (*systeme, *mode, autre, a)
+                        && std::abs (a.quintes) <= 7 && std::abs (a.quintes) < mieux)
+                    {
+                        mieux = std::abs (a.quintes);
+                        proposition = systeme->nomNote (autre);
+                    }
+                }
+            l.signaler ("tonique", "\"" + rec.tonique + "\" " + mode->id + " demande une armature de " + std::to_string (std::abs (arm.quintes))
+                                       + (arm.quintes > 0 ? " dieses" : " bemols") + ", au-dela des sept d'une partition lisible"
+                                       + (proposition.empty() ? std::string() : " : ecrire \"" + proposition + "\""));
+        }
     }
 
     if (! o.hasObjectMember ("sections") || ! o["sections"].isArray() || o["sections"].size() == 0)
@@ -271,6 +318,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     else
     {
         const auto ss = o["sections"];
+        int total = 0;
         for (uint32_t i = 0; i < ss.size() && ! l.echoue(); ++i)
         {
             const std::string ou = "sections[" + std::to_string (i) + "].";
@@ -285,7 +333,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             sec.nom = std::string (1, static_cast<char> ('A' + static_cast<int> (i % 26)));
             l.texte (s, ou, "nom", false, sec.nom);
             l.entier (s, ou, "mesures", true, 1, mesuresMax, sec.mesures);
-            l.entier (s, ou, "accords", false, 1, mesuresMax * 2, sec.accords);
+            l.entier (s, ou, "accords", false, 1, accordsMax, sec.accords);
             l.surprise (s, ou, sec.surprise);
             l.textes (s, ou, "emprunts", sec.emprunts);
             if (s.hasObjectMember ("progression"))
@@ -305,6 +353,13 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             if (l.echoue())
                 break;
             const int cases = sec.mesures * rec.accordsParMesure;
+            total += cases;
+            if (cases > accordsMax)
+                l.signaler (ou + "mesures", std::to_string (cases) + " accords (mesures x accords par mesure) : " + std::to_string (accordsMax) + " au plus par section");
+            else if (total > accordsMax)
+                l.signaler ("sections", "plus de " + std::to_string (accordsMax) + " accords dans la piece");
+            if (l.echoue())
+                break;
             const int cycle = ! sec.progression.empty() ? static_cast<int> (sec.progression.size())
                                                          : (sec.accords > 0 ? sec.accords : cases);
             if (cases % cycle != 0)
@@ -426,11 +481,11 @@ Composition composer (const Base& base, const Recette& rec)
         auto p = progression (base, d);
         if (! p)
         {
-            // Le generateur nomme les champs de sa demande : on les traduit en champs de la recette.
-            const std::string prefixe = "champ \"cases[";
-            if (p.erreur.rfind (prefixe, 0) == 0)
-                p.erreur = "champ \"sections[" + std::to_string (i) + "]." + (s.progression.empty() ? "accords[" : "progression[")
-                           + p.erreur.substr (prefixe.size());
+            const std::string sec = "sections[" + std::to_string (i) + "].";
+            p.erreur = traduire (p.erreur, { { "cases", sec + (s.progression.empty() ? "accords" : "progression") },
+                                             { "emprunts", sec + "emprunts" }, { "surprise", sec + "surprise" },
+                                             { "profil", "style" }, { "sons", "harmonie.sons" }, { "boucle", "harmonie.boucle" },
+                                             { "departTonique", "harmonie.depart_tonique" } });
             c.erreur = "section \"" + s.nom + "\" (sections[" + std::to_string (i) + "]) : " + p.erreur;
             return c;
         }
@@ -455,7 +510,9 @@ Composition composer (const Base& base, const Recette& rec)
     c.realisation = realiser (base, dv);
     if (! c.realisation)
     {
-        c.erreur = "voix : " + c.realisation.erreur;
+        c.erreur = traduire (c.realisation.erreur, { { "boucle", "harmonie.boucle" }, { "voix", "voix.nombre" },
+                                                     { "tessitures", "voix.tessitures" }, { "accords", "sections" },
+                                                     { "ecriture", "voix.ecriture" }, { "eteintes", "voix.eteintes" } });
         return c;
     }
     return c;

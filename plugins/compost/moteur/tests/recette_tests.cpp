@@ -144,6 +144,26 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
     refus (base, recette (R"("export": { "pistes": "deux" },)"), "export.pistes");
     refus (base, recette (R"("export": { "velocite": 0 },)"), "export.velocite");
     refus (base, std::string (40, '[') + std::string (40, ']'), "");
+    // Bornes du moteur : 256 accords par section et dans la piece.
+    refus (base, recette (R"("harmonie": { "accords_par_mesure": 2 },)", R"([{ "mesures": 129 }])"), "sections[0].mesures");
+    refus (base, recette ("", R"([{ "mesures": 200 }, { "mesures": 57 }])"), "sections");
+    refus (base, recette ("", R"([{ "mesures": 4, "accords": 257 }])"), "sections[0].accords");
+    // Armature au-dela de sept dieses : refusee, la tonique enharmonique est proposee.
+    {
+        const auto r = lireRecette (base, R"({ "recette": 1, "tonique": "sol#", "mode": "ionien", "style": "rock-pop-folk", "tempo": 100, "graine": 3, "sections": [{ "mesures": 4 }] })");
+        verifier (! r && contient (r.erreur, "\"tonique\"") && contient (r.erreur, "\"lab\""), "armature de 8 dieses refusee, lab propose : " + r.erreur);
+    }
+    // Marque d'ordre des octets en tete : lue.
+    verifier (static_cast<bool> (lireRecette (base, "\xEF\xBB\xBF" + recette (""))), "recette precedee d'une marque d'ordre des octets");
+    // Les erreurs du generateur et de la conduite des voix nomment un champ de la recette.
+    {
+        const auto r = lireRecette (base, recette (R"("voix": { "tessitures": [["do4", "re4"]] },)"));
+        const auto c = r ? composer (base, *r.valeur) : Composition {};
+        verifier (r && ! c && c.erreur.rfind ("champ \"voix.", 0) == 0, "erreur des voix traduite : " + c.erreur);
+        const auto r2 = lireRecette (base, recette ("", R"([{ "mesures": 2, "progression": ["I", "?"], "emprunts": ["XIV"] }])"));
+        const auto c2 = r2 ? composer (base, *r2.valeur) : Composition {};
+        verifier (r2 && ! c2 && contient (c2.erreur, "\"sections[0].emprunts[0]\""), "erreur du generateur traduite : " + c2.erreur);
+    }
 
     // Une recette lue : les valeurs par defaut, et une progression ecrite a la main repetee en cycle.
     {
@@ -208,8 +228,7 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
                   "orthographe : V7 de lab majeur ecrit avec des bemols");
         verifier (contient (x, "<fifths>-4</fifths>") && ! contient (x, "<accidental>"), "orthographe : armature de lab, aucune alteration dessinee");
     }
-    // Alterations dessinees : en la mineur harmonique, V porte sol# ; un retour a sol naturel dans la meme
-    // mesure porte un becarre.
+    // Alterations dessinees : en la mineur harmonique, V porte sol#.
     {
         const auto r = lireRecette (base, R"({ "recette": 1, "tonique": "la", "mode": "mineur-harmonique", "style": "classique-savante",
             "tempo": 60, "graine": 1, "harmonie": { "accords_par_mesure": 2, "boucle": false },
@@ -219,6 +238,19 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
         verifier (contient (x, "<step>G</step><alter>1</alter>") && contient (x, "<accidental>sharp</accidental>"),
                   "alterations : sol# dessine en la mineur harmonique");
         verifier (contient (x, "<type>half</type>") && compter (x, "<measure ") == 1, "alterations : deux accords dans une mesure");
+    }
+    // Un sol naturel apres un sol# dans la meme mesure, meme portee, meme octave : becarre. Trois voix, les deux
+    // du haut sur la portee de sol : sol#4 (V) puis sol4 (bVII6).
+    {
+        const auto r = lireRecette (base, R"({ "recette": 1, "tonique": "la", "mode": "mineur-harmonique", "style": "classique-savante",
+            "tempo": 60, "graine": 1, "harmonie": { "accords_par_mesure": 2, "boucle": false },
+            "sections": [{ "mesures": 1, "progression": ["V", "bVII6"], "emprunts": ["bVII6"] }],
+            "voix": { "nombre": 3, "tessitures": [["mi2", "si2"], ["sol4", "re5"], ["sol4", "re5"]] } })");
+        const auto c = r ? composer (base, *r.valeur) : Composition {};
+        const auto x = exporterMusicXml (base, c);
+        verifier (static_cast<bool> (c) && contient (x, "<step>G</step><alter>1</alter><octave>4</octave>")
+                      && contient (x, "<step>G</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>half</type><accidental>natural</accidental>"),
+                  "alterations : becarre apres sol# dans la mesure : " + (c ? x.substr (0, 0) : c.erreur));
     }
 
     // Les recettes du depot : une par famille de style. Meme recette, meme fichier a l'octet, deux fois de

@@ -29,7 +29,7 @@ int main (int argc, char** argv)
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
-        if ((a == "--sortie" || a == "--savoir") && i + 1 < argc)
+        if ((a == "--sortie" || a == "--savoir") && i + 1 < argc && argv[i + 1][0] != '-' && argv[i + 1][0] != 0)
             (a == "--sortie" ? sortie : savoir) = argv[++i];
         else if (a == "--version")
         {
@@ -86,12 +86,27 @@ int main (int argc, char** argv)
         std::cerr << recette.string() << " : export impossible (systeme de hauteurs sans partition, ou hauteur hors de 0 a 127)\n";
         return 1;
     }
+    // Chaque fichier s'ecrit d'abord sous un nom provisoire ; rien n'est renomme tant que les trois ne sont pas ecrits.
     const auto nom = recette.stem().string();
     std::error_code ec;
     std::filesystem::create_directories (sortie, ec);
-    const bool ok = ecrire (sortie / (nom + ".mid"), std::string (midi.begin(), midi.end()))
-                    && ecrire (sortie / (nom + ".musicxml"), xml)
-                    && ecrire (sortie / (nom + ".rapport.txt"), compost::rapport (base, c));
+    const std::vector<std::pair<std::string, std::string>> fichiers {
+        { nom + ".mid", std::string (midi.begin(), midi.end()) },
+        { nom + ".musicxml", xml },
+        { nom + ".rapport.txt", compost::rapport (base, c) }
+    };
+    bool ok = true;
+    for (const auto& [fichier, contenu] : fichiers)
+        ok = ok && ecrire (sortie / (fichier + ".provisoire"), contenu);
+    for (const auto& [fichier, contenu] : fichiers)
+    {
+        if (ok)
+        {
+            std::filesystem::rename (sortie / (fichier + ".provisoire"), sortie / fichier, ec);
+            ok = ! ec;
+        }
+        std::filesystem::remove (sortie / (fichier + ".provisoire"), ec);
+    }
     if (! ok)
     {
         std::cerr << sortie.string() << " : ecriture impossible\n";

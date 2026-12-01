@@ -3,7 +3,7 @@
   "regles": [
     {
       "id": "recette-format",
-      "titre": "Une recette est un fichier JSON lisible (savoir/FORMAT.md, La recette) : tonique, mode, style, tempo, graine, sections, voix, export. Un champ inconnu, d'un mauvais type ou hors bornes, un mode, un style, une tonique ou un profil d'ecriture absents de la base : refus, avec un message qui nomme le champ, et aucun fichier ecrit. La graine est un entier de 0 a 2^53 - 1, que tout lecteur JSON garde exactement",
+      "titre": "Une recette est un fichier JSON lisible (savoir/FORMAT.md, La recette) : tonique, mode, style, tempo, graine, sections, voix, export. Un champ inconnu, d'un mauvais type ou hors bornes, un mode, un style, une tonique ou un profil d'ecriture absents de la base : refus, avec un message qui nomme le champ, et aucun fichier ecrit ; une erreur du generateur ou de la conduite des voix est traduite en champ de la recette. 256 accords au plus par section et dans la piece. Une marque d'ordre des octets en tete est sautee. La graine est un entier de 0 a 2^53 - 1, que tout lecteur JSON garde exactement",
       "niveau": "I",
       "source": {
         "ref": "paliers/PALIER-1.md (recette, cas limites), valide par Fx le 2026-12-01 ; noms et bornes des champs : proposition de conception (Claude)",
@@ -25,7 +25,7 @@
     },
     {
       "id": "export-midi",
-      "titre": "Fichier MIDI standard de format 1, 480 ticks par noire : la piste 1 est la carte de tempo (nom de la sequence, mesure FF 58 avec 24 horloges par clic et 8 triples croches par noire, tempo FF 51), puis une piste de notes (toutes les voix, canal 1, un unisson ne joue qu'une note) ou une piste par voix (canal = rang de la voix). Un octet de statut a chaque evenement, temps delta en quantite a longueur variable, fin de piste FF 2F 00 a la meme date dans toutes les pistes. Fin de note : 0x8n, velocite 64. Un accord tenu prolonge ses notes au lieu de les rejouer. Pas d'armature FF 59 : elle ne sait dire que majeur ou mineur, et mentirait sur un mode",
+      "titre": "Fichier MIDI standard de format 1, 480 ticks par noire : la piste 1 est la carte de tempo (nom de la sequence, mesure FF 58 avec 24 horloges par clic et 8 triples croches par noire, tempo FF 51), puis une piste de notes (toutes les voix, un unisson ne joue qu'une note) ou une piste par voix ; canal 1 partout (en format 1 les pistes separent deja les voix, et le canal 10 est la batterie en General MIDI). Un octet de statut a chaque evenement, temps delta en quantite a longueur variable, fin de piste FF 2F 00 a la meme date dans toutes les pistes. Fin de note : 0x8n, velocite 64. Un accord tenu prolonge ses notes au lieu de les rejouer. Pas d'armature FF 59 : elle ne sait dire que majeur ou mineur, et mentirait sur un mode",
       "niveau": "C",
       "source": {
         "ref": "Standard MIDI Files 1.0 (MIDI Manufacturers Association), copie integrale lue le 2026-12-01 ; velocite de fin de note 64 : MIDI 1.0, d'apres le forum de la MIDI Association",
@@ -70,7 +70,7 @@
     },
     {
       "id": "export-armature",
-      "titre": "Armature de la partition : un mode qui est une rotation de la gamme majeure (les sept modes diatoniques) prend l'armature de cette gamme, sans alteration (re dorien : aucune). Tout autre mode prend l'armature du majeur ou du mineur de sa tonique selon sa tierce (la mineur harmonique et la fx-mineur-plus : aucune, sol# dessine), le reste en alterations",
+      "titre": "Armature de la partition : un mode qui est une rotation de la gamme majeure (les sept modes diatoniques) prend l'armature de cette gamme, sans alteration (re dorien : aucune). Tout autre mode prend l'armature du majeur ou du mineur de sa tonique selon sa tierce (la mineur harmonique et la fx-mineur-plus : aucune, sol# dessine), le reste en alterations. Au-dela de sept dieses ou bemols (sol# majeur), la recette est refusee et la tonique enharmonique proposee (lab)",
       "niveau": "I",
       "source": {
         "ref": "proposition de conception (Claude), a valider par Fx : l'armature modale et l'armature du majeur ou du mineur de la tonique se rencontrent toutes deux",

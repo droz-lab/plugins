@@ -387,8 +387,8 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     sortie ; une erreur n'ecrit aucun fichier. Cinq recettes (`recettes/`), une par famille, et leurs fichiers dans
     `recettes/reference/`, compares a l'octet a chaque PR (Linux et Windows ; `.gitattributes` empeche la conversion
     des fins de ligne).
-  - Tests : exemples de quantite a longueur variable de la norme, 28 recettes refusees (champ nomme), armature de
-    seize tonalites et modes, orthographe en lab majeur, sol# et becarre en la mineur harmonique, recettes du depot
+  - Tests : exemples de quantite a longueur variable de la norme, 31 recettes refusees (champ nomme), armature de
+    seize tonalites et modes, orthographe en lab majeur, sol# puis becarre en la mineur harmonique, recettes du depot
     contre les references, relecture de chaque fichier MIDI par le lecteur de choc (pistes, fin de piste, chaque
     note ouverte puis fermee, fins avant debuts), douze graines de plus par recette.
   - Constate en ecoutant les nombres : les profils sans table tirent a egalite, ce qui donne `III+` en electro des
@@ -396,7 +396,19 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Pas fait, volontairement : nombre de voix different d'une section a l'autre, rythme dans la mesure (un accord
     tient sa case), armature MIDI (FF 59 ne dit que majeur ou mineur), tempo a virgule, mesures composees,
     verification du XSD dans les tests, ouverture dans MuseScore.
+  - Relecture par un second agent avant fusion (2026-12-01). Il a ecrit son propre lecteur MIDI (Python, bibliotheque
+    standard) et son propre controle des alterations, puis fait passer 171 recettes (2/4 a 4/4, 2 a 10 voix, dix
+    toniques dont fa#, sib, do#, dob, treize modes, accords appliques) : norme SMF respectee, notes relues = hauteurs
+    realisees, XSD 4.0 valide, step + alter + octave redonnent chaque hauteur, ASan et UBSan muets, cas hostiles
+    refuses en moins de 2 s. Corrige dans la meme PR : bornes de la recette alignees sur celles du moteur (256
+    accords par section et dans la piece) ; erreurs du generateur et des voix traduites en champs de la recette ;
+    canal 1 pour toutes les pistes (la voix 10 tombait sur le canal de batterie General MIDI) ; tonique refusee
+    au-dela de sept dieses ou bemols, l'enharmonique proposee (`sol#` ionien : `lab`) ; ligne de commande qui
+    n'avale plus `--savoir` comme dossier de sortie et n'ecrit les fichiers qu'une fois les trois prets ; U+FFFE et
+    U+FFFF retires des textes de la partition ; marque d'ordre des octets sautee ; chiffrage affiche au debut d'une
+    section meme sur un accord tenu ; test du becarre ajoute ; code mort retire ; avertissements sur la ligne de
+    commande.
   - A valider par Fx : `export-armature`, `recette-cycle`, `export-portees`, `export-midi` (piste unique par defaut,
-    velocite 80).
+    velocite 80, canal 1).
 - Suite : etape 7, serveur MCP minimal et skill "theorie Fx".
 

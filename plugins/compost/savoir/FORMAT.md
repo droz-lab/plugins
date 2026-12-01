@@ -373,7 +373,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 |---|---|---|
 | `recette` | oui | 1, le format de la recette |
 | `titre` | non | nom de la sequence MIDI et titre de la partition. Defaut : `Compost` |
-| `tonique` | oui | nom de note, dans une des langues du systeme (`la`, `sib`, `F#`) |
+| `tonique` | oui | nom de note, dans une des langues du systeme (`la`, `sib`, `F#`). Refusee si l'armature depasse sept dieses ou bemols (`sol#` ionien : ecrire `lab`) |
 | `mode` | oui | identifiant ou alias d'un mode de la base |
 | `style` | oui | identifiant d'un profil de style (`profils/`) |
 | `tempo` | oui | noires par minute, entier de 20 a 400 |
@@ -383,24 +383,26 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `harmonie.accords_par_mesure` | non | 1 (defaut) ou 2 (mesure a 2 ou 4 temps) |
 | `harmonie.depart_tonique`, `harmonie.boucle` | non | contraintes de `progression-contraintes`, vraies par defaut. `boucle` vaut aussi pour la conduite des voix de la piece |
 | `sections[].nom` | non | defaut : A, B, C... |
-| `sections[].mesures` | oui | de 1 a 256 |
+| `sections[].mesures` | oui | de 1 a 256, et 256 accords au plus par section (mesures x accords par mesure) et dans la piece |
 | `sections[].progression` | non | `"auto"` (defaut) ou une liste de chiffrages classiques, `"?"` pour une case libre |
-| `sections[].accords` | non | avec `"auto"` seulement : longueur du cycle. Defaut : toute la section |
+| `sections[].accords` | non | avec `"auto"` seulement : longueur du cycle, 256 au plus. Defaut : toute la section. Un long cycle libre peut etre refuse (trop de combinaisons) : le message le dit |
 | `sections[].surprise` | non | de 0 a 1, defaut 0,5 |
 | `sections[].emprunts` | non | accords permis en plus de ceux du mode |
-| `voix.nombre` | non | `"auto"` (defaut) ou de 2 a 16 |
+| `voix.nombre` | non | `"auto"` (defaut) ou de 2 a 16. En pratique, avec les tessitures par defaut, cinq voix au plus passent la garde de cout ; au-dela, des tessitures taillees voix par voix |
 | `voix.ecriture` | non | profil d'ecriture (`ecritures/`), defaut `ecriture-libre` |
 | `voix.texture` | non | `independantes` (defaut) ou `fusion` |
 | `voix.tessitures` | non | `"defaut"` (celles du profil d'ecriture) ou des paires `["fa2", "sol5"]`, de la basse vers le haut ; une seule paire vaut pour toutes les voix |
 | `voix.eteintes` | non | regles perceptives debrayees |
-| `export.pistes` | non | `une` (defaut : une piste Harmonie, canal 1) ou `voix` (une piste par voix) |
+| `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
 | `export.velocite` | non | de 1 a 127, defaut 80 |
 
 - Le cycle d'une section se repete pour remplir ses cases (mesures x accords par mesure) : sa longueur doit en etre
   un diviseur. Il se calcule une fois (hasard : graine de la recette, rang de la section).
 - Puis toute la piece est realisee a plusieurs voix d'un seul tenant : un seul nombre de voix pour la recette.
 - Un champ inconnu, d'un mauvais type, hors bornes, ou qui nomme ce que la base n'a pas : refus, le message nomme le
-  champ (`champ "sections[1].mesures" : vaut 0, attendu de 1 a 256`), et la ligne de commande n'ecrit rien.
+  champ (`champ "sections[1].mesures" : vaut 0, attendu de 1 a 256`), et la ligne de commande n'ecrit rien. Les erreurs du
+  generateur et de la conduite des voix sont traduites en champs de la recette (`sections[0].progression[1]`,
+  `voix.tessitures`).
 
 ## Exports
 

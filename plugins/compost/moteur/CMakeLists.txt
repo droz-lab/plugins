@@ -15,7 +15,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 include(FetchContent)
-# choc (Tracktion, licence ISC) : JSON, puis fichiers MIDI a l'etape 6. En-tetes seuls, fige a un commit.
+# choc (Tracktion, licence ISC) : JSON ; son lecteur de fichiers MIDI sert aux tests (le moteur ecrit les siens,
+# docs/PIEGES.md). En-tetes seuls, fige a un commit.
 # Pour reutiliser une copie locale : -DFETCHCONTENT_SOURCE_DIR_CHOC=/chemin/vers/choc
 FetchContent_Declare(choc
   GIT_REPOSITORY https://github.com/Tracktion/choc.git
@@ -116,5 +117,10 @@ add_executable(compost_cli ../outils/cli/compost.cpp)
 target_link_libraries(compost_cli PRIVATE compost::moteur)
 target_compile_definitions(compost_cli PRIVATE COMPOST_SAVOIR_DEFAUT="${CMAKE_CURRENT_SOURCE_DIR}/../savoir")
 set_target_properties(compost_cli PROPERTIES OUTPUT_NAME compost)
+if(MSVC)
+  target_compile_options(compost_cli PRIVATE /W4)
+else()
+  target_compile_options(compost_cli PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+endif()
 
 set_target_properties(compost_cli compost_moteur_tests compost_moteur_proprietes compost_moteur_releve PROPERTIES FOLDER "plugins/compost")
