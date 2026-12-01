@@ -10,3 +10,6 @@ target_compile_definitions(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${ci
 target_include_directories(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
 set_target_properties(${cible}_routage_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME ${dossier}_routage COMMAND ${cible}_routage_tests)
+
+# Moteur de theorie (palier 1) : bibliotheque sans JUCE, pas encore liee au plugin. Ses tests tournent ici.
+add_subdirectory("${dir}/moteur" "${CMAKE_BINARY_DIR}/compost_moteur")

@@ -1,0 +1,4 @@
+{
+  "format": 1,
+  "regles": ["regles/fautes.json", "regles/absent.json", "regles/casse.json", "regles/vieux.json"]
+}

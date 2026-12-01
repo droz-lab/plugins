@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "regles": [
+    { "id": "Mauvais Id", "titre": "t", "niveau": "P", "source": { "ref": "r", "licence": "l" }, "test": "t" },
+    { "id": "sans-source", "titre": "t", "niveau": "P", "test": "t" },
+    { "id": "niveau-faux", "titre": "t", "niveau": "X", "source": { "ref": "r", "licence": "l" }, "test": "t" },
+    { "id": "choix-pas-i", "titre": "t", "niveau": "C", "source": { "ref": "choix Fx", "licence": "l" }, "test": "t" },
+    { "id": "i-sans-signature", "titre": "t", "niveau": "I", "source": { "ref": "choix Fx", "licence": "l" }, "test": "t" },
+    { "id": "style-sans-profil", "titre": "t", "niveau": "C", "famille": "stylistique", "source": { "ref": "r", "licence": "l" }, "test": "t" },
+    { "id": "sans-test", "titre": "t", "niveau": "P", "source": { "ref": "r", "licence": "l" } },
+    { "id": "sans-licence", "titre": "t", "niveau": "P", "source": { "ref": "r" }, "test": "t" },
+    { "id": "champ-en-trop", "titre": "t", "niveau": "P", "source": { "ref": "r", "licence": "l" }, "test": "t", "nivau": "P" },
+    { "id": "doublon", "titre": "t", "niveau": "P", "source": { "ref": "r", "licence": "l" }, "test": "t" },
+    { "id": "doublon", "titre": "t", "niveau": "P", "source": { "ref": "r", "licence": "l" }, "test": "t" }
+  ]
+}

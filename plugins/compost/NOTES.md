@@ -16,7 +16,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | Palier | Contenu | Etat |
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
-| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | fiche relue par Fx le 2026-12-01 |
+| 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etape 1 sur 8 faite le 2026-12-01 (squelette du moteur) |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer | - |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
@@ -94,3 +94,17 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   tant qu'un bloc reste sous environ 200 evenements.
 - Date d'un evenement dans le bloc : premier echantillon a la date ou juste apres ; s'il tombe apres le bloc, il
   attend le suivant. La date absolue ne depend alors plus de la taille de bloc.
+
+## Palier 1, journal
+
+- Etape 1 (2026-12-01) : squelette. `moteur/` compile sans JUCE (C++20, cible `compost::moteur`) et se teste seul
+  ou avec le depot (test `compost_moteur`, branche dans `plugin.cmake`). Le moteur n'est pas encore lie au plugin.
+  `savoir/` : format 1 des fichiers de la base (`savoir/FORMAT.md`), base vide. Le chargeur refuse toute regle sans
+  identifiant unique, source, licence, niveau (P, C, I) et test ; niveau I = signe ; regle stylistique = profils.
+- Dependance : choc (Tracktion, ISC), fige au commit 8af031c, pris par FetchContent. En-tetes seuls.
+- Choix : le manifeste `base.json` liste les fichiers dans l'ordre de lecture, pour que la meme base donne le meme
+  resultat sur tous les systemes. Un champ inconnu est une erreur.
+- Pas fait a l'etape 1, volontairement : RapidCheck (arrive avec les premieres proprietes a tester, etape 2),
+  aucune vraie regle dans la base (elles entrent avec leur module et leur test).
+- Suite : etape 2, hauteurs, gammes, modes, accords en degres, oracle music21.
+
