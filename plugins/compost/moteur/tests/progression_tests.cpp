@@ -55,16 +55,16 @@ void petitModele (const Base& essai)
         return;
     std::string erreur;
     const auto m = Modele::depuis (*s, { t->comptage ("accords") }, &erreur);
-    verifier (erreur.empty() && m.taille() == 144 && m.ordre() == 2 && ! m.vide(), "alphabet : 12 fondamentales x 12 qualites ; contexte de 2 accords");
+    verifier (erreur.empty() && m.taille() == 180 && m.ordre() == 2 && ! m.vide(), "alphabet : 12 fondamentales x 15 qualites de trois ou quatre sons ; contexte de 2 accords");
     const int un = symbole (*s, m, "I"), quatre = symbole (*s, m, "IV"), cinq7 = symbole (*s, m, "V7"), deux = symbole (*s, m, "ii");
     verifier (un >= 0 && quatre >= 0 && cinq7 >= 0 && deux >= 0 && std::set<int> ({ un, quatre, cinq7, deux }).size() == 4, "symboles distincts");
     verifier (m.compte (std::vector<int> { un }) == 3 && m.compte (std::vector<int> { un, quatre }) == 1
                   && m.compte (std::vector<int> { quatre, un }) == 0 && m.compte (std::vector<int> {}) == 0, "comptes repris de la table");
 
-    // Sans contexte : (compte + 3 / 144) / (6 + 3). Apres I : (compte + 2 p0) / (2 + 2).
+    // Sans contexte : (compte + 3 / 180) / (6 + 3). Apres I : (compte + 2 p0) / (2 + 2).
     std::vector<double> p;
     verifier (m.distribution (std::vector<int> {}, p) == 0 && std::abs (somme (p) - 1.0) < 1e-12, "ordre zero : somme 1");
-    const double p0Quatre = (1.0 + 3.0 / 144.0) / 9.0, p0Deux = (3.0 / 144.0) / 9.0;
+    const double p0Quatre = (1.0 + 3.0 / 180.0) / 9.0, p0Deux = (3.0 / 180.0) / 9.0;
     verifier (std::abs (p[static_cast<size_t> (quatre)] - p0Quatre) < 1e-15 && std::abs (p[static_cast<size_t> (deux)] - p0Deux) < 1e-15,
               "ordre zero : valeurs calculees a la main");
     verifier (m.distribution (std::vector<int> { un }, p) == 1 && std::abs (somme (p) - 1.0) < 1e-12
@@ -84,7 +84,7 @@ void petitModele (const Base& essai)
               "symbole : renversement et orthographe ignores, accord applique ramene a sa fondamentale");
 
     const auto vide = Modele::depuis (*s, {});
-    verifier (vide.vide() && vide.taille() == 144 && vide.distribution (std::vector<int> { 3 }, p) == -1 && p[0] == 1.0 / 144.0,
+    verifier (vide.vide() && vide.taille() == 192 && vide.distribution (std::vector<int> { 3 }, p) == -1 && p[0] == 1.0 / 192.0,
               "modele sans table : tout a egalite");
     Modele::depuis (*s, { t->comptage ("fondamentales") }, &erreur);
     verifier (! erreur.empty(), "un comptage de degres est refuse");
@@ -98,7 +98,7 @@ void vraiModele (const Base& base)
     if (s == nullptr || rock == nullptr || billboard == nullptr)
         return;
     const auto m = Modele::depuis (*s, { rock->comptage ("triades"), billboard->comptage ("triades") });
-    verifier (m.taille() == 48 && m.ordre() == 2, "triades : 12 fondamentales x 4 qualites");
+    verifier (m.taille() == 84 && m.ordre() == 2, "triades : 12 fondamentales x 7 qualites de deux ou trois sons");
     const int un = symbole (*s, m, "I"), quatre = symbole (*s, m, "IV"), cinq = symbole (*s, m, "V");
     verifier (m.compte (std::vector<int> { cinq, un }) == 2685 + 5775 && m.compte (std::vector<int> { quatre, un }) == 4338 + 6780,
               "les comptes des deux corpus s'additionnent : V-I 8460, IV-I 11118");
@@ -325,13 +325,13 @@ void gardees (const Base& base)
         double information;
     };
     const Gardee gardees[] = {
-        { "eolien", { "?", "?", "?", "?" }, 3, 0, 1, "i iv i iv", 2.8279254 },
-        { "fx-mineur-plus", { "?", "?", "?", "?" }, 3, 0.75, 1, "i iv V iv", 8.0795407 },
-        { "ionien", { "?", "?", "?", "?", "?", "?", "?", "?" }, 3, 0.6, 20261201, "I IV I V I vi IV V", 9.7261786 },
-        { "fx-mineur-plus", { "?", "?", "?", "?", "?", "?", "?", "V7" }, 4, 0.5, 3, "i VI7 V7 i VI7 V7 i V7", 7.7291481 },
-        { "phrygien", { "?", "?", "?", "?" }, 3, 1, 2, "i iv II v°", 21.5388768 },
-        { "dorien", { "i", "?", "?", "IV" }, 4, 0.3, 7, "i IV i IV", 3.5715414 },
-        { "union-pentatonique", { "?", "?", "?", "?" }, 3, 0.5, 4, "I IV I IV", 1.7243675 },
+        { "eolien", { "?", "?", "?", "?" }, 3, 0, 1, "i iv i iv", 2.8276802 },
+        { "fx-mineur-plus", { "?", "?", "?", "?" }, 3, 0.75, 1, "i iv V iv", 8.0733685 },
+        { "ionien", { "?", "?", "?", "?", "?", "?", "?", "?" }, 3, 0.6, 20261201, "I IV I V I vi IV V", 9.7280538 },
+        { "fx-mineur-plus", { "?", "?", "?", "?", "?", "?", "?", "V7" }, 4, 0.5, 3, "i VI7 V7 i VI7 V7 i V7", 7.7634476 },
+        { "phrygien", { "?", "?", "?", "?" }, 3, 1, 2, "i iv II v°", 21.4574454 },
+        { "dorien", { "i", "?", "?", "IV" }, 4, 0.3, 7, "i IV i IV", 3.5737413 },
+        { "union-pentatonique", { "?", "?", "?", "?" }, 3, 0.5, 4, "I IV I IV", 1.7248135 },
     };
     for (const auto& g : gardees)
     {

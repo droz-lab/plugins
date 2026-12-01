@@ -185,7 +185,7 @@ int main (int argc, char** argv)
         RC_ASSERT (*relu.valeur == a);
     });
 
-    ok &= rc::check ("accord : changer de tonique transpose tout, les noms montent de tierce en tierce", [&] {
+    ok &= rc::check ("accord : changer de tonique transpose tout, les noms des sons suivent la qualite", [&] {
         auto a = accordAuHasard (s);
         const Degre tonique { *rc::gen::inRange (0, s.nominaux()), *rc::gen::inRange (-1, 2) };
         const auto classes = classesAccord (s, a);
@@ -194,10 +194,17 @@ int main (int argc, char** argv)
         for (size_t k = 0; k < notes.size(); ++k)
             RC_ASSERT (s.classeNote (notes[k]) == s.classe (classes[k] + s.pasNote (tonique)));
 
+        // A l'etat fondamental : de tierce en tierce pour un accord empile, les noms dits par le fichier sinon.
         a.renversement = 0;
         const auto fondamental = notesAccord (s, tonique, a);
+        const auto& q = s.qualites[static_cast<size_t> (a.qualite)];
+        RC_ASSERT (fondamental.size() == static_cast<size_t> (q.sons));
         for (size_t k = 1; k < fondamental.size(); ++k)
-            RC_ASSERT (fondamental[k].nominal == (fondamental[k - 1].nominal + s.saut) % s.nominaux());
+        {
+            RC_ASSERT (fondamental[k].nominal == (fondamental[0].nominal + q.noms[k - 1]) % s.nominaux());
+            if (! q.propre)
+                RC_ASSERT (q.noms[k - 1] == s.saut * static_cast<int> (k));
+        }
     });
 
     ok &= rc::check ("accord : un renversement garde les memes sons", [&] {

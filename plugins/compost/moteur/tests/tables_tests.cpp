@@ -248,11 +248,11 @@ void tablesReelles (const Base& base)
 {
     const Repere reperes[] = {
         { "table-rock-corpus", "fondamentales", 12, 667, 36570, 35903, 35273 },
-        { "table-rock-corpus", "triades", 31, 1231, 36273, 35042, 34032 },
-        { "table-rock-corpus", "accords", 68, 1231, 36632, 35401, 34385 },
+        { "table-rock-corpus", "triades", 36, 1057, 36452, 35395, 34475 },
+        { "table-rock-corpus", "accords", 74, 1057, 36811, 35754, 34828 },
         { "table-billboard", "fondamentales", 12, 1034, 80604, 79570, 78554 },
-        { "table-billboard", "triades", 46, 4839, 76771, 71932, 68405 },
-        { "table-billboard", "accords", 106, 4839, 78816, 73977, 70433 },
+        { "table-billboard", "triades", 79, 1534, 81962, 80428, 79052 },
+        { "table-billboard", "accords", 151, 1657, 83872, 82215, 80774 },
     };
     for (const auto& r : reperes)
     {
@@ -293,6 +293,30 @@ void tablesReelles (const Base& base)
                           && cadence->occurrences == 204 && cadence->analyses == 50,
                       "Billboard : V7-I 1567 fois, ii7-V7-I 204 fois dans 50 annotations");
         }
+    // Accords sans tierce (dans le vocabulaire depuis le 2026-12-01) : comptes, et lus comme des accords du systeme.
+    const auto* s = base.systeme ("12-tet");
+    if (rock != nullptr && billboard != nullptr && s != nullptr)
+    {
+        const auto* rt = rock->comptage ("triades");
+        const auto* bt = billboard->comptage ("triades");
+        const auto* ba = billboard->comptage ("accords");
+        if (rt != nullptr && bt != nullptr && ba != nullptr)
+        {
+            const auto* sus = bt->trouver ({ bt->rang ("Vsus4") });
+            const auto* sus7 = ba->trouver ({ ba->rang ("V7sus4") });
+            const auto* cadence = ba->trouver ({ ba->rang ("IV"), ba->rang ("V7sus4"), ba->rang ("I") });
+            verifier (rt->occurrences ({ rt->rang ("Vsus4") }) == 135 && sus != nullptr && sus->occurrences == 1583 && sus->analyses == 206
+                          && bt->occurrences ({ bt->rang ("Vsus4"), bt->rang ("V") }) == 415 && bt->occurrences ({ bt->rang ("I5") }) == 735,
+                      "accords sans tierce : Vsus4 135 fois dans le Rock Corpus, 1583 fois dans Billboard ; Vsus4-V 415 fois ; I5 735 fois");
+            verifier (sus7 != nullptr && sus7->occurrences == 947 && sus7->analyses == 145 && cadence != nullptr
+                          && cadence->occurrences == 156 && cadence->analyses == 26,
+                      "Billboard : V7sus4 947 fois dans 145 annotations, IV-V7sus4-I 156 fois");
+            const int r = ba->rang ("V7sus4");
+            verifier (r >= 0 && classesAccord (*s, ba->accords[static_cast<size_t> (r)]) == std::vector<int> ({ 7, 0, 2, 5 })
+                          && bt->rang ("V7sus4") < 0 && rt->rang ("I5") < 0,
+                      "V7sus4 = sol do re fa ; pas de septieme dans les triades ; pas de quinte a vide notee dans le Rock Corpus");
+        }
+    }
     std::cout << "tables : " << base.tables.size() << " table(s) dans savoir/\n";
 }
 }

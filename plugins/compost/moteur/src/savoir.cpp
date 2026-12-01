@@ -530,10 +530,11 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
             l.erreur (pq, "doit etre un objet");
             return;
         }
-        l.champsConnus (v, pq + ".", { "sons", "casse", "marque", "pas", "fixe" });
+        l.champsConnus (v, pq + ".", { "sons", "casse", "marque", "suffixe", "pas", "degres", "fixe" });
         Qualite q;
         const auto casse = l.texte (v, pq + ".", "casse", true);
         q.marque = l.texte (v, pq + ".", "marque", false);
+        q.suffixe = l.texte (v, pq + ".", "suffixe", false);
         if (casse != "majuscule" && casse != "minuscule")
         {
             l.erreur (pq + ".casse", "attendu majuscule ou minuscule");
@@ -549,15 +550,50 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
             }
             q.fixe = v["fixe"].getBool();
         }
-        if (! l.entier (v, pq + ".", "sons", 2, s.nominaux(), q.sons) || ! l.entiers (v, pq + ".", "pas", q.pas))
+        if (! l.entier (v, pq + ".", "sons", 2, s.nominaux(), q.sons))
             return;
-        bool bons = static_cast<int> (q.pas.size()) == q.sons - 1 && q.pas.front() > 0 && q.pas.back() < s.periode;
-        for (size_t k = 1; k < q.pas.size(); ++k)
-            bons = bons && q.pas[k] > q.pas[k - 1];
-        if (! bons)
+        if (v.hasObjectMember ("degres"))
         {
-            l.erreur (pq + ".pas", "attendu sons - 1 pas strictement croissants, entre 1 et periode - 1");
-            return;
+            // Une qualite "propre" dit ses sons un a un, en degres au-dessus de la fondamentale : "4 5" pour sus4.
+            if (v.hasObjectMember ("pas"))
+            {
+                l.erreur (pq + ".degres", "pas ou degres : l'un ou l'autre, pas les deux");
+                return;
+            }
+            std::vector<Degre> degres;
+            if (! lireDegres (s, v, pq + ".", "degres", true, l, degres))
+                return;
+            for (const auto& d : degres)
+            {
+                q.pas.push_back (s.pasRelatif (d));
+                q.noms.push_back (d.nominal);
+            }
+            bool bons = static_cast<int> (degres.size()) == q.sons - 1 && q.pas.front() > 0 && q.pas.back() < s.periode && q.noms.front() > 0;
+            for (size_t k = 1; k < q.pas.size(); ++k)
+                bons = bons && q.pas[k] > q.pas[k - 1] && q.noms[k] > q.noms[k - 1];
+            if (! bons)
+            {
+                l.erreur (pq + ".degres", "attendu sons - 1 degres au-dessus de la fondamentale, du plus bas au plus haut, sans le 1 "
+                                              "(\"4 5\" pour un accord de quarte et quinte)");
+                return;
+            }
+            q.propre = true;
+        }
+        else
+        {
+            if (! l.entiers (v, pq + ".", "pas", q.pas))
+                return;
+            bool bons = static_cast<int> (q.pas.size()) == q.sons - 1 && q.pas.front() > 0 && q.pas.back() < s.periode;
+            for (size_t k = 1; k < q.pas.size(); ++k)
+                bons = bons && q.pas[k] > q.pas[k - 1];
+            if (! bons)
+            {
+                l.erreur (pq + ".pas", "attendu sons - 1 pas strictement croissants, entre 1 et periode - 1");
+                return;
+            }
+            // Empilement du systeme : un son tous les "saut" noms.
+            for (size_t k = 0; k < q.pas.size(); ++k)
+                q.noms.push_back (s.saut * static_cast<int> (k + 1));
         }
         const auto* figures = s.figuresPour (q.sons);
         if (figures == nullptr)
@@ -567,9 +603,9 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
         }
         // Deux qualites ne doivent ni s'ecrire pareil ni sonner pareil : la lecture et l'ecriture seraient ambigues.
         for (const auto& f : *figures)
-            if (! ecritures.insert (casse + " " + q.marque + f).second)
+            if (! ecritures.insert (casse + " " + q.marque + f + q.suffixe).second)
             {
-                l.erreur (pq + ".marque", "\"" + q.marque + f + "\" s'ecrit deja ainsi dans cette casse");
+                l.erreur (pq + ".marque", "\"" + q.marque + f + q.suffixe + "\" s'ecrit deja ainsi dans cette casse");
                 return;
             }
         if (! formes.insert (q.pas).second)

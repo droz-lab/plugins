@@ -80,7 +80,7 @@ Lu<Accord> lireAccordReference (const Systeme& s, std::string_view texte)
         if (qualite.majuscule != majuscule || figures == nullptr)
             continue;
         for (size_t r = 0; r < figures->size(); ++r)
-            if (suite == qualite.marque + (*figures)[r])
+            if (suite == qualite.marque + (*figures)[r] + qualite.suffixe)
             {
                 a.qualite = static_cast<int> (q);
                 a.renversement = static_cast<int> (r);
@@ -97,7 +97,7 @@ bool accordValide (const Systeme& s, const Accord& a)
         return false;
     const auto& q = s.qualites[static_cast<size_t> (a.qualite)];
     return a.renversement >= 0 && a.renversement < q.sons && s.figuresPour (q.sons) != nullptr
-           && static_cast<int> (q.pas.size()) == q.sons - 1;
+           && static_cast<int> (q.pas.size()) == q.sons - 1 && q.noms.size() == q.pas.size();
 }
 
 std::string ecrireAccordReference (const Systeme& s, const Accord& a)
@@ -107,7 +107,7 @@ std::string ecrireAccordReference (const Systeme& s, const Accord& a)
     const auto& q = s.qualites[static_cast<size_t> (a.qualite)];
     const auto* figures = s.figuresPour (q.sons);
     std::string t = alterations (a.fondamentale.alteration) + chiffreRomain (a.fondamentale.nominal + 1, q.majuscule)
-                    + q.marque + (*figures)[static_cast<size_t> (a.renversement)];
+                    + q.marque + (*figures)[static_cast<size_t> (a.renversement)] + q.suffixe;
     if (a.sur)
         t += "/" + alterations (a.sur->degre.alteration) + chiffreRomain (a.sur->degre.nominal + 1, a.sur->majuscule);
     return t;
@@ -187,28 +187,34 @@ std::string ecrireRacine (const Systeme& s, const Mode& mode, Degre racine, bool
 }
 
 // La qualite plus courte d'un son dont celle-ci est le prolongement (la triade d'un accord de septieme). -1 si aucune.
+// Seules les qualites empilees par le saut du systeme se prolongent : une qualite "propre" (sus4, quinte a vide)
+// ne prolonge rien et n'est prolongee par rien.
 int base (const Systeme& s, int qualite)
 {
     const auto& q = s.qualites[static_cast<size_t> (qualite)];
+    if (q.propre)
+        return -1;
     for (size_t k = 0; k < s.qualites.size(); ++k)
     {
         const auto& t = s.qualites[k];
-        if (t.sons == q.sons - 1 && t.majuscule == q.majuscule && std::equal (t.pas.begin(), t.pas.end(), q.pas.begin()))
+        if (! t.propre && t.sons == q.sons - 1 && t.majuscule == q.majuscule && std::equal (t.pas.begin(), t.pas.end(), q.pas.begin()))
             return static_cast<int> (k);
     }
     return -1;
 }
 
-// Une qualite s'ecrit par sa seule marque si elle est fixe ou si elle ne prolonge rien (les triades).
+// Une qualite s'ecrit par sa seule marque si elle est fixe, propre, ou si elle ne prolonge rien (les triades).
 bool directe (const Systeme& s, int qualite)
 {
-    return s.qualites[static_cast<size_t> (qualite)].fixe || base (s, qualite) < 0;
+    const auto& q = s.qualites[static_cast<size_t> (qualite)];
+    return q.fixe || q.propre || base (s, qualite) < 0;
 }
 
+// Parmi les qualites empilees seulement.
 int trouverQualite (const Systeme& s, int sons, bool majuscule, const std::vector<int>& pas)
 {
     for (size_t k = 0; k < s.qualites.size(); ++k)
-        if (s.qualites[k].sons == sons && s.qualites[k].majuscule == majuscule && s.qualites[k].pas == pas)
+        if (! s.qualites[k].propre && s.qualites[k].sons == sons && s.qualites[k].majuscule == majuscule && s.qualites[k].pas == pas)
             return static_cast<int> (k);
     return -1;
 }
@@ -245,7 +251,8 @@ std::string chiffreDuHaut (const Systeme& s, int sons) { return std::to_string (
 std::vector<int> triadeSimple (const Systeme& s, bool majuscule)
 {
     for (size_t k = 0; k < s.qualites.size(); ++k)
-        if (s.qualites[k].majuscule == majuscule && s.qualites[k].marque.empty() && base (s, static_cast<int> (k)) < 0)
+        if (! s.qualites[k].propre && s.qualites[k].majuscule == majuscule && s.qualites[k].marque.empty()
+            && base (s, static_cast<int> (k)) < 0)
             return s.qualites[k].pas;
     return {};
 }
@@ -343,7 +350,7 @@ Lu<Accord> lireClassique (const Systeme& s, const Mode& mode, std::string_view t
             if (qualite.majuscule != majuscule || figures == nullptr || ! directe (s, static_cast<int> (q)))
                 continue;
             for (size_t r = 0; r < figures->size(); ++r)
-                if (suite == qualite.marque + (*figures)[r])
+                if (suite == qualite.marque + (*figures)[r] + qualite.suffixe)
                     return { Accord { s.reduire (resoudre (s, mode, ecrit.nominal, ecrit.alteration, qualite.pas)),
                                       static_cast<int> (q), static_cast<int> (r), std::nullopt }, {} };
         }
@@ -353,12 +360,13 @@ Lu<Accord> lireClassique (const Systeme& s, const Mode& mode, std::string_view t
     {
         const auto& triade = s.qualites[t];
         const auto* figures = s.figuresPour (triade.sons + 1);
-        if (triade.majuscule != majuscule || figures == nullptr || ! directe (s, static_cast<int> (t)) || triade.fixe)
+        if (triade.majuscule != majuscule || figures == nullptr || ! directe (s, static_cast<int> (t)) || triade.fixe || triade.propre)
             continue;
         // "°7" designe deja un accord fixe : la meme marque ne peut pas aussi vouloir dire "triade + septieme du mode".
         bool prise = false;
         for (const auto& q : s.qualites)
-            prise = prise || (q.fixe && q.sons == triade.sons + 1 && q.majuscule == majuscule && q.marque == triade.marque);
+            prise = prise || (q.fixe && q.sons == triade.sons + 1 && q.majuscule == majuscule && q.marque == triade.marque
+                              && q.suffixe == triade.suffixe);
         if (prise)
             continue;
         for (size_t r = 0; r < figures->size(); ++r)
@@ -379,7 +387,7 @@ std::string ecrireClassique (const Systeme& s, const Mode& mode, Degre racine, i
     const auto& q = s.qualites[static_cast<size_t> (qualite)];
     const auto& figure = (*s.figuresPour (q.sons))[static_cast<size_t> (renversement)];
     if (directe (s, qualite))
-        return ecrireRacine (s, mode, racine, q.majuscule, q.pas) + q.marque + figure;
+        return ecrireRacine (s, mode, racine, q.majuscule, q.pas) + q.marque + figure + q.suffixe;
 
     const int triade = base (s, qualite);
     const auto& t = s.qualites[static_cast<size_t> (triade)];
@@ -421,7 +429,7 @@ std::vector<Degre> degresAccord (const Systeme& s, const Accord& a)
     const auto f = fondamentaleReelle (s, a);
     std::vector<Degre> sons { s.reduire (f) };
     for (size_t k = 0; k < q.pas.size(); ++k)
-        sons.push_back (s.reduire (s.relatif (f.nominal + s.saut * static_cast<int> (k + 1), s.pasRelatif (f) + q.pas[k])));
+        sons.push_back (s.reduire (s.relatif (f.nominal + q.noms[k], s.pasRelatif (f) + q.pas[k])));
     std::rotate (sons.begin(), sons.begin() + a.renversement, sons.end());
     return sons;
 }
@@ -498,7 +506,7 @@ std::vector<Accord> accordsDuMode (const Systeme& s, const std::vector<Degre>& m
 
             bool connu = false;
             for (size_t q = 0; q < s.qualites.size() && ! connu; ++q)
-                if (s.qualites[q].sons == sons && s.qualites[q].pas == pas)
+                if (! s.qualites[q].propre && s.qualites[q].sons == sons && s.qualites[q].pas == pas)
                 {
                     accords.push_back ({ s.reduire (racine), static_cast<int> (q), 0, std::nullopt });
                     connu = true;
