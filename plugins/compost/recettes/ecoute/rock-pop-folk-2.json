@@ -1,0 +1,13 @@
+{
+  "recette": 1,
+  "titre": "Boucle rock en mi mixolydien",
+  "tonique": "mi",
+  "mode": "mixolydien",
+  "style": "rock-pop-folk",
+  "tempo": 120,
+  "graine": 3,
+  "sections": [
+    { "nom": "A", "mesures": 8, "progression": "auto", "accords": 4, "surprise": 0.5 }
+  ],
+  "voix": { "nombre": 4, "texture": "fusion" }
+}
