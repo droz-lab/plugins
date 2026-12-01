@@ -123,7 +123,7 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     designe le degre du mode (VII = sol majeur en la mineur), le 7 est la septieme du mode (I7 = do mi sol si en
     do majeur). Detail et cas particuliers : `savoir/FORMAT.md`, "Chiffrage". La premiere version de l'etape
     (qualite entiere dans le symbole, bVII en mineur) reste comme ecriture de reference pour les tables et les tests.
-  - A valider par Fx (regle `chiffrage-degre-du-mode`, niveau I) : `fx-mineur-plus` a deux septiemes degres, donc
+  - Valide par Fx le 2026-12-01 (regle `chiffrage-degre-du-mode`, niveau I, signee Fx) : `fx-mineur-plus` a deux septiemes degres, donc
     `VII` = sol majeur et `vii°` = sol# diminue (l'accord qui tient dans le mode), `i7` = la do mi sol et la septieme
     majeure s'ecrit `i7[#7]`. En mineur naturel, `vii°` = sol sib reb : pour sol# si re, ecrire `#vii°`.
   - Oracle music21 10.5.2, dans les deux sens. `outils/donnees/oracle_music21.py generer` ecrit le fichier de

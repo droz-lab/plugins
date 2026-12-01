@@ -17,10 +17,10 @@
       "titre": "Ecarts voulus avec music21. En mineur naturel, vi et vii designent les degres du mode, sans hausse automatique. La septieme vient toujours du mode, meme sur une triade etrangere au mode. Quand le mode a deux degres du meme chiffre, le chiffre seul designe celui sur lequel l'accord tient dans le mode ; # monte depuis le plus bas, b descend depuis le plus haut. Quand le mode n'a pas le degre, on compte sur la gamme majeure",
       "niveau": "I",
       "source": {
-        "ref": "proposition de conception (Claude), a valider par Fx",
+        "ref": "choix Fx : proposition de Claude, validee par Fx le 2026-12-01",
         "licence": "CC BY 4.0"
       },
-      "signe": "claude",
+      "signe": "fx",
       "test": "accords"
     },
     {

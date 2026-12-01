@@ -241,8 +241,9 @@ Compilation et tests : sur GitHub, rien a installer. Ecoute (etape 8) : M2 allum
 - SUPPOSE : la recette est en JSON pour l'echange entre outils. Le format dans lequel Fx ecrit a la main reste a
   determiner (voir "Ecrire hors du DAW, et la partition").
 - SUPPOSE : "Hops" = hip-hop.
-- Tranche par Fx (etape 2) : chiffrage classique, lu dans le mode. A valider : les cas particuliers de
-  `../savoir/FORMAT.md`, "Chiffrage" (deux degres du meme chiffre dans `fx-mineur-plus`, mode sans le degre).
+- Tranche par Fx (etape 2) : chiffrage classique, lu dans le mode, et ses cas particuliers (deux degres du meme
+  chiffre dans `fx-mineur-plus`, mineur naturel sans hausse de la sensible, mode sans le degre) : valides le
+  2026-12-01. Reste a valider : le vocabulaire d'accords (regle `chiffrage-vocabulaire`).
 - A determiner : mode de creation du profil personnalise (ecoute comparee proposee).
 - A determiner : atelier hors DAW, rendu de partition, composition en notation.
 - A lire avant de publier les routes de modulation (palier 4) : brevet US 12198663.

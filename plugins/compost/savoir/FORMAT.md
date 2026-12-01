@@ -122,7 +122,7 @@ accord applique. Exemples : `i`, `VII`, `V7`, `iiø65`, `III+`, `I7[b7]`, `V7/ii
 - Ecritures acceptees en lecture : `o` pour `°`, `/o` pour `ø`.
 - Les qualites connues sont celles du systeme. Tout autre texte est refuse avec un message.
 
-Cas particuliers (regle `chiffrage-degre-du-mode`, niveau I, a valider par Fx) :
+Cas particuliers (regle `chiffrage-degre-du-mode`, niveau I, valides par Fx le 2026-12-01) :
 
 - Deux degres du meme chiffre (`b7` et `7` dans `fx-mineur-plus`) : le chiffre seul designe celui sur lequel l'accord
   tient dans le mode. `VII` = sol si re, `vii°` = sol# si re. A defaut, le plus bas. Avec une alteration, `#` monte
