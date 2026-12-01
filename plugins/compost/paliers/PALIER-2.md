@@ -2,7 +2,8 @@
 
 Statut : cadree le 2026-12-01 avec Fx (rythme, roles, graine), apres le verdict d'ecoute du palier 1. Relue le meme
 jour contre le plan d'architecture annote par Fx (Drive) : nombre de reglages, emplacements de presets, notation.
-Une session neuve doit pouvoir partir de cette fiche seule, avec `../NOTES.md` et `PALIER-1.md`.
+Une session neuve doit pouvoir partir de cette fiche seule, avec `../DECISIONS.md` (qui fait foi), `../NOTES.md` et
+`PALIER-1.md`.
 
 ## Intention
 
@@ -36,6 +37,42 @@ Le moteur reste une bibliotheque sans JUCE. Le plugin passe de 0.0.2 a 0.1.0.
   toute la methode Droz, seulement les regles qui suivent l'etat de l'art" ; "pas oblige de se limiter a 6
   [reglages en facade], faisons logique tant que l'interface est bien". Le palier 2 du plan comprend aussi les
   emplacements de presets mappables, accordes par Fx.
+- Plafond du depot porte a 8 reglages en facade, d'autres pages au-dela (decision de Fx, PR `commun:` 56).
+
+## Architecture du plugin (d'apres le plan, valide par Fx)
+
+- Un seul binaire, deux modes. Le chef porte la composition et l'interface complete, et joue lui-meme un role. Un
+  pupitre, pose sur une autre piste, regle sur un role, lit la composition du chef et sort ses notes sur sa piste.
+- Partage dans le processus du DAW (verifie dans Live 12.4.16 sous Windows a l'essai 0.0.x). Le repli par memoire
+  partagee entre processus (hotes qui isolent les plugins) reste prevu, pas au 0.1.
+- Fils : un fil compositeur, hors temps reel, appelle le moteur (`composer`) et produit une table immuable ; le fil
+  audio lit seulement la table courante et emet les evenements du bloc. Echange sous `juce::SpinLock` avec
+  `ScopedTryLock` cote audio (regle du depot) ; une table ne se libere jamais sur le fil audio.
+- Hasard a compteur du moteur : meme reglages, meme graine = memes notes, quels que soient la taille de bloc, la boucle
+  ou le point de depart. Le plugin n'ajoute aucun hasard.
+- Table des notes en cours par role : note-off garanti a l'arret, au saut, a la boucle, au contournement et au
+  changement de table.
+- Les notes ne sont pas des parametres de l'hote : la composition se refait a partir des reglages (et, plus tard, de
+  la recette gardee dans l'etat versionne). Les reglages automatisables restent ceux du tableau.
+- Presets : un parametre entier `emplacement` (8 cases) qu'on affecte a des presets, mappable dans Live, plutot que
+  la liste de programmes VST3 (historique de bugs chez les hotes, rapport de plantage ouvert dans Live en 2026 selon
+  le plan).
+- Base de connaissances : les fichiers de `savoir/` embarques dans le binaire, lus par le meme chargeur que la ligne de
+  commande (memes verifications). Meme base = memes resultats que `compost` et le serveur MCP.
+
+## Interface (d'apres le plan)
+
+Principe du plan, accepte par Fx : une seule page, trois profondeurs. Ce qui se voit toujours est peu de chose, le
+reste s'ouvre sur place ; on dessine par logique, pas par plafond.
+
+- En-tete Droz, puis la bande des reglages du chef (tableau ci-dessous) avec la graine et son bouton "Nouvelle".
+- Au centre, au 0.1 : le cycle, une case par accord avec son chiffrage, la case jouee en orange, et les quatre voix
+  dessinees en points par case (basse en bas). C'est la premiere forme de la "carte" du plan (temps a l'horizontale,
+  roles a la verticale), qui s'etendra aux sections et aux roles au palier 3 et 4.
+- Un cadre secondaire (deuxieme page si besoin) : longueur du cycle, sons, rythme harmonique, texture, sortie, temoin.
+- Les trois vues geometriques du plan (cercle des quintes, carte des fonctions, plan de phase de Fourier) et la bande
+  de tension viennent au palier 4.
+- Charte `droz::ui` : six couleurs, un seul orange ; les fonctions se codent par position et par forme, pas par teinte.
 
 ## Fiche cible du 0.1
 
@@ -74,8 +111,8 @@ cycle, 2 a 8, defaut 4), `sons` (triades ou quatre sons), `rythme` (un ou deux a
 (independantes ou fusion), `sortie` (son role ou les quatre voix) et `temoin`. Identifiants existants gardes :
 `mode`, `role`, `tonique`, `sortie`, `temoin`.
 
-Le controle Verdict du depot refuse plus de 6 lignes dans le tableau "Reglages en facade" de `FICHE.md` (regle commune,
-`tools/droz.py`). Voir "Questions ouvertes".
+Le tableau "Reglages en facade" de `FICHE.md` en listera 8 : les six ci-dessus, `graine` et `emplacement` (plafond du
+depot porte a 8 par la PR `commun:` 56).
 
 ### Cas limites
 
@@ -99,8 +136,8 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
    que la ligne de commande ; aucun calcul ni allocation sur le fil audio.
 3. Pupitres et lecture : accords tenus, basse, changement a la mesure suivante, transport. Tests de routage adaptes.
 4. Glisser-deposer du cycle par role. Emplacements de presets (8 cases, reglages du chef ranges par case).
-5. Interface `droz::ui` : six potards ou menus, cadre secondaire, visuel du cycle (une case par accord, chiffrage,
-   case jouee en orange).
+5. Interface `droz::ui` : bande des reglages du chef, cycle au centre (cases, chiffrage, voix, case jouee en orange),
+   cadre secondaire ; reglages du chef grises sur un pupitre.
 6. Ecoute dans Live sur M2 : deux pistes (chef Accords, pupitre Basse) sur deux instruments, changement de graine
    mappe en lecture. Version 0.1.0.
 
@@ -121,9 +158,8 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 
 ## Questions ouvertes
 
-- A trancher par Fx : le plafond de 6 du Verdict. (a) Le tableau de la fiche garde les 6 reglages principaux, les
-  autres sont listes dans une section a part : rien a changer dans le commun. (b) Une PR `commun:` qui fait de ce
-  plafond une alerte en 0.x, pour tout le depot (a relire par un autre membre).
+- Tranche par Fx le 2026-12-01 : plafond du depot a 8 reglages en facade, d'autres pages au-dela (PR `commun:` 56, a
+  relire par YoY ou Zomban). Tant qu'elle n'est pas fusionnee, la fiche du 0.1 ne peut pas lister 8 reglages.
 - A trancher par Fx : affichage du chiffrage dans le plugin, classique seulement ou un reglage classique / moderne
   (Fx l'a envisage le 2026-12-01).
 - Restee ouverte depuis PALIER-1.md : composer hors du DAW, rendu de partition, mode de composition en notation

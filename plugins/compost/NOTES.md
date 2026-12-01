@@ -35,14 +35,16 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 
 ## Decisions (Fx, 2026-12-01)
 
+La liste complete, datee et sourcee, qui fait foi : `DECISIONS.md`. Resume :
+
+
 - Forme dans Live : un chef et des pupitres, une instance par piste. Live seul pour l'instant (pas de Bitwig).
 - Le moteur de theorie s'ecrit d'abord comme une bibliotheque C++ sans JUCE, ecoutee par des clips dans Live.
   Il vit dans `plugins/compost/moteur/`, pas dans `libs/` : pas de brique commune tant que le projet est personnel.
 - Pas de mini-DAW ni d'editeur interne : le piano roll de Live suffit. Cible : des clips generes par piste, en
   Session ou en Arrangement, qui s'adaptent aux retouches faites a la main (conflits detectes, reparations proposees).
-- Methode Droz : on garde les regles d'etat de l'art (temps reel, etat, tests, Verdict). La limite de six reglages
-  en facade n'est pas une contrainte de conception pour Compost ; tant que le Verdict la verifie, la fiche liste
-  six reglages au plus et le reste s'ouvre sur place.
+- Methode Droz : on garde les regles d'etat de l'art (temps reel, etat, tests, Verdict). La limite de reglages en
+  facade n'est pas une contrainte de conception pour Compost. Plafond du depot porte a 8 (PR `commun:` 56).
 - Trois niveaux de savoir affiches separement : prouve, convention, imaginaire personnel.
 - Regles d'ecriture : separer ce qui vient de la perception (actif par defaut, debrayable) des conventions d'une
   tradition (profils nommes d'apres leur source).

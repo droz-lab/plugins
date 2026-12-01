@@ -1,0 +1,76 @@
+# Compost : les decisions de Fx
+
+Ce fichier fait foi pour Compost, avant `docs/METHODE.md` et les regles generales du depot, sauf les regles de
+securite et de code temps reel de `CLAUDE.md`. Tout Claude qui travaille sur Compost le lit en premier.
+
+Regle de tenue : une decision prise en conversation s'ecrit ici avant la fin du fil, datee, avec sa source. Une
+decision qui en remplace une autre la barre (on garde la trace). Une supposition de Claude n'a rien a faire ici : elle
+va dans les "Questions ouvertes" du palier, marquee SUPPOSE.
+
+Sources : "plan" = plan d'architecture annote par Fx (Drive DROZ, Google Doc "Generateur MIDI harmonique - plan
+d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet DROZ LAB ; "PR" = pull request.
+
+## Methode et cadre
+
+- 2026-12-01, plan. Ne pas suivre toute la methode Droz pour ce projet : seulement les regles qui suivent l'etat de
+  l'art de la creation de plugins (temps reel, etat, tests, Verdict). Les contraintes comme le nombre de reglages ne
+  sont pas gravees dans le marbre.
+- 2026-12-01, conv. Plafond de reglages en facade du depot : 8 au lieu de 6, d'autres pages s'il faut d'autres jeux de
+  controles (PR `commun:` 56). Pour Compost, l'interface se dessine par logique, pas par plafond.
+- 2026-12-01, plan. Projet personnel pour l'instant : le droz-lab sert a la methode, a l'hebergement, aux sorties et
+  a la relecture. Pas de dependance aux plugins de YoY et Zomban (Markov, Courbes) ; integrations et etat partage
+  entre plugins Droz plus tard, quand les outils seront murs. Ne pas prendre Markov pour modele.
+- 2026-12-01, plan. Preumdeug est trop peu abouti pour servir de pilote ; clips de jam et catalogue Droz trop
+  rudimentaires pour servir de corpus. Terrains d'ecoute : tous en parallele.
+- 2026-12-01, plan. Licence : gratuit avant tout, Claude tranche dans le respect du legal ; contacter des auteurs pour
+  une licence gratuite sur demande est envisageable.
+- 2026-12-01, conv. Claude pilote l'evolution du projet (ordre des etapes, chaine de taches planifiees, PR, fusion
+  quand le Verdict est vert, fiche Regis), et previent Fx quand une machine doit etre allumee.
+- 2026-12-01, conv. Les questions a trancher se posent a choix, dans les conversations du projet.
+
+## Produit
+
+- 2026-12-01, plan. Ordre : le moteur en bibliotheque d'abord, ecoute par des clips, puis le plugin par paliers.
+- 2026-12-01, plan. Dans Live : un chef et des pupitres, une instance par piste. Live seulement (pas de Bitwig).
+- 2026-12-01, plan. Pas de mini-DAW ni d'editeur interne : le piano roll de Live suffit. Idealement, des clips generes
+  par piste en Session ou en Arrangement, adaptatifs aux retouches a la main (conflits detectes, reparations proposees).
+- 2026-12-01, plan. Assistant : critique deterministe + citations + Claude par MCP. Pas de modele local pour l'instant.
+- 2026-12-01, plan. Trois niveaux de savoir affiches : prouve, convention, imaginaire personnel.
+- 2026-12-01, plan. Distinguer les regles arbitraires d'une tradition (classique ou autre) de ce qui se fait
+  aujourd'hui, et les regles "naturelles" qui servent le beau, a suivre a la lettre.
+- 2026-12-01, plan. Repertorier les principaux systemes theoriques, mettre en place quelque chose de logique ; un
+  profil utilisateur regle sur ses gouts. Demarrer sur l'evident, developper ce qui est pertinent.
+- 2026-12-01, plan. Mode `fx-mineur-plus` (8 sons : mineur naturel + sensible), la dualite v / V7 au premier rang.
+- 2026-12-01, plan. Skill "theorie Fx" (pas "theorie Droz") : propre a Fx, pas imposee a Droz.
+- 2026-12-01, plan. Interessant, pour plus tard : mode suiveur pour le Sylphyo ; mode jam (dans Compost ou dans
+  Maraboulegue) ; routes de modulation pour le DJ ; usage en cours de MAO a Uriage (profil debutant) ; OSC vers VJ et
+  lumiere ; couche imaginaire partageable.
+- 2026-12-01, conv. Nom de travail : Compost.
+- 2026-12-01, conv. Styles : quatre familles (classique et savante, rock pop folk, jazz funk hip-hop, electro) et un
+  profil personnalise, dont le mode de creation reste a trouver (pas un entretien).
+- 2026-12-01, conv. Composer hors du DAW, rendu de partition complet, composition en notation : voulu, a cadrer.
+
+## Notation
+
+- 2026-12-01, conv. Chiffrage tout classique, lu dans le mode ; cas particuliers valides (deux septiemes degres de
+  `fx-mineur-plus`, mineur naturel sans hausse automatique, pentatonique sans septieme).
+- 2026-12-01, conv. Accords sans tierce dans le vocabulaire ; ecriture classique `V54`, `V74`, `V4-3` ; renversements
+  en ecriture moderne (`V6sus4`) ; sans chiffrage classique etabli (`V5`, `Vsus2`), garder l'ecriture existante.
+- 2026-12-01, conv. Envisage : un reglage du plugin pour basculer entre notation classique et moderne.
+- 2026-12-01, PR 53. Partition : armature modale pour les modes d'eglise (re dorien sans alteration).
+
+## Generation
+
+- 2026-12-01, conv. Une progression part de la tonique et se rejoue en boucle par defaut ; Surprise 0 = la plus
+  probable, 0,5 = le style mesure, 1 = tout a egalite ; pas de contrainte "accords tous differents".
+- 2026-12-01, conv. Nombre de voix elastique selon le morceau et les roles poses ; Compost guide le choix.
+- 2026-12-01, PR 54. Ecoute du palier 1 : progressions qui tiennent la route, consonantes, conduites et cadences qui
+  collent ; feu vert pour le plugin.
+
+## Plugin 0.1 (palier 2)
+
+- 2026-12-01, conv. Accords tenus au 0.1 ; le rythme vient au palier 3.
+- 2026-12-01, conv. Quatre voix realisees, roles Accords (3 voix du haut) et Basse (voix grave) ; plus tard, nombre
+  de voix elastique selon les roles poses.
+- 2026-12-01, conv. Graine automatisable et mappable dans Live, et bouton "Nouvelle".
+- 2026-12-01, plan. Presets : un parametre "emplacement" automatisable plutot que la liste de programmes VST3.
