@@ -73,6 +73,9 @@ public:
         les voix du role de l'instance (ou les quatre en sortie "les quatre voix"), basse canal 1, accords canal 2. Une
         note que la lecture fait deja sonner n'est ni rejouee ni coupee. Fil de l'interface : rien n'attend le fil audio. */
     void ecouter (const int (&hauteurs)[compost_plugin::voixTable]) noexcept;
+    /** Une note seule (clic sur sa tete dans la portee) : la voix "voix" a la hauteur "hauteur", sur le canal de son role,
+        meme si l'instance joue l'autre role (on a clique dessus pour l'entendre). */
+    void ecouterNote (int voix, int hauteur) noexcept;
     /** La meme chose pour un chiffrage du mode courant (bouton du selecteur), dispose par dispositionEcoute. */
     bool ecouterChiffrage (const juce::String& chiffrage);
     static constexpr double dureeEcoute = 1.0; // secondes
@@ -208,6 +211,8 @@ private:
     struct DemandeEcoute
     {
         int hauteurs[compost_plugin::voixTable] {};
+        bool seule[compost_plugin::voixTable] {}; // note seule : cette voix, quel que soit le role ; les autres muettes
+        bool noteSeule = false;
         std::uint32_t numero = 0;
     };
     juce::SpinLock verrouEcoute;

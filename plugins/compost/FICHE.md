@@ -18,7 +18,8 @@ Version 0.0.4 (2026-12-02, etape B des retours) : les voix du cycle sur un grand
 alterations, nom de chaque note), le selecteur d'accords dans la fenetre a la place du cadre secondaire, fenetre plus
 grande. Version 0.0.5 (2026-12-02, retours de Fx sur le 0.0.4) : un clic sur une case ou sur un accord du selecteur le
 fait entendre, l'octave est ecrite sur la portee, le reglage Chiffrage passe au-dessus du cycle, plus de clignotement
-a l'ouverture du selecteur.
+a l'ouverture du selecteur. Version 0.0.6 (2026-12-02, retours de Fx sur le 0.0.5) : clic sur une note pour l'entendre
+seule, le selecteur attend "Fixer" au lieu de fixer et fermer au premier clic.
 
 ## Intention
 
@@ -112,9 +113,11 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   quand le selecteur est ouvert).
 - Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin ; dessous les deux zones a glisser et
   Notes communes.
-- Ecoute au clic : un clic sur une case du cycle (chef comme pupitre) fait entendre son accord tel qu'il est ecrit ;
+- Ecoute au clic : un clic sur une tete de note de la portee fait entendre cette note seule (sur le canal de sa voix,
+  meme si l'instance joue l'autre role) ; un clic ailleurs dans une case du cycle (chef comme pupitre) fait entendre
+  son accord tel qu'il est ecrit ;
   un clic sur un accord du selecteur fait entendre cet accord (basse : sa note de basse, entre mi2 et re#3 ; dessus :
-  ses autres sons serres au-dessus du sol3) avant de fixer la case. Une seconde, sur la sortie MIDI de la piste et dans
+  ses autres sons serres au-dessus du sol3) et le preselectionne. Une seconde, sur la sortie MIDI de la piste et dans
   le temoin, a l'arret comme en lecture ; memes voix que la lecture (le role, ou les quatre en sortie "les quatre
   voix"), memes canaux et velocites. Une note que la lecture fait deja sonner n'est ni rejouee ni coupee, et une
   note de l'ecoute que la lecture attaque continue sans second note-on (la lecture la reprend) ; un nouveau clic
@@ -127,12 +130,14 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   pourcentage ; dessous, les accords du mode a place fixe, dans l'ordre des degres (triades, puis septiemes en quatre
   sons), grises si le moteur ne peut pas les poser la ; puis les emprunts (dominantes secondaires, puis accords
   majeurs et mineurs des modes paralleles : majeur, mineur naturel et harmonique, mixolydien, dorien, phrygien,
-  lydien, mineur melodique ; 16 au plus). Un clic fixe la case et ferme le selecteur ; recliquer l'accord fixe
-  (allume, toujours cliquable, ajoute en tete des emprunts s'il a ete tape hors des listes) la rend a la graine ; un
-  chiffrage tape a la main s'impose aussi ("Fixer" ou Entree), lu d'abord dans l'ecriture affichee, l'autre en
-  repli ; "Fixer" avec un champ vide libere ; un refus s'affiche a cote du titre. Les chiffrages s'affichent dans l'ecriture
+  lydien, mineur melodique ; 16 au plus). Un clic fait entendre l'accord et le preselectionne (cadre clair) ;
+  "Fixer", Entree ou un double-clic l'imposent a la case, et le selecteur reste ouvert (on passe a une autre case en
+  cliquant dans le cycle). Recliquer l'accord fixe (allume, toujours cliquable, ajoute en tete des emprunts s'il a ete
+  tape hors des listes) le rend a la graine tout de suite ; un chiffrage tape a la main s'impose aussi ("Fixer" ou
+  Entree, il passe avant la preselection), lu d'abord dans l'ecriture affichee, l'autre en repli ; "Fixer" sans
+  preselection ni texte libere ; un refus s'affiche a cote du titre. Les chiffrages s'affichent dans l'ecriture
   choisie, la case range toujours le classique. Echap ou
-  "Fermer" ferme sans rien changer. Les suggestions se calculent hors du fil de l'interface (jusqu'a 0,5 s) ; changer
+  "Fermer" ferme (une preselection non fixee est oubliee). Les suggestions se calculent hors du fil de l'interface (jusqu'a 0,5 s) ; changer
   la gamme, les sons, la longueur du cycle, la tonique, l'emplacement ou le chiffrage rouvre le selecteur sur la meme case (ou le
   ferme si elle sort du cycle).
 - Sur un pupitre, les reglages du chef sont grises (le role, la sortie, le temoin et les clips restent) et le cycle

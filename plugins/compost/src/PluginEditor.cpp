@@ -79,6 +79,12 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t) const
     return g;
 }
 
+float Cycle::xAccord (int k, const Geometrie& g) const
+{
+    // Tetes un peu a gauche du centre quand les noms suivent : l'ensemble tete et noms reste centre dans la case.
+    return g.xCases + g.largeurCase * (static_cast<float> (k) + 0.5f) + (g.noms ? -g.interligne * 1.6f : 0.0f);
+}
+
 juce::Rectangle<float> Cycle::boite (int k, const Geometrie& g) const
 {
     return juce::Rectangle<float> (g.xCases + g.largeurCase * static_cast<float> (k), g.zone.getY(), g.largeurCase, g.zone.getHeight())
@@ -101,7 +107,7 @@ juce::String Cycle::aideDeCase (int k)
 {
     const auto table = processor.tableVue();
     if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
-        return utf8 ("Le cycle : un accord par case, les quatre voix sur la portée. Clic sur une case : choisir son accord.");
+        return utf8 ("Le cycle : un accord par case, les quatre voix sur la portée. Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule.");
     juce::String t;
     t << utf8 ("Case ") << juce::String (k % accordsDuCycle (table) + 1) << " : " << affiche (table, k);
     if (table.orthographiee)
@@ -114,7 +120,7 @@ juce::String Cycle::aideDeCase (int k)
         t << utf8 (" (octaves à la française : La3 = 440 Hz)");
     }
     if (chef())
-        t << utf8 (". Clic : choisir son accord.");
+        t << utf8 (". Clic : l'entendre et choisir son accord ; clic sur une note : l'entendre seule.");
     return t;
 }
 
@@ -148,14 +154,27 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
 {
     if (e.mouseWasDraggedSinceMouseDown())
         return;
-    // Clic sur une case : on entend son accord (chef comme pupitre), puis, sur un chef, le selecteur s'ouvre.
+    // Clic sur une tete de note : on entend cette note seule (rien d'autre). Clic ailleurs dans une case : on entend
+    // son accord (chef comme pupitre), puis, sur un chef, le selecteur s'ouvre.
     const auto table = processor.tableVue();
     if (table.cases > 0 && table.cases <= compost_plugin::casesMax)
     {
         const auto g = geometrie (table);
+        const auto modele = compost_plugin::portee::modeleDe (table);
+        const compost_plugin::portee::Mise mise { g.interligne, g.yDoCentral };
         for (int k = 0; k < table.cases; ++k)
-            if (boite (k, g).contains (e.position))
-                processor.ecouter (table.hauteurs[k]);
+        {
+            if (! boite (k, g).contains (e.position))
+                continue;
+            if (modele.valide)
+                if (const int v = compost_plugin::portee::voixSous (e.position, xAccord (k, g), mise, modele.accords[static_cast<size_t> (k)]);
+                    v >= 0)
+                {
+                    processor.ecouterNote (v, table.hauteurs[k][v]);
+                    return;
+                }
+            processor.ecouter (table.hauteurs[k]);
+        }
     }
     if (! chef() || ! isEnabled())
         return;
@@ -276,9 +295,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             const bool duRole = tous || (v == 0 ? role == PluginProcessor::roleBasse : role == PluginProcessor::roleAccords);
             return duRole ? (jouee ? c::accent : c::text) : c::dim;
         };
-        // Tetes un peu a gauche du centre quand les noms suivent : l'ensemble tete et noms reste centre dans la case.
-        const float decale = geo.noms ? -geo.interligne * 1.6f : 0.0f;
-        pt::dessinerAccord (g, geo.xCases + geo.largeurCase * (static_cast<float> (k) + 0.5f) + decale, mise,
+        pt::dessinerAccord (g, xAccord (k, geo), mise,
                             modele.accords[static_cast<size_t> (k)], couleur, geo.noms);
     }
 }
@@ -289,10 +306,11 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
     setWantsKeyboardFocus (true);
 
     fixer.setButtonText ("Fixer");
-    fixer.setTooltip (utf8 ("Impose le chiffrage tapé à gauche, lu dans l'écriture affichée (réglage Chiffrage) : en classique, "
-                            "VII = sol majeur en la mineur et bVII = VII abaissé ; en moderne, bVII = sol majeur en la mineur. "
-                            "Champ vide : libère la case."));
-    fixer.onClick = [this] { choisir (saisie.getText(), true); };
+    fixer.setTooltip (utf8 ("Impose à la case l'accord présélectionné (cliqué, entendu), ou le chiffrage tapé à gauche s'il y en "
+                            "a un, lu dans l'écriture affichée (réglage Chiffrage) : en classique, VII = sol majeur en la mineur et "
+                            "bVII = VII abaissé ; en moderne, bVII = sol majeur en la mineur. Rien de présélectionné ni de tapé : "
+                            "libère la case. Le sélecteur reste ouvert. Entrée fait la même chose."));
+    fixer.onClick = [this] { valider(); };
 
     fermerBouton.setButtonText ("Fermer");
     fermerBouton.setTooltip (utf8 ("Ferme le sélecteur sans rien changer (Échap)."));
@@ -301,7 +319,7 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
     saisie.setTooltip (utf8 ("Chiffrage dans l'écriture affichée (réglage Chiffrage) ; l'autre écriture sert si celle-ci ne se lit pas. Entrée : fixer."));
     saisie.setTextToShowWhenEmpty (utf8 ("chiffrage"), c::dim);
     saisie.setFont (droz::ui::body (13.0f));
-    saisie.onReturnKey = [this] { choisir (saisie.getText(), true); };
+    saisie.onReturnKey = [this] { valider(); };
     saisie.onEscapeKey = [this] { fermer(); };
 
     for (auto* b : { &fixer, &fermerBouton })
@@ -318,6 +336,8 @@ Selecteur::~Selecteur()
 void Selecteur::ouvrir (int i)
 {
     caseOuverte = i;
+    preselection.clear();
+    libere.clear();
     ouvertA = juce::Time::getMillisecondCounter();
     annonce = false;
     message.clear();
@@ -395,16 +415,54 @@ bool Selecteur::relever()
     return true;
 }
 
-void Selecteur::choisir (const juce::String& chiffrage, bool tape)
+void Selecteur::valider()
+{
+    if (const auto texte = saisie.getText().trim(); texte.isNotEmpty())
+        choisir (texte, true);
+    else if (preselection.isNotEmpty())
+        choisir (preselection, false, false);
+    else
+        choisir ({}, true); // rien de choisi : libere la case
+}
+
+void Selecteur::preselectionner (const juce::String& chiffrage)
+{
+    processor.ecouterChiffrage (chiffrage);
+    preselection = chiffrage;
+    message.clear();
+    repaint();
+}
+
+void Selecteur::choisir (const juce::String& chiffrage, bool tape, bool peutLiberer)
 {
     if (caseOuverte < 0)
         return;
     // Recliquer l'accord deja fixe a cette case la libere (retour de Fx du 2026-12-02 : pas de bouton dedie).
-    const bool liberer = ! tape && actuel.isNotEmpty() && chiffrage == actuel;
+    const bool liberer = peutLiberer && ! tape && actuel.isNotEmpty() && chiffrage == actuel;
     juce::String erreur;
     if (processor.saisirCase (caseOuverte, liberer ? juce::String() : chiffrage, erreur, tape))
     {
-        fermer();
+        // Le selecteur reste ouvert sur la case et se refait a jour (retours de Fx sur le 0.0.5 : pas de fermeture
+        // automatique). Plus tard, sur le fil de message : on est peut-etre dans le clic d'un bouton que la remise a jour
+        // detruit.
+        preselection.clear();
+        message.clear();
+        {
+            compost_plugin::Reglages r;
+            processor.reglagesDuChef (r);
+            actuel = utf8 (r.chiffrage (caseOuverte)); // le classique range, meme si on a tape du moderne
+        }
+        repaint();
+        juce::Component::SafePointer<Selecteur> moi (this);
+        const int i = caseOuverte;
+        juce::MessageManager::callAsync ([moi, i]
+        {
+            if (moi == nullptr || ! moi->isVisible() || moi->caseOuverte != i)
+                return;
+            moi->ouvrir (i);
+            if (auto* parent = moi->getParentComponent())
+                parent->resized(); // le nombre d'emprunts peut changer (accord tape hors des listes)
+        });
         return;
     }
     message = erreur;
@@ -430,12 +488,28 @@ Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::Str
     choix.bouton->setTooltip (fixe ? utf8 ("Fixé à cette case. Clic : libère la case (rendue à la graine).") : aide);
     choix.bouton->setClickingTogglesState (false);
     choix.bouton->setToggleState (fixe, juce::dontSendNotification);
+    // Clic : on entend l'accord et il est preselectionne ; "Fixer", Entree ou un double-clic l'imposent (retours de Fx sur
+    // le 0.0.5). Recliquer l'accord deja fixe (allume) libere la case tout de suite (retour d'ecoute 10).
+    // Le bouton ne prend pas le focus clavier : Entree reste au selecteur ("Fixer"), au lieu de recliquer le bouton.
+    choix.bouton->setWantsKeyboardFocus (false);
     choix.bouton->onClick = [this, chiffrage]
     {
-        if (chiffrage != actuel)
-            processor.ecouterChiffrage (chiffrage); // on entend l'accord choisi (pas celui qu'on libere)
-        choisir (chiffrage);
+        if (actuel.isNotEmpty() && chiffrage == actuel)
+        {
+            libere = chiffrage; // un double-clic ne doit pas le refixer (son second clic arrive apres la liberation)
+            choisir (chiffrage);
+        }
+        else if (chiffrage != libere)
+            preselectionner (chiffrage);
     };
+    choix.double_ = std::make_unique<DoubleClic>();
+    choix.double_->action = [this, chiffrage]
+    {
+        if (chiffrage == libere || (actuel.isNotEmpty() && chiffrage == actuel))
+            return; // le premier clic l'a liberee : elle le reste
+        choisir (chiffrage, false, false); // l'accord double-clique, pas le texte tape
+    };
+    choix.bouton->addMouseListener (choix.double_.get(), false);
     addAndMakeVisible (*choix.bouton);
     liste.push_back (std::move (choix));
     return liste.back();
@@ -471,7 +545,7 @@ void Selecteur::reconstruire (bool tout)
                 for (size_t f = 0; f < s.fonctions.size(); ++f)
                     aide << (f > 0 ? ", " : "") << utf8 (s.fonctions[f]);
             }
-            aide << utf8 (". Clic : fixe la case.");
+            aide << utf8 (". Clic : l'entendre ; Fixer ou double-clic : l'imposer.");
             ajouter (enTete, utf8 (s.chiffrage), aide).probabilite = s.probabilite;
         }
 
@@ -486,9 +560,9 @@ void Selecteur::reconstruire (bool tout)
                 p = s.probabilite;
         juce::String aide;
         if (! recues || erreur)
-            aide << utf8 ("Accord du mode. Clic : fixe la case.");
+            aide << utf8 ("Accord du mode. Clic : l'entendre ; Fixer ou double-clic : l'imposer.");
         else if (p >= 0.0)
-            aide << utf8 ("Accord du mode, ") << pourcent (p) << utf8 (" à cette case. Clic : fixe la case.");
+            aide << utf8 ("Accord du mode, ") << pourcent (p) << utf8 (" à cette case. Clic : l'entendre ; Fixer ou double-clic : l'imposer.");
         else
             aide << utf8 ("Accord du mode que le moteur ne pose pas à cette case (même accord qu'une voisine fixée, ou impossible ici).");
         if (tout)
@@ -514,7 +588,13 @@ void Selecteur::reconstruire (bool tout)
     if (tout)
         for (const auto& e : emprunts)
             ajouter (ailleurs, utf8 (e.chiffrage),
-                 utf8 ("Hors du mode : ") + utf8 (e.origine) + utf8 (". Clic : impose cet accord à la case (le moteur garde la conduite des voix)."));
+                 utf8 ("Hors du mode : ") + utf8 (e.origine) + utf8 (". Clic : l'entendre ; Fixer ou double-clic : l'imposer à la case (le moteur garde la conduite des voix)."));
+
+    // Une preselection que les suggestions arrivees grisent (le moteur ne la pose pas a cette case) est oubliee.
+    for (const auto* liste : { &enTete, &mode, &ailleurs })
+        for (const auto& c : *liste)
+            if (preselection.isNotEmpty() && c.chiffrage == preselection && ! c.bouton->isEnabled())
+                preselection.clear();
 
     resized();
     repaint();
@@ -621,6 +701,8 @@ void Selecteur::paint (juce::Graphics& g)
     juce::String detail;
     if (message.isNotEmpty())
         detail = message;
+    else if (preselection.isNotEmpty())
+        detail << utf8 ("entendu : ") << afficher (preselection) << utf8 (". Fixer, Entrée ou double-clic l'impose à la case.");
     else if (actuel.isNotEmpty())
         detail << utf8 ("fixée : ") << afficher (actuel) << utf8 (". Recliquer l'accord allumé la libère.");
     else
@@ -683,13 +765,18 @@ void Selecteur::paint (juce::Graphics& g)
 void Selecteur::paintOverChildren (juce::Graphics& g)
 {
     // Le chiffrage de chaque bouton, en gardant sa casse ; le bouton allume (case fixee ici) est plein orange.
-    const auto ecrire = [&g] (const Choix& choix)
+    const auto ecrire = [&g, this] (const Choix& choix)
     {
         const auto& b = *choix.bouton;
         const float alpha = b.isEnabled() ? 1.0f : 0.35f;
         g.setColour ((b.getToggleState() ? c::background : c::text).withMultipliedAlpha (alpha));
         g.setFont (droz::ui::body (14.0f));
         g.drawFittedText (choix.affiche, b.getBounds().reduced (4, 0), juce::Justification::centred, 1);
+        if (preselection.isNotEmpty() && choix.chiffrage == preselection && ! b.getToggleState())
+        {
+            g.setColour (c::text);
+            g.drawRoundedRectangle (b.getBounds().toFloat().reduced (0.5f), m::corner, m::stroke);
+        }
     };
 
     for (const auto* liste : { &enTete, &mode, &ailleurs })
@@ -703,6 +790,11 @@ bool Selecteur::keyPressed (const juce::KeyPress& k)
     if (k == juce::KeyPress::escapeKey)
     {
         fermer();
+        return true;
+    }
+    if (k == juce::KeyPress::returnKey)
+    {
+        valider();
         return true;
     }
     return false;
@@ -788,7 +880,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     libelles.push_back ({ utf8 ("Emplacement"), &emplacements[0], {} });
 
     addAndMakeVisible (cycle);
-    cycle.setTooltip (utf8 ("Le cycle : un accord par case, les quatre voix sur la portée. Clic sur une case : choisir son accord."));
+    cycle.setTooltip (utf8 ("Le cycle : un accord par case, les quatre voix sur la portée. Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
     cycle.clic = [this] (int i) { ouvrirSelecteur (i); };
 
     // Cadre secondaire.
@@ -983,8 +1075,8 @@ void PluginEditor::paint (juce::Graphics& g)
 
     g.setColour (c::dim);
     g.setFont (droz::ui::body (12.0f));
-    g.drawText (valeur (processor, "mode") == 0 ? utf8 ("Clic sur une case : on entend son accord et on le choisit.")
-                                                : utf8 ("Clic sur une case : on entend son accord."),
+    g.drawText (valeur (processor, "mode") == 0 ? utf8 ("Clic sur une case : on entend son accord et on le choisit. Clic sur une note : on l'entend seule.")
+                                                : utf8 ("Clic sur une case : on entend son accord. Clic sur une note : on l'entend seule."),
                 dessusCycle.withTrimmedRight (270), juce::Justification::centredLeft, true);
 
     // Filet entre l'instance (mode, role) et les reglages du chef.
