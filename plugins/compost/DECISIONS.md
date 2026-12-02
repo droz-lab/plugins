@@ -202,4 +202,7 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
 - Apres l'ecoute du 0.0.7 : "J'aime bien ces motifs c'est tout a fait l'idee ! Je pense qu'on peut encore en trouver
   d'autres, et trouver une maniere intelligente de les ordonner pour proposer les choix dans le plug." Fait en 0.0.8 :
   13 motifs de plus, menu par groupes d'usage, du plus simple au plus dense dans chaque groupe.
-
+- 2026-12-02, conv. Apres l'envoi du 0.0.8 (capture du menu, rendus des 13 motifs), Fx : "Je valide ces trois
+  propositions !" Valides : les huit familles du menu Motif et leur ordre (regles `groupe-motif-...`, niveau I signe
+  Fx) ; les grilles deduites a l'oreille (train beat, stab house, montuno, rumba flamenca et les autres marquees
+  "deduite") ; le decalage des automations Live de Motif d'un Set 0.0.7 (l'etat et les emplacements gardent le motif).

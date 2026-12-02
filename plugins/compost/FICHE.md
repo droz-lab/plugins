@@ -252,9 +252,10 @@ Set, repli par memoire partagee entre processus.
 - Tranche par Fx le 2026-12-02 (`DECISIONS.md`) : notes communes tenues seulement entre notes plaquees qui durent tout
   leur accord ; avec un motif rythme, chaque attaque rejoue la note (question 6, choix a). "Deux par mesure" laisse la
   place aux motifs ; un Set d'avant 0.0.7 garde ce qu'il jouait : 1/2 mesure, plaque (question 5).
-- SUPPOSE (0.0.8) : les huit groupes du menu Motif et leur ordre sont une proposition de Claude ; densite = attaques
-  par mesure ; ternaires 12/8 ecrits en 4/4 sur 12 pas ; grilles deduites des nouveaux motifs a valider a l'oreille
-  (voir `paliers/PALIER-2.md`, etape E).
+- Valide par Fx le 2026-12-02 (`DECISIONS.md`) : les huit groupes du menu Motif et leur ordre, les grilles deduites
+  des nouveaux motifs, le decalage des automations de Motif d'un Set 0.0.7.
+- SUPPOSE (0.0.8) : densite = attaques par mesure de 4/4 ; ternaires 12/8 ecrits en 4/4 sur 12 pas (voir
+  `paliers/PALIER-2.md`, etape E).
 - SUPPOSE (0.0.7) : un motif sans ligne de basse (skank, ghost, funk, charleston, bubble) laisse la basse tenir
   l'accord ; forces X 110, x 85, g 30 et gate par motif, a regler a l'oreille ; grilles "deduites" a valider.
 - Nom de travail Compost (`DECISIONS.md`). `code` et `cible` sont figes : si le nom change, seul le nom affiche changera.
