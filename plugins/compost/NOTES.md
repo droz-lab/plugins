@@ -760,3 +760,12 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
 - Relecture par un second agent : corrige le double note-on quand la lecture attaque une note que l'ecoute tient
   (note pendue), le clic du contournement qui sonnait a la reprise, la doublure de la basse au lieu de la
   fondamentale (V6 doublait la sensible), la duree (un bloc de trop), l'ecoute de l'accord qu'on libere. Tests ajoutes.
+
+## Retours de Fx sur le 0.0.5 (2026-12-02), version 0.0.6
+
+- Note seule : `portee::voixSous` / `boiteTete` (meme geometrie que le dessin), `Cycle::xAccord` partage par le dessin
+  et le clic ; `PluginProcessor::ecouterNote` (la demande d'ecoute porte un masque de voix).
+- Selecteur : `preselectionner` (on entend, cadre clair), `valider` ("Fixer", Entree, double-clic par un
+  `MouseListener` sur chaque bouton). Apres une saisie, le selecteur se refait a jour plus tard sur le fil de message
+  (`callAsync`) : le clic vient peut-etre d'un bouton que la remise a jour detruit.
+- Retours notes dans `DECISIONS.md` ; Surprise, styles et graine attendent le cadrage C et les reponses de Fx.

@@ -1624,9 +1624,9 @@ void retoursA()
                     allume = bouton;
             if (allume != nullptr && allume->onClick != nullptr)
                 allume->onClick();
-            libere = p.casesSaisies()[1][0] == 0 && ! sel.isVisible();
+            libere = p.casesSaisies()[1][0] == 0 && sel.isVisible(); // 0.0.6 : le selecteur reste ouvert
         }
-        verifier (libere && sansBouton, "selecteur : recliquer l'accord fixe (meme grise par le moteur) libere la case, sans bouton Liberer");
+        verifier (libere && sansBouton, "selecteur : recliquer l'accord fixe (meme grise par le moteur) libere la case, sans bouton Liberer, selecteur ouvert");
         // Accord fixe tape hors des listes (V7/iv en triades) : present, allume, il libere aussi.
         if (editeur != nullptr)
         {
@@ -1666,6 +1666,95 @@ void retoursA()
         }
         p.editorBeingDeleted (ed.get());
         ed.reset();
+    }
+}
+
+/** Retours de Fx sur le 0.0.5 (version 0.0.6) : une note seule a l'ecoute, selecteur qui attend "Fixer". */
+void retours006()
+{
+    using namespace compost_plugin;
+    namespace pt = compost_plugin::portee;
+
+    // Clic sur une tete : chaque voix dessinee se retrouve sous le centre de sa tete, pour plusieurs tables.
+    {
+        int justes = 0, essais = 0;
+        for (int graine : { 0, 7, 500 })
+        {
+            Banc b;
+            b.regler ("graine", static_cast<float> (graine));
+            b.regler ("sons", 1.0f);
+            b.plugin->chef().attendre (20000);
+            const auto m = pt::modeleDe (b.plugin->chef().derniere());
+            const pt::Mise mise { 10.0f, 200.0f };
+            for (int k = 0; k < m.cases; ++k)
+                for (int v = 0; v < voixTable; ++v)
+                {
+                    const auto& n = m.accords[static_cast<size_t> (k)].notes[static_cast<size_t> (v)];
+                    if (n.unisson)
+                        continue;
+                    ++essais;
+                    justes += pt::voixSous (pt::boiteTete (100.0f, mise, n).getCentre(), 100.0f, mise, m.accords[static_cast<size_t> (k)]) == v ? 1 : 0;
+                }
+            verifier (pt::voixSous ({ 100.0f, 10.0f }, 100.0f, mise, m.accords[0]) == -1, "portee : clic hors des tetes, aucune voix");
+        }
+        verifier (essais > 0 && justes == essais, "portee : le clic sur une tete trouve sa voix", juce::String (justes) + " / " + juce::String (essais));
+    }
+
+    // Une note seule : sur une instance Accords, la basse cliquee sonne seule, canal 1, une seconde.
+    {
+        Banc b;
+        b.tete.lecture = false;
+        b.plugin->chef().attendre (20000);
+        b.plugin->ecouterNote (0, 45);
+        b.secondes (1.5);
+        int ons = 0;
+        bool juste = true;
+        for (const auto& e : b.evenements)
+            if (e.on)
+            {
+                ++ons;
+                juste = juste && e.canal == 1 && e.hauteur == 45;
+            }
+        verifier (ons == 1 && juste && b.tenues() == 0, "ecoute : une note seule (la basse sur une instance Accords), puis rien ne reste");
+    }
+
+    // Selecteur : un clic preselectionne (la case ne change pas, le selecteur reste ouvert) ; "Fixer" l'impose, le
+    // selecteur reste ouvert.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool attend = false, fixe = false;
+        juce::String vise;
+        if (editeur != nullptr)
+        {
+            editeur->ouvrirSelecteur (2);
+            auto& sel = editeur->selecteurOuvert();
+            const auto fin = juce::Time::getMillisecondCounter() + 20000;
+            while (! sel.relever() && juce::Time::getMillisecondCounter() < fin)
+                juce::Thread::sleep (10);
+            juce::TextButton* cible = nullptr;
+            juce::TextButton* fixer = nullptr;
+            for (auto* enfant : sel.getChildren())
+                if (auto* bouton = dynamic_cast<juce::TextButton*> (enfant))
+                {
+                    if (bouton->getButtonText() == "Fixer")
+                        fixer = bouton;
+                    else if (cible == nullptr && bouton->getButtonText().isEmpty() && bouton->isEnabled() && ! bouton->getToggleState())
+                        cible = bouton;
+                }
+            if (cible != nullptr && fixer != nullptr)
+            {
+                cible->onClick();
+                attend = p.casesSaisies()[2][0] == 0 && sel.isVisible();
+                fixer->onClick();
+                fixe = p.casesSaisies()[2][0] != 0 && sel.isVisible();
+            }
+        }
+        verifier (attend, "selecteur : un clic fait entendre l'accord sans fixer la case ni fermer");
+        verifier (fixe, "selecteur : Fixer impose l'accord entendu, le selecteur reste ouvert");
+        p.editorBeingDeleted (ed.get());
     }
 }
 
@@ -2108,6 +2197,7 @@ int main()
     retoursB();
     graineInterface();
     retours005();
+    retours006();
 
     {
         Banc b;

@@ -296,3 +296,12 @@ octave sur la portee, Chiffrage au-dessus du cycle, clignotement du selecteur co
   les quatre : on entend ce que jouera l'instrument de la piste.
 - SUPPOSE (0.0.5) : un accord du selecteur s'entend dans une disposition simple (basse de l'accord en dessous, autres
   sons serres au-dessus du sol3), pas dans la conduite des voix que le chef calculera une fois la case fixee.
+
+## Retours sur le 0.0.5 (2026-12-02) : 0.0.6
+
+Fait : clic sur une note pour l'entendre seule ; selecteur qui preselectionne au clic et impose sur "Fixer" (Entree,
+double-clic), sans se fermer (reponses a choix de Fx, `../DECISIONS.md`).
+
+- SUPPOSE (0.0.6) : un clic sur une note ne rouvre pas le selecteur (seul le clic hors des tetes l'ouvre).
+- SUPPOSE (0.0.6) : recliquer l'accord deja fixe le libere tout de suite, sans "Fixer" (retour d'ecoute 10 garde).
+- SUPPOSE (0.0.6) : apres "Fixer", le selecteur reste sur la meme case (pas de passage automatique a la suivante).

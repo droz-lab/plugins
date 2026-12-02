@@ -492,7 +492,25 @@ void PluginProcessor::ecouter (const int (&hauteurs)[compost_plugin::voixTable])
 {
     const juce::SpinLock::ScopedLockType v (verrouEcoute);
     for (int k = 0; k < compost_plugin::voixTable; ++k)
+    {
         demandeEcoute.hauteurs[k] = juce::jlimit (0, 127, hauteurs[k]);
+        demandeEcoute.seule[k] = false;
+    }
+    demandeEcoute.noteSeule = false;
+    ++demandeEcoute.numero;
+}
+
+void PluginProcessor::ecouterNote (int voix, int hauteur) noexcept
+{
+    if (voix < 0 || voix >= compost_plugin::voixTable)
+        return;
+    const juce::SpinLock::ScopedLockType v (verrouEcoute);
+    for (int k = 0; k < compost_plugin::voixTable; ++k)
+    {
+        demandeEcoute.hauteurs[k] = juce::jlimit (0, 127, hauteur);
+        demandeEcoute.seule[k] = k == voix;
+    }
+    demandeEcoute.noteSeule = true;
     ++demandeEcoute.numero;
 }
 
@@ -557,7 +575,7 @@ void PluginProcessor::jouerEcoute (int numSamples) noexcept
         for (int v = 0; v < compost_plugin::voixTable; ++v)
         {
             const int role = v == 0 ? roleBasse : roleAccords;
-            if (! joueTout && role != roleJoue)
+            if (d.noteSeule ? ! d.seule[v] : (! joueTout && role != roleJoue))
                 continue;
             const int canal = role + 1, h = d.hauteurs[v];
             bool deja = lectureFaitSonner (canal, h);
