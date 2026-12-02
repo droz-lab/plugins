@@ -760,3 +760,16 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
 - Relecture par un second agent : corrige le double note-on quand la lecture attaque une note que l'ecoute tient
   (note pendue), le clic du contournement qui sonnait a la reprise, la doublure de la basse au lieu de la
   fondamentale (V6 doublait la sensible), la duree (un bloc de trop), l'ecoute de l'accord qu'on libere. Tests ajoutes.
+
+## Etape C : cadrage du catalogue (2026-12-02)
+
+- `paliers/CADRAGE-CATALOGUE.md` (document seul, aucun code, version inchangee : rien d'installable de neuf) :
+  catalogue classe des progressions (K meilleures par programmation dynamique, curseur "Commune -> Rare" en masse
+  cumulee, Nouvelle pres du rang, chiffrage comme identifiant), style par ponderation de tables (ChoCo, puis
+  Chordonomicon en agrege), familles de fonctions, motifs de jeu d'accords (format par voix et par pas, `rythme`
+  remplace par duree d'un accord + motif), pistes (Live fusionne les canaux entre pistes : 2N est le minimum en
+  routage interne, paires en groupes, port virtuel en option apres essai). Huit questions a choix pour Fx.
+- Relecture par un second agent : corrige l'etat des pistes (le chef joue deja un role, 2N et non 2N + 1), l'ordre
+  des etapes aligne sur la question 4, le sort du parametre `style`, la tension avec "graine mappable" nommee
+  (question 8), le cout de la boucle (couples de depart), le compte double en quatre sons, la liste integree au
+  lieu d'un menu, le rejet borne.
