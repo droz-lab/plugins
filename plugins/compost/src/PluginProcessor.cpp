@@ -882,8 +882,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         for (auto enfant : state)
             if (enfant.getProperty ("id").toString() == "role" && static_cast<double> (enfant.getProperty ("value", 0.0)) >= 1.5)
                 enfant.setProperty ("value", 1.0, nullptr);
-    editorWidth = juce::jlimit (680, 1600, static_cast<int> (state.getProperty ("largeur", 800)));
-    editorHeight = juce::jlimit (480, 1200, static_cast<int> (state.getProperty ("hauteur", 560)));
+    editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
+    editorHeight = juce::jlimit (640, 1200, static_cast<int> (state.getProperty ("hauteur", 720)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())

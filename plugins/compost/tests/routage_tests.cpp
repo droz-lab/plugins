@@ -342,6 +342,12 @@ void chef()
             const auto midi = compost::exporterMidi (disque, composition);
             Table reference;
             const bool ok = tableDe (composition, reference, err);
+            ecrireOrthographe (disque, composition, reference);
+            const bool memeOrthographe = table.orthographiee && reference.orthographiee && table.quintes == reference.quintes
+                                         && std::memcmp (table.lettres, reference.lettres, sizeof (table.lettres)) == 0
+                                         && std::memcmp (table.alterations, reference.alterations, sizeof (table.alterations)) == 0
+                                         && std::memcmp (table.octaves, reference.octaves, sizeof (table.octaves)) == 0;
+            verifier (memeOrthographe, "chef : meme orthographe (portee) que la ligne de commande", juce::String (c.nom));
             verifier (fini && ok && code == 0 && table.cases > 0 && memeTable (table, reference)
                           && std::string (midi.begin(), midi.end()) == midiCli,
                       "chef : meme table que la ligne de commande", juce::String (c.nom) + " : " + decrire (table) + juce::String (err));
@@ -1663,6 +1669,149 @@ void retoursA()
     }
 }
 
+/** Retours d'ecoute de Fx sur le 0.1 (2026-12-02), etape B : portee lisible, selecteur dans la fenetre, taille. */
+void retoursB()
+{
+    using namespace compost_plugin;
+    namespace pt = compost_plugin::portee;
+
+    // Pas de portee : do central = 0 ; lignes de la cle de sol mi4 a fa5 (2 a 10), de la cle de fa sol2 a la3 (-10 a -2).
+    verifier (pt::pas (0, 4) == 0 && pt::pas (2, 4) == 2 && pt::pas (3, 5) == 10 && pt::pas (4, 2) == -10 && pt::pas (5, 3) == -2,
+              "portee : pas des lignes des deux cles");
+    verifier (pt::nom (3, 1) == "Fa#" && pt::nom (6, -1) == "Sib" && pt::nom (1, 0) == juce::String::fromUTF8 ("Ré"),
+              "portee : noms des notes en francais");
+    {
+        const auto a = pt::alterationsArmature (2), b = pt::alterationsArmature (-3);
+        verifier (a[3] == 1 && a[0] == 1 && a[4] == 0 && b[6] == -1 && b[2] == -1 && b[5] == -1 && b[1] == 0,
+                  "portee : armature (re majeur : fa# do# ; mib majeur : sib mib lab)");
+        verifier (pt::pasArmature (1, 0) == 10 && pt::pasArmature (-1, 0) == 6, "portee : place du premier diese et du premier bemol");
+    }
+
+    // Chaque note dessinee sonne comme la note jouee : lettre, alteration et octave redonnent la hauteur MIDI de la table,
+    // pour plusieurs tonalites, modes, sons et longueurs de cycle. Basse et tenor en bas, alto et soprano en haut.
+    {
+        static constexpr int naturelles[7] { 0, 2, 4, 5, 7, 9, 11 };
+        int essais = 0, justes = 0, places = 0;
+        juce::String detail;
+        for (const char* mode : { "eolien", "ionien", "dorien", "fx-mineur-plus", "phrygien-dominant" })
+            for (int tonique : { 9, 1, 6, 10 })
+            {
+                Banc b;
+                if (const int rang = rangDuMode (mode); rang >= 0)
+                    b.regler ("gamme", static_cast<float> (rang));
+                b.regler ("tonique", static_cast<float> (tonique));
+                b.regler ("sons", tonique % 2 == 0 ? 1.0f : 0.0f);
+                b.regler ("accords", tonique == 6 ? 7.0f : 4.0f);
+                b.regler ("rythme", tonique == 6 ? 1.0f : 0.0f);
+                b.plugin->chef().attendre (20000);
+                const auto t = b.plugin->chef().derniere();
+                const auto modele = pt::modeleDe (t);
+                ++essais;
+                bool ok = t.orthographiee && modele.valide && modele.cases == t.cases;
+                for (int k = 0; ok && k < t.cases; ++k)
+                    for (int v = 0; v < voixTable; ++v)
+                    {
+                        const auto& n = modele.accords[static_cast<size_t> (k)].notes[static_cast<size_t> (v)];
+                        const int midi = (n.octave + 1) * 12 + naturelles[n.lettre] + n.alteration;
+                        ok = ok && midi == t.hauteurs[k][v] && n.pas == pt::pas (n.lettre, n.octave);
+                        places += n.bas == (v < 2) ? 0 : 1;
+                    }
+                justes += ok ? 1 : 0;
+                if (! ok)
+                    detail << mode << "/" << tonique << " ";
+            }
+        verifier (justes == essais && places == 0, "portee : chaque note dessinee est la note jouee (20 reglages), voix sur leur portee",
+                  detail);
+    }
+
+    // Une seconde sur une portee decale la tete du dessus ; deux alterations proches passent en deux colonnes.
+    {
+        Table t;
+        t.cases = 1;
+        t.accordsParMesure = 1;
+        t.orthographiee = true;
+        t.quintes = 0;
+        // basse do3, tenor sol3, alto si4 bemol (alteration), soprano do5 : seconde si-do sur la portee du haut.
+        const int lettres[4] { 0, 4, 6, 0 }, alterations[4] { 0, 0, -1, 1 }, octaves[4] { 3, 3, 4, 5 }, hauteurs[4] { 48, 55, 70, 73 };
+        for (int v = 0; v < 4; ++v)
+        {
+            t.lettres[0][v] = static_cast<signed char> (lettres[v]);
+            t.alterations[0][v] = static_cast<signed char> (alterations[v]);
+            t.octaves[0][v] = static_cast<signed char> (octaves[v]);
+            t.hauteurs[0][v] = hauteurs[v];
+        }
+        const auto m = pt::modeleDe (t);
+        const auto& n = m.accords[0].notes;
+        verifier (m.valide && ! n[2].decalee && n[3].decalee && n[2].alterationVisible && n[3].alterationVisible
+                      && n[2].colonneAlteration != n[3].colonneAlteration && ! n[0].alterationVisible,
+                  "portee : seconde decalee, alterations en deux colonnes, note naturelle sans alteration");
+    }
+
+    // Selecteur dans la fenetre : il prend la place du cadre secondaire sous le cycle, sans recouvrir le cycle ; a la
+    // taille par defaut, tout tient (aucun bouton cache) ; fermer rend le cadre.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        verifier (ed != nullptr && ed->getWidth() == PluginEditor::largeurDefaut && ed->getHeight() == PluginEditor::hauteurDefaut,
+                  "interface : taille par defaut 960 x 720");
+        if (editeur != nullptr)
+        {
+            juce::Component* cycle = nullptr;
+            juce::Component* menuSons = nullptr;
+            for (auto* enfant : editeur->getChildren())
+            {
+                if (dynamic_cast<Cycle*> (enfant) != nullptr)
+                    cycle = enfant;
+                if (auto* boite = dynamic_cast<juce::ComboBox*> (enfant); boite != nullptr && boite->getTooltip().startsWith ("Triades"))
+                    menuSons = boite;
+            }
+            for (auto [l, h] : { std::pair { PluginEditor::largeurDefaut, PluginEditor::hauteurDefaut },
+                                 std::pair { PluginEditor::largeurMin, PluginEditor::hauteurMin } })
+            {
+                ed->setSize (l, h);
+                editeur->ouvrirSelecteur (1);
+                auto& sel = editeur->selecteurOuvert();
+                const auto fin = juce::Time::getMillisecondCounter() + 20000;
+                while (! sel.relever() && juce::Time::getMillisecondCounter() < fin)
+                    juce::Thread::sleep (10);
+                bool tout = true;
+                for (auto* enfant : sel.getChildren())
+                    tout = tout && enfant->isVisible();
+                const bool separes = cycle != nullptr && ! cycle->getBounds().intersects (sel.getBounds())
+                                     && ed->getLocalBounds().contains (sel.getBounds()) && cycle->getHeight() >= 200;
+                verifier (sel.isVisible() && separes && menuSons != nullptr && ! menuSons->isVisible(),
+                          "interface : selecteur sous le cycle, a la place du cadre, sans recouvrement", juce::String (l) + " x " + juce::String (h));
+                if (l == PluginEditor::largeurDefaut)
+                    verifier (tout, "interface : a la taille par defaut, tout le selecteur tient");
+                sel.fermer();
+                verifier (! sel.isVisible() && menuSons != nullptr && menuSons->isVisible(), "interface : fermer le selecteur rend le cadre");
+            }
+        }
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+
+    // Etat : la taille gardee revient ; un etat d'avant plus petit que le minimum est agrandi.
+    {
+        PluginProcessor p;
+        p.editorWidth = 1100;
+        p.editorHeight = 800;
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (q.editorWidth.load() == 1100 && q.editorHeight.load() == 800, "etat : taille de fenetre gardee");
+        p.editorWidth = 800;
+        p.editorHeight = 560; // taille par defaut du 0.0.3
+        p.getStateInformation (bloc);
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (q.editorWidth.load() >= PluginEditor::largeurMin && q.editorHeight.load() >= PluginEditor::hauteurMin,
+                  "etat : une fenetre de 800 x 560 gardee par le 0.0.3 est agrandie au minimum");
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -1676,6 +1825,7 @@ int main()
     etape4();
     etape5();
     retoursA();
+    retoursB();
 
     {
         Banc b;

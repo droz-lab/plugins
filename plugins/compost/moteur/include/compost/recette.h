@@ -88,6 +88,23 @@ std::vector<std::uint8_t> exporterMidi (const Base&, const Composition&);
 // Vide si la composition a echoue, ou si le systeme n'est pas celui des sept noms de notes en douze pas.
 std::string exporterMusicXml (const Base&, const Composition&);
 
+// Orthographe d'une composition, pour la dessiner (regles export-orthographe et export-armature, les memes que
+// l'export MusicXML) : l'armature en quintes (positif = dieses), et par case et par voix (de la basse vers le haut) le
+// nom de la note (lettre 0 = do ... 6 = si, alteration -2 a +2) et son octave (4 = celle du do central, comme
+// MusicXML : la4 = 440 Hz). Rien si la composition a echoue ou si le systeme n'est pas celui des sept noms en douze pas.
+struct NoteEcrite
+{
+    int lettre = 0;
+    int alteration = 0;
+    int octave = 4;
+};
+struct Orthographe
+{
+    int quintes = 0;
+    std::vector<std::vector<NoteEcrite>> notes; // [case][voix]
+};
+std::optional<Orthographe> orthographier (const Base&, const Composition&);
+
 // Rapport lisible : accords, contenu d'information, verdicts du critique, remarques.
 std::string rapport (const Base&, const Composition&);
 

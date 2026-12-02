@@ -206,6 +206,31 @@ bool tableDe (const compost::Composition& c, Table& t, std::string& erreur)
     return true;
 }
 
+void ecrireOrthographe (const compost::Base& base, const compost::Composition& c, Table& t)
+{
+    t.orthographiee = false;
+    const auto o = compost::orthographier (base, c);
+    if (! o.has_value() || static_cast<int> (o->notes.size()) != t.cases)
+        return;
+    for (int i = 0; i < t.cases; ++i)
+    {
+        const auto& notes = o->notes[static_cast<size_t> (i)];
+        if (notes.size() != static_cast<size_t> (voixTable))
+            return;
+        for (int v = 0; v < voixTable; ++v)
+        {
+            const auto& n = notes[static_cast<size_t> (v)];
+            if (n.lettre < 0 || n.lettre > 6 || n.alteration < -2 || n.alteration > 2 || n.octave < -1 || n.octave > 10)
+                return;
+            t.lettres[i][v] = static_cast<signed char> (n.lettre);
+            t.alterations[i][v] = static_cast<signed char> (n.alteration);
+            t.octaves[i][v] = static_cast<signed char> (n.octave);
+        }
+    }
+    t.quintes = o->quintes;
+    t.orthographiee = true;
+}
+
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {
     const auto texte = recetteDe (base, r, erreur);
@@ -217,8 +242,10 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         erreur = lu.erreur;
         return false;
     }
-    if (! tableDe (compost::composer (base, *lu.valeur), t, erreur))
+    const auto composition = compost::composer (base, *lu.valeur);
+    if (! tableDe (composition, t, erreur))
         return false;
+    ecrireOrthographe (base, composition, t);
     t.tonique = r.tonique;
     t.gamme = r.gamme;
     t.accords = r.accords;

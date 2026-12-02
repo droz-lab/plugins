@@ -241,14 +241,15 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
   accords diminues et augmentes d'un autre mode sont laisses a la saisie. Autre voie possible : declarer ces emprunts
   dans la demande pour que le moteur les classe aussi (plus lent, garde de cout).
 - SUPPOSE (etape 5) : un clic fixe la case et ferme le selecteur ; pas d'ecoute au survol (le plugin sort du MIDI, il
-  faudrait jouer l'accord sur la piste : a voir a l'etape 6). Le selecteur s'ouvre sur place, par-dessus le cycle et le
-  cadre secondaire, la bande restant visible.
+  faudrait jouer l'accord sur la piste : a voir a l'etape 6). ~~Le selecteur s'ouvre sur place, par-dessus le cycle et
+  le cadre secondaire, la bande restant visible.~~ Remplace en 0.0.4 (retour d'ecoute 5) : panneau a la place du cadre
+  secondaire, sous le cycle.
 - SUPPOSE (etape 5) : chiffrage classique seulement dans l'interface ; la question classique / moderne reste ouverte.
 - SUPPOSE (etape 5) : sur un menu deroulant, le clic ouvre la liste : pas de double-clic = defaut, le defaut est ecrit
   dans l'info-bulle (les curseurs ont le double-clic).
 - SUPPOSE (etape 5) : les libelles du reglage `rythme` deviennent "Un par mesure", "Deux par mesure" (seul le texte
   change, l'identifiant et les valeurs restent : une automation deja ecrite garde son effet).
-- SUPPOSE (etape 5) : fenetre de 800 x 560 par defaut, 680 x 480 au moins (un etat plus petit est agrandi) ; a la taille
+- ~~SUPPOSE (etape 5) : fenetre de 800 x 560 par defaut, 680 x 480 au moins~~ (960 x 720 et 760 x 640 en 0.0.4) (un etat plus petit est agrandi) ; a la taille
   minimale, les rangees du selecteur qui ne tiennent pas sont cachees et le selecteur le dit.
 
 ## Retours d'ecoute du 0.1 (2026-12-02), etape A : 0.0.3
@@ -265,3 +266,24 @@ portee et noms de notes, selecteur dans la meme fenetre, strumming) suivent.
   mineur melodique, lydien dominant, altere...). "Andalou" n'est pas un mode de la base (cadence) : rien d'ajoute.
 - SUPPOSE (0.0.3) : moderne = ecriture de reference du moteur (degres rapportes a la gamme majeure de la tonique).
 - SUPPOSE (0.0.3) : supposition de l'etape 3 sur les notes communes tranchee par Fx (retour 11) : reglage, defaut Tenues.
+
+## Retours d'ecoute du 0.1 (2026-12-02), etape B : 0.0.4
+
+Fait : les voix du cycle sur un grand systeme (cle de sol, cle de fa, armature, alterations, nom de chaque note),
+code reutilisable pour la page Partition (`../src/Portee.h`, modele de dessin et rendu separes) ; orthographe par le
+moteur (`compost::orthographier`, la regle du MusicXML) ; selecteur d'accords dans la fenetre, a la place du cadre
+secondaire ; fenetre 960 x 720 par defaut (voir `../NOTES.md`). Restent C (rang Commune -> Rare, styles filtrables)
+et D (strumming).
+
+- SUPPOSE (0.0.4) : le selecteur prend la place du cadre secondaire quand une case est choisie (une des deux voies
+  proposees dans la consigne) ; le cycle reste visible au-dessus, plus serre. Autre voie : un panneau fixe sous le
+  cycle, toujours visible, qui demanderait une fenetre plus haute.
+- SUPPOSE (0.0.4) : sur la portee, le nom de la note sans octave (Fa#, Sib), l'octave se lisant sur la portee ;
+  l'info-bulle de la case donne l'octave a la francaise (La3 = 440 Hz, do3 = do central). Si Fx prefere l'octave
+  ecrite partout, ou la convention anglaise (A4), c'est un detail d'affichage.
+- SUPPOSE (0.0.4) : police Leland (celle de MuseScore) plutot que Bravura : meme licence, fichier cinq fois plus
+  leger ; a changer d'un fichier si Fx prefere l'autre a l'oeil.
+- SUPPOSE (0.0.4) : rondes pour les accords tenus (une case = une mesure ou une demi-mesure), sans chiffre de mesure
+  ni liaisons : la portee montre les hauteurs, la duree viendra avec le strumming (etape D) et la page Partition.
+- SUPPOSE (0.0.4) : voix hors du role joue en gris, celles du role en clair, la case jouee en orange (comme les points
+  du 0.1).

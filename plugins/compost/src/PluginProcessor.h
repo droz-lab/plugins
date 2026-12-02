@@ -90,7 +90,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    std::atomic<int> editorWidth { 800 }, editorHeight { 560 }; // PluginEditor::largeurDefaut, hauteurDefaut
+    std::atomic<int> editorWidth { 960 }, editorHeight { 720 }; // PluginEditor::largeurDefaut, hauteurDefaut
 
     // Identifiant unique de l'instance dans le processus (Diffusion::nouvelIdentifiant).
     const std::uint64_t identifiant;

@@ -46,3 +46,11 @@ target_compile_definitions(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${ci
 target_include_directories(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
 set_target_properties(${cible}_routage_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME ${dossier}_routage COMMAND ${cible}_routage_tests)
+
+# Police de notation SMuFL (etape B des retours d'ecoute, portee du cycle) : Leland 0.77 de MuseScore, SIL OFL 1.1
+# (notation/Leland-OFL.txt), embarquee telle quelle, sans modification. Paquet npm @vexflow-fonts/leland 1.0.1,
+# fichier d'origine https://github.com/MuseScoreFonts/Leland ; sha256 dans notation/LISEZMOI.md.
+juce_add_binary_data(${cible}_notation NAMESPACE CompostNotation HEADER_NAME CompostNotation.h
+  SOURCES "${dir}/notation/Leland.otf")
+set_target_properties(${cible}_notation PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
+target_link_libraries(${cible} PRIVATE ${cible}_notation)

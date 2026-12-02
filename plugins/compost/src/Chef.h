@@ -79,6 +79,15 @@ struct Table
     int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
     int accords = 0;              // longueur du cycle de ces reglages : case k de la table = case k % accords du cycle
     std::uint32_t numero = 0; // monte a chaque publication
+
+    // Orthographe pour la portee de l'interface (compost::orthographier, regle export-orthographe) : par case et par
+    // voix, lettre (0 = do ... 6 = si), alteration (-2 a +2), octave (4 = celle du do central) ; armature en quintes.
+    // "orthographiee" faux : le systeme ne s'y prete pas, l'interface se contente des hauteurs.
+    bool orthographiee = false;
+    int quintes = 0;
+    signed char lettres[casesMax][voixTable] {};
+    signed char alterations[casesMax][voixTable] {};
+    signed char octaves[casesMax][voixTable] {};
 };
 static_assert (std::is_trivially_copyable_v<Table>);
 
@@ -89,6 +98,10 @@ std::string recetteDe (const compost::Base&, const Reglages&, std::string& erreu
 // Copie une composition dans une table. Faux si elle n'y tient pas (trop de cases, autre nombre de voix, hauteur hors
 // de 0 a 127, chiffrage trop long) : "erreur" dit pourquoi.
 bool tableDe (const compost::Composition&, Table&, std::string& erreur);
+
+// Recopie dans la table l'orthographe de la composition (compost::orthographier), pour la portee de l'interface.
+// Laisse "orthographiee" a faux si le systeme ne s'y prete pas.
+void ecrireOrthographe (const compost::Base&, const compost::Composition&, Table&);
 
 // La demande au generateur pour le cycle des reglages (memes contraintes que la recette : depart sur la tonique,
 // boucle). Rien si les reglages ne se traduisent pas.
