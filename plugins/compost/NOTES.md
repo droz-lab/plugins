@@ -583,3 +583,49 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Constate : la lecture lancee avant la premiere composition se tait jusqu'a la mesure qui suit la table (le test
     du temoin attend le chef).
 
+- Palier 2, etape 4 (2026-12-02) : glisser-deposer par role, emplacements de presets, saisie accord par accord
+  (moteur et etat du chef). Version du plugin inchangee (0.0.2, la 0.1.0 vient a l'etape 6) ; moteur 0.6.0 (fonction
+  ajoutee, aucune sortie changee : les fichiers de reference sont identiques).
+  - Moteur : `suggestions (base, demande, indice)` (progression.h), regle `progression-suggestions` (niveau I, signee
+    claude, test `suggestions`). Pour une case, chaque accord permis recoit la part des progressions permises qui
+    l'y posent, au style tel qu'il est mesure (Surprise 0,5), la case libre et sans depart force ; contenu
+    d'information = -log2 de cette part. Le generateur est decoupe sans changer un seul resultat : une preparation
+    commune (`preparer` : profil, modele, univers, evenements, candidats, garde de cout), les deux passes arriere
+    partagees (`remonterLineaire`, `remonterBoucle`), un `logTotal`. En boucle, le poids d'une progression ne depend
+    pas de l'evenement de depart : la boucle commence a la case choisie et a sa voisine la moins fournie. Poids lus
+    une fois dans une table dense (deux fois plus rapide, generation comprise, memes valeurs) ; garde de cout propre
+    (6e7). Pire cas du plugin mesure : 0,5 s.
+  - Tests moteur (`suggestions_tests.cpp`) : egales a 1e-9 pres a l'enumeration exacte des progressions (2^-bits de
+    chaque boucle, en boucle et jouee une fois, case du milieu et case 0) ; sur 3000 graines, le generateur tire
+    chaque accord en proportion de sa suggestion (pire ecart sous 4,5 ecarts types) ; voisines imposees exclues ;
+    case choisie lue libre ; emprunts proposes ; quatre sons ; Surprise et graine sans effet ; etiquettes de fonction ;
+    refus nommes (case hors cycle, profil inconnu, aucune possibilite) ; temps.
+  - Plugin : `Reglages::cases` (8 chiffrages de taille fixe, vide = libre) ; la recette ecrit une liste
+    (`["?", "iv", "?", "V7"]`) seulement si une case est imposee, sinon "auto" comme avant (meme fichier). Saisie
+    (`saisirCase`, chiffrage lu dans la gamme, refus nomme), `casesSaisies`, `suggestions (i)` (refusees sur un
+    pupitre). Cases protegees par un SpinLock lu par le fil du chef, jamais par le fil audio.
+  - Emplacements : parametre `emplacement` (1 a 8, identifiant nouveau, version 1). Minuterie du processeur (20 Hz,
+    fil de message) : `synchroniserEmplacement` range les reglages du chef et les cases dans l'emplacement courant,
+    et a un changement d'emplacement remet ceux du nouveau (`setValueNotifyingHost` entre deux gestes). Etat
+    `version_etat` 3 : enfants `CASES` (c0 a c7) et `EMPLACEMENTS` (courant, 8 x rempli, valeurs, cases), retires de
+    l'arbre des parametres a la lecture ; valeurs bornees, non finies remplacees par le defaut.
+  - Glisser-deposer : `ecrireClip (role)`, deux zones "Glisser la basse" et "Glisser les accords" ; la table porte
+    la tonique et la gamme de son chef pour nommer le clip (`Compost-Accords-la-eolien-i-VI-III-VII`), en ASCII.
+  - Tests plugin (`compost_routage`) : deux jeux de reglages de plus contre la vraie ligne de commande (cases saisies,
+    case hors du cycle gardee) ; suggestions = moteur ; saisie, graine, liberation ; emplacements ranges, rappeles,
+    composes, sauves, relus sans doublon ; etat 2 ; etat hostile ; clips basse et accords, noms. Tests communs : 0
+    echec, 0 alerte.
+  - Relecture par un second agent avant fusion (2026-12-02) : generateur identique a l'octet a celui de main sur 6000
+    demandes au hasard (modes, profils, sons, boucle, depart, Surprise, cases imposees dans et hors du mode, emprunts,
+    refus) ; suggestions egales a l'enumeration complete sur 400 cycles (n = 1 et 2 compris). Corrige dans la meme
+    PR : sauvegarde depuis un autre fil (verrou des emplacements pris avant la copie de l'etat ; pendant qu'un
+    emplacement est remis, il fait foi) ; chargement concurrent de la minuterie (drapeau `chargement`, et apres un
+    chargement l'emplacement courant est rappele : un etat sauve a mi-chemin se repare) ; plus de verrou tenu pendant
+    qu'on previent l'hote (risque d'interblocage) ; clip : fichier ancien non effacable (ouvert par le DAW) remplace
+    par un nom libre, jamais d'ecriture a la suite ; caractere de controle dans une case relue : case libre ; cache
+    des poids vide quand `b` est fixe ; test qui pouvait planter sur une liste vide ; commentaire sur la duree des
+    suggestions. Laisse, accepte : un accord lisible mais impossible a sa case (`i7` en triades a cote du depart sur
+    la tonique) est accepte a la saisie, le chef garde la table d'avant et le dit (le selecteur de l'etape 5 ne
+    proposera que les suggestions) ; l'emplacement est lu 20 fois par seconde sur le fil de message, pas a
+    l'echantillon : un rendu hors ligne peut sauter un changement d'emplacement automatise (comme les autres reglages
+    du chef, qui recomposent hors du fil audio).

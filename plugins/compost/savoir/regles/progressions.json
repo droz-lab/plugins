@@ -76,6 +76,17 @@
       },
       "test": "progression",
       "signe": "claude"
+    },
+    {
+      "id": "progression-suggestions",
+      "titre": "Saisie accord par accord : pour une case du cycle, chaque accord du mode ou emprunt recoit la part, parmi toutes les progressions permises par les contraintes dures (les autres cases gardees imposees ou libres, la case elle-meme libre, sans depart force sur la tonique), de celles qui le posent la, chacune pesant sa probabilite dans le modele du profil (Surprise 0,5, le style tel qu'il est mesure ; la graine ne sert pas). Les accords sont classes de la plus grande part a la plus petite ; contenu d'information = -log2 de cette part. Un accord qu'aucune progression permise ne pose la n'est pas propose",
+      "niveau": "I",
+      "source": {
+        "ref": "demande de Fx le 2026-12-01 (sequencer ses progressions accord par accord, avec des suggestions selon les accords deja places) ; calcul : probabilite marginale du generateur (memes poids que progression-contraintes et surprise-inclinaison a s = 0,5), proposition de conception (Claude)",
+        "licence": "a nous"
+      },
+      "test": "suggestions",
+      "signe": "claude"
     }
   ]
 }

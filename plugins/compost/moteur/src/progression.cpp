@@ -8,6 +8,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <optional>
 #include <tuple>
 
 namespace compost
@@ -107,6 +108,7 @@ struct Calcul
     bool maximum = false;
     double b = 1.0;
     std::map<std::tuple<int, int, int>, Ligne> lignes;
+    std::vector<double> tampon {};
 
     int taille() const { return static_cast<int> (univers.size()); }
     size_t rang (int avant, int courant) const { return static_cast<size_t> ((avant + 1) * taille() + courant); }
@@ -164,10 +166,26 @@ struct Calcul
         return lignes.emplace (cle, std::move (l)).first->second;
     }
 
+    // Copie dense des poids deja lus, par element hors mode de l'evenement (-1 : aucun) : memes valeurs que "ligne",
+    // sans la recherche dans la table associative a chaque appel. "b" ne change plus une fois le premier poids lu.
+    std::vector<std::vector<double>> denses;
+
     double poids (int t, int avant2, int avant1, int element)
     {
-        const double v = ligne (t, avant2, avant1).ln[static_cast<size_t> (element)];
-        return v == jamais ? jamais : b * v;
+        const int horsMode = evenements[static_cast<size_t> (t)].horsMode;
+        const auto m = static_cast<size_t> (taille());
+        if (denses.size() != m + 1)
+            denses.assign (m + 1, {});
+        auto& dense = denses[static_cast<size_t> (horsMode + 1)];
+        if (dense.empty())
+            dense.assign ((m + 1) * (m + 1) * m, std::numeric_limits<double>::quiet_NaN());
+        auto& valeur = dense[(static_cast<size_t> (avant2 + 1) * (m + 1) + static_cast<size_t> (avant1 + 1)) * m + static_cast<size_t> (element)];
+        if (std::isnan (valeur))
+        {
+            const double v = ligne (t, avant2, avant1).ln[static_cast<size_t> (element)];
+            valeur = v == jamais ? jamais : b * v;
+        }
+        return valeur;
     }
 
     const std::vector<int>& candidats (int t) const { return evenements[static_cast<size_t> (t)].candidats; }
@@ -186,13 +204,16 @@ double tirage (const Demande& d, const Calcul& c, int t)
     return tirer (cle).unite();
 }
 
-// Progression jouee une fois. Rend faux si rien ne respecte les contraintes.
-bool lineaire (const Demande& d, Calcul& c, std::vector<int>& choisis)
+using Table = std::vector<std::vector<double>>;
+
+// Progression jouee une fois : suite[t][(avant, courant)] = poids de toutes les fins possibles apres l'evenement t.
+Table remonterLineaire (Calcul& c)
 {
     const int n = static_cast<int> (c.evenements.size());
     const int m = c.taille();
-    std::vector<std::vector<double>> suite (static_cast<size_t> (n), std::vector<double> (static_cast<size_t> ((m + 1) * m), jamais));
+    Table suite (static_cast<size_t> (n), std::vector<double> (static_cast<size_t> ((m + 1) * m), jamais));
     const std::vector<int> debut { -1 };
+    std::vector<double> valeurs;
     for (int t = n - 1; t >= 0; --t)
         for (int avant : (t == 0 ? debut : c.candidats (t - 1)))
             for (int courant : c.candidats (t))
@@ -202,12 +223,49 @@ bool lineaire (const Demande& d, Calcul& c, std::vector<int>& choisis)
                     suite[static_cast<size_t> (t)][c.rang (avant, courant)] = 0.0;
                     continue;
                 }
-                std::vector<double> valeurs;
+                valeurs.clear();
                 for (int apres : c.candidats (t + 1))
                     valeurs.push_back (plus (c.poids (t + 1, avant, courant, apres), suite[static_cast<size_t> (t + 1)][c.rang (courant, apres)]));
                 suite[static_cast<size_t> (t)][c.rang (avant, courant)] = combiner (valeurs, c.maximum);
             }
+    return suite;
+}
 
+// Progression en boucle : le poids de toutes les boucles qui commencent par (premier, second). Remplit "suite".
+double remonterBoucle (Calcul& c, Table& suite, int premier, int second)
+{
+    const int n = static_cast<int> (c.evenements.size());
+    std::vector<double>& valeurs = c.tampon;
+    for (int t = n - 1; t >= 1; --t)
+        for (int avant : c.candidats (t - 1))
+            for (int courant : c.candidats (t))
+            {
+                double valeur = jamais;
+                if (t == n - 1)
+                    valeur = plus (c.poids (0, avant, courant, premier), c.poids (1, courant, premier, second));
+                else
+                {
+                    valeurs.clear();
+                    for (int apres : c.candidats (t + 1))
+                        valeurs.push_back (plus (c.poids (t + 1, avant, courant, apres), suite[static_cast<size_t> (t + 1)][c.rang (courant, apres)]));
+                    valeur = combiner (valeurs, c.maximum);
+                }
+                suite[static_cast<size_t> (t)][c.rang (avant, courant)] = valeur;
+            }
+    return suite[1][c.rang (premier, second)];
+}
+
+Table tableVide (const Calcul& c)
+{
+    const int m = c.taille();
+    return Table (c.evenements.size(), std::vector<double> (static_cast<size_t> ((m + 1) * m), jamais));
+}
+
+// Progression jouee une fois. Rend faux si rien ne respecte les contraintes.
+bool lineaire (const Demande& d, Calcul& c, std::vector<int>& choisis)
+{
+    const int n = static_cast<int> (c.evenements.size());
+    const auto suite = remonterLineaire (c);
     for (int t = 0; t < n; ++t)
     {
         const int avant1 = t >= 1 ? choisis[static_cast<size_t> (t - 1)] : -1;
@@ -227,29 +285,7 @@ bool lineaire (const Demande& d, Calcul& c, std::vector<int>& choisis)
 bool enBoucle (const Demande& d, Calcul& c, std::vector<int>& choisis)
 {
     const int n = static_cast<int> (c.evenements.size());
-    const int m = c.taille();
-    std::vector<std::vector<double>> suite (static_cast<size_t> (n), std::vector<double> (static_cast<size_t> ((m + 1) * m), jamais));
-
-    // Le poids de toutes les boucles qui commencent par (premier, second).
-    const auto remonter = [&] (int premier, int second) {
-        for (int t = n - 1; t >= 1; --t)
-            for (int avant : c.candidats (t - 1))
-                for (int courant : c.candidats (t))
-                {
-                    double valeur = jamais;
-                    if (t == n - 1)
-                        valeur = plus (c.poids (0, avant, courant, premier), c.poids (1, courant, premier, second));
-                    else
-                    {
-                        std::vector<double> valeurs;
-                        for (int apres : c.candidats (t + 1))
-                            valeurs.push_back (plus (c.poids (t + 1, avant, courant, apres), suite[static_cast<size_t> (t + 1)][c.rang (courant, apres)]));
-                        valeur = combiner (valeurs, c.maximum);
-                    }
-                    suite[static_cast<size_t> (t)][c.rang (avant, courant)] = valeur;
-                }
-        return suite[1][c.rang (premier, second)];
-    };
+    auto suite = tableVide (c);
 
     const auto& premiers = c.candidats (0);
     const auto& seconds = c.candidats (1);
@@ -259,7 +295,7 @@ bool enBoucle (const Demande& d, Calcul& c, std::vector<int>& choisis)
     {
         for (size_t j = 0; j < seconds.size(); ++j)
             if (premiers[i] != seconds[j])
-                total[i][j] = remonter (premiers[i], seconds[j]);
+                total[i][j] = remonterBoucle (c, suite, premiers[i], seconds[j]);
         parPremier.push_back (combiner (total[i], c.maximum));
     }
     const int i = choisir (parPremier, c.maximum, tirage (d, c, 0));
@@ -270,7 +306,7 @@ bool enBoucle (const Demande& d, Calcul& c, std::vector<int>& choisis)
         return false;
     choisis[0] = premiers[static_cast<size_t> (i)];
     choisis[1] = seconds[static_cast<size_t> (j)];
-    remonter (choisis[0], choisis[1]);
+    remonterBoucle (c, suite, choisis[0], choisis[1]);
     for (int t = 2; t < n; ++t)
     {
         const int avant2 = choisis[static_cast<size_t> (t - 2)], avant1 = choisis[static_cast<size_t> (t - 1)];
@@ -284,15 +320,49 @@ bool enBoucle (const Demande& d, Calcul& c, std::vector<int>& choisis)
     }
     return true;
 }
+
+// Logarithme du poids total de toutes les progressions permises (somme, jamais le maximum ici).
+double logTotal (Calcul& c, bool boucle)
+{
+    if (boucle)
+    {
+        auto suite = tableVide (c);
+        std::vector<double> valeurs;
+        for (int premier : c.candidats (0))
+            for (int second : c.candidats (1))
+                if (premier != second)
+                    valeurs.push_back (remonterBoucle (c, suite, premier, second));
+        return combiner (valeurs, false);
+    }
+    const auto suite = remonterLineaire (c);
+    std::vector<double> valeurs;
+    for (int e : c.candidats (0))
+        valeurs.push_back (plus (c.poids (0, -1, -1, e), suite[0][c.rang (-1, e)]));
+    return combiner (valeurs, false);
 }
 
-Progression progression (const Base& base, const Demande& d)
+// Tout ce que le generateur prepare avant de tirer : profil, modele, univers, evenements, candidats.
+// Construite sur place (le calcul garde une reference au modele).
+struct Preparation
 {
-    Progression r;
+    const Profil* profil = nullptr;
+    const Mode* mode = nullptr;
+    const Systeme* s = nullptr;
+    Modele modele;
+    std::optional<Calcul> c;
+    std::vector<int> evenementDe;
+    std::vector<bool> tenue;
+    std::vector<Accord> ecrits;
+    bool boucle = false;
+    std::string erreur;                 // "champ \"x\" : message"
+    std::vector<std::string> remarques;
+};
+
+bool preparer (const Base& base, const Demande& d, Preparation& p, bool garde = true)
+{
     const auto refuser = [&] (const std::string& champ, const std::string& message) {
-        r.erreur = "champ \"" + champ + "\" : " + message;
-        r.pas.clear();
-        return r;
+        p.erreur = "champ \"" + champ + "\" : " + message;
+        return false;
     };
 
     const auto* profil = base.profil (d.profil);
@@ -312,6 +382,9 @@ Progression progression (const Base& base, const Demande& d)
         return refuser ("cases", "vide : il faut au moins un accord");
     if (d.cases.size() > 256)
         return refuser ("cases", "plus de 256 accords dans une section");
+    p.profil = profil;
+    p.mode = mode;
+    p.s = s;
 
     // Le modele du profil : ses tables, lues dans le vocabulaire demande.
     const char* vocabulaire = d.sons == 3 ? "triades" : "accords";
@@ -325,11 +398,13 @@ Progression progression (const Base& base, const Demande& d)
         comptages.push_back (comptage);
     }
     std::string erreurModele;
-    const auto modele = Modele::depuis (*s, comptages, &erreurModele);
+    p.modele = Modele::depuis (*s, comptages, &erreurModele);
     if (! erreurModele.empty())
         return refuser ("profil", erreurModele);
+    const auto& modele = p.modele;
 
-    Calcul c { *s, modele, {}, {}, d.surprise == 0.0, 1.0, {} };
+    p.c.emplace (Calcul { *s, modele, {}, {}, d.surprise == 0.0, 1.0, {}, {}, {} });
+    auto& c = *p.c;
     if (d.surprise > 0.0)
     {
         c.b = (1.0 - d.surprise) / d.surprise;
@@ -340,7 +415,6 @@ Progression progression (const Base& base, const Demande& d)
             c.maximum = true;
         }
     }
-
     // Rend le rang de l'element qui a ce symbole, en l'ajoutant au besoin. -1 : accord hors du vocabulaire.
     const auto element = [&] (const Accord& a, bool permis) {
         const int symbole = modele.symbole (*s, a);
@@ -370,9 +444,12 @@ Progression progression (const Base& base, const Demande& d)
     }
 
     // Les cases, regroupees en evenements.
-    std::vector<int> evenementDe (d.cases.size(), 0);
-    std::vector<bool> tenue (d.cases.size(), false);
-    std::vector<Accord> ecrits (d.cases.size());
+    auto& evenementDe = p.evenementDe;
+    auto& tenue = p.tenue;
+    auto& ecrits = p.ecrits;
+    evenementDe.assign (d.cases.size(), 0);
+    tenue.assign (d.cases.size(), false);
+    ecrits.assign (d.cases.size(), Accord {});
     std::vector<int> imposes; // element impose de chaque evenement, -1 s'il est libre
     for (size_t i = 0; i < d.cases.size(); ++i)
     {
@@ -437,13 +514,16 @@ Progression progression (const Base& base, const Demande& d)
                 if (c.univers[static_cast<size_t> (k)].symbole / (modele.taille() / s->periode) == 0)
                     surTonique.push_back (k);
             if (surTonique.empty())
-                r.remarques.push_back ("le mode ne construit aucun accord sur son premier degre : le depart est libre");
+                p.remarques.push_back ("le mode ne construit aucun accord sur son premier degre : le depart est libre");
             else
                 e.candidats = std::move (surTonique);
         }
     }
 
-    const bool boucle = d.boucle && n >= 2;
+    p.boucle = d.boucle && n >= 2;
+    const bool boucle = p.boucle;
+    if (! garde)
+        return true;
     // Garde de cout : le calcul parcourt (accords possibles)^3 par evenement, et en boucle une fois par
     // couple de depart. Au-dela, on refuse plutot que de bloquer plusieurs secondes.
     {
@@ -453,6 +533,36 @@ Progression progression (const Base& base, const Demande& d)
             return refuser ("cases", "trop de combinaisons (" + std::to_string (c.taille()) + " accords possibles sur " + std::to_string (n)
                                          + " cases) : raccourcir la section, imposer des accords ou reduire les emprunts");
     }
+    return true;
+}
+}
+
+Progression progression (const Base& base, const Demande& d)
+{
+    Progression r;
+    Preparation p;
+    if (! preparer (base, d, p))
+    {
+        r.erreur = p.erreur;
+        r.remarques = p.remarques;
+        return r;
+    }
+    r.remarques = p.remarques;
+    auto& c = *p.c;
+    const auto* profil = p.profil;
+    const auto* mode = p.mode;
+    const auto* s = p.s;
+    const auto& evenementDe = p.evenementDe;
+    const auto& tenue = p.tenue;
+    const auto& ecrits = p.ecrits;
+    const bool boucle = p.boucle;
+    const int n = static_cast<int> (c.evenements.size());
+    const auto refuser = [&] (const std::string& champ, const std::string& message) {
+        r.erreur = "champ \"" + champ + "\" : " + message;
+        r.pas.clear();
+        return r;
+    };
+
     std::vector<int> choisis (static_cast<size_t> (n), -1);
     if (! (boucle ? enBoucle (d, c, choisis) : lineaire (d, c, choisis)))
         return refuser ("cases", "aucune progression ne respecte les contraintes (deux accords qui se suivent doivent differer)");
@@ -505,6 +615,93 @@ Progression progression (const Base& base, const Demande& d)
         if (replis > 0)
             r.remarques.push_back (std::to_string (replis) + " accord(s) juge(s) sur un contexte plus court : la suite precedente ne se rencontre pas dans les tables");
     }
+    return r;
+}
+
+Suggestions suggestions (const Base& base, const Demande& demande, int indice)
+{
+    Suggestions r;
+    if (indice < 0 || indice >= static_cast<int> (demande.cases.size()))
+    {
+        r.erreur = "champ \"case\" : " + std::to_string (indice) + " hors du cycle (" + std::to_string (demande.cases.size()) + " cases)";
+        return r;
+    }
+    // La case est a choisir : elle devient libre, et le depart sur la tonique ne la filtre pas (une case imposee ne
+    // l'est jamais). Le style tel qu'il est mesure (Surprise 0,5) : chaque progression pese sa probabilite.
+    Demande d = demande;
+    d.cases[static_cast<size_t> (indice)] = "?";
+    d.surprise = 0.5;
+    if (indice == 0)
+        d.departTonique = false;
+
+    Preparation p;
+    if (! preparer (base, d, p, false)) // garde de cout propre a ce calcul, ci-dessous
+    {
+        r.erreur = p.erreur;
+        return r;
+    }
+    r.remarques = p.remarques;
+    auto& c = *p.c;
+    c.b = 1.0;
+    c.maximum = false;
+    c.denses.clear(); // les poids se relisent avec ce "b" (aucun n'a encore ete lu : par prudence)
+
+    // En boucle, le poids d'une progression ne depend pas de l'evenement par lequel on la commence. Le calcul part
+    // d'un couple d'evenements voisins, une fois par couple d'accords possibles : la boucle commence a la case choisie
+    // (un accord a la fois) et a celle de ses deux voisines qui a le moins d'accords possibles.
+    const int n = static_cast<int> (c.evenements.size());
+    int t = p.evenementDe[static_cast<size_t> (indice)];
+    double voisine = 1.0;
+    if (p.boucle)
+    {
+        const int avant = (t - 1 + n) % n, apres = (t + 1) % n;
+        const int debut = c.candidats (avant).size() < c.candidats (apres).size() ? avant : t;
+        voisine = static_cast<double> (std::min (c.candidats (avant).size(), c.candidats (apres).size()));
+        std::rotate (c.evenements.begin(), c.evenements.begin() + debut, c.evenements.end());
+        t = (t - debut + n) % n;
+    }
+    // Garde de cout : environ (accords de la case) x (accords de la voisine) x evenements x (accords possibles)^3.
+    {
+        const double m = c.taille();
+        if (static_cast<double> (c.candidats (t).size()) * voisine * n * m * m * m > 6.0e7)
+        {
+            r.erreur = "champ \"cases\" : trop de combinaisons pour classer les accords de cette case : raccourcir la section, imposer des accords ou reduire les emprunts";
+            return r;
+        }
+    }
+
+    const auto tous = c.candidats (t); // les accords du mode et les emprunts
+    std::vector<double> poids;
+    for (int e : tous)
+    {
+        c.evenements[static_cast<size_t> (t)].candidats = { e };
+        poids.push_back (logTotal (c, p.boucle));
+    }
+    const double total = combiner (poids, false);
+    if (total == jamais)
+    {
+        r.erreur = "champ \"cases\" : aucun accord ne respecte les contraintes a cette case (deux accords qui se suivent doivent differer)";
+        return r;
+    }
+
+    const auto* fonction = p.profil->fonction.empty() ? nullptr : base.fonction (p.profil->fonction);
+    for (size_t k = 0; k < tous.size(); ++k)
+    {
+        if (poids[k] == jamais)
+            continue; // impossible ici : le meme accord qu'une case imposee voisine, ou aucune suite permise
+        Suggestion sug;
+        sug.accord = c.univers[static_cast<size_t> (tous[k])].accord;
+        sug.chiffrage = ecrireAccord (*p.s, p.mode->degres, sug.accord);
+        sug.probabilite = exponentielle (poids[k] - total);
+        sug.information = 0.0 - (poids[k] - total) / ln2;
+        if (fonction != nullptr)
+            sug.fonctions = etiquettesDe (*fonction, degresAccord (*p.s, sug.accord));
+        r.accords.push_back (std::move (sug));
+    }
+    // Les plus probables d'abord ; a egalite, l'ordre des accords du mode puis des emprunts.
+    std::stable_sort (r.accords.begin(), r.accords.end(), [] (const Suggestion& a, const Suggestion& b) { return a.information < b.information; });
+    if (p.profil->tables.empty())
+        r.remarques.push_back ("le profil \"" + p.profil->id + "\" n'a pas encore de table : accords permis a egalite, a peu pres");
     return r;
 }
 }

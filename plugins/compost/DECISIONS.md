@@ -96,6 +96,10 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
 - 2026-12-01, plan. Hors Live, le chef seul sort aussi tous les roles sur des canaux separes, avec une table role vers
   canal modifiable (Fx : "ok" ; il n'a que Live, qui fusionne les canaux). (Ajoute le 2026-12-02 a l'etape 3 du
   palier 2 : au 0.1, sortie "les quatre voix", basse canal 1 et accords canal 2 ; la table modifiable viendra.)
+- 2026-12-01, plan. Glisser-deposer : chaque role se depose en clip MIDI sur une piste, le chemin "je garde ce
+  passage" ; plus tard, ecriture directe des clips dans le Set par l'API de Live (Fx : "ok"). Emplacements : le plan
+  disait 8 ou 16 cases, Fx a repondu "ok" sans trancher ; 8 retenu par la fiche du palier 2. (Ajoute le 2026-12-02 a
+  l'etape 4 du palier 2.)
 - 2026-12-01, conv. En plus des progressions generees entieres : sequencer soi-meme ses progressions, accord par
   accord, avec des suggestions intelligentes selon les accords deja places. Il faut donc un selecteur d'accords
   (picker), en s'inspirant des plugins proches de ce que veut etre Compost.

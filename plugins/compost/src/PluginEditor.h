@@ -66,7 +66,7 @@ private:
     droz::ui::Knob temoin { juce::String::fromUTF8 ("Témoin"),
                             juce::String::fromUTF8 ("Niveau du petit son interne, pour entendre sans synthé. Double-clic : valeur par défaut."),
                             " %" };
-    BoutonClip clip;
+    BoutonClip clipBasse, clipAccords; // un fichier MIDI par role
 
     using Choix = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     std::unique_ptr<Choix> modeAttache, roleAttache, toniqueAttache, sortieAttache;

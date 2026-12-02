@@ -4,9 +4,11 @@
 
 #include "compost/recette.h"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <type_traits>
 
@@ -23,6 +25,16 @@ extern const int nbModes;
 extern const char* const stylesDuPlugin[]; // identifiants de profils de style (savoir/profils/)
 extern const int nbStyles;
 
+constexpr int casesMax = 16;     // 8 accords, deux par mesure, cycle impair joue deux fois
+constexpr int accordsMax = 8;    // longueur du cycle au plus
+constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
+constexpr int chiffrageMax = 32; // octets, zero final compris
+
+// Une case du cycle saisie par le chef (palier 2, etape 4) : un chiffrage classique lu dans le mode ("V7"), ou vide
+// pour une case libre, tiree par la graine. Taille fixe : les reglages restent de simples valeurs.
+using CaseSaisie = std::array<char, chiffrageMax>;
+using CasesSaisies = std::array<CaseSaisie, accordsMax>;
+
 struct Reglages
 {
     int tonique = 9;        // classe de hauteur, do = 0
@@ -34,12 +46,16 @@ struct Reglages
     int sons = 3;           // 3 (triades) ou 4 (quatre sons)
     int accordsParMesure = 1;
     bool fusion = false;    // texture : voix independantes ou fusion
+    CasesSaisies cases {};  // case i du cycle : imposee (chiffrage) ou libre (vide) ; au-dela de "accords", gardees
     bool operator== (const Reglages&) const = default;
+
+    bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
+    std::string chiffrage (int i) const; // vide si la case est libre
 };
 
-constexpr int casesMax = 16;     // 8 accords, deux par mesure, cycle impair joue deux fois
-constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
-constexpr int chiffrageMax = 32; // octets, zero final compris
+// Ecrit "texte" dans une case (tronque a chiffrageMax - 1 octets, jamais au milieu d'un caractere UTF-8). Un caractere
+// de controle laisse la case libre.
+void saisir (CaseSaisie&, const std::string& texte) noexcept;
 
 // Table publiee aux pupitres : de taille fixe, copiable par memcpy.
 struct Table
@@ -48,6 +64,7 @@ struct Table
     int accordsParMesure = 1;
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
     char chiffrages[casesMax][chiffrageMax] {};
+    int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
     std::uint32_t numero = 0; // monte a chaque publication
 };
 static_assert (std::is_trivially_copyable_v<Table>);
@@ -59,6 +76,18 @@ std::string recetteDe (const compost::Base&, const Reglages&, std::string& erreu
 // Copie une composition dans une table. Faux si elle n'y tient pas (trop de cases, autre nombre de voix, hauteur hors
 // de 0 a 127, chiffrage trop long) : "erreur" dit pourquoi.
 bool tableDe (const compost::Composition&, Table&, std::string& erreur);
+
+// La demande au generateur pour le cycle des reglages (memes contraintes que la recette : depart sur la tonique,
+// boucle). Rien si les reglages ne se traduisent pas.
+std::optional<compost::Demande> demandeDe (const compost::Base&, const Reglages&, std::string& erreur);
+
+// Saisie accord par accord : les accords qu'on peut poser a la case "indice" du cycle, classes par probabilite dans le
+// style (compost::suggestions, memes modele et contraintes que le generateur). Jusqu'a 0,5 s (8 cases, quatre sons,
+// 21 accords possibles) : l'interface le lancera hors du fil de message (etape 5).
+compost::Suggestions suggestionsDe (const compost::Base&, const Reglages&, int indice);
+
+// Vrai si "chiffrage" se lit dans le mode des reglages (le generateur l'acceptera comme case imposee).
+bool chiffrageLisible (const compost::Base&, const Reglages&, const std::string& chiffrage, std::string& erreur);
 
 // Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);
