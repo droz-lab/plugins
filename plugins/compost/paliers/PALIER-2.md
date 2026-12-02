@@ -354,6 +354,20 @@ l'ecoute.
 - Lignes de la liste sur deux rangs (32 pixels) : les accords, puis les familles en petit ; a la taille minimale, quatre
   lignes et demie visibles.
 
+## Etape J (2026-12-02) : les pistes, 0.0.13
+
+Fait (cadrage du catalogue, section 6 et etape 6 ; reponse 7c de Fx) : l'option "port MIDI virtuel" (reglage
+`port_virtuel`, coupe par defaut ; nom du port dans l'etat, `port_nom` ; menu "Port MIDI" du cadre secondaire). La
+sortie de l'instance part aussi, sur un fil a part, vers un port du systeme ; dans Live, chaque piste de son ecoute ce
+port sur son canal (basse 1, accords 2). Pas de changement de version d'etat (lecture tolerante).
+
+- A faire avec Fx (machine Windows injoignable le 2026-12-02) : l'essai du port Windows MIDI Services dans Live 12,
+  latence mesuree, et le Set modele en groupes repliees (option C). Protocole et marche a suivre : `../NOTES.md`,
+  etape J.
+- SUPPOSE (0.0.13) : option ecrite avant l'essai, parce que l'essai en a besoin ; elle envoie ce que sort l'instance
+  (Sortie "Les quatre voix" pour les deux roles) ; port absent : reessai toutes les deux secondes, le pied le dit ;
+  file de 4095 evenements, pleine : evenements perdus et comptes.
+
 ## Retours d'ecoute du 0.1 (2026-12-02), etape A : 0.0.3
 
 Fait : ordre du menu des gammes, tonique a egalite en dieses, reglage `chiffrage`, reglage `communes`, case liberee

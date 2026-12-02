@@ -959,3 +959,72 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   Captures `compost-familles.png` (filtre ii V I, 52 lignes sur 500, jazz et un peu de latin) et
   `compost-familles-liste.png`.
 - Suite : etape J, les pistes (cadrage, etape 6).
+
+## Etape J : les pistes (2026-12-02), version 0.0.13
+
+Cadrage du catalogue, section 6 et etape 6 ; reponse 7c de Fx ("essayer d'abord le port virtuel") ; retour d'ecoute 1
+(deux pistes par role).
+
+- Essai sur la machine Windows de Fx : PAS FAIT, a faire avec Fx. Le 2026-12-02 vers 21 h 40 UTC, la seule machine
+  joignable par la prise de controle (Desktop Commander) etait le VPS Linux ; aucun outil de cette session ne
+  pilotait le PC Windows ni Live (pas de computer-use, pas de Claude in Chrome). Fx a ete prevenu par notification.
+- Ce qui est fait sans l'essai, parce que l'essai en a besoin : l'option "port MIDI virtuel" (reglage `port_virtuel`,
+  nouveau, coupe par defaut ; le port choisi par son nom, `port_nom` dans l'etat). Live fusionne les canaux en routage
+  interne et force un canal en sortie vers un port : seul Compost peut envoyer chaque role sur son canal a un port.
+  `src/PortVirtuel.h/.cpp` : le fil audio recopie sa sortie MIDI dans une file sans verrou (4095 evenements, file
+  pleine = perdus et comptes) ; un fil a part ouvre le port (jamais le fil audio), envoie chaque evenement a sa date
+  (horloge du bloc + decalage, a la milliseconde), eteint les notes allumees quand on coupe, change de port ou ferme ;
+  port absent : reessai toutes les deux secondes, le pied le dit. Rien d'ouvert sans port choisi. Menu "Port MIDI"
+  dans le cadre secondaire, a cote de Notes communes.
+- Limites connues (cadrage, option D) : retard non compense par Live ; l'export hors temps reel ne passe pas par le
+  port (geler ou exporter : passer par les clips glisses) ; JUCE ne cree pas de port sous Windows, le bouclage doit
+  exister avant ; "cable MIDI virtuel obligatoire" est dans "A ne pas refaire" : l'option reste une option.
+
+- Relecture par un second agent : corrige l'export hors temps reel qui serait parti en rafale sur le port
+  (`isNonRealtime`), une file pleine qui pouvait perdre un note-off (255 places gardees aux note-off ; une perte quand
+  meme : tout eteindre), la coupure qui attendait le fil audio (le reglage passe par la minuterie, `suivre`), le menu
+  qui affichait "Coupe" option allumee sans port (article "Allume, aucun port choisi"), le fil d'envoi reveille 1000
+  fois par seconde au repos (200 ms au repos, priorite haute), l'enumeration des ports toutes les deux secondes (a
+  l'ouverture du menu seulement). Laisse et note : un port qui disparait une fois ouvert n'est pas detecte ; deux
+  instances sur le meme port melangent leurs canaux ; sous Windows, l'attente d'une milliseconde du fil d'envoi depend
+  de la resolution du minuteur du systeme (jusqu'a environ 15 ms) : c'est ce que l'essai doit mesurer.
+- Tests locaux (Linux) : `compost_routage` 0 echec (11 essais "port", dont aucune allocation dans processBlock option
+  allumee, etat garde, etat ancien, file pleine, export) ; ctest 8 sur 8 ; pluginval niveau 5 passe. Bout a bout non
+  teste ici (pas de port virtuel ALSA dans la machine de travail). Capture `compost-port.png`.
+
+### Protocole de l'essai du port (Windows, Live 12), environ 20 minutes
+
+1. Installer Compost 0.0.13 depuis le Droz Software Center, rescanner les plug-ins dans Live.
+2. Windows MIDI Services : ouvrir l'application des reglages MIDI de Windows et relever le nom des bouclages
+   disponibles (une paire A et B est annoncee par defaut ; en creer une sinon). Noter le nom exact vu dans Live.
+3. Live > Preferences > Link, Tempo et MIDI : le bouclage en entree, "Piste" active ; en sortie, tout coupe (Compost
+   envoie lui-meme, Live ne doit rien y renvoyer).
+4. Piste 1 : Compost, Mode Chef, Sortie "Les quatre voix", Temoin a 0. Cadre du bas, menu "Port MIDI" : choisir le
+   bouclage. Le pied doit dire "port MIDI ouvert".
+   - [ ] Le bouclage est-il dans le menu ? Le pied dit-il "ouvert" ?
+5. Piste 2 : un synthe, "MIDI From" = le bouclage, canal 1, Monitor In. Piste 3 : un autre synthe, canal 2.
+   - [ ] La piste 2 joue-t-elle la basse seule, la piste 3 les accords seuls ?
+   - [ ] Arret, boucle de 2 mesures, saut, changement de tempo : une note reste-t-elle pendue ?
+   - [ ] Couper le menu (Coupe) en pleine lecture : tout s'eteint-il ?
+6. Latence : sur la piste 2, enregistrer 4 mesures a 120 BPM ; dans le clip, lire l'ecart entre la premiere note et
+   le debut de la mesure (zoom maximal, ou consolider et regarder la position). Refaire avec un tampon audio de 128 puis
+   512 echantillons. Comparer a l'oreille avec la piste 1 (Temoin a 50 %).
+   - [ ] Ecart mesure (ms) a 128 et a 512 :
+   - [ ] Audible avec une batterie de Live ?
+7. Enregistrer le Set, fermer Live, rouvrir : le port est-il repris (menu et pied) ?
+8. A noter ici, puis decider avec Fx : garder l'option (et la passer a la table role vers canal), ou la retirer.
+
+### Option C : un Set modele en groupes (marche a suivre, a faire avec Fx)
+
+Pas de fichier `.als` dans le depot : un Set ecrit sans Live pour le verifier risque de ne pas s'ouvrir. A faire dans
+Live 12 en cinq minutes, puis garder comme modele :
+
+1. Piste A : Compost, Mode Chef, Role Accords. Piste B : le son des accords, "MIDI From" = piste A puis "Compost"
+   (pas "Post FX"), Monitor In.
+2. Piste C : Compost, Mode Pupitre, Role Basse. Piste D : le son de la basse, "MIDI From" = piste C puis "Compost",
+   Monitor In.
+3. Selectionner A et B, Ctrl+G (grouper), renommer le groupe "Accords", le replier. Pareil pour C et D : "Basse".
+   Chaque role tient sur une ligne ; le mixage se fait sur le groupe.
+4. Fichier > Enregistrer le Set comme modele (Live 11 et plus ; sinon l'enregistrer dans la bibliotheque) sous
+   "Compost deux roles".
+   - [ ] Le modele s'ouvre-t-il avec une ligne par role (groupes replies), et les deux sons jouent-ils ?

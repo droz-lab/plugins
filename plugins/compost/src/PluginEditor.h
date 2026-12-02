@@ -312,6 +312,22 @@ private:
 
     // Cadre secondaire.
     juce::ComboBox accords, sons, duree, motif, texture, sortie, chiffrage, communes;
+    // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
+    // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
+    struct MenuPorts final : juce::ComboBox
+    {
+        std::function<void()> avantOuverture; // relit les ports du systeme juste avant d'ouvrir la liste
+        void showPopup() override
+        {
+            if (avantOuverture)
+                avantOuverture();
+            juce::ComboBox::showPopup();
+        }
+    };
+    MenuPorts port;
+    juce::StringArray portsVus, portsPresents;
+    static constexpr int idSansPort = 1000; // allume (automation) sans port choisi
+    void releverPorts (bool relire);
     std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     BoutonClip clipBasse, clipAccords; // un fichier MIDI par role

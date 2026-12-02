@@ -3148,6 +3148,168 @@ void stylesH()
     }
 }
 
+//==============================================================================
+// Etape J (cadrage du catalogue, section 6, option D) : l'option port MIDI virtuel. Coupee par defaut ; rien d'ouvert
+// sans port choisi ; aucune allocation dans processBlock quand elle est allumee ; le port choisi est garde dans l'etat ;
+// la file du fil audio ne bloque jamais (pleine : evenements perdus et comptes).
+struct Recepteur final : juce::MidiInputCallback
+{
+    std::atomic<int> on { 0 }, off { 0 };
+    void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& m) override
+    {
+        if (m.isNoteOn())
+            ++on;
+        else if (m.isNoteOff())
+            ++off;
+    }
+};
+
+void portJ()
+{
+    const auto attendreEtat = [] (PortVirtuel& port, PortVirtuel::Etat voulu)
+    {
+        for (int i = 0; i < 300 && port.etat() != voulu; ++i)
+            juce::Thread::sleep (10);
+        return port.etat() == voulu;
+    };
+
+    {
+        PluginProcessor p;
+        auto* param = p.apvts.getParameter ("port_virtuel");
+        verifier (param != nullptr && param->getValue() < 0.5f && p.portVirtuel.etat() == PortVirtuel::Etat::coupe
+                      && p.portVirtuel.nomChoisi().isEmpty(),
+                  "port : option coupee par defaut, aucun port choisi");
+    }
+
+    // Allumee sans port : le fil d'envoi tourne, n'ouvre rien, le dit ; la lecture ne fait aucune allocation.
+    {
+        Banc b;
+        b.regler ("sortie", 1.0f);
+        b.regler ("port_virtuel", 1.0f);
+        b.plugin->portVirtuel.suivre (true);
+        b.plugin->chef().attendre (20000);
+        b.secondes (0.2);
+        const long avant = sonde::compte.load();
+        b.secondes (3.0);
+        const long n = sonde::compte.load() - avant;
+        verifier (attendreEtat (b.plugin->portVirtuel, PortVirtuel::Etat::sansPort), "port : allume sans port choisi, rien d'ouvert");
+       #if COMPOST_SONDE
+        verifier (n == 0, "port : aucune allocation dans processBlock, option allumee", juce::String (n) + " allocation(s)");
+       #else
+        juce::ignoreUnused (n);
+        verifier (true, "port : allocations non mesurees sur ce systeme (glibc seulement)");
+       #endif
+        verifier (! b.evenements.empty(), "port : l hote recoit toujours la sortie");
+
+        b.plugin->portVirtuel.choisir ("Port Compost qui n'existe pas");
+        verifier (attendreEtat (b.plugin->portVirtuel, PortVirtuel::Etat::absent), "port : port absent du systeme, dit et rien ne casse");
+        b.secondes (0.5);
+        b.regler ("port_virtuel", 0.0f);
+        b.plugin->portVirtuel.suivre (false); // la minuterie du processeur le fait 20 fois par seconde
+        b.secondes (0.1);
+        verifier (attendreEtat (b.plugin->portVirtuel, PortVirtuel::Etat::coupe), "port : recoupe par son reglage");
+    }
+
+    // Etat : le nom du port revient ; un etat d'avant 0.0.13 (sans port_nom ni port_virtuel) donne l'option coupee.
+    {
+        PluginProcessor a;
+        a.portVirtuel.choisir (juce::String::fromUTF8 ("Bouclage Compost é"));
+        a.apvts.getParameter ("port_virtuel")->setValueNotifyingHost (1.0f);
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (b.portVirtuel.nomChoisi() == juce::String::fromUTF8 ("Bouclage Compost é")
+                      && b.apvts.getRawParameterValue ("port_virtuel")->load() > 0.5f,
+                  "port : nom du port et reglage gardes dans l'etat");
+
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->removeAttribute ("port_nom");
+        for (auto* enfant : xml->getChildIterator())
+            if (enfant->getStringAttribute ("id") == "port_virtuel")
+            {
+                xml->removeChildElement (enfant, true);
+                break;
+            }
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        b.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+        verifier (b.portVirtuel.nomChoisi().isEmpty() && b.apvts.getRawParameterValue ("port_virtuel")->load() < 0.5f,
+                  "port : etat d'avant 0.0.13, option coupee");
+    }
+
+    // File pleine (fil d'envoi pas lance) : le fil audio ne bloque pas, les attaques en trop sont comptees, les 255
+    // dernieres places restent aux note-off.
+    {
+        PortVirtuel port;
+        juce::MidiBuffer attaques, fins;
+        for (int i = 0; i < 5000; ++i)
+            attaques.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (90)), i % 512);
+        for (int i = 0; i < 200; ++i)
+            fins.addEvent (juce::MidiMessage::noteOff (1, 60), i);
+        port.pousser (attaques, 48000.0, true);
+        const auto perdusAttaques = port.perdus();
+        port.pousser (fins, 48000.0, true);
+        verifier (perdusAttaques == 5000 - (4095 - 255) && port.perdus() == perdusAttaques,
+                  "port : file pleine, rien de bloque, attaques perdues comptees, note-off gardes",
+                  juce::String (static_cast<int> (perdusAttaques)) + " / " + juce::String (static_cast<int> (port.perdus())));
+    }
+
+    // Export hors temps reel : rien ne part sur le port. Fil d'envoi pas lance : ce qui serait pousse resterait en file.
+    {
+        Banc b;
+        b.regler ("sortie", 1.0f);
+        b.regler ("port_virtuel", 1.0f);
+        b.plugin->chef().attendre (20000);
+        b.plugin->setNonRealtime (true);
+        b.secondes (8.0);
+        const int horsTempsReel = b.plugin->portVirtuel.enAttente();
+        b.plugin->setNonRealtime (false);
+        b.secondes (8.0);
+        verifier (horsTempsReel == 0 && b.plugin->portVirtuel.enAttente() > 0, "port : export hors temps reel, rien sur le port ; en lecture, si",
+                  juce::String (horsTempsReel) + " / " + juce::String (b.plugin->portVirtuel.enAttente()));
+    }
+
+    // Bout a bout, si le systeme le permet (ALSA sous Linux, CoreMIDI sous macOS) : un port d'entree virtuel cree par le
+    // test, Compost y envoie, chaque note-on a son note-off. Sous Windows, JUCE ne cree pas de port : non teste ici.
+    {
+        Recepteur recepteur;
+        auto entree = juce::MidiInput::createNewDevice ("Compost essai J", &recepteur);
+        bool trouve = false;
+        if (entree != nullptr)
+        {
+            entree->start();
+            juce::Thread::sleep (100);
+            trouve = PortVirtuel::portsDisponibles().contains ("Compost essai J");
+        }
+        if (! trouve)
+            verifier (true, "port : bout a bout non teste (pas de port virtuel sur ce systeme)");
+        else
+        {
+            Banc b;
+            b.regler ("sortie", 1.0f);
+            b.regler ("port_virtuel", 1.0f);
+            b.plugin->portVirtuel.choisir ("Compost essai J");
+            b.plugin->portVirtuel.suivre (true);
+            const bool ouvert = attendreEtat (b.plugin->portVirtuel, PortVirtuel::Etat::ouvert);
+            b.plugin->chef().attendre (20000);
+            // Au rythme du temps reel (le fil d'envoi date les evenements a l'horloge) : 2 s de lecture.
+            for (int i = 0; i < 2 * 48000 / 512; ++i)
+            {
+                b.bloc();
+                juce::Thread::sleep (10);
+            }
+            b.tete.lecture = false;
+            b.secondes (0.1);
+            juce::Thread::sleep (300);
+            verifier (ouvert && recepteur.on.load() > 0 && recepteur.on.load() == recepteur.off.load(),
+                      "port : bout a bout, les notes arrivent et chaque note-on a son note-off",
+                      juce::String (recepteur.on.load()) + " on, " + juce::String (recepteur.off.load()) + " off");
+            entree->stop();
+        }
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -3168,6 +3330,7 @@ int main()
     strumming();
     rangG();
     stylesH();
+    portJ();
 
     {
         Banc b;

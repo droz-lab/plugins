@@ -6,6 +6,7 @@
 #include <droz/dsp.h>
 
 #include "Chef.h"
+#include "PortVirtuel.h"
 
 #include <atomic>
 #include <cstdint>
@@ -132,6 +133,10 @@ public:
     // statut que le filtre par style ; les deux s'ajoutent.
     std::atomic<int> filtreFamille { -1 };
 
+    // Option port MIDI virtuel (etape J) : le reglage "port_virtuel" l'allume, le port se choisit par son nom (garde
+    // dans l'etat, "port_nom" : pas un parametre de l'hote). Fil de message pour choisir et lire l'etat.
+    PortVirtuel portVirtuel;
+
     // Identifiant unique de l'instance dans le processus (Diffusion::nouvelIdentifiant).
     const std::uint64_t identifiant;
 
@@ -162,7 +167,11 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-    void timerCallback() override { synchroniserEmplacement(); }
+    void timerCallback() override
+    {
+        synchroniserEmplacement();
+        portVirtuel.suivre (pPort->load() > 0.5f);
+    }
 
     struct Emplacement
     {
@@ -248,6 +257,7 @@ private:
     std::atomic<float>* pEmplacement = nullptr;
     std::atomic<float>* pCommunes = nullptr;
     std::atomic<float>* pChiffrage = nullptr;
+    std::atomic<float>* pPort = nullptr;
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
 
