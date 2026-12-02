@@ -415,7 +415,9 @@ de Fx.
 6. Pistes. D'abord l'essai : un VST3 en effet MIDI devant un instrument dans Live 12, resultat note. Puis un Set
    modele en groupes (option C) ; essai du port Windows MIDI Services dans Live 12 sous Windows (option D), latence
    mesuree ; si l'essai est bon et que Fx le veut, l'option, envoi hors du fil audio. C'est fait quand : les deux
-   essais sont notes dans `NOTES.md` ; le Set modele s'ouvre avec une ligne par role.
+   essais sont notes dans `NOTES.md` ; le Set modele s'ouvre avec une ligne par role. En cours le 2026-12-02 (0.0.13, etape J) :
+   l'option port virtuel est ecrite (l'essai en a besoin), coupee par defaut ; les essais dans Live et le Set modele
+   restent a faire avec Fx (machine Windows injoignable), protocole dans `NOTES.md`.
 
 ## 9. Questions pour Fx
 

@@ -104,6 +104,7 @@ PluginProcessor::PluginProcessor()
     pEmplacement = apvts.getRawParameterValue ("emplacement");
     pCommunes = apvts.getRawParameterValue ("communes");
     pChiffrage = apvts.getRawParameterValue ("chiffrage");
+    pPort = apvts.getRawParameterValue ("port_virtuel");
     partage().instances.fetch_add (1);
     compositeur = std::make_unique<compost_plugin::Chef> (
         compost_plugin::baseEmbarquee(),
@@ -212,6 +213,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                 .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
                 .withValueFromStringFunction ([] (const juce::String& t)
                                               { return juce::jlimit (0.0f, 1.0f, t.retainCharacters ("0123456789").getFloatValue() / 100.0f); })));
+
+    // 0.0.13 (etape J, reponse 7c de Fx) : l'option port MIDI virtuel, coupee par defaut, propre a l'instance (pas
+    // rangee dans les emplacements). Le nom du port est dans l'etat ("port_nom").
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "port_virtuel", 1 }, "Port MIDI virtuel", false));
 
     return layout;
 }
@@ -980,6 +986,7 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     vuLecture = false;
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
+    portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime());
 }
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -1152,6 +1159,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     rendreTemoin (buffer);
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
+    portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime()); // copie sans verrou ; l'envoi est sur un autre fil
 }
 
 //==============================================================================
@@ -1333,6 +1341,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
+    state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
         state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
@@ -1413,6 +1422,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
+    // Absent avant 0.0.13 : aucun port (l'option reste coupee par son parametre, absent aussi).
+    portVirtuel.choisir (state.getProperty ("port_nom", {}).toString().substring (0, 200));
     editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
     editorHeight = juce::jlimit (640, 1200, static_cast<int> (state.getProperty ("hauteur", 720)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur

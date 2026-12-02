@@ -1356,6 +1356,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "Une note commune à deux accords voisins. Tenues : elle continue sans être rejouée. Rejouées : elle repart à "
           "chaque accord (piano, guitare). Vaut pour cette piste et ses clips. Défaut : Tenues.");
 
+    // Port MIDI virtuel (etape J) : propre a l'instance, jamais grise.
+    port.setTooltip (utf8 ("Envoie aussi la sortie de cette instance sur un port MIDI du système (sous Windows : un "
+                           "bouclage de Windows MIDI Services, à créer avant). Dans Live, chaque piste de son écoute ce port "
+                           "sur son canal : basse canal 1, accords canal 2 (Sortie sur Les quatre voix). Essai : le retard "
+                           "n'est pas compensé et l'export hors temps réel ne passe pas par le port. Défaut : Coupé."));
+    port.onChange = [this]
+    {
+        const int id = port.getSelectedId();
+        if (id <= 0 || id == idSansPort)
+            return;
+        if (id >= 2 && id - 2 < portsVus.size())
+            processor.portVirtuel.choisir (portsVus[id - 2]);
+        if (auto* param = processor.apvts.getParameter ("port_virtuel"))
+        {
+            const float v = id >= 2 ? 1.0f : 0.0f;
+            if (std::abs (param->getValue() - v) > 0.5f)
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (v);
+                param->endChangeGesture();
+            }
+        }
+    };
+    port.avantOuverture = [this] { releverPorts (true); };
+    addAndMakeVisible (port);
+    libelles.push_back ({ utf8 ("Port MIDI"), &port, {} });
+    releverPorts (true);
+
     const auto preparerClip = [this] (BoutonClip& bouton, int roleDuClip, const char* texte, const char* aide)
     {
         bouton.setButtonText (utf8 (texte));
@@ -1512,11 +1540,61 @@ juce::String PluginEditor::etat() const
             texte << utf8 (" - composition impossible : ") << utf8 (erreur);
     }
 
+    switch (processor.portVirtuel.etat())
+    {
+        case PortVirtuel::Etat::ouvert: texte << utf8 (" - port MIDI ouvert"); break;
+        case PortVirtuel::Etat::absent: texte << utf8 (" - port MIDI ABSENT ou pris par un autre logiciel"); break;
+        case PortVirtuel::Etat::sansPort: texte << utf8 (" - port MIDI : aucun choisi"); break;
+        case PortVirtuel::Etat::coupe: break;
+    }
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";
     else
         texte << utf8 (" - à l'arrêt : lance la lecture du DAW");
     return texte;
+}
+
+void PluginEditor::releverPorts (bool relire)
+{
+    // Le menu montre le port choisi, meme absent du systeme. "relire" refait la liste des ports du systeme (a la
+    // construction et a l'ouverture du menu) ; sinon, seul un nom choisi ailleurs (etat, preset) s'ajoute.
+    const auto choisi = processor.portVirtuel.nomChoisi();
+    const bool manque = choisi.isNotEmpty() && ! portsVus.contains (choisi);
+    if (relire || manque || port.getNumItems() == 0)
+    {
+        const auto presents = relire ? PortVirtuel::portsDisponibles() : portsPresents;
+        auto ports = presents;
+        if (choisi.isNotEmpty() && ! ports.contains (choisi))
+            ports.add (choisi);
+        if (ports != portsVus || presents != portsPresents || port.getNumItems() == 0)
+        {
+            portsVus = ports;
+            portsPresents = presents;
+            port.clear (juce::dontSendNotification);
+            port.addItem (utf8 ("Coupé"), 1);
+            for (int k = 0; k < portsVus.size(); ++k)
+                port.addItem (presents.contains (portsVus[k]) ? portsVus[k] : portsVus[k] + utf8 (" (absent)"), k + 2);
+        }
+    }
+    // Allume sans port (automation, ou nom vide) : un article a part, pour que "Coupe" reste un vrai choix.
+    const bool actif = processor.apvts.getRawParameterValue ("port_virtuel")->load() > 0.5f;
+    const int index = portsVus.indexOf (choisi);
+    if (actif && index < 0)
+    {
+        if (port.indexOfItemId (idSansPort) < 0)
+            port.addItem (utf8 ("Allumé, aucun port choisi"), idSansPort);
+        port.setSelectedId (idSansPort, juce::dontSendNotification);
+        return;
+    }
+    if (port.indexOfItemId (idSansPort) >= 0)
+    {
+        // l'article a part disparait : on refait le menu
+        port.clear (juce::dontSendNotification);
+        port.addItem (utf8 ("Coupé"), 1);
+        for (int k = 0; k < portsVus.size(); ++k)
+            port.addItem (portsPresents.contains (portsVus[k]) ? portsVus[k] : portsVus[k] + utf8 (" (absent)"), k + 2);
+    }
+    port.setSelectedId (actif ? index + 2 : 1, juce::dontSendNotification);
 }
 
 void PluginEditor::timerCallback()
@@ -1528,6 +1606,7 @@ void PluginEditor::timerCallback()
     if ((valeur (processor, "mode") == 0) != dernierChef)
         griser();
     releverStyles();
+    releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
 
     // Selecteur ouvert : si la gamme, les sons, la longueur du cycle, la tonique ou l'emplacement changent (geste,
     // automation, preset), ce qu'il propose ne vaut plus : on le rouvre sur la meme case si elle est encore dans le
@@ -1687,7 +1766,7 @@ void PluginEditor::resized()
     // le reste (jamais moins de 200 pixels). Rien ne se recouvre.
     const bool choix = selecteur.isVisible();
     for (juce::Component* x : std::initializer_list<juce::Component*> { &accords, &sons, &duree, &motif, &texture, &sortie, &temoin,
-                                                                         &communes, &clipBasse, &clipAccords })
+                                                                         &communes, &port, &clipBasse, &clipAccords })
         x->setVisible (! choix);
     if (choix)
     {
@@ -1720,7 +1799,12 @@ void PluginEditor::resized()
     clips.removeFromLeft (m::gap);
     clipAccords.setBounds (clips.removeFromLeft (168));
     rangee.removeFromLeft (clipAccords.getRight() - rangee.getX() + 2 * m::gap);
-    colonne (rangee, juce::jmin (rangee.getWidth(), 260), &communes);
+    colonne (rangee, juce::jmin (rangee.getWidth(), 220), &communes);
+    if (rangee.getWidth() > m::gap + 120)
+    {
+        rangee.removeFromLeft (m::gap);
+        colonne (rangee, juce::jmin (rangee.getWidth(), 260), &port);
+    }
 
     area.removeFromBottom (m::gap);
     placerListe (area);

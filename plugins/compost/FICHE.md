@@ -110,6 +110,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
 | chiffrage | Chiffrage | Classique, Moderne | Classique | Affichage seulement. Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporte a la gamme majeure de la tonique (bVII, IM7, Vsus4). Propre a l'instance |
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Propre a l'instance |
+| port_virtuel | Port MIDI (menu "Coupe" ou un port du systeme) | Coupe, Allume | Coupe | Envoie aussi la sortie de l'instance (basse canal 1, accords canal 2) sur un port MIDI du systeme, choisi par son nom (garde dans l'etat, `port_nom`) ; sous Windows, un bouclage de Windows MIDI Services cree avant. Dans Live, chaque piste de son ecoute ce port sur son canal. Envoi sur un fil a part (jamais le fil audio), retard non compense, pas d'export hors temps reel. Propre a l'instance, pas range dans les emplacements. Essai, en attente de l'essai dans Live (0.0.13) |
 
 Hors facade : deux zones a tirer vers une piste du DAW, "Glisser la basse" et "Glisser les accords", qui deposent le
 cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction `compost::rythmer`, nomme d'apres le role, la
@@ -158,8 +159,8 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   Leland (SIL OFL 1.1, `notation/`), embarquee telle quelle.
 - Au-dessus du cycle : l'aide du clic a gauche, le reglage Chiffrage a droite (la ou se voit son effet, visible aussi
   quand le selecteur est ouvert).
-- Cadre "Cycle et sortie" : Accords, Sons, Duree, Motif, Texture, Sortie, Temoin ; dessous les deux zones a glisser et
-  Notes communes.
+- Cadre "Cycle et sortie" : Accords, Sons, Duree, Motif, Texture, Sortie, Temoin ; dessous les deux zones a glisser,
+  Notes communes et Port MIDI (0.0.13 ; le pied dit si le port est ouvert, absent ou pas choisi).
 - Ecoute au clic : un clic sur une tete de note de la portee fait entendre cette note seule (sur le canal de sa voix,
   meme si l'instance joue l'autre role) ; un clic ailleurs dans une case du cycle (chef comme pupitre) fait entendre
   son accord tel qu'il est ecrit ;
@@ -321,6 +322,11 @@ Set, repli par memoire partagee entre processus.
   d'un modele de deux accords ; filtre d'affichage seulement, comme celui des styles ; en boucle, la reprise compte
   (V I IV en boucle est un cycle de quintes) ; l'andalouse n'est cherchee que sur la tonique mineure (pas en majeur
   relatif, vi V IV III) ; menus deroulants sans double-clic, le defaut ecrit dans l'info-bulle (comme les autres menus).
+- Pistes (0.0.13, etape J ; cadrage du catalogue, section 6 ; reponse 7c de Fx, "essayer d'abord le port virtuel") :
+  l'option port MIDI virtuel est la, coupee par defaut. SUPPOSE (0.0.13) : l'option est ecrite avant l'essai dans Live,
+  parce que l'essai en a besoin (Live ne garde pas les canaux en routage interne ni vers un port) ; elle mire ce que
+  sort l'instance (Sortie "Les quatre voix" pour les deux roles) ; evenements dates a l'horloge du bloc, envoyes a la
+  milliseconde. L'essai dans Live et le Set modele en groupes (option C) restent a faire avec Fx (`NOTES.md`).
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
 - SUPPOSE (etape 5) : emprunts sans probabilite (le moteur ne classe que les accords de la recette).
