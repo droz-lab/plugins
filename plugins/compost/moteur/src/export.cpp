@@ -225,6 +225,28 @@ bool armature (const Systeme& s, const Mode& m, Degre tonique, Armature& a)
     return true;
 }
 
+std::optional<Degre> toniqueSimple (const Systeme& s, const Mode& m, int classe)
+{
+    std::optional<Degre> mieux;
+    std::tuple<int, int, int> rangMieux {};
+    for (int nominal = 0; nominal < s.nominaux(); ++nominal)
+        for (int alteration = -2; alteration <= 2; ++alteration)
+        {
+            const Degre candidat { nominal, alteration };
+            Armature a;
+            if (s.classeNote (candidat) != s.classe (classe) || ! armature (s, m, candidat, a))
+                continue;
+            // Moins de quintes, puis moins d'alterations sur la tonique, puis les bemols.
+            const std::tuple<int, int, int> rang { std::abs (a.quintes), std::abs (alteration), a.quintes > 0 ? 1 : 0 };
+            if (! mieux || rang < rangMieux)
+            {
+                mieux = candidat;
+                rangMieux = rang;
+            }
+        }
+    return mieux;
+}
+
 std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
 {
     if (! c || c.accords.empty())

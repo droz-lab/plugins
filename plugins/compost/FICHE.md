@@ -83,5 +83,5 @@ l'ecriture de clips dans le Set, le repli par memoire partagee entre processus, 
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.
 - SUPPOSE : les identifiants `mode`, `role`, `tonique`, `sortie` et `temoin` resteront dans le vrai Compost.
-- Le nom Compost n'est pas tranche (Compost, Conductor ou autre). `code` et `cible` sont figes a cette sortie :
-  si le nom change, seul le nom affiche changera.
+- Nom de travail Compost, choisi par Fx le 2026-12-01 (`DECISIONS.md`). `code` et `cible` sont figes : si le nom
+  change, seul le nom affiche changera.

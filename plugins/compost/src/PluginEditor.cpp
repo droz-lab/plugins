@@ -18,16 +18,16 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const bool tous = juce::roundToInt (processor.apvts.getRawParameterValue ("sortie")->load()) == 1;
 
     const auto pasCourant = static_cast<std::int64_t> (std::floor (ppq * 4.0));
-    const std::int64_t debutMesure = lecture && pasCourant >= 0 ? pasCourant - pasCourant % compost::pasParMesure : 0;
-    const int colonneCourante = lecture && pasCourant >= 0 ? static_cast<int> (pasCourant % compost::pasParMesure) : -1;
+    const std::int64_t debutMesure = lecture && pasCourant >= 0 ? pasCourant - pasCourant % compost_essai::pasParMesure : 0;
+    const int colonneCourante = lecture && pasCourant >= 0 ? static_cast<int> (pasCourant % compost_essai::pasParMesure) : -1;
 
     auto zone = area.reduced (static_cast<float> (m::gap));
     const auto noms = PluginProcessor::nomsDesRoles();
     const float largeurNoms = 72.0f;
-    const float hauteurLigne = zone.getHeight() / static_cast<float> (compost::nbRoles);
-    const float largeurPas = (zone.getWidth() - largeurNoms) / static_cast<float> (compost::pasParMesure);
+    const float hauteurLigne = zone.getHeight() / static_cast<float> (compost_essai::nbRoles);
+    const float largeurPas = (zone.getWidth() - largeurNoms) / static_cast<float> (compost_essai::pasParMesure);
 
-    for (int r = 0; r < compost::nbRoles; ++r)
+    for (int r = 0; r < compost_essai::nbRoles; ++r)
     {
         const bool actif = tous || r == roleCourant;
         auto ligne = zone.withY (zone.getY() + hauteurLigne * static_cast<float> (r)).withHeight (hauteurLigne);
@@ -36,11 +36,11 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.setFont (droz::ui::caps (9.0f));
         g.drawText (droz::ui::upper (noms[r]), ligne.removeFromLeft (largeurNoms), juce::Justification::centredLeft);
 
-        for (int p = 0; p < compost::pasParMesure; ++p)
+        for (int p = 0; p < compost_essai::pasParMesure; ++p)
         {
             const auto caseDuPas = juce::Rectangle<float> (ligne.getX() + largeurPas * static_cast<float> (p), ligne.getY(),
                                                            largeurPas, hauteurLigne).reduced (2.0f, 4.0f);
-            const bool joue = compost::motif (r, debutMesure + p, tonique).n > 0;
+            const bool joue = compost_essai::motif (r, debutMesure + p, tonique).n > 0;
             if (joue && actif && p == colonneCourante)
                 g.setColour (c::accent);
             else if (joue)

@@ -291,20 +291,12 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         Armature arm;
         if (ton && mode != nullptr && armature (*systeme, *mode, *ton, arm) && std::abs (arm.quintes) > 7)
         {
+            // L'ecriture qui garde l'armature la plus simple (regle tonique-ecriture).
             std::string proposition;
-            int mieux = 99;
-            for (int nominal = 0; nominal < systeme->nominaux(); ++nominal)
-                for (int alteration = -2; alteration <= 2; ++alteration)
-                {
-                    const Degre autre { nominal, alteration };
-                    Armature a;
-                    if (systeme->classeNote (autre) == systeme->classeNote (*ton) && armature (*systeme, *mode, autre, a)
-                        && std::abs (a.quintes) <= 7 && std::abs (a.quintes) < mieux)
-                    {
-                        mieux = std::abs (a.quintes);
-                        proposition = systeme->nomNote (autre);
-                    }
-                }
+            Armature a;
+            if (const auto autre = toniqueSimple (*systeme, *mode, systeme->classeNote (*ton));
+                autre && armature (*systeme, *mode, *autre, a) && std::abs (a.quintes) <= 7)
+                proposition = systeme->nomNote (*autre);
             l.signaler ("tonique", "\"" + rec.tonique + "\" " + mode->id + " demande une armature de " + std::to_string (std::abs (arm.quintes))
                                        + (arm.quintes > 0 ? " dieses" : " bemols") + ", au-dela des sept d'une partition lisible"
                                        + (proposition.empty() ? std::string() : " : ecrire \"" + proposition + "\""));

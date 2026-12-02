@@ -80,6 +80,17 @@
       "test": "export_musicxml"
     },
     {
+      "id": "tonique-ecriture",
+      "titre": "Ecriture de la tonique quand on ne la donne que par sa hauteur (reglage Tonique du plugin, de do a si) : le nom qui garde l'armature la plus simple dans le mode choisi (sib majeur plutot que la# majeur, sol# mineur plutot que lab mineur, mib dorien plutot que re# dorien). A egalite de dieses et de bemols : le nom le moins altere, puis les bemols (solb majeur, mib mineur)",
+      "niveau": "I",
+      "source": {
+        "ref": "proposition de conception (Claude), demandee par Fx au cadrage du palier 2 (paliers/PALIER-2.md, ordre de travail, etape 1). L'armature la plus simple est l'usage des partitions ; le choix des bemols a egalite (six dieses ou six bemols) est une supposition a valider par Fx",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "tonique"
+    },
+    {
       "id": "export-portees",
       "titre": "Repartition des voix sur les deux portees : la moitie grave des voix (arrondie vers le bas) en cle de fa, le reste en cle de sol. Une voix reste sur sa portee d'un bout a l'autre",
       "niveau": "I",

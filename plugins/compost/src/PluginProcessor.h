@@ -66,6 +66,10 @@ public:
     std::atomic<int> vuTonique { 9 };
     std::atomic<bool> vuChefPresent { false };
 
+    // Base de connaissances embarquee (src/Savoir.h), lue a la construction, sur le fil de message : la premiere
+    // instance du processus l'analyse (environ 50 ms), les suivantes la retrouvent. Le chef s'en servira a l'etape 2.
+    const bool baseValide;
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
@@ -86,7 +90,7 @@ private:
 
     void declarerChef (bool chef) noexcept;
     void toutCouper (int echantillon) noexcept;
-    Active* jouer (int canal, const compost::Note& note, double debutPpq, int echantillon) noexcept;
+    Active* jouer (int canal, const compost_essai::Note& note, double debutPpq, int echantillon) noexcept;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
     void voixOn (int canal, int hauteur, int velocite) noexcept;
     void voixOff (int canal, int hauteur) noexcept;

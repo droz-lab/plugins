@@ -27,6 +27,8 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
 - 2026-12-01, conv. Claude pilote l'evolution du projet (ordre des etapes, chaine de taches planifiees, PR, fusion
   quand le Verdict est vert, fiche Regis), et previent Fx quand une machine doit etre allumee.
 - 2026-12-01, conv. Les questions a trancher se posent a choix, dans les conversations du projet.
+- 2026-12-01, plan. Machines : les memes outils iront sur Backup et X13 (pas seulement M2) ; Claude dit quand il faut
+  allumer une autre machine. (Ajoute le 2026-12-02 a l'etape 1 du palier 2, relu dans les annotations du plan.)
 - 2026-12-01, conv. Fx est pour l'instant le seul contributeur actif du depot : pas besoin d'attendre la relecture de
   YoY ou Zomban, y compris pour une PR `commun:`. Claude fusionne des que le Verdict est vert (la relecture par un
   second agent reste de mise). Les 8 reglages en facade sont dans main (PR 56).

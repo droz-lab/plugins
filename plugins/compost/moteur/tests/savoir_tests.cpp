@@ -3,7 +3,10 @@
 
 #include "compost/savoir.h"
 
+#include <algorithm>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 namespace
@@ -77,6 +80,101 @@ void baseInvalide (const std::filesystem::path& dossier)
     verifier (base.erreurs.size() == 13, "treize erreurs, pas une de plus (" + std::to_string (base.erreurs.size()) + ")");
 }
 
+// Tous les fichiers d'un dossier, lus en memoire, nommes comme dans la base ("regles/a.json").
+struct EnMemoire
+{
+    std::vector<std::string> noms, contenus;
+
+    explicit EnMemoire (const std::filesystem::path& dossier)
+    {
+        std::vector<std::filesystem::path> chemins;
+        for (const auto& e : std::filesystem::recursive_directory_iterator (dossier))
+            if (e.is_regular_file())
+                chemins.push_back (e.path());
+        std::sort (chemins.begin(), chemins.end());
+        for (const auto& c : chemins)
+        {
+            std::ifstream f (c, std::ios::binary);
+            std::ostringstream t;
+            t << f.rdbuf();
+            noms.push_back (std::filesystem::relative (c, dossier).generic_string());
+            contenus.push_back (t.str());
+        }
+    }
+
+    std::vector<compost::FichierBase> fichiers() const
+    {
+        std::vector<compost::FichierBase> v;
+        for (size_t i = 0; i < noms.size(); ++i)
+            v.push_back ({ noms[i], contenus[i] });
+        return v;
+    }
+};
+
+// Meme base sur disque et en memoire : memes erreurs dans le meme ordre, memes objets dans le meme ordre.
+bool memeBase (const compost::Base& a, const compost::Base& b)
+{
+    auto ids = [] (const auto& liste)
+    {
+        std::vector<std::string> v;
+        for (const auto& x : liste)
+            v.push_back (x.id);
+        return v;
+    };
+    bool pareil = a.erreurs == b.erreurs && ids (a.regles) == ids (b.regles) && ids (a.systemes) == ids (b.systemes)
+                  && ids (a.modes) == ids (b.modes) && ids (a.tables) == ids (b.tables) && ids (a.fonctions) == ids (b.fonctions)
+                  && ids (a.profils) == ids (b.profils) && ids (a.ecritures) == ids (b.ecritures);
+    for (size_t i = 0; pareil && i < a.regles.size(); ++i)
+        pareil = a.regles[i].titre == b.regles[i].titre && a.regles[i].fichier == b.regles[i].fichier
+                 && a.regles[i].test == b.regles[i].test && a.regles[i].niveau == b.regles[i].niveau;
+    for (size_t i = 0; pareil && i < a.modes.size(); ++i)
+        pareil = a.modes[i].degres == b.modes[i].degres && a.modes[i].alias == b.modes[i].alias;
+    for (size_t i = 0; pareil && i < a.tables.size(); ++i)
+        pareil = a.tables[i].comptages.size() == b.tables[i].comptages.size();
+    return pareil;
+}
+
+// Base lue en memoire (palier 2, etape 1 : la base embarquee dans le plugin).
+void baseEnMemoire (const std::filesystem::path& exemples, const std::filesystem::path& savoir)
+{
+    for (const auto& d : { exemples / "valide", exemples / "invalide", savoir })
+    {
+        const EnMemoire m (d);
+        verifier (memeBase (compost::chargerBase (d), compost::chargerBase (m.fichiers())),
+                  "memoire : meme base, memes erreurs, meme ordre que sur disque (" + d.filename().string() + ")");
+    }
+
+    const EnMemoire m (exemples / "valide");
+
+    // Un fichier nomme par le manifeste et absent : introuvable, comme sur disque.
+    auto sansUn = m.fichiers();
+    for (auto i = sansUn.begin(); i != sansUn.end(); ++i)
+        if (i->nom == "regles/exemples-a.json")
+        {
+            sansUn.erase (i);
+            break;
+        }
+    const auto b1 = compost::chargerBase (sansUn);
+    verifier (! b1.valide() && b1.regles.empty() && contient (b1, "regles/exemples-a.json", "introuvable"), "memoire : fichier absent signale");
+
+    // Sans manifeste : introuvable.
+    verifier (contient (compost::chargerBase (std::vector<compost::FichierBase> {}), "base.json", "introuvable"), "memoire : base vide refusee");
+
+    // Deux fichiers de meme nom ("./" ne compte pas) : erreur, rien n'est lu.
+    auto double_ = m.fichiers();
+    double_.push_back ({ "./regles/exemples-a.json", double_.front().contenu });
+    const auto b2 = compost::chargerBase (double_);
+    verifier (! b2.valide() && b2.regles.empty() && contient (b2, "exemples-a.json", "en double"), "memoire : fichier en double refuse");
+
+    // Un contenu fautif est refuse avec le meme message que sur disque.
+    auto casse = m.fichiers();
+    for (auto& f : casse)
+        if (f.nom == "base.json")
+            f.contenu = "{";
+    const auto b3 = compost::chargerBase (casse);
+    verifier (! b3.valide() && contient (b3, "base.json", "JSON illisible"), "memoire : JSON casse signale");
+}
+
 void baseReelle (const std::filesystem::path& dossier)
 {
     const auto base = compost::chargerBase (dossier);
@@ -98,4 +196,5 @@ void essaisSavoir (const std::filesystem::path& exemples, const std::filesystem:
     baseInvalide (exemples / "invalide");
     verifier (! compost::chargerBase (exemples / "nulle-part").valide(), "dossier absent : erreur, pas de plantage");
     baseReelle (savoir);
+    baseEnMemoire (exemples, savoir);
 }

@@ -215,6 +215,63 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
                   std::string ("armature ") + a.tonique + " " + a.mode + " : " + std::to_string (arm.quintes) + " " + arm.mode);
     }
 
+    // Ecriture de la tonique (regle tonique-ecriture) : l'armature la plus simple. Do = 0 ... si = 11.
+    {
+        const auto nom = [&] (const char* mode, int classe)
+        {
+            const Mode* m = base.mode (mode);
+            const auto t = m != nullptr ? toniqueSimple (s, *m, classe) : std::nullopt;
+            return t ? s.nomNote (*t) : std::string ("?");
+        };
+        const std::vector<std::string> majeur { "do", "reb", "re", "mib", "mi", "fa", "solb", "sol", "lab", "la", "sib", "si" };
+        const std::vector<std::string> mineur { "do", "do#", "re", "mib", "mi", "fa", "fa#", "sol", "sol#", "la", "sib", "si" };
+        for (int c = 0; c < 12; ++c)
+        {
+            verifier (nom ("ionien", c) == majeur[static_cast<size_t> (c)], "tonique ionien " + std::to_string (c) + " : " + nom ("ionien", c));
+            verifier (nom ("eolien", c) == mineur[static_cast<size_t> (c)], "tonique eolien " + std::to_string (c) + " : " + nom ("eolien", c));
+        }
+        verifier (nom ("dorien", 3) == "mib" && nom ("dorien", 1) == "do#" && nom ("lydien", 10) == "sib" && nom ("mixolydien", 6) == "fa#",
+                  "tonique : modes d'eglise lus dans leur armature modale");
+        verifier (nom ("mineur-harmonique", 8) == "sol#" && nom ("fx-mineur-plus", 10) == "sib", "tonique : mineurs hors rotation");
+        verifier (nom ("ionien", -2) == "sib" && nom ("ionien", 22) == "sib", "tonique : classe ramenee dans l'octave");
+        // A egalite de quintes, le nom sans alteration passe avant : si lydien (6 dieses), pas dob lydien (6 bemols) ;
+        // fa locrien (6 bemols), pas mi# locrien (6 dieses).
+        verifier (nom ("lydien", 11) == "si" && nom ("locrien", 5) == "fa", "tonique : a egalite, le nom le moins altere");
+
+        // Propriete, pour chaque mode de la base et chaque classe : un nom de cette classe, armature d'au plus six
+        // quintes, et aucune autre ecriture de la classe n'en a moins.
+        bool tout = true;
+        std::string premier;
+        for (const auto& m : base.modes)
+            if (m.systeme == "12-tet")
+                for (int c = 0; c < 12; ++c)
+                {
+                    const auto t = toniqueSimple (s, m, c);
+                    Armature a;
+                    bool ok = t && s.classeNote (*t) == c && armature (s, m, *t, a) && std::abs (a.quintes) <= 6;
+                    for (int n = 0; ok && n < 7; ++n)
+                        for (int alt = -2; alt <= 2; ++alt)
+                        {
+                            Armature b;
+                            const Degre d { n, alt };
+                            if (s.classeNote (d) == c && armature (s, m, d, b) && std::abs (b.quintes) < std::abs (a.quintes))
+                                ok = false;
+                        }
+                    if (! ok && premier.empty())
+                        premier = m.id + " " + std::to_string (c);
+                    tout = tout && ok;
+                }
+        verifier (tout, "tonique : armature minimale pour chaque mode et chaque classe" + (premier.empty() ? std::string() : " (" + premier + ")"));
+    }
+
+    // Enharmonique proposee par la recette (regles export-armature, tonique-ecriture).
+    for (const auto& [ton, attendu] : std::vector<std::pair<const char*, const char*>> { { "sol#", "lab" }, { "mi##", "solb" }, { "fab", "mi" } })
+    {
+        const auto r = lireRecette (base, std::string (R"({ "recette": 1, "tonique": ")") + ton
+                                              + R"(", "mode": "ionien", "style": "rock-pop-folk", "tempo": 100, "graine": 3, "sections": [{ "mesures": 4 }] })");
+        verifier (! r && contient (r.erreur, std::string ("ecrire \"") + attendu + "\""), std::string ("enharmonique de ") + ton + " : " + r.erreur);
+    }
+
     // Orthographe (regle export-orthographe) : en lab majeur, V7 = mib sol sib reb, jamais re# ni la#.
     {
         const auto r = lireRecette (base, R"({ "recette": 1, "tonique": "lab", "mode": "ionien", "style": "classique-savante",
