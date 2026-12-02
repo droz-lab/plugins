@@ -965,9 +965,9 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
 Cadrage du catalogue, section 6 et etape 6 ; reponse 7c de Fx ("essayer d'abord le port virtuel") ; retour d'ecoute 1
 (deux pistes par role).
 
-- Essai sur la machine Windows de Fx : PAS FAIT, a faire avec Fx. Le 2026-12-02 vers 21 h 40 UTC, la seule machine
-  joignable par la prise de controle (Desktop Commander) etait le VPS Linux ; aucun outil de cette session ne
-  pilotait le PC Windows ni Live (pas de computer-use, pas de Claude in Chrome). Fx a ete prevenu par notification.
+- Essai sur la machine Windows de Fx : fait le 2026-12-03 (voir "Essai du 2026-12-03" plus bas). Le port n'a pas ete
+  essaye : aucun bouclage sur le M2, et Fx ne veut pas dependre d'un port externe. Essaye a la place : rack natif
+  (impossible) et device Max for Live qui heberge Compost (marche).
 - Ce qui est fait sans l'essai, parce que l'essai en a besoin : l'option "port MIDI virtuel" (reglage `port_virtuel`,
   nouveau, coupe par defaut ; le port choisi par son nom, `port_nom` dans l'etat). Live fusionne les canaux en routage
   interne et force un canal en sortie vers un port : seul Compost peut envoyer chaque role sur son canal a un port.
@@ -994,25 +994,30 @@ Cadrage du catalogue, section 6 et etape 6 ; reponse 7c de Fx ("essayer d'abord 
 
 ### Protocole de l'essai du port (Windows, Live 12), environ 20 minutes
 
-1. Installer Compost 0.0.13 depuis le Droz Software Center, rescanner les plug-ins dans Live.
+1. [x] Installer Compost 0.0.13 depuis le Droz Software Center, rescanner les plug-ins dans Live. (2026-12-03 : le
+   centre ne proposait la mise a jour qu'apres un redemarrage ; Live a relu le plugin seul au lancement.)
 2. Windows MIDI Services : ouvrir l'application des reglages MIDI de Windows et relever le nom des bouclages
    disponibles (une paire A et B est annoncee par defaut ; en creer une sinon). Noter le nom exact vu dans Live.
 3. Live > Preferences > Link, Tempo et MIDI : le bouclage en entree, "Piste" active ; en sortie, tout coupe (Compost
    envoie lui-meme, Live ne doit rien y renvoyer).
 4. Piste 1 : Compost, Mode Chef, Sortie "Les quatre voix", Temoin a 0. Cadre du bas, menu "Port MIDI" : choisir le
    bouclage. Le pied doit dire "port MIDI ouvert".
-   - [ ] Le bouclage est-il dans le menu ? Le pied dit-il "ouvert" ?
+   - [-] Le bouclage est-il dans le menu ? Le pied dit-il "ouvert" ?
 5. Piste 2 : un synthe, "MIDI From" = le bouclage, canal 1, Monitor In. Piste 3 : un autre synthe, canal 2.
-   - [ ] La piste 2 joue-t-elle la basse seule, la piste 3 les accords seuls ?
-   - [ ] Arret, boucle de 2 mesures, saut, changement de tempo : une note reste-t-elle pendue ?
-   - [ ] Couper le menu (Coupe) en pleine lecture : tout s'eteint-il ?
+   - [-] La piste 2 joue-t-elle la basse seule, la piste 3 les accords seuls ?
+   - [-] Arret, boucle de 2 mesures, saut, changement de tempo : une note reste-t-elle pendue ?
+   - [-] Couper le menu (Coupe) en pleine lecture : tout s'eteint-il ?
 6. Latence : sur la piste 2, enregistrer 4 mesures a 120 BPM ; dans le clip, lire l'ecart entre la premiere note et
    le debut de la mesure (zoom maximal, ou consolider et regarder la position). Refaire avec un tampon audio de 128 puis
    512 echantillons. Comparer a l'oreille avec la piste 1 (Temoin a 50 %).
-   - [ ] Ecart mesure (ms) a 128 et a 512 :
-   - [ ] Audible avec une batterie de Live ?
+   - [-] Ecart mesure (ms) a 128 et a 512 :
+   - [-] Audible avec une batterie de Live ?
 7. Enregistrer le Set, fermer Live, rouvrir : le port est-il repris (menu et pied) ?
 8. A noter ici, puis decider avec Fx : garder l'option (et la passer a la table role vers canal), ou la retirer.
+
+   [-] = pas fait le 2026-12-03 : aucun bouclage MIDI sur le M2 (Windows ne voit que AIO Midi et FLX4-4D, outil de
+   reglages de Windows MIDI Services absent), et Fx prefere une architecture sans port externe. A refaire seulement si
+   l'option port est gardee.
 
 ### Option C : un Set modele en groupes (marche a suivre, a faire avec Fx)
 
@@ -1028,3 +1033,37 @@ Live 12 en cinq minutes, puis garder comme modele :
 4. Fichier > Enregistrer le Set comme modele (Live 11 et plus ; sinon l'enregistrer dans la bibliotheque) sous
    "Compost deux roles".
    - [ ] Le modele s'ouvre-t-il avec une ligne par role (groupes replies), et les deux sons jouent-ils ?
+
+   - [x] Fait le 2026-12-03, mais avec le device Max for Live a la place de "MIDI From" (voir ci-dessous) : modele
+     "Compost deux roles" dans User Library/Templates, deux pistes (Accords, Basse), chacune [Compost dans Max] puis
+     Operator. Rouvert : une ligne par role, les deux jouent. Pas besoin de groupe : chaque role tient deja sur une piste.
+
+### Essai du 2026-12-03 (M2, Windows, Live 12.4.16 Suite, Compost 0.0.13)
+
+Question de Fx : un synthe peut ecouter plusieurs pistes, mais Compost ne peut pas envoyer sur plusieurs ; il ne veut
+pas dependre d'un port externe. Choix : pupitres + groupes, et si possible un rack natif ou un patch Max ; le port
+seulement si les deux sont impossibles.
+
+- Rack natif : impossible. Une chaine Live ne tient qu'un instrument : charger Operator apres Compost remplace Compost
+  (verifie). Compost est un instrument (seul moyen d'avoir sa sortie MIDI dans Live), donc pas de Compost puis synthe
+  dans une meme chaine. Deux chaines en parallele ne se passent pas le MIDI.
+- Patch Max : marche. Device MIDI Max for Live `m4l/` : `vst~ 2 2 Compost @prefer VST3`, sa sortie MIDI (4e sortie,
+  index 4) vers `midiout`. Le synthe se place apres le device, sur la meme piste. Resultats :
+  - Max for Live tourne dans le processus de Live (pas de Max.exe ; Compost.vst3 charge par Live) : les instances
+    hebergees partagent l'etat comme les autres. Le pied du second Compost disait "2 chefs", puis "Pupitre : suit le
+    chef" une fois passe en Pupitre.
+  - Tempo et transport de Live suivis (120 BPM affiches, Compost joue a la lecture, se tait a l'arret).
+  - Roles separes : 4 mesures enregistrees depuis chaque piste ("MIDI From" = la piste, Post FX). Piste Basse :
+    seulement La1 et Sol1 (45, 43), 4 notes. Piste Accords : seulement les accords (60 64 72, 59 67 74), 12 notes.
+  - Retard : premiere note a 0,0015 temps du debut de mesure a 120 BPM, soit 0,75 ms (tampon audio du moment, non
+    releve ; 128 et 512 pas mesures, le retard est deja sous la milliseconde). C'est le chemin interne de Live, pas un
+    port.
+  - Notes pendues : aucune a l'arret, en boucle de 2 mesures, au changement de tempo (120 vers 143) ni au saut dans la
+    boucle (niveau de piste a 0 apres l'arret).
+  - Etat : `vst~` range l'etat complet de Compost dans le Set (bloc "C74Snapshot", embed 1). Set enregistre, rouvert :
+    Mode Pupitre, Role Basse et la progression du chef sont revenus.
+  - Pas essaye : export audio (Ctrl+Maj+R) et gel de piste avec Compost dans Max ; Live sans Suite (Max for Live est
+    dans Suite seulement, ou en option sur Standard) ; Mac.
+  - Le device est un essai : la fenetre de Compost s'ouvre par le message "open", Mode et Role se reglent dans Compost.
+- Decision a prendre avec Fx (posee en fin de session) : device Max seul, groupes replies, ou les deux ; et retrait ou
+  non de l'option port (le code 0.0.13 est inchange).
