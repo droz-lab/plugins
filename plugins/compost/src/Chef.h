@@ -63,12 +63,45 @@ bool tableDe (const compost::Composition&, Table&, std::string& erreur);
 // Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);
 
+// Table du chef mise a disposition des pupitres du meme processus (palier 2, etape 3). Un seul chef y ecrit a la fois
+// (le meneur), depuis son fil hors temps reel ; les pupitres la lisent sur leur fil audio par un ScopedTryLock et
+// gardent leur copie si le verrou est pris. Le numero de la table diffusee monte a chaque ecriture, quel que soit le
+// chef qui ecrit : un pupitre voit donc aussi un changement de meneur.
+class Diffusion
+{
+public:
+    // Les auteurs sont designes par un identifiant unique dans le processus (jamais 0, jamais reutilise), pas par une
+    // adresse : une instance neuve peut reprendre l'adresse d'une disparue.
+    static std::uint64_t nouvelIdentifiant() noexcept;
+
+    // Fil du chef : publie "t" au nom de "auteur". Verrou bloquant bref.
+    void publier (const Table& t, std::uint64_t auteur);
+    // Fil audio d'un pupitre : copie la table diffusee si elle vient de "auteur" et a change. Vrai si "dest" a change.
+    // La table d'un autre auteur (l'ancien meneur, avant que le nouveau ait publie) n'est pas prise.
+    bool lire (Table& dest, std::uint64_t auteur) noexcept;
+    // Fil de l'interface ou des tests : la table diffusee, vide si elle n'est pas de "auteur".
+    Table derniere (std::uint64_t auteur) const;
+    bool aJour (std::uint64_t auteur, std::uint32_t numeroDuChef) const noexcept
+    {
+        return auteurCourant.load() == auteur && numeroSource.load() == numeroDuChef;
+    }
+
+private:
+    juce::SpinLock verrou;
+    Table table;
+    std::uint32_t compteur = 0;
+    std::atomic<std::uint64_t> auteurCourant { 0 };
+    std::atomic<std::uint32_t> numeroSource { 0 }; // numero de la table chez son chef
+};
+
 class Chef final : private juce::Thread
 {
 public:
     // "reglages" est appele depuis le fil du chef : il lit les parametres (atomiques) et rend faux si l'instance n'est
-    // pas chef (rien a composer).
-    Chef (const compost::Base&, std::function<bool (Reglages&)> reglages);
+    // pas chef (rien a composer). "meneur" dit si ce chef est celui que suivent les pupitres : sa table est alors
+    // recopiee dans "diffusion" au nom de "auteur" (facultatif : sans diffusion, rien n'est partage).
+    Chef (const compost::Base&, std::function<bool (Reglages&)> reglages, Diffusion* diffusion = nullptr,
+          std::function<bool()> meneur = {}, std::uint64_t auteur = 0);
     ~Chef() override;
 
     // Fil audio : copie la table publiee si elle est plus recente que "dest". Verrou pris : on garde l'ancienne.
@@ -83,8 +116,13 @@ public:
 private:
     void run() override;
 
+    void diffuser();
+
     const compost::Base& base;
     std::function<bool (Reglages&)> lireReglages;
+    Diffusion* diffusion;
+    std::function<bool()> estMeneur;
+    std::uint64_t auteur;
 
     juce::SpinLock verrouTable;
     Table publiee;

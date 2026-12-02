@@ -6,11 +6,12 @@
 
 #include <functional>
 
-/** Grille des quatre roles sur la mesure en cours, avec la tete de lecture et l'etat du partage. */
-class Grille final : public droz::ui::Visual
+/** Le cycle du chef : une case par accord, son chiffrage, les quatre voix en points (basse en bas), la case jouee en
+    orange. Premiere forme de la "carte" du plan ; l'interface complete vient a l'etape 5. */
+class Cycle final : public droz::ui::Visual
 {
 public:
-    explicit Grille (PluginProcessor& p) : processor (p) {}
+    explicit Cycle (PluginProcessor& p) : processor (p) {}
     void draw (juce::Graphics& g, juce::Rectangle<float> area, double seconds) override;
 
 private:
@@ -60,7 +61,7 @@ private:
     bool ready = false; // vrai une fois la taille gardee restauree
 
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
-    Grille grille;
+    Cycle cycle;
     juce::ComboBox mode, role, tonique, sortie;
     droz::ui::Knob temoin { juce::String::fromUTF8 ("Témoin"),
                             juce::String::fromUTF8 ("Niveau du petit son interne, pour entendre sans synthé. Double-clic : valeur par défaut."),

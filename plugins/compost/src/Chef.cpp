@@ -161,10 +161,56 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
 }
 
 //==============================================================================
-Chef::Chef (const compost::Base& b, std::function<bool (Reglages&)> reglages)
-    : juce::Thread ("Compost chef"), base (b), lireReglages (std::move (reglages))
+std::uint64_t Diffusion::nouvelIdentifiant() noexcept
+{
+    static std::atomic<std::uint64_t> suivant { 0 };
+    return ++suivant;
+}
+
+void Diffusion::publier (const Table& t, std::uint64_t auteur)
+{
+    const juce::SpinLock::ScopedLockType v (verrou);
+    table = t;
+    table.numero = ++compteur;
+    if (table.numero == 0) // apres 4 milliards d'ecritures : 0 veut dire "aucune table" chez le lecteur
+        table.numero = ++compteur;
+    auteurCourant = auteur;
+    numeroSource = t.numero;
+}
+
+bool Diffusion::lire (Table& dest, std::uint64_t auteur) noexcept
+{
+    const juce::SpinLock::ScopedTryLockType v (verrou);
+    if (! v.isLocked() || auteur == 0 || auteurCourant.load() != auteur || table.numero == dest.numero)
+        return false;
+    dest = table;
+    return true;
+}
+
+Table Diffusion::derniere (std::uint64_t auteur) const
+{
+    const juce::SpinLock::ScopedLockType v (const_cast<juce::SpinLock&> (verrou));
+    return auteur != 0 && auteurCourant.load() == auteur ? table : Table {};
+}
+
+//==============================================================================
+Chef::Chef (const compost::Base& b, std::function<bool (Reglages&)> reglages, Diffusion* d, std::function<bool()> meneur,
+            std::uint64_t id)
+    : juce::Thread ("Compost chef"), base (b), lireReglages (std::move (reglages)), diffusion (d), estMeneur (std::move (meneur)),
+      auteur (id)
 {
     startThread (juce::Thread::Priority::low);
+}
+
+void Chef::diffuser()
+{
+    // Meneur et toujours chef (un meneur passe pupitre sans recevoir de bloc reste meneur : il ne diffuse plus).
+    Reglages r;
+    if (diffusion == nullptr || auteur == 0 || estMeneur == nullptr || ! estMeneur() || ! lireReglages (r))
+        return;
+    const auto t = derniere();
+    if (t.cases > 0 && ! diffusion->aJour (auteur, t.numero))
+        diffusion->publier (t, auteur);
 }
 
 Chef::~Chef()
@@ -253,8 +299,11 @@ void Chef::run()
             message = ok ? std::string() : err;
             traites = r;
             dejaTraite = true;
+            diffuser();
             continue; // relire tout de suite : la derniere demande gagne
         }
+        // Meneur nouveau (le premier chef est parti) ou table pas encore diffusee : les pupitres la recoivent ici.
+        diffuser();
         wait (20);
     }
 }
