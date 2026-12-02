@@ -1766,6 +1766,82 @@ void retours005()
                   juce::String (ajoutees) + " ajoutee(s), " + juce::String (b.tenues()) + " tenue(s)");
     }
 
+    // L'ecoute et la lecture sur les memes notes : clic sur la case suivante juste avant qu'elle arrive, puis clic a
+    // l'arret suivi de Play. Jamais deux note-on de suite pour une meme note, rien ne pend.
+    {
+        const auto incoherences = [] (const std::vector<Evenement>& ev)
+        {
+            int n = 0;
+            std::vector<std::pair<int, int>> ouvertes;
+            for (const auto& e : ev)
+            {
+                const auto cle = std::make_pair (e.canal, e.hauteur);
+                const auto it = std::find (ouvertes.begin(), ouvertes.end(), cle);
+                if (e.on)
+                {
+                    n += it != ouvertes.end() ? 1 : 0;
+                    ouvertes.push_back (cle);
+                }
+                else if (it != ouvertes.end())
+                    ouvertes.erase (it);
+            }
+            return n;
+        };
+        Banc b;
+        b.tete.bpm = 120.0; // une case = 2 s
+        b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (1.7);
+        const auto t = b.plugin->chef().derniere();
+        b.plugin->ecouter (t.hauteurs[1]);
+        b.secondes (3.0);
+        b.tete.lecture = false;
+        b.secondes (1.5);
+        const int i1 = incoherences (b.evenements), t1 = b.tenues();
+
+        Banc c;
+        c.tete.lecture = false;
+        c.regler ("sortie", 1.0f);
+        c.plugin->chef().attendre (20000);
+        c.plugin->ecouter (c.plugin->chef().derniere().hauteurs[0]);
+        c.secondes (0.3);
+        c.tete.lecture = true;
+        c.secondes (3.0);
+        c.tete.lecture = false;
+        c.secondes (1.5);
+        const int i2 = incoherences (c.evenements), t2 = c.tenues();
+        verifier (i1 == 0 && t1 == 0 && i2 == 0 && t2 == 0, "ecoute : meme note que la lecture, ni double note-on ni note pendue",
+                  juce::String (i1) + "/" + juce::String (t1) + " ; " + juce::String (i2) + "/" + juce::String (t2));
+    }
+
+    // Une demande faite pendant le contournement ne sonne pas a la reprise.
+    {
+        Banc b;
+        b.tete.lecture = false;
+        b.plugin->chef().attendre (20000);
+        const int accord[voixTable] { 45, 57, 60, 64 };
+        b.plugin->ecouter (accord);
+        juce::AudioBuffer<float> audio (2, b.tailleBloc);
+        juce::MidiBuffer m;
+        b.plugin->processBlockBypassed (audio, m);
+        b.secondes (0.5);
+        verifier (b.evenements.empty(), "ecoute : un clic pendant le contournement ne sonne pas plus tard");
+    }
+
+    // Doublure de la fondamentale, pas de la basse : V6 en do majeur, basse si, la sensible n'est pas doublee.
+    {
+        Reglages r;
+        r.tonique = 0;
+        r.gamme = rangDuMode ("ionien");
+        int h[voixTable] {};
+        const bool ok = dispositionEcoute (compost_plugin::baseEmbarquee(), r, "V6", h);
+        int si = 0;
+        for (int v : h)
+            si += v % 12 == 11 ? 1 : 0;
+        verifier (ok && h[0] % 12 == 11 && si == 1, "ecoute : V6, basse si, fondamentale doublee (pas la sensible)",
+                  juce::String (h[0]) + " " + juce::String (h[1]) + " " + juce::String (h[2]) + " " + juce::String (h[3]));
+    }
+
     // Contournement pendant une ecoute : tout s'arrete.
     {
         Banc b;

@@ -432,7 +432,8 @@ Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::Str
     choix.bouton->setToggleState (fixe, juce::dontSendNotification);
     choix.bouton->onClick = [this, chiffrage]
     {
-        processor.ecouterChiffrage (chiffrage); // on entend l'accord choisi (retours de Fx sur le 0.0.4)
+        if (chiffrage != actuel)
+            processor.ecouterChiffrage (chiffrage); // on entend l'accord choisi (pas celui qu'on libere)
         choisir (chiffrage);
     };
     addAndMakeVisible (*choix.bouton);

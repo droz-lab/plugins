@@ -314,8 +314,11 @@ bool dispositionEcoute (const compost::Base& base, const Reglages& r, const std:
     int n = 0;
     for (size_t k = 1; k < sons.size() && n < voixTable - 1; ++k)
         dessus[n++] = systeme->classeNote (sons[k]);
-    for (size_t k = 0; n < voixTable - 1; k = (k + 1) % sons.size())
-        dessus[n++] = systeme->classeNote (sons[k]);
+    // Doublure : la fondamentale (dans la liste de la basse vers le haut, elle est a l'indice taille - renversement).
+    const auto taille = static_cast<int> (sons.size());
+    const int fondamentale = ((taille - lu.valeur->renversement) % taille + taille) % taille;
+    while (n < voixTable - 1)
+        dessus[n++] = systeme->classeNote (sons[static_cast<size_t> (fondamentale)]);
     int plancher = 55;
     for (int v = 0; v < voixTable - 1; ++v)
     {

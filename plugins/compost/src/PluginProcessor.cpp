@@ -146,6 +146,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
 void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     frequence = sampleRate > 0.0 ? sampleRate : 48000.0;
+    oublierEcoute();
     temoin.reset (frequence, 20.0f);
     temoin.snap (pTemoin->load() * 0.01f);
 
@@ -464,6 +465,15 @@ void PluginProcessor::jouerCase (std::int64_t indice, int echantillon) noexcept
             sonne = sonne || (a.tenue && a.canal == cibles[i].canal && a.hauteur == cibles[i].hauteur);
         if (sonne)
             continue;
+        // Une ecoute fait deja sonner cette note : la lecture la reprend a son compte, sans second note-on (le note-off
+        // viendra de la lecture).
+        bool reprise = false;
+        for (auto& e : ecoute)
+            if (e.sonne && e.canal == cibles[i].canal && e.hauteur == cibles[i].hauteur)
+            {
+                e.sonne = false;
+                reprise = true;
+            }
         for (auto& a : actives)
         {
             if (a.tenue)
@@ -471,7 +481,8 @@ void PluginProcessor::jouerCase (std::int64_t indice, int echantillon) noexcept
             a.tenue = true;
             a.canal = cibles[i].canal;
             a.hauteur = cibles[i].hauteur;
-            sortieMidi.addEvent (juce::MidiMessage::noteOn (a.canal, a.hauteur, static_cast<juce::uint8> (cibles[i].velocite)), echantillon);
+            if (! reprise)
+                sortieMidi.addEvent (juce::MidiMessage::noteOn (a.canal, a.hauteur, static_cast<juce::uint8> (cibles[i].velocite)), echantillon);
             break; // table pleine (impossible : 4 notes au plus) : la note n'est pas jouee plutot que sans note-off
         }
     }
@@ -496,6 +507,14 @@ bool PluginProcessor::ecouterChiffrage (const juce::String& chiffrage)
         return false;
     ecouter (h);
     return true;
+}
+
+void PluginProcessor::oublierEcoute() noexcept
+{
+    // Une demande faite pendant le contournement (ou avant prepareToPlay) ne sonne pas plus tard.
+    const juce::SpinLock::ScopedTryLockType v (verrouEcoute);
+    if (v.isLocked())
+        ecouteVue = demandeEcoute.numero;
 }
 
 bool PluginProcessor::lectureFaitSonner (int canal, int hauteur) const noexcept
@@ -550,7 +569,9 @@ void PluginProcessor::jouerEcoute (int numSamples) noexcept
             sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (role == roleBasse ? velociteBasse
                                                                                                            : velociteAccords)), 0);
         }
-        resteEcoute = static_cast<std::int64_t> (dureeEcoute * frequence);
+        resteEcoute = static_cast<std::int64_t> (dureeEcoute * frequence) - numSamples; // ce bloc compte
+        if (resteEcoute <= 0)
+            couperEcoute (numSamples - 1);
         return;
     }
     if (resteEcoute > 0)
@@ -630,6 +651,7 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     sortieMidi.clear();
     toutCouper (0); // contournement : tout ce qui sonne s'arrete ; a la reprise, la lecture repart de la position
     couperEcoute (0);
+    oublierEcoute();
     for (auto& v : voix)
         v = {};
     enLecture = false;

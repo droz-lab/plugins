@@ -116,8 +116,10 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   un clic sur un accord du selecteur fait entendre cet accord (basse : sa note de basse, entre mi2 et re#3 ; dessus :
   ses autres sons serres au-dessus du sol3) avant de fixer la case. Une seconde, sur la sortie MIDI de la piste et dans
   le temoin, a l'arret comme en lecture ; memes voix que la lecture (le role, ou les quatre en sortie "les quatre
-  voix"), memes canaux et velocites. Une note que la lecture fait deja sonner n'est ni rejouee ni coupee ; un nouveau
-  clic arrete l'ecoute precedente ; le contournement coupe tout.
+  voix"), memes canaux et velocites. Une note que la lecture fait deja sonner n'est ni rejouee ni coupee, et une
+  note de l'ecoute que la lecture attaque continue sans second note-on (la lecture la reprend) ; un nouveau clic
+  arrete l'ecoute precedente ; le contournement coupe tout, et un clic fait pendant le contournement ne sonne pas
+  plus tard. Doublure : la fondamentale (jamais la basse d'un renversement).
 - Selecteur d'accords (clic sur une case du chef) : un panneau de la fenetre qui prend la place du cadre "Cycle et
   sortie", sous le cycle qui reste visible et se resserre (rien ne se recouvre) ; fermer rend le cadre. En haut, le
   numero de la case et son etat, la saisie, "Fixer" et "Fermer". Puis, chaque rangee avec son libelle a gauche, les

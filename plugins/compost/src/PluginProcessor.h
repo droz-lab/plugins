@@ -223,6 +223,7 @@ private:
     bool ecouteEnCours() const noexcept { return resteEcoute > 0; }
     void jouerEcoute (int numSamples) noexcept;
     void couperEcoute (int echantillon) noexcept;
+    void oublierEcoute() noexcept;
     bool lectureFaitSonner (int canal, int hauteur) const noexcept;
     Voix voix[maxVoix];
     juce::MidiBuffer sortieMidi; // reservee dans prepareToPlay, recopiee dans le tampon de l'hote

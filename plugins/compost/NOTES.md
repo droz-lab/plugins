@@ -757,3 +757,6 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   une ecoute.
 - Octave ecrite sur la portee (choix de Fx), a la francaise. Chiffrage deplace au-dessus du cycle. Selecteur : le
   message "le moteur classe..." n'apparait qu'apres 400 ms (il clignotait a chaque ouverture).
+- Relecture par un second agent : corrige le double note-on quand la lecture attaque une note que l'ecoute tient
+  (note pendue), le clic du contournement qui sonnait a la reprise, la doublure de la basse au lieu de la
+  fondamentale (V6 doublait la sensible), la duree (un bloc de trop), l'ecoute de l'accord qu'on libere. Tests ajoutes.
