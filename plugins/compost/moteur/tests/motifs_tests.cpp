@@ -215,8 +215,9 @@ void essaisMotifs (const std::filesystem::path&, const std::filesystem::path& sa
         const auto densite = [&] (const char* id) { const auto* m = base.motif (id); return m != nullptr ? attaquesParMesure (*m) : -1.0; };
         verifier (proche (densite ("motif-plaque"), 1.0) && proche (densite ("motif-croches"), 8.0) && proche (densite ("motif-folk"), 6.0)
                       && proche (densite ("motif-clave-son-3-2"), 5.0) && proche (densite ("motif-stride"), 4.0)
-                      && proche (densite ("motif-montuno"), 4.5) && proche (densite ("motif-cloche-12-8"), 7.0),
-                  "motifs : attaques par mesure (dates distinctes, toutes lignes, par mesure de la grille)");
+                      && proche (densite ("motif-montuno"), 4.5) && proche (densite ("motif-cloche-12-8"), 7.0)
+                      && proche (densite ("motif-bossa"), 8.0) && proche (densite ("motif-valse"), 4.0),
+                  "motifs : attaques par mesure de 4/4 (dates distinctes, toutes lignes)");
         verifier (base.motifs.size() >= 35, "motifs : au moins 35 motifs (etape E)");
     }
 

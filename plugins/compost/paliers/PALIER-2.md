@@ -321,8 +321,8 @@ lent, valse jazz, polka. Menu Motif par groupes d'usage (huit notices `groupe-mo
 - SUPPOSE (0.0.8) : les huit groupes et leur ordre (Tenus et pulses ; Pop, rock, folk ; Basse et accord alternes ;
   Contretemps reggae et ska ; Funk et danse ; Afro-latins et claves ; Jazz, swing et ternaires ; Arpeges et piano)
   sont une proposition de Claude, regle de niveau I signee Claude, a valider par Fx.
-- SUPPOSE (0.0.8) : densite = dates d'attaque distinctes par mesure, toutes lignes confondues, notes fantomes
-  comprises ; a egalite, l'ordre fige.
+- SUPPOSE (0.0.8) : densite = dates d'attaque distinctes, toutes lignes confondues, notes fantomes comprises,
+  ramenee a une mesure de 4/4 ; a egalite, l'ordre fige.
 - SUPPOSE (0.0.8) : les ternaires 12/8 (cloche, ternaire lent) sont ecrits en 4/4 sur 12 pas (triolets de croches),
   pour tomber juste dans un Set en 4/4 ; un vrai 12/8 a l'hote viendra avec la mesure de l'hote.
 - SUPPOSE (0.0.8) : grilles deduites (train beat en croches, stab house sur une mesure, montuno, tumbao avec accord

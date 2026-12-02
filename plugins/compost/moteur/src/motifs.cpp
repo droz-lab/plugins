@@ -79,7 +79,8 @@ double attaquesParMesure (const Motif& m)
     pas.erase (std::unique (pas.begin(), pas.end()), pas.end());
     if (m.dureeAccord)
         return static_cast<double> (pas.size());
-    return static_cast<double> (pas.size()) / std::max (1, m.mesures);
+    const double noires = std::max (1, m.mesures) * m.temps * 4.0 / std::max (1, m.unite);
+    return static_cast<double> (pas.size()) * 4.0 / noires;
 }
 
 bool plaque (const MotifCompile& c)

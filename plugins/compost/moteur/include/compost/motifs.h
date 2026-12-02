@@ -59,7 +59,8 @@ std::vector<NoteRythmee> rythmer (const MotifCompile&, const std::vector<std::ve
                                   bool tenir, std::uint32_t jouees = voixToutes);
 
 // Densite d'un motif, pour ranger le menu du plus simple au plus dense : nombre de dates d'attaque distinctes (toutes
-// lignes confondues) par mesure de sa grille. Un motif qui s'etale sur l'accord ("duree": "accord") compte 1.
+// lignes confondues), ramene a une mesure de 4/4 (un motif en 2/4 compte double, il se repete deux fois). Un motif qui
+// s'etale sur l'accord ("duree": "accord") compte ses attaques telles quelles (1 pour le plaque).
 double attaquesParMesure (const Motif&);
 
 // Vrai si le motif est le plaque : une seule frappe, toutes les voix, toute la duree de l'accord.

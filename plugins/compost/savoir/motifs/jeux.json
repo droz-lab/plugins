@@ -532,7 +532,7 @@
     },
     {
       "id": "motif-house",
-      "titre": "Stab house (piano de Chicago) : accords courts sur les temps, le quatrieme avance d'une double (grille deduite des etapes de construction)",
+      "titre": "Stab house (piano de Chicago) : accords courts sur 1 et 2, le troisieme tenu deux doubles, le quatrieme avance d'une double, un coup sur le et de 4 (grille deduite des etapes de construction)",
       "niveau": "C",
       "source": {
         "ref": "MusicRadar, How to create classic Chicago house spread piano chords",
@@ -608,7 +608,7 @@
     },
     {
       "id": "motif-montuno",
-      "titre": "Montuno sur clave 2-3 : cote 2 sur les temps, cote 3 sur les contretemps, deux mesures (squelette deduit, pas un montuno note)",
+      "titre": "Montuno sur clave 2-3 : cote 2 sur les temps avec un elan sur le et de 4, cote 3 sur les contretemps, deux mesures (squelette deduit, pas un montuno note)",
       "niveau": "C",
       "source": {
         "ref": "Wikipedia, Guajeo",

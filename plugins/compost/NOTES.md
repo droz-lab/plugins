@@ -822,5 +822,9 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   `compost::attaquesParMesure`. Plugin : `ordreDesMotifs` (groupes dans l'ordre de la base, densite croissante,
   filet "Autres" pour un motif sans groupe), menu Motif par `ParameterAttachment` comme la Gamme (id = rang + 1).
 - Ternaires 12/8 ecrits en 4/4 sur 12 pas : un motif en "12/8" dure 6 noires, il serait coupe dans un Set en 4/4.
-- Build local : 2 coeurs et 7 Go, `-j4` tient, `-j16` tue le compilateur.
+- Build local : 2 coeurs et 7 Go, `-j3` ou `-j4` tient, `-j16` tue le compilateur.
+- Relecture par un second agent : densite ramenee a une mesure de 4/4 (la bossa et la polka en 2/4 passaient pour
+  deux fois moins denses), titres du stab house et du montuno alignes sur leur grille, source des groupes "proposition
+  de Claude" et non "choix Fx", attache du menu declaree apres le menu. Note : les automations Live sur Motif d'un Set
+  0.0.7 se decalent (valeur de 0 a 1 sur une liste allongee) ; l'etat et les emplacements, eux, gardent le motif.
 

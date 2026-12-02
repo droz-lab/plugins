@@ -73,7 +73,7 @@ progressions par P decroissante, sans parcourir les autres. La boucle (le dernie
 traite comme aujourd'hui (`remonterBoucle`), en fixant le couple de depart (premier et deuxieme accord), puis en
 fusionnant les listes obtenues pour chaque couple.
 
-- K = 500 par defaut (SUPPOSE) : assez pour couvrir la plus grande partie de la masse de probabilite dans les cas
+- K = 500 (tranche par Fx le 2026-12-02, question 1) : assez pour couvrir la plus grande partie de la masse de probabilite dans les cas
   courants (a mesurer, etape 1), assez peu pour un calcul court.
 - La queue (rang au dela de K) n'est pas listee mais reste atteignable : "Nouvelle" pres du bout "Rare" tire dans
   la queue avec le tirage actuel, en excluant les K de tete (rejet), avec un nombre d'essais borne (64, SUPPOSE) ;

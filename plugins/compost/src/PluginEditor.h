@@ -224,7 +224,6 @@ private:
     // Gamme : menu par categories (ordreDesModes), l'identifiant d'un article = rang dans modesDuPlugin + 1. Attache a
     // la main : celle de JUCE suppose les articles dans l'ordre des valeurs du parametre.
     std::unique_ptr<juce::ParameterAttachment> attacheGamme;
-    std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider surprise { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
     juce::TextButton nouvelle;
@@ -235,6 +234,7 @@ private:
 
     // Cadre secondaire.
     juce::ComboBox accords, sons, duree, motif, texture, sortie, chiffrage, communes;
+    std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     BoutonClip clipBasse, clipAccords; // un fichier MIDI par role
 
