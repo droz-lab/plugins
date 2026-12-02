@@ -888,9 +888,32 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     menu (sons, "sons", "Sons", "Triades ou accords de quatre sons. Défaut : Triades.");
     menu (duree, "duree_accord", "Durée",
           "Durée d'un accord : 2 mesures, 1 mesure ou 1/2 mesure (le rythme harmonique). Défaut : 1 mesure.");
-    menu (motif, "motif", "Motif",
-          "Jeu d'accords : comment chaque accord est joué pendant sa durée (plaqué, blanches, croches, skank, gallop, "
-          "clave, arpège...). Un motif plus court que l'accord se répète, plus long il est coupé. Défaut : Plaqué.");
+    {
+        // Motif : par groupes d'usage de la base, sous un intitule chacun, du plus simple au plus dense dans un groupe.
+        const auto noms = PluginProcessor::nomsDesMotifs();
+        for (const auto& entree : compost_plugin::ordreDesMotifs (compost_plugin::baseEmbarquee()))
+        {
+            if (entree.rang < 0)
+                motif.addSectionHeading (utf8 (entree.intitule.c_str()));
+            else
+                motif.addItem (noms[entree.rang], entree.rang + 1);
+        }
+        motif.setTooltip (utf8 ("Jeu d'accords : comment chaque accord est joué pendant sa durée. Rangés par familles "
+                                "(tenus, pop rock folk, basse et accord, contretemps, funk, afro-latins, jazz, arpèges), "
+                                "du plus simple au plus dense dans chacune. Un motif plus court que l'accord se répète, "
+                                "plus long il est coupé. Défaut : Plaqué."));
+        addAndMakeVisible (motif);
+        attacheMotif = std::make_unique<juce::ParameterAttachment> (
+            *p.apvts.getParameter ("motif"),
+            [this] (float v) { motif.setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification); });
+        motif.onChange = [this]
+        {
+            if (const int id = motif.getSelectedId(); id > 0 && attacheMotif != nullptr)
+                attacheMotif->setValueAsCompleteGesture (static_cast<float> (id - 1));
+        };
+        attacheMotif->sendInitialUpdate();
+        libelles.push_back ({ utf8 ("Motif"), &motif, {} });
+    }
     menu (texture, "texture", "Texture",
           "Indépendantes : les voix évitent quintes et octaves parallèles, conduite classique. Fusion : elles peuvent bouger "
           "ensemble, pads et power chords. Défaut : Indépendantes.");

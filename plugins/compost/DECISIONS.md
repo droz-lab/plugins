@@ -179,3 +179,27 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
 - Le selecteur ne doit pas se fermer au clic d'un degre : une confirmation. Reponse a choix : un clic fait entendre et
   preselectionne, "Fixer" (ou Entree, ou double-clic) impose, le selecteur reste ouvert, "Fermer" ferme (fait en
   0.0.6).
+
+## Reponses au cadrage du catalogue (2026-12-02, conv. ; `paliers/CADRAGE-CATALOGUE.md`, section 9)
+
+1. Liste des progressions : les 500 plus communes, la queue atteignable par Nouvelle (choix a).
+2. Curseur "Commune -> Rare" : la masse cumulee, le milieu du curseur est le style tel qu'il est mesure (choix a).
+3. Styles : ChoCo d'abord (licences permissives), puis Chordonomicon en comptages agreges tant que Compost est gratuit
+   (choix a).
+4. Ordre des chantiers : motifs d'abord, puis catalogue, puis styles et familles (choix a).
+5. "Deux par mesure" : "pas clair mais dans l'idee cette fonction "deux par mesure" disparait pour laisser place aux
+   strummings". Conforme a ce qui est fait en 0.0.7 : `rythme` muet, un Set ancien converti en 1/2 mesure plaque (il
+   sonne pareil), les motifs prennent la place.
+6. Notes communes avec un motif rythme : tenues seulement quand le motif est plaque, rejouees avec un motif (choix a ;
+   regle `motif-notes-communes`, niveau I signe Fx).
+7. Pistes : essayer d'abord le port virtuel (choix c).
+8. Question reformulee par Claude : "quand tu gardes une progression, qu'est-ce qui est enregistre pour la retrouver a
+   l'identique ?" Reponse : "Ses accords". On enregistre les accords de la progression choisie ; la graine reste
+   automatisable et ne sert qu'a Nouvelle.
+
+## Motifs (etape E, 2026-12-02, conv.)
+
+- Apres l'ecoute du 0.0.7 : "J'aime bien ces motifs c'est tout a fait l'idee ! Je pense qu'on peut encore en trouver
+  d'autres, et trouver une maniere intelligente de les ordonner pour proposer les choix dans le plug." Fait en 0.0.8 :
+  13 motifs de plus, menu par groupes d'usage, du plus simple au plus dense dans chaque groupe.
+

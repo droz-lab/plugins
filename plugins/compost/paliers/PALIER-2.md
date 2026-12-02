@@ -294,11 +294,13 @@ Fait : bibliotheque de 26 motifs de jeu d'accords (`savoir/motifs/jeux.json`, no
 `motif-lecture`, `motif-notes-communes`, `motif-basse-tenue` ; `compost::compiler` et `compost::rythmer` dans le
 moteur (0.7.0) ; `harmonie.motif` dans la recette ; reglages `duree_accord` et `motif` (nouveaux identifiants),
 `rythme` muet et converti (etat version 4) ; lecture temps reel par frappes, clips par la meme fonction que la
-lecture. Fx n'a pas encore repondu aux questions du cadrage (`CADRAGE-CATALOGUE.md`, section 9) : les recommandations
-sont suivies.
+lecture. Les questions du cadrage (`CADRAGE-CATALOGUE.md`, section 9) sont tranchees par Fx le 2026-12-02
+(`../DECISIONS.md`) : les recommandations suivies en 0.0.7 sont confirmees.
 
-- SUPPOSE (0.0.7, question 5 a) : "Deux par mesure" devient 1/2 mesure + plaque (le Set sonne pareil).
-- SUPPOSE (0.0.7, question 6 a) : notes communes tenues seulement entre notes plaquees entieres ; rejouees avec un motif.
+- Tranche par Fx (question 5) : "Deux par mesure" disparait au profit des motifs ; il devient 1/2 mesure + plaque
+  (le Set sonne pareil).
+- Tranche par Fx (question 6, choix a) : notes communes tenues seulement entre notes plaquees entieres ; rejouees avec
+  un motif.
 - SUPPOSE (0.0.7) : la duree "2 mesures" vit dans le plugin seulement ; la recette garde `accords_par_mesure` (1 ou 2)
   et la partition MusicXML reste en accords plaques.
 - SUPPOSE (0.0.7) : un motif sans ligne de basse laisse la basse tenir l'accord (regle `motif-basse-tenue`).
@@ -307,6 +309,28 @@ sont suivies.
 - SUPPOSE (0.0.7) : tresillo et habanera tenus jusqu'a l'attaque suivante (grille du cadrage en notes courtes) ;
   forces (110, 85, 30) et gate par motif ; grilles "deduites" ; position du bubble. A valider a l'oreille.
 - SUPPOSE (0.0.7) : version 0.0.7 : 0.0.5 et 0.0.6 deja prises par les retours sur le 0.0.4 et le 0.0.5.
+
+## Etape E (2026-12-02) : motifs par familles, 0.0.8
+
+Fait : 13 motifs de plus (39 en tout), sources et notes dans `savoir/motifs/jeux.json` : folk (D DU UDU), boom-chicka,
+train beat, stab house, dembow, cumbia, tumbao, montuno sur clave 2-3, rumba flamenca, cloche standard 12/8, ternaire
+lent, valse jazz, polka. Menu Motif par groupes d'usage (huit notices `groupe-motif-...` dans
+`savoir/regles/motifs.json`, champ `groupe` de chaque motif), du plus simple au plus dense dans chaque groupe
+(`compost::attaquesParMesure`) ; `motifsDuPlugin` seulement allonge (rangs d'avant inchanges). Moteur 0.8.0.
+
+- SUPPOSE (0.0.8) : les huit groupes et leur ordre (Tenus et pulses ; Pop, rock, folk ; Basse et accord alternes ;
+  Contretemps reggae et ska ; Funk et danse ; Afro-latins et claves ; Jazz, swing et ternaires ; Arpeges et piano)
+  sont une proposition de Claude, regle de niveau I signee Claude, a valider par Fx.
+- SUPPOSE (0.0.8) : densite = dates d'attaque distinctes par mesure, toutes lignes confondues, notes fantomes
+  comprises ; a egalite, l'ordre fige.
+- SUPPOSE (0.0.8) : les ternaires 12/8 (cloche, ternaire lent) sont ecrits en 4/4 sur 12 pas (triolets de croches),
+  pour tomber juste dans un Set en 4/4 ; un vrai 12/8 a l'hote viendra avec la mesure de l'hote.
+- SUPPOSE (0.0.8) : grilles deduites (train beat en croches, stab house sur une mesure, montuno, tumbao avec accord
+  tenu, rumba flamenca, basse du ternaire, boom-chicka sur l'index 3, polka) : a valider a l'oreille. Ecartes faute
+  de grille ou parce qu'ils doublent l'existant : partido-alto, Bo Diddley (= clave son 3-2), second line (tresillo en
+  doubles), soca, highlife, anticipation pop (il faudrait connaitre l'accord suivant).
+- SUPPOSE (0.0.8) : les automations de l'hote sur `motif` (valeur de 0 a 1) se decalent avec la liste allongee, comme
+  pour les modes (NOTES.md) ; l'etat et les emplacements gardent le rang, rien ne change pour un Set enregistre.
 
 ## Retours sur le 0.0.4 (2026-12-02) : 0.0.5
 

@@ -447,7 +447,9 @@ regles/voix.json : champ "regles[2].niveau" : "X" : attendu P, C ou I
 Section `motifs` du manifeste, fichiers `{ "format": 1, "motifs": [...] }`. Un motif porte les champs d'une regle (id,
 titre, niveau, source, test) et : `mesure` ("2/4", "3/4", "4/4", "2/2", "6/8", "12/8"), `pas` (1 a 64, toutes
 mesures), `mesures` (1 a 4, defaut 1), `duree` ("accord" : la grille s'etale sur l'accord ; absent : elle dure ses
-mesures), `swing` (50 a 75, nombre de pas pair), `gate` (5 a 100), `voix` : un objet de lignes `A` (accord entier),
+mesures), `swing` (50 a 75, nombre de pas pair), `gate` (5 a 100), `groupe` (facultatif : identifiant d'une regle `groupe-motif-...` de la base ; le menu Motif
+du plugin montre les groupes dans l'ordre de la base, sous le titre de la notice jusqu'aux deux-points, et dans un
+groupe du plus simple au plus dense, `compost::attaquesParMesure`), `voix` : un objet de lignes `A` (accord entier),
 `B` (basse), `H` (voix du haut), `1` a `8` (index depuis la voix grave), chacune une grille d'autant de symboles que
 de pas (espaces permis) : `X` accent, `x` attaque, `g` note fantome, `-` tenue, `.` silence. Une grille ne commence pas
 par une tenue ; 64 attaques au plus. Lecture : regle `motif-lecture`.

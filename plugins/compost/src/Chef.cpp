@@ -1,10 +1,13 @@
 #include "Chef.h"
 #include "Savoir.h"
 
+#include "compost/motifs.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <vector>
 
 namespace compost_plugin
 {
@@ -55,9 +58,55 @@ const char* const motifsDuPlugin[] = {
     "motif-valse", "motif-skank-ska", "motif-skank-reggae", "motif-bubble", "motif-gallop", "motif-ghost", "motif-funk",
     "motif-clave-son-3-2", "motif-clave-son-2-3", "motif-clave-rumba-3-2", "motif-tresillo", "motif-habanera",
     "motif-pompe", "motif-charleston", "motif-bossa", "motif-stride", "motif-shuffle", "motif-arpege-montant",
-    "motif-arpege-descendant", "motif-alberti"
+    "motif-arpege-descendant", "motif-alberti",
+    // Etape E (0.0.8) : ajoutes en fin de liste, l'ordre d'affichage vient des groupes de la base (ordreDesMotifs).
+    "motif-folk", "motif-boom-chicka", "motif-train", "motif-house", "motif-dembow", "motif-cumbia", "motif-tumbao",
+    "motif-montuno", "motif-rumba-flamenca", "motif-cloche-12-8", "motif-ternaire", "motif-valse-jazz", "motif-polka"
 };
 const int nbMotifs = static_cast<int> (std::size (motifsDuPlugin));
+
+std::vector<EntreeMotifs> ordreDesMotifs (const compost::Base& base)
+{
+    // Les groupes dans l'ordre de la base (regles "groupe-motif-..."), l'intitule = le titre jusqu'aux deux-points ;
+    // dans un groupe, du plus simple au plus dense (attaques par mesure), puis dans l'ordre fige.
+    std::vector<EntreeMotifs> menu;
+    std::vector<bool> places (static_cast<size_t> (nbMotifs), false);
+    const auto ranger = [&] (const std::string& intitule, std::vector<int> rangs)
+    {
+        if (rangs.empty())
+            return;
+        std::stable_sort (rangs.begin(), rangs.end(), [&] (int a, int b)
+                          { return compost::attaquesParMesure (*base.motif (motifsDuPlugin[a]))
+                                   < compost::attaquesParMesure (*base.motif (motifsDuPlugin[b])); });
+        menu.push_back ({ intitule, -1 });
+        for (const int r : rangs)
+        {
+            menu.push_back ({ {}, r });
+            places[static_cast<size_t> (r)] = true;
+        }
+    };
+    for (const auto& regle : base.regles)
+    {
+        if (regle.id.rfind ("groupe-motif-", 0) != 0)
+            continue;
+        std::vector<int> rangs;
+        for (int r = 0; r < nbMotifs; ++r)
+            if (const auto* m = base.motif (motifsDuPlugin[r]); m != nullptr && m->groupe == regle.id)
+                rangs.push_back (r);
+        const auto deuxPoints = regle.titre.find (':');
+        auto intitule = regle.titre.substr (0, deuxPoints);
+        while (! intitule.empty() && intitule.back() == ' ')
+            intitule.pop_back();
+        ranger (intitule, std::move (rangs));
+    }
+    // Filet : un motif sans groupe (base abimee) reste proposable, sous "Autres".
+    std::vector<int> restes;
+    for (int r = 0; r < nbMotifs; ++r)
+        if (! places[static_cast<size_t> (r)] && base.motif (motifsDuPlugin[r]) != nullptr)
+            restes.push_back (r);
+    ranger ("Autres", std::move (restes));
+    return menu;
+}
 
 bool ecrireMotif (const compost::Base& base, int motif, Table& t, std::string& erreur)
 {

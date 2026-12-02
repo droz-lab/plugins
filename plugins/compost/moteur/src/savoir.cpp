@@ -1339,7 +1339,7 @@ void lireEcriture (const Vue& o, const std::string& ou, const Lecteur& l, Base& 
 void lireMotif (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
 {
     const auto erreursAvant = base.erreurs.size();
-    if (! lireRegle (o, ou, l, base.regles, { "mesure", "pas", "mesures", "duree", "swing", "gate", "voix" }))
+    if (! lireRegle (o, ou, l, base.regles, { "mesure", "pas", "mesures", "duree", "swing", "gate", "groupe", "voix" }))
         return;
     const std::string p = ou + ".";
     Motif m;
@@ -1368,6 +1368,15 @@ void lireMotif (const Vue& o, const std::string& ou, const Lecteur& l, Base& bas
         l.entier (o, p, "swing", 50, 75, m.swing);
     if (o.hasObjectMember ("gate"))
         l.entier (o, p, "gate", 5, 100, m.gate);
+    if (o.hasObjectMember ("groupe"))
+    {
+        // Un groupe est une notice de la base (regle "groupe-motif-...", lue avant les motifs) : son titre est
+        // l'intitule du menu, l'ordre des groupes est celui de la base.
+        m.groupe = l.texte (o, p, "groupe", true);
+        const auto* g = m.groupe.empty() ? nullptr : base.trouver (m.groupe);
+        if (! m.groupe.empty() && (g == nullptr || m.groupe.rfind ("groupe-motif-", 0) != 0))
+            l.erreur (p + "groupe", "\"" + m.groupe + "\" : attendu l'identifiant d'une regle \"groupe-motif-...\" de la base");
+    }
     if (m.swing != 50 && m.pas % 2 != 0)
         l.erreur (p + "swing", "le swing retarde le second pas de chaque paire : il faut un nombre de pas pair");
     if (! o.hasObjectMember ("voix") || ! o["voix"].isObject() || o["voix"].size() == 0)

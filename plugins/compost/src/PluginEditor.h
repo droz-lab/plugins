@@ -202,6 +202,7 @@ public:
     // Capture et tests : ouvre le selecteur sur une case du cycle.
     void ouvrirSelecteur (int indice);
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
+    juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
 
     static constexpr int largeurDefaut = 960, hauteurDefaut = 720;
     static constexpr int largeurMin = 760, hauteurMin = 640;
@@ -223,6 +224,7 @@ private:
     // Gamme : menu par categories (ordreDesModes), l'identifiant d'un article = rang dans modesDuPlugin + 1. Attache a
     // la main : celle de JUCE suppose les articles dans l'ordre des valeurs du parametre.
     std::unique_ptr<juce::ParameterAttachment> attacheGamme;
+    std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider surprise { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
     juce::TextButton nouvelle;

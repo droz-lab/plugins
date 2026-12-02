@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 // Le chef (paliers/PALIER-2.md, etape 2) : ses reglages deviennent une recette, le moteur la compose dans un fil hors
 // temps reel, et le resultat est copie dans une table de taille fixe, publiee sous juce::SpinLock. Le fil audio ne
@@ -29,6 +30,16 @@ extern const int nbStyles;
 // Un motif ajoute a la base s'ajoute en fin de liste ; le premier (plaque) est celui d'avant les motifs.
 extern const char* const motifsDuPlugin[];
 extern const int nbMotifs;
+
+// Ordre d'affichage du menu Motif (etape E) : les groupes d'usage de la base (regles "groupe-motif-...", champ
+// "groupe" de chaque motif), chacun sous un intitule, et dans un groupe du plus simple au plus dense (attaques par
+// mesure). Affichage seulement : la valeur du reglage reste le rang dans motifsDuPlugin. Calcule hors temps reel.
+struct EntreeMotifs
+{
+    std::string intitule; // non vide : un intitule de groupe (rang = -1)
+    int rang = -1;        // rang dans motifsDuPlugin
+};
+std::vector<EntreeMotifs> ordreDesMotifs (const compost::Base&);
 
 // Ordre d'affichage du menu des gammes (retour de Fx du 2026-12-02, DECISIONS.md) : les modes d'eglise du plus clair
 // au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis les autres par familles de la

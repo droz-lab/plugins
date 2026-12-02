@@ -314,7 +314,7 @@ la base (`savoir/motifs/*.json`), avec niveau de savoir et source comme le reste
 - Un motif plus court que la duree de l'accord se repete ; plus long, il se coupe au changement d'accord.
 - Les notes communes tenues (retour 11, reglage deja fait en 0.0.3) : une note commune tenue d'un accord au
   suivant n'est pas rejouee si le motif attaque sur le premier pas ; avec un motif rythme, elle est rejouee
-  (SUPPOSE, question 6).
+  (question 6, choix a de Fx le 2026-12-02).
 
 ## 6. Une piste par role, sans Max ni plugin heberge
 
@@ -416,7 +416,8 @@ de Fx.
 
 ## 9. Questions pour Fx
 
-Option recommandee en premier.
+Option recommandee en premier. Tranchees par Fx le 2026-12-02 (`../DECISIONS.md`, "Reponses au cadrage du
+catalogue") : 1a, 2a, 3a, 4a, 5 conforme a la 0.0.7, 6a, 7c, 8 "ses accords" (proche de a).
 
 1. Combien de progressions montrer dans la liste ?
    a. les 500 plus communes, la queue atteignable par Nouvelle (recommande)
@@ -456,11 +457,13 @@ Option recommandee en premier.
 
 ## 10. Suppositions
 
-- SUPPOSE : K = 500 et fenetre de Nouvelle de plus ou moins 5 % de masse ; a regler a l'oreille.
+- K = 500 tranche par Fx (question 1). SUPPOSE : fenetre de Nouvelle de plus ou moins 5 % de masse ; a regler a
+  l'oreille.
 - SUPPOSE : l'ecoute au survol de la liste reprend l'ecoute au clic de 0.0.5.
 - SUPPOSE : les familles de la section 4 sont une proposition de Claude, a sourcer a l'etape 4.
 - SUPPOSE : velocites des symboles de motif (110, 85, 30) et gate ; a l'oreille.
-- SUPPOSE : grilles marquees "deduit" en 5.2, bubble, bossa en deuxieme mesure, montuno, pompe : a valider par Fx.
+- SUPPOSE : grilles marquees "deduit" en 5.2, bubble, bossa en deuxieme mesure, pompe : a valider par Fx. Le montuno
+  est entre en 0.0.8 comme squelette deduit (cote 2 sur les temps, cote 3 en contretemps).
 - SUPPOSE : Live n'accepte pas un VST3 comme effet MIDI avant un instrument (non verifie sur source) ; c'est ce qui
   impose une piste Compost a part. A verifier dans Live a l'etape 6.
 - SUPPOSE : la regle "deux cases voisines different" reste en place pour le catalogue ; si elle devient une
