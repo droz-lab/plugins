@@ -741,3 +741,6 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Alerte `droz.py verifier` (habillage) : "1 police en dur dans Portee.cpp". C'est la police de notation, pas une
     police d'interface : `droz::ui` n'a pas de glyphes musicaux. Laissee en alerte (0.x) plutot que contournee ;
     si un autre plugin dessine un jour des notes, la proposer dans `libs/droz_ui` par une PR `commun:`.
+  - Relecture par un second agent : corrige les colonnes d'alterations comptees sans l'ecart des portees (test
+    ajoute), la largeur reservee aux noms (seconde), le message de portee indisponible, le texte d'aide du selecteur
+    qui ne tenait pas, l'armature bornee a 7, la FICHE (ecart des liaisons, notes orange du role).

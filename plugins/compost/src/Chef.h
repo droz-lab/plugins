@@ -82,7 +82,8 @@ struct Table
 
     // Orthographe pour la portee de l'interface (compost::orthographier, regle export-orthographe) : par case et par
     // voix, lettre (0 = do ... 6 = si), alteration (-2 a +2), octave (4 = celle du do central) ; armature en quintes.
-    // "orthographiee" faux : le systeme ne s'y prete pas, l'interface se contente des hauteurs.
+    // "orthographiee" faux : pas d'orthographe (systeme autre que sept noms en douze pas, ou note hors de l'accord) ;
+    // l'interface montre alors les chiffrages sans portee.
     bool orthographiee = false;
     int quintes = 0;
     signed char lettres[casesMax][voixTable] {};

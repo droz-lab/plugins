@@ -242,7 +242,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (utf8 ("Portée indisponible pour ce système de notes."), juce::Rectangle<float> (geo.xCases, mise.y (2, false), geo.zone.getRight() - geo.xCases, 20.0f),
+        g.drawText (utf8 ("Portée indisponible pour cette composition (orthographe des notes impossible)."), juce::Rectangle<float> (geo.xCases, mise.y (2, false), geo.zone.getRight() - geo.xCases, 20.0f),
                     juce::Justification::centred, false);
         return;
     }
@@ -597,9 +597,13 @@ void Selecteur::paint (juce::Graphics& g)
     else
         detail << utf8 ("libre, tirée par la graine") << (joue.isNotEmpty() ? utf8 (" : ") + afficher (joue) : juce::String())
                << utf8 (". Un clic fixe la case.");
+    const bool caches = std::any_of (ailleurs.begin(), ailleurs.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); })
+                        || std::any_of (mode.begin(), mode.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); });
+    if (caches && message.isEmpty())
+        detail << utf8 (" Agrandir la fenêtre pour voir tous les accords, ou taper le chiffrage.");
     g.setColour (message.isNotEmpty() ? c::text : c::dim);
     g.setFont (droz::ui::body (13.0f));
-    g.drawFittedText (detail, titre.withTrimmedLeft (72), juce::Justification::centredLeft, 2);
+    g.drawFittedText (detail, titre.withTrimmedLeft (72), juce::Justification::centredLeft, 1, 0.75f);
 
     const auto libelle = [&g] (juce::Rectangle<int> zone, const char* texte)
     {
@@ -638,15 +642,6 @@ void Selecteur::paint (juce::Graphics& g)
         g.setColour (c::dim);
         g.setFont (droz::ui::body (11.0f));
         g.drawText (pourcent (choix.probabilite), texte, juce::Justification::centredRight);
-    }
-    const bool caches = std::any_of (ailleurs.begin(), ailleurs.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); })
-                        || std::any_of (mode.begin(), mode.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); });
-    if (caches)
-    {
-        g.setColour (c::dim);
-        g.setFont (droz::ui::body (11.0f));
-        g.drawFittedText (utf8 ("Plus d'accords en agrandissant la fenêtre, ou taper le chiffrage en haut."),
-                          libelleEmprunts.withY (libelleEmprunts.getBottom()).withHeight (28), juce::Justification::topLeft, 2);
     }
     if (ailleurs.empty())
     {

@@ -96,11 +96,12 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   allume).
 - Au centre, le cycle : une case par accord (les 16 cases si le cycle est joue deux fois), son chiffrage, "fixee"
   (carre orange : reglee ici) ou "libre" (tiree par la graine), le numero de la case dans le cycle ; la case jouee est
-  cerclee d'orange, ses notes en orange. Les quatre voix sur un grand systeme continu sous les cases : cle de sol et
+  cerclee d'orange, les notes du role joue y passent en orange. Les quatre voix sur un grand systeme continu sous les cases : cle de sol et
   cle de fa, armature de la tonalite (la meme que l'export MusicXML, armature modale pour les modes d'eglise), une
   ronde par voix (basse et tenor sur la portee du bas, alto et soprano sur celle du haut), lignes supplementaires,
   alterations (dessinees quand elles different de l'armature ou de ce qui court dans la mesure, comme dans le
-  MusicXML), barre a chaque fin de mesure, et le nom francais de chaque note a cote de sa tete (Do, Re, Fa#, Sib ;
+  MusicXML ; seule difference, une note liee depuis la case d'avant y garderait son alteration, cas qui ne se
+  presente pas tant que deux cases voisines portent des accords differents), barre a chaque fin de mesure, et le nom francais de chaque note a cote de sa tete (Do, Re, Fa#, Sib ;
   l'octave se lit sur la portee). Les voix du role joue en clair, les autres en gris. Une case trop etroite pour les
   noms les cache ; l'info-bulle de chaque case les donne toujours, avec l'octave a la francaise (La3 = 440 Hz).
   L'orthographe vient du moteur (`compost::orthographier`, regle export-orthographe). Glyphes de la police SMuFL

@@ -115,7 +115,7 @@ std::array<int, 7> alterationsArmature (int quintes) noexcept
     static constexpr int dieses[7] { 3, 0, 4, 1, 5, 2, 6 }; // fa do sol re la mi si
     static constexpr int bemols[7] { 6, 2, 5, 1, 4, 0, 3 }; // si mi la re sol do fa
     std::array<int, 7> a {};
-    for (int i = 0; i < std::abs (quintes) && i < 14; ++i)
+    for (int i = 0; i < std::abs (quintes) && i < 7; ++i)
         a[static_cast<size_t> (quintes > 0 ? dieses[i % 7] : bemols[i % 7])] += quintes > 0 ? 1 : -1;
     return a;
 }
@@ -187,13 +187,15 @@ Modele modeleDe (const Table& t) noexcept
             }
         }
 
-        // Colonnes d'alterations : de haut en bas, la premiere colonne ou rien n'est a moins de six pas.
+        // Colonnes d'alterations : de haut en bas, la premiere colonne ou rien n'est a moins de six pas, mesures a la
+        // place dessinee (les deux portees sont ecartees de ecartPortees pas chacune).
+        const auto place = [] (const Note* x) { return x->pas + (x->bas ? -ecartPortees : ecartPortees); };
         std::array<Note*, voixTable> visibles {};
         int k = 0;
         for (auto& n : a.notes)
             if (n.alterationVisible && ! n.unisson)
                 visibles[static_cast<size_t> (k++)] = &n;
-        std::sort (visibles.begin(), visibles.begin() + k, [] (const Note* x, const Note* y) { return x->pas > y->pas; });
+        std::sort (visibles.begin(), visibles.begin() + k, [&place] (const Note* x, const Note* y) { return place (x) > place (y); });
         for (int j = 0; j < k; ++j)
         {
             auto* n = visibles[static_cast<size_t> (j)];
@@ -202,7 +204,7 @@ Modele modeleDe (const Table& t) noexcept
                 bool libre = true;
                 for (int q = 0; q < j; ++q)
                     libre = libre && ! (visibles[static_cast<size_t> (q)]->colonneAlteration == col
-                                        && std::abs (visibles[static_cast<size_t> (q)]->pas - n->pas) < 6);
+                                        && std::abs (place (visibles[static_cast<size_t> (q)]) - place (n)) < 6);
                 if (libre)
                 {
                     n->colonneAlteration = col;
@@ -222,11 +224,11 @@ float largeurDebut (int quintes, float interligne) noexcept
 
 namespace
 {
-// Deux colonnes d'alterations, deux tetes (seconde), puis une colonne de noms de 3,2 interlignes et une marge pour
-// la seconde colonne (noms trop proches, rare) ; en interlignes, plus 8 pixels de marge.
+// Deux colonnes d'alterations, deux tetes (seconde), puis deux colonnes de noms de 3,2 interlignes (une seconde pousse
+// les noms apres la tete decalee et le second nom dans la colonne suivante) ; en interlignes, plus 8 pixels de marge.
 float facteurAccord (bool noms) noexcept
 {
-    return 2.0f * pasAlteration + 0.3f + 2.0f * largeurTete + (noms ? 0.5f + 1.6f * 3.2f : 0.0f);
+    return 2.0f * pasAlteration + 0.3f + 2.0f * largeurTete + (noms ? 0.5f + 2.0f * 3.2f : 0.0f);
 }
 } // namespace
 

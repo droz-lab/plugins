@@ -1747,6 +1747,27 @@ void retoursB()
                   "portee : seconde decalee, alterations en deux colonnes, note naturelle sans alteration");
     }
 
+    // Colonnes d'alterations comptees a la place dessinee : un tenor mib4 (portee du bas) ne pousse pas les alterations
+    // de l'alto solb4 et du soprano sib4 (portee du haut) dans une troisieme colonne.
+    {
+        Table t;
+        t.cases = 1;
+        t.orthographiee = true;
+        const int lettres[4] { 2, 2, 4, 6 }, alterations[4] { -1, -1, -1, -1 }, octaves[4] { 3, 4, 4, 4 }, hauteurs[4] { 51, 63, 66, 70 };
+        for (int v = 0; v < 4; ++v)
+        {
+            t.lettres[0][v] = static_cast<signed char> (lettres[v]);
+            t.alterations[0][v] = static_cast<signed char> (alterations[v]);
+            t.octaves[0][v] = static_cast<signed char> (octaves[v]);
+            t.hauteurs[0][v] = hauteurs[v];
+        }
+        const auto m = pt::modeleDe (t);
+        int colonnes = 0;
+        for (const auto& n : m.accords[0].notes)
+            colonnes = juce::jmax (colonnes, n.colonneAlteration + 1);
+        verifier (m.valide && colonnes == 2, "portee : alterations des deux portees placees a leur hauteur dessinee", juce::String (colonnes));
+    }
+
     // Selecteur dans la fenetre : il prend la place du cadre secondaire sous le cycle, sans recouvrir le cycle ; a la
     // taille par defaut, tout tient (aucun bouton cache) ; fermer rend le cadre.
     {

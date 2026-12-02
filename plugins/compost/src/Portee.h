@@ -64,6 +64,9 @@ struct Modele
 Modele modeleDe (const Table&) noexcept;
 
 //==============================================================================
+// Pas ajoutes de part et d'autre du do central entre les deux portees, au dessin.
+constexpr int ecartPortees = 3;
+
 // Rendu. "y" d'un pas sur une portee : les deux portees s'ecartent de "ecart" pas chacune autour du do central (un
 // grand systeme grave d'ordinaire ses portees plus loin que le seul do central entre elles), chaque note restant a
 // sa place sur sa portee.
@@ -71,7 +74,7 @@ struct Mise
 {
     float interligne = 8.0f;
     float yDoCentral = 0.0f;
-    float ecart = 3.0f;
+    float ecart = static_cast<float> (ecartPortees);
     float y (int p, bool bas) const noexcept
     {
         return yDoCentral - (static_cast<float> (p) + (bas ? -ecart : ecart)) * interligne * 0.5f;
