@@ -40,8 +40,9 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
 
 - 2026-12-01, plan. Ordre : le moteur en bibliotheque d'abord, ecoute par des clips, puis le plugin par paliers.
 - 2026-12-01, plan. Dans Live : un chef et des pupitres, une instance par piste. Live seulement (pas de Bitwig).
-- 2026-12-01, plan. Pas de mini-DAW ni d'editeur interne : le piano roll de Live suffit. Idealement, des clips generes
-  par piste en Session ou en Arrangement, adaptatifs aux retouches a la main (conflits detectes, reparations proposees).
+- ~~2026-12-01, plan. Pas de mini-DAW ni d'editeur interne : le piano roll de Live suffit.~~ Remplacee le 2026-12-02
+  (voir "Partition" ci-dessous). Reste vrai : des clips generes par piste en Session ou en Arrangement, adaptatifs
+  aux retouches a la main (conflits detectes, reparations proposees).
 - 2026-12-01, plan. Assistant : critique deterministe + citations + Claude par MCP. Pas de modele local pour l'instant.
 - 2026-12-01, plan. Trois niveaux de savoir affiches : prouve, convention, imaginaire personnel.
 - 2026-12-01, plan. Distinguer les regles arbitraires d'une tradition (classique ou autre) de ce qui se fait
@@ -107,3 +108,26 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
   demande deja faite).
 - 2026-12-01, conv. Autonomie : Claude avance au maximum seul, permissions larges par defaut, prise de controle de
   l'ecran permise pour avancer sans attendre Fx ; M2 mis en hibernation quand le travail de la nuit est boucle.
+- 2026-12-02, conv. Le chiffrage affiche se bascule par un reglage classique / moderne (question ouverte du palier 2,
+  choix b). Le classique reste l'ecriture par defaut.
+- 2026-12-02, conv. Tonique a egalite de quintes (six dieses ou six bemols) : ecriture en dieses, fa# majeur et re#
+  mineur (preference de Fx). Remplace la supposition `tonique-ecriture` de l'etape 1, qui choisissait les bemols.
+- 2026-12-02, conv. Suggestions du selecteur classees selon le style tel qu'il est mesure (Surprise 0,5), pas selon
+  le reglage Surprise (supposition de l'etape 4 confirmee).
+- 2026-12-02, conv. Pentatonique en triades sur un cycle impair : message affiche, la table d'avant continue (choix
+  a). Fx doute de la regle stricte "deux cases voisines ne portent jamais le meme accord" : un meme accord sur deux
+  cases arrive souvent. A revoir : une probabilite de repetition par style, mesuree dans les corpus, plutot qu'une
+  interdiction (question ouverte du palier 2).
+
+## Partition (cadrage du 2026-12-02, `paliers/CADRAGE-PARTITION.md`)
+
+- 2026-12-02, conv. Composer hors du DAW : Compost en application autonome (choix a).
+- 2026-12-02, conv. Ecriture en texte : la grille en degres a nous (choix a). Fx a essaye ABC : il aime l'idee, mais
+  ce n'est pas intuitif pour lui.
+- 2026-12-02, conv. La partition edite d'abord les accords (Compost reecrit les voix), puis les notes des voix (une
+  note deplacee devient une contrainte et la conduite se refait autour).
+- 2026-12-02, conv. La partition vit dans une page "Partition" du plugin, agrandissable (plein ecran sur cette page)
+  et detachable dans sa propre fenetre, les deux.
+- 2026-12-02, conv. Fx revient sur "pas d'editeur interne" : il veut un editeur de partition proche du complet, entre
+  "n'editer que ce que Compost compose" et "editeur complet", sans tasser l'interface. Le piano roll et le sequenceur
+  general restent a Live.

@@ -260,6 +260,12 @@ Option recommandee en premier.
    b. la partition remplace l'ancienne decision : editeur interne complet
    c. garder l'ancienne decision : partition en lecture seule dans le plugin, edition seulement hors DAW
 
+Reponses de Fx (2026-12-02, recopiees dans `DECISIONS.md`) : 1 a (application autonome) ; 2 a (grille en degres,
+ABC essaye mais pas intuitif pour lui) ; 3 a (accords puis notes des voix) ; 4 a, et la page est aussi agrandissable
+et detachable dans sa propre fenetre ; 5 entre a et b : un editeur proche du complet, sans tasser l'interface, le
+piano roll et le sequenceur general restant a Live. Les etapes de la section 6 sont a revoir en ce sens avant de
+coder.
+
 ## 8. Suppositions
 
 - SUPPOSE : la partition commence apres le 0.1, et ne bloque aucune etape du palier 2.
