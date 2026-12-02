@@ -260,11 +260,12 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue h;
     if (l.objet (o, "", "harmonie", h))
     {
-        l.champsConnus (h, "harmonie.", { "sons", "accords_par_mesure", "depart_tonique", "boucle" });
+        l.champsConnus (h, "harmonie.", { "sons", "accords_par_mesure", "depart_tonique", "boucle", "motif" });
         l.entier (h, "harmonie.", "sons", false, 3, 4, rec.sons);
         l.entier (h, "harmonie.", "accords_par_mesure", false, 1, 2, rec.accordsParMesure);
         l.booleen (h, "harmonie.", "depart_tonique", rec.departTonique);
         l.booleen (h, "harmonie.", "boucle", rec.boucle);
+        l.texte (h, "harmonie.", "motif", false, rec.motif);
     }
     if (! l.echoue() && rec.accordsParMesure == 2 && rec.temps % 2 != 0)
         l.signaler ("harmonie.accords_par_mesure", "2 accords par mesure demandent une mesure a 2 ou 4 temps");
@@ -279,6 +280,8 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             l.signaler ("mode", "\"" + rec.mode + "\" n'est pas un mode de la base");
         else
             systeme = base.systeme (mode->systeme);
+        if (! rec.motif.empty() && base.motif (rec.motif) == nullptr)
+            l.signaler ("harmonie.motif", "\"" + rec.motif + "\" n'est pas un motif de la base (savoir/motifs/)");
         const Profil* profil = base.profil (rec.style);
         if (profil == nullptr)
             l.signaler ("style", "\"" + rec.style + "\" n'est pas un profil de style de la base");

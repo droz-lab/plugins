@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "motif-lecture",
+      "titre": "Lecture d'un motif : une attaque dure jusqu'au symbole suivant qui n'est pas une tenue, raccourcie au gate ; note fantome a 30 % d'un pas ; swing sur le second pas de chaque paire ; le motif repart a chaque accord, se repete ou se coupe a sa fin ; une hauteur sonne une fois a la fois",
+      "niveau": "C",
+      "source": {
+        "ref": "tablature de batterie (une ligne par voix) ; lignes d'index et gate par pas de Cthulhu (Xfer) ; duree et avance de Band-in-a-Box",
+        "url": "https://en.wikipedia.org/wiki/Drum_tablature",
+        "licence": "convention d'ecriture, aucun texte repris"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "motif-notes-communes",
+      "titre": "Notes communes tenues avec un motif : seulement entre deux notes plaquees qui durent tout leur accord ; avec un motif rythme, chaque attaque rejoue la note (cadrage du catalogue, question 6, choix recommande en SUPPOSE)",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx",
+      "source": {
+        "ref": "choix Fx",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "motif-basse-tenue",
+      "titre": "Un motif dont aucune ligne ne touche la basse (skank, ghost, funk, charleston) laisse la basse tenir l'accord entier, comme le plaque (SUPPOSE de l'etape D, a valider a l'oreille)",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx",
+      "source": {
+        "ref": "choix Fx",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    }
+  ]
+}

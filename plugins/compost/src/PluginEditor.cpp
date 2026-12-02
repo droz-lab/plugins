@@ -886,7 +886,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Cadre secondaire.
     menu (accords, "accords", "Accords", "Longueur du cycle, de 2 à 8 accords. Défaut : 4.");
     menu (sons, "sons", "Sons", "Triades ou accords de quatre sons. Défaut : Triades.");
-    menu (rythme, "rythme", "Rythme", "Un ou deux accords par mesure. Défaut : un.");
+    menu (duree, "duree_accord", "Durée",
+          "Durée d'un accord : 2 mesures, 1 mesure ou 1/2 mesure (le rythme harmonique). Défaut : 1 mesure.");
+    menu (motif, "motif", "Motif",
+          "Jeu d'accords : comment chaque accord est joué pendant sa durée (plaqué, blanches, croches, skank, gallop, "
+          "clave, arpège...). Un motif plus court que l'accord se répète, plus long il est coupé. Défaut : Plaqué.");
     menu (texture, "texture", "Texture",
           "Indépendantes : les voix évitent quintes et octaves parallèles, conduite classique. Fusion : elles peuvent bouger "
           "ensemble, pads et power chords. Défaut : Indépendantes.");
@@ -913,9 +917,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (bouton);
     };
     preparerClip (clipBasse, PluginProcessor::roleBasse, "Glisser la basse",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la basse en clip (voix grave, accords tenus).");
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la basse en clip (voix grave, jouée avec le motif).");
     preparerClip (clipAccords, PluginProcessor::roleAccords, "Glisser les accords",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, accords tenus).");
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, jouées avec le motif).");
 
     // Le selecteur prend la place du cadre secondaire quand une case est choisie, sous le cycle qui reste visible ;
     // cache au depart.
@@ -985,7 +989,7 @@ void PluginEditor::griser()
     // restent, ils sont propres a la piste).
     const bool chef = valeur (processor, "mode") == 0;
     for (juce::Component* c : std::initializer_list<juce::Component*> { &tonique, &gamme, &style, &surprise, &graine, &nouvelle,
-                                                                       &accords, &sons, &rythme, &texture })
+                                                                       &accords, &sons, &duree, &motif, &texture })
         c->setEnabled (chef);
     for (auto& b : emplacements)
         b.setEnabled (chef);
@@ -1180,7 +1184,7 @@ void PluginEditor::resized()
     // Une case choisie : le selecteur prend la place du cadre secondaire, a la hauteur qu'il lui faut, le cycle garde
     // le reste (jamais moins de 200 pixels). Rien ne se recouvre.
     const bool choix = selecteur.isVisible();
-    for (juce::Component* x : std::initializer_list<juce::Component*> { &accords, &sons, &rythme, &texture, &sortie, &temoin,
+    for (juce::Component* x : std::initializer_list<juce::Component*> { &accords, &sons, &duree, &motif, &texture, &sortie, &temoin,
                                                                          &communes, &clipBasse, &clipAccords })
         x->setVisible (! choix);
     if (choix)
@@ -1192,15 +1196,16 @@ void PluginEditor::resized()
         return;
     }
 
-    // Cadre secondaire en bas : accords, sons, rythme, texture, sortie, temoin ; puis les deux clips.
+    // Cadre secondaire en bas : accords, sons, duree, motif, texture, sortie, temoin ; puis les deux clips.
     cadre = area.removeFromBottom (m::gap + 18 + 14 + m::row + m::gap + 14 + m::row + m::gap);
     auto interieur = cadre.reduced (m::gap);
     interieur.removeFromTop (18);
     auto ligne = interieur.removeFromTop (14 + m::row);
-    const int l = (ligne.getWidth() - 5 * m::gap) / 6;
+    const int l = (ligne.getWidth() - 6 * m::gap) / 7;
     colonne (ligne, l * 2 / 3, &accords);
     colonne (ligne, l, &sons);
-    colonne (ligne, l * 7 / 6, &rythme);
+    colonne (ligne, l, &duree);
+    colonne (ligne, l * 7 / 6, &motif);
     colonne (ligne, l * 7 / 6, &texture);
     colonne (ligne, l, &sortie);
     colonne (ligne, ligne.getWidth(), &temoin);

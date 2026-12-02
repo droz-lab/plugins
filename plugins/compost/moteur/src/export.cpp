@@ -1,9 +1,11 @@
 // Exports d'une composition : MIDI, MusicXML, rapport (paliers/PALIER-1.md, module 11 ; regles export-*).
 #include "compost/recette.h"
+#include "compost/motifs.h"
 #include "compost/version.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -81,6 +83,7 @@ struct Note
 {
     int hauteur = 0;
     std::uint32_t debut = 0, fin = 0;
+    int velocite = -1; // -1 : celle de la recette
 };
 
 // Un accord tenu (meme accord que la case d'avant) a la meme disposition (voix.h) : ses notes se
@@ -248,7 +251,7 @@ std::optional<Degre> toniqueSimple (const Systeme& s, const Mode& m, int classe)
     return mieux;
 }
 
-std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
+std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
 {
     if (! c || c.accords.empty())
         return {};
@@ -263,6 +266,26 @@ std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
     // Les notes de chaque piste.
     const int pistes = r.pistes == Pistes::voix ? voix : 1;
     std::vector<std::vector<Note>> notes (static_cast<size_t> (pistes));
+    // Un motif autre que le plaque (regle motif-lecture) : les notes viennent de compost::rythmer, une piste a la fois,
+    // avec la force de chaque frappe. Sans motif, le chemin d'avant, a l'octet.
+    const Motif* motif = r.motif.empty() ? nullptr : base.motif (r.motif);
+    const auto compile = motif != nullptr ? compiler (*motif) : MotifCompile {};
+    if (motif != nullptr && ! plaque (compile))
+    {
+        const double noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
+        for (int p = 0; p < pistes; ++p)
+        {
+            const auto masque = r.pistes == Pistes::voix ? (1u << static_cast<unsigned> (p)) : voixToutes;
+            for (const auto& nr : rythmer (compile, c.realisation.hauteurs, noiresParCase, false, masque))
+            {
+                const auto tick = [] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * ticksNoire)); };
+                const auto d = tick (nr.debut), f = tick (nr.fin);
+                if (f > d)
+                    notes[static_cast<size_t> (p)].push_back ({ nr.hauteur, d, f, std::clamp (r.velocite * nr.force / forceAttaque, 1, 127) });
+            }
+        }
+    }
+    else
     for (size_t k = 0; k < n; ++k)
     {
         const auto& h = c.realisation.hauteurs[k];
@@ -289,7 +312,7 @@ std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
                         prolongee = true;
                     }
             if (! prolongee)
-                liste.push_back ({ hauteur, debut, debut + dureeAccord });
+                liste.push_back ({ hauteur, debut, debut + dureeAccord, -1 });
         }
     }
 
@@ -322,7 +345,8 @@ std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
                 return {};
             const auto h = static_cast<std::uint8_t> (note.hauteur);
             ev.push_back ({ note.debut, 2, note.hauteur, canal,
-                            { static_cast<std::uint8_t> (0x90 | canal), h, static_cast<std::uint8_t> (r.velocite) } });
+                            { static_cast<std::uint8_t> (0x90 | canal), h,
+                              static_cast<std::uint8_t> (note.velocite >= 0 ? note.velocite : r.velocite) } });
             ev.push_back ({ note.fin, 1, note.hauteur, canal, { static_cast<std::uint8_t> (0x80 | canal), h, 64 } });
         }
         ecrirePiste (o, ev, fin);

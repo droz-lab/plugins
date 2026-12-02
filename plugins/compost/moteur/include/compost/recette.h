@@ -49,6 +49,7 @@ struct Recette
     std::uint64_t graine = 0;
     int temps = 4;                     // mesure a temps/4 : 2, 3 ou 4
     int accordsParMesure = 1;          // rythme harmonique : 1, ou 2 si temps est pair
+    std::string motif;                 // jeu d'accords (savoir/motifs/) ; vide = plaque, l'export d'avant a l'octet
     int sons = 3;
     bool departTonique = true;
     bool boucle = true;

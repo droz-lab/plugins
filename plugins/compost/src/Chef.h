@@ -2,6 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include "compost/motifs.h"
 #include "compost/recette.h"
 
 #include <array>
@@ -24,6 +25,10 @@ extern const char* const modesDuPlugin[];
 extern const int nbModes;
 extern const char* const stylesDuPlugin[]; // identifiants de profils de style (savoir/profils/)
 extern const int nbStyles;
+// Les motifs de jeu d'accords proposes (savoir/motifs/), dans un ordre fige : le rang est la valeur du reglage "motif".
+// Un motif ajoute a la base s'ajoute en fin de liste ; le premier (plaque) est celui d'avant les motifs.
+extern const char* const motifsDuPlugin[];
+extern const int nbMotifs;
 
 // Ordre d'affichage du menu des gammes (retour de Fx du 2026-12-02, DECISIONS.md) : les modes d'eglise du plus clair
 // au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis les autres par familles de la
@@ -56,7 +61,9 @@ struct Reglages
     int graine = 0;         // de 0 a 9999
     int accords = 4;        // longueur du cycle, de 2 a 8
     int sons = 3;           // 3 (triades) ou 4 (quatre sons)
-    int accordsParMesure = 1;
+    int accordsParMesure = 1; // 2 : une demi-mesure par accord (reglage "duree_accord")
+    int mesuresParAccord = 1; // 2 : deux mesures par accord (avec accordsParMesure = 1)
+    int motif = 0;            // rang dans motifsDuPlugin (0 : plaque)
     bool fusion = false;    // texture : voix independantes ou fusion
     CasesSaisies cases {};  // case i du cycle : imposee (chiffrage) ou libre (vide) ; au-dela de "accords", gardees
     bool operator== (const Reglages&) const = default;
@@ -69,11 +76,29 @@ struct Reglages
 // de controle laisse la case libre.
 void saisir (CaseSaisie&, const std::string& texte) noexcept;
 
+// Une frappe du motif dans la table (compost::Frappe en taille fixe) : dates en fraction de la longueur du motif.
+struct FrappeTable
+{
+    double debut = 0.0, fin = 0.0;
+    std::uint32_t voix = 0; // masque, bit 0 = basse
+    int force = 85; // compost::forceAttaque (litteral : GCC 13 refuse sinon "Table t = {}")
+};
+static_assert (compost::forceAttaque == 85);
+constexpr int frappesMax = 64;
+
 // Table publiee aux pupitres : de taille fixe, copiable par memcpy.
 struct Table
 {
     int cases = 0;            // 0 : aucune table encore
     int accordsParMesure = 1;
+    int mesuresParAccord = 1; // une case dure mesure x mesuresParAccord / accordsParMesure
+
+    // Le motif de jeu d'accords (compost::MotifCompile en taille fixe). Aucune frappe : le plaque (table d'avant 0.0.7).
+    int motif = 0;            // rang dans motifsDuPlugin
+    int nbFrappes = 0;
+    FrappeTable frappes[frappesMax] {};
+    double noiresMotif = 0.0; // 0 : le motif dure la case
+    bool basseTenue = false;
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
     char chiffrages[casesMax][chiffrageMax] {};
     int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
@@ -91,6 +116,20 @@ struct Table
     signed char octaves[casesMax][voixTable] {};
 };
 static_assert (std::is_trivially_copyable_v<Table>);
+
+// Copie le motif de rang "motif" dans la table. Faux si le motif manque a la base ou ne tient pas (la table n'est alors
+// pas publiee).
+bool ecrireMotif (const compost::Base&, int motif, Table&, std::string& erreur);
+// Bornes remises (longueur, dates des frappes) ; une table sans frappe recoit celle du plaque (une frappe, tout
+// l'accord). Sans allocation : aussi sur le fil audio.
+void completerMotif (Table&) noexcept;
+// Le motif de la table, pour compost::rythmer (fil de l'interface et tests).
+compost::MotifCompile motifDe (const Table&);
+// Longueur d'une case de la table en noires, pour une mesure de "mesureNoires" noires.
+double noiresParCase (const Table&, double mesureNoires) noexcept;
+// Les notes d'un role (masque de voix de la table) sur "cycles" tours du cycle, comme la lecture les joue : motif de la
+// table, notes communes tenues ou rejouees (regle motif-notes-communes). Dates en noires depuis le debut du cycle.
+std::vector<compost::NoteRythmee> notesDuRole (const Table&, std::uint32_t voix, bool tenir, double mesureNoires, int cycles = 1);
 
 // La recette JSON des reglages, telle que la ligne de commande la lirait (meme base = meme composition).
 // Vide si les reglages ne se traduisent pas (mode absent de la base...) : "erreur" dit pourquoi.

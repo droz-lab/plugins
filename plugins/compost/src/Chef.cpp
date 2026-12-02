@@ -2,6 +2,7 @@
 #include "Savoir.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 
@@ -47,6 +48,87 @@ int rangDuMode (const std::string& id)
 
 const char* const stylesDuPlugin[] = { "classique-savante", "rock-pop-folk", "jazz-funk-hiphop", "electro", "perso" };
 const int nbStyles = static_cast<int> (std::size (stylesDuPlugin));
+
+// Ordre fige (rang = valeur du reglage "motif") : ajouter en fin de liste seulement.
+const char* const motifsDuPlugin[] = {
+    "motif-plaque", "motif-blanches", "motif-noires", "motif-croches", "motif-croches-rock", "motif-doubles",
+    "motif-valse", "motif-skank-ska", "motif-skank-reggae", "motif-bubble", "motif-gallop", "motif-ghost", "motif-funk",
+    "motif-clave-son-3-2", "motif-clave-son-2-3", "motif-clave-rumba-3-2", "motif-tresillo", "motif-habanera",
+    "motif-pompe", "motif-charleston", "motif-bossa", "motif-stride", "motif-shuffle", "motif-arpege-montant",
+    "motif-arpege-descendant", "motif-alberti"
+};
+const int nbMotifs = static_cast<int> (std::size (motifsDuPlugin));
+
+bool ecrireMotif (const compost::Base& base, int motif, Table& t, std::string& erreur)
+{
+    const auto* m = motif >= 0 && motif < nbMotifs ? base.motif (motifsDuPlugin[motif]) : nullptr;
+    if (m == nullptr)
+    {
+        erreur = "motif absent de la base";
+        return false;
+    }
+    const auto c = compost::compiler (*m);
+    if (c.frappes.empty() || c.frappes.size() > static_cast<size_t> (frappesMax))
+    {
+        erreur = "motif hors des bornes de la table";
+        return false;
+    }
+    t.motif = motif;
+    t.nbFrappes = static_cast<int> (c.frappes.size());
+    for (int i = 0; i < frappesMax; ++i)
+        t.frappes[i] = i < t.nbFrappes ? FrappeTable { c.frappes[static_cast<size_t> (i)].debut, c.frappes[static_cast<size_t> (i)].fin,
+                                                       c.frappes[static_cast<size_t> (i)].voix, c.frappes[static_cast<size_t> (i)].force }
+                                       : FrappeTable {};
+    t.noiresMotif = c.noires;
+    t.basseTenue = c.basseTenue;
+    return true;
+}
+
+void completerMotif (Table& t) noexcept
+{
+    // Table diffusee abimee : bornes remises (aucune boucle sans fin sur le fil audio).
+    if (! (t.noiresMotif >= 1.0e-3))
+        t.noiresMotif = 0.0;
+    t.nbFrappes = std::clamp (t.nbFrappes, 0, frappesMax);
+    for (auto& f : t.frappes)
+    {
+        f.debut = std::isfinite (f.debut) ? std::clamp (f.debut, 0.0, 1.0) : 0.0;
+        f.fin = std::isfinite (f.fin) ? std::clamp (f.fin, f.debut, 1.0) : 1.0;
+    }
+    if (t.nbFrappes > 0)
+        return;
+    t.nbFrappes = 1;
+    t.frappes[0] = { 0.0, 1.0, compost::voixToutes, compost::forceAttaque };
+    t.noiresMotif = 0.0;
+    t.basseTenue = false;
+}
+
+compost::MotifCompile motifDe (const Table& table)
+{
+    auto t = table;
+    completerMotif (t);
+    compost::MotifCompile c;
+    for (int i = 0; i < t.nbFrappes && i < frappesMax; ++i)
+        c.frappes.push_back ({ t.frappes[i].debut, t.frappes[i].fin, t.frappes[i].voix, t.frappes[i].force });
+    c.noires = t.noiresMotif;
+    c.basseTenue = t.basseTenue;
+    return c;
+}
+
+double noiresParCase (const Table& t, double mesureNoires) noexcept
+{
+    const int apm = std::clamp (t.accordsParMesure, 1, 2), mpa = std::clamp (t.mesuresParAccord, 1, 2);
+    return mesureNoires * mpa / apm;
+}
+
+std::vector<compost::NoteRythmee> notesDuRole (const Table& t, std::uint32_t voix, bool tenir, double mesureNoires, int cycles)
+{
+    std::vector<std::vector<int>> hauteurs;
+    for (int k = 0; k < cycles; ++k)
+        for (int c = 0; c < t.cases && c < casesMax; ++c)
+            hauteurs.emplace_back (std::begin (t.hauteurs[c]), std::end (t.hauteurs[c]));
+    return compost::rythmer (motifDe (t), hauteurs, noiresParCase (t, mesureNoires), tenir, voix);
+}
 
 namespace
 {
@@ -101,6 +183,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     }
     if (r.gamme < 0 || r.gamme >= nbModes || r.style < 0 || r.style >= nbStyles || r.tonique < 0 || r.tonique > 11
         || r.accords < 2 || r.accords > 8 || (r.sons != 3 && r.sons != 4) || (r.accordsParMesure != 1 && r.accordsParMesure != 2)
+        || (r.mesuresParAccord != 1 && r.mesuresParAccord != 2) || (r.mesuresParAccord == 2 && r.accordsParMesure != 1)
+        || r.motif < 0 || r.motif >= nbMotifs
         || r.graine < 0 || r.surprise < 0 || r.surprise > 100)
     {
         erreur = "reglage hors bornes";
@@ -133,7 +217,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     j += "  \"graine\": " + std::to_string (r.graine) + ",\n";
     j += "  \"mesure\": \"4/4\",\n";
     j += "  \"harmonie\": { \"sons\": " + std::to_string (r.sons) + ", \"accords_par_mesure\": " + std::to_string (r.accordsParMesure)
-         + ", \"depart_tonique\": true, \"boucle\": true },\n";
+         + ", \"depart_tonique\": true, \"boucle\": true"
+         + (r.motif > 0 ? std::string (", \"motif\": ") + chaineJson (motifsDuPlugin[r.motif]) : std::string()) + " },\n";
     j += "  \"sections\": [\n";
     // Cases saisies (etape 4) : une liste, "?" pour une case libre. Sans case imposee, "auto" : la recette d'avant.
     bool saisie = false;
@@ -246,6 +331,9 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     if (! tableDe (composition, t, erreur))
         return false;
     ecrireOrthographe (base, composition, t);
+    if (! ecrireMotif (base, r.motif, t, erreur))
+        return false;
+    t.mesuresParAccord = r.mesuresParAccord;
     t.tonique = r.tonique;
     t.gamme = r.gamme;
     t.accords = r.accords;

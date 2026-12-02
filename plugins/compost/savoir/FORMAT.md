@@ -388,6 +388,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `mesure` | non | `2/4`, `3/4` ou `4/4` (defaut) |
 | `harmonie.sons` | non | 3 (triades, defaut) ou 4 (triades et accords de quatre sons) |
 | `harmonie.accords_par_mesure` | non | 1 (defaut) ou 2 (mesure a 2 ou 4 temps) |
+| `harmonie.motif` | non | identifiant d'un motif de jeu d'accords (`savoir/motifs/`) pour l'export MIDI ; absent : accords plaques |
 | `harmonie.depart_tonique`, `harmonie.boucle` | non | contraintes de `progression-contraintes`, vraies par defaut. `boucle` vaut aussi pour la conduite des voix de la piece |
 | `sections[].nom` | non | defaut : A, B, C... |
 | `sections[].mesures` | oui | de 1 a 256, et 256 accords au plus par section (mesures x accords par mesure) et dans la piece |
@@ -440,6 +441,16 @@ Avec la moindre erreur, aucune regle n'est chargee. Chaque message nomme le fich
 ```
 regles/voix.json : champ "regles[2].niveau" : "X" : attendu P, C ou I
 ```
+
+## Motifs
+
+Section `motifs` du manifeste, fichiers `{ "format": 1, "motifs": [...] }`. Un motif porte les champs d'une regle (id,
+titre, niveau, source, test) et : `mesure` ("2/4", "3/4", "4/4", "2/2", "6/8", "12/8"), `pas` (1 a 64, toutes
+mesures), `mesures` (1 a 4, defaut 1), `duree` ("accord" : la grille s'etale sur l'accord ; absent : elle dure ses
+mesures), `swing` (50 a 75, nombre de pas pair), `gate` (5 a 100), `voix` : un objet de lignes `A` (accord entier),
+`B` (basse), `H` (voix du haut), `1` a `8` (index depuis la voix grave), chacune une grille d'autant de symboles que
+de pas (espaces permis) : `X` accent, `x` attaque, `g` note fantome, `-` tenue, `.` silence. Une grille ne commence pas
+par une tenue ; 64 attaques au plus. Lecture : regle `motif-lecture`.
 
 ## Ajouter une regle
 

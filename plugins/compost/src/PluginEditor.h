@@ -232,7 +232,7 @@ private:
     Selecteur selecteur;
 
     // Cadre secondaire.
-    juce::ComboBox accords, sons, rythme, texture, sortie, chiffrage, communes;
+    juce::ComboBox accords, sons, duree, motif, texture, sortie, chiffrage, communes;
     juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     BoutonClip clipBasse, clipAccords; // un fichier MIDI par role
 

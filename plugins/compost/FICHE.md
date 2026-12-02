@@ -19,7 +19,10 @@ alterations, nom de chaque note), le selecteur d'accords dans la fenetre a la pl
 grande. Version 0.0.5 (2026-12-02, retours de Fx sur le 0.0.4) : un clic sur une case ou sur un accord du selecteur le
 fait entendre, l'octave est ecrite sur la portee, le reglage Chiffrage passe au-dessus du cycle, plus de clignotement
 a l'ouverture du selecteur. Version 0.0.6 (2026-12-02, retours de Fx sur le 0.0.5) : clic sur une note pour l'entendre
-seule, le selecteur attend "Fixer" au lieu de fixer et fermer au premier clic.
+seule, le selecteur attend "Fixer" au lieu de fixer et fermer au premier clic. Version 0.0.7 (2026-12-02, etape D, strumming) : le reglage Rythme est remplace par la
+duree d'un accord (2 mesures, 1 mesure, 1/2 mesure) et un Motif de jeu d'accords (26 motifs sources : plaque,
+blanches, noires, croches, doubles, valse, skank, gallop, ghost, funk, claves, tresillo, pompe, bossa, stride,
+shuffle, arpeges, Alberti...), joues en lecture et dans les clips.
 
 ## Intention
 
@@ -45,8 +48,9 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 - Pupitres : le premier chef declare dans le processus du DAW (le meneur) recopie sa table, depuis son fil, dans
   une diffusion commune (meme regle : SpinLock, `ScopedTryLock` cote audio). Un pupitre la lit et joue son role.
   Sans chef : il se tait et le dit.
-- Lecture : position de l'hote en noires -> case du cycle (une case = une mesure de l'hote, ou une demi-mesure en
-  rythme "deux") -> notes du role : Basse = la voix grave (canal 1), Accords = les trois voix du haut (canal 2),
+- Lecture : position de l'hote en noires -> case du cycle (une case = deux mesures, une mesure ou une demi-mesure de
+  l'hote, reglage Duree) -> frappes du motif dans la case (le motif repart au debut de chaque case, se repete s'il
+  est plus court, est coupe s'il est plus long ; regle `motif-lecture`) -> notes du role : Basse = la voix grave (canal 1), Accords = les trois voix du haut (canal 2),
   Sortie "les quatre voix" = les deux. Le cycle est ancre au debut du morceau et boucle : partir de la mesure k donne
   ce que donne la lecture depuis zero a la mesure k.
 - Accords tenus : au debut de chaque case, les notes qui partent recoivent leur note-off, les nouvelles leur
@@ -77,7 +81,9 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 |---|---|---|---|---|
 | accords | Accords | 2 a 8 | 4 | Longueur du cycle |
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
-| rythme | Rythme | Un, Deux accords par mesure | Un | Deux : le cycle va deux fois plus vite (cycle impair : joue deux fois) |
+| duree_accord | Duree | 2 mesures, 1 mesure, 1/2 mesure | 1 mesure | Duree d'un accord (rythme harmonique). 1/2 mesure et cycle impair : le cycle est joue deux fois |
+| motif | Motif | les 26 motifs de `savoir/motifs/jeux.json`, dans l'ordre de `motifsDuPlugin` | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
+| rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7 |
 | texture | Texture | Voix independantes, Voix en fusion | Voix independantes | Independantes : les voix evitent quintes et octaves paralleles, conduite classique. Fusion : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords |
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
@@ -85,7 +91,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Propre a l'instance |
 
 Hors facade : deux zones a tirer vers une piste du DAW, "Glisser la basse" et "Glisser les accords", qui deposent le
-cycle de ce role en fichier MIDI (accords tenus, une case par mesure ou demi-mesure, nomme d'apres le role, la
+cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction `compost::rythmer`, nomme d'apres le role, la
 tonique, le mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef comme sur un pupitre.
 
 ## Interface
@@ -111,7 +117,7 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   Leland (SIL OFL 1.1, `notation/`), embarquee telle quelle.
 - Au-dessus du cycle : l'aide du clic a gauche, le reglage Chiffrage a droite (la ou se voit son effet, visible aussi
   quand le selecteur est ouvert).
-- Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin ; dessous les deux zones a glisser et
+- Cadre "Cycle et sortie" : Accords, Sons, Duree, Motif, Texture, Sortie, Temoin ; dessous les deux zones a glisser et
   Notes communes.
 - Ecoute au clic : un clic sur une tete de note de la portee fait entendre cette note seule (sur le canal de sa voix,
   meme si l'instance joue l'autre role) ; un clic ailleurs dans une case du cycle (chef comme pupitre) fait entendre
@@ -148,7 +154,7 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
 ## Emplacements et saisie accord par accord
 
 - Emplacements : le parametre `emplacement` choisit une case parmi 8. Chacune range les reglages du chef (tonique,
-  gamme, style, surprise, graine, accords, sons, rythme, texture) et les cases saisies du cycle. Changer
+  gamme, style, surprise, graine, accords, sons, duree, motif, texture) et les cases saisies du cycle. Changer
   d'emplacement remet ces reglages (vus par l'hote comme des gestes) ; tourner un reglage le range dans
   l'emplacement courant ; un emplacement jamais visite prend une copie des reglages du moment. Lu 20 fois par seconde
   sur le fil de message, jamais sur le fil audio ; la nouvelle table entre a la mesure suivante.
@@ -201,7 +207,7 @@ langue ou la taille de bloc.
 
 Automatique (`tests/routage_tests.cpp`, `compost_routage`) : base embarquee = base du disque ; table du chef = ce que
 donne la vraie ligne de commande pour la meme recette (six jeux de reglages) ; 700 combinaisons de mode, sons,
-longueur et rythme (refus attendus seulement la ou le moteur ne peut rien) ; refus qui garde la table d'avant ;
+longueur et duree d'accord (refus attendus seulement la ou le moteur ne peut rien) ; refus qui garde la table d'avant ;
 langue francaise ; aucune allocation dans `processBlock` pendant que de nouvelles tables arrivent ; conversion de
 l'etat 0.0.x ; lecture : chaque case joue les voix du role dans la table, notes communes tenues, evenements aux
 seuls debuts de case, aucune note pendue ni doublee, memes notes a 32, 441 et 512 echantillons, depart a la mesure k,
@@ -226,7 +232,7 @@ Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), 
 
 ## Hors perimetre
 
-Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
+Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, nuances, batterie (palier 3), melodie, plusieurs sections, modulation, ecriture de clips dans le
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
@@ -241,4 +247,9 @@ Set, repli par memoire partagee entre processus.
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
 - SUPPOSE (etape 5) : emprunts sans probabilite (le moteur ne classe que les accords de la recette).
+- SUPPOSE (0.0.7) : notes communes tenues seulement entre notes plaquees qui durent tout leur accord ; avec un motif
+  rythme, chaque attaque rejoue la note (question 6 du cadrage, choix a). Un Set d'avant 0.0.7 en "Deux par mesure" garde ce
+  qu'il jouait : 1/2 mesure, plaque (question 5, choix a).
+- SUPPOSE (0.0.7) : un motif sans ligne de basse (skank, ghost, funk, charleston, bubble) laisse la basse tenir
+  l'accord ; forces X 110, x 85, g 30 et gate par motif, a regler a l'oreille ; grilles "deduites" a valider.
 - Nom de travail Compost (`DECISIONS.md`). `code` et `cible` sont figes : si le nom change, seul le nom affiche changera.
