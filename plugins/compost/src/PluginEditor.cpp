@@ -22,7 +22,8 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const int colonneCourante = lecture && pasCourant >= 0 ? static_cast<int> (pasCourant % compost_essai::pasParMesure) : -1;
 
     auto zone = area.reduced (static_cast<float> (m::gap));
-    const auto noms = PluginProcessor::nomsDesRoles();
+    // Les quatre motifs de l'essai 0.0.x (src/Motifs.h), remplaces par la lecture de la table du chef a l'etape 3.
+    const juce::String noms[] = { "Basse", "Accords", juce::String::fromUTF8 ("Arpège"), juce::String::fromUTF8 ("Mélodie") };
     const float largeurNoms = 72.0f;
     const float hauteurLigne = zone.getHeight() / static_cast<float> (compost_essai::nbRoles);
     const float largeurPas = (zone.getWidth() - largeurNoms) / static_cast<float> (compost_essai::pasParMesure);
@@ -75,9 +76,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (menu);
         attache = std::make_unique<Choix> (p.apvts, id, menu);
     };
-    remplir (mode, "mode", "Chef : impose sa tonique à toutes les instances. Pupitre : suit la tonique du chef.", modeAttache);
-    remplir (role, "role", "Le motif joué par cette instance. Chaque rôle sort sur son canal MIDI (1 à 4).", roleAttache);
-    remplir (tonique, "tonique", "Tonique de la progression i, iv, V, i. Sur un pupitre, elle ne sert que si aucun chef n'est vu.", toniqueAttache);
+    remplir (mode, "mode", "Chef : compose la progression et l'impose. Pupitre : suit le chef.", modeAttache);
+    remplir (role, "role", "Accords : les trois voix du haut. Basse : la voix grave.", roleAttache);
+    remplir (tonique, "tonique", "Tonique de la progression. Sur un pupitre, elle ne sert que si aucun chef n'est vu.", toniqueAttache);
     remplir (sortie, "sortie", "Son rôle : un seul motif. Tous les rôles : les quatre motifs à la fois, canaux 1 à 4.", sortieAttache);
 
     clip.setButtonText (droz::ui::upper (juce::String::fromUTF8 ("Glisser le clip")));
@@ -132,6 +133,21 @@ juce::String PluginEditor::etat() const
     if (chefs > 1)
         texte << " - attention, " << juce::String (chefs) << " chefs";
     texte << " - " << juce::String (instances) << " instance(s)";
+
+    // Le chef : sa progression, ou le message si la derniere composition a echoue (la table d'avant reste).
+    if (chef)
+    {
+        const auto erreur = processor.chef().erreur();
+        const auto table = processor.chef().derniere();
+        if (! erreur.empty())
+            texte << juce::String::fromUTF8 (" - composition impossible : ") << juce::String::fromUTF8 (erreur.c_str());
+        else if (table.cases > 0)
+        {
+            texte << " - cycle :";
+            for (int i = 0; i < table.cases; ++i)
+                texte << " " << juce::String::fromUTF8 (table.chiffrages[i]);
+        }
+    }
 
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";

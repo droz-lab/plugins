@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 
+#include "Chef.h"
 #include "Motifs.h"
 
 #include <atomic>
@@ -53,7 +54,8 @@ public:
     /** Ecrit 4 mesures du role courant dans un fichier MIDI temporaire (fil de l'interface). */
     juce::File ecrireClip() const;
 
-    static juce::StringArray nomsDesRoles();
+    static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2)
+    static juce::StringArray nomsDesModes();   // modesDuPlugin, nommes comme dans la base
     static juce::StringArray nomsDesNotes();
 
     juce::AudioProcessorValueTreeState apvts;
@@ -67,8 +69,17 @@ public:
     std::atomic<bool> vuChefPresent { false };
 
     // Base de connaissances embarquee (src/Savoir.h), lue a la construction, sur le fil de message : la premiere
-    // instance du processus l'analyse (environ 50 ms), les suivantes la retrouvent. Le chef s'en servira a l'etape 2.
+    // instance du processus l'analyse (environ 50 ms), les suivantes la retrouvent.
     const bool baseValide;
+
+    // Reglages du chef lus dans les parametres (atomiques) : le fil du chef s'en sert. Faux si l'instance est pupitre.
+    bool reglagesDuChef (compost_plugin::Reglages&) const noexcept;
+
+    // Le chef (src/Chef.h) : compose hors du fil audio, publie une table fixe. Cree a la construction.
+    compost_plugin::Chef& chef() noexcept { return *compositeur; }
+
+    // Copie de la table vue par le fil audio au dernier bloc (pour les tests : numero de la table utilisee).
+    std::atomic<std::uint32_t> vuNumeroTable { 0 };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -100,6 +111,17 @@ private:
     std::atomic<float>* pTonique = nullptr;
     std::atomic<float>* pSortie = nullptr;
     std::atomic<float>* pTemoin = nullptr;
+    std::atomic<float>* pGamme = nullptr;
+    std::atomic<float>* pStyle = nullptr;
+    std::atomic<float>* pSurprise = nullptr;
+    std::atomic<float>* pGraine = nullptr;
+    std::atomic<float>* pAccords = nullptr;
+    std::atomic<float>* pSons = nullptr;
+    std::atomic<float>* pRythme = nullptr;
+    std::atomic<float>* pTexture = nullptr;
+
+    std::unique_ptr<compost_plugin::Chef> compositeur;
+    compost_plugin::Table tableAudio; // copie du fil audio, mise a jour par Chef::lire (lecture : etape 3)
 
     static constexpr int maxActives = 48;
     static constexpr int maxVoix = 8;

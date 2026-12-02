@@ -1,0 +1,97 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include "compost/recette.h"
+
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <type_traits>
+
+// Le chef (paliers/PALIER-2.md, etape 2) : ses reglages deviennent une recette, le moteur la compose dans un fil hors
+// temps reel, et le resultat est copie dans une table de taille fixe, publiee sous juce::SpinLock. Le fil audio ne
+// fait qu'un ScopedTryLock et une copie : aucun calcul, aucune allocation. Si la composition echoue, la table d'avant
+// reste publiee et le message est garde pour l'interface.
+namespace compost_plugin
+{
+// Les modes et les styles proposes, dans un ordre fige : le rang est la valeur du reglage, gardee dans l'etat et dans
+// les automations de l'hote. Un mode ajoute a la base s'ajoute en fin de liste (test compost_routage).
+extern const char* const modesDuPlugin[];
+extern const int nbModes;
+extern const char* const stylesDuPlugin[]; // identifiants de profils de style (savoir/profils/)
+extern const int nbStyles;
+
+struct Reglages
+{
+    int tonique = 9;        // classe de hauteur, do = 0
+    int gamme = 5;          // rang dans modesDuPlugin (eolien)
+    int style = 1;          // rang dans stylesDuPlugin (rock-pop-folk)
+    int surprise = 50;      // en centiemes, de 0 a 100 : la recette l'ecrit exactement
+    int graine = 0;         // de 0 a 9999
+    int accords = 4;        // longueur du cycle, de 2 a 8
+    int sons = 3;           // 3 (triades) ou 4 (quatre sons)
+    int accordsParMesure = 1;
+    bool fusion = false;    // texture : voix independantes ou fusion
+    bool operator== (const Reglages&) const = default;
+};
+
+constexpr int casesMax = 16;     // 8 accords, deux par mesure, cycle impair joue deux fois
+constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
+constexpr int chiffrageMax = 32; // octets, zero final compris
+
+// Table publiee aux pupitres : de taille fixe, copiable par memcpy.
+struct Table
+{
+    int cases = 0;            // 0 : aucune table encore
+    int accordsParMesure = 1;
+    int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
+    char chiffrages[casesMax][chiffrageMax] {};
+    std::uint32_t numero = 0; // monte a chaque publication
+};
+static_assert (std::is_trivially_copyable_v<Table>);
+
+// La recette JSON des reglages, telle que la ligne de commande la lirait (meme base = meme composition).
+// Vide si les reglages ne se traduisent pas (mode absent de la base...) : "erreur" dit pourquoi.
+std::string recetteDe (const compost::Base&, const Reglages&, std::string& erreur);
+
+// Copie une composition dans une table. Faux si elle n'y tient pas (trop de cases, autre nombre de voix, hauteur hors
+// de 0 a 127, chiffrage trop long) : "erreur" dit pourquoi.
+bool tableDe (const compost::Composition&, Table&, std::string& erreur);
+
+// Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests).
+bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);
+
+class Chef final : private juce::Thread
+{
+public:
+    // "reglages" est appele depuis le fil du chef : il lit les parametres (atomiques) et rend faux si l'instance n'est
+    // pas chef (rien a composer).
+    Chef (const compost::Base&, std::function<bool (Reglages&)> reglages);
+    ~Chef() override;
+
+    // Fil audio : copie la table publiee si elle est plus recente que "dest". Verrou pris : on garde l'ancienne.
+    // Rend vrai si "dest" a change.
+    bool lire (Table& dest) noexcept;
+
+    // Fil de l'interface ou des tests.
+    Table derniere() const;               // la table publiee (verrou bloquant bref, jamais sur le fil audio)
+    std::string erreur() const;           // vide si la derniere composition a reussi
+    bool attendre (int millisecondes);    // vrai quand les reglages courants ont ete traites (tests)
+
+private:
+    void run() override;
+
+    const compost::Base& base;
+    std::function<bool (Reglages&)> lireReglages;
+
+    juce::SpinLock verrouTable;
+    Table publiee;
+
+    mutable juce::CriticalSection verrouEtat; // erreur et derniers reglages traites : jamais touches par le fil audio
+    std::string message;
+    Reglages traites;
+    bool dejaTraite = false;
+};
+}

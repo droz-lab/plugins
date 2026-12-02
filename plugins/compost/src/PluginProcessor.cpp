@@ -7,7 +7,8 @@
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
-constexpr int stateVersion = 1;
+// 2 (palier 2, etape 2) : role ramene a Basse, Accords ; un ancien Arpege ou Melodie devient Accords.
+constexpr int stateVersion = 2;
 constexpr double pasEnNoires = 0.25; // un pas = une double croche
 constexpr double tolerancePpq = 1.0e-3;
 
@@ -25,7 +26,19 @@ Partage& partage() noexcept
 
 juce::StringArray PluginProcessor::nomsDesRoles()
 {
-    return { "Basse", "Accords", juce::String::fromUTF8 ("Arpège"), juce::String::fromUTF8 ("Mélodie") };
+    return { "Basse", "Accords" };
+}
+
+juce::StringArray PluginProcessor::nomsDesModes()
+{
+    juce::StringArray noms;
+    const auto& base = compost_plugin::baseEmbarquee();
+    for (int i = 0; i < compost_plugin::nbModes; ++i)
+    {
+        const auto* m = base.mode (compost_plugin::modesDuPlugin[i]);
+        noms.add (juce::String::fromUTF8 (m != nullptr ? m->nom.c_str() : compost_plugin::modesDuPlugin[i]));
+    }
+    return noms;
 }
 
 juce::StringArray PluginProcessor::nomsDesNotes()
@@ -44,11 +57,22 @@ PluginProcessor::PluginProcessor()
     pTonique = apvts.getRawParameterValue ("tonique");
     pSortie = apvts.getRawParameterValue ("sortie");
     pTemoin = apvts.getRawParameterValue ("temoin");
+    pGamme = apvts.getRawParameterValue ("gamme");
+    pStyle = apvts.getRawParameterValue ("style");
+    pSurprise = apvts.getRawParameterValue ("surprise");
+    pGraine = apvts.getRawParameterValue ("graine");
+    pAccords = apvts.getRawParameterValue ("accords");
+    pSons = apvts.getRawParameterValue ("sons");
+    pRythme = apvts.getRawParameterValue ("rythme");
+    pTexture = apvts.getRawParameterValue ("texture");
     partage().instances.fetch_add (1);
+    compositeur = std::make_unique<compost_plugin::Chef> (compost_plugin::baseEmbarquee(),
+                                                          [this] (compost_plugin::Reglages& r) { return reglagesDuChef (r); });
 }
 
 PluginProcessor::~PluginProcessor()
 {
+    compositeur.reset(); // arrete le fil du chef avant que les parametres disparaissent
     declarerChef (false);
     partage().instances.fetch_sub (1);
 }
@@ -61,7 +85,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "mode", 1 }, "Mode", juce::StringArray { "Chef", "Pupitre" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "role", 1 }, juce::String::fromUTF8 ("Rôle"), nomsDesRoles(), 0));
+        juce::ParameterID { "role", 1 }, juce::String::fromUTF8 ("Rôle"), nomsDesRoles(), 1));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "tonique", 1 }, "Tonique", nomsDesNotes(), 9));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
@@ -73,6 +97,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
         0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
+
+    // Palier 2, etape 2 : les reglages du chef (paliers/PALIER-2.md, "Reglages"). Identifiants figes des leur sortie.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "gamme", 1 }, "Gamme", nomsDesModes(), 5)); // eolien
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "style", 1 }, "Style",
+        juce::StringArray { "Classique", "Rock/Pop/Folk", "Jazz/Funk/Hip-hop", "Electro", "Perso" }, 1));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "surprise", 1 }, "Surprise", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.5f));
+    layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "graine", 1 }, "Graine", 0, 9999, 0));
+    layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "accords", 1 }, "Accords", 2, 8, 4));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "sons", 1 }, "Sons", juce::StringArray { "Triades", "Quatre sons" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "rythme", 1 }, "Rythme",
+        juce::StringArray { "Un accord par mesure", "Deux accords par mesure" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "texture", 1 }, "Texture",
+        juce::StringArray { juce::String::fromUTF8 ("Indépendantes"), "Fusion" }, 0));
 
     return layout;
 }
@@ -114,6 +157,22 @@ void PluginProcessor::declarerChef (bool chef) noexcept
         partage().chefs.fetch_add (1);
     else
         partage().chefs.fetch_sub (1);
+}
+
+bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcept
+{
+    if (choix (pMode, 1) != 0)
+        return false;
+    r.tonique = choix (pTonique, 11);
+    r.gamme = choix (pGamme, compost_plugin::nbModes - 1);
+    r.style = choix (pStyle, compost_plugin::nbStyles - 1);
+    r.surprise = juce::jlimit (0, 100, juce::roundToInt (pSurprise->load() * 100.0f));
+    r.graine = choix (pGraine, 9999);
+    r.accords = juce::jlimit (2, 8, juce::roundToInt (pAccords->load()));
+    r.sons = choix (pSons, 1) == 1 ? 4 : 3;
+    r.accordsParMesure = choix (pRythme, 1) == 1 ? 2 : 1;
+    r.fusion = choix (pTexture, 1) == 1;
+    return true;
 }
 
 //==============================================================================
@@ -257,9 +316,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     buffer.clear();
     sortieMidi.clear(); // le MIDI entrant est ignore : il n'est pas renvoye
 
+    // Table du chef : copie de taille fixe si une plus recente est publiee (ScopedTryLock, aucun calcul ici).
+    if (compositeur->lire (tableAudio))
+        vuNumeroTable = tableAudio.numero;
+
     const int numSamples = buffer.getNumSamples();
     const bool chef = choix (pMode, 1) == 0;
-    const int role = choix (pRole, compost_essai::nbRoles - 1);
+    const int role = choix (pRole, 1);
     const bool tousLesRoles = choix (pSortie, 1) == 1;
 
     // Etat partage : le chef publie sa tonique, le pupitre la lit s'il voit un chef.
@@ -375,7 +438,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 //==============================================================================
 juce::File PluginProcessor::ecrireClip() const
 {
-    const int role = choix (pRole, compost_essai::nbRoles - 1);
+    const int role = choix (pRole, 1);
     const int tonique = vuTonique.load();
     constexpr int ticksParNoire = 960;
     constexpr int ticksParPas = ticksParNoire / 4;
@@ -440,8 +503,24 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return; // etat illisible : on garde les reglages courants plutot que de planter
 
     auto state = juce::ValueTree::fromXml (*xml);
+    // Etat d'avant la version 2 : quatre roles (Basse, Accords, Arpege, Melodie). Arpege et Melodie deviennent Accords.
+    if (static_cast<int> (state.getProperty ("version_etat", 1)) < 2)
+        for (auto enfant : state)
+            if (enfant.getProperty ("id").toString() == "role" && static_cast<double> (enfant.getProperty ("value", 0.0)) >= 1.5)
+                enfant.setProperty ("value", 1.0, nullptr);
     editorWidth = juce::jlimit (560, 1600, static_cast<int> (state.getProperty ("largeur", 640)));
     editorHeight = juce::jlimit (360, 1200, static_cast<int> (state.getProperty ("hauteur", 400)));
+    // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
+    // courante de l'instance.
+    for (auto* parametre : getParameters())
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (parametre))
+            if (! state.getChildWithProperty ("id", p->getParameterID()).isValid())
+            {
+                juce::ValueTree enfant ("PARAM");
+                enfant.setProperty ("id", p->getParameterID(), nullptr);
+                enfant.setProperty ("value", p->convertFrom0to1 (p->getDefaultValue()), nullptr);
+                state.appendChild (enfant, nullptr);
+            }
     apvts.replaceState (state);
 }
 

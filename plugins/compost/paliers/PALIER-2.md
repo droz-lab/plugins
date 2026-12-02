@@ -132,8 +132,8 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
 1. Fait le 2026-12-02 (voir `../NOTES.md`). Base embarquee : `chargerBase` depuis des fichiers en memoire (meme verification, meme ordre que sur disque),
    fichiers de `savoir/` mis dans le plugin par `juce_add_binary_data`. Le plugin lie le moteur. Tonique : choix de
    l'ecriture (la# ou sib) qui garde l'armature la plus simple, dans le moteur avec son test.
-2. Chef : reglages vers recette, composition en tache de fond, table fixe publiee. Tests : meme reglages = meme table
-   que la ligne de commande ; aucun calcul ni allocation sur le fil audio.
+2. Fait le 2026-12-02 (voir `../NOTES.md`). Chef : reglages vers recette, composition en tache de fond, table fixe
+   publiee. Tests : meme reglages = meme table que la ligne de commande ; aucun calcul ni allocation sur le fil audio.
 3. Pupitres et lecture : accords tenus, basse, changement a la mesure suivante, transport. Tests de routage adaptes.
 4. Glisser-deposer du cycle par role. Emplacements de presets (8 cases, reglages du chef ranges par case).
    Saisie accord par accord, cote moteur : une fonction `suggestions` qui, pour une case du cycle et les accords
@@ -183,6 +183,17 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 - SUPPOSE : role par defaut Accords (le chef joue les accords, un pupitre la basse).
 - SUPPOSE : changement de table a la mesure suivante (pas a la fin du cycle).
 - Les reglages du chef sur un pupitre sont ignores ; a griser dans l'interface.
+- SUPPOSE (etape 2, 2026-12-02), question posee a Fx : pentatonique majeure ou mineure en triades avec un cycle
+  impair (3, 5 ou 7 accords) ne compose pas (deux triades seulement, et deux accords voisins doivent differer). Le
+  chef garde la table d'avant et affiche le message. Choix proposes : A) refus affiche, la table d'avant reste (fait,
+  recommande : rien de cache, l'interface de l'etape 5 pourra griser) ; B) passer seul en quatre sons et le dire ;
+  C) arrondir le cycle au nombre pair superieur et le dire.
+- SUPPOSE (etape 2) : la recette du chef est fixe hors reglages : tempo 120 (sans effet sur la table), mesure 4/4,
+  une section "A", depart sur la tonique et boucle, quatre voix, ecriture libre, tessitures par defaut. Avec deux
+  accords par mesure et un cycle impair, la section fait N mesures et le cycle s'y joue deux fois.
+- Ecart signale (etape 2) : le plan d'architecture parlait d'une permutation de pointeur pour publier la table ;
+  la regle du depot (CLAUDE.md, code temps reel, qui prime sur DECISIONS.md) et cette fiche disent copie de taille
+  fixe sous SpinLock. C'est la copie qui est faite (780 octets au plus).
 - SUPPOSE (etape 1, 2026-12-02) : tonique a egalite de quintes (six dieses ou six bemols : fa# ou solb majeur, re# ou
   mib mineur), l'ecriture en bemols (solb majeur, mib mineur). Regle `tonique-ecriture`, a valider par Fx. Le reste
   suit l'armature la plus simple (sib majeur plutot que la# majeur), deja demande.
