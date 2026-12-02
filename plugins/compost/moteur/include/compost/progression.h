@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Generateur de progressions (paliers/PALIER-1.md, module 7 ; regles progression-contraintes et
@@ -28,6 +29,10 @@ namespace compost
 struct Demande
 {
     std::string profil;                // identifiant du profil de style
+    // Ponderation des styles (regle style-ponderation ; cadrage du catalogue, section 3). Vide : le modele du profil,
+    // comme avant. Sinon : (identifiant de profil, poids >= 0), le modele est le melange des styles pese par ces poids
+    // (Modele::melange) ; "profil" garde la theorie (fonctions) et, vide, prend le style le plus lourd.
+    std::vector<std::pair<std::string, double>> styles;
     std::string mode;                  // identifiant ou alias du mode
     int sons = 3;                      // 3 : triades. 4 : triades et accords de quatre sons
     // Une case par accord, dans l'ordre. "?" : libre. Sinon un chiffrage classique lu dans le mode ("V7").
@@ -167,4 +172,31 @@ struct ChoixRang
 };
 
 ChoixRang choisirAuRang (const Base&, const Demande&, const Catalogue& liste, double rang, bool tirage);
+
+// Scores de style (regle style-score ; cadrage du catalogue, sections 2.4 et 3.1). Pour chaque progression, et pour
+// chaque style de la base (profil qui a un champ "style", dans l'ordre de la base) : P_s, sa probabilite dans le modele
+// de ce style seul (le produit, case apres case, de la probabilite de chaque accord apres ses deux voisins d'avant,
+// parmi les accords permis, comme la part du catalogue), divisee par la moyenne des P_t de tous les styles. 1 : aussi
+// courante dans ce style qu'en moyenne ; 2 : deux fois plus ; pres de 0 : bien plus rare dans ce style (ou accord
+// hors de son alphabet). Les cases imposees de la demande ne comptent pas pour elles-memes (le meme accord pour toutes
+// les progressions notees ensemble) ; les transitions qui en partent comptent. Pour noter une progression entiere, la
+// demande a toutes ses cases libres ("?"). Memes contraintes que la demande (mode, sons, emprunts, depart, boucle) ;
+// la ponderation et le profil de la demande ne servent pas. Une progression = un accord par case de la demande.
+struct ScoresStyle
+{
+    std::vector<std::string> profils;     // identifiants des styles, dans l'ordre de la base
+    std::vector<std::string> noms;        // leurs noms courts ("Jazz")
+    std::vector<std::vector<double>> scores; // scores[progression][style]
+    std::string erreur;
+
+    explicit operator bool() const { return erreur.empty(); }
+};
+
+ScoresStyle scoresStyle (const Base&, const Demande&, const std::vector<std::vector<Accord>>& progressions);
+
+// Le filtre par style (regle style-filtre, retour d'ecoute 6 : pas de categorie hermetique) : les rangs, dans la liste,
+// des progressions dont le score dans ce style atteint "seuil" (1 : au moins aussi courante qu'en moyenne). Rien n'est
+// retire du catalogue ; style hors de la liste : toutes.
+inline constexpr double seuilFiltreStyle = 1.0; // SUPPOSE : a regler a l'oreille
+std::vector<int> filtrerStyle (const ScoresStyle&, int style, double seuil = seuilFiltreStyle);
 }

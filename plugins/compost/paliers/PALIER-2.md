@@ -306,6 +306,27 @@ au clic d'une ligne, choix au double-clic, Entree ou "Choisir". Moteur 0.10.0, p
   generateur au style mesure (Surprise 0,5) avec la graine, et la liste le dit. A revoir avec les tables par style.
 - Le curseur va au cent-millieme de la masse (0,001 %) : une ligne choisie, meme rare, se retrouve sous son point.
 
+## Etape H (2026-12-02) : tables par style, 0.0.11
+
+Fait (cadrage du catalogue, section 3 et etape 4 ; `DECISIONS.md`, reponse 3 et retour d'ecoute 6) : six tables de
+ChoCo (jazz, blues, latin et bresil, folk et country, soul et funk, classique) a cote de pop rock, chacune avec sa
+notice (`savoir/tables/NOTICE.md`) et l'empreinte de l'archive ; le modele devient un melange pese de styles (regle
+`style-ponderation`) ; `style` muet avec conversion (etat version 6) ; score de style par progression (regle
+`style-score`) dans le rapport, dans `compost catalogue` et dans la liste du plugin ; filtre par style de la liste
+(regle `style-filtre`). Moteur 0.11.0, plugin 0.0.11.
+
+- Pop rock pese seul redonne les tables actuelles : teste au bit pres (progression, catalogue, table du chef).
+- SUPPOSE (0.0.11) : "un peu de" = 35 % ; filtre a partir d'un score de 1, affichage seulement (le rang et Nouvelle
+  parcourent toute la liste) ; Electro et Perso d'un etat d'avant -> Pop rock, Jazz/Funk/Hip-hop -> Jazz et un peu de
+  Soul et funk ; score = P dans le style / moyenne des P des styles, cases imposees exclues ; menus Style et Un peu de
+  ne montrent que les deux poids les plus lourds (un troisieme, mis par automation, est remis a 0 au prochain geste
+  sur ces menus).
+- SUPPOSE (0.0.11) : sous-corpus de ChoCo gardes et exclus, regle genre iReal Pro -> style, grilles de plus de 1000
+  accords et exercices ecartes (`outils/donnees/LISEZMOI.md`, "choco.py"). Licences d'origine de When in Rome,
+  Nottingham, iReal Pro, Jazz Corpus et Winterreise a relire avant la 1.0.0.
+- Reste de l'etape 4 du cadrage : Chordonomicon en comptages agreges (styles absents de ChoCo). Suite : etape I,
+  familles de fonctions.
+
 ## Retours d'ecoute du 0.1 (2026-12-02), etape A : 0.0.3
 
 Fait : ordre du menu des gammes, tonique a egalite en dieses, reglage `chiffrage`, reglage `communes`, case liberee

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -31,9 +32,18 @@ public:
     // Un comptage de degres (pas d'accords) est refuse : le message le dit dans "erreur".
     static Modele depuis (const Systeme&, const std::vector<const Comptage*>&, std::string* erreur = nullptr);
 
+    // Melange de styles (paliers/CADRAGE-CATALOGUE.md, section 3 ; regle style-ponderation). Chaque part : les
+    // comptages d'un style et son poids. Les parts de poids nul sont ecartees ; une seule part restante donne
+    // exactement le modele "depuis" de ses comptages (pop rock pese seul = les tables d'avant). Sinon chaque style
+    // garde son modele, sur un alphabet commun (les qualites de toutes les parts), et la probabilite d'un accord est
+    // la moyenne des probabilites des styles, pesee par les poids : p (e) = somme w_s p_s (e) / somme w_s.
+    // Poids negatif, non fini, ou tous nuls : refuse, le message le dit dans "erreur".
+    static Modele melange (const Systeme&, const std::vector<std::pair<std::vector<const Comptage*>, double>>& parts,
+                           std::string* erreur = nullptr);
+
     int taille() const { return periode * static_cast<int> (qualites.size()); } // symboles de l'alphabet
     int ordre() const { return ordreMax; }                                     // plus long contexte utile
-    bool vide() const { return suites.empty(); }
+    bool vide() const;
 
     // Le symbole d'un accord : la classe de sa fondamentale reelle et sa qualite. Renversement et
     // orthographe ne comptent pas ; un accord applique est ramene a sa fondamentale reelle.
@@ -49,10 +59,14 @@ public:
     int distribution (std::span<const int> contexte, std::vector<double>& p) const;
 
 private:
+    static Modele construire (const Systeme&, const std::vector<const Comptage*>&, const std::set<int>& sons);
+
     int periode = 0;
     int ordreMax = 0;
     std::vector<int> qualites; // rangs dans Systeme::qualites, dans l'ordre du systeme
     // contexte -> (symbole suivant, occurrences), tries par symbole.
     std::map<std::vector<int>, std::vector<std::pair<int, std::int64_t>>> suites;
+    // Non vide : un melange. Chaque style, son poids divise par la somme ; memes periode et alphabet que ce modele.
+    std::vector<std::pair<Modele, double>> parts;
 };
 }

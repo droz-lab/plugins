@@ -123,8 +123,9 @@ La notice (source, niveau, test) est celle de la famille.
 
 Racine : `{ "format": 1, "tables": [ ... ] }`. Une table = un corpus compte. Elle dit combien de fois des suites
 d'accords se rencontrent ; elle ne calcule ni probabilite ni surprise (c'est le travail du generateur, etape 4).
-Les fichiers de `tables/` sont ecrits par `../outils/donnees/tables.py`, jamais a la main. Un corpus par fichier,
-pour que chaque fichier ait une seule licence d'origine ; les notices sont dans `tables/NOTICE.md`.
+Les fichiers de `tables/` sont ecrits par `../outils/donnees/tables.py` (Rock Corpus, Billboard) et
+`../outils/donnees/choco.py` (une table par style tiree de ChoCo), jamais a la main. Un corpus par fichier,
+pour que chaque fichier ait une seule licence d'origine (ChoCo : un fichier par style, tous sous la CC BY 4.0 de ChoCo) ; les notices sont dans `tables/NOTICE.md`.
 
 Exemple abrege. Les comptes sont ceux du Rock Corpus ; les symboles sont renumerotes (le vrai fichier en a 36)
 et `hors` n'a ici qu'une de ses raisons :
@@ -239,6 +240,7 @@ Racine : `{ "format": 1, "profils": [ ... ] }`. Exemple complet : `profils/famil
 | `systeme` | le systeme de hauteurs du profil |
 | `tables` | les tables ou le profil tire ses probabilites. Leurs comptes s'additionnent : chaque accord annote pese autant, quel que soit le corpus. Liste vide : rien n'est mesure, le tirage se fait a egalite et le rapport le dit |
 | `fonction` | facultatif : la fonction qui etiquette les accords. Absente : pas d'etiquettes |
+| `style` | facultatif : le nom court d'un style pesable ("Jazz"). Present, le profil est un style : on peut le peser (regle `style-ponderation`) et chaque progression y recoit un score (regle `style-score`). Un style repose sur au moins une table ; deux styles n'ont jamais le meme nom |
 
 La notice dit ce qui est mesure et ce qui ne l'est pas : niveau `P` pour un profil qui repose sur des tables, `C`
 pour une convention sourcee, `I` signe pour le reste. Le titre le dit en clair.
@@ -397,6 +399,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `tonique` | oui | nom de note, dans une des langues du systeme (`la`, `sib`, `F#`). Refusee si l'armature depasse sept dieses ou bemols (`sol#` ionien : ecrire `lab`) |
 | `mode` | oui | identifiant ou alias d'un mode de la base |
 | `style` | oui | identifiant d'un profil de style (`profils/`) |
+| `styles` | non | ponderation des styles (regle `style-ponderation`) : `{ "rock-pop-folk": 1, "style-jazz": 0.35 }`, des poids de 0 a 1, au moins un non nul. Present : le modele est le melange de ces styles ; `style` garde la theorie (etiquettes de fonction). Absent : le modele de `style`, comme avant. Le rapport ecrit les poids et, pour chaque section, les scores de style de son cycle |
 | `tempo` | oui | noires par minute, entier de 20 a 400 |
 | `graine` | oui | entier de 0 a 2^53 - 1 |
 | `mesure` | non | `2/4`, `3/4` ou `4/4` (defaut) |
@@ -446,9 +449,11 @@ n'ajoute rien a ce format : il ecrit des recettes et appelle la ligne de command
 - `compost regle <id>` : la notice d'une regle, d'un systeme, d'une famille de modes, d'une table ou d'un profil,
   champ par champ, telle que la base la lit. Inconnue : les identifiants voisins, code 1.
 - `compost regles [<debut>]` : les identifiants, un par ligne, dans l'ordre du manifeste.
-- `compost catalogue <recette> [--k <nombre>] [--section <rang>]` : le catalogue d'une section (la section 0 par
-  defaut), K = 500 par defaut. Une ligne d'en-tete (permises, listees, masse couverte), puis une ligne par
-  progression : rang, part en pour cent, bits, chiffrages ; enfin le tirage dans la queue avec la graine de la
+- `compost catalogue <recette> [--k <nombre>] [--section <rang>] [--filtre <profil>]` : le catalogue d'une section
+  (la section 0 par defaut), K = 500 par defaut. Une ligne d'en-tete (permises, listees, masse couverte), puis une ligne
+  par progression : rang, part en pour cent, bits, chiffrages, et entre parentheses les deux styles ou elle est la
+  plus courante avec leur score (regle `style-score`) ; `--filtre` ne garde que les lignes de score d'au moins 1 dans
+  ce style (regle `style-filtre`), avec leur rang dans la liste entiere ; enfin le tirage dans la queue avec la graine de la
   recette. N'ecrit aucun fichier. L'outil MCP `catalogue_progressions` ecrit la recette d'une section et l'appelle
   (50 par defaut, 500 au plus).
 - Analyser une suite = une recette d'une section dont le cycle est impose, un accord par mesure, `boucle` faux par

@@ -28,12 +28,15 @@ lent, valse jazz, polka), et le menu Motif range par groupes d'usage, du plus si
 (2026-12-02, etape F) : rien ne change dans le plugin a l'ecoute ; le moteur embarque sait lister les progressions de
 la plus commune a la plus rare (catalogue, 500 par defaut, avec la part de chacune et un tirage hors de la liste),
 pour l'interface de l'etape G. Disponible des maintenant dans la ligne de commande (`compost catalogue`) et l'outil MCP
-`catalogue_progressions`.
+`catalogue_progressions`. Version 0.0.11 (2026-12-02, etape H, styles) : le menu Style a familles fermees est
+remplace par des poids de style (Pop rock, Jazz, Blues, Latin et bresil, Folk et country, Soul et funk, Classique),
+mesures dans ChoCo pour les six nouveaux ; un style principal et "un peu de" un autre se melangent ; chaque ligne de la
+liste dit le style ou elle est la plus courante (score), et un filtre par style montre seulement celles-la.
 
 ## Intention
 
 Un generateur MIDI harmonique multipistes pour Live : un chef compose la progression avec le moteur de Compost
-(tonique, gamme, style, Surprise, graine), des pupitres, un par piste, en jouent chacun une partie (Accords ou Basse),
+(tonique, gamme, poids des styles, rang, graine), des pupitres, un par piste, en jouent chacun une partie (Accords ou Basse),
 cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progressions qui tiennent la route.
 
 ## References d'ecoute
@@ -76,12 +79,11 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | role | Role | Basse, Accords | Accords | Accords : les trois voix du haut. Basse : la voix grave |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu : modes d'eglise du plus clair au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, sous des intitules (valeurs du reglage inchangees) |
-| style | Style | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Change les enchainements probables (seul Rock/Pop/Folk a des tables mesurees) |
 | rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10) |
 | graine | Graine | 0 a 9999 | 0 | 0 : la progression visee par le rang. Autre valeur : une voisine tiree pres du rang (a plus ou moins 5 % de masse), toujours la meme pour une valeur ; automatisable et mappable dans Live. "Nouvelle" en tire une autre (1 a 9999) |
 | emplacement | Emplacement | 1 a 8 | 1 | Rappelle un preset : les reglages du chef et les cases saisies ranges dans cet emplacement ; automatisable et mappable dans Live |
 
-## Autres reglages (cadre secondaire)
+## Autres reglages (cadre secondaire, et poids des styles derriere les menus Style et Un peu de de la bande)
 
 | id | Nom | Plage | Defaut | Effet |
 |---|---|---|---|---|
@@ -90,7 +92,15 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | duree_accord | Duree | 2 mesures, 1 mesure, 1/2 mesure | 1 mesure | Duree d'un accord (rythme harmonique). 1/2 mesure et cycle impair : le cycle est joue deux fois |
 | motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7 |
+| style | (muet) | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.11. Un etat d'avant : la famille devient des poids (Classique -> Classique ; Rock/Pop/Folk, Electro, Perso -> Pop rock ; Jazz/Funk/Hip-hop -> Jazz, un peu de Soul et funk), et sert a redonner la progression d'un etat d'avant 0.0.10 |
 | surprise | (muet) | 0 a 1 | 0,5 | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.10, sauf pour redonner la progression d'un etat d'avant (relue une fois a l'ancienne, puis enregistree par ses accords) |
+| poids_pop_rock | Poids pop rock | 0 a 100 % | 100 % | Part du pop rock dans le melange des styles (regle `style-ponderation`) : le modele est la moyenne des styles peses, qui classe la liste et guide Nouvelle. Pop rock seul = le modele d'avant 0.0.11. Regle par les menus Style (le style principal a 100 %) et Un peu de (un second a 35 %), ou par automation. Tous les poids a 0 : refuse, message affiche |
+| poids_jazz | Poids jazz | 0 a 100 % | 0 % | Part du jazz (ChoCo : iReal Pro et Jazz Corpus), comme poids_pop_rock |
+| poids_blues | Poids blues | 0 a 100 % | 0 % | Part du blues (ChoCo : iReal Pro), comme poids_pop_rock |
+| poids_latin | Poids latin et bresil | 0 a 100 % | 0 % | Part du latin et bresil (ChoCo : iReal Pro), comme poids_pop_rock |
+| poids_folk | Poids folk et country | 0 a 100 % | 0 % | Part du folk et country (ChoCo : Nottingham et iReal Pro), comme poids_pop_rock |
+| poids_soul_funk | Poids soul et funk | 0 a 100 % | 0 % | Part de la soul et du funk (ChoCo : iReal Pro), comme poids_pop_rock |
+| poids_classique | Poids classique | 0 a 100 % | 0 % | Part du classique (ChoCo : When in Rome et Winterreise ; etiquettes de fonction de Quinn quand il est le plus lourd), comme poids_pop_rock |
 | texture | Texture | Voix independantes, Voix en fusion | Voix independantes | Independantes : les voix evitent quintes et octaves paralleles, conduite classique. Fusion : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords |
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
@@ -107,15 +117,20 @@ Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 960 x 720 p
 au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.0.3 par exemple, est agrandie au minimum).
 
 - En-tete Droz. Bande du haut : a gauche l'instance (Mode, Role, l'un sous l'autre), un filet, puis les reglages du
-  chef sur deux rangees : Tonique, Gamme, Style, Commune -> Rare (curseur, valeur en %) ; Graine (curseur et valeur
+  chef sur deux rangees : Tonique, Gamme, Style, Un peu de, Commune -> Rare (curseur, valeur en %) ; Graine (curseur et valeur
   a taper) avec le bouton "Nouvelle" (tire une autre graine de 1 a 9999, jamais la meme : une voisine pres du rang),
   et les 8 boutons d'Emplacement (l'emplacement courant est allume). Glisser le curseur Commune -> Rare remet la graine
   a 0 (il vise alors une progression precise).
 - A droite du cycle, sur sa hauteur, le cadre "Progressions" (0.0.10) : la liste des 500 progressions les plus
   communes du style pour les reglages du chef (toutes s'il y en a moins), une ligne chacune : rang, chiffrage (ecriture
-  choisie), part du style (probabilite du modele, pas un nombre de morceaux), etiquette (aujourd'hui : "rotation du n",
-  une boucle deja listee jouee a partir d'une autre case ; styles et familles aux etapes suivantes). Au-dessus : la
-  part du style montree et le nombre de progressions permises. La ligne jouee est en orange ; jouee hors de la liste :
+  choisie), part du style (probabilite du modele, pas un nombre de morceaux), etiquette : le style ou elle est la plus
+  courante et son score (0.0.11, regle `style-score` : "Jazz 2,6" = 2,6 fois plus courante en jazz qu'en moyenne des
+  styles, montre a partir de 1), sinon "rotation du n" (une boucle deja listee jouee a partir d'une autre case) ; les
+  familles a l'etape I. L'info-bulle d'une ligne donne les sept scores. En bas, a droite de "Choisir", le filtre par
+  style (regle `style-filtre`, 0.0.11) : "Tous les styles" ou un style, qui montre seulement les lignes de score d'au
+  moins 1 dans ce style ("n sur 500 montrees") ; le numero reste le rang dans la liste entiere, rien n'est retire du
+  catalogue (le curseur et Nouvelle la parcourent toujours toute). Propre a l'instance, garde dans l'etat. Au-dessus :
+  la part du style montree et le nombre de progressions permises. La ligne jouee est en orange ; jouee hors de la liste :
   "Jouee : hors de la liste (plus rare)". Clic sur une ligne : on entend la progression (ses accords l'un apres
   l'autre, 0,6 s chacun, comme l'ecoute du selecteur) et elle est preselectionnee ; double-clic, Entree ou "Choisir" :
   elle est jouee, ses accords sont enregistres et le curseur Commune -> Rare se pose sur elle. Rien ne recouvre : le
@@ -171,7 +186,8 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
 ## Emplacements et saisie accord par accord
 
 - Emplacements : le parametre `emplacement` choisit une case parmi 8. Chacune range les reglages du chef (tonique,
-  gamme, style, surprise, graine, accords, sons, duree, motif, texture, rang), les cases saisies du cycle et la
+  gamme, style, surprise, graine, accords, sons, duree, motif, texture, rang, et depuis 0.0.11 les sept poids des
+  styles), les cases saisies du cycle et la
   progression choisie (ses accords). Changer
   d'emplacement remet ces reglages (vus par l'hote comme des gestes) ; tourner un reglage le range dans
   l'emplacement courant ; un emplacement jamais visite prend une copie des reglages du moment. Lu 20 fois par seconde
@@ -180,11 +196,13 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   progression choisie). Une case au-dela de la longueur du cycle est gardee et revient si le cycle s'allonge.
 - Progression choisie (0.0.10 ; DECISIONS.md, reponse 8) : son identite est la suite de ses accords. Elle est
   enregistree dans l'etat (enfant CHOIX) et dans chaque emplacement, et la recette les ecrit tous comme cases. Elle vaut
-  pour ses reglages (gamme, style, sons, longueur, cases fixees, rang, graine) : l'un d'eux bouge, et le chef en
+  pour ses reglages (gamme, poids des styles, sons, longueur, cases fixees, rang, graine) : l'un d'eux bouge, et le chef en
   choisit une autre au rang (dans la liste des cases fixees), qu'il enregistre. Fixer une case a l'accord qu'elle joue
   deja ne change rien d'autre. Un etat d'avant 0.0.10 redonne sa progression : le chef la recalcule une fois avec
-  surprise et graine, puis l'enregistre par ses accords. Sans liste (catalogue refuse : trop de combinaisons, styles
-  sans table en quatre sons sur 7 ou 8 cases), le generateur au style mesure, avec la graine.
+  surprise, graine et le profil de son reglage "style" d'alors, puis l'enregistre par ses accords. Un etat 0.0.10 garde
+  sa progression (ses accords) ; ses poids viennent de son ancien style. Sans liste (catalogue refuse : trop de
+  combinaisons), le generateur au style mesure, avec la graine ; depuis 0.0.11 tous les styles ont une table et la
+  liste se calcule dans tous les cas essayes.
 - Suggestions (moteur, `compost::suggestions`) : pour une case, les accords de la gamme et les emprunts qu'on peut y
   poser, classes par probabilite dans le style, avec leur contenu d'information ; memes modele et contraintes que le
   generateur ; le selecteur d'accords les affiche en tete.
@@ -266,7 +284,7 @@ Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), 
 
 ## Hors perimetre
 
-Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, nuances, batterie (palier 3), melodie, plusieurs sections, modulation, ecriture de clips dans le
+Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, styles hors ChoCo (Chordonomicon), nuances, batterie (palier 3), melodie, plusieurs sections, modulation, ecriture de clips dans le
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
@@ -282,6 +300,12 @@ Set, repli par memoire partagee entre processus.
   cumulee, progression enregistree par ses accords, graine pour Nouvelle. SUPPOSE (0.0.10) : fenetre de Nouvelle a
   plus ou moins 5 % de masse ; graine 0 = sans tirage ; glisser le curseur remet la graine a 0 ; ecoute d'une ligne a
   0,6 s par accord ; un choix ne vaut que pour ses reglages (voir `paliers/PALIER-2.md`, etape G).
+- Tranche par Fx le 2026-12-02 (`DECISIONS.md`, reponse 3 et retour d'ecoute 6) : styles tires de ChoCo d'abord,
+  pas de categories hermetiques. SUPPOSE (0.0.11) : "un peu de" = 35 % ; filtre a partir d'un score de 1, affichage
+  seulement (le rang et Nouvelle parcourent toute la liste) ; Electro et Perso d'un etat d'avant deviennent Pop rock ;
+  sous-corpus de ChoCo gardes et regle de genre iReal Pro (voir `savoir/tables/NOTICE.md`) ; le score compare des
+  modeles de tailles differentes (un petit corpus, le blues, sort souvent devant sur des progressions peu vues partout)
+  : a ecouter. Chordonomicon (styles que ChoCo ne couvre pas : electro, hip-hop, reggae, metal) reste a faire.
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
 - SUPPOSE (etape 5) : emprunts sans probabilite (le moteur ne classe que les accords de la recette).

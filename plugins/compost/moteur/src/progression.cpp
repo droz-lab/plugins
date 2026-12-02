@@ -351,6 +351,7 @@ struct Preparation
     const Mode* mode = nullptr;
     const Systeme* s = nullptr;
     Modele modele;
+    bool mesure = false;                // le modele repose sur au moins une table
     std::optional<Calcul> c;
     std::vector<int> evenementDe;
     std::vector<bool> tenue;
@@ -367,9 +368,39 @@ bool preparer (const Base& base, const Demande& d, Preparation& p, bool garde = 
         return false;
     };
 
-    const auto* profil = base.profil (d.profil);
-    if (profil == nullptr)
-        return refuser ("profil", "\"" + d.profil + "\" : profil inconnu");
+    // Les styles pesees : chacun un profil connu ; sans profil nomme, la theorie du style le plus lourd.
+    std::vector<const Profil*> styles;
+    for (size_t i = 0; i < d.styles.size(); ++i)
+    {
+        const auto* st = base.profil (d.styles[i].first);
+        if (st == nullptr)
+            return refuser ("styles[" + std::to_string (i) + "]", "\"" + d.styles[i].first + "\" : profil inconnu");
+        if (st->style.empty())
+            return refuser ("styles[" + std::to_string (i) + "]", "\"" + d.styles[i].first + "\" n'est pas un style pesable (profil sans champ \"style\")");
+        if (! std::isfinite (d.styles[i].second) || d.styles[i].second < 0.0)
+            return refuser ("styles[" + std::to_string (i) + "]", "poids negatif ou non fini");
+        styles.push_back (st);
+    }
+    const Profil* profil = nullptr;
+    if (! d.profil.empty() || styles.empty())
+    {
+        profil = base.profil (d.profil);
+        if (profil == nullptr)
+            return refuser ("profil", "\"" + d.profil + "\" : profil inconnu");
+    }
+    else
+    {
+        double lourd = -1.0;
+        for (size_t i = 0; i < styles.size(); ++i)
+            if (d.styles[i].second > lourd)
+            {
+                lourd = d.styles[i].second;
+                profil = styles[i];
+            }
+    }
+    for (size_t i = 0; i < styles.size(); ++i)
+        if (styles[i]->systeme != profil->systeme)
+            return refuser ("styles[" + std::to_string (i) + "]", "le style et le profil ne sont pas dans le meme systeme de hauteurs");
     const auto* mode = base.mode (d.mode);
     if (mode == nullptr)
         return refuser ("mode", "\"" + d.mode + "\" : mode inconnu");
@@ -388,19 +419,46 @@ bool preparer (const Base& base, const Demande& d, Preparation& p, bool garde = 
     p.mode = mode;
     p.s = s;
 
-    // Le modele du profil : ses tables, lues dans le vocabulaire demande.
+    // Le modele : les tables du profil, ou le melange des styles pesees, lues dans le vocabulaire demande.
     const char* vocabulaire = d.sons == 3 ? "triades" : "accords";
-    std::vector<const Comptage*> comptages;
-    for (const auto& id : profil->tables)
-    {
-        const auto* table = base.table (id);
-        const auto* comptage = table != nullptr ? table->comptage (vocabulaire) : nullptr;
-        if (comptage == nullptr)
-            return refuser ("profil", "la table \"" + id + "\" n'a pas de comptage \"" + vocabulaire + "\"");
-        comptages.push_back (comptage);
-    }
+    std::string manque;
+    const auto comptagesDe = [&] (const Profil& pr, std::vector<const Comptage*>& comptages) {
+        for (const auto& id : pr.tables)
+        {
+            const auto* table = base.table (id);
+            const auto* comptage = table != nullptr ? table->comptage (vocabulaire) : nullptr;
+            if (comptage == nullptr)
+            {
+                manque = "la table \"" + id + "\" n'a pas de comptage \"" + vocabulaire + "\"";
+                return false;
+            }
+            comptages.push_back (comptage);
+        }
+        return true;
+    };
     std::string erreurModele;
-    p.modele = Modele::depuis (*s, comptages, &erreurModele);
+    if (styles.empty())
+    {
+        std::vector<const Comptage*> comptages;
+        if (! comptagesDe (*profil, comptages))
+            return refuser ("profil", manque);
+        p.modele = Modele::depuis (*s, comptages, &erreurModele);
+        p.mesure = ! profil->tables.empty();
+    }
+    else
+    {
+        std::vector<std::pair<std::vector<const Comptage*>, double>> parts;
+        for (size_t i = 0; i < styles.size(); ++i)
+        {
+            parts.push_back ({ {}, d.styles[i].second });
+            if (! comptagesDe (*styles[i], parts.back().first))
+                return refuser ("styles[" + std::to_string (i) + "]", manque);
+            p.mesure = p.mesure || (d.styles[i].second > 0.0 && ! styles[i]->tables.empty());
+        }
+        p.modele = Modele::melange (*s, parts, &erreurModele);
+        if (! erreurModele.empty())
+            return refuser ("styles", erreurModele);
+    }
     if (! erreurModele.empty())
         return refuser ("profil", erreurModele);
     const auto& modele = p.modele;
@@ -608,7 +666,7 @@ Progression progression (const Base& base, const Demande& d)
         replis += l.repli ? 1 : 0;
         uniformes += l.uniforme ? 1 : 0;
     }
-    if (profil->tables.empty())
+    if (! p.mesure)
         r.remarques.push_back ("le profil \"" + profil->id + "\" n'a pas encore de table : tirage a egalite parmi les accords permis");
     else
     {
@@ -702,7 +760,7 @@ Suggestions suggestions (const Base& base, const Demande& demande, int indice)
     }
     // Les plus probables d'abord ; a egalite, l'ordre des accords du mode puis des emprunts.
     std::stable_sort (r.accords.begin(), r.accords.end(), [] (const Suggestion& a, const Suggestion& b) { return a.information < b.information; });
-    if (p.profil->tables.empty())
+    if (! p.mesure)
         r.remarques.push_back ("le profil \"" + p.profil->id + "\" n'a pas encore de table : accords permis a egalite, a peu pres");
     return r;
 }
@@ -939,7 +997,7 @@ Catalogue catalogue (const Base& base, const Demande& demande, int k)
         r.masse += r.progressions.back().part;
     }
     r.masse = std::min (r.masse, 1.0);
-    if (p.profil->tables.empty())
+    if (! p.mesure)
         r.remarques.push_back ("le profil \"" + p.profil->id + "\" n'a pas encore de table : progressions permises a egalite, a peu pres");
     return r;
 }
@@ -1113,6 +1171,117 @@ ChoixRang choisirAuRang (const Base& base, const Demande& demande, const Catalog
     }
     r.progression = q.progression;
     r.indice = q.queue ? -1 : static_cast<int> (n - 1);
+    return r;
+}
+
+ScoresStyle scoresStyle (const Base& base, const Demande& demande, const std::vector<std::vector<Accord>>& progressions)
+{
+    ScoresStyle r;
+    std::vector<std::vector<double>> ln (progressions.size()); // ln P_s, par progression puis par style
+    for (const auto& profil : base.profils)
+    {
+        if (profil.style.empty())
+            continue;
+        r.profils.push_back (profil.id);
+        r.noms.push_back (profil.style);
+        Demande d = demande;
+        d.styles.clear();
+        d.profil = profil.id;
+        d.surprise = 0.5;
+        Preparation p;
+        if (! preparer (base, d, p, false)) // aucune enumeration : un calcul par progression, pas de garde de cout
+        {
+            r.erreur = p.erreur;
+            return r;
+        }
+        auto& c = *p.c;
+        c.b = 1.0;
+        c.maximum = false;
+        c.denses.clear();
+        const int n = static_cast<int> (c.evenements.size());
+        for (size_t k = 0; k < progressions.size(); ++k)
+        {
+            const auto& accords = progressions[k];
+            if (accords.size() != demande.cases.size())
+            {
+                r.erreur = "champ \"progressions[" + std::to_string (k) + "]\" : " + std::to_string (accords.size()) + " accords pour "
+                           + std::to_string (demande.cases.size()) + " cases";
+                return r;
+            }
+            // L'element de chaque evenement : celui qui a le symbole de l'accord de sa premiere case, s'il est la.
+            std::vector<int> e (static_cast<size_t> (n), -1);
+            bool connue = true;
+            for (size_t i = 0; i < accords.size() && connue; ++i)
+            {
+                const auto t = static_cast<size_t> (p.evenementDe[i]);
+                if (e[t] >= 0)
+                    continue;
+                const int symbole = p.modele.symbole (*p.s, accords[i]);
+                for (int x = 0; x < c.taille() && symbole >= 0; ++x)
+                    if (c.univers[static_cast<size_t> (x)].symbole == symbole)
+                        e[t] = x;
+                connue = e[t] >= 0;
+            }
+            // Le produit des probabilites, sans le terme propre des cases imposees de la demande (le meme accord pour
+            // toutes les progressions notees ensemble : il pencherait toute la liste vers les styles qui l'aiment) ;
+            // les transitions qui en partent comptent. Termes additionnes du plus petit au plus grand (logProbabilite).
+            double total = connue ? 0.0 : jamais;
+            if (connue)
+            {
+                std::vector<double> termes;
+                for (int t = 0; t < n && total != jamais; ++t)
+                {
+                    if (! c.evenements[static_cast<size_t> (t)].libre)
+                        continue;
+                    int avant1 = -1, avant2 = -1;
+                    if (p.boucle)
+                    {
+                        avant1 = e[static_cast<size_t> ((t - 1 + n) % n)];
+                        avant2 = e[static_cast<size_t> ((t - 2 + 2 * n) % n)];
+                    }
+                    else
+                    {
+                        avant1 = t >= 1 ? e[static_cast<size_t> (t - 1)] : -1;
+                        avant2 = t >= 2 ? e[static_cast<size_t> (t - 2)] : -1;
+                    }
+                    const double w = c.poids (t, avant2, avant1, e[static_cast<size_t> (t)]);
+                    if (w == jamais)
+                        total = jamais;
+                    else
+                        termes.push_back (w);
+                }
+                if (total != jamais)
+                {
+                    std::sort (termes.begin(), termes.end());
+                    for (double w : termes)
+                        total += w;
+                }
+            }
+            ln[k].push_back (total);
+        }
+    }
+    // Score : P_s divise par la moyenne des P_t, calcule en logarithmes (les P sont tres petites sur de longs cycles).
+    const double nombre = static_cast<double> (r.profils.size());
+    for (const auto& valeurs : ln)
+    {
+        const double moyenne = combiner (valeurs, false) - logarithme (nombre);
+        std::vector<double> scores;
+        for (double v : valeurs)
+            scores.push_back (v == jamais || moyenne == jamais ? 0.0 : exponentielle (v - moyenne));
+        r.scores.push_back (std::move (scores));
+    }
+    return r;
+}
+
+std::vector<int> filtrerStyle (const ScoresStyle& scores, int style, double seuil)
+{
+    std::vector<int> r;
+    for (size_t k = 0; k < scores.scores.size(); ++k)
+    {
+        const auto& v = scores.scores[k];
+        if (style < 0 || static_cast<size_t> (style) >= v.size() || v[static_cast<size_t> (style)] >= seuil)
+            r.push_back (static_cast<int> (k));
+    }
     return r;
 }
 }

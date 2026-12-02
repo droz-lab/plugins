@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "style-ponderation",
+      "titre": "Le style est une ponderation, pas une porte : un poids de 0 a 1 par style (profil qui a un champ style ; un autre profil est refuse), et le modele de suites d'accords est le melange des modeles des styles peses. Chaque style garde son propre modele (repli d'ordre 2 a 0 sur ses tables), sur un alphabet commun ; la probabilite d'un accord apres son contexte est la moyenne des probabilites des styles, pesee par leurs poids divises par leur somme. Les styles de poids nul sont ecartes ; un seul style restant donne exactement son modele (pop rock pese seul = les tables d'avant). Tous les poids nuls : refuse. La theorie (etiquettes de fonction) est celle du profil nomme, sinon celle du style le plus lourd. Le catalogue, les suggestions et les tirages suivent ce melange",
+      "niveau": "I",
+      "source": {
+        "ref": "cadrage du catalogue (paliers/CADRAGE-CATALOGUE.md, section 3.1), styles d'abord tires de ChoCo tranche par Fx le 2026-12-02 (DECISIONS.md, reponse 3 ; retour d'ecoute 6 : pas de categories hermetiques) ; melange de distributions pese : proposition de conception (Claude)",
+        "licence": "a nous"
+      },
+      "test": "styles",
+      "signe": "claude"
+    },
+    {
+      "id": "style-score",
+      "titre": "Score de style d'une progression : P_s, sa probabilite dans le modele du style s seul (produit, case apres case, de la probabilite de chaque accord apres ses deux voisins d'avant, parmi les accords permis par les contraintes de la demande, comme la part du catalogue), divisee par la moyenne des P_t de tous les styles. 1 : aussi courante dans ce style qu'en moyenne ; 2 : deux fois plus ; pres de 0 : bien plus rare dans ce style (ou accord hors de son alphabet). Les cases imposees de la demande ne comptent pas pour elles-memes (le meme accord pour toutes les progressions de la liste : il pencherait toute la liste vers les styles qui l'aiment), les transitions qui en partent comptent ; le rapport note le cycle entier. La ponderation de la demande ne change pas les scores. Le score compare des modeles de tailles differentes : un style mesure sur peu de morceaux (blues, 426 grilles) a un modele plus plat, qui donne plus de poids aux progressions peu vues partout ; a lire comme une indication, pas comme un classement absolu",
+      "niveau": "I",
+      "source": {
+        "ref": "cadrage du catalogue (paliers/CADRAGE-CATALOGUE.md, sections 2.4 et 3.1 : probabilite dans le modele du style divisee par sa probabilite dans le modele de tous les styles) ; moyenne des P_t comme modele de tous les styles : proposition de conception (Claude)",
+        "licence": "a nous"
+      },
+      "test": "styles",
+      "signe": "claude"
+    },
+    {
+      "id": "style-filtre",
+      "titre": "Filtre par style de la liste des progressions : montrer seulement les progressions dont le score dans ce style atteint 1 (au moins aussi courantes qu'en moyenne des styles). Rien n'est retire du catalogue : le rang, le curseur Commune -> Rare et Nouvelle parcourent toujours la liste entiere, et le numero d'une ligne reste son rang dans la liste entiere",
+      "niveau": "I",
+      "source": {
+        "ref": "retour d'ecoute 6 de Fx (DECISIONS.md) : style suggere d'apres les donnees et filtrable, pas de categories hermetiques ; seuil 1 et filtre d'affichage seulement : supposition de Claude, a regler a l'oreille",
+        "licence": "a nous"
+      },
+      "test": "styles",
+      "signe": "claude"
+    }
+  ]
+}

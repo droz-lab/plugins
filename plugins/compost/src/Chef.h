@@ -26,8 +26,26 @@ namespace compost_plugin
 // les automations de l'hote. Un mode ajoute a la base s'ajoute en fin de liste (test compost_routage).
 extern const char* const modesDuPlugin[];
 extern const int nbModes;
-extern const char* const stylesDuPlugin[]; // identifiants de profils de style (savoir/profils/)
-extern const int nbStyles;
+extern const char* const stylesDuPlugin[]; // identifiants de profils de style (savoir/profils/) ; reglage "style",
+extern const int nbStyles;                 // muet depuis 0.0.11 (sert aux etats d'avant, Reglages::styleAncien)
+
+// Les styles pesables (etape H, regle style-ponderation) : les profils de la base qui ont un champ "style", dans un ordre
+// fige. Le rang k est le reglage "poids_..." idsPoids[k] (identifiants stables a vie) ; un style ajoute a la base
+// s'ajoute en fin de liste (test compost_routage).
+constexpr int nbStylesPeses = 7;
+extern const char* const stylesPeses[nbStylesPeses]; // identifiants de profils
+extern const char* const idsPoids[nbStylesPeses];    // identifiants des reglages
+using Poids = std::array<int, nbStylesPeses>;        // en centiemes, de 0 a 100
+constexpr Poids poidsDefaut { 100, 0, 0, 0, 0, 0, 0 }; // pop rock seul : le modele d'avant les styles
+// Un etat d'avant les poids (reglage "style" d'avant 0.0.11) : la famille choisie devient une ponderation (classique
+// -> Classique ; rock pop folk -> Pop rock ; jazz funk hip-hop -> Jazz, et un peu de Soul et funk ; electro et
+// perso, sans table, -> Pop rock, SUPPOSE).
+Poids poidsDuStyleAncien (int style) noexcept;
+// Le style le plus lourd (le premier a egalite) : sa theorie (fonctions) sert ; -1 si tous les poids sont nuls.
+int styleLePlusLourd (const Poids&) noexcept;
+// Les poids en proportions (dix-milliemes de leur somme, arrondis) : deux reglages qui font le meme melange (pop rock
+// seul a 100 % ou a 50 %) donnent les memes. Tous nuls : tous nuls.
+Poids proportions (const Poids&) noexcept;
 // Les motifs de jeu d'accords proposes (savoir/motifs/), dans un ordre fige : le rang est la valeur du reglage "motif".
 // Un motif ajoute a la base s'ajoute en fin de liste ; le premier (plaque) est celui d'avant les motifs.
 extern const char* const motifsDuPlugin[];
@@ -75,7 +93,8 @@ constexpr int tailleListe = compost::catalogueDefaut; // progressions montrees (
 // position (rang, graine). Pas la tonique : un choix est en degres.
 struct Contexte
 {
-    int gamme = -1, style = -1, sons = 0, accords = 0, rang = -1, graine = -1;
+    int gamme = -1, style = -1, sons = 0, accords = 0, rang = -1, graine = -1; // style : plus utilise depuis les poids
+    Poids poids {};         // en proportions (proportions ()) : le melange, pas les valeurs des reglages
     CasesSaisies cases {};
     bool operator== (const Contexte&) const = default;
 };
@@ -97,7 +116,9 @@ struct Reglages
 {
     int tonique = 9;        // classe de hauteur, do = 0
     int gamme = 5;          // rang dans modesDuPlugin (eolien)
-    int style = 1;          // rang dans stylesDuPlugin (rock-pop-folk)
+    int style = 1;          // rang dans stylesDuPlugin (rock-pop-folk) : muet, sauf avec styleAncien
+    Poids poids = poidsDefaut; // ponderation des styles (stylesPeses), en centiemes
+    bool styleAncien = false;  // le modele du profil "style", sans ponderation : le calcul d'un etat d'avant le rang
     int surprise = 50;      // en centiemes, de 0 a 100 : muet depuis le rang (sert aux etats d'avant, Choix::heritage)
     int graine = 0;         // de 0 a 9999 : 0, la progression visee par le rang ; sinon une voisine tiree (Nouvelle)
     int rang = rangDefaut;  // de 0 (la plus commune) a rangEchelle (le bout Rare)
@@ -266,6 +287,8 @@ struct LigneListe
     double part = 0.0;              // de 0 a 1
     double debut = 0.0;             // masse cumulee avant elle, de 0 a 1 (sa place sous le curseur)
     int rotationDe = -1;            // en boucle : rang d'une ligne d'avant dont elle est une rotation, -1 sinon
+    // Scores de style (regle style-score), dans l'ordre de stylesPeses : 1 = aussi courante qu'en moyenne des styles.
+    std::array<float, nbStylesPeses> scores {};
 };
 struct ListeVue
 {
@@ -274,10 +297,16 @@ struct ListeVue
     std::vector<LigneListe> lignes;
     double masse = 0.0, permises = 0.0;
     bool complet = false;
+    bool notee = false;        // les scores de style sont la
     std::string erreur;
 };
 // Rotations : pour chaque ligne, la premiere ligne d'avant qui joue la meme boucle a partir d'une autre case.
 void marquerRotations (std::vector<LigneListe>&);
+// Note les lignes dans chaque style (compost::scoresStyle, memes contraintes que la demande). Faux si le moteur refuse.
+bool noterStyles (const compost::Base&, const compost::Demande&, std::vector<LigneListe>&, std::string& erreur);
+// Le filtre par style de la liste (regle style-filtre) : la ligne est montree si son score dans le style "filtre"
+// (rang dans stylesPeses) atteint compost::seuilFiltreStyle ; filtre -1 : toutes.
+bool montreeParFiltre (const LigneListe&, int filtre) noexcept;
 
 // Table du chef mise a disposition des pupitres du meme processus (palier 2, etape 3). Un seul chef y ecrit a la fois
 // (le meneur), depuis son fil hors temps reel ; les pupitres la lisent sur leur fil audio par un ScopedTryLock et

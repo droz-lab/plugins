@@ -52,6 +52,42 @@ int rangDuMode (const std::string& id)
 
 const char* const stylesDuPlugin[] = { "classique-savante", "rock-pop-folk", "jazz-funk-hiphop", "electro", "perso" };
 const int nbStyles = static_cast<int> (std::size (stylesDuPlugin));
+const char* const stylesPeses[nbStylesPeses] = { "rock-pop-folk", "style-jazz", "style-blues", "style-latin",
+                                                 "style-folk", "style-soul-funk", "style-classique" };
+const char* const idsPoids[nbStylesPeses] = { "poids_pop_rock", "poids_jazz", "poids_blues", "poids_latin",
+                                              "poids_folk", "poids_soul_funk", "poids_classique" };
+
+Poids poidsDuStyleAncien (int style) noexcept
+{
+    Poids p {};
+    switch (style)
+    {
+        case 0: p[6] = 100; break;             // classique-savante -> Classique
+        case 2: p[1] = 100; p[5] = 35; break;  // jazz-funk-hiphop -> Jazz, un peu de Soul et funk (menu "Un peu de")
+        default: p[0] = 100; break;            // rock-pop-folk, electro, perso -> Pop rock
+    }
+    return p;
+}
+
+Poids proportions (const Poids& p) noexcept
+{
+    int somme = 0;
+    for (int w : p)
+        somme += std::max (0, w);
+    Poids r {};
+    for (size_t k = 0; k < r.size() && somme > 0; ++k)
+        r[k] = (std::max (0, p[k]) * 10000 + somme / 2) / somme;
+    return r;
+}
+
+int styleLePlusLourd (const Poids& p) noexcept
+{
+    int k = -1;
+    for (int i = 0; i < nbStylesPeses; ++i)
+        if (p[static_cast<size_t> (i)] > 0 && (k < 0 || p[static_cast<size_t> (i)] > p[static_cast<size_t> (k)]))
+            k = i;
+    return k;
+}
 
 // Ordre fige (rang = valeur du reglage "motif") : ajouter en fin de liste seulement.
 const char* const motifsDuPlugin[] = {
@@ -235,9 +271,16 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
         || r.accords < 2 || r.accords > 8 || (r.sons != 3 && r.sons != 4) || (r.accordsParMesure != 1 && r.accordsParMesure != 2)
         || (r.mesuresParAccord != 1 && r.mesuresParAccord != 2) || (r.mesuresParAccord == 2 && r.accordsParMesure != 1)
         || r.motif < 0 || r.motif >= nbMotifs
-        || r.graine < 0 || r.surprise < 0 || r.surprise > 100)
+        || r.graine < 0 || r.surprise < 0 || r.surprise > 100
+        || std::any_of (r.poids.begin(), r.poids.end(), [] (int w) { return w < 0 || w > 100; }))
     {
         erreur = "reglage hors bornes";
+        return {};
+    }
+    const int lourd = styleLePlusLourd (r.poids);
+    if (! r.styleAncien && lourd < 0)
+    {
+        erreur = "tous les poids de style sont nuls : monter au moins un style";
         return {};
     }
     const auto* mode = base.mode (modesDuPlugin[r.gamme]);
@@ -262,7 +305,22 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     j += "  \"titre\": \"Compost chef\",\n";
     j += "  \"tonique\": " + chaineJson (systeme->nomNote (*tonique)) + ",\n";
     j += "  \"mode\": " + chaineJson (modesDuPlugin[r.gamme]) + ",\n";
-    j += "  \"style\": " + chaineJson (stylesDuPlugin[r.style]) + ",\n";
+    // Les styles peses (etape H) ; un etat d'avant le rang se recalcule avec le profil de son reglage "style".
+    if (r.styleAncien)
+        j += "  \"style\": " + chaineJson (stylesDuPlugin[r.style]) + ",\n";
+    else
+    {
+        j += "  \"style\": " + chaineJson (stylesPeses[lourd]) + ",\n";
+        j += "  \"styles\": {";
+        bool premier = true;
+        for (int k = 0; k < nbStylesPeses; ++k)
+            if (r.poids[static_cast<size_t> (k)] > 0)
+            {
+                j += std::string (premier ? " " : ", ") + chaineJson (stylesPeses[k]) + ": " + centiemes (r.poids[static_cast<size_t> (k)]);
+                premier = false;
+            }
+        j += " },\n";
+    }
     j += "  \"tempo\": 120,\n";
     j += "  \"graine\": " + std::to_string (r.graine) + ",\n";
     j += "  \"mesure\": \"4/4\",\n";
@@ -417,7 +475,7 @@ Contexte contexteDe (const Reglages& r)
 {
     Contexte c;
     c.gamme = r.gamme;
-    c.style = r.style;
+    c.poids = proportions (r.poids);
     c.sons = r.sons;
     c.accords = r.accords;
     c.rang = r.rang;
@@ -429,7 +487,7 @@ Contexte contexteDe (const Reglages& r)
 
 bool memeListe (const Contexte& a, const Contexte& b)
 {
-    return a.gamme == b.gamme && a.style == b.style && a.sons == b.sons && a.accords == b.accords && a.cases == b.cases;
+    return a.gamme == b.gamme && a.poids == b.poids && a.sons == b.sons && a.accords == b.accords && a.cases == b.cases;
 }
 
 std::string accordDuChoix (const Choix& c, int i)
@@ -502,8 +560,14 @@ bool choisirProgression (const compost::Base& base, const Reglages& r, const com
     std::vector<std::string> cases;
     if (r.choix.heritage && r.choix.contexte == contexteDe (r))
     {
-        // Etat d'avant le rang : le calcul de composer() avec surprise et graine, qui redonne la progression d'avant.
-        const auto p = compost::progression (base, *d);
+        // Etat d'avant le rang : le calcul de composer() avec surprise, graine et le profil du reglage "style" d'alors,
+        // qui redonne la progression d'avant.
+        auto ancien = sans;
+        ancien.styleAncien = true;
+        const auto da = demandeDe (base, ancien, erreur);
+        if (! da)
+            return false;
+        const auto p = compost::progression (base, *da);
         if (! p)
         {
             erreur = p.erreur;
@@ -543,6 +607,51 @@ bool choisirProgression (const compost::Base& base, const Reglages& r, const com
     }
     erreur.clear();
     return true;
+}
+
+bool noterStyles (const compost::Base& base, const compost::Demande& d, std::vector<LigneListe>& lignes, std::string& erreur)
+{
+    const LocaleC localeC;
+    std::vector<std::vector<compost::Accord>> progressions;
+    for (const auto& l : lignes)
+    {
+        std::vector<compost::Accord> accords;
+        for (size_t i = 0; i < l.cases.size(); ++i)
+        {
+            const auto* mode = base.mode (d.mode);
+            const auto* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+            const auto lu = s != nullptr ? compost::lireAccord (*s, mode->degres, l.cases[i]) : compost::Lu<compost::Accord> {};
+            if (! lu)
+            {
+                erreur = "accord illisible dans la liste : " + l.cases[i];
+                return false;
+            }
+            accords.push_back (*lu.valeur);
+        }
+        progressions.push_back (std::move (accords));
+    }
+    const auto sc = compost::scoresStyle (base, d, progressions);
+    if (! sc)
+    {
+        erreur = sc.erreur;
+        return false;
+    }
+    for (int k = 0; k < nbStylesPeses; ++k)
+    {
+        const auto it = std::find (sc.profils.begin(), sc.profils.end(), stylesPeses[k]);
+        if (it == sc.profils.end())
+            continue; // style absent de la base : score 0
+        const auto s = static_cast<size_t> (it - sc.profils.begin());
+        for (size_t i = 0; i < lignes.size(); ++i)
+            lignes[i].scores[static_cast<size_t> (k)] = static_cast<float> (sc.scores[i][s]);
+    }
+    erreur.clear();
+    return true;
+}
+
+bool montreeParFiltre (const LigneListe& l, int filtre) noexcept
+{
+    return filtre < 0 || filtre >= nbStylesPeses || l.scores[static_cast<size_t> (filtre)] >= static_cast<float> (compost::seuilFiltreStyle);
 }
 
 void marquerRotations (std::vector<LigneListe>& lignes)
@@ -880,6 +989,11 @@ const compost::Catalogue& Chef::catalogueDe (const Reglages& r, std::string& err
     if (const auto d = demandeDe (base, sans, erreur))
     {
         cle = d->profil + "|" + d->mode + "|" + std::to_string (d->sons) + "|" + (d->departTonique ? "t" : "-") + (d->boucle ? "b" : "-");
+        double somme = 0.0;
+        for (const auto& [id, w] : d->styles)
+            somme += w;
+        for (const auto& [id, w] : d->styles) // le melange (proportions), pas les valeurs : meme liste pour 50 % et 100 %
+            cle += "|" + id + "=" + std::to_string (somme > 0.0 ? std::llround (w / somme * 10000.0) : 0);
         for (const auto& c : d->cases)
             cle += "|" + c;
         cle += "#";
@@ -907,10 +1021,16 @@ const compost::Catalogue& Chef::catalogueDe (const Reglages& r, std::string& err
     double debut = 0.0;
     for (const auto& e : catalogue.progressions)
     {
-        nouvelle->lignes.push_back ({ e.cases, e.part, debut, -1 });
+        nouvelle->lignes.push_back ({ e.cases, e.part, debut, -1, {} });
         debut += e.part;
     }
     marquerRotations (nouvelle->lignes);
+    if (const auto d = demandeDe (base, sans, erreur); d && catalogue)
+    {
+        std::string inutile;
+        nouvelle->notee = noterStyles (base, *d, nouvelle->lignes, inutile);
+    }
+    erreur = erreurCatalogue;
     const juce::ScopedLock verrou (verrouEtat);
     vue = std::move (nouvelle);
     return catalogue;

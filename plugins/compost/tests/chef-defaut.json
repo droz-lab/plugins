@@ -4,6 +4,7 @@
   "tonique": "la",
   "mode": "eolien",
   "style": "rock-pop-folk",
+  "styles": { "rock-pop-folk": 1 },
   "tempo": 120,
   "graine": 0,
   "mesure": "4/4",

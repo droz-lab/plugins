@@ -235,7 +235,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Lecture l;
     Recette rec;
     const Vue o = racine;
-    l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "tempo", "graine", "mesure", "harmonie",
+    l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "styles", "tempo", "graine", "mesure", "harmonie",
                              "sections", "voix", "export" });
     int format = 0;
     l.entier (o, "", "recette", true, 1, 1, format);
@@ -243,6 +243,33 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     l.texte (o, "", "tonique", true, rec.tonique);
     l.texte (o, "", "mode", true, rec.mode);
     l.texte (o, "", "style", true, rec.style);
+    if (o.hasObjectMember ("styles"))
+    {
+        const auto st = o["styles"];
+        if (! st.isObject() || st.size() == 0)
+            l.signaler ("styles", "attendu un objet non vide : { \"identifiant de profil\": poids }");
+        else
+        {
+            double somme = 0.0;
+            for (uint32_t i = 0; i < st.size(); ++i)
+            {
+                const auto membre = st.getObjectMemberAt (i);
+                const std::string id (membre.name);
+                if (! membre.value.isInt() && ! membre.value.isFloat())
+                {
+                    l.signaler ("styles." + id, "attendu un nombre de 0 a 1");
+                    continue;
+                }
+                const double w = membre.value.getWithDefault<double> (-1.0);
+                if (! (w >= 0.0 && w <= 1.0))
+                    l.signaler ("styles." + id, "attendu un nombre de 0 a 1");
+                somme += w;
+                rec.styles.emplace_back (id, w);
+            }
+            if (! l.echoue() && ! (somme > 0.0))
+                l.signaler ("styles", "tous les poids sont nuls");
+        }
+    }
     l.entier (o, "", "tempo", true, 20, 400, rec.tempo);
     std::int64_t graine = 0;
     l.entier (o, "", "graine", true, std::int64_t (0), grainemax, graine);
@@ -282,6 +309,16 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             systeme = base.systeme (mode->systeme);
         if (! rec.motif.empty() && base.motif (rec.motif) == nullptr)
             l.signaler ("harmonie.motif", "\"" + rec.motif + "\" n'est pas un motif de la base (savoir/motifs/)");
+        for (const auto& [id, poids] : rec.styles)
+        {
+            const Profil* st = base.profil (id);
+            if (st == nullptr)
+                l.signaler ("styles." + id, "\"" + id + "\" n'est pas un profil de style de la base");
+            else if (st->style.empty())
+                l.signaler ("styles." + id, "\"" + id + "\" n'est pas un style pesable (profil sans champ \"style\")");
+            else if (mode != nullptr && st->systeme != mode->systeme)
+                l.signaler ("styles." + id, "le profil et le mode n'ont pas le meme systeme de hauteurs");
+        }
         const Profil* profil = base.profil (rec.style);
         if (profil == nullptr)
             l.signaler ("style", "\"" + rec.style + "\" n'est pas un profil de style de la base");
@@ -453,6 +490,7 @@ Demande demandeDe (const Recette& rec, size_t i)
     const int cases = s.mesures * rec.accordsParMesure;
     Demande d;
     d.profil = rec.style;
+    d.styles = rec.styles;
     d.mode = rec.mode;
     d.sons = rec.sons;
     d.cases = s.progression.empty() ? std::vector<std::string> (static_cast<size_t> (s.accords > 0 ? s.accords : cases), "?")

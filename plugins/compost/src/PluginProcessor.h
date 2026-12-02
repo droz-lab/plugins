@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 
@@ -108,7 +110,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11;
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses; // 0.0.11 : les poids des styles
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2)
@@ -123,6 +125,9 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     std::atomic<int> editorWidth { 960 }, editorHeight { 720 }; // PluginEditor::largeurDefaut, hauteurDefaut
+    // Filtre par style de la liste (etape H, regle style-filtre) : rang dans stylesPeses, -1 = tous. Affichage seulement,
+    // garde dans l'etat (pas un parametre de l'hote : il ne change pas le son).
+    std::atomic<int> filtreStyle { -1 };
 
     // Identifiant unique de l'instance dans le processus (Diffusion::nouvelIdentifiant).
     const std::uint64_t identifiant;
@@ -227,6 +232,7 @@ private:
     std::atomic<float>* pTemoin = nullptr;
     std::atomic<float>* pGamme = nullptr;
     std::atomic<float>* pStyle = nullptr;
+    std::array<std::atomic<float>*, compost_plugin::nbStylesPeses> pPoids {};
     std::atomic<float>* pSurprise = nullptr; // muet depuis le rang (etape G) : sert a recalculer les etats d'avant
     std::atomic<float>* pRang = nullptr;
     std::atomic<float>* pGraine = nullptr;

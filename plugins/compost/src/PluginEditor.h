@@ -182,18 +182,24 @@ public:
     bool relever();
     int nbLignes() const noexcept { return vue != nullptr ? static_cast<int> (vue->lignes.size()) : 0; }
     int ligneJouee() const noexcept { return jouee; } // -1 : hors de la liste (la queue) ou pas encore de liste
-    juce::String texteLigne (int ligne) const;      // rang, chiffrage, part, etiquette (tests)
+    juce::String texteLigne (int ligne) const;      // rang, chiffrage, part, etiquette (tests) ; ligne = rang dans la liste entiere
+    int nbMontrees() const noexcept { return static_cast<int> (montrees.size()); } // apres le filtre par style
+    int ligneDeMontree (int rangee) const noexcept { return ligneDe (rangee); }   // tests et capture
+    juce::ComboBox& menuFiltre() noexcept { return filtre; }
     void preselectionner (int ligne);               // clic : on entend
     bool choisir (int ligne);                       // double-clic, Entree, "Choisir"
 
     static constexpr int hauteurLigne = 20;
 
 private:
-    int getNumRows() override { return nbLignes(); }
+    int getNumRows() override { return nbMontrees(); }
+    int ligneDe (int rangee) const noexcept; // rangee montree -> rang dans la liste entiere (-1 si hors)
+    int rangeeDe (int ligne) const noexcept; // l'inverse (-1 : ligne filtree)
+    void filtrer();                          // refait "montrees" (liste ou filtre changes)
     void paintListBoxItem (int ligne, juce::Graphics&, int largeur, int hauteur, bool selectionnee) override;
-    void listBoxItemClicked (int ligne, const juce::MouseEvent&) override { preselectionner (ligne); }
-    void listBoxItemDoubleClicked (int ligne, const juce::MouseEvent&) override { choisir (ligne); }
-    void returnKeyPressed (int ligne) override { choisir (ligne); }
+    void listBoxItemClicked (int rangee, const juce::MouseEvent&) override { preselectionner (ligneDe (rangee)); }
+    void listBoxItemDoubleClicked (int rangee, const juce::MouseEvent&) override { choisir (ligneDe (rangee)); }
+    void returnKeyPressed (int rangee) override { choisir (ligneDe (rangee)); }
     juce::String getTooltipForRow (int ligne) override;
     void timerCallback() override { relever(); }
 
@@ -211,8 +217,12 @@ private:
     bool aJourVu = false;
     juce::String info;
 
+    std::vector<int> montrees; // rangs (dans vue->lignes) des lignes que le filtre montre
+    int filtreVu = -2;
+
     juce::ListBox boite;
     juce::TextButton choisirBouton;
+    juce::ComboBox filtre; // filtre par style (regle style-filtre) : 1 = tous, k + 2 = style k de stylesPeses
     juce::Rectangle<int> zoneInfo, zoneAide;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ListeProgressions)
@@ -276,7 +286,14 @@ private:
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
 
     // Bande du chef (et l'instance : mode, role).
-    juce::ComboBox mode, role, tonique, gamme, style;
+    juce::ComboBox mode, role, tonique, gamme, style, unPeu;
+    // Style (etape H) : le style principal (poids 100 %) et "un peu de" un autre (poids unPeuPoids), ecrits dans les
+    // reglages "poids_..." ; relus a chaque tic de la minuterie (automation, emplacement). Id = rang dans stylesPeses + 1.
+    void ecrirePoids (int principal, int secondaire);
+public:
+    void releverStyles(); // aussi pour les tests et la capture (sans boucle de messages, la minuterie ne tourne pas)
+private:
+    static constexpr int unPeuPoids = 35; // SUPPOSE : "un peu de", en pour cent (a regler a l'oreille)
     // Gamme : menu par categories (ordreDesModes), l'identifiant d'un article = rang dans modesDuPlugin + 1. Attache a
     // la main : celle de JUCE suppose les articles dans l'ordre des valeurs du parametre.
     std::unique_ptr<juce::ParameterAttachment> attacheGamme;

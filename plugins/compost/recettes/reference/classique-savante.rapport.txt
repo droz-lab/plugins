@@ -1,4 +1,4 @@
-Compost, moteur 0.10.0, format de base 1
+Compost, moteur 0.11.0, format de base 1
 Recette : Choral en re majeur ; re ionien, style classique-savante, tempo 72, mesure 4/4, graine 1
 
 Section A : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -7,6 +7,7 @@ Section A : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
   IV7          3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction S
   V            3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction D
   total 14.91 bits
+  styles : Pop rock 1.89 ; Jazz 3.97 ; Blues 0.00 ; Latin et bresil 0.04 ; Folk et country 0.00 ; Soul et funk 1.01 ; Classique 0.09
   remarque : le profil "classique-savante" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Section B : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -15,6 +16,7 @@ Section B : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
   vi           3.70 bits  entropie  3.70  candidats 13  contexte -1  impose  egalite  fonction Tx
   I            3.70 bits  entropie  3.70  candidats 13  contexte -1  impose  egalite  fonction T
   total 14.91 bits
+  styles : Pop rock 0.66 ; Jazz 0.70 ; Blues 2.42 ; Latin et bresil 0.69 ; Folk et country 0.03 ; Soul et funk 1.90 ; Classique 0.60
   remarque : le profil "classique-savante" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-satb-omt, texture independantes

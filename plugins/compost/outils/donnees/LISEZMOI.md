@@ -10,7 +10,7 @@ du depot, dans un dossier de cache au choix ; seuls les comptages entrent dans l
 
 ```
 python tables.py essais                       # les lecteurs et le comptage sur des cas ecrits a la main, sans corpus
-python tables.py recuperer ~/cache-compost    # telecharge les six fichiers de sources.json, verifie leur empreinte
+python tables.py recuperer ~/cache-compost    # telecharge les fichiers de sources.json, verifie leur empreinte
 python tables.py controler ~/cache-compost    # le lecteur du Rock Corpus contre les listes d'accords des auteurs
 python tables.py faire ~/cache-compost        # ecrit les tables et les fichiers d'essai du moteur
 ```
@@ -23,8 +23,8 @@ python tables.py faire ~/cache-compost        # ecrit les tables et les fichiers
   liste d'accords que les auteurs publient : memes debuts, memes symboles, memes fondamentales, memes tons.
 - `billboard.py` : lecteur des annotations McGill Billboard et de la syntaxe d'accords de Harte.
 - `essais` : une centaine de cas ecrits a la main (ce qui suit un chiffre romain, accords de Harte, une analyse
-  et une annotation entieres, reduction au vocabulaire, un petit comptage). `ctest` le lance sous le nom
-  `compost_donnees` quand Python est installe ; la compilation n'en depend pas.
+  et une annotation entieres, reduction au vocabulaire, un petit comptage), puis ceux de `choco.py`. `ctest` le
+  lance sous le nom `compost_donnees` quand Python est installe ; la compilation n'en depend pas.
 - `faire` ecrit aussi `../../moteur/tests/donnees/tables/declercq-temperley-2011.json` : le comptage des analyses
   d'origine de l'article de 2011. Le test `compost_moteur` y retrouve les tableaux 2, 3 et 7 de l'article, a
   chaque PR, sans Python.
@@ -53,6 +53,63 @@ Ce que les lecteurs ne devinent pas :
 
 Le site du Rock Corpus refuse les demandes rapprochees (erreur 429) : `recuperer` attend douze secondes entre deux
 fichiers du meme site.
+
+## choco.py : six tables par style tirees de ChoCo
+
+Compte les suites d'accords de cinq sous-corpus de ChoCo 1.0.0 (Chord Corpus, 20 000 grilles converties en
+accords de Harte) et ecrit une table par style : `../../savoir/tables/choco-jazz.json`, `-blues`, `-latin`,
+`-folk`, `-soul-funk`, `-classique`. Meme format, meme comptage et meme bilan que `tables.py`, dont il reprend le
+code (et le lecteur d'accords de `billboard.py`).
+
+```
+python tables.py recuperer ~/cache-compost    # telecharge aussi l'archive de ChoCo (467 Mo), verifie son empreinte
+python choco.py essais                        # lecteur JAMS, styles iReal Pro, dedoublonnage, sans corpus
+python choco.py faire ~/cache-compost         # lit ~/cache-compost/choco/choco-v1.0.0.zip sans le decompresser
+```
+
+`python tables.py essais` lance aussi les essais de `choco.py` : `ctest` (`compost_donnees`) les couvre.
+
+| Table | Sous-corpus |
+|---|---|
+| `choco-jazz` | iReal Pro classe jazz, et le Jazz Corpus de Granroth-Wilding |
+| `choco-blues` | iReal Pro classe blues |
+| `choco-latin` | iReal Pro classe latin ou bresilien |
+| `choco-folk` | Nottingham Music Database, et iReal Pro classe bluegrass, country, fiddle tune, folk, celtique |
+| `choco-soul-funk` | iReal Pro classe funk, soul, r'n'b, disco, gospel |
+| `choco-classique` | When in Rome (sans les analyses reprises d'ABC, BPS et TAVERN : licence d'origine non commerciale ou non relue, reconnues au champ "annotator" de chaque fichier), et Schubert Winterreise (analyse de la partition) |
+
+Sous-corpus exclus, et pourquoi :
+
+- `chordify`, `mozart-piano-sonatas`, `jaah` : CC BY-NC-SA 4.0 (`LICENSE.md` de ChoCo), pas d'usage commercial.
+- `biab-internet-corpus` : son README interdit de le redistribuer. `real-book` : tire de fichiers Band-in-a-Box
+  (`.MGU`), meme doute. `weimar` : licence d'origine ODbL (partage a l'identique). `wikifonia` : statut des
+  partitions d'origine douteux.
+- `billboard`, `rock-corpus` : deja comptes par `tables.py`. `isophonics`, `uspop2002`, `rwc-pop`,
+  `robbie-williams` : pop et rock, hors des six styles.
+
+Ce que le lecteur ne devine pas :
+
+- Fichiers lus : `jams-converted/*.jams` (annotation `chord_harte`) ; pour Schubert, `choco/score/jams/*.jams`
+  (son `jams-converted` a deux annotations `chord_harte`). Le ton vient de `key_mode`. Plusieurs `key_mode`
+  (Schubert : tons locaux puis ton global) : celle qui a le plus d'observations, donc les tons locaux.
+- Les temps des partitions sont des mesures et temps codes en nombre (`2.1`, `2.3`) : seul l'ordre compte. Les
+  accords sont pris dans l'ordre du fichier ; le ton d'un accord est la derniere observation `key_mode` commencee
+  a son temps (avant la premiere : la premiere). Seule la tonique est gardee, comme pour les deux autres corpus.
+- Une basse en nom de note (`D:min/A`) est retiree avant la lecture ; `N` est un silence, `X` et un ton illisible
+  (`n:major`) coupent. Un accord que `billboard.lire_accord` refuse (`B:9(#1b13)`) n'arrete pas tout : il est
+  compte dans `hors` sous `accord illisible`, avec ses exemples au bilan. Un fichier illisible est saute et compte.
+- Une grille de plus de 1000 accords est sautee : ses repetitions ont ete mal developpees a la conversion (une
+  grille iReal Pro de 82 496 accords sur 46 035 mesures faisait a elle seule 12 % de la table jazz). Mediane : 51
+  accords, 99,9e centile : 814. 22 fichiers sautes.
+- iReal Pro : le style vient du genre ecrit dans la grille par celui qui l'a tapee (`style_ireal`, regle et
+  ordre de priorite en tete de section dans `choco.py`). Genres sans style reconnu (pop, rock, worship, chanson,
+  consignes "zz choose a style"...) : dans aucune table, listes au bilan avec leurs effectifs.
+- iReal Pro : le forum et les playlists se recoupent. Une grille dont le titre et l'artiste (minuscules, espaces
+  reduits) ont deja ete vus est sautee ; on garde la premiere par ordre de chemin dans l'archive (forum d'abord).
+  Les grilles d'exercice (artiste "Exercise", "Charts Practice", "Patterns For Jazz"...) sont ecartees.
+- `morceaux` = `analyses` dans ces tables : une grille par morceau apres dedoublonnage. Le Jazz Corpus n'a pas de
+  titres : un standard present aussi dans iReal Pro y est compte deux fois.
+- `choco.py` ne touche pas `savoir/base.json` : ajouter une table a la base est un choix a part.
 
 ## oracle_music21.py
 

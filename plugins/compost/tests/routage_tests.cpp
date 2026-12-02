@@ -283,6 +283,29 @@ void chef()
         tous = tous && base.profil (stylesDuPlugin[i]) != nullptr;
     verifier (tous, "chef : les 25 modes et les 5 styles de la base, tous proposes");
 
+    // Les styles pesables (etape H) : tous ceux de la base (profils avec un champ "style"), dans l'ordre fige, chacun
+    // avec son reglage de poids et sa place dans les emplacements.
+    {
+        int dansLaBase = 0;
+        for (const auto& p : base.profils)
+            dansLaBase += p.style.empty() ? 0 : 1;
+        bool pesables = dansLaBase == nbStylesPeses;
+        for (int k = 0; k < nbStylesPeses; ++k)
+        {
+            const auto* p = base.profil (stylesPeses[k]);
+            pesables = pesables && p != nullptr && ! p->style.empty()
+                       && std::string (PluginProcessor::idsEmplacement[11 + k]) == idsPoids[k];
+        }
+        verifier (pesables, "styles : les 7 styles pesables de la base, un poids chacun, ranges dans les emplacements");
+        verifier (poidsDuStyleAncien (0) == Poids { 0, 0, 0, 0, 0, 0, 100 } && poidsDuStyleAncien (1) == poidsDefaut
+                      && poidsDuStyleAncien (2) == Poids { 0, 100, 0, 0, 0, 35, 0 } && poidsDuStyleAncien (3) == poidsDefaut
+                      && poidsDuStyleAncien (4) == poidsDefaut,
+                  "styles : conversion du reglage style d'avant en poids");
+        verifier (proportions (Poids { 50, 0, 0, 0, 0, 0, 0 }) == proportions (poidsDefaut) && proportions (Poids {}) == Poids {}
+                      && proportions (Poids { 100, 100, 0, 0, 0, 0, 0 })[0] == 5000,
+                  "styles : le contexte garde le melange (proportions), pas les valeurs des reglages");
+    }
+
     // La recette des reglages par defaut est celle du depot (tests/chef-defaut.json) : `compost tests/chef-defaut.json`
     // redonne la progression du chef.
     std::string err;
@@ -299,11 +322,11 @@ void chef()
         struct Cas { const char* nom; std::vector<std::pair<const char*, float>> reglages; std::vector<const char*> cases = {}; };
         const std::vector<Cas> cas {
             { "defaut", {} },
-            { "do ionien classique, surprise 0", { { "tonique", 0 }, { "gamme", 0 }, { "style", 0 }, { "surprise", 0.0f } } },
+            { "do ionien classique, surprise 0", { { "tonique", 0 }, { "gamme", 0 }, { "poids_pop_rock", 0.0f }, { "poids_classique", 1.0f }, { "surprise", 0.0f } } },
             { "quatre sons, 8 accords, graine 4242", { { "sons", 1 }, { "accords", 8 }, { "graine", 4242 } } },
             { "fusion, deux par mesure, 5 accords", { { "texture", 1 }, { "duree_accord", 2 }, { "accords", 5 }, { "surprise", 0.83f } } },
-            { "fa# fx-mineur-plus electro", { { "tonique", 6 }, { "gamme", 24 }, { "style", 3 }, { "graine", 9999 } } },
-            { "sib dorien jazz, surprise 1", { { "tonique", 10 }, { "gamme", 1 }, { "style", 2 }, { "surprise", 1.0f } } },
+            { "fa# fx-mineur-plus, pop rock et un peu de soul", { { "tonique", 6 }, { "gamme", 24 }, { "poids_soul_funk", 0.35f }, { "graine", 9999 } } },
+            { "sib dorien jazz, surprise 1", { { "tonique", 10 }, { "gamme", 1 }, { "poids_pop_rock", 0.0f }, { "poids_jazz", 1.0f }, { "surprise", 1.0f } } },
             { "cases saisies : ? iv ? V7, quatre sons", { { "sons", 1 }, { "graine", 31 } }, { "", "iv", "", "V7" } },
             { "cases saisies hors du cycle gardees", { { "accords", 3 } }, { "i", "", "", "VI", "VII" } },
         };
@@ -413,12 +436,13 @@ void chef()
         int refuses = 0;
         juce::String lent;
         for (int g = 0; g < nbModes; ++g)
-            for (int st = 0; st < nbStyles; ++st)
+            for (int st = 0; st < nbStylesPeses; ++st)
                 for (int sons : { 3, 4 })
                 {
                     Reglages r;
                     r.gamme = g;
-                    r.style = st;
+                    r.poids = {};
+                    r.poids[static_cast<size_t> (st)] = 100;
                     r.sons = sons;
                     r.accords = 8;
                     r.fusion = st == 3;
@@ -430,11 +454,11 @@ void chef()
                     if (ms > pire)
                     {
                         pire = ms;
-                        lent = juce::String (modesDuPlugin[g]) + " " + stylesDuPlugin[st] + " " + juce::String (sons);
+                        lent = juce::String (modesDuPlugin[g]) + " " + stylesPeses[st] + " " + juce::String (sons);
                     }
                 }
         verifier (refuses == 0 && pire < 2000.0, "chef : 8 accords, chaque mode, style et nombre de sons, compose en moins de 2 s",
-                  "pire " + juce::String (juce::roundToInt (pire)) + " ms (" + lent + "), " + juce::String (refuses) + " refus sur 250");
+                  "pire " + juce::String (juce::roundToInt (pire)) + " ms (" + lent + "), " + juce::String (refuses) + " refus sur 350");
     }
 
     // Toutes les longueurs de cycle et les deux rythmes : les seuls refus sont les pentatoniques en triades avec un cycle
@@ -518,7 +542,7 @@ void chef()
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 5, "etat : version_etat 5");
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 6, "etat : version_etat 6");
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -2709,15 +2733,28 @@ void rangG()
                   "rang : fixer une case a l'accord qu'elle joue garde la progression");
         p.saisirCase (5, "", e);
 
-        // Sans liste (styles sans table, quatre sons, 8 accords : trop de combinaisons pour le catalogue), le chef
-        // compose quand meme : le generateur au style mesure, avec la graine.
-        regler (p, "style", 2.0f); // Jazz/Funk/Hip-hop
+        // Sans liste (catalogue refuse : trop de combinaisons), le chef compose quand meme : le generateur au style
+        // mesure, avec la graine. Depuis les styles (0.0.11) tous les styles ont une table et la liste se calcule : le
+        // repli s'essaie avec une liste vide.
+        {
+            Reglages r;
+            p.reglagesDuChef (r);
+            r.choix = {};
+            Choix c;
+            std::string e2;
+            const bool ok = choisirProgression (base, r, compost::Catalogue {}, c, e2);
+            verifier (ok && c.rempli && ! accordDuChoix (c, 7).empty(),
+                      "rang : sans liste, la progression se choisit quand meme (generateur au style mesure)", juce::String (e2));
+        }
+        regler (p, "poids_pop_rock", 0.0f);
+        regler (p, "poids_jazz", 1.0f);
         regler (p, "gamme", 0.0f);
         synchroniser (p);
         const auto vue = p.chef().liste();
         const auto t = p.chef().derniere();
-        verifier (p.chef().erreur().empty() && t.cases == 8 && t.gamme == 0 && p.choixCourant().rempli && vue != nullptr && ! vue->erreur.empty(),
-                  "rang : jazz, ionien, quatre sons, 8 accords : pas de liste, la progression se compose quand meme",
+        verifier (p.chef().erreur().empty() && t.cases == 8 && t.gamme == 0 && p.choixCourant().rempli && vue != nullptr && vue->erreur.empty()
+                      && vue->notee,
+                  "rang : jazz, ionien, quatre sons, 8 accords : la liste se calcule et se note, la progression se compose",
                   decrire (t) + juce::String::fromUTF8 (vue != nullptr ? vue->erreur.c_str() : ""));
     }
 
@@ -2862,6 +2899,188 @@ void rangG()
     }
 }
 
+/** Etape H (cadrage du catalogue, section 3 et etape 4) : les styles peses, leurs scores, le filtre de la liste. */
+void stylesH()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    const auto regler = [] (PluginProcessor& p, const char* id, float v)
+    {
+        auto* q = p.apvts.getParameter (id);
+        q->setValueNotifyingHost (q->convertTo0to1 (v));
+    };
+    const auto synchroniser = [] (PluginProcessor& p)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            p.synchroniserEmplacement();
+            p.chef().attendre (20000);
+        }
+    };
+    const auto accordsDe = [] (const Table& t)
+    {
+        std::vector<std::string> a;
+        for (int k = 0; k < t.accords && k < t.cases; ++k)
+            a.emplace_back (t.chiffrages[k]);
+        return a;
+    };
+
+    // 1. Pop rock pese seul redonne le modele d'avant : memes tables que le profil rock-pop-folk sans ponderation.
+    {
+        bool memes = true;
+        for (int sons : { 3, 4 })
+            for (int gamme : { 0, 5 })
+            {
+                Reglages r;
+                r.sons = sons;
+                r.gamme = gamme;
+                r.accords = 6;
+                r.graine = 12;
+                Table a, b, c;
+                auto ancien = r;
+                ancien.styleAncien = true; // "style" rock-pop-folk, sans "styles"
+                auto tiers = r;
+                tiers.poids = { 30, 0, 0, 0, 0, 0, 0 };
+                memes = memes && composerTable (base, r, a, err) && composerTable (base, ancien, b, err) && composerTable (base, tiers, c, err)
+                        && memeTable (a, b) && memeTable (a, c);
+            }
+        const auto texte = recetteDe (base, Reglages {}, err);
+        verifier (memes && texte.find ("\"styles\": { \"rock-pop-folk\": 1 }") != std::string::npos,
+                  "styles : pop rock pese seul (a 100 % ou a 30 %) = les tables d'avant", juce::String (texte));
+        Reglages vide;
+        vide.poids = {};
+        verifier (recetteDe (base, vide, err).empty() && ! err.empty(), "styles : tous les poids nuls, refuse avec un message");
+    }
+
+    // 2. Un etat 0.0.10 (version 5) : le style d'alors devient des poids, la progression choisie reste.
+    {
+        PluginProcessor a;
+        synchroniser (a);
+        regler (a, "style", 2.0f); // Jazz/Funk/Hip-hop, muet depuis 0.0.11
+        regler (a, "sons", 1.0f);
+        regler (a, "accords", 5.0f);
+        synchroniser (a);
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->setAttribute ("version_etat", 5);
+        xml->removeAttribute ("filtre_style");
+        for (auto* enfant = xml->getFirstChildElement(); enfant != nullptr;)
+        {
+            auto* suivant = enfant->getNextElement();
+            if (enfant->getStringAttribute ("id").startsWith ("poids_"))
+                xml->removeChildElement (enfant, true);
+            enfant = suivant;
+        }
+        if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+            for (auto* e : tous->getChildIterator())
+                for (int k = 0; k < nbStylesPeses; ++k)
+                    e->removeAttribute (idsPoids[k]);
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        PluginProcessor q;
+        q.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        synchroniser (q);
+        Reglages r;
+        q.reglagesDuChef (r);
+        verifier (r.poids == Poids { 0, 100, 0, 0, 0, 35, 0 } && accordsDe (q.chef().derniere()) == accordsDe (a.chef().derniere())
+                      && memeTable (q.chef().derniere(), a.chef().derniere()) && q.filtreStyle.load() == -1,
+                  "styles : un etat 0.0.10 jazz funk hip-hop devient jazz et un peu de soul et funk, meme progression",
+                  decrire (q.chef().derniere()) + "/ " + decrire (a.chef().derniere()));
+        // L'emplacement aussi.
+        regler (q, "emplacement", 1.0f);
+        synchroniser (q);
+        q.reglagesDuChef (r);
+        verifier (r.poids == Poids { 0, 100, 0, 0, 0, 35, 0 }, "styles : l'emplacement d'un etat 0.0.10 recoit les memes poids");
+    }
+
+    // 3. La liste notee et filtree : le filtre ne garde que les lignes courantes dans le style, il revient avec l'etat.
+    {
+        PluginProcessor p;
+        regler (p, "gamme", 0.0f); // ionien
+        regler (p, "sons", 1.0f);
+        synchroniser (p);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        auto& liste = editeur->listeProgressions();
+        const auto fin = juce::Time::getMillisecondCounter() + 20000;
+        while (! liste.relever() && juce::Time::getMillisecondCounter() < fin)
+            juce::Thread::sleep (10);
+        const auto vue = p.chef().liste();
+        bool notes = vue != nullptr && vue->notee && ! vue->lignes.empty();
+        for (size_t i = 0; notes && i < vue->lignes.size(); ++i)
+        {
+            float somme = 0.0f;
+            for (float x : vue->lignes[i].scores)
+                somme += x;
+            notes = std::abs (somme / static_cast<float> (nbStylesPeses) - 1.0f) < 1.0e-3f;
+        }
+        verifier (notes && liste.nbMontrees() == liste.nbLignes(), "liste : chaque ligne notee dans les sept styles (moyenne 1), toutes montrees");
+
+        p.filtreStyle = 1; // jazz
+        liste.relever();
+        bool filtrees = liste.nbMontrees() > 0 && liste.nbMontrees() < liste.nbLignes();
+        int vues = 0;
+        for (size_t i = 0; vue != nullptr && i < vue->lignes.size(); ++i)
+            if (vue->lignes[i].scores[1] >= 1.0f)
+                ++vues;
+        filtrees = filtrees && vues == liste.nbMontrees();
+        verifier (filtrees, "liste : filtre jazz, seulement les lignes de score jazz >= 1",
+                  juce::String (liste.nbMontrees()) + " sur " + juce::String (liste.nbLignes()));
+
+        // Choisir une ligne filtree la joue (le rang dans la liste entiere ne change pas).
+        int premiere = -1;
+        for (size_t i = 0; vue != nullptr && i < vue->lignes.size() && premiere < 0; ++i)
+            if (vue->lignes[i].scores[1] >= 1.0f)
+                premiere = static_cast<int> (i);
+        const bool choisie = premiere >= 0 && liste.choisir (premiere);
+        synchroniser (p);
+        liste.relever();
+        verifier (choisie && accordsDe (p.chef().derniere()) == vue->lignes[static_cast<size_t> (premiere)].cases
+                      && liste.ligneJouee() == premiere,
+                  "liste : une ligne choisie dans le filtre se joue", liste.texteLigne (premiere));
+
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (q.filtreStyle.load() == 1, "liste : le filtre revient avec l'etat");
+
+        // Un style principal et un peu d'un autre : la liste se recalcule avec le melange.
+        regler (p, "poids_pop_rock", 0.0f);
+        regler (p, "poids_jazz", 1.0f);
+        regler (p, "poids_latin", 0.35f);
+        synchroniser (p);
+        const auto fin2 = juce::Time::getMillisecondCounter() + 20000;
+        while (juce::Time::getMillisecondCounter() < fin2)
+        {
+            liste.relever();
+            const auto v = p.chef().liste();
+            if (v != nullptr && v->contexte.poids == proportions (Poids { 0, 100, 0, 35, 0, 0, 0 }))
+                break;
+            juce::Thread::sleep (10);
+        }
+        const auto melange = p.chef().liste();
+        verifier (melange != nullptr && melange->contexte.poids == proportions (Poids { 0, 100, 0, 35, 0, 0, 0 }) && melange->erreur.empty()
+                      && melange->lignes.size() == 500 && p.chef().erreur().empty(),
+                  "liste : jazz et un peu de latin, la liste se recalcule (500 lignes)");
+
+        if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty())
+        {
+            editeur->releverStyles();
+            liste.relever();
+            liste.preselectionner (liste.ligneDeMontree (2));
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f = juce::File (dossier).getChildFile ("compost-styles.png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
+        }
+        p.editorBeingDeleted (ed.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -2881,6 +3100,7 @@ int main()
     retours006();
     strumming();
     rangG();
+    stylesH();
 
     {
         Banc b;

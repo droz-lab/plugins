@@ -59,6 +59,23 @@
           "sha256": "fc39435098814f1a4f1dd5c95c72aff399b648b78f33a59682924dfb9b5280fb"
         }
       }
+    },
+    "choco": {
+      "nom": "ChoCo (Chord Corpus)",
+      "version": "1.0.0",
+      "recupere": "2026-12-02",
+      "auteurs": "Jacopo de Berardinis, Albert Merono-Penuela, Andrea Poltronieri et Valentina Presutti",
+      "page": "https://zenodo.org/records/7706751",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "reference": "de Berardinis, Merono-Penuela, Poltronieri et Presutti 2023, ChoCo: a Chord Corpus and a Data Transformation Workflow for Musical Harmony Knowledge Graphs, Scientific Data 10, https://doi.org/10.1038/s41597-023-02410-w ; version 1.0.0 (https://github.com/smashub/choco)",
+      "archives": {
+        "archive": {
+          "url": "https://zenodo.org/api/records/7706751/files/smashub/choco-v1.0.0.zip/content",
+          "fichier": "choco-v1.0.0.zip",
+          "sha256": "cfd3531f4bc23afcede3e092a6fe50e31ee4280d7c53db33fd17ec7444a99c01"
+        }
+      }
     }
   }
 }

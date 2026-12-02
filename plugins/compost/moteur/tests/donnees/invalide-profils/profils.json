@@ -63,6 +63,19 @@
       "systeme": "12-tet",
       "tables": [],
       "ordre": 2
+    },
+    {
+      "id": "p-style-vide",
+      "titre": "Exemple fautif : un style sans table",
+      "niveau": "C",
+      "source": {
+        "ref": "exemple",
+        "licence": "aucune"
+      },
+      "test": "profils",
+      "systeme": "12-tet",
+      "tables": [],
+      "style": "Vide"
     }
   ]
 }
