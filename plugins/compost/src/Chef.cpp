@@ -195,6 +195,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         return false;
     t.tonique = r.tonique;
     t.gamme = r.gamme;
+    t.accords = r.accords;
     return true;
 }
 
@@ -256,6 +257,124 @@ bool chiffrageLisible (const compost::Base& base, const Reglages& r, const std::
     const auto lu = compost::lireAccord (*systeme, mode->degres, chiffrage);
     erreur = lu ? std::string() : lu.erreur;
     return static_cast<bool> (lu);
+}
+
+//==============================================================================
+namespace
+{
+struct ModeDes
+{
+    const compost::Mode* mode = nullptr;
+    const compost::Systeme* systeme = nullptr;
+};
+
+ModeDes modeDes (const compost::Base& base, const Reglages& r)
+{
+    ModeDes m;
+    m.mode = r.gamme >= 0 && r.gamme < nbModes ? base.mode (modesDuPlugin[r.gamme]) : nullptr;
+    m.systeme = m.mode != nullptr ? base.systeme (m.mode->systeme) : nullptr;
+    if (m.systeme == nullptr)
+        m.mode = nullptr;
+    return m;
+}
+
+// Nom court d'un mode : "Eolien (mineur naturel)" devient "Eolien".
+std::string nomCourt (const compost::Mode& m)
+{
+    const auto p = m.nom.find (" (");
+    return p == std::string::npos ? m.nom : m.nom.substr (0, p);
+}
+} // namespace
+
+std::vector<std::string> accordsDuModeDe (const compost::Base& base, const Reglages& r)
+{
+    std::vector<std::string> liste;
+    const auto m = modeDes (base, r);
+    if (m.mode == nullptr)
+        return liste;
+    // En quatre sons, le moteur choisit parmi les triades ET les accords de septieme : on montre les deux.
+    for (const int sons : { 3, 4 })
+    {
+        if (sons == 4 && r.sons != 4)
+            break;
+        for (const auto& a : compost::accordsDuMode (*m.systeme, m.mode->degres, sons))
+            if (auto c = compost::ecrireAccord (*m.systeme, m.mode->degres, a); ! c.empty())
+                liste.push_back (std::move (c));
+    }
+    return liste;
+}
+
+std::vector<Emprunt> empruntsDe (const compost::Base& base, const Reglages& r)
+{
+    std::vector<Emprunt> liste;
+    const auto m = modeDes (base, r);
+    if (m.mode == nullptr)
+        return liste;
+    const auto& sys = *m.systeme;
+    const auto& degres = m.mode->degres;
+    const bool septiemes = r.sons == 4; // triades, et en quatre sons les septiemes aussi (comme le moteur)
+
+    // Deux accords sont le meme s'ils ont les memes sons dans le meme ordre (la basse comprise).
+    std::vector<std::vector<int>> vus;
+    const auto dejaVu = [&] (const compost::Accord& a)
+    {
+        const auto classes = compost::classesAccord (sys, a);
+        if (std::find (vus.begin(), vus.end(), classes) != vus.end())
+            return true;
+        vus.push_back (classes);
+        return false;
+    };
+    for (const int n : { 3, 4 })
+        if (n == 3 || septiemes)
+            for (const auto& a : compost::accordsDuMode (sys, degres, n))
+                dejaVu (a);
+
+    // Garde un chiffrage s'il se relit dans le mode en un accord neuf.
+    const auto ajouter = [&] (const std::string& chiffrage, const std::string& origine)
+    {
+        if (static_cast<int> (liste.size()) >= empruntsMax || chiffrage.empty() || chiffrage.size() >= static_cast<size_t> (chiffrageMax))
+            return;
+        const auto lu = compost::lireAccord (sys, degres, chiffrage);
+        if (! lu || ! compost::accordValide (sys, *lu.valeur) || dejaVu (*lu.valeur))
+            return;
+        liste.push_back ({ chiffrage, origine });
+    };
+
+    // Dominantes secondaires : V (ou V7) de chaque accord majeur ou mineur du mode, sauf la tonique.
+    const auto triades = compost::accordsDuMode (sys, degres, 3);
+    for (const auto& cible : triades)
+    {
+        const auto texte = compost::ecrireAccord (sys, degres, cible);
+        const bool nonVisee = texte.find ("°") != std::string::npos || texte.find ("ø") != std::string::npos
+                              || texte.find ('+') != std::string::npos;
+        if (texte.empty() || nonVisee || cible.fondamentale == triades.front().fondamentale)
+            continue;
+        ajouter (std::string (septiemes ? "V7/" : "V/") + texte, "dominante secondaire");
+    }
+
+    static const char* const paralleles[] = { "ionien", "eolien", "mineur-harmonique", "mixolydien", "dorien",
+                                              "phrygien", "lydien", "mineur-melodique" };
+    // Les triades de tous les modes paralleles d'abord, puis (en quatre sons) leurs septiemes.
+    for (const int n : { 3, 4 })
+    {
+        if (n == 4 && ! septiemes)
+            break;
+        for (const auto* id : paralleles)
+        {
+            const auto* source = base.mode (id);
+            if (source == nullptr || source == m.mode || source->systeme != m.mode->systeme)
+                continue;
+            for (const auto& a : compost::accordsDuMode (sys, source->degres, n))
+            {
+                // Les accords diminues et augmentes d'un autre mode sont rarement empruntes : on les laisse a la saisie.
+                const auto texte = compost::ecrireAccord (sys, degres, a);
+                if (texte.find ("°") == std::string::npos && texte.find ('+') == std::string::npos)
+                    ajouter (texte, nomCourt (*source));
+            }
+        }
+    }
+
+    return liste;
 }
 
 //==============================================================================

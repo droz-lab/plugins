@@ -141,7 +141,7 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
    deja places autour, rend les accords permis classes par probabilite dans le style (meme modele, memes
    contraintes que le generateur ; contenu d'information affiche), avec son test. Les cases du cycle deviennent
    "imposees" ou "libres" dans l'etat du chef ; une case libre est tiree par la graine.
-5. Interface `droz::ui` : bande des reglages du chef, cycle au centre (cases, chiffrage, voix, case jouee en orange),
+5. Fait le 2026-12-02 (voir `../NOTES.md`). Interface `droz::ui` : bande des reglages du chef, cycle au centre (cases, chiffrage, voix, case jouee en orange),
    cadre secondaire ; reglages du chef grises sur un pupitre. Selecteur d'accords (picker) : clic sur une case, les
    accords du mode et les emprunts, les suggestions en tete avec leur probabilite, fixer ou liberer la case. Avant
    d'ecrire : relever comment font les plugins proches (Scaler 3, Captain Chords, Hookpad, et ce que la recherche du
@@ -171,8 +171,8 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 
 ## Questions ouvertes
 
-- Tranche par Fx le 2026-12-01 : plafond du depot a 8 reglages en facade, d'autres pages au-dela (PR `commun:` 56, a
-  relire par YoY ou Zomban). Tant qu'elle n'est pas fusionnee, la fiche du 0.1 ne peut pas lister 8 reglages.
+- Tranche par Fx le 2026-12-01 : plafond du depot a 8 reglages en facade, d'autres pages au-dela (PR `commun:` 56,
+  fusionnee : la fiche du 0.1 liste les 8).
 - A trancher par Fx : affichage du chiffrage dans le plugin, classique seulement ou un reglage classique / moderne
   (Fx l'a envisage le 2026-12-01).
 - Restee ouverte depuis PALIER-1.md : composer hors du DAW, rendu de partition, mode de composition en notation
@@ -227,3 +227,20 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
   clip porte le nom du role, de la tonique, du mode et des accords, en ASCII (`vii°` devient `viidim`).
 - Constate (etape 4) : le calcul des suggestions coute jusqu'a 0,5 s (8 cases, quatre sons, fx-mineur-plus : 21
   accords possibles). Le selecteur de l'etape 5 devra le lancer hors du fil de message.
+- SUPPOSE (etape 5, 2026-12-02) : le selecteur montre les suggestions du moteur (8 au plus) avec leur probabilite, les
+  accords du mode a place fixe (ordre des degres ; en quatre sons, triades puis septiemes, comme le moteur qui choisit
+  parmi les deux), et 16 emprunts au plus sans probabilite : dominantes secondaires (V/x, ou V7/x en quatre sons),
+  puis accords majeurs et mineurs (semi-diminues en quatre sons) des modes paralleles, du plus emprunte au moins
+  emprunte (majeur, mineur naturel, mineur harmonique, mixolydien, dorien, phrygien, lydien, mineur melodique) ; les
+  accords diminues et augmentes d'un autre mode sont laisses a la saisie. Autre voie possible : declarer ces emprunts
+  dans la demande pour que le moteur les classe aussi (plus lent, garde de cout).
+- SUPPOSE (etape 5) : un clic fixe la case et ferme le selecteur ; pas d'ecoute au survol (le plugin sort du MIDI, il
+  faudrait jouer l'accord sur la piste : a voir a l'etape 6). Le selecteur s'ouvre sur place, par-dessus le cycle et le
+  cadre secondaire, la bande restant visible.
+- SUPPOSE (etape 5) : chiffrage classique seulement dans l'interface ; la question classique / moderne reste ouverte.
+- SUPPOSE (etape 5) : sur un menu deroulant, le clic ouvre la liste : pas de double-clic = defaut, le defaut est ecrit
+  dans l'info-bulle (les curseurs ont le double-clic).
+- SUPPOSE (etape 5) : les libelles du reglage `rythme` deviennent "Un par mesure", "Deux par mesure" (seul le texte
+  change, l'identifiant et les valeurs restent : une automation deja ecrite garde son effet).
+- SUPPOSE (etape 5) : fenetre de 800 x 560 par defaut, 680 x 480 au moins (un etat plus petit est agrandi) ; a la taille
+  minimale, les rangees du selecteur qui ne tiennent pas sont cachees et le selecteur le dit.

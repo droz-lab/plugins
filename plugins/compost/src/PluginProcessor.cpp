@@ -123,7 +123,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "sons", 1 }, "Sons", juce::StringArray { "Triades", "Quatre sons" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "rythme", 1 }, "Rythme",
-        juce::StringArray { "Un accord par mesure", "Deux accords par mesure" }, 0));
+        juce::StringArray { "Un par mesure", "Deux par mesure" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "texture", 1 }, "Texture",
         juce::StringArray { juce::String::fromUTF8 ("Indépendantes"), "Fusion" }, 0));
@@ -842,8 +842,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         for (auto enfant : state)
             if (enfant.getProperty ("id").toString() == "role" && static_cast<double> (enfant.getProperty ("value", 0.0)) >= 1.5)
                 enfant.setProperty ("value", 1.0, nullptr);
-    editorWidth = juce::jlimit (560, 1600, static_cast<int> (state.getProperty ("largeur", 640)));
-    editorHeight = juce::jlimit (360, 1200, static_cast<int> (state.getProperty ("hauteur", 400)));
+    editorWidth = juce::jlimit (680, 1600, static_cast<int> (state.getProperty ("largeur", 800)));
+    editorHeight = juce::jlimit (480, 1200, static_cast<int> (state.getProperty ("hauteur", 560)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())

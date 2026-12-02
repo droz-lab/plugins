@@ -7,10 +7,11 @@ Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
 Cette fiche decrit Compost en chantier vers la 0.1 (`paliers/PALIER-2.md`, qui fait foi pour la cible, avec
-`DECISIONS.md`). Etat a l'etape 4 du palier 2 : le chef compose avec le moteur et joue son role ; les pupitres du meme
+`DECISIONS.md`). Etat a l'etape 5 du palier 2 : le chef compose avec le moteur et joue son role ; les pupitres du meme
 processus jouent le leur dans la table du chef, accords tenus, cales sur la mesure de l'hote. Le cycle se tire en clip
-MIDI par role ; 8 emplacements de presets ; cases du cycle imposees ou libres, avec suggestions classees du moteur.
-L'interface complete (selecteur d'accords compris) vient a l'etape 5.
+MIDI par role ; 8 emplacements de presets ; cases du cycle imposees ou libres. Interface a la charte Droz : bande des
+reglages, cycle au centre, cadre secondaire, et un selecteur d'accords qui s'ouvre au clic sur une case. Reste l'ecoute
+dans Live (etape 6), puis la version 0.1.0.
 
 ## Intention
 
@@ -73,12 +74,37 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
 
-A venir (palier 2, etape 5) : bouton "Nouvelle" pour la graine, selecteur d'accords (clic sur une case du cycle).
 Hors facade : deux zones a tirer vers une piste du DAW, "Glisser la basse" et "Glisser les accords", qui deposent le
 cycle de ce role en fichier MIDI (accords tenus, une case par mesure ou demi-mesure, nomme d'apres le role, la
 tonique, le mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef comme sur un pupitre.
-Au centre de l'interface : le cycle, une case par accord avec son chiffrage, les quatre voix en points (celles du role
-en clair), la case jouee en orange.
+
+## Interface
+
+Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 800 x 560 par defaut, redimensionnable (680 x 480
+au moins), taille gardee dans l'etat.
+
+- En-tete Droz. Bande du haut : a gauche l'instance (Mode, Role, l'un sous l'autre), un filet, puis les reglages du
+  chef sur deux rangees : Tonique, Gamme, Style, Surprise ; Graine (curseur et valeur a taper) avec le bouton
+  "Nouvelle" (tire une autre graine, jamais la meme), et les 8 boutons d'Emplacement (l'emplacement courant est
+  allume).
+- Au centre, le cycle : une case par accord (les 16 cases si le cycle est joue deux fois), son chiffrage, "fixee"
+  (carre orange : reglee ici) ou "libre" (tiree par la graine), les quatre voix en points (basse en bas, celles du
+  role en clair), le numero de la case dans le cycle ; la case jouee est cerclee d'orange.
+- Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin, et les deux zones a glisser.
+- Selecteur d'accords (clic sur une case du chef) : il s'ouvre sur place, par-dessus le cycle. En tete, les
+  suggestions du moteur pour cette case (8 au plus, les plus probables d'abord), chacune avec une barre et son
+  pourcentage ; dessous, les accords du mode a place fixe, dans l'ordre des degres (triades, puis septiemes en quatre
+  sons), grises si le moteur ne peut pas les poser la ; puis les emprunts (dominantes secondaires, puis accords
+  majeurs et mineurs des modes paralleles : majeur, mineur naturel et harmonique, mixolydien, dorien, phrygien,
+  lydien, mineur melodique ; 16 au plus). Un clic fixe la case et ferme le selecteur ; "Liberer" la rend a la
+  graine ; un chiffrage tape a la main s'impose aussi ("Fixer" ou Entree) ; un refus s'affiche en bas. Echap ou
+  "Fermer" ferme sans rien changer. Les suggestions se calculent hors du fil de l'interface (jusqu'a 0,5 s) ; changer
+  la gamme, les sons, la longueur du cycle, la tonique ou l'emplacement rouvre le selecteur sur la meme case (ou le
+  ferme si elle sort du cycle).
+- Sur un pupitre, les reglages du chef sont grises (le role, la sortie, le temoin et les clips restent) et le cycle
+  ne s'ouvre pas.
+- Info-bulle sur chaque controle ; double-clic sur un curseur = valeur par defaut (sur un menu, le clic ouvre la
+  liste : le defaut est dans l'info-bulle). Couleurs, polices et controles de `droz::ui` seulement.
 
 ## Emplacements et saisie accord par accord
 
@@ -92,7 +118,7 @@ en clair), la case jouee en orange.
   cycle est gardee et revient si le cycle s'allonge.
 - Suggestions (moteur, `compost::suggestions`) : pour une case, les accords de la gamme et les emprunts qu'on peut y
   poser, classes par probabilite dans le style, avec leur contenu d'information ; memes modele et contraintes que le
-  generateur. L'interface (etape 5) s'en servira dans le selecteur d'accords.
+  generateur ; le selecteur d'accords les affiche en tete.
 
 ## Cas limites
 
@@ -144,14 +170,18 @@ depart en cours de mesure, 3/4, deux accords par mesure, saut, arret, contournem
 lecture, graine changee en lecture (nouvelle table a la mesure suivante) ; pupitre qui joue la basse du chef et suit
 sa graine, pupitre sans chef, deux chefs ; clips de la basse et des accords, nommes en ASCII ; suggestions = celles
 du moteur ; case imposee jouee, cases libres qui suivent la graine, case liberee = table d'avant ; emplacements
-ranges, rappeles, sauves et relus ; etat 2 et etat hostile. Moteur (`compost_moteur`) : suggestions egales a
+ranges, rappeles, sauves et relus ; etat 2 et etat hostile ; selecteur : accords du mode, emprunts lisibles, hors du
+mode, sans doublon, pour toutes les gammes, imposes ils se composent (ionien, eolien et dorien), suggestions ecrites
+comme les accords du mode ; editeur ouvert, suggestions recues hors du fil de l'interface, editeur detruit en plein
+calcul. Moteur (`compost_moteur`) : suggestions egales a
 l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
 
-Selecteur d'accords et interface definitive (etape 5), bibliotheque de presets par style, nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
+Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, notation
+moderne, bibliotheque de presets par style, nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
@@ -164,4 +194,6 @@ Set, repli par memoire partagee entre processus.
 - SUPPOSE : les suggestions se classent au style tel qu'il est mesure (Surprise 0,5), quel que soit le reglage.
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
+- SUPPOSE (etape 5) : chiffrage classique seulement dans l'interface (un reglage classique / moderne a ete envisage
+  par Fx, pas tranche). Emprunts sans probabilite (le moteur ne classe que les accords de la recette).
 - Nom de travail Compost (`DECISIONS.md`). `code` et `cible` sont figes : si le nom change, seul le nom affiche changera.
