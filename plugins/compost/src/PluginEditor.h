@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Portee.h"
 
 #include <droz/ui.h>
 
@@ -9,14 +10,17 @@
 #include <optional>
 #include <vector>
 
-// Interface du 0.1 (paliers/PALIER-2.md, etape 5). Une seule page, trois profondeurs (plan) : la bande des reglages
-// du chef en haut, le cycle au centre (une case par accord), le cadre secondaire en bas ; le selecteur d'accords
-// s'ouvre sur place, par-dessus le cycle, au clic sur une case. Sur un pupitre, les reglages du chef sont grises.
+// Interface (paliers/PALIER-2.md, etape 5 ; retours d'ecoute du 0.1, etape B). Une seule page, trois profondeurs
+// (plan) : la bande des reglages du chef en haut, le cycle au centre (une case par accord, les voix sur une portee), le
+// cadre secondaire en bas ; au clic sur une case, le selecteur d'accords prend la place du cadre secondaire, dans la
+// meme fenetre, sans rien recouvrir. Sur un pupitre, les reglages du chef sont grises.
 
-/** Le cycle : une case par accord, son chiffrage, les quatre voix en points (basse en bas), la case jouee en orange.
-    Une case imposee porte un carre plein (reglee ici), une case libre un "?" discret (tiree par la graine). Clic sur
-    une case : "clic" recoit l'indice dans le cycle (0 a accords - 1). Lit tout par std::atomic ou par des copies prises
-    sur le fil de message ; jamais rien du fil audio. */
+/** Le cycle : une case par accord, son chiffrage en haut, et les quatre voix sur un grand systeme (cle de sol, cle de
+    fa, armature, rondes, alterations, nom de chaque note a cote de sa tete ; basse et tenor en bas, alto et soprano en
+    haut). La case jouee est en orange. Une case imposee porte un carre plein (reglee ici), une case libre le mot
+    "libre" (tiree par la graine). Clic sur une case : "clic" recoit l'indice dans le cycle (0 a accords - 1). Lit tout
+    par std::atomic ou par des copies prises sur le fil de message ; jamais rien du fil audio. Le dessin de la portee
+    est dans Portee.h (modele et rendu separes, pour la future page Partition). */
 class Cycle final : public droz::ui::Visual, public juce::SettableTooltipClient
 {
 public:
@@ -32,11 +36,24 @@ public:
     /** Indice dans le cycle de la case sous "position" (coordonnees du composant), -1 si aucune. */
     int caseSous (juce::Point<float> position) const;
 
+    /** Mise en page : interligne, debut des cases (apres cles et armature), noms affiches ou non. Tests et capture. */
+    struct Geometrie
+    {
+        juce::Rectangle<float> zone;    // interieur
+        float interligne = 8.0f;
+        float xCases = 0.0f;            // debut de la premiere case
+        float largeurCase = 0.0f;
+        float yDoCentral = 0.0f;
+        bool noms = true;
+    };
+    Geometrie geometrie (const compost_plugin::Table&) const;
+
 private:
-    juce::Rectangle<float> boite (int k, int cases) const; // case k de la table, en coordonnees du composant
+    juce::Rectangle<float> boite (int k, const Geometrie&) const; // case k de la table, en coordonnees du composant
     int accordsDuCycle (const compost_plugin::Table&) const;
     bool chef() const;
     const juce::String& affiche (const compost_plugin::Table&, int k); // chiffrage de la case k, ecriture choisie
+    juce::String aideDeCase (int k);
 
     PluginProcessor& processor;
     int survolee = -1; // indice dans la table
@@ -49,7 +66,8 @@ private:
 
 /** Selecteur d'accords d'une case (picker). Trois rangees : les suggestions du moteur en tete avec leur probabilite
     (calculees hors du fil de message : jusqu'a 0,5 s), les accords du mode a place fixe (ordre des degres), les
-    emprunts (modes paralleles, dominantes secondaires). Un clic fixe la case ; recliquer l'accord deja fixe (allume)
+    emprunts (modes paralleles, dominantes secondaires). Un panneau de la fenetre, sous le cycle, a la place du
+    cadre secondaire (retour d'ecoute 5 : pas de fenetre qui recouvre). Un clic fixe la case ; recliquer l'accord deja fixe (allume)
     la libere, rendue a la graine ; un chiffrage tape a la main s'impose aussi. Echap ou "Fermer" ferme. Les chiffrages
     s'affichent dans l'ecriture choisie (classique ou moderne), la saisie accepte les deux. */
 class Selecteur final : public juce::Component, private juce::Timer
@@ -73,6 +91,9 @@ public:
     bool relever();
     bool suggestionsRecues() const noexcept { return recues; }
 
+    // Hauteur qu'il lui faut pour une largeur donnee : tout tient sans tasser (deux rangees d'emprunts au plus).
+    int hauteurVoulue (int largeur) const;
+
 private:
     struct Choix
     {
@@ -95,7 +116,7 @@ private:
     void choisir (const juce::String& chiffrage, bool tape = false); // tape : saisie a la main
     void reconstruire (bool tout);
     Choix& ajouter (std::vector<Choix>&, const juce::String& chiffrage, const juce::String& aide);
-    void placer (std::vector<Choix>&, juce::Rectangle<int>& zone, int largeur);
+    void placer (std::vector<Choix>&, juce::Rectangle<int>& zone, int largeur, int rangeesMax);
 
     PluginProcessor& processor;
     int caseOuverte = -1;
@@ -114,7 +135,7 @@ private:
     juce::TextButton fermerBouton, fixer;
     juce::TextEditor saisie;
 
-    juce::Rectangle<int> titre, zoneEnTete, zoneMode, zoneEmprunts, zoneMessage;
+    juce::Rectangle<int> titre, zoneEnTete, zoneMode, zoneEmprunts;
     juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts;
 
     juce::ThreadPool calcul { juce::ThreadPoolOptions {}.withThreadName ("Compost suggestions").withNumberOfThreads (1) };
@@ -161,8 +182,8 @@ public:
     void ouvrirSelecteur (int indice);
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
 
-    static constexpr int largeurDefaut = 800, hauteurDefaut = 560;
-    static constexpr int largeurMin = 680, hauteurMin = 480;
+    static constexpr int largeurDefaut = 960, hauteurDefaut = 720;
+    static constexpr int largeurMin = 760, hauteurMin = 640;
 
 private:
     void timerCallback() override;

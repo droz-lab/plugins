@@ -52,11 +52,36 @@ const juce::String& Cycle::affiche (const compost_plugin::Table& t, int k)
     return textes[juce::jlimit (0, compost_plugin::casesMax - 1, k)];
 }
 
-juce::Rectangle<float> Cycle::boite (int k, int cases) const
+Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t) const
 {
-    const auto zone = getLocalBounds().toFloat().reduced (1.0f).reduced (static_cast<float> (m::gap));
-    const float largeur = zone.getWidth() / static_cast<float> (juce::jmax (1, cases));
-    return juce::Rectangle<float> (zone.getX() + largeur * static_cast<float> (k), zone.getY(), largeur, zone.getHeight())
+    namespace pt = compost_plugin::portee;
+    Geometrie g;
+    g.zone = getLocalBounds().toFloat().reduced (1.0f).reduced (static_cast<float> (m::gap), static_cast<float> (m::gap) * 0.5f);
+    // De haut en bas dans chaque case : chiffrage (30), fixee ou libre (14), la portee, le numero (16).
+    const auto portee = g.zone.withTrimmedTop (44.0f).withTrimmedBottom (16.0f);
+    g.interligne = juce::jlimit (4.5f, 14.0f, portee.getHeight() / pt::interlignesSysteme);
+    g.yDoCentral = portee.getCentreY();
+    const int cases = juce::jlimit (1, compost_plugin::casesMax, t.cases);
+    const int quintes = t.orthographiee ? t.quintes : 0;
+    // La largeur borne aussi l'interligne : on resserre la portee (jusqu'a 6 pixels) pour garder les noms des notes ;
+    // en deca (16 cases dans une fenetre etroite), les noms se cachent et l'info-bulle de la case les donne.
+    for (int passe = 0; passe < 2; ++passe)
+    {
+        g.xCases = g.zone.getX() + pt::largeurDebut (quintes, g.interligne);
+        g.largeurCase = (g.zone.getRight() - g.xCases) / static_cast<float> (cases);
+        const float pourNoms = pt::interligneMax (g.largeurCase, true);
+        if (pourNoms < g.interligne)
+            g.interligne = juce::jmax (juce::jmin (6.0f, g.interligne), pourNoms);
+    }
+    g.xCases = g.zone.getX() + pt::largeurDebut (quintes, g.interligne);
+    g.largeurCase = (g.zone.getRight() - g.xCases) / static_cast<float> (cases);
+    g.noms = g.largeurCase >= pt::largeurAccord (g.interligne, true);
+    return g;
+}
+
+juce::Rectangle<float> Cycle::boite (int k, const Geometrie& g) const
+{
+    return juce::Rectangle<float> (g.xCases + g.largeurCase * static_cast<float> (k), g.zone.getY(), g.largeurCase, g.zone.getHeight())
         .reduced (3.0f, 0.0f);
 }
 
@@ -65,24 +90,50 @@ int Cycle::caseSous (juce::Point<float> position) const
     const auto table = processor.tableVue();
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
         return -1;
+    const auto g = geometrie (table);
     for (int k = 0; k < table.cases; ++k)
-        if (boite (k, table.cases).contains (position))
+        if (boite (k, g).contains (position))
             return k % accordsDuCycle (table);
     return -1;
+}
+
+juce::String Cycle::aideDeCase (int k)
+{
+    const auto table = processor.tableVue();
+    if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
+        return utf8 ("Le cycle : un accord par case, les quatre voix sur la portée. Clic sur une case : choisir son accord.");
+    juce::String t;
+    t << utf8 ("Case ") << juce::String (k % accordsDuCycle (table) + 1) << " : " << affiche (table, k);
+    if (table.orthographiee)
+    {
+        static const char* voix[compost_plugin::voixTable] = { "basse", "t\xc3\xa9nor", "alto", "soprano" };
+        t << ". ";
+        for (int v = compost_plugin::voixTable - 1; v >= 0; --v)
+            t << utf8 (voix[v]) << " " << compost_plugin::portee::nom (table.lettres[k][v], table.alterations[k][v])
+              << juce::String (table.octaves[k][v] - 1) << (v > 0 ? ", " : "");
+        t << utf8 (" (octaves à la française : La3 = 440 Hz)");
+    }
+    if (chef())
+        t << utf8 (". Clic : choisir son accord.");
+    return t;
 }
 
 void Cycle::mouseMove (const juce::MouseEvent& e)
 {
     const auto table = processor.tableVue();
     int k = -1;
-    if (chef() && isEnabled())
-        for (int i = 0; i < table.cases && i < compost_plugin::casesMax; ++i)
-            if (boite (i, table.cases).contains (e.position))
+    if (table.cases > 0 && table.cases <= compost_plugin::casesMax)
+    {
+        const auto g = geometrie (table);
+        for (int i = 0; i < table.cases; ++i)
+            if (boite (i, g).contains (e.position))
                 k = i;
+    }
     if (k != survolee)
     {
         survolee = k;
-        setMouseCursor (k >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        setTooltip (aideDeCase (k));
+        setMouseCursor (k >= 0 && chef() && isEnabled() ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
         repaint();
     }
 }
@@ -103,6 +154,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
 
 void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
+    namespace pt = compost_plugin::portee;
     const auto table = processor.tableVue();
     const int caseJouee = processor.vuCase.load();
     const int role = valeur (processor, "role");
@@ -121,20 +173,14 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     // Cases imposees : celles du chef (sur un pupitre, on ne les connait pas : rien n'est marque).
     const auto saisies = processor.casesSaisies();
     const int accords = accordsDuCycle (table);
+    const auto geo = geometrie (table);
+    const pt::Mise mise { geo.interligne, geo.yDoCentral };
+    const auto modele = pt::modeleDe (table);
 
-    // Registre commun a toutes les cases : les points de chaque voix montent et descendent comme les notes.
-    int bas = 127, haut = 0;
-    for (int i = 0; i < table.cases; ++i)
-        for (int v = 0; v < compost_plugin::voixTable; ++v)
-        {
-            bas = juce::jmin (bas, table.hauteurs[i][v]);
-            haut = juce::jmax (haut, table.hauteurs[i][v]);
-        }
-    const float etendue = static_cast<float> (juce::jmax (12, haut - bas));
-
+    // Fonds des cases, chiffrage, marque, numero.
     for (int k = 0; k < table.cases; ++k)
     {
-        auto b = boite (k, table.cases);
+        auto b = boite (k, geo);
         const int indice = k % accords;
         const bool jouee = k == caseJouee;
         const bool imposee = estChef && saisies[static_cast<size_t> (indice)][0] != 0;
@@ -157,7 +203,6 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             g.drawRoundedRectangle (b.reduced (0.5f), m::corner, 1.0f);
         }
 
-        // En haut : le chiffrage ; dessous, fixee (carre plein : reglee ici) ou libre (tiree par la graine).
         auto titre = b.removeFromTop (30.0f);
         g.setColour (jouee ? c::accent : c::text);
         g.setFont (droz::ui::body (17.0f));
@@ -166,7 +211,6 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         auto marque = b.removeFromTop (14.0f);
         if (estChef && b.getWidth() < 48.0f)
         {
-            // Case etroite (16 cases a la taille minimale) : le carre seul, ou rien pour une case libre.
             if (imposee)
             {
                 g.setColour (c::accent);
@@ -189,22 +233,42 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             g.drawText (texte, ligne, juce::Justification::centredLeft, false);
         }
 
-        // En bas : le numero de la case dans le cycle.
-        auto pied = b.removeFromBottom (18.0f);
         g.setColour (c::line);
         g.setFont (droz::ui::body (11.0f));
-        g.drawText (juce::String (indice + 1), pied, juce::Justification::centred, false);
+        g.drawText (juce::String (indice + 1), b.removeFromBottom (16.0f), juce::Justification::centred, false);
+    }
 
-        // Les quatre voix en points, la basse en bas ; celles du role joue en clair, les autres en sourdine.
-        auto points = b.reduced (8.0f, 10.0f);
-        for (int v = 0; v < compost_plugin::voixTable; ++v)
+    if (! modele.valide)
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (utf8 ("Portée indisponible pour cette composition (orthographe des notes impossible)."), juce::Rectangle<float> (geo.xCases, mise.y (2, false), geo.zone.getRight() - geo.xCases, 20.0f),
+                    juce::Justification::centred, false);
+        return;
+    }
+
+    // Le systeme : lignes continues sous toutes les cases, cles et armature au debut, barre a chaque fin de mesure.
+    const auto matiere = c::dim.withMultipliedAlpha (0.6f);
+    pt::dessinerLignes (g, geo.zone.getX(), geo.zone.getRight(), mise, matiere);
+    pt::dessinerDebut (g, geo.zone.getX(), mise, modele.quintes, c::dim);
+    for (int k = 0; k < table.cases; ++k)
+        if ((k + 1) % modele.accordsParMesure == 0 || k + 1 == table.cases)
+            pt::dessinerBarre (g, geo.xCases + geo.largeurCase * static_cast<float> (k + 1) - (k + 1 == table.cases ? 1.0f : 0.0f),
+                               mise, matiere);
+
+    // Les accords : les voix du role joue en clair, les autres en gris ; la case jouee en orange.
+    for (int k = 0; k < table.cases; ++k)
+    {
+        const bool jouee = k == caseJouee;
+        const auto couleur = [&] (int v)
         {
             const bool duRole = tous || (v == 0 ? role == PluginProcessor::roleBasse : role == PluginProcessor::roleAccords);
-            const float y = points.getBottom() - points.getHeight() * static_cast<float> (table.hauteurs[k][v] - bas) / etendue;
-            const float r = v == 0 ? 5.0f : 4.0f;
-            g.setColour (duRole ? (jouee ? c::accent : c::text) : c::line);
-            g.fillEllipse (points.getCentreX() - r, y - r, 2.0f * r, 2.0f * r);
-        }
+            return duRole ? (jouee ? c::accent : c::text) : c::dim;
+        };
+        // Tetes un peu a gauche du centre quand les noms suivent : l'ensemble tete et noms reste centre dans la case.
+        const float decale = geo.noms ? -geo.interligne * 1.6f : 0.0f;
+        pt::dessinerAccord (g, geo.xCases + geo.largeurCase * (static_cast<float> (k) + 0.5f) + decale, mise,
+                            modele.accords[static_cast<size_t> (k)], couleur, geo.noms);
     }
 }
 
@@ -427,17 +491,39 @@ void Selecteur::reconstruire (bool tout)
     repaint();
 }
 
-void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int>& zone, int largeur)
+namespace
 {
-    // Rangees de boutons ; a la taille minimale, ce qui ne tient plus en hauteur est cache (reste la saisie), jamais
-    // ecrase.
+constexpr int libelleSelecteur = 104;    // colonne des libelles, a gauche des rangees
+constexpr int largeurMode = 50, largeurEmprunt = 60, empruntsRangees = 2;
+
+int rangees (int n, int largeur, int largeurBouton)
+{
+    const int parRangee = juce::jmax (1, (largeur + 4) / (largeurBouton + 4));
+    return juce::jmax (1, (n + parRangee - 1) / parRangee);
+}
+} // namespace
+
+int Selecteur::hauteurVoulue (int largeur) const
+{
+    const int l = largeur - 2 * m::gap - libelleSelecteur;
+    const int rm = rangees (static_cast<int> (mode.size()), l, largeurMode);
+    const int re = juce::jmin (empruntsRangees, rangees (static_cast<int> (ailleurs.size()), l, largeurEmprunt));
+    return 2 * 10 + m::row + 8 + (m::row + 18) + 8 + rm * (m::row + 4) - 4 + 8 + re * (m::row + 4) - 4;
+}
+
+void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int>& zone, int largeur, int rangeesMax)
+{
+    // Rangees de boutons ; ce qui ne tient plus (rangees au-dela de "rangeesMax", ou hauteur de la fenetre) est cache
+    // (reste la saisie), jamais ecrase.
+    int n = 1;
     auto ligne = zone.removeFromTop (juce::jmin (m::row, zone.getHeight()));
     for (auto& choix : liste)
     {
         if (ligne.getWidth() < largeur)
         {
+            ++n;
             zone.removeFromTop (juce::jmin (4, zone.getHeight()));
-            ligne = zone.removeFromTop (juce::jmin (m::row, zone.getHeight()));
+            ligne = zone.removeFromTop (n <= rangeesMax ? juce::jmin (m::row, zone.getHeight()) : 0);
         }
         const bool tient = ligne.getHeight() == m::row;
         choix.bouton->setVisible (tient);
@@ -448,43 +534,44 @@ void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int>& zone, i
 
 void Selecteur::resized()
 {
-    auto zone = getLocalBounds().reduced (m::gap);
-    titre = zone.removeFromTop (18);
-    zone.removeFromTop (6);
+    auto zone = getLocalBounds().reduced (m::gap, 10);
 
-    auto bas = zone.removeFromBottom (m::row);
-    fermerBouton.setBounds (bas.removeFromRight (84));
-    bas.removeFromRight (m::gap);
-    saisie.setBounds (bas.removeFromLeft (120));
-    bas.removeFromLeft (4);
-    fixer.setBounds (bas.removeFromLeft (64));
-    bas.removeFromLeft (m::gap);
-    zoneMessage = bas;
-    zone.removeFromBottom (m::gap);
+    // En haut : le titre a gauche, la saisie a droite.
+    auto haut = zone.removeFromTop (m::row);
+    fermerBouton.setBounds (haut.removeFromRight (84));
+    haut.removeFromRight (m::gap);
+    fixer.setBounds (haut.removeFromRight (64));
+    haut.removeFromRight (4);
+    saisie.setBounds (haut.removeFromRight (120));
+    haut.removeFromRight (m::gap);
+    titre = haut;
+    zone.removeFromTop (8);
 
     // Suggestions : une rangee de cartes, chiffrage, puis la barre de probabilite et le pourcentage dessous.
-    libelleEnTete = zone.removeFromTop (14);
-    zoneEnTete = zone.removeFromTop (m::row + 18);
+    auto ligne = zone.removeFromTop (m::row + 18);
+    libelleEnTete = ligne.removeFromLeft (libelleSelecteur).withHeight (m::row);
+    zoneEnTete = ligne;
     {
-        auto ligne = zoneEnTete.withHeight (m::row);
-        const int largeur = juce::jmin (96, (ligne.getWidth() - (suggestionsMax - 1) * 6) / suggestionsMax);
+        auto cartes = zoneEnTete.withHeight (m::row);
+        const int largeur = juce::jmin (96, (cartes.getWidth() - (suggestionsMax - 1) * 6) / suggestionsMax);
         for (auto& choix : enTete)
         {
-            choix.bouton->setBounds (ligne.removeFromLeft (largeur));
-            ligne.removeFromLeft (6);
+            choix.bouton->setBounds (cartes.removeFromLeft (largeur));
+            cartes.removeFromLeft (6);
         }
     }
     zone.removeFromTop (8);
 
-    libelleMode = zone.removeFromTop (14);
-    zoneMode = zone;
-    placer (mode, zone, 56);
-    zoneMode = zoneMode.withBottom (zone.getY());
-    zone.removeFromTop (8);
+    const int l = zone.getWidth() - libelleSelecteur;
+    auto blocMode = zone.removeFromTop (rangees (static_cast<int> (mode.size()), l, largeurMode) * (m::row + 4) - 4);
+    libelleMode = blocMode.removeFromLeft (libelleSelecteur).withHeight (m::row);
+    zoneMode = blocMode;
+    placer (mode, blocMode, largeurMode, 8);
+    zone.removeFromTop (juce::jmin (8, zone.getHeight()));
 
-    libelleEmprunts = zone.removeFromTop (14);
+    libelleEmprunts = zone.removeFromLeft (libelleSelecteur).withHeight (juce::jmin (m::row, zone.getHeight()));
     zoneEmprunts = zone;
-    placer (ailleurs, zone, 64);
+    placer (ailleurs, zone, largeurEmprunt, empruntsRangees);
 }
 
 void Selecteur::paint (juce::Graphics& g)
@@ -500,14 +587,23 @@ void Selecteur::paint (juce::Graphics& g)
     g.setColour (c::text);
     g.setFont (droz::ui::caps (10.0f));
     g.drawText (t, titre, juce::Justification::centredLeft);
+
+    // A cote du titre : l'etat de la case, ou le message d'une saisie refusee.
     juce::String detail;
-    if (actuel.isNotEmpty())
-        detail << utf8 ("fixée : ") << afficher (actuel) << utf8 (" (recliquer l'accord allumé la libère)");
+    if (message.isNotEmpty())
+        detail = message;
+    else if (actuel.isNotEmpty())
+        detail << utf8 ("fixée : ") << afficher (actuel) << utf8 (". Recliquer l'accord allumé la libère.");
     else
-        detail << utf8 ("libre, tirée par la graine") << (joue.isNotEmpty() ? utf8 (" : ") + afficher (joue) : juce::String());
-    g.setColour (c::dim);
+        detail << utf8 ("libre, tirée par la graine") << (joue.isNotEmpty() ? utf8 (" : ") + afficher (joue) : juce::String())
+               << utf8 (". Un clic fixe la case.");
+    const bool caches = std::any_of (ailleurs.begin(), ailleurs.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); })
+                        || std::any_of (mode.begin(), mode.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); });
+    if (caches && message.isEmpty())
+        detail << utf8 (" Agrandir la fenêtre pour voir tous les accords, ou taper le chiffrage.");
+    g.setColour (message.isNotEmpty() ? c::text : c::dim);
     g.setFont (droz::ui::body (13.0f));
-    g.drawText (detail, titre.withTrimmedLeft (72), juce::Justification::centredLeft);
+    g.drawFittedText (detail, titre.withTrimmedLeft (72), juce::Justification::centredLeft, 1, 0.75f);
 
     const auto libelle = [&g] (juce::Rectangle<int> zone, const char* texte)
     {
@@ -515,8 +611,8 @@ void Selecteur::paint (juce::Graphics& g)
         g.setFont (droz::ui::caps (9.0f));
         g.drawText (droz::ui::upper (utf8 (texte)), zone, juce::Justification::centredLeft);
     };
-    libelle (libelleEnTete, "Suggestions du moteur");
-    libelle (libelleMode, "Accords du mode");
+    libelle (libelleEnTete, "Suggestions");
+    libelle (libelleMode, "Du mode");
     libelle (libelleEmprunts, "Emprunts");
 
     if (! recues)
@@ -547,26 +643,11 @@ void Selecteur::paint (juce::Graphics& g)
         g.setFont (droz::ui::body (11.0f));
         g.drawText (pourcent (choix.probabilite), texte, juce::Justification::centredRight);
     }
-    const bool caches = std::any_of (ailleurs.begin(), ailleurs.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); });
-    if (caches)
-    {
-        g.setColour (c::dim);
-        g.setFont (droz::ui::body (11.0f));
-        g.drawText (utf8 ("Agrandir la fenêtre pour tout voir, ou taper le chiffrage en bas."), libelleEmprunts.withTrimmedLeft (80),
-                    juce::Justification::centredLeft);
-    }
     if (ailleurs.empty())
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (13.0f));
         g.drawText (utf8 ("Aucun emprunt pour cette gamme."), zoneEmprunts.withHeight (m::row), juce::Justification::centredLeft);
-    }
-
-    if (message.isNotEmpty())
-    {
-        g.setColour (c::text);
-        g.setFont (droz::ui::body (12.0f));
-        g.drawFittedText (message, zoneMessage, juce::Justification::centredLeft, 2);
     }
 }
 
@@ -678,7 +759,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     libelles.push_back ({ utf8 ("Emplacement"), &emplacements[0], {} });
 
     addAndMakeVisible (cycle);
-    cycle.setTooltip (utf8 ("Le cycle : un accord par case, les quatre voix en points (basse en bas). Clic sur une case : choisir son accord."));
+    cycle.setTooltip (utf8 ("Le cycle : un accord par case, les quatre voix sur la portée. Clic sur une case : choisir son accord."));
     cycle.clic = [this] (int i) { ouvrirSelecteur (i); };
 
     // Cadre secondaire.
@@ -715,12 +796,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     preparerClip (clipAccords, PluginProcessor::roleAccords, "Glisser les accords",
                   "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, accords tenus).");
 
-    // Le selecteur s'ouvre par-dessus le cycle et le cadre ; cache au depart.
+    // Le selecteur prend la place du cadre secondaire quand une case est choisie, sous le cycle qui reste visible ;
+    // cache au depart.
     addChildComponent (selecteur);
     selecteur.surFermeture = [this]
     {
         cycle.ouverte = -1;
-        cycle.repaint();
+        resized();
+        repaint();
     };
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
@@ -750,7 +833,8 @@ void PluginEditor::ouvrirSelecteur (int indice)
         return;
     cycle.ouverte = indice;
     selecteur.ouvrir (indice);
-    cycle.repaint();
+    resized(); // le selecteur prend la place du cadre secondaire
+    repaint();
 }
 
 void PluginEditor::nouvelleGraine()
@@ -865,7 +949,8 @@ void PluginEditor::paint (juce::Graphics& g)
     auto area = droz::ui::drawHeader (g, getLocalBounds(), "Compost", JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, dernierEtat);
 
-    droz::ui::drawPanel (g, cadre, utf8 ("Cycle et sortie"));
+    if (! selecteur.isVisible())
+        droz::ui::drawPanel (g, cadre, utf8 ("Cycle et sortie"));
 
     // Filet entre l'instance (mode, role) et les reglages du chef.
     g.setColour (c::line);
@@ -874,6 +959,8 @@ void PluginEditor::paint (juce::Graphics& g)
     g.setFont (droz::ui::caps (9.0f));
     for (const auto& l : libelles)
     {
+        if (! l.controle->isVisible())
+            continue;
         g.setColour (c::dim.withMultipliedAlpha (l.controle->isEnabled() ? 1.0f : 0.35f));
         g.drawText (droz::ui::upper (l.texte), l.zone, juce::Justification::centredLeft);
     }
@@ -952,6 +1039,21 @@ void PluginEditor::resized()
 
     area.removeFromTop (m::gap);
 
+    // Une case choisie : le selecteur prend la place du cadre secondaire, a la hauteur qu'il lui faut, le cycle garde
+    // le reste (jamais moins de 200 pixels). Rien ne se recouvre.
+    const bool choix = selecteur.isVisible();
+    for (juce::Component* x : std::initializer_list<juce::Component*> { &accords, &sons, &rythme, &texture, &sortie, &temoin,
+                                                                         &chiffrage, &communes, &clipBasse, &clipAccords })
+        x->setVisible (! choix);
+    if (choix)
+    {
+        const int h = juce::jmin (selecteur.hauteurVoulue (area.getWidth()), area.getHeight() - m::gap - 200);
+        selecteur.setBounds (area.removeFromBottom (juce::jmax (m::row + 20, h)));
+        area.removeFromBottom (m::gap);
+        cycle.setBounds (area);
+        return;
+    }
+
     // Cadre secondaire en bas : accords, sons, rythme, texture, sortie, temoin ; puis les deux clips.
     cadre = area.removeFromBottom (m::gap + 18 + 14 + m::row + m::gap + 14 + m::row + m::gap);
     auto interieur = cadre.reduced (m::gap);
@@ -978,7 +1080,4 @@ void PluginEditor::resized()
 
     area.removeFromBottom (m::gap);
     cycle.setBounds (area);
-
-    // Le selecteur couvre le cycle et le cadre secondaire (il s'ouvre sur place).
-    selecteur.setBounds (area.withBottom (cadre.getBottom()));
 }

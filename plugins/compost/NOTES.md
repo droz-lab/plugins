@@ -719,3 +719,28 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Relecture par un second agent : corrige la case fixee impossible a liberer (bouton grise, accord tape hors des
     listes), l'info-bulle de saisie trompeuse en classique, le message d'erreur en moderne, l'ordre arret / reprise
     verifie dans le clip.
+- Etape B, version 0.0.4 (branche `fx/compost-retours-b`) :
+  - Portee : `src/Portee.h` et `.cpp`, premier pas de la page Partition (`paliers/CADRAGE-PARTITION.md`, option A).
+    Deux parties : un modele de dessin sans pixels (`portee::modeleDe` : pas de portee, portee de la voix, alteration
+    visible, colonne d'alteration, tete decalee pour une seconde, unisson), que les tests verifient, et le rendu
+    (lignes, cles, armature, rondes, alterations, lignes supplementaires, noms). Reutilisable tel quel par la page.
+  - Orthographe : `compost::orthographier` (moteur, `export.cpp`), meme regle que le MusicXML (nom par degre dans
+    l'accord, armature modale). Le chef la recopie dans la table (`ecrireOrthographe`, champs `lettres`,
+    `alterations`, `octaves`, `quintes`) : le pupitre la recoit avec les hauteurs, rien a recalculer a l'affichage.
+  - Police : Leland 0.77 (SIL OFL 1.1, nom reserve "Leland"), embarquee telle quelle (`notation/`, sha256 dans
+    `notation/LISEZMOI.md`). Les glyphes sont tires de la police en chemins une seule fois, puis mis a l'echelle par
+    leur boite SMuFL (metadata.json) : le rendu ne depend pas de la facon dont chaque systeme lit la hauteur d'une
+    police. GitHub de MuseScoreFonts pas joignable depuis la session : fichier pris dans le paquet npm
+    `@vexflow-fonts/leland` 1.0.1 (OFL-1.1).
+  - Ecart connu avec le MusicXML : deux cases voisines au meme accord (note liee dans l'export) redessinent leur
+    alteration ; ne se produit pas aujourd'hui (deux cases voisines ne portent jamais le meme accord).
+  - Selecteur : panneau de la fenetre a la place du cadre secondaire, a sa hauteur voulue (`hauteurVoulue`), le cycle
+    garde le reste (200 pixels au moins) ; titre, saisie et boutons sur une ligne, libelles a gauche des rangees,
+    deux rangees d'emprunts au plus (le reste se tape).
+  - Fenetre 960 x 720 par defaut, 760 x 640 au moins ; une taille gardee plus petite est agrandie.
+  - Alerte `droz.py verifier` (habillage) : "1 police en dur dans Portee.cpp". C'est la police de notation, pas une
+    police d'interface : `droz::ui` n'a pas de glyphes musicaux. Laissee en alerte (0.x) plutot que contournee ;
+    si un autre plugin dessine un jour des notes, la proposer dans `libs/droz_ui` par une PR `commun:`.
+  - Relecture par un second agent : corrige les colonnes d'alterations comptees sans l'ecart des portees (test
+    ajoute), la largeur reservee aux noms (seconde), le message de portee indisponible, le texte d'aide du selecteur
+    qui ne tenait pas, l'armature bornee a 7, la FICHE (ecart des liaisons, notes orange du role).

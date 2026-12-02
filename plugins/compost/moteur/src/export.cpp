@@ -330,6 +330,36 @@ std::vector<std::uint8_t> exporterMidi (const Base&, const Composition& c)
     return o;
 }
 
+std::optional<Orthographe> orthographier (const Base& base, const Composition& c)
+{
+    if (! c || c.accords.empty() || c.realisation.hauteurs.size() != c.accords.size())
+        return std::nullopt;
+    const Mode* mode = base.mode (c.recette.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr || lettres (*s) == nullptr)
+        return std::nullopt;
+    const auto ton = s->lireNote (c.recette.tonique);
+    Armature arm;
+    if (! ton || ! armature (*s, *mode, *ton, arm))
+        return std::nullopt;
+    Orthographe o;
+    o.quintes = arm.quintes;
+    o.notes.resize (c.accords.size());
+    for (size_t k = 0; k < c.accords.size(); ++k)
+    {
+        const auto sons = notesAccord (*s, *ton, c.accords[k]);
+        for (const int h : c.realisation.hauteurs[k])
+        {
+            Degre nom;
+            int octave = 0;
+            if (! nommer (*s, sons, h, nom, octave))
+                return std::nullopt;
+            o.notes[k].push_back ({ ((nom.nominal % 7) + 7) % 7, nom.alteration, octave });
+        }
+    }
+    return o;
+}
+
 std::string exporterMusicXml (const Base& base, const Composition& c)
 {
     if (! c || c.accords.empty())

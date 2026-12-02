@@ -5,6 +5,8 @@
 
 #include <choc/audio/choc_MIDIFile.h>
 
+#include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -341,6 +343,55 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
                   quoi + " : MIDI identique a la reference" + refaire);
         verifier (xml == lireFichier (reference / (std::string (nom) + ".musicxml")), quoi + " : MusicXML identique a la reference" + refaire);
         verifier (texte == lireFichier (reference / (std::string (nom) + ".rapport.txt")), quoi + " : rapport identique a la reference" + refaire);
+        // Orthographe pour le dessin (portee du plugin) : chaque note dessinee est celle du MusicXML de reference, dans
+        // le meme ordre (mesure, portee du haut puis du bas, voix montantes, unissons d'une portee comptes une fois).
+        {
+            const auto o = orthographier (base, c);
+            std::string attendu, lu;
+            static const char* lettresEn = "CDEFGAB";
+            if (o.has_value() && o->notes.size() == c.accords.size())
+            {
+                const int voix = c.realisation.voix, grave = voix / 2;
+                const size_t parMesure = static_cast<size_t> (r.valeur->accordsParMesure);
+                for (size_t m = 0; m * parMesure < c.accords.size(); ++m)
+                    for (int portee = 1; portee <= 2; ++portee)
+                        for (size_t k = m * parMesure; k < std::min (c.accords.size(), (m + 1) * parMesure); ++k)
+                        {
+                            std::vector<int> ecrites;
+                            for (int v = portee == 1 ? grave : 0; v < (portee == 1 ? voix : grave); ++v)
+                            {
+                                const int h = c.realisation.hauteurs[k][static_cast<size_t> (v)];
+                                if (std::find (ecrites.begin(), ecrites.end(), h) != ecrites.end())
+                                    continue;
+                                ecrites.push_back (h);
+                                const auto& n = o->notes[k][static_cast<size_t> (v)];
+                                attendu += lettresEn[n.lettre];
+                                attendu += std::to_string (n.alteration) + "/" + std::to_string (n.octave) + " ";
+                            }
+                        }
+            }
+            // Relecture du MusicXML : <step>, <alter> (0 par defaut), <octave>.
+            for (size_t p = xml.find ("<pitch>"); p != std::string::npos; p = xml.find ("<pitch>", p + 1))
+            {
+                const auto fin = xml.find ("</pitch>", p);
+                const auto bloc = xml.substr (p, fin - p);
+                const auto champ = [&bloc] (const std::string& nom) -> std::string
+                {
+                    const auto a = bloc.find ("<" + nom + ">");
+                    if (a == std::string::npos)
+                        return {};
+                    const auto b = bloc.find ("</" + nom + ">", a);
+                    return bloc.substr (a + nom.size() + 2, b - a - nom.size() - 2);
+                };
+                const auto alter = champ ("alter");
+                lu += champ ("step") + (alter.empty() ? std::string ("0") : alter) + "/" + champ ("octave") + " ";
+            }
+            verifier (o.has_value() && o->quintes == [&xml] {
+                          const auto a = xml.find ("<fifths>");
+                          return a == std::string::npos ? -99 : std::atoi (xml.c_str() + a + 8);
+                      }() && ! attendu.empty() && attendu == lu,
+                      quoi + " : orthographe du dessin = notes du MusicXML");
+        }
         relireMidi (midi, r.valeur->pistes == Pistes::voix ? c.realisation.voix : 1, quoi);
         const int mesures = static_cast<int> (c.accords.size()) / r.valeur->accordsParMesure;
         verifier (compter (xml, "<measure ") == mesures, quoi + " : une mesure de partition par mesure");

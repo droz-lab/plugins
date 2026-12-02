@@ -14,6 +14,9 @@ reglages, cycle au centre, cadre secondaire, et un selecteur d'accords qui s'ouv
 dans Live (etape 6), puis la version 0.1.0. Version 0.0.3 (2026-12-02) : premieres retouches apres l'ecoute du 0.1 par
 Fx (`DECISIONS.md`, "Retours d'ecoute du 0.1") : ordre du menu des gammes, chiffrage classique ou moderne, notes
 communes tenues ou rejouees, case liberee en recliquant, texture expliquee, tonique a egalite de quintes en dieses.
+Version 0.0.4 (2026-12-02, etape B des retours) : les voix du cycle sur un grand systeme (cles de sol et de fa, armature,
+alterations, nom de chaque note), le selecteur d'accords dans la fenetre a la place du cadre secondaire, fenetre plus
+grande.
 
 ## Intention
 
@@ -84,19 +87,30 @@ tonique, le mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`),
 
 ## Interface
 
-Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 800 x 560 par defaut, redimensionnable (680 x 480
-au moins), taille gardee dans l'etat.
+Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 960 x 720 par defaut, redimensionnable (760 x 640
+au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.0.3 par exemple, est agrandie au minimum).
 
 - En-tete Droz. Bande du haut : a gauche l'instance (Mode, Role, l'un sous l'autre), un filet, puis les reglages du
   chef sur deux rangees : Tonique, Gamme, Style, Surprise ; Graine (curseur et valeur a taper) avec le bouton
   "Nouvelle" (tire une autre graine, jamais la meme), et les 8 boutons d'Emplacement (l'emplacement courant est
   allume).
 - Au centre, le cycle : une case par accord (les 16 cases si le cycle est joue deux fois), son chiffrage, "fixee"
-  (carre orange : reglee ici) ou "libre" (tiree par la graine), les quatre voix en points (basse en bas, celles du
-  role en clair), le numero de la case dans le cycle ; la case jouee est cerclee d'orange.
+  (carre orange : reglee ici) ou "libre" (tiree par la graine), le numero de la case dans le cycle ; la case jouee est
+  cerclee d'orange, les notes du role joue y passent en orange. Les quatre voix sur un grand systeme continu sous les cases : cle de sol et
+  cle de fa, armature de la tonalite (la meme que l'export MusicXML, armature modale pour les modes d'eglise), une
+  ronde par voix (basse et tenor sur la portee du bas, alto et soprano sur celle du haut), lignes supplementaires,
+  alterations (dessinees quand elles different de l'armature ou de ce qui court dans la mesure, comme dans le
+  MusicXML ; seule difference, une note liee depuis la case d'avant y garderait son alteration, cas qui ne se
+  presente pas tant que deux cases voisines portent des accords differents), barre a chaque fin de mesure, et le nom francais de chaque note a cote de sa tete (Do, Re, Fa#, Sib ;
+  l'octave se lit sur la portee). Les voix du role joue en clair, les autres en gris. Une case trop etroite pour les
+  noms les cache ; l'info-bulle de chaque case les donne toujours, avec l'octave a la francaise (La3 = 440 Hz).
+  L'orthographe vient du moteur (`compost::orthographier`, regle export-orthographe). Glyphes de la police SMuFL
+  Leland (SIL OFL 1.1, `notation/`), embarquee telle quelle.
 - Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin ; dessous les deux zones a glisser,
   Chiffrage et Notes communes.
-- Selecteur d'accords (clic sur une case du chef) : il s'ouvre sur place, par-dessus le cycle. En tete, les
+- Selecteur d'accords (clic sur une case du chef) : un panneau de la fenetre qui prend la place du cadre "Cycle et
+  sortie", sous le cycle qui reste visible et se resserre (rien ne se recouvre) ; fermer rend le cadre. En haut, le
+  numero de la case et son etat, la saisie, "Fixer" et "Fermer". Puis, chaque rangee avec son libelle a gauche, les
   suggestions du moteur pour cette case (8 au plus, les plus probables d'abord), chacune avec une barre et son
   pourcentage ; dessous, les accords du mode a place fixe, dans l'ordre des degres (triades, puis septiemes en quatre
   sons), grises si le moteur ne peut pas les poser la ; puis les emprunts (dominantes secondaires, puis accords
@@ -104,7 +118,7 @@ au moins), taille gardee dans l'etat.
   lydien, mineur melodique ; 16 au plus). Un clic fixe la case et ferme le selecteur ; recliquer l'accord fixe
   (allume, toujours cliquable, ajoute en tete des emprunts s'il a ete tape hors des listes) la rend a la graine ; un
   chiffrage tape a la main s'impose aussi ("Fixer" ou Entree), lu d'abord dans l'ecriture affichee, l'autre en
-  repli ; "Fixer" avec un champ vide libere ; un refus s'affiche en bas. Les chiffrages s'affichent dans l'ecriture
+  repli ; "Fixer" avec un champ vide libere ; un refus s'affiche a cote du titre. Les chiffrages s'affichent dans l'ecriture
   choisie, la case range toujours le classique. Echap ou
   "Fermer" ferme sans rien changer. Les suggestions se calculent hors du fil de l'interface (jusqu'a 0,5 s) ; changer
   la gamme, les sons, la longueur du cycle, la tonique, l'emplacement ou le chiffrage rouvre le selecteur sur la meme case (ou le
@@ -162,7 +176,7 @@ au moins), taille gardee dans l'etat.
 
 ## Qualite attendue
 
-Latence nulle, charge audio negligeable (une copie de table de 780 octets au plus par bloc). Aucune allocation ni
+Latence nulle, charge audio negligeable (une copie de table d'environ 1 ko au plus par bloc). Aucune allocation ni
 verrou bloquant dans `processBlock`. Meme reglages, meme graine, meme base : meme table, quels que soient l'hote, la
 langue ou la taille de bloc.
 
@@ -183,8 +197,13 @@ mode, sans doublon, pour toutes les gammes, imposes ils se composent (ionien, eo
 comme les accords du mode ; editeur ouvert, suggestions recues hors du fil de l'interface, editeur detruit en plein
 calcul ; 0.0.3 : menu des gammes (chaque mode une fois, ordre de Fx), chiffrage moderne (aller-retour pour tous les
 accords du mode de toutes les gammes, saisie tapee), notes communes rejouees (lecture et clip), case liberee en
-recliquant (meme grisee, ou tapee hors des listes). Moteur (`compost_moteur`) : suggestions egales a
-l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout.
+recliquant (meme grisee, ou tapee hors des listes) ; 0.0.4 : orthographe de la table = celle de la ligne de commande,
+chaque note dessinee redonne la note jouee (20 reglages : 5 modes, 4 toniques, sons et longueurs), pas des lignes des
+deux cles, armature, secondes decalees, colonnes d'alterations, selecteur sous le cycle sans recouvrement a la taille
+par defaut et a la taille minimale, tout le selecteur visible a la taille par defaut, cadre rendu a la fermeture,
+taille de fenetre gardee et agrandie depuis celle du 0.0.3. Moteur (`compost_moteur`) : suggestions egales a
+l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout ;
+orthographe du dessin = notes et armature du MusicXML de reference, pour les cinq recettes du depot.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
