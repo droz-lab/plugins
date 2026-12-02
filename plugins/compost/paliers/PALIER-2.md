@@ -171,9 +171,10 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 
 - Tranche par Fx le 2026-12-01 : plafond du depot a 8 reglages en facade, d'autres pages au-dela (PR `commun:` 56,
   fusionnee : la fiche du 0.1 liste les 8).
-- Tranche par Fx le 2026-12-02 : un reglage classique / moderne pour le chiffrage affiche (DECISIONS.md). A faire.
+- Tranche par Fx le 2026-12-02 : un reglage classique / moderne pour le chiffrage affiche (DECISIONS.md). Fait en
+  0.0.3 (reglage `chiffrage`).
 - Tranche par Fx le 2026-12-02 : tonique a egalite de quintes en dieses (fa# majeur, re# mineur), pas en bemols.
-  Remplace la supposition `tonique-ecriture` de l'etape 1. A faire dans le moteur, avec son test.
+  Remplace la supposition `tonique-ecriture` de l'etape 1. Fait en 0.0.3, avec son test.
 - Tranche par Fx le 2026-12-02 : suggestions classees selon le style mesure (supposition de l'etape 4 confirmee) ;
   pentatonique en triades sur cycle impair : message et table gardee (supposition de l'etape 2 confirmee).
 - Ouverte le 2026-12-02 (Fx) : la regle "deux cases voisines ne portent jamais le meme accord" est trop stricte, un
@@ -249,3 +250,18 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
   change, l'identifiant et les valeurs restent : une automation deja ecrite garde son effet).
 - SUPPOSE (etape 5) : fenetre de 800 x 560 par defaut, 680 x 480 au moins (un etat plus petit est agrandi) ; a la taille
   minimale, les rangees du selecteur qui ne tiennent pas sont cachees et le selecteur le dit.
+
+## Retours d'ecoute du 0.1 (2026-12-02), etape A : 0.0.3
+
+Fait : ordre du menu des gammes, tonique a egalite en dieses, reglage `chiffrage`, reglage `communes`, case liberee
+en recliquant, texture expliquee (voir `../NOTES.md`). Les etapes B a D (rang Commune -> Rare, styles filtrables,
+portee et noms de notes, selecteur dans la meme fenetre, strumming) suivent.
+
+- SUPPOSE (0.0.3) : `chiffrage` et `communes` sont propres a l'instance (ni ranges dans les emplacements ni diffuses
+  par le chef) : chaque piste choisit selon son instrument.
+- SUPPOSE (0.0.3) : "recliquer dessus la libere" se lit dans le selecteur (recliquer l'accord allume) ; un clic sur la
+  case du cycle continue d'ouvrir le selecteur.
+- SUPPOSE (0.0.3) : ordre dans les familles, du plus usuel au moins usuel (mineur harmonique, phrygien dominant... ;
+  mineur melodique, lydien dominant, altere...). "Andalou" n'est pas un mode de la base (cadence) : rien d'ajoute.
+- SUPPOSE (0.0.3) : moderne = ecriture de reference du moteur (degres rapportes a la gamme majeure de la tonique).
+- SUPPOSE (0.0.3) : supposition de l'etape 3 sur les notes communes tranchee par Fx (retour 11) : reglage, defaut Tenues.

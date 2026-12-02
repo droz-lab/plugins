@@ -105,7 +105,8 @@ bool armature (const Systeme&, const Mode&, Degre tonique, Armature&);
 // Ecriture de la tonique pour une classe de hauteur (regle tonique-ecriture) : parmi les noms qui tombent sur cette
 // classe (deux alterations au plus), celui dont l'armature, dans ce mode, a le moins de dieses ou de bemols (sib
 // majeur, pas la# majeur ; sol# mineur, pas lab mineur). A egalite : le nom le moins altere, puis l'armature en
-// bemols (solb majeur plutot que fa# majeur, mib mineur plutot que re# mineur). Rien si le systeme ne s'y prete pas.
+// dieses (fa# majeur plutot que solb majeur, re# mineur plutot que mib mineur : decision de Fx, 2026-12-02). Rien si
+// le systeme ne s'y prete pas.
 std::optional<Degre> toniqueSimple (const Systeme&, const Mode&, int classe);
 
 // Quantite a longueur variable du Standard MIDI File (de 0 a 0x0FFFFFFF). Exposee pour ses tests.

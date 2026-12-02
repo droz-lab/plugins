@@ -19,6 +19,32 @@ const char* const modesDuPlugin[] = {
 };
 const int nbModes = static_cast<int> (std::size (modesDuPlugin));
 
+const EntreeModes ordreDesModes[] = {
+    { "Modes d'église", nullptr },
+    { nullptr, "lydien" }, { nullptr, "ionien" }, { nullptr, "mixolydien" }, { nullptr, "dorien" },
+    { nullptr, "eolien" }, { nullptr, "phrygien" }, { nullptr, "locrien" },
+    { "Fx", nullptr },
+    { nullptr, "fx-mineur-plus" },
+    { "Pentatoniques", nullptr },
+    { nullptr, "pentatonique-majeure" }, { nullptr, "pentatonique-mineure" }, { nullptr, "union-pentatonique" },
+    { "Mineur harmonique et ses modes", nullptr },
+    { nullptr, "mineur-harmonique" }, { nullptr, "phrygien-dominant" }, { nullptr, "lydien-diese-2" },
+    { nullptr, "ionien-diese-5" }, { nullptr, "dorien-diese-4" }, { nullptr, "locrien-becarre-6" },
+    { nullptr, "superlocrien-double-bemol-7" },
+    { "Mineur mélodique et ses modes", nullptr },
+    { nullptr, "mineur-melodique" }, { nullptr, "lydien-dominant" }, { nullptr, "altere" }, { nullptr, "dorien-bemol-2" },
+    { nullptr, "lydien-augmente" }, { nullptr, "mixolydien-bemol-6" }, { nullptr, "locrien-becarre-2" },
+};
+const int nbEntreesModes = static_cast<int> (std::size (ordreDesModes));
+
+int rangDuMode (const std::string& id)
+{
+    for (int i = 0; i < nbModes; ++i)
+        if (id == modesDuPlugin[i])
+            return i;
+    return -1;
+}
+
 const char* const stylesDuPlugin[] = { "classique-savante", "rock-pop-folk", "jazz-funk-hiphop", "electro", "perso" };
 const int nbStyles = static_cast<int> (std::size (stylesDuPlugin));
 
@@ -302,6 +328,35 @@ std::vector<std::string> accordsDuModeDe (const compost::Base& base, const Regla
                 liste.push_back (std::move (c));
     }
     return liste;
+}
+
+std::string chiffrageAffiche (const compost::Base& base, int gamme, const std::string& classique, bool moderne)
+{
+    if (! moderne || classique.empty())
+        return classique;
+    Reglages r;
+    r.gamme = gamme;
+    const auto m = modeDes (base, r);
+    if (m.mode == nullptr)
+        return classique;
+    const auto lu = compost::lireAccord (*m.systeme, m.mode->degres, classique);
+    if (! lu || ! compost::accordValide (*m.systeme, *lu.valeur))
+        return classique;
+    auto texte = compost::ecrireAccordReference (*m.systeme, *lu.valeur);
+    return texte.empty() ? classique : texte;
+}
+
+std::string classiqueDepuisModerne (const compost::Base& base, int gamme, const std::string& moderne)
+{
+    Reglages r;
+    r.gamme = gamme;
+    const auto m = modeDes (base, r);
+    if (m.mode == nullptr || moderne.empty())
+        return {};
+    const auto lu = compost::lireAccordReference (*m.systeme, moderne);
+    if (! lu || ! compost::accordValide (*m.systeme, *lu.valeur))
+        return {};
+    return compost::ecrireAccord (*m.systeme, m.mode->degres, *lu.valeur);
 }
 
 std::vector<Emprunt> empruntsDe (const compost::Base& base, const Reglages& r)

@@ -1,6 +1,8 @@
 #include "PluginEditor.h"
 #include "Savoir.h"
 
+#include <cstring>
+
 namespace
 {
 namespace c = droz::ui::colours;
@@ -32,6 +34,23 @@ int Cycle::accordsDuCycle (const compost_plugin::Table& t) const
     return juce::jlimit (1, compost_plugin::accordsMax, t.accords > 0 ? t.accords : valeur (processor, "accords"));
 }
 bool Cycle::chef() const { return valeur (processor, "mode") == 0; }
+
+const juce::String& Cycle::affiche (const compost_plugin::Table& t, int k)
+{
+    const int moderne = valeur (processor, "chiffrage");
+    if (moderne != vusModerne || t.gamme != vusGamme || std::memcmp (vusChiffrages, t.chiffrages, sizeof (vusChiffrages)) != 0)
+    {
+        vusModerne = moderne;
+        vusGamme = t.gamme;
+        std::memcpy (vusChiffrages, t.chiffrages, sizeof (vusChiffrages));
+        for (int i = 0; i < compost_plugin::casesMax; ++i)
+        {
+            const std::string classique (t.chiffrages[i], ::strnlen (t.chiffrages[i], compost_plugin::chiffrageMax));
+            textes[i] = utf8 (compost_plugin::chiffrageAffiche (compost_plugin::baseEmbarquee(), t.gamme, classique, moderne == 1));
+        }
+    }
+    return textes[juce::jlimit (0, compost_plugin::casesMax - 1, k)];
+}
 
 juce::Rectangle<float> Cycle::boite (int k, int cases) const
 {
@@ -142,7 +161,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         auto titre = b.removeFromTop (30.0f);
         g.setColour (jouee ? c::accent : c::text);
         g.setFont (droz::ui::body (17.0f));
-        g.drawFittedText (utf8 (table.chiffrages[k]), titre.toNearestInt().withTrimmedTop (6), juce::Justification::centred, 1);
+        g.drawFittedText (affiche (table, k), titre.toNearestInt().withTrimmedTop (6), juce::Justification::centred, 1);
 
         auto marque = b.removeFromTop (14.0f);
         if (estChef && b.getWidth() < 48.0f)
@@ -194,25 +213,23 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
 {
     setWantsKeyboardFocus (true);
 
-    liberer.setButtonText (utf8 ("Libérer"));
-    liberer.setTooltip (utf8 ("Rend la case à la graine : le moteur y tire un accord."));
-    liberer.onClick = [this] { choisir ({}); };
-
     fixer.setButtonText ("Fixer");
-    fixer.setTooltip (utf8 ("Impose le chiffrage tapé à gauche (lu dans la gamme : V7, iv, bVII, V7/V...)."));
-    fixer.onClick = [this] { choisir (saisie.getText()); };
+    fixer.setTooltip (utf8 ("Impose le chiffrage tapé à gauche, lu dans l'écriture affichée (réglage Chiffrage) : en classique, "
+                            "VII = sol majeur en la mineur et bVII = VII abaissé ; en moderne, bVII = sol majeur en la mineur. "
+                            "Champ vide : libère la case."));
+    fixer.onClick = [this] { choisir (saisie.getText(), true); };
 
     fermerBouton.setButtonText ("Fermer");
     fermerBouton.setTooltip (utf8 ("Ferme le sélecteur sans rien changer (Échap)."));
     fermerBouton.onClick = [this] { fermer(); };
 
-    saisie.setTooltip (utf8 ("Chiffrage classique, lu dans la gamme du chef. Entrée : fixer."));
+    saisie.setTooltip (utf8 ("Chiffrage dans l'écriture affichée (réglage Chiffrage) ; l'autre écriture sert si celle-ci ne se lit pas. Entrée : fixer."));
     saisie.setTextToShowWhenEmpty (utf8 ("chiffrage"), c::dim);
     saisie.setFont (droz::ui::body (13.0f));
-    saisie.onReturnKey = [this] { choisir (saisie.getText()); };
+    saisie.onReturnKey = [this] { choisir (saisie.getText(), true); };
     saisie.onEscapeKey = [this] { fermer(); };
 
-    for (auto* b : { &liberer, &fixer, &fermerBouton })
+    for (auto* b : { &fixer, &fermerBouton })
         addAndMakeVisible (b);
     addAndMakeVisible (saisie);
 }
@@ -290,12 +307,14 @@ bool Selecteur::relever()
     return true;
 }
 
-void Selecteur::choisir (const juce::String& chiffrage)
+void Selecteur::choisir (const juce::String& chiffrage, bool tape)
 {
     if (caseOuverte < 0)
         return;
+    // Recliquer l'accord deja fixe a cette case la libere (retour de Fx du 2026-12-02 : pas de bouton dedie).
+    const bool liberer = ! tape && actuel.isNotEmpty() && chiffrage == actuel;
     juce::String erreur;
-    if (processor.saisirCase (caseOuverte, chiffrage, erreur))
+    if (processor.saisirCase (caseOuverte, liberer ? juce::String() : chiffrage, erreur, tape))
     {
         fermer();
         return;
@@ -304,17 +323,25 @@ void Selecteur::choisir (const juce::String& chiffrage)
     repaint();
 }
 
+juce::String Selecteur::afficher (const juce::String& classique) const
+{
+    return utf8 (compost_plugin::chiffrageAffiche (compost_plugin::baseEmbarquee(), valeur (processor, "gamme"),
+                                                   classique.toStdString(), valeur (processor, "chiffrage") == 1));
+}
+
 Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::String& chiffrage, const juce::String& aide)
 {
     Choix choix;
     choix.chiffrage = chiffrage;
+    choix.affiche = afficher (chiffrage);
     choix.bouton = std::make_unique<juce::TextButton>();
     // Le texte du bouton passe en capitales dans l'habillage : le chiffrage, lui, garde sa casse (iv n'est pas IV).
     // On le dessine donc par-dessus, dans paint ; le bouton garde le cadre, le survol, l'etat allume.
     choix.bouton->setButtonText ({});
-    choix.bouton->setTooltip (aide);
+    const bool fixe = chiffrage == actuel && actuel.isNotEmpty();
+    choix.bouton->setTooltip (fixe ? utf8 ("Fixé à cette case. Clic : libère la case (rendue à la graine).") : aide);
     choix.bouton->setClickingTogglesState (false);
-    choix.bouton->setToggleState (chiffrage == actuel && actuel.isNotEmpty(), juce::dontSendNotification);
+    choix.bouton->setToggleState (fixe, juce::dontSendNotification);
     choix.bouton->onClick = [this, chiffrage] { choisir (chiffrage); };
     addAndMakeVisible (*choix.bouton);
     liste.push_back (std::move (choix));
@@ -374,16 +401,28 @@ void Selecteur::reconstruire (bool tout)
         if (tout)
             ajouter (mode, chiffrage, aide);
         auto& bouton = *mode[k].bouton;
-        bouton.setTooltip (aide);
-        bouton.setEnabled (! recues || erreur || p >= 0.0);
+        if (! bouton.getToggleState())
+            bouton.setTooltip (aide);
+        bouton.setEnabled (bouton.getToggleState() || ! recues || erreur || p >= 0.0); // l'accord fixe reste cliquable : il libere
     }
 
+    if (tout)
+    {
+        // Accord fixe absent des listes (tape a la main : "V7/ii", ou un quatre sons en triades) : il entre en tete des
+        // emprunts, allume, pour qu'un clic le libere.
+        bool present = false;
+        for (const auto& x : duMode)
+            present = present || utf8 (x) == actuel;
+        for (const auto& e : emprunts)
+            present = present || utf8 (e.chiffrage) == actuel;
+        if (actuel.isNotEmpty() && ! present)
+            ajouter (ailleurs, actuel, {});
+    }
     if (tout)
         for (const auto& e : emprunts)
             ajouter (ailleurs, utf8 (e.chiffrage),
                  utf8 ("Hors du mode : ") + utf8 (e.origine) + utf8 (". Clic : impose cet accord à la case (le moteur garde la conduite des voix)."));
 
-    liberer.setEnabled (actuel.isNotEmpty());
     resized();
     repaint();
 }
@@ -416,8 +455,6 @@ void Selecteur::resized()
     auto bas = zone.removeFromBottom (m::row);
     fermerBouton.setBounds (bas.removeFromRight (84));
     bas.removeFromRight (m::gap);
-    liberer.setBounds (bas.removeFromLeft (96));
-    bas.removeFromLeft (m::gap);
     saisie.setBounds (bas.removeFromLeft (120));
     bas.removeFromLeft (4);
     fixer.setBounds (bas.removeFromLeft (64));
@@ -465,9 +502,9 @@ void Selecteur::paint (juce::Graphics& g)
     g.drawText (t, titre, juce::Justification::centredLeft);
     juce::String detail;
     if (actuel.isNotEmpty())
-        detail << utf8 ("fixée : ") << actuel;
+        detail << utf8 ("fixée : ") << afficher (actuel) << utf8 (" (recliquer l'accord allumé la libère)");
     else
-        detail << utf8 ("libre, tirée par la graine") << (joue.isNotEmpty() ? utf8 (" : ") + joue : juce::String());
+        detail << utf8 ("libre, tirée par la graine") << (joue.isNotEmpty() ? utf8 (" : ") + afficher (joue) : juce::String());
     g.setColour (c::dim);
     g.setFont (droz::ui::body (13.0f));
     g.drawText (detail, titre.withTrimmedLeft (72), juce::Justification::centredLeft);
@@ -542,7 +579,7 @@ void Selecteur::paintOverChildren (juce::Graphics& g)
         const float alpha = b.isEnabled() ? 1.0f : 0.35f;
         g.setColour ((b.getToggleState() ? c::background : c::text).withMultipliedAlpha (alpha));
         g.setFont (droz::ui::body (14.0f));
-        g.drawFittedText (choix.chiffrage, b.getBounds().reduced (4, 0), juce::Justification::centred, 1);
+        g.drawFittedText (choix.affiche, b.getBounds().reduced (4, 0), juce::Justification::centred, 1);
     };
 
     for (const auto* liste : { &enTete, &mode, &ailleurs })
@@ -593,7 +630,31 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     menu (mode, "mode", "Mode", "Chef : compose la progression et l'impose. Pupitre : joue la partie de son rôle. Défaut : Chef.");
     menu (role, "role", "Rôle", "Accords : les trois voix du haut. Basse : la voix grave. Défaut : Accords.");
     menu (tonique, "tonique", "Tonique", "Transpose la progression. Défaut : La.");
-    menu (gamme, "gamme", "Gamme", "Le mode : les accords sont ceux de la gamme. Défaut : Eolien (mineur naturel).");
+    {
+        // Gamme : modes d'eglise du plus clair au plus sombre, puis les autres par familles, sous un intitule chacune.
+        const auto noms = PluginProcessor::nomsDesModes();
+        for (int e = 0; e < compost_plugin::nbEntreesModes; ++e)
+        {
+            const auto& entree = compost_plugin::ordreDesModes[e];
+            if (entree.intitule != nullptr)
+                gamme.addSectionHeading (utf8 (entree.intitule));
+            else if (const int rang = compost_plugin::rangDuMode (entree.mode); rang >= 0)
+                gamme.addItem (noms[rang], rang + 1);
+        }
+        gamme.setTooltip (utf8 ("Le mode : les accords sont ceux de la gamme. Modes d'église du plus clair (Lydien) au plus sombre "
+                                "(Locrien), puis les autres par familles. Défaut : Eolien (mineur naturel)."));
+        addAndMakeVisible (gamme);
+        attacheGamme = std::make_unique<juce::ParameterAttachment> (
+            *p.apvts.getParameter ("gamme"),
+            [this] (float v) { gamme.setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification); });
+        gamme.onChange = [this]
+        {
+            if (const int id = gamme.getSelectedId(); id > 0 && attacheGamme != nullptr)
+                attacheGamme->setValueAsCompleteGesture (static_cast<float> (id - 1));
+        };
+        attacheGamme->sendInitialUpdate();
+        libelles.push_back ({ utf8 ("Gamme"), &gamme, {} });
+    }
     menu (style, "style", "Style", "Les enchaînements probables. Seul Rock/Pop/Folk a des tables mesurées. Défaut : Rock/Pop/Folk.");
     curseur (surprise, "surprise", "Surprise",
              "0 : la progression la plus probable ; 0,5 : le style tel qu'il est mesuré ; 1 : tout à égalité. Double-clic : 0,5.", 40);
@@ -624,10 +685,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     menu (accords, "accords", "Accords", "Longueur du cycle, de 2 à 8 accords. Défaut : 4.");
     menu (sons, "sons", "Sons", "Triades ou accords de quatre sons. Défaut : Triades.");
     menu (rythme, "rythme", "Rythme", "Un ou deux accords par mesure. Défaut : un.");
-    menu (texture, "texture", "Texture", "Indépendantes : les voix bougent chacune. Fusion : elles avancent en bloc. Défaut : Indépendantes.");
+    menu (texture, "texture", "Texture",
+          "Indépendantes : les voix évitent quintes et octaves parallèles, conduite classique. Fusion : elles peuvent bouger "
+          "ensemble, pads et power chords. Défaut : Indépendantes.");
     menu (sortie, "sortie", "Sortie", "Son rôle : les voix du rôle seulement. Les quatre voix : basse canal 1, accords canal 2. Défaut : Son rôle.");
     curseur (temoin, "temoin", "Témoin", "Niveau du petit son interne, pour entendre sans synthé. Double-clic : 0 (muet).", 48);
     temoin.setTextValueSuffix (" %");
+    menu (chiffrage, "chiffrage", "Chiffrage",
+          "Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporté à la gamme majeure de la "
+          "tonique (bVII, IM7, Vsus4). Affichage seulement. Défaut : Classique.");
+    menu (communes, "communes", "Notes communes",
+          "Une note commune à deux accords voisins. Tenues : elle continue sans être rejouée. Rejouées : elle repart à "
+          "chaque accord (piano, guitare). Vaut pour cette piste et ses clips. Défaut : Tenues.");
 
     const auto preparerClip = [this] (BoutonClip& bouton, int roleDuClip, const char* texte, const char* aide)
     {
@@ -767,7 +836,7 @@ void PluginEditor::timerCallback()
     // cycle, sinon on le ferme.
     const juce::String empreinte = juce::String (valeur (processor, "gamme")) + "/" + juce::String (valeur (processor, "sons"))
                                    + "/" + juce::String (valeur (processor, "accords")) + "/" + juce::String (valeur (processor, "tonique"))
-                                   + "/" + juce::String (courant);
+                                   + "/" + juce::String (courant) + "/" + juce::String (valeur (processor, "chiffrage"));
     if (empreinte != derniereEmpreinte)
     {
         derniereEmpreinte = empreinte;
@@ -884,7 +953,7 @@ void PluginEditor::resized()
     area.removeFromTop (m::gap);
 
     // Cadre secondaire en bas : accords, sons, rythme, texture, sortie, temoin ; puis les deux clips.
-    cadre = area.removeFromBottom (m::gap + 18 + 14 + m::row + m::gap + m::row + m::gap);
+    cadre = area.removeFromBottom (m::gap + 18 + 14 + m::row + m::gap + 14 + m::row + m::gap);
     auto interieur = cadre.reduced (m::gap);
     interieur.removeFromTop (18);
     auto ligne = interieur.removeFromTop (14 + m::row);
@@ -896,10 +965,16 @@ void PluginEditor::resized()
     colonne (ligne, l, &sortie);
     colonne (ligne, ligne.getWidth(), &temoin);
     interieur.removeFromTop (m::gap);
-    auto clips = interieur.removeFromTop (m::row);
-    clipBasse.setBounds (clips.removeFromLeft (180));
+    // Seconde rangee : les deux clips a gauche (alignes sur les menus), l'ecriture et les notes communes a droite.
+    auto rangee = interieur.removeFromTop (14 + m::row);
+    auto clips = rangee.withTrimmedTop (14);
+    clipBasse.setBounds (clips.removeFromLeft (168));
     clips.removeFromLeft (m::gap);
-    clipAccords.setBounds (clips.removeFromLeft (180));
+    clipAccords.setBounds (clips.removeFromLeft (168));
+    rangee.removeFromLeft (clipAccords.getRight() - rangee.getX() + 2 * m::gap);
+    const int moitie = (rangee.getWidth() - m::gap) / 2;
+    colonne (rangee, moitie, &chiffrage);
+    colonne (rangee, rangee.getWidth(), &communes);
 
     area.removeFromBottom (m::gap);
     cycle.setBounds (area);

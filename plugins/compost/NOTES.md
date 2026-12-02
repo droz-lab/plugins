@@ -31,6 +31,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   Temoin sonore interne, muet par defaut. Bouton qui depose un clip MIDI de 4 mesures par glisser-deposer.
 - Tests : `compost_routage` (plugin entier) et tests communs.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
+- v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
 
 ## Decisions (Fx, 2026-12-01)
@@ -55,7 +56,8 @@ La liste complete, datee et sourcee, qui fait foi : `DECISIONS.md`. Resume :
 - Styles : quatre familles (classique et savante, rock pop folk, jazz funk hip-hop, electro) et un profil
   personnalise. Mode de creation du profil personnalise a determiner : pas un entretien.
 - Mode `fx-mineur-plus` confirme : mineur naturel + sensible.
-- Chiffrage des accords : tout classique, lu dans le mode (VII = sol majeur en la mineur, I7 = do mi sol si en do).
+- Chiffrage des accords : classique par defaut, lu dans le mode (VII = sol majeur en la mineur, I7 = do mi sol si en
+  do) ; reglage d'affichage classique / moderne depuis la 0.0.3.
 - Les accords sans tierce entrent dans le vocabulaire (quinte a vide, sus4, sus2, 7sus4).
 - Nombre de voix elastique selon le morceau, propose par Compost avec sa raison.
 - Voulu : composer hors du DAW dans un outil relie a Compost, rendu de partition complet, composition en notation.
@@ -695,3 +697,25 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   les phrases attribuees a Fx sans source, un exemple de grille qui ne passait pas le format, `A:` ambigu avec
   RomanText, le Standalone qui demande une PR `commun:`, le chargement d'une bibliotheque partagee non verifie,
   `<numeral>` garde avec `<words>`.
+
+## Retours d'ecoute du 0.1 (2026-12-02)
+
+- Retours de Fx recopies dans `DECISIONS.md` (12 points). Chaine de quatre etapes planifiees (A a D).
+- Etape A, version 0.0.3 (branche `fx/compost-retours-a`) :
+  - Menu des gammes : `ordreDesModes` (src/Chef.h), modes d'eglise du plus clair au plus sombre, puis Fx mineur+,
+    pentatoniques, mineur harmonique et ses modes (phrygien dominant en second), mineur melodique et ses modes
+    (lydien dominant et altere en tete), sous des intitules (`addSectionHeading`). Valeurs du parametre inchangees :
+    article = rang dans `modesDuPlugin` + 1, attache a la main (`juce::ParameterAttachment`). "Andalou" n'est pas un
+    mode de la base (c'est la cadence i bVII bVI V, que colore le phrygien dominant) : rien d'ajoute.
+  - Tonique a egalite de quintes en dieses (`toniqueSimple`, regle `tonique-ecriture` mise a jour, test).
+  - `chiffrage` (Classique, Moderne) : `chiffrageAffiche` et `classiqueDepuisModerne` (src/Chef.h). Moderne =
+    l'ecriture de reference du moteur. La case range toujours le classique. Piege : "bVI" se lit aussi en classique
+    (VI du mode abaisse) ; le texte tape se lit donc d'abord dans l'ecriture affichee, les boutons passent du classique.
+  - `communes` (Tenues, Rejouees) : `jouerCase` coupe et relance les notes communes au meme echantillon ; le clip suit.
+  - Selecteur : bouton "Liberer" retire ; recliquer l'accord allume libere (il reste actif meme grise par le moteur ;
+    un accord tape hors des listes est ajoute allume en tete des emprunts) ; "Fixer" avec un champ vide libere aussi.
+  - Texture : libelles "Voix independantes" / "Voix en fusion", info-bulle verifiee contre `voix.cpp` (fusion :
+    paralleles, unissons et directes deviennent des licences).
+  - Relecture par un second agent : corrige la case fixee impossible a liberer (bouton grise, accord tape hors des
+    listes), l'info-bulle de saisie trompeuse en classique, le message d'erreur en moderne, l'ordre arret / reprise
+    verifie dans le clip.

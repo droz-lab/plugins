@@ -81,10 +81,10 @@
     },
     {
       "id": "tonique-ecriture",
-      "titre": "Ecriture de la tonique quand on ne la donne que par sa hauteur (reglage Tonique du plugin, de do a si) : le nom qui garde l'armature la plus simple dans le mode choisi (sib majeur plutot que la# majeur, sol# mineur plutot que lab mineur, mib dorien plutot que re# dorien). A egalite de dieses et de bemols : le nom le moins altere, puis les bemols (solb majeur, mib mineur)",
+      "titre": "Ecriture de la tonique quand on ne la donne que par sa hauteur (reglage Tonique du plugin, de do a si) : le nom qui garde l'armature la plus simple dans le mode choisi (sib majeur plutot que la# majeur, sol# mineur plutot que lab mineur, mib dorien plutot que re# dorien). A egalite de dieses et de bemols : le nom le moins altere, puis les dieses (fa# majeur, re# mineur)",
       "niveau": "I",
       "source": {
-        "ref": "proposition de conception (Claude), demandee par Fx au cadrage du palier 2 (paliers/PALIER-2.md, ordre de travail, etape 1). L'armature la plus simple est l'usage des partitions ; le choix des bemols a egalite (six dieses ou six bemols) est une supposition a valider par Fx",
+        "ref": "proposition de conception (Claude), demandee par Fx au cadrage du palier 2 (paliers/PALIER-2.md, ordre de travail, etape 1). L'armature la plus simple est l'usage des partitions ; a egalite (six dieses ou six bemols), les dieses : decision de Fx du 2026-12-02 (DECISIONS.md), qui remplace la supposition des bemols",
         "licence": "a nous"
       },
       "signe": "claude",

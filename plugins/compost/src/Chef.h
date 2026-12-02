@@ -25,6 +25,18 @@ extern const int nbModes;
 extern const char* const stylesDuPlugin[]; // identifiants de profils de style (savoir/profils/)
 extern const int nbStyles;
 
+// Ordre d'affichage du menu des gammes (retour de Fx du 2026-12-02, DECISIONS.md) : les modes d'eglise du plus clair
+// au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis les autres par familles de la
+// base, chacune sous un intitule. Affichage seulement : la valeur du reglage reste le rang dans modesDuPlugin.
+struct EntreeModes
+{
+    const char* intitule; // non nul : un intitule de categorie (pas un mode)
+    const char* mode;     // identifiant dans modesDuPlugin
+};
+extern const EntreeModes ordreDesModes[];
+extern const int nbEntreesModes;
+int rangDuMode (const std::string& id); // rang dans modesDuPlugin, -1 si absent
+
 constexpr int casesMax = 16;     // 8 accords, deux par mesure, cycle impair joue deux fois
 constexpr int accordsMax = 8;    // longueur du cycle au plus
 constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
@@ -106,6 +118,14 @@ struct Emprunt
 // harmonique, mineur melodique), puis les dominantes secondaires.
 constexpr int empruntsMax = 16;
 std::vector<Emprunt> empruntsDe (const compost::Base&, const Reglages&);
+
+// Chiffrage affiche (reglage "chiffrage", retour de Fx du 2026-12-02). Classique : tel quel, lu dans le mode ("VII" en
+// la mineur = sol majeur). Moderne : l'ecriture de reference, rapportee a la gamme majeure de la tonique ("bVII",
+// "IM7", "Vsus4"). Un chiffrage qui ne se relit pas dans le mode reste tel quel.
+std::string chiffrageAffiche (const compost::Base&, int gamme, const std::string& classique, bool moderne);
+// L'inverse pour la saisie : un chiffrage moderne ("bVI") rendu en chiffrage classique du mode ("VI" en eolien). Vide
+// s'il ne se lit pas en ecriture de reference.
+std::string classiqueDepuisModerne (const compost::Base&, int gamme, const std::string& moderne);
 
 // Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);

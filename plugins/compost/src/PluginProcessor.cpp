@@ -70,6 +70,8 @@ PluginProcessor::PluginProcessor()
     pRythme = apvts.getRawParameterValue ("rythme");
     pTexture = apvts.getRawParameterValue ("texture");
     pEmplacement = apvts.getRawParameterValue ("emplacement");
+    pCommunes = apvts.getRawParameterValue ("communes");
+    pChiffrage = apvts.getRawParameterValue ("chiffrage");
     partage().instances.fetch_add (1);
     compositeur = std::make_unique<compost_plugin::Chef> (
         compost_plugin::baseEmbarquee(),
@@ -126,10 +128,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::StringArray { "Un par mesure", "Deux par mesure" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "texture", 1 }, "Texture",
-        juce::StringArray { juce::String::fromUTF8 ("Indépendantes"), "Fusion" }, 0));
+        juce::StringArray { juce::String::fromUTF8 ("Voix indépendantes"), "Voix en fusion" }, 0));
 
     // Palier 2, etape 4 : preset choisi depuis l'hote (plan : plutot que la liste de programmes VST3).
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "emplacement", 1 }, "Emplacement", 1, nbEmplacements, 1));
+
+    // 0.0.3 (retours d'ecoute de Fx, 2026-12-02) : propres a l'instance, pas ranges dans les emplacements.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "chiffrage", 1 }, "Chiffrage", juce::StringArray { "Classique", "Moderne" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "communes", 1 }, "Notes communes",
+        juce::StringArray { "Tenues", juce::String::fromUTF8 ("Rejouées") }, 0));
 
     return layout;
 }
@@ -215,7 +224,7 @@ compost_plugin::CasesSaisies PluginProcessor::casesSaisies() const
     return saisies;
 }
 
-bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::String& erreur)
+bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::String& erreur, bool tape)
 {
     if (i < 0 || i >= compost_plugin::accordsMax)
     {
@@ -229,13 +238,38 @@ bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::St
         compost_plugin::Reglages r;
         reglagesDuChef (r);
         r.gamme = choix (pGamme, compost_plugin::nbModes - 1); // aussi sur un pupitre : la gamme de l'instance
-        std::string e;
-        if (! compost_plugin::chiffrageLisible (compost_plugin::baseEmbarquee(), r, texte, e))
+        // La case range toujours le chiffrage classique. Le texte tape se lit d'abord dans l'ecriture affichee (reglage
+        // "chiffrage") : en moderne, "bVI" est le VI d'eolien ; en classique, ce serait le VI du mode abaisse. L'autre
+        // ecriture sert de repli.
+        const auto& base = compost_plugin::baseEmbarquee();
+        const auto moderne = [&] { return compost_plugin::classiqueDepuisModerne (base, r.gamme, texte); };
+        std::string e, e2;
+        std::string classique;
+        if (tape && choix (pChiffrage, 1) == 1)
         {
-            erreur = juce::String::fromUTF8 (e.c_str());
-            return false;
+            classique = moderne();
+            if (classique.empty() || ! compost_plugin::chiffrageLisible (base, r, classique, e2))
+                classique = texte;
         }
-        compost_plugin::saisir (c, texte);
+        else
+            classique = texte;
+        if (! compost_plugin::chiffrageLisible (base, r, classique, e))
+        {
+            if (! tape)
+            {
+                erreur = juce::String::fromUTF8 (e.c_str());
+                return false;
+            }
+            classique = moderne();
+            if (classique.empty() || ! compost_plugin::chiffrageLisible (base, r, classique, e2))
+            {
+                // Le message de la lecture tentee d'abord : l'ecriture affichee.
+                erreur = juce::String::fromUTF8 (choix (pChiffrage, 1) == 1 ? "ni en moderne ni en classique : " : "")
+                         + juce::String::fromUTF8 (e.c_str());
+                return false;
+            }
+        }
+        compost_plugin::saisir (c, classique);
     }
     {
         const juce::SpinLock::ScopedLockType v (verrouCases);
@@ -406,8 +440,10 @@ void PluginProcessor::jouerCase (std::int64_t indice, int echantillon) noexcept
     else
         vuCase = -1;
 
-    // Accords tenus : une note qui reste dans l'accord suivant continue ; les autres s'arretent, puis les nouvelles
-    // attaquent, au meme echantillon (les note-off d'abord).
+    // Accords tenus : une note qui reste dans l'accord suivant continue (notes communes "Tenues", par defaut) ; les
+    // autres s'arretent, puis les nouvelles attaquent, au meme echantillon (les note-off d'abord). Notes communes
+    // "Rejouees" : tout s'arrete et tout repart a chaque case.
+    const bool rejouer = choix (pCommunes, 1) == 1;
     for (auto& a : actives)
     {
         if (! a.tenue)
@@ -415,7 +451,7 @@ void PluginProcessor::jouerCase (std::int64_t indice, int echantillon) noexcept
         bool reste = false;
         for (int i = 0; i < n; ++i)
             reste = reste || (cibles[i].canal == a.canal && cibles[i].hauteur == a.hauteur);
-        if (! reste)
+        if (! reste || rejouer)
         {
             a.tenue = false;
             sortieMidi.addEvent (juce::MidiMessage::noteOff (a.canal, a.hauteur), echantillon);
@@ -724,12 +760,16 @@ juce::File PluginProcessor::ecrireClip (int role) const
     // Sans nom de piste dans le fichier, Live appelle le clip "Track 0".
     const auto nom = nomDuClip (table, role);
 
-    // Comme a la lecture : une note qui reste dans l'accord suivant est tenue, le clip s'arrete a la fin du cycle.
+    // Comme a la lecture : une note qui reste dans l'accord suivant est tenue (sauf notes communes "Rejouees"), le clip
+    // s'arrete a la fin du cycle.
+    const bool rejouer = choix (pCommunes, 1) == 1;
     const int premiere = role == roleBasse ? 0 : 1;
     const int derniere = role == roleBasse ? 0 : compost_plugin::voixTable - 1;
     const int velocite = role == roleBasse ? velociteBasse : velociteAccords;
     const auto dans = [&] (int c, int h)
     {
+        if (rejouer)
+            return false;
         for (int v = premiere; v <= derniere; ++v)
             if (table.hauteurs[c][v] == h)
                 return true;

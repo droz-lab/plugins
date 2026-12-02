@@ -55,8 +55,9 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
   Maraboulegue) ; routes de modulation pour le DJ ; usage en cours de MAO a Uriage (profil debutant) ; OSC vers VJ et
   lumiere ; couche imaginaire partageable.
 - 2026-12-01, conv. Nom de travail : Compost.
-- 2026-12-01, conv. Styles : quatre familles (classique et savante, rock pop folk, jazz funk hip-hop, electro) et un
-  profil personnalise, dont le mode de creation reste a trouver (pas un entretien).
+- ~~2026-12-01, conv. Styles : quatre familles (classique et savante, rock pop folk, jazz funk hip-hop, electro) et un
+  profil personnalise, dont le mode de creation reste a trouver (pas un entretien).~~ Remplacee le 2026-12-02 (retour
+  d'ecoute 6 : toutes les progressions dans un meme selecteur, le style suggere et filtrable).
 - 2026-12-01, conv. Composer hors du DAW, rendu de partition complet, composition en notation : voulu, a cadrer.
 
 ## Notation
@@ -70,8 +71,9 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
 
 ## Generation
 
-- 2026-12-01, conv. Une progression part de la tonique et se rejoue en boucle par defaut ; Surprise 0 = la plus
-  probable, 0,5 = le style mesure, 1 = tout a egalite ; pas de contrainte "accords tous differents".
+- 2026-12-01, conv. Une progression part de la tonique et se rejoue en boucle par defaut ; ~~Surprise 0 = la plus
+  probable, 0,5 = le style mesure, 1 = tout a egalite~~ (remplace le 2026-12-02 par le rang "Commune -> Rare", retours
+  d'ecoute 2 et 7) ; pas de contrainte "accords tous differents".
 - 2026-12-01, conv. Nombre de voix elastique selon le morceau et les roles poses ; Compost guide le choix.
 - 2026-12-01, PR 54. Ecoute du palier 1 : progressions qui tiennent la route, consonantes, conduites et cadences qui
   collent ; feu vert pour le plugin.
@@ -89,7 +91,9 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
 
 ## Plugin 0.1 (palier 2)
 
-- 2026-12-01, conv. Accords tenus au 0.1 ; le rythme vient au palier 3.
+- 2026-12-01, conv. Accords tenus au 0.1 ; le rythme vient au palier 3. ~~Rythme harmonique "un ou deux accords par
+  mesure" (reglage secondaire, `paliers/PALIER-2.md`).~~ Remplace le 2026-12-02 (retour d'ecoute 8 : un systeme de
+  strumming, des que possible).
 - 2026-12-01, conv. Quatre voix realisees, roles Accords (3 voix du haut) et Basse (voix grave) ; plus tard, nombre
   de voix elastique selon les roles poses.
 - 2026-12-01, conv. Graine automatisable et mappable dans Live, et bouton "Nouvelle".
@@ -131,3 +135,32 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
 - 2026-12-02, conv. Fx revient sur "pas d'editeur interne" : il veut un editeur de partition proche du complet, entre
   "n'editer que ce que Compost compose" et "editeur complet", sans tasser l'interface. Le piano roll et le sequenceur
   general restent a Live.
+
+## Retours d'ecoute du 0.1 (2026-12-02, conv.)
+
+Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec ses reponses aux questions a choix.
+
+1. Dommage d'avoir deux pistes par role (plugin + son). Reponse a choix : le VST doit rester autonome, pas de patch
+   Max pour fonctionner, ne pas charger de plugins dans Compost ; faire au mieux si le multi-routing depuis une
+   instance ou l'External Instrument ne sont pas une option.
+2. "Nouvelle" randomise la graine : il y a plein de progressions, mais un curseur a l'aveugle et un numero ne
+   suffisent pas pour choisir. Partir des plus communes vers les plus rares. Reponses : les deux modeles (liste classee
+   de la plus commune a la plus rare, puis familles de fonctions) ; le reglage Surprise est remplace par le rang
+   (curseur "Commune -> Rare", Nouvelle tire au hasard pres du rang).
+3. Ordre des modes : Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien, puis les autres par categories en
+   faisant apparaitre fx-mineur-plus, phrygien dominant, andalou, etc.
+4. Visualisation : les points sans nom de note ni portee sont indechiffrables ; il faut le nom des notes et une
+   portee.
+5. Selecteur d'accords : fonctionnalite approuvee, deja efficace ; interface a ameliorer, pas de fenetre qui
+   recouvre, tout dans la meme fenetre en restant compact.
+6. Style : pas de categories hermetiques choisies arbitrairement ; toutes les progressions dans un meme selecteur, le
+   style suggere d'apres les donnees existantes et filtrable.
+7. Surprise : fonctionnement flou (remplace, voir 2).
+8. Rythme "deux par mesure" : joue deux fois plus vite au lieu de repeter chaque accord. Reponse : mettre en place des
+   que possible un systeme de strumming (distinct de la rythmique de percussion) qui reference les principaux types de
+   jeu d'accords : plaques, blanche, noire, croche, double, valse, skank, gallop, ghost, clave, etc.
+9. Texture (fusion / independantes) : pas compris ; a expliquer clairement dans l'interface.
+10. Pas de bouton dedie pour liberer une case fixee : recliquer dessus la libere.
+11. Aime les notes communes tenues plutot que rejouees, mais veut un reglage pour choisir.
+12. La version monte a chaque mise a jour fusionnee (0.0.3, 0.0.4...) et le Droz Software Center est au centre des
+    mises a jour : chaque etape fusionnee doit etre installable d'un clic depuis le Software Center.
