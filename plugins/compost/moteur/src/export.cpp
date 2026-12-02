@@ -236,8 +236,9 @@ std::optional<Degre> toniqueSimple (const Systeme& s, const Mode& m, int classe)
             Armature a;
             if (s.classeNote (candidat) != s.classe (classe) || ! armature (s, m, candidat, a))
                 continue;
-            // Moins de quintes, puis moins d'alterations sur la tonique, puis les bemols.
-            const std::tuple<int, int, int> rang { std::abs (a.quintes), std::abs (alteration), a.quintes > 0 ? 1 : 0 };
+            // Moins de quintes, puis moins d'alterations sur la tonique, puis les dieses (decision de Fx, 2026-12-02 :
+            // fa# majeur, re# mineur).
+            const std::tuple<int, int, int> rang { std::abs (a.quintes), std::abs (alteration), a.quintes < 0 ? 1 : 0 };
             if (! mieux || rang < rangMieux)
             {
                 mieux = candidat;

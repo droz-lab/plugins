@@ -61,8 +61,9 @@ public:
     //==============================================================================
     // Saisie accord par accord (palier 2, etape 4). Fil de l'interface (ou des tests), jamais le fil audio.
     /** Impose un chiffrage a la case i du cycle (0 a 7), ou la libere si "chiffrage" est vide. Faux, avec le message,
-        si le chiffrage ne se lit pas dans la gamme courante. Le chef recompose. */
-    bool saisirCase (int i, const juce::String& chiffrage, juce::String& erreur);
+        si le chiffrage ne se lit pas dans la gamme courante. Le chef recompose. "tape" : texte tape a la main, lu d'abord
+        dans l'ecriture affichee (reglage "chiffrage"), l'autre en repli ; sinon (boutons, tests) : chiffrage classique. */
+    bool saisirCase (int i, const juce::String& chiffrage, juce::String& erreur, bool tape = false);
     compost_plugin::CasesSaisies casesSaisies() const;
     /** Les accords qu'on peut poser a la case i, classes par probabilite dans le style (compost::suggestions). */
     compost::Suggestions suggestions (int i) const;
@@ -180,6 +181,8 @@ private:
     std::atomic<float>* pRythme = nullptr;
     std::atomic<float>* pTexture = nullptr;
     std::atomic<float>* pEmplacement = nullptr;
+    std::atomic<float>* pCommunes = nullptr;
+    std::atomic<float>* pChiffrage = nullptr;
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
 

@@ -223,8 +223,8 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
             const auto t = m != nullptr ? toniqueSimple (s, *m, classe) : std::nullopt;
             return t ? s.nomNote (*t) : std::string ("?");
         };
-        const std::vector<std::string> majeur { "do", "reb", "re", "mib", "mi", "fa", "solb", "sol", "lab", "la", "sib", "si" };
-        const std::vector<std::string> mineur { "do", "do#", "re", "mib", "mi", "fa", "fa#", "sol", "sol#", "la", "sib", "si" };
+        const std::vector<std::string> majeur { "do", "reb", "re", "mib", "mi", "fa", "fa#", "sol", "lab", "la", "sib", "si" };
+        const std::vector<std::string> mineur { "do", "do#", "re", "re#", "mi", "fa", "fa#", "sol", "sol#", "la", "sib", "si" };
         for (int c = 0; c < 12; ++c)
         {
             verifier (nom ("ionien", c) == majeur[static_cast<size_t> (c)], "tonique ionien " + std::to_string (c) + " : " + nom ("ionien", c));
@@ -234,6 +234,10 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
                   "tonique : modes d'eglise lus dans leur armature modale");
         verifier (nom ("mineur-harmonique", 8) == "sol#" && nom ("fx-mineur-plus", 10) == "sib", "tonique : mineurs hors rotation");
         verifier (nom ("ionien", -2) == "sib" && nom ("ionien", 22) == "sib", "tonique : classe ramenee dans l'octave");
+        // A egalite de quintes (six dieses ou six bemols), les dieses (decision de Fx, 2026-12-02) : fa# majeur, re#
+        // mineur, pas solb majeur ni mib mineur.
+        verifier (nom ("ionien", 6) == "fa#" && nom ("eolien", 3) == "re#" && nom ("mineur-harmonique", 3) == "re#",
+                  "tonique : a egalite de quintes, les dieses (fa# majeur, re# mineur)");
         // A egalite de quintes, le nom sans alteration passe avant : si lydien (6 dieses), pas dob lydien (6 bemols) ;
         // fa locrien (6 bemols), pas mi# locrien (6 dieses).
         verifier (nom ("lydien", 11) == "si" && nom ("locrien", 5) == "fa", "tonique : a egalite, le nom le moins altere");
@@ -265,7 +269,7 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
     }
 
     // Enharmonique proposee par la recette (regles export-armature, tonique-ecriture).
-    for (const auto& [ton, attendu] : std::vector<std::pair<const char*, const char*>> { { "sol#", "lab" }, { "mi##", "solb" }, { "fab", "mi" } })
+    for (const auto& [ton, attendu] : std::vector<std::pair<const char*, const char*>> { { "sol#", "lab" }, { "mi##", "fa#" }, { "fab", "mi" } })
     {
         const auto r = lireRecette (base, std::string (R"({ "recette": 1, "tonique": ")") + ton
                                               + R"(", "mode": "ionien", "style": "rock-pop-folk", "tempo": 100, "graine": 3, "sections": [{ "mesures": 4 }] })");

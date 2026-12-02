@@ -1429,6 +1429,240 @@ void etape5()
     }
 }
 
+/** Retours d'ecoute de Fx sur le 0.1 (2026-12-02), etape A : ordre des gammes, chiffrage moderne, notes communes
+    rejouees, liberer une case en recliquant. */
+void retoursA()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+
+    // Ordre du menu des gammes : chaque mode une fois, les modes d'eglise du plus clair au plus sombre en tete.
+    {
+        std::vector<int> vus (static_cast<size_t> (nbModes), 0);
+        std::vector<std::string> ordre;
+        int intitules = 0, inconnus = 0;
+        for (int e = 0; e < nbEntreesModes; ++e)
+        {
+            if (ordreDesModes[e].intitule != nullptr)
+            {
+                ++intitules;
+                continue;
+            }
+            const int r = rangDuMode (ordreDesModes[e].mode);
+            if (r < 0)
+                ++inconnus;
+            else
+                ++vus[static_cast<size_t> (r)];
+            ordre.push_back (ordreDesModes[e].mode);
+        }
+        const bool uneFois = std::all_of (vus.begin(), vus.end(), [] (int n) { return n == 1; });
+        const std::vector<std::string> eglise { "lydien", "ionien", "mixolydien", "dorien", "eolien", "phrygien", "locrien" };
+        verifier (uneFois && inconnus == 0 && ordreDesModes[0].intitule != nullptr && intitules >= 4,
+                  "gammes : chaque mode de la base une fois dans le menu, sous des intitules");
+        verifier (ordre.size() >= 8 && std::equal (eglise.begin(), eglise.end(), ordre.begin()) && ordre[7] == "fx-mineur-plus",
+                  "gammes : Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien, puis fx-mineur-plus");
+        verifier (PluginProcessor::nomsDesModes().size() == nbModes && std::string (modesDuPlugin[5]) == "eolien",
+                  "gammes : valeurs du parametre inchangees (ordre de la base, eolien = 5)");
+    }
+
+    // Reglages neufs : identifiants nouveaux, defauts, propres a l'instance (pas ranges dans les emplacements).
+    {
+        PluginProcessor p;
+        auto* ch = p.apvts.getParameter ("chiffrage");
+        auto* co = p.apvts.getParameter ("communes");
+        bool horsEmplacement = true;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            horsEmplacement = horsEmplacement && std::string (PluginProcessor::idsEmplacement[k]) != "chiffrage"
+                              && std::string (PluginProcessor::idsEmplacement[k]) != "communes";
+        verifier (ch != nullptr && co != nullptr && ch->getDefaultValue() == 0.0f && co->getDefaultValue() == 0.0f && horsEmplacement,
+                  "reglages : chiffrage (Classique) et communes (Tenues) par defaut, hors emplacements");
+    }
+
+    // Chiffrage moderne : rapporte a la gamme majeure de la tonique ; aller-retour vers le classique.
+    {
+        const int eolien = rangDuMode ("eolien"), ionien = rangDuMode ("ionien");
+        juce::String d;
+        const auto aff = [&] (int g, const char* c) { return chiffrageAffiche (base, g, c, true); };
+        verifier (aff (eolien, "VI") == "bVI" && aff (eolien, "VII") == "bVII" && aff (eolien, "III") == "bIII" && aff (eolien, "i") == "i"
+                      && aff (ionien, "V7") == "V7" && chiffrageAffiche (base, eolien, "VI", false) == "VI",
+                  "chiffrage moderne : VI, VII, III d'eolien = bVI, bVII, bIII ; classique inchange",
+                  juce::String (aff (eolien, "VI")) + " " + aff (eolien, "VII") + " " + aff (ionien, "V7"));
+        bool allerRetour = true;
+        for (int g = 0; g < nbModes && allerRetour; ++g)
+        {
+            Reglages q;
+            q.gamme = g;
+            q.sons = 4;
+            const auto* m = base.mode (modesDuPlugin[g]);
+            const auto* sys = m != nullptr ? base.systeme (m->systeme) : nullptr;
+            for (const auto& c : accordsDuModeDe (base, q))
+            {
+                const auto moderne = chiffrageAffiche (base, g, c, true);
+                const auto retour = classiqueDepuisModerne (base, g, moderne);
+                const auto a = compost::lireAccord (*sys, m->degres, c), b = compost::lireAccord (*sys, m->degres, retour);
+                if (! a || ! b || compost::classesAccord (*sys, *a.valeur) != compost::classesAccord (*sys, *b.valeur))
+                {
+                    allerRetour = false;
+                    d << modesDuPlugin[g] << " " << c << " -> " << moderne << " -> " << retour;
+                    break;
+                }
+            }
+        }
+        verifier (allerRetour, "chiffrage moderne : chaque accord du mode, toutes les gammes, se relit en classique", d);
+
+        PluginProcessor p;
+        juce::String e;
+        p.apvts.getParameter ("chiffrage")->setValueNotifyingHost (1.0f); // moderne
+        const bool ok = p.saisirCase (0, "bVI", e, true);
+        const juce::String lu (p.casesSaisies()[0].data());
+        const bool ok2 = p.saisirCase (1, "iv", e, true) && juce::String (p.casesSaisies()[1].data()) == "iv"; // commun aux deux
+        p.apvts.getParameter ("chiffrage")->setValueNotifyingHost (0.0f); // classique : "VI" reste VI
+        const bool ok3 = p.saisirCase (2, "VI", e, true) && juce::String (p.casesSaisies()[2].data()) == "VI";
+        p.apvts.getParameter ("chiffrage")->setValueNotifyingHost (1.0f);
+        const bool bouton = p.saisirCase (3, "VI", e) && juce::String (p.casesSaisies()[3].data()) == "VI"; // bouton : classique
+        verifier (ok && lu == "VI" && ok2 && ok3 && bouton,
+                  "saisie : tapee en moderne, bVI est range en classique (VI) ; iv et VI tapes en classique, boutons classiques",
+                  lu + " " + e);
+    }
+
+    // Notes communes rejouees : a chaque debut de case, tout ce qui sonne s'arrete et repart, au meme echantillon.
+    {
+        Banc b;
+        b.regler ("communes", 1.0f);
+        b.plugin->chef().attendre (20000);
+        const auto t = b.plugin->chef().derniere();
+        b.secondes (16.0);
+        juce::String d;
+        int communes = 0, rejouees = 0;
+        for (int k = 1; k < 9; ++k)
+        {
+            const auto avant = attendu (t, (k - 1) % 4, false, true), apres = attendu (t, k % 4, false, true);
+            for (const auto& n : avant)
+                if (std::find (apres.begin(), apres.end(), n) != apres.end())
+                {
+                    ++communes;
+                    int off = -1, on = -1, i = 0;
+                    for (const auto& ev : b.evenements)
+                    {
+                        if (ev.canal == n.first && ev.hauteur == n.second && std::llabs (ev.echantillon - frontiere (b, k * 4.0)) <= 1)
+                            (ev.on ? on : off) = i;
+                        ++i;
+                    }
+                    if (off >= 0 && on > off)
+                        ++rejouees;
+                }
+        }
+        verifier (t.cases == 4 && suitLaTable (b, t, 4.0, 9, false, true, d) && communes > 0 && rejouees == communes && incoherences (b) == 0,
+                  "lecture : notes communes rejouees (note-off puis note-on au meme echantillon)",
+                  juce::String (communes) + " commune(s), " + juce::String (rejouees) + " rejouee(s) " + d);
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (b.tenues() == 0, "lecture : notes rejouees, aucune note pendue a l'arret");
+
+        // Le clip suit le reglage : une attaque par note et par case.
+        const auto fichier = b.plugin->ecrireClip (PluginProcessor::roleAccords);
+        juce::MidiFile lu;
+        juce::FileInputStream flux (fichier);
+        int ons = 0, attendus = 0, desordres = 0;
+        std::vector<int> ouvertes;
+        if (flux.openedOk() && lu.readFrom (flux) && lu.getNumTracks() == 1)
+            for (const auto* ev : *lu.getTrack (0))
+            {
+                const int h = ev->message.getNoteNumber();
+                const auto it = std::find (ouvertes.begin(), ouvertes.end(), h);
+                if (ev->message.isNoteOn())
+                {
+                    ++ons;
+                    if (it != ouvertes.end())
+                        ++desordres; // reprise avant l'arret de la meme hauteur
+                    ouvertes.push_back (h);
+                }
+                else if (ev->message.isNoteOff() && it != ouvertes.end())
+                    ouvertes.erase (it);
+            }
+        desordres += static_cast<int> (ouvertes.size());
+        for (int c = 0; c < t.cases; ++c)
+            attendus += static_cast<int> (attendu (t, c, false, true).size());
+        verifier (ons == attendus && desordres == 0, "clip : notes communes rejouees, une attaque par note et par case, arret avant reprise",
+                  juce::String (ons) + " / " + juce::String (attendus) + ", " + juce::String (desordres) + " desordre(s)");
+    }
+
+    // Selecteur : recliquer l'accord fixe (allume) libere la case ; plus de bouton "Liberer".
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        juce::String e;
+        p.saisirCase (1, "iv", e);
+        p.saisirCase (2, "iv", e); // voisine identique : le moteur ne propose plus iv a la case 1, le bouton allume reste actif
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool libere = false, sansBouton = true;
+        if (editeur != nullptr)
+        {
+            editeur->ouvrirSelecteur (1);
+            auto& sel = editeur->selecteurOuvert();
+            juce::TextButton* allume = nullptr;
+            for (auto* enfant : sel.getChildren())
+                if (auto* bouton = dynamic_cast<juce::TextButton*> (enfant))
+                {
+                    if (bouton->getToggleState() && allume == nullptr)
+                        allume = bouton;
+                    sansBouton = sansBouton && bouton->getButtonText() != juce::String::fromUTF8 ("Libérer");
+                }
+            const auto finS = juce::Time::getMillisecondCounter() + 20000;
+            while (! sel.relever() && juce::Time::getMillisecondCounter() < finS)
+                juce::Thread::sleep (10);
+            allume = nullptr;
+            for (auto* enfant : sel.getChildren())
+                if (auto* bouton = dynamic_cast<juce::TextButton*> (enfant); bouton != nullptr && bouton->getToggleState() && bouton->isEnabled())
+                    allume = bouton;
+            if (allume != nullptr && allume->onClick != nullptr)
+                allume->onClick();
+            libere = p.casesSaisies()[1][0] == 0 && ! sel.isVisible();
+        }
+        verifier (libere && sansBouton, "selecteur : recliquer l'accord fixe (meme grise par le moteur) libere la case, sans bouton Liberer");
+        // Accord fixe tape hors des listes (V7/iv en triades) : present, allume, il libere aussi.
+        if (editeur != nullptr)
+        {
+            p.saisirCase (1, "V7/iv", e);
+            editeur->ouvrirSelecteur (1);
+            juce::TextButton* hors = nullptr;
+            for (auto* enfant : editeur->selecteurOuvert().getChildren())
+                if (auto* bouton = dynamic_cast<juce::TextButton*> (enfant); bouton != nullptr && bouton->getToggleState())
+                    hors = bouton;
+            if (hors != nullptr && hors->onClick != nullptr)
+                hors->onClick();
+            verifier (hors != nullptr && p.casesSaisies()[1][0] == 0, "selecteur : un accord fixe tape hors des listes se libere aussi");
+        }
+
+        // Capture pour la revue : chiffrage moderne, notes communes rejouees, selecteur ouvert sur une case fixee.
+        if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty() && editeur != nullptr)
+        {
+            p.apvts.getParameter ("chiffrage")->setValueNotifyingHost (1.0f);
+            p.apvts.getParameter ("communes")->setValueNotifyingHost (1.0f);
+            p.saisirCase (2, "VI", e);
+            p.chef().attendre (20000);
+            editeur->ouvrirSelecteur (2);
+            const auto fin = juce::Time::getMillisecondCounter() + 20000;
+            while (! editeur->selecteurOuvert().relever() && juce::Time::getMillisecondCounter() < fin)
+                juce::Thread::sleep (10);
+            const auto ecrire = [&] (const char* nom)
+            {
+                const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+                juce::File f = juce::File (dossier).getChildFile (nom);
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            };
+            ecrire ("compost-selecteur-moderne.png");
+            editeur->selecteurOuvert().fermer();
+            ecrire ("compost-interface-moderne.png");
+        }
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -1441,6 +1675,7 @@ int main()
     lecture();
     etape4();
     etape5();
+    retoursA();
 
     {
         Banc b;

@@ -36,15 +36,22 @@ private:
     juce::Rectangle<float> boite (int k, int cases) const; // case k de la table, en coordonnees du composant
     int accordsDuCycle (const compost_plugin::Table&) const;
     bool chef() const;
+    const juce::String& affiche (const compost_plugin::Table&, int k); // chiffrage de la case k, ecriture choisie
 
     PluginProcessor& processor;
     int survolee = -1; // indice dans la table
+
+    // Chiffrages affiches, refaits seulement quand la table ou l'ecriture changent (fil de message).
+    char vusChiffrages[compost_plugin::casesMax][compost_plugin::chiffrageMax] {};
+    int vusGamme = -2, vusModerne = -1;
+    juce::String textes[compost_plugin::casesMax];
 };
 
 /** Selecteur d'accords d'une case (picker). Trois rangees : les suggestions du moteur en tete avec leur probabilite
     (calculees hors du fil de message : jusqu'a 0,5 s), les accords du mode a place fixe (ordre des degres), les
-    emprunts (modes paralleles, dominantes secondaires). Un clic fixe la case ; "Liberer" la rend a la graine ; un
-    chiffrage tape a la main s'impose aussi. Echap ou "Fermer" ferme. */
+    emprunts (modes paralleles, dominantes secondaires). Un clic fixe la case ; recliquer l'accord deja fixe (allume)
+    la libere, rendue a la graine ; un chiffrage tape a la main s'impose aussi. Echap ou "Fermer" ferme. Les chiffrages
+    s'affichent dans l'ecriture choisie (classique ou moderne), la saisie accepte les deux. */
 class Selecteur final : public juce::Component, private juce::Timer
 {
 public:
@@ -70,7 +77,8 @@ private:
     struct Choix
     {
         std::unique_ptr<juce::TextButton> bouton;
-        juce::String chiffrage;
+        juce::String chiffrage; // classique : ce qui est range dans la case
+        juce::String affiche;   // dans l'ecriture choisie
         double probabilite = -1.0; // suggestions seulement
     };
 
@@ -84,7 +92,7 @@ private:
         std::optional<compost::Suggestions> suggestions;
     };
     std::shared_ptr<Courrier> courrier = std::make_shared<Courrier>();
-    void choisir (const juce::String& chiffrage);
+    void choisir (const juce::String& chiffrage, bool tape = false); // tape : saisie a la main
     void reconstruire (bool tout);
     Choix& ajouter (std::vector<Choix>&, const juce::String& chiffrage, const juce::String& aide);
     void placer (std::vector<Choix>&, juce::Rectangle<int>& zone, int largeur);
@@ -101,7 +109,9 @@ private:
     juce::String message;
 
     std::vector<Choix> enTete, mode, ailleurs;
-    juce::TextButton liberer, fermerBouton, fixer;
+    juce::String afficher (const juce::String& classique) const; // ecriture choisie (reglage "chiffrage")
+
+    juce::TextButton fermerBouton, fixer;
     juce::TextEditor saisie;
 
     juce::Rectangle<int> titre, zoneEnTete, zoneMode, zoneEmprunts, zoneMessage;
@@ -168,6 +178,9 @@ private:
 
     // Bande du chef (et l'instance : mode, role).
     juce::ComboBox mode, role, tonique, gamme, style;
+    // Gamme : menu par categories (ordreDesModes), l'identifiant d'un article = rang dans modesDuPlugin + 1. Attache a
+    // la main : celle de JUCE suppose les articles dans l'ordre des valeurs du parametre.
+    std::unique_ptr<juce::ParameterAttachment> attacheGamme;
     juce::Slider surprise { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
     juce::TextButton nouvelle;
@@ -177,7 +190,7 @@ private:
     Selecteur selecteur;
 
     // Cadre secondaire.
-    juce::ComboBox accords, sons, rythme, texture, sortie;
+    juce::ComboBox accords, sons, rythme, texture, sortie, chiffrage, communes;
     juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     BoutonClip clipBasse, clipAccords; // un fichier MIDI par role
 

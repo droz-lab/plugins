@@ -11,7 +11,9 @@ Cette fiche decrit Compost en chantier vers la 0.1 (`paliers/PALIER-2.md`, qui f
 processus jouent le leur dans la table du chef, accords tenus, cales sur la mesure de l'hote. Le cycle se tire en clip
 MIDI par role ; 8 emplacements de presets ; cases du cycle imposees ou libres. Interface a la charte Droz : bande des
 reglages, cycle au centre, cadre secondaire, et un selecteur d'accords qui s'ouvre au clic sur une case. Reste l'ecoute
-dans Live (etape 6), puis la version 0.1.0.
+dans Live (etape 6), puis la version 0.1.0. Version 0.0.3 (2026-12-02) : premieres retouches apres l'ecoute du 0.1 par
+Fx (`DECISIONS.md`, "Retours d'ecoute du 0.1") : ordre du menu des gammes, chiffrage classique ou moderne, notes
+communes tenues ou rejouees, case liberee en recliquant, texture expliquee, tonique a egalite de quintes en dieses.
 
 ## Intention
 
@@ -42,8 +44,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   Sortie "les quatre voix" = les deux. Le cycle est ancre au debut du morceau et boucle : partir de la mesure k donne
   ce que donne la lecture depuis zero a la mesure k.
 - Accords tenus : au debut de chaque case, les notes qui partent recoivent leur note-off, les nouvelles leur
-  note-on, au meme echantillon ; une note commune a deux accords voisins continue. Velocites fixes (basse 96, accords
-  80).
+  note-on, au meme echantillon. Une note commune a deux accords voisins continue (notes communes "Tenues", par
+  defaut) ou recoit note-off puis note-on au meme echantillon ("Rejouees"). Velocites fixes (basse 96, accords 80).
 - Nouvelle table (reglage, graine, preset) : jouee a partir de la mesure suivante. Depart, arret, boucle, saut,
   contournement, changement de role, de sortie, de mesure ou de source : note-off de tout, puis l'accord de la case
   en cours attaque au debut du bloc (sauf a l'arret et en contournement).
@@ -56,8 +58,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 |---|---|---|---|---|
 | mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
 | role | Role | Basse, Accords | Accords | Accords : les trois voix du haut. Basse : la voix grave |
-| tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur) ; sans effet sur un pupitre |
-| gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode |
+| tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
+| gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu : modes d'eglise du plus clair au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, sous des intitules (valeurs du reglage inchangees) |
 | style | Style | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Change les enchainements probables (seul Rock/Pop/Folk a des tables mesurees) |
 | surprise | Surprise | 0 a 1 | 0,5 | 0 : la plus probable ; 0,5 : le style tel qu'il est mesure ; 1 : tout a egalite |
 | graine | Graine | 0 a 9999 | 0 | Une autre progression du meme style par valeur ; automatisable et mappable dans Live |
@@ -70,9 +72,11 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | accords | Accords | 2 a 8 | 4 | Longueur du cycle |
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
 | rythme | Rythme | Un, Deux accords par mesure | Un | Deux : le cycle va deux fois plus vite (cycle impair : joue deux fois) |
-| texture | Texture | Independantes, Fusion | Independantes | Fusion : quintes et octaves paralleles permises (pads, power chords) |
+| texture | Texture | Voix independantes, Voix en fusion | Voix independantes | Independantes : les voix evitent quintes et octaves paralleles, conduite classique. Fusion : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords |
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
+| chiffrage | Chiffrage | Classique, Moderne | Classique | Affichage seulement. Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporte a la gamme majeure de la tonique (bVII, IM7, Vsus4). Propre a l'instance |
+| communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Propre a l'instance |
 
 Hors facade : deux zones a tirer vers une piste du DAW, "Glisser la basse" et "Glisser les accords", qui deposent le
 cycle de ce role en fichier MIDI (accords tenus, une case par mesure ou demi-mesure, nomme d'apres le role, la
@@ -90,16 +94,20 @@ au moins), taille gardee dans l'etat.
 - Au centre, le cycle : une case par accord (les 16 cases si le cycle est joue deux fois), son chiffrage, "fixee"
   (carre orange : reglee ici) ou "libre" (tiree par la graine), les quatre voix en points (basse en bas, celles du
   role en clair), le numero de la case dans le cycle ; la case jouee est cerclee d'orange.
-- Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin, et les deux zones a glisser.
+- Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin ; dessous les deux zones a glisser,
+  Chiffrage et Notes communes.
 - Selecteur d'accords (clic sur une case du chef) : il s'ouvre sur place, par-dessus le cycle. En tete, les
   suggestions du moteur pour cette case (8 au plus, les plus probables d'abord), chacune avec une barre et son
   pourcentage ; dessous, les accords du mode a place fixe, dans l'ordre des degres (triades, puis septiemes en quatre
   sons), grises si le moteur ne peut pas les poser la ; puis les emprunts (dominantes secondaires, puis accords
   majeurs et mineurs des modes paralleles : majeur, mineur naturel et harmonique, mixolydien, dorien, phrygien,
-  lydien, mineur melodique ; 16 au plus). Un clic fixe la case et ferme le selecteur ; "Liberer" la rend a la
-  graine ; un chiffrage tape a la main s'impose aussi ("Fixer" ou Entree) ; un refus s'affiche en bas. Echap ou
+  lydien, mineur melodique ; 16 au plus). Un clic fixe la case et ferme le selecteur ; recliquer l'accord fixe
+  (allume, toujours cliquable, ajoute en tete des emprunts s'il a ete tape hors des listes) la rend a la graine ; un
+  chiffrage tape a la main s'impose aussi ("Fixer" ou Entree), lu d'abord dans l'ecriture affichee, l'autre en
+  repli ; "Fixer" avec un champ vide libere ; un refus s'affiche en bas. Les chiffrages s'affichent dans l'ecriture
+  choisie, la case range toujours le classique. Echap ou
   "Fermer" ferme sans rien changer. Les suggestions se calculent hors du fil de l'interface (jusqu'a 0,5 s) ; changer
-  la gamme, les sons, la longueur du cycle, la tonique ou l'emplacement rouvre le selecteur sur la meme case (ou le
+  la gamme, les sons, la longueur du cycle, la tonique, l'emplacement ou le chiffrage rouvre le selecteur sur la meme case (ou le
   ferme si elle sort du cycle).
 - Sur un pupitre, les reglages du chef sont grises (le role, la sortie, le temoin et les clips restent) et le cycle
   ne s'ouvre pas.
@@ -173,15 +181,16 @@ du moteur ; case imposee jouee, cases libres qui suivent la graine, case liberee
 ranges, rappeles, sauves et relus ; etat 2 et etat hostile ; selecteur : accords du mode, emprunts lisibles, hors du
 mode, sans doublon, pour toutes les gammes, imposes ils se composent (ionien, eolien et dorien), suggestions ecrites
 comme les accords du mode ; editeur ouvert, suggestions recues hors du fil de l'interface, editeur detruit en plein
-calcul. Moteur (`compost_moteur`) : suggestions egales a
+calcul ; 0.0.3 : menu des gammes (chaque mode une fois, ordre de Fx), chiffrage moderne (aller-retour pour tous les
+accords du mode de toutes les gammes, saisie tapee), notes communes rejouees (lecture et clip), case liberee en
+recliquant (meme grisee, ou tapee hors des listes). Moteur (`compost_moteur`) : suggestions egales a
 l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
 
-Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, notation
-moderne, bibliotheque de presets par style, nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
+Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
@@ -189,11 +198,11 @@ Set, repli par memoire partagee entre processus.
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.
 - SUPPOSE : pentatonique, triades et cycle impair : refus affiche (voir `paliers/PALIER-2.md`).
-- SUPPOSE : notes communes a deux accords voisins tenues, pas rejouees ; velocites fixes ; basse canal 1, accords
-  canal 2 dans les deux sorties (voir `paliers/PALIER-2.md`).
+- SUPPOSE : velocites fixes ; basse canal 1, accords canal 2 dans les deux sorties (voir `paliers/PALIER-2.md`).
+- SUPPOSE (0.0.3) : Chiffrage et Notes communes sont propres a chaque instance (pas ranges dans les emplacements, pas
+  diffuses par le chef) : chaque piste choisit selon son instrument.
 - SUPPOSE : les suggestions se classent au style tel qu'il est mesure (Surprise 0,5), quel que soit le reglage.
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
-- SUPPOSE (etape 5) : chiffrage classique seulement dans l'interface (un reglage classique / moderne a ete envisage
-  par Fx, pas tranche). Emprunts sans probabilite (le moteur ne classe que les accords de la recette).
+- SUPPOSE (etape 5) : emprunts sans probabilite (le moteur ne classe que les accords de la recette).
 - Nom de travail Compost (`DECISIONS.md`). `code` et `cible` sont figes : si le nom change, seul le nom affiche changera.
