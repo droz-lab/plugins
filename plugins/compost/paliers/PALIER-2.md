@@ -129,7 +129,7 @@ depot porte a 8 par la PR `commun:` 56).
 
 Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion.
 
-1. Base embarquee : `chargerBase` depuis des fichiers en memoire (meme verification, meme ordre que sur disque),
+1. Fait le 2026-12-02 (voir `../NOTES.md`). Base embarquee : `chargerBase` depuis des fichiers en memoire (meme verification, meme ordre que sur disque),
    fichiers de `savoir/` mis dans le plugin par `juce_add_binary_data`. Le plugin lie le moteur. Tonique : choix de
    l'ecriture (la# ou sib) qui garde l'armature la plus simple, dans le moteur avec son test.
 2. Chef : reglages vers recette, composition en tache de fond, table fixe publiee. Tests : meme reglages = meme table
@@ -183,3 +183,6 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 - SUPPOSE : role par defaut Accords (le chef joue les accords, un pupitre la basse).
 - SUPPOSE : changement de table a la mesure suivante (pas a la fin du cycle).
 - Les reglages du chef sur un pupitre sont ignores ; a griser dans l'interface.
+- SUPPOSE (etape 1, 2026-12-02) : tonique a egalite de quintes (six dieses ou six bemols : fa# ou solb majeur, re# ou
+  mib mineur), l'ecriture en bemols (solb majeur, mib mineur). Regle `tonique-ecriture`, a valider par Fx. Le reste
+  suit l'armature la plus simple (sib majeur plutot que la# majeur), deja demande.

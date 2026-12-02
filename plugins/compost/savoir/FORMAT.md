@@ -24,6 +24,9 @@ Tout est du JSON en UTF-8. Un champ inconnu est une erreur : une faute de frappe
   meme base donne le meme resultat partout. Les systemes sont lus d'abord, puis les modes (qui nomment leur systeme),
   les regles, les tables, les fonctions, les profils (qui nomment leurs tables et leur fonction), et enfin les
   profils d'ecriture.
+- Le plugin embarque ces fichiers dans son binaire et les lit en memoire (`chargerBase` sur une liste de fichiers
+  nommes comme ici, `modes/fx.json`) : meme manifeste, meme ordre, memes verifications que sur disque. Les noms
+  sont sensibles a la casse (Windows et macOS les confondent sur disque, pas la memoire) : les ecrire tels quels.
 - Des que le manifeste declare `ecritures`, chaque profil nomme par une regle stylistique doit en etre un.
 - Un systeme, une famille de modes, une table, une fonction, un profil et un profil d'ecriture portent les memes champs qu'une regle (`id`, `titre`, `niveau`,
   `source`, `signe`, `test`) : leur notice. Elle est rangee avec les regles, sous leur identifiant.

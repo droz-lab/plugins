@@ -465,3 +465,32 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
 - Palier 1 clos le 2026-12-01. Suite : palier 2 (premier plugin 0.1), cadre dans `paliers/PALIER-2.md` avec Fx le
   2026-12-01 : accords tenus, roles Accords (3 voix) et Basse (1 voix), graine automatisable et bouton "Nouvelle".
 
+- Palier 2, etape 1 (2026-12-02) : base embarquee dans le plugin, plugin lie au moteur, ecriture de la tonique. Le
+  plugin ne change pas encore de reglages (FICHE.md inchangee, version 0.0.2). Moteur inchange en version (0.6.0).
+  - `chargerBase (std::vector<FichierBase>)` : meme chargeur que sur disque. Une seule fonction de lecture par nom
+    relatif ; le disque et la memoire ne different que par elle, donc memes verifications, meme ordre (celui du
+    manifeste), memes messages. Propre a la memoire : deux fichiers de meme nom (`./` ne compte pas) sont refuses.
+  - Plugin : `plugin.cmake` lie `compost::moteur` (compile en code independant de la position, il entre dans le
+    VST3) et embarque tous les `savoir/**/*.json` par `juce_add_binary_data` (espace `CompostSavoir`, 17 fichiers,
+    environ 640 ko). juce_add_binary_data ne garde que le nom court du fichier : la configuration refuse deux noms
+    courts identiques et ecrit la table des noms relatifs (`CompostSavoirNoms.h`). `src/Savoir.cpp` :
+    `baseEmbarquee()`, lue une fois par processus au premier appel (statique local), partagee par chef et pupitres,
+    jamais depuis le fil audio. Le processeur la lit a sa construction (`baseValide`, environ 50 ms pour la premiere
+    instance du processus, rien pour les suivantes) : sans cet appel, l'editeur de liens laisserait la base et le
+    moteur hors du VST3. Le chef s'en servira a l'etape 2.
+  - L'essai 0.0.x (`src/Motifs.h`) passe de l'espace `compost` a `compost_essai` : son `Pas` heurtait celui du
+    moteur. Code temporaire, remplace aux etapes 2 et 3.
+  - Relecture par un second agent avant fusion (2026-12-02) : rien de bloquant. Corrige : base reellement dans le
+    VST3 (appel du processeur) ; enharmonique proposee par la recette testee (sol# : lab ; mi## : solb ; fab : mi) ;
+    egalite "nom le moins altere" testee (si lydien, fa locrien) ; un dossier nomme par le manifeste est introuvable
+    sur disque comme en memoire ; casse des noms notee dans FORMAT.md ; test sans portee retire.
+  - Ecriture de la tonique : `toniqueSimple (systeme, mode, classe)` (recette.h), regle `tonique-ecriture`
+    (niveau I, signee claude, test `tonique`) : l'armature la plus simple dans le mode, puis le nom le moins altere,
+    puis les bemols a egalite (SUPPOSE, PALIER-2.md). La proposition d'enharmonique de la recette (sol# ionien :
+    lab) passe par elle.
+  - Tests : moteur (disque et memoire donnent la meme base et les memes erreurs dans le meme ordre, pour la base
+    d'exemple, la base fautive et la vraie ; ordre des fichiers donnes sans effet ; fichier absent, base vide,
+    double, JSON casse ; tonique pour les douze classes en ionien et eolien, modes d'eglise, mineurs hors rotation,
+    et propriete : armature minimale pour chaque mode de la base et chaque classe). Plugin (`compost_routage`) :
+    base embarquee valide, chaque JSON de savoir/ embarque a l'octet, meme base que sur disque, et les cinq recettes
+    du depot composees avec la base embarquee redonnent leurs `.mid` et `.musicxml` de reference a l'octet.

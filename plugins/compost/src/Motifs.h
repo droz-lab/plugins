@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace compost
+namespace compost_essai
 {
 inline constexpr int nbRoles = 4;        // 0 basse, 1 accords, 2 arpege, 3 melodie
 inline constexpr int pasParMesure = 16;  // un pas = une double croche, mesure a 4/4
@@ -80,4 +80,4 @@ inline Pas motif (int role, std::int64_t pas, int tonique) noexcept
     return out;
 }
 
-} // namespace compost
+} // namespace compost_essai

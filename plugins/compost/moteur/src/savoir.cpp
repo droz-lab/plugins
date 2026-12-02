@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <set>
 #include <sstream>
@@ -165,8 +166,16 @@ struct Lecteur
     }
 };
 
-bool lire (const std::filesystem::path& chemin, std::string& contenu)
+// Lit un fichier de la base par son nom relatif ("modes/fx.json") : sur disque ou en memoire, le reste du
+// chargement est le meme.
+using LireFichier = std::function<bool (const std::string& nom, std::string& contenu)>;
+
+bool lireDisque (const std::filesystem::path& chemin, std::string& contenu)
 {
+    // Un dossier s'ouvre sous Linux et se lit vide : introuvable, comme en memoire.
+    std::error_code e;
+    if (! std::filesystem::is_regular_file (chemin, e))
+        return false;
     std::ifstream flux (chemin, std::ios::binary);
     if (! flux)
         return false;
@@ -177,10 +186,10 @@ bool lire (const std::filesystem::path& chemin, std::string& contenu)
 }
 
 // Lit et analyse un fichier JSON dont la racine doit etre un objet.
-bool ouvrir (const std::filesystem::path& chemin, const Lecteur& l, choc::value::Value& racine)
+bool ouvrir (const LireFichier& lire, const std::string& nom, const Lecteur& l, choc::value::Value& racine)
 {
     std::string contenu;
-    if (! lire (chemin, contenu))
+    if (! lire (nom, contenu))
     {
         l.erreurs.push_back (l.fichier + " : fichier introuvable ou illisible");
         return false;
@@ -1441,7 +1450,7 @@ void lireUneRegle (const Vue& v, const std::string& ou, const Lecteur& l, Base& 
 
 // Une section du manifeste : une liste de fichiers, lus dans l'ordre ecrit. Chaque fichier porte
 // son format et une liste d'objets sous "cle".
-void lireSection (const std::filesystem::path& dossier, const Vue& racine, const Lecteur& manifeste, Base& base,
+void lireSection (const LireFichier& lire, const Vue& racine, const Lecteur& manifeste, Base& base,
                   const char* section, const char* cle, bool obligatoire, LireUn lireUn)
 {
     if (! racine.hasObjectMember (section))
@@ -1474,7 +1483,7 @@ void lireSection (const std::filesystem::path& dossier, const Vue& racine, const
             manifeste.erreur (section, "\"" + nom + "\" : chemin relatif a la base, sans \"..\"");
             continue;
         }
-        if (! ouvrir (dossier / relatif, l, contenu))
+        if (! ouvrir (lire, nom, l, contenu))
             continue;
         l.champsConnus (contenu, "", { "format", cle });
         if (! l.format (contenu))
@@ -1489,25 +1498,25 @@ void lireSection (const std::filesystem::path& dossier, const Vue& racine, const
     }
 }
 
-void charger (const std::filesystem::path& dossier, Base& base)
+void charger (const LireFichier& lire, Base& base)
 {
     Lecteur manifeste { base.erreurs, "base.json" };
     choc::value::Value racine;
 
-    if (! ouvrir (dossier / "base.json", manifeste, racine))
+    if (! ouvrir (lire, "base.json", manifeste, racine))
         return;
     manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures" });
     if (! manifeste.format (racine))
         return;
 
     // L'ordre compte : un mode nomme son systeme, qui doit deja etre lu.
-    lireSection (dossier, racine, manifeste, base, "systemes", "systemes", false, lireSysteme);
-    lireSection (dossier, racine, manifeste, base, "modes", "familles", false, lireFamille);
-    lireSection (dossier, racine, manifeste, base, "regles", "regles", true, lireUneRegle);
-    lireSection (dossier, racine, manifeste, base, "tables", "tables", false, lireTable); // une table nomme son systeme
-    lireSection (dossier, racine, manifeste, base, "fonctions", "fonctions", false, lireFonction);
-    lireSection (dossier, racine, manifeste, base, "profils", "profils", false, lireProfil); // nomme tables et fonction
-    lireSection (dossier, racine, manifeste, base, "ecritures", "ecritures", false, lireEcriture);
+    lireSection (lire, racine, manifeste, base, "systemes", "systemes", false, lireSysteme);
+    lireSection (lire, racine, manifeste, base, "modes", "familles", false, lireFamille);
+    lireSection (lire, racine, manifeste, base, "regles", "regles", true, lireUneRegle);
+    lireSection (lire, racine, manifeste, base, "tables", "tables", false, lireTable); // une table nomme son systeme
+    lireSection (lire, racine, manifeste, base, "fonctions", "fonctions", false, lireFonction);
+    lireSection (lire, racine, manifeste, base, "profils", "profils", false, lireProfil); // nomme tables et fonction
+    lireSection (lire, racine, manifeste, base, "ecritures", "ecritures", false, lireEcriture);
 
     // Une regle stylistique n'est active que dans ses profils d'ecriture : des que le manifeste en declare,
     // ceux qu'elle nomme doivent exister.
@@ -1535,14 +1544,15 @@ void charger (const std::filesystem::path& dossier, Base& base)
                 base.erreurs.push_back ("mode \"" + m.id + "\" : le nom \"" + n + "\" existe deja parmi les modes");
     }
 }
-}
 
-Base chargerBase (const std::filesystem::path& dossier)
+Base chargerAvec (const LireFichier& lire, std::vector<std::string> erreurs)
 {
     Base base;
+    base.erreurs = std::move (erreurs);
     try
     {
-        charger (dossier, base);
+        if (base.erreurs.empty())
+            charger (lire, base);
     }
     catch (const std::exception& e)
     {
@@ -1559,5 +1569,53 @@ Base chargerBase (const std::filesystem::path& dossier)
         base.ecritures.clear();
     }
     return base;
+}
+
+// Nom d'un fichier de la base tel qu'on le compare en memoire : "modes/./fx.json" et "modes/fx.json" sont le meme.
+std::string nomNormal (const std::string& nom)
+{
+    return std::filesystem::path (nom).lexically_normal().generic_string();
+}
+}
+
+Base chargerBase (const std::filesystem::path& dossier)
+{
+    try
+    {
+        return chargerAvec ([&dossier] (const std::string& nom, std::string& contenu)
+                            { return lireDisque (dossier / std::filesystem::path (nom), contenu); }, {});
+    }
+    catch (const std::exception& e)
+    {
+        Base base;
+        base.erreurs.push_back (std::string ("base illisible : ") + e.what());
+        return base;
+    }
+}
+
+Base chargerBase (const std::vector<FichierBase>& fichiers)
+{
+    try
+    {
+        std::map<std::string, std::string_view> parNom;
+        std::vector<std::string> erreurs;
+        for (const auto& f : fichiers)
+            if (! parNom.emplace (nomNormal (f.nom), f.contenu).second)
+                erreurs.push_back (f.nom + " : fichier en double dans la base en memoire");
+        return chargerAvec ([&parNom] (const std::string& nom, std::string& contenu)
+                            {
+                                const auto i = parNom.find (nomNormal (nom));
+                                if (i == parNom.end())
+                                    return false;
+                                contenu.assign (i->second.data(), i->second.size());
+                                return true;
+                            }, std::move (erreurs));
+    }
+    catch (const std::exception& e)
+    {
+        Base base;
+        base.erreurs.push_back (std::string ("base illisible : ") + e.what());
+        return base;
+    }
 }
 }

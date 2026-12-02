@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Base de connaissances de Compost : systemes de hauteurs, modes, regles et tables de comptage,
@@ -155,6 +156,18 @@ std::vector<std::string> etiquettesDe (const Fonction&, const std::vector<Degre>
 // Lit <dossier>/base.json puis les fichiers qu'il liste, dans l'ordre ecrit.
 // Ne lance jamais d'exception. Avec la moindre erreur, la base rendue est vide.
 Base chargerBase (const std::filesystem::path& dossier);
+
+// Un fichier de la base deja en memoire (embarque dans le plugin) : son nom relatif a la base, comme sur disque
+// ("base.json", "modes/fx.json"), et son contenu, qui doit vivre aussi longtemps que l'appel.
+struct FichierBase
+{
+    std::string nom;
+    std::string_view contenu;
+};
+
+// Meme lecture que depuis un dossier : meme manifeste, meme ordre, memes verifications, memes messages. Un fichier
+// que le manifeste nomme et qui manque ici est "introuvable" ; deux fichiers de meme nom sont une erreur.
+Base chargerBase (const std::vector<FichierBase>& fichiers);
 
 const char* lettre (Niveau niveau); // "P", "C" ou "I"
 }

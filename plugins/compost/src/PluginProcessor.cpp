@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "Savoir.h"
 #include "PluginEditor.h"
 
 #include <cmath>
@@ -35,7 +36,8 @@ juce::StringArray PluginProcessor::nomsDesNotes()
 
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "ETAT", createLayout())
+      apvts (*this, nullptr, "ETAT", createLayout()),
+      baseValide (compost_plugin::baseEmbarquee().valide())
 {
     pMode = apvts.getRawParameterValue ("mode");
     pRole = apvts.getRawParameterValue ("role");
@@ -145,7 +147,7 @@ void PluginProcessor::voixOff (int canal, int hauteur) noexcept
             v.tenue = false;
 }
 
-PluginProcessor::Active* PluginProcessor::jouer (int canal, const compost::Note& note, double debutPpq, int echantillon) noexcept
+PluginProcessor::Active* PluginProcessor::jouer (int canal, const compost_essai::Note& note, double debutPpq, int echantillon) noexcept
 {
     const int hauteur = juce::jlimit (0, 127, note.hauteur);
     for (auto& a : actives)
@@ -257,7 +259,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     const int numSamples = buffer.getNumSamples();
     const bool chef = choix (pMode, 1) == 0;
-    const int role = choix (pRole, compost::nbRoles - 1);
+    const int role = choix (pRole, compost_essai::nbRoles - 1);
     const bool tousLesRoles = choix (pSortie, 1) == 1;
 
     // Etat partage : le chef publie sa tonique, le pupitre la lit s'il voit un chef.
@@ -334,11 +336,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 break;
             const int debut = juce::jmax (0, e);
 
-            for (int r = 0; r < compost::nbRoles; ++r)
+            for (int r = 0; r < compost_essai::nbRoles; ++r)
             {
                 if (! tousLesRoles && r != role)
                     continue;
-                const auto pas = compost::motif (r, prochainPas, tonique);
+                const auto pas = compost_essai::motif (r, prochainPas, tonique);
                 for (int i = 0; i < pas.n; ++i)
                 {
                     // Note plus courte que le reste du bloc : son note-off part dans le meme bloc.
@@ -373,11 +375,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 //==============================================================================
 juce::File PluginProcessor::ecrireClip() const
 {
-    const int role = choix (pRole, compost::nbRoles - 1);
+    const int role = choix (pRole, compost_essai::nbRoles - 1);
     const int tonique = vuTonique.load();
     constexpr int ticksParNoire = 960;
     constexpr int ticksParPas = ticksParNoire / 4;
-    const int nbPas = compost::pasParMesure * compost::mesuresDuCycle;
+    const int nbPas = compost_essai::pasParMesure * compost_essai::mesuresDuCycle;
 
     // Nom en ASCII (docs/PIEGES.md, Distribution). Il sert au fichier et au clip : sans nom de piste dans le
     // fichier, Live appelle le clip "Track 0".
@@ -389,7 +391,7 @@ juce::File PluginProcessor::ecrireClip() const
     sequence.addEvent (juce::MidiMessage::textMetaEvent (3, nom), 0.0); // 3 = nom de piste
     for (int pas = 0; pas < nbPas; ++pas)
     {
-        const auto m = compost::motif (role, pas, tonique);
+        const auto m = compost_essai::motif (role, pas, tonique);
         for (int i = 0; i < m.n; ++i)
         {
             const int hauteur = juce::jlimit (0, 127, m.notes[i].hauteur);

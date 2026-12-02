@@ -1,8 +1,15 @@
 // Tests du plugin entier, lances par ctest (compost_routage) : ce que l'essai dans Live suppose deja acquis.
 #include "PluginProcessor.h"
+#include "Savoir.h"
 
+#include "compost/recette.h"
+
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <vector>
 
 namespace
@@ -113,12 +120,80 @@ struct Banc
     std::vector<Evenement> evenements;
     float crete = 0.0f;
 };
+std::string lireFichier (const std::filesystem::path& p)
+{
+    std::ifstream f (p, std::ios::binary);
+    std::ostringstream t;
+    t << f.rdbuf();
+    return t.str();
+}
+
+/** Base embarquee (palier 2, etape 1) : la meme que sur disque, et les memes compositions que la ligne de commande. */
+void baseEmbarquee()
+{
+    const auto debut = std::chrono::steady_clock::now();
+    const auto& base = compost_plugin::baseEmbarquee();
+    const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - debut).count();
+    juce::String erreurs;
+    for (const auto& e : base.erreurs)
+        erreurs << e << " ; ";
+    verifier (base.valide() && ! base.regles.empty(), "base embarquee : valide", erreurs + juce::String (juce::roundToInt (ms)) + " ms");
+    verifier (&base == &compost_plugin::baseEmbarquee(), "base embarquee : lue une fois par processus");
+
+    // Chaque fichier JSON de savoir/ est embarque, octet pour octet.
+    const std::filesystem::path disque (COMPOST_SAVOIR_DISQUE);
+    const auto fichiers = compost_plugin::fichiersEmbarques();
+    int surDisque = 0;
+    bool memes = true;
+    for (const auto& e : std::filesystem::recursive_directory_iterator (disque))
+        if (e.is_regular_file() && e.path().extension() == ".json")
+        {
+            ++surDisque;
+            const auto nom = std::filesystem::relative (e.path(), disque).generic_string();
+            bool trouve = false;
+            for (const auto& f : fichiers)
+                if (f.nom == nom)
+                    trouve = std::string (f.contenu) == lireFichier (e.path());
+            memes = memes && trouve;
+        }
+    verifier (memes && surDisque == static_cast<int> (fichiers.size()), "base embarquee : tous les fichiers de savoir/, a l'octet",
+              juce::String (static_cast<int> (fichiers.size())) + " fichiers");
+
+    const auto sienne = compost::chargerBase (disque);
+    bool pareil = sienne.valide() && sienne.regles.size() == base.regles.size() && sienne.modes.size() == base.modes.size()
+                  && sienne.tables.size() == base.tables.size() && sienne.profils.size() == base.profils.size();
+    for (size_t i = 0; pareil && i < base.regles.size(); ++i)
+        pareil = sienne.regles[i].id == base.regles[i].id;
+    verifier (pareil, "base embarquee : meme base que sur disque");
+
+    // Memes recettes, memes fichiers que la ligne de commande (recettes/reference, a l'octet).
+    const std::filesystem::path recettes (COMPOST_RECETTES);
+    int comparees = 0;
+    bool identiques = true;
+    juce::String ecart;
+    for (const char* nom : { "classique-savante", "rock-pop-folk", "jazz-funk-hiphop", "electro", "perso" })
+    {
+        const auto lu = compost::lireRecette (base, lireFichier (recettes / (std::string (nom) + ".json")));
+        const auto c = lu ? compost::composer (base, *lu.valeur) : compost::Composition {};
+        const auto midi = compost::exporterMidi (base, c);
+        const bool ok = ! midi.empty() && std::string (midi.begin(), midi.end()) == lireFichier (recettes / "reference" / (std::string (nom) + ".mid"))
+                        && compost::exporterMusicXml (base, c) == lireFichier (recettes / "reference" / (std::string (nom) + ".musicxml"));
+        if (! ok && ecart.isEmpty())
+            ecart = nom;
+        identiques = identiques && ok;
+        ++comparees;
+    }
+    verifier (identiques && comparees == 5, "base embarquee : les cinq recettes du depot redonnent leurs fichiers de reference", ecart);
+}
 } // namespace
 
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
     std::printf ("Compost : tests de routage\n");
+
+    baseEmbarquee();
+    verifier (PluginProcessor().baseValide, "processeur : base embarquee lue a la construction");
 
     {
         Banc b;
