@@ -16,11 +16,18 @@
     "regles/voix.json",
     "regles/export.json",
     "regles/mcp.json",
-    "regles/motifs.json"
+    "regles/motifs.json",
+    "regles/styles.json"
   ],
   "tables": [
     "tables/rock-corpus.json",
-    "tables/billboard.json"
+    "tables/billboard.json",
+    "tables/choco-jazz.json",
+    "tables/choco-blues.json",
+    "tables/choco-latin.json",
+    "tables/choco-folk.json",
+    "tables/choco-soul-funk.json",
+    "tables/choco-classique.json"
   ],
   "fonctions": [
     "fonctions/quinn.json"

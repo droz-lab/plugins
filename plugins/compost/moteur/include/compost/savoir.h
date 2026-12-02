@@ -104,6 +104,9 @@ struct Profil
     std::string systeme;
     std::vector<std::string> tables; // identifiants ; leurs comptes s'additionnent
     std::string fonction;            // identifiant, ou vide
+    // Non vide : le profil est un style pesable et note (regle style-ponderation) ; le nom court affiche ("Jazz").
+    // Un style repose sur au moins une table.
+    std::string style;
 };
 
 // Tessiture d'une voix, en hauteurs absolues (lireHauteur), bornes comprises.

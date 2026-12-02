@@ -1,4 +1,4 @@
-Compost, moteur 0.10.0, format de base 1
+Compost, moteur 0.11.0, format de base 1
 Recette : Boucle pop en sol ; sol ionien, style rock-pop-folk, tempo 112, mesure 4/4, graine 20261201
 
 Section Couplet : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
@@ -7,6 +7,7 @@ Section Couplet : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
   I            0.60 bits  entropie  1.28  candidats  6  contexte  2
   V            1.71 bits  entropie  1.65  candidats  6  contexte  2
   total 4.30 bits
+  styles : Pop rock 0.70 ; Jazz 0.88 ; Blues 2.11 ; Latin et bresil 0.41 ; Folk et country 1.97 ; Soul et funk 0.36 ; Classique 0.59
 
 Section Refrain : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.70
   I            0.53 bits  entropie  1.44  candidats  6  contexte  2
@@ -14,6 +15,7 @@ Section Refrain : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.70
   ii           4.98 bits  entropie  1.60  candidats  6  contexte  2
   V            0.73 bits  entropie  1.71  candidats  6  contexte  2
   total 8.18 bits
+  styles : Pop rock 0.76 ; Jazz 1.10 ; Blues 0.27 ; Latin et bresil 2.54 ; Folk et country 0.69 ; Soul et funk 1.19 ; Classique 0.45
 
 Voix : 4, ecriture ecriture-libre, texture independantes
   remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche

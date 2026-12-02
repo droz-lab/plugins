@@ -522,6 +522,16 @@ std::string rapport (const Base& base, const Composition& c)
     t += "Compost, moteur " + std::string (versionMoteur) + ", format de base " + std::to_string (formatBase) + "\n";
     t += "Recette : " + r.titre + " ; " + r.tonique + " " + r.mode + ", style " + r.style + ", tempo "
          + std::to_string (r.tempo) + ", mesure " + std::to_string (r.temps) + "/4, graine " + std::to_string (r.graine) + "\n";
+    if (! r.styles.empty())
+    {
+        t += "Styles peses :";
+        for (const auto& [id, poids] : r.styles)
+        {
+            std::snprintf (tampon, sizeof tampon, " %s %.2f", id.c_str(), poids);
+            t += tampon;
+        }
+        t += "\n";
+    }
     if (! c)
     {
         t += "ERREUR : " + c.erreur + "\n";
@@ -557,6 +567,25 @@ std::string rapport (const Base& base, const Composition& c)
         }
         std::snprintf (tampon, sizeof tampon, "  total %.2f bits\n", p.information);
         t += tampon;
+        // Scores de style du cycle (regle style-score) : 1 = aussi courant qu'en moyenne des styles.
+        std::vector<Accord> cycle;
+        for (const auto& pas : p.pas)
+            cycle.push_back (pas.accord);
+        auto libre = demandeDe (r, i);
+        libre.cases.assign (cycle.size(), "?"); // le cycle entier est note, cases imposees comprises
+        const auto sc = scoresStyle (base, libre, { cycle });
+        if (! sc)
+            t += "  styles : " + sc.erreur + "\n";
+        else if (! sc.scores.empty())
+        {
+            t += "  styles :";
+            for (size_t k = 0; k < sc.noms.size(); ++k)
+            {
+                std::snprintf (tampon, sizeof tampon, "%s %s %.2f", k == 0 ? "" : " ;", sc.noms[k].c_str(), sc.scores[0][k]);
+                t += tampon;
+            }
+            t += "\n";
+        }
         for (const auto& rq : p.remarques)
             t += "  remarque : " + rq + "\n";
     }

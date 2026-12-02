@@ -89,6 +89,7 @@ add_executable(compost_moteur_tests
   tests/recette_tests.cpp
   tests/suggestions_tests.cpp
   tests/catalogue_tests.cpp
+  tests/styles_tests.cpp
   tests/motifs_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)

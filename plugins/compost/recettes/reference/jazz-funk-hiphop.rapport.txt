@@ -1,4 +1,4 @@
-Compost, moteur 0.10.0, format de base 1
+Compost, moteur 0.11.0, format de base 1
 Recette : Boucle dorienne en re ; re dorien, style jazz-funk-hiphop, tempo 90, mesure 4/4, graine 7
 
 Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -7,6 +7,7 @@ Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
   VII7         3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite
   ii7          3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite
   total 14.80 bits
+  styles : Pop rock 0.01 ; Jazz 3.34 ; Blues 0.06 ; Latin et bresil 0.11 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 3.47
   remarque : le profil "jazz-funk-hiphop" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-libre, texture independantes

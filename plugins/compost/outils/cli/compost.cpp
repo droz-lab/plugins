@@ -9,15 +9,18 @@
 // voisins, code 1.
 //        compost regles [<debut>] [--savoir <dossier>]
 // Les identifiants de la base, un par ligne, dans l'ordre du manifeste ; avec <debut>, ceux qui commencent ainsi.
-//        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--savoir <dossier>]
+//        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--savoir <dossier>]
 // Le catalogue d'une section de la recette (regle catalogue-k-meilleures) : les K progressions les plus probables
 // (500 par defaut), du rang 1 au rang K, avec leur part du style et leur contenu d'information, le nombre de
 // progressions permises et la masse couverte ; puis un tirage dans la queue avec la graine de la recette (regle
-// catalogue-queue). La section 0 par defaut. N'ecrit aucun fichier.
+// catalogue-queue). La section 0 par defaut. N'ecrit aucun fichier. Chaque ligne finit par les deux styles ou la
+// progression est la plus courante, avec leur score (regle style-score). --filtre <profil> : seulement les lignes dont
+// le score dans ce style atteint 1 (regle style-filtre), le rang reste celui de la liste entiere.
 // Le serveur MCP (outils/mcp/) appelle ces quatre commandes.
 #include "compost/recette.h"
 #include "compost/version.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -119,7 +122,7 @@ std::string suite (const std::vector<std::string>& cases)
     return t;
 }
 
-int afficherCatalogue (const compost::Base& base, const compost::Recette& rec, size_t section, int k)
+int afficherCatalogue (const compost::Base& base, const compost::Recette& rec, size_t section, int k, const std::string& filtre)
 {
     const auto d = compost::demandeDe (rec, section);
     const auto cat = compost::catalogue (base, d, k);
@@ -136,12 +139,43 @@ int afficherCatalogue (const compost::Base& base, const compost::Recette& rec, s
               << "progressions permises : "
               << (cat.permises < 9.0e15 ? nombre ("%.0f", cat.permises) : "environ " + nombre ("%.3e", cat.permises)) << " ; listees : " << cat.progressions.size()
               << (cat.complet() ? " (toutes)" : "") << " ; masse couverte : " << nombre ("%.2f", 100.0 * cat.masse) << " %\n"
-              << "rang       part    bits  progression\n";
-    for (size_t i = 0; i < cat.progressions.size(); ++i)
+              << "rang       part    bits  progression  (styles ou elle est la plus courante, score)\n";
+    std::vector<std::vector<compost::Accord>> accords;
+    for (const auto& e : cat.progressions)
+        accords.push_back (e.accords);
+    const auto sc = compost::scoresStyle (base, d, accords);
+    if (! sc)
     {
-        const auto& e = cat.progressions[i];
+        std::cerr << ou << " : " << sc.erreur << "\n";
+        return 1;
+    }
+    int style = -1;
+    if (! filtre.empty())
+    {
+        for (size_t s = 0; s < sc.profils.size(); ++s)
+            if (sc.profils[s] == filtre)
+                style = static_cast<int> (s);
+        if (style < 0)
+        {
+            std::cerr << "--filtre " << filtre << " : pas un style de la base (profils qui ont un champ \"style\")\n";
+            return 1;
+        }
+        std::cout << "filtre : " << sc.noms[static_cast<size_t> (style)] << ", score d'au moins "
+                  << nombre ("%.2f", compost::seuilFiltreStyle) << "\n";
+    }
+    for (int i : compost::filtrerStyle (sc, style))
+    {
+        const auto& e = cat.progressions[static_cast<size_t> (i)];
+        std::string styles;
+        std::vector<size_t> ordre (sc.noms.size());
+        for (size_t s = 0; s < ordre.size(); ++s)
+            ordre[s] = s;
+        const auto& v = sc.scores[static_cast<size_t> (i)];
+        std::stable_sort (ordre.begin(), ordre.end(), [&] (size_t a, size_t b) { return v[a] > v[b]; });
+        for (size_t s = 0; s < std::min<size_t> (2, ordre.size()); ++s)
+            styles += (s == 0 ? "" : ", ") + sc.noms[ordre[s]] + " " + nombre ("%.2f", v[ordre[s]]);
         std::cout << nombre ("%4.0f", static_cast<double> (i + 1)) << "  " << nombre ("%8.4f", 100.0 * e.part) << " %  "
-                  << nombre ("%6.2f", e.information) << "  " << suite (e.cases) << "\n";
+                  << nombre ("%6.2f", e.information) << "  " << suite (e.cases) << "  (" << styles << ")\n";
     }
     const auto q = compost::tirerQueue (base, d, cat);
     std::cout << "queue (graine " << rec.graine << ", " << compost::essaisQueue << " essais au plus) : ";
@@ -174,6 +208,7 @@ int main (int argc, char** argv)
     // La commande est le premier argument qui n'est ni une option ni sa valeur : `compost --savoir X regle id` marche.
     std::string commande;           // "", "regle", "regles" ou "catalogue"
     int k = compost::catalogueDefaut, section = 0;
+    std::string filtre;
     bool optionsCatalogue = false, sortieDonnee = false; // --k et --section : catalogue seulement ; --sortie : jamais avec lui
     std::vector<std::string> mots;  // arguments de la commande
     for (int i = 1; i < argc; ++i)
@@ -196,6 +231,11 @@ int main (int argc, char** argv)
                 return 2;
             }
             (a == "--k" ? k : section) = v;
+            optionsCatalogue = true;
+        }
+        else if (a == "--filtre" && valeur)
+        {
+            filtre = argv[++i];
             optionsCatalogue = true;
         }
         else if (a == "--version" && commande.empty())
@@ -230,14 +270,14 @@ int main (int argc, char** argv)
     }
     if ((optionsCatalogue && commande != "catalogue") || (sortieDonnee && commande == "catalogue"))
     {
-        std::cerr << (optionsCatalogue && commande != "catalogue" ? "--k et --section ne servent qu'a compost catalogue"
+        std::cerr << (optionsCatalogue && commande != "catalogue" ? "--k, --section et --filtre ne servent qu'a compost catalogue"
                                                                     : "--sortie : compost catalogue n'ecrit aucun fichier")
                   << "\n";
         return 2;
     }
     if (commande == "catalogue" && mots.empty())
     {
-        std::cerr << "usage : compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--savoir <dossier>]\n";
+        std::cerr << "usage : compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--savoir <dossier>]\n";
         return 2;
     }
     if (commande == "catalogue")
@@ -247,7 +287,7 @@ int main (int argc, char** argv)
         std::cerr << "usage : compost <recette.json> [--sortie <dossier>] [--savoir <dossier>]\n"
                      "        compost regle <identifiant> [--savoir <dossier>]\n"
                      "        compost regles [<debut>] [--savoir <dossier>]\n"
-                     "        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--savoir <dossier>]\n";
+                     "        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--savoir <dossier>]\n";
         return 2;
     }
 
@@ -289,7 +329,7 @@ int main (int argc, char** argv)
             std::cerr << recette.string() << " : --section " << section << " : la recette a " << lu.valeur->sections.size() << " section(s)\n";
             return 1;
         }
-        return afficherCatalogue (base, *lu.valeur, static_cast<size_t> (section), k);
+        return afficherCatalogue (base, *lu.valeur, static_cast<size_t> (section), k, filtre);
     }
     const auto c = compost::composer (base, *lu.valeur);
     if (! c)

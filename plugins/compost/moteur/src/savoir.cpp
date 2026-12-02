@@ -1247,7 +1247,7 @@ void lireFonction (const Vue& o, const std::string& ou, const Lecteur& l, Base& 
 void lireProfil (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
 {
     const auto erreursAvant = base.erreurs.size();
-    if (! lireRegle (o, ou, l, base.regles, { "systeme", "tables", "fonction" }))
+    if (! lireRegle (o, ou, l, base.regles, { "systeme", "tables", "fonction", "style" }))
         return;
     const std::string p = ou + ".";
     Profil profil;
@@ -1267,6 +1267,12 @@ void lireProfil (const Vue& o, const std::string& ou, const Lecteur& l, Base& ba
         if (! vues.insert (id).second)
             l.erreur (p + "tables", "\"" + id + "\" est citee deux fois : ses comptes seraient doubles");
     }
+    profil.style = l.texte (o, p, "style", false);
+    if (! profil.style.empty() && profil.tables.empty())
+        l.erreur (p + "style", "\"" + profil.style + "\" : un style repose sur au moins une table");
+    for (const auto& autre : base.profils)
+        if (! profil.style.empty() && autre.style == profil.style)
+            l.erreur (p + "style", "\"" + profil.style + "\" : nom de style deja pris par le profil \"" + autre.id + "\"");
     profil.fonction = l.texte (o, p, "fonction", false);
     if (! profil.fonction.empty())
     {

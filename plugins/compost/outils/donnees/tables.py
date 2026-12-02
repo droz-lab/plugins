@@ -580,7 +580,8 @@ def essais():
     for e in echecs:
         print('ECHEC : ' + e)
     print('essais des lecteurs et du comptage : ' + ('tout passe' if not echecs else f'{len(echecs)} echec(s)'))
-    return not echecs
+    import choco  # ses essais passent aussi par ctest ; importe ici, car choco.py importe tables.py
+    return choco.essais() and not echecs
 
 
 # --------------------------------------------------------------------------------------------

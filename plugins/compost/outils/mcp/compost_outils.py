@@ -199,7 +199,8 @@ def catalogue_progressions(mode: str, style: str, accords: int = 4, sons: int = 
                            boucle: bool = True, depart_tonique: bool = True, graine: int = 0,
                            tonique: str = "do") -> str:
     """Les k progressions les plus probables du style pour un cycle de `accords` cases (ou le cycle `progression`, "?"
-    pour une case libre), de la plus probable a la moins, avec leur part du style et leur contenu d'information ; le
+    pour une case libre), de la plus probable a la moins, avec leur part du style, leur contenu d'information et, en fin
+    de ligne, les deux styles ou chacune est la plus courante avec leur score (1 = aussi courante qu'en moyenne) ; le
     nombre de progressions permises, la masse couverte, et un tirage dans la queue avec la graine. N'ecrit rien."""
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= 500:
         raise ErreurCompost("k : un entier de 1 a 500 (la liste du plugin ; la ligne de commande va jusqu'a 10 000)")

@@ -45,6 +45,9 @@ struct Recette
     std::string tonique;
     std::string mode;
     std::string style;                 // identifiant d'un profil de style
+    // Facultatif (regle style-ponderation) : (identifiant de profil, poids). Non vide : le modele est le melange de ces
+    // styles ; "style" garde la theorie (fonctions). Vide : le modele de "style", comme avant.
+    std::vector<std::pair<std::string, double>> styles;
     int tempo = 120;                   // noires par minute
     std::uint64_t graine = 0;
     int temps = 4;                     // mesure a temps/4 : 2, 3 ou 4

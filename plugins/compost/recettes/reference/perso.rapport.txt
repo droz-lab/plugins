@@ -1,4 +1,4 @@
-Compost, moteur 0.10.0, format de base 1
+Compost, moteur 0.11.0, format de base 1
 Recette : Essai du profil perso en mi eolien ; mi eolien, style perso, tempo 100, mesure 3/4, graine 42
 
 Section A : 6 mesures, cycle de 3 accords joue 2 fois, surprise 0.50
@@ -6,6 +6,7 @@ Section A : 6 mesures, cycle de 3 accords joue 2 fois, surprise 0.50
   ii°         2.81 bits  entropie  2.81  candidats  7  contexte -1  egalite
   VI           2.81 bits  entropie  2.81  candidats  7  contexte -1  egalite
   total 8.42 bits
+  styles : Pop rock 0.00 ; Jazz 2.80 ; Blues 0.03 ; Latin et bresil 0.05 ; Folk et country 0.00 ; Soul et funk 0.01 ; Classique 4.09
   remarque : le profil "perso" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 3, ecriture ecriture-libre, texture independantes

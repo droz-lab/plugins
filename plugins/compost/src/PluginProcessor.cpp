@@ -17,7 +17,10 @@ namespace
 // 5 (0.0.10, rang) : "surprise" devient muet, remplace par "rang" ; la progression choisie est enregistree par ses
 //   accords (enfant CHOIX, et attributs "x0" a "x7" de chaque emplacement). Un etat 4 : le chef recalcule une fois la
 //   progression a l'ancienne (surprise et graine) et l'enregistre : le morceau sonne pareil (Choix::heritage).
-constexpr int stateVersion = 5;
+// 6 (0.0.11, styles) : "style" devient muet, remplace par les poids "poids_..." (aussi dans les emplacements) et le
+//   filtre de la liste ("filtre_style"). Un etat 5 : la famille choisie devient une ponderation
+//   (compost_plugin::poidsDuStyleAncien) ; la progression choisie est gardee (ses accords), le morceau sonne pareil.
+constexpr int stateVersion = 6;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
 constexpr int dureeDeuxMesures = 0, dureeUneMesure = 1, dureeDemiMesure = 2; // valeurs du reglage "duree_accord"
@@ -85,6 +88,8 @@ PluginProcessor::PluginProcessor()
     pTemoin = apvts.getRawParameterValue ("temoin");
     pGamme = apvts.getRawParameterValue ("gamme");
     pStyle = apvts.getRawParameterValue ("style");
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        pPoids[static_cast<size_t> (k)] = apvts.getRawParameterValue (compost_plugin::idsPoids[k]);
     pSurprise = apvts.getRawParameterValue ("surprise");
     pRang = apvts.getRawParameterValue ("rang");
     pGraine = apvts.getRawParameterValue ("graine");
@@ -140,8 +145,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // Palier 2, etape 2 : les reglages du chef (paliers/PALIER-2.md, "Reglages"). Identifiants figes des leur sortie.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "gamme", 1 }, "Gamme", nomsDesModes(), 5)); // eolien
+    // Muet depuis 0.0.11 (remplace par les poids des styles) : declare pour garder son identifiant et convertir les etats
+    // d'avant.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "style", 1 }, "Style",
+        juce::ParameterID { "style", 1 }, "Style (ancien, muet)",
         juce::StringArray { "Classique", "Rock/Pop/Folk", "Jazz/Funk/Hip-hop", "Electro", "Perso" }, 1));
     // Muet depuis 0.0.10 (remplace par "rang") : declare pour garder son identifiant et recalculer les etats d'avant.
     layout.add (std::make_unique<juce::AudioParameterFloat> (
@@ -189,6 +196,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                           })
             .withValueFromStringFunction ([] (const juce::String& t)
                                           { return juce::jlimit (0.0f, 1.0f, t.replaceCharacter (',', '.').retainCharacters ("0123456789.").getFloatValue() / 100.0f); })));
+
+    // 0.0.11 (etape H, retour d'ecoute 6) : le poids de chaque style dans le modele (regle style-ponderation), dans
+    // l'ordre de compost_plugin::stylesPeses. Pop rock seul par defaut : le modele d'avant. Ranges dans les emplacements.
+    const char* nomsPoids[compost_plugin::nbStylesPeses] = { "Poids pop rock", "Poids jazz", "Poids blues", "Poids latin et brésil",
+                                                             "Poids folk et country", "Poids soul et funk", "Poids classique" };
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { compost_plugin::idsPoids[k], 1 }, juce::String::fromUTF8 (nomsPoids[k]),
+            juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f),
+            static_cast<float> (compost_plugin::poidsDefaut[static_cast<size_t> (k)]) / 100.0f,
+            juce::AudioParameterFloatAttributes()
+                .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
+                .withValueFromStringFunction ([] (const juce::String& t)
+                                              { return juce::jlimit (0.0f, 1.0f, t.retainCharacters ("0123456789").getFloatValue() / 100.0f); })));
 
     return layout;
 }
@@ -260,6 +281,8 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.motif = choix (pMotif, compost_plugin::nbMotifs - 1);
     r.fusion = choix (pTexture, 1) == 1;
     r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (pRang->load() * static_cast<float> (compost_plugin::rangEchelle)));
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (pPoids[static_cast<size_t> (k)]->load() * 100.0f));
     return r;
 }
 
@@ -335,7 +358,9 @@ bool PluginProcessor::choisirDansListe (const std::vector<std::string>& cases, d
 
 //==============================================================================
 const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "style", "surprise", "graine",
-                                                        "accords", "sons", "duree_accord", "motif", "texture", "rang" };
+                                                        "accords", "sons", "duree_accord", "motif", "texture", "rang",
+                                                        "poids_pop_rock", "poids_jazz", "poids_blues", "poids_latin",
+                                                        "poids_folk", "poids_soul_funk", "poids_classique" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {
@@ -350,10 +375,13 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
     r.accords = entier (5, 2, 8);
     r.sons = entier (6, 0, 1) == 1 ? 4 : 3;
     r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (e.valeurs[10] * static_cast<float> (compost_plugin::rangEchelle)));
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
     r.cases = e.cases;
     return r;
 }
 static_assert (std::size (PluginProcessor::idsEmplacement) == PluginProcessor::nbReglagesEmplacement);
+// Les poids sont ranges a partir du rang 11, dans l'ordre de compost_plugin::idsPoids (verifie par compost_routage).
 
 compost_plugin::CasesSaisies PluginProcessor::casesSaisies() const
 {
@@ -1302,6 +1330,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     }
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
+    state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -1345,6 +1374,36 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 e.setProperty ("duree_accord", duree (e.getProperty ("rythme")), nullptr);
         }
     }
+    // Etat d'avant la version 6 (0.0.11) : le reglage "style" devient les poids des styles, dans les parametres et dans
+    // chaque emplacement (compost_plugin::poidsDuStyleAncien). Un poids deja la (etat retouche a la main) est garde.
+    if (static_cast<int> (state.getProperty ("version_etat", 1)) < 6)
+    {
+        const auto styleDe = [] (const juce::var& v)
+        {
+            const double x = v.isVoid() ? 1.0 : static_cast<double> (v);
+            return std::isfinite (x) ? juce::jlimit (0, compost_plugin::nbStyles - 1, juce::roundToInt (x)) : 1;
+        };
+        const auto ancien = state.getChildWithProperty ("id", "style");
+        const auto poids = compost_plugin::poidsDuStyleAncien (styleDe (ancien.isValid() ? ancien.getProperty ("value") : juce::var()));
+        for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+            if (! state.getChildWithProperty ("id", compost_plugin::idsPoids[k]).isValid())
+            {
+                juce::ValueTree enfant ("PARAM");
+                enfant.setProperty ("id", compost_plugin::idsPoids[k], nullptr);
+                enfant.setProperty ("value", static_cast<double> (poids[static_cast<size_t> (k)]) / 100.0, nullptr);
+                state.appendChild (enfant, nullptr);
+            }
+        auto anciens = state.getChildWithName ("EMPLACEMENTS");
+        for (int k = 0; k < anciens.getNumChildren(); ++k)
+        {
+            auto e = anciens.getChild (k);
+            const auto p = compost_plugin::poidsDuStyleAncien (styleDe (e.getProperty ("style")));
+            for (int j = 0; j < compost_plugin::nbStylesPeses; ++j)
+                if (! e.hasProperty (compost_plugin::idsPoids[j]))
+                    e.setProperty (compost_plugin::idsPoids[j], static_cast<double> (p[static_cast<size_t> (j)]) / 100.0, nullptr);
+        }
+    }
+    filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
     editorHeight = juce::jlimit (640, 1200, static_cast<int> (state.getProperty ("hauteur", 720)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur

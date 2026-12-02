@@ -14,7 +14,8 @@
       "tables": [
         "table-rock-corpus",
         "table-billboard"
-      ]
+      ],
+      "style": "Pop rock"
     },
     {
       "id": "classique-savante",
@@ -68,6 +69,103 @@
       "systeme": "12-tet",
       "tables": [],
       "signe": "fx"
+    },
+    {
+      "id": "style-jazz",
+      "titre": "Style jazz, pesable et note. Mesure : grilles iReal Pro de genre jazz (swing, ballade, valse jazz...) et Jazz Corpus, dans ChoCo",
+      "niveau": "P",
+      "source": {
+        "ref": "ChoCo 1.0.0 (de Berardinis et al. 2023) : voir la notice de la table table-choco-jazz",
+        "licence": "CC BY 4.0",
+        "url": "https://zenodo.org/records/7706751"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-choco-jazz"
+      ],
+      "style": "Jazz"
+    },
+    {
+      "id": "style-blues",
+      "titre": "Style blues, pesable et note. Mesure : grilles iReal Pro de genre blues, dans ChoCo",
+      "niveau": "P",
+      "source": {
+        "ref": "ChoCo 1.0.0 (de Berardinis et al. 2023) : voir la notice de la table table-choco-blues",
+        "licence": "CC BY 4.0",
+        "url": "https://zenodo.org/records/7706751"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-choco-blues"
+      ],
+      "style": "Blues"
+    },
+    {
+      "id": "style-latin",
+      "titre": "Style latin et bresilien (bossa, samba, choro, bolero, tango...), pesable et note. Mesure : grilles iReal Pro de ces genres, dans ChoCo",
+      "niveau": "P",
+      "source": {
+        "ref": "ChoCo 1.0.0 (de Berardinis et al. 2023) : voir la notice de la table table-choco-latin",
+        "licence": "CC BY 4.0",
+        "url": "https://zenodo.org/records/7706751"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-choco-latin"
+      ],
+      "style": "Latin et bresil"
+    },
+    {
+      "id": "style-folk",
+      "titre": "Style folk et country, pesable et note. Mesure : airs du Nottingham Music Database et grilles iReal Pro bluegrass, country, fiddle, folk, dans ChoCo",
+      "niveau": "P",
+      "source": {
+        "ref": "ChoCo 1.0.0 (de Berardinis et al. 2023) : voir la notice de la table table-choco-folk",
+        "licence": "CC BY 4.0",
+        "url": "https://zenodo.org/records/7706751"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-choco-folk"
+      ],
+      "style": "Folk et country"
+    },
+    {
+      "id": "style-soul-funk",
+      "titre": "Style soul, funk, r'n'b, disco et gospel, pesable et note. Mesure : grilles iReal Pro de ces genres, dans ChoCo",
+      "niveau": "P",
+      "source": {
+        "ref": "ChoCo 1.0.0 (de Berardinis et al. 2023) : voir la notice de la table table-choco-soul-funk",
+        "licence": "CC BY 4.0",
+        "url": "https://zenodo.org/records/7706751"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-choco-soul-funk"
+      ],
+      "style": "Soul et funk"
+    },
+    {
+      "id": "style-classique",
+      "titre": "Style classique et savant, pesable et note. Mesure : analyses en chiffres romains de When in Rome et de la Winterreise de Schubert, dans ChoCo. Etiquettes de fonction d'apres Quinn",
+      "niveau": "P",
+      "source": {
+        "ref": "ChoCo 1.0.0 (de Berardinis et al. 2023) : voir la notice de la table table-choco-classique",
+        "licence": "CC BY 4.0",
+        "url": "https://zenodo.org/records/7706751"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-choco-classique"
+      ],
+      "fonction": "fonction-quinn",
+      "style": "Classique"
     }
   ]
 }

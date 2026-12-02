@@ -150,8 +150,9 @@ void fonctions (const Base& base)
 
 void profils (const Base& base, const std::filesystem::path& exemples)
 {
-    verifier (base.profils.size() == 5 && base.profil ("rock-pop-folk") != nullptr && base.profil ("perso") != nullptr
-                  && base.profil ("absent") == nullptr, "cinq profils : quatre familles et perso");
+    verifier (base.profils.size() == 11 && base.profil ("rock-pop-folk") != nullptr && base.profil ("perso") != nullptr
+                  && base.profil ("style-jazz") != nullptr && base.profil ("absent") == nullptr,
+              "onze profils : quatre familles, perso et six styles mesures dans ChoCo");
     if (const auto* p = base.profil ("rock-pop-folk"))
         verifier (p->tables.size() == 2 && p->fonction.empty() && base.trouver (p->id)->niveau == Niveau::prouve,
                   "rock-pop-folk : deux tables, pas d'etiquettes, niveau P");
@@ -166,7 +167,7 @@ void profils (const Base& base, const std::filesystem::path& exemples)
         { "fonctions[7].etiquettes[0].poids", "champ inconnu" },    { "fonctions[8].exceptions[0].degres", "sans alteration" },
         { "profils[0].systeme", "31-tet" },        { "profils[1].tables", "table-absente" },
         { "profils[2].fonction", "fonction-absente" }, { "profils[3].tables", "manquant" },
-        { "profils[4].ordre", "champ inconnu" },
+        { "profils[4].ordre", "champ inconnu" },   { "profils[5].style", "au moins une table" },
     };
     for (const auto& a : attendus)
         verifier (contient (fautive, a[0], a[1]), std::string ("fichier fautif refuse : ") + a[0] + " (" + a[1] + ")");

@@ -1,6 +1,8 @@
 #include "PluginEditor.h"
 #include "Savoir.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -820,6 +822,22 @@ juce::String partTexte (double p)
     return t + " %";
 }
 
+// Nom court d'un style pesable (champ "style" de son profil dans la base embarquee), "?" s'il manque.
+juce::String nomStyle (int k)
+{
+    if (k < 0 || k >= compost_plugin::nbStylesPeses)
+        return "?";
+    const auto* p = compost_plugin::baseEmbarquee().profil (compost_plugin::stylesPeses[k]);
+    return p != nullptr ? juce::String::fromUTF8 (p->style.c_str()) : juce::String ("?");
+}
+
+// Score de style, une decimale, virgule : "2,6".
+juce::String scoreTexte (float x)
+{
+    const auto n = static_cast<juce::int64> (std::llround (std::min (99.0f, std::max (0.0f, x)) * 10.0f));
+    return juce::String (n / 10) + "," + juce::String (n % 10);
+}
+
 // Un grand nombre, par paquets de trois chiffres : "116 532 962".
 juce::String nombreTexte (double n)
 {
@@ -844,8 +862,21 @@ ListeProgressions::ListeProgressions (PluginProcessor& p) : processor (p), boite
     choisirBouton.setButtonText ("Choisir");
     choisirBouton.setTooltip (utf8 ("Joue la progression sélectionnée : ses accords sont fixés au cycle et enregistrés, "
                                     "le curseur Commune → Rare se pose sur elle. Aussi : double-clic ou Entrée."));
-    choisirBouton.onClick = [this] { choisir (boite.getSelectedRow()); };
+    choisirBouton.onClick = [this] { choisir (ligneDe (boite.getSelectedRow())); };
     addAndMakeVisible (choisirBouton);
+    filtre.addItem (utf8 ("Tous les styles"), 1);
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        filtre.addItem (nomStyle (k), k + 2);
+    filtre.setTooltip (utf8 ("Montre seulement les progressions courantes dans un style (score d'au moins 1 : au moins "
+                             "aussi courantes qu'en moyenne des styles). Rien n'est retiré du catalogue : le curseur "
+                             "Commune → Rare et Nouvelle parcourent toujours toute la liste. Double-clic : tous."));
+    filtre.setSelectedId (processor.filtreStyle.load() + 2, juce::dontSendNotification);
+    filtre.onChange = [this]
+    {
+        processor.filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, filtre.getSelectedId() - 2);
+        relever();
+    };
+    addAndMakeVisible (filtre);
     relever();
     startTimerHz (10);
 }
@@ -885,10 +916,21 @@ bool ListeProgressions::relever()
                      << nombreTexte (vue->permises) << (vue->permises > 9.0e15 ? utf8 (" environ") : juce::String())
                      << utf8 (" progressions permises");
         }
+        filtrer();
         boite.updateContent();
         if (autreListe)
             boite.deselectAllRows(); // une ligne preselectionnee dans l'ancienne liste ne designe plus la meme progression
         choixVu = {};                // pour retrouver la ligne jouee dans la nouvelle liste
+        jouee = -2;
+        changee = true;
+    }
+    if (const int f = processor.filtreStyle.load(); f != filtreVu)
+    {
+        // Le filtre a change (menu, etat relu) : autres rangees montrees, la selection ne vaut plus.
+        filtre.setSelectedId (f + 2, juce::dontSendNotification);
+        filtrer();
+        boite.updateContent();
+        boite.deselectAllRows();
         jouee = -2;
         changee = true;
     }
@@ -917,8 +959,8 @@ bool ListeProgressions::relever()
             }
             horsListe = jouee < 0 && vue->erreur.empty();
         }
-        if (jouee >= 0 && jouee != avant)
-            boite.scrollToEnsureRowIsOnscreen (jouee);
+        if (jouee >= 0 && jouee != avant && rangeeDe (jouee) >= 0)
+            boite.scrollToEnsureRowIsOnscreen (rangeeDe (jouee));
         changee = true;
     }
     if (changee)
@@ -929,6 +971,29 @@ bool ListeProgressions::relever()
     return vue != nullptr;
 }
 
+void ListeProgressions::filtrer()
+{
+    filtreVu = processor.filtreStyle.load();
+    montrees.clear();
+    if (vue == nullptr)
+        return;
+    const bool filtrant = filtreVu >= 0 && vue->notee;
+    for (size_t i = 0; i < vue->lignes.size(); ++i)
+        if (! filtrant || compost_plugin::montreeParFiltre (vue->lignes[i], filtreVu))
+            montrees.push_back (static_cast<int> (i));
+}
+
+int ListeProgressions::ligneDe (int rangee) const noexcept
+{
+    return rangee >= 0 && rangee < nbMontrees() ? montrees[static_cast<size_t> (rangee)] : -1;
+}
+
+int ListeProgressions::rangeeDe (int ligne) const noexcept
+{
+    const auto it = std::lower_bound (montrees.begin(), montrees.end(), ligne);
+    return it != montrees.end() && *it == ligne ? static_cast<int> (it - montrees.begin()) : -1;
+}
+
 juce::String ListeProgressions::chiffrage (int ligne) const
 {
     return ligne >= 0 && ligne < static_cast<int> (textes.size()) ? textes[static_cast<size_t> (ligne)] : juce::String();
@@ -936,12 +1001,18 @@ juce::String ListeProgressions::chiffrage (int ligne) const
 
 juce::String ListeProgressions::etiquette (int ligne) const
 {
-    // Etiquettes connues a l'etape G : la rotation d'une boucle deja listee. Les styles et les familles de fonctions
-    // viendront aux etapes suivantes (cadrage, sections 3 et 4).
+    // Le style ou la progression est la plus courante, avec son score (etape H, regle style-score), s'il depasse 1 ;
+    // sinon la rotation d'une boucle deja listee (etape G). Les familles de fonctions viendront a l'etape I.
     if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
         return {};
-    const int r = vue->lignes[static_cast<size_t> (ligne)].rotationDe;
-    return r >= 0 ? utf8 ("rotation du ") + juce::String (r + 1) : juce::String();
+    const auto& l = vue->lignes[static_cast<size_t> (ligne)];
+    if (vue->notee)
+    {
+        const auto meilleur = std::max_element (l.scores.begin(), l.scores.end());
+        if (*meilleur >= static_cast<float> (compost::seuilFiltreStyle))
+            return nomStyle (static_cast<int> (meilleur - l.scores.begin())) + " " + scoreTexte (*meilleur);
+    }
+    return l.rotationDe >= 0 ? utf8 ("rotation du ") + juce::String (l.rotationDe + 1) : juce::String();
 }
 
 juce::String ListeProgressions::texteLigne (int ligne) const
@@ -952,23 +1023,36 @@ juce::String ListeProgressions::texteLigne (int ligne) const
            + (etiquette (ligne).isNotEmpty() ? "  " + etiquette (ligne) : juce::String());
 }
 
-juce::String ListeProgressions::getTooltipForRow (int ligne)
+juce::String ListeProgressions::getTooltipForRow (int rangee)
 {
+    const int ligne = ligneDe (rangee);
     if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
         return {};
     juce::String t;
-    t << utf8 ("N° ") << (ligne + 1) << " : " << chiffrage (ligne) << utf8 (". Part du style : ")
-      << partTexte (vue->lignes[static_cast<size_t> (ligne)].part)
+    const auto& l = vue->lignes[static_cast<size_t> (ligne)];
+    t << utf8 ("N° ") << (ligne + 1) << " : " << chiffrage (ligne) << utf8 (". Part du style : ") << partTexte (l.part)
       << utf8 (" (probabilité du modèle de style, pas un nombre de morceaux).");
-    if (const auto e = etiquette (ligne); e.isNotEmpty())
-        t << utf8 (" Même boucle que le n° ") << (vue->lignes[static_cast<size_t> (ligne)].rotationDe + 1)
-          << utf8 (", jouée à partir d'une autre case.");
+    if (vue->notee)
+    {
+        // Les styles du plus au moins courant : 1 = aussi courante qu'en moyenne des styles.
+        std::array<int, compost_plugin::nbStylesPeses> ordre {};
+        for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+            ordre[static_cast<size_t> (k)] = k;
+        std::stable_sort (ordre.begin(), ordre.end(), [&] (int a, int b) { return l.scores[static_cast<size_t> (a)] > l.scores[static_cast<size_t> (b)]; });
+        t << utf8 (" Scores de style (1 = aussi courante qu'en moyenne) : ");
+        for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+            t << (k > 0 ? ", " : "") << nomStyle (ordre[static_cast<size_t> (k)]) << " " << scoreTexte (l.scores[static_cast<size_t> (ordre[static_cast<size_t> (k)])]);
+        t << ".";
+    }
+    if (l.rotationDe >= 0)
+        t << utf8 (" Même boucle que le n° ") << (l.rotationDe + 1) << utf8 (", jouée à partir d'une autre case.");
     t << utf8 (" Clic : l'entendre. Double-clic : la jouer.");
     return t;
 }
 
-void ListeProgressions::paintListBoxItem (int ligne, juce::Graphics& g, int largeur, int hauteur, bool selectionnee)
+void ListeProgressions::paintListBoxItem (int rangee, juce::Graphics& g, int largeur, int hauteur, bool selectionnee)
 {
+    const int ligne = ligneDe (rangee);
     if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
         return;
     const bool joue = ligne == jouee;
@@ -985,8 +1069,9 @@ void ListeProgressions::paintListBoxItem (int ligne, juce::Graphics& g, int larg
     g.setColour (joue ? c::accent : c::dim);
     g.drawText (partTexte (vue->lignes[static_cast<size_t> (ligne)].part), zone.removeFromRight (54), juce::Justification::centredRight);
     const auto e = etiquette (ligne);
-    if (e.isNotEmpty() && zone.getWidth() > 200)
-        g.drawText (e, zone.removeFromRight (84), juce::Justification::centredRight);
+    // L'etiquette (style le plus courant et son score, ou rotation) des qu'il reste assez de place pour les accords.
+    if (e.isNotEmpty() && zone.getWidth() >= 150)
+        g.drawText (e, zone.removeFromRight (72), juce::Justification::centredRight, true);
     g.setFont (droz::ui::body (13.0f));
     g.setColour (joue ? c::accent : c::text);
     g.drawText (chiffrage (ligne), zone, juce::Justification::centredLeft, true);
@@ -1002,7 +1087,8 @@ void ListeProgressions::preselectionner (int ligne)
 {
     if (vue == nullptr || ligne < 0 || ligne >= nbLignes() || ! aJour())
         return;
-    boite.selectRow (ligne);
+    if (rangeeDe (ligne) >= 0)
+        boite.selectRow (rangeeDe (ligne));
     processor.ecouterProgression (vue->lignes[static_cast<size_t> (ligne)].cases);
 }
 
@@ -1011,7 +1097,8 @@ bool ListeProgressions::choisir (int ligne)
     if (vue == nullptr || ligne < 0 || ligne >= nbLignes() || ! aJour())
         return false;
     const auto& l = vue->lignes[static_cast<size_t> (ligne)];
-    boite.selectRow (ligne);
+    if (rangeeDe (ligne) >= 0)
+        boite.selectRow (rangeeDe (ligne));
     const bool ok = processor.choisirDansListe (l.cases, l.debut + l.part / 2.0);
     relever();
     return ok;
@@ -1023,8 +1110,10 @@ void ListeProgressions::resized()
     zoneInfo = zone.removeFromTop (16);
     auto bas = zone.removeFromBottom (m::row);
     zone.removeFromBottom (6);
-    choisirBouton.setBounds (bas.removeFromLeft (96));
+    choisirBouton.setBounds (bas.removeFromLeft (84));
     bas.removeFromLeft (m::gap);
+    filtre.setBounds (bas.removeFromRight (juce::jmin (132, bas.getWidth() / 2)));
+    bas.removeFromRight (m::gap);
     zoneAide = bas;
     boite.setBounds (zone);
 }
@@ -1041,6 +1130,9 @@ void ListeProgressions::paint (juce::Graphics& g)
         texte = utf8 ("Le chef classe les progressions...");
     g.drawText (texte, zoneInfo, juce::Justification::centredLeft, true);
     juce::String aide = utf8 ("Clic : entendre. Double-clic : jouer.");
+    if (chef && vue != nullptr && filtreVu >= 0 && aJour())
+        aide = vue->notee ? juce::String (nbMontrees()) + utf8 (" sur ") + juce::String (nbLignes())
+                          : utf8 ("Scores de style indisponibles : filtre sans effet.");
     const bool rare = chef && horsListe && aJour();
     if (rare)
         aide = utf8 ("Jouée : hors de la liste (plus rare).");
@@ -1106,7 +1198,25 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         attacheGamme->sendInitialUpdate();
         libelles.push_back ({ utf8 ("Gamme"), &gamme, {} });
     }
-    menu (style, "style", "Style", "Les enchaînements probables. Seul Rock/Pop/Folk a des tables mesurées. Défaut : Rock/Pop/Folk.");
+    // Style (etape H, retour d'ecoute 6) : un style principal et "un peu de" un autre, ecrits dans les poids.
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+    {
+        style.addItem (nomStyle (k), k + 1);
+        unPeu.addItem (nomStyle (k), k + 2);
+    }
+    unPeu.addItem (utf8 ("Rien"), 1);
+    style.setTooltip (utf8 ("Le style principal : ses enchaînements mesurés (pop rock : Rock Corpus et Billboard ; les autres : "
+                            "ChoCo) classent la liste et guident les tirages. Ce n'est pas une porte : toutes les progressions "
+                            "restent dans la liste. Défaut : Pop rock."));
+    unPeu.setTooltip (utf8 ("Mélange un peu d'un second style (35 %) au style principal. Chaque poids est aussi un "
+                            "réglage automatisable (Poids jazz, Poids blues...). Défaut : rien."));
+    style.onChange = [this] { if (style.getSelectedId() > 0) ecrirePoids (style.getSelectedId() - 1, unPeu.getSelectedId() - 2); };
+    unPeu.onChange = [this] { if (style.getSelectedId() > 0) ecrirePoids (style.getSelectedId() - 1, unPeu.getSelectedId() - 2); };
+    addAndMakeVisible (style);
+    addAndMakeVisible (unPeu);
+    libelles.push_back ({ utf8 ("Style"), &style, {} });
+    libelles.push_back ({ utf8 ("Un peu de"), &unPeu, {} });
+    releverStyles();
     curseur (rang, "rang", "Commune → Rare",
              "Où chercher la progression, de la plus commune (à gauche) à la plus rare (à droite), en part du style : "
              "le milieu (50 %) est la progression médiane du style tel qu'il est mesuré ; au-delà de la liste, les rares. "
@@ -1272,12 +1382,46 @@ void PluginEditor::choisirEmplacement (int k)
     param->endChangeGesture();
 }
 
+void PluginEditor::ecrirePoids (int principal, int secondaire)
+{
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+    {
+        const int voulu = k == principal ? 100 : (k == secondaire ? unPeuPoids : 0);
+        if (auto* param = processor.apvts.getParameter (compost_plugin::idsPoids[k]))
+        {
+            const float v = param->convertTo0to1 (static_cast<float> (voulu) / 100.0f);
+            if (std::abs (param->getValue() - v) > 1.0e-4f)
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (v);
+                param->endChangeGesture();
+            }
+        }
+    }
+}
+
+void PluginEditor::releverStyles()
+{
+    // Les menus montrent les poids tels qu'ils sont : le plus lourd en principal, le second (s'il y en a un) en "un peu
+    // de". Des poids mis autrement (automation) se lisent au plus pres.
+    compost_plugin::Poids p {};
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        p[static_cast<size_t> (k)] = juce::roundToInt (processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() * 100.0f);
+    const int principal = compost_plugin::styleLePlusLourd (p);
+    int secondaire = -1;
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        if (k != principal && p[static_cast<size_t> (k)] > 0 && (secondaire < 0 || p[static_cast<size_t> (k)] > p[static_cast<size_t> (secondaire)]))
+            secondaire = k;
+    style.setSelectedId (principal >= 0 ? principal + 1 : 0, juce::dontSendNotification);
+    unPeu.setSelectedId (secondaire >= 0 ? secondaire + 2 : 1, juce::dontSendNotification);
+}
+
 void PluginEditor::griser()
 {
     // Sur un pupitre, les reglages du chef sont ignores : on les grise (le role, la sortie, le temoin et les clips
     // restent, ils sont propres a la piste).
     const bool chef = valeur (processor, "mode") == 0;
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &tonique, &gamme, &style, &rang, &graine, &nouvelle,
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &tonique, &gamme, &style, &unPeu, &rang, &graine, &nouvelle,
                                                                        &accords, &sons, &duree, &motif, &texture, &liste })
         c->setEnabled (chef);
     liste.setAlpha (chef ? 1.0f : 0.35f);
@@ -1329,13 +1473,15 @@ void PluginEditor::timerCallback()
 
     if ((valeur (processor, "mode") == 0) != dernierChef)
         griser();
+    releverStyles();
 
     // Selecteur ouvert : si la gamme, les sons, la longueur du cycle, la tonique ou l'emplacement changent (geste,
     // automation, preset), ce qu'il propose ne vaut plus : on le rouvre sur la meme case si elle est encore dans le
     // cycle, sinon on le ferme.
     const juce::String empreinte = juce::String (valeur (processor, "gamme")) + "/" + juce::String (valeur (processor, "sons"))
                                    + "/" + juce::String (valeur (processor, "accords")) + "/" + juce::String (valeur (processor, "tonique"))
-                                   + "/" + juce::String (courant) + "/" + juce::String (valeur (processor, "chiffrage"));
+                                   + "/" + juce::String (courant) + "/" + juce::String (valeur (processor, "chiffrage"))
+                                   + "/" + juce::String (style.getSelectedId()) + "/" + juce::String (unPeu.getSelectedId());
     if (empreinte != derniereEmpreinte)
     {
         derniereEmpreinte = empreinte;
@@ -1439,10 +1585,11 @@ void PluginEditor::resized()
         colonne (dessous, dessous.getWidth(), &role);
     }
     auto haut = bande.withHeight (14 + m::row).withTrimmedLeft (132 + 2 * m::gap + 1);
-    const int souple = haut.getWidth() - 72 - 3 * m::gap;
+    const int souple = haut.getWidth() - 72 - 4 * m::gap;
     colonne (haut, 72, &tonique);
-    colonne (haut, souple * 36 / 100, &gamme);
-    colonne (haut, souple * 30 / 100, &style);
+    colonne (haut, souple * 30 / 100, &gamme);
+    colonne (haut, souple * 19 / 100, &style);
+    colonne (haut, souple * 19 / 100, &unPeu);
     colonne (haut, haut.getWidth(), &rang);
 
     // Seconde rangee, sous les reglages du chef : graine et Nouvelle (sous tonique et gamme), emplacements (sous style

@@ -8,6 +8,7 @@ qui passe par une recette doit redonner, a l'octet, ce que la ligne de commande 
 from __future__ import annotations
 
 import json
+import re
 import os
 import sys
 import tempfile
@@ -170,6 +171,9 @@ class Catalogue(unittest.TestCase):
         self.assertIn("progressions permises : 186 ; listees : 186 (toutes) ; masse couverte : 100.00 %", r)
         lignes = [l for l in r.splitlines() if l[:4].strip().isdigit()]
         self.assertEqual(len(lignes), 186)
+        # Chaque ligne finit par les deux styles ou la progression est la plus courante (regle style-score).
+        self.assertTrue(all(re.search(r"  \([^()]+ \d+\.\d\d, [^()]+ \d+\.\d\d\)$", l) for l in lignes))
+        lignes = [l.rsplit("  (", 1)[0] for l in lignes]
         self.assertTrue(lignes[0].endswith("I IV I IV"))
         self.assertIn("vide, la liste est complete", r)
 
@@ -183,7 +187,7 @@ class Catalogue(unittest.TestCase):
     def test_cases_imposees_et_emprunts(self):
         r = outils.catalogue_progressions("ionien", "rock-pop-folk", progression=["I", "?", "?", "V"],
                                           emprunts=["bVII"], k=5)
-        lignes = [l for l in r.splitlines() if l[:4].strip().isdigit()]
+        lignes = [l.rsplit("  (", 1)[0] for l in r.splitlines() if l[:4].strip().isdigit()]
         self.assertEqual(len(lignes), 5)
         self.assertTrue(all(l.split()[-4] == "I" and l.split()[-1] == "V" for l in lignes))
 

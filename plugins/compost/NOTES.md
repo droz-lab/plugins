@@ -890,3 +890,41 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   tomber un echantillon tot en fin de bloc.
 - pluginval niveau 5 : passe (Linux, local).
 - Build local : dependances X11 et ALSA de `compilation.yml` a installer dans une session neuve.
+
+## Etape H : tables par style (2026-12-02), version 0.0.11
+
+- Donnees : `outils/donnees/choco.py` compte ChoCo 1.0.0 (Zenodo 7706751, archive de 467 Mo, sha256 dans
+  `sources.json`, licence lue dans `LICENSE.md` de l'archive : CC BY 4.0 sauf Chordify, Mozart et JAAH en NC-SA). Six
+  tables : jazz (12 716 grilles : iReal Pro et Jazz Corpus), blues (426), latin et bresil (2 951), folk et country
+  (3 558 : Nottingham et iReal Pro), soul et funk (1 131), classique (313 : When in Rome et Winterreise). Exclus :
+  Band-in-a-Box et Real Book (redistribution), Weimar (ODbL), Wikifonia, les parts NC de ChoCo, et dans When in Rome
+  les analyses reprises d'ABC (NC-SA), BPS et TAVERN (relecture : elles y etaient d'abord). Genre iReal Pro -> style :
+  `style_ireal`, ordre de priorite ecrit dans le script. Grilles de plus de 1000 accords sautees (22, repetitions mal
+  developpees : une seule faisait 12 % de la table jazz), exercices ecartes par l'artiste. Meme archive, memes fichiers
+  a l'octet (deux passes comparees). Tables : 7 Mo de plus dans le plugin (jazz 3,3 Mo) ; chargement et pluginval
+  inchanges a l'oeil (pluginval niveau 5 en 1 s).
+- Moteur 0.11.0 : `Modele::melange` (regle `style-ponderation`) : moyenne pesee des distributions des styles sur un
+  alphabet commun ; une seule part non nulle = `Modele::depuis` exactement (pop rock pese seul = tables d'avant, teste
+  au bit pres sur progression et catalogue). `Demande::styles`, champ `style` des profils (sept styles : `rock-pop-folk`
+  "Pop rock" et six `style-...`), recette `styles`, `scoresStyle` et `filtrerStyle` (regles `style-score` et
+  `style-filtre`, test `styles`). Rapport : poids et scores de chaque section ; `compost catalogue` : les deux styles
+  de chaque ligne, option `--filtre <profil>`. Recettes de reference : MIDI et MusicXML identiques a l'octet, les
+  rapports gagnent la ligne des styles.
+- Plugin : sept parametres `poids_...` (0 a 1, pop rock 1 par defaut), `style` muet (libelle "ancien, muet"), etat
+  version 6 (un etat 5 : la famille devient des poids, la progression choisie reste ; un etat 4 se recalcule avec le
+  profil de son "style" d'alors, `Reglages::styleAncien`), poids dans les emplacements (rangs 11 a 17). Contexte d'un
+  choix : les poids en proportions (pop rock a 50 % ou 100 % : meme choix). Interface : menus Style et Un peu de (35 %)
+  a la place du menu Style ; liste notee (scores dans `ListeVue`, calcules par le fil du chef), etiquette "Jazz 2,6" ;
+  filtre par style sous la liste (propre a l'instance, etat "filtre_style"), info-bulle avec les sept scores.
+- Constate : le score compare des modeles de tailles differentes. Les petits corpus (blues) ont un modele plus plat et
+  sortent devant sur des progressions peu vues partout ; des boucles tres pop (I V vi IV) sortent sous 1 en pop rock
+  parce que le pop rock mesure en a beaucoup d'autres. A ecouter ; piste : calibrer par style (rang de la progression
+  dans le catalogue de chaque style plutot que sa probabilite).
+- Relecture par un second agent : corrige les analyses NC de When in Rome, les cases imposees qui comptaient dans les
+  scores (une case fixee faisait sortir un style a 7), un profil sans style accepte en ponderation, le choix perdu au
+  moindre mouvement d'un poids qui ne change pas le melange, l'ancien Jazz/Funk/Hip-hop converti a 100 % + 100 %
+  (montre "un peu de" a tort ; maintenant 100 % + 35 %), le filtre sans scores muet, le test d'etat reste en version 5.
+- Tests locaux : moteur (ctest 5 sur 5), plugin (ctest 8 sur 8, `compost_routage` avec `stylesH`), pluginval niveau 5
+  passe (Linux). Capture `compost-styles.png` (jazz et un peu de latin, filtre Jazz, 312 lignes sur 500).
+- Reste : Chordonomicon (electro, hip-hop, reggae, metal) en comptages agreges tant que Compost est gratuit
+  (DECISIONS, reponse 3) ; familles de fonctions (etape I).
