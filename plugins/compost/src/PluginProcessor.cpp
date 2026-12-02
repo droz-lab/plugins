@@ -1331,6 +1331,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
+    state.setProperty ("filtre_famille", filtreFamille.load(), nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -1404,6 +1405,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
     }
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
+    // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
+    filtreFamille = juce::jlimit (-1, compost::nbFamilles - 1, static_cast<int> (state.getProperty ("filtre_famille", -1)));
     editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
     editorHeight = juce::jlimit (640, 1200, static_cast<int> (state.getProperty ("hauteur", 720)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur

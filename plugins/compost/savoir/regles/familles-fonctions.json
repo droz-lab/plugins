@@ -1,0 +1,214 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "famille-lecture",
+      "titre": "Lecture d'une progression pour les familles de fonctions : chaque accord est lu par sa fondamentale (classe de hauteur relative a la tonique et nom de degre, renversement compris) et sa qualite (majeur : tierce majeure sans tierce mineure ; mineur : tierce mineure et quinte juste ; diminue : tierce mineure et quinte diminuee ; la septieme ne change pas la famille). Deux accords voisins egaux n'en font qu'un ; en boucle, le dernier enchaine sur le premier (un dernier egal au premier se fond avec lui), et les motifs se cherchent aussi a cheval sur la fin ; jouee une fois, seulement dans l'ordre. Tonique : un accord majeur ou mineur sur le premier degre. V : un accord a tierce majeure sur le cinquieme degre (il porte la sensible) ; vii° : un accord diminue sur le septieme degre naturel. Moins de deux accords distincts : aucune famille. Une progression peut porter plusieurs familles",
+      "niveau": "C",
+      "source": {
+        "ref": "cadrage du catalogue (paliers/CADRAGE-CATALOGUE.md, section 4 : regles deterministes sur le chiffrage, boucle comprise, plusieurs familles possibles) ; V porteur de la sensible : Wikipedia, Andalusian cadence (\"The leading tone is heard in the V chord, as the chord's major third\"), lu le 2026-12-02",
+        "url": "https://en.wikipedia.org/wiki/Andalusian_cadence",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-andalouse",
+      "titre": "Cadence andalouse : quatre accords voisins i, bVII, bVI, V (tonique mineure, un accord sur le septieme degre abaisse, un accord majeur sur le sixieme abaisse, V majeur). Le bVII peut etre mineur (Am Gm F E7), le V porter sa septieme",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Andalusian cadence (\"i-bVII-bVI-V progression with respect to the Aeolian mode\"), lue le 2026-12-02 ; le meme schema s'appelle Lament chez Open Music Theory (intro to pop schemas)",
+        "url": "https://en.wikipedia.org/wiki/Andalusian_cadence",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-axe",
+      "titre": "Axe : I V vi IV (majeur, majeur, mineur, majeur) et ses rotations (V vi IV I, vi IV I V, IV I V vi), ou sa lecture mineure i bVI bIII bVII et ses rotations, sur quatre accords voisins",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, I-V-vi-IV progression (nom \"Axis progression\", rotations listees), lue le 2026-12-02 ; Open Music Theory, four-chord schemas, schema singer/songwriter (\"I-V-vi-IV in major, or III-VII-i-VI in minor\", deux rotations aussi courantes)",
+        "url": "https://en.wikipedia.org/wiki/I%E2%80%93V%E2%80%93vi%E2%80%93IV_progression",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-annees-50",
+      "titre": "Progression des annees 50 (doo-wop) : I vi IV V (majeur, mineur, IV majeur ou iv mineur, V majeur) et ses rotations (IV V I vi, vi IV V I...), sur quatre accords voisins. La variante I vi ii V est l'anatole",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, '50s progression (\"I-vi-IV-V\", variante I-vi-iv-V, rotations), lue le 2026-12-02 ; Open Music Theory, four-chord schemas, schema doo-wop",
+        "url": "https://en.wikipedia.org/wiki/%2750s_progression",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-anatole",
+      "titre": "Anatole (cellule-anatole, turnaround) : quatre accords voisins sur les degres I, VI, II, V : la tonique (ou un accord sur le IIIe degre, variante iii vi ii V), un accord sur le VIe degre (vi, VI7, ou bVI en mineur), un accord sur le IIe degre (ii, ii°, II7), V. Les substitutions usuelles gardent la famille tant que les fondamentales restent",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia FR, Cellule-anatole (\"une progression d'accords parcourant les degres I VI II V de la tonalite\", formes majeure et mineure), lue le 2026-12-02 ; Wikipedia, Turnaround (I-vi-ii-V, I-VI-II-V, iii-VI-ii-V)",
+        "url": "https://fr.wikipedia.org/wiki/Cellule-anatole",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-ii-v-i",
+      "titre": "ii V I : trois accords voisins, un accord mineur ou diminue sur le IIe degre (ii7, iiø7), V, puis la tonique",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, ii-V-I progression (fondamentales qui descendent par quintes depuis le IIe degre ; iiø7 en mineur), lue le 2026-12-02 ; Open Music Theory, ii-V-I (\"ii7-V7-Imaj7 in major, or iiø7-V7-i7 in minor\")",
+        "url": "https://en.wikipedia.org/wiki/Ii%E2%80%93V%E2%80%93I_progression",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-double-plagale",
+      "titre": "Double plagale : trois accords voisins bVII et IV, tous deux majeurs (bVII est le IV de IV), puis la tonique",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, blues-based schemas (double plagal, terme de Walter Everett : la plagale precedee de IV/IV) et intro to pop schemas (\"Double plagal: bVII-IV-I\"), lues le 2026-12-02",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/blues-based-schemas/",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-eolienne",
+      "titre": "Cadence eolienne : trois accords voisins bVI, bVII (tous deux majeurs) puis la tonique, mineure ou majeure (tierce picarde, \"Mario cadence\")",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, modal schemas (\"bVI-bVII-i\", tres souvent avec tierce picarde), lue le 2026-12-02 ; Wikipedia, Backdoor progression (variante dite \"Mario cadence\")",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-navette",
+      "titre": "Navette : deux accords seulement, en alternance (une boucle de deux accords, ou une suite d'au moins trois accords jouee une fois sur deux accords : I bVII, i bVII, i IV, I II...), ou la navette eolienne i bVII bVI bVII sur quatre accords voisins",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, modal schemas et intro to pop schemas (subtonic shuttle I-bVII, Aeolian shuttle i-bVII-bVI-bVII, Dorian shuttle i-IV, Lydian shuttle I-II), lues le 2026-12-02",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-marche",
+      "titre": "Marche harmonique : un modele de deux accords enonce trois fois sur six accords voisins, chaque enonce transpose du meme nombre de degres (non nul) et gardant le meme ecart de degres entre ses deux accords (marche de quintes I IV vii iii vi ii, marche de Pachelbel I V vi iii IV I). Les qualites peuvent changer (marche diatonique). SUPPOSE : trois enonces au moins ; deux enonces feraient d'I IV V I une marche",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, diatonic sequences (\"A sequence is a pattern that has been repeated and transposed\" ; quintes descendantes, tierces descendantes ou Pachelbel, 5-6 ascendant), lue le 2026-12-02 ; Wikipedia, Sequence (music). Nombre d'enonces : supposition de Claude",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-sequences/",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-cadence-parfaite",
+      "titre": "Cadence parfaite (authentique) : un enchainement V (avec ou sans septieme) ou vii° vers la tonique, majeure ou mineure",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Cadence (\"An authentic cadence is a cadence from a dominant-functioning chord (commonly V) to the tonic chord (I)\" ; V7 ; viio a la place de V), lue le 2026-12-02 ; Wikipedia FR, Cadence harmonique (cadence parfaite : V puis I)",
+        "url": "https://en.wikipedia.org/wiki/Cadence",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-cadence-plagale",
+      "titre": "Cadence plagale : un enchainement IV ou iv (plagale mineure) vers la tonique",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Cadence (\"A plagal cadence is a cadence from IV to I\" ; la plagale mineure prend iv) et Plagal cadence, lues le 2026-12-02 ; Open Music Theory, blues-based schemas (iv cadentiel, IV-iv-I)",
+        "url": "https://en.wikipedia.org/wiki/Plagal_cadence",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-cadence-rompue",
+      "titre": "Cadence rompue : un enchainement V vers un accord majeur ou mineur pose sur le VIe degre ou le VIe abaisse (vi, VI ou bVI)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Cadence (cadence evitee ou rompue, \"most commonly V7-vi (or V7-bVI) in major or V7-VI in minor\"), lue le 2026-12-02 ; Wikipedia FR, Cadence harmonique (rompue : V vers un autre degre que I, le plus souvent VI)",
+        "url": "https://en.wikipedia.org/wiki/Cadence",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-demi-cadence",
+      "titre": "Demi-cadence : la progression (le cycle, en boucle) finit sur V",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Cadence (\"A half cadence ... is any cadence ending on V\"), lue le 2026-12-02 ; Wikipedia FR, Cadence harmonique",
+        "url": "https://en.wikipedia.org/wiki/Cadence",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-quintes",
+      "titre": "Cycle des quintes : au moins trois accords voisins dont les fondamentales descendent chacune d'une quinte (montent d'une quarte) : vi ii V, ii V I, iii vi ii...",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Circle progression (fondamentales en relation de quarte ascendante ou quinte descendante, vi-ii-V-I ; lue sur le miroir Wikiwand le 2026-12-02, la page Wikipedia refusee par la session) ; Wikipedia, Sequence (music)",
+        "url": "https://www.wikiwand.com/en/articles/Circle_progression",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-dominante-secondaire",
+      "titre": "Dominante secondaire : un accord ecrit V/x (ou V7/x, vii°/x), ou un accord majeur hors du mode suivi d'un accord du mode, majeur ou mineur, pose une quinte plus bas et qui n'est pas la tonique (V/ii, V/V, V/vi...), ou un accord diminue hors du mode suivi d'un tel accord un demi-ton plus haut",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Secondary chord (accord majeur qui se resout sur un autre degre que la tonique, V/V, V/ii, V/vi ; vii°7/V), lue le 2026-12-02 ; Open Music Theory, tonicization (V(7)/x et vii°7/x)",
+        "url": "https://en.wikipedia.org/wiki/Secondary_chord",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-emprunt",
+      "titre": "Emprunt (melange modal) : un accord qui a un son hors du mode et dont tous les sons sont dans le mode parallele (mineur naturel pour un mode a tierce majeure, majeur pour un mode a tierce mineure) : iv, ii°, bIII, bVI, bVII en majeur ; I (tierce picarde) en mineur. Ni un V/x, ni le V majeur ou le vii° du mineur (ils appartiennent a sa dominante)",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, modal mixture (\"mixing the notes from the parallel major and natural-minor modes\" ; iv, ii°, bIII, bVI, bVII), lue le 2026-12-02 ; Wikipedia, Borrowed chord (bVI le plus courant en majeur, tierce picarde en mineur)",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/modal-mixture/",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-sans-dominante",
+      "titre": "Sans dominante (boucle modale) : une tonique, et ni V majeur ni vii° : aucun accord ne porte la sensible avec la fonction de dominante (eolien i bVI bVII, i bVII bVI ; mixolydien I bVII IV ; bVII IV I)",
+      "niveau": "C",
+      "source": {
+        "ref": "Biamonte, Triadic Modal and Pentatonic Patterns in Rock Music, Music Theory Spectrum 32, 2010 (\"There is no V chord in the body of the song; all the cadences are plagal\" ; boucles eoliennes et mixolydiennes), lue le 2026-12-02 ; Temperley, Scalar Shift in Popular Music, MTO 17.4, 2011 (bVII-IV-I, I-bVII-vi-IV en mixolydien)",
+        "url": "https://escholarship.mcgill.ca/downloads/73666866p",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      },
+      "test": "familles"
+    },
+    {
+      "id": "famille-filtre",
+      "titre": "Filtre par famille de la liste des progressions : montrer seulement les progressions qui portent cette famille. Rien n'est retire du catalogue : le rang, le curseur Commune -> Rare et Nouvelle parcourent toujours la liste entiere, le numero d'une ligne reste son rang dans la liste entiere, et le filtre par style s'ajoute (les deux filtres a la fois)",
+      "niveau": "I",
+      "source": {
+        "ref": "retour d'ecoute 2 de Fx (DECISIONS.md : les deux modeles, liste classee puis familles de fonctions) ; cadrage du catalogue, section 4 (entree par famille) ; filtre d'affichage comme celui des styles : supposition de Claude",
+        "licence": "a nous"
+      },
+      "test": "familles",
+      "signe": "claude"
+    }
+  ]
+}

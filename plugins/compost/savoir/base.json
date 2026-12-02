@@ -17,7 +17,8 @@
     "regles/export.json",
     "regles/mcp.json",
     "regles/motifs.json",
-    "regles/styles.json"
+    "regles/styles.json",
+    "regles/familles-fonctions.json"
   ],
   "tables": [
     "tables/rock-corpus.json",

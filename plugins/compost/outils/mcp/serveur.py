@@ -146,15 +146,19 @@ def catalogue_progressions(
                                                       "premier degre.")] = True,
     graine: Annotated[int, Field(ge=0, description="Graine du tirage dans la queue (hors de la liste).")] = 0,
     tonique: Annotated[str, Field(description="Sans effet sur le catalogue (les chiffrages sont lus dans le mode).")] = "do",
+    famille: Annotated[str, Field(description="Famille de fonctions a garder (andalouse, axe, annees-50, anatole, "
+                                              "ii-v-i, double-plagale, eolienne, navette, marche, cadence-parfaite, "
+                                              "cadence-plagale, cadence-rompue, demi-cadence, quintes, "
+                                              "dominante-secondaire, emprunt, sans-dominante) ; vide : toutes.")] = "",
 ) -> str:
     """Catalogue des progressions d'un style : les k progressions permises les plus probables, de la plus commune a
     la plus rare, chacune avec sa part du style (probabilite du modele, pas un nombre de morceaux) et son contenu
     d'information en bits ; le nombre de progressions permises, la masse couverte par la liste, et une progression
-    tiree au hasard hors de la liste (la queue). Le classement est exact et ne depend que de la demande. N'ecrit
-    aucun fichier."""
+    tiree au hasard hors de la liste (la queue). Chaque ligne porte ses familles de fonctions entre crochets. Le
+    classement est exact et ne depend que de la demande. N'ecrit aucun fichier."""
     return _appel(outils.catalogue_progressions, mode=mode, style=style, accords=accords, sons=sons, k=k,
                   progression=progression, emprunts=emprunts, boucle=boucle, depart_tonique=depart_tonique,
-                  graine=graine, tonique=tonique)
+                  graine=graine, tonique=tonique, famille=famille)
 
 
 if __name__ == "__main__":

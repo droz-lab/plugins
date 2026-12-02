@@ -171,11 +171,25 @@ class Catalogue(unittest.TestCase):
         self.assertIn("progressions permises : 186 ; listees : 186 (toutes) ; masse couverte : 100.00 %", r)
         lignes = [l for l in r.splitlines() if l[:4].strip().isdigit()]
         self.assertEqual(len(lignes), 186)
-        # Chaque ligne finit par les deux styles ou la progression est la plus courante (regle style-score).
-        self.assertTrue(all(re.search(r"  \([^()]+ \d+\.\d\d, [^()]+ \d+\.\d\d\)$", l) for l in lignes))
+        # Chaque ligne finit par les deux styles ou la progression est la plus courante (regle style-score), puis ses
+        # familles de fonctions entre crochets s'il y en a (regles famille-...).
+        self.assertTrue(all(re.search(r"  \([^()]+ \d+\.\d\d, [^()]+ \d+\.\d\d\)(  \[[^\[\]]+\])?$", l) for l in lignes))
+        self.assertTrue(any(l.endswith("I V vi IV  (" + l.rsplit("  (", 1)[1].split(")")[0] + ")  [axe, plagale, rompue]")
+                            for l in lignes))
         lignes = [l.rsplit("  (", 1)[0] for l in lignes]
         self.assertTrue(lignes[0].endswith("I IV I IV"))
         self.assertIn("vide, la liste est complete", r)
+
+    def test_filtre_famille(self):
+        """Filtre par famille (regle famille-filtre) : seulement les lignes qui la portent, rang de la liste entiere."""
+        r = outils.catalogue_progressions("ionien", "rock-pop-folk", accords=4, k=500, famille="axe")
+        lignes = [l for l in r.splitlines() if l[:4].strip().isdigit()]
+        self.assertEqual(len(lignes), 1)
+        self.assertIn("I V vi IV", lignes[0])
+        self.assertIn("filtre : famille Axe I V vi IV", r)
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.catalogue_progressions("ionien", "rock-pop-folk", famille="nulle-part")
+        self.assertIn("famille-andalouse", str(e.exception))
 
     def test_meme_demande_meme_liste(self):
         a = outils.catalogue_progressions("eolien", "rock-pop-folk", accords=8, sons=4, k=20, graine=3)
