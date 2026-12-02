@@ -65,6 +65,7 @@ struct Table
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
     char chiffrages[casesMax][chiffrageMax] {};
     int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
+    int accords = 0;              // longueur du cycle de ces reglages : case k de la table = case k % accords du cycle
     std::uint32_t numero = 0; // monte a chaque publication
 };
 static_assert (std::is_trivially_copyable_v<Table>);
@@ -88,6 +89,23 @@ compost::Suggestions suggestionsDe (const compost::Base&, const Reglages&, int i
 
 // Vrai si "chiffrage" se lit dans le mode des reglages (le generateur l'acceptera comme case imposee).
 bool chiffrageLisible (const compost::Base&, const Reglages&, const std::string& chiffrage, std::string& erreur);
+
+// Selecteur d'accords (palier 2, etape 5). Les accords du mode des reglages (triades ou quatre sons), en chiffrage
+// classique, dans l'ordre des degres. Vide si le mode n'est pas dans la base.
+std::vector<std::string> accordsDuModeDe (const compost::Base&, const Reglages&);
+
+// Un accord hors du mode qu'on peut imposer a une case : emprunt a un mode parallele (meme tonique) ou dominante
+// secondaire. "origine" : le nom court du mode d'ou il vient, ou "dominante secondaire".
+struct Emprunt
+{
+    std::string chiffrage;
+    std::string origine;
+};
+// Au plus empruntsMax, sans doublon (memes sons, meme basse) ni accord du mode ; chacun se relit dans le mode
+// (chiffrageLisible). Ordre : les modes paralleles usuels (majeur, mineur, dorien, mixolydien, phrygien, lydien, mineur
+// harmonique, mineur melodique), puis les dominantes secondaires.
+constexpr int empruntsMax = 16;
+std::vector<Emprunt> empruntsDe (const compost::Base&, const Reglages&);
 
 // Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);

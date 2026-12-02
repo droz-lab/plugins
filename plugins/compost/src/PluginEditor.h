@@ -5,17 +5,111 @@
 #include <droz/ui.h>
 
 #include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
 
-/** Le cycle du chef : une case par accord, son chiffrage, les quatre voix en points (basse en bas), la case jouee en
-    orange. Premiere forme de la "carte" du plan ; l'interface complete vient a l'etape 5. */
-class Cycle final : public droz::ui::Visual
+// Interface du 0.1 (paliers/PALIER-2.md, etape 5). Une seule page, trois profondeurs (plan) : la bande des reglages
+// du chef en haut, le cycle au centre (une case par accord), le cadre secondaire en bas ; le selecteur d'accords
+// s'ouvre sur place, par-dessus le cycle, au clic sur une case. Sur un pupitre, les reglages du chef sont grises.
+
+/** Le cycle : une case par accord, son chiffrage, les quatre voix en points (basse en bas), la case jouee en orange.
+    Une case imposee porte un carre plein (reglee ici), une case libre un "?" discret (tiree par la graine). Clic sur
+    une case : "clic" recoit l'indice dans le cycle (0 a accords - 1). Lit tout par std::atomic ou par des copies prises
+    sur le fil de message ; jamais rien du fil audio. */
+class Cycle final : public droz::ui::Visual, public juce::SettableTooltipClient
 {
 public:
     explicit Cycle (PluginProcessor& p) : processor (p) {}
     void draw (juce::Graphics& g, juce::Rectangle<float> area, double seconds) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+    std::function<void (int)> clic; // indice dans le cycle
+    int ouverte = -1;               // case dont le selecteur est ouvert (cadre clair), -1 : aucune
+
+    /** Indice dans le cycle de la case sous "position" (coordonnees du composant), -1 si aucune. */
+    int caseSous (juce::Point<float> position) const;
 
 private:
+    juce::Rectangle<float> boite (int k, int cases) const; // case k de la table, en coordonnees du composant
+    int accordsDuCycle (const compost_plugin::Table&) const;
+    bool chef() const;
+
     PluginProcessor& processor;
+    int survolee = -1; // indice dans la table
+};
+
+/** Selecteur d'accords d'une case (picker). Trois rangees : les suggestions du moteur en tete avec leur probabilite
+    (calculees hors du fil de message : jusqu'a 0,5 s), les accords du mode a place fixe (ordre des degres), les
+    emprunts (modes paralleles, dominantes secondaires). Un clic fixe la case ; "Liberer" la rend a la graine ; un
+    chiffrage tape a la main s'impose aussi. Echap ou "Fermer" ferme. */
+class Selecteur final : public juce::Component, private juce::Timer
+{
+public:
+    explicit Selecteur (PluginProcessor&);
+    ~Selecteur() override;
+
+    void ouvrir (int indice);
+    void fermer();
+    int indice() const noexcept { return caseOuverte; }
+    std::function<void()> surFermeture;
+
+    void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override; // les chiffrages, par-dessus les boutons
+    void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
+
+    // Releve les suggestions calculees (minuterie du fil de message ; appele aussi par les tests et la capture).
+    // Vrai quand celles de la case ouverte sont arrivees.
+    bool relever();
+    bool suggestionsRecues() const noexcept { return recues; }
+
+private:
+    struct Choix
+    {
+        std::unique_ptr<juce::TextButton> bouton;
+        juce::String chiffrage;
+        double probabilite = -1.0; // suggestions seulement
+    };
+
+    void timerCallback() override { relever(); }
+
+    // Boite aux lettres entre le fil de calcul et le fil de message : partagee, elle survit a l'editeur.
+    struct Courrier
+    {
+        juce::CriticalSection verrou;
+        int generation = -1;
+        std::optional<compost::Suggestions> suggestions;
+    };
+    std::shared_ptr<Courrier> courrier = std::make_shared<Courrier>();
+    void choisir (const juce::String& chiffrage);
+    void reconstruire (bool tout);
+    Choix& ajouter (std::vector<Choix>&, const juce::String& chiffrage, const juce::String& aide);
+    void placer (std::vector<Choix>&, juce::Rectangle<int>& zone, int largeur);
+
+    PluginProcessor& processor;
+    int caseOuverte = -1;
+    juce::String actuel;  // chiffrage impose a la case, vide si libre
+    juce::String joue;    // chiffrage que la table donne a la case
+    std::vector<std::string> duMode;
+    std::vector<compost_plugin::Emprunt> emprunts;
+    compost::Suggestions suggestions;
+    bool recues = false;
+    int generation = 0;
+    juce::String message;
+
+    std::vector<Choix> enTete, mode, ailleurs;
+    juce::TextButton liberer, fermerBouton, fixer;
+    juce::TextEditor saisie;
+
+    juce::Rectangle<int> titre, zoneEnTete, zoneMode, zoneEmprunts, zoneMessage;
+    juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts;
+
+    juce::ThreadPool calcul { juce::ThreadPoolOptions {}.withThreadName ("Compost suggestions").withNumberOfThreads (1) };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Selecteur)
 };
 
 /** Bouton qu'on tire vers une piste du DAW : il depose le clip MIDI du role. */
@@ -53,30 +147,59 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    // Capture et tests : ouvre le selecteur sur une case du cycle.
+    void ouvrirSelecteur (int indice);
+    Selecteur& selecteurOuvert() noexcept { return selecteur; }
+
+    static constexpr int largeurDefaut = 800, hauteurDefaut = 560;
+    static constexpr int largeurMin = 680, hauteurMin = 480;
+
 private:
     void timerCallback() override;
     juce::String etat() const;
+    void nouvelleGraine();
+    void choisirEmplacement (int k);
+    void griser();
 
     PluginProcessor& processor;
     bool ready = false; // vrai une fois la taille gardee restauree
 
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
+
+    // Bande du chef (et l'instance : mode, role).
+    juce::ComboBox mode, role, tonique, gamme, style;
+    juce::Slider surprise { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
+    juce::TextButton nouvelle;
+    juce::TextButton emplacements[PluginProcessor::nbEmplacements];
+
     Cycle cycle;
-    juce::ComboBox mode, role, tonique, sortie;
-    droz::ui::Knob temoin { juce::String::fromUTF8 ("Témoin"),
-                            juce::String::fromUTF8 ("Niveau du petit son interne, pour entendre sans synthé. Double-clic : valeur par défaut."),
-                            " %" };
+    Selecteur selecteur;
+
+    // Cadre secondaire.
+    juce::ComboBox accords, sons, rythme, texture, sortie;
+    juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     BoutonClip clipBasse, clipAccords; // un fichier MIDI par role
 
-    using Choix = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
-    std::unique_ptr<Choix> modeAttache, roleAttache, toniqueAttache, sortieAttache;
-    juce::AudioProcessorValueTreeState::SliderAttachment temoinAttache;
+    using AttacheMenu = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+    using AttacheCurseur = juce::AudioProcessorValueTreeState::SliderAttachment;
+    std::vector<std::unique_ptr<AttacheMenu>> attachesMenus;
+    std::vector<std::unique_ptr<AttacheCurseur>> attachesCurseurs;
 
-    juce::Rectangle<int> cadre;            // cadre des reglages
-    juce::Rectangle<int> libelles[4];      // au-dessus de chaque menu
+    // Libelles des controles (dessines dans paint), cadre secondaire.
+    struct Libelle
+    {
+        juce::String texte;
+        juce::Component* controle = nullptr;
+        juce::Rectangle<int> zone;
+    };
+    std::vector<Libelle> libelles;
+    juce::Rectangle<int> bande, cadre;
     juce::String dernierEtat;
+    bool dernierChef = true;
+    juce::String derniereEmpreinte; // reglages qui changent ce que propose le selecteur
 
-    juce::TooltipWindow tooltips { this };
+    juce::TooltipWindow tooltips { this, 600 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

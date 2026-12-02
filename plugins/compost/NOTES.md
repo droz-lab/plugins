@@ -629,3 +629,52 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     proposera que les suggestions) ; l'emplacement est lu 20 fois par seconde sur le fil de message, pas a
     l'echantillon : un rendu hors ligne peut sauter un changement d'emplacement automatise (comme les autres reglages
     du chef, qui recomposent hors du fil audio).
+
+- Palier 2, etape 5 (2026-12-02) : interface `droz::ui` et selecteur d'accords. Version du plugin inchangee (0.0.2, la
+  0.1.0 vient a l'etape 6, apres l'ecoute) ; moteur inchange.
+  - Releve avant d'ecrire le selecteur (sources ouvertes, rien de copie). Hookpad (hooktheory.com/hookpad-3-user-guide,
+    hooktheory.com/blog/hookpad-chord-progressions) : palette de 7 degres a place fixe, couleur fixe par degre,
+    emprunts et accords secondaires dans un panneau a part, suggestions "Magic" notees de 1 a 100 selon la frequence
+    dans TheoryTab, rangees en Safe / Adventurous / Spicy ; reproche : la palette se vide apres des accords rares.
+    Scaler 3 (soundonsound.com/reviews/scaler-music-scaler-3, musictech.com/reviews/plug-ins/scaler-3-review,
+    forum.scalermusic.com) : accords tires dans la sequence, ampoule de suggestions sans probabilite, emprunts par clic
+    droit et pages multiples ; reproches : interface chargee, "shows results and not reasons", remplacement par
+    glisser peu fiable. Captain Chords (mixedinkey.com/captain-plugins, soundonsound.com) : rangee des 7 triades de la
+    tonalite et une rangee de variantes, saisie libre ; pas de suggestion probabiliste ; reproche : resultats "pareils".
+    Chordjam (manuel Audiomodern) : un accord verrouille s'affiche en orange et le hasard ne le touche plus. Ableton
+    Live 12 (Stacks) : pave Tonnetz, racine limitee a la gamme du clip. Le plan (marche) : Hookpad pour le stockage en
+    degres et le classement par popularite ; rejet du mini-DAW et des fonctions cachees.
+  - Retenu : degres a place fixe (on reconnait un accord a sa position, pas a une teinte, charte a un seul orange) ;
+    suggestions en tete avec une barre orange et leur pourcentage, les memes probabilites que le tirage (une case libre
+    tire "avec ces chances-la") ; emprunts dans une rangee a part, l'origine en info-bulle ; fixer = carre orange sur
+    la case (reglee ici, l'idee du verrou de Chordjam), liberer d'un clic ; saisie libre du chiffrage ; pas de liste
+    vide (les accords du mode restent toujours la) ; tout sur une page, rien au fond d'un menu. Laisse : codage par
+    couleur, pages multiples, ecoute au survol (a voir a l'etape 6), familles sur / aventureux / epice (le pourcentage
+    le dit deja).
+  - Interface : en-tete, bande (Mode et Role a gauche, filet, Tonique, Gamme, Style, Surprise ; Graine et "Nouvelle",
+    8 boutons d'Emplacement), cycle au centre (chiffrage, fixee ou libre, quatre voix, numero de case, case jouee
+    cerclee d'orange ; clic = selecteur), cadre "Cycle et sortie" (Accords, Sons, Rythme, Texture, Sortie, Temoin, deux
+    zones a glisser), pied. Reglages du chef grises sur un pupitre. Fenetre 800 x 560 par defaut, 680 x 480 au moins.
+    Libelles du reglage `rythme` raccourcis ("Un par mesure") : seul le texte change.
+  - Selecteur (`Selecteur`, dans `PluginEditor`) : suggestions (`PluginProcessor::suggestions`) calculees dans un fil a
+    part (ThreadPool d'un fil), deposees dans un "courrier" partage releve par une minuterie de l'interface ; un calcul
+    d'une ouverture plus ancienne est ignore (et retire s'il n'a pas commence) ; l'editeur detruit attend le calcul en
+    cours. A l'arrivee des suggestions, seule leur rangee est refaite (un clic commence ailleurs n'est pas perdu).
+    `accordsDuModeDe` et `empruntsDe` (src/Chef.h) : accords du mode en chiffrage (triades, et septiemes en quatre
+    sons, comme le moteur) ; emprunts sans doublon de sons, relus dans le mode, 16 au plus. La table porte la longueur
+    du cycle (`Table::accords`) : la case k de la table est la case k % accords du cycle, meme si le reglage a deja
+    change. Changer gamme, sons, longueur, tonique ou emplacement rouvre le selecteur (ou le ferme si la case sort).
+  - Tests (`compost_routage`, etape5) : sept triades d'eolien ; emprunts lisibles, hors du mode, sans doublon, 16 au
+    plus pour les 25 gammes en triades et quatre sons ; 45 emprunts imposes a la case 2 se composent (ionien triades,
+    eolien et dorien quatre sons) ; suggestions ecrites comme les accords du mode (eolien, ionien quatre sons,
+    fx-mineur-plus quatre sons) ; editeur cree, selecteur ouvert et suggestions recues, editeur detruit en plein
+    calcul. Captures : `COMPOST_CAPTURE=<dossier>` ecrit l'interface et le selecteur (defaut et taille minimale, pire
+    cas fx-mineur-plus quatre sons).
+  - Relecture par un second agent avant fusion (2026-12-02) : ni plantage ni acces au fil audio ; charte respectee.
+    Corrige : selecteur perime quand le cycle ou la gamme change (il se rouvre ou se ferme) ; indice de case lu dans
+    la table et non dans le reglage ; ordre des emprunts conforme au commentaire et plus utile (triades de tous les
+    modes avant les septiemes, modes les plus empruntes d'abord) ; calculs qui s'empilaient ; boutons recrees sous la
+    souris ; marque des cases etroites ; tests renforces (trois gammes, ecriture commune). Constate en corrigeant : en
+    quatre sons, le moteur choisit parmi triades ET septiemes ; le selecteur montre donc les deux. Laisse, accepte :
+    a la taille minimale, avec fx-mineur-plus en quatre sons (21 accords du mode), les emprunts ne tiennent plus et le
+    selecteur invite a agrandir ou a taper le chiffrage.

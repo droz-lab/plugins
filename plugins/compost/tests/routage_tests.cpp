@@ -1,4 +1,5 @@
 // Tests du plugin entier, lances par ctest (compost_routage) : ce que l'essai dans Live suppose deja acquis.
+#include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "Savoir.h"
 
@@ -1255,6 +1256,179 @@ void etape4()
 }
 } // namespace
 
+/** Interface (palier 2, etape 5) : selecteur d'accords (accords du mode, emprunts), editeur ouvert et ferme. */
+void etape5()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+
+    Reglages r; // eolien, triades
+    const auto mode = accordsDuModeDe (base, r);
+    juce::StringArray m;
+    for (const auto& a : mode)
+        m.add (juce::String::fromUTF8 (a.c_str()));
+    verifier (mode.size() == 7 && mode.front() == "i", "selecteur : les sept triades d'eolien, la tonique en tete", m.joinIntoString (" "));
+
+    // Emprunts : lisibles dans le mode, hors du mode, sans doublon, bornes ; pour toutes les gammes, triades et quatre sons.
+    bool lisibles = true, horsMode = true, sansDoublon = true, bornes = true, tousVides = true;
+    juce::String detail;
+    for (int g = 0; g < nbModes; ++g)
+        for (const int sons : { 3, 4 })
+        {
+            Reglages q;
+            q.gamme = g;
+            q.sons = sons;
+            const auto duMode = accordsDuModeDe (base, q);
+            const auto e = empruntsDe (base, q);
+            bornes = bornes && static_cast<int> (e.size()) <= empruntsMax;
+            tousVides = tousVides && e.empty();
+            for (size_t i = 0; i < e.size(); ++i)
+            {
+                std::string err;
+                if (! chiffrageLisible (base, q, e[i].chiffrage, err))
+                {
+                    lisibles = false;
+                    detail = juce::String (modesDuPlugin[g]) + " " + juce::String::fromUTF8 (e[i].chiffrage.c_str());
+                }
+                horsMode = horsMode && std::find (duMode.begin(), duMode.end(), e[i].chiffrage) == duMode.end();
+                for (size_t j = 0; j < i; ++j)
+                    sansDoublon = sansDoublon && e[j].chiffrage != e[i].chiffrage;
+            }
+        }
+    verifier (lisibles && horsMode && sansDoublon && bornes && ! tousVides,
+              "selecteur : emprunts lisibles, hors du mode, sans doublon, 16 au plus (toutes gammes)", detail);
+
+    // En majeur, les emprunts usuels du mineur et les dominantes secondaires sont la ; imposes, ils se composent (ionien
+    // en triades, eolien et dorien en quatre sons).
+    Reglages majeur;
+    majeur.gamme = 0; // ionien
+    juce::StringArray noms;
+    bool iv = false, secondaire = false;
+    for (const auto& x : empruntsDe (base, majeur))
+    {
+        noms.add (juce::String::fromUTF8 (x.chiffrage.c_str()));
+        iv = iv || x.chiffrage == "iv";
+        secondaire = secondaire || x.origine == "dominante secondaire";
+    }
+    verifier (iv && secondaire, "selecteur : ionien, iv emprunte et dominantes secondaires", noms.joinIntoString (" "));
+    int composes = 0, essais = 0;
+    juce::String rates;
+    for (const auto& [gamme, sons] : { std::pair { 0, 3 }, std::pair { 5, 4 }, std::pair { 1, 4 } })
+    {
+        Reglages q;
+        q.gamme = gamme;
+        q.sons = sons;
+        for (const auto& x : empruntsDe (base, q))
+        {
+            Reglages avec = q;
+            saisir (avec.cases[1], x.chiffrage);
+            Table t;
+            std::string err;
+            ++essais;
+            if (composerTable (base, avec, t, err) && std::string (t.chiffrages[1]) == x.chiffrage && t.accords == q.accords)
+                ++composes;
+            else
+                rates << " " << modesDuPlugin[gamme] << ":" << juce::String::fromUTF8 (x.chiffrage.c_str());
+        }
+    }
+    verifier (composes == essais, "selecteur : chaque emprunt impose a la case 2 se compose (3 gammes)",
+              juce::String (composes) + "/" + juce::String (essais) + rates);
+
+    // Les suggestions du moteur s'ecrivent comme les accords du mode du selecteur (sinon tout serait grise).
+    {
+        bool memeEcriture = true;
+        juce::String hors;
+        for (const auto& [gamme, sons] : { std::pair { 5, 3 }, std::pair { 0, 4 }, std::pair { 24, 4 } })
+        {
+            Reglages q;
+            q.gamme = gamme;
+            q.sons = sons;
+            const auto duMode = accordsDuModeDe (base, q);
+            const auto sug = suggestionsDe (base, q, 1);
+            memeEcriture = memeEcriture && sug && ! sug.accords.empty();
+            for (const auto& a : sug.accords)
+                if (std::find (duMode.begin(), duMode.end(), a.chiffrage) == duMode.end())
+                {
+                    memeEcriture = false;
+                    hors << " " << juce::String::fromUTF8 (a.chiffrage.c_str());
+                }
+        }
+        verifier (memeEcriture, "selecteur : suggestions ecrites comme les accords du mode", hors);
+    }
+    {
+        Reglages q; // eolien, quatre sons : pour l'oeil
+        q.sons = 4;
+        juce::StringArray n;
+        for (const auto& x : empruntsDe (base, q))
+            n.add (juce::String::fromUTF8 (x.chiffrage.c_str()));
+        verifier (! n.isEmpty(), "selecteur : eolien quatre sons, emprunts", n.joinIntoString (" "));
+    }
+
+    // Editeur : s'ouvre, le selecteur recoit les suggestions hors du fil de message, se ferme ; detruit en plein calcul.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        verifier (editeur != nullptr && ed->getWidth() >= PluginEditor::largeurMin, "interface : editeur cree a sa taille");
+        if (editeur != nullptr)
+        {
+            editeur->ouvrirSelecteur (1);
+            const auto fin = juce::Time::getMillisecondCounter() + 20000;
+            while (! editeur->selecteurOuvert().relever() && juce::Time::getMillisecondCounter() < fin)
+                juce::Thread::sleep (10);
+            verifier (editeur->selecteurOuvert().suggestionsRecues() && editeur->selecteurOuvert().isVisible(),
+                      "interface : selecteur ouvert, suggestions recues hors du fil de message");
+
+            // Captures pour la revue (COMPOST_CAPTURE = dossier) : le cycle avec une case jouee, puis le selecteur.
+            if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty())
+            {
+                const auto ecrire = [&] (const char* nom)
+                {
+                    const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+                    juce::File f = juce::File (dossier).getChildFile (nom);
+                    f.deleteFile();
+                    juce::FileOutputStream out (f);
+                    juce::PNGImageFormat().writeImageToStream (img, out);
+                };
+                ecrire ("compost-selecteur.png");
+                editeur->selecteurOuvert().fermer();
+                p.vuCase = 1;
+                juce::String e;
+                p.saisirCase (2, "iv", e);
+                p.chef().attendre (20000);
+                ecrire ("compost-interface.png");
+                p.saisirCase (2, "", e);
+                p.vuCase = -1;
+
+                // Le pire cas a la taille minimale : fx-mineur-plus en quatre sons, 8 accords, deux par mesure.
+                const auto regler = [&p] (const char* id, float v)
+                {
+                    auto* q = p.apvts.getParameter (id);
+                    q->setValueNotifyingHost (q->convertTo0to1 (v));
+                };
+                regler ("gamme", static_cast<float> (nbModes - 1));
+                regler ("sons", 1.0f);
+                regler ("accords", 8.0f);
+                regler ("rythme", 1.0f);
+                p.chef().attendre (20000);
+                ed->setSize (PluginEditor::largeurMin, PluginEditor::hauteurMin);
+                editeur->ouvrirSelecteur (3);
+                const auto fin2 = juce::Time::getMillisecondCounter() + 20000;
+                while (! editeur->selecteurOuvert().relever() && juce::Time::getMillisecondCounter() < fin2)
+                    juce::Thread::sleep (10);
+                ecrire ("compost-selecteur-min.png");
+                editeur->selecteurOuvert().fermer();
+                ecrire ("compost-interface-min.png");
+            }
+            editeur->ouvrirSelecteur (2); // calcul en cours au moment de detruire l'editeur
+        }
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+        verifier (true, "interface : editeur detruit pendant un calcul de suggestions, sans plantage");
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -1266,6 +1440,7 @@ int main()
 
     lecture();
     etape4();
+    etape5();
 
     {
         Banc b;
