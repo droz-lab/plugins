@@ -110,6 +110,8 @@ juce::String nom (int lettre, int alteration)
     }
 }
 
+juce::String nom (int lettre, int alteration, int octave) { return nom (lettre, alteration) + juce::String (octave - 1); }
+
 std::array<int, 7> alterationsArmature (int quintes) noexcept
 {
     static constexpr int dieses[7] { 3, 0, 4, 1, 5, 2, 6 }; // fa do sol re la mi si
@@ -224,11 +226,11 @@ float largeurDebut (int quintes, float interligne) noexcept
 
 namespace
 {
-// Deux colonnes d'alterations, deux tetes (seconde), puis deux colonnes de noms de 3,2 interlignes (une seconde pousse
+// Deux colonnes d'alterations, deux tetes (seconde), puis deux colonnes de noms de 3,8 interlignes (une seconde pousse
 // les noms apres la tete decalee et le second nom dans la colonne suivante) ; en interlignes, plus 8 pixels de marge.
 float facteurAccord (bool noms) noexcept
 {
-    return 2.0f * pasAlteration + 0.3f + 2.0f * largeurTete + (noms ? 0.5f + 2.0f * 3.2f : 0.0f);
+    return 2.0f * pasAlteration + 0.3f + 2.0f * largeurTete + (noms ? 0.5f + 2.0f * 3.8f : 0.0f);
 }
 } // namespace
 
@@ -325,7 +327,7 @@ void dessinerAccord (juce::Graphics& g, float x, const Mise& mise, const Accord&
     const float taille = juce::jlimit (9.0f, 13.0f, 1.1f * s);
     const auto police = droz::ui::body (taille);
     const float xNoms = xTete + largeurTete * s * (decalage ? 2.0f : 1.0f) + 0.5f * s;
-    const float colonne = 3.2f * s;
+    const float colonne = 3.8f * s;
     std::array<float, voixTable> ys {};
     std::array<int, voixTable> cols {};
     std::array<int, voixTable> ordre {};
@@ -352,7 +354,7 @@ void dessinerAccord (juce::Graphics& g, float x, const Mise& mise, const Accord&
         ys[static_cast<size_t> (j)] = y;
         cols[static_cast<size_t> (j)] = col;
         g.setColour (couleur (n.voix));
-        g.drawText (nom (n.lettre, n.alteration),
+        g.drawText (nom (n.lettre, n.alteration, n.octave),
                     juce::Rectangle<float> (xNoms + static_cast<float> (col) * colonne, y - taille * 0.6f, colonne, taille * 1.2f),
                     juce::Justification::centredLeft, false);
     }

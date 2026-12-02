@@ -744,3 +744,16 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   - Relecture par un second agent : corrige les colonnes d'alterations comptees sans l'ecart des portees (test
     ajoute), la largeur reservee aux noms (seconde), le message de portee indisponible, le texte d'aide du selecteur
     qui ne tenait pas, l'armature bornee a 7, la FICHE (ecart des liaisons, notes orange du role).
+
+## Retours de Fx sur le 0.0.4 (2026-12-02), version 0.0.5
+
+- Graine "qui ne fait plus rien" : seulement a Surprise 0 (la progression la plus probable, sans tirage) ; voulu, et
+  l'etape C remplace Surprise par le rang Commune -> Rare. Test ajoute : le curseur de l'interface change la
+  progression (minuterie des emplacements comprise).
+- Temoin "accords ou basse" : il joue ce que sort l'instance ; Sortie "Les quatre voix" les fait entendre ensemble.
+- Ecoute au clic : `PluginProcessor::ecouter` (demande fixe sous SpinLock, numero qui monte), jouee par le fil audio
+  (`jouerEcoute`) sur la sortie MIDI et le temoin, une seconde, a l'arret comme en lecture (choix de Fx). Disposition
+  d'un chiffrage du selecteur : `dispositionEcoute` (Chef.cpp). Le temoin ne relache plus ses voix a l'arret pendant
+  une ecoute.
+- Octave ecrite sur la portee (choix de Fx), a la francaise. Chiffrage deplace au-dessus du cycle. Selecteur : le
+  message "le moteur classe..." n'apparait qu'apres 400 ms (il clignotait a chaque ouverture).

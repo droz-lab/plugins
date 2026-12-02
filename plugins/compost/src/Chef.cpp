@@ -293,6 +293,40 @@ compost::Suggestions suggestionsDe (const compost::Base& base, const Reglages& r
     return compost::suggestions (base, *d, indice);
 }
 
+bool dispositionEcoute (const compost::Base& base, const Reglages& r, const std::string& chiffrage, int (&hauteurs)[voixTable])
+{
+    const auto* mode = r.gamme >= 0 && r.gamme < nbModes ? base.mode (modesDuPlugin[r.gamme]) : nullptr;
+    const auto* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (systeme == nullptr || systeme->periode != 12 || chiffrage.empty() || chiffrage.size() >= static_cast<size_t> (chiffrageMax))
+        return false;
+    const auto ton = compost::toniqueSimple (*systeme, *mode, ((r.tonique % 12) + 12) % 12);
+    const auto lu = compost::lireAccord (*systeme, mode->degres, chiffrage);
+    if (! ton || ! lu || ! lu.valeur.has_value())
+        return false;
+    const auto sons = compost::notesAccord (*systeme, *ton, *lu.valeur);
+    if (sons.empty())
+        return false;
+    // La basse : le premier son rendu par le moteur (la note de basse de l'accord), entre mi2 (40) et re#3 (51).
+    const int basse = systeme->classeNote (sons.front());
+    hauteurs[0] = 40 + ((basse - 40) % 12 + 12) % 12;
+    // Le dessus : les autres sons, puis la fondamentale reprise, serres a partir du sol3 (55).
+    int dessus[voixTable - 1] {};
+    int n = 0;
+    for (size_t k = 1; k < sons.size() && n < voixTable - 1; ++k)
+        dessus[n++] = systeme->classeNote (sons[k]);
+    for (size_t k = 0; n < voixTable - 1; k = (k + 1) % sons.size())
+        dessus[n++] = systeme->classeNote (sons[k]);
+    int plancher = 55;
+    for (int v = 0; v < voixTable - 1; ++v)
+    {
+        int h = plancher + ((dessus[v] - plancher) % 12 + 12) % 12;
+        hauteurs[v + 1] = h;
+        plancher = h + 1;
+    }
+    std::sort (hauteurs + 1, hauteurs + voixTable);
+    return true;
+}
+
 bool chiffrageLisible (const compost::Base& base, const Reglages& r, const std::string& chiffrage, std::string& erreur)
 {
     const auto* mode = r.gamme >= 0 && r.gamme < nbModes ? base.mode (modesDuPlugin[r.gamme]) : nullptr;

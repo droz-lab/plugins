@@ -103,7 +103,11 @@ private:
         double probabilite = -1.0; // suggestions seulement
     };
 
-    void timerCallback() override { relever(); }
+    void timerCallback() override;
+    // Le message "le moteur classe..." n'apparait qu'au-dela de ce delai : un calcul rapide ne fait rien clignoter.
+    static constexpr juce::uint32 delaiAnnonce = 400; // ms
+    juce::uint32 ouvertA = 0;
+    bool annonce = false;
 
     // Boite aux lettres entre le fil de calcul et le fil de message : partagee, elle survit a l'editeur.
     struct Courrier
@@ -228,7 +232,7 @@ private:
         juce::Rectangle<int> zone;
     };
     std::vector<Libelle> libelles;
-    juce::Rectangle<int> bande, cadre;
+    juce::Rectangle<int> bande, cadre, dessusCycle;
     juce::String dernierEtat;
     bool dernierChef = true;
     juce::String derniereEmpreinte; // reglages qui changent ce que propose le selecteur

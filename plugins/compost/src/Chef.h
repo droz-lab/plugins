@@ -113,6 +113,12 @@ std::optional<compost::Demande> demandeDe (const compost::Base&, const Reglages&
 // 21 accords possibles) : l'interface le lancera hors du fil de message (etape 5).
 compost::Suggestions suggestionsDe (const compost::Base&, const Reglages&, int indice);
 
+// Ecoute au clic (retours de Fx sur le 0.0.4) : une disposition simple de l'accord "chiffrage" dans le mode et la tonique
+// des reglages, pour l'entendre avant de le choisir. Basse : la note de basse de l'accord (fondamentale, ou celle du
+// renversement), entre mi2 et re#3 ; dessus : les autres sons (les trois premiers apres la basse, la fondamentale
+// reprise s'il en manque), serres au-dessus du sol3. "hauteurs" de la basse vers le haut. Faux si l'accord ne se lit pas.
+bool dispositionEcoute (const compost::Base&, const Reglages&, const std::string& chiffrage, int (&hauteurs)[voixTable]);
+
 // Vrai si "chiffrage" se lit dans le mode des reglages (le generateur l'acceptera comme case imposee).
 bool chiffrageLisible (const compost::Base&, const Reglages&, const std::string& chiffrage, std::string& erreur);
 

@@ -477,6 +477,91 @@ void PluginProcessor::jouerCase (std::int64_t indice, int echantillon) noexcept
     }
 }
 
+void PluginProcessor::ecouter (const int (&hauteurs)[compost_plugin::voixTable]) noexcept
+{
+    const juce::SpinLock::ScopedLockType v (verrouEcoute);
+    for (int k = 0; k < compost_plugin::voixTable; ++k)
+        demandeEcoute.hauteurs[k] = juce::jlimit (0, 127, hauteurs[k]);
+    ++demandeEcoute.numero;
+}
+
+bool PluginProcessor::ecouterChiffrage (const juce::String& chiffrage)
+{
+    compost_plugin::Reglages r;
+    reglagesDuChef (r);
+    r.gamme = choix (pGamme, compost_plugin::nbModes - 1);
+    r.tonique = choix (pTonique, 11);
+    int h[compost_plugin::voixTable] {};
+    if (! compost_plugin::dispositionEcoute (compost_plugin::baseEmbarquee(), r, chiffrage.toStdString(), h))
+        return false;
+    ecouter (h);
+    return true;
+}
+
+bool PluginProcessor::lectureFaitSonner (int canal, int hauteur) const noexcept
+{
+    for (const auto& a : actives)
+        if (a.tenue && a.canal == canal && a.hauteur == hauteur)
+            return true;
+    return false;
+}
+
+void PluginProcessor::couperEcoute (int echantillon) noexcept
+{
+    for (auto& n : ecoute)
+    {
+        if (n.sonne && ! lectureFaitSonner (n.canal, n.hauteur))
+            sortieMidi.addEvent (juce::MidiMessage::noteOff (n.canal, n.hauteur), echantillon);
+        n.sonne = false;
+    }
+    resteEcoute = 0;
+}
+
+void PluginProcessor::jouerEcoute (int numSamples) noexcept
+{
+    // Une nouvelle demande : la precedente s'arrete, la nouvelle attaque au debut du bloc. Verrou pris : on verra la
+    // demande au bloc suivant.
+    DemandeEcoute d;
+    bool nouvelle = false;
+    {
+        const juce::SpinLock::ScopedTryLockType v (verrouEcoute);
+        if (v.isLocked() && demandeEcoute.numero != ecouteVue)
+        {
+            d = demandeEcoute;
+            ecouteVue = d.numero;
+            nouvelle = true;
+        }
+    }
+    if (nouvelle)
+    {
+        couperEcoute (0);
+        for (int v = 0; v < compost_plugin::voixTable; ++v)
+        {
+            const int role = v == 0 ? roleBasse : roleAccords;
+            if (! joueTout && role != roleJoue)
+                continue;
+            const int canal = role + 1, h = d.hauteurs[v];
+            bool deja = lectureFaitSonner (canal, h);
+            for (const auto& n : ecoute)
+                deja = deja || (n.sonne && n.canal == canal && n.hauteur == h);
+            if (deja)
+                continue;
+            ecoute[v] = { canal, h, true };
+            sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (role == roleBasse ? velociteBasse
+                                                                                                           : velociteAccords)), 0);
+        }
+        resteEcoute = static_cast<std::int64_t> (dureeEcoute * frequence);
+        return;
+    }
+    if (resteEcoute > 0)
+    {
+        if (resteEcoute <= numSamples)
+            couperEcoute (static_cast<int> (juce::jmax<std::int64_t> (0, resteEcoute - 1)));
+        else
+            resteEcoute -= numSamples;
+    }
+}
+
 void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
 {
     const int numSamples = buffer.getNumSamples();
@@ -544,6 +629,7 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     buffer.clear();
     sortieMidi.clear();
     toutCouper (0); // contournement : tout ce qui sonne s'arrete ; a la reprise, la lecture repart de la position
+    couperEcoute (0);
     for (auto& v : voix)
         v = {};
     enLecture = false;
@@ -680,7 +766,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (! enLecture)
         vuCase = -1;
 
-    if (! enLecture)
+    // Role ou sortie changes : roleJoue et joueTout sont a jour (plus haut) avant l'ecoute.
+    jouerEcoute (numSamples);
+
+    // A l'arret, le temoin relache tout, sauf les notes d'une ecoute en cours (leur note-off viendra a la fin).
+    if (! enLecture && ! ecouteEnCours())
         for (auto& v : voix)
             v.tenue = false;
 
