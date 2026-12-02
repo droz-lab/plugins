@@ -190,6 +190,8 @@ class Catalogue(unittest.TestCase):
     def test_refus(self):
         with self.assertRaises(outils.ErreurCompost):
             outils.catalogue_progressions("ionien", "rock-pop-folk", k=0)
+        with self.assertRaises(outils.ErreurCompost):
+            outils.catalogue_progressions("ionien", "rock-pop-folk", k=501)
         with self.assertRaises(outils.ErreurCompost) as e:
             outils.catalogue_progressions("ionien", "rock-pop-folk", progression=["I", "X9"])
         self.assertIn("case 2 de la progression", str(e.exception))

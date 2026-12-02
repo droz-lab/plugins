@@ -133,7 +133,8 @@ int afficherCatalogue (const compost::Base& base, const compost::Recette& rec, s
               << "Catalogue : " << ou << " ; " << rec.tonique << " " << rec.mode << ", style " << rec.style << ", "
               << d.cases.size() << " cases, " << (d.sons == 3 ? "triades" : "triades et quatre sons") << ", "
               << (d.boucle ? "en boucle" : "jouee une fois") << "\n"
-              << "progressions permises : " << nombre ("%.0f", cat.permises) << " ; listees : " << cat.progressions.size()
+              << "progressions permises : "
+              << (cat.permises < 9.0e15 ? nombre ("%.0f", cat.permises) : "environ " + nombre ("%.3e", cat.permises)) << " ; listees : " << cat.progressions.size()
               << (cat.complet() ? " (toutes)" : "") << " ; masse couverte : " << nombre ("%.2f", 100.0 * cat.masse) << " %\n"
               << "rang       part    bits  progression\n";
     for (size_t i = 0; i < cat.progressions.size(); ++i)
@@ -173,6 +174,7 @@ int main (int argc, char** argv)
     // La commande est le premier argument qui n'est ni une option ni sa valeur : `compost --savoir X regle id` marche.
     std::string commande;           // "", "regle", "regles" ou "catalogue"
     int k = compost::catalogueDefaut, section = 0;
+    bool optionsCatalogue = false, sortieDonnee = false; // --k et --section : catalogue seulement ; --sortie : jamais avec lui
     std::vector<std::string> mots;  // arguments de la commande
     for (int i = 1; i < argc; ++i)
     {
@@ -181,8 +183,11 @@ int main (int argc, char** argv)
         if (a == "--savoir" && valeur)
             savoir = argv[++i];
         else if (a == "--sortie" && valeur && commande.empty())
+        {
             sortie = argv[++i];
-        else if ((a == "--k" || a == "--section") && valeur && commande == "catalogue")
+            sortieDonnee = true;
+        }
+        else if ((a == "--k" || a == "--section") && valeur)
         {
             const int v = entier (argv[++i]);
             if (v < 0)
@@ -191,6 +196,7 @@ int main (int argc, char** argv)
                 return 2;
             }
             (a == "--k" ? k : section) = v;
+            optionsCatalogue = true;
         }
         else if (a == "--version" && commande.empty())
         {
@@ -220,6 +226,13 @@ int main (int argc, char** argv)
     if (commande == "regle" && mots.empty())
     {
         std::cerr << "usage : compost regle <identifiant> [--savoir <dossier>]\n";
+        return 2;
+    }
+    if ((optionsCatalogue && commande != "catalogue") || (sortieDonnee && commande == "catalogue"))
+    {
+        std::cerr << (optionsCatalogue && commande != "catalogue" ? "--k et --section ne servent qu'a compost catalogue"
+                                                                    : "--sortie : compost catalogue n'ecrit aucun fichier")
+                  << "\n";
         return 2;
     }
     if (commande == "catalogue" && mots.empty())

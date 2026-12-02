@@ -828,3 +828,32 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   de Claude" et non "choix Fx", attache du menu declaree apres le menu. Note : les automations Live sur Motif d'un Set
   0.0.7 se decalent (valeur de 0 a 1 sur une liste allongee) ; l'etat et les emplacements, eux, gardent le motif.
 
+## Etape F : catalogue dans le moteur (2026-12-02), version 0.0.9
+
+- Moteur 0.9.0 : `catalogue` et `tirerQueue` dans `progression.h` / `progression.cpp` (memes contraintes et meme
+  preparation que le generateur), `Usage::catalogue = 2` dans `hasard.h`, `demandeDe` dans `recette.h` (la demande
+  d'une section, partagee par `composer` et la ligne de commande). Regles `catalogue-k-meilleures` et `catalogue-queue`
+  (test `catalogue`, `tests/catalogue_tests.cpp`), `mcp-catalogue` (test `outil_mcp`).
+- Methode : pas de liste de K par etat (cout estime du cadrage : 300 millions d'operations), mais une recherche du
+  meilleur d'abord : chaque debut de progression vaut ce qu'il a deja plus le maximum exact de sa fin (la
+  programmation dynamique de Surprise 0, une table par couple de depart en boucle). Les progressions completes sortent
+  dans l'ordre ; environ K x cases x accords debuts gardes. Nombre de progressions permises : la meme somme avec
+  chaque poids a 1 (b = 0).
+- Temps mesures ici (Linux du depot, 2 coeurs, Release), 8 cases en quatre sons, K = 500 : ionien 30 ms (116 532 962
+  progressions permises, masse couverte 51,7 %), fx-mineur-plus 200 ms (masse 53,1 %), ionien avec sept emprunts
+  133 ms ; 16 cases en quatre sons 74 ms ; un tirage dans la queue 3 a 180 ms. Pas mesure sur M2 (session dans le
+  nuage) : le test echoue au-dela de 2 secondes, Windows le passe a chaque PR.
+- Verifie : 4 cases en triades, en boucle (186) et jouee une fois (216) = tri de l'enumeration complete par
+  `progression()` imposee ; chaque K de 1 a 250 donne le debut de la liste complete ; meme demande, meme liste (graine
+  et Surprise sans effet) ; liste et tirage de fx-mineur-plus releves en hexadecimal (Linux = Windows a chaque PR) ;
+  recettes de reference : MIDI et MusicXML identiques a l'octet, seule la ligne de version des rapports monte.
+- Relecture par un second agent (enumeration complete sur 29 demandes : boucle, lineaire, n = 1 et 2, cases tenues,
+  accord impose hors du mode, emprunts, quatre sons ; 3000 tirages de queue) : corrige la memoire de la recherche
+  (chaque debut copiait toute sa suite ; 128 cases a K = 10 000 faisaient tomber le calcul : debuts en tableau
+  parent-element, garde K x cases x accords), l'ordre des egalites (deux rotations d'une boucle differaient a l'arrondi :
+  termes additionnes du plus petit au plus grand, et marge d'arrondi a la coupe en K), la masse au-dessus de 1 et les
+  "-0.00 bits" d'une progression seule, le total calcule deux fois dans la queue, les options `--k`, `--section` et
+  `--sortie` mal placees, un outil MCP borne a 500 lignes. Note : un nombre de progressions permises au-dela de 2^53
+  est arrondi (affiche "environ").
+- Build local : `-j2` (le build du plugin et celui du moteur en meme temps).
+

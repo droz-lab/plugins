@@ -306,7 +306,8 @@ Rien de ceci n'est dans un fichier : c'est ce que le moteur calcule a partir des
   graine ne sert pas). Classement exact, celui du tri de l'enumeration complete, sans parcourir les autres : recherche
   du meilleur d'abord, guidee par le maximum exact de ce qui peut finir chaque debut de progression. Pour chaque
   progression : ses accords (son identite), sa part (probabilite / somme de toutes les permises) et son contenu
-  d'information ; pour la liste : la masse couverte et le nombre de progressions permises.
+  d'information ; pour la liste : la masse couverte et le nombre de progressions permises (exact jusqu'a 2^53,
+  arrondi au-dela). A egalite exacte (deux rotations d'une boucle), l'ordre des accords du mode puis des emprunts.
 - Queue du catalogue (`catalogue-queue`, `tirerQueue`) : un tirage au poids du style hors de la liste, par rejet, 64
   essais au plus ; cle = (graine, role 0, section, rang de la case, numero d'essai, usage 2). Queue vide ou essais
   epuises : la derniere de la liste.
@@ -445,7 +446,7 @@ n'ajoute rien a ce format : il ecrit des recettes et appelle la ligne de command
   defaut), K = 500 par defaut. Une ligne d'en-tete (permises, listees, masse couverte), puis une ligne par
   progression : rang, part en pour cent, bits, chiffrages ; enfin le tirage dans la queue avec la graine de la
   recette. N'ecrit aucun fichier. L'outil MCP `catalogue_progressions` ecrit la recette d'une section et l'appelle
-  (50 par defaut).
+  (50 par defaut, 500 au plus).
 - Analyser une suite = une recette d'une section dont le cycle est impose, un accord par mesure, `boucle` faux par
   defaut. Le contenu d'information se lit dans le vocabulaire de `harmonie.sons` : a 3, un `V7` compte comme `V`.
 

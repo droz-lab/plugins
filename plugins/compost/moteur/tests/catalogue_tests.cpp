@@ -144,7 +144,7 @@ void longue (const Base& base)
             const std::vector<std::string> dernier { "i7", "i", "i7", "i", "i7", "i", "v", "i" };
             const std::vector<std::string> tire { "i", "v7", "iv7", "VI", "III", "VII", "i", "VII" };
             verifier (cat.progressions.size() == 500 && cat.masse == 0x1.101b09a75a29fp-1
-                          && cat.progressions[0].part == 0x1.3641fba4a644p-5 && cat.progressions[499].part == 0x1.7cb170df05b05p-13
+                          && cat.progressions[0].part == 0x1.3641fba4a644p-5 && cat.progressions[499].part == 0x1.7cb170df05b1dp-13
                           && cat.progressions[499].cases == dernier && q.progression.cases == tire && q.essais == 3
                           && q.progression.part == 0x1.17526fe03eafcp-17,
                       "catalogue : fx-mineur-plus, 8 cases, quatre sons : liste et tirage releves sur Linux redonnes a l'identique");
@@ -197,6 +197,49 @@ void queueVide (const Base& base)
               "catalogue : queue d'une seule progression, rejet borne a " + std::to_string (essaisQueue) + " essais");
 }
 
+// Pour chaque K, la liste est le debut de la liste complete, meme quand des progressions ont la meme probabilite (deux
+// rotations d'une boucle) : l'egalite se tranche par l'ordre des accords, pas par l'arrondi.
+void debuts (const Base& base)
+{
+    for (bool tonique : { true, false })
+    {
+        auto d = demande ("ionien", 4);
+        d.departTonique = tonique;
+        const auto tout = catalogue (base, d, 2000); // 186 progressions depart sur la tonique, 1302 depart libre
+        bool ok = bienForme (tout) && tout.complet();
+        int egalites = 0;
+        for (size_t i = 1; i < tout.progressions.size(); ++i)
+        {
+            const auto& a = tout.progressions[i - 1];
+            const auto& b = tout.progressions[i];
+            egalites += a.part == b.part ? 1 : 0;
+        }
+        for (int k = 1; ok && k <= std::min (static_cast<int> (tout.progressions.size()), 250); ++k)
+        {
+            const auto cat = catalogue (base, d, k);
+            ok = cat.progressions.size() == static_cast<size_t> (k);
+            for (int i = 0; ok && i < k; ++i)
+                ok = cat.progressions[static_cast<size_t> (i)].cases == tout.progressions[static_cast<size_t> (i)].cases
+                     && cat.progressions[static_cast<size_t> (i)].part == tout.progressions[static_cast<size_t> (i)].part;
+        }
+        verifier (ok && egalites > 0, std::string ("catalogue : chaque K donne le debut de la liste complete, rotations a egalite exacte, depart ")
+                                          + (tonique ? "sur la tonique" : "libre") + " (" + std::to_string (egalites) + " egalites)");
+    }
+    // Une seule progression permise : part 1, pas d'information negative.
+    Demande une = demande ("ionien", 2);
+    une.cases = { "I", "V" };
+    const auto c1 = catalogue (base, une, 5);
+    verifier (c1.progressions.size() == 1 && c1.progressions[0].part <= 1.0 && c1.progressions[0].information >= 0.0
+                  && c1.masse <= 1.0 && std::abs (c1.masse - 1.0) < 1e-12,
+              "catalogue : une seule progression permise, part 1 au plus");
+    // Une demande trop longue pour K est refusee avant de remplir la memoire.
+    auto longue = demande ("ionien", 128);
+    const auto trop = catalogue (base, longue, catalogueMaximum);
+    verifier (! trop && trop.erreur.find ("cases") != std::string::npos, "catalogue : 128 cases a K = 10 000 refuse (garde de memoire)");
+    const auto assez = catalogue (base, longue, 500);
+    verifier (bienForme (assez) && assez.progressions.size() == 500, "catalogue : 128 cases a K = 500 " + assez.erreur);
+}
+
 void contraintes (const Base& base)
 {
     // Cases imposees : chaque progression les garde ; une case tenue (meme accord que la voisine) reste tenue.
@@ -239,5 +282,6 @@ void essaisCatalogue (const std::filesystem::path&, const std::filesystem::path&
     contreEnumeration (base, false);
     queueVide (base);
     contraintes (base);
+    debuts (base);
     longue (base);
 }

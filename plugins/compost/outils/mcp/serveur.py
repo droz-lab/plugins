@@ -135,8 +135,8 @@ def catalogue_progressions(
     mode: Mode, style: Style,
     accords: Annotated[int, Field(ge=1, le=256, description="Longueur du cycle, en cases libres.")] = 4,
     sons: Sons = 3,
-    k: Annotated[int, Field(ge=1, le=10000, description="Nombre de progressions listees, de la plus probable a la "
-                                                       "moins. Le plugin en montre 500.")] = 50,
+    k: Annotated[int, Field(ge=1, le=500, description="Nombre de progressions listees, de la plus probable a la "
+                                                     "moins (500 au plus, comme la liste du plugin).")] = 50,
     progression: Annotated[list[str] | None, Field(description="Cycle ecrit a la main, \"?\" pour une case libre : "
                                                                "remplace accords.")] = None,
     emprunts: Annotated[list[str] | None, Field(description="Accords permis hors du mode, en chiffrage.")] = None,
