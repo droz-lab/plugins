@@ -337,6 +337,7 @@ void Selecteur::ouvrir (int i)
 {
     caseOuverte = i;
     preselection.clear();
+    libere.clear();
     ouvertA = juce::Time::getMillisecondCounter();
     annonce = false;
     message.clear();
@@ -419,7 +420,7 @@ void Selecteur::valider()
     if (const auto texte = saisie.getText().trim(); texte.isNotEmpty())
         choisir (texte, true);
     else if (preselection.isNotEmpty())
-        choisir (preselection);
+        choisir (preselection, false, false);
     else
         choisir ({}, true); // rien de choisi : libere la case
 }
@@ -432,12 +433,12 @@ void Selecteur::preselectionner (const juce::String& chiffrage)
     repaint();
 }
 
-void Selecteur::choisir (const juce::String& chiffrage, bool tape)
+void Selecteur::choisir (const juce::String& chiffrage, bool tape, bool peutLiberer)
 {
     if (caseOuverte < 0)
         return;
     // Recliquer l'accord deja fixe a cette case la libere (retour de Fx du 2026-12-02 : pas de bouton dedie).
-    const bool liberer = ! tape && actuel.isNotEmpty() && chiffrage == actuel;
+    const bool liberer = peutLiberer && ! tape && actuel.isNotEmpty() && chiffrage == actuel;
     juce::String erreur;
     if (processor.saisirCase (caseOuverte, liberer ? juce::String() : chiffrage, erreur, tape))
     {
@@ -489,20 +490,24 @@ Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::Str
     choix.bouton->setToggleState (fixe, juce::dontSendNotification);
     // Clic : on entend l'accord et il est preselectionne ; "Fixer", Entree ou un double-clic l'imposent (retours de Fx sur
     // le 0.0.5). Recliquer l'accord deja fixe (allume) libere la case tout de suite (retour d'ecoute 10).
+    // Le bouton ne prend pas le focus clavier : Entree reste au selecteur ("Fixer"), au lieu de recliquer le bouton.
+    choix.bouton->setWantsKeyboardFocus (false);
     choix.bouton->onClick = [this, chiffrage]
     {
         if (actuel.isNotEmpty() && chiffrage == actuel)
+        {
+            libere = chiffrage; // un double-clic ne doit pas le refixer (son second clic arrive apres la liberation)
             choisir (chiffrage);
-        else
+        }
+        else if (chiffrage != libere)
             preselectionner (chiffrage);
     };
     choix.double_ = std::make_unique<DoubleClic>();
     choix.double_->action = [this, chiffrage]
     {
-        if (actuel.isNotEmpty() && chiffrage == actuel)
-            return; // le premier clic l'a deja liberee
-        preselection = chiffrage;
-        valider();
+        if (chiffrage == libere || (actuel.isNotEmpty() && chiffrage == actuel))
+            return; // le premier clic l'a liberee : elle le reste
+        choisir (chiffrage, false, false); // l'accord double-clique, pas le texte tape
     };
     choix.bouton->addMouseListener (choix.double_.get(), false);
     addAndMakeVisible (*choix.bouton);
@@ -540,7 +545,7 @@ void Selecteur::reconstruire (bool tout)
                 for (size_t f = 0; f < s.fonctions.size(); ++f)
                     aide << (f > 0 ? ", " : "") << utf8 (s.fonctions[f]);
             }
-            aide << utf8 (". Clic : fixe la case.");
+            aide << utf8 (". Clic : l'entendre ; Fixer ou double-clic : l'imposer.");
             ajouter (enTete, utf8 (s.chiffrage), aide).probabilite = s.probabilite;
         }
 
@@ -555,9 +560,9 @@ void Selecteur::reconstruire (bool tout)
                 p = s.probabilite;
         juce::String aide;
         if (! recues || erreur)
-            aide << utf8 ("Accord du mode. Clic : fixe la case.");
+            aide << utf8 ("Accord du mode. Clic : l'entendre ; Fixer ou double-clic : l'imposer.");
         else if (p >= 0.0)
-            aide << utf8 ("Accord du mode, ") << pourcent (p) << utf8 (" à cette case. Clic : fixe la case.");
+            aide << utf8 ("Accord du mode, ") << pourcent (p) << utf8 (" à cette case. Clic : l'entendre ; Fixer ou double-clic : l'imposer.");
         else
             aide << utf8 ("Accord du mode que le moteur ne pose pas à cette case (même accord qu'une voisine fixée, ou impossible ici).");
         if (tout)
@@ -583,7 +588,13 @@ void Selecteur::reconstruire (bool tout)
     if (tout)
         for (const auto& e : emprunts)
             ajouter (ailleurs, utf8 (e.chiffrage),
-                 utf8 ("Hors du mode : ") + utf8 (e.origine) + utf8 (". Clic : impose cet accord à la case (le moteur garde la conduite des voix)."));
+                 utf8 ("Hors du mode : ") + utf8 (e.origine) + utf8 (". Clic : l'entendre ; Fixer ou double-clic : l'imposer à la case (le moteur garde la conduite des voix)."));
+
+    // Une preselection que les suggestions arrivees grisent (le moteur ne la pose pas a cette case) est oubliee.
+    for (const auto* liste : { &enTete, &mode, &ailleurs })
+        for (const auto& c : *liste)
+            if (preselection.isNotEmpty() && c.chiffrage == preselection && ! c.bouton->isEnabled())
+                preselection.clear();
 
     resized();
     repaint();

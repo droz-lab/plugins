@@ -99,9 +99,10 @@ private:
     struct DoubleClic final : public juce::MouseListener
     {
         std::function<void()> action;
-        void mouseDoubleClick (const juce::MouseEvent&) override
+        void mouseDoubleClick (const juce::MouseEvent& e) override
         {
-            if (action != nullptr)
+            // JUCE envoie les clics meme a un bouton grise : un accord que le moteur refuse ici ne s'impose pas.
+            if (action != nullptr && e.eventComponent != nullptr && e.eventComponent->isEnabled())
                 action();
         }
     };
@@ -128,7 +129,9 @@ private:
         std::optional<compost::Suggestions> suggestions;
     };
     std::shared_ptr<Courrier> courrier = std::make_shared<Courrier>();
-    void choisir (const juce::String& chiffrage, bool tape = false); // tape : saisie a la main
+    // tape : saisie a la main ; peutLiberer : recliquer l'accord fixe le libere (faux pour "Fixer" et le double-clic).
+    void choisir (const juce::String& chiffrage, bool tape = false, bool peutLiberer = true);
+    juce::String libere; // accord qu'on vient de liberer par un clic : le second clic d'un double-clic l'ignore
     void valider();                                     // "Fixer", Entree, double-clic
     void preselectionner (const juce::String& chiffrage); // clic : on entend, l'accord attend "Fixer"
     juce::String preselection;

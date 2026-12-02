@@ -240,7 +240,8 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
   emprunte (majeur, mineur naturel, mineur harmonique, mixolydien, dorien, phrygien, lydien, mineur melodique) ; les
   accords diminues et augmentes d'un autre mode sont laisses a la saisie. Autre voie possible : declarer ces emprunts
   dans la demande pour que le moteur les classe aussi (plus lent, garde de cout).
-- SUPPOSE (etape 5) : un clic fixe la case et ferme le selecteur ; pas d'ecoute au survol (le plugin sort du MIDI, il
+- SUPPOSE (etape 5) : ~~un clic fixe la case et ferme le selecteur~~ (remplace en 0.0.6 : un clic fait entendre et
+  preselectionne, "Fixer" impose, le selecteur reste ouvert) ; pas d'ecoute au survol (le plugin sort du MIDI, il
   faudrait jouer l'accord sur la piste : a voir a l'etape 6). ~~Le selecteur s'ouvre sur place, par-dessus le cycle et
   le cadre secondaire, la bande restant visible.~~ Remplace en 0.0.4 (retour d'ecoute 5) : panneau a la place du cadre
   secondaire, sous le cycle.
@@ -305,3 +306,5 @@ double-clic), sans se fermer (reponses a choix de Fx, `../DECISIONS.md`).
 - SUPPOSE (0.0.6) : un clic sur une note ne rouvre pas le selecteur (seul le clic hors des tetes l'ouvre).
 - SUPPOSE (0.0.6) : recliquer l'accord deja fixe le libere tout de suite, sans "Fixer" (retour d'ecoute 10 garde).
 - SUPPOSE (0.0.6) : apres "Fixer", le selecteur reste sur la meme case (pas de passage automatique a la suivante).
+- SUPPOSE (0.0.6) : une note cliquee sonne meme si elle est de l'autre role que l'instance (canal de sa voix) : on a
+  clique dessus pour l'entendre. A confirmer par Fx (autre voie : seulement les notes du role de la piste).

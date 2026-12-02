@@ -1752,6 +1752,31 @@ void retours006()
                 fixe = p.casesSaisies()[2][0] != 0 && sel.isVisible();
             }
         }
+        // Clic puis Entree : la case est fixee (le bouton ne garde pas le focus clavier).
+        bool entree = false, sansFocus = true;
+        if (editeur != nullptr)
+        {
+            auto& sel = editeur->selecteurOuvert();
+            juce::String e;
+            p.saisirCase (3, "", e);
+            editeur->ouvrirSelecteur (3);
+            juce::TextButton* cible = nullptr;
+            for (auto* enfant : sel.getChildren())
+                if (auto* bouton = dynamic_cast<juce::TextButton*> (enfant); bouton != nullptr && bouton->getButtonText().isEmpty())
+                {
+                    sansFocus = sansFocus && ! bouton->getWantsKeyboardFocus();
+                    if (cible == nullptr && bouton->isEnabled() && ! bouton->getToggleState())
+                        cible = bouton;
+                }
+            if (cible != nullptr)
+            {
+                cible->onClick();
+                const bool avant = p.casesSaisies()[3][0] == 0;
+                sel.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+                entree = avant && p.casesSaisies()[3][0] != 0 && sel.isVisible();
+            }
+        }
+        verifier (entree && sansFocus, "selecteur : clic puis Entree fixe la case ; les accords ne prennent pas le focus clavier");
         verifier (attend, "selecteur : un clic fait entendre l'accord sans fixer la case ni fermer");
         verifier (fixe, "selecteur : Fixer impose l'accord entendu, le selecteur reste ouvert");
         p.editorBeingDeleted (ed.get());

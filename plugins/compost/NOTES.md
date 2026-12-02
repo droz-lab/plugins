@@ -769,3 +769,7 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   `MouseListener` sur chaque bouton). Apres une saisie, le selecteur se refait a jour plus tard sur le fil de message
   (`callAsync`) : le clic vient peut-etre d'un bouton que la remise a jour detruit.
 - Retours notes dans `DECISIONS.md` ; Surprise, styles et graine attendent le cadrage C et les reponses de Fx.
+- Relecture par un second agent : corrige le double-clic sur l'accord fixe qui le liberait puis le refixait, le
+  double-clic qui imposait un accord grise, le double-clic qui imposait le texte tape, Entree qui rejouait l'accord au
+  lieu de fixer (le bouton prenait le focus clavier), la preselection gardee quand les suggestions la grisent, les
+  info-bulles "Clic : fixe la case". Test ajoute (clic puis Entree).
