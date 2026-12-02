@@ -40,7 +40,11 @@ async def essais(cli: str, sortie: str) -> None:
     params = StdioServerParameters(command=sys.executable, args=[str(ICI / "serveur.py")], env=env)
     async with Client(params) as client:
         outils = sorted(t.name for t in (await client.list_tools()).tools)
-        verifier(outils == ["analyser_suite", "expliquer_regle", "generer_progression"], f"outils : {outils}")
+        verifier(outils == ["analyser_suite", "catalogue_progressions", "expliquer_regle", "generer_progression"],
+                 f"outils : {outils}")
+
+        r = await client.call_tool("catalogue_progressions", {"mode": "ionien", "style": "rock-pop-folk", "k": 3})
+        verifier(not r.is_error and "progressions permises : 186 ; listees : 3 ;" in texte(r), "catalogue : " + texte(r))
 
         r = await client.call_tool("expliquer_regle", {"identifiant": "surprise-inclinaison"})
         verifier(not r.is_error and "niveau : " in texte(r) and "test : progression" in texte(r), texte(r))

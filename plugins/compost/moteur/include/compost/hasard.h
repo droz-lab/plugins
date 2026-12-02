@@ -17,7 +17,8 @@ std::array<std::uint32_t, 4> philox4x32 (std::array<std::uint32_t, 4> compteur, 
 // en changer un change toutes les compositions deja ecrites. Un nouvel usage prend un nouveau numero.
 enum class Usage : std::uint16_t
 {
-    accord = 1 // le choix d'un accord dans une progression
+    accord = 1,   // le choix d'un accord dans une progression
+    catalogue = 2 // un tirage dans la queue du catalogue (regle catalogue-queue) ; pas = numero d'essai
 };
 
 // Qui tire. Memes regles que les usages. 0 : l'harmonie, commune a tous les roles.

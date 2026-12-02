@@ -36,7 +36,7 @@ class Regles(unittest.TestCase):
         self.assertIn("niveau : P", outils.expliquer_regle("rock-pop-folk"))
 
     def test_regles_du_serveur(self):
-        for r in ("mcp-generer", "mcp-analyser", "mcp-expliquer"):
+        for r in ("mcp-generer", "mcp-analyser", "mcp-expliquer", "mcp-catalogue"):
             self.assertIn("test : outil_mcp", outils.expliquer_regle(r))
 
     def test_liste(self):
@@ -160,6 +160,42 @@ class Analyser(unittest.TestCase):
             outils.analyser_suite(["i", "iv", "v", "i"], "la", "eolien", "rock-pop-folk", dossier=d)
             self.assertTrue((Path(d) / "analyse.mid").is_file())
             self.assertTrue((Path(d) / "analyse.json").is_file())
+
+
+class Catalogue(unittest.TestCase):
+    def test_liste_complete(self):
+        """4 cases en triades, ionien, en boucle : 186 progressions permises, toutes listees (regle
+        catalogue-k-meilleures, verifiee contre l'enumeration dans le test du moteur)."""
+        r = outils.catalogue_progressions("ionien", "rock-pop-folk", accords=4, k=500)
+        self.assertIn("progressions permises : 186 ; listees : 186 (toutes) ; masse couverte : 100.00 %", r)
+        lignes = [l for l in r.splitlines() if l[:4].strip().isdigit()]
+        self.assertEqual(len(lignes), 186)
+        self.assertTrue(lignes[0].endswith("I IV I IV"))
+        self.assertIn("vide, la liste est complete", r)
+
+    def test_meme_demande_meme_liste(self):
+        a = outils.catalogue_progressions("eolien", "rock-pop-folk", accords=8, sons=4, k=20, graine=3)
+        b = outils.catalogue_progressions("eolien", "rock-pop-folk", accords=8, sons=4, k=20, graine=3)
+        self.assertEqual(a, b)
+        self.assertIn("listees : 20 ;", a)
+        self.assertRegex(a, r"queue \(graine 3, 64 essais au plus\) : \S")
+
+    def test_cases_imposees_et_emprunts(self):
+        r = outils.catalogue_progressions("ionien", "rock-pop-folk", progression=["I", "?", "?", "V"],
+                                          emprunts=["bVII"], k=5)
+        lignes = [l for l in r.splitlines() if l[:4].strip().isdigit()]
+        self.assertEqual(len(lignes), 5)
+        self.assertTrue(all(l.split()[-4] == "I" and l.split()[-1] == "V" for l in lignes))
+
+    def test_refus(self):
+        with self.assertRaises(outils.ErreurCompost):
+            outils.catalogue_progressions("ionien", "rock-pop-folk", k=0)
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.catalogue_progressions("ionien", "rock-pop-folk", progression=["I", "X9"])
+        self.assertIn("case 2 de la progression", str(e.exception))
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.catalogue_progressions("nulle-part", "rock-pop-folk")
+        self.assertIn("mode", str(e.exception))
 
 
 class Cli(unittest.TestCase):

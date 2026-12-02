@@ -96,4 +96,53 @@ struct Suggestions
 };
 
 Suggestions suggestions (const Base&, const Demande&, int indice);
+
+// Catalogue des progressions (paliers/CADRAGE-CATALOGUE.md, section 2 ; regle catalogue-k-meilleures). Les K
+// progressions permises les plus probables pour cette demande, de la plus probable a la moins, avec les memes
+// contraintes dures et le meme modele que le generateur, au style tel qu'il est mesure (Surprise 0,5 quel que soit le
+// reglage de la demande ; la graine ne sert pas). Le classement est exact : c'est celui du tri de toutes les
+// progressions permises. A egalite de probabilite, l'ordre des accords du mode puis des emprunts, case apres case.
+// L'identite d'une progression est la suite de ses accords (DECISIONS.md, reponse 8) : "cases".
+inline constexpr int catalogueDefaut = 500;  // K, tranche par Fx le 2026-12-02 (DECISIONS.md, reponse 1)
+inline constexpr int catalogueMaximum = 10000;
+
+struct EntreeCatalogue
+{
+    std::vector<Accord> accords;     // un par case de la demande
+    std::vector<std::string> cases;  // les memes, ecrits dans le mode
+    double part = 0.0;               // sa probabilite divisee par la somme de celles de toutes les progressions permises
+    double information = 0.0;        // -log2 de la part, en bits
+};
+
+struct Catalogue
+{
+    std::vector<EntreeCatalogue> progressions; // les K premieres (toutes s'il y en a moins)
+    double masse = 0.0;                        // somme des parts listees, de 0 a 1 : la part du style que la liste montre
+    double permises = 0.0;                     // nombre de progressions permises, compte sans les enumerer
+    std::vector<std::string> remarques;
+    std::string erreur;
+
+    bool complet() const { return static_cast<double> (progressions.size()) >= permises; } // rien dans la queue
+    explicit operator bool() const { return erreur.empty(); }
+};
+
+Catalogue catalogue (const Base&, const Demande&, int k = catalogueDefaut);
+
+// La queue du catalogue (regle catalogue-queue) : une progression tiree au poids du style (Surprise 0,5) parmi celles
+// qui ne sont pas dans la liste, par rejet : au plus "essaisQueue" tirages, chacun a sa cle de hasard (graine et
+// section de la demande, usage catalogue, pas = numero d'essai). Queue vide, ou essais epuises (la tete couvre presque
+// toute la masse) : la derniere progression de la liste. "liste" doit venir de catalogue() pour la meme demande.
+inline constexpr int essaisQueue = 64; // SUPPOSE (cadrage, section 2.3)
+
+struct ChoixQueue
+{
+    EntreeCatalogue progression;
+    bool queue = false; // vrai : hors de la liste ; faux : la derniere de la liste
+    int essais = 0;     // tirages faits
+    std::string erreur;
+
+    explicit operator bool() const { return erreur.empty(); }
+};
+
+ChoixQueue tirerQueue (const Base&, const Demande&, const Catalogue& liste);
 }

@@ -447,6 +447,25 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     return r;
 }
 
+Demande demandeDe (const Recette& rec, size_t i)
+{
+    const auto& s = rec.sections[i];
+    const int cases = s.mesures * rec.accordsParMesure;
+    Demande d;
+    d.profil = rec.style;
+    d.mode = rec.mode;
+    d.sons = rec.sons;
+    d.cases = s.progression.empty() ? std::vector<std::string> (static_cast<size_t> (s.accords > 0 ? s.accords : cases), "?")
+                                    : s.progression;
+    d.emprunts = s.emprunts;
+    d.departTonique = rec.departTonique;
+    d.boucle = rec.boucle;
+    d.surprise = s.surprise;
+    d.graine = rec.graine;
+    d.section = static_cast<std::uint32_t> (i);
+    return d;
+}
+
 Composition composer (const Base& base, const Recette& rec)
 {
     Composition c;
@@ -455,18 +474,7 @@ Composition composer (const Base& base, const Recette& rec)
     {
         const auto& s = rec.sections[i];
         const int cases = s.mesures * rec.accordsParMesure;
-        Demande d;
-        d.profil = rec.style;
-        d.mode = rec.mode;
-        d.sons = rec.sons;
-        d.cases = s.progression.empty() ? std::vector<std::string> (static_cast<size_t> (s.accords > 0 ? s.accords : cases), "?")
-                                        : s.progression;
-        d.emprunts = s.emprunts;
-        d.departTonique = rec.departTonique;
-        d.boucle = rec.boucle;
-        d.surprise = s.surprise;
-        d.graine = rec.graine;
-        d.section = static_cast<std::uint32_t> (i);
+        const Demande d = demandeDe (rec, i);
         const int cycle = static_cast<int> (d.cases.size());
         if (cycle <= 0 || cases % cycle != 0)
         {

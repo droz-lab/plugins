@@ -24,7 +24,11 @@ duree d'un accord (2 mesures, 1 mesure, 1/2 mesure) et un Motif de jeu d'accords
 blanches, noires, croches, doubles, valse, skank, gallop, ghost, funk, claves, tresillo, pompe, bossa, stride,
 shuffle, arpeges, Alberti...), joues en lecture et dans les clips. Version 0.0.8 (2026-12-02, etape E) : 13 motifs de plus (39 :
 folk, boom-chicka, train beat, stab house, dembow, cumbia, tumbao, montuno, rumba flamenca, cloche 12/8, ternaire
-lent, valse jazz, polka), et le menu Motif range par groupes d'usage, du plus simple au plus dense dans chacun.
+lent, valse jazz, polka), et le menu Motif range par groupes d'usage, du plus simple au plus dense dans chacun. Version 0.0.9
+(2026-12-02, etape F) : rien ne change dans le plugin a l'ecoute ; le moteur embarque sait lister les progressions de
+la plus commune a la plus rare (catalogue, 500 par defaut, avec la part de chacune et un tirage hors de la liste),
+pour l'interface de l'etape G. Disponible des maintenant dans la ligne de commande (`compost catalogue`) et l'outil MCP
+`catalogue_progressions`.
 
 ## Intention
 
@@ -228,7 +232,9 @@ deux cles, armature, secondes decalees, colonnes d'alterations, selecteur sous l
 par defaut et a la taille minimale, tout le selecteur visible a la taille par defaut, cadre rendu a la fermeture,
 taille de fenetre gardee et agrandie depuis celle du 0.0.3. Moteur (`compost_moteur`) : suggestions egales a
 l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout ;
-orthographe du dessin = notes et armature du MusicXML de reference, pour les cinq recettes du depot.
+orthographe du dessin = notes et armature du MusicXML de reference, pour les cinq recettes du depot ; catalogue
+egal au tri de l'enumeration complete (4 cases en triades, en boucle et jouee une fois), meme demande meme liste,
+tirage dans la queue hors de la liste, temps de 8 cases en quatre sons a K = 500 sous 2 secondes.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 

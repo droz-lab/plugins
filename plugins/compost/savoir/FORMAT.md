@@ -301,6 +301,15 @@ Rien de ceci n'est dans un fichier : c'est ce que le moteur calcule a partir des
   permis recoit la part des progressions permises qui le posent la (poids du style a Surprise 0,5, la case elle-meme
   libre et sans depart force sur la tonique, les autres cases gardees). Classees de la plus grande part a la plus
   petite ; contenu d'information = `-log2` de la part. Sert a la saisie accord par accord du plugin.
+- Catalogue (`catalogue-k-meilleures`, `catalogue` dans `progression.h`) : les K progressions permises les plus
+  probables (500 par defaut, de 1 a 10 000), de la plus probable a la moins, au poids du style a Surprise 0,5 (la
+  graine ne sert pas). Classement exact, celui du tri de l'enumeration complete, sans parcourir les autres : recherche
+  du meilleur d'abord, guidee par le maximum exact de ce qui peut finir chaque debut de progression. Pour chaque
+  progression : ses accords (son identite), sa part (probabilite / somme de toutes les permises) et son contenu
+  d'information ; pour la liste : la masse couverte et le nombre de progressions permises.
+- Queue du catalogue (`catalogue-queue`, `tirerQueue`) : un tirage au poids du style hors de la liste, par rejet, 64
+  essais au plus ; cle = (graine, role 0, section, rang de la case, numero d'essai, usage 2). Queue vide ou essais
+  epuises : la derniere de la liste.
 - Hasard (`hasard-compteur`, `hasard-cle`) : un tirage par accord nouveau, cle = (graine, role 0, section, rang de
   la case, pas 0, usage 1). Meme base, meme demande : memes accords (`calcul-reproductible`), verifie a chaque
   PR sur Linux et Windows, pas encore sur Mac.
@@ -425,12 +434,18 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 
 ## Serveur MCP et notices
 
-Le serveur MCP (`../outils/mcp/`, regles `mcp-generer`, `mcp-analyser`, `mcp-expliquer` dans `regles/mcp.json`)
+Le serveur MCP (`../outils/mcp/`, regles `mcp-generer`, `mcp-analyser`, `mcp-expliquer`, `mcp-catalogue` dans
+`regles/mcp.json`)
 n'ajoute rien a ce format : il ecrit des recettes et appelle la ligne de commande.
 
 - `compost regle <id>` : la notice d'une regle, d'un systeme, d'une famille de modes, d'une table ou d'un profil,
   champ par champ, telle que la base la lit. Inconnue : les identifiants voisins, code 1.
 - `compost regles [<debut>]` : les identifiants, un par ligne, dans l'ordre du manifeste.
+- `compost catalogue <recette> [--k <nombre>] [--section <rang>]` : le catalogue d'une section (la section 0 par
+  defaut), K = 500 par defaut. Une ligne d'en-tete (permises, listees, masse couverte), puis une ligne par
+  progression : rang, part en pour cent, bits, chiffrages ; enfin le tirage dans la queue avec la graine de la
+  recette. N'ecrit aucun fichier. L'outil MCP `catalogue_progressions` ecrit la recette d'une section et l'appelle
+  (50 par defaut).
 - Analyser une suite = une recette d'une section dont le cycle est impose, un accord par mesure, `boucle` faux par
   defaut. Le contenu d'information se lit dans le vocabulaire de `harmonie.sons` : a 3, un `V7` compte comme `V`.
 

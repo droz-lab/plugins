@@ -82,6 +82,11 @@ struct Composition
 
 Composition composer (const Base&, const Recette&);
 
+// La demande de progression de la section "i" (rang valide), telle que composer() la fait : le cycle ecrit, ou
+// "accords" cases libres (toute la section si 0), les emprunts, le depart et la boucle, Surprise, graine et rang de la
+// section. Sert aussi au catalogue de la ligne de commande.
+Demande demandeDe (const Recette&, size_t i);
+
 // Fichier MIDI standard, format 1 (regle export-midi). Rien si la composition a echoue.
 std::vector<std::uint8_t> exporterMidi (const Base&, const Composition&);
 

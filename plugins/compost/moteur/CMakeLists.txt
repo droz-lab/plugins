@@ -3,7 +3,7 @@
 # Dans le depot : inclus par plugins/compost/plugin.cmake, ses tests tournent avec ceux du plugin.
 cmake_minimum_required(VERSION 3.25)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  project(CompostMoteur VERSION 0.6.0 LANGUAGES CXX)
+  project(CompostMoteur VERSION 0.9.0 LANGUAGES CXX)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_CXX_EXTENSIONS OFF)
@@ -88,6 +88,7 @@ add_executable(compost_moteur_tests
   tests/voix_tests.cpp
   tests/recette_tests.cpp
   tests/suggestions_tests.cpp
+  tests/catalogue_tests.cpp
   tests/motifs_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
