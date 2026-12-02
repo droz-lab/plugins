@@ -149,10 +149,8 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
 6. Ecoute dans Live sur M2 : deux pistes (chef Accords, pupitre Basse) sur deux instruments, changement de graine
    mappe en lecture. Version 0.1.0.
 
-Apres le palier 2 (deja demande par Fx, a cadrer) : l'editeur de partition en duplex integral (la partition se
-lit et s'ecrit, et pilote le chef), qui rejoint "composer hors du DAW". Cadrage a faire : moteur de gravure (Verovio
-a verifier en premier : formats, licence, integration JUCE), format d'echange (MusicXML est deja exporte),
-edition par la partition.
+Apres le palier 2 (deja demande par Fx) : l'editeur de partition en duplex integral, qui rejoint "composer hors du
+DAW". Cadre le 2026-12-02 dans `CADRAGE-PARTITION.md` (options, recommandation, etapes, questions pour Fx).
 
 ## Comment on verifie
 
@@ -165,7 +163,7 @@ edition par la partition.
 
 ## Hors perimetre
 
-Editeur de partition (cadrage a part, ci-dessus), rythme dans la mesure, arpeges, melodie, nombre de voix elastique selon les roles, plusieurs sections, modulation,
+Editeur de partition (`CADRAGE-PARTITION.md`), rythme dans la mesure, arpeges, melodie, nombre de voix elastique selon les roles, plusieurs sections, modulation,
 ecriture de clips dans le Set (voulue par Fx, adaptative aux retouches : palier suivant), bibliotheque de presets par
 style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 
@@ -175,8 +173,8 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
   fusionnee : la fiche du 0.1 liste les 8).
 - A trancher par Fx : affichage du chiffrage dans le plugin, classique seulement ou un reglage classique / moderne
   (Fx l'a envisage le 2026-12-01).
-- Restee ouverte depuis PALIER-1.md : composer hors du DAW, rendu de partition, mode de composition en notation
-  ("a etudier dans un cadrage a part, avant le palier 2"). Pas fait ; ne bloque pas le 0.1, a caler avec Fx.
+- Restee ouverte depuis PALIER-1.md : composer hors du DAW, rendu de partition, mode de composition en notation.
+  Cadre le 2026-12-02 (`CADRAGE-PARTITION.md`) ; cinq questions pour Fx y attendent. Ne bloque pas le 0.1.
 
 - SUPPOSE : texture par defaut `independantes` pour tous les styles ; `fusion` au choix dans le cadre secondaire.
 - SUPPOSE : la graine va de 0 a 9999 (un pas de reglage par graine, mappable).

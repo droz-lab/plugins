@@ -148,27 +148,9 @@ Format complet (etape 6) : `../savoir/FORMAT.md`, "La recette". Exemples : `../r
 
 ## Ecrire hors du DAW, et la partition
 
-Demande de Fx (2026-12-01), a determiner : un moyen efficace de composer sans ouvrir le plugin dans un DAW, relie
-a Compost ; un rendu de partition complet ; et si possible un mode de composition en notation. La notation
-contourne l'absence de piano roll dans JUCE et va vite pour qui lit la musique.
-
-Ce que le palier 1 pose pour ca, sans rien trancher :
-
-- La recette reste le format d'echange unique : le plugin, la ligne de commande et un futur atelier hors DAW lisent
-  et ecrivent le meme fichier.
-- Le moteur stocke les accords en degres : l'orthographe des notes (do diese ou re bemol) se deduit de la tonalite.
-  C'est ce qui manque au MIDI pour faire une partition propre.
-- Export MusicXML en plus du MIDI (fait a l'etape 6) : la partition s'ouvre tout de suite dans MuseScore, sans
-  attendre un rendu maison. Notes orthographiees d'apres leur degre dans l'accord, chiffrage sous la basse.
-
-A etudier dans un cadrage a part, avant le palier 2 :
-
-- Format d'ecriture en texte : ABC, LilyPond, Humdrum, MusicXML, MEI, ou une ecriture a nous en degres.
-- Rendu : une bibliotheque de gravure a integrer (Verovio est la piste a verifier en premier : formats lus,
-  licence) ou un rendu confie a un logiciel de notation.
-- Forme de l'atelier : application a part, page web, ou extension de la ligne de commande.
-
-Rien de ceci n'a ete verifie : ce sont des pistes, pas des choix.
+Demande de Fx (2026-12-01) : composer sans ouvrir le plugin dans un DAW, un rendu de partition complet, et un mode de
+composition en notation. Le contenu de cette section (recette comme format d'echange unique, accords en degres,
+export MusicXML, pistes a etudier) est repris et tranche en options dans `CADRAGE-PARTITION.md` (2026-12-02).
 
 ## Cas limites
 

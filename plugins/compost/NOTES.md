@@ -58,8 +58,8 @@ La liste complete, datee et sourcee, qui fait foi : `DECISIONS.md`. Resume :
 - Chiffrage des accords : tout classique, lu dans le mode (VII = sol majeur en la mineur, I7 = do mi sol si en do).
 - Les accords sans tierce entrent dans le vocabulaire (quinte a vide, sus4, sus2, 7sus4).
 - Nombre de voix elastique selon le morceau, propose par Compost avec sa raison.
-- Voulu, a cadrer : composer hors du DAW dans un outil relie a Compost, rendu de partition complet, composition en
-  notation.
+- Voulu : composer hors du DAW dans un outil relie a Compost, rendu de partition complet, composition en notation.
+  Cadre le 2026-12-02 dans `paliers/CADRAGE-PARTITION.md`, cinq questions a trancher par Fx.
 - Mode jam : hors de Compost (projet Maraboulegue), qui pourra s'appuyer sur le meme moteur.
 
 ## Ce que le palier 0 a appris
@@ -678,3 +678,20 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     quatre sons, le moteur choisit parmi triades ET septiemes ; le selecteur montre donc les deux. Laisse, accepte :
     a la taille minimale, avec fx-mineur-plus en quatre sons (21 accords du mode), les emprunts ne tiennent plus et le
     selecteur invite a agrandir ou a taper le chiffrage.
+
+## Cadrage de la partition (2026-12-02)
+
+- `paliers/CADRAGE-PARTITION.md`, document seul, aucun code. Reprend la section "Ecrire hors du DAW" de
+  `PALIER-1.md`. Recherche lue le 2026-12-02, sources dans le document.
+- Recommande : la partition est une vue de la recette (le duplex passe par la recette, pas par un moteur de
+  gravure) ; grille texte en degres facon RomanText ; Compost en application autonome pour l'atelier hors DAW ;
+  dessin maison `droz::ui` + police SMuFL OFL au 0.x, puis Verovio (LGPL v3, bibliotheque partagee) apres un essai
+  mesure, quand rythme et melodie arrivent. Pas de vue web (bug d'echelle WebView dans Live, juin 2026).
+- Non verifie : taille de Verovio compile, prise en charge de son SVG par le lecteur SVG de JUCE, licence d'OSMD,
+  activite de Lomse, lecture de `<numeral>` par MuseScore, desactivation de l'echelle auto dans Live 13.
+- Questions pour Fx (section 7) : ou composer hors DAW, quelle ecriture texte, quoi editer d'abord, ou vit la
+  partition, et comment accorder "pas d'editeur interne" (decision Produit) avec la partition en duplex.
+- Relecture par un second agent (2026-12-02) : corrige la tension avec "pas d'editeur interne" (nommee, question 5),
+  les phrases attribuees a Fx sans source, un exemple de grille qui ne passait pas le format, `A:` ambigu avec
+  RomanText, le Standalone qui demande une PR `commun:`, le chargement d'une bibliotheque partagee non verifie,
+  `<numeral>` garde avec `<words>`.
