@@ -1669,6 +1669,265 @@ void retoursA()
     }
 }
 
+/** Retours de Fx sur le 0.0.4 (version 0.0.5) : ecoute au clic, octave sur la portee, Chiffrage au-dessus du cycle. */
+void retours005()
+{
+    using namespace compost_plugin;
+    namespace pt = compost_plugin::portee;
+    verifier (pt::nom (5, 0, 4) == "La3" && pt::nom (0, 0, 4) == "Do3" && pt::nom (3, 1, 5) == "Fa#4",
+              "portee : octave a la francaise (La3 = 440 Hz, Do3 = do central)");
+
+    // Disposition d'ecoute d'un chiffrage : la mineur, iv = re fa la, basse re ; dessus serre au-dessus du sol3.
+    {
+        Reglages r;
+        r.tonique = 9;
+        r.gamme = rangDuMode ("eolien");
+        int h[voixTable] {};
+        const bool ok = dispositionEcoute (compost_plugin::baseEmbarquee(), r, "iv", h);
+        bool classes = true;
+        for (int v = 1; v < voixTable; ++v)
+            classes = classes && (h[v] % 12 == 2 || h[v] % 12 == 5 || h[v] % 12 == 9) && h[v] >= 55 && h[v] < 79;
+        verifier (ok && h[0] == 50 && classes && h[1] < h[2] && h[2] < h[3], "ecoute : disposition de iv en la mineur (re3 a la basse)",
+                  juce::String (h[0]) + " " + juce::String (h[1]) + " " + juce::String (h[2]) + " " + juce::String (h[3]));
+        int x[voixTable] {};
+        verifier (! dispositionEcoute (compost_plugin::baseEmbarquee(), r, "zz", x), "ecoute : chiffrage illisible refuse");
+    }
+
+    // A l'arret, les quatre voix : quatre note-on au bloc suivant, les note-off une seconde plus tard ; le temoin sonne.
+    {
+        Banc b;
+        b.tete.lecture = false;
+        b.regler ("sortie", 1.0f);
+        b.regler ("temoin", 100.0f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (0.1);
+        const auto debut = b.total;
+        const int accord[voixTable] { 45, 57, 60, 64 };
+        b.plugin->ecouter (accord);
+        b.secondes (1.5);
+        int ons = 0, offs = 0;
+        juce::int64 fin = 0;
+        for (const auto& e : b.evenements)
+        {
+            ons += e.on ? 1 : 0;
+            offs += e.on ? 0 : 1;
+            if (! e.on)
+                fin = juce::jmax (fin, e.echantillon);
+        }
+        const double duree = static_cast<double> (fin - debut) / b.frequence;
+        verifier (ons == 4 && offs == 4 && b.tenues() == 0 && duree > 0.95 && duree < 1.05 && b.crete > 0.05f,
+                  "ecoute : a l'arret, l'accord sonne une seconde (MIDI et temoin), rien ne reste",
+                  juce::String (ons) + " on, " + juce::String (offs) + " off, " + juce::String (duree, 3) + " s");
+    }
+
+    // Role Accords (sortie "son role") : les trois voix du haut seulement, canal 2.
+    {
+        Banc b;
+        b.tete.lecture = false;
+        b.plugin->chef().attendre (20000);
+        const int accord[voixTable] { 45, 57, 60, 64 };
+        b.plugin->ecouter (accord);
+        b.secondes (1.5);
+        int ons = 0;
+        bool canal2 = true;
+        for (const auto& e : b.evenements)
+            if (e.on)
+            {
+                ++ons;
+                canal2 = canal2 && e.canal == 2 && e.hauteur != 45;
+            }
+        verifier (ons == 3 && canal2 && b.tenues() == 0, "ecoute : role Accords, les trois voix du haut sur le canal 2");
+    }
+
+    // En lecture : l'accord de la case jouee ne double rien ; un autre accord s'ajoute puis s'arrete ; a l'arret du
+    // transport, rien ne reste.
+    {
+        Banc b;
+        b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (0.3);
+        const auto t = b.plugin->chef().derniere();
+        const auto avant = b.evenements.size();
+        b.plugin->ecouter (t.hauteurs[0]);
+        b.secondes (0.2);
+        bool rien = true;
+        for (size_t i = avant; i < b.evenements.size(); ++i)
+            rien = rien && ! b.evenements[i].on;
+        verifier (rien, "ecoute : en lecture, l'accord qui sonne deja n'est pas rejoue");
+        const int autre[voixTable] { 41, 65, 69, 72 };
+        b.plugin->ecouter (autre);
+        b.secondes (3.0);
+        b.tete.lecture = false;
+        b.secondes (1.5);
+        int ajoutees = 0;
+        for (const auto& e : b.evenements)
+            ajoutees += (e.on && (e.hauteur == 41 || e.hauteur == 72)) ? 1 : 0;
+        verifier (ajoutees >= 2 && b.tenues() == 0, "ecoute : en lecture, un autre accord s'ajoute et s'arrete, aucune note pendue",
+                  juce::String (ajoutees) + " ajoutee(s), " + juce::String (b.tenues()) + " tenue(s)");
+    }
+
+    // L'ecoute et la lecture sur les memes notes : clic sur la case suivante juste avant qu'elle arrive, puis clic a
+    // l'arret suivi de Play. Jamais deux note-on de suite pour une meme note, rien ne pend.
+    {
+        const auto incoherences = [] (const std::vector<Evenement>& ev)
+        {
+            int n = 0;
+            std::vector<std::pair<int, int>> ouvertes;
+            for (const auto& e : ev)
+            {
+                const auto cle = std::make_pair (e.canal, e.hauteur);
+                const auto it = std::find (ouvertes.begin(), ouvertes.end(), cle);
+                if (e.on)
+                {
+                    n += it != ouvertes.end() ? 1 : 0;
+                    ouvertes.push_back (cle);
+                }
+                else if (it != ouvertes.end())
+                    ouvertes.erase (it);
+            }
+            return n;
+        };
+        Banc b;
+        b.tete.bpm = 120.0; // une case = 2 s
+        b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (1.7);
+        const auto t = b.plugin->chef().derniere();
+        b.plugin->ecouter (t.hauteurs[1]);
+        b.secondes (3.0);
+        b.tete.lecture = false;
+        b.secondes (1.5);
+        const int i1 = incoherences (b.evenements), t1 = b.tenues();
+
+        Banc c;
+        c.tete.lecture = false;
+        c.regler ("sortie", 1.0f);
+        c.plugin->chef().attendre (20000);
+        c.plugin->ecouter (c.plugin->chef().derniere().hauteurs[0]);
+        c.secondes (0.3);
+        c.tete.lecture = true;
+        c.secondes (3.0);
+        c.tete.lecture = false;
+        c.secondes (1.5);
+        const int i2 = incoherences (c.evenements), t2 = c.tenues();
+        verifier (i1 == 0 && t1 == 0 && i2 == 0 && t2 == 0, "ecoute : meme note que la lecture, ni double note-on ni note pendue",
+                  juce::String (i1) + "/" + juce::String (t1) + " ; " + juce::String (i2) + "/" + juce::String (t2));
+    }
+
+    // Une demande faite pendant le contournement ne sonne pas a la reprise.
+    {
+        Banc b;
+        b.tete.lecture = false;
+        b.plugin->chef().attendre (20000);
+        const int accord[voixTable] { 45, 57, 60, 64 };
+        b.plugin->ecouter (accord);
+        juce::AudioBuffer<float> audio (2, b.tailleBloc);
+        juce::MidiBuffer m;
+        b.plugin->processBlockBypassed (audio, m);
+        b.secondes (0.5);
+        verifier (b.evenements.empty(), "ecoute : un clic pendant le contournement ne sonne pas plus tard");
+    }
+
+    // Doublure de la fondamentale, pas de la basse : V6 en do majeur, basse si, la sensible n'est pas doublee.
+    {
+        Reglages r;
+        r.tonique = 0;
+        r.gamme = rangDuMode ("ionien");
+        int h[voixTable] {};
+        const bool ok = dispositionEcoute (compost_plugin::baseEmbarquee(), r, "V6", h);
+        int si = 0;
+        for (int v : h)
+            si += v % 12 == 11 ? 1 : 0;
+        verifier (ok && h[0] % 12 == 11 && si == 1, "ecoute : V6, basse si, fondamentale doublee (pas la sensible)",
+                  juce::String (h[0]) + " " + juce::String (h[1]) + " " + juce::String (h[2]) + " " + juce::String (h[3]));
+    }
+
+    // Contournement pendant une ecoute : tout s'arrete.
+    {
+        Banc b;
+        b.tete.lecture = false;
+        b.plugin->chef().attendre (20000);
+        const int accord[voixTable] { 45, 57, 60, 64 };
+        b.plugin->ecouter (accord);
+        b.bloc();
+        juce::AudioBuffer<float> audio (2, b.tailleBloc);
+        juce::MidiBuffer m;
+        b.plugin->processBlockBypassed (audio, m);
+        for (const auto meta : m)
+        {
+            const auto x = meta.getMessage();
+            if (x.isNoteOff())
+                b.evenements.push_back ({ b.total, x.getChannel(), x.getNoteNumber(), false });
+        }
+        verifier (b.tenues() == 0, "ecoute : le contournement coupe l'ecoute");
+    }
+
+    // Chiffrage au-dessus du cycle, visible aussi quand le selecteur est ouvert.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        juce::Component* cycle = nullptr;
+        juce::ComboBox* menuChiffrage = nullptr;
+        for (auto* enfant : ed->getChildren())
+        {
+            if (dynamic_cast<Cycle*> (enfant) != nullptr)
+                cycle = enfant;
+            if (auto* boite = dynamic_cast<juce::ComboBox*> (enfant); boite != nullptr && boite->getTooltip().startsWith ("Classique"))
+                menuChiffrage = boite;
+        }
+        bool place = cycle != nullptr && menuChiffrage != nullptr && menuChiffrage->getBottom() <= cycle->getY()
+                     && menuChiffrage->isVisible();
+        if (editeur != nullptr)
+        {
+            editeur->ouvrirSelecteur (1);
+            place = place && menuChiffrage->isVisible() && menuChiffrage->getBottom() <= cycle->getY();
+            editeur->selecteurOuvert().fermer();
+        }
+        verifier (place, "interface : Chiffrage au-dessus du cycle, visible selecteur ouvert ou ferme");
+        p.editorBeingDeleted (ed.get());
+    }
+}
+
+/** Retours de Fx sur le 0.0.4 : le curseur Graine de l'interface change la progression (la minuterie des
+    emplacements tourne, comme dans un hote). */
+void graineInterface()
+{
+    using namespace compost_plugin;
+    PluginProcessor p;
+    p.chef().attendre (20000);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    juce::Slider* curseur = nullptr;
+    for (auto* enfant : ed->getChildren())
+        if (auto* s = dynamic_cast<juce::Slider*> (enfant); s != nullptr && s->getMaximum() > 9000.0)
+            curseur = s;
+    juce::String vues;
+    int differentes = 0;
+    std::string avant;
+    for (int g : { 0, 3, 7, 500, 1234 })
+    {
+        if (curseur != nullptr)
+            curseur->setValue (g, juce::sendNotificationSync);
+        for (int i = 0; i < 10; ++i) // la minuterie du processeur (20 Hz) : emplacements
+        {
+            p.synchroniserEmplacement();
+            juce::Thread::sleep (50);
+        }
+        p.chef().attendre (20000);
+        const auto t = p.chef().derniere();
+        std::string suite;
+        for (int k = 0; k < t.cases; ++k)
+            suite += std::string (t.chiffrages[k]) + " ";
+        vues << juce::String (g) << " -> " << juce::String (p.apvts.getRawParameterValue ("graine")->load()) << " : " << juce::String (suite) << "| ";
+        differentes += suite != avant ? 1 : 0;
+        avant = suite;
+    }
+    std::printf ("  %s\n", vues.toRawUTF8());
+    verifier (curseur != nullptr && differentes >= 4, "graine : le curseur de l'interface change la progression", vues);
+    p.editorBeingDeleted (ed.get());
+}
+
 /** Retours d'ecoute de Fx sur le 0.1 (2026-12-02), etape B : portee lisible, selecteur dans la fenetre, taille. */
 void retoursB()
 {
@@ -1847,6 +2106,8 @@ int main()
     etape5();
     retoursA();
     retoursB();
+    graineInterface();
+    retours005();
 
     {
         Banc b;

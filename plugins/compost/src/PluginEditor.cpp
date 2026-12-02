@@ -146,7 +146,18 @@ void Cycle::mouseExit (const juce::MouseEvent&)
 
 void Cycle::mouseUp (const juce::MouseEvent& e)
 {
-    if (! chef() || ! isEnabled() || e.mouseWasDraggedSinceMouseDown())
+    if (e.mouseWasDraggedSinceMouseDown())
+        return;
+    // Clic sur une case : on entend son accord (chef comme pupitre), puis, sur un chef, le selecteur s'ouvre.
+    const auto table = processor.tableVue();
+    if (table.cases > 0 && table.cases <= compost_plugin::casesMax)
+    {
+        const auto g = geometrie (table);
+        for (int k = 0; k < table.cases; ++k)
+            if (boite (k, g).contains (e.position))
+                processor.ecouter (table.hauteurs[k]);
+    }
+    if (! chef() || ! isEnabled())
         return;
     if (const int i = caseSous (e.position); i >= 0 && clic != nullptr)
         clic (i);
@@ -307,6 +318,8 @@ Selecteur::~Selecteur()
 void Selecteur::ouvrir (int i)
 {
     caseOuverte = i;
+    ouvertA = juce::Time::getMillisecondCounter();
+    annonce = false;
     message.clear();
     saisie.clear();
     recues = false;
@@ -349,6 +362,17 @@ void Selecteur::fermer()
     setVisible (false);
     if (surFermeture != nullptr)
         surFermeture();
+}
+
+void Selecteur::timerCallback()
+{
+    if (relever())
+        return;
+    if (! annonce && juce::Time::getMillisecondCounter() - ouvertA >= delaiAnnonce)
+    {
+        annonce = true;
+        repaint();
+    }
 }
 
 bool Selecteur::relever()
@@ -406,7 +430,12 @@ Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::Str
     choix.bouton->setTooltip (fixe ? utf8 ("Fixé à cette case. Clic : libère la case (rendue à la graine).") : aide);
     choix.bouton->setClickingTogglesState (false);
     choix.bouton->setToggleState (fixe, juce::dontSendNotification);
-    choix.bouton->onClick = [this, chiffrage] { choisir (chiffrage); };
+    choix.bouton->onClick = [this, chiffrage]
+    {
+        if (chiffrage != actuel)
+            processor.ecouterChiffrage (chiffrage); // on entend l'accord choisi (pas celui qu'on libere)
+        choisir (chiffrage);
+    };
     addAndMakeVisible (*choix.bouton);
     liste.push_back (std::move (choix));
     return liste.back();
@@ -615,7 +644,7 @@ void Selecteur::paint (juce::Graphics& g)
     libelle (libelleMode, "Du mode");
     libelle (libelleEmprunts, "Emprunts");
 
-    if (! recues)
+    if (! recues && annonce)
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (13.0f));
@@ -952,6 +981,12 @@ void PluginEditor::paint (juce::Graphics& g)
     if (! selecteur.isVisible())
         droz::ui::drawPanel (g, cadre, utf8 ("Cycle et sortie"));
 
+    g.setColour (c::dim);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawText (valeur (processor, "mode") == 0 ? utf8 ("Clic sur une case : on entend son accord et on le choisit.")
+                                                : utf8 ("Clic sur une case : on entend son accord."),
+                dessusCycle.withTrimmedRight (270), juce::Justification::centredLeft, true);
+
     // Filet entre l'instance (mode, role) et les reglages du chef.
     g.setColour (c::line);
     g.fillRect (juce::Rectangle<int> (mode.getRight() + m::gap, bande.getY(), 1, bande.getHeight()));
@@ -1039,11 +1074,22 @@ void PluginEditor::resized()
 
     area.removeFromTop (m::gap);
 
+    // Au-dessus du cycle : l'aide du clic a gauche, le reglage Chiffrage a droite, la ou se voit son effet (retours de
+    // Fx sur le 0.0.4).
+    dessusCycle = area.removeFromTop (m::row);
+    {
+        auto ligne = dessusCycle;
+        chiffrage.setBounds (ligne.removeFromRight (170));
+        ligne.removeFromRight (8);
+        libelleDe (&chiffrage) = ligne.removeFromRight (84);
+    }
+    area.removeFromTop (8);
+
     // Une case choisie : le selecteur prend la place du cadre secondaire, a la hauteur qu'il lui faut, le cycle garde
     // le reste (jamais moins de 200 pixels). Rien ne se recouvre.
     const bool choix = selecteur.isVisible();
     for (juce::Component* x : std::initializer_list<juce::Component*> { &accords, &sons, &rythme, &texture, &sortie, &temoin,
-                                                                         &chiffrage, &communes, &clipBasse, &clipAccords })
+                                                                         &communes, &clipBasse, &clipAccords })
         x->setVisible (! choix);
     if (choix)
     {
@@ -1067,16 +1113,14 @@ void PluginEditor::resized()
     colonne (ligne, l, &sortie);
     colonne (ligne, ligne.getWidth(), &temoin);
     interieur.removeFromTop (m::gap);
-    // Seconde rangee : les deux clips a gauche (alignes sur les menus), l'ecriture et les notes communes a droite.
+    // Seconde rangee : les deux clips a gauche (alignes sur les menus), les notes communes a droite.
     auto rangee = interieur.removeFromTop (14 + m::row);
     auto clips = rangee.withTrimmedTop (14);
     clipBasse.setBounds (clips.removeFromLeft (168));
     clips.removeFromLeft (m::gap);
     clipAccords.setBounds (clips.removeFromLeft (168));
     rangee.removeFromLeft (clipAccords.getRight() - rangee.getX() + 2 * m::gap);
-    const int moitie = (rangee.getWidth() - m::gap) / 2;
-    colonne (rangee, moitie, &chiffrage);
-    colonne (rangee, rangee.getWidth(), &communes);
+    colonne (rangee, juce::jmin (rangee.getWidth(), 260), &communes);
 
     area.removeFromBottom (m::gap);
     cycle.setBounds (area);

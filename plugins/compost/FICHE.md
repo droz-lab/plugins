@@ -16,7 +16,9 @@ Fx (`DECISIONS.md`, "Retours d'ecoute du 0.1") : ordre du menu des gammes, chiff
 communes tenues ou rejouees, case liberee en recliquant, texture expliquee, tonique a egalite de quintes en dieses.
 Version 0.0.4 (2026-12-02, etape B des retours) : les voix du cycle sur un grand systeme (cles de sol et de fa, armature,
 alterations, nom de chaque note), le selecteur d'accords dans la fenetre a la place du cadre secondaire, fenetre plus
-grande.
+grande. Version 0.0.5 (2026-12-02, retours de Fx sur le 0.0.4) : un clic sur une case ou sur un accord du selecteur le
+fait entendre, l'octave est ecrite sur la portee, le reglage Chiffrage passe au-dessus du cycle, plus de clignotement
+a l'ouverture du selecteur.
 
 ## Intention
 
@@ -101,13 +103,23 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   ronde par voix (basse et tenor sur la portee du bas, alto et soprano sur celle du haut), lignes supplementaires,
   alterations (dessinees quand elles different de l'armature ou de ce qui court dans la mesure, comme dans le
   MusicXML ; seule difference, une note liee depuis la case d'avant y garderait son alteration, cas qui ne se
-  presente pas tant que deux cases voisines portent des accords differents), barre a chaque fin de mesure, et le nom francais de chaque note a cote de sa tete (Do, Re, Fa#, Sib ;
-  l'octave se lit sur la portee). Les voix du role joue en clair, les autres en gris. Une case trop etroite pour les
+  presente pas tant que deux cases voisines portent des accords differents), barre a chaque fin de mesure, et le nom francais de chaque note a cote de sa tete, avec son octave a la
+  francaise (La3 = 440 Hz, Do3 = do central ; Fa#4, Sib2). Les voix du role joue en clair, les autres en gris. Une case trop etroite pour les
   noms les cache ; l'info-bulle de chaque case les donne toujours, avec l'octave a la francaise (La3 = 440 Hz).
   L'orthographe vient du moteur (`compost::orthographier`, regle export-orthographe). Glyphes de la police SMuFL
   Leland (SIL OFL 1.1, `notation/`), embarquee telle quelle.
-- Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin ; dessous les deux zones a glisser,
-  Chiffrage et Notes communes.
+- Au-dessus du cycle : l'aide du clic a gauche, le reglage Chiffrage a droite (la ou se voit son effet, visible aussi
+  quand le selecteur est ouvert).
+- Cadre "Cycle et sortie" : Accords, Sons, Rythme, Texture, Sortie, Temoin ; dessous les deux zones a glisser et
+  Notes communes.
+- Ecoute au clic : un clic sur une case du cycle (chef comme pupitre) fait entendre son accord tel qu'il est ecrit ;
+  un clic sur un accord du selecteur fait entendre cet accord (basse : sa note de basse, entre mi2 et re#3 ; dessus :
+  ses autres sons serres au-dessus du sol3) avant de fixer la case. Une seconde, sur la sortie MIDI de la piste et dans
+  le temoin, a l'arret comme en lecture ; memes voix que la lecture (le role, ou les quatre en sortie "les quatre
+  voix"), memes canaux et velocites. Une note que la lecture fait deja sonner n'est ni rejouee ni coupee, et une
+  note de l'ecoute que la lecture attaque continue sans second note-on (la lecture la reprend) ; un nouveau clic
+  arrete l'ecoute precedente ; le contournement coupe tout, et un clic fait pendant le contournement ne sonne pas
+  plus tard. Doublure : la fondamentale (jamais la basse d'un renversement).
 - Selecteur d'accords (clic sur une case du chef) : un panneau de la fenetre qui prend la place du cadre "Cycle et
   sortie", sous le cycle qui reste visible et se resserre (rien ne se recouvre) ; fermer rend le cadre. En haut, le
   numero de la case et son etat, la saisie, "Fixer" et "Fermer". Puis, chaque rangee avec son libelle a gauche, les

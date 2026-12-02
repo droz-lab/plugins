@@ -278,12 +278,21 @@ et D (strumming).
 - SUPPOSE (0.0.4) : le selecteur prend la place du cadre secondaire quand une case est choisie (une des deux voies
   proposees dans la consigne) ; le cycle reste visible au-dessus, plus serre. Autre voie : un panneau fixe sous le
   cycle, toujours visible, qui demanderait une fenetre plus haute.
-- SUPPOSE (0.0.4) : sur la portee, le nom de la note sans octave (Fa#, Sib), l'octave se lisant sur la portee ;
-  l'info-bulle de la case donne l'octave a la francaise (La3 = 440 Hz, do3 = do central). Si Fx prefere l'octave
-  ecrite partout, ou la convention anglaise (A4), c'est un detail d'affichage.
+- ~~SUPPOSE (0.0.4) : sur la portee, le nom de la note sans octave~~ Tranche par Fx le 2026-12-02 : octave ecrite sur
+  la portee (fait en 0.0.5, a la francaise : La3 = 440 Hz).
 - SUPPOSE (0.0.4) : police Leland (celle de MuseScore) plutot que Bravura : meme licence, fichier cinq fois plus
   leger ; a changer d'un fichier si Fx prefere l'autre a l'oeil.
 - SUPPOSE (0.0.4) : rondes pour les accords tenus (une case = une mesure ou une demi-mesure), sans chiffre de mesure
   ni liaisons : la portee montre les hauteurs, la duree viendra avec le strumming (etape D) et la page Partition.
 - SUPPOSE (0.0.4) : voix hors du role joue en gris, celles du role en clair, la case jouee en orange (comme les points
   du 0.1).
+
+## Retours sur le 0.0.4 (2026-12-02) : 0.0.5
+
+Fait : ecoute au clic (case du cycle, accord du selecteur ; MIDI et temoin, a l'arret comme en lecture, choix de Fx),
+octave sur la portee, Chiffrage au-dessus du cycle, clignotement du selecteur corrige.
+
+- SUPPOSE (0.0.5) : l'ecoute dure une seconde et joue les voix du role de l'instance (comme la lecture), pas toujours
+  les quatre : on entend ce que jouera l'instrument de la piste.
+- SUPPOSE (0.0.5) : un accord du selecteur s'entend dans une disposition simple (basse de l'accord en dessous, autres
+  sons serres au-dessus du sol3), pas dans la conduite des voix que le chef calculera une fois la case fixee.

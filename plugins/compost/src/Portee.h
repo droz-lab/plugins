@@ -23,8 +23,10 @@ constexpr int pas (int lettre, int octave) noexcept { return (octave - 4) * 7 + 
 // Les deux voix graves sur la portee du bas, les deux aigues sur celle du haut (regle export-portees, comme le MusicXML).
 constexpr bool enBas (int voix) noexcept { return voix < voixTable / 2; }
 
-// Nom francais d'une note : "Do", "Fa#", "Sib", "Rex", "Labb". Pas d'octave : la portee la donne.
+// Nom francais d'une note : "Do", "Fa#", "Sib", "Rex", "Labb". Avec "octave" (convention MusicXML, 4 = do central),
+// l'octave a la francaise suit : "La3" pour le la a 440 Hz (octave MusicXML 4), "Do3" pour le do central.
 juce::String nom (int lettre, int alteration);
+juce::String nom (int lettre, int alteration, int octave);
 
 // Alteration que l'armature donne a chaque lettre (do = 0 ... si = 6).
 std::array<int, 7> alterationsArmature (int quintes) noexcept;

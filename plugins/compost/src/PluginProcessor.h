@@ -68,6 +68,15 @@ public:
     /** Les accords qu'on peut poser a la case i, classes par probabilite dans le style (compost::suggestions). */
     compost::Suggestions suggestions (int i) const;
 
+    /** Ecoute au clic (retours de Fx sur le 0.0.4) : fait entendre un accord (quatre hauteurs, de la basse vers le
+        haut) pendant une seconde, sur la sortie MIDI et dans le temoin, a l'arret comme en lecture. Comme la lecture :
+        les voix du role de l'instance (ou les quatre en sortie "les quatre voix"), basse canal 1, accords canal 2. Une
+        note que la lecture fait deja sonner n'est ni rejouee ni coupee. Fil de l'interface : rien n'attend le fil audio. */
+    void ecouter (const int (&hauteurs)[compost_plugin::voixTable]) noexcept;
+    /** La meme chose pour un chiffrage du mode courant (bouton du selecteur), dispose par dispositionEcoute. */
+    bool ecouterChiffrage (const juce::String& chiffrage);
+    static constexpr double dureeEcoute = 1.0; // secondes
+
     //==============================================================================
     // Emplacements de presets (palier 2, etape 4) : le parametre "emplacement" (1 a 8, automatisable) choisit une case
     // ou sont ranges les reglages du chef (tonique, gamme, style, surprise, graine, accords, sons, rythme, texture) et
@@ -194,6 +203,28 @@ private:
     static constexpr int maxActives = 16; // au plus 4 voix sonnent a la fois ; marge
     static constexpr int maxVoix = 8;
     Active actives[maxActives];
+
+    // Ecoute au clic : demandee par l'interface (copie fixe sous SpinLock, numero qui monte), jouee par le fil audio.
+    struct DemandeEcoute
+    {
+        int hauteurs[compost_plugin::voixTable] {};
+        std::uint32_t numero = 0;
+    };
+    juce::SpinLock verrouEcoute;
+    DemandeEcoute demandeEcoute; // ecrite sous verrouEcoute
+    std::uint32_t ecouteVue = 0; // fil audio
+    struct NoteEcoute
+    {
+        int canal = 0, hauteur = 0;
+        bool sonne = false;
+    };
+    NoteEcoute ecoute[compost_plugin::voixTable];
+    std::int64_t resteEcoute = 0; // echantillons avant la fin de l'ecoute (fil audio)
+    bool ecouteEnCours() const noexcept { return resteEcoute > 0; }
+    void jouerEcoute (int numSamples) noexcept;
+    void couperEcoute (int echantillon) noexcept;
+    void oublierEcoute() noexcept;
+    bool lectureFaitSonner (int canal, int hauteur) const noexcept;
     Voix voix[maxVoix];
     juce::MidiBuffer sortieMidi; // reservee dans prepareToPlay, recopiee dans le tampon de l'hote
 
