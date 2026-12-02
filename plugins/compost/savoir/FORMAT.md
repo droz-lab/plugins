@@ -297,6 +297,10 @@ Rien de ceci n'est dans un fichier : c'est ce que le moteur calcule a partir des
   progression se rejoue en boucle (le contexte du premier accord est la fin de la boucle).
 - Surprise (`surprise-inclinaison`) : chaque progression permise pese `P^b`, `b = (1 - s) / s`. A 0, la plus
   probable ; a 0,5, le style tel qu'il est mesure ; a 1, toutes a egalite.
+- Suggestions (`progression-suggestions`, `suggestions` dans `progression.h`) : pour une case du cycle, chaque accord
+  permis recoit la part des progressions permises qui le posent la (poids du style a Surprise 0,5, la case elle-meme
+  libre et sans depart force sur la tonique, les autres cases gardees). Classees de la plus grande part a la plus
+  petite ; contenu d'information = `-log2` de la part. Sert a la saisie accord par accord du plugin.
 - Hasard (`hasard-compteur`, `hasard-cle`) : un tirage par accord nouveau, cle = (graine, role 0, section, rang de
   la case, pas 0, usage 1). Meme base, meme demande : memes accords (`calcul-reproductible`), verifie a chaque
   PR sur Linux et Windows, pas encore sur Mac.

@@ -20,7 +20,7 @@ struct Partage
 };
 Partage& partage() noexcept;
 
-class PluginProcessor final : public juce::AudioProcessor
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PluginProcessor();
@@ -52,9 +52,32 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
-    /** Ecrit le cycle du role courant (accords tenus) dans un fichier MIDI temporaire (fil de l'interface).
-        Fichier inexistant si aucune table n'est la (pupitre sans chef, chef qui n'a encore rien compose). */
-    juce::File ecrireClip() const;
+    /** Ecrit le cycle d'un role (roleBasse ou roleAccords, accords tenus) dans un fichier MIDI temporaire nomme
+        d'apres le role, la tonique, le mode et les chiffrages (fil de l'interface). Fichier inexistant si aucune table
+        n'est la (pupitre sans chef, chef qui n'a encore rien compose). */
+    juce::File ecrireClip (int role) const;
+    static juce::String nomDuClip (const compost_plugin::Table&, int role); // ASCII, sans extension
+
+    //==============================================================================
+    // Saisie accord par accord (palier 2, etape 4). Fil de l'interface (ou des tests), jamais le fil audio.
+    /** Impose un chiffrage a la case i du cycle (0 a 7), ou la libere si "chiffrage" est vide. Faux, avec le message,
+        si le chiffrage ne se lit pas dans la gamme courante. Le chef recompose. */
+    bool saisirCase (int i, const juce::String& chiffrage, juce::String& erreur);
+    compost_plugin::CasesSaisies casesSaisies() const;
+    /** Les accords qu'on peut poser a la case i, classes par probabilite dans le style (compost::suggestions). */
+    compost::Suggestions suggestions (int i) const;
+
+    //==============================================================================
+    // Emplacements de presets (palier 2, etape 4) : le parametre "emplacement" (1 a 8, automatisable) choisit une case
+    // ou sont ranges les reglages du chef (tonique, gamme, style, surprise, graine, accords, sons, rythme, texture) et
+    // les cases saisies. Changer d'emplacement remet ces reglages ; tourner un reglage le range dans l'emplacement
+    // courant ; un emplacement vide prend une copie des reglages du moment. Fil de message (minuterie, 20 fois par
+    // seconde), appele aussi par les tests.
+    void synchroniserEmplacement();
+    static constexpr int nbEmplacements = 8;
+    static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
+    static constexpr int nbReglagesEmplacement = 9;
+    int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2)
     static juce::StringArray nomsDesModes();   // modesDuPlugin, nommes comme dans la base
@@ -96,6 +119,25 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
+    void timerCallback() override { synchroniserEmplacement(); }
+
+    struct Emplacement
+    {
+        bool rempli = false;
+        float valeurs[nbReglagesEmplacement] {}; // valeurs des parametres (pas normalisees), dans l'ordre d'idsEmplacement
+        compost_plugin::CasesSaisies cases {};
+    };
+    Emplacement releve() const;            // reglages courants (verrouEmplacements tenu)
+    void appliquer (const Emplacement&);   // fil de message (verrouEmplacements tenu)
+
+    // Cases saisies : ecrites par l'interface, lues par le fil du chef (jamais le fil audio).
+    mutable juce::SpinLock verrouCases;
+    compost_plugin::CasesSaisies cases {};
+
+    mutable juce::CriticalSection verrouEmplacements; // fil de message et sauvegarde de l'etat ; jamais le fil audio
+    Emplacement emplacements[nbEmplacements];
+    int courant = -1;
+
     struct Active
     {
         bool tenue = false;
@@ -133,6 +175,7 @@ private:
     std::atomic<float>* pSons = nullptr;
     std::atomic<float>* pRythme = nullptr;
     std::atomic<float>* pTexture = nullptr;
+    std::atomic<float>* pEmplacement = nullptr;
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
 

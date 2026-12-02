@@ -85,6 +85,7 @@ add_executable(compost_moteur_tests
   tests/progression_tests.cpp
   tests/voix_tests.cpp
   tests/recette_tests.cpp
+  tests/suggestions_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")

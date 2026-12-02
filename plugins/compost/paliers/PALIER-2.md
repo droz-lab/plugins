@@ -136,7 +136,7 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
    publiee. Tests : meme reglages = meme table que la ligne de commande ; aucun calcul ni allocation sur le fil audio.
 3. Fait le 2026-12-02 (voir `../NOTES.md`). Pupitres et lecture : accords tenus, basse, changement a la mesure
    suivante, transport. Tests de routage adaptes.
-4. Glisser-deposer du cycle par role. Emplacements de presets (8 cases, reglages du chef ranges par case).
+4. Fait le 2026-12-02 (voir `../NOTES.md`). Glisser-deposer du cycle par role. Emplacements de presets (8 cases, reglages du chef ranges par case).
    Saisie accord par accord, cote moteur : une fonction `suggestions` qui, pour une case du cycle et les accords
    deja places autour, rend les accords permis classes par probabilite dans le style (meme modele, memes
    contraintes que le generateur ; contenu d'information affiche), avec son test. Les cases du cycle deviennent
@@ -212,3 +212,18 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
   suite, plutot que d'attendre la case suivante.
 - SUPPOSE (etape 3) : un chef contourne se tait mais continue de diffuser sa table ; les pupitres jouent toujours.
 - Ecart signale (etape 3) : le plan dit "repli par fichier en memoire partagee" ; pas au 0.1 (deja note plus haut).
+- SUPPOSE (etape 4, 2026-12-02) : les suggestions d'une case se classent au style tel qu'il est mesure (Surprise
+  0,5) : la probabilite d'un accord est la part des progressions permises qui le posent la. Le reglage Surprise ne
+  change pas le classement (il ne pese que sur le tirage des cases libres). Autre lecture possible : classer a la
+  Surprise reglee (a 1, tout a egalite).
+- SUPPOSE (etape 4) : la case choisie est consideree libre et sans depart force sur la tonique (la saisir l'impose) ;
+  un accord egal a une case imposee voisine n'est pas propose (ce serait le tenir, pas en poser un nouveau).
+- SUPPOSE (etape 4) : emplacements, tourner un reglage le range tout de suite dans l'emplacement courant (pas de
+  bouton "ranger") ; un emplacement jamais visite prend une copie des reglages du moment. Le mode, le role, la sortie
+  et le temoin ne sont pas ranges (ils sont propres a l'instance et a sa piste).
+- SUPPOSE (etape 4) : changer d'emplacement change les parametres du chef par des gestes vus de l'hote ; si ces
+  reglages sont aussi automatises dans Live, l'automation et l'emplacement se disputent (accepte en 0.x).
+- SUPPOSE (etape 4) : on tire un clip par role (deux zones, basse et accords), sur un chef comme sur un pupitre ; le
+  clip porte le nom du role, de la tonique, du mode et des accords, en ASCII (`vii°` devient `viidim`).
+- Constate (etape 4) : le calcul des suggestions coute jusqu'a 0,5 s (8 cases, quatre sons, fx-mineur-plus : 21
+  accords possibles). Le selecteur de l'etape 5 devra le lancer hors du fil de message.

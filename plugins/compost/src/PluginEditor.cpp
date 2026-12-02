@@ -90,18 +90,26 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     remplir (tonique, "tonique", "Tonique de la progression du chef. Sans effet sur un pupitre.", toniqueAttache);
     remplir (sortie, "sortie", "Son rôle : les voix du rôle seulement. Les quatre voix : basse canal 1, accords canal 2.", sortieAttache);
 
-    clip.setButtonText (droz::ui::upper (juce::String::fromUTF8 ("Glisser le clip")));
-    clip.setTooltip (juce::String::fromUTF8 ("À tirer vers une piste MIDI du DAW : dépose le cycle du rôle en clip, accords tenus."));
-    clip.tirer = [this]
+    const auto preparerClip = [this] (BoutonClip& bouton, int roleDuClip, const char* texte, const char* aide)
     {
-        const auto fichier = processor.ecrireClip();
-        if (fichier.existsAsFile())
-            juce::DragAndDropContainer::performExternalDragDropOfFiles ({ fichier.getFullPathName() }, false, &clip);
+        bouton.setButtonText (droz::ui::upper (juce::String::fromUTF8 (texte)));
+        bouton.setTooltip (juce::String::fromUTF8 (aide));
+        bouton.tirer = [this, &bouton, roleDuClip]
+        {
+            const auto fichier = processor.ecrireClip (roleDuClip);
+            if (fichier.existsAsFile())
+                juce::DragAndDropContainer::performExternalDragDropOfFiles ({ fichier.getFullPathName() }, false, &bouton);
+        };
     };
+    preparerClip (clipBasse, PluginProcessor::roleBasse, "Glisser la basse",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la basse en clip (voix grave, accords tenus).");
+    preparerClip (clipAccords, PluginProcessor::roleAccords, "Glisser les accords",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, accords tenus).");
 
     addAndMakeVisible (cycle);
     addAndMakeVisible (temoin);
-    addAndMakeVisible (clip);
+    addAndMakeVisible (clipBasse);
+    addAndMakeVisible (clipAccords);
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
@@ -216,5 +224,8 @@ void PluginEditor::resized()
         menus[i]->setBounds (colonne);
     }
     interieur.removeFromTop (m::gap);
-    clip.setBounds (interieur.removeFromTop (m::row).withWidth (juce::jmin (interieur.getWidth(), 2 * largeur + m::gap)));
+    auto bas = interieur.removeFromTop (m::row);
+    clipBasse.setBounds (bas.removeFromLeft (largeur));
+    bas.removeFromLeft (m::gap);
+    clipAccords.setBounds (bas.removeFromLeft (largeur));
 }

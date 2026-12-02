@@ -46,6 +46,23 @@ std::string centiemes (int c)
 }
 } // namespace
 
+std::string Reglages::chiffrage (int i) const
+{
+    if (! imposee (i))
+        return {};
+    const auto& c = cases[static_cast<size_t> (i)];
+    return std::string (c.data(), ::strnlen (c.data(), c.size()));
+}
+
+void saisir (CaseSaisie& c, const std::string& texte) noexcept
+{
+    c.fill (0);
+    size_t n = std::min (texte.size(), c.size() - 1);
+    while (n > 0 && n < texte.size() && (static_cast<unsigned char> (texte[n]) & 0xC0) == 0x80)
+        --n; // pas de caractere UTF-8 coupe en deux
+    std::memcpy (c.data(), texte.data(), n);
+}
+
 std::string recetteDe (const compost::Base& base, const Reglages& r, std::string& erreur)
 {
     if (! base.valide())
@@ -89,8 +106,22 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     j += "  \"harmonie\": { \"sons\": " + std::to_string (r.sons) + ", \"accords_par_mesure\": " + std::to_string (r.accordsParMesure)
          + ", \"depart_tonique\": true, \"boucle\": true },\n";
     j += "  \"sections\": [\n";
-    j += "    { \"nom\": \"A\", \"mesures\": " + std::to_string (mesures) + ", \"progression\": \"auto\", \"accords\": "
-         + std::to_string (r.accords) + ", \"surprise\": " + centiemes (r.surprise) + " }\n";
+    // Cases saisies (etape 4) : une liste, "?" pour une case libre. Sans case imposee, "auto" : la recette d'avant.
+    bool saisie = false;
+    for (int i = 0; i < r.accords; ++i)
+        saisie = saisie || r.imposee (i);
+    std::string progression;
+    if (saisie)
+    {
+        progression = "[";
+        for (int i = 0; i < r.accords; ++i)
+            progression += (i > 0 ? ", " : "") + (r.imposee (i) ? chaineJson (r.chiffrage (i)) : std::string ("\"?\""));
+        progression += "]";
+    }
+    else
+        progression = "\"auto\", \"accords\": " + std::to_string (r.accords);
+    j += "    { \"nom\": \"A\", \"mesures\": " + std::to_string (mesures) + ", \"progression\": " + progression
+         + ", \"surprise\": " + centiemes (r.surprise) + " }\n";
     j += "  ],\n";
     j += std::string ("  \"voix\": { \"nombre\": 4, \"texture\": \"") + (r.fusion ? "fusion" : "independantes") + "\" }\n";
     j += "}\n";
@@ -157,7 +188,71 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         erreur = lu.erreur;
         return false;
     }
-    return tableDe (compost::composer (base, *lu.valeur), t, erreur);
+    if (! tableDe (compost::composer (base, *lu.valeur), t, erreur))
+        return false;
+    t.tonique = r.tonique;
+    t.gamme = r.gamme;
+    return true;
+}
+
+std::optional<compost::Demande> demandeDe (const compost::Base& base, const Reglages& r, std::string& erreur)
+{
+    // Memes bornes et memes traductions que la recette : on passe par elle, puis on lit sa section.
+    const auto texte = recetteDe (base, r, erreur);
+    if (texte.empty())
+        return std::nullopt;
+    const auto lu = compost::lireRecette (base, texte);
+    if (! lu)
+    {
+        erreur = lu.erreur;
+        return std::nullopt;
+    }
+    const auto& recette = *lu.valeur;
+    const auto& section = recette.sections.front();
+    compost::Demande d;
+    d.profil = recette.style;
+    d.mode = recette.mode;
+    d.sons = recette.sons;
+    d.cases = section.progression.empty() ? std::vector<std::string> (static_cast<size_t> (section.accords), "?") : section.progression;
+    d.emprunts = section.emprunts;
+    d.departTonique = recette.departTonique;
+    d.boucle = recette.boucle;
+    d.surprise = section.surprise;
+    d.graine = recette.graine;
+    return d;
+}
+
+compost::Suggestions suggestionsDe (const compost::Base& base, const Reglages& r, int indice)
+{
+    const LocaleC localeC; // la recette passe par le lecteur JSON (nombres en "C")
+    std::string erreur;
+    const auto d = demandeDe (base, r, erreur);
+    if (! d)
+    {
+        compost::Suggestions s;
+        s.erreur = erreur;
+        return s;
+    }
+    return compost::suggestions (base, *d, indice);
+}
+
+bool chiffrageLisible (const compost::Base& base, const Reglages& r, const std::string& chiffrage, std::string& erreur)
+{
+    const auto* mode = r.gamme >= 0 && r.gamme < nbModes ? base.mode (modesDuPlugin[r.gamme]) : nullptr;
+    const auto* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (systeme == nullptr)
+    {
+        erreur = "mode absent de la base";
+        return false;
+    }
+    if (chiffrage.empty() || chiffrage == "?" || chiffrage.size() >= static_cast<size_t> (chiffrageMax))
+    {
+        erreur = "chiffrage vide ou trop long";
+        return false;
+    }
+    const auto lu = compost::lireAccord (*systeme, mode->degres, chiffrage);
+    erreur = lu ? std::string() : lu.erreur;
+    return static_cast<bool> (lu);
 }
 
 //==============================================================================

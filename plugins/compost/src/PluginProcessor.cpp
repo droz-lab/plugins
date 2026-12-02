@@ -2,13 +2,17 @@
 #include "Savoir.h"
 #include "PluginEditor.h"
 
+#include <cctype>
 #include <cmath>
+#include <cstring>
 
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
 // 2 (palier 2, etape 2) : role ramene a Basse, Accords ; un ancien Arpege ou Melodie devient Accords.
-constexpr int stateVersion = 2;
+// 3 (palier 2, etape 4) : cases saisies du cycle (enfant CASES) et emplacements de presets (enfant EMPLACEMENTS).
+//   Un etat 2 n'en a pas : cases libres, emplacements vides (le courant prend les reglages de l'etat).
+constexpr int stateVersion = 3;
 constexpr double tolerancePpq = 1.0e-3;
 
 int choix (const std::atomic<float>* p, int max) noexcept
@@ -65,6 +69,7 @@ PluginProcessor::PluginProcessor()
     pSons = apvts.getRawParameterValue ("sons");
     pRythme = apvts.getRawParameterValue ("rythme");
     pTexture = apvts.getRawParameterValue ("texture");
+    pEmplacement = apvts.getRawParameterValue ("emplacement");
     partage().instances.fetch_add (1);
     compositeur = std::make_unique<compost_plugin::Chef> (
         compost_plugin::baseEmbarquee(),
@@ -72,10 +77,12 @@ PluginProcessor::PluginProcessor()
         &partage().diffusion,
         [this] { return partage().meneur.load() == identifiant; },
         identifiant);
+    startTimerHz (20);
 }
 
 PluginProcessor::~PluginProcessor()
 {
+    stopTimer();
     compositeur.reset(); // arrete le fil du chef avant que les parametres disparaissent
     declarerChef (false);
     partage().instances.fetch_sub (1);
@@ -120,6 +127,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "texture", 1 }, "Texture",
         juce::StringArray { juce::String::fromUTF8 ("Indépendantes"), "Fusion" }, 0));
+
+    // Palier 2, etape 4 : preset choisi depuis l'hote (plan : plutot que la liste de programmes VST3).
+    layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "emplacement", 1 }, "Emplacement", 1, nbEmplacements, 1));
 
     return layout;
 }
@@ -187,7 +197,121 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
     r.sons = choix (pSons, 1) == 1 ? 4 : 3;
     r.accordsParMesure = choix (pRythme, 1) == 1 ? 2 : 1;
     r.fusion = choix (pTexture, 1) == 1;
+    {
+        const juce::SpinLock::ScopedLockType v (verrouCases); // fil du chef ou de l'interface, jamais le fil audio
+        r.cases = cases;
+    }
     return true;
+}
+
+//==============================================================================
+const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "style", "surprise", "graine",
+                                                        "accords", "sons", "rythme", "texture" };
+static_assert (std::size (PluginProcessor::idsEmplacement) == PluginProcessor::nbReglagesEmplacement);
+
+compost_plugin::CasesSaisies PluginProcessor::casesSaisies() const
+{
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    return cases;
+}
+
+bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::String& erreur)
+{
+    if (i < 0 || i >= compost_plugin::accordsMax)
+    {
+        erreur = "case hors du cycle";
+        return false;
+    }
+    const auto texte = chiffrage.trim().toStdString();
+    compost_plugin::CaseSaisie c {};
+    if (! texte.empty() && texte != "?")
+    {
+        compost_plugin::Reglages r;
+        reglagesDuChef (r);
+        r.gamme = choix (pGamme, compost_plugin::nbModes - 1); // aussi sur un pupitre : la gamme de l'instance
+        std::string e;
+        if (! compost_plugin::chiffrageLisible (compost_plugin::baseEmbarquee(), r, texte, e))
+        {
+            erreur = juce::String::fromUTF8 (e.c_str());
+            return false;
+        }
+        compost_plugin::saisir (c, texte);
+    }
+    {
+        const juce::SpinLock::ScopedLockType v (verrouCases);
+        cases[static_cast<size_t> (i)] = c;
+    }
+    erreur.clear();
+    return true;
+}
+
+compost::Suggestions PluginProcessor::suggestions (int i) const
+{
+    compost_plugin::Reglages r;
+    if (! reglagesDuChef (r))
+    {
+        compost::Suggestions s;
+        s.erreur = "pupitre : la progression se saisit sur le chef";
+        return s;
+    }
+    if (i < 0 || i >= r.accords)
+    {
+        compost::Suggestions s;
+        s.erreur = "case hors du cycle";
+        return s;
+    }
+    return compost_plugin::suggestionsDe (compost_plugin::baseEmbarquee(), r, i);
+}
+
+PluginProcessor::Emplacement PluginProcessor::releve() const
+{
+    Emplacement e;
+    e.rempli = true;
+    for (int k = 0; k < nbReglagesEmplacement; ++k)
+        e.valeurs[k] = apvts.getRawParameterValue (idsEmplacement[k])->load();
+    e.cases = casesSaisies();
+    return e;
+}
+
+void PluginProcessor::appliquer (const Emplacement& e)
+{
+    for (int k = 0; k < nbReglagesEmplacement; ++k)
+        if (auto* p = apvts.getParameter (idsEmplacement[k]))
+        {
+            const float v = p->convertTo0to1 (e.valeurs[k]);
+            if (std::abs (p->getValue() - v) > 1.0e-6f)
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (v);
+                p->endChangeGesture();
+            }
+        }
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    cases = e.cases;
+}
+
+int PluginProcessor::emplacementCourant() const
+{
+    const juce::ScopedLock v (verrouEmplacements);
+    return courant;
+}
+
+void PluginProcessor::synchroniserEmplacement()
+{
+    const juce::ScopedLock v (verrouEmplacements);
+    const int voulu = juce::jlimit (1, nbEmplacements, juce::roundToInt (pEmplacement->load())) - 1;
+    if (voulu == courant)
+    {
+        emplacements[courant] = releve(); // ce qu'on vient de tourner est range dans l'emplacement courant
+        return;
+    }
+    if (courant >= 0)
+        emplacements[courant] = releve();
+    courant = voulu;
+    if (emplacements[courant].rempli)
+        appliquer (emplacements[courant]);
+    else
+        emplacements[courant] = releve(); // emplacement neuf : copie des reglages du moment
 }
 
 //==============================================================================
@@ -527,20 +651,66 @@ compost_plugin::Table PluginProcessor::tableVue() const
     return {};
 }
 
-juce::File PluginProcessor::ecrireClip() const
+juce::String PluginProcessor::nomDuClip (const compost_plugin::Table& table, int role)
+{
+    // Nom en ASCII (docs/PIEGES.md, Distribution) : il sert au fichier et au clip. Role, tonique, mode, chiffrages :
+    // "Compost-Accords-la-eolien-i-VI-III-VII". Ce que Windows refuse dans un nom de fichier est traduit ou retire.
+    const auto ascii = [] (const std::string& texte)
+    {
+        juce::String r;
+        for (size_t k = 0; k < texte.size(); ++k)
+        {
+            const auto c = static_cast<unsigned char> (texte[k]);
+            if (std::isalnum (c) != 0 && c < 128)
+                r += static_cast<char> (c);
+            else if (c == '#')
+                r += "d";
+            else if (c == '+')
+                r += "aug";
+            else if (c == '/')
+                r += "de";
+            else if (c == 0xC2 && k + 1 < texte.size() && static_cast<unsigned char> (texte[k + 1]) == 0xB0) // degre : diminue
+            {
+                r += "dim";
+                ++k;
+            }
+            else if (c == 0xC3 && k + 1 < texte.size() && static_cast<unsigned char> (texte[k + 1]) == 0xB8) // o barre : semi-diminue
+            {
+                r += "hdim";
+                ++k;
+            }
+        }
+        return r;
+    };
+    static const char* const roles[] = { "Basse", "Accords" };
+    juce::String nom = juce::String ("Compost-") + roles[juce::jlimit (0, 1, role)];
+    const auto& base = compost_plugin::baseEmbarquee();
+    if (table.gamme >= 0 && table.gamme < compost_plugin::nbModes && table.tonique >= 0 && table.tonique < 12)
+    {
+        const auto* mode = base.mode (compost_plugin::modesDuPlugin[table.gamme]);
+        const auto* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+        const auto tonique = systeme != nullptr ? compost::toniqueSimple (*systeme, *mode, table.tonique) : std::nullopt;
+        if (tonique)
+            nom << "-" << ascii (systeme->nomNote (*tonique));
+        nom << "-" << compost_plugin::modesDuPlugin[table.gamme];
+    }
+    for (int c = 0; c < table.cases && c < compost_plugin::casesMax && nom.length() < 100; ++c)
+        nom << "-" << ascii (std::string (table.chiffrages[c], ::strnlen (table.chiffrages[c], compost_plugin::chiffrageMax)));
+    return nom;
+}
+
+juce::File PluginProcessor::ecrireClip (int role) const
 {
     const auto table = tableVue();
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
         return {};
-    const int role = choix (pRole, 1);
+    role = juce::jlimit (0, 1, role);
     constexpr int ticksParNoire = 960;
     const int parMesure = juce::jlimit (1, 2, table.accordsParMesure);
     const int ticksParCase = juce::roundToInt (vuMesureNoires.load() * ticksParNoire / parMesure);
 
-    // Nom en ASCII (docs/PIEGES.md, Distribution). Il sert au fichier et au clip : sans nom de piste dans le
-    // fichier, Live appelle le clip "Track 0".
-    static const char* const roles[] = { "Basse", "Accords" };
-    const auto nom = juce::String ("Compost-") + roles[role] + "-" + juce::String (table.cases) + "-accords";
+    // Sans nom de piste dans le fichier, Live appelle le clip "Track 0".
+    const auto nom = nomDuClip (table, role);
 
     // Comme a la lecture : une note qui reste dans l'accord suivant est tenue, le clip s'arrete a la fin du cycle.
     const int premiere = role == roleBasse ? 0 : 1;
@@ -597,6 +767,41 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("version_etat", stateVersion, nullptr);
+    for (const char* type : { "CASES", "EMPLACEMENTS" })
+        state.removeChild (state.getChildWithName (type), nullptr);
+
+    const auto ecrireCases = [] (juce::ValueTree& arbre, const compost_plugin::CasesSaisies& c)
+    {
+        for (int i = 0; i < compost_plugin::accordsMax; ++i)
+        {
+            const auto& texte = c[static_cast<size_t> (i)];
+            arbre.setProperty ("c" + juce::String (i),
+                               juce::String::fromUTF8 (texte.data(), static_cast<int> (::strnlen (texte.data(), texte.size()))), nullptr);
+        }
+    };
+    juce::ValueTree casesArbre ("CASES");
+    ecrireCases (casesArbre, casesSaisies());
+    state.appendChild (casesArbre, nullptr);
+    {
+        const juce::ScopedLock v (verrouEmplacements);
+        if (courant >= 0)
+            emplacements[courant] = releve();
+        juce::ValueTree tous ("EMPLACEMENTS");
+        tous.setProperty ("courant", courant, nullptr);
+        for (int k = 0; k < nbEmplacements; ++k)
+        {
+            juce::ValueTree e ("EMPLACEMENT");
+            e.setProperty ("rempli", emplacements[k].rempli, nullptr);
+            if (emplacements[k].rempli)
+            {
+                for (int r = 0; r < nbReglagesEmplacement; ++r)
+                    e.setProperty (idsEmplacement[r], emplacements[k].valeurs[r], nullptr);
+                ecrireCases (e, emplacements[k].cases);
+            }
+            tous.appendChild (e, nullptr);
+        }
+        state.appendChild (tous, nullptr);
+    }
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
 
@@ -629,6 +834,50 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 enfant.setProperty ("value", p->convertFrom0to1 (p->getDefaultValue()), nullptr);
                 state.appendChild (enfant, nullptr);
             }
+
+    // Cases saisies et emplacements (version 3) : lus avec tolerance, retires de l'arbre des parametres.
+    const auto lireCases = [] (const juce::ValueTree& arbre)
+    {
+        compost_plugin::CasesSaisies c {};
+        for (int i = 0; i < compost_plugin::accordsMax; ++i)
+            compost_plugin::saisir (c[static_cast<size_t> (i)], arbre.getProperty ("c" + juce::String (i)).toString().toStdString());
+        return c;
+    };
+    const auto casesArbre = state.getChildWithName ("CASES");
+    const auto tous = state.getChildWithName ("EMPLACEMENTS");
+    const auto lues = lireCases (casesArbre); // arbre absent : toutes libres
+    state.removeChild (casesArbre, nullptr);
+    state.removeChild (tous, nullptr);
+    {
+        const juce::ScopedLock v (verrouEmplacements);
+        for (auto& e : emplacements)
+            e = {};
+        courant = -1;
+        if (tous.isValid())
+        {
+            for (int k = 0; k < nbEmplacements && k < tous.getNumChildren(); ++k)
+            {
+                const auto e = tous.getChild (k);
+                if (! static_cast<bool> (e.getProperty ("rempli", false)))
+                    continue;
+                emplacements[k].rempli = true;
+                for (int r = 0; r < nbReglagesEmplacement; ++r)
+                {
+                    const auto* p = apvts.getParameter (idsEmplacement[r]);
+                    const float defaut = p != nullptr ? p->convertFrom0to1 (p->getDefaultValue()) : 0.0f;
+                    const auto lu = static_cast<float> (static_cast<double> (e.getProperty (idsEmplacement[r], defaut)));
+                    emplacements[k].valeurs[r] = std::isfinite (lu) && p != nullptr
+                                                     ? p->convertFrom0to1 (p->convertTo0to1 (lu)) // borne et arrondi au pas
+                                                     : defaut;
+                }
+                emplacements[k].cases = lireCases (e);
+            }
+            const int c = static_cast<int> (tous.getProperty ("courant", -1));
+            courant = c >= 0 && c < nbEmplacements && emplacements[c].rempli ? c : -1;
+        }
+        const juce::SpinLock::ScopedLockType vc (verrouCases);
+        cases = lues;
+    }
     apvts.replaceState (state);
 }
 

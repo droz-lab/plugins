@@ -292,7 +292,7 @@ void chef()
     // de commande compose la meme recette avec la base du disque, et son fichier MIDI est celui de la composition dont
     // la table du plugin est la copie.
     {
-        struct Cas { const char* nom; std::vector<std::pair<const char*, float>> reglages; };
+        struct Cas { const char* nom; std::vector<std::pair<const char*, float>> reglages; std::vector<const char*> cases = {}; };
         const std::vector<Cas> cas {
             { "defaut", {} },
             { "do ionien classique, surprise 0", { { "tonique", 0 }, { "gamme", 0 }, { "style", 0 }, { "surprise", 0.0f } } },
@@ -300,6 +300,8 @@ void chef()
             { "fusion, deux par mesure, 5 accords", { { "texture", 1 }, { "rythme", 1 }, { "accords", 5 }, { "surprise", 0.83f } } },
             { "fa# fx-mineur-plus electro", { { "tonique", 6 }, { "gamme", 24 }, { "style", 3 }, { "graine", 9999 } } },
             { "sib dorien jazz, surprise 1", { { "tonique", 10 }, { "gamme", 1 }, { "style", 2 }, { "surprise", 1.0f } } },
+            { "cases saisies : ? iv ? V7, quatre sons", { { "sons", 1 }, { "graine", 31 } }, { "", "iv", "", "V7" } },
+            { "cases saisies hors du cycle gardees", { { "accords", 3 } }, { "i", "", "", "VI", "VII" } },
         };
         const auto disque = compost::chargerBase (std::filesystem::path (COMPOST_SAVOIR_DISQUE));
         const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("compost-chef-tests");
@@ -310,6 +312,11 @@ void chef()
             Banc b;
             for (const auto& [id, v] : c.reglages)
                 b.regler (id, v);
+            for (size_t i = 0; i < c.cases.size(); ++i)
+            {
+                juce::String e;
+                b.plugin->saisirCase (static_cast<int> (i), c.cases[i], e);
+            }
             const bool fini = b.plugin->chef().attendre (20000);
             const auto table = b.plugin->chef().derniere();
             Reglages r;
@@ -495,13 +502,13 @@ void chef()
        #endif
     }
 
-    // Etat : version 2 ; un ancien etat (version 1) avec le role Arpege ou Melodie revient en Accords.
+    // Etat : version 3 ; un ancien etat (version 1) avec le role Arpege ou Melodie revient en Accords.
     {
         PluginProcessor p;
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 2, "etat : version_etat 2");
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 3, "etat : version_etat 3");
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -975,7 +982,7 @@ void lecture()
         PluginProcessor p;
         p.chef().attendre (20000);
         const auto t = p.chef().derniere();
-        const auto fichier = p.ecrireClip();
+        const auto fichier = p.ecrireClip (PluginProcessor::roleAccords);
         juce::MidiFile lu;
         juce::FileInputStream flux (fichier);
         const bool ouvert = flux.openedOk() && lu.readFrom (flux) && lu.getNumTracks() == 1;
@@ -999,7 +1006,230 @@ void lecture()
         verifier (ouvert && ons == attendus && fin == t.cases * 3840.0, "clip : le cycle du role, accords tenus, 4 mesures",
                   juce::String (ons) + " notes");
         fichier.deleteFile();
+
+        // Le clip de la basse, sur la meme instance (role Accords) : une note par case, la voix grave.
+        const auto basse = p.ecrireClip (PluginProcessor::roleBasse);
+        juce::MidiFile lb;
+        juce::FileInputStream fb (basse);
+        bool grave = fb.openedOk() && lb.readFrom (fb) && lb.getNumTracks() == 1;
+        int nb = 0;
+        if (grave)
+            for (const auto* e : *lb.getTrack (0))
+                if (e->message.isNoteOn())
+                {
+                    const auto c = static_cast<int> (e->message.getTimeStamp() / 3840.0);
+                    grave = grave && c < t.cases && e->message.getNoteNumber() == t.hauteurs[c][0];
+                    ++nb;
+                }
+        int attendusBasse = 0;
+        for (int c = 0; c < t.cases; ++c)
+            attendusBasse += c == 0 || t.hauteurs[c][0] != t.hauteurs[c - 1][0] ? 1 : 0;
+        verifier (grave && nb == attendusBasse, "clip : la basse se tire aussi, voix grave", juce::String (nb) + " notes");
+
+        // Nommes : role, tonique, mode, chiffrages, en ASCII.
+        juce::String chiffres;
+        for (int c = 0; c < t.cases; ++c)
+            chiffres << "-" << t.chiffrages[c];
+        const auto nomA = fichier.getFileNameWithoutExtension(), nomB = basse.getFileNameWithoutExtension();
+        bool ascii = true;
+        for (auto car : nomA + nomB)
+            ascii = ascii && car > 32 && car < 127;
+        verifier (ascii && nomA.startsWith ("Compost-Accords-la-eolien-") && nomB.startsWith ("Compost-Basse-la-eolien-")
+                      && nomA.fromFirstOccurrenceOf ("eolien", false, false) == nomB.fromFirstOccurrenceOf ("eolien", false, false)
+                      && juce::StringArray::fromTokens (nomA, "-", "").size() == 4 + t.cases,
+                  "clip : nomme d'apres le role, la tonique, le mode et les accords, en ASCII", nomA + " / " + nomB + chiffres);
+        basse.deleteFile();
+
+        compost_plugin::Table u = t;
+        u.tonique = 6;
+        u.gamme = 24; // fx-mineur-plus, fa# : ecrit fa#
+        std::strcpy (u.chiffrages[0], "vii\xc2\xb0");
+        std::strcpy (u.chiffrages[1], "V7/V");
+        std::strcpy (u.chiffrages[2], "ii\xc3\xb8""7");
+        std::strcpy (u.chiffrages[3], "III+");
+        const auto nomU = PluginProcessor::nomDuClip (u, 0);
+        verifier (nomU == "Compost-Basse-fad-fx-mineur-plus-viidim-V7deV-iihdim7-IIIaug", "clip : nom traduit en ASCII", nomU);
+        p.chef().attendre (20000);
     }
+}
+
+/** Palier 2, etape 4 : saisie accord par accord, suggestions, emplacements de presets, etat version 3. */
+void etape4()
+{
+    using namespace compost_plugin;
+    const auto disque = compost::chargerBase (std::filesystem::path (COMPOST_SAVOIR_DISQUE));
+    const auto chiffrages = [] (const Table& t)
+    {
+        juce::StringArray a;
+        for (int c = 0; c < t.cases; ++c)
+            a.add (t.chiffrages[c]);
+        return a.joinIntoString (" ");
+    };
+
+    // Suggestions : celles du moteur pour le cycle des reglages (base du disque, demande ecrite a la main).
+    {
+        PluginProcessor p;
+        juce::String e;
+        p.saisirCase (2, "iv", e);
+        const auto s = p.suggestions (1);
+        compost::Demande d;
+        d.profil = "rock-pop-folk";
+        d.mode = "eolien";
+        d.cases = { "?", "?", "iv", "?" };
+        d.surprise = 0.5;
+        const auto ref = compost::suggestions (disque, d, 1);
+        bool pareil = s && ref && s.accords.size() == ref.accords.size() && ! s.accords.empty();
+        for (size_t i = 0; pareil && i < s.accords.size(); ++i)
+            pareil = s.accords[i].chiffrage == ref.accords[i].chiffrage && std::abs (s.accords[i].probabilite - ref.accords[i].probabilite) < 1e-12;
+        verifier (pareil, "suggestions : celles du moteur pour le cycle du chef", juce::String (s.erreur));
+        bool sansIv = true;
+        for (const auto& a : s.accords)
+            sansIv = sansIv && a.chiffrage != "iv";
+        verifier (sansIv, "suggestions : pas l'accord de la case imposee voisine");
+        verifier (! p.suggestions (4) && ! p.suggestions (-1), "suggestions : case hors du cycle refusee");
+        p.apvts.getParameter ("mode")->setValueNotifyingHost (1.0f);
+        verifier (! p.suggestions (1), "suggestions : refusees sur un pupitre");
+    }
+
+    // Saisie : une case imposee est jouee, les autres sont tirees par la graine ; une case liberee rend la table d'avant.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        const auto libre = b.plugin->chef().derniere();
+        juce::String e;
+        const bool refuse = ! b.plugin->saisirCase (1, "xyz", e) && e.isNotEmpty() && ! b.plugin->saisirCase (9, "I", e);
+        const auto meilleure = b.plugin->suggestions (1).accords.front().chiffrage;
+        const bool pose = b.plugin->saisirCase (1, juce::String::fromUTF8 (meilleure.c_str()), e);
+        b.plugin->chef().attendre (20000);
+        const auto imposee = b.plugin->chef().derniere();
+        verifier (refuse && pose && std::string (imposee.chiffrages[1]) == meilleure && imposee.numero > libre.numero,
+                  "saisie : chiffrage illisible refuse, la suggestion en tete se pose a sa case", chiffrages (imposee));
+
+        bool tenue = true, varie = false;
+        for (int g : { 1, 2, 3, 4, 5, 6 })
+        {
+            b.regler ("graine", static_cast<float> (g));
+            b.plugin->chef().attendre (20000);
+            const auto t = b.plugin->chef().derniere();
+            tenue = tenue && std::string (t.chiffrages[1]) == meilleure;
+            varie = varie || chiffrages (t) != chiffrages (imposee);
+        }
+        verifier (tenue && varie, "saisie : la case imposee reste, les cases libres suivent la graine");
+
+        b.regler ("graine", 0.0f);
+        b.plugin->saisirCase (1, "", e);
+        b.plugin->chef().attendre (20000);
+        verifier (memeTable (b.plugin->chef().derniere(), libre), "saisie : case liberee, meme table qu'avant");
+        verifier (! b.plugin->casesSaisies()[1][0], "saisie : la case est libre");
+    }
+
+    // Emplacements : ranges, rappeles, sauves dans l'etat.
+    {
+        PluginProcessor p;
+        const auto regler = [&p] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        const auto valeur = [&p] (const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
+        juce::String e;
+        p.synchroniserEmplacement();
+        const bool premier = p.emplacementCourant() == 0;
+        regler ("graine", 123.0f);
+        p.synchroniserEmplacement();
+        regler ("emplacement", 2.0f);
+        p.synchroniserEmplacement();
+        const bool copie = p.emplacementCourant() == 1 && valeur ("graine") == 123.0f; // emplacement neuf : copie
+        regler ("graine", 7.0f);
+        regler ("tonique", 0.0f);
+        regler ("surprise", 0.27f);
+        p.saisirCase (0, "i", e);
+        p.synchroniserEmplacement();
+        regler ("emplacement", 1.0f);
+        p.synchroniserEmplacement();
+        const bool retour = valeur ("graine") == 123.0f && valeur ("tonique") == 9.0f && std::abs (valeur ("surprise") - 0.5f) < 1e-6f
+                            && ! p.casesSaisies()[0][0];
+        regler ("emplacement", 2.0f);
+        p.synchroniserEmplacement();
+        const bool aller = valeur ("graine") == 7.0f && valeur ("tonique") == 0.0f && std::abs (valeur ("surprise") - 0.27f) < 1e-6f
+                           && std::string (p.casesSaisies()[0].data()) == "i";
+        verifier (premier && copie && retour && aller, "emplacements : reglages et cases ranges par emplacement, rappeles par le parametre");
+
+        // Le chef compose avec les reglages rappeles.
+        p.chef().attendre (20000);
+        Reglages r;
+        p.reglagesDuChef (r);
+        Table t;
+        std::string err;
+        composerTable (compost_plugin::baseEmbarquee(), r, t, err);
+        verifier (r.graine == 7 && r.tonique == 0 && memeTable (p.chef().derniere(), t), "emplacements : le chef compose l'emplacement rappele");
+
+        // Etat : emplacements et cases sauves, relus dans une autre instance.
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto valeurQ = [&q] (const char* id) { return q.apvts.getRawParameterValue (id)->load(); };
+        q.synchroniserEmplacement();
+        const bool relu = q.emplacementCourant() == 1 && valeurQ ("graine") == 7.0f && std::string (q.casesSaisies()[0].data()) == "i";
+        q.apvts.getParameter ("emplacement")->setValueNotifyingHost (0.0f);
+        q.synchroniserEmplacement();
+        verifier (relu && valeurQ ("graine") == 123.0f && valeurQ ("tonique") == 9.0f && ! q.casesSaisies()[0][0],
+                  "etat : emplacements et cases relus");
+        juce::MemoryBlock bloc2;
+        q.getStateInformation (bloc2);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc2.getData(), static_cast<int> (bloc2.getSize()));
+        verifier (xml != nullptr && xml->getNumChildElements() > 0 && xml->getChildByName ("EMPLACEMENTS") != nullptr
+                      && xml->getChildByName ("CASES") != nullptr,
+                  "etat : un seul enfant EMPLACEMENTS et CASES apres relecture");
+        int n = 0;
+        for (auto* enfant : xml->getChildIterator())
+            n += enfant->hasTagName ("EMPLACEMENTS") || enfant->hasTagName ("CASES") ? 1 : 0;
+        verifier (n == 2, "etat : pas de doublon apres relecture");
+    }
+
+    // Etat version 2 (avant l'etape 4) : cases libres, emplacements vides, l'emplacement courant prend les reglages.
+    {
+        juce::XmlElement vieux ("ETAT");
+        vieux.setAttribute ("version_etat", 2);
+        auto* g = vieux.createNewChildElement ("PARAM");
+        g->setAttribute ("id", "graine");
+        g->setAttribute ("value", 55.0);
+        juce::MemoryBlock b;
+        juce::AudioProcessor::copyXmlToBinary (vieux, b);
+        PluginProcessor q;
+        q.setStateInformation (b.getData(), static_cast<int> (b.getSize()));
+        const bool avant = q.emplacementCourant() == -1;
+        q.synchroniserEmplacement();
+        q.apvts.getParameter ("emplacement")->setValueNotifyingHost (q.apvts.getParameter ("emplacement")->convertTo0to1 (3.0f));
+        q.synchroniserEmplacement();
+        verifier (avant && q.emplacementCourant() == 2 && q.apvts.getRawParameterValue ("graine")->load() == 55.0f
+                      && ! q.casesSaisies()[0][0] && q.apvts.getRawParameterValue ("emplacement")->load() == 3.0f,
+                  "etat : version 2 relue, emplacements vides");
+    }
+
+    // Etat hostile : valeurs hors bornes ou non finies, chiffrage trop long, courant hors bornes. Rien ne plante.
+    {
+        juce::XmlElement x ("ETAT");
+        x.setAttribute ("version_etat", 3);
+        auto* c = x.createNewChildElement ("CASES");
+        c->setAttribute ("c0", juce::String::repeatedString ("V", 200));
+        auto* tous = x.createNewChildElement ("EMPLACEMENTS");
+        tous->setAttribute ("courant", 42);
+        auto* e = tous->createNewChildElement ("EMPLACEMENT");
+        e->setAttribute ("rempli", true);
+        e->setAttribute ("graine", "nan");
+        e->setAttribute ("accords", 1.0e9);
+        e->setAttribute ("c0", juce::String::repeatedString ("V", 200));
+        juce::MemoryBlock b;
+        juce::AudioProcessor::copyXmlToBinary (x, b);
+        PluginProcessor q;
+        q.setStateInformation (b.getData(), static_cast<int> (b.getSize()));
+        q.synchroniserEmplacement(); // emplacement 1 rempli par l'etat : rappele
+        const auto a = q.apvts.getRawParameterValue ("accords")->load();
+        const auto gr = q.apvts.getRawParameterValue ("graine")->load();
+        verifier (q.emplacementCourant() == 0 && a == 8.0f && gr >= 0.0f && gr <= 9999.0f && std::strlen (q.casesSaisies()[0].data()) == 31,
+                  "etat hostile : borne, rien ne plante", juce::String (a) + " " + juce::String (gr));
+        q.chef().attendre (20000); // le chiffrage illisible ne compose pas, la table d'avant reste
+        verifier (! q.chef().erreur().empty(), "etat hostile : chiffrage illisible signale par le chef");
+    }
+
 }
 } // namespace
 
@@ -1013,6 +1243,7 @@ int main()
     verifier (PluginProcessor().baseValide, "processeur : base embarquee lue a la construction");
 
     lecture();
+    etape4();
 
     {
         Banc b;

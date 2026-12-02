@@ -69,4 +69,31 @@ struct Progression
 };
 
 Progression progression (const Base&, const Demande&);
+
+// Saisie accord par accord (paliers/PALIER-2.md, etape 4 ; regle progression-suggestions). Pour la case "indice" de
+// la demande, les accords qu'on peut y poser, du plus probable au moins probable, avec le meme modele et les memes
+// contraintes que le generateur : les autres cases gardent ce qu'elles sont (imposees ou libres), la case elle-meme
+// est consideree libre. La probabilite d'un accord est la part, parmi toutes les progressions permises, de celles qui
+// le posent la, chacune pesant sa probabilite dans le style tel qu'il est mesure (Surprise 0,5, quel que soit le
+// reglage de la demande ; la graine ne sert pas). Un accord qu'aucune progression permise ne pose la (le meme qu'une
+// case imposee voisine) n'est pas rendu. Le contenu d'information est -log2 de cette probabilite.
+struct Suggestion
+{
+    Accord accord;
+    std::string chiffrage;              // ecrit dans le mode
+    double probabilite = 0.0;           // de 0 a 1 ; la somme des suggestions vaut 1
+    double information = 0.0;           // bits
+    std::vector<std::string> fonctions; // etiquettes de la theorie du profil, s'il en a une
+};
+
+struct Suggestions
+{
+    std::vector<Suggestion> accords;
+    std::vector<std::string> remarques;
+    std::string erreur;
+
+    explicit operator bool() const { return erreur.empty(); }
+};
+
+Suggestions suggestions (const Base&, const Demande&, int indice);
 }

@@ -7,9 +7,10 @@ Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
 Cette fiche decrit Compost en chantier vers la 0.1 (`paliers/PALIER-2.md`, qui fait foi pour la cible, avec
-`DECISIONS.md`). Etat a l'etape 3 du palier 2 : le chef compose avec le moteur et joue son role ; les pupitres du meme
-processus jouent le leur dans la table du chef, accords tenus, cales sur la mesure de l'hote. Presets, saisie accord
-par accord et interface complete viennent aux etapes 4 et 5.
+`DECISIONS.md`). Etat a l'etape 4 du palier 2 : le chef compose avec le moteur et joue son role ; les pupitres du meme
+processus jouent le leur dans la table du chef, accords tenus, cales sur la mesure de l'hote. Le cycle se tire en clip
+MIDI par role ; 8 emplacements de presets ; cases du cycle imposees ou libres, avec suggestions classees du moteur.
+L'interface complete (selecteur d'accords compris) vient a l'etape 5.
 
 ## Intention
 
@@ -59,6 +60,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | style | Style | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Change les enchainements probables (seul Rock/Pop/Folk a des tables mesurees) |
 | surprise | Surprise | 0 a 1 | 0,5 | 0 : la plus probable ; 0,5 : le style tel qu'il est mesure ; 1 : tout a egalite |
 | graine | Graine | 0 a 9999 | 0 | Une autre progression du meme style par valeur ; automatisable et mappable dans Live |
+| emplacement | Emplacement | 1 a 8 | 1 | Rappelle un preset : les reglages du chef et les cases saisies ranges dans cet emplacement ; automatisable et mappable dans Live |
 
 ## Autres reglages (cadre secondaire)
 
@@ -71,10 +73,26 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
 
-A venir (palier 2) : `emplacement` (presets, 8 cases, etape 4), bouton "Nouvelle" pour la graine (etape 5).
-Hors facade : la zone "Glisser le clip", qui depose le cycle du role en fichier MIDI, accords tenus (forme simple ;
-l'etape 4 la reprend). Au centre de l'interface : le cycle, une case par accord avec son chiffrage, les quatre voix
-en points (celles du role en clair), la case jouee en orange.
+A venir (palier 2, etape 5) : bouton "Nouvelle" pour la graine, selecteur d'accords (clic sur une case du cycle).
+Hors facade : deux zones a tirer vers une piste du DAW, "Glisser la basse" et "Glisser les accords", qui deposent le
+cycle de ce role en fichier MIDI (accords tenus, une case par mesure ou demi-mesure, nomme d'apres le role, la
+tonique, le mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef comme sur un pupitre.
+Au centre de l'interface : le cycle, une case par accord avec son chiffrage, les quatre voix en points (celles du role
+en clair), la case jouee en orange.
+
+## Emplacements et saisie accord par accord
+
+- Emplacements : le parametre `emplacement` choisit une case parmi 8. Chacune range les reglages du chef (tonique,
+  gamme, style, surprise, graine, accords, sons, rythme, texture) et les cases saisies du cycle. Changer
+  d'emplacement remet ces reglages (vus par l'hote comme des gestes) ; tourner un reglage le range dans
+  l'emplacement courant ; un emplacement jamais visite prend une copie des reglages du moment. Lu 20 fois par seconde
+  sur le fil de message, jamais sur le fil audio ; la nouvelle table entre a la mesure suivante.
+- Cases du cycle : chacune est imposee (un chiffrage classique lu dans la gamme, "V7") ou libre (tiree par la
+  graine). Sans case imposee, la recette est exactement celle d'avant ("auto"). Une case au-dela de la longueur du
+  cycle est gardee et revient si le cycle s'allonge.
+- Suggestions (moteur, `compost::suggestions`) : pour une case, les accords de la gamme et les emprunts qu'on peut y
+  poser, classes par probabilite dans le style, avec leur contenu d'information ; memes modele et contraintes que le
+  generateur. L'interface (etape 5) s'en servira dans le selecteur d'accords.
 
 ## Cas limites
 
@@ -86,9 +104,14 @@ en points (celles du role en clair), la case jouee en orange.
   par Fx (`paliers/PALIER-2.md`).
 - Langue de l'hote a virgule decimale : sans effet (lecture des nombres en "C" sur le fil du chef et au chargement
   de la base).
-- Etat : `version_etat` 2. Etat 0.0.x : role Arpege ou Melodie devient Accords ; un reglage absent de l'etat prend
-  sa valeur par defaut. Etat illisible : reglages courants gardes. Les reglages suffisent a refaire la meme
-  composition (meme graine, meme base) : rien d'autre n'est sauve.
+- Etat : `version_etat` 3 (cases saisies et 8 emplacements, en plus des parametres). Etat 2 : cases libres,
+  emplacements vides. Etat 0.0.x : role Arpege ou Melodie devient Accords ; un reglage absent de l'etat prend sa
+  valeur par defaut. Etat illisible : reglages courants gardes ; valeur d'emplacement hors bornes ou non finie :
+  bornee ; chiffrage illisible : le chef garde la table d'avant et le dit. Les reglages et les cases suffisent a
+  refaire la meme composition (meme graine, meme base) : aucune note n'est sauvee.
+- Chiffrage saisi illisible dans la gamme : refuse a la saisie. Changer de gamme ensuite peut rendre un chiffrage
+  hors du vocabulaire : le chef garde la table d'avant et affiche le message.
+- Emplacement change pendant la lecture : nouvelle table a la mesure suivante, comme un reglage.
 - Transport arrete, boucle, saut : note-off de tout ce qui sonne. Contournement : note-off de tout ; un chef
   contourne continue de diffuser sa table aux pupitres (seule sa propre sortie se tait).
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons : memes notes aux memes echantillons quelle que soit la taille de
@@ -117,13 +140,16 @@ l'etat 0.0.x ; lecture : chaque case joue les voix du role dans la table, notes 
 seuls debuts de case, aucune note pendue ni doublee, memes notes a 32, 441 et 512 echantillons, depart a la mesure k,
 depart en cours de mesure, 3/4, deux accords par mesure, saut, arret, contournement, role et sortie changes en
 lecture, graine changee en lecture (nouvelle table a la mesure suivante) ; pupitre qui joue la basse du chef et suit
-sa graine, pupitre sans chef, deux chefs ; clip du cycle.
+sa graine, pupitre sans chef, deux chefs ; clips de la basse et des accords, nommes en ASCII ; suggestions = celles
+du moteur ; case imposee jouee, cases libres qui suivent la graine, case liberee = table d'avant ; emplacements
+ranges, rappeles, sauves et relus ; etat 2 et etat hostile. Moteur (`compost_moteur`) : suggestions egales a
+l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
 
-Glisser-deposer complet, presets, saisie accord par accord, interface definitive (etapes 4 et 5), nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
+Selecteur d'accords et interface definitive (etape 5), bibliotheque de presets par style, nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
@@ -133,4 +159,7 @@ Set, repli par memoire partagee entre processus.
 - SUPPOSE : pentatonique, triades et cycle impair : refus affiche (voir `paliers/PALIER-2.md`).
 - SUPPOSE : notes communes a deux accords voisins tenues, pas rejouees ; velocites fixes ; basse canal 1, accords
   canal 2 dans les deux sorties (voir `paliers/PALIER-2.md`).
+- SUPPOSE : les suggestions se classent au style tel qu'il est mesure (Surprise 0,5), quel que soit le reglage.
+- SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
+  bouton "ranger").
 - Nom de travail Compost (`DECISIONS.md`). `code` et `cible` sont figes : si le nom change, seul le nom affiche changera.
