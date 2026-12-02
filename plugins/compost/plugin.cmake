@@ -39,7 +39,9 @@ target_link_libraries(${cible} PRIVATE ${cible}_savoir)
 add_executable(${cible}_routage_tests "${dir}/tests/routage_tests.cpp")
 target_link_libraries(${cible}_routage_tests PRIVATE ${cible} droz::dsp compost::moteur)
 target_compile_definitions(${cible}_routage_tests PRIVATE
-  COMPOST_SAVOIR_DISQUE="${dir}/savoir" COMPOST_RECETTES="${dir}/recettes")
+  COMPOST_SAVOIR_DISQUE="${dir}/savoir" COMPOST_RECETTES="${dir}/recettes" COMPOST_TESTS="${dir}/tests"
+  COMPOST_CLI="$<TARGET_FILE:compost_cli>")
+add_dependencies(${cible}_routage_tests compost_cli) # le test du chef lance la vraie ligne de commande
 target_compile_definitions(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${cible},COMPILE_DEFINITIONS>)
 target_include_directories(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
 set_target_properties(${cible}_routage_tests PROPERTIES FOLDER "plugins/${dossier}")

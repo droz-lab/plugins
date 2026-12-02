@@ -33,6 +33,9 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
   YoY ou Zomban, y compris pour une PR `commun:`. Claude fusionne des que le Verdict est vert (la relecture par un
   second agent reste de mise). Les 8 reglages en facade sont dans main (PR 56).
 
+- 2026-12-01, plan. A ne pas refaire, releve dans les plugins proches : le cable MIDI virtuel obligatoire et les
+  fonctions centrales cachees au fond d'ecrans (Fx : "Effectivement"). (Ajoute le 2026-12-02 a l'etape 2 du palier 2.)
+
 ## Produit
 
 - 2026-12-01, plan. Ordre : le moteur en bibliotheque d'abord, ecoute par des clips, puis le plugin par paliers.
@@ -71,6 +74,17 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
 - 2026-12-01, conv. Nombre de voix elastique selon le morceau et les roles poses ; Compost guide le choix.
 - 2026-12-01, PR 54. Ecoute du palier 1 : progressions qui tiennent la route, consonantes, conduites et cadences qui
   collent ; feu vert pour le plugin.
+
+- 2026-12-01, plan. Une composition tient dans un fichier texte (la recette) : tonique, mode, forme, progression de
+  chaque section, reglages des roles, graine (Fx : "ok"). Une suggestion acceptee s'enregistre comme reglages et
+  graine (section assistant, Fx : "ca me va"). (Ajoute le 2026-12-02 a l'etape 2 du palier 2.)
+- 2026-12-01, plan. Un fil compositeur hors temps reel calcule une composition immuable ; hasard a compteur ; les
+  notes ne sont pas des parametres de l'hote, elles vivent dans l'etat versionne ; peu de reglages automatisables
+  (Fx : "ok", avec la mise en garde de ne pas trop se baser sur le Markov de YoY). Le plan parlait d'une permutation
+  de pointeur ; la regle temps reel du depot (copie fixe sous SpinLock) s'applique. (Ajoute le 2026-12-02.)
+- 2026-12-01, plan. Le bouton "humaniser" n'apporte pas de groove (Fx : "J'ai cette intuition depuis toujours") ; la
+  tension depend surtout du volume, du registre et de la densite (Fx : "a penser correctement"). Pour les paliers 3
+  et 4. (Ajoute le 2026-12-02.)
 
 ## Plugin 0.1 (palier 2)
 

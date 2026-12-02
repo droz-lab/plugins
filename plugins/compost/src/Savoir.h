@@ -7,6 +7,22 @@
 // serveur MCP. Meme base, memes resultats.
 namespace compost_plugin
 {
+// Le fil courant lit et ecrit les nombres en "C" (point decimal) le temps de sa vie, quelle que soit la langue reglee
+// par l'hote. Le lecteur JSON du moteur s'appuie sur strtod, qui suit la langue.
+class LocaleC
+{
+public:
+    LocaleC();
+    ~LocaleC();
+    LocaleC (const LocaleC&) = delete;
+    LocaleC& operator= (const LocaleC&) = delete;
+
+private:
+    void* ancienne = nullptr;
+    void* neuve = nullptr;
+    int mode = 0;
+};
+
 // Lue une seule fois par processus, au premier appel (chef et pupitres la partagent), puis jamais modifiee.
 // Le premier appel analyse quelques centaines de ko de JSON : jamais depuis le fil audio.
 const compost::Base& baseEmbarquee();

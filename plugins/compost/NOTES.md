@@ -17,7 +17,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
-| 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | cadre le 2026-12-01 |
+| 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | cadre le 2026-12-01 ; etapes 1 et 2 faites le 2026-12-02 |
 | 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
@@ -494,3 +494,49 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     et propriete : armature minimale pour chaque mode de la base et chaque classe). Plugin (`compost_routage`) :
     base embarquee valide, chaque JSON de savoir/ embarque a l'octet, meme base que sur disque, et les cinq recettes
     du depot composees avec la base embarquee redonnent leurs `.mid` et `.musicxml` de reference a l'octet.
+
+- Palier 2, etape 2 (2026-12-02) : le chef. Version du plugin inchangee (0.0.2, la sortie MIDI est encore l'essai) ;
+  moteur inchange (0.6.0). FICHE.md reecrite pour le chantier vers la 0.1.
+  - `src/Chef.h/.cpp` : `Reglages` (valeurs simples) -> `recetteDe` (le JSON que lirait la ligne de commande ;
+    tonique ecrite par `toniqueSimple`, surprise en centiemes ecrite sans printf) -> `lireRecette` + `composer` ->
+    `tableDe` (table fixe : 16 cases, 4 voix, chiffrages de 31 octets, numero). Un fil `juce::Thread` par instance,
+    priorite basse, lit les parametres (atomiques) toutes les 20 ms ; deux lectures identiques a 5 ms d'ecart avant
+    de composer ; une composition a la fois, la derniere demande gagne ; publication sous `juce::SpinLock` ; le fil
+    audio fait `ScopedTryLock` et copie si le numero a change, sinon garde sa table. Echec : table d'avant gardee,
+    message garde (affiche au pied). Un pupitre ne compose pas.
+  - Parametres ajoutes (identifiants nouveaux, version 1) : `gamme` (25 modes, ordre fige dans `modesDuPlugin`, noms
+    lus dans la base), `style` (5 profils), `surprise` (0 a 1, pas 0,01), `graine` (0 a 9999), `accords` (2 a 8),
+    `sons`, `rythme`, `texture`. `role` ramene a Basse, Accords (defaut Accords) ; `version_etat` 2 ; un ancien
+    Arpege ou Melodie devient Accords ; tout parametre absent de l'etat reprend son defaut.
+  - Pas de lissage sur `surprise` : elle ne touche aucun signal audio, elle relance une composition.
+  - Provisoire jusqu'a l'etape 3 : la sortie MIDI joue encore les quatre motifs de l'essai (`Sortie` = tous : canaux 1
+    a 4), et la grille de l'interface les montre. Le chef ne publie sa table qu'a son propre fil audio ; le partage
+    avec les pupitres vient a l'etape 3.
+  - A savoir pour la suite : un `AudioParameterChoice` s'automatise en valeur de 0 a 1. Passer `role` de 4 a 2 choix
+    decale une ancienne automation (Accords valait 1/3), et chaque mode ajoute a la base decalera les automations de
+    `gamme` (l'etat, lui, garde le rang). Accepte en 0.x ; a regler avant la 1.0 (places reservees ou ordre fige).
+  - Trouve : le lecteur JSON du moteur (choc, `strtod`) suit la langue du fil. Sous une langue francaise, "0.50" est
+    refuse ("Syntax error in number"), donc toute recette avec une surprise decimale echouait chez un hote regle
+    ainsi. Parade dans le plugin : `LocaleC` (langue "C" pour les nombres, le temps du fil du chef et du chargement
+    de la base). La ligne de commande et le serveur MCP ne changent pas de langue : pas touche. Entree dans
+    `docs/PIEGES.md` a proposer dans une PR `commun:`.
+  - Trouve : pentatonique majeure ou mineure, triades, cycle impair : aucune progression possible (deux triades
+    seulement). Refus affiche, question posee a Fx (`paliers/PALIER-2.md`, Questions ouvertes).
+  - Tests (`compost_routage`, 21 s) : ordre et contenu des modes et styles ; recette par defaut =
+    `tests/chef-defaut.json` ; pour six jeux de reglages, la table du plugin = la composition de sa recette par la
+    base du disque, et la vraie ligne de commande lancee sur cette recette ecrit le MIDI de cette composition ; un
+    pupitre ne compose pas ; refus (pentatonique) qui garde la table et le message ; chef a part pilote hors bornes
+    puis reprise ; 250 compositions (mode, style, sons) en moins de 2 s chacune (pire 270 ms) ; 700 combinaisons dont
+    seuls les 12 cas pentatoniques sont refuses ; langue francaise ; sonde malloc/free (glibc) sur le fil audio
+    pendant 4 s de lecture et 20 changements de graine : zero ; etat version 2 et conversion des quatre anciens roles.
+  - Alerte "temps reel" des tests communs (`Compost_outil test`) : 2 a 3 allocations, deja la sur main avant cette
+    etape (verifie : 2 sur main, 3 ici, sans la lecture de table aussi). Elles viennent du `juce::MidiBuffer` de
+    l'outil commun, cree sans reserve, qui grandit quand le plugin y recopie ses notes ; la sonde de
+    `compost_routage`, avec un tampon reserve, compte zero. Correction a proposer dans une PR `commun:` (reserver le
+    tampon MIDI de l'outil), avec l'entree PIEGES sur la langue.
+  - Relecture par un second agent avant fusion (2026-12-02) : course, allocation et destruction verifiees saines.
+    Corrige dans la meme PR : couverture des refus (le balayage ne voyait pas les pentatoniques), langue du fil,
+    lecture en deux temps des reglages, `MidiBuffer` du banc reserve et fenetre de mesure plus longue, defauts des
+    parametres absents d'un vieil etat, test des modes par ensemble plutot que par position, FICHE et NOTES. Laisse :
+    le fil demarre a la construction (pluginval et le scan de l'hote composent une fois, 300 ms au pire a la
+    fermeture) ; a revoir si la charge se voit.

@@ -1,0 +1,15 @@
+{
+  "recette": 1,
+  "titre": "Compost chef",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 120,
+  "graine": 0,
+  "mesure": "4/4",
+  "harmonie": { "sons": 3, "accords_par_mesure": 1, "depart_tonique": true, "boucle": true },
+  "sections": [
+    { "nom": "A", "mesures": 4, "progression": "auto", "accords": 4, "surprise": 0.50 }
+  ],
+  "voix": { "nombre": 4, "texture": "independantes" }
+}
