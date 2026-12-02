@@ -171,10 +171,17 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 
 - Tranche par Fx le 2026-12-01 : plafond du depot a 8 reglages en facade, d'autres pages au-dela (PR `commun:` 56,
   fusionnee : la fiche du 0.1 liste les 8).
-- A trancher par Fx : affichage du chiffrage dans le plugin, classique seulement ou un reglage classique / moderne
-  (Fx l'a envisage le 2026-12-01).
+- Tranche par Fx le 2026-12-02 : un reglage classique / moderne pour le chiffrage affiche (DECISIONS.md). A faire.
+- Tranche par Fx le 2026-12-02 : tonique a egalite de quintes en dieses (fa# majeur, re# mineur), pas en bemols.
+  Remplace la supposition `tonique-ecriture` de l'etape 1. A faire dans le moteur, avec son test.
+- Tranche par Fx le 2026-12-02 : suggestions classees selon le style mesure (supposition de l'etape 4 confirmee) ;
+  pentatonique en triades sur cycle impair : message et table gardee (supposition de l'etape 2 confirmee).
+- Ouverte le 2026-12-02 (Fx) : la regle "deux cases voisines ne portent jamais le meme accord" est trop stricte, un
+  meme accord sur deux cases arrive souvent. Piste : une probabilite de repetition par style, mesuree dans les
+  corpus, a la place de l'interdiction ; le cas pentatonique en cycle impair disparait alors.
 - Restee ouverte depuis PALIER-1.md : composer hors du DAW, rendu de partition, mode de composition en notation.
-  Cadre le 2026-12-02 (`CADRAGE-PARTITION.md`) ; cinq questions pour Fx y attendent. Ne bloque pas le 0.1.
+  Cadre le 2026-12-02 (`CADRAGE-PARTITION.md`) ; les cinq questions sont tranchees le meme jour (DECISIONS.md,
+  section Partition). Ne bloque pas le 0.1.
 
 - SUPPOSE : texture par defaut `independantes` pour tous les styles ; `fusion` au choix dans le cadre secondaire.
 - SUPPOSE : la graine va de 0 a 9999 (un pas de reglage par graine, mappable).
