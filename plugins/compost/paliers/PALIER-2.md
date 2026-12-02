@@ -287,6 +287,26 @@ et D (strumming).
 - SUPPOSE (0.0.4) : voix hors du role joue en gris, celles du role en clair, la case jouee en orange (comme les points
   du 0.1).
 
+## Etape D (2026-12-02) : strumming, 0.0.6
+
+Fait : bibliotheque de 26 motifs de jeu d'accords (`savoir/motifs/jeux.json`, notices sourcees, test `motifs`), regles
+`motif-lecture`, `motif-notes-communes`, `motif-basse-tenue` ; `compost::compiler` et `compost::rythmer` dans le
+moteur (0.7.0) ; `harmonie.motif` dans la recette ; reglages `duree_accord` et `motif` (nouveaux identifiants),
+`rythme` muet et converti (etat version 4) ; lecture temps reel par frappes, clips par la meme fonction que la
+lecture. Fx n'a pas encore repondu aux questions du cadrage (`CADRAGE-CATALOGUE.md`, section 9) : les recommandations
+sont suivies.
+
+- SUPPOSE (0.0.6, question 5 a) : "Deux par mesure" devient 1/2 mesure + plaque (le Set sonne pareil).
+- SUPPOSE (0.0.6, question 6 a) : notes communes tenues seulement entre notes plaquees entieres ; rejouees avec un motif.
+- SUPPOSE (0.0.6) : la duree "2 mesures" vit dans le plugin seulement ; la recette garde `accords_par_mesure` (1 ou 2)
+  et la partition MusicXML reste en accords plaques.
+- SUPPOSE (0.0.6) : un motif sans ligne de basse laisse la basse tenir l'accord (regle `motif-basse-tenue`).
+- SUPPOSE (0.0.6) : index d'arpege depuis la voix grave des quatre voix (1 = basse) : en deux instances, la basse joue
+  l'index 1, les accords les autres.
+- SUPPOSE (0.0.6) : tresillo et habanera tenus jusqu'a l'attaque suivante (grille du cadrage en notes courtes) ;
+  forces (110, 85, 30) et gate par motif ; grilles "deduites" ; position du bubble. A valider a l'oreille.
+- SUPPOSE (0.0.6) : version 0.0.6 et non 0.0.5 (deja prise par les retours sur le 0.0.4).
+
 ## Retours sur le 0.0.4 (2026-12-02) : 0.0.5
 
 Fait : ecoute au clic (case du cycle, accord du selecteur ; MIDI et temoin, a l'arret comme en lecture, choix de Fx),

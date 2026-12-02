@@ -125,6 +125,26 @@ struct ProfilEcriture
     std::vector<Tessiture> tessitures;  // de la basse vers le haut ; une seule = pour toutes les voix
 };
 
+// Un motif de jeu d'accords (paliers/CADRAGE-CATALOGUE.md, section 5 ; FORMAT.md, "Motifs") : comment un accord est
+// joue pendant sa duree. Une grille de pas par ligne de voix ; sa notice (source, niveau, test) est rangee avec les
+// regles, sous son identifiant. Les calculs sont dans compost/motifs.h.
+struct LigneMotif
+{
+    std::string voix;   // "A" accord entier, "B" basse seule, "H" voix du haut sans la basse, "1" a "8" index (1 = grave)
+    std::string grille; // un symbole par pas, espaces retires : X x g - .
+};
+struct Motif
+{
+    std::string id;
+    int temps = 4, unite = 4;  // mesure de la grille ("3/4")
+    int pas = 16;              // pas de la grille, toutes mesures comprises
+    int mesures = 1;           // longueur de la grille en mesures
+    bool dureeAccord = false;  // "duree": "accord" : la grille s'etale sur la duree de l'accord (plaque)
+    int swing = 50;            // pour cent : 50 droit, 66 shuffle ; deuxieme pas de chaque paire retarde
+    int gate = 100;            // pour cent du dernier pas d'une note
+    std::vector<LigneMotif> lignes;
+};
+
 struct Base
 {
     // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme, une famille de
@@ -136,6 +156,7 @@ struct Base
     std::vector<Fonction> fonctions;
     std::vector<Profil> profils;
     std::vector<ProfilEcriture> ecritures;
+    std::vector<Motif> motifs;
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
     bool valide() const { return erreurs.empty(); }
@@ -146,6 +167,7 @@ struct Base
     const Fonction* fonction (const std::string& id) const;
     const Profil* profil (const std::string& id) const;
     const ProfilEcriture* ecriture (const std::string& id) const;
+    const Motif* motif (const std::string& id) const;
 };
 
 // Les etiquettes de fonction d'un accord (ses sons, tels que degresAccord les rend). Regle : la

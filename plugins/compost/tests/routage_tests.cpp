@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <clocale>
 #include <string>
 #include <cstdio>
@@ -17,6 +18,7 @@
 #include <fstream>
 #include <memory>
 #include <sstream>
+#include <tuple>
 #include <vector>
 
 // Sonde d'allocation (meme principe que tools/outil/outil.cpp) : compte les malloc / free faits par le fil qui
@@ -298,7 +300,7 @@ void chef()
             { "defaut", {} },
             { "do ionien classique, surprise 0", { { "tonique", 0 }, { "gamme", 0 }, { "style", 0 }, { "surprise", 0.0f } } },
             { "quatre sons, 8 accords, graine 4242", { { "sons", 1 }, { "accords", 8 }, { "graine", 4242 } } },
-            { "fusion, deux par mesure, 5 accords", { { "texture", 1 }, { "rythme", 1 }, { "accords", 5 }, { "surprise", 0.83f } } },
+            { "fusion, deux par mesure, 5 accords", { { "texture", 1 }, { "duree_accord", 2 }, { "accords", 5 }, { "surprise", 0.83f } } },
             { "fa# fx-mineur-plus electro", { { "tonique", 6 }, { "gamme", 24 }, { "style", 3 }, { "graine", 9999 } } },
             { "sib dorien jazz, surprise 1", { { "tonique", 10 }, { "gamme", 1 }, { "style", 2 }, { "surprise", 1.0f } } },
             { "cases saisies : ? iv ? V7, quatre sons", { { "sons", 1 }, { "graine", 31 } }, { "", "iv", "", "V7" } },
@@ -515,7 +517,7 @@ void chef()
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 3, "etat : version_etat 3");
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 4, "etat : version_etat 4");
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -710,7 +712,7 @@ void lecture()
         for (auto* b : { &petit, &grand, &irregulier })
         {
             b->regler ("sortie", 1.0f);
-            b->regler ("rythme", 1.0f);
+            b->regler ("duree_accord", 2.0f);
             b->plugin->chef().attendre (20000);
             b->secondes (8.0);
         }
@@ -844,7 +846,7 @@ void lecture()
         Banc b;
         b.plugin->chef().attendre (20000);
         b.secondes (2.5);
-        b.regler ("rythme", 1.0f);
+        b.regler ("duree_accord", 2.0f);
         b.plugin->chef().attendre (20000);
         const auto nouvelle = b.plugin->chef().derniere();
         const auto changement = b.total;
@@ -1260,6 +1262,231 @@ void etape4()
     }
 
 }
+
+/** Strumming (0.0.6, retour d'ecoute 8 ; paliers/CADRAGE-CATALOGUE.md, section 5) : duree d'un accord et motif. */
+void strumming()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+
+    // Les motifs proposes : tous dans la base, et toute la base proposee ; le premier est le plaque.
+    {
+        bool tous = static_cast<int> (base.motifs.size()) == nbMotifs && std::string (motifsDuPlugin[0]) == "motif-plaque";
+        for (int i = 0; i < nbMotifs; ++i)
+            tous = tous && base.motif (motifsDuPlugin[i]) != nullptr;
+        const auto noms = PluginProcessor::nomsDesMotifs();
+        for (const auto& n : noms)
+            tous = tous && n.isNotEmpty() && ! n.containsChar (':');
+        verifier (tous && noms.size() == nbMotifs, "strumming : les motifs de la base, tous proposes, noms courts",
+                  noms.joinIntoString (", "));
+    }
+
+    // Un etat 0.0.5 (version 3) : "Deux par mesure" devient 1/2 mesure, "Un par mesure" 1 mesure, motif plaque, et la
+    // table composee est la meme qu'avant (le Set sonne pareil). Les emplacements aussi.
+    for (const double ancien : { 0.0, 1.0 })
+    {
+        juce::XmlElement vieux ("ETAT");
+        vieux.setAttribute ("version_etat", 3);
+        auto* r = vieux.createNewChildElement ("PARAM");
+        r->setAttribute ("id", "rythme");
+        r->setAttribute ("value", ancien);
+        auto* tous = vieux.createNewChildElement ("EMPLACEMENTS");
+        tous->setAttribute ("courant", 0);
+        auto* e = tous->createNewChildElement ("EMPLACEMENT");
+        e->setAttribute ("rempli", true);
+        e->setAttribute ("rythme", ancien);
+        e->setAttribute ("graine", 12.0);
+        auto* e2 = tous->createNewChildElement ("EMPLACEMENT");
+        e2->setAttribute ("rempli", true);
+        e2->setAttribute ("rythme", 1.0 - ancien);
+        juce::MemoryBlock b;
+        juce::AudioProcessor::copyXmlToBinary (vieux, b);
+        PluginProcessor q;
+        q.setStateInformation (b.getData(), static_cast<int> (b.getSize()));
+        q.synchroniserEmplacement();
+        const float attendu = ancien > 0.5 ? 2.0f : 1.0f;
+        const bool lu = q.apvts.getRawParameterValue ("duree_accord")->load() == attendu && q.apvts.getRawParameterValue ("motif")->load() == 0.0f;
+        Reglages reg;
+        q.reglagesDuChef (reg);
+        q.chef().attendre (20000);
+        const auto t = q.chef().derniere();
+        Reglages avant;
+        avant.graine = 12;
+        avant.accordsParMesure = ancien > 0.5 ? 2 : 1;
+        Table attendue;
+        std::string err;
+        composerTable (base, avant, attendue, err);
+        const bool meme = t.cases == attendue.cases && t.accordsParMesure == attendue.accordsParMesure && t.mesuresParAccord == 1
+                          && std::memcmp (t.hauteurs, attendue.hauteurs, sizeof (t.hauteurs)) == 0 && t.motif == 0;
+        // L'autre emplacement garde sa propre conversion.
+        q.apvts.getParameter ("emplacement")->setValueNotifyingHost (q.apvts.getParameter ("emplacement")->convertTo0to1 (2.0f));
+        q.synchroniserEmplacement();
+        const bool autre = q.apvts.getRawParameterValue ("duree_accord")->load() == (ancien > 0.5 ? 1.0f : 2.0f);
+        verifier (lu && meme && autre, ancien > 0.5 ? "etat 0.0.5 : Deux par mesure -> 1/2 mesure, motif plaque, meme table"
+                                                    : "etat 0.0.5 : Un par mesure -> 1 mesure, motif plaque, meme table");
+    }
+
+    // La lecture joue ce que dit compost::rythmer (le clip) : pour des motifs et des durees, sortie "les quatre voix",
+    // memes notes aux memes dates (a un echantillon pres), notes communes tenues puis rejouees.
+    {
+        struct Cas { const char* motif; int duree; int communes; int numerateur; };
+        const std::vector<Cas> cas {
+            { "motif-plaque", 1, 0, 4 }, { "motif-plaque", 2, 1, 4 }, { "motif-plaque", 0, 0, 4 },
+            { "motif-blanches", 1, 0, 4 }, { "motif-skank-reggae", 1, 0, 4 }, { "motif-gallop", 2, 0, 4 },
+            { "motif-arpege-montant", 0, 1, 4 }, { "motif-clave-son-3-2", 2, 0, 4 }, { "motif-ghost", 1, 1, 4 },
+            { "motif-shuffle", 1, 0, 4 }, { "motif-valse", 1, 0, 3 }, { "motif-bossa", 0, 0, 4 }, { "motif-funk", 1, 0, 4 },
+        };
+        int justes = 0;
+        juce::String detail;
+        for (const auto& c : cas)
+        {
+            int rang = 0;
+            while (rang < nbMotifs && std::string (motifsDuPlugin[rang]) != c.motif)
+                ++rang;
+            Banc b;
+            b.tete.numerateur = c.numerateur;
+            b.regler ("sortie", 1.0f);
+            b.regler ("motif", static_cast<float> (rang));
+            b.regler ("duree_accord", static_cast<float> (c.duree));
+            b.regler ("communes", static_cast<float> (c.communes));
+            b.regler ("accords", 3.0f);
+            b.plugin->chef().attendre (20000);
+            const auto t = b.plugin->chef().derniere();
+            const double mesure = c.numerateur;
+            const double cycle = t.cases * noiresParCase (t, mesure);
+            const double sParNoire = 60.0 / b.tete.bpm;
+            b.secondes (2.0 * cycle * sParNoire + 0.05);
+            const auto fin = static_cast<juce::int64> (2.0 * cycle * sParNoire * b.frequence);
+            std::vector<std::tuple<juce::int64, int, int, bool>> attendus, joues;
+            for (int role : { 0, 1 })
+                for (const auto& n : notesDuRole (t, role == 0 ? 1u : 0b1110u, c.communes == 0, mesure, 2))
+                {
+                    const auto ech = [&] (double noires) { return static_cast<juce::int64> (std::ceil (noires * sParNoire * b.frequence - 1.0e-6)); };
+                    if (ech (n.debut) < fin - 2)
+                        attendus.push_back ({ ech (n.debut), role + 1, n.hauteur, true });
+                    if (ech (n.fin) < fin - 2)
+                        attendus.push_back ({ ech (n.fin), role + 1, n.hauteur, false });
+                }
+            for (const auto& e : b.evenements)
+                if (e.echantillon < fin - 2)
+                    joues.push_back ({ e.echantillon, e.canal, e.hauteur, e.on });
+            const auto cle = [] (const auto& a, const auto& z)
+            {
+                return std::make_tuple (std::get<1> (a), std::get<2> (a), std::get<0> (a), std::get<3> (a))
+                       < std::make_tuple (std::get<1> (z), std::get<2> (z), std::get<0> (z), std::get<3> (z));
+            };
+            std::sort (attendus.begin(), attendus.end(), cle);
+            std::sort (joues.begin(), joues.end(), cle);
+            bool ok = attendus.size() == joues.size() && ! attendus.empty();
+            for (size_t i = 0; ok && i < attendus.size(); ++i)
+                ok = std::get<1> (attendus[i]) == std::get<1> (joues[i]) && std::get<2> (attendus[i]) == std::get<2> (joues[i])
+                     && std::get<3> (attendus[i]) == std::get<3> (joues[i])
+                     && std::abs (std::get<0> (attendus[i]) - std::get<0> (joues[i])) <= 1;
+            b.tete.lecture = false;
+            b.bloc();
+            ok = ok && b.tenues() == 0;
+            justes += ok ? 1 : 0;
+            if (! ok)
+                detail << c.motif << "/" << c.duree << "/" << c.communes << " (" << static_cast<int> (attendus.size()) << " attendus, "
+                       << static_cast<int> (joues.size()) << " joues) ; ";
+        }
+        verifier (justes == static_cast<int> (cas.size()), "strumming : la lecture joue le clip (13 motifs et durees), rien ne pend a l'arret", detail);
+    }
+
+    // Duree d'un accord : 2 mesures, 1 mesure, 1/2 mesure.
+    {
+        Reglages r;
+        Table t;
+        std::string err;
+        bool ok = true;
+        for (const auto& [apm, mpa, noires] : { std::tuple { 1, 2, 8.0 }, std::tuple { 1, 1, 4.0 }, std::tuple { 2, 1, 2.0 } })
+        {
+            r.accordsParMesure = apm;
+            r.mesuresParAccord = mpa;
+            ok = ok && composerTable (base, r, t, err) && std::abs (noiresParCase (t, 4.0) - noires) < 1.0e-12;
+        }
+        r.accordsParMesure = 2;
+        r.mesuresParAccord = 2;
+        ok = ok && ! composerTable (base, r, t, err);
+        verifier (ok, "strumming : duree d'un accord, 8, 4 ou 2 noires ; demi-mesure et deux mesures ensemble refusees");
+    }
+
+    // Memes notes aux memes echantillons quelle que soit la taille de bloc, avec un motif dense ; aucune allocation.
+    {
+        Banc petit (32), grand (512), irregulier (441);
+        long allocations = 0;
+        for (auto* b : { &petit, &grand, &irregulier })
+        {
+            b->regler ("sortie", 1.0f);
+            b->regler ("motif", 12.0f); // funk
+            b->regler ("duree_accord", 2.0f);
+            b->plugin->chef().attendre (20000);
+            b->secondes (0.1);
+            const long avant = sonde::compte.load();
+            b->secondes (6.0);
+            allocations += sonde::compte.load() - avant;
+        }
+        // Chaque banc finit sur sa taille de bloc : on compare jusqu'a la fin commune.
+        const auto finCommune = std::min ({ petit.total, grand.total, irregulier.total });
+        for (auto* b : { &petit, &grand, &irregulier })
+            b->evenements.erase (std::remove_if (b->evenements.begin(), b->evenements.end(),
+                                                 [finCommune] (const Evenement& e) { return e.echantillon >= finCommune; }),
+                                 b->evenements.end());
+        juce::String ecart;
+        for (const auto* autre : { &petit, &irregulier })
+            for (size_t i = 0; ecart.isEmpty() && i < std::min (autre->evenements.size(), grand.evenements.size()); ++i)
+                if (! (autre->evenements[i] == grand.evenements[i]))
+                {
+                    const auto& x = autre->evenements[i];
+                    const auto& y = grand.evenements[i];
+                    ecart << "bloc " << autre->tailleBloc << ", evenement " << static_cast<int> (i) << " : " << x.echantillon << "/" << x.canal
+                          << "/" << x.hauteur << "/" << (x.on ? "on" : "off") << " contre " << y.echantillon << "/" << y.canal << "/"
+                          << y.hauteur << "/" << (y.on ? "on" : "off");
+                }
+        verifier (grand.evenements.size() > 100 && petit.evenements == grand.evenements && irregulier.evenements == grand.evenements,
+                  "strumming : memes notes aux memes echantillons, blocs de 32, 441 et 512",
+                  juce::String (static_cast<int> (grand.evenements.size())) + " evenements " + juce::String (static_cast<int> (petit.evenements.size()))
+                      + " " + juce::String (static_cast<int> (irregulier.evenements.size())) + " ; " + ecart);
+       #if COMPOST_SONDE
+        verifier (allocations == 0, "strumming : aucune allocation dans processBlock", juce::String (allocations));
+       #endif
+    }
+
+    // Motif change en lecture : le nouveau jeu entre a la mesure suivante, rien ne pend ni ne se double.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.secondes (2.3);
+        b.regler ("motif", 7.0f); // skank ska
+        b.plugin->chef().attendre (20000);
+        b.secondes (3.0);
+        b.regler ("duree_accord", 0.0f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (3.0);
+        const auto t = b.plugin->chef().derniere();
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (t.motif == 7 && t.mesuresParAccord == 2 && b.tenues() == 0 && incoherences (b) == 0,
+                  "strumming : motif et duree changes en lecture, rien ne pend ni ne se double");
+    }
+
+    // Le motif et la duree sont ranges dans les emplacements.
+    {
+        PluginProcessor p;
+        p.synchroniserEmplacement();
+        auto* m = p.apvts.getParameter ("motif");
+        m->setValueNotifyingHost (m->convertTo0to1 (10.0f));
+        p.synchroniserEmplacement();
+        auto* e = p.apvts.getParameter ("emplacement");
+        e->setValueNotifyingHost (e->convertTo0to1 (2.0f));
+        p.synchroniserEmplacement();
+        m->setValueNotifyingHost (m->convertTo0to1 (3.0f));
+        p.synchroniserEmplacement();
+        e->setValueNotifyingHost (e->convertTo0to1 (1.0f));
+        p.synchroniserEmplacement();
+        verifier (p.apvts.getRawParameterValue ("motif")->load() == 10.0f, "strumming : le motif est range dans l'emplacement");
+    }
+}
 } // namespace
 
 /** Interface (palier 2, etape 5) : selecteur d'accords (accords du mode, emprunts), editeur ouvert et ferme. */
@@ -1416,7 +1643,7 @@ void etape5()
                 regler ("gamme", static_cast<float> (nbModes - 1));
                 regler ("sons", 1.0f);
                 regler ("accords", 8.0f);
-                regler ("rythme", 1.0f);
+                regler ("duree_accord", 2.0f);
                 p.chef().attendre (20000);
                 ed->setSize (PluginEditor::largeurMin, PluginEditor::hauteurMin);
                 editeur->ouvrirSelecteur (3);
@@ -1961,7 +2188,7 @@ void retoursB()
                 b.regler ("tonique", static_cast<float> (tonique));
                 b.regler ("sons", tonique % 2 == 0 ? 1.0f : 0.0f);
                 b.regler ("accords", tonique == 6 ? 7.0f : 4.0f);
-                b.regler ("rythme", tonique == 6 ? 1.0f : 0.0f);
+                b.regler ("duree_accord", tonique == 6 ? 2.0f : 1.0f);
                 b.plugin->chef().attendre (20000);
                 const auto t = b.plugin->chef().derniere();
                 const auto modele = pt::modeleDe (t);
@@ -2108,6 +2335,7 @@ int main()
     retoursB();
     graineInterface();
     retours005();
+    strumming();
 
     {
         Banc b;

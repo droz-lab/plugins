@@ -1,0 +1,452 @@
+{
+  "format": 1,
+  "motifs": [
+    {
+      "id": "motif-plaque",
+      "titre": "Plaque : l'accord attaque une fois et tenu toute sa duree (grille deduite des valeurs de notes)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Note value",
+        "url": "https://en.wikipedia.org/wiki/Note_value",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 1,
+      "duree": "accord",
+      "voix": {
+        "A": "x"
+      }
+    },
+    {
+      "id": "motif-blanches",
+      "titre": "Blanches : deux attaques par mesure, chacune tenue (grille deduite des valeurs de notes)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Note value",
+        "url": "https://en.wikipedia.org/wiki/Note_value",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 2,
+      "voix": {
+        "A": "x x"
+      }
+    },
+    {
+      "id": "motif-noires",
+      "titre": "Noires : quatre coups courts par mesure, facon Freddie Green",
+      "niveau": "C",
+      "source": {
+        "ref": "jazzguitar.be, Jazz Guitar Chord Rhythms",
+        "url": "https://jazzguitar.be/blog/jazz-guitar-chord-rhythms",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 4,
+      "gate": 60,
+      "voix": {
+        "A": "xxxx"
+      }
+    },
+    {
+      "id": "motif-croches",
+      "titre": "Croches : bas sur les temps, haut sur les et",
+      "niveau": "C",
+      "source": {
+        "ref": "fachords.com, Guitar Strumming Patterns",
+        "url": "https://fachords.com/guitar-strumming-patterns",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "voix": {
+        "A": "xxxx xxxx"
+      }
+    },
+    {
+      "id": "motif-croches-rock",
+      "titre": "Croches rock : toutes vers le bas, courtes, etouffees (Ramones)",
+      "niveau": "C",
+      "source": {
+        "ref": "Premier Guitar, How to Jam Out Like the Ramones",
+        "url": "https://www.premierguitar.com/articles/28265-how-to-jam-out-like-the-ramones",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "gate": 45,
+      "voix": {
+        "A": "Xxxx Xxxx"
+      }
+    },
+    {
+      "id": "motif-doubles",
+      "titre": "Doubles croches : mouvement continu, bas et haut alternes",
+      "niveau": "C",
+      "source": {
+        "ref": "Premier Guitar, Rhythm Rules: Syncopated 16th-Note Rhythms",
+        "url": "https://www.premierguitar.com/rhythm-rules-syncopated-16th-note-rhythms",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 80,
+      "voix": {
+        "A": "Xxxx xxxx Xxxx xxxx"
+      }
+    },
+    {
+      "id": "motif-valse",
+      "titre": "Valse : basse et accent sur 1, accords plus legers sur 2 et 3",
+      "niveau": "C",
+      "source": {
+        "ref": "tunable.pages.dev, Waltz pattern (source modeste)",
+        "url": "https://tunable.pages.dev/rhythm/waltz-pattern/",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "3/4",
+      "pas": 3,
+      "gate": 70,
+      "voix": {
+        "B": "X..",
+        "H": ".xx"
+      }
+    },
+    {
+      "id": "motif-skank-ska",
+      "titre": "Skank ska : un coup vers le haut sur chaque contretemps",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Ska stroke",
+        "url": "https://en.wikipedia.org/wiki/Ska_stroke",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "gate": 40,
+      "voix": {
+        "H": ".x.x .x.x"
+      }
+    },
+    {
+      "id": "motif-skank-reggae",
+      "titre": "Skank reggae : accord court et percussif sur 2 et 4",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Ska stroke",
+        "url": "https://en.wikipedia.org/wiki/Ska_stroke",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 4,
+      "gate": 30,
+      "voix": {
+        "H": ".X.X"
+      }
+    },
+    {
+      "id": "motif-bubble",
+      "titre": "Bubble, orgue reggae : contretemps, et accord marque sur 2 et 4 (les deux mains en une ligne)",
+      "niveau": "C",
+      "source": {
+        "ref": "Berklee Today, The Woodshed: Bubblin'",
+        "url": "https://www.berklee.edu/berklee-today/spring-2015/The-Woodshed-Bubblin",
+        "licence": "article publie, aucun texte repris ; position du contretemps a valider (SUPPOSE)"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 50,
+      "voix": {
+        "H": "..x. X.x. ..x. X.x."
+      }
+    },
+    {
+      "id": "motif-gallop",
+      "titre": "Gallop : une croche et deux doubles, etouffe (heavy metal)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Heavy metal gallop",
+        "url": "https://en.wikipedia.org/wiki/Heavy_metal_gallop",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 60,
+      "voix": {
+        "A": "x.xx x.xx x.xx x.xx"
+      }
+    },
+    {
+      "id": "motif-ghost",
+      "titre": "Ghost (chucks) : accord accentue puis note fantome etouffee (grille deduite)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Ghost note",
+        "url": "https://en.wikipedia.org/wiki/Ghost_note",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 50,
+      "voix": {
+        "H": "X.g. X.g. X.g. X.g."
+      }
+    },
+    {
+      "id": "motif-funk",
+      "titre": "Funk en doubles (scratch) : mouvement continu, doubles non accentuees etouffees (grille deduite)",
+      "niveau": "C",
+      "source": {
+        "ref": "Guitar World, Funk guitar scratching for beginners",
+        "url": "https://www.guitarworld.com/lessons/funk-guitar-scratching-beginners",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 50,
+      "voix": {
+        "H": "XggX ggXg XggX gXgg"
+      }
+    },
+    {
+      "id": "motif-clave-son-3-2",
+      "titre": "Clave son 3-2, sur une mesure de 4/4",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Clave (rhythm)",
+        "url": "https://en.wikipedia.org/wiki/Clave_(rhythm)",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 60,
+      "voix": {
+        "A": "x..x ..x. ..x. x..."
+      }
+    },
+    {
+      "id": "motif-clave-son-2-3",
+      "titre": "Clave son 2-3 : les deux moities de la 3-2 inversees (grille deduite de la meme page)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Clave (rhythm)",
+        "url": "https://en.wikipedia.org/wiki/Clave_(rhythm)",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 60,
+      "voix": {
+        "A": "..x. x... x..x ..x."
+      }
+    },
+    {
+      "id": "motif-clave-rumba-3-2",
+      "titre": "Clave rumba 3-2, sur une mesure de 4/4",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Clave (rhythm)",
+        "url": "https://en.wikipedia.org/wiki/Clave_(rhythm)",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 60,
+      "voix": {
+        "A": "x..x ...x ..x. x..."
+      }
+    },
+    {
+      "id": "motif-tresillo",
+      "titre": "Tresillo : 3 + 3 + 2 croches",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Tresillo (rhythm)",
+        "url": "https://en.wikipedia.org/wiki/Tresillo_(rhythm)",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "voix": {
+        "A": "x--x --x-"
+      }
+    },
+    {
+      "id": "motif-habanera",
+      "titre": "Habanera : tresillo et deuxieme temps (grille deduite)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Tresillo (rhythm)",
+        "url": "https://en.wikipedia.org/wiki/Tresillo_(rhythm)",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "voix": {
+        "A": "x--x x-x-"
+      }
+    },
+    {
+      "id": "motif-pompe",
+      "titre": "Pompe manouche : quatre coups courts, leger accent sur 2 et 4",
+      "niveau": "C",
+      "source": {
+        "ref": "Premier Guitar, Rhythm Rules: A Gypsy Jazz Primer",
+        "url": "https://www.premierguitar.com/rhythm-rules-gypsy-jazz-primer",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 4,
+      "gate": 35,
+      "voix": {
+        "A": "xXxX"
+      }
+    },
+    {
+      "id": "motif-charleston",
+      "titre": "Charleston : noire pointee et croche (comping jazz)",
+      "niveau": "C",
+      "source": {
+        "ref": "Jazz Guitar Lessons, Jazz guitar toolbox 2: 3 basic comping rhythms",
+        "url": "https://learn.jazzguitarlessons.net/blog/jazz-guitar-toolbox-2-3-basic-comping-rhythms",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "gate": 80,
+      "voix": {
+        "H": "x--x ...."
+      }
+    },
+    {
+      "id": "motif-bossa",
+      "titre": "Bossa nova, guitare : basse sur 1 et 2, accord syncope (mesure a 2/4, sans swing)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Bossa nova",
+        "url": "https://en.wikipedia.org/wiki/Bossa_nova",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "2/4",
+      "pas": 8,
+      "gate": 70,
+      "voix": {
+        "B": "x---x---",
+        "H": "x.x..x.."
+      }
+    },
+    {
+      "id": "motif-stride",
+      "titre": "Stride : basse sur 1 et 3, accord sur 2 et 4",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Stride piano",
+        "url": "https://en.wikipedia.org/wiki/Stride_piano",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 4,
+      "gate": 70,
+      "voix": {
+        "B": "x.x.",
+        "H": ".x.x"
+      }
+    },
+    {
+      "id": "motif-shuffle",
+      "titre": "Shuffle : croches ternaires, la premiere du double de la seconde (swing 66 %)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Swung note",
+        "url": "https://en.wikipedia.org/wiki/Swung_note",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "swing": 66,
+      "gate": 90,
+      "voix": {
+        "A": "xxxx xxxx"
+      }
+    },
+    {
+      "id": "motif-arpege-montant",
+      "titre": "Arpege montant en croches : les notes de l'accord l'une apres l'autre, de la basse vers le haut",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Arpeggio",
+        "url": "https://en.wikipedia.org/wiki/Arpeggio",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "voix": {
+        "1": "x---x---",
+        "2": ".x---x--",
+        "3": "..x---x-",
+        "4": "...x---x"
+      }
+    },
+    {
+      "id": "motif-arpege-descendant",
+      "titre": "Arpege descendant en croches : du haut vers la basse",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Arpeggio",
+        "url": "https://en.wikipedia.org/wiki/Arpeggio",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "voix": {
+        "4": "x---x---",
+        "3": ".x---x--",
+        "2": "..x---x-",
+        "1": "...x---x"
+      }
+    },
+    {
+      "id": "motif-alberti",
+      "titre": "Basse d'Alberti : grave, aigu, milieu, aigu, en doubles (durees deduites)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Alberti bass",
+        "url": "https://en.wikipedia.org/wiki/Alberti_bass",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "voix": {
+        "1": "x...x...x...x...",
+        "3": "..x...x...x...x.",
+        "4": ".x.x.x.x.x.x.x.x"
+      }
+    }
+  ]
+}

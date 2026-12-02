@@ -773,3 +773,24 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   des etapes aligne sur la question 4, le sort du parametre `style`, la tension avec "graine mappable" nommee
   (question 8), le cout de la boucle (couples de depart), le compte double en quatre sons, la liste integree au
   lieu d'un menu, le rejet borne.
+
+## Etape D : strumming (2026-12-02), version 0.0.6
+
+- Moteur 0.7.0 : `compost/motifs.h` (`compiler`, `rythmer`, `plaque`), section `motifs` de la base (lecteur dans
+  `savoir.cpp`, 64 attaques au plus par motif), 26 motifs dans `savoir/motifs/jeux.json` et trois regles dans
+  `savoir/regles/motifs.json`. `harmonie.motif` dans la recette : sans motif ou avec le plaque, l'export MIDI est le
+  meme a l'octet (les cinq references inchangees, seule la ligne de version des rapports monte).
+- Plugin : `duree_accord` et `motif` (nouveaux identifiants, ranges dans les emplacements) ; `rythme` reste declare et
+  muet ; etat version 4 (un etat 3 converti dans les parametres et chaque emplacement). La table porte les frappes du
+  motif (64 au plus, taille fixe) ; la lecture avance d'evenement en evenement (fins de notes, frappes, cases), une
+  nouvelle table entre a un debut de mesure et retrouve sa case sur la nouvelle grille. Les clips passent par
+  `notesDuRole` (donc `rythmer`) : un test compare la lecture et le clip sur 13 motifs et durees, a un echantillon pres.
+- Piege : GCC 13 refuse `Table t = {}` quand un membre par defaut d'une structure imbriquee vaut une constante d'un
+  autre espace de noms (`compost::forceAttaque`) ; litteral 85 et `static_assert`.
+- Relecture par un second agent (simulateur hors depot, 124 800 cas) : lecture = `rythmer` hors unisson ; corrige
+  l'unisson en notes communes tenues (le clip rejouait une note que la lecture tenait), table abimee bornee (aucune
+  boucle sans fin), garde sur la boucle d'entree de case, plafond de 64 attaques verifie a la lecture de la base.
+  Restent, notes : entree en milieu de case (depart, saut) qui reunit les frappes encore sonores en une attaque ;
+  position juste sous une frontiere de case (deja la avant).
+- Rendus : `compost` sur une recette par motif (la eolien, 110 a la noire), son de synthese simple, sec et traite
+  (reverberation et saturation douce), envoyes a Fx.

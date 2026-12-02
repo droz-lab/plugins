@@ -1334,6 +1334,105 @@ void lireEcriture (const Vue& o, const std::string& ou, const Lecteur& l, Base& 
     if (base.erreurs.size() == erreursAvant)
         base.ecritures.push_back (std::move (e));
 }
+
+// Motifs de jeu d'accords (FORMAT.md, "Motifs").
+void lireMotif (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "mesure", "pas", "mesures", "duree", "swing", "gate", "voix" }))
+        return;
+    const std::string p = ou + ".";
+    Motif m;
+    m.id = base.regles.back().id;
+    const auto mesure = l.texte (o, p, "mesure", true);
+    if (mesure == "2/4" || mesure == "3/4" || mesure == "4/4" || mesure == "2/2" || mesure == "6/8" || mesure == "12/8")
+    {
+        const auto barre = mesure.find ('/');
+        m.temps = std::stoi (mesure.substr (0, barre));
+        m.unite = std::stoi (mesure.substr (barre + 1));
+    }
+    else if (! mesure.empty())
+        l.erreur (p + "mesure", "\"" + mesure + "\" : attendu 2/4, 3/4, 4/4, 2/2, 6/8 ou 12/8");
+    l.entier (o, p, "pas", 1, 64, m.pas);
+    if (o.hasObjectMember ("mesures"))
+        l.entier (o, p, "mesures", 1, 4, m.mesures);
+    if (o.hasObjectMember ("duree"))
+    {
+        const auto d = l.texte (o, p, "duree", true);
+        if (d == "accord")
+            m.dureeAccord = true;
+        else if (! d.empty())
+            l.erreur (p + "duree", "\"" + d + "\" : attendu \"accord\", ou pas de champ (la grille dure ses mesures)");
+    }
+    if (o.hasObjectMember ("swing"))
+        l.entier (o, p, "swing", 50, 75, m.swing);
+    if (o.hasObjectMember ("gate"))
+        l.entier (o, p, "gate", 5, 100, m.gate);
+    if (m.swing != 50 && m.pas % 2 != 0)
+        l.erreur (p + "swing", "le swing retarde le second pas de chaque paire : il faut un nombre de pas pair");
+    if (! o.hasObjectMember ("voix") || ! o["voix"].isObject() || o["voix"].size() == 0)
+        l.erreur (p + "voix", "manquant, ou pas un objet de lignes (\"A\", \"B\", \"H\", \"1\" a \"8\")");
+    else
+    {
+        const auto v = o["voix"];
+        bool frappe = false;
+        for (uint32_t i = 0; i < v.size(); ++i)
+        {
+            const auto membre = v.getObjectMemberAt (i);
+            const std::string voix (membre.name);
+            const std::string pv = p + "voix." + voix;
+            const bool connue = voix == "A" || voix == "B" || voix == "H" || (voix.size() == 1 && voix[0] >= '1' && voix[0] <= '8');
+            if (! connue)
+            {
+                l.erreur (pv, "ligne inconnue : attendu A, B, H ou 1 a 8");
+                continue;
+            }
+            if (! membre.value.isString())
+            {
+                l.erreur (pv, "doit etre un texte (la grille)");
+                continue;
+            }
+            std::string grille;
+            bool ok = true;
+            for (char c : std::string (membre.value.getString()))
+            {
+                if (c == ' ')
+                    continue;
+                ok = ok && (c == 'X' || c == 'x' || c == 'g' || c == '-' || c == '.');
+                grille += c;
+            }
+            if (! ok)
+            {
+                l.erreur (pv, "symbole inconnu : attendu X, x, g, - ou . (espaces permis)");
+                continue;
+            }
+            if (static_cast<int> (grille.size()) != m.pas)
+            {
+                l.erreur (pv, std::to_string (grille.size()) + " pas, attendu " + std::to_string (m.pas));
+                continue;
+            }
+            if (! grille.empty() && grille.front() == '-')
+            {
+                l.erreur (pv, "une grille ne commence pas par une tenue : rien n'est tenu avant le premier pas");
+                continue;
+            }
+            for (char c : grille)
+                frappe = frappe || c == 'X' || c == 'x' || c == 'g';
+            m.lignes.push_back ({ voix, grille });
+        }
+        int frappes = 0;
+        for (const auto& ligne : m.lignes)
+            for (char c : ligne.grille)
+                frappes += c == 'X' || c == 'x' || c == 'g' ? 1 : 0;
+        if (frappes > 64)
+            l.erreur (p + "voix", std::to_string (frappes) + " attaques : 64 au plus (taille de la table du plugin)");
+        if (! frappe && m.lignes.size() == v.size())
+            l.erreur (p + "voix", "aucune attaque : le motif ne jouerait rien");
+    }
+    if (base.erreurs.size() == erreursAvant)
+        base.motifs.push_back (std::move (m));
+}
+
 }
 
 
@@ -1387,6 +1486,14 @@ const ProfilEcriture* Base::ecriture (const std::string& id) const
     for (const auto& e : ecritures)
         if (e.id == id)
             return &e;
+    return nullptr;
+}
+
+const Motif* Base::motif (const std::string& id) const
+{
+    for (const auto& m : motifs)
+        if (m.id == id)
+            return &m;
     return nullptr;
 }
 
@@ -1505,7 +1612,7 @@ void charger (const LireFichier& lire, Base& base)
 
     if (! ouvrir (lire, "base.json", manifeste, racine))
         return;
-    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures" });
+    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures", "motifs" });
     if (! manifeste.format (racine))
         return;
 
@@ -1517,6 +1624,7 @@ void charger (const LireFichier& lire, Base& base)
     lireSection (lire, racine, manifeste, base, "fonctions", "fonctions", false, lireFonction);
     lireSection (lire, racine, manifeste, base, "profils", "profils", false, lireProfil); // nomme tables et fonction
     lireSection (lire, racine, manifeste, base, "ecritures", "ecritures", false, lireEcriture);
+    lireSection (lire, racine, manifeste, base, "motifs", "motifs", false, lireMotif);
 
     // Une regle stylistique n'est active que dans ses profils d'ecriture : des que le manifeste en declare,
     // ceux qu'elle nomme doivent exister.
@@ -1567,6 +1675,7 @@ Base chargerAvec (const LireFichier& lire, std::vector<std::string> erreurs)
         base.fonctions.clear();
         base.profils.clear();
         base.ecritures.clear();
+        base.motifs.clear();
     }
     return base;
 }

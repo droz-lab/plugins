@@ -15,7 +15,8 @@
     "regles/progressions.json",
     "regles/voix.json",
     "regles/export.json",
-    "regles/mcp.json"
+    "regles/mcp.json",
+    "regles/motifs.json"
   ],
   "tables": [
     "tables/rock-corpus.json",
@@ -29,5 +30,8 @@
   ],
   "ecritures": [
     "ecritures/ecritures.json"
+  ],
+  "motifs": [
+    "motifs/jeux.json"
   ]
 }

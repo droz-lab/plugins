@@ -79,19 +79,21 @@ public:
 
     //==============================================================================
     // Emplacements de presets (palier 2, etape 4) : le parametre "emplacement" (1 a 8, automatisable) choisit une case
-    // ou sont ranges les reglages du chef (tonique, gamme, style, surprise, graine, accords, sons, rythme, texture) et
+    // ou sont ranges les reglages du chef (tonique, gamme, style, surprise, graine, accords, sons, duree d'un accord,
+    // motif, texture) et
     // les cases saisies. Changer d'emplacement remet ces reglages ; tourner un reglage le range dans l'emplacement
     // courant ; un emplacement vide prend une copie des reglages du moment. Fil de message (minuterie, 20 fois par
     // seconde), appele aussi par les tests.
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 9;
+    static constexpr int nbReglagesEmplacement = 10;
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2)
     static juce::StringArray nomsDesModes();   // modesDuPlugin, nommes comme dans la base
     static juce::StringArray nomsDesNotes();
+    static juce::StringArray nomsDesMotifs(); // motifsDuPlugin, nommes par leur titre court
 
     // Ce que joue un role : les voix de la table (0 = basse ; 1 a 3 = les trois voix du haut).
     static constexpr int roleBasse = 0, roleAccords = 1;
@@ -156,7 +158,19 @@ private:
     {
         bool tenue = false;
         int canal = 1, hauteur = 60;
+        double fin = 0.0;     // date de fin, en noires depuis le debut du morceau
+        bool entiere = false; // dure toute sa case (notes communes tenues : regle motif-notes-communes)
     };
+
+    // Une attaque du motif a une date : voix de la table (masque), fin, force, duree de toute la case.
+    struct Attaque
+    {
+        std::uint32_t voix = 0;
+        double fin = 0.0;
+        int force = 85;
+        bool entiere = false;
+    };
+    static constexpr int attaquesMax = compost_plugin::frappesMax + 1;
 
     struct Voix
     {
@@ -170,7 +184,10 @@ private:
 
     void declarerChef (bool chef) noexcept;
     void toutCouper (int echantillon) noexcept;
-    void jouerCase (std::int64_t indice, int echantillon) noexcept;
+    void entrerCase (std::int64_t indice, double date, int echantillon) noexcept;
+    bool prochaineFrappe (double& date) const noexcept;
+    void frapper (const Attaque* attaques, int n, double date, int echantillon) noexcept;
+    void finir (double date, int echantillon) noexcept;
     void adopter() noexcept;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
     void voixOn (int canal, int hauteur, int velocite) noexcept;
@@ -187,7 +204,9 @@ private:
     std::atomic<float>* pGraine = nullptr;
     std::atomic<float>* pAccords = nullptr;
     std::atomic<float>* pSons = nullptr;
-    std::atomic<float>* pRythme = nullptr;
+    std::atomic<float>* pRythme = nullptr; // muet depuis 0.0.6 (la conversion des anciens etats lit l'arbre)
+    std::atomic<float>* pDuree = nullptr;
+    std::atomic<float>* pMotif = nullptr;
     std::atomic<float>* pTexture = nullptr;
     std::atomic<float>* pEmplacement = nullptr;
     std::atomic<float>* pCommunes = nullptr;
@@ -232,13 +251,15 @@ private:
     double frequence = 48000.0;
     float coefAttaque = 0.0f, coefTenue = 0.0f, coefRelache = 0.0f;
 
-    // Lecture : la grille des cases est ancree au debut du morceau (case k = [k, k+1[ x longueurCase noires).
+    // Lecture : la grille des cases est ancree au debut du morceau (case k = [k, k+1[ x longueurCase noires). Dans une
+    // case, le motif repart de son debut ; "repFrappe" et "indiceFrappe" disent la prochaine frappe a jouer.
     bool enLecture = false;
     bool chefDeclare = false;
     double ppqAttendu = 0.0;
     double mesureNoires = 4.0;     // de l'hote ; 4/4 s'il ne la donne pas
-    int casesParMesure = 1;        // celui de la table jouee
-    std::int64_t prochaineCase = 0;
+    double longueurCase = 4.0;     // en noires, celle de la table jouee
+    std::int64_t caseCourante = 0;
+    int repFrappe = 0, indiceFrappe = 0;
     int roleJoue = -1;
     bool joueTout = false;
 
