@@ -276,6 +276,33 @@ float dessinerDebut (juce::Graphics& g, float x, const Mise& mise, int quintes, 
     return x + 0.6f * s;
 }
 
+juce::Rectangle<float> boiteTete (float x, const Mise& mise, const Note& n) noexcept
+{
+    const float s = mise.interligne;
+    const float xn = x - largeurTete * s * 0.5f + (n.decalee ? largeurTete * s : 0.0f);
+    return juce::Rectangle<float> (xn, mise.y (n.pas, n.bas) - 0.55f * s, largeurTete * s, 1.1f * s).expanded (0.25f * s, 0.15f * s);
+}
+
+int voixSous (juce::Point<float> point, float x, const Mise& mise, const Accord& a) noexcept
+{
+    int trouvee = -1;
+    float meilleure = 1.0e9f;
+    for (int v = 0; v < a.n; ++v)
+    {
+        const auto& n = a.notes[static_cast<size_t> (v)];
+        if (n.unisson)
+            continue;
+        const auto b = boiteTete (x, mise, n);
+        if (b.contains (point))
+            if (const float d = b.getCentre().getDistanceFrom (point); d < meilleure)
+            {
+                meilleure = d;
+                trouvee = v;
+            }
+    }
+    return trouvee;
+}
+
 void dessinerAccord (juce::Graphics& g, float x, const Mise& mise, const Accord& a,
                      const std::function<juce::Colour (int)>& couleur, bool noms)
 {

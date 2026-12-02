@@ -164,3 +164,18 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
 11. Aime les notes communes tenues plutot que rejouees, mais veut un reglage pour choisir.
 12. La version monte a chaque mise a jour fusionnee (0.0.3, 0.0.4...) et le Droz Software Center est au centre des
     mises a jour : chaque etape fusionnee doit etre installable d'un clic depuis le Software Center.
+
+## Retours sur les 0.0.4 et 0.0.5 (2026-12-02, conv.)
+
+- Ecoute au clic d'une case ou d'un accord du selecteur, sur la sortie MIDI et le temoin, aussi pendant la lecture
+  (reponse a choix ; fait en 0.0.5).
+- Octave ecrite sur la portee (fait en 0.0.5). Reglage Chiffrage la ou se voit son effet, au-dessus du cycle (fait en
+  0.0.5).
+- La graine n'a pas d'effet a Surprise 0 : constate par Fx, voulu ; Surprise reste "un petit peu incomprehensible" :
+  le faire evoluer, ne plus segmenter par styles, classer les progressions des plus aux moins evidentes, en ameliorant
+  le reglage graine (confirme les retours 2, 6 et 7 ; cadrage de l'etape C, `paliers/CADRAGE-CATALOGUE.md`).
+- Pouvoir jouer chaque note independamment, en plus de l'accord : clic sur une tete de note de la portee, la note
+  seule ; ailleurs dans la case, l'accord (reponse a choix ; fait en 0.0.6).
+- Le selecteur ne doit pas se fermer au clic d'un degre : une confirmation. Reponse a choix : un clic fait entendre et
+  preselectionne, "Fixer" (ou Entree, ou double-clic) impose, le selecteur reste ouvert, "Fermer" ferme (fait en
+  0.0.6).

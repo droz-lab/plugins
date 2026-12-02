@@ -98,6 +98,11 @@ void dessinerLignes (juce::Graphics&, float x0, float x1, const Mise&, juce::Col
 void dessinerBarre (juce::Graphics&, float x, const Mise&, juce::Colour);
 // Accolade simple (trait), cles, armature ; rend le x de fin.
 float dessinerDebut (juce::Graphics&, float x, const Mise&, int quintes, juce::Colour);
+// La boite de la tete d'une note dessinee par dessinerAccord a "x" (meme geometrie), un peu elargie pour le clic.
+juce::Rectangle<float> boiteTete (float x, const Mise&, const Note&) noexcept;
+// La voix dont la tete est sous "point", -1 si aucune (unissons : la voix dessinee).
+int voixSous (juce::Point<float> point, float x, const Mise&, const Accord&) noexcept;
+
 // Un accord, tetes centrees sur "x" ; "couleur" donne celle de chaque voix ; noms a droite des tetes si "noms".
 void dessinerAccord (juce::Graphics&, float x, const Mise&, const Accord&, const std::function<juce::Colour (int voix)>& couleur,
                      bool noms);

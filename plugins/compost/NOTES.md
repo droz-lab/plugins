@@ -774,7 +774,19 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   (question 8), le cout de la boucle (couples de depart), le compte double en quatre sons, la liste integree au
   lieu d'un menu, le rejet borne.
 
-## Etape D : strumming (2026-12-02), version 0.0.6
+## Retours de Fx sur le 0.0.5 (2026-12-02), version 0.0.6
+
+- Note seule : `portee::voixSous` / `boiteTete` (meme geometrie que le dessin), `Cycle::xAccord` partage par le dessin
+  et le clic ; `PluginProcessor::ecouterNote` (la demande d'ecoute porte un masque de voix).
+- Selecteur : `preselectionner` (on entend, cadre clair), `valider` ("Fixer", Entree, double-clic par un
+  `MouseListener` sur chaque bouton). Apres une saisie, le selecteur se refait a jour plus tard sur le fil de message
+  (`callAsync`) : le clic vient peut-etre d'un bouton que la remise a jour detruit.
+- Retours notes dans `DECISIONS.md` ; Surprise, styles et graine attendent le cadrage C et les reponses de Fx.
+- Relecture par un second agent : corrige le double-clic sur l'accord fixe qui le liberait puis le refixait, le
+  double-clic qui imposait un accord grise, le double-clic qui imposait le texte tape, Entree qui rejouait l'accord au
+  lieu de fixer (le bouton prenait le focus clavier), la preselection gardee quand les suggestions la grisent, les
+  info-bulles "Clic : fixe la case". Test ajoute (clic puis Entree).
+## Etape D : strumming (2026-12-02), version 0.0.7
 
 - Moteur 0.7.0 : `compost/motifs.h` (`compiler`, `rythmer`, `plaque`), section `motifs` de la base (lecteur dans
   `savoir.cpp`, 64 attaques au plus par motif), 26 motifs dans `savoir/motifs/jeux.json` et trois regles dans

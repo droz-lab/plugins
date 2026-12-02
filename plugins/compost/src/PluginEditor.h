@@ -47,6 +47,7 @@ public:
         bool noms = true;
     };
     Geometrie geometrie (const compost_plugin::Table&) const;
+    float xAccord (int k, const Geometrie&) const; // x ou dessinerAccord centre les tetes de la case k
 
 private:
     juce::Rectangle<float> boite (int k, const Geometrie&) const; // case k de la table, en coordonnees du composant
@@ -95,8 +96,19 @@ public:
     int hauteurVoulue (int largeur) const;
 
 private:
+    struct DoubleClic final : public juce::MouseListener
+    {
+        std::function<void()> action;
+        void mouseDoubleClick (const juce::MouseEvent& e) override
+        {
+            // JUCE envoie les clics meme a un bouton grise : un accord que le moteur refuse ici ne s'impose pas.
+            if (action != nullptr && e.eventComponent != nullptr && e.eventComponent->isEnabled())
+                action();
+        }
+    };
     struct Choix
     {
+        std::unique_ptr<DoubleClic> double_; // declare avant le bouton : detruit apres lui
         std::unique_ptr<juce::TextButton> bouton;
         juce::String chiffrage; // classique : ce qui est range dans la case
         juce::String affiche;   // dans l'ecriture choisie
@@ -117,7 +129,12 @@ private:
         std::optional<compost::Suggestions> suggestions;
     };
     std::shared_ptr<Courrier> courrier = std::make_shared<Courrier>();
-    void choisir (const juce::String& chiffrage, bool tape = false); // tape : saisie a la main
+    // tape : saisie a la main ; peutLiberer : recliquer l'accord fixe le libere (faux pour "Fixer" et le double-clic).
+    void choisir (const juce::String& chiffrage, bool tape = false, bool peutLiberer = true);
+    juce::String libere; // accord qu'on vient de liberer par un clic : le second clic d'un double-clic l'ignore
+    void valider();                                     // "Fixer", Entree, double-clic
+    void preselectionner (const juce::String& chiffrage); // clic : on entend, l'accord attend "Fixer"
+    juce::String preselection;
     void reconstruire (bool tout);
     Choix& ajouter (std::vector<Choix>&, const juce::String& chiffrage, const juce::String& aide);
     void placer (std::vector<Choix>&, juce::Rectangle<int>& zone, int largeur, int rangeesMax);

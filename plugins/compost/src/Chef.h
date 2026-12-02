@@ -93,7 +93,7 @@ struct Table
     int accordsParMesure = 1;
     int mesuresParAccord = 1; // une case dure mesure x mesuresParAccord / accordsParMesure
 
-    // Le motif de jeu d'accords (compost::MotifCompile en taille fixe). Aucune frappe : le plaque (table d'avant 0.0.6).
+    // Le motif de jeu d'accords (compost::MotifCompile en taille fixe). Aucune frappe : le plaque (table d'avant 0.0.7).
     int motif = 0;            // rang dans motifsDuPlugin
     int nbFrappes = 0;
     FrappeTable frappes[frappesMax] {};

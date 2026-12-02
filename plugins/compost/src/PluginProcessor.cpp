@@ -12,7 +12,7 @@ namespace
 // 2 (palier 2, etape 2) : role ramene a Basse, Accords ; un ancien Arpege ou Melodie devient Accords.
 // 3 (palier 2, etape 4) : cases saisies du cycle (enfant CASES) et emplacements de presets (enfant EMPLACEMENTS).
 //   Un etat 2 n'en a pas : cases libres, emplacements vides (le courant prend les reglages de l'etat).
-// 4 (0.0.6, strumming) : "rythme" devient muet, remplace par "duree_accord" et "motif" (aussi dans les emplacements).
+// 4 (0.0.7, strumming) : "rythme" devient muet, remplace par "duree_accord" et "motif" (aussi dans les emplacements).
 //   Un etat 3 : "Un par mesure" donne 1 mesure, "Deux par mesure" 1/2 mesure (ce qu'il jouait), motif plaque.
 constexpr int stateVersion = 4;
 constexpr double tolerancePpq = 1.0e-3;
@@ -144,7 +144,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "accords", 1 }, "Accords", 2, 8, 4));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "sons", 1 }, "Sons", juce::StringArray { "Triades", "Quatre sons" }, 0));
-    // Muet depuis 0.0.6 (remplace par "duree_accord" et "motif") : declare pour garder son identifiant, ses automations
+    // Muet depuis 0.0.7 (remplace par "duree_accord" et "motif") : declare pour garder son identifiant, ses automations
     // et la lecture des anciens etats.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "rythme", 1 }, "Rythme (ancien, muet)",
@@ -163,7 +163,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "communes", 1 }, "Notes communes",
         juce::StringArray { "Tenues", juce::String::fromUTF8 ("Rejouées") }, 0));
 
-    // 0.0.6 (strumming, retour d'ecoute 8) : rythme harmonique et jeu d'accords, ranges dans les emplacements.
+    // 0.0.7 (strumming, retour d'ecoute 8) : rythme harmonique et jeu d'accords, ranges dans les emplacements.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "duree_accord", 1 }, juce::String::fromUTF8 ("Durée d'un accord"),
         juce::StringArray { "2 mesures", "1 mesure", "1/2 mesure" }, dureeUneMesure));
@@ -606,7 +606,25 @@ void PluginProcessor::ecouter (const int (&hauteurs)[compost_plugin::voixTable])
 {
     const juce::SpinLock::ScopedLockType v (verrouEcoute);
     for (int k = 0; k < compost_plugin::voixTable; ++k)
+    {
         demandeEcoute.hauteurs[k] = juce::jlimit (0, 127, hauteurs[k]);
+        demandeEcoute.seule[k] = false;
+    }
+    demandeEcoute.noteSeule = false;
+    ++demandeEcoute.numero;
+}
+
+void PluginProcessor::ecouterNote (int voix, int hauteur) noexcept
+{
+    if (voix < 0 || voix >= compost_plugin::voixTable)
+        return;
+    const juce::SpinLock::ScopedLockType v (verrouEcoute);
+    for (int k = 0; k < compost_plugin::voixTable; ++k)
+    {
+        demandeEcoute.hauteurs[k] = juce::jlimit (0, 127, hauteur);
+        demandeEcoute.seule[k] = k == voix;
+    }
+    demandeEcoute.noteSeule = true;
     ++demandeEcoute.numero;
 }
 
@@ -671,7 +689,7 @@ void PluginProcessor::jouerEcoute (int numSamples) noexcept
         for (int v = 0; v < compost_plugin::voixTable; ++v)
         {
             const int role = v == 0 ? roleBasse : roleAccords;
-            if (! joueTout && role != roleJoue)
+            if (d.noteSeule ? ! d.seule[v] : (! joueTout && role != roleJoue))
                 continue;
             const int canal = role + 1, h = d.hauteurs[v];
             bool deja = lectureFaitSonner (canal, h);
@@ -1122,7 +1140,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         for (auto enfant : state)
             if (enfant.getProperty ("id").toString() == "role" && static_cast<double> (enfant.getProperty ("value", 0.0)) >= 1.5)
                 enfant.setProperty ("value", 1.0, nullptr);
-    // Etat d'avant la version 4 (0.0.6) : "rythme" devient "duree_accord" (Deux par mesure : 1/2 mesure, ce qu'il
+    // Etat d'avant la version 4 (0.0.7) : "rythme" devient "duree_accord" (Deux par mesure : 1/2 mesure, ce qu'il
     // jouait), dans les parametres et dans chaque emplacement ; le motif reste au plaque (valeur par defaut).
     if (static_cast<int> (state.getProperty ("version_etat", 1)) < 4)
     {
