@@ -1,22 +1,23 @@
 # Serveur MCP de Compost
 
-Palier 1, etape 7. Trois outils pour Claude (application de bureau ou Claude Code), en transport stdio :
+Palier 1, etape 7 (catalogue : palier 2, etape F). Quatre outils pour Claude (application de bureau ou Claude Code), en transport stdio :
 
 | Outil | Ce qu'il fait | Regle |
 |---|---|---|
 | `generer_progression` | ecrit une recette, la compose, et range dans un dossier `<nom>.json`, `.mid`, `.musicxml`, `.rapport.txt`. Nom par defaut : tonique, mode, style, graine et une empreinte de la recette (rien n'est ecrase par une autre recette) | `mcp-generer` |
 | `analyser_suite` | une suite d'accords en chiffrage classique : contenu d'information dans le style, voix, verdicts du critique | `mcp-analyser` |
 | `expliquer_regle` | la notice d'une regle de la base (titre, niveau, source, licence, test, fichier) ; vide : la liste | `mcp-expliquer` |
+| `catalogue_progressions` | les k progressions les plus probables d'un style pour un cycle (50 par defaut, 500 au plus comme la liste du plugin), leur part du style et leur contenu d'information, la masse couverte, un tirage dans la queue ; n'ecrit rien | `mcp-catalogue` |
 
 Le serveur n'a aucune theorie : il appelle la ligne de commande `compost` (`../cli/`), qui appelle le moteur.
 Meme recette, meme graine : memes fichiers, que ce soit par le serveur ou par la ligne de commande.
 
 ## Fichiers
 
-- `compost_outils.py` : les trois outils, bibliotheque standard de Python seulement.
+- `compost_outils.py` : les quatre outils, bibliotheque standard de Python seulement.
 - `serveur.py` : les declare avec le SDK officiel `mcp` 2.3.0 (licence MIT, Anthropic), fige dans `requirements.txt`.
 - `essais.py` : essais des outils (test ctest `compost_mcp`), dont les cinq recettes du depot redonnees a l'octet.
-- `essais_sdk.py` : un client du SDK lance le serveur et appelle les trois outils (test `compost_mcp_sdk`, saute
+- `essais_sdk.py` : un client du SDK lance le serveur et appelle les quatre outils (test `compost_mcp_sdk`, saute
   sans le SDK).
 
 ## Installer (une fois par machine)

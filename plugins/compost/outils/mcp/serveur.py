@@ -1,6 +1,6 @@
 """Serveur MCP de Compost (paliers/PALIER-1.md, etape 7), transport stdio.
 
-Trois outils : generer_progression, analyser_suite, expliquer_regle. Ils sont ecrits dans compost_outils.py
+Quatre outils : generer_progression, analyser_suite, expliquer_regle, catalogue_progressions. Ils sont ecrits dans compost_outils.py
 (bibliotheque standard seulement) ; ce fichier ne fait que les declarer avec le SDK officiel, `mcp` 2.3.0 (MIT),
 fige dans requirements.txt. Installation et declaration dans Claude : LISEZMOI.md.
 
@@ -128,6 +128,33 @@ def expliquer_regle(
     """Explique une regle de la base de Compost : titre, niveau (P prouve, C convention, I imaginaire signe),
     famille, source et licence, signature, profils, nom du test qui la verifie, fichier. Inconnue : les voisines."""
     return _appel(outils.expliquer_regle, identifiant=identifiant)
+
+
+@serveur.tool()
+def catalogue_progressions(
+    mode: Mode, style: Style,
+    accords: Annotated[int, Field(ge=1, le=256, description="Longueur du cycle, en cases libres.")] = 4,
+    sons: Sons = 3,
+    k: Annotated[int, Field(ge=1, le=500, description="Nombre de progressions listees, de la plus probable a la "
+                                                     "moins (500 au plus, comme la liste du plugin).")] = 50,
+    progression: Annotated[list[str] | None, Field(description="Cycle ecrit a la main, \"?\" pour une case libre : "
+                                                               "remplace accords.")] = None,
+    emprunts: Annotated[list[str] | None, Field(description="Accords permis hors du mode, en chiffrage.")] = None,
+    boucle: Annotated[bool, Field(description="Vrai : la progression se rejoue, le dernier accord mene au "
+                                              "premier.")] = True,
+    depart_tonique: Annotated[bool, Field(description="Vrai : la premiere case libre prend un accord pose sur le "
+                                                      "premier degre.")] = True,
+    graine: Annotated[int, Field(ge=0, description="Graine du tirage dans la queue (hors de la liste).")] = 0,
+    tonique: Annotated[str, Field(description="Sans effet sur le catalogue (les chiffrages sont lus dans le mode).")] = "do",
+) -> str:
+    """Catalogue des progressions d'un style : les k progressions permises les plus probables, de la plus commune a
+    la plus rare, chacune avec sa part du style (probabilite du modele, pas un nombre de morceaux) et son contenu
+    d'information en bits ; le nombre de progressions permises, la masse couverte par la liste, et une progression
+    tiree au hasard hors de la liste (la queue). Le classement est exact et ne depend que de la demande. N'ecrit
+    aucun fichier."""
+    return _appel(outils.catalogue_progressions, mode=mode, style=style, accords=accords, sons=sons, k=k,
+                  progression=progression, emprunts=emprunts, boucle=boucle, depart_tonique=depart_tonique,
+                  graine=graine, tonique=tonique)
 
 
 if __name__ == "__main__":

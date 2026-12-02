@@ -9,6 +9,8 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <queue>
+#include <set>
 #include <tuple>
 
 namespace compost
@@ -702,6 +704,362 @@ Suggestions suggestions (const Base& base, const Demande& demande, int indice)
     std::stable_sort (r.accords.begin(), r.accords.end(), [] (const Suggestion& a, const Suggestion& b) { return a.information < b.information; });
     if (p.profil->tables.empty())
         r.remarques.push_back ("le profil \"" + p.profil->id + "\" n'a pas encore de table : accords permis a egalite, a peu pres");
+    return r;
+}
+
+namespace
+{
+// Le catalogue et la queue partent de la meme preparation : contraintes et modele du generateur, poids du style tel
+// qu'il est mesure (b = 1), garde de cout du generateur (le catalogue refait trois fois son calcul au plus).
+using Sommes = std::vector<std::vector<double>>; // une table de la programmation dynamique (nom propre au catalogue)
+
+bool preparerCatalogue (const Base& base, const Demande& demande, Preparation& p)
+{
+    Demande d = demande;
+    d.surprise = 0.5;
+    if (! preparer (base, d, p))
+        return false;
+    auto& c = *p.c;
+    c.b = 1.0;
+    c.maximum = false;
+    c.denses.clear();
+    return true;
+}
+
+// Logarithme de la probabilite d'une progression (un element par evenement) : la somme des logarithmes de chaque accord
+// apres ses deux voisins d'avant (en boucle, la fin de la boucle pour les premiers). Les termes s'additionnent du plus
+// petit au plus grand : deux rotations d'une meme boucle ont les memes termes, donc exactement la meme valeur, et
+// l'egalite se tranche par l'ordre des accords (sinon l'arrondi d'une addition dans un autre ordre la trancherait).
+double logProbabilite (Calcul& c, const std::vector<int>& e, bool boucle)
+{
+    const int n = static_cast<int> (e.size());
+    std::vector<double> termes;
+    for (int t = 0; t < n; ++t)
+    {
+        int avant1 = -1, avant2 = -1;
+        if (boucle)
+        {
+            avant1 = e[static_cast<size_t> ((t - 1 + n) % n)];
+            avant2 = e[static_cast<size_t> ((t - 2 + 2 * n) % n)];
+        }
+        else
+        {
+            avant1 = t >= 1 ? e[static_cast<size_t> (t - 1)] : -1;
+            avant2 = t >= 2 ? e[static_cast<size_t> (t - 2)] : -1;
+        }
+        const double w = c.poids (t, avant2, avant1, e[static_cast<size_t> (t)]);
+        if (w == jamais)
+            return jamais;
+        termes.push_back (w);
+    }
+    std::sort (termes.begin(), termes.end());
+    double s = 0.0;
+    for (double w : termes)
+        s += w;
+    return s;
+}
+
+EntreeCatalogue entree (const Demande& d, const Preparation& p, const std::vector<int>& e, double logP, double logTotal)
+{
+    EntreeCatalogue r;
+    const auto& c = *p.c;
+    for (size_t i = 0; i < d.cases.size(); ++i)
+    {
+        const bool impose = d.cases[i] != "?";
+        const int t = p.evenementDe[i];
+        r.accords.push_back (impose ? p.ecrits[i] : c.univers[static_cast<size_t> (e[static_cast<size_t> (t)])].accord);
+        r.cases.push_back (ecrireAccord (*p.s, p.mode->degres, r.accords.back()));
+    }
+    // Une seule progression permise : logP et logTotal ne different que par l'arrondi ; la part reste au plus 1.
+    const double ecart = std::min (0.0, logP - logTotal);
+    r.part = exponentielle (ecart);
+    r.information = 0.0 - ecart / ln2;
+    return r;
+}
+
+// Gardes de memoire du catalogue : une table de maximums par couple de depart (en boucle), et les debuts de
+// progression gardes par la recherche (au plus de l'ordre de K x evenements x accords possibles).
+constexpr double noeudsMaximum = 4.0e6;
+
+bool tropGros (const Calcul& c, bool boucle, int k)
+{
+    const double m = c.taille();
+    const double n = static_cast<double> (c.evenements.size());
+    const double departs = boucle ? static_cast<double> (c.candidats (0).size()) * static_cast<double> (c.candidats (1).size()) : 1.0;
+    return departs * n * (m + 1.0) * m > 4.0e6 || static_cast<double> (k) * n * m > noeudsMaximum;
+}
+}
+
+Catalogue catalogue (const Base& base, const Demande& demande, int k)
+{
+    Catalogue r;
+    if (k < 1 || k > catalogueMaximum)
+    {
+        r.erreur = "champ \"k\" : vaut " + std::to_string (k) + ", attendu de 1 a " + std::to_string (catalogueMaximum);
+        return r;
+    }
+    Preparation p;
+    if (! preparerCatalogue (base, demande, p))
+    {
+        r.erreur = p.erreur;
+        r.remarques = p.remarques;
+        return r;
+    }
+    r.remarques = p.remarques;
+    auto& c = *p.c;
+    const bool boucle = p.boucle;
+    const int n = static_cast<int> (c.evenements.size());
+    if (tropGros (c, boucle, k))
+    {
+        r.erreur = "champ \"cases\" : trop de combinaisons pour classer les progressions : raccourcir la section, imposer des accords ou reduire les emprunts";
+        return r;
+    }
+
+    // Le nombre de progressions permises : la meme somme, chaque progression permise pesant 1 (b = 0).
+    c.b = 0.0;
+    c.denses.clear();
+    const double logNombre = logTotal (c, boucle);
+    r.permises = logNombre == jamais ? 0.0 : std::floor (exponentielle (logNombre) + 0.5);
+    c.b = 1.0;
+    c.denses.clear();
+    const double total = logTotal (c, boucle);
+    if (total == jamais)
+    {
+        r.erreur = "champ \"cases\" : aucune progression ne respecte les contraintes (deux accords qui se suivent doivent differer)";
+        return r;
+    }
+
+    // Les K meilleures, du meilleur d'abord. Une progression commencee (ses premiers accords) a pour valeur ce qu'elle
+    // a deja (g) plus le maximum exact de ce qui peut la finir (h, programmation dynamique en arriere, comme Surprise 0).
+    // Comme h est exact, les progressions completes sortent de la file de la plus probable a la moins : la liste est
+    // celle du tri de l'enumeration complete, sans parcourir les autres. Les valeurs de la recherche s'additionnent
+    // dans un autre ordre que logProbabilite : on garde aussi celles qui suivent la K-ieme a une marge d'arrondi pres,
+    // puis on les classe par logProbabilite et, a egalite, par la suite d'elements la plus petite (ordre des accords du
+    // mode, puis des emprunts, case apres case), et on coupe a K. L'ordre ne depend que de la demande.
+    c.maximum = true;
+    std::vector<Sommes> tables; // en boucle, une par couple de depart ; sinon une seule
+    struct Noeud                // un debut de progression : son dernier element et le debut d'ou il vient
+    {
+        int parent = -1;
+        int element = -1;
+        int longueur = 0;
+        int table = 0;
+        double g = 0.0;
+    };
+    std::vector<Noeud> noeuds;
+    using Entree = std::pair<double, int>; // (valeur, rang dans noeuds)
+    const auto apres = [] (const Entree& a, const Entree& b) { return a.first < b.first || (a.first == b.first && a.second > b.second); };
+    std::priority_queue<Entree, std::vector<Entree>, decltype (apres)> file (apres);
+    const auto ajouter = [&] (int parent, int element, int longueur, int table, double g, double f) {
+        noeuds.push_back ({ parent, element, longueur, table, g });
+        file.push ({ f, static_cast<int> (noeuds.size()) - 1 });
+    };
+    if (boucle)
+    {
+        for (int premier : c.candidats (0))
+            for (int second : c.candidats (1))
+            {
+                if (premier == second)
+                    continue;
+                auto table = tableVide (c);
+                const double h = remonterBoucle (c, table, premier, second);
+                if (h == jamais)
+                    continue;
+                tables.push_back (std::move (table));
+                const int t = static_cast<int> (tables.size()) - 1;
+                noeuds.push_back ({ -1, premier, 1, t, 0.0 });
+                ajouter (static_cast<int> (noeuds.size()) - 1, second, 2, t, 0.0, h);
+            }
+    }
+    else
+    {
+        tables.push_back (remonterLineaire (c));
+        for (int premier : c.candidats (0))
+        {
+            const double g = c.poids (0, -1, -1, premier);
+            const double h = tables[0][0][c.rang (-1, premier)];
+            if (g != jamais && h != jamais)
+                ajouter (-1, premier, 1, 0, g, g + h);
+        }
+    }
+    c.maximum = false;
+
+    const auto suiteDe = [&] (int i) {
+        std::vector<int> suite (static_cast<size_t> (noeuds[static_cast<size_t> (i)].longueur));
+        for (; i >= 0; i = noeuds[static_cast<size_t> (i)].parent)
+            suite[static_cast<size_t> (noeuds[static_cast<size_t> (i)].longueur - 1)] = noeuds[static_cast<size_t> (i)].element;
+        return suite;
+    };
+    constexpr double marge = 1.0e-9; // en logarithme : tres au-dessus des ecarts d'arrondi, tres au-dessous d'un vrai ecart
+    std::vector<std::vector<int>> trouvees;
+    double seuil = jamais; // valeur de la K-ieme trouvee, moins la marge
+    while (! file.empty() && (static_cast<int> (trouvees.size()) < k || file.top().first >= seuil))
+    {
+        const auto [f, i] = file.top();
+        file.pop();
+        const Noeud noeud = noeuds[static_cast<size_t> (i)];
+        if (noeud.longueur == n)
+        {
+            trouvees.push_back (suiteDe (i));
+            if (static_cast<int> (trouvees.size()) == k)
+                seuil = f - marge;
+            continue;
+        }
+        if (static_cast<double> (noeuds.size()) > noeudsMaximum)
+        {
+            r.erreur = "champ \"cases\" : trop de combinaisons pour classer les progressions : raccourcir la section, imposer des accords ou reduire les emprunts";
+            return r;
+        }
+        const int t = noeud.longueur - 1;
+        const int avant1 = noeud.element;
+        const int avant2 = noeud.parent >= 0 ? noeuds[static_cast<size_t> (noeud.parent)].element : -1;
+        const auto& table = tables[static_cast<size_t> (noeud.table)];
+        for (int e : c.candidats (t + 1))
+        {
+            const double w = c.poids (t + 1, avant2, avant1, e);
+            const double h = table[static_cast<size_t> (t + 1)][c.rang (avant1, e)];
+            if (w == jamais || h == jamais)
+                continue;
+            ajouter (i, e, noeud.longueur + 1, noeud.table, noeud.g + w, noeud.g + w + h);
+        }
+    }
+
+    // Probabilite de chaque progression, recalculee dans un ordre fixe, puis le classement, coupe a K.
+    std::vector<std::pair<double, size_t>> ordre;
+    for (size_t i = 0; i < trouvees.size(); ++i)
+        ordre.emplace_back (logProbabilite (c, trouvees[i], boucle), i);
+    std::sort (ordre.begin(), ordre.end(), [&] (const auto& a, const auto& b) {
+        return a.first > b.first || (a.first == b.first && trouvees[a.second] < trouvees[b.second]);
+    });
+    if (static_cast<int> (ordre.size()) > k)
+        ordre.resize (static_cast<size_t> (k));
+    for (const auto& [logP, i] : ordre)
+    {
+        r.progressions.push_back (entree (demande, p, trouvees[i], logP, total));
+        r.masse += r.progressions.back().part;
+    }
+    r.masse = std::min (r.masse, 1.0);
+    if (p.profil->tables.empty())
+        r.remarques.push_back ("le profil \"" + p.profil->id + "\" n'a pas encore de table : progressions permises a egalite, a peu pres");
+    return r;
+}
+
+ChoixQueue tirerQueue (const Base& base, const Demande& demande, const Catalogue& liste)
+{
+    ChoixQueue r;
+    if (! liste || liste.progressions.empty())
+    {
+        r.erreur = liste.erreur.empty() ? "catalogue vide" : liste.erreur;
+        return r;
+    }
+    r.progression = liste.progressions.back();
+    if (liste.complet())
+        return r; // rien dans la queue
+
+    Preparation p;
+    if (! preparerCatalogue (base, demande, p))
+    {
+        r.erreur = p.erreur;
+        return r;
+    }
+    auto& c = *p.c;
+    const bool boucle = p.boucle;
+    const int n = static_cast<int> (c.evenements.size());
+    std::set<std::vector<std::string>> tete;
+    for (const auto& e : liste.progressions)
+        tete.insert (e.cases);
+
+    const auto u = [&] (int t, int essai) {
+        Cle cle;
+        cle.graine = demande.graine;
+        cle.role = roleHarmonie;
+        cle.section = demande.section;
+        cle.mesure = static_cast<std::uint32_t> (c.evenements[static_cast<size_t> (t)].premiereCase);
+        cle.pas = static_cast<std::uint32_t> (essai);
+        cle.usage = Usage::catalogue;
+        return tirer (cle).unite();
+    };
+
+    // Les sommes de toutes les fins, comme le generateur a Surprise 0,5 : en boucle, une table par couple de depart,
+    // calculee au premier tirage qui le prend.
+    const auto& premiers = c.candidats (0);
+    const auto& seconds = c.candidats (1 % std::max (n, 1));
+    std::vector<std::vector<double>> parCouple;
+    std::vector<double> parPremier;
+    std::map<std::pair<size_t, size_t>, Sommes> tables;
+    Sommes lineaireSuite;
+    std::vector<double> departs; // comme logTotal, dans le meme ordre : le meme total que le catalogue
+    if (boucle)
+    {
+        auto brouillon = tableVide (c);
+        parCouple.assign (premiers.size(), std::vector<double> (seconds.size(), jamais));
+        for (size_t i = 0; i < premiers.size(); ++i)
+        {
+            for (size_t j = 0; j < seconds.size(); ++j)
+                if (premiers[i] != seconds[j])
+                {
+                    parCouple[i][j] = remonterBoucle (c, brouillon, premiers[i], seconds[j]);
+                    departs.push_back (parCouple[i][j]);
+                }
+            parPremier.push_back (combiner (parCouple[i], false));
+        }
+    }
+    else
+    {
+        lineaireSuite = remonterLineaire (c);
+        for (int e : c.candidats (0))
+            departs.push_back (plus (c.poids (0, -1, -1, e), lineaireSuite[0][c.rang (-1, e)]));
+    }
+    const double total = combiner (departs, false);
+
+    for (int essai = 0; essai < essaisQueue; ++essai)
+    {
+        r.essais = essai + 1;
+        std::vector<int> e (static_cast<size_t> (n), -1);
+        const Sommes* suite = &lineaireSuite;
+        int depuis = 0;
+        if (boucle)
+        {
+            const int i = choisir (parPremier, false, u (0, essai));
+            if (i < 0)
+                break;
+            const int j = choisir (parCouple[static_cast<size_t> (i)], false, u (1, essai));
+            if (j < 0)
+                break;
+            e[0] = premiers[static_cast<size_t> (i)];
+            e[1] = seconds[static_cast<size_t> (j)];
+            auto& table = tables[{ static_cast<size_t> (i), static_cast<size_t> (j) }];
+            if (table.empty())
+            {
+                table = tableVide (c);
+                remonterBoucle (c, table, e[0], e[1]);
+            }
+            suite = &table;
+            depuis = 2;
+        }
+        bool ok = true;
+        for (int t = depuis; t < n && ok; ++t)
+        {
+            const int avant1 = t >= 1 ? e[static_cast<size_t> (t - 1)] : -1;
+            const int avant2 = t >= 2 ? e[static_cast<size_t> (t - 2)] : -1;
+            std::vector<double> valeurs;
+            for (int x : c.candidats (t))
+                valeurs.push_back (plus (c.poids (t, avant2, avant1, x), (*suite)[static_cast<size_t> (t)][c.rang (avant1, x)]));
+            const int choix = choisir (valeurs, false, u (t, essai));
+            ok = choix >= 0;
+            if (ok)
+                e[static_cast<size_t> (t)] = c.candidats (t)[static_cast<size_t> (choix)];
+        }
+        if (! ok)
+            break;
+        auto trouvee = entree (demande, p, e, logProbabilite (c, e, boucle), total);
+        if (! tete.count (trouvee.cases))
+        {
+            r.progression = std::move (trouvee);
+            r.queue = true;
+            return r;
+        }
+    }
     return r;
 }
 }

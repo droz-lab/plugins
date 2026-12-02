@@ -1,4 +1,4 @@
-"""Les trois outils du serveur MCP de Compost, sans le SDK (bibliotheque standard de Python seulement).
+"""Les quatre outils du serveur MCP de Compost, sans le SDK (bibliotheque standard de Python seulement).
 
 Paliers/PALIER-1.md, etape 7. Le serveur (serveur.py) ne fait que les exposer. Aucune theorie ici : chaque
 outil ecrit une recette ou une demande, appelle la ligne de commande `compost` et rend ce qu'elle dit.
@@ -8,6 +8,8 @@ outil ecrit une recette ou une demande, appelle la ligne de commande `compost` e
 - analyser_suite : la suite d'accords devient le cycle impose d'une section, sans boucle par defaut ; le modele
   du style donne le contenu d'information, la conduite des voix et le critique donnent les verdicts (mcp-analyser).
 - expliquer_regle : `compost regle <id>`, la notice telle que la base la lit (mcp-expliquer).
+- catalogue_progressions : une recette d'une section, puis `compost catalogue <recette> --k K` : les K progressions
+  les plus probables du style, la masse couverte et un tirage dans la queue (mcp-catalogue).
 
 Ou trouver la ligne de commande : variable COMPOST_CLI, sinon les dossiers de compilation du depot
 (build-moteur/, build/compost_moteur/), sinon `compost` dans le PATH. COMPOST_SAVOIR : une autre base que celle
@@ -190,6 +192,44 @@ def analyser_suite(accords, tonique: str, mode: str, style: str, sons: int = 3, 
         texte = re.sub(r"sections\[0\]\.progression\[(\d+)\]", lambda m: f"accord {int(m.group(1)) + 1} de la suite",
                        str(e)).replace('section "A" (sections[0]) : ', "")
         raise ErreurCompost(texte) from None
+
+
+def catalogue_progressions(mode: str, style: str, accords: int = 4, sons: int = 3, k: int = 50,
+                           progression: list[str] | None = None, emprunts: list[str] | None = None,
+                           boucle: bool = True, depart_tonique: bool = True, graine: int = 0,
+                           tonique: str = "do") -> str:
+    """Les k progressions les plus probables du style pour un cycle de `accords` cases (ou le cycle `progression`, "?"
+    pour une case libre), de la plus probable a la moins, avec leur part du style et leur contenu d'information ; le
+    nombre de progressions permises, la masse couverte, et un tirage dans la queue avec la graine. N'ecrit rien."""
+    if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= 500:
+        raise ErreurCompost("k : un entier de 1 a 500 (la liste du plugin ; la ligne de commande va jusqu'a 10 000)")
+    section: dict = {"nom": "A"}
+    if progression:
+        cycle = _chiffrages(progression)
+        section.update({"mesures": len(cycle), "progression": cycle})
+    else:
+        if isinstance(accords, bool) or not isinstance(accords, int) or not 1 <= accords <= 256:
+            raise ErreurCompost("accords : un entier de 1 a 256 (longueur du cycle)")
+        section.update({"mesures": accords, "progression": "auto", "accords": accords})
+    if emprunts:
+        section["emprunts"] = _chiffrages(emprunts)
+    recette = {"recette": 1, "titre": "Catalogue", "tonique": tonique or "do", "mode": mode, "style": style,
+               "tempo": 120, "graine": graine,
+               "harmonie": {"sons": sons, "boucle": boucle, "depart_tonique": depart_tonique},
+               "sections": [section]}
+    with tempfile.TemporaryDirectory(prefix="compost-") as provisoire:
+        ici = Path(provisoire)
+        (ici / "catalogue.json").write_text(json.dumps(recette, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        try:
+            return _lancer(["catalogue", "catalogue.json", "--k", str(k)], ici)
+        except ErreurCompost as e:
+            texte = str(e)
+            for debut in ("catalogue.json : ", 'section "A" (sections[0]) : '):
+                if texte.startswith(debut):
+                    texte = texte[len(debut):]
+            texte = re.sub(r"(?:sections\[0\]\.progression|cases)\[(\d+)\]",
+                           lambda m: f"case {int(m.group(1)) + 1} de la progression", texte)
+            raise ErreurCompost(texte) from None
 
 
 def expliquer_regle(identifiant: str = "") -> str:

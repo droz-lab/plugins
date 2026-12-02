@@ -19,3 +19,4 @@ void essaisVoix (const std::filesystem::path& exemples, const std::filesystem::p
 void essaisRecette (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // recette, composition, exports, fichiers de reference
 void essaisMotifs (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // jeux d'accords
 void essaisSuggestions (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // saisie accord par accord
+void essaisCatalogue (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // catalogue des progressions

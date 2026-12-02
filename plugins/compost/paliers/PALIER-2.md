@@ -253,6 +253,27 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 - ~~SUPPOSE (etape 5) : fenetre de 800 x 560 par defaut, 680 x 480 au moins~~ (960 x 720 et 760 x 640 en 0.0.4) (un etat plus petit est agrandi) ; a la taille
   minimale, les rangees du selecteur qui ne tiennent pas sont cachees et le selecteur le dit.
 
+## Etape F (2026-12-02) : catalogue dans le moteur, 0.0.9
+
+Fait : `catalogue (base, demande, K)` dans `progression.h` (regle `catalogue-k-meilleures`) : les K progressions
+permises les plus probables, au poids du style mesure (Surprise 0,5, la graine ne sert pas), avec la part de chacune,
+la masse couverte et le nombre de progressions permises ; classement exact, egal au tri de l'enumeration complete.
+`tirerQueue` (regle `catalogue-queue`) : un tirage hors de la liste par rejet, 64 essais au plus, usage de hasard 2.
+Ligne de commande `compost catalogue <recette> [--k] [--section]`, outil MCP `catalogue_progressions` (regle
+`mcp-catalogue`). Moteur 0.9.0. Rien ne change a l'ecoute dans le plugin : la liste arrive dans l'interface a l'etape G.
+
+- Constate (0.0.9, Linux du depot, 2 coeurs) : 8 cases en quatre sons, K = 500 : 30 ms en ionien, 200 ms en
+  fx-mineur-plus, 133 ms en ionien avec sept emprunts. Sous les 2 secondes du cadrage : pas d'elagage. Non mesure sur M2.
+- SUPPOSE (0.0.9) : 64 essais pour la queue (cadrage, section 2.3) ; essais epuises ou queue vide : la derniere de la
+  liste.
+- SUPPOSE (0.0.9) : l'outil MCP liste 50 progressions par defaut, 500 au plus (la liste du plugin) ; la ligne de
+  commande va jusqu'a 10 000.
+- SUPPOSE (0.0.9) : deux rotations d'une meme boucle ont exactement la meme probabilite et toutes deux sont listees
+  (le depart sur la tonique en garde plusieurs : I IV I V et I V I IV) ; l'egalite se tranche par l'ordre des accords
+  du mode. Les regrouper est une question pour l'interface (etape G).
+- SUPPOSE (0.0.9) : gardes du catalogue : celle du generateur (3e7), les tables de maximums (4e6 nombres) et la
+  recherche (K x cases x accords possibles sous 4e6) ; au-dela, un refus qui nomme le champ.
+
 ## Retours d'ecoute du 0.1 (2026-12-02), etape A : 0.0.3
 
 Fait : ordre du menu des gammes, tonique a egalite en dieses, reglage `chiffrage`, reglage `communes`, case liberee

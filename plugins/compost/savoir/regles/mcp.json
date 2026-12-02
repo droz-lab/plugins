@@ -33,6 +33,17 @@
       },
       "signe": "claude",
       "test": "outil_mcp"
+    },
+    {
+      "id": "mcp-catalogue",
+      "titre": "Le catalogue par le serveur MCP, c'est une recette d'une section (le cycle demande, ou des cases libres) donnee a la commande compost catalogue : la liste, la masse couverte et le tirage dans la queue sont ceux du moteur (catalogue-k-meilleures, catalogue-queue). 50 progressions par defaut, 500 au plus (la liste du plugin). Rien n'est ecrit ; une case illisible est nommee par son rang",
+      "niveau": "I",
+      "source": {
+        "ref": "cadrage du catalogue (paliers/CADRAGE-CATALOGUE.md, section 8, etape 2 : exposer le catalogue dans la ligne de commande et l'outil MCP) ; 50 par defaut : proposition de conception (Claude), a valider par Fx",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "outil_mcp"
     }
   ]
 }
