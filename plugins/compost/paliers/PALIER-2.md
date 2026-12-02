@@ -134,7 +134,8 @@ Une PR par etape, chacune avec ses tests, relue par un second agent avant fusion
    l'ecriture (la# ou sib) qui garde l'armature la plus simple, dans le moteur avec son test.
 2. Fait le 2026-12-02 (voir `../NOTES.md`). Chef : reglages vers recette, composition en tache de fond, table fixe
    publiee. Tests : meme reglages = meme table que la ligne de commande ; aucun calcul ni allocation sur le fil audio.
-3. Pupitres et lecture : accords tenus, basse, changement a la mesure suivante, transport. Tests de routage adaptes.
+3. Fait le 2026-12-02 (voir `../NOTES.md`). Pupitres et lecture : accords tenus, basse, changement a la mesure
+   suivante, transport. Tests de routage adaptes.
 4. Glisser-deposer du cycle par role. Emplacements de presets (8 cases, reglages du chef ranges par case).
    Saisie accord par accord, cote moteur : une fonction `suggestions` qui, pour une case du cycle et les accords
    deja places autour, rend les accords permis classes par probabilite dans le style (meme modele, memes
@@ -197,3 +198,16 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
 - SUPPOSE (etape 1, 2026-12-02) : tonique a egalite de quintes (six dieses ou six bemols : fa# ou solb majeur, re# ou
   mib mineur), l'ecriture en bemols (solb majeur, mib mineur). Regle `tonique-ecriture`, a valider par Fx. Le reste
   suit l'armature la plus simple (sib majeur plutot que la# majeur), deja demande.
+- SUPPOSE (etape 3, 2026-12-02) : une note commune a deux accords voisins est tenue, pas rejouee (lecture litterale de
+  "un accord qui change coupe les notes qui partent et attaque les nouvelles"). Pour un piano, on pourrait preferer
+  tout rejouer : a confirmer a l'ecoute de l'etape 6.
+- SUPPOSE (etape 3) : velocites fixes, basse 96, accords 80 (les nuances viennent au palier 3, plan).
+- SUPPOSE (etape 3) : canaux fixes, basse canal 1, accords canal 2, en sortie "son role" comme "les quatre voix". Le
+  plan prevoit une table role vers canal modifiable (Fx : "ok") ; pas au 0.1, Live fusionne les canaux.
+- SUPPOSE (etape 3) : le cycle est compte depuis le debut du morceau avec la mesure courante de l'hote ; un changement
+  de mesure en cours de morceau coupe tout et recale le cycle comme si toute la piste etait dans la nouvelle mesure.
+  JUCE ne donne pas le numero de mesure en VST3 ; a revoir si Fx joue des morceaux a mesures changeantes.
+- SUPPOSE (etape 3) : depart (ou boucle, saut) au milieu d'une case : l'accord de la case en cours attaque tout de
+  suite, plutot que d'attendre la case suivante.
+- SUPPOSE (etape 3) : un chef contourne se tait mais continue de diffuser sa table ; les pupitres jouent toujours.
+- Ecart signale (etape 3) : le plan dit "repli par fichier en memoire partagee" ; pas au 0.1 (deja note plus haut).

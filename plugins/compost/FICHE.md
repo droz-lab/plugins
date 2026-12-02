@@ -7,8 +7,9 @@ Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
 Cette fiche decrit Compost en chantier vers la 0.1 (`paliers/PALIER-2.md`, qui fait foi pour la cible, avec
-`DECISIONS.md`). Etat a l'etape 2 du palier 2 : le chef compose avec le moteur, mais ce qui sort en MIDI est encore
-le motif fixe de l'essai 0.0.x (i, iv, V, i). La lecture de la table du chef vient a l'etape 3.
+`DECISIONS.md`). Etat a l'etape 3 du palier 2 : le chef compose avec le moteur et joue son role ; les pupitres du meme
+processus jouent le leur dans la table du chef, accords tenus, cales sur la mesure de l'hote. Presets, saisie accord
+par accord et interface complete viennent aux etapes 4 et 5.
 
 ## Intention
 
@@ -31,9 +32,20 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   et garde l'ancienne table si le verrou est pris. Meme reglages = meme recette que `compost <recette.json>` (ligne
   de commande) = memes accords et memes voix (`tests/chef-defaut.json` pour les reglages par defaut).
 - Composition impossible : la table d'avant reste, le message s'affiche au pied de l'interface.
-- Sortie MIDI (encore l'essai 0.0.x a cette etape) : note-on et note-off a l'echantillon, cales sur la position de
-  l'hote. Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
-- Etat partage : le chef publie sa tonique dans le processus du DAW, les pupitres la lisent.
+- Pupitres : le premier chef declare dans le processus du DAW (le meneur) recopie sa table, depuis son fil, dans
+  une diffusion commune (meme regle : SpinLock, `ScopedTryLock` cote audio). Un pupitre la lit et joue son role.
+  Sans chef : il se tait et le dit.
+- Lecture : position de l'hote en noires -> case du cycle (une case = une mesure de l'hote, ou une demi-mesure en
+  rythme "deux") -> notes du role : Basse = la voix grave (canal 1), Accords = les trois voix du haut (canal 2),
+  Sortie "les quatre voix" = les deux. Le cycle est ancre au debut du morceau et boucle : partir de la mesure k donne
+  ce que donne la lecture depuis zero a la mesure k.
+- Accords tenus : au debut de chaque case, les notes qui partent recoivent leur note-off, les nouvelles leur
+  note-on, au meme echantillon ; une note commune a deux accords voisins continue. Velocites fixes (basse 96, accords
+  80).
+- Nouvelle table (reglage, graine, preset) : jouee a partir de la mesure suivante. Depart, arret, boucle, saut,
+  contournement, changement de role, de sortie, de mesure ou de source : note-off de tout, puis l'accord de la case
+  en cours attaque au debut du bloc (sauf a l'arret et en contournement).
+- Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
 ## Reglages en facade
@@ -42,7 +54,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 |---|---|---|---|---|
 | mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
 | role | Role | Basse, Accords | Accords | Accords : les trois voix du haut. Basse : la voix grave |
-| tonique | Tonique | Do a Si | La | Transpose la progression (ecriture la plus simple : sib majeur, pas la# majeur) |
+| tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode |
 | style | Style | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Change les enchainements probables (seul Rock/Pop/Folk a des tables mesurees) |
 | surprise | Surprise | 0 a 1 | 0,5 | 0 : la plus probable ; 0,5 : le style tel qu'il est mesure ; 1 : tout a egalite |
@@ -56,11 +68,13 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
 | rythme | Rythme | Un, Deux accords par mesure | Un | Deux : le cycle va deux fois plus vite (cycle impair : joue deux fois) |
 | texture | Texture | Independantes, Fusion | Independantes | Fusion : quintes et octaves paralleles permises (pads, power chords) |
-| sortie | Sortie | Son role, Tous les roles | Son role | Essai 0.0.x : les quatre motifs a la fois, canaux 1 a 4 (devient "les quatre voix" a l'etape 3) |
+| sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
 
 A venir (palier 2) : `emplacement` (presets, 8 cases, etape 4), bouton "Nouvelle" pour la graine (etape 5).
-Hors facade : la zone "Glisser le clip", qui depose 4 mesures du role en fichier MIDI.
+Hors facade : la zone "Glisser le clip", qui depose le cycle du role en fichier MIDI, accords tenus (forme simple ;
+l'etape 4 la reprend). Au centre de l'interface : le cycle, une case par accord avec son chiffrage, les quatre voix
+en points (celles du role en clair), la case jouee en orange.
 
 ## Cas limites
 
@@ -75,9 +89,17 @@ Hors facade : la zone "Glisser le clip", qui depose 4 mesures du role en fichier
 - Etat : `version_etat` 2. Etat 0.0.x : role Arpege ou Melodie devient Accords ; un reglage absent de l'etat prend
   sa valeur par defaut. Etat illisible : reglages courants gardes. Les reglages suffisent a refaire la meme
   composition (meme graine, meme base) : rien d'autre n'est sauve.
-- Transport arrete, boucle, saut : note-off de tout ce qui sonne. Contournement : note-off de tout.
-- 44,1 a 192 kHz, blocs de 16 a 2048 echantillons : memes notes quelle que soit la taille de bloc.
-- Aucun chef dans le processus : un pupitre joue avec sa propre tonique et l'affiche.
+- Transport arrete, boucle, saut : note-off de tout ce qui sonne. Contournement : note-off de tout ; un chef
+  contourne continue de diffuser sa table aux pupitres (seule sa propre sortie se tait).
+- 44,1 a 192 kHz, blocs de 16 a 2048 echantillons : memes notes aux memes echantillons quelle que soit la taille de
+  bloc (verifie a 32, 441 et 512).
+- Mesure de l'hote : 2/4, 3/4, 4/4, 6/8... : une case par mesure de l'hote (4/4 si l'hote ne la donne pas). Le cycle
+  est compte depuis le debut du morceau avec la mesure courante : un changement de mesure en cours de morceau coupe
+  tout et recale le cycle comme si toute la piste etait dans la nouvelle mesure (SUPPOSE).
+- Lecture lancee avant la premiere composition : silence jusqu'a la mesure qui suit l'arrivee de la table.
+- Aucun chef dans le processus : un pupitre coupe ce qui sonne, se tait et l'affiche ("AUCUN chef vu").
+- Plusieurs chefs : les pupitres suivent le premier declare (le pied l'affiche) ; s'il part ou passe pupitre, le
+  suivant prend le relais en quelques dizaines de ms, sa table entre a la mesure suivante.
 
 ## Qualite attendue
 
@@ -91,14 +113,17 @@ Automatique (`tests/routage_tests.cpp`, `compost_routage`) : base embarquee = ba
 donne la vraie ligne de commande pour la meme recette (six jeux de reglages) ; 700 combinaisons de mode, sons,
 longueur et rythme (refus attendus seulement la ou le moteur ne peut rien) ; refus qui garde la table d'avant ;
 langue francaise ; aucune allocation dans `processBlock` pendant que de nouvelles tables arrivent ; conversion de
-l'etat 0.0.x ; note-off, taille de bloc, arret, saut, chef et pupitre.
+l'etat 0.0.x ; lecture : chaque case joue les voix du role dans la table, notes communes tenues, evenements aux
+seuls debuts de case, aucune note pendue ni doublee, memes notes a 32, 441 et 512 echantillons, depart a la mesure k,
+depart en cours de mesure, 3/4, deux accords par mesure, saut, arret, contournement, role et sortie changes en
+lecture, graine changee en lecture (nouvelle table a la mesure suivante) ; pupitre qui joue la basse du chef et suit
+sa graine, pupitre sans chef, deux chefs ; clip du cycle.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
 
-Lecture de la table (etape 3), glisser-deposer du cycle, presets, saisie accord par accord, interface definitive
-(etapes 4 et 5), rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
+Glisser-deposer complet, presets, saisie accord par accord, interface definitive (etapes 4 et 5), nuances, rythme dans la mesure, arpeges, melodie, plusieurs sections, modulation, ecriture de clips dans le
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
@@ -106,4 +131,6 @@ Set, repli par memoire partagee entre processus.
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.
 - SUPPOSE : pentatonique, triades et cycle impair : refus affiche (voir `paliers/PALIER-2.md`).
+- SUPPOSE : notes communes a deux accords voisins tenues, pas rejouees ; velocites fixes ; basse canal 1, accords
+  canal 2 dans les deux sorties (voir `paliers/PALIER-2.md`).
 - Nom de travail Compost (`DECISIONS.md`). `code` et `cible` sont figes : si le nom change, seul le nom affiche changera.

@@ -4,18 +4,19 @@
 #include <droz/dsp.h>
 
 #include "Chef.h"
-#include "Motifs.h"
 
 #include <atomic>
 #include <cstdint>
 
-/** Etat commun aux instances chargees dans le meme processus : le chef y ecrit, les pupitres y lisent.
-    C'est l'hypothese que l'essai dans Live verifie. Un hote qui isole ses plugins donne un etat par instance. */
+/** Etat commun aux instances chargees dans le meme processus (verifie dans Live 12.4.16, Windows) : les chefs s'y
+    declarent, le premier declare (le meneur) y diffuse sa table, les pupitres la lisent. Un hote qui isole ses
+    plugins donne un etat par instance : le pupitre s'y tait et le dit. */
 struct Partage
 {
     std::atomic<int> instances { 0 };
     std::atomic<int> chefs { 0 };
-    std::atomic<int> tonique { 9 };
+    std::atomic<const void*> meneur { nullptr }; // l'instance chef que suivent les pupitres ; compare, jamais dereference
+    compost_plugin::Diffusion diffusion;
 };
 Partage& partage() noexcept;
 
@@ -51,22 +52,29 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
-    /** Ecrit 4 mesures du role courant dans un fichier MIDI temporaire (fil de l'interface). */
+    /** Ecrit le cycle du role courant (accords tenus) dans un fichier MIDI temporaire (fil de l'interface).
+        Fichier inexistant si aucune table n'est la (pupitre sans chef, chef qui n'a encore rien compose). */
     juce::File ecrireClip() const;
 
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2)
     static juce::StringArray nomsDesModes();   // modesDuPlugin, nommes comme dans la base
     static juce::StringArray nomsDesNotes();
 
+    // Ce que joue un role : les voix de la table (0 = basse ; 1 a 3 = les trois voix du haut).
+    static constexpr int roleBasse = 0, roleAccords = 1;
+    static constexpr int velociteBasse = 96, velociteAccords = 80; // fixes au 0.1 : les nuances viennent au palier 3
+
     juce::AudioProcessorValueTreeState apvts;
 
     std::atomic<int> editorWidth { 640 }, editorHeight { 400 };
 
-    // Lu par l'interface, ecrit par le fil audio.
+    // Lu par l'interface et les tests, ecrit par le fil audio.
     std::atomic<double> vuPpq { 0.0 }, vuBpm { 0.0 };
     std::atomic<bool> vuLecture { false };
-    std::atomic<int> vuTonique { 9 };
-    std::atomic<bool> vuChefPresent { false };
+    std::atomic<bool> vuChefPresent { false };  // pupitre : un chef diffuse dans ce processus
+    std::atomic<int> vuCase { -1 };             // case du cycle jouee, -1 si rien ne joue
+    std::atomic<double> vuMesureNoires { 4.0 }; // longueur de la mesure de l'hote, en noires
+    std::atomic<std::uint32_t> vuNumeroTable { 0 }; // numero de la table recue par le fil audio (tests)
 
     // Base de connaissances embarquee (src/Savoir.h), lue a la construction, sur le fil de message : la premiere
     // instance du processus l'analyse (environ 50 ms), les suivantes la retrouvent.
@@ -78,8 +86,9 @@ public:
     // Le chef (src/Chef.h) : compose hors du fil audio, publie une table fixe. Cree a la construction.
     compost_plugin::Chef& chef() noexcept { return *compositeur; }
 
-    // Copie de la table vue par le fil audio au dernier bloc (pour les tests : numero de la table utilisee).
-    std::atomic<std::uint32_t> vuNumeroTable { 0 };
+    // La table que montre l'interface : celle du chef sur un chef, la table diffusee sur un pupitre qui voit un chef.
+    // Fil de l'interface seulement (verrou bloquant bref).
+    compost_plugin::Table tableVue() const;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -88,7 +97,6 @@ private:
     {
         bool tenue = false;
         int canal = 1, hauteur = 60;
-        double finPpq = 0.0;
     };
 
     struct Voix
@@ -99,9 +107,12 @@ private:
         float enveloppe = 0.0f, niveau = 0.0f;
     };
 
+    enum class Source { aucune, chef, diffusion };
+
     void declarerChef (bool chef) noexcept;
     void toutCouper (int echantillon) noexcept;
-    Active* jouer (int canal, const compost_essai::Note& note, double debutPpq, int echantillon) noexcept;
+    void jouerCase (std::int64_t indice, int echantillon) noexcept;
+    void adopter() noexcept;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
     void voixOn (int canal, int hauteur, int velocite) noexcept;
     void voixOff (int canal, int hauteur) noexcept;
@@ -121,9 +132,13 @@ private:
     std::atomic<float>* pTexture = nullptr;
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
-    compost_plugin::Table tableAudio; // copie du fil audio, mise a jour par Chef::lire (lecture : etape 3)
 
-    static constexpr int maxActives = 48;
+    // Fil audio. "recue" : la derniere table arrivee de la source ; "jouee" : celle qu'on lit, remplacee par "recue"
+    // seulement a un debut de mesure (ou a la reprise de la lecture).
+    compost_plugin::Table tableRecue, tableJouee;
+    Source source = Source::aucune;
+
+    static constexpr int maxActives = 16; // au plus 4 voix sonnent a la fois ; marge
     static constexpr int maxVoix = 8;
     Active actives[maxActives];
     Voix voix[maxVoix];
@@ -133,10 +148,16 @@ private:
     double frequence = 48000.0;
     float coefAttaque = 0.0f, coefTenue = 0.0f, coefRelache = 0.0f;
 
+    // Lecture : la grille des cases est ancree au debut du morceau (case k = [k, k+1[ x longueurCase noires).
     bool enLecture = false;
     bool chefDeclare = false;
     double ppqAttendu = 0.0;
-    std::int64_t prochainPas = 0;
+    double mesureNoires = 4.0;     // de l'hote ; 4/4 s'il ne la donne pas
+    int casesParMesure = 1;        // celui de la table jouee
+    std::int64_t prochaineCase = 0;
+    int roleJoue = -1, sortieJouee = -1;
+    bool joueTout = false;
+    int role = roleAccords;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

@@ -161,10 +161,46 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
 }
 
 //==============================================================================
-Chef::Chef (const compost::Base& b, std::function<bool (Reglages&)> reglages)
-    : juce::Thread ("Compost chef"), base (b), lireReglages (std::move (reglages))
+void Diffusion::publier (const Table& t, const Chef* auteur)
+{
+    const juce::SpinLock::ScopedLockType v (verrou);
+    table = t;
+    table.numero = ++compteur;
+    if (table.numero == 0) // apres 4 milliards d'ecritures : 0 veut dire "aucune table" chez le lecteur
+        table.numero = ++compteur;
+    auteurCourant = auteur;
+    numeroSource = t.numero;
+}
+
+bool Diffusion::lire (Table& dest) noexcept
+{
+    const juce::SpinLock::ScopedTryLockType v (verrou);
+    if (! v.isLocked() || table.numero == dest.numero)
+        return false;
+    dest = table;
+    return true;
+}
+
+Table Diffusion::derniere() const
+{
+    const juce::SpinLock::ScopedLockType v (const_cast<juce::SpinLock&> (verrou));
+    return table;
+}
+
+//==============================================================================
+Chef::Chef (const compost::Base& b, std::function<bool (Reglages&)> reglages, Diffusion* d, std::function<bool()> meneur)
+    : juce::Thread ("Compost chef"), base (b), lireReglages (std::move (reglages)), diffusion (d), estMeneur (std::move (meneur))
 {
     startThread (juce::Thread::Priority::low);
+}
+
+void Chef::diffuser()
+{
+    if (diffusion == nullptr || estMeneur == nullptr || ! estMeneur())
+        return;
+    const auto t = derniere();
+    if (t.cases > 0 && ! diffusion->aJour (this, t.numero))
+        diffusion->publier (t, this);
 }
 
 Chef::~Chef()
@@ -253,8 +289,11 @@ void Chef::run()
             message = ok ? std::string() : err;
             traites = r;
             dejaTraite = true;
+            diffuser();
             continue; // relire tout de suite : la derniere demande gagne
         }
+        // Meneur nouveau (le premier chef est parti) ou table pas encore diffusee : les pupitres la recoivent ici.
+        diffuser();
         wait (20);
     }
 }

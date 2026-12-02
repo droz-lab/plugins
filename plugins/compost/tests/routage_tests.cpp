@@ -89,12 +89,13 @@ struct Tete final : juce::AudioPlayHead
     {
         PositionInfo info;
         info.setBpm (bpm);
-        info.setTimeSignature (TimeSignature { 4, 4 });
+        info.setTimeSignature (TimeSignature { numerateur, 4 });
         info.setPpqPosition (ppq);
         info.setIsPlaying (lecture);
         return info;
     }
     double bpm = 140.0, ppq = 0.0;
+    int numerateur = 4;
     bool lecture = true;
 };
 
@@ -520,6 +521,410 @@ void chef()
         }
     }
 }
+//==============================================================================
+// Lecture (palier 2, etape 3) : position de l'hote -> mesure -> case du cycle -> notes du role, accords tenus.
+using Ensemble = std::vector<std::pair<int, int>>; // (canal, hauteur), trie
+
+/** Ce qui sonne apres tous les evenements dates jusqu'a "jusqua" compris. */
+Ensemble sonnantes (const Banc& b, juce::int64 jusqua)
+{
+    Ensemble s;
+    for (const auto& e : b.evenements)
+    {
+        if (e.echantillon > jusqua)
+            break;
+        const std::pair<int, int> n { e.canal, e.hauteur };
+        const auto it = std::find (s.begin(), s.end(), n);
+        if (e.on && it == s.end())
+            s.push_back (n);
+        else if (! e.on && it != s.end())
+            s.erase (it);
+    }
+    std::sort (s.begin(), s.end());
+    return s;
+}
+
+/** Ce que la table demande pour la case c : basse (voix 0, canal 1), accords (voix 1 a 3, canal 2). */
+Ensemble attendu (const compost_plugin::Table& t, int c, bool basse, bool accords)
+{
+    Ensemble s;
+    const auto ajouter = [&] (int canal, int v)
+    {
+        const std::pair<int, int> n { canal, t.hauteurs[c][v] };
+        if (std::find (s.begin(), s.end(), n) == s.end())
+            s.push_back (n);
+    };
+    if (basse)
+        ajouter (1, 0);
+    if (accords)
+        for (int v = 1; v < compost_plugin::voixTable; ++v)
+            ajouter (2, v);
+    std::sort (s.begin(), s.end());
+    return s;
+}
+
+/** Echantillon (depuis le debut du banc, sans decalage) de la date "noires". */
+juce::int64 frontiere (const Banc& b, double noires)
+{
+    return static_cast<juce::int64> (std::ceil (noires / (b.tete.bpm / (60.0 * b.frequence)) - 1.0e-6));
+}
+
+/** Un note-on pour une note qui sonne deja, ou un note-off pour une note qui ne sonne pas. */
+int incoherences (const Banc& b)
+{
+    int n = 0;
+    Ensemble s;
+    for (const auto& e : b.evenements)
+    {
+        const std::pair<int, int> note { e.canal, e.hauteur };
+        const auto it = std::find (s.begin(), s.end(), note);
+        if (e.on == (it != s.end()))
+            ++n;
+        if (e.on && it == s.end())
+            s.push_back (note);
+        else if (! e.on && it != s.end())
+            s.erase (it);
+    }
+    return n;
+}
+
+/** Evenements hors des debuts de case (a un echantillon pres), a partir de "depuis". */
+int horsCases (const Banc& b, double noiresParCase, juce::int64 depuis = 0)
+{
+    int n = 0;
+    for (const auto& e : b.evenements)
+    {
+        if (e.echantillon < depuis)
+            continue;
+        const double noires = static_cast<double> (e.echantillon) * b.tete.bpm / (60.0 * b.frequence);
+        const auto k = static_cast<juce::int64> (std::llround (noires / noiresParCase));
+        if (std::llabs (frontiere (b, static_cast<double> (k) * noiresParCase) - e.echantillon) > 1)
+            ++n;
+    }
+    return n;
+}
+
+/** Pour chaque case de 0 a "cases" - 1 : ce qui sonne au debut de la case = ce que la table demande. */
+bool suitLaTable (const Banc& b, const compost_plugin::Table& t, double noiresParCase, int cases, bool basse, bool accords,
+                  juce::String& detail)
+{
+    for (int k = 0; k < cases; ++k)
+    {
+        const auto joue = sonnantes (b, frontiere (b, k * noiresParCase) + 1);
+        if (joue != attendu (t, k % t.cases, basse, accords))
+        {
+            detail << "case " << k << " (" << juce::String::fromUTF8 (t.chiffrages[k % t.cases]) << ") ; ";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool attendreDiffusion (std::uint32_t apres, int millisecondes = 5000)
+{
+    const auto fin = juce::Time::getMillisecondCounterHiRes() + millisecondes;
+    while (juce::Time::getMillisecondCounterHiRes() < fin)
+    {
+        const auto t = partage().diffusion.derniere();
+        if (t.cases > 0 && t.numero > apres)
+            return true;
+        juce::Thread::sleep (2);
+    }
+    return false;
+}
+
+void lecture()
+{
+    using compost_plugin::Table;
+
+    // Le chef joue son role, accords tenus, une case par mesure, le cycle en boucle.
+    {
+        Banc b; // chef, Accords, 140 BPM, 4/4
+        b.plugin->chef().attendre (20000);
+        const auto t = b.plugin->chef().derniere();
+        b.secondes (16.0); // 9 mesures : le cycle de 4 deux fois et plus
+        juce::String d;
+        verifier (t.cases == 4 && suitLaTable (b, t, 4.0, 9, false, true, d), "lecture : le chef joue les trois voix du haut, case par mesure", d + decrire (t));
+        verifier (horsCases (b, 4.0) == 0 && incoherences (b) == 0, "lecture : evenements seulement aux debuts de mesure, sans note-on double",
+                  juce::String (horsCases (b, 4.0)) + " hors case, " + juce::String (incoherences (b)) + " incoherence(s)");
+
+        // Accords tenus : une note commune a deux accords voisins ne s'arrete pas et ne repart pas.
+        int coupees = 0, communes = 0;
+        for (int k = 1; k < 9; ++k)
+        {
+            const auto avant = attendu (t, (k - 1) % 4, false, true), apres = attendu (t, k % 4, false, true);
+            for (const auto& n : avant)
+                if (std::find (apres.begin(), apres.end(), n) != apres.end())
+                {
+                    ++communes;
+                    for (const auto& e : b.evenements)
+                        if (e.canal == n.first && e.hauteur == n.second && std::llabs (e.echantillon - frontiere (b, k * 4.0)) <= 1)
+                            ++coupees;
+                }
+        }
+        verifier (coupees == 0, "lecture : notes communes tenues d'un accord au suivant",
+                  juce::String (communes) + " note(s) commune(s), " + juce::String (coupees) + " evenement(s) sur elles");
+
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (b.tenues() == 0 && b.plugin->vuCase.load() == -1, "arret : chaque note-on a recu son note-off");
+        const auto avant = b.evenements.size();
+        b.secondes (1.0);
+        verifier (b.evenements.size() == avant, "arret : plus rien ne sort");
+    }
+
+    // Basse, puis les quatre voix (basse canal 1, accords canal 2) ; temoin a zero : sortie audio muette.
+    {
+        Banc basse, quatre;
+        basse.regler ("role", 0.0f);
+        quatre.regler ("sortie", 1.0f);
+        basse.plugin->chef().attendre (20000);
+        quatre.plugin->chef().attendre (20000);
+        const auto t = basse.plugin->chef().derniere();
+        basse.secondes (8.0);
+        quatre.secondes (8.0);
+        juce::String d;
+        verifier (suitLaTable (basse, t, 4.0, 4, true, false, d), "lecture : role Basse, la voix grave sur le canal 1", d);
+        verifier (suitLaTable (quatre, t, 4.0, 4, true, true, d), "lecture : sortie les quatre voix, canaux 1 et 2", d);
+        verifier (quatre.crete < 1.0e-9f, "temoin a zero : sortie audio muette");
+    }
+
+    // Memes notes aux memes echantillons quelle que soit la taille de bloc (rythme a deux accords par mesure : plus
+    // de changements).
+    {
+        Banc petit (32), grand (512), irregulier (441);
+        for (auto* b : { &petit, &grand, &irregulier })
+        {
+            b->regler ("sortie", 1.0f);
+            b->regler ("rythme", 1.0f);
+            b->plugin->chef().attendre (20000);
+            b->secondes (8.0);
+        }
+        verifier (! grand.evenements.empty() && petit.evenements == grand.evenements, "memes notes aux memes echantillons : blocs de 32 et de 512",
+                  juce::String (static_cast<int> (grand.evenements.size())) + " evenements");
+        verifier (irregulier.evenements == grand.evenements, "memes notes aux memes echantillons : blocs de 441 et de 512");
+        juce::String d;
+        verifier (suitLaTable (grand, grand.plugin->chef().derniere(), 2.0, 8, true, true, d) && horsCases (grand, 2.0) == 0,
+                  "lecture : deux accords par mesure, une case par demi-mesure", d);
+    }
+
+    // Partir de la mesure k donne ce que donne la lecture depuis zero a la mesure k (plan, "Protocole").
+    {
+        Banc zero, k;
+        k.decalagePpq = 12.0; // trois mesures
+        zero.plugin->chef().attendre (20000);
+        k.plugin->chef().attendre (20000);
+        zero.secondes (14.0);
+        k.secondes (6.0);
+        bool memes = true;
+        for (int m = 0; m < 3; ++m)
+            memes = memes && sonnantes (k, frontiere (k, m * 4.0) + 1) == sonnantes (zero, frontiere (zero, (m + 3) * 4.0) + 1);
+        verifier (memes && ! k.evenements.empty() && k.evenements.front().echantillon == 0, "lecture : partir de la mesure 3 = la mesure 3 depuis zero");
+    }
+
+    // Depart au milieu d'une mesure : l'accord de la case en cours attaque tout de suite.
+    {
+        Banc b;
+        b.decalagePpq = 5.5;
+        b.plugin->chef().attendre (20000);
+        b.bloc();
+        const auto t = b.plugin->chef().derniere();
+        verifier (sonnantes (b, 0) == attendu (t, 1, false, true), "lecture : depart en cours de mesure, l'accord en cours attaque au debut du bloc");
+    }
+
+    // Mesure a 3/4 : un accord par mesure de trois noires.
+    {
+        Banc b;
+        b.tete.numerateur = 3;
+        b.plugin->chef().attendre (20000);
+        b.secondes (8.0);
+        juce::String d;
+        verifier (suitLaTable (b, b.plugin->chef().derniere(), 3.0, 6, false, true, d) && horsCases (b, 3.0) == 0,
+                  "lecture : mesure a 3/4, un accord toutes les trois noires", d);
+    }
+
+    // Saut en arriere (boucle de l'hote) : tout ce qui sonne est coupe au debut du bloc, puis l'accord de la case.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.secondes (3.0);
+        const int tenuesAvant = b.tenues();
+        b.decalagePpq = -6.0;
+        b.bloc();
+        const auto debut = b.total - b.tailleBloc;
+        int offs = 0, ons = 0;
+        for (const auto& e : b.evenements)
+            if (e.echantillon == debut)
+                (e.on ? ons : offs)++;
+        verifier (tenuesAvant == 3 && offs == 3 && ons == 3 && incoherences (b) == 0, "saut : les notes tenues sont coupees au debut du bloc, l'accord repart",
+                  juce::String (offs) + " off, " + juce::String (ons) + " on");
+        b.secondes (4.0);
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (b.tenues() == 0, "saut puis arret : aucune note pendue");
+    }
+
+    // Contournement : note-off de tout, rien ne sort ; a la reprise, la lecture repart de la position.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.secondes (1.0);
+        juce::AudioBuffer<float> audio (2, b.tailleBloc);
+        b.midi.clear();
+        b.plugin->processBlockBypassed (audio, b.midi);
+        for (const auto meta : b.midi)
+            if (meta.getMessage().isNoteOff())
+                b.evenements.push_back ({ b.total, meta.getMessage().getChannel(), meta.getMessage().getNoteNumber(), false });
+        b.total += b.tailleBloc;
+        b.position += b.tailleBloc;
+        verifier (b.tenues() == 0, "contournement : note-off de tout ce qui sonnait");
+        b.secondes (1.0);
+        verifier (b.tenues() == 3 && incoherences (b) == 0, "contournement leve : l'accord en cours repart");
+    }
+
+    // Role et sortie changes en lecture : tout est coupe, les nouvelles voix attaquent, rien ne pend.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.secondes (1.0);
+        b.regler ("role", 0.0f);
+        b.secondes (1.0);
+        b.regler ("sortie", 1.0f);
+        b.secondes (1.0);
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (b.tenues() == 0 && incoherences (b) == 0, "lecture : role et sortie changes en lecture, aucune note pendue ni doublee");
+    }
+
+    // Changement de graine en lecture : la nouvelle table entre a la mesure suivante, rien ne pend, rien ne change ailleurs.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        const auto ancienne = b.plugin->chef().derniere();
+        b.secondes (2.5); // dans la deuxieme mesure (mesure = 1,71 s)
+        b.regler ("graine", 1234.0f);
+        b.plugin->chef().attendre (20000);
+        const auto nouvelle = b.plugin->chef().derniere();
+        const auto changement = b.total;
+        b.secondes (6.0);
+        // Premiere mesure qui commence apres l'arrivee de la table.
+        int premiere = 0;
+        while (frontiere (b, premiere * 4.0) < changement)
+            ++premiere;
+        const bool avantPareil = sonnantes (b, frontiere (b, (premiere - 1) * 4.0) + 1) == attendu (ancienne, (premiere - 1) % 4, false, true);
+        juce::String d;
+        bool apres = true;
+        for (int k = premiere; k < premiere + 3; ++k)
+            apres = apres && sonnantes (b, frontiere (b, k * 4.0) + 1) == attendu (nouvelle, k % nouvelle.cases, false, true);
+        verifier (! memeTable (ancienne, nouvelle) && avantPareil && apres && horsCases (b, 4.0) == 0,
+                  "graine changee en lecture : nouvelle table a la mesure suivante, rien entre deux mesures",
+                  decrire (ancienne) + "-> " + decrire (nouvelle));
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (b.tenues() == 0 && incoherences (b) == 0, "graine changee en lecture : aucune note pendue ni doublee");
+    }
+
+    // Chef et pupitre : le pupitre joue la basse de la table du chef, suit ses changements, se tait sans lui.
+    {
+        const auto n0 = partage().diffusion.derniere().numero; // la diffusion garde la table des essais d'avant
+        auto chef = std::make_unique<Banc>();
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("role", 0.0f);
+        pupitre.regler ("tonique", 2.0f); // ignoree : la table vient du chef
+        chef->bloc();                     // le chef se declare
+        chef->plugin->chef().attendre (20000);
+        const auto t = chef->plugin->chef().derniere();
+        verifier (attendreDiffusion (n0) && partage().meneur.load() == chef->plugin.get(), "chef et pupitre : le chef diffuse sa table");
+        verifier (partage().instances.load() == 2 && partage().chefs.load() == 1, "registre : 2 instances, 1 chef");
+
+        pupitre.secondes (8.0);
+        juce::String d;
+        verifier (suitLaTable (pupitre, t, 4.0, 4, true, false, d) && pupitre.plugin->vuChefPresent.load(),
+                  "chef et pupitre : le pupitre joue la basse de la table du chef", d + decrire (t));
+
+        // Le chef change de graine : le pupitre prend la nouvelle table a une mesure, sans note pendue.
+        const auto avant = partage().diffusion.derniere().numero;
+        chef->regler ("graine", 4321.0f);
+        chef->plugin->chef().attendre (20000);
+        const auto nouvelle = chef->plugin->chef().derniere();
+        verifier (attendreDiffusion (avant), "chef et pupitre : la nouvelle table est diffusee");
+        const auto depuis = pupitre.total;
+        pupitre.secondes (8.0);
+        int premiere = 0;
+        while (frontiere (pupitre, premiere * 4.0) < depuis)
+            ++premiere;
+        verifier (sonnantes (pupitre, frontiere (pupitre, premiere * 4.0) + 1) == attendu (nouvelle, premiere % nouvelle.cases, true, false)
+                      && horsCases (pupitre, 4.0) == 0 && incoherences (pupitre) == 0,
+                  "chef et pupitre : graine changee, le pupitre suit a la mesure suivante");
+
+        // Le chef s'en va : le pupitre coupe tout et se tait, et le dit.
+        chef.reset();
+        pupitre.bloc();
+        verifier (pupitre.tenues() == 0 && ! pupitre.plugin->vuChefPresent.load() && partage().meneur.load() == nullptr,
+                  "pupitre sans chef : note-off de tout, plus de chef vu");
+        const auto n = pupitre.evenements.size();
+        pupitre.secondes (4.0);
+        verifier (pupitre.evenements.size() == n && pupitre.plugin->tableVue().cases == 0, "pupitre sans chef : silence");
+        verifier (partage().chefs.load() == 0, "registre : plus de chef");
+    }
+
+    // Deux chefs : les pupitres suivent le premier declare ; s'il part, le second prend le relais.
+    {
+        const auto n0 = partage().diffusion.derniere().numero;
+        auto premier = std::make_unique<Banc>();
+        Banc second, pupitre;
+        second.regler ("graine", 55.0f);
+        pupitre.regler ("mode", 1.0f);
+        premier->bloc();
+        second.bloc();
+        premier->plugin->chef().attendre (20000);
+        second.plugin->chef().attendre (20000);
+        attendreDiffusion (n0);
+        const bool suitLePremier = partage().meneur.load() == premier->plugin.get()
+                                   && memeTable (partage().diffusion.derniere(), premier->plugin->chef().derniere());
+        const auto avant = partage().diffusion.derniere().numero;
+        premier.reset();
+        second.bloc(); // le second se declare meneur a son bloc suivant
+        const bool relais = attendreDiffusion (avant) && partage().meneur.load() == second.plugin.get()
+                            && memeTable (partage().diffusion.derniere(), second.plugin->chef().derniere());
+        pupitre.secondes (8.0);
+        juce::String d;
+        verifier (suitLePremier && relais && suitLaTable (pupitre, second.plugin->chef().derniere(), 4.0, 4, false, true, d),
+                  "deux chefs : le pupitre suit le premier, puis le second quand le premier part", d);
+    }
+
+    // Glisser-deposer : le cycle du role, accords tenus, un fichier MIDI lisible.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        const auto t = p.chef().derniere();
+        const auto fichier = p.ecrireClip();
+        juce::MidiFile lu;
+        juce::FileInputStream flux (fichier);
+        const bool ouvert = flux.openedOk() && lu.readFrom (flux) && lu.getNumTracks() == 1;
+        int ons = 0;
+        double fin = 0.0;
+        if (ouvert)
+            for (const auto* e : *lu.getTrack (0))
+            {
+                if (e->message.isNoteOn())
+                    ++ons;
+                fin = std::max (fin, e->message.getTimeStamp());
+            }
+        int attendus = 0;
+        for (int c = 0; c < t.cases; ++c)
+            for (const auto& n : attendu (t, c, false, true))
+            {
+                const auto prec = c > 0 ? attendu (t, c - 1, false, true) : Ensemble {};
+                if (std::find (prec.begin(), prec.end(), n) == prec.end())
+                    ++attendus;
+            }
+        verifier (ouvert && ons == attendus && fin == t.cases * 3840.0, "clip : le cycle du role, accords tenus, 4 mesures",
+                  juce::String (ons) + " notes");
+        fichier.deleteFile();
+    }
+}
 } // namespace
 
 int main()
@@ -531,109 +936,13 @@ int main()
     chef();
     verifier (PluginProcessor().baseValide, "processeur : base embarquee lue a la construction");
 
-    {
-        Banc b;
-        b.regler ("sortie", 1.0f);
-        b.secondes (8.0);
-        int ons = 0;
-        bool canaux[5] = {};
-        for (const auto& e : b.evenements)
-            if (e.on)
-            {
-                ++ons;
-                if (e.canal >= 1 && e.canal <= 4)
-                    canaux[e.canal] = true;
-            }
-        verifier (ons > 150, "tous les roles : des notes sortent", juce::String (ons) + " note-on en 8 s");
-        verifier (canaux[1] && canaux[2] && canaux[3] && canaux[4], "tous les roles : canaux 1 a 4 utilises");
-        verifier (b.crete < 1.0e-9f, "temoin a zero : sortie audio muette");
-
-        b.tete.lecture = false;
-        b.bloc();
-        verifier (b.tenues() == 0, "arret : chaque note-on a recu son note-off");
-        const auto avant = b.evenements.size();
-        b.secondes (1.0);
-        verifier (b.evenements.size() == avant, "arret : plus rien ne sort");
-    }
-
-    {
-        Banc petit (32), grand (512), irregulier (441);
-        for (auto* b : { &petit, &grand, &irregulier })
-        {
-            b->regler ("sortie", 1.0f);
-            b->secondes (6.0);
-        }
-        const auto debut = [] (const Banc& b, juce::int64 limite)
-        {
-            std::vector<Evenement> v;
-            for (const auto& e : b.evenements)
-                if (e.echantillon < limite)
-                    v.push_back (e);
-            std::stable_sort (v.begin(), v.end(), [] (const Evenement& x, const Evenement& y)
-            {
-                if (x.echantillon != y.echantillon) return x.echantillon < y.echantillon;
-                if (x.canal != y.canal) return x.canal < y.canal;
-                if (x.hauteur != y.hauteur) return x.hauteur < y.hauteur;
-                return x.on < y.on;
-            });
-            return v;
-        };
-        const juce::int64 limite = 5 * 48000;
-        verifier (debut (petit, limite) == debut (grand, limite), "memes notes aux memes echantillons : blocs de 32 et de 512");
-        verifier (debut (irregulier, limite) == debut (grand, limite), "memes notes aux memes echantillons : blocs de 441 et de 512");
-    }
-
-    {
-        Banc b;
-        b.regler ("role", 1.0f); // accords : notes longues, en cours au moment du saut
-        b.secondes (1.0);
-        const int tenuesAvant = b.tenues();
-        b.decalagePpq = -2.0; // la position recule de deux noires, comme a un point de boucle
-        b.bloc();
-        bool offAuDebut = false;
-        for (const auto& e : b.evenements)
-            if (! e.on && e.echantillon == b.total - b.tailleBloc)
-                offAuDebut = true;
-        verifier (tenuesAvant == 3 && offAuDebut, "saut : les notes tenues sont coupees au debut du bloc");
-        b.secondes (4.0);
-        b.tete.lecture = false;
-        b.bloc();
-        verifier (b.tenues() == 0, "saut puis arret : aucune note pendue");
-    }
-
-    {
-        Banc chef, pupitre;
-        chef.regler ("mode", 0.0f);
-        chef.regler ("tonique", 0.0f); // do
-        chef.regler ("role", 0.0f);    // basse
-        pupitre.regler ("role", 0.0f);
-        pupitre.regler ("mode", 1.0f);
-        pupitre.regler ("tonique", 9.0f); // la, ignoree tant qu'un chef est la
-        chef.secondes (0.5);
-        pupitre.secondes (0.5);
-        bool enDo = ! pupitre.evenements.empty();
-        for (const auto& e : pupitre.evenements)
-            if (e.on && e.echantillon < 20000 && e.hauteur != 24)
-                enDo = false;
-        verifier (enDo && pupitre.plugin->vuChefPresent.load(), "chef et pupitre : le pupitre joue la tonique du chef");
-        verifier (partage().instances.load() == 2 && partage().chefs.load() == 1, "registre : 2 instances, 1 chef");
-
-        chef.plugin.reset();
-        pupitre.evenements.clear();
-        const auto depuis = pupitre.total;
-        pupitre.secondes (4.0);
-        bool enLa = false;
-        for (const auto& e : pupitre.evenements)
-            if (e.on && e.echantillon > depuis + 24000 && e.hauteur == 33)
-                enLa = true;
-        verifier (enLa && ! pupitre.plugin->vuChefPresent.load(), "chef retire : le pupitre reprend sa tonique");
-        verifier (partage().chefs.load() == 0, "registre : plus de chef");
-    }
+    lecture();
 
     {
         Banc b;
         b.regler ("temoin", 100.0f);
         b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
         b.secondes (4.0);
         verifier (b.crete > 0.05f && b.crete <= 1.0f, "temoin : audible et borne", juce::String (b.crete, 3));
     }

@@ -6,58 +6,67 @@ constexpr int largeurMin = 560, hauteurMin = 360;
 }
 
 //==============================================================================
-void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
+void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
     namespace c = droz::ui::colours;
     namespace m = droz::ui::metrics;
 
-    const bool lecture = processor.vuLecture.load();
-    const double ppq = processor.vuPpq.load();
-    const int tonique = processor.vuTonique.load();
-    const int roleCourant = juce::roundToInt (processor.apvts.getRawParameterValue ("role")->load());
+    const auto table = processor.tableVue();
+    const int caseJouee = processor.vuCase.load();
+    const int role = juce::roundToInt (processor.apvts.getRawParameterValue ("role")->load());
     const bool tous = juce::roundToInt (processor.apvts.getRawParameterValue ("sortie")->load()) == 1;
-
-    const auto pasCourant = static_cast<std::int64_t> (std::floor (ppq * 4.0));
-    const std::int64_t debutMesure = lecture && pasCourant >= 0 ? pasCourant - pasCourant % compost_essai::pasParMesure : 0;
-    const int colonneCourante = lecture && pasCourant >= 0 ? static_cast<int> (pasCourant % compost_essai::pasParMesure) : -1;
-
     auto zone = area.reduced (static_cast<float> (m::gap));
-    // Les quatre motifs de l'essai 0.0.x (src/Motifs.h), remplaces par la lecture de la table du chef a l'etape 3.
-    const juce::String noms[] = { "Basse", "Accords", juce::String::fromUTF8 ("Arpège"), juce::String::fromUTF8 ("Mélodie") };
-    const float largeurNoms = 72.0f;
-    const float hauteurLigne = zone.getHeight() / static_cast<float> (compost_essai::nbRoles);
-    const float largeurPas = (zone.getWidth() - largeurNoms) / static_cast<float> (compost_essai::pasParMesure);
 
-    for (int r = 0; r < compost_essai::nbRoles; ++r)
+    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
     {
-        const bool actif = tous || r == roleCourant;
-        auto ligne = zone.withY (zone.getY() + hauteurLigne * static_cast<float> (r)).withHeight (hauteurLigne);
-
-        g.setColour (actif ? c::text : c::dim);
-        g.setFont (droz::ui::caps (9.0f));
-        g.drawText (droz::ui::upper (noms[r]), ligne.removeFromLeft (largeurNoms), juce::Justification::centredLeft);
-
-        for (int p = 0; p < compost_essai::pasParMesure; ++p)
-        {
-            const auto caseDuPas = juce::Rectangle<float> (ligne.getX() + largeurPas * static_cast<float> (p), ligne.getY(),
-                                                           largeurPas, hauteurLigne).reduced (2.0f, 4.0f);
-            const bool joue = compost_essai::motif (r, debutMesure + p, tonique).n > 0;
-            if (joue && actif && p == colonneCourante)
-                g.setColour (c::accent);
-            else if (joue)
-                g.setColour (actif ? c::text : c::line);
-            else
-                g.setColour (c::background);
-            g.fillRoundedRectangle (caseDuPas, m::corner);
-        }
+        const bool chef = juce::roundToInt (processor.apvts.getRawParameterValue ("mode")->load()) == 0;
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (14.0f));
+        g.drawText (chef ? juce::String::fromUTF8 ("Le chef compose...")
+                         : juce::String::fromUTF8 ("Aucun chef dans ce processus : le pupitre se tait."),
+                    zone, juce::Justification::centred);
+        return;
     }
 
-    // Tete de lecture : un filet orange sous la colonne en cours.
-    if (colonneCourante >= 0)
+    // Registre commun a toutes les cases : les points de chaque voix montent et descendent comme les notes.
+    int bas = 127, haut = 0;
+    for (int i = 0; i < table.cases; ++i)
+        for (int v = 0; v < compost_plugin::voixTable; ++v)
+        {
+            bas = juce::jmin (bas, table.hauteurs[i][v]);
+            haut = juce::jmax (haut, table.hauteurs[i][v]);
+        }
+    const float etendue = static_cast<float> (juce::jmax (12, haut - bas));
+
+    const float largeur = zone.getWidth() / static_cast<float> (table.cases);
+    for (int i = 0; i < table.cases; ++i)
     {
-        g.setColour (c::accent);
-        g.fillRect (zone.getX() + largeurNoms + largeurPas * static_cast<float> (colonneCourante) + 2.0f,
-                    zone.getBottom() - m::stroke, largeurPas - 4.0f, m::stroke);
+        auto boite = juce::Rectangle<float> (zone.getX() + largeur * static_cast<float> (i), zone.getY(), largeur, zone.getHeight())
+                         .reduced (3.0f, 0.0f);
+        const bool jouee = i == caseJouee;
+        g.setColour (c::panel);
+        g.fillRoundedRectangle (boite, m::corner);
+        if (jouee)
+        {
+            g.setColour (c::accent);
+            g.drawRoundedRectangle (boite, m::corner, m::stroke);
+        }
+
+        auto titre = boite.removeFromTop (28.0f);
+        g.setColour (jouee ? c::accent : c::text);
+        g.setFont (droz::ui::body (15.0f));
+        g.drawFittedText (juce::String::fromUTF8 (table.chiffrages[i]), titre.toNearestInt(), juce::Justification::centred, 1);
+
+        // Les quatre voix en points, la basse en bas ; celles du role joue en clair, les autres en sourdine.
+        auto points = boite.reduced (8.0f, 10.0f);
+        for (int v = 0; v < compost_plugin::voixTable; ++v)
+        {
+            const bool duRole = tous || (v == 0 ? role == PluginProcessor::roleBasse : role == PluginProcessor::roleAccords);
+            const float y = points.getBottom() - points.getHeight() * static_cast<float> (table.hauteurs[i][v] - bas) / etendue;
+            const float r = v == 0 ? 5.0f : 4.0f;
+            g.setColour (duRole ? (jouee ? c::accent : c::text) : c::line);
+            g.fillEllipse (points.getCentreX() - r, y - r, 2.0f * r, 2.0f * r);
+        }
     }
 }
 
@@ -65,7 +74,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
-      grille (p),
+      cycle (p),
       temoinAttache (p.apvts, "temoin", temoin.slider)
 {
     const auto remplir = [&] (juce::ComboBox& menu, const char* id, const char* aide, std::unique_ptr<Choix>& attache)
@@ -78,11 +87,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     };
     remplir (mode, "mode", "Chef : compose la progression et l'impose. Pupitre : suit le chef.", modeAttache);
     remplir (role, "role", "Accords : les trois voix du haut. Basse : la voix grave.", roleAttache);
-    remplir (tonique, "tonique", "Tonique de la progression. Sur un pupitre, elle ne sert que si aucun chef n'est vu.", toniqueAttache);
-    remplir (sortie, "sortie", "Son rôle : un seul motif. Tous les rôles : les quatre motifs à la fois, canaux 1 à 4.", sortieAttache);
+    remplir (tonique, "tonique", "Tonique de la progression du chef. Sans effet sur un pupitre.", toniqueAttache);
+    remplir (sortie, "sortie", "Son rôle : les voix du rôle seulement. Les quatre voix : basse canal 1, accords canal 2.", sortieAttache);
 
     clip.setButtonText (droz::ui::upper (juce::String::fromUTF8 ("Glisser le clip")));
-    clip.setTooltip (juce::String::fromUTF8 ("À tirer vers une piste MIDI du DAW : dépose 4 mesures du rôle en clip."));
+    clip.setTooltip (juce::String::fromUTF8 ("À tirer vers une piste MIDI du DAW : dépose le cycle du rôle en clip, accords tenus."));
     clip.tirer = [this]
     {
         const auto fichier = processor.ecrireClip();
@@ -90,7 +99,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             juce::DragAndDropContainer::performExternalDragDropOfFiles ({ fichier.getFullPathName() }, false, &clip);
     };
 
-    addAndMakeVisible (grille);
+    addAndMakeVisible (cycle);
     addAndMakeVisible (temoin);
     addAndMakeVisible (clip);
 
@@ -116,37 +125,28 @@ PluginEditor::~PluginEditor()
 
 juce::String PluginEditor::etat() const
 {
-    const auto notes = PluginProcessor::nomsDesNotes();
     const auto& commun = partage();
     const int instances = commun.instances.load();
     const int chefs = commun.chefs.load();
     const bool chef = juce::roundToInt (processor.apvts.getRawParameterValue ("mode")->load()) == 0;
-    const auto ton = notes[juce::jlimit (0, 11, processor.vuTonique.load())];
 
     juce::String texte;
     if (chef)
-        texte << "Chef, tonique " << ton << " : " << juce::String (juce::jmax (0, instances - juce::jmax (1, chefs))) << " pupitre(s) vu(s)";
+        texte << "Chef : " << juce::String (juce::jmax (0, instances - juce::jmax (1, chefs))) << " pupitre(s) vu(s)";
     else if (processor.vuChefPresent.load())
-        texte << "Pupitre : chef vu, tonique " << ton << juce::String::fromUTF8 (" reçue du chef");
+        texte << "Pupitre : suit le chef";
     else
-        texte << "Pupitre : AUCUN chef vu dans ce processus, tonique locale " << ton;
+        texte << juce::String::fromUTF8 ("Pupitre : AUCUN chef vu dans ce processus, silence");
     if (chefs > 1)
-        texte << " - attention, " << juce::String (chefs) << " chefs";
+        texte << " - attention, " << juce::String (chefs) << juce::String::fromUTF8 (" chefs : les pupitres suivent le premier déclaré");
     texte << " - " << juce::String (instances) << " instance(s)";
 
-    // Le chef : sa progression, ou le message si la derniere composition a echoue (la table d'avant reste).
+    // Le chef : le message si la derniere composition a echoue (la table d'avant reste).
     if (chef)
     {
         const auto erreur = processor.chef().erreur();
-        const auto table = processor.chef().derniere();
         if (! erreur.empty())
             texte << juce::String::fromUTF8 (" - composition impossible : ") << juce::String::fromUTF8 (erreur.c_str());
-        else if (table.cases > 0)
-        {
-            texte << " - cycle :";
-            for (int i = 0; i < table.cases; ++i)
-                texte << " " << juce::String::fromUTF8 (table.chiffrages[i]);
-        }
     }
 
     if (processor.vuLecture.load())
@@ -174,7 +174,7 @@ void PluginEditor::paint (juce::Graphics& g)
     auto area = droz::ui::drawHeader (g, getLocalBounds(), "Compost", JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, dernierEtat);
 
-    droz::ui::drawPanel (g, cadre, juce::String::fromUTF8 ("Essai de routage"));
+    droz::ui::drawPanel (g, cadre, juce::String::fromUTF8 ("Pupitre"));
     static const char* const noms[4] = { "Mode", "Rôle", "Tonique", "Sortie" };
     g.setColour (c::dim);
     g.setFont (droz::ui::caps (9.0f));
@@ -198,7 +198,7 @@ void PluginEditor::resized()
 
     cadre = area.removeFromBottom (m::knobHeight + 2 * m::gap + 18);
     area.removeFromBottom (m::gap);
-    grille.setBounds (area);
+    cycle.setBounds (area);
 
     auto interieur = cadre.reduced (m::gap);
     interieur.removeFromTop (18); // titre du cadre

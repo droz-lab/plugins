@@ -540,3 +540,35 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     parametres absents d'un vieil etat, test des modes par ensemble plutot que par position, FICHE et NOTES. Laisse :
     le fil demarre a la construction (pluginval et le scan de l'hote composent une fois, 300 ms au pire a la
     fermeture) ; a revoir si la charge se voit.
+
+- Palier 2, etape 3 (2026-12-02) : pupitres et lecture. La sortie MIDI joue enfin la table du chef ; l'essai 0.0.x
+  (`src/Motifs.h`) est retire. Version du plugin inchangee (0.0.2, la 0.1.0 vient a l'etape 6) ; moteur inchange.
+  Aucun parametre ajoute ni retire (etat toujours version 2) ; seul le libelle "Tous les roles" devient "Les quatre
+  voix".
+  - Diffusion (`src/Chef.h`) : le premier chef declare dans le processus devient le meneur (`Partage::meneur`, atomique
+    compare-echange depuis son fil audio ; rendu quand il passe pupitre ou disparait, le chef suivant le reprend a son
+    bloc suivant). Son fil de chef recopie sa table dans `Partage::diffusion` (SpinLock bloquant bref, hors temps
+    reel) ; un pupitre la lit par `ScopedTryLock` sur son fil audio. Le numero diffuse monte a chaque ecriture, quel
+    que soit le chef : un changement de meneur se voit comme une nouvelle table. Le partage de la tonique de l'essai
+    est retire (la table porte les hauteurs).
+  - Lecture (`PluginProcessor::processBlock`) : source (table du chef, diffusion, aucune) ; case = plancher(position /
+    longueur de case), longueur = mesure de l'hote / accords par mesure, cycle ancre au debut du morceau ; au debut de
+    chaque case, note-off des notes qui partent puis note-on des nouvelles au meme echantillon, notes communes tenues
+    (`jouerCase`). Deux tables cote audio : "recue" (copiee a chaque bloc si nouvelle) et "jouee" (remplacee seulement
+    a un debut de mesure ; la case est renumerotee si le rythme harmonique change). Reprise (depart, saut, boucle,
+    changement de source, de role, de sortie ou de mesure) : tout coupe, table recue prise, accord de la case en cours
+    au debut du bloc. Dates a l'echantillon comme l'essai (plafond, evenement apres le bloc attendu au suivant).
+  - Interface : la grille de l'essai devient le cycle (cases, chiffrage, voix en points, case jouee en orange) ; pied :
+    pupitre qui suit, ou "AUCUN chef vu, silence", et le nombre de chefs. "Glisser le clip" depose le cycle du role,
+    accords tenus (forme simple, a reprendre a l'etape 4 avec le glisser-deposer complet).
+  - Tests (`compost_routage`, une trentaine d'essais de lecture en plus) : chaque case joue les voix du role dans la table (Accords,
+    Basse, les quatre voix) ; notes communes tenues ; evenements aux seuls debuts de case ; ni note pendue ni note-on
+    double ; memes evenements a 32, 441 et 512 echantillons ; depart a la mesure 3 = mesure 3 depuis zero ; depart en
+    cours de mesure ; 3/4 ; deux accords par mesure ; saut ; arret ; contournement ; role et sortie changes en
+    lecture ; graine changee en lecture (nouvelle table a la mesure suivante) ; pupitre qui joue la basse du chef et
+    suit sa graine ; pupitre sans chef (note-off, silence) ; deux chefs et relais ; clip. La sonde d'allocation du
+    test du chef tourne maintenant sur une vraie lecture : zero. Tests communs : 0 echec, 0 alerte (l'alerte "temps
+    reel" de l'etape 2 a disparu).
+  - Constate : la lecture lancee avant la premiere composition se tait jusqu'a la mesure qui suit la table (le test
+    du temoin attend le chef).
+
