@@ -14,6 +14,7 @@
       "mesure": "4/4",
       "pas": 1,
       "duree": "accord",
+      "groupe": "groupe-motif-tenus",
       "voix": {
         "A": "x"
       }
@@ -30,6 +31,7 @@
       "test": "motifs",
       "mesure": "4/4",
       "pas": 2,
+      "groupe": "groupe-motif-tenus",
       "voix": {
         "A": "x x"
       }
@@ -47,6 +49,7 @@
       "mesure": "4/4",
       "pas": 4,
       "gate": 60,
+      "groupe": "groupe-motif-tenus",
       "voix": {
         "A": "xxxx"
       }
@@ -63,6 +66,7 @@
       "test": "motifs",
       "mesure": "4/4",
       "pas": 8,
+      "groupe": "groupe-motif-tenus",
       "voix": {
         "A": "xxxx xxxx"
       }
@@ -80,6 +84,7 @@
       "mesure": "4/4",
       "pas": 8,
       "gate": 45,
+      "groupe": "groupe-motif-pop-rock",
       "voix": {
         "A": "Xxxx Xxxx"
       }
@@ -97,6 +102,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 80,
+      "groupe": "groupe-motif-tenus",
       "voix": {
         "A": "Xxxx xxxx Xxxx xxxx"
       }
@@ -114,6 +120,7 @@
       "mesure": "3/4",
       "pas": 3,
       "gate": 70,
+      "groupe": "groupe-motif-basse-accord",
       "voix": {
         "B": "X..",
         "H": ".xx"
@@ -132,6 +139,7 @@
       "mesure": "4/4",
       "pas": 8,
       "gate": 40,
+      "groupe": "groupe-motif-contretemps",
       "voix": {
         "H": ".x.x .x.x"
       }
@@ -149,6 +157,7 @@
       "mesure": "4/4",
       "pas": 4,
       "gate": 30,
+      "groupe": "groupe-motif-contretemps",
       "voix": {
         "H": ".X.X"
       }
@@ -166,6 +175,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 50,
+      "groupe": "groupe-motif-contretemps",
       "voix": {
         "H": "..x. X.x. ..x. X.x."
       }
@@ -183,6 +193,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 60,
+      "groupe": "groupe-motif-pop-rock",
       "voix": {
         "A": "x.xx x.xx x.xx x.xx"
       }
@@ -200,6 +211,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 50,
+      "groupe": "groupe-motif-funk-danse",
       "voix": {
         "H": "X.g. X.g. X.g. X.g."
       }
@@ -217,6 +229,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 50,
+      "groupe": "groupe-motif-funk-danse",
       "voix": {
         "H": "XggX ggXg XggX gXgg"
       }
@@ -234,6 +247,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 60,
+      "groupe": "groupe-motif-afro-latins",
       "voix": {
         "A": "x..x ..x. ..x. x..."
       }
@@ -251,6 +265,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 60,
+      "groupe": "groupe-motif-afro-latins",
       "voix": {
         "A": "..x. x... x..x ..x."
       }
@@ -268,6 +283,7 @@
       "mesure": "4/4",
       "pas": 16,
       "gate": 60,
+      "groupe": "groupe-motif-afro-latins",
       "voix": {
         "A": "x..x ...x ..x. x..."
       }
@@ -284,6 +300,7 @@
       "test": "motifs",
       "mesure": "4/4",
       "pas": 8,
+      "groupe": "groupe-motif-afro-latins",
       "voix": {
         "A": "x--x --x-"
       }
@@ -300,6 +317,7 @@
       "test": "motifs",
       "mesure": "4/4",
       "pas": 8,
+      "groupe": "groupe-motif-afro-latins",
       "voix": {
         "A": "x--x x-x-"
       }
@@ -317,6 +335,7 @@
       "mesure": "4/4",
       "pas": 4,
       "gate": 35,
+      "groupe": "groupe-motif-jazz",
       "voix": {
         "A": "xXxX"
       }
@@ -334,6 +353,7 @@
       "mesure": "4/4",
       "pas": 8,
       "gate": 80,
+      "groupe": "groupe-motif-jazz",
       "voix": {
         "H": "x--x ...."
       }
@@ -351,6 +371,7 @@
       "mesure": "2/4",
       "pas": 8,
       "gate": 70,
+      "groupe": "groupe-motif-afro-latins",
       "voix": {
         "B": "x---x---",
         "H": "x.x..x.."
@@ -369,6 +390,7 @@
       "mesure": "4/4",
       "pas": 4,
       "gate": 70,
+      "groupe": "groupe-motif-basse-accord",
       "voix": {
         "B": "x.x.",
         "H": ".x.x"
@@ -388,6 +410,7 @@
       "pas": 8,
       "swing": 66,
       "gate": 90,
+      "groupe": "groupe-motif-jazz",
       "voix": {
         "A": "xxxx xxxx"
       }
@@ -404,6 +427,7 @@
       "test": "motifs",
       "mesure": "4/4",
       "pas": 8,
+      "groupe": "groupe-motif-arpeges",
       "voix": {
         "1": "x---x---",
         "2": ".x---x--",
@@ -423,6 +447,7 @@
       "test": "motifs",
       "mesure": "4/4",
       "pas": 8,
+      "groupe": "groupe-motif-arpeges",
       "voix": {
         "4": "x---x---",
         "3": ".x---x--",
@@ -442,10 +467,255 @@
       "test": "motifs",
       "mesure": "4/4",
       "pas": 16,
+      "groupe": "groupe-motif-arpeges",
       "voix": {
         "1": "x...x...x...x...",
         "3": "..x...x...x...x.",
         "4": ".x.x.x.x.x.x.x.x"
+      }
+    },
+    {
+      "id": "motif-folk",
+      "titre": "Folk (D DU UDU) : bas, bas-haut, haut-bas-haut en croches, le motif le plus courant en pop et folk",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Strum (motif d du udu sous 1&2&3&4&)",
+        "url": "https://en.wikipedia.org/wiki/Strum",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "gate": 80,
+      "groupe": "groupe-motif-pop-rock",
+      "voix": {
+        "A": "x.xx .xxx"
+      }
+    },
+    {
+      "id": "motif-boom-chicka",
+      "titre": "Boom-chicka country : basse sur 1 et 3, accord bas-haut sur 2 et 4 (basse alternee placee sur l'index 3, deduit)",
+      "niveau": "C",
+      "source": {
+        "ref": "acousticlife.tv, The Boom-Chicka ; Wikipedia, Strum ; acousticguitar.com, How to boom-chuck",
+        "url": "https://acousticlife.tv/guitar-strumming-patterns-the-boom-chicka/",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "gate": 60,
+      "groupe": "groupe-motif-basse-accord",
+      "voix": {
+        "1": "x... ....",
+        "3": ".... x...",
+        "H": "..xx ..xx"
+      }
+    },
+    {
+      "id": "motif-train",
+      "titre": "Train beat (Johnny Cash) : bas, bas-haut, bas-haut, bas-haut, accents sur 2 et 4 (grille deduite, version en croches)",
+      "niveau": "C",
+      "source": {
+        "ref": "Andy Guitar, Lesson 7: Acoustic Rhythm",
+        "url": "https://andyguitar.co.uk/videos/lesson-7-acoustic-rhythm",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 8,
+      "gate": 50,
+      "groupe": "groupe-motif-pop-rock",
+      "voix": {
+        "A": "x.Xx xxXx"
+      }
+    },
+    {
+      "id": "motif-house",
+      "titre": "Stab house (piano de Chicago) : accords courts sur 1 et 2, le troisieme tenu deux doubles, le quatrieme avance d'une double, un coup sur le et de 4 (grille deduite des etapes de construction)",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicRadar, How to create classic Chicago house spread piano chords",
+        "url": "https://www.musicradar.com/how-to/how-to-create-classic-chicago-house-spread-piano-chords",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 60,
+      "groupe": "groupe-motif-funk-danse",
+      "voix": {
+        "A": "x... x... x-.x ..x."
+      }
+    },
+    {
+      "id": "motif-dembow",
+      "titre": "Dembow (reggaeton) : basse sur les quatre temps, accord sur le a de 1 et 3 et le et de 2 et 4",
+      "niveau": "C",
+      "source": {
+        "ref": "Orphiq, What is dembow",
+        "url": "https://orphiq.com/resources/what-is-dembow",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 50,
+      "groupe": "groupe-motif-afro-latins",
+      "voix": {
+        "B": "x... x... x... x...",
+        "H": "...x ..x. ...x ..x."
+      }
+    },
+    {
+      "id": "motif-cumbia",
+      "titre": "Cumbia : accord sur le et de 1 et de 3 ; basse fondamentale, puis voix 2 et 3 sur 2 et le et de 2 (index depuis la basse)",
+      "niveau": "C",
+      "source": {
+        "ref": "Music Will, Cumbia print lesson 2 (PDF)",
+        "url": "https://jamzone.musicwill.org/wp-content/uploads/2021/04/Cumbia-Print-Lessons-2.pdf",
+        "licence": "document publie, aucun texte repris ; voix 2 et 3 = index, pas tierce et quinte"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 80,
+      "groupe": "groupe-motif-afro-latins",
+      "voix": {
+        "H": "..x- .... ..x- ....",
+        "1": "x... .... x... ....",
+        "2": ".... x... .... x...",
+        "3": ".... ..x. .... ..x."
+      }
+    },
+    {
+      "id": "motif-tumbao",
+      "titre": "Tumbao (son, salsa) : basse anticipee sur le et de 2 et sur 4, accord tenu au-dessus (accord deduit)",
+      "niveau": "C",
+      "source": {
+        "ref": "Soundbrenner, Tumbao ; Wikipedia, Tumbao",
+        "url": "https://www.soundbrenner.com/blogs/articles/tumbao",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "groupe": "groupe-motif-afro-latins",
+      "voix": {
+        "B": ".... ..x- ---- x---",
+        "H": "x--- ---- ---- ----"
+      }
+    },
+    {
+      "id": "motif-montuno",
+      "titre": "Montuno sur clave 2-3 : cote 2 sur les temps avec un elan sur le et de 4, cote 3 sur les contretemps, deux mesures (squelette deduit, pas un montuno note)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Guajeo",
+        "url": "https://en.wikipedia.org/wiki/Guajeo",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 32,
+      "mesures": 2,
+      "gate": 60,
+      "groupe": "groupe-motif-afro-latins",
+      "voix": {
+        "H": "x... x... x... x.x. ..x. ..x. ..x. ..x."
+      }
+    },
+    {
+      "id": "motif-rumba-flamenca",
+      "titre": "Rumba flamenca : golpe etouffe sur 1 et 3, accents sur le et de 2 et de 4 (croches entre les reperes deduites)",
+      "niveau": "C",
+      "source": {
+        "ref": "Berklee Today, Kai Narezo, rumba flamenca ; Wikipedia, Rumba flamenca",
+        "url": "https://www.berklee.edu/node/2352286",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 16,
+      "gate": 60,
+      "groupe": "groupe-motif-afro-latins",
+      "voix": {
+        "A": "g.x. x.X. g.x. x.X."
+      }
+    },
+    {
+      "id": "motif-cloche-12-8",
+      "titre": "Cloche standard en 12/8 : sept coups sur douze, ecrite en 4/4 ternaire (triolets de croches)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Bell pattern",
+        "url": "https://en.wikipedia.org/wiki/Bell_pattern",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 12,
+      "gate": 70,
+      "groupe": "groupe-motif-afro-latins",
+      "voix": {
+        "A": "x.x .xx .x. x.x"
+      }
+    },
+    {
+      "id": "motif-ternaire",
+      "titre": "Ternaire lent (slow blues, doo-wop) : l'accord sur chaque triolet de croches, basse sur les temps (basse deduite), en 4/4 ternaire",
+      "niveau": "C",
+      "source": {
+        "ref": "Lady D Piano, Sounds of the 50s ; PianoGroove, 12/8 grooves",
+        "url": "https://ladydpiano.blogspot.com/2009/10/sounds-of-50s.html",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "4/4",
+      "pas": 12,
+      "gate": 80,
+      "groupe": "groupe-motif-jazz",
+      "voix": {
+        "B": "x.. x.. x.. x..",
+        "H": "xxx xxx xxx xxx"
+      }
+    },
+    {
+      "id": "motif-valse-jazz",
+      "titre": "Valse jazz : accord sur 1 et sur le et de 2, croches swinguees",
+      "niveau": "C",
+      "source": {
+        "ref": "jazzguitar.be, Bluesette chords and rhythms",
+        "url": "https://jazzguitar.be/blog/bluesette-chords-rhythms/",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "3/4",
+      "pas": 6,
+      "swing": 66,
+      "gate": 70,
+      "groupe": "groupe-motif-jazz",
+      "voix": {
+        "A": "x. .x .."
+      }
+    },
+    {
+      "id": "motif-polka",
+      "titre": "Polka (oom-pah) : basse sur 1, accord marque sur 2, accords legers sur les et (grille deduite)",
+      "niveau": "C",
+      "source": {
+        "ref": "Soundbrenner, Polka rhythm ; Wikipedia, Oom-pah",
+        "url": "https://www.soundbrenner.com/blogs/articles/polka-rhythm",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "motifs",
+      "mesure": "2/4",
+      "pas": 8,
+      "gate": 60,
+      "groupe": "groupe-motif-basse-accord",
+      "voix": {
+        "B": "x... ....",
+        "H": "..x. X.x."
       }
     }
   ]

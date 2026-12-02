@@ -194,6 +194,33 @@ void essaisMotifs (const std::filesystem::path&, const std::filesystem::path& sa
         verifier (ok, "motif-arpege-montant : basse, tenor, alto, soprano, en croches");
     }
 
+    // Groupes du menu Motif (etape E) : chaque motif de la base est dans un groupe, chaque groupe est une notice
+    // "groupe-motif-..." et porte au moins un motif ; la densite range le menu du plus simple au plus dense.
+    {
+        std::map<std::string, int> parGroupe;
+        for (const auto& r : base.regles)
+            if (r.id.rfind ("groupe-motif-", 0) == 0)
+                parGroupe[r.id] = 0;
+        bool tous = parGroupe.size() >= 6;
+        for (const auto& m : base.motifs)
+        {
+            const auto g = parGroupe.find (m.groupe);
+            tous = tous && g != parGroupe.end();
+            if (g != parGroupe.end())
+                ++g->second;
+        }
+        for (const auto& [id, n] : parGroupe)
+            tous = tous && n > 0;
+        verifier (tous, "motifs : chaque motif dans un groupe de la base, aucun groupe vide");
+        const auto densite = [&] (const char* id) { const auto* m = base.motif (id); return m != nullptr ? attaquesParMesure (*m) : -1.0; };
+        verifier (proche (densite ("motif-plaque"), 1.0) && proche (densite ("motif-croches"), 8.0) && proche (densite ("motif-folk"), 6.0)
+                      && proche (densite ("motif-clave-son-3-2"), 5.0) && proche (densite ("motif-stride"), 4.0)
+                      && proche (densite ("motif-montuno"), 4.5) && proche (densite ("motif-cloche-12-8"), 7.0)
+                      && proche (densite ("motif-bossa"), 8.0) && proche (densite ("motif-valse"), 4.0),
+                  "motifs : attaques par mesure de 4/4 (dates distinctes, toutes lignes)");
+        verifier (base.motifs.size() >= 35, "motifs : au moins 35 motifs (etape E)");
+    }
+
     // Base invalide : une grille de mauvaise longueur ou un symbole inconnu nomment le champ.
     {
         const std::string manifeste = R"({ "format": 1, "regles": [], "motifs": ["m.json"] })";
@@ -211,6 +238,13 @@ void essaisMotifs (const std::filesystem::path&, const std::filesystem::path& sa
             const auto b = essai (faux);
             verifier (! b.valide() && ! b.erreurs.empty() && b.erreurs[0].find ("voix") != std::string::npos,
                       std::string ("motifs : grille refusee, le champ est nomme : ") + faux);
+        }
+        // Un groupe inconnu, ou une regle qui n'est pas un groupe de motifs, est refuse.
+        for (const char* faux : { R"({ "A": "x-x." }, "groupe": "groupe-motif-absent")", R"({ "A": "x-x." }, "groupe": "motif-essai")" })
+        {
+            const auto b = essai (faux);
+            verifier (! b.valide() && ! b.erreurs.empty() && b.erreurs[0].find ("groupe") != std::string::npos,
+                      std::string ("motifs : groupe refuse, le champ est nomme : ") + faux);
         }
     }
 

@@ -22,7 +22,9 @@ a l'ouverture du selecteur. Version 0.0.6 (2026-12-02, retours de Fx sur le 0.0.
 seule, le selecteur attend "Fixer" au lieu de fixer et fermer au premier clic. Version 0.0.7 (2026-12-02, etape D, strumming) : le reglage Rythme est remplace par la
 duree d'un accord (2 mesures, 1 mesure, 1/2 mesure) et un Motif de jeu d'accords (26 motifs sources : plaque,
 blanches, noires, croches, doubles, valse, skank, gallop, ghost, funk, claves, tresillo, pompe, bossa, stride,
-shuffle, arpeges, Alberti...), joues en lecture et dans les clips.
+shuffle, arpeges, Alberti...), joues en lecture et dans les clips. Version 0.0.8 (2026-12-02, etape E) : 13 motifs de plus (39 :
+folk, boom-chicka, train beat, stab house, dembow, cumbia, tumbao, montuno, rumba flamenca, cloche 12/8, ternaire
+lent, valse jazz, polka), et le menu Motif range par groupes d'usage, du plus simple au plus dense dans chacun.
 
 ## Intention
 
@@ -82,7 +84,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | accords | Accords | 2 a 8 | 4 | Longueur du cycle |
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
 | duree_accord | Duree | 2 mesures, 1 mesure, 1/2 mesure | 1 mesure | Duree d'un accord (rythme harmonique). 1/2 mesure et cycle impair : le cycle est joue deux fois |
-| motif | Motif | les 26 motifs de `savoir/motifs/jeux.json`, dans l'ordre de `motifsDuPlugin` | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
+| motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7 |
 | texture | Texture | Voix independantes, Voix en fusion | Voix independantes | Independantes : les voix evitent quintes et octaves paralleles, conduite classique. Fusion : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords |
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
@@ -247,9 +249,12 @@ Set, repli par memoire partagee entre processus.
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
 - SUPPOSE (etape 5) : emprunts sans probabilite (le moteur ne classe que les accords de la recette).
-- SUPPOSE (0.0.7) : notes communes tenues seulement entre notes plaquees qui durent tout leur accord ; avec un motif
-  rythme, chaque attaque rejoue la note (question 6 du cadrage, choix a). Un Set d'avant 0.0.7 en "Deux par mesure" garde ce
-  qu'il jouait : 1/2 mesure, plaque (question 5, choix a).
+- Tranche par Fx le 2026-12-02 (`DECISIONS.md`) : notes communes tenues seulement entre notes plaquees qui durent tout
+  leur accord ; avec un motif rythme, chaque attaque rejoue la note (question 6, choix a). "Deux par mesure" laisse la
+  place aux motifs ; un Set d'avant 0.0.7 garde ce qu'il jouait : 1/2 mesure, plaque (question 5).
+- SUPPOSE (0.0.8) : les huit groupes du menu Motif et leur ordre sont une proposition de Claude ; densite = attaques
+  par mesure ; ternaires 12/8 ecrits en 4/4 sur 12 pas ; grilles deduites des nouveaux motifs a valider a l'oreille
+  (voir `paliers/PALIER-2.md`, etape E).
 - SUPPOSE (0.0.7) : un motif sans ligne de basse (skank, ghost, funk, charleston, bubble) laisse la basse tenir
   l'accord ; forces X 110, x 85, g 30 et gate par motif, a regler a l'oreille ; grilles "deduites" a valider.
 - Nom de travail Compost (`DECISIONS.md`). `code` et `cible` sont figes : si le nom change, seul le nom affiche changera.

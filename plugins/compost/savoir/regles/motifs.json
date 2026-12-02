@@ -14,9 +14,9 @@
     },
     {
       "id": "motif-notes-communes",
-      "titre": "Notes communes tenues avec un motif : seulement entre deux notes plaquees qui durent tout leur accord ; avec un motif rythme, chaque attaque rejoue la note (cadrage du catalogue, question 6, choix recommande en SUPPOSE)",
+      "titre": "Notes communes tenues avec un motif : seulement entre deux notes plaquees qui durent tout leur accord ; avec un motif rythme, chaque attaque rejoue la note (decision de Fx du 2026-12-02, cadrage du catalogue, question 6, choix a)",
       "niveau": "I",
-      "signe": "Claude, en attente de la reponse de Fx",
+      "signe": "Fx, 2026-12-02 (conv.)",
       "source": {
         "ref": "choix Fx",
         "licence": "a nous"
@@ -30,6 +30,94 @@
       "signe": "Claude, en attente de la reponse de Fx",
       "source": {
         "ref": "choix Fx",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-tenus",
+      "titre": "Tenus et pulsés : l'accord plaqué, puis frappé à intervalles réguliers (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-pop-rock",
+      "titre": "Pop, rock, folk : jeux de guitare au médiator (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-basse-accord",
+      "titre": "Basse et accord alternés : la basse sur le temps fort, l'accord ensuite (stride, polka, country, valse) (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-contretemps",
+      "titre": "Contretemps reggae et ska : l'accord court hors des temps (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-funk-danse",
+      "titre": "Funk et danse : doubles croches étouffées, stabs (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-afro-latins",
+      "titre": "Afro-latins et claves : tresillo, claves, bossa, cumbia, salsa, reggaeton, flamenco, cloche (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-jazz",
+      "titre": "Jazz, swing et ternaires : shuffle, pompe, comping, valse jazz, triolets (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
+        "licence": "a nous"
+      },
+      "test": "motifs"
+    },
+    {
+      "id": "groupe-motif-arpeges",
+      "titre": "Arpèges et piano : les notes de l'accord l'une après l'autre (groupe du menu Motif ; dans le groupe, du plus simple au plus dense)",
+      "niveau": "I",
+      "signe": "Claude, etape E du 2026-12-02 (proposition a valider par Fx), d'apres la source de chaque motif",
+      "source": {
+        "ref": "proposition de Claude, etape E (a valider par Fx)",
         "licence": "a nous"
       },
       "test": "motifs"

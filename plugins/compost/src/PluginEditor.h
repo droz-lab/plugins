@@ -202,6 +202,7 @@ public:
     // Capture et tests : ouvre le selecteur sur une case du cycle.
     void ouvrirSelecteur (int indice);
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
+    juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
 
     static constexpr int largeurDefaut = 960, hauteurDefaut = 720;
     static constexpr int largeurMin = 760, hauteurMin = 640;
@@ -233,6 +234,7 @@ private:
 
     // Cadre secondaire.
     juce::ComboBox accords, sons, duree, motif, texture, sortie, chiffrage, communes;
+    std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     BoutonClip clipBasse, clipAccords; // un fichier MIDI par role
 

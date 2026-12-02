@@ -142,6 +142,7 @@ struct Motif
     bool dureeAccord = false;  // "duree": "accord" : la grille s'etale sur la duree de l'accord (plaque)
     int swing = 50;            // pour cent : 50 droit, 66 shuffle ; deuxieme pas de chaque paire retarde
     int gate = 100;            // pour cent du dernier pas d'une note
+    std::string groupe;        // groupe d'usage du menu (une regle "groupe-motif-..." de la base) ; vide : aucun
     std::vector<LigneMotif> lignes;
 };
 

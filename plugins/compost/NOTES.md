@@ -806,3 +806,25 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   position juste sous une frontiere de case (deja la avant).
 - Rendus : `compost` sur une recette par motif (la eolien, 110 a la noire), son de synthese simple, sec et traite
   (reverberation et saturation douce), envoyes a Fx.
+
+## Etape E : motifs par familles (2026-12-02), version 0.0.8
+
+- Reponses de Fx au cadrage C ecrites dans `DECISIONS.md` (1a, 2a, 3a, 4a, 5 conforme, 6a, 7c, 8 "ses accords") ;
+  suppositions tranchees retirees de FICHE, PALIER-2, CADRAGE-CATALOGUE ; `motif-notes-communes` signee Fx.
+- Recherche par trois agents en parallele (pages ouvertes, une phrase de preuve par motif). Retenus : folk (Wikipedia
+  Strum, grille lue), boom-chicka, train beat (deduit), stab house (deduit des etapes MusicRadar), dembow (Orphiq,
+  lu), cumbia (Music Will, lu), tumbao (Soundbrenner), montuno (squelette deduit de Wikipedia Guajeo), rumba flamenca
+  (Berklee, deduit), cloche standard (Wikipedia Bell pattern, lu), ternaire lent, valse jazz (jazzguitar.be), polka.
+  Ecartes : Bo Diddley (= clave son 3-2), second line (tresillo en doubles), partido-alto (sources en desaccord,
+  partitions en image), highlife, soca, anticipation pop (l'accord pousse est celui d'apres). Les partitions de
+  Wikipedia etaient desactivees ce jour-la : seules les grilles ecrites en texte sont "lues".
+- Moteur 0.8.0 : champ `groupe` d'un motif (une notice `groupe-motif-...` de la base, verifiee a la lecture),
+  `compost::attaquesParMesure`. Plugin : `ordreDesMotifs` (groupes dans l'ordre de la base, densite croissante,
+  filet "Autres" pour un motif sans groupe), menu Motif par `ParameterAttachment` comme la Gamme (id = rang + 1).
+- Ternaires 12/8 ecrits en 4/4 sur 12 pas : un motif en "12/8" dure 6 noires, il serait coupe dans un Set en 4/4.
+- Build local : 2 coeurs et 7 Go, `-j3` ou `-j4` tient, `-j16` tue le compilateur.
+- Relecture par un second agent : densite ramenee a une mesure de 4/4 (la bossa et la polka en 2/4 passaient pour
+  deux fois moins denses), titres du stab house et du montuno alignes sur leur grille, source des groupes "proposition
+  de Claude" et non "choix Fx", attache du menu declaree apres le menu. Note : les automations Live sur Motif d'un Set
+  0.0.7 se decalent (valeur de 0 a 1 sur une liste allongee) ; l'etat et les emplacements, eux, gardent le motif.
+

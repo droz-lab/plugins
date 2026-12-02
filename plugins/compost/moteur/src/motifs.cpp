@@ -68,6 +68,21 @@ MotifCompile compiler (const Motif& m)
     return c;
 }
 
+double attaquesParMesure (const Motif& m)
+{
+    std::vector<int> pas;
+    for (const auto& ligne : m.lignes)
+        for (size_t i = 0; i < ligne.grille.size(); ++i)
+            if (const char s = ligne.grille[i]; s == 'X' || s == 'x' || s == 'g')
+                pas.push_back (static_cast<int> (i));
+    std::sort (pas.begin(), pas.end());
+    pas.erase (std::unique (pas.begin(), pas.end()), pas.end());
+    if (m.dureeAccord)
+        return static_cast<double> (pas.size());
+    const double noires = std::max (1, m.mesures) * m.temps * 4.0 / std::max (1, m.unite);
+    return static_cast<double> (pas.size()) * 4.0 / noires;
+}
+
 bool plaque (const MotifCompile& c)
 {
     return c.noires == 0.0 && c.frappes.size() == 1 && c.frappes[0].debut == 0.0 && c.frappes[0].fin == 1.0

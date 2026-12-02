@@ -1281,6 +1281,39 @@ void strumming()
                   noms.joinIntoString (", "));
     }
 
+    // Menu Motif (etape E) : chaque motif une fois, sous des intitules de groupe de la base, aucun intitule vide ni sans
+    // motif, et dans chaque groupe du plus simple au plus dense ; le plaque en tete.
+    {
+        const auto menu = ordreDesMotifs (base);
+        std::vector<int> vus (static_cast<size_t> (nbMotifs), 0);
+        int intitules = 0, sansMotif = 0, videsOuAutres = 0;
+        bool ordonne = true;
+        double avant = -1.0;
+        for (size_t e = 0; e < menu.size(); ++e)
+        {
+            if (menu[e].rang < 0)
+            {
+                ++intitules;
+                videsOuAutres += menu[e].intitule.empty() || menu[e].intitule == "Autres" ? 1 : 0;
+                sansMotif += e + 1 == menu.size() || menu[e + 1].rang < 0 ? 1 : 0;
+                avant = -1.0;
+                continue;
+            }
+            if (menu[e].rang < nbMotifs)
+                ++vus[static_cast<size_t> (menu[e].rang)];
+            const double d = compost::attaquesParMesure (*base.motif (motifsDuPlugin[menu[e].rang]));
+            ordonne = ordonne && d >= avant;
+            avant = d;
+        }
+        const bool uneFois = std::all_of (vus.begin(), vus.end(), [] (int n) { return n == 1; });
+        verifier (uneFois && intitules >= 6 && sansMotif == 0 && videsOuAutres == 0 && ! menu.empty() && menu[0].rang < 0
+                      && menu.size() > 1 && menu[1].rang == 0,
+                  "strumming : menu Motif, chaque motif une fois sous un groupe de la base, aucun intitule vide, plaque en tete");
+        verifier (ordonne, "strumming : menu Motif, du plus simple au plus dense dans chaque groupe");
+        verifier (nbMotifs >= 39 && std::string (motifsDuPlugin[25]) == "motif-alberti" && std::string (motifsDuPlugin[26]) == "motif-folk",
+                  "strumming : nouveaux motifs ajoutes en fin de liste (rangs d'avant inchanges)");
+    }
+
     // Un etat 0.0.5 ou 0.0.6 (version 3) : "Deux par mesure" devient 1/2 mesure, "Un par mesure" 1 mesure, motif plaque, et la
     // table composee est la meme qu'avant (le Set sonne pareil). Les emplacements aussi.
     for (const double ancien : { 0.0, 1.0 })
@@ -1890,6 +1923,19 @@ void retoursA()
             ecrire ("compost-selecteur-moderne.png");
             editeur->selecteurOuvert().fermer();
             ecrire ("compost-interface-moderne.png");
+
+            // Menu Motif ouvert (etape E) : la fenetre du menu est un composant du bureau, capturee a part.
+            editeur->menuMotif().showPopup();
+            for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+                if (auto* c = juce::Desktop::getInstance().getComponent (i); c != nullptr && c != ed.get() && c->isShowing())
+                {
+                    const auto img = c->createComponentSnapshot (c->getLocalBounds(), true, 2.0f);
+                    juce::File f = juce::File (dossier).getChildFile ("compost-menu-motif.png");
+                    f.deleteFile();
+                    juce::FileOutputStream out (f);
+                    juce::PNGImageFormat().writeImageToStream (img, out);
+                }
+            juce::PopupMenu::dismissAllActiveMenus();
         }
         p.editorBeingDeleted (ed.get());
         ed.reset();
