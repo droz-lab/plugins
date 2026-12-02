@@ -145,4 +145,26 @@ struct ChoixQueue
 };
 
 ChoixQueue tirerQueue (const Base&, const Demande&, const Catalogue& liste);
+
+// Le rang (regle catalogue-rang ; cadrage, section 2.5, curseur en masse cumulee tranche par Fx le 2026-12-02). Le
+// curseur "Commune -> Rare" donne une position x de 0 a 1 dans la masse du style : la liste mise bout a bout, chaque
+// progression occupe un segment de longueur sa part, la plus commune a gauche ; au-dela de la masse listee, la queue.
+// Sans tirage : la progression dont le segment contient x (x = 0,5 : la progression mediane du style). Avec tirage
+// (Nouvelle) : une position u tiree a egalite dans la fenetre [x - fenetreRang ; x + fenetreRang] (bornee a [0 ; 1]),
+// puis la progression dont le segment contient u : chacune pesee par la part de son segment dans la fenetre. Cle de
+// hasard : graine et section de la demande, role harmonie, usage 3 (rang), mesure 0, pas 0. Une position dans la queue
+// donne tirerQueue (meme graine). "liste" doit venir de catalogue() pour la meme demande.
+inline constexpr double fenetreRang = 0.05; // SUPPOSE (cadrage, section 2.5) : a regler a l'oreille
+
+struct ChoixRang
+{
+    EntreeCatalogue progression;
+    int indice = -1;        // rang dans la liste, de 0 a K - 1 ; -1 : dans la queue
+    double position = 0.0;  // la position visee ou tiree, de 0 a 1
+    std::string erreur;
+
+    explicit operator bool() const { return erreur.empty(); }
+};
+
+ChoixRang choisirAuRang (const Base&, const Demande&, const Catalogue& liste, double rang, bool tirage);
 }

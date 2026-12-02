@@ -274,6 +274,38 @@ Ligne de commande `compost catalogue <recette> [--k] [--section]`, outil MCP `ca
 - SUPPOSE (0.0.9) : gardes du catalogue : celle du generateur (3e7), les tables de maximums (4e6 nombres) et la
   recherche (K x cases x accords possibles sous 4e6) ; au-dela, un refus qui nomme le champ.
 
+## Etape G (2026-12-02) : rang, Nouvelle et la liste dans l'interface, 0.0.10
+
+Fait (cadrage du catalogue, etape 3 ; `DECISIONS.md`, reponses 1, 2 et 8) : parametre `rang` (curseur "Commune ->
+Rare", nouvel identifiant, range dans les emplacements) ; `surprise` muet ; moteur `choisirAuRang` (regle
+`catalogue-rang`, usage de hasard 3) ; la progression choisie enregistree par ses accords (etat version 5, enfant
+CHOIX, attributs des emplacements) ; liste des 500 dans la fenetre, a droite du cycle (cadre "Progressions"), ecoute
+au clic d'une ligne, choix au double-clic, Entree ou "Choisir". Moteur 0.10.0, plugin 0.0.10.
+
+- Un etat 0.0.9 redonne la meme progression : le choix est marque a recalculer, le chef refait une fois le calcul de
+  surprise et graine, puis enregistre les accords. Une recette d'avant n'a pas change de sens (le moteur lit toujours
+  surprise et graine) ; une recette ecrite par le plugin 0.0.10 porte les accords choisis en cases.
+- SUPPOSE (0.0.10) : Nouvelle tire une position a egalite dans une fenetre de plus ou moins 5 % de masse autour du rang
+  (cadrage, section 2.5), a regler a l'oreille. Constate : pres du milieu, en 4 cases et triades, la fenetre ne couvre
+  que deux ou trois progressions (i VII i VII et i VII VI VII pesent beaucoup) ; Nouvelle y retombe souvent sur la meme.
+- SUPPOSE (0.0.10) : graine 0 = la progression visee par le curseur, sans tirage ; une autre graine = une voisine
+  tiree. Glisser le curseur remet la graine a 0 (pas le double-clic ni l'automation du rang).
+- SUPPOSE (0.0.10) : un choix ne vaut que pour ses reglages (gamme, style, sons, longueur, cases fixees, rang,
+  graine). Changer l'un d'eux fait choisir au rang ; revenir en arriere ne rend pas une ligne choisie dans la liste
+  (sauf si le curseur la vise encore). Fixer une case a l'accord qu'elle joue garde la progression ; liberer une case
+  fait choisir au rang.
+- SUPPOSE (0.0.10) : les cases fixees au selecteur restent des contraintes de la liste (chaque ligne les porte) ; la
+  progression choisie n'est pas ecrite en cases fixees.
+- SUPPOSE (0.0.10) : ecoute d'une ligne au clic (pas au survol, cadrage 2.4) : 0,6 s par accord, disposition simple
+  du selecteur (`dispositionEcoute`), pas la conduite des voix de la composition.
+- SUPPOSE (0.0.10) : etiquettes d'une ligne a cette etape : "rotation du n" (meme boucle qu'une ligne d'avant, jouee
+  depuis une autre case ; question laissee a l'etape G par l'etape F). Les rotations restent listees, pas regroupees.
+  Styles et familles viendront aux etapes H et suivantes.
+- Constate (0.0.10) : le catalogue refuse certains reglages (trop de combinaisons : styles sans table en quatre sons
+  sur 7 ou 8 cases, union pentatonique et fx-mineur-plus des 6 cases dans ces styles). SUPPOSE : le chef prend alors le
+  generateur au style mesure (Surprise 0,5) avec la graine, et la liste le dit. A revoir avec les tables par style.
+- Le curseur va au cent-millieme de la masse (0,001 %) : une ligne choisie, meme rare, se retrouve sous son point.
+
 ## Retours d'ecoute du 0.1 (2026-12-02), etape A : 0.0.3
 
 Fait : ordre du menu des gammes, tonique a egalite en dieses, reglage `chiffrage`, reglage `communes`, case liberee

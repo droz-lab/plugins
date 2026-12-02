@@ -109,6 +109,17 @@
       },
       "test": "catalogue",
       "signe": "claude"
+    },
+    {
+      "id": "catalogue-rang",
+      "titre": "Le curseur Commune -> Rare vise une position x de 0 a 1 dans la masse du style : la liste du catalogue mise bout a bout, chaque progression occupe un segment de longueur sa part, la plus commune a gauche, la queue au-dela de la masse listee. Sans tirage, la progression dont le segment contient x (le milieu du curseur : la progression mediane du style mesure). Avec tirage (Nouvelle, graine non nulle dans le plugin), une position tiree a egalite dans [x - 0,05 ; x + 0,05] borne a [0 ; 1], donc chaque progression pesee par la part de son segment dans la fenetre ; cle de hasard : graine et section de la demande, role harmonie, usage 3 (rang), mesure 0, pas 0. Une position dans la queue donne le tirage de catalogue-queue avec la meme graine",
+      "niveau": "I",
+      "source": {
+        "ref": "cadrage du catalogue (paliers/CADRAGE-CATALOGUE.md, section 2.5), curseur en masse cumulee et Nouvelle pres du rang tranches par Fx le 2026-12-02 (DECISIONS.md, reponse 2 ; retour d'ecoute 2) ; fenetre de 5 % de masse : supposition de Claude, a regler a l'oreille",
+        "licence": "a nous"
+      },
+      "test": "catalogue",
+      "signe": "claude"
     }
   ]
 }

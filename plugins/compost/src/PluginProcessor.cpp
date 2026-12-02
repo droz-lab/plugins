@@ -14,7 +14,10 @@ namespace
 //   Un etat 2 n'en a pas : cases libres, emplacements vides (le courant prend les reglages de l'etat).
 // 4 (0.0.7, strumming) : "rythme" devient muet, remplace par "duree_accord" et "motif" (aussi dans les emplacements).
 //   Un etat 3 : "Un par mesure" donne 1 mesure, "Deux par mesure" 1/2 mesure (ce qu'il jouait), motif plaque.
-constexpr int stateVersion = 4;
+// 5 (0.0.10, rang) : "surprise" devient muet, remplace par "rang" ; la progression choisie est enregistree par ses
+//   accords (enfant CHOIX, et attributs "x0" a "x7" de chaque emplacement). Un etat 4 : le chef recalcule une fois la
+//   progression a l'ancienne (surprise et graine) et l'enregistre : le morceau sonne pareil (Choix::heritage).
+constexpr int stateVersion = 5;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
 constexpr int dureeDeuxMesures = 0, dureeUneMesure = 1, dureeDemiMesure = 2; // valeurs du reglage "duree_accord"
@@ -83,6 +86,7 @@ PluginProcessor::PluginProcessor()
     pGamme = apvts.getRawParameterValue ("gamme");
     pStyle = apvts.getRawParameterValue ("style");
     pSurprise = apvts.getRawParameterValue ("surprise");
+    pRang = apvts.getRawParameterValue ("rang");
     pGraine = apvts.getRawParameterValue ("graine");
     pAccords = apvts.getRawParameterValue ("accords");
     pSons = apvts.getRawParameterValue ("sons");
@@ -99,7 +103,8 @@ PluginProcessor::PluginProcessor()
         [this] (compost_plugin::Reglages& r) { return reglagesDuChef (r); },
         &partage().diffusion,
         [this] { return partage().meneur.load() == identifiant; },
-        identifiant);
+        identifiant,
+        [this] (const compost_plugin::Choix& vu, const compost_plugin::Choix& nouveau) { return retenirChoix (vu, nouveau); });
     startTimerHz (20);
 }
 
@@ -138,8 +143,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "style", 1 }, "Style",
         juce::StringArray { "Classique", "Rock/Pop/Folk", "Jazz/Funk/Hip-hop", "Electro", "Perso" }, 1));
+    // Muet depuis 0.0.10 (remplace par "rang") : declare pour garder son identifiant et recalculer les etats d'avant.
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "surprise", 1 }, "Surprise", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.5f));
+        juce::ParameterID { "surprise", 1 }, "Surprise (ancien, muet)", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.5f));
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "graine", 1 }, "Graine", 0, 9999, 0));
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "accords", 1 }, "Accords", 2, 8, 4));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
@@ -169,6 +175,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::StringArray { "2 mesures", "1 mesure", "1/2 mesure" }, dureeUneMesure));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "motif", 1 }, "Motif", nomsDesMotifs(), 0));
+
+    // 0.0.10 (etape G, retours d'ecoute 2 et 7) : le curseur "Commune -> Rare", en masse cumulee du style (0,5 : la
+    // progression mediane du style mesure). Range dans les emplacements.
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "rang", 1 }, juce::String::fromUTF8 ("Commune → Rare"),
+        juce::NormalisableRange<float> (0.0f, 1.0f, 1.0f / compost_plugin::rangEchelle), 0.5f,
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([] (float v, int)
+                                          {
+                                              const int d = juce::roundToInt (v * 1000.0f); // dixiemes de pour cent
+                                              return juce::String (d / 10) + "," + juce::String (d % 10) + " %";
+                                          })
+            .withValueFromStringFunction ([] (const juce::String& t)
+                                          { return juce::jlimit (0.0f, 1.0f, t.replaceCharacter (',', '.').retainCharacters ("0123456789.").getFloatValue() / 100.0f); })));
 
     return layout;
 }
@@ -224,10 +244,9 @@ void PluginProcessor::declarerChef (bool chef) noexcept
     }
 }
 
-bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcept
+compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
 {
-    if (choix (pMode, 1) != 0)
-        return false;
+    compost_plugin::Reglages r;
     r.tonique = choix (pTonique, 11);
     r.gamme = choix (pGamme, compost_plugin::nbModes - 1);
     r.style = choix (pStyle, compost_plugin::nbStyles - 1);
@@ -240,16 +259,100 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
     r.mesuresParAccord = duree == dureeDeuxMesures ? 2 : 1;
     r.motif = choix (pMotif, compost_plugin::nbMotifs - 1);
     r.fusion = choix (pTexture, 1) == 1;
+    r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (pRang->load() * static_cast<float> (compost_plugin::rangEchelle)));
+    return r;
+}
+
+bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcept
+{
+    if (choix (pMode, 1) != 0)
+        return false;
+    r = reglagesParametres();
     {
         const juce::SpinLock::ScopedLockType v (verrouCases); // fil du chef ou de l'interface, jamais le fil audio
         r.cases = saisies;
+        r.choix = choisie;
     }
+    return true;
+}
+
+compost_plugin::Contexte PluginProcessor::contexteCourant() const
+{
+    auto r = reglagesParametres();
+    r.cases = casesSaisies();
+    return compost_plugin::contexteDe (r);
+}
+
+compost_plugin::Choix PluginProcessor::choixCourant() const
+{
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    return choisie;
+}
+
+bool PluginProcessor::retenirChoix (const compost_plugin::Choix& vu, const compost_plugin::Choix& nouveau)
+{
+    // Un etat ou un emplacement se rappelle : son choix va arriver, celui du chef (fait sur des reglages de passage) ne
+    // doit pas le remplacer.
+    if (chargement.load() || enApplication.load() || choix (pMode, 1) != 0)
+        return false;
+    auto r = reglagesParametres();
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    r.cases = saisies;
+    if (! (choisie == vu) || ! (compost_plugin::contexteDe (r) == nouveau.contexte))
+        return false;
+    choisie = nouveau;
+    return true;
+}
+
+bool PluginProcessor::choisirDansListe (const std::vector<std::string>& cases, double position)
+{
+    if (choix (pMode, 1) != 0)
+        return false;
+    // Le curseur d'abord (le chef peut choisir au nouveau rang entre-temps), puis les accords, qui l'emportent.
+    if (position >= 0.0 && position <= 1.0)
+        if (auto* p = apvts.getParameter ("rang"))
+        {
+            const float v = p->convertTo0to1 (static_cast<float> (position));
+            if (std::abs (p->getValue() - v) > 1.0e-6f)
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (v);
+                p->endChangeGesture();
+            }
+        }
+    auto r = reglagesParametres();
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    r.cases = saisies;
+    compost_plugin::Choix c;
+    if (! compost_plugin::remplirChoix (r, cases, c))
+        return false;
+    for (int i = 0; i < r.accords; ++i)
+        if (r.imposee (i) && r.chiffrage (i) != cases[static_cast<size_t> (i)])
+            return false; // une case fixee au selecteur reste ce qu'elle est
+    choisie = c;
     return true;
 }
 
 //==============================================================================
 const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "style", "surprise", "graine",
-                                                        "accords", "sons", "duree_accord", "motif", "texture" };
+                                                        "accords", "sons", "duree_accord", "motif", "texture", "rang" };
+
+compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
+{
+    // Memes conversions que reglagesParametres, sur les valeurs rangees (ordre d'idsEmplacement).
+    compost_plugin::Reglages r;
+    const auto entier = [&] (int k, int bas, int haut) { return juce::jlimit (bas, haut, juce::roundToInt (e.valeurs[k])); };
+    r.tonique = entier (0, 0, 11);
+    r.gamme = entier (1, 0, compost_plugin::nbModes - 1);
+    r.style = entier (2, 0, compost_plugin::nbStyles - 1);
+    r.surprise = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[3] * 100.0f));
+    r.graine = entier (4, 0, 9999);
+    r.accords = entier (5, 2, 8);
+    r.sons = entier (6, 0, 1) == 1 ? 4 : 3;
+    r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (e.valeurs[10] * static_cast<float> (compost_plugin::rangEchelle)));
+    r.cases = e.cases;
+    return r;
+}
 static_assert (std::size (PluginProcessor::idsEmplacement) == PluginProcessor::nbReglagesEmplacement);
 
 compost_plugin::CasesSaisies PluginProcessor::casesSaisies() const
@@ -306,8 +409,19 @@ bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::St
         compost_plugin::saisir (c, classique);
     }
     {
+        // Fixer une case a l'accord qu'elle joue deja ne change rien d'autre : la progression choisie reste, son
+        // contexte prend la case fixee (relecture de l'etape G).
+        auto r = reglagesParametres();
         const juce::SpinLock::ScopedLockType v (verrouCases);
+        r.cases = saisies;
+        const bool garder = c[0] != 0 && choisie.rempli && ! choisie.heritage && choisie.contexte == compost_plugin::contexteDe (r)
+                            && i < r.accords && compost_plugin::accordDuChoix (choisie, i) == std::string (c.data());
         saisies[static_cast<size_t> (i)] = c;
+        if (garder)
+        {
+            r.cases = saisies;
+            choisie.contexte = compost_plugin::contexteDe (r);
+        }
     }
     erreur.clear();
     return true;
@@ -337,7 +451,9 @@ PluginProcessor::Emplacement PluginProcessor::releve() const
     e.rempli = true;
     for (int k = 0; k < nbReglagesEmplacement; ++k)
         e.valeurs[k] = apvts.getRawParameterValue (idsEmplacement[k])->load();
-    e.cases = casesSaisies();
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    e.cases = saisies;
+    e.choix = choisie;
     return e;
 }
 
@@ -356,6 +472,7 @@ void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrou
         }
     const juce::SpinLock::ScopedLockType v (verrouCases);
     saisies = e.cases;
+    choisie = e.choix; // apres les parametres : le choix de l'emplacement l'emporte sur ce que le chef a pu faire entre-temps
 }
 
 int PluginProcessor::emplacementCourant() const
@@ -611,6 +728,7 @@ void PluginProcessor::ecouter (const int (&hauteurs)[compost_plugin::voixTable])
         demandeEcoute.seule[k] = false;
     }
     demandeEcoute.noteSeule = false;
+    demandeEcoute.nbSuite = 0;
     ++demandeEcoute.numero;
 }
 
@@ -625,7 +743,25 @@ void PluginProcessor::ecouterNote (int voix, int hauteur) noexcept
         demandeEcoute.seule[k] = k == voix;
     }
     demandeEcoute.noteSeule = true;
+    demandeEcoute.nbSuite = 0;
     ++demandeEcoute.numero;
+}
+
+bool PluginProcessor::ecouterProgression (const std::vector<std::string>& cases)
+{
+    auto r = reglagesParametres();
+    if (cases.empty() || cases.size() > static_cast<size_t> (compost_plugin::accordsMax))
+        return false;
+    DemandeEcoute d;
+    for (size_t i = 0; i < cases.size(); ++i)
+        if (! compost_plugin::dispositionEcoute (compost_plugin::baseEmbarquee(), r, cases[i], d.suite[i]))
+            return false;
+    d.nbSuite = static_cast<int> (cases.size());
+    const juce::SpinLock::ScopedLockType v (verrouEcoute);
+    const auto numero = demandeEcoute.numero + 1;
+    demandeEcoute = d;
+    demandeEcoute.numero = numero;
+    return true;
 }
 
 bool PluginProcessor::ecouterChiffrage (const juce::String& chiffrage)
@@ -668,50 +804,74 @@ void PluginProcessor::couperEcoute (int echantillon) noexcept
     resteEcoute = 0;
 }
 
+void PluginProcessor::attaquerEcoute (int echantillon) noexcept
+{
+    const auto& d = ecouteJouee;
+    for (int v = 0; v < compost_plugin::voixTable; ++v)
+    {
+        const int role = v == 0 ? roleBasse : roleAccords;
+        if (d.noteSeule ? ! d.seule[v] : (! joueTout && role != roleJoue))
+            continue;
+        const int canal = role + 1;
+        const int h = d.nbSuite > 0 ? d.suite[juce::jlimit (0, compost_plugin::accordsMax - 1, accordEcoute)][v] : d.hauteurs[v];
+        bool deja = lectureFaitSonner (canal, h);
+        for (const auto& n : ecoute)
+            deja = deja || (n.sonne && n.canal == canal && n.hauteur == h);
+        if (deja)
+            continue;
+        ecoute[v] = { canal, h, true };
+        sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (role == roleBasse ? velociteBasse
+                                                                                                       : velociteAccords)),
+                             echantillon);
+    }
+}
+
 void PluginProcessor::jouerEcoute (int numSamples) noexcept
 {
     // Une nouvelle demande : la precedente s'arrete, la nouvelle attaque au debut du bloc. Verrou pris : on verra la
     // demande au bloc suivant.
-    DemandeEcoute d;
     bool nouvelle = false;
     {
         const juce::SpinLock::ScopedTryLockType v (verrouEcoute);
         if (v.isLocked() && demandeEcoute.numero != ecouteVue)
         {
-            d = demandeEcoute;
-            ecouteVue = d.numero;
+            ecouteJouee = demandeEcoute;
+            ecouteVue = ecouteJouee.numero;
             nouvelle = true;
         }
     }
+    const auto duree = [this]
+    {
+        const double s = ecouteJouee.nbSuite > 0 ? dureeEcouteAccord : dureeEcoute;
+        return juce::jmax<std::int64_t> (1, static_cast<std::int64_t> (s * frequence));
+    };
     if (nouvelle)
     {
         couperEcoute (0);
-        for (int v = 0; v < compost_plugin::voixTable; ++v)
-        {
-            const int role = v == 0 ? roleBasse : roleAccords;
-            if (d.noteSeule ? ! d.seule[v] : (! joueTout && role != roleJoue))
-                continue;
-            const int canal = role + 1, h = d.hauteurs[v];
-            bool deja = lectureFaitSonner (canal, h);
-            for (const auto& n : ecoute)
-                deja = deja || (n.sonne && n.canal == canal && n.hauteur == h);
-            if (deja)
-                continue;
-            ecoute[v] = { canal, h, true };
-            sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (role == roleBasse ? velociteBasse
-                                                                                                           : velociteAccords)), 0);
-        }
-        resteEcoute = static_cast<std::int64_t> (dureeEcoute * frequence) - numSamples; // ce bloc compte
-        if (resteEcoute <= 0)
-            couperEcoute (numSamples - 1);
-        return;
+        ecouteJouee.nbSuite = juce::jlimit (0, compost_plugin::accordsMax, ecouteJouee.nbSuite);
+        accordEcoute = 0;
+        attaquerEcoute (0);
+        resteEcoute = duree();
     }
-    if (resteEcoute > 0)
+    // "resteEcoute" : echantillons de l'accord en cours a partir de "pos". Une progression enchaine ses accords, au
+    // besoin plusieurs dans le meme bloc.
+    int pos = 0;
+    while (resteEcoute > 0)
     {
-        if (resteEcoute <= numSamples)
-            couperEcoute (static_cast<int> (juce::jmax<std::int64_t> (0, resteEcoute - 1)));
-        else
-            resteEcoute -= numSamples;
+        const std::int64_t dispo = numSamples - pos;
+        if (resteEcoute > dispo)
+        {
+            resteEcoute -= dispo;
+            return;
+        }
+        pos += static_cast<int> (resteEcoute);
+        const int ech = juce::jlimit (0, juce::jmax (0, numSamples - 1), pos);
+        couperEcoute (ech); // resteEcoute = 0
+        if (ecouteJouee.nbSuite > 0 && ++accordEcoute < ecouteJouee.nbSuite)
+        {
+            attaquerEcoute (ech);
+            resteEcoute = duree();
+        }
     }
 }
 
@@ -1086,7 +1246,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     const juce::ScopedLock verrou (verrouEmplacements);
     auto state = apvts.copyState();
     state.setProperty ("version_etat", stateVersion, nullptr);
-    for (const char* type : { "CASES", "EMPLACEMENTS" })
+    for (const char* type : { "CASES", "CHOIX", "EMPLACEMENTS" })
         state.removeChild (state.getChildWithName (type), nullptr);
 
     const auto ecrireCases = [] (juce::ValueTree& arbre, const compost_plugin::CasesSaisies& c)
@@ -1098,9 +1258,28 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
                                juce::String::fromUTF8 (texte.data(), static_cast<int> (::strnlen (texte.data(), texte.size()))), nullptr);
         }
     };
+    // La progression choisie (etape G) : ses accords, si elle vaut pour les reglages qu'on sauve ; au rechargement, son
+    // contexte est celui des reglages relus. Sinon rien : le chef choisira au rang.
+    const auto ecrireChoix = [] (juce::ValueTree& arbre, const compost_plugin::Choix& c, const compost_plugin::Reglages& r)
+    {
+        const bool vaut = (c.rempli || c.heritage) && c.contexte == compost_plugin::contexteDe (r);
+        arbre.setProperty ("choix", ! vaut ? 0 : (c.heritage ? 2 : 1), nullptr);
+        for (int i = 0; i < compost_plugin::accordsMax; ++i)
+            arbre.setProperty ("x" + juce::String (i),
+                               vaut && c.rempli && ! c.heritage ? juce::String::fromUTF8 (compost_plugin::accordDuChoix (c, i).c_str())
+                                                                : juce::String(),
+                               nullptr);
+    };
     juce::ValueTree casesArbre ("CASES");
     ecrireCases (casesArbre, casesSaisies());
     state.appendChild (casesArbre, nullptr);
+    {
+        juce::ValueTree choixArbre ("CHOIX");
+        auto r = reglagesParametres();
+        r.cases = casesSaisies();
+        ecrireChoix (choixArbre, choixCourant(), r);
+        state.appendChild (choixArbre, nullptr);
+    }
     {
         if (courant >= 0 && ! enApplication.load() && ! rappeler)
             emplacements[courant] = releve();
@@ -1115,6 +1294,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
                 for (int r = 0; r < nbReglagesEmplacement; ++r)
                     e.setProperty (idsEmplacement[r], emplacements[k].valeurs[r], nullptr);
                 ecrireCases (e, emplacements[k].cases);
+                ecrireChoix (e, emplacements[k].choix, reglagesDe (emplacements[k]));
             }
             tous.appendChild (e, nullptr);
         }
@@ -1179,6 +1359,27 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 state.appendChild (enfant, nullptr);
             }
 
+    // Etat d'avant la version 5 (0.0.10) : le rang n'existe pas, la progression venait de surprise et graine. Le choix
+    // est marque a recalculer a l'ancienne (Choix::heritage), pour l'etat et chaque emplacement.
+    const bool avantRang = static_cast<int> (state.getProperty ("version_etat", 1)) < 5;
+    const auto lireChoix = [avantRang] (const juce::ValueTree& arbre, const compost_plugin::Reglages& r)
+    {
+        compost_plugin::Choix c;
+        c.contexte = compost_plugin::contexteDe (r);
+        const int type = avantRang ? 2 : static_cast<int> (arbre.getProperty ("choix", 0));
+        if (type == 2)
+            c.heritage = true;
+        else if (type == 1)
+        {
+            std::vector<std::string> accords;
+            for (int i = 0; i < r.accords; ++i)
+                accords.push_back (arbre.getProperty ("x" + juce::String (i)).toString().toStdString());
+            if (! compost_plugin::remplirChoix (r, accords, c)) // illisible : le chef choisira au rang
+                c = {};
+        }
+        return c;
+    };
+
     // Cases saisies et emplacements (version 3) : lus avec tolerance, retires de l'arbre des parametres.
     const auto lireCases = [] (const juce::ValueTree& arbre)
     {
@@ -1188,9 +1389,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return c;
     };
     const auto casesArbre = state.getChildWithName ("CASES");
+    const auto choixArbre = state.getChildWithName ("CHOIX");
     const auto tous = state.getChildWithName ("EMPLACEMENTS");
     const auto lues = lireCases (casesArbre); // arbre absent : toutes libres
     state.removeChild (casesArbre, nullptr);
+    state.removeChild (choixArbre, nullptr);
     state.removeChild (tous, nullptr);
     {
         const juce::ScopedLock v (verrouEmplacements);
@@ -1215,6 +1418,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                                                      : defaut;
                 }
                 emplacements[k].cases = lireCases (e);
+                emplacements[k].choix = lireChoix (e, reglagesDe (emplacements[k]));
             }
             const int c = static_cast<int> (tous.getProperty ("courant", -1));
             courant = c >= 0 && c < nbEmplacements && emplacements[c].rempli ? c : -1;
@@ -1224,8 +1428,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         rappeler = courant >= 0;
         const juce::SpinLock::ScopedLockType vc (verrouCases);
         saisies = lues;
+        choisie = {};
     }
     apvts.replaceState (state);
+    // Le choix de l'etat, pour les reglages relus (son contexte), une fois les parametres en place.
+    {
+        auto r = reglagesParametres();
+        r.cases = lues;
+        const auto c = lireChoix (choixArbre, r);
+        const juce::SpinLock::ScopedLockType vc (verrouCases);
+        choisie = c;
+    }
     chargement = false;
 }
 

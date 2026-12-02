@@ -311,6 +311,10 @@ Rien de ceci n'est dans un fichier : c'est ce que le moteur calcule a partir des
 - Queue du catalogue (`catalogue-queue`, `tirerQueue`) : un tirage au poids du style hors de la liste, par rejet, 64
   essais au plus ; cle = (graine, role 0, section, rang de la case, numero d'essai, usage 2). Queue vide ou essais
   epuises : la derniere de la liste.
+- Rang (`catalogue-rang`, `choisirAuRang`) : le curseur "Commune -> Rare" vise une position de 0 a 1 dans la masse
+  du style, la liste mise bout a bout (un segment par progression, de longueur sa part). Sans tirage : le segment qui
+  contient la position. Avec tirage (Nouvelle) : une position tiree a egalite a plus ou moins 0,05 du rang ; cle =
+  (graine, role 0, section, 0, 0, usage 3). Au-dela de la masse listee : le tirage dans la queue.
 - Hasard (`hasard-compteur`, `hasard-cle`) : un tirage par accord nouveau, cle = (graine, role 0, section, rang de
   la case, pas 0, usage 1). Meme base, meme demande : memes accords (`calcul-reproductible`), verifie a chaque
   PR sur Linux et Windows, pas encore sur Mac.

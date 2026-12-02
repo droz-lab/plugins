@@ -1062,4 +1062,57 @@ ChoixQueue tirerQueue (const Base& base, const Demande& demande, const Catalogue
     }
     return r;
 }
+ChoixRang choisirAuRang (const Base& base, const Demande& demande, const Catalogue& liste, double rang, bool tirage)
+{
+    ChoixRang r;
+    if (! liste || liste.progressions.empty())
+    {
+        r.erreur = liste.erreur.empty() ? "catalogue vide" : liste.erreur;
+        return r;
+    }
+    if (! std::isfinite (rang))
+        rang = 0.5;
+    rang = std::clamp (rang, 0.0, 1.0);
+    double u = rang;
+    if (tirage)
+    {
+        const double bas = std::max (0.0, rang - fenetreRang), haut = std::min (1.0, rang + fenetreRang);
+        Cle cle;
+        cle.graine = demande.graine;
+        cle.role = roleHarmonie;
+        cle.section = demande.section;
+        cle.usage = Usage::rang;
+        u = bas + (haut - bas) * tirer (cle).unite();
+    }
+    r.position = u;
+    // Segments mis bout a bout : [cumul avant ; cumul apres[ ; la position tombe dans le premier qui la depasse.
+    double cumul = 0.0;
+    const auto n = liste.progressions.size();
+    for (size_t i = 0; i < n; ++i)
+    {
+        cumul += liste.progressions[i].part;
+        if (u < cumul)
+        {
+            r.progression = liste.progressions[i];
+            r.indice = static_cast<int> (i);
+            return r;
+        }
+    }
+    // Au-dela de la masse listee : la queue (liste complete, ou position au bout a l'arrondi pres : la derniere).
+    if (liste.complet())
+    {
+        r.progression = liste.progressions.back();
+        r.indice = static_cast<int> (n - 1);
+        return r;
+    }
+    const auto q = tirerQueue (base, demande, liste);
+    if (! q)
+    {
+        r.erreur = q.erreur;
+        return r;
+    }
+    r.progression = q.progression;
+    r.indice = q.queue ? -1 : static_cast<int> (n - 1);
+    return r;
+}
 }

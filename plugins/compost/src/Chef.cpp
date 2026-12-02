@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <map>
 #include <vector>
 
 namespace compost_plugin
@@ -269,8 +270,10 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
          + ", \"depart_tonique\": true, \"boucle\": true"
          + (r.motif > 0 ? std::string (", \"motif\": ") + chaineJson (motifsDuPlugin[r.motif]) : std::string()) + " },\n";
     j += "  \"sections\": [\n";
-    // Cases saisies (etape 4) : une liste, "?" pour une case libre. Sans case imposee, "auto" : la recette d'avant.
-    bool saisie = false;
+    // La progression choisie (etape G) : ses accords, imposes a toutes les cases. Sinon les cases saisies (etape 4) :
+    // une liste, "?" pour une case libre. Sans case imposee, "auto" : la recette d'avant.
+    const bool choisie = r.choix.rempli && ! r.choix.heritage;
+    bool saisie = choisie;
     for (int i = 0; i < r.accords; ++i)
         saisie = saisie || r.imposee (i);
     std::string progression;
@@ -278,7 +281,10 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     {
         progression = "[";
         for (int i = 0; i < r.accords; ++i)
-            progression += (i > 0 ? ", " : "") + (r.imposee (i) ? chaineJson (r.chiffrage (i)) : std::string ("\"?\""));
+        {
+            const auto accord = choisie ? accordDuChoix (r.choix, i) : r.chiffrage (i);
+            progression += (i > 0 ? ", " : "") + (accord.empty() ? std::string ("\"?\"") : chaineJson (accord));
+        }
         progression += "]";
     }
     else
@@ -389,9 +395,12 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     return true;
 }
 
-std::optional<compost::Demande> demandeDe (const compost::Base& base, const Reglages& r, std::string& erreur)
+std::optional<compost::Demande> demandeDe (const compost::Base& base, const Reglages& reglages, std::string& erreur)
 {
-    // Memes bornes et memes traductions que la recette : on passe par elle, puis on lit sa section.
+    // Memes bornes et memes traductions que la recette : on passe par elle, puis on lit sa section. La demande est celle
+    // des cases saisies : la progression choisie n'en fait pas partie.
+    auto r = reglages;
+    r.choix = {};
     const auto texte = recetteDe (base, r, erreur);
     if (texte.empty())
         return std::nullopt;
@@ -401,19 +410,159 @@ std::optional<compost::Demande> demandeDe (const compost::Base& base, const Regl
         erreur = lu.erreur;
         return std::nullopt;
     }
-    const auto& recette = *lu.valeur;
-    const auto& section = recette.sections.front();
-    compost::Demande d;
-    d.profil = recette.style;
-    d.mode = recette.mode;
-    d.sons = recette.sons;
-    d.cases = section.progression.empty() ? std::vector<std::string> (static_cast<size_t> (section.accords), "?") : section.progression;
-    d.emprunts = section.emprunts;
-    d.departTonique = recette.departTonique;
-    d.boucle = recette.boucle;
-    d.surprise = section.surprise;
-    d.graine = recette.graine;
-    return d;
+    return compost::demandeDe (*lu.valeur, 0); // celle que composer() fait pour la section
+}
+
+Contexte contexteDe (const Reglages& r)
+{
+    Contexte c;
+    c.gamme = r.gamme;
+    c.style = r.style;
+    c.sons = r.sons;
+    c.accords = r.accords;
+    c.rang = r.rang;
+    c.graine = r.graine;
+    for (int i = 0; i < r.accords && i < accordsMax; ++i) // les cases gardees au-dela du cycle ne comptent pas
+        c.cases[static_cast<size_t> (i)] = r.cases[static_cast<size_t> (i)];
+    return c;
+}
+
+bool memeListe (const Contexte& a, const Contexte& b)
+{
+    return a.gamme == b.gamme && a.style == b.style && a.sons == b.sons && a.accords == b.accords && a.cases == b.cases;
+}
+
+std::string accordDuChoix (const Choix& c, int i)
+{
+    if (i < 0 || i >= accordsMax)
+        return {};
+    const auto& a = c.accords[static_cast<size_t> (i)];
+    return std::string (a.data(), ::strnlen (a.data(), a.size()));
+}
+
+bool choixValide (const compost::Base& base, const Reglages& r)
+{
+    const auto& c = r.choix;
+    if (! c.rempli || c.heritage || ! (c.contexte == contexteDe (r)))
+        return false;
+    for (int i = 0; i < r.accords; ++i)
+    {
+        const auto accord = accordDuChoix (c, i);
+        std::string erreur;
+        if (accord.empty() || (r.imposee (i) && r.chiffrage (i) != accord) || ! chiffrageLisible (base, r, accord, erreur))
+            return false;
+    }
+    return true;
+}
+
+compost::Catalogue catalogueDe (const compost::Base& base, const Reglages& r, std::string& erreur)
+{
+    const LocaleC localeC; // la recette passe par le lecteur JSON (nombres en "C")
+    const auto d = demandeDe (base, r, erreur);
+    if (! d)
+    {
+        compost::Catalogue c;
+        c.erreur = erreur;
+        return c;
+    }
+    auto c = compost::catalogue (base, *d, tailleListe);
+    erreur = c.erreur;
+    return c;
+}
+
+bool remplirChoix (const Reglages& r, const std::vector<std::string>& cases, Choix& c)
+{
+    if (r.accords < 1 || r.accords > accordsMax || cases.size() != static_cast<size_t> (r.accords))
+        return false;
+    Choix nouveau;
+    nouveau.rempli = true;
+    nouveau.contexte = contexteDe (r);
+    for (int i = 0; i < r.accords; ++i)
+    {
+        const auto& texte = cases[static_cast<size_t> (i)];
+        if (texte.empty() || texte.size() >= static_cast<size_t> (chiffrageMax))
+            return false;
+        saisir (nouveau.accords[static_cast<size_t> (i)], texte);
+        if (accordDuChoix (nouveau, i) != texte)
+            return false; // caractere de controle : saisir a laisse la case vide
+    }
+    c = nouveau;
+    return true;
+}
+
+bool choisirProgression (const compost::Base& base, const Reglages& r, const compost::Catalogue& liste, Choix& c,
+                         std::string& erreur)
+{
+    const LocaleC localeC;
+    auto sans = r;
+    sans.choix = {};
+    const auto d = demandeDe (base, sans, erreur);
+    if (! d)
+        return false;
+    std::vector<std::string> cases;
+    if (r.choix.heritage && r.choix.contexte == contexteDe (r))
+    {
+        // Etat d'avant le rang : le calcul de composer() avec surprise et graine, qui redonne la progression d'avant.
+        const auto p = compost::progression (base, *d);
+        if (! p)
+        {
+            erreur = p.erreur;
+            return false;
+        }
+        for (int i = 0; i < r.accords && i < static_cast<int> (p.pas.size()); ++i)
+            cases.push_back (p.pas[static_cast<size_t> (i)].chiffrage);
+    }
+    else if (! liste || liste.progressions.empty())
+    {
+        // Pas de liste (catalogue refuse) : le generateur au style mesure, avec la graine.
+        auto g = *d;
+        g.surprise = 0.5;
+        const auto p = compost::progression (base, g);
+        if (! p)
+        {
+            erreur = p.erreur;
+            return false;
+        }
+        for (int i = 0; i < r.accords && i < static_cast<int> (p.pas.size()); ++i)
+            cases.push_back (p.pas[static_cast<size_t> (i)].chiffrage);
+    }
+    else
+    {
+        const auto choisi = compost::choisirAuRang (base, *d, liste, static_cast<double> (r.rang) / rangEchelle, r.graine != 0);
+        if (! choisi)
+        {
+            erreur = choisi.erreur;
+            return false;
+        }
+        cases = choisi.progression.cases;
+    }
+    if (! remplirChoix (r, cases, c))
+    {
+        erreur = "progression choisie hors des bornes (longueur ou chiffrage trop long)";
+        return false;
+    }
+    erreur.clear();
+    return true;
+}
+
+void marquerRotations (std::vector<LigneListe>& lignes)
+{
+    // La rotation qui commence par le plus petit texte represente la boucle : deux lignes qui ont la meme jouent la meme
+    // boucle a partir de deux cases differentes.
+    std::map<std::vector<std::string>, int> premieres;
+    for (size_t i = 0; i < lignes.size(); ++i)
+    {
+        const auto& c = lignes[i].cases;
+        auto meilleure = c;
+        for (size_t k = 1; k < c.size(); ++k)
+        {
+            std::vector<std::string> r (c.begin() + static_cast<std::ptrdiff_t> (k), c.end());
+            r.insert (r.end(), c.begin(), c.begin() + static_cast<std::ptrdiff_t> (k));
+            meilleure = std::min (meilleure, r);
+        }
+        const auto [ou, neuve] = premieres.emplace (meilleure, static_cast<int> (i));
+        lignes[i].rotationDe = neuve ? -1 : ou->second;
+    }
 }
 
 compost::Suggestions suggestionsDe (const compost::Base& base, const Reglages& r, int indice)
@@ -668,9 +817,9 @@ Table Diffusion::derniere (std::uint64_t auteur) const
 
 //==============================================================================
 Chef::Chef (const compost::Base& b, std::function<bool (Reglages&)> reglages, Diffusion* d, std::function<bool()> meneur,
-            std::uint64_t id)
-    : juce::Thread ("Compost chef"), base (b), lireReglages (std::move (reglages)), diffusion (d), estMeneur (std::move (meneur)),
-      auteur (id)
+            std::uint64_t id, std::function<bool (const Choix&, const Choix&)> retenu)
+    : juce::Thread ("Compost chef"), base (b), lireReglages (std::move (reglages)), retenir (std::move (retenu)), diffusion (d),
+      estMeneur (std::move (meneur)), auteur (id)
 {
     startThread (juce::Thread::Priority::low);
 }
@@ -713,6 +862,58 @@ std::string Chef::erreur() const
 {
     const juce::ScopedLock verrou (verrouEtat);
     return message;
+}
+
+std::shared_ptr<const ListeVue> Chef::liste() const
+{
+    const juce::ScopedLock verrou (verrouEtat);
+    return vue;
+}
+
+const compost::Catalogue& Chef::catalogueDe (const Reglages& r, std::string& erreur)
+{
+    // La demande sans le choix, ecrite en texte : la liste se recalcule quand elle change (pas pour le rang, la graine
+    // ou la tonique). Hors du fil audio et du fil de message : jusqu'a 0,2 s (8 cases, quatre sons).
+    auto sans = r;
+    sans.choix = {};
+    std::string cle;
+    if (const auto d = demandeDe (base, sans, erreur))
+    {
+        cle = d->profil + "|" + d->mode + "|" + std::to_string (d->sons) + "|" + (d->departTonique ? "t" : "-") + (d->boucle ? "b" : "-");
+        for (const auto& c : d->cases)
+            cle += "|" + c;
+        cle += "#";
+        for (const auto& e : d->emprunts)
+            cle += "|" + e;
+    }
+    else
+        cle = "!" + erreur;
+    if (cle == cleCatalogue)
+    {
+        erreur = erreurCatalogue;
+        return catalogue;
+    }
+    cleCatalogue = cle;
+    catalogue = compost_plugin::catalogueDe (base, sans, erreurCatalogue);
+    erreur = erreurCatalogue;
+
+    auto nouvelle = std::make_shared<ListeVue>();
+    nouvelle->numero = ++numeroListe;
+    nouvelle->contexte = contexteDe (r);
+    nouvelle->masse = catalogue.masse;
+    nouvelle->permises = catalogue.permises;
+    nouvelle->complet = catalogue && catalogue.complet();
+    nouvelle->erreur = erreurCatalogue;
+    double debut = 0.0;
+    for (const auto& e : catalogue.progressions)
+    {
+        nouvelle->lignes.push_back ({ e.cases, e.part, debut, -1 });
+        debut += e.part;
+    }
+    marquerRotations (nouvelle->lignes);
+    const juce::ScopedLock verrou (verrouEtat);
+    vue = std::move (nouvelle);
+    return catalogue;
 }
 
 bool Chef::attendre (int millisecondes)
@@ -761,18 +962,50 @@ void Chef::run()
             // Une composition a la fois ; si les reglages bougent pendant ce temps, la boucle repart sur les derniers.
             Table t;
             std::string err;
-            const bool ok = composerTable (base, r, t, err);
+            // La progression : le choix enregistre s'il vaut encore (compose tout de suite, la liste vient apres), sinon
+            // un choix au rang dans la liste, enregistre chez le proprietaire. Choix refuse (un reglage, un etat ou un
+            // emplacement arrive) : rien n'est publie, la boucle relit.
+            auto compose = r;
+            bool ok = true;
+            const bool valide = choixValide (base, compose);
+            if (! valide)
+            {
+                const auto& liste = catalogueDe (r, err);
+                Choix choisi;
+                ok = choisirProgression (base, compose, liste, choisi, err);
+                if (ok)
+                {
+                    compose.choix = choisi;
+                    if (retenir != nullptr)
+                    {
+                        if (! retenir (r.choix, choisi))
+                        {
+                            wait (5);
+                            continue;
+                        }
+                        r.choix = choisi; // les reglages traites sont ceux du proprietaire maintenant
+                    }
+                }
+            }
+            ok = ok && composerTable (base, compose, t, err);
             if (ok)
             {
                 const juce::SpinLock::ScopedLockType verrou (verrouTable);
                 t.numero = publiee.numero + 1;
                 publiee = t;
             }
-            const juce::ScopedLock verrou (verrouEtat);
-            message = ok ? std::string() : err;
-            traites = r;
-            dejaTraite = true;
-            diffuser();
+            {
+                const juce::ScopedLock verrou (verrouEtat);
+                message = ok ? std::string() : err;
+                traites = r;
+                dejaTraite = true;
+                diffuser();
+            }
+            if (valide)
+            {
+                std::string inutile;
+                catalogueDe (r, inutile); // la liste pour l'interface, une fois la table publiee
+            }
             continue; // relire tout de suite : la derniere demande gagne
         }
         // Meneur nouveau (le premier chef est parti) ou table pas encore diffusee : les pupitres la recoivent ici.

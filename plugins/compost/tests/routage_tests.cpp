@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <tuple>
 #include <vector>
@@ -517,7 +518,7 @@ void chef()
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 4, "etat : version_etat 4");
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 5, "etat : version_etat 5");
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -818,7 +819,7 @@ void lecture()
         b.plugin->chef().attendre (20000);
         const auto ancienne = b.plugin->chef().derniere();
         b.secondes (2.5); // dans la deuxieme mesure (mesure = 1,71 s)
-        b.regler ("graine", 1234.0f);
+        b.regler ("graine", 3.0f); // depuis le rang (0.0.10) : une voisine tiree pres du rang, autre que la mediane
         b.plugin->chef().attendre (20000);
         const auto nouvelle = b.plugin->chef().derniere();
         const auto changement = b.total;
@@ -1795,6 +1796,7 @@ void retoursA()
     {
         Banc b;
         b.regler ("communes", 1.0f);
+        b.regler ("rang", 0.0f); // la plus commune (i VI III VII...) : des notes communes ; la mediane (i VII) n'en a pas
         b.plugin->chef().attendre (20000);
         const auto t = b.plugin->chef().derniere();
         b.secondes (16.0);
@@ -2479,6 +2481,387 @@ void retoursB()
     }
 }
 
+/** Etape G (0.0.10) : le rang "Commune -> Rare", Nouvelle pres du rang, la liste dans l'interface, la progression
+    choisie enregistree par ses accords (DECISIONS.md, reponses 1, 2 et 8). */
+void rangG()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    const auto regler = [] (PluginProcessor& p, const char* id, float v)
+    {
+        auto* q = p.apvts.getParameter (id);
+        q->setValueNotifyingHost (q->convertTo0to1 (v));
+    };
+    const auto synchroniser = [] (PluginProcessor& p)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            p.synchroniserEmplacement();
+            p.chef().attendre (20000);
+        }
+    };
+    const auto accordsDe = [] (const Table& t)
+    {
+        std::vector<std::string> a;
+        for (int k = 0; k < t.accords && k < t.cases; ++k)
+            a.emplace_back (t.chiffrages[k]);
+        return a;
+    };
+    const auto accordsDuChoix = [] (const Choix& c)
+    {
+        std::vector<std::string> a;
+        for (int k = 0; k < c.contexte.accords; ++k)
+            a.push_back (accordDuChoix (c, k));
+        return a;
+    };
+    // Un etat 0.0.9 (version 4) : celui d'aujourd'hui, sans rang ni choix.
+    const auto versionQuatre = [] (PluginProcessor& p)
+    {
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->setAttribute ("version_etat", 4);
+        if (auto* c = xml->getChildByName ("CHOIX"))
+            xml->removeChildElement (c, true);
+        for (auto* enfant = xml->getFirstChildElement(); enfant != nullptr;)
+        {
+            auto* suivant = enfant->getNextElement();
+            if (enfant->getStringAttribute ("id") == "rang")
+                xml->removeChildElement (enfant, true);
+            enfant = suivant;
+        }
+        if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+            for (auto* e : tous->getChildIterator())
+            {
+                e->removeAttribute ("rang");
+                e->removeAttribute ("choix");
+                for (int i = 0; i < accordsMax; ++i)
+                    e->removeAttribute ("x" + juce::String (i));
+            }
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        return vieux;
+    };
+
+    // 1. Un etat d'avant (0.0.9) redonne la meme progression : celle de surprise et graine, dans l'etat et dans chaque
+    // emplacement. Puis elle est enregistree par ses accords : relue en 0.0.10, toujours la meme.
+    {
+        PluginProcessor a;
+        synchroniser (a);
+        regler (a, "sons", 1.0f);
+        regler (a, "accords", 8.0f);
+        regler (a, "surprise", 0.83f);
+        regler (a, "graine", 4242.0f);
+        juce::String e;
+        a.saisirCase (3, "V7", e);
+        synchroniser (a);
+        regler (a, "emplacement", 2.0f);
+        synchroniser (a);
+        regler (a, "accords", 5.0f);
+        regler (a, "surprise", 0.3f);
+        regler (a, "graine", 77.0f);
+        a.saisirCase (3, "", e); // tout le cycle libre : la recette "auto" d'avant
+        synchroniser (a);
+        regler (a, "emplacement", 1.0f);
+        synchroniser (a);
+        const auto vieux = versionQuatre (a);
+
+        // Ce que jouait 0.0.9 : la recette d'avant (sans choix), composee par le meme moteur.
+        Reglages r1;
+        a.reglagesDuChef (r1);
+        r1.choix = {};
+        r1.rang = rangDefaut;
+        Table attendue1;
+        composerTable (base, r1, attendue1, err);
+
+        PluginProcessor q;
+        q.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        synchroniser (q);
+        const auto c1 = q.choixCourant();
+        verifier (memeTable (q.chef().derniere(), attendue1) && c1.rempli && ! c1.heritage && accordsDuChoix (c1) == accordsDe (attendue1),
+                  "rang : un etat 0.0.9 redonne la meme progression (surprise 0,83, graine 4242, V7 fixe), enregistree par ses accords",
+                  decrire (q.chef().derniere()) + "/ " + decrire (attendue1));
+
+        regler (q, "emplacement", 2.0f);
+        synchroniser (q);
+        Reglages r2;
+        q.reglagesDuChef (r2);
+        r2.choix = {};
+        Table attendue2;
+        composerTable (base, r2, attendue2, err);
+        verifier (memeTable (q.chef().derniere(), attendue2) && r2.surprise == 30 && r2.graine == 77 && r2.accords == 5,
+                  "rang : un emplacement 0.0.9 redonne aussi sa progression (surprise 0,3, graine 77, cycle libre)",
+                  decrire (q.chef().derniere()) + "/ " + decrire (attendue2));
+
+        // Sauve en 0.0.10 puis relu : les accords font foi (ni surprise ni graine ne sont recalcules).
+        regler (q, "emplacement", 1.0f);
+        synchroniser (q);
+        juce::MemoryBlock neuf;
+        q.getStateInformation (neuf);
+        PluginProcessor n;
+        n.setStateInformation (neuf.getData(), static_cast<int> (neuf.getSize()));
+        synchroniser (n);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (neuf.getData(), static_cast<int> (neuf.getSize()));
+        const bool ecrit = xml != nullptr && xml->getChildByName ("CHOIX") != nullptr
+                           && xml->getChildByName ("CHOIX")->getIntAttribute ("choix") == 1;
+        verifier (ecrit && memeTable (n.chef().derniere(), attendue1) && n.choixCourant() == q.choixCourant(),
+                  "rang : etat 0.0.10 relu, meme progression (enfant CHOIX, accords)");
+
+        // Surprise est muet : la tourner ne change rien.
+        regler (n, "surprise", 0.05f);
+        synchroniser (n);
+        verifier (memeTable (n.chef().derniere(), attendue1), "rang : surprise muet, la progression choisie reste");
+
+        // Une recette d'avant (sans choix) : la meme composition qu'avant, par la ligne de commande comme par le plugin.
+        const auto texte = recetteDe (base, r1, err);
+        verifier (texte.find ("\"surprise\": 0.83") != std::string::npos && texte.find ("\"graine\": 4242") != std::string::npos,
+                  "rang : recette d'avant intacte (surprise et graine ecrites, cases libres)", juce::String (err));
+    }
+
+    // 2. Le rang sans graine vise la progression dont le segment contient la position ; Nouvelle (graine) reste dans
+    // la fenetre de plus ou moins 5 %.
+    {
+        PluginProcessor p;
+        synchroniser (p);
+        regler (p, "sons", 1.0f);
+        regler (p, "accords", 8.0f);
+        Reglages r;
+        p.reglagesDuChef (r);
+        const auto cat = catalogueDe (base, r, err);
+        std::vector<double> debuts;
+        double cumul = 0.0;
+        for (const auto& x : cat.progressions)
+        {
+            debuts.push_back (cumul);
+            cumul += x.part;
+        }
+        const auto trouver = [&] (const std::vector<std::string>& a)
+        {
+            for (size_t i = 0; i < cat.progressions.size(); ++i)
+                if (cat.progressions[i].cases == a)
+                    return static_cast<int> (i);
+            return -1;
+        };
+        bool exacts = cat && cat.progressions.size() == 500;
+        for (const float x : { 0.0f, 0.1f, 0.25f, 0.4f })
+        {
+            regler (p, "rang", x);
+            regler (p, "graine", 0.0f);
+            synchroniser (p);
+            const int i = trouver (accordsDuChoix (p.choixCourant()));
+            exacts = exacts && i >= 0 && debuts[static_cast<size_t> (i)] <= x + 1.0e-9
+                     && debuts[static_cast<size_t> (i)] + cat.progressions[static_cast<size_t> (i)].part > x - 1.0e-9
+                     && accordsDe (p.chef().derniere()) == cat.progressions[static_cast<size_t> (i)].cases;
+        }
+        verifier (exacts, "rang : graine 0, la progression du curseur (segment qui contient la position), jouee telle quelle");
+
+        int hors = 0, queue = 0, essais = 0;
+        std::set<std::vector<std::string>> vues;
+        for (const float x : { 0.2f, 0.98f })
+        {
+            regler (p, "rang", x);
+            for (int g = 1; g <= 12; ++g)
+            {
+                regler (p, "graine", static_cast<float> (g * 37));
+                synchroniser (p);
+                const auto a = accordsDuChoix (p.choixCourant());
+                vues.insert (a);
+                const double bas = std::max (0.0, x - compost::fenetreRang), haut = std::min (1.0, x + compost::fenetreRang);
+                const int i = trouver (a);
+                ++essais;
+                if (i >= 0)
+                    hors += debuts[static_cast<size_t> (i)] <= haut && debuts[static_cast<size_t> (i)] + cat.progressions[static_cast<size_t> (i)].part >= bas ? 0 : 1;
+                else
+                {
+                    ++queue;
+                    hors += haut > cat.masse ? 0 : 1;
+                }
+                hors += accordsDe (p.chef().derniere()) == a ? 0 : 1;
+            }
+        }
+        verifier (hors == 0 && queue > 0 && vues.size() > 4,
+                  "rang : Nouvelle reste dans la fenetre du rang (plus ou moins 5 %), la queue pres du bout Rare",
+                  juce::String (hors) + " hors, " + juce::String (queue) + " dans la queue, " + juce::String ((int) vues.size())
+                      + " differentes sur " + juce::String (essais));
+
+        // Meme rang, meme graine : meme progression (rendu deterministe).
+        regler (p, "rang", 0.3f);
+        regler (p, "graine", 4321.0f);
+        synchroniser (p);
+        const auto une = p.choixCourant();
+        PluginProcessor autre;
+        synchroniser (autre);
+        regler (autre, "sons", 1.0f);
+        regler (autre, "accords", 8.0f);
+        regler (autre, "rang", 0.3f);
+        regler (autre, "graine", 4321.0f);
+        synchroniser (autre);
+        verifier (accordsDuChoix (une) == accordsDuChoix (autre.choixCourant()) && memeTable (p.chef().derniere(), autre.chef().derniere()),
+                  "rang : meme rang, meme graine, meme progression");
+
+        // Fixer une case a l'accord qu'elle joue deja : rien d'autre ne bouge.
+        const auto avant = accordsDuChoix (p.choixCourant());
+        juce::String e;
+        p.saisirCase (5, avant[5], e);
+        synchroniser (p);
+        verifier (accordsDuChoix (p.choixCourant()) == avant && accordsDe (p.chef().derniere()) == avant && p.casesSaisies()[5][0] != 0,
+                  "rang : fixer une case a l'accord qu'elle joue garde la progression");
+        p.saisirCase (5, "", e);
+
+        // Sans liste (styles sans table, quatre sons, 8 accords : trop de combinaisons pour le catalogue), le chef
+        // compose quand meme : le generateur au style mesure, avec la graine.
+        regler (p, "style", 2.0f); // Jazz/Funk/Hip-hop
+        regler (p, "gamme", 0.0f);
+        synchroniser (p);
+        const auto vue = p.chef().liste();
+        const auto t = p.chef().derniere();
+        verifier (p.chef().erreur().empty() && t.cases == 8 && t.gamme == 0 && p.choixCourant().rempli && vue != nullptr && ! vue->erreur.empty(),
+                  "rang : jazz, ionien, quatre sons, 8 accords : pas de liste, la progression se compose quand meme",
+                  decrire (t) + juce::String::fromUTF8 (vue != nullptr ? vue->erreur.c_str() : ""));
+    }
+
+    // 3. La liste dans l'interface : 500 lignes, choisir une ligne fixe ses accords et pose le curseur sur elle ; le
+    // choix est range dans l'emplacement et dans l'etat.
+    {
+        PluginProcessor p;
+        synchroniser (p);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        auto& liste = editeur->listeProgressions();
+        const auto fin = juce::Time::getMillisecondCounter() + 20000;
+        while (! liste.relever() && juce::Time::getMillisecondCounter() < fin)
+            juce::Thread::sleep (10);
+        Reglages r;
+        p.reglagesDuChef (r);
+        const auto cat = catalogueDe (base, r, err);
+        const auto vue = p.chef().liste();
+        bool memes = vue != nullptr && vue->lignes.size() == cat.progressions.size() && cat.complet()
+                     && liste.nbLignes() == static_cast<int> (cat.progressions.size());
+        for (size_t i = 0; memes && i < cat.progressions.size(); ++i)
+            memes = vue->lignes[i].cases == cat.progressions[i].cases && vue->lignes[i].part == cat.progressions[i].part;
+        verifier (memes && liste.ligneJouee() >= 0, "liste : le catalogue du moteur (4 cases en triades : toutes), la jouee reperee",
+                  liste.texteLigne (0) + " | " + liste.texteLigne (1) + " | " + liste.texteLigne (liste.ligneJouee()));
+
+        const bool choisie = liste.choisir (11);
+        synchroniser (p);
+        liste.relever();
+        const auto& l = vue->lignes[11];
+        const float rang = p.apvts.getRawParameterValue ("rang")->load();
+        verifier (choisie && accordsDuChoix (p.choixCourant()) == l.cases && accordsDe (p.chef().derniere()) == l.cases
+                      && liste.ligneJouee() == 11 && rang >= l.debut - 1.0e-3 && rang <= l.debut + l.part + 1.0e-3,
+                  "liste : choisir la ligne 12 la joue, le curseur se pose sur elle", liste.texteLigne (11));
+
+        // Emplacement 2 : une autre ligne ; retour a l'emplacement 1 : la ligne 12.
+        regler (p, "emplacement", 2.0f);
+        synchroniser (p);
+        liste.choisir (3);
+        synchroniser (p);
+        regler (p, "emplacement", 1.0f);
+        synchroniser (p);
+        const bool un = accordsDe (p.chef().derniere()) == l.cases;
+        regler (p, "emplacement", 2.0f);
+        synchroniser (p);
+        verifier (un && accordsDe (p.chef().derniere()) == vue->lignes[3].cases, "liste : chaque emplacement garde sa progression choisie");
+
+        // Etat sauve puis relu ailleurs : la meme progression.
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        synchroniser (q);
+        verifier (accordsDe (q.chef().derniere()) == vue->lignes[3].cases && memeTable (q.chef().derniere(), p.chef().derniere()),
+                  "liste : la progression choisie revient avec l'etat");
+
+        // Une case fixee au selecteur : la liste la respecte, et une ligne qui la contredit est refusee.
+        juce::String e;
+        p.saisirCase (1, "VI", e);
+        synchroniser (p);
+        const auto fin2 = juce::Time::getMillisecondCounter() + 20000;
+        while (juce::Time::getMillisecondCounter() < fin2)
+        {
+            liste.relever();
+            const auto v = p.chef().liste();
+            if (v != nullptr && ! v->lignes.empty() && v->lignes[0].cases.size() > 1 && v->lignes[0].cases[1] == "VI")
+                break;
+            juce::Thread::sleep (10);
+        }
+        const auto v2 = p.chef().liste();
+        bool respecte = v2 != nullptr && ! v2->lignes.empty();
+        for (const auto& x : v2->lignes)
+            respecte = respecte && x.cases[1] == "VI";
+        verifier (respecte && accordsDe (p.chef().derniere())[1] == "VI" && ! p.choisirDansListe ({ "i", "iv", "i", "v" }),
+                  "liste : une case fixee est dans chaque ligne, une progression qui la contredit est refusee");
+
+        // Capture pour la revue (COMPOST_CAPTURE = dossier).
+        if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty())
+        {
+            p.saisirCase (1, "", e);
+            regler (p, "emplacement", 1.0f);
+            synchroniser (p);
+            liste.relever();
+            liste.preselectionner (14);
+            p.vuCase = 2;
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f = juce::File (dossier).getChildFile ("compost-rang.png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
+            p.vuCase = -1;
+
+            // Taille minimale, cas lourd : fx-mineur-plus en quatre sons, 8 accords (liste tronquee a 500, queue).
+            regler (p, "gamme", static_cast<float> (nbModes - 1));
+            regler (p, "sons", 1.0f);
+            regler (p, "accords", 8.0f);
+            regler (p, "rang", 0.3f);
+            synchroniser (p);
+            const auto fin3 = juce::Time::getMillisecondCounter() + 20000;
+            while (juce::Time::getMillisecondCounter() < fin3)
+            {
+                liste.relever();
+                const auto v = p.chef().liste();
+                if (v != nullptr && v->contexte.accords == 8 && v->contexte.sons == 4 && liste.nbLignes() == 500)
+                    break;
+                juce::Thread::sleep (10);
+            }
+            liste.relever();
+            verifier (liste.ligneJouee() >= 0, "liste : fx-mineur-plus, 8 cases en quatre sons, la jouee reperee",
+                      juce::String (liste.ligneJouee()) + " " + liste.texteLigne (juce::jmax (0, liste.ligneJouee())));
+            ed->setSize (PluginEditor::largeurMin, PluginEditor::hauteurMin);
+            const auto petite = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f2 = juce::File (dossier).getChildFile ("compost-rang-min.png");
+            f2.deleteFile();
+            juce::FileOutputStream out2 (f2);
+            juce::PNGImageFormat().writeImageToStream (petite, out2);
+        }
+        p.editorBeingDeleted (ed.get());
+    }
+
+    // 4. Ecouter une ligne : ses accords l'un apres l'autre, 0,6 s chacun, a l'arret, sans allocation ni note pendue.
+    {
+        Banc b;
+        b.tete.lecture = false; // a l'arret : seule l'ecoute sonne
+        b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
+        const std::vector<std::string> suite { "i", "VI", "III", "VII" };
+        const bool lue = b.plugin->ecouterProgression (suite);
+        sonde::compte = 0;
+        b.secondes (3.0);
+        const long allocations = sonde::compte.load();
+        std::vector<juce::int64> attaques;
+        for (const auto& ev : b.evenements)
+            if (ev.on && (attaques.empty() || ev.echantillon != attaques.back()))
+                attaques.push_back (ev.echantillon);
+        bool cadence = attaques.size() == 4;
+        for (size_t k = 0; cadence && k < attaques.size(); ++k)
+            cadence = std::llabs (attaques[k] - static_cast<juce::int64> (std::llround (k * PluginProcessor::dureeEcouteAccord * 48000.0))) <= 1;
+        verifier (lue && cadence && b.tenues() == 0 && incoherences (b) == 0
+                      && allocations == 0 && ! b.plugin->ecouterProgression ({ "i", "pas un accord" }),
+                  "liste : ecouter une ligne, quatre accords a 0,6 s, rien ne pend, aucune allocation",
+                  [&] { juce::String t; for (auto a : attaques) t << a << " "; return t; }() + juce::String (allocations) + " allocations");
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -2497,6 +2880,7 @@ int main()
     retours005();
     retours006();
     strumming();
+    rangG();
 
     {
         Banc b;

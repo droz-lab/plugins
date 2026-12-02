@@ -77,8 +77,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu : modes d'eglise du plus clair au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, sous des intitules (valeurs du reglage inchangees) |
 | style | Style | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Change les enchainements probables (seul Rock/Pop/Folk a des tables mesurees) |
-| surprise | Surprise | 0 a 1 | 0,5 | 0 : la plus probable ; 0,5 : le style tel qu'il est mesure ; 1 : tout a egalite |
-| graine | Graine | 0 a 9999 | 0 | Une autre progression du meme style par valeur ; automatisable et mappable dans Live |
+| rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10) |
+| graine | Graine | 0 a 9999 | 0 | 0 : la progression visee par le rang. Autre valeur : une voisine tiree pres du rang (a plus ou moins 5 % de masse), toujours la meme pour une valeur ; automatisable et mappable dans Live. "Nouvelle" en tire une autre (1 a 9999) |
 | emplacement | Emplacement | 1 a 8 | 1 | Rappelle un preset : les reglages du chef et les cases saisies ranges dans cet emplacement ; automatisable et mappable dans Live |
 
 ## Autres reglages (cadre secondaire)
@@ -90,6 +90,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | duree_accord | Duree | 2 mesures, 1 mesure, 1/2 mesure | 1 mesure | Duree d'un accord (rythme harmonique). 1/2 mesure et cycle impair : le cycle est joue deux fois |
 | motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7 |
+| surprise | (muet) | 0 a 1 | 0,5 | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.10, sauf pour redonner la progression d'un etat d'avant (relue une fois a l'ancienne, puis enregistree par ses accords) |
 | texture | Texture | Voix independantes, Voix en fusion | Voix independantes | Independantes : les voix evitent quintes et octaves paralleles, conduite classique. Fusion : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords |
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 et accords sur le canal 2, pour un hote qui garde les canaux |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
@@ -106,11 +107,21 @@ Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 960 x 720 p
 au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.0.3 par exemple, est agrandie au minimum).
 
 - En-tete Droz. Bande du haut : a gauche l'instance (Mode, Role, l'un sous l'autre), un filet, puis les reglages du
-  chef sur deux rangees : Tonique, Gamme, Style, Surprise ; Graine (curseur et valeur a taper) avec le bouton
-  "Nouvelle" (tire une autre graine, jamais la meme), et les 8 boutons d'Emplacement (l'emplacement courant est
-  allume).
+  chef sur deux rangees : Tonique, Gamme, Style, Commune -> Rare (curseur, valeur en %) ; Graine (curseur et valeur
+  a taper) avec le bouton "Nouvelle" (tire une autre graine de 1 a 9999, jamais la meme : une voisine pres du rang),
+  et les 8 boutons d'Emplacement (l'emplacement courant est allume). Glisser le curseur Commune -> Rare remet la graine
+  a 0 (il vise alors une progression precise).
+- A droite du cycle, sur sa hauteur, le cadre "Progressions" (0.0.10) : la liste des 500 progressions les plus
+  communes du style pour les reglages du chef (toutes s'il y en a moins), une ligne chacune : rang, chiffrage (ecriture
+  choisie), part du style (probabilite du modele, pas un nombre de morceaux), etiquette (aujourd'hui : "rotation du n",
+  une boucle deja listee jouee a partir d'une autre case ; styles et familles aux etapes suivantes). Au-dessus : la
+  part du style montree et le nombre de progressions permises. La ligne jouee est en orange ; jouee hors de la liste :
+  "Jouee : hors de la liste (plus rare)". Clic sur une ligne : on entend la progression (ses accords l'un apres
+  l'autre, 0,6 s chacun, comme l'ecoute du selecteur) et elle est preselectionnee ; double-clic, Entree ou "Choisir" :
+  elle est jouee, ses accords sont enregistres et le curseur Commune -> Rare se pose sur elle. Rien ne recouvre : le
+  cadre secondaire et le selecteur gardent toute la largeur sous le cycle. Sur un pupitre, la liste est grisee.
 - Au centre, le cycle : une case par accord (les 16 cases si le cycle est joue deux fois), son chiffrage, "fixee"
-  (carre orange : reglee ici) ou "libre" (tiree par la graine), le numero de la case dans le cycle ; la case jouee est
+  (carre orange : reglee ici) ou "libre" (donnee par la progression choisie), le numero de la case dans le cycle ; la case jouee est
   cerclee d'orange, les notes du role joue y passent en orange. Les quatre voix sur un grand systeme continu sous les cases : cle de sol et
   cle de fa, armature de la tonalite (la meme que l'export MusicXML, armature modale pour les modes d'eglise), une
   ronde par voix (basse et tenor sur la portee du bas, alto et soprano sur celle du haut), lignes supplementaires,
@@ -160,13 +171,20 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
 ## Emplacements et saisie accord par accord
 
 - Emplacements : le parametre `emplacement` choisit une case parmi 8. Chacune range les reglages du chef (tonique,
-  gamme, style, surprise, graine, accords, sons, duree, motif, texture) et les cases saisies du cycle. Changer
+  gamme, style, surprise, graine, accords, sons, duree, motif, texture, rang), les cases saisies du cycle et la
+  progression choisie (ses accords). Changer
   d'emplacement remet ces reglages (vus par l'hote comme des gestes) ; tourner un reglage le range dans
   l'emplacement courant ; un emplacement jamais visite prend une copie des reglages du moment. Lu 20 fois par seconde
   sur le fil de message, jamais sur le fil audio ; la nouvelle table entre a la mesure suivante.
-- Cases du cycle : chacune est imposee (un chiffrage classique lu dans la gamme, "V7") ou libre (tiree par la
-  graine). Sans case imposee, la recette est exactement celle d'avant ("auto"). Une case au-dela de la longueur du
-  cycle est gardee et revient si le cycle s'allonge.
+- Cases du cycle : chacune est imposee (un chiffrage classique lu dans la gamme, "V7") ou libre (donnee par la
+  progression choisie). Une case au-dela de la longueur du cycle est gardee et revient si le cycle s'allonge.
+- Progression choisie (0.0.10 ; DECISIONS.md, reponse 8) : son identite est la suite de ses accords. Elle est
+  enregistree dans l'etat (enfant CHOIX) et dans chaque emplacement, et la recette les ecrit tous comme cases. Elle vaut
+  pour ses reglages (gamme, style, sons, longueur, cases fixees, rang, graine) : l'un d'eux bouge, et le chef en
+  choisit une autre au rang (dans la liste des cases fixees), qu'il enregistre. Fixer une case a l'accord qu'elle joue
+  deja ne change rien d'autre. Un etat d'avant 0.0.10 redonne sa progression : le chef la recalcule une fois avec
+  surprise et graine, puis l'enregistre par ses accords. Sans liste (catalogue refuse : trop de combinaisons, styles
+  sans table en quatre sons sur 7 ou 8 cases), le generateur au style mesure, avec la graine.
 - Suggestions (moteur, `compost::suggestions`) : pour une case, les accords de la gamme et les emprunts qu'on peut y
   poser, classes par probabilite dans le style, avec leur contenu d'information ; memes modele et contraintes que le
   generateur ; le selecteur d'accords les affiche en tete.
@@ -207,7 +225,8 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
 
 Latence nulle, charge audio negligeable (une copie de table d'environ 1 ko au plus par bloc). Aucune allocation ni
 verrou bloquant dans `processBlock`. Meme reglages, meme graine, meme base : meme table, quels que soient l'hote, la
-langue ou la taille de bloc.
+langue ou la taille de bloc. La liste des progressions se calcule dans le fil du chef (jusqu'a 0,5 s), jamais sur le
+fil audio ni sur celui de l'interface.
 
 ## Comment on verifie
 
@@ -234,7 +253,14 @@ taille de fenetre gardee et agrandie depuis celle du 0.0.3. Moteur (`compost_mot
 l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout ;
 orthographe du dessin = notes et armature du MusicXML de reference, pour les cinq recettes du depot ; catalogue
 egal au tri de l'enumeration complete (4 cases en triades, en boucle et jouee une fois), meme demande meme liste,
-tirage dans la queue hors de la liste, temps de 8 cases en quatre sons a K = 500 sous 2 secondes.
+tirage dans la queue hors de la liste, temps de 8 cases en quatre sons a K = 500 sous 2 secondes ; rang (0.0.10) :
+sans tirage le segment qui contient la position, avec tirage toujours dans la fenetre (300 tirages, queue comprise).
+Plugin, 0.0.10 : un etat 0.0.9 (et un emplacement 0.0.9, cycle libre) redonne la meme progression ; relu en 0.0.10,
+la meme ; surprise muet ; graine 0 = la progression du curseur ; Nouvelle dans la fenetre du rang (24 tirages, queue
+pres du bout Rare) ; meme rang et meme graine, meme progression ; fixer une case a l'accord joue ne change rien ;
+jazz en quatre sons sur 8 cases compose sans liste ; liste = catalogue du moteur, ligne jouee reperee, ligne choisie
+jouee et curseur pose sur elle, une progression par emplacement, rendue par l'etat, case fixee respectee ; ecoute
+d'une ligne : quatre accords a 0,6 s, rien ne pend, aucune allocation.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
@@ -252,6 +278,10 @@ Set, repli par memoire partagee entre processus.
 - SUPPOSE (0.0.3) : Chiffrage et Notes communes sont propres a chaque instance (pas ranges dans les emplacements, pas
   diffuses par le chef) : chaque piste choisit selon son instrument.
 - SUPPOSE : les suggestions se classent au style tel qu'il est mesure (Surprise 0,5), quel que soit le reglage.
+- Tranche par Fx le 2026-12-02 (`DECISIONS.md`, reponses 1, 2 et 8) : liste des 500 plus communes, curseur en masse
+  cumulee, progression enregistree par ses accords, graine pour Nouvelle. SUPPOSE (0.0.10) : fenetre de Nouvelle a
+  plus ou moins 5 % de masse ; graine 0 = sans tirage ; glisser le curseur remet la graine a 0 ; ecoute d'une ligne a
+  0,6 s par accord ; un choix ne vaut que pour ses reglages (voir `paliers/PALIER-2.md`, etape G).
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
 - SUPPOSE (etape 5) : emprunts sans probabilite (le moteur ne classe que les accords de la recette).
