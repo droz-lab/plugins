@@ -20,6 +20,8 @@ namespace
 // 6 (0.0.11, styles) : "style" devient muet, remplace par les poids "poids_..." (aussi dans les emplacements) et le
 //   filtre de la liste ("filtre_style"). Un etat 5 : la famille choisie devient une ponderation
 //   (compost_plugin::poidsDuStyleAncien) ; la progression choisie est gardee (ses accords), le morceau sonne pareil.
+//   0.0.12 (familles de fonctions) ajoute "filtre_famille" (identifiant de regle, facultatif : absent = toutes), sans
+//   changer de version : un etat 6 d'avant se relit tel quel.
 constexpr int stateVersion = 6;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
@@ -1331,7 +1333,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
-    state.setProperty ("filtre_famille", filtreFamille.load(), nullptr);
+    // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
+    if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
+        state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
+    else
+        state.removeProperty ("filtre_famille", nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -1406,7 +1412,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
-    filtreFamille = juce::jlimit (-1, compost::nbFamilles - 1, static_cast<int> (state.getProperty ("filtre_famille", -1)));
+    filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
     editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
     editorHeight = juce::jlimit (640, 1200, static_cast<int> (state.getProperty ("hauteur", 720)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur

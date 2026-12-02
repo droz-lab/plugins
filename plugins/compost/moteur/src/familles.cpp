@@ -20,7 +20,7 @@ const std::array<FamilleFonctions, nbFamilles>& familles()
         { "famille-eolienne", "Cadence éolienne", "éolienne" },
         { "famille-navette", "Navette", "navette" },
         { "famille-marche", "Marche harmonique", "marche" },
-        { "famille-cadence-parfaite", "Cadence parfaite", "parfaite" },
+        { "famille-cadence-parfaite", "Cadence parfaite (authentique)", "parfaite" },
         { "famille-cadence-plagale", "Cadence plagale", "plagale" },
         { "famille-cadence-rompue", "Cadence rompue", "rompue" },
         { "famille-demi-cadence", "Demi-cadence", "demi-cadence" },
@@ -51,7 +51,9 @@ struct AccordLu
     bool majeur = false; // tierce majeure, pas de tierce mineure
     bool mineur = false; // tierce mineure et quinte juste
     bool diminue = false; // tierce mineure et quinte diminuee
-    bool applique = false; // ecrit "V/x"
+    bool applique = false;          // ecrit "x/y" (un accord applique a un autre degre)
+    bool dominanteAppliquee = false; // ecrit "V/x", "V7/x" ou "vii°/x" : une dominante de sa cible
+    std::vector<int> sons;           // classes de hauteur triees : deux renversements d'un accord sont le meme accord
     bool horsMode = false; // un son hors du mode
     bool dansParallele = false; // tous ses sons dans le mode parallele (majeur <-> mineur naturel)
 };
@@ -65,13 +67,14 @@ int modulo (int a, int b)
 class Lecture
 {
 public:
-    Lecture (const Systeme& sys, std::vector<AccordLu> accords, bool enBoucle) : s (sys), c (std::move (accords)), boucle (enBoucle) {}
+    Lecture (const Systeme& sys, std::vector<AccordLu> accords, bool enBoucle, AccordLu derniereCase)
+        : s (sys), c (std::move (accords)), boucle (enBoucle), fin (std::move (derniereCase)) {}
 
     int deg (int numero, int alteration = 0) const { return s.classeRelative (Degre { numero - 1, alteration }); }
     int ecart (const AccordLu& de, const AccordLu& vers) const { return modulo (vers.racine - de.racine, s.periode); }
     int pasNoms (const AccordLu& de, const AccordLu& vers) const { return modulo (vers.nom - de.nom, s.nominaux()); }
 
-    bool tonique (const AccordLu& x) const { return x.racine == 0 && (x.majeur || x.mineur); }
+    bool tonique (const AccordLu& x) const { return x.racine == 0 && (x.majeur || x.mineur) && ! x.applique; }
     bool dominante (const AccordLu& x) const { return x.racine == deg (5) && x.majeur; } // V, avec ou sans septieme
     bool sensible (const AccordLu& x) const { return x.racine == deg (7) && x.diminue; }  // vii° (et ses septiemes)
     bool fonctionDominante (const AccordLu& x) const { return dominante (x) || sensible (x); }
@@ -128,11 +131,7 @@ public:
     {
         std::set<std::vector<int>> distincts;
         for (const auto& x : c)
-        {
-            auto k = classesAccord (s, x.accord);
-            std::sort (k.begin(), k.end()); // un renversement reste le meme accord
-            distincts.insert (k);
-        }
+            distincts.insert (x.sons); // un renversement reste le meme accord
         if (distincts.size() < 2)
             return 0;
         const int m = taille();
@@ -210,7 +209,8 @@ public:
                                                            return dominante (a) && (b.racine == deg (6) || b.racine == deg (6, -1)) && majeurOuMineur (b);
                                                        }));
         // Finit sur V (Wikipedia, Cadence : "any cadence ending on V").
-        poser ("famille-demi-cadence", dominante (at (m - 1)));
+        // La derniere case de la suite, avant la fusion d'une boucle qui finit sur son premier accord.
+        poser ("famille-demi-cadence", dominante (fin));
         // Trois fondamentales au moins enchainees par quinte descendante (quarte ascendante) (Wikipedia, Circle progression).
         poser ("famille-quintes", fenetre (3, [&] (int i)
                                            {
@@ -221,10 +221,11 @@ public:
         // Music Theory, tonicization).
         const int demiTon = deg (2, -1);
         poser ("famille-dominante-secondaire",
-               std::any_of (c.begin(), c.end(), [] (const AccordLu& x) { return x.applique; })
+               std::any_of (c.begin(), c.end(), [] (const AccordLu& x) { return x.dominanteAppliquee; })
                    || enchainement ([&] (const AccordLu& a, const AccordLu& b)
                                     {
-                                        if (! a.horsMode || b.horsMode || b.racine == 0 || ! majeurOuMineur (b))
+                                        // L'arrivee : un accord du mode, ou le V majeur (V/V en mineur naturel, en mixolydien).
+                                        if (! a.horsMode || (b.horsMode && ! dominante (b)) || b.racine == 0 || ! majeurOuMineur (b))
                                             return false;
                                         return (a.majeur && ecart (a, b) == deg (4)) || (a.diminue && ecart (a, b) == demiTon);
                                     }));
@@ -242,6 +243,7 @@ private:
     const Systeme& s;
     std::vector<AccordLu> c;
     bool boucle;
+    AccordLu fin; // la derniere case lue (la demi-cadence regarde sur quoi la suite finit)
 };
 } // namespace
 
@@ -264,6 +266,7 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
     const int tierceM = intervalle (2, 0), tiercem = intervalle (2, -1), quinte = intervalle (4, 0), quinteDim = intervalle (4, -1);
 
     std::vector<AccordLu> lus;
+    AccordLu fin;
     for (const auto& a : accords)
     {
         if (! accordValide (s, a))
@@ -290,15 +293,27 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
         x.mineur = iv.count (tiercem) > 0 && iv.count (quinte) > 0 && iv.count (tierceM) == 0;
         x.diminue = iv.count (tiercem) > 0 && iv.count (quinteDim) > 0 && iv.count (quinte) == 0;
         x.applique = a.sur.has_value();
-        if (lus.empty() || ! (lus.back().accord == a))
+        if (x.applique)
+        {
+            // La fondamentale ecrite est relative a la cible : V (tierce majeure) ou vii° de sa cible.
+            const int relative = s.classeRelative (a.fondamentale);
+            x.dominanteAppliquee = (relative == s.classeRelative (Degre { 4, 0 }) && x.majeur)
+                                   || (relative == s.classeRelative (Degre { 6, 0 }) && x.diminue);
+        }
+        for (const auto& d : sons)
+            x.sons.push_back (s.classeRelative (d));
+        std::sort (x.sons.begin(), x.sons.end());
+        // Une case tenue (meme accord, ou le meme renverse) ne fait pas un nouvel accord.
+        if (lus.empty() || lus.back().sons != x.sons)
             lus.push_back (x);
+        fin = x;
     }
     if (boucle)
-        while (lus.size() > 1 && lus.back().accord == lus.front().accord)
+        while (lus.size() > 1 && lus.back().sons == lus.front().sons)
             lus.pop_back();
     if (lus.size() < 2)
         return 0;
-    return Lecture (s, std::move (lus), boucle).familles();
+    return Lecture (s, std::move (lus), boucle, fin).familles();
 }
 
 std::vector<int> filtrerFamille (const std::vector<std::uint32_t>& masques, int famille)

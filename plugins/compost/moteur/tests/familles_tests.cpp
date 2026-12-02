@@ -140,6 +140,7 @@ void exemples (const Base& base)
     oui (base, "famille-navette", { "ionien", { "I", "IV", "I" }, false });
     non (base, "famille-navette", { "ionien", { "I", "IV", "V" } });
     non (base, "famille-navette", { "ionien", { "I", "V" }, false });                        // un seul enchainement
+    non (base, "famille-navette", { "ionien", { "I", "I6", "IV" }, false });                 // un renversement n'alterne pas
 
     // Marche : un modele de deux accords, trois enonces transposes.
     oui (base, "famille-marche", { "ionien", { "I", "IV", "vii°", "iii", "vi", "ii", "V", "I" }, false }); // quintes
@@ -173,6 +174,8 @@ void exemples (const Base& base)
     oui (base, "famille-demi-cadence", { "eolien", { "i", "iv", "V" } });
     non (base, "famille-demi-cadence", { "ionien", { "I", "V", "I" }, false });
     non (base, "famille-demi-cadence", { "eolien", { "i", "iv", "v" }, false });
+    non (base, "famille-demi-cadence", { "ionien", { "I", "IV", "V", "I" } });              // la boucle finit sur I
+    oui (base, "famille-demi-cadence", { "ionien", { "V", "I", "IV", "V" }, false });
 
     // Cycle des quintes : trois fondamentales en quintes descendantes.
     oui (base, "famille-quintes", { "ionien", { "vi", "ii", "V", "I" }, false });
@@ -186,7 +189,11 @@ void exemples (const Base& base)
     oui (base, "famille-dominante-secondaire", { "ionien", { "I", "II", "V", "I" }, false }); // V/V
     oui (base, "famille-dominante-secondaire", { "ionien", { "I", "III", "vi" }, false });    // V/vi
     oui (base, "famille-dominante-secondaire", { "ionien", { "I", "#iv°", "V" }, false });    // vii°/V
+    oui (base, "famille-dominante-secondaire", { "eolien", { "i", "II", "V", "i" }, false });  // V/V vers le V du mineur
+    oui (base, "famille-dominante-secondaire", { "mixolydien", { "I", "II", "V", "I" }, false });
     non (base, "famille-dominante-secondaire", { "ionien", { "I", "IV", "V", "I" }, false });
+    non (base, "famille-dominante-secondaire", { "ionien", { "I", "IV/IV", "I" }, false });   // applique, pas une dominante
+    non (base, "famille-dominante-secondaire", { "ionien", { "I", "ii/V", "V", "I" }, false });
     non (base, "famille-dominante-secondaire", { "eolien", { "i", "iv", "V", "i" }, false }); // V du mineur vers la tonique
     non (base, "famille-dominante-secondaire", { "ionien", { "I", "bVII", "IV" }, false });  // bVII -> IV : emprunt, pas V/IV
 
@@ -219,6 +226,9 @@ void cadre (const Base& base)
               "familles : une case tenue ne change rien");
     verifier (masque (base, { "ionien", { "I", "V", "vi", "IV", "I" } }) == masque (base, { "ionien", { "I", "V", "vi", "IV" } }),
               "familles : en boucle, un dernier egal au premier se fond avec lui");
+    // V7/IV n'est pas une tonique (il est applique) : pas de cadence parfaite vers lui.
+    verifier (! porte (masque (base, { "ionien", { "V", "V7/IV", "IV" }, false }), "famille-cadence-parfaite"),
+              "familles : un accord applique n'est pas une tonique");
     // Renversement : meme fondamentale, meme famille.
     verifier (porte (masque (base, { "ionien", { "IV", "V6", "I" }, false }), "famille-cadence-parfaite"),
               "familles : V renverse reste V");

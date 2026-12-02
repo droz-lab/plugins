@@ -3,7 +3,7 @@
   "regles": [
     {
       "id": "famille-lecture",
-      "titre": "Lecture d'une progression pour les familles de fonctions : chaque accord est lu par sa fondamentale (classe de hauteur relative a la tonique et nom de degre, renversement compris) et sa qualite (majeur : tierce majeure sans tierce mineure ; mineur : tierce mineure et quinte juste ; diminue : tierce mineure et quinte diminuee ; la septieme ne change pas la famille). Deux accords voisins egaux n'en font qu'un ; en boucle, le dernier enchaine sur le premier (un dernier egal au premier se fond avec lui), et les motifs se cherchent aussi a cheval sur la fin ; jouee une fois, seulement dans l'ordre. Tonique : un accord majeur ou mineur sur le premier degre. V : un accord a tierce majeure sur le cinquieme degre (il porte la sensible) ; vii° : un accord diminue sur le septieme degre naturel. Moins de deux accords distincts : aucune famille. Une progression peut porter plusieurs familles",
+      "titre": "Lecture d'une progression pour les familles de fonctions : chaque accord est lu par sa fondamentale (classe de hauteur relative a la tonique et nom de degre, renversement compris) et sa qualite (majeur : tierce majeure sans tierce mineure ; mineur : tierce mineure et quinte juste ; diminue : tierce mineure et quinte diminuee ; la septieme ne change pas la famille). Deux accords voisins qui ont les memes sons (le meme accord, ou le meme renverse) n'en font qu'un ; en boucle, le dernier enchaine sur le premier (un dernier egal au premier se fond avec lui), et les motifs se cherchent aussi a cheval sur la fin ; jouee une fois, seulement dans l'ordre. Tonique : un accord majeur ou mineur sur le premier degre, qui n'est pas ecrit applique (V7/IV n'est pas une tonique). V : un accord a tierce majeure sur le cinquieme degre (il porte la sensible) ; vii° : un accord diminue sur le septieme degre naturel. La demi-cadence regarde la derniere case avant cette fusion. Moins de deux accords distincts : aucune famille. Une progression peut porter plusieurs familles",
       "niveau": "C",
       "source": {
         "ref": "cadrage du catalogue (paliers/CADRAGE-CATALOGUE.md, section 4 : regles deterministes sur le chiffrage, boucle comprise, plusieurs familles possibles) ; V porteur de la sensible : Wikipedia, Andalusian cadence (\"The leading tone is heard in the V chord, as the chord's major third\"), lu le 2026-12-02",
@@ -113,7 +113,7 @@
     },
     {
       "id": "famille-cadence-parfaite",
-      "titre": "Cadence parfaite (authentique) : un enchainement V (avec ou sans septieme) ou vii° vers la tonique, majeure ou mineure",
+      "titre": "Cadence parfaite, au sens large de la cadence authentique : un enchainement V (avec ou sans septieme, renversements compris) ou vii° vers la tonique, majeure ou mineure. La cadence parfaite au sens strict de la theorie francaise (V puis I, tous deux a l'etat fondamental) en est un cas ; V renverse ou vii° donnent ce que la theorie francaise appelle une cadence imparfaite",
       "niveau": "C",
       "source": {
         "ref": "Wikipedia, Cadence (\"An authentic cadence is a cadence from a dominant-functioning chord (commonly V) to the tonic chord (I)\" ; V7 ; viio a la place de V), lue le 2026-12-02 ; Wikipedia FR, Cadence harmonique (cadence parfaite : V puis I)",
@@ -168,7 +168,7 @@
     },
     {
       "id": "famille-dominante-secondaire",
-      "titre": "Dominante secondaire : un accord ecrit V/x (ou V7/x, vii°/x), ou un accord majeur hors du mode suivi d'un accord du mode, majeur ou mineur, pose une quinte plus bas et qui n'est pas la tonique (V/ii, V/V, V/vi...), ou un accord diminue hors du mode suivi d'un tel accord un demi-ton plus haut",
+      "titre": "Dominante secondaire : un accord ecrit V/x, V7/x ou vii°/x (un accord applique qui est la dominante ou la sensible de sa cible ; ii/V ou IV/IV ne comptent pas), ou un accord majeur hors du mode suivi d'un accord majeur ou mineur pose une quinte plus bas, qui n'est pas la tonique et qui est dans le mode ou est le V majeur (V/V en mineur naturel ou en mixolydien), ou un accord diminue hors du mode suivi d'un tel accord un demi-ton plus haut",
       "niveau": "C",
       "source": {
         "ref": "Wikipedia, Secondary chord (accord majeur qui se resout sur un autre degre que la tonique, V/V, V/ii, V/vi ; vii°7/V), lue le 2026-12-02 ; Open Music Theory, tonicization (V(7)/x et vii°7/x)",
