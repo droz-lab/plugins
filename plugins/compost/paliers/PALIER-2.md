@@ -206,7 +206,8 @@ style, profil personnel, mode suiveur (Sylphyo), mode jam, interface definitive.
   plan prevoit une table role vers canal modifiable (Fx : "ok") ; pas au 0.1, Live fusionne les canaux.
 - SUPPOSE (etape 3) : le cycle est compte depuis le debut du morceau avec la mesure courante de l'hote ; un changement
   de mesure en cours de morceau coupe tout et recale le cycle comme si toute la piste etait dans la nouvelle mesure.
-  JUCE ne donne pas le numero de mesure en VST3 ; a revoir si Fx joue des morceaux a mesures changeantes.
+  JUCE ne donne pas le numero de mesure en VST3, mais l'hote donne le debut de la derniere mesure (Live le renseigne) :
+  on pourra y caler le cycle si Fx joue des morceaux a mesures changeantes.
 - SUPPOSE (etape 3) : depart (ou boucle, saut) au milieu d'une case : l'accord de la case en cours attaque tout de
   suite, plutot que d'attendre la case suivante.
 - SUPPOSE (etape 3) : un chef contourne se tait mais continue de diffuser sa table ; les pupitres jouent toujours.

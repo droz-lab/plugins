@@ -49,7 +49,8 @@ juce::StringArray PluginProcessor::nomsDesNotes()
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout()),
-      baseValide (compost_plugin::baseEmbarquee().valide())
+      baseValide (compost_plugin::baseEmbarquee().valide()),
+      identifiant (compost_plugin::Diffusion::nouvelIdentifiant())
 {
     pMode = apvts.getRawParameterValue ("mode");
     pRole = apvts.getRawParameterValue ("role");
@@ -69,7 +70,8 @@ PluginProcessor::PluginProcessor()
         compost_plugin::baseEmbarquee(),
         [this] (compost_plugin::Reglages& r) { return reglagesDuChef (r); },
         &partage().diffusion,
-        [this] { return partage().meneur.load() == static_cast<const void*> (this); });
+        [this] { return partage().meneur.load() == identifiant; },
+        identifiant);
 }
 
 PluginProcessor::~PluginProcessor()
@@ -135,8 +137,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
 
     sortieMidi.ensureSize (16384);
     sortieMidi.clear();
-    for (auto& a : actives)
-        a.tenue = false;
+    // Les notes tenues ne sont pas oubliees : l'hote peut rappeler prepareToPlay en lecture (frequence, taille de
+    // bloc), leurs note-off partent au bloc suivant (lecture reprise ou arret).
     for (auto& v : voix)
         v = {};
     enLecture = false;
@@ -156,8 +158,8 @@ void PluginProcessor::declarerChef (bool chef) noexcept
     // Un chef sans meneur dans le processus le devient (premier declare) : c'est sa table que suivent les pupitres.
     if (chef)
     {
-        const void* aucun = nullptr;
-        partage().meneur.compare_exchange_strong (aucun, static_cast<const void*> (this));
+        std::uint64_t aucun = 0;
+        partage().meneur.compare_exchange_strong (aucun, identifiant);
     }
     if (chef == chefDeclare)
         return;
@@ -167,8 +169,8 @@ void PluginProcessor::declarerChef (bool chef) noexcept
     else
     {
         partage().chefs.fetch_sub (1);
-        const void* moi = this;
-        partage().meneur.compare_exchange_strong (moi, nullptr); // un autre chef pourra mener
+        std::uint64_t moi = identifiant;
+        partage().meneur.compare_exchange_strong (moi, 0); // un autre chef pourra mener
     }
 }
 
@@ -385,13 +387,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     sortieMidi.clear(); // le MIDI entrant est ignore : il n'est pas renvoye
 
     const int numSamples = buffer.getNumSamples();
+    if (numSamples == 0)
+    {
+        midi.clear(); // bloc vide (parametres seuls chez certains hotes) : ni la lecture ni la grille ne bougent
+        return;
+    }
     const bool chef = choix (pMode, 1) == 0;
     declarerChef (chef);
     auto& commun = partage();
 
     // D'ou vient la table : le chef joue la sienne ; un pupitre celle que diffuse le meneur ; sans chef, rien.
     bool reprise = false;
-    const auto voulue = chef ? Source::chef : (commun.meneur.load() != nullptr ? Source::diffusion : Source::aucune);
+    const auto meneur = commun.meneur.load();
+    const auto voulue = chef ? Source::chef : (meneur != 0 ? Source::diffusion : Source::aucune);
     if (voulue != source)
     {
         source = voulue;
@@ -402,7 +410,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (source == Source::chef)
         compositeur->lire (tableRecue);
     else if (source == Source::diffusion)
-        commun.diffusion.lire (tableRecue);
+        commun.diffusion.lire (tableRecue, meneur);
     vuNumeroTable = tableRecue.numero;
     vuChefPresent = source != Source::aucune;
 
@@ -441,10 +449,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         reprise = true;
     }
 
-    if (! lecture || numSamples == 0)
+    if (! lecture)
     {
-        if (enLecture)
-            toutCouper (0);
+        toutCouper (0); // rien si rien ne sonne ; sinon les note-off (arret, ou prepareToPlay rappele)
         enLecture = false;
     }
     else
@@ -515,8 +522,8 @@ compost_plugin::Table PluginProcessor::tableVue() const
 {
     if (choix (pMode, 1) == 0)
         return compositeur->derniere();
-    if (partage().meneur.load() != nullptr)
-        return partage().diffusion.derniere();
+    if (const auto meneur = partage().meneur.load(); meneur != 0)
+        return partage().diffusion.derniere (meneur);
     return {};
 }
 

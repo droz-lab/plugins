@@ -625,7 +625,7 @@ bool attendreDiffusion (std::uint32_t apres, int millisecondes = 5000)
     const auto fin = juce::Time::getMillisecondCounterHiRes() + millisecondes;
     while (juce::Time::getMillisecondCounterHiRes() < fin)
     {
-        const auto t = partage().diffusion.derniere();
+        const auto t = partage().diffusion.derniere (partage().meneur.load());
         if (t.cases > 0 && t.numero > apres)
             return true;
         juce::Thread::sleep (2);
@@ -824,9 +824,85 @@ void lecture()
         verifier (b.tenues() == 0 && incoherences (b) == 0, "graine changee en lecture : aucune note pendue ni doublee");
     }
 
+    // Rythme harmonique change en lecture (un puis deux accords par mesure) : la nouvelle table entre a une mesure,
+    // ses cases tombent ensuite sur les demi-mesures, rien ne pend.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.secondes (2.5);
+        b.regler ("rythme", 1.0f);
+        b.plugin->chef().attendre (20000);
+        const auto nouvelle = b.plugin->chef().derniere();
+        const auto changement = b.total;
+        b.secondes (8.0);
+        int premiere = 0;
+        while (frontiere (b, premiere * 4.0) < changement)
+            ++premiere;
+        bool suit = nouvelle.accordsParMesure == 2;
+        for (int k = 2 * premiere; k < 2 * premiere + 6; ++k)
+            suit = suit && sonnantes (b, frontiere (b, k * 2.0) + 1) == attendu (nouvelle, k % nouvelle.cases, false, true);
+        const int hors = horsCases (b, 2.0, frontiere (b, premiere * 4.0)); // avant l'arret, dont les note-off tombent ou il tombe
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (suit && hors == 0 && b.tenues() == 0 && incoherences (b) == 0,
+                  "rythme change en lecture : deux accords par mesure a partir de la mesure suivante, rien ne pend", decrire (nouvelle));
+    }
+
+    // Pre-roll (position negative) : rien avant le debut du morceau, l'accord de la case 0 a la position 0.
+    {
+        Banc b;
+        b.decalagePpq = -4.0;
+        b.plugin->chef().attendre (20000);
+        b.secondes (3.0);
+        const auto zero = frontiere (b, 4.0); // la position 0 de l'hote
+        bool avant = true;
+        for (const auto& e : b.evenements)
+            avant = avant && e.echantillon >= zero - 1;
+        verifier (avant && ! b.evenements.empty() && sonnantes (b, zero + 1) == attendu (b.plugin->chef().derniere(), 0, false, true),
+                  "pre-roll : rien avant la position 0, puis la case 0");
+    }
+
+    // L'hote rappelle prepareToPlay en lecture : les notes tenues recoivent leur note-off au bloc suivant.
+    {
+        Banc arret, suite;
+        for (auto* b : { &arret, &suite })
+        {
+            b->plugin->chef().attendre (20000);
+            b->secondes (1.0);
+            b->plugin->prepareToPlay (b->frequence, b->tailleBloc);
+        }
+        arret.tete.lecture = false;
+        arret.bloc();
+        suite.secondes (1.0);
+        suite.tete.lecture = false;
+        suite.bloc();
+        verifier (arret.tenues() == 0 && suite.tenues() == 0 && incoherences (arret) == 0 && incoherences (suite) == 0,
+                  "prepareToPlay rappele en lecture : aucune note pendue ni doublee");
+    }
+
+    // Diffusion : la table d'un autre auteur (ancien meneur) n'est jamais prise ; identifiants jamais reutilises.
+    {
+        compost_plugin::Diffusion d;
+        Table t;
+        t.cases = 2;
+        t.numero = 7;
+        d.publier (t, 11);
+        Table dest;
+        const bool autre = ! d.lire (dest, 12) && d.derniere (12).cases == 0 && dest.cases == 0;
+        const bool meme = d.lire (dest, 11) && dest.cases == 2 && d.aJour (11, 7) && ! d.aJour (12, 7);
+        std::uint64_t ids[3];
+        for (auto& id : ids)
+        {
+            PluginProcessor p;
+            id = p.identifiant; // trois instances creees et detruites tour a tour : trois identifiants differents
+        }
+        verifier (autre && meme && ids[0] != 0 && ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2],
+                  "diffusion : seule la table du meneur courant est lue, identifiants uniques");
+    }
+
     // Chef et pupitre : le pupitre joue la basse de la table du chef, suit ses changements, se tait sans lui.
     {
-        const auto n0 = partage().diffusion.derniere().numero; // la diffusion garde la table des essais d'avant
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero; // 0 : aucun meneur
         auto chef = std::make_unique<Banc>();
         Banc pupitre;
         pupitre.regler ("mode", 1.0f);
@@ -835,7 +911,7 @@ void lecture()
         chef->bloc();                     // le chef se declare
         chef->plugin->chef().attendre (20000);
         const auto t = chef->plugin->chef().derniere();
-        verifier (attendreDiffusion (n0) && partage().meneur.load() == chef->plugin.get(), "chef et pupitre : le chef diffuse sa table");
+        verifier (attendreDiffusion (n0) && partage().meneur.load() == chef->plugin->identifiant, "chef et pupitre : le chef diffuse sa table");
         verifier (partage().instances.load() == 2 && partage().chefs.load() == 1, "registre : 2 instances, 1 chef");
 
         pupitre.secondes (8.0);
@@ -844,7 +920,7 @@ void lecture()
                   "chef et pupitre : le pupitre joue la basse de la table du chef", d + decrire (t));
 
         // Le chef change de graine : le pupitre prend la nouvelle table a une mesure, sans note pendue.
-        const auto avant = partage().diffusion.derniere().numero;
+        const auto avant = partage().diffusion.derniere (partage().meneur.load()).numero;
         chef->regler ("graine", 4321.0f);
         chef->plugin->chef().attendre (20000);
         const auto nouvelle = chef->plugin->chef().derniere();
@@ -861,7 +937,7 @@ void lecture()
         // Le chef s'en va : le pupitre coupe tout et se tait, et le dit.
         chef.reset();
         pupitre.bloc();
-        verifier (pupitre.tenues() == 0 && ! pupitre.plugin->vuChefPresent.load() && partage().meneur.load() == nullptr,
+        verifier (pupitre.tenues() == 0 && ! pupitre.plugin->vuChefPresent.load() && partage().meneur.load() == 0,
                   "pupitre sans chef : note-off de tout, plus de chef vu");
         const auto n = pupitre.evenements.size();
         pupitre.secondes (4.0);
@@ -871,7 +947,7 @@ void lecture()
 
     // Deux chefs : les pupitres suivent le premier declare ; s'il part, le second prend le relais.
     {
-        const auto n0 = partage().diffusion.derniere().numero;
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
         auto premier = std::make_unique<Banc>();
         Banc second, pupitre;
         second.regler ("graine", 55.0f);
@@ -881,13 +957,13 @@ void lecture()
         premier->plugin->chef().attendre (20000);
         second.plugin->chef().attendre (20000);
         attendreDiffusion (n0);
-        const bool suitLePremier = partage().meneur.load() == premier->plugin.get()
-                                   && memeTable (partage().diffusion.derniere(), premier->plugin->chef().derniere());
-        const auto avant = partage().diffusion.derniere().numero;
+        const bool suitLePremier = partage().meneur.load() == premier->plugin->identifiant
+                                   && memeTable (partage().diffusion.derniere (premier->plugin->identifiant), premier->plugin->chef().derniere());
+        const auto avant = partage().diffusion.derniere (premier->plugin->identifiant).numero;
         premier.reset();
         second.bloc(); // le second se declare meneur a son bloc suivant
-        const bool relais = attendreDiffusion (avant) && partage().meneur.load() == second.plugin.get()
-                            && memeTable (partage().diffusion.derniere(), second.plugin->chef().derniere());
+        const bool relais = attendreDiffusion (avant) && partage().meneur.load() == second.plugin->identifiant
+                            && memeTable (partage().diffusion.derniere (second.plugin->identifiant), second.plugin->chef().derniere());
         pupitre.secondes (8.0);
         juce::String d;
         verifier (suitLePremier && relais && suitLaTable (pupitre, second.plugin->chef().derniere(), 4.0, 4, false, true, d),

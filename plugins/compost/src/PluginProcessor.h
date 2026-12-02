@@ -15,7 +15,7 @@ struct Partage
 {
     std::atomic<int> instances { 0 };
     std::atomic<int> chefs { 0 };
-    std::atomic<const void*> meneur { nullptr }; // l'instance chef que suivent les pupitres ; compare, jamais dereference
+    std::atomic<std::uint64_t> meneur { 0 }; // identifiant de l'instance chef que suivent les pupitres, 0 : aucune
     compost_plugin::Diffusion diffusion;
 };
 Partage& partage() noexcept;
@@ -67,6 +67,9 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     std::atomic<int> editorWidth { 640 }, editorHeight { 400 };
+
+    // Identifiant unique de l'instance dans le processus (Diffusion::nouvelIdentifiant).
+    const std::uint64_t identifiant;
 
     // Lu par l'interface et les tests, ecrit par le fil audio.
     std::atomic<double> vuPpq { 0.0 }, vuBpm { 0.0 };
@@ -155,9 +158,8 @@ private:
     double mesureNoires = 4.0;     // de l'hote ; 4/4 s'il ne la donne pas
     int casesParMesure = 1;        // celui de la table jouee
     std::int64_t prochaineCase = 0;
-    int roleJoue = -1, sortieJouee = -1;
+    int roleJoue = -1;
     bool joueTout = false;
-    int role = roleAccords;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
