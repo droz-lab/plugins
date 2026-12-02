@@ -206,3 +206,13 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
   propositions !" Valides : les huit familles du menu Motif et leur ordre (regles `groupe-motif-...`, niveau I signe
   Fx) ; les grilles deduites a l'oreille (train beat, stab house, montuno, rumba flamenca et les autres marquees
   "deduite") ; le decalage des automations Live de Motif d'un Set 0.0.7 (l'etat et les emplacements gardent le motif).
+
+## Pistes (etape J, 2026-12-03, conv.)
+
+- Fx, devant l'essai : "je questionne le fait de dependre d'un port virtuel externe pour faire fonctionner le plug, il
+  faudrait trouver une architecture independante". Puis : pupitres + groupes, un rack natif ou un patch Max si c'est
+  faisable, le port en plus seulement si les deux sont impossibles. Revient sur "pas de patch Max" du retour 1.
+- Apres l'essai (rack natif impossible, device Max for Live qui heberge Compost verifie, `NOTES.md` etape J) : on
+  garde les trois chemins, device Max, groupes replies et option port (choix "Max + groupes + port").
+- La suite (device Max propre, place du port) : cadrage d'abord, `paliers/CADRAGE-PISTES.md`, code avance des que
+  possible.

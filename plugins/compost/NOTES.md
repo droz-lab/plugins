@@ -1065,5 +1065,5 @@ seulement si les deux sont impossibles.
   - Pas essaye : export audio (Ctrl+Maj+R) et gel de piste avec Compost dans Max ; Live sans Suite (Max for Live est
     dans Suite seulement, ou en option sur Standard) ; Mac.
   - Le device est un essai : la fenetre de Compost s'ouvre par le message "open", Mode et Role se reglent dans Compost.
-- Decision a prendre avec Fx (posee en fin de session) : device Max seul, groupes replies, ou les deux ; et retrait ou
-  non de l'option port (le code 0.0.13 est inchange).
+- Decision de Fx (2026-12-03) : on garde les trois, device Max, groupes replies et option port (`DECISIONS.md`,
+  "Pistes"). Suite : `paliers/CADRAGE-PISTES.md`. Le code 0.0.13 est inchange.
