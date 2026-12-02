@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "Savoir.h"
 
+#include <cmath>
 #include <cstring>
 
 namespace
@@ -485,7 +486,7 @@ Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::Str
     // On le dessine donc par-dessus, dans paint ; le bouton garde le cadre, le survol, l'etat allume.
     choix.bouton->setButtonText ({});
     const bool fixe = chiffrage == actuel && actuel.isNotEmpty();
-    choix.bouton->setTooltip (fixe ? utf8 ("Fixé à cette case. Clic : libère la case (rendue à la graine).") : aide);
+    choix.bouton->setTooltip (fixe ? utf8 ("Fixé à cette case. Clic : libère la case (rendue à la progression choisie).") : aide);
     choix.bouton->setClickingTogglesState (false);
     choix.bouton->setToggleState (fixe, juce::dontSendNotification);
     // Clic : on entend l'accord et il est preselectionne ; "Fixer", Entree ou un double-clic l'imposent (retours de Fx sur
@@ -706,7 +707,7 @@ void Selecteur::paint (juce::Graphics& g)
     else if (actuel.isNotEmpty())
         detail << utf8 ("fixée : ") << afficher (actuel) << utf8 (". Recliquer l'accord allumé la libère.");
     else
-        detail << utf8 ("libre, tirée par la graine") << (joue.isNotEmpty() ? utf8 (" : ") + afficher (joue) : juce::String())
+        detail << utf8 ("libre, donnée par la progression choisie") << (joue.isNotEmpty() ? utf8 (" : ") + afficher (joue) : juce::String())
                << utf8 (". Un clic fixe la case.");
     const bool caches = std::any_of (ailleurs.begin(), ailleurs.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); })
                         || std::any_of (mode.begin(), mode.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); });
@@ -801,11 +802,259 @@ bool Selecteur::keyPressed (const juce::KeyPress& k)
 }
 
 //==============================================================================
+namespace
+{
+// Part du style en pourcentage, virgule decimale : "3,1 %", "0,04 %", "< 0,01 %".
+juce::String partTexte (double p)
+{
+    const double x = p * 100.0;
+    if (x > 0.0 && x < 0.01)
+        return utf8 ("< 0,01 %");
+    // Arrondi a la main : juce::String (double, n) ne borne pas toujours les decimales.
+    const int decimales = x >= 10.0 ? 0 : (x >= 0.1 ? 1 : 2);
+    const int echelle = decimales == 0 ? 1 : (decimales == 1 ? 10 : 100);
+    const auto n = static_cast<juce::int64> (std::llround (x * echelle));
+    juce::String t (n / echelle);
+    if (decimales > 0)
+        t << "," << juce::String (n % echelle).paddedLeft ('0', decimales);
+    return t + " %";
+}
+
+// Un grand nombre, par paquets de trois chiffres : "116 532 962".
+juce::String nombreTexte (double n)
+{
+    if (! std::isfinite (n) || n < 0.0)
+        return "?";
+    auto t = juce::String (static_cast<juce::int64> (std::llround (std::min (n, 9.0e18))));
+    for (int i = t.length() - 3; i > 0; i -= 3)
+        t = t.substring (0, i) + juce::String (" ") + t.substring (i);
+    return t;
+}
+} // namespace
+
+ListeProgressions::ListeProgressions (PluginProcessor& p) : processor (p), boite ("progressions", this)
+{
+    boite.setRowHeight (hauteurLigne);
+    boite.setColour (juce::ListBox::backgroundColourId, c::panel);
+    boite.setColour (juce::ListBox::outlineColourId, c::line);
+    boite.setOutlineThickness (1);
+    boite.setTooltip (utf8 ("Les progressions du style, de la plus commune à la plus rare. Clic : l'entendre. "
+                            "Double-clic, Entrée ou Choisir : la jouer."));
+    addAndMakeVisible (boite);
+    choisirBouton.setButtonText ("Choisir");
+    choisirBouton.setTooltip (utf8 ("Joue la progression sélectionnée : ses accords sont fixés au cycle et enregistrés, "
+                                    "le curseur Commune → Rare se pose sur elle. Aussi : double-clic ou Entrée."));
+    choisirBouton.onClick = [this] { choisir (boite.getSelectedRow()); };
+    addAndMakeVisible (choisirBouton);
+    relever();
+    startTimerHz (10);
+}
+
+ListeProgressions::~ListeProgressions()
+{
+    stopTimer();
+}
+
+bool ListeProgressions::relever()
+{
+    const auto nouvelle = processor.chef().liste();
+    const int moderne = valeur (processor, "chiffrage");
+    const auto choixActuel = processor.choixCourant();
+    bool changee = false;
+    if (nouvelle != vue || moderne != vusModerne)
+    {
+        const bool autreListe = nouvelle != vue;
+        vue = nouvelle;
+        vusModerne = moderne;
+        textes.clear();
+        if (vue != nullptr)
+        {
+            const auto& base = compost_plugin::baseEmbarquee();
+            for (const auto& l : vue->lignes)
+            {
+                juce::String t;
+                for (const auto& a : l.cases)
+                    t << (t.isEmpty() ? "" : "  ") << utf8 (compost_plugin::chiffrageAffiche (base, vue->contexte.gamme, a, moderne == 1));
+                textes.push_back (t);
+            }
+            info.clear();
+            if (! vue->erreur.empty())
+                info = utf8 ("Liste impossible : ") + utf8 (vue->erreur);
+            else
+                info << utf8 ("Montrées : ") << partTexte (vue->masse) << utf8 (" du style, sur ")
+                     << nombreTexte (vue->permises) << (vue->permises > 9.0e15 ? utf8 (" environ") : juce::String())
+                     << utf8 (" progressions permises");
+        }
+        boite.updateContent();
+        if (autreListe)
+            boite.deselectAllRows(); // une ligne preselectionnee dans l'ancienne liste ne designe plus la meme progression
+        choixVu = {};                // pour retrouver la ligne jouee dans la nouvelle liste
+        jouee = -2;
+        changee = true;
+    }
+    if (const bool a = aJour(); a != aJourVu)
+    {
+        aJourVu = a;
+        changee = true;
+    }
+    if (changee || ! (choixActuel == choixVu))
+    {
+        choixVu = choixActuel;
+        const int avant = jouee;
+        jouee = -1;
+        horsListe = false;
+        if (vue != nullptr && choixActuel.rempli && compost_plugin::memeListe (vue->contexte, choixActuel.contexte))
+        {
+            horsListe = true;
+            for (size_t i = 0; i < vue->lignes.size() && jouee < 0; ++i)
+            {
+                const auto& l = vue->lignes[i];
+                bool meme = static_cast<int> (l.cases.size()) == choixActuel.contexte.accords;
+                for (size_t k = 0; k < l.cases.size() && meme; ++k)
+                    meme = compost_plugin::accordDuChoix (choixActuel, static_cast<int> (k)) == l.cases[k];
+                if (meme)
+                    jouee = static_cast<int> (i);
+            }
+            horsListe = jouee < 0 && vue->erreur.empty();
+        }
+        if (jouee >= 0 && jouee != avant)
+            boite.scrollToEnsureRowIsOnscreen (jouee);
+        changee = true;
+    }
+    if (changee)
+    {
+        boite.repaint();
+        repaint();
+    }
+    return vue != nullptr;
+}
+
+juce::String ListeProgressions::chiffrage (int ligne) const
+{
+    return ligne >= 0 && ligne < static_cast<int> (textes.size()) ? textes[static_cast<size_t> (ligne)] : juce::String();
+}
+
+juce::String ListeProgressions::etiquette (int ligne) const
+{
+    // Etiquettes connues a l'etape G : la rotation d'une boucle deja listee. Les styles et les familles de fonctions
+    // viendront aux etapes suivantes (cadrage, sections 3 et 4).
+    if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
+        return {};
+    const int r = vue->lignes[static_cast<size_t> (ligne)].rotationDe;
+    return r >= 0 ? utf8 ("rotation du ") + juce::String (r + 1) : juce::String();
+}
+
+juce::String ListeProgressions::texteLigne (int ligne) const
+{
+    if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
+        return {};
+    return juce::String (ligne + 1) + "  " + chiffrage (ligne) + "  " + partTexte (vue->lignes[static_cast<size_t> (ligne)].part)
+           + (etiquette (ligne).isNotEmpty() ? "  " + etiquette (ligne) : juce::String());
+}
+
+juce::String ListeProgressions::getTooltipForRow (int ligne)
+{
+    if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
+        return {};
+    juce::String t;
+    t << utf8 ("N° ") << (ligne + 1) << " : " << chiffrage (ligne) << utf8 (". Part du style : ")
+      << partTexte (vue->lignes[static_cast<size_t> (ligne)].part)
+      << utf8 (" (probabilité du modèle de style, pas un nombre de morceaux).");
+    if (const auto e = etiquette (ligne); e.isNotEmpty())
+        t << utf8 (" Même boucle que le n° ") << (vue->lignes[static_cast<size_t> (ligne)].rotationDe + 1)
+          << utf8 (", jouée à partir d'une autre case.");
+    t << utf8 (" Clic : l'entendre. Double-clic : la jouer.");
+    return t;
+}
+
+void ListeProgressions::paintListBoxItem (int ligne, juce::Graphics& g, int largeur, int hauteur, bool selectionnee)
+{
+    if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
+        return;
+    const bool joue = ligne == jouee;
+    if (selectionnee)
+    {
+        g.setColour (c::line);
+        g.fillRect (0, 0, largeur, hauteur);
+    }
+    auto zone = juce::Rectangle<int> (0, 0, largeur, hauteur).reduced (6, 0);
+    g.setFont (droz::ui::body (11.0f));
+    g.setColour (joue ? c::accent : c::dim);
+    g.drawText (juce::String (ligne + 1), zone.removeFromLeft (30), juce::Justification::centredRight);
+    zone.removeFromLeft (10);
+    g.setColour (joue ? c::accent : c::dim);
+    g.drawText (partTexte (vue->lignes[static_cast<size_t> (ligne)].part), zone.removeFromRight (54), juce::Justification::centredRight);
+    const auto e = etiquette (ligne);
+    if (e.isNotEmpty() && zone.getWidth() > 200)
+        g.drawText (e, zone.removeFromRight (84), juce::Justification::centredRight);
+    g.setFont (droz::ui::body (13.0f));
+    g.setColour (joue ? c::accent : c::text);
+    g.drawText (chiffrage (ligne), zone, juce::Justification::centredLeft, true);
+}
+
+bool ListeProgressions::aJour() const
+{
+    // La liste vaut pour les reglages courants (gamme, style, sons, longueur, cases fixees) : sinon, elle se recalcule.
+    return vue != nullptr && compost_plugin::memeListe (vue->contexte, processor.contexteCourant());
+}
+
+void ListeProgressions::preselectionner (int ligne)
+{
+    if (vue == nullptr || ligne < 0 || ligne >= nbLignes() || ! aJour())
+        return;
+    boite.selectRow (ligne);
+    processor.ecouterProgression (vue->lignes[static_cast<size_t> (ligne)].cases);
+}
+
+bool ListeProgressions::choisir (int ligne)
+{
+    if (vue == nullptr || ligne < 0 || ligne >= nbLignes() || ! aJour())
+        return false;
+    const auto& l = vue->lignes[static_cast<size_t> (ligne)];
+    boite.selectRow (ligne);
+    const bool ok = processor.choisirDansListe (l.cases, l.debut + l.part / 2.0);
+    relever();
+    return ok;
+}
+
+void ListeProgressions::resized()
+{
+    auto zone = getLocalBounds();
+    zoneInfo = zone.removeFromTop (16);
+    auto bas = zone.removeFromBottom (m::row);
+    zone.removeFromBottom (6);
+    choisirBouton.setBounds (bas.removeFromLeft (96));
+    bas.removeFromLeft (m::gap);
+    zoneAide = bas;
+    boite.setBounds (zone);
+}
+
+void ListeProgressions::paint (juce::Graphics& g)
+{
+    g.setFont (droz::ui::body (11.0f));
+    g.setColour (c::dim);
+    const bool chef = valeur (processor, "mode") == 0;
+    juce::String texte = info;
+    if (! chef)
+        texte = utf8 ("Pupitre : la progression se choisit sur le chef.");
+    else if (vue == nullptr || ! aJour())
+        texte = utf8 ("Le chef classe les progressions...");
+    g.drawText (texte, zoneInfo, juce::Justification::centredLeft, true);
+    juce::String aide = utf8 ("Clic : entendre. Double-clic : jouer.");
+    const bool rare = chef && horsListe && aJour();
+    if (rare)
+        aide = utf8 ("Jouée : hors de la liste (plus rare).");
+    g.setColour (rare ? c::accent : c::dim);
+    g.drawText (aide, zoneAide, juce::Justification::centredLeft, true);
+}
+
+//==============================================================================
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
       cycle (p),
-      selecteur (p)
+      selecteur (p),
+      liste (p)
 {
     const auto menu = [&] (juce::ComboBox& boite, const char* id, const char* libelle, const char* aide)
     {
@@ -840,8 +1089,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             const auto& entree = compost_plugin::ordreDesModes[e];
             if (entree.intitule != nullptr)
                 gamme.addSectionHeading (utf8 (entree.intitule));
-            else if (const int rang = compost_plugin::rangDuMode (entree.mode); rang >= 0)
-                gamme.addItem (noms[rang], rang + 1);
+            else if (const int r = compost_plugin::rangDuMode (entree.mode); r >= 0)
+                gamme.addItem (noms[r], r + 1);
         }
         gamme.setTooltip (utf8 ("Le mode : les accords sont ceux de la gamme. Modes d'église du plus clair (Lydien) au plus sombre "
                                 "(Locrien), puis les autres par familles. Défaut : Eolien (mineur naturel)."));
@@ -858,13 +1107,28 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         libelles.push_back ({ utf8 ("Gamme"), &gamme, {} });
     }
     menu (style, "style", "Style", "Les enchaînements probables. Seul Rock/Pop/Folk a des tables mesurées. Défaut : Rock/Pop/Folk.");
-    curseur (surprise, "surprise", "Surprise",
-             "0 : la progression la plus probable ; 0,5 : le style tel qu'il est mesuré ; 1 : tout à égalité. Double-clic : 0,5.", 40);
+    curseur (rang, "rang", "Commune → Rare",
+             "Où chercher la progression, de la plus commune (à gauche) à la plus rare (à droite), en part du style : "
+             "le milieu (50 %) est la progression médiane du style tel qu'il est mesuré ; au-delà de la liste, les rares. "
+             "Glisser vise une progression (la graine revient à 0). Double-clic : 50 %.", 56);
+    rang.onDragStart = [this]
+    {
+        // Glisser le curseur vise une progression precise : la graine revient a 0 (sinon Nouvelle tire autour).
+        if (valeur (processor, "graine") != 0)
+            if (auto* param = processor.apvts.getParameter ("graine"))
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (0.0f);
+                param->endChangeGesture();
+            }
+    };
     curseur (graine, "graine", "Graine",
-             "Une progression par valeur (0 à 9999), automatisable et mappable dans Live. Double-clic : 0.", 44);
+             "0 : la progression visée par le curseur Commune → Rare. Autre valeur (1 à 9999) : une voisine tirée près du "
+             "rang, toujours la même pour une valeur. Automatisable et mappable dans Live. Double-clic : 0.", 44);
 
     nouvelle.setButtonText ("Nouvelle");
-    nouvelle.setTooltip (utf8 ("Tire une autre graine : une autre progression, mêmes réglages."));
+    nouvelle.setTooltip (utf8 ("Tire au hasard une autre progression près du rang (à plus ou moins 5 % du style) : "
+                               "une autre graine, mêmes réglages."));
     nouvelle.onClick = [this] { nouvelleGraine(); };
     addAndMakeVisible (nouvelle);
 
@@ -879,6 +1143,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     }
     libelles.push_back ({ utf8 ("Emplacement"), &emplacements[0], {} });
 
+    addAndMakeVisible (liste);
     addAndMakeVisible (cycle);
     cycle.setTooltip (utf8 ("Le cycle : un accord par case, les quatre voix sur la portée. Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
     cycle.clic = [this] (int i) { ouvrirSelecteur (i); };
@@ -990,9 +1255,10 @@ void PluginEditor::nouvelleGraine()
     auto* param = processor.apvts.getParameter ("graine");
     const int avant = valeur (processor, "graine");
     // Le hasard de l'interface choisit seulement la graine : le rendu, lui, reste deterministe (meme graine, memes notes).
-    int suivante = juce::Random::getSystemRandom().nextInt (9999);
-    if (suivante >= avant)
-        ++suivante; // de 0 a 9999, jamais la meme
+    // De 1 a 9999 (0 vise la progression du rang, sans tirage), jamais la meme.
+    int suivante = 1 + juce::Random::getSystemRandom().nextInt (9998);
+    if (avant >= 1 && suivante >= avant)
+        ++suivante;
     param->beginChangeGesture();
     param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (suivante)));
     param->endChangeGesture();
@@ -1011,9 +1277,10 @@ void PluginEditor::griser()
     // Sur un pupitre, les reglages du chef sont ignores : on les grise (le role, la sortie, le temoin et les clips
     // restent, ils sont propres a la piste).
     const bool chef = valeur (processor, "mode") == 0;
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &tonique, &gamme, &style, &surprise, &graine, &nouvelle,
-                                                                       &accords, &sons, &duree, &motif, &texture })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &tonique, &gamme, &style, &rang, &graine, &nouvelle,
+                                                                       &accords, &sons, &duree, &motif, &texture, &liste })
         c->setEnabled (chef);
+    liste.setAlpha (chef ? 1.0f : 0.35f);
     for (auto& b : emplacements)
         b.setEnabled (chef);
     if (! chef && selecteur.isVisible())
@@ -1099,6 +1366,7 @@ void PluginEditor::paint (juce::Graphics& g)
 
     if (! selecteur.isVisible())
         droz::ui::drawPanel (g, cadre, utf8 ("Cycle et sortie"));
+    droz::ui::drawPanel (g, cadreListe, utf8 ("Progressions"));
 
     g.setColour (c::dim);
     g.setFont (droz::ui::body (12.0f));
@@ -1151,8 +1419,18 @@ void PluginEditor::resized()
         return col;
     };
 
+    // La liste des progressions a droite du cycle, sur sa hauteur (le cadre secondaire et le selecteur gardent toute la
+    // largeur) : un tiers de la largeur, de 280 a 380 pixels.
+    const auto placerListe = [this] (juce::Rectangle<int>& zone)
+    {
+        const int l = juce::jlimit (280, 380, zone.getWidth() / 3);
+        cadreListe = zone.removeFromRight (l);
+        zone.removeFromRight (m::gap);
+        liste.setBounds (cadreListe.reduced (m::gap).withTrimmedTop (18)); // sous le titre du cadre (drawPanel)
+    };
+
     // Bande : a gauche l'instance (mode, puis role, l'un sous l'autre), un filet, puis les reglages du chef sur deux
-    // rangees : tonique, gamme, style, surprise ; graine et Nouvelle, emplacements.
+    // rangees : tonique, gamme, style, Commune -> Rare ; graine et Nouvelle, emplacements.
     bande = area.removeFromTop (2 * (14 + m::row) + m::gap);
     {
         auto dessus = bande.withWidth (132);
@@ -1165,10 +1443,10 @@ void PluginEditor::resized()
     colonne (haut, 72, &tonique);
     colonne (haut, souple * 36 / 100, &gamme);
     colonne (haut, souple * 30 / 100, &style);
-    colonne (haut, haut.getWidth(), &surprise);
+    colonne (haut, haut.getWidth(), &rang);
 
     // Seconde rangee, sous les reglages du chef : graine et Nouvelle (sous tonique et gamme), emplacements (sous style
-    // et surprise).
+    // et le rang).
     const int y2 = bande.getY() + 14 + m::row + m::gap;
     {
         auto col = juce::Rectangle<int> (tonique.getX(), y2, gamme.getRight() - tonique.getX(), 14 + m::row);
@@ -1215,6 +1493,7 @@ void PluginEditor::resized()
         const int h = juce::jmin (selecteur.hauteurVoulue (area.getWidth()), area.getHeight() - m::gap - 200);
         selecteur.setBounds (area.removeFromBottom (juce::jmax (m::row + 20, h)));
         area.removeFromBottom (m::gap);
+        placerListe (area);
         cycle.setBounds (area);
         return;
     }
@@ -1243,5 +1522,6 @@ void PluginEditor::resized()
     colonne (rangee, juce::jmin (rangee.getWidth(), 260), &communes);
 
     area.removeFromBottom (m::gap);
+    placerListe (area);
     cycle.setBounds (area);
 }

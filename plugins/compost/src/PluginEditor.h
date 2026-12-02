@@ -164,6 +164,60 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Selecteur)
 };
 
+/** La liste des progressions (etape G ; cadrage du catalogue, section 2.4) : les 500 plus communes du style pour les
+    reglages du chef, une ligne chacune (rang, chiffrage, part du style, etiquette), dans la fenetre a droite du cycle,
+    sans rien recouvrir (retour d'ecoute 5). Comme le selecteur : un clic fait entendre la progression et la
+    preselectionne ; double-clic, Entree ou "Choisir" la fixe (ses accords sont enregistres, le curseur Commune -> Rare
+    se pose sur elle). La ligne jouee est en orange. La liste vient du fil du chef (calculee hors du fil de message). */
+class ListeProgressions final : public juce::Component, private juce::ListBoxModel, private juce::Timer
+{
+public:
+    explicit ListeProgressions (PluginProcessor&);
+    ~ListeProgressions() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    // Releve la liste du chef et la progression jouee (minuterie ; tests et capture). Vrai si une liste est la.
+    bool relever();
+    int nbLignes() const noexcept { return vue != nullptr ? static_cast<int> (vue->lignes.size()) : 0; }
+    int ligneJouee() const noexcept { return jouee; } // -1 : hors de la liste (la queue) ou pas encore de liste
+    juce::String texteLigne (int ligne) const;      // rang, chiffrage, part, etiquette (tests)
+    void preselectionner (int ligne);               // clic : on entend
+    bool choisir (int ligne);                       // double-clic, Entree, "Choisir"
+
+    static constexpr int hauteurLigne = 20;
+
+private:
+    int getNumRows() override { return nbLignes(); }
+    void paintListBoxItem (int ligne, juce::Graphics&, int largeur, int hauteur, bool selectionnee) override;
+    void listBoxItemClicked (int ligne, const juce::MouseEvent&) override { preselectionner (ligne); }
+    void listBoxItemDoubleClicked (int ligne, const juce::MouseEvent&) override { choisir (ligne); }
+    void returnKeyPressed (int ligne) override { choisir (ligne); }
+    juce::String getTooltipForRow (int ligne) override;
+    void timerCallback() override { relever(); }
+
+    juce::String chiffrage (int ligne) const;   // dans l'ecriture choisie
+    juce::String etiquette (int ligne) const;
+    bool aJour() const;                         // la liste est celle des reglages courants
+
+    PluginProcessor& processor;
+    std::shared_ptr<const compost_plugin::ListeVue> vue;
+    std::vector<juce::String> textes; // chiffrages affiches, refaits quand la liste ou l'ecriture changent
+    int vusModerne = -1;
+    compost_plugin::Choix choixVu;
+    int jouee = -1;
+    bool horsListe = false; // la progression jouee est dans la queue de cette liste
+    bool aJourVu = false;
+    juce::String info;
+
+    juce::ListBox boite;
+    juce::TextButton choisirBouton;
+    juce::Rectangle<int> zoneInfo, zoneAide;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ListeProgressions)
+};
+
 /** Bouton qu'on tire vers une piste du DAW : il depose le clip MIDI du role. */
 class BoutonClip final : public juce::TextButton
 {
@@ -203,6 +257,9 @@ public:
     void ouvrirSelecteur (int indice);
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
     juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
+    ListeProgressions& listeProgressions() noexcept { return liste; }
+    juce::Slider& curseurRang() noexcept { return rang; }
+    void nouvelleGraine();
 
     static constexpr int largeurDefaut = 960, hauteurDefaut = 720;
     static constexpr int largeurMin = 760, hauteurMin = 640;
@@ -210,7 +267,6 @@ public:
 private:
     void timerCallback() override;
     juce::String etat() const;
-    void nouvelleGraine();
     void choisirEmplacement (int k);
     void griser();
 
@@ -224,13 +280,14 @@ private:
     // Gamme : menu par categories (ordreDesModes), l'identifiant d'un article = rang dans modesDuPlugin + 1. Attache a
     // la main : celle de JUCE suppose les articles dans l'ordre des valeurs du parametre.
     std::unique_ptr<juce::ParameterAttachment> attacheGamme;
-    juce::Slider surprise { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider rang { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // Commune -> Rare (remplace Surprise)
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
     juce::TextButton nouvelle;
     juce::TextButton emplacements[PluginProcessor::nbEmplacements];
 
     Cycle cycle;
     Selecteur selecteur;
+    ListeProgressions liste;
 
     // Cadre secondaire.
     juce::ComboBox accords, sons, duree, motif, texture, sortie, chiffrage, communes;
@@ -251,7 +308,7 @@ private:
         juce::Rectangle<int> zone;
     };
     std::vector<Libelle> libelles;
-    juce::Rectangle<int> bande, cadre, dessusCycle;
+    juce::Rectangle<int> bande, cadre, dessusCycle, cadreListe;
     juce::String dernierEtat;
     bool dernierChef = true;
     juce::String derniereEmpreinte; // reglages qui changent ce que propose le selecteur

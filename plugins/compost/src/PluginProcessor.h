@@ -78,7 +78,25 @@ public:
     void ecouterNote (int voix, int hauteur) noexcept;
     /** La meme chose pour un chiffrage du mode courant (bouton du selecteur), dispose par dispositionEcoute. */
     bool ecouterChiffrage (const juce::String& chiffrage);
-    static constexpr double dureeEcoute = 1.0; // secondes
+    /** Une progression entiere (clic sur une ligne de la liste) : ses accords l'un apres l'autre, dureeEcouteAccord
+        chacun, disposes par dispositionEcoute. Faux si un accord ne se lit pas. */
+    bool ecouterProgression (const std::vector<std::string>& cases);
+    static constexpr double dureeEcoute = 1.0;       // secondes
+    static constexpr double dureeEcouteAccord = 0.6; // secondes, par accord d'une progression (SUPPOSE)
+
+    //==============================================================================
+    // Le rang et la liste (etape G). Fil de l'interface ou des tests.
+    /** La progression choisie (accords) et son contexte. */
+    compost_plugin::Choix choixCourant() const;
+    /** Le contexte des reglages courants (parametres et cases fixees), pour savoir si une liste est encore la bonne. */
+    compost_plugin::Contexte contexteCourant() const;
+    /** Choix dans la liste : impose ces accords au cycle (enregistres dans l'etat et l'emplacement courant). "position"
+        (0 a 1, facultatif) : le curseur Commune -> Rare y est pose d'abord, pour qu'il montre la ligne choisie. Faux si
+        les accords n'ont pas la longueur du cycle ou si l'instance est pupitre. */
+    bool choisirDansListe (const std::vector<std::string>& cases, double position = -1.0);
+    /** Fil du chef : enregistre un choix qu'il a fait, si rien n'a bouge depuis qu'il a lu "vu" (ni le choix, ni les
+        reglages du contexte), et si aucun etat ni emplacement n'est en cours de rappel. */
+    bool retenirChoix (const compost_plugin::Choix& vu, const compost_plugin::Choix& nouveau);
 
     //==============================================================================
     // Emplacements de presets (palier 2, etape 4) : le parametre "emplacement" (1 a 8, automatisable) choisit une case
@@ -90,7 +108,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 10;
+    static constexpr int nbReglagesEmplacement = 11;
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2)
@@ -123,6 +141,8 @@ public:
 
     // Reglages du chef lus dans les parametres (atomiques) : le fil du chef s'en sert. Faux si l'instance est pupitre.
     bool reglagesDuChef (compost_plugin::Reglages&) const noexcept;
+    // Les memes, chef ou pupitre (sans le choix ni les cases : verrous libres).
+    compost_plugin::Reglages reglagesParametres() const noexcept;
 
     // Le chef (src/Chef.h) : compose hors du fil audio, publie une table fixe. Cree a la construction.
     compost_plugin::Chef& chef() noexcept { return *compositeur; }
@@ -141,13 +161,17 @@ private:
         bool rempli = false;
         float valeurs[nbReglagesEmplacement] {}; // valeurs des parametres (pas normalisees), dans l'ordre d'idsEmplacement
         compost_plugin::CasesSaisies cases {};
+        compost_plugin::Choix choix;             // la progression choisie, pour ces reglages
     };
+    static compost_plugin::Reglages reglagesDe (const Emplacement&); // contexte d'un emplacement
     Emplacement releve() const;            // reglages courants (verrouEmplacements tenu)
     void appliquer (const Emplacement&);   // fil de message (verrouEmplacements tenu)
 
-    // Cases saisies : ecrites par l'interface, lues par le fil du chef (jamais le fil audio).
+    // Cases saisies et progression choisie : ecrites par l'interface et le fil du chef, lues par le fil du chef (jamais
+    // le fil audio).
     mutable juce::SpinLock verrouCases;
     compost_plugin::CasesSaisies saisies {};
+    compost_plugin::Choix choisie;
 
     mutable juce::CriticalSection verrouEmplacements; // fil de message et sauvegarde de l'etat ; jamais le fil audio
     Emplacement emplacements[nbEmplacements];
@@ -203,7 +227,8 @@ private:
     std::atomic<float>* pTemoin = nullptr;
     std::atomic<float>* pGamme = nullptr;
     std::atomic<float>* pStyle = nullptr;
-    std::atomic<float>* pSurprise = nullptr;
+    std::atomic<float>* pSurprise = nullptr; // muet depuis le rang (etape G) : sert a recalculer les etats d'avant
+    std::atomic<float>* pRang = nullptr;
     std::atomic<float>* pGraine = nullptr;
     std::atomic<float>* pAccords = nullptr;
     std::atomic<float>* pSons = nullptr;
@@ -230,6 +255,8 @@ private:
     struct DemandeEcoute
     {
         int hauteurs[compost_plugin::voixTable] {};
+        int suite[compost_plugin::accordsMax][compost_plugin::voixTable] {}; // progression : un accord par case
+        int nbSuite = 0;                                                     // 0 : un accord seul ("hauteurs")
         bool seule[compost_plugin::voixTable] {}; // note seule : cette voix, quel que soit le role ; les autres muettes
         bool noteSeule = false;
         std::uint32_t numero = 0;
@@ -243,7 +270,10 @@ private:
         bool sonne = false;
     };
     NoteEcoute ecoute[compost_plugin::voixTable];
-    std::int64_t resteEcoute = 0; // echantillons avant la fin de l'ecoute (fil audio)
+    std::int64_t resteEcoute = 0; // echantillons avant la fin de l'accord ecoute (fil audio)
+    DemandeEcoute ecouteJouee;    // fil audio : la demande en cours (sa suite d'accords)
+    int accordEcoute = 0;         // fil audio : rang de l'accord joue dans la suite
+    void attaquerEcoute (int echantillon) noexcept;
     bool ecouteEnCours() const noexcept { return resteEcoute > 0; }
     void jouerEcoute (int numSamples) noexcept;
     void couperEcoute (int echantillon) noexcept;

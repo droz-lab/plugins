@@ -1,4 +1,4 @@
-// Tests du catalogue des progressions (regles catalogue-k-meilleures et catalogue-queue).
+// Tests du catalogue des progressions (regles catalogue-k-meilleures, catalogue-queue et catalogue-rang).
 #include "essais.h"
 
 #include "compost/calcul.h"
@@ -273,6 +273,77 @@ void contraintes (const Base& base)
 }
 }
 
+// Le rang (regle catalogue-rang) : sans tirage, le segment qui contient x ; avec tirage, toujours dans la fenetre.
+void rang (const Base& base)
+{
+    // Liste complete (4 cases en triades) : chaque x tombe dans son segment, 0 donne la plus commune, 1 la derniere.
+    const auto d = demande ("eolien", 4);
+    const auto cat = catalogue (base, d, 500);
+    bool exacts = cat.complet();
+    double cumul = 0.0;
+    for (size_t i = 0; i < cat.progressions.size() && exacts; ++i)
+    {
+        const double milieu = cumul + cat.progressions[i].part / 2.0;
+        cumul += cat.progressions[i].part;
+        const auto c = choisirAuRang (base, d, cat, milieu, false);
+        exacts = c && c.indice == static_cast<int> (i) && c.progression.cases == cat.progressions[i].cases && c.position == milieu;
+    }
+    const auto zero = choisirAuRang (base, d, cat, 0.0, false), un = choisirAuRang (base, d, cat, 1.0, false);
+    verifier (exacts && zero.indice == 0 && un.indice == static_cast<int> (cat.progressions.size()) - 1,
+              "catalogue-rang : sans tirage, la progression dont le segment contient la position");
+
+    // Avec tirage : la position tiree reste dans la fenetre, et la progression rendue a un segment qui la touche.
+    // Liste tronquee (8 cases en quatre sons, masse d'environ 50 %) : pres du bout Rare, la queue.
+    auto longue = demande ("ionien", 8, 4);
+    const auto tete = catalogue (base, longue, 500);
+    std::vector<double> debuts;
+    double c = 0.0;
+    for (const auto& e : tete.progressions)
+    {
+        debuts.push_back (c);
+        c += e.part;
+    }
+    int hors = 0, queues = 0, differentes = 0;
+    for (const double x : { 0.0, 0.1, 0.3, 0.5, 0.97 })
+    {
+        std::set<std::vector<std::string>> vues;
+        for (std::uint64_t g = 1; g <= 60; ++g)
+        {
+            longue.graine = g;
+            const auto ch = choisirAuRang (base, longue, tete, x, true);
+            const double bas = std::max (0.0, x - fenetreRang), haut = std::min (1.0, x + fenetreRang);
+            bool dedans = ch && ch.position >= bas && ch.position <= haut;
+            if (ch && ch.indice >= 0)
+            {
+                const auto i = static_cast<size_t> (ch.indice);
+                dedans = dedans && debuts[i] <= haut && debuts[i] + tete.progressions[i].part >= bas
+                         && ch.progression.cases == tete.progressions[i].cases;
+            }
+            else if (ch)
+            {
+                ++queues;
+                dedans = dedans && haut > tete.masse;
+                for (const auto& e : tete.progressions)
+                    dedans = dedans && e.cases != ch.progression.cases;
+            }
+            hors += dedans ? 0 : 1;
+            vues.insert (ch.progression.cases);
+        }
+        differentes += vues.size() > 1 ? 1 : 0;
+    }
+    verifier (hors == 0 && queues > 0 && differentes == 5,
+              "catalogue-rang : Nouvelle reste dans la fenetre du rang (" + std::to_string (hors) + " hors, "
+                  + std::to_string (queues) + " dans la queue)");
+
+    // Meme demande, meme graine : meme choix. Graine differente : la cle change.
+    longue.graine = 7;
+    const auto a = choisirAuRang (base, longue, tete, 0.3, true), b = choisirAuRang (base, longue, tete, 0.3, true);
+    verifier (a && a.position == b.position && a.progression.cases == b.progression.cases, "catalogue-rang : tirage reproductible");
+    verifier (choisirAuRang (base, longue, tete, std::nan (""), false).position == 0.5
+                  && ! choisirAuRang (base, longue, Catalogue {}, 0.5, false),
+              "catalogue-rang : position illisible ramenee au milieu, liste vide refusee");
+}
+
 void essaisCatalogue (const std::filesystem::path&, const std::filesystem::path& savoir)
 {
     const auto base = chargerBase (savoir);
@@ -284,4 +355,5 @@ void essaisCatalogue (const std::filesystem::path&, const std::filesystem::path&
     contraintes (base);
     debuts (base);
     longue (base);
+    rang (base);
 }

@@ -3,12 +3,14 @@
 #include <juce_core/juce_core.h>
 
 #include "compost/motifs.h"
+#include "compost/progression.h"
 #include "compost/recette.h"
 
 #include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -63,13 +65,42 @@ constexpr int chiffrageMax = 32; // octets, zero final compris
 using CaseSaisie = std::array<char, chiffrageMax>;
 using CasesSaisies = std::array<CaseSaisie, accordsMax>;
 
+// Le rang (etape G, regle catalogue-rang) : le curseur "Commune -> Rare" en cent-milliemes de la masse du style (assez
+// fin pour retrouver une ligne rare de la liste : une part de 0,001 %).
+constexpr int rangEchelle = 100000;
+constexpr int rangDefaut = rangEchelle / 2; // le milieu : la progression mediane du style mesure (DECISIONS.md, reponse 2)
+constexpr int tailleListe = compost::catalogueDefaut; // progressions montrees (DECISIONS.md, reponse 1)
+
+// Les reglages dont depend une progression choisie : la liste (gamme, style, sons, longueur, cases imposees) et la
+// position (rang, graine). Pas la tonique : un choix est en degres.
+struct Contexte
+{
+    int gamme = -1, style = -1, sons = 0, accords = 0, rang = -1, graine = -1;
+    CasesSaisies cases {};
+    bool operator== (const Contexte&) const = default;
+};
+
+// La progression choisie (DECISIONS.md, reponse 8 : son identite, ce qui est enregistre, ce sont ses accords). Rangee
+// dans l'etat et dans chaque emplacement ; elle ne vaut que pour son contexte. Hors de son contexte (un reglage a
+// bouge), le chef en choisit une autre au rang et l'enregistre.
+struct Choix
+{
+    bool rempli = false;   // "accords" porte la progression
+    bool heritage = false; // etat d'avant le rang (version_etat 4) : le chef la recalcule une fois a l'ancienne
+                           // (surprise et graine), pour que le morceau sonne pareil
+    Contexte contexte;
+    CasesSaisies accords {}; // chiffrages classiques, un par case du cycle
+    bool operator== (const Choix&) const = default;
+};
+
 struct Reglages
 {
     int tonique = 9;        // classe de hauteur, do = 0
     int gamme = 5;          // rang dans modesDuPlugin (eolien)
     int style = 1;          // rang dans stylesDuPlugin (rock-pop-folk)
-    int surprise = 50;      // en centiemes, de 0 a 100 : la recette l'ecrit exactement
-    int graine = 0;         // de 0 a 9999
+    int surprise = 50;      // en centiemes, de 0 a 100 : muet depuis le rang (sert aux etats d'avant, Choix::heritage)
+    int graine = 0;         // de 0 a 9999 : 0, la progression visee par le rang ; sinon une voisine tiree (Nouvelle)
+    int rang = rangDefaut;  // de 0 (la plus commune) a rangEchelle (le bout Rare)
     int accords = 4;        // longueur du cycle, de 2 a 8
     int sons = 3;           // 3 (triades) ou 4 (quatre sons)
     int accordsParMesure = 1; // 2 : une demi-mesure par accord (reglage "duree_accord")
@@ -77,6 +108,7 @@ struct Reglages
     int motif = 0;            // rang dans motifsDuPlugin (0 : plaque)
     bool fusion = false;    // texture : voix independantes ou fusion
     CasesSaisies cases {};  // case i du cycle : imposee (chiffrage) ou libre (vide) ; au-dela de "accords", gardees
+    Choix choix;            // la progression choisie (accords), si elle vaut encore
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -197,8 +229,55 @@ std::string chiffrageAffiche (const compost::Base&, int gamme, const std::string
 // s'il ne se lit pas en ecriture de reference.
 std::string classiqueDepuisModerne (const compost::Base&, int gamme, const std::string& moderne);
 
-// Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests).
+// Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests). Avec un choix
+// rempli (Reglages::choix), ses accords sont imposes a toutes les cases du cycle ; sans choix, la recette d'avant le
+// rang (cases libres tirees par surprise et graine).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);
+
+//==============================================================================
+// Le rang et la liste (etape G ; cadrage du catalogue, sections 2.4 a 2.7).
+Contexte contexteDe (const Reglages&);
+bool memeListe (const Contexte&, const Contexte&); // memes reglages de liste (sans le rang ni la graine)
+std::string accordDuChoix (const Choix&, int i); // chiffrage de la case i, vide si absent
+
+// Vrai si le choix des reglages vaut pour eux : rempli, pas a recalculer, meme contexte, un accord lisible par case du
+// cycle, egal a la case imposee quand il y en a une.
+bool choixValide (const compost::Base&, const Reglages&);
+
+// Le catalogue des reglages (compost::catalogue, liste de K = 500) : la demande sans le choix, cases imposees comprises.
+compost::Catalogue catalogueDe (const compost::Base&, const Reglages&, std::string& erreur);
+
+// Choisit la progression des reglages et la rend en Choix (contexte = celui des reglages). Choix a recalculer
+// (heritage) : l'ancien calcul (surprise, graine), qui redonne la progression d'avant. Sinon : compost::choisirAuRang
+// sur "liste" (le catalogue des memes reglages), a la position du rang, tiree pres du rang si la graine n'est pas 0.
+// Catalogue refuse (trop de combinaisons : styles sans table en quatre sons sur 7 ou 8 cases, par exemple) : le
+// generateur au style mesure (surprise 0,5) avec la graine, comme avant le rang. Faux si rien ne se choisit (accord
+// trop long, generateur qui refuse) : "erreur" dit pourquoi.
+bool choisirProgression (const compost::Base&, const Reglages&, const compost::Catalogue& liste, Choix&, std::string& erreur);
+
+// Ecrit les accords d'une progression du catalogue dans un choix pour ces reglages. Faux si elle n'a pas la longueur du
+// cycle ou un chiffrage trop long.
+bool remplirChoix (const Reglages&, const std::vector<std::string>& cases, Choix&);
+
+// La liste que montre l'interface (catalogue du chef), copiee pour le fil de message.
+struct LigneListe
+{
+    std::vector<std::string> cases; // chiffrages classiques
+    double part = 0.0;              // de 0 a 1
+    double debut = 0.0;             // masse cumulee avant elle, de 0 a 1 (sa place sous le curseur)
+    int rotationDe = -1;            // en boucle : rang d'une ligne d'avant dont elle est une rotation, -1 sinon
+};
+struct ListeVue
+{
+    std::uint32_t numero = 0;  // monte a chaque nouvelle liste
+    Contexte contexte;         // ses reglages (rang et graine sans effet sur elle)
+    std::vector<LigneListe> lignes;
+    double masse = 0.0, permises = 0.0;
+    bool complet = false;
+    std::string erreur;
+};
+// Rotations : pour chaque ligne, la premiere ligne d'avant qui joue la meme boucle a partir d'une autre case.
+void marquerRotations (std::vector<LigneListe>&);
 
 // Table du chef mise a disposition des pupitres du meme processus (palier 2, etape 3). Un seul chef y ecrit a la fois
 // (le meneur), depuis son fil hors temps reel ; les pupitres la lisent sur leur fil audio par un ScopedTryLock et
@@ -237,8 +316,11 @@ public:
     // "reglages" est appele depuis le fil du chef : il lit les parametres (atomiques) et rend faux si l'instance n'est
     // pas chef (rien a composer). "meneur" dit si ce chef est celui que suivent les pupitres : sa table est alors
     // recopiee dans "diffusion" au nom de "auteur" (facultatif : sans diffusion, rien n'est partage).
+    // "retenir" (facultatif) enregistre un choix fait par le chef chez son proprietaire : il recoit le choix lu avec les
+    // reglages et le nouveau, et rend faux si les reglages ou le choix ont bouge entre-temps (le chef recommence).
     Chef (const compost::Base&, std::function<bool (Reglages&)> reglages, Diffusion* diffusion = nullptr,
-          std::function<bool()> meneur = {}, std::uint64_t auteur = 0);
+          std::function<bool()> meneur = {}, std::uint64_t auteur = 0,
+          std::function<bool (const Choix& vu, const Choix& nouveau)> retenir = {});
     ~Chef() override;
 
     // Fil audio : copie la table publiee si elle est plus recente que "dest". Verrou pris : on garde l'ancienne.
@@ -248,15 +330,25 @@ public:
     // Fil de l'interface ou des tests.
     Table derniere() const;               // la table publiee (verrou bloquant bref, jamais sur le fil audio)
     std::string erreur() const;           // vide si la derniere composition a reussi
+    std::shared_ptr<const ListeVue> liste() const; // la derniere liste calculee, nul avant la premiere
     bool attendre (int millisecondes);    // vrai quand les reglages courants ont ete traites (tests)
 
 private:
     void run() override;
 
     void diffuser();
+    const compost::Catalogue& catalogueDe (const Reglages&, std::string& erreur);
 
     const compost::Base& base;
     std::function<bool (Reglages&)> lireReglages;
+    std::function<bool (const Choix&, const Choix&)> retenir;
+
+    // Fil du chef seulement : le dernier catalogue et sa demande (la liste se recalcule quand elle change).
+    std::string cleCatalogue;
+    compost::Catalogue catalogue;
+    std::string erreurCatalogue;
+    std::shared_ptr<const ListeVue> vue; // sous verrouEtat
+    std::uint32_t numeroListe = 0;
     Diffusion* diffusion;
     std::function<bool()> estMeneur;
     std::uint64_t auteur;

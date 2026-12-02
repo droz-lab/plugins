@@ -857,3 +857,36 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   est arrondi (affiche "environ").
 - Build local : `-j2` (le build du plugin et celui du moteur en meme temps).
 
+## Etape G : rang, Nouvelle et la liste (2026-12-02), version 0.0.10
+
+- Moteur 0.10.0 : `choisirAuRang` dans `progression.h` (regle `catalogue-rang`, test `catalogue`) : la liste mise bout a
+  bout en segments de longueur la part ; sans tirage, le segment qui contient la position ; avec tirage, une position a
+  egalite dans plus ou moins 5 % (`Usage::rang = 3`), la queue par `tirerQueue`. Recettes de reference : MIDI et
+  MusicXML identiques a l'octet, seule la ligne de version des rapports monte.
+- Plugin : parametre `rang` (0 a 1, pas de 1e-5, defaut 0,5, affiche en %) ; `surprise` muet (libelle "ancien, muet").
+  `Choix` (accords + `Contexte` : gamme, style, sons, longueur, cases fixees, rang, graine) dans le processeur, l'etat
+  (version 5, enfant CHOIX : `choix` 0 rien, 1 accords, 2 a recalculer ; `x0` a `x7`) et chaque emplacement (memes
+  attributs). Le contexte n'est pas ecrit : relu, il est celui des reglages relus ; a la sauvegarde, un choix qui ne
+  vaut plus pour les reglages n'est pas ecrit.
+- Fil du chef : choix valide, il compose tout de suite puis calcule la liste ; sinon la liste (cache par demande),
+  `choisirProgression` (heritage : surprise et graine ; pas de liste : generateur a 0,5 ; sinon `choisirAuRang`), puis
+  `retenirChoix` chez le processeur, refuse si le choix ou les reglages ont bouge, ou pendant un chargement d'etat ou
+  un rappel d'emplacement : rien n'est publie, la boucle relit (une progression de passage ne s'entend pas). L'interface
+  ecrit toujours apres ses parametres (choix dans la liste : le curseur d'abord ; emplacement : les reglages d'abord) :
+  son choix l'emporte.
+- Interface : `ListeProgressions` (ListBox habillee `droz::ui`) a droite du cycle, un tiers de la largeur (280 a 380
+  pixels) ; liste copiee du chef (`Chef::liste`, `ListeVue`), relevee 10 fois par seconde ; refuse de choisir ou de
+  faire entendre une ligne d'une liste perimee (reglages changes, liste pas encore recalculee). Ecoute d'une ligne :
+  `ecouterProgression`, une suite d'accords dans la demande d'ecoute (taille fixe), enchainee sur le fil audio.
+- Captures : `compost-rang.png` (960 x 720, ligne 12 choisie, ligne 15 preselectionnee) et `compost-rang-min.png` (760
+  x 640, fx-mineur-plus en quatre sons, 8 cases, 53 % du style montre sur 3 657 142 860 permises).
+- Relecture par un second agent (sondes sur 1750 reglages) : corrige le catalogue refuse qui laissait le chef muet
+  (200 cas : styles sans table en quatre sons sur 7 ou 8 cases ; repli sur le generateur), fixer une case a l'accord
+  joue qui changeait les autres, une progression de passage publiee quand l'enregistrement etait refuse, le choix ou
+  l'ecoute dans une liste perimee, la ligne jouee reperee dans une liste d'autres reglages, la selection perdue au
+  changement d'ecriture, le texte d'un pupitre, la precision du curseur (millieme : les lignes rares ne se
+  retrouvaient pas), la liste calculee avant de composer quand le choix vaut. Notes : la graine ne revient a 0 qu'au
+  glisser du curseur ; taper "0,5" dans la boite du rang donne 0,5 % (la valeur est en %) ; une attaque d'ecoute peut
+  tomber un echantillon tot en fin de bloc.
+- pluginval niveau 5 : passe (Linux, local).
+- Build local : dependances X11 et ALSA de `compilation.yml` a installer dans une session neuve.
