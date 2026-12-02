@@ -1098,7 +1098,11 @@ void etape4()
         const auto libre = b.plugin->chef().derniere();
         juce::String e;
         const bool refuse = ! b.plugin->saisirCase (1, "xyz", e) && e.isNotEmpty() && ! b.plugin->saisirCase (9, "I", e);
-        const auto meilleure = b.plugin->suggestions (1).accords.front().chiffrage;
+        const auto premieres = b.plugin->suggestions (1);
+        verifier (premieres && ! premieres.accords.empty(), "saisie : suggestions de la case 1", juce::String (premieres.erreur));
+        if (premieres.accords.empty())
+            return;
+        const auto meilleure = premieres.accords.front().chiffrage;
         const bool pose = b.plugin->saisirCase (1, juce::String::fromUTF8 (meilleure.c_str()), e);
         b.plugin->chef().attendre (20000);
         const auto imposee = b.plugin->chef().derniere();
@@ -1182,6 +1186,24 @@ void etape4()
         for (auto* enfant : xml->getChildIterator())
             n += enfant->hasTagName ("EMPLACEMENTS") || enfant->hasTagName ("CASES") ? 1 : 0;
         verifier (n == 2, "etat : pas de doublon apres relecture");
+
+        // Etat sauve pendant qu'un emplacement etait remis (parametres a moitie changes) : l'emplacement fait foi.
+        if (auto melange = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize())))
+        {
+            for (auto* enfant : melange->getChildIterator())
+                if (enfant->getStringAttribute ("id") == "graine")
+                    enfant->setAttribute ("value", 999.0);
+            if (auto* cs = melange->getChildByName ("CASES"))
+                cs->setAttribute ("c3", "I\nV"); // caractere de controle : case libre, rien ne casse
+            juce::MemoryBlock b3;
+            juce::AudioProcessor::copyXmlToBinary (*melange, b3);
+            PluginProcessor m;
+            m.setStateInformation (b3.getData(), static_cast<int> (b3.getSize()));
+            const bool avantRappel = m.apvts.getRawParameterValue ("graine")->load() == 999.0f && ! m.casesSaisies()[3][0];
+            m.synchroniserEmplacement();
+            verifier (avantRappel && m.apvts.getRawParameterValue ("graine")->load() == 7.0f && m.emplacementCourant() == 1,
+                      "etat : apres chargement, l'emplacement courant fait foi ; caractere de controle ignore");
+        }
     }
 
     // Etat version 2 (avant l'etape 4) : cases libres, emplacements vides, l'emplacement courant prend les reglages.

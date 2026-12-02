@@ -644,6 +644,7 @@ Suggestions suggestions (const Base& base, const Demande& demande, int indice)
     auto& c = *p.c;
     c.b = 1.0;
     c.maximum = false;
+    c.denses.clear(); // les poids se relisent avec ce "b" (aucun n'a encore ete lu : par prudence)
 
     // En boucle, le poids d'une progression ne depend pas de l'evenement par lequel on la commence. Le calcul part
     // d'un couple d'evenements voisins, une fois par couple d'accords possibles : la boucle commence a la case choisie

@@ -199,7 +199,7 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
     r.fusion = choix (pTexture, 1) == 1;
     {
         const juce::SpinLock::ScopedLockType v (verrouCases); // fil du chef ou de l'interface, jamais le fil audio
-        r.cases = cases;
+        r.cases = saisies;
     }
     return true;
 }
@@ -212,7 +212,7 @@ static_assert (std::size (PluginProcessor::idsEmplacement) == PluginProcessor::n
 compost_plugin::CasesSaisies PluginProcessor::casesSaisies() const
 {
     const juce::SpinLock::ScopedLockType v (verrouCases);
-    return cases;
+    return saisies;
 }
 
 bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::String& erreur)
@@ -239,7 +239,7 @@ bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::St
     }
     {
         const juce::SpinLock::ScopedLockType v (verrouCases);
-        cases[static_cast<size_t> (i)] = c;
+        saisies[static_cast<size_t> (i)] = c;
     }
     erreur.clear();
     return true;
@@ -273,7 +273,7 @@ PluginProcessor::Emplacement PluginProcessor::releve() const
     return e;
 }
 
-void PluginProcessor::appliquer (const Emplacement& e)
+void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrouEmplacements libre
 {
     for (int k = 0; k < nbReglagesEmplacement; ++k)
         if (auto* p = apvts.getParameter (idsEmplacement[k]))
@@ -287,7 +287,7 @@ void PluginProcessor::appliquer (const Emplacement& e)
             }
         }
     const juce::SpinLock::ScopedLockType v (verrouCases);
-    cases = e.cases;
+    saisies = e.cases;
 }
 
 int PluginProcessor::emplacementCourant() const
@@ -298,20 +298,32 @@ int PluginProcessor::emplacementCourant() const
 
 void PluginProcessor::synchroniserEmplacement()
 {
-    const juce::ScopedLock v (verrouEmplacements);
-    const int voulu = juce::jlimit (1, nbEmplacements, juce::roundToInt (pEmplacement->load())) - 1;
-    if (voulu == courant)
+    if (chargement.load())
+        return; // un etat se charge (peut-etre depuis un autre fil) : on attend qu'il soit en place
+    Emplacement cible;
     {
-        emplacements[courant] = releve(); // ce qu'on vient de tourner est range dans l'emplacement courant
-        return;
+        const juce::ScopedLock v (verrouEmplacements);
+        const int voulu = juce::jlimit (1, nbEmplacements, juce::roundToInt (pEmplacement->load())) - 1;
+        if (voulu == courant && ! rappeler)
+        {
+            emplacements[courant] = releve(); // ce qu'on vient de tourner est range dans l'emplacement courant
+            return;
+        }
+        if (courant >= 0 && ! rappeler)
+            emplacements[courant] = releve();
+        rappeler = false;
+        courant = voulu;
+        if (! emplacements[courant].rempli)
+        {
+            emplacements[courant] = releve(); // emplacement neuf : copie des reglages du moment
+            return;
+        }
+        cible = emplacements[courant];
+        enApplication = true;
     }
-    if (courant >= 0)
-        emplacements[courant] = releve();
-    courant = voulu;
-    if (emplacements[courant].rempli)
-        appliquer (emplacements[courant]);
-    else
-        emplacements[courant] = releve(); // emplacement neuf : copie des reglages du moment
+    // Hors du verrou : l'hote est prevenu de chaque reglage remis.
+    appliquer (cible);
+    enApplication = false;
 }
 
 //==============================================================================
@@ -748,13 +760,19 @@ juce::File PluginProcessor::ecrireClip (int role) const
     fichier.setTicksPerQuarterNote (ticksParNoire);
     fichier.addTrack (sequence);
 
-    const auto cible = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (nom + ".mid");
-    cible.deleteFile();
-    if (auto flux = cible.createOutputStream())
-    {
-        fichier.writeTo (*flux);
-        flux->flush();
-    }
+    // Un fichier du meme nom encore ouvert par le DAW (meme clip tire deux fois) ne s'efface pas : on en prend un autre
+    // plutot que d'ecrire a la suite de l'ancien.
+    const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory);
+    auto cible = dossier.getChildFile (nom + ".mid");
+    if (cible.exists() && ! cible.deleteFile())
+        cible = dossier.getNonexistentChildFile (nom, ".mid", false);
+    auto flux = cible.createOutputStream();
+    if (flux == nullptr || flux->failedToOpen())
+        return {};
+    flux->setPosition (0);
+    flux->truncate();
+    fichier.writeTo (*flux);
+    flux->flush();
     return cible;
 }
 
@@ -765,6 +783,9 @@ juce::AudioProcessorEditor* PluginProcessor::createEditor()
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    // Le verrou des emplacements d'abord : une sauvegarde depuis un autre fil voit les emplacements et les parametres
+    // du meme instant. Pendant qu'un emplacement est remis, celui-ci fait foi (au rechargement, il est rappele).
+    const juce::ScopedLock verrou (verrouEmplacements);
     auto state = apvts.copyState();
     state.setProperty ("version_etat", stateVersion, nullptr);
     for (const char* type : { "CASES", "EMPLACEMENTS" })
@@ -783,8 +804,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     ecrireCases (casesArbre, casesSaisies());
     state.appendChild (casesArbre, nullptr);
     {
-        const juce::ScopedLock v (verrouEmplacements);
-        if (courant >= 0)
+        if (courant >= 0 && ! enApplication.load() && ! rappeler)
             emplacements[courant] = releve();
         juce::ValueTree tous ("EMPLACEMENTS");
         tous.setProperty ("courant", courant, nullptr);
@@ -816,6 +836,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return; // etat illisible : on garde les reglages courants plutot que de planter
 
     auto state = juce::ValueTree::fromXml (*xml);
+    chargement = true; // la minuterie ne touche plus aux emplacements ni aux parametres jusqu'a la fin
     // Etat d'avant la version 2 : quatre roles (Basse, Accords, Arpege, Melodie). Arpege et Melodie deviennent Accords.
     if (static_cast<int> (state.getProperty ("version_etat", 1)) < 2)
         for (auto enfant : state)
@@ -875,10 +896,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             const int c = static_cast<int> (tous.getProperty ("courant", -1));
             courant = c >= 0 && c < nbEmplacements && emplacements[c].rempli ? c : -1;
         }
+        // L'emplacement courant fait foi : la prochaine synchronisation le remet (parametres et cases), ce qui repare un
+        // etat sauve pendant qu'un emplacement etait remis.
+        rappeler = courant >= 0;
         const juce::SpinLock::ScopedLockType vc (verrouCases);
-        cases = lues;
+        saisies = lues;
     }
     apvts.replaceState (state);
+    chargement = false;
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

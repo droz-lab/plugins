@@ -57,6 +57,9 @@ std::string Reglages::chiffrage (int i) const
 void saisir (CaseSaisie& c, const std::string& texte) noexcept
 {
     c.fill (0);
+    for (const char car : texte)
+        if (static_cast<unsigned char> (car) < 0x20 || car == 0x7F)
+            return; // caractere de controle (etat modifie a la main) : case libre, la recette resterait illisible
     size_t n = std::min (texte.size(), c.size() - 1);
     while (n > 0 && n < texte.size() && (static_cast<unsigned char> (texte[n]) & 0xC0) == 0x80)
         --n; // pas de caractere UTF-8 coupe en deux

@@ -53,7 +53,8 @@ struct Reglages
     std::string chiffrage (int i) const; // vide si la case est libre
 };
 
-// Ecrit "texte" dans une case (tronque a chiffrageMax - 1 octets, jamais au milieu d'un caractere UTF-8).
+// Ecrit "texte" dans une case (tronque a chiffrageMax - 1 octets, jamais au milieu d'un caractere UTF-8). Un caractere
+// de controle laisse la case libre.
 void saisir (CaseSaisie&, const std::string& texte) noexcept;
 
 // Table publiee aux pupitres : de taille fixe, copiable par memcpy.
@@ -81,7 +82,8 @@ bool tableDe (const compost::Composition&, Table&, std::string& erreur);
 std::optional<compost::Demande> demandeDe (const compost::Base&, const Reglages&, std::string& erreur);
 
 // Saisie accord par accord : les accords qu'on peut poser a la case "indice" du cycle, classes par probabilite dans le
-// style (compost::suggestions, memes modele et contraintes que le generateur). Fil de l'interface : quelques ms.
+// style (compost::suggestions, memes modele et contraintes que le generateur). Jusqu'a 0,5 s (8 cases, quatre sons,
+// 21 accords possibles) : l'interface le lancera hors du fil de message (etape 5).
 compost::Suggestions suggestionsDe (const compost::Base&, const Reglages&, int indice);
 
 // Vrai si "chiffrage" se lit dans le mode des reglages (le generateur l'acceptera comme case imposee).

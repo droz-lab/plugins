@@ -615,3 +615,17 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
     case hors du cycle gardee) ; suggestions = moteur ; saisie, graine, liberation ; emplacements ranges, rappeles,
     composes, sauves, relus sans doublon ; etat 2 ; etat hostile ; clips basse et accords, noms. Tests communs : 0
     echec, 0 alerte.
+  - Relecture par un second agent avant fusion (2026-12-02) : generateur identique a l'octet a celui de main sur 6000
+    demandes au hasard (modes, profils, sons, boucle, depart, Surprise, cases imposees dans et hors du mode, emprunts,
+    refus) ; suggestions egales a l'enumeration complete sur 400 cycles (n = 1 et 2 compris). Corrige dans la meme
+    PR : sauvegarde depuis un autre fil (verrou des emplacements pris avant la copie de l'etat ; pendant qu'un
+    emplacement est remis, il fait foi) ; chargement concurrent de la minuterie (drapeau `chargement`, et apres un
+    chargement l'emplacement courant est rappele : un etat sauve a mi-chemin se repare) ; plus de verrou tenu pendant
+    qu'on previent l'hote (risque d'interblocage) ; clip : fichier ancien non effacable (ouvert par le DAW) remplace
+    par un nom libre, jamais d'ecriture a la suite ; caractere de controle dans une case relue : case libre ; cache
+    des poids vide quand `b` est fixe ; test qui pouvait planter sur une liste vide ; commentaire sur la duree des
+    suggestions. Laisse, accepte : un accord lisible mais impossible a sa case (`i7` en triades a cote du depart sur
+    la tonique) est accepte a la saisie, le chef garde la table d'avant et le dit (le selecteur de l'etape 5 ne
+    proposera que les suggestions) ; l'emplacement est lu 20 fois par seconde sur le fil de message, pas a
+    l'echantillon : un rendu hors ligne peut sauter un changement d'emplacement automatise (comme les autres reglages
+    du chef, qui recomposent hors du fil audio).

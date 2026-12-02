@@ -112,6 +112,8 @@ en clair), la case jouee en orange.
 - Chiffrage saisi illisible dans la gamme : refuse a la saisie. Changer de gamme ensuite peut rendre un chiffrage
   hors du vocabulaire : le chef garde la table d'avant et affiche le message.
 - Emplacement change pendant la lecture : nouvelle table a la mesure suivante, comme un reglage.
+- Emplacement automatise et rendu hors ligne : lu 20 fois par seconde sur le fil de message, pas a l'echantillon ; un
+  export plus rapide que le temps reel peut sauter un changement (comme les autres reglages du chef).
 - Transport arrete, boucle, saut : note-off de tout ce qui sonne. Contournement : note-off de tout ; un chef
   contourne continue de diffuser sa table aux pupitres (seule sa propre sortie se tait).
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons : memes notes aux memes echantillons quelle que soit la taille de

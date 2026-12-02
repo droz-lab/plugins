@@ -132,11 +132,15 @@ private:
 
     // Cases saisies : ecrites par l'interface, lues par le fil du chef (jamais le fil audio).
     mutable juce::SpinLock verrouCases;
-    compost_plugin::CasesSaisies cases {};
+    compost_plugin::CasesSaisies saisies {};
 
     mutable juce::CriticalSection verrouEmplacements; // fil de message et sauvegarde de l'etat ; jamais le fil audio
     Emplacement emplacements[nbEmplacements];
     int courant = -1;
+    // Jamais tenu pendant qu'on previent l'hote (risque d'interblocage avec un hote qui sauve depuis un autre fil).
+    std::atomic<bool> chargement { false };   // setStateInformation en cours : la minuterie ne touche a rien
+    std::atomic<bool> enApplication { false }; // un emplacement est remis : la sauvegarde garde ce qu'il range
+    bool rappeler = false;                     // apres un chargement, l'emplacement courant fait foi (verrou tenu)
 
     struct Active
     {
