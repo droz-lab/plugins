@@ -31,7 +31,11 @@ pour l'interface de l'etape G. Disponible des maintenant dans la ligne de comman
 `catalogue_progressions`. Version 0.0.11 (2026-12-02, etape H, styles) : le menu Style a familles fermees est
 remplace par des poids de style (Pop rock, Jazz, Blues, Latin et bresil, Folk et country, Soul et funk, Classique),
 mesures dans ChoCo pour les six nouveaux ; un style principal et "un peu de" un autre se melangent ; chaque ligne de la
-liste dit le style ou elle est la plus courante (score), et un filtre par style montre seulement celles-la.
+liste dit le style ou elle est la plus courante (score), et un filtre par style montre seulement celles-la. Version
+0.0.12 (2026-12-02, etape I, familles de fonctions) : chaque ligne de la liste porte ses familles (cadence parfaite,
+plagale, rompue, demi-cadence, andalouse, axe I V vi IV, annees 50, anatole, ii V I, double plagale, eolienne, navette,
+marche, cycle des quintes, dominante secondaire, emprunt, sans dominante), et un second filtre ouvre la liste par une
+famille. Rien ne change a l'ecoute.
 
 ## Intention
 
@@ -125,11 +129,16 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   communes du style pour les reglages du chef (toutes s'il y en a moins), une ligne chacune : rang, chiffrage (ecriture
   choisie), part du style (probabilite du modele, pas un nombre de morceaux), etiquette : le style ou elle est la plus
   courante et son score (0.0.11, regle `style-score` : "Jazz 2,6" = 2,6 fois plus courante en jazz qu'en moyenne des
-  styles, montre a partir de 1), sinon "rotation du n" (une boucle deja listee jouee a partir d'une autre case) ; les
-  familles a l'etape I. L'info-bulle d'une ligne donne les sept scores. En bas, a droite de "Choisir", le filtre par
-  style (regle `style-filtre`, 0.0.11) : "Tous les styles" ou un style, qui montre seulement les lignes de score d'au
-  moins 1 dans ce style ("n sur 500 montrees") ; le numero reste le rang dans la liste entiere, rien n'est retire du
-  catalogue (le curseur et Nouvelle la parcourent toujours toute). Propre a l'instance, garde dans l'etat. Au-dessus :
+  styles, montre a partir de 1), sinon "rotation du n" (une boucle deja listee jouee a partir d'une autre case). Sous
+  les accords, en petit, les familles de fonctions de la progression (0.0.12, regles `famille-...`,
+  `savoir/regles/familles-fonctions.json` : "andalouse, parfaite, demi-cadence"). L'info-bulle d'une ligne donne les
+  sept scores et les noms entiers des familles. Sous la liste, cote a cote, les deux entrees : le filtre par style
+  (regle `style-filtre`, 0.0.11) : "Tous les styles" ou un style, qui montre seulement les lignes de score d'au moins 1
+  dans ce style ; le filtre par famille (regle `famille-filtre`, 0.0.12) : "Toutes les familles" ou une famille, qui
+  montre seulement les lignes qui la portent, toujours de la plus commune a la plus rare. Les deux s'ajoutent ("n sur
+  500" a droite de "Choisir") ; le numero reste le rang dans la liste entiere, rien n'est retire du catalogue (le
+  curseur et Nouvelle la parcourent toujours toute). Propres a l'instance, gardes dans l'etat (le filtre par famille par
+  l'identifiant de sa regle). Au-dessus :
   la part du style montree et le nombre de progressions permises. La ligne jouee est en orange ; jouee hors de la liste :
   "Jouee : hors de la liste (plus rare)". Clic sur une ligne : on entend la progression (ses accords l'un apres
   l'autre, 0,6 s chacun, comme l'ecoute du selecteur) et elle est preselectionnee ; double-clic, Entree ou "Choisir" :
@@ -306,6 +315,12 @@ Set, repli par memoire partagee entre processus.
   sous-corpus de ChoCo gardes et regle de genre iReal Pro (voir `savoir/tables/NOTICE.md`) ; le score compare des
   modeles de tailles differentes (un petit corpus, le blues, sort souvent devant sur des progressions peu vues partout)
   : a ecouter. Chordonomicon (styles que ChoCo ne couvre pas : electro, hip-hop, reggae, metal) reste a faire.
+- Familles de fonctions (0.0.12, etape I ; cadrage du catalogue, section 4 et etape 5) : 17 regles sourcees (Wikipedia
+  EN et FR, Open Music Theory, Biamonte 2010, Temperley 2011), lues sur les accords (fondamentale et qualite), boucle
+  comprise ; une progression peut en porter plusieurs. SUPPOSE (0.0.12) : marche harmonique a partir de trois enonces
+  d'un modele de deux accords ; filtre d'affichage seulement, comme celui des styles ; en boucle, la reprise compte
+  (V I IV en boucle est un cycle de quintes) ; l'andalouse n'est cherchee que sur la tonique mineure (pas en majeur
+  relatif, vi V IV III) ; menus deroulants sans double-clic, le defaut ecrit dans l'info-bulle (comme les autres menus).
 - SUPPOSE : un emplacement neuf copie les reglages du moment ; tourner un reglage le range tout de suite (pas de
   bouton "ranger").
 - SUPPOSE (etape 5) : emprunts sans probabilite (le moteur ne classe que les accords de la recette).

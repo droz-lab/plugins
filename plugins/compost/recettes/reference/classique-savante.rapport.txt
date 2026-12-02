@@ -1,4 +1,4 @@
-Compost, moteur 0.11.0, format de base 1
+Compost, moteur 0.12.0, format de base 1
 Recette : Choral en re majeur ; re ionien, style classique-savante, tempo 72, mesure 4/4, graine 1
 
 Section A : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50

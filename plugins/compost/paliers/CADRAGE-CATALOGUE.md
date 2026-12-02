@@ -410,7 +410,8 @@ de Fx.
    encore ; voir `PALIER-2.md`, etape H.
 5. Familles de fonctions. Regles de reconnaissance sourcees, etiquettes dans le catalogue, entree par famille.
    C'est fait quand : chaque regle a son test (exemples positifs et negatifs) et sa source ; une progression peut
-   porter plusieurs familles.
+   porter plusieurs familles. Fait le 2026-12-02 (0.0.12, etape I de la chaine) : 17 familles,
+   `savoir/regles/familles-fonctions.json` ; voir `PALIER-2.md`, etape I.
 6. Pistes. D'abord l'essai : un VST3 en effet MIDI devant un instrument dans Live 12, resultat note. Puis un Set
    modele en groupes (option C) ; essai du port Windows MIDI Services dans Live 12 sous Windows (option D), latence
    mesuree ; si l'essai est bon et que Fx le veut, l'option, envoi hors du fil audio. C'est fait quand : les deux

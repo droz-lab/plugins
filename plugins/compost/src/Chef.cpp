@@ -649,6 +649,40 @@ bool noterStyles (const compost::Base& base, const compost::Demande& d, std::vec
     return true;
 }
 
+bool noterFamilles (const compost::Base& base, const compost::Demande& d, std::vector<LigneListe>& lignes, std::string& erreur)
+{
+    const LocaleC localeC;
+    const auto* mode = base.mode (d.mode);
+    const auto* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr)
+    {
+        erreur = "mode inconnu : " + d.mode;
+        return false;
+    }
+    for (auto& l : lignes)
+    {
+        std::vector<compost::Accord> accords;
+        for (const auto& c : l.cases)
+        {
+            const auto lu = compost::lireAccord (*s, mode->degres, c);
+            if (! lu)
+            {
+                erreur = "accord illisible dans la liste : " + c;
+                return false;
+            }
+            accords.push_back (*lu.valeur);
+        }
+        l.familles = compost::famillesDe (*s, mode->degres, accords, d.boucle);
+    }
+    erreur.clear();
+    return true;
+}
+
+bool montreeParFamille (const LigneListe& l, int filtre) noexcept
+{
+    return filtre < 0 || filtre >= compost::nbFamilles || (l.familles & (1u << filtre)) != 0;
+}
+
 bool montreeParFiltre (const LigneListe& l, int filtre) noexcept
 {
     return filtre < 0 || filtre >= nbStylesPeses || l.scores[static_cast<size_t> (filtre)] >= static_cast<float> (compost::seuilFiltreStyle);
@@ -1029,6 +1063,7 @@ const compost::Catalogue& Chef::catalogueDe (const Reglages& r, std::string& err
     {
         std::string inutile;
         nouvelle->notee = noterStyles (base, *d, nouvelle->lignes, inutile);
+        nouvelle->familles = noterFamilles (base, *d, nouvelle->lignes, inutile);
     }
     erreur = erreurCatalogue;
     const juce::ScopedLock verrou (verrouEtat);

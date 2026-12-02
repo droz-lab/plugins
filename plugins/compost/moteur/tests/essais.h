@@ -21,3 +21,4 @@ void essaisMotifs (const std::filesystem::path& exemples, const std::filesystem:
 void essaisSuggestions (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // saisie accord par accord
 void essaisCatalogue (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // catalogue des progressions
 void essaisStyles (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // tables par style, ponderation, scores
+void essaisFamilles (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // familles de fonctions

@@ -45,6 +45,7 @@ add_library(compost_moteur STATIC
   src/recette.cpp
   src/export.cpp
   src/motifs.cpp
+  src/familles.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -57,6 +58,7 @@ add_library(compost_moteur STATIC
   include/compost/voix.h
   include/compost/recette.h
   include/compost/motifs.h
+  include/compost/familles.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -91,6 +93,7 @@ add_executable(compost_moteur_tests
   tests/catalogue_tests.cpp
   tests/styles_tests.cpp
   tests/motifs_tests.cpp
+  tests/familles_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")

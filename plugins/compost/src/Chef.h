@@ -2,6 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include "compost/familles.h"
 #include "compost/motifs.h"
 #include "compost/progression.h"
 #include "compost/recette.h"
@@ -289,6 +290,8 @@ struct LigneListe
     int rotationDe = -1;            // en boucle : rang d'une ligne d'avant dont elle est une rotation, -1 sinon
     // Scores de style (regle style-score), dans l'ordre de stylesPeses : 1 = aussi courante qu'en moyenne des styles.
     std::array<float, nbStylesPeses> scores {};
+    // Familles de fonctions (regles famille-...) : bit k = compost::familles()[k].
+    std::uint32_t familles = 0;
 };
 struct ListeVue
 {
@@ -298,6 +301,7 @@ struct ListeVue
     double masse = 0.0, permises = 0.0;
     bool complet = false;
     bool notee = false;        // les scores de style sont la
+    bool familles = false;     // les familles de fonctions sont la
     std::string erreur;
 };
 // Rotations : pour chaque ligne, la premiere ligne d'avant qui joue la meme boucle a partir d'une autre case.
@@ -307,6 +311,12 @@ bool noterStyles (const compost::Base&, const compost::Demande&, std::vector<Lig
 // Le filtre par style de la liste (regle style-filtre) : la ligne est montree si son score dans le style "filtre"
 // (rang dans stylesPeses) atteint compost::seuilFiltreStyle ; filtre -1 : toutes.
 bool montreeParFiltre (const LigneListe&, int filtre) noexcept;
+// Les familles de fonctions de chaque ligne (compost::famillesDe, lues dans le mode et la boucle de la demande). Faux si
+// le mode est inconnu ou un accord illisible.
+bool noterFamilles (const compost::Base&, const compost::Demande&, std::vector<LigneListe>&, std::string& erreur);
+// Le filtre par famille (regle famille-filtre) : la ligne porte la famille "filtre" (rang dans compost::familles()) ;
+// filtre -1 : toutes. Il s'ajoute au filtre par style.
+bool montreeParFamille (const LigneListe&, int filtre) noexcept;
 
 // Table du chef mise a disposition des pupitres du meme processus (palier 2, etape 3). Un seul chef y ecrit a la fois
 // (le meneur), depuis son fil hors temps reel ; les pupitres la lisent sur leur fil audio par un ScopedTryLock et

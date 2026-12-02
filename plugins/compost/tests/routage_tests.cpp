@@ -3047,6 +3047,55 @@ void stylesH()
         q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
         verifier (q.filtreStyle.load() == 1, "liste : le filtre revient avec l'etat");
 
+        // Familles de fonctions (etape I, regles famille-...) : chaque ligne porte ses familles, le filtre par famille
+        // garde exactement les lignes qui la portent, s'ajoute au filtre par style et revient avec l'etat.
+        {
+            const int plagale = compost::familleDe ("famille-cadence-plagale");
+            p.filtreStyle = -1;
+            p.filtreFamille = plagale;
+            liste.relever();
+            int avecPlagale = 0, avecStyleEtPlagale = 0;
+            for (size_t i = 0; vue != nullptr && i < vue->lignes.size(); ++i)
+                if ((vue->lignes[i].familles & (1u << plagale)) != 0)
+                {
+                    ++avecPlagale;
+                    if (vue->lignes[i].scores[1] >= 1.0f)
+                        ++avecStyleEtPlagale;
+                }
+            const int premiereMontree = liste.ligneDeMontree (0);
+            verifier (vue != nullptr && vue->familles && avecPlagale > 0 && avecPlagale < liste.nbLignes()
+                          && liste.nbMontrees() == avecPlagale && liste.texteLigne (premiereMontree).contains ("plagale"),
+                      "liste : filtre par famille (plagale), seulement les lignes qui la portent",
+                      juce::String (liste.nbMontrees()) + " sur " + juce::String (liste.nbLignes()) + " ; "
+                          + liste.texteLigne (premiereMontree));
+            int sansFamille = 0;
+            for (size_t i = 0; vue != nullptr && i < vue->lignes.size(); ++i)
+                sansFamille += vue->lignes[i].familles == 0 ? 1 : 0;
+            verifier (vue != nullptr && sansFamille < liste.nbLignes() / 2, "liste : la plupart des lignes portent une famille",
+                      juce::String (sansFamille) + " sans famille");
+            p.filtreStyle = 1;
+            liste.relever();
+            verifier (liste.nbMontrees() == avecStyleEtPlagale, "liste : filtres style et famille ensemble",
+                      juce::String (liste.nbMontrees()) + " / " + juce::String (avecStyleEtPlagale));
+            juce::MemoryBlock bloc2;
+            p.getStateInformation (bloc2);
+            PluginProcessor r;
+            r.setStateInformation (bloc2.getData(), static_cast<int> (bloc2.getSize()));
+            verifier (r.filtreFamille.load() == plagale && r.filtreStyle.load() == 1, "liste : le filtre par famille revient avec l'etat");
+            // Un etat sans "filtre_famille" (0.0.11) : toutes les familles.
+            if (auto xml = juce::AudioProcessor::getXmlFromBinary (bloc2.getData(), static_cast<int> (bloc2.getSize())))
+            {
+                xml->removeAttribute ("filtre_famille");
+                juce::MemoryBlock ancien;
+                juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+                PluginProcessor s;
+                s.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+                verifier (s.filtreFamille.load() == -1, "liste : un etat 0.0.11 montre toutes les familles");
+            }
+            p.filtreFamille = -1;
+            liste.relever();
+        }
+
         // Un style principal et un peu d'un autre : la liste se recalcule avec le melange.
         regler (p, "poids_pop_rock", 0.0f);
         regler (p, "poids_jazz", 1.0f);
@@ -3076,6 +3125,24 @@ void stylesH()
             f.deleteFile();
             juce::FileOutputStream out (f);
             juce::PNGImageFormat().writeImageToStream (img, out);
+
+            // Etape I : toutes les lignes avec leurs familles, puis l'entree par famille (ii V I) sans filtre de style.
+            p.filtreStyle = -1;
+            p.filtreFamille = -1;
+            liste.relever();
+            const auto toutes = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f2 = juce::File (dossier).getChildFile ("compost-familles-liste.png");
+            f2.deleteFile();
+            juce::FileOutputStream out2 (f2);
+            juce::PNGImageFormat().writeImageToStream (toutes, out2);
+            p.filtreFamille = compost::familleDe ("famille-ii-v-i");
+            liste.relever();
+            liste.preselectionner (liste.ligneDeMontree (1));
+            const auto iiVI = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f3 = juce::File (dossier).getChildFile ("compost-familles.png");
+            f3.deleteFile();
+            juce::FileOutputStream out3 (f3);
+            juce::PNGImageFormat().writeImageToStream (iiVI, out3);
         }
         p.editorBeingDeleted (ed.get());
     }

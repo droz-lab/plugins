@@ -197,11 +197,13 @@ def analyser_suite(accords, tonique: str, mode: str, style: str, sons: int = 3, 
 def catalogue_progressions(mode: str, style: str, accords: int = 4, sons: int = 3, k: int = 50,
                            progression: list[str] | None = None, emprunts: list[str] | None = None,
                            boucle: bool = True, depart_tonique: bool = True, graine: int = 0,
-                           tonique: str = "do") -> str:
+                           tonique: str = "do", famille: str = "") -> str:
     """Les k progressions les plus probables du style pour un cycle de `accords` cases (ou le cycle `progression`, "?"
     pour une case libre), de la plus probable a la moins, avec leur part du style, leur contenu d'information et, en fin
-    de ligne, les deux styles ou chacune est la plus courante avec leur score (1 = aussi courante qu'en moyenne) ; le
-    nombre de progressions permises, la masse couverte, et un tirage dans la queue avec la graine. N'ecrit rien."""
+    de ligne, les deux styles ou chacune est la plus courante avec leur score (1 = aussi courante qu'en moyenne), puis
+    entre crochets ses familles de fonctions (cadence andalouse, axe, plagale...) ; le nombre de progressions
+    permises, la masse couverte, et un tirage dans la queue avec la graine. `famille` (par exemple "andalouse") :
+    seulement les lignes de cette famille, numerotees comme dans la liste entiere. N'ecrit rien."""
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= 500:
         raise ErreurCompost("k : un entier de 1 a 500 (la liste du plugin ; la ligne de commande va jusqu'a 10 000)")
     section: dict = {"nom": "A"}
@@ -222,7 +224,8 @@ def catalogue_progressions(mode: str, style: str, accords: int = 4, sons: int = 
         ici = Path(provisoire)
         (ici / "catalogue.json").write_text(json.dumps(recette, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         try:
-            return _lancer(["catalogue", "catalogue.json", "--k", str(k)], ici)
+            return _lancer(["catalogue", "catalogue.json", "--k", str(k)]
+                           + (["--famille", famille.strip()] if famille and famille.strip() else []), ici)
         except ErreurCompost as e:
             texte = str(e)
             for debut in ("catalogue.json : ", 'section "A" (sections[0]) : '):

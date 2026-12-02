@@ -165,7 +165,8 @@ private:
 };
 
 /** La liste des progressions (etape G ; cadrage du catalogue, section 2.4) : les 500 plus communes du style pour les
-    reglages du chef, une ligne chacune (rang, chiffrage, part du style, etiquette), dans la fenetre a droite du cycle,
+    reglages du chef, une ligne chacune (rang, chiffrage, familles de fonctions, part du style, etiquette de style),
+    filtrable par style et par famille, dans la fenetre a droite du cycle,
     sans rien recouvrir (retour d'ecoute 5). Comme le selecteur : un clic fait entendre la progression et la
     preselectionne ; double-clic, Entree ou "Choisir" la fixe (ses accords sont enregistres, le curseur Commune -> Rare
     se pose sur elle). La ligne jouee est en orange. La liste vient du fil du chef (calculee hors du fil de message). */
@@ -183,13 +184,14 @@ public:
     int nbLignes() const noexcept { return vue != nullptr ? static_cast<int> (vue->lignes.size()) : 0; }
     int ligneJouee() const noexcept { return jouee; } // -1 : hors de la liste (la queue) ou pas encore de liste
     juce::String texteLigne (int ligne) const;      // rang, chiffrage, part, etiquette (tests) ; ligne = rang dans la liste entiere
-    int nbMontrees() const noexcept { return static_cast<int> (montrees.size()); } // apres le filtre par style
+    int nbMontrees() const noexcept { return static_cast<int> (montrees.size()); } // apres les filtres (style, famille)
     int ligneDeMontree (int rangee) const noexcept { return ligneDe (rangee); }   // tests et capture
     juce::ComboBox& menuFiltre() noexcept { return filtre; }
+    juce::ComboBox& menuFamille() noexcept { return filtreFam; }
     void preselectionner (int ligne);               // clic : on entend
     bool choisir (int ligne);                       // double-clic, Entree, "Choisir"
 
-    static constexpr int hauteurLigne = 20;
+    static constexpr int hauteurLigne = 32; // deux lignes : les accords, puis leurs familles de fonctions en petit
 
 private:
     int getNumRows() override { return nbMontrees(); }
@@ -205,6 +207,7 @@ private:
 
     juce::String chiffrage (int ligne) const;   // dans l'ecriture choisie
     juce::String etiquette (int ligne) const;
+    juce::String famillesTexte (int ligne) const; // noms courts des familles de fonctions, "" s'il n'y en a pas
     bool aJour() const;                         // la liste est celle des reglages courants
 
     PluginProcessor& processor;
@@ -218,11 +221,12 @@ private:
     juce::String info;
 
     std::vector<int> montrees; // rangs (dans vue->lignes) des lignes que le filtre montre
-    int filtreVu = -2;
+    int filtreVu = -2, filtreFamilleVu = -2;
 
     juce::ListBox boite;
     juce::TextButton choisirBouton;
     juce::ComboBox filtre; // filtre par style (regle style-filtre) : 1 = tous, k + 2 = style k de stylesPeses
+    juce::ComboBox filtreFam; // filtre par famille (regle famille-filtre) : 1 = toutes, k + 2 = compost::familles()[k]
     juce::Rectangle<int> zoneInfo, zoneAide;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ListeProgressions)

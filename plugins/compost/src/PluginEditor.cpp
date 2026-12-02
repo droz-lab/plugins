@@ -869,7 +869,7 @@ ListeProgressions::ListeProgressions (PluginProcessor& p) : processor (p), boite
         filtre.addItem (nomStyle (k), k + 2);
     filtre.setTooltip (utf8 ("Montre seulement les progressions courantes dans un style (score d'au moins 1 : au moins "
                              "aussi courantes qu'en moyenne des styles). Rien n'est retiré du catalogue : le curseur "
-                             "Commune → Rare et Nouvelle parcourent toujours toute la liste. Double-clic : tous."));
+                             "Commune → Rare et Nouvelle parcourent toujours toute la liste. Par défaut : tous."));
     filtre.setSelectedId (processor.filtreStyle.load() + 2, juce::dontSendNotification);
     filtre.onChange = [this]
     {
@@ -877,6 +877,20 @@ ListeProgressions::ListeProgressions (PluginProcessor& p) : processor (p), boite
         relever();
     };
     addAndMakeVisible (filtre);
+    filtreFam.addItem (utf8 ("Toutes les familles"), 1);
+    for (int k = 0; k < compost::nbFamilles; ++k)
+        filtreFam.addItem (utf8 (compost::familles()[static_cast<size_t> (k)].nom), k + 2);
+    filtreFam.setTooltip (utf8 ("Entrée par famille de fonctions : montre seulement les progressions qui la portent "
+                                "(cadences, schémas comme l'andalouse ou l'axe I V vi IV, emprunts...), toujours de la plus "
+                                "commune à la plus rare. S'ajoute au filtre par style. Rien n'est retiré du catalogue : le "
+                                "curseur Commune → Rare et Nouvelle parcourent toujours toute la liste. Par défaut : toutes."));
+    filtreFam.setSelectedId (processor.filtreFamille.load() + 2, juce::dontSendNotification);
+    filtreFam.onChange = [this]
+    {
+        processor.filtreFamille = juce::jlimit (-1, compost::nbFamilles - 1, filtreFam.getSelectedId() - 2);
+        relever();
+    };
+    addAndMakeVisible (filtreFam);
     relever();
     startTimerHz (10);
 }
@@ -924,10 +938,11 @@ bool ListeProgressions::relever()
         jouee = -2;
         changee = true;
     }
-    if (const int f = processor.filtreStyle.load(); f != filtreVu)
+    if (const int f = processor.filtreStyle.load(), g = processor.filtreFamille.load(); f != filtreVu || g != filtreFamilleVu)
     {
-        // Le filtre a change (menu, etat relu) : autres rangees montrees, la selection ne vaut plus.
+        // Un filtre a change (menu, etat relu) : autres rangees montrees, la selection ne vaut plus.
         filtre.setSelectedId (f + 2, juce::dontSendNotification);
+        filtreFam.setSelectedId (g + 2, juce::dontSendNotification);
         filtrer();
         boite.updateContent();
         boite.deselectAllRows();
@@ -974,12 +989,15 @@ bool ListeProgressions::relever()
 void ListeProgressions::filtrer()
 {
     filtreVu = processor.filtreStyle.load();
+    filtreFamilleVu = processor.filtreFamille.load();
     montrees.clear();
     if (vue == nullptr)
         return;
     const bool filtrant = filtreVu >= 0 && vue->notee;
+    const bool parFamille = filtreFamilleVu >= 0 && vue->familles;
     for (size_t i = 0; i < vue->lignes.size(); ++i)
-        if (! filtrant || compost_plugin::montreeParFiltre (vue->lignes[i], filtreVu))
+        if ((! filtrant || compost_plugin::montreeParFiltre (vue->lignes[i], filtreVu))
+            && (! parFamille || compost_plugin::montreeParFamille (vue->lignes[i], filtreFamilleVu)))
             montrees.push_back (static_cast<int> (i));
 }
 
@@ -1002,7 +1020,7 @@ juce::String ListeProgressions::chiffrage (int ligne) const
 juce::String ListeProgressions::etiquette (int ligne) const
 {
     // Le style ou la progression est la plus courante, avec son score (etape H, regle style-score), s'il depasse 1 ;
-    // sinon la rotation d'une boucle deja listee (etape G). Les familles de fonctions viendront a l'etape I.
+    // sinon la rotation d'une boucle deja listee (etape G). Les familles de fonctions ont leur texte (famillesTexte).
     if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
         return {};
     const auto& l = vue->lignes[static_cast<size_t> (ligne)];
@@ -1015,12 +1033,20 @@ juce::String ListeProgressions::etiquette (int ligne) const
     return l.rotationDe >= 0 ? utf8 ("rotation du ") + juce::String (l.rotationDe + 1) : juce::String();
 }
 
+juce::String ListeProgressions::famillesTexte (int ligne) const
+{
+    if (vue == nullptr || ! vue->familles || ligne < 0 || ligne >= nbLignes())
+        return {};
+    return utf8 (compost::nomsFamilles (vue->lignes[static_cast<size_t> (ligne)].familles));
+}
+
 juce::String ListeProgressions::texteLigne (int ligne) const
 {
     if (vue == nullptr || ligne < 0 || ligne >= nbLignes())
         return {};
     return juce::String (ligne + 1) + "  " + chiffrage (ligne) + "  " + partTexte (vue->lignes[static_cast<size_t> (ligne)].part)
-           + (etiquette (ligne).isNotEmpty() ? "  " + etiquette (ligne) : juce::String());
+           + (etiquette (ligne).isNotEmpty() ? "  " + etiquette (ligne) : juce::String())
+           + (famillesTexte (ligne).isNotEmpty() ? "  [" + famillesTexte (ligne) + "]" : juce::String());
 }
 
 juce::String ListeProgressions::getTooltipForRow (int rangee)
@@ -1044,6 +1070,18 @@ juce::String ListeProgressions::getTooltipForRow (int rangee)
             t << (k > 0 ? ", " : "") << nomStyle (ordre[static_cast<size_t> (k)]) << " " << scoreTexte (l.scores[static_cast<size_t> (ordre[static_cast<size_t> (k)])]);
         t << ".";
     }
+    if (vue->familles && l.familles != 0)
+    {
+        t << utf8 (" Familles de fonctions : ");
+        bool premiere = true;
+        for (int k = 0; k < compost::nbFamilles; ++k)
+            if ((l.familles & (1u << k)) != 0)
+            {
+                t << (premiere ? "" : ", ") << utf8 (compost::familles()[static_cast<size_t> (k)].nom);
+                premiere = false;
+            }
+        t << ".";
+    }
     if (l.rotationDe >= 0)
         t << utf8 (" Même boucle que le n° ") << (l.rotationDe + 1) << utf8 (", jouée à partir d'une autre case.");
     t << utf8 (" Clic : l'entendre. Double-clic : la jouer.");
@@ -1061,11 +1099,15 @@ void ListeProgressions::paintListBoxItem (int rangee, juce::Graphics& g, int lar
         g.setColour (c::line);
         g.fillRect (0, 0, largeur, hauteur);
     }
-    auto zone = juce::Rectangle<int> (0, 0, largeur, hauteur).reduced (6, 0);
+    // Premiere ligne : rang, accords, style, part. Seconde, en petit sous les accords : les familles de fonctions.
+    auto tout = juce::Rectangle<int> (0, 0, largeur, hauteur).reduced (6, 2);
+    auto zone = tout.removeFromTop (juce::jmin (18, tout.getHeight()));
+    auto dessous = tout;
     g.setFont (droz::ui::body (11.0f));
     g.setColour (joue ? c::accent : c::dim);
     g.drawText (juce::String (ligne + 1), zone.removeFromLeft (30), juce::Justification::centredRight);
     zone.removeFromLeft (10);
+    dessous.removeFromLeft (40);
     g.setColour (joue ? c::accent : c::dim);
     g.drawText (partTexte (vue->lignes[static_cast<size_t> (ligne)].part), zone.removeFromRight (54), juce::Justification::centredRight);
     const auto e = etiquette (ligne);
@@ -1075,6 +1117,12 @@ void ListeProgressions::paintListBoxItem (int rangee, juce::Graphics& g, int lar
     g.setFont (droz::ui::body (13.0f));
     g.setColour (joue ? c::accent : c::text);
     g.drawText (chiffrage (ligne), zone, juce::Justification::centredLeft, true);
+    if (const auto f = famillesTexte (ligne); f.isNotEmpty() && dessous.getHeight() >= 8)
+    {
+        g.setFont (droz::ui::body (10.0f));
+        g.setColour (joue ? c::accent : c::dim);
+        g.drawText (f, dessous, juce::Justification::centredLeft, true);
+    }
 }
 
 bool ListeProgressions::aJour() const
@@ -1112,9 +1160,14 @@ void ListeProgressions::resized()
     zone.removeFromBottom (6);
     choisirBouton.setBounds (bas.removeFromLeft (84));
     bas.removeFromLeft (m::gap);
-    filtre.setBounds (bas.removeFromRight (juce::jmin (132, bas.getWidth() / 2)));
-    bas.removeFromRight (m::gap);
     zoneAide = bas;
+    // Les deux entrees de la liste, cote a cote au-dessus des boutons : par style, par famille de fonctions.
+    auto filtres = zone.removeFromBottom (m::row);
+    zone.removeFromBottom (6);
+    const int moitie = (filtres.getWidth() - m::gap) / 2;
+    filtre.setBounds (filtres.removeFromLeft (moitie));
+    filtres.removeFromLeft (m::gap);
+    filtreFam.setBounds (filtres);
     boite.setBounds (zone);
 }
 
@@ -1130,9 +1183,10 @@ void ListeProgressions::paint (juce::Graphics& g)
         texte = utf8 ("Le chef classe les progressions...");
     g.drawText (texte, zoneInfo, juce::Justification::centredLeft, true);
     juce::String aide = utf8 ("Clic : entendre. Double-clic : jouer.");
-    if (chef && vue != nullptr && filtreVu >= 0 && aJour())
-        aide = vue->notee ? juce::String (nbMontrees()) + utf8 (" sur ") + juce::String (nbLignes())
-                          : utf8 ("Scores de style indisponibles : filtre sans effet.");
+    if (chef && vue != nullptr && (filtreVu >= 0 || filtreFamilleVu >= 0) && aJour())
+        aide = (filtreVu >= 0 && ! vue->notee) ? utf8 ("Scores de style indisponibles : filtre sans effet.")
+               : (filtreFamilleVu >= 0 && ! vue->familles) ? utf8 ("Familles indisponibles : filtre sans effet.")
+                                                            : juce::String (nbMontrees()) + utf8 (" sur ") + juce::String (nbLignes());
     const bool rare = chef && horsListe && aJour();
     if (rare)
         aide = utf8 ("Jouée : hors de la liste (plus rare).");

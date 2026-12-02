@@ -327,6 +327,33 @@ notice (`savoir/tables/NOTICE.md`) et l'empreinte de l'archive ; le modele devie
 - Reste de l'etape 4 du cadrage : Chordonomicon en comptages agreges (styles absents de ChoCo). Suite : etape I,
   familles de fonctions.
 
+## Etape I (2026-12-02) : familles de fonctions, 0.0.12
+
+Fait (cadrage du catalogue, section 4 et etape 5 ; `DECISIONS.md`, retour d'ecoute 2 : "les deux modeles", liste classee
+puis familles) : 17 familles reconnues sur les accords d'une progression (`moteur/include/compost/familles.h`), chacune
+regle de la base avec sa definition, sa source lue le 2026-12-02 et son test (`savoir/regles/familles-fonctions.json`,
+test `familles`, exemples positifs et negatifs par famille) ; une progression peut en porter plusieurs. Etiquettes sous
+chaque ligne de la liste, filtre par famille a cote du filtre par style (regle `famille-filtre`), dans la ligne de
+commande (`compost catalogue --famille`) et l'outil MCP (`famille`). Moteur 0.12.0, plugin 0.0.12. Rien ne change a
+l'ecoute.
+
+- Familles : andalouse, axe (I V vi IV et rotations, lecture mineure i bVI bIII bVII), annees 50, anatole (I vi ii V,
+  iii vi ii V, VI7 II7), ii V I, double plagale, eolienne (et Mario), navette, marche, cadence parfaite (au sens large :
+  authentique, V renverse et vii° compris), plagale, rompue, demi-cadence, cycle des quintes, dominante secondaire,
+  emprunt (mode parallele, majeur <-> mineur naturel), sans dominante. Les cadences phrygienne (iv6 V) et la
+  substitution tritonique ne sont pas reconnues.
+- SUPPOSE (0.0.12) : marche harmonique a partir de trois enonces d'un modele de deux accords (deux feraient d'I IV V I
+  une marche) ; filtre d'affichage seulement, comme le filtre par style ; en boucle, la reprise compte (V I IV en
+  boucle est un cycle de quintes : 12 des 186 boucles de 4 triades en ionien le portent par la reprise) ; andalouse
+  seulement sur la tonique mineure ; menus de filtre sans double-clic (defaut dans l'info-bulle, comme les autres menus,
+  supposition de l'etape 5).
+- Constate (0.0.12) : sans emprunts declares, le catalogue d'un mode diatonique ne contient aucun accord hors du mode,
+  donc ni "emprunt" ni "V/x" ; ces familles servent avec les emprunts et les cases fixees au selecteur. En eolien, IV
+  (majeur, dorien) suivi de bVII se lit V/x ; en pentatonique mineure, un enchainement diatonique du mineur naturel peut
+  aussi se lire V/x : a ecouter.
+- Lignes de la liste sur deux rangs (32 pixels) : les accords, puis les familles en petit ; a la taille minimale, quatre
+  lignes et demie visibles.
+
 ## Retours d'ecoute du 0.1 (2026-12-02), etape A : 0.0.3
 
 Fait : ordre du menu des gammes, tonique a egalite en dieses, reglage `chiffrage`, reglage `communes`, case liberee

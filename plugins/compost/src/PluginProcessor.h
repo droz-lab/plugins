@@ -128,6 +128,9 @@ public:
     // Filtre par style de la liste (etape H, regle style-filtre) : rang dans stylesPeses, -1 = tous. Affichage seulement,
     // garde dans l'etat (pas un parametre de l'hote : il ne change pas le son).
     std::atomic<int> filtreStyle { -1 };
+    // Filtre par famille de fonctions (etape I, regle famille-filtre) : rang dans compost::familles(), -1 = toutes. Meme
+    // statut que le filtre par style ; les deux s'ajoutent.
+    std::atomic<int> filtreFamille { -1 };
 
     // Identifiant unique de l'instance dans le processus (Diffusion::nouvelIdentifiant).
     const std::uint64_t identifiant;

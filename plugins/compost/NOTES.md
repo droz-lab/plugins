@@ -928,3 +928,34 @@ Les lecons utiles a tous sont dans `docs/PIEGES.md`.
   passe (Linux). Capture `compost-styles.png` (jazz et un peu de latin, filtre Jazz, 312 lignes sur 500).
 - Reste : Chordonomicon (electro, hip-hop, reggae, metal) en comptages agreges tant que Compost est gratuit
   (DECISIONS, reponse 3) ; familles de fonctions (etape I).
+
+## Etape I : familles de fonctions (2026-12-02), version 0.0.12
+
+- Sources lues le 2026-12-02 (par un agent, WebFetch) : Wikipedia EN (Cadence, Plagal cadence, Andalusian cadence,
+  ii-V-I, '50s progression, I-V-vi-IV, Secondary chord, Borrowed chord, Sequence, Turnaround, Backdoor progression),
+  Wikipedia FR (Cadence harmonique, Cellule-anatole, Anatole), Open Music Theory (four-chord schemas, modal schemas,
+  blues-based schemas, intro to pop schemas, modal mixture, tonicization, ii-V-I, diatonic sequences), Biamonte 2010,
+  Temperley 2011. Page Wikipedia "I-vi-ii-V" refusee par la session : lue sur le miroir Wikiwand (Circle progression).
+  Aucune page francaise ne dit "cadence anatole" : le terme est "anatole" ou "cellule-anatole".
+- Moteur 0.12.0 : `familles.h` / `familles.cpp` (`famillesDe`, `filtrerFamille`, `nomsFamilles`, `familleDe`), 17
+  familles dans l'ordre d'affichage (schemas nommes, cadences, procedes), un masque de bits par progression. Les
+  intervalles (tierces, quintes, septiemes, degres) viennent du systeme, rien en dur. Regles `famille-lecture`, une par
+  famille, `famille-filtre` (test `familles`, `tests/familles_tests.cpp`). Fichier `regles/familles-fonctions.json` :
+  `familles.json` existait deja dans `profils/` et `juce_add_binary_data` refuse deux fichiers du meme nom.
+- Ligne de commande : familles entre crochets en fin de ligne, `--famille <id>` (avec ou sans "famille-") ; outil MCP
+  `catalogue_progressions(famille=...)`. Recettes de reference : MIDI et MusicXML identiques a l'octet, seule la ligne
+  de version des rapports monte.
+- Plugin : `LigneListe::familles` (calcule sur le fil du chef avec la liste, `noterFamilles`), `ListeVue::familles`,
+  second menu sous la liste ("Toutes les familles"), filtres combines, etat "filtre_famille" (identifiant de regle,
+  facultatif, pas de changement de version d'etat). Lignes sur deux rangs (32 pixels). L'info-bulle du filtre par style
+  promettait "Double-clic : tous" sans que ce soit fait : corrigee en "Par defaut : tous".
+- Relecture par un second agent (sondes sur 7 modes, triades et quatre sons, boucle et jouee une fois ; plugin et ligne
+  de commande donnent les memes familles) : corrige tout accord applique compte V/x (ii/V, IV/IV), V/V non reconnu en
+  mineur naturel et mixolydien, le filtre enregistre par son rang (maintenant par identifiant), la demi-cadence lue
+  apres la fusion d'une boucle qui finit sur son premier accord, la navette sur un simple renversement, V7/IV lu comme
+  tonique. Laisse et note : cadence parfaite au sens large (renomme "Cadence parfaite (authentique)"), cycle des quintes
+  par la reprise en boucle, andalouse pas cherchee en majeur relatif, V/x possibles hors du majeur (eolien IV bVII).
+- Tests locaux : moteur (ctest 8 sur 8 avec le plugin), `compost_mcp` 28 essais, pluginval niveau 5 passe (Linux).
+  Captures `compost-familles.png` (filtre ii V I, 52 lignes sur 500, jazz et un peu de latin) et
+  `compost-familles-liste.png`.
+- Suite : etape J, les pistes (cadrage, etape 6).
