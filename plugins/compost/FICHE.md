@@ -35,7 +35,8 @@ liste dit le style ou elle est la plus courante (score), et un filtre par style 
 0.0.12 (2026-12-02, etape I, familles de fonctions) : chaque ligne de la liste porte ses familles (cadence parfaite,
 plagale, rompue, demi-cadence, andalouse, axe I V vi IV, annees 50, anatole, ii V I, double plagale, eolienne, navette,
 marche, cycle des quintes, dominante secondaire, emprunt, sans dominante), et un second filtre ouvre la liste par une
-famille. Rien ne change a l'ecoute. Version 0.0.15 (2026-12-03, etape K2) : cinq styles de plus dans les menus Style,
+famille. Rien ne change a l'ecoute. Version 0.1.0 (2026-12-03, etape K, palier 2 clos) : 18 familles, la cadence phrygienne (iv
+vers V en mineur, la suite finit sur V) en plus, et l'andalouse reconnue aussi depuis le majeur relatif (vi V IV III). Version 0.1.1 (2026-12-03, etape K2) : cinq styles de plus dans les menus Style,
 Un peu de et le filtre de la liste (Electro, Hip-hop, Reggae, Metal, Punk), mesures dans Chordonomicon (grilles
 d'amateurs, genre de l'artiste, tonalite estimee ; licence non commerciale, seulement tant que Compost est gratuit).
 
@@ -107,7 +108,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | poids_folk | Poids folk et country | 0 a 100 % | 0 % | Part du folk et country (ChoCo : Nottingham et iReal Pro), comme poids_pop_rock |
 | poids_soul_funk | Poids soul et funk | 0 a 100 % | 0 % | Part de la soul et du funk (ChoCo : iReal Pro), comme poids_pop_rock |
 | poids_classique | Poids classique | 0 a 100 % | 0 % | Part du classique (ChoCo : When in Rome et Winterreise ; etiquettes de fonction de Quinn quand il est le plus lourd), comme poids_pop_rock |
-| poids_electro | Poids electro | 0 a 100 % | 0 % | Part de l'electro (Chordonomicon : 1 001 grilles d'artistes classes electronic, tonalite estimee), comme poids_pop_rock. Depuis 0.0.15 ; absent d'un etat d'avant : 0 % |
+| poids_electro | Poids electro | 0 a 100 % | 0 % | Part de l'electro (Chordonomicon : 1 001 grilles d'artistes classes electronic, tonalite estimee), comme poids_pop_rock. Depuis 0.1.1 ; absent d'un etat d'avant : 0 % |
 | poids_hip_hop | Poids hip-hop | 0 a 100 % | 0 % | Part du hip-hop (Chordonomicon : 4 174 grilles d'artistes classes rap), comme poids_electro |
 | poids_reggae | Poids reggae | 0 a 100 % | 0 % | Part du reggae (Chordonomicon : 1 548 grilles), comme poids_electro |
 | poids_metal | Poids metal | 0 a 100 % | 0 % | Part du metal (Chordonomicon : 4 328 grilles), comme poids_electro |
@@ -140,7 +141,7 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   styles, montre a partir de 1), sinon "rotation du n" (une boucle deja listee jouee a partir d'une autre case). Sous
   les accords, en petit, les familles de fonctions de la progression (0.0.12, regles `famille-...`,
   `savoir/regles/familles-fonctions.json` : "andalouse, parfaite, demi-cadence"). L'info-bulle d'une ligne donne les
-  douze scores (sept avant 0.0.15) et les noms entiers des familles. Sous la liste, cote a cote, les deux entrees : le filtre par style
+  douze scores (sept avant 0.1.1) et les noms entiers des familles. Sous la liste, cote a cote, les deux entrees : le filtre par style
   (regle `style-filtre`, 0.0.11) : "Tous les styles" ou un style, qui montre seulement les lignes de score d'au moins 1
   dans ce style ; le filtre par famille (regle `famille-filtre`, 0.0.12) : "Toutes les familles" ou une famille, qui
   montre seulement les lignes qui la portent, toujours de la plus commune a la plus rare. Les deux s'ajoutent ("n sur
@@ -204,7 +205,7 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
 
 - Emplacements : le parametre `emplacement` choisit une case parmi 8. Chacune range les reglages du chef (tonique,
   gamme, style, surprise, graine, accords, sons, duree, motif, texture, rang, et depuis 0.0.11 les poids des
-  styles : sept, douze depuis 0.0.15 ; un emplacement d'avant met les cinq nouveaux a 0), les cases saisies du cycle et la
+  styles : sept, douze depuis 0.1.1 ; un emplacement d'avant met les cinq nouveaux a 0), les cases saisies du cycle et la
   progression choisie (ses accords). Changer
   d'emplacement remet ces reglages (vus par l'hote comme des gestes) ; tourner un reglage le range dans
   l'emplacement courant ; un emplacement jamais visite prend une copie des reglages du moment. Lu 20 fois par seconde
@@ -323,8 +324,8 @@ Set, repli par memoire partagee entre processus.
   sous-corpus de ChoCo gardes et regle de genre iReal Pro (voir `savoir/tables/NOTICE.md`) ; le score compare des
   modeles de tailles differentes (un petit corpus, le blues, sort souvent devant sur des progressions peu vues partout)
   : a ecouter.
-- Styles de Chordonomicon (0.0.15, etape K2 ; `DECISIONS.md`, reponse 3 : comptages agreges tant que Compost est
-  gratuit) : electro, hip-hop, reggae, metal, punk, pris d'apres le genre principal de l'artiste. SUPPOSE (0.0.15) :
+- Styles de Chordonomicon (0.1.1, etape K2 ; `DECISIONS.md`, reponse 3 : comptages agreges tant que Compost est
+  gratuit) : electro, hip-hop, reggae, metal, punk, pris d'apres le genre principal de l'artiste. SUPPOSE (0.1.1) :
   punk ajoute en plus des quatre demandes (16 066 grilles, aucun autre style de la base ne le couvre) ; seuil de 1 000
   grilles gardees par style (electro passe juste : 1 001) ; tonalite estimee par deux methodes qui doivent s'accorder,
   97 % de toniques justes en pop rock, non mesuree dans ces styles (`savoir/tables/NOTICE.md`) ; un etat d'avant
@@ -334,8 +335,9 @@ Set, repli par memoire partagee entre processus.
   EN et FR, Open Music Theory, Biamonte 2010, Temperley 2011), lues sur les accords (fondamentale et qualite), boucle
   comprise ; une progression peut en porter plusieurs. SUPPOSE (0.0.12) : marche harmonique a partir de trois enonces
   d'un modele de deux accords ; filtre d'affichage seulement, comme celui des styles ; en boucle, la reprise compte
-  (V I IV en boucle est un cycle de quintes) ; l'andalouse n'est cherchee que sur la tonique mineure (pas en majeur
-  relatif, vi V IV III) ; menus deroulants sans double-clic, le defaut ecrit dans l'info-bulle (comme les autres menus).
+  (V I IV en boucle est un cycle de quintes) ; l'andalouse est cherchee sur la tonique mineure et, depuis 0.1.0, depuis
+  le majeur relatif (vi V IV III majeur) ; la cadence phrygienne (0.1.0) ne regarde le renversement que s'il est ecrit
+  (les progressions du catalogue sont a l'etat fondamental : iv V qui finit sur V compte, iv64 V non) ; menus deroulants sans double-clic, le defaut ecrit dans l'info-bulle (comme les autres menus).
 - Pistes (0.0.13, etape J ; cadrage du catalogue, section 6 ; reponse 7c de Fx, "essayer d'abord le port virtuel") :
   l'option port MIDI virtuel est la, coupee par defaut. SUPPOSE (0.0.13) : l'option est ecrite avant l'essai dans Live,
   parce que l'essai en a besoin (Live ne garde pas les canaux en routage interne ni vers un port) ; elle mire ce que

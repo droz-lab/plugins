@@ -1073,7 +1073,37 @@ seulement si les deux sont impossibles.
   (Basse) n'arrivait jamais a Compost, reste en Accords. Parade : `live.thisdevice` relance les deux menus au
   chargement. Verifie sur le M2 (roles separes, modele rouvert). Pas encore : export audio, gel, Mac.
 
-## Etape K2 : Chordonomicon (2026-12-03), version 0.0.15
+## Etape K1 : deux familles de plus (2026-12-03), version 0.1.0
+
+Restes de l'etape I (NOTES, "Laisse et note") : andalouse pas cherchee en majeur relatif ; cadence phrygienne
+(cadrage du catalogue, section 4, "iv6 V en mineur"). Etape K demandee par Fx le 2026-12-03 ("Etape suivante (K)").
+
+- Sources lues le 2026-12-03 : Wikipedia EN, Cadence (la demi-cadence phrygienne y est "a half cadence iv6-V in
+  minor", basse du sixieme degre au cinquieme par demi-ton, souvent precedee de v) ; Wikipedia EN, Andalusian cadence :
+  la version en ligne ne parle plus que de i bVII bVI V (eolien) et iv III II I (phrygien) ; une ancienne version,
+  lue sur une copie IPFS (https://bafybeiemxf5abjwjbikoz4mc3a3dla6ual3jsgpdr4cjr3oz3evfyavhwq.ipfs.4everland.io/wiki/Andalusian_cadence.html),
+  ecrit "vi - V - IV - III with respect to a major key". Moore, "The Flamenco Key" (https://pages.ucsd.edu/~moore/solbul.pdf) :
+  meme descente notee iv III II I en mode de mi.
+- Moteur 0.13.0 : `famille-andalouse` reconnait aussi vi V IV III (III majeur) ; nouvelle famille
+  `famille-cadence-phrygienne` (rang apres la demi-cadence, 18 familles) : mode a tierce mineure, la suite finit sur V,
+  l'accord d'avant est iv (etat fondamental ou premier renversement ; un iv en quarte et sixte ne compte pas).
+  SUPPOSE : le renversement n'est verifie que s'il est ecrit, parce que les progressions du catalogue sont a l'etat
+  fondamental et que la basse se choisit a la conduite des voix. Regles et sources dans
+  `savoir/regles/familles-fonctions.json`, exemples positifs et negatifs dans `moteur/tests/familles_tests.cpp`.
+- Plugin : rien a changer dans le code. Le menu des familles et la ligne de la liste lisent `compost::familles()` ;
+  le filtre est garde par identifiant, une famille inseree ne decale pas un filtre enregistre.
+- Recettes de reference : seule la ligne de version des rapports monte (0.12.0 vers 0.13.0).
+- Relecture par un second agent : corrige l'accord d'avant la fin lu sur la premiere case d'un bloc tenu (i iv iv64 V
+  etait reconnu), V puis V7 a la fin qui masquaient le iv, l'andalouse en majeur relatif acceptee en mode mineur, la
+  description de l'outil MCP et la regle `famille-lecture`. Tests ajoutes (mineur harmonique, fx-mineur-plus, iv
+  emprunte en majeur). Laisse et note : en boucle, i iv V compte phrygienne meme si la reprise ramene V sur i (meme
+  convention que la demi-cadence : la derniere case avant la fusion).
+- Version 0.1.0 : Fx a choisi le 2026-12-03 de clore le palier 2 maintenant ("Maintenant"), son ecoute du modele
+  "Compost deux roles" viendra en 0.1.x.
+- Tests locaux : moteur ctest 5 sur 5 (Linux).
+- Suite : K2, tables Chordonomicon (autre branche) ; puis palier 3 (melodie, basse et arpeges lies aux accords).
+
+## Etape K2 : Chordonomicon (2026-12-03), version 0.1.1
 
 Cinq styles de plus, tires de Chordonomicon en comptages agreges : Electro, Hip-hop, Reggae, Metal, Punk. Decision de
 Fx : Chordonomicon en comptages agreges tant que Compost est gratuit (`DECISIONS.md`, reponses au cadrage du catalogue,
@@ -1125,7 +1155,7 @@ Ce qui a ete fait :
   leur rang ; test `K2 : les cinq poids nouveaux en fin de liste`). Etat : version 6 inchangee ; un etat d'avant n'a pas
   ces poids, ils valent 0 (parametres et emplacements), le morceau ne change pas (test `K2 : un etat 0.0.13...`).
 - Non change, voulu : un etat d'avant 0.0.11 "Jazz/Funk/Hip-hop" ou "Electro" garde sa conversion (Jazz et un peu de
-  Soul ; Pop rock), pour sonner pareil. Le moteur ne change pas (version 0.12.0) ; seule la base change.
+  Soul ; Pop rock), pour sonner pareil. Le moteur ne change pas (0.13.0, celui de K1) ; seule la base change.
 
 Decisions de Claude (SUPPOSE, a confirmer par Fx) :
 

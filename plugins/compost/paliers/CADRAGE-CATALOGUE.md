@@ -407,7 +407,7 @@ de Fx.
    filtre. C'est fait quand : chaque table a sa notice et son empreinte ; pop rock pese seul redonne les tables
    actuelles ; les scores d'une progression sont dans le rapport de la ligne de commande. Fait le 2026-12-02 (0.0.11,
    etape H de la chaine) : six tables ChoCo (jazz, blues, latin, folk, soul et funk, classique) ; voir `PALIER-2.md`,
-   etape H. Chordonomicon fait le 2026-12-03 (0.0.15, etape K2) : electro, hip-hop, reggae, metal, punk, tonalite
+   etape H. Chordonomicon fait le 2026-12-03 (0.1.1, etape K2) : electro, hip-hop, reggae, metal, punk, tonalite
    estimee ; voir `NOTES.md`, etape K2.
 5. Familles de fonctions. Regles de reconnaissance sourcees, etiquettes dans le catalogue, entree par famille.
    C'est fait quand : chaque regle a son test (exemples positifs et negatifs) et sa source ; une progression peut

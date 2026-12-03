@@ -1,4 +1,4 @@
-Compost, moteur 0.12.0, format de base 1
+Compost, moteur 0.13.0, format de base 1
 Recette : Reggae en sol majeur (etape K2, table Chordonomicon) ; sol ionien, style style-reggae, tempo 75, mesure 4/4, graine 3
 Styles peses : style-reggae 1.00
 

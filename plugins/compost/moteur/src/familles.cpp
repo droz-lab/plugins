@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <set>
 
 // Familles de fonctions : chaque regle est decrite et sourcee dans savoir/regles/familles-fonctions.json (meme identifiant).
@@ -24,6 +25,7 @@ const std::array<FamilleFonctions, nbFamilles>& familles()
         { "famille-cadence-plagale", "Cadence plagale", "plagale" },
         { "famille-cadence-rompue", "Cadence rompue", "rompue" },
         { "famille-demi-cadence", "Demi-cadence", "demi-cadence" },
+        { "famille-cadence-phrygienne", "Cadence phrygienne", "phrygienne" },
         { "famille-quintes", "Cycle des quintes", "quintes" },
         { "famille-dominante-secondaire", "Dominante secondaire", "V/x" },
         { "famille-emprunt", "Emprunt (mélange modal)", "emprunt" },
@@ -67,8 +69,10 @@ int modulo (int a, int b)
 class Lecture
 {
 public:
-    Lecture (const Systeme& sys, std::vector<AccordLu> accords, bool enBoucle, AccordLu derniereCase)
-        : s (sys), c (std::move (accords)), boucle (enBoucle), fin (std::move (derniereCase)) {}
+    Lecture (const Systeme& sys, std::vector<AccordLu> accords, bool enBoucle, AccordLu derniereCase,
+             std::optional<AccordLu> caseAvantFin, bool mineur)
+        : s (sys), c (std::move (accords)), boucle (enBoucle), fin (std::move (derniereCase)),
+          avantFin (std::move (caseAvantFin)), modeMineur (mineur) {}
 
     int deg (int numero, int alteration = 0) const { return s.classeRelative (Degre { numero - 1, alteration }); }
     int ecart (const AccordLu& de, const AccordLu& vers) const { return modulo (vers.racine - de.racine, s.periode); }
@@ -148,7 +152,16 @@ public:
                                              {
                                                  return at (i).racine == 0 && at (i).mineur && at (i + 1).racine == deg (7, -1)
                                                         && at (i + 2).racine == deg (6, -1) && at (i + 2).majeur && dominante (at (i + 3));
-                                             }));
+                                             })
+                                             // Lue depuis le majeur relatif : vi V IV III, le III majeur (dominante du vi)
+                                             // (ancienne version de Wikipedia, Andalusian cadence : "vi - V - IV - III with
+                                             // respect to a major key"), dans un mode a tierce majeure. Etape K.
+                                             || (! modeMineur && fenetre (4, [&] (int i)
+                                                         {
+                                                             return at (i).racine == deg (6) && at (i).mineur && at (i + 1).racine == deg (5)
+                                                                    && at (i + 1).majeur && at (i + 2).racine == deg (4) && at (i + 2).majeur
+                                                                    && at (i + 3).racine == deg (3) && at (i + 3).majeur;
+                                                         })));
         // I V vi IV et ses rotations ; en mineur i bVI bIII bVII (Wikipedia, I-V-vi-IV ; Open Music Theory, singer/songwriter).
         poser ("famille-axe", motifTournant ({ { { 0, 0 }, { deg (5), 0 }, { deg (6), 1 }, { deg (4), 0 } } })
                                   || motifTournant ({ { { 0, 1 }, { deg (6, -1), 0 }, { deg (3, -1), 0 }, { deg (7, -1), 0 } } }));
@@ -211,6 +224,11 @@ public:
         // Finit sur V (Wikipedia, Cadence : "any cadence ending on V").
         // La derniere case de la suite, avant la fusion d'une boucle qui finit sur son premier accord.
         poser ("famille-demi-cadence", dominante (fin));
+        // Demi-cadence phrygienne : iv (ou iv6) vers V en mineur, la suite finit sur ce V (Wikipedia, Cadence : "a half
+        // cadence iv6-V in minor"). Le renversement n'est verifie que s'il est ecrit : les progressions du catalogue sont
+        // a l'etat fondamental, la basse se choisit a la conduite des voix ; un iv ecrit en quarte et sixte ne compte pas.
+        poser ("famille-cadence-phrygienne", modeMineur && dominante (fin) && avantFin.has_value()
+                                                 && avantFin->racine == deg (4) && avantFin->mineur && avantFin->accord.renversement < 2);
         // Trois fondamentales au moins enchainees par quinte descendante (quarte ascendante) (Wikipedia, Circle progression).
         poser ("famille-quintes", fenetre (3, [&] (int i)
                                            {
@@ -244,6 +262,8 @@ private:
     std::vector<AccordLu> c;
     bool boucle;
     AccordLu fin; // la derniere case lue (la demi-cadence regarde sur quoi la suite finit)
+    std::optional<AccordLu> avantFin; // l'accord lu juste avant la derniere case (un autre accord), s'il y en a un
+    bool modeMineur; // le mode a une tierce mineure
 };
 } // namespace
 
@@ -267,6 +287,7 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
 
     std::vector<AccordLu> lus;
     AccordLu fin;
+    std::vector<AccordLu> derniereDuBloc; // pour chaque accord lu sauf le dernier : sa derniere case
     for (const auto& a : accords)
     {
         if (! accordValide (s, a))
@@ -305,7 +326,11 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
         std::sort (x.sons.begin(), x.sons.end());
         // Une case tenue (meme accord, ou le meme renverse) ne fait pas un nouvel accord.
         if (lus.empty() || lus.back().sons != x.sons)
+        {
+            if (! lus.empty())
+                derniereDuBloc.push_back (fin); // la derniere case du bloc qu'on quitte (son renversement compte)
             lus.push_back (x);
+        }
         fin = x;
     }
     if (boucle)
@@ -313,7 +338,17 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
             lus.pop_back();
     if (lus.size() < 2)
         return 0;
-    return Lecture (s, std::move (lus), boucle, fin).familles();
+    const bool modeMineur = classesMode.count (tiercem) > 0 && ! modeMajeur;
+    // L'accord d'avant la derniere case, pour la cadence phrygienne : la derniere case du dernier bloc dont la
+    // fondamentale n'est pas celle de la fin (iv V V7 : V et V7 sont la meme arrivee).
+    std::optional<AccordLu> avantFin;
+    for (auto k = derniereDuBloc.rbegin(); k != derniereDuBloc.rend(); ++k)
+        if (k->racine != fin.racine)
+        {
+            avantFin = *k;
+            break;
+        }
+    return Lecture (s, std::move (lus), boucle, fin, avantFin, modeMineur).familles();
 }
 
 std::vector<int> filtrerFamille (const std::vector<std::uint32_t>& masques, int famille)
