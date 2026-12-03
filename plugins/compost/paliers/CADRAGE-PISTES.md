@@ -12,9 +12,14 @@ replies et option port. Ce fichier dit ce qu'il reste a construire et ce que Fx 
 | Groupes replies (Compost puis piste de son, "MIDI From") | rien | 2, vues comme 1 | marche depuis 0.0.2, modele a monter |
 | Port MIDI (option `port_virtuel`) | un bouclage MIDI du systeme | 1 + le port | code 0.0.13, jamais essaye dans Live |
 
-## 2. Device Max propre (etape suivante, code)
+## 2. Device Max propre
 
-Ce qui manque au device d'essai :
+Fait le 2026-12-03 dans la nuit (`m4l/Compost.amxd`, `m4l/build.py`) : points 1, 2, 3 et 5 ci-dessous, Mode et
+Role seulement. Verifie sur le M2 : roles separes depuis la face (basse 43 45, accords 59 a 74), modele "Compost deux
+roles" refait et rouvert (Pupitre, Basse, bouton Ouvrir). Les menus du device font foi : un changement fait dans la
+fenetre de Compost n'y remonte pas, et le device renvoie ses deux reglages a Compost a chaque chargement.
+
+Ce qui manquait au device d'essai :
 
 1. Mode, Role (et peut-etre Sortie) dans la face du device, en `live.menu` relies aux parametres de Compost par
    `vst~` (message `params` pour les noms, puis reglage par index). SUPPOSE : les parametres VST3 de Compost sont
