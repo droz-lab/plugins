@@ -834,3 +834,21 @@ Ordre d'ecoute (recap du matin) :
   depuis une tache planifiee demande l'accord de Fx dans un message direct). Rien n'a ete contourne. A faire avec
   Fx : creer les cinq taches listees a la fin de `paliers/CHAINE-4.md`, ou les lancer a la main.
 
+
+## Etape Q : cadrage du palier 4 et maquette (2026-12-03), document seul
+
+- Chaine 4 revisee apres les retours de Fx sur la 0.1.5 : revision en tete de `paliers/CHAINE-4.md` (ancien decoupage
+  barre), les 19 retours dans `DECISIONS.md`, cadrage dans `paliers/PALIER-4.md` (inventaire des 44 parametres et leur
+  sort, refonte de l'interface, modes du plus sombre au plus lumineux, formes du morceau et rythmique sourcees, etapes
+  R a V, 8 questions pour Fx).
+- Point 10 lu dans le code : "Fixer", Entree et double-clic font la meme chose (fixer l'accord preselectionne) ;
+  proposition d'un seul geste (clic = essayer, reclic = garder, clic sur l'accord garde = liberer).
+- Maquette cliquable : artefact prive de Fx (canvas Design), https://claude.ai/artifact/9gKbrwidX4Lq57eeiwr61a ;
+  source dans `docs/maquette/`. Les 5 taches a tester : `paliers/PALIER-4.md`, section 11.
+- La branche part de `fx/compost-session-test-q9` (PR 107, decision de Fx sur la question 9 et Set de test unique),
+  verte mais pas fusionnee : la fusion de la PR 107 par cette tache planifiee a ete refusee par la session (pas
+  contournee). Cette PR la contient ; la PR 107 devient sans objet une fois celle-ci fusionnee.
+- Prochaine etape : R (retouches 0.1.6). Fx : tester la maquette et l'annoter.
+- Verdict vert le 03/12 (PR 108), mais la fusion par la tache planifiee a ete refusee par la session (pas contournee) :
+  a fusionner par Fx ou depuis la conversation DROZ LAB. Le declenchement de l'etape R a aussi ete refuse : elle part a
+  son heure de secours (03/12, 21 h 13) et doit partir de cette branche si la PR n'est pas fusionnee.

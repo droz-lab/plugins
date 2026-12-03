@@ -230,7 +230,7 @@ replies, option port).
   tel quel comme valeur normalisee (Accords = 1,0) : avec quatre valeurs, 1,0 deviendrait Melodie, et le device
   renvoie son menu a chaque chargement. Un nouvel identifiant laisse les Sets 0.1.0 (device ancien, automations sur
   `role`) jouer pareil, comme pour `rythme`, `surprise` et `style`.
-- Les reglages des roles sont ceux du chef (SUPPOSE, question 1) : ranges dans la recette, dans les emplacements, et
+- [Tranche le 2026-12-03, DECISIONS.md, retours sur la 0.1.5, point 2 : ranges sur le chef, affiches et edites par le pupitre de la voix] Les reglages des roles sont ceux du chef (question 1) : ranges dans la recette, dans les emplacements, et
   diffuses aux pupitres avec la table. Une page "Roles" dans le cadre secondaire du chef, une rangee par role (Basse,
   Arpege, Melodie), 3 a 5 reglages chacun, a la charte `droz::ui`. Le pupitre montre en lecture seule les reglages de
   son role.
@@ -435,7 +435,7 @@ moteur (critique) et une ligne d'avis dans le plugin ; a placer en tete de la ch
    b) oui, toujours au-dessus (la melodie monte avec les accords) ;
    c) oui, et les accords passent sous elle (deja la chaine 4).
 
-9. Melodie dans le plugin, etape P (a choix, recommandation suivie en SUPPOSE) : sur un cycle court (4 accords), la
+9. [Tranchee le 2026-12-03 : a) d'abord, puis longueur et forme du motif en reglages, voir DECISIONS.md] Melodie dans le plugin, etape P (a choix, recommandation suivie en SUPPOSE) : sur un cycle court (4 accords), la
    melodie est une seule phrase qui revient a chaque tour, souvent autour de deux notes voisines. Que faire ?
    a) composer la melodie sur deux tours du cycle (8 mesures, deux phrases aa'), la table la joue sur deux cycles
       (recommande : la reprise et la cadence existent deja dans le moteur, aucun reglage de plus) ;
