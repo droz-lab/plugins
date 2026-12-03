@@ -18,7 +18,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | cadre le 2026-12-01 ; etapes 1 et 2 faites le 2026-12-02 |
-| 3. Melodie, rythme, roles | sept roles, strumming, arpeges, registres | - |
+| 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | cadre le 2026-12-03 (etape L) ; etapes M a P a faire |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
@@ -1102,3 +1102,17 @@ Restes de l'etape I (NOTES, "Laisse et note") : andalouse pas cherchee en majeur
   "Compost deux roles" viendra en 0.1.x.
 - Tests locaux : moteur ctest 5 sur 5 (Linux).
 - Suite : K2, tables Chordonomicon (autre branche) ; puis palier 3 (melodie, basse et arpeges lies aux accords).
+
+## Etape L : cadrage du palier 3 (2026-12-03), document seul
+
+- `paliers/PALIER-3.md` : basse, arpeges et melodie lies aux accords ; ordre choisi (basse et arpeges d'abord, puis
+  melodie, qui reprend le module `lignes`) ; etapes M, N, O, P avec leurs criteres ; chaine 4 annoncee ; six questions
+  pour Fx (recommandations suivies en SUPPOSE).
+- Recherche sur sources ouvertes lues le 2026-12-03 par trois agents en parallele : `recherche/palier3-basse.md`,
+  `recherche/palier3-arpeges.md`, `recherche/palier3-melodie.md` (un fait par ligne, adresse, niveau). Limites :
+  en.wikipedia.org refuse a l'outil (miroirs lus), pages lues par un outil qui resume.
+- Decisions de Fx du 2026-12-03 recopiees dans `DECISIONS.md` (section Palier 3).
+- Relecture par un second agent : corrige le device Max (etendre `role` casserait les Sets 0.1.0 : nouveau reglage
+  `partie` en SUPPOSE, question 6), le registre de la basse (cible transposee), les niveaux P, C, I de la base, la
+  lecture temps reel (lignes dans la table de taille fixe), l'export sans doublon de basse, les criteres de P.
+- Pas de changement de version ni de code. Suite : etape M (basse et arpeges dans le moteur).
