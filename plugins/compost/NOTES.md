@@ -1067,3 +1067,8 @@ seulement si les deux sont impossibles.
   - Le device est un essai : la fenetre de Compost s'ouvre par le message "open", Mode et Role se reglent dans Compost.
 - Decision de Fx (2026-12-03) : on garde les trois, device Max, groupes replies et option port (`DECISIONS.md`,
   "Pistes"). Suite : `paliers/CADRAGE-PISTES.md`. Le code 0.0.13 est inchange.
+- 2026-12-03, nuit : device propre `m4l/Compost.amxd` (remplace le device d'essai). Face : Mode, Role (`live.menu`,
+  automatisables), bouton Ouvrir. `vst~` regle le parametre n par la liste "n valeur" (n a partir de 1, valeur 0..1) :
+  1 = mode, 2 = role. Piege vu : un `live.menu` n'envoie rien tant que sa valeur ne change pas ; le Role par defaut
+  (Basse) n'arrivait jamais a Compost, reste en Accords. Parade : `live.thisdevice` relance les deux menus au
+  chargement. Verifie sur le M2 (roles separes, modele rouvert). Pas encore : export audio, gel, Mac.
