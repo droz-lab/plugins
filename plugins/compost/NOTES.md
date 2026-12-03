@@ -1403,3 +1403,10 @@ Ordre d'ecoute (recap du matin) :
 4. Dans Live (M2) : le modele "Compost quatre roles" (NOTES.md, etape N), la piste Melodie sur un synthe de lead ; la
    portee d'une piste Melodie ; un Set 0.1.x rouvert (il doit sonner pareil).
 
+## Fin de la chaine 3 (2026-12-03)
+
+- P fusionnee (PR 103, 0.1.5). Consigne de la chaine 4 ecrite (`paliers/CHAINE-4.md`).
+- REFUS : la session planifiee de P n'a pas pu creer les taches de la chaine 4 (la creation d'une tache planifiee
+  depuis une tache planifiee demande l'accord de Fx dans un message direct). Rien n'a ete contourne. A faire avec
+  Fx : creer les cinq taches listees a la fin de `paliers/CHAINE-4.md`, ou les lancer a la main.
+
