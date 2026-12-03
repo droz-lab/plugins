@@ -56,6 +56,14 @@ heures avec une PR ouverte (une autre session y travaille), arrete-toi tout de s
 Sinon verifie que l'etape precedente est fusionnee ; sinon reprends sa branche ou sa PR, termine-la et fusionne-la
 d'abord.
 
+SESSION DE TEST (decision de Fx du 2026-12-03) : Fx ecoute dans Live, dans un seul Set tenu a jour,
+`C:\PROJETS\0_TOOLS\Compost test Project\Compost test.als` (ESSAI-LIVE.md, "Session de test"). Quand une etape
+ajoute un role ou un reglage a ecouter et que le M2 est joignable (AbletonLiveMCP), elle met ce Set a jour ; sinon
+elle ecrit dans NOTES.md ce qu'il faut y changer. Les MP3 restent pour la trace. Le Software Center doit aussi poser
+`m4l/Compost.amxd` dans la User Library (a glisser dans l'etape S ou une etape dediee).
+QUESTION 9 (tranchee) : melodie sur deux tours, aa', puis longueur de phrase et forme du motif en reglages, choisis
+d'apres les formes documentees et les generateurs existants (a cadrer dans Q).
+
 ## Etapes de la chaine 4
 
 Chaque etape est une tache planifiee qui declenche la suivante (fire_trigger) des sa fin, meme si sa PR n'a pas pu

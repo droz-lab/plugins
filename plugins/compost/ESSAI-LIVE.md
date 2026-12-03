@@ -52,3 +52,26 @@ Installer : Droz Software Center > Compost > Installer. Puis Live > Preferences 
 ## Resultat
 
 A recopier dans `NOTES.md` (Ce que le palier 0 a appris) et, pour ce qui sert a tous, dans `docs/PIEGES.md`.
+
+## Session de test (Set unique, depuis le 2026-12-03)
+
+Fx teste Compost dans un seul Set, toujours le meme, sur le M2 :
+`C:\PROJETS\0_TOOLS\Compost test Project\Compost test.als` (Live 12.4.16 Suite, 120 BPM).
+
+| Piste | Devices | Mode | Role (canal) |
+|---|---|---|---|
+| Basse | Compost.amxd, Bassic | Pupitre | Basse (1) |
+| Accords | Compost.amxd, Grand Piano | Chef | Accords (2) |
+| Arpege | Compost.amxd, Plucked Keys | Pupitre | Arpege (3) |
+| Melodie | Compost.amxd, Lead Thing | Pupitre | Melodie (4) |
+
+Regles :
+- Chaque etape qui ajoute un role ou un reglage a ecouter met ce Set a jour (piste ajoutee, pas de nouveau Set) et le
+  dit dans NOTES.md. On ne cree pas d'autre Set d'ecoute.
+- Le device `m4l/Compost.amxd` doit etre a jour dans la User Library
+  (`Documents\Ableton\User Library\Presets\MIDI Effects\Max MIDI Effect\Compost.amxd`). Vu le 2026-12-03 : la copie du
+  M2 datait de la 0.1.0 (menu Role a deux valeurs, Basse et Accords) alors que le plugin etait en 0.1.5 ; remplacee par
+  celle de main (ancienne copie gardee en `.bak-0.1.0`). Le Software Center ne pose que le VST3 : il doit aussi poser
+  le device (a faire, chaine 4).
+- Construit par Claude via AbletonLiveMCP (pistes creees, devices charges un appel par geste, Mode et Role regles
+  par les parametres du device), lecture verifiee : les quatre pistes sortent du son.

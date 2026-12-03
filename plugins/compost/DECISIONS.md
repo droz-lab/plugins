@@ -251,3 +251,14 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
    les accords, ou tout separer (voix monophoniques, "contrepoint").
 - Suite voulue : finir O, enchainer sur P (plugin a jour), puis Fx fera un retour detaille sur l'etat et les
   perspectives.
+
+## Question 9 et session de test (2026-12-03, conv.)
+
+- Question 9 de `paliers/PALIER-3.md` (melodie sur un cycle court) : a) d'abord, la melodie composee sur deux tours du
+  cycle (deux phrases aa'). Mais "l'idee est de pouvoir etendre a plus large et des formes de motifs differentes" :
+  longueur de phrase et forme du motif (aa', ab, aaba, abac, phrase et periode, sentence, etc.) deviennent des
+  reglages, choisis d'apres ce qui existe ("regarder ce qui existe pour trouver des choix de parametres") : formes
+  documentees en theorie de la forme et parametres des generateurs de melodie existants, sources lues et notees.
+- Session de test unique : Fx ecoute Compost directement dans Live plutot que sur les exports MP3. Les tests de Compost
+  se font toujours dans le meme Set, enregistre et tenu a jour : `C:\PROJETS\0_TOOLS\Compost test Project\Compost
+  test.als` sur le M2 (voir `ESSAI-LIVE.md`, "Session de test").

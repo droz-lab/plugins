@@ -435,7 +435,7 @@ moteur (critique) et une ligne d'avis dans le plugin ; a placer en tete de la ch
    b) oui, toujours au-dessus (la melodie monte avec les accords) ;
    c) oui, et les accords passent sous elle (deja la chaine 4).
 
-9. Melodie dans le plugin, etape P (a choix, recommandation suivie en SUPPOSE) : sur un cycle court (4 accords), la
+9. [Tranchee le 2026-12-03 : a) d'abord, puis longueur et forme du motif en reglages, voir DECISIONS.md] Melodie dans le plugin, etape P (a choix, recommandation suivie en SUPPOSE) : sur un cycle court (4 accords), la
    melodie est une seule phrase qui revient a chaque tour, souvent autour de deux notes voisines. Que faire ?
    a) composer la melodie sur deux tours du cycle (8 mesures, deux phrases aa'), la table la joue sur deux cycles
       (recommande : la reprise et la cadence existent deja dans le moteur, aucun reglage de plus) ;
