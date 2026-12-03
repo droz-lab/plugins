@@ -111,17 +111,26 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses; // 0.0.11 : les poids des styles
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7; // 0.0.11 : les poids ; etape N : les roles
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
-    static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2)
+    static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2) : reglage "role", alias depuis l'etape N
+    static juce::StringArray nomsDesParties(); // Basse, Accords, Arpege, Melodie : reglage "partie" (etape N)
+
+    // Etape N : "role" (ancien device Max, automations d'un Set 0.1.0) et "partie" se suivent. Un changement de "role"
+    // met "partie" a la meme valeur ; "partie" mise a Basse ou Accords met "role" pareil (Arpege, Melodie : "role" ne
+    // bouge pas). Fil de message (minuterie), appele aussi par les tests.
+    void synchroniserPartie();
     static juce::StringArray nomsDesModes();   // modesDuPlugin, nommes comme dans la base
     static juce::StringArray nomsDesNotes();
     static juce::StringArray nomsDesMotifs(); // motifsDuPlugin, nommes par leur titre court
 
-    // Ce que joue un role : les voix de la table (0 = basse ; 1 a 3 = les trois voix du haut).
-    static constexpr int roleBasse = 0, roleAccords = 1;
+    // Ce que joue un role : les voix de la table (0 = basse ; 1 a 3 = les trois voix du haut), ou une ligne de la table
+    // (basse posee, arpege). Le role est la valeur du reglage "partie" (compost_plugin::partie...) ; canal = role + 1.
+    static constexpr int roleBasse = compost_plugin::partieBasse, roleAccords = compost_plugin::partieAccords;
+    static constexpr int roleArpege = compost_plugin::partieArpege, roleMelodie = compost_plugin::partieMelodie;
     static constexpr int velociteBasse = 96, velociteAccords = 80; // fixes au 0.1 : les nuances viennent au palier 3
+    static constexpr int velociteArpege = 80;
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -170,6 +179,7 @@ private:
     void timerCallback() override
     {
         synchroniserEmplacement();
+        synchroniserPartie();
         portVirtuel.suivre (pPort->load() > 0.5f);
     }
 
@@ -233,6 +243,19 @@ private:
     void frapper (const Attaque* attaques, int n, double date, int echantillon) noexcept;
     void finir (double date, int echantillon) noexcept;
     void adopter() noexcept;
+
+    // Lignes des roles (etape N) : la ligne que joue l'instance (partieBasse, partieArpege, -1 : aucune) et son curseur,
+    // la prochaine note (tour du cycle, rang dans la ligne). Dates absolues = tour x longueur du cycle + date de la note.
+    int ligneAJouer() const noexcept;
+    void placerLigne (double date) noexcept;              // curseur sur la premiere note qui commence a "date" ou apres
+    void reprendreLigne (double date, int echantillon) noexcept; // notes commencees avant "date" et qui sonnent encore
+    bool prochaineNoteLigne (double& date) const noexcept;
+    void jouerNoteLigne (double date, int echantillon) noexcept;
+    void attaquerLigne (int canal, int hauteur, int velocite, double fin, int echantillon) noexcept;
+    int ligneJouee = -1;
+    int roleAudio = 1, partieAudio = 1, roleEffectif = 1; // fil audio : derniers "role" et "partie" lus, role joue
+    std::int64_t tourLigne = 0;
+    int indiceLigne = 0;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
     void voixOn (int canal, int hauteur, int velocite) noexcept;
     void voixOff (int canal, int hauteur) noexcept;
@@ -258,6 +281,15 @@ private:
     std::atomic<float>* pCommunes = nullptr;
     std::atomic<float>* pChiffrage = nullptr;
     std::atomic<float>* pPort = nullptr;
+    std::atomic<float>* pPartie = nullptr;
+    std::atomic<float>* pBasseJeu = nullptr;
+    std::atomic<float>* pBasseApproche = nullptr;
+    std::atomic<float>* pArpegeOrdre = nullptr;
+    std::atomic<float>* pArpegeVitesse = nullptr;
+    std::atomic<float>* pArpegeOctaves = nullptr;
+    std::atomic<float>* pArpegeGate = nullptr;
+    std::atomic<float>* pArpegeRedemarrage = nullptr;
+    std::atomic<int> roleVu { -1 }, partieVue { -1 }; // synchroniserPartie (fil de message), -1 : a relever
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
 
@@ -266,7 +298,7 @@ private:
     compost_plugin::Table tableRecue, tableJouee;
     Source source = Source::aucune;
 
-    static constexpr int maxActives = 16; // au plus 4 voix sonnent a la fois ; marge
+    static constexpr int maxActives = 32; // 4 voix d'accord, une ligne en legato (gate jusqu'a 200 %) ; marge
     static constexpr int maxVoix = 8;
     Active actives[maxActives];
 

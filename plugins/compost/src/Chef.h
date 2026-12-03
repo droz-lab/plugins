@@ -113,6 +113,19 @@ struct Choix
     bool operator== (const Choix&) const = default;
 };
 
+// Roles lies aux accords (paliers/PALIER-3.md, etape N) : les reglages "partie", "basse_jeu", "basse_approche",
+// "arpege_..." et leurs valeurs, dans un ordre fige (le rang est la valeur du reglage, gardee dans l'etat et les
+// automations). Les noms sont ceux de la recette (moteur, lignes.h) ; le premier jeu de basse, "Suivre le motif", est
+// la basse du 0.1 (la voix grave realisee, jouee avec le motif d'accords) : pas de section "roles.basse".
+constexpr int partieBasse = 0, partieAccords = 1, partieArpege = 2, partieMelodie = 3, nbParties = 4;
+constexpr int nbJeuxBasse = 6;       // suivre le motif (0.1), puis compost::JeuBasse tenue a marchante
+constexpr int nbApproches = 6;       // selon le jeu, puis compost::Approche aucune a corpus
+constexpr int nbOrdresArpege = 10;   // compost::OrdreArpege, dans son ordre
+constexpr int nbRedemarrages = 4;    // compost::Redemarrage, dans son ordre
+extern const char* const vitessesArpege[]; // "1/4", "1/4.", "1/4t", "1/8" ... (noms de la recette)
+extern const int nbVitessesArpege;
+constexpr int vitesseArpegeDefaut = 6;     // 1/16 (moteur : ReglagesArpege)
+
 struct Reglages
 {
     int tonique = 9;        // classe de hauteur, do = 0
@@ -131,6 +144,16 @@ struct Reglages
     bool fusion = false;    // texture : voix independantes ou fusion
     CasesSaisies cases {};  // case i du cycle : imposee (chiffrage) ou libre (vide) ; au-dela de "accords", gardees
     Choix choix;            // la progression choisie (accords), si elle vaut encore
+
+    // Roles (etape N). Ne changent ni la recette des accords ni la liste : seulement les lignes de la table.
+    int basseJeu = 0;          // 0 : suivre le motif (la basse du 0.1) ; 1 a 5 : tenue, pulsee, fondamentale-quinte, octaves, marchante
+    int basseApproche = 0;     // 0 : selon le jeu ; 1 a 5 : aucune, diatonique, quinte, chromatique, corpus
+    int arpegeOrdre = 0;       // compost::OrdreArpege
+    int arpegeVitesse = vitesseArpegeDefaut; // rang dans vitessesArpege
+    int arpegeOctaves = 1;     // 1 a 4
+    int arpegeGate = 80;       // en centiemes du pas, de 10 a 200
+    int arpegeRedemarrage = 0; // compost::Redemarrage
+    double mesureNoires = 4.0; // mesure de l'hote en noires : les lignes se calculent sur sa grille
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -150,6 +173,21 @@ struct FrappeTable
 };
 static_assert (compost::forceAttaque == 85);
 constexpr int frappesMax = 64;
+
+// Une note d'une ligne (basse, arpege) dans la table : dates en cases depuis le debut du cycle (1,5 = au milieu de la
+// deuxieme case) ; la lecture les multiplie par la duree d'une case de l'hote.
+// Serree (8 octets) : la table est copiee sur la pile des fils (1 Mo par defaut sous Windows, 512 Ko pour un fil
+// secondaire sur Mac). En float, une date en cases (16 au plus) garde mieux que le millionieme de case.
+struct NoteLigne
+{
+    float debut = 0.0f, fin = 0.0f;
+    std::uint8_t hauteur = 0;
+    std::uint8_t force = 85;
+};
+static_assert (sizeof (NoteLigne) <= 12);
+// Au plus par ligne : un arpege au 1/32 en triolets sur 16 mesures de 4/4 fait 768 notes. Au-dela, la composition est
+// refusee avec un message (garde de cout), jamais tronquee en silence.
+constexpr int notesLigneMax = 1024;
 
 // Table publiee aux pupitres : de taille fixe, copiable par memcpy.
 struct Table
@@ -179,8 +217,20 @@ struct Table
     signed char lettres[casesMax][voixTable] {};
     signed char alterations[casesMax][voixTable] {};
     signed char octaves[casesMax][voixTable] {};
+
+    // Lignes des roles (etape N, PALIER-3.md 4.5) : calculees sur le fil du chef par le moteur (compost::ligneDeBasse,
+    // compost::arpeger), sur un cycle, dates en cases (calculees pour une mesure de mesureLignes noires), triees par
+    // debut. Le fil audio ne fait que les lire. nbBasse = 0 : la basse du 0.1 (voix 0 et motif).
+    int nbBasse = 0, nbArpege = 0;
+    NoteLigne basse[notesLigneMax] {};
+    NoteLigne arpege[notesLigneMax] {};
+    double mesureLignes = 4.0;
+    char alerte[128] {}; // une ligne refusee (vide sinon) : elle se tait, les accords jouent, l'interface le dit
 };
 static_assert (std::is_trivially_copyable_v<Table>);
+// Les notes d'une ligne de la table ("partie" : partieBasse ou partieArpege), "cycles" tours, dates en noires depuis le
+// debut (clip et tests). Vide si la table n'a pas cette ligne.
+std::vector<compost::NoteRythmee> notesDeLigne (const Table&, int partie, double mesureNoires, int cycles = 1);
 
 // Copie le motif de rang "motif" dans la table. Faux si le motif manque a la base ou ne tient pas (la table n'est alors
 // pas publiee).
@@ -255,6 +305,10 @@ std::string classiqueDepuisModerne (const compost::Base&, int gamme, const std::
 // rempli (Reglages::choix), ses accords sont imposes a toutes les cases du cycle ; sans choix, la recette d'avant le
 // rang (cases libres tirees par surprise et graine).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);
+// Les lignes des roles (etape N) dans la table : basse si un jeu est choisi (sinon nbBasse = 0, la basse du 0.1),
+// arpege toujours (sans la voix grave). Faux si le moteur refuse ou si une ligne ne tient pas : "erreur" dit pourquoi,
+// la ligne refusee est vide. composerTable range alors le message dans Table::alerte et publie les accords.
+bool ecrireLignes (const compost::Base&, const compost::Composition&, const Reglages&, Table&, std::string& erreur);
 
 //==============================================================================
 // Le rang et la liste (etape G ; cadrage du catalogue, sections 2.4 a 2.7).
