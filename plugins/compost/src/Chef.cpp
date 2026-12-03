@@ -508,23 +508,37 @@ bool epeler (const compost::Systeme& s, const std::vector<compost::Degre>& accor
 }
 } // namespace
 
+int grilleMelodie (int temps, int accordsParMesure) noexcept
+{
+    temps = std::max (1, temps);
+    if (accordsParMesure == 2)
+        return temps % 4 == 0 ? 4 : 2;
+    if (temps <= 4)
+        return temps;
+    for (const int g : { 4, 3, 2 })
+        if (temps % g == 0)
+            return g;
+    return 4;
+}
+
 bool ecrireMelodie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, const compost::LigneRole& basse,
                     double noiresCaseBasse, Table& t, std::string& erreur)
 {
     t.nbMelodie = 0;
     erreur.clear();
-    // La grille de la melodie : la mesure de l'hote (arrondie a la noire : 7/8 compte 4 noires), une case = une mesure,
-    // ou une demi-mesure (deux accords par mesure). Deux mesures par accord : chaque case est doublee (deux mesures du
-    // meme accord), pour que les phrases, les temps forts et les cadences se comptent en vraies mesures.
+    // La grille de la melodie : la mesure de l'hote arrondie a la noire, une case = une mesure, ou une demi-mesure (deux
+    // accords par mesure). Le moteur ne connait que des mesures de 2, 3 ou 4 temps (au-dela, sa recherche des temps
+    // faibles explose : 70 s pour 8 temps, relecture du 2026-12-03) et des changements d'accord sur un temps : une
+    // mesure plus longue se compose sur le plus grand de 4, 3, 2 temps qui la divise (6/4 : 3 temps de deux noires),
+    // sinon sur 4 temps etires (5/4, 7/4, comme 7/8 deja) ; deux accords par mesure demandent un nombre pair de temps
+    // (3/4 : 2 temps d'une noire et demie). Les dates sont en cases : la lecture les remet sur la case de l'hote.
+    // Deux mesures par accord : chaque case est doublee (deux mesures du meme accord), pour que les phrases, les temps
+    // forts et les cadences se comptent en vraies mesures.
     const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
-    const int temps = std::clamp (static_cast<int> (std::lround (mesure)), 1, 16);
+    const int tempsHote = std::clamp (static_cast<int> (std::lround (mesure)), 1, 32);
     const int apm = std::max (1, composition.recette.accordsParMesure);
     const int mpa = std::clamp (r.mesuresParAccord, 1, 2);
-    if (temps < apm)
-    {
-        erreur = "melodie : mesure trop courte pour deux accords par mesure";
-        return false;
-    }
+    const int temps = grilleMelodie (tempsHote, apm);
     compost::Composition c = composition;
     c.recette.temps = temps;
     if (mpa == 2)
@@ -552,6 +566,7 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     if (! basse.notes.empty() && noiresCaseBasse > 0.0)
     {
         c.basse = basse;
+        std::stable_sort (c.basse.notes.begin(), c.basse.notes.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
         for (auto& n : c.basse.notes)
         {
             n.debut = n.debut / noiresCaseBasse * noiresCase;

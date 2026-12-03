@@ -109,7 +109,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   au-dessus des accords, SUPPOSE).
 - Melodie (etape P) : le chef la compose avec `compost::composerMelodie` (regles `melodie-*`, etape O), sur un cycle,
   memes notes que la recette avec `roles.melodie` en 4/4 a une mesure par accord (test). Grille : la mesure de l'hote
-  arrondie a la noire ; a deux mesures par accord, chaque accord compte pour deux mesures (phrases, temps forts et
+  arrondie a la noire, composee sur 2, 3 ou 4 temps (le moteur ne sait que ceux-la : 6/4 = 3 temps de deux noires,
+  5/4 et 7/4 = 4 temps etires, 3/4 a deux accords par mesure = 2 temps d'une noire et demie) ; a deux mesures par accord, chaque accord compte pour deux mesures (phrases, temps forts et
   cadences en vraies mesures). Elle est jugee contre la basse jouee : la ligne de basse posee, sinon la voix grave
   (regle `melodie-critique`). Le cycle est une piece entiere pour le moteur : une phrase de 4 mesures sur un cycle de 4
   accords finit sur sa cadence a chaque tour ; la reprise aa' demande au moins deux phrases (8 accords, ou phrase de 2).

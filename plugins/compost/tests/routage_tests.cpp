@@ -4041,6 +4041,39 @@ void etapeP()
                     }
         verifier (tous, "etape P : densites, phrases, ornements, ambitus, mesures de l'hote et durees d'accord : la melodie tient", rate);
 
+        // Mesures longues ou impaires (relecture du 2026-12-03) : la melodie se compose vite (grille de 2 a 4 temps), et
+        // avec deux accords par mesure aucune note ne passe par-dessus un changement d'accord.
+        {
+            bool vite = true, sansChevauchement = true;
+            juce::String detail;
+            for (const double mesure : { 3.0, 5.0, 7.0, 8.0, 9.0, 12.0, 16.0 })
+                for (const int apm : { 1, 2 })
+                {
+                    auto x = r;
+                    x.mesureNoires = mesure;
+                    x.accordsParMesure = apm;
+                    x.melodieAmbitus = ambitusMelodieMax;
+                    x.melodieOrnements = 0; // un retard tient sa note par-dessus le changement d'accord : c'est sa definition
+                    Table y;
+                    const auto debut = std::chrono::steady_clock::now();
+                    const bool ok = composerTable (base, x, y, err) && y.nbMelodie > 0 && y.alerte[0] == 0;
+                    const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - debut).count();
+                    if (! ok || s > 3.0)
+                    {
+                        vite = false;
+                        detail << mesure << "/" << apm << " : " << s << " s ";
+                    }
+                    for (int i = 0; i < y.nbMelodie; ++i)
+                        if (std::floor (y.melodie[i].debut + 1.0e-4f) < std::ceil (y.melodie[i].fin - 1.0e-4f) - 1.0f)
+                        {
+                            if (sansChevauchement)
+                                detail << "chevauchement " << mesure << "/" << apm << " note " << i << " " << y.melodie[i].debut << "-" << y.melodie[i].fin << " ";
+                            sansChevauchement = false;
+                        }
+                }
+            verifier (vite && sansChevauchement, "etape P : mesures de 3 a 16 noires, un ou deux accords par mesure : melodie en moins de 3 s, aucune note sur deux accords", detail);
+        }
+
         // Deux mesures par accord : la melodie se compte en vraies mesures (la fin d'une phrase de 4 mesures tombe sur la
         // case 2, pas sur la case 4).
         auto x2 = r;
@@ -4107,6 +4140,11 @@ void etapeP()
         Banc neuf, rouvert;
         neuf.regler ("partie", partie);
         neuf.regler ("basse_jeu", 3.0f);
+        // Reglages de la melodie loin de leur defaut avant de relire : l'etat ancien doit les y remettre.
+        rouvert.regler ("melodie_densite", 0.0f);
+        rouvert.regler ("melodie_ambitus", 19.0f);
+        rouvert.regler ("melodie_phrase", 9.0f);
+        rouvert.regler ("melodie_ornements", 0.9f);
         rouvert.plugin->setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
         rouvert.plugin->synchroniserEmplacement();
         rouvert.plugin->synchroniserPartie();
@@ -4115,7 +4153,8 @@ void etapeP()
         neuf.secondes (8.0);
         rouvert.secondes (8.0);
         const auto lire = [&] (const char* id) { return rouvert.plugin->apvts.getRawParameterValue (id)->load(); };
-        verifier (juce::roundToInt (lire ("melodie_densite")) == 2 && juce::roundToInt (lire ("melodie_ambitus")) == 12 && ! neuf.evenements.empty()
+        verifier (juce::roundToInt (lire ("melodie_densite")) == 2 && juce::roundToInt (lire ("melodie_ambitus")) == 12
+                      && juce::roundToInt (lire ("melodie_phrase")) == 4 && std::abs (lire ("melodie_ornements") - 0.2f) < 1.0e-6f && ! neuf.evenements.empty()
                       && neuf.evenements == rouvert.evenements,
                   partie < 1.5f ? "etape P : etat 0.1.3 (Accords) rouvert, reglages de la melodie a leur defaut, memes notes"
                                 : "etape P : etat 0.1.3 (Arpege) rouvert, memes notes",

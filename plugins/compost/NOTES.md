@@ -1376,6 +1376,15 @@ Ordre d'ecoute (recap du matin), rendus secs `recettes/ecoute/mp3/` (synthese si
 - Tests (`etapeP` dans `tests/routage_tests.cpp`, et deux tests de `etapeN` mis a jour : la piste passee en Melodie
   joue, clip de la melodie) : voir FICHE.md, "Comment on verifie". ctest 8 sur 8, tests communs de l'outil (0 echec, 0
   alerte), pluginval niveau 5 : passe (Linux, en local).
+- Relecture par un second agent. Corrige : une mesure de l'hote longue (8/4, 16/8) faisait exploser la recherche des
+  temps faibles du moteur (70 s pour 8 temps, jamais fini a 16 ; le fil du chef restait bloque) : la melodie se
+  compose maintenant sur une grille de 2, 3 ou 4 temps (`grilleMelodie` : le plus grand qui divise la mesure, sinon 4
+  etires ; pair avec deux accords par mesure, 3/4 compte 2 temps d'une noire et demie) ; avec deux accords par mesure
+  et un nombre de temps impair, des notes passaient par-dessus le changement d'accord (corrige, test sur 3 a 16
+  noires) ; basse triee avant la critique ; alterations de la portee remises a chaque vraie mesure ; le test de l'etat
+  0.1.3 part de reglages de melodie loin du defaut. Laisse (moteur, a reprendre avec la chaine 4) : la recherche des
+  temps faibles reste exponentielle dans le moteur ; a deux mesures par accord, la deuxieme mesure du meme accord
+  compte comme un changement pour les ornements.
 - Rendu (synthese simple, sec, mono, 96 kb/s ; `outils/rendu/rendre_mp3.py`, nouvelle option `--tours 2` : le cycle
   joue deux fois comme dans le plugin, ou la melodie d'un cycle revient telle quelle) : `recettes/ecoute/mp3/p-melodie-plugin.mp3`,
   recettes `recettes/ecoute/p-*.json`, fichiers dans `recettes/ecoute/reference/`.

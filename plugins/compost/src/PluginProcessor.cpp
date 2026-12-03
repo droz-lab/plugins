@@ -1746,7 +1746,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Absent avant 0.0.13 : aucun port (l'option reste coupee par son parametre, absent aussi).
     portVirtuel.choisir (state.getProperty ("port_nom", {}).toString().substring (0, 200));
     editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
-    editorHeight = juce::jlimit (690, 1200, static_cast<int> (state.getProperty ("hauteur", 720)));
+    editorHeight = juce::jlimit (690, 1200, static_cast<int> (state.getProperty ("hauteur", 720))); // = PluginEditor::hauteurMin
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())

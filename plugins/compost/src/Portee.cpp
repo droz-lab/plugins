@@ -403,6 +403,7 @@ ModeleMelodie modeleMelodie (const Table& t) noexcept
     static constexpr int naturels[7] { 0, 2, 4, 5, 7, 9, 11 };
     const auto armature = alterationsArmature (t.quintes);
     const int parMesure = std::max (1, t.accordsParMesure);
+    const int mpa = std::clamp (t.mesuresParAccord, 1, 2);
     // Alterations en cours dans la mesure, par lettre et octave (-1 a 10) ; +3 : pas encore ecrite (celle de l'armature).
     int enCours[7][12] {};
     int mesure = -1;
@@ -414,9 +415,11 @@ ModeleMelodie modeleMelodie (const Table& t) noexcept
         const int k = static_cast<int> (x.debut + 1.0e-4f);
         if (k >= t.cases)
             continue; // au-dela du cycle (ne se joue pas)
-        if (k / parMesure != mesure)
+        // La mesure de la note : une case = mpa mesures, ou 1 / parMesure mesure.
+        const int numero = static_cast<int> (std::floor (x.debut * static_cast<float> (mpa) / static_cast<float> (parMesure) + 1.0e-4f));
+        if (numero != mesure)
         {
-            mesure = k / parMesure;
+            mesure = numero;
             for (auto& l : enCours)
                 for (auto& o : l)
                     o = 3;

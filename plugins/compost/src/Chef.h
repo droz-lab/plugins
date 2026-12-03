@@ -340,6 +340,9 @@ bool ecrireLignes (const compost::Base&, const compost::Composition&, const Regl
 // La melodie seule (etape P), appelee par ecrireLignes : "basse" est la ligne de basse posee (vide : la voix grave),
 // ses dates en noires d'une case de "noiresCaseBasse". Faux (avec le message) si le moteur refuse ou si elle ne tient
 // pas : nbMelodie = 0.
+// Le nombre de temps sur lequel la melodie se compose pour une mesure de l'hote de "temps" noires (2, 3 ou 4 : ce que
+// le moteur sait faire ; pair avec deux accords par mesure).
+int grilleMelodie (int temps, int accordsParMesure) noexcept;
 bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
                     double noiresCaseBasse, Table&, std::string& erreur);
 
