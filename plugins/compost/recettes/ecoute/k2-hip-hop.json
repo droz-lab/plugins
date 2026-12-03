@@ -1,0 +1,15 @@
+{
+  "recette": 1,
+  "titre": "Hip-hop en do mineur (etape K2, table Chordonomicon)",
+  "tonique": "do",
+  "mode": "eolien",
+  "style": "style-hip-hop",
+  "styles": { "style-hip-hop": 1 },
+  "tempo": 90,
+  "graine": 3,
+  "sections": [
+    { "nom": "A", "mesures": 8, "progression": "auto", "accords": 4, "surprise": 0.5 },
+    { "nom": "B", "mesures": 8, "progression": "auto", "accords": 4, "surprise": 0.5 }
+  ],
+  "voix": { "nombre": "auto", "texture": "independantes" }
+}

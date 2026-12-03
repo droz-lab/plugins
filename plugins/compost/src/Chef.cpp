@@ -53,9 +53,12 @@ int rangDuMode (const std::string& id)
 const char* const stylesDuPlugin[] = { "classique-savante", "rock-pop-folk", "jazz-funk-hiphop", "electro", "perso" };
 const int nbStyles = static_cast<int> (std::size (stylesDuPlugin));
 const char* const stylesPeses[nbStylesPeses] = { "rock-pop-folk", "style-jazz", "style-blues", "style-latin",
-                                                 "style-folk", "style-soul-funk", "style-classique" };
+                                                 "style-folk", "style-soul-funk", "style-classique",
+                                                 // Etape K2 : Chordonomicon (licence non commerciale, tant que Compost est gratuit)
+                                                 "style-electro", "style-hip-hop", "style-reggae", "style-metal", "style-punk" };
 const char* const idsPoids[nbStylesPeses] = { "poids_pop_rock", "poids_jazz", "poids_blues", "poids_latin",
-                                              "poids_folk", "poids_soul_funk", "poids_classique" };
+                                              "poids_folk", "poids_soul_funk", "poids_classique",
+                                              "poids_electro", "poids_hip_hop", "poids_reggae", "poids_metal", "poids_punk" };
 
 Poids poidsDuStyleAncien (int style) noexcept
 {

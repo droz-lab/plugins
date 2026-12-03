@@ -33,11 +33,11 @@ extern const int nbStyles;                 // muet depuis 0.0.11 (sert aux etats
 // Les styles pesables (etape H, regle style-ponderation) : les profils de la base qui ont un champ "style", dans un ordre
 // fige. Le rang k est le reglage "poids_..." idsPoids[k] (identifiants stables a vie) ; un style ajoute a la base
 // s'ajoute en fin de liste (test compost_routage).
-constexpr int nbStylesPeses = 7;
+constexpr int nbStylesPeses = 12; // 0.0.11 : 7 (pop rock et ChoCo) ; K2 : + 5 de Chordonomicon
 extern const char* const stylesPeses[nbStylesPeses]; // identifiants de profils
 extern const char* const idsPoids[nbStylesPeses];    // identifiants des reglages
 using Poids = std::array<int, nbStylesPeses>;        // en centiemes, de 0 a 100
-constexpr Poids poidsDefaut { 100, 0, 0, 0, 0, 0, 0 }; // pop rock seul : le modele d'avant les styles
+constexpr Poids poidsDefaut { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }; // pop rock seul : le modele d'avant les styles
 // Un etat d'avant les poids (reglage "style" d'avant 0.0.11) : la famille choisie devient une ponderation (classique
 // -> Classique ; rock pop folk -> Pop rock ; jazz funk hip-hop -> Jazz, et un peu de Soul et funk ; electro et
 // perso, sans table, -> Pop rock, SUPPOSE).

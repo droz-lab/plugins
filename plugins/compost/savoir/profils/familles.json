@@ -166,6 +166,86 @@
       ],
       "fonction": "fonction-quinn",
       "style": "Classique"
+    },
+    {
+      "id": "style-electro",
+      "titre": "Style electro, pesable et note. Mesure : grilles d'Ultimate Guitar d'artistes classes \"electronic\" (EDM, house, trance, dubstep, drum and bass, eurodance...) par Chordonomicon d'apres leurs genres Spotify. Genre de l'artiste, pas du morceau ; tonalite estimee, grilles ambigues ecartees. Licence non commerciale : seulement tant que Compost est gratuit",
+      "niveau": "P",
+      "source": {
+        "ref": "Chordonomicon (Kantarelis et al. 2024) : voir la notice de la table table-chordonomicon-electro",
+        "licence": "CC BY-NC 4.0",
+        "url": "https://huggingface.co/datasets/ailsntua/Chordonomicon"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-chordonomicon-electro"
+      ],
+      "style": "Electro"
+    },
+    {
+      "id": "style-hip-hop",
+      "titre": "Style hip-hop, pesable et note. Mesure : grilles d'Ultimate Guitar d'artistes classes \"rap\" (rap, trap, pop rap, hip-hop de toutes les scenes...) par Chordonomicon d'apres leurs genres Spotify. Genre de l'artiste, pas du morceau ; tonalite estimee, grilles ambigues ecartees. Licence non commerciale : seulement tant que Compost est gratuit",
+      "niveau": "P",
+      "source": {
+        "ref": "Chordonomicon (Kantarelis et al. 2024) : voir la notice de la table table-chordonomicon-hip-hop",
+        "licence": "CC BY-NC 4.0",
+        "url": "https://huggingface.co/datasets/ailsntua/Chordonomicon"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-chordonomicon-hip-hop"
+      ],
+      "style": "Hip-hop"
+    },
+    {
+      "id": "style-reggae",
+      "titre": "Style reggae, pesable et note. Mesure : grilles d'Ultimate Guitar d'artistes classes \"reggae\" (roots, reggae fusion, dancehall, reggaeton, ska...) par Chordonomicon d'apres leurs genres Spotify. Genre de l'artiste, pas du morceau ; tonalite estimee, grilles ambigues ecartees. Licence non commerciale : seulement tant que Compost est gratuit",
+      "niveau": "P",
+      "source": {
+        "ref": "Chordonomicon (Kantarelis et al. 2024) : voir la notice de la table table-chordonomicon-reggae",
+        "licence": "CC BY-NC 4.0",
+        "url": "https://huggingface.co/datasets/ailsntua/Chordonomicon"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-chordonomicon-reggae"
+      ],
+      "style": "Reggae"
+    },
+    {
+      "id": "style-metal",
+      "titre": "Style metal, pesable et note. Mesure : grilles d'Ultimate Guitar d'artistes classes \"metal\" (metal alternatif, nu metal, power, symphonique, metalcore...) par Chordonomicon d'apres leurs genres Spotify. Genre de l'artiste, pas du morceau ; tonalite estimee, grilles ambigues ecartees. Licence non commerciale : seulement tant que Compost est gratuit",
+      "niveau": "P",
+      "source": {
+        "ref": "Chordonomicon (Kantarelis et al. 2024) : voir la notice de la table table-chordonomicon-metal",
+        "licence": "CC BY-NC 4.0",
+        "url": "https://huggingface.co/datasets/ailsntua/Chordonomicon"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-chordonomicon-metal"
+      ],
+      "style": "Metal"
+    },
+    {
+      "id": "style-punk",
+      "titre": "Style punk, pesable et note. Mesure : grilles d'Ultimate Guitar d'artistes classes \"punk\" (punk rock, skate punk, ska punk, pop punk, folk punk...) par Chordonomicon d'apres leurs genres Spotify. Genre de l'artiste, pas du morceau ; tonalite estimee, grilles ambigues ecartees. Licence non commerciale : seulement tant que Compost est gratuit",
+      "niveau": "P",
+      "source": {
+        "ref": "Chordonomicon (Kantarelis et al. 2024) : voir la notice de la table table-chordonomicon-punk",
+        "licence": "CC BY-NC 4.0",
+        "url": "https://huggingface.co/datasets/ailsntua/Chordonomicon"
+      },
+      "test": "styles",
+      "systeme": "12-tet",
+      "tables": [
+        "table-chordonomicon-punk"
+      ],
+      "style": "Punk"
     }
   ]
 }

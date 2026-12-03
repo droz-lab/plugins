@@ -111,6 +111,60 @@ Ce que le lecteur ne devine pas :
   titres : un standard present aussi dans iReal Pro y est compte deux fois.
 - `choco.py` ne touche pas `savoir/base.json` : ajouter une table a la base est un choix a part.
 
+## chordonomicon.py : cinq tables par style tirees de Chordonomicon
+
+LICENCE NON COMMERCIALE (CC BY-NC 4.0). Decision de Fx : comptages agreges seulement, et seulement tant que Compost
+est gratuit (`../../DECISIONS.md`, reponses au cadrage du catalogue, 3). Notice : `../../savoir/tables/NOTICE.md`.
+
+Compte les grilles de Chordonomicon (Kantarelis et al. 2024, 679 807 grilles d'Ultimate Guitar, accords absolus, sans
+tonalite) dont l'artiste est classe `electronic`, `rap`, `reggae`, `metal` ou `punk`, et ecrit
+`../../savoir/tables/chordonomicon-electro.json`, `-hip-hop`, `-reggae`, `-metal`, `-punk`. Meme format, meme
+comptage, meme bilan que `tables.py`.
+
+```
+python tables.py recuperer ~/cache-compost              # telecharge aussi chordonomicon_v2.csv (264 Mo), verifie son empreinte
+python -I chordonomicon.py essais                       # lecteur, tonalite, comptage, sans corpus (aussi dans "tables.py essais")
+python -I chordonomicon.py controler ~/cache-compost    # fiabilite de la tonalite sur Billboard (et ChoCo s'il est la)
+python -I chordonomicon.py faire ~/cache-compost        # lit ~/cache-compost/chordonomicon/chordonomicon_v2.csv (45 s)
+```
+
+Lecture des grilles (ecriture lue dans le fichier, l'article ne la decrit pas) :
+
+- Un jeton `<verse_1>` ouvre une section ; sinon c'est un accord : fondamentale, `s` pour diese ou `b` pour bemol, la
+  qualite, une basse `/Fs` ignoree. `Csus4` est do sus4, `Cssus4` do diese sus4. `no3d` est une quinte a vide (`I5`),
+  `add13` une sixte (ignoree par les vocabulaires). 56 qualites dans le fichier ; 35 sont traduites en Harte et lues
+  par `billboard.lire_accord` ; les 21 autres (`maj911s`, `13b`, `dimb7`...) ont un sens incertain et restent
+  illisibles (moins de 0,03 % des accords) : elles coupent le passage et sont comptees dans `hors`.
+- Doublons : une ligne dont le morceau Spotify ou la grille exacte a deja ete vu dans le meme style est sautee.
+
+Tonalite (le coeur du script, detail et sources en tete de section "Tonalite" de `chordonomicon.py`) :
+
+- Deux methodes, la meme tonique exigee : Krumhansl-Schmuckler (profils de Krumhansl et Kessler 1982, sur les sons
+  des accords, sans durees) et la vraisemblance de la grille dans un modele de transitions entre triades appris sur
+  `../../savoir/tables/rock-corpus.json` (principe de Temperley 2007). Chacune doit departager la meilleure tonique de
+  la deuxieme d'un ecart minimal (`MARGE_KS` 0,15, `MARGE_TRANSITIONS` 0,2), sinon la grille est ecartee.
+- Seuils choisis sur les numeros pairs de McGill Billboard, controles sur les impairs et sur ChoCo (Isophonics, Robbie
+  Williams, iReal Pro par style). Resultats du 2026-12-03 :
+
+| Corpus de controle | Gardees | Tonique exacte (des gardees) |
+|---|---|---|
+| Billboard, numeros pairs (reglage) | 52 % | 96,9 % |
+| Billboard, numeros impairs | 53 % | 97,5 % |
+| ChoCo, Isophonics | 55 % | 96,7 % |
+| ChoCo, Robbie Williams | 60 % | 97,3 % |
+| ChoCo, iReal Pro folk / blues | 70 / 71 % | 93,2 / 92,3 % |
+| ChoCo, iReal Pro jazz / latin / soul et funk | 42 / 38 / 36 % | 86,8 / 86,9 / 88,7 % |
+
+- Modulations : une section d'au moins 3 triades qui sonne nettement mieux dans une autre tonique (ecart de plus de
+  0,5 dans le modele de transitions) n'est pas comptee. Sur Billboard, les accords comptes sont dans le bon ton a
+  94,6 % (pairs) et 97,7 % (impairs).
+- Gardees dans Chordonomicon : electro 37 %, hip-hop 38 %, reggae 41 %, metal 39 %, punk 48 %. Un style sous 1 000
+  grilles gardees (`MINIMUM_MORCEAUX`) n'aurait pas de table ; electro en a 1 001.
+- Le modele de transitions est lu dans `savoir/tables/rock-corpus.json` : si cette table change (`tables.py faire`),
+  relancer `chordonomicon.py faire`, les tables de Chordonomicon peuvent changer aussi.
+- `chordonomicon.py` ne touche pas `savoir/base.json` ; les tables y ont ete ajoutees a la main (etape K2), avec un
+  profil de style chacune (`savoir/profils/familles.json`).
+
 ## oracle_music21.py
 
 Compare le moteur a music21 : memes notes pour les modes et pour les accords chiffres.

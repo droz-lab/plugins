@@ -1,0 +1,39 @@
+Compost, moteur 0.13.0, format de base 1
+Recette : Reggae en sol majeur (etape K2, table Chordonomicon) ; sol ionien, style style-reggae, tempo 75, mesure 4/4, graine 3
+Styles peses : style-reggae 1.00
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            2.19 bits  entropie  2.12  candidats  6  contexte  2
+  vi           0.96 bits  entropie  1.69  candidats  6  contexte  2
+  I            2.19 bits  entropie  2.12  candidats  6  contexte  2
+  vi           0.96 bits  entropie  1.69  candidats  6  contexte  2
+  total 6.29 bits
+  styles : Pop rock 4.67 ; Jazz 0.03 ; Blues 0.41 ; Latin et bresil 0.07 ; Folk et country 0.38 ; Soul et funk 0.18 ; Classique 0.26 ; Electro 0.21 ; Hip-hop 0.74 ; Reggae 3.00 ; Metal 0.98 ; Punk 1.07
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            0.72 bits  entropie  1.38  candidats  6  contexte  2
+  IV           0.92 bits  entropie  1.52  candidats  6  contexte  2
+  I            0.72 bits  entropie  1.38  candidats  6  contexte  2
+  IV           0.92 bits  entropie  1.52  candidats  6  contexte  2
+  total 3.28 bits
+  styles : Pop rock 1.73 ; Jazz 0.83 ; Blues 2.17 ; Latin et bresil 1.01 ; Folk et country 0.48 ; Soul et funk 1.79 ; Classique 0.35 ; Electro 0.36 ; Hip-hop 0.57 ; Reggae 1.43 ; Metal 0.71 ; Punk 0.56
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 104 pas
+    1  I          sol3 re4 sol4 si4
+    2  vi         mi3 mi4 sol4 si4
+    3  I          sol3 re4 sol4 si4
+    4  vi         mi3 mi4 sol4 si4
+    5  I          sol3 re4 sol4 si4
+    6  vi         mi3 mi4 sol4 si4
+    7  I          sol3 re4 sol4 si4
+    8  vi         mi3 mi4 sol4 si4
+    9  I          sol3 re4 sol4 si4
+   10  IV         do4 mi4 sol4 do5
+   11  I          sol3 re4 sol4 si4
+   12  IV         do4 mi4 sol4 do5
+   13  I          sol3 re4 sol4 si4
+   14  IV         do4 mi4 sol4 do5
+   15  I          sol3 re4 sol4 si4
+   16  IV         do4 mi4 sol4 do5

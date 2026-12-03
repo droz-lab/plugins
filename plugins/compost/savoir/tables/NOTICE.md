@@ -2,9 +2,13 @@
 
 Les fichiers de ce dossier sont des comptages tires de trois corpus d'analyses harmoniques. Ils ne contiennent
 aucune analyse d'origine, aucune partition, aucun texte : seulement des nombres de suites d'accords.
-Ils sont ecrits par `../../outils/donnees/tables.py` et, pour `choco-*.json`, par `../../outils/donnees/choco.py`
-(adresses et empreintes des fichiers comptes : `../../outils/donnees/sources.json`). Lecture de licences faite le
-2026-12-01 sur les pages des auteurs, le 2026-12-02 dans l'archive de ChoCo ; ce n'est pas un avis juridique.
+Ils sont ecrits par `../../outils/donnees/tables.py`, pour `choco-*.json` par `../../outils/donnees/choco.py`, pour
+`chordonomicon-*.json` par `../../outils/donnees/chordonomicon.py` (adresses et empreintes des fichiers comptes :
+`../../outils/donnees/sources.json`). Lecture de licences faite le 2026-12-01 sur les pages des auteurs, le 2026-12-02
+dans l'archive de ChoCo, le 2026-12-03 sur la page de Chordonomicon ; ce n'est pas un avis juridique.
+
+Attention : les tables `chordonomicon-*.json` sont sous licence NON COMMERCIALE (voir leur section). Elles n'ont leur
+place dans Compost que tant que Compost est gratuit.
 
 ## rock-corpus.json
 
@@ -87,8 +91,70 @@ A citer pour toutes : Jacopo de Berardinis, Albert Merono-Penuela, Andrea Poltro
 10, 2023 (https://www.nature.com/articles/s41597-023-02410-w). References des sous-corpus : celles que donne le
 README de ChoCo (section "References").
 
+## chordonomicon-*.json (cinq tables, une par style)
+
+- Source : Chordonomicon, fichier `chordonomicon_v2.csv` du depot Hugging Face (commit
+  f3a8b678bd65639c01caa342921733f1db01be23, 679 807 grilles). Grilles d'accords d'Ultimate Guitar, tapees par des
+  amateurs, reunies et nettoyees par les auteurs (doublons fusionnes, version la mieux notee gardee).
+- Auteurs : Spyridon Kantarelis, Konstantinos Thomas, Vassilis Lyberatos, Edmund Dervakos et Giorgos Stamou (AILS
+  Lab, NTUA).
+- Adresse : https://huggingface.co/datasets/ailsntua/Chordonomicon ; article https://arxiv.org/abs/2410.22046 ;
+  depot https://github.com/spyroskantarelis/chordonomicon
+- Licence de la source : CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/ . Texte lu le 2026-12-03 dans
+  la fiche du jeu de donnees (en-tete de son README) : "license: cc-by-nc-4.0" ; l'API du Hub donne la meme etiquette
+  ("license:cc-by-nc-4.0"). La fiche ne contient pas d'autre phrase sur la licence. L'article (version 4, section
+  "Ethics Statement") dit adopter "the same limited licensing approach" que Common Crawl, sans nommer de licence. On
+  suit l'etiquette CC BY-NC 4.0 : citer, pas d'usage commercial. Decision de Fx (`../../DECISIONS.md`, reponses au
+  cadrage du catalogue, 3) : comptages agreges seulement, et seulement tant que Compost est gratuit. Si Compost devient
+  payant, retirer ces cinq tables et leurs styles (ou obtenir l'accord des auteurs).
+- Ce que nous avons fait (`../../outils/donnees/chordonomicon.py`, detail dans `../../outils/donnees/LISEZMOI.md`) :
+  - pris les grilles dont `main_genre` vaut `electronic`, `rap`, `reggae`, `metal` ou `punk` : les genres principaux
+    des auteurs que ni ChoCo ni les tables pop rock ne couvrent. `main_genre` vient des genres Spotify de l'ARTISTE
+    (l'API Spotify ne donne de genres qu'aux artistes) : un morceau acoustique d'un artiste electro compte en electro ;
+  - ecarte les doublons (meme morceau Spotify ou grille identique) : 855 lignes ;
+  - estime la tonique de chaque grille (la source n'en donne aucune : "Each song's tonal key was excluded as its
+    assignment is a globally interpretive judgment") par deux methodes independantes, et garde la grille seulement si
+    elles donnent la meme tonique, chacune avec un ecart net sur la deuxieme : Krumhansl-Schmuckler (Krumhansl 1990,
+    profils de Krumhansl et Kessler 1982) sur les sons des accords, et la vraisemblance de la grille dans un modele de
+    transitions entre triades appris sur la table du Rock Corpus (principe bayesien de Temperley 2007). 37 a 48 % des
+    grilles gardees selon le style ; une section qui module nettement (dernier refrain un ton plus haut) n'est pas
+    comptee ;
+  - compte les suites de un, deux et trois accords dans les trois vocabulaires, comme les autres tables.
+- Fiabilite mesuree de l'estimation (`python chordonomicon.py controler <cache>`, sur des corpus ou le ton est annote
+  par des experts, grilles lues comme Chordonomicon : sans durees, repetitions fusionnees) : McGill Billboard, la
+  moitie impaire (la moitie paire a servi a choisir les seuils) : 53 % gardees, tonique exacte pour 97,5 % des
+  gardees ; Isophonics (Beatles, Queen...) : 55 % gardees, 96,7 % exactes ; Robbie Williams : 97,3 % ; grilles iReal
+  Pro de folk et de blues : 93 et 92 % ; de jazz, latin, soul : 87 a 89 %. Il n'existe pas de corpus annote des cinq
+  styles comptes : leur fiabilite n'est pas mesuree, elle est supposee proche du pop rock (harmonie de meme famille).
+  Une erreur donne surtout une tonique a la quarte ou a la quinte de la vraie.
+- Ce qui reste incertain : la tonalite est une estimation (3 a 13 % d'erreurs selon le repertoire) ; les grilles
+  ambigues (modales, sans tierce, deux accords en boucle) sont plus souvent ecartees, donc sous-representees ; le
+  modele de transitions vient du rock, ce qui pousse un peu les tables vers des lectures "rock" ; le genre est celui
+  de l'artiste ; les grilles sont d'amateurs (accords simplifies, capodastre) ; une grille d'Ultimate Guitar n'ecrit
+  souvent qu'une fois une partie jouee plusieurs fois ; "electro" a peu de grilles (1 001 gardees, juste au-dessus du
+  seuil de 1 000), et une grille de guitare sur un morceau electro dit peu du morceau.
+- Mode : la table ne garde que la tonique, comme les autres (une table melange majeur et mineur).
+- A citer : Spyridon Kantarelis, Konstantinos Thomas, Vassilis Lyberatos, Edmund Dervakos et Giorgos Stamou,
+  "CHORDONOMICON: A Dataset of 666,000 Songs and their Chord Progressions", arXiv:2410.22046, 2024. Pour l'estimation
+  de tonalite : Carol L. Krumhansl et Edward J. Kessler, "Tracing the dynamic changes in perceived tonal organization
+  in a spatial representation of musical keys", Psychological Review 89(4), 1982, p. 334-368 ; Carol L. Krumhansl,
+  Cognitive Foundations of Musical Pitch, Oxford University Press, 1990 ; David Temperley, Music and Probability, MIT
+  Press, 2007.
+
+| Fichier | Grilles gardees | `main_genre` |
+|---|---|---|
+| `chordonomicon-electro.json` | 1 001 | electronic |
+| `chordonomicon-hip-hop.json` | 4 174 | rap |
+| `chordonomicon-reggae.json` | 1 548 | reggae |
+| `chordonomicon-metal.json` | 4 328 | metal |
+| `chordonomicon-punk.json` | 7 587 | punk |
+
 ## Licence de ces tables
 
 Decision de Fx notee dans `../../NOTES.md` : les donnees de Compost sont en CC BY (version non precisee ; la
 licence du depot reste a trancher a trois). Quelle que soit la suite, qui reprend `rock-corpus.json` doit citer
 le Rock Corpus comme ci-dessus.
+
+Exception : les tables `chordonomicon-*.json` gardent la licence de leur source, CC BY-NC 4.0 (pas d'usage
+commercial, citer Kantarelis et al. 2024).
+

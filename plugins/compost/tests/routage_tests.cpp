@@ -296,7 +296,7 @@ void chef()
             pesables = pesables && p != nullptr && ! p->style.empty()
                        && std::string (PluginProcessor::idsEmplacement[11 + k]) == idsPoids[k];
         }
-        verifier (pesables, "styles : les 7 styles pesables de la base, un poids chacun, ranges dans les emplacements");
+        verifier (pesables, "styles : les 12 styles pesables de la base, un poids chacun, ranges dans les emplacements");
         verifier (poidsDuStyleAncien (0) == Poids { 0, 0, 0, 0, 0, 0, 100 } && poidsDuStyleAncien (1) == poidsDefaut
                       && poidsDuStyleAncien (2) == Poids { 0, 100, 0, 0, 0, 35, 0 } && poidsDuStyleAncien (3) == poidsDefaut
                       && poidsDuStyleAncien (4) == poidsDefaut,
@@ -458,7 +458,7 @@ void chef()
                     }
                 }
         verifier (refuses == 0 && pire < 2000.0, "chef : 8 accords, chaque mode, style et nombre de sons, compose en moins de 2 s",
-                  "pire " + juce::String (juce::roundToInt (pire)) + " ms (" + lent + "), " + juce::String (refuses) + " refus sur 350");
+                  "pire " + juce::String (juce::roundToInt (pire)) + " ms (" + lent + "), " + juce::String (refuses) + " refus sur " + juce::String (nbModes * nbStylesPeses * 2));
     }
 
     // Toutes les longueurs de cycle et les deux rythmes : les seuls refus sont les pentatoniques en triades avec un cycle
@@ -3016,7 +3016,7 @@ void stylesH()
                 somme += x;
             notes = std::abs (somme / static_cast<float> (nbStylesPeses) - 1.0f) < 1.0e-3f;
         }
-        verifier (notes && liste.nbMontrees() == liste.nbLignes(), "liste : chaque ligne notee dans les sept styles (moyenne 1), toutes montrees");
+        verifier (notes && liste.nbMontrees() == liste.nbLignes(), "liste : chaque ligne notee dans les douze styles (moyenne 1), toutes montrees");
 
         p.filtreStyle = 1; // jazz
         liste.relever();
@@ -3143,6 +3143,205 @@ void stylesH()
             f3.deleteFile();
             juce::FileOutputStream out3 (f3);
             juce::PNGImageFormat().writeImageToStream (iiVI, out3);
+        }
+        p.editorBeingDeleted (ed.get());
+    }
+}
+
+//==============================================================================
+// Etape K2 : cinq styles tires de Chordonomicon (electro, hip-hop, reggae, metal, punk), poids ajoutes en fin de liste.
+// Un etat d'avant (sans ces poids) se relit a l'identique ; un style seul compose et sort dans la recette ; les poids
+// et le filtre reviennent avec l'etat et les emplacements.
+void stylesK2()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    const auto regler = [] (PluginProcessor& p, const char* id, float v)
+    {
+        auto* q = p.apvts.getParameter (id);
+        q->setValueNotifyingHost (q->convertTo0to1 (v));
+    };
+    const auto synchroniser = [] (PluginProcessor& p)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            p.synchroniserEmplacement();
+            p.chef().attendre (20000);
+        }
+    };
+    const char* const nouveaux[] = { "poids_electro", "poids_hip_hop", "poids_reggae", "poids_metal", "poids_punk" };
+    const char* const profils[] = { "style-electro", "style-hip-hop", "style-reggae", "style-metal", "style-punk" };
+
+    // Les cinq a leur place : rangs 7 a 11, reglages et emplacements (rangs 18 a 22), table de Chordonomicon.
+    {
+        bool places = nbStylesPeses == 12;
+        for (int k = 0; k < 5; ++k)
+        {
+            const auto* pr = base.profil (profils[k]);
+            places = places && std::string (stylesPeses[7 + k]) == profils[k] && std::string (idsPoids[7 + k]) == nouveaux[k]
+                     && std::string (PluginProcessor::idsEmplacement[18 + k]) == nouveaux[k] && pr != nullptr
+                     && pr->tables.size() == 1 && pr->tables[0].rfind ("table-chordonomicon-", 0) == 0;
+        }
+        verifier (places, "K2 : cinq styles de Chordonomicon en fin de liste, un poids chacun, ranges dans les emplacements");
+    }
+
+    // Les cinq nouveaux reglages sont les derniers de l'hote : les rangs des reglages d'avant (port_virtuel compris) ne
+    // bougent pas (le device Max et un hote qui designe un reglage par son rang le retrouvent).
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        const auto rangDe = [&] (const char* id)
+        {
+            for (int i = 0; i < params.size(); ++i)
+                if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[i]); r != nullptr && r->getParameterID() == id)
+                    return i;
+            return -1;
+        };
+        bool fin = rangDe ("port_virtuel") == params.size() - 6 && rangDe ("mode") == 0 && rangDe ("role") == 1;
+        for (int k = 0; k < 5; ++k)
+            fin = fin && rangDe (nouveaux[k]) == params.size() - 5 + k;
+        verifier (fin, "K2 : les cinq poids nouveaux en fin de liste des reglages, les rangs d'avant inchanges",
+                  juce::String (rangDe ("port_virtuel")) + " / " + juce::String (params.size()));
+    }
+
+    // Chaque nouveau style seul compose, en triades et en quatre sons, et sort seul dans la recette.
+    {
+        bool composes = true;
+        juce::String rate;
+        for (int k = 7; k < 12; ++k)
+            for (int sons : { 3, 4 })
+            {
+                Reglages r;
+                r.poids = {};
+                r.poids[static_cast<size_t> (k)] = 100;
+                r.sons = sons;
+                Table tb;
+                const auto texte = recetteDe (base, r, err);
+                if (! composerTable (base, r, tb, err)
+                    || texte.find (std::string ("\"styles\": { \"") + stylesPeses[k] + "\": 1 }") == std::string::npos)
+                {
+                    composes = false;
+                    rate << stylesPeses[k] << " " << sons << " : " << juce::String (err) << " ; ";
+                }
+            }
+        verifier (composes, "K2 : chaque style de Chordonomicon seul compose et sort dans la recette", rate);
+    }
+
+    // Un etat 0.0.13 (version 6, sans les cinq poids) : ils valent 0, la progression et l'emplacement ne changent pas.
+    {
+        PluginProcessor a;
+        regler (a, "poids_pop_rock", 0.0f);
+        regler (a, "poids_jazz", 1.0f);
+        regler (a, "poids_soul_funk", 0.35f);
+        regler (a, "sons", 1.0f);
+        synchroniser (a);
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        for (auto* enfant = xml->getFirstChildElement(); enfant != nullptr;)
+        {
+            auto* suivant = enfant->getNextElement();
+            for (const char* id : nouveaux)
+                if (enfant->getStringAttribute ("id") == id)
+                {
+                    xml->removeChildElement (enfant, true);
+                    break;
+                }
+            enfant = suivant;
+        }
+        if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+            for (auto* e : tous->getChildIterator())
+                for (const char* id : nouveaux)
+                    e->removeAttribute (id);
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        PluginProcessor q;
+        q.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        synchroniser (q);
+        Reglages r;
+        q.reglagesDuChef (r);
+        const Poids attendu { 0, 100, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0 };
+        bool nuls = true;
+        for (const char* id : nouveaux)
+            nuls = nuls && q.apvts.getRawParameterValue (id)->load() == 0.0f;
+        const auto ta = a.chef().derniere(), tq = q.chef().derniere();
+        bool memes = ta.accords == tq.accords;
+        for (int i = 0; memes && i < ta.accords; ++i)
+            memes = std::string (ta.chiffrages[i]) == tq.chiffrages[i];
+        verifier (nuls && r.poids == attendu && memes, "K2 : un etat 0.0.13 se relit, nouveaux poids a 0, meme progression");
+        regler (q, "emplacement", 1.0f);
+        synchroniser (q);
+        q.reglagesDuChef (r);
+        verifier (r.poids == attendu, "K2 : l'emplacement d'un etat 0.0.13 garde ses poids, les nouveaux a 0");
+    }
+
+    // Metal et un peu de punk : poids et filtre (punk, rang 11) gardes dans l'etat et dans l'emplacement.
+    {
+        PluginProcessor a;
+        regler (a, "poids_pop_rock", 0.0f);
+        regler (a, "poids_metal", 1.0f);
+        regler (a, "poids_punk", 0.35f);
+        a.filtreStyle = 11;
+        synchroniser (a);
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        synchroniser (q);
+        Reglages r;
+        q.reglagesDuChef (r);
+        const Poids attendu { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 35 };
+        verifier (r.poids == attendu && q.filtreStyle.load() == 11 && q.chef().erreur().empty(),
+                  "K2 : metal et un peu de punk, filtre punk, rendus par l'etat");
+        regler (q, "emplacement", 2.0f);
+        synchroniser (q);
+        regler (q, "poids_metal", 0.0f);
+        regler (q, "poids_pop_rock", 1.0f);
+        synchroniser (q);
+        regler (q, "emplacement", 1.0f);
+        synchroniser (q);
+        q.reglagesDuChef (r);
+        verifier (r.poids == attendu, "K2 : l'emplacement garde metal et un peu de punk");
+    }
+
+    // La liste en metal (et un peu de punk), filtre Metal : notee dans les douze styles ; capture si demandee.
+    {
+        PluginProcessor p;
+        regler (p, "gamme", 5.0f); // eolien
+        regler (p, "poids_pop_rock", 0.0f);
+        regler (p, "poids_metal", 1.0f);
+        regler (p, "poids_punk", 0.35f);
+        synchroniser (p);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        auto& liste = editeur->listeProgressions();
+        const auto fin = juce::Time::getMillisecondCounter() + 20000;
+        while (juce::Time::getMillisecondCounter() < fin)
+        {
+            liste.relever();
+            const auto v = p.chef().liste();
+            if (v != nullptr && v->notee && v->contexte.poids == proportions (Poids { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 35 }))
+                break;
+            juce::Thread::sleep (10);
+        }
+        p.filtreStyle = 10; // metal
+        liste.relever();
+        const auto vue = p.chef().liste();
+        verifier (vue != nullptr && vue->notee && ! vue->lignes.empty() && liste.nbMontrees() > 0
+                      && liste.nbMontrees() < liste.nbLignes(),
+                  "K2 : metal et un peu de punk, liste notee, filtre Metal",
+                  juce::String (liste.nbMontrees()) + " sur " + juce::String (liste.nbLignes()));
+        if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty())
+        {
+            editeur->releverStyles();
+            liste.relever();
+            liste.preselectionner (liste.ligneDeMontree (0));
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f = juce::File (dossier).getChildFile ("compost-styles-k2.png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
         }
         p.editorBeingDeleted (ed.get());
     }
@@ -3330,6 +3529,7 @@ int main()
     strumming();
     rangG();
     stylesH();
+    stylesK2();
     portJ();
 
     {

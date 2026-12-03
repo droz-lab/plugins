@@ -1,0 +1,53 @@
+Compost, moteur 0.13.0, format de base 1
+Recette : Electro en la mineur (etape K2, table Chordonomicon) ; la eolien, style style-electro, tempo 124, mesure 4/4, graine 3
+Styles peses : style-electro 1.00
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            1.35 bits  entropie  1.89  candidats  6  contexte  2
+  VII          1.30 bits  entropie  1.93  candidats  6  contexte  2
+  i            1.65 bits  entropie  1.41  candidats  6  contexte  2
+  VI           1.17 bits  entropie  1.89  candidats  6  contexte  2
+  total 5.46 bits
+  styles : Pop rock 1.07 ; Jazz 0.22 ; Blues 2.36 ; Latin et bresil 0.36 ; Folk et country 0.28 ; Soul et funk 0.32 ; Classique 0.02 ; Electro 1.75 ; Hip-hop 1.08 ; Reggae 1.76 ; Metal 1.48 ; Punk 1.32
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            1.65 bits  entropie  1.41  candidats  6  contexte  2
+  VI           1.17 bits  entropie  1.89  candidats  6  contexte  2
+  i            1.35 bits  entropie  1.89  candidats  6  contexte  2
+  VII          1.30 bits  entropie  1.93  candidats  6  contexte  2
+  total 5.46 bits
+  styles : Pop rock 1.07 ; Jazz 0.22 ; Blues 2.36 ; Latin et bresil 0.36 ; Folk et country 0.28 ; Soul et funk 0.32 ; Classique 0.02 ; Electro 1.75 ; Hip-hop 1.08 ; Reggae 1.76 ; Metal 1.48 ; Punk 1.32
+
+Voix : 3, ecriture ecriture-libre, texture fusion
+  remarque : voix : 3 (auto) : texture fusion, une voix par son de l'accord le plus riche
+  cout : 0 erreur(s), 4 avertissement(s), deplacement 112 pas
+    1  i          la2 mi4 do5
+    2  VII        sol2 re4 si4
+    3  i          la2 mi4 do5
+    4  VI         fa2 la4 do5
+    5  i          la2 mi4 do5
+    6  VII        sol2 re4 si4
+    7  i          la2 mi4 do5
+    8  VI         fa2 la4 do5
+    9  i          la2 mi4 do5
+   10  VI         fa2 la4 do5
+   11  i          la2 mi4 do5
+   12  VII        sol2 re4 si4
+   13  i          la2 mi4 do5
+   14  VI         fa2 la4 do5
+   15  i          la2 mi4 do5
+   16  VII        sol2 re4 si4
+
+Verdicts du critique :
+  accord 1, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 2, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 3, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 5, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 6, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 7, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 9, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 11, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 12, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 13, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 15, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 16, voix 1 et 2 : licence voix-paralleles : quintes paralleles

@@ -28,7 +28,12 @@
     "tables/choco-latin.json",
     "tables/choco-folk.json",
     "tables/choco-soul-funk.json",
-    "tables/choco-classique.json"
+    "tables/choco-classique.json",
+    "tables/chordonomicon-electro.json",
+    "tables/chordonomicon-hip-hop.json",
+    "tables/chordonomicon-reggae.json",
+    "tables/chordonomicon-metal.json",
+    "tables/chordonomicon-punk.json"
   ],
   "fonctions": [
     "fonctions/quinn.json"

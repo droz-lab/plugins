@@ -76,6 +76,23 @@
           "sha256": "cfd3531f4bc23afcede3e092a6fe50e31ee4280d7c53db33fd17ec7444a99c01"
         }
       }
+    },
+    "chordonomicon": {
+      "nom": "Chordonomicon",
+      "version": "v2 (depot Hugging Face, commit f3a8b678bd65639c01caa342921733f1db01be23)",
+      "recupere": "2026-12-03",
+      "auteurs": "Spyridon Kantarelis, Konstantinos Thomas, Vassilis Lyberatos, Edmund Dervakos et Giorgos Stamou",
+      "page": "https://huggingface.co/datasets/ailsntua/Chordonomicon",
+      "licence": "CC BY-NC 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "reference": "Kantarelis, Thomas, Lyberatos, Dervakos et Stamou 2024, CHORDONOMICON: A Dataset of 666,000 Songs and their Chord Progressions, arXiv:2410.22046 (https://arxiv.org/abs/2410.22046) ; fichier chordonomicon_v2.csv",
+      "archives": {
+        "csv": {
+          "url": "https://huggingface.co/datasets/ailsntua/Chordonomicon/resolve/f3a8b678bd65639c01caa342921733f1db01be23/chordonomicon_v2.csv",
+          "fichier": "chordonomicon_v2.csv",
+          "sha256": "9d2f4ccdc876a4e816712f128e4772b2af558c2a2923cce5be3a0364fbad9a8d"
+        }
+      }
     }
   }
 }
