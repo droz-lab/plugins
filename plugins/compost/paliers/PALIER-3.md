@@ -373,7 +373,7 @@ pupitre (1) ; la basse "tonique en contretemps" devient le jeu par defaut d'une 
 gardant "Suivre le motif" (3, la conversion d'etat ne change pas le son) ; la cellule de la melodie suit la grille du
 motif d'accords quand il y en a un (5) ; la table de sortie combinable vient avec la chaine 4 (7).
 
-Proposition de Claude pour la question 2 (a valider) : garder trois familles separees, basse, accords (au moins 3
+Proposition de Claude pour la question 2 (validee par Fx le 2026-12-03, `../DECISIONS.md`) : garder trois familles separees, basse, accords (au moins 3
 sons) et melodie, et ajouter au critique une passe "melodie contre accords" qui ne corrige rien d'office mais signale
 et propose. Ce qu'elle compterait, par temps fort et par note longue : (a) unisson ou octave entre la melodie et la
 voix haute des accords (doublure qui efface la melodie) ; (b) croisement, la melodie sous la voix haute ; (c) seconde

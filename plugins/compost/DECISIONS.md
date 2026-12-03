@@ -235,7 +235,9 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
 2. Melodie et voix d'accord : pas tranche. "Parfois un SATB + melodie fait trop de notes en meme temps ou peut faire
    des conflits, mais parfois ca ne se gene pas." Plutot : separer basse, accords (keys, plucks, pads, arps) et melodie
    (leads), accords d'au moins 3 sons, et trouver un moyen de suggerer quand ca cree des conflits (proposition de
-   Claude dans `paliers/PALIER-3.md`, question 2).
+   Claude dans `paliers/PALIER-3.md`, question 2). Proposition validee par Fx le 2026-12-03 ("ok ca a l'air bien on
+   valide ca pour l'instant") : trois familles separees, une passe du critique "melodie contre accords" qui signale et
+   propose (doublure, croisement, seconde mineure, densite), en tete de la chaine 4.
 3. Basse par defaut : la tonique en contretemps (sobre, discret), qui evolue selon un ou plusieurs curseurs ou filtres
    du plus simple au plus charge.
 4. Approches et notes etrangeres : pas de modele qui colle a tout prix aux styles ; une recommandation par style
