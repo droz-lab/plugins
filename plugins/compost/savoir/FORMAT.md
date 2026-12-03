@@ -492,6 +492,15 @@ n'ajoute rien a ce format : il ecrit des recettes et appelle la ligne de command
   ce style (regle `style-filtre`), avec leur rang dans la liste entiere ; enfin le tirage dans la queue avec la graine de la
   recette. N'ecrit aucun fichier. L'outil MCP `catalogue_progressions` ecrit la recette d'une section et l'appelle
   (50 par defaut, 500 au plus).
+- `compost navigateur <recette> [--k <nombre>] [--section <rang>] [--rang <0 a 1>] [--id "<identifiant>"]
+  [--etiquettes <profil,profil...|tous>]` : le navigateur unifie (regles `navigateur-...`, `../moteur/include/compost/navigateur.h`).
+  Meme liste que `compost catalogue`, chaque ligne avec son segment dans la masse du style (en %), son identifiant
+  stable (`p1:` puis les accords en ecriture de reference, separes par un espace : `p1:I V vi IV`), ses etiquettes de
+  style (trois au plus, score d'au moins 1) et ses familles. `--etiquettes` remplace les styles de la recette par ces
+  etiquettes allumees a parts egales (`tous` : tous les styles). `--rang` : la progression a cette position et le
+  tirage pres d'elle (bouton 🎲). `--id` : rang et position d'une progression. Outil MCP `navigateur_progressions`.
+- `compost formes [<profil>...]` : les formes du morceau, de la plus courante a la plus rare, celles des styles nommes
+  d'abord. Outil MCP `formes_du_morceau`.
 - Analyser une suite = une recette d'une section dont le cycle est impose, un accord par mesure, `boucle` faux par
   defaut. Le contenu d'information se lit dans le vocabulaire de `harmonie.sons` : a 3, un `V7` compte comme `V`.
 
@@ -526,6 +535,16 @@ meme `pas`), `lignes` : un objet de grilles par instrument (`kick`, `snare`, `cl
 `.` silence, autant de symboles que `pas` x `mesures`. Un remplissage a `"type": "remplissage"`, `pas`, `debut` (premier
 pas remplace, 1 = toute la mesure), `garde` (lignes du patron qui continuent) et ses `lignes` sur une mesure. Calculs :
 `../moteur/include/compost/batterie.h`.
+
+## Formes
+
+Section `formes` du manifeste, fichiers `{ "format": 1, "formes": [...] }` (paliers/PALIER-4.md 6, etape U). Une forme
+porte les champs d'une regle (id, titre, niveau, source, test) et : `numero` (identifiant stable du reglage `forme` du
+plugin, unique, jamais reutilise ; 0 est la boucle), `nom` (affiche), `parties` (dans l'ordre joue : `boucle`, `intro`,
+`couplet`, `pre-refrain`, `refrain`, `post-refrain`, `pont`, `outro`, `a`, `b`, `c`, `grille`, `montee`, `drop`,
+`break`, `theme`, `solo`, `coda` ; 8 noms distincts au plus, `boucle` seule), `styles` (facultatif : profils de style
+pesables ou elle est courante ; absent : tous). Le fichier les range de la plus courante a la plus rare (regle
+`forme-classement`). Calculs : `../moteur/include/compost/formes.h`.
 
 ## Ajouter une regle
 

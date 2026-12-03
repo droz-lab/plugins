@@ -1,0 +1,286 @@
+{
+  "format": 1,
+  "formes": [
+    {
+      "id": "forme-boucle",
+      "titre": "Boucle : une seule partie qui se rejoue, le comportement de Compost jusqu'a la 0.1.x ; la forme par defaut, un Set 0.1.x s'ouvre ainsi",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/PALIER-4.md 6.2 et 6.3 (comportement de Compost 0.1.x)",
+        "licence": "a nous"
+      },
+      "test": "formes",
+      "numero": 0,
+      "nom": "Boucle",
+      "parties": [
+        "boucle"
+      ]
+    },
+    {
+      "id": "forme-couplet-refrain-pont",
+      "titre": "Couplet-refrain avec pont : 84 % des tubes en couplet-refrain a la fin des annees 1980 (Summach, cite par le NYT) ; un pont dans 31 a 38 % des 200 morceaux du corpus Rolling Stone (de Clercq 2017, selon l'analyste) et dans 44 % du Top 10 du Hot 100 au 1er semestre 2024. Suite des parties : convention, pas une mesure",
+      "niveau": "C",
+      "source": {
+        "ref": "HNN (article du New York Times) : 42 % puis 84 % ; de Clercq, JMT 61:2 (2017), tableau 2 : pont 62 (31 %) et 76 (38 %) ; Hit Songs Deconstructed, Hot 100 Top 10 2024 mi-annee : pont 44 % ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://hnn.us/article/179560"
+      },
+      "test": "formes",
+      "numero": 1,
+      "nom": "Couplet-refrain avec pont",
+      "parties": [
+        "intro",
+        "couplet",
+        "refrain",
+        "couplet",
+        "refrain",
+        "pont",
+        "refrain",
+        "outro"
+      ],
+      "styles": [
+        "rock-pop-folk",
+        "style-soul-funk",
+        "style-folk"
+      ]
+    },
+    {
+      "id": "forme-couplet-refrain",
+      "titre": "Couplet-refrain sans pont : couplet dans 90 a 99 % et refrain dans 59 a 68 % des morceaux du corpus Rolling Stone, pont absent de 62 a 69 % (de Clercq 2017, selon l'analyste) ; part deduite, pas mesuree comme forme",
+      "niveau": "C",
+      "source": {
+        "ref": "de Clercq, Interactions between Harmony and Form in a Corpus of Rock Music, JMT 61:2 (2017), tableau 2 (DT et TdC) ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://www.midside.com/publications/declercq_2017_jmt.pdf"
+      },
+      "test": "formes",
+      "numero": 2,
+      "nom": "Couplet-refrain",
+      "parties": [
+        "intro",
+        "couplet",
+        "refrain",
+        "couplet",
+        "refrain",
+        "refrain",
+        "outro"
+      ],
+      "styles": [
+        "rock-pop-folk",
+        "style-hip-hop"
+      ]
+    },
+    {
+      "id": "forme-pre-refrain",
+      "titre": "Couplet, pre-refrain, refrain, post-refrain : pre-refrain dans 60 % des couplets-refrains des Top 20 Billboard a la fin des annees 1980 (Summach 2011) ; le post-refrain porte le crochet dans 63 % du Top 10 du Hot 100 en 2025 (Hit Songs Deconstructed). Suite des parties : convention",
+      "niveau": "C",
+      "source": {
+        "ref": "Summach, The Structure, Function, and Genesis of the Prechorus, MTO 17.3 (2011) ; Hit Songs Deconstructed, State of the Hot 100 Top 10 2025 ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://www.mtosmt.org/issues/mto.11.17.3/mto.11.17.3.summach.php"
+      },
+      "test": "formes",
+      "numero": 3,
+      "nom": "Couplet, pre-refrain, refrain",
+      "parties": [
+        "intro",
+        "couplet",
+        "pre-refrain",
+        "refrain",
+        "post-refrain",
+        "couplet",
+        "pre-refrain",
+        "refrain",
+        "post-refrain",
+        "pont",
+        "refrain",
+        "outro"
+      ],
+      "styles": [
+        "rock-pop-folk",
+        "style-electro"
+      ]
+    },
+    {
+      "id": "forme-aaba",
+      "titre": "AABA (32 mesures) : 202 des 700 morceaux des Top 20 annuels Billboard 1955 a 1989, 29 % (Summach 2011) ; en recul au fil des annees 1960 (Covach)",
+      "niveau": "C",
+      "source": {
+        "ref": "Summach, MTO 17.3 (2011) : 93 strophiques et 202 AABA sur 700 ; Covach, Form in Rock Music: A Primer ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://www.mtosmt.org/issues/mto.11.17.3/mto.11.17.3.summach.php"
+      },
+      "test": "formes",
+      "numero": 4,
+      "nom": "AABA (32 mesures)",
+      "parties": [
+        "intro",
+        "a",
+        "a",
+        "b",
+        "a",
+        "outro"
+      ],
+      "styles": [
+        "style-jazz",
+        "rock-pop-folk"
+      ]
+    },
+    {
+      "id": "forme-strophique",
+      "titre": "Strophique (AAA) : 93 des 700 morceaux des Top 20 annuels Billboard 1955 a 1989, 13 % (Summach 2011). Quatre couplets : deduit",
+      "niveau": "C",
+      "source": {
+        "ref": "Summach, MTO 17.3 (2011) ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://www.mtosmt.org/issues/mto.11.17.3/mto.11.17.3.summach.php"
+      },
+      "test": "formes",
+      "numero": 5,
+      "nom": "Strophique (AAA)",
+      "parties": [
+        "intro",
+        "couplet",
+        "couplet",
+        "couplet",
+        "couplet",
+        "outro"
+      ],
+      "styles": [
+        "style-folk",
+        "style-blues",
+        "rock-pop-folk"
+      ]
+    },
+    {
+      "id": "forme-blues",
+      "titre": "Blues 12 mesures : trois phrases de quatre mesures, la grille rejouee ; modele du rock des annees 1950 (Covach), sans chiffre de frequence. Quatre grilles : deduit",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Covach, Form in Rock Music: A Primer ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://www.personal.kent.edu/~sbirch/Theory/21341%20CMT/Form%20in%20Rock%20Music.pdf"
+      },
+      "test": "formes",
+      "numero": 6,
+      "nom": "Blues 12 mesures",
+      "parties": [
+        "intro",
+        "grille",
+        "grille",
+        "grille",
+        "grille",
+        "outro"
+      ],
+      "styles": [
+        "style-blues",
+        "rock-pop-folk"
+      ]
+    },
+    {
+      "id": "forme-aaba-composee",
+      "titre": "AABA composee : un AABA dont chaque A est un couplet-refrain (Covach, exemple More Than a Feeling), rock des annees 1970 ; sans chiffre de frequence",
+      "niveau": "C",
+      "source": {
+        "ref": "Covach, Form in Rock Music: A Primer ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://www.personal.kent.edu/~sbirch/Theory/21341%20CMT/Form%20in%20Rock%20Music.pdf"
+      },
+      "test": "formes",
+      "numero": 7,
+      "nom": "AABA composee",
+      "parties": [
+        "intro",
+        "couplet",
+        "refrain",
+        "couplet",
+        "refrain",
+        "pont",
+        "couplet",
+        "refrain",
+        "outro"
+      ],
+      "styles": [
+        "rock-pop-folk",
+        "style-metal"
+      ]
+    },
+    {
+      "id": "forme-electro",
+      "titre": "Electro, montee et drop : sections intro, montee (build-up), drop, break (breakdown), outro definies par EDM-98 ; l'ordre et le nombre de passages sont deduits, la source n'en donne ni ordre type ni frequence",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "EDMFormer / EDM-98, arXiv 2603.08759 (2026) ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://arxiv.org/html/2603.08759v1"
+      },
+      "test": "formes",
+      "numero": 8,
+      "nom": "Electro : montee et drop",
+      "parties": [
+        "intro",
+        "montee",
+        "drop",
+        "break",
+        "montee",
+        "drop",
+        "outro"
+      ],
+      "styles": [
+        "style-electro"
+      ]
+    },
+    {
+      "id": "forme-theme-solos",
+      "titre": "Theme, solos, theme : la melodie d'abord, puis plusieurs passages sur la grille ou chacun improvise a son tour, la melodie a la fin (OpenLearn, jazz instrumental) ; trois solos et la coda : deduit",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "OpenLearn, Introduction to music theory 1 : form, section 9 ; lu le 2026-12-03",
+        "licence": "cours publie (CC BY-NC-SA), aucun texte repris",
+        "url": "https://www.open.edu/openlearn/history-the-arts/introduction-music-theory-1-form/content-section-9"
+      },
+      "test": "formes",
+      "numero": 9,
+      "nom": "Theme, solos, theme",
+      "parties": [
+        "intro",
+        "theme",
+        "solo",
+        "solo",
+        "solo",
+        "theme",
+        "coda"
+      ],
+      "styles": [
+        "style-jazz"
+      ]
+    },
+    {
+      "id": "forme-rondo",
+      "titre": "Rondo en cinq parties (ABACA) : une partie principale qui revient entre des parties contrastees ; avec le rondo-sonate (ABACABA), la forme la plus courante du rondo (Open Music Theory)",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, Rondo ; lu le 2026-12-03",
+        "licence": "manuel ouvert (CC BY-SA), aucun texte repris",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/rondo/"
+      },
+      "test": "formes",
+      "numero": 10,
+      "nom": "Rondo (ABACA)",
+      "parties": [
+        "a",
+        "b",
+        "a",
+        "c",
+        "a"
+      ],
+      "styles": [
+        "style-classique"
+      ]
+    }
+  ]
+}

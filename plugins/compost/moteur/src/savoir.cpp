@@ -1549,6 +1549,56 @@ void lirePatron (const Vue& o, const std::string& ou, const Lecteur& l, Base& ba
         base.patrons.push_back (std::move (b));
 }
 
+// Une forme de morceau (FORMAT.md, "Formes" ; regles forme-parties et forme-classement).
+void lireForme (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "numero", "nom", "parties", "styles" }))
+        return;
+    const std::string p = ou + ".";
+    Forme f;
+    f.id = base.regles.back().id;
+    l.entier (o, p, "numero", 0, 999, f.numero);
+    for (const auto& autre : base.formes)
+        if (autre.numero == f.numero)
+            l.erreur (p + "numero", std::to_string (f.numero) + " : deja pris par \"" + autre.id + "\" (un numero ne sert qu'une fois)");
+    f.nom = l.texte (o, p, "nom", true);
+    l.textes (o, p, "parties", true, f.parties);
+    l.textes (o, p, "styles", false, f.styles);
+    std::vector<std::string> distinctes;
+    for (const auto& partie : f.parties)
+    {
+        bool connue = false;
+        for (const auto& [id, nom] : partiesConnues())
+            connue = connue || id == partie;
+        if (! connue)
+        {
+            std::string liste;
+            for (const auto& [id, nom] : partiesConnues())
+                liste += (liste.empty() ? "" : ", ") + id;
+            l.erreur (p + "parties", "\"" + partie + "\" : partie inconnue ; attendu " + liste);
+        }
+        if (std::find (distinctes.begin(), distinctes.end(), partie) == distinctes.end())
+            distinctes.push_back (partie);
+    }
+    if (f.parties.empty() && o.hasObjectMember ("parties"))
+        l.erreur (p + "parties", "vide : une forme a au moins une partie");
+    if (distinctes.size() > 8)
+        l.erreur (p + "parties", std::to_string (distinctes.size()) + " parties distinctes, 8 au plus (une par emplacement)");
+    if (std::find (f.parties.begin(), f.parties.end(), "boucle") != f.parties.end() && f.parties.size() != 1)
+        l.erreur (p + "parties", "\"boucle\" est une forme a elle seule : rien d'autre avec elle");
+    if (f.numero == 0 && f.parties != std::vector<std::string> { "boucle" })
+        l.erreur (p + "numero", "0 est la forme \"boucle\" (un Set 0.1.x s'ouvre ainsi)");
+    for (const auto& st : f.styles)
+    {
+        const auto* pr = base.profil (st);
+        if (pr == nullptr || pr->style.empty())
+            l.erreur (p + "styles", "\"" + st + "\" : pas un profil de style pesable de la base");
+    }
+    if (base.erreurs.size() == erreursAvant)
+        base.formes.push_back (std::move (f));
+}
+
 }
 
 
@@ -1611,6 +1661,25 @@ const Motif* Base::motif (const std::string& id) const
         if (m.id == id)
             return &m;
     return nullptr;
+}
+
+const Forme* Base::forme (const std::string& id) const
+{
+    for (const auto& f : formes)
+        if (f.id == id)
+            return &f;
+    return nullptr;
+}
+
+const std::vector<std::pair<std::string, std::string>>& partiesConnues()
+{
+    static const std::vector<std::pair<std::string, std::string>> parties {
+        { "boucle", "Boucle" }, { "intro", "Intro" }, { "couplet", "Couplet" }, { "pre-refrain", "Pre-refrain" },
+        { "refrain", "Refrain" }, { "post-refrain", "Post-refrain" }, { "pont", "Pont" }, { "outro", "Outro" },
+        { "a", "A" }, { "b", "B" }, { "c", "C" }, { "grille", "Grille" }, { "montee", "Montee" }, { "drop", "Drop" },
+        { "break", "Break" }, { "theme", "Theme" }, { "solo", "Solo" }, { "coda", "Coda" }
+    };
+    return parties;
 }
 
 const PatronBatterie* Base::patron (const std::string& id) const
@@ -1736,7 +1805,7 @@ void charger (const LireFichier& lire, Base& base)
 
     if (! ouvrir (lire, "base.json", manifeste, racine))
         return;
-    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures", "motifs", "batterie" });
+    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures", "motifs", "batterie", "formes" });
     if (! manifeste.format (racine))
         return;
 
@@ -1750,6 +1819,7 @@ void charger (const LireFichier& lire, Base& base)
     lireSection (lire, racine, manifeste, base, "ecritures", "ecritures", false, lireEcriture);
     lireSection (lire, racine, manifeste, base, "motifs", "motifs", false, lireMotif);
     lireSection (lire, racine, manifeste, base, "batterie", "patrons", false, lirePatron);
+    lireSection (lire, racine, manifeste, base, "formes", "formes", false, lireForme); // nomme des profils
 
     // Une regle stylistique n'est active que dans ses profils d'ecriture : des que le manifeste en declare,
     // ceux qu'elle nomme doivent exister.
@@ -1802,6 +1872,7 @@ Base chargerAvec (const LireFichier& lire, std::vector<std::string> erreurs)
         base.ecritures.clear();
         base.motifs.clear();
         base.patrons.clear();
+        base.formes.clear();
     }
     return base;
 }

@@ -37,7 +37,7 @@ class Regles(unittest.TestCase):
         self.assertIn("niveau : P", outils.expliquer_regle("rock-pop-folk"))
 
     def test_regles_du_serveur(self):
-        for r in ("mcp-generer", "mcp-analyser", "mcp-expliquer", "mcp-catalogue"):
+        for r in ("mcp-generer", "mcp-analyser", "mcp-expliquer", "mcp-catalogue", "mcp-navigateur", "mcp-formes"):
             self.assertIn("test : outil_mcp", outils.expliquer_regle(r))
 
     def test_liste(self):
@@ -287,6 +287,61 @@ class Catalogue(unittest.TestCase):
         with self.assertRaises(outils.ErreurCompost) as e:
             outils.catalogue_progressions("nulle-part", "rock-pop-folk")
         self.assertIn("mode", str(e.exception))
+
+
+class Navigateur(unittest.TestCase):
+    def test_meme_liste_que_le_catalogue(self):
+        """Regle navigateur-liste : memes progressions, meme ordre, memes parts que le catalogue du meme style."""
+        cat = outils.catalogue_progressions("ionien", "rock-pop-folk", accords=4, k=500)
+        nav = outils.navigateur_progressions("ionien", ["rock-pop-folk"], accords=4, k=500)
+        a = [l for l in cat.splitlines() if l[:4].strip().isdigit()]
+        b = [l for l in nav.splitlines() if l[:4].strip().isdigit()]
+        self.assertEqual(len(a), 186)
+        self.assertEqual(len(b), 186)
+        for x, y in zip(a, b):
+            self.assertEqual(x.split(" %")[0], y.split(" %")[0])  # rang et part
+            suite = x.rsplit("  (", 1)[0].split("  ")[-1]
+            self.assertIn("  " + suite + "  p1:", y)
+        self.assertIn("styles : rock-pop-folk 1.00", nav)
+
+    def test_identifiant_et_rang(self):
+        r = outils.navigateur_progressions("ionien", ["rock-pop-folk"], k=500, rang=0.5, identifiant="p1:I V vi IV",
+                                           graine=2)
+        self.assertRegex(r, r"identifiant p1:I V vi IV : rang \d+, position 0\.\d{6}")
+        self.assertRegex(r, r"position 0\.5000 : .+ \(rang \d+\)")
+        self.assertRegex(r, r"de \(graine 2, position tiree 0\.\d{4}\) : .+  p1:")
+        self.assertEqual(r, outils.navigateur_progressions("ionien", ["rock-pop-folk"], k=500, rang=0.5,
+                                                           identifiant="p1:I V vi IV", graine=2))
+
+    def test_tous_les_styles(self):
+        r = outils.navigateur_progressions("eolien", None, accords=4, k=10)
+        self.assertIn("style-punk 1.00", r)
+        self.assertIn("style-jazz 1.00", r)
+
+    def test_refus(self):
+        with self.assertRaises(outils.ErreurCompost):
+            outils.navigateur_progressions("ionien", ["style-polka"])
+        with self.assertRaises(outils.ErreurCompost):
+            outils.navigateur_progressions("ionien", ["--k"])
+        with self.assertRaises(outils.ErreurCompost):
+            outils.navigateur_progressions("ionien", None, rang=1.5)
+        with self.assertRaises(outils.ErreurCompost):
+            outils.navigateur_progressions("ionien", None, k=501)
+
+
+class Formes(unittest.TestCase):
+    def test_liste(self):
+        r = outils.formes_du_morceau()
+        numeros = re.findall(r"^(\d+)\. ", r, re.M)
+        self.assertEqual(numeros, [str(i) for i in range(11)])
+        self.assertIn("emplacements : Intro, Couplet, Refrain, Pont, Outro", r)
+        self.assertIn("202 des 700", r)
+
+    def test_style(self):
+        r = outils.formes_du_morceau(["style-jazz"])
+        self.assertEqual(re.findall(r"^(\d+)\. ", r, re.M)[:3], ["0", "4", "9"])
+        with self.assertRaises(outils.ErreurCompost):
+            outils.formes_du_morceau(["style-polka"])
 
 
 class Cli(unittest.TestCase):

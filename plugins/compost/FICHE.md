@@ -136,6 +136,18 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   basse attaque sur les kicks), Evite (entre les kicks, coupee au kick), Libre ; defaut du patron. 4/4 seulement.
   Ligne de commande, serveur MCP (`batterie`, `densite`, `basse_kick`, `remplissage`) et rapport ; le plugin la
   prendra a l'etape V (role Batterie).
+- Moteur seul (etape U, 0.1.9, pas encore en facade) : navigateur de progressions unifie (`compost/navigateur.h` ;
+  regles `navigateur-*`) : la liste du catalogue telle quelle, chaque ligne avec un identifiant stable (`p1:I V vi
+  IV`, accords en ecriture de reference : ni le rang, ni les poids, ni la tonique ne le changent), son segment dans la
+  masse du style, ses etiquettes de style (trois au plus, non hermetiques) et ses familles ; etiquettes de filtre
+  allumees a 100 % chacune, aucune = tous les styles ; 🎲 = le tirage pres de la position (catalogue-rang) ; une
+  progression gardee (etat 0.1.5, cases x0 a x7) se retrouve par son identifiant. Formes du morceau
+  (`savoir/formes/formes.json`, `compost/formes.h` ; regles `forme-*`) : 11 formes de la boucle (defaut, comportement
+  d'avant) au rondo, rangees de la plus courante a la plus rare d'apres Summach 2011, de Clercq 2017 et Hit Songs
+  Deconstructed 2024-2025, les formes des etiquettes allumees en tete ; chaque partie distincte est un emplacement (8
+  au plus, couplet 1 et 2 partagent leur progression), la boucle garde Partie 1 a Partie 8. Ligne de commande
+  (`compost navigateur`, `compost formes`) et serveur MCP (`navigateur_progressions`, `formes_du_morceau`) ; le
+  plugin les prendra avec la refonte de l'interface (etape V puis chaine 5).
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -415,6 +427,11 @@ Set, repli par memoire partagee entre processus.
   charleys continuent, caisse claire en paliers de force ; techno roulante : accents du charley et kicks fantomes lus
   dans un texte sans grille ; tempos des recettes d'ecoute sans source pour reggae, dembow, bossa, shuffle et jazz ;
   les accords ne lisent pas encore les accents de la batterie (grille commune : la basse seulement).
+
+- Palier 4, etape U (0.1.9, moteur seul ; `paliers/PALIER-4.md` 4.4 et 6). SUPPOSE : trois etiquettes de style par
+  ligne au plus ; aucune etiquette allumee = tous les styles a parts egales ; ordre des formes 6 a 10 et suite des
+  parties de la forme electro deduits ; nombre de passages (4 couplets en strophique, 4 grilles de blues, 3 solos)
+  deduit ; styles rattaches a chaque forme choisis par Claude d'apres les sources (sans chiffre par style).
 
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.

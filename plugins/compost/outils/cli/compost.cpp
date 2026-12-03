@@ -18,13 +18,26 @@
 // le score dans ce style atteint 1 (regle style-filtre), le rang reste celui de la liste entiere. Puis, entre crochets,
 // les familles de fonctions de la progression (regles famille-...). --famille <famille> (identifiant, avec ou sans
 // "famille-") : seulement les lignes qui la portent (regle famille-filtre) ; les deux filtres s'ajoutent.
-// Le serveur MCP (outils/mcp/) appelle ces quatre commandes.
+//        compost navigateur <recette.json> [--k <nombre>] [--section <rang>] [--rang <0 a 1>] [--id "<identifiant>"]
+//                  [--etiquettes <profil,profil...|tous>] [--savoir <dossier>]
+// Le navigateur de progressions unifie (regles navigateur-...) : la liste du catalogue, une ligne par progression avec
+// son identifiant stable, son segment dans la masse du style, ses etiquettes de style et ses familles. --rang : la
+// progression a cette position et un tirage pres d'elle (bouton 🎲, graine de la recette). --id : son rang et sa position.
+// --etiquettes : les styles de la recette remplaces par ces etiquettes allumees, a parts egales ("tous" : aucune
+// allumee, tous les styles ; regle navigateur-poids).
+//        compost formes [<profil>...] [--savoir <dossier>]
+// Les formes du morceau, de la plus courante a la plus rare (regle forme-classement), ou d'abord celles des styles
+// nommes (forme-filtre-style) : numero, nom, parties, emplacements, niveau et source.
+// Le serveur MCP (outils/mcp/) appelle ces commandes.
 #include "compost/familles.h"
+#include "compost/formes.h"
+#include "compost/navigateur.h"
 #include "compost/recette.h"
 #include "compost/version.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -225,6 +238,131 @@ int afficherCatalogue (const compost::Base& base, const compost::Recette& rec, s
     return 0;
 }
 
+int afficherNavigateur (const compost::Base& base, const compost::Recette& rec, size_t section, int k, double rang,
+                        const std::string& id, const std::string* etiquettes)
+{
+    auto d = compost::demandeDe (rec, section);
+    if (etiquettes != nullptr)
+    {
+        // Les etiquettes de filtre allumees (regle navigateur-poids) : "tous" ou une liste de profils separes par des virgules.
+        std::vector<std::pair<std::string, double>> poids;
+        std::stringstream liste (*etiquettes == "tous" ? std::string() : *etiquettes);
+        std::string p;
+        while (std::getline (liste, p, ','))
+        {
+            const auto* pr = base.profil (p);
+            if (pr == nullptr || pr->style.empty())
+            {
+                std::cerr << "--etiquettes : \"" << p << "\" n'est pas un profil de style pesable ; styles :";
+                for (const auto& x : base.profils)
+                    if (! x.style.empty())
+                        std::cerr << " " << x.id;
+                std::cerr << "\n";
+                return 1;
+            }
+            poids.emplace_back (p, 1.0);
+        }
+        d.styles = compost::stylesDesEtiquettes (base, poids);
+    }
+    const auto n = compost::navigateur (base, d, k);
+    const std::string ou = "section \"" + rec.sections[section].nom + "\" (sections[" + std::to_string (section) + "])";
+    if (! n)
+    {
+        std::cerr << ou << " : " << n.erreur << "\n";
+        return 1;
+    }
+    std::cout << "Compost, moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << "\n"
+              << "Navigateur : " << ou << " ; " << rec.tonique << " " << rec.mode << ", " << d.cases.size() << " cases, "
+              << (d.sons == 3 ? "triades" : "triades et quatre sons") << "\nstyles :";
+    for (const auto& [p, w] : d.styles)
+        std::cout << " " << p << " " << nombre ("%.2f", w);
+    if (d.styles.empty())
+        std::cout << " " << d.profil;
+    std::cout << "\nprogressions permises : "
+              << (n.permises < 9.0e15 ? nombre ("%.0f", n.permises) : "environ " + nombre ("%.3e", n.permises)) << " ; listees : "
+              << n.lignes.size() << (n.complet ? " (toutes)" : "") << " ; masse couverte : " << nombre ("%.2f", 100.0 * n.masse) << " %\n"
+              << "rang       part   segment (%)       progression  identifiant  (etiquettes)  [familles]\n";
+    for (size_t i = 0; i < n.lignes.size(); ++i)
+    {
+        const auto& l = n.lignes[i];
+        std::string et;
+        for (const auto& e : l.etiquettes)
+            et += (et.empty() ? "" : ", ") + e.nom + " " + nombre ("%.2f", e.score);
+        std::cout << nombre ("%4.0f", static_cast<double> (i + 1)) << "  " << nombre ("%8.4f", 100.0 * l.entree.part) << " %  "
+                  << nombre ("%7.3f", 100.0 * l.debut) << "-" << nombre ("%7.3f", 100.0 * l.fin) << "  " << suite (l.entree.cases)
+                  << "  " << l.identifiant << "  (" << et << ")"
+                  << (l.familles != 0 ? "  [" + compost::nomsFamilles (l.familles) + "]" : std::string()) << "\n";
+    }
+    if (! id.empty())
+    {
+        const auto r = compost::retrouver (n, id);
+        if (r.indice < 0)
+            std::cout << "identifiant " << id << " : pas dans la liste\n";
+        else
+            std::cout << "identifiant " << id << " : rang " << r.indice + 1 << ", position " << nombre ("%.6f", r.position)
+                      << (r.atteignable ? "" : " (segment trop court pour etre vise)") << "\n";
+    }
+    if (rang >= 0.0)
+    {
+        const auto ici = compost::choisirAuRang (base, d, n.catalogue(), rang, false);
+        const auto t = compost::tirerPres (base, d, n, rang);
+        if (! ici || ! t.choix)
+        {
+            std::cerr << ou << " : " << (ici ? t.choix.erreur : ici.erreur) << "\n";
+            return 1;
+        }
+        const auto rangDe = [] (int i) { return i < 0 ? std::string ("queue") : "rang " + std::to_string (i + 1); };
+        std::cout << "position " << nombre ("%.4f", rang) << " : " << suite (ici.progression.cases) << " (" << rangDe (ici.indice) << ")\n"
+                  << "de (graine " << rec.graine << ", position tiree " << nombre ("%.4f", t.choix.position) << ") : "
+                  << suite (t.choix.progression.cases) << " (" << rangDe (t.choix.indice) << ")  " << t.identifiant << "\n";
+    }
+    for (const auto& r : n.remarques)
+        std::cout << "remarque : " << r << "\n";
+    return 0;
+}
+
+int afficherFormes (const compost::Base& base, const std::vector<std::string>& profils)
+{
+    std::vector<std::pair<std::string, double>> poids;
+    for (const auto& p : profils)
+    {
+        const auto* pr = base.profil (p);
+        if (pr == nullptr || pr->style.empty())
+        {
+            std::cerr << p << " : pas un profil de style pesable ; styles :";
+            for (const auto& x : base.profils)
+                if (! x.style.empty())
+                    std::cerr << " " << x.id;
+            std::cerr << "\n";
+            return 1;
+        }
+        poids.emplace_back (p, 1.0);
+    }
+    std::cout << "Compost, moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << "\n"
+              << "Formes du morceau, de la plus courante a la plus rare" << (poids.empty() ? "" : ", d'abord celles des styles nommes") << "\n";
+    for (const auto* f : compost::formesClassees (base, poids))
+    {
+        const auto plan = compost::planForme (*f);
+        std::string parties, emplacements, styles;
+        for (const auto& p : f->parties)
+            parties += (parties.empty() ? "" : ", ") + compost::nomPartie (p);
+        for (const auto& e : plan.emplacements)
+            emplacements += (emplacements.empty() ? "" : ", ") + e;
+        for (const auto& st : f->styles)
+        {
+            const auto* pr = base.profil (st);
+            styles += (styles.empty() ? "" : ", ") + (pr != nullptr ? pr->style : st);
+        }
+        const auto* r = base.trouver (f->id);
+        std::cout << "\n" << f->numero << ". " << f->nom << " (" << f->id << ", niveau " << (r != nullptr ? compost::lettre (r->niveau) : "?") << ")\n"
+                  << "   parties : " << parties << "\n   emplacements : " << emplacements << "\n   styles : "
+                  << (styles.empty() ? "tous" : styles) << "\n";
+        if (r != nullptr)
+            std::cout << "   " << r->titre << "\n   source : " << r->source.ref << (r->source.url.empty() ? "" : " <" + r->source.url + ">") << "\n";
+    }
+    return 0;
+}
+
 // Un entier positif ecrit en chiffres seulement ; -1 sinon.
 int entier (const std::string& texte)
 {
@@ -240,8 +378,11 @@ int main (int argc, char** argv)
     // La commande est le premier argument qui n'est ni une option ni sa valeur : `compost --savoir X regle id` marche.
     std::string commande;           // "", "regle", "regles" ou "catalogue"
     int k = compost::catalogueDefaut, section = 0;
-    std::string filtre, filtreFamille;
-    bool optionsCatalogue = false, sortieDonnee = false; // --k et --section : catalogue seulement ; --sortie : jamais avec lui
+    std::string filtre, filtreFamille, identifiant;
+    double rang = -1.0;
+    std::string etiquettes;
+    bool etiquettesDonnees = false;
+    bool optionsCatalogue = false, sortieDonnee = false, optionsNavigateur = false; // --k et --section : catalogue seulement ; --sortie : jamais avec lui
     std::vector<std::string> mots;  // arguments de la commande
     for (int i = 1; i < argc; ++i)
     {
@@ -270,6 +411,28 @@ int main (int argc, char** argv)
             filtre = argv[++i];
             optionsCatalogue = true;
         }
+        else if (a == "--rang" && valeur)
+        {
+            char* fin = nullptr;
+            rang = std::strtod (argv[++i], &fin);
+            if (fin == nullptr || *fin != 0 || ! (rang >= 0.0 && rang <= 1.0))
+            {
+                std::cerr << "--rang : un nombre de 0 a 1 (point decimal)\n";
+                return 2;
+            }
+            optionsNavigateur = true;
+        }
+        else if (a == "--etiquettes" && valeur)
+        {
+            etiquettes = argv[++i];
+            etiquettesDonnees = true;
+            optionsNavigateur = true;
+        }
+        else if (a == "--id" && i + 1 < argc && argv[i + 1][0] != 0)
+        {
+            identifiant = argv[++i];
+            optionsNavigateur = true;
+        }
         else if (a == "--famille" && valeur)
         {
             filtreFamille = argv[++i];
@@ -285,9 +448,9 @@ int main (int argc, char** argv)
             std::cerr << (commande == "regle" ? "identifiant vide" : "argument vide") << "\n";
             return 2;
         }
-        else if (commande.empty() && recette.empty() && (a == "regle" || a == "regles" || a == "catalogue"))
+        else if (commande.empty() && recette.empty() && (a == "regle" || a == "regles" || a == "catalogue" || a == "navigateur" || a == "formes"))
             commande = a;
-        else if (! commande.empty() && mots.empty() && a[0] != '-')
+        else if (! commande.empty() && (mots.empty() || commande == "formes") && a[0] != '-')
             mots.push_back (a);
         else if (commande.empty() && recette.empty() && a[0] != '-')
             recette = a;
@@ -305,13 +468,24 @@ int main (int argc, char** argv)
         std::cerr << "usage : compost regle <identifiant> [--savoir <dossier>]\n";
         return 2;
     }
-    if ((optionsCatalogue && commande != "catalogue") || (sortieDonnee && commande == "catalogue"))
+    const bool listeur = commande == "catalogue" || commande == "navigateur";
+    if ((optionsCatalogue && ! listeur) || (sortieDonnee && listeur) || (optionsNavigateur && commande != "navigateur")
+        || (commande == "navigateur" && (! filtre.empty() || ! filtreFamille.empty())))
     {
-        std::cerr << (optionsCatalogue && commande != "catalogue" ? "--k, --section, --filtre et --famille ne servent qu'a compost catalogue"
-                                                                    : "--sortie : compost catalogue n'ecrit aucun fichier")
+        std::cerr << (sortieDonnee && listeur ? "--sortie : compost " + commande + " n'ecrit aucun fichier"
+                      : optionsNavigateur && commande != "navigateur" ? std::string ("--rang, --id et --etiquettes ne servent qu'a compost navigateur")
+                      : commande == "navigateur" ? std::string ("--filtre et --famille ne servent qu'a compost catalogue")
+                                                 : std::string ("--k, --section, --filtre et --famille ne servent qu'a compost catalogue (et --k, --section a compost navigateur)"))
                   << "\n";
         return 2;
     }
+    if (commande == "navigateur" && mots.empty())
+    {
+        std::cerr << "usage : compost navigateur <recette.json> [--k <nombre>] [--section <rang>] [--rang <0 a 1>] [--id \"<identifiant>\"] [--etiquettes <profils|tous>] [--savoir <dossier>]\n";
+        return 2;
+    }
+    if (commande == "navigateur")
+        recette = mots[0];
     if (commande == "catalogue" && mots.empty())
     {
         std::cerr << "usage : compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--famille <famille>] [--savoir <dossier>]\n";
@@ -324,7 +498,9 @@ int main (int argc, char** argv)
         std::cerr << "usage : compost <recette.json> [--sortie <dossier>] [--savoir <dossier>]\n"
                      "        compost regle <identifiant> [--savoir <dossier>]\n"
                      "        compost regles [<debut>] [--savoir <dossier>]\n"
-                     "        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--famille <famille>] [--savoir <dossier>]\n";
+                     "        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--famille <famille>] [--savoir <dossier>]\n"
+                     "        compost navigateur <recette.json> [--k <nombre>] [--section <rang>] [--rang <0 a 1>] [--id \"<identifiant>\"] [--etiquettes <profils|tous>] [--savoir <dossier>]\n"
+                     "        compost formes [<profil>...] [--savoir <dossier>]\n";
         return 2;
     }
 
@@ -345,6 +521,8 @@ int main (int argc, char** argv)
                 std::cout << r.id << "\n";
         return 0;
     }
+    if (commande == "formes")
+        return afficherFormes (base, mots);
     std::ifstream f (recette, std::ios::binary);
     if (! f)
     {
@@ -359,13 +537,16 @@ int main (int argc, char** argv)
         std::cerr << recette.string() << " : " << lu.erreur << "\n";
         return 1;
     }
-    if (commande == "catalogue")
+    if (commande == "catalogue" || commande == "navigateur")
     {
         if (static_cast<size_t> (section) >= lu.valeur->sections.size())
         {
             std::cerr << recette.string() << " : --section " << section << " : la recette a " << lu.valeur->sections.size() << " section(s)\n";
             return 1;
         }
+        if (commande == "navigateur")
+            return afficherNavigateur (base, *lu.valeur, static_cast<size_t> (section), k, rang, identifiant,
+                                       etiquettesDonnees ? &etiquettes : nullptr);
         return afficherCatalogue (base, *lu.valeur, static_cast<size_t> (section), k, filtre, filtreFamille);
     }
     const auto c = compost::composer (base, *lu.valeur);
