@@ -174,7 +174,8 @@ struct FrappeTable
 static_assert (compost::forceAttaque == 85);
 constexpr int frappesMax = 64;
 
-// Une note d'une ligne (basse, arpege) dans la table : dates en noires depuis le debut du cycle.
+// Une note d'une ligne (basse, arpege) dans la table : dates en cases depuis le debut du cycle (1,5 = au milieu de la
+// deuxieme case) ; la lecture les multiplie par la duree d'une case de l'hote.
 struct NoteLigne
 {
     double debut = 0.0, fin = 0.0;
@@ -215,12 +216,13 @@ struct Table
     signed char octaves[casesMax][voixTable] {};
 
     // Lignes des roles (etape N, PALIER-3.md 4.5) : calculees sur le fil du chef par le moteur (compost::ligneDeBasse,
-    // compost::arpeger), sur un cycle, dates en noires depuis le debut du cycle (grille de mesureLignes noires par
-    // mesure), triees par debut. Le fil audio ne fait que les lire. nbBasse = 0 : la basse du 0.1 (voix 0 et motif).
+    // compost::arpeger), sur un cycle, dates en cases (calculees pour une mesure de mesureLignes noires), triees par
+    // debut. Le fil audio ne fait que les lire. nbBasse = 0 : la basse du 0.1 (voix 0 et motif).
     int nbBasse = 0, nbArpege = 0;
     NoteLigne basse[notesLigneMax] {};
     NoteLigne arpege[notesLigneMax] {};
     double mesureLignes = 4.0;
+    char alerte[128] {}; // une ligne refusee (vide sinon) : elle se tait, les accords jouent, l'interface le dit
 };
 static_assert (std::is_trivially_copyable_v<Table>);
 // Les notes d'une ligne de la table ("partie" : partieBasse ou partieArpege), "cycles" tours, dates en noires depuis le
@@ -301,7 +303,8 @@ std::string classiqueDepuisModerne (const compost::Base&, int gamme, const std::
 // rang (cases libres tirees par surprise et graine).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);
 // Les lignes des roles (etape N) dans la table : basse si un jeu est choisi (sinon nbBasse = 0, la basse du 0.1),
-// arpege toujours (sans la voix grave). Faux si le moteur refuse ou si une ligne ne tient pas : "erreur" dit pourquoi.
+// arpege toujours (sans la voix grave). Faux si le moteur refuse ou si une ligne ne tient pas : "erreur" dit pourquoi,
+// la ligne refusee est vide. composerTable range alors le message dans Table::alerte et publie les accords.
 bool ecrireLignes (const compost::Base&, const compost::Composition&, const Reglages&, Table&, std::string& erreur);
 
 //==============================================================================

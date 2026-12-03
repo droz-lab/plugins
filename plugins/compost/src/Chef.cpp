@@ -234,13 +234,12 @@ std::vector<compost::NoteRythmee> notesDeLigne (const Table& t, int partie, doub
     const int n = ligne == nullptr ? 0 : std::clamp (partie == partieBasse ? t.nbBasse : t.nbArpege, 0, notesLigneMax);
     if (n == 0 || t.cases <= 0)
         return notes;
-    // Comme la lecture : le cycle dure "cases" cases de la grille de l'hote ; une note qui en deborderait (mesure
-    // changee depuis le calcul) est coupee a la fin du cycle.
-    const double cycle = t.cases * noiresParCase (t, mesureNoires);
+    // Comme la lecture : dates en cases remises sur la duree de la case de l'hote.
+    const double l = noiresParCase (t, mesureNoires), cycle = t.cases * l;
     for (int k = 0; k < cycles; ++k)
         for (int i = 0; i < n; ++i)
-            if (ligne[i].debut < cycle - 1.0e-9)
-                notes.push_back ({ k * cycle + ligne[i].debut, k * cycle + std::min (ligne[i].fin, cycle), 0, ligne[i].hauteur, ligne[i].force });
+            if (ligne[i].debut * l < cycle - 1.0e-9)
+                notes.push_back ({ k * cycle + ligne[i].debut * l, k * cycle + std::min (ligne[i].fin * l, cycle), 0, ligne[i].hauteur, ligne[i].force });
     return notes;
 }
 
@@ -460,8 +459,9 @@ void ecrireOrthographe (const compost::Base& base, const compost::Composition& c
 namespace
 {
 // Copie une ligne du moteur dans un tableau de la table. Faux (avec le message) si elle n'y tient pas.
-bool copierLigne (const compost::LigneRole& l, NoteLigne (&dest)[notesLigneMax], int& n, const char* nom, std::string& erreur)
+bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&dest)[notesLigneMax], int& n, const char* nom, std::string& erreur)
 {
+    n = 0;
     if (! l)
     {
         erreur = std::string (nom) + " : " + l.erreur;
@@ -478,20 +478,23 @@ bool copierLigne (const compost::LigneRole& l, NoteLigne (&dest)[notesLigneMax],
     n = 0;
     for (const auto& x : notes)
         if (x.hauteur >= 0 && x.hauteur <= 127 && x.fin > x.debut)
-            dest[n++] = { x.debut, x.fin, x.hauteur, std::clamp (x.force, 1, 127) };
+            dest[n++] = { x.debut / noiresCase, x.fin / noiresCase, x.hauteur, std::clamp (x.force, 1, 127) }; // en cases
     return true;
 }
 } // namespace
 
 bool ecrireLignes (const compost::Base& base, const compost::Composition& composition, const Reglages& r, Table& t, std::string& erreur)
 {
+    erreur.clear();
     t.nbBasse = t.nbArpege = 0;
-    // Les lignes suivent la grille de l'hote : une case dure mesure x mesures par accord / accords par mesure, comme a
-    // la lecture. Le moteur compte la mesure en noires entieres ("temps") : une mesure qui n'en est pas une (7/8) est
-    // arrondie, et la lecture coupe ce qui deborderait de la case.
+    t.alerte[0] = 0;
+    // Les lignes suivent la grille de l'hote : le moteur les calcule avec une case de "temps" noires entieres (mesure de
+    // l'hote x mesures par accord, arrondie : 7/8 compte 4 noires), et la table les garde en cases (date / duree de la
+    // case du moteur) : la lecture les remet sur la duree reelle de la case de l'hote, quelle que soit sa mesure.
     compost::Composition c = composition;
     const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
     c.recette.temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (r.mesuresParAccord, 1, 2))), 1, 32);
+    const double noiresCase = static_cast<double> (c.recette.temps) / std::max (1, c.recette.accordsParMesure);
     t.mesureLignes = mesure;
     if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
     {
@@ -502,8 +505,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             rb.approche = static_cast<compost::Approche> (r.basseApproche - 1);
             rb.approcheDonnee = true;
         }
-        if (! copierLigne (compost::ligneDeBasse (base, c, rb), t.basse, t.nbBasse, "basse", erreur))
-            return false;
+        copierLigne (compost::ligneDeBasse (base, c, rb), noiresCase, t.basse, t.nbBasse, "basse", erreur); // refusee : vide, l'arpege suit
     }
     compost::ReglagesArpege ra;
     ra.ordre = static_cast<compost::OrdreArpege> (std::clamp (r.arpegeOrdre, 0, nbOrdresArpege - 1));
@@ -517,7 +519,10 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     ra.gate = std::clamp (r.arpegeGate, 10, 200) / 100.0;
     ra.redemarrage = static_cast<compost::Redemarrage> (std::clamp (r.arpegeRedemarrage, 0, nbRedemarrages - 1));
     ra.voix = 1; // sans la voix grave : dans le plugin, la basse est toujours un role (le sien ou celui du 0.1)
-    return copierLigne (compost::arpeger (base, c, ra, true), t.arpege, t.nbArpege, "arpege", erreur);
+    std::string e2;
+    if (! copierLigne (compost::arpeger (base, c, ra, true), noiresCase, t.arpege, t.nbArpege, "arpege", e2))
+        erreur += (erreur.empty() ? "" : " ; ") + e2;
+    return erreur.empty();
 }
 
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
@@ -538,8 +543,16 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     if (! ecrireMotif (base, r.motif, t, erreur))
         return false;
     t.mesuresParAccord = r.mesuresParAccord;
-    if (! ecrireLignes (base, composition, r, t, erreur))
-        return false;
+    // Une ligne refusee (trop de notes, moteur qui refuse) se tait et le dit ; les accords sont publies quand meme.
+    std::string alerte;
+    if (! ecrireLignes (base, composition, r, t, alerte))
+    {
+        if (alerte.size() >= sizeof (t.alerte))
+            alerte.resize (sizeof (t.alerte) - 1);
+        std::memcpy (t.alerte, alerte.data(), alerte.size());
+        t.alerte[alerte.size()] = 0;
+    }
+    erreur.clear();
     t.tonique = r.tonique;
     t.gamme = r.gamme;
     t.accords = r.accords;

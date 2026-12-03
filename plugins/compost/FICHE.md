@@ -91,8 +91,9 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 - Lignes des roles (etape N, `paliers/PALIER-3.md` 4.5) : le chef les calcule avec le moteur (`compost::ligneDeBasse`,
   `compost::arpeger`, memes regles et memes notes que la recette avec `roles` en 4/4), sur un cycle, sur la grille de
   la mesure de l'hote (3/4 : trois noires par case en marchante ; deux mesures par accord : huit), et les copie dans la
-  table (1 024 notes au plus par ligne, au-dela la composition est refusee avec un message ; l'arpege le plus dense, 1/32
-  triolet sur 16 mesures, en fait 768). L'arpege joue les voix du haut (sans la voix grave). Le fil audio lit les notes
+  table, dates en cases (la lecture les remet sur la duree reelle de la case de l'hote : 7/8 compris), 1 024 notes au
+  plus par ligne : au-dela, cette ligne se tait et le pied de la fenetre le dit, les accords jouent (l'arpege le plus
+  dense en 4/4, 1/32 triolet sur 16 mesures, fait 768 notes). L'arpege joue les voix du haut (sans la voix grave). Le fil audio lit les notes
   et les joue a leur date ; une note en cours au depart ou apres un saut attaque au debut du bloc ; une nouvelle table
   entre a la mesure suivante. Velocites : basse 96, arpege 80 (force des notes du moteur).
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
@@ -277,9 +278,11 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   "Suivre le motif" : un Set 0.1.x rouvert sonne pareil (test : memes notes aux memes echantillons). Etat 7 depuis 0.1.3.
 - Ancien device Max for Live (Role sur le parametre 2, `role`) : `role` recopie dans `partie` (minuterie, 20 fois par
   seconde) ; le device regenere regle `partie` (parametre 33, valeur k / 3).
-- Mesure de l'hote qui change : le chef recalcule les lignes sur la nouvelle grille ; entre-temps, une note qui
-  deborderait du cycle est coupee a sa fin. Mesure qui n'est pas un nombre entier de noires (7/8) : arrondie pour les
-  lignes, la lecture coupe ce qui deborde de la case.
+- Mesure de l'hote qui change : les lignes, en cases, suivent tout de suite la nouvelle duree de case ; le chef les
+  recalcule sur la nouvelle grille (nombre de temps de la marchante). Mesure qui n'est pas un nombre entier de noires
+  (7/8) : le moteur compte 4 temps, remis a l'echelle de la case de 3,5 noires.
+- Automation de `role` (Set 0.1.x) : le fil audio la suit des le bloc suivant, aussi a l'export hors temps reel ; la
+  minuterie recopie ensuite dans `partie`.
 - Chiffrage saisi illisible dans la gamme : refuse a la saisie. Changer de gamme ensuite peut rendre un chiffrage
   hors du vocabulaire : le chef garde la table d'avant et affiche le message.
 - Emplacement change pendant la lecture : nouvelle table a la mesure suivante, comme un reglage.

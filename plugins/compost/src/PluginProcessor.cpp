@@ -126,6 +126,8 @@ PluginProcessor::PluginProcessor()
     pArpegeRedemarrage = apvts.getRawParameterValue ("arpege_redemarrage");
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
+    roleAudio = roleVu.load();
+    partieAudio = roleEffectif = partieVue.load();
     partage().instances.fetch_add (1);
     compositeur = std::make_unique<compost_plugin::Chef> (
         compost_plugin::baseEmbarquee(),
@@ -865,7 +867,7 @@ void PluginProcessor::placerLigne (double date) noexcept
     const int n = juce::jlimit (0, compost_plugin::notesLigneMax, ligneJouee == compost_plugin::partieBasse ? tableJouee.nbBasse : tableJouee.nbArpege);
     tourLigne = static_cast<std::int64_t> (std::floor (date / cycle + epsilonNoires));
     const double debutTour = static_cast<double> (tourLigne) * cycle;
-    while (indiceLigne < n && debutTour + notes[indiceLigne].debut < date - epsilonNoires)
+    while (indiceLigne < n && debutTour + (notes[indiceLigne].debut * longueurCase) < date - epsilonNoires)
         ++indiceLigne;
 }
 
@@ -882,14 +884,14 @@ bool PluginProcessor::prochaineNoteLigne (double& date) const noexcept
     // du tour suivant.
     std::int64_t tour = tourLigne;
     int i = indiceLigne;
-    if (i >= n || notes[i].debut >= cycle - epsilonNoires)
+    if (i >= n || (notes[i].debut * longueurCase) >= cycle - epsilonNoires)
     {
         ++tour;
         i = 0;
-        if (notes[0].debut >= cycle - epsilonNoires)
+        if ((notes[0].debut * longueurCase) >= cycle - epsilonNoires)
             return false;
     }
-    date = static_cast<double> (tour) * cycle + notes[i].debut;
+    date = static_cast<double> (tour) * cycle + (notes[i].debut * longueurCase);
     return true;
 }
 
@@ -902,6 +904,15 @@ void PluginProcessor::attaquerLigne (int canal, int hauteur, int velocite, doubl
             a.tenue = false;
             sortieMidi.addEvent (juce::MidiMessage::noteOff (canal, hauteur), echantillon);
         }
+    Active* place = nullptr;
+    for (auto& a : actives)
+        if (! a.tenue)
+        {
+            place = &a;
+            break;
+        }
+    if (place == nullptr)
+        return; // table pleine : la note n'est pas jouee plutot que sans note-off (une ecoute garde la sienne)
     bool reprise = false; // une ecoute la fait deja sonner : la lecture la reprend, sans second note-on
     for (auto& e : ecoute)
         if (e.sonne && e.canal == canal && e.hauteur == hauteur)
@@ -909,16 +920,9 @@ void PluginProcessor::attaquerLigne (int canal, int hauteur, int velocite, doubl
             e.sonne = false;
             reprise = true;
         }
-    for (auto& a : actives)
-    {
-        if (a.tenue)
-            continue;
-        a = { true, canal, hauteur, fin, false };
-        if (! reprise)
-            sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, hauteur, static_cast<juce::uint8> (velocite)), echantillon);
-        return;
-    }
-    // Table pleine : la note n'est pas jouee plutot que sans note-off.
+    *place = { true, canal, hauteur, fin, false };
+    if (! reprise)
+        sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, hauteur, static_cast<juce::uint8> (velocite)), echantillon);
 }
 
 void PluginProcessor::jouerNoteLigne (double date, int echantillon) noexcept
@@ -929,7 +933,7 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon) noexcept
     const auto* notes = ligneJouee == compost_plugin::partieBasse ? tableJouee.basse : tableJouee.arpege;
     const int n = juce::jlimit (0, compost_plugin::notesLigneMax, ligneJouee == compost_plugin::partieBasse ? tableJouee.nbBasse : tableJouee.nbArpege);
     const double cycle = tableJouee.cases * longueurCase;
-    if (indiceLigne >= n || notes[indiceLigne].debut >= cycle - epsilonNoires)
+    if (indiceLigne >= n || (notes[indiceLigne].debut * longueurCase) >= cycle - epsilonNoires)
     {
         ++tourLigne;
         indiceLigne = 0;
@@ -938,7 +942,7 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon) noexcept
         return;
     const auto& note = notes[indiceLigne];
     ++indiceLigne;
-    const double fin = static_cast<double> (tourLigne) * cycle + juce::jmin (note.fin, cycle);
+    const double fin = static_cast<double> (tourLigne) * cycle + juce::jmin (note.fin * longueurCase, cycle);
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
         return;
     const bool basse = ligneJouee == compost_plugin::partieBasse;
@@ -961,7 +965,7 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
     const int reference = basse ? velociteBasse : velociteArpege;
     for (int i = 0; i < indiceLigne; ++i)
     {
-        const double fin = debutTour + juce::jmin (notes[i].fin, cycle);
+        const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
         if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127)
             attaquerLigne (basse ? roleBasse + 1 : roleArpege + 1, notes[i].hauteur,
                            juce::jlimit (1, 127, reference * notes[i].force / compost::forceAttaque), fin, echantillon);
@@ -1280,7 +1284,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     vuChefPresent = source != Source::aucune;
 
     // Role ou sortie changes : tout s'arrete et la case en cours repart avec les nouvelles voix.
-    const int r = choix (pPartie, compost_plugin::nbParties - 1); // etape N : "partie" (role suit, synchroniserPartie)
+    // Etape N : le role joue est "partie", sauf quand "role" (ancien device Max, automation d'un Set 0.1.x) vient de
+    // bouger seul : il fait foi tout de suite, sur le fil audio (la minuterie ne recopie qu'apres, et pas a l'export
+    // hors temps reel). Les deux bougent ensemble (etat relu) : "partie".
+    {
+        const int roleLu = choix (pRole, 1), partieLue = choix (pPartie, compost_plugin::nbParties - 1);
+        if (partieLue != partieAudio)
+            roleEffectif = partieLue;
+        else if (roleLu != roleAudio)
+            roleEffectif = roleLu;
+        roleAudio = roleLu;
+        partieAudio = partieLue;
+    }
+    const int r = roleEffectif;
     const bool tous = choix (pSortie, 1) == 1;
     if (r != roleJoue || tous != joueTout)
     {

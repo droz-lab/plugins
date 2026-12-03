@@ -253,6 +253,7 @@ private:
     void jouerNoteLigne (double date, int echantillon) noexcept;
     void attaquerLigne (int canal, int hauteur, int velocite, double fin, int echantillon) noexcept;
     int ligneJouee = -1;
+    int roleAudio = 1, partieAudio = 1, roleEffectif = 1; // fil audio : derniers "role" et "partie" lus, role joue
     std::int64_t tourLigne = 0;
     int indiceLigne = 0;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;

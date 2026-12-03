@@ -1561,6 +1561,8 @@ juce::String PluginEditor::etat() const
         texte << utf8 ("Pupitre : suit le chef (réglages du chef grisés)");
     else
         texte << utf8 ("Pupitre : AUCUN chef vu dans ce processus, silence");
+    if (const auto t = processor.tableVue(); t.alerte[0] != 0)
+        texte << utf8 (" - ligne refusée, elle se tait : ") << juce::String::fromUTF8 (t.alerte, static_cast<int> (::strnlen (t.alerte, sizeof (t.alerte))));
     if (valeur (processor, "partie") == PluginProcessor::roleMelodie)
         texte << utf8 (" - Mélodie : pas encore composée (palier 3, étape P), cette piste se tait");
     if (chefs > 1)

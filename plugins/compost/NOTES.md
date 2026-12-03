@@ -1266,7 +1266,7 @@ Ordre d'ecoute (recap du matin) :
   "Suivre le motif" = la basse du 0.1 telle quelle (defaut : question 3, SUPPOSE a) : un Set 0.1.x sonne pareil.
 - Le chef calcule les lignes sur son fil (`compost_plugin::ecrireLignes` : `compost::ligneDeBasse` et
   `compost::arpeger` sur la composition, la mesure comptee comme celle de l'hote), copiees dans la table (1 024 notes
-  par ligne au plus ; au-dela, composition refusee avec un message). Le fil audio lit les notes a leur date (curseur
+  par ligne au plus, dates en cases ; au-dela, la ligne se tait avec un message). Le fil audio lit les notes a leur date (curseur
   tour du cycle et rang ; `placerLigne`, `prochaineNoteLigne`, `jouerNoteLigne`, `reprendreLigne`), sans calcul ni
   allocation. Canaux : basse 1, accords 2, arpege 3. Une basse posee remplace la voix grave, aussi dans "Les quatre
   voix" ; l'arpege n'est pas dans "Les quatre voix" (question 7, SUPPOSE a).
@@ -1281,6 +1281,14 @@ Ordre d'ecoute (recap du matin) :
   "Arpege" : Pupitre, Role Arpege, un synthe pince ou un piano electrique. Groupe "Melodie" : Pupitre, Role Melodie
   (muet jusqu'a l'etape P). Le jeu de basse et l'arpege se reglent sur le chef (rangee Roles). Avec le device Max : une
   piste par role, le device puis le synthe, menus Mode et Role du device.
+- Relecture par un second agent : corrige, les dates des lignes en cases (7/8 et changement de mesure justes) ; une
+  ligne refusee (trop dense) se tait avec un message, les accords sont publies quand meme (avant : toute la table
+  refusee) ; `role` lu sur le fil audio (automation d'un Set 0.1.x juste a l'export hors temps reel) ; note d'ecoute
+  reprise seulement s'il reste une place. Laisse : "a chaque mesure" avec deux mesures par accord repart toutes les
+  deux mesures (le moteur compte la case comme une mesure, ecrit dans FICHE.md) ; le menu Role du device regenere est
+  a verifier dans Live (une valeur Accords enregistree en normalise 1,0 par l'ancien device deviendrait Melodie : a
+  regarder au montage du modele) ; la minuterie ecrit `role` quand `partie` passe a Basse ou Accords (une automation
+  enregistree peut doubler).
 - Tests (`etapeN` dans `tests/routage_tests.cpp`) : voir FICHE.md, "Comment on verifie". pluginval niveau 5 : passe
   (Linux, en local). ctest : 8 sur 8.
 - Rendu (synthese simple, sec, mono, 96 kb/s ; `outils/rendu/rendre_mp3.py`, MIDI de la ligne de commande, memes

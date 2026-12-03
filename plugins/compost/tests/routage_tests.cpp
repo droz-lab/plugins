@@ -3653,13 +3653,13 @@ void etapeN()
         {
             bool trouve = false;
             for (int i = 0; i < t.nbBasse; ++i)
-                if (std::abs (t.basse[i].debut - c * 4.0) < 1.0e-9)
+                if (std::abs (t.basse[i].debut - c) < 1.0e-9) // dates en cases
                     trouve = t.basse[i].hauteur % 12 == t.hauteurs[c][0] % 12;
             cibles = cibles && trouve;
         }
         for (int i = 0; i < t.nbArpege; ++i)
         {
-            const int c = static_cast<int> (std::floor (t.arpege[i].debut / 4.0 + 1.0e-9));
+            const int c = static_cast<int> (std::floor (t.arpege[i].debut + 1.0e-9));
             bool dedans = false;
             for (int v = 1; v < voixTable; ++v)
                 dedans = dedans || t.hauteurs[c][v] == t.arpege[i].hauteur;
@@ -3684,10 +3684,10 @@ void etapeN()
         std::stable_sort (b.begin(), b.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
         std::stable_sort (a.begin(), a.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
         for (int i = 0; memes && i < t.nbBasse; ++i)
-            memes = b[static_cast<size_t> (i)].hauteur == t.basse[i].hauteur && std::abs (b[static_cast<size_t> (i)].debut - t.basse[i].debut) < 1.0e-9
-                    && std::abs (b[static_cast<size_t> (i)].fin - t.basse[i].fin) < 1.0e-9;
+            memes = b[static_cast<size_t> (i)].hauteur == t.basse[i].hauteur && std::abs (b[static_cast<size_t> (i)].debut - 4.0 * t.basse[i].debut) < 1.0e-9
+                    && std::abs (b[static_cast<size_t> (i)].fin - 4.0 * t.basse[i].fin) < 1.0e-9;
         for (int i = 0; memes && i < t.nbArpege; ++i)
-            memes = a[static_cast<size_t> (i)].hauteur == t.arpege[i].hauteur && std::abs (a[static_cast<size_t> (i)].debut - t.arpege[i].debut) < 1.0e-9;
+            memes = a[static_cast<size_t> (i)].hauteur == t.arpege[i].hauteur && std::abs (a[static_cast<size_t> (i)].debut - 4.0 * t.arpege[i].debut) < 1.0e-9;
         verifier (memes, "etape N : lignes de la table = celles de la recette avec roles (ligne de commande)", juce::String (lu.erreur));
 
         Table defaut;
@@ -3718,9 +3718,9 @@ void etapeN()
                     x.arpegeOctaves = 1 + (o % 4);
                     x.arpegeRedemarrage = o % nbRedemarrages;
                     Table y;
-                    bool bon = composerTable (base, x, y, err) && y.nbBasse > 0 && y.nbArpege > 0;
+                    bool bon = composerTable (base, x, y, err) && y.nbBasse > 0 && y.nbArpege > 0 && y.alerte[0] == 0;
                     for (int i = 0; bon && i < y.nbArpege; ++i)
-                        bon = y.arpege[i].fin > y.arpege[i].debut && y.arpege[i].fin <= y.cases * 4.0 + 1.0e-9 && (i == 0 || y.arpege[i].debut >= y.arpege[i - 1].debut);
+                        bon = y.arpege[i].fin > y.arpege[i].debut && y.arpege[i].fin <= y.cases + 1.0e-9 && (i == 0 || y.arpege[i].debut >= y.arpege[i - 1].debut);
                     if (! bon && rate.isEmpty())
                         rate << j << "/" << o << "/" << v << " " << err;
                     tous = tous && bon;
@@ -3843,6 +3843,55 @@ void etapeN()
             voixGrave = voixGrave || (e.on && e.canal == 1 && e.hauteur == t.hauteurs[0][0] && t.hauteurs[0][0] != t.basse[0].hauteur);
         verifier (! voixGrave && ! notesOn (*chefBanc, 2).empty() && ! notesOn (*chefBanc, 1).empty(),
                   "etape N : les quatre voix, la ligne de basse remplace la voix grave");
+    }
+
+    // Une ligne trop dense est refusee (elle se tait, l'interface le dit), les accords sont publies quand meme.
+    {
+        Reglages r;
+        r.accords = 8;
+        r.mesuresParAccord = 2;
+        r.mesureNoires = 6.0; // 6/4
+        r.arpegeVitesse = nbVitessesArpege - 1;
+        Table t;
+        std::string err;
+        verifier (composerTable (base, r, t, err) && t.cases == 8 && t.nbArpege == 0 && t.alerte[0] != 0,
+                  "etape N : arpege au-dela de 1 024 notes refuse, les accords publies, message garde", juce::String::fromUTF8 (t.alerte));
+    }
+
+    // Mesure de 7/8 (3,5 noires) : la ligne suit la case de l'hote, la note de basse de chaque case tombe sur son debut.
+    {
+        Banc b;
+        b.tete.numerateur = 7;
+        b.regler ("partie", static_cast<float> (partieBasse));
+        b.regler ("basse_jeu", 1.0f); // tenue
+        b.tete.lecture = false;
+        b.bloc(); // l'hote donne sa mesure ; le chef recompose sur elle
+        b.total = 0;
+        b.tete.lecture = true;
+        juce::Thread::sleep (50);
+        b.plugin->chef().attendre (20000);
+        b.secondes (8.0);
+        const auto t = b.plugin->chef().derniere();
+        // Mesure de 7 noires ici (Tete : numerateur / 4) : on regle donc 7/4, ce qui compte, c'est la grille de l'hote.
+        const double l = 7.0;
+        verifier (t.nbBasse == t.cases && horsCases (b, l) == 0 && notesOn (b, 1).size() >= 2 && incoherences (b) == 0,
+                  "etape N : mesure de l'hote a 7 noires, une note de basse par case, aux debuts de case",
+                  juce::String (static_cast<int> (notesOn (b, 1).size())) + " notes");
+    }
+
+    // "role" bouge seul (automation d'un Set 0.1.x, sans la minuterie) : le fil audio le suit tout de suite.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.secondes (1.0);
+        auto* p = b.plugin->apvts.getParameter ("role");
+        p->setValueNotifyingHost (0.0f); // sans synchroniserPartie
+        const auto depuis = b.total;
+        b.secondes (1.0);
+        bool basse = false;
+        for (const auto& e : b.evenements)
+            basse = basse || (e.on && e.canal == 1 && e.echantillon >= depuis && e.echantillon < depuis + b.tailleBloc);
+        verifier (basse, "etape N : role change seul (export hors temps reel) : la basse joue des le bloc suivant");
     }
 
     // Glisser-deposer : un clip par role, la ligne de la table.
