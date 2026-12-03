@@ -1225,7 +1225,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // Bande : l'instance, puis les reglages du chef.
     menu (mode, "mode", "Mode", "Chef : compose la progression et l'impose. Pupitre : joue la partie de son rôle. Défaut : Chef.");
-    menu (role, "role", "Rôle", "Accords : les trois voix du haut. Basse : la voix grave. Défaut : Accords.");
+    menu (role, "partie", "Rôle",
+          "La partie que joue cette piste. Basse : la voix grave (ou la ligne du jeu de basse). Accords : les trois voix du "
+          "haut. Arpège : les notes des accords une à une (réglages en bas). Mélodie : arrive bientôt, la piste se tait. "
+          "Défaut : Accords.");
     menu (tonique, "tonique", "Tonique", "Transpose la progression. Défaut : La.");
     {
         // Gamme : modes d'eglise du plus clair au plus sombre, puis les autres par familles, sous un intitule chacune.
@@ -1346,9 +1349,33 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     menu (texture, "texture", "Texture",
           "Indépendantes : les voix évitent quintes et octaves parallèles, conduite classique. Fusion : elles peuvent bouger "
           "ensemble, pads et power chords. Défaut : Indépendantes.");
-    menu (sortie, "sortie", "Sortie", "Son rôle : les voix du rôle seulement. Les quatre voix : basse canal 1, accords canal 2. Défaut : Son rôle.");
+    menu (sortie, "sortie", "Sortie",
+          "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3). Les quatre voix : basse "
+          "canal 1 (la ligne du jeu de basse s'il y en a un), accords canal 2. Défaut : Son rôle.");
     curseur (temoin, "temoin", "Témoin", "Niveau du petit son interne, pour entendre sans synthé. Double-clic : 0 (muet).", 48);
     temoin.setTextValueSuffix (" %");
+    // Roles (etape N, paliers/PALIER-3.md) : basse et arpege lies aux accords, calcules par le chef.
+    menu (basseJeu, "basse_jeu", "Basse : jeu",
+          "Comment la basse joue chaque accord. Suivre le motif : la voix grave, avec le motif (comme avant). Tenue : une "
+          "note par accord. Pulsée : la note à chaque temps. Fondamentale-quinte : basse alternée. Octaves : la note et son "
+          "octave en croches. Marchante : une noire par temps, chemin et approche vers l'accord suivant. Défaut : Suivre le motif.");
+    menu (basseApproche, "basse_approche", "Basse : approche",
+          "La note juste avant l'accord suivant. Selon le jeu : diatonique en marchante, aucune sinon. Corpus jazz : tirée "
+          "avec les fréquences mesurées dans des walking bass de jazz (FiloBass). Défaut : Selon le jeu.");
+    menu (arpegeOrdre, "arpege_ordre", "Arpège : ordre",
+          "Dans quel ordre l'arpège joue les notes de l'accord (sans la basse), de la plus grave à la plus aiguë. Alberti : "
+          "bas, haut, milieu, haut. Mélange : chaque note une fois par tour, ordre tiré (toujours le même pour une graine). "
+          "Défaut : Montant.");
+    menu (arpegeVitesse, "arpege_vitesse", "Vitesse",
+          "Durée d'un pas de l'arpège, en valeur de note (triolet, pointée). Défaut : 1/16.");
+    menu (arpegeOctaves, "arpege_octaves", "Octaves",
+          "Sur combien d'octaves l'arpège monte (descend, en ordre descendant) avant de repartir. Défaut : 1.");
+    curseur (arpegeGate, "arpege_gate", "Gate",
+             "Durée de chaque note, en part du pas : moins de 100 % détaché, plus de 100 % lié. Double-clic : 80 %.", 44);
+    menu (arpegeRedemarrage, "arpege_redemarrage", "Redémarrage",
+          "Où l'arpège repart du début : à chaque accord, à chaque mesure, jamais (continu), ou à chaque accord sur la note la "
+          "plus proche de la dernière jouée. Défaut : À chaque accord.");
+
     menu (chiffrage, "chiffrage", "Chiffrage",
           "Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporté à la gamme majeure de la "
           "tonique (bVII, IM7, Vsus4). Affichage seulement. Défaut : Classique.");
@@ -1397,9 +1424,12 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (bouton);
     };
     preparerClip (clipBasse, PluginProcessor::roleBasse, "Glisser la basse",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la basse en clip (voix grave, jouée avec le motif).");
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la basse en clip (la ligne du jeu de basse, ou la voix grave "
+                  "jouée avec le motif).");
     preparerClip (clipAccords, PluginProcessor::roleAccords, "Glisser les accords",
                   "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, jouées avec le motif).");
+    preparerClip (clipArpege, PluginProcessor::roleArpege, "Glisser l'arpège",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de l'arpège en clip, avec les réglages de la rangée Rôles.");
 
     // Le selecteur prend la place du cadre secondaire quand une case est choisie, sous le cycle qui reste visible ;
     // cache au depart.
@@ -1504,7 +1534,9 @@ void PluginEditor::griser()
     // restent, ils sont propres a la piste).
     const bool chef = valeur (processor, "mode") == 0;
     for (juce::Component* c : std::initializer_list<juce::Component*> { &tonique, &gamme, &style, &unPeu, &rang, &graine, &nouvelle,
-                                                                       &accords, &sons, &duree, &motif, &texture, &liste })
+                                                                       &accords, &sons, &duree, &motif, &texture, &liste,
+                                                                       &basseJeu, &basseApproche, &arpegeOrdre, &arpegeVitesse,
+                                                                       &arpegeOctaves, &arpegeGate, &arpegeRedemarrage })
         c->setEnabled (chef);
     liste.setAlpha (chef ? 1.0f : 0.35f);
     for (auto& b : emplacements)
@@ -1529,6 +1561,8 @@ juce::String PluginEditor::etat() const
         texte << utf8 ("Pupitre : suit le chef (réglages du chef grisés)");
     else
         texte << utf8 ("Pupitre : AUCUN chef vu dans ce processus, silence");
+    if (valeur (processor, "partie") == PluginProcessor::roleMelodie)
+        texte << utf8 (" - Mélodie : pas encore composée (palier 3, étape P), cette piste se tait");
     if (chefs > 1)
         texte << " - attention, " << juce::String (chefs) << utf8 (" chefs : les pupitres suivent le premier déclaré");
 
@@ -1644,7 +1678,11 @@ void PluginEditor::paint (juce::Graphics& g)
     droz::ui::drawFooter (g, area, dernierEtat);
 
     if (! selecteur.isVisible())
-        droz::ui::drawPanel (g, cadre, utf8 ("Cycle et sortie"));
+    {
+        droz::ui::drawPanel (g, cadre, utf8 ("Cycle, rôles et sortie"));
+        g.setColour (c::line);
+        g.fillRect (filetRoles);
+    }
     droz::ui::drawPanel (g, cadreListe, utf8 ("Progressions"));
 
     g.setColour (c::dim);
@@ -1766,7 +1804,9 @@ void PluginEditor::resized()
     // le reste (jamais moins de 200 pixels). Rien ne se recouvre.
     const bool choix = selecteur.isVisible();
     for (juce::Component* x : std::initializer_list<juce::Component*> { &accords, &sons, &duree, &motif, &texture, &sortie, &temoin,
-                                                                         &communes, &port, &clipBasse, &clipAccords })
+                                                                         &communes, &port, &clipBasse, &clipAccords, &clipArpege,
+                                                                         &basseJeu, &basseApproche, &arpegeOrdre, &arpegeVitesse,
+                                                                         &arpegeOctaves, &arpegeGate, &arpegeRedemarrage })
         x->setVisible (! choix);
     if (choix)
     {
@@ -1778,8 +1818,9 @@ void PluginEditor::resized()
         return;
     }
 
-    // Cadre secondaire en bas : accords, sons, duree, motif, texture, sortie, temoin ; puis les deux clips.
-    cadre = area.removeFromBottom (m::gap + 18 + 14 + m::row + m::gap + 14 + m::row + m::gap);
+    // Cadre secondaire en bas : accords, sons, duree, motif, texture, sortie, temoin ; les roles (basse, arpege) ; puis
+    // les clips.
+    cadre = area.removeFromBottom (m::gap + 18 + 3 * (14 + m::row + m::gap));
     auto interieur = cadre.reduced (m::gap);
     interieur.removeFromTop (18);
     auto ligne = interieur.removeFromTop (14 + m::row);
@@ -1792,13 +1833,31 @@ void PluginEditor::resized()
     colonne (ligne, l, &sortie);
     colonne (ligne, ligne.getWidth(), &temoin);
     interieur.removeFromTop (m::gap);
+    // Rangee des roles : basse (jeu, approche), un filet, arpege (ordre, vitesse, octaves, gate, redemarrage).
+    {
+        auto roles = interieur.removeFromTop (14 + m::row);
+        const int u = (roles.getWidth() - 7 * m::gap - 1) / 8;
+        colonne (roles, u * 13 / 10, &basseJeu);
+        colonne (roles, u * 11 / 10, &basseApproche);
+        filetRoles = roles.removeFromLeft (1).withTrimmedTop (4);
+        roles.removeFromLeft (m::gap);
+        colonne (roles, u * 13 / 10, &arpegeOrdre);
+        colonne (roles, u, &arpegeVitesse);
+        colonne (roles, u * 6 / 10, &arpegeOctaves);
+        colonne (roles, u * 11 / 10, &arpegeGate);
+        colonne (roles, roles.getWidth(), &arpegeRedemarrage);
+    }
+    interieur.removeFromTop (m::gap);
     // Seconde rangee : les deux clips a gauche (alignes sur les menus), les notes communes a droite.
     auto rangee = interieur.removeFromTop (14 + m::row);
     auto clips = rangee.withTrimmedTop (14);
-    clipBasse.setBounds (clips.removeFromLeft (168));
+    const int largeurClip = juce::jlimit (120, 168, (rangee.getWidth() - 4 * m::gap) / 6);
+    clipBasse.setBounds (clips.removeFromLeft (largeurClip));
     clips.removeFromLeft (m::gap);
-    clipAccords.setBounds (clips.removeFromLeft (168));
-    rangee.removeFromLeft (clipAccords.getRight() - rangee.getX() + 2 * m::gap);
+    clipAccords.setBounds (clips.removeFromLeft (largeurClip));
+    clips.removeFromLeft (m::gap);
+    clipArpege.setBounds (clips.removeFromLeft (largeurClip));
+    rangee.removeFromLeft (clipArpege.getRight() - rangee.getX() + 2 * m::gap);
     colonne (rangee, juce::jmin (rangee.getWidth(), 220), &communes);
     if (rangee.getWidth() > m::gap + 120)
     {

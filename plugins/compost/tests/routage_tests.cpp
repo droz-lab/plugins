@@ -129,6 +129,7 @@ struct Banc
     {
         auto* p = plugin->apvts.getParameter (id);
         p->setValueNotifyingHost (p->convertTo0to1 (valeur));
+        plugin->synchroniserPartie(); // ce que fait la minuterie de l'instance (20 fois par seconde) : "role" et "partie" se suivent
     }
 
     void bloc()
@@ -542,7 +543,7 @@ void chef()
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 6, "etat : version_etat 6");
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 7, "etat : version_etat 7");
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -557,8 +558,9 @@ void chef()
             q.setStateInformation (b2.getData(), static_cast<int> (b2.getSize()));
             const int attendu = ancien < 0.5 ? 0 : 1;
             const int lu = juce::roundToInt (q.apvts.getRawParameterValue ("role")->load());
-            verifier (lu == attendu, "etat : ancien role converti (0 Basse, 1 Accords, 2 et 3 -> Accords)",
-                      juce::String (ancien) + " -> " + juce::String (lu));
+            const int partie = juce::roundToInt (q.apvts.getRawParameterValue ("partie")->load());
+            verifier (lu == attendu && partie == attendu, "etat : ancien role converti (0 Basse, 1 Accords, 2 et 3 -> Accords), partie aussi",
+                      juce::String (ancien) + " -> " + juce::String (lu) + ", partie " + juce::String (partie));
         }
     }
 }
@@ -3198,9 +3200,10 @@ void stylesK2()
                     return i;
             return -1;
         };
-        bool fin = rangDe ("port_virtuel") == params.size() - 6 && rangDe ("mode") == 0 && rangDe ("role") == 1;
+        // Rangs figes (comptes depuis 0) : port_virtuel 26, puis les cinq poids 27 a 31 ; l'etape N ajoute ses reglages apres.
+        bool fin = rangDe ("port_virtuel") == 26 && rangDe ("mode") == 0 && rangDe ("role") == 1 && rangDe ("partie") == 32;
         for (int k = 0; k < 5; ++k)
-            fin = fin && rangDe (nouveaux[k]) == params.size() - 5 + k;
+            fin = fin && rangDe (nouveaux[k]) == 27 + k;
         verifier (fin, "K2 : les cinq poids nouveaux en fin de liste des reglages, les rangs d'avant inchanges",
                   juce::String (rangDe ("port_virtuel")) + " / " + juce::String (params.size()));
     }
@@ -3509,6 +3512,367 @@ void portJ()
     }
 }
 
+
+//==============================================================================
+// Etape N (paliers/PALIER-3.md) : basse et arpeges dans le plugin.
+using Notes = std::vector<std::pair<juce::int64, int>>; // (echantillon, hauteur) des note-on
+
+Notes notesOn (const Banc& b, int canal)
+{
+    Notes n;
+    for (const auto& e : b.evenements)
+        if (e.on && e.canal == canal)
+            n.push_back ({ e.echantillon, e.hauteur });
+    return n;
+}
+
+int autresCanaux (const Banc& b, int canal)
+{
+    int n = 0;
+    for (const auto& e : b.evenements)
+        n += e.canal != canal ? 1 : 0;
+    return n;
+}
+
+/** Les note-on attendus d'une ligne de la table, du debut jusqu'a "noires" (exclues). */
+Notes attendusLigne (const Banc& b, const compost_plugin::Table& t, int partie, double noires)
+{
+    Notes n;
+    for (const auto& x : compost_plugin::notesDeLigne (t, partie, 4.0, 16))
+        if (x.debut < noires - 1.0e-9)
+            n.push_back ({ frontiere (b, x.debut), x.hauteur });
+    return n;
+}
+
+/** Le texte d'une recette avec une section "roles" ajoutee (avant "voix"). */
+std::string avecRoles (std::string recette, const std::string& roles)
+{
+    const auto i = recette.find ("  \"voix\"");
+    if (i != std::string::npos)
+        recette.insert (i, "  \"roles\": " + roles + ",\n");
+    return recette;
+}
+
+void etapeN()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+
+    // Le reglage "partie" : quatre roles, 33e reglage (le device Max le designe par son rang), "role" garde.
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        auto* partie = params.size() > 32 ? dynamic_cast<juce::RangedAudioParameter*> (params[32]) : nullptr;
+        verifier (partie != nullptr && partie->getParameterID() == "partie" && PluginProcessor::nomsDesParties().size() == nbParties
+                      && p.apvts.getParameter ("role") != nullptr && juce::roundToInt (p.apvts.getRawParameterValue ("partie")->load()) == partieAccords,
+                  "etape N : reglage partie (33e, quatre roles, Accords par defaut), role garde");
+        bool sansEcart = true;
+        for (int k = 0; k < nbParties; ++k)
+            sansEcart = sansEcart && std::abs (partie->convertTo0to1 (static_cast<float> (k)) - static_cast<float> (k) / (nbParties - 1)) < 1.0e-6f;
+        verifier (sansEcart, "etape N : partie k = valeur normalisee k / 3 (menu Role du device Max)");
+        bool idsRoles = true;
+        for (const char* id : { "basse_jeu", "basse_approche", "arpege_ordre", "arpege_vitesse", "arpege_octaves", "arpege_gate", "arpege_redemarrage" })
+        {
+            bool trouve = false;
+            for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+                trouve = trouve || std::string (PluginProcessor::idsEmplacement[k]) == id;
+            idsRoles = idsRoles && trouve;
+        }
+        verifier (idsRoles, "etape N : les reglages des roles sont ranges dans les emplacements");
+    }
+
+    // "role" (ancien device, automation d'un Set 0.1.0) et "partie" se suivent.
+    {
+        Banc b;
+        const auto lire = [&] (const char* id) { return juce::roundToInt (b.plugin->apvts.getRawParameterValue (id)->load()); };
+        b.regler ("role", 0.0f);
+        const bool a = lire ("partie") == partieBasse;
+        b.regler ("partie", static_cast<float> (partieArpege));
+        const bool c = lire ("role") == 0 && lire ("partie") == partieArpege;
+        b.regler ("partie", static_cast<float> (partieAccords));
+        const bool d = lire ("role") == 1;
+        b.regler ("partie", static_cast<float> (partieMelodie));
+        b.regler ("role", 0.0f);
+        const bool e = lire ("partie") == partieBasse;
+        verifier (a && c && d && e, "etape N : role et partie se suivent (role -> partie ; partie Basse ou Accords -> role)");
+    }
+
+    // Un Set 0.1.0 rouvert sonne pareil : etat 6 sans "partie" ni reglages des roles. Partie = role, basse "Suivre le
+    // motif", memes notes aux memes echantillons qu'une instance neuve reglee pareil.
+    for (const float role : { 0.0f, 1.0f })
+    {
+        juce::MemoryBlock vieux;
+        {
+            PluginProcessor p;
+            p.apvts.getParameter ("role")->setValueNotifyingHost (role);
+            p.apvts.getParameter ("partie")->setValueNotifyingHost (p.apvts.getParameter ("partie")->convertTo0to1 (role));
+            p.apvts.getParameter ("motif")->setValueNotifyingHost (p.apvts.getParameter ("motif")->convertTo0to1 (5.0f));
+            juce::MemoryBlock bloc;
+            p.getStateInformation (bloc);
+            auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+            xml->setAttribute ("version_etat", 6);
+            for (const char* id : { "partie", "basse_jeu", "basse_approche", "arpege_ordre", "arpege_vitesse", "arpege_octaves", "arpege_gate", "arpege_redemarrage" })
+                if (auto* e = xml->getChildByAttribute ("id", id))
+                    xml->removeChildElement (e, true);
+            if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+                for (auto* e : tous->getChildIterator())
+                    for (const char* id : { "basse_jeu", "basse_approche", "arpege_ordre", "arpege_vitesse", "arpege_octaves", "arpege_gate", "arpege_redemarrage" })
+                        e->removeAttribute (id);
+            juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        }
+        Banc neuf, rouvert;
+        neuf.regler ("partie", role);
+        neuf.regler ("motif", 5.0f);
+        rouvert.plugin->setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        rouvert.plugin->synchroniserEmplacement();
+        rouvert.plugin->synchroniserPartie();
+        neuf.plugin->chef().attendre (20000);
+        rouvert.plugin->chef().attendre (20000);
+        neuf.secondes (8.0);
+        rouvert.secondes (8.0);
+        const auto lire = [&] (const char* id) { return juce::roundToInt (rouvert.plugin->apvts.getRawParameterValue (id)->load()); };
+        verifier (lire ("partie") == juce::roundToInt (role) && lire ("basse_jeu") == 0 && ! neuf.evenements.empty()
+                      && neuf.evenements == rouvert.evenements && rouvert.plugin->chef().derniere().nbBasse == 0,
+                  role < 0.5f ? "etape N : etat 0.1.0 (Basse) rouvert, partie Basse, basse du 0.1, memes notes"
+                              : "etape N : etat 0.1.0 (Accords) rouvert, partie Accords, memes notes",
+                  juce::String (static_cast<int> (neuf.evenements.size())) + " / " + juce::String (static_cast<int> (rouvert.evenements.size())) + " evenements");
+    }
+
+    // La table : lignes calculees par le moteur sur le fil du chef, memes notes que la recette avec "roles".
+    {
+        Reglages r;
+        r.sons = 4;
+        r.basseJeu = 5; // marchante
+        Table t;
+        std::string err;
+        const bool ok = composerTable (base, r, t, err);
+        bool registre = t.nbBasse > 0, cibles = true, arp = t.nbArpege > 0;
+        for (int i = 0; i < t.nbBasse; ++i)
+            registre = registre && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+        for (int c = 0; c < t.cases; ++c)
+        {
+            bool trouve = false;
+            for (int i = 0; i < t.nbBasse; ++i)
+                if (std::abs (t.basse[i].debut - c * 4.0) < 1.0e-9)
+                    trouve = t.basse[i].hauteur % 12 == t.hauteurs[c][0] % 12;
+            cibles = cibles && trouve;
+        }
+        for (int i = 0; i < t.nbArpege; ++i)
+        {
+            const int c = static_cast<int> (std::floor (t.arpege[i].debut / 4.0 + 1.0e-9));
+            bool dedans = false;
+            for (int v = 1; v < voixTable; ++v)
+                dedans = dedans || t.hauteurs[c][v] == t.arpege[i].hauteur;
+            arp = arp && dedans;
+        }
+        verifier (ok && t.nbBasse == 4 * t.cases && registre && cibles, "etape N : basse marchante dans la table, 4 noires par case, mi1 a sol3, premier temps sur la voix grave",
+                  juce::String (t.nbBasse) + " notes " + juce::String (err));
+        verifier (ok && t.nbArpege == 16 * t.cases && arp, "etape N : arpege dans la table, 1/16, notes des voix du haut", juce::String (t.nbArpege) + " notes");
+
+        // Memes lignes que la ligne de commande (recette avec "roles"), en 4/4 a un accord par mesure.
+        auto avecChoix = r;
+        avecChoix.choix = {};
+        std::string e2;
+        // La progression choisie par le chef n'est pas dans r (composerTable sans choix : recette d'avant le rang) : meme recette.
+        const auto texte = avecRoles (recetteDe (base, r, e2),
+                                      "{ \"basse\": { \"jeu\": \"marchante\" }, \"arpege\": { \"ordre\": \"montant\", \"vitesse\": \"1/16\", "
+                                      "\"octaves\": 1, \"gate\": 0.8, \"redemarrage\": \"accord\", \"voix\": \"haut\" } }");
+        const auto lu = compost::lireRecette (base, texte);
+        const auto c = lu ? compost::composer (base, *lu.valeur) : compost::Composition {};
+        bool memes = c && static_cast<int> (c.basse.notes.size()) == t.nbBasse && static_cast<int> (c.arpege.notes.size()) == t.nbArpege;
+        auto b = c.basse.notes, a = c.arpege.notes;
+        std::stable_sort (b.begin(), b.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
+        std::stable_sort (a.begin(), a.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
+        for (int i = 0; memes && i < t.nbBasse; ++i)
+            memes = b[static_cast<size_t> (i)].hauteur == t.basse[i].hauteur && std::abs (b[static_cast<size_t> (i)].debut - t.basse[i].debut) < 1.0e-9
+                    && std::abs (b[static_cast<size_t> (i)].fin - t.basse[i].fin) < 1.0e-9;
+        for (int i = 0; memes && i < t.nbArpege; ++i)
+            memes = a[static_cast<size_t> (i)].hauteur == t.arpege[i].hauteur && std::abs (a[static_cast<size_t> (i)].debut - t.arpege[i].debut) < 1.0e-9;
+        verifier (memes, "etape N : lignes de la table = celles de la recette avec roles (ligne de commande)", juce::String (lu.erreur));
+
+        Table defaut;
+        composerTable (base, Reglages {}, defaut, err);
+        verifier (defaut.nbBasse == 0 && defaut.nbArpege > 0, "etape N : par defaut, basse du 0.1 (pas de ligne), arpege pret pour un pupitre Arpege");
+
+        // La grille de l'hote : 3/4 donne trois noires par case en marchante, deux mesures par accord huit.
+        auto r34 = r;
+        r34.mesureNoires = 3.0;
+        Table t34;
+        auto r2 = r;
+        r2.mesuresParAccord = 2;
+        Table t2;
+        verifier (composerTable (base, r34, t34, err) && t34.nbBasse == 3 * t34.cases && composerTable (base, r2, t2, err) && t2.nbBasse == 8 * t2.cases,
+                  "etape N : lignes sur la grille de l'hote (3/4 : 3 noires par case ; 2 mesures par accord : 8)");
+
+        // Chaque jeu, chaque ordre, chaque vitesse : une ligne qui tient dans la table, dans le cycle.
+        bool tous = true;
+        juce::String rate;
+        for (int j = 1; j < nbJeuxBasse; ++j)
+            for (int o = 0; o < nbOrdresArpege; ++o)
+                for (int v = 0; v < nbVitessesArpege; v += 3)
+                {
+                    auto x = r;
+                    x.basseJeu = j;
+                    x.arpegeOrdre = o;
+                    x.arpegeVitesse = v;
+                    x.arpegeOctaves = 1 + (o % 4);
+                    x.arpegeRedemarrage = o % nbRedemarrages;
+                    Table y;
+                    bool bon = composerTable (base, x, y, err) && y.nbBasse > 0 && y.nbArpege > 0;
+                    for (int i = 0; bon && i < y.nbArpege; ++i)
+                        bon = y.arpege[i].fin > y.arpege[i].debut && y.arpege[i].fin <= y.cases * 4.0 + 1.0e-9 && (i == 0 || y.arpege[i].debut >= y.arpege[i - 1].debut);
+                    if (! bon && rate.isEmpty())
+                        rate << j << "/" << o << "/" << v << " " << err;
+                    tous = tous && bon;
+                }
+        verifier (tous, "etape N : tous les jeux de basse et ordres d'arpege tiennent dans la table, tries, dans le cycle", rate);
+
+        // Au plus vite (1/32 triolet, 8 accords de 2 mesures) : 768 notes, ca tient.
+        auto vite = r;
+        vite.accords = 8;
+        vite.mesuresParAccord = 2;
+        vite.arpegeVitesse = nbVitessesArpege - 1;
+        Table tv;
+        verifier (composerTable (base, vite, tv, err) && tv.nbArpege == 768, "etape N : arpege le plus dense (1/32 triolet sur 16 mesures) : 768 notes",
+                  juce::String (tv.nbArpege) + " " + juce::String (err));
+    }
+
+    // Lecture : un chef Accords et deux pupitres (Basse marchante, Arpege) jouent ensemble, cales, sans note pendue au
+    // changement de jeu, d'ordre ou de progression, memes notes en blocs de 32 et de 512.
+    std::vector<Evenement> parTaille[2][3];
+    for (int k = 0; k < 2; ++k)
+    {
+        const int taille = k == 0 ? 32 : 512;
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+        auto chefBanc = std::make_unique<Banc> (taille);
+        Banc basse (taille), arpege (taille);
+        chefBanc->regler ("basse_jeu", 5.0f);
+        chefBanc->regler ("sons", 1.0f);
+        basse.regler ("mode", 1.0f);
+        basse.regler ("partie", static_cast<float> (partieBasse));
+        arpege.regler ("mode", 1.0f);
+        arpege.regler ("partie", static_cast<float> (partieArpege));
+        chefBanc->tete.lecture = false;
+        chefBanc->bloc(); // le chef se declare (a l'arret : rien ne sort)
+        chefBanc->total = 0;
+        chefBanc->tete.lecture = true;
+        chefBanc->plugin->chef().attendre (20000);
+        attendreDiffusion (n0);
+        const auto t = chefBanc->plugin->chef().derniere();
+        const long allocs = sonde::compte.load();
+        for (int i = 0; i < static_cast<int> (8.0 * 48000.0 / taille); ++i)
+        {
+            chefBanc->bloc();
+            basse.bloc();
+            arpege.bloc();
+        }
+        const long n = sonde::compte.load() - allocs;
+        const double noires = 8.0 * 140.0 / 60.0;
+        juce::String d;
+        verifier (suitLaTable (*chefBanc, t, 4.0, 4, false, true, d), juce::String ("etape N : chef Accords, les accords comme avant (blocs de " + juce::String (taille) + ")").toRawUTF8(), d);
+        const auto attB = attendusLigne (basse, t, partieBasse, noires), attA = attendusLigne (arpege, t, partieArpege, noires);
+        const auto oB = notesOn (basse, 1), oA = notesOn (arpege, 3);
+        verifier (t.nbBasse > 0 && oB == attB && autresCanaux (basse, 1) == 0 && incoherences (basse) == 0,
+                  "etape N : pupitre Basse, la ligne marchante sur le canal 1, a l'echantillon",
+                  juce::String (static_cast<int> (oB.size())) + " / " + juce::String (static_cast<int> (attB.size())) + " notes");
+        verifier (t.nbArpege > 0 && oA == attA && autresCanaux (arpege, 3) == 0 && incoherences (arpege) == 0,
+                  "etape N : pupitre Arpege, l'arpege sur le canal 3, a l'echantillon",
+                  juce::String (static_cast<int> (oA.size())) + " / " + juce::String (static_cast<int> (attA.size())) + " notes");
+       #if COMPOST_SONDE
+        verifier (n == 0, "etape N : aucune allocation dans processBlock (chef et deux pupitres)", juce::String (n));
+       #endif
+        parTaille[k][0] = chefBanc->evenements;
+        parTaille[k][1] = basse.evenements;
+        parTaille[k][2] = arpege.evenements;
+
+        // Changements en lecture : jeu, approche, ordre, vitesse, progression ; puis arret.
+        const float reglages[][2] = { { 3.0f, 0.0f }, { 4.0f, 8.0f }, { 2.0f, 9.0f }, { 1.0f, 4.0f }, { 0.0f, 2.0f } };
+        for (const auto& x : reglages)
+        {
+            chefBanc->regler ("basse_jeu", x[0]);
+            chefBanc->regler ("arpege_ordre", x[1]);
+            chefBanc->regler ("arpege_vitesse", x[1]);
+            chefBanc->regler ("graine", x[1] * 7.0f);
+            for (int i = 0; i < static_cast<int> (1.3 * 48000.0 / taille); ++i)
+            {
+                chefBanc->bloc();
+                basse.bloc();
+                arpege.bloc();
+            }
+        }
+        arpege.regler ("partie", static_cast<float> (partieMelodie)); // role change en lecture : tout s'arrete
+        for (int i = 0; i < static_cast<int> (1.0 * 48000.0 / taille); ++i)
+            arpege.bloc();
+        const auto avant = arpege.evenements.size();
+        for (int i = 0; i < static_cast<int> (1.0 * 48000.0 / taille); ++i)
+            arpege.bloc();
+        const bool melodieMuette = arpege.evenements.size() == avant && arpege.tenues() == 0;
+        for (auto* b : { chefBanc.get(), &basse, &arpege })
+        {
+            b->tete.lecture = false;
+            b->bloc();
+        }
+        verifier (chefBanc->tenues() == 0 && basse.tenues() == 0 && arpege.tenues() == 0 && incoherences (*chefBanc) == 0
+                      && incoherences (basse) == 0 && incoherences (arpege) == 0,
+                  "etape N : jeu, ordre, vitesse et progression changes en lecture, puis arret : aucune note pendue ni doublee");
+        verifier (melodieMuette, "etape N : partie Melodie, la piste se tait (etape P)");
+        chefBanc.reset();
+    }
+    verifier (! parTaille[1][1].empty() && parTaille[0][0] == parTaille[1][0] && parTaille[0][1] == parTaille[1][1] && parTaille[0][2] == parTaille[1][2],
+              "etape N : memes notes (chef, basse, arpege) en blocs de 32 et de 512",
+              juce::String (static_cast<int> (parTaille[1][1].size())) + " evenements de basse, "
+                  + juce::String (static_cast<int> (parTaille[1][2].size())) + " d'arpege");
+
+    // Depart au milieu d'une note : la note de basse en cours attaque au debut du bloc.
+    {
+        auto chefBanc = std::make_unique<Banc>();
+        chefBanc->regler ("basse_jeu", 1.0f); // tenue : une note par case
+        chefBanc->regler ("partie", static_cast<float> (partieBasse));
+        chefBanc->decalagePpq = 5.5;
+        chefBanc->plugin->chef().attendre (20000);
+        chefBanc->bloc();
+        const auto t = chefBanc->plugin->chef().derniere();
+        const auto on = notesOn (*chefBanc, 1);
+        verifier (t.nbBasse == t.cases && on.size() == 1 && on[0].first == 0 && on[0].second == t.basse[1].hauteur,
+                  "etape N : depart en cours de case, la note de basse en cours attaque au debut du bloc");
+        // Sortie "les quatre voix" : la ligne de basse remplace la voix grave, canal 1, accords canal 2.
+        chefBanc->regler ("sortie", 1.0f);
+        chefBanc->secondes (2.0);
+        bool voixGrave = false;
+        for (const auto& e : chefBanc->evenements)
+            voixGrave = voixGrave || (e.on && e.canal == 1 && e.hauteur == t.hauteurs[0][0] && t.hauteurs[0][0] != t.basse[0].hauteur);
+        verifier (! voixGrave && ! notesOn (*chefBanc, 2).empty() && ! notesOn (*chefBanc, 1).empty(),
+                  "etape N : les quatre voix, la ligne de basse remplace la voix grave");
+    }
+
+    // Glisser-deposer : un clip par role, la ligne de la table.
+    {
+        Banc b;
+        b.regler ("basse_jeu", 4.0f); // octaves
+        b.plugin->chef().attendre (20000);
+        const auto t = b.plugin->chef().derniere();
+        const auto lireClip = [] (const juce::File& f)
+        {
+            juce::MidiFile m;
+            juce::FileInputStream flux (f);
+            if (flux.openedOk())
+                m.readFrom (flux);
+            int ons = 0;
+            if (m.getNumTracks() > 0)
+                for (const auto* e : *m.getTrack (0))
+                    ons += e->message.isNoteOn() ? 1 : 0;
+            return ons;
+        };
+        const auto fb = b.plugin->ecrireClip (PluginProcessor::roleBasse), fa = b.plugin->ecrireClip (PluginProcessor::roleArpege);
+        verifier (lireClip (fb) == t.nbBasse && lireClip (fa) == t.nbArpege && fa.getFileName().startsWith ("Compost-Arpege")
+                      && ! b.plugin->ecrireClip (PluginProcessor::roleMelodie).exists(),
+                  "etape N : clips de la basse (sa ligne) et de l'arpege ; rien pour la melodie",
+                  juce::String (lireClip (fb)) + " / " + juce::String (t.nbBasse) + ", " + juce::String (lireClip (fa)) + " / " + juce::String (t.nbArpege));
+        fb.deleteFile();
+        fa.deleteFile();
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -3531,6 +3895,7 @@ int main()
     stylesH();
     stylesK2();
     portJ();
+    etapeN();
 
     {
         Banc b;

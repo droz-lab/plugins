@@ -1,0 +1,45 @@
+{
+  "recette": 1,
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 110,
+  "graine": 20261203,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "titre": "Etape N : basse marchante, arpege montant 1/16 (reglages par defaut du plugin)",
+  "roles": {
+    "basse": {
+      "jeu": "marchante"
+    },
+    "arpege": {
+      "ordre": "montant",
+      "vitesse": "1/16",
+      "octaves": 1,
+      "gate": 0.8,
+      "redemarrage": "accord",
+      "voix": "haut"
+    }
+  }
+}

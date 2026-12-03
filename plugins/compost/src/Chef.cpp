@@ -1,6 +1,7 @@
 #include "Chef.h"
 #include "Savoir.h"
 
+#include "compost/lignes.h"
 #include "compost/motifs.h"
 
 #include <algorithm>
@@ -104,6 +105,13 @@ const char* const motifsDuPlugin[] = {
     "motif-montuno", "motif-rumba-flamenca", "motif-cloche-12-8", "motif-ternaire", "motif-valse-jazz", "motif-polka"
 };
 const int nbMotifs = static_cast<int> (std::size (motifsDuPlugin));
+
+// Vitesses d'arpege (etape N) : les noms que la recette accepte (roles.arpege.vitesse), de la plus lente a la plus
+// rapide par valeur de base ; ordre fige (le rang est la valeur du reglage "arpege_vitesse"). Pas de 1/32 pointee : le
+// moteur la refuse (non ecrivable sur la grille de la partition).
+const char* const vitessesArpege[] = { "1/4", "1/4.", "1/4t", "1/8", "1/8.", "1/8t", "1/16", "1/16.", "1/16t", "1/32", "1/32t" };
+const int nbVitessesArpege = static_cast<int> (std::size (vitessesArpege));
+static_assert (std::size (vitessesArpege) > static_cast<size_t> (vitesseArpegeDefaut));
 
 std::vector<EntreeMotifs> ordreDesMotifs (const compost::Base& base)
 {
@@ -217,6 +225,23 @@ std::vector<compost::NoteRythmee> notesDuRole (const Table& t, std::uint32_t voi
         for (int c = 0; c < t.cases && c < casesMax; ++c)
             hauteurs.emplace_back (std::begin (t.hauteurs[c]), std::end (t.hauteurs[c]));
     return compost::rythmer (motifDe (t), hauteurs, noiresParCase (t, mesureNoires), tenir, voix);
+}
+
+std::vector<compost::NoteRythmee> notesDeLigne (const Table& t, int partie, double mesureNoires, int cycles)
+{
+    std::vector<compost::NoteRythmee> notes;
+    const NoteLigne* ligne = partie == partieBasse ? t.basse : (partie == partieArpege ? t.arpege : nullptr);
+    const int n = ligne == nullptr ? 0 : std::clamp (partie == partieBasse ? t.nbBasse : t.nbArpege, 0, notesLigneMax);
+    if (n == 0 || t.cases <= 0)
+        return notes;
+    // Comme la lecture : le cycle dure "cases" cases de la grille de l'hote ; une note qui en deborderait (mesure
+    // changee depuis le calcul) est coupee a la fin du cycle.
+    const double cycle = t.cases * noiresParCase (t, mesureNoires);
+    for (int k = 0; k < cycles; ++k)
+        for (int i = 0; i < n; ++i)
+            if (ligne[i].debut < cycle - 1.0e-9)
+                notes.push_back ({ k * cycle + ligne[i].debut, k * cycle + std::min (ligne[i].fin, cycle), 0, ligne[i].hauteur, ligne[i].force });
+    return notes;
 }
 
 namespace
@@ -432,6 +457,69 @@ void ecrireOrthographe (const compost::Base& base, const compost::Composition& c
     t.orthographiee = true;
 }
 
+namespace
+{
+// Copie une ligne du moteur dans un tableau de la table. Faux (avec le message) si elle n'y tient pas.
+bool copierLigne (const compost::LigneRole& l, NoteLigne (&dest)[notesLigneMax], int& n, const char* nom, std::string& erreur)
+{
+    if (! l)
+    {
+        erreur = std::string (nom) + " : " + l.erreur;
+        return false;
+    }
+    if (l.notes.size() > static_cast<size_t> (notesLigneMax))
+    {
+        erreur = std::string (nom) + " : " + std::to_string (l.notes.size()) + " notes par cycle, " + std::to_string (notesLigneMax)
+                 + " au plus (vitesse plus lente ou cycle plus court)";
+        return false;
+    }
+    auto notes = l.notes;
+    std::stable_sort (notes.begin(), notes.end(), [] (const auto& a, const auto& b) { return a.debut < b.debut; });
+    n = 0;
+    for (const auto& x : notes)
+        if (x.hauteur >= 0 && x.hauteur <= 127 && x.fin > x.debut)
+            dest[n++] = { x.debut, x.fin, x.hauteur, std::clamp (x.force, 1, 127) };
+    return true;
+}
+} // namespace
+
+bool ecrireLignes (const compost::Base& base, const compost::Composition& composition, const Reglages& r, Table& t, std::string& erreur)
+{
+    t.nbBasse = t.nbArpege = 0;
+    // Les lignes suivent la grille de l'hote : une case dure mesure x mesures par accord / accords par mesure, comme a
+    // la lecture. Le moteur compte la mesure en noires entieres ("temps") : une mesure qui n'en est pas une (7/8) est
+    // arrondie, et la lecture coupe ce qui deborderait de la case.
+    compost::Composition c = composition;
+    const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
+    c.recette.temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (r.mesuresParAccord, 1, 2))), 1, 32);
+    t.mesureLignes = mesure;
+    if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
+    {
+        compost::ReglagesBasse rb;
+        rb.jeu = static_cast<compost::JeuBasse> (r.basseJeu); // 1 a 5 : tenue a marchante (le 0 du moteur, "motif", n'est pas propose)
+        if (r.basseApproche > 0 && r.basseApproche < nbApproches)
+        {
+            rb.approche = static_cast<compost::Approche> (r.basseApproche - 1);
+            rb.approcheDonnee = true;
+        }
+        if (! copierLigne (compost::ligneDeBasse (base, c, rb), t.basse, t.nbBasse, "basse", erreur))
+            return false;
+    }
+    compost::ReglagesArpege ra;
+    ra.ordre = static_cast<compost::OrdreArpege> (std::clamp (r.arpegeOrdre, 0, nbOrdresArpege - 1));
+    const std::string v = vitessesArpege[std::clamp (r.arpegeVitesse, 0, nbVitessesArpege - 1)];
+    // Meme lecture que la recette (roles.arpege.vitesse) : 4 / denominateur, triolet x 2/3, pointee x 1,5.
+    const char derniere = v.back();
+    const int den = std::atoi (v.c_str() + 2);
+    ra.pas = 4.0 / den * (derniere == 't' ? 2.0 / 3.0 : (derniere == '.' ? 1.5 : 1.0));
+    ra.vitesse = v;
+    ra.octaves = std::clamp (r.arpegeOctaves, 1, 4);
+    ra.gate = std::clamp (r.arpegeGate, 10, 200) / 100.0;
+    ra.redemarrage = static_cast<compost::Redemarrage> (std::clamp (r.arpegeRedemarrage, 0, nbRedemarrages - 1));
+    ra.voix = 1; // sans la voix grave : dans le plugin, la basse est toujours un role (le sien ou celui du 0.1)
+    return copierLigne (compost::arpeger (base, c, ra, true), t.arpege, t.nbArpege, "arpege", erreur);
+}
+
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {
     const auto texte = recetteDe (base, r, erreur);
@@ -450,6 +538,8 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     if (! ecrireMotif (base, r.motif, t, erreur))
         return false;
     t.mesuresParAccord = r.mesuresParAccord;
+    if (! ecrireLignes (base, composition, r, t, erreur))
+        return false;
     t.tonique = r.tonique;
     t.gamme = r.gamme;
     t.accords = r.accords;

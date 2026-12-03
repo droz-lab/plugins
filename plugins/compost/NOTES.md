@@ -1252,3 +1252,46 @@ Ordre d'ecoute (recap du matin) :
    pivot-aigu, alberti, melange. A juger : quels ordres garder en tete du menu de l'etape N.
 3. Les `.mid` de `recettes/ecoute/reference/m-*.mid` dans Live : pistes Basse, Accords, Arpege separees.
 
+
+## Etape N : basse et arpeges dans le plugin (2026-12-03), version 0.1.3
+
+- Reglage `partie` (Basse, Accords, Arpege, Melodie ; 33e reglage, valeur k / 3), declare apres tous les autres ;
+  `role` garde (libelle "Role (ancien, alias)") : la minuterie recopie un changement de `role` dans `partie`, et
+  `partie` mise a Basse ou Accords dans `role` (`synchroniserPartie`). Etat 7 : un etat 6 prend `partie` = `role`.
+  Melodie : la piste se tait et le dit au pied de la fenetre (etape P).
+- Reglages des roles sur le chef (question 1, SUPPOSE a), ranges dans les emplacements : `basse_jeu` (Suivre le motif,
+  Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante), `basse_approche` (Selon le jeu, Aucune, Diatonique, Par la
+  quinte, Chromatique, Corpus jazz), `arpege_ordre` (les dix ordres), `arpege_vitesse` (1/4 a 1/32, pointees et
+  triolets, sans 1/32 pointee), `arpege_octaves` (1 a 4), `arpege_gate` (10 a 200 %), `arpege_redemarrage`.
+  "Suivre le motif" = la basse du 0.1 telle quelle (defaut : question 3, SUPPOSE a) : un Set 0.1.x sonne pareil.
+- Le chef calcule les lignes sur son fil (`compost_plugin::ecrireLignes` : `compost::ligneDeBasse` et
+  `compost::arpeger` sur la composition, la mesure comptee comme celle de l'hote), copiees dans la table (1 024 notes
+  par ligne au plus ; au-dela, composition refusee avec un message). Le fil audio lit les notes a leur date (curseur
+  tour du cycle et rang ; `placerLigne`, `prochaineNoteLigne`, `jouerNoteLigne`, `reprendreLigne`), sans calcul ni
+  allocation. Canaux : basse 1, accords 2, arpege 3. Une basse posee remplace la voix grave, aussi dans "Les quatre
+  voix" ; l'arpege n'est pas dans "Les quatre voix" (question 7, SUPPOSE a).
+- Interface : une rangee "Roles" dans le cadre secondaire (titre "Cycle, roles et sortie"), grisee sur un pupitre ;
+  menu Role a quatre valeurs ; clip "Glisser l'arpege" ; ecoute au clic sur un pupitre Arpege : les voix du haut sur
+  le canal 3. Capture regardee et comparee a `docs/habillage.png` (memes couleurs, polices, menus et panneaux).
+- Device Max for Live (`m4l/build.py`, regenere) : menu Role a quatre valeurs, divise par 3, envoye au parametre 33
+  (`partie`). Un Set qui garde l'ancien device (parametre 2, `role`) joue pareil.
+- Modele de Set "Compost quatre roles" (groupes replies, sans Max for Live), a monter avec Fx quand le M2 est allume :
+  quatre groupes replies, chacun une piste MIDI avec Compost et une piste de son en "MIDI From" sur la premiere.
+  Groupe "Accords" : Compost en Chef, Role Accords. Groupe "Basse" : Pupitre, Role Basse, un synthe de basse. Groupe
+  "Arpege" : Pupitre, Role Arpege, un synthe pince ou un piano electrique. Groupe "Melodie" : Pupitre, Role Melodie
+  (muet jusqu'a l'etape P). Le jeu de basse et l'arpege se reglent sur le chef (rangee Roles). Avec le device Max : une
+  piste par role, le device puis le synthe, menus Mode et Role du device.
+- Tests (`etapeN` dans `tests/routage_tests.cpp`) : voir FICHE.md, "Comment on verifie". pluginval niveau 5 : passe
+  (Linux, en local). ctest : 8 sur 8.
+- Rendu (synthese simple, sec, mono, 96 kb/s ; `outils/rendu/rendre_mp3.py`, MIDI de la ligne de commande, memes
+  notes que le plugin en 4/4 : test) : `recettes/ecoute/mp3/n-trois-roles.mp3`, recettes `recettes/ecoute/n-*.json`,
+  fichiers dans `recettes/ecoute/reference/`.
+
+Ordre d'ecoute (recap du matin) :
+
+1. `n-trois-roles.mp3` : la eolien, i VI III VII, 110 BPM, accords plaques (nappe), basse et arpege comme trois
+   pupitres du plugin ; dans l'ordre : basse marchante et arpege montant 1/16 (les reglages du plugin, sauf le jeu) ;
+   fondamentale-quinte et Alberti 1/8 ; octaves et pivot grave 1/16 sur deux octaves, redemarrage au plus proche.
+   A juger : l'equilibre des trois roles, la marchante sous un arpege, quel jeu et quel ordre mettre par defaut.
+2. Dans Live (M2) : le modele "Compost quatre roles" ou le device Max regenere, un Set 0.1.x rouvert (il doit sonner
+   pareil).

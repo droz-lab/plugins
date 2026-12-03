@@ -2,10 +2,13 @@
 # Heberge Compost (VST3) dans un vst~ et envoie son MIDI au synthe place apres lui sur la meme piste.
 # python3 build.py ecrit Compost.amxd et Compost.maxpat a cote.
 # Pose du .amxd : User Library/Presets/MIDI Effects/Max MIDI Effect/.
-# Face : Mode (Chef, Pupitre), Role (Basse, Accords), bouton Ouvrir (fenetre de Compost).
+# Face : Mode (Chef, Pupitre), Role (Basse, Accords, Arpege, Melodie), bouton Ouvrir (fenetre de Compost).
 # Les menus du device font foi : un changement fait dans la fenetre de Compost n'y remonte pas.
 # vst~ : parametre n (compte a partir de 1) regle par la liste "n valeur", valeur normalisee 0..1.
-# Ordre des parametres de Compost (PluginProcessor.cpp) : 1 mode, 2 role. Deux choix : index 0 ou 1 = valeur 0 ou 1.
+# Ordre des parametres de Compost (PluginProcessor.cpp) : 1 mode, 2 role (ancien, Basse ou Accords), ..., 33 partie
+# (etape N, quatre roles). Un choix a n valeurs : index k = valeur normalisee k / (n - 1) (Mode : 0 ou 1 ; Role :
+# 0, 1/3, 2/3, 1). Le menu Role regle "partie" ; un Set qui garde l'ancien device (Role sur le parametre 2) joue pareil,
+# Compost recopie "role" dans "partie".
 # La 4e sortie de vst~ (index 4 avec 2 sorties audio) porte le MIDI du plugin.
 import json, struct
 
@@ -53,7 +56,7 @@ ui("mode", "live.menu", [200, 60, 100, 15], 1, 3, ["", "", "float"], [4, 34, 90,
    parameter_enable=1, saved_attribute_attributes=saved("Mode", "Mode", ["Chef", "Pupitre"]),
    varname="Mode")
 ui("role", "live.menu", [320, 60, 100, 15], 1, 3, ["", "", "float"], [4, 70, 90, 15],
-   parameter_enable=1, saved_attribute_attributes=saved("Role", "Role", ["Basse", "Accords"], ),
+   parameter_enable=1, saved_attribute_attributes=saved("Role", "Role", ["Basse", "Accords", "Arpege", "Melodie"]),
    varname="Role")
 ui("lm", "comment", [200, 40, 60, 20], 1, 0, [], [4, 20, 60, 14], text="Mode", fontsize=9.0)
 ui("lr", "comment", [320, 40, 60, 20], 1, 0, [], [4, 56, 60, 14], text="Role", fontsize=9.0)
@@ -61,9 +64,11 @@ ui("ouvrir", "live.text", [440, 60, 80, 20], 1, 2, ["", ""], [4, 100, 90, 18],
    text="Ouvrir", texton="Ouvrir", mode=0, parameter_enable=0)
 
 obj("pm", "pak 1 0.", [200, 120, 60, 22], 2, 1, [""])
-obj("pr", "pak 2 0.", [320, 120, 60, 22], 2, 1, [""])
+obj("div", "/ 3.", [320, 90, 40, 22], 2, 1, ["float"])
+obj("pr", "pak 33 0.", [320, 120, 60, 22], 2, 1, [""])
 line("mode", 0, "pm", 1)
-line("role", 0, "pr", 1)
+line("role", 0, "div", 0)
+line("div", 0, "pr", 1)
 line("pm", 0, "vst", 0)
 line("pr", 0, "vst", 0)
 # Au chargement du device, les menus renvoient leur valeur (sinon un menu reste muet tant qu'on n'y touche pas,

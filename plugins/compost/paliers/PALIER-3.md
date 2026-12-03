@@ -8,7 +8,7 @@ pouvoir partir de cette fiche seule, avec `../DECISIONS.md`, `../NOTES.md`, `PAL
 Ce fichier fait foi pour le decoupage des etapes M, N, O et P (regle de `CHAINE-3.md`).
 
 Avancement : M faite le 2026-12-03 (version 0.1.2, moteur 0.14.0 ; detail et ordre d'ecoute dans `../NOTES.md`,
-"Etape M"). Suite : N.
+"Etape M"). N faite le 2026-12-03 (version 0.1.3 ; `../NOTES.md`, "Etape N"). Suite : O.
 
 ## 1. Intention
 
@@ -276,6 +276,15 @@ C'est fait quand :
 
 ### N : basse et arpeges dans le plugin (branche `fx/compost-basse-arpeges-plugin`)
 
+Fait le 2026-12-03 (0.1.3). Ecarts au plan, notes : la page "Roles" est une rangee du cadre secondaire (toujours
+visible, rien de cache au fond d'un ecran : DECISIONS.md, 2026-12-01) ; "Suivre le motif" garde la basse du 0.1 telle
+quelle (voix grave a son octave, pas de section `roles.basse` dans la recette du chef ; le jeu `motif` du moteur, qui
+transpose au registre, n'est pas propose) ; la sortie garde ses deux valeurs, "Les quatre voix" = basse (sa ligne si
+elle est posee) et accords, sans l'arpege (question 7) ; l'arpege joue toujours les voix du haut ; les lignes se
+calculent sur la grille de la mesure de l'hote ; borne de la table : 1 024 notes par ligne ; les reglages des roles
+sont des parametres de l'hote (comme les autres reglages du chef) ; la table role vers canal reste fixe (basse 1,
+accords 2, arpege 3, melodie 4) ; le modele "Compost quatre roles" est decrit dans `../NOTES.md`, a monter avec Fx.
+
 Contenu : reglage `partie` (quatre valeurs, Melodie muette jusqu'a P), conversion de `role`, reglages de la basse et
 de l'arpege, page "Roles", diffusion aux pupitres, lignes dans la table (4.5), table role vers canal, glisser-deposer
 par role, device Max a quatre roles, modele "Compost quatre roles" decrit.
@@ -370,11 +379,17 @@ A choix, option recommandee en premier. Chaque recommandation est suivie en SUPP
       rien ne change dans un Set existant) ;
    b) etendre `role` a quatre valeurs et corriger le device Max (un Set qui garde l'ancien device bascule en Melodie,
       une automation de `role` se decale).
+7. Sortie "Les quatre voix" d'un chef seul (hors Live, ou port MIDI) maintenant que l'arpege existe :
+   a) elle reste basse et accords (canaux 1 et 2) ; l'arpege se sort par une instance en role Arpege (recommande au
+      0.1.3 : un Set existant ne gagne pas d'arpege) ;
+   b) elle devient "Tous les roles" : basse 1, accords 2, arpege 3 (melodie 4 a l'etape P) ;
+   c) une troisieme valeur "Tous les roles", "Les quatre voix" gardee telle quelle.
 
 ## 10. Questions ouvertes et suppositions
 
 - SUPPOSE : role 1 basse, 2 arpege, 3 melodie dans la cle du hasard ; nouveaux usages a la suite.
-- SUPPOSE : table role vers canal basse 1, accords 2, arpege 3, melodie 4.
+- SUPPOSE : table role vers canal basse 1, accords 2, arpege 3, melodie 4 (en place depuis 0.1.3).
+- SUPPOSE (etape N) : l'arpege du plugin joue les voix du haut, jamais la voix grave ; "Les quatre voix" sans arpege (question 7).
 - SUPPOSE : registre de la basse mi1 a sol3 (MIDI 28 a 55) par defaut, plus bas que la borne de Dias et Guedes (sol4) ; arpege au-dessus de do3 ; melodie do4 a sol5 par defaut.
 - SUPPOSE : poids des approches de la basse en jazz pris tels quels de FiloBass ; pour les autres styles, sans
   chromatique, a regler a l'oreille (aucun corpus ouvert lu).

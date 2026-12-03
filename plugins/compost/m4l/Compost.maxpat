@@ -173,9 +173,11 @@
        "parameter_type": 2,
        "parameter_enum": [
         "Basse",
-        "Accords"
+        "Accords",
+        "Arpege",
+        "Melodie"
        ],
-       "parameter_mmax": 1
+       "parameter_mmax": 3
       }
      },
      "varname": "Role"
@@ -278,9 +280,27 @@
    },
    {
     "box": {
+     "id": "div",
+     "maxclass": "newobj",
+     "text": "/ 3.",
+     "patching_rect": [
+      320,
+      90,
+      40,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      "float"
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "pr",
      "maxclass": "newobj",
-     "text": "pak 2 0.",
+     "text": "pak 33 0.",
      "patching_rect": [
       320,
       120,
@@ -393,6 +413,18 @@
     "patchline": {
      "source": [
       "role",
+      0
+     ],
+     "destination": [
+      "div",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "div",
       0
      ],
      "destination": [
