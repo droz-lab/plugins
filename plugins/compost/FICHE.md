@@ -148,6 +148,13 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   au plus, couplet 1 et 2 partagent leur progression), la boucle garde Partie 1 a Partie 8. Ligne de commande
   (`compost navigateur`, `compost formes`) et serveur MCP (`navigateur_progressions`, `formes_du_morceau`) ; le
   plugin les prendra avec la refonte de l'interface (etape V puis chaine 5).
+- Role Batterie (etape V, 0.1.10, `paliers/PALIER-4.md` 7.2) : une piste dont le reglage `batterie` est allume joue la
+  batterie que le chef calcule a chaque composition (`compost::jouerBatterie`, le patron choisi repete sur le cycle,
+  remplissages comptes dans le cycle) : canal 10, numeros General MIDI, force du patron telle quelle (accent, normale,
+  fantome). Elle joue seule, meme en sortie "Les quatre voix". 4/4 seulement : sinon elle se tait et son pupitre le dit.
+  Le petit son interne (Ecoute) ne la joue pas. Basse et kick : en Suit ou Evite, la basse posee (un jeu de basse
+  choisi) prend le rythme du kick (`compost::basseSurKick`) ; Libre (defaut) : la basse d'avant, un Set 0.1.x sonne
+  pareil.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -157,6 +164,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 |---|---|---|---|---|
 | mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
 | partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max) |
+| batterie | Joue la batterie | Eteint, Allume | Eteint | Allume : la piste joue la batterie (canal 10), quel que soit `partie`. Le curseur Role (5 crans) l'allume sur Batterie et l'eteint sur un autre role ; un changement de `partie` ou `role` (device Max, automation) l'eteint (dernier geste gagnant). Hors de `partie` pour que le device Max, qui regle `partie` en k / 3, et les Sets existants ne bougent pas. Depuis 0.1.10, declare en dernier |
 | role | Role (ancien, alias) | Basse, Accords | Accords | Le role du 0.1, garde pour l'ancien device Max et les automations des Sets 0.1.x : le tourner met `partie` a la meme valeur ; `partie` mise a Basse ou Accords le met pareil |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
@@ -200,20 +208,29 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | melodie_ambitus | Ambitus | 11 a 19 demi-tons | 12 | Ecart entre la note la plus grave et la plus aigue, au milieu du registre do4 a sol5 (regle `melodie-intervalles`) ; 19 = tout le registre. Range dans les emplacements (0.1.5) |
 | melodie_phrase | Phrase | 1 a 16 mesures | 4 | Longueur d'une phrase : cadence a la fin de chacune (regles `melodie-phrase`, `melodie-cadence`), la deuxieme d'une paire reprend le debut de la premiere (`melodie-repetition`). Range dans les emplacements (0.1.5) |
 | melodie_ornements | Ornements | 0 a 100 % | 20 % | Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (regle `melodie-ornement`) ; 0 : que des sons de l'accord sur les temps forts. Range dans les emplacements (0.1.5) |
+| batterie_patron | Batterie : patron | les 20 patrons de `savoir/batterie/patrons.json` (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (SUPPOSE). Depuis 0.1.10 |
+| batterie_basse_kick | Basse et kick | Libre, Suit, Evite | Libre | Suit : une note de basse sur chaque kick, plus une au changement d'accord sans kick ; Evite : une note entre deux kicks, coupee au kick suivant (regles `batterie-basse-suit`, `batterie-basse-evite`). Sans effet avec "Suivre le motif". Depuis 0.1.10 |
+| batterie_remplissage | Remplissage | Aucun, Toutes les 4 mesures, Toutes les 8 mesures, Fin du cycle | Aucun | Une mesure (ou demi-mesure) de remplissage en fin de phrase, crash et kick au temps qui suit (regle `batterie-remplissage`) ; jazz et shuffle n'en ont pas. Depuis 0.1.10 |
 | temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe ; dans la bande du haut depuis 0.1.6 |
 | chiffrage | Chiffrage | Classique, Moderne | Classique | Affichage seulement. Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporte a la gamme majeure de la tonique (bVII, IM7, Vsus4). Propre a l'instance |
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Propre a l'instance |
 | port_virtuel | Port MIDI (menu "Coupe" ou un port du systeme) | Coupe, Allume | Coupe | Envoie aussi la sortie de l'instance (basse canal 1, accords canal 2) sur un port MIDI du systeme, choisi par son nom (garde dans l'etat, `port_nom`) ; sous Windows, un bouclage de Windows MIDI Services cree avant. Dans Live, chaque piste de son ecoute ce port sur son canal. Envoi sur un fil a part (jamais le fil audio), retard non compense, pas d'export hors temps reel. Propre a l'instance, pas range dans les emplacements. Essai, en attente de l'essai dans Live (0.0.13) |
 
 Hors facade : quatre zones a tirer vers une piste du DAW, "Glisser la basse", "Glisser les accords", "Glisser
-l'arpege" et "Glisser la melodie", qui deposent le cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction
+l'arpege", "Glisser la melodie" et "Glisser la batterie" (0.1.10, canal 10), qui deposent le cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction
 `compost::rythmer`, ou la ligne de la table pour une basse posee, l'arpege et la melodie ; nomme d'apres le role, la tonique, le
 mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef comme sur un pupitre.
 
 ## Interface
 
 Etat 0.1.6 (etape R, retouches de `paliers/PALIER-4.md` qui ne dependent pas de la maquette ; la refonte complete suit
-la maquette, chaine 4 etape V et chaine 5).
+la maquette, chaine 5), plus le role Batterie (0.1.10, etape V) :
+
+- Curseur Role a cinq crans : Basse, Accords, Arpege, Melodie, Batterie. Un pupitre Batterie montre une portee de
+  percussion a cinq lignes (cymbales, charley, toms, caisse claire, kick ; croix pour les cymbales et le charley, rond
+  pour le charley ouvert, tete pleine pour les peaux, fantome plus petit et gris), la case jouee en orange, et ses
+  reglages (patron, basse et kick, remplissage), le port et "Glisser la batterie". Le chef a une rangee Batterie sous la
+  melodie et un cinquieme bouton de clip.
 
 - Taille (retour 1) : la page est dessinee a 1100 x 780 et mise a l'echelle de la fenetre, rapport fixe. Boutons
   100 %, 125 %, 150 %, 200 % au-dessus du cycle, coin en bas a droite entre 80 % et 200 %. Taille gardee dans l'etat ;
@@ -427,6 +444,11 @@ Set, repli par memoire partagee entre processus.
   charleys continuent, caisse claire en paliers de force ; techno roulante : accents du charley et kicks fantomes lus
   dans un texte sans grille ; tempos des recettes d'ecoute sans source pour reggae, dembow, bossa, shuffle et jazz ;
   les accords ne lisent pas encore les accents de la batterie (grille commune : la basse seulement).
+
+- Palier 4, etape V (0.1.10, role Batterie ; `paliers/PALIER-4.md` 7.2). SUPPOSE : un seul menu de patrons groupe par
+  style au lieu d'un style et d'un curseur de densite (meme choix, une liste) ; reglages de la batterie hors des
+  emplacements ; "Fin du cycle" pour le remplissage "section" (le cycle du plugin est une seule section) ; une piste
+  Batterie joue seule meme en sortie "Les quatre voix" ; noms courts des patrons choisis par Claude.
 
 - Palier 4, etape U (0.1.9, moteur seul ; `paliers/PALIER-4.md` 4.4 et 6). SUPPOSE : trois etiquettes de style par
   ligne au plus ; aucune etiquette allumee = tous les styles a parts egales ; ordre des formes 6 a 10 et suite des

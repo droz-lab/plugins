@@ -21,6 +21,24 @@ int valeur (const PluginProcessor& p, const char* id)
 
 constexpr int suggestionsMax = 8; // en tete du selecteur
 
+// Portee de percussion (etape V, PALIER-4.md 4.2 et 7.2) : cinq lignes, de haut en bas cymbales (crash, ride),
+// charley (ferme, ouvert, au pied), toms, caisse claire (et cercle, clap), kick. Une tete par frappe a sa date dans sa
+// case : en croix pour les cymbales et le charley (un rond pour le charley ouvert), pleine pour les peaux ; une note
+// fantome plus petite et grise. Rang de ligne -1 : instrument inconnu (pas dessine).
+int ligneDePercussion (int note) noexcept
+{
+    switch (note)
+    {
+        case 49: case 57: case 51: case 59: return 0;
+        case 42: case 44: case 46: return 1;
+        case 41: case 43: case 45: case 47: case 48: case 50: return 2;
+        case 37: case 38: case 39: case 40: return 3;
+        case 35: case 36: return 4;
+        default: return -1;
+    }
+}
+const char* const nomsLignesPercussion[] = { "Cymbales", "Charley", "Toms", "Caisse claire", "Kick" };
+
 // Une probabilite en pourcentage entier ; une part non nulle qui s'arrondirait a 0 s'ecrit "< 1 %".
 juce::String pourcent (double p)
 {
@@ -185,13 +203,81 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
         clic (i);
 }
 
+void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& table, const Geometrie& geo, int caseJouee)
+{
+    batterieDessinee = 0;
+    const auto haut = geo.zone.getY() + 52.0f, bas = geo.zone.getBottom() - 22.0f;
+    if (table.alerteBatterie[0] != 0 || table.nbBatterie <= 0)
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (13.0f));
+        const auto texte = table.alerteBatterie[0] != 0 ? utf8 (table.alerteBatterie) : utf8 ("La batterie n'a aucune frappe dans ce cycle.");
+        g.drawFittedText (texte, juce::Rectangle<float> (geo.xCases, haut, geo.zone.getRight() - geo.xCases, bas - haut).toNearestInt(),
+                          juce::Justification::centred, 3);
+        return;
+    }
+    const float ecart = juce::jlimit (10.0f, 28.0f, (bas - haut) / 6.0f);
+    const float y0 = (haut + bas) * 0.5f - 2.0f * ecart; // ligne du haut
+    const auto matiere = c::dim.withMultipliedAlpha (0.6f);
+    g.setColour (matiere);
+    for (int l = 0; l < 5; ++l)
+        g.fillRect (juce::Rectangle<float> (geo.xCases - 6.0f, y0 + static_cast<float> (l) * ecart - 0.5f, geo.zone.getRight() - geo.xCases + 6.0f, 1.0f));
+    // Noms des lignes a la place de la cle (texte de 12 points au moins, PALIER-4.md 4.11).
+    g.setColour (c::dim);
+    g.setFont (droz::ui::body (12.0f));
+    for (int l = 0; l < 5; ++l)
+        g.drawText (utf8 (nomsLignesPercussion[l]),
+                    juce::Rectangle<float> (geo.zone.getX(), y0 + static_cast<float> (l) * ecart - 8.0f, geo.xCases - geo.zone.getX() - 10.0f, 16.0f),
+                    juce::Justification::centredRight, true);
+    // Barres de mesure : a chaque fin de mesure du cycle.
+    const int parMesure = juce::jmax (1, table.accordsParMesure);
+    g.setColour (matiere);
+    for (int k = 0; k < table.cases; ++k)
+        if ((k + 1) % parMesure == 0 || k + 1 == table.cases)
+        {
+            const float x = geo.xCases + geo.largeurCase * static_cast<float> (k + 1) - (k + 1 == table.cases ? 1.0f : 0.0f);
+            g.fillRect (juce::Rectangle<float> (x - 0.5f, y0, 1.0f, 4.0f * ecart));
+        }
+    int n = 0;
+    const auto* notes = compost_plugin::ligneDe (table, compost_plugin::partieBatterie, n);
+    const float r = juce::jlimit (3.0f, 7.0f, ecart * 0.32f);
+    for (int i = 0; i < n; ++i)
+    {
+        const auto& note = notes[i];
+        const int l = ligneDePercussion (note.hauteur);
+        if (l < 0)
+            continue;
+        const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (note.debut));
+        const auto b = boite (k, geo);
+        const float marge = juce::jmin (b.getWidth() * 0.06f, 8.0f);
+        const float x = b.getX() + marge + (note.debut - static_cast<float> (k)) * (b.getWidth() - 2.0f * marge);
+        const float y = y0 + static_cast<float> (l) * ecart;
+        const bool fantome = note.force < compost::forceAttaque - 20;
+        const float rr = fantome ? r * 0.65f : r;
+        g.setColour (k == caseJouee ? c::accent : (fantome ? c::dim : c::text));
+        if (l <= 1)
+        {
+            if (note.hauteur == 46) // charley ouvert : un rond
+                g.drawEllipse (x - rr, y - rr, 2.0f * rr, 2.0f * rr, 1.5f);
+            else
+            {
+                g.drawLine (x - rr, y - rr, x + rr, y + rr, 1.6f);
+                g.drawLine (x - rr, y + rr, x + rr, y - rr, 1.6f);
+            }
+        }
+        else
+            g.fillEllipse (x - rr, y - rr * 0.8f, 2.0f * rr, 1.6f * rr);
+        ++batterieDessinee;
+    }
+}
+
 void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
     namespace pt = compost_plugin::portee;
     const auto table = processor.tableVue();
     const int caseJouee = processor.vuCase.load();
-    const int role = valeur (processor, "partie");
-    const bool tous = valeur (processor, "sortie") == 1;
+    const int role = processor.roleDeLaPiste();
+    const bool tous = valeur (processor, "sortie") == 1 && role != PluginProcessor::roleBatterie;
     const bool estChef = chef();
 
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
@@ -269,6 +355,13 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.setColour (c::line);
         g.setFont (droz::ui::body (12.0f));
         g.drawText (juce::String (indice + 1), b.removeFromBottom (16.0f), juce::Justification::centred, false);
+    }
+
+    // Etape V : un pupitre Batterie montre sa portee de percussion a la place du grand systeme.
+    if (! estChef && role == PluginProcessor::roleBatterie)
+    {
+        dessinerBatterie (g, table, geo, caseJouee);
+        return;
     }
 
     if (! modele.valide)
@@ -1313,6 +1406,7 @@ const char* nomDuRole (int partie)
         case compost_plugin::partieBasse: return "la basse";
         case compost_plugin::partieArpege: return "l'arpège";
         case compost_plugin::partieMelodie: return "la mélodie";
+        case compost_plugin::partieBatterie: return "la batterie";
         default: return "les accords";
     }
 }
@@ -1372,9 +1466,24 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     crans (mode, "mode", "Mode",
            "Chef : compose la progression et l'impose, montre tout. Pupitre : joue la partie de son rôle, ne montre que sa voix "
            "et les réglages de son rôle (ce qu'on y change va au chef). Défaut : Chef.");
-    crans (role, "partie", "Rôle",
-           "La partie que joue cette piste. Basse : la voix grave (ou la ligne du jeu de basse). Accords : les trois voix du "
-           "haut. Arpège : les notes des accords une à une. Mélodie : une ligne chantée composée sur les accords. Défaut : Accords.");
+    {
+        // Role (etape V) : cinq options, Batterie comprise. Pas attache a "partie" (quatre valeurs, reglees par le device
+        // Max) : un geste passe par PluginProcessor::choisirRole, la minuterie recale le curseur sur le role de la piste.
+        role.options = PluginProcessor::nomsDesRolesPiste();
+        role.curseur.setRange (0.0, compost_plugin::nbRoles - 1, 1.0);
+        role.curseur.setValue (p.roleDeLaPiste(), juce::dontSendNotification);
+        role.curseur.setDoubleClickReturnValue (true, compost_plugin::partieAccords);
+        role.curseur.onValueChange = [this]
+        {
+            processor.choisirRole (juce::roundToInt (role.curseur.getValue()));
+            role.repaint();
+        };
+        role.setTooltip (utf8 ("La partie que joue cette piste. Basse : la voix grave (ou la ligne du jeu de basse). Accords : les "
+                               "trois voix du haut. Arpège : les notes des accords une à une. Mélodie : une ligne chantée composée "
+                               "sur les accords. Batterie : le patron choisi, sur le canal 10 (General MIDI). Défaut : Accords."));
+        ici.addAndMakeVisible (role);
+        libelles.push_back ({ utf8 ("Rôle"), &role, {} });
+    }
     menu (tonique, "tonique", "Tonique", "Transpose la progression. Défaut : La.");
     {
         // Gamme : modes diatoniques du plus sombre au plus lumineux, puis les autres par familles, chacune dans le meme
@@ -1552,6 +1661,41 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     curseur (melodieOrnements, "melodie_ornements", "Ornements",
              "Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (une note étrangère qui se "
              "résout). 0 % : que des notes de l'accord sur les temps forts. Double-clic : 20 %.", 44);
+    // Batterie (etape V, PALIER-4.md 7.2) : reglages du chef, joues par un pupitre Batterie.
+    {
+        // Patron : par style, du plus simple au plus dense dans chacun (comme le menu Motif).
+        const auto& base = compost_plugin::baseEmbarquee();
+        for (const auto& entree : compost_plugin::ordreDesPatrons (base))
+        {
+            if (entree.rang < 0)
+                batteriePatron.addSectionHeading (utf8 (entree.intitule.c_str()));
+            else if (auto* choix = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("batterie_patron")))
+                batteriePatron.addItem (choix->choices[entree.rang], entree.rang + 1);
+        }
+        batteriePatron.setTooltip (utf8 ("Le rythme de la batterie : un patron relevé dans une source par style (Native Instruments, "
+                                         "MusicRadar, Wikipedia...), du plus simple au plus dense dans chaque style. Il se répète sur "
+                                         "tout le cycle, en 4/4. L'info-bulle du menu ouvert donne le nom complet. Défaut : Rock."));
+        ici.addAndMakeVisible (batteriePatron);
+        attachePatron = std::make_unique<juce::ParameterAttachment> (
+            *p.apvts.getParameter ("batterie_patron"),
+            [this] (float v) { batteriePatron.setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification); });
+        batteriePatron.onChange = [this]
+        {
+            if (const int id = batteriePatron.getSelectedId(); id > 0 && attachePatron != nullptr)
+                attachePatron->setValueAsCompleteGesture (static_cast<float> (id - 1));
+        };
+        attachePatron->sendInitialUpdate();
+        libelles.push_back ({ utf8 ("Batterie : patron"), &batteriePatron, {} });
+    }
+    crans (batterieBasseKick, "batterie_basse_kick", "Basse et kick",
+           "Comment la basse (un jeu de basse choisi) se cale sur le kick. Libre : elle garde son jeu. Suit : une note sur chaque "
+           "kick (rock, funk, trap, drum and bass). Évite : une note entre deux kicks, coupée au kick suivant (house, techno). "
+           "Défaut : Libre.",
+           { utf8 ("Libre"), utf8 ("Suit"), utf8 ("Évite") });
+    crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
+           "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
+           "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
+           { utf8 ("Aucun"), utf8 ("4"), utf8 ("8"), utf8 ("Cycle") });
 
     crans (chiffrage, "chiffrage", "Chiffrage",
            "Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporté à la gamme majeure de la "
@@ -1609,6 +1753,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de l'arpège en clip, avec les réglages de la rangée Rôles.");
     preparerClip (clipMelodie, PluginProcessor::roleMelodie, "Glisser la mélodie",
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de la mélodie en clip, avec les réglages de la rangée Mélodie.");
+    preparerClip (clipBatterie, PluginProcessor::roleBatterie, "Glisser la batterie",
+                  "À tirer vers une piste MIDI du DAW (un Drum Rack) : dépose le cycle de la batterie en clip, notes General MIDI "
+                  "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
 
     // Le selecteur prend la place du cadre secondaire quand une case est choisie, sous le cycle qui reste visible ;
     // cache au depart.
@@ -1827,7 +1974,8 @@ void PluginEditor::adapter()
 {
     // Chef ou pupitre, et le role : ce que montre la page (placer decide de chaque controle). Rien n'est grise (retour 2).
     dernierMode = valeur (processor, "mode");
-    dernierePartie = valeur (processor, "partie");
+    dernierePartie = processor.roleDeLaPiste();
+    role.curseur.setValue (dernierePartie, juce::dontSendNotification);
     if (dernierMode != 0 && selecteur.isVisible())
         selecteur.fermer();
     placer();
@@ -1842,7 +1990,7 @@ void PluginEditor::timerCallback()
     for (int k = 0; k < 4; ++k)
         tailles[k].setToggleState (std::abs (echelle() - paliers[k]) < 0.01f, juce::dontSendNotification);
 
-    if (valeur (processor, "mode") != dernierMode || valeur (processor, "partie") != dernierePartie)
+    if (valeur (processor, "mode") != dernierMode || processor.roleDeLaPiste() != dernierePartie)
         adapter();
     releverStyles();
     releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
@@ -1887,7 +2035,7 @@ void PluginEditor::peindre (juce::Graphics& g)
     droz::ui::drawFooter (g, area, dernierEtat);
 
     const bool chef = valeur (processor, "mode") == 0;
-    const int partie = valeur (processor, "partie");
+    const int partie = processor.roleDeLaPiste();
     if (! selecteur.isVisible())
     {
         juce::String titre = utf8 ("Cycle, rôles et sortie");
@@ -1897,6 +2045,7 @@ void PluginEditor::peindre (juce::Graphics& g)
                 case compost_plugin::partieBasse: titre = utf8 ("Basse : comment elle joue"); break;
                 case compost_plugin::partieArpege: titre = utf8 ("Arpège : comment il joue"); break;
                 case compost_plugin::partieMelodie: titre = utf8 ("Mélodie : comment elle chante"); break;
+                case compost_plugin::partieBatterie: titre = utf8 ("Batterie : comment elle joue"); break;
                 default: titre = utf8 ("Accords : comment ils sont joués"); break;
             }
         droz::ui::drawPanel (g, cadre, titre);
@@ -1967,7 +2116,7 @@ void PluginEditor::resized()
 void PluginEditor::placer()
 {
     const bool chef = valeur (processor, "mode") == 0;
-    const int partie = juce::jlimit (0, compost_plugin::nbParties - 1, valeur (processor, "partie"));
+    const int partie = processor.roleDeLaPiste();
     const bool choix = chef && selecteur.isVisible();
 
     auto area = juce::Rectangle<int> (0, 0, largeurBase, hauteurBase);
@@ -2004,7 +2153,8 @@ void PluginEditor::placer()
     juce::Component* cadreTout[] = { &motif, &texture, &sortie, &communes, &port, &basseJeu, &basseApproche, &arpegeOrdre,
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &clipBasse, &clipAccords, &clipArpege,
-                                     &clipMelodie, &accords, &sons, &duree };
+                                     &clipMelodie, &accords, &sons, &duree, &batteriePatron, &batterieBasseKick,
+                                     &batterieRemplissage, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
 
@@ -2136,6 +2286,11 @@ void PluginEditor::placer()
                 colonne (ligne, 130, &melodiePhrase);
                 colonne (ligne, 180, &melodieOrnements);
                 break;
+            case compost_plugin::partieBatterie:
+                colonne (ligne, 300, &batteriePatron);
+                colonne (ligne, 200, &batterieBasseKick);
+                colonne (ligne, 240, &batterieRemplissage);
+                break;
             default:
                 colonne (ligne, 300, &motif);
                 colonne (ligne, 160, &texture);
@@ -2143,13 +2298,17 @@ void PluginEditor::placer()
         }
         interieur.removeFromTop (m::gap);
         auto rangee = interieur.removeFromTop (hC);
-        colonne (rangee, 220, &sortie);
-        colonne (rangee, 160, &communes);
+        if (partie != compost_plugin::partieBatterie) // la batterie joue seule, sans notes communes
+        {
+            colonne (rangee, 220, &sortie);
+            colonne (rangee, 160, &communes);
+        }
         colonne (rangee, 300, &port);
         interieur.removeFromTop (m::gap);
         auto* clip = partie == compost_plugin::partieBasse ? &clipBasse
                      : partie == compost_plugin::partieArpege ? &clipArpege
-                     : partie == compost_plugin::partieMelodie ? &clipMelodie : &clipAccords;
+                     : partie == compost_plugin::partieMelodie ? &clipMelodie
+                     : partie == compost_plugin::partieBatterie ? &clipBatterie : &clipAccords;
         clip->setBounds (interieur.removeFromTop (m::row).withWidth (200));
         clip->setVisible (true);
         area.removeFromBottom (m::gap);
@@ -2159,7 +2318,7 @@ void PluginEditor::placer()
 
     // Chef : cadre secondaire en bas. Accords, sons, duree, motif, conduite des voix, sortie ; les roles (basse,
     // arpege) ; la melodie, puis notes communes et port ; les clips.
-    cadre = area.removeFromBottom (2 * m::gap + 18 + 3 * hC + 3 * m::gap + m::row);
+    cadre = area.removeFromBottom (2 * m::gap + 18 + 4 * hC + 4 * m::gap + m::row);
     auto interieur = cadre.reduced (m::gap);
     interieur.removeFromTop (18);
     {
@@ -2198,9 +2357,18 @@ void PluginEditor::placer()
     }
     interieur.removeFromTop (m::gap);
     {
+        // Etape V : la batterie (patron, basse et kick, remplissage).
+        auto rangee = interieur.removeFromTop (hC);
+        colonne (rangee, 240, &batteriePatron);
+        colonne (rangee, 150, &batterieBasseKick);
+        colonne (rangee, 200, &batterieRemplissage);
+        filetBatterie = {};
+    }
+    interieur.removeFromTop (m::gap);
+    {
         auto clips = interieur.removeFromTop (m::row);
-        const int largeurClip = juce::jlimit (120, 180, (clips.getWidth() - 3 * m::gap) / 4);
-        for (auto* clip : { &clipBasse, &clipAccords, &clipArpege, &clipMelodie })
+        const int largeurClip = juce::jlimit (120, 180, (clips.getWidth() - 4 * m::gap) / 5);
+        for (auto* clip : { &clipBasse, &clipAccords, &clipArpege, &clipMelodie, &clipBatterie })
         {
             clip->setBounds (clips.removeFromLeft (largeurClip));
             clip->setVisible (true);

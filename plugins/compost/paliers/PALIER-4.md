@@ -429,6 +429,10 @@ quatre voix" -> "par role" avec la meme table). Etape S (moteur) puis V.
   pas de parametre `forme` ni d'emplacements renommes dans le plugin (etape V) ; la boucle ne change rien au son.]
 - V (fx/compost-interface-1) : si Fx a annote la maquette, premiere tranche de la refonte (portees par role, + / x,
   panneau lateral, role Batterie) ; sinon role Batterie dans l'interface actuelle. Puis CHAINE-5.md.
+  [Fait le 03/12 en 0.1.10 (PR de fx/compost-interface-1) : Fx a valide la direction de la maquette sans annotation
+  detaillee (DECISIONS.md, "Maquette du palier 4") ; la premiere tranche retenue est le role Batterie avec sa portee de
+  percussion (le premier element de la maquette qui n'existait pas), dans la mise en page actuelle. Portees empilees, + /
+  x et panneau lateral : chaine 5, premiere etape (CHAINE-5.md). Detail dans NOTES.md, "Etape V".]
 
 ## 10. Hors perimetre de cette chaine
 

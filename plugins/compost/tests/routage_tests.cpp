@@ -4506,6 +4506,277 @@ void etapeR()
     }
 }
 
+//==============================================================================
+// Etape V (paliers/PALIER-4.md 7.2) : le role Batterie dans le plugin.
+void etapeV()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+
+    // Les patrons proposes : tous dans la base, aucun remplissage, chacun une fois dans le menu.
+    {
+        bool connus = true;
+        for (int k = 0; k < nbPatrons; ++k)
+            connus = connus && base.patron (patronsDuPlugin[k]) != nullptr && ! base.patron (patronsDuPlugin[k])->remplissage;
+        int dansMenu = 0;
+        for (const auto& e : ordreDesPatrons (base))
+            dansMenu += e.rang >= 0 ? 1 : 0;
+        verifier (connus && dansMenu == nbPatrons && std::string (patronsDuPlugin[patronDefaut]) == "batterie-rock-simple",
+                  "etape V : 20 patrons de la base, tous au menu par style, Rock simple par defaut", juce::String (dansMenu));
+    }
+
+    // La table : la batterie est la ; en Libre, la basse ne change pas ; Suit la cale sur le kick ; hors 4/4 elle se tait.
+    {
+        Reglages r;
+        r.basseJeu = 2; // pulsee
+        auto a = std::make_unique<Table>(), b = std::make_unique<Table>(), s = std::make_unique<Table>();
+        std::string e;
+        const bool okA = composerTable (base, r, *a, e);
+        r.batteriePatron = 0; // house simple
+        r.batterieRemplissage = 1;
+        const bool okB = composerTable (base, r, *b, e);
+        const bool memeBasse = a->nbBasse == b->nbBasse && a->nbBasse > 0
+                               && std::memcmp (a->basse, b->basse, sizeof (NoteLigne) * static_cast<size_t> (a->nbBasse)) == 0;
+        verifier (okA && okB && a->nbBatterie > 0 && b->nbBatterie > a->nbBatterie && memeBasse && a->alerteBatterie[0] == 0,
+                  "etape V : batterie dans la table ; en Libre, la basse est celle d'avant la batterie",
+                  juce::String (a->nbBatterie) + " / " + juce::String (b->nbBatterie) + " frappes");
+        r.batteriePatron = patronDefaut; // rock : kick sur 1 et 3
+        r.batterieRemplissage = 0;
+        r.batterieBasseKick = basseKickSuit;
+        const bool okS = composerTable (base, r, *s, e);
+        bool surKick = okS && s->nbBasse > 0;
+        for (int i = 0; surKick && i < s->nbBasse; ++i)
+        {
+            const float d = s->basse[i].debut;
+            bool kick = std::abs (d - std::round (d)) < 1.0e-4f; // changement d'accord
+            for (int j = 0; ! kick && j < s->nbBatterie; ++j)
+                kick = s->batterie[j].hauteur == 36 && std::abs (s->batterie[j].debut - d) < 1.0e-4f;
+            surKick = kick;
+        }
+        verifier (surKick && s->nbBasse != a->nbBasse, "etape V : Suit, la basse attaque sur les kicks (ou au changement d'accord)",
+                  juce::String (s->nbBasse) + " notes de basse");
+        r.batterieBasseKick = basseKickLibre;
+        r.mesureNoires = 3.0;
+        auto t3 = std::make_unique<Table>();
+        const bool ok3 = composerTable (base, r, *t3, e);
+        verifier (ok3 && t3->nbBatterie == 0 && t3->alerteBatterie[0] != 0 && t3->alerte[0] == 0 && t3->nbBasse > 0,
+                  "etape V : en 3/4, la batterie se tait et le dit (a son pupitre seulement), le reste joue", t3->alerteBatterie);
+        r.mesureNoires = 4.0;
+        r.mesuresParAccord = 2;
+        auto t2 = std::make_unique<Table>();
+        const bool ok2 = composerTable (base, r, *t2, e);
+        float derniere = 0.0f;
+        for (int i = 0; i < t2->nbBatterie; ++i)
+            derniere = std::max (derniere, t2->batterie[i].debut);
+        // La seconde mesure de la derniere case joue : une frappe dans sa seconde moitie.
+        verifier (ok2 && t2->nbBatterie == 2 * a->nbBatterie && derniere > static_cast<float> (t2->cases) - 0.5f && derniere < static_cast<float> (t2->cases),
+                  "etape V : deux mesures par accord, deux mesures de batterie par case",
+                  juce::String (t2->nbBatterie) + " frappes, fin " + juce::String (derniere) + " / " + juce::String (t2->cases) + " cases");
+    }
+
+    // Le reglage "batterie" et "partie" : dernier geste gagnant ; un etat sans eux (avant 0.1.10) : Accords, pas de batterie.
+    {
+        Banc b;
+        b.regler ("mode", 1.0f);
+        b.regler ("partie", static_cast<float> (partieArpege));
+        b.plugin->choisirRole (partieBatterie);
+        b.plugin->synchroniserPartie();
+        const bool allume = b.plugin->roleDeLaPiste() == partieBatterie && juce::roundToInt (b.plugin->apvts.getRawParameterValue ("partie")->load()) == partieArpege;
+        b.regler ("partie", static_cast<float> (partieMelodie)); // le device Max regle "partie"
+        const bool eteint = b.plugin->roleDeLaPiste() == partieMelodie;
+        b.plugin->choisirRole (partieBatterie);
+        b.plugin->choisirRole (partieBasse);
+        b.plugin->synchroniserPartie();
+        const bool basse = b.plugin->roleDeLaPiste() == partieBasse && juce::roundToInt (b.plugin->apvts.getRawParameterValue ("role")->load()) == 0;
+        PluginProcessor neuf;
+        verifier (allume && eteint && basse && neuf.roleDeLaPiste() == partieAccords && PluginProcessor::nomsDesRolesPiste().size() == nbRoles
+                      && neuf.getParameters().getLast()->getName (64) == "Joue la batterie",
+                  "etape V : role Batterie (reglage batterie, declare en dernier) ; un geste sur partie l'eteint",
+                  juce::String (allume ? 1 : 0) + juce::String (eteint ? 1 : 0) + juce::String (basse ? 1 : 0));
+    }
+
+    // Un pupitre Batterie : canal 10, a l'echantillon, en blocs de 32 et 512, aucune allocation, arret sans note pendue.
+    std::vector<Evenement> parTaille[2];
+    for (int k = 0; k < 2; ++k)
+    {
+        const int taille = k == 0 ? 32 : 512;
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+        auto chefBanc = std::make_unique<Banc> (taille);
+        Banc batterie (taille);
+        chefBanc->regler ("batterie_patron", 1.0f); // house
+        chefBanc->regler ("batterie_remplissage", 1.0f);
+        batterie.regler ("mode", 1.0f);
+        batterie.regler ("sortie", 1.0f); // "les quatre voix" : la batterie joue seule quand meme
+        batterie.plugin->choisirRole (partieBatterie);
+        chefBanc->tete.lecture = false;
+        chefBanc->bloc();
+        chefBanc->total = 0;
+        chefBanc->tete.lecture = true;
+        chefBanc->plugin->chef().attendre (20000);
+        attendreDiffusion (n0);
+        const auto t = chefBanc->plugin->chef().derniere();
+        const long allocs = sonde::compte.load();
+        for (int i = 0; i < static_cast<int> (8.0 * 48000.0 / taille); ++i)
+        {
+            chefBanc->bloc();
+            batterie.bloc();
+        }
+        const long n = sonde::compte.load() - allocs;
+        const double noires = 8.0 * 140.0 / 60.0;
+        const auto att = attendusLigne (batterie, t, partieBatterie, noires);
+        const auto o = notesOn (batterie, canalBatterie);
+        verifier (t.nbBatterie > 0 && o == att && autresCanaux (batterie, canalBatterie) == 0 && incoherences (batterie) == 0,
+                  juce::String ("etape V : pupitre Batterie, canal 10, a l'echantillon (blocs de " + juce::String (taille) + ")").toRawUTF8(),
+                  juce::String (static_cast<int> (o.size())) + " / " + juce::String (static_cast<int> (att.size())) + " frappes");
+       #if COMPOST_SONDE
+        verifier (n == 0, "etape V : aucune allocation dans processBlock (chef, batterie)", juce::String (n));
+       #endif
+        juce::ignoreUnused (n);
+        chefBanc->regler ("batterie_patron", 19.0f); // jazz, douze pas, en lecture
+        for (int i = 0; i < static_cast<int> (2.0 * 48000.0 / taille); ++i)
+        {
+            chefBanc->bloc();
+            batterie.bloc();
+        }
+        for (auto* x : { chefBanc.get(), &batterie })
+        {
+            x->tete.lecture = false;
+            x->bloc();
+        }
+        verifier (batterie.tenues() == 0 && incoherences (batterie) == 0, "etape V : patron change en lecture puis arret : aucune note pendue");
+        parTaille[k] = batterie.evenements;
+        chefBanc.reset();
+    }
+    verifier (! parTaille[1].empty() && parTaille[0] == parTaille[1], "etape V : memes frappes en blocs de 32 et de 512");
+
+    // Rendu d'ecoute (COMPOST_CAPTURE) : ce que sortent un chef (accords), un pupitre Basse (pulsee) et un pupitre Batterie,
+    // 8 mesures par reglage : rock en Libre, rock en Suit, house en Evite avec remplissage toutes les 4 mesures.
+    if (capture.isNotEmpty())
+    {
+        struct Essai { const char* nom; float patron, kick, remplissage; };
+        for (const auto& x : { Essai { "v-rock-libre.mid", 4.0f, 0.0f, 0.0f }, Essai { "v-rock-suit.mid", 4.0f, 1.0f, 1.0f },
+                               Essai { "v-house-evite.mid", 1.0f, 2.0f, 1.0f } })
+        {
+            const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+            auto chefBanc = std::make_unique<Banc>();
+            Banc basse, batterie;
+            chefBanc->regler ("basse_jeu", 2.0f);
+            chefBanc->regler ("batterie_patron", x.patron);
+            chefBanc->regler ("batterie_basse_kick", x.kick);
+            chefBanc->regler ("batterie_remplissage", x.remplissage);
+            basse.regler ("mode", 1.0f);
+            basse.regler ("partie", static_cast<float> (partieBasse));
+            batterie.regler ("mode", 1.0f);
+            batterie.plugin->choisirRole (partieBatterie);
+            chefBanc->tete.lecture = false;
+            chefBanc->bloc();
+            chefBanc->total = 0;
+            chefBanc->tete.lecture = true;
+            chefBanc->plugin->chef().attendre (20000);
+            attendreDiffusion (n0);
+            const double secondes = 8.0 * 4.0 * 60.0 / chefBanc->tete.bpm;
+            for (int i = 0; i < static_cast<int> (secondes * 48000.0 / 512); ++i)
+            {
+                chefBanc->bloc();
+                basse.bloc();
+                batterie.bloc();
+            }
+            for (auto* b : { chefBanc.get(), &basse, &batterie })
+            {
+                b->tete.lecture = false;
+                b->bloc();
+            }
+            juce::MidiMessageSequence seq;
+            const double ticks = 960.0 * chefBanc->tete.bpm / 60.0 / 48000.0;
+            for (auto* b : { chefBanc.get(), &basse, &batterie })
+                for (const auto& e : b->evenements)
+                    seq.addEvent (e.on ? juce::MidiMessage::noteOn (e.canal, e.hauteur, (juce::uint8) 96) : juce::MidiMessage::noteOff (e.canal, e.hauteur),
+                                  static_cast<double> (e.echantillon) * ticks);
+            seq.sort();
+            seq.updateMatchedPairs();
+            juce::MidiFile mf;
+            mf.setTicksPerQuarterNote (960);
+            mf.addTrack (seq);
+            juce::File f = juce::File (capture).getChildFile (x.nom);
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            mf.writeTo (out);
+            chefBanc.reset();
+        }
+    }
+
+    // Le clip de la batterie : canal 10, notes General MIDI ; l'interface d'un pupitre Batterie.
+    {
+        auto chef = std::make_unique<Banc>();
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.plugin->choisirRole (partieBatterie);
+        chef->bloc();
+        chef->plugin->chef().attendre (20000);
+        pupitre.secondes (0.2);
+        const auto f = pupitre.plugin->ecrireClip (partieBatterie);
+        bool canal10 = false, que10 = true;
+        if (juce::FileInputStream in (f); in.openedOk())
+        {
+            juce::MidiFile mf;
+            if (mf.readFrom (in) && mf.getNumTracks() == 1)
+                for (const auto* ev : *mf.getTrack (0))
+                    if (ev->message.isNoteOn())
+                    {
+                        canal10 = true;
+                        que10 = que10 && ev->message.getChannel() == canalBatterie && ev->message.getNoteNumber() >= 35 && ev->message.getNoteNumber() <= 59;
+                    }
+        }
+        verifier (canal10 && que10 && f.getFileName().startsWith ("Compost-Batterie"), "etape V : clip de la batterie, canal 10", f.getFileName());
+        f.deleteFile();
+
+        std::unique_ptr<juce::AudioProcessorEditor> ed (pupitre.plugin->createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        if (editeur != nullptr)
+        {
+            editeur->adapter();
+            ok = editeur->cransRole().options.size() == nbRoles && juce::roundToInt (editeur->cransRole().curseur.getValue()) == partieBatterie
+                 && editeur->menuPatron().isVisible();
+            ecrire (*ed, "compost-pupitre-batterie.png", 2.0f);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f); // dessine la portee
+            juce::ignoreUnused (img);
+            ok = ok && editeur->cycleInterne().batterieDessinee > 0;
+            // Le curseur Role : Basse, puis Batterie.
+            editeur->cransRole().curseur.setValue (partieBasse, juce::sendNotificationSync);
+            pupitre.plugin->synchroniserPartie();
+            const bool versBasse = pupitre.plugin->roleDeLaPiste() == partieBasse;
+            editeur->cransRole().curseur.setValue (partieBatterie, juce::sendNotificationSync);
+            ok = ok && versBasse && pupitre.plugin->roleDeLaPiste() == partieBatterie;
+        }
+        verifier (ok, "etape V : pupitre Batterie, curseur Role a cinq crans, portee de percussion dessinee, reglages de la batterie",
+                  editeur != nullptr ? juce::String (editeur->cycleInterne().batterieDessinee) : juce::String());
+        pupitre.plugin->editorBeingDeleted (ed.get());
+        ed.reset();
+
+        // Le chef montre la rangee Batterie et le clip.
+        std::unique_ptr<juce::AudioProcessorEditor> edChef (chef->plugin->createEditorAndMakeActive());
+        if (auto* e2 = dynamic_cast<PluginEditor*> (edChef.get()))
+        {
+            e2->adapter();
+            verifier (e2->menuPatron().isVisible(), "etape V : chef, rangee Batterie visible");
+            ecrire (*edChef, "compost-chef-batterie.png", 1.0f);
+        }
+        chef->plugin->editorBeingDeleted (edChef.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -4531,6 +4802,7 @@ int main()
     etapeN();
     etapeP();
     etapeR();
+    etapeV();
 
     {
         Banc b;
