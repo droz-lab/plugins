@@ -215,6 +215,29 @@
         "licence": "CC BY-SA 4.0 (texte) ; aucune figure reprise"
       },
       "test": "critique"
+    },
+    {
+      "id": "voix-elastiques",
+      "titre": "Voix elastiques (recette voix.elastiques, voix auto) : le nombre de voix de la conduite suit les roles poses. Une melodie posee : les voix d'accord passent sous elle, plafond = le bas de sa fenetre d'ambitus (do4 au plus bas). Une basse posee : les voix d'accord restent au-dessus de do3 (avec un bassiste, la main gauche du clavier tient dans l'octave sous le do central). Trois voix d'accord, une de plus tant qu'un accord n'y tient pas ; une basse qui suit le motif garde la voix grave en plus. Nombre de voix, tessitures ou profil d'ecriture imposes : rien ne change, une remarque le dit",
+      "niveau": "I",
+      "signe": "Fx (decision du 2026-12-03, reponse 2 : accords d'au moins 3 sons ; PALIER-4.md 8.1) ; plafond et plancher par Claude d'apres Kovarsky",
+      "source": {
+        "ref": "Kovarsky, Playing Well With Others, Yamaha Music Hub, 26/07/2021 (\"Don't play the melody!\" ; \"any left-hand chord voicings are constrained to that one octave below Middle C\"), lu le 2026-12-03 ; paliers/PALIER-4.md 8.1",
+        "url": "https://hub.yamaha.com/keyboards/k-how-to/playing-well-with-others",
+        "licence": "aucun texte repris"
+      },
+      "test": "elastiques"
+    },
+    {
+      "id": "voix-basse-libre",
+      "titre": "Basse jouee a part (voix elastiques, basse posee qui ne suit pas le motif) : la ligne de basse porte la basse de l'accord, la voix la plus grave de la realisation n'a plus a la porter (voix-basse eteinte) ; dans un accord d'au moins quatre sons en etat fondamental, la fondamentale peut manquer au lieu de la quinte (voicing sans fondamentale). La cible de la basse prend la basse de l'accord (son renversement), et la ligne est critiquee sous les voix d'accord",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory 2e (Gotham et al.), Jazz Voicings : \"if there is a bass player in the performing ensemble, you may deliberately omit the root in the other voices\", lu le 2026-12-03",
+        "url": "https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/06%3A_Jazz/6.03%3A_Jazz_Voicings",
+        "licence": "CC BY-SA 4.0, une phrase citee"
+      },
+      "test": "elastiques"
     }
   ]
 }

@@ -267,10 +267,13 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     // Les notes de chaque piste. Avec une basse posee (section "roles"), les pistes d'accords ne gardent que les voix
     // au-dessus de la voix grave (regle export-roles) ; sans "roles", tout est comme avant, a l'octet.
     const bool roles = ! r.roles.aucun();
-    const int premiere = r.roles.basse ? 1 : 0;
+    const int premiere = premiereVoixAccords (c); // basse libre (voix elastiques) : toutes les voix sont d'accord
     if (voix - premiere <= 0)
         return {};
-    const int pistes = r.pistes == Pistes::voix ? voix - premiere : 1;
+    // Sorties combinables (regle export-sorties) : en voix separees, une piste par voix d'accord, quelle que soit "pistes".
+    const bool separees = roles && r.sorties == Sorties::voixSeparees;
+    const bool parVoix = r.pistes == Pistes::voix || separees;
+    const int pistes = parVoix ? voix - premiere : 1;
     std::vector<std::vector<Note>> notes (static_cast<size_t> (pistes));
     // Un motif autre que le plaque (regle motif-lecture) : les notes viennent de compost::rythmer, une piste a la fois,
     // avec la force de chaque frappe. Sans motif, le chemin d'avant, a l'octet.
@@ -279,11 +282,21 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     if (motif != nullptr && ! plaque (compile))
     {
         const double noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
+        // Basse libre (voix elastiques) : rythmer lit la voix 0 comme la basse du motif ; on lui donne une voix de basse
+        // muette en tete, et les voix d'accord gardent le rythme des voix du haut.
+        auto hauteurs = c.realisation.hauteurs;
+        int decalage = premiere;
+        if (c.basseLibre)
+        {
+            for (auto& h : hauteurs)
+                h.insert (h.begin(), h.empty() ? 0 : h.front() - 12);
+            decalage = 1;
+        }
         for (int p = 0; p < pistes; ++p)
         {
-            const auto masque = r.pistes == Pistes::voix ? (1u << static_cast<unsigned> (p + premiere))
-                                                         : (voixToutes & ~((1u << static_cast<unsigned> (premiere)) - 1u));
-            for (const auto& nr : rythmer (compile, c.realisation.hauteurs, noiresParCase, false, masque))
+            const auto masque = parVoix ? (1u << static_cast<unsigned> (p + decalage))
+                                        : (voixToutes & ~((1u << static_cast<unsigned> (decalage)) - 1u));
+            for (const auto& nr : rythmer (compile, hauteurs, noiresParCase, false, masque))
             {
                 const auto tick = [] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * ticksNoire)); };
                 const auto d = tick (nr.debut), f = tick (nr.fin);
@@ -299,9 +312,9 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         const std::uint32_t debut = dureeAccord * static_cast<std::uint32_t> (k);
         for (int v = premiere; v < voix; ++v)
         {
-            auto& liste = notes[static_cast<size_t> (r.pistes == Pistes::voix ? v - premiere : 0)];
+            auto& liste = notes[static_cast<size_t> (parVoix ? v - premiere : 0)];
             const int hauteur = h[static_cast<size_t> (v)];
-            if (r.pistes == Pistes::une)
+            if (! parVoix)
             {
                 // Une seule piste : un unisson entre deux voix ne fait qu'une note.
                 bool deja = false;
@@ -329,7 +342,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     mot32 (o, 6);
     mot16 (o, 1);                                       // format 1
     const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0) + (r.roles.melodie ? 1 : 0);
-    mot16 (o, static_cast<std::uint32_t> (1 + pistes + pistesRoles)); // carte de tempo + pistes de notes
+    const bool unCanal = roles && r.sorties == Sorties::unCanal;
+    mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles))); // carte de tempo + pistes de notes
     mot16 (o, ticksNoire);
 
     // Piste 1 : la carte de tempo. Nom de la sequence, mesure, tempo, a la date 0.
@@ -373,6 +387,77 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         }
         return liste;
     };
+    if (unCanal)
+    {
+        // Tout dans un canal : les notes de tous les roles dans une piste. Deux notes de meme hauteur qui se
+        // chevauchent n'en font qu'une : la seconde attaque coupe la premiere, une attaque simultanee garde la plus
+        // longue (sinon le note off de l'une eteindrait l'autre).
+        std::vector<Note> tout;
+        for (const auto& l : notes)
+            tout.insert (tout.end(), l.begin(), l.end());
+        for (const LigneRole* l : { &c.basse, &c.arpege, &c.melodie })
+        {
+            const auto x = deLigne (*l);
+            tout.insert (tout.end(), x.begin(), x.end());
+        }
+        std::stable_sort (tout.begin(), tout.end(), [] (const Note& a, const Note& b) {
+            return std::tie (a.hauteur, a.debut) < std::tie (b.hauteur, b.debut);
+        });
+        std::vector<Note> fusion;
+        for (const auto& note : tout)
+        {
+            if (! fusion.empty() && fusion.back().hauteur == note.hauteur && note.debut < fusion.back().fin)
+            {
+                auto& prec = fusion.back();
+                if (note.debut == prec.debut)
+                {
+                    prec.fin = std::max (prec.fin, note.fin);
+                    continue;
+                }
+                prec.fin = note.debut;
+            }
+            fusion.push_back (note);
+        }
+        if (! piste ("Compost", 0, fusion))
+            return {};
+        return o;
+    }
+    if (separees)
+    {
+        // Tout separe en voix monophoniques : la table des sorties donne le canal de chaque piste.
+        const auto table = tableSorties (c);
+        if (table.empty())
+            return {};
+        // Chaque piste monophonique : une note qui deborde sur la suivante (legato de l'arpege) s'arrete a son attaque.
+        const auto mono = [] (std::vector<Note> l) {
+            std::stable_sort (l.begin(), l.end(), [] (const Note& a, const Note& b) { return a.debut < b.debut; });
+            std::vector<Note> m;
+            for (const auto& x : l)
+            {
+                if (! m.empty() && x.debut < m.back().fin)
+                {
+                    if (x.debut == m.back().debut)
+                        continue; // deux attaques ensemble dans une voix : la premiere reste
+                    m.back().fin = x.debut;
+                }
+                m.push_back (x);
+            }
+            return m;
+        };
+        size_t i = 0;
+        for (const auto& so : table)
+        {
+            const std::uint8_t canal = static_cast<std::uint8_t> (so.canal);
+            bool ok = true;
+            if (so.role == "basse") ok = piste (so.nom, canal, mono (deLigne (c.basse)));
+            else if (so.role == "arpege") ok = piste (so.nom, canal, mono (deLigne (c.arpege)));
+            else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie)));
+            else ok = i < notes.size() && piste (so.nom, canal, mono (notes[i++]));
+            if (! ok)
+                return {};
+        }
+        return o;
+    }
     if (roles)
     {
         if (r.roles.basse && ! piste ("Basse", 0, deLigne (c.basse)))
@@ -696,7 +781,7 @@ std::string exporterMusicXml (const Base& base, const Composition& c)
 
     const int voix = c.realisation.voix;
     // Avec une basse posee (section "roles"), la partie d'accords commence a la voix 1 (regle export-roles).
-    const int sansGrave = r.roles.basse ? 1 : 0;
+    const int sansGrave = premiereVoixAccords (c);
     if (voix - sansGrave <= 0)
         return {};
     const int grave = sansGrave + (voix - sansGrave) / 2; // voix de sansGrave a grave - 1 : portee du bas (regle export-portees)
@@ -984,7 +1069,7 @@ std::string rapport (const Base& base, const Composition& c)
     if (r.roles.arpege)
     {
         const auto& ra = r.roles.reglagesArpege;
-        const bool sansBasse = ra.voix == 1 || (ra.voix < 0 && r.roles.basse);
+        const bool sansBasse = ! c.basseLibre && (ra.voix == 1 || (ra.voix < 0 && r.roles.basse));
         std::snprintf (tampon, sizeof tampon, "%.2f", ra.gate);
         t += "\nArpege : ordre " + std::string (nomOrdre (ra.ordre)) + ", vitesse " + ra.vitesse + ", octaves "
              + std::to_string (ra.octaves) + ", gate " + tampon + ", redemarrage " + nomRedemarrage (ra.redemarrage) + ", voix "
@@ -1028,6 +1113,22 @@ std::string rapport (const Base& base, const Composition& c)
             t += "Verdicts du critique, basse contre melodie (voix 1 = la basse) :\n";
         for (const auto& v : c.melodie.verdicts)
             verdict (v);
+        // Critique "melodie contre accords" (regles critique-*) : il signale et propose, ne corrige rien.
+        if (! c.avis.empty())
+        {
+            t += "Melodie contre accords : " + std::to_string (c.avis.size()) + " avis (il signale et propose, ne corrige rien)\n";
+            for (const auto& a : c.avis)
+                t += "  " + std::string (nomGravite (a.gravite)) + " " + a.regle + " : " + a.texte + "\n";
+            t += "Propositions :\n";
+            for (const auto& p : proposer (base, c))
+                t += "  " + p.id + " : " + p.texte + " (" + std::to_string (p.avant) + " avis -> " + std::to_string (p.apres) + ")\n";
+        }
+    }
+    if (r.sortiesDonnees)
+    {
+        t += "\nSorties : " + std::string (nomSorties (r.sorties)) + " (regle export-sorties)\n";
+        for (const auto& so : tableSorties (c))
+            t += "  " + so.nom + " : canal " + std::to_string (so.canal + 1) + "\n";
     }
     return t;
 }

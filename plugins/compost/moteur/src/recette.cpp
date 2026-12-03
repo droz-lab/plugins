@@ -3,6 +3,7 @@
 
 #include <choc/text/choc_JSON.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -535,7 +536,8 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue v;
     if (! l.echoue() && l.objet (o, "", "voix", v))
     {
-        l.champsConnus (v, "voix.", { "nombre", "tessitures", "texture", "ecriture", "eteintes" });
+        l.champsConnus (v, "voix.", { "nombre", "tessitures", "texture", "ecriture", "eteintes", "elastiques" });
+        l.booleen (v, "voix.", "elastiques", rec.voixElastiques);
         if (v.hasObjectMember ("nombre"))
         {
             if (v["nombre"].isString() && v["nombre"].getString() == "auto")
@@ -590,7 +592,20 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue e;
     if (! l.echoue() && l.objet (o, "", "export", e))
     {
-        l.champsConnus (e, "export.", { "pistes", "velocite" });
+        l.champsConnus (e, "export.", { "pistes", "velocite", "sorties" });
+        if (e.hasObjectMember ("sorties"))
+        {
+            const std::string so = e["sorties"].isString() ? std::string (e["sorties"].getString()) : std::string();
+            rec.sortiesDonnees = true;
+            if (so == "roles")
+                rec.sorties = Sorties::roles;
+            else if (so == "un-canal")
+                rec.sorties = Sorties::unCanal;
+            else if (so == "voix-separees")
+                rec.sorties = Sorties::voixSeparees;
+            else
+                l.signaler ("export.sorties", "attendu \"roles\", \"un-canal\" ou \"voix-separees\"");
+        }
         if (e.hasObjectMember ("pistes"))
         {
             const std::string p = e["pistes"].isString() ? std::string (e["pistes"].getString()) : std::string();
@@ -607,6 +622,8 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue ro;
     if (! l.echoue() && l.objet (o, "", "roles", ro))
         lireRoles (l, ro, systeme, rec.roles);
+    if (! l.echoue() && rec.sortiesDonnees && rec.roles.aucun())
+        l.signaler ("export.sorties", "sert quand des roles sont poses (section \"roles\")");
 
     if (l.echoue())
     {
@@ -635,6 +652,125 @@ Demande demandeDe (const Recette& rec, size_t i)
     d.graine = rec.graine;
     d.section = static_cast<std::uint32_t> (i);
     return d;
+}
+
+namespace
+{
+// Voix elastiques (paliers/PALIER-4.md 8.1 ; regle voix-elastiques). Le nombre de voix de la conduite suit les roles
+// poses, avec sa raison dans les remarques :
+// - une basse posee qui ne suit pas le motif joue a part (basse libre, regle voix-basse-libre) : la realisation ne
+//   garde que des voix d'accord, au moins trois (decision de Fx du 03/12, reponse 2) ;
+// - une melodie posee : les voix d'accord passent sous elle, plafond = le bas de la fenetre de la melodie (ambitus au
+//   milieu de son registre) ;
+// - avec une basse posee (ligne ou voix grave), les voix d'accord restent au-dessus de do3 (Kovarsky 2021 : avec un
+//   bassiste, la main gauche ne descend pas sous l'octave au-dessous du do central).
+// Trois voix d'accord d'abord, une de plus tant qu'un accord n'y tient pas (seule la quinte, ou en basse libre la
+// fondamentale, peut manquer). Nombre de voix, tessitures ou profil d'ecriture imposes : rien ne change, une remarque
+// le dit. Rend vrai si la realisation est faite ici (c.realisation, reussie ou non), faux si composer doit la faire.
+bool voixElastiques (const Base& base, const Recette& rec, DemandeVoix& dv, Composition& c, std::vector<std::string>& remarques)
+{
+    const auto& ro = rec.roles;
+    const bool libre = ro.basse && ro.reglagesBasse.jeu != JeuBasse::motif;
+    if (! ro.melodie && ! libre)
+    {
+        remarques.push_back ("voix elastiques : rien a changer (ni melodie, ni basse jouee a part)");
+        return false;
+    }
+    const ProfilEcriture* ecr = base.ecriture (rec.ecriture.id);
+    if (rec.voix != 0 || ! rec.tessitures.empty() || ecr == nullptr || ecr->voix > 0 || ecr->tessitures.empty())
+    {
+        remarques.push_back ("voix elastiques : nombre de voix, tessitures ou profil d'ecriture imposes, gardes tels quels");
+        return false;
+    }
+    const Mode* mode = base.mode (rec.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr || s->periode != 12)
+    {
+        remarques.push_back ("voix elastiques : systeme de plus ou moins de douze pas, voix gardees telles quelles");
+        return false;
+    }
+    int grave = ecr->tessitures.front().bas, aigu = ecr->tessitures.front().haut;
+    for (const auto& t : ecr->tessitures)
+    {
+        grave = std::min (grave, t.bas);
+        aigu = std::max (aigu, t.haut);
+    }
+    constexpr int do3 = 48, do4 = 60;
+    int plafond = aigu;
+    std::string raison;
+    if (ro.melodie)
+    {
+        // Le bas de la fenetre de la melodie : "ambitus" demi-tons au milieu de son registre (regle melodie-intervalles).
+        const auto& rm = ro.reglagesMelodie;
+        plafond = (rm.registre.bas + rm.registre.haut - rm.ambitus) / 2;
+        raison = "sous la melodie (plafond " + ecrireHauteur (*s, plafond) + ", le bas de sa fenetre d'ambitus)";
+        if (plafond > aigu)
+        {
+            plafond = aigu;
+            raison = "sous la melodie autant que possible (plafond " + ecrireHauteur (*s, aigu) + ", l'aigu du profil d'ecriture)";
+        }
+        if (plafond < do4)
+        {
+            plafond = do4;
+            raison = "sous la melodie autant que possible (plafond do4 : la melodie descend plus bas, le critique signale les croisements)";
+        }
+    }
+    const bool voixDeBasse = ro.basse && ! libre;          // jeu "motif" : la voix grave realisee est la basse
+    const int planche = ro.basse ? do3 : grave;            // bas des voix d'accord
+    if (planche >= plafond)
+    {
+        remarques.push_back ("voix elastiques : pas de place sous la melodie, voix gardees telles quelles");
+        return false;
+    }
+    dv.basseLibre = libre;
+    for (int nc = 3; nc <= 6; ++nc)
+    {
+        dv.voix = nc + (voixDeBasse ? 1 : 0);
+        dv.tessitures.clear();
+        if (voixDeBasse)
+            dv.tessitures.push_back ({ grave, std::max (grave + 12, plafond - 12) });
+        for (int v = 0; v < nc; ++v)
+            dv.tessitures.push_back ({ v == 0 && ! ro.basse ? grave : planche, plafond });
+        c.realisation = realiser (base, dv);
+        if (c.realisation || c.realisation.erreur.rfind ("champ \"voix\"", 0) != 0)
+            break;
+    }
+    if (! c.realisation)
+    {
+        // Aucune disposition dans ces registres : la conduite d'avant, une remarque le dit.
+        remarques.push_back ("voix elastiques : aucune disposition sous la melodie et au-dessus de la basse ("
+                             + c.realisation.erreur + "), voix gardees telles quelles");
+        dv.voix = rec.voix;
+        dv.tessitures = rec.tessitures;
+        dv.basseLibre = false;
+        c.realisation = {};
+        return false;
+    }
+    std::string texte = "voix elastiques : " + std::to_string (dv.voix - (voixDeBasse ? 1 : 0)) + " voix d'accord";
+    if (voixDeBasse)
+        texte += " au-dessus de la voix grave (basse qui suit le motif)";
+    if (libre)
+        texte += ", la basse jouee a part (" + std::string (nomJeu (ro.reglagesBasse.jeu)) + ") : la voix grave des accords se libere";
+    if (! raison.empty())
+        texte += ", " + raison;
+    if (ro.basse)
+        texte += ", au-dessus de do3 (place laissee a la basse)";
+    remarques.push_back (texte);
+    if (ro.basse && ro.reglagesBasse.registre.haut > plafond)
+        remarques.push_back ("voix elastiques : le registre de la basse monte jusqu'a " + ecrireHauteur (*s, ro.reglagesBasse.registre.haut)
+                             + ", au-dessus des accords : elle peut les croiser");
+    c.basseLibre = libre;
+    if (libre)
+    {
+        const auto ton = s->lireNote (rec.tonique);
+        for (const auto& a : c.accords)
+        {
+            const auto cl = classesAccord (*s, a);
+            c.basseDe.push_back (ton && ! cl.empty() ? ((cl.front() + s->classeNote (*ton)) % 12 + 12) % 12 : 0);
+        }
+    }
+    return true;
+}
 }
 
 Composition composer (const Base& base, const Recette& rec)
@@ -681,7 +817,11 @@ Composition composer (const Base& base, const Recette& rec)
     dv.tessitures = rec.tessitures;
     dv.ecriture = rec.ecriture;
     dv.boucle = rec.boucle;
-    c.realisation = realiser (base, dv);
+    std::vector<std::string> remarquesElastiques;
+    if (! (rec.voixElastiques && voixElastiques (base, rec, dv, c, remarquesElastiques)))
+        c.realisation = realiser (base, dv);
+    for (auto& t : remarquesElastiques)
+        c.realisation.remarques.insert (c.realisation.remarques.begin(), std::move (t));
     if (! c.realisation)
     {
         c.erreur = traduire (c.realisation.erreur, { { "boucle", "harmonie.boucle" }, { "voix", "voix.nombre" },
@@ -701,7 +841,7 @@ Composition composer (const Base& base, const Recette& rec)
     }
     if (rec.roles.arpege)
     {
-        c.arpege = arpeger (base, c, rec.roles.reglagesArpege, rec.roles.basse);
+        c.arpege = arpeger (base, c, rec.roles.reglagesArpege, rec.roles.basse && ! c.basseLibre);
         if (! c.arpege)
         {
             c.erreur = c.arpege.erreur;
@@ -716,7 +856,109 @@ Composition composer (const Base& base, const Recette& rec)
             c.erreur = c.melodie.erreur;
             return c;
         }
+        c.avis = critiquerMelodieAccords (base, c);
     }
+    if (rec.sorties == Sorties::voixSeparees && ! rec.roles.aucun() && tableSorties (c).empty())
+        c.erreur = "champ \"export.sorties\" : voix separees : " + std::to_string (c.realisation.voix - premiereVoixAccords (c))
+                   + " voix d'accord et les roles demandent plus de 15 canaux (le 10 est la batterie) : moins de voix, ou \"roles\"";
     return c;
+}
+
+int premiereVoixAccords (const Composition& c)
+{
+    return c.recette.roles.basse && ! c.basseLibre ? 1 : 0;
+}
+
+const char* nomSorties (Sorties s)
+{
+    switch (s)
+    {
+        case Sorties::roles: return "roles";
+        case Sorties::unCanal: return "un-canal";
+        case Sorties::voixSeparees: return "voix-separees";
+    }
+    return "";
+}
+
+std::vector<SortieMidi> tableSorties (const Composition& c)
+{
+    std::vector<SortieMidi> t;
+    const auto& ro = c.recette.roles;
+    const int voixAccords = c.realisation.voix - premiereVoixAccords (c);
+    if (voixAccords <= 0)
+        return t;
+    switch (c.recette.sorties)
+    {
+        case Sorties::unCanal:
+            t.push_back ({ "Compost", 0, "tout", -1 });
+            return t;
+        case Sorties::roles:
+            if (ro.basse) t.push_back ({ "Basse", 0, "basse", -1 });
+            if (c.recette.pistes == Pistes::voix) // une piste par voix d'accord, toutes au canal 2 (comme l'export)
+                for (int v = 0; v < voixAccords; ++v)
+                    t.push_back ({ "Voix " + std::to_string (v + 1 + premiereVoixAccords (c)), 1, "accords", v });
+            else
+                t.push_back ({ "Accords", 1, "accords", -1 });
+            if (ro.arpege) t.push_back ({ "Arpege", 2, "arpege", -1 });
+            if (ro.melodie) t.push_back ({ "Melodie", 3, "melodie", -1 });
+            return t;
+        case Sorties::voixSeparees:
+        {
+            int canal = 0;
+            const auto suivant = [&]() { const int k = canal++; if (canal == 9) ++canal; return k; }; // le canal 10 est la batterie (GM)
+            if (ro.basse) t.push_back ({ "Basse", suivant(), "basse", -1 });
+            for (int v = 0; v < voixAccords; ++v)
+                t.push_back ({ "Accords " + std::to_string (v + 1), suivant(), "accords", v });
+            if (ro.arpege) t.push_back ({ "Arpege", suivant(), "arpege", -1 });
+            if (ro.melodie) t.push_back ({ "Melodie", suivant(), "melodie", -1 });
+            for (const auto& x : t)
+                if (x.canal > 15)
+                    return {};
+            return t;
+        }
+    }
+    return t;
+}
+
+std::vector<Proposition> proposer (const Base& base, const Composition& c)
+{
+    std::vector<Proposition> p;
+    if (! c || ! c.recette.roles.melodie || c.avis.empty())
+        return p;
+    const int avant = static_cast<int> (c.avis.size());
+    // 1. Les accords une octave plus bas (la melodie et la basse ne bougent pas) : on re-critique la meme piece.
+    {
+        Composition d = c;
+        const int premiere = premiereVoixAccords (c);
+        // Avec une basse posee, les accords ne descendent pas sous do3 (Kovarsky 2021, regle voix-elastiques) ; sans
+        // basse, pas sous do2.
+        const int plancher = c.recette.roles.basse ? 48 : 36;
+        bool possible = true;
+        for (auto& h : d.realisation.hauteurs)
+            for (size_t v = static_cast<size_t> (premiere); v < h.size(); ++v)
+            {
+                h[v] -= 12;
+                possible = possible && h[v] >= plancher;
+            }
+        if (possible)
+            p.push_back ({ "accords-octave-bas", "baisser les accords d'une octave (melodie et basse inchangees)", avant,
+                           static_cast<int> (critiquerMelodieAccords (base, d).size()) });
+    }
+    // 2. Voix elastiques : les accords passent sous la melodie (la piece est refaite, la melodie peut changer).
+    if (! c.recette.voixElastiques)
+    {
+        Recette r = c.recette;
+        r.voixElastiques = true;
+        r.voix = 0;            // le nombre de voix et les tessitures de la recette laissent la place aux voix elastiques
+        r.tessitures.clear();
+        const auto d = composer (base, r);
+        if (d && (d.realisation.voix != c.realisation.voix || d.realisation.hauteurs != c.realisation.hauteurs))
+                p.push_back ({ "voix-elastiques", "voix elastiques : " + std::to_string (d.realisation.voix - premiereVoixAccords (d))
+                                                      + " voix d'accord sous la melodie (la piece est refaite)",
+                               avant, static_cast<int> (d.avis.size()) });
+    }
+    // 3. Laisser : les avis sont des avertissements, un choix d'ecriture peut les vouloir.
+    p.push_back ({ "laisser", "laisser tel quel", avant, avant });
+    return p;
 }
 }

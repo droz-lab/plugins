@@ -120,6 +120,14 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   accords finit sur sa cadence a chaque tour ; la reprise aa' demande au moins deux phrases (8 accords, ou phrase de 2).
   Chaque note porte son orthographe (le nom qu'elle a dans l'accord de sa case, sinon dans la gamme) pour la portee.
   Refusee par le moteur (registre trop etroit, mesure trop courte) : elle se tait, le pied le dit, le reste joue.
+- Moteur seul (etape S, 0.1.7, pas encore en facade : le plugin compose comme en 0.1.6) : voix elastiques (recette
+  `voix.elastiques` ; regles `voix-elastiques`, `voix-basse-libre`) : trois voix d'accord sous la fenetre de la melodie
+  et au-dessus de do3 quand une basse est posee ; une basse qui ne suit pas le motif joue a part et libere la voix grave
+  des accords (voicing sans fondamentale permis sur un accord de quatre sons). Critique "melodie contre accords"
+  (regles `critique-doublure`, `critique-croisement`, `critique-seconde`, `critique-densite`) : il signale, propose
+  (baisser les accords d'une octave, voix elastiques, laisser ; nombre d'avis avant et apres) et ne corrige rien.
+  Sorties combinables (`export.sorties` : roles, un canal, voix separees sans le canal 10 ; regle `export-sorties`).
+  Ligne de commande, serveur MCP (`elastiques`, `sorties`) et rapport ; le plugin les prendra a l'etape V.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -386,6 +394,12 @@ Set, repli par memoire partagee entre processus.
   reglages, reponse 1 c de Fx, vient avec la chaine 4) ; velocite de la melodie 90 ; "Les quatre voix" reste basse et
   accords, sans melodie (question 7 ; sorties combinables a la chaine 4) ; deux mesures par accord comptees comme deux
   mesures du meme accord pour la melodie ; registre do4 a sol5 sans lien avec la voix haute des accords (question 8 a).
+
+- Palier 4, etape S (0.1.7, moteur seul ; `paliers/PALIER-4.md` 8.1, 8.2, 8.4). SUPPOSE : trois voix d'accord sous la
+  melodie toujours, meme quand elle descend sous sol4 (la decision "au moins 3 sons" prime sur le "deux" du cadrage) ;
+  plafond = bas de la fenetre d'ambitus de la melodie, pas sous do4 ; plancher do3 avec une basse posee ; avis
+  seulement sur les notes de temps fort ou d'au moins un temps ; doublure = voix haute a l'unisson, ou a l'octave
+  d'une note a la suivante ; seuils de densite (plus de 5 notes dans moins de 18 demi-tons) sans source mesuree.
 
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.

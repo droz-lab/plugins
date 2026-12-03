@@ -40,6 +40,23 @@ enum class Pistes
     voix  // une piste par voix, canal = rang de la voix + 1
 };
 
+// Sorties combinables (paliers/PALIER-4.md 8.4, reponse 7 de Fx du 03/12 ; regle export-sorties).
+enum class Sorties
+{
+    roles,        // par role : Basse 1, Accords 2 (toutes leurs voix), Arpege 3, Melodie 4 (la table d'avant)
+    unCanal,      // tout dans une piste, canal 1 ; deux notes de meme hauteur qui se chevauchent n'en font qu'une
+    voixSeparees  // tout separe en voix monophoniques : Basse, chaque voix d'accord, Arpege, Melodie, chacune son canal
+};
+
+// Une sortie de la table : le nom de la piste, son canal (0 = canal 1), le role et la voix d'accord (-1 : tout le role).
+struct SortieMidi
+{
+    std::string nom;
+    int canal = 0;
+    std::string role; // "basse", "accords", "arpege", "melodie"
+    int voix = -1;    // rang de la voix d'accord (0 = la plus grave des voix d'accord), -1 : toutes
+};
+
 struct Recette
 {
     std::string titre = "Compost";
@@ -65,6 +82,11 @@ struct Recette
 
     Pistes pistes = Pistes::une;
     int velocite = 80;
+    Sorties sorties = Sorties::roles;  // export.sorties : sert quand des roles sont poses
+    bool sortiesDonnees = false;       // le champ est ecrit dans la recette
+
+    // Voix elastiques (paliers/PALIER-4.md 8.1 ; regle voix-elastiques) : voix.elastiques. Faux : comme avant.
+    bool voixElastiques = false;
 
     // Section "roles" (paliers/PALIER-3.md, etape M) : lignes posees sur les accords. Vide : les fichiers d'avant.
     Roles roles;
@@ -83,12 +105,31 @@ struct Composition
     std::vector<int> sectionDe;            // memes cases : rang de la section
     Realisation realisation;
     LigneRole basse, arpege, melodie;          // les lignes des roles poses (recette.roles), vides sinon
+    // Voix elastiques : la basse posee joue a part (la realisation ne contient que des voix d'accord) ; sinon la voix
+    // grave de la realisation est celle de la basse quand une basse est posee, comme avant.
+    bool basseLibre = false;
+    std::vector<int> basseDe;                  // en basse libre : classe absolue (0 = do) de la basse de chaque case
+    std::vector<Avis> avis;                    // critique "melodie contre accords" (vide sans melodie)
     std::string erreur;                    // non vide : rien n'a ete produit, le message nomme le champ
 
     explicit operator bool() const { return erreur.empty(); }
 };
 
 Composition composer (const Base&, const Recette&);
+
+// Rang de la premiere voix de la realisation qui joue dans les accords : 1 quand une basse posee prend la voix grave
+// (comme avant), 0 sinon (pas de basse, ou basse libre).
+int premiereVoixAccords (const Composition&);
+
+// La table des sorties d'une composition (regle export-sorties). Vide si elle ne tient pas dans 16 canaux (le 10, la
+// batterie en General MIDI, est saute en voix separees).
+std::vector<SortieMidi> tableSorties (const Composition&);
+
+// Les propositions du critique "melodie contre accords" (regle critique-propositions), du plus simple au plus fort,
+// chacune avec le nombre d'avis avant et apres, calcule en refaisant la piece. Vide sans melodie ou sans avis.
+std::vector<Proposition> proposer (const Base&, const Composition&);
+
+const char* nomSorties (Sorties);
 
 // La demande de progression de la section "i" (rang valide), telle que composer() la fait : le cycle ecrit, ou
 // "accords" cases libres (toute la section si 0), les emprunts, le depart et la boucle, Surprise, graine et rang de la

@@ -1,4 +1,4 @@
-Compost, moteur 0.15.0, format de base 1
+Compost, moteur 0.16.0, format de base 1
 Recette : Etape N : basse marchante, arpege montant 1/16 (reglages par defaut du plugin) ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

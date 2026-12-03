@@ -1,4 +1,4 @@
-Compost, moteur 0.15.0, format de base 1
+Compost, moteur 0.16.0, format de base 1
 Recette : Basse marchante ii V I vi (etape M) ; fa ionien, style style-jazz, tempo 132, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

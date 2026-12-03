@@ -96,6 +96,7 @@ struct InfoAccord
     int basse = 0;              // classe de la basse (renversement)
     int quinte = -1;            // classe de la quinte, si l'accord en a une (seul son qui peut manquer)
     int septieme = -1;          // classe de la septieme, si l'accord en a une
+    int fondamentale = -1;      // classe de la fondamentale
 };
 
 struct Contexte
@@ -110,6 +111,15 @@ struct Contexte
     int sensible = -1;              // classe absolue du septieme degre naturel (en 12-tet : un demi-ton sous la tonique)
     std::vector<InfoAccord> infos;  // un par accord de la demande
     std::vector<int> manque;        // par accord : nombre de sons qui peuvent manquer (0 ou 1 : la quinte)
+    bool basseLibre = false;        // basse jouee a part (DemandeVoix::basseLibre)
+
+    // Le son qui peut manquer quand il manque une voix : la quinte ; en basse libre, aussi la fondamentale d'un accord
+    // d'au moins quatre sons en etat fondamental (elle est dans la basse jouee).
+    bool omissible (const InfoAccord& info, int cl) const
+    {
+        return cl == info.quinte
+               || (basseLibre && cl == info.fondamentale && cl == info.basse && info.classes.size() >= 4);
+    }
 };
 
 struct Sortie
@@ -181,7 +191,7 @@ void critiquerAccord (const Contexte& c, int k, const int* h, Sortie& o)
             if (! la)
             {
                 ++absents;
-                quinteAbsente = quinteAbsente || cl == info.quinte;
+                quinteAbsente = quinteAbsente || c.omissible (info, cl);
             }
         }
         const int permis = c.manque[static_cast<size_t> (k)];
@@ -286,7 +296,7 @@ void critiquerPassage (const Contexte& c, int k, const int* a, const int* b, Sor
             bool gardee = false;
             for (int v = 0; v < n; ++v)
             {
-                if (modulo (a[v], c.periode) != cl || (v == 0 && cl != apres.basse))
+                if (modulo (a[v], c.periode) != cl || (v == 0 && ! c.basseLibre && cl != apres.basse))
                     continue;
                 if (porteuse < 0)
                     porteuse = v;
@@ -359,7 +369,7 @@ void candidats (const Contexte& c, int k, std::vector<int>& sortie, size_t limit
             if (! la)
             {
                 ++absents;
-                quinteAbsente = quinteAbsente || cl == info.quinte;
+                quinteAbsente = quinteAbsente || c.omissible (info, cl);
             }
         }
         return absents == 0 || (absents == 1 && permis == 1 && quinteAbsente);
@@ -377,7 +387,7 @@ void candidats (const Contexte& c, int k, std::vector<int>& sortie, size_t limit
     {
         const auto& t = c.tessitures[static_cast<size_t> (v)];
         int x = pile[static_cast<size_t> (v)];
-        while (x <= t.haut && ! (v == 0 ? modulo (x, c.periode) == info.basse : estDans (x)))
+        while (x <= t.haut && ! (v == 0 && ! c.basseLibre ? modulo (x, c.periode) == info.basse : estDans (x)))
             ++x;
         if (x > t.haut)
         {
@@ -477,6 +487,10 @@ Prepare preparer (const Base& base, const DemandeVoix& d, bool pourGenerer)
             return refuser ("ecriture.eteintes", "\"" + id + "\" : seule une regle perceptive de la conduite des voix se debraye");
         c.actif[trouve] = false;
     }
+    // Basse jouee a part (regle voix-basse-libre) : la voix grave n'a plus a porter la basse de l'accord.
+    c.basseLibre = d.basseLibre;
+    if (c.basseLibre)
+        c.actif[rBasse] = false;
 
     // Les accords.
     int sonsMax = 0;
@@ -495,6 +509,8 @@ Prepare preparer (const Base& base, const DemandeVoix& d, bool pourGenerer)
             const int cl = modulo (classeTonique + s->classeRelative (degres[t]), c.periode);
             if (std::find (info.classes.begin(), info.classes.end(), cl) == info.classes.end())
                 info.classes.push_back (cl);
+            if (t == 0)
+                info.fondamentale = cl;
             if (t >= 1 && q.noms[t - 1] == 2 * s->saut)
                 info.quinte = cl;
             if (t >= 1 && q.noms[t - 1] == 3 * s->saut)
@@ -540,11 +556,14 @@ Prepare preparer (const Base& base, const DemandeVoix& d, bool pourGenerer)
         const int sons = static_cast<int> (c.infos[k].classes.size());
         if (sons <= n)
             c.manque.push_back (0);
-        else if (sons == n + 1 && c.infos[k].quinte >= 0)
+        else if (sons == n + 1 && (c.infos[k].quinte >= 0 || c.omissible (c.infos[k], c.infos[k].fondamentale)))
         {
             c.manque.push_back (1);
             if (pourGenerer)
-                p.remarques.push_back ("accord " + std::to_string (k + 1) + " : quinte omise, " + std::to_string (n) + " voix pour " + std::to_string (sons) + " sons");
+                p.remarques.push_back ("accord " + std::to_string (k + 1) + " : "
+                                       + (c.infos[k].quinte >= 0 && c.omissible (c.infos[k], c.infos[k].fondamentale) ? "quinte ou fondamentale omise"
+                                          : c.infos[k].quinte >= 0 ? "quinte omise" : "fondamentale omise (dans la basse jouee)")
+                                       + ", " + std::to_string (n) + " voix pour " + std::to_string (sons) + " sons");
         }
         else
             return refuser ("voix", std::to_string (n) + " voix pour un accord de " + std::to_string (sons) + " sons (accord "

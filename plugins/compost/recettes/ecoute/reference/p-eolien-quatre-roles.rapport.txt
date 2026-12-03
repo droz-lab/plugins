@@ -1,4 +1,4 @@
-Compost, moteur 0.15.0, format de base 1
+Compost, moteur 0.16.0, format de base 1
 Recette : Etape P : quatre roles comme quatre pistes du plugin (la eolien, reglages par defaut sauf la basse) ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
 
 Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -56,3 +56,20 @@ Melodie : densite croches, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornem
   mesure   3, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
   mesure   3, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
   mesure   4, temps 1     melodie-squelette : si4, tierce de l'accord
+Melodie contre accords : 13 avis (il signale et propose, ne corrige rien)
+  avertissement critique-doublure : mesure 1, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
+  avertissement critique-croisement : mesure 1, temps 2 : la melodie (si4) passe sous la voix haute des accords (do5)
+  avertissement critique-doublure : mesure 1, temps 3 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
+  avertissement critique-doublure : mesure 1, temps 4 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
+  avertissement critique-doublure : mesure 2, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
+  avertissement critique-croisement : mesure 2, temps 2 : la melodie (si4) passe sous la voix haute des accords (do5)
+  avertissement critique-croisement : mesure 2, temps 3 : la melodie (la4) passe sous la voix haute des accords (do5)
+  avertissement critique-croisement : mesure 2, temps 4 : la melodie (si4) passe sous la voix haute des accords (do5)
+  avertissement critique-croisement : mesure 3, temps 1 : la melodie (do5) passe sous la voix haute des accords (mi5)
+  avertissement critique-croisement : mesure 3, temps 2 : la melodie (si4) passe sous la voix haute des accords (mi5)
+  avertissement critique-croisement : mesure 3, temps 3 : la melodie (do5) passe sous la voix haute des accords (mi5)
+  avertissement critique-croisement : mesure 3, temps 4 : la melodie (do5) passe sous la voix haute des accords (mi5)
+  avertissement critique-croisement : mesure 4, temps 1 : la melodie (si4) passe sous la voix haute des accords (re5)
+Propositions :
+  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (13 avis -> 1)
+  laisser : laisser tel quel (13 avis -> 13)

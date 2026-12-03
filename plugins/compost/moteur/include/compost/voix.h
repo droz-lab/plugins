@@ -83,6 +83,11 @@ struct DemandeVoix
     std::vector<Tessiture> tessitures; // vide : celles du profil d'ecriture. Une seule : pour toutes les voix
     Ecriture ecriture;
     bool boucle = true;          // la progression se rejoue : le dernier accord mene au premier
+    // Basse jouee a part (voix elastiques, regle voix-basse-libre) : une ligne de basse posee porte la basse de
+    // l'accord ; la voix la plus grave de la realisation est alors une voix d'accord comme les autres (regle voix-basse
+    // eteinte) et, dans un accord d'au moins quatre sons en etat fondamental, la fondamentale peut manquer au lieu de
+    // la quinte (voicing sans fondamentale). Faux : comme avant.
+    bool basseLibre = false;
 };
 
 struct Realisation

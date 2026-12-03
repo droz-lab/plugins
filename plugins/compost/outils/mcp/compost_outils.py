@@ -141,12 +141,15 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
                         titre: str | None = None, recette: dict | None = None, dossier: str | None = None,
                         nom: str | None = None, basse: str | None = None, approche: str | None = None,
                         arpege: str | None = None, vitesse: str | None = None, motif: str | None = None,
-                        melodie: str | None = None) -> str:
+                        melodie: str | None = None, elastiques: bool = False,
+                        sorties: str | None = None) -> str:
     """Compose une recette et ecrit <nom>.json, .mid, .musicxml et .rapport.txt dans le dossier. Rend le rapport
     et les chemins. `recette` : une recette complete, qui remplace tous les autres reglages (sauf dossier, nom).
     `basse` (jeu : motif, tenue, pulsee, fondamentale-quinte, octaves, marchante), `approche`, `arpege` (ordre) et
     `vitesse` posent la section "roles" (palier 3, etape M) ; `melodie` (densite : blanches, noires, croches) pose une
-    melodie liee aux accords (etape O) ; `motif` : le jeu d'accords (harmonie.motif)."""
+    melodie liee aux accords (etape O) ; `motif` : le jeu d'accords (harmonie.motif). `elastiques` : voix elastiques
+    (voix.elastiques, palier 4, etape S : le nombre de voix suit les roles poses) ; `sorties` : roles, un-canal ou
+    voix-separees (export.sorties, avec des roles)."""
     if recette is None:
         if not (tonique and mode and style):
             raise ErreurCompost("tonique, mode et style sont necessaires (ou une recette complete)")
@@ -178,6 +181,10 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
             roles["melodie"] = {"densite": melodie}
         if roles:
             recette["roles"] = roles
+        if elastiques:
+            recette["voix"]["elastiques"] = True
+        if sorties:
+            recette["export"]["sorties"] = sorties
     elif not isinstance(recette, dict):
         raise ErreurCompost("recette : un objet JSON au format de savoir/FORMAT.md, \"La recette\"")
     if not nom:

@@ -110,6 +110,18 @@
         "licence": "a nous"
       },
       "test": "reference"
+    },
+    {
+      "id": "export-sorties",
+      "titre": "Sorties combinables (export.sorties, avec des roles) : roles (Basse canal 1, Accords 2 avec toutes leurs voix, Arpege 3, Melodie 4 : la table d'avant), un-canal (tout dans une piste canal 1 ; deux notes de meme hauteur qui se chevauchent n'en font qu'une, la seconde attaque coupe la premiere), voix-separees (Basse, chaque voix d'accord, Arpege, Melodie, chacune sa piste et son canal, dans cet ordre, le canal 10 de la batterie General MIDI saute)",
+      "niveau": "I",
+      "signe": "Fx (reponse 7 du 2026-12-03 : un canal, par roles, ou tout separe en voix monophoniques)",
+      "source": {
+        "ref": "DECISIONS.md, reponses au cadrage du palier 3, 7 ; paliers/PALIER-4.md 8.4 ; carte General MIDI des percussions (canal 10)",
+        "url": "https://notebook.zoeblade.com/General_MIDI_Percussion_Map.html",
+        "licence": "aucun texte repris"
+      },
+      "test": "elastiques"
     }
   ]
 }

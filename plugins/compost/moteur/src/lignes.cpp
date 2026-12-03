@@ -357,9 +357,11 @@ std::vector<int> ciblesBasse (const Composition& c, const ReglagesBasse& r)
         const auto& h = c.realisation.hauteurs[k];
         if (h.empty())
             return {};
+        // Basse libre (voix elastiques) : la basse de l'accord, que la realisation ne porte plus forcement en bas.
+        const int cl = c.basseLibre && k < c.basseDe.size() ? c.basseDe[k] : classe12 (h[0]);
         if (cibles.empty())
         {
-            cibles.push_back (auPlusPres (classe12 (h[0]), milieu, r.registre.bas, r.registre.haut));
+            cibles.push_back (auPlusPres (cl, milieu, r.registre.bas, r.registre.haut));
             continue;
         }
         // Au plus proche de la cible d'avant ; quand deux octaves sont a une quinte au plus (quarte montante ou quinte
@@ -368,11 +370,11 @@ std::vector<int> ciblesBasse (const Composition& c, const ReglagesBasse& r)
         const int avant = cibles.back();
         int mieux = -1;
         for (int p = r.registre.bas; p <= r.registre.haut; ++p)
-            if (classe12 (p) == classe12 (h[0]) && std::abs (p - avant) <= 7
+            if (classe12 (p) == cl && std::abs (p - avant) <= 7
                 && (mieux < 0 || std::abs (p - milieu) < std::abs (mieux - milieu)
                     || (std::abs (p - milieu) == std::abs (mieux - milieu) && std::abs (p - avant) < std::abs (mieux - avant))))
                 mieux = p;
-        cibles.push_back (mieux >= 0 ? mieux : auPlusPres (classe12 (h[0]), avant, r.registre.bas, r.registre.haut));
+        cibles.push_back (mieux >= 0 ? mieux : auPlusPres (cl, avant, r.registre.bas, r.registre.haut));
     }
     return cibles;
 }
@@ -418,7 +420,8 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
         const int prochaine = suite ? cibles[static_cast<size_t> ((k + 1) % n)] : -1;
         const auto sec = static_cast<std::uint32_t> (c.sectionDe[ks]);
         const Cle cle { rec.graine, roleBasse, sec, static_cast<std::uint32_t> (k), 0, Usage::basseApproche };
-        const std::string raisonCible = "basse-cible : " + nomHauteur (x, cible, ks) + ", la voix grave de l'accord";
+        const std::string raisonCible = "basse-cible : " + nomHauteur (x, cible, ks)
+                                        + (c.basseLibre ? ", la basse de l'accord (voix elastiques)" : ", la voix grave de l'accord");
 
         // Les attaques de la case : (debut, fin, hauteur, force, raison).
         struct Attaque
@@ -554,8 +557,18 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
         d.ecriture = rec.ecriture;
         d.boucle = rec.boucle;
         auto h = c.realisation.hauteurs;
-        for (size_t k = 0; k < h.size(); ++k)
-            h[k][0] = cibles[k];
+        if (c.basseLibre)
+        {
+            // Basse libre : la ligne s'ajoute sous les voix d'accord (elle ne remplace aucune voix).
+            ++d.voix;
+            d.tessitures.insert (d.tessitures.begin(), r.registre);
+            d.tessitures[1] = Tessiture { 0, 127 };
+            for (size_t k = 0; k < h.size(); ++k)
+                h[k].insert (h[k].begin(), cibles[k]);
+        }
+        else
+            for (size_t k = 0; k < h.size(); ++k)
+                h[k][0] = cibles[k];
         const auto cr = critiquer (base, d, h);
         for (const auto& v : cr.verdicts)
             if ((v.voix == 0 || v.autre == 0) && v.gravite != Gravite::licence)
@@ -653,7 +666,8 @@ LigneRole arpeger (const Base& base, const Composition& c, const ReglagesArpege&
     const Recette& rec = c.recette;
     const double npc = noiresParCaseDe (rec);
     const double mesure = static_cast<double> (rec.temps);
-    const bool sansBasse = r.voix == 1 || (r.voix < 0 && bassePosee);
+    // Basse libre (voix elastiques) : la realisation ne porte que des voix d'accord, "haut" les joue toutes.
+    const bool sansBasse = ! c.basseLibre && (r.voix == 1 || (r.voix < 0 && bassePosee));
     const int n = static_cast<int> (c.accords.size());
     std::map<int, size_t> sonne; // hauteur -> rang de sa derniere note
     int derniere = -1;
@@ -901,6 +915,99 @@ std::vector<Verdict> critiquerMelodie (const Base& base, const Composition& c, c
         avant = static_cast<int> (i);
     }
     return v;
+}
+
+std::vector<Avis> critiquerMelodieAccords (const Base& base, const Composition& c)
+{
+    std::vector<Avis> avis;
+    const auto& m = c.melodie;
+    const Mode* mode = base.mode (c.recette.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (! c || s == nullptr || s->periode != 12 || m.notes.empty() || c.realisation.hauteurs.empty())
+        return avis;
+    const double npc = noiresParCaseDe (c.recette);
+    const int temps = c.recette.temps;
+    const size_t premiere = static_cast<size_t> (premiereVoixAccords (c));
+    const auto x = contexteDe (base, c);
+    if (! x.erreur.empty())
+        return avis;
+    // Les attaques d'une ligne a une date (densite).
+    const auto attaques = [&] (const LigneRole& l, double t, std::vector<int>& sortie) {
+        for (const auto& n : l.notes)
+            if (std::abs (n.debut - t) < epsilon)
+                sortie.push_back (n.hauteur);
+    };
+    int octaveAvant = -1; // note de melodie precedente (jugee) doublee a l'octave par la voix haute, -1 sinon
+    for (size_t i = 0; i < m.notes.size() && i < m.raisons.size(); ++i)
+    {
+        const auto& n = m.notes[i];
+        const bool fort = estSquelette (m.raisons[i]);
+        const bool longue = n.fin - n.debut >= 1.0 - epsilon;
+        if (! fort && ! longue)
+            continue;
+        const size_t k = std::min (c.realisation.hauteurs.size() - 1, static_cast<size_t> (std::max (0.0, std::floor (n.debut / npc + epsilon))));
+        const auto& h = c.realisation.hauteurs[k];
+        if (h.size() <= premiere)
+            continue;
+        const auto nom = [&] (int hauteur) { return nomHauteur (x, hauteur, k); };
+        const int mesure = static_cast<int> (std::floor (n.debut / temps + epsilon));
+        const double dansMesure = n.debut - mesure * temps;
+        std::string lieu = "mesure " + std::to_string (mesure + 1) + ", temps " + std::to_string (static_cast<int> (std::floor (dansMesure + epsilon)) + 1);
+        if (std::abs (dansMesure - std::round (dansMesure)) > epsilon)
+            lieu += " et demi";
+        const auto dire = [&] (const char* regle, int voix, int accord, std::string texte) {
+            avis.push_back ({ regle, Gravite::avertissement, static_cast<int> (k), n.debut, n.hauteur, accord, voix, lieu + " : " + texte });
+        };
+        size_t haute = premiere;
+        for (size_t v = premiere; v < h.size(); ++v)
+            if (h[v] > h[haute])
+                haute = v;
+        // Croisement (regle critique-croisement) : la melodie sous la voix haute des accords.
+        if (n.hauteur < h[haute])
+            dire ("critique-croisement", static_cast<int> (haute), h[haute],
+                  "la melodie (" + nom (n.hauteur) + ") passe sous la voix haute des accords (" + nom (h[haute]) + ")");
+        // Doublure (regle critique-doublure) : la voix haute des accords joue la melodie, a l'unisson, ou a l'octave
+        // au-dessous quand elle la suit d'une note a l'autre (octaves paralleles : les deux lignes fusionnent).
+        {
+            const int d = n.hauteur - h[haute];
+            const bool unisson = d == 0;
+            const bool suit = d == 12 && octaveAvant >= 0 && octaveAvant != n.hauteur;
+            if (unisson || suit)
+                dire ("critique-doublure", static_cast<int> (haute), h[haute],
+                      "la voix haute des accords (" + nom (h[haute]) + ") double la melodie "
+                          + (unisson ? std::string ("a l'unisson") : "a l'octave d'une note a l'autre") + " (" + nom (n.hauteur) + ")");
+            octaveAvant = d == 12 ? n.hauteur : -1;
+        }
+        // Seconde (regle critique-seconde) : la melodie un demi-ton (seconde mineure) ou une neuvieme mineure au-dessus
+        // d'une voix d'accord qui sonne (la "note a eviter" du jazz).
+        for (size_t j = h.size(); j-- > premiere;)
+        {
+            const int d = n.hauteur - h[j];
+            if (d == 1 || d == 13)
+            {
+                dire ("critique-seconde", static_cast<int> (j), h[j],
+                      std::string ("la melodie (") + nom (n.hauteur) + ") est " + (d == 1 ? "une seconde mineure" : "une neuvieme mineure")
+                          + " au-dessus d'une voix d'accord (" + nom (h[j]) + ")");
+                break;
+            }
+        }
+        // Densite (regle critique-densite) : sur une attaque d'accord, plus de cinq hauteurs attaquees ensemble dans moins
+        // d'une octave et demie (melodie, voix d'accord, basse et arpege qui attaquent a la meme date).
+        if (std::abs (n.debut - static_cast<double> (k) * npc) < epsilon)
+        {
+            std::vector<int> ensemble { n.hauteur };
+            for (size_t v = premiere; v < h.size(); ++v)
+                ensemble.push_back (h[v]);
+            attaques (c.basse, n.debut, ensemble);
+            attaques (c.arpege, n.debut, ensemble);
+            std::sort (ensemble.begin(), ensemble.end());
+            ensemble.erase (std::unique (ensemble.begin(), ensemble.end()), ensemble.end());
+            if (ensemble.size() > 5 && ensemble.back() - ensemble.front() < 18)
+                dire ("critique-densite", -1, -1, std::to_string (ensemble.size()) + " notes attaquees ensemble entre " + nom (ensemble.front())
+                                                       + " et " + nom (ensemble.back()) + " (moins d'une octave et demie)");
+        }
+    }
+    return avis;
 }
 
 LigneRole composerMelodie (const Base& base, const Composition& c, const ReglagesMelodie& r)
