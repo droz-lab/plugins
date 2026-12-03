@@ -35,7 +35,8 @@ liste dit le style ou elle est la plus courante (score), et un filtre par style 
 0.0.12 (2026-12-02, etape I, familles de fonctions) : chaque ligne de la liste porte ses familles (cadence parfaite,
 plagale, rompue, demi-cadence, andalouse, axe I V vi IV, annees 50, anatole, ii V I, double plagale, eolienne, navette,
 marche, cycle des quintes, dominante secondaire, emprunt, sans dominante), et un second filtre ouvre la liste par une
-famille. Rien ne change a l'ecoute.
+famille. Rien ne change a l'ecoute. Version 0.0.14 (2026-12-03, etape K) : 18 familles, la cadence phrygienne (iv
+vers V en mineur, la suite finit sur V) en plus, et l'andalouse reconnue aussi depuis le majeur relatif (vi V IV III).
 
 ## Intention
 
@@ -320,8 +321,9 @@ Set, repli par memoire partagee entre processus.
   EN et FR, Open Music Theory, Biamonte 2010, Temperley 2011), lues sur les accords (fondamentale et qualite), boucle
   comprise ; une progression peut en porter plusieurs. SUPPOSE (0.0.12) : marche harmonique a partir de trois enonces
   d'un modele de deux accords ; filtre d'affichage seulement, comme celui des styles ; en boucle, la reprise compte
-  (V I IV en boucle est un cycle de quintes) ; l'andalouse n'est cherchee que sur la tonique mineure (pas en majeur
-  relatif, vi V IV III) ; menus deroulants sans double-clic, le defaut ecrit dans l'info-bulle (comme les autres menus).
+  (V I IV en boucle est un cycle de quintes) ; l'andalouse est cherchee sur la tonique mineure et, depuis 0.0.14, depuis
+  le majeur relatif (vi V IV III majeur) ; la cadence phrygienne (0.0.14) ne regarde le renversement que s'il est ecrit
+  (les progressions du catalogue sont a l'etat fondamental : iv V qui finit sur V compte, iv64 V non) ; menus deroulants sans double-clic, le defaut ecrit dans l'info-bulle (comme les autres menus).
 - Pistes (0.0.13, etape J ; cadrage du catalogue, section 6 ; reponse 7c de Fx, "essayer d'abord le port virtuel") :
   l'option port MIDI virtuel est la, coupee par defaut. SUPPOSE (0.0.13) : l'option est ecrite avant l'essai dans Live,
   parce que l'essai en a besoin (Live ne garde pas les canaux en routage interne ni vers un port) ; elle mire ce que

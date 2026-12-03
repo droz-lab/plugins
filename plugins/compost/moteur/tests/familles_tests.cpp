@@ -89,6 +89,11 @@ void exemples (const Base& base)
     non (base, "famille-andalouse", { "eolien", { "i", "bVII", "bVI", "v" } });              // v mineur : pas de sensible
     non (base, "famille-andalouse", { "eolien", { "i", "bVI", "bVII", "V" } });              // pas une descente
     non (base, "famille-andalouse", { "eolien", { "bVII", "bVI", "V", "i" }, false });       // une fois, coupee
+    // Lue depuis le majeur relatif (etape K) : vi V IV III, le III majeur.
+    oui (base, "famille-andalouse", { "ionien", { "vi", "V", "IV", "III" } });              // Am G F E en do majeur
+    oui (base, "famille-andalouse", { "ionien", { "vi", "V", "IV", "III7" }, false });
+    non (base, "famille-andalouse", { "ionien", { "vi", "V", "IV", "iii" } });               // iii mineur : pas de dominante du vi
+    non (base, "famille-andalouse", { "ionien", { "vi", "IV", "V", "III" } });               // pas une descente
 
     // Axe : I V vi IV et rotations ; mineur i bVI bIII bVII.
     oui (base, "famille-axe", { "ionien", { "I", "V", "vi", "IV" } });
@@ -174,6 +179,14 @@ void exemples (const Base& base)
     oui (base, "famille-demi-cadence", { "eolien", { "i", "iv", "V" } });
     non (base, "famille-demi-cadence", { "ionien", { "I", "V", "I" }, false });
     non (base, "famille-demi-cadence", { "eolien", { "i", "iv", "v" }, false });
+    // Demi-cadence phrygienne (etape K) : iv (ou iv6) vers V en mineur, la suite finit sur ce V.
+    oui (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv", "V" } });
+    oui (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv6", "V" }, false });
+    oui (base, "famille-cadence-phrygienne", { "eolien", { "i", "v", "iv6", "V" }, false }); // v iv6 V (Wikipedia)
+    non (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv64", "V" }, false });     // quarte et sixte
+    non (base, "famille-cadence-phrygienne", { "eolien", { "iv", "V", "i" }, false });       // ne finit pas sur V
+    non (base, "famille-cadence-phrygienne", { "ionien", { "I", "IV", "V" }, false });       // en majeur, IV majeur
+    non (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv", "v" }, false });       // v mineur
     non (base, "famille-demi-cadence", { "ionien", { "I", "IV", "V", "I" } });              // la boucle finit sur I
     oui (base, "famille-demi-cadence", { "ionien", { "V", "I", "IV", "V" }, false });
 

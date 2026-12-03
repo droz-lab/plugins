@@ -14,10 +14,10 @@
     },
     {
       "id": "famille-andalouse",
-      "titre": "Cadence andalouse : quatre accords voisins i, bVII, bVI, V (tonique mineure, un accord sur le septieme degre abaisse, un accord majeur sur le sixieme abaisse, V majeur). Le bVII peut etre mineur (Am Gm F E7), le V porter sa septieme",
+      "titre": "Cadence andalouse : quatre accords voisins i, bVII, bVI, V (tonique mineure, un accord sur le septieme degre abaisse, un accord majeur sur le sixieme abaisse, V majeur). Le bVII peut etre mineur (Am Gm F E7), le V porter sa septieme. Lue aussi depuis le majeur relatif : vi, V, IV, III majeur (etape K)",
       "niveau": "C",
       "source": {
-        "ref": "Wikipedia, Andalusian cadence (\"i-bVII-bVI-V progression with respect to the Aeolian mode\"), lue le 2026-12-02 ; le meme schema s'appelle Lament chez Open Music Theory (intro to pop schemas)",
+        "ref": "Wikipedia, Andalusian cadence (\"i-bVII-bVI-V progression with respect to the Aeolian mode\"), lue le 2026-12-02 ; le meme schema s'appelle Lament chez Open Music Theory (intro to pop schemas) ; majeur relatif : ancienne version de l'article (\"vi - V - IV - III with respect to a major key\"), lue le 2026-12-03 sur une copie IPFS (https://bafybeiemxf5abjwjbikoz4mc3a3dla6ual3jsgpdr4cjr3oz3evfyavhwq.ipfs.4everland.io/wiki/Andalusian_cadence.html) ; la version en ligne du 2026-12-03 ne l'ecrit plus et parle de iv-III-II-I (vue phrygienne)",
         "url": "https://en.wikipedia.org/wiki/Andalusian_cadence",
         "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
       },
@@ -154,6 +154,17 @@
         "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
       },
       "test": "familles"
+    },
+    {
+      "id": "famille-cadence-phrygienne",
+      "niveau": "C",
+      "test": "familles",
+      "titre": "Cadence phrygienne : demi-cadence iv (ou iv6) vers V dans un mode a tierce mineure, la suite finit sur ce V. Le renversement n'est verifie que s'il est ecrit (les progressions du catalogue sont a l'etat fondamental, la basse vient de la conduite des voix) ; un iv en quarte et sixte ne compte pas",
+      "source": {
+        "ref": "Wikipedia, Cadence (\"a half cadence iv6-V in minor\", basse du sixieme degre au cinquieme par demi-ton), lue le 2026-12-03",
+        "url": "https://en.wikipedia.org/wiki/Cadence",
+        "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
+      }
     },
     {
       "id": "famille-quintes",
