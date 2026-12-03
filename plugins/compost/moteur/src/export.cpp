@@ -1,5 +1,6 @@
 // Exports d'une composition : MIDI, MusicXML, rapport (paliers/PALIER-1.md, module 11 ; regles export-*).
 #include "compost/recette.h"
+#include "compost/lignes.h"
 #include "compost/motifs.h"
 #include "compost/version.h"
 
@@ -263,8 +264,13 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     if (voix <= 0 || voix > 16 || fin > 0x0FFFFFFFu)
         return {};
 
-    // Les notes de chaque piste.
-    const int pistes = r.pistes == Pistes::voix ? voix : 1;
+    // Les notes de chaque piste. Avec une basse posee (section "roles"), les pistes d'accords ne gardent que les voix
+    // au-dessus de la voix grave (regle export-roles) ; sans "roles", tout est comme avant, a l'octet.
+    const bool roles = ! r.roles.aucun();
+    const int premiere = r.roles.basse ? 1 : 0;
+    if (voix - premiere <= 0)
+        return {};
+    const int pistes = r.pistes == Pistes::voix ? voix - premiere : 1;
     std::vector<std::vector<Note>> notes (static_cast<size_t> (pistes));
     // Un motif autre que le plaque (regle motif-lecture) : les notes viennent de compost::rythmer, une piste a la fois,
     // avec la force de chaque frappe. Sans motif, le chemin d'avant, a l'octet.
@@ -275,7 +281,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         const double noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
         for (int p = 0; p < pistes; ++p)
         {
-            const auto masque = r.pistes == Pistes::voix ? (1u << static_cast<unsigned> (p)) : voixToutes;
+            const auto masque = r.pistes == Pistes::voix ? (1u << static_cast<unsigned> (p + premiere))
+                                                         : (voixToutes & ~((1u << static_cast<unsigned> (premiere)) - 1u));
             for (const auto& nr : rythmer (compile, c.realisation.hauteurs, noiresParCase, false, masque))
             {
                 const auto tick = [] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * ticksNoire)); };
@@ -290,15 +297,15 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     {
         const auto& h = c.realisation.hauteurs[k];
         const std::uint32_t debut = dureeAccord * static_cast<std::uint32_t> (k);
-        for (int v = 0; v < voix; ++v)
+        for (int v = premiere; v < voix; ++v)
         {
-            auto& liste = notes[static_cast<size_t> (r.pistes == Pistes::voix ? v : 0)];
+            auto& liste = notes[static_cast<size_t> (r.pistes == Pistes::voix ? v - premiere : 0)];
             const int hauteur = h[static_cast<size_t> (v)];
             if (r.pistes == Pistes::une)
             {
                 // Une seule piste : un unisson entre deux voix ne fait qu'une note.
                 bool deja = false;
-                for (int w = 0; w < v; ++w)
+                for (int w = premiere; w < v; ++w)
                     deja = deja || h[static_cast<size_t> (w)] == hauteur;
                 if (deja)
                     continue;
@@ -321,7 +328,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         o.push_back (b);
     mot32 (o, 6);
     mot16 (o, 1);                                       // format 1
-    mot16 (o, static_cast<std::uint32_t> (1 + pistes)); // carte de tempo + pistes de notes
+    const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0);
+    mot16 (o, static_cast<std::uint32_t> (1 + pistes + pistesRoles)); // carte de tempo + pistes de notes
     mot16 (o, ticksNoire);
 
     // Piste 1 : la carte de tempo. Nom de la sequence, mesure, tempo, a la date 0.
@@ -332,6 +340,51 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     tempo.push_back ({ 0, 0, 2, 0, meta (0x51, { static_cast<std::uint8_t> (us >> 16), static_cast<std::uint8_t> (us >> 8),
                                                  static_cast<std::uint8_t> (us) }) });
     ecrirePiste (o, tempo, fin);
+
+    // Une piste de notes. Sans "roles" : canal 1 partout (en format 1, les pistes separent deja les voix ; le canal 10
+    // est la batterie en General MIDI). Avec "roles" : la table role vers canal, basse 1, accords 2, arpege 3
+    // (regle export-roles).
+    const auto piste = [&] (const std::string& nom, std::uint8_t canal, const std::vector<Note>& liste)
+    {
+        std::vector<Evenement> ev;
+        ev.push_back ({ 0, 0, 0, 0, texteMeta (0x03, nom) });
+        for (const auto& note : liste)
+        {
+            if (note.hauteur < 0 || note.hauteur > 127)
+                return false;
+            const auto h = static_cast<std::uint8_t> (note.hauteur);
+            ev.push_back ({ note.debut, 2, note.hauteur, canal,
+                            { static_cast<std::uint8_t> (0x90 | canal), h,
+                              static_cast<std::uint8_t> (note.velocite >= 0 ? note.velocite : r.velocite) } });
+            ev.push_back ({ note.fin, 1, note.hauteur, canal, { static_cast<std::uint8_t> (0x80 | canal), h, 64 } });
+        }
+        ecrirePiste (o, ev, fin);
+        return true;
+    };
+    const auto deLigne = [&] (const LigneRole& l)
+    {
+        std::vector<Note> liste;
+        for (const auto& nr : l.notes)
+        {
+            const auto d = static_cast<std::uint32_t> (std::llround (nr.debut * ticksNoire));
+            const auto f = std::min (fin, static_cast<std::uint32_t> (std::llround (nr.fin * ticksNoire)));
+            if (f > d)
+                liste.push_back ({ nr.hauteur, d, f, std::clamp (r.velocite * nr.force / forceAttaque, 1, 127) });
+        }
+        return liste;
+    };
+    if (roles)
+    {
+        if (r.roles.basse && ! piste ("Basse", 0, deLigne (c.basse)))
+            return {};
+        for (int p = 0; p < pistes; ++p)
+            if (! piste (r.pistes == Pistes::voix ? "Voix " + std::to_string (p + 1 + premiere) : std::string ("Accords"), 1,
+                         notes[static_cast<size_t> (p)]))
+                return {};
+        if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege)))
+            return {};
+        return o;
+    }
 
     for (int p = 0; p < pistes; ++p)
     {
@@ -384,6 +437,245 @@ std::optional<Orthographe> orthographier (const Base& base, const Composition& c
     return o;
 }
 
+namespace
+{
+// Une ligne (basse, arpege) en partie MusicXML d'une portee (regle export-roles). La duree ecrite d'une note va jusqu'a
+// l'attaque suivante (ou la fin de la case) quand le silence qui l'en separe est plus court que la moitie de la note :
+// le gate et le swing se jouent, ils ne s'ecrivent pas. Grille : 24 divisions par noire, dates arrondies au 1/32 (au
+// 1/32 de triolet pour un arpege en triolets). Liaisons aux barres de mesure et entre les morceaux d'une duree.
+std::string partieLigne (const Systeme& s, Degre ton, const Mode& mode, const Armature& arm, const Composition& c, const LigneRole& l,
+                         const char* id, bool arpege)
+{
+    const Recette& r = c.recette;
+    const auto* noms = lettres (s);
+    if (noms == nullptr)
+        return {};
+    constexpr int D = 24;
+    const int mesure = r.temps * D;
+    const double npc = static_cast<double> (r.temps) / r.accordsParMesure;
+    const size_t n = c.accords.size();
+    const int mesures = static_cast<int> ((n + static_cast<size_t> (r.accordsParMesure) - 1) / static_cast<size_t> (r.accordsParMesure));
+    const int total = mesures * mesure;
+    const double pasD = arpege ? r.roles.reglagesArpege.pas * D : 3.0;
+    const int q = std::abs (pasD / 3.0 - std::round (pasD / 3.0)) < 1.0e-9 ? 3 : 2;
+    const auto grille = [&] (double noires) { return static_cast<int> (std::llround (noires * D / q)) * q; };
+
+    // Les notes ecrites : (debut, fin, hauteur), sans chevauchement.
+    struct Ecrite
+    {
+        int d, f, h;
+        size_t k;
+    };
+    std::vector<Ecrite> e;
+    for (size_t i = 0; i < l.notes.size(); ++i)
+    {
+        const auto& nr = l.notes[i];
+        const size_t k = std::min (n - 1, static_cast<size_t> (std::max (0.0, std::floor (nr.debut / npc + 1.0e-9))));
+        const double finCase = static_cast<double> (k + 1) * npc;
+        double suivante = finCase;
+        if (i + 1 < l.notes.size() && l.notes[i + 1].debut < finCase - 1.0e-9)
+            suivante = l.notes[i + 1].debut;
+        double f = std::min (nr.fin, suivante);
+        if (suivante - f <= 0.5 * (f - nr.debut) + 1.0e-9)
+            f = suivante;
+        const int d = grille (nr.debut), fi = std::min (grille (f), total);
+        if (fi <= d || (! e.empty() && d < e.back().f))
+            continue;
+        e.push_back ({ d, fi, nr.hauteur, k });
+    }
+
+    // Orthographe : le nom que la note a dans son accord, sinon dans la gamme, sinon le moins altere (diese si la ligne
+    // monte ensuite, bemol si elle descend).
+    std::vector<Degre> gamme;
+    for (const auto& d : mode.degres)
+        gamme.push_back (s.note (ton, d));
+    const auto orthographe = [&] (size_t i, Degre& nom, int& octave)
+    {
+        const auto sons = notesAccord (s, ton, c.accords[e[i].k]);
+        if (nommer (s, sons, e[i].h, nom, octave) || nommer (s, gamme, e[i].h, nom, octave))
+            return;
+        // Une approche d'un ou deux demi-tons : la lettre voisine de celle de la note suivante (mib vers fa).
+        if (i + 1 < e.size() && e[i + 1].h != e[i].h && std::abs (e[i + 1].h - e[i].h) <= 2)
+        {
+            Degre suivant;
+            int o = 0;
+            if (nommer (s, notesAccord (s, ton, c.accords[e[i + 1].k]), e[i + 1].h, suivant, o) || nommer (s, gamme, e[i + 1].h, suivant, o))
+            {
+                const int lettre = (((suivant.nominal + (e[i].h < e[i + 1].h ? -1 : 1)) % 7) + 7) % 7;
+                std::vector<Degre> voisins;
+                for (int alt = -2; alt <= 2; ++alt)
+                    if (s.classeNote (Degre { lettre, alt }) == s.classe (e[i].h))
+                        voisins.push_back ({ lettre, alt });
+                if (nommer (s, voisins, e[i].h, nom, octave))
+                    return;
+            }
+        }
+        const bool monte = i + 1 < e.size() && e[i + 1].h > e[i].h;
+        std::vector<Degre> candidats;
+        for (int alt : { 0, monte ? 1 : -1, monte ? -1 : 1 })
+            for (int lettre = 0; lettre < 7; ++lettre)
+                if (s.classeNote (Degre { lettre, alt }) == s.classe (e[i].h))
+                    candidats.push_back ({ lettre, alt });
+        nommer (s, candidats, e[i].h, nom, octave);
+    };
+
+    // Les morceaux d'une duree, du plus long au plus court : (divisions, type, point, triolet).
+    struct Morceau
+    {
+        int duree;
+        const char* type;
+        bool point, triolet;
+    };
+    static const Morceau morceaux[] = { { 96, "whole", false, false }, { 72, "half", true, false }, { 48, "half", false, false },
+                                        { 36, "quarter", true, false }, { 24, "quarter", false, false }, { 18, "eighth", true, false },
+                                        { 16, "quarter", false, true }, { 12, "eighth", false, false }, { 9, "16th", true, false },
+                                        { 8, "eighth", false, true }, { 6, "16th", false, false }, { 4, "16th", false, true },
+                                        { 3, "32nd", false, false }, { 2, "32nd", false, true } };
+    const auto decouper = [&] (int duree)
+    {
+        std::vector<const Morceau*> o;
+        while (duree > 0)
+        {
+            const Morceau* pris = nullptr;
+            for (const auto& m : morceaux)
+                if (m.duree <= duree && (q == 3 ? m.duree % 3 == 0 : m.duree % 2 == 0) && (duree - m.duree) % q == 0)
+                {
+                    pris = &m;
+                    break;
+                }
+            if (pris == nullptr)
+                return std::vector<const Morceau*> {};
+            o.push_back (pris);
+            duree -= pris->duree;
+        }
+        return o;
+    };
+    const auto armatureNom = alterationsArmature (arm.quintes);
+    static const std::map<int, const char*> signes { { -2, "flat-flat" }, { -1, "flat" }, { 0, "natural" }, { 1, "sharp" }, { 2, "double-sharp" } };
+
+    // Clef : fa pour la basse ; pour l'arpege, sol si sa hauteur mediane atteint le do central.
+    bool sol = false;
+    if (arpege && ! e.empty())
+    {
+        std::vector<int> h;
+        for (const auto& x : e)
+            h.push_back (x.h);
+        std::nth_element (h.begin(), h.begin() + static_cast<std::ptrdiff_t> (h.size() / 2), h.end());
+        sol = h[h.size() / 2] >= 60;
+    }
+
+    std::string x = "  <part id=\"" + std::string (id) + "\">\n";
+    size_t i = 0;
+    for (int m = 0; m < mesures; ++m)
+    {
+        const int m0 = m * mesure, m1 = m0 + mesure;
+        x += "    <measure number=\"" + std::to_string (m + 1) + "\">\n";
+        if (m == 0)
+            x += "      <attributes><divisions>" + std::to_string (D) + "</divisions><key><fifths>" + std::to_string (arm.quintes)
+                 + "</fifths><mode>" + arm.mode + "</mode></key><time><beats>" + std::to_string (r.temps)
+                 + "</beats><beat-type>4</beat-type></time><clef><sign>" + (sol ? "G" : "F") + "</sign><line>" + (sol ? "2" : "4")
+                 + "</line></clef></attributes>\n";
+        std::map<std::pair<int, int>, int> enCours;
+        int t = m0;
+        bool vide = true;
+        // Une duree ecrite, morceau par morceau : une note (liee) ou un silence.
+        const auto ecrire = [&] (int duree, const Degre* nom, int octave, bool lieAvant, bool lieApres)
+        {
+            const auto parts = decouper (duree);
+            if (parts.empty())
+                return false;
+            for (size_t p = 0; p < parts.size(); ++p)
+            {
+                const bool stop = lieAvant || p > 0, start = lieApres || p + 1 < parts.size();
+                x += "      <note>";
+                if (nom == nullptr)
+                    x += "<rest/>";
+                else
+                {
+                    const int lettre = ((nom->nominal % 7) + 7) % 7;
+                    x += "<pitch><step>" + (*noms)[static_cast<size_t> (lettre)].substr (0, 1) + "</step>";
+                    if (nom->alteration != 0)
+                        x += "<alter>" + std::to_string (nom->alteration) + "</alter>";
+                    x += "<octave>" + std::to_string (octave) + "</octave></pitch>";
+                }
+                x += "<duration>" + std::to_string (parts[p]->duree) + "</duration>";
+                if (nom != nullptr && stop)
+                    x += "<tie type=\"stop\"/>";
+                if (nom != nullptr && start)
+                    x += "<tie type=\"start\"/>";
+                x += std::string ("<voice>1</voice><type>") + parts[p]->type + "</type>" + (parts[p]->point ? "<dot/>" : "");
+                if (nom != nullptr && ! stop)
+                {
+                    const int lettre = ((nom->nominal % 7) + 7) % 7;
+                    const auto cle = std::make_pair (lettre, octave);
+                    const int courante = enCours.count (cle) ? enCours[cle] : armatureNom[static_cast<size_t> (lettre)];
+                    if (nom->alteration != courante)
+                    {
+                        const auto signe = signes.find (nom->alteration);
+                        if (signe == signes.end())
+                            return false;
+                        x += std::string ("<accidental>") + signe->second + "</accidental>";
+                        enCours[cle] = nom->alteration;
+                    }
+                }
+                if (parts[p]->triolet)
+                    x += "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>";
+                if (nom != nullptr && (stop || start))
+                {
+                    x += "<notations>";
+                    if (stop)
+                        x += "<tied type=\"stop\"/>";
+                    if (start)
+                        x += "<tied type=\"start\"/>";
+                    x += "</notations>";
+                }
+                x += "</note>\n";
+            }
+            return true;
+        };
+        // Une note commencee dans une mesure precedente et liee jusqu'ici : la note de rang i - 1 deborde.
+        if (i > 0 && e[i - 1].f > m0)
+        {
+            Degre nom;
+            int octave = 0;
+            orthographe (i - 1, nom, octave);
+            const int f = std::min (e[i - 1].f, m1);
+            if (! ecrire (f - m0, &nom, octave, true, e[i - 1].f > m1))
+                return {};
+            t = f;
+            vide = false;
+        }
+        while (i < e.size() && e[i].d < m1)
+        {
+            if (e[i].d > t)
+            {
+                if (! ecrire (e[i].d - t, nullptr, 0, false, false))
+                    return {};
+                t = e[i].d;
+            }
+            Degre nom;
+            int octave = 0;
+            orthographe (i, nom, octave);
+            const int f = std::min (e[i].f, m1);
+            if (! ecrire (f - t, &nom, octave, false, e[i].f > m1))
+                return {};
+            t = f;
+            vide = false;
+            ++i;
+        }
+        if (vide && t == m0)
+            x += "      <note><rest measure=\"yes\"/><duration>" + std::to_string (mesure) + "</duration><voice>1</voice></note>\n";
+        else if (t < m1 && ! ecrire (m1 - t, nullptr, 0, false, false))
+            return {};
+        if (m + 1 == mesures)
+            x += "      <barline location=\"right\"><bar-style>light-heavy</bar-style></barline>\n";
+        x += "    </measure>\n";
+    }
+    x += "  </part>\n";
+    return x;
+}
+}
+
 std::string exporterMusicXml (const Base& base, const Composition& c)
 {
     if (! c || c.accords.empty())
@@ -401,7 +693,11 @@ std::string exporterMusicXml (const Base& base, const Composition& c)
     const auto armatureNom = alterationsArmature (arm.quintes);
 
     const int voix = c.realisation.voix;
-    const int grave = voix / 2; // voix de 0 a grave - 1 : portee du bas (regle export-portees)
+    // Avec une basse posee (section "roles"), la partie d'accords commence a la voix 1 (regle export-roles).
+    const int sansGrave = r.roles.basse ? 1 : 0;
+    if (voix - sansGrave <= 0)
+        return {};
+    const int grave = sansGrave + (voix - sansGrave) / 2; // voix de sansGrave a grave - 1 : portee du bas (regle export-portees)
     const int quarts = r.temps / r.accordsParMesure; // duree d'un accord en noires : 4, 3, 2 ou 1
     const char* type = quarts == 4 ? "whole" : quarts >= 2 ? "half" : "quarter";
     const bool point = quarts == 3;
@@ -414,7 +710,26 @@ std::string exporterMusicXml (const Base& base, const Composition& c)
     x += "<score-partwise version=\"4.0\">\n";
     x += "  <work><work-title>" + echapper (r.titre) + "</work-title></work>\n";
     x += "  <identification><encoding><software>Compost</software></encoding></identification>\n";
-    x += "  <part-list><score-part id=\"P1\"><part-name>Harmonie</part-name></score-part></part-list>\n";
+    if (r.roles.aucun())
+        x += "  <part-list><score-part id=\"P1\"><part-name>Harmonie</part-name></score-part></part-list>\n";
+    else
+    {
+        // Une partie par role pose, dans l'ordre de la table des canaux : basse, accords, arpege.
+        x += "  <part-list>";
+        if (r.roles.basse)
+            x += "<score-part id=\"P2\"><part-name>Basse</part-name></score-part>";
+        x += "<score-part id=\"P1\"><part-name>Accords</part-name></score-part>";
+        if (r.roles.arpege)
+            x += "<score-part id=\"P3\"><part-name>Arpege</part-name></score-part>";
+        x += "</part-list>\n";
+        if (r.roles.basse)
+        {
+            const auto partie = partieLigne (*s, *ton, *mode, arm, c, c.basse, "P2", false);
+            if (partie.empty())
+                return {};
+            x += partie;
+        }
+    }
     x += "  <part id=\"P1\">\n";
 
     for (size_t m = 0; m * parMesure < n; ++m)
@@ -434,7 +749,7 @@ std::string exporterMusicXml (const Base& base, const Composition& c)
         {
             if (portee == 2)
                 x += "      <backup><duration>" + std::to_string (r.temps) + "</duration></backup>\n";
-            const int vMin = portee == 1 ? grave : 0;
+            const int vMin = portee == 1 ? grave : sansGrave;
             const int vMax = portee == 1 ? voix : grave;
             // Alterations en cours dans la mesure, par nom et octave : l'armature au depart.
             std::map<std::pair<int, int>, int> enCours;
@@ -450,6 +765,13 @@ std::string exporterMusicXml (const Base& base, const Composition& c)
                 const auto sons = notesAccord (*s, *ton, c.accords[k]);
                 bool premiere = true;
                 std::vector<int> ecrites;
+                if (vMin == vMax)
+                {
+                    // Portee vide (deux voix, la basse posee a part) : un silence de la duree de l'accord.
+                    x += "      <note><rest/><duration>" + std::to_string (quarts) + "</duration><voice>" + std::to_string (portee)
+                         + "</voice><type>" + type + "</type>" + (point ? "<dot/>" : "") + "<staff>" + std::to_string (portee) + "</staff></note>\n";
+                    continue;
+                }
                 for (int v = vMin; v < vMax; ++v)
                 {
                     const int h = c.realisation.hauteurs[k][static_cast<size_t> (v)];
@@ -510,7 +832,15 @@ std::string exporterMusicXml (const Base& base, const Composition& c)
             x += "      <barline location=\"right\"><bar-style>light-heavy</bar-style></barline>\n";
         x += "    </measure>\n";
     }
-    x += "  </part>\n</score-partwise>\n";
+    x += "  </part>\n";
+    if (r.roles.arpege)
+    {
+        const auto partie = partieLigne (*s, *ton, *mode, arm, c, c.arpege, "P3", true);
+        if (partie.empty())
+            return {};
+        x += partie;
+    }
+    x += "</score-partwise>\n";
     return x;
 }
 
@@ -610,13 +940,44 @@ std::string rapport (const Base& base, const Composition& c)
         }
         t += "\n";
     }
-    if (! re.verdicts.empty())
-        t += "\nVerdicts du critique :\n";
-    for (const auto& v : re.verdicts)
+    const auto verdict = [&] (const Verdict& v)
     {
         t += "  accord " + std::to_string (v.accord + 1) + (v.voix >= 0 ? ", voix " + std::to_string (v.voix + 1) : std::string())
              + (v.autre >= 0 ? " et " + std::to_string (v.autre + 1) : std::string()) + " : " + nomGravite (v.gravite) + " "
              + v.regle + " : " + v.texte + "\n";
+    };
+    if (! re.verdicts.empty())
+        t += "\nVerdicts du critique :\n";
+    for (const auto& v : re.verdicts)
+        verdict (v);
+
+    // Les roles poses (section "roles") : chaque note de basse avec sa raison, l'arpege en resume.
+    if (r.roles.basse)
+    {
+        const auto& rb = r.roles.reglagesBasse;
+        t += "\nBasse : jeu " + std::string (nomJeu (rb.jeu)) + ", approche " + nomApproche (approcheDe (rb)) + ", registre "
+             + (s != nullptr ? ecrireHauteur (*s, rb.registre.bas) + " a " + ecrireHauteur (*s, rb.registre.haut) : std::string())
+             + ", " + std::to_string (c.basse.notes.size()) + " notes\n";
+        for (size_t i = 0; i < c.basse.notes.size(); ++i)
+        {
+            const auto& nr = c.basse.notes[i];
+            const int mes = static_cast<int> (std::floor (nr.debut / r.temps + 1.0e-9));
+            std::snprintf (tampon, sizeof tampon, "  mesure %3d, temps %-5g ", mes + 1, nr.debut - mes * r.temps + 1.0);
+            t += tampon + c.basse.raisons[i] + "\n";
+        }
+        if (! c.basse.verdicts.empty())
+            t += "Verdicts du critique sur la basse posee (voix 1 = la basse) :\n";
+        for (const auto& v : c.basse.verdicts)
+            verdict (v);
+    }
+    if (r.roles.arpege)
+    {
+        const auto& ra = r.roles.reglagesArpege;
+        const bool sansBasse = ra.voix == 1 || (ra.voix < 0 && r.roles.basse);
+        std::snprintf (tampon, sizeof tampon, "%.2f", ra.gate);
+        t += "\nArpege : ordre " + std::string (nomOrdre (ra.ordre)) + ", vitesse " + ra.vitesse + ", octaves "
+             + std::to_string (ra.octaves) + ", gate " + tampon + ", redemarrage " + nomRedemarrage (ra.redemarrage) + ", voix "
+             + (sansBasse ? "haut" : "toutes") + ", " + std::to_string (c.arpege.notes.size()) + " notes (regle arpege-ordre)\n";
     }
     return t;
 }

@@ -1,0 +1,42 @@
+Compost, moteur 0.14.0, format de base 1
+Recette : Arpege descendant (etape M) ; la eolien, style style-electro, tempo 120, mesure 4/4, graine 20261203
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.40
+  i7           0.96 bits  entropie  1.67  candidats 13  contexte  2
+  III7         0.32 bits  entropie  1.11  candidats 13  contexte  2
+  iv7          0.04 bits  entropie  0.22  candidats 13  contexte  2
+  VI7          0.06 bits  entropie  0.35  candidats 13  contexte  2
+  total 1.38 bits
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 12.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 6 avertissement(s), deplacement 56 pas
+    1  i7         la2 sol3 mi4 do5
+    2  III7       do3 sol3 mi4 si4
+    3  iv7        re3 do4 fa4 la4
+    4  VI7        fa3 do4 mi4 la4
+    5  i7         la2 do4 mi4 sol4
+    6  III7       do3 si3 mi4 sol4
+    7  iv7        re3 la3 fa4 do5
+    8  VI7        fa3 la3 mi4 do5
+
+Verdicts du critique :
+  accord 1, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 2, voix 4 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 4, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 5, voix 4 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 6, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 8, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+
+Basse : jeu tenue, approche aucune, registre mi1 a sol3, 8 notes
+  mesure   1, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : do3, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : re3, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : fa3, la voix grave de l'accord
+  mesure   5, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   6, temps 1     basse-cible : do3, la voix grave de l'accord
+  mesure   7, temps 1     basse-cible : re3, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : fa3, la voix grave de l'accord
+
+Arpege : ordre descendant, vitesse 1/16, octaves 2, gate 0.60, redemarrage accord, voix haut, 128 notes (regle arpege-ordre)

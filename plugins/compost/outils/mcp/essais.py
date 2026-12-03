@@ -87,6 +87,27 @@ class Generer(unittest.TestCase):
         outils.generer_progression(recette=gardee, dossier=str(self.d), nom="c")
         self.assertEqual((self.d / "a.mid").read_bytes(), (self.d / "c.mid").read_bytes())
 
+    def test_roles_basse_arpege(self):
+        """Palier 3, etape M : basse et arpege poses par l'outil, memes fichiers que la ligne de commande."""
+        r = outils.generer_progression("fa", "ionien", "style-jazz", graine=5, sons=4, progression=["ii", "V", "I", "vi"],
+                                       basse="marchante", approche="corpus", arpege="alberti", vitesse="1/8",
+                                       motif="motif-charleston", dossier=str(self.d), nom="roles")
+        self.assertIn("Basse : jeu marchante, approche corpus", r)
+        self.assertIn("basse-approche", r)
+        self.assertIn("Arpege : ordre alberti, vitesse 1/8", r)
+        recette = json.loads((self.d / "roles.json").read_text(encoding="utf-8"))
+        self.assertEqual(recette["roles"]["basse"], {"jeu": "marchante", "approche": "corpus"})
+        self.assertEqual(recette["harmonie"]["motif"], "motif-charleston")
+        midi = (self.d / "roles.mid").read_bytes()
+        for piste in (b"Basse", b"Accords", b"Arpege"):
+            self.assertIn(piste, midi)
+        outils.generer_progression(recette=recette, dossier=str(self.d), nom="roles2")
+        self.assertEqual(midi, (self.d / "roles2.mid").read_bytes())
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.generer_progression("fa", "ionien", "style-jazz", basse="slap", dossier=str(self.d), nom="non")
+        self.assertIn("roles.basse.jeu", str(e.exception))
+        self.assertFalse((self.d / "non.mid").exists())
+
     def test_nom_par_defaut(self):
         outils.generer_progression("fa#", "dorien", "rock-pop-folk", graine=3, dossier=str(self.d))
         outils.generer_progression("fa#", "dorien", "rock-pop-folk", graine=3, surprise=0.9, dossier=str(self.d))

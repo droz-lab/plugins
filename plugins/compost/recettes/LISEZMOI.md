@@ -22,6 +22,10 @@ par les tests). Pour tout poser dans Live, Set ouvert et script de controle Able
 Etape K2 : `ecoute/k2-electro.json`, `k2-hip-hop`, `k2-reggae`, `k2-metal`, `k2-punk`, une recette par style tire
 de Chordonomicon (`"styles"` : ce style seul), et ce qu'elles donnent dans `ecoute/reference/`.
 
+Etape M (palier 3) : `ecoute/m-basse-*.json` (un jeu de basse chacune) et `ecoute/m-arpege-*.json` (un ordre d'arpege
+chacune), avec une section `roles` ; fichiers dans `ecoute/reference/`, rendus enchaines dans `ecoute/mp3/m-basse.mp3`
+et `ecoute/mp3/m-arpege.mp3` (ordre d'ecoute : `../NOTES.md`, "Etape M").
+
 ## Ecouter et lire
 
 `reference/` garde ce que le moteur en tire : `<nom>.mid`, `<nom>.musicxml` et `<nom>.rapport.txt`. Les tests les

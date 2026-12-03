@@ -39,6 +39,11 @@ famille. Rien ne change a l'ecoute. Version 0.1.0 (2026-12-03, etape K, palier 2
 vers V en mineur, la suite finit sur V) en plus, et l'andalouse reconnue aussi depuis le majeur relatif (vi V IV III). Version 0.1.1 (2026-12-03, etape K2) : cinq styles de plus dans les menus Style,
 Un peu de et le filtre de la liste (Electro, Hip-hop, Reggae, Metal, Punk), mesures dans Chordonomicon (grilles
 d'amateurs, genre de l'artiste, tonalite estimee ; licence non commerciale, seulement tant que Compost est gratuit).
+Version 0.1.2 (2026-12-03, etape M du palier 3) : rien ne change a l'ecoute dans le plugin ; le moteur embarque sait
+poser une ligne de basse (six jeux, de la tenue a la marchante, approches diatonique, quinte, chromatique ou poids du
+corpus FiloBass) et un arpege (dix ordres, vitesse, octaves, gate, redemarrage) sur les accords, chaque note avec sa
+regle. Disponible dans la ligne de commande (section `roles` de la recette) et l'outil MCP `generer_progression` ; le
+plugin s'en servira a l'etape N (`paliers/PALIER-3.md`).
 
 ## Intention
 
@@ -306,6 +311,11 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Palier 3, etape M (0.1.2, moteur seul ; `paliers/PALIER-3.md`, questions 1 a 6). SUPPOSE : jeu de basse par defaut
+  "motif" (la basse fait ce qu'elle fait en 0.1.0) ; approche par defaut diatonique en marchante, aucune ailleurs ;
+  registre mi1 a sol3 ; table role vers canal basse 1, accords 2, arpege 3 ; arpege sans la voix grave quand une basse
+  est posee ; redemarrage "proche" (au plus proche de la derniere note) sans source ouverte.
 
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.

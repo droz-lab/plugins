@@ -19,11 +19,15 @@ enum class Usage : std::uint16_t
 {
     accord = 1,   // le choix d'un accord dans une progression
     catalogue = 2, // un tirage dans la queue du catalogue (regle catalogue-queue) ; pas = numero d'essai
-    rang = 3       // Nouvelle : une position tiree pres du rang (regle catalogue-rang)
+    rang = 3,      // Nouvelle : une position tiree pres du rang (regle catalogue-rang)
+    basseApproche = 4, // la note d'approche d'une ligne de basse (regles basse-approche, basse-approche-corpus) ; mesure = case
+    arpegeMelange = 5  // un echange du melange d'un arpege (regle arpege-ordre) ; mesure = case, pas = tour x 64 + rang
 };
 
 // Qui tire. Memes regles que les usages. 0 : l'harmonie, commune a tous les roles.
 inline constexpr std::uint16_t roleHarmonie = 0;
+// Roles des lignes (paliers/PALIER-3.md, 4.1). Sans lien avec le reglage "role" du plugin (index 0 Basse, 1 Accords).
+inline constexpr std::uint16_t roleBasse = 1, roleArpege = 2, roleMelodie = 3;
 
 struct Cle
 {

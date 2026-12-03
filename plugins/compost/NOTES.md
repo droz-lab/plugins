@@ -18,7 +18,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | cadre le 2026-12-01 ; etapes 1 et 2 faites le 2026-12-02 |
-| 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | cadre le 2026-12-03 (etape L) ; etapes M a P a faire |
+| 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | cadre le 2026-12-03 (etape L) ; M faite le 2026-12-03 (moteur, 0.1.2) ; N a P a faire |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
@@ -1202,3 +1202,53 @@ Tests :
   `partie` en SUPPOSE, question 6), le registre de la basse (cible transposee), les niveaux P, C, I de la base, la
   lecture temps reel (lignes dans la table de taille fixe), l'export sans doublon de basse, les criteres de P.
 - Pas de changement de version ni de code. Suite : etape M (basse et arpeges dans le moteur).
+
+## Etape M : basse et arpeges dans le moteur (2026-12-03), version 0.1.2, moteur 0.14.0
+
+- Module `moteur/include/compost/lignes.h` (sans JUCE) : `ligneDeBasse`, `arpeger`, `ciblesBasse`, `ordreArpege`.
+  Methode "cible puis chemin" (Dias et Guedes 2013). Chaque note porte sa raison (regle et decision), ecrite dans le
+  rapport. Une case de basse ne depend que de sa cible, de la suivante et de ses tirages : test de decoupage.
+- Basse : six jeux (`motif` par defaut = rythme de la ligne de basse du motif d'accords ; `tenue`, `pulsee`,
+  `fondamentale-quinte`, `octaves`, `marchante`) ; approches `aucune`, `diatonique`, `quinte`, `chromatique`, `corpus`
+  (poids de FiloBass, table 4) ; registre mi1 a sol3. La ligne posee est re-critiquee contre les voix d'accord
+  (verdicts qui touchent la basse dans le rapport).
+- Arpege : dix ordres definis par indices (montant, descendant, montant-descendant avec ou sans extremes repetes,
+  convergent, divergent, pivot grave ou aigu, Alberti, melange seme), vitesse 1/4 a 1/32 (triolets, pointees),
+  octaves 1 a 4, gate 0,05 a 2, redemarrage accord, mesure, continu ou proche ; sans la voix grave si une basse est
+  posee.
+- Recette : section facultative `roles` (FORMAT.md) ; `melodie` refusee jusqu'a l'etape O. Exports : une piste MIDI
+  et une partie MusicXML par role (Basse canal 1, Accords canal 2, Arpege canal 3), accords sans la voix grave quand
+  la basse est posee. Sans `roles`, fichiers d'avant a l'octet (seule la ligne de version des rapports monte).
+  MusicXML des roles valide contre le schema 4.0 (22 fichiers, triolets, 3/4, deux accords par mesure, deux voix).
+- Regles nouvelles (`savoir/regles/lignes.json`, test `lignes`) : `basse-cible` (I, signee Claude en attente),
+  `basse-jeu`, `basse-approche`, `basse-chemin`, `basse-registre` (C), `basse-approche-corpus` (P),
+  `basse-critique` (I), `arpege-ordre`, `arpege-alberti`, `arpege-parametres` (C), `arpege-enchainement` (I),
+  `export-roles` (I). Hasard : usages 4 et 5, roles 1 (basse), 2 (arpege), 3 (melodie, reserve).
+- Ligne de commande : la recette suffit. MCP : `generer_progression` prend `basse`, `approche`, `arpege`, `vitesse`,
+  `motif` (essai `test_roles_basse_arpege`).
+- Decide en route (SUPPOSE) : la cible reste au plus proche de la precedente, mais entre deux octaves a une quinte au
+  plus, celle du cote du milieu du registre (sans cela un cycle de quintes monte au plafond : constate sur ii V I vi) ;
+  le chemin ne repete ni la note d'avant ni l'approche qui suit ; l'approche choisit le cote le plus proche de la note
+  d'avant (a egalite, un tirage) ; dans la partition, la duree ecrite va jusqu'a l'attaque suivante quand le silence
+  est court (gate et swing non ecrits). La pedale n'est pas codee (pas dans les criteres de M).
+- Rendus (synthese simple, sec, mono, 96 kb/s) : `recettes/ecoute/mp3/m-basse.mp3` et `m-arpege.mp3`, deux secondes de
+  silence entre chaque recette ; recettes `recettes/ecoute/m-*.json`, fichiers dans `recettes/ecoute/reference/`.
+
+- Relecture par un second agent (150 recettes sans `roles` comparees a main a l'octet, 224 recettes au hasard avec
+  `roles` : aucune note nulle, pendue ou hors bornes, mesures MusicXML pleines). Corrige : en marchante, l'approche ne
+  repete plus la cible quand l'accord dure deux temps, et le chemin ne finit plus sur la cible suivante sans approche ;
+  approches hors du mode nommees avec la lettre voisine de leur cible (mib vers fa, pas re#) ; 1/32 pointee refusee ;
+  tests renforces (pas de repetition sur toute la ligne, canaux lus piste par piste, redemarrages continu, mesure et
+  proche verifies) ; titres de `basse-registre` et `basse-critique` alignes sur la source et sur le code (la critique
+  porte sur la cible, pas sur les notes du chemin ni l'octave jouee en jeu octaves).
+
+Ordre d'ecoute (recap du matin) :
+
+1. `m-basse.mp3` : sol majeur pop, meme progression, motif croches pour les accords ; dans l'ordre tenue, pulsee,
+   fondamentale-quinte, octaves, motif (bossa), puis marchante sur ii V I vi en fa (style jazz, approches du corpus).
+   A juger : la marchante (chemin et approches), la quinte dessous en fondamentale-quinte, le registre.
+2. `m-arpege.mp3` : la eolien, style electro, quatre sons, basse tenue, arpege 1/16 sur deux octaves, gate 0,6 ; dans
+   l'ordre montant, descendant, montant-descendant, montant-descendant-repete, convergent, divergent, pivot-grave,
+   pivot-aigu, alberti, melange. A juger : quels ordres garder en tete du menu de l'etape N.
+3. Les `.mid` de `recettes/ecoute/reference/m-*.mid` dans Live : pistes Basse, Accords, Arpege separees.
+

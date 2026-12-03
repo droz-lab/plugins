@@ -1,0 +1,88 @@
+Compost, moteur 0.14.0, format de base 1
+Recette : Basse octaves (etape M) ; sol ionien, style rock-pop-folk, tempo 104, mesure 4/4, graine 20261203
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            1.78 bits  entropie  1.64  candidats  6  contexte  2
+  V            1.94 bits  entropie  1.84  candidats  6  contexte  2
+  vi           3.16 bits  entropie  1.60  candidats  6  contexte  2
+  V            2.15 bits  entropie  2.08  candidats  6  contexte  2
+  total 9.03 bits
+  styles : Pop rock 0.52 ; Jazz 0.83 ; Blues 0.08 ; Latin et bresil 0.98 ; Folk et country 1.28 ; Soul et funk 1.07 ; Classique 2.07 ; Electro 1.09 ; Hip-hop 0.72 ; Reggae 0.75 ; Metal 1.59 ; Punk 1.04
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 64 pas
+    1  I          sol3 si3 re4 sol4
+    2  V          re3 la3 re4 fa#4
+    3  vi         mi3 sol3 si3 sol4
+    4  V          re3 la3 re4 fa#4
+    5  I          sol3 si3 re4 sol4
+    6  V          re3 la3 re4 fa#4
+    7  vi         mi3 sol3 si3 sol4
+    8  V          re3 la3 re4 fa#4
+
+Basse : jeu octaves, approche aucune, registre mi1 a sol3, 64 notes
+  mesure   1, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   1, temps 1.5   basse-jeu : octaves, sol3
+  mesure   1, temps 2     basse-jeu : octaves, sol2
+  mesure   1, temps 2.5   basse-jeu : octaves, sol3
+  mesure   1, temps 3     basse-jeu : octaves, sol2
+  mesure   1, temps 3.5   basse-jeu : octaves, sol3
+  mesure   1, temps 4     basse-jeu : octaves, sol2
+  mesure   1, temps 4.5   basse-jeu : octaves, sol3
+  mesure   2, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   2, temps 1.5   basse-jeu : octaves, re3
+  mesure   2, temps 2     basse-jeu : octaves, re2
+  mesure   2, temps 2.5   basse-jeu : octaves, re3
+  mesure   2, temps 3     basse-jeu : octaves, re2
+  mesure   2, temps 3.5   basse-jeu : octaves, re3
+  mesure   2, temps 4     basse-jeu : octaves, re2
+  mesure   2, temps 4.5   basse-jeu : octaves, re3
+  mesure   3, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   3, temps 1.5   basse-jeu : octaves, mi3
+  mesure   3, temps 2     basse-jeu : octaves, mi2
+  mesure   3, temps 2.5   basse-jeu : octaves, mi3
+  mesure   3, temps 3     basse-jeu : octaves, mi2
+  mesure   3, temps 3.5   basse-jeu : octaves, mi3
+  mesure   3, temps 4     basse-jeu : octaves, mi2
+  mesure   3, temps 4.5   basse-jeu : octaves, mi3
+  mesure   4, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   4, temps 1.5   basse-jeu : octaves, re3
+  mesure   4, temps 2     basse-jeu : octaves, re2
+  mesure   4, temps 2.5   basse-jeu : octaves, re3
+  mesure   4, temps 3     basse-jeu : octaves, re2
+  mesure   4, temps 3.5   basse-jeu : octaves, re3
+  mesure   4, temps 4     basse-jeu : octaves, re2
+  mesure   4, temps 4.5   basse-jeu : octaves, re3
+  mesure   5, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   5, temps 1.5   basse-jeu : octaves, sol3
+  mesure   5, temps 2     basse-jeu : octaves, sol2
+  mesure   5, temps 2.5   basse-jeu : octaves, sol3
+  mesure   5, temps 3     basse-jeu : octaves, sol2
+  mesure   5, temps 3.5   basse-jeu : octaves, sol3
+  mesure   5, temps 4     basse-jeu : octaves, sol2
+  mesure   5, temps 4.5   basse-jeu : octaves, sol3
+  mesure   6, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   6, temps 1.5   basse-jeu : octaves, re3
+  mesure   6, temps 2     basse-jeu : octaves, re2
+  mesure   6, temps 2.5   basse-jeu : octaves, re3
+  mesure   6, temps 3     basse-jeu : octaves, re2
+  mesure   6, temps 3.5   basse-jeu : octaves, re3
+  mesure   6, temps 4     basse-jeu : octaves, re2
+  mesure   6, temps 4.5   basse-jeu : octaves, re3
+  mesure   7, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   7, temps 1.5   basse-jeu : octaves, mi3
+  mesure   7, temps 2     basse-jeu : octaves, mi2
+  mesure   7, temps 2.5   basse-jeu : octaves, mi3
+  mesure   7, temps 3     basse-jeu : octaves, mi2
+  mesure   7, temps 3.5   basse-jeu : octaves, mi3
+  mesure   7, temps 4     basse-jeu : octaves, mi2
+  mesure   7, temps 4.5   basse-jeu : octaves, mi3
+  mesure   8, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   8, temps 1.5   basse-jeu : octaves, re3
+  mesure   8, temps 2     basse-jeu : octaves, re2
+  mesure   8, temps 2.5   basse-jeu : octaves, re3
+  mesure   8, temps 3     basse-jeu : octaves, re2
+  mesure   8, temps 3.5   basse-jeu : octaves, re3
+  mesure   8, temps 4     basse-jeu : octaves, re2
+  mesure   8, temps 4.5   basse-jeu : octaves, re3
