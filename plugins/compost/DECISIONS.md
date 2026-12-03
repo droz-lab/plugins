@@ -216,3 +216,14 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
   garde les trois chemins, device Max, groupes replies et option port (choix "Max + groupes + port").
 - La suite (device Max propre, place du port) : cadrage d'abord, `paliers/CADRAGE-PISTES.md`, code avance des que
   possible.
+
+## Palier 3 (2026-12-03, conv. ; `paliers/CHAINE-3.md`, `paliers/PALIER-3.md`)
+
+- 2026-12-03, conv. Palier 2 clos en 0.1.0 ; l'ecoute du modele "Compost deux roles" par Fx viendra en 0.1.x.
+- 2026-12-03, conv. Chaine 3 = palier 3 d'abord. Premier module : "Melodie + basse et arpeges, liés aux accords !
+  roles et voix elastiques en decouleront rapidement pour completer la palette, apres dans quel ordre construire ca a
+  toi de voir. Ensuite viendra rythmique." L'ordre de construction est laisse a Claude (choisi et justifie dans
+  `paliers/PALIER-3.md`, section 3).
+- 2026-12-03, conv. Retours : un recap par jour, une alerte seulement si quelque chose bloque.
+- 2026-12-03, conv. Pistes par role : device Max for Live "Compost" (`m4l/`), groupes replies et option port, les
+  trois gardes (rappel de la section Pistes).
