@@ -849,3 +849,5 @@ Ordre d'ecoute (recap du matin) :
   verte mais pas fusionnee : la fusion de la PR 107 par cette tache planifiee a ete refusee par la session (pas
   contournee). Cette PR la contient ; la PR 107 devient sans objet une fois celle-ci fusionnee.
 - Prochaine etape : R (retouches 0.1.6). Fx : tester la maquette et l'annoter.
+- Verdict vert le 03/12 (PR 108), mais la fusion par la tache planifiee a ete refusee par la session (pas contournee) :
+  a fusionner par Fx ou depuis la conversation DROZ LAB. L'etape R a ete lancee quand meme (consigne).
