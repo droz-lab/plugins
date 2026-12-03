@@ -329,3 +329,11 @@ touche) :
   disparait ; les poids par style restent des parametres, regles par les etiquettes de filtre du navigateur.
 - Ordre des modes du plus clair au plus sombre (code `ordreDesModes`, retour d'ecoute 3 du 02/12) : remplace par le
   point 3.
+
+## Maquette du palier 4 (2026-12-03, conv.)
+
+- Apres avoir vu la maquette cliquable (artefact https://claude.ai/artifact/9gKbrwidX4Lq57eeiwr61a), Fx : "j'aime bien
+  mieux l'interface designee, on peut partir la dessus !" La mise en page de la maquette devient la direction de la
+  refonte (portees par role, panneau lateral, navigateur unifie, forme en bande de parties). Les 8 questions de
+  `paliers/PALIER-4.md` (section 12) restent ouvertes, suivies en SUPPOSE.
+- Fx autorise Claude a fusionner et a enchainer automatiquement les etapes suivantes de la chaine.
