@@ -150,9 +150,9 @@ void fonctions (const Base& base)
 
 void profils (const Base& base, const std::filesystem::path& exemples)
 {
-    verifier (base.profils.size() == 11 && base.profil ("rock-pop-folk") != nullptr && base.profil ("perso") != nullptr
-                  && base.profil ("style-jazz") != nullptr && base.profil ("absent") == nullptr,
-              "onze profils : quatre familles, perso et six styles mesures dans ChoCo");
+    verifier (base.profils.size() == 16 && base.profil ("rock-pop-folk") != nullptr && base.profil ("perso") != nullptr
+                  && base.profil ("style-jazz") != nullptr && base.profil ("style-metal") != nullptr && base.profil ("absent") == nullptr,
+              "seize profils : quatre familles, perso, six styles mesures dans ChoCo et cinq dans Chordonomicon");
     if (const auto* p = base.profil ("rock-pop-folk"))
         verifier (p->tables.size() == 2 && p->fonction.empty() && base.trouver (p->id)->niveau == Niveau::prouve,
                   "rock-pop-folk : deux tables, pas d'etiquettes, niveau P");

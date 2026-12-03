@@ -124,8 +124,10 @@ La notice (source, niveau, test) est celle de la famille.
 Racine : `{ "format": 1, "tables": [ ... ] }`. Une table = un corpus compte. Elle dit combien de fois des suites
 d'accords se rencontrent ; elle ne calcule ni probabilite ni surprise (c'est le travail du generateur, etape 4).
 Les fichiers de `tables/` sont ecrits par `../outils/donnees/tables.py` (Rock Corpus, Billboard) et
-`../outils/donnees/choco.py` (une table par style tiree de ChoCo), jamais a la main. Un corpus par fichier,
-pour que chaque fichier ait une seule licence d'origine (ChoCo : un fichier par style, tous sous la CC BY 4.0 de ChoCo) ; les notices sont dans `tables/NOTICE.md`.
+`../outils/donnees/choco.py` (une table par style tiree de ChoCo) et `../outils/donnees/chordonomicon.py` (une table
+par style tiree de Chordonomicon, tonalite estimee), jamais a la main. Un corpus par fichier,
+pour que chaque fichier ait une seule licence d'origine (ChoCo : un fichier par style, tous sous la CC BY 4.0 de ChoCo ;
+Chordonomicon : CC BY-NC 4.0, non commerciale) ; les notices sont dans `tables/NOTICE.md`.
 
 Exemple abrege. Les comptes sont ceux du Rock Corpus ; les symboles sont renumerotes (le vrai fichier en a 36)
 et `hors` n'a ici qu'une de ses raisons :

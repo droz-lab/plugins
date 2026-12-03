@@ -1,0 +1,47 @@
+Compost, moteur 0.12.0, format de base 1
+Recette : Punk en la majeur (etape K2, table Chordonomicon) ; la ionien, style style-punk, tempo 170, mesure 4/4, graine 3
+Styles peses : style-punk 1.00
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            0.55 bits  entropie  1.47  candidats  6  contexte  2
+  vi           2.59 bits  entropie  1.72  candidats  6  contexte  2
+  ii           4.23 bits  entropie  1.87  candidats  6  contexte  2
+  V            1.07 bits  entropie  1.88  candidats  6  contexte  2
+  total 8.44 bits
+  styles : Pop rock 0.36 ; Jazz 3.78 ; Blues 0.18 ; Latin et bresil 3.09 ; Folk et country 0.69 ; Soul et funk 1.14 ; Classique 0.49 ; Electro 0.51 ; Hip-hop 0.44 ; Reggae 1.04 ; Metal 0.13 ; Punk 0.14
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            1.55 bits  entropie  1.80  candidats  6  contexte  2
+  IV           0.87 bits  entropie  1.72  candidats  6  contexte  2
+  I            0.81 bits  entropie  1.47  candidats  6  contexte  2
+  V            1.06 bits  entropie  1.70  candidats  6  contexte  2
+  total 4.29 bits
+  styles : Pop rock 0.87 ; Jazz 1.09 ; Blues 2.62 ; Latin et bresil 0.51 ; Folk et country 2.45 ; Soul et funk 0.45 ; Classique 0.73 ; Electro 0.60 ; Hip-hop 0.50 ; Reggae 0.73 ; Metal 0.58 ; Punk 0.88
+
+Voix : 3, ecriture ecriture-libre, texture fusion
+  remarque : voix : 3 (auto) : texture fusion, une voix par son de l'accord le plus riche
+  cout : 0 erreur(s), 4 avertissement(s), deplacement 168 pas
+    1  I          la2 mi4 do#5
+    2  vi         fa#2 la4 do#5
+    3  ii         si2 fa#4 re5
+    4  V          mi3 sol#4 si4
+    5  I          la2 mi4 do#5
+    6  vi         fa#2 la4 do#5
+    7  ii         si2 fa#4 re5
+    8  V          mi3 sol#4 si4
+    9  I          la3 mi4 do#5
+   10  IV         re4 fa#4 la4
+   11  I          la3 mi4 do#5
+   12  V          mi3 sol#4 si4
+   13  I          la3 mi4 do#5
+   14  IV         re4 fa#4 la4
+   15  I          la3 mi4 do#5
+   16  V          mi3 sol#4 si4
+
+Verdicts du critique :
+  accord 1, voix 1 et 2 : licence voix-directes : quinte directe, aucune voix par degre conjoint
+  accord 5, voix 1 et 2 : licence voix-directes : quinte directe, aucune voix par degre conjoint
+  accord 11, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 12, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 15, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 16, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix

@@ -1259,8 +1259,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         unPeu.addItem (nomStyle (k), k + 2);
     }
     unPeu.addItem (utf8 ("Rien"), 1);
-    style.setTooltip (utf8 ("Le style principal : ses enchaînements mesurés (pop rock : Rock Corpus et Billboard ; les autres : "
-                            "ChoCo) classent la liste et guident les tirages. Ce n'est pas une porte : toutes les progressions "
+    style.setTooltip (utf8 ("Le style principal : ses enchaînements mesurés (pop rock : Rock Corpus et Billboard ; jazz, blues, latin, "
+                            "folk, soul, classique : ChoCo ; electro, hip-hop, reggae, metal, punk : Chordonomicon) classent la liste et guident les tirages. Ce n'est pas une porte : toutes les progressions "
                             "restent dans la liste. Défaut : Pop rock."));
     unPeu.setTooltip (utf8 ("Mélange un peu d'un second style (35 %) au style principal. Chaque poids est aussi un "
                             "réglage automatisable (Poids jazz, Poids blues...). Défaut : rien."));

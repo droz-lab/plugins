@@ -1,0 +1,39 @@
+Compost, moteur 0.12.0, format de base 1
+Recette : Hip-hop en do mineur (etape K2, table Chordonomicon) ; do eolien, style style-hip-hop, tempo 90, mesure 4/4, graine 3
+Styles peses : style-hip-hop 1.00
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            0.82 bits  entropie  1.55  candidats  6  contexte  2
+  VII          1.66 bits  entropie  1.81  candidats  6  contexte  2
+  i            2.73 bits  entropie  0.98  candidats  6  contexte  2
+  VI           0.96 bits  entropie  1.74  candidats  6  contexte  2
+  total 6.17 bits
+  styles : Pop rock 1.07 ; Jazz 0.22 ; Blues 2.36 ; Latin et bresil 0.36 ; Folk et country 0.28 ; Soul et funk 0.32 ; Classique 0.02 ; Electro 1.75 ; Hip-hop 1.08 ; Reggae 1.76 ; Metal 1.48 ; Punk 1.32
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            0.73 bits  entropie  1.75  candidats  6  contexte  2
+  iv           0.48 bits  entropie  1.41  candidats  6  contexte  2
+  i            0.73 bits  entropie  1.75  candidats  6  contexte  2
+  iv           0.48 bits  entropie  1.41  candidats  6  contexte  2
+  total 2.42 bits
+  styles : Pop rock 1.43 ; Jazz 0.63 ; Blues 0.70 ; Latin et bresil 0.49 ; Folk et country 2.18 ; Soul et funk 0.72 ; Classique 0.43 ; Electro 0.13 ; Hip-hop 1.90 ; Reggae 2.51 ; Metal 0.14 ; Punk 0.74
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 120 pas
+    1  i          do3 sol3 mib4 do5
+    2  VII        sib2 sib3 fa4 re5
+    3  i          do3 sol3 mib4 do5
+    4  VI         lab2 lab3 mib4 do5
+    5  i          do3 sol3 mib4 do5
+    6  VII        sib2 sib3 fa4 re5
+    7  i          do3 sol3 mib4 do5
+    8  VI         lab2 lab3 mib4 do5
+    9  i          do3 sol3 mib4 do5
+   10  iv         fa3 lab3 fa4 do5
+   11  i          do3 sol3 mib4 do5
+   12  iv         fa3 lab3 fa4 do5
+   13  i          do3 sol3 mib4 do5
+   14  iv         fa3 lab3 fa4 do5
+   15  i          do3 sol3 mib4 do5
+   16  iv         fa3 lab3 fa4 do5

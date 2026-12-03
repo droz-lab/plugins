@@ -1,0 +1,53 @@
+Compost, moteur 0.12.0, format de base 1
+Recette : Metal en mi mineur (etape K2, table Chordonomicon) ; mi eolien, style style-metal, tempo 140, mesure 4/4, graine 3
+Styles peses : style-metal 1.00
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            1.43 bits  entropie  1.81  candidats  6  contexte  2
+  VII          1.58 bits  entropie  1.78  candidats  6  contexte  2
+  i            1.48 bits  entropie  1.61  candidats  6  contexte  2
+  VI           1.21 bits  entropie  1.84  candidats  6  contexte  2
+  total 5.71 bits
+  styles : Pop rock 1.07 ; Jazz 0.22 ; Blues 2.36 ; Latin et bresil 0.36 ; Folk et country 0.28 ; Soul et funk 0.32 ; Classique 0.02 ; Electro 1.75 ; Hip-hop 1.08 ; Reggae 1.76 ; Metal 1.48 ; Punk 1.32
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            1.48 bits  entropie  1.61  candidats  6  contexte  2
+  VI           1.21 bits  entropie  1.84  candidats  6  contexte  2
+  i            1.43 bits  entropie  1.81  candidats  6  contexte  2
+  VII          1.58 bits  entropie  1.78  candidats  6  contexte  2
+  total 5.71 bits
+  styles : Pop rock 1.07 ; Jazz 0.22 ; Blues 2.36 ; Latin et bresil 0.36 ; Folk et country 0.28 ; Soul et funk 0.32 ; Classique 0.02 ; Electro 1.75 ; Hip-hop 1.08 ; Reggae 1.76 ; Metal 1.48 ; Punk 1.32
+
+Voix : 3, ecriture ecriture-libre, texture fusion
+  remarque : voix : 3 (auto) : texture fusion, une voix par son de l'accord le plus riche
+  cout : 0 erreur(s), 4 avertissement(s), deplacement 112 pas
+    1  i          mi3 si3 sol4
+    2  VII        re3 la3 fa#4
+    3  i          mi3 si3 sol4
+    4  VI         do3 mi4 sol4
+    5  i          mi3 si3 sol4
+    6  VII        re3 la3 fa#4
+    7  i          mi3 si3 sol4
+    8  VI         do3 mi4 sol4
+    9  i          mi3 si3 sol4
+   10  VI         do3 mi4 sol4
+   11  i          mi3 si3 sol4
+   12  VII        re3 la3 fa#4
+   13  i          mi3 si3 sol4
+   14  VI         do3 mi4 sol4
+   15  i          mi3 si3 sol4
+   16  VII        re3 la3 fa#4
+
+Verdicts du critique :
+  accord 1, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 2, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 3, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 5, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 6, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 7, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 9, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 11, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 12, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 13, voix 1 et 2 : licence voix-paralleles : quintes paralleles
+  accord 15, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 16, voix 1 et 2 : licence voix-paralleles : quintes paralleles

@@ -7,7 +7,7 @@ Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.30
   iv           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
   VI           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
   total 12.68 bits
-  styles : Pop rock 0.00 ; Jazz 0.11 ; Blues 0.00 ; Latin et bresil 1.92 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 4.96
+  styles : Pop rock 0.00 ; Jazz 0.19 ; Blues 0.00 ; Latin et bresil 3.29 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 8.51 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
   remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.00
@@ -16,7 +16,7 @@ Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.00
   V7           3.32 bits  entropie  3.32  candidats 10  contexte -1  impose  egalite
   i            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
   total 9.81 bits
-  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
   remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-libre, texture fusion
