@@ -96,7 +96,7 @@ def generer_progression(
                                                   "(trois sous la melodie ; une basse jouee a part libere la voix grave). "
                                                   "Avec voix auto.")] = False,
     sorties: Annotated[str | None, Field(description="Avec des roles : roles (basse 1, accords 2, arpege 3, melodie 4), "
-                                                     "un-canal (tout canal 1) ou voix-separees (une voix "
+                                                     "un-canal (tout canal 1, la batterie au 10) ou voix-separees (une voix "
                                                      "monophonique par canal, sans le 10).")] = None,
     batterie: Annotated[str | None, Field(description="Pose une batterie sur le canal 10 (General MIDI) : un style "
                                                       "(house, techno, rock, funk, boom-bap, trap, drum-and-bass, reggae, "

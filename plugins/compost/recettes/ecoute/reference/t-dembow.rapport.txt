@@ -32,10 +32,10 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
   mesure   7, temps 1     basse-cible : do2, la voix grave de l'accord
   mesure   8, temps 1     basse-cible : sol2, la voix grave de l'accord
 
-Batterie (canal 10, General MIDI) : patron batterie-dembow (style dembow, densite 1 sur 1), basse et kick libre, remplissage 4, 65 frappes
+Batterie (canal 10, General MIDI) : patron batterie-dembow (style dembow, densite 1 sur 1), basse et kick libre, remplissage 4, 67 frappes
   Dembow (reggaeton) : kick sur les quatre temps, caisse claire sur la derniere double du temps 1 et la troisieme du temps 2 (3+3+2), repetee sur la seconde moitie
   source : Native Instruments, Reggaeton ; zZounds, Beat connection: reggaeton (2016) ; Wikipedia, Dembow ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/reggaeton)
   kick           X...X...X...X...
   snare          ...x..x....x..x.
-  10 frappes de remplissage (regle batterie-remplissage)
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

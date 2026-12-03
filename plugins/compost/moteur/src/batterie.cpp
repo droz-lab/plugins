@@ -103,7 +103,7 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
     }
     const auto* fill = p->remplissageId.empty() ? nullptr : base.patron (p->remplissageId);
     if (reglages.remplissage != Remplissage::aucun && fill == nullptr)
-        l.remarques.push_back ("remplissage : le patron " + p->id + " n'en a pas (grille a douze pas)");
+        l.remarques.push_back ("remplissage : le patron " + p->id + " n'en a pas (aucun remplissage source pour ce patron)");
 
     // Mesures de la piece, et rang de chaque mesure dans sa section.
     const double npc = static_cast<double> (r.temps) / r.accordsParMesure;
@@ -116,24 +116,27 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
     }
     const double pas = static_cast<double> (r.temps) / p->pas; // en noires
 
-    // Une mesure porte-t-elle un remplissage (regle batterie-remplissage) ?
-    const auto remplie = [&] (int m) {
-        if (fill == nullptr || reglages.remplissage == Remplissage::aucun || m < 0 || m >= mesures)
-            return false;
+    // Une mesure porte-t-elle un remplissage (regle batterie-remplissage) ? Fin de phrase de 4 ou 8 mesures, ou de
+    // section ; jamais deux de suite (une section courte ou de longueur impaire aurait sinon deux remplissages colles).
+    std::vector<bool> rempl (static_cast<size_t> (mesures), false);
+    for (int m = 0; fill != nullptr && reglages.remplissage != Remplissage::aucun && m < mesures; ++m)
+    {
         int debutSection = m;
         while (debutSection > 0 && section[static_cast<size_t> (debutSection - 1)] == section[static_cast<size_t> (m)])
             --debutSection;
         const bool finSection = m + 1 >= mesures || section[static_cast<size_t> (m + 1)] != section[static_cast<size_t> (m)];
         const int rang = m - debutSection;
+        bool oui = false;
         switch (reglages.remplissage)
         {
-            case Remplissage::quatre: return finSection || (rang + 1) % 4 == 0;
-            case Remplissage::huit: return finSection || (rang + 1) % 8 == 0;
-            case Remplissage::section: return finSection;
+            case Remplissage::quatre: oui = finSection || (rang + 1) % 4 == 0; break;
+            case Remplissage::huit: oui = finSection || (rang + 1) % 8 == 0; break;
+            case Remplissage::section: oui = finSection; break;
             case Remplissage::aucun: break;
         }
-        return false;
-    };
+        rempl[static_cast<size_t> (m)] = oui && ! (m > 0 && rempl[static_cast<size_t> (m - 1)]);
+    }
+    const auto remplie = [&] (int m) { return m >= 0 && m < mesures && rempl[static_cast<size_t> (m)]; };
 
     const auto& instruments = instrumentsBatterie();
     for (int m = 0; m < mesures; ++m)
@@ -227,8 +230,14 @@ LigneRole basseSurKick (const Composition& c, const LigneRole& basse, const Lign
     for (const auto& n : batterie.notes)
         if (n.hauteur == 36 && n.force > forceFantome && (kicks.empty() || n.debut > kicks.back() + epsilon))
             kicks.push_back (n.debut);
+    if (kicks.empty())
+    {
+        LigneRole l = basse;
+        l.remarques.push_back ("basse et kick : aucun kick entendu (notes fantomes seulement), la basse garde son jeu");
+        return l;
+    }
     // Le pas de la grille : la plus petite duree d'une frappe.
-    double pas = 0.25;
+    double pas = 1.0;
     for (const auto& n : batterie.notes)
         pas = std::min (pas, n.fin - n.debut);
 
@@ -272,11 +281,18 @@ LigneRole basseSurKick (const Composition& c, const LigneRole& basse, const Lign
             ici.insert (ici.begin(), { a, ici.empty() ? b : ici.front().debut, "batterie-basse-suit : changement d'accord sans kick" });
         if (relation == BasseKick::evite && ici.empty())
         {
+            // Pas d'attaque entre deux kicks dans la case : au debut, ou un pas apres le kick qui y tombe, jusqu'au kick
+            // suivant ; jamais avec un kick.
+            double d = a;
+            for (double kk : kicks)
+                if (std::abs (kk - d) < epsilon)
+                    d += pas;
             double f = b;
             for (double kk : kicks)
-                if (kk > a + epsilon && kk < f)
+                if (kk > d + epsilon && kk < f)
                     f = kk;
-            ici.push_back ({ a, f, "batterie-basse-evite : changement d'accord sans place entre deux kicks" });
+            if (d < b - epsilon)
+                ici.push_back ({ d, f, "batterie-basse-evite : changement d'accord sans place entre deux kicks" });
         }
         for (const auto& x : ici)
         {

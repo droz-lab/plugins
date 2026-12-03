@@ -40,12 +40,12 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
   mesure   7, temps 1     basse-cible : re2, la voix grave de l'accord
   mesure   8, temps 1     basse-cible : sol2, la voix grave de l'accord
 
-Batterie (canal 10, General MIDI) : patron batterie-bossa (style bossa, densite 1 sur 1), basse et kick libre, remplissage 4, 199 frappes
+Batterie (canal 10, General MIDI) : patron batterie-bossa (style bossa, densite 1 sur 1), basse et kick libre, remplissage 4, 205 frappes
   Bossa nova : surdo au kick sur 1 et 3 precede d'une croche douce, cabasa au charley en doubles, charley au pied sur 2 et 4, clave de bossa au cercle (Toussaint)
   source : MusicRadar, How to program and transfer authentic bossa nova beats ; Toussaint, Bridges 2002 ; lu le 2026-12-03 (https://www.musicradar.com/how-to/how-to-program-and-transfer-authentic-bossa-nova-beats)
   kick           X.....g.X.....g.
   charley-ferme  xxxxxxxxxxxxxxxx
   charley-pied   ....x.......x...
   rim            x..x..x...x..x..
-  10 frappes de remplissage (regle batterie-remplissage)
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

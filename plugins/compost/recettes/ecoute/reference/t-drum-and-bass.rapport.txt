@@ -40,11 +40,11 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 14 notes
   mesure   7, temps 3.5   batterie-basse-suit : sur le kick
   mesure   8, temps 1     batterie-basse-suit : sur le kick
 
-Batterie (canal 10, General MIDI) : patron batterie-dnb (style drum-and-bass, densite 2 sur 2), basse et kick suit, remplissage 4, 107 frappes
+Batterie (canal 10, General MIDI) : patron batterie-dnb (style drum-and-bass, densite 2 sur 2), basse et kick suit, remplissage 4, 111 frappes
   Drum and bass (Native Instruments, 174 BPM) : le two-step avec le charley en croches et deux doubles plus douces sur les pas 8 et 10
   source : Native Instruments, Drum patterns (section Drum 'n' bass) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
   kick           X.........x.....
   snare          ....X.......X...
-  charley-ferme  x.x.x.xxxxx.x.x.
-  10 frappes de remplissage (regle batterie-remplissage)
+  charley-ferme  x.x.x.xgxgx.x.x.
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

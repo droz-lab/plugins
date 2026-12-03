@@ -54,13 +54,13 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 22 notes
   mesure   8, temps 1     batterie-basse-suit : sur le kick
   mesure   8, temps 1.5   batterie-basse-suit : sur le kick
 
-Batterie (canal 10, General MIDI) : patron batterie-funk (style funk, densite 1 sur 1), basse et kick suit, remplissage 4, 129 frappes
-  Funk (Native Instruments, 100 BPM) : kicks sur les croches 1, 2 et 6, notes fantomes de caisse claire, charley ouvert sur la derniere croche
+Batterie (canal 10, General MIDI) : patron batterie-funk (style funk, densite 1 sur 1), basse et kick suit, remplissage 4, 135 frappes
+  Funk (Native Instruments, 100 BPM) : kicks sur les croches 1, 2 et 6, notes fantomes de caisse claire, charley au pied doux sur les pas 8 et 10, charley ouvert sur la derniere croche
   source : Native Instruments, Drum patterns (section Funk) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
   kick           X.x.......x.....
   snare          ....X..g.g..X...
   charley-ferme  x.x.x.x.x.x.x...
   charley-pied   .......g.g......
   charley-ouvert ..............x.
-  10 frappes de remplissage (regle batterie-remplissage)
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

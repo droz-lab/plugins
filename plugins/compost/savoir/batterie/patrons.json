@@ -3,7 +3,7 @@
   "patrons": [
     {
       "id": "remplissage-demi-mesure",
-      "titre": "Remplissage d'une demi-mesure en fin de section (facon Motown) : tom aigu, caisse claire en doubles, tom grave ; crash et kick au premier temps qui suit",
+      "titre": "Remplissage en fin de section (facon Motown) : tom aigu sur le pas 11, caisse claire sur 13 et 14, tom grave sur 15, le groove jusqu'au pas 10 ; crash et kick au premier temps qui suit",
       "niveau": "C",
       "source": {
         "ref": "Native Instruments, Drum fills (Motown) ; lu le 2026-12-03",
@@ -13,7 +13,7 @@
       "test": "batterie",
       "type": "remplissage",
       "pas": 16,
-      "debut": 9,
+      "debut": 11,
       "garde": [],
       "lignes": {
         "tom-aigu": "..........x.....",
@@ -170,7 +170,7 @@
     },
     {
       "id": "batterie-funk",
-      "titre": "Funk (Native Instruments, 100 BPM) : kicks sur les croches 1, 2 et 6, notes fantomes de caisse claire, charley ouvert sur la derniere croche",
+      "titre": "Funk (Native Instruments, 100 BPM) : kicks sur les croches 1, 2 et 6, notes fantomes de caisse claire, charley au pied doux sur les pas 8 et 10, charley ouvert sur la derniere croche",
       "niveau": "C",
       "source": {
         "ref": "Native Instruments, Drum patterns (section Funk) ; lu le 2026-12-03",
@@ -232,7 +232,7 @@
     },
     {
       "id": "batterie-trap-simple",
-      "titre": "Trap en demi-tempo : un kick sur le premier temps, caisse claire sur le temps 3, charley en croches",
+      "titre": "Trap en demi-tempo : un kick sur le premier temps, clap (ou caisse claire) sur le temps 3, charley en croches",
       "niveau": "C",
       "source": {
         "ref": "Tidal, What makes trap trap ; lu le 2026-12-03",
@@ -308,7 +308,7 @@
       "lignes": {
         "kick": "X.........x.....",
         "snare": "....X.......X...",
-        "charley-ferme": "x.x.x.xxxxx.x.x."
+        "charley-ferme": "x.x.x.xgxgx.x.x."
       }
     },
     {

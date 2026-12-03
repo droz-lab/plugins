@@ -41,12 +41,12 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 16 notes
   mesure   8, temps 1     batterie-basse-suit : changement d'accord sans kick
   mesure   8, temps 2     batterie-basse-suit : sur le kick
 
-Batterie (canal 10, General MIDI) : patron batterie-trap (style trap, densite 2 sur 2), basse et kick suit, remplissage 4, 95 frappes
+Batterie (canal 10, General MIDI) : patron batterie-trap (style trap, densite 2 sur 2), basse et kick suit, remplissage 4, 99 frappes
   Trap (Native Instruments, 130 BPM), deux mesures : clap sur le temps 3, kicks deplaces, roulement de charley avant le temps 3 (trois triples croches ramenees a deux doubles), caisse claire en fin de seconde mesure
   source : Native Instruments, Drum patterns (section Trap) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
   kick           X...........X.......X...........
   clap           ........X...............X.......
   snare          ............................x.x.
   charley-ferme  x.x.x.xxx.x.x.x.x.x.x.xxx.x.x.x.
-  10 frappes de remplissage (regle batterie-remplissage)
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

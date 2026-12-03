@@ -22,7 +22,7 @@ Voix : 4, ecriture ecriture-libre, texture independantes
     7  vi         do#3 sol#3 mi4 do#5
     8  IV         la2 la3 mi4 do#5
 
-Basse : jeu motif, approche aucune, registre mi1 a sol3, 20 notes
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 24 notes
   rythme recale sur le kick de la batterie : suit (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles
   mesure   1, temps 1     batterie-basse-suit : sur le kick
   mesure   1, temps 3     batterie-basse-suit : sur le kick
@@ -34,6 +34,8 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 20 notes
   mesure   3, temps 3     batterie-basse-suit : sur le kick
   mesure   3, temps 3.25  batterie-basse-suit : sur le kick
   mesure   4, temps 1     batterie-basse-suit : sur le kick
+  mesure   4, temps 3     batterie-basse-suit : sur le kick
+  mesure   4, temps 3.25  batterie-basse-suit : sur le kick
   mesure   5, temps 1     batterie-basse-suit : sur le kick
   mesure   5, temps 3     batterie-basse-suit : sur le kick
   mesure   5, temps 3.25  batterie-basse-suit : sur le kick
@@ -44,12 +46,14 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 20 notes
   mesure   7, temps 3     batterie-basse-suit : sur le kick
   mesure   7, temps 3.25  batterie-basse-suit : sur le kick
   mesure   8, temps 1     batterie-basse-suit : sur le kick
+  mesure   8, temps 3     batterie-basse-suit : sur le kick
+  mesure   8, temps 3.25  batterie-basse-suit : sur le kick
 
-Batterie (canal 10, General MIDI) : patron batterie-rock (style rock, densite 2 sur 2), basse et kick suit, remplissage 4, 99 frappes
+Batterie (canal 10, General MIDI) : patron batterie-rock (style rock, densite 2 sur 2), basse et kick suit, remplissage 4, 105 frappes
   Rock (Native Instruments, 80 BPM) : le meme avec un kick plus doux sur la double croche apres le second kick
   source : Native Instruments, Drum patterns (section Rock) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
   kick           X.......Xx......
   snare          ....X.......X...
   charley-ferme  x.x.x.x.x.x.x.x.
-  10 frappes de remplissage (regle batterie-remplissage)
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

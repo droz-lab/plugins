@@ -32,12 +32,12 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
   mesure   7, temps 1     basse-cible : sol2, la voix grave de l'accord
   mesure   8, temps 1     basse-cible : re2, la voix grave de l'accord
 
-Batterie (canal 10, General MIDI) : patron batterie-one-drop (style reggae, densite 2 sur 3), basse et kick libre, remplissage 4, 70 frappes
+Batterie (canal 10, General MIDI) : patron batterie-one-drop (style reggae, densite 2 sur 3), basse et kick libre, remplissage 4, 76 frappes
   Reggae one drop : rien sur le 1, kick et cercle (rim) ensemble sur le 3, charley en croches sans le temps 1, ouvert sur la derniere croche
   source : Wikipedia, One drop rhythm ; Soundbrenner, One drop ; Computer Music (MusicRadar), one drop pas a pas ; lu le 2026-12-03 (https://en.wikipedia.org/wiki/One_drop_rhythm)
   kick           ........X.......
   rim            ........X.......
   charley-ferme  ..x.x.x.x.x.x...
   charley-ouvert ..............x.
-  10 frappes de remplissage (regle batterie-remplissage)
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

@@ -39,7 +39,7 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
 Batterie (canal 10, General MIDI) : patron batterie-shuffle (style shuffle, densite 1 sur 1), basse et kick libre, remplissage 4, 96 frappes
   Blues shuffle (douze pas : triolets de croches) : cymbale sur le temps et le troisieme triolet, caisse claire sur 2 et 4, kick sur 1 et 3
   source : Cursa, Shuffle feel on drum set: triplet grid and classic blues shuffle patterns ; lu le 2026-12-03 (https://cursa.app/en/page/shuffle-feel-on-drum-set-triplet-grid-and-classic-blues-shuffle-patterns)
-  remarque : remplissage : le patron batterie-shuffle n'en a pas (grille a douze pas)
+  remarque : remplissage : le patron batterie-shuffle n'en a pas (aucun remplissage source pour ce patron)
   kick           X.....X.....
   snare          ...X.....X..
   charley-ferme  x.xx.xx.xx.x

@@ -66,5 +66,5 @@ Batterie (canal 10, General MIDI) : patron batterie-house (style house, densite 
   charley-ferme  x.x.x.xxx.x.x.x.
   charley-ouvert ..x...x...x...x.
   snare          ...............x
-  34 frappes de remplissage (regle batterie-remplissage)
+  32 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

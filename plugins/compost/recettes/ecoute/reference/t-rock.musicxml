@@ -25,7 +25,10 @@
       <note><pitch><step>C</step><alter>1</alter><octave>2</octave></pitch><duration>6</duration><tie type="stop"/><voice>1</voice><type>16th</type><notations><tied type="stop"/></notations></note>
     </measure>
     <measure number="4">
-      <note><pitch><step>A</step><octave>1</octave></pitch><duration>96</duration><voice>1</voice><type>whole</type></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>48</duration><voice>1</voice><type>half</type></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>6</duration><voice>1</voice><type>16th</type></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>36</duration><tie type="start"/><voice>1</voice><type>quarter</type><dot/><notations><tied type="start"/></notations></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>6</duration><tie type="stop"/><voice>1</voice><type>16th</type><notations><tied type="stop"/></notations></note>
     </measure>
     <measure number="5">
       <note><pitch><step>E</step><octave>2</octave></pitch><duration>48</duration><voice>1</voice><type>half</type></note>
@@ -46,7 +49,10 @@
       <note><pitch><step>C</step><alter>1</alter><octave>2</octave></pitch><duration>6</duration><tie type="stop"/><voice>1</voice><type>16th</type><notations><tied type="stop"/></notations></note>
     </measure>
     <measure number="8">
-      <note><pitch><step>A</step><octave>1</octave></pitch><duration>96</duration><voice>1</voice><type>whole</type></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>48</duration><voice>1</voice><type>half</type></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>6</duration><voice>1</voice><type>16th</type></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>36</duration><tie type="start"/><voice>1</voice><type>quarter</type><dot/><notations><tied type="start"/></notations></note>
+      <note><pitch><step>A</step><octave>1</octave></pitch><duration>6</duration><tie type="stop"/><voice>1</voice><type>16th</type><notations><tied type="stop"/></notations></note>
       <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>

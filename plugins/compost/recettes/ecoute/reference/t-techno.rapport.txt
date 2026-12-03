@@ -65,5 +65,5 @@ Batterie (canal 10, General MIDI) : patron batterie-techno-roulante (style techn
   clap           ....x.......x...
   charley-ferme  xxXxxxXxxxXxxxXx
   charley-ouvert ....x.......x...
-  34 frappes de remplissage (regle batterie-remplissage)
+  32 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

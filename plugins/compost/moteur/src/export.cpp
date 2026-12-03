@@ -1162,7 +1162,7 @@ std::string rapport (const Base& base, const Composition& c)
                 t += "  " + lg.instrument + std::string (lg.instrument.size() < 15 ? 15 - lg.instrument.size() : 0, ' ') + lg.grille + "\n";
         int remplis = 0;
         for (const auto& ra : c.batterie.raisons)
-            remplis += ra.rfind ("batterie-remplissage", 0) == 0 ? 1 : 0;
+            remplis += ra.rfind ("batterie-remplissage", 0) == 0 && ra.find ("apres le remplissage") == std::string::npos ? 1 : 0;
         if (remplis > 0)
             t += "  " + std::to_string (remplis) + " frappes de remplissage (regle batterie-remplissage)\n";
         t += "  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)\n";

@@ -972,7 +972,14 @@ ligne de commande ou le serveur MCP.
   de version) ; tests du moteur (nouveau `batterie_tests.cpp`), proprietes, MCP verts ; grilles relues dans les MIDI
   rendus (house, one drop, jazz, trap conformes aux sources) ; dans le MP3, kicks de la house a 0,488 s d'intervalle
   (123 BPM attendu).
-- Pas fait : les accords ne lisent pas les accents de la batterie (question 9 de PALIER-4.md) ; afrobeat ; ducking.
+- Relecture par un second agent, corrections faites : en Evite, une case sans place entre deux kicks faisait attaquer
+  la basse avec le kick (trap, deux accords par mesure) ; deux remplissages colles quand une section n'est pas un
+  multiple de 4 ou 8 (jamais deux de suite maintenant) ; le remplissage d'une demi-mesure coupait le groove des le pas
+  9 alors qu'il commence au pas 11 (debut 11 : le kick du temps 3 reste) ; charley du DnB de NI en notes douces (g) sur
+  les pas 8 et 10 ; titres trap simple et funk alignes sur leurs grilles ; sans kick entendu (jazz : kicks fantomes),
+  la basse garde son jeu et le rapport le dit ; pas de grille de 1/3 pour les patrons a douze pas.
+- Pas fait : les accords ne lisent pas les accents de la batterie (question 9 de PALIER-4.md) ; afrobeat ; ducking ;
+  crash au retour du debut quand la piece boucle apres un remplissage.
 - Refus de la session : la tache planifiee T (trig_01YU4ZjqkBNmvNDjVyfCprbr) n'a pas pu etre desactivee au debut (le
   verrou a ete pose par la branche) ; a desactiver a la main si elle reste active.
 

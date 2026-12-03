@@ -48,6 +48,12 @@ Composition faire (const Base& base, const std::string& json, std::string* erreu
     return c;
 }
 
+std::string remplacer (std::string s, const std::string& a, const std::string& b)
+{
+    const auto i = s.find (a);
+    return i == std::string::npos ? s : s.replace (i, a.size(), b);
+}
+
 // Les dates (en noires) des frappes d'une note GM.
 std::vector<double> dates (const LigneRole& l, int note, bool avecFantomes = true)
 {
@@ -120,7 +126,7 @@ void essaisBatterie (const std::filesystem::path&, const std::filesystem::path& 
                   "batterie : rock, kick 1 et 3, caisse claire 2 et 4");
         verifier (pasDe (*drop, "kick") == std::set<int> { 9 } && pasDe (*drop, "rim") == std::set<int> { 9 },
                   "batterie : one drop, rien sur le 1, kick et cercle sur le 3");
-        verifier (pasDe (*trap, "clap") == std::set<int> { 9 }, "batterie : trap, caisse claire sur le temps 3 (demi-tempo)");
+        verifier (pasDe (*trap, "clap") == std::set<int> { 9 }, "batterie : trap, clap sur le temps 3 (demi-tempo)");
         verifier (pasDe (*dnb, "kick") == std::set<int> { 1, 11 } && pasDe (*dnb, "snare") == std::set<int> { 5, 13 },
                   "batterie : drum and bass two-step");
         verifier (pasDe (*bossa, "rim") == std::set<int> { 1, 4, 7, 11, 14 }, "batterie : bossa, clave de Toussaint");
@@ -177,8 +183,11 @@ void essaisBatterie (const std::filesystem::path&, const std::filesystem::path& 
         verifier (crash.size() == 1 && proche (crash[0], 16.0), "batterie : une crash au debut de la mesure 5 (pas apres la fin)");
         bool sansCharley = true;
         for (double d : dates (f.batterie, 42))
-            sansCharley = sansCharley && ! (d >= 14.0 - 1.0e-9 && d < 16.0 - 1.0e-9);
-        verifier (sansCharley, "batterie : le remplissage d'une demi-mesure remplace le charley");
+            sansCharley = sansCharley && ! (d >= 14.5 - 1.0e-9 && d < 16.0 - 1.0e-9);
+        verifier (sansCharley, "batterie : le remplissage remplace le charley a partir du pas 11");
+        const auto k = dates (f.batterie, 36);
+        verifier (std::any_of (k.begin(), k.end(), [] (double x) { return proche (x, 3 * 4 + 2.0); }),
+                  "batterie : le kick du temps 3 reste avant le remplissage");
     }
     const auto fh = faire (base, recette (R"({ "batterie": { "style": "house", "remplissage": "section" } })"));
     if (fh)
@@ -186,6 +195,36 @@ void essaisBatterie (const std::filesystem::path&, const std::filesystem::path& 
         const auto k = dates (fh.batterie, 36);
         verifier (k.size() == 32, "batterie : le remplissage house garde le kick");
         verifier (dates (fh.batterie, 38).size() == 2 * 16, "batterie : remplissage house, 16 caisses claires par fin de section");
+    }
+    // Sections de 3 et 5 mesures, remplissage toutes les 4 : jamais deux remplissages de suite.
+    const auto r35 = faire (base, remplacer (remplacer (recette (R"({ "batterie": { "style": "rock", "remplissage": "4" } })"),
+        R"("mesures": 4, "progression": [ "I", "V", "vi", "IV" ])", R"("mesures": 3, "progression": [ "I", "V", "vi" ])"),
+        R"("mesures": 4, "progression": [ "vi", "IV", "I", "V" ])", R"("mesures": 5, "progression": [ "vi", "IV", "I", "V", "I" ])"), &err);
+    verifier (static_cast<bool> (r35), "batterie : sections de 3 et 5 mesures (" + err + ")");
+    if (r35)
+    {
+        std::set<int> mesuresRemplies;
+        for (double d : dates (r35.batterie, 50))
+            mesuresRemplies.insert (static_cast<int> (d / 4.0));
+        bool colle = false;
+        for (int m : mesuresRemplies)
+            colle = colle || mesuresRemplies.count (m + 1) > 0;
+        verifier (! colle && mesuresRemplies.count (2) && mesuresRemplies.count (6), "batterie : remplissages jamais colles");
+    }
+    // Evite avec deux accords par mesure en trap : la basse n'attaque jamais avec un kick.
+    {
+        auto j = recette (R"({ "basse": {}, "batterie": { "style": "trap", "basse_kick": "evite" } })");
+        j = remplacer (j, R"("accords_par_mesure": 1)", R"("accords_par_mesure": 2)");
+        const auto t2 = faire (base, j, &err);
+        verifier (static_cast<bool> (t2), "batterie : trap, deux accords par mesure (" + err + ")");
+        if (t2)
+        {
+            const auto k = dates (t2.batterie, 36, false);
+            bool avec = false;
+            for (const auto& n : t2.basse.notes)
+                avec = avec || std::any_of (k.begin(), k.end(), [&] (double x) { return proche (x, n.debut); });
+            verifier (! avec, "batterie : Evite, aucune attaque de basse avec un kick, meme sans place entre deux kicks");
+        }
     }
     const auto fj = faire (base, recette (R"({ "batterie": { "style": "jazz", "remplissage": "4" } })"));
     verifier (fj && ! fj.batterie.remarques.empty(), "batterie : un patron a douze pas sans remplissage le dit");

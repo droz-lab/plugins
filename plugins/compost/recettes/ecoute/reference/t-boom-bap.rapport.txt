@@ -47,11 +47,11 @@ Basse : jeu motif, approche aucune, registre mi1 a sol3, 22 notes
   mesure   8, temps 1     batterie-basse-suit : sur le kick
   mesure   8, temps 1.75  batterie-basse-suit : sur le kick
 
-Batterie (canal 10, General MIDI) : patron batterie-boom-bap (style boom-bap, densite 2 sur 2), basse et kick suit, remplissage 4, 103 frappes
+Batterie (canal 10, General MIDI) : patron batterie-boom-bap (style boom-bap, densite 2 sur 2), basse et kick suit, remplissage 4, 105 frappes
   Hip-hop (Native Instruments, 87 BPM), deux mesures : kicks sur les croches 1 et 6 et la derniere double du temps 1, charley en croches, caisse claire fantome en fin de seconde mesure
   source : Native Instruments, Drum patterns (section Hip hop) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
   kick           X..x......x.....X..x......x.....
   snare          ....X.......X.......X.......X..g
   charley-ferme  x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.
-  10 frappes de remplissage (regle batterie-remplissage)
+  8 frappes de remplissage (regle batterie-remplissage)
   la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)
