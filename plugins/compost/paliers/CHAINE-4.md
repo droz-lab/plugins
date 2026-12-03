@@ -1,5 +1,67 @@
 # Compost : consigne de la chaine 4 (palier 4 : roles et voix elastiques, puis rythmique)
 
+## Révision du 03/12 après la 0.1.5 (fait foi sur l'ancien découpage Q-U, barré plus bas)
+
+Écrite par Claude le 03/12/2026 vers 16 h dans la conversation DROZ LAB, à la demande de Fx (« on continue sur la suite
+avec une série de tâches planifiées »). C'est le « retour détaillé sur l'état et les perspectives » annoncé plus bas :
+il fait foi sur l'ancien découpage Q-U. Recopiée ici par l'étape Q ; les retours de Fx sont dans `../DECISIONS.md`
+(section « Retours de Fx sur la 0.1.5 »), le détail des étapes dans `PALIER-4.md`, qui fait foi pour chaque étape.
+
+Cap inchangé : un maximum de choix, Compost doit pouvoir séquencer quasi n'importe quoi de n'importe quel style. Mais
+l'interface devient complexe : rester logique, compact et simple. Méthode retenue (retour 19) : maquette cliquable
+avant le code (même mise en page, même vocabulaire) que Fx teste et annote ; vocabulaire de musicien seulement
+(portée, voix, mesure, forme, motif) ; test final de 5 tâches de compo avec quelqu'un qui n'a jamais touché un VST.
+Fx a vu cette proposition et a lancé la chaîne.
+
+### Étapes (chaque étape = une tâche planifiée qui déclenche la suivante avec fire_trigger dès sa fin, même si sa PR n'a pas pu être fusionnée ; l'heure n'est qu'un secours)
+
+- **Q** (fx/compost-palier4-cadrage) : DECISIONS.md (retours de Fx sur la 0.1.5, les SUPPOSE qu'ils tranchent
+  retirés), CHAINE-4.md révisé, et paliers/PALIER-4.md : l'ancien contenu prévu (voix élastiques, critique mélodie
+  contre accords, pupitre qui force, sorties combinables, batterie) PLUS la refonte de l'interface : une seule vue en
+  portées par rôle empilées (+ / x), panneau latéral des réglages complets du rôle ou de la case cliquée, chef /
+  pupitre (point 2), navigateur de progressions unifié (4, 5 : une liste triée commune → rare, chiffrage visible,
+  styles en étiquettes de filtre, 🎲 qui tire près de la position, graine sortie de la façade et gardée comme paramètre
+  automatisable), forme du morceau (6, avec recherche de données ouvertes sur les formes et leur fréquence, par style),
+  curseurs crantés (7), durée et motif par case (12), notes jouables (11), renommages (3, 13, 14), mappage live (15),
+  mélodie ambitus / phrase (16), rythmique kick / basse / snare (17), resize par paliers 100/125/150/200 % plus coin
+  redimensionnable avec taille de texte minimale (1). Inventaire des contrôles actuels de la 0.1.5 (lu dans src/) avec
+  leur sort : gardé, renommé, fusionné, déplacé, retiré (identifiant réservé). Répondre au point 10 d'après le code.
+  MAQUETTE CLIQUABLE : une page HTML autonome (sans dépendance réseau hors cdnjs / jsdelivr) qui montre la nouvelle
+  interface avec les vrais noms, les vraies listes (modes, motifs, formes) et des données d'exemple, en chef et en
+  pupitre, avec le panneau qui s'adapte au clic ; publiée en artefact (outils claude-artifacts, list_types d'abord,
+  type Design s'il existe) si la session le permet, sinon déposée dans le Drive (dossier DROZ, sous-dossier Compost) et
+  dans le dépôt (plugins/compost/docs/maquette/index.html). Questions à choix pour Fx dans PALIER-4.md. PR, Verdict
+  vert, fusion. Notification push à Fx : le lien de la maquette, quoi tester (5 tâches), où annoter.
+- **R** (fx/compost-retouches-016) : retouches du plugin qui ne dépendent pas de la maquette, version 0.1.6 : resize
+  (1), modes diatoniques et ordre sombre → lumineux (3, affichage seulement, valeurs stockées inchangées), chef /
+  pupitre (2 : le pupitre n'affiche que sa voix, plus rien de grisé), texture renommée en curseur (13), témoin renommé
+  (14), un seul geste fixer / libérer (10), entendre une note ou un accord au clic et voir les notes MIDI entrantes sur
+  la portée (11, les deux premiers volets), Nouvelle → 🎲 (5), curseurs crantés là où il y a 5 options au plus (7).
+  Capture comparée à docs/habillage.png et envoyée à Fx, Release vérifiée.
+- **S** (fx/compost-voix-elastiques-moteur) : voix élastiques et critique « mélodie contre accords » dans le moteur,
+  comme prévu, selon PALIER-4.md.
+- **T** (fx/compost-rythmique-moteur) : la rythmique dans le moteur (17) : kick, snare, hats, relation kick / basse (la
+  basse évite ou suit le kick selon le style), patrons sourcés par style, grille commune, export canal 10, rendu MP3.
+- **U** (fx/compost-catalogue-formes-moteur) : moteur du navigateur de progressions unifié (4, 5 : rang commun → rare,
+  étiquettes de style pondérées, identifiant stable d'une progression, compatibilité des états) et des formes du
+  morceau (6), sourcés, testés.
+- **V** (fx/compost-interface-1) : si Fx a validé ou annoté la maquette (DECISIONS.md, boucle, commentaires de
+  l'artefact) : première tranche de la refonte de l'interface selon ses annotations (portées par rôle, + / x, panneau
+  latéral), rôle Batterie compris. Sinon : rôle Batterie dans le plugin avec l'interface actuelle (T fait), sans
+  toucher à la mise en page. Puis FIN de chaîne : écrire paliers/CHAINE-5.md (suite de la refonte, durée et motif par
+  case, édition des notes dans la portée, mélodie 16, plus tard 18), et notification push à Fx : la chaîne 4 est
+  finie, la chaîne 5 est prête à lancer depuis la conversation DROZ LAB (une tâche planifiée ne peut pas en créer
+  d'autres seule).
+
+Tâches planifiées créées le 03/12 depuis la conversation : Q (cette révision), R trig_01R9FnLP5wUPqz4drBo1NVv6, S
+trig_01MTVXrQNboyWn1YkVces1ai, T trig_01YU4ZjqkBNmvNDjVyfCprbr, U trig_01Y5pPrE343G4Bi7j1vJNZeg, V
+trig_01Xpq2EgPWKgh7dori25KCzk. Heures de secours (Paris) : R 03/12 21:13, S 04/12 02:13, T 07:13, U 12:13, V 17:13.
+
+Méthode, autorisations, DÉCISIONS, REFUS, LANCEMENT : ceux de l'en-tête ci-dessous, inchangés. Notifications :
+seulement Q (maquette), un échec ou un refus, et la fin de V ; le récap du matin fait le reste.
+
+## En-tete d'origine (methode, autorisations, decisions : toujours valables)
+
 Chaine 4 de Compost (droz-lab/plugins, plugins/compost). Consigne ecrite par Claude le 03/12/2026, a la fin de la
 chaine 3 (etape P, tache planifiee), sur le modele de `CHAINE-3.md` et d'apres `PALIER-3.md` (sections 8 et 9) et
 `../DECISIONS.md`. Fx n'est pas derriere l'ecran. Aucune reponse nouvelle de Fx dans la boucle au moment d'ecrire
@@ -64,13 +126,13 @@ elle ecrit dans NOTES.md ce qu'il faut y changer. Les MP3 restent pour la trace.
 QUESTION 9 (tranchee) : melodie sur deux tours, aa', puis longueur de phrase et forme du motif en reglages, choisis
 d'apres les formes documentees et les generateurs existants (a cadrer dans Q).
 
-## Etapes de la chaine 4
+## ~~Etapes de la chaine 4~~ (ancien decoupage, barre : remplace par la revision du 03/12 en tete)
 
 Chaque etape est une tache planifiee qui declenche la suivante (fire_trigger) des sa fin, meme si sa PR n'a pas pu
 etre fusionnee (le dire dans le texte passe). L'heure prevue n'est qu'un secours. Si PALIER-4.md (ecrit par Q) change
 le decoupage, il fait foi : chaque etape fait l'etape de PALIER-4.md qui porte sa lettre.
 
-- Q, branche fx/compost-palier4-cadrage : cadrage du palier 4, document seul (paliers/PALIER-4.md), sur le modele de
+- ~~Q, branche fx/compost-palier4-cadrage : cadrage du palier 4, document seul (paliers/PALIER-4.md), sur le modele de
   PALIER-3.md. Roles et voix elastiques : nombre de voix de la conduite qui suit les roles poses (une melodie posee :
   accords a trois voix sous elle, ou deux ; une basse posee : la voix grave des accords se libere), passe du critique
   "melodie contre accords" validee par Fx (doublure, croisement, seconde mineure, densite ; signale et propose, ne
@@ -85,16 +147,16 @@ le decoupage, il fait foi : chaque etape fait l'etape de PALIER-4.md qui porte s
   accords et batterie). Recherche sur sources ouvertes (agents en parallele), ordre de construction choisi et justifie,
   criteres "c'est fait quand" par etape, questions pour Fx. Dette laissee par P a planifier : la recherche des temps
   faibles de la melodie reste exponentielle dans le moteur (le plugin borne la grille a 4 temps) ; a deux mesures par
-  accord, la deuxieme mesure compte comme un changement pour les ornements.
-- R, branche fx/compost-voix-elastiques-moteur : voix elastiques et critique "melodie contre accords" dans le moteur
-  (regles sourcees, tests, ligne de commande et MCP, exports), version 0.1.x.
-- S, branche fx/compost-voix-elastiques-plugin : voix elastiques dans le plugin (avis du critique en une ligne et ses
-  propositions, pupitre qui force, sorties combinables selon PALIER-4.md), capture et rendu.
-- T, branche fx/compost-rythmique-moteur : la batterie dans le moteur (patrons sources, grille commune avec la basse
-  et les accords, export canal 10), regles sourcees, tests, rendu.
-- U, branche fx/compost-rythmique-plugin : role Batterie dans le plugin, capture, rendu. FIN de chaine : cadrer et
+  accord, la deuxieme mesure compte comme un changement pour les ornements.~~
+- ~~R, branche fx/compost-voix-elastiques-moteur : voix elastiques et critique "melodie contre accords" dans le moteur
+  (regles sourcees, tests, ligne de commande et MCP, exports), version 0.1.x.~~
+- ~~S, branche fx/compost-voix-elastiques-plugin : voix elastiques dans le plugin (avis du critique en une ligne et ses
+  propositions, pupitre qui force, sorties combinables selon PALIER-4.md), capture et rendu.~~
+- ~~T, branche fx/compost-rythmique-moteur : la batterie dans le moteur (patrons sources, grille commune avec la basse
+  et les accords, export canal 10), regles sourcees, tests, rendu.~~
+- ~~U, branche fx/compost-rythmique-plugin : role Batterie dans le plugin, capture, rendu. FIN de chaine : cadrer et
   planifier la chaine 5 (d'apres PALIER-4.md, NOTES.md "Paliers" et les reponses de Fx), taches planifiees du meme
-  modele, la premiere au lendemain 7 h 13 heure de Paris si Fx n'a pas repondu entre temps.
+  modele, la premiere au lendemain 7 h 13 heure de Paris si Fx n'a pas repondu entre temps.~~
 
 ## Recap quotidien
 
@@ -102,7 +164,7 @@ La tache planifiee "Compost recap du matin" envoie chaque matin une notification
 la veille, quoi ecouter et dans quel ordre, les questions ouvertes regroupees (PALIER-3.md et PALIER-4.md), ce qui
 bloque.
 
-## Taches planifiees de la chaine 4 (a creer)
+## ~~Taches planifiees de la chaine 4 (a creer)~~ (perime : les taches Q a V ont ete creees le 03/12, voir la revision en tete)
 
 Le 03/12/2026, la session de l'etape P n'a pas pu les creer : une tache planifiee qui tourne seule ne peut pas creer
 d'autre tache sans l'accord de Fx dans un message direct. A creer depuis une conversation avec Fx (ou par Fx dans la

@@ -96,8 +96,11 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
   strumming, des que possible).
 - 2026-12-01, conv. Quatre voix realisees, roles Accords (3 voix du haut) et Basse (voix grave) ; plus tard, nombre
   de voix elastique selon les roles poses.
-- 2026-12-01, conv. Graine automatisable et mappable dans Live, et bouton "Nouvelle".
-- 2026-12-01, plan. Presets : un parametre "emplacement" automatisable plutot que la liste de programmes VST3.
+- ~~2026-12-01, conv. Graine automatisable et mappable dans Live, et bouton "Nouvelle".~~ Modifie le 2026-12-03 (retours
+  sur la 0.1.5, point 5) : la graine sort de la facade et reste un parametre automatisable ; "Nouvelle" devient 🎲.
+- ~~2026-12-01, plan. Presets : un parametre "emplacement" automatisable plutot que la liste de programmes VST3.~~
+  Remplace le 2026-12-03 (retours sur la 0.1.5, point 6) : "Emplacement" devient le choix de la forme du morceau et de
+  ses parties ; l'identifiant `emplacement` reste reserve (sort decide dans `paliers/PALIER-4.md`, section 4).
 - 2026-12-01, plan. Hors Live, le chef seul sort aussi tous les roles sur des canaux separes, avec une table role vers
   canal modifiable (Fx : "ok" ; il n'a que Live, qui fusionne les canaux). (Ajoute le 2026-12-02 a l'etape 3 du
   palier 2 : au 0.1, sortie "les quatre voix", basse canal 1 et accords canal 2 ; la table modifiable viendra.)
@@ -147,8 +150,9 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
    suffisent pas pour choisir. Partir des plus communes vers les plus rares. Reponses : les deux modeles (liste classee
    de la plus commune a la plus rare, puis familles de fonctions) ; le reglage Surprise est remplace par le rang
    (curseur "Commune -> Rare", Nouvelle tire au hasard pres du rang).
-3. Ordre des modes : Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien, puis les autres par categories en
-   faisant apparaitre fx-mineur-plus, phrygien dominant, andalou, etc.
+3. ~~Ordre des modes : Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien, puis les autres par categories en
+   faisant apparaitre fx-mineur-plus, phrygien dominant, andalou, etc.~~ Remplace le 2026-12-03 (retours sur la 0.1.5,
+   point 3 : "Modes diatoniques", du plus sombre au plus lumineux).
 4. Visualisation : les points sans nom de note ni portee sont indechiffrables ; il faut le nom des notes et une
    portee.
 5. Selecteur d'accords : fonctionnalite approuvee, deja efficace ; interface a ameliorer, pas de fenetre qui
@@ -262,3 +266,66 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
 - Session de test unique : Fx ecoute Compost directement dans Live plutot que sur les exports MP3. Les tests de Compost
   se font toujours dans le meme Set, enregistre et tenu a jour : `C:\PROJETS\0_TOOLS\Compost test Project\Compost
   test.als` sur le M2 (voir `ESSAI-LIVE.md`, "Session de test").
+
+## Retours de Fx sur la 0.1.5 (2026-12-03, conv.)
+
+Recopies fidelement de la revision de la chaine 4 (`paliers/CHAINE-4.md`, en tete), ecrite par Claude le 03/12/2026
+vers 16 h dans la conversation DROZ LAB. Le detail, les suites et les questions : `paliers/PALIER-4.md`.
+
+Cap inchangé : un maximum de choix, Compost doit pouvoir séquencer quasi n'importe quoi de n'importe quel style. Mais
+l'interface devient complexe : rester logique, compact et simple.
+
+1. Resize intelligent : il peine à voir les détails et à lire le texte, trop petit sur son écran.
+2. Chef / pupitres : actuellement ça ne va pas, dans les pupitres une partie des paramètres est grisée et d'autres non,
+   ça semble aléatoire. Choix de Fx (réponse à choix) : le chef voit et pilote tout (vue d'ensemble, passer d'une voix à
+   l'autre en un clic) ; un pupitre n'affiche que sa voix, rien de grisé, éditable, synchro avec le chef.
+3. « Modes d'église » est désuet. Choix : « Modes diatoniques ». Ordre : du plus sombre au plus lumineux, si on peut le
+   déterminer sans flou (pour les diatoniques : Locrien, Phrygien, Éolien, Dorien, Mixolydien, Ionien, Lydien ; pour les
+   autres, critère calculé et écrit, par exemple le nombre de degrés abaissés par rapport au majeur, à sourcer).
+   Remplace l'ordre Lydien → Locrien du 02/12.
+4. Styles : la dualité « style » et « un peu de » n'est pas claire. À fusionner avec l'étiquetage des progressions, de
+   façon fine et peu visible : le style n'est qu'un critère de filtrage pour orienter le choix des progressions, pas
+   des catégories hermétiques. Ça prend trop de place pour l'instant.
+5. « Commune → Rare » ne vaut que pour l'ordre de rangement : à fusionner avec la « graine » (pas intuitive, pour lui
+   ce sont des presets) et avec le tableau « Progressions », qui a le même rôle. « Nouvelle » devient « random », avec
+   le symbole (🎲 ou dessin équivalent) plutôt que le mot.
+6. « Emplacement » devient le choix de la forme du morceau / des parties (intro, couplet, refrain, pont, outro, etc.)
+   plutôt qu'un séquenceur 8 pas, avec des formes classées de la plus évidente à la moins commune selon nos recherches
+   de données.
+7. Partout : curseurs plutôt que menus déroulants quand il y a peu d'options, idéalement avec les options visibles
+   avant de bouger le curseur, sans encombrer.
+8. Rôles (accords, basse, mélodie, arpège) : on change de rôle d'un clic, et tout s'affiche dans la portée à l'écran,
+   une portée séparée par rôle ; « + » pour en ajouter, « x » pour en supprimer. Strummings / motifs / patterns adaptés
+   au rôle et sélectionnables plus facilement. Un rôle ne s'applique pas forcément.
+9. Éviter au maximum les changements de fenêtre : si tout apparaît dans la même interface c'est cadeau ; pourquoi pas
+   les paramètres complets d'un rôle quand on le clique. Dépasser la dualité « cycles, rôles et sorties » contre « case
+   n ».
+10. Quelle différence entre « fixer » et double-cliquer un accord ? (à vérifier dans le code ; but : un seul geste)
+11. Notes individuelles : choix de Fx : entendre une note au clic + la voir apparaître sur la portée quand on la joue
+    en MIDI + éditer les notes dans la portée.
+12. Durée et motif de chaque accord modifiables individuellement.
+13. Ce que fait « texture » n'est toujours pas clair. Proposition de Claude : « Conduite des voix : Classique / En
+    bloc » en curseur (Classique = les voix évitent quintes et octaves parallèles ; En bloc = elles peuvent bouger
+    ensemble, pads, power chords), à vérifier contre le code.
+14. « Témoin » n'est pas évident comme nom de contrôle : autre nom, autre emplacement.
+15. Tous les paramètres utiles en live / jam sont pensés pour être mappés (curseur ou pads).
+16. Mélodie : plus de logique, notamment ambitus / phrase dont le fonctionnement n'est pas intuitif.
+17. Générateur rythmique à implémenter rapidement comme voix supplémentaire (relation kick / basse / snare pensée comme
+    en compo électro).
+18. Plus tard : option sidechain / ducking MIDI ; courbes de messages MIDI ; grooves.
+19. Méthode d'ergonomie à trouver pour que tout soit vraiment intuitif : l'interface doit plaire à un.e
+    compositeur.ice qui n'a jamais touché un VST ou un DAW mais connaît bien ces mécanismes, sans barrière de jargon
+    technique.
+
+Méthode retenue par Claude (19) : maquette cliquable avant le code (même mise en page, même vocabulaire) que Fx teste et
+annote ; vocabulaire de musicien seulement (portée, voix, mesure, forme, motif) ; test final de 5 tâches de compo avec
+quelqu'un qui n'a jamais touché un VST. Fx a vu cette proposition et a lancé la chaîne.
+
+Suppositions que ces retours tranchent (retirees de `paliers/PALIER-3.md`, section 10, et du code a l'etape qui y
+touche) :
+- Reglages des roles ranges sur le chef (PALIER-3.md, question 1, SUPPOSE) : tranche par le point 2. Ils restent ranges
+  dans le chef (une seule source), mais un pupitre les affiche et les edite pour sa voix, synchro avec le chef.
+- "Un peu de" un second style a 35 % (`unPeuPoids`, SUPPOSE de l'etape H) : tranche par le point 4. Le menu "Un peu de"
+  disparait ; les poids par style restent des parametres, regles par les etiquettes de filtre du navigateur.
+- Ordre des modes du plus clair au plus sombre (code `ordreDesModes`, retour d'ecoute 3 du 02/12) : remplace par le
+  point 3.

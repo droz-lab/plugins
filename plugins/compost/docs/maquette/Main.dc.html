@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compost, maquette du palier 4</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Lexend+Exa:wght@400;600&amp;family=Noto+Music&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F11}
+a{color:#FF5B1F}a:hover{color:#ECEFF1}
+button{font-family:'Hanken Grotesk',sans-serif;cursor:pointer}
+button:focus-visible{outline:2px solid #FF5B1F;outline-offset:1px}
+input[type=range]{accent-color:#FF5B1F}
+</style>
+</helmet>
+<div style="width: 1280px; height: 820px; overflow: auto; background: #0E0F11; color: #ECEFF1; font-family: 'Hanken Grotesk', sans-serif;">
+<div style="{{zoomStyle}}">
+<div style="width: 1280px; height: 820px; display: flex; flex-direction: column; box-sizing: border-box;">
+
+<!-- Bande du haut -->
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid #3A4047; box-sizing: border-box;">
+  <div style="font-family: 'Lexend Exa', sans-serif; font-weight: 600; font-size: 16px; letter-spacing: 2px; color: #ECEFF1;">COMPOST</div>
+  <div style="display: flex; align-items: center; gap: 6px;">
+    <sc-for list="{{vueOpts}}" as="o" hint-placeholder-count="2">
+      <button onClick="{{o.pick}}" style="{{o.st}}" aria-pressed="{{o.on}}">{{o.label}}</button>
+    </sc-for>
+  </div>
+  <sc-if value="{{isPupitre}}" hint-placeholder-val="{{false}}">
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <span style="font-size: 13px; color: #8E979F;">Voix de ce pupitre :</span>
+      <sc-for list="{{pupOpts}}" as="o" hint-placeholder-count="3">
+        <button onClick="{{o.pick}}" style="{{o.st}}">{{o.label}}</button>
+      </sc-for>
+    </div>
+  </sc-if>
+  <button onClick="{{openTonalite}}" style="{{tonaliteSt}}" title="Tonalité et mode (gamme). Mappable.">
+    <span style="color: #8E979F; font-size: 12px;">Tonalité </span>{{tonaliteTxt}}
+  </button>
+  <sc-if value="{{isChef}}" hint-placeholder-val="{{true}}">
+    <button onClick="{{openForme}}" style="{{formeSt}}" title="Forme du morceau : les parties et leur ordre.">
+      <span style="color: #8E979F; font-size: 12px;">Forme </span>{{formeNom}}
+    </button>
+  </sc-if>
+  <div style="flex-grow: 1;"></div>
+  <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #8E979F;" title="Écoute (ancien Témoin) : le petit son interne, pour entendre sans synthé. Double-clic : muet.">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ECEFF1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M19 5a10 10 0 0 1 0 14"></path></svg>
+    Écoute
+    <input type="range" min="0" max="100" value="{{vol}}" onChange="{{setVol}}" onDoubleClick="{{muteVol}}" style="width: 80px;" aria-label="Volume de l'écoute">
+  </label>
+  <div style="display: flex; gap: 2px;" title="Taille de la fenêtre : paliers, et le coin en bas à droite entre deux.">
+    <sc-for list="{{zoomOpts}}" as="o" hint-placeholder-count="4">
+      <button onClick="{{o.pick}}" style="{{o.st}}">{{o.label}}</button>
+    </sc-for>
+  </div>
+</header>
+
+<div style="flex-grow: 1; display: flex; min-height: 0;">
+
+  <!-- Navigateur des progressions (chef) -->
+  <sc-if value="{{isChef}}" hint-placeholder-val="{{true}}">
+  <aside style="width: 262px; flex-shrink: 0; border-right: 1px solid #3A4047; display: flex; flex-direction: column; min-height: 0;">
+    <div style="padding: 12px 12px 8px; display: flex; align-items: center; gap: 8px;">
+      <div style="font-family: 'Lexend Exa', sans-serif; font-size: 11px; letter-spacing: 1.5px; color: #8E979F; flex-grow: 1;">PROGRESSIONS</div>
+      <button onClick="{{tirer}}" title="Tirer une progression au hasard, près de celle qui joue (ancien « Nouvelle »). Mappable." aria-label="Tirer au hasard" style="width: 36px; height: 36px; border-radius: 6px; border: 1px solid #3A4047; background: #22262B; display: flex; align-items: center; justify-content: center; padding: 0;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ECEFF1" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"></rect><circle cx="8.5" cy="8.5" r="1.3" fill="#ECEFF1"></circle><circle cx="15.5" cy="8.5" r="1.3" fill="#ECEFF1"></circle><circle cx="12" cy="12" r="1.3" fill="#ECEFF1"></circle><circle cx="8.5" cy="15.5" r="1.3" fill="#ECEFF1"></circle><circle cx="15.5" cy="15.5" r="1.3" fill="#ECEFF1"></circle></svg>
+      </button>
+    </div>
+    <div style="padding: 0 12px 8px; display: flex; flex-wrap: wrap; gap: 4px;" title="Styles : une étiquette allumée oriente le classement, plusieurs se mélangent. Aucune : tous les styles.">
+      <sc-for list="{{filtres}}" as="f" hint-placeholder-count="12">
+        <button onClick="{{f.pick}}" style="{{f.st}}">{{f.label}}</button>
+      </sc-for>
+    </div>
+    <div style="padding: 0 12px 6px; font-size: 12px; color: #8E979F;">De la plus commune à la plus rare · clic : écouter, reclic : garder</div>
+    <div style="flex-grow: 1; overflow-y: auto; padding: 0 6px 8px;">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+        <button onClick="{{r.pick}}" style="{{r.st}}" title="{{r.tip}}">
+          <span style="width: 22px; font-size: 12px; color: #8E979F; text-align: right; flex-shrink: 0;">{{r.rang}}</span>
+          <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left;">
+            <span style="font-size: 16px; font-weight: 600; letter-spacing: 0.5px; color: #ECEFF1;">{{r.chiffrage}}</span>
+            <span style="font-size: 12px; color: #8E979F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{r.tags}}</span>
+          </span>
+          <span style="flex-grow: 1;"></span>
+          <span style="font-size: 12px; color: #FF5B1F;">{{r.etat}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="padding: 8px 12px; border-top: 1px solid #3A4047; font-size: 12px; color: #8E979F;">Données d'exemple : la vraie liste vient du catalogue (500 progressions). Position dans la liste : mappable.</div>
+  </aside>
+  </sc-if>
+
+  <!-- Partition : la forme, puis une portée par rôle -->
+  <main style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column;">
+    <sc-if value="{{isChef}}" hint-placeholder-val="{{true}}">
+    <div style="display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #3A4047; flex-wrap: wrap;">
+      <span style="font-family: 'Lexend Exa', sans-serif; font-size: 11px; letter-spacing: 1.5px; color: #8E979F; margin-right: 4px;">PARTIES</span>
+      <sc-for list="{{formeSeq}}" as="p" hint-placeholder-count="6">
+        <button onClick="{{p.pick}}" style="{{p.st}}" title="{{p.tip}}">{{p.label}}</button>
+      </sc-for>
+      <span style="flex-grow: 1;"></span>
+      <button onClick="{{lecture}}" style="{{lectureSt}}" aria-label="{{lectureTxt}}">{{lectureTxt}}</button>
+    </div>
+    </sc-if>
+    <sc-if value="{{isPupitre}}" hint-placeholder-val="{{false}}">
+    <div style="padding: 10px 14px; border-bottom: 1px solid #3A4047; font-size: 14px; color: #8E979F;">
+      <span style="color: #ECEFF1; font-weight: 600;">{{pupTitre}}</span> · suit le chef · partie {{partieNom}} · ce que tu changes ici s'écrit dans le chef
+    </div>
+    </sc-if>
+
+    <div style="flex-grow: 1; overflow-y: auto; padding: 6px 10px 10px;">
+      <!-- Chiffrage -->
+      <div style="position: relative; height: 34px; margin-left: 0;">
+        <sc-for list="{{chiffres}}" as="c" hint-placeholder-count="4">
+          <button onClick="{{c.pick}}" style="{{c.st}}" title="{{c.tip}}">{{c.label}}<span style="font-size: 11px; color: #8E979F; margin-left: 4px;">{{c.marque}}</span></button>
+        </sc-for>
+        <div style="position: absolute; right: 4px; top: 6px; display: flex; gap: 2px;" title="Chiffrage : Classique (lu dans le mode) ou Moderne (rapporté au majeur).">
+          <sc-for list="{{chiffrageOpts}}" as="o" hint-placeholder-count="2">
+            <button onClick="{{o.pick}}" style="{{o.st}}">{{o.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+
+      <sc-for list="{{staves}}" as="s" hint-placeholder-count="3">
+        <div style="{{s.boxSt}}">
+          <div style="width: 92px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 10px;">
+            <button onClick="{{s.select}}" style="{{s.nameSt}}" title="Réglages complets de ce rôle, à droite.">{{s.nom}}</button>
+            <div style="display: flex; gap: 4px;">
+              <button onClick="{{s.mute}}" style="{{s.muteSt}}" aria-label="{{s.muteTxt}}" title="{{s.muteTxt}}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ECEFF1" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"></path></svg>
+              </button>
+              <sc-if value="{{s.canRemove}}" hint-placeholder-val="{{true}}">
+                <button onClick="{{s.remove}}" aria-label="Retirer ce rôle" title="Retirer ce rôle (ses réglages sont gardés)" style="width: 26px; height: 26px; border-radius: 4px; border: 1px solid #3A4047; background: transparent; color: #8E979F; font-size: 14px; padding: 0;">x</button>
+              </sc-if>
+              <div title="Glisser vers une piste du DAW : le clip MIDI de ce rôle" style="width: 26px; height: 26px; border-radius: 4px; border: 1px dashed #3A4047; display: flex; align-items: center; justify-content: center; color: #8E979F; font-size: 12px; cursor: grab;">⇲</div>
+            </div>
+          </div>
+          <div style="position: relative; flex-grow: 1; height: {{s.h}}px;">
+            <sc-for list="{{s.zones}}" as="z" hint-placeholder-count="4">
+              <button onClick="{{z.pick}}" style="{{z.st}}" title="{{z.tip}}" aria-label="{{z.tip}}"></button>
+            </sc-for>
+            <sc-for list="{{s.lines}}" as="l" hint-placeholder-count="5">
+              <div style="{{l.st}}"></div>
+            </sc-for>
+            <div style="{{s.clefSt}}">{{s.clef}}</div>
+            <sc-for list="{{s.labels}}" as="l" hint-placeholder-count="3">
+              <div style="{{l.st}}">{{l.txt}}</div>
+            </sc-for>
+            <sc-for list="{{s.ledgers}}" as="l" hint-placeholder-count="2">
+              <div style="{{l.st}}"></div>
+            </sc-for>
+            <sc-for list="{{s.notes}}" as="n" hint-placeholder-count="12">
+              <button onClick="{{n.pick}}" style="{{n.st}}" title="{{n.tip}}" aria-label="{{n.tip}}"></button>
+              <div style="{{n.accSt}}">{{n.acc}}</div>
+              <div style="{{n.nameSt}}">{{n.name}}</div>
+            </sc-for>
+            <sc-for list="{{s.hits}}" as="h" hint-placeholder-count="8">
+              <div style="{{h.st}}">×</div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+
+      <sc-if value="{{isChef}}" hint-placeholder-val="{{true}}">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0 0 4px; flex-wrap: wrap;">
+        <button onClick="{{togglePlus}}" style="height: 32px; padding: 0 14px; border-radius: 6px; border: 1px dashed #3A4047; background: transparent; color: #ECEFF1; font-size: 14px;" title="Ajouter un rôle : une portée de plus">+ Ajouter un rôle</button>
+        <sc-if value="{{plusOpen}}" hint-placeholder-val="{{false}}">
+          <sc-for list="{{plusOpts}}" as="o" hint-placeholder-count="2">
+            <button onClick="{{o.pick}}" style="height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid #3A4047; background: #22262B; color: #ECEFF1; font-size: 14px;">{{o.label}}</button>
+          </sc-for>
+          <span style="font-size: 12px; color: #8E979F;">Plus tard : Nappe, Contrechant</span>
+        </sc-if>
+      </div>
+      </sc-if>
+    </div>
+  </main>
+
+  <!-- Panneau : les réglages de ce qui est cliqué -->
+  <aside style="width: 340px; flex-shrink: 0; border-left: 1px solid #3A4047; display: flex; flex-direction: column; min-height: 0; background: #0E0F11;">
+    <div style="padding: 14px 16px 8px;">
+      <div style="font-family: 'Lexend Exa', sans-serif; font-size: 11px; letter-spacing: 1.5px; color: #8E979F;">{{panel.kicker}}</div>
+      <div style="font-size: 19px; font-weight: 600; margin-top: 4px;">{{panel.title}}</div>
+      <div style="font-size: 13px; color: #8E979F; margin-top: 4px; line-height: 1.4;">{{panel.help}}</div>
+    </div>
+    <div style="flex-grow: 1; overflow-y: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 14px;">
+      <sc-for list="{{panel.groups}}" as="g" hint-placeholder-count="4">
+        <section style="display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #22262B; padding-top: 10px;">
+          <div style="display: flex; align-items: baseline; gap: 6px;">
+            <span style="font-family: 'Lexend Exa', sans-serif; font-size: 11px; letter-spacing: 1.2px; color: #ECEFF1;">{{g.label}}</span>
+            <span style="flex-grow: 1;"></span>
+            <sc-if value="{{g.map}}" hint-placeholder-val="{{false}}">
+              <span style="font-size: 11px; color: #8E979F;" title="Mappable dans Live : un bouton ou un pad du contrôleur">● mappable</span>
+            </sc-if>
+            <span style="font-size: 13px; color: #FF5B1F;">{{g.value}}</span>
+          </div>
+          <sc-if value="{{g.isCrans}}" hint-placeholder-val="{{true}}">
+            <div style="position: relative; display: flex; justify-content: space-between; padding: 0 6px;">
+              <div style="position: absolute; left: 14px; right: 14px; top: 9px; height: 2px; background: #3A4047;"></div>
+              <sc-for list="{{g.opts}}" as="o" hint-placeholder-count="3">
+                <button onClick="{{o.pick}}" style="{{o.crSt}}" title="{{o.label}}">
+                  <span style="{{o.dotSt}}"></span>
+                  <span style="{{o.txtSt}}">{{o.label}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{g.isGrille}}" hint-placeholder-val="{{false}}">
+            <sc-for list="{{g.sections}}" as="sec" hint-placeholder-count="2">
+              <div style="font-size: 12px; color: #8E979F; margin-top: 2px;">{{sec.titre}}</div>
+              <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                <sc-for list="{{sec.opts}}" as="o" hint-placeholder-count="4">
+                  <button onClick="{{o.pick}}" style="{{o.st}}" title="{{o.tip}}">{{o.label}}</button>
+                </sc-for>
+              </div>
+            </sc-for>
+          </sc-if>
+          <sc-if value="{{g.isCurseur}}" hint-placeholder-val="{{false}}">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 12px; color: #8E979F;">{{g.gauche}}</span>
+              <input type="range" min="{{g.min}}" max="{{g.max}}" value="{{g.val}}" onChange="{{g.change}}" style="flex-grow: 1;" aria-label="{{g.label}}">
+              <span style="font-size: 12px; color: #8E979F;">{{g.droite}}</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{g.isEtendue}}" hint-placeholder-val="{{false}}">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <div style="position: relative; height: 34px; display: flex;">
+                <sc-for list="{{g.touches}}" as="t" hint-placeholder-count="20">
+                  <div style="{{t.st}}" title="{{t.nom}}"></div>
+                </sc-for>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px; font-size: 14px;">
+                <span style="color: #8E979F;">de</span>
+                <button onClick="{{g.basMoins}}" aria-label="Note grave plus bas" style="width: 28px; height: 28px; border-radius: 4px; border: 1px solid #3A4047; background: #22262B; color: #ECEFF1;">−</button>
+                <span style="min-width: 46px; text-align: center; font-weight: 600;">{{g.bas}}</span>
+                <button onClick="{{g.basPlus}}" aria-label="Note grave plus haut" style="width: 28px; height: 28px; border-radius: 4px; border: 1px solid #3A4047; background: #22262B; color: #ECEFF1;">+</button>
+                <span style="color: #8E979F; margin-left: 6px;">à</span>
+                <button onClick="{{g.hautMoins}}" aria-label="Note aiguë plus bas" style="width: 28px; height: 28px; border-radius: 4px; border: 1px solid #3A4047; background: #22262B; color: #ECEFF1;">−</button>
+                <span style="min-width: 46px; text-align: center; font-weight: 600;">{{g.haut}}</span>
+                <button onClick="{{g.hautPlus}}" aria-label="Note aiguë plus haut" style="width: 28px; height: 28px; border-radius: 4px; border: 1px solid #3A4047; background: #22262B; color: #ECEFF1;">+</button>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{g.hasHelp}}" hint-placeholder-val="{{true}}">
+            <div style="font-size: 12px; color: #8E979F; line-height: 1.4;">{{g.help}}</div>
+          </sc-if>
+        </section>
+      </sc-for>
+    </div>
+  </aside>
+</div>
+
+<footer style="height: 30px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-top: 1px solid #3A4047; font-size: 12px; color: #8E979F;">
+  <span>{{etat}}</span>
+  <span style="flex-grow: 1;"></span>
+  <span>Maquette sans moteur : données d'exemple, sons de contrôle</span>
+  <span title="Coin redimensionnable" style="color: #3A4047; font-size: 14px;">◢</span>
+</footer>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+var C = { bg: '#0E0F11', panel: '#22262B', line: '#3A4047', dim: '#8E979F', text: '#ECEFF1', accent: '#FF5B1F' };
+var NOTES = ['Do', 'Do#', 'Ré', 'Ré#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+var LETTRES = ['Do', 'Ré', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+var NAT = [0, 2, 4, 5, 7, 9, 11];
+var TONIQUE_LETTRE = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+var ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+var MAJ = [0, 2, 4, 5, 7, 9, 11];
+
+// Modes de la base (savoir/modes), groupes gardes, chacun du plus sombre au plus lumineux (ecart au majeur, PALIER-4.md section 5).
+var MODES = [
+  { g: 'Modes diatoniques', id: 'locrien', nom: 'Locrien', d: '1 b2 b3 4 b5 b6 b7', e: -5 },
+  { g: 'Modes diatoniques', id: 'phrygien', nom: 'Phrygien', d: '1 b2 b3 4 5 b6 b7', e: -4 },
+  { g: 'Modes diatoniques', id: 'eolien', nom: 'Éolien (mineur naturel)', d: '1 2 b3 4 5 b6 b7', e: -3 },
+  { g: 'Modes diatoniques', id: 'dorien', nom: 'Dorien', d: '1 2 b3 4 5 6 b7', e: -2 },
+  { g: 'Modes diatoniques', id: 'mixolydien', nom: 'Mixolydien', d: '1 2 3 4 5 6 b7', e: -1 },
+  { g: 'Modes diatoniques', id: 'ionien', nom: 'Ionien (majeur)', d: '1 2 3 4 5 6 7', e: 0 },
+  { g: 'Modes diatoniques', id: 'lydien', nom: 'Lydien', d: '1 2 3 #4 5 6 7', e: 1 },
+  { g: 'Fx', id: 'fx-mineur-plus', nom: 'Fx mineur+', d: '1 2 b3 4 5 b6 b7 7', e: -3 },
+  { g: 'Pentatoniques', id: 'pentatonique-mineure', nom: 'Pentatonique mineure', d: '1 b3 4 5 b7', e: -2 },
+  { g: 'Pentatoniques', id: 'union-pentatonique', nom: 'Union pentatonique', d: '1 2 b3 3 4 5 6 b7', e: -2 },
+  { g: 'Pentatoniques', id: 'pentatonique-majeure', nom: 'Pentatonique majeure', d: '1 2 3 5 6', e: 0 },
+  { g: 'Mineur harmonique et ses modes', id: 'superlocrien-double-bemol-7', nom: 'Superlocrien bb7', d: '1 b2 b3 b4 b5 b6 bb7', e: -7 },
+  { g: 'Mineur harmonique et ses modes', id: 'locrien-becarre-6', nom: 'Locrien bécarre 6', d: '1 b2 b3 4 b5 6 b7', e: -4 },
+  { g: 'Mineur harmonique et ses modes', id: 'phrygien-dominant', nom: 'Phrygien dominant', d: '1 b2 3 4 5 b6 b7', e: -3 },
+  { g: 'Mineur harmonique et ses modes', id: 'mineur-harmonique', nom: 'Mineur harmonique', d: '1 2 b3 4 5 b6 7', e: -2 },
+  { g: 'Mineur harmonique et ses modes', id: 'dorien-diese-4', nom: 'Dorien #4', d: '1 2 b3 #4 5 6 b7', e: -1 },
+  { g: 'Mineur harmonique et ses modes', id: 'ionien-diese-5', nom: 'Ionien #5', d: '1 2 3 4 #5 6 7', e: 1 },
+  { g: 'Mineur harmonique et ses modes', id: 'lydien-diese-2', nom: 'Lydien #2', d: '1 #2 3 #4 5 6 7', e: 2 },
+  { g: 'Mineur mélodique et ses modes', id: 'altere', nom: 'Altéré', d: '1 b2 b3 b4 b5 b6 b7', e: -6 },
+  { g: 'Mineur mélodique et ses modes', id: 'locrien-becarre-2', nom: 'Locrien bécarre 2', d: '1 2 b3 4 b5 b6 b7', e: -4 },
+  { g: 'Mineur mélodique et ses modes', id: 'dorien-bemol-2', nom: 'Dorien b2', d: '1 b2 b3 4 5 6 b7', e: -3 },
+  { g: 'Mineur mélodique et ses modes', id: 'mixolydien-bemol-6', nom: 'Mixolydien b6', d: '1 2 3 4 5 b6 b7', e: -2 },
+  { g: 'Mineur mélodique et ses modes', id: 'mineur-melodique', nom: 'Mineur mélodique', d: '1 2 b3 4 5 6 7', e: -1 },
+  { g: 'Mineur mélodique et ses modes', id: 'lydien-dominant', nom: 'Lydien dominant', d: '1 2 3 #4 5 6 b7', e: 0 },
+  { g: 'Mineur mélodique et ses modes', id: 'lydien-augmente', nom: 'Lydien augmenté', d: '1 2 3 #4 #5 6 7', e: 2 }
+];
+
+// Motifs de la base (savoir/motifs/jeux.json), par groupes du menu valides par Fx le 02/12.
+var MOTIFS = [
+  { t: 'Tenus et pulsés', o: ['Plaqué', 'Blanches', 'Noires', 'Croches', 'Doubles croches'] },
+  { t: 'Pop, rock, folk', o: ['Croches rock', 'Folk', 'Train', 'Gallop'] },
+  { t: 'Basse et accord alternés', o: ['Valse', 'Stride', 'Boom-chicka', 'Polka'] },
+  { t: 'Contretemps reggae et ska', o: ['Skank ska', 'Skank reggae', 'Bubble'] },
+  { t: 'Funk et danse', o: ['Ghost', 'Funk', 'Stab house'] },
+  { t: 'Afro-latins et claves', o: ['Clave son 3-2', 'Clave son 2-3', 'Clave rumba 3-2', 'Tresillo', 'Habanera', 'Bossa nova', 'Dembow', 'Cumbia', 'Tumbao', 'Montuno', 'Rumba flamenca', 'Cloche 12/8'] },
+  { t: 'Jazz, swing et ternaires', o: ['Pompe', 'Charleston', 'Shuffle', 'Ternaire lent', 'Valse jazz'] },
+  { t: 'Arpèges et piano', o: ['Arpège montant', 'Arpège descendant', 'Alberti'] }
+];
+
+// Formes (PALIER-4.md section 6.2), de la plus courante a la moins courante.
+var FORMES = [
+  { nom: 'Boucle', p: ['Boucle'], tip: 'Une seule partie qui tourne (comme la 0.1.5).' },
+  { nom: 'Couplet-refrain avec pont', p: ['Intro', 'Couplet', 'Refrain', 'Couplet', 'Refrain', 'Pont', 'Refrain', 'Outro'], tip: 'Pop, rock, R&B, country. Couplet-refrain : 84 % des tubes fin des années 1980 ; pont : 31 à 44 %.' },
+  { nom: 'Couplet-refrain', p: ['Intro', 'Couplet', 'Refrain', 'Couplet', 'Refrain', 'Refrain', 'Outro'], tip: 'Pop, rock, hip-hop chanté. Sans pont.' },
+  { nom: 'Couplet, pré-refrain, refrain', p: ['Intro', 'Couplet', 'Pré-refrain', 'Refrain', 'Post-refrain', 'Couplet', 'Pré-refrain', 'Refrain', 'Post-refrain', 'Pont', 'Refrain', 'Outro'], tip: 'Pop actuelle. Post-refrain dans 63 % du Top 10 en 2025.' },
+  { nom: 'AABA (32 mesures)', p: ['Intro', 'A', 'A', 'B', 'A', 'Outro'], tip: 'Standards, jazz, pop des années 1950-1960. 29 % des Top 20 de 1955 à 1989.' },
+  { nom: 'Strophique (AAA)', p: ['Intro', 'Couplet', 'Couplet', 'Couplet', 'Couplet', 'Outro'], tip: 'Folk, blues, chanson. 13 % des Top 20 de 1955 à 1989.' },
+  { nom: 'Blues 12 mesures', p: ['Intro', 'Chorus', 'Chorus', 'Chorus', 'Outro'], tip: 'Blues, rock\'n\'roll.' },
+  { nom: 'AABA composée', p: ['Intro', 'Couplet', 'Refrain', 'Couplet', 'Refrain', 'Pont', 'Couplet', 'Refrain', 'Outro'], tip: 'Rock des années 1970 : chaque A est un couplet-refrain.' },
+  { nom: 'Électro : montée et drop', p: ['Intro', 'Montée', 'Drop', 'Break', 'Montée', 'Drop', 'Outro'], tip: 'House, EDM, techno. Ordre à valider (aucune source pour l\'ordre).' },
+  { nom: 'Thème, solos, thème', p: ['Intro', 'Thème', 'Solo', 'Solo', 'Thème', 'Coda'], tip: 'Jazz.' },
+  { nom: 'Rondo', p: ['A', 'B', 'A', 'C', 'A'], tip: 'Classique.' }
+];
+
+var STYLES = ['Pop rock', 'Jazz', 'Blues', 'Latin', 'Folk', 'Soul funk', 'Classique', 'Electro', 'Hip-hop', 'Reggae', 'Metal', 'Punk'];
+
+// Donnees d'exemple (degres du mode) : la vraie liste vient du catalogue du moteur.
+var PROGS = [
+  { deg: [1, 6, 3, 7], tags: ['Pop rock', 'Electro'] },
+  { deg: [1, 7, 6, 7], tags: ['Pop rock', 'Metal'] },
+  { deg: [1, 4, 7, 3], tags: ['Pop rock', 'Folk'] },
+  { deg: [1, 6, 7, 1], tags: ['Pop rock', 'Punk'] },
+  { deg: [1, 4, 5, 1], tags: ['Classique', 'Folk'] },
+  { deg: [1, 7, 6, 5], tags: ['Latin', 'Pop rock'] },
+  { deg: [6, 7, 1, 1], tags: ['Electro', 'Pop rock'] },
+  { deg: [1, 5, 6, 4], tags: ['Pop rock'] },
+  { deg: [1, 3, 7, 4], tags: ['Pop rock', 'Reggae'] },
+  { deg: [1, 6, 4, 5], tags: ['Soul funk', 'Classique'] },
+  { deg: [1, 4, 1, 5], tags: ['Blues'] },
+  { deg: [1, 7, 1, 7], tags: ['Electro', 'Hip-hop'] },
+  { deg: [1, 2, 5, 1], tags: ['Jazz', 'Classique'] },
+  { deg: [4, 5, 1, 6], tags: ['Soul funk', 'Hip-hop'] },
+  { deg: [1, 4, 6, 5], tags: ['Reggae', 'Latin'] },
+  { deg: [2, 5, 1, 6], tags: ['Jazz'] }
+];
+
+var ROLES = {
+  accords: { nom: 'Accords', clef: 'sol' },
+  basse: { nom: 'Basse', clef: 'fa' },
+  melodie: { nom: 'Mélodie', clef: 'sol' },
+  arpege: { nom: 'Arpège', clef: 'sol' },
+  batterie: { nom: 'Batterie', clef: 'perc' }
+};
+var ORDRE_ROLES = ['melodie', 'accords', 'arpege', 'basse', 'batterie'];
+
+var DRUMS = {
+  'House (four on the floor)': { k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.' },
+  'Rock': { k: 'x.......xx......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+  'Boom bap': { k: 'x..x......x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+  'Trap': { k: 'x...........x...', s: '........x.......', h: 'x.x.x.xxx.x.x.x.' },
+  'One drop (reggae)': { k: '........x.......', s: '........x.......', h: '..x.x.x.x.x.x...' },
+  'Drum and bass': { k: 'x.........x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+  'Dembow': { k: 'x...x...x...x...', s: '...x..x....x..x.', h: '................' },
+  'Funk': { k: 'x.x.......x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x...' }
+};
+
+function parseDeg(s) {
+  return s.split(' ').map(function (t) {
+    var n = parseInt(t.replace(/[#b]/g, ''), 10) - 1;
+    var acc = (t.match(/#/g) || []).length - (t.match(/b/g) || []).length;
+    return { i: n, pc: (MAJ[n] + acc + 12) % 12, acc: acc };
+  });
+}
+function modeById(id) { for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return MODES[i]; return MODES[2]; }
+function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      vue: 'chef', pupRole: 'basse', roles: ['melodie', 'accords', 'basse'], muted: {},
+      sel: { k: 'prog' }, tonique: 9, mode: 'eolien', forme: 0, partie: 'Boucle',
+      parts: { 'Boucle': 0, 'Intro': 6, 'Couplet': 0, 'Refrain': 7, 'Pont': 9, 'Outro': 6, 'Pré-refrain': 2, 'Post-refrain': 11, 'A': 4, 'B': 9, 'C': 12, 'Chorus': 10, 'Montée': 11, 'Drop': 0, 'Break': 6, 'Thème': 12, 'Solo': 15, 'Coda': 4 },
+      essaiRow: -1, filtres: [], cases: {}, zoom: 1, vol: 60, playing: false, cur: -1, plusOpen: false, chiffrage: 'Classique',
+      set: {
+        motif: 'Plaqué', conduite: 'Classique', communes: 'Tenues', sons: 'Triades', accordsTour: 4, duree: '1 mesure',
+        basseJeu: 'Tenue', approche: 'Selon le jeu', basseKick: 'Suit', basseSortie: 'Canal 1',
+        melDensite: 'Croches', bas: 64, haut: 76, phrase: 4, formePhrase: "aa'", ornements: 20,
+        arpOrdre: 'Montant', arpVitesse: '1/16', arpOctaves: 1, arpLie: 80, arpRedem: 'À chaque accord',
+        batStyle: 'House (four on the floor)', batDensite: 50, remplissage: 'Toutes les 8 mesures', sorties: 'Par rôle'
+      }
+    };
+    this.timers = [];
+  }
+  componentWillUnmount() { this.stopAll(); }
+  stopAll() { this.timers.forEach(function (t) { clearTimeout(t); }); this.timers = []; }
+
+  // ---------- son ----------
+  ctx() {
+    if (!this.ac) { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; this.ac = new A(); }
+    if (this.ac.state === 'suspended') this.ac.resume();
+    return this.ac;
+  }
+  sonner(midis, dur, when, kind) {
+    var ac = this.ctx(); if (!ac || this.state.vol <= 0) return;
+    var t = ac.currentTime + (when || 0); var vol = this.state.vol / 100 * 0.18;
+    midis.forEach(function (m) {
+      var o = ac.createOscillator(); var g = ac.createGain();
+      o.type = kind || 'triangle'; o.frequency.value = midiToFreq(m);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + (dur || 0.9));
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + (dur || 0.9) + 0.05);
+    });
+  }
+  kick(when) {
+    var ac = this.ctx(); if (!ac || this.state.vol <= 0) return;
+    var t = ac.currentTime + when; var o = ac.createOscillator(); var g = ac.createGain();
+    o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(this.state.vol / 100 * 0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.25);
+  }
+
+  // ---------- harmonie ----------
+  echelle() {
+    var m = modeById(this.state.mode); var deg = parseDeg(m.d);
+    var ok = deg.length === 7;
+    if (!ok) deg = parseDeg(modeById('eolien').d);
+    return { deg: deg, ok: ok, mode: m };
+  }
+  accord(degre) { // degre 1..7 -> notes
+    var e = this.echelle(); var t = this.state.tonique; var tl = TONIQUE_LETTRE[t];
+    var i = degre - 1; var idx = [i, (i + 2) % 7, (i + 4) % 7];
+    var pcs = idx.map(function (k) { return (t + e.deg[k].pc) % 12; });
+    var lettres = idx.map(function (k) { return (tl + k) % 7; });
+    var r = e.deg[idx[0]].pc, a = (e.deg[idx[1]].pc - r + 12) % 12, b = (e.deg[idx[2]].pc - r + 12) % 12;
+    var q = a === 4 && b === 7 ? 'maj' : a === 3 && b === 7 ? 'min' : a === 3 && b === 6 ? 'dim' : a === 4 && b === 8 ? 'aug' : 'autre';
+    return { pcs: pcs, lettres: lettres, q: q, deg: degre, acc: e.deg[i].acc, rootPc: pcs[0] };
+  }
+  chiffre(degre) {
+    var c = this.accord(degre); var R = ROMAINS[degre - 1];
+    var low = c.q === 'min' || c.q === 'dim';
+    var s = low ? R.toLowerCase() : R;
+    if (c.q === 'dim') s += '°'; if (c.q === 'aug') s += '+';
+    if (this.state.chiffrage === 'Moderne') {
+      var e = this.echelle(); var accMaj = e.deg[degre - 1].acc;
+      s = (accMaj < 0 ? 'b' : accMaj > 0 ? '#' : '') + (low ? R.toLowerCase() : R) + (c.q === 'dim' ? '°' : c.q === 'aug' ? '+' : '');
+    }
+    return s;
+  }
+  nomAccord(degre) {
+    var c = this.accord(degre); var q = { maj: 'majeur', min: 'mineur', dim: 'diminué', aug: 'augmenté', autre: '' }[c.q];
+    return NOTES[c.rootPc].toLowerCase() + ' ' + q;
+  }
+  epeler(midi, lettre) {
+    var n = NAT[lettre]; var acc = ((midi % 12) - n + 18) % 12 - 6; var oct = Math.round((midi - acc - n) / 12) - 1;
+    return { step: lettre + 7 * oct, acc: acc, nom: LETTRES[lettre] + (acc === 1 ? '#' : acc === -1 ? 'b' : acc === 2 ? 'x' : acc === -2 ? 'bb' : '') + oct };
+  }
+  placer(pc, lo) { var m = lo + ((pc - lo) % 12 + 12) % 12; return m; }
+
+  // ---------- donnees de la partie ----------
+  progIdx() { var p = this.state.parts[this.state.partie]; return p === undefined ? 0 : p; }
+  degres() {
+    var base = PROGS[this.progIdx()].deg; var n = this.state.set.accordsTour; var out = [];
+    for (var k = 0; k < n; k++) out.push(base[k % base.length]);
+    var self = this;
+    return out.map(function (d, k) {
+      var c = self.state.cases[self.state.partie + ':' + k] || {};
+      return { deg: c.fixe || d, essai: c.essai || 0, fixe: !!c.fixe, duree: c.duree || 'Comme la progression', motif: c.motif || 'Comme le rôle' };
+    });
+  }
+  voicing(degre) {
+    var c = this.accord(degre); var self = this;
+    var notes = c.pcs.map(function (pc, k) { return { m: self.placer(pc, 59), l: c.lettres[k] }; });
+    notes.sort(function (a, b) { return a.m - b.m; });
+    return notes;
+  }
+
+  setCase(k, patch) {
+    var key = this.state.partie + ':' + k; var cs = Object.assign({}, this.state.cases);
+    cs[key] = Object.assign({}, cs[key] || {}, patch); this.setState({ cases: cs });
+  }
+  setReg(key, val) { var s = Object.assign({}, this.state.set); s[key] = val; this.setState({ set: s }); }
+
+  jouerProg(idx, partie) {
+    var self = this; var base = PROGS[idx].deg; this.stopAll();
+    base.forEach(function (d, k) {
+      var v = self.voicing(d).map(function (n) { return n.m; });
+      self.sonner(v, 0.55, k * 0.6); self.sonner([self.placer(self.accord(d).rootPc, 40)], 0.55, k * 0.6, 'sine');
+    });
+  }
+  lecture() {
+    var self = this;
+    if (this.state.playing) { this.stopAll(); this.setState({ playing: false, cur: -1 }); return; }
+    var deg = this.degres(); var pas = 1.0;
+    this.setState({ playing: true });
+    var tour = function (n) {
+      deg.forEach(function (c, k) {
+        var t = (n * deg.length + k) * pas;
+        self.timers.push(setTimeout(function () {
+          if (!self.state.playing) return; self.setState({ cur: k });
+          var r = self.state.roles, mu = self.state.muted;
+          if (r.indexOf('accords') >= 0 && !mu.accords) self.sonner(self.voicing(c.deg).map(function (x) { return x.m; }), 0.9, 0);
+          if (r.indexOf('basse') >= 0 && !mu.basse) self.sonner([self.placer(self.accord(c.deg).rootPc, 40)], 0.9, 0, 'sine');
+          if (r.indexOf('melodie') >= 0 && !mu.melodie) { var mel = self.melodie(c.deg, k); self.sonner([mel[0].m], 0.45, 0, 'sawtooth'); self.sonner([mel[1].m], 0.45, 0.5, 'sawtooth'); }
+          if (r.indexOf('batterie') >= 0 && !mu.batterie) { var pat = DRUMS[self.state.set.batStyle] || DRUMS['Rock']; for (var i = 0; i < 16; i++) if (pat.k[i] === 'x') self.kick(i * pas / 16); }
+        }, t * 1000));
+      });
+    };
+    for (var n = 0; n < 4; n++) tour(n);
+    this.timers.push(setTimeout(function () { self.setState({ playing: false, cur: -1 }); }, 4 * deg.length * pas * 1000 + 200));
+  }
+  melodie(degre, k) {
+    var c = this.accord(degre); var s = this.state.set; var self = this;
+    var choix = [c.pcs[(k + 2) % 3], c.pcs[(k + 1) % 3]];
+    return choix.map(function (pc, j) {
+      var m = self.placer(pc, s.bas); if (m > s.haut) m -= 12; if (m < s.bas) m += 12;
+      return { m: m, l: c.lettres[c.pcs.indexOf(pc)] };
+    });
+  }
+
+  // ---------- portees ----------
+  portee(role, largeur) {
+    var self = this; var st = this.state; var deg = this.degres(); var n = deg.length;
+    var x0 = 54; var w = (largeur - x0 - 8) / n; var info = ROLES[role]; var sp = 7; // demi-interligne
+    var top = 22; var h = 104; var lines = []; var notes = []; var ledgers = []; var hits = []; var labels = [];
+    var zones = deg.map(function (c, k) {
+      var sel = st.sel.k === 'case' && st.sel.i === k;
+      var bg = st.cur === k ? 'rgba(255,91,31,0.10)' : sel ? '#22262B' : 'transparent';
+      return {
+        tip: 'Mesure ' + (k + 1) + ' : ' + self.nomAccord(c.deg) + '. Clic : écouter et régler cet accord.',
+        st: 'position:absolute;left:' + (x0 + k * w) + 'px;top:0;width:' + (w - 2) + 'px;height:' + h + 'px;background:' + bg + ';border:0;border-left:1px solid ' + C.line + ';padding:0;cursor:pointer;',
+        pick: function () { self.setState({ sel: { k: 'case', i: k } }); self.sonner(self.voicing(c.deg).map(function (x) { return x.m; }), 0.9, 0); }
+      };
+    });
+    if (info.clef === 'perc') {
+      var noms = ['Charley', 'Caisse claire', 'Grosse caisse'];
+      [0, 1, 2].forEach(function (j) {
+        var y = top + 14 + j * 22;
+        lines.push({ st: 'position:absolute;left:0;right:0;top:' + y + 'px;height:1px;background:' + C.dim + ';pointer-events:none;' });
+        labels.push({ txt: noms[j], st: 'position:absolute;left:2px;top:' + (y - 15) + 'px;font-size:10px;color:' + C.dim + ';pointer-events:none;' });
+      });
+      var pat = DRUMS[st.set.batStyle] || DRUMS['Rock'];
+      deg.forEach(function (c, k) {
+        ['h', 's', 'k'].forEach(function (voix, j) {
+          for (var i = 0; i < 16; i++) if (pat[voix][i] === 'x') {
+            hits.push({ st: 'position:absolute;left:' + (x0 + k * w + 6 + i * (w - 12) / 16) + 'px;top:' + (top + 14 + j * 22 - 10) + 'px;font-size:15px;line-height:20px;color:' + (st.muted.batterie ? C.dim : C.text) + ';pointer-events:none;' });
+          }
+        });
+      });
+      return { lines: lines, notes: notes, ledgers: ledgers, hits: hits, labels: labels, zones: zones, h: h, clef: '', clefSt: 'display:none;' };
+    }
+    var clef = info.clef; var hautPas = clef === 'sol' ? 38 : 26; // fa5 / la3
+    for (var j = 0; j < 5; j++) lines.push({ st: 'position:absolute;left:0;right:0;top:' + (top + j * 2 * sp) + 'px;height:1px;background:' + C.dim + ';pointer-events:none;' });
+    var yDe = function (step) { return top + (hautPas - step) * sp; };
+    var ajouter = function (midi, lettre, x, petit, couleur, joue) {
+      var e = self.epeler(midi, lettre); var y = yDe(e.step); var wN = petit ? 10 : 15; var hN = petit ? 8 : 11;
+      notes.push({
+        tip: e.nom + ' : clic pour l\'entendre seule',
+        st: 'position:absolute;left:' + (x - wN / 2) + 'px;top:' + (y - hN / 2) + 'px;width:' + wN + 'px;height:' + hN + 'px;border-radius:50%;transform:rotate(-20deg);border:2px solid ' + couleur + ';background:' + (joue ? couleur : 'transparent') + ';padding:0;cursor:pointer;box-sizing:border-box;',
+        accSt: 'position:absolute;left:' + (x - wN / 2 - 11) + 'px;top:' + (y - 10) + 'px;font-size:14px;color:' + couleur + ';pointer-events:none;',
+        acc: e.acc === 1 ? '♯' : e.acc === -1 ? '♭' : e.acc === 2 ? '𝄪' : e.acc === -2 ? '𝄫' : '',
+        nameSt: 'position:absolute;left:' + (x + wN / 2 + 3) + 'px;top:' + (y - 8) + 'px;font-size:' + (petit ? 9 : 11) + 'px;color:' + C.dim + ';pointer-events:none;white-space:nowrap;',
+        name: petit ? '' : e.nom,
+        pick: function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); self.sonner([midi], 0.8, 0); }
+      });
+      var bas = hautPas - 8; // ligne du bas
+      for (var s2 = bas - 2; s2 >= e.step; s2 -= 2) ledgers.push({ st: 'position:absolute;left:' + (x - 11) + 'px;top:' + yDe(s2) + 'px;width:22px;height:1px;background:' + C.dim + ';pointer-events:none;' });
+      for (var s3 = hautPas + 2; s3 <= e.step; s3 += 2) ledgers.push({ st: 'position:absolute;left:' + (x - 11) + 'px;top:' + yDe(s3) + 'px;width:22px;height:1px;background:' + C.dim + ';pointer-events:none;' });
+    };
+    deg.forEach(function (c, k) {
+      var muet = st.muted[role]; var couleur = muet ? C.line : C.text; var joue = st.cur === k;
+      var xc = x0 + k * w + w / 2 - 14;
+      if (role === 'accords') {
+        var d = c.essai || c.deg; var col = c.essai ? C.dim : couleur;
+        self.voicing(d).forEach(function (nn) { ajouter(nn.m, nn.l, xc, false, col, joue); });
+      } else if (role === 'basse') {
+        var a = self.accord(c.deg); var r = self.placer(a.rootPc, 40);
+        if (st.set.basseJeu === 'Fondamentale-quinte') { ajouter(r, a.lettres[0], xc - 26, false, couleur, joue); ajouter(self.placer(a.pcs[2], 40), a.lettres[2], xc + 26, false, couleur, joue); }
+        else if (st.set.basseJeu === 'Octaves') { ajouter(r, a.lettres[0], xc - 26, false, couleur, joue); ajouter(r + 12, a.lettres[0], xc + 26, false, couleur, joue); }
+        else ajouter(r, a.lettres[0], xc, false, couleur, joue);
+      } else if (role === 'melodie') {
+        var mel = self.melodie(c.deg, k);
+        ajouter(mel[0].m, mel[0].l, xc - 28, false, couleur, joue); ajouter(mel[1].m, mel[1].l, xc + 28, false, couleur, joue);
+      } else if (role === 'arpege') {
+        var v = self.voicing(c.deg).map(function (x) { return { m: x.m + 12, l: x.l }; });
+        var seq = st.set.arpOrdre === 'Descendant' ? v.slice().reverse() : v;
+        for (var i = 0; i < 8; i++) { var nn2 = seq[i % 3]; ajouter(nn2.m + (st.set.arpOctaves > 1 && i >= 3 && i < 6 ? 12 : 0), nn2.l, x0 + k * w + 12 + i * (w - 20) / 8, true, couleur, joue); }
+      }
+    });
+    if (role === 'melodie') {
+      var phr = st.set.phrase; var lettresPh = st.set.formePhrase.split(/(?=[a-z])/);
+      deg.forEach(function (c, k) {
+        if (k % Math.max(1, phr) === 0) {
+          var idx = Math.floor(k / Math.max(1, phr)); var lt = lettresPh[idx % lettresPh.length] || 'a';
+          labels.push({ txt: lt, st: 'position:absolute;left:' + (x0 + k * w + 4) + 'px;top:0;font-size:12px;font-style:italic;color:' + C.accent + ';pointer-events:none;' });
+        }
+      });
+    }
+    return {
+      lines: lines, notes: notes, ledgers: ledgers, hits: hits, labels: labels, zones: zones, h: h,
+      clef: clef === 'sol' ? '𝄞' : '𝄢',
+      clefSt: 'position:absolute;left:4px;top:' + (clef === 'sol' ? top - 14 : top - 4) + 'px;font-family:\'Noto Music\',serif;font-size:' + (clef === 'sol' ? 58 : 40) + 'px;line-height:1;color:' + C.text + ';pointer-events:none;'
+    };
+  }
+
+  // ---------- panneau ----------
+  crans(label, key, opts, help, map) {
+    var self = this; var v = this.state.set[key];
+    return {
+      label: label, isCrans: true, help: help, hasHelp: !!help, map: !!map, value: '',
+      opts: opts.map(function (o) {
+        var on = String(o) === String(v);
+        return {
+          label: String(o), pick: function () { self.setReg(key, o); },
+          crSt: 'position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:6px;background:transparent;border:0;padding:0;min-width:0;',
+          dotSt: 'width:' + (on ? 16 : 10) + 'px;height:' + (on ? 16 : 10) + 'px;margin-top:' + (on ? 2 : 5) + 'px;border-radius:50%;background:' + (on ? C.accent : C.panel) + ';border:2px solid ' + (on ? C.accent : C.line) + ';box-sizing:border-box;',
+          txtSt: 'font-size:12px;color:' + (on ? C.text : C.dim) + ';font-weight:' + (on ? 600 : 400) + ';text-align:center;line-height:1.2;'
+        };
+      })
+    };
+  }
+  grille(label, key, sections, help, map) {
+    var self = this; var v = this.state.set[key];
+    return {
+      label: label, isGrille: true, help: help, hasHelp: !!help, map: !!map, value: String(v),
+      sections: sections.map(function (s) {
+        return { titre: s.t || '', opts: s.o.map(function (o) { return self.bouton(String(o), String(o) === String(v), function () { self.setReg(key, o); }); }) };
+      })
+    };
+  }
+  bouton(label, on, pick, tip, essai) {
+    return {
+      label: label, tip: tip || label, pick: pick,
+      st: 'min-height:30px;padding:4px 10px;border-radius:5px;font-size:13px;border:1px solid ' + (on ? C.accent : essai ? C.dim : C.line) + ';background:' + (on ? C.accent : C.panel) + ';color:' + (on ? C.bg : C.text) + ';font-weight:' + (on ? 600 : 400) + ';' + (essai ? 'border-style:dashed;' : '')
+    };
+  }
+  curseur(label, key, min, max, gauche, droite, help, map, fmt) {
+    var self = this; var v = this.state.set[key];
+    return { label: label, isCurseur: true, min: min, max: max, val: v, gauche: gauche, droite: droite, help: help, hasHelp: !!help, map: !!map, value: fmt ? fmt(v) : String(v), change: function (e) { self.setReg(key, parseInt(e.target.value, 10)); } };
+  }
+  panneau() {
+    var st = this.state; var s = st.sel; var self = this;
+    var pup = st.vue === 'pupitre';
+    if (pup && s.k !== 'role' && s.k !== 'case') s = { k: 'role', id: st.pupRole };
+    if (s.k === 'role') return this.panneauRole(pup ? st.pupRole : s.id);
+    if (s.k === 'case') return this.panneauCase(s.i);
+    if (s.k === 'tonalite') {
+      var gr = []; MODES.forEach(function (m) { var g = gr.filter(function (x) { return x.t === m.g; })[0]; if (!g) { g = { t: m.g, o: [] }; gr.push(g); } g.o.push(m); });
+      return {
+        kicker: 'TONALITÉ', title: NOTES[st.tonique] + ' ' + modeById(st.mode).nom.toLowerCase(), help: 'La tonique transpose tout. Les modes vont du plus sombre au plus lumineux dans chaque famille.',
+        groups: [
+          { label: 'Tonique', isGrille: true, map: true, value: NOTES[st.tonique], help: '', hasHelp: false, sections: [{ titre: '', opts: NOTES.map(function (n, i) { return self.bouton(n, i === st.tonique, function () { self.setState({ tonique: i }); }); }) }] },
+          { label: 'Mode', isGrille: true, map: true, value: '', help: 'Sombre → lumineux : chaque pas hausse une note d\'un demi-ton (écart au majeur entre crochets dans l\'aide de chaque mode).', hasHelp: true, sections: gr.map(function (g) { return { titre: g.t, opts: g.o.map(function (m) { return self.bouton(m.nom, m.id === st.mode, function () { self.setState({ mode: m.id }); }, m.nom + ' : ' + m.d + ' [' + (m.e > 0 ? '+' : '') + m.e + ']'); }) }; }) }
+        ]
+      };
+    }
+    if (s.k === 'forme') {
+      return {
+        kicker: 'FORME DU MORCEAU', title: FORMES[st.forme].nom, help: 'De la plus courante à la moins courante (données de corpus pour les cinq premières). Les styles allumés à gauche mettent leurs formes en tête.',
+        groups: [{ label: 'Formes', isGrille: true, map: false, value: '', help: FORMES[st.forme].tip, hasHelp: true, sections: [{ titre: '', opts: FORMES.map(function (f, i) { return self.bouton(f.nom, i === st.forme, function () { self.setState({ forme: i, partie: f.p[0] === 'Intro' && f.p.length > 1 ? f.p[1] : f.p[0] }); }, f.tip); }) }] },
+          { label: 'Parties', isGrille: false, isCrans: false, map: true, value: '', help: 'Chaque partie a sa progression et ses réglages. Clic sur une partie, au-dessus des portées : elle devient la partie jouée. Une partie par pad du contrôleur.', hasHelp: true }]
+      };
+    }
+    if (s.k === 'partie') {
+      return {
+        kicker: 'PARTIE', title: st.partie, help: 'La progression de cette partie se choisit à gauche. Deux parties de même nom partagent leur progression (couplet 1 et couplet 2).',
+        groups: [this.crans('Accords par tour', 'accordsTour', [2, 3, 4, 5, 6, 7, 8], 'Combien d\'accords avant que la progression reparte.'), this.crans('Durée d\'un accord', 'duree', ['1/2 mesure', '1 mesure', '2 mesures'], 'Par défaut ; chaque accord peut avoir la sienne (clic sur sa mesure).')]
+      };
+    }
+    // progression (defaut)
+    var r = PROGS[this.progIdx()];
+    return {
+      kicker: 'PROGRESSION DE LA PARTIE « ' + st.partie.toUpperCase() + ' »', title: r.deg.map(function (d) { return self.chiffre(d); }).join('  '), help: 'Choisie dans la liste à gauche : clic pour écouter, reclic pour la garder. Le dé en tire une proche.',
+      groups: [
+        this.crans('Accords par tour', 'accordsTour', [2, 3, 4, 5, 6, 7, 8], 'Combien d\'accords avant que la progression reparte (ancien « Accords »).'),
+        this.crans('Sons', 'sons', ['Triades', 'Quatre sons'], 'Accords de trois ou de quatre notes.'),
+        this.crans('Durée d\'un accord', 'duree', ['1/2 mesure', '1 mesure', '2 mesures'], 'Par défaut ; chaque accord peut avoir la sienne.'),
+        this.crans('Sorties', 'sorties', ['Un canal', 'Par rôle', 'Voix séparées'], 'Un canal : tout ensemble. Par rôle : basse 1, accords 2, arpège 3, mélodie 4, batterie 10. Voix séparées : une voix par canal, comme un contrepoint.')
+      ]
+    };
+  }
+  panneauRole(id) {
+    var R = ROLES[id]; var self = this; var g = [];
+    if (id === 'accords') {
+      g = [this.grille('Motif', 'motif', MOTIFS, 'Comment les accords sont joués. Par familles, du plus simple au plus dense.', true),
+        this.crans('Conduite des voix', 'conduite', ['Classique', 'En bloc'], 'Classique : les voix évitent quintes et octaves parallèles, chacune s\'entend. En bloc : elles peuvent bouger ensemble (pads, power chords). Ancien « Texture ».', true),
+        this.crans('Notes communes', 'communes', ['Tenues', 'Rejouées'], 'Une note commune à deux accords voisins continue, ou repart.'),
+        this.crans('Sons', 'sons', ['Triades', 'Quatre sons'], '')];
+    } else if (id === 'basse') {
+      g = [this.grille('Jeu', 'basseJeu', [{ t: '', o: ['Suivre le motif', 'Tenue', 'Pulsée', 'Fondamentale-quinte', 'Octaves', 'Marchante'] }], 'Comment la basse joue chaque accord.', true),
+        this.grille('Approche', 'approche', [{ t: '', o: ['Selon le jeu', 'Aucune', 'Diatonique', 'Par la quinte', 'Chromatique', 'Corpus jazz'] }], 'La note juste avant l\'accord suivant.'),
+        this.crans('Basse et kick', 'basseKick', ['Suit', 'Libre', 'Évite'], 'Avec une batterie : la basse se pose sur les kicks (rock, funk, trap), ou entre eux (house, techno).', true)];
+    } else if (id === 'melodie') {
+      g = [this.crans('Densité', 'melDensite', ['Blanches', 'Noires', 'Croches'], 'Combien de notes chante la mélodie. Les fins de phrase restent longues.', true),
+        this.etendue(),
+        this.crans('Phrase', 'phrase', [1, 2, 4, 8, 16], 'Longueur d\'une phrase, en mesures : la mélodie respire et cadence au bout. Les lettres au-dessus de la portée montrent où commence chaque phrase.'),
+        this.grille('Forme de la phrase', 'formePhrase', [{ t: '', o: ["aa'", 'ab', 'aaba', 'abac', 'Période', 'Phrase-sentence'] }], 'Comment les phrases se répondent : a puis a\' (la même, cadence changée), a puis b, etc. (aa\' d\'abord, les autres en chaîne 5).'),
+        this.curseur('Ornements', 'ornements', 0, 100, 'aucun', 'beaucoup', 'Chance qu\'un temps fort porte une note étrangère qui se résout (appoggiature, retard).', true, function (v) { return v + ' %'; })];
+    } else if (id === 'arpege') {
+      g = [this.grille('Ordre', 'arpOrdre', [{ t: '', o: ['Montant', 'Descendant', 'Montant-descendant', 'Montant-descendant répété', 'Convergent', 'Divergent', 'Pivot grave', 'Pivot aigu', 'Alberti', 'Mélange'] }], 'Dans quel ordre les notes de l\'accord se suivent.', true),
+        this.grille('Vitesse', 'arpVitesse', [{ t: 'Noires', o: ['1/4', '1/4 pointée', '1/4 triolet'] }, { t: 'Croches', o: ['1/8', '1/8 pointée', '1/8 triolet'] }, { t: 'Doubles et plus', o: ['1/16', '1/16 pointée', '1/16 triolet', '1/32', '1/32 triolet'] }], ''),
+        this.crans('Octaves', 'arpOctaves', [1, 2, 3, 4], 'Sur combien d\'octaves l\'arpège monte avant de repartir.'),
+        this.curseur('Notes', 'arpLie', 10, 200, 'détachées', 'liées', 'Durée de chaque note (ancien « Gate »).', false, function (v) { return v + ' %'; }),
+        this.crans('Redémarrage', 'arpRedem', ['À chaque accord', 'À chaque mesure', 'Continu', 'Au plus proche'], 'Où l\'arpège repart du début.')];
+    } else if (id === 'batterie') {
+      g = [this.grille('Patron', 'batStyle', [{ t: 'Électro', o: ['House (four on the floor)', 'Drum and bass', 'Trap'] }, { t: 'Rock, hip-hop, funk', o: ['Rock', 'Boom bap', 'Funk'] }, { t: 'Caraïbes et latins', o: ['One drop (reggae)', 'Dembow'] }], 'Patrons relevés sur sources ouvertes (PALIER-4.md, section 7), sortie canal 10 en General MIDI.', true),
+        this.curseur('Densité', 'batDensite', 0, 100, 'sobre', 'chargée', '', true, function (v) { return v + ' %'; }),
+        this.crans('Remplissage', 'remplissage', ['Aucun', 'Toutes les 4 mesures', 'Toutes les 8 mesures', 'Fin de partie'], 'Un roulement pour annoncer la suite.', true),
+        this.crans('Basse et kick', 'basseKick', ['Suit', 'Libre', 'Évite'], 'Le même réglage que dans le rôle Basse.')];
+    }
+    return { kicker: 'RÔLE', title: R.nom, help: 'Tous les réglages de ce rôle. Sur un pupitre, c\'est tout ce qui s\'affiche ; ce que tu changes s\'écrit dans le chef.', groups: g };
+  }
+  etendue() {
+    var self = this; var s = this.state.set; var touches = [];
+    for (var m = 55; m <= 84; m++) {
+      var noire = [1, 3, 6, 8, 10].indexOf(m % 12) >= 0; var dans = m >= s.bas && m <= s.haut;
+      touches.push({ nom: NOTES[m % 12] + (Math.floor(m / 12) - 1), st: 'flex:1 1 0;height:' + (noire ? 20 : 34) + 'px;margin-left:-1px;border:1px solid ' + C.line + ';background:' + (dans ? (noire ? '#B2441A' : C.accent) : (noire ? C.bg : C.panel)) + ';' });
+    }
+    var nom = function (m) { return NOTES[m % 12] + (Math.floor(m / 12) - 1); };
+    var bouge = function (k, d) { return function () { var v = s[k] + d; if (k === 'bas' && (v < 55 || s.haut - v > 19 || s.haut - v < 11)) return; if (k === 'haut' && (v > 84 || v - s.bas > 19 || v - s.bas < 11)) return; self.setReg(k, v); }; };
+    return { label: 'Étendue', isEtendue: true, value: (s.haut - s.bas) + ' demi-tons', map: false, help: 'De la note la plus grave à la plus aiguë de la mélodie (ancien « Ambitus »). Une octave à une octave et demie.', hasHelp: true, touches: touches, bas: nom(s.bas), haut: nom(s.haut), basMoins: bouge('bas', -1), basPlus: bouge('bas', 1), hautMoins: bouge('haut', -1), hautPlus: bouge('haut', 1) };
+  }
+  panneauCase(i) {
+    var self = this; var deg = this.degres(); var c = deg[i] || deg[0];
+    var geste = function (d) {
+      return function () {
+        self.sonner(self.voicing(d).map(function (x) { return x.m; }), 0.9, 0);
+        if (c.fixe && c.deg === d && !c.essai) { self.setCase(i, { fixe: 0, essai: 0 }); return; }
+        if (c.essai === d) { self.setCase(i, { fixe: d, essai: 0 }); return; }
+        self.setCase(i, { essai: d });
+      };
+    };
+    var b = function (d, lab) { return self.bouton(lab || self.chiffre(d), c.fixe && c.deg === d && !c.essai, geste(d), self.nomAccord(d), c.essai === d); };
+    var sugg = [5, 4, 6].filter(function (d) { return d !== c.deg; }).slice(0, 3);
+    var etat = c.essai ? 'À l\'essai : ' + self.chiffre(c.essai) + ' (reclic pour le garder)' : c.fixe ? 'Gardé ici (clic sur l\'accord allumé : le rendre à la progression)' : 'Libre : l\'accord vient de la progression';
+    var dureeOpts = ['Comme la progression', '1/2 mesure', '1 mesure', '2 mesures'];
+    var motifOpts = ['Comme le rôle', 'Plaqué', 'Croches', 'Skank reggae', 'Arpège montant'];
+    return {
+      kicker: 'MESURE ' + (i + 1) + ' · PARTIE ' + this.state.partie.toUpperCase(), title: self.chiffre(c.deg) + ', ' + self.nomAccord(c.deg), help: etat,
+      groups: [
+        { label: 'Accord', isGrille: true, map: false, value: '', help: 'Un seul geste : clic = écouter et essayer ; reclic = garder ; clic sur l\'accord gardé = le libérer.', hasHelp: true,
+          sections: [{ titre: 'Suggestions', opts: sugg.map(function (d) { return b(d); }) }, { titre: 'Accords du mode', opts: [1, 2, 3, 4, 5, 6, 7].map(function (d) { return b(d); }) }, { titre: 'Emprunts (exemple)', opts: [{ label: 'V (majeur)' }, { label: 'IV (dorien)' }, { label: 'bII (napolitain)' }].map(function (o) { return self.bouton(o.label, false, function () { }, 'Exemple : les emprunts viennent du moteur.'); }) }] },
+        { label: 'Durée de cet accord', isCrans: true, map: false, value: '', help: '', hasHelp: false, opts: dureeOpts.map(function (o) { return self.cranCase(i, 'duree', o, c.duree); }) },
+        { label: 'Motif de cet accord', isGrille: true, map: false, value: c.motif, help: 'Comme le rôle, ou un motif à lui (retour 12 ; construit en chaîne 5).', hasHelp: true, sections: [{ titre: '', opts: motifOpts.map(function (o) { return self.bouton(o, o === c.motif, function () { self.setCase(i, { motif: o }); }); }) }] }
+      ]
+    };
+  }
+  cranCase(i, key, o, v) {
+    var self = this; var on = o === v;
+    return {
+      label: o, pick: function () { var p = {}; p[key] = o; self.setCase(i, p); },
+      crSt: 'position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:6px;background:transparent;border:0;padding:0;min-width:0;',
+      dotSt: 'width:' + (on ? 16 : 10) + 'px;height:' + (on ? 16 : 10) + 'px;margin-top:' + (on ? 2 : 5) + 'px;border-radius:50%;background:' + (on ? C.accent : C.panel) + ';border:2px solid ' + (on ? C.accent : C.line) + ';box-sizing:border-box;',
+      txtSt: 'font-size:12px;color:' + (on ? C.text : C.dim) + ';text-align:center;line-height:1.2;'
+    };
+  }
+
+  // ---------- rendu ----------
+  renderVals() {
+    var self = this; var st = this.state; var chef = st.vue === 'chef';
+    var pill = function (label, on, pick, extra) {
+      return { label: label, on: on, pick: pick, st: 'height:32px;padding:0 12px;border-radius:6px;font-size:14px;border:1px solid ' + (on ? C.accent : C.line) + ';background:' + (on ? C.accent : C.panel) + ';color:' + (on ? C.bg : C.text) + ';font-weight:' + (on ? 600 : 400) + ';' + (extra || '') };
+    };
+    var zooms = [1, 1.25, 1.5, 2];
+    var largeurCentre = 1280 - (chef ? 262 : 0) - 340 - 20 - 92;
+    var visibles = chef ? ORDRE_ROLES.filter(function (r) { return st.roles.indexOf(r) >= 0; }) : [st.pupRole];
+    var staves = visibles.map(function (r) {
+      var p = self.portee(r, largeurCentre); var sel = st.sel.k === 'role' && st.sel.id === r;
+      return Object.assign(p, {
+        nom: ROLES[r].nom,
+        boxSt: 'display:flex;gap:0;margin-top:6px;padding:4px 0;border-radius:6px;' + (sel ? 'background:rgba(34,38,43,0.6);' : ''),
+        nameSt: 'text-align:left;height:30px;padding:0 8px;border-radius:5px;font-size:14px;font-weight:600;border:1px solid ' + (sel ? C.accent : C.line) + ';background:' + (sel ? C.panel : 'transparent') + ';color:' + C.text + ';',
+        select: function () { self.setState({ sel: { k: 'role', id: r } }); },
+        muteTxt: st.muted[r] ? 'Rôle muet : clic pour l\'entendre' : 'Rendre ce rôle muet (mappable)',
+        muteSt: 'width:26px;height:26px;border-radius:4px;border:1px solid ' + C.line + ';background:' + (st.muted[r] ? C.line : 'transparent') + ';padding:0;display:flex;align-items:center;justify-content:center;opacity:' + (st.muted[r] ? 0.5 : 1) + ';',
+        mute: function () { var m = Object.assign({}, st.muted); m[r] = !m[r]; self.setState({ muted: m }); },
+        canRemove: chef,
+        remove: function () { self.setState({ roles: st.roles.filter(function (x) { return x !== r; }), sel: { k: 'prog' } }); }
+      });
+    });
+    var deg = this.degres(); var n = deg.length; var w = (largeurCentre - 54 - 8) / n;
+    var chiffres = deg.map(function (c, k) {
+      var sel = st.sel.k === 'case' && st.sel.i === k;
+      return {
+        label: c.essai ? self.chiffre(c.essai) : self.chiffre(c.deg), marque: c.fixe ? '● gardé' : c.essai ? 'essai' : (c.duree !== 'Comme la progression' ? c.duree : ''),
+        tip: self.nomAccord(c.deg) + '. Clic : régler cet accord.',
+        pick: function () { self.setState({ sel: { k: 'case', i: k } }); self.sonner(self.voicing(c.deg).map(function (x) { return x.m; }), 0.9, 0); },
+        st: 'position:absolute;left:' + (92 + 54 + k * w) + 'px;top:2px;height:30px;padding:0 8px;border-radius:5px;font-size:18px;font-weight:600;letter-spacing:0.5px;border:1px solid ' + (sel ? C.accent : 'transparent') + ';background:' + (st.cur === k ? 'rgba(255,91,31,0.18)' : 'transparent') + ';color:' + (c.essai ? C.dim : C.text) + ';'
+      };
+    });
+    // navigateur
+    var ordre = PROGS.map(function (p, i) { return i; });
+    if (st.filtres.length) {
+      ordre.sort(function (a, b) {
+        var sa = PROGS[a].tags.filter(function (t) { return st.filtres.indexOf(t) >= 0; }).length > 0 ? 0 : 1;
+        var sb = PROGS[b].tags.filter(function (t) { return st.filtres.indexOf(t) >= 0; }).length > 0 ? 0 : 1;
+        return sa - sb || a - b;
+      });
+    }
+    var cour = this.progIdx();
+    var rows = ordre.map(function (i, rang) {
+      var p = PROGS[i]; var garde = i === cour; var essai = st.essaiRow === i;
+      var match = !st.filtres.length || p.tags.filter(function (t) { return st.filtres.indexOf(t) >= 0; }).length > 0;
+      return {
+        rang: rang + 1, chiffrage: p.deg.map(function (d) { return self.chiffre(d); }).join('  '), tags: p.tags.join(' · '),
+        etat: garde ? '● joue' : essai ? 'essai' : '', tip: 'Clic : écouter. Reclic : la garder pour la partie « ' + st.partie + ' ».',
+        pick: function () {
+          self.jouerProg(i);
+          if (st.essaiRow === i) { var parts = Object.assign({}, st.parts); parts[st.partie] = i; var cs = Object.assign({}, st.cases); Object.keys(cs).forEach(function (k) { if (k.indexOf(st.partie + ':') === 0) delete cs[k]; }); self.setState({ parts: parts, essaiRow: -1, cases: cs, sel: { k: 'prog' } }); }
+          else self.setState({ essaiRow: i });
+        },
+        st: 'width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 8px;margin-bottom:2px;border-radius:6px;text-align:left;border:1px ' + (essai ? 'dashed ' + C.dim : 'solid ' + (garde ? C.accent : 'transparent')) + ';background:' + (garde ? C.panel : 'transparent') + ';opacity:' + (match ? 1 : 0.45) + ';'
+      };
+    });
+    var filtres = STYLES.map(function (s) {
+      var on = st.filtres.indexOf(s) >= 0;
+      return { label: s, pick: function () { self.setState({ filtres: on ? st.filtres.filter(function (x) { return x !== s; }) : st.filtres.concat([s]) }); }, st: 'height:26px;padding:0 8px;border-radius:13px;font-size:12px;border:1px solid ' + (on ? C.accent : C.line) + ';background:' + (on ? 'rgba(255,91,31,0.15)' : 'transparent') + ';color:' + (on ? C.text : C.dim) + ';' };
+    });
+    // forme
+    var f = FORMES[st.forme];
+    var formeSeq = f.p.map(function (nom, k) {
+      var on = nom === st.partie;
+      return { label: nom, tip: 'Clic : jouer cette partie (pad mappable). Progression : ' + PROGS[st.parts[nom] === undefined ? 0 : st.parts[nom]].deg.map(function (d) { return self.chiffre(d); }).join(' '), pick: function () { self.stopAll(); self.setState({ partie: nom, sel: { k: 'partie' }, playing: false, cur: -1, essaiRow: -1 }); }, st: 'height:30px;padding:0 10px;border-radius:5px;font-size:13px;border:1px solid ' + (on ? C.accent : C.line) + ';background:' + (on ? C.accent : C.panel) + ';color:' + (on ? C.bg : C.text) + ';font-weight:' + (on ? 600 : 400) + ';' };
+    });
+    var dispo = ORDRE_ROLES.filter(function (r) { return st.roles.indexOf(r) < 0; });
+    var e = this.echelle(); var m = modeById(st.mode);
+    var panel = this.panneau();
+    panel.groups = panel.groups.map(function (g) { return Object.assign({ isCrans: false, isGrille: false, isCurseur: false, isEtendue: false, hasHelp: false, map: false, value: '' }, g); });
+    var etat = (chef ? 'Chef : 3 pupitres vus' : 'Pupitre ' + ROLES[st.pupRole].nom + ' : suit le chef') + ' · 120 BPM · partie ' + st.partie + (e.ok ? '' : ' · ce mode n\'a pas 7 notes : la maquette montre les accords en éolien');
+    return {
+      zoomStyle: 'zoom:' + st.zoom + ';',
+      isChef: chef, isPupitre: !chef,
+      vueOpts: [pill('Chef', chef, function () { self.setState({ vue: 'chef', sel: { k: 'prog' } }); }), pill('Pupitre', !chef, function () { self.setState({ vue: 'pupitre', sel: { k: 'role', id: st.pupRole } }); })],
+      pupOpts: st.roles.map(function (r) { return pill(ROLES[r].nom, st.pupRole === r, function () { self.setState({ pupRole: r, sel: { k: 'role', id: r } }); }, 'height:28px;font-size:13px;'); }),
+      pupTitre: 'Pupitre de la voix ' + (st.roles.indexOf(st.pupRole) >= 0 ? ROLES[st.pupRole].nom : ''),
+      partieNom: st.partie,
+      tonaliteTxt: NOTES[st.tonique] + ' ' + m.nom.toLowerCase(),
+      tonaliteSt: 'height:34px;padding:0 12px;border-radius:6px;font-size:14px;font-weight:600;border:1px solid ' + (st.sel.k === 'tonalite' ? C.accent : C.line) + ';background:' + C.panel + ';color:' + C.text + ';',
+      openTonalite: function () { self.setState({ sel: { k: 'tonalite' } }); },
+      formeNom: f.nom,
+      formeSt: 'height:34px;padding:0 12px;border-radius:6px;font-size:14px;font-weight:600;border:1px solid ' + (st.sel.k === 'forme' ? C.accent : C.line) + ';background:' + C.panel + ';color:' + C.text + ';',
+      openForme: function () { self.setState({ sel: { k: 'forme' } }); },
+      vol: st.vol, setVol: function (ev) { self.setState({ vol: parseInt(ev.target.value, 10) }); }, muteVol: function () { self.setState({ vol: 0 }); },
+      zoomOpts: zooms.map(function (z) { return pill(Math.round(z * 100) + ' %', st.zoom === z, function () { self.setState({ zoom: z }); }, 'height:28px;padding:0 8px;font-size:12px;'); }),
+      tirer: function () {
+        var c = self.progIdx(); var cand = []; for (var d = -3; d <= 3; d++) { var j = c + d; if (d !== 0 && j >= 0 && j < PROGS.length) cand.push(j); }
+        var j2 = cand[Math.floor(Math.random() * cand.length)]; self.jouerProg(j2); self.setState({ essaiRow: j2 });
+      },
+      filtres: filtres, rows: rows, formeSeq: formeSeq,
+      lecture: function () { self.lecture(); }, lectureTxt: st.playing ? '■ Arrêter' : '▶ Écouter la partie',
+      lectureSt: 'height:30px;padding:0 14px;border-radius:5px;font-size:13px;font-weight:600;border:1px solid ' + C.accent + ';background:' + (st.playing ? C.accent : 'transparent') + ';color:' + (st.playing ? C.bg : C.text) + ';',
+      chiffres: chiffres,
+      chiffrageOpts: ['Classique', 'Moderne'].map(function (o) { return pill(o, st.chiffrage === o, function () { self.setState({ chiffrage: o }); }, 'height:24px;padding:0 8px;font-size:11px;'); }),
+      staves: staves,
+      plusOpen: st.plusOpen, togglePlus: function () { self.setState({ plusOpen: !st.plusOpen }); },
+      plusOpts: dispo.map(function (r) { return { label: ROLES[r].nom, pick: function () { self.setState({ roles: st.roles.concat([r]), plusOpen: false, sel: { k: 'role', id: r } }); } }; }),
+      panel: panel, etat: etat
+    };
+  }
+}
+</script>
+</body>
+</html>
