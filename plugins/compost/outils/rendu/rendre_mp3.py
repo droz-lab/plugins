@@ -1,6 +1,8 @@
 # Rendu d'ecoute sec (etape N) : des fichiers MIDI de la ligne de commande -> un MP3 mono, synthese simple, deux
 # secondes de silence entre chaque fichier. Un timbre par canal : basse (1), accords (2), arpege (3), melodie (4).
-# Usage : python3 rendre_mp3.py sortie.mp3 a.mid b.mid ...   (demande mido, numpy et ffmpeg)
+# Usage : python3 rendre_mp3.py sortie.mp3 [--tours N] a.mid b.mid ...   (demande mido, numpy et ffmpeg)
+# --tours N (etape P) : chaque fichier joue N fois de suite, comme le cycle du plugin qui boucle (la melodie d'un cycle
+# est composee pour lui seul : elle revient telle quelle a chaque tour).
 import subprocess, sys, tempfile, wave
 import mido, numpy as np
 
@@ -29,7 +31,7 @@ def note(freq, duree, canal, vel):
     rel = np.minimum(1, (n - np.arange(n)) / (0.01 * SR))  # fin sans clic
     return g * a * s * env * rel
 
-def rendre(chemin):
+def rendre(chemin, tours=1):
     m = mido.MidiFile(chemin)
     ouvertes, notes, t = {}, [], 0.0
     for msg in m:  # temps en secondes (tempo du fichier)
@@ -41,6 +43,8 @@ def rendre(chemin):
             if k in ouvertes:
                 d, v = ouvertes.pop(k)
                 notes.append((d, t, msg.channel + 1, msg.note, v))
+    cycle = max(n[1] for n in notes)
+    notes = [(d + k * cycle, f + k * cycle, c, h, v) for k in range(tours) for d, f, c, h, v in notes]
     fin = max(n[1] for n in notes) + 1.0
     sortie = np.zeros(int(fin * SR) + SR)
     for d, f, c, h, v in notes:
@@ -50,9 +54,11 @@ def rendre(chemin):
     return sortie
 
 def main():
-    morceaux = []
-    for chemin in sys.argv[2:]:
-        morceaux += [rendre(chemin), np.zeros(2 * SR)]
+    morceaux, args, tours = [], sys.argv[2:], 1
+    if len(args) >= 2 and args[0] == '--tours':
+        tours, args = max(1, int(args[1])), args[2:]
+    for chemin in args:
+        morceaux += [rendre(chemin, tours), np.zeros(2 * SR)]
     x = np.concatenate(morceaux)
     x = x / max(1.0, np.max(np.abs(x)) / 0.89)  # crete sous -1 dBFS, rien de non fini
     x = np.nan_to_num(x)

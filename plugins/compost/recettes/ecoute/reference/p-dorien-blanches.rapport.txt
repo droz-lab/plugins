@@ -1,0 +1,35 @@
+Compost, moteur 0.15.0, format de base 1
+Recette : Etape P : melodie en blanches, ambitus 15, ornements 50 % (re dorien, basse tenue, Alberti 1/8) ; re dorien, style rock-pop-folk, tempo 90, mesure 4/4, graine 20261203
+
+Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
+  i            0.34 bits  entropie  1.01  candidats  6  contexte  2  impose
+  IV           0.25 bits  entropie  0.88  candidats  6  contexte  2  impose
+  i            0.34 bits  entropie  1.01  candidats  6  contexte  2  impose
+  IV           0.25 bits  entropie  0.88  candidats  6  contexte  2  impose
+  total 1.19 bits
+  styles : Pop rock 2.76 ; Jazz 0.95 ; Blues 1.92 ; Latin et bresil 1.89 ; Folk et country 0.05 ; Soul et funk 3.39 ; Classique 0.00 ; Electro 0.21 ; Hip-hop 0.14 ; Reggae 0.51 ; Metal 0.10 ; Punk 0.09
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 36 pas
+    1  i          re3 la3 re4 fa4
+    2  IV         sol3 si3 re4 sol4
+    3  i          re3 la3 re4 fa4
+    4  IV         sol3 si3 re4 sol4
+
+Basse : jeu tenue, approche aucune, registre mi1 a sol3, 4 notes
+  mesure   1, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : sol2, la voix grave de l'accord
+
+Arpege : ordre alberti, vitesse 1/8, octaves 1, gate 0.80, redemarrage accord, voix haut, 32 notes (regle arpege-ordre)
+
+Melodie : densite blanches, ambitus 15 (re4 a fa5), phrases de 4 mesures, ornements 0.50, 8 notes, sons de l'accord 94 % de la duree
+  mesure   1, temps 1     melodie-squelette : re5, fondamentale de l'accord
+  mesure   1, temps 3     melodie-squelette : fa5, tierce de l'accord
+  mesure   2, temps 1     melodie-squelette : re5, quinte de l'accord
+  mesure   2, temps 3     melodie-squelette : si4, tierce de l'accord
+  mesure   3, temps 1     melodie-ornement : mi5, appoggiature (temps fort), resolue sur re5
+  mesure   3, temps 2     melodie-squelette : re5, fondamentale de l'accord
+  mesure   3, temps 3     melodie-squelette : re5, fondamentale de l'accord
+  mesure   4, temps 1     melodie-cadence : re5, quinte de l'accord, tonique, fin de section

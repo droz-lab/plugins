@@ -276,7 +276,7 @@ public:
     void nouvelleGraine();
 
     static constexpr int largeurDefaut = 960, hauteurDefaut = 720;
-    static constexpr int largeurMin = 760, hauteurMin = 640;
+    static constexpr int largeurMin = 760, hauteurMin = 690; // 690 depuis l'etape P (rangee Melodie)
 
 private:
     void timerCallback() override;
@@ -316,6 +316,10 @@ private:
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse, arpegeOctaves, arpegeRedemarrage;
     juce::Slider arpegeGate { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Rectangle<int> filetRoles; // separe la basse de l'arpege dans la rangee des roles
+    // Melodie (etape P) : une rangee sous celle des roles, reglages du chef (grises sur un pupitre).
+    juce::ComboBox melodieDensite, melodieAmbitus, melodiePhrase;
+    juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Rectangle<int> filetMelodie; // separe la melodie des notes communes et du port
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
     // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
     struct MenuPorts final : juce::ComboBox
@@ -334,7 +338,7 @@ private:
     void releverPorts (bool relire);
     std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
-    BoutonClip clipBasse, clipAccords, clipArpege; // un fichier MIDI par role
+    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie; // un fichier MIDI par role
 
     using AttacheMenu = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using AttacheCurseur = juce::AudioProcessorValueTreeState::SliderAttachment;

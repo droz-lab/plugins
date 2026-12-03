@@ -1,6 +1,7 @@
 #include "Chef.h"
 #include "Savoir.h"
 
+#include "compost/accords.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
 
@@ -230,8 +231,8 @@ std::vector<compost::NoteRythmee> notesDuRole (const Table& t, std::uint32_t voi
 std::vector<compost::NoteRythmee> notesDeLigne (const Table& t, int partie, double mesureNoires, int cycles)
 {
     std::vector<compost::NoteRythmee> notes;
-    const NoteLigne* ligne = partie == partieBasse ? t.basse : (partie == partieArpege ? t.arpege : nullptr);
-    const int n = ligne == nullptr ? 0 : std::clamp (partie == partieBasse ? t.nbBasse : t.nbArpege, 0, notesLigneMax);
+    int n = 0;
+    const NoteLigne* ligne = ligneDe (t, partie, n);
     if (n == 0 || t.cases <= 0)
         return notes;
     // Comme la lecture : dates en cases remises sur la duree de la case de l'hote.
@@ -482,7 +483,114 @@ bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&de
                           static_cast<std::uint8_t> (x.hauteur), static_cast<std::uint8_t> (std::clamp (x.force, 1, 127)) }; // en cases
     return true;
 }
+
+// La lettre et l'alteration d'une hauteur : le nom qu'elle a dans l'accord de sa case, sinon dans la gamme (comme
+// l'export MusicXML, regle export-orthographe), sinon le diese le plus simple. Faux si le systeme n'a pas sept noms en
+// douze pas (pas de portee).
+bool epeler (const compost::Systeme& s, const std::vector<compost::Degre>& accord, const std::vector<compost::Degre>& gamme, int hauteur,
+             int& lettre, int& alteration)
+{
+    if (s.periode != 12 || s.naturels != std::vector<int> { 0, 2, 4, 5, 7, 9, 11 })
+        return false;
+    const int classe = ((hauteur % 12) + 12) % 12;
+    for (const auto* sons : { &accord, &gamme })
+        for (const auto& d : *sons)
+            if (s.classeNote (d) == classe && d.nominal >= 0 && d.nominal < 7 && d.alteration >= -2 && d.alteration <= 2)
+            {
+                lettre = d.nominal;
+                alteration = d.alteration;
+                return true;
+            }
+    static constexpr int lettres[12] = { 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6 };
+    lettre = lettres[classe];
+    alteration = classe - s.naturels[static_cast<size_t> (lettre)];
+    return true;
+}
 } // namespace
+
+bool ecrireMelodie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, const compost::LigneRole& basse,
+                    double noiresCaseBasse, Table& t, std::string& erreur)
+{
+    t.nbMelodie = 0;
+    erreur.clear();
+    // La grille de la melodie : la mesure de l'hote (arrondie a la noire : 7/8 compte 4 noires), une case = une mesure,
+    // ou une demi-mesure (deux accords par mesure). Deux mesures par accord : chaque case est doublee (deux mesures du
+    // meme accord), pour que les phrases, les temps forts et les cadences se comptent en vraies mesures.
+    const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
+    const int temps = std::clamp (static_cast<int> (std::lround (mesure)), 1, 16);
+    const int apm = std::max (1, composition.recette.accordsParMesure);
+    const int mpa = std::clamp (r.mesuresParAccord, 1, 2);
+    if (temps < apm)
+    {
+        erreur = "melodie : mesure trop courte pour deux accords par mesure";
+        return false;
+    }
+    compost::Composition c = composition;
+    c.recette.temps = temps;
+    if (mpa == 2)
+    {
+        const auto doubler = [] (auto& v)
+        {
+            auto copie = v;
+            v.clear();
+            for (const auto& x : copie)
+            {
+                v.push_back (x);
+                v.push_back (x);
+            }
+        };
+        doubler (c.accords);
+        doubler (c.chiffrages);
+        doubler (c.sectionDe);
+        doubler (c.realisation.hauteurs);
+        for (auto& section : c.recette.sections)
+            section.mesures *= 2;
+    }
+    const double noiresCase = static_cast<double> (temps * mpa) / apm; // une case de la table, en noires de "c"
+    // La basse jouee : la ligne posee, remise sur cette grille (sinon la voix grave des accords).
+    c.basse = {};
+    if (! basse.notes.empty() && noiresCaseBasse > 0.0)
+    {
+        c.basse = basse;
+        for (auto& n : c.basse.notes)
+        {
+            n.debut = n.debut / noiresCaseBasse * noiresCase;
+            n.fin = n.fin / noiresCaseBasse * noiresCase;
+        }
+    }
+    compost::ReglagesMelodie rm;
+    rm.densite = static_cast<compost::DensiteMelodie> (std::clamp (r.melodieDensite, 0, nbDensitesMelodie - 1));
+    rm.ambitus = std::clamp (r.melodieAmbitus, ambitusMelodieMin, ambitusMelodieMax);
+    rm.phrase = std::clamp (r.melodiePhrase, phraseMelodieMin, phraseMelodieMax);
+    rm.ornements = std::clamp (r.melodieOrnements, 0, 100) / 100.0;
+    if (! copierLigne (compost::composerMelodie (base, c, rm), noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
+        return false;
+
+    // Orthographe de chaque note (portee) : l'accord de sa case, puis la gamme.
+    const auto* mode = base.mode (composition.recette.mode);
+    const auto* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    const auto ton = systeme != nullptr ? systeme->lireNote (composition.recette.tonique) : std::nullopt;
+    if (systeme == nullptr || ! ton)
+        return true; // la melodie joue ; la portee ne la montre pas (lettres a -1)
+    std::vector<compost::Degre> gamme;
+    for (const auto& d : mode->degres)
+        gamme.push_back (systeme->note (*ton, d));
+    const int cases = static_cast<int> (composition.accords.size());
+    for (int i = 0; i < t.nbMelodie; ++i)
+    {
+        auto& note = t.melodie[i];
+        const int k = std::clamp (static_cast<int> (std::floor (note.debut + 1.0e-6)), 0, std::max (0, cases - 1));
+        const auto accord = cases > 0 ? compost::notesAccord (*systeme, *ton, composition.accords[static_cast<size_t> (k)])
+                                      : std::vector<compost::Degre> {};
+        int lettre = -1, alteration = 0;
+        if (epeler (*systeme, accord, gamme, note.hauteur, lettre, alteration))
+        {
+            note.lettre = static_cast<std::int8_t> (lettre);
+            note.alteration = static_cast<std::int8_t> (alteration);
+        }
+    }
+    return true;
+}
 
 bool ecrireLignes (const compost::Base& base, const compost::Composition& composition, const Reglages& r, Table& t, std::string& erreur)
 {
@@ -497,6 +605,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     c.recette.temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (r.mesuresParAccord, 1, 2))), 1, 32);
     const double noiresCase = static_cast<double> (c.recette.temps) / std::max (1, c.recette.accordsParMesure);
     t.mesureLignes = mesure;
+    compost::LigneRole basse; // la ligne posee (dates en noires de "c"), pour juger la melodie contre la basse jouee
     if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
     {
         compost::ReglagesBasse rb;
@@ -506,7 +615,9 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             rb.approche = static_cast<compost::Approche> (r.basseApproche - 1);
             rb.approcheDonnee = true;
         }
-        copierLigne (compost::ligneDeBasse (base, c, rb), noiresCase, t.basse, t.nbBasse, "basse", erreur); // refusee : vide, l'arpege suit
+        basse = compost::ligneDeBasse (base, c, rb);
+        if (! copierLigne (basse, noiresCase, t.basse, t.nbBasse, "basse", erreur)) // refusee : vide, l'arpege suit
+            basse = {};
     }
     compost::ReglagesArpege ra;
     ra.ordre = static_cast<compost::OrdreArpege> (std::clamp (r.arpegeOrdre, 0, nbOrdresArpege - 1));
@@ -523,6 +634,9 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     std::string e2;
     if (! copierLigne (compost::arpeger (base, c, ra, true), noiresCase, t.arpege, t.nbArpege, "arpege", e2))
         erreur += (erreur.empty() ? "" : " ; ") + e2;
+    std::string e3;
+    if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3))
+        erreur += (erreur.empty() ? "" : " ; ") + e3;
     return erreur.empty();
 }
 

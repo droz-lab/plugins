@@ -1,0 +1,51 @@
+{
+  "recette": 1,
+  "titre": "Etape P : quatre roles comme quatre pistes du plugin (la eolien, reglages par defaut sauf la basse)",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 110,
+  "graine": 20261203,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "fondamentale-quinte"
+    },
+    "arpege": {
+      "ordre": "montant",
+      "vitesse": "1/16",
+      "octaves": 1,
+      "gate": 0.8,
+      "redemarrage": "accord",
+      "voix": "haut"
+    },
+    "melodie": {
+      "densite": "croches",
+      "ambitus": 12,
+      "phrase": 4,
+      "ornements": 0.2
+    }
+  }
+}

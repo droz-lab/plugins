@@ -106,4 +106,25 @@ int voixSous (juce::Point<float> point, float x, const Mise&, const Accord&) noe
 // Un accord, tetes centrees sur "x" ; "couleur" donne celle de chaque voix ; noms a droite des tetes si "noms".
 void dessinerAccord (juce::Graphics&, float x, const Mise&, const Accord&, const std::function<juce::Colour (int voix)>& couleur,
                      bool noms);
+
+//==============================================================================
+// Melodie (etape P) : la ligne de la melodie sur la portee du haut (cle de sol), une tete noire par note, placee dans
+// sa case selon sa date ; montree quand l'instance joue la Melodie (les accords passent en gris). Orthographe : celle de
+// la table (NoteLigne::lettre, l'accord de la case puis la gamme) ; alterations par mesure, comme modeleDe.
+struct NoteMelodie // serree (12 octets) : le modele entier tient sur la pile du fil de message
+{
+    float debut = 0.0f; // en cases
+    short pas = 0;
+    signed char lettre = 0, alteration = 0, octave = 4;
+    bool alterationVisible = false;
+};
+struct ModeleMelodie
+{
+    bool valide = false; // faux : pas de melodie, ou une note sans orthographe
+    int n = 0;
+    std::array<NoteMelodie, notesLigneMax> notes {};
+};
+ModeleMelodie modeleMelodie (const Table&) noexcept;
+// Une note, tete centree sur "x", lignes supplementaires et alteration de la couleur de la note.
+void dessinerNoteMelodie (juce::Graphics&, float x, const Mise&, const NoteMelodie&, juce::Colour);
 } // namespace compost_plugin::portee

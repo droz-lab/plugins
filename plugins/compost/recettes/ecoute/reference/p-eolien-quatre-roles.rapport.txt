@@ -1,0 +1,58 @@
+Compost, moteur 0.15.0, format de base 1
+Recette : Etape P : quatre roles comme quatre pistes du plugin (la eolien, reglages par defaut sauf la basse) ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
+
+Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
+  i            1.98 bits  entropie  1.95  candidats  6  contexte  2  impose
+  VI           1.70 bits  entropie  1.68  candidats  6  contexte  2  impose
+  III          4.47 bits  entropie  1.38  candidats  6  contexte  2  impose
+  VII          1.23 bits  entropie  1.93  candidats  6  contexte  2  impose
+  total 9.38 bits
+  styles : Pop rock 0.17 ; Jazz 1.04 ; Blues 0.06 ; Latin et bresil 0.31 ; Folk et country 0.50 ; Soul et funk 2.15 ; Classique 0.04 ; Electro 2.39 ; Hip-hop 0.39 ; Reggae 0.57 ; Metal 1.64 ; Punk 2.75
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 38 pas
+    1  i          la2 do4 mi4 do5
+    2  VI         fa2 do4 la4 do5
+    3  III        do3 do4 sol4 mi5
+    4  VII        sol2 si3 sol4 re5
+
+Basse : jeu fondamentale-quinte, approche aucune, registre mi1 a sol3, 16 notes
+  mesure   1, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   1, temps 2     basse-jeu : fondamentale-quinte, mi2, quinte de l'accord
+  mesure   1, temps 3     basse-jeu : fondamentale-quinte, la2
+  mesure   1, temps 4     basse-jeu : fondamentale-quinte, mi2, quinte de l'accord
+  mesure   2, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   2, temps 2     basse-jeu : fondamentale-quinte, do2, quinte de l'accord
+  mesure   2, temps 3     basse-jeu : fondamentale-quinte, fa2
+  mesure   2, temps 4     basse-jeu : fondamentale-quinte, do2, quinte de l'accord
+  mesure   3, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   3, temps 2     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure   3, temps 3     basse-jeu : fondamentale-quinte, do2
+  mesure   3, temps 4     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure   4, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   4, temps 2     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure   4, temps 3     basse-jeu : fondamentale-quinte, sol2
+  mesure   4, temps 4     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+
+Arpege : ordre montant, vitesse 1/16, octaves 1, gate 0.80, redemarrage accord, voix haut, 64 notes (regle arpege-ordre)
+
+Melodie : densite croches, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornements 0.20, 19 notes, sons de l'accord 69 % de la duree
+  mesure   1, temps 1     melodie-squelette : do5, tierce de l'accord
+  mesure   1, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   1, temps 2     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure   1, temps 3     melodie-squelette : do5, tierce de l'accord
+  mesure   1, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure   1, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   2, temps 1     melodie-squelette : do5, quinte de l'accord
+  mesure   2, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   2, temps 2     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
+  mesure   2, temps 3     melodie-squelette : la4, tierce de l'accord
+  mesure   2, temps 3.5   melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   2, temps 4     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure   3, temps 1     melodie-squelette : do5, fondamentale de l'accord
+  mesure   3, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   3, temps 2     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure   3, temps 3     melodie-squelette : do5, fondamentale de l'accord
+  mesure   3, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure   3, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   4, temps 1     melodie-squelette : si4, tierce de l'accord
