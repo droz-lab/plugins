@@ -1,0 +1,52 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie trap, basse et kick selon le patron ; do eolien, style style-hip-hop, tempo 130, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            0.17 bits  entropie  0.67  candidats  6  contexte  2  impose
+  VI           0.96 bits  entropie  1.74  candidats  6  contexte  2  impose
+  VII          1.89 bits  entropie  1.55  candidats  6  contexte  2  impose
+  i            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
+  total 3.02 bits
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 50 pas
+    1  i          do3 mib3 do4 sol4
+    2  VI         lab2 mib3 do4 lab4
+    3  VII        sib2 re3 re4 fa4
+    4  i          do3 sol3 mib4 do5
+    5  i          do3 sol3 mib4 do5
+    6  VI         lab2 lab3 mib4 do5
+    7  VII        sib2 fa3 re4 sib4
+    8  i          do3 mib3 do4 sol4
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 16 notes
+  rythme recale sur le kick de la batterie : suit (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles
+  mesure   1, temps 1     batterie-basse-suit : sur le kick
+  mesure   1, temps 4     batterie-basse-suit : sur le kick
+  mesure   2, temps 1     batterie-basse-suit : changement d'accord sans kick
+  mesure   2, temps 2     batterie-basse-suit : sur le kick
+  mesure   3, temps 1     batterie-basse-suit : sur le kick
+  mesure   3, temps 4     batterie-basse-suit : sur le kick
+  mesure   4, temps 1     batterie-basse-suit : changement d'accord sans kick
+  mesure   4, temps 2     batterie-basse-suit : sur le kick
+  mesure   5, temps 1     batterie-basse-suit : sur le kick
+  mesure   5, temps 4     batterie-basse-suit : sur le kick
+  mesure   6, temps 1     batterie-basse-suit : changement d'accord sans kick
+  mesure   6, temps 2     batterie-basse-suit : sur le kick
+  mesure   7, temps 1     batterie-basse-suit : sur le kick
+  mesure   7, temps 4     batterie-basse-suit : sur le kick
+  mesure   8, temps 1     batterie-basse-suit : changement d'accord sans kick
+  mesure   8, temps 2     batterie-basse-suit : sur le kick
+
+Batterie (canal 10, General MIDI) : patron batterie-trap (style trap, densite 2 sur 2), basse et kick suit, remplissage 4, 95 frappes
+  Trap (Native Instruments, 130 BPM), deux mesures : clap sur le temps 3, kicks deplaces, roulement de charley avant le temps 3 (trois triples croches ramenees a deux doubles), caisse claire en fin de seconde mesure
+  source : Native Instruments, Drum patterns (section Trap) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
+  kick           X...........X.......X...........
+  clap           ........X...............X.......
+  snare          ............................x.x.
+  charley-ferme  x.x.x.xxx.x.x.x.x.x.x.xxx.x.x.x.
+  10 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

@@ -1,0 +1,46 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie shuffle, basse et kick selon le patron ; la mixolydien, style style-blues, tempo 100, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I7           0.68 bits  entropie  1.19  candidats  7  contexte  2  impose
+  IV           0.21 bits  entropie  0.80  candidats  6  contexte  2  impose
+  I7           0.19 bits  entropie  0.68  candidats  6  contexte  2  impose
+  V            1.05 bits  entropie  1.40  candidats  7  contexte  2  impose
+  total 2.12 bits
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 2 avertissement(s), deplacement 72 pas
+    1  I7         la3 mi4 sol4 do#5
+    2  IV         re4 fa#4 la4 re5
+    3  I7         la3 mi4 sol4 do#5
+    4  V          mi3 mi4 sol#4 si4
+    5  I7         la3 mi4 sol4 do#5
+    6  IV         re4 fa#4 la4 re5
+    7  I7         la3 mi4 sol4 do#5
+    8  V          mi3 mi4 sol#4 si4
+
+Verdicts du critique :
+  accord 3, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 7, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
+  mesure   1, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   5, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   6, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   7, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : mi2, la voix grave de l'accord
+
+Batterie (canal 10, General MIDI) : patron batterie-shuffle (style shuffle, densite 1 sur 1), basse et kick libre, remplissage 4, 96 frappes
+  Blues shuffle (douze pas : triolets de croches) : cymbale sur le temps et le troisieme triolet, caisse claire sur 2 et 4, kick sur 1 et 3
+  source : Cursa, Shuffle feel on drum set: triplet grid and classic blues shuffle patterns ; lu le 2026-12-03 (https://cursa.app/en/page/shuffle-feel-on-drum-set-triplet-grid-and-classic-blues-shuffle-patterns)
+  remarque : remplissage : le patron batterie-shuffle n'en a pas (grille a douze pas)
+  kick           X.....X.....
+  snare          ...X.....X..
+  charley-ferme  x.xx.xx.xx.x
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

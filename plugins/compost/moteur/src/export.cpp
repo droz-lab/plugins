@@ -1,5 +1,7 @@
 // Exports d'une composition : MIDI, MusicXML, rapport (paliers/PALIER-1.md, module 11 ; regles export-*).
 #include "compost/recette.h"
+
+#include "compost/batterie.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
 #include "compost/version.h"
@@ -343,7 +345,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     mot16 (o, 1);                                       // format 1
     const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0) + (r.roles.melodie ? 1 : 0);
     const bool unCanal = roles && r.sorties == Sorties::unCanal;
-    mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles))); // carte de tempo + pistes de notes
+    const int pisteBatterie = r.roles.batterie ? 1 : 0; // regle batterie-export : une piste a part, canal 10, dans tous les cas
+    mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles) + pisteBatterie)); // carte de tempo + pistes de notes
     mot16 (o, ticksNoire);
 
     // Piste 1 : la carte de tempo. Nom de la sequence, mesure, tempo, a la date 0.
@@ -420,6 +423,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         }
         if (! piste ("Compost", 0, fusion))
             return {};
+        if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie)))
+            return {};
         return o;
     }
     if (separees)
@@ -452,6 +457,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             if (so.role == "basse") ok = piste (so.nom, canal, mono (deLigne (c.basse)));
             else if (so.role == "arpege") ok = piste (so.nom, canal, mono (deLigne (c.arpege)));
             else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie)));
+            else if (so.role == "batterie") ok = piste (so.nom, canal, deLigne (c.batterie)); // polyphonique : un instrument par note
             else ok = i < notes.size() && piste (so.nom, canal, mono (notes[i++]));
             if (! ok)
                 return {};
@@ -469,6 +475,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege)))
             return {};
         if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie)))
+            return {};
+        if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie)))
             return {};
         return o;
     }
@@ -1054,6 +1062,9 @@ std::string rapport (const Base& base, const Composition& c)
         t += "\nBasse : jeu " + std::string (nomJeu (rb.jeu)) + ", approche " + nomApproche (approcheDe (rb)) + ", registre "
              + (s != nullptr ? ecrireHauteur (*s, rb.registre.bas) + " a " + ecrireHauteur (*s, rb.registre.haut) : std::string())
              + ", " + std::to_string (c.basse.notes.size()) + " notes\n";
+        if (r.roles.batterie && basseKickDe (base, r.roles) != BasseKick::libre)
+            t += "  rythme recale sur le kick de la batterie : " + std::string (nomBasseKick (basseKickDe (base, r.roles)))
+                 + " (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles\n";
         for (size_t i = 0; i < c.basse.notes.size(); ++i)
         {
             const auto& nr = c.basse.notes[i];
@@ -1123,6 +1134,38 @@ std::string rapport (const Base& base, const Composition& c)
             for (const auto& p : proposer (base, c))
                 t += "  " + p.id + " : " + p.texte + " (" + std::to_string (p.avant) + " avis -> " + std::to_string (p.apres) + ")\n";
         }
+    }
+    if (r.roles.batterie)
+    {
+        // Batterie (regles batterie-*) : le patron, sa source, la relation basse et kick, le remplissage, une ligne par
+        // instrument avec le nombre de frappes ; puis la premiere mesure en grille.
+        const auto& rt = r.roles.reglagesBatterie;
+        const auto* p = base.patron (rt.patron);
+        const auto* notice = base.trouver (rt.patron);
+        std::string rang;
+        if (p != nullptr)
+        {
+            const auto liste = patronsDuStyle (base, p->style);
+            for (size_t i = 0; i < liste.size(); ++i)
+                if (liste[i] == p)
+                    rang = ", densite " + std::to_string (i + 1) + " sur " + std::to_string (liste.size());
+        }
+        t += "\nBatterie (canal 10, General MIDI) : patron " + rt.patron + (p != nullptr ? " (style " + p->style + rang + ")" : std::string())
+             + ", basse et kick " + nomBasseKick (basseKickDe (base, r.roles)) + (r.roles.basse ? "" : " (pas de basse posee)")
+             + ", remplissage " + nomRemplissage (rt.remplissage) + ", " + std::to_string (c.batterie.notes.size()) + " frappes\n";
+        if (notice != nullptr)
+            t += "  " + notice->titre + "\n  source : " + notice->source.ref + (notice->source.url.empty() ? "" : " (" + notice->source.url + ")") + "\n";
+        for (const auto& rq : c.batterie.remarques)
+            t += "  remarque : " + rq + "\n";
+        if (p != nullptr)
+            for (const auto& lg : p->lignes)
+                t += "  " + lg.instrument + std::string (lg.instrument.size() < 15 ? 15 - lg.instrument.size() : 0, ' ') + lg.grille + "\n";
+        int remplis = 0;
+        for (const auto& ra : c.batterie.raisons)
+            remplis += ra.rfind ("batterie-remplissage", 0) == 0 ? 1 : 0;
+        if (remplis > 0)
+            t += "  " + std::to_string (remplis) + " frappes de remplissage (regle batterie-remplissage)\n";
+        t += "  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)\n";
     }
     if (r.sortiesDonnees)
     {

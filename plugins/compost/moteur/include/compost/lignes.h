@@ -46,6 +46,7 @@ struct ReglagesBasse
     JeuBasse jeu = JeuBasse::motif;
     Approche approche = Approche::aucune;
     bool approcheDonnee = false;          // faux : la valeur par defaut du jeu (diatonique en marchante, sinon aucune)
+    bool jeuDonne = false;                // le jeu est ecrit dans la recette (regle batterie-basse-defaut)
     Tessiture registre { 28, 55 };        // mi1 a sol3 (regle basse-registre ; borne haute en SUPPOSE)
 };
 
@@ -100,6 +101,30 @@ struct ReglagesMelodie
     double ornements = 0.2;           // chance qu'un temps fort eligible porte une appoggiature ou un retard (0 a 1)
 };
 
+// Batterie (paliers/PALIER-4.md 7, etape T ; compost/batterie.h).
+enum class BasseKick
+{
+    suit,  // la basse attaque sur les kicks (regle batterie-basse-suit)
+    evite, // la basse attaque entre les kicks et se tait au kick (regle batterie-basse-evite)
+    libre  // la basse garde son jeu
+};
+
+enum class Remplissage
+{
+    aucun,
+    quatre,  // fin de chaque phrase de 4 mesures (comptees depuis le debut de la section)
+    huit,    // de 8 mesures
+    section  // fin de chaque section
+};
+
+struct ReglagesBatterie
+{
+    std::string patron;              // identifiant d'un patron de la base (choisi par style et densite a la lecture)
+    BasseKick basseKick = BasseKick::libre;
+    bool basseKickDonne = false;     // faux : celui du patron, ou Libre si la recette choisit le jeu de basse
+    Remplissage remplissage = Remplissage::aucun;
+};
+
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.
 struct Roles
 {
@@ -109,8 +134,10 @@ struct Roles
     ReglagesArpege reglagesArpege;
     bool melodie = false;
     ReglagesMelodie reglagesMelodie;
+    bool batterie = false;
+    ReglagesBatterie reglagesBatterie;
 
-    bool aucun() const { return ! basse && ! arpege && ! melodie; }
+    bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie; }
 };
 
 // Une ligne calculee : ses notes (dates en noires depuis le debut de la piece, voix = 0), la raison de chaque note

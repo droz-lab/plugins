@@ -1,4 +1,4 @@
-Compost, moteur 0.16.0, format de base 1
+Compost, moteur 0.17.0, format de base 1
 Recette : Nappe en la fx-mineur-plus ; la fx-mineur-plus, style electro, tempo 145, mesure 4/4, graine 20261201
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.30

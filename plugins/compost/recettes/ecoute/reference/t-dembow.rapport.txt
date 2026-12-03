@@ -1,0 +1,41 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie dembow, basse et kick selon le patron ; la eolien, style style-hip-hop, tempo 95, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            0.83 bits  entropie  1.46  candidats  6  contexte  2  impose
+  VI           0.96 bits  entropie  1.74  candidats  6  contexte  2  impose
+  III          5.18 bits  entropie  1.55  candidats  6  contexte  2  impose
+  VII          1.20 bits  entropie  1.91  candidats  6  contexte  2  impose
+  total 8.18 bits
+  styles : Pop rock 0.17 ; Jazz 1.04 ; Blues 0.06 ; Latin et bresil 0.31 ; Folk et country 0.50 ; Soul et funk 2.15 ; Classique 0.04 ; Electro 2.39 ; Hip-hop 0.39 ; Reggae 0.57 ; Metal 1.64 ; Punk 2.75
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 72 pas
+    1  i          la2 mi3 do4 la4
+    2  VI         fa2 fa3 do4 la4
+    3  III        do3 mi3 do4 sol4
+    4  VII        sol2 re3 si3 sol4
+    5  i          la2 la3 do4 mi4
+    6  VI         fa2 la3 do4 fa4
+    7  III        do3 sol3 do4 mi4
+    8  VII        sol2 sol3 si3 re4
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
+  mesure   1, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   5, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   6, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   7, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : sol2, la voix grave de l'accord
+
+Batterie (canal 10, General MIDI) : patron batterie-dembow (style dembow, densite 1 sur 1), basse et kick libre, remplissage 4, 65 frappes
+  Dembow (reggaeton) : kick sur les quatre temps, caisse claire sur la derniere double du temps 1 et la troisieme du temps 2 (3+3+2), repetee sur la seconde moitie
+  source : Native Instruments, Reggaeton ; zZounds, Beat connection: reggaeton (2016) ; Wikipedia, Dembow ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/reggaeton)
+  kick           X...X...X...X...
+  snare          ...x..x....x..x.
+  10 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

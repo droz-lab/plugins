@@ -1,0 +1,69 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie techno, basse et kick selon le patron ; fa eolien, style electro, tempo 131, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  i            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
+  VI           2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VII          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  total 7.75 bits
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 50 pas
+    1  i          fa3 lab3 fa4 do5
+    2  i          fa3 lab3 fa4 do5
+    3  VI         reb3 lab3 fa4 reb5
+    4  VII        mib3 sol3 sol4 sib4
+    5  i          fa3 do4 lab4 fa5
+    6  i          fa3 do4 lab4 fa5
+    7  VI         reb3 reb4 lab4 fa5
+    8  VII        mib3 sib3 sol4 mib5
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 32 notes
+  rythme recale sur le kick de la batterie : evite (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles
+  mesure   1, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+
+Batterie (canal 10, General MIDI) : patron batterie-techno-roulante (style techno, densite 2 sur 2), basse et kick evite, remplissage 4, 221 frappes
+  Techno roulante (Attack Magazine, 131 BPM) : kick fantome avant 2 et 4, charley en doubles accentue sur les contretemps, ouvert sur 2 et 4 ; positions lues dans le texte, accents du charley deduits
+  source : Attack Magazine, Beat dissected: rolling techno ; lu le 2026-12-03 (https://www.attackmagazine.com/technique/beat-dissected/rolling-techno/)
+  kick           X..gX...X..gX...
+  clap           ....x.......x...
+  charley-ferme  xxXxxxXxxxXxxxXx
+  charley-ouvert ....x.......x...
+  34 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

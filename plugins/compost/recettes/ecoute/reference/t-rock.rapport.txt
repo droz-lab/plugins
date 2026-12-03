@@ -1,0 +1,55 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie rock, basse et kick selon le patron ; mi ionien, style rock-pop-folk, tempo 80, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            1.73 bits  entropie  1.72  candidats  6  contexte  2  impose
+  V            1.71 bits  entropie  1.65  candidats  6  contexte  2  impose
+  vi           3.16 bits  entropie  1.60  candidats  6  contexte  2  impose
+  IV           1.26 bits  entropie  2.08  candidats  6  contexte  2  impose
+  total 7.87 bits
+  styles : Pop rock 0.16 ; Jazz 0.18 ; Blues 0.42 ; Latin et bresil 0.07 ; Folk et country 0.08 ; Soul et funk 0.36 ; Classique 0.05 ; Electro 3.19 ; Hip-hop 3.01 ; Reggae 1.12 ; Metal 1.73 ; Punk 1.61
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 72 pas
+    1  I          mi3 sol#3 mi4 si4
+    2  V          si2 fa#3 re#4 si4
+    3  vi         do#3 do#4 mi4 sol#4
+    4  IV         la2 do#4 mi4 la4
+    5  I          mi3 si3 mi4 sol#4
+    6  V          si2 si3 re#4 fa#4
+    7  vi         do#3 sol#3 mi4 do#5
+    8  IV         la2 la3 mi4 do#5
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 20 notes
+  rythme recale sur le kick de la batterie : suit (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles
+  mesure   1, temps 1     batterie-basse-suit : sur le kick
+  mesure   1, temps 3     batterie-basse-suit : sur le kick
+  mesure   1, temps 3.25  batterie-basse-suit : sur le kick
+  mesure   2, temps 1     batterie-basse-suit : sur le kick
+  mesure   2, temps 3     batterie-basse-suit : sur le kick
+  mesure   2, temps 3.25  batterie-basse-suit : sur le kick
+  mesure   3, temps 1     batterie-basse-suit : sur le kick
+  mesure   3, temps 3     batterie-basse-suit : sur le kick
+  mesure   3, temps 3.25  batterie-basse-suit : sur le kick
+  mesure   4, temps 1     batterie-basse-suit : sur le kick
+  mesure   5, temps 1     batterie-basse-suit : sur le kick
+  mesure   5, temps 3     batterie-basse-suit : sur le kick
+  mesure   5, temps 3.25  batterie-basse-suit : sur le kick
+  mesure   6, temps 1     batterie-basse-suit : sur le kick
+  mesure   6, temps 3     batterie-basse-suit : sur le kick
+  mesure   6, temps 3.25  batterie-basse-suit : sur le kick
+  mesure   7, temps 1     batterie-basse-suit : sur le kick
+  mesure   7, temps 3     batterie-basse-suit : sur le kick
+  mesure   7, temps 3.25  batterie-basse-suit : sur le kick
+  mesure   8, temps 1     batterie-basse-suit : sur le kick
+
+Batterie (canal 10, General MIDI) : patron batterie-rock (style rock, densite 2 sur 2), basse et kick suit, remplissage 4, 99 frappes
+  Rock (Native Instruments, 80 BPM) : le meme avec un kick plus doux sur la double croche apres le second kick
+  source : Native Instruments, Drum patterns (section Rock) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
+  kick           X.......Xx......
+  snare          ....X.......X...
+  charley-ferme  x.x.x.x.x.x.x.x.
+  10 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

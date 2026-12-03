@@ -1,0 +1,51 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie bossa, basse et kick selon le patron ; do ionien, style style-latin, tempo 120, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  IV7          6.41 bits  entropie  1.09  candidats  6  contexte  2  impose
+  iii7         4.17 bits  entropie  1.55  candidats  6  contexte  2  impose
+  ii7          1.56 bits  entropie  2.04  candidats  6  contexte  2  impose
+  V7           0.70 bits  entropie  1.65  candidats  6  contexte  2  impose
+  total 12.83 bits
+  styles : Pop rock 1.60 ; Jazz 1.80 ; Blues 0.30 ; Latin et bresil 0.85 ; Folk et country 0.60 ; Soul et funk 2.51 ; Classique 1.40 ; Electro 0.32 ; Hip-hop 0.46 ; Reggae 0.69 ; Metal 0.63 ; Punk 0.84
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 6 avertissement(s), deplacement 72 pas
+    1  IV7        fa3 la3 mi4 do5
+    2  iii7       mi3 si3 re4 sol4
+    3  ii7        re3 do4 fa4 la4
+    4  V7         sol3 re4 fa4 si4
+    5  IV7        fa3 la3 mi4 do5
+    6  iii7       mi3 si3 re4 sol4
+    7  ii7        re3 do4 fa4 la4
+    8  V7         sol3 re4 fa4 si4
+
+Verdicts du critique :
+  accord 1, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 2, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 3, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 5, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 6, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  accord 7, voix 3 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
+  mesure   1, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   5, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   6, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   7, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : sol2, la voix grave de l'accord
+
+Batterie (canal 10, General MIDI) : patron batterie-bossa (style bossa, densite 1 sur 1), basse et kick libre, remplissage 4, 199 frappes
+  Bossa nova : surdo au kick sur 1 et 3 precede d'une croche douce, cabasa au charley en doubles, charley au pied sur 2 et 4, clave de bossa au cercle (Toussaint)
+  source : MusicRadar, How to program and transfer authentic bossa nova beats ; Toussaint, Bridges 2002 ; lu le 2026-12-03 (https://www.musicradar.com/how-to/how-to-program-and-transfer-authentic-bossa-nova-beats)
+  kick           X.....g.X.....g.
+  charley-ferme  xxxxxxxxxxxxxxxx
+  charley-pied   ....x.......x...
+  rim            x..x..x...x..x..
+  10 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

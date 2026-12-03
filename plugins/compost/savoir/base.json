@@ -19,7 +19,8 @@
     "regles/motifs.json",
     "regles/styles.json",
     "regles/familles-fonctions.json",
-    "regles/lignes.json"
+    "regles/lignes.json",
+    "regles/batterie.json"
   ],
   "tables": [
     "tables/rock-corpus.json",
@@ -47,5 +48,8 @@
   ],
   "motifs": [
     "motifs/jeux.json"
+  ],
+  "batterie": [
+    "batterie/patrons.json"
   ]
 }

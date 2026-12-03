@@ -410,6 +410,11 @@ quatre voix" -> "par role" avec la meme table). Etape S (moteur) puis V.
 - T (fx/compost-rythmique-moteur) : section 7 dans le moteur, patrons dans `savoir/` avec sources, relation kick /
   basse, export canal 10, rendu MP3 par style. Fait quand : chaque patron a une source et un test, rendu ecoute par
   Claude (verification des grilles converties).
+  [Fait le 03/12 en 0.1.8 (moteur 0.17.0, PR de fx/compost-rythmique-moteur) : detail dans NOTES.md, "Etape T". 20
+  patrons dans 12 styles et 2 remplissages, chacun avec sa source et un test ; grilles relues dans le MIDI et rendu
+  verifie (kicks a l'intervalle attendu). Ecarts : la grille commune ne touche que la basse (les accords ne lisent pas
+  encore les accents) ; pas de partie de batterie dans la partition MusicXML (etape V) ; afrobeat et spang-a-lang
+  exact sans grille sourcee ; 4/4 seulement.]
 - U (fx/compost-catalogue-formes-moteur) : navigateur unifie (4.4) et formes (section 6) dans le moteur, identifiant
   stable d'une progression, compatibilite des etats. Fait quand : liste classee identique a celle de la 0.1.5 pour les
   memes reglages, formes dans `savoir/` avec leurs sources, un etat 0.1.5 relu.
@@ -450,6 +455,12 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 7. Mappage des roles : a) un parametre "muet" par role, mappable en pad (recommande) ; b) pas de mappage des roles.
 8. Pupitre qui force (reponse 1 c) : a) inutile avec le retour 2, on l'abandonne (recommande) ; b) on garde l'idee pour
    la chaine 5.
+9. (etape T) Accords et batterie : a) les accords gardent leur motif, seule la basse se cale sur le kick (recommande
+   pour l'instant : le motif d'accords est deja sur la meme grille de doubles croches) ; b) le motif d'accords prend
+   les accents de la caisse claire ou du clap ; c) une option par style.
+10. (etape T) Charley ouvert et ferme au meme pas : a) l'ouvert seul (recommande, fait) ; b) les deux.
+11. (etape T) Basse et kick quand le jeu de basse est choisi a la main : a) le jeu garde la main, Libre (recommande,
+   fait) ; b) le style decide toujours.
 
 ## 13. Suppositions (SUPPOSE)
 
@@ -468,6 +479,10 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 - Partie choisie a la main, pas de lecture enchainee de la forme (6.3, question 5).
 - Parametre "muet" par role (4.10, question 7).
 - Pas de couche locale du pupitre (8.3, question 8).
+- Etape T : accords hors de la grille commune (question 9) ; charley ouvert prioritaire (question 10) ; jeu de basse
+  ecrit = Libre (question 11) ; en Suit, une attaque gardee au changement d'accord sans kick ; en Evite, la basse au
+  milieu entre deux kicks ; remplissage house (kick et charleys gardes, paliers de force deduits) ; techno roulante
+  (positions lues dans un texte sans grille).
 
 ## Sources (toutes lues le 2026-12-03)
 

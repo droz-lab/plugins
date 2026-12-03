@@ -1,0 +1,39 @@
+{
+  "recette": 1,
+  "titre": "Etape T : batterie funk, basse et kick selon le patron",
+  "tonique": "mi",
+  "mode": "dorien",
+  "style": "jazz-funk-hiphop",
+  "tempo": 100,
+  "graine": 20261204,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "i7",
+        "IV7",
+        "i7",
+        "IV7"
+      ]
+    }
+  ],
+  "voix": {
+    "texture": "independantes",
+    "elastiques": true
+  },
+  "roles": {
+    "basse": {},
+    "batterie": {
+      "style": "funk",
+      "remplissage": "4"
+    }
+  }
+}

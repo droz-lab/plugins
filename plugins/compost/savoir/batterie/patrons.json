@@ -1,0 +1,454 @@
+{
+  "format": 1,
+  "patrons": [
+    {
+      "id": "remplissage-demi-mesure",
+      "titre": "Remplissage d'une demi-mesure en fin de section (facon Motown) : tom aigu, caisse claire en doubles, tom grave ; crash et kick au premier temps qui suit",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum fills (Motown) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-fills",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "type": "remplissage",
+      "pas": 16,
+      "debut": 9,
+      "garde": [],
+      "lignes": {
+        "tom-aigu": "..........x.....",
+        "snare": "............xx..",
+        "tom-grave": "..............x."
+      }
+    },
+    {
+      "id": "remplissage-house",
+      "titre": "Remplissage house d'une mesure : caisse claire en doubles croches, de plus en plus fort ; le kick et les charleys continuent (deduit : la source ne dit pas ce que font les autres lignes)",
+      "niveau": "I",
+      "signe": "Claude : lignes gardees et paliers de force deduits, a confirmer a l'ecoute",
+      "source": {
+        "ref": "Native Instruments, Drum fills (House) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-fills",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "type": "remplissage",
+      "pas": 16,
+      "debut": 1,
+      "garde": [
+        "kick",
+        "charley-ferme",
+        "charley-ouvert"
+      ],
+      "lignes": {
+        "snare": "ggggxxxxxxxxXXXX"
+      }
+    },
+    {
+      "id": "batterie-house-simple",
+      "titre": "House, solide : kick sur les quatre temps, clap sur 2 et 4, charley ouvert sur les contretemps entre les kicks",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicRadar, How to program 6 different four-to-the-floor grooves (Solid house) ; lu le 2026-12-03",
+        "url": "https://www.musicradar.com/how-to/how-to-program-6-different-four-to-the-floor-grooves",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "house",
+      "pas": 16,
+      "basse_kick": "evite",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "clap": "....x.......x...",
+        "charley-ouvert": "..x...x...x...x."
+      }
+    },
+    {
+      "id": "batterie-house",
+      "titre": "House (Native Instruments, 123 BPM) : quatre temps, clap 2 et 4, charley ferme en croches et une double avant le temps 3, ouvert sur les contretemps, caisse claire sur la derniere double",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section House) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "house",
+      "pas": 16,
+      "basse_kick": "evite",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "clap": "....x.......x...",
+        "charley-ferme": "x.x.x.xxx.x.x.x.",
+        "charley-ouvert": "..x...x...x...x.",
+        "snare": "...............x"
+      }
+    },
+    {
+      "id": "batterie-techno-simple",
+      "titre": "Techno (Native Instruments, 127 BPM) : kick sur chaque temps, clap sur 2 et 4, charley sur chaque contretemps",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, How to make techno ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/how-to-make-techno",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "techno",
+      "pas": 16,
+      "basse_kick": "evite",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "clap": "....x.......x...",
+        "charley-ferme": "..x...x...x...x."
+      }
+    },
+    {
+      "id": "batterie-techno-roulante",
+      "titre": "Techno roulante (Attack Magazine, 131 BPM) : kick fantome avant 2 et 4, charley en doubles accentue sur les contretemps, ouvert sur 2 et 4 ; positions lues dans le texte, accents du charley deduits",
+      "niveau": "I",
+      "signe": "Claude : accents du charley et place du kick fantome (pas 4 et 12) deduits du texte, a confirmer a l'ecoute",
+      "source": {
+        "ref": "Attack Magazine, Beat dissected: rolling techno ; lu le 2026-12-03",
+        "url": "https://www.attackmagazine.com/technique/beat-dissected/rolling-techno/",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "techno",
+      "pas": 16,
+      "basse_kick": "evite",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X..gX...X..gX...",
+        "clap": "....x.......x...",
+        "charley-ferme": "xxXxxxXxxxXxxxXx",
+        "charley-ouvert": "....x.......x..."
+      }
+    },
+    {
+      "id": "batterie-rock-simple",
+      "titre": "Rock : kick sur 1 et 3, caisse claire sur 2 et 4, charley en croches",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section Rock) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "rock",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X.......X.......",
+        "snare": "....X.......X...",
+        "charley-ferme": "x.x.x.x.x.x.x.x."
+      }
+    },
+    {
+      "id": "batterie-rock",
+      "titre": "Rock (Native Instruments, 80 BPM) : le meme avec un kick plus doux sur la double croche apres le second kick",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section Rock) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "rock",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X.......Xx......",
+        "snare": "....X.......X...",
+        "charley-ferme": "x.x.x.x.x.x.x.x."
+      }
+    },
+    {
+      "id": "batterie-funk",
+      "titre": "Funk (Native Instruments, 100 BPM) : kicks sur les croches 1, 2 et 6, notes fantomes de caisse claire, charley ouvert sur la derniere croche",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section Funk) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "funk",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X.x.......x.....",
+        "snare": "....X..g.g..X...",
+        "charley-ferme": "x.x.x.x.x.x.x...",
+        "charley-pied": ".......g.g......",
+        "charley-ouvert": "..............x."
+      }
+    },
+    {
+      "id": "batterie-boom-bap-simple",
+      "titre": "Boom bap : kick sur 1 et 3, caisse claire sur 2 et 4 (le swing marque de la source n'est pas chiffre)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Boom bap ; lu le 2026-12-03",
+        "url": "https://en.wikipedia.org/wiki/Boom_bap",
+        "licence": "CC BY-SA 4.0 (texte) ; seul le rythme est repris"
+      },
+      "test": "batterie",
+      "style": "boom-bap",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X.......X.......",
+        "snare": "....X.......X..."
+      }
+    },
+    {
+      "id": "batterie-boom-bap",
+      "titre": "Hip-hop (Native Instruments, 87 BPM), deux mesures : kicks sur les croches 1 et 6 et la derniere double du temps 1, charley en croches, caisse claire fantome en fin de seconde mesure",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section Hip hop) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "boom-bap",
+      "pas": 16,
+      "mesures": 2,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X..x......x.....X..x......x.....",
+        "snare": "....X.......X.......X.......X..g",
+        "charley-ferme": "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x."
+      }
+    },
+    {
+      "id": "batterie-trap-simple",
+      "titre": "Trap en demi-tempo : un kick sur le premier temps, caisse claire sur le temps 3, charley en croches",
+      "niveau": "C",
+      "source": {
+        "ref": "Tidal, What makes trap trap ; lu le 2026-12-03",
+        "url": "https://tidal.com/magazine/article/what-makes-trap-trap/1-72722",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "batterie",
+      "style": "trap",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X...............",
+        "clap": "........X.......",
+        "charley-ferme": "x.x.x.x.x.x.x.x."
+      }
+    },
+    {
+      "id": "batterie-trap",
+      "titre": "Trap (Native Instruments, 130 BPM), deux mesures : clap sur le temps 3, kicks deplaces, roulement de charley avant le temps 3 (trois triples croches ramenees a deux doubles), caisse claire en fin de seconde mesure",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section Trap) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "trap",
+      "pas": 16,
+      "mesures": 2,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X...........X.......X...........",
+        "clap": "........X...............X.......",
+        "snare": "............................x.x.",
+        "charley-ferme": "x.x.x.xxx.x.x.x.x.x.x.xxx.x.x.x."
+      }
+    },
+    {
+      "id": "batterie-dnb-simple",
+      "titre": "Drum and bass two-step (environ 170 BPM) : kick sur le 1 et sur la croche avant la seconde caisse claire, caisse claire sur 2 et 4",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicRadar, How to program 6 different jungle and drum'n'bass grooves ; lu le 2026-12-03",
+        "url": "https://www.musicradar.com/how-to/how-to-program-6-different-jungle-and-drum-n-bass-grooves",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "drum-and-bass",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X.........x.....",
+        "snare": "....X.......X..."
+      }
+    },
+    {
+      "id": "batterie-dnb",
+      "titre": "Drum and bass (Native Instruments, 174 BPM) : le two-step avec le charley en croches et deux doubles plus douces sur les pas 8 et 10",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section Drum 'n' bass) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "drum-and-bass",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X.........x.....",
+        "snare": "....X.......X...",
+        "charley-ferme": "x.x.x.xxxxx.x.x."
+      }
+    },
+    {
+      "id": "batterie-one-drop",
+      "titre": "Reggae one drop : rien sur le 1, kick et cercle (rim) ensemble sur le 3, charley en croches sans le temps 1, ouvert sur la derniere croche",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, One drop rhythm ; Soundbrenner, One drop ; Computer Music (MusicRadar), one drop pas a pas ; lu le 2026-12-03",
+        "url": "https://en.wikipedia.org/wiki/One_drop_rhythm",
+        "licence": "CC BY-SA 4.0 (texte) et articles publies ; seul le rythme est repris"
+      },
+      "test": "batterie",
+      "style": "reggae",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "........X.......",
+        "rim": "........X.......",
+        "charley-ferme": "..x.x.x.x.x.x...",
+        "charley-ouvert": "..............x."
+      }
+    },
+    {
+      "id": "batterie-steppers-simple",
+      "titre": "Reggae steppers : kick sur les quatre temps, cercle sur le temps 3",
+      "niveau": "C",
+      "source": {
+        "ref": "Soundbrenner, Steppers rhythm ; Modern Drummer, Reggae 101: the steppers beat (2019) ; lu le 2026-12-03",
+        "url": "https://www.soundbrenner.com/pt/blogs/articles/steppers-rhythm",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "reggae",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "rim": "........X......."
+      }
+    },
+    {
+      "id": "batterie-steppers",
+      "titre": "Reggae steppers : le meme avec le charley en croches (facultatif dans la source)",
+      "niveau": "C",
+      "source": {
+        "ref": "Soundbrenner, Steppers rhythm ; Modern Drummer, Reggae 101: the steppers beat (2019) ; lu le 2026-12-03",
+        "url": "https://www.soundbrenner.com/pt/blogs/articles/steppers-rhythm",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "reggae",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "rim": "........X.......",
+        "charley-ferme": "x.x.x.x.x.x.x.x."
+      }
+    },
+    {
+      "id": "batterie-dembow",
+      "titre": "Dembow (reggaeton) : kick sur les quatre temps, caisse claire sur la derniere double du temps 1 et la troisieme du temps 2 (3+3+2), repetee sur la seconde moitie",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Reggaeton ; zZounds, Beat connection: reggaeton (2016) ; Wikipedia, Dembow ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/reggaeton",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "dembow",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "snare": "...x..x....x..x."
+      }
+    },
+    {
+      "id": "batterie-bossa",
+      "titre": "Bossa nova : surdo au kick sur 1 et 3 precede d'une croche douce, cabasa au charley en doubles, charley au pied sur 2 et 4, clave de bossa au cercle (Toussaint)",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicRadar, How to program and transfer authentic bossa nova beats ; Toussaint, Bridges 2002 ; lu le 2026-12-03",
+        "url": "https://www.musicradar.com/how-to/how-to-program-and-transfer-authentic-bossa-nova-beats",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "bossa",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X.....g.X.....g.",
+        "charley-ferme": "xxxxxxxxxxxxxxxx",
+        "charley-pied": "....x.......x...",
+        "rim": "x..x..x...x..x.."
+      }
+    },
+    {
+      "id": "batterie-shuffle",
+      "titre": "Blues shuffle (douze pas : triolets de croches) : cymbale sur le temps et le troisieme triolet, caisse claire sur 2 et 4, kick sur 1 et 3",
+      "niveau": "C",
+      "source": {
+        "ref": "Cursa, Shuffle feel on drum set: triplet grid and classic blues shuffle patterns ; lu le 2026-12-03",
+        "url": "https://cursa.app/en/page/shuffle-feel-on-drum-set-triplet-grid-and-classic-blues-shuffle-patterns",
+        "licence": "page pedagogique, aucun texte repris"
+      },
+      "test": "batterie",
+      "style": "shuffle",
+      "pas": 12,
+      "basse_kick": "libre",
+      "lignes": {
+        "kick": "X.....X.....",
+        "snare": "...X.....X..",
+        "charley-ferme": "x.xx.xx.xx.x"
+      }
+    },
+    {
+      "id": "batterie-jazz",
+      "titre": "Jazz swing (douze pas) : ride en noires, charley au pied sur 2 et 4, grosse caisse en noires sentie plus qu'entendue (feathering), cercle sur le 4 ; le spang-a-lang exact n'est ecrit dans aucune source lue",
+      "niveau": "C",
+      "source": {
+        "ref": "Marshall University, Rhythm section roles in standard swing ; Vic Firth, Swingin' easy ; lu le 2026-12-03",
+        "url": "https://www.marshall.edu/music/files/Rhythm-Section-Roles-in-standard-swing.pdf",
+        "licence": "documents pedagogiques, aucun texte repris"
+      },
+      "test": "batterie",
+      "style": "jazz",
+      "pas": 12,
+      "basse_kick": "libre",
+      "lignes": {
+        "ride": "x..x..x..x..",
+        "charley-pied": "...x.....x..",
+        "kick": "g..g..g..g..",
+        "rim": ".........x.."
+      }
+    }
+  ]
+}

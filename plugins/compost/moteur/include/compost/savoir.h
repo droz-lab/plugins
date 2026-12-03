@@ -149,6 +149,29 @@ struct Motif
     std::vector<LigneMotif> lignes;
 };
 
+// Un patron de batterie (paliers/PALIER-4.md 7 ; FORMAT.md, "Batterie" ; regles batterie-*) : une grille par ligne
+// d'instrument ("kick", "snare", "clap", "rim", "charley-ferme", "charley-pied", "charley-ouvert", "ride", "crash",
+// "tom-aigu", "tom-grave"), symboles X x g et ".". Un remplissage a la meme forme et remplace la fin d'une mesure.
+// Sa notice (source, niveau, test) est rangee avec les regles, sous son identifiant. Calculs dans compost/batterie.h.
+struct LigneBatterie
+{
+    std::string instrument;
+    std::string grille; // un symbole par pas, espaces retires
+};
+struct PatronBatterie
+{
+    std::string id;
+    bool remplissage = false;          // "type": "remplissage"
+    std::string style;                 // patron : "house", "rock"... (vide pour un remplissage)
+    int pas = 16;                      // pas par mesure de 4/4 : 16 (doubles croches) ou 12 (triolets de croches)
+    int mesures = 1;
+    std::string basseKick = "libre";   // patron : "suit", "evite" ou "libre" (regle batterie-basse-defaut)
+    std::string remplissageId;         // patron : son remplissage (vide : aucun)
+    int debut = 1;                     // remplissage : premier pas remplace (1 = toute la mesure)
+    std::vector<std::string> garde;    // remplissage : lignes du patron qui continuent pendant le remplissage
+    std::vector<LigneBatterie> lignes;
+};
+
 struct Base
 {
     // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme, une famille de
@@ -161,6 +184,7 @@ struct Base
     std::vector<Profil> profils;
     std::vector<ProfilEcriture> ecritures;
     std::vector<Motif> motifs;
+    std::vector<PatronBatterie> patrons; // patrons et remplissages de batterie
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
     bool valide() const { return erreurs.empty(); }
@@ -172,6 +196,7 @@ struct Base
     const Profil* profil (const std::string& id) const;
     const ProfilEcriture* ecriture (const std::string& id) const;
     const Motif* motif (const std::string& id) const;
+    const PatronBatterie* patron (const std::string& id) const;
 };
 
 // Les etiquettes de fonction d'un accord (ses sons, tels que degresAccord les rend). Regle : la

@@ -47,6 +47,7 @@ add_library(compost_moteur STATIC
   src/motifs.cpp
   src/familles.cpp
   src/lignes.cpp
+  src/batterie.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -61,6 +62,7 @@ add_library(compost_moteur STATIC
   include/compost/motifs.h
   include/compost/familles.h
   include/compost/lignes.h
+  include/compost/batterie.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -99,6 +101,7 @@ add_executable(compost_moteur_tests
   tests/lignes_tests.cpp
   tests/melodie_tests.cpp
   tests/elastiques_tests.cpp
+  tests/batterie_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")

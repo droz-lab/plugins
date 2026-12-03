@@ -1,0 +1,49 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : house, basse et kick evite ; la eolien, style electro, tempo 123, mesure 4/4, graine 20261204
+
+Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
+  i            2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VI           2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  III          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VII          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  total 10.34 bits
+  styles : Pop rock 0.17 ; Jazz 1.04 ; Blues 0.06 ; Latin et bresil 0.31 ; Folk et country 0.50 ; Soul et funk 2.15 ; Classique 0.04 ; Electro 2.39 ; Hip-hop 0.39 ; Reggae 0.57 ; Metal 1.64 ; Punk 2.75
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 3, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : 3 voix d'accord, la basse jouee a part (pulsee) : la voix grave des accords se libere, au-dessus de do3 (place laissee a la basse)
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 12 pas
+    1  i          do4 mi4 la4
+    2  VI         do4 fa4 la4
+    3  III        do4 mi4 sol4
+    4  VII        si3 re4 sol4
+
+Basse : jeu pulsee, approche aucune, registre mi1 a sol3, 16 notes
+  rythme recale sur le kick de la batterie : evite (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles
+  mesure   1, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+Verdicts du critique sur la basse posee (voix 1 = la basse) :
+  accord 1, voix 1 et 3 : erreur voix-paralleles : quintes paralleles
+  accord 1, voix 1 et 4 : erreur voix-paralleles : octaves paralleles
+
+Batterie (canal 10, General MIDI) : patron batterie-house-simple (style house, densite 1 sur 2), basse et kick evite, remplissage aucun, 40 frappes
+  House, solide : kick sur les quatre temps, clap sur 2 et 4, charley ouvert sur les contretemps entre les kicks
+  source : MusicRadar, How to program 6 different four-to-the-floor grooves (Solid house) ; lu le 2026-12-03 (https://www.musicradar.com/how-to/how-to-program-6-different-four-to-the-floor-grooves)
+  kick           X...X...X...X...
+  clap           ....x.......x...
+  charley-ouvert ..x...x...x...x.
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

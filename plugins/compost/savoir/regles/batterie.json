@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "batterie-gm",
+      "titre": "Batterie sur le canal 10 aux numeros de la carte General MIDI : kick 36, cercle (side stick) 37, caisse claire 38, clap 39, charley ferme 42, charley au pied 44, charley ouvert 46, crash 49, ride 51, tom aigu 50, tom grave 45",
+      "niveau": "C",
+      "source": {
+        "ref": "General MIDI Percussion Map (manuel Finale 2011) ; lu le 2026-12-03",
+        "url": "https://usermanuals.finalemusic.com/Finale2011Mac/Content/Finale/General_MIDI_Percussion_Map_Table.htm",
+        "licence": "norme publiee (MMA), aucun texte repris"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-lecture",
+      "titre": "Lecture d'un patron : une grille par ligne d'instrument, une mesure de 4/4 en 16 doubles croches (12 triolets de croches pour le shuffle et le jazz), sur une ou deux mesures repetees ; X accent, x frappe, g note fantome (memes forces que les motifs d'accords) ; chaque frappe dure un pas. La batterie demande une mesure a 4 temps",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum patterns ; Wikipedia, Note value ; lus le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-charley",
+      "titre": "Charley ouvert et ferme au meme pas : seul l'ouvert sonne (un charley est ouvert ou ferme ; la grille house de Native Instruments met les deux sur les contretemps)",
+      "niveau": "I",
+      "signe": "Claude : priorite a l'ouvert, a confirmer a l'ecoute",
+      "source": {
+        "ref": "Native Instruments, Drum patterns (section House) ; lu le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-patterns",
+        "licence": "article publie, aucun texte repris"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-densite",
+      "titre": "Les patrons d'un style se rangent du plus simple au plus dense par nombre d'attaques par mesure ; densite 1 = le plus simple",
+      "niveau": "I",
+      "signe": "Claude, sur le modele des motifs",
+      "source": {
+        "ref": "comme la regle motif-densite des motifs d'accords (Fx, retour d'ecoute : du plus simple au plus charge)",
+        "licence": "choix de presentation"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-basse-suit",
+      "titre": "Basse et kick, Suit : la basse attaque sur chaque kick (hors notes fantomes) et tient jusqu'a l'attaque suivante ; un changement d'accord sans kick garde une attaque sur la cible. Rock, funk, hip-hop, trap, drum and bass : \"the bass should follow the kick\", en DnB une note de basse sur chaque kick, en trap kick et 808 presque un seul son",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicRadar, Beat programming: drums and bass as a rhythm section ; lu le 2026-12-03",
+        "url": "https://www.musicradar.com/how-to/beat-programming-drums-bass-rhythm-section",
+        "licence": "article publie, aucun texte repris au-dela de citations courtes"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-basse-evite",
+      "titre": "Basse et kick, Evite : la basse attaque au milieu entre deux kicks (les contretemps en four-on-the-floor) et se tait au kick suivant, comme une compression en sidechain qui baisse la basse a chaque kick. House, techno, trance",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicRadar, Beat programming: drums and bass as a rhythm section (\"bass notes on the offbeats in between kick drum hits\") ; Ableton, Sidechain compression part 1 (2018) ; lus le 2026-12-03",
+        "url": "https://www.musicradar.com/how-to/beat-programming-drums-bass-rhythm-section",
+        "licence": "articles publies, citation courte"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-basse-defaut",
+      "titre": "Basse et kick par defaut : celui du patron (Suit, Evite, ou Libre quand aucune source lue ne le dit : reggae, dembow, bossa, shuffle, jazz) si la recette ne choisit pas le jeu de basse ; un jeu de basse ecrit dans la recette garde la main (Libre)",
+      "niveau": "I",
+      "signe": "Claude, en attente de Fx (PALIER-4.md, questions)",
+      "source": {
+        "ref": "paliers/PALIER-4.md 7.2 (SUPPOSE) ; sources des regles batterie-basse-suit et batterie-basse-evite",
+        "licence": "choix de Claude"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-remplissage",
+      "titre": "Remplissage : en fin de phrase de 4 ou 8 mesures, ou de section ; une demi-mesure (tom aigu, caisse claire, tom grave) ou une mesure (house : caisse claire en doubles) ; crash et kick au premier temps qui suit. Les patrons a douze pas n'en ont pas",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, Drum fills ; Computer Music (MusicRadar), one drop, accents de fin de phrase de 4 mesures ; lus le 2026-12-03",
+        "url": "https://www.native-instruments.com/blogs/blog/drum-fills",
+        "licence": "articles publies, aucun texte repris"
+      },
+      "test": "batterie"
+    },
+    {
+      "id": "batterie-export",
+      "titre": "Export de la batterie : une piste \"Batterie\" sur le canal 10 (General MIDI), quelles que soient les sorties choisies pour les autres roles ; pas de partie dans la partition MusicXML (portee de percussion : etape V)",
+      "niveau": "C",
+      "source": {
+        "ref": "General MIDI Percussion Map (manuel Finale 2011) ; lu le 2026-12-03",
+        "url": "https://usermanuals.finalemusic.com/Finale2011Mac/Content/Finale/General_MIDI_Percussion_Map_Table.htm",
+        "licence": "norme publiee (MMA), aucun texte repris"
+      },
+      "test": "batterie"
+    }
+  ]
+}

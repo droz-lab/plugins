@@ -1,5 +1,6 @@
 # Rendu d'ecoute sec (etape N) : des fichiers MIDI de la ligne de commande -> un MP3 mono, synthese simple, deux
-# secondes de silence entre chaque fichier. Un timbre par canal : basse (1), accords (2), arpege (3), melodie (4).
+# secondes de silence entre chaque fichier. Un timbre par canal : basse (1), accords (2), arpege (3), melodie (4),
+# batterie (10, numeros General MIDI : kick, caisse claire, clap, cercle, charleys, ride, crash, toms ; etape T).
 # Usage : python3 rendre_mp3.py sortie.mp3 [--tours N] a.mid b.mid ...   (demande mido, numpy et ffmpeg)
 # --tours N (etape P) : chaque fichier joue N fois de suite, comme le cycle du plugin qui boucle (la melodie d'un cycle
 # est composee pour lui seul : elle revient telle quelle a chaque tour).
@@ -31,6 +32,49 @@ def note(freq, duree, canal, vel):
     rel = np.minimum(1, (n - np.arange(n)) / (0.01 * SR))  # fin sans clic
     return g * a * s * env * rel
 
+BRUIT = np.random.default_rng(20261203).uniform(-1, 1, SR * 2)  # bruit seme : meme fichier, meme son
+
+def aigu(x):  # bruit eclairci (difference premiere, deux fois) pour les cymbales
+    return np.diff(np.diff(x, prepend=0), prepend=0)
+
+def frappe(num, vel):
+    """Une frappe de batterie synthetique (canal 10, carte General MIDI)."""
+    a = vel / 127.0
+    def env(d, n):
+        t = np.arange(n) / SR
+        return np.exp(-t / d) * np.minimum(1, t / 0.001), t
+    if num in (35, 36):                      # kick : sinus qui tombe de 150 a 50 Hz
+        n = int(0.35 * SR); e, t = env(0.12, n)
+        f = 50 + 100 * np.exp(-t / 0.03)
+        return 0.9 * a * np.sin(2 * np.pi * np.cumsum(f) / SR) * e
+    if num in (38, 40):                      # caisse claire : bruit et corps a 190 Hz
+        n = int(0.25 * SR); e, t = env(0.07, n)
+        return 0.45 * a * (0.7 * BRUIT[:n] + 0.5 * np.sin(2 * np.pi * 190 * t)) * e
+    if num == 39:                            # clap : trois salves de bruit
+        n = int(0.25 * SR); e, t = env(0.06, n)
+        salves = sum(((t >= k * 0.01) & (t < k * 0.01 + 0.004)) for k in range(3)) + (t >= 0.03)
+        return 0.45 * a * aigu(BRUIT[:n]) * e * salves
+    if num == 37:                            # cercle (side stick) : clic boise
+        n = int(0.06 * SR); e, t = env(0.012, n)
+        return 0.4 * a * (np.sin(2 * np.pi * 1700 * t) + 0.5 * BRUIT[:n]) * e
+    if num in (42, 44, 46):                  # charleys : ferme, pied, ouvert
+        d = {42: 0.025, 44: 0.02, 46: 0.18}[num]
+        n = int((d * 6) * SR); e, t = env(d, n)
+        return 0.22 * a * aigu(BRUIT[1000:1000 + n]) * e
+    if num in (51, 53):                      # ride : partiels inharmoniques
+        n = int(0.8 * SR); e, t = env(0.35, n)
+        s = sum(np.sin(2 * np.pi * f * t) for f in (3150, 4230, 5370, 6800))
+        return 0.05 * a * (s + 0.6 * aigu(BRUIT[:n])) * e
+    if num in (49, 57):                      # crash : bruit long
+        n = int(1.6 * SR); e, t = env(0.5, n)
+        return 0.25 * a * aigu(BRUIT[:n]) * e
+    if 41 <= num <= 50:                      # toms : sinus qui tombe, plus aigu avec le numero
+        n = int(0.4 * SR); e, t = env(0.15, n)
+        f0 = 80 + (num - 41) * 18
+        return 0.6 * a * np.sin(2 * np.pi * np.cumsum(f0 * (1 + 0.5 * np.exp(-t / 0.05))) / SR) * e
+    n = int(0.05 * SR); e, t = env(0.01, n)  # autre : clic
+    return 0.3 * a * BRUIT[:n] * e
+
 def rendre(chemin, tours=1):
     m = mido.MidiFile(chemin)
     ouvertes, notes, t = {}, [], 0.0
@@ -48,7 +92,7 @@ def rendre(chemin, tours=1):
     fin = max(n[1] for n in notes) + 1.0
     sortie = np.zeros(int(fin * SR) + SR)
     for d, f, c, h, v in notes:
-        x = note(440.0 * 2 ** ((h - 69) / 12), f - d + 0.02, c, v)
+        x = frappe(h, v) if c == 10 else note(440.0 * 2 ** ((h - 69) / 12), f - d + 0.02, c, v)
         i = int(d * SR)
         sortie[i:i + len(x)] += x
     return sortie
