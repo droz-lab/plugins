@@ -100,7 +100,7 @@ d'architecture", annotations du 2026-12-01) ; "conv." = conversation du projet D
   sur la 0.1.5, point 5) : la graine sort de la facade et reste un parametre automatisable ; "Nouvelle" devient 🎲.
 - ~~2026-12-01, plan. Presets : un parametre "emplacement" automatisable plutot que la liste de programmes VST3.~~
   Remplace le 2026-12-03 (retours sur la 0.1.5, point 6) : "Emplacement" devient le choix de la forme du morceau et de
-  ses parties ; l'identifiant `emplacement` reste reserve (sort decide dans `paliers/PALIER-4.md`, section 4).
+  ses parties ; l'identifiant `emplacement` change de sens, "partie jouee" (`paliers/PALIER-4.md`, sections 3 et 6.3).
 - 2026-12-01, plan. Hors Live, le chef seul sort aussi tous les roles sur des canaux separes, avec une table role vers
   canal modifiable (Fx : "ok" ; il n'a que Live, qui fusionne les canaux). (Ajoute le 2026-12-02 a l'etape 3 du
   palier 2 : au 0.1, sortie "les quatre voix", basse canal 1 et accords canal 2 ; la table modifiable viendra.)
@@ -269,8 +269,8 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
 
 ## Retours de Fx sur la 0.1.5 (2026-12-03, conv.)
 
-Recopies fidelement de la revision de la chaine 4 (`paliers/CHAINE-4.md`, en tete), ecrite par Claude le 03/12/2026
-vers 16 h dans la conversation DROZ LAB. Le detail, les suites et les questions : `paliers/PALIER-4.md`.
+Retours donnes par Fx dans la conversation DROZ LAB du 03/12/2026, recopies fidelement depuis la consigne de l'etape Q
+ecrite par Claude vers 16 h dans cette conversation (revision en tete de `paliers/CHAINE-4.md`). Le detail, les suites et les questions : `paliers/PALIER-4.md`.
 
 Cap inchangé : un maximum de choix, Compost doit pouvoir séquencer quasi n'importe quoi de n'importe quel style. Mais
 l'interface devient complexe : rester logique, compact et simple.
@@ -306,7 +306,7 @@ l'interface devient complexe : rester logique, compact et simple.
 12. Durée et motif de chaque accord modifiables individuellement.
 13. Ce que fait « texture » n'est toujours pas clair. Proposition de Claude : « Conduite des voix : Classique / En
     bloc » en curseur (Classique = les voix évitent quintes et octaves parallèles ; En bloc = elles peuvent bouger
-    ensemble, pads, power chords), à vérifier contre le code.
+    ensemble, pads, power chords), à vérifier contre le code (vérifié à l'étape Q : `paliers/PALIER-4.md`, section 4.8).
 14. « Témoin » n'est pas évident comme nom de contrôle : autre nom, autre emplacement.
 15. Tous les paramètres utiles en live / jam sont pensés pour être mappés (curseur ou pads).
 16. Mélodie : plus de logique, notamment ambitus / phrase dont le fonctionnement n'est pas intuitif.

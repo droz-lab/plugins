@@ -30,10 +30,11 @@ idees tiennent toute la refonte :
 ### 2.1 "Fixer" et double-clic (retour 10)
 
 Lu dans `src/PluginEditor.cpp` (`Selecteur::ajouter`, `valider`, `choisir`, lignes 451 a 545 de la 0.1.5) : il n'y a
-aucune difference d'effet. Dans le selecteur d'accords :
+presque aucune difference d'effet. Dans le selecteur d'accords :
 - un clic sur un accord le fait entendre et le preselectionne (rien n'est fixe) ;
-- "Fixer", la touche Entree et le double-clic font la meme chose : fixer l'accord preselectionne (le double-clic est un
-  raccourci de "clic puis Fixer") ;
+- le double-clic fixe toujours l'accord double-clique ;
+- "Fixer" et Entree (`valider`) fixent d'abord le texte tape dans la saisie s'il y en a un, sinon l'accord
+  preselectionne, et sans l'un ni l'autre ils liberent la case ;
 - un clic sur l'accord deja fixe (allume) libere la case (retour d'ecoute 10 du 02/12) ;
 - un chiffrage tape dans la saisie se fixe par Entree ou "Fixer".
 La liste des progressions suit le meme modele (clic : entendre ; double-clic, Entree ou "Choisir" : fixer). Trois
@@ -46,7 +47,7 @@ progressions. C'est le geste de la maquette.
 
 ### 2.2 Chef et pupitre : pourquoi "ca semble aleatoire" (retour 2)
 
-Lu dans `PluginEditor::griser()` : sur un pupitre, 24 controles sont grises (tonique, gamme, style, "un peu de",
+Lu dans `PluginEditor::griser()` : sur un pupitre, 24 controles et les 8 emplacements sont grises (tonique, gamme, style, "un peu de",
 Commune -> Rare, graine, Nouvelle, accords, sons, duree, motif, texture, la liste, les 7 reglages basse et arpege, les 4
 de la melodie, les 8 emplacements), mais pas Chiffrage, Notes communes, Sortie, Temoin, Port, les clips ni le role. Le
 partage suit une regle de code (ce qui est range dans le chef contre ce qui est propre a la piste), invisible pour qui
@@ -60,7 +61,7 @@ Nouveau partage (choix de Fx) :
   suit le chef" et la tonalite, en lecture.
 - Technique (etape R) : le pupitre envoie ses changements au chef par la diffusion existante (`Diffusion`, deja utilisee
   pour la table) ; un nouveau message "reglage de role" porte l'identifiant du reglage et sa valeur, le chef l'applique
-  comme une automation (geste complet, annulable dans l'hote). Les reglages restent des parametres du chef ; sur le
+  comme une automation (geste complet ; annulable dans l'hote : SUPPOSE, a verifier dans Live). Les reglages restent des parametres du chef ; sur le
   pupitre, les memes identifiants deviennent des miroirs (ecrits par le chef, jamais lus pour composer). SUPPOSE :
   l'automation d'un reglage de role se fait sur le chef (un miroir de pupitre automatise renvoie sa valeur au chef,
   dernier geste gagnant).
@@ -75,13 +76,13 @@ Nouveau partage (choix de Fx) :
 | 1 | `mode` | Mode (Chef, Pupitre) | Garde, curseur a 2 crans | Bande du haut, a gauche |
 | 2 | `role` | Role (ancien, alias) | Reserve (deja alias de `partie`) | Masque |
 | 3 | `tonique` | Tonique | Garde | Bande du haut, "Tonalite : La" ; clic = 12 notes visibles en ligne |
-| 4 | `sortie` | Sortie (Son role, Les quatre voix) | Fusionne dans "Sorties" (section 9.4) | Panneau du role, rubrique Sortie |
+| 4 | `sortie` | Sortie (Son role, Les quatre voix) | Fusionne dans "Sorties" (section 8.4) | Panneau du role, rubrique Sortie |
 | 5 | `temoin` | Temoin | Renomme "Ecoute" (retour 14) | Bande du haut, icone haut-parleur et curseur de volume |
 | 6 | `gamme` | Gamme | Garde ; menu "Modes diatoniques", ordre sombre -> lumineux (section 5) | Bande du haut |
 | 7 | `style` | Style (ancien, muet) | Reserve | Masque |
 | 8 | `surprise` | Surprise (ancien, muet) | Reserve | Masque |
 | 9 | `graine` | Graine | Sort de la facade, reste automatisable (retour 5) | Le de 🎲 la change ; mappable |
-| 10 | `accords` | Accords (2 a 8) | Garde, renomme "Accords par tour", curseur a 7 crans | Panneau de la progression |
+| 10 | `accords` | Accords (2 a 8) | Garde, renomme "Accords par tour", rangee de 7 valeurs visibles (plus de 5 options : pas un curseur, section 4.5) | Panneau de la progression |
 | 11 | `sons` | Sons (Triades, Quatre sons) | Garde, curseur a 2 crans | Panneau de la progression |
 | 12 | `rythme` | Rythme (ancien, muet) | Reserve | Masque |
 | 13 | `texture` | Texture | Renomme "Conduite des voix : Classique / En bloc", curseur (retour 13) | Panneau du role Accords |
@@ -101,10 +102,10 @@ Nouveau partage (choix de Fx) :
 | 38 | `arpege_octaves` | Octaves d'arpege | Garde, curseur a 4 crans | Panneau du role Arpege |
 | 39 | `arpege_gate` | Gate d'arpege | Renomme "Notes : detachees <-> liees" | Panneau du role Arpege |
 | 40 | `arpege_redemarrage` | Redemarrage d'arpege | Garde, curseur a 4 crans | Panneau du role Arpege |
-| 41 | `melodie_densite` | Densite de melodie | Garde, curseur a 3 crans (Blanches, Noires, Croches) | Panneau du role Melodie |
-| 42 | `melodie_ambitus` | Ambitus | Renomme "Etendue", montre en notes (section 4.9) | Panneau du role Melodie |
-| 43 | `melodie_phrase` | Phrase | Garde, crans 1, 2, 4, 8, 16 mesures (section 4.9) | Panneau du role Melodie |
-| 44 | `melodie_ornements` | Ornements | Garde | Panneau du role Melodie |
+| 41 | `melodie_densite` | Densité de mélodie | Garde, curseur a 3 crans (Blanches, Noires, Croches) | Panneau du role Melodie |
+| 42 | `melodie_ambitus` | Ambitus de mélodie | Renomme "Etendue", montre en notes (section 4.9) | Panneau du role Melodie |
+| 43 | `melodie_phrase` | Phrase de mélodie | Garde ; crans 1, 2, 4, 8, 16 mesures, une valeur ancienne hors cran gardee telle quelle et montree entre deux crans (section 4.9) | Panneau du role Melodie |
+| 44 | `melodie_ornements` | Ornements de mélodie | Garde | Panneau du role Melodie |
 
 Sans parametre :
 - Les 8 boutons d'emplacement : retires ; remplaces par la bande des parties de la forme (section 6).
@@ -116,9 +117,10 @@ Sans parametre :
 - Menu des ports : dans le panneau "Sorties".
 - Ligne d'etat : gardee en bas, en phrases courtes.
 
-Nouveaux parametres prevus (declares apres `melodie_ornements`, dans cet ordre, par l'etape qui les cree) : `forme`
-(etape U), `rythmique_style`, `rythmique_densite`, `basse_kick` (etape T), `remplissage` (etape T), `taille_texte`
-n'est PAS un parametre (la taille de fenetre est dans l'etat, regle du depot). La duree et le motif par case vivent
+Nouveaux parametres prevus (declares apres `melodie_ornements`, par l'etape qui les cree) : `sorties` (etape S,
+section 8.4), `rythmique_style`, `rythmique_densite`, `basse_kick`, `remplissage` (etape T), `forme` (etape U), un
+parametre "muet" par role si Fx le veut (question 7). La taille de fenetre n'est pas un parametre : elle est dans
+l'etat (regle du depot). La duree et le motif par case vivent
 dans l'etat de la progression (comme les accords fixes), pas en parametres.
 
 ## 4. La nouvelle interface (ce que montre la maquette)
@@ -195,9 +197,12 @@ Partition) : chaine 5.
 
 - "Modes d'eglise" -> "Modes diatoniques" (section 5).
 - "Texture : Voix independantes / Voix en fusion" -> "Conduite des voix : Classique / En bloc". Verifie contre le code
-  (`moteur/include/compost/voix.h`, enum `Texture`) : "independantes" applique toutes les regles de Huron 2001 (les
-  voix s'entendent separees : quintes et octaves paralleles evitees) ; "fusion" les rend licences (mouvement parallele
-  voulu : pads, power chords). Le nom propose decrit exactement ce que fait le code.
+  (`moteur/include/compost/voix.h`, enum `Texture`, et `moteur/src/voix.cpp`) : "independantes" applique les regles de
+  Huron 2001 comme des fautes (les voix s'entendent separees : unissons, mouvements directs, quintes et octaves
+  paralleles evites) ; "fusion" rend licites seulement l'unisson, les mouvements directs et les paralleles (pads, power
+  chords), le croisement, l'espacement et la tessiture restent des fautes. En automatique, le mode change aussi le
+  nombre de voix : une voix par son de l'accord en fusion, au moins 4 en voix independantes. Le nom propose est fidele
+  pour l'essentiel ; l'aide du curseur dira ces deux effets.
 - "Temoin" -> "Ecoute" (icone haut-parleur et volume, dans la bande du haut : c'est le son interne pour entendre sans
   synthe). SUPPOSE, question 4.
 
@@ -225,8 +230,9 @@ la rythmique densite et remplissage. Un role muet ou actif par pad : SUPPOSE, pa
 Paliers 100 %, 125 %, 150 %, 200 % (boutons dans la bande du haut) et coin redimensionnable entre les paliers. Taille de
 texte minimale : 12 points a 100 % pour toute etiquette, 14 pour les noms de notes et les chiffrages (aujourd'hui 10 a
 11 par endroits). La taille choisie est gardee dans l'etat (regle du depot). Mise en oeuvre : `setResizable` avec
-`ComponentBoundsConstrainer` a rapport fixe, et une transformation d'echelle de l'editeur (`setScaleFactor`) pour les
-paliers, la mise en page restant calculee a 100 %. Etape R.
+`ComponentBoundsConstrainer` a rapport fixe, et une transformation d'echelle de l'editeur (`setTransform` sur un
+composant contenu, SUPPOSE : `setScaleFactor` est prevu pour l'echelle fixee par l'hote) pour les paliers, la mise en
+page restant calculee a 100 %. Etape R.
 
 ## 5. Modes diatoniques, du plus sombre au plus lumineux (retour 3)
 
@@ -279,7 +285,7 @@ Question 3 : garder les familles, ou une seule liste de 25 triee par ecart.
 
 ### 6.2 Liste des formes (de la plus courante a la moins courante)
 
-Classement : chiffres ci-dessus pour les 5 premieres (pop et rock anglophones, hits Billboard), puis ordre de Claude
+Classement : chiffres ci-dessus pour les 5 premieres (pop et rock anglophones, hits Billboard, epoques melangees : 1955-1989 pour AABA et strophique, 2024-2025 pour pont et post-refrain), puis ordre de Claude
 pour les formes propres a un style (SUPPOSE, faute de donnees comparables). Le filtre de style du navigateur met en
 tete les formes de ses styles.
 
@@ -288,7 +294,7 @@ tete les formes de ses styles.
 | 0 | Boucle (une seule partie) | Boucle | tous (comportement actuel) | defaut, un Set 0.1.x s'ouvre ainsi |
 | 1 | Couplet-refrain avec pont | Intro, Couplet, Refrain, Couplet, Refrain, Pont, Refrain, Outro | pop, rock, R&B, country | 84 % couplet-refrain fin 1980 ; pont 31 a 44 % |
 | 2 | Couplet-refrain | Intro, Couplet, Refrain, Couplet, Refrain, Refrain, Outro | pop, rock, hip-hop chante | deduit (pont absent dans 56 a 69 %) |
-| 3 | Couplet, pre-refrain, refrain | Intro, Couplet, Pre-refrain, Refrain, Post-refrain, Couplet, Pre-refrain, Refrain, Post-refrain, Pont, Refrain, Outro | pop actuelle | post-refrain 63 % (2025) |
+| 3 | Couplet, pre-refrain, refrain | Intro, Couplet, Pre-refrain, Refrain, Post-refrain, Couplet, Pre-refrain, Refrain, Post-refrain, Pont, Refrain, Outro | pop actuelle | la section post-refrain (pas la forme) dans 63 % du Top 10 2025 |
 | 4 | AABA (32 mesures) | Intro, A, A, B, A, Outro | standards, jazz, pop 1950-1960 | 29 % (1955-1989) |
 | 5 | Strophique (AAA) | Intro, Couplet, Couplet, Couplet, Couplet, Outro | folk, blues, chanson | 13 % (1955-1989) |
 | 6 | Blues 12 mesures | Intro, Chorus x n, Outro | blues, rock'n'roll | sans chiffre |
@@ -443,6 +449,11 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 - Trois voix d'accord sous une melodie, deux si la melodie descend sous sol4 (8.1).
 - Egalites d'ecart au majeur departagees par la tierce puis l'ordre de la base (section 5).
 - Tailles de texte minimales 12 et 14 points a 100 % (4.11).
+- Geste unique essayer / garder / liberer (2.1, question 1).
+- "Ecoute" pour l'ancien Temoin (4.8, question 4).
+- Partie choisie a la main, pas de lecture enchainee de la forme (6.3, question 5).
+- Parametre "muet" par role (4.10, question 7).
+- Pas de couche locale du pupitre (8.3, question 8).
 
 ## Sources (toutes lues le 2026-12-03)
 

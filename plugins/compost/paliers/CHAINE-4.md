@@ -30,13 +30,13 @@ Fx a vu cette proposition et a lancé la chaîne.
   interface avec les vrais noms, les vraies listes (modes, motifs, formes) et des données d'exemple, en chef et en
   pupitre, avec le panneau qui s'adapte au clic ; publiée en artefact (outils claude-artifacts, list_types d'abord,
   type Design s'il existe) si la session le permet, sinon déposée dans le Drive (dossier DROZ, sous-dossier Compost) et
-  dans le dépôt (plugins/compost/docs/maquette/index.html). Questions à choix pour Fx dans PALIER-4.md. PR, Verdict
+  dans le dépôt (plugins/compost/docs/maquette/index.html). Questions à choix pour Fx dans PALIER-4.md. [Fait le 03/12 : artefact Design publié ; sa source est dans plugins/compost/docs/maquette/Main.dc.html, pas index.html.] PR, Verdict
   vert, fusion. Notification push à Fx : le lien de la maquette, quoi tester (5 tâches), où annoter.
 - **R** (fx/compost-retouches-016) : retouches du plugin qui ne dépendent pas de la maquette, version 0.1.6 : resize
   (1), modes diatoniques et ordre sombre → lumineux (3, affichage seulement, valeurs stockées inchangées), chef /
   pupitre (2 : le pupitre n'affiche que sa voix, plus rien de grisé), texture renommée en curseur (13), témoin renommé
   (14), un seul geste fixer / libérer (10), entendre une note ou un accord au clic et voir les notes MIDI entrantes sur
-  la portée (11, les deux premiers volets), Nouvelle → 🎲 (5), curseurs crantés là où il y a 5 options au plus (7).
+  la portée (11, les deux premiers volets) [le premier, entendre une note au clic, existe depuis la 0.0.6 : PALIER-4.md, 4.7], Nouvelle → 🎲 (5), curseurs crantés là où il y a 5 options au plus (7).
   Capture comparée à docs/habillage.png et envoyée à Fx, Release vérifiée.
 - **S** (fx/compost-voix-elastiques-moteur) : voix élastiques et critique « mélodie contre accords » dans le moteur,
   comme prévu, selon PALIER-4.md.
