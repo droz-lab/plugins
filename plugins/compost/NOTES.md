@@ -1066,6 +1066,13 @@ touche les 2 200 lignes de l'editeur) ; la refonte devient la premiere etape de 
 - Verifie : routage (nouvelle `etapeV` : patrons, table, Libre a l'octet, Suit sur les kicks, 3/4, deux mesures par
   accord, reglage batterie et partie, pupitre Batterie a l'echantillon en blocs de 32 et 512, aucune allocation,
   changement de patron en lecture puis arret, clip, interface), ctest, pluginval niveau 5.
+- Relecture par un second agent, corrections faites : "batterie" s'eteignait seulement par la minuterie quand
+  `partie` bouge (l'export hors temps reel pouvait differer de l'ecoute) : suivi sur le fil audio, comme "role" (etat
+  relu : "batterie" fait foi) ; glisser le curseur Role faisait passer `partie` par les roles intermediaires (applique au
+  relache) ; info-bulles (Basse et kick sans effet avec "Suivre le motif" ou hors 4/4, defaut Rock simple) ; tests
+  ajoutes (bascule sur le fil audio, etat d'avant 0.1.10). Laisse : le device Max ne sort pas de la Batterie en
+  rechoisissant le role d'avant (question 12 de PALIER-4.md) ; remplissages sur un cycle qui n'est pas multiple de 4 ou
+  8 (FICHE.md) ; reglages de la batterie hors des emplacements (SUPPOSE).
 - Pas fait : portees empilees, + / x, panneau lateral (chaine 5) ; les accords ne lisent pas les accents (question 9) ;
   le device Max n'a pas de choix Batterie (ouvrir la fenetre de Compost) ; la batterie hors 4/4.
 - Refus de la session : la tache planifiee V (trig_01Xpq2EgPWKgh7dori25KCzk) n'a pas pu etre desactivee au debut (le

@@ -4660,6 +4660,80 @@ void etapeV()
     }
     verifier (! parTaille[1].empty() && parTaille[0] == parTaille[1], "etape V : memes frappes en blocs de 32 et de 512");
 
+    // Sur le fil audio, sans la minuterie (export hors temps reel) : "partie" qui bouge eteint la batterie au bloc meme.
+    {
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+        auto chefBanc = std::make_unique<Banc>();
+        Banc piste;
+        piste.regler ("mode", 1.0f);
+        piste.plugin->choisirRole (partieBatterie);
+        chefBanc->tete.lecture = false;
+        chefBanc->bloc();
+        chefBanc->total = 0;
+        chefBanc->tete.lecture = true;
+        chefBanc->plugin->chef().attendre (20000);
+        attendreDiffusion (n0);
+        for (int i = 0; i < 200; ++i)
+        {
+            chefBanc->bloc();
+            piste.bloc();
+        }
+        auto* partie = piste.plugin->apvts.getParameter ("partie");
+        partie->setValueNotifyingHost (partie->convertTo0to1 (static_cast<float> (partieMelodie))); // pas de synchroniserPartie
+        const auto bascule = piste.total;
+        for (int i = 0; i < 300; ++i)
+        {
+            chefBanc->bloc();
+            piste.bloc();
+        }
+        bool avant10 = false, apres10 = false, apres4 = false;
+        for (const auto& e : piste.evenements)
+            if (e.on)
+            {
+                avant10 = avant10 || (e.canal == canalBatterie && e.echantillon < bascule);
+                apres10 = apres10 || (e.canal == canalBatterie && e.echantillon >= bascule);
+                apres4 = apres4 || (e.canal == 4 && e.echantillon >= bascule);
+            }
+        for (auto* x : { chefBanc.get(), &piste })
+        {
+            x->tete.lecture = false;
+            x->bloc();
+        }
+        verifier (avant10 && ! apres10 && apres4 && piste.tenues() == 0 && incoherences (piste) == 0,
+                  "etape V : partie qui bouge seule eteint la batterie sur le fil audio, au bloc (export = ecoute)");
+        chefBanc.reset();
+    }
+
+    // Un etat d'avant 0.1.10 (sans les reglages de la batterie) : Accords, batterie eteinte, defauts.
+    {
+        PluginProcessor ancien;
+        ancien.apvts.getParameter ("partie")->setValueNotifyingHost (ancien.apvts.getParameter ("partie")->convertTo0to1 (2.0f));
+        juce::MemoryBlock bloc;
+        ancien.getStateInformation (bloc);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        int retires = 0;
+        if (xml != nullptr)
+            for (auto* e = xml->getFirstChildElement(); e != nullptr;)
+            {
+                auto* suivant = e->getNextElement();
+                if (e->getStringAttribute ("id").startsWith ("batterie"))
+                {
+                    xml->removeChildElement (e, true);
+                    ++retires;
+                }
+                e = suivant;
+            }
+        juce::MemoryBlock vieux;
+        if (xml != nullptr)
+            juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        PluginProcessor relu;
+        relu.apvts.getParameter ("batterie")->setValueNotifyingHost (1.0f);
+        relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        verifier (retires == 4 && relu.roleDeLaPiste() == partieArpege
+                      && juce::roundToInt (relu.apvts.getRawParameterValue ("batterie_patron")->load()) == patronDefaut,
+                  "etape V : etat d'avant 0.1.10 relu : son role, batterie eteinte, patron par defaut", juce::String (retires));
+    }
+
     // Rendu d'ecoute (COMPOST_CAPTURE) : ce que sortent un chef (accords), un pupitre Basse (pulsee) et un pupitre Batterie,
     // 8 mesures par reglage : rock en Libre, rock en Suit, house en Evite avec remplissage toutes les 4 mesures.
     if (capture.isNotEmpty())

@@ -449,6 +449,9 @@ Set, repli par memoire partagee entre processus.
   style au lieu d'un style et d'un curseur de densite (meme choix, une liste) ; reglages de la batterie hors des
   emplacements ; "Fin du cycle" pour le remplissage "section" (le cycle du plugin est une seule section) ; une piste
   Batterie joue seule meme en sortie "Les quatre voix" ; noms courts des patrons choisis par Claude.
+  Limite : la batterie est calculee sur un cycle rejoue en boucle ; "toutes les 4 / 8 mesures" sur un cycle qui n'en
+  est pas un multiple compte depuis le debut du cycle (6 mesures en "4" : mesures 4 et 6), jamais deux remplissages de
+  suite. Le menu Role du device Max ne connait pas la Batterie (question 12).
 
 - Palier 4, etape U (0.1.9, moteur seul ; `paliers/PALIER-4.md` 4.4 et 6). SUPPOSE : trois etiquettes de style par
   ligne au plus ; aucune etiquette allumee = tous les styles a parts egales ; ordre des formes 6 a 10 et suite des

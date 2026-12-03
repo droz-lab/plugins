@@ -1473,11 +1473,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         role.curseur.setRange (0.0, compost_plugin::nbRoles - 1, 1.0);
         role.curseur.setValue (p.roleDeLaPiste(), juce::dontSendNotification);
         role.curseur.setDoubleClickReturnValue (true, compost_plugin::partieAccords);
+        // Un seul geste par choix : pendant un glisser, rien n'est ecrit (sinon "partie" passerait par les roles
+        // intermediaires) ; le role est applique au relache, ou tout de suite pour un clic sur une option.
         role.curseur.onValueChange = [this]
         {
-            processor.choisirRole (juce::roundToInt (role.curseur.getValue()));
+            if (! role.curseur.isMouseButtonDown())
+                processor.choisirRole (juce::roundToInt (role.curseur.getValue()));
             role.repaint();
         };
+        role.curseur.onDragEnd = [this] { processor.choisirRole (juce::roundToInt (role.curseur.getValue())); };
         role.setTooltip (utf8 ("La partie que joue cette piste. Basse : la voix grave (ou la ligne du jeu de basse). Accords : les "
                                "trois voix du haut. Arpège : les notes des accords une à une. Mélodie : une ligne chantée composée "
                                "sur les accords. Batterie : le patron choisi, sur le canal 10 (General MIDI). Défaut : Accords."));
@@ -1674,7 +1678,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
         batteriePatron.setTooltip (utf8 ("Le rythme de la batterie : un patron relevé dans une source par style (Native Instruments, "
                                          "MusicRadar, Wikipedia...), du plus simple au plus dense dans chaque style. Il se répète sur "
-                                         "tout le cycle, en 4/4. L'info-bulle du menu ouvert donne le nom complet. Défaut : Rock."));
+                                         "tout le cycle, en 4/4 (hors 4/4, la batterie se tait). NI : Native Instruments. Défaut : Rock simple."));
         ici.addAndMakeVisible (batteriePatron);
         attachePatron = std::make_unique<juce::ParameterAttachment> (
             *p.apvts.getParameter ("batterie_patron"),
@@ -1690,7 +1694,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     crans (batterieBasseKick, "batterie_basse_kick", "Basse et kick",
            "Comment la basse (un jeu de basse choisi) se cale sur le kick. Libre : elle garde son jeu. Suit : une note sur chaque "
            "kick (rock, funk, trap, drum and bass). Évite : une note entre deux kicks, coupée au kick suivant (house, techno). "
-           "Défaut : Libre.",
+           "Sans effet si la basse suit le motif (choisir un jeu de basse) ou hors 4/4. Défaut : Libre.",
            { utf8 ("Libre"), utf8 ("Suit"), utf8 ("Évite") });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
@@ -2362,7 +2366,6 @@ void PluginEditor::placer()
         colonne (rangee, 240, &batteriePatron);
         colonne (rangee, 150, &batterieBasseKick);
         colonne (rangee, 200, &batterieRemplissage);
-        filetBatterie = {};
     }
     interieur.removeFromTop (m::gap);
     {

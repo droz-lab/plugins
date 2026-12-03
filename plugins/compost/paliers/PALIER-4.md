@@ -475,6 +475,12 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 11. (etape T) Basse et kick quand le jeu de basse est choisi a la main : a) le jeu garde la main, Libre (recommande,
    fait) ; b) le style decide toujours.
 
+12. (etape V) Device Max et Batterie : le menu Role du device ne regle que `partie` ; une piste mise en Batterie dans
+   la fenetre de Compost n'en sort par le device qu'en choisissant un autre role que celui d'avant (meme valeur = rien
+   n'est envoye). a) refaire le device avec un choix Batterie relie au reglage `batterie` (recommande, avec la refonte
+   de la chaine 5) ; b) un reglage "piste" a 16 valeurs qui remplace `partie` et `batterie`, et un nouveau device ;
+   c) laisser ainsi (le role se choisit dans la fenetre de Compost).
+
 ## 13. Suppositions (SUPPOSE)
 
 - Automation d'un reglage de role faite sur le chef ; miroir du pupitre renvoye au chef, dernier geste gagnant (2.2).

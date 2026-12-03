@@ -314,6 +314,9 @@ private:
     }
     int ligneJouee = -1;
     int roleAudio = 1, partieAudio = 1, roleEffectif = 1; // fil audio : derniers "role" et "partie" lus, role joue
+    int batterieAudio = 0;          // fil audio : dernier "batterie" lu (etape V)
+    bool batterieEffective = false; // fil audio : la piste joue la batterie
+    std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t tourLigne = 0;
     int indiceLigne = 0;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;

@@ -170,6 +170,8 @@ PluginProcessor::PluginProcessor()
     batterieVue = choix (pBatterie, 1);
     roleAudio = roleVu.load();
     partieAudio = roleEffectif = partieVue.load();
+    batterieAudio = choix (pBatterie, 1);
+    batterieEffective = batterieAudio == 1;
     partage().instances.fetch_add (1);
     compositeur = std::make_unique<compost_plugin::Chef> (
         compost_plugin::baseEmbarquee(),
@@ -1543,15 +1545,25 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // hors temps reel). Les deux bougent ensemble (etat relu) : "partie".
     {
         const int roleLu = choix (pRole, 1), partieLue = choix (pPartie, compost_plugin::nbParties - 1);
+        const int batterieLue = choix (pBatterie, 1);
+        const bool roleBouge = partieLue != partieAudio || roleLu != roleAudio;
         if (partieLue != partieAudio)
             roleEffectif = partieLue;
         else if (roleLu != roleAudio)
             roleEffectif = roleLu;
+        // Etape V : "batterie" qui bouge fait foi ; "partie" ou "role" qui bougent seuls (device Max, automation)
+        // l'eteignent tout de suite, ici, a la position du bloc (la minuterie ne recale le reglage qu'apres, et pas a
+        // l'export hors temps reel : l'export sonne comme l'ecoute).
+        if (batterieLue != batterieAudio || etatRelu.exchange (false)) // etat relu : tout bouge ensemble, il fait foi
+            batterieEffective = batterieLue == 1;
+        else if (roleBouge)
+            batterieEffective = false;
         roleAudio = roleLu;
         partieAudio = partieLue;
+        batterieAudio = batterieLue;
     }
-    // Etape V : "batterie" allume, la piste joue la batterie quel que soit "partie".
-    const int r = choix (pBatterie, 1) == 1 ? compost_plugin::partieBatterie : roleEffectif;
+    // Etape V : la piste joue la batterie quel que soit "partie".
+    const int r = batterieEffective ? compost_plugin::partieBatterie : roleEffectif;
     const bool tous = choix (pSortie, 1) == 1 && r != compost_plugin::partieBatterie; // la batterie joue seule
     if (r != roleJoue || tous != joueTout)
     {
@@ -2066,6 +2078,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     batterieVue = choix (pBatterie, 1);
+    etatRelu = true;
     // Le choix de l'etat, pour les reglages relus (son contexte), une fois les parametres en place.
     {
         auto r = reglagesParametres();
