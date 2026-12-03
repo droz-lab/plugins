@@ -3801,12 +3801,17 @@ void etapeN()
             }
         }
         arpege.regler ("partie", static_cast<float> (partieMelodie)); // role change en lecture : tout s'arrete
-        for (int i = 0; i < static_cast<int> (1.0 * 48000.0 / taille); ++i)
-            arpege.bloc();
         const auto avant = arpege.evenements.size();
-        for (int i = 0; i < static_cast<int> (1.0 * 48000.0 / taille); ++i)
+        for (int i = 0; i < static_cast<int> (2.0 * 48000.0 / taille); ++i)
             arpege.bloc();
-        const bool melodieMuette = arpege.evenements.size() == avant && arpege.tenues() == 0;
+        // Etape P : la piste passe a la melodie, sur le canal 4 (avant : elle se taisait).
+        bool melodieJoue = false, arpegeApres = false;
+        for (size_t i = avant; i < arpege.evenements.size(); ++i)
+        {
+            const auto& e = arpege.evenements[i];
+            melodieJoue = melodieJoue || (e.on && e.canal == 4);
+            arpegeApres = arpegeApres || (e.on && e.canal == 3);
+        }
         for (auto* b : { chefBanc.get(), &basse, &arpege })
         {
             b->tete.lecture = false;
@@ -3815,7 +3820,7 @@ void etapeN()
         verifier (chefBanc->tenues() == 0 && basse.tenues() == 0 && arpege.tenues() == 0 && incoherences (*chefBanc) == 0
                       && incoherences (basse) == 0 && incoherences (arpege) == 0,
                   "etape N : jeu, ordre, vitesse et progression changes en lecture, puis arret : aucune note pendue ni doublee");
-        verifier (melodieMuette, "etape N : partie Melodie, la piste se tait (etape P)");
+        verifier (melodieJoue && ! arpegeApres, "etape P : partie Melodie en lecture, la melodie joue sur le canal 4, l'arpege s'arrete");
         chefBanc.reset();
     }
     verifier (! parTaille[1][1].empty() && parTaille[0][0] == parTaille[1][0] && parTaille[0][1] == parTaille[1][1] && parTaille[0][2] == parTaille[1][2],
@@ -3913,12 +3918,381 @@ void etapeN()
             return ons;
         };
         const auto fb = b.plugin->ecrireClip (PluginProcessor::roleBasse), fa = b.plugin->ecrireClip (PluginProcessor::roleArpege);
+        const auto fm = b.plugin->ecrireClip (PluginProcessor::roleMelodie);
         verifier (lireClip (fb) == t.nbBasse && lireClip (fa) == t.nbArpege && fa.getFileName().startsWith ("Compost-Arpege")
-                      && ! b.plugin->ecrireClip (PluginProcessor::roleMelodie).exists(),
-                  "etape N : clips de la basse (sa ligne) et de l'arpege ; rien pour la melodie",
+                      && t.nbMelodie > 0 && lireClip (fm) == t.nbMelodie && fm.getFileName().startsWith ("Compost-Melodie"),
+                  "etape N et P : clips de la basse (sa ligne), de l'arpege et de la melodie",
                   juce::String (lireClip (fb)) + " / " + juce::String (t.nbBasse) + ", " + juce::String (lireClip (fa)) + " / " + juce::String (t.nbArpege));
         fb.deleteFile();
         fa.deleteFile();
+        fm.deleteFile();
+    }
+}
+
+void etapeP()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    const char* const idsMelodie[] = { "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements" };
+
+    // Les reglages de la melodie : declares apres "partie" (qui reste le 33e), defauts du moteur, ranges dans les
+    // emplacements.
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        auto* partie = params.size() > 32 ? dynamic_cast<juce::RangedAudioParameter*> (params[32]) : nullptr;
+        bool defauts = true, ranges = true;
+        for (const char* id : idsMelodie)
+        {
+            defauts = defauts && p.apvts.getParameter (id) != nullptr;
+            bool trouve = false;
+            for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+                trouve = trouve || std::string (PluginProcessor::idsEmplacement[k]) == id;
+            ranges = ranges && trouve;
+        }
+        const auto lire = [&] (const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
+        defauts = defauts && juce::roundToInt (lire ("melodie_densite")) == 2 && juce::roundToInt (lire ("melodie_ambitus")) == 12
+                  && juce::roundToInt (lire ("melodie_phrase")) == 4 && std::abs (lire ("melodie_ornements") - 0.2f) < 1.0e-6f;
+        const compost::ReglagesMelodie moteur;
+        defauts = defauts && static_cast<int> (moteur.densite) == densiteMelodieDefaut && moteur.ambitus == ambitusMelodieDefaut
+                  && moteur.phrase == phraseMelodieDefaut && juce::roundToInt (moteur.ornements * 100.0) == ornementsMelodieDefaut
+                  && moteur.registre.haut - moteur.registre.bas == ambitusMelodieMax;
+        verifier (partie != nullptr && partie->getParameterID() == "partie" && defauts && ranges,
+                  "etape P : reglages de la melodie (defauts du moteur, ambitus au plus le registre), ranges dans les emplacements, partie reste le 33e");
+    }
+
+    // La table : la melodie du moteur, dans le registre et l'ambitus, triee, dans le cycle, orthographiee.
+    {
+        Reglages r;
+        Table t;
+        std::string err;
+        const bool ok = composerTable (base, r, t, err);
+        int bas = 127, haut = 0;
+        bool triee = true, epelee = true;
+        static constexpr int naturels[7] { 0, 2, 4, 5, 7, 9, 11 };
+        for (int i = 0; i < t.nbMelodie; ++i)
+        {
+            const auto& n = t.melodie[i];
+            bas = std::min (bas, static_cast<int> (n.hauteur));
+            haut = std::max (haut, static_cast<int> (n.hauteur));
+            triee = triee && n.fin > n.debut && n.fin <= t.cases + 1.0e-5 && (i == 0 || n.debut >= t.melodie[i - 1].debut);
+            epelee = epelee && n.lettre >= 0 && n.lettre <= 6 && ((naturels[n.lettre] + n.alteration - n.hauteur) % 12 + 12) % 12 == 0;
+        }
+        verifier (ok && t.nbMelodie > 0 && t.alerte[0] == 0 && bas >= 60 && haut <= 79 && haut - bas <= 12 && triee && epelee,
+                  "etape P : melodie dans la table (do4 a sol5, une octave au plus, triee, dans le cycle, orthographiee)",
+                  juce::String (t.nbMelodie) + " notes, " + juce::String (bas) + " a " + juce::String (haut) + " " + juce::String (t.alerte));
+
+        // Memes notes que la ligne de commande (recette avec "roles"), avec une basse marchante posee : la melodie est
+        // jugee contre la basse jouee, comme dans la recette.
+        auto rm = r;
+        rm.basseJeu = 5;
+        Table tm;
+        composerTable (base, rm, tm, err);
+        std::string e2;
+        const auto texte = avecRoles (recetteDe (base, rm, e2),
+                                      "{ \"basse\": { \"jeu\": \"marchante\" }, \"melodie\": { \"densite\": \"croches\", \"ambitus\": 12, "
+                                      "\"phrase\": 4, \"ornements\": 0.2 } }");
+        const auto lu = compost::lireRecette (base, texte);
+        const auto c = lu ? compost::composer (base, *lu.valeur) : compost::Composition {};
+        auto m = c.melodie.notes;
+        std::stable_sort (m.begin(), m.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
+        bool memes = c && tm.nbMelodie > 0 && static_cast<int> (m.size()) == tm.nbMelodie;
+        for (int i = 0; memes && i < tm.nbMelodie; ++i)
+            memes = m[static_cast<size_t> (i)].hauteur == tm.melodie[i].hauteur && std::abs (m[static_cast<size_t> (i)].debut - 4.0 * tm.melodie[i].debut) < 1.0e-5
+                    && std::abs (m[static_cast<size_t> (i)].fin - 4.0 * tm.melodie[i].fin) < 1.0e-5;
+        verifier (memes, "etape P : melodie de la table = celle de la recette avec roles (ligne de commande), basse marchante posee",
+                  juce::String (static_cast<int> (m.size())) + " / " + juce::String (tm.nbMelodie) + " " + juce::String (lu.erreur));
+
+        // Chaque densite, phrase, ornements, sur la grille de l'hote (4/4, 3/4, 6/4), un ou deux accords par mesure,
+        // deux mesures par accord : une melodie qui tient, triee, dans le cycle.
+        bool tous = true;
+        juce::String rate;
+        int essais = 0;
+        for (int d = 0; d < nbDensitesMelodie; ++d)
+            for (const int phrase : { 1, 2, 4, 8 })
+                for (const int duree : { 0, 1, 2 }) // deux mesures par accord, une, deux accords par mesure
+                    for (const double mesure : { 4.0, 3.0, 6.0 })
+                    {
+                        auto x = r;
+                        x.melodieDensite = d;
+                        x.melodiePhrase = phrase;
+                        x.melodieOrnements = (essais % 3) * 50;
+                        x.melodieAmbitus = ambitusMelodieMin + (essais % (ambitusMelodieMax - ambitusMelodieMin + 1));
+                        x.mesuresParAccord = duree == 0 ? 2 : 1;
+                        x.accordsParMesure = duree == 2 ? 2 : 1;
+                        x.mesureNoires = mesure;
+                        x.graine = essais;
+                        ++essais;
+                        Table y;
+                        bool bon = composerTable (base, x, y, err) && y.nbMelodie > 0 && y.alerte[0] == 0;
+                        int lo = 127, hi = 0;
+                        for (int i = 0; bon && i < y.nbMelodie; ++i)
+                        {
+                            bon = y.melodie[i].fin > y.melodie[i].debut && y.melodie[i].fin <= y.cases + 1.0e-5
+                                  && (i == 0 || y.melodie[i].debut >= y.melodie[i - 1].debut) && y.melodie[i].lettre >= 0;
+                            lo = std::min (lo, static_cast<int> (y.melodie[i].hauteur));
+                            hi = std::max (hi, static_cast<int> (y.melodie[i].hauteur));
+                        }
+                        bon = bon && hi - lo <= x.melodieAmbitus;
+                        if (! bon && rate.isEmpty())
+                            rate << "densite " << d << " phrase " << phrase << " duree " << duree << " mesure " << mesure << " : "
+                                 << y.nbMelodie << " notes " << juce::String::fromUTF8 (y.alerte);
+                        tous = tous && bon;
+                    }
+        verifier (tous, "etape P : densites, phrases, ornements, ambitus, mesures de l'hote et durees d'accord : la melodie tient", rate);
+
+        // Mesures longues ou impaires (relecture du 2026-12-03) : la melodie se compose vite (grille de 2 a 4 temps), et
+        // avec deux accords par mesure aucune note ne passe par-dessus un changement d'accord.
+        {
+            bool vite = true, sansChevauchement = true;
+            juce::String detail;
+            for (const double mesure : { 3.0, 5.0, 7.0, 8.0, 9.0, 12.0, 16.0 })
+                for (const int apm : { 1, 2 })
+                {
+                    auto x = r;
+                    x.mesureNoires = mesure;
+                    x.accordsParMesure = apm;
+                    x.melodieAmbitus = ambitusMelodieMax;
+                    x.melodieOrnements = 0; // un retard tient sa note par-dessus le changement d'accord : c'est sa definition
+                    Table y;
+                    const auto debut = std::chrono::steady_clock::now();
+                    const bool ok = composerTable (base, x, y, err) && y.nbMelodie > 0 && y.alerte[0] == 0;
+                    const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - debut).count();
+                    if (! ok || s > 3.0)
+                    {
+                        vite = false;
+                        detail << mesure << "/" << apm << " : " << s << " s ";
+                    }
+                    for (int i = 0; i < y.nbMelodie; ++i)
+                        if (std::floor (y.melodie[i].debut + 1.0e-4f) < std::ceil (y.melodie[i].fin - 1.0e-4f) - 1.0f)
+                        {
+                            if (sansChevauchement)
+                                detail << "chevauchement " << mesure << "/" << apm << " note " << i << " " << y.melodie[i].debut << "-" << y.melodie[i].fin << " ";
+                            sansChevauchement = false;
+                        }
+                }
+            verifier (vite && sansChevauchement, "etape P : mesures de 3 a 16 noires, un ou deux accords par mesure : melodie en moins de 3 s, aucune note sur deux accords", detail);
+        }
+
+        // Deux mesures par accord : la melodie se compte en vraies mesures (la fin d'une phrase de 4 mesures tombe sur la
+        // case 2, pas sur la case 4).
+        auto x2 = r;
+        x2.mesuresParAccord = 2;
+        x2.melodieDensite = 1; // noires
+        Table y2;
+        composerTable (base, x2, y2, err);
+        int attaques = 0;
+        for (int i = 0; i < y2.nbMelodie; ++i)
+            attaques += y2.melodie[i].debut < 2.0f - 1.0e-4f ? 1 : 0;
+        // Phrase 1 (cases 0 et 1, 4 mesures de 4 noires) : 3 mesures de noires et une derniere aux temps forts (1 et 3).
+        verifier (attaques == 3 * 4 + 2, "etape P : deux mesures par accord, phrases et temps forts comptes en mesures de l'hote",
+                  juce::String (attaques) + " attaques sur la premiere phrase");
+    }
+
+    // La portee : une note par note de la melodie, a sa hauteur ecrite ; dans une gamme a armature, aucune alteration
+    // affichee pour les notes de la gamme.
+    {
+        Reglages r;
+        r.tonique = 4; // mi
+        r.gamme = 0;   // ionien : mi majeur, quatre dieses
+        Table t;
+        std::string err;
+        composerTable (base, r, t, err);
+        const auto m = portee::modeleMelodie (t);
+        bool juste = m.valide && m.n == t.nbMelodie;
+        int visibles = 0;
+        static constexpr int naturels[7] { 0, 2, 4, 5, 7, 9, 11 };
+        for (int i = 0; juste && i < m.n; ++i)
+        {
+            const auto& n = m.notes[static_cast<size_t> (i)];
+            juste = (n.octave + 1) * 12 + naturels[n.lettre] + n.alteration == t.melodie[i].hauteur && n.pas == portee::pas (n.lettre, n.octave)
+                    && n.pas >= -2 && n.pas <= 14;
+            visibles += n.alterationVisible ? 1 : 0;
+        }
+        verifier (juste && t.quintes == 4 && visibles == 0, "etape P : portee de la melodie (hauteurs ecrites justes, mi majeur sans alteration ajoutee)",
+                  juce::String (m.n) + " / " + juce::String (t.nbMelodie) + ", " + juce::String (visibles) + " alterations");
+        auto sans = t;
+        sans.nbMelodie = 0;
+        verifier (! portee::modeleMelodie (sans).valide, "etape P : pas de melodie, rien sur la portee");
+    }
+
+    // Un Set 0.1.3 rouvert (etat 7 sans les reglages de la melodie) sonne pareil : defauts, memes notes.
+    for (const float partie : { static_cast<float> (partieAccords), static_cast<float> (partieArpege) })
+    {
+        juce::MemoryBlock vieux;
+        {
+            PluginProcessor p;
+            p.apvts.getParameter ("partie")->setValueNotifyingHost (p.apvts.getParameter ("partie")->convertTo0to1 (partie));
+            p.apvts.getParameter ("basse_jeu")->setValueNotifyingHost (p.apvts.getParameter ("basse_jeu")->convertTo0to1 (3.0f));
+            juce::MemoryBlock bloc;
+            p.getStateInformation (bloc);
+            auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+            xml->setAttribute ("version_etat", 7);
+            for (const char* id : idsMelodie)
+                if (auto* e = xml->getChildByAttribute ("id", id))
+                    xml->removeChildElement (e, true);
+            if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+                for (auto* e : tous->getChildIterator())
+                    for (const char* id : idsMelodie)
+                        e->removeAttribute (id);
+            juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        }
+        Banc neuf, rouvert;
+        neuf.regler ("partie", partie);
+        neuf.regler ("basse_jeu", 3.0f);
+        // Reglages de la melodie loin de leur defaut avant de relire : l'etat ancien doit les y remettre.
+        rouvert.regler ("melodie_densite", 0.0f);
+        rouvert.regler ("melodie_ambitus", 19.0f);
+        rouvert.regler ("melodie_phrase", 9.0f);
+        rouvert.regler ("melodie_ornements", 0.9f);
+        rouvert.plugin->setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        rouvert.plugin->synchroniserEmplacement();
+        rouvert.plugin->synchroniserPartie();
+        neuf.plugin->chef().attendre (20000);
+        rouvert.plugin->chef().attendre (20000);
+        neuf.secondes (8.0);
+        rouvert.secondes (8.0);
+        const auto lire = [&] (const char* id) { return rouvert.plugin->apvts.getRawParameterValue (id)->load(); };
+        verifier (juce::roundToInt (lire ("melodie_densite")) == 2 && juce::roundToInt (lire ("melodie_ambitus")) == 12
+                      && juce::roundToInt (lire ("melodie_phrase")) == 4 && std::abs (lire ("melodie_ornements") - 0.2f) < 1.0e-6f && ! neuf.evenements.empty()
+                      && neuf.evenements == rouvert.evenements,
+                  partie < 1.5f ? "etape P : etat 0.1.3 (Accords) rouvert, reglages de la melodie a leur defaut, memes notes"
+                                : "etape P : etat 0.1.3 (Arpege) rouvert, memes notes",
+                  juce::String (static_cast<int> (neuf.evenements.size())) + " / " + juce::String (static_cast<int> (rouvert.evenements.size())));
+    }
+
+    // Lecture : un chef Accords, un pupitre Basse (fondamentale-quinte) et un pupitre Melodie, cales, sans note pendue au
+    // changement de reglage ou de progression, memes notes en blocs de 32 et de 512, aucune allocation.
+    std::vector<Evenement> parTaille[2][2];
+    for (int k = 0; k < 2; ++k)
+    {
+        const int taille = k == 0 ? 32 : 512;
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+        auto chefBanc = std::make_unique<Banc> (taille);
+        Banc basse (taille), melodie (taille);
+        chefBanc->regler ("basse_jeu", 3.0f);
+        basse.regler ("mode", 1.0f);
+        basse.regler ("partie", static_cast<float> (partieBasse));
+        melodie.regler ("mode", 1.0f);
+        melodie.regler ("partie", static_cast<float> (partieMelodie));
+        chefBanc->tete.lecture = false;
+        chefBanc->bloc();
+        chefBanc->total = 0;
+        chefBanc->tete.lecture = true;
+        chefBanc->plugin->chef().attendre (20000);
+        attendreDiffusion (n0);
+        const auto t = chefBanc->plugin->chef().derniere();
+        const long allocs = sonde::compte.load();
+        for (int i = 0; i < static_cast<int> (8.0 * 48000.0 / taille); ++i)
+        {
+            chefBanc->bloc();
+            basse.bloc();
+            melodie.bloc();
+        }
+        const long n = sonde::compte.load() - allocs;
+        const double noires = 8.0 * 140.0 / 60.0;
+        const auto attM = attendusLigne (melodie, t, partieMelodie, noires), attB = attendusLigne (basse, t, partieBasse, noires);
+        const auto oM = notesOn (melodie, 4), oB = notesOn (basse, 1);
+        verifier (t.nbMelodie > 0 && oM == attM && autresCanaux (melodie, 4) == 0 && incoherences (melodie) == 0,
+                  juce::String ("etape P : pupitre Melodie, la melodie sur le canal 4, a l'echantillon (blocs de " + juce::String (taille) + ")").toRawUTF8(),
+                  juce::String (static_cast<int> (oM.size())) + " / " + juce::String (static_cast<int> (attM.size())) + " notes");
+        verifier (oB == attB && autresCanaux (basse, 1) == 0, "etape P : pupitre Basse cale avec la melodie, canal 1");
+       #if COMPOST_SONDE
+        verifier (n == 0, "etape P : aucune allocation dans processBlock (chef, basse, melodie)", juce::String (n));
+       #endif
+        parTaille[k][0] = basse.evenements;
+        parTaille[k][1] = melodie.evenements;
+
+        // Changements en lecture : densite, ambitus, phrase, ornements, progression ; puis arret.
+        const float reglages[][4] = { { 0.0f, 19.0f, 2.0f, 0.0f }, { 1.0f, 11.0f, 8.0f, 1.0f }, { 2.0f, 15.0f, 1.0f, 0.5f }, { 2.0f, 12.0f, 4.0f, 0.2f } };
+        int g = 1;
+        for (const auto& x : reglages)
+        {
+            chefBanc->regler ("melodie_densite", x[0]);
+            chefBanc->regler ("melodie_ambitus", x[1]);
+            chefBanc->regler ("melodie_phrase", x[2]);
+            chefBanc->regler ("melodie_ornements", x[3]);
+            chefBanc->regler ("graine", static_cast<float> (11 * g++));
+            for (int i = 0; i < static_cast<int> (1.3 * 48000.0 / taille); ++i)
+            {
+                chefBanc->bloc();
+                basse.bloc();
+                melodie.bloc();
+            }
+        }
+        const auto avantEmplacement = melodie.evenements.size();
+        chefBanc->regler ("accords", 6.0f); // la longueur du cycle change en lecture
+        for (int i = 0; i < static_cast<int> (2.0 * 48000.0 / taille); ++i)
+        {
+            chefBanc->bloc();
+            basse.bloc();
+            melodie.bloc();
+        }
+        const bool continue_ = notesOn (melodie, 4).size() > 0 && melodie.evenements.size() > avantEmplacement;
+        for (auto* b : { chefBanc.get(), &basse, &melodie })
+        {
+            b->tete.lecture = false;
+            b->bloc();
+        }
+        verifier (continue_ && chefBanc->tenues() == 0 && basse.tenues() == 0 && melodie.tenues() == 0 && incoherences (melodie) == 0
+                      && incoherences (basse) == 0 && incoherences (*chefBanc) == 0,
+                  "etape P : densite, ambitus, phrase, ornements, progression et cycle changes en lecture, puis arret : aucune note pendue ni doublee");
+        chefBanc.reset();
+    }
+    verifier (! parTaille[1][1].empty() && parTaille[0][0] == parTaille[1][0] && parTaille[0][1] == parTaille[1][1],
+              "etape P : memes notes (basse, melodie) en blocs de 32 et de 512",
+              juce::String (static_cast<int> (parTaille[1][1].size())) + " evenements de melodie");
+
+    // Depart au milieu d'une note longue : la note de la melodie en cours attaque au debut du bloc.
+    {
+        Banc b;
+        b.regler ("partie", static_cast<float> (partieMelodie));
+        b.regler ("melodie_densite", 0.0f); // blanches : des notes de deux temps au moins
+        b.plugin->chef().attendre (20000);
+        const auto t0 = b.plugin->chef().derniere();
+        // Une date au milieu de la premiere note qui dure plus d'une noire.
+        double date = -1.0;
+        for (int i = 0; i < t0.nbMelodie && date < 0.0; ++i)
+            if ((t0.melodie[i].fin - t0.melodie[i].debut) * 4.0 > 1.5)
+                date = (t0.melodie[i].debut + t0.melodie[i].fin) * 2.0; // milieu, en noires (4 noires par case)
+        b.decalagePpq = date;
+        b.bloc();
+        const auto on = notesOn (b, 4);
+        int attendue = -1;
+        for (int i = 0; i < t0.nbMelodie; ++i)
+            if (t0.melodie[i].debut * 4.0 < date && t0.melodie[i].fin * 4.0 > date)
+                attendue = t0.melodie[i].hauteur;
+        verifier (date > 0.0 && on.size() == 1 && on[0].first == 0 && on[0].second == attendue,
+                  "etape P : depart au milieu d'une note de la melodie, elle attaque au debut du bloc");
+    }
+
+    // Interface : une piste Melodie s'ouvre et se rouvre, a la taille minimale et par defaut. Captures pour la revue
+    // (COMPOST_CAPTURE = dossier) : la melodie sur la portee, la case 2 jouee.
+    {
+        PluginProcessor p;
+        p.apvts.getParameter ("partie")->setValueNotifyingHost (p.apvts.getParameter ("partie")->convertTo0to1 (static_cast<float> (partieMelodie)));
+        p.apvts.getParameter ("basse_jeu")->setValueNotifyingHost (p.apvts.getParameter ("basse_jeu")->convertTo0to1 (3.0f));
+        p.chef().attendre (20000);
+        bool ouverte = true;
+        for (const auto& taille : { std::pair<int, int> { PluginEditor::largeurMin, PluginEditor::hauteurMin }, std::pair<int, int> { 960, 720 } })
+        {
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+            ouverte = ouverte && ed != nullptr;
+            if (ed == nullptr)
+                continue;
+            ed->setSize (taille.first, taille.second);
+            p.vuCase = 1;
+            if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty())
+            {
+                const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+                juce::File f = juce::File (dossier).getChildFile ("compost-melodie-" + juce::String (taille.first) + ".png");
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            }
+            p.editorBeingDeleted (ed.get());
+        }
+        verifier (ouverte && p.chef().derniere().nbMelodie > 0, "etape P : interface d'une piste Melodie ouverte et rouverte (taille minimale et par defaut)");
     }
 }
 
@@ -3945,6 +4319,7 @@ int main()
     stylesK2();
     portJ();
     etapeN();
+    etapeP();
 
     {
         Banc b;

@@ -111,7 +111,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7; // 0.0.11 : les poids ; etape N : les roles
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2) : reglage "role", alias depuis l'etape N
@@ -131,6 +131,12 @@ public:
     static constexpr int roleArpege = compost_plugin::partieArpege, roleMelodie = compost_plugin::partieMelodie;
     static constexpr int velociteBasse = 96, velociteAccords = 80; // fixes au 0.1 : les nuances viennent au palier 3
     static constexpr int velociteArpege = 80;
+    // Melodie (etape P) : un peu au-dessus des accords pour qu'elle se detache (SUPPOSE, a regler a l'oreille).
+    static constexpr int velociteMelodie = 90;
+    static constexpr int velociteDe (int role) noexcept
+    {
+        return role == roleBasse ? velociteBasse : (role == roleArpege ? velociteArpege : (role == roleMelodie ? velociteMelodie : velociteAccords));
+    }
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -289,6 +295,10 @@ private:
     std::atomic<float>* pArpegeOctaves = nullptr;
     std::atomic<float>* pArpegeGate = nullptr;
     std::atomic<float>* pArpegeRedemarrage = nullptr;
+    std::atomic<float>* pMelodieDensite = nullptr;
+    std::atomic<float>* pMelodieAmbitus = nullptr;
+    std::atomic<float>* pMelodiePhrase = nullptr;
+    std::atomic<float>* pMelodieOrnements = nullptr;
     std::atomic<int> roleVu { -1 }, partieVue { -1 }; // synchroniserPartie (fil de message), -1 : a relever
 
     std::unique_ptr<compost_plugin::Chef> compositeur;

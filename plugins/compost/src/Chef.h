@@ -125,6 +125,12 @@ constexpr int nbRedemarrages = 4;    // compost::Redemarrage, dans son ordre
 extern const char* const vitessesArpege[]; // "1/4", "1/4.", "1/4t", "1/8" ... (noms de la recette)
 extern const int nbVitessesArpege;
 constexpr int vitesseArpegeDefaut = 6;     // 1/16 (moteur : ReglagesArpege)
+// Melodie (etape P) : bornes et defauts du moteur (compost::ReglagesMelodie, regles melodie-*).
+constexpr int nbDensitesMelodie = 3;       // compost::DensiteMelodie : blanches, noires, croches
+constexpr int densiteMelodieDefaut = 2;    // croches
+constexpr int ambitusMelodieMin = 11, ambitusMelodieMax = 19, ambitusMelodieDefaut = 12; // demi-tons ; 19 : registre do4 a sol5
+constexpr int phraseMelodieMin = 1, phraseMelodieMax = 16, phraseMelodieDefaut = 4;      // mesures
+constexpr int ornementsMelodieDefaut = 20; // en centiemes
 
 struct Reglages
 {
@@ -153,6 +159,11 @@ struct Reglages
     int arpegeOctaves = 1;     // 1 a 4
     int arpegeGate = 80;       // en centiemes du pas, de 10 a 200
     int arpegeRedemarrage = 0; // compost::Redemarrage
+    // Melodie (etape P), sur la grille de la mesure de l'hote.
+    int melodieDensite = densiteMelodieDefaut;     // compost::DensiteMelodie
+    int melodieAmbitus = ambitusMelodieDefaut;     // demi-tons
+    int melodiePhrase = phraseMelodieDefaut;       // mesures
+    int melodieOrnements = ornementsMelodieDefaut; // centiemes : chance d'une appoggiature ou d'un retard
     double mesureNoires = 4.0; // mesure de l'hote en noires : les lignes se calculent sur sa grille
     bool operator== (const Reglages&) const = default;
 
@@ -174,7 +185,7 @@ struct FrappeTable
 static_assert (compost::forceAttaque == 85);
 constexpr int frappesMax = 64;
 
-// Une note d'une ligne (basse, arpege) dans la table : dates en cases depuis le debut du cycle (1,5 = au milieu de la
+// Une note d'une ligne (basse, arpege, melodie) dans la table : dates en cases depuis le debut du cycle (1,5 = au milieu de la
 // deuxieme case) ; la lecture les multiplie par la duree d'une case de l'hote.
 // Serree (8 octets) : la table est copiee sur la pile des fils (1 Mo par defaut sous Windows, 512 Ko pour un fil
 // secondaire sur Mac). En float, une date en cases (16 au plus) garde mieux que le millionieme de case.
@@ -183,6 +194,10 @@ struct NoteLigne
     float debut = 0.0f, fin = 0.0f;
     std::uint8_t hauteur = 0;
     std::uint8_t force = 85;
+    // Orthographe (etape P, melodie seulement, pour la portee) : lettre 0 = do ... 6 = si, -1 si inconnue ; alteration
+    // -2 a +2. L'octave se deduit de la hauteur. Tient dans le bourrage : la note reste sur 12 octets.
+    std::int8_t lettre = -1;
+    std::int8_t alteration = 0;
 };
 static_assert (sizeof (NoteLigne) <= 12);
 // Au plus par ligne : un arpege au 1/32 en triolets sur 16 mesures de 4/4 fait 768 notes. Au-dela, la composition est
@@ -224,11 +239,23 @@ struct Table
     int nbBasse = 0, nbArpege = 0;
     NoteLigne basse[notesLigneMax] {};
     NoteLigne arpege[notesLigneMax] {};
+    // Melodie (etape P) : compost::composerMelodie, memes dates en cases, notes orthographiees (lettre, alteration).
+    int nbMelodie = 0;
+    NoteLigne melodie[notesLigneMax] {};
     double mesureLignes = 4.0;
     char alerte[128] {}; // une ligne refusee (vide sinon) : elle se tait, les accords jouent, l'interface le dit
 };
 static_assert (std::is_trivially_copyable_v<Table>);
-// Les notes d'une ligne de la table ("partie" : partieBasse ou partieArpege), "cycles" tours, dates en noires depuis le
+// La ligne d'une partie (partieBasse, partieArpege, partieMelodie) et son nombre de notes (borne a notesLigneMax) ;
+// nullptr et 0 pour les accords.
+inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
+{
+    const NoteLigne* l = partie == partieBasse ? t.basse : (partie == partieArpege ? t.arpege : (partie == partieMelodie ? t.melodie : nullptr));
+    const int nb = partie == partieBasse ? t.nbBasse : (partie == partieArpege ? t.nbArpege : (partie == partieMelodie ? t.nbMelodie : 0));
+    n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > notesLigneMax ? notesLigneMax : nb));
+    return l;
+}
+// Les notes d'une ligne de la table ("partie" : partieBasse, partieArpege ou partieMelodie), "cycles" tours, dates en noires depuis le
 // debut (clip et tests). Vide si la table n'a pas cette ligne.
 std::vector<compost::NoteRythmee> notesDeLigne (const Table&, int partie, double mesureNoires, int cycles = 1);
 
@@ -305,10 +332,19 @@ std::string classiqueDepuisModerne (const compost::Base&, int gamme, const std::
 // rempli (Reglages::choix), ses accords sont imposes a toutes les cases du cycle ; sans choix, la recette d'avant le
 // rang (cases libres tirees par surprise et graine).
 bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& erreur);
-// Les lignes des roles (etape N) dans la table : basse si un jeu est choisi (sinon nbBasse = 0, la basse du 0.1),
-// arpege toujours (sans la voix grave). Faux si le moteur refuse ou si une ligne ne tient pas : "erreur" dit pourquoi,
+// Les lignes des roles (etapes N et P) dans la table : basse si un jeu est choisi (sinon nbBasse = 0, la basse du 0.1),
+// arpege toujours (sans la voix grave), melodie toujours (compost::composerMelodie, sur la grille de la mesure de
+// l'hote, jugee contre la basse jouee ; notes orthographiees pour la portee). Faux si le moteur refuse ou si une ligne ne tient pas : "erreur" dit pourquoi,
 // la ligne refusee est vide. composerTable range alors le message dans Table::alerte et publie les accords.
 bool ecrireLignes (const compost::Base&, const compost::Composition&, const Reglages&, Table&, std::string& erreur);
+// La melodie seule (etape P), appelee par ecrireLignes : "basse" est la ligne de basse posee (vide : la voix grave),
+// ses dates en noires d'une case de "noiresCaseBasse". Faux (avec le message) si le moteur refuse ou si elle ne tient
+// pas : nbMelodie = 0.
+// Le nombre de temps sur lequel la melodie se compose pour une mesure de l'hote de "temps" noires (2, 3 ou 4 : ce que
+// le moteur sait faire ; pair avec deux accords par mesure).
+int grilleMelodie (int temps, int accordsParMesure) noexcept;
+bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
+                    double noiresCaseBasse, Table&, std::string& erreur);
 
 //==============================================================================
 // Le rang et la liste (etape G ; cadrage du catalogue, sections 2.4 a 2.7).

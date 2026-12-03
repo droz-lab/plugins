@@ -18,7 +18,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | cadre le 2026-12-01 ; etapes 1 et 2 faites le 2026-12-02 |
-| 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | cadre le 2026-12-03 (etape L) ; M faite le 2026-12-03 (moteur, 0.1.2) ; N a P a faire |
+| 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | cadre le 2026-12-03 (etape L) ; M (moteur, 0.1.2), N (plugin, 0.1.3), O (moteur, 0.1.4) et P (plugin, 0.1.5) faites le 2026-12-03. Suite : chaine 4 (`paliers/CHAINE-4.md`) |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
@@ -1350,3 +1350,56 @@ Ordre d'ecoute (recap du matin), rendus secs `recettes/ecoute/mp3/` (synthese si
 3. `o-fx-mineur-plus.mp3` : la fx-mineur-plus, A tire au hasard puis i iv V7 i, basse tenue, noires. A juger : la
    sensible sol# sur V7 (cadence parfaite sol#4 la4 a la fin), le retard la4 sol#4 des mesures 1 a 2.
 4. Les `.mid` de `recettes/ecoute/reference/o-*.mid` dans Live : pistes Basse, Accords, Melodie separees.
+
+
+## Etape P : melodie dans le plugin (2026-12-03), version 0.1.5
+
+- La valeur Melodie de `partie` joue : canal 4, velocite 90 (SUPPOSE). Le chef compose la melodie sur son fil
+  (`compost_plugin::ecrireMelodie`, appelee par `ecrireLignes`) avec `compost::composerMelodie`, la copie dans la table
+  (`Table::melodie`, 1 024 notes au plus, dates en cases) avec l'orthographe de chaque note (lettre et alteration
+  rangees dans le bourrage de `NoteLigne`, qui reste sur 12 octets) ; le fil audio la lit comme l'arpege
+  (`ligneDe` remplace les choix basse ou arpege repetes). Grille : la mesure de l'hote arrondie a la noire ; a deux
+  mesures par accord, la composition est doublee case par case pour le moteur (phrases et temps forts en vraies
+  mesures). La melodie est jugee contre la basse jouee (la ligne posee, remise sur la grille, sinon la voix grave).
+- Reglages (chef, ranges dans les emplacements, declares apres `partie` qui reste le 33e) : `melodie_densite`
+  (Blanches, Noires, Croches ; defaut Croches), `melodie_ambitus` (11 a 19 demi-tons ; 19 = registre do4 a sol5 entier),
+  `melodie_phrase` (1 a 16 mesures, defaut 4), `melodie_ornements` (0 a 100 %, defaut 20 %). Defauts = ceux du moteur
+  (test). Pas de nouvelle version d'etat : absents d'un etat 7, ils prennent leur defaut.
+- Interface : rangee "Melodie" sous celle des roles (densite, ambitus, phrase, ornements, un filet, notes communes et
+  port), quatrieme clip "Glisser la melodie" (les quatre clips sur la derniere rangee). Une piste Melodie montre sa
+  ligne sur la portee du haut (tete noire a sa date dans la case, alterations par mesure ; accords en gris sans noms ;
+  case jouee en orange) : `portee::modeleMelodie` et `dessinerNoteMelodie` (glyphe noteheadBlack de Leland, boite
+  mesuree avec fontTools). Hauteur minimale de la fenetre 690 (640 avant : la liste des progressions ne montrait plus
+  qu'une ligne et demie). Capture regardee a 760 x 690 et 960 x 720, comparee a `docs/habillage.png` : memes couleurs
+  (jetons droz::ui), polices, menus, panneaux et filets ; rien ne se recouvre.
+- Device Max for Live : rien a changer (menu Role a quatre valeurs depuis 0.1.3, Melodie = 1,0 sur `partie`).
+- Tests (`etapeP` dans `tests/routage_tests.cpp`, et deux tests de `etapeN` mis a jour : la piste passee en Melodie
+  joue, clip de la melodie) : voir FICHE.md, "Comment on verifie". ctest 8 sur 8, tests communs de l'outil (0 echec, 0
+  alerte), pluginval niveau 5 : passe (Linux, en local).
+- Relecture par un second agent. Corrige : une mesure de l'hote longue (8/4, 16/8) faisait exploser la recherche des
+  temps faibles du moteur (70 s pour 8 temps, jamais fini a 16 ; le fil du chef restait bloque) : la melodie se
+  compose maintenant sur une grille de 2, 3 ou 4 temps (`grilleMelodie` : le plus grand qui divise la mesure, sinon 4
+  etires ; pair avec deux accords par mesure, 3/4 compte 2 temps d'une noire et demie) ; avec deux accords par mesure
+  et un nombre de temps impair, des notes passaient par-dessus le changement d'accord (corrige, test sur 3 a 16
+  noires) ; basse triee avant la critique ; alterations de la portee remises a chaque vraie mesure ; le test de l'etat
+  0.1.3 part de reglages de melodie loin du defaut. Laisse (moteur, a reprendre avec la chaine 4) : la recherche des
+  temps faibles reste exponentielle dans le moteur ; a deux mesures par accord, la deuxieme mesure du meme accord
+  compte comme un changement pour les ornements.
+- Rendu (synthese simple, sec, mono, 96 kb/s ; `outils/rendu/rendre_mp3.py`, nouvelle option `--tours 2` : le cycle
+  joue deux fois comme dans le plugin, ou la melodie d'un cycle revient telle quelle) : `recettes/ecoute/mp3/p-melodie-plugin.mp3`,
+  recettes `recettes/ecoute/p-*.json`, fichiers dans `recettes/ecoute/reference/`.
+
+Ordre d'ecoute (recap du matin) :
+
+1. `p-melodie-plugin.mp3`, premier tiers : `p-eolien-quatre-roles`, la eolien i VI III VII, 110 BPM, les quatre
+   roles comme quatre pistes du plugin (accords plaques, basse fondamentale-quinte, arpege montant 1/16, melodie en
+   croches), deux tours. A juger : l'equilibre des quatre, et surtout la melodie d'un cycle de 4 accords : une seule
+   phrase, qui tourne autour de do5 et si4 (beaucoup de broderies, rapport `reference/p-eolien-quatre-roles.rapport.txt`) ;
+   dire si elle doit bouger davantage (ambitus plus large, poids de la note repetee, notes guides).
+2. Deuxieme tiers : `p-ionien-deux-phrases`, do ionien, huit accords, basse marchante, melodie en noires : deux
+   phrases, la deuxieme reprend le debut de la premiere (aa'), cadence sur do. A juger : la reprise et la cadence.
+3. Dernier tiers : `p-dorien-blanches`, re dorien i IV, basse tenue, Alberti 1/8, melodie en blanches, ambitus 15,
+   ornements 50 %. A juger : une melodie lente au-dessus d'un arpege, les retards et appoggiatures.
+4. Dans Live (M2) : le modele "Compost quatre roles" (NOTES.md, etape N), la piste Melodie sur un synthe de lead ; la
+   portee d'une piste Melodie ; un Set 0.1.x rouvert (il doit sonner pareil).
+

@@ -54,13 +54,17 @@ melodie liee aux accords (squelette de sons de l'accord sur les temps forts tire
 broderies sur les temps faibles, appoggiatures et retards, phrases de 4 mesures par paires aa', cadences, arche),
 chaque note avec sa regle, et compte les quintes et octaves entre basse et melodie. Disponible dans la ligne de
 commande (`roles.melodie` de la recette) et l'outil MCP `generer_progression` (`melodie`) ; le plugin s'en servira a
-l'etape P.
+l'etape P. Version 0.1.5 (2026-12-03, etape P du palier 3) : la melodie dans le plugin. Le role Melodie joue (canal 4)
+la melodie que le chef compose avec le moteur sur la grille de la mesure de l'hote, jugee contre la basse jouee ; une
+rangee "Melodie" du cadre secondaire regle, sur le chef, la densite, l'ambitus, la phrase et les ornements ; une piste
+Melodie montre sa ligne sur la portee (les accords en gris) ; un quatrieme clip, "Glisser la melodie". Fenetre de 690
+pixels de haut au moins (640 avant).
 
 ## Intention
 
 Un generateur MIDI harmonique multipistes pour Live : un chef compose la progression avec le moteur de Compost
 (tonique, gamme, poids des styles, rang, graine), des pupitres, un par piste, en jouent chacun une partie (Basse, Accords,
-Arpege ; Melodie a l'etape P), la basse et l'arpege lies aux accords,
+Arpege, Melodie), la basse, l'arpege et la melodie lies aux accords,
 cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progressions qui tiennent la route.
 
 ## References d'ecoute
@@ -86,7 +90,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   est plus court, est coupe s'il est plus long ; regle `motif-lecture`) -> notes du role : Basse = la voix grave (canal 1), Accords = les trois voix du haut (canal 2),
   Sortie "les quatre voix" = les deux. Basse posee (jeu autre que "Suivre le motif") et Arpege (canal 3) : une ligne
   de la table (etape N, ci-dessous), jouee note par note sur la grille de l'hote ; la ligne de basse remplace alors la
-  voix grave, aussi dans "les quatre voix". Melodie : rien (etape P). Le cycle est ancre au debut du morceau et boucle : partir de la mesure k donne
+  voix grave, aussi dans "les quatre voix". Melodie (canal 4) : une ligne de la table (etape P), comme l'arpege. Le cycle est ancre au debut du morceau et boucle : partir de la mesure k donne
   ce que donne la lecture depuis zero a la mesure k.
 - Accords tenus : au debut de chaque case, les notes qui partent recoivent leur note-off, les nouvelles leur
   note-on, au meme echantillon. Une note commune a deux accords voisins continue (notes communes "Tenues", par
@@ -101,7 +105,17 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   plus par ligne : au-dela, cette ligne se tait et le pied de la fenetre le dit, les accords jouent (l'arpege le plus
   dense en 4/4, 1/32 triolet sur 16 mesures, fait 768 notes). L'arpege joue les voix du haut (sans la voix grave). Le fil audio lit les notes
   et les joue a leur date ; une note en cours au depart ou apres un saut attaque au debut du bloc ; une nouvelle table
-  entre a la mesure suivante. Velocites : basse 96, arpege 80 (force des notes du moteur).
+  entre a la mesure suivante. Velocites : basse 96, arpege 80, melodie 90 (force des notes du moteur ; melodie un peu
+  au-dessus des accords, SUPPOSE).
+- Melodie (etape P) : le chef la compose avec `compost::composerMelodie` (regles `melodie-*`, etape O), sur un cycle,
+  memes notes que la recette avec `roles.melodie` en 4/4 a une mesure par accord (test). Grille : la mesure de l'hote
+  arrondie a la noire, composee sur 2, 3 ou 4 temps (le moteur ne sait que ceux-la : 6/4 = 3 temps de deux noires,
+  5/4 et 7/4 = 4 temps etires, 3/4 a deux accords par mesure = 2 temps d'une noire et demie) ; a deux mesures par accord, chaque accord compte pour deux mesures (phrases, temps forts et
+  cadences en vraies mesures). Elle est jugee contre la basse jouee : la ligne de basse posee, sinon la voix grave
+  (regle `melodie-critique`). Le cycle est une piece entiere pour le moteur : une phrase de 4 mesures sur un cycle de 4
+  accords finit sur sa cadence a chaque tour ; la reprise aa' demande au moins deux phrases (8 accords, ou phrase de 2).
+  Chaque note porte son orthographe (le nom qu'elle a dans l'accord de sa case, sinon dans la gamme) pour la portee.
+  Refusee par le moteur (registre trop etroit, mesure trop courte) : elle se tait, le pied le dit, le reste joue.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -110,7 +124,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
 | mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
-| partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : silence jusqu'a l'etape P. Depuis 0.1.3 (33e reglage, que vise le device Max) |
+| partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max) |
 | role | Role (ancien, alias) | Basse, Accords | Accords | Le role du 0.1, garde pour l'ancien device Max et les automations des Sets 0.1.x : le tourner met `partie` a la meme valeur ; `partie` mise a Basse ou Accords le met pareil |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu : modes d'eglise du plus clair au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, sous des intitules (valeurs du reglage inchangees) |
@@ -150,20 +164,24 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | arpege_octaves | Octaves | 1 a 4 | 1 | Nombre d'octaves parcourues avant de repartir (vers le bas en descendant). Range dans les emplacements |
 | arpege_gate | Gate | 10 a 200 % | 80 % | Duree de chaque note en part du pas : detache sous 100 %, lie au-dessus (coupe a la fin de l'accord). Range dans les emplacements |
 | arpege_redemarrage | Redemarrage | A chaque accord, A chaque mesure, Continu, Au plus proche | A chaque accord | Ou l'arpege repart du debut ; au plus proche : a chaque accord, sur la note la plus proche de la derniere jouee (regle `arpege-enchainement`, SUPPOSE). A deux mesures par accord, "a chaque mesure" repart toutes les deux mesures (le moteur compte la case comme une mesure). Range dans les emplacements |
+| melodie_densite | Melodie : densite | Blanches, Noires, Croches | Croches | Combien de notes chante la melodie (regle `melodie-rythme`) : une par temps fort, une par temps, ou une par temps et un temps coupe en deux croches par demi-mesure ; fins de phrase longues. Range dans les emplacements (0.1.5) |
+| melodie_ambitus | Ambitus | 11 a 19 demi-tons | 12 | Ecart entre la note la plus grave et la plus aigue, au milieu du registre do4 a sol5 (regle `melodie-intervalles`) ; 19 = tout le registre. Range dans les emplacements (0.1.5) |
+| melodie_phrase | Phrase | 1 a 16 mesures | 4 | Longueur d'une phrase : cadence a la fin de chacune (regles `melodie-phrase`, `melodie-cadence`), la deuxieme d'une paire reprend le debut de la premiere (`melodie-repetition`). Range dans les emplacements (0.1.5) |
+| melodie_ornements | Ornements | 0 a 100 % | 20 % | Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (regle `melodie-ornement`) ; 0 : que des sons de l'accord sur les temps forts. Range dans les emplacements (0.1.5) |
 | temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
 | chiffrage | Chiffrage | Classique, Moderne | Classique | Affichage seulement. Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporte a la gamme majeure de la tonique (bVII, IM7, Vsus4). Propre a l'instance |
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Propre a l'instance |
 | port_virtuel | Port MIDI (menu "Coupe" ou un port du systeme) | Coupe, Allume | Coupe | Envoie aussi la sortie de l'instance (basse canal 1, accords canal 2) sur un port MIDI du systeme, choisi par son nom (garde dans l'etat, `port_nom`) ; sous Windows, un bouclage de Windows MIDI Services cree avant. Dans Live, chaque piste de son ecoute ce port sur son canal. Envoi sur un fil a part (jamais le fil audio), retard non compense, pas d'export hors temps reel. Propre a l'instance, pas range dans les emplacements. Essai, en attente de l'essai dans Live (0.0.13) |
 
-Hors facade : trois zones a tirer vers une piste du DAW, "Glisser la basse", "Glisser les accords" et "Glisser
-l'arpege", qui deposent le cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction
-`compost::rythmer`, ou la ligne de la table pour une basse posee et l'arpege ; nomme d'apres le role, la tonique, le
+Hors facade : quatre zones a tirer vers une piste du DAW, "Glisser la basse", "Glisser les accords", "Glisser
+l'arpege" et "Glisser la melodie", qui deposent le cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction
+`compost::rythmer`, ou la ligne de la table pour une basse posee, l'arpege et la melodie ; nomme d'apres le role, la tonique, le
 mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef comme sur un pupitre.
 
 ## Interface
 
-Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 960 x 720 par defaut, redimensionnable (760 x 640
-au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.0.3 par exemple, est agrandie au minimum).
+Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 960 x 720 par defaut, redimensionnable (760 x 690
+au moins depuis 0.1.5, 760 x 640 avant), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.0.3 par exemple, est agrandie au minimum).
 
 - En-tete Droz. Bande du haut : a gauche l'instance (Mode, Role, l'un sous l'autre), un filet, puis les reglages du
   chef sur deux rangees : Tonique, Gamme, Style, Un peu de, Commune -> Rare (curseur, valeur en %) ; Graine (curseur et valeur
@@ -189,10 +207,13 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   l'autre, 0,6 s chacun, comme l'ecoute du selecteur) et elle est preselectionnee ; double-clic, Entree ou "Choisir" :
   elle est jouee, ses accords sont enregistres et le curseur Commune -> Rare se pose sur elle. Rien ne recouvre : le
   cadre secondaire et le selecteur gardent toute la largeur sous le cycle. Sur un pupitre, la liste est grisee.
-- Cadre secondaire "Cycle, roles et sortie" (etape N) : trois rangees. Accords, sons, duree, motif, texture, sortie,
-  temoin ; puis les roles : basse (jeu, approche), un filet, arpege (ordre, vitesse, octaves, gate, redemarrage),
-  reglages du chef grises sur un pupitre ; puis les trois clips, les notes communes et le port MIDI. Une piste en
-  Melodie le dit au pied de la fenetre (elle se tait jusqu'a l'etape P).
+- Cadre secondaire "Cycle, roles et sortie" (etapes N et P) : quatre rangees. Accords, sons, duree, motif, texture,
+  sortie, temoin ; puis les roles : basse (jeu, approche), un filet, arpege (ordre, vitesse, octaves, gate,
+  redemarrage) ; puis la melodie (densite, ambitus, phrase, ornements), un filet, les notes communes et le port MIDI ;
+  reglages des roles grises sur un pupitre ; puis les quatre clips.
+- Piste Melodie (etape P) : la portee du haut montre la melodie, une tete noire par note a sa date dans la case (sans
+  rythme ecrit), lignes supplementaires et alterations par mesure comme les accords ; les accords passent en gris, sans
+  leurs noms ; les notes de la case jouee en orange. Melodie sans orthographe : elle joue, une ligne le dit a la place.
 - Au centre, le cycle : une case par accord (les 16 cases si le cycle est joue deux fois), son chiffrage, "fixee"
   (carre orange : reglee ici) ou "libre" (donnee par la progression choisie), le numero de la case dans le cycle ; la case jouee est
   cerclee d'orange, les notes du role joue y passent en orange. Les quatre voix sur un grand systeme continu sous les cases : cle de sol et
@@ -282,6 +303,11 @@ au moins), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.
   refaire la meme composition (meme graine, meme base) : aucune note n'est sauvee.
 - Etat 6 (0.1.0 a 0.1.2) : `partie` prend la valeur de `role` ; les reglages des roles prennent leur defaut, la basse
   "Suivre le motif" : un Set 0.1.x rouvert sonne pareil (test : memes notes aux memes echantillons). Etat 7 depuis 0.1.3.
+- Etat 7 sans les reglages de la melodie (0.1.3, 0.1.4) : ils prennent leur defaut, dans les parametres comme dans les
+  emplacements, sans changer de version d'etat ; une piste Accords, Basse ou Arpege sonne pareil (test). Une piste
+  qui etait en Melodie (muette jusqu'a 0.1.4) joue maintenant la melodie.
+- Melodie impossible (mesure de l'hote plus courte que deux noires avec deux accords par mesure, ou refus du moteur) :
+  elle se tait, le pied de la fenetre le dit ; accords, basse et arpege jouent.
 - Ancien device Max for Live (Role sur le parametre 2, `role`) : `role` recopie dans `partie` (minuterie, 20 fois par
   seconde) ; le device regenere regle `partie` (parametre 33, valeur k / 3).
 - Mesure de l'hote qui change : les lignes, en cases, suivent tout de suite la nouvelle duree de case ; le chef les
@@ -339,7 +365,15 @@ taille de fenetre gardee et agrandie depuis celle du 0.0.3 ; etape N : `partie` 
 (4/4), registre et cibles de la marchante, grille de l'hote (3/4, deux mesures par accord), tous les jeux et ordres,
 arpege le plus dense (768 notes), chef Accords et pupitres Basse et Arpege a l'echantillon, memes notes a 32 et 512
 echantillons, aucune allocation, changements de jeu, d'ordre, de vitesse et de graine en lecture puis arret sans note
-pendue, Melodie muette, depart en cours de note, ligne de basse dans "les quatre voix", clips par role. Moteur (`compost_moteur`), melodie (etape O, test
+pendue, depart en cours de note, ligne de basse dans "les quatre voix", clips par role ; etape P : reglages de la
+melodie (defauts du moteur, emplacements, `partie` reste le 33e), melodie de la table dans le registre et l'ambitus,
+triee, orthographiee, = recette avec `roles.melodie` et basse marchante posee (ligne de commande), trois densites x
+quatre phrases x trois durees d'accord x trois mesures de l'hote, phrases comptees en mesures de l'hote a deux mesures
+par accord, portee de la melodie (hauteurs ecrites justes, mi majeur sans alteration ajoutee), etat 0.1.3 rouvert
+(Accords, Arpege) = memes notes, chef et pupitres Basse et Melodie a l'echantillon, memes notes a 32 et 512
+echantillons, aucune allocation, densite, ambitus, phrase, ornements, graine et longueur du cycle changes en lecture
+puis arret sans note pendue, depart au milieu d'une note, interface d'une piste Melodie ouverte et rouverte (taille
+minimale et par defaut), partie passee de Arpege a Melodie en lecture. Moteur (`compost_moteur`), melodie (etape O, test
 `melodie`) : sur une soixantaine de recettes (trois densites, 4/4, 3/4, 2/4, deux accords par mesure, avec et sans
 basse), chaque note porte une regle, aucune note de temps fort hors de l'accord sauf appoggiature, chaque note
 etrangere est une note de passage, une broderie ou un retard bien forme, aucun chromatisme, ambitus et registre
@@ -371,6 +405,10 @@ Set, repli par memoire partagee entre processus.
   "motif" (la basse fait ce qu'elle fait en 0.1.0) ; approche par defaut diatonique en marchante, aucune ailleurs ;
   registre mi1 a sol3 ; table role vers canal basse 1, accords 2, arpege 3 ; arpege sans la voix grave quand une basse
   est posee ; redemarrage "proche" (au plus proche de la derniere note) sans source ouverte.
+- Palier 3, etape P (0.1.5). SUPPOSE : reglages de la melodie sur le chef seulement (le pupitre qui force ses
+  reglages, reponse 1 c de Fx, vient avec la chaine 4) ; velocite de la melodie 90 ; "Les quatre voix" reste basse et
+  accords, sans melodie (question 7 ; sorties combinables a la chaine 4) ; deux mesures par accord comptees comme deux
+  mesures du meme accord pour la melodie ; registre do4 a sol5 sans lien avec la voix haute des accords (question 8 a).
 
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.

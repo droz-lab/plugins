@@ -190,7 +190,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     namespace pt = compost_plugin::portee;
     const auto table = processor.tableVue();
     const int caseJouee = processor.vuCase.load();
-    const int role = valeur (processor, "role");
+    const int role = valeur (processor, "partie");
     const bool tous = valeur (processor, "sortie") == 1;
     const bool estChef = chef();
 
@@ -289,6 +289,14 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             pt::dessinerBarre (g, geo.xCases + geo.largeurCase * static_cast<float> (k + 1) - (k + 1 == table.cases ? 1.0f : 0.0f),
                                mise, matiere);
 
+    // Etape P : une piste Melodie montre sa ligne sur la portee du haut, les accords passent en gris, sans leurs noms
+    // (la place va aux notes de la melodie).
+    const bool voirMelodie = ! tous && role == PluginProcessor::roleMelodie;
+    const auto melodie = voirMelodie ? pt::modeleMelodie (table) : pt::ModeleMelodie {};
+    auto geoAccords = geo;
+    if (melodie.valide)
+        geoAccords.noms = false;
+
     // Les accords : les voix du role joue en clair, les autres en gris ; la case jouee en orange.
     for (int k = 0; k < table.cases; ++k)
     {
@@ -296,10 +304,32 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         const auto couleur = [&] (int v)
         {
             const bool duRole = tous || (v == 0 ? role == PluginProcessor::roleBasse : role == PluginProcessor::roleAccords);
+            if (melodie.valide)
+                return c::dim.withMultipliedAlpha (0.55f);
             return duRole ? (jouee ? c::accent : c::text) : c::dim;
         };
-        pt::dessinerAccord (g, xAccord (k, geo), mise,
-                            modele.accords[static_cast<size_t> (k)], couleur, geo.noms);
+        pt::dessinerAccord (g, xAccord (k, geoAccords), mise,
+                            modele.accords[static_cast<size_t> (k)], couleur, geoAccords.noms);
+    }
+
+    // La melodie : chaque note a sa date dans sa case (une marge de part et d'autre), en orange dans la case jouee.
+    for (int i = 0; i < melodie.n; ++i)
+    {
+        const auto& n = melodie.notes[static_cast<size_t> (i)];
+        const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut));
+        const auto b = boite (k, geo);
+        const float marge = juce::jmin (b.getWidth() * 0.1f, 1.4f * geo.interligne);
+        const float x = b.getX() + marge + (n.debut - static_cast<float> (k)) * (b.getWidth() - 2.0f * marge);
+        pt::dessinerNoteMelodie (g, x, mise, n, k == caseJouee ? c::accent : c::text);
+    }
+    if (voirMelodie && ! melodie.valide)
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (utf8 (table.nbMelodie > 0 ? "Mélodie sans orthographe : elle joue, la portée ne la montre pas."
+                                              : "Pas de mélodie pour cette progression (voir le pied de la fenêtre)."),
+                    juce::Rectangle<float> (geo.xCases, mise.y (12, false) - 18.0f, geo.zone.getRight() - geo.xCases, 16.0f),
+                    juce::Justification::centred, false);
     }
 }
 
@@ -1227,8 +1257,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     menu (mode, "mode", "Mode", "Chef : compose la progression et l'impose. Pupitre : joue la partie de son rôle. Défaut : Chef.");
     menu (role, "partie", "Rôle",
           "La partie que joue cette piste. Basse : la voix grave (ou la ligne du jeu de basse). Accords : les trois voix du "
-          "haut. Arpège : les notes des accords une à une (réglages en bas). Mélodie : arrive bientôt, la piste se tait. "
-          "Défaut : Accords.");
+          "haut. Arpège : les notes des accords une à une. Mélodie : une ligne chantée composée sur les accords. Réglages "
+          "de l'arpège et de la mélodie en bas, sur le chef. Défaut : Accords.");
     menu (tonique, "tonique", "Tonique", "Transpose la progression. Défaut : La.");
     {
         // Gamme : modes d'eglise du plus clair au plus sombre, puis les autres par familles, sous un intitule chacune.
@@ -1375,6 +1405,19 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     menu (arpegeRedemarrage, "arpege_redemarrage", "Redémarrage",
           "Où l'arpège repart du début : à chaque accord, à chaque mesure, jamais (continu), ou à chaque accord sur la note la "
           "plus proche de la dernière jouée. Défaut : À chaque accord.");
+    // Melodie (etape P) : compost::composerMelodie, reglages du chef.
+    menu (melodieDensite, "melodie_densite", "Mélodie : densité",
+          "Combien de notes chante la mélodie. Blanches : une note par temps fort. Noires : une par temps. Croches : une par "
+          "temps, et un temps coupé en deux croches par demi-mesure. Les fins de phrase restent longues. Défaut : Croches.");
+    menu (melodieAmbitus, "melodie_ambitus", "Ambitus",
+          "Écart entre la note la plus grave et la plus aiguë de la mélodie, en demi-tons, au milieu du registre do4 à sol5 "
+          "(Do3 à Sol4 à la française). 12 : une octave. Défaut : 12.");
+    menu (melodiePhrase, "melodie_phrase", "Phrase",
+          "Longueur d'une phrase en mesures : la mélodie respire et cadence à la fin de chaque phrase, la deuxième reprend "
+          "le début de la première. Défaut : 4.");
+    curseur (melodieOrnements, "melodie_ornements", "Ornements",
+             "Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (une note étrangère qui se "
+             "résout). 0 % : que des notes de l'accord sur les temps forts. Double-clic : 20 %.", 44);
 
     menu (chiffrage, "chiffrage", "Chiffrage",
           "Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporté à la gamme majeure de la "
@@ -1430,6 +1473,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, jouées avec le motif).");
     preparerClip (clipArpege, PluginProcessor::roleArpege, "Glisser l'arpège",
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de l'arpège en clip, avec les réglages de la rangée Rôles.");
+    preparerClip (clipMelodie, PluginProcessor::roleMelodie, "Glisser la mélodie",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la mélodie en clip, avec les réglages de la rangée Mélodie.");
 
     // Le selecteur prend la place du cadre secondaire quand une case est choisie, sous le cycle qui reste visible ;
     // cache au depart.
@@ -1536,7 +1581,8 @@ void PluginEditor::griser()
     for (juce::Component* c : std::initializer_list<juce::Component*> { &tonique, &gamme, &style, &unPeu, &rang, &graine, &nouvelle,
                                                                        &accords, &sons, &duree, &motif, &texture, &liste,
                                                                        &basseJeu, &basseApproche, &arpegeOrdre, &arpegeVitesse,
-                                                                       &arpegeOctaves, &arpegeGate, &arpegeRedemarrage })
+                                                                       &arpegeOctaves, &arpegeGate, &arpegeRedemarrage,
+                                                                       &melodieDensite, &melodieAmbitus, &melodiePhrase, &melodieOrnements })
         c->setEnabled (chef);
     liste.setAlpha (chef ? 1.0f : 0.35f);
     for (auto& b : emplacements)
@@ -1563,8 +1609,6 @@ juce::String PluginEditor::etat() const
         texte << utf8 ("Pupitre : AUCUN chef vu dans ce processus, silence");
     if (const auto t = processor.tableVue(); t.alerte[0] != 0)
         texte << utf8 (" - ligne refusée, elle se tait : ") << juce::String::fromUTF8 (t.alerte, static_cast<int> (::strnlen (t.alerte, sizeof (t.alerte))));
-    if (valeur (processor, "partie") == PluginProcessor::roleMelodie)
-        texte << utf8 (" - Mélodie : pas encore composée (palier 3, étape P), cette piste se tait");
     if (chefs > 1)
         texte << " - attention, " << juce::String (chefs) << utf8 (" chefs : les pupitres suivent le premier déclaré");
 
@@ -1684,6 +1728,7 @@ void PluginEditor::paint (juce::Graphics& g)
         droz::ui::drawPanel (g, cadre, utf8 ("Cycle, rôles et sortie"));
         g.setColour (c::line);
         g.fillRect (filetRoles);
+        g.fillRect (filetMelodie);
     }
     droz::ui::drawPanel (g, cadreListe, utf8 ("Progressions"));
 
@@ -1808,7 +1853,8 @@ void PluginEditor::resized()
     for (juce::Component* x : std::initializer_list<juce::Component*> { &accords, &sons, &duree, &motif, &texture, &sortie, &temoin,
                                                                          &communes, &port, &clipBasse, &clipAccords, &clipArpege,
                                                                          &basseJeu, &basseApproche, &arpegeOrdre, &arpegeVitesse,
-                                                                         &arpegeOctaves, &arpegeGate, &arpegeRedemarrage })
+                                                                         &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &clipMelodie,
+                                                                         &melodieDensite, &melodieAmbitus, &melodiePhrase, &melodieOrnements })
         x->setVisible (! choix);
     if (choix)
     {
@@ -1822,7 +1868,7 @@ void PluginEditor::resized()
 
     // Cadre secondaire en bas : accords, sons, duree, motif, texture, sortie, temoin ; les roles (basse, arpege) ; puis
     // les clips.
-    cadre = area.removeFromBottom (m::gap + 18 + 3 * (14 + m::row + m::gap));
+    cadre = area.removeFromBottom (m::gap + 18 + 4 * (14 + m::row + m::gap));
     auto interieur = cadre.reduced (m::gap);
     interieur.removeFromTop (18);
     auto ligne = interieur.removeFromTop (14 + m::row);
@@ -1850,21 +1896,31 @@ void PluginEditor::resized()
         colonne (roles, roles.getWidth(), &arpegeRedemarrage);
     }
     interieur.removeFromTop (m::gap);
-    // Seconde rangee : les deux clips a gauche (alignes sur les menus), les notes communes a droite.
+    // Rangee de la melodie (etape P) : densite, ambitus, phrase, ornements a gauche (sous la basse), un filet, puis les
+    // notes communes et le port a droite.
+    {
+        auto rangee = interieur.removeFromTop (14 + m::row);
+        const int u = (rangee.getWidth() - 7 * m::gap - 1) / 8;
+        colonne (rangee, u * 13 / 10, &melodieDensite);
+        colonne (rangee, u * 8 / 10, &melodieAmbitus);
+        colonne (rangee, u * 8 / 10, &melodiePhrase);
+        colonne (rangee, u * 12 / 10, &melodieOrnements);
+        filetMelodie = rangee.removeFromLeft (1).withTrimmedTop (4);
+        rangee.removeFromLeft (m::gap);
+        // Notes communes et port se partagent le reste (220 et 260 pixels au plus).
+        const int moitie = (rangee.getWidth() - m::gap) / 2;
+        colonne (rangee, juce::jmin (moitie, 220), &communes);
+        colonne (rangee, juce::jmin (rangee.getWidth(), 260), &port);
+    }
+    interieur.removeFromTop (m::gap);
+    // Derniere rangee : un clip par role, alignes sur les menus.
     auto rangee = interieur.removeFromTop (14 + m::row);
     auto clips = rangee.withTrimmedTop (14);
-    const int largeurClip = juce::jlimit (120, 168, (rangee.getWidth() - 4 * m::gap) / 6);
-    clipBasse.setBounds (clips.removeFromLeft (largeurClip));
-    clips.removeFromLeft (m::gap);
-    clipAccords.setBounds (clips.removeFromLeft (largeurClip));
-    clips.removeFromLeft (m::gap);
-    clipArpege.setBounds (clips.removeFromLeft (largeurClip));
-    rangee.removeFromLeft (clipArpege.getRight() - rangee.getX() + 2 * m::gap);
-    colonne (rangee, juce::jmin (rangee.getWidth(), 220), &communes);
-    if (rangee.getWidth() > m::gap + 120)
+    const int largeurClip = juce::jlimit (120, 168, (rangee.getWidth() - 3 * m::gap) / 4);
+    for (auto* clip : { &clipBasse, &clipAccords, &clipArpege, &clipMelodie })
     {
-        rangee.removeFromLeft (m::gap);
-        colonne (rangee, juce::jmin (rangee.getWidth(), 260), &port);
+        clip->setBounds (clips.removeFromLeft (largeurClip));
+        clips.removeFromLeft (m::gap);
     }
 
     area.removeFromBottom (m::gap);

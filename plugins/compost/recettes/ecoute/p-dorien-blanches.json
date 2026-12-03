@@ -1,0 +1,51 @@
+{
+  "recette": 1,
+  "titre": "Etape P : melodie en blanches, ambitus 15, ornements 50 % (re dorien, basse tenue, Alberti 1/8)",
+  "tonique": "re",
+  "mode": "dorien",
+  "style": "rock-pop-folk",
+  "tempo": 90,
+  "graine": 20261203,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "IV",
+        "i",
+        "IV"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "tenue"
+    },
+    "arpege": {
+      "ordre": "alberti",
+      "vitesse": "1/8",
+      "octaves": 1,
+      "gate": 0.8,
+      "redemarrage": "accord",
+      "voix": "haut"
+    },
+    "melodie": {
+      "densite": "blanches",
+      "ambitus": 15,
+      "phrase": 4,
+      "ornements": 0.5
+    }
+  }
+}
