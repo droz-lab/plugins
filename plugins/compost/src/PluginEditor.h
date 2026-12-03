@@ -89,9 +89,12 @@ public:
     float xAccord (int k, const Geometrie&) const; // x ou dessinerAccord centre les tetes de la case k
     // Notes MIDI entrantes dessinees au dernier dessin (tests) : leur nombre.
     int entrantesDessinees = 0;
+    // Frappes de la portee de percussion au dernier dessin (pupitre Batterie, tests et capture).
+    int batterieDessinee = 0;
 
 private:
     juce::Rectangle<float> boite (int k, const Geometrie&) const; // case k de la table, en coordonnees du composant
+    void dessinerBatterie (juce::Graphics&, const compost_plugin::Table&, const Geometrie&, int caseJouee);
     int accordsDuCycle (const compost_plugin::Table&) const;
     bool chef() const;
     const juce::String& affiche (const compost_plugin::Table&, int k); // chiffrage de la case k, ecriture choisie
@@ -305,6 +308,8 @@ public:
     void ouvrirSelecteur (int indice);
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
     juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
+    juce::ComboBox& menuPatron() noexcept { return batteriePatron; }
+    Crans& cransRole() noexcept { return role; }
     ListeProgressions& listeProgressions() noexcept { return liste; }
     juce::Slider& curseurRang() noexcept { return rang; }
     juce::Component& contenuInterne() noexcept { return contenu; } // tous les controles sont dedans (tests)
@@ -378,6 +383,10 @@ private:
     juce::ComboBox melodieAmbitus, melodiePhrase;
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Rectangle<int> filetMelodie; // separe la melodie des notes communes et du port
+    // Batterie (etape V) : une rangee sous celle de la melodie.
+    juce::ComboBox batteriePatron;
+    std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1
+    Crans batterieBasseKick, batterieRemplissage;
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
     // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
     struct MenuPorts final : juce::ComboBox
@@ -396,7 +405,7 @@ private:
     void releverPorts (bool relire);
     std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider ecoute { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // ex-"Temoin" (retour 14)
-    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie; // un fichier MIDI par role
+    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie, clipBatterie; // un fichier MIDI par role
 
     using AttacheMenu = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using AttacheCurseur = juce::AudioProcessorValueTreeState::SliderAttachment;

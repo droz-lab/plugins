@@ -2,6 +2,7 @@
 #include "Savoir.h"
 
 #include "compost/accords.h"
+#include "compost/batterie.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
 
@@ -110,6 +111,51 @@ const char* const motifsDuPlugin[] = {
     "motif-montuno", "motif-rumba-flamenca", "motif-cloche-12-8", "motif-ternaire", "motif-valse-jazz", "motif-polka"
 };
 const int nbMotifs = static_cast<int> (std::size (motifsDuPlugin));
+
+// Patrons de batterie (etape V) : ordre de savoir/batterie/patrons.json au 2026-12-03, remplissages exclus. Ordre fige
+// (rang = valeur du reglage "batterie_patron") : ajouter en fin de liste seulement.
+const char* const patronsDuPlugin[] = {
+    "batterie-house-simple", "batterie-house", "batterie-techno-simple", "batterie-techno-roulante",
+    "batterie-rock-simple", "batterie-rock", "batterie-funk", "batterie-boom-bap-simple", "batterie-boom-bap",
+    "batterie-trap-simple", "batterie-trap", "batterie-dnb-simple", "batterie-dnb", "batterie-one-drop",
+    "batterie-steppers-simple", "batterie-steppers", "batterie-dembow", "batterie-bossa", "batterie-shuffle", "batterie-jazz"
+};
+const int nbPatrons = static_cast<int> (std::size (patronsDuPlugin));
+static_assert (std::size (patronsDuPlugin) > static_cast<size_t> (patronDefaut));
+
+std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
+{
+    // Les styles dans l'ordre de leur premier patron (compost::stylesBatterie), sous leur nom ; dans un style, du plus
+    // simple au plus dense (compost::patronsDuStyle, regle batterie-densite). Un patron de la base absent de la liste
+    // figee n'est pas propose (il n'a pas de rang).
+    std::vector<EntreeMotifs> menu;
+    const auto rangDe = [] (const std::string& id)
+    {
+        for (int r = 0; r < nbPatrons; ++r)
+            if (id == patronsDuPlugin[r])
+                return r;
+        return -1;
+    };
+    static const std::map<std::string, std::string> noms {
+        { "house", "House" }, { "techno", "Techno" }, { "rock", "Rock" }, { "funk", "Funk" }, { "boom-bap", "Boom bap" },
+        { "trap", "Trap" }, { "drum-and-bass", "Drum and bass" }, { "reggae", "Reggae" }, { "dembow", "Dembow" },
+        { "bossa", "Bossa nova" }, { "shuffle", "Shuffle" }, { "jazz", "Jazz" }
+    };
+    for (const auto& style : compost::stylesBatterie (base))
+    {
+        std::vector<int> rangs;
+        for (const auto* p : compost::patronsDuStyle (base, style))
+            if (const int r = rangDe (p->id); r >= 0)
+                rangs.push_back (r);
+        if (rangs.empty())
+            continue;
+        const auto it = noms.find (style);
+        menu.push_back ({ it != noms.end() ? it->second : style, -1 });
+        for (const int r : rangs)
+            menu.push_back ({ {}, r });
+    }
+    return menu;
+}
 
 // Vitesses d'arpege (etape N) : les noms que la recette accepte (roles.arpege.vitesse), de la plus lente a la plus
 // rapide par valeur de base ; ordre fige (le rang est la valeur du reglage "arpege_vitesse"). Pas de 1/32 pointee : le
@@ -611,6 +657,54 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     return true;
 }
 
+namespace
+{
+// La batterie de la table (etape V) : compost::jouerBatterie sur une composition en 4/4 (une case = une mesure, ou une
+// demi-mesure a deux accords par mesure ; deux mesures par accord : chaque case doublee, comme pour la melodie, pour que
+// les remplissages se comptent en vraies mesures). Les dates sont en noires de cette composition, la meme duree que
+// celles de la basse : basseSurKick peut les comparer. Faux (avec le message) si la mesure de l'hote n'est pas de quatre
+// noires ou si la ligne ne tient pas.
+bool composerBatterie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, compost::LigneRole& ligne,
+                       std::string& erreur)
+{
+    const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
+    if (std::abs (mesure - 4.0) > 1.0e-6)
+    {
+        erreur = "batterie : les patrons sont en 4/4 (regle batterie-lecture), la mesure de l'hote ne l'est pas";
+        return false;
+    }
+    compost::Composition c = composition;
+    c.recette.temps = 4;
+    if (std::clamp (r.mesuresParAccord, 1, 2) == 2)
+    {
+        const auto doubler = [] (auto& v)
+        {
+            auto copie = v;
+            v.clear();
+            for (const auto& x : copie)
+            {
+                v.push_back (x);
+                v.push_back (x);
+            }
+        };
+        doubler (c.accords);
+        doubler (c.chiffrages);
+        doubler (c.sectionDe);
+        doubler (c.realisation.hauteurs);
+    }
+    compost::ReglagesBatterie rb;
+    rb.patron = patronsDuPlugin[std::clamp (r.batteriePatron, 0, nbPatrons - 1)];
+    rb.remplissage = static_cast<compost::Remplissage> (std::clamp (r.batterieRemplissage, 0, nbRemplissages - 1));
+    ligne = compost::jouerBatterie (base, c, rb);
+    if (! ligne)
+    {
+        erreur = "batterie : " + ligne.erreur;
+        return false;
+    }
+    return true;
+}
+} // namespace
+
 bool ecrireLignes (const compost::Base& base, const compost::Composition& composition, const Reglages& r, Table& t, std::string& erreur)
 {
     erreur.clear();
@@ -624,6 +718,22 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     c.recette.temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (r.mesuresParAccord, 1, 2))), 1, 32);
     const double noiresCase = static_cast<double> (c.recette.temps) / std::max (1, c.recette.accordsParMesure);
     t.mesureLignes = mesure;
+    // La batterie d'abord : la basse peut se caler sur son kick. Refusee (mesure qui n'est pas en 4/4) : elle se tait et
+    // le dit, le reste joue.
+    t.nbBatterie = 0;
+    t.alerteBatterie[0] = 0;
+    compost::LigneRole batterie;
+    std::string eb;
+    bool batterieOk = composerBatterie (base, composition, r, batterie, eb);
+    if (batterieOk)
+        batterieOk = copierLigne (batterie, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
+    if (! batterieOk)
+    {
+        // Pas dans l'alerte commune : une piece en 3/4 sans pupitre Batterie n'a rien a signaler. Le pupitre Batterie le dit.
+        eb.resize (std::min (eb.size(), sizeof (t.alerteBatterie) - 1));
+        std::memcpy (t.alerteBatterie, eb.data(), eb.size());
+        t.alerteBatterie[eb.size()] = 0;
+    }
     compost::LigneRole basse; // la ligne posee (dates en noires de "c"), pour juger la melodie contre la basse jouee
     if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
     {
@@ -635,8 +745,19 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             rb.approcheDonnee = true;
         }
         basse = compost::ligneDeBasse (base, c, rb);
-        if (! copierLigne (basse, noiresCase, t.basse, t.nbBasse, "basse", erreur)) // refusee : vide, l'arpege suit
+        // Basse et kick (etape V, regles batterie-basse-*) : en Suit ou Evite, la basse posee prend le rythme du kick du
+        // patron choisi ; Libre (defaut) : elle garde son jeu, le son d'avant la batterie.
+        if (basse && batterieOk && r.batterieBasseKick != basseKickLibre)
+        {
+            c.recette.roles.reglagesBasse = rb;
+            basse = compost::basseSurKick (c, basse, batterie,
+                                           r.batterieBasseKick == basseKickSuit ? compost::BasseKick::suit : compost::BasseKick::evite);
+        }
+        if (std::string eB; ! copierLigne (basse, noiresCase, t.basse, t.nbBasse, "basse", eB)) // refusee : vide, l'arpege suit
+        {
+            erreur += (erreur.empty() ? "" : " ; ") + eB;
             basse = {};
+        }
     }
     compost::ReglagesArpege ra;
     ra.ordre = static_cast<compost::OrdreArpege> (std::clamp (r.arpegeOrdre, 0, nbOrdresArpege - 1));
@@ -658,6 +779,8 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         erreur += (erreur.empty() ? "" : " ; ") + e3;
     return erreur.empty();
 }
+
+
 
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {

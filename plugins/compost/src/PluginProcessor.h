@@ -25,7 +25,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 13;
+    static constexpr int nbReglagesRoles = 16; // etape V : + les trois de la batterie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -143,6 +143,13 @@ public:
 
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2) : reglage "role", alias depuis l'etape N
     static juce::StringArray nomsDesParties(); // Basse, Accords, Arpege, Melodie : reglage "partie" (etape N)
+    static juce::StringArray nomsDesRolesPiste(); // les cinq roles d'une piste : nomsDesParties puis Batterie (etape V)
+    // Le role que joue la piste (etape V) : partieBatterie si le reglage "batterie" est allume, sinon "partie". Fil de
+    // message ou de l'interface (le fil audio a le sien, qui suit aussi l'ancien "role").
+    int roleDeLaPiste() const noexcept;
+    // Choisit le role de la piste (0 a nbRoles - 1) comme un geste : Batterie allume "batterie", un autre role l'eteint et
+    // regle "partie".
+    void choisirRole (int role);
 
     // Etape N : "role" (ancien device Max, automations d'un Set 0.1.0) et "partie" se suivent. Un changement de "role"
     // met "partie" a la meme valeur ; "partie" mise a Basse ou Accords met "role" pareil (Arpege, Melodie : "role" ne
@@ -160,6 +167,7 @@ public:
     static constexpr int velociteArpege = 80;
     // Melodie (etape P) : un peu au-dessus des accords pour qu'elle se detache (SUPPOSE, a regler a l'oreille).
     static constexpr int velociteMelodie = 90;
+    static constexpr int roleBatterie = compost_plugin::partieBatterie;
     static constexpr int velociteDe (int role) noexcept
     {
         return role == roleBasse ? velociteBasse : (role == roleArpege ? velociteArpege : (role == roleMelodie ? velociteMelodie : velociteAccords));
@@ -296,8 +304,19 @@ private:
     bool prochaineNoteLigne (double& date) const noexcept;
     void jouerNoteLigne (double date, int echantillon) noexcept;
     void attaquerLigne (int canal, int hauteur, int velocite, double fin, int echantillon) noexcept;
+    // Canal et velocite d'une note de ligne : canal = role + 1, la batterie au canal 10 avec la force du patron telle
+    // quelle (accent, normale, fantome : regle batterie-lecture) ; les autres a leur velocite de reference.
+    static int canalDeLigne (int ligne) noexcept { return ligne == compost_plugin::partieBatterie ? compost_plugin::canalBatterie : ligne + 1; }
+    static int velociteLigne (int ligne, int force) noexcept
+    {
+        return ligne == compost_plugin::partieBatterie ? juce::jlimit (1, 127, force)
+                                                       : juce::jlimit (1, 127, velociteDe (ligne) * force / compost::forceAttaque);
+    }
     int ligneJouee = -1;
     int roleAudio = 1, partieAudio = 1, roleEffectif = 1; // fil audio : derniers "role" et "partie" lus, role joue
+    int batterieAudio = 0;          // fil audio : dernier "batterie" lu (etape V)
+    bool batterieEffective = false; // fil audio : la piste joue la batterie
+    std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t tourLigne = 0;
     int indiceLigne = 0;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
@@ -337,6 +356,11 @@ private:
     std::atomic<float>* pMelodieAmbitus = nullptr;
     std::atomic<float>* pMelodiePhrase = nullptr;
     std::atomic<float>* pMelodieOrnements = nullptr;
+    std::atomic<float>* pBatterie = nullptr;
+    std::atomic<float>* pBatteriePatron = nullptr;
+    std::atomic<float>* pBatterieBasseKick = nullptr;
+    std::atomic<float>* pBatterieRemplissage = nullptr;
+    int batterieVue = -1; // synchroniserPartie (fil de message)
     std::atomic<int> roleVu { -1 }, partieVue { -1 }; // synchroniserPartie (fil de message), -1 : a relever
 
     std::unique_ptr<compost_plugin::Chef> compositeur;

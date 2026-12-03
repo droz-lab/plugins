@@ -53,6 +53,8 @@ Fx a vu cette proposition et a lancé la chaîne.
   finie, la chaîne 5 est prête à lancer depuis la conversation DROZ LAB (une tâche planifiée ne peut pas en créer
   d'autres seule).
 
+[V faite le 03/12 en 0.1.10 : role Batterie (NOTES.md, "Etape V") ; la suite est dans `CHAINE-5.md`.]
+
 Tâches planifiées créées le 03/12 depuis la conversation : Q (cette révision), R trig_01R9FnLP5wUPqz4drBo1NVv6, S
 trig_01MTVXrQNboyWn1YkVces1ai, T trig_01YU4ZjqkBNmvNDjVyfCprbr, U trig_01Y5pPrE343G4Bi7j1vJNZeg, V
 trig_01Xpq2EgPWKgh7dori25KCzk. Heures de secours (Paris) : R 03/12 21:13, S 04/12 02:13, T 07:13, U 12:13, V 17:13.

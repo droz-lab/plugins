@@ -429,6 +429,10 @@ quatre voix" -> "par role" avec la meme table). Etape S (moteur) puis V.
   pas de parametre `forme` ni d'emplacements renommes dans le plugin (etape V) ; la boucle ne change rien au son.]
 - V (fx/compost-interface-1) : si Fx a annote la maquette, premiere tranche de la refonte (portees par role, + / x,
   panneau lateral, role Batterie) ; sinon role Batterie dans l'interface actuelle. Puis CHAINE-5.md.
+  [Fait le 03/12 en 0.1.10 (PR de fx/compost-interface-1) : Fx a valide la direction de la maquette sans annotation
+  detaillee (DECISIONS.md, "Maquette du palier 4") ; la premiere tranche retenue est le role Batterie avec sa portee de
+  percussion (le premier element de la maquette qui n'existait pas), dans la mise en page actuelle. Portees empilees, + /
+  x et panneau lateral : chaine 5, premiere etape (CHAINE-5.md). Detail dans NOTES.md, "Etape V".]
 
 ## 10. Hors perimetre de cette chaine
 
@@ -470,6 +474,12 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 10. (etape T) Charley ouvert et ferme au meme pas : a) l'ouvert seul (recommande, fait) ; b) les deux.
 11. (etape T) Basse et kick quand le jeu de basse est choisi a la main : a) le jeu garde la main, Libre (recommande,
    fait) ; b) le style decide toujours.
+
+12. (etape V) Device Max et Batterie : le menu Role du device ne regle que `partie` ; une piste mise en Batterie dans
+   la fenetre de Compost n'en sort par le device qu'en choisissant un autre role que celui d'avant (meme valeur = rien
+   n'est envoye). a) refaire le device avec un choix Batterie relie au reglage `batterie` (recommande, avec la refonte
+   de la chaine 5) ; b) un reglage "piste" a 16 valeurs qui remplace `partie` et `batterie`, et un nouveau device ;
+   c) laisser ainsi (le role se choisit dans la fenetre de Compost).
 
 ## 13. Suppositions (SUPPOSE)
 

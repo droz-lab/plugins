@@ -1038,3 +1038,52 @@ Ordre d'ecoute (recap du matin) : rien de neuf a ecouter, le son ne change pas. 
 (ou l'outil MCP `formes_du_morceau`) et `compost navigateur` sur une recette, pour juger l'ordre des formes et les
 etiquettes de style. Set de test dans Live : rien a changer.
 - Prochaine etape : V (premiere tranche de la refonte si la maquette est annotee, sinon role Batterie), puis CHAINE-5.md.
+
+## Etape V : role Batterie dans le plugin (2026-12-03), version 0.1.10
+
+`paliers/PALIER-4.md` 7.2 et 9. Fx a valide la direction de la maquette ("on peut partir la dessus", DECISIONS.md) sans
+annotation detaillee ; boucle lue le 03/12 vers 23 h : rien de nouveau ; aucun commentaire sur l'artefact de la
+maquette. Premiere tranche retenue : le role Batterie, finie, plutot que la refonte de la mise en page a moitie (elle
+touche les 2 200 lignes de l'editeur) ; la refonte devient la premiere etape de la chaine 5.
+- Moteur inchange (0.18.0). Le chef calcule la batterie a chaque composition (`composerBatterie` dans `src/Chef.cpp` :
+  composition en 4/4, cases doublees a deux mesures par accord comme pour la melodie) et la range dans la table
+  (`Table::batterie`, 1 024 frappes au plus, dates en cases ; `alerteBatterie` hors 4/4). Basse et kick : Suit ou Evite
+  recalent la basse posee avant la melodie (la melodie est jugee contre la basse jouee). Libre par defaut : la table
+  d'un Set 0.1.x est la meme a l'octet (test).
+- Reglages (declares apres tous les autres, `partie` reste le 33e) : `batterie_patron` (20 patrons, ordre fige
+  `patronsDuPlugin`, menu par style `ordreDesPatrons`), `batterie_basse_kick` (Libre, Suit, Evite),
+  `batterie_remplissage` (Aucun, 4, 8, Fin du cycle), `batterie` (la piste joue la batterie). Les trois premiers suivent
+  la synchro des roles (pupitre <-> chef, `idsRoles` passe a 16). Pas dans les emplacements (SUPPOSE).
+- Pourquoi `batterie` et pas une cinquieme valeur de `partie` : le device Max regle `partie` en k / 3 ; passer a 5
+  valeurs aurait fait d'un pupitre Arpege (2/3) un pupitre Melodie dans le Set de test. Un geste sur `partie` ou `role`
+  eteint `batterie` (dernier geste gagnant). La chaine 5 pourra remplacer les deux par un reglage "piste" a 16 valeurs
+  (place pour Nappe, Contrechant) avec un nouveau device.
+- Lecture : canal 10, force du patron telle quelle ; la piste Batterie joue seule meme en "Les quatre voix" ; le petit
+  son interne ne la joue pas (accorde, il jouerait des hauteurs). Clip "Glisser la batterie" (canal 10).
+- Interface : curseur Role a 5 crans (non attache, `PluginProcessor::choisirRole`), portee de percussion du pupitre
+  Batterie (`Cycle::dessinerBatterie`), rangee Batterie du chef, cinq boutons de clip. Capture a 100 % et 200 % comparee
+  a `docs/habillage.png` : couleurs, polices et controles de droz::ui, rien en dur.
+- Verifie : routage (nouvelle `etapeV` : patrons, table, Libre a l'octet, Suit sur les kicks, 3/4, deux mesures par
+  accord, reglage batterie et partie, pupitre Batterie a l'echantillon en blocs de 32 et 512, aucune allocation,
+  changement de patron en lecture puis arret, clip, interface), ctest, pluginval niveau 5.
+- Relecture par un second agent, corrections faites : "batterie" s'eteignait seulement par la minuterie quand
+  `partie` bouge (l'export hors temps reel pouvait differer de l'ecoute) : suivi sur le fil audio, comme "role" (etat
+  relu : "batterie" fait foi) ; glisser le curseur Role faisait passer `partie` par les roles intermediaires (applique au
+  relache) ; info-bulles (Basse et kick sans effet avec "Suivre le motif" ou hors 4/4, defaut Rock simple) ; tests
+  ajoutes (bascule sur le fil audio, etat d'avant 0.1.10). Laisse : le device Max ne sort pas de la Batterie en
+  rechoisissant le role d'avant (question 12 de PALIER-4.md) ; remplissages sur un cycle qui n'est pas multiple de 4 ou
+  8 (FICHE.md) ; reglages de la batterie hors des emplacements (SUPPOSE).
+- Pas fait : portees empilees, + / x, panneau lateral (chaine 5) ; les accords ne lisent pas les accents (question 9) ;
+  le device Max n'a pas de choix Batterie (ouvrir la fenetre de Compost) ; la batterie hors 4/4.
+- Refus de la session : la tache planifiee V (trig_01Xpq2EgPWKgh7dori25KCzk) n'a pas pu etre desactivee au debut (le
+  verrou a ete pose par la branche) ; a desactiver a la main si elle reste active.
+
+Ordre d'ecoute (recap du matin), `recettes/ecoute/mp3/v-plugin-batterie.mp3` (sortie reelle du plugin : un chef aux
+accords, un pupitre Basse pulsee, un pupitre Batterie, 8 mesures a 140 BPM chacun, synthese simple) :
+1. Rock simple, Basse et kick Libre (la basse a chaque temps).
+2. Rock simple, Suit, remplissage toutes les 4 mesures (la basse sur les kicks 1 et 3).
+3. House, Evite, remplissage toutes les 4 mesures (la basse sur les contretemps entre les kicks).
+Set de test dans Live : ajouter une piste MIDI avec Compost (Pupitre, Role Batterie dans la fenetre de Compost, le device
+Max n'a pas ce choix) suivie d'un Drum Rack ; sur le chef, choisir un patron.
+- Prochaine etape : chaine 5 (`paliers/CHAINE-5.md`), a lancer depuis la conversation DROZ LAB.
+

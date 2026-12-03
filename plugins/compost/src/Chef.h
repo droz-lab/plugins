@@ -118,6 +118,23 @@ struct Choix
 // automations). Les noms sont ceux de la recette (moteur, lignes.h) ; le premier jeu de basse, "Suivre le motif", est
 // la basse du 0.1 (la voix grave realisee, jouee avec le motif d'accords) : pas de section "roles.basse".
 constexpr int partieBasse = 0, partieAccords = 1, partieArpege = 2, partieMelodie = 3, nbParties = 4;
+// Batterie (etape V, PALIER-4.md 7.2) : un cinquieme role, hors du reglage "partie" (quatre valeurs, que le device Max
+// regle en k / 3 : lui en ajouter une deplacerait Arpege et Melodie dans les Sets existants). Un pupitre joue la batterie
+// quand son reglage "batterie" est allume ; il sort sur le canal 10 (General MIDI, regle batterie-gm).
+constexpr int partieBatterie = 4, nbRoles = 5;
+constexpr int canalBatterie = 10;
+// Les patrons proposes (savoir/batterie/patrons.json, sans les remplissages), dans un ordre fige : le rang est la valeur
+// du reglage "batterie_patron". Un patron ajoute a la base s'ajoute en fin de liste.
+extern const char* const patronsDuPlugin[];
+extern const int nbPatrons;
+constexpr int patronDefaut = 4; // batterie-rock-simple : kick 1 et 3, caisse claire 2 et 4, charley en croches
+// "Basse et kick" (regles batterie-basse-*) : Libre d'abord, pour qu'un Set d'avant la batterie sonne pareil (un jeu de
+// basse choisi garde la main, regle batterie-basse-defaut, question 11 de PALIER-4.md).
+constexpr int basseKickLibre = 0, basseKickSuit = 1, basseKickEvite = 2, nbBasseKick = 3;
+constexpr int nbRemplissages = 4; // compost::Remplissage : aucun, toutes les 4 mesures, toutes les 8, fin du cycle
+// Ordre d'affichage du menu des patrons : par style (intitule), du plus simple au plus dense (compost::patronsDuStyle).
+// Affichage seulement : la valeur du reglage reste le rang dans patronsDuPlugin.
+std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base&);
 constexpr int nbJeuxBasse = 6;       // suivre le motif (0.1), puis compost::JeuBasse tenue a marchante
 constexpr int nbApproches = 6;       // selon le jeu, puis compost::Approche aucune a corpus
 constexpr int nbOrdresArpege = 10;   // compost::OrdreArpege, dans son ordre
@@ -164,6 +181,10 @@ struct Reglages
     int melodieAmbitus = ambitusMelodieDefaut;     // demi-tons
     int melodiePhrase = phraseMelodieDefaut;       // mesures
     int melodieOrnements = ornementsMelodieDefaut; // centiemes : chance d'une appoggiature ou d'un retard
+    // Batterie (etape V) : toujours calculee (un pupitre Batterie peut la jouer), elle ne change la basse qu'en Suit ou Evite.
+    int batteriePatron = patronDefaut;          // rang dans patronsDuPlugin
+    int batterieBasseKick = basseKickLibre;     // basseKick...
+    int batterieRemplissage = 0;                // compost::Remplissage
     double mesureNoires = 4.0; // mesure de l'hote en noires : les lignes se calculent sur sa grille
     bool operator== (const Reglages&) const = default;
 
@@ -242,16 +263,26 @@ struct Table
     // Melodie (etape P) : compost::composerMelodie, memes dates en cases, notes orthographiees (lettre, alteration).
     int nbMelodie = 0;
     NoteLigne melodie[notesLigneMax] {};
+    // Batterie (etape V) : compost::jouerBatterie, hauteur = numero General MIDI de l'instrument, memes dates en cases.
+    int nbBatterie = 0;
+    NoteLigne batterie[notesLigneMax] {};
+    char alerteBatterie[128] {}; // batterie refusee (mesure qui n'est pas en 4/4...) : vide sinon
     double mesureLignes = 4.0;
     char alerte[128] {}; // une ligne refusee (vide sinon) : elle se tait, les accords jouent, l'interface le dit
 };
 static_assert (std::is_trivially_copyable_v<Table>);
-// La ligne d'une partie (partieBasse, partieArpege, partieMelodie) et son nombre de notes (borne a notesLigneMax) ;
+// La ligne d'une partie (partieBasse, partieArpege, partieMelodie, partieBatterie) et son nombre de notes (borne a notesLigneMax) ;
 // nullptr et 0 pour les accords.
 inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
 {
-    const NoteLigne* l = partie == partieBasse ? t.basse : (partie == partieArpege ? t.arpege : (partie == partieMelodie ? t.melodie : nullptr));
-    const int nb = partie == partieBasse ? t.nbBasse : (partie == partieArpege ? t.nbArpege : (partie == partieMelodie ? t.nbMelodie : 0));
+    const NoteLigne* l = partie == partieBasse ? t.basse
+                         : partie == partieArpege ? t.arpege
+                         : partie == partieMelodie ? t.melodie
+                         : partie == partieBatterie ? t.batterie : nullptr;
+    const int nb = partie == partieBasse ? t.nbBasse
+                   : partie == partieArpege ? t.nbArpege
+                   : partie == partieMelodie ? t.nbMelodie
+                   : partie == partieBatterie ? t.nbBatterie : 0;
     n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > notesLigneMax ? notesLigneMax : nb));
     return l;
 }
