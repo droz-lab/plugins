@@ -288,7 +288,7 @@ def _etiquettes(etiquettes) -> list[str]:
         return []
     if isinstance(etiquettes, str) or not all(isinstance(e, str) for e in etiquettes):
         raise ErreurCompost("etiquettes : une liste de profils de style (style-jazz, rock-pop-folk...)")
-    propres = [e.strip() for e in etiquettes if e.strip()]
+    propres = list(dict.fromkeys(e.strip() for e in etiquettes if e.strip()))  # sans doublon : parts egales
     for e in propres:
         if not _STYLE.match(e) or len(e) > 60:
             raise ErreurCompost(f"etiquette \"{e}\" : minuscules, chiffres et tirets seulement")
@@ -329,7 +329,11 @@ def navigateur_progressions(mode: str, etiquettes: list[str] | None = None, acco
     if rang is not None:
         arguments += ["--rang", repr(float(rang))]
     if identifiant.strip():
-        arguments += ["--id", identifiant.strip()]
+        # ASCII seulement sur la ligne de commande (Windows ne la passe pas en UTF-8) : les alias du systeme.
+        ident = identifiant.strip().replace("ø", "/o").replace("°", "o")
+        if not ident.isascii() or ident.startswith("-"):
+            raise ErreurCompost(f"identifiant \"{identifiant}\" : attendu \"p1:\" puis des chiffrages (\"p1:I V vi IV\")")
+        arguments += ["--id", ident]
     with tempfile.TemporaryDirectory(prefix="compost-") as provisoire:
         ici = Path(provisoire)
         (ici / "navigateur.json").write_text(json.dumps(recette, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

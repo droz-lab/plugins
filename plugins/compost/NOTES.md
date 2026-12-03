@@ -993,3 +993,48 @@ Ordre d'ecoute (recap du matin), rendus secs `recettes/ecoute/mp3/` (synthese si
 3. Les `.mid` de `recettes/ecoute/reference/t-*.mid` dans Live : piste Batterie au canal 10, un kit GM (Drum Rack).
 Set de test dans Live : rien a changer (le plugin ne change pas de son).
 - Prochaine etape : U (navigateur unifie et formes dans le moteur).
+
+## Etape U : navigateur de progressions unifie et formes du morceau dans le moteur (2026-12-03), version 0.1.9, moteur 0.18.0
+
+`paliers/PALIER-4.md` 4.4 et 6, moteur seul : le plugin compose comme en 0.1.8 (il embarque seulement les nouveaux
+fichiers de `savoir/`). Aucune reponse nouvelle de Fx dans la boucle (lue le 03/12 vers 22 h 30).
+- Navigateur (`compost/navigateur.h`, regles `navigateur-*` dans `savoir/regles/navigateur-formes.json`) : rien de
+  neuf dans le calcul, le catalogue (catalogue-k-meilleures), le rang (catalogue-rang), les scores (style-score) et les
+  familles reunis par ligne. Identifiant stable `p1:` + accords en ecriture de reference separes par un espace
+  (`p1:I V vi IV`, `p1:i bVI bIII bVII` en eolien) : relu en accords, independant du rang, des poids, de la tonique ;
+  les alias du systeme (`viio`) sont reecrits (`vii°`) avant la recherche. Segment de chaque ligne (debut, fin) avec la
+  meme somme que `choisirAuRang` ; `retrouver` rend le rang et le milieu du segment (le rang sans tirage y rend la meme
+  progression) ; `tirerPres` = 🎲 (rang avec tirage). Etiquettes : styles de score >= 1, trois au plus. Etiquettes de
+  filtre : 100 % chacune, aucune = les 12 styles a parts egales (`stylesDesEtiquettes`). Un etat 0.1.5 garde ses cases
+  x0 a x7 en chiffrage du mode : `identifiantDesCases` les convertit, la progression se retrouve sous d'autres poids.
+- Verifie : la liste de la 0.1.5 (moteur 0.15.0, commit 2325a9f, compile a part) et celle du navigateur 0.18.0 sont
+  identiques (rang et part, 500 lignes) sur cinq reglages : ionien pop rock, jazz + un peu de latin en quatre sons,
+  eolien 8 cases quatre sons, fx-mineur-plus electro + metal avec emprunts, dorien reggae + punk ; les quatre premieres
+  lignes de pop rock sont figees dans le test `navigateur`.
+- Formes (`savoir/formes/formes.json`, section `formes` du manifeste, `compost/formes.h`, regles `forme-*`) : 11
+  formes, numero stable (0 = boucle, defaut) distinct du rang. Ordre : boucle, couplet-refrain, couplet-refrain avec
+  pont, pre-refrain, AABA, strophique, blues, AABA composee, electro, theme-solos, rondo. Sources relues le 03/12 par un
+  agent (Summach MTO 17.3 : 202 AABA et 93 strophiques sur 700 ; HNN/NYT 42 puis 84 % ; de Clercq 2017 tableau 2 ;
+  HSD 2024 pont 44 %, HSD 2025 post-refrain lieu du crochet 63 % ; Covach ; EDM-98 ; OpenLearn) et Open Music Theory
+  "Rondo" (ABACA). Corrections de PALIER-4.md 6 : adresse OpenLearn, [F5] (crochet, pas presence), [F9] ne nomme pas le
+  rondo, [F15] ajoutee. Emplacements : une partie distincte = un emplacement (8 au plus), la boucle garde Partie 1 a 8.
+  Filtre : formes des etiquettes allumees en tete, boucle premiere.
+- Ligne de commande : `compost navigateur <recette> [--k] [--section] [--rang x] [--id "..."] [--etiquettes a,b|tous]`
+  et `compost formes [<profil>...]`. Un argument inconnu rend maintenant le code 2 tout de suite. MCP :
+  `navigateur_progressions` et `formes_du_morceau` (regles `mcp-navigateur`, `mcp-formes`), identifiant passe en ASCII
+  (alias) pour Windows.
+- Relecture par un second agent, corrections faites : alias non retrouves (`viio`), formes 1 et 2 dans un ordre
+  contraire a leurs chiffres (le pont manque plus souvent qu'il n'est la : sans pont d'abord), notice du pre-refrain
+  sans le 6 % de de Clercq, styles electro (pre-refrain) et metal (AABA composee) sans source retires, forme sans
+  styles releguee par un filtre, `--id` qui avalait l'option suivante, etiquettes en double qui pesaient double,
+  numero de forme invalide qui ajoutait des erreurs parasites et boucle possible hors du numero 0 ; tests figes sur la
+  0.1.5, alias, emprunts appliques, un seul accord.
+- Pas fait : parametre `forme` et emplacements renommes dans le plugin (etape V puis chaine 5) ; lecture enchainee de
+  la forme (question 5) ; style rattache a chaque forme sans chiffre par style (SUPPOSE).
+- Refus de la session : la tache planifiee U (trig_01Y5pPrE343G4Bi7j1vJNZeg) n'a pas pu etre desactivee au debut (le
+  verrou a ete pose par la branche) ; a desactiver a la main si elle reste active.
+
+Ordre d'ecoute (recap du matin) : rien de neuf a ecouter, le son ne change pas. A lire si Fx veut : `compost formes`
+(ou l'outil MCP `formes_du_morceau`) et `compost navigateur` sur une recette, pour juger l'ordre des formes et les
+etiquettes de style. Set de test dans Live : rien a changer.
+- Prochaine etape : V (premiere tranche de la refonte si la maquette est annotee, sinon role Batterie), puis CHAINE-5.md.

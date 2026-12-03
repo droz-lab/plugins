@@ -3,7 +3,7 @@
   "regles": [
     {
       "id": "forme-classement",
-      "titre": "Formes rangees de la plus courante a la plus rare : les cinq premieres d'apres les chiffres lus (pop et rock anglophones, hits Billboard, epoques melangees : 1955-1989 pour AABA et strophique, 2024-2025 pour pont et post-refrain) ; les formes propres a un style ensuite, dans un ordre deduit faute de donnees comparables. La boucle reste en tete (comportement d'avant)",
+      "titre": "Formes rangees de la plus courante a la plus rare : les cinq premieres d'apres les chiffres lus (pop et rock anglophones, hits Billboard, epoques melangees : 1955-1989 pour AABA et strophique, 2024-2025 pour pont et post-refrain, corpus Rolling Stone pour le pont), le couplet-refrain sans pont avant la forme avec pont (pont absent dans 56 a 69 %) ; le pre-refrain avant l'AABA pour les tubes depuis les annees 1980 (deduit) ; les formes propres a un style ensuite, dans un ordre deduit faute de donnees comparables. La boucle reste en tete (comportement d'avant). Le numero d'une forme ne suit pas ce rang",
       "niveau": "I",
       "signe": "claude",
       "source": {

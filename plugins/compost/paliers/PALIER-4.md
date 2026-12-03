@@ -288,13 +288,16 @@ Question 3 : garder les familles, ou une seule liste de 25 triee par ecart.
 
 Classement : chiffres ci-dessus pour les 5 premieres (pop et rock anglophones, hits Billboard, epoques melangees : 1955-1989 pour AABA et strophique, 2024-2025 pour pont et post-refrain), puis ordre de Claude
 pour les formes propres a un style (SUPPOSE, faute de donnees comparables). Le filtre de style du navigateur met en
-tete les formes de ses styles.
+tete les formes de ses styles. [Etape U : la colonne # est le numero stable de la forme (reglage `forme`), pas son
+rang ; le couplet-refrain sans pont passe avant la forme avec pont, le pont manquant dans 56 a 69 % des morceaux ; le
+pre-refrain reste devant l'AABA pour les tubes depuis les annees 1980 (de Clercq 2017 n'en voit qu'environ 6 % dans le
+corpus Rolling Stone, toutes epoques).]
 
 | # | Forme | Parties | Styles | Donnee |
 |---|---|---|---|---|
 | 0 | Boucle (une seule partie) | Boucle | tous (comportement actuel) | defaut, un Set 0.1.x s'ouvre ainsi |
-| 1 | Couplet-refrain avec pont | Intro, Couplet, Refrain, Couplet, Refrain, Pont, Refrain, Outro | pop, rock, R&B, country | 84 % couplet-refrain fin 1980 ; pont 31 a 44 % |
 | 2 | Couplet-refrain | Intro, Couplet, Refrain, Couplet, Refrain, Refrain, Outro | pop, rock, hip-hop chante | deduit (pont absent dans 56 a 69 %) |
+| 1 | Couplet-refrain avec pont | Intro, Couplet, Refrain, Couplet, Refrain, Pont, Refrain, Outro | pop, rock, R&B, country | 84 % couplet-refrain fin 1980 ; pont 31 a 44 % |
 | 3 | Couplet, pre-refrain, refrain | Intro, Couplet, Pre-refrain, Refrain, Post-refrain, Couplet, Pre-refrain, Refrain, Post-refrain, Pont, Refrain, Outro | pop actuelle | pre-refrain dans 60 % des couplets-refrains fin 1980 ; le post-refrain porte le crochet dans 63 % du Top 10 2025 |
 | 4 | AABA (32 mesures) | Intro, A, A, B, A, Outro | standards, jazz, pop 1950-1960 | 29 % (1955-1989) |
 | 5 | Strophique (AAA) | Intro, Couplet, Couplet, Couplet, Couplet, Outro | folk, blues, chanson | 13 % (1955-1989) |

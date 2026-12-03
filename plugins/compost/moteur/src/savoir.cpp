@@ -1558,9 +1558,9 @@ void lireForme (const Vue& o, const std::string& ou, const Lecteur& l, Base& bas
     const std::string p = ou + ".";
     Forme f;
     f.id = base.regles.back().id;
-    l.entier (o, p, "numero", 0, 999, f.numero);
+    const bool numeroLu = l.entier (o, p, "numero", 0, 999, f.numero);
     for (const auto& autre : base.formes)
-        if (autre.numero == f.numero)
+        if (numeroLu && autre.numero == f.numero)
             l.erreur (p + "numero", std::to_string (f.numero) + " : deja pris par \"" + autre.id + "\" (un numero ne sert qu'une fois)");
     f.nom = l.texte (o, p, "nom", true);
     l.textes (o, p, "parties", true, f.parties);
@@ -1587,8 +1587,8 @@ void lireForme (const Vue& o, const std::string& ou, const Lecteur& l, Base& bas
         l.erreur (p + "parties", std::to_string (distinctes.size()) + " parties distinctes, 8 au plus (une par emplacement)");
     if (std::find (f.parties.begin(), f.parties.end(), "boucle") != f.parties.end() && f.parties.size() != 1)
         l.erreur (p + "parties", "\"boucle\" est une forme a elle seule : rien d'autre avec elle");
-    if (f.numero == 0 && f.parties != std::vector<std::string> { "boucle" })
-        l.erreur (p + "numero", "0 est la forme \"boucle\" (un Set 0.1.x s'ouvre ainsi)");
+    if (numeroLu && (f.numero == 0) != (f.parties == std::vector<std::string> { "boucle" }))
+        l.erreur (p + "numero", "0 est la forme \"boucle\", et elle seule (un Set 0.1.x s'ouvre ainsi)");
     for (const auto& st : f.styles)
     {
         const auto* pr = base.profil (st);
@@ -1820,6 +1820,8 @@ void charger (const LireFichier& lire, Base& base)
     lireSection (lire, racine, manifeste, base, "motifs", "motifs", false, lireMotif);
     lireSection (lire, racine, manifeste, base, "batterie", "patrons", false, lirePatron);
     lireSection (lire, racine, manifeste, base, "formes", "formes", false, lireForme); // nomme des profils
+    if (! base.formes.empty() && std::none_of (base.formes.begin(), base.formes.end(), [] (const Forme& f) { return f.numero == 0; }))
+        manifeste.erreur ("formes", "aucune forme de numero 0 (la boucle, forme par defaut)");
 
     // Une regle stylistique n'est active que dans ses profils d'ecriture : des que le manifeste en declare,
     // ceux qu'elle nomme doivent exister.

@@ -18,6 +18,32 @@
       ]
     },
     {
+      "id": "forme-couplet-refrain",
+      "titre": "Couplet-refrain sans pont : couplet dans 90 a 99 % et refrain dans 59 a 68 % des morceaux du corpus Rolling Stone, pont absent de 62 a 69 % (de Clercq 2017, selon l'analyste) et de 56 % du Top 10 du Hot 100 au 1er semestre 2024 (Hit Songs Deconstructed) ; part deduite, pas mesuree comme forme. Rangee avant la forme avec pont : le pont manque plus souvent qu'il n'est la",
+      "niveau": "C",
+      "source": {
+        "ref": "de Clercq, Interactions between Harmony and Form in a Corpus of Rock Music, JMT 61:2 (2017), tableau 2 (DT et TdC) ; lu le 2026-12-03",
+        "licence": "article publie, seuls des chiffres sont repris",
+        "url": "https://www.midside.com/publications/declercq_2017_jmt.pdf"
+      },
+      "test": "formes",
+      "numero": 2,
+      "nom": "Couplet-refrain",
+      "parties": [
+        "intro",
+        "couplet",
+        "refrain",
+        "couplet",
+        "refrain",
+        "refrain",
+        "outro"
+      ],
+      "styles": [
+        "rock-pop-folk",
+        "style-hip-hop"
+      ]
+    },
+    {
       "id": "forme-couplet-refrain-pont",
       "titre": "Couplet-refrain avec pont : 84 % des tubes en couplet-refrain a la fin des annees 1980 (Summach, cite par le NYT) ; un pont dans 31 a 38 % des 200 morceaux du corpus Rolling Stone (de Clercq 2017, selon l'analyste) et dans 44 % du Top 10 du Hot 100 au 1er semestre 2024. Suite des parties : convention, pas une mesure",
       "niveau": "C",
@@ -46,37 +72,11 @@
       ]
     },
     {
-      "id": "forme-couplet-refrain",
-      "titre": "Couplet-refrain sans pont : couplet dans 90 a 99 % et refrain dans 59 a 68 % des morceaux du corpus Rolling Stone, pont absent de 62 a 69 % (de Clercq 2017, selon l'analyste) ; part deduite, pas mesuree comme forme",
-      "niveau": "C",
-      "source": {
-        "ref": "de Clercq, Interactions between Harmony and Form in a Corpus of Rock Music, JMT 61:2 (2017), tableau 2 (DT et TdC) ; lu le 2026-12-03",
-        "licence": "article publie, seuls des chiffres sont repris",
-        "url": "https://www.midside.com/publications/declercq_2017_jmt.pdf"
-      },
-      "test": "formes",
-      "numero": 2,
-      "nom": "Couplet-refrain",
-      "parties": [
-        "intro",
-        "couplet",
-        "refrain",
-        "couplet",
-        "refrain",
-        "refrain",
-        "outro"
-      ],
-      "styles": [
-        "rock-pop-folk",
-        "style-hip-hop"
-      ]
-    },
-    {
       "id": "forme-pre-refrain",
-      "titre": "Couplet, pre-refrain, refrain, post-refrain : pre-refrain dans 60 % des couplets-refrains des Top 20 Billboard a la fin des annees 1980 (Summach 2011) ; le post-refrain porte le crochet dans 63 % du Top 10 du Hot 100 en 2025 (Hit Songs Deconstructed). Suite des parties : convention",
+      "titre": "Couplet, pre-refrain, refrain, post-refrain : pre-refrain dans 60 % des couplets-refrains des Top 20 Billboard a la fin des annees 1980 (Summach 2011), mais dans environ 6 % des 200 morceaux du corpus Rolling Stone, toutes epoques (de Clercq 2017) ; le post-refrain porte le crochet dans 63 % du Top 10 du Hot 100 en 2025 (Hit Songs Deconstructed). Son rang devant l'AABA (29 % sur 1955-1989) vaut pour les tubes depuis les annees 1980, pas pour tout le repertoire. Suite des parties : convention",
       "niveau": "C",
       "source": {
-        "ref": "Summach, The Structure, Function, and Genesis of the Prechorus, MTO 17.3 (2011) ; Hit Songs Deconstructed, State of the Hot 100 Top 10 2025 ; lu le 2026-12-03",
+        "ref": "Summach, The Structure, Function, and Genesis of the Prechorus, MTO 17.3 (2011) ; de Clercq, JMT 61:2 (2017) ; Hit Songs Deconstructed, State of the Hot 100 Top 10 2025 ; lu le 2026-12-03",
         "licence": "article publie, seuls des chiffres sont repris",
         "url": "https://www.mtosmt.org/issues/mto.11.17.3/mto.11.17.3.summach.php"
       },
@@ -98,8 +98,7 @@
         "outro"
       ],
       "styles": [
-        "rock-pop-folk",
-        "style-electro"
+        "rock-pop-folk"
       ]
     },
     {
@@ -203,8 +202,7 @@
         "outro"
       ],
       "styles": [
-        "rock-pop-folk",
-        "style-metal"
+        "rock-pop-folk"
       ]
     },
     {

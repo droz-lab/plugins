@@ -327,13 +327,22 @@ class Navigateur(unittest.TestCase):
             outils.navigateur_progressions("ionien", None, rang=1.5)
         with self.assertRaises(outils.ErreurCompost):
             outils.navigateur_progressions("ionien", None, k=501)
+        with self.assertRaises(outils.ErreurCompost):
+            outils.navigateur_progressions("ionien", None, identifiant="--rang")
+
+    def test_alias_et_doublons(self):
+        a = outils.navigateur_progressions("ionien", ["rock-pop-folk"], k=500, identifiant="p1:I V I vii°")
+        b = outils.navigateur_progressions("ionien", ["rock-pop-folk", "rock-pop-folk"], k=500, identifiant="p1:I V I viio")
+        self.assertRegex(a, r"identifiant p1:I V I vii° : rang \d+")
+        self.assertEqual(a, b)
 
 
 class Formes(unittest.TestCase):
     def test_liste(self):
         r = outils.formes_du_morceau()
         numeros = re.findall(r"^(\d+)\. ", r, re.M)
-        self.assertEqual(numeros, [str(i) for i in range(11)])
+        self.assertEqual(sorted(numeros, key=int), [str(i) for i in range(11)])
+        self.assertEqual(numeros[:3], ["0", "2", "1"])  # sans pont avant avec pont
         self.assertIn("emplacements : Intro, Couplet, Refrain, Pont, Outro", r)
         self.assertIn("202 des 700", r)
 

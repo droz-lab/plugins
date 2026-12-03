@@ -17,7 +17,7 @@ std::vector<const Forme*> formesClassees (const Base& base, const std::vector<st
     for (const auto& f : base.formes)
     {
         const bool boucle = f.parties.size() == 1 && f.parties[0] == "boucle";
-        const bool sienne = std::any_of (f.styles.begin(), f.styles.end(), allume);
+        const bool sienne = f.styles.empty() || std::any_of (f.styles.begin(), f.styles.end(), allume); // sans styles : tous
         (! filtre || boucle || sienne ? tete : reste).push_back (&f);
     }
     // La boucle reste premiere meme si le fichier la range plus loin.

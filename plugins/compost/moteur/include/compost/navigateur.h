@@ -68,7 +68,10 @@ struct Retrouvee
     double position = 0.0;    // milieu de son segment : choisirAuRang sans tirage y rend la meme progression
     bool atteignable = false; // faux si son segment est trop court pour etre vise (part sous la precision des doubles)
 };
+// Avec le systeme : l'identifiant est relu puis reecrit avant la comparaison, si bien qu'un alias ("viio" pour "vii°")
+// retrouve la meme progression.
 Retrouvee retrouver (const Navigateur&, const std::string& identifiant);
+Retrouvee retrouver (const Navigateur&, const Systeme&, const std::string& identifiant);
 
 // 🎲 : une progression tiree pres de la position (regle catalogue-rang, avec tirage ; graine et section de la demande).
 struct Tirage

@@ -239,7 +239,7 @@ int afficherCatalogue (const compost::Base& base, const compost::Recette& rec, s
 }
 
 int afficherNavigateur (const compost::Base& base, const compost::Recette& rec, size_t section, int k, double rang,
-                        const std::string& id, const std::string* etiquettes)
+                        const std::string& idDonne, const std::string* etiquettes)
 {
     auto d = compost::demandeDe (rec, section);
     if (etiquettes != nullptr)
@@ -260,7 +260,8 @@ int afficherNavigateur (const compost::Base& base, const compost::Recette& rec, 
                 std::cerr << "\n";
                 return 1;
             }
-            poids.emplace_back (p, 1.0);
+            if (std::none_of (poids.begin(), poids.end(), [&] (const auto& x) { return x.first == p; }))
+                poids.emplace_back (p, 1.0); // une etiquette allumee deux fois ne pese pas double
         }
         d.styles = compost::stylesDesEtiquettes (base, poids);
     }
@@ -293,9 +294,14 @@ int afficherNavigateur (const compost::Base& base, const compost::Recette& rec, 
                   << "  " << l.identifiant << "  (" << et << ")"
                   << (l.familles != 0 ? "  [" + compost::nomsFamilles (l.familles) + "]" : std::string()) << "\n";
     }
-    if (! id.empty())
+    if (! idDonne.empty())
     {
-        const auto r = compost::retrouver (n, id);
+        const auto* m = base.mode (d.mode);
+        const auto& sys = *base.systeme (m->systeme);
+        const auto r = compost::retrouver (n, sys, idDonne);
+        const auto lu = compost::lireIdentifiant (sys, idDonne);
+        const auto propre = lu ? compost::identifiantProgression (sys, *lu.valeur) : std::string(); // alias reecrits
+        const auto& id = propre.empty() ? idDonne : propre;
         if (r.indice < 0)
             std::cout << "identifiant " << id << " : pas dans la liste\n";
         else
@@ -428,7 +434,7 @@ int main (int argc, char** argv)
             etiquettesDonnees = true;
             optionsNavigateur = true;
         }
-        else if (a == "--id" && i + 1 < argc && argv[i + 1][0] != 0)
+        else if (a == "--id" && i + 1 < argc && argv[i + 1][0] != 0 && std::string (argv[i + 1]).rfind ("--", 0) != 0)
         {
             identifiant = argv[++i];
             optionsNavigateur = true;
@@ -457,10 +463,7 @@ int main (int argc, char** argv)
         else
         {
             std::cerr << "argument inconnu : " << a << "\n";
-            recette.clear();
-            commande.clear();
-            mots.clear();
-            break;
+            return 2;
         }
     }
     if (commande == "regle" && mots.empty())

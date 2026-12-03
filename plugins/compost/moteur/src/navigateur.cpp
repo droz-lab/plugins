@@ -169,6 +169,13 @@ Retrouvee retrouver (const Navigateur& n, const std::string& identifiant)
     return r;
 }
 
+Retrouvee retrouver (const Navigateur& n, const Systeme& s, const std::string& identifiant)
+{
+    const auto lu = lireIdentifiant (s, identifiant);
+    const auto propre = lu ? identifiantProgression (s, *lu.valeur) : std::string();
+    return retrouver (n, propre.empty() ? identifiant : propre);
+}
+
 Tirage tirerPres (const Base& base, const Demande& d, const Navigateur& n, double position)
 {
     Tirage t;
