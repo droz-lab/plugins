@@ -108,6 +108,23 @@ class Generer(unittest.TestCase):
         self.assertIn("roles.basse.jeu", str(e.exception))
         self.assertFalse((self.d / "non.mid").exists())
 
+    def test_role_melodie(self):
+        """Palier 3, etape O : melodie posee par l'outil, chaque note avec sa regle, memes fichiers que la recette."""
+        r = outils.generer_progression("sol", "ionien", "rock-pop-folk", graine=7, progression=["I", "V", "vi", "IV"],
+                                       basse="fondamentale-quinte", melodie="croches", dossier=str(self.d), nom="melodie")
+        self.assertIn("Melodie : densite croches", r)
+        self.assertIn("melodie-squelette", r)
+        self.assertIn("melodie-cadence", r)
+        recette = json.loads((self.d / "melodie.json").read_text(encoding="utf-8"))
+        self.assertEqual(recette["roles"]["melodie"], {"densite": "croches"})
+        midi = (self.d / "melodie.mid").read_bytes()
+        self.assertIn(b"Melodie", midi)
+        outils.generer_progression(recette=recette, dossier=str(self.d), nom="melodie2")
+        self.assertEqual(midi, (self.d / "melodie2.mid").read_bytes())
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.generer_progression("sol", "ionien", "rock-pop-folk", melodie="doubles", dossier=str(self.d), nom="non")
+        self.assertIn("roles.melodie.densite", str(e.exception))
+
     def test_nom_par_defaut(self):
         outils.generer_progression("fa#", "dorien", "rock-pop-folk", graine=3, dossier=str(self.d))
         outils.generer_progression("fa#", "dorien", "rock-pop-folk", graine=3, surprise=0.9, dossier=str(self.d))

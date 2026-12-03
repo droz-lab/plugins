@@ -21,7 +21,11 @@ enum class Usage : std::uint16_t
     catalogue = 2, // un tirage dans la queue du catalogue (regle catalogue-queue) ; pas = numero d'essai
     rang = 3,      // Nouvelle : une position tiree pres du rang (regle catalogue-rang)
     basseApproche = 4, // la note d'approche d'une ligne de basse (regles basse-approche, basse-approche-corpus) ; mesure = case
-    arpegeMelange = 5  // un echange du melange d'un arpege (regle arpege-ordre) ; mesure = case, pas = tour x 64 + rang
+    arpegeMelange = 5, // un echange du melange d'un arpege (regle arpege-ordre) ; mesure = case, pas = tour x 64 + rang
+    melodieSquelette = 6,   // une note du squelette de la melodie (regle melodie-recherche) ; mesure = case, pas = croche dans la case
+    melodieRythme = 7,      // la cellule rythmique d'une paire de phrases (regle melodie-rythme) ; mesure = rang de la paire
+    melodieRemplissage = 8, // les notes des temps faibles d'un intervalle du squelette (regle melodie-ornement) ; mesure = case, pas = croche
+    melodieOrnement = 9     // appoggiature ou retard sur un temps fort (regle melodie-ornement) ; mesure = case
 };
 
 // Qui tire. Memes regles que les usages. 0 : l'harmonie, commune a tous les roles.

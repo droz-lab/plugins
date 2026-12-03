@@ -145,7 +145,10 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
         refus (R"({ "arpege": { "vitesse": "1/12" } })", "roles.arpege.vitesse");
         refus (R"({ "arpege": { "gate": 3 } })", "roles.arpege.gate");
         refus (R"({ "arpege": { "octaves": 5 } })", "roles.arpege.octaves");
-        refus (R"({ "melodie": {} })", "roles.melodie");
+        refus (R"({ "melodie": { "densite": "doubles" } })", "roles.melodie.densite");
+        refus (R"({ "melodie": { "ambitus": 30 } })", "roles.melodie.ambitus");
+        refus (R"({ "melodie": { "ornements": 2 } })", "roles.melodie.ornements");
+        refus (R"({ "melodie": { "registre": ["do4", "fa4"] } })", "roles.melodie.registre");
         refus (R"({})", "roles");
         const auto ok = lireRecette (base, avecRoles (r0, R"({ "basse": { "jeu": "marchante", "approche": "corpus", "registre": ["mi1", "sol3"] },
                                                             "arpege": { "ordre": "alberti", "vitesse": "1/8t", "octaves": 2, "gate": 1.2, "redemarrage": "proche", "voix": "toutes" } })"));

@@ -1,0 +1,19 @@
+{
+  "recette": 1,
+  "titre": "Etape O : melodie jazz, ii V I vi en fa, basse marchante",
+  "tonique": "fa",
+  "mode": "ionien",
+  "style": "style-jazz",
+  "tempo": 132,
+  "graine": 20261203,
+  "harmonie": { "sons": 4, "motif": "motif-charleston" },
+  "sections": [
+    { "nom": "A", "mesures": 8, "progression": ["ii", "V", "I", "vi"] },
+    { "nom": "B", "mesures": 8, "progression": ["ii", "V", "iii", "vi", "ii", "V", "I", "I"] }
+  ],
+  "voix": { "nombre": "auto" },
+  "roles": {
+    "basse": { "jeu": "marchante", "approche": "corpus" },
+    "melodie": { "densite": "croches", "ornements": 0.3 }
+  }
+}

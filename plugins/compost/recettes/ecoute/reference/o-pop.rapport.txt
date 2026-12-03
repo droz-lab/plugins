@@ -1,0 +1,183 @@
+Compost, moteur 0.15.0, format de base 1
+Recette : Etape O : melodie pop, sol majeur, basse fondamentale-quinte ; sol ionien, style rock-pop-folk, tempo 100, mesure 4/4, graine 20261203
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            1.73 bits  entropie  1.72  candidats  6  contexte  2  impose
+  V            1.71 bits  entropie  1.65  candidats  6  contexte  2  impose
+  vi           3.16 bits  entropie  1.60  candidats  6  contexte  2  impose
+  IV           1.26 bits  entropie  2.08  candidats  6  contexte  2  impose
+  total 7.87 bits
+  styles : Pop rock 0.16 ; Jazz 0.18 ; Blues 0.42 ; Latin et bresil 0.07 ; Folk et country 0.08 ; Soul et funk 0.36 ; Classique 0.05 ; Electro 3.19 ; Hip-hop 3.01 ; Reggae 1.12 ; Metal 1.73 ; Punk 1.61
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  vi           3.16 bits  entropie  1.60  candidats  6  contexte  2  impose
+  IV           1.26 bits  entropie  2.08  candidats  6  contexte  2  impose
+  I            1.73 bits  entropie  1.72  candidats  6  contexte  2  impose
+  V            1.71 bits  entropie  1.65  candidats  6  contexte  2  impose
+  total 7.87 bits
+  styles : Pop rock 0.16 ; Jazz 0.18 ; Blues 0.42 ; Latin et bresil 0.07 ; Folk et country 0.08 ; Soul et funk 0.36 ; Classique 0.05 ; Electro 3.19 ; Hip-hop 3.01 ; Reggae 1.12 ; Metal 1.73 ; Punk 1.61
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 136 pas
+    1  I          sol3 si3 sol4 re5
+    2  V          re3 la3 fa#4 re5
+    3  vi         mi3 mi4 sol4 si4
+    4  IV         do3 mi4 sol4 do5
+    5  I          sol2 re4 sol4 si4
+    6  V          re3 re4 fa#4 la4
+    7  vi         mi3 si3 sol4 mi5
+    8  IV         do3 do4 sol4 mi5
+    9  vi         mi3 si3 sol4 mi5
+   10  IV         do3 do4 sol4 mi5
+   11  I          sol2 si3 sol4 re5
+   12  V          re3 la3 fa#4 re5
+   13  vi         mi3 sol3 sol4 si4
+   14  IV         do3 sol3 sol4 mi5
+   15  I          sol2 si3 sol4 re5
+   16  V          re3 la3 fa#4 re5
+
+Basse : jeu fondamentale-quinte, approche aucune, registre mi1 a sol3, 64 notes
+  mesure   1, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   1, temps 2     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure   1, temps 3     basse-jeu : fondamentale-quinte, sol2
+  mesure   1, temps 4     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure   2, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   2, temps 2     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+  mesure   2, temps 3     basse-jeu : fondamentale-quinte, re2
+  mesure   2, temps 4     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+  mesure   3, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   3, temps 2     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure   3, temps 3     basse-jeu : fondamentale-quinte, mi2
+  mesure   3, temps 4     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure   4, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   4, temps 2     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure   4, temps 3     basse-jeu : fondamentale-quinte, do2
+  mesure   4, temps 4     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure   5, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   5, temps 2     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure   5, temps 3     basse-jeu : fondamentale-quinte, sol2
+  mesure   5, temps 4     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure   6, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   6, temps 2     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+  mesure   6, temps 3     basse-jeu : fondamentale-quinte, re2
+  mesure   6, temps 4     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+  mesure   7, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   7, temps 2     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure   7, temps 3     basse-jeu : fondamentale-quinte, mi2
+  mesure   7, temps 4     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure   8, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   8, temps 2     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure   8, temps 3     basse-jeu : fondamentale-quinte, do2
+  mesure   8, temps 4     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure   9, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure   9, temps 2     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure   9, temps 3     basse-jeu : fondamentale-quinte, mi2
+  mesure   9, temps 4     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure  10, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure  10, temps 2     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure  10, temps 3     basse-jeu : fondamentale-quinte, do2
+  mesure  10, temps 4     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure  11, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure  11, temps 2     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure  11, temps 3     basse-jeu : fondamentale-quinte, sol2
+  mesure  11, temps 4     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure  12, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure  12, temps 2     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+  mesure  12, temps 3     basse-jeu : fondamentale-quinte, re2
+  mesure  12, temps 4     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+  mesure  13, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure  13, temps 2     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure  13, temps 3     basse-jeu : fondamentale-quinte, mi2
+  mesure  13, temps 4     basse-jeu : fondamentale-quinte, si1, quinte de l'accord
+  mesure  14, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure  14, temps 2     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure  14, temps 3     basse-jeu : fondamentale-quinte, do2
+  mesure  14, temps 4     basse-jeu : fondamentale-quinte, sol1, quinte de l'accord
+  mesure  15, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure  15, temps 2     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure  15, temps 3     basse-jeu : fondamentale-quinte, sol2
+  mesure  15, temps 4     basse-jeu : fondamentale-quinte, re2, quinte de l'accord
+  mesure  16, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure  16, temps 2     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+  mesure  16, temps 3     basse-jeu : fondamentale-quinte, re2
+  mesure  16, temps 4     basse-jeu : fondamentale-quinte, la1, quinte de l'accord
+
+Melodie : densite croches, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornements 0.20, 78 notes, sons de l'accord 73 % de la duree
+  mesure   1, temps 1     melodie-squelette : si4, tierce de l'accord
+  mesure   1, temps 1.5   melodie-ornement : do5, note de passage de si4 a re5 (temps faible)
+  mesure   1, temps 2     melodie-ornement : re5, son de l'accord (temps faible)
+  mesure   1, temps 3     melodie-squelette : si4, tierce de l'accord
+  mesure   1, temps 3.5   melodie-ornement : do5, broderie superieure de si4 (temps faible)
+  mesure   1, temps 4     melodie-ornement : si4, son de l'accord (temps faible)
+  mesure   2, temps 1     melodie-squelette : la4, quinte de l'accord
+  mesure   2, temps 1.5   melodie-ornement : la4, son de l'accord (temps faible)
+  mesure   2, temps 2     melodie-ornement : sol4, note de passage de la4 a fa#4 (temps faible)
+  mesure   2, temps 3     melodie-squelette : fa#4, tierce de l'accord
+  mesure   2, temps 3.5   melodie-ornement : sol4, broderie superieure de fa#4 (temps faible)
+  mesure   2, temps 4     melodie-ornement : fa#4, son de l'accord (temps faible)
+  mesure   3, temps 1     melodie-squelette : sol4, tierce de l'accord
+  mesure   3, temps 1.5   melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure   3, temps 2     melodie-ornement : fa#4, broderie inferieure de sol4 (temps faible)
+  mesure   3, temps 3     melodie-squelette : sol4, tierce de l'accord
+  mesure   3, temps 3.5   melodie-ornement : fa#4, broderie inferieure de sol4 (temps faible)
+  mesure   3, temps 4     melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure   4, temps 1     melodie-squelette : sol4, quinte de l'accord
+  mesure   4, temps 3     melodie-squelette : mi4, tierce de l'accord
+  mesure   5, temps 1     melodie-repetition : si4, tierce de l'accord, reprise de la phrase precedente
+  mesure   5, temps 1.5   melodie-ornement : si4, son de l'accord (temps faible)
+  mesure   5, temps 2     melodie-ornement : do5, broderie superieure de si4 (temps faible)
+  mesure   5, temps 3     melodie-repetition : si4, tierce de l'accord, reprise de la phrase precedente
+  mesure   5, temps 3.5   melodie-ornement : do5, broderie superieure de si4 (temps faible)
+  mesure   5, temps 4     melodie-ornement : si4, son de l'accord (temps faible)
+  mesure   6, temps 1     melodie-repetition : la4, quinte de l'accord, reprise de la phrase precedente
+  mesure   6, temps 1.5   melodie-ornement : la4, son de l'accord (temps faible)
+  mesure   6, temps 2     melodie-ornement : sol4, note de passage de la4 a fa#4 (temps faible)
+  mesure   6, temps 3     melodie-repetition : fa#4, tierce de l'accord, reprise de la phrase precedente
+  mesure   6, temps 3.5   melodie-ornement : sol4, broderie superieure de fa#4 (temps faible)
+  mesure   6, temps 4     melodie-ornement : fa#4, son de l'accord (temps faible)
+  mesure   7, temps 1     melodie-squelette : sol4, tierce de l'accord
+  mesure   7, temps 1.5   melodie-ornement : fa#4, broderie inferieure de sol4 (temps faible)
+  mesure   7, temps 2     melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure   7, temps 3     melodie-squelette : mi4, fondamentale de l'accord
+  mesure   7, temps 3.5   melodie-ornement : fa#4, note de passage de mi4 a sol4 (temps faible)
+  mesure   7, temps 4     melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure   8, temps 1     melodie-cadence : sol4, quinte de l'accord, tonique, fin de section
+  mesure   9, temps 1     melodie-squelette : sol4, tierce de l'accord
+  mesure   9, temps 1.5   melodie-ornement : si4, son de l'accord (temps faible)
+  mesure   9, temps 2     melodie-ornement : la4, broderie inferieure de si4 (temps faible)
+  mesure   9, temps 3     melodie-squelette : si4, quinte de l'accord
+  mesure   9, temps 3.5   melodie-ornement : do5, note de passage de si4 a re5 (temps faible)
+  mesure   9, temps 4     melodie-ornement : re5, broderie superieure de do5 (temps faible)
+  mesure  10, temps 1     melodie-squelette : do5, fondamentale de l'accord
+  mesure  10, temps 1.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure  10, temps 2     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure  10, temps 3     melodie-squelette : do5, fondamentale de l'accord
+  mesure  10, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure  10, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure  11, temps 1     melodie-squelette : re5, quinte de l'accord
+  mesure  11, temps 1.5   melodie-ornement : do5, broderie inferieure de re5 (temps faible)
+  mesure  11, temps 2     melodie-ornement : re5, son de l'accord (temps faible)
+  mesure  11, temps 3     melodie-squelette : si4, tierce de l'accord
+  mesure  11, temps 3.5   melodie-ornement : do5, broderie superieure de si4 (temps faible)
+  mesure  11, temps 4     melodie-ornement : si4, son de l'accord (temps faible)
+  mesure  12, temps 1     melodie-squelette : la4, quinte de l'accord
+  mesure  12, temps 3     melodie-cadence : fa#4, tierce de l'accord, demi-cadence sur V, fin de phrase
+  mesure  13, temps 1     melodie-repetition : sol4, tierce de l'accord, reprise de la phrase precedente
+  mesure  13, temps 1.5   melodie-ornement : si4, son de l'accord (temps faible)
+  mesure  13, temps 2     melodie-ornement : la4, broderie inferieure de si4 (temps faible)
+  mesure  13, temps 3     melodie-repetition : si4, quinte de l'accord, reprise de la phrase precedente
+  mesure  13, temps 3.5   melodie-ornement : do5, note de passage de si4 a re5 (temps faible)
+  mesure  13, temps 4     melodie-ornement : re5, broderie superieure de do5 (temps faible)
+  mesure  14, temps 1     melodie-repetition : do5, fondamentale de l'accord, reprise de la phrase precedente
+  mesure  14, temps 1.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure  14, temps 2     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure  14, temps 3     melodie-repetition : do5, fondamentale de l'accord, reprise de la phrase precedente
+  mesure  14, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure  14, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure  15, temps 1     melodie-squelette : si4, tierce de l'accord
+  mesure  15, temps 1.5   melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure  15, temps 2     melodie-ornement : fa#4, broderie inferieure de sol4 (temps faible)
+  mesure  15, temps 3     melodie-squelette : sol4, fondamentale de l'accord
+  mesure  15, temps 3.5   melodie-ornement : fa#4, broderie inferieure de sol4 (temps faible)
+  mesure  15, temps 4     melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure  16, temps 1     melodie-cadence : la4, quinte de l'accord, demi-cadence sur V, fin de section

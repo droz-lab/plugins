@@ -125,7 +125,7 @@
     },
     {
       "id": "export-roles",
-      "titre": "Avec une section roles : une piste MIDI et une partie MusicXML par role pose, canaux basse 1, accords 2, arpege 3 ; avec une basse posee, les accords ne gardent que les voix au-dessus de la voix grave. Partie d'une ligne : la duree ecrite va jusqu'a l'attaque suivante quand le silence est plus court que la moitie de la note (gate et swing non ecrits), grille au 1/32. Sans section roles, les fichiers d'avant a l'octet",
+      "titre": "Avec une section roles : une piste MIDI et une partie MusicXML par role pose, canaux basse 1, accords 2, arpege 3, melodie 4 (partie en cle de sol) ; avec une basse posee, les accords ne gardent que les voix au-dessus de la voix grave. Partie d'une ligne : la duree ecrite va jusqu'a l'attaque suivante quand le silence est plus court que la moitie de la note (gate et swing non ecrits), grille au 1/32. Sans section roles, les fichiers d'avant a l'octet",
       "niveau": "I",
       "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
       "source": {
@@ -133,6 +133,150 @@
         "licence": "a nous"
       },
       "test": "lignes"
+    },
+    {
+      "id": "melodie-squelette",
+      "titre": "Squelette de la melodie : sur chaque temps fort (temps 1, et 3 en 4/4) et chaque changement d'accord, un son de l'accord, choisi par l'attraction melodique de Lerdahl ((s2/s1)/n^2 ; ancrage 4 fondamentale, 3 autres sons de la triade, 2 autres notes du mode, une septieme d'accord comprise, 1 chromatique) ; une note repetee pese 1/16 (SUPPOSE) ; aucun intervalle de plus d'une octave. Open Music Theory ne pose pas la regle \"sons de l'accord sur les temps forts\" : elle se deduit des types de notes etrangeres accentuees (appoggiature, retard), et elle est fausse en bebop (Bunks et al. 2025)",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "source": {
+        "ref": "Henry 2017 (attraction de Lerdahl, Tonal Pitch Space, p. 161-162), recherche/passe2-D-melodie-rythme-forme-genre.md, lu le 2026-12-01 ; Open Music Theory, Embellishing tones, et Bunks, Dixon, Di Giorgi 2025, recherche/palier3-melodie.md, lus le 2026-12-03",
+        "url": "https://yorkspace.library.yorku.ca/xmlui/bitstream/10315/33626/2/Henry_Deborah_L_2017_PhD.pdf",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-notes-guides",
+      "titre": "Sur un accord de septieme, la tierce ou la septieme a un ton au plus de la note d'avant est favorisee (poids x4, SUPPOSE) : ligne de notes guides, la septieme descend d'un degre vers la tierce de l'accord suivant sur une marche de quinte",
+      "niveau": "C",
+      "source": {
+        "ref": "Smither, Guide-Tone Space, Music Theory Online 25(2), 2019 (cite Nettles 1987 et Levine 1995), lu le 2026-12-03 (recherche/palier3-melodie.md)",
+        "url": "https://www.mtosmt.org/ojs/index.php/mto/article/view/339/45",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-ornement",
+      "titre": "Une note qui n'est pas un son de l'accord est d'un type connu, a sa place metrique, et toujours une note du mode (pas de chromatisme) : sur un temps faible, note de passage (abordee et quittee par degre conjoint dans le meme sens) ou broderie (degre conjoint, retour a la meme note) ; sur un temps fort de changement d'accord dont la note dure au moins un temps, hors debut de phrase et hors note de cadence ou de reprise, avec la chance \"ornements\" : appoggiature (abordee par saut d'une tierce au moins, depuis un son de l'accord d'avant, resolue par degre conjoint dans l'autre sens) ou retard (son de l'accord d'avant, tenu sur le temps fort, hors du nouvel accord, resolu par degre conjoint : suspension en descendant, retardation en montant), resolution au milieu de la duree du temps fort ; un ornement qui ferait, avec la basse, une faute de melodie-critique n'est pas pose",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, Embellishing tones (Gotham et al.), lu le 2026-12-03 (recherche/palier3-melodie.md) ; Pearce et Wiggins 2007 (le chromatisme fait echouer les melodies generees)",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/embellishing-tones/",
+        "licence": "CC BY-SA pour une image ; texte sans licence relevee, aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-intervalles",
+      "titre": "Proximite et retour apres un saut : les petits intervalles dominent (attraction en 1/n^2) ; apres un intervalle d'une quarte ou plus, la ligne ne continue pas dans le meme sens (une note repetee est permise) ; aucun intervalle de plus d'une octave ; ambitus de 12 demi-tons par defaut (11 a 24), au milieu du registre (chorals de reference : 11,8 en moyenne, aucun intervalle au-dela de l'octave)",
+      "niveau": "P",
+      "source": {
+        "ref": "von Hippel et Huron 2000 ; Vos et Troost 1989 ; Pearce et Wiggins 2007 ; Temperley 2008 (recherche/passe2-D-melodie-rythme-forme-genre.md, lus le 2026-12-01)",
+        "url": "https://www.doc.gold.ac.uk/isms/CC07/CC07Proceedings.pdf",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-phrase",
+      "titre": "Phrases de \"phrase\" mesures (4 par defaut) dans chaque section, la derniere plus courte s'il le faut ; derniere mesure d'une phrase : les temps forts seulement ; derniere mesure d'une section : une note par accord, tenue jusqu'au bout (fin longue)",
+      "niveau": "P",
+      "source": {
+        "ref": "Dai, Zhang et Dannenberg 2020, POP909 (phrases de 4 ou 8 mesures ; 72 % des phrases de fin de section finissent sur une ronde ou plus) ; Hughes et Lavengood, Open Music Theory, Melody and phrasing ; lus le 2026-12-03 (recherche/palier3-melodie.md)",
+        "url": "https://arxiv.org/pdf/2010.07518",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-cadence",
+      "titre": "Fin de section sur la tonique si l'accord la contient ; fin de phrase ou de section sur V : demi-cadence, une note de V a un pas de la tonique (degre 2 ou 7) ; V suivi de I en fin de phrase : cadence parfaite, 2 ou 7 sur V puis 1 sur I",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, Intro to harmony (cadences), lu le 2026-12-03 (recherche/palier3-melodie.md) ; POP909, P(V vers I) = 0,89 en fin de phrase (Dai et al. 2020)",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-harmony/",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-repetition",
+      "titre": "Phrases par paires aa' : la seconde phrase reprend la cellule rythmique de la premiere et les notes du squelette de sa premiere moitie (quand elles sont des sons de l'accord, jamais une note de cadence) ; sur les memes accords, ses temps faibles reprennent les memes tirages (memes notes quand elles tiennent encore les contraintes) ; la fin change (cadence). Si la reprise entiere empeche une autre contrainte, elle se raccourcit par la fin, puis tombe (remarque du rapport)",
+      "niveau": "C",
+      "source": {
+        "ref": "Dai, Yu et Dannenberg 2022 (plus de la moitie des phrases se repetent tout de suite) ; Open Music Theory, Phrase archetypes (periode : le consequent reprend l'idee de base) et Melody and phrasing (aa') ; Pachet, Roy et Barbieri 2011 (note imposee : la reponse reprend la question) ; lus le 2026-12-03 (recherche/palier3-melodie.md)",
+        "url": "https://arxiv.org/pdf/2209.00182",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-surprise",
+      "titre": "Les choix les moins previsibles en debut de phrase : pour la premiere note d'une phrase et les temps faibles qui la suivent, les poids passent a leur racine carree (racine exacte en IEEE 754), ailleurs ils restent tels quels ; le degre 3 est favorise (x2 apres la racine, SUPPOSE) sur la premiere note d'une phrase",
+      "niveau": "P",
+      "source": {
+        "ref": "Dai, Yu et Dannenberg 2022 (contenu d'information le plus haut en debut de section, le plus bas au milieu des phrases) ; Dai et al. 2020 (degre 3 frequent en debut de phrase) ; lus le 2026-12-03 (recherche/palier3-melodie.md). La racine carree est un choix de reglage (SUPPOSE)",
+        "url": "https://arxiv.org/pdf/2209.00182",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-contour",
+      "titre": "Biais d'arche par phrase : la hauteur visee monte du quart de l'ambitus au trois quarts au milieu de la phrase, puis redescend (parabole) ; poids 1 / (1 + d^2), d = ecart en quarts d'ambitus. Hauteur et place du sommet a regler a l'oreille (SUPPOSE)",
+      "niveau": "C",
+      "source": {
+        "ref": "Huron 1996, The melodic arch in Western folksongs (moyenne compatible avec une arche, beaucoup d'exceptions ; article primaire non ouvert), recherche/palier3-melodie.md, lu le 2026-12-03",
+        "url": "https://shanahdt.github.io/mus-345-445/emp_methods_workshop/quantitative.html",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-recherche",
+      "titre": "Le squelette d'une phrase est tire par une chaine de Markov du second ordre sous contraintes : poids des transitions, propagation arriere sur les domaines (sons de l'accord dans la fenetre, notes imposees de cadence et de reprise), puis tirage avant seme ; les notes imposees sont garanties sans boucle d'essais. Sans solution, les contraintes se relachent dans l'ordre reprise, critique, cadence, retour apres saut, et le rapport le dit",
+      "niveau": "C",
+      "source": {
+        "ref": "Pachet, Roy et Barbieri, Finite-Length Markov Processes with Constraints, IJCAI 2011, lu le 2026-12-03 (recherche/palier3-melodie.md)",
+        "url": "https://ijcai.org/proceedings/2011/0113.pdf",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-rythme",
+      "titre": "Rythme tant que la rythmique n'existe pas : blanches (temps forts et changements d'accord), noires (chaque temps) ou croches (chaque temps, et dans chaque demi-mesure, ou mesure en 2/4 et 3/4, un temps coupe en deux croches, le meme pour toute une paire de phrases) ; une note dure jusqu'a la suivante (legato)",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "source": {
+        "ref": "paliers/PALIER-3.md, question 5 (choix a en SUPPOSE)",
+        "licence": "a nous"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-registre",
+      "titre": "Registre de la melodie do4 a sol5 (MIDI 60 a 79) par defaut, reglable (au moins 11 demi-tons) ; la fenetre de l'ambitus est au milieu du registre. Aucun lien de registre avec la voix haute des accords a cette etape (chaine 4 : voix elastiques)",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "source": {
+        "ref": "paliers/PALIER-3.md, 4.2 et section 10 (SUPPOSE)",
+        "licence": "a nous"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-critique",
+      "titre": "Le critique compte les unissons, octaves et quintes paralleles ou consecutifs par mouvement contraire entre la basse (ligne posee, sinon voix grave) et la melodie, d'une note de squelette a la suivante (temps forts) et de la derniere note d'un temps faible vers le temps fort ; une note de temps faible qui part d'un temps fort ne compte pas. Erreur en texture independantes, licence en fusion ; le squelette et les temps faibles les evitent quand c'est possible",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, Second-species counterpoint (\"Do not begin two consecutive bars with the same perfect interval\" ; du temps faible au temps fort, memes principes qu'en premiere espece), lu le 2026-12-03 ; Huron 2001, regle D21 (voix-paralleles)",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/second-species-counterpoint/",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
     }
   ]
 }

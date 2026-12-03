@@ -90,6 +90,8 @@ def generer_progression(
     vitesse: Annotated[str | None, Field(description="Pas de l'arpege : 1/4, 1/8, 1/16, 1/32, suivi ou non de t "
                                                      "(triolet) ou . (pointe). Defaut 1/16.")] = None,
     motif: Annotated[str | None, Field(description="Jeu d'accords (savoir/motifs/), par exemple motif-croches.")] = None,
+    melodie: Annotated[str | None, Field(description="Pose une melodie liee aux accords, densite : blanches, noires "
+                                                     "ou croches.")] = None,
 ) -> str:
     """Genere une progression d'accords et sa realisation a plusieurs voix, dans un mode et un style.
 
@@ -99,13 +101,13 @@ def generer_progression(
     (.musicxml, pour MuseScore) et le rapport (.rapport.txt). Rend le rapport : accords, contenu d'information en
     bits, voix, verdicts du critique. Une recette refusee n'ecrit rien et le message nomme le champ.
 
-    Avec basse ou arpege : une piste MIDI et une partie de partition par role (basse canal 1, accords 2, arpege 3),
-    et le rapport donne la regle de chaque note de basse."""
+    Avec basse, arpege ou melodie : une piste MIDI et une partie de partition par role (basse canal 1, accords 2,
+    arpege 3, melodie 4), et le rapport donne la regle de chaque note de basse et de melodie."""
     return _appel(outils.generer_progression, tonique=tonique, mode=mode, style=style, graine=graine,
                   mesures=mesures, accords=accords, surprise=surprise, sons=sons, tempo=tempo, mesure=mesure,
                   progression=progression, emprunts=emprunts, voix=voix, texture=texture, ecriture=ecriture,
                   pistes=pistes, titre=titre, recette=recette, dossier=dossier, nom=nom, basse=basse,
-                  approche=approche, arpege=arpege, vitesse=vitesse, motif=motif)
+                  approche=approche, arpege=arpege, vitesse=vitesse, motif=motif, melodie=melodie)
 
 
 @serveur.tool()

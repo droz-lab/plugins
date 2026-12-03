@@ -1,16 +1,20 @@
-// Lignes liees aux accords : basse et arpege (paliers/PALIER-3.md, etape M ; savoir/regles/lignes.json).
+// Lignes liees aux accords : basse et arpege (paliers/PALIER-3.md, etape M), melodie (etape O) ;
+// savoir/regles/lignes.json.
 #include "compost/lignes.h"
 
 #include "compost/accords.h"
 #include "compost/hasard.h"
 #include "compost/recette.h"
+#include "compost/voix.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 
 namespace compost
 {
@@ -308,6 +312,17 @@ const char* nomOrdre (OrdreArpege o)
         case OrdreArpege::pivotAigu: return "pivot-aigu";
         case OrdreArpege::alberti: return "alberti";
         case OrdreArpege::melange: return "melange";
+    }
+    return "?";
+}
+
+const char* nomDensite (DensiteMelodie d)
+{
+    switch (d)
+    {
+        case DensiteMelodie::blanches: return "blanches";
+        case DensiteMelodie::noires: return "noires";
+        case DensiteMelodie::croches: return "croches";
     }
     return "?";
 }
@@ -707,6 +722,772 @@ LigneRole arpeger (const Base& base, const Composition& c, const ReglagesArpege&
             derniere = hauteur;
         }
     }
+    return l;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Melodie (paliers/PALIER-3.md, etape O ; regles melodie-* de savoir/regles/lignes.json).
+// ---------------------------------------------------------------------------------------------------------------
+namespace
+{
+// Intervalle au-dessus de la fondamentale, en demi-tons (0 a 11).
+int auDessus (const Contexte& x, size_t k, int h) { return classe12 (h - x.fondamentale[k]); }
+
+bool sonDe (const Contexte& x, size_t k, int h) { return dans (x.sons[k], h); }
+
+// L'accord porte une septieme : un son a 10 ou 11 demi-tons de la fondamentale.
+bool aSeptieme (const Contexte& x, size_t k)
+{
+    for (int c : x.sons[k])
+    {
+        const int i = classe12 (c - x.fondamentale[k]);
+        if (i == 10 || i == 11)
+            return true;
+    }
+    return false;
+}
+
+// Nom de la fonction d'un son dans son accord, pour le rapport.
+const char* fonctionDans (const Contexte& x, size_t k, int h)
+{
+    switch (auDessus (x, k, h))
+    {
+        case 0: return "fondamentale";
+        case 1: case 2: return "seconde";
+        case 3: case 4: return "tierce";
+        case 5: return "quarte";
+        case 6: case 7: case 8: return "quinte";
+        case 9: return "sixte";
+        default: return "septieme";
+    }
+}
+
+// Force d'ancrage d'une hauteur dans l'espace de base melodique de l'accord (Lerdahl, Tonal Pitch Space, version
+// melodique ou la quinte rejoint la triade ; Henry 2017) : fondamentale 4, autres sons de la triade 3, autres notes du
+// mode 2 (une septieme ou une sixte de l'accord comprise), chromatique 1.
+double ancrage (const Contexte& x, size_t k, int h)
+{
+    if (classe12 (h) == x.fondamentale[k])
+        return 4.0;
+    if (sonDe (x, k, h))
+    {
+        const int i = auDessus (x, k, h);
+        return i >= 9 ? 2.0 : 3.0;
+    }
+    return dans (x.gamme, h) ? 2.0 : 1.0;
+}
+
+// Attraction melodique de Lerdahl : (s2 / s1) / n^2, n = distance en demi-tons. Une note repetee n'a pas d'attraction
+// dans la formule : on lui donne celle d'une tierce majeure entre deux notes d'egal ancrage, 1/16 (SUPPOSE, a regler a
+// l'oreille ; a 1/4, celle d'un ton, la ligne pietinait sur une meme note).
+double attraction (const Contexte& x, size_t k, int de, int vers)
+{
+    if (de == vers)
+        return 1.0 / 16.0;
+    const double n = std::abs (vers - de);
+    return ancrage (x, k, vers) / ancrage (x, k, de) / (n * n);
+}
+
+int signe (int v) { return (v > 0) - (v < 0); }
+
+// Retour apres un saut (von Hippel et Huron 2000) : apres un intervalle d'une quarte ou plus, la ligne ne continue pas
+// dans le meme sens (une note repetee est permise).
+bool continueApresSaut (int a, int b, int c)
+{
+    return a >= 0 && std::abs (b - a) >= 5 && c != b && signe (c - b) == signe (b - a);
+}
+
+// Une attaque de la melodie : date en noires, case, phrase, et si c'est un temps fort (note du squelette).
+struct Attaque
+{
+    double t = 0.0;
+    size_t k = 0;
+    int phrase = 0;
+    bool fort = false;
+};
+
+// Une phrase : ses mesures [m0, m1), sa section, son rang dans la section, et si elle finit la section.
+struct Phrase
+{
+    int m0 = 0, m1 = 0;
+    int section = 0, rang = 0;
+    bool finSection = false;
+};
+
+struct NoteM
+{
+    double debut = 0.0, fin = 0.0;
+    int h = 0;
+    size_t k = 0;
+    bool squelette = false;
+    std::string raison;
+};
+
+// La hauteur de la basse qui sonne a la date t : la ligne de basse posee, sinon la voix grave de l'accord.
+int basseA (const Composition& c, double t)
+{
+    const auto& r = c.recette;
+    const double npc = noiresParCaseDe (r);
+    if (! c.basse.notes.empty())
+    {
+        int h = -1;
+        for (const auto& n : c.basse.notes)
+        {
+            if (n.debut > t + epsilon)
+                break;
+            h = n.hauteur;
+        }
+        if (h >= 0)
+            return h;
+    }
+    const size_t k = std::min (c.realisation.hauteurs.size() - 1, static_cast<size_t> (std::max (0.0, std::floor (t / npc + epsilon))));
+    return c.realisation.hauteurs[k].empty() ? -1 : c.realisation.hauteurs[k][0];
+}
+
+// Deux intervalles justes de meme categorie (unisson ou octave, quinte) entre la basse et la melodie : paralleles ou
+// consecutifs (regle melodie-critique). Rend le nom de la faute, vide sinon.
+std::string fauteEntre (const Systeme& s, int b1, int b2, int m1, int m2)
+{
+    if (b1 < 0 || b2 < 0 || (b1 == b2 && m1 == m2))
+        return {};
+    const auto q = quatuor (s, b1, b2, m1, m2);
+    if (q.unissonsParalleles) return "unissons paralleles";
+    if (q.octavesParalleles) return "octaves paralleles";
+    if (q.quintesParalleles) return "quintes paralleles";
+    if (q.octavesContraires) return "octaves consecutives par mouvement contraire";
+    if (q.quintesContraires) return "quintes consecutives par mouvement contraire";
+    return {};
+}
+
+bool estSquelette (const std::string& raison)
+{
+    return raison.rfind ("melodie-squelette", 0) == 0 || raison.rfind ("melodie-cadence", 0) == 0
+           || raison.rfind ("melodie-repetition", 0) == 0;
+}
+}
+
+std::vector<Verdict> critiquerMelodie (const Base& base, const Composition& c, const LigneRole& m)
+{
+    std::vector<Verdict> v;
+    const Mode* mode = base.mode (c.recette.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr || c.realisation.hauteurs.empty())
+        return v;
+    const double npc = noiresParCaseDe (c.recette);
+    const Gravite g = c.recette.ecriture.texture == Texture::fusion ? Gravite::licence : Gravite::erreur;
+    int avant = -1; // rang de la note de squelette precedente
+    for (size_t i = 0; i < m.notes.size() && i < m.raisons.size(); ++i)
+    {
+        if (! estSquelette (m.raisons[i]))
+            continue;
+        const auto& n = m.notes[i];
+        const int k = static_cast<int> (std::floor (n.debut / npc + epsilon));
+        const auto dire = [&] (const std::string& faute, const char* ou)
+        {
+            if (! faute.empty())
+                v.push_back ({ "melodie-critique", g, k, 0, -1, faute + " entre la basse et la melodie (" + ou + ")" });
+        };
+        if (avant >= 0)
+        {
+            const auto& a = m.notes[static_cast<size_t> (avant)];
+            dire (fauteEntre (*s, basseA (c, a.debut), basseA (c, n.debut), a.hauteur, n.hauteur), "temps forts successifs");
+        }
+        // La note d'un temps faible juste avant (si ce n'est pas la note de squelette precedente) : premiere espece.
+        if (i > 0 && static_cast<int> (i) - 1 != avant)
+        {
+            const auto& p = m.notes[i - 1];
+            dire (fauteEntre (*s, basseA (c, p.debut), basseA (c, n.debut), p.hauteur, n.hauteur), "temps faible vers temps fort");
+        }
+        avant = static_cast<int> (i);
+    }
+    return v;
+}
+
+LigneRole composerMelodie (const Base& base, const Composition& c, const ReglagesMelodie& r)
+{
+    LigneRole l;
+    if (! c)
+    {
+        l.erreur = c.erreur;
+        return l;
+    }
+    const auto x = contexteDe (base, c);
+    if (! x.erreur.empty())
+    {
+        l.erreur = x.erreur;
+        return l;
+    }
+    const Recette& rec = c.recette;
+    const size_t n = c.accords.size();
+    if (n == 0 || c.realisation.hauteurs.size() != n || x.gamme.size() < 5)
+    {
+        l.erreur = "champ \"roles.melodie\" : il faut des accords realises et un mode d'au moins cinq notes";
+        return l;
+    }
+    if (r.ambitus < 11 || r.registre.haut - r.registre.bas < r.ambitus || r.phrase < 1)
+    {
+        l.erreur = "champ \"roles.melodie\" : reglages hors bornes";
+        return l;
+    }
+    const double npc = noiresParCaseDe (rec);
+    const int temps = rec.temps;
+    const int apm = rec.accordsParMesure;
+    const int mesures = static_cast<int> ((n + static_cast<size_t> (apm) - 1) / static_cast<size_t> (apm));
+    const double finPiece = static_cast<double> (n) * npc;
+    const bool fusion = rec.ecriture.texture == Texture::fusion;
+
+    // La fenetre de la melodie : "ambitus" demi-tons au milieu du registre (regle melodie-intervalles).
+    const int lo = (r.registre.bas + r.registre.haut - r.ambitus) / 2, hi = lo + r.ambitus;
+
+    // Phrases : "phrase" mesures dans chaque section, la derniere plus courte s'il le faut (regle melodie-phrase).
+    std::vector<Phrase> phrases;
+    {
+        int m0 = 0;
+        for (size_t s = 0; s < rec.sections.size(); ++s)
+        {
+            const int ms = rec.sections[s].mesures;
+            for (int j = 0; j * r.phrase < ms; ++j)
+                phrases.push_back ({ m0 + j * r.phrase, m0 + std::min (ms, (j + 1) * r.phrase), static_cast<int> (s), j,
+                                     (j + 1) * r.phrase >= ms });
+            m0 += ms;
+        }
+        if (phrases.empty() || phrases.back().m1 != mesures)
+        {
+            l.erreur = "champ \"roles.melodie\" : sections et accords ne tombent pas juste";
+            return l;
+        }
+    }
+
+    // Les attaques (regle melodie-rythme), en croches. Temps forts : 1 (et 3 en 4/4) et chaque changement d'accord.
+    // Derniere mesure d'une phrase : les temps forts seulement ; derniere mesure d'une section : les changements
+    // d'accord seulement (fin longue, POP909). Ailleurs, la cellule de la paire de phrases.
+    std::vector<Attaque> at;
+    const int groupe = temps == 4 ? 2 : temps;
+    for (size_t p = 0; p < phrases.size(); ++p)
+    {
+        const auto& ph = phrases[p];
+        const int paire = ph.rang / 2;
+        const Cle cleR { rec.graine, roleMelodie, static_cast<std::uint32_t> (ph.section), static_cast<std::uint32_t> (paire), 0,
+                         Usage::melodieRythme };
+        const int coupe = static_cast<int> (tirer (cleR).entier() % static_cast<std::uint64_t> (groupe));
+        for (int m = ph.m0; m < ph.m1; ++m)
+        {
+            const bool derniere = m == ph.m1 - 1;
+            std::set<int> croches; // positions dans la mesure, en croches
+            for (int b = 0; b < temps; ++b)
+            {
+                const bool changement = b % (temps / apm) == 0;
+                const bool tempsFort = b == 0 || (temps == 4 && b == 2);
+                if (derniere && ph.finSection)
+                {
+                    if (changement) croches.insert (2 * b);
+                    continue;
+                }
+                if (changement || tempsFort || (! derniere && r.densite != DensiteMelodie::blanches))
+                    croches.insert (2 * b);
+                if (! derniere && r.densite == DensiteMelodie::croches && b % groupe == coupe)
+                    croches.insert (2 * b + 1);
+            }
+            for (int q : croches)
+            {
+                const double t = m * temps + q * 0.5;
+                const size_t k = std::min (n - 1, static_cast<size_t> (std::floor (t / npc + epsilon)));
+                if (t >= finPiece - epsilon)
+                    continue;
+                const int b = q / 2;
+                const bool fort = q % 2 == 0 && (b % (temps / apm) == 0 || b == 0 || (temps == 4 && b == 2));
+                at.push_back ({ t, k, static_cast<int> (p), fort });
+            }
+        }
+    }
+
+    // Le squelette, phrase par phrase : chaine du second ordre sous contraintes (Pachet, Roy et Barbieri 2011).
+    std::vector<int> hauteur (at.size(), -1);
+    std::vector<std::string> raison (at.size());
+    // La case dont un temps fort prend les tirages de ses temps faibles : la sienne, ou celle de la note reprise (aa' :
+    // memes accords et memes notes, memes temps faibles).
+    std::vector<size_t> cleCase (at.size());
+    for (size_t i = 0; i < at.size(); ++i)
+        cleCase[i] = at[i].k;
+    const int toniqueC = x.tonique;
+    const int domC = classe12 (x.tonique + 7);
+    const int tierceMode = x.gamme.size() >= 3 ? x.gamme[2] : -1;
+    const auto aPasDeTonique = [&] (int h) { const int d = classe12 (h - toniqueC); return d == 1 || d == 2 || d == 10 || d == 11; };
+    std::vector<std::vector<size_t>> squelettes (phrases.size());
+    for (size_t i = 0; i < at.size(); ++i)
+        if (at[i].fort)
+            squelettes[static_cast<size_t> (at[i].phrase)].push_back (i);
+
+    int precedente = -1, avantPrecedente = -1; // les deux dernieres notes du squelette deja posees
+    for (size_t p = 0; p < phrases.size(); ++p)
+    {
+        const auto& ph = phrases[p];
+        const auto& sl = squelettes[p];
+        const size_t L = sl.size();
+        if (L == 0)
+            continue;
+        const double tp0 = ph.m0 * temps, tp1 = ph.m1 * temps;
+        // Domaines : sons de l'accord dans la fenetre.
+        std::vector<std::vector<int>> dom (L);
+        for (size_t i = 0; i < L; ++i)
+            for (int h = lo; h <= hi; ++h)
+                if (sonDe (x, at[sl[i]].k, h))
+                    dom[i].push_back (h);
+        // Contraintes de cadence (regle melodie-cadence) : derniere note de la phrase.
+        std::vector<std::string> pourquoi (L);
+        std::vector<std::vector<int>> cadence (L);
+        {
+            const size_t i = L - 1;
+            const size_t k = at[sl[i]].k;
+            const bool estV = x.fondamentale[k] == domC;
+            const bool estI = x.fondamentale[k] == toniqueC;
+            const bool apresV = i > 0 && x.fondamentale[at[sl[i - 1]].k] == domC;
+            const auto filtrer = [&] (size_t j, auto pred, const std::string& texte)
+            {
+                for (int h : dom[j])
+                    if (pred (h))
+                        cadence[j].push_back (h);
+                if (! cadence[j].empty())
+                    pourquoi[j] = texte;
+            };
+            if ((ph.finSection || (estI && apresV)) && dans (x.sons[k], toniqueC))
+            {
+                filtrer (i, [&] (int h) { return classe12 (h) == toniqueC; },
+                         ph.finSection ? "tonique, fin de section" : "tonique, cadence parfaite");
+                if (apresV)
+                    filtrer (i - 1, aPasDeTonique, "degre 2 ou 7 sur V, avant la tonique");
+            }
+            else if (estV)
+                filtrer (i, aPasDeTonique, ph.finSection ? "demi-cadence sur V, fin de section" : "demi-cadence sur V, fin de phrase");
+        }
+        // Reprise aa' (regle melodie-repetition) : la premiere moitie de la seconde phrase d'une paire reprend les notes
+        // du squelette de la premiere, quand elles sont des sons de l'accord.
+        // Les notes sont appariees par leur place dans la phrase (la derniere mesure, plus longue, ne compte pas).
+        std::vector<int> reprise (L, -1);
+        std::vector<size_t> repriseDe (L, 0);
+        if (ph.rang % 2 == 1 && p > 0 && phrases[p - 1].m1 - phrases[p - 1].m0 == ph.m1 - ph.m0)
+        {
+            const double tq0 = phrases[p - 1].m0 * temps, moitie = (tp1 - tp0) / 2.0;
+            for (size_t i = 0; i < L; ++i)
+            {
+                const double place = at[sl[i]].t - tp0;
+                if (place >= moitie - epsilon)
+                    break;
+                if (! cadence[i].empty())
+                    continue; // la fin change : une note de cadence n'est jamais reprise
+                for (size_t j : squelettes[p - 1])
+                    if (std::abs (at[j].t - tq0 - place) < epsilon
+                        && std::find (dom[i].begin(), dom[i].end(), hauteur[j]) != dom[i].end())
+                    {
+                        reprise[i] = hauteur[j];
+                        repriseDe[i] = j;
+                    }
+            }
+        }
+
+        // Poids d'une transition vers la position i (a, b : les deux notes d'avant, -1 si absentes).
+        int niveau = 0; // 0 : tout ; 1 : sans reprise ; 2 : sans critique ; 3 : sans cadence ; 4 : sans retour apres saut
+        // Au niveau 0, la reprise se raccourcit d'abord par la fin (la tete de la phrase reste la meme).
+        size_t garde = 0;
+        for (size_t i = 0; i < L; ++i)
+            if (reprise[i] >= 0)
+                garde = i + 1;
+        const size_t repriseEntiere = garde;
+        const auto permis = [&] (size_t i, int h)
+        {
+            if (niveau < 1 && reprise[i] >= 0 && i < garde)
+                return h == reprise[i];
+            if (niveau < 3 && ! cadence[i].empty())
+                return std::find (cadence[i].begin(), cadence[i].end(), h) != cadence[i].end();
+            return true;
+        };
+        const auto poids = [&] (size_t i, int a, int b, int h) -> double
+        {
+            if (! permis (i, h))
+                return 0.0;
+            const auto& A = at[sl[i]];
+            const size_t k = A.k;
+            const double u = (A.t - tp0) / std::max (epsilon, tp1 - tp0);
+            const double cible = lo + r.ambitus * (0.25 + 0.5 * 4.0 * u * (1.0 - u));
+            const double sigma = r.ambitus / 4.0, d = (h - cible) / sigma;
+            double w = 1.0 / (1.0 + d * d); // arche (regle melodie-contour)
+            if (b >= 0)
+            {
+                if (std::abs (h - b) > 12)
+                    return 0.0;
+                if (niveau < 4 && continueApresSaut (a, b, h))
+                    return 0.0;
+                if (niveau < 2 && ! fusion && i > 0)
+                    if (const Systeme* s = x.systeme;
+                        ! fauteEntre (*s, basseA (c, at[sl[i - 1]].t), basseA (c, A.t), b, h).empty())
+                        return 0.0;
+                if (niveau < 2 && ! fusion && i == 0 && p > 0 && ! squelettes[p - 1].empty())
+                    if (! fauteEntre (*x.systeme, basseA (c, at[squelettes[p - 1].back()].t), basseA (c, A.t), b, h).empty())
+                        return 0.0;
+                w *= attraction (x, k, b, h);
+                // Notes guides (Smither 2019) : sur un accord de septieme, tierce ou septieme a un ton au plus.
+                if (aSeptieme (x, k) && std::abs (h - b) <= 2 && (auDessus (x, k, h) == 3 || auDessus (x, k, h) == 4 || auDessus (x, k, h) >= 10))
+                    w *= 4.0;
+            }
+            if (i == 0)
+                w = std::sqrt (w); // debut de phrase : choix moins previsibles (regle melodie-surprise ; racine exacte en IEEE 754)
+            if (i == 0 && classe12 (h) == tierceMode)
+                w *= 2.0; // degre 3 en debut de phrase (Dai et al. 2020)
+            return w;
+        };
+        // Arriere : beta[i][a][b] sur les paires (note i-1, note i) ; la note "i-1" de la position 0 est la derniere de
+        // la phrase precedente (fixe). Normalise couche par couche.
+        std::vector<int> choisis;
+        // Les essais, du plus contraint au moins contraint : la reprise entiere, puis de plus en plus courte, puis sans
+        // reprise, sans critique, sans cadence, sans retour apres saut.
+        std::vector<std::pair<int, size_t>> essais;
+        for (size_t g = repriseEntiere; g >= 1; --g)
+            essais.push_back ({ 0, g });
+        if (repriseEntiere == 0)
+            essais.push_back ({ 0, 0 });
+        for (int nv = 1; nv <= 4; ++nv)
+            essais.push_back ({ nv, 0 });
+        bool trouve = false;
+        for (const auto& [nv, g] : essais)
+        {
+            niveau = nv;
+            garde = g;
+            const auto avantDe = [&] (size_t i) -> std::vector<int> { return i == 0 ? std::vector<int> { precedente } : dom[i - 1]; };
+            std::vector<std::vector<std::vector<double>>> beta (L);
+            for (size_t i = L; i-- > 0;)
+            {
+                const auto av = avantDe (i);
+                beta[i].assign (av.size(), std::vector<double> (dom[i].size(), 0.0));
+                double maxi = 0.0;
+                for (size_t ia = 0; ia < av.size(); ++ia)
+                    for (size_t ib = 0; ib < dom[i].size(); ++ib)
+                    {
+                        double v = 0.0;
+                        if (i + 1 == L)
+                            v = 1.0;
+                        else
+                            for (size_t ic = 0; ic < dom[i + 1].size(); ++ic)
+                                v += poids (i + 1, av[ia], dom[i][ib], dom[i + 1][ic]) * beta[i + 1][ib][ic];
+                        beta[i][ia][ib] = v;
+                        maxi = std::max (maxi, v);
+                    }
+                if (maxi > 0.0)
+                    for (auto& ligne : beta[i])
+                        for (auto& v : ligne)
+                            v /= maxi;
+            }
+            // Avant : tirage seme, note par note.
+            choisis.clear();
+            int a = avantPrecedente, b = precedente;
+            bool ok = true;
+            for (size_t i = 0; i < L && ok; ++i)
+            {
+                const size_t ia = i == 0 ? 0 : static_cast<size_t> (std::find (dom[i - 1].begin(), dom[i - 1].end(), b) - dom[i - 1].begin());
+                std::vector<double> w (dom[i].size());
+                double somme = 0.0;
+                for (size_t ib = 0; ib < dom[i].size(); ++ib)
+                {
+                    w[ib] = poids (i, a, b, dom[i][ib]) * beta[i][ia][ib];
+                    somme += w[ib];
+                }
+                if (! (somme > 0.0))
+                {
+                    ok = false;
+                    break;
+                }
+                const auto& A = at[sl[i]];
+                const Cle cle { rec.graine, roleMelodie, static_cast<std::uint32_t> (c.sectionDe[A.k]), static_cast<std::uint32_t> (A.k),
+                                static_cast<std::uint32_t> (std::lround ((A.t - static_cast<double> (A.k) * npc) * 2.0)), Usage::melodieSquelette };
+                double u = tirer (cle).unite() * somme;
+                size_t pris = 0;
+                for (size_t ib = 0; ib < w.size(); ++ib)
+                {
+                    if (w[ib] <= 0.0)
+                        continue;
+                    pris = ib;
+                    if (u < w[ib])
+                        break;
+                    u -= w[ib];
+                }
+                choisis.push_back (dom[i][pris]);
+                a = b;
+                b = dom[i][pris];
+            }
+            if (ok && choisis.size() == L)
+            {
+                trouve = true;
+                break;
+            }
+        }
+        if (! trouve)
+        {
+            l.erreur = "champ \"roles.melodie\" : aucune melodie possible dans ce registre (elargir \"ambitus\" ou \"registre\")";
+            return l;
+        }
+        static const char* relache[] = { "", "reprise aa' relachee", "critique basse contre melodie relachee",
+                                          "cadence relachee", "retour apres saut relache" };
+        if (niveau == 0 && garde < repriseEntiere)
+            l.remarques.push_back ("phrase " + std::to_string (p + 1) + " : reprise aa' raccourcie a " + std::to_string (garde)
+                                   + " note(s) du squelette (la suite ne tenait pas les autres contraintes)");
+        if (niveau > 0)
+            l.remarques.push_back ("phrase " + std::to_string (p + 1) + " : " + relache[niveau] + " (aucune melodie ne tenait toutes les contraintes)");
+        for (size_t i = 0; i < L; ++i)
+        {
+            const size_t j = sl[i];
+            const int h = choisis[i];
+            hauteur[j] = h;
+            const size_t k = at[j].k;
+            const std::string nom = nomHauteur (x, h, k) + ", " + fonctionDans (x, k, h) + " de l'accord";
+            if (niveau < 3 && ! cadence[i].empty())
+                raison[j] = "melodie-cadence : " + nom + ", " + pourquoi[i];
+            else if (niveau < 1 && reprise[i] >= 0 && i < garde)
+            {
+                raison[j] = "melodie-repetition : " + nom + ", reprise de la phrase precedente";
+                if (c.accords[at[repriseDe[i]].k] == c.accords[k])
+                    cleCase[j] = cleCase[repriseDe[i]];
+            }
+            else
+                raison[j] = "melodie-squelette : " + nom
+                            + (aSeptieme (x, k) && (auDessus (x, k, h) == 3 || auDessus (x, k, h) == 4 || auDessus (x, k, h) >= 10) ? ", note guide" : "");
+            avantPrecedente = precedente;
+            precedente = h;
+        }
+    }
+
+    // Temps faibles (regle melodie-ornement) : sons de l'accord, notes de passage, broderies ; notes du mode seulement.
+    std::vector<NoteM> notes;
+    for (size_t i = 0; i < at.size(); ++i)
+    {
+        if (! at[i].fort)
+            continue;
+        notes.push_back ({ at[i].t, 0.0, hauteur[i], at[i].k, true, raison[i] });
+        // Les temps faibles qui suivent, jusqu'au prochain temps fort.
+        std::vector<size_t> faibles;
+        size_t j = i + 1;
+        for (; j < at.size() && ! at[j].fort; ++j)
+            faibles.push_back (j);
+        if (faibles.empty())
+            continue;
+        const int A = hauteur[i];
+        const int B = j < at.size() ? hauteur[j] : -1;
+        const size_t kB = j < at.size() ? at[j].k : at[i].k;
+        // La note apres B si B n'a pas de temps faibles : le prochain temps fort.
+        int C = -1;
+        if (j < at.size() && j + 1 < at.size() && at[j + 1].fort)
+            C = hauteur[j + 1];
+        const int pp = notes.size() >= 2 ? notes[notes.size() - 2].h : -1;
+        const size_t k = at[i].k;
+        const size_t nf = faibles.size();
+        std::vector<int> candidats;
+        for (int h = lo; h <= hi; ++h)
+            if (dans (x.gamme, h) || sonDe (x, k, h))
+                candidats.push_back (h);
+        std::vector<int> seq (nf);
+        std::vector<std::vector<int>> valides;
+        std::vector<double> scores;
+        const bool debutPhrase = at[i].phrase != (i > 0 ? at[i - 1].phrase : -1);
+        // Le type d'une note de temps faible entre "avant" et "apres" ; vide si elle n'est d'aucun type permis.
+        const auto typeDe = [&] (int avant, int h, int apres) -> std::string
+        {
+            if (sonDe (x, k, h))
+                return "son de l'accord";
+            if (! dans (x.gamme, h) || apres < 0)
+                return {};
+            if (std::abs (h - avant) <= 2 && std::abs (apres - h) <= 2 && signe (h - avant) != 0 && signe (h - avant) == signe (apres - h))
+                return "note de passage";
+            if (std::abs (h - avant) <= 2 && apres == avant && h != avant)
+                return h > avant ? "broderie superieure" : "broderie inferieure";
+            return {};
+        };
+        const std::function<void (size_t)> essayer = [&] (size_t q)
+        {
+            if (q == nf)
+            {
+                std::vector<int> s { pp, A };
+                for (int h : seq) s.push_back (h);
+                s.push_back (B);
+                if (B >= 0 && C >= 0) s.push_back (C);
+                double w = 1.0;
+                for (size_t z = 1; z < s.size(); ++z)
+                {
+                    if (s[z] < 0 || s[z - 1] < 0)
+                        continue;
+                    if (std::abs (s[z] - s[z - 1]) > 12)
+                        return;
+                    if (z >= 2 && s[z - 2] >= 0 && continueApresSaut (s[z - 2], s[z - 1], s[z]))
+                        return;
+                }
+                for (size_t z = 0; z < nf; ++z)
+                    if (typeDe (z == 0 ? A : seq[z - 1], seq[z], z + 1 < nf ? seq[z + 1] : B).empty())
+                        return;
+                if (B >= 0 && ! fusion
+                    && ! fauteEntre (*x.systeme, basseA (c, at[faibles.back()].t), basseA (c, at[j].t), seq.back(), B).empty())
+                    return;
+                int prev = A;
+                for (size_t z = 0; z < nf; ++z)
+                {
+                    w *= attraction (x, k, prev, seq[z]);
+                    prev = seq[z];
+                }
+                if (B >= 0)
+                    w *= attraction (x, kB, prev, B);
+                if (debutPhrase)
+                    w = std::sqrt (w);
+                valides.push_back (seq);
+                scores.push_back (w);
+                return;
+            }
+            const int avant = q == 0 ? A : seq[q - 1];
+            for (int h : candidats)
+            {
+                if (std::abs (h - avant) > 12)
+                    continue;
+                seq[q] = h;
+                essayer (q + 1);
+            }
+        };
+        essayer (0);
+        std::vector<int> pris (nf, A);
+        bool repli = valides.empty();
+        if (! repli)
+        {
+            double somme = 0.0;
+            for (double w : scores) somme += w;
+            const size_t kc = cleCase[i];
+            const Cle cle { rec.graine, roleMelodie, static_cast<std::uint32_t> (c.sectionDe[kc]), static_cast<std::uint32_t> (kc),
+                            static_cast<std::uint32_t> (std::lround ((at[i].t - static_cast<double> (k) * npc) * 2.0)), Usage::melodieRemplissage };
+            double u = tirer (cle).unite() * somme;
+            size_t z = 0;
+            for (; z + 1 < scores.size(); ++z)
+            {
+                if (u < scores[z])
+                    break;
+                u -= scores[z];
+            }
+            pris = valides[z];
+        }
+        for (size_t q = 0; q < nf; ++q)
+        {
+            const int h = pris[q];
+            std::string type = repli ? std::string ("note repetee, son de l'accord") : typeDe (q == 0 ? A : pris[q - 1], h, q + 1 < nf ? pris[q + 1] : B);
+            if (type == "note de passage")
+                type += " de " + nomHauteur (x, q == 0 ? A : pris[q - 1], k) + " a " + nomHauteur (x, q + 1 < nf ? pris[q + 1] : B, q + 1 < nf ? k : kB);
+            else if (type.rfind ("broderie", 0) == 0)
+                type += " de " + nomHauteur (x, q == 0 ? A : pris[q - 1], k);
+            notes.push_back ({ at[faibles[q]].t, 0.0, h, k, false, "melodie-ornement : " + nomHauteur (x, h, k) + ", " + type + " (temps faible)" });
+        }
+    }
+    for (size_t i = 0; i < notes.size(); ++i)
+        notes[i].fin = i + 1 < notes.size() ? notes[i + 1].debut : finPiece;
+
+    // Temps forts : appoggiature ou retard (regle melodie-ornement), sur un changement d'accord d'au moins un temps,
+    // ni en debut de phrase ni sur une note de cadence ou de reprise.
+    if (r.ornements > 0.0)
+    {
+        std::vector<NoteM> o;
+        for (size_t i = 0; i < notes.size(); ++i)
+        {
+            auto nt = notes[i];
+            const bool changement = nt.squelette && i > 0 && notes[i - 1].k != nt.k;
+            const bool libre = nt.raison.rfind ("melodie-squelette", 0) == 0;
+            bool debutPhrase = false;
+            for (const auto& ph : phrases)
+                debutPhrase = debutPhrase || std::abs (nt.debut - ph.m0 * temps) < epsilon;
+            if (! changement || ! libre || debutPhrase || nt.fin - nt.debut < 1.0 - epsilon || o.empty())
+            {
+                o.push_back (nt);
+                continue;
+            }
+            const Cle cle { rec.graine, roleMelodie, static_cast<std::uint32_t> (c.sectionDe[nt.k]), static_cast<std::uint32_t> (nt.k), 0,
+                            Usage::melodieOrnement };
+            const auto tir = tirer (cle);
+            if (! (tir.unite (0) < r.ornements))
+            {
+                o.push_back (nt);
+                continue;
+            }
+            auto& prec = o.back();
+            const int p = prec.h, S = nt.h;
+            const int pp = o.size() >= 2 ? o[o.size() - 2].h : -1;
+            const double milieu = nt.debut + (nt.fin - nt.debut) / 2.0;
+            // Retard : la note d'avant, son de l'accord d'avant, hors de l'accord, tenue sur le temps fort, se resout
+            // par degre conjoint (en descendant : suspension ; en montant : retardation).
+            const bool retard = ! sonDe (x, nt.k, p) && dans (x.gamme, p) && sonDe (x, prec.k, p) && std::abs (p - S) <= 2 && p != S;
+            // Appoggiature : abordee par saut, resolue par degre conjoint dans l'autre sens. La note d'avant est un son de
+            // son accord : une note de passage ou une broderie garde ainsi la note vers laquelle elle va.
+            std::vector<int> appuis;
+            for (int d : { 1, 2, -1, -2 })
+            {
+                if (! sonDe (x, prec.k, p))
+                    break;
+                const int a = S + d;
+                if (a < lo || a > hi || sonDe (x, nt.k, a) || ! dans (x.gamme, a))
+                    continue;
+                if (std::abs (a - p) < 3 || std::abs (a - p) > 12 || signe (a - p) != -signe (S - a))
+                    continue;
+                if (continueApresSaut (pp, p, a))
+                    continue;
+                if (std::find (appuis.begin(), appuis.end(), a) == appuis.end())
+                    appuis.push_back (a);
+            }
+            const size_t choix = retard + appuis.size();
+            if (choix == 0)
+            {
+                o.push_back (nt);
+                continue;
+            }
+            const size_t z = static_cast<size_t> (tir.entier (1) % choix);
+            // La note du squelette passe au milieu du temps : elle ne doit pas y faire, avec la basse, une faute que le
+            // squelette evitait (regle melodie-critique), ni avec la note de squelette d'avant, ni avec la suivante, ni
+            // depuis la note qui la precede maintenant (l'appoggiature ou le retard).
+            if (! fusion)
+            {
+                const NoteM* skAvant = nullptr;
+                for (size_t q = o.size(); q-- > 0;)
+                    if (o[q].squelette)
+                    {
+                        skAvant = &o[q];
+                        break;
+                    }
+                const NoteM* skApres = nullptr;
+                for (size_t q = i + 1; q < notes.size() && skApres == nullptr; ++q)
+                    if (notes[q].squelette)
+                        skApres = &notes[q];
+                const int orne = retard && z == 0 ? p : appuis[z - (retard ? 1 : 0)];
+                const double dOrne = retard && z == 0 ? prec.debut : nt.debut;
+                const bool faute = (skAvant != nullptr && ! fauteEntre (*x.systeme, basseA (c, skAvant->debut), basseA (c, milieu), skAvant->h, S).empty())
+                                   || (skApres != nullptr && ! fauteEntre (*x.systeme, basseA (c, milieu), basseA (c, skApres->debut), S, skApres->h).empty())
+                                   || ! fauteEntre (*x.systeme, basseA (c, dOrne), basseA (c, milieu), orne, S).empty();
+                if (faute)
+                {
+                    o.push_back (nt);
+                    continue;
+                }
+            }
+            if (retard && z == 0)
+            {
+                prec.fin = milieu;
+                const std::string texte = "retard prepare, tenu sur le temps fort, resolu sur " + nomHauteur (x, S, nt.k)
+                                          + (p > S ? " (suspension)" : " (retardation)");
+                // Une note du squelette garde sa regle ; une note de temps faible devient le retard.
+                prec.raison = prec.squelette ? prec.raison + " ; melodie-ornement : " + texte
+                                             : "melodie-ornement : " + nomHauteur (x, p, nt.k) + ", " + texte;
+            }
+            else
+            {
+                const int a = appuis[z - (retard ? 1 : 0)];
+                o.push_back ({ nt.debut, milieu, a, nt.k, false,
+                               "melodie-ornement : " + nomHauteur (x, a, nt.k) + ", appoggiature (temps fort), resolue sur " + nomHauteur (x, S, nt.k) });
+            }
+            nt.debut = milieu;
+            o.push_back (nt);
+        }
+        notes = std::move (o);
+    }
+
+    for (const auto& nt : notes)
+        poser (l, nt.debut, nt.fin, nt.h, forceAttaque, nt.raison);
+    l.verdicts = critiquerMelodie (base, c, l);
     return l;
 }
 }

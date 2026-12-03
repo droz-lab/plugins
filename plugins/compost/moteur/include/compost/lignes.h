@@ -83,6 +83,23 @@ struct ReglagesArpege
     int voix = -1;              // -1 : "haut" s'il y a une basse posee, sinon "toutes" ; 0 = toutes, 1 = sans la basse
 };
 
+// Densite rythmique de la melodie (regle melodie-rythme ; question 5 de PALIER-3.md, choix a en SUPPOSE).
+enum class DensiteMelodie
+{
+    blanches, // une note par temps fort (temps 1 et 3 en 4/4, temps 1 en 3/4 et 2/4) et par changement d'accord
+    noires,   // une note par temps
+    croches   // une note par temps, et dans chaque demi-mesure (mesure en 2/4 et 3/4) un temps coupe en deux croches
+};
+
+struct ReglagesMelodie
+{
+    DensiteMelodie densite = DensiteMelodie::croches;
+    int ambitus = 12;                 // ecart entre la note la plus grave et la plus aigue, en demi-tons (11 a 24)
+    int phrase = 4;                   // longueur d'une phrase en mesures (1 a 16 ; regle melodie-phrase)
+    Tessiture registre { 60, 79 };    // do4 a sol5 (SUPPOSE, PALIER-3.md section 10)
+    double ornements = 0.2;           // chance qu'un temps fort eligible porte une appoggiature ou un retard (0 a 1)
+};
+
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.
 struct Roles
 {
@@ -90,8 +107,10 @@ struct Roles
     ReglagesBasse reglagesBasse;
     bool arpege = false;
     ReglagesArpege reglagesArpege;
+    bool melodie = false;
+    ReglagesMelodie reglagesMelodie;
 
-    bool aucun() const { return ! basse && ! arpege; }
+    bool aucun() const { return ! basse && ! arpege && ! melodie; }
 };
 
 // Une ligne calculee : ses notes (dates en noires depuis le debut de la piece, voix = 0), la raison de chaque note
@@ -101,6 +120,7 @@ struct LigneRole
     std::vector<NoteRythmee> notes;
     std::vector<std::string> raisons;
     std::vector<Verdict> verdicts;
+    std::vector<std::string> remarques; // ce que le rapport doit dire (contrainte relachee...)
     std::string erreur;
 
     explicit operator bool() const { return erreur.empty(); }
@@ -122,11 +142,27 @@ std::vector<int> ordreArpege (OrdreArpege, int n, std::uint64_t graine = 0, std:
 // L'arpege de toute la piece.
 LigneRole arpeger (const Base&, const Composition&, const ReglagesArpege&, bool bassePosee);
 
+// La melodie de toute la piece (paliers/PALIER-3.md, etape O ; regles melodie-* de savoir/regles/lignes.json).
+// 1. Squelette : une note de l'accord par temps fort et par changement d'accord, tiree par une chaine de Markov du
+//    second ordre sous contraintes (Pachet, Roy et Barbieri 2011) : poids = attraction melodique de Lerdahl, biais
+//    d'arche, notes guides ; notes imposees (cadences, reprise aa') garanties sans boucle d'essais.
+// 2. Temps faibles : sons de l'accord, notes de passage, broderies (Open Music Theory), jamais de chromatisme.
+// 3. Temps forts eligibles : appoggiature ou retard, avec la chance "ornements".
+// La basse (posee ou voix grave) sert au critique : quintes et octaves entre temps forts successifs.
+LigneRole composerMelodie (const Base&, const Composition&, const ReglagesMelodie&);
+
+// Le critique de la melodie contre la basse (regle melodie-critique) : quintes, octaves et unissons paralleles ou
+// consecutifs entre deux notes du squelette successives (temps forts), et entre la derniere note d'un temps faible et
+// la note du temps fort qui suit. Les notes du squelette sont celles dont la raison commence par melodie-squelette,
+// melodie-cadence ou melodie-repetition. Erreur en texture independantes, licence en fusion.
+std::vector<Verdict> critiquerMelodie (const Base&, const Composition&, const LigneRole& melodie);
+
 // Noms stables des reglages, tels que la recette les ecrit.
 const char* nomJeu (JeuBasse);
 const char* nomApproche (Approche);
 const char* nomOrdre (OrdreArpege);
 const char* nomRedemarrage (Redemarrage);
+const char* nomDensite (DensiteMelodie);
 
 // Approche effective d'un reglage (la valeur par defaut du jeu si la recette ne la donne pas).
 Approche approcheDe (const ReglagesBasse&);

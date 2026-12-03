@@ -1303,3 +1303,50 @@ Ordre d'ecoute (recap du matin) :
    A juger : l'equilibre des trois roles, la marchante sous un arpege, quel jeu et quel ordre mettre par defaut.
 2. Dans Live (M2) : le modele "Compost quatre roles" ou le device Max regenere, un Set 0.1.x rouvert (il doit sonner
    pareil).
+
+
+## Etape O : melodie liee aux accords dans le moteur (2026-12-03), version 0.1.4, moteur 0.15.0
+
+- `compost::composerMelodie` (`moteur/src/lignes.cpp`, sans JUCE) et `critiquerMelodie`. Recette : `roles.melodie`
+  (`densite` blanches, noires ou croches ; `ambitus` 11 a 24, defaut 12 ; `phrase` en mesures, defaut 4 ; `registre`
+  do4 a sol5 ; `ornements` 0 a 1, defaut 0,2). Exports : piste MIDI "Melodie" canal 4, partie MusicXML P4 en cle de
+  sol ; rapport : chaque note avec sa regle ("mesure 1, temps 1  melodie-squelette : si4, tierce de l'accord"), la
+  part des sons de l'accord, les remarques et les verdicts basse contre melodie. Sans `roles.melodie`, fichiers
+  d'avant a l'octet (seule la ligne de version des rapports monte).
+- Algorithme : (1) squelette, un son de l'accord par temps fort et par changement d'accord, tire phrase par phrase
+  par une chaine de Markov du second ordre sous contraintes (Pachet, Roy et Barbieri 2011) : poids = attraction de
+  Lerdahl x biais d'arche x notes guides ; interdits : plus d'une octave, continuer apres un saut d'une quarte ou plus,
+  quintes et octaves avec la basse d'un temps fort au suivant ; notes imposees : cadences (tonique en fin de section,
+  2 ou 7 sur V, cadence parfaite) et reprise aa' (tete de la phrase 2 = tete de la phrase 1). (2) Temps faibles :
+  toutes les suites possibles de sons de l'accord, notes de passage et broderies (notes du mode seulement), tirees
+  selon l'attraction. (3) Temps forts de changement d'accord : appoggiature ou retard, avec la chance `ornements`,
+  refuses s'ils creent une faute avec la basse. Debut de phrase : poids a la racine carree (surprise placee).
+- Regles nouvelles (`savoir/regles/lignes.json`, test `melodie`, `moteur/tests/melodie_tests.cpp`) :
+  `melodie-squelette` (I, signee Claude en attente), `melodie-notes-guides`, `melodie-ornement`, `melodie-cadence`,
+  `melodie-repetition`, `melodie-contour`, `melodie-recherche`, `melodie-critique` (C), `melodie-intervalles`,
+  `melodie-phrase`, `melodie-surprise` (P), `melodie-rythme`, `melodie-registre` (I). Source lue pour la critique :
+  Open Music Theory, Second-species counterpoint, 2026-12-03. Hasard : usages 6 a 9.
+- MCP : `generer_progression(..., melodie="croches")` (essai `test_role_melodie`). Ligne de commande : la recette
+  suffit.
+- Decide en route (SUPPOSE, PALIER-3.md section 10) : note repetee 1/16 (a 1/4, la ligne pietinait sur une note) ;
+  la reprise se raccourcit par la fin avant de tomber (avec une basse marchante, les quintes et octaves bloquent
+  souvent la reprise entiere : o-jazz) ; pas d'echappee ni d'anticipation.
+- Relecture par un second agent (fuzz de 550 recettes au hasard : modes, styles, 2/4 3/4 4/4, un ou deux accords par
+  mesure, densites, ambitus, phrases, ornements, basse, texture ; MusicXML plein, MIDI relu, chaque ornement verifie
+  contre ses voisines ; references sans melodie identiques a l'octet). Corrige : une note de cadence n'est plus
+  reprise (phrase d'une mesure : la reprise passait devant la cadence) ; un ornement qui deplace la note du squelette
+  ne cree plus de quinte ou d'octave avec une basse qui bouge ; bonus du degre 3 apres la racine ; titres des regles
+  alignes sur le code. Note : dix rapports de `recettes/ecoute/reference` (k2-*, *-2) datent d'avant 0.14.0, laisses
+  tels quels (non compares par les tests).
+
+Ordre d'ecoute (recap du matin), rendus secs `recettes/ecoute/mp3/` (synthese simple, melodie en voix claire) :
+
+1. `o-pop.mp3` : sol majeur, I V vi IV puis vi IV I V, 100 BPM, basse fondamentale-quinte, melodie en croches. A
+   juger : le naturel du squelette (beaucoup de broderies), la reprise aa' (mesures 5 a 6 = 1 a 2), la fin du A sur sol
+   et du B en demi-cadence sur V.
+2. `o-jazz.mp3` : fa majeur, ii V I vi puis ii V iii vi ii V I I, basse marchante (corpus), motif charleston. A juger :
+   la melodie contre la marchante ; aucune note guide conjointe n'est tiree ici (le poids x4 ne suffit pas toujours :
+   dire s'il faut les imposer en jazz).
+3. `o-fx-mineur-plus.mp3` : la fx-mineur-plus, A tire au hasard puis i iv V7 i, basse tenue, noires. A juger : la
+   sensible sol# sur V7 (cadence parfaite sol#4 la4 a la fin), le retard la4 sol#4 des mesures 1 a 2.
+4. Les `.mid` de `recettes/ecoute/reference/o-*.mid` dans Live : pistes Basse, Accords, Melodie separees.
