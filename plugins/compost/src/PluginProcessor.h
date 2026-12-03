@@ -20,6 +20,17 @@ struct Partage
     std::atomic<int> chefs { 0 };
     std::atomic<std::uint64_t> meneur { 0 }; // identifiant de l'instance chef que suivent les pupitres, 0 : aucune
     compost_plugin::Diffusion diffusion;
+
+    // Reglages des roles (etape R, retour 2 de Fx : un pupitre affiche et edite les reglages de son role, synchro avec le
+    // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
+    // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
+    // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
+    static constexpr int nbReglagesRoles = 13;
+    std::atomic<float> roles[nbReglagesRoles] {};
+    std::atomic<bool> rolesPublies { false };
+    std::atomic<float> demandes[nbReglagesRoles] {};
+    std::atomic<std::uint32_t> numerosDemandes[nbReglagesRoles] {};
+    std::atomic<std::uint32_t> numerosAppliques[nbReglagesRoles] {};
 };
 Partage& partage() noexcept;
 
@@ -114,6 +125,22 @@ public:
     static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
+    // Reglages des roles (etape R) : un chef meneur les publie et applique les demandes des pupitres ; un pupitre en fait
+    // des miroirs (ecrits par le chef, jamais lus pour composer) et renvoie au chef ce qu'on y change (dernier geste
+    // gagnant). Fil de message (minuterie, 20 fois par seconde), appele aussi par les tests.
+    void synchroniserRoles();
+    static const char* const idsRoles[Partage::nbReglagesRoles];
+    // Les reglages du role "partie" dans idsRoles (premier rang, nombre) : ce que montre un pupitre de ce role.
+    static void reglagesDuRole (int partie, int& premier, int& nombre) noexcept;
+
+    // Notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2) : bit n = la note n sonne. Ecrit par le fil audio,
+    // lu par l'interface (la portee les montre).
+    std::atomic<std::uint64_t> notesEntrantes[2] {};
+    bool noteEntrante (int hauteur) const noexcept
+    {
+        return hauteur >= 0 && hauteur < 128 && ((notesEntrantes[hauteur / 64].load (std::memory_order_relaxed) >> (hauteur % 64)) & 1u) != 0;
+    }
+
     static juce::StringArray nomsDesRoles();   // Basse, Accords (version_etat 2) : reglage "role", alias depuis l'etape N
     static juce::StringArray nomsDesParties(); // Basse, Accords, Arpege, Melodie : reglage "partie" (etape N)
 
@@ -140,7 +167,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    std::atomic<int> editorWidth { 960 }, editorHeight { 720 }; // PluginEditor::largeurDefaut, hauteurDefaut
+    std::atomic<int> editorWidth { 1100 }, editorHeight { 780 }; // PluginEditor::largeurDefaut, hauteurDefaut
     // Filtre par style de la liste (etape H, regle style-filtre) : rang dans stylesPeses, -1 = tous. Affichage seulement,
     // garde dans l'etat (pas un parametre de l'hote : il ne change pas le son).
     std::atomic<int> filtreStyle { -1 };
@@ -186,6 +213,7 @@ private:
     {
         synchroniserEmplacement();
         synchroniserPartie();
+        synchroniserRoles();
         portVirtuel.suivre (pPort->load() > 0.5f);
     }
 
@@ -243,6 +271,14 @@ private:
     enum class Source { aucune, chef, diffusion };
 
     void declarerChef (bool chef) noexcept;
+    void releverEntrees (const juce::MidiBuffer&) noexcept;
+
+    // synchroniserRoles (fil de message seulement).
+    bool etaitMeneur = false;
+    std::uint32_t demandesVues[Partage::nbReglagesRoles] {};
+    bool miroirPret = false;
+    float miroirVu[Partage::nbReglagesRoles] {};
+    std::uint32_t envoyees[Partage::nbReglagesRoles] {}; // 0 : rien en attente
     void toutCouper (int echantillon) noexcept;
     void entrerCase (std::int64_t indice, double date, int echantillon) noexcept;
     bool prochaineFrappe (double& date) const noexcept;

@@ -26,21 +26,25 @@ const char* const modesDuPlugin[] = {
 };
 const int nbModes = static_cast<int> (std::size (modesDuPlugin));
 
+// Etape R (retour 3 de Fx, paliers/PALIER-4.md section 5) : chaque famille du plus sombre au plus lumineux, par l'ecart
+// au majeur (somme des degres alteres par rapport au majeur, b = -1, # = +1), a egalite la tierce mineure d'abord.
+// Diatoniques : Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien (Penn State, Bad Music Math, "The
+// modes" ; Open Music Theory, en sens inverse). Affichage seulement : les valeurs du reglage ne bougent pas.
 const EntreeModes ordreDesModes[] = {
-    { "Modes d'église", nullptr },
-    { nullptr, "lydien" }, { nullptr, "ionien" }, { nullptr, "mixolydien" }, { nullptr, "dorien" },
-    { nullptr, "eolien" }, { nullptr, "phrygien" }, { nullptr, "locrien" },
+    { "Modes diatoniques", nullptr },
+    { nullptr, "locrien" }, { nullptr, "phrygien" }, { nullptr, "eolien" }, { nullptr, "dorien" },
+    { nullptr, "mixolydien" }, { nullptr, "ionien" }, { nullptr, "lydien" },
     { "Fx", nullptr },
     { nullptr, "fx-mineur-plus" },
     { "Pentatoniques", nullptr },
-    { nullptr, "pentatonique-majeure" }, { nullptr, "pentatonique-mineure" }, { nullptr, "union-pentatonique" },
+    { nullptr, "pentatonique-mineure" }, { nullptr, "union-pentatonique" }, { nullptr, "pentatonique-majeure" },
     { "Mineur harmonique et ses modes", nullptr },
-    { nullptr, "mineur-harmonique" }, { nullptr, "phrygien-dominant" }, { nullptr, "lydien-diese-2" },
-    { nullptr, "ionien-diese-5" }, { nullptr, "dorien-diese-4" }, { nullptr, "locrien-becarre-6" },
-    { nullptr, "superlocrien-double-bemol-7" },
+    { nullptr, "superlocrien-double-bemol-7" }, { nullptr, "locrien-becarre-6" }, { nullptr, "phrygien-dominant" },
+    { nullptr, "mineur-harmonique" }, { nullptr, "dorien-diese-4" }, { nullptr, "ionien-diese-5" },
+    { nullptr, "lydien-diese-2" },
     { "Mineur mélodique et ses modes", nullptr },
-    { nullptr, "mineur-melodique" }, { nullptr, "lydien-dominant" }, { nullptr, "altere" }, { nullptr, "dorien-bemol-2" },
-    { nullptr, "lydien-augmente" }, { nullptr, "mixolydien-bemol-6" }, { nullptr, "locrien-becarre-2" },
+    { nullptr, "altere" }, { nullptr, "locrien-becarre-2" }, { nullptr, "dorien-bemol-2" }, { nullptr, "mixolydien-bemol-6" },
+    { nullptr, "mineur-melodique" }, { nullptr, "lydien-dominant" }, { nullptr, "lydien-augmente" },
 };
 const int nbEntreesModes = static_cast<int> (std::size (ordreDesModes));
 

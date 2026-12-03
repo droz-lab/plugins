@@ -58,7 +58,11 @@ l'etape P. Version 0.1.5 (2026-12-03, etape P du palier 3) : la melodie dans le 
 la melodie que le chef compose avec le moteur sur la grille de la mesure de l'hote, jugee contre la basse jouee ; une
 rangee "Melodie" du cadre secondaire regle, sur le chef, la densite, l'ambitus, la phrase et les ornements ; une piste
 Melodie montre sa ligne sur la portee (les accords en gris) ; un quatrieme clip, "Glisser la melodie". Fenetre de 690
-pixels de haut au moins (640 avant).
+pixels de haut au moins (640 avant). Version 0.1.6 (2026-12-03, etape R du palier 4) : retouches de l'interface (retours de Fx sur
+la 0.1.5) : taille par paliers 100 a 200 % et coin, textes plus grands, "Modes diatoniques" du plus sombre au plus
+lumineux, pupitre qui n'affiche que sa voix et edite les reglages de son role (synchro avec le chef), "Conduite des
+voix" et "Ecoute" (ex-Texture, ex-Temoin), un seul geste pour garder un accord, notes MIDI entrantes sur la portee, le
+de a la place de "Nouvelle", curseurs a crans. Le son ne change pas.
 
 ## Intention
 
@@ -127,9 +131,9 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max) |
 | role | Role (ancien, alias) | Basse, Accords | Accords | Le role du 0.1, garde pour l'ancien device Max et les automations des Sets 0.1.x : le tourner met `partie` a la meme valeur ; `partie` mise a Basse ou Accords le met pareil |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
-| gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu : modes d'eglise du plus clair au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, sous des intitules (valeurs du reglage inchangees) |
+| gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
 | rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10) |
-| graine | Graine | 0 a 9999 | 0 | 0 : la progression visee par le rang. Autre valeur : une voisine tiree pres du rang (a plus ou moins 5 % de masse), toujours la meme pour une valeur ; automatisable et mappable dans Live. "Nouvelle" en tire une autre (1 a 9999) |
+| graine | Graine | 0 a 9999 | 0 | 0 : la progression visee par le rang. Autre valeur : une voisine tiree pres du rang (a plus ou moins 5 % de masse), toujours la meme pour une valeur ; automatisable et mappable dans Live. Le de (ex-"Nouvelle", 0.1.6) en tire une autre (1 a 9999) |
 | emplacement | Emplacement | 1 a 8 | 1 | Rappelle un preset : les reglages du chef et les cases saisies ranges dans cet emplacement ; automatisable et mappable dans Live |
 
 ## Autres reglages (cadre secondaire, et poids des styles derriere les menus Style et Un peu de de la bande)
@@ -155,7 +159,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | poids_reggae | Poids reggae | 0 a 100 % | 0 % | Part du reggae (Chordonomicon : 1 548 grilles), comme poids_electro |
 | poids_metal | Poids metal | 0 a 100 % | 0 % | Part du metal (Chordonomicon : 4 328 grilles), comme poids_electro |
 | poids_punk | Poids punk | 0 a 100 % | 0 % | Part du punk (Chordonomicon : 7 587 grilles), comme poids_electro |
-| texture | Texture | Voix independantes, Voix en fusion | Voix independantes | Independantes : les voix evitent quintes et octaves paralleles, conduite classique. Fusion : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords |
+| texture | Conduite des voix (Texture avant 0.1.6) | Classique, En bloc | Classique | Curseur a crans. Classique (ex-"voix independantes") : les voix s'entendent separees, quintes et octaves paralleles, unissons et directes evites, au moins 4 voix en automatique. En bloc (ex-"voix en fusion") : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords, une voix par son de l'accord. Identifiant et valeurs inchanges |
 | sortie | Sortie | Son role, Les quatre voix | Son role | Les quatre voix : basse sur le canal 1 (la ligne du jeu de basse s'il y en a un) et accords sur le canal 2, pour un hote qui garde les canaux ; l'arpege n'y est pas (SUPPOSE, PALIER-3.md question 7) |
 | basse_jeu | Basse : jeu | Suivre le motif, Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante | Suivre le motif | Suivre le motif : la basse du 0.1 (voix grave realisee, jouee avec le motif d'accords, a son octave). Les autres : une ligne du moteur (regle `basse-jeu`), dans le registre mi1 a sol3, cible sur la voix grave de l'accord au premier temps (regle `basse-cible`) : tenue, la note a chaque temps, basse alternee, octaves en croches, walking bass (chemin et approche). Range dans les emplacements |
 | basse_approche | Basse : approche | Selon le jeu, Aucune, Diatonique, Par la quinte, Chromatique, Corpus jazz | Selon le jeu | La note juste avant l'accord suivant (regle `basse-approche`) ; selon le jeu : diatonique en marchante, aucune sinon ; corpus jazz : poids de FiloBass (`basse-approche-corpus`). Range dans les emplacements |
@@ -168,7 +172,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | melodie_ambitus | Ambitus | 11 a 19 demi-tons | 12 | Ecart entre la note la plus grave et la plus aigue, au milieu du registre do4 a sol5 (regle `melodie-intervalles`) ; 19 = tout le registre. Range dans les emplacements (0.1.5) |
 | melodie_phrase | Phrase | 1 a 16 mesures | 4 | Longueur d'une phrase : cadence a la fin de chacune (regles `melodie-phrase`, `melodie-cadence`), la deuxieme d'une paire reprend le debut de la premiere (`melodie-repetition`). Range dans les emplacements (0.1.5) |
 | melodie_ornements | Ornements | 0 a 100 % | 20 % | Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (regle `melodie-ornement`) ; 0 : que des sons de l'accord sur les temps forts. Range dans les emplacements (0.1.5) |
-| temoin | Temoin | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe |
+| temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe ; dans la bande du haut depuis 0.1.6 |
 | chiffrage | Chiffrage | Classique, Moderne | Classique | Affichage seulement. Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporte a la gamme majeure de la tonique (bVII, IM7, Vsus4). Propre a l'instance |
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Propre a l'instance |
 | port_virtuel | Port MIDI (menu "Coupe" ou un port du systeme) | Coupe, Allume | Coupe | Envoie aussi la sortie de l'instance (basse canal 1, accords canal 2) sur un port MIDI du systeme, choisi par son nom (garde dans l'etat, `port_nom`) ; sous Windows, un bouclage de Windows MIDI Services cree avant. Dans Live, chaque piste de son ecoute ce port sur son canal. Envoi sur un fil a part (jamais le fil audio), retard non compense, pas d'export hors temps reel. Propre a l'instance, pas range dans les emplacements. Essai, en attente de l'essai dans Live (0.0.13) |
@@ -180,87 +184,60 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Une seule page, trois profondeurs (plan d'architecture) ; fenetre de 960 x 720 par defaut, redimensionnable (760 x 690
-au moins depuis 0.1.5, 760 x 640 avant), taille gardee dans l'etat (une taille gardee plus petite, celle du 0.0.3 par exemple, est agrandie au minimum).
+Etat 0.1.6 (etape R, retouches de `paliers/PALIER-4.md` qui ne dependent pas de la maquette ; la refonte complete suit
+la maquette, chaine 4 etape V et chaine 5).
 
-- En-tete Droz. Bande du haut : a gauche l'instance (Mode, Role, l'un sous l'autre), un filet, puis les reglages du
-  chef sur deux rangees : Tonique, Gamme, Style, Un peu de, Commune -> Rare (curseur, valeur en %) ; Graine (curseur et valeur
-  a taper) avec le bouton "Nouvelle" (tire une autre graine de 1 a 9999, jamais la meme : une voisine pres du rang),
-  et les 8 boutons d'Emplacement (l'emplacement courant est allume). Glisser le curseur Commune -> Rare remet la graine
-  a 0 (il vise alors une progression precise).
-- A droite du cycle, sur sa hauteur, le cadre "Progressions" (0.0.10) : la liste des 500 progressions les plus
-  communes du style pour les reglages du chef (toutes s'il y en a moins), une ligne chacune : rang, chiffrage (ecriture
-  choisie), part du style (probabilite du modele, pas un nombre de morceaux), etiquette : le style ou elle est la plus
-  courante et son score (0.0.11, regle `style-score` : "Jazz 2,6" = 2,6 fois plus courante en jazz qu'en moyenne des
-  styles, montre a partir de 1), sinon "rotation du n" (une boucle deja listee jouee a partir d'une autre case). Sous
-  les accords, en petit, les familles de fonctions de la progression (0.0.12, regles `famille-...`,
-  `savoir/regles/familles-fonctions.json` : "andalouse, parfaite, demi-cadence"). L'info-bulle d'une ligne donne les
-  douze scores (sept avant 0.1.1) et les noms entiers des familles. Sous la liste, cote a cote, les deux entrees : le filtre par style
-  (regle `style-filtre`, 0.0.11) : "Tous les styles" ou un style, qui montre seulement les lignes de score d'au moins 1
-  dans ce style ; le filtre par famille (regle `famille-filtre`, 0.0.12) : "Toutes les familles" ou une famille, qui
-  montre seulement les lignes qui la portent, toujours de la plus commune a la plus rare. Les deux s'ajoutent ("n sur
-  500" a droite de "Choisir") ; le numero reste le rang dans la liste entiere, rien n'est retire du catalogue (le
-  curseur et Nouvelle la parcourent toujours toute). Propres a l'instance, gardes dans l'etat (le filtre par famille par
-  l'identifiant de sa regle). Au-dessus :
-  la part du style montree et le nombre de progressions permises. La ligne jouee est en orange ; jouee hors de la liste :
-  "Jouee : hors de la liste (plus rare)". Clic sur une ligne : on entend la progression (ses accords l'un apres
-  l'autre, 0,6 s chacun, comme l'ecoute du selecteur) et elle est preselectionnee ; double-clic, Entree ou "Choisir" :
-  elle est jouee, ses accords sont enregistres et le curseur Commune -> Rare se pose sur elle. Rien ne recouvre : le
-  cadre secondaire et le selecteur gardent toute la largeur sous le cycle. Sur un pupitre, la liste est grisee.
-- Cadre secondaire "Cycle, roles et sortie" (etapes N et P) : quatre rangees. Accords, sons, duree, motif, texture,
-  sortie, temoin ; puis les roles : basse (jeu, approche), un filet, arpege (ordre, vitesse, octaves, gate,
-  redemarrage) ; puis la melodie (densite, ambitus, phrase, ornements), un filet, les notes communes et le port MIDI ;
-  reglages des roles grises sur un pupitre ; puis les quatre clips.
-- Piste Melodie (etape P) : la portee du haut montre la melodie, une tete noire par note a sa date dans la case (sans
-  rythme ecrit), lignes supplementaires et alterations par mesure comme les accords ; les accords passent en gris, sans
-  leurs noms ; les notes de la case jouee en orange. Melodie sans orthographe : elle joue, une ligne le dit a la place.
-- Au centre, le cycle : une case par accord (les 16 cases si le cycle est joue deux fois), son chiffrage, "fixee"
-  (carre orange : reglee ici) ou "libre" (donnee par la progression choisie), le numero de la case dans le cycle ; la case jouee est
-  cerclee d'orange, les notes du role joue y passent en orange. Les quatre voix sur un grand systeme continu sous les cases : cle de sol et
-  cle de fa, armature de la tonalite (la meme que l'export MusicXML, armature modale pour les modes d'eglise), une
-  ronde par voix (basse et tenor sur la portee du bas, alto et soprano sur celle du haut), lignes supplementaires,
-  alterations (dessinees quand elles different de l'armature ou de ce qui court dans la mesure, comme dans le
-  MusicXML ; seule difference, une note liee depuis la case d'avant y garderait son alteration, cas qui ne se
-  presente pas tant que deux cases voisines portent des accords differents), barre a chaque fin de mesure, et le nom francais de chaque note a cote de sa tete, avec son octave a la
-  francaise (La3 = 440 Hz, Do3 = do central ; Fa#4, Sib2). Les voix du role joue en clair, les autres en gris. Une case trop etroite pour les
-  noms les cache ; l'info-bulle de chaque case les donne toujours, avec l'octave a la francaise (La3 = 440 Hz).
-  L'orthographe vient du moteur (`compost::orthographier`, regle export-orthographe). Glyphes de la police SMuFL
-  Leland (SIL OFL 1.1, `notation/`), embarquee telle quelle.
-- Au-dessus du cycle : l'aide du clic a gauche, le reglage Chiffrage a droite (la ou se voit son effet, visible aussi
-  quand le selecteur est ouvert).
-- Cadre "Cycle et sortie" : Accords, Sons, Duree, Motif, Texture, Sortie, Temoin ; dessous les deux zones a glisser,
-  Notes communes et Port MIDI (0.0.13 ; le pied dit si le port est ouvert, absent ou pas choisi).
-- Ecoute au clic : un clic sur une tete de note de la portee fait entendre cette note seule (sur le canal de sa voix,
-  meme si l'instance joue l'autre role) ; un clic ailleurs dans une case du cycle (chef comme pupitre) fait entendre
-  son accord tel qu'il est ecrit ;
-  un clic sur un accord du selecteur fait entendre cet accord (basse : sa note de basse, entre mi2 et re#3 ; dessus :
-  ses autres sons serres au-dessus du sol3) et le preselectionne. Une seconde, sur la sortie MIDI de la piste et dans
-  le temoin, a l'arret comme en lecture ; memes voix que la lecture (le role, ou les quatre en sortie "les quatre
-  voix"), memes canaux et velocites. Une note que la lecture fait deja sonner n'est ni rejouee ni coupee, et une
-  note de l'ecoute que la lecture attaque continue sans second note-on (la lecture la reprend) ; un nouveau clic
-  arrete l'ecoute precedente ; le contournement coupe tout, et un clic fait pendant le contournement ne sonne pas
-  plus tard. Doublure : la fondamentale (jamais la basse d'un renversement).
-- Selecteur d'accords (clic sur une case du chef) : un panneau de la fenetre qui prend la place du cadre "Cycle et
-  sortie", sous le cycle qui reste visible et se resserre (rien ne se recouvre) ; fermer rend le cadre. En haut, le
-  numero de la case et son etat, la saisie, "Fixer" et "Fermer". Puis, chaque rangee avec son libelle a gauche, les
-  suggestions du moteur pour cette case (8 au plus, les plus probables d'abord), chacune avec une barre et son
-  pourcentage ; dessous, les accords du mode a place fixe, dans l'ordre des degres (triades, puis septiemes en quatre
-  sons), grises si le moteur ne peut pas les poser la ; puis les emprunts (dominantes secondaires, puis accords
-  majeurs et mineurs des modes paralleles : majeur, mineur naturel et harmonique, mixolydien, dorien, phrygien,
-  lydien, mineur melodique ; 16 au plus). Un clic fait entendre l'accord et le preselectionne (cadre clair) ;
-  "Fixer", Entree ou un double-clic l'imposent a la case, et le selecteur reste ouvert (on passe a une autre case en
-  cliquant dans le cycle). Recliquer l'accord fixe (allume, toujours cliquable, ajoute en tete des emprunts s'il a ete
-  tape hors des listes) le rend a la graine tout de suite ; un chiffrage tape a la main s'impose aussi ("Fixer" ou
-  Entree, il passe avant la preselection), lu d'abord dans l'ecriture affichee, l'autre en repli ; "Fixer" sans
-  preselection ni texte libere ; un refus s'affiche a cote du titre. Les chiffrages s'affichent dans l'ecriture
-  choisie, la case range toujours le classique. Echap ou
-  "Fermer" ferme (une preselection non fixee est oubliee). Les suggestions se calculent hors du fil de l'interface (jusqu'a 0,5 s) ; changer
-  la gamme, les sons, la longueur du cycle, la tonique, l'emplacement ou le chiffrage rouvre le selecteur sur la meme case (ou le
-  ferme si elle sort du cycle).
-- Sur un pupitre, les reglages du chef sont grises (le role, la sortie, le temoin et les clips restent) et le cycle
-  ne s'ouvre pas.
-- Info-bulle sur chaque controle ; double-clic sur un curseur = valeur par defaut (sur un menu, le clic ouvre la
-  liste : le defaut est dans l'info-bulle). Couleurs, polices et controles de `droz::ui` seulement.
+- Taille (retour 1) : la page est dessinee a 1100 x 780 et mise a l'echelle de la fenetre, rapport fixe. Boutons
+  100 %, 125 %, 150 %, 200 % au-dessus du cycle, coin en bas a droite entre 80 % et 200 %. Taille gardee dans l'etat ;
+  une taille d'avant 0.1.6 (autre rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes
+  en capitales 11, chiffrages et noms d'accords 14 ; le pied et les boutons viennent de droz::ui, 10 et 11).
+- En-tete Droz. Bande du haut : a gauche l'instance, Mode (Chef, Pupitre) et Role (Basse, Accords, Arpege, Melodie)
+  en curseurs a crans, un filet. Chef : Tonique, Gamme, Style, Un peu de, Commune -> Rare ; dessous Graine et le de
+  (ex-"Nouvelle" : tire une autre graine de 1 a 9999, jamais la meme, une voisine pres du rang), les 8 boutons
+  d'Emplacement, Ecoute (ex-Temoin). Pupitre : "Pupitre de la basse : suit le chef. Tonalite : ..." en lecture, et
+  Ecoute. Glisser Commune -> Rare remet la graine a 0.
+- Au-dessus du cycle : l'aide du clic a gauche, Taille, Chiffrage (curseur a crans) a droite.
+- Curseurs a crans (retour 7) : tout reglage de 5 options au plus (mode, role, sons, duree, conduite des voix, sortie,
+  chiffrage, notes communes, octaves et redemarrage de l'arpege, densite de la melodie) : toutes les options ecrites
+  sous le curseur, la courante en clair, un clic sur une option la choisit, double-clic = defaut. Au-dela (accords,
+  motif, gamme, jeux de basse, ordre et vitesse d'arpege, ambitus, phrase) : menus.
+- A droite du cycle (chef seulement) : le cadre "Progressions" : les 500 progressions les plus communes du style pour
+  les reglages du chef, une ligne chacune (rang, chiffrage, part du style, etiquette de style et score, familles de
+  fonctions en petit), filtres par style et par famille dessous (propres a l'instance, gardes dans l'etat). La ligne
+  jouee est en orange ; jouee hors de la liste : "Jouee : hors de la liste (plus rare)". Un seul geste (retour 10) :
+  clic = on entend la progression (0,6 s par accord) et elle est a l'essai ; reclic sur la meme ligne (ou Entree) = elle
+  est gardee (accords enregistres, Commune -> Rare pose sur elle). Plus de bouton "Choisir" ni de double-clic a part.
+- Au centre, le cycle : une case par accord, son chiffrage, "fixee" ou "libre" (chef), le numero ; la case jouee
+  cerclee d'orange. Les voix sur un grand systeme (cles, armature, rondes, alterations, lignes supplementaires, barres,
+  nom francais de chaque note avec son octave a la francaise, La3 = 440 Hz). Chef : les voix du role joue en clair, les
+  autres en gris. Pupitre (retour 2) : seulement sa voix (basse : la voix grave ; accords et arpege : les trois voix du
+  haut ; melodie : sa ligne), rien de grise. Piste Melodie : la melodie sur la portee du haut. Glyphes Leland (SIL OFL).
+- Notes MIDI entrantes (retour 11, volet 2) : une note jouee au clavier vers le plugin s'affiche sur la portee, en gris
+  clair, au bout de la case jouee (la premiere a l'arret), le temps qu'elle sonne ; sous le do central sur la portee du
+  bas ; orthographe simple dans l'armature. Elle n'est pas renvoyee en sortie.
+- Ecoute au clic : un clic sur une tete de note fait entendre cette note seule ; un clic ailleurs dans une case (chef
+  comme pupitre) fait entendre son accord. Une seconde, sur la sortie MIDI et dans l'Ecoute, a l'arret comme en
+  lecture, memes voix, canaux et velocites que la lecture ; une note deja jouee par la lecture n'est ni rejouee ni
+  coupee ; un nouveau clic arrete l'ecoute precedente.
+- Cadre "Cycle, roles et sortie" (chef) : Accords, Sons, Duree, Motif, Conduite des voix, Sortie ; Basse (jeu,
+  approche), un filet, Arpege (ordre, vitesse, octaves, gate, redemarrage) ; Melodie (densite, ambitus, phrase,
+  ornements), un filet, Notes communes, Port MIDI ; les quatre clips a glisser.
+- Cadre du pupitre (retour 2) : "Basse : comment elle joue" (ou Accords, Arpege, Melodie) : les reglages de son role
+  seulement (Accords : motif et conduite des voix), editables ; puis Sortie, Notes communes, Port MIDI ; son clip. Les
+  reglages des roles restent ceux du chef : le pupitre en garde un miroir, ce qu'on y change part au chef (comme un
+  geste d'automation) et revient sur toutes les instances, dernier geste gagnant (`synchroniserRoles`, 20 fois par
+  seconde ; SUPPOSE : l'automation se fait sur le chef).
+- Selecteur d'accords (clic sur une case du chef) : un panneau qui prend la place du cadre sous le cycle (rien ne se
+  recouvre). En haut, la case et son etat, la saisie, "Fermer". Puis les suggestions du moteur (8 au plus, barre et
+  pourcentage), les accords du mode a place fixe (grises si le moteur ne peut pas les poser la), les emprunts (16 au
+  plus). Un seul geste (retour 10) : clic = on entend l'accord, il est a l'essai (cadre clair) ; reclic = il est garde
+  (fixe a la case, allume), le selecteur reste ouvert ; clic sur l'accord garde = la case est liberee. Un chiffrage tape
+  s'impose par Entree (lu dans l'ecriture affichee, l'autre en repli) ; Entree sans texte garde l'accord a l'essai. Plus
+  de bouton "Fixer". Echap ou "Fermer" ferme. Les suggestions se calculent hors du fil de l'interface ; changer gamme,
+  sons, longueur, tonique, emplacement ou chiffrage rouvre le selecteur sur la meme case.
+- Info-bulle sur chaque controle ; double-clic sur un curseur = valeur par defaut. Couleurs, polices et controles de
+  `droz::ui` seulement (le curseur a crans et le de sont composes dans le plugin avec ses couleurs et polices :
+  proposition de les verser a `droz::ui`, PR `commun:` a faire).
 
 ## Emplacements et saisie accord par accord
 

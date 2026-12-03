@@ -1749,11 +1749,49 @@ void retoursA()
             ordre.push_back (ordreDesModes[e].mode);
         }
         const bool uneFois = std::all_of (vus.begin(), vus.end(), [] (int n) { return n == 1; });
-        const std::vector<std::string> eglise { "lydien", "ionien", "mixolydien", "dorien", "eolien", "phrygien", "locrien" };
-        verifier (uneFois && inconnus == 0 && ordreDesModes[0].intitule != nullptr && intitules >= 4,
-                  "gammes : chaque mode de la base une fois dans le menu, sous des intitules");
-        verifier (ordre.size() >= 8 && std::equal (eglise.begin(), eglise.end(), ordre.begin()) && ordre[7] == "fx-mineur-plus",
-                  "gammes : Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien, puis fx-mineur-plus");
+        // Etape R (retour 3) : "Modes diatoniques", du plus sombre au plus lumineux.
+        const std::vector<std::string> diatoniques { "locrien", "phrygien", "eolien", "dorien", "mixolydien", "ionien", "lydien" };
+        verifier (uneFois && inconnus == 0 && ordreDesModes[0].intitule != nullptr && intitules >= 4
+                      && juce::String::fromUTF8 (ordreDesModes[0].intitule) == "Modes diatoniques",
+                  "gammes : chaque mode de la base une fois dans le menu, sous des intitules, \"Modes diatoniques\" en tete");
+        verifier (ordre.size() >= 8 && std::equal (diatoniques.begin(), diatoniques.end(), ordre.begin()) && ordre[7] == "fx-mineur-plus",
+                  "gammes : Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien, puis fx-mineur-plus");
+        // Chaque famille du plus sombre au plus lumineux : ecart au majeur (somme des alterations des degres) croissant,
+        // a egalite la tierce mineure d'abord (PALIER-4.md, section 5).
+        {
+            bool trie = true;
+            juce::String detail;
+            int ecartAvant = -100, tierceAvant = -1;
+            for (int e = 0; e < nbEntreesModes; ++e)
+            {
+                if (ordreDesModes[e].intitule != nullptr)
+                {
+                    ecartAvant = -100;
+                    tierceAvant = -1;
+                    continue;
+                }
+                const auto* mode = base.mode (ordreDesModes[e].mode);
+                if (mode == nullptr)
+                {
+                    trie = false;
+                    continue;
+                }
+                int ecart = 0, tierce = 0; // tierce : 0 mineure, 1 majeure ou absente
+                tierce = 1;
+                for (const auto& d : mode->degres)
+                {
+                    ecart += d.alteration;
+                    if (d.nominal == 3 && d.alteration < 0)
+                        tierce = 0;
+                }
+                detail << juce::String (ordreDesModes[e].mode) << " " << ecart << ", ";
+                if (ecart < ecartAvant || (ecart == ecartAvant && tierce < tierceAvant))
+                    trie = false;
+                ecartAvant = ecart;
+                tierceAvant = tierce;
+            }
+            verifier (trie, "gammes : chaque famille du plus sombre au plus lumineux (ecart au majeur, puis tierce)", detail);
+        }
         verifier (PluginProcessor::nomsDesModes().size() == nbModes && std::string (modesDuPlugin[5]) == "eolien",
                   "gammes : valeurs du parametre inchangees (ordre de la base, eolien = 5)");
     }
@@ -2036,21 +2074,31 @@ void retours006()
             while (! sel.relever() && juce::Time::getMillisecondCounter() < fin)
                 juce::Thread::sleep (10);
             juce::TextButton* cible = nullptr;
-            juce::TextButton* fixer = nullptr;
+            bool sansFixer = true;
             for (auto* enfant : sel.getChildren())
                 if (auto* bouton = dynamic_cast<juce::TextButton*> (enfant))
                 {
-                    if (bouton->getButtonText() == "Fixer")
-                        fixer = bouton;
-                    else if (cible == nullptr && bouton->getButtonText().isEmpty() && bouton->isEnabled() && ! bouton->getToggleState())
+                    sansFixer = sansFixer && bouton->getButtonText() != "Fixer";
+                    if (cible == nullptr && bouton->getButtonText().isEmpty() && bouton->isEnabled() && ! bouton->getToggleState())
                         cible = bouton;
                 }
-            if (cible != nullptr && fixer != nullptr)
+            if (cible != nullptr && sansFixer)
             {
+                // Etape R (retour 10) : un seul geste. Clic : on entend, a l'essai ; reclic : garde ; clic sur l'allume :
+                // libere.
                 cible->onClick();
-                attend = p.casesSaisies()[2][0] == 0 && sel.isVisible();
-                fixer->onClick();
+                attend = p.casesSaisies()[2][0] == 0 && sel.isVisible() && sel.aLEssai().isNotEmpty();
+                cible->onClick();
                 fixe = p.casesSaisies()[2][0] != 0 && sel.isVisible();
+                const auto garde = sel.aLEssai();
+                editeur->ouvrirSelecteur (2); // comme le rappel differe du selecteur apres un choix
+                juce::TextButton* allume = nullptr;
+                for (auto* enfant : sel.getChildren())
+                    if (auto* bouton = dynamic_cast<juce::TextButton*> (enfant); bouton != nullptr && bouton->getToggleState())
+                        allume = bouton;
+                if (allume != nullptr)
+                    allume->onClick();
+                fixe = fixe && garde.isEmpty() && allume != nullptr && p.casesSaisies()[2][0] == 0;
             }
         }
         // Clic puis Entree : la case est fixee (le bouton ne garde pas le focus clavier).
@@ -2078,8 +2126,8 @@ void retours006()
             }
         }
         verifier (entree && sansFocus, "selecteur : clic puis Entree fixe la case ; les accords ne prennent pas le focus clavier");
-        verifier (attend, "selecteur : un clic fait entendre l'accord sans fixer la case ni fermer");
-        verifier (fixe, "selecteur : Fixer impose l'accord entendu, le selecteur reste ouvert");
+        verifier (attend, "selecteur : un clic fait entendre l'accord et le met a l'essai, sans fixer la case ni fermer");
+        verifier (fixe, "selecteur : un seul geste, reclic garde l'accord (selecteur ouvert), clic sur l'allume libere ; plus de bouton Fixer");
         p.editorBeingDeleted (ed.get());
     }
 }
@@ -2284,14 +2332,15 @@ void retours005()
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
         auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
         juce::Component* cycle = nullptr;
-        juce::ComboBox* menuChiffrage = nullptr;
-        for (auto* enfant : ed->getChildren())
-        {
-            if (dynamic_cast<Cycle*> (enfant) != nullptr)
-                cycle = enfant;
-            if (auto* boite = dynamic_cast<juce::ComboBox*> (enfant); boite != nullptr && boite->getTooltip().startsWith ("Classique"))
-                menuChiffrage = boite;
-        }
+        Crans* menuChiffrage = nullptr;
+        if (editeur != nullptr)
+            for (auto* enfant : editeur->contenuInterne().getChildren())
+            {
+                if (dynamic_cast<Cycle*> (enfant) != nullptr)
+                    cycle = enfant;
+                if (auto* x = dynamic_cast<Crans*> (enfant); x != nullptr && x->getTooltip().startsWith ("Classique : lu"))
+                    menuChiffrage = x;
+            }
         bool place = cycle != nullptr && menuChiffrage != nullptr && menuChiffrage->getBottom() <= cycle->getY()
                      && menuChiffrage->isVisible();
         if (editeur != nullptr)
@@ -2314,9 +2363,10 @@ void graineInterface()
     p.chef().attendre (20000);
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
     juce::Slider* curseur = nullptr;
-    for (auto* enfant : ed->getChildren())
-        if (auto* s = dynamic_cast<juce::Slider*> (enfant); s != nullptr && s->getMaximum() > 9000.0)
-            curseur = s;
+    if (auto* editeur = dynamic_cast<PluginEditor*> (ed.get()))
+        for (auto* enfant : editeur->contenuInterne().getChildren())
+            if (auto* s = dynamic_cast<juce::Slider*> (enfant); s != nullptr && s->getMaximum() > 9000.0)
+                curseur = s;
     juce::String vues;
     int differentes = 0;
     std::string avant;
@@ -2450,17 +2500,17 @@ void retoursB()
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
         auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
         verifier (ed != nullptr && ed->getWidth() == PluginEditor::largeurDefaut && ed->getHeight() == PluginEditor::hauteurDefaut,
-                  "interface : taille par defaut 960 x 720");
+                  "interface : taille par defaut 1100 x 780 (100 %)");
         if (editeur != nullptr)
         {
             juce::Component* cycle = nullptr;
             juce::Component* menuSons = nullptr;
-            for (auto* enfant : editeur->getChildren())
+            for (auto* enfant : editeur->contenuInterne().getChildren())
             {
                 if (dynamic_cast<Cycle*> (enfant) != nullptr)
                     cycle = enfant;
-                if (auto* boite = dynamic_cast<juce::ComboBox*> (enfant); boite != nullptr && boite->getTooltip().startsWith ("Triades"))
-                    menuSons = boite;
+                if (auto* x = dynamic_cast<Crans*> (enfant); x != nullptr && x->getTooltip().startsWith ("Triades"))
+                    menuSons = x;
             }
             for (auto [l, h] : { std::pair { PluginEditor::largeurDefaut, PluginEditor::hauteurDefaut },
                                  std::pair { PluginEditor::largeurMin, PluginEditor::hauteurMin } })
@@ -2475,7 +2525,7 @@ void retoursB()
                 for (auto* enfant : sel.getChildren())
                     tout = tout && enfant->isVisible();
                 const bool separes = cycle != nullptr && ! cycle->getBounds().intersects (sel.getBounds())
-                                     && ed->getLocalBounds().contains (sel.getBounds()) && cycle->getHeight() >= 200;
+                                     && editeur->contenuInterne().getLocalBounds().contains (sel.getBounds()) && cycle->getHeight() >= 200;
                 verifier (sel.isVisible() && separes && menuSons != nullptr && ! menuSons->isVisible(),
                           "interface : selecteur sous le cycle, a la place du cadre, sans recouvrement", juce::String (l) + " x " + juce::String (h));
                 if (l == PluginEditor::largeurDefaut)
@@ -2502,8 +2552,13 @@ void retoursB()
         p.editorHeight = 560; // taille par defaut du 0.0.3
         p.getStateInformation (bloc);
         q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (q.editorWidth.load() >= PluginEditor::largeurMin && q.editorHeight.load() >= PluginEditor::hauteurMin,
-                  "etat : une fenetre de 800 x 560 gardee par le 0.0.3 est agrandie au minimum");
+        const auto ancienne = PluginEditor::tailleDepart (q.editorWidth.load(), q.editorHeight.load());
+        const auto a015 = PluginEditor::tailleDepart (960, 720);
+        verifier (ancienne == juce::Point<int> (PluginEditor::largeurBase, PluginEditor::hauteurBase) && a015 == ancienne,
+                  "etat : une fenetre gardee avant 0.1.6 (800 x 560, 960 x 720) s'ouvre a 100 %");
+        verifier (PluginEditor::tailleDepart (1375, 975) == juce::Point<int> (1375, 975)
+                      && PluginEditor::tailleDepart (3000, 2127) == juce::Point<int> (2200, 1560),
+                  "etat : une taille au rapport de la page est reprise, bornee a 200 %");
     }
 }
 
@@ -4296,6 +4351,143 @@ void etapeP()
     }
 }
 
+/** Etape R (0.1.6, retouches de PALIER-4.md) : pupitre qui n'affiche que sa voix et renvoie ses reglages au chef, notes
+    MIDI entrantes sur la portee, curseurs a crans, taille par paliers. */
+void etapeR()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto val = [] (Banc& b, const char* id) { return b.plugin->apvts.getRawParameterValue (id)->load(); };
+
+    // Reglages des roles : le pupitre les recoit du chef ; ce qu'on y change va au chef (dernier geste gagnant).
+    {
+        auto chef = std::make_unique<Banc>();
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieBasse));
+        chef->bloc(); // le chef se declare meneur
+        chef->regler ("basse_jeu", 3.0f);
+        chef->regler ("arpege_octaves", 3.0f);
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        const bool recu = val (pupitre, "basse_jeu") == 3.0f && val (pupitre, "arpege_octaves") == 3.0f;
+
+        pupitre.regler ("basse_jeu", 5.0f); // geste sur le pupitre
+        pupitre.plugin->synchroniserRoles(); // la demande part
+        pupitre.plugin->synchroniserRoles(); // pas encore appliquee : la valeur d'ici reste
+        const bool garde = val (pupitre, "basse_jeu") == 5.0f;
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        const bool renvoye = val (*chef, "basse_jeu") == 5.0f && val (pupitre, "basse_jeu") == 5.0f;
+
+        chef->regler ("basse_jeu", 1.0f); // puis un geste sur le chef
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        const bool suit = val (pupitre, "basse_jeu") == 1.0f;
+        verifier (recu && garde && renvoye && suit, "pupitre : reglages des roles recus du chef, renvoyes au chef, synchro dans les deux sens",
+                  juce::String (recu ? 1 : 0) + juce::String (garde ? 1 : 0) + juce::String (renvoye ? 1 : 0) + juce::String (suit ? 1 : 0));
+
+        // L'interface du pupitre : sa voix et les reglages de son role, rien de grise.
+        chef->plugin->chef().attendre (20000);
+        pupitre.secondes (0.2);
+        juce::MidiBuffer entree;
+        entree.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 0);
+        entree.addEvent (juce::MidiMessage::noteOn (1, 43, (juce::uint8) 100), 0);
+        juce::AudioBuffer<float> audio (2, 512);
+        pupitre.plugin->processBlock (audio, entree);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (pupitre.plugin->createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool seulement = editeur != nullptr, rienDeGrise = true;
+        if (editeur != nullptr)
+        {
+            editeur->adapter();
+            for (auto* enfant : editeur->contenuInterne().getChildren())
+                rienDeGrise = rienDeGrise && (! enfant->isVisible() || enfant->isEnabled());
+            seulement = ! editeur->listeProgressions().isVisible() && ! editeur->curseurRang().isVisible()
+                        && ! editeur->boutonDe().isVisible();
+            int roles = 0;
+            for (auto* enfant : editeur->contenuInterne().getChildren())
+                if (auto* boite = dynamic_cast<juce::ComboBox*> (enfant); boite != nullptr && boite->isVisible()
+                                                                             && (boite->getTooltip().startsWith (juce::String::fromUTF8 ("Comment la basse"))
+                                                                                 || boite->getTooltip().startsWith (juce::String::fromUTF8 ("Dans quel ordre"))))
+                    ++roles;
+            seulement = seulement && roles == 1; // le jeu de basse, pas l'ordre d'arpege
+            ecrire (*ed, "compost-pupitre.png", 2.0f);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f); // dessine le cycle
+            juce::ignoreUnused (img);
+        }
+        verifier (seulement && rienDeGrise, "pupitre : n'affiche que sa voix et les reglages de son role, rien de grise");
+        verifier (pupitre.plugin->noteEntrante (64) && pupitre.plugin->noteEntrante (43) && ! pupitre.plugin->noteEntrante (65)
+                      && editeur != nullptr && editeur->cycleInterne().entrantesDessinees == 2,
+                  "notes MIDI entrantes : relevees par le fil audio et dessinees sur la portee",
+                  editeur != nullptr ? juce::String (editeur->cycleInterne().entrantesDessinees) : juce::String());
+        entree.clear();
+        entree.addEvent (juce::MidiMessage::noteOff (1, 64), 0);
+        pupitre.plugin->processBlock (audio, entree);
+        const bool unSeul = ! pupitre.plugin->noteEntrante (64) && pupitre.plugin->noteEntrante (43);
+        entree.clear();
+        entree.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+        pupitre.plugin->processBlock (audio, entree);
+        verifier (unSeul && ! pupitre.plugin->noteEntrante (43), "notes MIDI entrantes : note-off et tout couper les effacent");
+        pupitre.plugin->editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+
+    // Taille : paliers, rapport fixe, etat garde ; la page se dessine a la taille de base.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        if (editeur != nullptr)
+        {
+            editeur->choisirEchelle (1.5f);
+            ok = ed->getWidth() == 1650 && ed->getHeight() == 1170 && p.editorWidth.load() == 1650
+                 && editeur->contenuInterne().getWidth() == PluginEditor::largeurBase && std::abs (editeur->echelle() - 1.5f) < 0.001f;
+            ecrire (*ed, "compost-interface-150.png", 1.0f);
+            editeur->choisirEchelle (1.25f);
+            ok = ok && ed->getWidth() == 1375 && p.editorHeight.load() == 975;
+            editeur->choisirEchelle (5.0f);
+            ok = ok && ed->getWidth() == 2200;
+        }
+        verifier (ok, "taille : paliers 150 et 125 %, borne a 200 %, gardee dans l'etat, page a la taille de base");
+        p.editorBeingDeleted (ed.get());
+    }
+
+    // Curseurs a crans : un clic sur une option la choisit (geste complet) ; noms de facade.
+    {
+        PluginProcessor p;
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        Crans* conduite = nullptr;
+        if (editeur != nullptr)
+            for (auto* enfant : editeur->contenuInterne().getChildren())
+                if (auto* x = dynamic_cast<Crans*> (enfant); x != nullptr && x->options.contains ("En bloc"))
+                    conduite = x;
+        bool ok = conduite != nullptr && conduite->options.size() == 2;
+        if (ok)
+        {
+            conduite->curseur.setValue (1.0, juce::sendNotificationSync);
+            ok = p.apvts.getRawParameterValue ("texture")->load() == 1.0f;
+        }
+        verifier (ok && p.apvts.getParameter ("texture")->getName (64) == "Conduite des voix"
+                      && p.apvts.getParameter ("temoin")->getName (64) == juce::String::fromUTF8 ("Écoute"),
+                  "crans : Conduite des voix (Classique, En bloc) relie au reglage texture ; Temoin renomme Ecoute");
+        p.editorBeingDeleted (ed.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -4320,6 +4512,7 @@ int main()
     portJ();
     etapeN();
     etapeP();
+    etapeR();
 
     {
         Banc b;

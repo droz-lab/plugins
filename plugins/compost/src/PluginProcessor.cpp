@@ -167,7 +167,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::StringArray { juce::String::fromUTF8 ("Son rôle"), "Les quatre voix" }, 0));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "temoin", 1 },
-        juce::String::fromUTF8 ("Témoin"),
+        juce::String::fromUTF8 ("Écoute"),
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
         0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
@@ -193,8 +193,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "rythme", 1 }, "Rythme (ancien, muet)",
         juce::StringArray { "Un par mesure", "Deux par mesure" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "texture", 1 }, "Texture",
-        juce::StringArray { juce::String::fromUTF8 ("Voix indépendantes"), "Voix en fusion" }, 0));
+        juce::ParameterID { "texture", 1 }, "Conduite des voix",
+        juce::StringArray { "Classique", "En bloc" }, 0)); // etape R (retour 13) : ex-"Texture, Voix independantes / en fusion"
 
     // Palier 2, etape 4 : preset choisi depuis l'hote (plan : plutot que la liste de programmes VST3).
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "emplacement", 1 }, "Emplacement", 1, nbEmplacements, 1));
@@ -662,6 +662,111 @@ void PluginProcessor::synchroniserEmplacement()
     // Hors du verrou : l'hote est prevenu de chaque reglage remis.
     appliquer (cible);
     enApplication = false;
+}
+
+// Etape R : l'ordre compte (reglagesDuRole) : Accords (motif, conduite des voix), Basse, Arpege, Melodie.
+const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
+    "motif", "texture",
+    "basse_jeu", "basse_approche",
+    "arpege_ordre", "arpege_vitesse", "arpege_octaves", "arpege_gate", "arpege_redemarrage",
+    "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements"
+};
+
+void PluginProcessor::reglagesDuRole (int partie, int& premier, int& nombre) noexcept
+{
+    switch (partie)
+    {
+        case compost_plugin::partieBasse: premier = 2; nombre = 2; break;
+        case compost_plugin::partieArpege: premier = 4; nombre = 5; break;
+        case compost_plugin::partieMelodie: premier = 9; nombre = 4; break;
+        default: premier = 0; nombre = 2; break; // Accords
+    }
+}
+
+void PluginProcessor::synchroniserRoles()
+{
+    if (chargement.load())
+        return;
+    auto& commun = partage();
+    const auto differe = [] (float a, float b) { return std::abs (a - b) > 1.0e-4f; };
+    const auto ecrire = [this] (int i, float v, bool geste)
+    {
+        if (auto* param = apvts.getParameter (idsRoles[i]))
+        {
+            if (geste)
+                param->beginChangeGesture();
+            param->setValueNotifyingHost (param->convertTo0to1 (v));
+            if (geste)
+                param->endChangeGesture();
+        }
+    };
+
+    if (choix (pMode, 1) == 0)
+    {
+        // Chef : seul le meneur (celui que suivent les pupitres) publie et applique les demandes.
+        miroirPret = false;
+        if (commun.meneur.load() != identifiant)
+        {
+            etaitMeneur = false;
+            return;
+        }
+        if (! etaitMeneur)
+        {
+            // Nouveau meneur : les demandes deposees avant lui ne valent plus.
+            for (int i = 0; i < Partage::nbReglagesRoles; ++i)
+            {
+                demandesVues[i] = commun.numerosDemandes[i].load();
+                commun.numerosAppliques[i].store (demandesVues[i]);
+            }
+            etaitMeneur = true;
+        }
+        for (int i = 0; i < Partage::nbReglagesRoles; ++i)
+        {
+            if (const auto n = commun.numerosDemandes[i].load(); n != demandesVues[i])
+            {
+                demandesVues[i] = n;
+                ecrire (i, commun.demandes[i].load(), true); // un geste complet, comme une automation
+                commun.numerosAppliques[i].store (n);
+            }
+            commun.roles[i].store (apvts.getRawParameterValue (idsRoles[i])->load());
+        }
+        commun.rolesPublies = true;
+        return;
+    }
+
+    // Pupitre : miroir des reglages du meneur ; un changement fait ici part au chef.
+    etaitMeneur = false;
+    if (commun.meneur.load() == 0 || ! commun.rolesPublies.load())
+    {
+        miroirPret = false;
+        return;
+    }
+    for (int i = 0; i < Partage::nbReglagesRoles; ++i)
+    {
+        const float local = apvts.getRawParameterValue (idsRoles[i])->load();
+        if (miroirPret && differe (local, miroirVu[i]))
+        {
+            // Change ici (interface, automation du pupitre) : la demande part au chef, dernier geste gagnant.
+            commun.demandes[i].store (local);
+            envoyees[i] = commun.numerosDemandes[i].fetch_add (1) + 1;
+            if (envoyees[i] == 0)
+                envoyees[i] = 1;
+            miroirVu[i] = local;
+            continue;
+        }
+        if (envoyees[i] != 0)
+        {
+            // Demande pas encore appliquee par le chef : on garde la valeur d'ici (sinon elle reviendrait en arriere).
+            if (static_cast<std::int32_t> (commun.numerosAppliques[i].load() - envoyees[i]) < 0)
+                continue;
+            envoyees[i] = 0;
+        }
+        const float duChef = commun.roles[i].load();
+        if (differe (local, duChef))
+            ecrire (i, duChef, false);
+        miroirVu[i] = duChef;
+    }
+    miroirPret = true;
 }
 
 void PluginProcessor::synchroniserPartie()
@@ -1273,20 +1378,43 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
         v = {};
     enLecture = false;
     vuLecture = false;
+    notesEntrantes[0] = 0;
+    notesEntrantes[1] = 0;
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime());
+}
+
+void PluginProcessor::releverEntrees (const juce::MidiBuffer& midi) noexcept
+{
+    // Fil audio : aucune allocation (MidiMessage de moins de 8 octets), deux atomiques.
+    std::uint64_t n[2] = { notesEntrantes[0].load (std::memory_order_relaxed), notesEntrantes[1].load (std::memory_order_relaxed) };
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        if (m.isNoteOn())
+            n[m.getNoteNumber() / 64] |= std::uint64_t { 1 } << (m.getNoteNumber() % 64);
+        else if (m.isNoteOff())
+            n[m.getNoteNumber() / 64] &= ~(std::uint64_t { 1 } << (m.getNoteNumber() % 64));
+        else if (m.isAllNotesOff() || m.isAllSoundOff())
+            n[0] = n[1] = 0;
+    }
+    notesEntrantes[0].store (n[0], std::memory_order_relaxed);
+    notesEntrantes[1].store (n[1], std::memory_order_relaxed);
 }
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
-    sortieMidi.clear(); // le MIDI entrant est ignore : il n'est pas renvoye
+    sortieMidi.clear(); // le MIDI entrant n'est pas renvoye : la portee le montre seulement (etape R)
+    if (buffer.getNumSamples() > 0)
+        releverEntrees (midi);
 
     const int numSamples = buffer.getNumSamples();
     if (numSamples == 0)
     {
+        releverEntrees (midi);
         midi.clear(); // bloc vide (parametres seuls chez certains hotes) : ni la lecture ni la grille ne bougent
         return;
     }
@@ -1745,8 +1873,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
     // Absent avant 0.0.13 : aucun port (l'option reste coupee par son parametre, absent aussi).
     portVirtuel.choisir (state.getProperty ("port_nom", {}).toString().substring (0, 200));
-    editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
-    editorHeight = juce::jlimit (690, 1200, static_cast<int> (state.getProperty ("hauteur", 720))); // = PluginEditor::hauteurMin
+    // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
+    // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
+    editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));
+    editorHeight = juce::jlimit (300, 1700, static_cast<int> (state.getProperty ("hauteur", 780)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())

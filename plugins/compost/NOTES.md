@@ -852,3 +852,38 @@ Ordre d'ecoute (recap du matin) :
 - Verdict vert le 03/12 (PR 108), mais la fusion par la tache planifiee a ete refusee par la session (pas contournee) :
   a fusionner par Fx ou depuis la conversation DROZ LAB. Le declenchement de l'etape R a aussi ete refuse : elle part a
   son heure de secours (03/12, 21 h 13) et doit partir de cette branche si la PR n'est pas fusionnee.
+
+## Etape R : retouches de l'interface (2026-12-03), version 0.1.6
+
+Retouches de `paliers/PALIER-4.md` qui ne dependent pas de la maquette (section 9, R). Le son ne change pas : memes
+identifiants, memes valeurs, memes tables (tests d'etat et de lecture inchanges et verts) ; pas de rendu MP3.
+- Taille (retour 1) : page dessinee a 1100 x 780 dans un composant `Contenu`, mise a l'echelle par une transformation
+  (`setTransform`), rapport fixe (`setFixedAspectRatio`). Paliers 100/125/150/200 % (boutons au-dessus du cycle), coin
+  de 80 a 200 %. `tailleDepart` : une taille gardee au bon rapport revient au pixel pres (test commun), une taille
+  d'avant 0.1.6 s'ouvre a 100 %. Textes du plugin relevés (etiquettes 11 en capitales, texte 12-13, chiffrages 14).
+  Reste en dessous : le pied (11) et les boutons (10) de `droz::ui` : a relever par une PR `commun:` (pas faite ici).
+- Modes (retour 3) : "Modes diatoniques", chaque famille du plus sombre au plus lumineux (`ordreDesModes`), verifie par
+  un test qui recalcule l'ecart au majeur depuis la base. Valeurs du reglage inchangees.
+- Chef / pupitre (retour 2) : `griser()` retire. Un pupitre ne montre que sa voix sur la portee et les reglages de son
+  role (`PluginEditor::placer`), rien de grise. Synchro par `PluginProcessor::synchroniserRoles` (minuterie, 20 Hz) et
+  des atomiques de `Partage` (et non par `Diffusion`, prevue au cadrage : plus simple, meme processus) : le meneur
+  publie les 13 reglages des roles et applique les demandes des pupitres comme un geste ; un pupitre garde un miroir,
+  envoie ce qu'on y change et attend que le chef l'ait applique avant de se resynchroniser. Teste dans les deux sens.
+- Conduite des voix (retour 13) : le reglage `texture` s'appelle "Conduite des voix", options Classique / En bloc, en
+  curseur a crans. Temoin (retour 14) : "Ecoute", deplace dans la bande du haut (SUPPOSE question 4 : nom "Ecoute" ;
+  l'icone haut-parleur de la maquette n'est pas faite, le mot suffit pour l'instant).
+- Un seul geste (retour 10) : selecteur et liste des progressions, clic = entendre et essayer, reclic = garder, clic sur
+  l'accord garde = liberer (selecteur). Boutons "Fixer" et "Choisir" retires ; Entree reste.
+- Notes MIDI entrantes (retour 11, volet 2) : relevees sur le fil audio (`releverEntrees`, deux `std::atomic<uint64_t>`,
+  aucune allocation), dessinees en gris au bout de la case jouee (`portee::dessinerNoteEntrante`).
+- Nouvelle -> de (retour 5) : `juce::ShapeButton` aux couleurs droz::ui, face de cinq.
+- Curseurs a crans (retour 7) : classe `Crans` (curseur droz::ui + options ecrites dessous, clic sur une option).
+  Mode, role, sons, duree, conduite, sortie, chiffrage, notes communes, octaves, redemarrage, densite de la melodie.
+  Proposition : verser `Crans` et le de a `droz::ui` (PR `commun:`, relue par un autre membre).
+- Verifie : ctest (8/8), pluginval niveau 5 en local, captures `compost-interface.png` (chef, 100 %),
+  `compost-pupitre.png` (pupitre Basse, deux notes MIDI entrantes), `compost-interface-150.png`, comparees a
+  `docs/habillage.png` (memes couleurs, polices, cadres).
+- A regarder dans Live (Set de test) : rien a changer dans le Set ; ouvrir un pupitre Basse et un chef, changer le jeu
+  de basse sur le pupitre (le chef suit), jouer quelques notes au clavier sur une piste Compost (elles s'affichent),
+  essayer 125 % et 150 %.
+- Prochaine etape : S (voix elastiques et critique "melodie contre accords" dans le moteur).

@@ -393,6 +393,9 @@ quatre voix" -> "par role" avec la meme table). Etape S (moteur) puis V.
   (2.1) ; notes MIDI entrantes sur la portee (4.7, volet 2) ; 🎲 ; curseurs cranes a 5 options au plus. Fait quand :
   tests verts, pluginval 5, un Set 0.1.5 rouvert sonne pareil, capture a 100 % et 150 % comparee a docs/habillage.png
   et envoyee, Release verifiee.
+  [Fait le 03/12 en 0.1.6 (PR de fx/compost-retouches-016) : detail dans NOTES.md, "Etape R". Ecarts : la synchro du
+  pupitre passe par des atomiques de `Partage` plutot que par `Diffusion` ; "Ecoute" sans icone ; le pied et les
+  boutons de droz::ui restent a 10-11 points (PR `commun:` a faire).]
 - S (fx/compost-voix-elastiques-moteur) : 8.1, 8.2, 8.4 dans le moteur, regles sourcees et testees, ligne de commande
   et MCP. Fait quand : tests du moteur verts, recettes existantes identiques au bit pres, rendu MP3 d'une recette avec
   melodie avant / apres.
