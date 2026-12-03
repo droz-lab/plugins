@@ -427,7 +427,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `roles.basse.approche` | non | note avant chaque changement d'accord : `aucune`, `diatonique`, `quinte`, `chromatique`, `corpus` (poids de FiloBass). Defaut : `diatonique` en `marchante`, `aucune` sinon (regles `basse-approche`, `basse-approche-corpus`) |
 | `roles.basse.registre` | non | `["mi1", "sol3"]` par defaut, au moins une octave (regle `basse-registre`) |
 | `roles.arpege.ordre` | non | `montant` (defaut), `descendant`, `montant-descendant`, `montant-descendant-repete`, `convergent`, `divergent`, `pivot-grave`, `pivot-aigu`, `alberti`, `melange` (regles `arpege-ordre`, `arpege-alberti`) |
-| `roles.arpege.vitesse` | non | `1/4`, `1/8`, `1/16` (defaut), `1/32`, suivis ou non de `t` (triolet) ou `.` (pointe) |
+| `roles.arpege.vitesse` | non | `1/4`, `1/8`, `1/16` (defaut), `1/32`, suivis ou non de `t` (triolet) ou `.` (pointe ; pas de `1/32.`) |
 | `roles.arpege.octaves` | non | 1 (defaut) a 4 |
 | `roles.arpege.gate` | non | part du pas que dure la note, 0,05 a 2, defaut 0,8 (plus de 1 : legato) |
 | `roles.arpege.redemarrage` | non | `accord` (defaut), `mesure`, `continu`, `proche` (regle `arpege-enchainement`) |

@@ -1234,6 +1234,14 @@ Tests :
 - Rendus (synthese simple, sec, mono, 96 kb/s) : `recettes/ecoute/mp3/m-basse.mp3` et `m-arpege.mp3`, deux secondes de
   silence entre chaque recette ; recettes `recettes/ecoute/m-*.json`, fichiers dans `recettes/ecoute/reference/`.
 
+- Relecture par un second agent (150 recettes sans `roles` comparees a main a l'octet, 224 recettes au hasard avec
+  `roles` : aucune note nulle, pendue ou hors bornes, mesures MusicXML pleines). Corrige : en marchante, l'approche ne
+  repete plus la cible quand l'accord dure deux temps, et le chemin ne finit plus sur la cible suivante sans approche ;
+  approches hors du mode nommees avec la lettre voisine de leur cible (mib vers fa, pas re#) ; 1/32 pointee refusee ;
+  tests renforces (pas de repetition sur toute la ligne, canaux lus piste par piste, redemarrages continu, mesure et
+  proche verifies) ; titres de `basse-registre` et `basse-critique` alignes sur la source et sur le code (la critique
+  porte sur la cible, pas sur les notes du chemin ni l'octave jouee en jeu octaves).
+
 Ordre d'ecoute (recap du matin) :
 
 1. `m-basse.mp3` : sol majeur pop, meme progression, motif croches pour les accords ; dans l'ordre tenue, pulsee,

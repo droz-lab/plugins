@@ -82,6 +82,44 @@ std::vector<int> dureesDesMesures (const std::string& x, const std::string& part
     return o;
 }
 
+// Pour chaque piste d'un fichier MIDI : son nom et les canaux de ses debuts de note (lecture des evenements).
+std::vector<std::pair<std::string, std::set<int>>> canauxParPiste (const std::vector<std::uint8_t>& m)
+{
+    std::vector<std::pair<std::string, std::set<int>>> o;
+    size_t p = 14;
+    while (p + 8 <= m.size())
+    {
+        const size_t longueur = (size_t (m[p + 4]) << 24) | (size_t (m[p + 5]) << 16) | (size_t (m[p + 6]) << 8) | m[p + 7];
+        size_t i = p + 8;
+        const size_t fin = std::min (m.size(), i + longueur);
+        std::pair<std::string, std::set<int>> piste;
+        while (i < fin)
+        {
+            while (i < fin && (m[i] & 0x80) != 0) ++i; // temps delta
+            ++i;
+            if (i >= fin) break;
+            const int statut = m[i];
+            if (statut == 0xFF)
+            {
+                const int type = m[i + 1];
+                const size_t l = m[i + 2]; // noms et metas courts : une longueur d'un octet
+                if (type == 0x03)
+                    piste.first.assign (reinterpret_cast<const char*> (&m[i + 3]), l);
+                i += 3 + l;
+            }
+            else
+            {
+                if ((statut & 0xF0) == 0x90)
+                    piste.second.insert (statut & 0x0F);
+                i += 3;
+            }
+        }
+        o.push_back (piste);
+        p += 8 + longueur;
+    }
+    return o;
+}
+
 const char* jeux[] = { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante" };
 }
 
@@ -210,6 +248,27 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
         verifier (morceaux == c.basse.notes, quoi + " : memes notes quel que soit le decoupage");
     }
 
+    // Marchante sans repetition : ni dans la case, ni sur la barre (derniere note de la case = cible suivante), avec
+    // un ou deux accords par mesure et chaque approche, "aucune" comprise.
+    for (const char* parMesure : { "1", "2" })
+        for (const char* approche : { "aucune", "diatonique", "chromatique", "quinte", "corpus" })
+        {
+            std::string erreur;
+            const std::string quoi = std::string ("basse-chemin sans repetition, ") + parMesure + " accord(s) par mesure, " + approche;
+            const auto c = composerTexte (base, std::string (R"({ "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 120,
+                "graine": 11, "harmonie": { "accords_par_mesure": )") + parMesure + R"( }, "sections": [{ "mesures": 4, "progression": ["I", "ii", "iii", "IV"] }],
+                "roles": { "basse": { "jeu": "marchante", "approche": ")" + approche + R"(" } } })", erreur);
+            verifier (static_cast<bool> (c), quoi + " : composee : " + erreur);
+            if (! c)
+                continue;
+            bool ok = true;
+            // Seule exception : l'approche "note repetee" du corpus FiloBass (0, 7,26 %), qui repete la cible suivante.
+            for (size_t i = 1; i < c.basse.notes.size(); ++i)
+                ok = ok && (c.basse.notes[i].hauteur != c.basse.notes[i - 1].hauteur
+                            || c.basse.raisons[i - 1].find ("note repetee") != std::string::npos);
+            verifier (ok, quoi);
+        }
+
     // Jeux simples sur la meme boucle : pulsee = la cible a chaque temps ; fondamentale-quinte = cible et quinte ;
     // octaves = croches a l'octave.
     {
@@ -319,6 +378,50 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
             verifier (co.arpege.notes.size() == a.arpege.notes.size(), "arpege-parametres : continu, meme nombre de pas");
             verifier (std::abs (a.arpege.notes[1].debut - 1.0 / 3.0) < 1.0e-9, "arpege-parametres : pas de croche en triolet");
         }
+        if (a && me)
+        {
+            bool memes = me.arpege.notes.size() == a.arpege.notes.size();
+            for (size_t i = 0; memes && i < a.arpege.notes.size(); ++i)
+                memes = me.arpege.notes[i].hauteur == a.arpege.notes[i].hauteur && std::abs (me.arpege.notes[i].debut - a.arpege.notes[i].debut) < 1.0e-9
+                        && std::abs (me.arpege.notes[i].fin - a.arpege.notes[i].fin) < 1.0e-9;
+            verifier (memes, "arpege-parametres : un accord par mesure, mesure = accord");
+        }
+        if (pr)
+        {
+            // "proche" : chaque case repart sur la note de l'accord la plus proche de la derniere jouee.
+            bool proche = true;
+            for (size_t k = 1; k < pr.accords.size(); ++k)
+            {
+                const int derniere = pr.arpege.notes[12 * k - 1].hauteur, premiere = pr.arpege.notes[12 * k].hauteur;
+                for (int h : pr.realisation.hauteurs[k])
+                    proche = proche && std::abs (premiere - derniere) <= std::abs (h - derniere);
+            }
+            verifier (proche, "arpege-enchainement : depart au plus proche de la derniere note");
+        }
+        // "continu" : la position court sur la piece. Pas d'une noire pointee (1,5), montant sur quatre notes : la
+        // case 1 commence au pas 3 de la piece, donc sur la plus aigue ; en "accord", sur la plus grave.
+        const auto rec2 = [&] (const char* rd)
+        {
+            return composerTexte (base, avecRoles (iiVI, std::string (R"({ "arpege": { "ordre": "montant", "vitesse": "1/4.", "redemarrage": ")") + rd + R"(" } })"), erreur);
+        };
+        const auto co2 = rec2 ("continu"), a2 = rec2 ("accord");
+        if (co2 && a2)
+        {
+            const auto& h1 = co2.realisation.hauteurs[1];
+            const auto premiereDe = [] (const Composition& c, double t)
+            {
+                for (const auto& n : c.arpege.notes)
+                    if (n.debut >= t - 1.0e-9)
+                        return n.hauteur;
+                return -1;
+            };
+            verifier (premiereDe (co2, 4.0) == *std::max_element (h1.begin(), h1.end()) && std::abs (premiereDe (co2, 4.0) - 0) >= 0
+                          && premiereDe (a2, 4.0) == *std::min_element (h1.begin(), h1.end()),
+                      "arpege-parametres : continu, la position court d'une case a l'autre");
+        }
+        else
+            verifier (false, "arpege-parametres : 1/4. compose : " + erreur);
+        verifier (! lireRecette (base, avecRoles (iiVI, R"({ "arpege": { "vitesse": "1/32." } })")), "arpege-parametres : 1/32 pointee refusee");
     }
 
     // export-roles : pistes MIDI, parties MusicXML, mesures pleines, determinisme, et rien ne change sans "roles".
@@ -337,8 +440,17 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
             verifier (! midi.empty() && m.find ("Basse") != std::string::npos && m.find ("Arpege") != std::string::npos
                           && (m.find ("Accords") != std::string::npos || m.find ("Voix 2") != std::string::npos),
                       quoi + " : pistes Basse, Accords, Arpege");
-            verifier (m.find ('\x90') != std::string::npos && m.find ('\x91') != std::string::npos && m.find ('\x92') != std::string::npos,
-                      quoi + " : canaux 1, 2, 3");
+            bool canaux = true;
+            int vues = 0;
+            for (const auto& [piste, can] : canauxParPiste (midi))
+            {
+                const int attendu = piste == "Basse" ? 0 : piste == "Arpege" ? 2 : (piste.empty() ? -1 : 1);
+                if (attendu < 0 || can.empty()) // la carte de tempo n'a pas de notes
+                    continue;
+                ++vues;
+                canaux = canaux && can == std::set<int> { attendu };
+            }
+            verifier (canaux && vues >= 3, quoi + " : canaux 1 (basse), 2 (accords), 3 (arpege), piste par piste");
             const auto x = exporterMusicXml (base, c);
             verifier (! x.empty() && x.find ("<part-name>Basse</part-name>") != std::string::npos
                           && x.find ("<part-name>Arpege</part-name>") != std::string::npos,

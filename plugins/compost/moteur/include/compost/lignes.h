@@ -34,7 +34,7 @@ enum class JeuBasse
 // La note qui precede une cible (regles basse-approche et basse-approche-corpus).
 enum class Approche
 {
-    aucune,       // le chemin reste sur les sons de l'accord
+    aucune,       // pas d'approche : le chemin (sons de l'accord, notes de la gamme) va jusqu'a la cible suivante
     diatonique,   // la note de la gamme juste au-dessus ou au-dessous de la cible
     quinte,       // la quinte de la cible, dessous (arrivee par quarte montante) ou dessus
     chromatique,  // un demi-ton au-dessus ou au-dessous de la cible

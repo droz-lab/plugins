@@ -234,9 +234,11 @@ void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
             double facteur = 1.0;
             if (! base.empty() && base.back() == 't')       { facteur = 2.0 / 3.0; base.pop_back(); }
             else if (! base.empty() && base.back() == '.')  { facteur = 1.5; base.pop_back(); }
-            const int den = base == "1/4" ? 4 : base == "1/8" ? 8 : base == "1/16" ? 16 : base == "1/32" ? 32 : 0;
+            int den = base == "1/4" ? 4 : base == "1/8" ? 8 : base == "1/16" ? 16 : base == "1/32" ? 32 : 0;
+            if (den == 32 && facteur > 1.0)
+                den = 0; // 1/32 pointee : 4,5 divisions de partition par pas, pas ecrivable sur la grille de l'export
             if (den == 0)
-                l.signaler ("roles.arpege.vitesse", "attendu \"1/4\", \"1/8\", \"1/16\" ou \"1/32\", suivi ou non de \"t\" (triolet) ou \".\" (pointe)");
+                l.signaler ("roles.arpege.vitesse", "attendu \"1/4\", \"1/8\", \"1/16\" ou \"1/32\", suivi ou non de \"t\" (triolet) ou \".\" (pointe, sauf 1/32)");
             else
             {
                 ra.pas = 4.0 / den * facteur;

@@ -254,6 +254,9 @@ ne la demande ; a reprendre avec la page Roles ou a l'etape O) ; la cible garde 
 deux octaves a une quinte au plus, prend celle du cote du milieu du registre (sinon un cycle de quintes monte au
 plafond) ; regles en plus : `basse-approche-corpus` (P, poids FiloBass), `basse-critique` (I), `export-roles` (I) ;
 hasard : usages 4 (approche de basse) et 5 (melange d'arpege), roles 1 basse, 2 arpege, 3 melodie (reserve).
+Le test de decoupage couvre la basse ; l'arpege se calcule sur toute la piece (les redemarrages continu, mesure et
+proche dependent de la position dans la piece) : a l'etape N, il se calcule sur le fil du chef avec le cycle entier.
+La vitesse 1/32 pointee est refusee (non ecrivable sur la grille de la partition).
 
 Contenu : module `lignes` (basse, arpege) ; regles et tests ; section `roles` de la recette (FORMAT.md) ; exports MIDI
 et MusicXML par role ; ligne de commande et serveur MCP ; recettes d'ecoute (une par jeu de basse, une par ordre

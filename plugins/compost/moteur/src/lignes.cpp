@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <limits>
 #include <map>
+#include <optional>
 
 namespace compost
 {
@@ -98,7 +99,8 @@ int auPlusPres (int cl, int h, int bas, int haut)
 
 // Le nom d'une hauteur pour le rapport : celui qu'elle a dans l'accord de la case "k", sinon dans le mode, sinon le
 // nom naturel ou diese (sib2 dans sol mineur, pas la#2).
-std::string nomHauteur (const Contexte& x, int h, size_t k = static_cast<size_t> (-1))
+std::string nomHauteur (const Contexte& x, int h, size_t k = static_cast<size_t> (-1), int voisin = -1,
+                        size_t kVoisin = static_cast<size_t> (-1))
 {
     if (x.systeme == nullptr)
         return std::to_string (h);
@@ -116,6 +118,29 @@ std::string nomHauteur (const Contexte& x, int h, size_t k = static_cast<size_t>
     std::string t = k < x.nomsSons.size() ? chercher (x.nomsSons[k]) : std::string();
     if (t.empty())
         t = chercher (x.nomsGamme);
+    // Une note d'approche hors de l'accord et du mode : la lettre voisine de celle de sa cible (mib vers fa, pas re#).
+    if (t.empty() && voisin >= 0 && std::abs (voisin - h) <= 2 && voisin != h)
+    {
+        std::optional<Degre> nomVoisin;
+        const auto trouver = [&] (const std::vector<Degre>& noms)
+        {
+            for (const auto& nom : noms)
+                if (! nomVoisin && x.systeme->classeNote (nom) == classe12 (voisin))
+                    nomVoisin = nom;
+        };
+        if (kVoisin < x.nomsSons.size())
+            trouver (x.nomsSons[kVoisin]);
+        trouver (x.nomsGamme);
+        if (nomVoisin)
+        {
+            const int lettre = (((nomVoisin->nominal + (h < voisin ? -1 : 1)) % 7) + 7) % 7;
+            std::vector<Degre> candidats;
+            for (int alt = -2; alt <= 2; ++alt)
+                if (x.systeme->classeNote (Degre { lettre, alt }) == classe12 (h))
+                    candidats.push_back ({ lettre, alt });
+            t = chercher (candidats);
+        }
+    }
     return t.empty() ? ecrireHauteur (*x.systeme, h) : t;
 }
 
@@ -205,7 +230,8 @@ Choix approcher (const Contexte& x, Approche a, int t, int avant, const Tessitur
                 pris = d1 < d0 ? &c[1] : &c[0];
         }
     }
-    return { pris->hauteur, "basse-approche : " + nomHauteur (x, pris->hauteur, k) + ", " + pris->nom + " de " + nomHauteur (x, t, k + 1 < x.nomsSons.size() ? k + 1 : 0) };
+    return { pris->hauteur, "basse-approche : " + nomHauteur (x, pris->hauteur, k, t, k + 1 < x.nomsSons.size() ? k + 1 : 0) + ", " + pris->nom + " de "
+                                  + nomHauteur (x, t, k + 1 < x.nomsSons.size() ? k + 1 : 0) };
 }
 
 // Une note du chemin (regle basse-chemin) : sur un temps fort un son de l'accord, sur un temps faible une note de la
@@ -451,7 +477,8 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
                 if (avecApproche)
                 {
                     avantApproche = cible;
-                    ap = approcher (x, approche, prochaine, avantApproche, r.registre, cle, ks);
+                    // Deux temps par accord : l'approche suit la cible, elle ne la repete pas.
+                    ap = approcher (x, approche, prochaine, avantApproche, r.registre, cle, ks, temps == 2 ? cible : -1);
                 }
                 const int dernier = ap.hauteur >= 0 ? temps - 1 : temps;  // rang de la note d'arrivee du chemin
                 const double arrivee = ap.hauteur >= 0 ? ap.hauteur : vers;
@@ -460,9 +487,9 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
                 {
                     const double ideal = cible + (arrivee - cible) * b / static_cast<double> (dernier);
                     const bool fort = temps % 2 == 0 && b % 2 == 0;
-                    // La derniere note du chemin ne repete pas l'approche qui la suit.
+                    // La derniere note du chemin ne repete pas ce qui la suit : l'approche, ou la cible suivante.
                     auto ch = chemin (x, ks, fort, ideal, avant, static_cast<int> (arrivee), r.registre,
-                                      b == dernier - 1 && ap.hauteur >= 0 ? ap.hauteur : -1);
+                                      b == dernier - 1 ? (ap.hauteur >= 0 ? ap.hauteur : (suite ? prochaine : -1)) : -1);
                     if (ch.hauteur < 0)
                         ch = { avant, "basse-chemin : " + nomHauteur (x, avant, ks) + ", aucune autre note dans le registre" };
                     a.push_back ({ t0 + b * temps1, t0 + (b + 1) * temps1, ch.hauteur, forceAttaque, ch.raison });

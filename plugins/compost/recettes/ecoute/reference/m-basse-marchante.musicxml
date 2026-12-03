@@ -16,7 +16,7 @@
       <note><pitch><step>C</step><octave>2</octave></pitch><duration>24</duration><voice>1</voice><type>quarter</type></note>
       <note><pitch><step>D</step><octave>2</octave></pitch><duration>24</duration><voice>1</voice><type>quarter</type></note>
       <note><pitch><step>E</step><octave>2</octave></pitch><duration>24</duration><voice>1</voice><type>quarter</type></note>
-      <note><pitch><step>D</step><alter>1</alter><octave>2</octave></pitch><duration>24</duration><voice>1</voice><type>quarter</type><accidental>sharp</accidental></note>
+      <note><pitch><step>E</step><alter>-1</alter><octave>2</octave></pitch><duration>24</duration><voice>1</voice><type>quarter</type><accidental>flat</accidental></note>
     </measure>
     <measure number="3">
       <note><pitch><step>F</step><octave>2</octave></pitch><duration>24</duration><voice>1</voice><type>quarter</type></note>

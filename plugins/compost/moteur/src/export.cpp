@@ -494,6 +494,22 @@ std::string partieLigne (const Systeme& s, Degre ton, const Mode& mode, const Ar
         const auto sons = notesAccord (s, ton, c.accords[e[i].k]);
         if (nommer (s, sons, e[i].h, nom, octave) || nommer (s, gamme, e[i].h, nom, octave))
             return;
+        // Une approche d'un ou deux demi-tons : la lettre voisine de celle de la note suivante (mib vers fa).
+        if (i + 1 < e.size() && e[i + 1].h != e[i].h && std::abs (e[i + 1].h - e[i].h) <= 2)
+        {
+            Degre suivant;
+            int o = 0;
+            if (nommer (s, notesAccord (s, ton, c.accords[e[i + 1].k]), e[i + 1].h, suivant, o) || nommer (s, gamme, e[i + 1].h, suivant, o))
+            {
+                const int lettre = (((suivant.nominal + (e[i].h < e[i + 1].h ? -1 : 1)) % 7) + 7) % 7;
+                std::vector<Degre> voisins;
+                for (int alt = -2; alt <= 2; ++alt)
+                    if (s.classeNote (Degre { lettre, alt }) == s.classe (e[i].h))
+                        voisins.push_back ({ lettre, alt });
+                if (nommer (s, voisins, e[i].h, nom, octave))
+                    return;
+            }
+        }
         const bool monte = i + 1 < e.size() && e[i + 1].h > e[i].h;
         std::vector<Degre> candidats;
         for (int alt : { 0, monte ? 1 : -1, monte ? -1 : 1 })

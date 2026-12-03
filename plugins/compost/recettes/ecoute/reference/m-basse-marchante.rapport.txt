@@ -29,11 +29,11 @@ Basse : jeu marchante, approche corpus, registre mi1 a sol3, 32 notes
   mesure   2, temps 1     basse-cible : do2, la voix grave de l'accord
   mesure   2, temps 2     basse-chemin : re2, note de la gamme (temps faible)
   mesure   2, temps 3     basse-chemin : mi2, son de l'accord (temps fort)
-  mesure   2, temps 4     basse-approche : re#2, corpus : ton dessous (+2) de fa2
+  mesure   2, temps 4     basse-approche : mib2, corpus : ton dessous (+2) de fa2
   mesure   3, temps 1     basse-cible : fa2, la voix grave de l'accord
   mesure   3, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
   mesure   3, temps 3     basse-chemin : fa2, son de l'accord (temps fort)
-  mesure   3, temps 4     basse-approche : re#2, corpus : demi-ton dessus (-1) de re2
+  mesure   3, temps 4     basse-approche : mib2, corpus : demi-ton dessus (-1) de re2
   mesure   4, temps 1     basse-cible : re2, la voix grave de l'accord
   mesure   4, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
   mesure   4, temps 3     basse-chemin : fa2, son de l'accord (temps fort)
