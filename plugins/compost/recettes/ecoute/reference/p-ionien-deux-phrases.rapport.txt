@@ -1,4 +1,4 @@
-Compost, moteur 0.15.0, format de base 1
+Compost, moteur 0.16.0, format de base 1
 Recette : Etape P : huit accords, deux phrases (do ionien, marchante, melodie en noires) ; do ionien, style rock-pop-folk, tempo 100, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 8 accords joue 1 fois, surprise 0.50
@@ -86,3 +86,20 @@ Melodie : densite noires, ambitus 12 (re#4 a re#5), phrases de 4 mesures, orneme
   mesure   7, temps 3     melodie-cadence : si4, tierce de l'accord, degre 2 ou 7 sur V, avant la tonique
   mesure   7, temps 4     melodie-ornement : si4, son de l'accord (temps faible)
   mesure   8, temps 1     melodie-cadence : do5, fondamentale de l'accord, tonique, fin de section
+Melodie contre accords : 13 avis (il signale et propose, ne corrige rien)
+  avertissement critique-doublure : mesure 1, temps 1 : la voix haute des accords (sol4) double la melodie a l'unisson (sol4)
+  avertissement critique-doublure : mesure 1, temps 3 : la voix haute des accords (sol4) double la melodie a l'unisson (sol4)
+  avertissement critique-doublure : mesure 1, temps 4 : la voix haute des accords (sol4) double la melodie a l'unisson (sol4)
+  avertissement critique-doublure : mesure 2, temps 1 : la voix haute des accords (la4) double la melodie a l'unisson (la4)
+  avertissement critique-doublure : mesure 3, temps 3 : la voix haute des accords (la4) double la melodie a l'unisson (la4)
+  avertissement critique-doublure : mesure 5, temps 1 : la voix haute des accords (sol4) double la melodie a l'unisson (sol4)
+  avertissement critique-croisement : mesure 5, temps 2 : la melodie (fa4) passe sous la voix haute des accords (sol4)
+  avertissement critique-seconde : mesure 5, temps 2 : la melodie (fa4) est une seconde mineure au-dessus d'une voix d'accord (mi4)
+  avertissement critique-doublure : mesure 5, temps 3 : la voix haute des accords (sol4) double la melodie a l'unisson (sol4)
+  avertissement critique-doublure : mesure 5, temps 4 : la voix haute des accords (sol4) double la melodie a l'unisson (sol4)
+  avertissement critique-doublure : mesure 6, temps 1 : la voix haute des accords (la4) double la melodie a l'unisson (la4)
+  avertissement critique-doublure : mesure 6, temps 4 : la voix haute des accords (la4) double la melodie a l'unisson (la4)
+  avertissement critique-seconde : mesure 7, temps 2 : la melodie (do5) est une neuvieme mineure au-dessus d'une voix d'accord (si3)
+Propositions :
+  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (13 avis -> 4)
+  laisser : laisser tel quel (13 avis -> 13)

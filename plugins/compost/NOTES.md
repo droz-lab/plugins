@@ -893,3 +893,50 @@ identifiants, memes valeurs, memes tables (tests d'etat et de lecture inchanges 
   aussi sur les options des crans. Laisse en l'etat (mineur, note ici) : une demande d'un pupitre perdue si le meneur
   change avant de l'appliquer ; le chef ouvre son propre geste s'il applique une demande pendant qu'on tire le meme
   reglage sur lui ; les info-bulles restent a 100 % quand la page est a 200 %.
+
+## Etape S : voix elastiques et critique "melodie contre accords" dans le moteur (2026-12-03), version 0.1.7
+
+`paliers/PALIER-4.md` 8.1, 8.2 et 8.4, moteur seul (0.16.0) : le plugin compose comme en 0.1.6. Aucune reponse
+nouvelle de Fx dans la boucle (lue le 03/12 vers 18 h).
+- Voix elastiques (recette `voix.elastiques: true`, nombre de voix auto ; regles `voix-elastiques`, `voix-basse-libre`) :
+  trois voix d'accord, une de plus tant qu'un accord n'y tient pas. Melodie posee : plafond = bas de sa fenetre
+  d'ambitus (mib4 par defaut), jamais sous do4 ni au-dessus de l'aigu du profil. Basse posee : voix d'accord au-dessus
+  de do3 (Kovarsky 2021, Yamaha : avec un bassiste, la main gauche tient dans l'octave sous le do central). Une basse qui
+  ne suit pas le motif joue a part (basse libre) : la realisation ne garde que des voix d'accord, `voix-basse` eteinte,
+  la fondamentale d'un accord de quatre sons en etat fondamental peut manquer (Open Music Theory 2e, Jazz Voicings :
+  "you may deliberately omit the root"), la cible de la basse prend la basse de l'accord, la ligne est critiquee sous
+  les voix d'accord, l'arpege et l'export prennent toutes les voix, le motif d'accords lit une basse muette en tete.
+  Nombre de voix, tessitures ou profil imposes : rien ne change, une remarque le dit ; aucune disposition possible :
+  la conduite d'avant, une remarque le dit.
+- Critique "melodie contre accords" (`critiquerMelodieAccords`, dans `Composition::avis`) : notes de temps fort ou d'au
+  moins un temps, contre les voix d'accord de la case. `critique-croisement` (melodie sous la voix haute),
+  `critique-doublure` (voix haute a l'unisson, ou a l'octave d'une note a la suivante : Kovarsky "Don't play the
+  melody!"), `critique-seconde` (melodie un demi-ton ou une neuvieme mineure au-dessus d'une voix : "avoid note",
+  Wikipedia d'apres Terefenko, Nettles, Haerle), `critique-densite` (plus de 5 notes attaquees ensemble dans moins de
+  18 demi-tons, seuils sans source). Avertissements seulement. `proposer` : baisser les accords d'une octave (pas
+  sous do3 avec une basse), voix elastiques (la piece est refaite), laisser ; chacune avec le nombre d'avis avant et
+  apres. Sur les recettes d'ecoute : o-pop 55 avis -> 4 en voix elastiques, o-jazz 53 -> 5, o-fx-mineur-plus 55 -> 2.
+- Sorties combinables (`export.sorties`, avec des roles ; regle `export-sorties`, `tableSorties`) : roles (la table
+  d'avant, a l'octet), un-canal (une piste, canal 1, deux notes de meme hauteur jamais superposees), voix-separees (une
+  piste et un canal par voix, chaque piste monophonique, le canal 10 saute ; plus de 15 canaux : refus qui nomme le
+  champ). Le parametre `sortie` du plugin passe a `sorties` a l'etape V (PALIER-4.md 8.4).
+- Ligne de commande : le rapport donne les avis, les propositions et la table des sorties. Serveur MCP :
+  `generer_progression` prend `elastiques` et `sorties`.
+- Verifie : MIDI et MusicXML de toutes les recettes de reference et d'ecoute identiques a l'octet ; rapports : la ligne
+  de version, et la section "Melodie contre accords" ajoutee pour o-pop, o-jazz, o-fx-mineur-plus, p-eolien,
+  p-ionien. Tests du moteur (nouveau `elastiques_tests.cpp`), proprietes, MCP : verts.
+- Relecture par un second agent, corrections faites : la voix d'accord la plus grave etait jouee comme la basse du
+  motif en basse libre (basse muette en tete pour `rythmer`) ; la dette 8.5 (ornements a deux mesures par accord),
+  tentee, changeait la melodie de 6 variantes sur 270 sans nouveau reglage : retiree, a refaire derriere un reglage ;
+  voix separees : legato coupe (pistes monophoniques), refus au-dela de 15 canaux ; plafond borne par l'aigu du profil,
+  remarque quand la basse peut monter au-dessus des accords ; rapport des sorties juste avec `pistes: voix` ; retour a
+  la conduite d'avant si les voix elastiques n'ont aucune disposition.
+
+Ordre d'ecoute (recap du matin), rendus secs `recettes/ecoute/mp3/` (synthese simple) :
+1. `s-pop-avant-apres.mp3` : o-pop tel quel (4 voix jusqu'a re5, la melodie se perd dedans), puis en voix elastiques
+   (3 voix entre do3 et mib4, la melodie au-dessus, basse fondamentale-quinte a part). Ecouter si la melodie ressort.
+2. `s-jazz-avant-apres.mp3` : o-jazz tel quel, puis en voix elastiques (basse marchante a part, trois voix d'accord
+   entre do3 et mib4 au rythme charleston, la melodie au-dessus).
+Set de test dans Live : rien a changer (le plugin ne change pas de son). Les recettes `s-*.json` s'ouvrent avec la
+ligne de commande ou le serveur MCP.
+- Prochaine etape : T (rythmique dans le moteur).

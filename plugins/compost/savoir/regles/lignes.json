@@ -277,6 +277,62 @@
         "licence": "aucun texte repris"
       },
       "test": "melodie"
+    },
+    {
+      "id": "critique-doublure",
+      "titre": "Critique melodie contre accords : la voix haute des accords joue la melodie, a l'unisson, ou a l'octave au-dessous d'une note jugee a la suivante (octaves paralleles, les deux lignes fusionnent). Jugee sur les notes de la melodie de temps fort ou d'au moins un temps, contre la realisation de la case (sans la voix de la basse posee). Avertissement : il signale et propose, ne corrige rien",
+      "niveau": "C",
+      "source": {
+        "ref": "Kovarsky 2021 (\"The first rule when providing accompaniment for a singer is: Don't play the melody!\"), lu le 2026-12-03 ; Huron 2001, regle D21 (paralleles : fusion des voix, voix-paralleles)",
+        "url": "https://hub.yamaha.com/keyboards/k-how-to/playing-well-with-others",
+        "licence": "aucun texte repris"
+      },
+      "test": "elastiques"
+    },
+    {
+      "id": "critique-croisement",
+      "titre": "Critique melodie contre accords : la melodie passe sous la voix haute des accords (une voix d'accord au-dessus d'elle). Memes notes jugees, avertissement",
+      "niveau": "C",
+      "source": {
+        "ref": "Kovarsky 2021 (\"You need to stay out of their way\"), lu le 2026-12-03 ; Huron 2001, croisement des voix (voix-croisement)",
+        "url": "https://hub.yamaha.com/keyboards/k-how-to/playing-well-with-others",
+        "licence": "aucun texte repris"
+      },
+      "test": "elastiques"
+    },
+    {
+      "id": "critique-seconde",
+      "titre": "Critique melodie contre accords : la melodie un demi-ton (seconde mineure) ou une neuvieme mineure au-dessus d'une voix d'accord qui sonne (la \"note a eviter\" du jazz : fa contre un accord de do majeur, un demi-ton au-dessus de la tierce). Memes notes jugees, avertissement",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Avoid note (Terefenko 2017 ; Nettles 1987, Harmony 3 ; Haerle 1980), lu le 2026-12-03 ; Kovarsky 2021 (\"not play any notes that may clash with the melody\")",
+        "url": "https://en.wikipedia.org/wiki/Avoid_note",
+        "licence": "CC BY-SA 4.0, aucun texte repris"
+      },
+      "test": "elastiques"
+    },
+    {
+      "id": "critique-densite",
+      "titre": "Critique melodie contre accords : sur une attaque d'accord ou la melodie attaque aussi, plus de cinq hauteurs attaquees ensemble (melodie, voix d'accord, basse et arpege) dans moins d'une octave et demie. Avertissement. Seuils sans source mesuree (une proposition de Claude validee par Fx) ; principe : notes serrees, son boueux",
+      "niveau": "I",
+      "signe": "Claude, proposition validee par Fx le 2026-12-03 (PALIER-3.md, question 2, point d)",
+      "source": {
+        "ref": "Open Music Theory 2e, Jazz Voicings (\"Putting notes close together in a low register tends to sound muddy\"), lu le 2026-12-03 ; seuils : choix de conception",
+        "url": "https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/06%3A_Jazz/6.03%3A_Jazz_Voicings",
+        "licence": "CC BY-SA 4.0, aucun texte repris"
+      },
+      "test": "elastiques"
+    },
+    {
+      "id": "critique-propositions",
+      "titre": "Propositions du critique melodie contre accords, du plus simple au plus fort, chacune avec le nombre d'avis avant et apres, calcule en refaisant la piece : baisser les accords d'une octave (melodie et basse inchangees ; pas sous do3 avec une basse posee, pas sous do2 sans), voix elastiques (la piece est refaite, le nombre de voix de la recette laisse la place), laisser tel quel. Rien n'est applique d'office",
+      "niveau": "I",
+      "signe": "Claude, d'apres la proposition validee par Fx le 2026-12-03 (PALIER-3.md, question 2)",
+      "source": {
+        "ref": "paliers/PALIER-3.md, question 2 ; paliers/PALIER-4.md 8.2",
+        "licence": "a nous"
+      },
+      "test": "elastiques"
     }
   ]
 }

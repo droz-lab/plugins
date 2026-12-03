@@ -92,6 +92,12 @@ def generer_progression(
     motif: Annotated[str | None, Field(description="Jeu d'accords (savoir/motifs/), par exemple motif-croches.")] = None,
     melodie: Annotated[str | None, Field(description="Pose une melodie liee aux accords, densite : blanches, noires "
                                                      "ou croches.")] = None,
+    elastiques: Annotated[bool, Field(description="Voix elastiques : le nombre de voix d'accord suit les roles poses "
+                                                  "(trois sous la melodie ; une basse jouee a part libere la voix grave). "
+                                                  "Avec voix auto.")] = False,
+    sorties: Annotated[str | None, Field(description="Avec des roles : roles (basse 1, accords 2, arpege 3, melodie 4), "
+                                                     "un-canal (tout canal 1) ou voix-separees (une voix "
+                                                     "monophonique par canal, sans le 10).")] = None,
 ) -> str:
     """Genere une progression d'accords et sa realisation a plusieurs voix, dans un mode et un style.
 
@@ -102,12 +108,15 @@ def generer_progression(
     bits, voix, verdicts du critique. Une recette refusee n'ecrit rien et le message nomme le champ.
 
     Avec basse, arpege ou melodie : une piste MIDI et une partie de partition par role (basse canal 1, accords 2,
-    arpege 3, melodie 4), et le rapport donne la regle de chaque note de basse et de melodie."""
+    arpege 3, melodie 4), et le rapport donne la regle de chaque note de basse et de melodie. Avec une melodie, le
+    rapport donne aussi les avis du critique "melodie contre accords" (doublure, croisement, seconde mineure, densite)
+    et ses propositions, chacune avec le nombre d'avis avant et apres : il signale et propose, ne corrige rien."""
     return _appel(outils.generer_progression, tonique=tonique, mode=mode, style=style, graine=graine,
                   mesures=mesures, accords=accords, surprise=surprise, sons=sons, tempo=tempo, mesure=mesure,
                   progression=progression, emprunts=emprunts, voix=voix, texture=texture, ecriture=ecriture,
                   pistes=pistes, titre=titre, recette=recette, dossier=dossier, nom=nom, basse=basse,
-                  approche=approche, arpege=arpege, vitesse=vitesse, motif=motif, melodie=melodie)
+                  approche=approche, arpege=arpege, vitesse=vitesse, motif=motif, melodie=melodie,
+                  elastiques=elastiques, sorties=sorties)
 
 
 @serveur.tool()

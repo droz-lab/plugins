@@ -420,7 +420,9 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `voix.texture` | non | `independantes` (defaut) ou `fusion` |
 | `voix.tessitures` | non | `"defaut"` (celles du profil d'ecriture) ou des paires `["fa2", "sol5"]`, de la basse vers le haut ; une seule paire vaut pour toutes les voix |
 | `voix.eteintes` | non | regles perceptives debrayees |
+| `voix.elastiques` | non | `true` : voix elastiques, le nombre de voix suit les roles poses (trois voix d'accord sous la melodie, au-dessus de do3 avec une basse ; une basse qui ne suit pas le motif joue a part). Avec `nombre` auto, sans `tessitures` ni profil qui impose ses voix. Defaut `false` (regles `voix-elastiques`, `voix-basse-libre`) |
 | `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
+| `export.sorties` | non | avec des roles : `roles` (defaut : Basse 1, Accords 2, Arpege 3, Melodie 4), `un-canal` (une piste, canal 1), `voix-separees` (une piste et un canal par voix monophonique, le 10 saute) (regle `export-sorties`) |
 | `export.velocite` | non | de 1 a 127, defaut 80 |
 | `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse`, `arpege` ou `melodie` (etape O) |
 | `roles.basse.jeu` | non | `motif` (defaut : le rythme de la ligne de basse de `harmonie.motif`, tenue sans motif), `tenue`, `pulsee`, `fondamentale-quinte`, `octaves`, `marchante` (regle `basse-jeu`) |
@@ -456,8 +458,11 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 - Rapport en texte : accords, contenu d'information, voix, verdicts du critique.
 - Avec une section `roles` (`export-roles`) : une piste MIDI par role pose (Basse canal 1, Accords canal 2, Arpege canal
   3) et une partie MusicXML par role ; avec une basse posee, les accords ne gardent que les voix au-dessus de la voix
-  grave (`export.pistes` garde son sens). Le rapport donne chaque note de basse avec sa regle, les verdicts du critique
-  sur la basse posee, et le resume de l'arpege.
+  grave (`export.pistes` garde son sens) ; en basse libre (voix elastiques), toutes les voix realisees sont des voix
+  d'accord. Le rapport donne chaque note de basse avec sa regle, les verdicts du critique sur la basse posee, et le
+  resume de l'arpege. Avec une melodie : les avis du critique "melodie contre accords" (`critique-*`) et ses
+  propositions (`critique-propositions`), chacune avec le nombre d'avis avant et apres ; rien n'est corrige d'office.
+  `export.sorties` change les pistes MIDI (`export-sorties`), pas la partition.
 - `export-deterministe` : memes fichiers a l'octet ; les fichiers de `../recettes/reference/` sont compares a
   chaque PR.
 

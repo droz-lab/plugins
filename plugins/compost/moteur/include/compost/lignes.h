@@ -157,6 +157,31 @@ LigneRole composerMelodie (const Base&, const Composition&, const ReglagesMelodi
 // melodie-cadence ou melodie-repetition. Erreur en texture independantes, licence en fusion.
 std::vector<Verdict> critiquerMelodie (const Base&, const Composition&, const LigneRole& melodie);
 
+// Critique "melodie contre accords" (paliers/PALIER-4.md 8.2 ; regles critique-*) : il signale et propose, ne corrige
+// rien d'office. Un avis porte sur une note de la melodie (temps fort ou note d'au moins un temps) et une voix d'accord
+// qui sonne avec elle (la case de la realisation, sans la voix de la basse posee).
+struct Avis
+{
+    std::string regle;            // critique-doublure, critique-croisement, critique-seconde, critique-densite
+    Gravite gravite = Gravite::avertissement;
+    int case_ = 0;                // case de l'accord
+    double date = 0.0;            // date de la note de melodie, en noires depuis le debut
+    int melodie = -1;             // hauteur de la note de melodie
+    int accord = -1;              // hauteur de la voix d'accord en cause (-1 : l'ensemble)
+    int voix = -1;                // rang de cette voix dans la realisation
+    std::string texte;
+};
+
+struct Proposition
+{
+    std::string id;     // accords-octave-bas, voix-elastiques, laisser
+    std::string texte;  // ce qu'elle change, en clair
+    int avant = 0;      // nombre d'avis avant
+    int apres = 0;      // et apres (laisser : le meme)
+};
+
+std::vector<Avis> critiquerMelodieAccords (const Base&, const Composition&);
+
 // Noms stables des reglages, tels que la recette les ecrit.
 const char* nomJeu (JeuBasse);
 const char* nomApproche (Approche);

@@ -1,4 +1,4 @@
-Compost, moteur 0.13.0, format de base 1
+Compost, moteur 0.16.0, format de base 1
 Recette : Electro en la mineur (etape K2, table Chordonomicon) ; la eolien, style style-electro, tempo 124, mesure 4/4, graine 3
 Styles peses : style-electro 1.00
 

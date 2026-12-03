@@ -108,6 +108,23 @@ class Generer(unittest.TestCase):
         self.assertIn("roles.basse.jeu", str(e.exception))
         self.assertFalse((self.d / "non.mid").exists())
 
+    def test_voix_elastiques(self):
+        """Palier 4, etape S : voix elastiques, avis du critique melodie contre accords, sorties en voix separees."""
+        r = outils.generer_progression(tonique="sol", mode="ionien", style="rock-pop-folk", graine=3,
+                                       progression=["I", "V", "vi", "IV"], basse="fondamentale-quinte",
+                                       melodie="croches", elastiques=True, sorties="voix-separees",
+                                       dossier=str(self.d), nom="elastiques")
+        self.assertIn("voix elastiques : 3 voix d'accord", r)
+        self.assertIn("Sorties : voix-separees", r)
+        recette = json.loads((self.d / "elastiques.json").read_text(encoding="utf-8"))
+        self.assertTrue(recette["voix"]["elastiques"])
+        self.assertEqual(recette["export"]["sorties"], "voix-separees")
+        sans = outils.generer_progression(tonique="sol", mode="ionien", style="rock-pop-folk", graine=3,
+                                          progression=["I", "V", "vi", "IV"], voix=4, basse="fondamentale-quinte",
+                                          melodie="croches", dossier=str(self.d), nom="sans")
+        self.assertIn("Propositions :", sans)
+        self.assertIn("voix-elastiques", sans)
+
     def test_role_melodie(self):
         """Palier 3, etape O : melodie posee par l'outil, chaque note avec sa regle, memes fichiers que la recette."""
         r = outils.generer_progression("sol", "ionien", "rock-pop-folk", graine=7, progression=["I", "V", "vi", "IV"],

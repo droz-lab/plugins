@@ -384,6 +384,10 @@ quatre voix" -> "par role" avec la meme table). Etape S (moteur) puis V.
 - La recherche des temps faibles de la melodie reste exponentielle dans le moteur (le plugin borne la grille a 4
   temps) : etape S, si la forme de phrase l'exige ; sinon chaine 5.
 - A deux mesures par accord, la deuxieme mesure compte comme un changement pour les ornements : etape S.
+  [Essaye a l'etape S puis retire : compter seulement les vrais changements d'accord change la melodie de recettes
+  sans nouveau reglage (6 variantes sur 270 avec des accords repetes, relecture du 03/12), contre la regle "meme
+  recette, meme fichier". A refaire derriere une version de recette ou un reglage, chaine 5. La recherche des temps
+  faibles reste exponentielle : la forme de phrase ne l'exige pas encore, chaine 5.]
 
 ## 9. Etapes et "c'est fait quand"
 
@@ -399,6 +403,10 @@ quatre voix" -> "par role" avec la meme table). Etape S (moteur) puis V.
 - S (fx/compost-voix-elastiques-moteur) : 8.1, 8.2, 8.4 dans le moteur, regles sourcees et testees, ligne de commande
   et MCP. Fait quand : tests du moteur verts, recettes existantes identiques au bit pres, rendu MP3 d'une recette avec
   melodie avant / apres.
+  [Fait le 03/12 en 0.1.7 (moteur 0.16.0, PR de fx/compost-voix-elastiques-moteur) : detail dans NOTES.md, "Etape S".
+  MIDI et MusicXML des recettes existantes identiques a l'octet ; les rapports des recettes avec melodie gagnent la
+  section "Melodie contre accords" (ajout seul). Ecarts : 8.1 "deux voix si la melodie descend sous sol4" non fait
+  (accords d'au moins 3 sons, decision du 03/12) ; 8.5 non fait (voir 8.5).]
 - T (fx/compost-rythmique-moteur) : section 7 dans le moteur, patrons dans `savoir/` avec sources, relation kick /
   basse, export canal 10, rendu MP3 par style. Fait quand : chaque patron a une source et un test, rendu ecoute par
   Claude (verification des grilles converties).
@@ -449,7 +457,10 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 - Ordre des formes 6 a 10 et ordre des sections de la forme electro (6.2).
 - Changement de partie au debut de la mesure suivante en lecture (6.3).
 - "Basse et kick" par defaut d'apres le style du patron ; le mode "Libre" (7.2).
-- Trois voix d'accord sous une melodie, deux si la melodie descend sous sol4 (8.1).
+- Trois voix d'accord sous une melodie (8.1) ; "deux si la melodie descend sous sol4" abandonne a l'etape S (au moins
+  3 sons, decision du 03/12) : le plafond reste do4 et le critique signale les croisements.
+- Etape S : avis du critique sur les notes de temps fort ou d'au moins un temps ; doublure = voix haute a l'unisson, ou
+  a l'octave d'une note a la suivante ; seuils de densite (plus de 5 notes dans moins de 18 demi-tons) sans source.
 - Egalites d'ecart au majeur departagees par la tierce puis l'ordre de la base (section 5).
 - Tailles de texte minimales 12 et 14 points a 100 % (4.11).
 - Geste unique essayer / garder / liberer (2.1, question 1).
