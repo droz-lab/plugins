@@ -148,7 +148,7 @@ def catalogue_progressions(
     tonique: Annotated[str, Field(description="Sans effet sur le catalogue (les chiffrages sont lus dans le mode).")] = "do",
     famille: Annotated[str, Field(description="Famille de fonctions a garder (andalouse, axe, annees-50, anatole, "
                                               "ii-v-i, double-plagale, eolienne, navette, marche, cadence-parfaite, "
-                                              "cadence-plagale, cadence-rompue, demi-cadence, quintes, "
+                                              "cadence-plagale, cadence-rompue, demi-cadence, cadence-phrygienne, quintes, "
                                               "dominante-secondaire, emprunt, sans-dominante) ; vide : toutes.")] = "",
 ) -> str:
     """Catalogue des progressions d'un style : les k progressions permises les plus probables, de la plus commune a

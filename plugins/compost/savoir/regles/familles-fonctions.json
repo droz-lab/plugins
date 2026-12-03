@@ -3,7 +3,7 @@
   "regles": [
     {
       "id": "famille-lecture",
-      "titre": "Lecture d'une progression pour les familles de fonctions : chaque accord est lu par sa fondamentale (classe de hauteur relative a la tonique et nom de degre, renversement compris) et sa qualite (majeur : tierce majeure sans tierce mineure ; mineur : tierce mineure et quinte juste ; diminue : tierce mineure et quinte diminuee ; la septieme ne change pas la famille). Deux accords voisins qui ont les memes sons (le meme accord, ou le meme renverse) n'en font qu'un ; en boucle, le dernier enchaine sur le premier (un dernier egal au premier se fond avec lui), et les motifs se cherchent aussi a cheval sur la fin ; jouee une fois, seulement dans l'ordre. Tonique : un accord majeur ou mineur sur le premier degre, qui n'est pas ecrit applique (V7/IV n'est pas une tonique). V : un accord a tierce majeure sur le cinquieme degre (il porte la sensible) ; vii° : un accord diminue sur le septieme degre naturel. La demi-cadence regarde la derniere case avant cette fusion. Moins de deux accords distincts : aucune famille. Une progression peut porter plusieurs familles",
+      "titre": "Lecture d'une progression pour les familles de fonctions : chaque accord est lu par sa fondamentale (classe de hauteur relative a la tonique et nom de degre, renversement compris) et sa qualite (majeur : tierce majeure sans tierce mineure ; mineur : tierce mineure et quinte juste ; diminue : tierce mineure et quinte diminuee ; la septieme ne change pas la famille). Deux accords voisins qui ont les memes sons (le meme accord, ou le meme renverse) n'en font qu'un ; en boucle, le dernier enchaine sur le premier (un dernier egal au premier se fond avec lui), et les motifs se cherchent aussi a cheval sur la fin ; jouee une fois, seulement dans l'ordre. Tonique : un accord majeur ou mineur sur le premier degre, qui n'est pas ecrit applique (V7/IV n'est pas une tonique). V : un accord a tierce majeure sur le cinquieme degre (il porte la sensible) ; vii° : un accord diminue sur le septieme degre naturel. La demi-cadence et la cadence phrygienne regardent la derniere case avant cette fusion ; la cadence phrygienne lit l'accord d'avant sur la derniere case du dernier bloc dont la fondamentale differe de celle de la fin (iv V V7 : V et V7 font la meme arrivee). Moins de deux accords distincts : aucune famille. Une progression peut porter plusieurs familles",
       "niveau": "C",
       "source": {
         "ref": "cadrage du catalogue (paliers/CADRAGE-CATALOGUE.md, section 4 : regles deterministes sur le chiffrage, boucle comprise, plusieurs familles possibles) ; V porteur de la sensible : Wikipedia, Andalusian cadence (\"The leading tone is heard in the V chord, as the chord's major third\"), lu le 2026-12-02",
@@ -14,7 +14,7 @@
     },
     {
       "id": "famille-andalouse",
-      "titre": "Cadence andalouse : quatre accords voisins i, bVII, bVI, V (tonique mineure, un accord sur le septieme degre abaisse, un accord majeur sur le sixieme abaisse, V majeur). Le bVII peut etre mineur (Am Gm F E7), le V porter sa septieme. Lue aussi depuis le majeur relatif : vi, V, IV, III majeur (etape K)",
+      "titre": "Cadence andalouse : quatre accords voisins i, bVII, bVI, V (tonique mineure, un accord sur le septieme degre abaisse, un accord majeur sur le sixieme abaisse, V majeur). Le bVII peut etre mineur (Am Gm F E7), le V porter sa septieme. Lue aussi depuis le majeur relatif, dans un mode a tierce majeure : vi, V, IV, III majeur (etape K)",
       "niveau": "C",
       "source": {
         "ref": "Wikipedia, Andalusian cadence (\"i-bVII-bVI-V progression with respect to the Aeolian mode\"), lue le 2026-12-02 ; le meme schema s'appelle Lament chez Open Music Theory (intro to pop schemas) ; majeur relatif : ancienne version de l'article (\"vi - V - IV - III with respect to a major key\"), lue le 2026-12-03 sur une copie IPFS (https://bafybeiemxf5abjwjbikoz4mc3a3dla6ual3jsgpdr4cjr3oz3evfyavhwq.ipfs.4everland.io/wiki/Andalusian_cadence.html) ; la version en ligne du 2026-12-03 ne l'ecrit plus et parle de iv-III-II-I (vue phrygienne)",
@@ -157,14 +157,14 @@
     },
     {
       "id": "famille-cadence-phrygienne",
-      "niveau": "C",
-      "test": "familles",
       "titre": "Cadence phrygienne : demi-cadence iv (ou iv6) vers V dans un mode a tierce mineure, la suite finit sur ce V. Le renversement n'est verifie que s'il est ecrit (les progressions du catalogue sont a l'etat fondamental, la basse vient de la conduite des voix) ; un iv en quarte et sixte ne compte pas",
       "source": {
         "ref": "Wikipedia, Cadence (\"a half cadence iv6-V in minor\", basse du sixieme degre au cinquieme par demi-ton), lue le 2026-12-03",
         "url": "https://en.wikipedia.org/wiki/Cadence",
         "licence": "convention d'analyse, aucun texte repris au-dela d'une citation"
-      }
+      },
+      "niveau": "C",
+      "test": "familles"
     },
     {
       "id": "famille-quintes",

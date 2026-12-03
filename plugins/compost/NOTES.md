@@ -1073,7 +1073,7 @@ seulement si les deux sont impossibles.
   (Basse) n'arrivait jamais a Compost, reste en Accords. Parade : `live.thisdevice` relance les deux menus au
   chargement. Verifie sur le M2 (roles separes, modele rouvert). Pas encore : export audio, gel, Mac.
 
-## Etape K1 : deux familles de plus (2026-12-03), version 0.0.14
+## Etape K1 : deux familles de plus (2026-12-03), version 0.1.0
 
 Restes de l'etape I (NOTES, "Laisse et note") : andalouse pas cherchee en majeur relatif ; cadence phrygienne
 (cadrage du catalogue, section 4, "iv6 V en mineur"). Etape K demandee par Fx le 2026-12-03 ("Etape suivante (K)").
@@ -1093,5 +1093,12 @@ Restes de l'etape I (NOTES, "Laisse et note") : andalouse pas cherchee en majeur
 - Plugin : rien a changer dans le code. Le menu des familles et la ligne de la liste lisent `compost::familles()` ;
   le filtre est garde par identifiant, une famille inseree ne decale pas un filtre enregistre.
 - Recettes de reference : seule la ligne de version des rapports monte (0.12.0 vers 0.13.0).
+- Relecture par un second agent : corrige l'accord d'avant la fin lu sur la premiere case d'un bloc tenu (i iv iv64 V
+  etait reconnu), V puis V7 a la fin qui masquaient le iv, l'andalouse en majeur relatif acceptee en mode mineur, la
+  description de l'outil MCP et la regle `famille-lecture`. Tests ajoutes (mineur harmonique, fx-mineur-plus, iv
+  emprunte en majeur). Laisse et note : en boucle, i iv V compte phrygienne meme si la reprise ramene V sur i (meme
+  convention que la demi-cadence : la derniere case avant la fusion).
+- Version 0.1.0 : Fx a choisi le 2026-12-03 de clore le palier 2 maintenant ("Maintenant"), son ecoute du modele
+  "Compost deux roles" viendra en 0.1.x.
 - Tests locaux : moteur ctest 5 sur 5 (Linux).
-- Suite : K2, tables Chordonomicon (en cours dans une autre branche).
+- Suite : K2, tables Chordonomicon (autre branche) ; puis palier 3 (melodie, basse et arpeges lies aux accords).

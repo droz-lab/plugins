@@ -94,6 +94,7 @@ void exemples (const Base& base)
     oui (base, "famille-andalouse", { "ionien", { "vi", "V", "IV", "III7" }, false });
     non (base, "famille-andalouse", { "ionien", { "vi", "V", "IV", "iii" } });               // iii mineur : pas de dominante du vi
     non (base, "famille-andalouse", { "ionien", { "vi", "IV", "V", "III" } });               // pas une descente
+    non (base, "famille-andalouse", { "eolien", { "vi", "V", "IV", "III" } });               // pas en mode mineur
 
     // Axe : I V vi IV et rotations ; mineur i bVI bIII bVII.
     oui (base, "famille-axe", { "ionien", { "I", "V", "vi", "IV" } });
@@ -186,6 +187,12 @@ void exemples (const Base& base)
     non (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv64", "V" }, false });     // quarte et sixte
     non (base, "famille-cadence-phrygienne", { "eolien", { "iv", "V", "i" }, false });       // ne finit pas sur V
     non (base, "famille-cadence-phrygienne", { "ionien", { "I", "IV", "V" }, false });       // en majeur, IV majeur
+    non (base, "famille-cadence-phrygienne", { "ionien", { "I", "iv", "V" }, false });       // iv emprunte, mode majeur
+    oui (base, "famille-cadence-phrygienne", { "mineur-harmonique", { "i", "iv", "V" }, false });
+    oui (base, "famille-cadence-phrygienne", { "fx-mineur-plus", { "i", "iv", "V" }, false });
+    oui (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv64", "iv", "V" }, false }); // iv juste avant V
+    non (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv", "iv64", "V" }, false }); // iv64 juste avant V
+    oui (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv", "V", "V7" }, false });   // V puis V7 : meme arrivee
     non (base, "famille-cadence-phrygienne", { "eolien", { "i", "iv", "v" }, false });       // v mineur
     non (base, "famille-demi-cadence", { "ionien", { "I", "IV", "V", "I" } });              // la boucle finit sur I
     oui (base, "famille-demi-cadence", { "ionien", { "V", "I", "IV", "V" }, false });

@@ -155,13 +155,13 @@ public:
                                              })
                                              // Lue depuis le majeur relatif : vi V IV III, le III majeur (dominante du vi)
                                              // (ancienne version de Wikipedia, Andalusian cadence : "vi - V - IV - III with
-                                             // respect to a major key"). Etape K.
-                                             || fenetre (4, [&] (int i)
+                                             // respect to a major key"), dans un mode a tierce majeure. Etape K.
+                                             || (! modeMineur && fenetre (4, [&] (int i)
                                                          {
                                                              return at (i).racine == deg (6) && at (i).mineur && at (i + 1).racine == deg (5)
                                                                     && at (i + 1).majeur && at (i + 2).racine == deg (4) && at (i + 2).majeur
                                                                     && at (i + 3).racine == deg (3) && at (i + 3).majeur;
-                                                         }));
+                                                         })));
         // I V vi IV et ses rotations ; en mineur i bVI bIII bVII (Wikipedia, I-V-vi-IV ; Open Music Theory, singer/songwriter).
         poser ("famille-axe", motifTournant ({ { { 0, 0 }, { deg (5), 0 }, { deg (6), 1 }, { deg (4), 0 } } })
                                   || motifTournant ({ { { 0, 1 }, { deg (6, -1), 0 }, { deg (3, -1), 0 }, { deg (7, -1), 0 } } }));
@@ -287,7 +287,7 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
 
     std::vector<AccordLu> lus;
     AccordLu fin;
-    std::optional<AccordLu> avantFin;
+    std::vector<AccordLu> derniereDuBloc; // pour chaque accord lu sauf le dernier : sa derniere case
     for (const auto& a : accords)
     {
         if (! accordValide (s, a))
@@ -328,7 +328,7 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
         if (lus.empty() || lus.back().sons != x.sons)
         {
             if (! lus.empty())
-                avantFin = lus.back();
+                derniereDuBloc.push_back (fin); // la derniere case du bloc qu'on quitte (son renversement compte)
             lus.push_back (x);
         }
         fin = x;
@@ -339,6 +339,15 @@ std::uint32_t famillesDe (const Systeme& s, const std::vector<Degre>& mode, cons
     if (lus.size() < 2)
         return 0;
     const bool modeMineur = classesMode.count (tiercem) > 0 && ! modeMajeur;
+    // L'accord d'avant la derniere case, pour la cadence phrygienne : la derniere case du dernier bloc dont la
+    // fondamentale n'est pas celle de la fin (iv V V7 : V et V7 sont la meme arrivee).
+    std::optional<AccordLu> avantFin;
+    for (auto k = derniereDuBloc.rbegin(); k != derniereDuBloc.rend(); ++k)
+        if (k->racine != fin.racine)
+        {
+            avantFin = *k;
+            break;
+        }
     return Lecture (s, std::move (lus), boucle, fin, avantFin, modeMineur).familles();
 }
 
