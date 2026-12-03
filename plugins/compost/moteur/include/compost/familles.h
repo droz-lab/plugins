@@ -32,7 +32,7 @@ struct FamilleFonctions
 };
 
 // Dans l'ordre d'affichage : les schemas nommes d'abord (les plus parlants), puis les cadences, puis les procedes.
-inline constexpr int nbFamilles = 17;
+inline constexpr int nbFamilles = 18;
 const std::array<FamilleFonctions, nbFamilles>& familles();
 int familleDe (std::string_view id); // rang de la famille, -1 si inconnue
 
