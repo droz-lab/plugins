@@ -21,15 +21,18 @@
     ecrites sous lui, l'option courante en clair ; un clic sur une option la choisit. Habillage droz::ui (le curseur est
     dessine par droz::ui::LookAndFeel, les options avec ses polices et ses couleurs). A relier au parametre avec un
     SliderAttachment sur "curseur" (double-clic : valeur par defaut). */
-class Crans final : public juce::Component
+class Crans final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     Crans();
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseUp (const juce::MouseEvent&) override;
-    void setTooltip (const juce::String& t) { curseur.setTooltip (t); aide = t; }
-    juce::String getTooltip() const { return aide; }
+    void setTooltip (const juce::String& t) override // aussi sur les options ecrites sous le curseur
+    {
+        juce::SettableTooltipClient::setTooltip (t);
+        curseur.setTooltip (t);
+    }
 
     juce::Slider curseur { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     juce::StringArray options; // ecrites sous le curseur, dans l'ordre des valeurs
@@ -38,7 +41,6 @@ public:
     static constexpr int hauteurCurseur = 20, hauteurOptions = 16, hauteur = hauteurCurseur + hauteurOptions;
 
 private:
-    juce::String aide;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Crans)
 };
 

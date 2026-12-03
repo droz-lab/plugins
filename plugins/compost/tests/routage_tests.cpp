@@ -4394,6 +4394,24 @@ void etapeR()
         chef->plugin->synchroniserRoles();
         pupitre.plugin->synchroniserRoles();
         const bool suit = val (pupitre, "basse_jeu") == 1.0f;
+
+        // Un rappel d'emplacement sur le pupitre n'est pas un geste : rien ne part au chef, le pupitre se recale.
+        pupitre.regler ("basse_jeu", 2.0f);
+        pupitre.plugin->synchroniserRoles(); // demande envoyee
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        const float avantRappel = val (*chef, "basse_jeu");
+        pupitre.plugin->synchroniserEmplacement();
+        pupitre.regler ("emplacement", 3.0f);
+        for (int i = 0; i < 3; ++i)
+        {
+            pupitre.plugin->synchroniserEmplacement();
+            pupitre.plugin->synchroniserRoles();
+            chef->plugin->synchroniserRoles();
+        }
+        verifier (avantRappel == 2.0f && val (*chef, "basse_jeu") == 2.0f && val (pupitre, "basse_jeu") == 2.0f,
+                  "pupitre : un rappel d'emplacement sur le pupitre ne change pas les reglages du chef",
+                  juce::String (val (*chef, "basse_jeu")) + " / " + juce::String (val (pupitre, "basse_jeu")));
         verifier (recu && garde && renvoye && suit, "pupitre : reglages des roles recus du chef, renvoyes au chef, synchro dans les deux sens",
                   juce::String (recu ? 1 : 0) + juce::String (garde ? 1 : 0) + juce::String (renvoye ? 1 : 0) + juce::String (suit ? 1 : 0));
 

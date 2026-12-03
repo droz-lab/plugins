@@ -279,6 +279,8 @@ private:
     bool miroirPret = false;
     float miroirVu[Partage::nbReglagesRoles] {};
     std::uint32_t envoyees[Partage::nbReglagesRoles] {}; // 0 : rien en attente
+    int emplacementRoles = -2;                // emplacement vu au dernier tic (un rappel n'est pas un geste)
+    std::atomic<bool> rolesARecaler { false }; // etat relu : se recaler sur le chef
     void toutCouper (int echantillon) noexcept;
     void entrerCase (std::int64_t indice, double date, int echantillon) noexcept;
     bool prochaineFrappe (double& date) const noexcept;

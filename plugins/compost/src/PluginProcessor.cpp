@@ -324,6 +324,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     frequence = sampleRate > 0.0 ? sampleRate : 48000.0;
     oublierEcoute();
+    notesEntrantes[0] = 0; // une note tenue dont le note-off ne viendra plus ne reste pas sur la portee
+    notesEntrantes[1] = 0;
     temoin.reset (frequence, 20.0f);
     temoin.snap (pTemoin->load() * 0.01f);
 
@@ -734,8 +736,14 @@ void PluginProcessor::synchroniserRoles()
         return;
     }
 
-    // Pupitre : miroir des reglages du meneur ; un changement fait ici part au chef.
+    // Pupitre : miroir des reglages du meneur ; un changement fait ici part au chef. Un rappel d'emplacement ou un etat
+    // relu sur le pupitre n'est pas un geste : le pupitre se recale sur le chef sans rien lui envoyer.
     etaitMeneur = false;
+    if (const int e = emplacementCourant(); e != emplacementRoles || rolesARecaler.exchange (false) || enApplication.load())
+    {
+        emplacementRoles = e;
+        miroirPret = false;
+    }
     if (commun.meneur.load() == 0 || ! commun.rolesPublies.load())
     {
         miroirPret = false;
@@ -1388,15 +1396,19 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
 void PluginProcessor::releverEntrees (const juce::MidiBuffer& midi) noexcept
 {
     // Fil audio : aucune allocation (MidiMessage de moins de 8 octets), deux atomiques.
+    // Octets lus tels quels : aucun MidiMessage construit (un sysex en allouerait un).
     std::uint64_t n[2] = { notesEntrantes[0].load (std::memory_order_relaxed), notesEntrantes[1].load (std::memory_order_relaxed) };
     for (const auto meta : midi)
     {
-        const auto m = meta.getMessage();
-        if (m.isNoteOn())
-            n[m.getNoteNumber() / 64] |= std::uint64_t { 1 } << (m.getNoteNumber() % 64);
-        else if (m.isNoteOff())
-            n[m.getNoteNumber() / 64] &= ~(std::uint64_t { 1 } << (m.getNoteNumber() % 64));
-        else if (m.isAllNotesOff() || m.isAllSoundOff())
+        if (meta.numBytes < 3)
+            continue;
+        const int statut = meta.data[0] & 0xf0, d1 = meta.data[1] & 0x7f, d2 = meta.data[2] & 0x7f;
+        const auto bit = std::uint64_t { 1 } << (d1 % 64);
+        if (statut == 0x90 && d2 > 0)
+            n[d1 / 64] |= bit;
+        else if (statut == 0x80 || statut == 0x90)
+            n[d1 / 64] &= ~bit;
+        else if (statut == 0xb0 && (d1 == 120 || d1 == 123))
             n[0] = n[1] = 0;
     }
     notesEntrantes[0].store (n[0], std::memory_order_relaxed);
@@ -1956,6 +1968,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         // L'emplacement courant fait foi : la prochaine synchronisation le remet (parametres et cases), ce qui repare un
         // etat sauve pendant qu'un emplacement etait remis.
         rappeler = courant >= 0;
+        rolesARecaler = true; // etape R : un pupitre reprend les reglages des roles du chef, il ne lui envoie pas les siens
         const juce::SpinLock::ScopedLockType vc (verrouCases);
         saisies = lues;
         choisie = {};

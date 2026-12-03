@@ -887,3 +887,9 @@ identifiants, memes valeurs, memes tables (tests d'etat et de lecture inchanges 
   de basse sur le pupitre (le chef suit), jouer quelques notes au clavier sur une piste Compost (elles s'affichent),
   essayer 125 % et 150 %.
 - Prochaine etape : S (voix elastiques et critique "melodie contre accords" dans le moteur).
+- Relecture par un second agent avant fusion, corrections faites : un rappel d'emplacement ou un etat relu sur un
+  pupitre ne part plus au chef (le pupitre se recale) ; `releverEntrees` lit les octets MIDI sans construire de
+  `MidiMessage` (un sysex aurait alloue sur le fil audio) ; notes entrantes effacees a `prepareToPlay` ; info-bulle
+  aussi sur les options des crans. Laisse en l'etat (mineur, note ici) : une demande d'un pupitre perdue si le meneur
+  change avant de l'appliquer ; le chef ouvre son propre geste s'il applique une demande pendant qu'on tire le meme
+  reglage sur lui ; les info-bulles restent a 100 % quand la page est a 200 %.
