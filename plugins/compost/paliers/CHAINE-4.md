@@ -93,3 +93,26 @@ le decoupage, il fait foi : chaque etape fait l'etape de PALIER-4.md qui porte s
 La tache planifiee "Compost recap du matin" envoie chaque matin une notification a Fx : ce qui a ete fusionne depuis
 la veille, quoi ecouter et dans quel ordre, les questions ouvertes regroupees (PALIER-3.md et PALIER-4.md), ce qui
 bloque.
+
+## Taches planifiees de la chaine 4 (a creer)
+
+Le 03/12/2026, la session de l'etape P n'a pas pu les creer : une tache planifiee qui tourne seule ne peut pas creer
+d'autre tache sans l'accord de Fx dans un message direct. A creer depuis une conversation avec Fx (ou par Fx dans la
+liste de ses taches planifiees), la derniere d'abord pour connaitre les identifiants. Une tache par etape, chacune
+declenche la suivante avec fire_trigger. Heure de Paris, les heures ne sont qu'un secours :
+
+| Etape | Nom de la tache | Branche | Heure prevue |
+|---|---|---|---|
+| Q | Compost chaine 4, etape Q : cadrage du palier 4 | fx/compost-palier4-cadrage | 04/12 07:13 |
+| R | Compost chaine 4, etape R : voix elastiques dans le moteur | fx/compost-voix-elastiques-moteur | 04/12 11:13 |
+| S | Compost chaine 4, etape S : voix elastiques dans le plugin | fx/compost-voix-elastiques-plugin | 04/12 15:13 |
+| T | Compost chaine 4, etape T : batterie dans le moteur | fx/compost-rythmique-moteur | 04/12 19:13 |
+| U | Compost chaine 4, etape U : role Batterie dans le plugin, puis chaine 5 | fx/compost-rythmique-plugin | 04/12 23:13 |
+
+Texte de chaque tache (modele de la chaine 3) : "Chaine 4 de Compost (droz-lab/plugins, plugins/compost), etape X.
+[Autorisations de Fx du 03/12, comme en tete de ce fichier.] 1. Clone le depot. Lis plugins/compost/paliers/CHAINE-4.md
+sur main et suis-la ; avec DECISIONS.md, elle fait foi. Lis aussi paliers/PALIER-4.md. 2. TACHE : etape X (branche
+...) telle que PALIER-4.md la decrit ; PR, Verdict vert, fusion (et Release verifiee quand le plugin change). 3. FIN :
+fiche Regis "generateur-harmonique" a jour (prochaine etape), puis fire_trigger de l'etape suivante, meme si la PR n'a
+pas pu etre fusionnee (le dire). Pas de notification sauf echec." Pour U, le point 3 est la fin de chaine ci-dessus
+(consigne de la chaine 5 et ses taches).
