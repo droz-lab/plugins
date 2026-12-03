@@ -362,6 +362,28 @@ Ordre voulu par Fx (2026-12-03) : roles et voix elastiques d'abord, puis la ryth
 
 A choix, option recommandee en premier. Chaque recommandation est suivie en SUPPOSE jusqu'a la reponse.
 
+Reponses de Fx du 2026-12-03 : `../DECISIONS.md`, "Reponses au cadrage du palier 3" (elles font foi). En bref : 1 c
+(le chef propose, le pupitre force ; une portee par voix) ; 2 non tranchee (voir ci-dessous) ; 3 basse par defaut =
+tonique en contretemps, puis curseurs du simple au charge ; 4 recommandation de style neutre, couleur toujours au
+choix ; 5 a, influence par le motif d'accords ; 6 une portee par piste dont on choisit le role (registre et fonction) ;
+7 sorties combinables (un canal, par roles avec 2 a 4 voix d'accord, ou tout separe en voix monophoniques).
+
+Pour l'etape P et la chaine 4, ce qui en decoule : le role Melodie se regle sur le chef et peut etre force sur le
+pupitre (1) ; la basse "tonique en contretemps" devient le jeu par defaut d'une nouvelle basse posee, un Set 0.1.x
+gardant "Suivre le motif" (3, la conversion d'etat ne change pas le son) ; la cellule de la melodie suit la grille du
+motif d'accords quand il y en a un (5) ; la table de sortie combinable vient avec la chaine 4 (7).
+
+Proposition de Claude pour la question 2 (a valider) : garder trois familles separees, basse, accords (au moins 3
+sons) et melodie, et ajouter au critique une passe "melodie contre accords" qui ne corrige rien d'office mais signale
+et propose. Ce qu'elle compterait, par temps fort et par note longue : (a) unisson ou octave entre la melodie et la
+voix haute des accords (doublure qui efface la melodie) ; (b) croisement, la melodie sous la voix haute ; (c) seconde
+mineure ou septieme majeure entre une note de la melodie et une voix d'accord tenue (par exemple une appoggiature
+contre sa note de resolution deja jouee par les accords) ; (d) densite, plus de cinq notes attaquees ensemble dans
+moins d'une octave et demie. Ce qu'elle proposerait, du plus simple au plus fort : baisser les accords d'une octave,
+retirer la voix haute des accords sous la melodie (4 voix vers 3), passer les accords en motif plus leger, ou baisser
+la densite de la melodie. Chaque proposition s'affiche avec ce qu'elle change, Fx choisit. C'est une fonction du
+moteur (critique) et une ligne d'avis dans le plugin ; a placer en tete de la chaine 4 (voix elastiques).
+
 1. Ou se reglent les roles (jeu de basse, ordre d'arpege, densite de melodie) ?
    a) sur le chef, dans une page "Roles", ranges dans la recette et les emplacements ; le pupitre les montre
       (recommande : une seule source de verite, la melodie et la basse se composent ensemble) ;

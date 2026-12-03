@@ -227,3 +227,25 @@ Retours de Fx apres l'ecoute du plugin 0.1 dans Live, recopies tels quels, avec 
 - 2026-12-03, conv. Retours : un recap par jour, une alerte seulement si quelque chose bloque.
 - 2026-12-03, conv. Pistes par role : device Max for Live "Compost" (`m4l/`), groupes replies et option port, les
   trois gardes (rappel de la section Pistes).
+
+## Reponses au cadrage du palier 3 (2026-12-03, conv. ; `paliers/PALIER-3.md`, section 9)
+
+1. Ou se reglent les roles : "c je pense" (le chef propose, le pupitre peut forcer), "a penser comme une partition ou
+   le nombre de portees = le nombre de voix".
+2. Melodie et voix d'accord : pas tranche. "Parfois un SATB + melodie fait trop de notes en meme temps ou peut faire
+   des conflits, mais parfois ca ne se gene pas." Plutot : separer basse, accords (keys, plucks, pads, arps) et melodie
+   (leads), accords d'au moins 3 sons, et trouver un moyen de suggerer quand ca cree des conflits (proposition de
+   Claude dans `paliers/PALIER-3.md`, question 2).
+3. Basse par defaut : la tonique en contretemps (sobre, discret), qui evolue selon un ou plusieurs curseurs ou filtres
+   du plus simple au plus charge.
+4. Approches et notes etrangeres : pas de modele qui colle a tout prix aux styles ; une recommandation par style
+   acceptable mais assez neutre, et on peut toujours choisir une couleur.
+5. Rythme de la melodie : plutot a (cellules simples, reglage de densite), mais peut etre influence par le motif
+   d'accords choisi.
+6. Choisir le role d'une piste : "idealement ca revient juste a ajouter une portee pour laquelle on picke le role afin
+   que le generateur sache dans quel registre il joue et pour quelle fonction, mais toutes les pistes se ressemblent et
+   correspondent a une nouvelle piste MIDI dans le DAW".
+7. Sorties : pouvoir choisir ses combinaisons, tout fusionner dans un canal, repartir par roles avec 2 a 4 voix pour
+   les accords, ou tout separer (voix monophoniques, "contrepoint").
+- Suite voulue : finir O, enchainer sur P (plugin a jour), puis Fx fera un retour detaille sur l'etat et les
+  perspectives.
