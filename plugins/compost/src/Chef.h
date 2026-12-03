@@ -176,12 +176,15 @@ constexpr int frappesMax = 64;
 
 // Une note d'une ligne (basse, arpege) dans la table : dates en cases depuis le debut du cycle (1,5 = au milieu de la
 // deuxieme case) ; la lecture les multiplie par la duree d'une case de l'hote.
+// Serree (8 octets) : la table est copiee sur la pile des fils (1 Mo par defaut sous Windows, 512 Ko pour un fil
+// secondaire sur Mac). En float, une date en cases (16 au plus) garde mieux que le millionieme de case.
 struct NoteLigne
 {
-    double debut = 0.0, fin = 0.0;
-    int hauteur = 0;
-    int force = 85;
+    float debut = 0.0f, fin = 0.0f;
+    std::uint8_t hauteur = 0;
+    std::uint8_t force = 85;
 };
+static_assert (sizeof (NoteLigne) <= 12);
 // Au plus par ligne : un arpege au 1/32 en triolets sur 16 mesures de 4/4 fait 768 notes. Au-dela, la composition est
 // refusee avec un message (garde de cout), jamais tronquee en silence.
 constexpr int notesLigneMax = 1024;

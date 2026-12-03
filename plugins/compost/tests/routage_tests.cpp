@@ -3653,7 +3653,7 @@ void etapeN()
         {
             bool trouve = false;
             for (int i = 0; i < t.nbBasse; ++i)
-                if (std::abs (t.basse[i].debut - c) < 1.0e-9) // dates en cases
+                if (std::abs (t.basse[i].debut - c) < 1.0e-5) // dates en cases
                     trouve = t.basse[i].hauteur % 12 == t.hauteurs[c][0] % 12;
             cibles = cibles && trouve;
         }
@@ -3684,10 +3684,10 @@ void etapeN()
         std::stable_sort (b.begin(), b.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
         std::stable_sort (a.begin(), a.end(), [] (const auto& x, const auto& y) { return x.debut < y.debut; });
         for (int i = 0; memes && i < t.nbBasse; ++i)
-            memes = b[static_cast<size_t> (i)].hauteur == t.basse[i].hauteur && std::abs (b[static_cast<size_t> (i)].debut - 4.0 * t.basse[i].debut) < 1.0e-9
-                    && std::abs (b[static_cast<size_t> (i)].fin - 4.0 * t.basse[i].fin) < 1.0e-9;
+            memes = b[static_cast<size_t> (i)].hauteur == t.basse[i].hauteur && std::abs (b[static_cast<size_t> (i)].debut - 4.0 * t.basse[i].debut) < 1.0e-5
+                    && std::abs (b[static_cast<size_t> (i)].fin - 4.0 * t.basse[i].fin) < 1.0e-5;
         for (int i = 0; memes && i < t.nbArpege; ++i)
-            memes = a[static_cast<size_t> (i)].hauteur == t.arpege[i].hauteur && std::abs (a[static_cast<size_t> (i)].debut - 4.0 * t.arpege[i].debut) < 1.0e-9;
+            memes = a[static_cast<size_t> (i)].hauteur == t.arpege[i].hauteur && std::abs (a[static_cast<size_t> (i)].debut - 4.0 * t.arpege[i].debut) < 1.0e-5;
         verifier (memes, "etape N : lignes de la table = celles de la recette avec roles (ligne de commande)", juce::String (lu.erreur));
 
         Table defaut;
@@ -3720,7 +3720,7 @@ void etapeN()
                     Table y;
                     bool bon = composerTable (base, x, y, err) && y.nbBasse > 0 && y.nbArpege > 0 && y.alerte[0] == 0;
                     for (int i = 0; bon && i < y.nbArpege; ++i)
-                        bon = y.arpege[i].fin > y.arpege[i].debut && y.arpege[i].fin <= y.cases + 1.0e-9 && (i == 0 || y.arpege[i].debut >= y.arpege[i - 1].debut);
+                        bon = y.arpege[i].fin > y.arpege[i].debut && y.arpege[i].fin <= y.cases + 1.0e-5 && (i == 0 || y.arpege[i].debut >= y.arpege[i - 1].debut);
                     if (! bon && rate.isEmpty())
                         rate << j << "/" << o << "/" << v << " " << err;
                     tous = tous && bon;

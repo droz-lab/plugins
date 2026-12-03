@@ -478,7 +478,8 @@ bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&de
     n = 0;
     for (const auto& x : notes)
         if (x.hauteur >= 0 && x.hauteur <= 127 && x.fin > x.debut)
-            dest[n++] = { x.debut / noiresCase, x.fin / noiresCase, x.hauteur, std::clamp (x.force, 1, 127) }; // en cases
+            dest[n++] = { static_cast<float> (x.debut / noiresCase), static_cast<float> (x.fin / noiresCase),
+                          static_cast<std::uint8_t> (x.hauteur), static_cast<std::uint8_t> (std::clamp (x.force, 1, 127)) }; // en cases
     return true;
 }
 } // namespace
