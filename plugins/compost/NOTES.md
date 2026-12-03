@@ -850,4 +850,5 @@ Ordre d'ecoute (recap du matin) :
   contournee). Cette PR la contient ; la PR 107 devient sans objet une fois celle-ci fusionnee.
 - Prochaine etape : R (retouches 0.1.6). Fx : tester la maquette et l'annoter.
 - Verdict vert le 03/12 (PR 108), mais la fusion par la tache planifiee a ete refusee par la session (pas contournee) :
-  a fusionner par Fx ou depuis la conversation DROZ LAB. L'etape R a ete lancee quand meme (consigne).
+  a fusionner par Fx ou depuis la conversation DROZ LAB. Le declenchement de l'etape R a aussi ete refuse : elle part a
+  son heure de secours (03/12, 21 h 13) et doit partir de cette branche si la PR n'est pas fusionnee.
