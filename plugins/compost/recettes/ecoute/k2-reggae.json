@@ -1,0 +1,15 @@
+{
+  "recette": 1,
+  "titre": "Reggae en sol majeur (etape K2, table Chordonomicon)",
+  "tonique": "sol",
+  "mode": "ionien",
+  "style": "style-reggae",
+  "styles": { "style-reggae": 1 },
+  "tempo": 75,
+  "graine": 3,
+  "sections": [
+    { "nom": "A", "mesures": 8, "progression": "auto", "accords": 4, "surprise": 0.5 },
+    { "nom": "B", "mesures": 8, "progression": "auto", "accords": 4, "surprise": 0.5 }
+  ],
+  "voix": { "nombre": "auto", "texture": "independantes" }
+}

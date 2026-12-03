@@ -6,7 +6,7 @@ Section A : 6 mesures, cycle de 3 accords joue 2 fois, surprise 0.50
   ii°         2.81 bits  entropie  2.81  candidats  7  contexte -1  egalite
   VI           2.81 bits  entropie  2.81  candidats  7  contexte -1  egalite
   total 8.42 bits
-  styles : Pop rock 0.00 ; Jazz 2.80 ; Blues 0.03 ; Latin et bresil 0.05 ; Folk et country 0.00 ; Soul et funk 0.01 ; Classique 4.09
+  styles : Pop rock 0.01 ; Jazz 4.24 ; Blues 0.05 ; Latin et bresil 0.08 ; Folk et country 0.00 ; Soul et funk 0.02 ; Classique 6.18 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 1.42 ; Punk 0.00
   remarque : le profil "perso" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 3, ecriture ecriture-libre, texture independantes

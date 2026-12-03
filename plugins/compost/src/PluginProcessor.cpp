@@ -22,6 +22,9 @@ namespace
 //   (compost_plugin::poidsDuStyleAncien) ; la progression choisie est gardee (ses accords), le morceau sonne pareil.
 //   0.0.12 (familles de fonctions) ajoute "filtre_famille" (identifiant de regle, facultatif : absent = toutes), sans
 //   changer de version : un etat 6 d'avant se relit tel quel.
+//   Etape K2 (styles de Chordonomicon) ajoute cinq poids ("poids_electro" a "poids_punk", rangs 18 a 22 des
+//   emplacements), sans changer de version : absents d'un etat d'avant, ils reprennent leur defaut (0 %), dans les
+//   parametres comme dans les emplacements ; le melange, donc le morceau, ne change pas.
 constexpr int stateVersion = 6;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
@@ -203,8 +206,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // 0.0.11 (etape H, retour d'ecoute 6) : le poids de chaque style dans le modele (regle style-ponderation), dans
     // l'ordre de compost_plugin::stylesPeses. Pop rock seul par defaut : le modele d'avant. Ranges dans les emplacements.
     const char* nomsPoids[compost_plugin::nbStylesPeses] = { "Poids pop rock", "Poids jazz", "Poids blues", "Poids latin et brésil",
-                                                             "Poids folk et country", "Poids soul et funk", "Poids classique" };
-    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+                                                             "Poids folk et country", "Poids soul et funk", "Poids classique",
+                                                             "Poids electro", "Poids hip-hop", "Poids reggae", "Poids metal", "Poids punk" };
+    // Les poids ajoutes a l'etape K2 (rangs 7 et plus) sont declares en fin de liste, apres port_virtuel : les numeros
+    // des reglages d'avant ne bougent pas (un hote ou le device Max qui les designe par leur rang les retrouve).
+    const auto ajouterPoids = [&] (int k)
+    {
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { compost_plugin::idsPoids[k], 1 }, juce::String::fromUTF8 (nomsPoids[k]),
             juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f),
@@ -213,11 +220,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                 .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
                 .withValueFromStringFunction ([] (const juce::String& t)
                                               { return juce::jlimit (0.0f, 1.0f, t.retainCharacters ("0123456789").getFloatValue() / 100.0f); })));
+    };
+    for (int k = 0; k < 7; ++k)
+        ajouterPoids (k);
 
     // 0.0.13 (etape J, reponse 7c de Fx) : l'option port MIDI virtuel, coupee par defaut, propre a l'instance (pas
     // rangee dans les emplacements). Le nom du port est dans l'etat ("port_nom").
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "port_virtuel", 1 }, "Port MIDI virtuel", false));
+
+    // Etape K2 : les cinq styles de Chordonomicon (electro, hip-hop, reggae, metal, punk).
+    for (int k = 7; k < compost_plugin::nbStylesPeses; ++k)
+        ajouterPoids (k);
 
     return layout;
 }
@@ -368,7 +382,8 @@ bool PluginProcessor::choisirDansListe (const std::vector<std::string>& cases, d
 const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "style", "surprise", "graine",
                                                         "accords", "sons", "duree_accord", "motif", "texture", "rang",
                                                         "poids_pop_rock", "poids_jazz", "poids_blues", "poids_latin",
-                                                        "poids_folk", "poids_soul_funk", "poids_classique" };
+                                                        "poids_folk", "poids_soul_funk", "poids_classique",
+                                                        "poids_electro", "poids_hip_hop", "poids_reggae", "poids_metal", "poids_punk" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {

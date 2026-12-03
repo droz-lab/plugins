@@ -1103,6 +1103,92 @@ Restes de l'etape I (NOTES, "Laisse et note") : andalouse pas cherchee en majeur
 - Tests locaux : moteur ctest 5 sur 5 (Linux).
 - Suite : K2, tables Chordonomicon (autre branche) ; puis palier 3 (melodie, basse et arpeges lies aux accords).
 
+## Etape K2 : Chordonomicon (2026-12-03), version 0.1.1
+
+Cinq styles de plus, tires de Chordonomicon en comptages agreges : Electro, Hip-hop, Reggae, Metal, Punk. Decision de
+Fx : Chordonomicon en comptages agreges tant que Compost est gratuit (`DECISIONS.md`, reponses au cadrage du catalogue,
+3). Licence de la source : CC BY-NC 4.0, non commerciale.
+
+Sources lues le 2026-12-03 :
+
+- Fiche du jeu de donnees et API du Hub : https://huggingface.co/datasets/ailsntua/Chordonomicon (README, "license:
+  cc-by-nc-4.0" ; commit f3a8b678bd65639c01caa342921733f1db01be23 ; fichier `chordonomicon_v2.csv`, 264 198 044
+  octets, sha256 9d2f4ccd...9a8d, confirme par l'en-tete x-linked-etag du Hub).
+- Article : https://arxiv.org/abs/2410.22046 et sa version 4 en PDF (https://arxiv.org/pdf/2410.22046v4) : source
+  Ultimate Guitar, doublons fusionnes, accords identiques consecutifs fusionnes, "Each song's tonal key was excluded",
+  genres par l'API Spotify, 12 genres principaux d'apres Musicmap ; l'article ne dit pas comment `main_genre` est
+  calcule. L'API Spotify ne donne de genres qu'aux artistes : genre de l'artiste.
+- Profils de Krumhansl et Kessler 1982 : valeurs relues sur https://music-computing.github.io/amads/_autosummary/amads.pitch.key.profiles.html
+  (bibliotheque AMADS, qui cite Krumhansl et Kessler 1982).
+- Pour le controle : McGill Billboard 2.0 et ChoCo 1.0.0, deja dans `outils/donnees/sources.json` (memes empreintes).
+
+Ce qui a ete fait :
+
+- `outils/donnees/chordonomicon.py` (essais, controler, faire ; detail dans `outils/donnees/LISEZMOI.md`) et
+  l'entree `chordonomicon` de `sources.json`. Les donnees brutes restent hors du depot.
+- Lecture : 56 qualites dans le fichier, 35 traduites en Harte (`no3d` = quinte a vide, `add13` = sixte), 21 laissees
+  illisibles (moins de 0,03 % des accords). `Esus4` est mi sus4, pas mi diese.
+- Tonalite estimee (la source n'en donne pas) par deux methodes qui doivent donner la meme tonique, chacune avec un
+  ecart net : Krumhansl-Schmuckler sur les sons des accords et vraisemblance dans un modele de transitions entre triades
+  appris sur la table du Rock Corpus. Une section qui sonne nettement mieux dans une autre tonique n'est pas comptee
+  (modulation). Grilles ambigues ecartees.
+- Essais avant le choix (scripts de travail hors depot) : Krumhansl-Schmuckler seul, 79 % de toniques justes sur
+  Billboard, toutes grilles gardees ; profils de Temperley-Kostka-Payne et d'Albrecht-Shanahan, moins bons ;
+  unigrammes de triades (Rock Corpus), 67 % ; transitions de triades, 77 % ; aucune methode seule ne depasse 80 % sans
+  rien ecarter. L'accord des deux methodes plus les ecarts minimaux donne 97 % en ecartant environ la moitie.
+- Fiabilite (`python -I chordonomicon.py controler <cache>`, seuils choisis sur Billboard pair) : Billboard impair
+  97,5 % de toniques justes (53 % gardees) ; Isophonics 96,7 % ; Robbie Williams 97,3 % ; iReal Pro folk 93,2 %,
+  blues 92,3 %, jazz 86,8 %, latin 86,9 %, soul et funk 88,7 %. Erreurs surtout a la quarte ou a la quinte.
+- Tables (`faire`, 45 s, deux passes identiques a l'octet) : electro 1 001 grilles gardees sur 2 713 (37 %), hip-hop
+  4 174 sur 10 875 (38 %), reggae 1 548 sur 3 777 (41 %), metal 4 328 sur 11 131 (39 %), punk 7 587 sur 15 871 (48 %),
+  apres 855 doublons (meme morceau Spotify ou meme grille). Sections coupees pour modulation : 4 % (electro) a 10 %
+  (metal). 2,4 Mo en tout dans le plugin. Seuil d'une table : 1 000 grilles gardees.
+- Coup d'oeil sur les tables (triades, transitions les plus frequentes) : metal i-bVI, bVII-i, bVI-bVII-i ; hip-hop
+  i-iv, i-bVI ; punk et reggae I-IV, V-I ; electro IV-I, vi-IV. Scores de style de vi IV I V : Electro 3,2, Hip-hop
+  3,0, Metal 1,7 ; pop rock 0,16.
+- Base : cinq tables (`savoir/base.json`), cinq profils `style-electro` ... `style-punk` (`savoir/profils/familles.json`,
+  niveau P, licence CC BY-NC 4.0), notice (`savoir/tables/NOTICE.md`), `FORMAT.md`.
+- Plugin : `nbStylesPeses` 7 -> 12 ; cinq reglages nouveaux, identifiants neufs (`poids_electro`, `poids_hip_hop`,
+  `poids_reggae`, `poids_metal`, `poids_punk`), en fin de liste, ranges dans les emplacements (rangs 18 a 22) ; menus
+  Style, Un peu de, filtre de la liste et info-bulles suivent. Ces cinq reglages sont declares apres `port_virtuel`,
+  en fin de liste de l'hote : les rangs des 27 reglages d'avant ne bougent pas (le device Max designe Mode et Role par
+  leur rang ; test `K2 : les cinq poids nouveaux en fin de liste`). Etat : version 6 inchangee ; un etat d'avant n'a pas
+  ces poids, ils valent 0 (parametres et emplacements), le morceau ne change pas (test `K2 : un etat 0.0.13...`).
+- Non change, voulu : un etat d'avant 0.0.11 "Jazz/Funk/Hip-hop" ou "Electro" garde sa conversion (Jazz et un peu de
+  Soul ; Pop rock), pour sonner pareil. Le moteur ne change pas (0.13.0, celui de K1) ; seule la base change.
+
+Decisions de Claude (SUPPOSE, a confirmer par Fx) :
+
+- Punk ajoute aux quatre styles demandes : 16 066 grilles, aucun style de la base ne le couvre. Pop, rock, pop rock,
+  alternative, country, soul et jazz de Chordonomicon ne sont pas pris : la base a deja ces styles (tables d'experts ou
+  ChoCo). Options si Fx le veut : retirer Punk (un poids de moins), ou ajouter Alternative (47 252 grilles).
+- Electro passe juste le seuil (1 001 grilles). Une grille de guitare d'Ultimate Guitar sur un morceau electro dit peu
+  du morceau : a ecouter avant de s'y fier.
+- Le genre est celui de l'artiste : un morceau acoustique d'un artiste de metal compte en metal.
+
+Limites :
+
+- Tonalite estimee : 3 a 13 % d'erreurs selon le repertoire controle ; dans les cinq styles, pas mesurable (aucun
+  corpus annote). Grilles ambigues (modales, sans tierce, deux accords en boucle) sous-representees ; le modele de
+  transitions vient du rock, ce qui pousse un peu vers des lectures "rock".
+- Grilles d'amateurs (accords simplifies, capodastre), sans durees ; une partie souvent ecrite une fois pour plusieurs.
+- Scores de style : la moyenne se fait maintenant sur douze styles, dont des styles proches du pop rock (punk, reggae)
+  : les scores de toutes les progressions bougent, et "I vi IV V" sort plus haut en reggae (2,1) qu'en pop rock (1,8).
+  Le test `I vi IV V` compare maintenant le pop rock aux seuls styles de ChoCo. Les rapports des recettes de
+  reference gagnent cinq scores ; MIDI et MusicXML identiques a l'octet.
+- Licence non commerciale : si Compost devient payant, retirer ces tables et ces styles (ou l'accord des auteurs).
+
+Tests :
+
+- `python -I tables.py essais` (avec ceux de `chordonomicon.py` : lecteur, sus, transposition dans les douze tons,
+  relatifs ecartes, modulation coupee, comptage) ; ctest 8 sur 8 (moteur, plugin, donnees, MCP) ; `compost_routage`
+  avec `stylesK2` (place des poids, chaque style compose, etat 0.0.13 relu, poids et filtre rendus par l'etat et les
+  emplacements, liste notee en metal) ; pluginval niveau 5 passe (Linux, local).
+- Capture `compost-styles-k2.png` (Metal et un peu de Punk, la eolien, filtre Metal : 51 lignes sur 186).
+- A ecouter : `recettes/ecoute/k2-electro.mid`, `k2-hip-hop`, `k2-reggae`, `k2-metal`, `k2-punk` (dossier
+  `recettes/ecoute/reference/`, une recette par style, deux sections de quatre accords) ; puis dans le plugin, Style =
+  chaque nouveau style, curseur Commune -> Rare au milieu, Nouvelle quelques fois.
+
 ## Etape L : cadrage du palier 3 (2026-12-03), document seul
 
 - `paliers/PALIER-3.md` : basse, arpeges et melodie lies aux accords ; ordre choisi (basse et arpeges d'abord, puis

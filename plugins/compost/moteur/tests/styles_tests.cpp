@@ -80,7 +80,7 @@ void tablesParStyle (const Base& base)
                       "table " + id + " : vocabulaires triades et accords, analyses comptees");
         }
     }
-    verifier (styles == 7, "sept styles pesables : pop rock et six styles de ChoCo (" + std::to_string (styles) + ")");
+    verifier (styles == 12, "douze styles pesables : pop rock, six styles de ChoCo et cinq de Chordonomicon (" + std::to_string (styles) + ")");
     const auto* pr = base.profil ("rock-pop-folk");
     verifier (pr != nullptr && pr->style == "Pop rock" && pr->tables.size() == 2, "pop rock : le style des deux tables d'avant");
 }
@@ -183,8 +183,8 @@ void scores (const Base& base)
     };
     const std::vector<std::vector<Accord>> progressions { lire ({ "I", "vi", "IV", "V" }), lire ({ "ii", "V", "I", "vi" }) };
     const auto sc = scoresStyle (base, d, progressions);
-    verifier (sc && sc.profils.size() == 7 && sc.noms.size() == 7 && sc.scores.size() == 2, "scores : deux progressions, sept styles");
-    if (! sc || sc.scores.size() != 2 || sc.profils.size() != 7)
+    verifier (sc && sc.profils.size() == 12 && sc.noms.size() == 12 && sc.scores.size() == 2, "scores : deux progressions, douze styles");
+    if (! sc || sc.scores.size() != 2 || sc.profils.size() != 12)
         return;
     const auto plusHaut = [&] (size_t k) {
         return sc.profils[static_cast<size_t> (std::max_element (sc.scores[k].begin(), sc.scores[k].end()) - sc.scores[k].begin())];
@@ -194,9 +194,22 @@ void scores (const Base& base)
         double somme = 0.0;
         for (double x : v)
             somme += x;
-        verifier (std::abs (somme / 7.0 - 1.0) < 1e-9, "scores : leur moyenne vaut 1");
+        verifier (std::abs (somme / 12.0 - 1.0) < 1e-9, "scores : leur moyenne vaut 1");
     }
-    verifier (plusHaut (0) == "rock-pop-folk" && sc.scores[0][0] > 1.0, "I vi IV V : le plus haut score est pop rock (" + plusHaut (0) + ")");
+    // Depuis K2, des styles de Chordonomicon proches du pop rock (reggae, punk, electro) peuvent passer devant : la
+    // comparaison se fait avec les styles de ChoCo (rangs 1 a 6 des profils pesables, dans l'ordre de la base).
+    {
+        std::string detail;
+        bool devant = sc.scores[0][0] > 1.0;
+        for (size_t k = 0; k < sc.profils.size(); ++k)
+        {
+            detail += sc.profils[k] + " " + std::to_string (sc.scores[0][k]) + " ; ";
+            if (sc.profils[k].rfind ("style-", 0) == 0 && base.profil (sc.profils[k]) != nullptr
+                && base.profil (sc.profils[k])->tables.size() == 1 && base.profil (sc.profils[k])->tables[0].rfind ("table-choco-", 0) == 0)
+                devant = devant && sc.scores[0][0] > sc.scores[0][k];
+        }
+        verifier (devant, "I vi IV V : pop rock au-dessus de 1 et de chaque style de ChoCo (" + detail + ")");
+    }
     verifier (plusHaut (1) == "style-jazz", "ii V I vi : le plus haut score est jazz (" + plusHaut (1) + ")");
     const auto encore = scoresStyle (base, d, progressions);
     verifier (encore.scores == sc.scores, "scores : meme demande, memes scores");
@@ -216,7 +229,7 @@ void scores (const Base& base)
         double plusHaut = 0.0;
         for (double x : i5.scores.front())
             plusHaut = std::max (plusHaut, x);
-        verifier (i5 && plusHaut < 7.0 - 1e-6, "scores : un accord impose rare (I5) ne fait pas sortir un style a 7");
+        verifier (i5 && plusHaut < 12.0 - 1e-6, "scores : un accord impose (I5) ne fait pas sortir un style a 12 (toute la masse)");
     }
 
     // Un nombre d'accords qui ne fait pas la demande : refuse.
