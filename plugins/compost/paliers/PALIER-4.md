@@ -270,13 +270,14 @@ Question 3 : garder les familles, ou une seule liste de 25 triee par ecart.
   des annees 1980.
 - de Clercq 2017 (corpus RS 200, JMT 61:2 [F3]) : couplet dans 90 a 99 % des morceaux, refrain 59 a 68 %, pont 31 a
   38 %, pre-refrain environ 6 % (selon l'analyste).
-- Hit Songs Deconstructed : pont dans 44 % du Top 10 du Hot 100 au 1er semestre 2024 [F4] ; post-refrain dans 63 % en
-  2025 [F5].
+- Hit Songs Deconstructed : pont dans 44 % du Top 10 du Hot 100 au 1er semestre 2024 [F4] ; le post-refrain est le lieu
+  du crochet dans 63 % en 2025 [F5] (relu par l'etape U : ce n'est pas la simple presence d'un post-refrain).
 - Covach, "Form in Rock Music: A Primer" [F6] : recul de l'AABA dans les annees 1960, blues 12 mesures modele du rock
   des annees 1950, formes composees (AABA dont chaque A est couplet-refrain) dans les annees 1970 ; sans chiffres.
 - EDM-98 (arXiv 2603.08759, 2026 [F7]) : sections Intro, Build-up, Drop, Breakdown, Outro definies, sans ordre type ni
-  frequence. Jazz : theme-solos-theme (OpenLearn [F8]). Rondo et sonate : citees par Open Music Theory [F9], sans
-  frequence.
+  frequence. Jazz : theme-solos-theme (OpenLearn [F8]). Rondo : ABACA et rondo-sonate ABACABA, "les plus courantes"
+  (Open Music Theory, Rondo [F15], lu par l'etape U) ; le chapitre [F9] ne nomme que AABA, strophique et
+  couplet-refrain (relu par l'etape U).
 - Rien de lisible dans McGill Billboard, SALAMI, Harmonix, Hooktheory, Chordify ou Moises sur la frequence des formes ;
   la these UNT "Form in Popular Song, 1990-2009" n'etait pas lisible.
 - Concurrents lus : Captain Chords (sections couplet, pre-refrain, refrain, drop [F10]), Hookpad (sections nommees
@@ -287,14 +288,17 @@ Question 3 : garder les familles, ou une seule liste de 25 triee par ecart.
 
 Classement : chiffres ci-dessus pour les 5 premieres (pop et rock anglophones, hits Billboard, epoques melangees : 1955-1989 pour AABA et strophique, 2024-2025 pour pont et post-refrain), puis ordre de Claude
 pour les formes propres a un style (SUPPOSE, faute de donnees comparables). Le filtre de style du navigateur met en
-tete les formes de ses styles.
+tete les formes de ses styles. [Etape U : la colonne # est le numero stable de la forme (reglage `forme`), pas son
+rang ; le couplet-refrain sans pont passe avant la forme avec pont, le pont manquant dans 56 a 69 % des morceaux ; le
+pre-refrain reste devant l'AABA pour les tubes depuis les annees 1980 (de Clercq 2017 n'en voit qu'environ 6 % dans le
+corpus Rolling Stone, toutes epoques).]
 
 | # | Forme | Parties | Styles | Donnee |
 |---|---|---|---|---|
 | 0 | Boucle (une seule partie) | Boucle | tous (comportement actuel) | defaut, un Set 0.1.x s'ouvre ainsi |
-| 1 | Couplet-refrain avec pont | Intro, Couplet, Refrain, Couplet, Refrain, Pont, Refrain, Outro | pop, rock, R&B, country | 84 % couplet-refrain fin 1980 ; pont 31 a 44 % |
 | 2 | Couplet-refrain | Intro, Couplet, Refrain, Couplet, Refrain, Refrain, Outro | pop, rock, hip-hop chante | deduit (pont absent dans 56 a 69 %) |
-| 3 | Couplet, pre-refrain, refrain | Intro, Couplet, Pre-refrain, Refrain, Post-refrain, Couplet, Pre-refrain, Refrain, Post-refrain, Pont, Refrain, Outro | pop actuelle | la section post-refrain (pas la forme) dans 63 % du Top 10 2025 |
+| 1 | Couplet-refrain avec pont | Intro, Couplet, Refrain, Couplet, Refrain, Pont, Refrain, Outro | pop, rock, R&B, country | 84 % couplet-refrain fin 1980 ; pont 31 a 44 % |
+| 3 | Couplet, pre-refrain, refrain | Intro, Couplet, Pre-refrain, Refrain, Post-refrain, Couplet, Pre-refrain, Refrain, Post-refrain, Pont, Refrain, Outro | pop actuelle | pre-refrain dans 60 % des couplets-refrains fin 1980 ; le post-refrain porte le crochet dans 63 % du Top 10 2025 |
 | 4 | AABA (32 mesures) | Intro, A, A, B, A, Outro | standards, jazz, pop 1950-1960 | 29 % (1955-1989) |
 | 5 | Strophique (AAA) | Intro, Couplet, Couplet, Couplet, Couplet, Outro | folk, blues, chanson | 13 % (1955-1989) |
 | 6 | Blues 12 mesures | Intro, Chorus x n, Outro | blues, rock'n'roll | sans chiffre |
@@ -418,6 +422,11 @@ quatre voix" -> "par role" avec la meme table). Etape S (moteur) puis V.
 - U (fx/compost-catalogue-formes-moteur) : navigateur unifie (4.4) et formes (section 6) dans le moteur, identifiant
   stable d'une progression, compatibilite des etats. Fait quand : liste classee identique a celle de la 0.1.5 pour les
   memes reglages, formes dans `savoir/` avec leurs sources, un etat 0.1.5 relu.
+  [Fait le 03/12 en 0.1.9 (moteur 0.18.0, PR de fx/compost-catalogue-formes-moteur) : detail dans NOTES.md, "Etape U".
+  Liste du navigateur = catalogue de la 0.1.5 ligne a ligne (test `navigateur`, quatre reglages dont jazz et un peu de
+  latin) ; identifiant `p1:` + accords en ecriture de reference ; un etat 0.1.5 (cases x0 a x7 dans le mode) retrouve
+  sa progression sous d'autres poids ; 11 formes dans `savoir/formes/formes.json`, sources relues le 03/12. Ecarts :
+  pas de parametre `forme` ni d'emplacements renommes dans le plugin (etape V) ; la boucle ne change rien au son.]
 - V (fx/compost-interface-1) : si Fx a annote la maquette, premiere tranche de la refonte (portees par role, + / x,
   panneau lateral, role Batterie) ; sinon role Batterie dans l'interface actuelle. Puis CHAINE-5.md.
 
@@ -502,13 +511,14 @@ Formes :
 - [F5] Hit Songs Deconstructed, State of the Hot 100 Top 10 2025 : https://www.hitsongsdeconstructed.com/wp-content/uploads/2026/01/The-State-of-the-Hot-100-Top-10-2025-Year-End-Report-Highlights.pdf
 - [F6] Covach, "Form in Rock Music: A Primer" : https://www.personal.kent.edu/~sbirch/Theory/21341%20CMT/Form%20in%20Rock%20Music.pdf
 - [F7] EDMFormer / EDM-98, arXiv 2603.08759 : https://arxiv.org/html/2603.08759v1
-- [F8] OpenLearn, "Form in instrumental jazz" : https://www.open.edu/openlearn/history-the-arts/music/introduction-music-theory-1-form/content-section-9
+- [F8] OpenLearn, "Form in instrumental jazz" : https://www.open.edu/openlearn/history-the-arts/introduction-music-theory-1-form/content-section-9 (adresse corrigee par l'etape U)
 - [F9] Open Music Theory, "Intro to Form in Popular Music" : https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-form-in-popular-music/
 - [F10] Captain Chords : https://mixedinkey.com/captain-plugins/how-to-guide/captain-chords/
 - [F11] Hookpad 3 : https://www.hooktheory.com/hookpad-3-user-guide
 - [F12] Forum Scaler : https://forum.scalermusic.com/t/tutorials-for-traditional-song-structures/23244
 - [F13] Manuel Cthulhu : https://medias.audiofanzine.com/files/cthulhu-manual-475318.pdf
 - [F14] Manuel Ableton Live 12, MIDI Tools : https://www.ableton.com/live-manual/12/midi-tools
+- [F15] Open Music Theory, "Rondo" (lu le 2026-12-03 par l'etape U) : https://viva.pressbooks.pub/openmusictheory/chapter/rondo/
 
 Rythmique :
 - [R1] Carte GM des percussions : https://notebook.zoeblade.com/General_MIDI_Percussion_Map.html

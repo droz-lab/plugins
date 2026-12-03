@@ -1,6 +1,7 @@
 """Serveur MCP de Compost (paliers/PALIER-1.md, etape 7), transport stdio.
 
-Quatre outils : generer_progression, analyser_suite, expliquer_regle, catalogue_progressions. Ils sont ecrits dans compost_outils.py
+Six outils : generer_progression, analyser_suite, expliquer_regle, catalogue_progressions, navigateur_progressions,
+formes_du_morceau. Ils sont ecrits dans compost_outils.py
 (bibliotheque standard seulement) ; ce fichier ne fait que les declarer avec le SDK officiel, `mcp` 2.3.0 (MIT),
 fige dans requirements.txt. Installation et declaration dans Claude : LISEZMOI.md.
 
@@ -197,6 +198,48 @@ def catalogue_progressions(
     return _appel(outils.catalogue_progressions, mode=mode, style=style, accords=accords, sons=sons, k=k,
                   progression=progression, emprunts=emprunts, boucle=boucle, depart_tonique=depart_tonique,
                   graine=graine, tonique=tonique, famille=famille)
+
+
+Etiquettes = Annotated[list[str] | None, Field(description="Etiquettes de style allumees, chacune a 100 % : rock-pop-folk, "
+                                                          "style-jazz, style-blues, style-latin, style-folk, style-soul-funk, "
+                                                          "style-classique, style-electro, style-hip-hop, style-reggae, "
+                                                          "style-metal, style-punk. Vide : tous les styles.")]
+
+
+@serveur.tool()
+def navigateur_progressions(
+    mode: Mode,
+    etiquettes: Etiquettes = None,
+    accords: Annotated[int, Field(ge=1, le=256, description="Longueur du cycle, en cases libres.")] = 4,
+    sons: Sons = 3,
+    k: Annotated[int, Field(ge=1, le=500, description="Nombre de lignes, de la plus commune a la plus rare.")] = 50,
+    progression: Annotated[list[str] | None, Field(description="Cycle ecrit a la main, \"?\" pour une case libre : "
+                                                               "remplace accords.")] = None,
+    emprunts: Annotated[list[str] | None, Field(description="Accords permis hors du mode, en chiffrage.")] = None,
+    boucle: Annotated[bool, Field(description="Vrai : la progression se rejoue.")] = True,
+    depart_tonique: Annotated[bool, Field(description="Vrai : la premiere case libre est sur le premier degre.")] = True,
+    graine: Annotated[int, Field(ge=0, description="Graine du tirage pres de la position (bouton de).")] = 0,
+    rang: Annotated[float | None, Field(ge=0, le=1, description="Position dans la liste, 0 la plus commune, 1 la plus "
+                                                                 "rare : la progression la et un tirage pres d'elle.")] = None,
+    identifiant: Annotated[str, Field(description="Identifiant stable d'une progression (\"p1:I V vi IV\") : son rang "
+                                                  "et sa position dans cette liste.")] = "",
+) -> str:
+    """Navigateur de progressions unifie de Compost : une seule liste, de la plus commune a la plus rare pour les
+    etiquettes de style allumees, chaque ligne avec sa part du style, son segment, son identifiant stable, ses
+    etiquettes de style (non hermetiques : une progression peut en porter plusieurs) et ses familles de fonctions.
+    N'ecrit aucun fichier."""
+    return _appel(outils.navigateur_progressions, mode=mode, etiquettes=etiquettes, accords=accords, sons=sons, k=k,
+                  progression=progression, emprunts=emprunts, boucle=boucle, depart_tonique=depart_tonique,
+                  graine=graine, rang=rang, identifiant=identifiant)
+
+
+@serveur.tool()
+def formes_du_morceau(etiquettes: Etiquettes = None) -> str:
+    """Formes du morceau (boucle, couplet-refrain avec pont, AABA, strophique, blues, electro...), de la plus
+    courante a la plus rare d'apres des donnees lues (Summach, de Clercq, Hit Songs Deconstructed...), avec leurs
+    parties, leurs emplacements, leurs styles, leur niveau et leur source. Etiquettes : d'abord les formes de ces
+    styles."""
+    return _appel(outils.formes_du_morceau, etiquettes=etiquettes)
 
 
 if __name__ == "__main__":

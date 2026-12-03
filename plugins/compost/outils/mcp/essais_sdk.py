@@ -40,8 +40,17 @@ async def essais(cli: str, sortie: str) -> None:
     params = StdioServerParameters(command=sys.executable, args=[str(ICI / "serveur.py")], env=env)
     async with Client(params) as client:
         outils = sorted(t.name for t in (await client.list_tools()).tools)
-        verifier(outils == ["analyser_suite", "catalogue_progressions", "expliquer_regle", "generer_progression"],
+        verifier(outils == ["analyser_suite", "catalogue_progressions", "expliquer_regle", "formes_du_morceau",
+                            "generer_progression", "navigateur_progressions"],
                  f"outils : {outils}")
+
+        r = await client.call_tool("navigateur_progressions", {"mode": "ionien", "etiquettes": ["style-jazz"], "k": 3,
+                                                               "rang": 0.4, "identifiant": "p1:I vi ii V"})
+        verifier(not r.is_error and "styles : style-jazz 1.00" in texte(r) and "p1:I vi ii V" in texte(r),
+                 "navigateur : " + texte(r))
+
+        r = await client.call_tool("formes_du_morceau", {"etiquettes": ["style-electro"]})
+        verifier(not r.is_error and "Electro : montee et drop" in texte(r), "formes : " + texte(r))
 
         r = await client.call_tool("catalogue_progressions", {"mode": "ionien", "style": "rock-pop-folk", "k": 3})
         verifier(not r.is_error and "progressions permises : 186 ; listees : 3 ;" in texte(r), "catalogue : " + texte(r))

@@ -20,7 +20,8 @@
     "regles/styles.json",
     "regles/familles-fonctions.json",
     "regles/lignes.json",
-    "regles/batterie.json"
+    "regles/batterie.json",
+    "regles/navigateur-formes.json"
   ],
   "tables": [
     "tables/rock-corpus.json",
@@ -51,5 +52,8 @@
   ],
   "batterie": [
     "batterie/patrons.json"
+  ],
+  "formes": [
+    "formes/formes.json"
   ]
 }

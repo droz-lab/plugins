@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "forme-classement",
+      "titre": "Formes rangees de la plus courante a la plus rare : les cinq premieres d'apres les chiffres lus (pop et rock anglophones, hits Billboard, epoques melangees : 1955-1989 pour AABA et strophique, 2024-2025 pour pont et post-refrain, corpus Rolling Stone pour le pont), le couplet-refrain sans pont avant la forme avec pont (pont absent dans 56 a 69 %) ; le pre-refrain avant l'AABA pour les tubes depuis les annees 1980 (deduit) ; les formes propres a un style ensuite, dans un ordre deduit faute de donnees comparables. La boucle reste en tete (comportement d'avant). Le numero d'une forme ne suit pas ce rang",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/PALIER-4.md 6.1 et 6.2 ; sources des notices forme-... ; lues le 2026-12-03",
+        "licence": "a nous"
+      },
+      "test": "formes"
+    },
+    {
+      "id": "forme-filtre-style",
+      "titre": "Les etiquettes de style allumees mettent en tete les formes de leurs styles (au moins un style en commun), chaque groupe gardant l'ordre du plus courant au plus rare ; la boucle reste premiere. Aucune etiquette : l'ordre du fichier. Rien n'est retire",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/PALIER-4.md 6.2 (le filtre de style du navigateur met en tete les formes de ses styles) et retour 6 de Fx sur la 0.1.5 (pas de categorie hermetique)",
+        "licence": "a nous"
+      },
+      "test": "formes"
+    },
+    {
+      "id": "forme-emplacements",
+      "titre": "Chaque partie distincte d'une forme est un emplacement, dans l'ordre de premiere apparition (8 au plus) ; deux parties de meme nom partagent leur progression et leurs reglages (couplet 1 et couplet 2). La boucle garde les 8 emplacements, nommes Partie 1 a Partie 8 : une automation ancienne du reglage emplacement change toujours de case",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/PALIER-4.md 6.3",
+        "licence": "a nous"
+      },
+      "test": "formes"
+    },
+    {
+      "id": "navigateur-identifiant",
+      "titre": "Identifiant stable d'une progression : \"p1:\" puis ses accords en ecriture de reference (sans mode), separes par un espace (\"p1:I V vi IV\"). Il ne depend ni du rang, ni des poids de style, ni de la tonique ; il se relit en accords. Deux progressions differentes n'ont jamais le meme",
+      "niveau": "P",
+      "source": {
+        "ref": "savoir/FORMAT.md, ecriture de reference des accords (regles chiffrage-...) ; DECISIONS.md reponse 8 (l'identite d'une progression est la suite de ses accords)",
+        "licence": "a nous"
+      },
+      "test": "navigateur"
+    },
+    {
+      "id": "navigateur-liste",
+      "titre": "Le navigateur de progressions est le catalogue tel quel (meme demande, meme liste, meme ordre, memes parts) : chaque ligne y ajoute son identifiant, sa position dans la masse du style (debut et fin de son segment), ses familles de fonctions et ses etiquettes de style",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/PALIER-4.md 4.4 et 9 (etape U : liste classee identique a celle de la 0.1.5 pour les memes reglages)",
+        "licence": "a nous"
+      },
+      "test": "navigateur"
+    },
+    {
+      "id": "navigateur-etiquettes",
+      "titre": "Etiquettes de style d'une ligne : les styles ou elle atteint le seuil du filtre (score d'au moins 1, regle style-score), du plus haut score au plus bas, trois au plus ; une progression peut en porter plusieurs ou aucune (pas de categorie hermetique)",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/PALIER-4.md 4.4 ; retours 4 et 5 de Fx sur la 0.1.5 (DECISIONS.md)",
+        "licence": "a nous"
+      },
+      "test": "navigateur"
+    },
+    {
+      "id": "navigateur-poids",
+      "titre": "Etiquettes de filtre allumees : chacune pese 100 %, plusieurs se melangent a parts egales ; des poids partiels (automation) gardent leur proportion. Aucune allumee : tous les styles pesables a parts egales",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/PALIER-4.md 4.4 (une etiquette allumee oriente le classement, aucune allumee = tous les styles)",
+        "licence": "a nous"
+      },
+      "test": "navigateur"
+    },
+    {
+      "id": "navigateur-retrouver",
+      "titre": "Retrouver une progression d'apres son identifiant : son rang dans la liste et le milieu de son segment, une position que le rang (regle catalogue-rang, sans tirage) rend a la meme progression. Hors de la liste : introuvable, la progression gardee reste telle quelle",
+      "niveau": "P",
+      "source": {
+        "ref": "regle catalogue-rang (segments de longueur la part) ; paliers/PALIER-4.md 9 (un etat 0.1.5 relu)",
+        "licence": "a nous"
+      },
+      "test": "navigateur"
+    }
+  ]
+}

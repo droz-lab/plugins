@@ -44,6 +44,28 @@
       },
       "signe": "claude",
       "test": "outil_mcp"
+    },
+    {
+      "id": "mcp-navigateur",
+      "titre": "Le navigateur par le serveur MCP, c'est une recette d'une section donnee a la commande compost navigateur avec les etiquettes de style allumees (aucune : tous les styles) : la liste, les identifiants, les etiquettes, la position et le tirage sont ceux du moteur (navigateur-...). 50 lignes par defaut, 500 au plus. Rien n'est ecrit",
+      "niveau": "I",
+      "source": {
+        "ref": "paliers/PALIER-4.md 9 (etape U : ligne de commande et MCP)",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "outil_mcp"
+    },
+    {
+      "id": "mcp-formes",
+      "titre": "Les formes du morceau par le serveur MCP, c'est la commande compost formes, avec les etiquettes de style en tete s'il y en a (forme-classement, forme-filtre-style, forme-emplacements). Rien n'est ecrit",
+      "niveau": "I",
+      "source": {
+        "ref": "paliers/PALIER-4.md 9 (etape U : ligne de commande et MCP)",
+        "licence": "a nous"
+      },
+      "signe": "claude",
+      "test": "outil_mcp"
     }
   ]
 }

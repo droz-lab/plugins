@@ -1,4 +1,4 @@
-"""Les quatre outils du serveur MCP de Compost, sans le SDK (bibliotheque standard de Python seulement).
+"""Les outils du serveur MCP de Compost, sans le SDK (bibliotheque standard de Python seulement).
 
 Paliers/PALIER-1.md, etape 7. Le serveur (serveur.py) ne fait que les exposer. Aucune theorie ici : chaque
 outil ecrit une recette ou une demande, appelle la ligne de commande `compost` et rend ce qu'elle dit.
@@ -10,6 +10,10 @@ outil ecrit une recette ou une demande, appelle la ligne de commande `compost` e
 - expliquer_regle : `compost regle <id>`, la notice telle que la base la lit (mcp-expliquer).
 - catalogue_progressions : une recette d'une section, puis `compost catalogue <recette> --k K` : les K progressions
   les plus probables du style, la masse couverte et un tirage dans la queue (mcp-catalogue).
+- navigateur_progressions : la meme recette, puis `compost navigateur <recette> --etiquettes ...` : la liste du
+  navigateur unifie, avec l'identifiant stable de chaque progression, ses etiquettes de style, le tirage pres d'une
+  position (mcp-navigateur).
+- formes_du_morceau : `compost formes [<profil>...]`, les formes de la plus courante a la plus rare (mcp-formes).
 
 Ou trouver la ligne de commande : variable COMPOST_CLI, sinon les dossiers de compilation du depot
 (build-moteur/, build/compost_moteur/), sinon `compost` dans le PATH. COMPOST_SAVOIR : une autre base que celle
@@ -274,6 +278,82 @@ def catalogue_progressions(mode: str, style: str, accords: int = 4, sons: int = 
             texte = re.sub(r"(?:sections\[0\]\.progression|cases)\[(\d+)\]",
                            lambda m: f"case {int(m.group(1)) + 1} de la progression", texte)
             raise ErreurCompost(texte) from None
+
+
+_STYLE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def _etiquettes(etiquettes) -> list[str]:
+    if etiquettes is None:
+        return []
+    if isinstance(etiquettes, str) or not all(isinstance(e, str) for e in etiquettes):
+        raise ErreurCompost("etiquettes : une liste de profils de style (style-jazz, rock-pop-folk...)")
+    propres = list(dict.fromkeys(e.strip() for e in etiquettes if e.strip()))  # sans doublon : parts egales
+    for e in propres:
+        if not _STYLE.match(e) or len(e) > 60:
+            raise ErreurCompost(f"etiquette \"{e}\" : minuscules, chiffres et tirets seulement")
+    return propres
+
+
+def navigateur_progressions(mode: str, etiquettes: list[str] | None = None, accords: int = 4, sons: int = 3,
+                            k: int = 50, progression: list[str] | None = None,
+                            emprunts: list[str] | None = None, boucle: bool = True, depart_tonique: bool = True,
+                            graine: int = 0, rang: float | None = None, identifiant: str = "") -> str:
+    """Le navigateur de progressions unifie : la liste du catalogue pour les etiquettes de style allumees (aucune :
+    tous les styles a parts egales), de la plus commune a la plus rare, chaque ligne avec son segment dans la masse du
+    style, son identifiant stable ("p1:I V vi IV"), ses etiquettes de style et ses familles. `rang` (0 a 1) : la
+    progression a cette position et un tirage pres d'elle (le bouton de). `identifiant` : son rang et sa position.
+    N'ecrit rien."""
+    if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= 500:
+        raise ErreurCompost("k : un entier de 1 a 500 (la liste du plugin ; la ligne de commande va jusqu'a 10 000)")
+    if rang is not None and (isinstance(rang, bool) or not isinstance(rang, (int, float)) or not 0 <= rang <= 1):
+        raise ErreurCompost("rang : un nombre de 0 (la plus commune) a 1 (la plus rare)")
+    if not isinstance(identifiant, str) or len(identifiant) > 400 or "\n" in identifiant:
+        raise ErreurCompost("identifiant : un texte d'une ligne (\"p1:I V vi IV\")")
+    styles = _etiquettes(etiquettes)
+    section: dict = {"nom": "A"}
+    if progression:
+        cycle = _chiffrages(progression)
+        section.update({"mesures": len(cycle), "progression": cycle})
+    else:
+        if isinstance(accords, bool) or not isinstance(accords, int) or not 1 <= accords <= 256:
+            raise ErreurCompost("accords : un entier de 1 a 256 (longueur du cycle)")
+        section.update({"mesures": accords, "progression": "auto", "accords": accords})
+    if emprunts:
+        section["emprunts"] = _chiffrages(emprunts)
+    recette = {"recette": 1, "titre": "Navigateur", "tonique": "do", "mode": mode, "style": "rock-pop-folk",
+               "tempo": 120, "graine": graine,
+               "harmonie": {"sons": sons, "boucle": boucle, "depart_tonique": depart_tonique},
+               "sections": [section]}
+    arguments = ["navigateur", "navigateur.json", "--k", str(k), "--etiquettes", ",".join(styles) or "tous"]
+    if rang is not None:
+        arguments += ["--rang", repr(float(rang))]
+    if identifiant.strip():
+        # ASCII seulement sur la ligne de commande (Windows ne la passe pas en UTF-8) : les alias du systeme.
+        ident = identifiant.strip().replace("ø", "/o").replace("°", "o")
+        if not ident.isascii() or ident.startswith("-"):
+            raise ErreurCompost(f"identifiant \"{identifiant}\" : attendu \"p1:\" puis des chiffrages (\"p1:I V vi IV\")")
+        arguments += ["--id", ident]
+    with tempfile.TemporaryDirectory(prefix="compost-") as provisoire:
+        ici = Path(provisoire)
+        (ici / "navigateur.json").write_text(json.dumps(recette, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        try:
+            return _lancer(arguments, ici)
+        except ErreurCompost as e:
+            texte = str(e)
+            for debut in ("navigateur.json : ", 'section "A" (sections[0]) : '):
+                if texte.startswith(debut):
+                    texte = texte[len(debut):]
+            texte = re.sub(r"(?:sections\[0\]\.progression|cases)\[(\d+)\]",
+                           lambda m: f"case {int(m.group(1)) + 1} de la progression", texte)
+            raise ErreurCompost(texte) from None
+
+
+def formes_du_morceau(etiquettes: list[str] | None = None) -> str:
+    """Les formes du morceau (intro, couplet, refrain, pont...), de la plus courante a la plus rare d'apres les
+    sources lues ; avec des etiquettes de style, d'abord les formes de ces styles. Chaque forme : numero, parties,
+    emplacements (deux parties de meme nom partagent leur progression), styles, niveau et source."""
+    return _lancer(["formes", *_etiquettes(etiquettes)])
 
 
 def expliquer_regle(identifiant: str = "") -> str:

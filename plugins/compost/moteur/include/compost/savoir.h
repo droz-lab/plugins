@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Base de connaissances de Compost : systemes de hauteurs, modes, regles et tables de comptage,
@@ -172,6 +173,20 @@ struct PatronBatterie
     std::vector<LigneBatterie> lignes;
 };
 
+// Une forme de morceau (paliers/PALIER-4.md 6 ; FORMAT.md, "Formes" ; regles forme-*) : la suite de ses parties
+// (intro, couplet, refrain...), dans l'ordre joue. Le fichier les range de la plus courante a la plus rare ; "numero" est
+// l'identifiant stable du reglage "forme" du plugin (jamais reutilise). Deux parties de meme nom partagent leur
+// progression : 8 noms distincts au plus. Sa notice (source, niveau, test) est rangee avec les regles. Calculs dans
+// compost/formes.h.
+struct Forme
+{
+    std::string id;
+    int numero = 0;
+    std::string nom;                 // nom affiche ("Couplet-refrain avec pont")
+    std::vector<std::string> parties; // identifiants de parties (compost::partiesConnues)
+    std::vector<std::string> styles; // profils de style pesables ou elle est courante ; vide : tous les styles
+};
+
 struct Base
 {
     // Regles et notices, dans l'ordre du manifeste puis du fichier. Un systeme, une famille de
@@ -185,6 +200,7 @@ struct Base
     std::vector<ProfilEcriture> ecritures;
     std::vector<Motif> motifs;
     std::vector<PatronBatterie> patrons; // patrons et remplissages de batterie
+    std::vector<Forme> formes;           // de la plus courante a la plus rare (ordre du fichier)
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
     bool valide() const { return erreurs.empty(); }
@@ -197,6 +213,7 @@ struct Base
     const ProfilEcriture* ecriture (const std::string& id) const;
     const Motif* motif (const std::string& id) const;
     const PatronBatterie* patron (const std::string& id) const;
+    const Forme* forme (const std::string& id) const;
 };
 
 // Les etiquettes de fonction d'un accord (ses sons, tels que degresAccord les rend). Regle : la
@@ -221,4 +238,7 @@ struct FichierBase
 Base chargerBase (const std::vector<FichierBase>& fichiers);
 
 const char* lettre (Niveau niveau); // "P", "C" ou "I"
+
+// Les parties qu'une forme peut nommer, dans l'ordre ou un menu les montre : (identifiant, nom affiche).
+const std::vector<std::pair<std::string, std::string>>& partiesConnues();
 }
