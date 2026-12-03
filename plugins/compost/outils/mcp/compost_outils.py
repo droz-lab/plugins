@@ -142,14 +142,18 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
                         nom: str | None = None, basse: str | None = None, approche: str | None = None,
                         arpege: str | None = None, vitesse: str | None = None, motif: str | None = None,
                         melodie: str | None = None, elastiques: bool = False,
-                        sorties: str | None = None) -> str:
+                        sorties: str | None = None, batterie: str | None = None, densite: int | None = None,
+                        basse_kick: str | None = None, remplissage: str | None = None) -> str:
     """Compose une recette et ecrit <nom>.json, .mid, .musicxml et .rapport.txt dans le dossier. Rend le rapport
     et les chemins. `recette` : une recette complete, qui remplace tous les autres reglages (sauf dossier, nom).
     `basse` (jeu : motif, tenue, pulsee, fondamentale-quinte, octaves, marchante), `approche`, `arpege` (ordre) et
     `vitesse` posent la section "roles" (palier 3, etape M) ; `melodie` (densite : blanches, noires, croches) pose une
     melodie liee aux accords (etape O) ; `motif` : le jeu d'accords (harmonie.motif). `elastiques` : voix elastiques
     (voix.elastiques, palier 4, etape S : le nombre de voix suit les roles poses) ; `sorties` : roles, un-canal ou
-    voix-separees (export.sorties, avec des roles)."""
+    voix-separees (export.sorties, avec des roles). `batterie` : un style de batterie (house, techno, rock, funk,
+    boom-bap, trap, drum-and-bass, reggae, dembow, bossa, shuffle, jazz) ou un identifiant de patron (batterie-...),
+    canal 10 (palier 4, etape T) ; `densite` (1 = le plus simple du style), `basse_kick` (suit, evite, libre),
+    `remplissage` (aucun, 4, 8, section)."""
     if recette is None:
         if not (tonique and mode and style):
             raise ErreurCompost("tonique, mode et style sont necessaires (ou une recette complete)")
@@ -179,6 +183,15 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
                 roles["arpege"]["vitesse"] = vitesse
         if melodie:
             roles["melodie"] = {"densite": melodie}
+        if batterie:
+            b: dict = {"patron": batterie} if batterie.startswith("batterie-") else {"style": batterie}
+            if densite is not None:
+                b["densite"] = densite
+            if basse_kick:
+                b["basse_kick"] = basse_kick
+            if remplissage:
+                b["remplissage"] = str(remplissage)
+            roles["batterie"] = b
         if roles:
             recette["roles"] = roles
         if elastiques:

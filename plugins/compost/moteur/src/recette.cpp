@@ -1,6 +1,8 @@
 // Lecture d'une recette et composition (paliers/PALIER-1.md, "La recette" ; regles recette-format et recette-cycle).
 #include "compost/recette.h"
 
+#include "compost/batterie.h"
+
 #include <choc/text/choc_JSON.h>
 
 #include <algorithm>
@@ -188,9 +190,9 @@ int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std
 }
 
 // Section "roles" (paliers/PALIER-3.md, 4.2 ; savoir/FORMAT.md, "La recette").
-void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
+void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* systeme, Roles& roles)
 {
-    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie" });
+    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie" });
     Vue b;
     if (! l.echoue() && l.objet (ro, "roles.", "basse", b))
     {
@@ -198,7 +200,10 @@ void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
         auto& rb = roles.reglagesBasse;
         l.champsConnus (b, "roles.basse.", { "jeu", "approche", "registre" });
         if (const int j = choix (l, b, "roles.basse.", "jeu", { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante" }); j >= 0)
+        {
             rb.jeu = static_cast<JeuBasse> (j);
+            rb.jeuDonne = true;
+        }
         if (const int a = choix (l, b, "roles.basse.", "approche", { "aucune", "diatonique", "quinte", "chromatique", "corpus" }); a >= 0)
         {
             rb.approche = static_cast<Approche> (a);
@@ -229,11 +234,11 @@ void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
         {
             // "1/4", "1/8", "1/16", "1/32", suivis de "t" (triolet) ou "." (pointe).
             const std::string v = a["vitesse"].isString() ? std::string (a["vitesse"].getString()) : std::string();
-            std::string base = v;
+            std::string motifVitesse = v;
             double facteur = 1.0;
-            if (! base.empty() && base.back() == 't')       { facteur = 2.0 / 3.0; base.pop_back(); }
-            else if (! base.empty() && base.back() == '.')  { facteur = 1.5; base.pop_back(); }
-            int den = base == "1/4" ? 4 : base == "1/8" ? 8 : base == "1/16" ? 16 : base == "1/32" ? 32 : 0;
+            if (! motifVitesse.empty() && motifVitesse.back() == 't')       { facteur = 2.0 / 3.0; motifVitesse.pop_back(); }
+            else if (! motifVitesse.empty() && motifVitesse.back() == '.')  { facteur = 1.5; motifVitesse.pop_back(); }
+            int den = motifVitesse == "1/4" ? 4 : motifVitesse == "1/8" ? 8 : motifVitesse == "1/16" ? 16 : motifVitesse == "1/32" ? 32 : 0;
             if (den == 32 && facteur > 1.0)
                 den = 0; // 1/32 pointee : 4,5 divisions de partition par pas, pas ecrivable sur la grille de l'export
             if (den == 0)
@@ -292,8 +297,53 @@ void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
                 rm.ornements = v;
         }
     }
+    Vue ba;
+    if (! l.echoue() && l.objet (ro, "roles.", "batterie", ba))
+    {
+        // Batterie (paliers/PALIER-4.md 7 ; regles batterie-*) : un patron, ou un style et une densite (1 = le plus simple).
+        roles.batterie = true;
+        auto& rt = roles.reglagesBatterie;
+        l.champsConnus (ba, "roles.batterie.", { "patron", "style", "densite", "basse_kick", "remplissage" });
+        const bool parPatron = ba.hasObjectMember ("patron"), parStyle = ba.hasObjectMember ("style");
+        if (parPatron == parStyle)
+            l.signaler ("roles.batterie", "attendu \"style\" (avec ou sans \"densite\") ou \"patron\", l'un des deux");
+        else if (parPatron)
+        {
+            rt.patron = ba["patron"].isString() ? std::string (ba["patron"].getString()) : std::string();
+            const auto* p = base.patron (rt.patron);
+            if (p == nullptr || p->remplissage)
+                l.signaler ("roles.batterie.patron", "\"" + rt.patron + "\" : patron inconnu (compost regles batterie)");
+            if (ba.hasObjectMember ("densite"))
+                l.signaler ("roles.batterie.densite", "sert avec \"style\", pas avec \"patron\"");
+        }
+        else
+        {
+            const std::string st = ba["style"].isString() ? std::string (ba["style"].getString()) : std::string();
+            const auto liste = patronsDuStyle (base, st);
+            int densite = 1;
+            if (liste.empty())
+            {
+                std::string connus;
+                for (const auto& x : stylesBatterie (base))
+                    connus += std::string (connus.empty() ? "" : ", ") + x;
+                l.signaler ("roles.batterie.style", "\"" + st + "\" : attendu " + connus);
+            }
+            else
+            {
+                l.entier (ba, "roles.batterie.", "densite", false, 1, static_cast<int> (liste.size()), densite);
+                rt.patron = liste[static_cast<size_t> (densite - 1)]->id;
+            }
+        }
+        if (const int k = choix (l, ba, "roles.batterie.", "basse_kick", { "suit", "evite", "libre" }); k >= 0)
+        {
+            rt.basseKick = static_cast<BasseKick> (k);
+            rt.basseKickDonne = true;
+        }
+        if (const int f = choix (l, ba, "roles.batterie.", "remplissage", { "aucun", "4", "8", "section" }); f >= 0)
+            rt.remplissage = static_cast<Remplissage> (f);
+    }
     if (! l.echoue() && roles.aucun())
-        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\" ou \"melodie\"");
+        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\" ou \"batterie\"");
 }
 
 // Le moteur borne une section, et la piece entiere, a 256 accords (progression.h, voix.h).
@@ -621,7 +671,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
 
     Vue ro;
     if (! l.echoue() && l.objet (o, "", "roles", ro))
-        lireRoles (l, ro, systeme, rec.roles);
+        lireRoles (l, ro, base, systeme, rec.roles);
     if (! l.echoue() && rec.sortiesDonnees && rec.roles.aucun())
         l.signaler ("export.sorties", "sert quand des roles sont poses (section \"roles\")");
 
@@ -830,6 +880,15 @@ Composition composer (const Base& base, const Recette& rec)
         return c;
     }
     // Les lignes des roles (paliers/PALIER-3.md, etape M) : elles ne changent rien a ce qui precede.
+    if (rec.roles.batterie)
+    {
+        c.batterie = jouerBatterie (base, c, rec.roles.reglagesBatterie);
+        if (! c.batterie)
+        {
+            c.erreur = c.batterie.erreur;
+            return c;
+        }
+    }
     if (rec.roles.basse)
     {
         c.basse = ligneDeBasse (base, c, rec.roles.reglagesBasse);
@@ -838,6 +897,9 @@ Composition composer (const Base& base, const Recette& rec)
             c.erreur = c.basse.erreur;
             return c;
         }
+        // Basse et kick (regles batterie-basse-*) : la basse posee se cale sur le kick, Suit ou Evite.
+        if (rec.roles.batterie)
+            c.basse = basseSurKick (c, c.basse, c.batterie, basseKickDe (base, rec.roles));
     }
     if (rec.roles.arpege)
     {
@@ -891,6 +953,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
     {
         case Sorties::unCanal:
             t.push_back ({ "Compost", 0, "tout", -1 });
+            if (ro.batterie) t.push_back ({ "Batterie", 9, "batterie", -1 }); // regle batterie-export : toujours le canal 10
             return t;
         case Sorties::roles:
             if (ro.basse) t.push_back ({ "Basse", 0, "basse", -1 });
@@ -901,6 +964,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
                 t.push_back ({ "Accords", 1, "accords", -1 });
             if (ro.arpege) t.push_back ({ "Arpege", 2, "arpege", -1 });
             if (ro.melodie) t.push_back ({ "Melodie", 3, "melodie", -1 });
+            if (ro.batterie) t.push_back ({ "Batterie", 9, "batterie", -1 });
             return t;
         case Sorties::voixSeparees:
         {
@@ -914,6 +978,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
             for (const auto& x : t)
                 if (x.canal > 15)
                     return {};
+            if (ro.batterie) t.push_back ({ "Batterie", 9, "batterie", -1 });
             return t;
         }
     }

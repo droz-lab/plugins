@@ -53,7 +53,7 @@ struct SortieMidi
 {
     std::string nom;
     int canal = 0;
-    std::string role; // "basse", "accords", "arpege", "melodie"
+    std::string role; // "basse", "accords", "arpege", "melodie", "batterie" (canal 10), "tout"
     int voix = -1;    // rang de la voix d'accord (0 = la plus grave des voix d'accord), -1 : toutes
 };
 
@@ -105,6 +105,7 @@ struct Composition
     std::vector<int> sectionDe;            // memes cases : rang de la section
     Realisation realisation;
     LigneRole basse, arpege, melodie;          // les lignes des roles poses (recette.roles), vides sinon
+    LigneRole batterie;                        // la batterie (hauteur = note General MIDI, canal 10), vide sinon
     // Voix elastiques : la basse posee joue a part (la realisation ne contient que des voix d'accord) ; sinon la voix
     // grave de la realisation est celle de la basse quand une basse est posee, comme avant.
     bool basseLibre = false;

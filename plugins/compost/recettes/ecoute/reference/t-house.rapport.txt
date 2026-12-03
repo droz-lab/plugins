@@ -1,0 +1,70 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie house, basse et kick selon le patron ; la eolien, style electro, tempo 123, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VI           2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  III          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VII          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  total 10.34 bits
+  styles : Pop rock 0.17 ; Jazz 1.04 ; Blues 0.06 ; Latin et bresil 0.31 ; Folk et country 0.50 ; Soul et funk 2.15 ; Classique 0.04 ; Electro 2.39 ; Hip-hop 0.39 ; Reggae 0.57 ; Metal 1.64 ; Punk 2.75
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 72 pas
+    1  i          la2 mi3 do4 la4
+    2  VI         fa2 fa3 do4 la4
+    3  III        do3 mi3 do4 sol4
+    4  VII        sol2 re3 si3 sol4
+    5  i          la2 la3 do4 mi4
+    6  VI         fa2 la3 do4 fa4
+    7  III        do3 sol3 do4 mi4
+    8  VII        sol2 sol3 si3 re4
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 32 notes
+  rythme recale sur le kick de la batterie : evite (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles
+  mesure   1, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   1, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   2, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   3, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   4, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   5, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   6, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   7, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 1.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 2.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 3.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+  mesure   8, temps 4.5   batterie-basse-evite : entre deux kicks, tue au kick suivant
+
+Batterie (canal 10, General MIDI) : patron batterie-house (style house, densite 2 sur 2), basse et kick evite, remplissage 4, 155 frappes
+  House (Native Instruments, 123 BPM) : quatre temps, clap 2 et 4, charley ferme en croches et une double avant le temps 3, ouvert sur les contretemps, caisse claire sur la derniere double
+  source : Native Instruments, Drum patterns (section House) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
+  kick           X...X...X...X...
+  clap           ....x.......x...
+  charley-ferme  x.x.x.xxx.x.x.x.
+  charley-ouvert ..x...x...x...x.
+  snare          ...............x
+  32 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

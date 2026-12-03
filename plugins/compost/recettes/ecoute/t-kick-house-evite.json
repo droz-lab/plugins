@@ -1,0 +1,41 @@
+{
+  "recette": 1,
+  "titre": "Etape T : house, basse et kick evite",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "electro",
+  "tempo": 123,
+  "graine": 20261204,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ]
+    }
+  ],
+  "voix": {
+    "texture": "independantes",
+    "elastiques": true
+  },
+  "roles": {
+    "basse": {
+      "jeu": "pulsee"
+    },
+    "batterie": {
+      "style": "house",
+      "basse_kick": "evite"
+    }
+  }
+}

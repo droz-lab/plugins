@@ -1,0 +1,39 @@
+{
+  "recette": 1,
+  "titre": "Etape T : batterie shuffle, basse et kick selon le patron",
+  "tonique": "la",
+  "mode": "mixolydien",
+  "style": "style-blues",
+  "tempo": 100,
+  "graine": 20261204,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "I7",
+        "IV",
+        "I7",
+        "V"
+      ]
+    }
+  ],
+  "voix": {
+    "texture": "independantes",
+    "elastiques": true
+  },
+  "roles": {
+    "basse": {},
+    "batterie": {
+      "style": "shuffle",
+      "remplissage": "4"
+    }
+  }
+}

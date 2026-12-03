@@ -1,0 +1,50 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie drum-and-bass, basse et kick selon le patron ; fa eolien, style electro, tempo 174, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  i            2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VII          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VI           2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  VII          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
+  total 10.34 bits
+  styles : Pop rock 2.82 ; Jazz 0.88 ; Blues 0.38 ; Latin et bresil 1.32 ; Folk et country 0.49 ; Soul et funk 1.34 ; Classique 0.00 ; Electro 1.02 ; Hip-hop 0.44 ; Reggae 0.60 ; Metal 1.49 ; Punk 1.23
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 64 pas
+    1  i          fa3 lab3 do4 lab4
+    2  VII        mib3 sol3 mib4 sib4
+    3  VI         reb3 lab3 fa4 reb5
+    4  VII        mib3 sol3 mib4 sib4
+    5  i          fa3 lab3 do4 lab4
+    6  VII        mib3 sol3 mib4 sib4
+    7  VI         reb3 lab3 fa4 reb5
+    8  VII        mib3 sol3 mib4 sib4
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 14 notes
+  rythme recale sur le kick de la batterie : suit (regles batterie-basse-suit, batterie-basse-evite) ; le jeu garde ses cibles
+  mesure   1, temps 1     batterie-basse-suit : sur le kick
+  mesure   1, temps 3.5   batterie-basse-suit : sur le kick
+  mesure   2, temps 1     batterie-basse-suit : sur le kick
+  mesure   2, temps 3.5   batterie-basse-suit : sur le kick
+  mesure   3, temps 1     batterie-basse-suit : sur le kick
+  mesure   3, temps 3.5   batterie-basse-suit : sur le kick
+  mesure   4, temps 1     batterie-basse-suit : sur le kick
+  mesure   5, temps 1     batterie-basse-suit : sur le kick
+  mesure   5, temps 3.5   batterie-basse-suit : sur le kick
+  mesure   6, temps 1     batterie-basse-suit : sur le kick
+  mesure   6, temps 3.5   batterie-basse-suit : sur le kick
+  mesure   7, temps 1     batterie-basse-suit : sur le kick
+  mesure   7, temps 3.5   batterie-basse-suit : sur le kick
+  mesure   8, temps 1     batterie-basse-suit : sur le kick
+
+Batterie (canal 10, General MIDI) : patron batterie-dnb (style drum-and-bass, densite 2 sur 2), basse et kick suit, remplissage 4, 111 frappes
+  Drum and bass (Native Instruments, 174 BPM) : le two-step avec le charley en croches et deux doubles plus douces sur les pas 8 et 10
+  source : Native Instruments, Drum patterns (section Drum 'n' bass) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
+  kick           X.........x.....
+  snare          ....X.......X...
+  charley-ferme  x.x.x.xgxgx.x.x.
+  8 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

@@ -1,0 +1,40 @@
+{
+  "recette": 1,
+  "titre": "Etape T : batterie trap, basse et kick selon le patron",
+  "tonique": "do",
+  "mode": "eolien",
+  "style": "style-hip-hop",
+  "tempo": 130,
+  "graine": 20261204,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "i",
+        "VI",
+        "VII",
+        "i"
+      ]
+    }
+  ],
+  "voix": {
+    "texture": "independantes",
+    "elastiques": true
+  },
+  "roles": {
+    "basse": {},
+    "batterie": {
+      "style": "trap",
+      "remplissage": "4",
+      "densite": 2
+    }
+  }
+}

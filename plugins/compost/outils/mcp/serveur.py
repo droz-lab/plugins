@@ -96,8 +96,17 @@ def generer_progression(
                                                   "(trois sous la melodie ; une basse jouee a part libere la voix grave). "
                                                   "Avec voix auto.")] = False,
     sorties: Annotated[str | None, Field(description="Avec des roles : roles (basse 1, accords 2, arpege 3, melodie 4), "
-                                                     "un-canal (tout canal 1) ou voix-separees (une voix "
+                                                     "un-canal (tout canal 1, la batterie au 10) ou voix-separees (une voix "
                                                      "monophonique par canal, sans le 10).")] = None,
+    batterie: Annotated[str | None, Field(description="Pose une batterie sur le canal 10 (General MIDI) : un style "
+                                                      "(house, techno, rock, funk, boom-bap, trap, drum-and-bass, reggae, "
+                                                      "dembow, bossa, shuffle, jazz) ou un patron (batterie-...).")] = None,
+    densite: Annotated[int | None, Field(ge=1, le=8, description="Avec un style de batterie : 1 = le patron le plus "
+                                                                 "simple du style, puis de plus en plus dense.")] = None,
+    basse_kick: Annotated[str | None, Field(description="Basse et kick : suit (la basse sur les kicks), evite (entre les "
+                                                        "kicks, coupee au kick) ou libre. Defaut : celui du patron.")] = None,
+    remplissage: Annotated[str | None, Field(description="Remplissage de batterie : aucun, 4, 8 (fin de phrase de 4 ou "
+                                                         "8 mesures) ou section.")] = None,
 ) -> str:
     """Genere une progression d'accords et sa realisation a plusieurs voix, dans un mode et un style.
 
@@ -110,13 +119,17 @@ def generer_progression(
     Avec basse, arpege ou melodie : une piste MIDI et une partie de partition par role (basse canal 1, accords 2,
     arpege 3, melodie 4), et le rapport donne la regle de chaque note de basse et de melodie. Avec une melodie, le
     rapport donne aussi les avis du critique "melodie contre accords" (doublure, croisement, seconde mineure, densite)
-    et ses propositions, chacune avec le nombre d'avis avant et apres : il signale et propose, ne corrige rien."""
+    et ses propositions, chacune avec le nombre d'avis avant et apres : il signale et propose, ne corrige rien.
+
+    Avec une batterie : une piste Batterie sur le canal 10 (General MIDI), patron source par style ; la basse posee se
+    cale sur le kick (suit ou evite) selon le style, et le rapport donne le patron, sa source et sa grille."""
     return _appel(outils.generer_progression, tonique=tonique, mode=mode, style=style, graine=graine,
                   mesures=mesures, accords=accords, surprise=surprise, sons=sons, tempo=tempo, mesure=mesure,
                   progression=progression, emprunts=emprunts, voix=voix, texture=texture, ecriture=ecriture,
                   pistes=pistes, titre=titre, recette=recette, dossier=dossier, nom=nom, basse=basse,
                   approche=approche, arpege=arpege, vitesse=vitesse, motif=motif, melodie=melodie,
-                  elastiques=elastiques, sorties=sorties)
+                  elastiques=elastiques, sorties=sorties, batterie=batterie, densite=densite,
+                  basse_kick=basse_kick, remplissage=remplissage)
 
 
 @serveur.tool()

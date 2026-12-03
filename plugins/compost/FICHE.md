@@ -128,6 +128,14 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   (baisser les accords d'une octave, voix elastiques, laisser ; nombre d'avis avant et apres) et ne corrige rien.
   Sorties combinables (`export.sorties` : roles, un canal, voix separees sans le canal 10 ; regle `export-sorties`).
   Ligne de commande, serveur MCP (`elastiques`, `sorties`) et rapport ; le plugin les prendra a l'etape V.
+- Moteur seul (etape T, 0.1.8, pas encore en facade) : batterie (recette `roles.batterie` ; regles `batterie-*`,
+  patrons sources de `savoir/batterie/patrons.json`) : 20 patrons dans 12 styles (house, techno, rock, funk, boom bap,
+  trap, drum and bass, reggae one drop et steppers, dembow, bossa, shuffle, jazz), du plus simple au plus dense ;
+  remplissages en fin de phrase de 4 ou 8 mesures ou de section, crash et kick au temps qui suit ; canal 10 aux numeros
+  General MIDI, dans tous les modes de sortie ; pas de partie de batterie dans la partition. Basse et kick : Suit (la
+  basse attaque sur les kicks), Evite (entre les kicks, coupee au kick), Libre ; defaut du patron. 4/4 seulement.
+  Ligne de commande, serveur MCP (`batterie`, `densite`, `basse_kick`, `remplissage`) et rapport ; le plugin la
+  prendra a l'etape V (role Batterie).
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -400,6 +408,13 @@ Set, repli par memoire partagee entre processus.
   plafond = bas de la fenetre d'ambitus de la melodie, pas sous do4 ; plancher do3 avec une basse posee ; avis
   seulement sur les notes de temps fort ou d'au moins un temps ; doublure = voix haute a l'unisson, ou a l'octave
   d'une note a la suivante ; seuils de densite (plus de 5 notes dans moins de 18 demi-tons) sans source mesuree.
+
+- Palier 4, etape T (0.1.8, moteur seul ; `paliers/PALIER-4.md` 7). SUPPOSE : charley ouvert prioritaire sur le ferme
+  au meme pas ; Basse et kick par defaut celui du patron, Libre si le jeu de basse est ecrit ; en Suit, une attaque
+  gardee au changement d'accord sans kick ; en Evite, la basse au milieu entre deux kicks ; remplissage house : kick et
+  charleys continuent, caisse claire en paliers de force ; techno roulante : accents du charley et kicks fantomes lus
+  dans un texte sans grille ; tempos des recettes d'ecoute sans source pour reggae, dembow, bossa, shuffle et jazz ;
+  les accords ne lisent pas encore les accents de la batterie (grille commune : la basse seulement).
 
 - Verifie le 2026-12-01 dans Live 12.4.16 (Windows) : les instances partagent leur etat par une variable commune.
   SUPPOSE : c'est vrai aussi sur Mac et dans les prochaines versions de Live. Un repli entre processus reste a prevoir.

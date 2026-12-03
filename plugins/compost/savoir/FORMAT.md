@@ -14,16 +14,18 @@ Tout est du JSON en UTF-8. Un champ inconnu est une erreur : une faute de frappe
   "tables": ["tables/rock-corpus.json"],
   "fonctions": ["fonctions/quinn.json"],
   "profils": ["profils/familles.json"],
-  "ecritures": ["ecritures/ecritures.json"]
+  "ecritures": ["ecritures/ecritures.json"],
+  "motifs": ["motifs/jeux.json"],
+  "batterie": ["batterie/patrons.json"]
 }
 ```
 
 - `format` : 1. Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.
-- `systemes`, `modes`, `tables`, `fonctions`, `profils`, `ecritures` (facultatifs), `regles` : des listes de fichiers, chemins
+- `systemes`, `modes`, `tables`, `fonctions`, `profils`, `ecritures`, `motifs`, `batterie` (facultatifs), `regles` : des listes de fichiers, chemins
   relatifs a ce dossier. L'ordre ecrit ici est l'ordre de lecture : il ne depend pas du systeme de fichiers, donc la
   meme base donne le meme resultat partout. Les systemes sont lus d'abord, puis les modes (qui nomment leur systeme),
-  les regles, les tables, les fonctions, les profils (qui nomment leurs tables et leur fonction), et enfin les
-  profils d'ecriture.
+  les regles, les tables, les fonctions, les profils (qui nomment leurs tables et leur fonction), les
+  profils d'ecriture, les motifs et enfin les patrons de batterie.
 - Le plugin embarque ces fichiers dans son binaire et les lit en memoire (`chargerBase` sur une liste de fichiers
   nommes comme ici, `modes/fx.json`) : meme manifeste, meme ordre, memes verifications que sur disque. Les noms
   sont sensibles a la casse (Windows et macOS les confondent sur disque, pas la memoire) : les ecrire tels quels.
@@ -424,7 +426,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
 | `export.sorties` | non | avec des roles : `roles` (defaut : Basse 1, Accords 2, Arpege 3, Melodie 4), `un-canal` (une piste, canal 1), `voix-separees` (une piste et un canal par voix monophonique, le 10 saute) (regle `export-sorties`) |
 | `export.velocite` | non | de 1 a 127, defaut 80 |
-| `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse`, `arpege` ou `melodie` (etape O) |
+| `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse`, `arpege`, `melodie` (etape O) ou `batterie` (etape T) |
 | `roles.basse.jeu` | non | `motif` (defaut : le rythme de la ligne de basse de `harmonie.motif`, tenue sans motif), `tenue`, `pulsee`, `fondamentale-quinte`, `octaves`, `marchante` (regle `basse-jeu`) |
 | `roles.basse.approche` | non | note avant chaque changement d'accord : `aucune`, `diatonique`, `quinte`, `chromatique`, `corpus` (poids de FiloBass). Defaut : `diatonique` en `marchante`, `aucune` sinon (regles `basse-approche`, `basse-approche-corpus`) |
 | `roles.basse.registre` | non | `["mi1", "sol3"]` par defaut, au moins une octave (regle `basse-registre`) |
@@ -439,6 +441,11 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `roles.melodie.phrase` | non | longueur d'une phrase en mesures, 1 a 16, defaut 4 (regles `melodie-phrase`, `melodie-repetition`) |
 | `roles.melodie.registre` | non | `["do4", "sol5"]` par defaut, au moins 11 demi-tons et au moins l'ambitus (regle `melodie-registre`) |
 | `roles.melodie.ornements` | non | chance d'une appoggiature ou d'un retard sur un temps fort eligible, 0 a 1, defaut 0,2 (regle `melodie-ornement`) |
+| `roles.batterie.style` | un des deux | style de batterie : `house`, `techno`, `rock`, `funk`, `boom-bap`, `trap`, `drum-and-bass`, `reggae`, `dembow`, `bossa`, `shuffle`, `jazz` (les styles des patrons de `batterie/`) ; mesure a 4 temps seulement (regle `batterie-lecture`) |
+| `roles.batterie.densite` | non | avec `style` : 1 (defaut, le patron le plus simple du style) a n, du plus simple au plus dense (regle `batterie-densite`) |
+| `roles.batterie.patron` | un des deux | identifiant d'un patron (`batterie-house`), a la place de `style` |
+| `roles.batterie.basse_kick` | non | `suit` (la basse attaque sur les kicks), `evite` (entre les kicks, coupee au kick), `libre` (la basse garde son jeu). Defaut : celui du patron, ou `libre` si `roles.basse.jeu` est ecrit (regles `batterie-basse-*`) |
+| `roles.batterie.remplissage` | non | `aucun` (defaut), `4`, `8` (fin de chaque phrase de 4 ou 8 mesures et de chaque section), `section` ; crash et kick au premier temps qui suit (regle `batterie-remplissage`) |
 
 - Le cycle d'une section se repete pour remplir ses cases (mesures x accords par mesure) : sa longueur doit en etre
   un diviseur. Il se calcule une fois (hasard : graine de la recette, rang de la section).
@@ -463,6 +470,9 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
   resume de l'arpege. Avec une melodie : les avis du critique "melodie contre accords" (`critique-*`) et ses
   propositions (`critique-propositions`), chacune avec le nombre d'avis avant et apres ; rien n'est corrige d'office.
   `export.sorties` change les pistes MIDI (`export-sorties`), pas la partition.
+- Avec une batterie (`batterie-export`) : une piste "Batterie" sur le canal 10 (General MIDI, `batterie-gm`), quelles que
+  soient les sorties ; pas de partie dans la partition (portee de percussion : etape V). Le rapport donne le patron, sa
+  source, sa grille, la relation basse et kick et le nombre de frappes de remplissage.
 - `export-deterministe` : memes fichiers a l'octet ; les fichiers de `../recettes/reference/` sont compares a
   chaque PR.
 
@@ -504,6 +514,18 @@ groupe du plus simple au plus dense, `compost::attaquesParMesure`, attaques rame
 `B` (basse), `H` (voix du haut), `1` a `8` (index depuis la voix grave), chacune une grille d'autant de symboles que
 de pas (espaces permis) : `X` accent, `x` attaque, `g` note fantome, `-` tenue, `.` silence. Une grille ne commence pas
 par une tenue ; 64 attaques au plus. Lecture : regle `motif-lecture`.
+
+## Batterie
+
+Section `batterie` du manifeste, fichiers `{ "format": 1, "patrons": [...] }` (paliers/PALIER-4.md 7, etape T). Un
+patron porte les champs d'une regle (id, titre, niveau, source, test) et : `style`, `pas` (16 : doubles croches d'une
+mesure de 4/4 ; 12 : triolets de croches), `mesures` (1 ou 2), `basse_kick` (`suit`, `evite` ou `libre` : ce que dit
+la source du style, `libre` sans source), `remplissage` (facultatif : identifiant d'un remplissage lu plus haut, de
+meme `pas`), `lignes` : un objet de grilles par instrument (`kick`, `snare`, `clap`, `rim`, `charley-ferme`,
+`charley-pied`, `charley-ouvert`, `ride`, `crash`, `tom-aigu`, `tom-grave`), `X` accent, `x` frappe, `g` note fantome,
+`.` silence, autant de symboles que `pas` x `mesures`. Un remplissage a `"type": "remplissage"`, `pas`, `debut` (premier
+pas remplace, 1 = toute la mesure), `garde` (lignes du patron qui continuent) et ses `lignes` sur une mesure. Calculs :
+`../moteur/include/compost/batterie.h`.
 
 ## Ajouter une regle
 

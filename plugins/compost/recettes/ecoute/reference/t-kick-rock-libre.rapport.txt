@@ -1,0 +1,47 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : rock, basse et kick libre ; mi ionien, style rock-pop-folk, tempo 100, mesure 4/4, graine 20261204
+
+Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
+  I            1.73 bits  entropie  1.72  candidats  6  contexte  2  impose
+  V            1.71 bits  entropie  1.65  candidats  6  contexte  2  impose
+  vi           3.16 bits  entropie  1.60  candidats  6  contexte  2  impose
+  IV           1.26 bits  entropie  2.08  candidats  6  contexte  2  impose
+  total 7.87 bits
+  styles : Pop rock 0.16 ; Jazz 0.18 ; Blues 0.42 ; Latin et bresil 0.07 ; Folk et country 0.08 ; Soul et funk 0.36 ; Classique 0.05 ; Electro 3.19 ; Hip-hop 3.01 ; Reggae 1.12 ; Metal 1.73 ; Punk 1.61
+
+Voix : 3, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : 3 voix d'accord, la basse jouee a part (pulsee) : la voix grave des accords se libere, au-dessus de do3 (place laissee a la basse)
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 12 pas
+    1  I          sol#3 si3 mi4
+    2  V          fa#3 si3 re#4
+    3  vi         sol#3 do#4 mi4
+    4  IV         la3 do#4 mi4
+
+Basse : jeu pulsee, approche aucune, registre mi1 a sol3, 16 notes
+  mesure   1, temps 1     basse-cible : mi2, la basse de l'accord (voix elastiques)
+  mesure   1, temps 2     basse-jeu : pulsee, mi2
+  mesure   1, temps 3     basse-jeu : pulsee, mi2
+  mesure   1, temps 4     basse-jeu : pulsee, mi2
+  mesure   2, temps 1     basse-cible : si1, la basse de l'accord (voix elastiques)
+  mesure   2, temps 2     basse-jeu : pulsee, si1
+  mesure   2, temps 3     basse-jeu : pulsee, si1
+  mesure   2, temps 4     basse-jeu : pulsee, si1
+  mesure   3, temps 1     basse-cible : do#2, la basse de l'accord (voix elastiques)
+  mesure   3, temps 2     basse-jeu : pulsee, do#2
+  mesure   3, temps 3     basse-jeu : pulsee, do#2
+  mesure   3, temps 4     basse-jeu : pulsee, do#2
+  mesure   4, temps 1     basse-cible : la1, la basse de l'accord (voix elastiques)
+  mesure   4, temps 2     basse-jeu : pulsee, la1
+  mesure   4, temps 3     basse-jeu : pulsee, la1
+  mesure   4, temps 4     basse-jeu : pulsee, la1
+Verdicts du critique sur la basse posee (voix 1 = la basse) :
+  accord 3, voix 1 et 2 : erreur voix-paralleles : quintes paralleles
+  accord 3, voix 1 et 3 : erreur voix-paralleles : octaves paralleles
+
+Batterie (canal 10, General MIDI) : patron batterie-rock-simple (style rock, densite 1 sur 2), basse et kick libre, remplissage aucun, 48 frappes
+  Rock : kick sur 1 et 3, caisse claire sur 2 et 4, charley en croches
+  source : Native Instruments, Drum patterns (section Rock) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
+  kick           X.......X.......
+  snare          ....X.......X...
+  charley-ferme  x.x.x.x.x.x.x.x.
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

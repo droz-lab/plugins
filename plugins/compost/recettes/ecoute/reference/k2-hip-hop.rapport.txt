@@ -1,4 +1,4 @@
-Compost, moteur 0.16.0, format de base 1
+Compost, moteur 0.17.0, format de base 1
 Recette : Hip-hop en do mineur (etape K2, table Chordonomicon) ; do eolien, style style-hip-hop, tempo 90, mesure 4/4, graine 3
 Styles peses : style-hip-hop 1.00
 

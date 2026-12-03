@@ -125,6 +125,22 @@ class Generer(unittest.TestCase):
         self.assertIn("Propositions :", sans)
         self.assertIn("voix-elastiques", sans)
 
+    def test_batterie(self):
+        """Palier 4, etape T : batterie par style, basse sur le kick, piste Batterie au canal 10, refus nomme."""
+        r = outils.generer_progression(tonique="la", mode="eolien", style="electro", graine=3,
+                                       progression=["i", "VI", "III", "VII"], basse="motif", batterie="house",
+                                       remplissage="4", dossier=str(self.d), nom="batterie")
+        self.assertIn("Batterie (canal 10", r)
+        self.assertIn("batterie-house-simple", r)
+        recette = json.loads((self.d / "batterie.json").read_text(encoding="utf-8"))
+        self.assertEqual(recette["roles"]["batterie"], {"style": "house", "remplissage": "4"})
+        midi = (self.d / "batterie.mid").read_bytes()
+        self.assertIn(b"Batterie", midi)
+        self.assertIn(bytes([0x99, 36]), midi)  # un kick (36) au canal 10
+        with self.assertRaises(outils.ErreurCompost) as e:
+            outils.generer_progression("fa", "ionien", "style-jazz", batterie="polka", dossier=str(self.d), nom="non")
+        self.assertIn("roles.batterie.style", str(e.exception))
+
     def test_role_melodie(self):
         """Palier 3, etape O : melodie posee par l'outil, chaque note avec sa regle, memes fichiers que la recette."""
         r = outils.generer_progression("sol", "ionien", "rock-pop-folk", graine=7, progression=["I", "V", "vi", "IV"],

@@ -1,0 +1,39 @@
+{
+  "recette": 1,
+  "titre": "Etape T : batterie bossa, basse et kick selon le patron",
+  "tonique": "do",
+  "mode": "ionien",
+  "style": "style-latin",
+  "tempo": 120,
+  "graine": 20261204,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "IV7",
+        "iii7",
+        "ii7",
+        "V7"
+      ]
+    }
+  ],
+  "voix": {
+    "texture": "independantes",
+    "elastiques": true
+  },
+  "roles": {
+    "basse": {},
+    "batterie": {
+      "style": "bossa",
+      "remplissage": "4"
+    }
+  }
+}

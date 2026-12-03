@@ -1,0 +1,46 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie jazz, basse et kick selon le patron ; fa ionien, style style-jazz, tempo 130, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  ii7          0.59 bits  entropie  1.56  candidats  6  contexte  2  impose
+  V7           0.20 bits  entropie  0.82  candidats  6  contexte  2  impose
+  I7           0.38 bits  entropie  1.13  candidats  6  contexte  2  impose
+  vi7          2.51 bits  entropie  2.10  candidats  6  contexte  2  impose
+  total 3.69 bits
+  styles : Pop rock 0.36 ; Jazz 3.78 ; Blues 0.18 ; Latin et bresil 3.09 ; Folk et country 0.69 ; Soul et funk 1.14 ; Classique 0.49 ; Electro 0.51 ; Hip-hop 0.44 ; Reggae 1.04 ; Metal 0.13 ; Punk 0.14
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 72 pas
+    1  ii7        sol2 sib3 fa4 re5
+    2  V7         do3 sib3 mi4 sol4
+    3  I7         fa3 do4 mi4 la4
+    4  vi7        re3 do4 fa4 la4
+    5  ii7        sol2 re4 fa4 sib4
+    6  V7         do3 sol3 mi4 sib4
+    7  I7         fa3 la3 mi4 do5
+    8  vi7        re3 la3 fa4 do5
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
+  mesure   1, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   5, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   6, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   7, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : re2, la voix grave de l'accord
+Verdicts du critique sur la basse posee (voix 1 = la basse) :
+  accord 2, voix 1 et 4 : erreur voix-paralleles : quintes paralleles
+  accord 6, voix 1 et 2 : erreur voix-paralleles : quintes paralleles
+
+Batterie (canal 10, General MIDI) : patron batterie-jazz (style jazz, densite 1 sur 1), basse et kick libre, remplissage 4, 88 frappes
+  Jazz swing (douze pas) : ride en noires, charley au pied sur 2 et 4, grosse caisse en noires sentie plus qu'entendue (feathering), cercle sur le 4 ; le spang-a-lang exact n'est ecrit dans aucune source lue
+  source : Marshall University, Rhythm section roles in standard swing ; Vic Firth, Swingin' easy ; lu le 2026-12-03 (https://www.marshall.edu/music/files/Rhythm-Section-Roles-in-standard-swing.pdf)
+  remarque : remplissage : le patron batterie-jazz n'en a pas (aucun remplissage source pour ce patron)
+  ride           x..x..x..x..
+  charley-pied   ...x.....x..
+  kick           g..g..g..g..
+  rim            .........x..
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

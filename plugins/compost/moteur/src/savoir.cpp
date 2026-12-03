@@ -1448,6 +1448,107 @@ void lireMotif (const Vue& o, const std::string& ou, const Lecteur& l, Base& bas
         base.motifs.push_back (std::move (m));
 }
 
+
+// Un patron ou un remplissage de batterie (FORMAT.md, "Batterie" ; regle batterie-lecture).
+void lirePatron (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "type", "style", "pas", "mesures", "basse_kick", "remplissage", "debut", "garde", "lignes" }))
+        return;
+    const std::string p = ou + ".";
+    PatronBatterie b;
+    b.id = base.regles.back().id;
+    if (o.hasObjectMember ("type"))
+    {
+        const auto t = l.texte (o, p, "type", true);
+        if (t == "remplissage")
+            b.remplissage = true;
+        else if (t != "patron")
+            l.erreur (p + "type", "\"" + t + "\" : attendu \"patron\" (defaut) ou \"remplissage\"");
+    }
+    l.entier (o, p, "pas", 12, 16, b.pas);
+    if (b.pas != 12 && b.pas != 16)
+        l.erreur (p + "pas", "attendu 16 (doubles croches) ou 12 (triolets de croches)");
+    if (b.remplissage)
+    {
+        if (o.hasObjectMember ("debut"))
+            l.entier (o, p, "debut", 1, b.pas, b.debut);
+        l.textes (o, p, "garde", false, b.garde);
+    }
+    else
+    {
+        b.style = l.texte (o, p, "style", true);
+        if (o.hasObjectMember ("mesures"))
+            l.entier (o, p, "mesures", 1, 2, b.mesures);
+        b.basseKick = l.texte (o, p, "basse_kick", true);
+        if (b.basseKick != "suit" && b.basseKick != "evite" && b.basseKick != "libre")
+            l.erreur (p + "basse_kick", "\"" + b.basseKick + "\" : attendu \"suit\", \"evite\" ou \"libre\"");
+        if (o.hasObjectMember ("remplissage"))
+        {
+            b.remplissageId = l.texte (o, p, "remplissage", true);
+            const auto* r = base.patron (b.remplissageId);
+            if (r == nullptr || ! r->remplissage)
+                l.erreur (p + "remplissage", "\"" + b.remplissageId + "\" : attendu un remplissage deja lu (plus haut dans la liste)");
+            else if (r->pas != b.pas)
+                l.erreur (p + "remplissage", "\"" + b.remplissageId + "\" : pas de " + std::to_string (r->pas) + " pas par mesure");
+        }
+    }
+    static const char* const instruments[] = { "kick", "snare", "clap", "rim", "charley-ferme", "charley-pied", "charley-ouvert",
+                                               "ride", "crash", "tom-aigu", "tom-grave" };
+    const auto connu = [] (const std::string& i) {
+        for (auto* x : instruments)
+            if (i == x)
+                return true;
+        return false;
+    };
+    for (const auto& g : b.garde)
+        if (! connu (g))
+            l.erreur (p + "garde", "\"" + g + "\" : instrument inconnu");
+    if (! o.hasObjectMember ("lignes") || ! o["lignes"].isObject() || o["lignes"].size() == 0)
+        l.erreur (p + "lignes", "manquant, ou pas un objet de lignes (\"kick\", \"snare\"...)");
+    else
+    {
+        const auto v = o["lignes"];
+        int frappes = 0;
+        for (uint32_t i = 0; i < v.size(); ++i)
+        {
+            const auto membre = v.getObjectMemberAt (i);
+            const std::string ins (membre.name);
+            const std::string pl = p + "lignes." + ins;
+            if (! connu (ins))
+            {
+                l.erreur (pl, "instrument inconnu : attendu kick, snare, clap, rim, charley-ferme, charley-pied, charley-ouvert, ride, crash, tom-aigu ou tom-grave");
+                continue;
+            }
+            if (! membre.value.isString())
+            {
+                l.erreur (pl, "doit etre un texte (la grille)");
+                continue;
+            }
+            std::string grille;
+            bool ok = true;
+            for (char c : std::string (membre.value.getString()))
+            {
+                if (c == ' ')
+                    continue;
+                ok = ok && (c == 'X' || c == 'x' || c == 'g' || c == '.');
+                grille += c;
+                frappes += c == 'X' || c == 'x' || c == 'g' ? 1 : 0;
+            }
+            if (! ok)
+                l.erreur (pl, "symbole inconnu : attendu X, x, g ou . (espaces permis)");
+            else if (static_cast<int> (grille.size()) != b.pas * b.mesures)
+                l.erreur (pl, std::to_string (grille.size()) + " pas, attendu " + std::to_string (b.pas * b.mesures));
+            else
+                b.lignes.push_back ({ ins, grille });
+        }
+        if (frappes == 0)
+            l.erreur (p + "lignes", "aucune attaque : le patron ne jouerait rien");
+    }
+    if (base.erreurs.size() == erreursAvant)
+        base.patrons.push_back (std::move (b));
+}
+
 }
 
 
@@ -1509,6 +1610,14 @@ const Motif* Base::motif (const std::string& id) const
     for (const auto& m : motifs)
         if (m.id == id)
             return &m;
+    return nullptr;
+}
+
+const PatronBatterie* Base::patron (const std::string& id) const
+{
+    for (const auto& b : patrons)
+        if (b.id == id)
+            return &b;
     return nullptr;
 }
 
@@ -1627,7 +1736,7 @@ void charger (const LireFichier& lire, Base& base)
 
     if (! ouvrir (lire, "base.json", manifeste, racine))
         return;
-    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures", "motifs" });
+    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures", "motifs", "batterie" });
     if (! manifeste.format (racine))
         return;
 
@@ -1640,6 +1749,7 @@ void charger (const LireFichier& lire, Base& base)
     lireSection (lire, racine, manifeste, base, "profils", "profils", false, lireProfil); // nomme tables et fonction
     lireSection (lire, racine, manifeste, base, "ecritures", "ecritures", false, lireEcriture);
     lireSection (lire, racine, manifeste, base, "motifs", "motifs", false, lireMotif);
+    lireSection (lire, racine, manifeste, base, "batterie", "patrons", false, lirePatron);
 
     // Une regle stylistique n'est active que dans ses profils d'ecriture : des que le manifeste en declare,
     // ceux qu'elle nomme doivent exister.
@@ -1691,6 +1801,7 @@ Base chargerAvec (const LireFichier& lire, std::vector<std::string> erreurs)
         base.profils.clear();
         base.ecritures.clear();
         base.motifs.clear();
+        base.patrons.clear();
     }
     return base;
 }

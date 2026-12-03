@@ -1,0 +1,39 @@
+{
+  "recette": 1,
+  "titre": "Etape T : batterie jazz, basse et kick selon le patron",
+  "tonique": "fa",
+  "mode": "ionien",
+  "style": "style-jazz",
+  "tempo": 130,
+  "graine": 20261204,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "ii7",
+        "V7",
+        "I7",
+        "vi7"
+      ]
+    }
+  ],
+  "voix": {
+    "texture": "independantes",
+    "elastiques": true
+  },
+  "roles": {
+    "basse": {},
+    "batterie": {
+      "style": "jazz",
+      "remplissage": "4"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+Compost, moteur 0.17.0, format de base 1
+Recette : Etape T : batterie one-drop, basse et kick selon le patron ; sol ionien, style style-reggae, tempo 75, mesure 4/4, graine 20261204
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  I            1.58 bits  entropie  1.86  candidats  6  contexte  2  impose
+  IV           0.82 bits  entropie  1.70  candidats  6  contexte  2  impose
+  I            0.72 bits  entropie  1.38  candidats  6  contexte  2  impose
+  V            1.45 bits  entropie  1.52  candidats  6  contexte  2  impose
+  total 4.56 bits
+  styles : Pop rock 0.87 ; Jazz 1.09 ; Blues 2.62 ; Latin et bresil 0.51 ; Folk et country 2.45 ; Soul et funk 0.45 ; Classique 0.73 ; Electro 0.60 ; Hip-hop 0.50 ; Reggae 0.73 ; Metal 0.58 ; Punk 0.88
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix elastiques : rien a changer (ni melodie, ni basse jouee a part)
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 64 pas
+    1  I          sol3 re4 sol4 si4
+    2  IV         do4 mi4 sol4 do5
+    3  I          sol3 re4 sol4 si4
+    4  V          re3 re4 fa#4 la4
+    5  I          sol3 re4 sol4 si4
+    6  IV         do4 mi4 sol4 do5
+    7  I          sol3 re4 sol4 si4
+    8  V          re3 re4 fa#4 la4
+
+Basse : jeu motif, approche aucune, registre mi1 a sol3, 8 notes
+  mesure   1, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   5, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   6, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   7, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : re2, la voix grave de l'accord
+
+Batterie (canal 10, General MIDI) : patron batterie-one-drop (style reggae, densite 2 sur 3), basse et kick libre, remplissage 4, 76 frappes
+  Reggae one drop : rien sur le 1, kick et cercle (rim) ensemble sur le 3, charley en croches sans le temps 1, ouvert sur la derniere croche
+  source : Wikipedia, One drop rhythm ; Soundbrenner, One drop ; Computer Music (MusicRadar), one drop pas a pas ; lu le 2026-12-03 (https://en.wikipedia.org/wiki/One_drop_rhythm)
+  kick           ........X.......
+  rim            ........X.......
+  charley-ferme  ..x.x.x.x.x.x...
+  charley-ouvert ..............x.
+  8 frappes de remplissage (regle batterie-remplissage)
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

@@ -940,3 +940,56 @@ Ordre d'ecoute (recap du matin), rendus secs `recettes/ecoute/mp3/` (synthese si
 Set de test dans Live : rien a changer (le plugin ne change pas de son). Les recettes `s-*.json` s'ouvrent avec la
 ligne de commande ou le serveur MCP.
 - Prochaine etape : T (rythmique dans le moteur).
+
+## Etape T : la batterie dans le moteur (2026-12-03), version 0.1.8, moteur 0.17.0
+
+`paliers/PALIER-4.md` 7, moteur seul : le plugin compose comme en 0.1.7. Aucune reponse nouvelle de Fx dans la boucle
+(lue le 03/12 vers 20 h 30).
+- Patrons (`savoir/batterie/patrons.json`, section `batterie` du manifeste, `compost/batterie.h`) : 20 patrons dans 12
+  styles, chacun avec sa notice (source lue le 03/12 par deux agents, adresse, niveau, test `batterie`) : house (2),
+  techno (2), rock (2), funk, boom bap (2), trap (2), drum and bass (2), reggae (one drop, steppers x2), dembow, bossa,
+  shuffle et jazz en douze pas (triolets). Sources : Native Instruments "Drum patterns", MusicRadar (four-to-the-floor,
+  jungle et DnB, bossa), Attack Magazine (techno roulante), Wikipedia (boom bap, one drop), Tidal (trap), Soundbrenner
+  et Modern Drummer (steppers), NI et zZounds (reggaeton), Cursa (shuffle), Marshall University et Vic Firth (jazz),
+  Toussaint (clave de bossa). Toutes les grilles des pages sont des images : elles sont converties du texte (temps n =
+  pas 4n-3) ; la conversion est dite dans chaque titre ou notice. Non trouve : afrobeat (aucune grille ouverte en
+  texte), spang-a-lang exact (aucune source lue ne l'ecrit : ride en noires).
+- Regles (`savoir/regles/batterie.json`) : `batterie-gm` (carte GM lue dans le manuel Finale, zoeblade refuse),
+  `batterie-lecture`, `batterie-charley` (I : ouvert prioritaire), `batterie-densite` (I), `batterie-basse-suit`,
+  `batterie-basse-evite` (MusicRadar beat programming, Ableton sidechain), `batterie-basse-defaut` (I),
+  `batterie-remplissage` (NI Drum fills : demi-mesure facon Motown, mesure de caisse claire en house), `batterie-export`.
+- Recette `roles.batterie` : `style` et `densite` (1 = le plus simple) ou `patron`, `basse_kick` (suit, evite, libre),
+  `remplissage` (aucun, 4, 8, section). 4/4 seulement, refus qui nomme le champ sinon. Rien de tire au hasard.
+- Basse et kick : la basse posee garde ses cibles et prend le rythme du kick. Suit : une note par kick (fantomes
+  exclus), plus une au changement d'accord sans kick. Evite : une note au milieu entre deux kicks, coupee au kick
+  suivant (l'effet d'un sidechain, en MIDI). Defaut : celui du patron ; un jeu de basse ecrit garde la main.
+- Export : piste "Batterie" au canal 10 dans tous les modes de sortie (roles, un canal, voix separees) ; rien dans la
+  partition MusicXML (portee de percussion a l'etape V). Rapport : patron, source, grille, relation basse et kick.
+- Ligne de commande : la recette suffit. MCP : `generer_progression` prend `batterie`, `densite`, `basse_kick`,
+  `remplissage` (essai `test_batterie`). Rendu : `outils/rendu/rendre_mp3.py` synthetise le canal 10 (kick, caisse
+  claire, clap, cercle, charleys, ride, crash, toms ; bruit seme).
+- Verifie : MIDI et MusicXML de toutes les recettes de reference et d'ecoute identiques a l'octet (rapports : la ligne
+  de version) ; tests du moteur (nouveau `batterie_tests.cpp`), proprietes, MCP verts ; grilles relues dans les MIDI
+  rendus (house, one drop, jazz, trap conformes aux sources) ; dans le MP3, kicks de la house a 0,488 s d'intervalle
+  (123 BPM attendu).
+- Relecture par un second agent, corrections faites : en Evite, une case sans place entre deux kicks faisait attaquer
+  la basse avec le kick (trap, deux accords par mesure) ; deux remplissages colles quand une section n'est pas un
+  multiple de 4 ou 8 (jamais deux de suite maintenant) ; le remplissage d'une demi-mesure coupait le groove des le pas
+  9 alors qu'il commence au pas 11 (debut 11 : le kick du temps 3 reste) ; charley du DnB de NI en notes douces (g) sur
+  les pas 8 et 10 ; titres trap simple et funk alignes sur leurs grilles ; sans kick entendu (jazz : kicks fantomes),
+  la basse garde son jeu et le rapport le dit ; pas de grille de 1/3 pour les patrons a douze pas.
+- Pas fait : les accords ne lisent pas les accents de la batterie (question 9 de PALIER-4.md) ; afrobeat ; ducking ;
+  crash au retour du debut quand la piece boucle apres un remplissage.
+- Refus de la session : la tache planifiee T (trig_01YU4ZjqkBNmvNDjVyfCprbr) n'a pas pu etre desactivee au debut (le
+  verrou a ete pose par la branche) ; a desactiver a la main si elle reste active.
+
+Ordre d'ecoute (recap du matin), rendus secs `recettes/ecoute/mp3/` (synthese simple, mono) :
+1. `t-batterie.mp3` : 8 mesures par style avec accords et basse calee, remplissage toutes les 4 mesures, dans l'ordre
+   house (123), techno roulante (131), rock (80), funk (100), boom bap (87), trap (130), drum and bass (174), one drop
+   (75), dembow (95), bossa (120), shuffle (100), jazz (130). Tempos des cinq derniers sans source. A juger : chaque
+   groove, les remplissages, la techno roulante (deduite d'un texte).
+2. `t-basse-kick.mp3` : house puis rock, basse pulsee, chacun en Libre, Suit, Evite. A juger : si Evite (house) et
+   Suit (rock) collent mieux que Libre.
+3. Les `.mid` de `recettes/ecoute/reference/t-*.mid` dans Live : piste Batterie au canal 10, un kit GM (Drum Rack).
+Set de test dans Live : rien a changer (le plugin ne change pas de son).
+- Prochaine etape : U (navigateur unifie et formes dans le moteur).
