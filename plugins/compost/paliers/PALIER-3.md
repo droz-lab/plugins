@@ -8,7 +8,8 @@ pouvoir partir de cette fiche seule, avec `../DECISIONS.md`, `../NOTES.md`, `PAL
 Ce fichier fait foi pour le decoupage des etapes M, N, O et P (regle de `CHAINE-3.md`).
 
 Avancement : M faite le 2026-12-03 (version 0.1.2, moteur 0.14.0 ; detail et ordre d'ecoute dans `../NOTES.md`,
-"Etape M"). N faite le 2026-12-03 (version 0.1.3 ; `../NOTES.md`, "Etape N"). Suite : O.
+"Etape M"). N faite le 2026-12-03 (version 0.1.3 ; `../NOTES.md`, "Etape N"). O faite le 2026-12-03 (version 0.1.4, moteur
+0.15.0 ; `../NOTES.md`, "Etape O"). Suite : P.
 
 ## 1. Intention
 
@@ -302,6 +303,17 @@ C'est fait quand :
 
 ### O : melodie dans le moteur (branche `fx/compost-melodie-moteur`)
 
+Fait le 2026-12-03 (0.1.4, moteur 0.15.0). Ecarts au plan, notes : les six points sont codes dans
+`composerMelodie` (lignes.cpp) ; la recherche sous contraintes (point 6) porte le squelette des le point 1 (chaine du
+second ordre, pour que le retour apres un saut soit une contrainte et pas un souhait) ; la reprise aa' se raccourcit
+par la fin avant de tomber ; les contraintes se relachent dans l'ordre reprise, critique, cadence, retour apres saut,
+et le rapport le dit ; densites `blanches`, `noires`, `croches` (question 5, choix a) ; registre do4 a sol5 sans lien
+avec la voix haute des accords (question 2, choix a) ; la note repetee pese 1/16 dans l'attraction (a 1/4, la ligne
+pietinait) ; regles en plus : `melodie-notes-guides` (C), `melodie-rythme` et `melodie-registre` (I),
+`melodie-critique` (C, Open Music Theory, deuxieme espece, lu le 2026-12-03 : "Do not begin two consecutive bars
+with the same perfect interval") ; hasard : usages 6 a 9, role 3. Echappee et anticipation ne sont pas posees (pas
+dans le plan ; une echappee cree un saut que le retour apres saut ne sait pas encore suivre sur la ligne entiere).
+
 Premier algorithme, la melodie "logique", "naturelle", dans cet ordre (une fonction finie a la fois) :
 
 1. squelette : un son de l'accord par temps fort, choisi par proximite et attraction (Lerdahl), notes guides
@@ -385,6 +397,13 @@ A choix, option recommandee en premier. Chaque recommandation est suivie en SUPP
    b) elle devient "Tous les roles" : basse 1, accords 2, arpege 3 (melodie 4 a l'etape P) ;
    c) une troisieme valeur "Tous les roles", "Les quatre voix" gardee telle quelle.
 
+8. Melodie, etape O (a choix, recommandation suivie en SUPPOSE) : la melodie doit-elle rester au-dessus de la voix
+   haute des accords ?
+   a) non au palier 3, registre fixe do4 a sol5, la chaine 4 (voix elastiques) reglera le partage (recommande : une
+      contrainte de plus vide souvent les domaines) ;
+   b) oui, toujours au-dessus (la melodie monte avec les accords) ;
+   c) oui, et les accords passent sous elle (deja la chaine 4).
+
 ## 10. Questions ouvertes et suppositions
 
 - SUPPOSE : role 1 basse, 2 arpege, 3 melodie dans la cle du hasard ; nouveaux usages a la suite.
@@ -395,7 +414,11 @@ A choix, option recommandee en premier. Chaque recommandation est suivie en SUPP
   chromatique, a regler a l'oreille (aucun corpus ouvert lu).
 - SUPPOSE : enchainement des arpeges au plus proche (aucune source ouverte trouvee).
 - SUPPOSE : part des sons de l'accord dans la melodie autour de 80 % pour la chanson (TAVERN, MPB) ; a mesurer sur
-  CoCoPops ou MPB par position metrique avant d'en faire une table.
+  CoCoPops ou MPB par position metrique avant d'en faire une table. Mesure sur les rendus de l'etape O (en duree) :
+  73 % (pop), 75 % (jazz), 84 % (fx-mineur-plus) ; rien ne la vise directement, elle decoule de l'attraction.
+- SUPPOSE (etape O, a regler a l'oreille) : poids d'une note repetee 1/16 ; arche du quart aux trois quarts de
+  l'ambitus ; notes guides x4 ; degre 3 en debut de phrase x2 ; racine carree des poids en debut de phrase ;
+  ornements 0,2 par defaut ; densite `croches` par defaut.
 - A verifier avant la 1.0.0 : licences de CoCoPops, POP909, TAVERN si on en tire des tables.
 - Limites de la recherche : en.wikipedia.org refuse a l'outil pour certaines pages ce jour-la (miroirs lus, notes dans les releves) ; les
   pages sont lues par un outil qui resume, les chiffres sont ceux qu'il a rendus ; article de Huron 1996 et parametres

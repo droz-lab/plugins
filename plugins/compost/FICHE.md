@@ -48,7 +48,13 @@ arpege dans le plugin. Le role d'une piste se choisit parmi Basse, Accords, Arpe
 Melodie se tait jusqu'a l'etape P) ; une rangee "Roles" du cadre secondaire regle, sur le chef, le jeu de basse (de
 "Suivre le motif", la basse du 0.1, a "Marchante") et son approche, l'ordre, la vitesse, les octaves, le gate et le
 redemarrage de l'arpege ; les lignes sont calculees par le moteur sur le fil du chef et jouees par les pupitres (canal
-1 pour la basse, 3 pour l'arpege) ; un troisieme clip, "Glisser l'arpege" ; le device Max for Live a quatre roles.
+1 pour la basse, 3 pour l'arpege) ; un troisieme clip, "Glisser l'arpege" ; le device Max for Live a quatre roles. Version 0.1.4
+(2026-12-03, etape O du palier 3) : rien ne change a l'ecoute dans le plugin ; le moteur embarque sait poser une
+melodie liee aux accords (squelette de sons de l'accord sur les temps forts tire sous contraintes, notes de passage et
+broderies sur les temps faibles, appoggiatures et retards, phrases de 4 mesures par paires aa', cadences, arche),
+chaque note avec sa regle, et compte les quintes et octaves entre basse et melodie. Disponible dans la ligne de
+commande (`roles.melodie` de la recette) et l'outil MCP `generer_progression` (`melodie`) ; le plugin s'en servira a
+l'etape P.
 
 ## Intention
 
@@ -333,7 +339,13 @@ taille de fenetre gardee et agrandie depuis celle du 0.0.3 ; etape N : `partie` 
 (4/4), registre et cibles de la marchante, grille de l'hote (3/4, deux mesures par accord), tous les jeux et ordres,
 arpege le plus dense (768 notes), chef Accords et pupitres Basse et Arpege a l'echantillon, memes notes a 32 et 512
 echantillons, aucune allocation, changements de jeu, d'ordre, de vitesse et de graine en lecture puis arret sans note
-pendue, Melodie muette, depart en cours de note, ligne de basse dans "les quatre voix", clips par role. Moteur (`compost_moteur`) : suggestions egales a
+pendue, Melodie muette, depart en cours de note, ligne de basse dans "les quatre voix", clips par role. Moteur (`compost_moteur`), melodie (etape O, test
+`melodie`) : sur une soixantaine de recettes (trois densites, 4/4, 3/4, 2/4, deux accords par mesure, avec et sans
+basse), chaque note porte une regle, aucune note de temps fort hors de l'accord sauf appoggiature, chaque note
+etrangere est une note de passage, une broderie ou un retard bien forme, aucun chromatisme, ambitus et registre
+tenus, rien au-dela de l'octave, retour apres un saut, fin de section longue et sur la tonique (demi-cadence sur V),
+meme graine meme melodie, reprise aa' du rythme et du squelette, quintes et octaves basse contre melodie comptees
+(licence en fusion), piste MIDI canal 4 et partie P4. Suite du moteur : suggestions egales a
 l'enumeration exacte des progressions, frequences du generateur sur 3000 graines, contraintes, refus, cout ;
 orthographe du dessin = notes et armature du MusicXML de reference, pour les cinq recettes du depot ; catalogue
 egal au tri de l'enumeration complete (4 cases en triades, en boucle et jouee une fois), meme demande meme liste,

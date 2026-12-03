@@ -735,7 +735,7 @@ int auDessus (const Contexte& x, size_t k, int h) { return classe12 (h - x.fonda
 
 bool sonDe (const Contexte& x, size_t k, int h) { return dans (x.sons[k], h); }
 
-// L'accord porte une septieme (ou une sixte ajoutee) : un son a 9, 10 ou 11 demi-tons de la fondamentale.
+// L'accord porte une septieme : un son a 10 ou 11 demi-tons de la fondamentale.
 bool aSeptieme (const Contexte& x, size_t k)
 {
     for (int c : x.sons[k])
@@ -1073,6 +1073,8 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 const double place = at[sl[i]].t - tp0;
                 if (place >= moitie - epsilon)
                     break;
+                if (! cadence[i].empty())
+                    continue; // la fin change : une note de cadence n'est jamais reprise
                 for (size_t j : squelettes[p - 1])
                     if (std::abs (at[j].t - tq0 - place) < epsilon
                         && std::find (dom[i].begin(), dom[i].end(), hauteur[j]) != dom[i].end())
@@ -1127,10 +1129,10 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 if (aSeptieme (x, k) && std::abs (h - b) <= 2 && (auDessus (x, k, h) == 3 || auDessus (x, k, h) == 4 || auDessus (x, k, h) >= 10))
                     w *= 4.0;
             }
-            if (i == 0 && classe12 (h) == tierceMode)
-                w *= 2.0; // degre 3 en debut de phrase (Dai et al. 2020)
             if (i == 0)
                 w = std::sqrt (w); // debut de phrase : choix moins previsibles (regle melodie-surprise ; racine exacte en IEEE 754)
+            if (i == 0 && classe12 (h) == tierceMode)
+                w *= 2.0; // degre 3 en debut de phrase (Dai et al. 2020)
             return w;
         };
         // Arriere : beta[i][a][b] sur les paires (note i-1, note i) ; la note "i-1" de la position 0 est la derniere de
@@ -1435,6 +1437,33 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 continue;
             }
             const size_t z = static_cast<size_t> (tir.entier (1) % choix);
+            // La note du squelette passe au milieu du temps : elle ne doit pas y faire, avec la basse, une faute que le
+            // squelette evitait (regle melodie-critique), ni avec la note de squelette d'avant, ni avec la suivante, ni
+            // depuis la note qui la precede maintenant (l'appoggiature ou le retard).
+            if (! fusion)
+            {
+                const NoteM* skAvant = nullptr;
+                for (size_t q = o.size(); q-- > 0;)
+                    if (o[q].squelette)
+                    {
+                        skAvant = &o[q];
+                        break;
+                    }
+                const NoteM* skApres = nullptr;
+                for (size_t q = i + 1; q < notes.size() && skApres == nullptr; ++q)
+                    if (notes[q].squelette)
+                        skApres = &notes[q];
+                const int orne = retard && z == 0 ? p : appuis[z - (retard ? 1 : 0)];
+                const double dOrne = retard && z == 0 ? prec.debut : nt.debut;
+                const bool faute = (skAvant != nullptr && ! fauteEntre (*x.systeme, basseA (c, skAvant->debut), basseA (c, milieu), skAvant->h, S).empty())
+                                   || (skApres != nullptr && ! fauteEntre (*x.systeme, basseA (c, milieu), basseA (c, skApres->debut), S, skApres->h).empty())
+                                   || ! fauteEntre (*x.systeme, basseA (c, dOrne), basseA (c, milieu), orne, S).empty();
+                if (faute)
+                {
+                    o.push_back (nt);
+                    continue;
+                }
+            }
             if (retard && z == 0)
             {
                 prec.fin = milieu;

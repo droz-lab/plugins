@@ -125,7 +125,7 @@
     },
     {
       "id": "export-roles",
-      "titre": "Avec une section roles : une piste MIDI et une partie MusicXML par role pose, canaux basse 1, accords 2, arpege 3, melodie 4 (partie en cle de sol, grille a la croche) ; avec une basse posee, les accords ne gardent que les voix au-dessus de la voix grave. Partie d'une ligne : la duree ecrite va jusqu'a l'attaque suivante quand le silence est plus court que la moitie de la note (gate et swing non ecrits), grille au 1/32. Sans section roles, les fichiers d'avant a l'octet",
+      "titre": "Avec une section roles : une piste MIDI et une partie MusicXML par role pose, canaux basse 1, accords 2, arpege 3, melodie 4 (partie en cle de sol) ; avec une basse posee, les accords ne gardent que les voix au-dessus de la voix grave. Partie d'une ligne : la duree ecrite va jusqu'a l'attaque suivante quand le silence est plus court que la moitie de la note (gate et swing non ecrits), grille au 1/32. Sans section roles, les fichiers d'avant a l'octet",
       "niveau": "I",
       "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
       "source": {
@@ -159,7 +159,7 @@
     },
     {
       "id": "melodie-ornement",
-      "titre": "Une note qui n'est pas un son de l'accord est d'un type connu, a sa place metrique, et toujours une note du mode (pas de chromatisme) : sur un temps faible, note de passage (abordee et quittee par degre conjoint dans le meme sens) ou broderie (degre conjoint, retour a la meme note) ; sur un temps fort de changement d'accord d'au moins un temps, avec la chance \"ornements\" : appoggiature (abordee par saut d'une tierce au moins, depuis un son de l'accord d'avant, resolue par degre conjoint dans l'autre sens) ou retard (son de l'accord d'avant, tenu sur le temps fort, hors du nouvel accord, resolu par degre conjoint : suspension en descendant, retardation en montant), resolution au milieu de la duree du temps fort",
+      "titre": "Une note qui n'est pas un son de l'accord est d'un type connu, a sa place metrique, et toujours une note du mode (pas de chromatisme) : sur un temps faible, note de passage (abordee et quittee par degre conjoint dans le meme sens) ou broderie (degre conjoint, retour a la meme note) ; sur un temps fort de changement d'accord dont la note dure au moins un temps, hors debut de phrase et hors note de cadence ou de reprise, avec la chance \"ornements\" : appoggiature (abordee par saut d'une tierce au moins, depuis un son de l'accord d'avant, resolue par degre conjoint dans l'autre sens) ou retard (son de l'accord d'avant, tenu sur le temps fort, hors du nouvel accord, resolu par degre conjoint : suspension en descendant, retardation en montant), resolution au milieu de la duree du temps fort ; un ornement qui ferait, avec la basse, une faute de melodie-critique n'est pas pose",
       "niveau": "C",
       "source": {
         "ref": "Open Music Theory, Embellishing tones (Gotham et al.), lu le 2026-12-03 (recherche/palier3-melodie.md) ; Pearce et Wiggins 2007 (le chromatisme fait echouer les melodies generees)",
@@ -203,7 +203,7 @@
     },
     {
       "id": "melodie-repetition",
-      "titre": "Phrases par paires aa' : la seconde phrase reprend la cellule rythmique de la premiere, les notes du squelette de sa premiere moitie (quand elles sont des sons de l'accord) et, sur les memes accords, les memes temps faibles ; la fin change (cadence). Si la reprise entiere empeche une autre contrainte, elle se raccourcit par la fin, puis tombe (remarque du rapport)",
+      "titre": "Phrases par paires aa' : la seconde phrase reprend la cellule rythmique de la premiere et les notes du squelette de sa premiere moitie (quand elles sont des sons de l'accord, jamais une note de cadence) ; sur les memes accords, ses temps faibles reprennent les memes tirages (memes notes quand elles tiennent encore les contraintes) ; la fin change (cadence). Si la reprise entiere empeche une autre contrainte, elle se raccourcit par la fin, puis tombe (remarque du rapport)",
       "niveau": "C",
       "source": {
         "ref": "Dai, Yu et Dannenberg 2022 (plus de la moitie des phrases se repetent tout de suite) ; Open Music Theory, Phrase archetypes (periode : le consequent reprend l'idee de base) et Melody and phrasing (aa') ; Pachet, Roy et Barbieri 2011 (note imposee : la reponse reprend la question) ; lus le 2026-12-03 (recherche/palier3-melodie.md)",
@@ -214,7 +214,7 @@
     },
     {
       "id": "melodie-surprise",
-      "titre": "Les choix les moins previsibles en debut de phrase : sur la premiere note d'une phrase, les poids passent a leur racine carree (racine exacte en IEEE 754), ailleurs ils restent tels quels ; le degre 3 est favorise (x2, SUPPOSE) en debut de phrase",
+      "titre": "Les choix les moins previsibles en debut de phrase : pour la premiere note d'une phrase et les temps faibles qui la suivent, les poids passent a leur racine carree (racine exacte en IEEE 754), ailleurs ils restent tels quels ; le degre 3 est favorise (x2 apres la racine, SUPPOSE) sur la premiere note d'une phrase",
       "niveau": "P",
       "source": {
         "ref": "Dai, Yu et Dannenberg 2022 (contenu d'information le plus haut en debut de section, le plus bas au milieu des phrases) ; Dai et al. 2020 (degre 3 frequent en debut de phrase) ; lus le 2026-12-03 (recherche/palier3-melodie.md). La racine carree est un choix de reglage (SUPPOSE)",

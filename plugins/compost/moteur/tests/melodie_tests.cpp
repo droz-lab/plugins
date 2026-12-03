@@ -104,7 +104,7 @@ void verifierMelodie (const Base& base, const Composition& c, const std::string&
             faute (i, "intervalle de plus d'une octave");
         const size_t k = static_cast<size_t> (std::floor (n.debut / npc + 1e-9));
         const double dansMesure = n.debut - std::floor (n.debut / r.temps + 1e-9) * r.temps;
-        const bool fort = std::abs (n.debut - k * npc) < 1e-9 || std::abs (dansMesure) < 1e-9
+        const bool fort = std::abs (n.debut - static_cast<double> (k) * npc) < 1e-9 || std::abs (dansMesure) < 1e-9
                           || (r.temps == 4 && std::abs (dansMesure - 2.0) < 1e-9);
         const bool son = h.sons[k].count (cl (n.hauteur)) > 0;
         const int avant = i > 0 ? m.notes[i - 1].hauteur : -1;
