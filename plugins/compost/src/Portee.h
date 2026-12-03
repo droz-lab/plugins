@@ -127,4 +127,17 @@ struct ModeleMelodie
 ModeleMelodie modeleMelodie (const Table&) noexcept;
 // Une note, tete centree sur "x", lignes supplementaires et alteration de la couleur de la note.
 void dessinerNoteMelodie (juce::Graphics&, float x, const Mise&, const NoteMelodie&, juce::Colour);
+
+//==============================================================================
+// Notes MIDI entrantes (etape R, retour 11 volet 2) : une note jouee au clavier, montree sur la portee le temps qu'elle
+// sonne. Orthographe simple dans l'armature (dieses, ou bemols si l'armature en a) ; sous le do central : portee du bas.
+struct NoteEntrante
+{
+    int pas = 0;
+    int lettre = 0, alteration = 0, octave = 4;
+    bool bas = false;
+    bool alterationVisible = false;
+};
+NoteEntrante noteEntrante (int hauteur, int quintes) noexcept;
+void dessinerNoteEntrante (juce::Graphics&, float x, const Mise&, const NoteEntrante&, juce::Colour);
 } // namespace compost_plugin::portee

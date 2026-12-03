@@ -10,10 +10,49 @@
 #include <optional>
 #include <vector>
 
-// Interface (paliers/PALIER-2.md, etape 5 ; retours d'ecoute du 0.1, etape B). Une seule page, trois profondeurs
-// (plan) : la bande des reglages du chef en haut, le cycle au centre (une case par accord, les voix sur une portee), le
-// cadre secondaire en bas ; au clic sur une case, le selecteur d'accords prend la place du cadre secondaire, dans la
-// meme fenetre, sans rien recouvrir. Sur un pupitre, les reglages du chef sont grises.
+// Interface (paliers/PALIER-2.md, etape 5 ; retours d'ecoute du 0.1, etape B ; retouches de l'etape R, PALIER-4.md).
+// Une seule page, trois profondeurs (plan) : la bande des reglages du chef en haut, le cycle au centre (une case par
+// accord, les voix sur une portee), le cadre secondaire en bas ; au clic sur une case, le selecteur d'accords prend la
+// place du cadre secondaire, dans la meme fenetre, sans rien recouvrir. Depuis l'etape R, un pupitre n'affiche que sa
+// voix et les reglages de son role, rien n'est grise ; la page est dessinee a une taille fixe et mise a l'echelle
+// (100, 125, 150, 200 % et coin entre les paliers).
+
+/** Curseur a crans (retour 7 de Fx) : pour un reglage de 5 options au plus, un curseur dont toutes les options sont
+    ecrites sous lui, l'option courante en clair ; un clic sur une option la choisit. Habillage droz::ui (le curseur est
+    dessine par droz::ui::LookAndFeel, les options avec ses polices et ses couleurs). A relier au parametre avec un
+    SliderAttachment sur "curseur" (double-clic : valeur par defaut). */
+class Crans final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Crans();
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void setTooltip (const juce::String& t) override // aussi sur les options ecrites sous le curseur
+    {
+        juce::SettableTooltipClient::setTooltip (t);
+        curseur.setTooltip (t);
+    }
+
+    juce::Slider curseur { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    juce::StringArray options; // ecrites sous le curseur, dans l'ordre des valeurs
+    int choisie() const { return juce::roundToInt (curseur.getValue() - curseur.getMinimum()); }
+    float xOption (int i) const; // centre de l'option i, en coordonnees du composant
+    static constexpr int hauteurCurseur = 20, hauteurOptions = 16, hauteur = hauteurCurseur + hauteurOptions;
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Crans)
+};
+
+/** Le contenu de la fenetre, dessine a la taille de base et mis a l'echelle par l'editeur (retour 1 de Fx). */
+class Contenu final : public juce::Component
+{
+public:
+    std::function<void (juce::Graphics&)> peindre;
+    std::function<void()> placer;
+    void paint (juce::Graphics& g) override { if (peindre) peindre (g); }
+    void resized() override { if (placer) placer(); }
+};
 
 /** Le cycle : une case par accord, son chiffrage en haut, et les quatre voix sur un grand systeme (cle de sol, cle de
     fa, armature, rondes, alterations, nom de chaque note a cote de sa tete ; basse et tenor en bas, alto et soprano en
@@ -48,6 +87,8 @@ public:
     };
     Geometrie geometrie (const compost_plugin::Table&) const;
     float xAccord (int k, const Geometrie&) const; // x ou dessinerAccord centre les tetes de la case k
+    // Notes MIDI entrantes dessinees au dernier dessin (tests) : leur nombre.
+    int entrantesDessinees = 0;
 
 private:
     juce::Rectangle<float> boite (int k, const Geometrie&) const; // case k de la table, en coordonnees du composant
@@ -68,9 +109,10 @@ private:
 /** Selecteur d'accords d'une case (picker). Trois rangees : les suggestions du moteur en tete avec leur probabilite
     (calculees hors du fil de message : jusqu'a 0,5 s), les accords du mode a place fixe (ordre des degres), les
     emprunts (modes paralleles, dominantes secondaires). Un panneau de la fenetre, sous le cycle, a la place du
-    cadre secondaire (retour d'ecoute 5 : pas de fenetre qui recouvre). Un clic fixe la case ; recliquer l'accord deja fixe (allume)
-    la libere, rendue a la graine ; un chiffrage tape a la main s'impose aussi. Echap ou "Fermer" ferme. Les chiffrages
-    s'affichent dans l'ecriture choisie (classique ou moderne), la saisie accepte les deux. */
+    cadre secondaire (retour d'ecoute 5 : pas de fenetre qui recouvre). Un seul geste (etape R, retour 10) : un clic fait
+    entendre l'accord et le met a l'essai (cadre clair) ; recliquer l'accord a l'essai le garde (fixe a la case, allume) ;
+    cliquer l'accord garde libere la case. Un chiffrage tape a la main s'impose par Entree. Echap ou "Fermer" ferme. Les
+    chiffrages s'affichent dans l'ecriture choisie (classique ou moderne), la saisie accepte les deux. */
 class Selecteur final : public juce::Component, private juce::Timer
 {
 public:
@@ -96,19 +138,8 @@ public:
     int hauteurVoulue (int largeur) const;
 
 private:
-    struct DoubleClic final : public juce::MouseListener
-    {
-        std::function<void()> action;
-        void mouseDoubleClick (const juce::MouseEvent& e) override
-        {
-            // JUCE envoie les clics meme a un bouton grise : un accord que le moteur refuse ici ne s'impose pas.
-            if (action != nullptr && e.eventComponent != nullptr && e.eventComponent->isEnabled())
-                action();
-        }
-    };
     struct Choix
     {
-        std::unique_ptr<DoubleClic> double_; // declare avant le bouton : detruit apres lui
         std::unique_ptr<juce::TextButton> bouton;
         juce::String chiffrage; // classique : ce qui est range dans la case
         juce::String affiche;   // dans l'ecriture choisie
@@ -129,11 +160,14 @@ private:
         std::optional<compost::Suggestions> suggestions;
     };
     std::shared_ptr<Courrier> courrier = std::make_shared<Courrier>();
-    // tape : saisie a la main ; peutLiberer : recliquer l'accord fixe le libere (faux pour "Fixer" et le double-clic).
+    // tape : saisie a la main ; peutLiberer : recliquer l'accord fixe le libere (faux pour Entree).
     void choisir (const juce::String& chiffrage, bool tape = false, bool peutLiberer = true);
-    juce::String libere; // accord qu'on vient de liberer par un clic : le second clic d'un double-clic l'ignore
-    void valider();                                     // "Fixer", Entree, double-clic
-    void preselectionner (const juce::String& chiffrage); // clic : on entend, l'accord attend "Fixer"
+public:
+    void cliquer (const juce::String& chiffrage);       // le geste unique (etape R) : essayer, garder, liberer
+    juce::String aLEssai() const { return preselection; }
+private:
+    void valider();                                     // Entree : le texte tape, sinon l'accord a l'essai
+    void preselectionner (const juce::String& chiffrage); // premier clic : on entend, l'accord est a l'essai
     juce::String preselection;
     void reconstruire (bool tout);
     Choix& ajouter (std::vector<Choix>&, const juce::String& chiffrage, const juce::String& aide);
@@ -153,7 +187,7 @@ private:
     std::vector<Choix> enTete, mode, ailleurs;
     juce::String afficher (const juce::String& classique) const; // ecriture choisie (reglage "chiffrage")
 
-    juce::TextButton fermerBouton, fixer;
+    juce::TextButton fermerBouton;
     juce::TextEditor saisie;
 
     juce::Rectangle<int> titre, zoneEnTete, zoneMode, zoneEmprunts;
@@ -167,9 +201,9 @@ private:
 /** La liste des progressions (etape G ; cadrage du catalogue, section 2.4) : les 500 plus communes du style pour les
     reglages du chef, une ligne chacune (rang, chiffrage, familles de fonctions, part du style, etiquette de style),
     filtrable par style et par famille, dans la fenetre a droite du cycle,
-    sans rien recouvrir (retour d'ecoute 5). Comme le selecteur : un clic fait entendre la progression et la
-    preselectionne ; double-clic, Entree ou "Choisir" la fixe (ses accords sont enregistres, le curseur Commune -> Rare
-    se pose sur elle). La ligne jouee est en orange. La liste vient du fil du chef (calculee hors du fil de message). */
+    sans rien recouvrir (retour d'ecoute 5). Comme le selecteur, un seul geste (etape R) : un clic fait entendre la
+    progression et la met a l'essai ; recliquer la meme ligne (ou Entree) la garde (ses accords sont enregistres, le
+    curseur Commune -> Rare se pose sur elle). La ligne jouee est en orange. La liste vient du fil du chef. */
 class ListeProgressions final : public juce::Component, private juce::ListBoxModel, private juce::Timer
 {
 public:
@@ -188,10 +222,11 @@ public:
     int ligneDeMontree (int rangee) const noexcept { return ligneDe (rangee); }   // tests et capture
     juce::ComboBox& menuFiltre() noexcept { return filtre; }
     juce::ComboBox& menuFamille() noexcept { return filtreFam; }
-    void preselectionner (int ligne);               // clic : on entend
-    bool choisir (int ligne);                       // double-clic, Entree, "Choisir"
+    void preselectionner (int ligne);               // premier clic : on entend, la ligne est a l'essai
+    bool choisir (int ligne);                       // reclic sur la ligne a l'essai, Entree
+    void cliquer (int ligne);                       // le geste unique (etape R)
 
-    static constexpr int hauteurLigne = 32; // deux lignes : les accords, puis leurs familles de fonctions en petit
+    static constexpr int hauteurLigne = 36; // deux lignes : les accords, puis leurs familles de fonctions en petit
 
 private:
     int getNumRows() override { return nbMontrees(); }
@@ -199,8 +234,7 @@ private:
     int rangeeDe (int ligne) const noexcept; // l'inverse (-1 : ligne filtree)
     void filtrer();                          // refait "montrees" (liste ou filtre changes)
     void paintListBoxItem (int ligne, juce::Graphics&, int largeur, int hauteur, bool selectionnee) override;
-    void listBoxItemClicked (int rangee, const juce::MouseEvent&) override { preselectionner (ligneDe (rangee)); }
-    void listBoxItemDoubleClicked (int rangee, const juce::MouseEvent&) override { choisir (ligneDe (rangee)); }
+    void listBoxItemClicked (int rangee, const juce::MouseEvent&) override { cliquer (ligneDe (rangee)); }
     void returnKeyPressed (int rangee) override { choisir (ligneDe (rangee)); }
     juce::String getTooltipForRow (int ligne) override;
     void timerCallback() override { relever(); }
@@ -224,7 +258,7 @@ private:
     int filtreVu = -2, filtreFamilleVu = -2;
 
     juce::ListBox boite;
-    juce::TextButton choisirBouton;
+    int essai = -1; // ligne a l'essai (premier clic), -1 : aucune
     juce::ComboBox filtre; // filtre par style (regle style-filtre) : 1 = tous, k + 2 = style k de stylesPeses
     juce::ComboBox filtreFam; // filtre par famille (regle famille-filtre) : 1 = toutes, k + 2 = compost::familles()[k]
     juce::Rectangle<int> zoneInfo, zoneAide;
@@ -273,24 +307,44 @@ public:
     juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
     ListeProgressions& listeProgressions() noexcept { return liste; }
     juce::Slider& curseurRang() noexcept { return rang; }
+    juce::Component& contenuInterne() noexcept { return contenu; } // tous les controles sont dedans (tests)
+    juce::Button& boutonDe() noexcept { return de; }
+    Cycle& cycleInterne() noexcept { return cycle; }
     void nouvelleGraine();
 
-    static constexpr int largeurDefaut = 960, hauteurDefaut = 720;
-    static constexpr int largeurMin = 760, hauteurMin = 690; // 690 depuis l'etape P (rangee Melodie)
+    // Taille (etape R, retour 1) : la page est dessinee a largeurBase x hauteurBase puis mise a l'echelle ; les paliers
+    // 100, 125, 150 et 200 % et le coin (rapport fixe) entre echelleMin et echelleMax. Les controles caches (pupitre) ne
+    // comptent pas.
+    static constexpr int largeurBase = 1100, hauteurBase = 780;
+    static constexpr float echelleMin = 0.8f, echelleMax = 2.0f;
+    static constexpr int largeurDefaut = largeurBase, hauteurDefaut = hauteurBase;
+    static constexpr int largeurMin = 880, hauteurMin = 624; // echelleMin
+    static constexpr float paliers[4] = { 1.0f, 1.25f, 1.5f, 2.0f };
+    float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
+    void choisirEchelle (float e);
+    // Taille de depart d'un etat garde : une taille au rapport de la page la reprend ; une autre (avant 0.1.6) : 100 %.
+    static juce::Point<int> tailleDepart (int largeur, int hauteur) noexcept;
+
+    // Ce que montre la page : vrai si le controle est visible (tests).
+    bool montre (const juce::Component& c) const { return c.isVisible(); }
+    void adapter(); // chef ou pupitre, role : ce qui est visible (aussi pour les tests, sans boucle de messages)
 
 private:
     void timerCallback() override;
     juce::String etat() const;
     void choisirEmplacement (int k);
-    void griser();
+    void placer();                  // mise en page, a la taille de base
+    void peindre (juce::Graphics&); // dessin du contenu, a la taille de base
 
     PluginProcessor& processor;
     bool ready = false; // vrai une fois la taille gardee restauree
 
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
+    Contenu contenu;
 
     // Bande du chef (et l'instance : mode, role).
-    juce::ComboBox mode, role, tonique, gamme, style, unPeu;
+    Crans mode, role;
+    juce::ComboBox tonique, gamme, style, unPeu;
     // Style (etape H) : le style principal (poids 100 %) et "un peu de" un autre (poids unPeuPoids), ecrits dans les
     // reglages "poids_..." ; relus a chaque tic de la minuterie (automation, emplacement). Id = rang dans stylesPeses + 1.
     void ecrirePoids (int principal, int secondaire);
@@ -303,21 +357,25 @@ private:
     std::unique_ptr<juce::ParameterAttachment> attacheGamme;
     juce::Slider rang { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // Commune -> Rare (remplace Surprise)
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
-    juce::TextButton nouvelle;
+    juce::ShapeButton de { "de", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent }; // ex-"Nouvelle" (retour 5)
     juce::TextButton emplacements[PluginProcessor::nbEmplacements];
+    juce::TextButton tailles[4]; // paliers 100, 125, 150, 200 %
 
     Cycle cycle;
     Selecteur selecteur;
     ListeProgressions liste;
 
     // Cadre secondaire.
-    juce::ComboBox accords, sons, duree, motif, texture, sortie, chiffrage, communes;
-    // Roles (etape N) : une rangee du cadre secondaire, reglages du chef (grises sur un pupitre).
-    juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse, arpegeOctaves, arpegeRedemarrage;
+    juce::ComboBox accords, motif;
+    Crans sons, duree, texture, sortie, chiffrage, communes;
+    // Roles (etape N) : une rangee du cadre secondaire ; sur un pupitre, seuls ceux de son role (etape R).
+    juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
+    Crans arpegeOctaves, arpegeRedemarrage;
     juce::Slider arpegeGate { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Rectangle<int> filetRoles; // separe la basse de l'arpege dans la rangee des roles
-    // Melodie (etape P) : une rangee sous celle des roles, reglages du chef (grises sur un pupitre).
-    juce::ComboBox melodieDensite, melodieAmbitus, melodiePhrase;
+    // Melodie (etape P) : une rangee sous celle des roles.
+    Crans melodieDensite;
+    juce::ComboBox melodieAmbitus, melodiePhrase;
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Rectangle<int> filetMelodie; // separe la melodie des notes communes et du port
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
@@ -337,7 +395,7 @@ private:
     static constexpr int idSansPort = 1000; // allume (automation) sans port choisi
     void releverPorts (bool relire);
     std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
-    juce::Slider temoin { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider ecoute { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // ex-"Temoin" (retour 14)
     BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie; // un fichier MIDI par role
 
     using AttacheMenu = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -345,7 +403,7 @@ private:
     std::vector<std::unique_ptr<AttacheMenu>> attachesMenus;
     std::vector<std::unique_ptr<AttacheCurseur>> attachesCurseurs;
 
-    // Libelles des controles (dessines dans paint), cadre secondaire.
+    // Libelles des controles (dessines dans paint).
     struct Libelle
     {
         juce::String texte;
@@ -353,9 +411,9 @@ private:
         juce::Rectangle<int> zone;
     };
     std::vector<Libelle> libelles;
-    juce::Rectangle<int> bande, cadre, dessusCycle, cadreListe;
+    juce::Rectangle<int> bande, cadre, dessusCycle, cadreListe, zoneAide, zoneTitrePupitre;
     juce::String dernierEtat;
-    bool dernierChef = true;
+    int dernierMode = -1, dernierePartie = -1;
     juce::String derniereEmpreinte; // reglages qui changent ce que propose le selecteur
 
     juce::TooltipWindow tooltips { this, 600 };

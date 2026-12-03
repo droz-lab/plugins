@@ -462,4 +462,54 @@ void dessinerNoteMelodie (juce::Graphics& g, float x, const Mise& mise, const No
         poser (g, quoi, xTete - 0.2f * s - largeurGlyphe (quoi) * s, mise.y (n.pas, false), s);
     }
 }
+
+NoteEntrante noteEntrante (int hauteur, int quintes) noexcept
+{
+    // Orthographe la plus simple dans la tonalite : en dieses si l'armature en a (ou n'a rien), en bemols sinon.
+    static constexpr int lettresDieses[12] = { 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6 };
+    static constexpr int altDieses[12] = { 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0 };
+    static constexpr int lettresBemols[12] = { 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6 };
+    static constexpr int altBemols[12] = { 0, -1, 0, -1, 0, 0, -1, 0, -1, 0, -1, 0 };
+    const int h = juce::jlimit (0, 127, hauteur);
+    const int pc = h % 12;
+    NoteEntrante n;
+    n.lettre = quintes < 0 ? lettresBemols[pc] : lettresDieses[pc];
+    n.alteration = quintes < 0 ? altBemols[pc] : altDieses[pc];
+    n.octave = h / 12 - 1;
+    n.pas = pas (n.lettre, n.octave);
+    n.bas = h < 60; // sous le do central : portee du bas
+    n.alterationVisible = n.alteration != alterationsArmature (quintes)[static_cast<size_t> (n.lettre)];
+    return n;
+}
+
+void dessinerNoteEntrante (juce::Graphics& g, float x, const Mise& mise, const NoteEntrante& n, juce::Colour couleur)
+{
+    const float s = mise.interligne;
+    const float l = largeurGlyphe (noire);
+    const float xTete = x - l * s * 0.5f;
+    g.setColour (couleur);
+    const float l0 = xTete - 0.3f * s, l1 = xTete + (l + 0.3f) * s;
+    const auto trait = [&] (int p) { g.fillRect (juce::Rectangle<float> (l0, mise.y (p, n.bas) - 0.5f, l1 - l0, 1.2f)); };
+    if (n.bas)
+    {
+        // Portee du bas : lignes aux pas -2 a -10 ; supplementaires au-dessus (do central) et au-dessous.
+        for (int p = 0; p <= n.pas; p += 2)
+            trait (p);
+        for (int p = -12; p >= n.pas; p -= 2)
+            trait (p);
+    }
+    else
+    {
+        for (int p = 0; p >= n.pas; p -= 2)
+            trait (p);
+        for (int p = 12; p <= n.pas; p += 2)
+            trait (p);
+    }
+    poser (g, noire, xTete, mise.y (n.pas, n.bas), s);
+    if (n.alterationVisible)
+    {
+        const auto quoi = glypheAlteration (n.alteration);
+        poser (g, quoi, xTete - 0.2f * s - largeurGlyphe (quoi) * s, mise.y (n.pas, n.bas), s);
+    }
+}
 } // namespace compost_plugin::portee
