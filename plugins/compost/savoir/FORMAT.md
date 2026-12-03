@@ -422,7 +422,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `voix.eteintes` | non | regles perceptives debrayees |
 | `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
 | `export.velocite` | non | de 1 a 127, defaut 80 |
-| `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse` ou `arpege` ; `melodie` est refusee jusqu'a l'etape O |
+| `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse`, `arpege` ou `melodie` (etape O) |
 | `roles.basse.jeu` | non | `motif` (defaut : le rythme de la ligne de basse de `harmonie.motif`, tenue sans motif), `tenue`, `pulsee`, `fondamentale-quinte`, `octaves`, `marchante` (regle `basse-jeu`) |
 | `roles.basse.approche` | non | note avant chaque changement d'accord : `aucune`, `diatonique`, `quinte`, `chromatique`, `corpus` (poids de FiloBass). Defaut : `diatonique` en `marchante`, `aucune` sinon (regles `basse-approche`, `basse-approche-corpus`) |
 | `roles.basse.registre` | non | `["mi1", "sol3"]` par defaut, au moins une octave (regle `basse-registre`) |
@@ -432,6 +432,11 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `roles.arpege.gate` | non | part du pas que dure la note, 0,05 a 2, defaut 0,8 (plus de 1 : legato) |
 | `roles.arpege.redemarrage` | non | `accord` (defaut), `mesure`, `continu`, `proche` (regle `arpege-enchainement`) |
 | `roles.arpege.voix` | non | `toutes` ou `haut` (sans la voix grave). Defaut : `haut` si une basse est posee, `toutes` sinon |
+| `roles.melodie.densite` | non | `blanches` (temps forts et changements d'accord), `noires`, `croches` (defaut : chaque temps, un temps coupe en deux croches par demi-mesure) (regle `melodie-rythme`) |
+| `roles.melodie.ambitus` | non | ecart entre la note la plus grave et la plus aigue, 11 a 24 demi-tons, defaut 12, au milieu du registre (regle `melodie-intervalles`) |
+| `roles.melodie.phrase` | non | longueur d'une phrase en mesures, 1 a 16, defaut 4 (regles `melodie-phrase`, `melodie-repetition`) |
+| `roles.melodie.registre` | non | `["do4", "sol5"]` par defaut, au moins 11 demi-tons et au moins l'ambitus (regle `melodie-registre`) |
+| `roles.melodie.ornements` | non | chance d'une appoggiature ou d'un retard sur un temps fort eligible, 0 a 1, defaut 0,2 (regle `melodie-ornement`) |
 
 - Le cycle d'une section se repete pour remplir ses cases (mesures x accords par mesure) : sa longueur doit en etre
   un diviseur. Il se calcule une fois (hasard : graine de la recette, rang de la section).

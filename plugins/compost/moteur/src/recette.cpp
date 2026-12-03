@@ -190,8 +190,6 @@ int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std
 void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
 {
     l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie" });
-    if (ro.hasObjectMember ("melodie"))
-        l.signaler ("roles.melodie", "la melodie arrive a l'etape O du palier 3, pas encore dans ce moteur");
     Vue b;
     if (! l.echoue() && l.objet (ro, "roles.", "basse", b))
     {
@@ -260,8 +258,41 @@ void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
         if (const int vx = choix (l, a, "roles.arpege.", "voix", { "toutes", "haut" }); vx >= 0)
             ra.voix = vx;
     }
-    if (! l.echoue() && ! roles.basse && ! roles.arpege)
-        l.signaler ("roles", "attendu au moins un role : \"basse\" ou \"arpege\"");
+    Vue me;
+    if (! l.echoue() && l.objet (ro, "roles.", "melodie", me))
+    {
+        roles.melodie = true;
+        auto& rm = roles.reglagesMelodie;
+        l.champsConnus (me, "roles.melodie.", { "densite", "ambitus", "phrase", "registre", "ornements" });
+        if (const int d = choix (l, me, "roles.melodie.", "densite", { "blanches", "noires", "croches" }); d >= 0)
+            rm.densite = static_cast<DensiteMelodie> (d);
+        l.entier (me, "roles.melodie.", "ambitus", false, 11, 24, rm.ambitus);
+        l.entier (me, "roles.melodie.", "phrase", false, 1, 16, rm.phrase);
+        if (me.hasObjectMember ("registre") && systeme != nullptr)
+        {
+            const auto t = me["registre"];
+            const bool paire = t.isArray() && t.size() == 2 && t[0].isString() && t[1].isString();
+            const auto bas = paire ? lireHauteur (*systeme, t[0].getString()) : std::nullopt;
+            const auto haut = paire ? lireHauteur (*systeme, t[1].getString()) : std::nullopt;
+            if (! bas || ! haut || *bas < 0 || *haut > 127 || *haut - *bas < 11)
+                l.signaler ("roles.melodie.registre", "attendu [\"grave\", \"aigu\"], au moins une octave moins un demi-ton entre do-1 et sol9 (\"do4\", \"sol5\")");
+            else
+                rm.registre = { *bas, *haut };
+        }
+        if (! l.echoue() && rm.registre.haut - rm.registre.bas < rm.ambitus)
+            l.signaler ("roles.melodie.ambitus", "plus large que le registre (" + std::to_string (rm.registre.haut - rm.registre.bas) + " demi-tons)");
+        if (me.hasObjectMember ("ornements"))
+        {
+            const auto g = me["ornements"];
+            const double v = (g.isInt() || g.isFloat()) ? g.getWithDefault<double> (-1.0) : -1.0;
+            if (! std::isfinite (v) || v < 0.0 || v > 1.0)
+                l.signaler ("roles.melodie.ornements", "attendu un nombre de 0 a 1 (chance d'une appoggiature ou d'un retard sur un temps fort)");
+            else
+                rm.ornements = v;
+        }
+    }
+    if (! l.echoue() && roles.aucun())
+        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\" ou \"melodie\"");
 }
 
 // Le moteur borne une section, et la piece entiere, a 256 accords (progression.h, voix.h).
@@ -674,6 +705,15 @@ Composition composer (const Base& base, const Recette& rec)
         if (! c.arpege)
         {
             c.erreur = c.arpege.erreur;
+            return c;
+        }
+    }
+    if (rec.roles.melodie)
+    {
+        c.melodie = composerMelodie (base, c, rec.roles.reglagesMelodie);
+        if (! c.melodie)
+        {
+            c.erreur = c.melodie.erreur;
             return c;
         }
     }

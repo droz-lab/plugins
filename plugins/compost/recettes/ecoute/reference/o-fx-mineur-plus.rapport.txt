@@ -1,0 +1,113 @@
+Compost, moteur 0.15.0, format de base 1
+Recette : Etape O : melodie en la fx-mineur-plus, basse tenue ; la fx-mineur-plus, style electro, tempo 110, mesure 4/4, graine 20261201
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.30
+  i            3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  III+         3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  iv           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  VI           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  total 12.68 bits
+  styles : Pop rock 0.00 ; Jazz 0.19 ; Blues 0.00 ; Latin et bresil 3.29 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 8.51 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.00
+  i            3.32 bits  entropie  3.32  candidats 10  contexte -1  impose  egalite
+  iv           3.17 bits  entropie  3.17  candidats  9  contexte -1  impose  egalite
+  V7           3.32 bits  entropie  3.32  candidats 10  contexte -1  impose  egalite
+  i            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
+  total 9.81 bits
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 110 pas
+    1  i          la2 do4 la4 mi5
+    2  III+       do3 do4 sol#4 mi5
+    3  iv         re3 fa4 la4 re5
+    4  VI         fa3 fa4 la4 do5
+    5  i          la2 mi4 la4 do5
+    6  III+       do3 mi4 sol#4 do5
+    7  iv         re3 re4 la4 fa5
+    8  VI         fa3 do4 la4 fa5
+    9  i          la3 do4 la4 mi5
+   10  iv         re3 re4 la4 fa5
+   11  V7         mi3 re4 sol#4 si4
+   12  i          la2 mi4 la4 do5
+   13  i          la2 mi4 la4 do5
+   14  iv         re3 fa4 la4 re5
+   15  V7         mi3 si3 sol#4 re5
+   16  i          la2 do4 la4 mi5
+
+Basse : jeu tenue, approche aucune, registre mi1 a sol3, 16 notes
+  mesure   1, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   2, temps 1     basse-cible : do3, la voix grave de l'accord
+  mesure   3, temps 1     basse-cible : re3, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : fa3, la voix grave de l'accord
+  mesure   5, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   6, temps 1     basse-cible : do3, la voix grave de l'accord
+  mesure   7, temps 1     basse-cible : re3, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : fa3, la voix grave de l'accord
+  mesure   9, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure  10, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure  11, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure  12, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure  13, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure  14, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure  15, temps 1     basse-cible : mi2, la voix grave de l'accord
+  mesure  16, temps 1     basse-cible : la2, la voix grave de l'accord
+
+Melodie : densite noires, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornements 0.20, 54 notes, sons de l'accord 84 % de la duree
+  mesure   1, temps 1     melodie-squelette : do5, tierce de l'accord
+  mesure   1, temps 2     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
+  mesure   1, temps 3     melodie-squelette : la4, fondamentale de l'accord
+  mesure   1, temps 4     melodie-ornement : la4, retard prepare, tenu sur le temps fort, resolu sur sol#4 (suspension)
+  mesure   2, temps 1.5   melodie-squelette : sol#4, quinte de l'accord
+  mesure   2, temps 2     melodie-ornement : sol#4, son de l'accord (temps faible)
+  mesure   2, temps 3     melodie-squelette : do5, fondamentale de l'accord
+  mesure   2, temps 4     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
+  mesure   3, temps 1     melodie-squelette : la4, quinte de l'accord
+  mesure   3, temps 2     melodie-ornement : la4, son de l'accord (temps faible)
+  mesure   3, temps 3     melodie-squelette : re5, fondamentale de l'accord
+  mesure   3, temps 4     melodie-ornement : re5, son de l'accord (temps faible)
+  mesure   4, temps 1     melodie-squelette : do5, quinte de l'accord
+  mesure   4, temps 3     melodie-squelette : do5, quinte de l'accord
+  mesure   5, temps 1     melodie-repetition : do5, tierce de l'accord, reprise de la phrase precedente
+  mesure   5, temps 2     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
+  mesure   5, temps 3     melodie-repetition : la4, fondamentale de l'accord, reprise de la phrase precedente
+  mesure   5, temps 4     melodie-ornement : la4, son de l'accord (temps faible)
+  mesure   6, temps 1     melodie-repetition : sol#4, quinte de l'accord, reprise de la phrase precedente
+  mesure   6, temps 2     melodie-ornement : sol#4, son de l'accord (temps faible)
+  mesure   6, temps 3     melodie-repetition : do5, fondamentale de l'accord, reprise de la phrase precedente
+  mesure   6, temps 4     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
+  mesure   7, temps 1     melodie-squelette : la4, quinte de l'accord
+  mesure   7, temps 2     melodie-ornement : re5, son de l'accord (temps faible)
+  mesure   7, temps 3     melodie-squelette : re5, fondamentale de l'accord
+  mesure   7, temps 4     melodie-ornement : fa4, son de l'accord (temps faible)
+  mesure   8, temps 1     melodie-cadence : la4, tierce de l'accord, tonique, fin de section
+  mesure   9, temps 1     melodie-squelette : do5, tierce de l'accord
+  mesure   9, temps 2     melodie-ornement : mi4, son de l'accord (temps faible)
+  mesure   9, temps 3     melodie-squelette : la4, fondamentale de l'accord
+  mesure   9, temps 4     melodie-ornement : sol#4, broderie inferieure de la4 (temps faible)
+  mesure  10, temps 1     melodie-squelette : la4, quinte de l'accord
+  mesure  10, temps 2     melodie-ornement : sol#4, broderie inferieure de la4 (temps faible)
+  mesure  10, temps 3     melodie-squelette : la4, quinte de l'accord
+  mesure  10, temps 4     melodie-ornement : la4, son de l'accord (temps faible)
+  mesure  11, temps 1     melodie-squelette : sol#4, tierce de l'accord, note guide
+  mesure  11, temps 2     melodie-ornement : la4, note de passage de sol#4 a si4 (temps faible)
+  mesure  11, temps 3     melodie-squelette : si4, quinte de l'accord
+  mesure  11, temps 4     melodie-ornement : si4, son de l'accord (temps faible)
+  mesure  12, temps 1     melodie-squelette : do5, tierce de l'accord
+  mesure  12, temps 3     melodie-squelette : la4, fondamentale de l'accord
+  mesure  13, temps 1     melodie-repetition : do5, tierce de l'accord, reprise de la phrase precedente
+  mesure  13, temps 2     melodie-ornement : mi4, son de l'accord (temps faible)
+  mesure  13, temps 3     melodie-repetition : la4, fondamentale de l'accord, reprise de la phrase precedente
+  mesure  13, temps 4     melodie-ornement : sol#4, broderie inferieure de la4 (temps faible)
+  mesure  14, temps 1     melodie-repetition : la4, quinte de l'accord, reprise de la phrase precedente
+  mesure  14, temps 2     melodie-ornement : sol#4, broderie inferieure de la4 (temps faible)
+  mesure  14, temps 3     melodie-repetition : la4, quinte de l'accord, reprise de la phrase precedente
+  mesure  14, temps 4     melodie-ornement : la4, son de l'accord (temps faible)
+  mesure  15, temps 1     melodie-squelette : sol#4, tierce de l'accord, note guide
+  mesure  15, temps 2     melodie-ornement : sol4, broderie inferieure de sol#4 (temps faible)
+  mesure  15, temps 3     melodie-cadence : sol#4, tierce de l'accord, degre 2 ou 7 sur V, avant la tonique
+  mesure  15, temps 4     melodie-ornement : sol#4, son de l'accord (temps faible)
+  mesure  16, temps 1     melodie-cadence : la4, fondamentale de l'accord, tonique, fin de section

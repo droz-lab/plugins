@@ -82,7 +82,7 @@ struct Composition
     std::vector<std::string> chiffrages;   // memes cases
     std::vector<int> sectionDe;            // memes cases : rang de la section
     Realisation realisation;
-    LigneRole basse, arpege;                   // les lignes des roles poses (recette.roles), vides sinon
+    LigneRole basse, arpege, melodie;          // les lignes des roles poses (recette.roles), vides sinon
     std::string erreur;                    // non vide : rien n'a ete produit, le message nomme le champ
 
     explicit operator bool() const { return erreur.empty(); }

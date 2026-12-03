@@ -18,6 +18,10 @@ def note(freq, duree, canal, vel):
         s = np.sin(2 * np.pi * freq * t) + 0.5 * np.sin(4 * np.pi * freq * t) + 0.25 * np.sin(6 * np.pi * freq * t)
         env = np.minimum(1, t / 0.003) * np.exp(-t * 6.0)
         g = 0.16
+    elif canal == 4:  # melodie : voix claire, un peu de vibrato d'amplitude, au-dessus des accords
+        s = np.sin(2 * np.pi * freq * t) + 0.3 * np.sin(4 * np.pi * freq * t) + 0.12 * np.sin(6 * np.pi * freq * t)
+        env = np.minimum(1, t / 0.012) * np.exp(-t * 0.9) * (1 + 0.06 * np.sin(2 * np.pi * 5.5 * t))
+        g = 0.2
     else:             # accords : nappe douce
         s = np.sin(2 * np.pi * freq * t) + 0.2 * np.sin(4 * np.pi * freq * t)
         env = np.minimum(1, t / 0.03) * np.exp(-t * 0.4)
