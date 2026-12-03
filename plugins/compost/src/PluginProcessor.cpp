@@ -124,6 +124,10 @@ PluginProcessor::PluginProcessor()
     pArpegeOctaves = apvts.getRawParameterValue ("arpege_octaves");
     pArpegeGate = apvts.getRawParameterValue ("arpege_gate");
     pArpegeRedemarrage = apvts.getRawParameterValue ("arpege_redemarrage");
+    pMelodieDensite = apvts.getRawParameterValue ("melodie_densite");
+    pMelodieAmbitus = apvts.getRawParameterValue ("melodie_ambitus");
+    pMelodiePhrase = apvts.getRawParameterValue ("melodie_phrase");
+    pMelodieOrnements = apvts.getRawParameterValue ("melodie_ornements");
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     roleAudio = roleVu.load();
@@ -293,6 +297,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "arpege_redemarrage", 1 }, juce::String::fromUTF8 ("Redémarrage d'arpège"),
         juce::StringArray { juce::String::fromUTF8 ("À chaque accord"), juce::String::fromUTF8 ("À chaque mesure"), "Continu", "Au plus proche" }, 0));
+    // Etape P : la melodie (compost::ReglagesMelodie), reglages du chef comme ceux de la basse et de l'arpege.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "melodie_densite", 1 }, juce::String::fromUTF8 ("Densité de mélodie"),
+        juce::StringArray { "Blanches", "Noires", "Croches" }, compost_plugin::densiteMelodieDefaut));
+    layout.add (std::make_unique<juce::AudioParameterInt> (
+        juce::ParameterID { "melodie_ambitus", 1 }, juce::String::fromUTF8 ("Ambitus de mélodie"), compost_plugin::ambitusMelodieMin,
+        compost_plugin::ambitusMelodieMax, compost_plugin::ambitusMelodieDefaut,
+        juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + " dt"; })));
+    layout.add (std::make_unique<juce::AudioParameterInt> (
+        juce::ParameterID { "melodie_phrase", 1 }, juce::String::fromUTF8 ("Phrase de mélodie"), compost_plugin::phraseMelodieMin,
+        compost_plugin::phraseMelodieMax, compost_plugin::phraseMelodieDefaut,
+        juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + (v > 1 ? " mesures" : " mesure"); })));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "melodie_ornements", 1 }, juce::String::fromUTF8 ("Ornements de mélodie"),
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), compost_plugin::ornementsMelodieDefaut / 100.0f,
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
+            .withValueFromStringFunction ([] (const juce::String& t)
+                                          { return juce::jlimit (0.0f, 1.0f, t.retainCharacters ("0123456789").getFloatValue() / 100.0f); })));
 
     return layout;
 }
@@ -373,6 +396,10 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.arpegeOctaves = juce::jlimit (1, 4, juce::roundToInt (pArpegeOctaves->load()));
     r.arpegeGate = juce::jlimit (10, 200, juce::roundToInt (pArpegeGate->load() * 100.0f));
     r.arpegeRedemarrage = choix (pArpegeRedemarrage, compost_plugin::nbRedemarrages - 1);
+    r.melodieDensite = choix (pMelodieDensite, compost_plugin::nbDensitesMelodie - 1);
+    r.melodieAmbitus = juce::jlimit (compost_plugin::ambitusMelodieMin, compost_plugin::ambitusMelodieMax, juce::roundToInt (pMelodieAmbitus->load()));
+    r.melodiePhrase = juce::jlimit (compost_plugin::phraseMelodieMin, compost_plugin::phraseMelodieMax, juce::roundToInt (pMelodiePhrase->load()));
+    r.melodieOrnements = juce::jlimit (0, 100, juce::roundToInt (pMelodieOrnements->load() * 100.0f));
     const double mesure = vuMesureNoires.load();
     r.mesureNoires = std::isfinite (mesure) && mesure > 0.0 ? mesure : 4.0;
     return r;
@@ -456,7 +483,9 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "poids_electro", "poids_hip_hop", "poids_reggae", "poids_metal", "poids_punk",
                                                         // Etape N : les reglages des roles (absents d'un etat d'avant : leur defaut).
                                                         "basse_jeu", "basse_approche", "arpege_ordre", "arpege_vitesse", "arpege_octaves",
-                                                        "arpege_gate", "arpege_redemarrage" };
+                                                        "arpege_gate", "arpege_redemarrage",
+                                                        // Etape P : la melodie (absents d'un etat d'avant : leur defaut).
+                                                        "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {
@@ -852,6 +881,8 @@ int PluginProcessor::ligneAJouer() const noexcept
         return compost_plugin::partieBasse;
     if (! joueTout && roleJoue == roleArpege && tableJouee.nbArpege > 0)
         return compost_plugin::partieArpege;
+    if (! joueTout && roleJoue == roleMelodie && tableJouee.nbMelodie > 0)
+        return compost_plugin::partieMelodie;
     return -1;
 }
 
@@ -863,8 +894,8 @@ void PluginProcessor::placerLigne (double date) noexcept
     if (ligneJouee < 0)
         return;
     const double cycle = tableJouee.cases * longueurCase;
-    const auto* notes = ligneJouee == compost_plugin::partieBasse ? tableJouee.basse : tableJouee.arpege;
-    const int n = juce::jlimit (0, compost_plugin::notesLigneMax, ligneJouee == compost_plugin::partieBasse ? tableJouee.nbBasse : tableJouee.nbArpege);
+    int n = 0;
+    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
     tourLigne = static_cast<std::int64_t> (std::floor (date / cycle + epsilonNoires));
     const double debutTour = static_cast<double> (tourLigne) * cycle;
     while (indiceLigne < n && debutTour + (notes[indiceLigne].debut * longueurCase) < date - epsilonNoires)
@@ -875,8 +906,8 @@ bool PluginProcessor::prochaineNoteLigne (double& date) const noexcept
 {
     if (ligneJouee < 0)
         return false;
-    const auto* notes = ligneJouee == compost_plugin::partieBasse ? tableJouee.basse : tableJouee.arpege;
-    const int n = juce::jlimit (0, compost_plugin::notesLigneMax, ligneJouee == compost_plugin::partieBasse ? tableJouee.nbBasse : tableJouee.nbArpege);
+    int n = 0;
+    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
     const double cycle = tableJouee.cases * longueurCase;
     if (n == 0 || ! (cycle > epsilonNoires))
         return false;
@@ -930,8 +961,8 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon) noexcept
     // La note du curseur (prochaineNoteLigne vient de la dater a "date") : ce qui finit a cette date s'arrete, puis elle
     // attaque, et le curseur passe a la suivante.
     finir (date, echantillon);
-    const auto* notes = ligneJouee == compost_plugin::partieBasse ? tableJouee.basse : tableJouee.arpege;
-    const int n = juce::jlimit (0, compost_plugin::notesLigneMax, ligneJouee == compost_plugin::partieBasse ? tableJouee.nbBasse : tableJouee.nbArpege);
+    int n = 0;
+    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
     const double cycle = tableJouee.cases * longueurCase;
     if (indiceLigne >= n || (notes[indiceLigne].debut * longueurCase) >= cycle - epsilonNoires)
     {
@@ -945,9 +976,8 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon) noexcept
     const double fin = static_cast<double> (tourLigne) * cycle + juce::jmin (note.fin * longueurCase, cycle);
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
         return;
-    const bool basse = ligneJouee == compost_plugin::partieBasse;
-    const int reference = basse ? velociteBasse : velociteArpege;
-    attaquerLigne (basse ? roleBasse + 1 : roleArpege + 1, note.hauteur,
+    const int reference = velociteDe (ligneJouee);
+    attaquerLigne (ligneJouee + 1, note.hauteur,
                    juce::jlimit (1, 127, reference * note.force / compost::forceAttaque), fin, echantillon);
 }
 
@@ -958,16 +988,16 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
     placerLigne (date);
     if (ligneJouee < 0)
         return;
-    const auto* notes = ligneJouee == compost_plugin::partieBasse ? tableJouee.basse : tableJouee.arpege;
+    int n = 0;
+    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
     const double cycle = tableJouee.cases * longueurCase;
     const double debutTour = static_cast<double> (tourLigne) * cycle;
-    const bool basse = ligneJouee == compost_plugin::partieBasse;
-    const int reference = basse ? velociteBasse : velociteArpege;
+    const int reference = velociteDe (ligneJouee);
     for (int i = 0; i < indiceLigne; ++i)
     {
         const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
         if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127)
-            attaquerLigne (basse ? roleBasse + 1 : roleArpege + 1, notes[i].hauteur,
+            attaquerLigne (ligneJouee + 1, notes[i].hauteur,
                            juce::jlimit (1, 127, reference * notes[i].force / compost::forceAttaque), fin, echantillon);
     }
 }
@@ -1116,8 +1146,7 @@ void PluginProcessor::attaquerEcoute (int echantillon) noexcept
         if (deja)
             continue;
         ecoute[v] = { canal, h, true };
-        sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (role == roleBasse ? velociteBasse
-                                                                                                       : (role == roleArpege ? velociteArpege : velociteAccords))),
+        sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velociteDe (role))),
                              echantillon);
     }
 }
@@ -1505,8 +1534,6 @@ juce::File PluginProcessor::ecrireClip (int role) const
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
         return {};
     role = juce::jlimit (0, compost_plugin::nbParties - 1, role);
-    if (role == roleMelodie)
-        return {}; // la melodie arrive a l'etape P
     constexpr int ticksParNoire = 960;
     const double mesure = vuMesureNoires.load();
     const double parCase = compost_plugin::noiresParCase (table, mesure);
@@ -1518,9 +1545,9 @@ juce::File PluginProcessor::ecrireClip (int role) const
     // s'arrete a la fin du cycle.
     const bool tenir = choix (pCommunes, 1) == 0;
     const std::uint32_t voixDuRole = role == roleBasse ? 1u : 0b1110u;
-    const int reference = role == roleBasse ? velociteBasse : (role == roleArpege ? velociteArpege : velociteAccords);
-    // Basse posee ou arpege : la ligne de la table ; sinon les voix du role, avec le motif.
-    const bool ligne = role == roleArpege || (role == roleBasse && table.nbBasse > 0);
+    const int reference = velociteDe (role);
+    // Basse posee, arpege, melodie : la ligne de la table ; sinon les voix du role, avec le motif.
+    const bool ligne = role == roleArpege || role == roleMelodie || (role == roleBasse && table.nbBasse > 0);
     const auto tick = [] (double noires) { return static_cast<double> (juce::roundToInt (noires * ticksParNoire)); };
 
     juce::MidiMessageSequence sequence;
@@ -1719,7 +1746,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Absent avant 0.0.13 : aucun port (l'option reste coupee par son parametre, absent aussi).
     portVirtuel.choisir (state.getProperty ("port_nom", {}).toString().substring (0, 200));
     editorWidth = juce::jlimit (760, 1600, static_cast<int> (state.getProperty ("largeur", 960)));
-    editorHeight = juce::jlimit (640, 1200, static_cast<int> (state.getProperty ("hauteur", 720)));
+    editorHeight = juce::jlimit (690, 1200, static_cast<int> (state.getProperty ("hauteur", 720))); // = PluginEditor::hauteurMin
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())

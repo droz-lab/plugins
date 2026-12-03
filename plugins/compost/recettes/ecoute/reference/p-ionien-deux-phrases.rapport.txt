@@ -1,0 +1,88 @@
+Compost, moteur 0.15.0, format de base 1
+Recette : Etape P : huit accords, deux phrases (do ionien, marchante, melodie en noires) ; do ionien, style rock-pop-folk, tempo 100, mesure 4/4, graine 20261203
+
+Section A : 8 mesures, cycle de 8 accords joue 1 fois, surprise 0.50
+  I            0.55 bits  entropie  1.33  candidats  6  contexte  2  impose
+  vi           2.76 bits  entropie  1.84  candidats  6  contexte  2  impose
+  IV           1.19 bits  entropie  1.99  candidats  6  contexte  2  impose
+  V            0.93 bits  entropie  1.72  candidats  6  contexte  2  impose
+  I            0.55 bits  entropie  1.33  candidats  6  contexte  2  impose
+  IV           1.01 bits  entropie  1.84  candidats  6  contexte  2  impose
+  V            1.86 bits  entropie  1.28  candidats  6  contexte  2  impose
+  I            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
+  total 8.84 bits
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 52 pas
+    1  I          do3 do4 mi4 sol4
+    2  vi         la2 do4 mi4 la4
+    3  IV         fa2 do4 fa4 la4
+    4  V          sol2 si3 re4 sol4
+    5  I          do3 do4 mi4 sol4
+    6  IV         fa3 do4 fa4 la4
+    7  V          sol3 si3 re4 sol4
+    8  I          do3 do4 mi4 sol4
+
+Basse : jeu marchante, approche diatonique, registre mi1 a sol3, 32 notes
+  mesure   1, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   1, temps 2     basse-chemin : si1, note de la gamme (temps faible)
+  mesure   1, temps 3     basse-chemin : do2, son de l'accord (temps fort)
+  mesure   1, temps 4     basse-approche : si1, diatonique dessus de la1
+  mesure   2, temps 1     basse-cible : la1, la voix grave de l'accord
+  mesure   2, temps 2     basse-chemin : sol1, note de la gamme (temps faible)
+  mesure   2, temps 3     basse-chemin : la1, son de l'accord (temps fort)
+  mesure   2, temps 4     basse-approche : sol1, diatonique dessus de fa1
+  mesure   3, temps 1     basse-cible : fa1, la voix grave de l'accord
+  mesure   3, temps 2     basse-chemin : mi1, note de la gamme (temps faible)
+  mesure   3, temps 3     basse-chemin : la1, son de l'accord (temps fort)
+  mesure   3, temps 4     basse-approche : fa1, diatonique dessous de sol1
+  mesure   4, temps 1     basse-cible : sol1, la voix grave de l'accord
+  mesure   4, temps 2     basse-chemin : la1, note de la gamme (temps faible)
+  mesure   4, temps 3     basse-chemin : sol1, son de l'accord (temps fort)
+  mesure   4, temps 4     basse-approche : si1, diatonique dessous de do2
+  mesure   5, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   5, temps 2     basse-chemin : re2, note de la gamme (temps faible)
+  mesure   5, temps 3     basse-chemin : do2, son de l'accord (temps fort)
+  mesure   5, temps 4     basse-approche : mi2, diatonique dessous de fa2
+  mesure   6, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   6, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
+  mesure   6, temps 3     basse-chemin : la2, son de l'accord (temps fort)
+  mesure   6, temps 4     basse-approche : fa2, diatonique dessous de sol2
+  mesure   7, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   7, temps 2     basse-chemin : fa2, note de la gamme (temps faible)
+  mesure   7, temps 3     basse-chemin : sol2, son de l'accord (temps fort)
+  mesure   7, temps 4     basse-approche : re2, diatonique dessus de do2
+  mesure   8, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   8, temps 2     basse-chemin : si1, note de la gamme (temps faible)
+  mesure   8, temps 3     basse-chemin : do2, son de l'accord (temps fort)
+  mesure   8, temps 4     basse-approche : si1, diatonique dessous de do2
+
+Melodie : densite noires, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornements 0.20, 27 notes, sons de l'accord 78 % de la duree
+  mesure   1, temps 1     melodie-squelette : sol4, quinte de l'accord
+  mesure   1, temps 2     melodie-ornement : la4, broderie superieure de sol4 (temps faible)
+  mesure   1, temps 3     melodie-squelette : sol4, quinte de l'accord
+  mesure   1, temps 4     melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure   2, temps 1     melodie-squelette : la4, fondamentale de l'accord
+  mesure   2, temps 2     melodie-ornement : si4, note de passage de la4 a do5 (temps faible)
+  mesure   2, temps 3     melodie-squelette : do5, tierce de l'accord
+  mesure   2, temps 4     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
+  mesure   3, temps 1     melodie-squelette : do5, quinte de l'accord
+  mesure   3, temps 2     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
+  mesure   3, temps 3     melodie-squelette : la4, tierce de l'accord
+  mesure   3, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   4, temps 1     melodie-squelette : si4, tierce de l'accord
+  mesure   4, temps 3     melodie-cadence : si4, tierce de l'accord, demi-cadence sur V, fin de phrase
+  mesure   5, temps 1     melodie-repetition : sol4, quinte de l'accord, reprise de la phrase precedente
+  mesure   5, temps 2     melodie-ornement : fa4, broderie inferieure de sol4 (temps faible)
+  mesure   5, temps 3     melodie-repetition : sol4, quinte de l'accord, reprise de la phrase precedente
+  mesure   5, temps 4     melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure   6, temps 1     melodie-repetition : la4, tierce de l'accord, reprise de la phrase precedente
+  mesure   6, temps 2     melodie-ornement : si4, note de passage de la4 a do5 (temps faible)
+  mesure   6, temps 3     melodie-repetition : do5, quinte de l'accord, reprise de la phrase precedente
+  mesure   6, temps 4     melodie-ornement : la4, retard prepare, tenu sur le temps fort, resolu sur si4 (retardation)
+  mesure   7, temps 1.5   melodie-squelette : si4, tierce de l'accord
+  mesure   7, temps 2     melodie-ornement : do5, broderie superieure de si4 (temps faible)
+  mesure   7, temps 3     melodie-cadence : si4, tierce de l'accord, degre 2 ou 7 sur V, avant la tonique
+  mesure   7, temps 4     melodie-ornement : si4, son de l'accord (temps faible)
+  mesure   8, temps 1     melodie-cadence : do5, fondamentale de l'accord, tonique, fin de section

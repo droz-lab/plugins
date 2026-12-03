@@ -9,7 +9,8 @@ Ce fichier fait foi pour le decoupage des etapes M, N, O et P (regle de `CHAINE-
 
 Avancement : M faite le 2026-12-03 (version 0.1.2, moteur 0.14.0 ; detail et ordre d'ecoute dans `../NOTES.md`,
 "Etape M"). N faite le 2026-12-03 (version 0.1.3 ; `../NOTES.md`, "Etape N"). O faite le 2026-12-03 (version 0.1.4, moteur
-0.15.0 ; `../NOTES.md`, "Etape O"). Suite : P.
+0.15.0 ; `../NOTES.md`, "Etape O"). P faite le 2026-12-03 (version 0.1.5 ; `../NOTES.md`, "Etape P"). Palier 3
+fini cote code ; suite : chaine 4 (`CHAINE-4.md`).
 
 ## 1. Intention
 
@@ -333,6 +334,14 @@ plus) et ordre d'ecoute dans NOTES.md.
 
 ### P : melodie dans le plugin (branche `fx/compost-melodie-plugin`)
 
+Fait le 2026-12-03 (0.1.5). Ecarts au plan, notes : les reglages de la melodie (densite, ambitus 11 a 19, phrase,
+ornements) sont une rangee a part du cadre secondaire, sur le chef seulement (le pupitre qui force, reponse 1 c,
+vient avec la chaine 4) ; la portee montre la melodie seulement sur une piste Melodie (tetes noires a leur date, sans
+rythme ecrit, accords en gris), pas sur les autres ; "Les quatre voix" reste sans melodie (question 7) ; a deux
+mesures par accord, la composition est doublee case par case pour le moteur ; fenetre de 690 pixels de haut au moins.
+Note d'ecoute : sur un cycle de 4 accords, la melodie est une seule phrase et tourne souvent autour de deux notes
+(rendu `p-eolien-quatre-roles`) ; a juger par Fx (question 9).
+
 Valeur Melodie de `partie` rendue active, reglages de la melodie dans la page Roles, melodie sur la portee, canal 4,
 glisser-deposer. C'est fait quand (memes exigences que N) : quatre pistes jouent ensemble, calees, sans note pendue au
 changement de progression, d'emplacement ou de reglage (tests a 32 et 512 echantillons) ; un Set 0.1.x rouvert sonne
@@ -425,6 +434,13 @@ moteur (critique) et une ligne d'avis dans le plugin ; a placer en tete de la ch
       contrainte de plus vide souvent les domaines) ;
    b) oui, toujours au-dessus (la melodie monte avec les accords) ;
    c) oui, et les accords passent sous elle (deja la chaine 4).
+
+9. Melodie dans le plugin, etape P (a choix, recommandation suivie en SUPPOSE) : sur un cycle court (4 accords), la
+   melodie est une seule phrase qui revient a chaque tour, souvent autour de deux notes voisines. Que faire ?
+   a) composer la melodie sur deux tours du cycle (8 mesures, deux phrases aa'), la table la joue sur deux cycles
+      (recommande : la reprise et la cadence existent deja dans le moteur, aucun reglage de plus) ;
+   b) garder une phrase par cycle et elargir l'ambitus par defaut (15) ;
+   c) laisser tel quel, la phrase de 2 mesures sert deja a cela.
 
 ## 10. Questions ouvertes et suppositions
 

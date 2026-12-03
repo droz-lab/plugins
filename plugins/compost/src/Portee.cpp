@@ -21,6 +21,7 @@ enum Glyphe
     diese,
     doubleDiese,
     doubleBemol,
+    noire, // tete noire (melodie, etape P)
     nbGlyphes
 };
 struct Boite
@@ -37,6 +38,7 @@ constexpr Boite boites[nbGlyphes] = {
     { 0xE262, 0.0f, -1.332f, 0.976f, 1.336f }, // accidentalSharp
     { 0xE263, 0.0f, -0.548f, 1.100f, 0.552f }, // accidentalDoubleSharp
     { 0xE264, 0.0f, -0.704f, 1.484f, 1.812f }, // accidentalDoubleFlat
+    { 0xE0A4, 0.0f, -0.532f, 1.300f, 0.528f }, // noteheadBlack (boite mesuree dans Leland.otf, fontTools, 2026-12-03)
 };
 
 // Chaque glyphe en chemin, a l'echelle d'un interligne, origine au point d'appui, y vers le bas. Fait une fois, au
@@ -384,6 +386,80 @@ void dessinerAccord (juce::Graphics& g, float x, const Mise& mise, const Accord&
         g.drawText (nom (n.lettre, n.alteration, n.octave),
                     juce::Rectangle<float> (xNoms + static_cast<float> (col) * colonne, y - taille * 0.6f, colonne, taille * 1.2f),
                     juce::Justification::centredLeft, false);
+    }
+}
+
+//==============================================================================
+// Melodie (etape P).
+ModeleMelodie modeleMelodie (const Table& t) noexcept
+{
+    ModeleMelodie m;
+    if (t.cases <= 0 || t.cases > casesMax || ! t.orthographiee)
+        return m;
+    int nb = 0;
+    const NoteLigne* ligne = ligneDe (t, partieMelodie, nb);
+    if (nb == 0)
+        return m;
+    static constexpr int naturels[7] { 0, 2, 4, 5, 7, 9, 11 };
+    const auto armature = alterationsArmature (t.quintes);
+    const int parMesure = std::max (1, t.accordsParMesure);
+    const int mpa = std::clamp (t.mesuresParAccord, 1, 2);
+    // Alterations en cours dans la mesure, par lettre et octave (-1 a 10) ; +3 : pas encore ecrite (celle de l'armature).
+    int enCours[7][12] {};
+    int mesure = -1;
+    for (int i = 0; i < nb; ++i)
+    {
+        const auto& x = ligne[i];
+        if (x.lettre < 0 || x.lettre > 6 || x.alteration < -2 || x.alteration > 2 || ! (x.debut >= 0.0f))
+            return {}; // une note sans orthographe : pas de portee pour la melodie
+        const int k = static_cast<int> (x.debut + 1.0e-4f);
+        if (k >= t.cases)
+            continue; // au-dela du cycle (ne se joue pas)
+        // La mesure de la note : une case = mpa mesures, ou 1 / parMesure mesure.
+        const int numero = static_cast<int> (std::floor (x.debut * static_cast<float> (mpa) / static_cast<float> (parMesure) + 1.0e-4f));
+        if (numero != mesure)
+        {
+            mesure = numero;
+            for (auto& l : enCours)
+                for (auto& o : l)
+                    o = 3;
+        }
+        NoteMelodie n;
+        n.lettre = x.lettre;
+        n.alteration = x.alteration;
+        const int base = naturels[x.lettre] + x.alteration;
+        const int octave = static_cast<int> (std::floor ((static_cast<double> (x.hauteur) - base) / 12.0)) - 1;
+        if (octave < -1 || octave > 10)
+            return {};
+        n.octave = static_cast<signed char> (octave);
+        n.pas = static_cast<short> (pas (n.lettre, octave));
+        n.debut = x.debut;
+        int& courante = enCours[n.lettre][octave + 1];
+        const int attendue = courante == 3 ? armature[static_cast<size_t> (n.lettre)] : courante;
+        n.alterationVisible = attendue != n.alteration;
+        courante = n.alteration;
+        m.notes[static_cast<size_t> (m.n++)] = n;
+    }
+    m.valide = m.n > 0;
+    return m;
+}
+
+void dessinerNoteMelodie (juce::Graphics& g, float x, const Mise& mise, const NoteMelodie& n, juce::Colour couleur)
+{
+    const float s = mise.interligne;
+    const float l = largeurGlyphe (noire);
+    const float xTete = x - l * s * 0.5f;
+    g.setColour (couleur);
+    const float l0 = xTete - 0.3f * s, l1 = xTete + (l + 0.3f) * s;
+    for (int p = 0; p >= n.pas; p -= 2)
+        g.fillRect (juce::Rectangle<float> (l0, mise.y (p, false) - 0.5f, l1 - l0, 1.2f));
+    for (int p = 12; p <= n.pas; p += 2)
+        g.fillRect (juce::Rectangle<float> (l0, mise.y (p, false) - 0.5f, l1 - l0, 1.2f));
+    poser (g, noire, xTete, mise.y (n.pas, false), s);
+    if (n.alterationVisible)
+    {
+        const auto quoi = glypheAlteration (n.alteration);
+        poser (g, quoi, xTete - 0.2f * s - largeurGlyphe (quoi) * s, mise.y (n.pas, false), s);
     }
 }
 } // namespace compost_plugin::portee
