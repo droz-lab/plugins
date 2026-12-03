@@ -166,6 +166,102 @@ std::string traduire (const std::string& erreur, const std::vector<std::pair<std
     return erreur;
 }
 
+// Un choix parmi des noms stables : rend le rang, -1 (et l'erreur) si le texte n'en est pas un.
+int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std::initializer_list<const char*> noms)
+{
+    if (! o.hasObjectMember (nom))
+        return -1;
+    const std::string t = o[nom].isString() ? std::string (o[nom].getString()) : std::string();
+    int i = 0;
+    for (auto* n : noms)
+    {
+        if (t == n)
+            return i;
+        ++i;
+    }
+    std::string attendu;
+    for (auto* n : noms)
+        attendu += std::string (attendu.empty() ? "" : ", ") + "\"" + n + "\"";
+    l.signaler (ou + nom, "attendu " + attendu);
+    return -1;
+}
+
+// Section "roles" (paliers/PALIER-3.md, 4.2 ; savoir/FORMAT.md, "La recette").
+void lireRoles (Lecture& l, const Vue& ro, const Systeme* systeme, Roles& roles)
+{
+    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie" });
+    if (ro.hasObjectMember ("melodie"))
+        l.signaler ("roles.melodie", "la melodie arrive a l'etape O du palier 3, pas encore dans ce moteur");
+    Vue b;
+    if (! l.echoue() && l.objet (ro, "roles.", "basse", b))
+    {
+        roles.basse = true;
+        auto& rb = roles.reglagesBasse;
+        l.champsConnus (b, "roles.basse.", { "jeu", "approche", "registre" });
+        if (const int j = choix (l, b, "roles.basse.", "jeu", { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante" }); j >= 0)
+            rb.jeu = static_cast<JeuBasse> (j);
+        if (const int a = choix (l, b, "roles.basse.", "approche", { "aucune", "diatonique", "quinte", "chromatique", "corpus" }); a >= 0)
+        {
+            rb.approche = static_cast<Approche> (a);
+            rb.approcheDonnee = true;
+        }
+        if (b.hasObjectMember ("registre") && systeme != nullptr)
+        {
+            const auto t = b["registre"];
+            const bool paire = t.isArray() && t.size() == 2 && t[0].isString() && t[1].isString();
+            const auto bas = paire ? lireHauteur (*systeme, t[0].getString()) : std::nullopt;
+            const auto haut = paire ? lireHauteur (*systeme, t[1].getString()) : std::nullopt;
+            if (! bas || ! haut || *bas < 0 || *haut > 127 || *haut - *bas < systeme->periode - 1)
+                l.signaler ("roles.basse.registre", "attendu [\"grave\", \"aigu\"], au moins une octave entre do-1 et sol9 (\"mi1\", \"sol3\")");
+            else
+                rb.registre = { *bas, *haut };
+        }
+    }
+    Vue a;
+    if (! l.echoue() && l.objet (ro, "roles.", "arpege", a))
+    {
+        roles.arpege = true;
+        auto& ra = roles.reglagesArpege;
+        l.champsConnus (a, "roles.arpege.", { "ordre", "vitesse", "octaves", "gate", "redemarrage", "voix" });
+        if (const int o = choix (l, a, "roles.arpege.", "ordre", { "montant", "descendant", "montant-descendant", "montant-descendant-repete",
+                                                                  "convergent", "divergent", "pivot-grave", "pivot-aigu", "alberti", "melange" }); o >= 0)
+            ra.ordre = static_cast<OrdreArpege> (o);
+        if (a.hasObjectMember ("vitesse"))
+        {
+            // "1/4", "1/8", "1/16", "1/32", suivis de "t" (triolet) ou "." (pointe).
+            const std::string v = a["vitesse"].isString() ? std::string (a["vitesse"].getString()) : std::string();
+            std::string base = v;
+            double facteur = 1.0;
+            if (! base.empty() && base.back() == 't')       { facteur = 2.0 / 3.0; base.pop_back(); }
+            else if (! base.empty() && base.back() == '.')  { facteur = 1.5; base.pop_back(); }
+            const int den = base == "1/4" ? 4 : base == "1/8" ? 8 : base == "1/16" ? 16 : base == "1/32" ? 32 : 0;
+            if (den == 0)
+                l.signaler ("roles.arpege.vitesse", "attendu \"1/4\", \"1/8\", \"1/16\" ou \"1/32\", suivi ou non de \"t\" (triolet) ou \".\" (pointe)");
+            else
+            {
+                ra.pas = 4.0 / den * facteur;
+                ra.vitesse = v;
+            }
+        }
+        l.entier (a, "roles.arpege.", "octaves", false, 1, 4, ra.octaves);
+        if (a.hasObjectMember ("gate"))
+        {
+            const auto g = a["gate"];
+            const double x = (g.isInt() || g.isFloat()) ? g.getWithDefault<double> (-1.0) : -1.0;
+            if (! std::isfinite (x) || x < 0.05 || x > 2.0)
+                l.signaler ("roles.arpege.gate", "attendu un nombre de 0,05 a 2 (part du pas ; plus de 1 : legato)");
+            else
+                ra.gate = x;
+        }
+        if (const int rd = choix (l, a, "roles.arpege.", "redemarrage", { "accord", "mesure", "continu", "proche" }); rd >= 0)
+            ra.redemarrage = static_cast<Redemarrage> (rd);
+        if (const int vx = choix (l, a, "roles.arpege.", "voix", { "toutes", "haut" }); vx >= 0)
+            ra.voix = vx;
+    }
+    if (! l.echoue() && ! roles.basse && ! roles.arpege)
+        l.signaler ("roles", "attendu au moins un role : \"basse\" ou \"arpege\"");
+}
+
 // Le moteur borne une section, et la piece entiere, a 256 accords (progression.h, voix.h).
 constexpr int accordsMax = 256;
 
@@ -236,7 +332,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Recette rec;
     const Vue o = racine;
     l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "styles", "tempo", "graine", "mesure", "harmonie",
-                             "sections", "voix", "export" });
+                             "sections", "voix", "export", "roles" });
     int format = 0;
     l.entier (o, "", "recette", true, 1, 1, format);
     l.texte (o, "", "titre", false, rec.titre);
@@ -475,6 +571,10 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         l.entier (e, "export.", "velocite", false, 1, 127, rec.velocite);
     }
 
+    Vue ro;
+    if (! l.echoue() && l.objet (o, "", "roles", ro))
+        lireRoles (l, ro, systeme, rec.roles);
+
     if (l.echoue())
     {
         r.erreur = l.erreur;
@@ -555,6 +655,25 @@ Composition composer (const Base& base, const Recette& rec)
                                                      { "tessitures", "voix.tessitures" }, { "accords", "sections" },
                                                      { "ecriture", "voix.ecriture" }, { "eteintes", "voix.eteintes" } });
         return c;
+    }
+    // Les lignes des roles (paliers/PALIER-3.md, etape M) : elles ne changent rien a ce qui precede.
+    if (rec.roles.basse)
+    {
+        c.basse = ligneDeBasse (base, c, rec.roles.reglagesBasse);
+        if (! c.basse)
+        {
+            c.erreur = c.basse.erreur;
+            return c;
+        }
+    }
+    if (rec.roles.arpege)
+    {
+        c.arpege = arpeger (base, c, rec.roles.reglagesArpege, rec.roles.basse);
+        if (! c.arpege)
+        {
+            c.erreur = c.arpege.erreur;
+            return c;
+        }
     }
     return c;
 }

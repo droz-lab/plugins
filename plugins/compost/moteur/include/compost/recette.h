@@ -1,6 +1,7 @@
 #pragma once
 
 #include "compost/accords.h"
+#include "compost/lignes.h"
 #include "compost/progression.h"
 #include "compost/savoir.h"
 #include "compost/voix.h"
@@ -64,6 +65,9 @@ struct Recette
 
     Pistes pistes = Pistes::une;
     int velocite = 80;
+
+    // Section "roles" (paliers/PALIER-3.md, etape M) : lignes posees sur les accords. Vide : les fichiers d'avant.
+    Roles roles;
 };
 
 // Lit une recette JSON. Un champ inconnu, d'un mauvais type ou hors bornes, un mode, un style, une tonique
@@ -78,6 +82,7 @@ struct Composition
     std::vector<std::string> chiffrages;   // memes cases
     std::vector<int> sectionDe;            // memes cases : rang de la section
     Realisation realisation;
+    LigneRole basse, arpege;                   // les lignes des roles poses (recette.roles), vides sinon
     std::string erreur;                    // non vide : rien n'a ete produit, le message nomme le champ
 
     explicit operator bool() const { return erreur.empty(); }

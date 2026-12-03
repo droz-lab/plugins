@@ -80,6 +80,16 @@ def generer_progression(
                                                       "recette\") : remplace tous les reglages ci-dessus.")] = None,
     dossier: Dossier = None,
     nom: Annotated[str | None, Field(description="Nom des fichiers, sans extension.")] = None,
+    basse: Annotated[str | None, Field(description="Pose une ligne de basse liee aux accords, jeu : motif, tenue, "
+                                                   "pulsee, fondamentale-quinte, octaves ou marchante.")] = None,
+    approche: Annotated[str | None, Field(description="Note avant chaque changement d'accord : aucune, diatonique, "
+                                                      "quinte, chromatique ou corpus (poids de FiloBass).")] = None,
+    arpege: Annotated[str | None, Field(description="Pose un arpege des voix d'accord, ordre : montant, descendant, "
+                                                    "montant-descendant, montant-descendant-repete, convergent, "
+                                                    "divergent, pivot-grave, pivot-aigu, alberti ou melange.")] = None,
+    vitesse: Annotated[str | None, Field(description="Pas de l'arpege : 1/4, 1/8, 1/16, 1/32, suivi ou non de t "
+                                                     "(triolet) ou . (pointe). Defaut 1/16.")] = None,
+    motif: Annotated[str | None, Field(description="Jeu d'accords (savoir/motifs/), par exemple motif-croches.")] = None,
 ) -> str:
     """Genere une progression d'accords et sa realisation a plusieurs voix, dans un mode et un style.
 
@@ -87,11 +97,15 @@ def generer_progression(
 
     Ecrit dans le dossier : la recette (.json), le fichier MIDI (.mid, a glisser dans Live), la partition
     (.musicxml, pour MuseScore) et le rapport (.rapport.txt). Rend le rapport : accords, contenu d'information en
-    bits, voix, verdicts du critique. Une recette refusee n'ecrit rien et le message nomme le champ."""
+    bits, voix, verdicts du critique. Une recette refusee n'ecrit rien et le message nomme le champ.
+
+    Avec basse ou arpege : une piste MIDI et une partie de partition par role (basse canal 1, accords 2, arpege 3),
+    et le rapport donne la regle de chaque note de basse."""
     return _appel(outils.generer_progression, tonique=tonique, mode=mode, style=style, graine=graine,
                   mesures=mesures, accords=accords, surprise=surprise, sons=sons, tempo=tempo, mesure=mesure,
                   progression=progression, emprunts=emprunts, voix=voix, texture=texture, ecriture=ecriture,
-                  pistes=pistes, titre=titre, recette=recette, dossier=dossier, nom=nom)
+                  pistes=pistes, titre=titre, recette=recette, dossier=dossier, nom=nom, basse=basse,
+                  approche=approche, arpege=arpege, vitesse=vitesse, motif=motif)
 
 
 @serveur.tool()

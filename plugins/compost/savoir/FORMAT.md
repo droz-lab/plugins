@@ -422,6 +422,16 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `voix.eteintes` | non | regles perceptives debrayees |
 | `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
 | `export.velocite` | non | de 1 a 127, defaut 80 |
+| `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse` ou `arpege` ; `melodie` est refusee jusqu'a l'etape O |
+| `roles.basse.jeu` | non | `motif` (defaut : le rythme de la ligne de basse de `harmonie.motif`, tenue sans motif), `tenue`, `pulsee`, `fondamentale-quinte`, `octaves`, `marchante` (regle `basse-jeu`) |
+| `roles.basse.approche` | non | note avant chaque changement d'accord : `aucune`, `diatonique`, `quinte`, `chromatique`, `corpus` (poids de FiloBass). Defaut : `diatonique` en `marchante`, `aucune` sinon (regles `basse-approche`, `basse-approche-corpus`) |
+| `roles.basse.registre` | non | `["mi1", "sol3"]` par defaut, au moins une octave (regle `basse-registre`) |
+| `roles.arpege.ordre` | non | `montant` (defaut), `descendant`, `montant-descendant`, `montant-descendant-repete`, `convergent`, `divergent`, `pivot-grave`, `pivot-aigu`, `alberti`, `melange` (regles `arpege-ordre`, `arpege-alberti`) |
+| `roles.arpege.vitesse` | non | `1/4`, `1/8`, `1/16` (defaut), `1/32`, suivis ou non de `t` (triolet) ou `.` (pointe) |
+| `roles.arpege.octaves` | non | 1 (defaut) a 4 |
+| `roles.arpege.gate` | non | part du pas que dure la note, 0,05 a 2, defaut 0,8 (plus de 1 : legato) |
+| `roles.arpege.redemarrage` | non | `accord` (defaut), `mesure`, `continu`, `proche` (regle `arpege-enchainement`) |
+| `roles.arpege.voix` | non | `toutes` ou `haut` (sans la voix grave). Defaut : `haut` si une basse est posee, `toutes` sinon |
 
 - Le cycle d'une section se repete pour remplir ses cases (mesures x accords par mesure) : sa longueur doit en etre
   un diviseur. Il se calcule une fois (hasard : graine de la recette, rang de la section).
@@ -439,6 +449,10 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
   portees, chiffrage sous la basse, notes orthographiees d'apres leur degre dans l'accord. Valide contre le schema
   XSD 4.0. Le systeme doit avoir sept noms de notes en douze pas (le 12-tet de la base).
 - Rapport en texte : accords, contenu d'information, voix, verdicts du critique.
+- Avec une section `roles` (`export-roles`) : une piste MIDI par role pose (Basse canal 1, Accords canal 2, Arpege canal
+  3) et une partie MusicXML par role ; avec une basse posee, les accords ne gardent que les voix au-dessus de la voix
+  grave (`export.pistes` garde son sens). Le rapport donne chaque note de basse avec sa regle, les verdicts du critique
+  sur la basse posee, et le resume de l'arpege.
 - `export-deterministe` : memes fichiers a l'octet ; les fichiers de `../recettes/reference/` sont compares a
   chaque PR.
 

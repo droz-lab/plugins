@@ -7,6 +7,9 @@ pouvoir partir de cette fiche seule, avec `../DECISIONS.md`, `../NOTES.md`, `PAL
 
 Ce fichier fait foi pour le decoupage des etapes M, N, O et P (regle de `CHAINE-3.md`).
 
+Avancement : M faite le 2026-12-03 (version 0.1.2, moteur 0.14.0 ; detail et ordre d'ecoute dans `../NOTES.md`,
+"Etape M"). Suite : N.
+
 ## 1. Intention
 
 En une phrase (decision de Fx du 2026-12-03, `DECISIONS.md`) : la progression du chef nourrit trois nouvelles
@@ -245,6 +248,12 @@ replies, option port).
 ## 6. Etapes (une PR chacune, relue par un second agent avant fusion)
 
 ### M : basse et arpeges dans le moteur (branche `fx/compost-basse-arpeges-moteur`, version 0.1.x)
+
+Fait le 2026-12-03 (0.1.2). Ecarts au plan, notes : la pedale (`basse-pedale`) n'est pas codee (aucun critere de M
+ne la demande ; a reprendre avec la page Roles ou a l'etape O) ; la cible garde la regle "au plus proche" mais, entre
+deux octaves a une quinte au plus, prend celle du cote du milieu du registre (sinon un cycle de quintes monte au
+plafond) ; regles en plus : `basse-approche-corpus` (P, poids FiloBass), `basse-critique` (I), `export-roles` (I) ;
+hasard : usages 4 (approche de basse) et 5 (melange d'arpege), roles 1 basse, 2 arpege, 3 melodie (reserve).
 
 Contenu : module `lignes` (basse, arpege) ; regles et tests ; section `roles` de la recette (FORMAT.md) ; exports MIDI
 et MusicXML par role ; ligne de commande et serveur MCP ; recettes d'ecoute (une par jeu de basse, une par ordre

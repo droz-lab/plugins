@@ -22,3 +22,4 @@ void essaisSuggestions (const std::filesystem::path& exemples, const std::filesy
 void essaisCatalogue (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // catalogue des progressions
 void essaisStyles (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // tables par style, ponderation, scores
 void essaisFamilles (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // familles de fonctions
+void essaisLignes (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // basse et arpege lies aux accords

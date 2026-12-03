@@ -1,0 +1,368 @@
+// Tests des lignes liees aux accords : basse et arpege (paliers/PALIER-3.md, etape M ; regles basse-*, arpege-*,
+// export-roles de savoir/regles/lignes.json).
+#include "essais.h"
+
+#include "compost/lignes.h"
+#include "compost/recette.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace
+{
+using namespace compost;
+
+std::string lire (const std::filesystem::path& p)
+{
+    std::ifstream f (p, std::ios::binary);
+    std::stringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+
+// Ajoute une section "roles" a une recette JSON (avant la derniere accolade).
+std::string avecRoles (std::string json, const std::string& roles)
+{
+    const auto fin = json.rfind ('}');
+    return json.substr (0, fin) + ", \"roles\": " + roles + " }";
+}
+
+Composition composerTexte (const Base& base, const std::string& json, std::string& erreur)
+{
+    const auto r = lireRecette (base, json);
+    if (! r)
+    {
+        erreur = r.erreur;
+        return {};
+    }
+    auto c = composer (base, *r.valeur);
+    erreur = c.erreur;
+    return c;
+}
+
+int classe (int h) { return ((h % 12) + 12) % 12; }
+
+// La somme des durees de chaque mesure d'une partie MusicXML (notes sans <chord/>, silences compris).
+std::vector<int> dureesDesMesures (const std::string& x, const std::string& partie)
+{
+    std::vector<int> o;
+    const auto debut = x.find ("<part id=\"" + partie + "\">");
+    if (debut == std::string::npos)
+        return o;
+    const auto fin = x.find ("</part>", debut);
+    size_t p = debut;
+    while (true)
+    {
+        const auto m = x.find ("<measure ", p);
+        if (m == std::string::npos || m > fin)
+            break;
+        const auto mf = x.find ("</measure>", m);
+        int somme = 0;
+        size_t q = m;
+        while (true)
+        {
+            const auto n = x.find ("<note>", q);
+            if (n == std::string::npos || n > mf)
+                break;
+            const auto nf = x.find ("</note>", n);
+            const auto note = x.substr (n, nf - n);
+            const auto d = note.find ("<duration>");
+            if (note.find ("<chord/>") == std::string::npos && d != std::string::npos)
+                somme += std::stoi (note.substr (d + 10));
+            q = nf;
+        }
+        o.push_back (somme);
+        p = mf;
+    }
+    return o;
+}
+
+const char* jeux[] = { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante" };
+}
+
+void essaisLignes (const std::filesystem::path&, const std::filesystem::path& savoir)
+{
+    const Base base = chargerBase (savoir);
+    verifier (base.valide(), "lignes : base chargee");
+    if (! base.valide())
+        return;
+    const auto recettes = savoir / ".." / "recettes";
+
+    // Lecture de la section "roles" : refus qui nomment le champ.
+    {
+        const std::string r0 = lire (recettes / "rock-pop-folk.json");
+        const auto refus = [&] (const std::string& roles, const std::string& champ)
+        {
+            const auto r = lireRecette (base, avecRoles (r0, roles));
+            verifier (! r && r.erreur.find (champ) != std::string::npos, "recette-roles : refus " + roles + " -> " + r.erreur);
+        };
+        refus (R"({ "basse": { "jeu": "slap" } })", "roles.basse.jeu");
+        refus (R"({ "basse": { "registre": ["mi1", "re2"] } })", "roles.basse.registre");
+        refus (R"({ "basse": { "inconnu": 1 } })", "roles.basse.inconnu");
+        refus (R"({ "arpege": { "vitesse": "1/12" } })", "roles.arpege.vitesse");
+        refus (R"({ "arpege": { "gate": 3 } })", "roles.arpege.gate");
+        refus (R"({ "arpege": { "octaves": 5 } })", "roles.arpege.octaves");
+        refus (R"({ "melodie": {} })", "roles.melodie");
+        refus (R"({})", "roles");
+        const auto ok = lireRecette (base, avecRoles (r0, R"({ "basse": { "jeu": "marchante", "approche": "corpus", "registre": ["mi1", "sol3"] },
+                                                            "arpege": { "ordre": "alberti", "vitesse": "1/8t", "octaves": 2, "gate": 1.2, "redemarrage": "proche", "voix": "toutes" } })"));
+        verifier (static_cast<bool> (ok) && ok.valeur->roles.basse && ok.valeur->roles.arpege
+                      && ok.valeur->roles.reglagesBasse.jeu == JeuBasse::marchante
+                      && ok.valeur->roles.reglagesBasse.registre == Tessiture { 28, 55 }
+                      && std::abs (ok.valeur->roles.reglagesArpege.pas - 1.0 / 3.0) < 1.0e-12
+                      && ok.valeur->roles.reglagesArpege.ordre == OrdreArpege::alberti && ok.valeur->roles.reglagesArpege.voix == 0,
+                  "recette-roles : lue : " + ok.erreur);
+    }
+
+    // basse-cible et basse-registre : sur toutes les recettes de reference et tous les jeux, la premiere note de chaque
+    // case a la classe de la voix grave realisee, et toutes les notes sont dans le registre.
+    for (const char* nom : { "classique-savante", "rock-pop-folk", "jazz-funk-hiphop", "electro", "perso" })
+        for (const char* jeu : jeux)
+            for (const char* approche : { "aucune", "corpus" })
+            {
+                std::string erreur;
+                const std::string quoi = std::string ("basse-cible : ") + nom + ", " + jeu + ", " + approche;
+                const auto c = composerTexte (base, avecRoles (lire (recettes / (std::string (nom) + ".json")),
+                                                               std::string (R"({ "basse": { "jeu": ")") + jeu + R"(", "approche": ")" + approche + R"(" } })"),
+                                              erreur);
+                verifier (static_cast<bool> (c), quoi + " : composee : " + erreur);
+                if (! c)
+                    continue;
+                const double npc = static_cast<double> (c.recette.temps) / c.recette.accordsParMesure;
+                bool cibles = true, registre = true, raisons = c.basse.raisons.size() == c.basse.notes.size();
+                for (size_t k = 0; k < c.accords.size(); ++k)
+                {
+                    const NoteRythmee* premiere = nullptr;
+                    for (const auto& n : c.basse.notes)
+                        if (n.debut >= k * npc - 1.0e-9 && n.debut < (k + 1) * npc - 1.0e-9)
+                        {
+                            premiere = &n;
+                            break;
+                        }
+                    cibles = cibles && premiere != nullptr && classe (premiere->hauteur) == classe (c.realisation.hauteurs[k][0]);
+                }
+                for (const auto& n : c.basse.notes)
+                    registre = registre && n.hauteur >= 28 && n.hauteur <= 55 && n.fin > n.debut;
+                for (const auto& r : c.basse.raisons)
+                    raisons = raisons && r.rfind ("basse-", 0) == 0;
+                verifier (cibles, quoi + " : premiere note de chaque case = classe de la voix grave");
+                verifier (registre, quoi + " : notes dans mi1-sol3");
+                verifier (raisons, quoi + " : une raison par note, une regle basse-*");
+                // La critique : la basse posee est re-critiquee (verdicts qui la touchent seulement).
+                bool touche = true;
+                for (const auto& v : c.basse.verdicts)
+                    touche = touche && (v.voix == 0 || v.autre == 0);
+                verifier (touche, quoi + " : verdicts de la basse posee");
+            }
+
+    // basse-chemin, basse-approche : marchante sur une boucle ii V I en do majeur, chaque type d'approche.
+    const std::string iiVI = R"({ "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 120, "graine": 7,
+        "harmonie": { "sons": 4 }, "sections": [{ "mesures": 6, "progression": ["ii", "V", "I"] }] })";
+    for (const char* approche : { "diatonique", "chromatique", "quinte", "corpus" })
+    {
+        std::string erreur;
+        const std::string quoi = std::string ("basse-approche ") + approche;
+        const auto c = composerTexte (base, avecRoles (iiVI, std::string (R"({ "basse": { "jeu": "marchante", "approche": ")") + approche + R"(" } })"), erreur);
+        verifier (static_cast<bool> (c), quoi + " : composee : " + erreur);
+        if (! c)
+            continue;
+        const auto cibles = ciblesBasse (c, c.recette.roles.reglagesBasse);
+        bool quatre = c.basse.notes.size() == 4 * c.accords.size(), approches = true, registre = true, repetition = true;
+        const std::set<int> gamme { 0, 2, 4, 5, 7, 9, 11 };
+        for (size_t k = 0; quatre && k < c.accords.size(); ++k)
+        {
+            for (int b = 0; b < 4; ++b)
+            {
+                const auto& n = c.basse.notes[4 * k + static_cast<size_t> (b)];
+                quatre = quatre && std::abs (n.debut - (4.0 * k + b)) < 1.0e-9 && std::abs (n.fin - (4.0 * k + b + 1)) < 1.0e-9;
+                registre = registre && n.hauteur >= 28 && n.hauteur <= 55;
+                if (b > 0 && b < 3)
+                    repetition = repetition && n.hauteur != c.basse.notes[4 * k + static_cast<size_t> (b) - 1].hauteur;
+            }
+            const int a = c.basse.notes[4 * k + 3].hauteur, t = cibles[(k + 1) % c.accords.size()];
+            const int e = a - t;
+            const std::string ap = approche;
+            if (ap == "diatonique")
+                approches = approches && (std::abs (e) == 1 || std::abs (e) == 2) && gamme.count (classe (a)) == 1;
+            else if (ap == "chromatique")
+                approches = approches && std::abs (e) == 1;
+            else if (ap == "quinte")
+                approches = approches && (e == -5 || e == 7);
+            else
+                approches = approches && (e == 1 || e == -1 || e == -2 || e == -5 || e == 0 || e == 7 || e == 2);
+            approches = approches && c.basse.raisons[4 * k + 3].rfind ("basse-approche", 0) == 0;
+        }
+        verifier (quatre, quoi + " : quatre noires par mesure");
+        verifier (approches, quoi + " : la note avant chaque changement est une approche permise");
+        verifier (registre, quoi + " : rien sous mi1 ni au-dessus de sol3");
+        verifier (repetition, quoi + " : le chemin ne repete pas la note d'avant");
+        // Decoupage : memes notes, qu'on calcule la piece d'un coup ou par morceaux.
+        const auto& rb = c.recette.roles.reglagesBasse;
+        auto a = ligneDeBasse (base, c, rb, 0, 2), b = ligneDeBasse (base, c, rb, 2, 5), d = ligneDeBasse (base, c, rb, 5, -1);
+        std::vector<NoteRythmee> morceaux = a.notes;
+        morceaux.insert (morceaux.end(), b.notes.begin(), b.notes.end());
+        morceaux.insert (morceaux.end(), d.notes.begin(), d.notes.end());
+        verifier (morceaux == c.basse.notes, quoi + " : memes notes quel que soit le decoupage");
+    }
+
+    // Jeux simples sur la meme boucle : pulsee = la cible a chaque temps ; fondamentale-quinte = cible et quinte ;
+    // octaves = croches a l'octave.
+    {
+        std::string erreur;
+        const auto p = composerTexte (base, avecRoles (iiVI, R"({ "basse": { "jeu": "pulsee" } })"), erreur);
+        const auto cp = ciblesBasse (p, p.recette.roles.reglagesBasse);
+        bool ok = static_cast<bool> (p) && p.basse.notes.size() == 4 * p.accords.size();
+        for (size_t i = 0; ok && i < p.basse.notes.size(); ++i)
+            ok = p.basse.notes[i].hauteur == cp[i / 4];
+        verifier (ok, "basse-jeu pulsee : la cible a chaque temps : " + erreur);
+        const auto f = composerTexte (base, avecRoles (iiVI, R"({ "basse": { "jeu": "fondamentale-quinte" } })"), erreur);
+        ok = static_cast<bool> (f) && f.basse.notes.size() == 4 * f.accords.size();
+        for (size_t i = 0; ok && i < f.basse.notes.size(); ++i)
+            ok = i % 2 == 0 ? f.basse.notes[i].hauteur == cp[i / 4]
+                            : (classe (f.basse.notes[i].hauteur - cp[i / 4]) == 7 || classe (cp[i / 4] - f.basse.notes[i].hauteur) == 7);
+        verifier (ok, "basse-jeu fondamentale-quinte : cible puis quinte (ou fondamentale) : " + erreur);
+        const auto o = composerTexte (base, avecRoles (iiVI, R"({ "basse": { "jeu": "octaves" } })"), erreur);
+        ok = static_cast<bool> (o) && o.basse.notes.size() == 8 * o.accords.size();
+        for (size_t i = 0; ok && i + 1 < o.basse.notes.size(); i += 2)
+            ok = o.basse.notes[i + 1].hauteur - o.basse.notes[i].hauteur == 12 && std::abs (o.basse.notes[i].fin - o.basse.notes[i].debut - 0.5) < 1.0e-9;
+        verifier (ok, "basse-jeu octaves : croches a l'octave : " + erreur);
+    }
+
+    // arpege-ordre, arpege-alberti : la suite d'indices de chaque ordre, sur trois et quatre notes.
+    {
+        const auto attendu = [&] (OrdreArpege o, int n, std::vector<int> s)
+        {
+            verifier (ordreArpege (o, n) == s, std::string ("arpege-ordre ") + nomOrdre (o) + " sur " + std::to_string (n) + " notes");
+        };
+        attendu (OrdreArpege::montant, 3, { 0, 1, 2 });
+        attendu (OrdreArpege::montant, 4, { 0, 1, 2, 3 });
+        attendu (OrdreArpege::descendant, 3, { 2, 1, 0 });
+        attendu (OrdreArpege::descendant, 4, { 3, 2, 1, 0 });
+        attendu (OrdreArpege::montantDescendant, 3, { 0, 1, 2, 1 });
+        attendu (OrdreArpege::montantDescendant, 4, { 0, 1, 2, 3, 2, 1 });
+        attendu (OrdreArpege::montantDescendantRepete, 3, { 0, 1, 2, 2, 1, 0 });
+        attendu (OrdreArpege::montantDescendantRepete, 4, { 0, 1, 2, 3, 3, 2, 1, 0 });
+        attendu (OrdreArpege::convergent, 3, { 2, 0, 1 });
+        attendu (OrdreArpege::convergent, 4, { 3, 0, 2, 1 });
+        attendu (OrdreArpege::divergent, 3, { 1, 0, 2 });
+        attendu (OrdreArpege::divergent, 4, { 2, 1, 3, 0 });
+        attendu (OrdreArpege::divergent, 6, { 3, 2, 4, 1, 5, 0 }); // Logic, Outside-In var. 3 : 4 3 5 2 6 1
+        attendu (OrdreArpege::pivotGrave, 3, { 0, 1, 0, 2 });
+        attendu (OrdreArpege::pivotGrave, 4, { 0, 1, 0, 2, 0, 3 });
+        attendu (OrdreArpege::pivotAigu, 3, { 2, 0, 2, 1 });
+        attendu (OrdreArpege::pivotAigu, 4, { 3, 0, 3, 1, 3, 2 });
+        attendu (OrdreArpege::alberti, 3, { 0, 2, 1, 2 });
+        attendu (OrdreArpege::alberti, 4, { 0, 3, 1, 3 });
+        // Melange seme : une permutation par tour, la meme pour la meme graine.
+        bool permutation = true, change = false;
+        for (std::uint32_t tour = 0; tour < 16; ++tour)
+        {
+            auto s = ordreArpege (OrdreArpege::melange, 4, 42, 0, 3, tour);
+            change = change || s != ordreArpege (OrdreArpege::melange, 4, 42, 0, 3, 0);
+            permutation = permutation && s == ordreArpege (OrdreArpege::melange, 4, 42, 0, 3, tour);
+            std::sort (s.begin(), s.end());
+            permutation = permutation && s == std::vector<int> { 0, 1, 2, 3 };
+        }
+        verifier (permutation && change, "arpege-ordre melange : chaque note une fois par tour, meme graine meme suite, rebattu");
+    }
+
+    // arpege-parametres : chaque note de l'arpege est une note de l'accord realise de sa case (transposee d'octaves),
+    // les pas tombent sur la grille, la basse est laissee a son role.
+    for (const char* nom : { "rock-pop-folk", "jazz-funk-hiphop", "electro" })
+    {
+        std::string erreur;
+        const std::string quoi = std::string ("arpege-parametres : ") + nom;
+        const auto c = composerTexte (base, avecRoles (lire (recettes / (std::string (nom) + ".json")),
+                                                       R"({ "basse": { "jeu": "tenue" }, "arpege": { "ordre": "montant-descendant", "vitesse": "1/16", "octaves": 2, "gate": 0.5 } })"),
+                                      erreur);
+        verifier (static_cast<bool> (c), quoi + " : composee : " + erreur);
+        if (! c)
+            continue;
+        const double npc = static_cast<double> (c.recette.temps) / c.recette.accordsParMesure;
+        bool dansAccord = true, grille = true, gate = true;
+        for (const auto& n : c.arpege.notes)
+        {
+            const auto k = static_cast<size_t> (std::floor (n.debut / npc + 1.0e-9));
+            const auto& h = c.realisation.hauteurs[k];
+            bool trouve = false;
+            for (size_t v = 1; v < h.size(); ++v)
+                trouve = trouve || n.hauteur == h[v] || n.hauteur == h[v] + 12;
+            dansAccord = dansAccord && trouve;
+            grille = grille && std::abs (n.debut / 0.25 - std::round (n.debut / 0.25)) < 1.0e-9;
+            gate = gate && std::abs ((n.fin - n.debut) - 0.125) < 1.0e-9;
+        }
+        verifier (dansAccord, quoi + " : notes de l'accord sans la basse, ou leur octave");
+        verifier (grille && gate, quoi + " : pas de double croche, gate 0,5");
+        verifier (c.arpege.notes.size() == static_cast<size_t> (std::lround (c.accords.size() * npc / 0.25)), quoi + " : un pas par double croche");
+    }
+    // Redemarrage et octaves : en continu, la position court d'une case a l'autre ; en "accord", elle repart.
+    {
+        std::string erreur;
+        const auto rec = [&] (const char* rd)
+        {
+            return composerTexte (base, avecRoles (iiVI, std::string (R"({ "arpege": { "ordre": "montant", "vitesse": "1/8t", "redemarrage": ")") + rd + R"(" } })"), erreur);
+        };
+        const auto a = rec ("accord"), co = rec ("continu"), pr = rec ("proche"), me = rec ("mesure");
+        verifier (a && co && pr && me, "arpege-parametres : redemarrages composes : " + erreur);
+        if (a && co)
+        {
+            // 12 pas de triolet par case (4 noires) ; 4 notes : en "accord" chaque case repart sur la plus grave.
+            bool repart = true;
+            for (size_t k = 0; k < a.accords.size(); ++k)
+                repart = repart && a.arpege.notes[12 * k].hauteur == *std::min_element (a.realisation.hauteurs[k].begin(), a.realisation.hauteurs[k].end());
+            verifier (a.arpege.notes.size() == 12 * a.accords.size() && repart, "arpege-parametres : triolets, redemarrage a chaque accord");
+            verifier (co.arpege.notes.size() == a.arpege.notes.size(), "arpege-parametres : continu, meme nombre de pas");
+            verifier (std::abs (a.arpege.notes[1].debut - 1.0 / 3.0) < 1.0e-9, "arpege-parametres : pas de croche en triolet");
+        }
+    }
+
+    // export-roles : pistes MIDI, parties MusicXML, mesures pleines, determinisme, et rien ne change sans "roles".
+    {
+        std::string erreur;
+        const std::string roles = R"({ "basse": { "jeu": "marchante", "approche": "corpus" }, "arpege": { "ordre": "alberti", "vitesse": "1/8t" } })";
+        for (const char* nom : { "rock-pop-folk", "classique-savante", "perso", "jazz-funk-hiphop" })
+        {
+            const std::string quoi = std::string ("export-roles : ") + nom;
+            const auto c = composerTexte (base, avecRoles (lire (recettes / (std::string (nom) + ".json")), roles), erreur);
+            verifier (static_cast<bool> (c), quoi + " : composee : " + erreur);
+            if (! c)
+                continue;
+            const auto midi = exporterMidi (base, c);
+            const std::string m (midi.begin(), midi.end());
+            verifier (! midi.empty() && m.find ("Basse") != std::string::npos && m.find ("Arpege") != std::string::npos
+                          && (m.find ("Accords") != std::string::npos || m.find ("Voix 2") != std::string::npos),
+                      quoi + " : pistes Basse, Accords, Arpege");
+            verifier (m.find ('\x90') != std::string::npos && m.find ('\x91') != std::string::npos && m.find ('\x92') != std::string::npos,
+                      quoi + " : canaux 1, 2, 3");
+            const auto x = exporterMusicXml (base, c);
+            verifier (! x.empty() && x.find ("<part-name>Basse</part-name>") != std::string::npos
+                          && x.find ("<part-name>Arpege</part-name>") != std::string::npos,
+                      quoi + " : parties MusicXML");
+            const int mesure = c.recette.temps * 24;
+            const auto b = dureesDesMesures (x, "P2"), a = dureesDesMesures (x, "P3");
+            const size_t mesures = (c.accords.size() + static_cast<size_t> (c.recette.accordsParMesure) - 1) / static_cast<size_t> (c.recette.accordsParMesure);
+            verifier (b.size() == mesures && a.size() == mesures
+                          && std::all_of (b.begin(), b.end(), [&] (int d) { return d == mesure; })
+                          && std::all_of (a.begin(), a.end(), [&] (int d) { return d == mesure; }),
+                      quoi + " : chaque mesure des parties Basse et Arpege est pleine");
+            const auto c2 = composerTexte (base, avecRoles (lire (recettes / (std::string (nom) + ".json")), roles), erreur);
+            verifier (exporterMidi (base, c2) == midi && exporterMusicXml (base, c2) == x && rapport (base, c2) == rapport (base, c),
+                      quoi + " : meme recette, memes fichiers");
+            const auto t = rapport (base, c);
+            verifier (t.find ("Basse : jeu marchante") != std::string::npos && t.find ("Arpege : ordre alberti") != std::string::npos
+                          && t.find ("basse-approche") != std::string::npos,
+                      quoi + " : le rapport donne la raison de chaque note de basse");
+        }
+        // Deux voix et une basse posee : la portee du bas de la partie d'accords recoit des silences.
+        const auto deux = composerTexte (base, avecRoles (R"({ "recette": 1, "tonique": "la", "mode": "eolien", "style": "rock-pop-folk", "tempo": 90,
+            "graine": 3, "sections": [{ "mesures": 2, "progression": ["i", "VI"] }], "voix": { "nombre": 2 } })", R"({ "basse": { "jeu": "pulsee" } })"), erreur);
+        const auto x2 = exporterMusicXml (base, deux);
+        verifier (static_cast<bool> (deux) && x2.find ("<rest/>") != std::string::npos && dureesDesMesures (x2, "P2").size() == 2,
+                  "export-roles : deux voix, basse posee : " + erreur);
+    }
+}

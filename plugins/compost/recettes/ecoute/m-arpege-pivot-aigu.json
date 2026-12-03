@@ -1,0 +1,35 @@
+{
+  "recette": 1,
+  "titre": "Arpege pivot-aigu (etape M)",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "style-electro",
+  "tempo": 120,
+  "graine": 20261203,
+  "harmonie": {
+    "sons": 4
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": "auto",
+      "accords": 4,
+      "surprise": 0.4
+    }
+  ],
+  "voix": {
+    "nombre": "auto"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "tenue"
+    },
+    "arpege": {
+      "ordre": "pivot-aigu",
+      "vitesse": "1/16",
+      "octaves": 2,
+      "gate": 0.6
+    }
+  }
+}

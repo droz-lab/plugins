@@ -1,0 +1,59 @@
+Compost, moteur 0.14.0, format de base 1
+Recette : Basse marchante ii V I vi (etape M) ; fa ionien, style style-jazz, tempo 132, mesure 4/4, graine 20261203
+
+Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
+  ii           1.92 bits  entropie  2.77  candidats 13  contexte  2  impose
+  V            2.22 bits  entropie  2.24  candidats 13  contexte  2  impose
+  I            0.58 bits  entropie  1.75  candidats 13  contexte  2  impose
+  vi           3.10 bits  entropie  2.41  candidats 13  contexte  2  impose
+  total 7.81 bits
+  styles : Pop rock 0.35 ; Jazz 0.46 ; Blues 0.44 ; Latin et bresil 5.64 ; Folk et country 0.23 ; Soul et funk 1.25 ; Classique 0.21 ; Electro 0.82 ; Hip-hop 0.59 ; Reggae 1.55 ; Metal 0.21 ; Punk 0.24
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 72 pas
+    1  ii         sol3 re4 sib4 re5
+    2  V          do4 mi4 sol4 do5
+    3  I          fa3 fa4 la4 do5
+    4  vi         re3 fa4 la4 re5
+    5  ii         sol3 re4 sib4 re5
+    6  V          do4 mi4 sol4 do5
+    7  I          fa3 fa4 la4 do5
+    8  vi         re3 fa4 la4 re5
+
+Basse : jeu marchante, approche corpus, registre mi1 a sol3, 32 notes
+  mesure   1, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   1, temps 2     basse-chemin : re2, note de la gamme (temps faible)
+  mesure   1, temps 3     basse-chemin : sib1, son de l'accord (temps fort)
+  mesure   1, temps 4     basse-approche : sol1, corpus : quinte dessous (+5) de do2
+  mesure   2, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   2, temps 2     basse-chemin : re2, note de la gamme (temps faible)
+  mesure   2, temps 3     basse-chemin : mi2, son de l'accord (temps fort)
+  mesure   2, temps 4     basse-approche : re#2, corpus : ton dessous (+2) de fa2
+  mesure   3, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   3, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
+  mesure   3, temps 3     basse-chemin : fa2, son de l'accord (temps fort)
+  mesure   3, temps 4     basse-approche : re#2, corpus : demi-ton dessus (-1) de re2
+  mesure   4, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   4, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
+  mesure   4, temps 3     basse-chemin : fa2, son de l'accord (temps fort)
+  mesure   4, temps 4     basse-approche : fa#2, corpus : demi-ton dessous (+1) de sol2
+  mesure   5, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   5, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
+  mesure   5, temps 3     basse-chemin : re2, son de l'accord (temps fort)
+  mesure   5, temps 4     basse-approche : sib1, corpus : ton dessous (+2) de do2
+  mesure   6, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   6, temps 2     basse-chemin : re2, note de la gamme (temps faible)
+  mesure   6, temps 3     basse-chemin : do2, son de l'accord (temps fort)
+  mesure   6, temps 4     basse-approche : mi2, corpus : demi-ton dessous (+1) de fa2
+  mesure   7, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   7, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
+  mesure   7, temps 3     basse-chemin : do2, son de l'accord (temps fort)
+  mesure   7, temps 4     basse-approche : do#2, corpus : demi-ton dessous (+1) de re2
+  mesure   8, temps 1     basse-cible : re2, la voix grave de l'accord
+  mesure   8, temps 2     basse-chemin : mi2, note de la gamme (temps faible)
+  mesure   8, temps 3     basse-chemin : fa2, son de l'accord (temps fort)
+  mesure   8, temps 4     basse-approche : fa#2, corpus : demi-ton dessous (+1) de sol2
+Verdicts du critique sur la basse posee (voix 1 = la basse) :
+  accord 2, voix 1 et 3 : avertissement voix-directes : quinte directe, aucune voix par degre conjoint
+  accord 6, voix 1 et 3 : avertissement voix-directes : quinte directe, aucune voix par degre conjoint

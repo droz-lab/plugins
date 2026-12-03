@@ -139,9 +139,12 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
                         emprunts: list[str] | None = None, voix: int | str = "auto",
                         texture: str = "independantes", ecriture: str | None = None, pistes: str = "une",
                         titre: str | None = None, recette: dict | None = None, dossier: str | None = None,
-                        nom: str | None = None) -> str:
+                        nom: str | None = None, basse: str | None = None, approche: str | None = None,
+                        arpege: str | None = None, vitesse: str | None = None, motif: str | None = None) -> str:
     """Compose une recette et ecrit <nom>.json, .mid, .musicxml et .rapport.txt dans le dossier. Rend le rapport
-    et les chemins. `recette` : une recette complete, qui remplace tous les autres reglages (sauf dossier, nom)."""
+    et les chemins. `recette` : une recette complete, qui remplace tous les autres reglages (sauf dossier, nom).
+    `basse` (jeu : motif, tenue, pulsee, fondamentale-quinte, octaves, marchante), `approche`, `arpege` (ordre) et
+    `vitesse` posent la section "roles" (palier 3, etape M) ; `motif` : le jeu d'accords (harmonie.motif)."""
     if recette is None:
         if not (tonique and mode and style):
             raise ErreurCompost("tonique, mode et style sont necessaires (ou une recette complete)")
@@ -158,6 +161,19 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
                    "sections": [section], "voix": _voix(voix, texture, ecriture), "export": {"pistes": pistes}}
         if titre:
             recette["titre"] = titre
+        if motif:
+            recette["harmonie"]["motif"] = motif
+        roles: dict = {}
+        if basse or approche:
+            roles["basse"] = {"jeu": basse or "motif"}
+            if approche:
+                roles["basse"]["approche"] = approche
+        if arpege or vitesse:
+            roles["arpege"] = {"ordre": arpege or "montant"}
+            if vitesse:
+                roles["arpege"]["vitesse"] = vitesse
+        if roles:
+            recette["roles"] = roles
     elif not isinstance(recette, dict):
         raise ErreurCompost("recette : un objet JSON au format de savoir/FORMAT.md, \"La recette\"")
     if not nom:

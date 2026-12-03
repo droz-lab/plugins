@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "regles": [
+    {
+      "id": "basse-cible",
+      "titre": "La note du premier temps d'une case de basse a la classe de la voix grave realisee (le renversement choisi par la conduite des voix) ; la premiere au plus pres du milieu du registre, les suivantes au plus pres de la cible d'avant (\"nearest\" de Dias et Guedes) et, quand deux octaves sont a une quinte au plus, du cote du milieu du registre (sans cela un cycle de quintes monte au plafond ; tessiture qui derive : echec releve par Pearce et Wiggins 2007, retour vers le milieu : von Hippel et Huron 2000). FiloBass mesure 67,9 % de fondamentales sur les changements d'accord en jazz",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "source": {
+        "ref": "Riley et Dixon, FiloBass, ISMIR 2023 (figure 2) ; Dias et Guedes, A Contour-Based Jazz Walking Bass Generator, SMC 2013 ; lus le 2026-12-03 (recherche/palier3-basse.md) ; Pearce et Wiggins 2007, von Hippel et Huron 2000 (recherche/passe2-D-melodie-rythme-forme-genre.md)",
+        "url": "https://arxiv.org/pdf/2311.02023",
+        "licence": "article CC BY 4.0, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "basse-jeu",
+      "titre": "Jeux de basse, du plus simple au plus dense : motif (rythme de la ligne de basse du motif d'accords), tenue, pulsee (la cible a chaque temps), fondamentale-quinte (une par temps, la quinte dessous si elle tient dans le registre), octaves (cible et octave en croches), marchante (une noire par temps)",
+      "niveau": "C",
+      "source": {
+        "ref": "Yamaha, How to construct walking basslines (Bradman 2024, progression pedagogique) ; Alternate bass (wikiwand) ; TalkingBass, Disco bass octaves ; miroir Wikipedia Bassline ; lus le 2026-12-03 (recherche/palier3-basse.md)",
+        "url": "https://hub.yamaha.com/guitars/bass/how-to-construct-walking-basslines",
+        "licence": "pages pedagogiques, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "basse-approche",
+      "titre": "La derniere note avant une cible : aucune, diatonique (la note de la gamme juste au-dessus ou au-dessous), par la quinte (quinte dessous, arrivee par quarte montante, ou dessus), chromatique (un demi-ton au-dessus ou au-dessous) ; le cote le plus proche de la note d'avant, a egalite un tirage seme. Avec un jeu autre que marchante, elle remplace la derniere attaque de la case",
+      "niveau": "C",
+      "source": {
+        "ref": "The Jazz Piano Site, Walking bass lines ; jazzguitar.be, Walking bass lines ; Yamaha (Bradman 2024) ; lus le 2026-12-03 (recherche/palier3-basse.md)",
+        "url": "https://www.jazzguitar.be/blog/walking-bass-lines/",
+        "licence": "pages pedagogiques, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "basse-approche-corpus",
+      "titre": "Approche \"corpus\" : intervalle d'arrivee sur la cible tire avec les poids de FiloBass (table 4, 16 141 changements d'accord en walking bass jazz) : -1 26,75 ; +1 20,97 ; +2 11,90 ; +5 9,66 ; 0 7,26 ; -7 4,30 ; -2 4,06 (le signe est celui du mouvement vers la cible) ; candidates hors du registre retirees, poids renormalises",
+      "niveau": "P",
+      "source": {
+        "ref": "Riley et Dixon, FiloBass, ISMIR 2023, table 4 ; lu le 2026-12-03 (recherche/palier3-basse.md)",
+        "url": "https://arxiv.org/pdf/2311.02023",
+        "licence": "article CC BY 4.0, chiffres cites"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "basse-chemin",
+      "titre": "Walking bass : cible au premier temps, approche au dernier, entre les deux des notes au plus pres de la droite qui va de la cible a l'approche ; son de l'accord sur un temps fort (temps 3 en 4/4), note de la gamme sur un temps faible ; jamais la note d'avant repetee",
+      "niveau": "C",
+      "source": {
+        "ref": "Dias et Guedes, SMC 2013 (temps forts : notes de l'accord, temps faibles : notes de gamme) ; jazzguitar.be ; The Jazz Piano Site (eviter la repetition) ; lus le 2026-12-03 (recherche/palier3-basse.md)",
+        "url": "https://core.ac.uk/download/62725604.pdf",
+        "licence": "article, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "basse-registre",
+      "titre": "Registre de la basse : borne basse mi1 (MIDI 28, la note la plus grave de la contrebasse et de la basse 4 cordes) ; borne haute sol3 (MIDI 55) par defaut, sous le plafond de Dias et Guedes (sol4, MIDI 67) et au plus pres de \"une octave et demie sous le do central\" ; reglable dans la recette (au moins une octave)",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory 2e, Jazz Voicings ; miroir Wikipedia Bassline ; Dias et Guedes, SMC 2013 ; lus le 2026-12-03 (recherche/palier3-basse.md). Borne haute sol3 : SUPPOSE (paliers/PALIER-3.md, section 10)",
+        "url": "https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/06%3A_Jazz/6.03%3A_Jazz_Voicings",
+        "licence": "CC BY-SA 4.0, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "basse-critique",
+      "titre": "La ligne de basse posee est re-critiquee contre les voix d'accord : la cible de chaque case prend la place de la voix grave (meme classe, autre octave), memes regles que la conduite des voix ; le rapport donne les verdicts qui touchent la basse",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "source": {
+        "ref": "paliers/PALIER-3.md, 4.1 (SUPPOSE du cadrage : la critique porte sur la hauteur jouee par la basse)",
+        "licence": "a nous"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "arpege-ordre",
+      "titre": "Un ordre d'arpege est une suite d'indices sur les notes triees du grave a l'aigu : montant 0..n-1 ; descendant n-1..0 ; montant-descendant 0..n-1, n-2..1 ; montant-descendant-repete 0..n-1, n-1..0 ; convergent n-1 0 n-2 1... ; divergent n/2, n/2-1, n/2+1... ; pivot-grave 0 1 0 2... ; pivot-aigu n-1 0 n-1 1... ; melange : chaque note une fois par tour, ordre rebattu a chaque tour (seme)",
+      "niveau": "C",
+      "source": {
+        "ref": "manuels Logic Pro (Arpeggiator), SqHarmony (squinkylabs), Ableton Live 11 (Arpeggiator), Omnisphere ; lus le 2026-12-03 (recherche/palier3-arpeges.md)",
+        "url": "https://github.com/squinkylabs/SqHarmony/blob/main/docs/arpeggiator.md",
+        "licence": "manuels, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "arpege-alberti",
+      "titre": "Basse d'Alberti : bas, haut, milieu, haut, indices 0 2 1 2 sur trois notes ; sur n notes 0, n-1, (n-1)/2, n-1 (milieu choisi par Claude, SUPPOSE)",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia Alberti bass ; Hutchinson, Music Theory for the 21st-Century Classroom, Arpeggiated accompaniments ; lus le 2026-12-03 (recherche/palier3-arpeges.md)",
+        "url": "https://musictheory.pugetsound.edu/mt21c/ArpeggiatedAccompaniments.html",
+        "licence": "aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "arpege-parametres",
+      "titre": "Parametres d'arpegiateur : vitesse 1/4 a 1/32, triolets et pointees ; octaves 1 a 4 (au tour k, le motif est transpose de k octaves, modulo le reglage, vers le bas en ordre descendant) ; gate en part du pas (plus de 1 : legato), coupe a la fin de la case ; redemarrage a chaque accord, a chaque mesure, ou continu ; notes : les voix realisees, sans la basse quand une basse est posee",
+      "niveau": "C",
+      "source": {
+        "ref": "Ableton Live 11 (Gate, Retrigger) ; Logic Pro (Rate, Octave Range) ; MusicRadar (octaves en mode Down) ; MyMusicTheory et Pressbooks Solfege (arpege au-dessus d'une basse distincte) ; lus le 2026-12-03 (recherche/palier3-arpeges.md)",
+        "url": "https://www.ableton.com/en/live-manual/11/live-midi-effect-reference/",
+        "licence": "manuels, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "arpege-enchainement",
+      "titre": "Redemarrage \"proche\" : a chaque case, l'arpege repart de la position dont la note est la plus proche de la derniere jouee (a egalite, la premiere). Aucune source ouverte trouvee ; proximite reprise de la conduite des voix par analogie",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "source": {
+        "ref": "choix Claude, en SUPPOSE (paliers/PALIER-3.md, 2.2)",
+        "licence": "a nous"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "export-roles",
+      "titre": "Avec une section roles : une piste MIDI et une partie MusicXML par role pose, canaux basse 1, accords 2, arpege 3 ; avec une basse posee, les accords ne gardent que les voix au-dessus de la voix grave. Partie d'une ligne : la duree ecrite va jusqu'a l'attaque suivante quand le silence est plus court que la moitie de la note (gate et swing non ecrits), grille au 1/32. Sans section roles, les fichiers d'avant a l'octet",
+      "niveau": "I",
+      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "source": {
+        "ref": "paliers/PALIER-3.md, 4.2 et 5 (table role vers canal en SUPPOSE)",
+        "licence": "a nous"
+      },
+      "test": "lignes"
+    }
+  ]
+}
