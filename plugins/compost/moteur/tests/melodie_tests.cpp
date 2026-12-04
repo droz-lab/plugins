@@ -397,6 +397,11 @@ void essaisMelodie (const std::filesystem::path&, const std::filesystem::path& s
                     verifier (! memes (c.melodie, egale.melodie), "melodie-forme : " + quoi + " change le rythme");
                 if (std::string (forme) == "sentence")
                 {
+                    const auto aaba = composer (std::string ("{ \"densite\": \"") + densite + "\", \"forme\": \"aaba\" }", quoi + " aaba");
+                    verifier (! memes (c.melodie, aaba.melodie), "melodie-forme : sentence et aaba different (" + quoi + ")");
+                }
+                if (std::string (forme) == "sentence")
+                {
                     // Phrase de 4 mesures : mesures 0-1 (presentation) contre mesure 2 (continuation, avant la fin).
                     int avant = 0, apres = 0;
                     for (const auto& n : c.melodie.notes)

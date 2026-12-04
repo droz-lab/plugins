@@ -2475,9 +2475,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
         else if (choix != nullptr)
             boite.addItemList (choix->choices, 1);
-        else if (auto* entier = dynamic_cast<juce::AudioParameterInt*> (p.apvts.getParameter (id)))
+        else if (auto* entier = dynamic_cast<juce::AudioParameterInt*> (p.apvts.getParameter (id)); entier != nullptr && boite.getNumItems() == 0)
             for (int v = entier->getRange().getStart(); v <= entier->getRange().getEnd(); ++v)
-                boite.addItem (juce::String (v), v - entier->getRange().getStart() + 1);
+                boite.addItem (juce::String (v), v - entier->getRange().getStart() + 1); // deja rempli (etendue) : garde ses textes
         boite.setTooltip (utf8 (aide));
         ici.addAndMakeVisible (boite);
         attachesMenus.push_back (std::make_unique<AttacheMenu> (p.apvts, id, boite));
@@ -2743,19 +2743,21 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "note par temps fort. Noires : une par temps. Croches : une par temps, et un temps coupé en deux croches par "
           "demi-mesure. Les fins de phrase restent longues. Défaut : Rondes.",
           { { "Du plus calme au plus dense", 4 } });
-    menu (melodieAmbitus, "melodie_ambitus", "Étendue",
-          "Étendue de la mélodie : de sa note la plus grave à la plus aiguë (octaves à la française : Do3 = do du milieu du "
-          "piano). Du plus resserré au plus large ; la mélodie reste au milieu de Do3 à Sol4. Défaut : la plus resserrée.");
     {
-        // Etape ZM (PALIER-4.md 4.9) : l'etendue montree en notes, du bas vers le haut ; la valeur reste en demi-tons.
+        // Etape ZM (PALIER-4.md 4.9) : l'etendue montree en notes, du bas vers le haut ; la valeur reste en demi-tons. Les
+        // textes avant le menu (qui garde ceux qu'il trouve).
         static const char* const classes[12] = { "Do", "Do#", "R\xc3\xa9", "R\xc3\xa9#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si" };
         const auto nomNote = [] (int h) { return utf8 (classes[((h % 12) + 12) % 12]) + juce::String (h / 12 - 2); };
         for (int v = compost_plugin::ambitusMelodieMin; v <= compost_plugin::ambitusMelodieMax; ++v)
         {
             const int lo = (compost_plugin::registreMelodieBas + compost_plugin::registreMelodieHaut - v) / 2;
-            melodieAmbitus.changeItemText (v - compost_plugin::ambitusMelodieMin + 1, nomNote (lo) + utf8 (" à ") + nomNote (lo + v));
+            melodieAmbitus.addItem (nomNote (lo) + utf8 (" à ") + nomNote (lo + v), v - compost_plugin::ambitusMelodieMin + 1);
         }
     }
+    menu (melodieAmbitus, "melodie_ambitus", "Étendue",
+          "Étendue de la mélodie : de sa note la plus grave à la plus aiguë (octaves à la française : Do3 = do du milieu du "
+          "piano). Du plus resserré au plus large ; la mélodie reste au milieu de Do3 à Sol4. Défaut : la plus resserrée.");
+
     menu (melodiePhrase, "melodie_phrase", "Phrase",
           "Longueur d'une phrase en mesures : la mélodie respire et cadence à la fin de chaque phrase, la deuxième reprend "
           "le début de la première. Défaut : 4.");
@@ -3610,14 +3612,14 @@ void PluginEditor::placer()
                 break;
             case compost_plugin::partieMelodie:
                 // Etape ZM : l'etendue en notes, la phrase et sa forme, puis les curseurs et les interrupteurs.
-                colonne (ligne, 150, &melodieAmbitus);
-                colonne (ligne, 64, &melodiePhrase);
-                colonne (ligne, 104, &melodieForme);
-                colonne (ligne, 136, &melodieOrnements);
-                colonne (ligne, 136, &melodiePassage);
-                colonne (ligne, 136, &melodieSilences);
-                colonne (ligne, 130, &melodieLiees);
-                colonne (ligne, 110, &melodieGlide);
+                colonne (ligne, 132, &melodieAmbitus);
+                colonne (ligne, 52, &melodiePhrase);
+                colonne (ligne, 92, &melodieForme);
+                colonne (ligne, 120, &melodieOrnements);
+                colonne (ligne, 120, &melodiePassage);
+                colonne (ligne, 120, &melodieSilences);
+                colonne (ligne, 120, &melodieLiees);
+                colonne (ligne, 92, &melodieGlide);
                 break;
             case compost_plugin::partieBatterie:
                 colonne (ligne, 200, &batterieBasseKick);

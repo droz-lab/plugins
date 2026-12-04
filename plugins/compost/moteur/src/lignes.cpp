@@ -1355,10 +1355,14 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             else
             {
                 const char lettre = lettres[std::min (nbLettres - 1, j * nbLettres / std::max (1, longueur))];
-                d = lettre == 'b' ? contrasteB : lettre == 'c' ? contrasteC : lettre == 's' ? std::min (3, densiteBase + 1) : densiteBase;
-                // Sentence en croches : la presentation passe en noires, pour que la continuation accelere quand meme.
-                if (r.forme == FormePhrase::sentence && densiteBase == 3 && lettre == 'a')
-                    d = 2;
+                d = lettre == 'b' ? contrasteB : lettre == 'c' ? contrasteC : densiteBase;
+                // Sentence : la presentation un cran plus calme, la continuation au moins deux crans plus vite qu'elle
+                // (acceleration, fragmentation) ; elle se distingue ainsi de aaba.
+                if (r.forme == FormePhrase::sentence)
+                {
+                    const int presentation = std::max (0, densiteBase - 1);
+                    d = lettre == 's' ? std::min (3, std::max (presentation + 2, densiteBase + 1)) : presentation;
+                }
             }
             std::set<int> croches; // positions dans la mesure, en croches
             for (int b = 0; b < temps; ++b)

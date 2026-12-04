@@ -594,6 +594,14 @@ public:
     BandeParties& bandeParties() noexcept { return parties; }
     BandeMacros& bandeMacros() noexcept { return macros; } // etape XM
     juce::ComboBox& menuForme() noexcept { return forme; }
+    // Etape ZM (tests) : l'etendue en notes, les reglages de la melodie.
+    juce::ComboBox& menuEtendue() noexcept { return melodieAmbitus; }
+    juce::ComboBox& menuFormePhrase() noexcept { return melodieForme; }
+    juce::Component& reglageMelodie (int k) noexcept
+    {
+        juce::Component* x[] = { &melodiePassage, &melodieSilences, &melodieLiees, &melodieGlide };
+        return *x[juce::jlimit (0, 3, k)];
+    }
     juce::Button& boutonEnchainer() noexcept { return enchainer; }
     juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
     juce::ComboBox& menuTonique() noexcept { return tonique; }

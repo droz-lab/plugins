@@ -575,7 +575,7 @@ void chef()
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 8, "etat : version_etat 8");
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 9, "etat : version_etat 9"); // etape ZM
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -5700,7 +5700,7 @@ void etapeWB()
             const bool menus = editeur->menuDuRole (partieBasse).getNumItems() == nbJeuxBasse && editeur->menuDuRole (partieArpege).getNumItems() == nbOrdresArpege
                                && editeur->menuDuRole (partieMelodie).getNumItems() == nbDensitesMelodie && editeur->menuDuRole (partieAccords).getNumItems() == nbMotifs
                                && editeur->menuDuRole (partieBatterie).getNumItems() == nbPatrons && editeur->menuDuRole (partieAccords).getText().startsWith ("Plaqu")
-                               && editeur->menuDuRole (partieBasse).getText() == "Suivre le motif" && editeur->menuDuRole (partieMelodie).getText() == "Croches";
+                               && editeur->menuDuRole (partieBasse).getText() == "Suivre le motif" && editeur->menuDuRole (partieMelodie).getText() == "Rondes"; // etape ZM
             // Le curseur passe d'un motif au suivant : la position k regle le k-ieme de l'echelle, le menu suit ; un
             // reglage change ailleurs (automation) deplace le curseur.
             const auto motifs = echelleDesMotifs (base);
@@ -6963,7 +6963,7 @@ void etapeYB()
             memes = jeu->choices[k] == avant[k];
         verifier (memes && jeu->choices[13] == "Tumbao" && jeu->choices[15] == "Shuffle",
                   "etape YB : basse_jeu, les six valeurs d'avant inchangees, dix jeux au bout (16)");
-        verifier (p.getParameters().size() == 67 && idDe (p, 66) == "batterie_vitesse" && val (p, "batterie_vitesse") == vitesseBatterieDefaut
+        verifier (p.getParameters().size() >= 67 && idDe (p, 66) == "batterie_vitesse" && val (p, "batterie_vitesse") == vitesseBatterieDefaut
                       && p.apvts.getParameter ("batterie_vitesse")->getCurrentValueAsText() == "x1",
                   "etape YB : batterie_vitesse declare apres tous les autres (67e reglage), x1 par defaut",
                   juce::String (p.getParameters().size()) + " " + idDe (p, 66) + " " + p.apvts.getParameter ("batterie_vitesse")->getCurrentValueAsText());
@@ -7401,6 +7401,314 @@ void etapeZ()
     }
 }
 
+// Etape ZM de la chaine 5 (CHAINE-5.md ; retour 15 de Fx du 04/12 ; PALIER-4.md 4.9) : la melodie. Densite jusqu'a la
+// ronde (defaut des instances neuves), forme de la phrase, notes de passage, silences, notes liees (defaut), glide,
+// etendue montree en notes.
+void etapeZM()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto& base = compost_plugin::baseEmbarquee();
+    const auto idDe = [] (PluginProcessor& p, int rang)
+    {
+        auto* r = dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[rang]);
+        return r != nullptr ? r->getParameterID() : juce::String();
+    };
+    const auto val = [] (PluginProcessor& p, const char* id) { return juce::roundToInt (p.apvts.getRawParameterValue (id)->load()); };
+    const char* const nouveaux[] = { "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees", "melodie_glide" };
+
+    // Reglages : cinq declares apres tous les autres (rangs 67 a 71), defauts, ranges et suivis ; la densite en tete Rondes.
+    {
+        PluginProcessor p;
+        bool rangs = p.getParameters().size() == 72;
+        for (int k = 0; rangs && k < 5; ++k)
+            rangs = idDe (p, 67 + k) == nouveaux[k];
+        auto* densite = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("melodie_densite"));
+        const bool defauts = val (p, "melodie_forme") == 0 && p.apvts.getRawParameterValue ("melodie_passage")->load() == 0.0f
+                             && p.apvts.getRawParameterValue ("melodie_silences")->load() == 0.0f && val (p, "melodie_liees") == 1
+                             && val (p, "melodie_glide") == 0 && densite != nullptr && densite->choices.size() == 4
+                             && densite->choices[0] == "Rondes" && densite->choices[3] == "Croches" && val (p, "melodie_densite") == densiteMelodieNeuve
+                             && p.reglagesParametres().melodieLiees && densiteDuReglage (val (p, "melodie_densite")) == compost::DensiteMelodie::rondes;
+        bool range = true, suivi = true;
+        for (const char* id : nouveaux)
+        {
+            bool r = false, f = false;
+            for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+                r = r || juce::String (PluginProcessor::idsEmplacement[k]) == id;
+            for (int k = 0; k < Partage::nbReglagesRoles; ++k)
+                f = f || juce::String (PluginProcessor::idsRoles[k]) == id;
+            range = range && r;
+            suivi = suivi && f;
+        }
+        verifier (rangs && defauts && range && suivi,
+                  "etape ZM : cinq reglages de la melodie apres tous les autres (72), defauts (rondes, egale, 0 %, liees, sans glide), ranges et suivis",
+                  juce::String (p.getParameters().size()));
+    }
+
+    // Table : chaque densite et chaque forme tiennent, sur 4/4 et 3/4, une ou deux mesures par accord ; les reglages de la
+    // table sont ceux du moteur (meme melodie qu'une composition directe).
+    {
+        Reglages r;
+        std::string err;
+        bool tous = true;
+        juce::String rate;
+        int essais = 0;
+        for (int d = 0; d < nbDensitesMelodie; ++d)
+            for (int f = 0; f < nbFormesPhrase; ++f)
+                for (const double mesure : { 4.0, 3.0 })
+                {
+                    auto x = r;
+                    x.melodieDensite = d;
+                    x.melodieForme = f;
+                    x.melodiePassage = (essais % 3) * 50;
+                    x.melodieSilences = (essais % 2) * 60;
+                    x.melodieLiees = essais % 2 == 0;
+                    x.mesuresParAccord = essais % 4 == 0 ? 2 : 1;
+                    x.mesureNoires = mesure;
+                    x.graine = essais++;
+                    Table y;
+                    bool bon = composerTable (base, x, y, err) && y.nbMelodie > 0 && y.alerte[0] == 0;
+                    for (int i = 0; bon && i < y.nbMelodie; ++i)
+                        bon = y.melodie[i].fin > y.melodie[i].debut && y.melodie[i].fin <= y.cases + 1.0e-5f
+                              && (i == 0 || y.melodie[i].debut >= y.melodie[i - 1].debut);
+                    if (! bon && rate.isEmpty())
+                        rate << d << " " << f << " " << mesure << " " << err;
+                    tous = tous && bon;
+                }
+        verifier (tous, "etape ZM : toutes densites et formes, avec passage, silences, liees : une melodie qui tient dans la table", rate);
+
+        // Rondes : moins de notes que Croches ; liees : moins de notes que rejouees, sans deux memes notes qui se touchent ;
+        // glide : des chevauchements entre notes differentes.
+        auto rondes = r, croches = r, rejouees = r, liees = r, glide = r;
+        rondes.melodieDensite = 0;
+        rondes.melodieOrnements = 0;
+        croches.melodieDensite = 3;
+        rejouees.melodieDensite = 3;
+        liees.melodieDensite = 3;
+        liees.melodieLiees = true;
+        glide.melodieDensite = 2;
+        glide.melodieLiees = true;
+        glide.melodieGlide = true;
+        Table tr, tc, tj, tl, tg;
+        bool ok = composerTable (base, rondes, tr, err) && composerTable (base, croches, tc, err) && composerTable (base, rejouees, tj, err)
+                  && composerTable (base, liees, tl, err) && composerTable (base, glide, tg, err);
+        verifier (ok && tr.nbMelodie > 0 && tr.nbMelodie < tc.nbMelodie / 2, "etape ZM : rondes, bien moins de notes que les croches",
+                  juce::String (tr.nbMelodie) + " / " + juce::String (tc.nbMelodie));
+        bool touchent = false;
+        for (int i = 0; i + 1 < tl.nbMelodie; ++i)
+            touchent = touchent || (tl.melodie[i].hauteur == tl.melodie[i + 1].hauteur && std::abs (tl.melodie[i].fin - tl.melodie[i + 1].debut) < 1.0e-5f);
+        verifier (ok && ! touchent && tl.nbMelodie <= tj.nbMelodie, "etape ZM : notes liees dans la table");
+        int chevauche = 0;
+        bool courts = true;
+        for (int i = 0; i + 1 < tg.nbMelodie; ++i)
+            if (tg.melodie[i].fin > tg.melodie[i + 1].debut + 1.0e-6f)
+            {
+                ++chevauche;
+                courts = courts && tg.melodie[i].hauteur != tg.melodie[i + 1].hauteur;
+            }
+        verifier (ok && chevauche > 0 && courts, "etape ZM : glide, des notes differentes qui se chevauchent dans la table");
+    }
+
+    // Etat : les reglages se gardent ; un etat 8 (0.1.17) se relit avec sa densite au meme nom (Croches reste Croches) et
+    // les nouveaux reglages a leur defaut.
+    {
+        PluginProcessor p;
+        const auto poser = [&p] (const char* id, float v) { p.apvts.getParameter (id)->setValueNotifyingHost (p.apvts.getParameter (id)->convertTo0to1 (v)); };
+        poser ("melodie_forme", 5.0f);
+        poser ("melodie_passage", 0.4f);
+        poser ("melodie_silences", 0.3f);
+        poser ("melodie_liees", 0.0f);
+        poser ("melodie_glide", 1.0f);
+        poser ("melodie_densite", 2.0f);
+        p.synchroniserEmplacement();
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto rq = q.reglagesParametres();
+        const bool garde = rq.melodieForme == 5 && rq.melodiePassage == 40 && rq.melodieSilences == 30 && ! rq.melodieLiees && rq.melodieGlide
+                           && rq.melodieDensite == 2;
+        // Le meme etat, ecrit comme la 0.1.17 : version 8, sans les cinq reglages, densite "Croches" valant 2.
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->setAttribute ("version_etat", 8);
+        for (const char* id : nouveaux)
+            if (auto* e = xml->getChildByAttribute ("id", id))
+                xml->removeChildElement (e, true);
+        if (auto* e = xml->getChildByAttribute ("id", "melodie_densite"))
+            e->setAttribute ("value", 2.0);
+        if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+            for (auto* e : tous->getChildIterator())
+            {
+                for (const char* id : nouveaux)
+                    e->removeAttribute (id);
+                if (e->hasAttribute ("melodie_densite"))
+                    e->setAttribute ("melodie_densite", 2.0);
+            }
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        PluginProcessor v;
+        v.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        v.synchroniserEmplacement();
+        const auto rv = v.reglagesParametres();
+        verifier (garde && rv.melodieDensite == 3 && rv.melodieForme == 0 && rv.melodiePassage == 0 && rv.melodieSilences == 0 && rv.melodieLiees
+                      && ! rv.melodieGlide,
+                  "etape ZM : etat garde ; un etat 0.1.17 relu : Croches reste Croches, les nouveaux reglages a leur defaut",
+                  juce::String (rv.melodieDensite) + " " + juce::String (rv.melodieForme));
+    }
+
+    // Pupitre : la forme va du chef au pupitre Melodie et revient.
+    {
+        auto chef = std::make_unique<Banc>();
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        chef->bloc();
+        chef->regler ("melodie_forme", 2.0f);
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        const bool recu = val (*pupitre.plugin, "melodie_forme") == 2;
+        pupitre.regler ("melodie_glide", 1.0f);
+        pupitre.plugin->synchroniserRoles();
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        verifier (recu && val (*chef->plugin, "melodie_glide") == 1, "etape ZM : la forme va du chef au pupitre, le glide revient au chef");
+    }
+
+    // Interface : l'etendue en notes, du bas vers le haut ; les reglages de la melodie visibles quand la portee Melodie est
+    // choisie ; le curseur de densite va des rondes aux croches.
+    {
+        auto banc = std::make_unique<Banc>();
+        auto& p = *banc->plugin;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        juce::String detail;
+        if (editeur != nullptr)
+        {
+            auto& etendue = editeur->menuEtendue();
+            detail << etendue.getItemText (0) << " | " << etendue.getText() << " | ";
+            ok = etendue.getNumItems() == ambitusMelodieMax - ambitusMelodieMin + 1 && etendue.getItemText (0) == juce::String::fromUTF8 ("Mi3 à Ré#4")
+                 && etendue.getText() == etendue.getItemText (val (p, "melodie_ambitus") - ambitusMelodieMin);
+            p.choisirRole (partieMelodie);
+            editeur->adapter();
+            editeur->resized();
+            bool visibles = editeur->montre (editeur->menuFormePhrase());
+            for (int k = 0; k < 4; ++k)
+                visibles = visibles && editeur->montre (editeur->reglageMelodie (k)) && ! editeur->reglageMelodie (k).getBounds().isEmpty()
+                           && editeur->reglageMelodie (k).getRight() <= PluginEditor::largeurBase;
+            auto& g = editeur->glisseDuRole (partieMelodie);
+            g.setValue (3.0, juce::sendNotificationSync);
+            detail << static_cast<int> (ok) << static_cast<int> (visibles) << " " << val (p, "melodie_densite") << " " << editeur->menuDuRole (partieMelodie).getText();
+            for (int k = 0; k < 4; ++k)
+                detail << " [" << editeur->reglageMelodie (k).getBounds().toString() << "]";
+            ok = ok && visibles && val (p, "melodie_densite") == 3 && editeur->menuDuRole (partieMelodie).getText() == "Croches";
+            g.setValue (0.0, juce::sendNotificationSync);
+            editeur->menuFormePhrase().setSelectedId (5 + 1, juce::sendNotificationSync); // Sentence
+            ok = ok && val (p, "melodie_forme") == 5 && editeur->menuDuRole (partieMelodie).getText() == "Rondes";
+            p.apvts.getParameter ("melodie_passage")->setValueNotifyingHost (0.5f);
+            editeur->adapter();
+            editeur->repaint();
+            ecrire (*ed, "compost-zm-melodie.png", 2.0f);
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-zm-melodie-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+        }
+        verifier (ok, "etape ZM : interface : etendue en notes (Mi3 a Re#4), reglages de la melodie visibles, densite des rondes aux croches", detail);
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+
+    // Rendu d'ecoute (COMPOST_CAPTURE), un fichier par reglage : un chef aux accords et un pupitre Melodie, 100 BPM,
+    // 8 mesures, la meme graine. Le glide ne s'entend pas dans l'Ecoute (elle n'a pas de portamento) : le fichier
+    // MIDI de la table le montre ; son rendu est garde pour comparer.
+    if (capture.isNotEmpty())
+    {
+        struct Rendu
+        {
+            const char* nom;
+            std::vector<std::pair<const char*, float>> reglages;
+        };
+        const std::vector<Rendu> rendus {
+            { "zm-rondes", { { "melodie_densite", 0.0f } } },
+            { "zm-croches-rejouees", { { "melodie_densite", 3.0f }, { "melodie_liees", 0.0f } } },
+            { "zm-croches-liees", { { "melodie_densite", 3.0f }, { "melodie_liees", 1.0f } } },
+            { "zm-forme-aaba", { { "melodie_densite", 1.0f }, { "melodie_forme", 2.0f } } },
+            { "zm-forme-sentence", { { "melodie_densite", 1.0f }, { "melodie_forme", 5.0f } } },
+            { "zm-forme-melangee", { { "melodie_densite", 2.0f }, { "melodie_forme", 6.0f } } },
+            { "zm-passage", { { "melodie_densite", 1.0f }, { "melodie_passage", 1.0f } } },
+            { "zm-silences", { { "melodie_densite", 2.0f }, { "melodie_silences", 0.7f } } },
+        };
+        for (const auto& rd : rendus)
+        {
+            const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+            auto chef = std::make_unique<Banc>();
+            Banc melodie;
+            Banc* tous[] = { chef.get(), &melodie };
+            for (auto* x : tous)
+            {
+                x->tete.bpm = 100.0;
+                x->regler ("temoin", 45.0f);
+            }
+            melodie.regler ("mode", 1.0f);
+            melodie.regler ("partie", static_cast<float> (partieMelodie));
+            for (const auto& [id, v] : rd.reglages)
+                chef->regler (id, v);
+            chef->tete.lecture = false;
+            chef->bloc();
+            chef->total = 0;
+            chef->tete.lecture = true;
+            chef->plugin->chef().attendre (20000);
+            attendreDiffusion (n0);
+            for (int i = 0; i < 3; ++i)
+                for (auto* x : tous)
+                    x->plugin->synchroniserRoles();
+            const int blocs = static_cast<int> (8.0 * 2.4 * 48000.0 / 512.0);
+            juce::AudioBuffer<float> rendu (2, (blocs + 100) * 512);
+            rendu.clear();
+            int ecrit = 0;
+            const auto jouer = [&] (int nb)
+            {
+                for (int i = 0; i < nb; ++i)
+                {
+                    for (auto* x : tous)
+                    {
+                        juce::AudioBuffer<float> audio (2, 512);
+                        juce::MidiBuffer m;
+                        x->tete.ppq = static_cast<double> (x->position) / 48000.0 * x->tete.bpm / 60.0;
+                        x->plugin->processBlock (audio, m);
+                        if (x->tete.lecture)
+                            x->position += 512;
+                        for (int c = 0; c < 2; ++c)
+                            rendu.addFrom (c, ecrit, audio, c, 0, 512);
+                    }
+                    ecrit += 512;
+                }
+            };
+            jouer (blocs);
+            for (auto* x : tous)
+                x->tete.lecture = false;
+            jouer (90);
+            juce::File f = juce::File (capture).getChildFile (juce::String (rd.nom) + ".wav");
+            f.deleteFile();
+            if (auto flux = std::unique_ptr<juce::OutputStream> (f.createOutputStream()))
+                if (auto ecrivain = juce::WavAudioFormat().createWriterFor (flux, juce::AudioFormatWriterOptions().withSampleRate (48000.0).withNumChannels (2).withBitsPerSample (16)))
+                    ecrivain->writeFromAudioSampleBuffer (rendu, 0, ecrit);
+            chef.reset();
+        }
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -7434,6 +7742,7 @@ int main()
     etapeY();
     etapeYB();
     etapeZ();
+    etapeZM();
 
     {
         Banc b;

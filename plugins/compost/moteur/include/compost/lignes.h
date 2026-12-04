@@ -117,7 +117,7 @@ enum class FormePhrase
     aaba,      // quatre parts, la troisieme en contraste (forme AABA a l'echelle de la phrase)
     abac,      // quatre parts, deux contrastes differents
     periode,   // a b a b : antecedent et consequent faits de la meme idee et d'une idee contrastante
-    sentence,  // a a b b : presentation (idee repetee), puis continuation plus rapide (acceleration, Caplin)
+    sentence,  // a a b b : presentation (idee repetee, un cran plus calme), puis continuation plus rapide (acceleration, Caplin)
     melangee   // chaque mesure tiree autour de la densite choisie, la meme d'une phrase a l'autre d'une paire
 };
 
