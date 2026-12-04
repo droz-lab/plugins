@@ -7353,6 +7353,7 @@ void etapeZ()
                 ok = ok && cy.boutonAnnuler().isVisible();
                 editeur->repaint();
                 ecrire (*ed, "compost-z-chef-100.png", 2.0f);
+                (void) ed->createComponentSnapshot (ed->getLocalBounds()); // un dessin, meme sans capture (CI)
                 ok = ok && cy.notesImposeesDessinees > 0;
                 // Une note impossible : refusee, le message le dit.
                 const bool refus = ! cy.deposerNote (k, voix, t5.hauteurs[k][voix] + 1);
