@@ -285,8 +285,13 @@ float Cycle::xNote (const Geometrie& g, float debutCases) const noexcept
 
 juce::Rectangle<float> Cycle::boite (int k, const Geometrie& g) const
 {
+    // Etape Y : la boite d'un accord couvre toutes ses cases (un accord de 2 mesures sur une grille d'une mesure).
+    const auto table = processor.tableVue();
+    const int debut = k - compost_plugin::suiteDe (table, k);
+    const int n = juce::jmax (1, juce::jmin (compost_plugin::longueurDe (table, k), table.cases - debut));
     const float bas = g.n > 0 ? g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() : g.zone.getBottom();
-    return juce::Rectangle<float> (g.xCases + g.largeurCase * static_cast<float> (k), g.chiffrages.getY(), g.largeurCase, bas - g.chiffrages.getY())
+    return juce::Rectangle<float> (g.xCases + g.largeurCase * static_cast<float> (debut), g.chiffrages.getY(), g.largeurCase * static_cast<float> (n),
+                                   bas - g.chiffrages.getY())
         .reduced (2.0f, 0.0f);
 }
 
@@ -298,7 +303,7 @@ int Cycle::caseSous (juce::Point<float> position) const
     const auto g = const_cast<Cycle*> (this)->geometrie (table);
     for (int k = 0; k < table.cases; ++k)
         if (boite (k, g).contains (position))
-            return k % accordsDuCycle (table);
+            return compost_plugin::caseDuCycle (table, k);
     return -1;
 }
 
@@ -397,7 +402,7 @@ juce::String Cycle::aideDeCase (int k)
                      "une portée ou son nom : cette piste joue ce rôle. Clic sur une case : l'entendre et choisir son accord ; "
                      "clic sur un chiffrage : pareil, sans changer de rôle ; clic sur une note : l'entendre seule.");
     juce::String t;
-    t << utf8 ("Case ") << juce::String (k % accordsDuCycle (table) + 1) << " : " << affiche (table, k);
+    t << utf8 ("Case ") << juce::String (compost_plugin::caseDuCycle (table, k) + 1) << " : " << affiche (table, k);
     if (table.orthographiee)
     {
         static const char* voix[compost_plugin::voixTable] = { "basse", "t\xc3\xa9nor", "alto", "soprano" };
@@ -409,7 +414,7 @@ juce::String Cycle::aideDeCase (int k)
     }
     if (chef())
     {
-        const bool imposee = processor.casesSaisies()[static_cast<size_t> (k % accordsDuCycle (table))][0] != 0;
+        const bool imposee = processor.casesSaisies()[static_cast<size_t> (compost_plugin::caseDuCycle (table, k))][0] != 0;
         t << (imposee ? utf8 (". Accord gardé (carré orange)") : utf8 (". Accord libre, tiré par la progression"))
           << utf8 (". Clic : l'entendre et choisir son accord dans le bandeau dessous (ou y glisser un accord) ; clic sur une note : l'entendre seule.");
     }
@@ -507,7 +512,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
             return;
         processor.ecouter (table.hauteurs[k]);
         if (chef() && isEnabled() && clic != nullptr)
-            clic (k % accordsDuCycle (table));
+            clic (compost_plugin::caseDuCycle (table, k));
     };
     // Sur un chiffrage : la case, sans changer de role.
     if (g.chiffrages.contains (e.position))
@@ -716,11 +721,15 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     }
 
     // Les cases : une colonne sur toutes les portees, le chiffrage en haut, la jouee en orange.
+    const auto parCase = processor.parCasesCourantes();
     for (int k = 0; k < table.cases; ++k)
     {
+        if (compost_plugin::suiteDe (table, k) > 0)
+            continue; // etape Y : la suite d'un accord, dessinee avec lui
         const auto b = boite (k, geo);
-        const int indice = k % accords;
-        const bool jouee = k == caseJouee;
+        const int indice = compost_plugin::caseDuCycle (table, k);
+        juce::ignoreUnused (accords);
+        const bool jouee = caseJouee >= k && caseJouee < k + compost_plugin::longueurDe (table, k);
         const bool imposee = estChef && saisies[static_cast<size_t> (indice)][0] != 0;
 
         g.setColour (c::background);
@@ -754,6 +763,16 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         {
             g.setColour (c::accent);
             g.fillRect (juce::Rectangle<float> (titre.getX() + 6.0f, titre.getCentreY() - 1.0f, 6.0f, 6.0f));
+        }
+        // Etape Y (PALIER-4.md 4.6) : une case qui a sa propre duree ou son propre motif porte une marque discrete, un
+        // coin creux en haut a droite (sur un chef : un pupitre ne connait pas les cases du chef).
+        if (estChef && parCase.differe (indice))
+        {
+            const float x = titre.getRight() - 12.0f, y = titre.getY() + 5.0f;
+            juce::Path coin;
+            coin.addTriangle (x, y, x + 7.0f, y, x + 7.0f, y + 7.0f);
+            g.setColour (c::dim);
+            g.strokePath (coin, juce::PathStrokeType (1.2f));
         }
     }
 
@@ -854,6 +873,48 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
 
     addChildComponent (fermerBouton);
     addChildComponent (saisie);
+
+    // Etape Y : duree et motif de cet accord (de la case ouverte). "Comme la progression" et "comme le role" : les
+    // reglages Duree et Motif du role Accords.
+    for (int d = 0; d < compost_plugin::nbDureesCase; ++d)
+        dureeCase.addItem (d == 0 ? utf8 ("Durée : comme le cycle") : utf8 ("Durée : ") + utf8 (compost_plugin::nomsDureesCase[d]), d + 1);
+    dureeCase.setTooltip (utf8 ("Durée de cet accord : comme le cycle (réglage Durée des accords), ou 1/2, 1, 2, 4 mesures. "
+                                "Les autres accords gardent la leur ; la portée montre chaque accord sur sa durée. Double-clic : comme le cycle."));
+    motifCase.addItem (utf8 ("Motif : comme le rôle"), 1);
+    {
+        const auto noms = PluginProcessor::nomsDesMotifs();
+        for (const auto& entree : compost_plugin::ordreDesMotifs (compost_plugin::baseEmbarquee()))
+        {
+            if (entree.rang < 0)
+                motifCase.addSectionHeading (utf8 (entree.intitule.c_str()));
+            else
+                motifCase.addItem (utf8 ("Motif : ") + noms[entree.rang], entree.rang + 2);
+        }
+    }
+    motifCase.setTooltip (utf8 ("Motif de cet accord : comme le rôle (réglage Motif des accords), ou un motif à lui (plaqué, "
+                                "croches, skank...). Il se joue depuis le début de l'accord, sur toute sa durée."));
+    dureeCase.onChange = [this] { changerCase(); };
+    motifCase.onChange = [this] { changerCase(); };
+    addChildComponent (dureeCase);
+    addChildComponent (motifCase);
+}
+
+void Selecteur::montrerCase()
+{
+    if (caseOuverte < 0)
+        return;
+    const auto pc = processor.parCasesCourantes();
+    dureeCase.setSelectedId (pc.duree[static_cast<size_t> (caseOuverte)] + 1, juce::dontSendNotification);
+    motifCase.setSelectedId (pc.motif[static_cast<size_t> (caseOuverte)] + 1, juce::dontSendNotification);
+}
+
+void Selecteur::changerCase()
+{
+    if (caseOuverte < 0)
+        return;
+    processor.reglerCase (caseOuverte, juce::jmax (0, dureeCase.getSelectedId() - 1), juce::jmax (0, motifCase.getSelectedId() - 1));
+    if (auto* parent = getParentComponent())
+        parent->repaint(); // la marque de la case sur la portee
 }
 
 Selecteur::~Selecteur()
@@ -909,6 +970,9 @@ void Selecteur::ouvrir (int i)
 
     saisie.setVisible (i >= 0);
     fermerBouton.setVisible (i >= 0);
+    dureeCase.setVisible (i >= 0);
+    motifCase.setVisible (i >= 0);
+    montrerCase();
     reconstruire();
     if (i >= 0 && isShowing())
         grabKeyboardFocus();
@@ -1263,7 +1327,15 @@ void Selecteur::resized()
     libelleMode = milieu.removeFromLeft (libelleSelecteur);
     libelleSaisie = bas.removeFromLeft (libelleSelecteur);
     placer (mode, milieu.removeFromLeft (7 * (largeurMode + 4)), {}, largeurMode);
-    saisie.setBounds (bas.removeFromLeft (7 * (largeurMode + 4)).withWidth (3 * largeurMode + 8));
+    {
+        // Etape Y : sous les accords du mode, la saisie puis la duree et le motif de cet accord.
+        auto rangee = bas.removeFromLeft (7 * (largeurMode + 4));
+        saisie.setBounds (rangee.removeFromLeft (84));
+        rangee.removeFromLeft (4);
+        dureeCase.setBounds (rangee.removeFromLeft (136));
+        rangee.removeFromLeft (4);
+        motifCase.setBounds (rangee);
+    }
     milieu.removeFromLeft (m::gap);
     bas.removeFromLeft (m::gap);
     libelleEmprunts = milieu.removeFromLeft (84);
@@ -2320,8 +2392,12 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Bandeau du bas : les motifs de chaque role, puis les autres reglages du role choisi.
     menu (accords, "accords", "Accords", "Longueur du cycle, de 2 à 8 accords. Défaut : 4.");
     crans (sons, "sons", "Sons", "Triades ou accords de quatre sons. Défaut : Triades.");
-    crans (duree, "duree_accord", "Durée",
-           "Durée d'un accord : 2 mesures, 1 mesure ou 1/2 mesure (le rythme harmonique). Défaut : 1 mesure.");
+    menu (duree, "duree_accord", "Durée",
+          "Durée d'un accord : 4, 2, 1 ou 1/2 mesure (le rythme harmonique). Une case peut avoir la sienne (Durée de cet accord, "
+          "dans le bandeau des accords). Défaut : 4 mesures.");
+    curseur (gateAccords, "accords_gate", "Gate",
+             "Gate des accords : la part de chaque frappe du motif qui sonne. 100 % : le motif tel qu'il est écrit (un plaqué tient "
+             "tout l'accord) ; moins : plus détaché. Double-clic : 100 %.", 44);
     {
         // Motif : par groupes d'usage de la base, sous un intitule chacun, du plus simple au plus dense dans un groupe.
         const auto noms = PluginProcessor::nomsDesMotifs();
@@ -3103,7 +3179,7 @@ void PluginEditor::placer()
     juce::Component* cadreTout[] = { &motif, &texture, &communes, &communesBasse, &basseJeu, &basseApproche, &arpegeOrdre,
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &clipBasse, &clipAccords, &clipArpege,
-                                     &clipMelodie, &accords, &sons, &duree, &batteriePatron, &batterieBasseKick,
+                                     &clipMelodie, &accords, &sons, &duree, &gateAccords, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
@@ -3236,15 +3312,16 @@ void PluginEditor::placer()
             default:
                 // Accords : la conduite des voix et sa phrase, puis sur un chef le cycle (nombre d'accords, sons, duree),
                 // et les notes communes de la piste.
-                colonne (ligne, 150, &texture);
-                zonePhrase = ligne.removeFromLeft (juce::jmin (190, ligne.getWidth())).withHeight (hC);
+                colonne (ligne, 140, &texture);
+                zonePhrase = ligne.removeFromLeft (juce::jmin (160, ligne.getWidth())).withHeight (hC);
                 ligne.removeFromLeft (juce::jmin (m::gap, ligne.getWidth()));
                 if (chef)
                 {
                     colonne (ligne, 60, &accords);
                     colonne (ligne, 124, &sons);
-                    colonne (ligne, 190, &duree);
+                    colonne (ligne, 116, &duree);
                 }
+                colonne (ligne, 130, &gateAccords); // etape Y
                 colonne (ligne, 150, &communes);
                 break;
         }

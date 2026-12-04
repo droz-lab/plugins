@@ -28,7 +28,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 22; // etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage
+    static constexpr int nbReglagesRoles = 23; // etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -84,6 +84,9 @@ public:
         dans l'ecriture affichee (reglage "chiffrage"), l'autre en repli ; sinon (boutons, tests) : chiffrage classique. */
     bool saisirCase (int i, const juce::String& chiffrage, juce::String& erreur, bool tape = false);
     compost_plugin::CasesSaisies casesSaisies() const;
+    // Etape Y : duree et motif de chaque case du cycle (0 : comme la progression, comme le role). Fil de message.
+    compost_plugin::ParCase parCasesCourantes() const;
+    void reglerCase (int i, int duree, int motif);
     /** Les accords qu'on peut poser a la case i, classes par probabilite dans le style (compost::suggestions). */
     compost::Suggestions suggestions (int i) const;
 
@@ -127,7 +130,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
@@ -285,6 +288,7 @@ private:
         bool rempli = false;
         float valeurs[nbReglagesEmplacement] {}; // valeurs des parametres (pas normalisees), dans l'ordre d'idsEmplacement
         compost_plugin::CasesSaisies cases {};
+        compost_plugin::ParCase parCase;         // etape Y : duree et motif par case
         compost_plugin::Choix choix;             // la progression choisie, pour ces reglages
     };
     static compost_plugin::Reglages reglagesDe (const Emplacement&); // contexte d'un emplacement
@@ -295,6 +299,7 @@ private:
     // le fil audio).
     mutable juce::SpinLock verrouCases;
     compost_plugin::CasesSaisies saisies {};
+    compost_plugin::ParCase parCases;      // etape Y : duree et motif de chaque case (fil de message et du chef)
     compost_plugin::Choix choisie;
 
     mutable juce::CriticalSection verrouEmplacements; // fil de message et sauvegarde de l'etat ; jamais le fil audio
@@ -362,8 +367,12 @@ private:
     int emplacementRoles = -2;                // emplacement vu au dernier tic (un rappel n'est pas un geste)
     std::atomic<bool> rolesARecaler { false }; // etat relu : se recaler sur le chef
     void toutCouper (int echantillon) noexcept;
-    void entrerCase (std::int64_t indice, double date, int echantillon) noexcept;
+    // "continuer" (etape Y) : on passe a la case suivante de la meme table ; dans la suite d'un accord, ce qui sonne deja
+    // n'est pas rejoue.
+    void entrerCase (std::int64_t indice, double date, int echantillon, bool continuer = false) noexcept;
     bool prochaineFrappe (double& date) const noexcept;
+    // Etape Y : debut et fin, en noires, de l'accord de la case "indice" (un accord peut durer plusieurs cases).
+    void bornesAccord (std::int64_t indice, double& debutAccord, double& finAccord) const noexcept;
     void frapper (const Attaque* attaques, int n, double date, int echantillon) noexcept;
     void finir (double date, int echantillon) noexcept;
     void adopter() noexcept;
@@ -410,6 +419,7 @@ private:
     std::atomic<float>* pSons = nullptr;
     std::atomic<float>* pRythme = nullptr; // muet depuis 0.0.7 (la conversion des anciens etats lit l'arbre)
     std::atomic<float>* pDuree = nullptr;
+    std::atomic<float>* pGateAccords = nullptr; // etape Y
     std::atomic<float>* pMotif = nullptr;
     std::atomic<float>* pTexture = nullptr;
     std::atomic<float>* pEmplacement = nullptr;

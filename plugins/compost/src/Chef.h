@@ -7,6 +7,7 @@
 #include "compost/progression.h"
 #include "compost/recette.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -85,7 +86,9 @@ extern const EntreeModes ordreDesModes[];
 extern const int nbEntreesModes;
 int rangDuMode (const std::string& id); // rang dans modesDuPlugin, -1 si absent
 
-constexpr int casesMax = 16;     // 8 accords, deux par mesure, cycle impair joue deux fois
+// Etape Y (duree par case) : une case de la table est une unite de temps, la plus petite duree d'accord du cycle ; un
+// accord plus long en occupe plusieurs. 8 accords d'une demi-mesure a 4 mesures tiennent (8 x 8 demi-mesures = 64).
+constexpr int casesMax = 64;     // 16 avant l'etape Y : 8 accords, deux par mesure, cycle impair joue deux fois
 constexpr int accordsMax = 8;    // longueur du cycle au plus
 constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
 constexpr int chiffrageMax = 32; // octets, zero final compris
@@ -94,6 +97,25 @@ constexpr int chiffrageMax = 32; // octets, zero final compris
 // pour une case libre, tiree par la graine. Taille fixe : les reglages restent de simples valeurs.
 using CaseSaisie = std::array<char, chiffrageMax>;
 using CasesSaisies = std::array<CaseSaisie, accordsMax>;
+
+// Etape Y (CHAINE-5.md ; PALIER-4.md 4.6 ; retour 12 de Fx sur la 0.1.5) : deux champs par case du cycle, rangés avec
+// les cases saisies. "duree" : 0 = comme la progression (le reglage "duree_accord"), puis 1/2, 1, 2, 4 mesures ;
+// "motif" : 0 = comme le role (le reglage "motif"), sinon le rang + 1 dans motifsDuPlugin. Tout a 0 : le cycle d'avant
+// l'etape Y, note pour note.
+constexpr int dureeCommeProgression = 0, nbDureesCase = 5;
+extern const char* const nomsDureesCase[nbDureesCase]; // "Comme la progression", "1/2 mesure", ...
+int demiMesuresDe (int dureeCase) noexcept;           // 1, 2, 4, 8 ; 0 pour "comme la progression"
+struct ParCase
+{
+    std::array<std::int8_t, accordsMax> duree {};
+    std::array<std::int16_t, accordsMax> motif {};
+    bool operator== (const ParCase&) const = default;
+    bool vide() const noexcept { return *this == ParCase {}; }
+    bool differe (int i) const noexcept
+    {
+        return i >= 0 && i < accordsMax && (duree[static_cast<size_t> (i)] != 0 || motif[static_cast<size_t> (i)] != 0);
+    }
+};
 
 // Le rang (etape G, regle catalogue-rang) : le curseur "Commune -> Rare" en cent-milliemes de la masse du style (assez
 // fin pour retrouver une ligne rare de la liste : une part de 0,001 %).
@@ -183,8 +205,10 @@ struct Reglages
     int accords = 4;        // longueur du cycle, de 2 a 8
     int sons = 3;           // 3 (triades) ou 4 (quatre sons)
     int accordsParMesure = 1; // 2 : une demi-mesure par accord (reglage "duree_accord")
-    int mesuresParAccord = 1; // 2 : deux mesures par accord (avec accordsParMesure = 1)
+    int mesuresParAccord = 1; // 2 ou 4 (etape Y) : deux ou quatre mesures par accord (avec accordsParMesure = 1)
     int motif = 0;            // rang dans motifsDuPlugin (0 : plaque)
+    int gateAccords = 100;    // etape Y : part de la duree de chaque frappe du motif d'accords, en centiemes (10 a 100)
+    ParCase parCase;          // etape Y : duree et motif propres a chaque case du cycle
     bool fusion = false;    // texture : voix independantes ou fusion
     CasesSaisies cases {};  // case i du cycle : imposee (chiffrage) ou libre (vide) ; au-dela de "accords", gardees
     Choix choix;            // la progression choisie (accords), si elle vaut encore
@@ -210,6 +234,13 @@ struct Reglages
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
+    // Etape Y : la duree d'un accord du reglage, et celle de la case i du cycle, en demi-mesures.
+    int demiMesures() const noexcept { return accordsParMesure == 2 ? 1 : 2 * mesuresParAccord; }
+    int demiMesuresCase (int i) const noexcept
+    {
+        const int d = i >= 0 && i < accordsMax ? demiMesuresDe (parCase.duree[static_cast<size_t> (i)]) : 0;
+        return d > 0 ? d : demiMesures();
+    }
     std::string chiffrage (int i) const; // vide si la case est libre
 };
 
@@ -226,6 +257,16 @@ struct FrappeTable
 };
 static_assert (compost::forceAttaque == 85);
 constexpr int frappesMax = 64;
+
+// Etape Y : un motif propre a une ou plusieurs cases (ParCase::motif), de la meme forme que celui de la table.
+struct MotifCase
+{
+    int motif = 0;            // rang dans motifsDuPlugin
+    int nbFrappes = 0;
+    FrappeTable frappes[frappesMax] {};
+    double noiresMotif = 0.0; // 0 : le motif dure l'accord
+    bool basseTenue = false;
+};
 
 // Une note d'une ligne (basse, arpege, melodie) dans la table : dates en cases depuis le debut du cycle (1,5 = au milieu de la
 // deuxieme case) ; la lecture les multiplie par la duree d'une case de l'hote.
@@ -251,14 +292,26 @@ struct Table
 {
     int cases = 0;            // 0 : aucune table encore
     int accordsParMesure = 1;
-    int mesuresParAccord = 1; // une case dure mesure x mesuresParAccord / accordsParMesure
+    int mesuresParAccord = 1; // une case dure mesure x mesuresParAccord / accordsParMesure (1, 2 ou 4)
 
     // Le motif de jeu d'accords (compost::MotifCompile en taille fixe). Aucune frappe : le plaque (table d'avant 0.0.7).
     int motif = 0;            // rang dans motifsDuPlugin
     int nbFrappes = 0;
     FrappeTable frappes[frappesMax] {};
-    double noiresMotif = 0.0; // 0 : le motif dure la case
+    double noiresMotif = 0.0; // 0 : le motif dure l'accord (la case, ou les cases de l'accord a l'etape Y)
     bool basseTenue = false;
+    // Etape Y (duree et motif par case). Une case de la table = une unite de temps ; un accord en occupe "longueur" (1 a
+    // l'unite), "suite" = rang de la case dans son accord (0 : l'accord commence), "caseDe" = sa case du cycle (saisie),
+    // "motifDe" = 0 : le motif ci-dessus, k : autres[k - 1]. Tout a 0 : une case par accord, le motif de la table (une
+    // table d'avant l'etape Y). Le motif d'un accord se lit depuis son debut, sur toute sa duree.
+    bool decoupee = false;    // des accords durent plusieurs cases (sinon caseDe = case % accords)
+    std::int8_t suite[casesMax] {};
+    std::int8_t longueur[casesMax] {};
+    std::int8_t caseDe[casesMax] {};
+    std::int8_t motifDe[casesMax] {};
+    int nbAutres = 0;
+    MotifCase autres[accordsMax] {};
+    int gateAccords = 100;    // centiemes, deja applique aux frappes (pour l'affichage)
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
     char chiffrages[casesMax][chiffrageMax] {};
     int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
@@ -295,6 +348,44 @@ struct Table
     bool auCycle = false;
 };
 static_assert (std::is_trivially_copyable_v<Table>);
+static_assert (sizeof (Table) < 160 * 1024, "la table est copiee sur la pile des fils");
+
+// Etape Y : lecture bornee des champs par case de la table (une table abimee ne fait rien de faux).
+inline int longueurDe (const Table& t, int k) noexcept
+{
+    return k >= 0 && k < casesMax && t.decoupee ? std::clamp (static_cast<int> (t.longueur[k]), 1, casesMax) : 1;
+}
+inline int suiteDe (const Table& t, int k) noexcept
+{
+    return k >= 0 && k < casesMax && t.decoupee ? std::clamp (static_cast<int> (t.suite[k]), 0, longueurDe (t, k) - 1) : 0;
+}
+inline int caseDuCycle (const Table& t, int k) noexcept
+{
+    const int accords = std::clamp (t.accords > 0 ? t.accords : t.cases, 1, accordsMax);
+    if (k < 0)
+        return 0;
+    if (t.decoupee && k < casesMax)
+        return std::clamp (static_cast<int> (t.caseDe[k]), 0, accords - 1);
+    return k % accords;
+}
+// Le motif de la case k : frappes, nombre, longueur en noires (0 : l'accord), basse tenue.
+struct MotifVu
+{
+    const FrappeTable* frappes = nullptr;
+    int n = 0;
+    double noires = 0.0;
+    bool basseTenue = false;
+};
+inline MotifVu motifDeCase (const Table& t, int k) noexcept
+{
+    const int j = k >= 0 && k < casesMax ? static_cast<int> (t.motifDe[k]) : 0;
+    if (j >= 1 && j <= std::min (t.nbAutres, accordsMax))
+    {
+        const auto& m = t.autres[j - 1];
+        return { m.frappes, std::clamp (m.nbFrappes, 0, frappesMax), m.noiresMotif >= 1.0e-3 ? m.noiresMotif : 0.0, m.basseTenue };
+    }
+    return { t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif >= 1.0e-3 ? t.noiresMotif : 0.0, t.basseTenue };
+}
 // La ligne d'une partie (partieBasse, partieArpege, partieMelodie, partieBatterie) et son nombre de notes (borne a notesLigneMax) ;
 // nullptr et 0 pour les accords.
 inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
@@ -335,6 +426,8 @@ std::string recetteDe (const compost::Base&, const Reglages&, std::string& erreu
 // Copie une composition dans une table. Faux si elle n'y tient pas (trop de cases, autre nombre de voix, hauteur hors
 // de 0 a 127, chiffrage trop long) : "erreur" dit pourquoi.
 bool tableDe (const compost::Composition&, Table&, std::string& erreur);
+// Etape Y : raccourcit les frappes du motif d'accords (et des motifs des cases) a "gate" centiemes de leur duree.
+void appliquerGate (Table&, int gate) noexcept;
 
 // Recopie dans la table l'orthographe de la composition (compost::orthographier), pour la portee de l'interface.
 // Laisse "orthographiee" a faux si le systeme ne s'y prete pas.

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <iterator>
 #include <map>
+#include <numeric>
 #include <vector>
 
 namespace compost_plugin
@@ -26,6 +27,19 @@ const char* const modesDuPlugin[] = {
     "pentatonique-majeure", "pentatonique-mineure", "union-pentatonique", "fx-mineur-plus"
 };
 const int nbModes = static_cast<int> (std::size (modesDuPlugin));
+
+const char* const nomsDureesCase[nbDureesCase] = { "Comme la progression", "1/2 mesure", "1 mesure", "2 mesures", "4 mesures" };
+int demiMesuresDe (int d) noexcept
+{
+    switch (d)
+    {
+        case 1: return 1;
+        case 2: return 2;
+        case 3: return 4;
+        case 4: return 8;
+        default: return 0;
+    }
+}
 
 // Etape R (retour 3 de Fx, paliers/PALIER-4.md section 5) : chaque famille du plus sombre au plus lumineux, par l'ecart
 // au majeur (somme des degres alteres par rapport au majeur, b = -1, # = +1), a egalite la tierce mineure d'abord.
@@ -291,6 +305,26 @@ void completerMotif (Table& t) noexcept
         f.debut = std::isfinite (f.debut) ? std::clamp (f.debut, 0.0, 1.0) : 0.0;
         f.fin = std::isfinite (f.fin) ? std::clamp (f.fin, f.debut, 1.0) : 1.0;
     }
+    // Etape Y : les motifs propres aux cases, bornes de meme ; un motif sans frappe joue le plaque.
+    t.nbAutres = std::clamp (t.nbAutres, 0, accordsMax);
+    for (auto& m : t.autres)
+    {
+        if (! (m.noiresMotif >= 1.0e-3))
+            m.noiresMotif = 0.0;
+        m.nbFrappes = std::clamp (m.nbFrappes, 0, frappesMax);
+        for (auto& f : m.frappes)
+        {
+            f.debut = std::isfinite (f.debut) ? std::clamp (f.debut, 0.0, 1.0) : 0.0;
+            f.fin = std::isfinite (f.fin) ? std::clamp (f.fin, f.debut, 1.0) : 1.0;
+        }
+        if (m.nbFrappes == 0)
+        {
+            m.nbFrappes = 1;
+            m.frappes[0] = { 0.0, 1.0, compost::voixToutes, compost::forceAttaque };
+            m.noiresMotif = 0.0;
+            m.basseTenue = false;
+        }
+    }
     if (t.nbFrappes > 0)
         return;
     t.nbFrappes = 1;
@@ -298,6 +332,19 @@ void completerMotif (Table& t) noexcept
     t.noiresMotif = 0.0;
     t.basseTenue = false;
 }
+
+namespace
+{
+compost::MotifCompile compileDe (const MotifVu& m)
+{
+    compost::MotifCompile c;
+    for (int i = 0; i < m.n; ++i)
+        c.frappes.push_back ({ m.frappes[i].debut, m.frappes[i].fin, m.frappes[i].voix, m.frappes[i].force });
+    c.noires = m.noires;
+    c.basseTenue = m.basseTenue;
+    return c;
+}
+} // namespace
 
 compost::MotifCompile motifDe (const Table& table)
 {
@@ -313,17 +360,37 @@ compost::MotifCompile motifDe (const Table& table)
 
 double noiresParCase (const Table& t, double mesureNoires) noexcept
 {
-    const int apm = std::clamp (t.accordsParMesure, 1, 2), mpa = std::clamp (t.mesuresParAccord, 1, 2);
+    const int apm = std::clamp (t.accordsParMesure, 1, 2), mpa = std::clamp (t.mesuresParAccord, 1, 4);
     return mesureNoires * mpa / apm;
 }
 
-std::vector<compost::NoteRythmee> notesDuRole (const Table& t, std::uint32_t voix, bool tenir, double mesureNoires, int cycles)
+std::vector<compost::NoteRythmee> notesDuRole (const Table& table, std::uint32_t voix, bool tenir, double mesureNoires, int cycles)
 {
-    std::vector<std::vector<int>> hauteurs;
+    // Etape Y : chaque accord avec sa duree (ses cases) et son motif, lu depuis son debut. Une table d'avant (une case
+    // par accord, un seul motif) donne les memes notes que compost::rythmer.
+    auto t = table;
+    completerMotif (t);
+    const int cases = std::clamp (t.cases, 0, casesMax);
+    const double l = noiresParCase (t, mesureNoires);
+    std::vector<compost::MotifCompile> motifs;
+    motifs.push_back (motifDe (t));
+    for (int j = 0; j < t.nbAutres; ++j)
+    {
+        const auto& m = t.autres[j];
+        motifs.push_back (compileDe ({ m.frappes, m.nbFrappes, m.noiresMotif, m.basseTenue }));
+    }
+    std::vector<compost::AccordRythme> accords;
     for (int k = 0; k < cycles; ++k)
-        for (int c = 0; c < t.cases && c < casesMax; ++c)
-            hauteurs.emplace_back (std::begin (t.hauteurs[c]), std::end (t.hauteurs[c]));
-    return compost::rythmer (motifDe (t), hauteurs, noiresParCase (t, mesureNoires), tenir, voix);
+        for (int c = 0; c < cases; ++c)
+        {
+            if (suiteDe (t, c) > 0)
+                continue; // la suite d'un accord commence avant
+            const int j = std::clamp (static_cast<int> (t.motifDe[c]), 0, t.nbAutres);
+            const int n = std::min (longueurDe (t, c), cases - c);
+            accords.push_back ({ &motifs[static_cast<size_t> (j)], std::vector<int> (std::begin (t.hauteurs[c]), std::end (t.hauteurs[c])),
+                                 (static_cast<double> (k) * cases + c) * l, n * l });
+        }
+    return compost::rythmerAccords (accords, tenir, voix);
 }
 
 std::vector<compost::NoteRythmee> notesDeLigne (const Table& t, int partie, double mesureNoires, int cycles)
@@ -395,7 +462,10 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     }
     if (r.gamme < 0 || r.gamme >= nbModes || r.style < 0 || r.style >= nbStyles || r.tonique < 0 || r.tonique > 11
         || r.accords < 2 || r.accords > 8 || (r.sons != 3 && r.sons != 4) || (r.accordsParMesure != 1 && r.accordsParMesure != 2)
-        || (r.mesuresParAccord != 1 && r.mesuresParAccord != 2) || (r.mesuresParAccord == 2 && r.accordsParMesure != 1)
+        || (r.mesuresParAccord != 1 && r.mesuresParAccord != 2 && r.mesuresParAccord != 4) || (r.mesuresParAccord > 1 && r.accordsParMesure != 1)
+        || r.gateAccords < 10 || r.gateAccords > 100
+        || std::any_of (r.parCase.duree.begin(), r.parCase.duree.end(), [] (int d) { return d < 0 || d >= nbDureesCase; })
+        || std::any_of (r.parCase.motif.begin(), r.parCase.motif.end(), [] (int m) { return m < 0 || m > nbMotifs; })
         || r.motif < 0 || r.motif >= nbMotifs
         || r.graine < 0 || r.surprise < 0 || r.surprise > 100
         || std::any_of (r.poids.begin(), r.poids.end(), [] (int w) { return w < 0 || w > 100; }))
@@ -635,28 +705,26 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
     const int tempsHote = std::clamp (static_cast<int> (std::lround (mesure)), 1, 32);
     const int apm = std::max (1, composition.recette.accordsParMesure);
-    const int mpa = std::clamp (r.mesuresParAccord, 1, 2);
+    const int mpa = std::clamp (r.mesuresParAccord, 1, 4);
     const int temps = grilleMelodie (tempsHote, apm);
     compost::Composition c = composition;
     c.recette.temps = temps;
-    if (mpa == 2)
+    if (mpa > 1) // etape Y : 4 mesures aussi, chaque case repetee mpa fois
     {
-        const auto doubler = [] (auto& v)
+        const auto repeter = [mpa] (auto& v)
         {
             auto copie = v;
             v.clear();
             for (const auto& x : copie)
-            {
-                v.push_back (x);
-                v.push_back (x);
-            }
+                for (int k = 0; k < mpa; ++k)
+                    v.push_back (x);
         };
-        doubler (c.accords);
-        doubler (c.chiffrages);
-        doubler (c.sectionDe);
-        doubler (c.realisation.hauteurs);
+        repeter (c.accords);
+        repeter (c.chiffrages);
+        repeter (c.sectionDe);
+        repeter (c.realisation.hauteurs);
         for (auto& section : c.recette.sections)
-            section.mesures *= 2;
+            section.mesures *= mpa;
     }
     const double noiresCase = static_cast<double> (temps * mpa) / apm; // une case de la table, en noires de "c"
     // La basse jouee : la ligne posee, remise sur cette grille (sinon la voix grave des accords).
@@ -723,22 +791,20 @@ bool composerBatterie (const compost::Base& base, const compost::Composition& co
     }
     compost::Composition c = composition;
     c.recette.temps = 4;
-    if (std::clamp (r.mesuresParAccord, 1, 2) == 2)
+    if (const int mpa = std::clamp (r.mesuresParAccord, 1, 4); mpa > 1)
     {
-        const auto doubler = [] (auto& v)
+        const auto repeter = [mpa] (auto& v)
         {
             auto copie = v;
             v.clear();
             for (const auto& x : copie)
-            {
-                v.push_back (x);
-                v.push_back (x);
-            }
+                for (int k = 0; k < mpa; ++k)
+                    v.push_back (x);
         };
-        doubler (c.accords);
-        doubler (c.chiffrages);
-        doubler (c.sectionDe);
-        doubler (c.realisation.hauteurs);
+        repeter (c.accords);
+        repeter (c.chiffrages);
+        repeter (c.sectionDe);
+        repeter (c.realisation.hauteurs);
     }
     compost::ReglagesBatterie rb;
     rb.patron = patronsDuPlugin[std::clamp (r.batteriePatron, 0, nbPatrons - 1)];
@@ -763,7 +829,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     // case du moteur) : la lecture les remet sur la duree reelle de la case de l'hote, quelle que soit sa mesure.
     compost::Composition c = composition;
     const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
-    c.recette.temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (r.mesuresParAccord, 1, 2))), 1, 32);
+    c.recette.temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (r.mesuresParAccord, 1, 4))), 1, 32);
     const double noiresCase = static_cast<double> (c.recette.temps) / std::max (1, c.recette.accordsParMesure);
     t.mesureLignes = mesure;
     // La batterie d'abord : la basse peut se caler sur son kick. Refusee (mesure qui n'est pas en 4/4) : elle se tait et
@@ -830,6 +896,135 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
 
 
 
+namespace
+{
+// Etape Y : la composition decoupee en cases d'une unite de temps.
+struct Decoupe
+{
+    bool decoupee = false;
+    compost::Composition composition;
+    Reglages reglages;                  // ceux de la grille de l'unite (accordsParMesure, mesuresParAccord)
+    std::vector<int> caseDe, suite, longueur; // par case de la table : case de la composition, rang dans l'accord, cases de l'accord
+};
+
+bool decouper (const compost::Composition& c, const Reglages& r, Decoupe& d, std::string& erreur)
+{
+    d = {};
+    const int n = static_cast<int> (c.accords.size());
+    const int accords = std::max (1, r.accords);
+    bool memes = true;
+    std::vector<int> demis (static_cast<size_t> (n));
+    for (int i = 0; i < n; ++i)
+    {
+        demis[static_cast<size_t> (i)] = r.demiMesuresCase (i % accords);
+        memes = memes && demis[static_cast<size_t> (i)] == r.demiMesures();
+    }
+    if (memes || n == 0)
+        return true; // le cycle d'avant l'etape Y
+    if (c.chiffrages.size() != static_cast<size_t> (n) || c.realisation.hauteurs.size() != static_cast<size_t> (n)
+        || c.sectionDe.size() != static_cast<size_t> (n))
+    {
+        erreur = "composition : cases incoherentes";
+        return false;
+    }
+    int unite = 0;
+    for (const int x : demis)
+        unite = std::gcd (unite, x);
+    unite = std::max (1, unite);
+    int total = 0;
+    for (const int x : demis)
+        total += x / unite;
+    const bool deuxFois = unite == 1 && total % 2 != 0; // des demi-mesures : le cycle se joue deux fois, en mesures entieres
+    if (total * (deuxFois ? 2 : 1) > casesMax)
+    {
+        erreur = "cycle trop long pour ces durees (" + std::to_string (total * unite) + " demi-mesures en cases de "
+                 + std::to_string (unite) + ") : raccourcir une case ou allonger la plus courte";
+        return false;
+    }
+    d.decoupee = true;
+    d.composition = c;
+    auto& e = d.composition;
+    e.accords.clear();
+    e.chiffrages.clear();
+    e.sectionDe.clear();
+    e.realisation.hauteurs.clear();
+    for (int tour = 0; tour < (deuxFois ? 2 : 1); ++tour)
+        for (int i = 0; i < n; ++i)
+        {
+            const int l = demis[static_cast<size_t> (i)] / unite;
+            for (int k = 0; k < l; ++k)
+            {
+                e.accords.push_back (c.accords[static_cast<size_t> (i)]);
+                e.chiffrages.push_back (c.chiffrages[static_cast<size_t> (i)]);
+                e.sectionDe.push_back (c.sectionDe[static_cast<size_t> (i)]);
+                e.realisation.hauteurs.push_back (c.realisation.hauteurs[static_cast<size_t> (i)]);
+                d.caseDe.push_back (i);
+                d.suite.push_back (k);
+                d.longueur.push_back (l);
+            }
+        }
+    // Une section compte ses mesures sur la nouvelle grille.
+    for (size_t s = 0; s < e.recette.sections.size(); ++s)
+    {
+        int demisSection = 0;
+        for (int tour = 0; tour < (deuxFois ? 2 : 1); ++tour)
+            for (int i = 0; i < n; ++i)
+                if (static_cast<size_t> (c.sectionDe[static_cast<size_t> (i)]) == s)
+                    demisSection += demis[static_cast<size_t> (i)];
+        e.recette.sections[s].mesures = std::max (1, demisSection / 2);
+    }
+    e.recette.accordsParMesure = unite == 1 ? 2 : 1;
+    d.reglages = r;
+    d.reglages.accordsParMesure = e.recette.accordsParMesure;
+    d.reglages.mesuresParAccord = unite == 1 ? 1 : unite / 2;
+    return true;
+}
+
+// Etape Y : les motifs propres aux cases (ParCase::motif), un par motif different de celui de la table.
+bool ecrireMotifsDesCases (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
+{
+    t.nbAutres = 0;
+    for (int k = 0; k < t.cases; ++k)
+    {
+        t.motifDe[k] = 0;
+        const int m = r.parCase.motif[static_cast<size_t> (caseDuCycle (t, k))] - 1;
+        if (m < 0 || m == r.motif)
+            continue;
+        int j = 0;
+        while (j < t.nbAutres && t.autres[j].motif != m)
+            ++j;
+        if (j == t.nbAutres)
+        {
+            Table essai;
+            if (! ecrireMotif (base, m, essai, erreur))
+                return false;
+            auto& a = t.autres[t.nbAutres++];
+            a.motif = m;
+            a.nbFrappes = essai.nbFrappes;
+            std::copy (std::begin (essai.frappes), std::end (essai.frappes), std::begin (a.frappes));
+            a.noiresMotif = essai.noiresMotif;
+            a.basseTenue = essai.basseTenue;
+        }
+        t.motifDe[k] = static_cast<std::int8_t> (j + 1);
+    }
+    return true;
+}
+} // namespace
+
+void appliquerGate (Table& t, int gate) noexcept
+{
+    const double g = std::clamp (gate, 10, 100) / 100.0;
+    t.gateAccords = std::clamp (gate, 10, 100);
+    if (g >= 1.0)
+        return; // 100 % : les frappes du motif telles quelles (le son d'avant l'etape Y)
+    const auto raccourcir = [g] (FrappeTable& f) { f.fin = f.debut + (f.fin - f.debut) * g; };
+    for (int i = 0; i < std::clamp (t.nbFrappes, 0, frappesMax); ++i)
+        raccourcir (t.frappes[i]);
+    for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
+        for (int i = 0; i < std::clamp (t.autres[j].nbFrappes, 0, frappesMax); ++i)
+            raccourcir (t.autres[j].frappes[i]);
+}
+
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {
     const auto texte = recetteDe (base, r, erreur);
@@ -841,21 +1036,64 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         erreur = lu.erreur;
         return false;
     }
-    const auto composition = compost::composer (base, *lu.valeur);
+    const auto composee = compost::composer (base, *lu.valeur);
+    if (! composee)
+    {
+        erreur = composee.erreur;
+        return false;
+    }
+    // Etape Y : des accords de durees differentes. La composition est decoupee en cases d'une unite (la plus petite
+    // duree du cycle) : un accord qui dure plusieurs unites est repete, et les lignes se calculent sur cette grille.
+    Decoupe d;
+    if (! decouper (composee, r, d, erreur))
+        return false;
+    const auto& composition = d.decoupee ? d.composition : composee;
+    const Reglages& ru = d.decoupee ? d.reglages : r;
     if (! tableDe (composition, t, erreur))
         return false;
     ecrireOrthographe (base, composition, t);
     if (! ecrireMotif (base, r.motif, t, erreur))
         return false;
-    t.mesuresParAccord = r.mesuresParAccord;
+    t.mesuresParAccord = ru.mesuresParAccord;
+    // Champs par case : accord de chaque case de la table, motif propre, gate.
+    t.accords = r.accords;
+    t.decoupee = d.decoupee;
+    for (int k = 0; k < t.cases; ++k)
+    {
+        const int i = d.decoupee ? d.caseDe[static_cast<size_t> (k)] : k;
+        t.caseDe[k] = static_cast<std::int8_t> (i % std::max (1, r.accords));
+        t.suite[k] = static_cast<std::int8_t> (d.decoupee ? d.suite[static_cast<size_t> (k)] : 0);
+        t.longueur[k] = static_cast<std::int8_t> (d.decoupee ? d.longueur[static_cast<size_t> (k)] : 1);
+    }
+    if (! ecrireMotifsDesCases (base, r, t, erreur))
+        return false;
+    appliquerGate (t, r.gateAccords);
     // Une ligne refusee (trop de notes, moteur qui refuse) se tait et le dit ; les accords sont publies quand meme.
     std::string alerte;
-    if (! ecrireLignes (base, composition, r, t, alerte))
+    if (! ecrireLignes (base, composition, ru, t, alerte))
     {
         if (alerte.size() >= sizeof (t.alerte))
             alerte.resize (sizeof (t.alerte) - 1);
         std::memcpy (t.alerte, alerte.data(), alerte.size());
         t.alerte[alerte.size()] = 0;
+    }
+    // Etape Y : une basse tenue sur un accord de plusieurs cases tient tout l'accord (pas une note par case).
+    if (d.decoupee && r.basseJeu == 1 && t.nbBasse > 1)
+    {
+        int n = 0;
+        for (int i = 0; i < t.nbBasse; ++i)
+        {
+            const auto& x = t.basse[i];
+            const int k = static_cast<int> (std::lround (x.debut));
+            if (n > 0 && std::abs (x.debut - static_cast<float> (k)) < 1.0e-4f && k > 0 && k < t.cases && suiteDe (t, k) > 0
+                && t.basse[n - 1].hauteur == x.hauteur && std::abs (t.basse[n - 1].fin - x.debut) < 1.0e-4f)
+            {
+                t.basse[n - 1].fin = x.fin;
+                continue;
+            }
+            t.basse[n++] = x;
+        }
+        t.nbBasse = n;
     }
     erreur.clear();
     t.tonique = r.tonique;

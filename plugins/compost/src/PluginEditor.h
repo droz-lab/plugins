@@ -351,6 +351,14 @@ private:
 
     juce::TextButton fermerBouton;
     juce::TextEditor saisie;
+    // Etape Y (PALIER-4.md 4.6) : "Duree de cet accord" et "Motif de cet accord", pour la case ouverte.
+    juce::ComboBox dureeCase, motifCase;
+    void montrerCase();   // les deux menus prennent les valeurs de la case ouverte
+    void changerCase();   // un menu a bouge : la case garde sa duree et son motif
+public:
+    juce::ComboBox& menuDuree() noexcept { return dureeCase; }  // tests et capture
+    juce::ComboBox& menuMotif() noexcept { return motifCase; }
+private:
 
     juce::Rectangle<int> zoneEnTete, zoneDetail, zoneEmprunts;
     juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts, libelleSaisie;
@@ -646,7 +654,9 @@ private:
     std::array<juce::Rectangle<int>, compost_plugin::nbRoles> zonesRoles {}; // le nom de chaque role (clic : le choisir)
     juce::Rectangle<int> zoneTitreRole, zonePhrase;
     juce::ComboBox accords, motif;
-    Crans sons, duree, texture, sortie, chiffrage, communes, communesBasse;
+    Crans sons, texture, sortie, chiffrage, communes, communesBasse;
+    juce::ComboBox duree; // etape Y : 4 valeurs (2, 1, 1/2, 4 mesures), dans l'ordre du reglage : un menu plutot que des crans
+    juce::Slider gateAccords { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // etape Y
     // Roles (etape N) : sur un pupitre, seuls ceux de son role (etape R).
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
     Crans arpegeOctaves, arpegeRedemarrage;
