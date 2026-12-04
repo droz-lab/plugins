@@ -454,6 +454,8 @@ Annoter : commentaires de l'artefact, ou reponse dans la conversation DROZ LAB ;
 ## 12. Questions pour Fx
 
 A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
+[04/12 : questions 1 a 9 et 12 tranchees par Fx (DECISIONS.md, "Questions de PALIER-4.md tranchees avant la chaine 5") :
+1 a, 2 a, 3 a, 4 a, 5 c (les deux, interrupteur "enchainer"), 6 a, 7 a, 8 a, 9 a, 12 a. Restent 10 et 11.]
 
 1. Geste pour garder un accord (retour 10) : a) clic = entendre et essayer, reclic = garder, clic sur l'accord garde =
    liberer (recommande, un seul geste) ; b) clic = garder tout de suite (annulable) ; c) garder la 0.1.5.
@@ -493,11 +495,6 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
   a l'octave d'une note a la suivante ; seuils de densite (plus de 5 notes dans moins de 18 demi-tons) sans source.
 - Egalites d'ecart au majeur departagees par la tierce puis l'ordre de la base (section 5).
 - Tailles de texte minimales 12 et 14 points a 100 % (4.11).
-- Geste unique essayer / garder / liberer (2.1, question 1).
-- "Ecoute" pour l'ancien Temoin (4.8, question 4).
-- Partie choisie a la main, pas de lecture enchainee de la forme (6.3, question 5).
-- Parametre "muet" par role (4.10, question 7).
-- Pas de couche locale du pupitre (8.3, question 8).
 - Etape T : accords hors de la grille commune (question 9) ; charley ouvert prioritaire (question 10) ; jeu de basse
   ecrit = Libre (question 11) ; en Suit, une attaque gardee au changement d'accord sans kick ; en Evite, la basse au
   milieu entre deux kicks ; remplissage house (kick et charleys gardes, paliers de force deduits) ; techno roulante

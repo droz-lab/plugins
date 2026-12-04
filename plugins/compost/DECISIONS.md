@@ -337,3 +337,28 @@ touche) :
   refonte (portees par role, panneau lateral, navigateur unifie, forme en bande de parties). Les 8 questions de
   `paliers/PALIER-4.md` (section 12) restent ouvertes, suivies en SUPPOSE.
 - Fx autorise Claude a fusionner et a enchainer automatiquement les etapes suivantes de la chaine.
+
+## Questions de PALIER-4.md tranchees avant la chaine 5 (2026-12-04, conv.)
+
+Posees par Claude dans la conversation DROZ LAB a la fin de la chaine 4 (questions a choix), reponses de Fx :
+- Lancement de la chaine 5 : apres ses reviews detaillees de la 0.1.10 ; les taches sont creees sans heure, Fx dit
+  "go", ses reviews sont recopiees ici et l'etape W part en les integrant.
+- Question 1 (geste unique) : a, garde (clic = entendre et essayer, reclic = garder, clic sur l'accord garde = liberer).
+- Question 2 (pupitre) et question 8 (pupitre qui force) : a et a. Les changements d'un pupitre s'ecrivent dans le
+  chef, tous les pupitres du role suivent ; l'idee du pupitre qui garde sa propre valeur est abandonnee.
+- Question 3 (menu des modes) : a, familles gardees, chacune du plus sombre au plus lumineux.
+- Question 4 (nom du Temoin) : a, "Ecoute" avec un haut-parleur, en haut.
+- Question 5 (forme) : c, les deux. La partie jouee se choisit a la main ou par pad (defaut) ; un interrupteur
+  "enchainer" fait enchainer seul les parties de la forme en lecture.
+- Question 6 (duree et motif par case) : a, chaine 5 ; et dans la chaine 5, avant l'edition des notes dans la portee.
+- Question 7 (mappage des roles) : a, un reglage "muet" par role, automatisable et mappable en pad (le haut-parleur de
+  chaque portee le commande).
+- Question 9 (accords et batterie) : a, pour l'instant les accords gardent leur motif, seule la basse se cale sur le
+  kick (a revoir en chaine 6 apres ecoute).
+- Question 12 (device Max et Batterie) : a, refaire le device avec un choix Batterie relie au reglage `batterie`
+  (etape W).
+- Reglages de la batterie (SUPPOSE de l'etape V) : ranges dans les emplacements comme ceux des autres roles.
+- Test final des 5 taches de compo : une personne choisie par Fx ; Claude prepare une fiche d'essai imprimable.
+- Restent ouvertes : questions 10 et 11 (charley ouvert et ferme au meme pas ; jeu de basse choisi a la main et kick),
+  suivies en SUPPOSE (choix a, faits).
+
