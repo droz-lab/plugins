@@ -362,3 +362,56 @@ Posees par Claude dans la conversation DROZ LAB a la fin de la chaine 4 (questio
 - Restent ouvertes : questions 10 et 11 (charley ouvert et ferme au meme pas ; jeu de basse choisi a la main et kick),
   suivies en SUPPOSE (choix a, faits).
 
+
+## Retours de Fx sur la 0.1.10 (2026-12-04, conv.)
+
+Teste sur le x13, sans Max ni sortie MIDI : chefs et pupitres, sons de base (Ecoute). "Ca avance bien", "ce projet est
+tres encourageant". Fx demande d'adapter le plan et que la chaine continue la nuit et le matin (c'est le "go").
+
+Mise en page voulue, de haut en bas :
+1. Taille : il aime le resize ; ajouter un dezoom sous 100 % ; ranger le reglage plus discretement, sur le bandeau
+   superieur.
+2. Bandeau superieur : quelques reglages essentiels, discrets et larges : mode Chef / Pupitre, "Son role / 4 voix",
+   chiffrage, port MIDI (jonction du routage), redemarrage, et Ecoute avec un symbole de casque (pour ne pas la
+   confondre avec une sortie master : "le preview saura se montrer sympa mais tout le pouvoir est dans le MIDI, a
+   simplifier au plus possible pour inciter a l'utiliser").
+3. Dessous : un bandeau de 8 controles macro, mappables sur n'importe quel reglage du plugin, plusieurs pages de
+   presets si besoin. C'est la que va le de : il tire les valeurs des macros.
+4. Dessous : les presets de formes de morceau, qui remplacent les 8 emplacements.
+5. Puis tonalite et mode.
+6. Puis les presets de progression, qui incluent les styles : "Style" et "Un peu de" fusionnent en filtres de cette
+   banque, "de maniere habile pour naviguer facilement : complet et pratique".
+7. Le visualiseur a portees "va dans une bonne voie" : montrer fidelement ce que joue chaque voix, comme une vraie
+   partition d'orchestre (le format "presque DAW" a pistes elastiques de la maquette). Il centralise les roles : on
+   passe de l'un a l'autre en cliquant, plus de curseur Role.
+8. Le selecteur d'accords (picker) sur un bandeau sous la partition, pour glisser les accords choisis sur
+   l'arrangement. Ameliorer le rendu du rafraichissement des suggestions.
+9. Plus de double fenetre "cycle, roles et sortie" / "case n" : tout dans la meme interface ; le bandeau du bas est
+   reserve aux motifs.
+10. Les motifs sont "la cle de la banque de presets du plug" (editer le MIDI tres vite) : mis en valeur, tous au meme
+    niveau visuel ; pour chaque role un controle glissant (curseur ou bouton rotatif) qui change de motif, plus un petit
+    menu deroulant pour choisir par categories ou filtres.
+
+Reglages et defauts :
+11. "Conduite des voix Classique / En bloc, ca fait quoi ?" : le nom et l'aide ne suffisent pas. Reponse donnee dans la
+    conversation ; a rendre evident dans l'interface (etape WB).
+12. Arpege, defauts : vitesse 1/4, 1 octave, gate 10.
+13. Basse : rejouer les notes tenues par defaut ; plus de jeux, objectif : couvrir tous les motifs de basse classiques.
+14. Accords : duree par defaut 4 mesures ; un gate ; une possibilite d'ornements.
+15. Melodie, defauts : ornements 0 % ; notes communes "liee" (ce reglage remplace "tenue" : il lie les memes notes qui
+    se suivent quand on ne veut pas les rejouer) ; ambitus bas (numerotation a faire evoluer) ; densite ronde. Faire
+    evoluer "phrase" pour alterner entre differentes durees de notes. Ajouter un curseur notes de passage, un curseur
+    silences, et un glide.
+16. Batterie : meme logique de role que les autres. On ne l'entend pas encore sans synthe (l'Ecoute ne la joue pas) :
+    a continuer. Lui trouver quelques reglages pratiques, et la possibilite de jouer x2, x4, /2, /4, inspire du patch
+    Max "cliprate" fait ensemble.
+17. Methode : parachever le relais automatique des taches planifiees apres leur fin, sans refus ni doublon.
+
+Lectures de Claude, suivies en SUPPOSE jusqu'a correction (questions posees a Fx dans la conversation) :
+- "redemarrage" du bandeau superieur : lu comme le redemarrage de l'arpege (seul reglage de ce nom) ; il reste avec
+  l'arpege tant que Fx n'a pas confirme.
+- "gate 10" : lu comme 100 % (10 % est le minimum actuel, presque inaudible) ; l'etape WB met 100 %.
+- "4 mesures" par accord : nouvelle valeur du reglage Duree (aujourd'hui 2 mesures au plus), defaut des instances
+  neuves seulement ; un Set existant garde ses valeurs.
+- Le de des macros s'ajoute au de des progressions (qui tire une progression pres de la position) : deux des.
+- Les nouveaux defauts ne touchent que les instances neuves ; un Set 0.1.x rouvert sonne pareil.
