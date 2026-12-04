@@ -366,6 +366,66 @@ defaut d'apres le style du patron, SUPPOSE) ; remplissage (aucun, toutes les 4, 
 forme). Grille commune : la basse et le motif d'accords lisent les accents du patron (critere de Fx : coherence
 rythmee entre les voix). Distincte du strumming (decision du 02/12). Ducking MIDI (retour 18) : plus tard.
 
+### 7.3 Etape YB (chaine 5) : jeux de basse, vitesse, reglages pratiques, ternaire (04/12/2026)
+
+Sources lues le 04/12 : LANDR, "10 bassline styles every producer should know" ; Yamaha, "What to do when there's no bass
+player" et "How to play shuffles on bass" ; Wikipedia, "Tumbao" et "Boogie" ; Guitar World, "A crash course in reggae
+bass" ; Dummies, "Reggae-style grooves on the bass guitar" ; Puget Sound, "Pedal point" ; Attack Magazine, "Low end
+theory" (4, bass as lead) ; Open Music Theory, "Swing rhythms" ; Drive DROZ de Fx, "FLX_MIDI v1 - spec et montage"
+(macro Vitesse : ClipRate, /4 a x4). Le patch Max "cliprate" lui-meme n'est ni dans le depot ni dans le Drive (seule sa
+spec) : la vitesse suit le principe ecrit (lecture du patron multipliee, calee sur la mesure).
+
+Inventaire des motifs de basse classiques et leur sort (regles `basse-jeu`, `basse-jeu-dessins`) :
+
+| Motif (source) | Dans Compost |
+|---|---|
+| Tenue, 808 tenue (LANDR : "808", son tenu, trap) | Tenue (depuis 0.1.2) ; le 808 = Tenue + "Basse et kick" Suit sur un patron trap |
+| Pedale (Puget Sound : note tenue a travers les harmonies) | Pedale (0.1.16) : la tonique, une seule attaque |
+| Pulsee, croches (LANDR "heavy eighths", Yamaha fig. 2) | Pulsee (0.1.2), Croches (0.1.16) |
+| Contretemps (basse entre les kicks du four-on-the-floor, section 7.1) | Contretemps (0.1.16) ; aussi "Basse et kick" Evite |
+| Octaves disco (LANDR "octaves", Attack Magazine "I Feel Love") | Octaves (0.1.2) |
+| Fondamentale-quinte (LANDR, Yamaha fig. 4) | Fondamentale-quinte (0.1.2) |
+| 1-5-8 (Yamaha, Lynda "root-fifth-octave") | Fondamentale-quinte-octave (0.1.16) |
+| Arpege 1-3-5 (Yamaha : les trois sons de l'accord, montant et descendant) | Arpege 1-3-5 (0.1.16) |
+| 1 et 3, et le "et" du 4 (Yamaha fig. 1, ex. 2) | Poussee (0.1.16) |
+| Reggae, drop one (Guitar World, Dummies) | Reggae (0.1.16 ; rythme deduit, SUPPOSE) |
+| Tumbao (Wikipedia : les deux contretemps du tresillo) | Tumbao (0.1.16 ; l'accord suivant anticipe au 4, SUPPOSE) |
+| Funk, "on the one" (LANDR "Bootsy", Yamaha fig. 3) | Funk (0.1.16 ; un dessin parmi d'autres, SUPPOSE) |
+| Shuffle, boogie (Wikipedia, Yamaha fig. 6) | Shuffle (0.1.16 ; 1 3 5 6 7 6 5 3, SUPPOSE) |
+| Walking bass | Marchante (0.1.2) |
+| Suivre le kick (LANDR "follow the bass drum") | "Basse et kick" Suit (0.1.10) |
+| Doubles croches roulantes (LANDR "trance"), croches pointees (LANDR "dotted eighths") | pas encore : candidats (question 26) |
+| Basse melodique (LANDR "the melodic") | hors perimetre : c'est un role melodique |
+
+Vitesse de la batterie (regle `batterie-vitesse`) : /4, /2, x1, x2, x4, reglage `batterie_vitesse`. x2 : le patron joue
+deux fois par mesure, chaque pas deux fois plus court ; /2 : une mesure du patron sur deux mesures. Le patron repart a
+chaque section ; un remplissage garde x1 (une transition doit rester lisible). La basse qui suit le kick (Suit, Evite)
+suit le kick lu a la vitesse choisie.
+
+Reglages pratiques de la batterie, candidats lus dans les sources (a trancher, question 24) :
+- Swing : la seconde croche (ou double croche) retardee, de 50 % (droit) a environ 67 % (ternaire, rapport 2:1) ; "le
+  rapport varie selon le morceau et l'interprete, plus egal aux tempos rapides" (Open Music Theory).
+- Force des fantomes : 0 a 100 % de la force des notes fantomes (Yamaha : le shuffle Purdie tient a ses "notes
+  fantomes syncopees sur la caisse claire" ; LANDR : "Bootsy", notes fantomes entre les appuis).
+- Ouverture du charley : remplacer une part des charleys fermes des contretemps par des ouverts (section 7.1 : house,
+  charley ouvert sur les contretemps).
+- Variation toutes les n mesures : deja couverte par le Remplissage (4, 8, fin du cycle) ; une variation plus legere
+  (un kick deplace) serait un autre reglage.
+- Densite : deja couverte par le curseur du patron (du plus simple au plus dense).
+
+Ternaire (retour 19 de Fx : un bouton qui fait passer le morceau en triolets, "repartition intelligente du 3") :
+proposition, pas construite a l'etape YB (elle touche les cinq roles : etape a part, en tete de la chaine 6).
+- Principe (Open Music Theory, Yamaha) : en ternaire, la croche se joue en "quasi-triolet", la premiere environ deux
+  fois plus longue que la seconde ; un shuffle est "tout en triolets". Les valeurs longues (noire et plus) ne bougent
+  pas : seules les subdivisions du temps changent.
+- Repartition proposee : batterie, le patron shuffle ou un patron a douze pas du meme style s'il existe, sinon les
+  doubles croches ramenees aux croches ternaires ; basse, les croches en longue-courte (le jeu Shuffle l'est deja), les
+  noires inchangees ; arpege, vitesse 1/8 devient 1/8t (les vitesses en triolets existent deja) ; accords, les motifs a
+  croches passent en longue-courte ; melodie, garde ses durees longues, ses croches en longue-courte.
+- Mise en oeuvre proposee : un reglage "ternaire" (Droit / Ternaire), et un seul calcul commun dans le moteur qui
+  deplace toute attaque tombant sur la seconde croche d'un temps (ou la deuxieme et la quatrieme double croche) vers
+  le tiers de temps qui suit ; chaque role garde son jeu. Questions 25 et 27.
+
 ## 8. Roles et voix elastiques, critique, pupitre qui force, sorties (ancien contenu, garde)
 
 ### 8.1 Voix elastiques (etape S)
@@ -526,8 +586,19 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 23. (etape Y) Un accord de plusieurs cases avec un jeu de basse (pulsee, marchante) ou un arpege "a chaque accord" :
    a) ils repartent a chaque case de la grille (fait, simple) ; b) ils suivent l'accord entier (a construire).
 
+24. (etape YB) Reglages pratiques de la batterie (section 7.3) : a) Swing et Force des fantomes (recommande : les deux
+   qu'on regle le plus souvent sur une boite a rythmes) ; b) a, plus l'Ouverture du charley ; c) seulement le Swing.
+25. (etape YB) Ternaire : a) un reglage pour toute la piste, qui deplace les secondes croches au tiers de temps dans
+   tous les roles (recommande, section 7.3) ; b) un reglage par role ; c) seulement batterie et basse.
+26. (etape YB) Jeux de basse candidats : a) ajouter doubles croches roulantes (trance) et croches pointees, sources
+   LANDR (recommande) ; b) assez de jeux pour l'instant ; c) d'autres a nommer.
+27. (etape YB) Les rythmes deduits (reggae, tumbao, funk, ordre du shuffle) : a) garder et ecouter (recommande) ;
+   b) en proposer deux variantes par style, au menu.
+
 ## 13. Suppositions (SUPPOSE)
 
+- Etape YB : questions 24 a 27 en attente (rien de construit qui en depende) ; rythmes deduits des jeux reggae, tumbao,
+  funk et ordre du shuffle (regle basse-jeu-dessins) ; menu des jeux de basse par familles et echelle du curseur.
 - Etape WB : questions 16 a 20, choix a ; hauteur du selecteur 102 points et du bandeau des motifs 138 (la partition
   garde environ 290 points sur un chef a 100 %, cinq portees a interligne reduit : a revoir quand l'etape X range le
   haut de la page).

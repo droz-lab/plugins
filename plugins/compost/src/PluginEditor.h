@@ -651,8 +651,8 @@ private:
     // patron de batterie ; a droite du nom, le clip du role a tirer vers le DAW. Seconde rangee : les autres reglages du
     // role choisi (la portee cliquee, ou son nom ici). Sur un pupitre : son role seul, sur une rangee.
     std::array<juce::Slider, compost_plugin::nbRoles> glisses; // indice = role
-    std::vector<int> echelleMotifs, echellePatrons;            // position du curseur -> rang (du simple au dense)
-    std::unique_ptr<juce::ParameterAttachment> attacheGlisseMotif, attacheGlissePatron;
+    std::vector<int> echelleMotifs, echellePatrons, echelleJeuxBasse; // position du curseur -> rang (du simple au dense)
+    std::unique_ptr<juce::ParameterAttachment> attacheGlisseMotif, attacheGlissePatron, attacheGlisseBasse;
     std::array<juce::Rectangle<int>, compost_plugin::nbRoles> zonesRoles {}; // le nom de chaque role (clic : le choisir)
     juce::Rectangle<int> zoneTitreRole, zonePhrase;
     juce::ComboBox accords, motif;
@@ -661,6 +661,7 @@ private:
     juce::Slider gateAccords { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // etape Y
     // Roles (etape N) : sur un pupitre, seuls ceux de son role (etape R).
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
+    std::unique_ptr<juce::ParameterAttachment> attacheBasseJeu; // etape YB : menu par familles (ordreDesJeuxBasse), id = rang + 1
     Crans arpegeOctaves, arpegeRedemarrage;
     juce::Slider arpegeGate { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Melodie (etape P).
@@ -669,7 +670,7 @@ private:
     // Batterie (etape V) : une rangee sous celle de la melodie.
     juce::ComboBox batteriePatron;
     std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1
-    Crans batterieBasseKick, batterieRemplissage;
+    Crans batterieBasseKick, batterieRemplissage, batterieVitesse; // vitesse : etape YB
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
     // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
     struct MenuPorts final : juce::ComboBox

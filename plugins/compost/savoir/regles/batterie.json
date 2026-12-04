@@ -24,6 +24,18 @@
       "test": "batterie"
     },
     {
+      "id": "batterie-vitesse",
+      "titre": "Vitesse de lecture du patron : /4, /2, x1, x2, x4, calee sur la mesure. x2 : le patron joue deux fois par mesure, chaque pas deux fois plus court ; /2 : une mesure du patron s'etale sur deux mesures. Le patron repart au debut de chaque section ; un remplissage garde la vitesse x1 (c'est une transition, il doit rester lisible)",
+      "niveau": "I",
+      "signe": "Fx, retour 16 du 04/12 (d'apres la macro Vitesse de son rack FLX_MIDI : ClipRate, /4 a x4, x1 au centre)",
+      "source": {
+        "ref": "Drive DROZ de Fx, FLX_MIDI v1 - spec et montage (15/10/2026), macro 1 Vitesse : ClipRate_5, rate /4 a x4, repos au centre = x1 ; lu le 2026-12-04",
+        "url": "",
+        "licence": "document de Fx"
+      },
+      "test": "batterie"
+    },
+    {
       "id": "batterie-charley",
       "titre": "Charley ouvert et ferme au meme pas : seul l'ouvert sonne (un charley est ouvert ou ferme ; la grille house de Native Instruments met les deux sur les contretemps)",
       "niveau": "I",

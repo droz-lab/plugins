@@ -172,7 +172,13 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base&);
 // Echelle du curseur de patron (etape WB) : tous les patrons du plus simple au plus dense (regle batterie-densite :
 // attaques par mesure), styles confondus ; a egalite, l'ordre du menu. Rangs dans patronsDuPlugin.
 std::vector<int> echelleDesPatrons (const compost::Base&);
-constexpr int nbJeuxBasse = 6;       // suivre le motif (0.1), puis compost::JeuBasse tenue a marchante
+constexpr int nbJeuxBasse = 16;      // suivre le motif (0.1), puis compost::JeuBasse tenue a shuffle (meme rang)
+// Etape YB : le menu des jeux de basse par familles, et l'echelle du curseur (du plus simple au plus dense : attaques
+// par mesure de 4 temps, puis l'ordre du menu). Rangs = valeurs du reglage "basse_jeu". Hors temps reel.
+std::vector<EntreeMotifs> ordreDesJeuxBasse();
+std::vector<int> echelleDesJeuxBasse();
+// Etape YB : vitesse de la batterie (reglage "batterie_vitesse") : /4, /2, x1, x2, x4 ; facteur 2^(rang - 2).
+constexpr int nbVitessesBatterie = 5, vitesseBatterieDefaut = 2;
 constexpr int nbApproches = 6;       // selon le jeu, puis compost::Approche aucune a corpus
 constexpr int nbOrdresArpege = 10;   // compost::OrdreArpege, dans son ordre
 constexpr int nbRedemarrages = 4;    // compost::Redemarrage, dans son ordre
@@ -215,7 +221,7 @@ struct Reglages
     Choix choix;            // la progression choisie (accords), si elle vaut encore
 
     // Roles (etape N). Ne changent ni la recette des accords ni la liste : seulement les lignes de la table.
-    int basseJeu = 0;          // 0 : suivre le motif (la basse du 0.1) ; 1 a 5 : tenue, pulsee, fondamentale-quinte, octaves, marchante
+    int basseJeu = 0;          // 0 : suivre le motif (la basse du 0.1) ; 1 a 15 : compost::JeuBasse tenue a shuffle
     int basseApproche = 0;     // 0 : selon le jeu ; 1 a 5 : aucune, diatonique, quinte, chromatique, corpus
     int arpegeOrdre = 0;       // compost::OrdreArpege
     int arpegeVitesse = vitesseArpegeDefaut; // rang dans vitessesArpege
@@ -231,6 +237,7 @@ struct Reglages
     int batteriePatron = patronDefaut;          // rang dans patronsDuPlugin
     int batterieBasseKick = basseKickLibre;     // basseKick...
     int batterieRemplissage = 0;                // compost::Remplissage
+    int batterieVitesse = vitesseBatterieDefaut; // etape YB : rang dans /4, /2, x1, x2, x4
     double mesureNoires = 4.0; // mesure de l'hote en noires : les lignes se calculent sur sa grille
     bool operator== (const Reglages&) const = default;
 
@@ -287,6 +294,8 @@ static_assert (sizeof (NoteLigne) <= 12);
 // Au plus par ligne : un arpege au 1/32 en triolets sur 16 mesures de 4/4 fait 768 notes. Au-dela, la composition est
 // refusee avec un message (garde de cout), jamais tronquee en silence.
 constexpr int notesLigneMax = 1024;
+// Batterie (etape YB) : la vitesse x4 quadruple les frappes ; 16 mesures d'un patron dense a x4 (environ 1 800) tiennent.
+constexpr int notesBatterieMax = 2048;
 
 // Table publiee aux pupitres : de taille fixe, copiable par memcpy.
 struct Table
@@ -340,7 +349,7 @@ struct Table
     NoteLigne melodie[notesLigneMax] {};
     // Batterie (etape V) : compost::jouerBatterie, hauteur = numero General MIDI de l'instrument, memes dates en cases.
     int nbBatterie = 0;
-    NoteLigne batterie[notesLigneMax] {};
+    NoteLigne batterie[notesBatterieMax] {}; // etape YB : notesBatterieMax
     char alerteBatterie[128] {}; // batterie refusee (mesure qui n'est pas en 4/4...) : vide sinon
     double mesureLignes = 4.0;
     char alerte[128] {}; // une ligne refusee (vide sinon) : elle se tait, les accords jouent, l'interface le dit
@@ -399,7 +408,8 @@ inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
                    : partie == partieArpege ? t.nbArpege
                    : partie == partieMelodie ? t.nbMelodie
                    : partie == partieBatterie ? t.nbBatterie : 0;
-    n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > notesLigneMax ? notesLigneMax : nb));
+    const int max = partie == partieBatterie ? notesBatterieMax : notesLigneMax;
+    n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > max ? max : nb));
     return l;
 }
 // Les notes d'une ligne de la table ("partie" : partieBasse, partieArpege ou partieMelodie), "cycles" tours, dates en noires depuis le

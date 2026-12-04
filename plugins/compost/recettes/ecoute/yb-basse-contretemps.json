@@ -1,0 +1,33 @@
+{
+  "recette": 1,
+  "titre": "Basse contretemps (etape YB)",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 124,
+  "graine": 20261204,
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": "auto"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "contretemps"
+    },
+    "batterie": {
+      "style": "house",
+      "basse_kick": "libre"
+    }
+  }
+}

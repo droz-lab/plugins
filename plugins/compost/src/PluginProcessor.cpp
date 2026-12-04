@@ -40,6 +40,9 @@ namespace
 //   emplacement) ; "duree_accord" gagne "4 mesures" (en fin de liste, defaut des instances neuves) ; "accords_gate"
 //   (gate des accords) declare apres tous les autres et range dans les emplacements. Un etat 7 n'a ni champs par case
 //   (tout "comme la progression" et "comme le role") ni gate (100 %, les frappes telles quelles) : il sonne pareil.
+//   Etape YB (0.1.16) ajoute, sans changer de version : dix jeux de basse au bout de "basse_jeu" (les valeurs d'avant ne
+//   changent pas) ; "batterie_vitesse" (/4 a x4) declare apres tous les autres, range dans les emplacements et suivi par
+//   les pupitres. Absent d'un etat d'avant : x1, le patron lu comme avant.
 constexpr int stateVersion = 8;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
@@ -179,6 +182,7 @@ PluginProcessor::PluginProcessor()
     pBatteriePatron = apvts.getRawParameterValue ("batterie_patron");
     pBatterieBasseKick = apvts.getRawParameterValue ("batterie_basse_kick");
     pBatterieRemplissage = apvts.getRawParameterValue ("batterie_remplissage");
+    pBatterieVitesse = apvts.getRawParameterValue ("batterie_vitesse");
     pRedemarrage = apvts.getRawParameterValue ("redemarrage");
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         pMuets[static_cast<size_t> (r)] = apvts.getRawParameterValue (idsMuets[r]);
@@ -325,7 +329,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // Les reglages des roles, sur le chef, ranges dans les emplacements (PALIER-3.md, question 1, SUPPOSE a).
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "basse_jeu", 1 }, "Jeu de basse",
-        juce::StringArray { "Suivre le motif", "Tenue", juce::String::fromUTF8 ("Pulsée"), "Fondamentale-quinte", "Octaves", "Marchante" }, 0));
+        // Etape YB : dix jeux au bout de la liste (compost::JeuBasse, meme ordre) ; les valeurs d'avant ne changent pas.
+        juce::StringArray { "Suivre le motif", "Tenue", juce::String::fromUTF8 ("Pulsée"), "Fondamentale-quinte", "Octaves", "Marchante",
+                            "Croches", "Contretemps", juce::String::fromUTF8 ("Pédale"), "Fondamentale-quinte-octave", juce::String::fromUTF8 ("Arpège 1-3-5"),
+                            juce::String::fromUTF8 ("Poussée"), "Reggae", "Tumbao", "Funk", "Shuffle" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "basse_approche", 1 }, "Approche de basse",
         juce::StringArray { "Selon le jeu", "Aucune", "Diatonique", "Par la quinte", "Chromatique", "Corpus jazz" }, 0));
@@ -453,6 +460,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "accords_gate", 1 }, "Gate des accords", juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f), 1.0f,
         juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })));
 
+    // Etape YB (retour 16 de Fx du 04/12 : jouer la batterie x2, x4, /2, /4, d'apres la macro Vitesse de son rack), declare
+    // apres tous les autres (67e reglage, rang 66) : le patron lu plus vite ou plus lentement, cale sur la mesure. x1 (le son d'avant ;
+    // un etat sans ce reglage le prend). Range dans les emplacements, suivi par les pupitres.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "batterie_vitesse", 1 }, "Vitesse de batterie", juce::StringArray { "/4", "/2", "x1", "x2", "x4" },
+        compost_plugin::vitesseBatterieDefaut));
+
     return layout;
 }
 
@@ -545,6 +559,7 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.batteriePatron = choix (pBatteriePatron, compost_plugin::nbPatrons - 1);
     r.batterieBasseKick = choix (pBatterieBasseKick, compost_plugin::nbBasseKick - 1);
     r.batterieRemplissage = choix (pBatterieRemplissage, compost_plugin::nbRemplissages - 1);
+    r.batterieVitesse = choix (pBatterieVitesse, compost_plugin::nbVitessesBatterie - 1);
     const double mesure = vuMesureNoires.load();
     r.mesureNoires = std::isfinite (mesure) && mesure > 0.0 ? mesure : 4.0;
     return r;
@@ -637,7 +652,9 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "batterie_patron", "batterie_basse_kick", "batterie_remplissage",
                                                         // Etape Y : le gate des accords (absent d'un emplacement d'avant :
                                                         // la valeur de l'etat, ou 100 %).
-                                                        "accords_gate" };
+                                                        "accords_gate",
+                                                        // Etape YB : la vitesse de la batterie (absente : celle de l'etat, ou x1).
+                                                        "batterie_vitesse" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {
@@ -985,7 +1002,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     // Etape W : les muets des roles (dans l'ordre des roles) et le redemarrage, que les pupitres suivent aussi.
     "muet_basse", "muet_accords", "muet_arpege", "muet_melodie", "muet_batterie", "redemarrage",
     // Etape Y : le gate des accords, que les pupitres suivent et peuvent demander au chef.
-    "accords_gate"
+    "accords_gate",
+    // Etape YB : la vitesse de la batterie.
+    "batterie_vitesse"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",

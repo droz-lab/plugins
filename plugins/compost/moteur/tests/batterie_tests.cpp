@@ -321,4 +321,49 @@ void essaisBatterie (const std::filesystem::path&, const std::filesystem::path& 
     verifier (err.find ("roles.batterie.densite") != std::string::npos, "batterie : densite hors bornes");
     faire (base, recette (R"({ "batterie": { "style": "house", "remplissage": "3" } })"), &err);
     verifier (err.find ("roles.batterie.remplissage") != std::string::npos, "batterie : remplissage inconnu");
+
+    // 10. Vitesse (etape YB, regle batterie-vitesse) : le patron lu plus vite ou plus lentement, cale sur la mesure.
+    faire (base, recette (R"({ "batterie": { "style": "rock", "vitesse": "x3" } })"), &err);
+    verifier (err.find ("roles.batterie.vitesse") != std::string::npos, "batterie : vitesse inconnue refusee");
+    {
+        const auto x1 = faire (base, recette (R"({ "batterie": { "style": "rock", "remplissage": "4" } })"));
+        const auto x1b = faire (base, recette (R"({ "batterie": { "style": "rock", "remplissage": "4", "vitesse": "x1" } })"));
+        verifier (x1 && x1b && x1.batterie.notes == x1b.batterie.notes && x1.batterie.raisons == x1b.batterie.raisons,
+                  "batterie-vitesse : x1 = la lecture d'avant, frappe pour frappe");
+        const auto x2 = faire (base, recette (R"({ "batterie": { "style": "rock", "vitesse": "x2" } })"));
+        const auto k2 = x2 ? dates (x2.batterie, 36) : std::vector<double> {};
+        verifier (k2.size() == 32 && proche (k2[0], 0.0) && proche (k2[1], 1.0) && proche (k2[2], 2.0) && proche (k2[3], 3.0),
+                  "batterie-vitesse : rock x2, le kick sur les quatre temps (le patron deux fois par mesure)");
+        verifier (x2 && x2.batterie.raisons[0].find ("lu x2") != std::string::npos, "batterie-vitesse : la raison dit la vitesse");
+        bool pasCourt = x2.batterie.notes.size() > 0;
+        for (const auto& n : x2.batterie.notes)
+            pasCourt = pasCourt && proche (n.fin - n.debut, 0.125);
+        verifier (pasCourt, "batterie-vitesse : x2, chaque frappe dure une triple croche (un pas deux fois plus court)");
+        const auto x4 = faire (base, recette (R"({ "batterie": { "style": "rock", "vitesse": "x4" } })"));
+        verifier (x4 && dates (x4.batterie, 36).size() == 64 && dates (x4.batterie, 38).size() == 64,
+                  "batterie-vitesse : rock x4, quatre patrons par mesure");
+        const auto d2 = faire (base, recette (R"({ "batterie": { "style": "rock", "vitesse": "/2" } })"));
+        const auto kd = d2 ? dates (d2.batterie, 36) : std::vector<double> {};
+        const auto sd = d2 ? dates (d2.batterie, 38) : std::vector<double> {};
+        verifier (kd.size() == 8 && proche (kd[0], 0.0) && proche (kd[1], 4.0) && sd.size() == 8 && proche (sd[0], 2.0) && proche (sd[1], 6.0),
+                  "batterie-vitesse : rock /2, une mesure du patron sur deux mesures (kick au 1, caisse claire au 3)");
+        const auto d4 = faire (base, recette (R"({ "batterie": { "style": "rock", "vitesse": "/4" } })"));
+        verifier (d4 && dates (d4.batterie, 36).size() == 4 && dates (d4.batterie, 38).size() == 4,
+                  "batterie-vitesse : rock /4, une mesure du patron sur quatre mesures");
+        // La section B repart au debut du patron : a /4, la mesure 5 rejoue le kick du debut.
+        const auto k4 = d4 ? dates (d4.batterie, 36) : std::vector<double> {};
+        verifier (std::any_of (k4.begin(), k4.end(), [] (double x) { return proche (x, 16.0); }),
+                  "batterie-vitesse : le patron repart a chaque section");
+        // Le remplissage garde x1 : memes toms qu'a x1, le patron x2 avant lui.
+        const auto f2 = faire (base, recette (R"({ "batterie": { "style": "rock", "remplissage": "4", "vitesse": "x2" } })"));
+        const auto toms = f2 ? dates (f2.batterie, 50) : std::vector<double> {};
+        verifier (toms.size() == 2 && proche (toms[0], 3 * 4 + 2.5) && proche (toms[1], 7 * 4 + 2.5),
+                  "batterie-vitesse : le remplissage garde sa vitesse (tom aigu au pas 11)");
+        // Deux lectures identiques : memes notes (rien de tire).
+        const auto x2b = faire (base, recette (R"({ "batterie": { "style": "rock", "vitesse": "x2" } })"));
+        verifier (x2 && x2b && x2.batterie.notes == x2b.batterie.notes, "batterie-vitesse : memes reglages, memes notes");
+        // Triolets (shuffle, douze pas) a x2 : les dates restent exactes.
+        const auto sh = faire (base, recette (R"({ "batterie": { "style": "shuffle", "vitesse": "x2" } })"));
+        verifier (static_cast<bool> (sh), "batterie-vitesse : shuffle x2 se compose");
+    }
 }

@@ -15,11 +15,22 @@
     },
     {
       "id": "basse-jeu",
-      "titre": "Jeux de basse, du plus simple au plus dense : motif (rythme de la ligne de basse du motif d'accords), tenue, pulsee (la cible a chaque temps), fondamentale-quinte (une par temps, la quinte dessous si elle tient dans le registre), octaves (cible et octave en croches), marchante (une noire par temps)",
+      "titre": "Jeux de basse, du plus simple au plus dense : motif (rythme de la ligne de basse du motif d'accords), tenue, pulsee (la cible a chaque temps), fondamentale-quinte (une par temps, la quinte dessous si elle tient dans le registre), octaves (cible et octave en croches), marchante (une noire par temps) ; puis les jeux de l'etape YB (regle basse-jeu-dessins), au bout de la liste",
       "niveau": "C",
       "source": {
         "ref": "Yamaha, How to construct walking basslines (Bradman 2024, progression pedagogique) ; Alternate bass (wikiwand) ; TalkingBass, Disco bass octaves ; miroir Wikipedia Bassline ; lus le 2026-12-03 (recherche/palier3-basse.md)",
         "url": "https://hub.yamaha.com/guitars/bass/how-to-construct-walking-basslines",
+        "licence": "pages pedagogiques, aucun texte repris"
+      },
+      "test": "lignes"
+    },
+    {
+      "id": "basse-jeu-dessins",
+      "titre": "Jeux de basse ajoutes a l'etape YB (au bout de la liste) : un dessin d'une mesure de 4 temps repete sur la case et coupe a sa fin. Croches (la cible en croches, heavy eighths) ; contretemps (la cible sur chaque contretemps, rien sur les temps : basse entre les kicks du four-on-the-floor) ; pedale (la tonique du ton tenue a travers les harmonies, au milieu du registre) ; fondamentale-quinte-octave (1 5 8 5 en noires) ; arpege-1-3-5 (1 3 5 3 en noires) ; poussee (temps 1 et 3, et le et du 4 qui pousse vers la mesure suivante) ; reggae (rien sur le 1, la cible sur le et du 1 et le et du 2, la quinte dessous sur le et du 3, notes courtes) ; tumbao (seulement les deux contretemps du tresillo : la quinte dessous sur le et du 2, la cible de l'accord suivant sur le 4, accentuee) ; funk (le 1 accentue, octaves fantomes en doubles croches, le 3 et le et du 4) ; shuffle (1 3 5 6 7 6 5 3 en croches ternaires longue-courte, sur la fondamentale ; septieme de l'accord, sinon mineure ; sixte majeure sur un accord majeur, sinon celle du mode). Rythmes de reggae, de tumbao et de funk, et ordre du shuffle : deduits des sources (aucune ne fixe un modele unique), SUPPOSE",
+      "niveau": "C",
+      "source": {
+        "ref": "LANDR, 10 bassline styles every producer should know (heavy eighths, Bootsy on the one, octaves, 808, follow the bass drum) ; Yamaha, What to do when there's no bass player (1 et 3 et le et du 4, croches et octaves, doubles croches funk, fondamentale et quinte, sixte et septieme) ; Wikipedia, Tumbao (les deux contretemps du tresillo, la derniere note tenue sur le temps suivant) ; Guitar World, A crash course in reggae bass et Dummies, Reggae-style grooves (le un laisse silencieux, entree sur la croche suivante, la quinte sur le contretemps du 3) ; Puget Sound, Pedal point (une note tenue a travers les harmonies) ; Wikipedia, Boogie (figure qui elabore l'accord, jouee en shuffle) ; lus le 2026-12-04",
+        "url": "https://blog.landr.com/10-basslines-every-producer-should-know",
         "licence": "pages pedagogiques, aucun texte repris"
       },
       "test": "lignes"

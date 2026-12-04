@@ -4776,7 +4776,7 @@ void etapeV()
         PluginProcessor relu;
         relu.apvts.getParameter ("batterie")->setValueNotifyingHost (1.0f);
         relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
-        verifier (retires == 4 && relu.roleDeLaPiste() == partieArpege
+        verifier (retires == 5 && relu.roleDeLaPiste() == partieArpege // etape YB : + batterie_vitesse (absente d'un etat 0.1.10 aussi)
                       && juce::roundToInt (relu.apvts.getRawParameterValue ("batterie_patron")->load()) == patronDefaut,
                   "etape V : etat d'avant 0.1.10 relu : son role, batterie eteinte, patron par defaut", juce::String (retires));
     }
@@ -5717,7 +5717,8 @@ void etapeWB()
             glisse = glisse && valeur (p, "batterie_patron") == patrons.front();
             p.apvts.getParameter ("batterie_patron")->setValueNotifyingHost (p.apvts.getParameter ("batterie_patron")->getDefaultValue());
             editeur->glisseDuRole (partieBasse).setValue (2.0, juce::sendNotificationSync);
-            glisse = glisse && valeur (p, "basse_jeu") == 2 && editeur->menuDuRole (partieBasse).getSelectedItemIndex() == 2;
+            // Etape YB : la basse aussi suit une echelle (du plus simple au plus dense), le menu range par familles.
+            glisse = glisse && valeur (p, "basse_jeu") == echelleDesJeuxBasse()[2] && editeur->menuDuRole (partieBasse).getSelectedId() == echelleDesJeuxBasse()[2] + 1;
             editeur->glisseDuRole (partieBasse).setValue (0.0, juce::sendNotificationSync);
             editeur->glisseDuRole (partieArpege).setValue (8.0, juce::sendNotificationSync);
             glisse = glisse && valeur (p, "arpege_ordre") == 8 && editeur->menuDuRole (partieArpege).getText() == "Alberti";
@@ -6929,6 +6930,192 @@ void etapeY()
     }
 }
 
+// Etape YB de la chaine 5 (CHAINE-5.md) : jeux de basse en plus, vitesse de la batterie.
+void etapeYB()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto& base = compost_plugin::baseEmbarquee();
+    const auto idDe = [] (PluginProcessor& p, int rang)
+    {
+        auto* r = dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[rang]);
+        return r != nullptr ? r->getParameterID() : juce::String();
+    };
+    const auto val = [] (PluginProcessor& p, const char* id) { return juce::roundToInt (p.apvts.getRawParameterValue (id)->load()); };
+
+    // Reglages : "batterie_vitesse" 67e reglage (rang 66), x1 ; "basse_jeu" garde ses six premieres valeurs, dix de plus au bout.
+    {
+        PluginProcessor p;
+        auto* jeu = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("basse_jeu"));
+        const juce::StringArray avant { "Suivre le motif", "Tenue", juce::String::fromUTF8 ("Pulsée"), "Fondamentale-quinte", "Octaves", "Marchante" };
+        bool memes = jeu != nullptr && jeu->choices.size() == nbJeuxBasse;
+        for (int k = 0; memes && k < avant.size(); ++k)
+            memes = jeu->choices[k] == avant[k];
+        verifier (memes && jeu->choices[13] == "Tumbao" && jeu->choices[15] == "Shuffle",
+                  "etape YB : basse_jeu, les six valeurs d'avant inchangees, dix jeux au bout (16)");
+        verifier (p.getParameters().size() == 67 && idDe (p, 66) == "batterie_vitesse" && val (p, "batterie_vitesse") == vitesseBatterieDefaut
+                      && p.apvts.getParameter ("batterie_vitesse")->getCurrentValueAsText() == "x1",
+                  "etape YB : batterie_vitesse declare apres tous les autres (67e reglage), x1 par defaut",
+                  juce::String (p.getParameters().size()) + " " + idDe (p, 66) + " " + p.apvts.getParameter ("batterie_vitesse")->getCurrentValueAsText());
+        bool range = false, suivi = false;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            range = range || juce::String (PluginProcessor::idsEmplacement[k]) == "batterie_vitesse";
+        for (int k = 0; k < Partage::nbReglagesRoles; ++k)
+            suivi = suivi || juce::String (PluginProcessor::idsRoles[k]) == "batterie_vitesse";
+        verifier (range && suivi, "etape YB : la vitesse est rangee dans les emplacements et suivie par les pupitres");
+    }
+
+    // Table : chaque jeu de basse ajoute tient dans la table ; le tumbao n'attaque pas au premier temps.
+    {
+        Reglages r;
+        r.mesuresParAccord = 1;
+        std::string err;
+        bool tous = true;
+        juce::String rate;
+        for (int j = 6; j < nbJeuxBasse; ++j)
+        {
+            auto x = r;
+            x.basseJeu = j;
+            Table t;
+            bool bon = composerTable (base, x, t, err) && t.nbBasse > 0 && t.alerte[0] == 0;
+            for (int i = 0; bon && i < t.nbBasse; ++i)
+                bon = t.basse[i].fin > t.basse[i].debut && t.basse[i].fin <= t.cases + 1.0e-5f && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+            if (! bon && rate.isEmpty())
+                rate << j << " " << err;
+            tous = tous && bon;
+        }
+        verifier (tous, "etape YB : les dix jeux ajoutes tiennent dans la table, dans le cycle, dans mi1-sol3", rate);
+        auto tb = r;
+        tb.basseJeu = 13;
+        Table t;
+        verifier (composerTable (base, tb, t, err) && t.nbBasse == 2 * t.cases && std::abs (t.basse[0].debut - 1.5f / 4.0f) < 1.0e-4f,
+                  "etape YB : tumbao dans la table, deux notes par mesure, la premiere sur le et du 2");
+    }
+
+    // Vitesse : x2 double les frappes du patron (rock simple, sans remplissage), /2 les divise ; x1 = la table d'avant.
+    {
+        Reglages r;
+        r.mesuresParAccord = 1;
+        std::string err;
+        Table t1, t2, t4, d2;
+        auto x2 = r, x4 = r, s2 = r;
+        x2.batterieVitesse = 3;
+        x4.batterieVitesse = 4;
+        s2.batterieVitesse = 1;
+        const bool ok = composerTable (base, r, t1, err) && composerTable (base, x2, t2, err) && composerTable (base, x4, t4, err)
+                        && composerTable (base, s2, d2, err);
+        verifier (ok && t1.nbBatterie > 0 && t2.nbBatterie == 2 * t1.nbBatterie && t4.nbBatterie == 4 * t1.nbBatterie && 2 * d2.nbBatterie == t1.nbBatterie,
+                  "etape YB : la vitesse de la batterie dans la table (x2, x4, /2)",
+                  juce::String (t1.nbBatterie) + " / " + juce::String (t2.nbBatterie) + " / " + juce::String (t4.nbBatterie) + " / " + juce::String (d2.nbBatterie));
+        // Au plus vite (x4, 8 accords de 4 mesures, le patron le plus dense) : refusee avec un message, jamais tronquee.
+        auto dense = r;
+        dense.accords = 8;
+        dense.mesuresParAccord = 4;
+        dense.batterieVitesse = 4;
+        dense.batteriePatron = echelleDesPatrons (base).back();
+        Table td;
+        composerTable (base, dense, td, err);
+        verifier (td.nbBatterie == 0 ? td.alerteBatterie[0] != 0 : td.nbBatterie <= notesBatterieMax,
+                  "etape YB : batterie x4 sur un long cycle dense : jouee, ou refusee avec un message", juce::String (td.alerteBatterie));
+    }
+
+    // Etat : jeu et vitesse se gardent ; un etat sans "batterie_vitesse" (0.1.15) se relit en x1.
+    {
+        PluginProcessor p;
+        p.apvts.getParameter ("basse_jeu")->setValueNotifyingHost (p.apvts.getParameter ("basse_jeu")->convertTo0to1 (15.0f));
+        p.apvts.getParameter ("batterie_vitesse")->setValueNotifyingHost (p.apvts.getParameter ("batterie_vitesse")->convertTo0to1 (4.0f));
+        p.synchroniserEmplacement();
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const bool garde = val (q, "basse_jeu") == 15 && val (q, "batterie_vitesse") == 4 && q.reglagesParametres().batterieVitesse == 4;
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        if (auto* e = xml->getChildByAttribute ("id", "batterie_vitesse"))
+            xml->removeChildElement (e, true);
+        if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+            for (auto* e : tous->getChildIterator())
+                e->removeAttribute ("batterie_vitesse");
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        PluginProcessor v;
+        v.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        v.synchroniserEmplacement();
+        verifier (garde && val (v, "batterie_vitesse") == vitesseBatterieDefaut && val (v, "basse_jeu") == 15,
+                  "etape YB : etat : jeu Shuffle et vitesse x4 relus ; un etat sans la vitesse : x1");
+    }
+
+    // Pupitre : la vitesse va du chef au pupitre et revient.
+    {
+        auto chef = std::make_unique<Banc>();
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieBatterie));
+        chef->bloc();
+        chef->regler ("batterie_vitesse", 3.0f);
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        const bool recu = val (*pupitre.plugin, "batterie_vitesse") == 3;
+        pupitre.regler ("batterie_vitesse", 0.0f);
+        pupitre.plugin->synchroniserRoles();
+        chef->plugin->synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        verifier (recu && val (*chef->plugin, "batterie_vitesse") == 0, "etape YB : la vitesse de la batterie va du chef au pupitre et revient");
+    }
+
+    // Interface : menu des jeux de basse par familles, curseur sur l'echelle, Vitesse dans les reglages de la batterie.
+    {
+        auto banc = std::make_unique<Banc>();
+        auto& p = *banc->plugin;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        if (editeur != nullptr)
+        {
+            auto& menu = editeur->menuDuRole (partieBasse);
+            ok = menu.getNumItems() == nbJeuxBasse && menu.getText() == "Suivre le motif";
+            const auto echelle = echelleDesJeuxBasse();
+            std::vector<int> triee (echelle);
+            std::sort (triee.begin(), triee.end());
+            bool complete = static_cast<int> (triee.size()) == nbJeuxBasse;
+            for (int k = 0; complete && k < nbJeuxBasse; ++k)
+                complete = triee[static_cast<size_t> (k)] == k;
+            auto& g = editeur->glisseDuRole (partieBasse);
+            g.setValue (3.0, juce::sendNotificationSync);
+            ok = ok && complete && val (p, "basse_jeu") == echelle[3] && menu.getSelectedId() == echelle[3] + 1
+                 && juce::roundToInt (g.getMaximum()) == nbJeuxBasse - 1;
+            menu.setSelectedId (14 + 1, juce::sendNotificationSync); // Funk, choisi au menu
+            ok = ok && val (p, "basse_jeu") == 14 && juce::roundToInt (g.getValue()) == static_cast<int> (std::find (echelle.begin(), echelle.end(), 14) - echelle.begin());
+            editeur->adapter();
+            editeur->repaint();
+            ecrire (*ed, "compost-yb-basse.png", 2.0f);
+            p.choisirRole (partieBatterie);
+            p.apvts.getParameter ("batterie_vitesse")->setValueNotifyingHost (p.apvts.getParameter ("batterie_vitesse")->convertTo0to1 (3.0f));
+            editeur->adapter();
+            editeur->resized();
+            editeur->repaint();
+            ecrire (*ed, "compost-yb-batterie.png", 2.0f);
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-yb-batterie-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+        }
+        verifier (ok, "etape YB : interface : menu des jeux par familles, curseur du simple au dense, menu et curseur relies");
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -6960,6 +7147,7 @@ int main()
     etapeX();
     etapeXM();
     etapeY();
+    etapeYB();
 
     {
         Banc b;

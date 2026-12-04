@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <string>
 
 // La batterie (paliers/PALIER-4.md 7 ; regles batterie-* de savoir/regles/batterie.json).
@@ -139,77 +140,100 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
     const auto remplie = [&] (int m) { return m >= 0 && m < mesures && rempl[static_cast<size_t> (m)]; };
 
     const auto& instruments = instrumentsBatterie();
+    // Vitesse (etape YB) : le patron lu v fois plus vite, cale sur la mesure ; repart au debut de chaque section. Les
+    // dates du patron se comptent en "noires du patron" : la mesure m de sa section en lit [m x 4v, (m + 1) x 4v).
+    const double v = reglages.vitesse >= 0.25 - epsilon && reglages.vitesse <= 4.0 + epsilon ? reglages.vitesse : 1.0;
+    const double longueurPatron = static_cast<double> (r.temps) * p->mesures;
+    constexpr double tic = 3840.0; // une noire en tics : cle exacte des dates (doubles croches, triolets, vitesses)
+    struct Frappe
+    {
+        char sym;
+        bool deFill;
+        double duree;
+    };
     for (int m = 0; m < mesures; ++m)
     {
         int debutSection = m;
         while (debutSection > 0 && section[static_cast<size_t> (debutSection - 1)] == section[static_cast<size_t> (m)])
             --debutSection;
-        const int pm = (m - debutSection) % p->mesures; // le patron repart au debut de chaque section
+        const int rm = m - debutSection; // le patron repart au debut de chaque section
         const bool rempli = remplie (m);
         const bool apres = m > 0 && remplie (m - 1);
-        // Une frappe par instrument et par pas : (rang instrument, pas) -> symbole.
-        std::vector<std::vector<char>> grille (instruments.size(), std::vector<char> (static_cast<size_t> (p->pas), '.'));
-        std::vector<std::vector<bool>> deFill (instruments.size(), std::vector<bool> (static_cast<size_t> (p->pas), false));
-        for (const auto& lg : p->lignes)
-        {
-            const int i = rangInstrument (lg.instrument);
-            if (i < 0)
-                continue;
-            const bool garde = ! rempli || std::find (fill->garde.begin(), fill->garde.end(), lg.instrument) != fill->garde.end();
-            for (int s = 0; s < p->pas; ++s)
-                if (garde || s < fill->debut - 1)
-                    grille[static_cast<size_t> (i)][static_cast<size_t> (s)] = lg.grille[static_cast<size_t> (pm * p->pas + s)];
-        }
+        const double debutFill = rempli ? (fill->debut - 1) * pas : static_cast<double> (r.temps) + 1.0; // en noires de la mesure
+        // Une frappe par instrument et par date : (date en tics, rang instrument) -> frappe ; l'ordre de la table est
+        // celui de la sortie (date, puis instrument).
+        std::map<std::pair<long long, int>, Frappe> frappes;
+        const auto cle = [&] (double t, int i) { return std::make_pair (std::llround (t * tic), i); };
+        const double p0 = rm * r.temps * v, p1 = p0 + r.temps * v;
+        for (double tour = std::floor (p0 / longueurPatron + epsilon) * longueurPatron; tour < p1 - epsilon; tour += longueurPatron)
+            for (const auto& lg : p->lignes)
+            {
+                const int i = rangInstrument (lg.instrument);
+                if (i < 0)
+                    continue;
+                const bool garde = ! rempli || std::find (fill->garde.begin(), fill->garde.end(), lg.instrument) != fill->garde.end();
+                for (int pb = 0; pb < p->mesures; ++pb)
+                    for (int st = 0; st < p->pas; ++st)
+                    {
+                        const char sym = lg.grille[static_cast<size_t> (pb * p->pas + st)];
+                        const double u = tour + pb * r.temps + st * pas;
+                        if (! frappe (sym) || u < p0 - epsilon || u >= p1 - epsilon)
+                            continue;
+                        const double t = (u - p0) / v;
+                        if (garde || t < debutFill - epsilon)
+                            frappes[cle (t, i)] = { sym, false, pas / v };
+                    }
+            }
         if (rempli)
             for (const auto& lg : fill->lignes)
             {
                 const int i = rangInstrument (lg.instrument);
                 if (i < 0)
                     continue;
-                for (int s = fill->debut - 1; s < p->pas; ++s)
-                    if (frappe (lg.grille[static_cast<size_t> (s)]))
-                    {
-                        grille[static_cast<size_t> (i)][static_cast<size_t> (s)] = lg.grille[static_cast<size_t> (s)];
-                        deFill[static_cast<size_t> (i)][static_cast<size_t> (s)] = true;
-                    }
+                for (int st = fill->debut - 1; st < p->pas; ++st)
+                    if (frappe (lg.grille[static_cast<size_t> (st)]))
+                        frappes[cle (st * pas, i)] = { lg.grille[static_cast<size_t> (st)], true, pas };
             }
         if (apres)
         {
             // Crash et kick au premier temps qui suit un remplissage.
-            grille[static_cast<size_t> (rangInstrument ("crash"))][0] = 'X';
-            auto& k = grille[static_cast<size_t> (rangInstrument ("kick"))][0];
-            if (! frappe (k) || k == 'g')
-                k = 'X';
+            frappes[cle (0.0, rangInstrument ("crash"))] = { 'X', false, pas / v };
+            const auto k = cle (0.0, rangInstrument ("kick"));
+            if (auto it = frappes.find (k); it == frappes.end())
+                frappes[k] = { 'X', false, pas / v };
+            else if (it->second.sym == 'g')
+                it->second.sym = 'X';
         }
-        // Regle batterie-charley : charley ouvert et ferme au meme pas, seul l'ouvert sonne.
-        const auto ouvert = static_cast<size_t> (rangInstrument ("charley-ouvert"));
-        const auto ferme = static_cast<size_t> (rangInstrument ("charley-ferme"));
-        for (size_t s = 0; s < static_cast<size_t> (p->pas); ++s)
-            if (frappe (grille[ouvert][s]))
-                grille[ferme][s] = '.';
+        // Regle batterie-charley : charley ouvert et ferme a la meme date, seul l'ouvert sonne.
+        const int ouvert = rangInstrument ("charley-ouvert"), ferme = rangInstrument ("charley-ferme");
+        for (auto it = frappes.begin(); it != frappes.end();)
+            if (it->first.second == ferme && frappes.count ({ it->first.first, ouvert }) > 0)
+                it = frappes.erase (it);
+            else
+                ++it;
 
-        for (int s = 0; s < p->pas; ++s)
-            for (size_t i = 0; i < instruments.size(); ++i)
-            {
-                const char sym = grille[i][static_cast<size_t> (s)];
-                if (! frappe (sym))
-                    continue;
-                NoteRythmee n;
-                n.debut = m * r.temps + s * pas;
-                n.fin = n.debut + pas;
-                n.voix = static_cast<int> (i);
-                n.hauteur = instruments[i].note;
-                n.force = forceDe (sym);
-                l.notes.push_back (n);
-                std::string raison;
-                if (apres && s == 0 && (instruments[i].nom == std::string ("crash") || instruments[i].nom == std::string ("kick")))
-                    raison = "batterie-remplissage : " + std::string (instruments[i].nom) + " au premier temps apres le remplissage";
-                else if (deFill[i][static_cast<size_t> (s)])
-                    raison = "batterie-remplissage : " + fill->id + ", " + instruments[i].nom;
-                else
-                    raison = "batterie-lecture : " + p->id + ", " + instruments[i].nom;
-                l.raisons.push_back (std::move (raison));
-            }
+        for (const auto& [k, f] : frappes)
+        {
+            const auto i = static_cast<size_t> (k.second);
+            NoteRythmee n;
+            const double t = static_cast<double> (k.first) / tic;
+            n.debut = m * r.temps + t;
+            n.fin = n.debut + f.duree;
+            n.voix = static_cast<int> (i);
+            n.hauteur = instruments[i].note;
+            n.force = forceDe (f.sym);
+            l.notes.push_back (n);
+            std::string raison;
+            if (apres && k.first == 0 && (instruments[i].nom == std::string ("crash") || instruments[i].nom == std::string ("kick")))
+                raison = "batterie-remplissage : " + std::string (instruments[i].nom) + " au premier temps apres le remplissage";
+            else if (f.deFill)
+                raison = "batterie-remplissage : " + fill->id + ", " + instruments[i].nom;
+            else
+                raison = "batterie-lecture : " + p->id + ", " + instruments[i].nom
+                         + (v != 1.0 ? (v > 1.0 ? ", lu x" + std::to_string (static_cast<int> (v)) : ", lu /" + std::to_string (static_cast<int> (std::lround (1.0 / v))))
+                                     : std::string());
+            l.raisons.push_back (std::move (raison));
+        }
     }
     return l;
 }
