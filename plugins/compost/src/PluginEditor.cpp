@@ -1003,7 +1003,9 @@ void Selecteur::glisser (const juce::String& chiffrage, juce::Component& source)
     if (conteneur == nullptr || conteneur->isDragAndDropActive())
         return;
     processor.ecouterChiffrage (chiffrage);
-    const float e = juce::jlimit (0.5f, 4.0f, juce::Component::getApproximateScaleFactorForComponent (this));
+    // A l'echelle de la page (la carte est un enfant de l'editeur, que l'hote met deja a l'echelle de l'ecran).
+    const auto* parent = getParentComponent();
+    const float e = juce::jlimit (0.5f, 4.0f, parent != nullptr ? std::sqrt (std::abs (parent->getTransform().getDeterminant())) : 1.0f);
     const int l = juce::roundToInt (72.0f * e), h = juce::roundToInt (28.0f * e);
     juce::Image carte (juce::Image::ARGB, l, h, true);
     {
@@ -1063,6 +1065,7 @@ Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::Str
     choix.chiffrage = chiffrage;
     choix.affiche = afficher (chiffrage);
     choix.bouton = std::make_unique<BoutonTirable>();
+    ++boutonsCrees;
     // Le texte du bouton passe en capitales dans l'habillage : le chiffrage, lui, garde sa casse (iv n'est pas IV).
     // On le dessine donc par-dessus, dans paint ; le bouton garde le cadre, le survol, l'etat allume.
     choix.bouton->setButtonText ({});
@@ -1121,7 +1124,10 @@ void Selecteur::reconstruire()
     }
     else
         for (auto& choix : enTete) // celles d'avant : attenuees, pas cliquables (elles valaient pour une autre case)
+        {
             choix.bouton->setEnabled (false);
+            choix.bouton->setToggleState (caseOuverte >= 0 && actuel.isNotEmpty() && choix.chiffrage == actuel, juce::dontSendNotification);
+        }
 
     // Les listes voulues. Un accord fixe absent des listes (tape a la main : "V7/ii", ou un quatre sons en triades)
     // entre en tete des emprunts, allume, pour qu'un clic le libere.
@@ -1886,6 +1892,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 processor.choisirRole (r);
     };
 
+    contenu.aide = [this] (juce::Point<int> position)
+    {
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            if (zonesRoles[static_cast<size_t> (r)].contains (position))
+                return utf8 ("Clic : cette piste joue ") + utf8 (nomDuRole (r)) + utf8 (" (comme un clic sur sa portée) ; ses autres réglages s'affichent dessous.");
+        return juce::String();
+    };
+
     // groupes : des intitules dans le menu (nom, nombre d'options), dans l'ordre des valeurs du reglage ; libelle nul :
     // pas de libelle au-dessus (bandeau des motifs : le nom du role est dessine a part).
     using Groupes = std::initializer_list<std::pair<const char*, int>>;
@@ -2336,6 +2350,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 PluginEditor::~PluginEditor()
 {
     stopTimer();
+    // Les curseurs de motif des accords et de la batterie parlent a des attaches detruites avant eux : un curseur
+    // detruit en plein glisser appelle encore onDragEnd.
+    for (auto& g : glisses)
+        g.onDragStart = g.onDragEnd = g.onValueChange = nullptr;
     setLookAndFeel (nullptr);
 }
 

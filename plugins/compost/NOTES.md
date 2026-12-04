@@ -1202,6 +1202,17 @@ W".
   Melodie, 120 BPM, case 2 imposee (VI6, meme basse que la case 1). Quatre mesures avec les reglages d'une instance
   0.1.11 (arpege en doubles croches liees, basse tenue sur deux mesures, ornements 20 %), puis quatre avec ceux d'une
   instance neuve 0.1.12 (arpege en noires tres detachees, basse rejouee a chaque accord, melodie sans ornement).
+- Relecture par un second agent (lecture seule), corrections faites : les rappels des curseurs de motif sont vides
+  dans le destructeur de l'editeur (fenetre fermee en plein glisser : `onDragEnd` appelait une attache deja detruite) ;
+  un accord tire puis lache sur son propre bouton n'est plus un clic (il gardait ou liberait la case) ; un bouton
+  grise ne se tire pas ; l'etat allume des suggestions attenuees suit la case ; info-bulle et curseur main sur le nom
+  des roles ; la carte du glisser prend l'echelle de la page seule ; le test de l'etat 0.1.11 fait jouer la basse (4
+  voix, note commune imposee) et compte les boutons crees. Trouve correct : pas d'allocation ni de verrou ajoutes,
+  canal de la basse, rangs des reglages, emplacements et pupitres inchanges, pas de boucle entre curseur, attache et
+  menu, generations des suggestions, mise en page a 1100 x 780 sans chevauchement.
+  Laisse, a savoir : dans un Set 0.1.x ou "Notes communes" est automatise, l'automation ne touche plus la basse (elle
+  garde la valeur du chargement, `communes_basse`) ; au clavier, un curseur de motif change le reglage sans geste
+  d'automation (comme l'attache de JUCE).
 - NOTES.md approche la limite de la Release (125 000 caracteres, docs/PIEGES.md) : a la prochaine etape, sortir les
   etapes A a K dans un journal a part, comme `JOURNAL-PALIER-1.md`.
 - Prochaine etape : X (banque de progressions, formes du morceau, tonalite et mode).

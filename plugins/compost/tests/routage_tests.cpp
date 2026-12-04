@@ -5505,7 +5505,10 @@ void etapeWB()
             PluginProcessor p;
             reglagesDAvantWB (p);
             p.apvts.getParameter ("communes")->setValueNotifyingHost (communes);
-            p.apvts.getParameter ("partie")->setValueNotifyingHost (p.apvts.getParameter ("partie")->convertTo0to1 (static_cast<float> (partieArpege)));
+            p.apvts.getParameter ("sortie")->setValueNotifyingHost (1.0f); // 4 voix : la basse et les accords
+            juce::String erreur;
+            p.saisirCase (0, "i", erreur);
+            p.saisirCase (1, "VI6", erreur); // la meme basse que la case 1 : une note commune a tenir ou a rejouer
             juce::MemoryBlock bloc;
             p.getStateInformation (bloc);
             auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
@@ -5516,7 +5519,12 @@ void etapeWB()
         Banc avant, rouvert;
         avant.regler ("communes", communes);
         avant.regler ("communes_basse", communes);
-        avant.regler ("partie", static_cast<float> (partieArpege));
+        avant.regler ("sortie", 1.0f);
+        {
+            juce::String erreur;
+            avant.plugin->saisirCase (0, "i", erreur);
+            avant.plugin->saisirCase (1, "VI6", erreur);
+        }
         // Loin des valeurs de l'etat avant de relire.
         rouvert.regler ("arpege_vitesse", 3.0f);
         rouvert.regler ("arpege_gate", 1.5f);
@@ -5734,12 +5742,14 @@ void etapeWB()
             ecrire (*ed, "compost-wb-chef-palette.png", 2.0f);
 
             // Une case choisie : ses suggestions arrivent, rien ne bouge (memes places, memes boutons du mode).
+            auto* boutonAvant = sel.boutonDuMode (0); // pris dans la palette : il doit rester le meme, case choisie ou non
+            const int creesAvant = sel.boutonsCrees;
             editeur->ouvrirSelecteur (1);
-            auto* boutonAvant = sel.boutonDuMode (0);
+            const bool gardes = sel.boutonsCrees == creesAvant;
             const bool recues = attendreSuggestions (sel);
             const int n1 = sel.nbSuggestions();
             const bool caseChoisie = recues && sel.indice() == 1 && cycle.ouverte == 1 && n1 > 0 && sel.getBounds() == boundsSel && cycle.getBounds() == boundsCycle
-                                     && sel.boutonDuMode (0) == boutonAvant && ! sel.suggestionsAttenuees();
+                                     && sel.boutonDuMode (0) == boutonAvant && gardes && sel.boutonsCrees == creesAvant + n1 && ! sel.suggestionsAttenuees();
             dessiner (*ed);
             ecrire (*ed, "compost-wb-chef-100.png", 2.0f);
             // Autre case : les anciennes suggestions restent, attenuees et pas cliquables, jusqu'aux nouvelles.

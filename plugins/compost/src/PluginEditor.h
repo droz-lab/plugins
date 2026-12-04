@@ -45,9 +45,17 @@ private:
 };
 
 /** Le contenu de la fenetre, dessine a la taille de base et mis a l'echelle par l'editeur (retour 1 de Fx). */
-class Contenu final : public juce::Component
+class Contenu final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
+    std::function<juce::String (juce::Point<int>)> aide; // info-bulle des zones cliquables (vide : aucune)
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const auto texte = aide ? aide (e.getPosition()) : juce::String();
+        if (texte != getTooltip())
+            setTooltip (texte);
+        setMouseCursor (texte.isNotEmpty() ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    }
     std::function<void (juce::Graphics&)> peindre;
     std::function<void()> placer;
     std::function<void (juce::Point<int>)> clic; // un clic hors des controles (etape WB : le nom d'un role, en bas)
@@ -70,7 +78,7 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override
     {
         juce::TextButton::mouseDrag (e);
-        if (! enCours && tirer != nullptr && e.getDistanceFromDragStart() > 6)
+        if (! enCours && isEnabled() && tirer != nullptr && e.getDistanceFromDragStart() > 6)
         {
             enCours = true;
             tirer();
@@ -79,7 +87,14 @@ public:
 
     void mouseUp (const juce::MouseEvent& e) override
     {
-        enCours = false;
+        // Apres avoir tire, le lacher n'est pas un clic, meme sur le bouton (sinon un glisser abandonne garderait ou
+        // libererait l'accord).
+        if (enCours)
+        {
+            enCours = false;
+            setState (juce::Button::buttonNormal);
+            return;
+        }
         juce::TextButton::mouseUp (e);
     }
 
@@ -278,6 +293,7 @@ public:
     juce::Button* boutonSuggestion (int k) const { return k >= 0 && k < nbSuggestions() ? enTete[static_cast<size_t> (k)].bouton.get() : nullptr; }
     juce::String chiffrageDuMode (int k) const { return k >= 0 && k < nbDuMode() ? mode[static_cast<size_t> (k)].chiffrage : juce::String(); }
     juce::String detail() const; // la phrase d'etat de la case
+    int boutonsCrees = 0;        // depuis la construction (tests : rien n'est refait sans raison)
 
 private:
     struct Choix
