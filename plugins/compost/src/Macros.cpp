@@ -60,11 +60,11 @@ Macros::Macros (juce::AudioProcessor& p) : processor (p)
     const auto& parametres = processor.getParameters();
     nbParametres = parametres.size();
     hote = std::make_unique<std::atomic<juce::uint32>[]> (static_cast<size_t> (nbParametres));
-    gestes = std::make_unique<std::atomic<bool>[]> (static_cast<size_t> (nbParametres));
+    gestes = std::make_unique<std::atomic<int>[]> (static_cast<size_t> (nbParametres));
     for (int i = 0; i < nbParametres; ++i)
     {
         hote[static_cast<size_t> (i)] = 0;
-        gestes[static_cast<size_t> (i)] = false;
+        gestes[static_cast<size_t> (i)] = 0;
     }
     rangsMacros.fill (-1);
     for (int i = 0; i < nbParametres; ++i)
@@ -97,28 +97,39 @@ bool Macros::estMacro (int index) const noexcept
 
 void Macros::parameterValueChanged (int index, float)
 {
-    // Peut venir du fil audio (automation de l'hote) : des atomiques seulement.
-    if (index < 0 || index >= nbParametres || estMacro (index))
+    // Peut venir du fil audio (automation de l'hote) : des atomiques seulement. Les macros aussi sont suivies (une macro
+    // que l'hote automatise ne se recale pas a un changement de page).
+    if (index < 0 || index >= nbParametres)
         return;
-    if (ecriture.load() || interne.load() > 0 || gestes[static_cast<size_t> (index)].load())
+    if (ecriture.load() || interne.load() > 0 || gestes[static_cast<size_t> (index)].load() > 0)
         return;
     hote[static_cast<size_t> (index)].store (juce::Time::getMillisecondCounter() | 1u);
 }
 
 void Macros::parameterGestureChanged (int index, bool debut)
 {
+    // Appele sous le verrou des rappels du reglage : rien de lourd ici (l'assignation se fait dans suivre()).
     if (index < 0 || index >= nbParametres)
         return;
-    gestes[static_cast<size_t> (index)].store (debut);
-    // Apprentissage : un geste de l'interface (fil de message) sur un reglage qui n'est pas une macro.
-    if (debut && enApprentissage >= 0 && ! ecriture.load() && ! estMacro (index)
+    auto& g = gestes[static_cast<size_t> (index)];
+    if (debut)
+        g.fetch_add (1);
+    else if (g.fetch_sub (1) <= 0)
+        g.store (0);
+    // Apprentissage : un geste de l'interface (fil de message) sur un reglage qui n'est pas une macro, ni une ecriture
+    // du plugin lui-meme (emplacement, pupitres, macro).
+    if (debut && enApprentissage >= 0 && ! ecriture.load() && interne.load() == 0 && ! estMacro (index)
         && juce::MessageManager::existsAndIsCurrentThread())
-        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (processor.getParameters()[index]))
-        {
-            const int k = enApprentissage;
-            enApprentissage = -1;
-            assigner (k, r->getParameterID());
-        }
+        appris.store (index);
+}
+
+int Macros::rangDe (const juce::String& id) const noexcept
+{
+    const auto& parametres = processor.getParameters();
+    for (int i = 0; i < nbParametres; ++i)
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (parametres[i]); r != nullptr && r->getParameterID() == id)
+            return i;
+    return -1;
 }
 
 juce::RangedAudioParameter* Macros::parametre (const juce::String& id) const
@@ -155,7 +166,10 @@ void Macros::recaler (int k)
 {
     // La macro se pose la ou est son premier reglage dans sa plage : la toucher ne fait rien sauter.
     const auto& m = macro (k);
-    if (m.cibles.empty())
+    const int r = rangsMacros[static_cast<size_t> (k)];
+    const bool tenue = r >= 0 && hote[static_cast<size_t> (r)].load() != 0
+                       && juce::Time::getMillisecondCounter() - hote[static_cast<size_t> (r)].load() < tenueHote;
+    if (m.cibles.empty() || tenue) // une macro que l'hote automatise reste ou il la met
     {
         vues[static_cast<size_t> (k)] = valeurMacro (k);
         return;
@@ -171,6 +185,9 @@ void Macros::recaler (int k)
 
 void Macros::ecrireCible (juce::RangedAudioParameter& p, float normalisee)
 {
+    // Un reglage qu'on est en train de tirer (souris, autre geste) n'est pas ecrit : le geste gagne.
+    if (const int i = p.getParameterIndex(); i >= 0 && i < nbParametres && gestes[static_cast<size_t> (i)].load() > 0)
+        return;
     // Le pas du reglage (un menu, un entier) : la valeur qu'il prendra vraiment.
     const float voulue = p.convertTo0to1 (p.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, normalisee)));
     if (std::abs (p.getValue() - voulue) < 1.0e-6f)
@@ -184,14 +201,11 @@ void Macros::ecrireCible (juce::RangedAudioParameter& p, float normalisee)
 
 bool Macros::tenuParHote (const juce::String& id) const noexcept
 {
-    const auto& parametres = processor.getParameters();
-    for (int i = 0; i < nbParametres; ++i)
-        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (parametres[i]); r != nullptr && r->getParameterID() == id)
-        {
-            const auto t = hote[static_cast<size_t> (i)].load();
-            return t != 0 && juce::Time::getMillisecondCounter() - t < tenueHote;
-        }
-    return false;
+    const int i = rangDe (id);
+    if (i < 0)
+        return false;
+    const auto t = hote[static_cast<size_t> (i)].load();
+    return t != 0 && juce::Time::getMillisecondCounter() - t < tenueHote;
 }
 
 void Macros::appliquer (int k, float v)
@@ -203,6 +217,13 @@ void Macros::appliquer (int k, float v)
 
 void Macros::suivre()
 {
+    if (const int i = appris.exchange (-1); i >= 0 && enApprentissage >= 0)
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (processor.getParameters()[i]))
+        {
+            const int k = enApprentissage;
+            enApprentissage = -1;
+            assigner (k, r->getParameterID(), 0.0f, 1.0f, true); // deja la : sa plage est gardee
+        }
     for (int k = 0; k < nb; ++k)
     {
         const float v = valeurMacro (k);
@@ -217,7 +238,11 @@ void Macros::choisirPage (int page)
 {
     page = juce::jlimit (0, nbPages - 1, page);
     suivre(); // ce qui a bouge sur l'ancienne page s'applique a ses reglages, pas a ceux de la nouvelle
-    pageCourante = page;
+    {
+        const juce::ScopedLock garde (verrou);
+        pageCourante = page;
+        historique.clear(); // un tirage d'une autre page ne s'annule pas ici
+    }
     enApprentissage = -1;
     for (int k = 0; k < nb; ++k)
         recaler (k);
@@ -235,7 +260,7 @@ void Macros::retablirPage()
         recaler (k);
 }
 
-bool Macros::assigner (int k, const juce::String& id, float min, float max)
+bool Macros::assigner (int k, const juce::String& id, float min, float max, bool garderPlage)
 {
     if (k < 0 || k >= nb)
         return false;
@@ -254,8 +279,11 @@ bool Macros::assigner (int k, const juce::String& id, float min, float max)
         for (auto& c : m.cibles)
             if (c.id == id)
             {
-                c.min = min;
-                c.max = max;
+                if (! garderPlage)
+                {
+                    c.min = min;
+                    c.max = max;
+                }
                 return true;
             }
         if (static_cast<int> (m.cibles.size()) >= ciblesMax)
@@ -349,7 +377,7 @@ bool Macros::annuler()
     historique.pop_back();
     // Les reglages d'abord, tels qu'ils etaient (une plage ne les retrouve pas toujours), puis les macros sans effet.
     for (auto it = avant.reglages.rbegin(); it != avant.reglages.rend(); ++it)
-        if (auto* p = parametre (it->first))
+        if (auto* p = parametre (it->first); p != nullptr && ! tenuParHote (it->first))
             ecrireCible (*p, it->second);
     for (int k = 0; k < nb; ++k)
         poserMacro (k, avant.macros[static_cast<size_t> (k)]);

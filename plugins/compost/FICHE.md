@@ -79,6 +79,10 @@ bande des parties, Enchainer : les parties s'enchainent seules en lecture, chacu
 mode sur leur ligne, banque de progressions a droite (12 etiquettes de style qui sont les poids, recherche rapide d'un
 chiffrage, filtre par famille, Commune -> Rare et le de) ; la page passe a 1100 x 880. Un Set 0.1.x s'ouvre en forme
 Boucle, ses emplacements, sa progression et son son inchanges.
+Version 0.1.14 (2026-12-04, etape XM de la chaine 5) : bandeau des 8 macros sous le bandeau superieur (`macro_1` a
+`macro_8`, automatisables et mappables dans Live), chacune pilote jusqu'a 6 reglages avec leur plage ; pages Jeu,
+Rythme, Melodie, Libre ; "Assigner" puis toucher un controle ; un de seme qui tire les macros, annulable. Un Set 0.1.x
+s'ouvre avec les pages par defaut et sonne pareil.
 
 ## Intention
 
@@ -251,6 +255,14 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Vaut pour les accords de la piste (et pour sa basse avant 0.1.12). Propre a l'instance |
 | communes_basse | Notes communes de la basse | Tenues, Rejouees | Rejouees | La meme note de basse sous deux accords voisins, quand la basse suit un motif plaque : rejouee a chaque accord, ou tenue. Propre a l'instance ; depuis 0.1.12 (55e reglage, retour 13 du 04/12) ; un etat d'avant prend la valeur de son `communes` |
 | port_virtuel | Port MIDI (menu "Coupe" ou un port du systeme) | Coupe, Allume | Coupe | Envoie aussi la sortie de l'instance (basse canal 1, accords canal 2) sur un port MIDI du systeme, choisi par son nom (garde dans l'etat, `port_nom`) ; sous Windows, un bouclage de Windows MIDI Services cree avant. Dans Live, chaque piste de son ecoute ce port sur son canal. Envoi sur un fil a part (jamais le fil audio), retard non compense, pas d'export hors temps reel. Propre a l'instance, pas range dans les emplacements. Essai, en attente de l'essai dans Live (0.0.13) |
+| macro_1 | Macro 1 | 0 a 100 % | 0 % (posee sur son reglage) | Bandeau des macros (0.1.14, retour 3 du 04/12) : pilote les reglages qu'on lui assigne dans la page courante, chacun de son min a son max (min au-dessus du max : sens inverse). Automatisable et mappable dans Live. Une instance neuve, un changement de page et un etat d'avant 0.1.14 la posent sur son premier reglage (rien ne saute). Depuis 0.1.14 (58e reglage) |
+| macro_2 | Macro 2 | 0 a 100 % | 0 % | Comme macro_1 (59e) |
+| macro_3 | Macro 3 | 0 a 100 % | 0 % | Comme macro_1 (60e) |
+| macro_4 | Macro 4 | 0 a 100 % | 0 % | Comme macro_1 (61e) |
+| macro_5 | Macro 5 | 0 a 100 % | 0 % | Comme macro_1 (62e) |
+| macro_6 | Macro 6 | 0 a 100 % | 0 % | Comme macro_1 (63e) |
+| macro_7 | Macro 7 | 0 a 100 % | 0 % | Comme macro_1 (64e) |
+| macro_8 | Macro 8 | 0 a 100 % | 0 % | Comme macro_1 (65e) |
 
 Les defauts de l'arpege, de la melodie et de `communes_basse` sont ceux d'une instance neuve depuis la 0.1.12 (retours
 12, 13 et 15 de Fx du 04/12) ; le moteur, la recette et la ligne de commande gardent les leurs (1/16, gate 80 %,
@@ -263,10 +275,11 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.13 (etapes W, WB et X de `paliers/CHAINE-5.md` : bandeau superieur, partition d'orchestre, selecteur d'accords
-en bandeau, bandeau des motifs, forme du morceau, tonalite et mode, banque de progressions ; les macros viennent a
-l'etape XM). De haut en bas, une seule fenetre : bandeau superieur, forme du morceau (chef), puis a gauche tonalite et
-mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le bandeau des motifs.
+Etat 0.1.14 (etapes W, WB, X et XM de `paliers/CHAINE-5.md` : bandeau superieur, bandeau des macros, partition
+d'orchestre, selecteur d'accords en bandeau, bandeau des motifs, forme du morceau, tonalite et mode, banque de
+progressions). De haut en bas, une seule fenetre : bandeau superieur, bandeau des macros, forme du morceau (chef), puis
+a gauche tonalite et mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le
+bandeau des motifs.
 
 - Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 880 (780 avant 0.1.13 : la forme, la
   tonalite et la banque prennent leur place sans tasser la partition) et mise a l'echelle de la fenetre,
@@ -277,6 +290,22 @@ mode et la partition, a droite la banque de progressions, puis le selecteur d'ac
 - En-tete Droz. Bandeau superieur, le meme sur un chef et un pupitre : Mode (Chef, Pupitre), Sortie (Son role, 4 voix),
   Chiffrage (Classique, Moderne), Port MIDI, Redemarrage (Instantane, Mesure, Cycle), Ecoute avec un casque (volume du
   son interne), Taille, et l'etat en deux lignes (lecture et tempo ; pupitres vus, ou "Suit le chef"). Un filet dessous.
+- Bandeau des macros (0.1.14, retour 3 du 04/12 ; `src/Macros.h`), sur un chef comme sur un pupitre, 52 points de haut :
+  "Macros" et le menu des pages (Jeu, Rythme, Melodie, Libre ; dernier article : "Retablir la page ..."), huit petits
+  potards (`macro_1` a `macro_8`) avec le nom et la valeur de ce qu'ils pilotent ("Accords 4" ; "x2" si deux reglages ;
+  "libre" sans reglage ; nom en orange pendant l'apprentissage), le de (tire les macros assignees) et "Annuler". Clic sur
+  le nom d'une macro : son detail a la place des potards, "Macro 8 / Mouvement", "Assigner" (allume : le prochain
+  controle touche sur la page s'ajoute, sur toute sa plage), "Fini", et une colonne par reglage (6 au plus) : son nom
+  ("(hote)" quand l'hote le tient), "x" pour le retirer, curseurs Min et Max (double-clic : 0 et 100 %). Pages par
+  defaut : Jeu (Commune -> Rare, Accords, Sons, Conduite des voix, Motif, Duree d'un accord, Notes communes, Tonique),
+  Rythme (patron, remplissage, basse et kick, jeu et approche de basse, vitesse et gate d'arpege, Redemarrage), Melodie
+  (densite, ambitus, phrase, ornements, ordre, octaves et redemarrage d'arpege, "Mouvement" = densite de melodie et
+  vitesse d'arpege), Libre (vide). Assignations, plages, page courante et numero du tirage gardes dans l'etat (`MACROS`).
+  Regles : une macro ecrit sur le fil de message (minuterie, 20 fois par seconde), jamais dans processBlock, et
+  seulement quand elle bouge ; un reglage change par l'hote hors geste (automation) dans les 2 dernieres secondes n'est
+  pas touche (l'hote gagne), un reglage qu'on tire non plus ; changer de page ne change aucun reglage ; au rechargement
+  d'un Set, rien ne s'applique. Le de est seme (le n-ieme tirage donne toujours les memes valeurs) ; Annuler remet les
+  macros et leurs reglages exactement (16 tirages, sur la meme page).
 - Sous le bandeau, chef (0.1.13, retours 4 et 6 du 04/12) : la forme du morceau. Le menu "Forme du morceau" (les formes
   de la plus courante a la plus rare, celles des styles allumes d'abord), la bande des parties (une case par partie
   dans l'ordre de la forme : Intro, Couplet, Refrain... ; la partie jouee pleine en orange, les autres passages du meme
@@ -531,6 +560,13 @@ et mode, banque au-dessus du selecteur, partition d'au moins 300 points) ; pupit
 rouvert (Boucle, progression, emplacements) ; Enchainer en lecture, redemarrage Instantane, cycles de 2, 3 et 4 cases :
 la basse de chaque mesure est celle de la partie attendue, case par case, sur la forme entiere puis la reprise.
 
+Etape XM (0.1.14) : `macro_1` a `macro_8` aux rangs 57 a 64 ; pages par defaut, macros posees sur leurs reglages ;
+assignation (plage, sens inverse, deux reglages, 6 au plus, retrait) ; apprentissage par un geste (pas une macro) ;
+l'hote gagne, un reglage tire reste au geste, les ecritures du plugin ne comptent pas ; changer de page ne change aucun
+reglage ; etat (page et assignations gardees, rien ne s'applique au rechargement), etat d'avant XM, arbre abime ; de
+seme (deux instances, memes valeurs), annulable exactement, rejouable, macro libre immobile ; interface (bandeau sous le
+bandeau superieur, potards relies, detail, Assigner puis un geste, Min / Max, retrait, de et Annuler, pupitre).
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -539,6 +575,14 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Chaine 5, etape XM (0.1.14). SUPPOSE : quatre pages fixes (Jeu, Rythme, Melodie, Libre), modifiables, sans page
+  ajoutee ni renommee ; 6 reglages par macro ; une macro n'a pas de nom a elle (celui de son reglage, sinon "Macro n",
+  sauf "Mouvement") ; l'hote "gagne" pendant 2 s apres son dernier changement ; la page de 1100 x 880 est gardee et la
+  partition cede 64 points (290 au lieu de 354) ; le bandeau est aussi sur un pupitre ; le de ne tire que les macros
+  assignees, de 0 a 100 % par centiemes ; une macro automatisee dans Live suit l'automation a 20 Hz (pour un rendu
+  exact hors temps reel, automatiser les reglages eux-memes). Dans Live, une macro qui bouge un reglage automatise
+  dans le Set peut desactiver cette automation (Live voit un geste) : a essayer.
 
 - Chaine 5, etape X (0.1.13). SUPPOSE : une partie dure un tour de son cycle (pas de nombre de repetitions par partie) ;
   la page passe a 1100 x 880 ; aucune etiquette allumee = tous les styles a parts egales ; le filtre par style de la

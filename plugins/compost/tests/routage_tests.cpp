@@ -6120,9 +6120,9 @@ void etapeX()
                                && zone (editeur->menuTonique()).getY() == zone (editeur->menuGamme()).getY()
                                && zone (editeur->menuGamme()).getBottom() < zone (cycle).getY() && zone (cycle).getRight() < banque.getX()
                                && zone (editeur->menuForme()).getBottom() < banque.getY() && banque.getBottom() < zone (editeur->selecteurOuvert()).getY()
-                               && zone (bande).getRight() < zone (editeur->boutonEnchainer()).getX() && zone (cycle).getHeight() >= 300
+                               && zone (bande).getRight() < zone (editeur->boutonEnchainer()).getX() && zone (cycle).getHeight() >= 280 // 300 avant l'etape XM (le bandeau des macros prend 64 points)
                                && zone (liste).getHeight() >= 180 && editeur->montre (bande) && editeur->montre (editeur->etiquetteStyle (11));
-            verifier (place, "etape X : forme, tonalite et mode, banque a droite au-dessus du selecteur, partition d'au moins 300 points",
+            verifier (place, "etape X : forme, tonalite et mode, banque a droite au-dessus du selecteur, partition d'au moins 280 points",
                       juce::String (zone (cycle).getHeight()) + " / " + juce::String (zone (liste).getHeight()));
 
             // Captures : le chef a 100 % (case et partie choisies) et a 150 %.
@@ -6367,9 +6367,11 @@ void etapeXM()
         // Apprentissage : "Assigner", puis un geste sur un controle : son reglage va a la macro.
         m.apprendre (2);
         geste (p, "melodie_phrase", norme (p, "melodie_phrase"));
+        m.suivre(); // l'assignation se fait a la minuterie (pas dans le rappel du geste)
         const bool appris = m.apprentissage() == -1 && m.macro (2).cibles.size() == 1 && m.macro (2).cibles[0].id == "melodie_phrase";
         m.apprendre (3);
         geste (p, "macro_5", 0.5f); // une macro ne s'assigne pas
+        m.suivre();
         verifier (appris && m.apprentissage() == 3 && m.macro (3).cibles.empty(), "etape XM : apprentissage : le prochain reglage touche va a la macro (pas une macro)");
         m.apprendre (-1);
 
@@ -6384,8 +6386,16 @@ void etapeXM()
             const Macros::Interne interne (m);
             hote (p, "basse_jeu", 0.5f);
         }
-        verifier (tenu && ! m.tenuParHote ("basse_jeu") && ! m.tenuParHote ("arpege_gate"),
-                  "etape XM : un reglage automatise par l'hote reste a l'hote ; les ecritures du plugin ne comptent pas");
+        // Un reglage qu'on tire (geste en cours) n'est pas ecrit par la macro.
+        auto* gate = p.apvts.getParameter ("arpege_gate");
+        const float gateAvant = gate->getValue();
+        gate->beginChangeGesture();
+        geste (p, "macro_1", 0.0f);
+        m.suivre();
+        const bool tire = proche (gate->getValue(), gateAvant);
+        gate->endChangeGesture();
+        verifier (tenu && tire && ! m.tenuParHote ("basse_jeu") && ! m.tenuParHote ("arpege_gate"),
+                  "etape XM : un reglage automatise par l'hote reste a l'hote, un reglage qu'on tire reste au geste ; les ecritures du plugin ne comptent pas");
 
         // Pages : changer de page ne change aucun reglage, les macros se posent sur ceux de la page.
         juce::Array<float> avant;
@@ -6532,6 +6542,7 @@ void etapeXM()
             bande.actualiser();
             ecrire (*ed, "compost-xm-assigner.png", 2.0f);
             geste (p, "arpege_gate", norme (p, "arpege_gate"));
+            p.lesMacros().suivre();
             bande.actualiser();
             detail = detail && p.lesMacros().macro (7).cibles.size() == 3 && bande.minimum (2).isVisible();
             bande.maximum (2).setValue (0.5, juce::sendNotificationSync);

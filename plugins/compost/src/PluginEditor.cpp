@@ -2079,14 +2079,18 @@ void Crans::paint (juce::Graphics& g)
 
 void Crans::mouseUp (const juce::MouseEvent& e)
 {
-    // Un clic sur une option la choisit (le curseur prend la valeur : l'attache en fait un geste complet).
+    // Un clic sur une option la choisit. Un geste complet pour l'hote et les macros (etape XM : l'attache seule n'en fait
+    // pas, le clic passait pour une automation).
     if (! isEnabled() || options.isEmpty() || e.mouseWasDraggedSinceMouseDown())
         return;
     int meilleure = 0;
     for (int i = 1; i < options.size(); ++i)
         if (std::abs (xOption (i) - e.position.x) < std::abs (xOption (meilleure) - e.position.x))
             meilleure = i;
-    curseur.setValue (curseur.getMinimum() + meilleure, juce::sendNotificationSync);
+    {
+        const juce::Slider::ScopedDragNotification geste (curseur);
+        curseur.setValue (curseur.getMinimum() + meilleure, juce::sendNotificationSync);
+    }
     repaint();
 }
 
@@ -3493,7 +3497,7 @@ void BandeMacros::placer()
         if (! la)
             continue;
         auto haut = col.removeFromTop (18);
-        x.setBounds (haut.removeFromRight (18));
+        x.setBounds (haut.removeFromRight (24));
         col.removeFromTop (2);
         lo.setBounds (col.removeFromTop (14).withTrimmedLeft (26));
         col.removeFromTop (2);
@@ -3630,7 +3634,7 @@ void BandeMacros::paint (juce::Graphics& g)
         const bool hote = macros.tenuParHote (cible.id);
         g.setFont (droz::ui::body (11.0f));
         g.setColour (hote ? c::dim : c::text);
-        g.drawFittedText (macros.nomReglage (cible.id) + (hote ? utf8 (" (hôte)") : juce::String()), col.withHeight (18).withTrimmedRight (20),
+        g.drawFittedText (macros.nomReglage (cible.id) + (hote ? utf8 (" (hôte)") : juce::String()), col.withHeight (18).withTrimmedRight (28),
                           juce::Justification::centredLeft, 1, 0.8f);
         g.setColour (c::dim);
         g.setFont (droz::ui::caps (8.0f));

@@ -66,7 +66,7 @@ public:
 
     /** Ajoute un reglage a une macro de la page courante, plage min / max (normalisee). Faux : macro pleine, reglage
         inconnu, ou c'est une macro. Deja la : sa plage est remise. La premiere cible recale la macro sur elle. */
-    bool assigner (int macro, const juce::String& id, float min = 0.0f, float max = 1.0f);
+    bool assigner (int macro, const juce::String& id, float min = 0.0f, float max = 1.0f, bool garderPlage = false);
     void retirer (int macro, int cible);
     void reglerPlage (int macro, int cible, float min, float max);
 
@@ -137,7 +137,9 @@ private:
     // Par rang de parametre (getParameters) : date du dernier changement hors geste (ms, 0 : jamais), geste en cours.
     int nbParametres = 0;
     std::unique_ptr<std::atomic<juce::uint32>[]> hote;
-    std::unique_ptr<std::atomic<bool>[]> gestes;
+    std::unique_ptr<std::atomic<int>[]> gestes; // gestes en cours (compteur)
+    std::atomic<int> appris { -1 }; // rang du reglage touche pendant l'apprentissage, pris par suivre()
+    int rangDe (const juce::String& id) const noexcept;
     std::array<int, nb> rangsMacros {};
     mutable juce::CriticalSection verrou; // les pages : fil de message, et la sauvegarde (un autre fil chez certains hotes)
     std::atomic<int> interne { 0 };

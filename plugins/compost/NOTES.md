@@ -37,6 +37,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.13 (2026-12-04) : etape X de la chaine 5 (forme du morceau et bande des parties a la place des emplacements,
   Enchainer, tonalite et mode sur leur ligne, banque de progressions : etiquettes de style, recherche). Detail en fin de
   fichier.
+- v0.1.14 (2026-12-04) : etape XM de la chaine 5 (bandeau des 8 macros, pages, apprentissage, de seme et annulable).
+  Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -788,3 +790,44 @@ W".
 - Prochaine etape : XM (bandeau des 8 macros) ; la page aura besoin d'environ 50 points de plus ou d'une partition plus
   basse.
 
+## Etape XM : bandeau des 8 macros (2026-12-04), version 0.1.14
+
+- Avant tout : boucle lue (aucune reponse depuis le 04/12 10:00), aucun commentaire sur l'artefact de la maquette, pas
+  de "Reste de l'etape X". Garde d'ordre : PR 128 (X) fusionnee a 13:13 UTC ; verrou pose a 13:2x UTC.
+- Sources lues le 04/12 : Live 12, manuel, chapitre 24 "Instrument, Drum and Effect Racks" (Macro Controls : Map, une
+  macro sur plusieurs reglages, Min / Max par assignation, Min au-dessus de Max = inverse, Rand qui tire les macros
+  assignees, variations) ; Bitwig Studio, guide, "MIDI Controllers" (Remote Controls : 8 controles par page, pages de
+  preset, assigner = cliquer le controle puis le reglage). Repris : Map par un geste, plages, inversion, de sur les
+  seules macros assignees, pages de 8. Pas repris : nom et couleur propres a la macro, variations (le de et les
+  emplacements en tiennent lieu), Live grise le reglage pilote (ici il reste reglable : dernier geste gagnant).
+- `src/Macros.h/.cpp` (`compost_plugin::Macros`, cree a la fin du constructeur du processeur) : 4 pages de 8 macros,
+  cibles (id, min, max normalises), 6 par macro. Ecoute tous les parametres (`AudioProcessorParameter::Listener`) :
+  `parameterValueChanged` (fil audio possible, atomiques seulement) note la date d'un changement hors geste, hors
+  ecriture d'une macro et hors ecriture du plugin (`Macros::Interne`, pose autour des synchronisations de la minuterie
+  et de setStateInformation) : c'est l'hote ; `tenuParHote` = moins de 2 s. `parameterGestureChanged` compte les gestes
+  et note le reglage touche pendant l'apprentissage ; l'assignation se fait dans `suivre()` (pas sous le verrou des
+  rappels de JUCE). `suivre()` (minuterie du processeur, avant les synchronisations, pas pendant un chargement) : une
+  macro qui a bouge ecrit ses cibles (geste complet, au pas du reglage), sauf celles que l'hote tient ou qu'on tire.
+  `recaler` pose une macro sur son premier reglage (instance neuve, page, premiere cible, etat d'avant XM), sauf si
+  l'hote l'automatise. De : SplitMix64 du numero du tirage et de la macro, au centieme ; Annuler remet les reglages
+  (sauf ceux de l'hote) puis les macros sans effet ; l'historique se vide au changement de page.
+- Etat : enfant `MACROS` (page, tirage, PAGE > MACRO > CIBLE), retire de l'arbre avant replaceState, relu avec
+  tolerance (page hors bornes, reglage inconnu ou macro ignores, valeurs non finies) ; `apresChargement` : les macros
+  relues ne s'appliquent pas. Pas de changement de `version_etat`.
+- Interface : `BandeMacros` (PluginEditor.h), sous le bandeau superieur, chef et pupitre (voir FICHE.md, Interface). La
+  page reste a 1100 x 880 : la partition passe de 354 a 290 points (le test de l'etape X demande 280 au lieu de 300).
+- Corrige au passage : un clic sur une option d'un curseur a crans (`Crans::mouseUp`) n'etait pas un geste pour l'hote
+  (l'attache de JUCE ne fait begin / end qu'au glisser) : il passe par `ScopedDragNotification`.
+- Relecture par un second agent (lecture seule), corrections faites : l'apprentissage ignorait les ecritures de la
+  minuterie mais pas celles du plugin (Enchainer, demandes des pupitres) ; une macro n'ecrit plus un reglage qu'on tire
+  (gestes comptes) ; assignation sortie du rappel de geste ; une macro automatisee ne se recale pas ; un
+  reapprentissage garde la plage reglee ; Annuler laisse les reglages de l'hote. Laisse, a savoir : si un hote charge
+  l'etat hors du fil de message pendant que la minuterie lit les pages, une course reste possible (Live charge sur le
+  fil de message) ; apres un rappel d'emplacement, les macros ne sont pas recalees (le premier mouvement fait sauter le
+  reglage vers la plage).
+- Verifie : ctest, pluginval niveau 5 (SUCCESS), `droz.py fiche-params`. Captures regardees (`compost-xm-chef-100`,
+  `-detail`, `-assigner`, `-de`, `-chef-150`, `-pupitre-100`) et comparees a `docs/habillage.png`.
+- Pas de rendu MP3 : le son ne change pas (les macros ecrivent dans les reglages existants).
+- A essayer par Fx dans Live : mapper Macro 1 a un bouton du controleur, Assigner sur un curseur, le de ; une macro
+  automatisee dans l'arrangement ; ce que fait Live quand une macro bouge un reglage qui a sa propre automation.
+- Prochaine etape : Y (duree et motif par case).
