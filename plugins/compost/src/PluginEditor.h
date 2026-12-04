@@ -468,6 +468,61 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ListeProgressions)
 };
 
+/** Le bandeau des macros (etape XM, retour 3 de Fx du 04/12 ; src/Macros.h), sous le bandeau superieur : le menu des
+    pages, huit petits potards (reglages "macro_1" a "macro_8" de l'hote) avec le nom et la valeur de ce qu'ils pilotent,
+    le de qui tire leurs valeurs et "Annuler". Un clic sur le nom d'une macro ouvre son detail a la place des potards :
+    ses reglages (jusqu'a 6), chacun avec sa plage min / max et "x" pour le retirer ; "Assigner" puis toucher un controle
+    de la page l'ajoute ; "Fini" revient aux potards. Couleurs, polices et controles de droz::ui. */
+class BandeMacros final : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit BandeMacros (PluginProcessor&);
+    ~BandeMacros() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    juce::String getTooltip() override;
+
+    static constexpr int hauteur = 52;
+    void ouvrir (int macro); // -1 : les potards
+    int ouverte() const noexcept { return detail; }
+    void actualiser();       // minuterie de l'editeur : textes, page, detail apres un apprentissage
+    int macroSous (juce::Point<int>) const; // la zone du nom d'une macro, -1 : aucune
+
+    // Tests et capture.
+    juce::Slider& potard (int k) noexcept { return potards[static_cast<size_t> (juce::jlimit (0, 7, k))]; }
+    juce::ComboBox& menuPages() noexcept { return pages; }
+    juce::Button& boutonDe() noexcept { return de; }
+    juce::Button& boutonAnnuler() noexcept { return annuler; }
+    juce::Button& boutonAssigner() noexcept { return assigner; }
+    juce::Slider& minimum (int i) noexcept { return mins[static_cast<size_t> (juce::jlimit (0, 5, i))]; }
+    juce::Slider& maximum (int i) noexcept { return maxs[static_cast<size_t> (juce::jlimit (0, 5, i))]; }
+    juce::Button& boutonRetirer (int i) noexcept { return retraits[static_cast<size_t> (juce::jlimit (0, 5, i))]; }
+
+private:
+    void placer();
+    void remplirPages();
+    juce::Rectangle<int> zoneNom (int k) const;
+
+    PluginProcessor& processor;
+    compost_plugin::Macros& macros;
+    juce::ComboBox pages;
+    std::array<juce::Slider, compost_plugin::Macros::nb> potards;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> attaches;
+    juce::ShapeButton de { "de macros", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent };
+    juce::TextButton annuler, assigner, fini;
+    std::array<juce::Slider, compost_plugin::Macros::ciblesMax> mins, maxs;
+    std::array<juce::TextButton, compost_plugin::Macros::ciblesMax> retraits;
+    std::array<juce::Rectangle<int>, compost_plugin::Macros::nb> cellules {};
+    std::array<juce::Rectangle<int>, compost_plugin::Macros::ciblesMax> colonnes {};
+    juce::Rectangle<int> zoneTitre, zoneEntete;
+    int detail = -1;
+    int survolee = -1;
+    juce::String vu; // ce que montre le bandeau (repeint quand ca change)
+    int ciblesVues = -1, pageVue = -1;
+};
+
 class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer
 {
 public:
@@ -496,6 +551,7 @@ public:
     ListeProgressions& listeProgressions() noexcept { return liste; }
     // Etape X : forme du morceau, etiquettes de style de la banque.
     BandeParties& bandeParties() noexcept { return parties; }
+    BandeMacros& bandeMacros() noexcept { return macros; } // etape XM
     juce::ComboBox& menuForme() noexcept { return forme; }
     juce::Button& boutonEnchainer() noexcept { return enchainer; }
     juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
@@ -564,6 +620,7 @@ private:
     juce::String formesVues;     // ordre du menu montre (styles allumes)
     juce::String poidsDesFormes; // poids pour lesquels il a ete classe
     BandeParties parties { processor };
+    BandeMacros macros { processor }; // etape XM : sous le bandeau superieur
     juce::ToggleButton enchainer;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attacheEnchainer;
     juce::Rectangle<int> zoneRang; // libelle du curseur Commune -> Rare dans la banque

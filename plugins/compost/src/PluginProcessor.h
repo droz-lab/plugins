@@ -6,6 +6,7 @@
 #include <droz/dsp.h>
 
 #include "Chef.h"
+#include "Macros.h"
 #include "PortVirtuel.h"
 
 #include "compost/formes.h"
@@ -255,15 +256,27 @@ public:
     // Fil de l'interface seulement (verrou bloquant bref).
     compost_plugin::Table tableVue() const;
 
+    // Bandeau des macros (etape XM, src/Macros.h) : huit reglages "macro_1" a "macro_8" (declares apres tous les autres),
+    // leurs assignations par page, le de. Fil de message.
+    compost_plugin::Macros& lesMacros() noexcept { return *macros; }
+
 private:
+    std::unique_ptr<compost_plugin::Macros> macros; // cree a la fin du constructeur (les parametres d'abord)
+
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     void timerCallback() override
     {
-        synchroniserEmplacement();
-        synchroniserForme();
-        synchroniserPartie();
-        synchroniserRoles();
+        // Etape XM : les macros d'abord (comme un geste), puis ce que le plugin ecrit lui-meme (pas l'hote).
+        if (! chargement.load())
+            macros->suivre();
+        {
+            const compost_plugin::Macros::Interne interne (*macros);
+            synchroniserEmplacement();
+            synchroniserForme();
+            synchroniserPartie();
+            synchroniserRoles();
+        }
         portVirtuel.suivre (pPort->load() > 0.5f);
     }
 

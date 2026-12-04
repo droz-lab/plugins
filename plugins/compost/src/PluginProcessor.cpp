@@ -194,12 +194,14 @@ PluginProcessor::PluginProcessor()
         [this] { return partage().meneur.load() == identifiant; },
         identifiant,
         [this] (const compost_plugin::Choix& vu, const compost_plugin::Choix& nouveau) { return retenirChoix (vu, nouveau); });
+    macros = std::make_unique<compost_plugin::Macros> (*this);
     startTimerHz (20);
 }
 
 PluginProcessor::~PluginProcessor()
 {
     stopTimer();
+    macros.reset(); // retire ses rappels des parametres
     compositeur.reset(); // arrete le fil du chef avant que les parametres disparaissent
     declarerChef (false);
     partage().instances.fetch_sub (1);
@@ -430,6 +432,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                                                                  : juce::String ("Forme ") + juce::String (v);
                                                                          })));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "enchainer", 1 }, juce::String::fromUTF8 ("Enchaîner les parties"), false));
+
+    // Etape XM (retour 3 de Fx du 04/12), declares apres tous les autres (rangs 58 a 65) : huit macros, 0 a 100 %,
+    // automatisables et mappables dans Live. Ce qu'elles pilotent (par page) est garde dans l'etat ("MACROS"), pas dans
+    // des parametres : une macro sans assignation ne fait rien.
+    for (int k = 0; k < compost_plugin::Macros::nb; ++k)
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { compost_plugin::Macros::ids[k], 1 }, "Macro " + juce::String (k + 1), juce::NormalisableRange<float> (0.0f, 1.0f),
+            0.0f, juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })));
 
     return layout;
 }
@@ -2273,8 +2283,9 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     const juce::ScopedLock verrou (verrouEmplacements);
     auto state = apvts.copyState();
     state.setProperty ("version_etat", stateVersion, nullptr);
-    for (const char* type : { "CASES", "CHOIX", "EMPLACEMENTS" })
+    for (const char* type : { "CASES", "CHOIX", "EMPLACEMENTS", "MACROS" })
         state.removeChild (state.getChildWithName (type), nullptr);
+    state.appendChild (macros->ecrire(), nullptr); // etape XM : pages, assignations, tirages du de
 
     const auto ecrireCases = [] (juce::ValueTree& arbre, const compost_plugin::CasesSaisies& c)
     {
@@ -2349,6 +2360,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return; // etat illisible : on garde les reglages courants plutot que de planter
 
     auto state = juce::ValueTree::fromXml (*xml);
+    const compost_plugin::Macros::Interne interne (*macros); // ce que l'etat ecrit n'est pas un geste de l'hote
+    const auto macrosLues = state.getChildWithName ("MACROS");
+    state.removeChild (macrosLues, nullptr);
     chargement = true; // la minuterie ne touche plus aux emplacements ni aux parametres jusqu'a la fin
     // Etat d'avant la version 2 : quatre roles (Basse, Accords, Arpege, Melodie). Arpege et Melodie deviennent Accords.
     if (static_cast<int> (state.getProperty ("version_etat", 1)) < 2)
@@ -2543,6 +2557,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         choisie = {};
     }
     apvts.replaceState (state);
+    // Etape XM : les pages et assignations relues ; les macros relues ne s'appliquent pas (le Set sonne pareil), un
+    // etat d'avant XM pose ses macros sur les reglages de la page Jeu.
+    macros->lire (macrosLues);
+    macros->apresChargement (macrosLues.isValid());
     // "role" et "partie" relus ensemble : synchroniserPartie repart de la (pas de recopie de l'un dans l'autre).
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);

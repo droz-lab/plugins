@@ -5964,7 +5964,7 @@ void etapeX()
     // Instance neuve : "forme" (Boucle) et "enchainer" (coupe) declares apres tous les autres.
     {
         PluginProcessor neuf;
-        verifier (neuf.getParameters().size() == 57 && idDe (neuf, 55) == "forme" && idDe (neuf, 56) == "enchainer"
+        verifier (neuf.getParameters().size() >= 57 && idDe (neuf, 55) == "forme" && idDe (neuf, 56) == "enchainer"
                       && idDe (neuf, 54) == "communes_basse" && valeur (neuf, "forme") == 0 && valeur (neuf, "enchainer") == 0
                       && neuf.formeEnBoucle() && neuf.planDeForme().emplacements.size() == 8
                       && neuf.getParameters()[55]->getText (neuf.getParameters()[55]->getValue(), 64) == "Boucle",
@@ -6288,6 +6288,286 @@ void etapeX()
     }
 }
 
+//==============================================================================
+// Etape XM (CHAINE-5.md, retour 3 de Fx du 04/12) : le bandeau des macros. Huit reglages macro_1 a macro_8 declares apres
+// tous les autres ; assignation (plage, sens inverse, plusieurs reglages, apprentissage par un geste) ; l'hote gagne ;
+// pages ; etat (assignations gardees, rien ne s'applique au rechargement, etat d'avant XM) ; de seme et annulable.
+void etapeXM()
+{
+    using compost_plugin::Macros;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto idDe = [] (PluginProcessor& p, int rang)
+    {
+        auto* r = dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[rang]);
+        return r != nullptr ? r->getParameterID() : juce::String();
+    };
+    const auto norme = [] (PluginProcessor& p, const char* id) { return p.apvts.getParameter (id)->getValue(); };
+    const auto geste = [] (PluginProcessor& p, const char* id, float normalisee)
+    {
+        auto* x = p.apvts.getParameter (id);
+        x->beginChangeGesture();
+        x->setValueNotifyingHost (normalisee);
+        x->endChangeGesture();
+    };
+    const auto hote = [] (PluginProcessor& p, const char* id, float normalisee) { p.apvts.getParameter (id)->setValueNotifyingHost (normalisee); };
+    const auto proche = [] (float a, float b) { return std::abs (a - b) < 0.011f; };
+
+    // Instance neuve : 65 reglages, les macros aux rangs 57 a 64 ; page Jeu, macro 1 = Commune -> Rare, posee sur lui.
+    {
+        PluginProcessor p;
+        auto& m = p.lesMacros();
+        bool ok = p.getParameters().size() == 65 && idDe (p, 56) == "enchainer";
+        for (int k = 0; k < Macros::nb; ++k)
+            ok = ok && idDe (p, 57 + k) == Macros::ids[k];
+        ok = ok && m.page() == 0 && m.pageVue (0).nom == "Jeu" && m.pageVue (2).nom == juce::String::fromUTF8 ("Mélodie")
+             && m.macro (0).cibles.size() == 1 && m.macro (0).cibles[0].id == "rang" && proche (norme (p, "macro_1"), norme (p, "rang"))
+             && m.pageVue (2).macros[7].cibles.size() == 2 && m.pageVue (3).macros[0].cibles.empty();
+        verifier (ok, "etape XM : instance neuve : macro_1 a macro_8 declares apres tous les autres, pages Jeu, Rythme, Melodie, Libre, macros posees sur leurs reglages");
+    }
+
+    // Assignation : plage, sens inverse, deux reglages pour une macro ; seule une macro qui bouge ecrit.
+    {
+        PluginProcessor p;
+        auto& m = p.lesMacros();
+        m.choisirPage (3); // Libre
+        bool ok = m.assigner (0, "arpege_gate", 0.2f, 0.8f) && m.assigner (0, "melodie_ornements", 0.9f, 0.1f)
+                  && ! m.assigner (0, "macro_2") && ! m.assigner (0, "inconnu") && m.macro (0).cibles.size() == 2;
+        geste (p, "macro_1", 0.5f);
+        m.suivre();
+        ok = ok && proche (norme (p, "arpege_gate"), 0.5f) && proche (norme (p, "melodie_ornements"), 0.5f);
+        geste (p, "macro_1", 1.0f);
+        m.suivre();
+        ok = ok && proche (norme (p, "arpege_gate"), 0.8f) && proche (norme (p, "melodie_ornements"), 0.1f);
+        // Un geste sur le reglage lui-meme : la macro ne le reprend pas tant qu'elle ne bouge pas.
+        geste (p, "arpege_gate", 0.3f);
+        m.suivre();
+        ok = ok && proche (norme (p, "arpege_gate"), 0.3f);
+        m.reglerPlage (0, 0, 0.0f, 0.4f); // la plage change : ses reglages suivent tout de suite (macro a 100 %)
+        ok = ok && proche (norme (p, "arpege_gate"), 0.4f);
+        m.retirer (0, 1);
+        ok = ok && m.macro (0).cibles.size() == 1 && m.nomDe (0) == p.apvts.getParameter ("arpege_gate")->getName (64);
+        // Six reglages au plus.
+        const char* six[] = { "accords", "sons", "texture", "motif", "duree_accord", "communes", "tonique" };
+        int poses = 0;
+        for (const auto* id : six)
+            poses += m.assigner (1, id) ? 1 : 0;
+        ok = ok && poses == Macros::ciblesMax && m.nomDe (1) == "Macro 2";
+        verifier (ok, "etape XM : assignation : plage min / max, sens inverse, plusieurs reglages par macro (6 au plus), retrait");
+
+        // Apprentissage : "Assigner", puis un geste sur un controle : son reglage va a la macro.
+        m.apprendre (2);
+        geste (p, "melodie_phrase", norme (p, "melodie_phrase"));
+        const bool appris = m.apprentissage() == -1 && m.macro (2).cibles.size() == 1 && m.macro (2).cibles[0].id == "melodie_phrase";
+        m.apprendre (3);
+        geste (p, "macro_5", 0.5f); // une macro ne s'assigne pas
+        verifier (appris && m.apprentissage() == 3 && m.macro (3).cibles.empty(), "etape XM : apprentissage : le prochain reglage touche va a la macro (pas une macro)");
+        m.apprendre (-1);
+
+        // L'hote gagne : un reglage qu'il vient de changer (hors geste) n'est pas touche par la macro.
+        m.assigner (4, "melodie_densite");
+        hote (p, "melodie_densite", 0.0f);
+        geste (p, "macro_5", 1.0f);
+        m.suivre();
+        const bool tenu = m.tenuParHote ("melodie_densite") && proche (norme (p, "melodie_densite"), 0.0f);
+        // Ce que le plugin ecrit lui-meme (emplacement, etat relu) n'est pas l'hote.
+        {
+            const Macros::Interne interne (m);
+            hote (p, "basse_jeu", 0.5f);
+        }
+        verifier (tenu && ! m.tenuParHote ("basse_jeu") && ! m.tenuParHote ("arpege_gate"),
+                  "etape XM : un reglage automatise par l'hote reste a l'hote ; les ecritures du plugin ne comptent pas");
+
+        // Pages : changer de page ne change aucun reglage, les macros se posent sur ceux de la page.
+        juce::Array<float> avant;
+        for (auto* x : p.getParameters())
+            avant.add (x->getValue());
+        m.choisirPage (1);
+        bool rien = true;
+        for (int i = 0; i < 57; ++i)
+            rien = rien && avant[i] == p.getParameters()[i]->getValue();
+        verifier (rien && m.page() == 1 && proche (norme (p, "macro_1"), norme (p, "batterie_patron")),
+                  "etape XM : changer de page ne change pas le son, les macros se posent sur leurs reglages");
+    }
+
+    // Etat : assignations et page gardees ; au rechargement, rien ne s'applique (le reglage garde sa valeur meme s'il
+    // ne suit pas la macro) ; un etat illisible ou d'avant XM : pages par defaut, macros posees.
+    {
+        juce::MemoryBlock etat;
+        float gate = 0.0f, valeurMacro = 0.0f;
+        {
+            PluginProcessor p;
+            auto& m = p.lesMacros();
+            m.choisirPage (3);
+            m.assigner (0, "arpege_gate", 0.1f, 0.6f);
+            geste (p, "macro_1", 0.7f);
+            m.suivre();
+            hote (p, "arpege_gate", 0.95f); // l'hote l'a deplace ensuite
+            gate = norme (p, "arpege_gate");
+            valeurMacro = norme (p, "macro_1");
+            p.getStateInformation (etat);
+        }
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+        auto& m = q.lesMacros();
+        m.suivre();
+        bool ok = m.page() == 3 && m.macro (0).cibles.size() == 1 && m.macro (0).cibles[0].id == "arpege_gate"
+                  && proche (m.macro (0).cibles[0].min, 0.1f) && proche (m.macro (0).cibles[0].max, 0.6f)
+                  && proche (norme (q, "arpege_gate"), gate) && proche (norme (q, "macro_1"), valeurMacro)
+                  && m.pageVue (0).macros[0].cibles[0].id == "rang";
+        verifier (ok, "etape XM : etat : page et assignations gardees, rien ne s'applique au rechargement");
+
+        // Etat d'avant XM : ni macros ni pages.
+        auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize()));
+        auto arbre = juce::ValueTree::fromXml (*xml);
+        arbre.removeChild (arbre.getChildWithName ("MACROS"), nullptr);
+        for (int k = arbre.getNumChildren(); --k >= 0;)
+            if (arbre.getChild (k).getProperty ("id").toString().startsWith ("macro_"))
+                arbre.removeChild (k, nullptr);
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), vieux);
+        PluginProcessor r;
+        r.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        r.lesMacros().suivre();
+        ok = r.lesMacros().page() == 0 && proche (norme (r, "macro_1"), norme (r, "rang")) && proche (norme (r, "arpege_gate"), gate);
+        // Un arbre MACROS abime : lecture tolerante.
+        auto abime = juce::ValueTree::fromXml (*xml);
+        auto ma = abime.getChildWithName ("MACROS");
+        ma.setProperty ("page", 99, nullptr);
+        ma.getChild (3).getChild (0).getChild (0).setProperty ("id", "n_existe_pas", nullptr);
+        ma.getChild (3).getChild (0).appendChild (juce::ValueTree ("CIBLE").setProperty ("id", "accords", nullptr).setProperty ("min", "x", nullptr), nullptr);
+        juce::MemoryBlock blesse;
+        juce::AudioProcessor::copyXmlToBinary (*abime.createXml(), blesse);
+        PluginProcessor s2;
+        s2.setStateInformation (blesse.getData(), static_cast<int> (blesse.getSize()));
+        ok = ok && s2.lesMacros().page() == 3 && s2.lesMacros().macro (0).cibles.size() == 1 && s2.lesMacros().macro (0).cibles[0].id == "accords";
+        verifier (ok, "etape XM : etat d'avant XM (page Jeu, macros posees, rien ne bouge) et etat abime (lecture tolerante)");
+    }
+
+    // Le de : seme (le n-ieme tirage donne les memes valeurs sur deux instances), seules les macros assignees bougent,
+    // annulable (reglages et macros d'avant, exactement), et le tirage suivant redonne les memes valeurs.
+    {
+        PluginProcessor a, b;
+        a.lesMacros().choisirPage (2);
+        b.lesMacros().choisirPage (2);
+        a.lesMacros().tirer();
+        b.lesMacros().tirer();
+        bool memes = true;
+        for (int i = 0; i < 65; ++i)
+            memes = memes && a.getParameters()[i]->getValue() == b.getParameters()[i]->getValue();
+        auto& m = a.lesMacros();
+        bool valeurs = m.tirages() == 1;
+        for (int k = 0; k < Macros::nb; ++k)
+            valeurs = valeurs && proche (norme (a, Macros::ids[k]), Macros::valeurTiree (1, k));
+        juce::Array<float> apres;
+        for (auto* x : a.getParameters())
+            apres.add (x->getValue());
+        m.tirer();
+        const bool autre = norme (a, "melodie_densite") != apres[a.apvts.getParameter ("melodie_densite")->getParameterIndex()]
+                           || norme (a, "melodie_phrase") != apres[a.apvts.getParameter ("melodie_phrase")->getParameterIndex()];
+        m.annuler();
+        bool annule = m.tirages() == 1 && m.peutAnnuler();
+        for (int i = 0; i < 65; ++i)
+            annule = annule && apres[i] == a.getParameters()[i]->getValue();
+        m.annuler();
+        m.tirer();
+        bool rejoue = m.tirages() == 1;
+        for (int i = 0; i < 65; ++i)
+            rejoue = rejoue && apres[i] == a.getParameters()[i]->getValue();
+        // Page Libre (aucune assignation) : le de ne bouge rien.
+        m.choisirPage (3);
+        const float avant = norme (a, "macro_3");
+        m.tirer();
+        verifier (memes && valeurs && autre && annule && rejoue && norme (a, "macro_3") == avant,
+                  "etape XM : de seme (deux instances, memes valeurs), annulable exactement, rejouable ; une macro libre ne bouge pas");
+    }
+
+    // L'interface : le bandeau sous le bandeau superieur, au-dessus de la forme ; le detail d'une macro ; captures.
+    {
+        auto banc = std::make_unique<Banc>();
+        auto& p = *banc->plugin;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        if (editeur != nullptr)
+        {
+            editeur->adapter();
+            auto& liste = editeur->listeProgressions();
+            const auto fin = juce::Time::getMillisecondCounter() + 30000;
+            while (juce::Time::getMillisecondCounter() < fin && ! (liste.relever() && liste.nbLignes() > 0))
+                juce::Thread::sleep (10);
+            auto& bande = editeur->bandeMacros();
+            bande.actualiser();
+            const auto zone = [&] (juce::Component& c) { return c.getBoundsInParent(); };
+            ok = editeur->montre (bande) && zone (bande).getBottom() < zone (editeur->menuForme()).getY()
+                 && zone (bande).getHeight() == BandeMacros::hauteur && editeur->montre (bande.potard (7))
+                 && bande.potard (7).getRight() <= bande.boutonDe().getX() && bande.menuPages().getNumItems() == Macros::nbPages + 1;
+            for (int k = 0; k < Macros::nb; ++k)
+                ok = ok && bande.potard (k).getValue() == static_cast<double> (norme (p, Macros::ids[k]));
+            verifier (ok, "etape XM : interface : bandeau des macros sous le bandeau superieur, 8 potards relies aux reglages, menu des pages");
+
+            ecrire (*ed, "compost-xm-chef-100.png", 2.0f);
+            // Le detail : on clique le nom de la macro 8 (page Melodie : Mouvement, deux reglages).
+            p.lesMacros().choisirPage (2);
+            bande.actualiser();
+            const auto nom = bande.getLocalBounds().withLeft (bande.potard (7).getRight() + 6).withRight (bande.boutonDe().getX() - 12).getCentre();
+            const int sous = bande.macroSous (nom);
+            bande.ouvrir (sous);
+            bande.actualiser();
+            bool detail = sous == 7 && bande.ouverte() == 7 && ! bande.potard (0).isVisible() && bande.boutonAssigner().isVisible()
+                          && bande.minimum (0).isVisible() && bande.minimum (1).isVisible() && ! bande.minimum (2).isVisible();
+            // "Assigner" puis un geste sur un controle de la page (le gate d'arpege) : il s'ajoute, une colonne de plus.
+            bande.boutonAssigner().onClick();
+            detail = detail && p.lesMacros().apprentissage() == 7;
+            bande.actualiser();
+            ecrire (*ed, "compost-xm-assigner.png", 2.0f);
+            geste (p, "arpege_gate", norme (p, "arpege_gate"));
+            bande.actualiser();
+            detail = detail && p.lesMacros().macro (7).cibles.size() == 3 && bande.minimum (2).isVisible();
+            bande.maximum (2).setValue (0.5, juce::sendNotificationSync);
+            detail = detail && proche (p.lesMacros().macro (7).cibles[2].max, 0.5f);
+            ecrire (*ed, "compost-xm-detail.png", 2.0f);
+            bande.boutonRetirer (2).onClick();
+            bande.actualiser();
+            detail = detail && p.lesMacros().macro (7).cibles.size() == 2 && ! bande.minimum (2).isVisible();
+            bande.ouvrir (-1);
+            detail = detail && bande.potard (0).isVisible();
+            verifier (detail, "etape XM : detail d'une macro : ses reglages et leurs plages, Assigner puis toucher un controle, retirer");
+            // Le de et Annuler depuis le bandeau.
+            const float avant = norme (p, "melodie_densite");
+            bande.boutonDe().onClick();
+            bande.actualiser();
+            const bool tire = p.lesMacros().tirages() == 1 && bande.boutonAnnuler().isEnabled();
+            ecrire (*ed, "compost-xm-de.png", 2.0f);
+            bande.boutonAnnuler().onClick();
+            bande.actualiser();
+            verifier (tire && proche (norme (p, "melodie_densite"), avant) && ! bande.boutonAnnuler().isEnabled(),
+                      "etape XM : le de du bandeau tire, Annuler revient");
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-xm-chef-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+            banc->regler ("mode", 1.0f);
+            editeur->adapter();
+            verifier (editeur->montre (bande), "etape XM : pupitre : le bandeau des macros reste");
+            ecrire (*ed, "compost-xm-pupitre-100.png", 2.0f);
+            banc->regler ("mode", 0.0f);
+            editeur->adapter();
+        }
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -6317,6 +6597,7 @@ int main()
     etapeW();
     etapeWB();
     etapeX();
+    etapeXM();
 
     {
         Banc b;
