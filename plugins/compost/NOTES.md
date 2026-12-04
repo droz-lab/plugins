@@ -2,6 +2,13 @@
 
 Responsable : fx
 
+
+> **Reste de l'etape Y (a prendre en tete de l'etape suivante qui touche aux accords)** : les ornements d'accords
+> (curseur 0 a 100 %, 0 par defaut) ne sont pas construits. Cadrage sur sources fait (PALIER-4.md 4.6, questions 21 a
+> 23) : appoggiature de la voix du haut, note ajoutee (add9 / add6), anticipation de l'accord suivant. Ils demandent que
+> la lecture des accords joue des notes hors de la table (une ligne d'ornements a part, comme l'arpege). Le reste de
+> l'etape Y est fait (0.1.15).
+
 ## But
 
 Generateur MIDI harmonique multipistes : la fonction harmonique comme moteur de plusieurs pistes coordonnees
@@ -39,6 +46,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   fichier.
 - v0.1.14 (2026-12-04) : etape XM de la chaine 5 (bandeau des 8 macros, pages, apprentissage, de seme et annulable).
   Detail en fin de fichier.
+- v0.1.15 (2026-12-04) : etape Y de la chaine 5 (duree et motif par case, accords de 4 mesures par defaut, gate des
+  accords ; ornements d'accords reportes). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -833,3 +842,44 @@ W".
 - A essayer par Fx dans Live : mapper Macro 1 a un bouton du controleur, Assigner sur un curseur, le de ; une macro
   automatisee dans l'arrangement ; ce que fait Live quand une macro bouge un reglage qui a sa propre automation.
 - Prochaine etape : Y (duree et motif par case).
+
+## Etape Y : duree et motif par case, 4 mesures, gate des accords (2026-12-04), version 0.1.15
+
+- Avant tout : boucle lue (aucune reponse depuis le 04/12 10:00), aucun commentaire sur l'artefact de la maquette, pas
+  de "Reste de l'etape XM". Garde d'ordre : PR 130 (XM) fusionnee a 15:58 UTC. Le relais XM -> Y avait ete refuse
+  (bloc retire du haut de ce fichier) ; Y a demarre a 17:02 UTC (verrou).
+- Sources lues le 04/12 (cadrage des ornements) : Wikipedia, "Nonchord tone" (appoggiature : approchee par saut,
+  resolue par degre, accentuee ; anticipation : "une note du second accord jouee tot" ; retard, broderie, echappee) ;
+  Wikipedia, "Added tone chord" (add2/add9, add4, add6, 6/9 : une note ajoutee sans la septieme).
+- Moteur : `compost::rythmerAccords` (motifs.h) joue chaque accord avec sa date, sa duree et son motif ; `rythmer` en
+  est le cas uniforme (memes notes qu'avant, tests du moteur verts).
+- Plugin, `Chef` : `ParCase` (duree et motif de chaque case, dans `Reglages`) ; `decouper` repete chaque accord de la
+  composition en cases d'une unite (pgcd des durees en demi-mesures) quand les durees different ; sections comptees
+  comme le moteur (cases / accords par mesure) ; table : `decoupee`, `suite`, `longueur`, `caseDe`, `motifDe`, motifs
+  `autres` (un par motif different) ; `casesMax` 16 -> 64 ; `appliquerGate` raccourcit les frappes. 4 mesures : la
+  repetition de la melodie et de la batterie (`mpa` fois), `noiresParCase`, la portee (alterations par mesure) vont
+  jusqu'a 4. Une basse tenue fusionne ses notes sur les cases d'un meme accord.
+- Lecture : `bornesAccord` ; le motif d'une case se lit depuis le debut de son accord, jusqu'a sa fin ; `entrerCase`
+  avec `continuer` ne rejoue pas ce qui sonne dans la suite d'un accord (un saut ou un depart, si). Une nouvelle table
+  prise au milieu d'un accord coupe ce que l'ancienne tenait au-dela (relecture). `memeJeu` compare les champs par case.
+- Etat 8 : `d0` a `d7`, `m0` a `m7` dans CASES et chaque emplacement (absents : 0) ; `accords_gate` (66e reglage, dans
+  les emplacements et la synchro des pupitres, absent : 100 %). `duree_accord` : "4 mesures" en fin de liste, defaut
+  neuf. A savoir : une automation ou un mappage de `duree_accord` enregistre en valeur normalisee se decale (3 -> 4
+  valeurs), de meme les plages des macros posees sur lui ; l'etat garde la valeur.
+- Interface : menus "Duree" et "Motif" de cet accord dans le bandeau du selecteur (sous les accords du mode, a cote de
+  la saisie) ; coin creux sur le chiffrage d'une case qui differe ; boite d'un accord sur toutes ses cases ; Duree des
+  accords en menu, curseur Gate dans les autres reglages des Accords.
+- Tests : `etapeY` (FICHE.md, "Comment on verifie") ; les tests d'avant remettent 1 mesure (`reglagesDAvantY`).
+- Relecture par un second agent (lecture seule), corrections faites : sections de la grille decoupee (la melodie se
+  taisait a 4 mesures avec une case de 2), table prise au milieu d'un accord (l'ancien accord sonnait sous le nouveau),
+  portee bornee a 2 mesures, boite recalculee sur une copie de table a chaque case. Laisse : a 4 mesures dans une mesure
+  de plus de 8 noires, la grille des lignes plafonne a 32 noires (comme avant au-dela de 16 noires a 2 mesures).
+- Verifie : ctest, pluginval niveau 5 (SUCCESS), `droz.py fiche-params`. Captures regardees (`compost-y-chef-100`,
+  `-chef-150`) et comparees a `docs/habillage.png` : couleurs, polices et menus de droz::ui, l'orange seulement pour ce
+  qui joue ou ce qui est regle.
+- Ecoute : `recettes/ecoute/mp3/y-avant-apres.mp3`, l'Ecoute d'un chef en 4 voix a 110 BPM, accords d'une mesure :
+  8 mesures comme avant, puis la case 2 sur 2 mesures (un seul accord, pas rejoue), la case 1 en croches (son motif),
+  gate 60 % (plus detache). A ecouter : la case longue tient sans attaque au milieu, rien ne pend a l'arret.
+- A essayer par Fx dans Live : une instance neuve (4 mesures), Duree et Motif d'un accord depuis le bandeau, le Gate.
+- Prochaine etape : YB (basse et batterie) ; les ornements d'accords restent (en tete de ce fichier).
+

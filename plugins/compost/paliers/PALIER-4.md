@@ -185,6 +185,20 @@ accord" (comme le role, ou un motif de la liste). Une case qui differe porte une
 deux champs par case dans la progression (version_etat montee, un etat ancien les lit "comme la progression").
 Construction : chaine 5 (l'interface d'abord, V), sauf si Fx le met plus tot (question 6).
 
+Fait a l'etape Y de la chaine 5 (0.1.15) : durees comme la progression, 1/2, 1, 2, 4 mesures ; motif comme le role ou
+un motif de la liste ; marque discrete (coin creux) ; les deux menus sont dans le bandeau du selecteur. Plus 4 mesures
+pour le reglage Duree (defaut neuf) et un gate des accords (retour 14 du 04/12).
+
+Ornements d'accords (retour 14 du 04/12), cadres a l'etape Y, a construire. Sources lues le 04/12 : Wikipedia
+"Nonchord tone" et "Added tone chord". Proposition : un curseur "Ornements" des accords, 0 a 100 % (0 par defaut), la
+chance qu'un accord porte un ornement, tire avec la graine (deterministe), parmi :
+- appoggiature : la voix du haut attaque un degre au-dessus (ou au-dessous) de sa note et la rejoint au premier
+  temps suivant (accentuee, resolue par degre) ;
+- note ajoutee : une note de plus dans l'accord, add9 (seconde au-dessus de la fondamentale) ou add6, sans septieme ;
+- anticipation : la voix du haut de l'accord suivant jouee une croche avant le changement.
+Mise en oeuvre proposee : une ligne d'ornements calculee par le chef (comme l'arpege), jouee sur le canal des accords
+avec eux ; les notes de la table ne changent pas.
+
 ### 4.7 Notes jouables (retour 11)
 
 Trois volets, dans cet ordre : (1) clic sur une tete de note = on l'entend seule, clic ailleurs dans la case = l'accord
@@ -504,6 +518,13 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
    restent Tenues (lecture du retour 13, fait) ; b) un seul reglage pour la piste, Rejouees par defaut partout.
 20. (etape WB) "Conduite des voix" : a) garder le nom, avec la phrase qui dit l'effet du choix (fait) ; b) "Mouvement
    des voix : Separees / Ensemble" ; c) "Voix : Choeur / Bloc".
+
+21. (etape Y) Ornements d'accords, lesquels : a) les trois (appoggiature, note ajoutee, anticipation), tires au hasard
+   seme (recommande) ; b) un menu pour choisir le type, le curseur pour la quantite ; c) seulement les notes ajoutees.
+22. (etape Y) Gate des accords au-dela de 100 % (notes liees qui se chevauchent) : a) non, 10 a 100 % (recommande,
+   fait) ; b) jusqu'a 200 % comme l'arpege.
+23. (etape Y) Un accord de plusieurs cases avec un jeu de basse (pulsee, marchante) ou un arpege "a chaque accord" :
+   a) ils repartent a chaque case de la grille (fait, simple) ; b) ils suivent l'accord entier (a construire).
 
 ## 13. Suppositions (SUPPOSE)
 

@@ -92,19 +92,31 @@ bool plaque (const MotifCompile& c)
 std::vector<NoteRythmee> rythmer (const MotifCompile& c, const std::vector<std::vector<int>>& hauteurs, double noiresParCase,
                                   bool tenir, std::uint32_t jouees)
 {
-    std::vector<NoteRythmee> notes;
     if (! (noiresParCase > epsilon))
-        return notes;
+        return {};
+    std::vector<AccordRythme> accords;
+    accords.reserve (hauteurs.size());
+    for (size_t k = 0; k < hauteurs.size(); ++k)
+        accords.push_back ({ &c, hauteurs[k], static_cast<double> (k) * noiresParCase, noiresParCase });
+    return rythmerAccords (accords, tenir, jouees);
+}
+
+std::vector<NoteRythmee> rythmerAccords (const std::vector<AccordRythme>& accords, bool tenir, std::uint32_t jouees)
+{
+    std::vector<NoteRythmee> notes;
     struct Brute
     {
         NoteRythmee note;
         bool entiere = false; // dure toute sa case
     };
     std::vector<Brute> brutes;
-    for (size_t k = 0; k < hauteurs.size(); ++k)
+    for (const auto& a : accords)
     {
-        const double debutCase = static_cast<double> (k) * noiresParCase, finCase = debutCase + noiresParCase;
-        const auto& h = hauteurs[k];
+        if (a.motif == nullptr || ! (a.duree > epsilon))
+            continue;
+        const auto& c = *a.motif;
+        const double debutCase = a.debut, finCase = debutCase + a.duree;
+        const auto& h = a.hauteurs;
         const int nv = static_cast<int> (std::min<size_t> (h.size(), 32));
         const auto poser = [&] (double debut, double fin, std::uint32_t masque, int force)
         {
@@ -115,7 +127,7 @@ std::vector<NoteRythmee> rythmer (const MotifCompile& c, const std::vector<std::
         };
         if (c.basseTenue)
             poser (debutCase, finCase, 1u, forceAttaque);
-        const double l = c.noires >= 1.0e-3 ? c.noires : noiresParCase;
+        const double l = c.noires >= 1.0e-3 ? c.noires : a.duree;
         if (c.frappes.empty() || ! (l > epsilon))
             continue;
         for (int rep = 0; debutCase + rep * l < finCase - epsilon; ++rep)

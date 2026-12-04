@@ -36,10 +36,14 @@ namespace
 //   changer de version : un etat d'avant ne l'a pas et prend la valeur de son "communes", qui valait pour la basse
 //   aussi. Les nouveaux defauts (arpege 1/4 et gate 10 %, melodie sans ornement et ambitus au plus bas) ne valent que
 //   pour une instance neuve : un etat 0.1.3 et plus porte ses valeurs.
-constexpr int stateVersion = 7;
+// 8 (etape Y de la chaine 5) : duree et motif par case ("d0" a "d7", "m0" a "m7" dans CASES et dans chaque
+//   emplacement) ; "duree_accord" gagne "4 mesures" (en fin de liste, defaut des instances neuves) ; "accords_gate"
+//   (gate des accords) declare apres tous les autres et range dans les emplacements. Un etat 7 n'a ni champs par case
+//   (tout "comme la progression" et "comme le role") ni gate (100 %, les frappes telles quelles) : il sonne pareil.
+constexpr int stateVersion = 8;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
-constexpr int dureeDeuxMesures = 0, dureeUneMesure = 1, dureeDemiMesure = 2; // valeurs du reglage "duree_accord"
+constexpr int dureeDeuxMesures = 0, dureeUneMesure = 1, dureeDemiMesure = 2, dureeQuatreMesures = 3; // valeurs du reglage "duree_accord"
 
 int choix (const std::atomic<float>* p, int max) noexcept
 {
@@ -151,6 +155,7 @@ PluginProcessor::PluginProcessor()
     pSons = apvts.getRawParameterValue ("sons");
     pRythme = apvts.getRawParameterValue ("rythme");
     pDuree = apvts.getRawParameterValue ("duree_accord");
+    pGateAccords = apvts.getRawParameterValue ("accords_gate");
     pMotif = apvts.getRawParameterValue ("motif");
     pTexture = apvts.getRawParameterValue ("texture");
     pEmplacement = apvts.getRawParameterValue ("emplacement");
@@ -265,7 +270,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // 0.0.7 (strumming, retour d'ecoute 8) : rythme harmonique et jeu d'accords, ranges dans les emplacements.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "duree_accord", 1 }, juce::String::fromUTF8 ("Durée d'un accord"),
-        juce::StringArray { "2 mesures", "1 mesure", "1/2 mesure" }, dureeUneMesure));
+        juce::StringArray { "2 mesures", "1 mesure", "1/2 mesure", "4 mesures" }, dureeQuatreMesures)); // etape Y : 4 mesures en fin de liste, defaut neuf
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "motif", 1 }, "Motif", nomsDesMotifs(), 0));
 
@@ -441,6 +446,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
             juce::ParameterID { compost_plugin::Macros::ids[k], 1 }, "Macro " + juce::String (k + 1), juce::NormalisableRange<float> (0.0f, 1.0f),
             0.0f, juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })));
 
+    // Etape Y (retour 14 de Fx du 04/12 : "Accords : ... un gate"), declare apres tous les autres (rang 66) : la part de
+    // chaque frappe du motif d'accords qui sonne. 100 % : les frappes du motif telles quelles (le son d'avant ; un etat
+    // sans ce reglage le prend). Range dans les emplacements.
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "accords_gate", 1 }, "Gate des accords", juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f), 1.0f,
+        juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })));
+
     return layout;
 }
 
@@ -509,9 +521,10 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.graine = choix (pGraine, 9999);
     r.accords = juce::jlimit (2, 8, juce::roundToInt (pAccords->load()));
     r.sons = choix (pSons, 1) == 1 ? 4 : 3;
-    const int duree = choix (pDuree, 2);
+    const int duree = choix (pDuree, 3);
     r.accordsParMesure = duree == dureeDemiMesure ? 2 : 1;
-    r.mesuresParAccord = duree == dureeDeuxMesures ? 2 : 1;
+    r.mesuresParAccord = duree == dureeDeuxMesures ? 2 : (duree == dureeQuatreMesures ? 4 : 1);
+    r.gateAccords = juce::jlimit (10, 100, juce::roundToInt (pGateAccords->load() * 100.0f));
     r.motif = choix (pMotif, compost_plugin::nbMotifs - 1);
     r.fusion = choix (pTexture, 1) == 1;
     r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (pRang->load() * static_cast<float> (compost_plugin::rangEchelle)));
@@ -545,6 +558,7 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
     {
         const juce::SpinLock::ScopedLockType v (verrouCases); // fil du chef ou de l'interface, jamais le fil audio
         r.cases = saisies;
+        r.parCase = parCases;
         r.choix = choisie;
     }
     return true;
@@ -620,7 +634,10 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements",
                                                         // Etape W : la batterie (decision du 04/12 ; absents d'un emplacement
                                                         // d'avant : la valeur de l'etat, ils etaient communs aux emplacements).
-                                                        "batterie_patron", "batterie_basse_kick", "batterie_remplissage" };
+                                                        "batterie_patron", "batterie_basse_kick", "batterie_remplissage",
+                                                        // Etape Y : le gate des accords (absent d'un emplacement d'avant :
+                                                        // la valeur de l'etat, ou 100 %).
+                                                        "accords_gate" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {
@@ -639,6 +656,7 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
     r.poids = compost_plugin::poidsEffectifs (r.poids);
     r.cases = e.cases;
+    r.parCase = e.parCase;
     return r;
 }
 static_assert (std::size (PluginProcessor::idsEmplacement) == PluginProcessor::nbReglagesEmplacement);
@@ -716,6 +734,21 @@ bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::St
     return true;
 }
 
+compost_plugin::ParCase PluginProcessor::parCasesCourantes() const
+{
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    return parCases;
+}
+
+void PluginProcessor::reglerCase (int i, int duree, int motif)
+{
+    if (i < 0 || i >= compost_plugin::accordsMax)
+        return;
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    parCases.duree[static_cast<size_t> (i)] = static_cast<std::int8_t> (juce::jlimit (0, compost_plugin::nbDureesCase - 1, duree));
+    parCases.motif[static_cast<size_t> (i)] = static_cast<std::int16_t> (juce::jlimit (0, compost_plugin::nbMotifs, motif));
+}
+
 compost::Suggestions PluginProcessor::suggestions (int i) const
 {
     compost_plugin::Reglages r;
@@ -742,6 +775,7 @@ PluginProcessor::Emplacement PluginProcessor::releve() const
         e.valeurs[k] = apvts.getRawParameterValue (idsEmplacement[k])->load();
     const juce::SpinLock::ScopedLockType v (verrouCases);
     e.cases = saisies;
+    e.parCase = parCases;
     e.choix = choisie;
     return e;
 }
@@ -761,6 +795,7 @@ void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrou
         }
     const juce::SpinLock::ScopedLockType v (verrouCases);
     saisies = e.cases;
+    parCases = e.parCase;
     choisie = e.choix; // apres les parametres : le choix de l'emplacement l'emporte sur ce que le chef a pu faire entre-temps
 }
 
@@ -948,7 +983,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements",
     "batterie_patron", "batterie_basse_kick", "batterie_remplissage",
     // Etape W : les muets des roles (dans l'ordre des roles) et le redemarrage, que les pupitres suivent aussi.
-    "muet_basse", "muet_accords", "muet_arpege", "muet_melodie", "muet_batterie", "redemarrage"
+    "muet_basse", "muet_accords", "muet_arpege", "muet_melodie", "muet_batterie", "redemarrage",
+    // Etape Y : le gate des accords, que les pupitres suivent et peuvent demander au chef.
+    "accords_gate"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -1274,17 +1311,32 @@ void PluginProcessor::adopter() noexcept
         longueurCase = mesureNoires;
 }
 
+void PluginProcessor::bornesAccord (std::int64_t indice, double& debutAccord, double& finAccord) const noexcept
+{
+    const int cases = tableJouee.cases;
+    const int k = cases > 0 ? static_cast<int> (((indice % cases) + cases) % cases) : 0;
+    debutAccord = origine + static_cast<double> (indice - compost_plugin::suiteDe (tableJouee, k)) * longueurCase;
+    finAccord = debutAccord + static_cast<double> (compost_plugin::longueurDe (tableJouee, k)) * longueurCase;
+}
+
 bool PluginProcessor::prochaineFrappe (double& date) const noexcept
 {
     // La prochaine frappe du motif dans la case courante (curseur repFrappe, indiceFrappe), si elle tombe avant sa fin.
-    const int n = juce::jlimit (0, compost_plugin::frappesMax, tableJouee.nbFrappes);
-    if (tableJouee.cases <= 0 || caseCourante < 0 || n == 0)
+    // Etape Y : le motif de la case, lu depuis le debut de son accord (qui peut commencer quelques cases avant).
+    const int cases = tableJouee.cases;
+    if (cases <= 0 || caseCourante < 0)
         return false;
-    const double debut = origine + static_cast<double> (caseCourante) * longueurCase, fin = debut + longueurCase;
-    const double l = tableJouee.noiresMotif > 0.0 ? tableJouee.noiresMotif : longueurCase;
+    const auto m = compost_plugin::motifDeCase (tableJouee, static_cast<int> (caseCourante % cases));
+    const int n = m.n;
+    if (n == 0)
+        return false;
+    double debutAccord = 0.0, finAccord = 0.0;
+    bornesAccord (caseCourante, debutAccord, finAccord);
+    const double fin = origine + static_cast<double> (caseCourante + 1) * longueurCase;
+    const double l = m.noires > 0.0 ? m.noires : finAccord - debutAccord;
     const int rep = repFrappe + (indiceFrappe >= n ? 1 : 0);
     const int i = indiceFrappe >= n ? 0 : indiceFrappe;
-    date = debut + rep * l + tableJouee.frappes[i].debut * l;
+    date = debutAccord + rep * l + m.frappes[i].debut * l;
     return date < fin - epsilonNoires;
 }
 
@@ -1525,7 +1577,7 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
     }
 }
 
-void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantillon) noexcept
+void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantillon, bool continuer) noexcept
 {
     // Entree dans la case "indice" a la date "date" (son debut, ou plus loin : depart, saut, nouvelle table). Les frappes
     // du motif qui commencent a cette date attaquent ; celles qui ont commence avant et sonnent encore aussi (un accord
@@ -1544,11 +1596,17 @@ void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantil
     }
     vuCase = static_cast<int> (((indice % cases) + cases) % cases);
     vuCases = cases;
-    const double debut = origine + static_cast<double> (indice) * longueurCase, fin = debut + longueurCase;
-    if (tableJouee.basseTenue)
+    // Etape Y : l'accord peut avoir commence quelques cases avant (suite) et finir quelques cases apres. En passant d'une
+    // case a la suivante dans un meme accord, ce qui sonne deja continue (pas de nouvelle attaque).
+    const double debutCase = origine + static_cast<double> (indice) * longueurCase;
+    double debut = 0.0, fin = 0.0;
+    bornesAccord (indice, debut, fin);
+    const bool dansLaSuite = continuer && compost_plugin::suiteDe (tableJouee, vuCase) > 0;
+    const auto m = compost_plugin::motifDeCase (tableJouee, vuCase);
+    if (m.basseTenue && ! dansLaSuite)
         attaques[n++] = { 1u, fin, compost::forceAttaque, true };
-    const int nf = juce::jlimit (0, compost_plugin::frappesMax, tableJouee.nbFrappes);
-    const double l = tableJouee.noiresMotif > 0.0 ? tableJouee.noiresMotif : longueurCase;
+    const int nf = m.n;
+    const double l = m.noires > 0.0 ? m.noires : fin - debut;
     double d = 0.0;
     for (int garde = 0; garde < 4096 && n < attaquesMax && prochaineFrappe (d) && d <= date + epsilonNoires; ++garde)
     {
@@ -1557,9 +1615,9 @@ void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantil
             ++repFrappe;
             indiceFrappe = 0;
         }
-        const auto& f = tableJouee.frappes[indiceFrappe];
+        const auto& f = m.frappes[indiceFrappe];
         const double finFrappe = juce::jmin (debut + repFrappe * l + f.fin * l, fin);
-        if (finFrappe > date + epsilonNoires)
+        if (finFrappe > date + epsilonNoires && ! (dansLaSuite && d < debutCase - epsilonNoires))
             attaques[n++] = { f.voix, finFrappe, f.force, d <= debut + epsilonNoires && finFrappe >= fin - epsilonNoires };
         ++indiceFrappe;
     }
@@ -2040,13 +2098,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const bool nouvelle = debutDeMesure && tableRecue.numero != tableJouee.numero && (! auCycle || finDeCycle);
                 if (nouvelle)
                 {
+                    // Etape Y : au milieu d'un accord de plusieurs cases, ce que joue l'ancienne table finit ici (elle le
+                    // tenait jusqu'a la fin de son accord) ; une note commune entiere se prolonge si la nouvelle la rejoue.
+                    if (tableJouee.decoupee)
+                        for (auto& a : actives)
+                            if (a.tenue && (a.canal == roleBasse + 1 || a.canal == roleAccords + 1) && a.fin > finCase)
+                                a.fin = finCase;
                     // Etape X : la partie suivante d'une forme enchainee commence a sa premiere case, ici.
                     if (tableRecue.auCycle && finDeCycle)
                         origine = finCase;
                     adopter();
                     suivante = static_cast<std::int64_t> (std::floor ((finCase - origine) / longueurCase + epsilonNoires));
                 }
-                entrerCase (suivante, finCase, ech);
+                entrerCase (suivante, finCase, ech, ! nouvelle);
                 if (nouvelle)
                     placerLigne (finCase); // la ligne de la nouvelle table, a partir de cette date
             }
@@ -2054,9 +2118,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 Attaque attaques[attaquesMax];
                 int n = 0;
-                const int nf = juce::jlimit (0, compost_plugin::frappesMax, tableJouee.nbFrappes);
-                const double debut = origine + static_cast<double> (caseCourante) * longueurCase;
-                const double l = tableJouee.noiresMotif > 0.0 ? tableJouee.noiresMotif : longueurCase;
+                // Etape Y : le motif de la case, lu depuis le debut de son accord, jusqu'a la fin de l'accord.
+                const int cases = juce::jmax (1, tableJouee.cases);
+                const auto m = compost_plugin::motifDeCase (tableJouee, static_cast<int> (((caseCourante % cases) + cases) % cases));
+                const int nf = m.n;
+                double debut = 0.0, finAccord = 0.0;
+                bornesAccord (caseCourante, debut, finAccord);
+                const double l = m.noires > 0.0 ? m.noires : finAccord - debut;
                 double d = 0.0;
                 for (int garde = 0; garde < 4096 && n < attaquesMax && prochaineFrappe (d) && d <= date + epsilonNoires; ++garde)
                 {
@@ -2065,8 +2133,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                         ++repFrappe;
                         indiceFrappe = 0;
                     }
-                    const auto& f = tableJouee.frappes[indiceFrappe];
-                    attaques[n++] = { f.voix, juce::jmin (debut + repFrappe * l + f.fin * l, finCase), f.force, false };
+                    const auto& f = m.frappes[indiceFrappe];
+                    attaques[n++] = { f.voix, juce::jmin (debut + repFrappe * l + f.fin * l, finAccord), f.force, false };
                     ++indiceFrappe;
                 }
                 frapper (attaques, n, date, ech);
@@ -2123,6 +2191,18 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
     {
         if (a.nbFrappes != b.nbFrappes || a.noiresMotif != b.noiresMotif || a.basseTenue != b.basseTenue)
             return false;
+        // Etape Y : memes accords sur les memes cases, memes motifs propres aux cases.
+        if (a.decoupee != b.decoupee || a.nbAutres != b.nbAutres || std::memcmp (a.suite, b.suite, sizeof (a.suite)) != 0
+            || std::memcmp (a.longueur, b.longueur, sizeof (a.longueur)) != 0 || std::memcmp (a.motifDe, b.motifDe, sizeof (a.motifDe)) != 0)
+            return false;
+        for (int j = 0; j < juce::jlimit (0, compost_plugin::accordsMax, a.nbAutres); ++j)
+        {
+            const auto& x = a.autres[j];
+            const auto& y = b.autres[j];
+            if (x.nbFrappes != y.nbFrappes || x.noiresMotif != y.noiresMotif || x.basseTenue != y.basseTenue
+                || std::memcmp (x.frappes, y.frappes, sizeof (x.frappes)) != 0)
+                return false;
+        }
         const int n = juce::jlimit (0, compost_plugin::frappesMax, a.nbFrappes);
         for (int i = 0; i < n; ++i)
             if (a.frappes[i].debut != b.frappes[i].debut || a.frappes[i].fin != b.frappes[i].fin || a.frappes[i].voix != b.frappes[i].voix
@@ -2308,8 +2388,18 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
                                                                 : juce::String(),
                                nullptr);
     };
+    // Etape Y : duree et motif de chaque case ("d" et "m", 0 = comme la progression, comme le role).
+    const auto ecrireParCase = [] (juce::ValueTree& arbre, const compost_plugin::ParCase& c)
+    {
+        for (int i = 0; i < compost_plugin::accordsMax; ++i)
+        {
+            arbre.setProperty ("d" + juce::String (i), static_cast<int> (c.duree[static_cast<size_t> (i)]), nullptr);
+            arbre.setProperty ("m" + juce::String (i), static_cast<int> (c.motif[static_cast<size_t> (i)]), nullptr);
+        }
+    };
     juce::ValueTree casesArbre ("CASES");
     ecrireCases (casesArbre, casesSaisies());
+    ecrireParCase (casesArbre, parCasesCourantes());
     state.appendChild (casesArbre, nullptr);
     {
         juce::ValueTree choixArbre ("CHOIX");
@@ -2332,6 +2422,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
                 for (int r = 0; r < nbReglagesEmplacement; ++r)
                     e.setProperty (idsEmplacement[r], emplacements[k].valeurs[r], nullptr);
                 ecrireCases (e, emplacements[k].cases);
+                ecrireParCase (e, emplacements[k].parCase);
                 ecrireChoix (e, emplacements[k].choix, reglagesDe (emplacements[k]));
             }
             tous.appendChild (e, nullptr);
@@ -2508,10 +2599,26 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             compost_plugin::saisir (c[static_cast<size_t> (i)], arbre.getProperty ("c" + juce::String (i)).toString().toStdString());
         return c;
     };
+    // Etape Y : absents (etat 7 et avant) ou hors bornes : 0, comme la progression et comme le role.
+    const auto lireParCase = [] (const juce::ValueTree& arbre)
+    {
+        compost_plugin::ParCase c;
+        for (int i = 0; i < compost_plugin::accordsMax; ++i)
+        {
+            const auto d = static_cast<double> (arbre.getProperty ("d" + juce::String (i), 0));
+            const auto m = static_cast<double> (arbre.getProperty ("m" + juce::String (i), 0));
+            const int di = std::isfinite (d) ? juce::roundToInt (d) : 0;
+            const int mi = std::isfinite (m) ? juce::roundToInt (m) : 0;
+            c.duree[static_cast<size_t> (i)] = static_cast<std::int8_t> (di >= 0 && di < compost_plugin::nbDureesCase ? di : 0);
+            c.motif[static_cast<size_t> (i)] = static_cast<std::int16_t> (mi >= 0 && mi <= compost_plugin::nbMotifs ? mi : 0);
+        }
+        return c;
+    };
     const auto casesArbre = state.getChildWithName ("CASES");
     const auto choixArbre = state.getChildWithName ("CHOIX");
     const auto tous = state.getChildWithName ("EMPLACEMENTS");
     const auto lues = lireCases (casesArbre); // arbre absent : toutes libres
+    const auto parCasesLues = lireParCase (casesArbre);
     state.removeChild (casesArbre, nullptr);
     state.removeChild (choixArbre, nullptr);
     state.removeChild (tous, nullptr);
@@ -2543,6 +2650,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                                                      : defaut;
                 }
                 emplacements[k].cases = lireCases (e);
+                emplacements[k].parCase = lireParCase (e);
                 emplacements[k].choix = lireChoix (e, reglagesDe (emplacements[k]));
             }
             const int c = static_cast<int> (tous.getProperty ("courant", -1));
@@ -2554,6 +2662,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         rolesARecaler = true; // etape R : un pupitre reprend les reglages des roles du chef, il ne lui envoie pas les siens
         const juce::SpinLock::ScopedLockType vc (verrouCases);
         saisies = lues;
+        parCases = parCasesLues;
         choisie = {};
     }
     apvts.replaceState (state);

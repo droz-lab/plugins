@@ -403,7 +403,7 @@ ModeleMelodie modeleMelodie (const Table& t) noexcept
     static constexpr int naturels[7] { 0, 2, 4, 5, 7, 9, 11 };
     const auto armature = alterationsArmature (t.quintes);
     const int parMesure = std::max (1, t.accordsParMesure);
-    const int mpa = std::clamp (t.mesuresParAccord, 1, 2);
+    const int mpa = std::clamp (t.mesuresParAccord, 1, 4); // etape Y : 4 mesures
     // Alterations en cours dans la mesure, par lettre et octave (-1 a 10) ; +3 : pas encore ecrite (celle de l'armature).
     int enCours[7][12] {};
     int mesure = -1;
@@ -649,7 +649,7 @@ LigneJouee ligneJouee (const Table& t, int role, bool tenir, double mesureNoires
     }
     // Alterations par mesure (comme modeleMelodie) et secondes d'une meme attaque decalees.
     const int parMesure = std::max (1, t.accordsParMesure);
-    const int mpa = std::clamp (t.mesuresParAccord, 1, 2);
+    const int mpa = std::clamp (t.mesuresParAccord, 1, 4); // etape Y : 4 mesures
     int enCours[7][12] {};
     int mesure = -1;
     for (size_t i = 0; i < l.notes.size(); ++i)

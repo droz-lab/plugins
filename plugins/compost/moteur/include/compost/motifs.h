@@ -58,6 +58,16 @@ struct NoteRythmee
 std::vector<NoteRythmee> rythmer (const MotifCompile&, const std::vector<std::vector<int>>& hauteurs, double noiresParCase,
                                   bool tenir, std::uint32_t jouees = voixToutes);
 
+// Etape Y de la chaine 5 (duree et motif par case) : la meme lecture, chaque accord avec sa date, sa duree et son
+// motif. rythmer() est ce cas avec des accords de meme duree, joues l'un apres l'autre avec le meme motif.
+struct AccordRythme
+{
+    const MotifCompile* motif = nullptr; // nul : rien ne joue (silence de l'accord)
+    std::vector<int> hauteurs;           // de la basse vers le haut
+    double debut = 0.0, duree = 0.0;     // en noires
+};
+std::vector<NoteRythmee> rythmerAccords (const std::vector<AccordRythme>&, bool tenir, std::uint32_t jouees = voixToutes);
+
 // Densite d'un motif, pour ranger le menu du plus simple au plus dense : nombre de dates d'attaque distinctes (toutes
 // lignes confondues), ramene a une mesure de 4/4 (un motif en 2/4 compte double, il se repete deux fois). Un motif qui
 // s'etale sur l'accord ("duree": "accord") compte ses attaques telles quelles (1 pour le plaque).
