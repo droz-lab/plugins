@@ -586,6 +586,13 @@ au-dela de 64 cases ; 4 mesures et une case de 2 (toutes les lignes jouent) ; mo
 une case de 2 mesures et une case en croches (rien au milieu de l'accord long, rien ne pend) ; etat 8 relu, etat 7
 comme avant ; interface (menus de la case relies). Les tests d'avant remettent 1 mesure (`reglagesDAvantY`).
 
+Etape YB (0.1.16) : moteur, chaque jeu dessine (dates, notes de l'accord, forces, pedale liee, tumbao qui n'anticipe
+qu'avant le changement, deux accords par mesure, MusicXML plein, deterministe) ; vitesse de la batterie (x1 = lecture
+d'avant, x2 et x4, /2 et /4, reprise par section, remplissage a x1, refus d'une vitesse inconnue). Plugin
+(`etapeYB`) : basse_jeu garde ses 6 premieres valeurs, batterie_vitesse 67e reglage, emplacements et pupitres, chaque
+jeu dans la table et le registre, x2 / x4 / /2 dans la table, etat relu et etat sans vitesse en x1, menu par familles
+et curseur relies.
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -601,6 +608,10 @@ Set, repli par memoire partagee entre processus.
   debut ; une basse tenue tient tout l'accord, les autres jeux de basse et l'arpege (redemarrage "a chaque accord")
   repartent a chaque case de la grille d'unite ; les deux menus de la case sont dans le bandeau du selecteur, sous les
   accords du mode. Ornements d'accords : pas encore construits (reste de l'etape, NOTES.md).
+- Chaine 5, etape YB (0.1.16). SUPPOSE : rythmes des jeux reggae, tumbao (la quinte puis l'accord suivant anticipe),
+  funk et ordre du shuffle (1 3 5 6 7 6 5 3) deduits des sources ; dessins cales sur la mesure de 4 temps ; le
+  remplissage garde la vitesse x1 ; ordre du menu et de l'echelle des jeux de basse. A trancher (PALIER-4.md,
+  questions 24 a 27) : reglages pratiques de la batterie (Swing, Force des fantomes...), bouton Ternaire, autres jeux.
 
 - Chaine 5, etape XM (0.1.14). SUPPOSE : quatre pages fixes (Jeu, Rythme, Melodie, Libre), modifiables, sans page
   ajoutee ni renommee ; 6 reglages par macro ; une macro n'a pas de nom a elle (celui de son reglage, sinon "Macro n",

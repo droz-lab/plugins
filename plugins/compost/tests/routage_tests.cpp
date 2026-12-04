@@ -7000,6 +7000,18 @@ void etapeYB()
         Table t;
         verifier (composerTable (base, tb, t, err) && t.nbBasse == 2 * t.cases && std::abs (t.basse[0].debut - 1.5f / 4.0f) < 1.0e-4f,
                   "etape YB : tumbao dans la table, deux notes par mesure, la premiere sur le et du 2");
+        // Accords de deux mesures : l'accord suivant n'est anticipe qu'au 4 de la seconde mesure (relecture).
+        tb.mesuresParAccord = 2;
+        Table t2;
+        bool milieu = composerTable (base, tb, t2, err) && t2.nbBasse == 4 * t2.cases;
+        for (int i = 0; milieu && i < t2.nbBasse; ++i)
+        {
+            const float dans = t2.basse[i].debut - std::floor (t2.basse[i].debut);
+            const int k = static_cast<int> (std::floor (t2.basse[i].debut));
+            if (std::abs (dans - 3.0f / 8.0f) < 1.0e-4f)
+                milieu = t2.basse[i].hauteur % 12 == t2.hauteurs[k][0] % 12;
+        }
+        verifier (milieu, "etape YB : tumbao, accord de deux mesures : la cible au 4 de la premiere mesure, l'anticipation seulement a la fin");
     }
 
     // Vitesse : x2 double les frappes du patron (rock simple, sans remplissage), /2 les divise ; x1 = la table d'avant.

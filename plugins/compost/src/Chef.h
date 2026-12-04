@@ -294,8 +294,9 @@ static_assert (sizeof (NoteLigne) <= 12);
 // Au plus par ligne : un arpege au 1/32 en triolets sur 16 mesures de 4/4 fait 768 notes. Au-dela, la composition est
 // refusee avec un message (garde de cout), jamais tronquee en silence.
 constexpr int notesLigneMax = 1024;
-// Batterie (etape YB) : la vitesse x4 quadruple les frappes ; 16 mesures d'un patron dense a x4 (environ 1 800) tiennent.
-constexpr int notesBatterieMax = 2048;
+// Batterie (etape YB) : la vitesse x4 quadruple les frappes ; le plus long cycle (8 accords de 4 mesures, 32 mesures) du
+// patron le plus dense (bossa, 108 frappes par mesure a x4 : 3 456) tient.
+constexpr int notesBatterieMax = 4096;
 
 // Table publiee aux pupitres : de taille fixe, copiable par memcpy.
 struct Table

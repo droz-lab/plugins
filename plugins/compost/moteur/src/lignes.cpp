@@ -615,12 +615,18 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
                 const auto dansRegistre = [&r] (int h) { return h > r.registre.haut && h - 12 >= r.registre.bas ? h - 12 : h; };
                 const double tempsDessin = temps1; // un temps du dessin = un temps de la case
                 const double longueur = 4.0 * tempsDessin;
-                for (double base = t0; base < t1 - epsilon; base += longueur)
+                // Le dessin se cale sur la mesure de 4 temps, pas sur la case : avec deux accords par mesure, la seconde
+                // case joue les temps 3 et 4 du dessin. Si la mesure de la recette n'est pas un multiple de 4 temps
+                // (3/4...), il part du debut de la case et se coupe a sa fin.
+                const bool grille4 = rec.temps % 4 == 0;
+                const double depart = grille4 ? std::floor ((t0 + epsilon) / longueur) * longueur : t0;
+                for (double repetition = depart; repetition < t1 - epsilon; repetition += longueur)
                     for (const auto& ad : dessin)
                     {
-                        const double d = base + ad.debut * tempsDessin;
-                        if (d >= t1 - epsilon)
+                        const double d = repetition + ad.debut * tempsDessin;
+                        if (d >= t1 - epsilon || d < t0 - epsilon)
                             continue;
+                        const bool derniere = repetition + longueur >= t1 - epsilon; // la repetition qui finit la case
                         int h = cible;
                         std::string quoi;
                         switch (ad.note)
@@ -648,12 +654,20 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
                                 quoi = h != cible ? ", octave" : "";
                                 break;
                             case NoteDessin::suivante:
-                                h = suite ? prochaine : cible;
-                                quoi = suite ? ", la cible de l'accord suivant, anticipee" : "";
+                                // L'anticipation seulement juste avant le changement d'accord (derniere repetition).
+                                h = suite && derniere ? prochaine : cible;
+                                quoi = suite && derniere ? ", la cible de l'accord suivant, anticipee" : "";
                                 break;
                             case NoteDessin::boogie:
                                 h = dansRegistre (figure[ad.rang]);
                                 break;
+                        }
+                        // Un accord qui change au milieu du dessin (deux accords par mesure) : sa premiere attaque pose
+                        // la cible (sauf shuffle, bati sur la fondamentale), le reste du dessin suit.
+                        if (a.empty() && repetition < t0 - epsilon && r.jeu != JeuBasse::shuffle)
+                        {
+                            h = cible;
+                            quoi.clear();
                         }
                         a.push_back ({ d, d + ad.duree * tempsDessin, h, ad.force,
                                        a.empty() && h == cible ? raisonCible
@@ -700,7 +714,8 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
             }
         }
         // Avec les autres jeux, une approche demandee remplace la derniere attaque de la case (s'il y en a deux).
-        if (r.jeu != JeuBasse::marchante && approche != Approche::aucune && suite && a.size() >= 2)
+        // Tumbao : sa derniere attaque est deja l'anticipation de l'accord suivant, l'approche ne la remplace pas.
+        if (r.jeu != JeuBasse::marchante && r.jeu != JeuBasse::tumbao && approche != Approche::aucune && suite && a.size() >= 2)
         {
             const auto ap = approcher (x, approche, prochaine, a[a.size() - 2].h, r.registre, cle, ks, a[a.size() - 2].h);
             if (ap.hauteur >= 0)

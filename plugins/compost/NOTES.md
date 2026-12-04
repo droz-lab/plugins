@@ -48,6 +48,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   Detail en fin de fichier.
 - v0.1.15 (2026-12-04) : etape Y de la chaine 5 (duree et motif par case, accords de 4 mesures par defaut, gate des
   accords ; ornements d'accords reportes). Detail en fin de fichier.
+- v0.1.16 (2026-12-04) : etape YB de la chaine 5 (dix jeux de basse, vitesse de la batterie /4 a x4 ; reglages
+  pratiques de la batterie et Ternaire cadres, a trancher). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -882,4 +884,48 @@ W".
   gate 60 % (plus detache). A ecouter : la case longue tient sans attaque au milieu, rien ne pend a l'arret.
 - A essayer par Fx dans Live : une instance neuve (4 mesures), Duree et Motif d'un accord depuis le bandeau, le Gate.
 - Prochaine etape : YB (basse et batterie) ; les ornements d'accords restent (en tete de ce fichier).
+
+## Etape YB : jeux de basse, vitesse de la batterie (2026-12-04), version 0.1.16
+
+- Avant tout : boucle lue (aucune reponse depuis le 04/12), aucun commentaire sur l'artefact de la maquette. Garde
+  d'ordre : PR 135 (Y) fusionnee a 18:01 UTC ; verrou pose a la suite. Le "Reste de l'etape Y" (ornements d'accords)
+  touche aux accords : il reste en tete pour l'etape qui les reprendra.
+- Sources lues le 04/12 (liste dans PALIER-4.md 7.3) : LANDR, Yamaha (deux pages), Wikipedia Tumbao et Boogie, Guitar
+  World, Dummies, Puget Sound, Attack Magazine, Open Music Theory ; Drive DROZ, "FLX_MIDI v1 - spec et montage" (macro
+  Vitesse : ClipRate, /4 a x4). Le patch Max "cliprate" n'a ete trouve ni dans le depot ni dans le Drive (seule sa spec).
+- Moteur : `JeuBasse` gagne au bout croches, contretemps, pedale, fondamentale-quinte-octave, arpege-1-3-5, poussee,
+  reggae, tumbao, funk, shuffle (regle `basse-jeu-dessins`) : un dessin d'une mesure de 4 temps cale sur la mesure,
+  coupe a la fin de la case ; pedale liee sur tout le cycle ; le tumbao n'anticipe l'accord suivant qu'a la fin de
+  l'accord, et l'approche ne remplace pas son anticipation. `ReglagesBatterie::vitesse` (regle `batterie-vitesse`) :
+  la boucle par mesure de `jouerBatterie` passe a une table (date en tics, instrument) ; x1 = l'ancien code frappe pour
+  frappe (verifie par le relecteur sur les 20 patrons, 4 remplissages, 5 decoupages ; seules 40 dates du shuffle
+  changent au dernier chiffre du flottant). Recette : `roles.batterie.vitesse` ("/4" a "x4"), le rapport la dit.
+- Plugin : "basse_jeu" a 16 valeurs (les 6 d'avant inchangees) ; menu par familles (`ordreDesJeuxBasse`) et curseur
+  du plus simple au plus dense (`echelleDesJeuxBasse`). "batterie_vitesse" (67e reglage, /4 a x4, x1), dans les
+  emplacements et la synchro des pupitres, en crans dans les autres reglages de la Batterie. La ligne de batterie de la
+  table passe a 4096 notes (`notesBatterieMax`) : 8 accords de 4 mesures du patron le plus dense a x4 tiennent.
+  Pas de changement de `version_etat` : un etat d'avant n'a pas la vitesse et joue x1.
+- A savoir : une automation ou un mappage de "basse_jeu" enregistre en valeur normalisee se decale (6 -> 16 valeurs),
+  comme "duree_accord" a l'etape Y ; l'etat garde la valeur. La macro "Jeu de basse" (page Rythme) balaie l'ordre des
+  valeurs, pas l'echelle du curseur. En "Basse et kick" Suit ou Evite, la basse prend le rythme du kick sur les cibles :
+  la pedale et les dessins se perdent (voulu, mais sans remarque).
+- Tests : moteur (`basse-jeu-dessins`, `batterie-vitesse`), plugin (`etapeYB`) ; le test du curseur de basse de l'etape
+  WB suit l'echelle ; le test d'etat de l'etape V compte 5 reglages "batterie..." retires.
+- Relecture par un second agent (lecture seule, banc comparant l'ancien et le nouveau `batterie.cpp`), corrections
+  faites : dessins cales sur la mesure (avec deux accords par mesure, la seconde moitie perdait le "et" du 4, la quinte
+  du reggae, l'anticipation du tumbao), anticipation du tumbao seulement a la fin d'un accord long, approche qui
+  effacait l'anticipation, capacite de la batterie (2048 -> 4096).
+- Verifie : ctest, pluginval niveau 5 (SUCCESS), `droz.py fiche-params`. Captures regardees (`compost-yb-basse`,
+  `-batterie`, `-batterie-150`) et comparees a `docs/habillage.png` : crans et menus de droz::ui, la Vitesse a cote de
+  Basse et kick.
+- Ecoute : `recettes/ecoute/mp3/yb-basse-jeux.mp3` (les dix jeux dans l'ordre croches, contretemps, pedale, 1-5-8,
+  1-3-5, poussee, reggae, tumbao, funk, shuffle ; 8 mesures chacun en la eolien, i VI III VII, avec une batterie du
+  style) et `yb-batterie-vitesses.mp3` (rock simple /4, /2, x1, x2, x4, basse qui suit le kick). A juger : les rythmes
+  deduits (reggae, tumbao, funk, shuffle), et si x4 reste utile ou devient du bruit.
+- Cadre sans construire (PALIER-4.md 7.3, questions 24 a 27) : reglages pratiques de la batterie (Swing et Force des
+  fantomes recommandes), bouton Ternaire (un reglage de piste qui deplace les secondes croches au tiers de temps dans
+  tous les roles) : a mettre en tete de CHAINE-6.md (il touche les cinq roles).
+- A essayer par Fx dans Live : les jeux Tumbao et Shuffle sous une batterie bossa et shuffle, la Vitesse x2 sur un
+  patron trap ou house.
+- Prochaine etape : Z (edition des notes dans la portee).
 

@@ -556,6 +556,14 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
         verifier (sh && proches (offsets (sh.basse, 0), { 0, 2.0 / 3, 1, 1 + 2.0 / 3, 2, 2 + 2.0 / 3, 3, 3 + 2.0 / 3 })
                       && cl == std::vector<int> { 0, 4, 7, 9, 10, 9, 7, 4 },
                   "basse-jeu-dessins : shuffle sur do, do mi sol la sib la sol mi, longue-courte");
+        // Deux accords par mesure : le dessin suit la mesure (la seconde case joue les temps 3 et 4).
+        {
+            std::string j2 = avecRoles (i4, R"({ "basse": { "jeu": "poussee" } })");
+            const auto pos = j2.find (R"("accords_par_mesure": 1)");
+            j2.replace (pos, 23, R"("accords_par_mesure": 2)");
+            const auto p2 = composerTexte (base, j2, erreur);
+            verifier (p2 && proches (offsets (p2.basse, 0), { 0, 2, 3.5 }), "basse-jeu-dessins : poussee, deux accords par mesure, le et du 4 reste");
+        }
         // Chaque jeu dessine s'exporte : mesures pleines en MusicXML, meme recette memes notes.
         for (const char* jeu : { "croches", "contretemps", "pedale", "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae",
                                  "tumbao", "funk", "shuffle" })

@@ -30,7 +30,8 @@ enum class JeuBasse
     octaves,             // cible et son octave en croches (octaves disco)
     marchante,           // une noire par temps : cible, chemin, approche (walking bass)
     // Etape YB (chaine 5, retour 13 de Fx : couvrir les motifs de basse classiques), au bout de la liste : les valeurs
-    // d'avant ne changent pas. Chaque jeu repete un dessin d'une mesure de 4 temps sur la case (coupe a sa fin).
+    // d'avant ne changent pas. Chaque jeu joue un dessin d'une mesure de 4 temps, cale sur la mesure (regle
+    // basse-jeu-dessins), coupe a la fin de la case.
     croches,             // la cible en croches (heavy eighths, rock)
     contretemps,         // la cible sur chaque contretemps de croche, rien sur les temps (house, sous le kick)
     pedale,              // la tonique du ton tenue sous tous les accords (pedale : note tenue a travers les harmonies)
