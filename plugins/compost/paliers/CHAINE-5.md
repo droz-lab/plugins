@@ -104,6 +104,14 @@ Fx note ses petites idees sur Regis, dans les notes de la fiche "generateur-harm
     PR `commun:` ouverte, pas fusionnee (relecture d'un autre membre). Une note sans code (une personne a relancer, une
     idee a garder) : reponse sous la note et fiche Regis mise a jour. Aucune note non lue : arret sans rien faire.
 
+### Fusion automatique (ajoute le 04/12 au soir, a la demande de Fx)
+
+16. Fusion automatique allumee sur le depot (04/12, Fx) : chaque etape l'active des sa PR ouverte
+    (`gh api -X PUT repos/droz-lab/plugins/pulls/<n>/ccr/auto_merge -f merge_method=squash`) ; GitHub fusionne seul
+    quand le Verdict est vert, meme apres une correction poussee. Activation refusee : fusion a la main des le Verdict
+    vert, comme avant. Le veilleur passe toutes les 20 minutes (ou le minimum permis) : 20 minutes refuse le 04/12
+    (minimum 1 heure), il reste donc a la 41e minute de chaque heure.
+
 ## Methode, autorisations, decisions, refus
 
 Ceux de l'en-tete de `CHAINE-4.md` ("En-tete d'origine"), sauf l'enchainement ci-dessus : contexte dans l'ordre
@@ -222,9 +230,9 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
 | XM | trig_01FKU3tiKwHuxV1nCmYxG6YX | fx/compost-macros |
 | Y | trig_016QSEs3mwq8KAjB6dCPuRuH | fx/compost-cases-duree-motif |
 | YB | trig_01VVTv5BA7eaGndiuT5SbhQg | fx/compost-basse-batterie |
-| Z | trig_01VtSmub92DN5ebWBkkgvZhu | fx/compost-notes-portee |
-| ZM | trig_01DmVrif4iEBw1VaNWCwaTcL | fx/compost-melodie-phrase |
-| veilleur | trig_016pSzMJjNi22J32xZAfNgUY (toutes les heures, a la 41e minute) | - |
+| Z | trig_01VtSmub92DN5ebWBkkgvZhu (fusion automatique, regle 16) | fx/compost-notes-portee |
+| ZM | trig_01DmVrif4iEBw1VaNWCwaTcL (fusion automatique, regle 16) | fx/compost-melodie-phrase |
+| veilleur | trig_016pSzMJjNi22J32xZAfNgUY (toutes les heures, a la 41e minute : minimum permis ; regle 16) | - |
 | notes de Fx | trig_01T6J2sFTNS9tFaRsyJAUGTW (toutes les 3 heures a la 17e minute, heure de Paris ; regle 15) | fx/compost-notes-AAAA-MM-JJ |
 
 W lancee le 04/12 par la conversation, apres la fusion de cette revision.
