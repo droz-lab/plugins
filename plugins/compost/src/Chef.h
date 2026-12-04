@@ -87,7 +87,8 @@ extern const int nbEntreesModes;
 int rangDuMode (const std::string& id); // rang dans modesDuPlugin, -1 si absent
 
 // Etape Y (duree par case) : une case de la table est une unite de temps, la plus petite duree d'accord du cycle ; un
-// accord plus long en occupe plusieurs. 8 accords d'une demi-mesure a 4 mesures tiennent (8 x 8 demi-mesures = 64).
+// accord plus long en occupe plusieurs. Au plus 64 cases : 8 accords de 4 mesures en cases d'une demi-mesure ne tiennent
+// que si le total est pair (un total impair de demi-mesures fait jouer le cycle deux fois) ; sinon la composition est refusee.
 constexpr int casesMax = 64;     // 16 avant l'etape Y : 8 accords, deux par mesure, cycle impair joue deux fois
 constexpr int accordsMax = 8;    // longueur du cycle au plus
 constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords

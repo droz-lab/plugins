@@ -2098,6 +2098,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const bool nouvelle = debutDeMesure && tableRecue.numero != tableJouee.numero && (! auCycle || finDeCycle);
                 if (nouvelle)
                 {
+                    // Etape Y : au milieu d'un accord de plusieurs cases, ce que joue l'ancienne table finit ici (elle le
+                    // tenait jusqu'a la fin de son accord) ; une note commune entiere se prolonge si la nouvelle la rejoue.
+                    if (tableJouee.decoupee)
+                        for (auto& a : actives)
+                            if (a.tenue && (a.canal == roleBasse + 1 || a.canal == roleAccords + 1) && a.fin > finCase)
+                                a.fin = finCase;
                     // Etape X : la partie suivante d'une forme enchainee commence a sa premiere case, ici.
                     if (tableRecue.auCycle && finDeCycle)
                         origine = finCase;

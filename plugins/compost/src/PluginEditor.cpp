@@ -205,6 +205,12 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     if (chef() && posees != toutesLesPortees)
         reste.removeFromBottom (hauteurAjout);
     const int cases = juce::jlimit (1, compost_plugin::casesMax, t.cases);
+    for (int k = 0; k < compost_plugin::casesMax; ++k)
+    {
+        const int debut = k - compost_plugin::suiteDe (t, k);
+        g.debutAccord[static_cast<size_t> (k)] = static_cast<std::int8_t> (debut);
+        g.casesAccord[static_cast<size_t> (k)] = static_cast<std::int8_t> (juce::jlimit (1, compost_plugin::casesMax, juce::jmin (compost_plugin::longueurDe (t, k), cases - debut)));
+    }
 
     // Ce qu'il faut a chaque portee : en pas (demi-interlignes) de la note la plus basse a la plus haute, deux pas de
     // marge de chaque cote ; une bande pour les noms des notes quand la portee est peu dense ; la batterie a ses cinq
@@ -286,9 +292,9 @@ float Cycle::xNote (const Geometrie& g, float debutCases) const noexcept
 juce::Rectangle<float> Cycle::boite (int k, const Geometrie& g) const
 {
     // Etape Y : la boite d'un accord couvre toutes ses cases (un accord de 2 mesures sur une grille d'une mesure).
-    const auto table = processor.tableVue();
-    const int debut = k - compost_plugin::suiteDe (table, k);
-    const int n = juce::jmax (1, juce::jmin (compost_plugin::longueurDe (table, k), table.cases - debut));
+    const bool dedans = k >= 0 && k < compost_plugin::casesMax;
+    const int debut = dedans ? g.debutAccord[static_cast<size_t> (k)] : k;
+    const int n = dedans ? juce::jmax (1, static_cast<int> (g.casesAccord[static_cast<size_t> (k)])) : 1;
     const float bas = g.n > 0 ? g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() : g.zone.getBottom();
     return juce::Rectangle<float> (g.xCases + g.largeurCase * static_cast<float> (debut), g.chiffrages.getY(), g.largeurCase * static_cast<float> (n),
                                    bas - g.chiffrages.getY())

@@ -176,6 +176,8 @@ public:
         float xPortees = 0.0f;  // debut des lignes (apres les noms)
         float xCases = 0.0f;    // debut de la premiere case (apres cles et armature)
         float largeurCase = 0.0f;
+        // Etape Y : debut et nombre de cases de l'accord de chaque case (lus une fois dans la table de la geometrie).
+        std::array<std::int8_t, compost_plugin::casesMax> debutAccord {}, casesAccord {};
         int n = 0;
         std::array<Rangee, compost_plugin::nbRoles> rangees {};
         const Rangee* rangeeDe (int role) const noexcept

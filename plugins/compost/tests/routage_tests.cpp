@@ -6742,6 +6742,18 @@ void etapeY()
                   juce::String (e3) + " / " + juce::String (e4) + " / " + juce::String (t.cases));
     }
 
+    // Au defaut neuf (4 mesures) avec une case de 2 mesures : la grille est de 2 mesures, toutes les lignes jouent.
+    {
+        Reglages r;
+        r.mesuresParAccord = 4;
+        r.parCase.duree[1] = 3;
+        Table t;
+        std::string e;
+        const bool a = composerTable (base, r, t, e);
+        verifier (a && t.decoupee && t.mesuresParAccord == 2 && t.cases == 7 && t.nbMelodie > 0 && t.nbBatterie > 0 && t.nbArpege > 0 && t.alerte[0] == 0,
+                  "etape Y : 4 mesures et une case de 2 : cases de 2 mesures, melodie, arpege et batterie jouent", juce::String (e) + " " + juce::String::fromUTF8 (t.alerte));
+    }
+
     // Motif par case : la case 1 joue en croches (son motif), les autres plaquees (le motif du role).
     {
         int croches = -1;

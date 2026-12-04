@@ -971,7 +971,9 @@ bool decouper (const compost::Composition& c, const Reglages& r, Decoupe& d, std
             for (int i = 0; i < n; ++i)
                 if (static_cast<size_t> (c.sectionDe[static_cast<size_t> (i)]) == s)
                     demisSection += demis[static_cast<size_t> (i)];
-        e.recette.sections[s].mesures = std::max (1, demisSection / 2);
+        // Comme le moteur : une "mesure" de la composition = accordsParMesure cases ; au-dela d'une mesure par case, une
+        // case compte pour une mesure (ecrireMelodie et la batterie la repetent mesuresParAccord fois).
+        e.recette.sections[s].mesures = std::max (1, unite == 1 ? demisSection / 2 : demisSection / unite);
     }
     e.recette.accordsParMesure = unite == 1 ? 2 : 1;
     d.reglages = r;
