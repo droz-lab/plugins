@@ -8,6 +8,8 @@
 #include "Chef.h"
 #include "PortVirtuel.h"
 
+#include "compost/formes.h"
+
 #include <atomic>
 #include <cstdint>
 
@@ -127,6 +129,21 @@ public:
     static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
+    // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
+    // deux). Le reglage "forme" (numero stable de la forme dans savoir/formes/formes.json, 0 = Boucle) nomme les
+    // emplacements et donne la suite des parties ; chaque partie est un emplacement (deux parties de meme nom partagent
+    // le leur). La partie jouee se choisit a la main ou par pad (le reglage "emplacement", inchange pour l'hote) ;
+    // "enchainer" allume, le chef passe seul a la partie suivante a la fin du cycle de chaque partie. Un etat 0.1.x n'a
+    // pas "forme" : Boucle, ses 8 emplacements gardes ("Partie 1" a "Partie 8"). Fil de message.
+    static constexpr int formeMax = 31; // le reglage va de 0 a 31 : une forme ajoutee a la base garde son numero
+    const compost::PlanForme& planDeForme() const; // la forme du reglage (inconnue : la Boucle)
+    juce::String nomDeForme (int numero) const;     // "Couplet-refrain" ; inconnue : "Forme n"
+    bool formeEnBoucle() const;                     // la forme est la Boucle (une seule partie, 8 emplacements)
+    int partieDansLaForme() const noexcept { return positionSuite.load(); } // rang dans la suite, -1 : aucune
+    void choisirPartie (int rang); // la partie de ce rang dans la suite devient la partie jouee (geste sur "emplacement")
+    void choisirForme (int numero); // geste sur "forme", la premiere partie devient la partie jouee
+    void synchroniserForme();       // minuterie : suit l'emplacement ; enchaine les parties en lecture
+
     // Reglages des roles (etape R) : un chef meneur les publie et applique les demandes des pupitres ; un pupitre en fait
     // des miroirs (ecrits par le chef, jamais lus pour composer) et renvoie au chef ce qu'on y change (dernier geste
     // gagnant). Fil de message (minuterie, 20 fois par seconde), appele aussi par les tests.
@@ -197,7 +214,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    std::atomic<int> editorWidth { 1100 }, editorHeight { 780 }; // PluginEditor::largeurDefaut, hauteurDefaut
+    std::atomic<int> editorWidth { 1100 }, editorHeight { 880 }; // PluginEditor::largeurDefaut, hauteurDefaut
     // Filtre par style de la liste (etape H, regle style-filtre) : rang dans stylesPeses, -1 = tous. Affichage seulement,
     // garde dans l'etat (pas un parametre de l'hote : il ne change pas le son).
     std::atomic<int> filtreStyle { -1 };
@@ -217,6 +234,8 @@ public:
     std::atomic<bool> vuLecture { false };
     std::atomic<bool> vuChefPresent { false };  // pupitre : un chef diffuse dans ce processus
     std::atomic<int> vuCase { -1 };             // case du cycle jouee, -1 si rien ne joue
+    std::atomic<int> vuCases { 0 };             // nombre de cases de la table jouee (etape X : fin du cycle)
+    std::atomic<std::uint32_t> vuAdoptionsAuCycle { 0 }; // etape X : tables "auCycle" prises par le fil audio
     std::atomic<double> vuMesureNoires { 4.0 }; // longueur de la mesure de l'hote, en noires
     std::atomic<std::uint32_t> vuNumeroTable { 0 }; // numero de la table recue par le fil audio (tests)
 
@@ -242,6 +261,7 @@ private:
     void timerCallback() override
     {
         synchroniserEmplacement();
+        synchroniserForme();
         synchroniserPartie();
         synchroniserRoles();
         portVirtuel.suivre (pPort->load() > 0.5f);
@@ -402,6 +422,16 @@ private:
     std::atomic<float>* pBatterieRemplissage = nullptr;
     std::atomic<float>* pRedemarrage = nullptr;
     std::array<std::atomic<float>*, compost_plugin::nbRoles> pMuets {};
+    std::atomic<float>* pForme = nullptr;     // etape X
+    std::atomic<float>* pEnchainer = nullptr; // etape X
+    // Forme (fil de message) : le plan de la forme du reglage (refait quand elle change), la partie jouee (rang dans la
+    // suite), et le passage a la partie suivante deja demande pour ce tour du cycle.
+    mutable compost::PlanForme planVu;
+    mutable int formeDuPlan = -1;
+    std::atomic<int> positionSuite { -1 };
+    bool passageDemande = false;
+    bool autreCaseVue = true;         // une case autre que la derniere vue depuis le dernier passage
+    std::uint32_t adoptionsAuPassage = 0;
     int muetsAudio = 0; // fil audio : masque des roles muets au dernier bloc
     bool muetAudio (int role) const noexcept { return (muetsAudio >> role) & 1; }
     // Fil audio : vrai si ce que joue l'instance (son role, ou basse et accords en "quatre voix") est le meme dans les
@@ -464,6 +494,9 @@ private:
     double mesureNoires = 4.0;     // de l'hote ; 4/4 s'il ne la donne pas
     double longueurCase = 4.0;     // en noires, celle de la table jouee
     std::int64_t caseCourante = 0;
+    // Etape X : debut de la grille des cases, en noires (0 : le debut du morceau). Une partie enchainee la pose a son
+    // entree pour commencer a sa premiere case ; un depart ou un saut la remet a 0.
+    double origine = 0.0;
     int repFrappe = 0, indiceFrappe = 0;
     int roleJoue = -1;
     bool joueTout = false;

@@ -74,6 +74,11 @@ partition, toujours la (on glisse un accord sur une case ; les suggestions se ra
 double fenetre, "Conduite des voix" expliquee par une phrase, nouveaux reglages d'une instance neuve (arpege 1/4 et
 gate 10 %, basse aux notes communes rejouees, melodie sans ornement et ambitus au plus bas ; un Set 0.1.x garde ses
 reglages et sonne pareil).
+Version 0.1.13 (2026-12-04, etape X de la chaine 5) : forme du morceau a la place des 8 emplacements (menu des formes,
+bande des parties, Enchainer : les parties s'enchainent seules en lecture, chacune un tour de son cycle), tonalite et
+mode sur leur ligne, banque de progressions a droite (12 etiquettes de style qui sont les poids, recherche rapide d'un
+chiffrage, filtre par famille, Commune -> Rare et le de) ; la page passe a 1100 x 880. Un Set 0.1.x s'ouvre en forme
+Boucle, ses emplacements, sa progression et son son inchanges.
 
 ## Intention
 
@@ -186,17 +191,19 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 |---|---|---|---|---|
 | mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
 | partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max) |
-| role | Role (ancien, alias) | Basse, Accords | Accords | Le role du 0.1, garde pour l'ancien device Max et les automations des Sets 0.1.x : le tourner met `partie` a la meme valeur ; `partie` mise a Basse ou Accords le met pareil |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
 | rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10) |
-| graine | Graine | 0 a 9999 | 0 | 0 : la progression visee par le rang. Autre valeur : une voisine tiree pres du rang (a plus ou moins 5 % de masse), toujours la meme pour une valeur ; automatisable et mappable dans Live. Le de (ex-"Nouvelle", 0.1.6) en tire une autre (1 a 9999) |
-| emplacement | Emplacement | 1 a 8 | 1 | Rappelle un preset : les reglages du chef et les cases saisies ranges dans cet emplacement ; automatisable et mappable dans Live |
+| emplacement | Emplacement (la partie jouee) | 1 a 8 | 1 | La partie jouee de la forme : chaque partie est un emplacement (sa progression, ses reglages du chef, ses cases saisies) ; deux parties de meme nom partagent le leur. Choisie par un clic sur la bande des parties ou par pad (automatisable et mappable dans Live). Forme Boucle : les 8 emplacements, comme avant 0.1.13 |
+| forme | Forme du morceau | numeros 0 a 31 (les 11 formes de `savoir/formes/formes.json`) | 0, Boucle | Les parties du morceau dans l'ordre (Intro, Couplet, Refrain...), qui nomment les emplacements. Le numero est celui de la forme dans la base, pas un rang de menu : une forme ajoutee ne decale rien. Menu classe de la plus courante a la plus rare, celles des styles allumes d'abord. Choisir une forme fait jouer sa premiere partie ; les emplacements gardent leur contenu. Un etat d'avant 0.1.13 : Boucle. Depuis 0.1.13 (56e reglage) |
+| enchainer | Enchainer les parties | Eteint, Allume | Eteint | Allume, chef en lecture : chaque partie joue un tour de son cycle depuis sa premiere case, puis la suivante prend la main au retour du cycle (quel que soit le Redemarrage) ; a la fin de la forme, on repart du debut. Eteint : la partie se choisit a la main ou par pad (decision du 04/12, question 5). Depuis 0.1.13 (57e reglage) |
 
-## Autres reglages (cadre secondaire, et poids des styles derriere les menus Style et Un peu de de la bande)
+## Autres reglages (bandeau des motifs, bandeau superieur, et poids des styles derriere les etiquettes de la banque)
 
 | id | Nom | Plage | Defaut | Effet |
 |---|---|---|---|---|
+| role | Role (ancien, alias) | Basse, Accords | Accords | Le role du 0.1, garde pour l'ancien device Max et les automations des Sets 0.1.x : le tourner met `partie` a la meme valeur ; `partie` mise a Basse ou Accords le met pareil |
+| graine | Graine | 0 a 9999 | 0 | 0 : la progression visee par le rang. Autre valeur : une voisine tiree pres du rang (a plus ou moins 5 % de masse), toujours la meme pour une valeur ; automatisable et mappable dans Live. Le de de la banque (ex-"Nouvelle", 0.1.6) en tire une autre (1 a 9999) ; hors facade depuis 0.1.11 |
 | accords | Accords | 2 a 8 | 4 | Longueur du cycle |
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
 | duree_accord | Duree | 2 mesures, 1 mesure, 1/2 mesure | 1 mesure | Duree d'un accord (rythme harmonique). 1/2 mesure et cycle impair : le cycle est joue deux fois |
@@ -204,7 +211,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7 |
 | style | (muet) | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.11. Un etat d'avant : la famille devient des poids (Classique -> Classique ; Rock/Pop/Folk, Electro, Perso -> Pop rock ; Jazz/Funk/Hip-hop -> Jazz, un peu de Soul et funk), et sert a redonner la progression d'un etat d'avant 0.0.10 |
 | surprise | (muet) | 0 a 1 | 0,5 | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.10, sauf pour redonner la progression d'un etat d'avant (relue une fois a l'ancienne, puis enregistree par ses accords) |
-| poids_pop_rock | Poids pop rock | 0 a 100 % | 100 % | Part du pop rock dans le melange des styles (regle `style-ponderation`) : le modele est la moyenne des styles peses, qui classe la liste et guide Nouvelle. Pop rock seul = le modele d'avant 0.0.11. Regle par les menus Style (le style principal a 100 %) et Un peu de (un second a 35 %), ou par automation. Tous les poids a 0 : refuse, message affiche |
+| poids_pop_rock | Poids pop rock | 0 a 100 % | 100 % | Part du pop rock dans le melange des styles (regle `style-ponderation`) : le modele est la moyenne des styles peses, qui classe la liste et guide Nouvelle. Pop rock seul = le modele d'avant 0.0.11. Regle par l'etiquette Pop rock de la banque (allumee = 100 %, eteinte = 0 % ; un poids partiel d'un etat d'avant ou d'une automation l'allume et s'ecrit sur elle, "Latin 35 %"), ou par automation. Tous les poids a 0 (aucune etiquette allumee) : tous les styles a parts egales (0.1.13 ; avant : refuse) |
 | poids_jazz | Poids jazz | 0 a 100 % | 0 % | Part du jazz (ChoCo : iReal Pro et Jazz Corpus), comme poids_pop_rock |
 | poids_blues | Poids blues | 0 a 100 % | 0 % | Part du blues (ChoCo : iReal Pro), comme poids_pop_rock |
 | poids_latin | Poids latin et bresil | 0 a 100 % | 0 % | Part du latin et bresil (ChoCo : iReal Pro), comme poids_pop_rock |
@@ -256,22 +263,27 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.12 (etapes W et WB de `paliers/CHAINE-5.md` : bandeau superieur, partition d'orchestre, selecteur d'accords en
-bandeau, bandeau des motifs ; la banque de progressions et les formes viennent a l'etape X, les macros a l'etape XM).
-De haut en bas, une seule fenetre : bandeau superieur, ligne de la progression (chef), partition et liste des
-progressions, selecteur d'accords (chef), bandeau des motifs.
+Etat 0.1.13 (etapes W, WB et X de `paliers/CHAINE-5.md` : bandeau superieur, partition d'orchestre, selecteur d'accords
+en bandeau, bandeau des motifs, forme du morceau, tonalite et mode, banque de progressions ; les macros viennent a
+l'etape XM). De haut en bas, une seule fenetre : bandeau superieur, forme du morceau (chef), puis a gauche tonalite et
+mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le bandeau des motifs.
 
-- Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 780 et mise a l'echelle de la fenetre,
+- Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 880 (780 avant 0.1.13 : la forme, la
+  tonalite et la banque prennent leur place sans tasser la partition) et mise a l'echelle de la fenetre,
   rapport fixe. Petit menu Taille dans le bandeau superieur : 50, 75, 100, 125, 150, 200 % ; coin en bas a droite entre
-  50 % et 200 % (le menu ecrit alors la taille, "83 %"). Taille gardee dans l'etat ; une taille d'avant 0.1.6 (autre
-  rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes en capitales 11, noms des notes
+  50 % et 200 % (le menu ecrit alors la taille, "83 %"). Taille gardee dans l'etat ; une taille gardee par les 0.1.6 a 0.1.12 (1100 x 780)
+  garde son echelle ; une taille d'avant 0.1.6 (autre rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes en capitales 11, noms des notes
   13, noms des portees 15, chiffrages 17 ; le pied et les boutons viennent de droz::ui, 10 et 11).
 - En-tete Droz. Bandeau superieur, le meme sur un chef et un pupitre : Mode (Chef, Pupitre), Sortie (Son role, 4 voix),
   Chiffrage (Classique, Moderne), Port MIDI, Redemarrage (Instantane, Mesure, Cycle), Ecoute avec un casque (volume du
   son interne), Taille, et l'etat en deux lignes (lecture et tempo ; pupitres vus, ou "Suit le chef"). Un filet dessous.
-- Sous le bandeau, chef : Tonique, Gamme, Style, Un peu de, Commune -> Rare et le de (tire une autre graine de 1 a
-  9999 ; la graine n'est plus en facade, elle reste un parametre de l'hote), les 8 boutons d'Emplacement. Pupitre :
-  "Pupitre de la basse : suit le chef. Tonalite : ...". Glisser Commune -> Rare remet la graine a 0.
+- Sous le bandeau, chef (0.1.13, retours 4 et 6 du 04/12) : la forme du morceau. Le menu "Forme du morceau" (les formes
+  de la plus courante a la plus rare, celles des styles allumes d'abord), la bande des parties (une case par partie
+  dans l'ordre de la forme : Intro, Couplet, Refrain... ; la partie jouee pleine en orange, les autres passages du meme
+  emplacement cernes d'orange ; clic = la partie jouee ; info-bulle : son emplacement, pour le pad ; Boucle : "Partie 1"
+  a "Partie 8"), et "Enchainer" (une case : allumee, en lecture, un filet sous la partie jouee avance avec le cycle).
+  Remplace les 8 boutons d'Emplacement. Pupitre : "Pupitre de la basse : suit le chef. Tonalite : ...".
+- Dessous, a gauche (chef) : Tonique et Mode sur leur ligne (le reglage `gamme`, menu par familles), puis la partition.
 - Au centre, la partition d'orchestre (retour 7 du 04/12) : une portee par role, empilees dans cet ordre : Accords,
   Basse, Arpege, Melodie, Batterie. Chaque portee montre ce que le role joue vraiment sur le cycle : une tete par note
   a sa date, un trait qui part de la tete pour sa duree, du vide pour les silences (notation proportionnelle, SUPPOSE).
@@ -297,9 +309,18 @@ progressions, selecteur d'accords (chef), bandeau des motifs.
   chiffrage, notes communes, octaves et redemarrage de l'arpege) : toutes les options ecrites
   sous le curseur, la courante en clair, un clic sur une option la choisit, double-clic = defaut. Au-dela (accords,
   motif, gamme, jeux de basse, ordre et vitesse d'arpege, ambitus, phrase) : menus.
-- A droite du cycle (chef seulement) : le cadre "Progressions" : les 500 progressions les plus communes du style pour
-  les reglages du chef, une ligne chacune (rang, chiffrage, part du style, etiquette de style et score, familles de
-  fonctions en petit), filtres par style et par famille dessous (propres a l'instance, gardes dans l'etat). La ligne
+- A droite (chef seulement), de la forme jusqu'au selecteur : la banque "Progressions" (0.1.13, retours 4 et 5 du 03/12,
+  6 du 04/12). En haut, les 12 etiquettes de style (Pop rock, Jazz, Blues, Latin, Folk, Soul funk, Classique, Electro,
+  Hip-hop, Reggae, Metal, Punk) : chacune est un poids `poids_...` (allumee = 100 %, un clic l'eteint, 0 %) ; plusieurs
+  se melangent a parts egales ; aucune = tous les styles. Elles remplacent "Style" et "Un peu de" et classent la liste ;
+  ce ne sont pas des portes. Puis la liste : les 500 progressions les plus communes du melange pour les reglages du
+  chef (la liste du navigateur du moteur, etape U), une ligne chacune (rang, chiffrage en grand, part du style,
+  etiquette de style et score, familles de fonctions en petit), avec au-dessus la recherche rapide (taper des accords,
+  "ii V" : les progressions qui les jouent a la suite, le dernier pouvant etre le debut d'un chiffrage, ecriture
+  classique ou moderne, majuscules comptees ; Echap vide) et le filtre par famille (garde dans l'etat). Le filtre par
+  style d'avant n'a plus de menu : un etat qui le porte le montre ("Style Jazz seulement x", un clic l'enleve). En bas,
+  Commune -> Rare (`rang`, mappable) et le de (tire une autre graine de 1 a 9999 ; la graine reste un parametre de
+  l'hote, hors facade). Glisser Commune -> Rare remet la graine a 0. La ligne
   jouee est en orange ; jouee hors de la liste : "Jouee : hors de la liste (plus rare)". Un seul geste (retour 10) :
   clic = on entend la progression (0,6 s par accord) et elle est a l'essai ; reclic sur la meme ligne (ou Entree) = elle
   est gardee (accords enregistres, Commune -> Rare pose sur elle). Plus de bouton "Choisir" ni de double-clic a part.
@@ -349,6 +370,14 @@ progressions, selecteur d'accords (chef), bandeau des motifs.
 
 ## Emplacements et saisie accord par accord
 
+- Forme du morceau (0.1.13, PALIER-4.md 6) : `forme` nomme les 8 emplacements (planForme du moteur : une partie
+  distincte par emplacement, dans l'ordre de premiere apparition ; Couplet-refrain avec pont : Intro 1, Couplet 2,
+  Refrain 3, Pont 4, Outro 5) et donne la suite des parties. La partie jouee (rang dans la suite) suit l'emplacement :
+  un pad qui choisit un emplacement joue la prochaine partie qui l'utilise. Enchainer : pendant la derniere case du
+  cycle joue, le chef passe a l'emplacement de la partie suivante et compose ; ses tables portent "au cycle" : le fil
+  audio (chef et pupitres) les prend au retour du cycle et les commence a leur premiere case (la grille des cases a
+  alors son origine a cette date ; un depart ou un saut la remet au debut du morceau). SUPPOSE : une partie dure un
+  tour de son cycle.
 - Emplacements : le parametre `emplacement` choisit une case parmi 8. Chacune range les reglages du chef (tonique,
   gamme, style, surprise, graine, accords, sons, duree, motif, texture, rang, et depuis 0.0.11 les poids des
   styles : sept, douze depuis 0.1.1 ; un emplacement d'avant met les cinq nouveaux a 0), les cases saisies du cycle et la
@@ -494,6 +523,14 @@ nom = role sans que rien ne bouge, phrase de la conduite, palette, case choisie 
 remplacees, cible du glisser, accord pose, accord refuse, case lachee) et du pupitre (son motif seul, pas de selecteur,
 rien de grise). Les tests d'avant tournent avec les reglages des 0.1.x (le banc les remet).
 
+Etape X (0.1.13) : `forme` 56e et `enchainer` 57e ; la banque est la liste du navigateur du moteur ligne a ligne (pop
+rock, puis aucune etiquette = tous les styles) ; recherche (accords a la suite, debut de chiffrage, majuscules) ;
+etiquettes (clic = 100 % ou 0 %, poids partiel montre) ; Boucle (8 parties, clic) ; forme couplet-refrain avec pont
+(parties dans l'ordre, refrains partages, clic, pad) ; menu des formes classe par styles ; mise en page (forme, tonalite
+et mode, banque au-dessus du selecteur, partition d'au moins 300 points) ; pupitre sans forme ni banque ; etat 0.1.12
+rouvert (Boucle, progression, emplacements) ; Enchainer en lecture, redemarrage Instantane, cycles de 2, 3 et 4 cases :
+la basse de chaque mesure est celle de la partie attendue, case par case, sur la forme entiere puis la reprise.
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -503,6 +540,12 @@ Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
 
+- Chaine 5, etape X (0.1.13). SUPPOSE : une partie dure un tour de son cycle (pas de nombre de repetitions par partie) ;
+  la page passe a 1100 x 880 ; aucune etiquette allumee = tous les styles a parts egales ; le filtre par style de la
+  liste n'a plus de menu (les etiquettes sont les poids, PALIER-4.md 4.4) ; la recherche compte les majuscules et
+  prend le dernier accord tape comme debut de chiffrage ; choisir une forme fait jouer sa premiere partie, sans vider
+  les emplacements ; la banque est a droite, de la forme au selecteur (la liste a besoin de hauteur) ; un pad qui
+  choisit un emplacement joue la prochaine partie qui l'utilise.
 - Chaine 5, etape WB (0.1.12). SUPPOSE : "Basse : rejouer les notes tenues par defaut" (retour 13) lu comme un reglage
   a part pour la basse (`communes_basse`, Rejouees), les accords gardant Tenues ; les curseurs des accords et de la
   batterie vont du simple au dense toutes familles confondues, le menu range par familles (question 16 de

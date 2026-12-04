@@ -47,6 +47,13 @@ int styleLePlusLourd (const Poids&) noexcept;
 // Les poids en proportions (dix-milliemes de leur somme, arrondis) : deux reglages qui font le meme melange (pop rock
 // seul a 100 % ou a 50 %) donnent les memes. Tous nuls : tous nuls.
 Poids proportions (const Poids&) noexcept;
+// Etape X (banque de progressions, retour 4 de Fx sur la 0.1.5 ; PALIER-4.md 4.4 ; regle navigateur-poids) : les poids
+// tels que le chef les compose. Les etiquettes de style sont les poids ; aucune allumee (tous nuls) = tous les styles a
+// parts egales (tous a 100). Sinon les poids tels quels.
+Poids poidsEffectifs (const Poids&) noexcept;
+// Etape X : un nom de la base (ecrit sans accents : "Pre-refrain", "Electro : montee et drop") avec ses accents, pour
+// l'affichage (formes et parties).
+juce::String accentuer (const std::string& nom);
 // Les motifs de jeu d'accords proposes (savoir/motifs/), dans un ordre fige : le rang est la valeur du reglage "motif".
 // Un motif ajoute a la base s'ajoute en fin de liste ; le premier (plaque) est celui d'avant les motifs.
 extern const char* const motifsDuPlugin[];
@@ -283,6 +290,9 @@ struct Table
     char alerteBatterie[128] {}; // batterie refusee (mesure qui n'est pas en 4/4...) : vide sinon
     double mesureLignes = 4.0;
     char alerte[128] {}; // une ligne refusee (vide sinon) : elle se tait, les accords jouent, l'interface le dit
+    // Etape X (forme enchainee) : composee pour la partie suivante de la forme. Le fil audio (chef et pupitres) la prend
+    // au retour du cycle de la table jouee, quel que soit le redemarrage : chaque partie joue son cycle entier.
+    bool auCycle = false;
 };
 static_assert (std::is_trivially_copyable_v<Table>);
 // La ligne d'une partie (partieBasse, partieArpege, partieMelodie, partieBatterie) et son nombre de notes (borne a notesLigneMax) ;
@@ -506,6 +516,10 @@ public:
     std::string erreur() const;           // vide si la derniere composition a reussi
     std::shared_ptr<const ListeVue> liste() const; // la derniere liste calculee, nul avant la premiere
     bool attendre (int millisecondes);    // vrai quand les reglages courants ont ete traites (tests)
+
+    // Etape X : vrai pendant qu'on passe a la partie suivante d'une forme enchainee (fil de message) ; les tables
+    // publiees pendant ce temps portent Table::auCycle.
+    std::atomic<bool> auCycle { false };
 
 private:
     void run() override;

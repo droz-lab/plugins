@@ -360,6 +360,36 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Selecteur)
 };
 
+/** La bande des parties de la forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6.3) : une case
+    par partie, dans l'ordre de la forme (Intro, Couplet, Refrain...), qui remplace les 8 emplacements. La partie jouee
+    est pleine (orange) ; les autres parties qui partagent son emplacement (couplet 1 et couplet 2) sont cernees. Clic :
+    la partie devient la partie jouee (reglage "emplacement" : un pad par partie). Forme Boucle : les 8 emplacements,
+    "Partie 1" a "Partie 8", comme les 0.1.x. Enchainer allume et en lecture : un filet sous la partie jouee avance
+    avec le cycle. Couleurs et polices de droz::ui (comme Crans). */
+class BandeParties final : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit BandeParties (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    juce::String getTooltip() override;
+
+    int nbCases() const;                      // parties montrees
+    juce::String nomCase (int i) const;       // "Couplet", "Partie 3"
+    int emplacementDe (int i) const;          // 0 a 7
+    juce::Rectangle<int> zoneCase (int i) const;
+    int caseSous (juce::Point<int>) const;    // -1 : aucune
+    int caseJouee() const;                    // la partie jouee (pleine), -1 : aucune
+    bool actualiser();                        // repeint si ce qu'elle montre a change (minuterie de l'editeur) ; vrai si change
+
+private:
+    PluginProcessor& processor;
+    int survolee = -1;
+    juce::String vu;
+};
+
 /** La liste des progressions (etape G ; cadrage du catalogue, section 2.4) : les 500 plus communes du style pour les
     reglages du chef, une ligne chacune (rang, chiffrage, familles de fonctions, part du style, etiquette de style),
     filtrable par style et par famille, dans la fenetre a droite du cycle,
@@ -382,8 +412,13 @@ public:
     juce::String texteLigne (int ligne) const;      // rang, chiffrage, part, etiquette (tests) ; ligne = rang dans la liste entiere
     int nbMontrees() const noexcept { return static_cast<int> (montrees.size()); } // apres les filtres (style, famille)
     int ligneDeMontree (int rangee) const noexcept { return ligneDe (rangee); }   // tests et capture
-    juce::ComboBox& menuFiltre() noexcept { return filtre; }
     juce::ComboBox& menuFamille() noexcept { return filtreFam; }
+    // Etape X : recherche rapide (taper un chiffrage, "ii V I") : montre les progressions qui contiennent ces accords a
+    // la suite (le dernier peut etre le debut d'un chiffrage). Vide : toutes. S'ajoute au filtre par famille.
+    juce::TextEditor& champRecherche() noexcept { return recherche; }
+    void chercher (const juce::String& texte);
+    static bool contient (const juce::StringArray& accords, const juce::StringArray& cherches); // la regle de la recherche
+    juce::Button& boutonSansFiltreStyle() noexcept { return sansFiltreStyle; }
     void preselectionner (int ligne);               // premier clic : on entend, la ligne est a l'essai
     bool choisir (int ligne);                       // reclic sur la ligne a l'essai, Entree
     void cliquer (int ligne);                       // le geste unique (etape R)
@@ -421,7 +456,12 @@ private:
 
     juce::ListBox boite;
     int essai = -1; // ligne a l'essai (premier clic), -1 : aucune
-    juce::ComboBox filtre; // filtre par style (regle style-filtre) : 1 = tous, k + 2 = style k de stylesPeses
+    // Filtre par style (regle style-filtre, etapes H et K2) : sans menu depuis l'etape X (les etiquettes de style de la
+    // banque sont les poids). Un etat d'avant qui le porte le montre, avec ce bouton pour l'enlever.
+    juce::TextButton sansFiltreStyle;
+    juce::TextEditor recherche;
+    juce::StringArray cherches; // les accords tapes, separes
+    std::vector<juce::StringArray> accordsAffiches, accordsClassiques; // par ligne : ses accords, ecriture choisie et classique
     juce::ComboBox filtreFam; // filtre par famille (regle famille-filtre) : 1 = toutes, k + 2 = compost::familles()[k]
     juce::Rectangle<int> zoneInfo, zoneAide;
 
@@ -454,6 +494,16 @@ public:
     juce::ComboBox& menuTaille() noexcept { return taille; }
     juce::Slider& curseurEcoute() noexcept { return ecoute; }
     ListeProgressions& listeProgressions() noexcept { return liste; }
+    // Etape X : forme du morceau, etiquettes de style de la banque.
+    BandeParties& bandeParties() noexcept { return parties; }
+    juce::ComboBox& menuForme() noexcept { return forme; }
+    juce::Button& boutonEnchainer() noexcept { return enchainer; }
+    juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
+    juce::ComboBox& menuTonique() noexcept { return tonique; }
+    juce::ComboBox& menuGamme() noexcept { return gamme; }
+    juce::Rectangle<int> cadreDeLaBanque() const noexcept { return cadreListe; }
+    void basculerStyle (int k); // clic sur une etiquette : 100 % <-> 0 % (aucune allumee = tous les styles)
+    void releverFormes();       // le menu des formes, classe selon les styles allumes
     juce::Slider& curseurRang() noexcept { return rang; }
     juce::Component& contenuInterne() noexcept { return contenu; } // tous les controles sont dedans (tests)
     juce::Button& boutonDe() noexcept { return de; }
@@ -463,10 +513,12 @@ public:
     // Taille (etape R, retour 1) : la page est dessinee a largeurBase x hauteurBase puis mise a l'echelle ; les paliers
     // 100, 125, 150 et 200 % et le coin (rapport fixe) entre echelleMin et echelleMax. Les controles caches (pupitre) ne
     // comptent pas.
-    static constexpr int largeurBase = 1100, hauteurBase = 780;
+    // Etape X : 880 au lieu de 780 (forme, tonalite et banque prennent leur place sans tasser la partition).
+    static constexpr int largeurBase = 1100, hauteurBase = 880;
+    static constexpr int hauteurAvantX = 780; // une taille gardee au rapport d'avant (0.1.6 a 0.1.12) garde son echelle
     static constexpr float echelleMin = 0.5f, echelleMax = 2.0f; // etape W (retour 1 du 04/12) : dezoom sous 100 %
     static constexpr int largeurDefaut = largeurBase, hauteurDefaut = hauteurBase;
-    static constexpr int largeurMin = 550, hauteurMin = 390; // echelleMin
+    static constexpr int largeurMin = 550, hauteurMin = 440; // echelleMin
     static constexpr int nbPaliers = 6;
     static constexpr float paliers[nbPaliers] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
     float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
@@ -482,7 +534,6 @@ public:
 private:
     void timerCallback() override;
     juce::String etat() const;
-    void choisirEmplacement (int k);
     void placer();                  // mise en page, a la taille de base
     void peindre (juce::Graphics&); // dessin du contenu, a la taille de base
 
@@ -498,21 +549,30 @@ private:
     Crans mode, redemarrage;
     juce::ComboBox taille;
     juce::Rectangle<int> zoneEtat, zoneCasque;
-    juce::ComboBox tonique, gamme, style, unPeu;
-    // Style (etape H) : le style principal (poids 100 %) et "un peu de" un autre (poids unPeuPoids), ecrits dans les
-    // reglages "poids_..." ; relus a chaque tic de la minuterie (automation, emplacement). Id = rang dans stylesPeses + 1.
-    void ecrirePoids (int principal, int secondaire);
+    juce::ComboBox tonique, gamme;
+    // Etiquettes de style de la banque (etape X, retour 4 de Fx sur la 0.1.5 et 6 sur la 0.1.10 ; PALIER-4.md 4.4) :
+    // une par style pesable, dans l'ordre de stylesPeses ; allumee = son poids n'est pas nul. Elles ne sont que les
+    // reglages "poids_..." (remplacent "Style" et "Un peu de") ; relues a chaque tic (automation, emplacement).
+    std::array<juce::TextButton, compost_plugin::nbStylesPeses> etiquettes;
 public:
     void releverStyles(); // aussi pour les tests et la capture (sans boucle de messages, la minuterie ne tourne pas)
 private:
-    static constexpr int unPeuPoids = 35; // SUPPOSE : "un peu de", en pour cent (a regler a l'oreille)
+    // Forme du morceau (etape X) : menu des formes (id = numero + 1, classees de la plus courante a la plus rare, celles
+    // des styles allumes d'abord), bande des parties, Enchainer.
+    juce::ComboBox forme;
+    std::unique_ptr<juce::ParameterAttachment> attacheForme;
+    juce::String formesVues;     // ordre du menu montre (styles allumes)
+    juce::String poidsDesFormes; // poids pour lesquels il a ete classe
+    BandeParties parties { processor };
+    juce::ToggleButton enchainer;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attacheEnchainer;
+    juce::Rectangle<int> zoneRang; // libelle du curseur Commune -> Rare dans la banque
     // Gamme : menu par categories (ordreDesModes), l'identifiant d'un article = rang dans modesDuPlugin + 1. Attache a
     // la main : celle de JUCE suppose les articles dans l'ordre des valeurs du parametre.
     std::unique_ptr<juce::ParameterAttachment> attacheGamme;
     juce::Slider rang { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // Commune -> Rare (remplace Surprise)
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
     juce::ShapeButton de { "de", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent }; // ex-"Nouvelle" (retour 5)
-    juce::TextButton emplacements[PluginProcessor::nbEmplacements];
 
     Cycle cycle;
     Selecteur selecteur;
