@@ -2621,7 +2621,7 @@ juce::Point<int> PluginEditor::tailleDepart (int largeur, int hauteur) noexcept
             e = juce::jlimit (echelleMin, echelleMax, static_cast<float> (largeur) / static_cast<float> (largeurBase));
             return { juce::roundToInt (static_cast<float> (largeurBase) * e), juce::roundToInt (static_cast<float> (hauteurBase) * e) };
         }
-        if (std::abs (rapport - voulu) < 0.01)
+        if (std::abs (rapport - voulu) < 0.02) // un hote qui ajoute quelques points (1160 x 920) garde sa taille
         {
             e = static_cast<float> (largeur) / static_cast<float> (largeurBase);
             if (e >= echelleMin && e <= echelleMax)
@@ -2739,6 +2739,10 @@ void PluginEditor::releverFormes()
 {
     // Le menu des formes, de la plus courante a la plus rare, celles des styles allumes d'abord (regle
     // forme-filtre-style) ; refait seulement quand cet ordre change.
+    if (const auto e = empreintePoids (processor); e == poidsDesFormes && forme.getNumItems() > 0)
+        return;
+    else
+        poidsDesFormes = e;
     const auto& base = compost_plugin::baseEmbarquee();
     std::vector<std::pair<std::string, double>> poids;
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)

@@ -561,7 +561,8 @@ private:
     // des styles allumes d'abord), bande des parties, Enchainer.
     juce::ComboBox forme;
     std::unique_ptr<juce::ParameterAttachment> attacheForme;
-    juce::String formesVues; // ordre du menu montre (styles allumes)
+    juce::String formesVues;     // ordre du menu montre (styles allumes)
+    juce::String poidsDesFormes; // poids pour lesquels il a ete classe
     BandeParties parties { processor };
     juce::ToggleButton enchainer;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attacheEnchainer;

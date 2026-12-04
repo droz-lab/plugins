@@ -235,6 +235,7 @@ public:
     std::atomic<bool> vuChefPresent { false };  // pupitre : un chef diffuse dans ce processus
     std::atomic<int> vuCase { -1 };             // case du cycle jouee, -1 si rien ne joue
     std::atomic<int> vuCases { 0 };             // nombre de cases de la table jouee (etape X : fin du cycle)
+    std::atomic<std::uint32_t> vuAdoptionsAuCycle { 0 }; // etape X : tables "auCycle" prises par le fil audio
     std::atomic<double> vuMesureNoires { 4.0 }; // longueur de la mesure de l'hote, en noires
     std::atomic<std::uint32_t> vuNumeroTable { 0 }; // numero de la table recue par le fil audio (tests)
 
@@ -429,6 +430,8 @@ private:
     mutable int formeDuPlan = -1;
     std::atomic<int> positionSuite { -1 };
     bool passageDemande = false;
+    bool autreCaseVue = true;         // une case autre que la derniere vue depuis le dernier passage
+    std::uint32_t adoptionsAuPassage = 0;
     int muetsAudio = 0; // fil audio : masque des roles muets au dernier bloc
     bool muetAudio (int role) const noexcept { return (muetsAudio >> role) & 1; }
     // Fil audio : vrai si ce que joue l'instance (son role, ou basse et accords en "quatre voix") est le meme dans les
@@ -491,6 +494,9 @@ private:
     double mesureNoires = 4.0;     // de l'hote ; 4/4 s'il ne la donne pas
     double longueurCase = 4.0;     // en noires, celle de la table jouee
     std::int64_t caseCourante = 0;
+    // Etape X : debut de la grille des cases, en noires (0 : le debut du morceau). Une partie enchainee la pose a son
+    // entree pour commencer a sa premiere case ; un depart ou un saut la remet a 0.
+    double origine = 0.0;
     int repFrappe = 0, indiceFrappe = 0;
     int roleJoue = -1;
     bool joueTout = false;

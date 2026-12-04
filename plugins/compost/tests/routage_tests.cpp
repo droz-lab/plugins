@@ -168,6 +168,9 @@ struct Banc
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < tailleBloc; ++i)
                 crete = std::max (crete, std::abs (audio.getSample (c, i)));
+        if (enregistrement != nullptr) // etape X : le son de l'Ecoute, pour un rendu
+            for (int i = 0; i < tailleBloc; ++i)
+                enregistrement->push_back (audio.getSample (0, i));
         if (tete.lecture)
             position += tailleBloc;
         total += tailleBloc;
@@ -206,6 +209,7 @@ struct Banc
     juce::int64 position = 0, total = 0;
     std::vector<Evenement> evenements;
     float crete = 0.0f;
+    std::vector<float>* enregistrement = nullptr;
     juce::MidiBuffer midi = [] { juce::MidiBuffer m; m.ensureSize (65536); return m; }(); // jamais realloue cote banc
 };
 std::string lireFichier (const std::filesystem::path& p)
@@ -6214,18 +6218,33 @@ void etapeX()
                     rang = i;
             p.choisirPartie (rang);
             regler (p, "tonique", static_cast<float> (toniques[e]));
+            regler (p, "accords", e == 0 ? 2.0f : (e == 3 ? 3.0f : 4.0f)); // intro de 2 accords, outro de 3 : des cycles de longueurs differentes
             p.synchroniserEmplacement();
             p.chef().attendre (20000);
             tables[static_cast<size_t> (e)] = p.chef().derniere();
-            pret = pret && tables[static_cast<size_t> (e)].cases == 4 && tables[static_cast<size_t> (e)].tonique == toniques[e];
+            pret = pret && tables[static_cast<size_t> (e)].cases == (e == 0 ? 2 : (e == 3 ? 3 : 4)) && tables[static_cast<size_t> (e)].tonique == toniques[e];
         }
         p.choisirPartie (0);
         p.chef().attendre (20000);
         b.regler ("enchainer", 1.0f);
+        std::vector<float> son;
+        if (capture.isNotEmpty())
+        {
+            // Rendu : chef en "4 voix" (basse et accords) dans l'Ecoute, la forme entiere enchainee.
+            b.regler ("temoin", 40.0f);
+            son.reserve (static_cast<size_t> (b.frequence * 70.0));
+            b.enregistrement = &son;
+        }
         // Le banc fait la minuterie de l'instance a chaque bloc ; quand le passage est demande, le chef compose (comme
         // il le fait en quelques ms dans un hote).
         const double mesure = 60.0 / b.tete.bpm * 4.0 * b.frequence; // echantillons
-        const int mesures = 7 * 4 + 4;                                 // la forme entiere, puis l'intro qui revient
+        // La forme entiere (2 + 4 + 4 + 4 + 4 + 4 + 3 mesures), puis l'intro qui revient et le couplet.
+        const int suite[] = { 0, 1, 2, 1, 2, 2, 3, 0, 1 };
+        std::vector<std::pair<int, int>> attendu; // par mesure : partie (emplacement), case
+        for (const int e : suite)
+            for (int k = 0; k < tables[static_cast<size_t> (e)].cases; ++k)
+                attendu.emplace_back (e, k);
+        const int mesures = static_cast<int> (attendu.size());
         b.evenements.clear();
         while (b.total < static_cast<juce::int64> (mesure * mesures + 100.0))
         {
@@ -6237,7 +6256,6 @@ void etapeX()
                 p.chef().attendre (20000);
         }
         // La basse attaquee au debut de chaque mesure : celle de la table de la partie attendue, case par case.
-        const int suite[] = { 0, 1, 2, 1, 2, 2, 3, 0 };
         int justes = 0;
         juce::String detail;
         for (int m = 0; m < mesures; ++m)
@@ -6247,13 +6265,25 @@ void etapeX()
             for (const auto& e : b.evenements)
                 if (e.on && e.canal == 1 && e.echantillon >= debut && e.echantillon <= debut + 1)
                     basse = e.hauteur;
-            const auto& t = tables[static_cast<size_t> (suite[m / 4])];
-            const bool juste = basse == t.hauteurs[m % 4][0];
+            const auto& t = tables[static_cast<size_t> (attendu[static_cast<size_t> (m)].first)];
+            const int voulue = t.hauteurs[attendu[static_cast<size_t> (m)].second][0];
+            const bool juste = basse == voulue;
             justes += juste ? 1 : 0;
             if (! juste && detail.length() < 200)
-                detail << "m" << m << ":" << basse << "/" << t.hauteurs[m % 4][0] << " ";
+                detail << "m" << m << ":" << basse << "/" << voulue << " ";
         }
-        verifier (pret && justes == mesures && b.tenues() <= 4, "etape X : enchainer : chaque partie joue son cycle entier, la suivante au retour du cycle, la forme reprend au debut",
+        if (capture.isNotEmpty() && ! son.empty())
+        {
+            juce::File f = juce::File (capture).getChildFile ("x-enchainer.wav");
+            f.deleteFile();
+            if (auto flux = std::unique_ptr<juce::OutputStream> (f.createOutputStream()))
+                if (auto ecrivain = juce::WavAudioFormat().createWriterFor (flux, juce::AudioFormatWriterOptions().withSampleRate (b.frequence).withNumChannels (1).withBitsPerSample (16)))
+                {
+                    const float* canaux[] = { son.data() };
+                    ecrivain->writeFromFloatArrays (canaux, 1, static_cast<int> (son.size()));
+                }
+        }
+        verifier (pret && justes == mesures && b.tenues() <= 4, "etape X : enchainer : chaque partie joue son cycle entier depuis sa premiere case (cycles de 2, 3 et 4), la suivante au retour du cycle, la forme reprend au debut",
                   juce::String (justes) + " / " + juce::String (mesures) + " " + detail);
     }
 }

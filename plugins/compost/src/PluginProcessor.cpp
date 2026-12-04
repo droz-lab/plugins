@@ -828,9 +828,9 @@ bool PluginProcessor::formeEnBoucle() const
 
 void PluginProcessor::choisirPartie (int rang)
 {
-    const auto& plan = planDeForme();
+    const auto plan = planDeForme();
     int emplacement = -1;
-    if (formeEnBoucle())
+    if (plan.suite.size() == 1 && ! plan.parties.empty() && plan.parties.front() == "boucle")
         emplacement = juce::jlimit (0, nbEmplacements - 1, rang); // la Boucle : les 8 emplacements, comme avant
     else if (rang >= 0 && rang < static_cast<int> (plan.suite.size()))
     {
@@ -864,10 +864,10 @@ void PluginProcessor::synchroniserForme()
 {
     if (chargement.load())
         return;
-    const auto& plan = planDeForme();
+    const auto plan = planDeForme(); // une copie : une automation de "forme" ne la change pas en route
     const int n = static_cast<int> (plan.suite.size());
     const int courantEmp = emplacementCourant();
-    const bool boucle = formeEnBoucle();
+    const bool boucle = n == 1 && ! plan.parties.empty() && plan.parties.front() == "boucle";
 
     // La partie jouee suit l'emplacement (clic, pad, automation) : si la suite ne le joue pas a la position notee, la
     // prochaine partie qui le joue (dans l'ordre de la forme, en repartant du debut) ; aucune : -1.
@@ -889,14 +889,24 @@ void PluginProcessor::synchroniserForme()
 
     // Enchainer (chef, en lecture, forme de plus d'une partie) : pendant la derniere case du cycle joue, la partie
     // suivante devient la partie jouee ; le chef la compose tout de suite et ses tables portent "auCycle" : le fil audio
-    // la prend au retour du cycle (SUPPOSE : une partie dure un tour de son cycle). Le drapeau tombe quand le cycle
-    // suivant a commence.
+    // la prend au retour du cycle et la commence a sa premiere case (SUPPOSE : une partie dure un tour de son cycle). Le
+    // drapeau tombe quand le fil audio a pris une de ces tables (ou si on arrete). Un passage ne repart qu'apres une case
+    // autre que la derniere : un arret puis une reprise dans la derniere case ne sautent pas la partie.
     const bool actif = choix (pMode, 1) == 0 && pEnchainer->load() > 0.5f && ! boucle && n > 1 && vuLecture.load();
     const int cases = vuCases.load(), c = vuCase.load();
     const bool derniere = cases > 0 && c == cases - 1;
-    if (actif && derniere && ! passageDemande)
+    if (passageDemande && (! actif || vuAdoptionsAuCycle.load() != adoptionsAuPassage))
+    {
+        passageDemande = false;
+        chef().auCycle = false;
+    }
+    if (! derniere && c >= 0)
+        autreCaseVue = true;
+    if (actif && derniere && ! passageDemande && autreCaseVue)
     {
         passageDemande = true;
+        autreCaseVue = false;
+        adoptionsAuPassage = vuAdoptionsAuCycle.load();
         chef().auCycle = true;
         const int suivante = (juce::jmax (0, position) + 1) % n;
         positionSuite = suivante;
@@ -911,11 +921,12 @@ void PluginProcessor::synchroniserForme()
             }
             synchroniserEmplacement();
         }
-    }
-    else if (passageDemande && (! actif || ! derniere))
-    {
-        passageDemande = false;
-        chef().auCycle = false;
+        else
+        {
+            // Meme emplacement (refrain, refrain) : rien a recomposer, la table jouee continue.
+            passageDemande = false;
+            chef().auCycle = false;
+        }
     }
 }
 
@@ -1245,6 +1256,8 @@ void PluginProcessor::toutCouper (int echantillon) noexcept
 void PluginProcessor::adopter() noexcept
 {
     tableJouee = tableRecue;
+    if (tableJouee.auCycle)
+        vuAdoptionsAuCycle.fetch_add (1); // etape X : la partie suivante est prise (la minuterie baisse le drapeau)
     compost_plugin::completerMotif (tableJouee);
     longueurCase = tableJouee.cases > 0 ? compost_plugin::noiresParCase (tableJouee, mesureNoires) : mesureNoires;
     if (! (longueurCase > 1.0e-3))
@@ -1257,7 +1270,7 @@ bool PluginProcessor::prochaineFrappe (double& date) const noexcept
     const int n = juce::jlimit (0, compost_plugin::frappesMax, tableJouee.nbFrappes);
     if (tableJouee.cases <= 0 || caseCourante < 0 || n == 0)
         return false;
-    const double debut = static_cast<double> (caseCourante) * longueurCase, fin = debut + longueurCase;
+    const double debut = origine + static_cast<double> (caseCourante) * longueurCase, fin = debut + longueurCase;
     const double l = tableJouee.noiresMotif > 0.0 ? tableJouee.noiresMotif : longueurCase;
     const int rep = repFrappe + (indiceFrappe >= n ? 1 : 0);
     const int i = indiceFrappe >= n ? 0 : indiceFrappe;
@@ -1285,7 +1298,7 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
     const int cases = tableJouee.cases;
     if (caseCourante >= 0 && cases > 0 && cases <= compost_plugin::casesMax)
     {
-        const int c = static_cast<int> (caseCourante % cases);
+        const int c = static_cast<int> (((caseCourante % cases) + cases) % cases);
         for (int r : { roleBasse, roleAccords })
         {
             if (! joueTout && r != roleJoue)
@@ -1400,8 +1413,8 @@ void PluginProcessor::placerLigne (double date) noexcept
     const double cycle = tableJouee.cases * longueurCase;
     int n = 0;
     const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
-    tourLigne = static_cast<std::int64_t> (std::floor (date / cycle + epsilonNoires));
-    const double debutTour = static_cast<double> (tourLigne) * cycle;
+    tourLigne = static_cast<std::int64_t> (std::floor ((date - origine) / cycle + epsilonNoires));
+    const double debutTour = origine + static_cast<double> (tourLigne) * cycle;
     while (indiceLigne < n && debutTour + (notes[indiceLigne].debut * longueurCase) < date - epsilonNoires)
         ++indiceLigne;
 }
@@ -1426,7 +1439,7 @@ bool PluginProcessor::prochaineNoteLigne (double& date) const noexcept
         if ((notes[0].debut * longueurCase) >= cycle - epsilonNoires)
             return false;
     }
-    date = static_cast<double> (tour) * cycle + (notes[i].debut * longueurCase);
+    date = origine + static_cast<double> (tour) * cycle + (notes[i].debut * longueurCase);
     return true;
 }
 
@@ -1477,7 +1490,7 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon) noexcept
         return;
     const auto& note = notes[indiceLigne];
     ++indiceLigne;
-    const double fin = static_cast<double> (tourLigne) * cycle + juce::jmin (note.fin * longueurCase, cycle);
+    const double fin = origine + static_cast<double> (tourLigne) * cycle + juce::jmin (note.fin * longueurCase, cycle);
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
         return;
     attaquerLigne (canalDeLigne (ligneJouee), note.hauteur, velociteLigne (ligneJouee, note.force), fin, echantillon);
@@ -1493,7 +1506,7 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
     int n = 0;
     const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
     const double cycle = tableJouee.cases * longueurCase;
-    const double debutTour = static_cast<double> (tourLigne) * cycle;
+    const double debutTour = origine + static_cast<double> (tourLigne) * cycle;
     for (int i = 0; i < indiceLigne; ++i)
     {
         const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
@@ -1519,9 +1532,9 @@ void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantil
         frapper (attaques, 0, date, echantillon); // ce qui finit s'arrete
         return;
     }
-    vuCase = static_cast<int> (indice % cases);
+    vuCase = static_cast<int> (((indice % cases) + cases) % cases);
     vuCases = cases;
-    const double debut = static_cast<double> (indice) * longueurCase, fin = debut + longueurCase;
+    const double debut = origine + static_cast<double> (indice) * longueurCase, fin = debut + longueurCase;
     if (tableJouee.basseTenue)
         attaques[n++] = { 1u, fin, compost::forceAttaque, true };
     const int nf = juce::jlimit (0, compost_plugin::frappesMax, tableJouee.nbFrappes);
@@ -1975,9 +1988,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
         if (! enLecture || reprise || instantane || std::abs (ppq - ppqAttendu) > tolerancePpq)
         {
+            // Depart ou saut : la grille repart du debut du morceau (etape X : l'origine d'une partie enchainee est
+            // oubliee) ; un changement sur place la garde.
+            if (! enLecture || std::abs (ppq - ppqAttendu) > tolerancePpq)
+                origine = 0.0;
             toutCouper (0);
             adopter();
-            entrerCase (static_cast<std::int64_t> (std::floor (ppq / longueurCase + epsilonNoires)), ppq, 0);
+            entrerCase (static_cast<std::int64_t> (std::floor ((ppq - origine) / longueurCase + epsilonNoires)), ppq, 0);
             reprendreLigne (ppq, 0);
             enLecture = true;
         }
@@ -1985,7 +2002,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // Les evenements du bloc, dans l'ordre des dates : fins de notes, frappes du motif, changements de case.
         for (int garde = 0; garde < 4096; ++garde)
         {
-            const double finCase = static_cast<double> (caseCourante + 1) * longueurCase;
+            const double finCase = origine + static_cast<double> (caseCourante + 1) * longueurCase;
             double frappe = 0.0, noteLigne = 0.0;
             const bool aFrappe = prochaineFrappe (frappe);
             const bool aLigne = prochaineNoteLigne (noteLigne);
@@ -2013,8 +2030,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const bool nouvelle = debutDeMesure && tableRecue.numero != tableJouee.numero && (! auCycle || finDeCycle);
                 if (nouvelle)
                 {
+                    // Etape X : la partie suivante d'une forme enchainee commence a sa premiere case, ici.
+                    if (tableRecue.auCycle && finDeCycle)
+                        origine = finCase;
                     adopter();
-                    suivante = static_cast<std::int64_t> (std::floor (finCase / longueurCase + epsilonNoires));
+                    suivante = static_cast<std::int64_t> (std::floor ((finCase - origine) / longueurCase + epsilonNoires));
                 }
                 entrerCase (suivante, finCase, ech);
                 if (nouvelle)
@@ -2025,7 +2045,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 Attaque attaques[attaquesMax];
                 int n = 0;
                 const int nf = juce::jlimit (0, compost_plugin::frappesMax, tableJouee.nbFrappes);
-                const double debut = static_cast<double> (caseCourante) * longueurCase;
+                const double debut = origine + static_cast<double> (caseCourante) * longueurCase;
                 const double l = tableJouee.noiresMotif > 0.0 ? tableJouee.noiresMotif : longueurCase;
                 double d = 0.0;
                 for (int garde = 0; garde < 4096 && n < attaquesMax && prochaineFrappe (d) && d <= date + epsilonNoires; ++garde)
