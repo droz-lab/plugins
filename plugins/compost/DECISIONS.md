@@ -421,3 +421,13 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
   neuves seulement ; un Set existant garde ses valeurs.
 - Le de des macros s'ajoute au de des progressions (qui tire une progression pres de la position) : deux des.
 - Les nouveaux defauts ne touchent que les instances neuves ; un Set 0.1.x rouvert sonne pareil.
+
+## Continuite des Sets (2026-12-04, conv., Fx)
+
+- "Tu peux refondre le plug tant que tu veux sans te soucier des sessions ou je l'ai utilise, ce n'est que du test pour
+  l'instant, pas besoin de conserver une continuite de comment ca sonne dans les anciens sets."
+- Donc, jusqu'a nouvel ordre de Fx : un Set 0.1.x rouvert n'a plus a sonner pareil ; un nouveau defaut vaut pour tous ;
+  une liste de valeurs peut etre reordonnee ; pas de conversion d'etat pour garder un son. Restent (regles du depot,
+  CLAUDE.md) : un etat d'avant se relit sans planter (lecture tolerante, version_etat monte si le format change),
+  identifiants de reglages jamais reutilises pour autre chose.
+

@@ -95,7 +95,8 @@ Ceux de l'en-tete de `CHAINE-4.md` ("En-tete d'origine"), sauf l'enchainement ci
 docs/METHODE.md, docs/PIEGES.md, docs/HABILLAGE.md, libs/droz_ui), sources ouvertes reellement lues et datees, une
 fonction finie plutot que plusieurs a moitie, regles processBlock, droz::ui seul (un controle qui manque a l'habillage
 commun : PR `commun:` a part, dite a Fx), etat versionne et tolerant, identifiants stables (nouveau reglage = nouvel
-identifiant declare apres tous les autres ; `partie` reste le 33e), un Set 0.1.x rouvert sonne pareil (les nouveaux
+identifiant declare apres tous les autres ; `partie` reste le 33e), [04/12, Fx : plus de continuite du son exigee,
+DECISIONS.md "Continuite des Sets" ; un etat d'avant se relit seulement sans planter] un Set 0.1.x rouvert sonne pareil (les nouveaux
 defauts ne valent que pour une instance neuve), tests verts en local (cmake, ctest, xvfb-run), pluginval niveau 5,
 capture comparee a `docs/habillage.png` et envoyee, rendu MP3 quand le son change, relecture par un second agent avant
 fusion, NOTES.md, FICHE.md a jour dans la meme PR (8 reglages au plus dans le tableau "Reglages en facade" de la
