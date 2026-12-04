@@ -7261,11 +7261,19 @@ void etapeZ()
         p.reglagesDuChef (r);
         juce::String autre;
         for (const auto& a : accordsDuModeDe (base, r))
-            if (juce::String::fromUTF8 (a.c_str()) != chiffrage && autre.isEmpty())
+            if (juce::String::fromUTF8 (a.c_str()) != chiffrage && autre.isEmpty()
+                && juce::String::fromUTF8 (a.c_str()) != juce::String::fromUTF8 (t1.chiffrages[(k + t1.cases - 1) % t1.cases])
+                && juce::String::fromUTF8 (a.c_str()) != juce::String::fromUTF8 (t1.chiffrages[(k + 1) % t1.cases])) // pas deux cases voisines pareilles
                 autre = juce::String::fromUTF8 (a.c_str());
         juce::String e;
         p.saisirCase (i, autre, e);
-        const auto t2 = nouvelleTable (p, t1.numero);
+        auto t2 = nouvelleTable (p, t1.numero);
+        for (int essai = 0; essai < 100 && juce::String::fromUTF8 (t2.chiffrages[k]) != autre; ++essai)
+        {
+            juce::Thread::sleep (50);
+            p.chef().attendre (20000);
+            t2 = p.chef().derniere();
+        }
         bool dort = p.parCasesCourantes().notesImposees (i);
         for (int x = 0; x < t2.cases; ++x)
             dort = dort && t2.imposees[x] == 0;
@@ -7280,7 +7288,7 @@ void etapeZ()
         }
         verifier (dort && t3.hauteurs[k][voix] == cible && (t3.imposees[k] & (1u << voix)) != 0,
                   "etape Z : un autre accord laisse dormir la note, l'accord rendu la rend",
-                  e + " dort " + juce::String ((int) dort) + " autre " + autre + " / " + chiffrage + " h " + juce::String (t3.hauteurs[k][voix])
+                  e + " dort " + juce::String ((int) dort) + " " + juce::String::fromUTF8 (t2.chiffrages[k]) + " autre " + autre + " / " + chiffrage + " h " + juce::String (t3.hauteurs[k][voix])
                       + " " + juce::String::fromUTF8 (t3.chiffrages[k]) + " " + juce::String::fromUTF8 (p.parCasesCourantes().noteSur[static_cast<size_t> (i)].data())
                       + " " + juce::String (t3.alerte));
         p.saisirCase (i, {}, e);
