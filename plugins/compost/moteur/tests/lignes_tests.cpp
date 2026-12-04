@@ -120,7 +120,12 @@ std::vector<std::pair<std::string, std::set<int>>> canauxParPiste (const std::ve
     return o;
 }
 
-const char* jeux[] = { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante" };
+const char* jeux[] = { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante",
+                      // Etape YB : la pedale (tonique), le tumbao (rien au premier temps) et le shuffle (bati sur la
+                      // fondamentale) ne commencent pas une case par la voix grave : exemptes de ce controle.
+                      "croches", "contretemps", "pedale", "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao",
+                      "funk", "shuffle" };
+bool sansCibleEnTete (const std::string& jeu) { return jeu == "pedale" || jeu == "tumbao" || jeu == "shuffle"; }
 }
 
 void essaisLignes (const std::filesystem::path&, const std::filesystem::path& savoir)
@@ -191,7 +196,7 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
                     registre = registre && n.hauteur >= 28 && n.hauteur <= 55 && n.fin > n.debut;
                 for (const auto& r : c.basse.raisons)
                     raisons = raisons && r.rfind ("basse-", 0) == 0;
-                verifier (cibles, quoi + " : premiere note de chaque case = classe de la voix grave");
+                verifier (cibles || sansCibleEnTete (jeu), quoi + " : premiere note de chaque case = classe de la voix grave");
                 verifier (registre, quoi + " : notes dans mi1-sol3");
                 verifier (raisons, quoi + " : une raison par note, une regle basse-*");
                 // La critique : la basse posee est re-critiquee (verdicts qui la touchent seulement).
@@ -479,5 +484,96 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
         const auto x2 = exporterMusicXml (base, deux);
         verifier (static_cast<bool> (deux) && x2.find ("<rest/>") != std::string::npos && dureesDesMesures (x2, "P2").size() == 2,
                   "export-roles : deux voix, basse posee : " + erreur);
+    }
+
+    // Etape YB : les jeux dessines (regle basse-jeu-dessins), sur I IV V I en do majeur, une mesure par accord, 4/4.
+    {
+        const std::string i4 = R"({ "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 120, "graine": 7,
+            "mesure": "4/4", "harmonie": { "sons": 3, "accords_par_mesure": 1, "depart_tonique": true, "boucle": true },
+            "sections": [{ "mesures": 4, "progression": ["I", "IV", "V", "I"] }], "voix": { "texture": "independantes" } })";
+        std::string erreur;
+        const auto jouer = [&] (const char* jeu)
+        {
+            return composerTexte (base, avecRoles (i4, std::string (R"({ "basse": { "jeu": ")") + jeu + R"(" } })"), erreur);
+        };
+        const auto offsets = [] (const LigneRole& l, int mesure)
+        {
+            std::vector<double> o;
+            for (const auto& n : l.notes)
+                if (n.debut >= mesure * 4.0 - 1.0e-9 && n.debut < mesure * 4.0 + 4.0 - 1.0e-9)
+                    o.push_back (n.debut - mesure * 4.0);
+            return o;
+        };
+        const auto proches = [] (const std::vector<double>& a, const std::vector<double>& b)
+        {
+            if (a.size() != b.size())
+                return false;
+            for (size_t i = 0; i < a.size(); ++i)
+                if (std::abs (a[i] - b[i]) > 1.0e-9)
+                    return false;
+            return true;
+        };
+        const auto cr = jouer ("croches");
+        verifier (cr && proches (offsets (cr.basse, 1), { 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5 }), "basse-jeu-dessins : croches, 8 par mesure");
+        const auto ct = jouer ("contretemps");
+        verifier (ct && proches (offsets (ct.basse, 2), { 0.5, 1.5, 2.5, 3.5 }), "basse-jeu-dessins : contretemps, rien sur les temps");
+        const auto pe = jouer ("pedale");
+        verifier (pe && pe.basse.notes.size() == 1 && classe (pe.basse.notes[0].hauteur) == 0 && std::abs (pe.basse.notes[0].fin - 16.0) < 1.0e-9,
+                  "basse-jeu-dessins : pedale, do tenu sous les quatre accords, une seule attaque");
+        const auto q = jouer ("fondamentale-quinte-octave");
+        bool q158 = q && q.basse.notes.size() == 16;
+        for (size_t m = 0; q158 && m < 4; ++m)
+            q158 = q.basse.notes[4 * m + 2].hauteur == q.basse.notes[4 * m].hauteur + 12
+                   && q.basse.notes[4 * m + 1].hauteur == q.basse.notes[4 * m + 3].hauteur;
+        verifier (q158, "basse-jeu-dessins : 1-5-8-5, l'octave au troisieme temps, la quinte autour");
+        const auto a = jouer ("arpege-1-3-5");
+        verifier (a && a.basse.notes.size() == 16 && classe (a.basse.notes[5].hauteur) == 9 && classe (a.basse.notes[6].hauteur) == 0,
+                  "basse-jeu-dessins : 1-3-5 sur IV (fa) : la puis do");
+        const auto po = jouer ("poussee");
+        verifier (po && proches (offsets (po.basse, 1), { 0, 2, 3.5 }), "basse-jeu-dessins : poussee, 1, 3 et le et du 4");
+        const auto rg = jouer ("reggae");
+        verifier (rg && proches (offsets (rg.basse, 0), { 0.5, 1.5, 2.5, 3.5 }), "basse-jeu-dessins : reggae, rien sur le 1");
+        const auto tb = jouer ("tumbao");
+        bool tumbao = tb && proches (offsets (tb.basse, 0), { 1.5, 3 });
+        if (tumbao)
+            for (const auto& n : tb.basse.notes)
+                if (std::abs (n.debut - 3.0) < 1.0e-9)
+                    tumbao = classe (n.hauteur) == 5 && n.force > forceAttaque; // la cible de IV, anticipee et accentuee
+        verifier (tumbao, "basse-jeu-dessins : tumbao, contretemps du tresillo, fa anticipe au 4 sous I");
+        const auto fk = jouer ("funk");
+        int fantomes = 0;
+        if (fk)
+            for (const auto& n : fk.basse.notes)
+                fantomes += n.force == forceFantome && n.debut < 4.0 ? 1 : 0;
+        verifier (fk && offsets (fk.basse, 0).size() == 5 && fk.basse.notes[0].force == forceAccent && fantomes == 2,
+                  "basse-jeu-dessins : funk, le 1 accentue, deux fantomes");
+        const auto sh = jouer ("shuffle");
+        std::vector<int> cl;
+        if (sh)
+            for (const auto& n : sh.basse.notes)
+                if (n.debut < 4.0)
+                    cl.push_back (classe (n.hauteur));
+        verifier (sh && proches (offsets (sh.basse, 0), { 0, 2.0 / 3, 1, 1 + 2.0 / 3, 2, 2 + 2.0 / 3, 3, 3 + 2.0 / 3 })
+                      && cl == std::vector<int> { 0, 4, 7, 9, 10, 9, 7, 4 },
+                  "basse-jeu-dessins : shuffle sur do, do mi sol la sib la sol mi, longue-courte");
+        // Deux accords par mesure : le dessin suit la mesure (la seconde case joue les temps 3 et 4).
+        {
+            std::string j2 = avecRoles (i4, R"({ "basse": { "jeu": "poussee" } })");
+            const auto pos = j2.find (R"("accords_par_mesure": 1)");
+            j2.replace (pos, 23, R"("accords_par_mesure": 2)");
+            const auto p2 = composerTexte (base, j2, erreur);
+            verifier (p2 && proches (offsets (p2.basse, 0), { 0, 2, 3.5 }), "basse-jeu-dessins : poussee, deux accords par mesure, le et du 4 reste");
+        }
+        // Chaque jeu dessine s'exporte : mesures pleines en MusicXML, meme recette memes notes.
+        for (const char* jeu : { "croches", "contretemps", "pedale", "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae",
+                                 "tumbao", "funk", "shuffle" })
+        {
+            const auto c = jouer (jeu);
+            const auto x = c ? exporterMusicXml (base, c) : std::string();
+            const auto b = dureesDesMesures (x, "P2");
+            verifier (c && b.size() == 4 && std::all_of (b.begin(), b.end(), [] (int d) { return d == 4 * 24; }),
+                      std::string ("basse-jeu-dessins : ") + jeu + ", mesures pleines en MusicXML");
+            verifier (c && jouer (jeu).basse.notes == c.basse.notes, std::string ("basse-jeu-dessins : ") + jeu + ", deterministe");
+        }
     }
 }

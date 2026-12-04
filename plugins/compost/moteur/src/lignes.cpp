@@ -30,6 +30,8 @@ struct Contexte
     std::vector<int> gamme;                    // classes du mode
     std::vector<std::vector<int>> sons;        // [case] classes de l'accord, de la basse vers le haut
     std::vector<int> fondamentale, quinte;     // [case] classe de la fondamentale, de la quinte (ou de son remplacant)
+    std::vector<int> tierce, septieme;         // [case] classe de la tierce (ou de son remplacant : sus2, sus4) ; de la
+                                               // septieme de l'accord, -1 s'il n'en a pas (etape YB)
     std::vector<Degre> nomsGamme;              // les notes du mode, pour nommer une hauteur
     std::vector<std::vector<Degre>> nomsSons;  // [case] les notes de l'accord
     std::string erreur;
@@ -85,6 +87,8 @@ Contexte contexteDe (const Base& base, const Composition& c)
         // La quinte : le troisieme son de l'accord en etat fondamental (triade, accord de septieme, sus2, sus4), le
         // second d'un accord de deux sons (quinte a vide).
         x.quinte.push_back (d.size() >= 3 ? d[2] : (d.size() == 2 ? d[1] : d[0]));
+        x.tierce.push_back (d.size() >= 3 ? d[1] : x.quinte.back());
+        x.septieme.push_back (d.size() >= 4 ? d[3] : -1);
     }
     return x;
 }
@@ -269,6 +273,86 @@ void poser (LigneRole& l, double debut, double fin, int h, int force, std::strin
         l.raisons.push_back (std::move (raison));
     }
 }
+
+// Etape YB : les jeux dessines. Un dessin d'une mesure de 4 temps (dates et durees en temps), repete sur la case et coupe
+// a sa fin. Chaque attaque dit quelle note jouer, relative a l'accord de la case (regle basse-jeu-dessins).
+enum class NoteDessin
+{
+    cible,      // la cible de la case
+    quinte,     // la quinte de l'accord au-dessus de la cible (la fondamentale si la cible est deja la quinte)
+    quinteBas,  // la meme, a l'octave en dessous si elle tient dans le registre
+    tierce,     // la tierce de l'accord au-dessus de la cible
+    octave,     // la cible a l'octave au-dessus, sinon au-dessous (registre), sinon la cible
+    suivante,   // la cible de la case suivante (anticipation ; la cible s'il n'y a pas de suite)
+    boogie      // shuffle : le rang dans 1 3 5 6 7 6 5 3, compte par le champ "rang"
+};
+
+struct AttaqueDessin
+{
+    double debut, duree; // en temps
+    NoteDessin note;
+    int force;
+    int rang = 0;        // shuffle : rang dans la figure
+};
+
+const std::vector<AttaqueDessin>& dessinDe (JeuBasse j)
+{
+    using N = NoteDessin;
+    static const std::vector<AttaqueDessin> vide;
+    static const std::vector<AttaqueDessin> croches = [] {
+        std::vector<AttaqueDessin> v;
+        for (int b = 0; b < 8; ++b)
+            v.push_back ({ b * 0.5, 0.5, N::cible, forceAttaque });
+        return v;
+    }();
+    static const std::vector<AttaqueDessin> contretemps = [] {
+        std::vector<AttaqueDessin> v;
+        for (int b = 0; b < 4; ++b)
+            v.push_back ({ b + 0.5, 0.5, N::cible, forceAttaque });
+        return v;
+    }();
+    static const std::vector<AttaqueDessin> q158 { { 0, 1, N::cible, forceAttaque }, { 1, 1, N::quinte, forceAttaque },
+                                                   { 2, 1, N::octave, forceAttaque }, { 3, 1, N::quinte, forceAttaque } };
+    static const std::vector<AttaqueDessin> a135 { { 0, 1, N::cible, forceAttaque }, { 1, 1, N::tierce, forceAttaque },
+                                                   { 2, 1, N::quinte, forceAttaque }, { 3, 1, N::tierce, forceAttaque } };
+    static const std::vector<AttaqueDessin> poussee { { 0, 2, N::cible, forceAttaque }, { 2, 1.5, N::cible, forceAttaque },
+                                                      { 3.5, 0.5, N::cible, forceAttaque } };
+    static const std::vector<AttaqueDessin> reggae { { 0.5, 0.75, N::cible, forceAttaque }, { 1.5, 0.5, N::cible, forceAttaque },
+                                                     { 2.5, 0.75, N::quinteBas, forceAttaque }, { 3.5, 0.5, N::cible, forceAttaque } };
+    static const std::vector<AttaqueDessin> tumbao { { 1.5, 1.5, N::quinteBas, forceAttaque }, { 3, 1, N::suivante, forceAccent } };
+    static const std::vector<AttaqueDessin> funk { { 0, 0.75, N::cible, forceAccent }, { 1.5, 0.25, N::octave, forceFantome },
+                                                   { 2, 0.5, N::cible, forceAttaque }, { 2.75, 0.25, N::octave, forceFantome },
+                                                   { 3.5, 0.5, N::cible, forceAttaque } };
+    static const std::vector<AttaqueDessin> shuffle = [] {
+        std::vector<AttaqueDessin> v;
+        for (int b = 0; b < 8; ++b)
+            v.push_back ({ (b / 2) + (b % 2 == 0 ? 0.0 : 2.0 / 3.0), b % 2 == 0 ? 2.0 / 3.0 : 1.0 / 3.0, N::boogie,
+                           b % 2 == 0 ? forceAttaque : forceAttaque - 15, b });
+        return v;
+    }();
+    switch (j)
+    {
+        case JeuBasse::croches: return croches;
+        case JeuBasse::contretemps: return contretemps;
+        case JeuBasse::fondamentaleQuinteOctave: return q158;
+        case JeuBasse::arpege135: return a135;
+        case JeuBasse::poussee: return poussee;
+        case JeuBasse::reggae: return reggae;
+        case JeuBasse::tumbao: return tumbao;
+        case JeuBasse::funk: return funk;
+        case JeuBasse::shuffle: return shuffle;
+        default: return vide;
+    }
+}
+
+// La classe "cl" au-dessus de h (h compris), ramenee d'une octave si elle sort du registre.
+int auDessusDans (int cl, int h, const Tessiture& reg)
+{
+    int p = h + classe12 (cl - h);
+    if (p > reg.haut && p - 12 >= reg.bas)
+        p -= 12;
+    return p;
+}
 }
 
 const char* nomJeu (JeuBasse j)
@@ -281,6 +365,16 @@ const char* nomJeu (JeuBasse j)
         case JeuBasse::fondamentaleQuinte: return "fondamentale-quinte";
         case JeuBasse::octaves: return "octaves";
         case JeuBasse::marchante: return "marchante";
+        case JeuBasse::croches: return "croches";
+        case JeuBasse::contretemps: return "contretemps";
+        case JeuBasse::pedale: return "pedale";
+        case JeuBasse::fondamentaleQuinteOctave: return "fondamentale-quinte-octave";
+        case JeuBasse::arpege135: return "arpege-1-3-5";
+        case JeuBasse::poussee: return "poussee";
+        case JeuBasse::reggae: return "reggae";
+        case JeuBasse::tumbao: return "tumbao";
+        case JeuBasse::funk: return "funk";
+        case JeuBasse::shuffle: return "shuffle";
     }
     return "?";
 }
@@ -480,6 +574,107 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
                                    b == 0 && bas == cible ? raisonCible : "basse-jeu : octaves, " + nomHauteur (x, b % 2 == 0 ? bas : haute, ks) });
                 break;
             }
+            case JeuBasse::pedale:
+            {
+                // La tonique du ton, a l'octave la plus proche du milieu du registre : la meme hauteur sous tous les
+                // accords (une note tenue a travers les harmonies). Les cases se lient plus bas.
+                const int ped = auPlusPres (x.tonique, (r.registre.bas + r.registre.haut) / 2, r.registre.bas, r.registre.haut);
+                a.push_back ({ t0, t1, ped >= 0 ? ped : cible, forceAttaque,
+                               "basse-jeu : pedale, " + nomHauteur (x, ped >= 0 ? ped : cible, ks) + ", la tonique tenue sous l'accord" });
+                break;
+            }
+            case JeuBasse::croches:
+            case JeuBasse::contretemps:
+            case JeuBasse::fondamentaleQuinteOctave:
+            case JeuBasse::arpege135:
+            case JeuBasse::poussee:
+            case JeuBasse::reggae:
+            case JeuBasse::tumbao:
+            case JeuBasse::funk:
+            case JeuBasse::shuffle:
+            {
+                const auto& dessin = dessinDe (r.jeu);
+                const char* nom = nomJeu (r.jeu);
+                // La fondamentale sous la cible (shuffle : la figure se bati sur elle), dans le registre.
+                int racine = cible - classe12 (cible - x.fondamentale[ks]);
+                if (racine < r.registre.bas)
+                    racine += 12;
+                // Shuffle : 1 3 5 6 7 6 5 3 (boogie). La septieme : celle de l'accord s'il en a une, sinon la septieme
+                // mineure (couleur blues ; Yamaha : septieme mineure ajoutee aux accords de septieme). La sixte : majeure
+                // sur un accord a tierce majeure (Yamaha : sixte ajoutee aux accords majeurs), sinon celle du mode (la
+                // sixte majeure si la fondamentale est hors du mode).
+                const int tierceAcc = classe12 (x.tierce[ks] - racine);
+                int sixte = racine + 9;
+                if (const auto it = std::find (x.gamme.begin(), x.gamme.end(), x.fondamentale[ks]);
+                    tierceAcc != 4 && it != x.gamme.end() && x.gamme.size() == 7)
+                    sixte = racine + classe12 (x.gamme[(static_cast<size_t> (it - x.gamme.begin()) + 5) % 7] - racine);
+                const int sept = racine + (x.septieme[ks] >= 0 ? classe12 (x.septieme[ks] - racine) : 10);
+                const int figure[8] = { racine, racine + classe12 (x.tierce[ks] - racine), racine + classe12 (x.quinte[ks] - racine), sixte,
+                                        sept, sixte, racine + classe12 (x.quinte[ks] - racine), racine + classe12 (x.tierce[ks] - racine) };
+                // Ce qui sort du registre par le haut descend d'une octave (la figure se replie, elle ne disparait pas).
+                const auto dansRegistre = [&r] (int h) { return h > r.registre.haut && h - 12 >= r.registre.bas ? h - 12 : h; };
+                const double tempsDessin = temps1; // un temps du dessin = un temps de la case
+                const double longueur = 4.0 * tempsDessin;
+                // Le dessin se cale sur la mesure de 4 temps, pas sur la case : avec deux accords par mesure, la seconde
+                // case joue les temps 3 et 4 du dessin. Si la mesure de la recette n'est pas un multiple de 4 temps
+                // (3/4...), il part du debut de la case et se coupe a sa fin.
+                const bool grille4 = rec.temps % 4 == 0;
+                const double depart = grille4 ? std::floor ((t0 + epsilon) / longueur) * longueur : t0;
+                for (double repetition = depart; repetition < t1 - epsilon; repetition += longueur)
+                    for (const auto& ad : dessin)
+                    {
+                        const double d = repetition + ad.debut * tempsDessin;
+                        if (d >= t1 - epsilon || d < t0 - epsilon)
+                            continue;
+                        const bool derniere = repetition + longueur >= t1 - epsilon; // la repetition qui finit la case
+                        int h = cible;
+                        std::string quoi;
+                        switch (ad.note)
+                        {
+                            case NoteDessin::cible: h = cible; break;
+                            case NoteDessin::quinte:
+                            case NoteDessin::quinteBas:
+                            {
+                                const int cl = classe12 (cible) == x.quinte[ks] ? x.fondamentale[ks] : x.quinte[ks];
+                                h = auDessusDans (cl, cible, r.registre);
+                                if (h == cible)
+                                    h = cible + 12 <= r.registre.haut ? cible + 12 : cible;
+                                if (ad.note == NoteDessin::quinteBas && h > cible && h - 12 >= r.registre.bas)
+                                    h -= 12;
+                                quoi = cl == x.quinte[ks] ? ", quinte de l'accord" : ", fondamentale de l'accord";
+                                break;
+                            }
+                            case NoteDessin::tierce:
+                                h = auDessusDans (x.tierce[ks], cible, r.registre);
+                                quoi = ", tierce de l'accord";
+                                break;
+                            case NoteDessin::octave:
+                                // L'octave au-dessus, sinon au-dessous (registre), sinon la cible.
+                                h = cible + 12 <= r.registre.haut ? cible + 12 : (cible - 12 >= r.registre.bas ? cible - 12 : cible);
+                                quoi = h != cible ? ", octave" : "";
+                                break;
+                            case NoteDessin::suivante:
+                                // L'anticipation seulement juste avant le changement d'accord (derniere repetition).
+                                h = suite && derniere ? prochaine : cible;
+                                quoi = suite && derniere ? ", la cible de l'accord suivant, anticipee" : "";
+                                break;
+                            case NoteDessin::boogie:
+                                h = dansRegistre (figure[ad.rang]);
+                                break;
+                        }
+                        // Un accord qui change au milieu du dessin (deux accords par mesure) : sa premiere attaque pose
+                        // la cible (sauf shuffle, bati sur la fondamentale), le reste du dessin suit.
+                        if (a.empty() && repetition < t0 - epsilon && r.jeu != JeuBasse::shuffle)
+                        {
+                            h = cible;
+                            quoi.clear();
+                        }
+                        a.push_back ({ d, d + ad.duree * tempsDessin, h, ad.force,
+                                       a.empty() && h == cible ? raisonCible
+                                                               : std::string ("basse-jeu : ") + nom + ", " + nomHauteur (x, h, ks) + quoi });
+                    }
+                break;
+            }
             case JeuBasse::marchante:
             {
                 a.push_back ({ t0, t0 + temps1, cible, forceAttaque, raisonCible });
@@ -519,7 +714,8 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
             }
         }
         // Avec les autres jeux, une approche demandee remplace la derniere attaque de la case (s'il y en a deux).
-        if (r.jeu != JeuBasse::marchante && approche != Approche::aucune && suite && a.size() >= 2)
+        // Tumbao : sa derniere attaque est deja l'anticipation de l'accord suivant, l'approche ne la remplace pas.
+        if (r.jeu != JeuBasse::marchante && r.jeu != JeuBasse::tumbao && approche != Approche::aucune && suite && a.size() >= 2)
         {
             const auto ap = approcher (x, approche, prochaine, a[a.size() - 2].h, r.registre, cle, ks, a[a.size() - 2].h);
             if (ap.hauteur >= 0)
@@ -530,6 +726,27 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
         }
         for (auto& at : a)
             poser (l, at.d, std::min (at.f, t1), at.h, at.force, std::move (at.raison));
+    }
+
+    // Pedale (etape YB) : la note tenue a travers les harmonies, sans etre rejouee a chaque accord.
+    if (r.jeu == JeuBasse::pedale)
+    {
+        LigneRole liee;
+        liee.verdicts = l.verdicts;
+        liee.remarques = l.remarques;
+        for (size_t i = 0; i < l.notes.size(); ++i)
+        {
+            if (! liee.notes.empty() && liee.notes.back().hauteur == l.notes[i].hauteur
+                && std::abs (liee.notes.back().fin - l.notes[i].debut) < epsilon)
+            {
+                liee.notes.back().fin = l.notes[i].fin;
+                continue;
+            }
+            liee.notes.push_back (l.notes[i]);
+            liee.raisons.push_back (l.raisons[i]);
+        }
+        l.notes = std::move (liee.notes);
+        l.raisons = std::move (liee.raisons);
     }
 
     // Une hauteur sonne une fois a la fois : une note rejouee coupe la precedente.

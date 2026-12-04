@@ -2449,11 +2449,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
              "pas une sortie : le vrai son vient du MIDI, vers les instruments du DAW. Son volume ; double-clic : 0 (muet).", 44);
     ecoute.setTextValueSuffix (" %");
     // Roles (etape N, paliers/PALIER-3.md) : basse et arpege lies aux accords, calcules par le chef.
-    menu (basseJeu, "basse_jeu", nullptr,
-          "Jeu de basse : comment la basse joue chaque accord. Suivre le motif : la voix grave, avec le motif d'accords. Tenue : une "
-          "note par accord. Pulsée : la note à chaque temps. Fondamentale-quinte : basse alternée. Octaves : la note et son "
-          "octave en croches. Marchante : une noire par temps, chemin et approche vers l'accord suivant. Défaut : Suivre le motif.",
-          { { "Avec les accords", 1 }, { "Notes longues", 1 }, { "Pulsation", 3 }, { "Ligne", 1 } });
+    {
+        // Etape YB : le menu par familles (ordreDesJeuxBasse) ; les valeurs du reglage restent dans leur ordre (id = rang + 1).
+        auto* choix = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("basse_jeu"));
+        for (const auto& entree : compost_plugin::ordreDesJeuxBasse())
+        {
+            if (entree.rang < 0)
+                basseJeu.addSectionHeading (utf8 (entree.intitule.c_str()));
+            else if (choix != nullptr && entree.rang < choix->choices.size())
+                basseJeu.addItem (choix->choices[entree.rang], entree.rang + 1);
+        }
+        basseJeu.setTooltip (utf8 ("Jeu de basse : comment la basse joue chaque accord. Suivre le motif : la voix grave, avec le motif "
+                                   "d'accords. Tenue : une note par accord. Pédale : la tonique tenue sous tous les accords. Pulsée : "
+                                   "la note à chaque temps. Contretemps : entre les temps (house). Croches, Octaves : en croches. "
+                                   "Fondamentale-quinte, 1-5-8, Arpège 1-3-5 : une note par temps. Poussée : 1, 3 et le « et » du 4 "
+                                   "(pop). Reggae : rien sur le 1. Tumbao : les contretemps du tresillo, l'accord suivant anticipé "
+                                   "(salsa). Funk : le 1 appuyé, octaves fantômes. Shuffle : boogie 1 3 5 6 7 6 5 3 en ternaire. "
+                                   "Marchante : walking bass. Défaut : Suivre le motif."));
+        ici.addAndMakeVisible (basseJeu);
+        attacheBasseJeu = std::make_unique<juce::ParameterAttachment> (
+            *p.apvts.getParameter ("basse_jeu"),
+            [this] (float v) { basseJeu.setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification); });
+        basseJeu.onChange = [this]
+        {
+            if (const int id = basseJeu.getSelectedId(); id > 0 && attacheBasseJeu != nullptr)
+                attacheBasseJeu->setValueAsCompleteGesture (static_cast<float> (id - 1));
+        };
+        attacheBasseJeu->sendInitialUpdate();
+    }
     menu (basseApproche, "basse_approche", "Basse : approche",
           "La note juste avant l'accord suivant. Selon le jeu : diatonique en marchante, aucune sinon. Corpus jazz : tirée "
           "avec les fréquences mesurées dans des walking bass de jazz (FiloBass). Défaut : Selon le jeu.");
@@ -2517,6 +2540,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "kick (rock, funk, trap, drum and bass). Évite : une note entre deux kicks, coupée au kick suivant (house, techno). "
            "Sans effet si la basse suit le motif (choisir un jeu de basse) ou hors 4/4. Défaut : Libre.",
            { utf8 ("Libre"), utf8 ("Suit"), utf8 ("Évite") });
+    crans (batterieVitesse, "batterie_vitesse", "Vitesse",
+           "Vitesse de lecture du patron, calée sur la mesure : x2 le joue deux fois par mesure, x4 quatre fois ; /2 étale une "
+           "mesure du patron sur deux, /4 sur quatre. Le remplissage garde sa vitesse. Comme la macro Vitesse du rack FLX_MIDI. "
+           "Défaut : x1.",
+           { "/4", "/2", "x1", "x2", "x4" });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -2539,6 +2567,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // (echelleDesMotifs, echelleDesPatrons), le reglage garde le rang du motif.
     echelleMotifs = compost_plugin::echelleDesMotifs (compost_plugin::baseEmbarquee());
     echellePatrons = compost_plugin::echelleDesPatrons (compost_plugin::baseEmbarquee());
+    echelleJeuxBasse = compost_plugin::echelleDesJeuxBasse();
     const auto glisse = [&] (int role, const char* aide)
     {
         auto& g = glisses[static_cast<size_t> (role)];
@@ -2576,9 +2605,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     glisse (compost_plugin::partieAccords, "Glisser : passe d'un motif d'accords au suivant, du plus simple (plaqué) au plus dense, toutes "
                                           "familles confondues. Le menu dessous dit le motif et les range par familles. Double-clic : Plaqué.");
     glisseParEchelle (compost_plugin::partieAccords, "motif", echelleMotifs, attacheGlisseMotif);
-    glisse (compost_plugin::partieBasse, "Glisser : passe d'un jeu de basse au suivant, de la basse qui suit les accords à la basse "
-                                        "marchante. Le menu dessous dit le jeu. Double-clic : Suivre le motif.");
-    attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "basse_jeu", glisses[compost_plugin::partieBasse]));
+    glisse (compost_plugin::partieBasse, "Glisser : passe d'un jeu de basse au suivant, du plus simple (la basse qui suit les accords, "
+                                        "la pédale) au plus dense (croches, shuffle). Le menu dessous dit le jeu et les range par "
+                                        "familles. Double-clic : Suivre le motif.");
+    glisseParEchelle (compost_plugin::partieBasse, "basse_jeu", echelleJeuxBasse, attacheGlisseBasse);
     glisse (compost_plugin::partieArpege, "Glisser : passe d'un ordre d'arpège au suivant. Le menu dessous dit l'ordre et les range par "
                                          "sortes. Double-clic : Montant.");
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "arpege_ordre", glisses[compost_plugin::partieArpege]));
@@ -3186,7 +3216,7 @@ void PluginEditor::placer()
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &clipBasse, &clipAccords, &clipArpege,
                                      &clipMelodie, &accords, &sons, &duree, &gateAccords, &batteriePatron, &batterieBasseKick,
-                                     &batterieRemplissage, &clipBatterie };
+                                     &batterieRemplissage, &batterieVitesse, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     for (auto& g : glisses)
@@ -3313,6 +3343,7 @@ void PluginEditor::placer()
                 break;
             case compost_plugin::partieBatterie:
                 colonne (ligne, 200, &batterieBasseKick);
+                colonne (ligne, 220, &batterieVitesse); // etape YB
                 colonne (ligne, 240, &batterieRemplissage);
                 break;
             default:

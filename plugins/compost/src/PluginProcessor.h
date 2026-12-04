@@ -28,7 +28,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 23; // etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords
+    static constexpr int nbReglagesRoles = 24; // etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -130,7 +130,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
@@ -443,6 +443,7 @@ private:
     std::atomic<float>* pBatteriePatron = nullptr;
     std::atomic<float>* pBatterieBasseKick = nullptr;
     std::atomic<float>* pBatterieRemplissage = nullptr;
+    std::atomic<float>* pBatterieVitesse = nullptr; // etape YB
     std::atomic<float>* pRedemarrage = nullptr;
     std::array<std::atomic<float>*, compost_plugin::nbRoles> pMuets {};
     std::atomic<float>* pForme = nullptr;     // etape X

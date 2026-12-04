@@ -207,6 +207,35 @@ std::vector<int> echelleDesPatrons (const compost::Base& base)
     return rangs;
 }
 
+// Etape YB : menu des jeux de basse par familles (rangs = valeurs de "basse_jeu", soit compost::JeuBasse sauf le 0).
+std::vector<EntreeMotifs> ordreDesJeuxBasse()
+{
+    static const std::pair<const char*, std::vector<int>> groupes[] = {
+        { "Avec les accords", { 0 } },
+        { "Notes longues", { 1, 8 } },                  // tenue, pedale
+        { "Pulsation", { 2, 7, 6, 4 } },                // pulsee, contretemps, croches, octaves
+        { "Alternances et arpèges", { 3, 9, 10 } },     // fondamentale-quinte, 1-5-8, 1-3-5
+        { "Styles", { 11, 12, 13, 14, 15 } },           // poussee, reggae, tumbao, funk, shuffle
+        { "Ligne", { 5 } }                              // marchante
+    };
+    std::vector<EntreeMotifs> menu;
+    for (const auto& [intitule, rangs] : groupes)
+    {
+        menu.push_back ({ intitule, -1 });
+        for (int r : rangs)
+            menu.push_back ({ {}, r });
+    }
+    return menu;
+}
+
+// Etape YB : du plus simple au plus dense (attaques par mesure de 4 temps : suivre le motif, pedale et tenue 1, tumbao 2,
+// poussee 3, puis 4 : pulsee, fondamentale-quinte, 1-5-8, 1-3-5, contretemps, reggae, marchante ; funk 5 ; 8 : octaves,
+// croches, shuffle) ; a egalite, les plus statiques d'abord.
+std::vector<int> echelleDesJeuxBasse()
+{
+    return { 0, 8, 1, 13, 11, 2, 3, 9, 10, 7, 12, 5, 14, 4, 6, 15 };
+}
+
 // Vitesses d'arpege (etape N) : les noms que la recette accepte (roles.arpege.vitesse), de la plus lente a la plus
 // rapide par valeur de base ; ordre fige (le rang est la valeur du reglage "arpege_vitesse"). Pas de 1/32 pointee : le
 // moteur la refuse (non ecrivable sur la grille de la partition).
@@ -628,7 +657,8 @@ void ecrireOrthographe (const compost::Base& base, const compost::Composition& c
 namespace
 {
 // Copie une ligne du moteur dans un tableau de la table. Faux (avec le message) si elle n'y tient pas.
-bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&dest)[notesLigneMax], int& n, const char* nom, std::string& erreur)
+template <int N>
+bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&dest)[N], int& n, const char* nom, std::string& erreur)
 {
     n = 0;
     if (! l)
@@ -636,9 +666,9 @@ bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&de
         erreur = std::string (nom) + " : " + l.erreur;
         return false;
     }
-    if (l.notes.size() > static_cast<size_t> (notesLigneMax))
+    if (l.notes.size() > static_cast<size_t> (N))
     {
-        erreur = std::string (nom) + " : " + std::to_string (l.notes.size()) + " notes par cycle, " + std::to_string (notesLigneMax)
+        erreur = std::string (nom) + " : " + std::to_string (l.notes.size()) + " notes par cycle, " + std::to_string (N)
                  + " au plus (vitesse plus lente ou cycle plus court)";
         return false;
     }
@@ -809,6 +839,7 @@ bool composerBatterie (const compost::Base& base, const compost::Composition& co
     compost::ReglagesBatterie rb;
     rb.patron = patronsDuPlugin[std::clamp (r.batteriePatron, 0, nbPatrons - 1)];
     rb.remplissage = static_cast<compost::Remplissage> (std::clamp (r.batterieRemplissage, 0, nbRemplissages - 1));
+    rb.vitesse = std::ldexp (1.0, std::clamp (r.batterieVitesse, 0, nbVitessesBatterie - 1) - 2); // etape YB : 1/4 a 4
     ligne = compost::jouerBatterie (base, c, rb);
     if (! ligne)
     {
@@ -852,7 +883,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
     {
         compost::ReglagesBasse rb;
-        rb.jeu = static_cast<compost::JeuBasse> (r.basseJeu); // 1 a 5 : tenue a marchante (le 0 du moteur, "motif", n'est pas propose)
+        rb.jeu = static_cast<compost::JeuBasse> (r.basseJeu); // 1 a 15 : tenue a shuffle (le 0 du moteur, "motif", n'est pas propose)
         if (r.basseApproche > 0 && r.basseApproche < nbApproches)
         {
             rb.approche = static_cast<compost::Approche> (r.basseApproche - 1);

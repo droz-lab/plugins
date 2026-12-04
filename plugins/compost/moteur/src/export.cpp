@@ -1152,7 +1152,11 @@ std::string rapport (const Base& base, const Composition& c)
         }
         t += "\nBatterie (canal 10, General MIDI) : patron " + rt.patron + (p != nullptr ? " (style " + p->style + rang + ")" : std::string())
              + ", basse et kick " + nomBasseKick (basseKickDe (base, r.roles)) + (r.roles.basse ? "" : " (pas de basse posee)")
-             + ", remplissage " + nomRemplissage (rt.remplissage) + ", " + std::to_string (c.batterie.notes.size()) + " frappes\n";
+             + ", remplissage " + nomRemplissage (rt.remplissage)
+             + (rt.vitesse != 1.0 ? std::string (", vitesse ") + (rt.vitesse > 1.0 ? "x" + std::to_string (static_cast<int> (rt.vitesse))
+                                                                                    : "/" + std::to_string (static_cast<int> (std::lround (1.0 / rt.vitesse))))
+                                  : std::string())
+             + ", " + std::to_string (c.batterie.notes.size()) + " frappes\n";
         if (notice != nullptr)
             t += "  " + notice->titre + "\n  source : " + notice->source.ref + (notice->source.url.empty() ? "" : " (" + notice->source.url + ")") + "\n";
         for (const auto& rq : c.batterie.remarques)

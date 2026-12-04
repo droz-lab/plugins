@@ -199,7 +199,8 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         roles.basse = true;
         auto& rb = roles.reglagesBasse;
         l.champsConnus (b, "roles.basse.", { "jeu", "approche", "registre" });
-        if (const int j = choix (l, b, "roles.basse.", "jeu", { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante" }); j >= 0)
+        if (const int j = choix (l, b, "roles.basse.", "jeu", { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante", "croches", "contretemps", "pedale",
+                                                                         "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao", "funk", "shuffle" }); j >= 0)
         {
             rb.jeu = static_cast<JeuBasse> (j);
             rb.jeuDonne = true;
@@ -303,7 +304,7 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         // Batterie (paliers/PALIER-4.md 7 ; regles batterie-*) : un patron, ou un style et une densite (1 = le plus simple).
         roles.batterie = true;
         auto& rt = roles.reglagesBatterie;
-        l.champsConnus (ba, "roles.batterie.", { "patron", "style", "densite", "basse_kick", "remplissage" });
+        l.champsConnus (ba, "roles.batterie.", { "patron", "style", "densite", "basse_kick", "remplissage", "vitesse" });
         const bool parPatron = ba.hasObjectMember ("patron"), parStyle = ba.hasObjectMember ("style");
         if (parPatron == parStyle)
             l.signaler ("roles.batterie", "attendu \"style\" (avec ou sans \"densite\") ou \"patron\", l'un des deux");
@@ -341,6 +342,8 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         }
         if (const int f = choix (l, ba, "roles.batterie.", "remplissage", { "aucun", "4", "8", "section" }); f >= 0)
             rt.remplissage = static_cast<Remplissage> (f);
+        if (const int v = choix (l, ba, "roles.batterie.", "vitesse", { "/4", "/2", "x1", "x2", "x4" }); v >= 0)
+            rt.vitesse = std::ldexp (1.0, v - 2); // 1/4, 1/2, 1, 2, 4
     }
     if (! l.echoue() && roles.aucun())
         l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\" ou \"batterie\"");

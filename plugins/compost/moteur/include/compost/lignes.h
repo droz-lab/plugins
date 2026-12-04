@@ -28,7 +28,20 @@ enum class JeuBasse
     pulsee,              // la cible a chaque temps (Yamaha, niveau 1)
     fondamentaleQuinte,  // cible et quinte en alternance, une par temps (basse alternee)
     octaves,             // cible et son octave en croches (octaves disco)
-    marchante            // une noire par temps : cible, chemin, approche (walking bass)
+    marchante,           // une noire par temps : cible, chemin, approche (walking bass)
+    // Etape YB (chaine 5, retour 13 de Fx : couvrir les motifs de basse classiques), au bout de la liste : les valeurs
+    // d'avant ne changent pas. Chaque jeu joue un dessin d'une mesure de 4 temps, cale sur la mesure (regle
+    // basse-jeu-dessins), coupe a la fin de la case.
+    croches,             // la cible en croches (heavy eighths, rock)
+    contretemps,         // la cible sur chaque contretemps de croche, rien sur les temps (house, sous le kick)
+    pedale,              // la tonique du ton tenue sous tous les accords (pedale : note tenue a travers les harmonies)
+    fondamentaleQuinteOctave, // 1-5-8-5, une noire par temps
+    arpege135,           // 1-3-5-3, une noire par temps
+    poussee,             // temps 1 et 3, et le "et" du 4 qui pousse vers la mesure suivante (pop, ballade)
+    reggae,              // rien sur le 1 (drop one) : entree sur la croche qui suit, la quinte sur le "et" du 3
+    tumbao,              // les deux contretemps du tresillo : la quinte sur le "et" du 2, la cible suivante au 4
+    funk,                // le 1 accentue, octaves fantomes en doubles croches, le "et" du 4 (on the one)
+    shuffle              // boogie : 1 3 5 6 7 6 5 3 en croches ternaires (longue, courte)
 };
 
 // La note qui precede une cible (regles basse-approche et basse-approche-corpus).
@@ -123,6 +136,10 @@ struct ReglagesBatterie
     BasseKick basseKick = BasseKick::libre;
     bool basseKickDonne = false;     // faux : celui du patron, ou Libre si la recette choisit le jeu de basse
     Remplissage remplissage = Remplissage::aucun;
+    // Etape YB (retour 16 de Fx, d'apres la macro Vitesse de son rack FLX_MIDI : ClipRate, /4 a x4, x1 au centre) : le
+    // patron lu plus vite ou plus lentement, cale sur la mesure. 2 : deux fois par mesure ; 0,5 : une mesure du patron
+    // sur deux mesures. Le remplissage garde sa vitesse (x1) : c'est une transition. 0,25, 0,5, 1, 2 ou 4.
+    double vitesse = 1.0;
 };
 
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.
