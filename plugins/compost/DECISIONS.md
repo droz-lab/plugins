@@ -407,9 +407,14 @@ Reglages et defauts :
     Max "cliprate" fait ensemble.
 17. Methode : parachever le relais automatique des taches planifiees apres leur fin, sans refus ni doublon.
 
-Lectures de Claude, suivies en SUPPOSE jusqu'a correction (questions posees a Fx dans la conversation) :
-- "redemarrage" du bandeau superieur : lu comme le redemarrage de l'arpege (seul reglage de ce nom) ; il reste avec
-  l'arpege tant que Fx n'a pas confirme.
+18. (message suivant) "Le mode de redemarrage peut etre instantane par defaut."
+19. Un bouton ternaire (triolet), avec une repartition intelligente du 3 entre accords, arpege, basse, melodie et
+    batterie. "Hate de continuer ce plug, ca va tout changer."
+
+Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
+- "redemarrage" du bandeau superieur (retours 2 et 18) : lu comme le moment ou un changement s'entend (aujourd'hui la
+  table du chef n'est adoptee qu'au debut de la mesure suivante) : un reglage "Redemarrage" Instantane (defaut) /
+  Mesure / Cycle, dans le bandeau superieur. Le redemarrage de l'arpege reste avec l'arpege.
 - "gate 10" : lu comme 100 % (10 % est le minimum actuel, presque inaudible) ; l'etape WB met 100 %.
 - "4 mesures" par accord : nouvelle valeur du reglage Duree (aujourd'hui 2 mesures au plus), defaut des instances
   neuves seulement ; un Set existant garde ses valeurs.

@@ -11,7 +11,8 @@ https://claude.ai/artifact/9gKbrwidX4Lq57eeiwr61a (source `../docs/maquette/Main
 
 ## Mise en page cible (retours du 04/12), de haut en bas, une seule fenetre
 
-1. Bandeau superieur, discret : Chef / Pupitre ; Sortie (Son role / 4 voix) ; Chiffrage ; Port MIDI ; Ecoute avec un
+1. Bandeau superieur, discret : Chef / Pupitre ; Sortie (Son role / 4 voix) ; Chiffrage ; Port MIDI ; Redemarrage
+   (quand un changement s'entend : Instantane par defaut, Mesure, Cycle) ; Ecoute avec un
    casque (volume du son interne, simple pre-ecoute) ; taille (50, 75, 100, 125, 150, 200 % dans un petit menu, plus
    le coin) ; etat (lecture, BPM, pupitres vus).
 2. Bandeau des macros : 8 controles mappables sur n'importe quel reglage, pages, de qui tire leurs valeurs (etape XM).
@@ -77,7 +78,9 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
 ## Etapes
 
 - **W** (fx/compost-refonte-portees) : bandeau superieur et partition d'orchestre.
-  Bandeau superieur (mise en page cible, 1) : Chef / Pupitre, Sortie, Chiffrage, Port MIDI, Ecoute au casque, taille
+  Bandeau superieur (mise en page cible, 1) : Chef / Pupitre, Sortie, Chiffrage, Port MIDI, Redemarrage (nouveau
+  reglage : Instantane, defaut des instances neuves, la table adoptee tout de suite avec les notes en cours coupees
+  proprement ; Mesure, le comportement d'avant, que garde un Set 0.1.x ; Cycle), Ecoute au casque, taille
   en petit menu avec 50 et 75 % (retours 1 et 2) ; textes lisibles a 100 %. Partition d'orchestre (retour 7) : une
   portee par role empilee (Accords, Basse, Arpege, Melodie, Batterie en portee de percussion), chacune montre ce que le
   role joue vraiment sur le cycle (les notes de sa ligne ou de son motif, a leur date, avec leur duree : pas seulement
@@ -136,6 +139,10 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
   multiplier la vitesse de lecture du patron en restant cale sur la mesure), et quelques reglages pratiques a choisir
   sur sources et a proposer a Fx (candidats : densite, swing, force des fantomes, ouverture du charley, variation
   toutes les n mesures). Hors 4/4 : toujours muette (chaine 6). MP3 par jeu et par vitesse.
+  Ternaire (retour 19) : cadrer sur sources un bouton "Ternaire" qui fait passer le morceau en triolets avec une
+  repartition intelligente entre les roles (par exemple : batterie en shuffle ou patrons a douze pas, basse et arpege en
+  croches ternaires, accords en motif ternaire, melodie qui garde des durees longues) ; ecrire la proposition et ses
+  questions dans PALIER-4.md ; le construire si ca tient dans l'etape, sinon en tete de la chaine 6.
 - **Z** (fx/compost-notes-portee) : edition des notes dans la portee (PALIER-4.md 4.7 volet 3) : glisser une tete de
   note d'un degre, la note devient une contrainte, la conduite se refait autour ; annuler. Moteur puis plugin. MP3.
 - **ZM** (fx/compost-melodie-phrase) : melodie (retour 15 ; PALIER-4.md 4.9). Densite etendue jusqu'a la ronde
