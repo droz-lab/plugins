@@ -88,6 +88,10 @@ struct Recette
     // Voix elastiques (paliers/PALIER-4.md 8.1 ; regle voix-elastiques) : voix.elastiques. Faux : comme avant.
     bool voixElastiques = false;
 
+    // Notes imposees (etape Z de la chaine 5 ; regle voix-note-imposee) : voix.imposees. "accord" = rang de l'accord
+    // dans la piece entiere (0 = le premier ; la recette l'ecrit a partir de 1). Vide : comme avant.
+    std::vector<NoteImposee> imposees;
+
     // Section "roles" (paliers/PALIER-3.md, etape M) : lignes posees sur les accords. Vide : les fichiers d'avant.
     Roles roles;
 };

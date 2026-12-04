@@ -110,8 +110,23 @@ struct ParCase
 {
     std::array<std::int8_t, accordsMax> duree {};
     std::array<std::int16_t, accordsMax> motif {};
+    // Etape Z (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : notes imposees a la main dans la portee. Par case du cycle et par
+    // voix de la table (0 = la basse), la hauteur MIDI imposee (0 = libre) ; "noteSur" : le chiffrage classique de
+    // l'accord sur lequel elles ont ete posees. Elles ne valent que tant que la case joue cet accord (un autre accord
+    // les laisse dormir, sans les effacer : rendre l'accord les rend).
+    std::array<std::array<std::uint8_t, voixTable>, accordsMax> note {};
+    std::array<CaseSaisie, accordsMax> noteSur {};
     bool operator== (const ParCase&) const = default;
     bool vide() const noexcept { return *this == ParCase {}; }
+    bool notesImposees (int i) const noexcept
+    {
+        if (i < 0 || i >= accordsMax)
+            return false;
+        for (auto h : note[static_cast<size_t> (i)])
+            if (h != 0)
+                return true;
+        return false;
+    }
     bool differe (int i) const noexcept
     {
         return i >= 0 && i < accordsMax && (duree[static_cast<size_t> (i)] != 0 || motif[static_cast<size_t> (i)] != 0);
@@ -328,6 +343,8 @@ struct Table
     int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
     int accords = 0;              // longueur du cycle de ces reglages : case k de la table = case k % accords du cycle
     std::uint32_t numero = 0; // monte a chaque publication
+    // Etape Z : par case de la table, les voix dont la note est imposee (bit v = voix v) et realisee telle quelle.
+    std::uint8_t imposees[casesMax] {};
 
     // Orthographe pour la portee de l'interface (compost::orthographier, regle export-orthographe) : par case et par
     // voix, lettre (0 = do ... 6 = si), alteration (-2 a +2), octave (4 = celle du do central) ; armature en quintes.
@@ -434,6 +451,19 @@ std::vector<compost::NoteRythmee> notesDuRole (const Table&, std::uint32_t voix,
 // La recette JSON des reglages, telle que la ligne de commande la lirait (meme base = meme composition).
 // Vide si les reglages ne se traduisent pas (mode absent de la base...) : "erreur" dit pourquoi.
 std::string recetteDe (const compost::Base&, const Reglages&, std::string& erreur);
+
+// Etape Z : le chiffrage classique que joue la case i du cycle d'apres les reglages (la progression choisie, sinon la
+// case saisie) ; vide si on ne le sait pas avant de composer (cycle tire sans choix).
+std::string accordDeCase (const Reglages&, int i);
+// Etape Z : les notes imposees qui valent pour ces reglages (case du cycle, voix, hauteur), dans l'ordre des cases.
+struct NoteCase
+{
+    int indice = 0, voix = 0, hauteur = 0;
+};
+std::vector<NoteCase> notesQuiValent (const Reglages&);
+// Etape Z : verifie qu'une conduite des voix existe avec les notes imposees des reglages (recette et composition des
+// accords seulement, sans les lignes). Faux : "erreur" dit pourquoi (regle voix-note-imposee). Fil de message.
+bool conduitePossible (const compost::Base&, const Reglages&, std::string& erreur);
 
 // Copie une composition dans une table. Faux si elle n'y tient pas (trop de cases, autre nombre de voix, hauteur hors
 // de 0 a 127, chiffrage trop long) : "erreur" dit pourquoi.

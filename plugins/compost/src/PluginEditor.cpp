@@ -143,6 +143,16 @@ Cycle::Cycle (PluginProcessor& p) : processor (p)
                             });
     };
     addChildComponent (ajout);
+    annuler.setButtonText (utf8 ("Annuler la note"));
+    annuler.setTooltip (utf8 ("Revient aux notes imposées d'avant le dernier changement."));
+    annuler.onClick = [this]
+    {
+        if (processor.annulerNote())
+            messageNote = utf8 ("Note annulée : la conduite d'avant revient.");
+        messageJusqua = juce::Time::getMillisecondCounterHiRes() + 4000.0;
+        repaint();
+    };
+    addChildComponent (annuler);
 }
 
 Cycle::~Cycle() = default;
@@ -368,6 +378,14 @@ void Cycle::actualiser()
     const auto table = processor.tableVue();
     const int posees = processor.porteesVues();
     const int mode = valeur (processor, "mode");
+    {
+        // Etape Z : Annuler, en haut a gauche (au-dessus des noms des portees), quand il y a quelque chose a annuler.
+        const bool montrer = mode == 0 && processor.peutAnnulerNote();
+        if (montrer != annuler.isVisible())
+            annuler.setVisible (montrer);
+        const auto zone = getLocalBounds().toFloat().reduced (1.0f).reduced (static_cast<float> (m::gap), static_cast<float> (m::gap) * 0.5f);
+        annuler.setBounds (juce::roundToInt (zone.getX()), juce::roundToInt (zone.getY()) + 4, 132, 22);
+    }
     if (posees == porteesVues && mode == modeVu && getLocalBounds() == boundsVus && table.numero == numeroPlace && lignesPretes
         && table.numero == numeroVu && valeur (processor, "communes") + 2 * valeur (processor, "communes_basse") == communesVues)
         return;
@@ -422,7 +440,9 @@ juce::String Cycle::aideDeCase (int k)
     {
         const bool imposee = processor.casesSaisies()[static_cast<size_t> (compost_plugin::caseDuCycle (table, k))][0] != 0;
         t << (imposee ? utf8 (". Accord gardé (carré orange)") : utf8 (". Accord libre, tiré par la progression"))
-          << utf8 (". Clic : l'entendre et choisir son accord dans le bandeau dessous (ou y glisser un accord) ; clic sur une note : l'entendre seule.");
+          << utf8 (". Clic : l'entendre et choisir son accord dans le bandeau dessous (ou y glisser un accord) ; clic sur une note : l'entendre seule ; "
+                   "glisser une note des Accords vers le haut ou le bas : elle prend un autre son de l'accord et s'impose (cerclée d'orange), "
+                   "la conduite se refait autour ; double-clic sur une note cerclée : la libérer.");
     }
     return t;
 }
@@ -499,8 +519,137 @@ void Cycle::mouseExit (const juce::MouseEvent&)
     repaint();
 }
 
+int Cycle::cibleSous (const compost_plugin::Table& table, const Geometrie& geo, int k, int hauteur, float y) const
+{
+    // Les sons de l'accord (classes des quatre voix de la case), de part et d'autre de la note prise, sur une octave et
+    // demie : celui dont la tete serait la plus proche de "y" (orthographe simple dans l'armature, comme les notes
+    // entrantes).
+    const auto* rangee = geo.rangeeDe (compost_plugin::partieAccords);
+    if (rangee == nullptr || k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
+        return hauteur;
+    const auto mise = compost_plugin::portee::miseSeule (geo.interligne, rangee->yDoCentral);
+    const int quintes = table.orthographiee ? table.quintes : 0;
+    int meilleure = hauteur;
+    float ecart = std::abs (mise.y (compost_plugin::portee::noteEntrante (hauteur, quintes).pas, false) - y);
+    for (int h = juce::jmax (1, hauteur - 18); h <= juce::jmin (127, hauteur + 18); ++h)
+    {
+        bool dans = false;
+        for (int v = 0; v < compost_plugin::voixTable; ++v)
+            dans = dans || (table.hauteurs[k][v] - h) % 12 == 0;
+        if (! dans || h == hauteur)
+            continue;
+        const float d = std::abs (mise.y (compost_plugin::portee::noteEntrante (h, quintes).pas, false) - y);
+        if (d < ecart - 0.5f)
+        {
+            ecart = d;
+            meilleure = h;
+        }
+    }
+    return meilleure;
+}
+
+bool Cycle::deposerNote (int k, int voix, int hauteur)
+{
+    const auto table = processor.tableVue();
+    if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
+        return false;
+    juce::String erreur;
+    const bool ok = processor.imposerNote (compost_plugin::caseDuCycle (table, k), voix, hauteur, erreur);
+    const auto nom = [&] (int h)
+    {
+        const auto n = compost_plugin::portee::noteEntrante (h, table.orthographiee ? table.quintes : 0);
+        return compost_plugin::portee::nom (n.lettre, n.alteration, n.octave);
+    };
+    messageNote = ok ? nom (hauteur) + utf8 (" imposé : la conduite se refait autour (double-clic sur la note : la libérer).")
+                     : utf8 ("Impossible d'imposer ") + nom (hauteur) + " : " + erreur;
+    messageJusqua = juce::Time::getMillisecondCounterHiRes() + (ok ? 4000.0 : 9000.0);
+    actualiser();
+    repaint();
+    return ok;
+}
+
+void Cycle::mouseDown (const juce::MouseEvent& e)
+{
+    prise = {};
+    if (! chef() || ! isEnabled())
+        return;
+    const auto table = processor.tableVue();
+    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
+        return;
+    const auto g = geometrie (table);
+    const auto* rangee = g.rangeeDe (compost_plugin::partieAccords);
+    if (rangee == nullptr || ! rangee->zone.contains (e.position) || e.position.x < g.xCases)
+        return;
+    const auto mise = compost_plugin::portee::miseSeule (g.interligne, rangee->yDoCentral);
+    for (const auto& n : lignes[compost_plugin::partieAccords].notes)
+        if (n.voix > 0 && compost_plugin::portee::boiteNoteJouee (xNote (g, n.debut), mise, n).contains (e.position))
+        {
+            prise.k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
+            prise.voix = n.voix;
+            prise.hauteur = prise.cible = n.hauteur;
+            prise.y0 = e.position.y;
+            return;
+        }
+}
+
+void Cycle::mouseDrag (const juce::MouseEvent& e)
+{
+    if (prise.k < 0)
+        return;
+    if (! prise.glisse && std::abs (e.position.y - prise.y0) < 3.0f)
+        return;
+    prise.glisse = true;
+    const auto table = processor.tableVue();
+    const int cible = cibleSous (table, geometrie (table), prise.k, prise.hauteur, e.position.y);
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    if (cible != prise.cible)
+    {
+        prise.cible = cible;
+        processor.ecouterNote (prise.voix, cible); // on entend ou l'on va
+    }
+    repaint();
+}
+
+void Cycle::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! chef() || ! isEnabled())
+        return;
+    const auto table = processor.tableVue();
+    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
+        return;
+    const auto g = geometrie (table);
+    const auto* rangee = g.rangeeDe (compost_plugin::partieAccords);
+    if (rangee == nullptr || ! rangee->zone.contains (e.position))
+        return;
+    const auto mise = compost_plugin::portee::miseSeule (g.interligne, rangee->yDoCentral);
+    for (const auto& n : lignes[compost_plugin::partieAccords].notes)
+    {
+        const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
+        if ((table.imposees[k] & (1u << n.voix)) != 0 && compost_plugin::portee::boiteNoteJouee (xNote (g, n.debut), mise, n).contains (e.position))
+        {
+            processor.libererNote (compost_plugin::caseDuCycle (table, k), n.voix);
+            messageNote = utf8 ("Note libérée : la conduite se refait.");
+            messageJusqua = juce::Time::getMillisecondCounterHiRes() + 4000.0;
+            actualiser();
+            repaint();
+            return;
+        }
+    }
+}
+
 void Cycle::mouseUp (const juce::MouseEvent& e)
 {
+    if (prise.k >= 0 && prise.glisse)
+    {
+        const auto p = prise;
+        prise = {};
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        if (p.cible != p.hauteur)
+            deposerNote (p.k, p.voix, p.cible);
+        repaint();
+        return;
+    }
+    prise = {};
     if (e.mouseWasDraggedSinceMouseDown())
         return;
     const auto table = processor.tableVue();
@@ -684,6 +833,44 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
         }
     }
     ecrire();
+    if (rangee.role != compost_plugin::partieAccords)
+        return;
+    // Etape Z : les notes imposees, cerclees d'orange ("c'est regle ici") ; pendant un glisser, la note visee en clair.
+    notesImposeesDessinees = 0;
+    for (const auto& n : l.notes)
+    {
+        const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
+        if (n.voix <= 0 || (table.imposees[k] & (1u << n.voix)) == 0)
+            continue;
+        const auto b = pt::boiteNoteJouee (xNote (geo, n.debut), mise, n);
+        g.setColour (c::accent.withMultipliedAlpha (alpha));
+        g.drawEllipse (b.withSizeKeepingCentre (b.getWidth() * 0.85f + 4.0f, geo.interligne + 6.0f), 1.5f);
+        ++notesImposeesDessinees;
+    }
+    if (prise.k >= 0 && prise.glisse)
+    {
+        for (const auto& n : l.notes)
+        {
+            const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
+            if (k != prise.k || n.voix != prise.voix)
+                continue;
+            const auto e = pt::noteEntrante (prise.cible, table.orthographiee ? table.quintes : 0);
+            auto fantome = n;
+            fantome.pas = static_cast<short> (e.pas);
+            fantome.lettre = static_cast<signed char> (e.lettre);
+            fantome.alteration = static_cast<signed char> (e.alteration);
+            fantome.octave = static_cast<signed char> (e.octave);
+            fantome.alterationVisible = e.alterationVisible;
+            fantome.decalee = false;
+            const float x = xNote (geo, n.debut);
+            pt::dessinerNoteJouee (g, x, x, mise, fantome, rangee.cleDeFa, c::accent);
+            g.setColour (c::text);
+            g.setFont (droz::ui::body (13.0f));
+            g.drawText (pt::nom (e.lettre, e.alteration, e.octave), juce::Rectangle<float> (x + 14.0f, mise.y (e.pas, false) - 8.0f, 60.0f, 16.0f),
+                        juce::Justification::centredLeft, false);
+            break;
+        }
+    }
 }
 
 void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
@@ -825,6 +1012,21 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.setColour (c::accent.withMultipliedAlpha (0.8f));
         g.fillRect (juce::Rectangle<float> (x - 0.75f, geo.rangees[0].zone.getY(), 1.5f, geo.rangees[static_cast<size_t> (geo.n - 1)].zone.getBottom() - geo.rangees[0].zone.getY()));
     }
+
+    // Etape Z : le dernier message des notes imposees (refus, ou ce qui vient de se faire), quelques secondes, dans la
+    // rangee des chiffrages a gauche (au-dessus des noms des portees, sous le bouton Annuler).
+    if (messageNote.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() < messageJusqua)
+    {
+        const bool refus = messageNote.startsWith (utf8 ("Impossible"));
+        const auto zone = juce::Rectangle<float> (geo.xCases, geo.rangees[0].zone.getY() - 2.0f, geo.zone.getRight() - geo.xCases, 18.0f);
+        g.setColour (c::background.withAlpha (0.92f));
+        g.fillRect (zone);
+        g.setColour (refus ? c::accent : c::text);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawFittedText (messageNote, zone.toNearestInt().reduced (4, 0), juce::Justification::centredLeft, 1);
+    }
+    else if (messageNote.isNotEmpty())
+        messageNote.clear();
 
     // Les notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2), le temps qu'elles sonnent : en gris, au
     // bout de la case jouee (la premiere a l'arret), sur la portee du role de la piste (la premiere a hauteurs sinon).

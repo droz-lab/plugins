@@ -728,6 +728,56 @@ Realisation realiser (const Base& base, const DemandeVoix& d)
             return r;
         }
     }
+    // Notes imposees (regle voix-note-imposee) : ne restent que les dispositions qui les portent. Un accord tenu partage
+    // la disposition de sa couche : la contrainte vaut pour elle.
+    for (const auto& ni : d.imposees)
+    {
+        const std::string quoi = "champ \"imposees\" : note " + ecrireHauteur (*c.s, ni.hauteur)
+                                 + (ni.voix >= 0 ? " dans la voix " + std::to_string (ni.voix + 1) : std::string())
+                                 + " imposee a l'accord " + std::to_string (ni.accord + 1) + " impossible (regle voix-note-imposee) : ";
+        if (ni.accord < 0 || ni.accord >= static_cast<int> (d.accords.size()))
+        {
+            r.erreur = quoi + "pas d'accord a ce rang";
+            return r;
+        }
+        if (ni.voix < -1 || ni.voix >= n)
+        {
+            r.erreur = quoi + "pas de voix a ce rang (" + std::to_string (n) + " voix)";
+            return r;
+        }
+        const auto& info = c.infos[static_cast<size_t> (ni.accord)];
+        if (std::find (info.classes.begin(), info.classes.end(), modulo (ni.hauteur, c.periode)) == info.classes.end())
+        {
+            r.erreur = quoi + "ce n'est pas un son de l'accord";
+            return r;
+        }
+        if (ni.voix >= 0)
+        {
+            const auto& tv = c.tessitures[static_cast<size_t> (ni.voix)];
+            if (ni.hauteur < tv.bas || ni.hauteur > tv.haut)
+            {
+                r.erreur = quoi + "hors de la tessiture de la voix (" + ecrireHauteur (*c.s, tv.bas) + " a " + ecrireHauteur (*c.s, tv.haut) + ")";
+                return r;
+            }
+        }
+        auto& liste = cand[static_cast<size_t> (couche[static_cast<size_t> (ni.accord)])];
+        std::vector<int> gardes;
+        for (size_t i = 0; i + static_cast<size_t> (n) <= liste.size(); i += static_cast<size_t> (n))
+        {
+            bool porte = false;
+            for (int v = 0; v < n && ! porte; ++v)
+                porte = (ni.voix < 0 || ni.voix == v) && liste[i + static_cast<size_t> (v)] == ni.hauteur;
+            if (porte)
+                gardes.insert (gardes.end(), liste.begin() + static_cast<std::ptrdiff_t> (i), liste.begin() + static_cast<std::ptrdiff_t> (i) + n);
+        }
+        if (gardes.empty())
+        {
+            r.erreur = quoi + "aucune disposition de l'accord ne la porte (basse de l'accord, voix sans croisement, sons presents, "
+                              "tessitures, autres notes imposees)";
+            return r;
+        }
+        liste = std::move (gardes);
+    }
     const auto K = [&] (int l) { return static_cast<int> (cand[static_cast<size_t> (l)].size()) / n; };
     const auto H = [&] (int l, int i) { return cand[static_cast<size_t> (l)].data() + static_cast<size_t> (i) * static_cast<size_t> (n); };
 

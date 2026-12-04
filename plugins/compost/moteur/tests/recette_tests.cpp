@@ -167,6 +167,27 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
         verifier (r2 && ! c2 && contient (c2.erreur, "\"sections[0].emprunts[0]\""), "erreur du generateur traduite : " + c2.erreur);
     }
 
+    // Notes imposees (etape Z ; regle voix-note-imposee) : lues, appliquees, refusees en nommant le champ.
+    {
+        const std::string sec = R"([{ "mesures": 4, "progression": ["I", "IV", "V", "I"] }])";
+        refus (base, recette (R"("voix": { "imposees": [{ "accord": 0, "note": "do5" }] },)", sec), "voix.imposees[0].accord");
+        refus (base, recette (R"("voix": { "imposees": [{ "accord": 2, "note": "xx" }] },)", sec), "voix.imposees[0].note");
+        refus (base, recette (R"("voix": { "imposees": [{ "accord": 2, "note": "do5", "couleur": 1 }] },)", sec), "voix.imposees[0].couleur");
+        refus (base, recette (R"("voix": { "imposees": {} },)", sec), "voix.imposees");
+        const auto r = lireRecette (base, recette (R"("voix": { "nombre": 4, "imposees": [{ "accord": 2, "voix": 4, "note": "do5" }] },)", sec));
+        verifier (r && r.valeur->imposees.size() == 1 && r.valeur->imposees[0].accord == 1 && r.valeur->imposees[0].voix == 3
+                      && r.valeur->imposees[0].hauteur == 72, "notes imposees lues : " + r.erreur);
+        const auto c = r ? composer (base, *r.valeur) : Composition {};
+        verifier (c && c.realisation.hauteurs.size() == 4 && c.realisation.hauteurs[1][3] == 72, "note imposee : le IV porte do5 au soprano : " + c.erreur);
+        const auto r2 = lireRecette (base, recette (R"("voix": { "nombre": 4, "imposees": [{ "accord": 2, "voix": 4, "note": "mi5" }] },)", sec));
+        const auto c2 = r2 ? composer (base, *r2.valeur) : Composition {};
+        verifier (r2 && ! c2 && contient (c2.erreur, "\"voix.imposees\"") && contient (c2.erreur, "voix-note-imposee"),
+                  "note imposee impossible : refus qui nomme le champ et la regle : " + c2.erreur);
+        const auto r3 = lireRecette (base, recette (R"("voix": { "imposees": [{ "accord": 9, "note": "do5" }] },)", sec));
+        const auto c3 = r3 ? composer (base, *r3.valeur) : Composition {};
+        verifier (r3 && ! c3 && contient (c3.erreur, "\"voix.imposees\""), "note imposee au-dela de la piece : " + c3.erreur);
+    }
+
     // Une recette lue : les valeurs par defaut, et une progression ecrite a la main repetee en cycle.
     {
         const auto r = lireRecette (base, recette ("", R"([{ "mesures": 4, "progression": ["I", "V"] }])"));

@@ -87,6 +87,16 @@ public:
     // Etape Y : duree et motif de chaque case du cycle (0 : comme la progression, comme le role). Fil de message.
     compost_plugin::ParCase parCasesCourantes() const;
     void reglerCase (int i, int duree, int motif);
+    /** Etape Z (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : impose la hauteur MIDI "hauteur" a la voix "voix" (1 a 3 : les
+        voix des accords) de la case i du cycle, sur l'accord que la case joue. Verifie d'abord qu'une conduite existe
+        (regle voix-note-imposee) : faux, avec le message, sinon (rien ne change). Le chef recompose autour. Chef
+        seulement ; fil de message. Chaque changement reussi peut s'annuler (annulerNote). */
+    bool imposerNote (int i, int voix, int hauteur, juce::String& erreur);
+    /** Libere la note imposee de la voix "voix" de la case i (-1 : toutes celles de la case). Annulable. */
+    void libererNote (int i, int voix);
+    /** Revient a l'etat des notes imposees d'avant le dernier changement. Faux s'il n'y a rien a annuler. */
+    bool annulerNote();
+    bool peutAnnulerNote() const;
     /** Les accords qu'on peut poser a la case i, classes par probabilite dans le style (compost::suggestions). */
     compost::Suggestions suggestions (int i) const;
 
@@ -300,6 +310,8 @@ private:
     mutable juce::SpinLock verrouCases;
     compost_plugin::CasesSaisies saisies {};
     compost_plugin::ParCase parCases;      // etape Y : duree et motif de chaque case (fil de message et du chef)
+    // Etape Z : notes imposees d'avant chaque changement (fil de message seulement), 32 au plus.
+    std::vector<compost_plugin::ParCase> historiqueNotes;
     compost_plugin::Choix choisie;
 
     mutable juce::CriticalSection verrouEmplacements; // fil de message et sauvegarde de l'etat ; jamais le fil audio

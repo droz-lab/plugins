@@ -136,8 +136,31 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
 
     std::function<void (int)> clic; // indice dans le cycle
+
+    // Etape Z (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : sur un chef, une tete de note de la portee Accords se glisse vers
+    // un autre son de son accord (elle s'aimante au plus proche) ; au lacher, la note est imposee et la conduite se
+    // refait autour (PluginProcessor::imposerNote). Une note imposee est cerclee d'orange ; double-clic dessus : elle se
+    // libere. Annuler (bouton en haut a gauche) revient au changement d'avant. Un deplacement impossible est
+    // refuse et le message le dit, sous les chiffrages.
+    struct Prise
+    {
+        int k = -1;        // case de la table
+        int voix = -1;
+        int hauteur = 0;   // la note prise
+        int cible = 0;     // la note visee (aimantee sur un son de l'accord)
+        float y0 = 0.0f;
+        bool glisse = false;
+    };
+    const Prise& priseCourante() const noexcept { return prise; }
+    juce::String messageNote;   // dernier refus (ou confirmation), montre sous les chiffrages
+    juce::Button& boutonAnnuler() noexcept { return annuler; }
+    /** Ce que fait le lacher d'une prise (tests) : impose la cible, ou rend le refus. */
+    bool deposerNote (int k, int voix, int hauteur);
     int ouverte = -1;               // case dont le selecteur est ouvert (cadre clair), -1 : aucune
 
     // Etape WB (retour 8 de Fx du 04/12) : un accord du selecteur glisse sur une case la pose. La description du
@@ -189,6 +212,9 @@ public:
         }
     };
     Geometrie geometrie (const compost_plugin::Table&);
+    /** Le son de l'accord de la case k de la table le plus proche de "y" sur la portee Accords (tests : la geometrie de
+        la prise). */
+    int cibleSous (const compost_plugin::Table&, const Geometrie&, int k, int hauteur, float y) const;
     static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieAccords, compost_plugin::partieBasse, compost_plugin::partieArpege,
                                                             compost_plugin::partieMelodie, compost_plugin::partieBatterie };
     static constexpr float largeurNoms = 150.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
@@ -210,6 +236,7 @@ public:
     int batterieDessinee = 0;
     std::array<int, compost_plugin::nbRoles> notesDessinees {};
     int porteesDessinees = 0;
+    int notesImposeesDessinees = 0; // etape Z : notes cerclees (imposees) a la portee Accords
     /** La ligne jouee d'un role, telle que la portee la montre (tests). */
     const compost_plugin::portee::LigneJouee& ligne (int role, const compost_plugin::Table&);
 
@@ -243,6 +270,9 @@ private:
     std::array<BoutonSon, compost_plugin::nbRoles> muets;
     std::array<juce::TextButton, compost_plugin::nbRoles> retraits;
     juce::TextButton ajout;
+    juce::TextButton annuler; // etape Z
+    Prise prise;
+    double messageJusqua = 0.0;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> attachesMuets;
     int porteesVues = -1, modeVu = -1;
     juce::Rectangle<int> boundsVus;
