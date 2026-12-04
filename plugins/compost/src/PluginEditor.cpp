@@ -3612,14 +3612,18 @@ void PluginEditor::placer()
                 break;
             case compost_plugin::partieMelodie:
                 // Etape ZM : l'etendue en notes, la phrase et sa forme, puis les curseurs et les interrupteurs.
-                colonne (ligne, 132, &melodieAmbitus);
-                colonne (ligne, 52, &melodiePhrase);
-                colonne (ligne, 92, &melodieForme);
-                colonne (ligne, 120, &melodieOrnements);
-                colonne (ligne, 120, &melodiePassage);
-                colonne (ligne, 120, &melodieSilences);
-                colonne (ligne, 120, &melodieLiees);
-                colonne (ligne, 92, &melodieGlide);
+            {
+                // Pupitre : la colonne de son motif prend la gauche de la rangee, les colonnes se resserrent.
+                const bool serre = ligne.getWidth() < 932;
+                colonne (ligne, serre ? 116 : 132, &melodieAmbitus);
+                colonne (ligne, serre ? 48 : 52, &melodiePhrase);
+                colonne (ligne, serre ? 84 : 92, &melodieForme);
+                colonne (ligne, serre ? 96 : 120, &melodieOrnements);
+                colonne (ligne, serre ? 96 : 120, &melodiePassage);
+                colonne (ligne, serre ? 96 : 120, &melodieSilences);
+                colonne (ligne, serre ? 104 : 120, &melodieLiees);
+                colonne (ligne, serre ? 80 : 92, &melodieGlide);
+            }
                 break;
             case compost_plugin::partieBatterie:
                 colonne (ligne, 200, &batterieBasseKick);

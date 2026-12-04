@@ -4346,7 +4346,7 @@ void etapeP()
     {
         Banc b;
         b.regler ("partie", static_cast<float> (partieMelodie));
-        b.regler ("melodie_densite", 0.0f); // blanches : des notes de deux temps au moins
+        b.regler ("melodie_densite", 1.0f); // blanches : des notes de deux temps au moins (etape ZM : 0 = rondes)
         b.plugin->chef().attendre (20000);
         const auto t0 = b.plugin->chef().derniere();
         // Une date au milieu de la premiere note qui dure plus d'une noire.
@@ -7623,6 +7623,19 @@ void etapeZM()
             editeur->choisirEchelle (1.5f);
             ecrire (*ed, "compost-zm-melodie-150.png", 1.0f);
             editeur->choisirEchelle (1.0f);
+            // Pupitre Melodie : la colonne de son motif a gauche, ses huit reglages tiennent encore (relecture).
+            p.apvts.getParameter ("mode")->setValueNotifyingHost (1.0f);
+            editeur->adapter();
+            editeur->resized();
+            bool pupitre = true;
+            for (int k = 0; k < 4; ++k)
+                pupitre = pupitre && editeur->montre (editeur->reglageMelodie (k)) && editeur->reglageMelodie (k).getWidth() >= 70
+                          && editeur->reglageMelodie (k).getRight() <= PluginEditor::largeurBase;
+            detail << " pupitre " << static_cast<int> (pupitre) << " [" << editeur->reglageMelodie (3).getBounds().toString() << "]";
+            ok = ok && pupitre;
+            editeur->repaint();
+            ecrire (*ed, "compost-zm-pupitre.png", 2.0f);
+            p.apvts.getParameter ("mode")->setValueNotifyingHost (0.0f);
         }
         verifier (ok, "etape ZM : interface : etendue en notes (Mi3 a Re#4), reglages de la melodie visibles, densite des rondes aux croches", detail);
         p.editorBeingDeleted (ed.get());

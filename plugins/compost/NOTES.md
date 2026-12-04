@@ -3,7 +3,7 @@
 Responsable : fx
 
 
-> **Reste de l'etape Y (a prendre en tete de l'etape suivante qui touche aux accords)** : les ornements d'accords
+> **Reste de l'etape Y (repris par l'etape AA de la chaine 6, `paliers/CHAINE-6.md`)** : les ornements d'accords
 > (curseur 0 a 100 %, 0 par defaut) ne sont pas construits. Cadrage sur sources fait (PALIER-4.md 4.6, questions 21 a
 > 23) : appoggiature de la voix du haut, note ajoutee (add9 / add6), anticipation de l'accord suivant. Ils demandent que
 > la lecture des accords joue des notes hors de la table (une ligne d'ornements a part, comme l'arpege). Le reste de
@@ -995,4 +995,16 @@ W".
 - Rendus (recettes/ecoute/mp3, 100 BPM, chef aux accords + pupitre Melodie, Ecoute, 8 mesures) : zm-rondes,
   zm-croches-rejouees et zm-croches-liees (comparer), zm-forme-aaba, zm-forme-sentence, zm-forme-melangee, zm-passage,
   zm-silences. Le glide ne s'entend pas dans l'Ecoute (pas de portamento) : a essayer sur un synthe mono en legato.
+- Relecture par un second agent (lecture seule), corrections faites : en pupitre, la rangee de la melodie debordait (le
+  Glide sans place) -> colonnes resserrees, test du pupitre ; notes de passage sur le 3e temps d'une ronde ou en doubles
+  croches pointees en 3/4 -> une croche ou un temps, jamais sur un temps fort ni un debut de case (test rondes 4/4 et
+  3/4) ; elles mangeaient la fin longue d'une phrase -> jamais la derniere note d'une phrase ; notes liees par-dessus la
+  fin d'une phrase, ou d'un temps faible vers le squelette (le critique jugeait a la mauvaise date) -> pas liees ; silence
+  sur la preparation d'un retard -> non ; formes muettes sur les phrases courtes -> lettres reparties sur les mesures
+  avant la derniere, Sentence = Egale sous 3 mesures. Laisse : `reglagesDuRole` (jamais appele) ne connait pas les cinq
+  reglages ; en pupitre le libelle "Notes de passage" s'abrege.
 - Tests : compost_moteur, compost_routage (etapeZM), communs, pluginval niveau 5 : verts en local.
+- Fin de la chaine 5 : fiche d'essai imprimable des 5 taches de compo (`docs/FICHE-ESSAI.md`, adaptee au plugin, avec
+  les reperes de l'observateur) ; `paliers/CHAINE-6.md` (AA ornements d'accords, AB ternaire et swing, AC batterie hors
+  4/4, AD grooves et accents, AE messages MIDI et ducking, AF pitch bend, AG Nappe, AH Contrechant), ses taches a creer
+  par Fx dans la conversation DROZ LAB ; le veilleur de la chaine 5 est a couper.

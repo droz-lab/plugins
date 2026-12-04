@@ -430,6 +430,27 @@ void essaisMelodie (const std::filesystem::path&, const std::filesystem::path& s
             const auto d = composer ("{ \"densite\": \"blanches\", \"passage\": 1 }", "zm passage bis");
             verifier (memes (c.melodie, d.melodie), "melodie-passage : deterministe");
         }
+        // Notes de passage sur des rondes, en 4/4 et en 3/4 (relecture) : jamais sur un temps fort, de leur type.
+        for (const char* mesure : { "", "3/4" })
+        {
+            std::string j = pop;
+            if (*mesure)
+                j = j.substr (0, j.rfind ('}')) + ", \"mesure\": \"3/4\" }";
+            std::string erreur;
+            const auto c = composerTexte (base, avecRoles (j, "{ \"melodie\": { \"densite\": \"rondes\", \"passage\": 1, \"ornements\": 0 } }"), erreur);
+            const double temps = c.recette.temps;
+            bool ok = erreur.empty();
+            for (size_t i = 0; ok && i < c.melodie.notes.size(); ++i)
+                if (commence (c.melodie.raisons[i], "melodie-passage"))
+                {
+                    const double t = c.melodie.notes[i].debut - std::floor (c.melodie.notes[i].debut / temps + 1e-9) * temps;
+                    const double d = c.melodie.notes[i].fin - c.melodie.notes[i].debut;
+                    ok = std::abs (t) > 1e-9 && ! (temps == 4 && std::abs (t - 2.0) < 1e-9) && (std::abs (d - 1.0) < 1e-9 || std::abs (d - 0.5) < 1e-9);
+                }
+            verifier (ok, std::string ("melodie-passage : rondes ") + (*mesure ? "3/4" : "4/4") + ", jamais sur un temps fort, une croche ou un temps");
+            if (erreur.empty())
+                verifierMelodie (base, c, std::string ("zm passage rondes ") + mesure);
+        }
         // Silences : des trous apres des notes, jamais apres la derniere note d'une phrase ; les attaques ne bougent pas.
         {
             const auto a = composer ("{ \"densite\": \"blanches\" }", "zm sans silences");
@@ -460,9 +481,17 @@ void essaisMelodie (const std::filesystem::path&, const std::filesystem::path& s
                 repetees += a.melodie.notes[i].hauteur == a.melodie.notes[i + 1].hauteur;
             for (const auto& n : a.melodie.notes) da += n.fin - n.debut;
             for (const auto& n : c.melodie.notes) dc += n.fin - n.debut;
+            const auto squelette = [] (const std::string& r)
+            { return commence (r, "melodie-squelette") || commence (r, "melodie-cadence") || commence (r, "melodie-repetition"); };
             for (size_t i = 0; i + 1 < c.melodie.notes.size(); ++i)
-                ok = ok && ! (c.melodie.notes[i].hauteur == c.melodie.notes[i + 1].hauteur
-                              && std::abs (c.melodie.notes[i].fin - c.melodie.notes[i + 1].debut) < 1e-9);
+            {
+                const bool touche = c.melodie.notes[i].hauteur == c.melodie.notes[i + 1].hauteur
+                                    && std::abs (c.melodie.notes[i].fin - c.melodie.notes[i + 1].debut) < 1e-9;
+                // Permis : a la fin d'une phrase (4 mesures, 16 noires), ou d'un temps faible vers une note du squelette.
+                const bool permis = std::abs (std::fmod (c.melodie.notes[i].fin, 16.0)) < 1e-9
+                                    || (! squelette (c.melodie.raisons[i]) && squelette (c.melodie.raisons[i + 1]));
+                ok = ok && (! touche || permis);
+            }
             verifier (ok && std::abs (da - dc) < 1e-6 && (repetees == 0 || c.melodie.notes.size() < a.melodie.notes.size()),
                       "melodie-liees : memes notes qui se suivent liees, meme duree");
         }

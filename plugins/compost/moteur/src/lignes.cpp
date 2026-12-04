@@ -1354,11 +1354,14 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             }
             else
             {
-                const char lettre = lettres[std::min (nbLettres - 1, j * nbLettres / std::max (1, longueur))];
+                // Les lettres se repartissent sur les mesures avant la derniere (elle garde sa fin longue) ; une phrase
+                // d'une mesure n'a que a.
+                const int utiles = std::max (1, longueur - 1);
+                const char lettre = lettres[std::min (nbLettres - 1, std::min (j, utiles - 1) * nbLettres / utiles)];
                 d = lettre == 'b' ? contrasteB : lettre == 'c' ? contrasteC : densiteBase;
                 // Sentence : la presentation un cran plus calme, la continuation au moins deux crans plus vite qu'elle
                 // (acceleration, fragmentation) ; elle se distingue ainsi de aaba.
-                if (r.forme == FormePhrase::sentence)
+                if (r.forme == FormePhrase::sentence && longueur > 2)
                 {
                     const int presentation = std::max (0, densiteBase - 1);
                     d = lettre == 's' ? std::min (3, std::max (presentation + 2, densiteBase + 1)) : presentation;
@@ -1894,7 +1897,8 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         for (size_t i = 0; i < notes.size(); ++i)
         {
             auto nt = notes[i];
-            if (i + 1 >= notes.size() || std::abs (nt.fin - notes[i + 1].debut) > epsilon)
+            // La derniere note d'une phrase garde sa fin longue (regle melodie-cadence).
+            if (i + 1 >= notes.size() || std::abs (nt.fin - notes[i + 1].debut) > epsilon || finDePhrase (nt))
             {
                 o.push_back (nt);
                 continue;
@@ -1928,8 +1932,22 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             }
             // Elles prennent la fin de la note, un temps chacune au plus et la moitie de la note en tout : sur une
             // ronde, le 4e temps ; sur une noire, la croche du "et". Jamais sur un temps fort.
-            const double part = std::min (1.0, duree / 2.0 / static_cast<double> (nb));
+            const double part = duree / 2.0 / static_cast<double> (nb) >= 1.0 - epsilon ? 1.0 : 0.5;
             const double milieu = nt.fin - part * static_cast<double> (nb);
+            bool fortTouche = milieu < nt.debut + epsilon;
+            for (size_t q = 0; q < nb; ++q)
+            {
+                const double t = milieu + part * static_cast<double> (q);
+                const double dansMesure = t - std::floor (t / temps + epsilon) * temps;
+                const double dansCase = t - std::floor (t / npc + epsilon) * npc;
+                fortTouche = fortTouche || std::abs (dansMesure) < epsilon || std::abs (dansCase) < epsilon
+                             || (temps == 4 && std::abs (dansMesure - 2.0) < epsilon);
+            }
+            if (fortTouche)
+            {
+                o.push_back (nt);
+                continue;
+            }
             if (! fusion && ! fauteEntre (*x.systeme, basseA (c, milieu + part * static_cast<double> (nb - 1)), basseA (c, B.debut), entre.back(), B.h).empty())
             {
                 o.push_back (nt);
@@ -1953,8 +1971,12 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
     // Silences (regle melodie-silences) : une note d'au moins un temps ne dure que sa premiere moitie, sauf la derniere
     // note d'une phrase.
     if (r.silences > 0.0)
-        for (auto& nt : notes)
+        for (size_t i = 0; i < notes.size(); ++i)
         {
+            auto& nt = notes[i];
+            // La preparation d'un retard reste tenue (le retard est cette note prolongee).
+            if (i + 1 < notes.size() && notes[i + 1].raison.find ("retard") != std::string::npos)
+                continue;
             // Un retard ou une appoggiature garde sa duree : il se resout sur la note qui suit.
             if (nt.fin - nt.debut < 1.0 - epsilon || finDePhrase (nt) || nt.raison.find ("retard") != std::string::npos
                 || nt.raison.find ("appoggiature") != std::string::npos)
@@ -1975,14 +1997,12 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         std::vector<NoteM> o;
         for (const auto& nt : notes)
         {
-            if (! o.empty() && o.back().h == nt.h && std::abs (o.back().fin - nt.debut) < epsilon)
+            // Pas par-dessus la fin d'une phrase (la respiration reste), ni d'un temps faible vers une note du squelette
+            // (le critique juge le squelette a sa date).
+            if (! o.empty() && o.back().h == nt.h && std::abs (o.back().fin - nt.debut) < epsilon && ! finDePhrase (o.back())
+                && (o.back().squelette || ! nt.squelette))
             {
                 auto& a = o.back();
-                if (! a.squelette && nt.squelette)
-                {
-                    a.raison = nt.raison;
-                    a.squelette = true;
-                }
                 a.fin = nt.fin;
                 a.raison += " ; melodie-liees : liee a la meme note qui suit";
                 continue;
