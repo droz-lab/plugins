@@ -3,7 +3,7 @@
 Responsable : fx
 
 
-> **Reste de l'etape Y (a prendre en tete de l'etape suivante qui touche aux accords)** : les ornements d'accords
+> **Reste de l'etape Y (repris par l'etape AA de la chaine 6, `paliers/CHAINE-6.md`)** : les ornements d'accords
 > (curseur 0 a 100 %, 0 par defaut) ne sont pas construits. Cadrage sur sources fait (PALIER-4.md 4.6, questions 21 a
 > 23) : appoggiature de la voix du haut, note ajoutee (add9 / add6), anticipation de l'accord suivant. Ils demandent que
 > la lecture des accords joue des notes hors de la table (une ligne d'ornements a part, comme l'arpege). Le reste de
@@ -52,6 +52,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   pratiques de la batterie et Ternaire cadres, a trancher). Detail en fin de fichier.
 - v0.1.17 (2026-12-04) : etape Z de la chaine 5 (edition des notes dans la portee : une note des Accords glissee
   devient une note imposee, la conduite se refait autour ; annuler, liberer). Detail en fin de fichier.
+- v0.1.18 (2026-12-04) : etape ZM de la chaine 5, la derniere (melodie : rondes, forme de la phrase, notes de passage,
+  silences, notes liees, glide, etendue en notes). Fin de la chaine 5. Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -964,3 +966,45 @@ W".
   verification compose sur le fil de message (quelques millisecondes pour 4 a 8 accords, pas mesure dans Live) ; une note
   tenue d'un accord au suivant n'a qu'une tete, on ne peut prendre que celle de la premiere case.
 
+## Etape ZM : melodie, phrase, fin de la chaine 5 (2026-12-04), version 0.1.18
+
+- AVANT TOUT : aucune reponse de Fx depuis midi (lire_reponses, vrac compris), aucun commentaire sur la maquette, aucune
+  note non lue sur "generateur-harmonique". Garde d'ordre : PR 141 (Z) fusionnee a 20:58 UTC ; verrou pose a la suite.
+  Le "Reste de l'etape Y" (ornements d'accords) reste en tete : ZM ne touche pas aux accords ; il passe en tete de
+  CHAINE-6.md.
+- Sources lues le 2026-12-04 : Open Music Theory, The sentence (fragmentation, "accelerated melodic rhythm" dans la
+  continuation) et Phrase archetypes (periode : idee de base et idee contrastante ; "Increased rhythmic activity") ;
+  Berklee Online, Mastering Melody (repetition, contraste de longueurs de notes, "rest space") ; Attack Magazine,
+  Legato synths (un synthe mono ne glisse que si les notes se chevauchent). Liens dans savoir/regles/lignes.json.
+- Moteur (`ReglagesMelodie`) : `DensiteMelodie::rondes` au bout de l'enum (noms de recette inchanges) ; `FormePhrase`
+  (egale, ab, aaba, abac, periode, sentence, melangee) : la densite de chaque mesure vient de sa lettre ; `passage`,
+  `silences` (chances), `liees`, `glide`. Ordre apres les ornements : passage, silences, liees, glide. Trois usages de
+  hasard nouveaux (10 forme, 11 passage, 12 silence). Defauts = la melodie d'avant a la note pres (recettes de reference
+  inchangees). Cinq regles ajoutees (melodie-forme, -passage, -silences, -liees, -glide), FORMAT.md, rapport (seulement
+  ce qui differe des defauts).
+- Ce qui a ete essaye et change : notes de passage d'abord sur la seconde moitie de la note (sur une ronde, le 3e temps :
+  un temps fort, refuse par le test des types) -> la fin de la note, un temps au plus chacune ; elles comblaient aussi le
+  saut avant une appoggiature (qui doit s'aborder par saut) -> jamais vers une appoggiature ; les silences coupaient un
+  retard avant le temps fort -> jamais un retard ni une appoggiature ; la Sentence donnait la meme melodie que aaba sur
+  une phrase de 4 mesures -> presentation un cran plus calme, continuation au moins deux crans plus vite.
+- Plugin : `melodie_densite` passe a Rondes, Blanches, Noires, Croches (Rondes pour une instance neuve), version d'etat 9
+  (un etat 8 et moins monte d'un cran, dans l'etat et chaque emplacement). Cinq reglages declares apres tous les autres
+  (rangs 67 a 71), ranges dans les emplacements et suivis par les pupitres. Page de macros "Melodie" : forme, passage et
+  silences a la place de trois reglages d'arpege. Interface : rangee Melodie (Etendue en notes, Phrase, Forme,
+  Ornements, Notes de passage, Silences, Notes repetees, Glide), colonnes resserrees pour tenir dans 1100 points.
+- Rendus (recettes/ecoute/mp3, 100 BPM, chef aux accords + pupitre Melodie, Ecoute, 8 mesures) : zm-rondes,
+  zm-croches-rejouees et zm-croches-liees (comparer), zm-forme-aaba, zm-forme-sentence, zm-forme-melangee, zm-passage,
+  zm-silences. Le glide ne s'entend pas dans l'Ecoute (pas de portamento) : a essayer sur un synthe mono en legato.
+- Relecture par un second agent (lecture seule), corrections faites : en pupitre, la rangee de la melodie debordait (le
+  Glide sans place) -> colonnes resserrees, test du pupitre ; notes de passage sur le 3e temps d'une ronde ou en doubles
+  croches pointees en 3/4 -> une croche ou un temps, jamais sur un temps fort ni un debut de case (test rondes 4/4 et
+  3/4) ; elles mangeaient la fin longue d'une phrase -> jamais la derniere note d'une phrase ; notes liees par-dessus la
+  fin d'une phrase, ou d'un temps faible vers le squelette (le critique jugeait a la mauvaise date) -> pas liees ; silence
+  sur la preparation d'un retard -> non ; formes muettes sur les phrases courtes -> lettres reparties sur les mesures
+  avant la derniere, Sentence = Egale sous 3 mesures. Laisse : `reglagesDuRole` (jamais appele) ne connait pas les cinq
+  reglages ; en pupitre le libelle "Notes de passage" s'abrege.
+- Tests : compost_moteur, compost_routage (etapeZM), communs, pluginval niveau 5 : verts en local.
+- Fin de la chaine 5 : fiche d'essai imprimable des 5 taches de compo (`docs/FICHE-ESSAI.md`, adaptee au plugin, avec
+  les reperes de l'observateur) ; `paliers/CHAINE-6.md` (AA ornements d'accords, AB ternaire et swing, AC batterie hors
+  4/4, AD grooves et accents, AE messages MIDI et ducking, AF pitch bend, AG Nappe, AH Contrechant), ses taches a creer
+  par Fx dans la conversation DROZ LAB ; le veilleur de la chaine 5 est a couper.

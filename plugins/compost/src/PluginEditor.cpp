@@ -2475,9 +2475,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
         else if (choix != nullptr)
             boite.addItemList (choix->choices, 1);
-        else if (auto* entier = dynamic_cast<juce::AudioParameterInt*> (p.apvts.getParameter (id)))
+        else if (auto* entier = dynamic_cast<juce::AudioParameterInt*> (p.apvts.getParameter (id)); entier != nullptr && boite.getNumItems() == 0)
             for (int v = entier->getRange().getStart(); v <= entier->getRange().getEnd(); ++v)
-                boite.addItem (juce::String (v), v - entier->getRange().getStart() + 1);
+                boite.addItem (juce::String (v), v - entier->getRange().getStart() + 1); // deja rempli (etendue) : garde ses textes
         boite.setTooltip (utf8 (aide));
         ici.addAndMakeVisible (boite);
         attachesMenus.push_back (std::make_unique<AttacheMenu> (p.apvts, id, boite));
@@ -2739,18 +2739,49 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            { utf8 ("Accord"), utf8 ("Mesure"), utf8 ("Continu"), utf8 ("Proche") });
     // Melodie (etape P) : compost::composerMelodie, reglages du chef.
     menu (melodieDensite, "melodie_densite", nullptr,
-          "Densité de mélodie : combien de notes chante la mélodie. Blanches : une note par temps fort. Noires : une par temps. Croches : une par "
-          "temps, et un temps coupé en deux croches par demi-mesure. Les fins de phrase restent longues. Défaut : Croches.",
-          { { "Du plus calme au plus dense", 3 } });
-    menu (melodieAmbitus, "melodie_ambitus", "Ambitus",
-          "Écart entre la note la plus grave et la plus aiguë de la mélodie, en demi-tons, au milieu du registre do4 à sol5 "
-          "(Do3 à Sol4 à la française). 12 : une octave. Défaut : 11, le plus resserré.");
+          "Densité de mélodie : combien de notes chante la mélodie. Rondes : une note par mesure (et par accord). Blanches : une "
+          "note par temps fort. Noires : une par temps. Croches : une par temps, et un temps coupé en deux croches par "
+          "demi-mesure. Les fins de phrase restent longues. Défaut : Rondes.",
+          { { "Du plus calme au plus dense", 4 } });
+    {
+        // Etape ZM (PALIER-4.md 4.9) : l'etendue montree en notes, du bas vers le haut ; la valeur reste en demi-tons. Les
+        // textes avant le menu (qui garde ceux qu'il trouve).
+        static const char* const classes[12] = { "Do", "Do#", "R\xc3\xa9", "R\xc3\xa9#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si" };
+        const auto nomNote = [] (int h) { return utf8 (classes[((h % 12) + 12) % 12]) + juce::String (h / 12 - 2); };
+        for (int v = compost_plugin::ambitusMelodieMin; v <= compost_plugin::ambitusMelodieMax; ++v)
+        {
+            const int lo = (compost_plugin::registreMelodieBas + compost_plugin::registreMelodieHaut - v) / 2;
+            melodieAmbitus.addItem (nomNote (lo) + utf8 (" à ") + nomNote (lo + v), v - compost_plugin::ambitusMelodieMin + 1);
+        }
+    }
+    menu (melodieAmbitus, "melodie_ambitus", "Étendue",
+          "Étendue de la mélodie : de sa note la plus grave à la plus aiguë (octaves à la française : Do3 = do du milieu du "
+          "piano). Du plus resserré au plus large ; la mélodie reste au milieu de Do3 à Sol4. Défaut : la plus resserrée.");
+
     menu (melodiePhrase, "melodie_phrase", "Phrase",
           "Longueur d'une phrase en mesures : la mélodie respire et cadence à la fin de chaque phrase, la deuxième reprend "
           "le début de la première. Défaut : 4.");
     curseur (melodieOrnements, "melodie_ornements", "Ornements",
              "Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (une note étrangère qui se "
              "résout). 0 % : que des notes de l'accord sur les temps forts. Double-clic : 0 %.", 44);
+    // Etape ZM (retour 15 de Fx du 04/12).
+    menu (melodieForme, "melodie_forme", "Forme",
+          "Forme de la phrase : comment les durées des notes alternent dans une phrase. Égale : la même densité partout. ab, "
+          "aaba, abac, Période (abab) : la phrase coupée en parts, les lettres b et c plus rapides ou plus lentes que a. "
+          "Sentence : une idée dite deux fois, puis une suite plus rapide vers la fin. Mélangée : chaque mesure un peu "
+          "différente, la même d'une phrase à l'autre. La fin de phrase reste longue. Défaut : Égale.");
+    curseur (melodiePassage, "melodie_passage", "Notes de passage",
+             "Chance qu'un saut de tierce ou de quarte entre deux notes se remplisse de notes de passage (les notes de la "
+             "gamme entre les deux), à la fin de la première. 0 % : aucune. Double-clic : 0 %.", 44);
+    curseur (melodieSilences, "melodie_silences", "Silences",
+             "Chance qu'une note d'au moins un temps s'arrête à sa moitié et laisse un silence (jamais la dernière note "
+             "d'une phrase). 0 % : la mélodie chante sans trou. Double-clic : 0 %.", 44);
+    crans (melodieLiees, "melodie_liees", "Notes répétées",
+           "Deux mêmes notes qui se suivent dans la mélodie. Liées : une seule note tenue sur les deux. Rejouées : la note "
+           "repart. Défaut : Liées.");
+    crans (melodieGlide, "melodie_glide", "Glide",
+           "Allumé : deux notes différentes qui se suivent se chevauchent un peu (une triple croche), pour qu'un synthé "
+           "mono en mode legato glisse de l'une à l'autre (portamento). Le glissement se règle sur le synthé. Défaut : Éteint.");
     // Batterie (etape V, PALIER-4.md 7.2) : reglages du chef, joues par un pupitre Batterie.
     {
         // Patron : par style, du plus simple au plus dense dans chacun (comme le menu Motif).
@@ -2854,7 +2885,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     glisse (compost_plugin::partieArpege, "Glisser : passe d'un ordre d'arpège au suivant. Le menu dessous dit l'ordre et les range par "
                                          "sortes. Double-clic : Montant.");
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "arpege_ordre", glisses[compost_plugin::partieArpege]));
-    glisse (compost_plugin::partieMelodie, "Glisser : la densité de la mélodie, des blanches aux croches. Double-clic : Croches.");
+    glisse (compost_plugin::partieMelodie, "Glisser : la densité de la mélodie, des rondes aux croches. Double-clic : Rondes.");
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "melodie_densite", glisses[compost_plugin::partieMelodie]));
     glisse (compost_plugin::partieBatterie, "Glisser : passe d'un patron de batterie au suivant, du plus simple au plus dense, tous styles "
                                            "confondus. Le menu dessous dit le patron et les range par styles. Double-clic : Rock simple.");
@@ -3456,7 +3487,8 @@ void PluginEditor::placer()
     graine.setVisible (false);
     juce::Component* cadreTout[] = { &motif, &texture, &communes, &communesBasse, &basseJeu, &basseApproche, &arpegeOrdre,
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
-                                     &melodieAmbitus, &melodiePhrase, &melodieOrnements, &clipBasse, &clipAccords, &clipArpege,
+                                     &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme, &melodiePassage,
+                                     &melodieSilences, &melodieLiees, &melodieGlide, &clipBasse, &clipAccords, &clipArpege,
                                      &clipMelodie, &accords, &sons, &duree, &gateAccords, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &clipBatterie };
     for (auto* x : cadreTout)
@@ -3579,9 +3611,19 @@ void PluginEditor::placer()
                 colonne (ligne, 200, &arpegeRedemarrage);
                 break;
             case compost_plugin::partieMelodie:
-                colonne (ligne, 100, &melodieAmbitus);
-                colonne (ligne, 130, &melodiePhrase);
-                colonne (ligne, 180, &melodieOrnements);
+                // Etape ZM : l'etendue en notes, la phrase et sa forme, puis les curseurs et les interrupteurs.
+            {
+                // Pupitre : la colonne de son motif prend la gauche de la rangee, les colonnes se resserrent.
+                const bool serre = ligne.getWidth() < 932;
+                colonne (ligne, serre ? 116 : 132, &melodieAmbitus);
+                colonne (ligne, serre ? 48 : 52, &melodiePhrase);
+                colonne (ligne, serre ? 84 : 92, &melodieForme);
+                colonne (ligne, serre ? 96 : 120, &melodieOrnements);
+                colonne (ligne, serre ? 96 : 120, &melodiePassage);
+                colonne (ligne, serre ? 96 : 120, &melodieSilences);
+                colonne (ligne, serre ? 104 : 120, &melodieLiees);
+                colonne (ligne, serre ? 80 : 92, &melodieGlide);
+            }
                 break;
             case compost_plugin::partieBatterie:
                 colonne (ligne, 200, &batterieBasseKick);

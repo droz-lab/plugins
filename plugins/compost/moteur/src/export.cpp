@@ -1108,7 +1108,25 @@ std::string rapport (const Base& base, const Composition& c)
         std::snprintf (tampon, sizeof tampon, "%.2f", rm.ornements);
         t += "\nMelodie : densite " + std::string (nomDensite (rm.densite)) + ", ambitus " + std::to_string (rm.ambitus) + " ("
              + (s != nullptr ? ecrireHauteur (*s, lo) + " a " + ecrireHauteur (*s, lo + rm.ambitus) : std::string()) + "), phrases de "
-             + std::to_string (rm.phrase) + " mesures, ornements " + tampon + ", " + std::to_string (c.melodie.notes.size()) + " notes";
+             + std::to_string (rm.phrase) + " mesures, ornements " + tampon;
+        // Etape ZM : seulement ce qui differe des valeurs par defaut (un rapport d'avant reste le meme).
+        if (rm.forme != FormePhrase::egale)
+            t += ", forme " + std::string (nomForme (rm.forme));
+        if (rm.passage > 0.0)
+        {
+            std::snprintf (tampon, sizeof tampon, "%.2f", rm.passage);
+            t += ", notes de passage " + std::string (tampon);
+        }
+        if (rm.silences > 0.0)
+        {
+            std::snprintf (tampon, sizeof tampon, "%.2f", rm.silences);
+            t += ", silences " + std::string (tampon);
+        }
+        if (rm.liees)
+            t += ", notes liees";
+        if (rm.glide)
+            t += ", glide";
+        t += ", " + std::to_string (c.melodie.notes.size()) + " notes";
         std::snprintf (tampon, sizeof tampon, ", sons de l'accord %.0f %% de la duree\n", total > 0.0 ? 100.0 * sons / total : 0.0);
         t += tampon;
         for (const auto& rq : c.melodie.remarques)

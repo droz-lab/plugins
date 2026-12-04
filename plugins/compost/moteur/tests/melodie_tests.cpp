@@ -225,7 +225,7 @@ void essaisMelodie (const std::filesystem::path&, const std::filesystem::path& s
     {
         std::string base0 = lire (recettes / (std::string (nom) + ".json"));
         int z = 0;
-        for (const char* densite : { "blanches", "noires", "croches" })
+        for (const char* densite : { "rondes", "blanches", "noires", "croches" })
             for (const char* basse : { "", "\"basse\": { \"jeu\": \"marchante\" }, " })
                 for (const char* mesure : { "", "3/4" })
                 {
@@ -344,6 +344,179 @@ void essaisMelodie (const std::filesystem::path&, const std::filesystem::path& s
             c.recette.ecriture.texture = Texture::fusion;
             const auto vf = critiquerMelodie (base, c, l);
             verifier (! vf.empty() && vf[0].gravite == Gravite::licence, "melodie-critique : licence en texture fusion");
+        }
+    }
+
+    // Etape ZM (regles melodie-forme, melodie-passage, melodie-silences, melodie-liees, melodie-glide).
+    {
+        const std::string pop = lire (recettes / "rock-pop-folk.json");
+        const auto composer = [&] (const std::string& melodie, const std::string& quoi)
+        {
+            std::string erreur;
+            auto c = composerTexte (base, avecRoles (pop, "{ \"melodie\": " + melodie + " }"), erreur);
+            verifier (erreur.empty() && ! c.melodie.notes.empty(), quoi + " : composition (" + erreur + ")");
+            return c;
+        };
+        const auto memes = [] (const LigneRole& a, const LigneRole& b)
+        {
+            if (a.notes.size() != b.notes.size())
+                return false;
+            for (size_t i = 0; i < a.notes.size(); ++i)
+                if (a.notes[i].hauteur != b.notes[i].hauteur || std::abs (a.notes[i].debut - b.notes[i].debut) > 1e-9
+                    || std::abs (a.notes[i].fin - b.notes[i].fin) > 1e-9)
+                    return false;
+            return true;
+        };
+        // Les valeurs par defaut redonnent la melodie d'avant.
+        {
+            const auto a = composer ("{ \"densite\": \"noires\" }", "zm defaut");
+            const auto b = composer ("{ \"densite\": \"noires\", \"forme\": \"egale\", \"passage\": 0, \"silences\": 0, \"liees\": false, \"glide\": false }",
+                                     "zm defaut explicite");
+            verifier (memes (a.melodie, b.melodie), "melodie-forme : les valeurs par defaut ne changent rien");
+        }
+        // Rondes : une attaque par mesure et par changement d'accord (4 accords sur 8 mesures : un accord par mesure).
+        {
+            const auto c = composer ("{ \"densite\": \"rondes\", \"ornements\": 0 }", "zm rondes");
+            bool ok = true;
+            for (const auto& n : c.melodie.notes)
+                ok = ok && std::abs (n.debut - std::round (n.debut / 4.0) * 4.0) < 1e-9;
+            verifier (ok && c.melodie.notes.size() == 16, "melodie-rythme : rondes, une note par mesure");
+            verifierMelodie (base, c, "zm rondes");
+        }
+        // Toutes les formes, toutes les densites : les proprietes de la melodie tiennent ; une forme a contraste change le
+        // rythme ; la sentence accelere (plus d'attaques dans la seconde moitie de la phrase, fin exclue).
+        for (const char* densite : { "rondes", "blanches", "noires", "croches" })
+        {
+            const auto egale = composer (std::string ("{ \"densite\": \"") + densite + "\" }", "zm egale");
+            for (const char* forme : { "ab", "aaba", "abac", "periode", "sentence", "melangee" })
+            {
+                const std::string quoi = std::string ("zm forme ") + forme + " " + densite;
+                const auto c = composer (std::string ("{ \"densite\": \"") + densite + "\", \"forme\": \"" + forme + "\" }", quoi);
+                verifierMelodie (base, c, quoi);
+                if (std::string (forme) != "melangee")
+                    verifier (! memes (c.melodie, egale.melodie), "melodie-forme : " + quoi + " change le rythme");
+                if (std::string (forme) == "sentence")
+                {
+                    const auto aaba = composer (std::string ("{ \"densite\": \"") + densite + "\", \"forme\": \"aaba\" }", quoi + " aaba");
+                    verifier (! memes (c.melodie, aaba.melodie), "melodie-forme : sentence et aaba different (" + quoi + ")");
+                }
+                if (std::string (forme) == "sentence")
+                {
+                    // Phrase de 4 mesures : mesures 0-1 (presentation) contre mesure 2 (continuation, avant la fin).
+                    int avant = 0, apres = 0;
+                    for (const auto& n : c.melodie.notes)
+                    {
+                        const int m = static_cast<int> (std::floor (n.debut / 4.0 + 1e-9)) % 4;
+                        if (m < 2) ++avant;
+                        else if (m == 2) ++apres;
+                    }
+                    verifier (2 * apres > avant, "melodie-forme : la sentence accelere (" + quoi + ")");
+                }
+            }
+        }
+        // Notes de passage : presentes, de leur type (verifierMelodie), sur un temps faible ; rien a 0.
+        {
+            const auto c = composer ("{ \"densite\": \"blanches\", \"passage\": 1 }", "zm passage");
+            int nb = 0;
+            for (size_t i = 0; i < c.melodie.notes.size(); ++i)
+                if (commence (c.melodie.raisons[i], "melodie-passage"))
+                {
+                    ++nb;
+                    const double t = c.melodie.notes[i].debut - std::floor (c.melodie.notes[i].debut / 4.0 + 1e-9) * 4.0;
+                    verifier (std::abs (t) > 1e-9 && std::abs (t - 2.0) > 1e-9, "melodie-passage : jamais sur un temps fort");
+                }
+            verifier (nb > 0, "melodie-passage : des notes de passage a 100 %");
+            verifierMelodie (base, c, "zm passage");
+            const auto d = composer ("{ \"densite\": \"blanches\", \"passage\": 1 }", "zm passage bis");
+            verifier (memes (c.melodie, d.melodie), "melodie-passage : deterministe");
+        }
+        // Notes de passage sur des rondes, en 4/4 et en 3/4 (relecture) : jamais sur un temps fort, de leur type.
+        for (const char* mesure : { "", "3/4" })
+        {
+            std::string j = pop;
+            if (*mesure)
+                j = j.substr (0, j.rfind ('}')) + ", \"mesure\": \"3/4\" }";
+            std::string erreur;
+            const auto c = composerTexte (base, avecRoles (j, "{ \"melodie\": { \"densite\": \"rondes\", \"passage\": 1, \"ornements\": 0 } }"), erreur);
+            const double temps = c.recette.temps;
+            bool ok = erreur.empty();
+            for (size_t i = 0; ok && i < c.melodie.notes.size(); ++i)
+                if (commence (c.melodie.raisons[i], "melodie-passage"))
+                {
+                    const double t = c.melodie.notes[i].debut - std::floor (c.melodie.notes[i].debut / temps + 1e-9) * temps;
+                    const double d = c.melodie.notes[i].fin - c.melodie.notes[i].debut;
+                    ok = std::abs (t) > 1e-9 && ! (temps == 4 && std::abs (t - 2.0) < 1e-9) && (std::abs (d - 1.0) < 1e-9 || std::abs (d - 0.5) < 1e-9);
+                }
+            verifier (ok, std::string ("melodie-passage : rondes ") + (*mesure ? "3/4" : "4/4") + ", jamais sur un temps fort, une croche ou un temps");
+            if (erreur.empty())
+                verifierMelodie (base, c, std::string ("zm passage rondes ") + mesure);
+        }
+        // Silences : des trous apres des notes, jamais apres la derniere note d'une phrase ; les attaques ne bougent pas.
+        {
+            const auto a = composer ("{ \"densite\": \"blanches\" }", "zm sans silences");
+            const auto c = composer ("{ \"densite\": \"blanches\", \"silences\": 1 }", "zm silences");
+            int trous = 0;
+            bool attaques = a.melodie.notes.size() == c.melodie.notes.size(), fins = true;
+            for (size_t i = 0; attaques && i < c.melodie.notes.size(); ++i)
+            {
+                attaques = std::abs (a.melodie.notes[i].debut - c.melodie.notes[i].debut) < 1e-9;
+                if (c.melodie.notes[i].fin < a.melodie.notes[i].fin - 1e-9)
+                {
+                    ++trous;
+                    // La phrase finit a une mesure multiple de 4 (phrases de 4 mesures) : la note qui la touche reste.
+                    fins = fins && std::abs (std::fmod (a.melodie.notes[i].fin, 16.0)) > 1e-9;
+                }
+            }
+            verifier (attaques && trous > 0 && fins, "melodie-silences : des silences, jamais en fin de phrase");
+            verifierMelodie (base, c, "zm silences");
+        }
+        // Liees : plus deux memes notes qui se touchent ; meme duree jouee en tout.
+        {
+            const auto a = composer ("{ \"densite\": \"croches\" }", "zm rejouees");
+            const auto c = composer ("{ \"densite\": \"croches\", \"liees\": true }", "zm liees");
+            bool ok = true;
+            double da = 0.0, dc = 0.0;
+            int repetees = 0;
+            for (size_t i = 0; i + 1 < a.melodie.notes.size(); ++i)
+                repetees += a.melodie.notes[i].hauteur == a.melodie.notes[i + 1].hauteur;
+            for (const auto& n : a.melodie.notes) da += n.fin - n.debut;
+            for (const auto& n : c.melodie.notes) dc += n.fin - n.debut;
+            const auto squelette = [] (const std::string& r)
+            { return commence (r, "melodie-squelette") || commence (r, "melodie-cadence") || commence (r, "melodie-repetition"); };
+            for (size_t i = 0; i + 1 < c.melodie.notes.size(); ++i)
+            {
+                const bool touche = c.melodie.notes[i].hauteur == c.melodie.notes[i + 1].hauteur
+                                    && std::abs (c.melodie.notes[i].fin - c.melodie.notes[i + 1].debut) < 1e-9;
+                // Permis : a la fin d'une phrase (4 mesures, 16 noires), ou d'un temps faible vers une note du squelette.
+                const bool permis = std::abs (std::fmod (c.melodie.notes[i].fin, 16.0)) < 1e-9
+                                    || (! squelette (c.melodie.raisons[i]) && squelette (c.melodie.raisons[i + 1]));
+                ok = ok && (! touche || permis);
+            }
+            verifier (ok && std::abs (da - dc) < 1e-6 && (repetees == 0 || c.melodie.notes.size() < a.melodie.notes.size()),
+                      "melodie-liees : memes notes qui se suivent liees, meme duree");
+        }
+        // Glide : des chevauchements d'une triple croche au plus, entre notes differentes seulement.
+        {
+            const auto c = composer ("{ \"densite\": \"noires\", \"liees\": true, \"glide\": true }", "zm glide");
+            int chevauchements = 0;
+            bool ok = true;
+            for (size_t i = 0; i + 1 < c.melodie.notes.size(); ++i)
+            {
+                const double d = c.melodie.notes[i].fin - c.melodie.notes[i + 1].debut;
+                if (d > 1e-9)
+                {
+                    ++chevauchements;
+                    ok = ok && d <= 0.125 + 1e-9 && c.melodie.notes[i].hauteur != c.melodie.notes[i + 1].hauteur;
+                }
+            }
+            verifier (ok && chevauchements > 0, "melodie-glide : chevauchements courts entre notes differentes");
+        }
+        // Erreurs de recette.
+        for (const char* faux : { "{ \"forme\": \"abcd\" }", "{ \"passage\": 2 }", "{ \"silences\": -0.1 }", "{ \"liees\": 1 }" })
+        {
+            std::string erreur;
+            composerTexte (base, avecRoles (pop, std::string ("{ \"melodie\": ") + faux + " }"), erreur);
+            verifier (! erreur.empty(), std::string ("recette : refus de ") + faux);
         }
     }
 

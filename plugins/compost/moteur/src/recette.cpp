@@ -270,8 +270,10 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
     {
         roles.melodie = true;
         auto& rm = roles.reglagesMelodie;
-        l.champsConnus (me, "roles.melodie.", { "densite", "ambitus", "phrase", "registre", "ornements" });
-        if (const int d = choix (l, me, "roles.melodie.", "densite", { "blanches", "noires", "croches" }); d >= 0)
+        l.champsConnus (me, "roles.melodie.", { "densite", "ambitus", "phrase", "registre", "ornements", "forme", "passage",
+                                                       "silences", "liees", "glide" });
+        // Etape ZM : "rondes" au bout de la liste (meme rang que compost::DensiteMelodie).
+        if (const int d = choix (l, me, "roles.melodie.", "densite", { "blanches", "noires", "croches", "rondes" }); d >= 0)
             rm.densite = static_cast<DensiteMelodie> (d);
         l.entier (me, "roles.melodie.", "ambitus", false, 11, 24, rm.ambitus);
         l.entier (me, "roles.melodie.", "phrase", false, 1, 16, rm.phrase);
@@ -297,6 +299,21 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
             else
                 rm.ornements = v;
         }
+        // Etape ZM (regles melodie-forme, melodie-passage, melodie-silences, melodie-liees, melodie-glide).
+        if (const int f = choix (l, me, "roles.melodie.", "forme", { "egale", "ab", "aaba", "abac", "periode", "sentence", "melangee" }); f >= 0)
+            rm.forme = static_cast<FormePhrase> (f);
+        for (const auto& [nom, cible] : { std::pair<const char*, double*> { "passage", &rm.passage }, { "silences", &rm.silences } })
+            if (me.hasObjectMember (nom))
+            {
+                const auto g = me[nom];
+                const double v = (g.isInt() || g.isFloat()) ? g.getWithDefault<double> (-1.0) : -1.0;
+                if (! std::isfinite (v) || v < 0.0 || v > 1.0)
+                    l.signaler (std::string ("roles.melodie.") + nom, "attendu un nombre de 0 a 1 (une chance)");
+                else
+                    *cible = v;
+            }
+        l.booleen (me, "roles.melodie.", "liees", rm.liees);
+        l.booleen (me, "roles.melodie.", "glide", rm.glide);
     }
     Vue ba;
     if (! l.echoue() && l.objet (ro, "roles.", "batterie", ba))

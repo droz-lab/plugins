@@ -237,6 +237,10 @@ mesures sans lien visible avec la forme. Proposition :
   dessin de lettres (a a') au-dessus de la portee de la melodie montre ou commence chaque phrase ;
 - "Densite" en curseur a 3 crans, "Ornements" en curseur 0 a 100 %.
 Moteur de la forme de phrase : chaine 5 (la recherche "regarder ce qui existe" se fait avant, sources lues).
+[04/12, etape ZM, 0.1.18 : fait. "Etendue" en notes (menu "Mi3 a Re#4"...), "Forme" a part de "Phrase", Densite en
+4 crans (Rondes a Croches), plus Notes de passage, Silences, Notes repetees (Liees), Glide. Sources lues le 04/12 : Open
+Music Theory (The sentence ; Phrase archetypes), Berklee Online (Mastering Melody), Attack Magazine (Legato synths).
+Pas de dessin de lettres au-dessus de la portee : a la chaine 6.]
 
 ### 4.10 Mappage live (retour 15)
 
@@ -608,7 +612,21 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 29. (etape Z) La basse dans la portee : a) elle ne se glisse pas, elle porte le renversement choisi par l'accord
    (recommande, fait) ; b) la glisser change le renversement de l'accord (I -> I6).
 
+30. (etape ZM) Forme de la phrase : a) un reglage a part, "Forme" (Egale, ab, aaba, abac, Periode, Sentence,
+   Melangee), Egale par defaut (recommande, fait en 0.1.18 : on garde la Phrase pour la longueur) ; b) Sentence par
+   defaut (la melodie accelere vers chaque cadence) ; c) fondre longueur et forme dans un seul menu.
+31. (etape ZM) Glide : a) un interrupteur, chevauchement fixe d'une triple croche (recommande, fait : le temps de
+   glissement se regle sur le synthe) ; b) un curseur de chevauchement ; c) en plus, un pitch bend (chaine 6).
+32. (etape ZM) "Etendue du bas vers le haut" : a) l'etendue ecrite en notes, de la plus grave a la plus aigue ("Mi3 a
+   Re#4"), la plus resserree par defaut, toujours au milieu du registre (recommande, fait) ; b) un second reglage qui
+   monte ou descend la fenetre dans le registre (la melodie plus grave ou plus aigue), bas par defaut.
+
 ## 13. Suppositions (SUPPOSE)
+
+- Etape ZM : questions 30 a 32, choix a ; b = un cran plus rapide que a (plus lent en croches), c = deux crans ;
+  Sentence : presentation un cran sous la densite, continuation deux crans au-dessus d'elle ; notes de passage sur une
+  tierce ou une quarte seulement ; silence = la note coupee a sa moitie ; notes repetees Liees par defaut pour tous
+  (instance neuve et Set d'avant : decision "Continuite des Sets").
 
 - Etape Z : questions 28 et 29, choix a ; une note imposee vaut tant que sa case joue l'accord sur lequel elle a ete
   posee (sinon elle dort) ; Annuler sans Retablir (32 changements), pas de raccourci clavier (le clavier sert au

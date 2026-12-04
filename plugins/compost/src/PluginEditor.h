@@ -594,6 +594,14 @@ public:
     BandeParties& bandeParties() noexcept { return parties; }
     BandeMacros& bandeMacros() noexcept { return macros; } // etape XM
     juce::ComboBox& menuForme() noexcept { return forme; }
+    // Etape ZM (tests) : l'etendue en notes, les reglages de la melodie.
+    juce::ComboBox& menuEtendue() noexcept { return melodieAmbitus; }
+    juce::ComboBox& menuFormePhrase() noexcept { return melodieForme; }
+    juce::Component& reglageMelodie (int k) noexcept
+    {
+        juce::Component* x[] = { &melodiePassage, &melodieSilences, &melodieLiees, &melodieGlide };
+        return *x[juce::jlimit (0, 3, k)];
+    }
     juce::Button& boutonEnchainer() noexcept { return enchainer; }
     juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
     juce::ComboBox& menuTonique() noexcept { return tonique; }
@@ -698,6 +706,11 @@ private:
     // Melodie (etape P).
     juce::ComboBox melodieDensite, melodieAmbitus, melodiePhrase;
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    // Etape ZM (retour 15 de Fx du 04/12) : forme de la phrase, notes de passage, silences, notes liees, glide.
+    juce::ComboBox melodieForme;
+    juce::Slider melodiePassage { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider melodieSilences { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    Crans melodieLiees, melodieGlide;
     // Batterie (etape V) : une rangee sous celle de la melodie.
     juce::ComboBox batteriePatron;
     std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1

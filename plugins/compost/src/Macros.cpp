@@ -44,8 +44,9 @@ PageMacros Macros::pageParDefaut (int page)
             p.nom = utf8 ("Mélodie");
             p.macros = { une (nullptr, { { "melodie_densite" } }), une (nullptr, { { "melodie_ambitus" } }),
                          une (nullptr, { { "melodie_phrase" } }), une (nullptr, { { "melodie_ornements" } }),
-                         une (nullptr, { { "arpege_ordre" } }), une (nullptr, { { "arpege_octaves" } }),
-                         une (nullptr, { { "arpege_redemarrage" } }),
+                         // Etape ZM : la forme de la phrase, les notes de passage, les silences.
+                         une (nullptr, { { "melodie_forme" } }), une (nullptr, { { "melodie_passage" } }),
+                         une (nullptr, { { "melodie_silences" } }),
                          une ("Mouvement", { { "melodie_densite" }, { "arpege_vitesse" } }) };
             break;
         default:

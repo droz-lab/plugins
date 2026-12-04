@@ -83,6 +83,10 @@ Version 0.1.14 (2026-12-04, etape XM de la chaine 5) : bandeau des 8 macros sous
 `macro_8`, automatisables et mappables dans Live), chacune pilote jusqu'a 6 reglages avec leur plage ; pages Jeu,
 Rythme, Melodie, Libre ; "Assigner" puis toucher un controle ; un de seme qui tire les macros, annulable. Un Set 0.1.x
 s'ouvre avec les pages par defaut et sonne pareil.
+Version 0.1.18 (2026-12-04, etape ZM de la chaine 5, retour 15 de Fx) : la melodie. Densite jusqu'a la ronde (Rondes,
+defaut des instances neuves, en tete du reglage), forme de la phrase (Egale, ab, aaba, abac, Periode, Sentence,
+Melangee : les durees alternent dans la phrase), curseurs notes de passage et silences, notes repetees Liees (defaut) ou
+Rejouees, glide (notes qui se chevauchent pour le portamento d'un synthe mono), etendue montree en notes ("Mi3 a Re#4").
 
 ## Intention
 
@@ -237,10 +241,15 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | arpege_octaves | Octaves | 1 a 4 | 1 | Nombre d'octaves parcourues avant de repartir (vers le bas en descendant). Range dans les emplacements |
 | arpege_gate | Gate | 10 a 200 % | 10 % (80 % avant 0.1.12) | Duree de chaque note en part du pas : detache sous 100 %, lie au-dessus (coupe a la fin de l'accord). Range dans les emplacements |
 | arpege_redemarrage | Redemarrage | A chaque accord, A chaque mesure, Continu, Au plus proche | A chaque accord | Ou l'arpege repart du debut ; au plus proche : a chaque accord, sur la note la plus proche de la derniere jouee (regle `arpege-enchainement`, SUPPOSE). A deux mesures par accord, "a chaque mesure" repart toutes les deux mesures (le moteur compte la case comme une mesure). Range dans les emplacements |
-| melodie_densite | Melodie : densite | Blanches, Noires, Croches | Croches | Combien de notes chante la melodie (regle `melodie-rythme`) : une par temps fort, une par temps, ou une par temps et un temps coupe en deux croches par demi-mesure ; fins de phrase longues. Range dans les emplacements (0.1.5) |
-| melodie_ambitus | Ambitus | 11 a 19 demi-tons | 11, le plus bas (12 avant 0.1.12) | Ecart entre la note la plus grave et la plus aigue, au milieu du registre do4 a sol5 (regle `melodie-intervalles`) ; 19 = tout le registre. Range dans les emplacements (0.1.5) |
+| melodie_densite | Melodie : densite | Rondes, Blanches, Noires, Croches | Rondes (Croches avant 0.1.18) | Combien de notes chante la melodie (regle `melodie-rythme`) : une par mesure, une par temps fort, une par temps, ou une par temps et un temps coupe en deux croches par demi-mesure ; une note par changement d'accord ; fins de phrase longues. Rondes en tete depuis 0.1.18 (version d'etat 9 : un etat d'avant monte d'un cran, Croches reste Croches). Range dans les emplacements (0.1.5) |
+| melodie_ambitus | Etendue (Ambitus avant 0.1.18) | 11 a 19 demi-tons, montres en notes : "Mi3 a Re#4" a "Do3 a Sol4" (octaves a la francaise) | 11, le plus bas (12 avant 0.1.12) | Ecart entre la note la plus grave et la plus aigue, au milieu du registre do4 a sol5 (regle `melodie-intervalles`) ; 19 = tout le registre. Range dans les emplacements (0.1.5) |
 | melodie_phrase | Phrase | 1 a 16 mesures | 4 | Longueur d'une phrase : cadence a la fin de chacune (regles `melodie-phrase`, `melodie-cadence`), la deuxieme d'une paire reprend le debut de la premiere (`melodie-repetition`). Range dans les emplacements (0.1.5) |
 | melodie_ornements | Ornements | 0 a 100 % | 0 % (20 % avant 0.1.12) | Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (regle `melodie-ornement`) ; 0 : que des sons de l'accord sur les temps forts. Range dans les emplacements (0.1.5) |
+| melodie_forme | Forme | Egale, ab, aaba, abac, Periode, Sentence, Melangee | Egale | Forme rythmique de la phrase (regle `melodie-forme`) : la phrase coupee en parts, une par lettre ; b et c plus rapides ou plus lents que a ; Sentence : presentation un cran plus calme, continuation au moins deux crans plus vite ; Melangee : chaque mesure tiree a un cran pres, la meme d'une phrase a l'autre d'une paire ; les lettres se repartissent sur les mesures avant la derniere (fin longue), Sentence = Egale sous 3 mesures. Range, suivi par les pupitres. Depuis 0.1.18 (68e reglage) |
+| melodie_passage | Notes de passage | 0 a 100 % | 0 % | Chance qu'une tierce ou une quarte entre deux notes qui se touchent se remplisse des notes du mode entre elles, a la fin de la premiere, jamais sur un temps fort ni vers une appoggiature (regle `melodie-passage`). Depuis 0.1.18 (69e) |
+| melodie_silences | Silences | 0 a 100 % | 0 % | Chance qu'une note d'au moins un temps s'arrete a sa moitie ; jamais la derniere d'une phrase, ni un retard ou une appoggiature (regle `melodie-silences`). Depuis 0.1.18 (70e) |
+| melodie_liees | Notes repetees | Rejouees, Liees | Liees | Deux memes notes qui se touchent : une seule note tenue (Liees, remplace "tenue" pour la melodie, retour 15) ou rejouee (regle `melodie-liees`). Un etat d'avant prend Liees. Depuis 0.1.18 (71e) |
+| melodie_glide | Glide | Eteint, Allume | Eteint | Deux notes differentes qui se touchent se chevauchent d'une triple croche (au plus la moitie de la suivante) : un synthe mono en mode legato glisse (regle `melodie-glide`). L'Ecoute n'a pas de portamento : le glide s'entend sur le synthe. Pitch bend : chaine 6. Depuis 0.1.18 (72e) |
 | batterie | Joue la batterie | Eteint, Allume | Eteint | Allume : la piste joue la batterie (canal 10), quel que soit `partie`. Cliquer la portee Batterie l'allume, cliquer une autre portee l'eteint (0.1.11 ; avant : le curseur Role) ; le menu Role du device Max aussi (48e reglage) ; un changement de `partie` ou `role` (device Max, automation) l'eteint (dernier geste gagnant). Hors de `partie` pour que le device Max, qui regle `partie` en k / 3, et les Sets existants ne bougent pas. Depuis 0.1.10, declare en dernier |
 | batterie_patron | Batterie : patron | les 20 patrons de `savoir/batterie/patrons.json` (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (SUPPOSE). Depuis 0.1.10 |
 | batterie_basse_kick | Basse et kick | Libre, Suit, Evite | Libre | Suit : une note de basse sur chaque kick, plus une au changement d'accord sans kick ; Evite : une note entre deux kicks, coupee au kick suivant (regles `batterie-basse-suit`, `batterie-basse-evite`). Sans effet avec "Suivre le motif". Depuis 0.1.10 |
@@ -301,8 +310,9 @@ bandeau des motifs.
   ("(hote)" quand l'hote le tient), "x" pour le retirer, curseurs Min et Max (double-clic : 0 et 100 %). Pages par
   defaut : Jeu (Commune -> Rare, Accords, Sons, Conduite des voix, Motif, Duree d'un accord, Notes communes, Tonique),
   Rythme (patron, remplissage, basse et kick, jeu et approche de basse, vitesse et gate d'arpege, Redemarrage), Melodie
-  (densite, ambitus, phrase, ornements, ordre, octaves et redemarrage d'arpege, "Mouvement" = densite de melodie et
-  vitesse d'arpege), Libre (vide). Assignations, plages, page courante et numero du tirage gardes dans l'etat (`MACROS`).
+  (densite, etendue, phrase, ornements, forme, notes de passage, silences, "Mouvement" = densite de melodie et
+  vitesse d'arpege ; avant 0.1.18 : ordre, octaves et redemarrage d'arpege a la place de forme, passage, silences),
+  Libre (vide). Assignations, plages, page courante et numero du tirage gardes dans l'etat (`MACROS`).
   Regles : une macro ecrit sur le fil de message (minuterie, 20 fois par seconde), jamais dans processBlock, et
   seulement quand elle bouge ; un reglage change par l'hote hors geste (automation) dans les 2 dernieres secondes n'est
   pas touche (l'hote gagne), un reglage qu'on tire non plus ; changer de page ne change aucun reglage ; au rechargement
@@ -390,7 +400,8 @@ bandeau des motifs.
   reglages du role choisi, sans changer de fenetre : Accords : Conduite des voix et sa phrase ("Chaque voix a son
   chemin, comme un choeur." ou "Les voix bougent ensemble, comme un pad ou un power chord.", retour 11), puis le cycle
   (Accords, Sons, Duree) et Notes communes ; Basse : approche, notes communes de la basse ; Arpege : vitesse, octaves,
-  gate, redemarrage ; Melodie : ambitus, phrase, ornements ; Batterie : basse et kick, remplissage. Pupitre : la colonne
+  gate, redemarrage ; Melodie : etendue (en notes), phrase, forme, ornements, notes de passage, silences, notes
+  repetees, glide (0.1.18) ; Batterie : basse et kick, remplissage. Pupitre : la colonne
   de son role seule et ses autres reglages a cote, sur une rangee (rien de grise). Plus de cadre "Cycle, roles et
   sortie" ni de panneau "Case n" a part. Les reglages des roles restent ceux du chef : le pupitre en garde un miroir, ce
   qu'on y change part au chef (comme un geste d'automation) et revient sur toutes les instances, dernier geste gagnant
@@ -611,6 +622,16 @@ Plugin (`etapeZ`) : note jouee a chaque passage de sa case avec les memes accord
 l'accord et pour la basse, etat relu et etat abime, note qui dort sous un autre accord et revient, Annuler et liberer,
 pupitre, interface (aimantation, depot, cercle, refus dit) ; rendu `z-note-imposee`.
 
+Etape ZM (0.1.18) : moteur (`melodie`, quatre densites x sept formes sur la recette pop et rondes, sur cinq recettes
+x 4/4 et 3/4 avec et sans basse : toutes les proprietes de la melodie ; les defauts redonnent la melodie d'avant ;
+rondes, une note par mesure ; chaque forme change le rythme, la sentence accelere et differe de aaba ; notes de
+passage presentes, de leur type, jamais sur un temps fort, deterministes ; silences sans bouger les attaques ni les
+fins de phrase ; liees sans perte de duree ; glide court entre notes differentes ; refus de recette). Plugin
+(`etapeZM`) : cinq reglages apres tous les autres (72), defauts, emplacements et pupitres ; toutes densites et formes
+dans la table ; rondes, liees et glide dans la table ; etat garde, etat 0.1.17 relu (Croches reste Croches) ; forme et
+glide entre chef et pupitre ; interface (etendue en notes, rangee de la melodie dans la fenetre, curseur des rondes aux
+croches) ; huit rendus `zm-*`.
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -619,6 +640,13 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Chaine 5, etape ZM (0.1.18). SUPPOSE : "forme de la phrase" est un reglage a part de "Phrase" (sa longueur), Egale
+  par defaut (question 30 de PALIER-4.md) ; b = un cran plus rapide que a (plus lent en croches), c = deux crans ;
+  notes de passage seulement sur une tierce ou une quarte (une ou deux notes) ; silences = la note coupee a sa moitie ;
+  glide d'une triple croche, sans reglage de duree (question 31) ; "etendue du bas vers le haut" lue comme l'etendue
+  ecrite en notes, de la plus grave a la plus aigue, la plus resserree par defaut (question 32) ; noms des notes en
+  diese, octaves a la francaise.
 
 - Chaine 5, etape Y (0.1.15). SUPPOSE : "4 mesures" ajoute au reglage Duree (pas un nouveau reglage), defaut des
   instances neuves ; Duree en menu plutot qu'en crans (ses valeurs ne sont pas dans l'ordre) ; le gate des accords va
