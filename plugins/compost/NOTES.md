@@ -1127,6 +1127,15 @@ d'arpege a 10 % confirme par Fx, lectures de Claude confirmees : pour l'etape WB
 - Device Max (`m4l/build.py`, regenere) : menu Role a cinq choix ; `t i i` puis `== 4` vers "48 x" (batterie) et
   `split 0 3` vers "33 k/3" (partie). Les rangs 33 et 48 sont verifies par un test. Pas essaye dans Live ni dans Max
   (pas d'acces ici) : a verifier par Fx, le .amxd est a recopier dans la User Library.
+- Relecture par un second agent (lecture seule), corrections faites : device Max, le 48e reglage ne part plus au
+  chargement du Set quand le menu n'est pas sur Batterie (objet `change` : une piste mise en Batterie dans la fenetre
+  le restait-elle ? sinon un Set rouvert changeait de role) ; `portees` a 0 dans un etat retouche = toutes ; une frappe
+  de batterie n'est plus reprise en route (changement de patron ou muet leve au milieu d'un pas : elle sonnait a cote
+  du temps) ; niveaux de la batterie de l'Ecoute baisses de 3 dB (ecretage possible a 100 %) ; un role dont le muet
+  est leve par un pupitre retrouve sa portee sur le chef. Trouve correct : pas d'allocation ni de verrou, pas de note
+  pendue (Instantane, Cycle, muet, quatre voix), `memeJeu`, rangs des reglages, etat 0.1.10, synchro des pupitres.
+  Laisse : l'Ecoute reste bornee par un ecretage dur (pas un limiteur) ; avec le device, sortir d'une Batterie choisie
+  dans la fenetre demande de cliquer une portee (ou Batterie puis le role dans le menu du device).
 - Verifie : routage (nouvelle `etapeW`, 14 controles ; le banc des tests d'avant se met en Mesure, ce que ces tests
   decrivent), ctest 8/8, pluginval niveau 5, `droz.py fiche-params`. Captures chef et pupitre a 100 % et 150 %,
   selecteur ouvert, portee retiree, comparees a `docs/habillage.png` (couleurs, polices et controles de droz::ui ; les

@@ -4908,7 +4908,7 @@ void etapeW()
                       && neuf.porteesVues() == (1 << nbRoles) - 1,
                   "etape W : redemarrage (49e, Instantane par defaut) et cinq muets declares apres tous les autres, toutes les portees posees",
                   juce::String (neuf.getParameters().size()));
-        verifier (patch.contains ("pak 48 0.") && patch.contains ("pak 33 0.") && patch.contains ("Batterie") && patch.contains ("== 4"),
+        verifier (patch.contains ("pak 48 0.") && patch.contains ("pak 33 0.") && patch.contains ("Batterie") && patch.contains ("== 4") && patch.contains ("\"change\""),
                   "etape W : device Max, menu Role a cinq choix, Batterie relie au 48e reglage (batterie), les autres au 33e (partie)");
     }
 

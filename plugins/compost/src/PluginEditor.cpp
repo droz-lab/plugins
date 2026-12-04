@@ -382,8 +382,10 @@ void Cycle::actualiser()
     }
     const bool manque = estChef && ! vide && posees != toutesLesPortees;
     ajout.setVisible (manque);
-    if (manque && g.n > 0)
-        ajout.setBounds (juce::roundToInt (g.zone.getX()), juce::roundToInt (g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom()) + 4, 150, 22);
+    if (manque)
+        ajout.setBounds (juce::roundToInt (g.zone.getX()),
+                         g.n > 0 ? juce::roundToInt (g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom()) + 4 : juce::roundToInt (g.chiffrages.getBottom()) + 4,
+                         150, 22);
 }
 
 juce::String Cycle::aideDeCase (int k)

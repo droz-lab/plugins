@@ -793,13 +793,13 @@ void PluginProcessor::poserPortee (int role, bool posee)
     if (role < 0 || role >= compost_plugin::nbRoles)
         return;
     const int bit = 1 << role;
-    portees = posee ? (portees.load() | bit) : (portees.load() & ~bit);
     if (auto* param = apvts.getParameter (idsMuets[role]); param != nullptr && (param->getValue() > 0.5f) == posee)
     {
         param->beginChangeGesture();
         param->setValueNotifyingHost (posee ? 0.0f : 1.0f);
         param->endChangeGesture();
     }
+    portees = posee ? (portees.load() | bit) : (portees.load() & ~bit); // apres le muet : retiree = muette
 }
 
 void PluginProcessor::reglagesDuRole (int partie, int& premier, int& nombre) noexcept
@@ -836,6 +836,11 @@ void PluginProcessor::synchroniserRoles()
     {
         // Chef : seul le meneur (celui que suivent les pupitres) publie et applique les demandes.
         miroirPret = false;
+        // Etape W : un role qui rejoue (muet leve par un pupitre ou une automation) retrouve sa portee : une portee
+        // retiree est toujours celle d'un role muet.
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            if (! muet (r) && (portees.load() & (1 << r)) == 0)
+                portees = portees.load() | (1 << r);
         if (commun.meneur.load() != identifiant)
         {
             etaitMeneur = false;
@@ -1052,7 +1057,8 @@ void PluginProcessor::tambourOn (int note, int velocite) noexcept
         }
         default: ton (900.0, 900.0, 0.01, 0.03, 0.10f); bruit (0.04, 0.12f, 4000.0); break;                 // autres percussions
     }
-    const float force = static_cast<float> (juce::jlimit (1, 127, velocite)) / 127.0f;
+    // 0,7 : kick, crash et charley ensemble restent sous la pleine echelle avec l'Ecoute a 100 %.
+    const float force = 0.7f * static_cast<float> (juce::jlimit (1, 127, velocite)) / 127.0f;
     cible->niveauTon *= force;
     cible->niveauBruit *= force;
 }
@@ -1319,8 +1325,8 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
     // Depart, saut, nouvelle table : les notes de la ligne commencees avant "date" et qui sonnent encore attaquent
     // tout de suite (comme l'accord en cours), puis le curseur va a la premiere note a venir.
     placerLigne (date);
-    if (ligneJouee < 0)
-        return;
+    if (ligneJouee < 0 || ligneJouee == compost_plugin::partieBatterie)
+        return; // une frappe de batterie ne se reprend pas en route (elle sonnerait a cote du temps) : la suivante attaque
     int n = 0;
     const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
     const double cycle = tableJouee.cases * longueurCase;
@@ -2240,6 +2246,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     // Absent avant l'etape W : toutes les portees posees.
     portees = static_cast<int> (state.getProperty ("portees", (1 << compost_plugin::nbRoles) - 1)) & ((1 << compost_plugin::nbRoles) - 1);
+    if (portees.load() == 0) // illisible ou retouche : jamais aucune portee (on ne pourrait plus en remettre)
+        portees = (1 << compost_plugin::nbRoles) - 1;
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes

@@ -11,7 +11,10 @@
 # Compost recopie "role" dans "partie".
 # Etape W (question 12 de PALIER-4.md, decision du 04/12) : le menu Role a un cinquieme choix, Batterie, relie au 48e
 # parametre ("batterie", oui / non). A chaque choix le device envoie d'abord "48 1." (Batterie) ou "48 0." (un autre
-# role), puis, pour un autre role, "33 k/3" : rechoisir le role d'avant sort bien de la Batterie (le 0 part toujours).
+# role) quand ce oui / non change (objet change, parti de 0), puis, pour un autre role, "33 k/3". Au chargement du Set le
+# menu renvoie sa valeur : s'il n'est pas sur Batterie, rien ne part vers le 48e (une piste mise en Batterie dans la
+# fenetre de Compost le reste) ; pour sortir d'une Batterie choisie dans la fenetre, cliquer une portee, ou passer le
+# menu sur Batterie puis sur le role voulu.
 # Les quatre premiers choix gardent leur rang : un Set fait avec l'ancien device retrouve son role.
 # La 4e sortie de vst~ (index 4 avec 2 sorties audio) porte le MIDI du plugin.
 import json, struct
@@ -75,11 +78,13 @@ line("mode", 0, "pm", 1)
 # seulement (split) vers "partie" ; Batterie (4) ne touche pas a "partie" (la piste y revient quand on en sort).
 obj("tii", "t i i", [320, 76, 40, 22], 1, 2, ["int", "int"])
 obj("estbat", "== 4", [400, 90, 40, 22], 2, 1, ["int"])
-obj("pb", "pak 48 0.", [400, 120, 60, 22], 2, 1, [""])
+obj("chg", "change", [400, 104, 50, 22], 1, 3, ["", "int", "int"])
+obj("pb", "pak 48 0.", [400, 132, 60, 22], 2, 1, [""])
 obj("split", "split 0 3", [320, 104, 60, 22], 3, 2, ["int", "int"])
 line("role", 0, "tii", 0)
 line("tii", 1, "estbat", 0)
-line("estbat", 0, "pb", 1)
+line("estbat", 0, "chg", 0)
+line("chg", 0, "pb", 1)
 line("pb", 0, "vst", 0)
 line("tii", 0, "split", 0)
 line("split", 0, "div", 0)

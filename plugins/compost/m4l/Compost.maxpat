@@ -354,12 +354,32 @@
    },
    {
     "box": {
+     "id": "chg",
+     "maxclass": "newobj",
+     "text": "change",
+     "patching_rect": [
+      400,
+      104,
+      50,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "int",
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "pb",
      "maxclass": "newobj",
      "text": "pak 48 0.",
      "patching_rect": [
       400,
-      120,
+      132,
       60,
       22
      ],
@@ -512,6 +532,18 @@
     "patchline": {
      "source": [
       "estbat",
+      0
+     ],
+     "destination": [
+      "chg",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "chg",
       0
      ],
      "destination": [
