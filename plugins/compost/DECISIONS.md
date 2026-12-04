@@ -415,7 +415,8 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
 - "redemarrage" du bandeau superieur (retours 2 et 18) : lu comme le moment ou un changement s'entend (aujourd'hui la
   table du chef n'est adoptee qu'au debut de la mesure suivante) : un reglage "Redemarrage" Instantane (defaut) /
   Mesure / Cycle, dans le bandeau superieur. Le redemarrage de l'arpege reste avec l'arpege.
-- "gate 10" : lu comme 100 % (10 % est le minimum actuel, presque inaudible) ; l'etape WB met 100 %.
+- "gate 10" : c'est bien 10 % (Fx, 04/12 : "bien pour les arp") ; l'etape WB met 10 %. Les autres lectures ci-dessous
+  sont confirmees ("le reste nickel").
 - "4 mesures" par accord : nouvelle valeur du reglage Duree (aujourd'hui 2 mesures au plus), defaut des instances
   neuves seulement ; un Set existant garde ses valeurs.
 - Le de des macros s'ajoute au de des progressions (qui tire une progression pres de la position) : deux des.
