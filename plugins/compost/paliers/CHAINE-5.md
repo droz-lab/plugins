@@ -88,6 +88,22 @@ declenche sans refus. Regles qui remplacent 4, 5 et 10 :
 13. La sortie se fait sans Mac (decision de Fx du 30/11 : priorite Windows ; PR `commun:` 133) : le 04/12, un job Mac
     annule faute de machine a bloque la sortie 0.1.14 et le menage a retire la 0.1.13.
 
+### Notes de Fx au fil de l'eau (ajoute le 04/12 au soir, a la demande de Fx)
+
+Fx note ses petites idees sur Regis, dans les notes de la fiche "generateur-harmonique" (Compost) ou "droz-lab"
+(l'atelier). Pas urgent, mais a prendre en compte dans les heures qui suivent, a l'occasion d'une mise a jour.
+14. Chaque etape, dans AVANT TOUT : lit les notes non lues de "generateur-harmonique" (hamcat-mcp, outil chantier avec
+    l'id seul). Une note qui tient dans l'etape (petite, sans decision a prendre) se fait dans la PR de l'etape. Une note
+    plus grosse se recopie dans DECISIONS.md ("Notes de Fx a placer") et se range dans l'etape qui lui correspond ou en
+    tete de CHAINE-6.md. Une note qui demande un choix de Fx : question a choix dans sa boucle (poser_question). Dans
+    tous les cas, reponse sous la note (outil noter, champ repondre : ce qui a ete fait ou decide, lien de la PR).
+15. Tache "Notes de Fx (Compost et atelier)", toutes les 3 heures : si une etape de chaine travaille (branche de moins
+    de 4 heures sans PR fusionnee), elle laisse les notes Compost a cette etape. Sinon elle traite les notes non lues
+    des deux fiches : petites corrections Compost groupees sur une branche fx/compost-notes-AAAA-MM-JJ, version au
+    patch suivant, memes regles que les etapes (tests, relecture, Verdict, fusion). Une note qui touche au commun :
+    PR `commun:` ouverte, pas fusionnee (relecture d'un autre membre). Une note sans code (une personne a relancer, une
+    idee a garder) : reponse sous la note et fiche Regis mise a jour. Aucune note non lue : arret sans rien faire.
+
 ## Methode, autorisations, decisions, refus
 
 Ceux de l'en-tete de `CHAINE-4.md` ("En-tete d'origine"), sauf l'enchainement ci-dessus : contexte dans l'ordre
@@ -208,5 +224,6 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
 | Z | trig_01VtSmub92DN5ebWBkkgvZhu | fx/compost-notes-portee |
 | ZM | trig_01DmVrif4iEBw1VaNWCwaTcL | fx/compost-melodie-phrase |
 | veilleur | trig_016pSzMJjNi22J32xZAfNgUY (toutes les heures, a la 41e minute) | - |
+| notes de Fx | a creer (refusee le 04/12 depuis la conversation ; regle 15) | fx/compost-notes-AAAA-MM-JJ |
 
 W lancee le 04/12 par la conversation, apres la fusion de cette revision.
