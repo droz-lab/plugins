@@ -45,14 +45,63 @@ private:
 };
 
 /** Le contenu de la fenetre, dessine a la taille de base et mis a l'echelle par l'editeur (retour 1 de Fx). */
-class Contenu final : public juce::Component
+class Contenu final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
+    std::function<juce::String (juce::Point<int>)> aide; // info-bulle des zones cliquables (vide : aucune)
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const auto texte = aide ? aide (e.getPosition()) : juce::String();
+        if (texte != getTooltip())
+            setTooltip (texte);
+        setMouseCursor (texte.isNotEmpty() ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    }
     std::function<void (juce::Graphics&)> peindre;
     std::function<void()> placer;
+    std::function<void (juce::Point<int>)> clic; // un clic hors des controles (etape WB : le nom d'un role, en bas)
     void paint (juce::Graphics& g) override { if (peindre) peindre (g); }
     void resized() override { if (placer) placer(); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (clic && ! e.mouseWasDraggedSinceMouseDown())
+            clic (e.getPosition());
+    }
 };
+
+/** Bouton qu'on tire : au-dela de 6 points, "tirer" est appele une fois (un clip MIDI vers une piste du DAW, un accord
+    du selecteur vers une case de la partition). Un clic sans tirer reste un clic. */
+class BoutonTirable final : public juce::TextButton
+{
+public:
+    std::function<void()> tirer;
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        juce::TextButton::mouseDrag (e);
+        if (! enCours && isEnabled() && tirer != nullptr && e.getDistanceFromDragStart() > 6)
+        {
+            enCours = true;
+            tirer();
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        // Apres avoir tire, le lacher n'est pas un clic, meme sur le bouton (sinon un glisser abandonne garderait ou
+        // libererait l'accord).
+        if (enCours)
+        {
+            enCours = false;
+            setState (juce::Button::buttonNormal);
+            return;
+        }
+        juce::TextButton::mouseUp (e);
+    }
+
+private:
+    bool enCours = false;
+};
+using BoutonClip = BoutonTirable; // il depose le clip MIDI du role
 
 /** Bouton haut-parleur d'une portee (etape W, decision du 04/12 : un muet par role). Allume = le role est muet (le
     haut-parleur est barre et eteint). Couleurs et epaisseurs de droz::ui ; a verser a droz::ui avec Crans et le de
@@ -77,7 +126,7 @@ private:
     haut-parleur (muet du role) et, sur un chef, "x" qui la retire (le role se tait, ses reglages sont gardes) ; "+"
     sous la derniere en ajoute une. Sur un pupitre : sa portee en clair, les autres en gris. Lit tout par std::atomic
     ou par des copies prises sur le fil de message ; jamais rien du fil audio. */
-class Cycle final : public droz::ui::Visual, public juce::SettableTooltipClient
+class Cycle final : public droz::ui::Visual, public juce::SettableTooltipClient, public juce::DragAndDropTarget
 {
 public:
     explicit Cycle (PluginProcessor&);
@@ -90,6 +139,19 @@ public:
 
     std::function<void (int)> clic; // indice dans le cycle
     int ouverte = -1;               // case dont le selecteur est ouvert (cadre clair), -1 : aucune
+
+    // Etape WB (retour 8 de Fx du 04/12) : un accord du selecteur glisse sur une case la pose. La description du
+    // glisser est prefixeAccord suivi du chiffrage classique ; "depot" recoit la case (indice dans le cycle) et le
+    // chiffrage (l'editeur le garde a la case et la selectionne). Sur un chef seulement.
+    static constexpr const char* prefixeAccord = "compost-accord:";
+    static juce::String accordGlisse (const juce::var& description); // vide : ce n'est pas un accord
+    std::function<void (int, const juce::String&)> depot;
+    int visee = -1; // case sous l'accord qu'on glisse (cadre clair epais), -1 : aucune
+    bool isInterestedInDragSource (const SourceDetails&) override;
+    void itemDragEnter (const SourceDetails& d) override { itemDragMove (d); }
+    void itemDragMove (const SourceDetails&) override;
+    void itemDragExit (const SourceDetails&) override;
+    void itemDropped (const SourceDetails&) override;
 
     /** Indice dans le cycle de la case sous "position" (coordonnees du composant), -1 si aucune. */
     int caseSous (juce::Point<float> position) const;
@@ -185,23 +247,28 @@ private:
     std::uint32_t numeroPlace = 0;
 };
 
-/** Selecteur d'accords d'une case (picker). Trois rangees : les suggestions du moteur en tete avec leur probabilite
-    (calculees hors du fil de message : jusqu'a 0,5 s), les accords du mode a place fixe (ordre des degres), les
-    emprunts (modes paralleles, dominantes secondaires). Un panneau de la fenetre, sous le cycle, a la place du
-    cadre secondaire (retour d'ecoute 5 : pas de fenetre qui recouvre). Un seul geste (etape R, retour 10) : un clic fait
-    entendre l'accord et le met a l'essai (cadre clair) ; recliquer l'accord a l'essai le garde (fixe a la case, allume) ;
-    cliquer l'accord garde libere la case. Un chiffrage tape a la main s'impose par Entree. Echap ou "Fermer" ferme. Les
-    chiffrages s'affichent dans l'ecriture choisie (classique ou moderne), la saisie accepte les deux. */
+/** Selecteur d'accords (picker), en bandeau sous la partition (etape WB, retour 8 de Fx du 04/12) : toujours la sur un
+    chef, a hauteur fixe (rien ne saute). Trois rangees : les suggestions du moteur pour la case choisie avec leur
+    probabilite (calculees hors du fil de message : jusqu'a 0,5 s), les accords du mode a place fixe (ordre des degres),
+    les emprunts (modes paralleles, dominantes secondaires). Sans case choisie : la palette du mode et des emprunts, a
+    ecouter (clic) et a glisser sur une case de la partition (Cycle::depot). Avec une case, le geste unique (etape R,
+    retour 10) : un clic fait entendre l'accord et le met a l'essai (cadre clair) ; recliquer l'accord a l'essai le
+    garde (fixe a la case, allume) ; cliquer l'accord garde libere la case. Un chiffrage tape a la main s'impose par
+    Entree. Echap ou "x" lache la case. Rafraichissement sans clignotement : a un changement de case ou de reglage, les
+    boutons du mode et des emprunts restent en place (seul leur etat change) et les anciennes suggestions restent
+    affichees, attenuees, jusqu'a l'arrivee des nouvelles. Les chiffrages s'affichent dans l'ecriture choisie
+    (classique ou moderne), la saisie accepte les deux. */
 class Selecteur final : public juce::Component, private juce::Timer
 {
 public:
     explicit Selecteur (PluginProcessor&);
     ~Selecteur() override;
 
-    void ouvrir (int indice);
-    void fermer();
+    void ouvrir (int indice); // -1 : aucune case (la palette seule)
+    void fermer();            // lache la case : la palette reste
     int indice() const noexcept { return caseOuverte; }
     std::function<void()> surFermeture;
+    void dire (const juce::String& texte); // un message a la place de l'etat de la case (depot refuse)
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override; // les chiffrages, par-dessus les boutons
@@ -213,13 +280,25 @@ public:
     bool relever();
     bool suggestionsRecues() const noexcept { return recues; }
 
-    // Hauteur qu'il lui faut pour une largeur donnee : tout tient sans tasser (deux rangees d'emprunts au plus).
-    int hauteurVoulue (int largeur) const;
+    // Hauteur du bandeau, fixe : trois rangees (suggestions, mode et debut des emprunts, suite des emprunts).
+    static constexpr int hauteur = 102;
+    int hauteurVoulue (int) const { return hauteur; }
+
+    // Tests et capture : ce que montre le bandeau.
+    int nbSuggestions() const noexcept { return static_cast<int> (enTete.size()); }
+    bool suggestionsAttenuees() const noexcept { return enAttente && ! enTete.empty(); }
+    int nbDuMode() const noexcept { return static_cast<int> (mode.size()); }
+    int nbEmprunts() const noexcept { return static_cast<int> (ailleurs.size()); }
+    juce::Button* boutonDuMode (int k) const { return k >= 0 && k < nbDuMode() ? mode[static_cast<size_t> (k)].bouton.get() : nullptr; }
+    juce::Button* boutonSuggestion (int k) const { return k >= 0 && k < nbSuggestions() ? enTete[static_cast<size_t> (k)].bouton.get() : nullptr; }
+    juce::String chiffrageDuMode (int k) const { return k >= 0 && k < nbDuMode() ? mode[static_cast<size_t> (k)].chiffrage : juce::String(); }
+    juce::String detail() const; // la phrase d'etat de la case
+    int boutonsCrees = 0;        // depuis la construction (tests : rien n'est refait sans raison)
 
 private:
     struct Choix
     {
-        std::unique_ptr<juce::TextButton> bouton;
+        std::unique_ptr<BoutonTirable> bouton;
         juce::String chiffrage; // classique : ce qui est range dans la case
         juce::String affiche;   // dans l'ecriture choisie
         double probabilite = -1.0; // suggestions seulement
@@ -230,6 +309,7 @@ private:
     static constexpr juce::uint32 delaiAnnonce = 400; // ms
     juce::uint32 ouvertA = 0;
     bool annonce = false;
+    bool enAttente = false; // les suggestions affichees sont celles d'avant (attenuees), les nouvelles arrivent
 
     // Boite aux lettres entre le fil de calcul et le fil de message : partagee, elle survit a l'editeur.
     struct Courrier
@@ -247,10 +327,12 @@ public:
 private:
     void valider();                                     // Entree : le texte tape, sinon l'accord a l'essai
     void preselectionner (const juce::String& chiffrage); // premier clic : on entend, l'accord est a l'essai
+    void glisser (const juce::String& chiffrage, juce::Component& source); // on tire un bouton vers la partition
     juce::String preselection;
-    void reconstruire (bool tout);
-    Choix& ajouter (std::vector<Choix>&, const juce::String& chiffrage, const juce::String& aide);
-    void placer (std::vector<Choix>&, juce::Rectangle<int>& zone, int largeur, int rangeesMax);
+    void reconstruire();
+    Choix& ajouter (std::vector<Choix>&, const juce::String& chiffrage);
+    void regler (Choix&, const juce::String& aide); // allume si garde a la case, info-bulle
+    void placer (std::vector<Choix>&, juce::Rectangle<int> premiere, juce::Rectangle<int> seconde, int largeur);
 
     PluginProcessor& processor;
     int caseOuverte = -1;
@@ -265,12 +347,13 @@ private:
 
     std::vector<Choix> enTete, mode, ailleurs;
     juce::String afficher (const juce::String& classique) const; // ecriture choisie (reglage "chiffrage")
+    int modeAffiche = -1; // ecriture des boutons en place (reglage "chiffrage") : refaits quand elle change
 
     juce::TextButton fermerBouton;
     juce::TextEditor saisie;
 
-    juce::Rectangle<int> titre, zoneEnTete, zoneMode, zoneEmprunts;
-    juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts;
+    juce::Rectangle<int> zoneEnTete, zoneDetail, zoneEmprunts;
+    juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts, libelleSaisie;
 
     juce::ThreadPool calcul { juce::ThreadPoolOptions {}.withThreadName ("Compost suggestions").withNumberOfThreads (1) };
 
@@ -345,33 +428,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ListeProgressions)
 };
 
-/** Bouton qu'on tire vers une piste du DAW : il depose le clip MIDI du role. */
-class BoutonClip final : public juce::TextButton
-{
-public:
-    std::function<void()> tirer;
-
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        juce::TextButton::mouseDrag (e);
-        if (! enCours && tirer != nullptr && e.getDistanceFromDragStart() > 6)
-        {
-            enCours = true;
-            tirer();
-        }
-    }
-
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        enCours = false;
-        juce::TextButton::mouseUp (e);
-    }
-
-private:
-    bool enCours = false;
-};
-
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor&);
@@ -385,6 +442,14 @@ public:
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
     juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
     juce::ComboBox& menuPatron() noexcept { return batteriePatron; }
+    // Bandeau des motifs (etape WB) : le curseur et le menu du role (tests et capture).
+    juce::Slider& glisseDuRole (int role) noexcept { return glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
+    juce::ComboBox& menuDuRole (int role) noexcept;
+    juce::Button& clipDuRole (int role) noexcept;
+    juce::Rectangle<int> zoneDuRole (int role) const noexcept { return zonesRoles[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
+    juce::Rectangle<int> cadreDesMotifs() const noexcept { return cadre; }
+    juce::String phraseConduite() const; // la phrase sous "Conduite des voix" (retour 11 du 04/12)
+    void poserAccord (int indice, const juce::String& chiffrage); // un accord glisse sur une case : garde, case choisie
     Crans& cransRedemarrage() noexcept { return redemarrage; }
     juce::ComboBox& menuTaille() noexcept { return taille; }
     juce::Slider& curseurEcoute() noexcept { return ecoute; }
@@ -453,16 +518,24 @@ private:
     Selecteur selecteur;
     ListeProgressions liste;
 
-    // Cadre secondaire.
+    // Bandeau du bas, reserve aux motifs (etape WB, retours 9 et 10 de Fx du 04/12). Premiere rangee : pour chaque role,
+    // au meme niveau, un curseur qui passe d'un motif au suivant du plus simple au plus dense, et dessous un menu qui dit
+    // le motif en clair et le range par categories : motif d'accords, jeu de basse, ordre d'arpege, densite de melodie,
+    // patron de batterie ; a droite du nom, le clip du role a tirer vers le DAW. Seconde rangee : les autres reglages du
+    // role choisi (la portee cliquee, ou son nom ici). Sur un pupitre : son role seul, sur une rangee.
+    std::array<juce::Slider, compost_plugin::nbRoles> glisses; // indice = role
+    std::vector<int> echelleMotifs, echellePatrons;            // position du curseur -> rang (du simple au dense)
+    std::unique_ptr<juce::ParameterAttachment> attacheGlisseMotif, attacheGlissePatron;
+    std::array<juce::Rectangle<int>, compost_plugin::nbRoles> zonesRoles {}; // le nom de chaque role (clic : le choisir)
+    juce::Rectangle<int> zoneTitreRole, zonePhrase;
     juce::ComboBox accords, motif;
-    Crans sons, duree, texture, sortie, chiffrage, communes;
-    // Roles (etape N) : une rangee du cadre secondaire ; sur un pupitre, seuls ceux de son role (etape R).
+    Crans sons, duree, texture, sortie, chiffrage, communes, communesBasse;
+    // Roles (etape N) : sur un pupitre, seuls ceux de son role (etape R).
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
     Crans arpegeOctaves, arpegeRedemarrage;
     juce::Slider arpegeGate { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
-    // Melodie (etape P) : une rangee sous celle des roles.
-    Crans melodieDensite;
-    juce::ComboBox melodieAmbitus, melodiePhrase;
+    // Melodie (etape P).
+    juce::ComboBox melodieDensite, melodieAmbitus, melodiePhrase;
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Batterie (etape V) : une rangee sous celle de la melodie.
     juce::ComboBox batteriePatron;

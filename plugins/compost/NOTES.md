@@ -32,6 +32,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - Tests : `compost_routage` (plugin entier) et tests communs.
 - v0.1.11 (2026-12-04) : etape W de la chaine 5 (bandeau superieur, partition d'orchestre, muets, redemarrage,
   batterie dans l'Ecoute). Detail en fin de fichier.
+- v0.1.12 (2026-12-04) : etape WB de la chaine 5 (bandeau des motifs, selecteur d'accords en bandeau, glisser un
+  accord sur une case, nouveaux defauts des instances neuves). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1149,3 +1151,68 @@ d'arpege a 10 % confirme par Fx, lectures de Claude confirmees : pour l'etape WB
   (Instantane : changer d'accord en lecture s'entend tout de suite) ; cliquer les portees pour changer de role ; le
   haut-parleur d'une portee sur le chef fait taire la piste du pupitre ; le nouveau device Max, choix Batterie.
 - Prochaine etape : WB (bandeau des motifs, selecteur d'accords en bandeau, nouveaux defauts ; gate d'arpege 10 %).
+
+## Etape WB : bandeau des motifs, selecteur en bandeau, nouveaux defauts (2026-12-04), version 0.1.12
+
+`paliers/CHAINE-5.md`, etape WB ; retours 8 a 15 de Fx sur la 0.1.10 (`DECISIONS.md`, 04/12). Avant de commencer :
+boucle lue (aucune reponse depuis le 03/12), aucun commentaire sur l'artefact de la maquette, pas de "Reste de l'etape
+W".
+- Nouveaux defauts (instance neuve seulement) : `arpege_vitesse` 1/4, `arpege_gate` 10 %, `melodie_ambitus` 11 (le plus
+  bas), `melodie_ornements` 0 % ; constantes `...Neuf` de `Chef.h`, a part des defauts du moteur (la structure
+  `Reglages`, la recette et la ligne de commande gardent 1/16, 80 %, 12, 20 %). Un etat 0.1.3 et plus porte ses valeurs.
+- Notes communes de la basse : `communes_basse` (55e reglage, propre a l'instance, Rejouees par defaut). Le fil audio
+  choisit par canal (basse canal 1 : `communes_basse`, sinon `communes`) ; `tenirCommunes (role)` pour la partition et
+  le clip. Un etat sans ce reglage prend la valeur de son `communes` (`setStateInformation`). `version_etat` reste 7.
+  Lecture du retour 13 ("Basse : rejouer les notes tenues par defaut"), SUPPOSE, question 19 de PALIER-4.md. N'a
+  d'effet que si la basse suit un motif plaque (les jeux de basse ont leur ligne).
+- Bandeau des motifs : `glisses[role]` (un `juce::Slider` par role), `menuDuRole`, `clipDuRole`. Basse, arpege, melodie :
+  `SliderAttachment` sur le reglage. Accords et batterie : `echelleDesMotifs` / `echelleDesPatrons` (`Chef.cpp`, tous
+  du simple au dense par attaques par mesure, a egalite l'ordre du menu) et une `ParameterAttachment` qui traduit
+  position <-> rang (le reglage garde le rang du motif : rien ne change pour l'etat ni l'automation). Menus de la
+  basse, de l'arpege et de la melodie avec intitules : l'attache de JUCE compte les options sans les intitules (lu
+  dans `juce_ComboBox.cpp`), donc l'ordre des valeurs suffit. La densite de la melodie passe du curseur a crans au
+  couple curseur + menu, comme les autres roles. `Contenu::clic` : un clic sur le nom d'un role le choisit.
+- Mise en page (1100 x 780 inchange) : bandeau des motifs 138 points (chef : cinq colonnes de 64, puis les autres
+  reglages du role, 50), 80 sur un pupitre ; selecteur 102, fixe. La partition d'un chef passe d'environ 390 a 290
+  points : cinq portees tiennent a interligne reduit (5 a 6 au lieu de 8). Les noms des lignes de la batterie gardent
+  46 points de large meme a petit interligne. A revoir a l'etape X, qui refait le haut de la page.
+- Ecarts a la consigne, voulus : Accords (longueur du cycle), Sons et Duree ne sont visibles que quand la portee
+  Accords est choisie (seconde rangee du bandeau), plus de place ailleurs avant l'etape X (question 17) ; "Notes
+  communes" n'est plus montre pour l'arpege, la melodie ni la batterie (sans effet sur leurs lignes) ; les cinq clips
+  deviennent de petits boutons "Clip" pres du nom de chaque role (tirables sans changer de role).
+- Selecteur (`Selecteur`) : toujours visible sur un chef ; `ouvrir (-1)` = la palette. `reconstruire` ne refait les
+  boutons du mode et des emprunts que si leur liste ou l'ecriture change ; les cartes de suggestions d'avant restent,
+  desactivees (35 %), jusqu'a `relever`. `BoutonTirable` (l'ancien `BoutonClip`, generalise) : au-dela de 6 points,
+  `Selecteur::glisser` lance le glisser de JUCE (`DragAndDropContainer` = l'editeur, description "compost-accord:" +
+  chiffrage classique, carte dessinee a l'echelle de la fenetre). `Cycle` est la cible (`DragAndDropTarget`) : `visee`
+  (cadre clair epais), `depot` -> `PluginEditor::poserAccord` (plus tard sur le fil de message : garde l'accord,
+  choisit la case, dit l'erreur). Un lacher ne libere jamais une case.
+- "Conduite des voix" : nom garde ; la phrase du choix courant est ecrite a cote du curseur (`phraseConduite`),
+  l'info-bulle dit les deux. Autres noms proposes a Fx : question 20.
+- Tests : `etapeWB` (voir FICHE.md, "Comment on verifie") ; le banc remet les reglages des 0.1.x
+  (`reglagesDAvantWB`), les tests d'avant decrivent ces versions. Le glisser a la souris lui-meme n'est pas teste (pas
+  de souris sous xvfb) : la cible, le depot et la pose le sont. A essayer par Fx dans Live : glisser un accord du
+  bandeau sur une case, a 100 % et a une autre taille (la carte suit-elle bien la souris ?).
+- Verifie : ctest 8/8 (routage : 0 echec), pluginval niveau 5, `droz.py fiche-params`. Captures regardees
+  (`compost-wb-chef-palette`, `-chef-100` case choisie, `-chef-attente` suggestions attenuees, `-chef-150`,
+  `-pupitre-100`) et comparees a `docs/habillage.png` : fond, cadres, polices, curseurs, menus et boutons de droz::ui,
+  orange seulement pour ce qui joue ou ce qui est regle (case jouee, role de la piste, valeur des curseurs, filet de
+  probabilite).
+- Ecoute : `recettes/ecoute/mp3/wb-defauts.mp3`, le son de l'Ecoute seule : chef aux accords, pupitres Basse, Arpege et
+  Melodie, 120 BPM, case 2 imposee (VI6, meme basse que la case 1). Quatre mesures avec les reglages d'une instance
+  0.1.11 (arpege en doubles croches liees, basse tenue sur deux mesures, ornements 20 %), puis quatre avec ceux d'une
+  instance neuve 0.1.12 (arpege en noires tres detachees, basse rejouee a chaque accord, melodie sans ornement).
+- Relecture par un second agent (lecture seule), corrections faites : les rappels des curseurs de motif sont vides
+  dans le destructeur de l'editeur (fenetre fermee en plein glisser : `onDragEnd` appelait une attache deja detruite) ;
+  un accord tire puis lache sur son propre bouton n'est plus un clic (il gardait ou liberait la case) ; un bouton
+  grise ne se tire pas ; l'etat allume des suggestions attenuees suit la case ; info-bulle et curseur main sur le nom
+  des roles ; la carte du glisser prend l'echelle de la page seule ; le test de l'etat 0.1.11 fait jouer la basse (4
+  voix, note commune imposee) et compte les boutons crees. Trouve correct : pas d'allocation ni de verrou ajoutes,
+  canal de la basse, rangs des reglages, emplacements et pupitres inchanges, pas de boucle entre curseur, attache et
+  menu, generations des suggestions, mise en page a 1100 x 780 sans chevauchement.
+  Laisse, a savoir : dans un Set 0.1.x ou "Notes communes" est automatise, l'automation ne touche plus la basse (elle
+  garde la valeur du chargement, `communes_basse`) ; au clavier, un curseur de motif change le reglage sans geste
+  d'automation (comme l'attache de JUCE).
+- NOTES.md approche la limite de la Release (125 000 caracteres, docs/PIEGES.md) : a la prochaine etape, sortir les
+  etapes A a K dans un journal a part, comme `JOURNAL-PALIER-1.md`.
+- Prochaine etape : X (banque de progressions, formes du morceau, tonalite et mode).

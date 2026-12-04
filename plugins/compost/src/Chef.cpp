@@ -157,6 +157,22 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
     return menu;
 }
 
+std::vector<int> echelleDesPatrons (const compost::Base& base)
+{
+    // Dans l'ordre du menu (par style, du simple au dense), puis tries par densite : a egalite, l'ordre du menu reste.
+    std::vector<std::pair<double, int>> tous;
+    for (const auto& style : compost::stylesBatterie (base))
+        for (const auto* p : compost::patronsDuStyle (base, style))
+            for (int r = 0; r < nbPatrons; ++r)
+                if (p->id == patronsDuPlugin[r])
+                    tous.push_back ({ compost::attaquesParMesure (*p), r });
+    std::stable_sort (tous.begin(), tous.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<int> rangs;
+    for (const auto& x : tous)
+        rangs.push_back (x.second);
+    return rangs;
+}
+
 // Vitesses d'arpege (etape N) : les noms que la recette accepte (roles.arpege.vitesse), de la plus lente a la plus
 // rapide par valeur de base ; ordre fige (le rang est la valeur du reglage "arpege_vitesse"). Pas de 1/32 pointee : le
 // moteur la refuse (non ecrivable sur la grille de la partition).
@@ -205,6 +221,18 @@ std::vector<EntreeMotifs> ordreDesMotifs (const compost::Base& base)
             restes.push_back (r);
     ranger ("Autres", std::move (restes));
     return menu;
+}
+
+std::vector<int> echelleDesMotifs (const compost::Base& base)
+{
+    std::vector<int> rangs;
+    for (const auto& entree : ordreDesMotifs (base))
+        if (entree.rang >= 0)
+            rangs.push_back (entree.rang);
+    std::stable_sort (rangs.begin(), rangs.end(), [&] (int a, int b)
+                      { return compost::attaquesParMesure (*base.motif (motifsDuPlugin[a]))
+                               < compost::attaquesParMesure (*base.motif (motifsDuPlugin[b])); });
+    return rangs;
 }
 
 bool ecrireMotif (const compost::Base& base, int motif, Table& t, std::string& erreur)

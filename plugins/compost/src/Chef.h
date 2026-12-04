@@ -61,6 +61,10 @@ struct EntreeMotifs
     int rang = -1;        // rang dans motifsDuPlugin
 };
 std::vector<EntreeMotifs> ordreDesMotifs (const compost::Base&);
+// Echelle du curseur de motif (etape WB, retour 10 de Fx du 04/12 : un controle glissant qui passe d'un motif au
+// suivant) : tous les motifs du plus simple au plus dense (attaques par mesure), familles confondues ; a egalite,
+// l'ordre du menu. Le menu, lui, range par familles (ordreDesMotifs). Rangs dans motifsDuPlugin. Hors temps reel.
+std::vector<int> echelleDesMotifs (const compost::Base&);
 
 // Ordre d'affichage du menu des gammes (retour de Fx du 2026-12-02, DECISIONS.md) : les modes d'eglise du plus clair
 // au plus sombre (Lydien, Ionien, Mixolydien, Dorien, Eolien, Phrygien, Locrien), puis les autres par familles de la
@@ -135,6 +139,9 @@ constexpr int nbRemplissages = 4; // compost::Remplissage : aucun, toutes les 4 
 // Ordre d'affichage du menu des patrons : par style (intitule), du plus simple au plus dense (compost::patronsDuStyle).
 // Affichage seulement : la valeur du reglage reste le rang dans patronsDuPlugin.
 std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base&);
+// Echelle du curseur de patron (etape WB) : tous les patrons du plus simple au plus dense (regle batterie-densite :
+// attaques par mesure), styles confondus ; a egalite, l'ordre du menu. Rangs dans patronsDuPlugin.
+std::vector<int> echelleDesPatrons (const compost::Base&);
 constexpr int nbJeuxBasse = 6;       // suivre le motif (0.1), puis compost::JeuBasse tenue a marchante
 constexpr int nbApproches = 6;       // selon le jeu, puis compost::Approche aucune a corpus
 constexpr int nbOrdresArpege = 10;   // compost::OrdreArpege, dans son ordre
@@ -148,6 +155,13 @@ constexpr int densiteMelodieDefaut = 2;    // croches
 constexpr int ambitusMelodieMin = 11, ambitusMelodieMax = 19, ambitusMelodieDefaut = 12; // demi-tons ; 19 : registre do4 a sol5
 constexpr int phraseMelodieMin = 1, phraseMelodieMax = 16, phraseMelodieDefaut = 4;      // mesures
 constexpr int ornementsMelodieDefaut = 20; // en centiemes
+// Etape WB (CHAINE-5.md, retours 12, 13 et 15 de Fx du 04/12) : les reglages d'une instance neuve du plugin, a part des
+// defauts du moteur ci-dessus (que gardent la recette, la ligne de commande et la structure Reglages). Un etat 0.1.x
+// porte ses valeurs : il sonne pareil.
+constexpr int vitesseArpegeNeuve = 0;                    // 1/4
+constexpr int gateArpegeNeuf = 10;                       // en centiemes du pas
+constexpr int ambitusMelodieNeuf = ambitusMelodieMin;    // au plus bas
+constexpr int ornementsMelodieNeufs = 0;                 // en centiemes
 
 struct Reglages
 {

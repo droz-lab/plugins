@@ -32,6 +32,10 @@ namespace
 //   dans les emplacements, sans changer de version : un etat d'avant n'a pas "redemarrage" et prend Mesure (ce qu'il
 //   jouait ; une instance neuve part en Instantane) ; rien de muet, toutes les portees posees ; un emplacement sans les
 //   reglages de la batterie prend ceux de l'etat (ils etaient communs aux emplacements).
+//   Etape WB (0.1.12) ajoute "communes_basse" (les notes communes de la basse, Rejouees pour une instance neuve), sans
+//   changer de version : un etat d'avant ne l'a pas et prend la valeur de son "communes", qui valait pour la basse
+//   aussi. Les nouveaux defauts (arpege 1/4 et gate 10 %, melodie sans ornement et ambitus au plus bas) ne valent que
+//   pour une instance neuve : un etat 0.1.3 et plus porte ses valeurs.
 constexpr int stateVersion = 7;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
@@ -151,6 +155,7 @@ PluginProcessor::PluginProcessor()
     pTexture = apvts.getRawParameterValue ("texture");
     pEmplacement = apvts.getRawParameterValue ("emplacement");
     pCommunes = apvts.getRawParameterValue ("communes");
+    pCommunesBasse = apvts.getRawParameterValue ("communes_basse");
     pChiffrage = apvts.getRawParameterValue ("chiffrage");
     pPort = apvts.getRawParameterValue ("port_virtuel");
     pPartie = apvts.getRawParameterValue ("partie");
@@ -331,12 +336,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
             vitesses.add (v);
         }
         layout.add (std::make_unique<juce::AudioParameterChoice> (
-            juce::ParameterID { "arpege_vitesse", 1 }, juce::String::fromUTF8 ("Vitesse d'arpège"), vitesses, compost_plugin::vitesseArpegeDefaut));
+            juce::ParameterID { "arpege_vitesse", 1 }, juce::String::fromUTF8 ("Vitesse d'arpège"), vitesses, compost_plugin::vitesseArpegeNeuve));
     }
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "arpege_octaves", 1 }, juce::String::fromUTF8 ("Octaves d'arpège"), 1, 4, 1));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "arpege_gate", 1 }, juce::String::fromUTF8 ("Gate d'arpège"),
-        juce::NormalisableRange<float> (0.1f, 2.0f, 0.01f), 0.8f,
+        juce::NormalisableRange<float> (0.1f, 2.0f, 0.01f), compost_plugin::gateArpegeNeuf / 100.0f,
         juce::AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
             .withValueFromStringFunction ([] (const juce::String& t)
@@ -350,7 +355,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::StringArray { "Blanches", "Noires", "Croches" }, compost_plugin::densiteMelodieDefaut));
     layout.add (std::make_unique<juce::AudioParameterInt> (
         juce::ParameterID { "melodie_ambitus", 1 }, juce::String::fromUTF8 ("Ambitus de mélodie"), compost_plugin::ambitusMelodieMin,
-        compost_plugin::ambitusMelodieMax, compost_plugin::ambitusMelodieDefaut,
+        compost_plugin::ambitusMelodieMax, compost_plugin::ambitusMelodieNeuf,
         juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + " dt"; })));
     layout.add (std::make_unique<juce::AudioParameterInt> (
         juce::ParameterID { "melodie_phrase", 1 }, juce::String::fromUTF8 ("Phrase de mélodie"), compost_plugin::phraseMelodieMin,
@@ -358,7 +363,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + (v > 1 ? " mesures" : " mesure"); })));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "melodie_ornements", 1 }, juce::String::fromUTF8 ("Ornements de mélodie"),
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), compost_plugin::ornementsMelodieDefaut / 100.0f,
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), compost_plugin::ornementsMelodieNeufs / 100.0f,
         juce::AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
             .withValueFromStringFunction ([] (const juce::String& t)
@@ -401,6 +406,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     static const char* const nomsMuets[compost_plugin::nbRoles] = { "Muet basse", "Muet accords", "Muet arpège", "Muet mélodie", "Muet batterie" };
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { idsMuets[r], 1 }, juce::String::fromUTF8 (nomsMuets[r]), false));
+
+    // Etape WB (retour 13 de Fx du 04/12 : "Basse : rejouer les notes tenues par defaut"), declare apres tous les
+    // autres (rang 55). Les notes communes de la basse, a part de celles des accords ("communes") : propre a l'instance,
+    // comme lui. Rejouees pour une instance neuve ; un etat d'avant prend la valeur de son "communes".
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "communes_basse", 1 }, "Notes communes de la basse",
+        juce::StringArray { "Tenues", juce::String::fromUTF8 ("Rejouées") }, 1));
 
     return layout;
 }
@@ -1160,12 +1172,15 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
 
     // Ce qui finit a cette date s'arrete, sauf une note commune tenue (regle motif-notes-communes : deux notes plaquees
     // entieres, reglage "Tenues") qui se prolonge. Les note-off avant les note-on, au meme echantillon.
-    const bool tenir = choix (pCommunes, 1) == 0;
+    // La basse (canal 1) a son reglage depuis l'etape WB.
+    const bool tenirAccords = choix (pCommunes, 1) == 0;
+    const bool tenirBasse = choix (pCommunesBasse, 1) == 0;
     for (auto& a : actives)
     {
         if (! a.tenue || a.fin > date + epsilonNoires)
             continue;
         bool prolongee = false;
+        const bool tenir = a.canal == roleBasse + 1 ? tenirBasse : tenirAccords;
         if (tenir && a.entiere)
             for (int i = 0; i < nc && ! prolongee; ++i)
                 if (! cibles[i].faite && cibles[i].entiere && cibles[i].canal == a.canal && cibles[i].hauteur == a.hauteur)
@@ -2036,7 +2051,7 @@ juce::File PluginProcessor::ecrireClip (int role) const
 
     // Comme a la lecture : le motif de la table, notes communes tenues ou rejouees (regle motif-notes-communes), le clip
     // s'arrete a la fin du cycle.
-    const bool tenir = choix (pCommunes, 1) == 0;
+    const bool tenir = tenirCommunes (role);
     const std::uint32_t voixDuRole = role == roleBasse ? 1u : 0b1110u;
     const int reference = velociteDe (role);
     // Basse posee, arpege, melodie : la ligne de la table ; sinon les voix du role, avec le motif.
@@ -2242,6 +2257,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         juce::ValueTree enfant ("PARAM");
         enfant.setProperty ("id", "redemarrage", nullptr);
         enfant.setProperty ("value", static_cast<double> (redemarrageMesure), nullptr);
+        state.appendChild (enfant, nullptr);
+    }
+    // Etat d'avant l'etape WB : pas de "communes_basse". La basse suivait "communes" : elle garde sa valeur (Tenues si
+    // l'etat est d'avant 0.0.3), le defaut Rejouees ne vaut que pour une instance neuve.
+    if (! state.getChildWithProperty ("id", "communes_basse").isValid())
+    {
+        const auto ancien = state.getChildWithProperty ("id", "communes");
+        const double v = ancien.isValid() ? static_cast<double> (ancien.getProperty ("value", 0.0)) : 0.0;
+        juce::ValueTree enfant ("PARAM");
+        enfant.setProperty ("id", "communes_basse", nullptr);
+        enfant.setProperty ("value", std::isfinite (v) && v >= 0.5 ? 1.0 : 0.0, nullptr);
         state.appendChild (enfant, nullptr);
     }
     // Absent avant l'etape W : toutes les portees posees.
