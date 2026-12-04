@@ -61,9 +61,10 @@ pour le recap du matin). Sans elle, une session lancee par une tache s'arrete a 
 accord (ici fire_trigger) et attend quelqu'un qui n'est pas la. Le refus de update_trigger note plus haut vient, lui,
 du filtre du mode automatique : il reste vrai.
 Regles ajoutees :
-7. Toute tache de chaine (etapes et veilleur) est en "Approuver automatiquement" (reglage de la tache dans l'appli,
-   a activer par Fx : une session ne peut pas le demander). A verifier avant de lancer une chaine : list_triggers doit
-   montrer permission_mode "auto" pour chacune.
+7. Toute tache de chaine (etapes et veilleur) doit avoir l'approbation automatique (permission_mode "auto" dans
+   list_triggers). Ce n'est pas un reglage visible dans l'appli : le serveur le fixe a la creation. Les taches creees le
+   04/12 vers 12 h depuis une conversation suivie par Fx l'ont recu (taches "v2" ci-dessous). A verifier a chaque
+   creation ; une tache sans "auto" se recree au lieu de se corriger.
 8. Une seule etape a la fois. Les etapes ne sont pas independantes : chacune part du main laisse par la precedente
    (memes fichiers, meme NOTES.md, version au patch suivant). Lancer toutes les taches en meme temps fait partir X, XM,
    Y... d'un main sans WB : conflits, versions en double, fusions qui cassent. Le verrou empeche deux sessions sur la
@@ -182,18 +183,22 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
   accents de la batterie, Nappe, Contrechant, batterie hors 4/4, pitch bend) ; notification push a Fx (trois lignes,
   dont : couper le veilleur).
 
-## Taches planifiees de la chaine 5 (creees le 04/12 depuis la conversation DROZ LAB, sans heure)
+## Taches planifiees de la chaine 5 (v2, recreees le 04/12 vers 12 h, approbation automatique)
 
 | Etape | Tache | Branche |
 |---|---|---|
-| W | trig_0112gMb8e5qMqjBbMfte2zZE | fx/compost-refonte-portees |
-| WB | trig_01V2sHJqHM5X7aGeLMVeiNmC | fx/compost-refonte-motifs |
-| X | trig_016M2rvMbC5vgEDYbCfMy8TJ | fx/compost-refonte-navigateur-forme |
-| XM | trig_01Mj7xbDrYVCuknonfQ6jjcS | fx/compost-macros |
-| Y | trig_01GFB6jfALgpjf6ZJU1XpD6L | fx/compost-cases-duree-motif |
-| YB | trig_01LSjLVKBvnhogivQC9TUQ7m | fx/compost-basse-batterie |
-| Z | trig_011u5Liarop89JyQYJpK97sy | fx/compost-notes-portee |
-| ZM | trig_01NXuNHM9iYjDkgHqTaAPBLp | fx/compost-melodie-phrase |
-| veilleur | trig_01QWynhKH4HppM4VgEtPqvcj (toutes les 2 heures) | - |
+| W | trig_0112gMb8e5qMqjBbMfte2zZE (faite, PR 122) | fx/compost-refonte-portees |
+| WB | trig_01V2sHJqHM5X7aGeLMVeiNmC (ancienne, en cours) | fx/compost-refonte-motifs |
+| X | trig_01F9WH9Kdzi3h7Z5gUBVsbqY | fx/compost-refonte-navigateur-forme |
+| XM | trig_01FKU3tiKwHuxV1nCmYxG6YX | fx/compost-macros |
+| Y | trig_016QSEs3mwq8KAjB6dCPuRuH | fx/compost-cases-duree-motif |
+| YB | trig_01VVTv5BA7eaGndiuT5SbhQg | fx/compost-basse-batterie |
+| Z | trig_01VtSmub92DN5ebWBkkgvZhu | fx/compost-notes-portee |
+| ZM | trig_01DmVrif4iEBw1VaNWCwaTcL | fx/compost-melodie-phrase |
+| veilleur | trig_016pSzMJjNi22J32xZAfNgUY (toutes les 2 heures, a :41) | - |
+
+Anciennes taches X a ZM desactivees (elles restent dans la liste, a supprimer par Fx). L'ancien veilleur
+(trig_01QWynhKH4HppM4VgEtPqvcj) n'a pas pu etre coupe depuis la session : a couper par Fx. WB, lancee avec l'ancienne
+tache, declenchera en fin d'etape l'ancienne X (desactivee) : c'est le nouveau veilleur qui lancera X dans les 2 heures.
 
 W lancee le 04/12 par la conversation, apres la fusion de cette revision.
