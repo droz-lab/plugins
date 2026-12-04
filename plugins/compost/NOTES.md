@@ -30,6 +30,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   Sortie MIDI calee a la position de l'hote, note-off garanti (arret, saut, boucle, contournement).
   Temoin sonore interne, muet par defaut. Bouton qui depose un clip MIDI de 4 mesures par glisser-deposer.
 - Tests : `compost_routage` (plugin entier) et tests communs.
+- v0.1.11 (2026-12-04) : etape W de la chaine 5 (bandeau superieur, partition d'orchestre, muets, redemarrage,
+  batterie dans l'Ecoute). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1087,3 +1089,54 @@ Set de test dans Live : ajouter une piste MIDI avec Compost (Pupitre, Role Batte
 Max n'a pas ce choix) suivie d'un Drum Rack ; sur le chef, choisir un patron.
 - Prochaine etape : chaine 5 (`paliers/CHAINE-5.md`), a lancer depuis la conversation DROZ LAB.
 
+## Etape W : bandeau superieur et partition d'orchestre (2026-12-04), version 0.1.11
+
+`paliers/CHAINE-5.md`, etape W ; retours de Fx sur la 0.1.10 (`DECISIONS.md`, 04/12). Avant de commencer : boucle lue
+(rien depuis le 03/12), aucun commentaire sur l'artefact de la maquette ; main fusionnee en cours d'etape (gate
+d'arpege a 10 % confirme par Fx, lectures de Claude confirmees : pour l'etape WB).
+- Redemarrage (`redemarrage`, 49e reglage) : Instantane, Mesure, Cycle. Instantane = defaut d'une instance neuve ; un
+  etat sans ce reglage (0.1.x) prend Mesure dans `setStateInformation` : il sonne pareil. Sur le fil audio : en
+  Instantane, une table recue en lecture est prise au debut du bloc ; `memeJeu` compare ce que joue l'instance dans
+  l'ancienne et la nouvelle (ligne du role, ou motif et hauteurs) : pareil, la table est prise sans rien couper (sinon
+  chaque retouche d'un autre role ferait bafouiller toutes les pistes) ; different, note-off de tout puis la case en
+  cours repart. Cycle : la table attend la fin du cycle de la table jouee.
+- Muet par role (`muet_basse` ... `muet_batterie`, 50e a 54e) : lus par le fil audio (`muetsAudio`) ; un muet qui
+  change sur un role que joue l'instance fait une reprise (tout coupe, la case repart sans le role muet). Publies par
+  le chef avec les reglages des roles (`idsRoles` passe a 22, redemarrage compris) : les pupitres suivent, un
+  changement sur un pupitre s'ecrit dans le chef. Pas ranges dans les emplacements (SUPPOSE).
+- Portees posees : `PluginProcessor::portees` (bit par role, attribut `portees` de l'etat, pas un parametre),
+  `poserPortee` retire (role muet) ou remet (il rejoue) ; le meneur les publie (`Partage::portees`) pour l'affichage
+  des pupitres.
+- Batterie dans l'Ecoute : `tambourOn` (canal 10) et huit voix `Tambour` rendues dans `rendreTemoin` : un sinus qui
+  glisse et un bruit (xorshift seme par la note) passe-haut a un pole, chacun avec sa chute ; charley ferme qui coupe
+  l'ouvert ; a l'arret tout s'eteint en 30 ms. Niveaux a l'oreille de Claude sur le rendu (kick le plus fort) : a
+  regler avec Fx.
+- Reglages de la batterie dans les emplacements (decision du 04/12) : `idsEmplacement` + 3. Un emplacement d'avant ne
+  les a pas : il prend la valeur de l'etat (ils valaient pour tous les emplacements), pas le defaut ; regle generale
+  dans la lecture des emplacements (un reglage absent de l'emplacement et present dans l'etat).
+- Interface : `Cycle` devient la partition d'orchestre (`Portee.h`, `ligneJouee` : le modele de ce que joue un role,
+  teste sans pixels ; `dessinerPorteeSeule`, `dessinerCleSeule`, `dessinerNoteJouee`). Lignes refaites seulement quand
+  la table, les notes communes ou la mesure changent. `BoutonSon` (haut-parleur), "x", "+ Ajouter un role" sont des
+  enfants de `Cycle`, places par `actualiser()`. Bandeau superieur : Mode, Sortie, Chiffrage, Port MIDI, Redemarrage,
+  Ecoute (casque dessine), Taille (menu, 50 a 200 %, `echelleMin` 0,5), etat en deux lignes. Curseur Role retire
+  (`choisirRole` au clic sur une portee).
+- Ecarts a la consigne, voulus : le cadre du bas ne garde pas ses quatre rangees de la 0.1.10 : il montre les reglages
+  du role choisi (comme le pupitre depuis 0.1.6), sinon cinq portees ne tenaient pas dans 780 points ; l'aide du clic
+  au-dessus du cycle et le curseur Graine quittent la facade (info-bulles ; la graine reste un parametre). Durees en
+  traits proportionnels, pas en figures de notes (question 13 de PALIER-4.md, avec 14 et 15).
+- Device Max (`m4l/build.py`, regenere) : menu Role a cinq choix ; `t i i` puis `== 4` vers "48 x" (batterie) et
+  `split 0 3` vers "33 k/3" (partie). Les rangs 33 et 48 sont verifies par un test. Pas essaye dans Live ni dans Max
+  (pas d'acces ici) : a verifier par Fx, le .amxd est a recopier dans la User Library.
+- Verifie : routage (nouvelle `etapeW`, 14 controles ; le banc des tests d'avant se met en Mesure, ce que ces tests
+  decrivent), ctest 8/8, pluginval niveau 5, `droz.py fiche-params`. Captures chef et pupitre a 100 % et 150 %,
+  selecteur ouvert, portee retiree, comparees a `docs/habillage.png` (couleurs, polices et controles de droz::ui ; les
+  icones composees dans le plugin sont a verser a droz::ui) et a la maquette (portees par role, nom cliquable,
+  haut-parleur, x, +).
+- Ecoute : `recettes/ecoute/mp3/w-ecoute-batterie.mp3`, le son de l'Ecoute seule, sans synthe : un chef aux accords, un
+  pupitre Basse pulsee (Suit le kick), un pupitre Batterie, 120 BPM, 4 mesures de rock simple, 4 de house, 4 de funk,
+  remplissage toutes les 4 mesures. A ecouter : la batterie s'entend-elle bien a cote des accords, les charleys ne
+  sont-ils pas trop presents.
+- A regarder dans Live : un Set 0.1.10 rouvert (Redemarrage sur Mesure, tout joue comme avant) ; une piste neuve
+  (Instantane : changer d'accord en lecture s'entend tout de suite) ; cliquer les portees pour changer de role ; le
+  haut-parleur d'une portee sur le chef fait taire la piste du pupitre ; le nouveau device Max, choix Batterie.
+- Prochaine etape : WB (bandeau des motifs, selecteur d'accords en bandeau, nouveaux defauts ; gate d'arpege 10 %).

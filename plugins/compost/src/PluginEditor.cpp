@@ -2472,6 +2472,7 @@ void PluginEditor::resized()
     contenu.setTransform (juce::AffineTransform::scale (juce::jmax (0.1f, e)));
     contenu.setBounds (0, 0, largeurBase, hauteurBase);
     placer();
+    releverTaille();
 }
 
 void PluginEditor::placer()
