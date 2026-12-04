@@ -125,6 +125,14 @@ void reglagesDAvantWB (PluginProcessor& plugin)
             p->setValueNotifyingHost (p->convertTo0to1 (v));
 }
 
+/** Etape Y : une instance neuve joue 4 mesures par accord. Les tests d'avant decrivent un accord par mesure (defaut des
+    0.0.7 a 0.1.14) : ils le remettent ; etapeY essaie le nouveau defaut. */
+void reglagesDAvantY (PluginProcessor& plugin)
+{
+    if (auto* p = plugin.apvts.getParameter ("duree_accord"))
+        p->setValueNotifyingHost (p->convertTo0to1 (1.0f));
+}
+
 /** Fait tourner le plugin comme un hote et ramasse le MIDI qu'il produit. */
 struct Banc
 {
@@ -139,6 +147,7 @@ struct Banc
         // plus bas, notes communes de la basse rejouees). Les tests d'avant decrivent les reglages des 0.1.x : le banc
         // les remet ; etapeWB essaie les nouveaux.
         reglagesDAvantWB (*plugin);
+        reglagesDAvantY (*plugin);
         plugin->setPlayHead (&tete);
         plugin->setRateAndBufferSizeDetails (sr, bloc);
         plugin->prepareToPlay (sr, bloc);
@@ -566,7 +575,7 @@ void chef()
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 7, "etat : version_etat 7");
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 8, "etat : version_etat 8");
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -1039,6 +1048,7 @@ void lecture()
     // Glisser-deposer : le cycle du role, accords tenus, un fichier MIDI lisible.
     {
         PluginProcessor p;
+        reglagesDAvantY (p);
         p.chef().attendre (20000);
         const auto t = p.chef().derniere();
         const auto fichier = p.ecrireClip (PluginProcessor::roleAccords);
@@ -3691,6 +3701,7 @@ void etapeN()
             p.apvts.getParameter ("role")->setValueNotifyingHost (role);
             p.apvts.getParameter ("partie")->setValueNotifyingHost (p.apvts.getParameter ("partie")->convertTo0to1 (role));
             p.apvts.getParameter ("motif")->setValueNotifyingHost (p.apvts.getParameter ("motif")->convertTo0to1 (5.0f));
+            reglagesDAvantY (p); // un Set 0.1.0 : un accord par mesure
             juce::MemoryBlock bloc;
             p.getStateInformation (bloc);
             auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
@@ -4208,7 +4219,8 @@ void etapeP()
             PluginProcessor p;
             p.apvts.getParameter ("partie")->setValueNotifyingHost (p.apvts.getParameter ("partie")->convertTo0to1 (partie));
             p.apvts.getParameter ("basse_jeu")->setValueNotifyingHost (p.apvts.getParameter ("basse_jeu")->convertTo0to1 (3.0f));
-            reglagesDAvantWB (p); // un etat 0.1.3 porte ses reglages d'arpege (1/16, gate 80 %)
+            reglagesDAvantWB (p);
+            reglagesDAvantY (p); // un etat 0.1.3 porte ses reglages d'arpege (1/16, gate 80 %)
             juce::MemoryBlock bloc;
             p.getStateInformation (bloc);
             auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
@@ -5512,6 +5524,7 @@ void etapeWB()
         {
             PluginProcessor p;
             reglagesDAvantWB (p);
+            reglagesDAvantY (p);
             p.apvts.getParameter ("communes")->setValueNotifyingHost (communes);
             p.apvts.getParameter ("sortie")->setValueNotifyingHost (1.0f); // 4 voix : la basse et les accords
             juce::String erreur;
@@ -6326,7 +6339,7 @@ void etapeXM()
     {
         PluginProcessor p;
         auto& m = p.lesMacros();
-        bool ok = p.getParameters().size() == 65 && idDe (p, 56) == "enchainer";
+        bool ok = p.getParameters().size() >= 65 && idDe (p, 56) == "enchainer"; // etape Y : + accords_gate (66)
         for (int k = 0; k < Macros::nb; ++k)
             ok = ok && idDe (p, 57 + k) == Macros::ids[k];
         ok = ok && m.page() == 0 && m.pageVue (0).nom == "Jeu" && m.pageVue (2).nom == juce::String::fromUTF8 ("Mélodie")
@@ -6581,6 +6594,329 @@ void etapeXM()
     }
 }
 
+//==============================================================================
+// Etape Y (CHAINE-5.md ; PALIER-4.md 4.6 ; retours 12 sur la 0.1.5 et 14 sur la 0.1.10) : duree et motif par case,
+// accords de 4 mesures (defaut des instances neuves), gate des accords. Fait quand : une case garde sa duree et son motif
+// (etat, emplacement), la lecture joue chaque accord sur toute sa duree sans le rejouer a chaque case, un etat 0.1.x
+// sonne pareil, captures, MP3 avant / apres.
+void etapeY()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto& base = compost_plugin::baseEmbarquee();
+    constexpr std::uint32_t voixHaut = 0xEu;
+    const auto attaques = [] (const std::vector<compost::NoteRythmee>& notes, double de, double a)
+    {
+        int n = 0;
+        for (const auto& x : notes)
+            n += x.debut >= de - 1.0e-9 && x.debut < a - 1.0e-9 ? 1 : 0;
+        return n;
+    };
+
+    // Instance neuve : 4 mesures par accord, gate 100 % ; la table : une case par accord, de 16 noires en 4/4.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        const auto t = p.chef().derniere();
+        const auto r = p.reglagesParametres();
+        verifier (r.mesuresParAccord == 4 && r.accordsParMesure == 1 && r.gateAccords == 100 && r.parCase.vide() && t.mesuresParAccord == 4
+                      && ! t.decoupee && t.cases == r.accords && std::abs (noiresParCase (t, 4.0) - 16.0) < 1.0e-9
+                      && p.apvts.getParameter ("duree_accord")->getCurrentValueAsText() == "4 mesures",
+                  "etape Y : instance neuve, 4 mesures par accord (une case de 16 noires), gate 100 %, aucune case a part");
+        // Melodie et batterie se comptent en vraies mesures : 4 mesures par case.
+        int nm = 0, nb = 0;
+        const auto* m = ligneDe (t, partieMelodie, nm);
+        const auto* bt = ligneDe (t, partieBatterie, nb);
+        float finM = 0.0f, finB = 0.0f;
+        for (int i = 0; i < nm; ++i)
+            finM = std::max (finM, m[i].fin);
+        for (int i = 0; i < nb; ++i)
+            finB = std::max (finB, bt[i].fin);
+        verifier (nm > 0 && nb > 0 && finM <= static_cast<float> (t.cases) + 1.0e-4f && finB <= static_cast<float> (t.cases) + 1.0e-4f && nb >= 16 * t.cases,
+                  "etape Y : 4 mesures, la melodie et la batterie remplissent le cycle (une mesure de batterie par mesure)",
+                  juce::String (nm) + " notes, " + juce::String (nb) + " frappes");
+    }
+
+    // Lecture a 4 mesures : un accord plaque attaque une fois par case (toutes les 16 noires), rien ne pend.
+    {
+        Banc b;
+        b.regler ("duree_accord", 3.0f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (16.0 * 4.0 * 60.0 / b.tete.bpm * 1.25);
+        b.tete.lecture = false;
+        b.secondes (0.2);
+        juce::String hors;
+        for (const auto& e : b.evenements)
+        {
+            const double noires = static_cast<double> (e.echantillon) * b.tete.bpm / (60.0 * b.frequence);
+            if (std::abs (noires / 16.0 - std::round (noires / 16.0)) > 1.0e-3)
+                hors << e.canal << ":" << e.hauteur << (e.on ? "+" : "-") << "@" << juce::String (noires, 2) << " ";
+        }
+        int attaquesHors = 0;
+        for (const auto& e : b.evenements)
+            if (e.on)
+            {
+                const double noires = static_cast<double> (e.echantillon) * b.tete.bpm / (60.0 * b.frequence);
+                const auto k = std::llround (noires / 16.0);
+                attaquesHors += std::llabs (frontiere (b, static_cast<double> (k) * 16.0) - e.echantillon) > 1 ? 1 : 0;
+            }
+        verifier (! b.evenements.empty() && attaquesHors == 0 && b.tenues() == 0 && incoherences (b) == 0,
+                  "etape Y : lecture a 4 mesures par accord : attaques aux debuts de case seulement, rien ne pend",
+                  hors.substring (0, 300) + " " + juce::String (b.tenues()) + " " + juce::String (incoherences (b)));
+    }
+
+    // Gate des accords : les frappes raccourcies, 100 % = les frappes telles quelles.
+    {
+        Reglages r;
+        Table plein, moitie;
+        std::string e1, e2;
+        r.motif = 0;
+        const bool a = composerTable (base, r, plein, e1);
+        r.gateAccords = 50;
+        const bool b = composerTable (base, r, moitie, e2);
+        const auto n1 = notesDuRole (plein, voixHaut, false, 4.0);
+        const auto n2 = notesDuRole (moitie, voixHaut, false, 4.0);
+        bool ok = a && b && n1.size() == n2.size() && ! n1.empty() && std::abs (moitie.frappes[0].fin - 0.5) < 1.0e-9;
+        for (size_t i = 0; ok && i < n1.size(); ++i)
+            ok = std::abs (n1[i].debut - n2[i].debut) < 1.0e-9 && std::abs ((n2[i].fin - n2[i].debut) - 0.5 * (n1[i].fin - n1[i].debut)) < 1.0e-9;
+        verifier (ok, "etape Y : gate des accords a 50 % : memes attaques, chaque note dure la moitie de sa frappe", juce::String (e1 + e2));
+    }
+
+    // Duree par case : la case 2 dure 2 mesures (les autres 1). Memes accords, memes voix ; la table se decoupe en cases
+    // d'une mesure, l'accord 2 en occupe deux et n'est pas rejoue a la seconde.
+    {
+        Reglages r;
+        r.accords = 4;
+        Table avant, apres;
+        std::string e1, e2;
+        const bool a = composerTable (base, r, avant, e1);
+        r.parCase.duree[1] = 3; // 2 mesures
+        const bool b = composerTable (base, r, apres, e2);
+        bool memes = a && b && apres.decoupee && apres.cases == 5 && longueurDe (apres, 1) == 2 && suiteDe (apres, 2) == 1
+                     && suiteDe (apres, 1) == 0 && caseDuCycle (apres, 2) == 1 && caseDuCycle (apres, 3) == 2 && caseDuCycle (apres, 4) == 3;
+        const int premiere[] = { 0, 1, 3, 4 };
+        for (int i = 0; memes && i < 4; ++i)
+            for (int v = 0; v < voixTable; ++v)
+                memes = memes && avant.hauteurs[i][v] == apres.hauteurs[premiere[i]][v]
+                        && std::string (avant.chiffrages[i]) == std::string (apres.chiffrages[premiere[i]]);
+        const auto notes = notesDuRole (apres, voixHaut, true, 4.0);
+        bool longue = attaques (notes, 8.0, 12.0) == 0;
+        for (const auto& n : notes)
+            if (std::abs (n.debut - 4.0) < 1.0e-9)
+                longue = longue && n.fin >= 12.0 - 1.0e-9; // jusqu'a la fin de l'accord (une note commune tenue va au-dela)
+        juce::String quoi;
+        for (int k = 0; k < apres.cases; ++k)
+            quoi << juce::String::fromUTF8 (apres.chiffrages[k]) << "(" << (int) apres.suite[k] << "/" << (int) apres.longueur[k] << ") ";
+        quoi << "| ";
+        for (int k = 0; k < avant.cases; ++k)
+            quoi << juce::String::fromUTF8 (avant.chiffrages[k]) << " ";
+        for (const auto& n : notes)
+            quoi << juce::String (n.debut) << "-" << juce::String (n.fin) << " ";
+        verifier (memes && longue, "etape Y : duree par case : l'accord 2 dure 2 mesures (cases 2 et 3 de la table), memes accords et memes voix, pas rejoue",
+                  juce::String (e1 + e2) + " " + juce::String (apres.cases) + " " + quoi + (memes ? " memes" : " differents"));
+        // Une demi-mesure et 4 mesures : cases d'une demi-mesure ; trop de cases : refuse avec un message.
+        Reglages m;
+        m.accords = 3;
+        m.parCase.duree = { 1, 4, 2, 0, 0, 0, 0, 0 };
+        Table t;
+        std::string e3;
+        const bool mixte = composerTable (base, m, t, e3) && t.accordsParMesure == 2 && t.cases == 2 * (1 + 8 + 2) && t.decoupee
+                           && std::abs (noiresParCase (t, 4.0) - 2.0) < 1.0e-9;
+        Reglages trop;
+        trop.accords = 8;
+        trop.parCase.duree = { 1, 4, 4, 4, 4, 4, 4, 4 };
+        Table t2;
+        std::string e4;
+        const bool refuse = ! composerTable (base, trop, t2, e4) && e4.find ("trop long") != std::string::npos;
+        verifier (mixte && refuse, "etape Y : 1/2 et 4 mesures dans un cycle (cases d'une demi-mesure, cycle joue deux fois si impair) ; au-dela de 64 cases, refuse avec un message",
+                  juce::String (e3) + " / " + juce::String (e4) + " / " + juce::String (t.cases));
+    }
+
+    // Motif par case : la case 1 joue en croches (son motif), les autres plaquees (le motif du role).
+    {
+        int croches = -1;
+        for (int k = 0; k < nbMotifs; ++k)
+            if (std::string (motifsDuPlugin[k]).find ("croche") != std::string::npos)
+            {
+                croches = k;
+                break;
+            }
+        Reglages r;
+        r.accords = 4;
+        r.parCase.motif[0] = static_cast<std::int16_t> (croches + 1);
+        Table t;
+        std::string e;
+        const bool a = croches > 0 && composerTable (base, r, t, e);
+        const auto notes = notesDuRole (t, voixHaut, false, 4.0);
+        verifier (a && t.nbAutres == 1 && t.motifDe[0] == 1 && t.motifDe[1] == 0 && t.autres[0].motif == croches
+                      && attaques (notes, 0.0, 4.0) > attaques (notes, 4.0, 8.0) && attaques (notes, 4.0, 8.0) == 3,
+                  "etape Y : motif par case : la case 1 a son motif, les autres celui du role",
+                  juce::String (croches >= 0 ? motifsDuPlugin[croches] : "?") + " " + juce::String (attaques (notes, 0.0, 4.0)) + " / " + juce::String (attaques (notes, 4.0, 8.0)) + " " + juce::String (e));
+    }
+
+    // Lecture : le chef (accords) avec la case 2 sur 2 mesures et la case 1 en croches. Aucune attaque au debut de la
+    // seconde mesure de l'accord 2, des attaques en croches dans la case 1, rien ne pend a l'arret.
+    {
+        Banc b;
+        int croches = 0;
+        for (int k = 0; k < nbMotifs; ++k)
+            if (std::string (motifsDuPlugin[k]).find ("croche") != std::string::npos)
+            {
+                croches = k;
+                break;
+            }
+        b.plugin->reglerCase (1, 3, 0);
+        b.plugin->reglerCase (0, 0, croches + 1);
+        b.plugin->chef().attendre (20000);
+        const auto t = b.plugin->chef().derniere();
+        const double cycle = 5.0 * 4.0;
+        b.secondes (2.0 * cycle * 60.0 / b.tete.bpm + 0.1);
+        b.tete.lecture = false;
+        b.secondes (0.2);
+        int auMilieu = 0, dansLaPremiere = 0;
+        for (const auto& e : b.evenements)
+        {
+            if (! e.on || e.canal != 2)
+                continue;
+            const double noires = static_cast<double> (e.echantillon) * b.tete.bpm / (60.0 * b.frequence);
+            const double dans = std::fmod (noires + 1.0e-6, cycle);
+            auMilieu += std::abs (dans - 8.0) < 1.0e-3 ? 1 : 0;
+            dansLaPremiere += dans < 4.0 - 1.0e-3 ? 1 : 0;
+        }
+        verifier (t.decoupee && t.cases == 5 && auMilieu == 0 && dansLaPremiere >= 8 * 3 && b.tenues() == 0 && incoherences (b) == 0,
+                  "etape Y : lecture : l'accord de 2 mesures n'est pas rejoue a sa seconde mesure, la case 1 joue son motif, rien ne pend",
+                  juce::String (auMilieu) + " au milieu, " + juce::String (dansLaPremiere) + " dans la case 1");
+    }
+
+    // Etat : les champs par case se gardent (etat et emplacement) ; un etat 7 (sans eux ni gate) se relit comme avant.
+    {
+        PluginProcessor p;
+        p.reglerCase (2, 4, 7);
+        p.apvts.getParameter ("accords_gate")->setValueNotifyingHost (p.apvts.getParameter ("accords_gate")->convertTo0to1 (0.4f));
+        p.synchroniserEmplacement();
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto lu = q.parCasesCourantes();
+        const bool garde = lu.duree[2] == 4 && lu.motif[2] == 7 && lu.duree[1] == 0
+                           && std::abs (q.apvts.getRawParameterValue ("accords_gate")->load() - 0.4f) < 1.0e-4f;
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->setAttribute ("version_etat", 7);
+        if (auto* e = xml->getChildByAttribute ("id", "accords_gate"))
+            xml->removeChildElement (e, true);
+        const auto retirer = [] (juce::XmlElement* x)
+        {
+            for (int i = 0; x != nullptr && i < accordsMax; ++i)
+            {
+                x->removeAttribute ("d" + juce::String (i));
+                x->removeAttribute ("m" + juce::String (i));
+                x->removeAttribute ("accords_gate");
+            }
+        };
+        retirer (xml->getChildByName ("CASES"));
+        if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+            for (auto* e : tous->getChildIterator())
+                retirer (e);
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        PluginProcessor v;
+        v.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        v.synchroniserEmplacement();
+        const bool ancien = v.parCasesCourantes().vide() && std::abs (v.apvts.getRawParameterValue ("accords_gate")->load() - 1.0f) < 1.0e-4f
+                            && v.reglagesParametres().gateAccords == 100;
+        verifier (garde && ancien, "etape Y : etat 8 : duree et motif de chaque case et gate relus ; un etat 7 : tout comme la progression, gate 100 %");
+    }
+
+    // Interface : le bandeau du selecteur porte "Duree de cet accord" et "Motif de cet accord" ; la case marquee.
+    {
+        auto banc = std::make_unique<Banc>();
+        auto& p = *banc->plugin;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        if (editeur != nullptr)
+        {
+            editeur->adapter();
+            auto& sel = editeur->selecteurOuvert();
+            ok = ! sel.menuDuree().isVisible();
+            editeur->ouvrirSelecteur (1);
+            ok = ok && sel.menuDuree().isVisible() && sel.menuMotif().isVisible() && sel.menuDuree().getSelectedId() == 1
+                 && sel.menuMotif().getSelectedId() == 1 && sel.menuMotif().getRight() <= sel.getWidth();
+            sel.menuDuree().setSelectedId (4, juce::sendNotificationSync); // 2 mesures
+            sel.menuMotif().setSelectedId (2 + 5, juce::sendNotificationSync);
+            const auto pc = p.parCasesCourantes();
+            ok = ok && pc.duree[1] == 3 && pc.motif[1] == 6;
+            const auto numero = p.chef().derniere().numero;
+            const auto fin = juce::Time::getMillisecondCounter() + 20000;
+            while (juce::Time::getMillisecondCounter() < fin && p.chef().derniere().numero == numero)
+                juce::Thread::sleep (10);
+            ok = ok && p.chef().derniere().decoupee;
+            editeur->ouvrirSelecteur (2);
+            ok = ok && sel.menuDuree().getSelectedId() == 1;
+            editeur->ouvrirSelecteur (1);
+            ok = ok && sel.menuDuree().getSelectedId() == 4 && sel.menuMotif().getSelectedId() == 7;
+            editeur->repaint();
+            ecrire (*ed, "compost-y-chef-100.png", 2.0f);
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-y-chef-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+        }
+        verifier (ok, "etape Y : interface : Duree et Motif de cet accord dans le bandeau du selecteur, relies a la case ouverte");
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+
+    // Rendu d'ecoute (COMPOST_CAPTURE) : l'Ecoute d'un chef en 4 voix (basse et accords), 110 BPM, accords d'une mesure :
+    // 8 mesures comme avant, puis 10 avec la case 2 sur 2 mesures, la case 1 en croches et un gate de 60 %.
+    if (capture.isNotEmpty())
+    {
+        Banc b;
+        b.tete.bpm = 110.0;
+        b.regler ("temoin", 45.0f);
+        b.regler ("sortie", 1.0f);
+        juce::String erreur;
+        b.plugin->chef().attendre (20000);
+        std::vector<float> son;
+        b.enregistrement = &son;
+        const double mesure = 4.0 * 60.0 / b.tete.bpm;
+        b.secondes (8.0 * mesure);
+        int croches = 0;
+        for (int k = 0; k < nbMotifs; ++k)
+            if (std::string (motifsDuPlugin[k]).find ("croche") != std::string::npos)
+            {
+                croches = k;
+                break;
+            }
+        b.plugin->reglerCase (1, 3, 0);
+        b.plugin->reglerCase (0, 0, croches + 1);
+        b.regler ("accords_gate", 0.6f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (10.0 * mesure);
+        b.tete.lecture = false;
+        b.secondes (1.0);
+        juce::AudioBuffer<float> rendu (2, static_cast<int> (son.size()));
+        for (int c = 0; c < 2; ++c)
+            rendu.copyFrom (c, 0, son.data(), static_cast<int> (son.size()));
+        juce::File f = juce::File (capture).getChildFile ("y-avant-apres.wav");
+        f.deleteFile();
+        if (auto flux = std::unique_ptr<juce::OutputStream> (f.createOutputStream()))
+            if (auto ecrivain = juce::WavAudioFormat().createWriterFor (flux, juce::AudioFormatWriterOptions().withSampleRate (48000.0).withNumChannels (2).withBitsPerSample (16)))
+                ecrivain->writeFromAudioSampleBuffer (rendu, 0, rendu.getNumSamples());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -6611,6 +6947,7 @@ int main()
     etapeWB();
     etapeX();
     etapeXM();
+    etapeY();
 
     {
         Banc b;
