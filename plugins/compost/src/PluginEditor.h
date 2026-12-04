@@ -406,6 +406,7 @@ public:
     static constexpr float paliers[nbPaliers] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
     float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
     void choisirEchelle (float e);
+    void releverTaille(); // le menu Taille montre le palier courant, ou la taille reglee au coin
     // Taille de depart d'un etat garde : une taille au rapport de la page la reprend ; une autre (avant 0.1.6) : 100 %.
     static juce::Point<int> tailleDepart (int largeur, int hauteur) noexcept;
 

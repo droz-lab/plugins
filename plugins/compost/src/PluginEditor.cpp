@@ -645,6 +645,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const bool estChef = chef();
     entrantesDessinees = 0;
     porteesDessinees = 0;
+    actualiser(); // ne fait rien si rien n'a bouge (une nouvelle table peut deplacer les portees, donc leurs boutons)
 
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
     {
@@ -2106,6 +2107,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     dernierEtat = etat();
     adapter();
+    releverTaille();
     startTimerHz (10);
 }
 
@@ -2309,20 +2311,7 @@ void PluginEditor::timerCallback()
     const int courant = processor.emplacementCourant();
     for (int k = 0; k < PluginProcessor::nbEmplacements; ++k)
         emplacements[k].setToggleState (k == courant, juce::dontSendNotification);
-    {
-        // Le menu Taille montre le palier courant, ou la taille reglee au coin ("83 %").
-        int palier = 0;
-        for (int k = 0; k < nbPaliers; ++k)
-            if (std::abs (echelle() - paliers[k]) < 0.01f)
-                palier = k + 1;
-        if (palier > 0)
-            taille.setSelectedId (palier, juce::dontSendNotification);
-        else if (! taille.isPopupActive())
-        {
-            taille.setSelectedId (0, juce::dontSendNotification);
-            taille.setText (juce::String (juce::roundToInt (echelle() * 100.0f)) + " %", juce::dontSendNotification);
-        }
-    }
+    releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
 
     if (valeur (processor, "mode") != dernierMode || processor.roleDeLaPiste() != dernierePartie)
@@ -2361,6 +2350,22 @@ void PluginEditor::timerCallback()
 void PluginEditor::paint (juce::Graphics& g)
 {
     g.fillAll (c::background); // le contenu se dessine a l'echelle par-dessus (peindre)
+}
+
+void PluginEditor::releverTaille()
+{
+    // Le menu Taille montre le palier courant, ou la taille reglee au coin ("83 %").
+    int palier = 0;
+    for (int k = 0; k < nbPaliers; ++k)
+        if (std::abs (echelle() - paliers[k]) < 0.01f)
+            palier = k + 1;
+    if (palier > 0)
+        taille.setSelectedId (palier, juce::dontSendNotification);
+    else if (! taille.isPopupActive())
+    {
+        taille.setSelectedId (0, juce::dontSendNotification);
+        taille.setText (juce::String (juce::roundToInt (echelle() * 100.0f)) + " %", juce::dontSendNotification);
+    }
 }
 
 juce::String PluginEditor::etatCourt (bool ligneDuHaut) const
