@@ -86,3 +86,8 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
 - 2026-12-03, Fx, verifie. "MIDI From" = une piste dont la chaine commence par un device Max for Live : seuls "Pre FX" et "Post FX" sont proposes (un VST3 qui sort du MIDI apparait, lui, par son nom). "Post FX" donne le MIDI apres les effets MIDI, avant l'instrument : c'est ce qui sert a enregistrer la sortie du device.
 - 2026-12-03, Fx, verifie. Piloter Live par script (AbletonLiveMCP) : un appel tient le fil principal de Live, les vu-metres et le transport ne bougent pas pendant un `time.sleep` dans le meme appel. Lire un niveau ou attendre la lecture : appels separes. Apres l'ouverture d'un autre Set, ce script peut rester hors service (`Scope unavailable`) ; LiveMCP continue de repondre.
 - 2026-12-03, fx (Claude), verifie. La Release d'un plugin prend `NOTES.md` comme texte : au-dela de 125 000 caracteres, GitHub refuse (HTTP 422, "body is too long") et la Publication echoue, sans Release ni catalogue (Compost 0.1.4 et 0.1.5). Garder NOTES.md sous cette taille : sortir les vieux journaux dans un fichier a part du plugin.
+
+- 2026-12-04, fx (Claude) : sortie bloquee par le Mac. Aucune machine Mac libre : le job Mac de la Sortie est annule
+  au bout de 15 minutes, le Verdict le compte comme abandonne (le `continue-on-error` ne couvre pas l'annulation), la
+  publication est sautee et le menage retirait quand meme l'ancienne version. Corrige : pas de Mac a la sortie, pas de
+  menage sans publication.

@@ -103,7 +103,10 @@ jobs:
     with:
       # Le centre seul : on compile quand meme le modele, pour ne pas recompiler tous les plugins.
       plugins: ${{ needs.lire.outputs.dossiers || '_modele' }}
-      mac: ${{ needs.lire.outputs.dossiers != '' }}
+      # Pas de Mac a la sortie (decision de Fx du 30/11 : le collectif travaille sous Windows). Le 04/12, faute de
+      # machine Mac libre, le job Mac a ete annule deux fois, le Verdict l'a compte comme abandonne et Compost 0.1.14
+      # n'est pas sortie. Le Mac reste possible a la main : Actions > Compilation > Run workflow, case "mac".
+      mac: false
       centre: ${{ needs.lire.outputs.centre == 'oui' }}
 
   publier:
@@ -172,9 +175,10 @@ jobs:
 
   menage:
     name: Menage des anciennes versions
-    # Tourne meme s'il n'y avait rien a publier, jamais si une publication a echoue.
-    needs: [lire, publier]
-    if: always() && needs.lire.result == 'success' && (needs.publier.result == 'success' || needs.publier.result == 'skipped')
+    # Tourne meme s'il n'y avait rien a publier, jamais si une publication a echoue ou a ete sautee parce que la
+    # compilation a echoue (le 04/12, la 0.1.13 de Compost a ete retiree alors que la 0.1.14 n'etait pas sortie).
+    needs: [lire, compiler, publier]
+    if: always() && needs.lire.result == 'success' && (needs.publier.result == 'success' || (needs.publier.result == 'skipped' && needs.compiler.result == 'skipped'))
     runs-on: ubuntu-latest
     permissions:
       contents: write # supprimer des Releases et leurs etiquettes
