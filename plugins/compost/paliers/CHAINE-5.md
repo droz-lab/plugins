@@ -224,6 +224,6 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
 | Z | trig_01VtSmub92DN5ebWBkkgvZhu | fx/compost-notes-portee |
 | ZM | trig_01DmVrif4iEBw1VaNWCwaTcL | fx/compost-melodie-phrase |
 | veilleur | trig_016pSzMJjNi22J32xZAfNgUY (toutes les heures, a la 41e minute) | - |
-| notes de Fx | a creer (refusee le 04/12 depuis la conversation ; regle 15) | fx/compost-notes-AAAA-MM-JJ |
+| notes de Fx | trig_01T6J2sFTNS9tFaRsyJAUGTW (toutes les 3 heures a la 17e minute, heure de Paris ; regle 15) | fx/compost-notes-AAAA-MM-JJ |
 
 W lancee le 04/12 par la conversation, apres la fusion de cette revision.
