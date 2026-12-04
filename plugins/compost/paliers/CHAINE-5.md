@@ -6,6 +6,13 @@ modele de `CHAINE-4.md`, d'apres `PALIER-4.md` (sections 4, 9 a 12), `../DECISIO
 l'artefact de la maquette au moment d'ecrire (03/12 vers 23 h). Un retour de Fx qui arrive avant ou pendant la chaine
 fait foi sur cette consigne : l'etape le suit et le note.
 
+Decisions du 04/12 (DECISIONS.md, "Questions de PALIER-4.md tranchees avant la chaine 5") : la chaine part apres les
+reviews detaillees de Fx sur la 0.1.10 (il dit "go" dans la conversation DROZ LAB ; ses reviews sont recopiees dans
+DECISIONS.md et l'etape W les integre d'abord) ; geste unique, pupitre synchro avec le chef, menu des modes et "Ecoute"
+gardes ; muet par role mappable ; forme : a la main ou par pad, plus un interrupteur "enchainer" ; duree et motif par
+case avant l'edition des notes ; accords hors de la grille de la batterie pour l'instant ; device Max refait avec un
+choix Batterie ; reglages de la batterie dans les emplacements ; test final par une personne choisie par Fx.
+
 Ou en est Compost (0.1.10) : moteur complet pour les accords, la basse, l'arpege, la melodie, les voix elastiques, la
 batterie, le navigateur unifie et les formes ; le plugin joue cinq roles (Basse, Accords, Arpege, Melodie, Batterie)
 avec l'interface d'avant la refonte. Fx a valide la direction de la maquette
@@ -56,14 +63,17 @@ la fin de la chaine ; le recap du matin fait le reste.
   role a gauche cliquable, "+" sous la derniere portee (menu des roles), "x" sur une portee (le role ne joue plus, ses
   reglages gardes), haut-parleur muet par portee ; panneau a droite qui montre les reglages complets de ce qu'on clique
   (role, case, progression), titre en clair et phrase d'aide sous chaque reglage ; le selecteur d'accords passe dans le
-  panneau ; plus de cadre secondaire. Pupitre : sa seule portee et son panneau. Parametre "muet" par role (question 7,
-  SUPPOSE a). Envisager le reglage "piste" a 16 valeurs qui remplacerait `partie` + `batterie` (avec un device Max
-  refait, l'ancien garde en alias), seulement si la refonte en a besoin. Fait quand : capture chef et pupitre a 100 % et
+  panneau ; plus de cadre secondaire. Pupitre : sa seule portee et son panneau. Un reglage "muet" par role (decision
+  du 04/12, question 7), automatisable et mappable, commande par le haut-parleur de la portee. D'abord : les reviews de
+  Fx sur la 0.1.10 (DECISIONS.md) qui touchent ce qui existe. Aussi : device Max refait (`m4l/build.py`, Compost.amxd)
+  avec un choix Batterie au menu Role, relie au reglage `batterie` (le choix d'un autre role l'eteint) ; reglages de la
+  batterie ranges dans les emplacements (etat : un emplacement d'avant les lit a leur defaut). Fait quand : capture chef et pupitre a 100 % et
   150 % comparee a la maquette et a `docs/habillage.png`, un Set 0.1.10 rouvert sonne pareil, tests et pluginval verts.
 - **X** (fx/compost-refonte-navigateur-forme) : le navigateur unifie en facade (4.4 : liste commune -> rare, chiffrage
   en grand, etiquettes de style en filtre sur les 12 poids, 🎲 pres de la position, `rang` mappable, graine hors facade)
   et la forme du morceau (section 6 : parametre `forme`, bande de parties au-dessus des portees, partie choisie a la
-  main ou par pad, question 5 SUPPOSE a), moteur de l'etape U. Fait quand : la liste est celle de la 0.1.9 ligne a ligne,
+  main ou par pad, plus un interrupteur "enchainer" mappable qui fait enchainer seul les parties de la forme en
+  lecture, changement au debut de la mesure suivante : decision du 04/12, question 5 c), moteur de l'etape U. Fait quand : la liste est celle de la 0.1.9 ligne a ligne,
   un etat 0.1.x retrouve sa progression et ses emplacements, capture.
 - **Y** (fx/compost-cases-duree-motif) : duree et motif par case (4.6, retour 12) : moteur (deux champs par case dans
   la recette, regles et tests), plugin (panneau de la case : "Duree de cet accord", "Motif de cet accord", marque sur la
@@ -75,8 +85,8 @@ la fin de la chaine ; le recap du matin fait le reste.
   montree en notes (deux poignees, "de Mi4 a Mi5"), phrase en crans 1, 2, 4, 8, 16, forme de la phrase (aa' puis ab,
   aaba, abac, periode, phrase-sentence) d'apres les formes documentees et les generateurs existants (sources lues
   avant), lettres au-dessus de la portee de la melodie ; densite en 3 crans. Moteur puis plugin, rendu MP3 par forme.
-  FIN DE CHAINE : test final des 5 taches de compo (PALIER-4.md section 11) prepare pour une personne qui n'a jamais
-  touche un VST (fiche d'essai dans `docs/`), CHAINE-6.md (plus tard du retour 18 : sidechain / ducking MIDI, courbes
+  FIN DE CHAINE : test final des 5 taches de compo (PALIER-4.md section 11) : fiche d'essai imprimable (5 taches, ce
+  qu'on observe, ou ca bloque) dans `docs/`, que Fx fait passer a une personne de son choix qui n'a jamais touche un VST, CHAINE-6.md (plus tard du retour 18 : sidechain / ducking MIDI, courbes
   de messages MIDI, grooves ; accords sur les accents de la batterie, question 9 ; Nappe, Contrechant ; batterie hors
   4/4), notification push a Fx.
 
@@ -86,17 +96,18 @@ sources, swing chiffre). Hors perimetre de la chaine 5.
 
 ## Taches planifiees de la chaine 5 (a creer depuis la conversation DROZ LAB)
 
-Une tache planifiee ne peut pas en creer d'autres seule : Fx (ou Claude dans une conversation avec lui) les cree, la
-derniere d'abord pour connaitre les identifiants, puis lance W a la main et la desactive aussitot (regle 3). Chaque
-tache declenche la suivante (regle 2). Heures de Paris, secours seulement, comptees depuis le lancement de W (T0) :
+Creees le 04/12 depuis la conversation DROZ LAB, sans heure (elles ne partent que par fire_trigger : pas d'heure de
+secours, donc pas de double lancement) ; les identifiants sont dans le tableau. Au "go" de Fx, la conversation lance W
+(fire_trigger). Chaque tache declenche la suivante (regle 2 : la desactivation qui suit reste utile si une heure est
+ajoutee plus tard). Colonne heure : celle qu'on pourrait ajouter comme secours, comptee depuis le lancement de W (T0) :
 
 | Etape | Nom de la tache | Branche | Heure de secours |
 |---|---|---|---|
-| W | Compost chaine 5, etape W : portees par role et panneau lateral | fx/compost-refonte-portees | T0 + 5 h |
-| X | Compost chaine 5, etape X : navigateur et forme en facade | fx/compost-refonte-navigateur-forme | T0 + 10 h |
-| Y | Compost chaine 5, etape Y : duree et motif par case | fx/compost-cases-duree-motif | T0 + 15 h |
-| Z | Compost chaine 5, etape Z : edition des notes dans la portee | fx/compost-notes-portee | T0 + 20 h |
-| ZM | Compost chaine 5, etape ZM : melodie, etendue et phrase, puis chaine 6 | fx/compost-melodie-phrase | T0 + 25 h |
+| W | Compost chaine 5, etape W : portees par role et panneau lateral | fx/compost-refonte-portees | T0 + 5 h (tache a creer : refusee le 04/12 dans la conversation, a demander dans un nouveau message) |
+| X | Compost chaine 5, etape X : navigateur et forme en facade (trig_016M2rvMbC5vgEDYbCfMy8TJ) | fx/compost-refonte-navigateur-forme | T0 + 10 h |
+| Y | Compost chaine 5, etape Y : duree et motif par case (trig_01GFB6jfALgpjf6ZJU1XpD6L) | fx/compost-cases-duree-motif | T0 + 15 h |
+| Z | Compost chaine 5, etape Z : edition des notes dans la portee (trig_011u5Liarop89JyQYJpK97sy) | fx/compost-notes-portee | T0 + 20 h |
+| ZM | Compost chaine 5, etape ZM : melodie, etendue et phrase, puis chaine 6 (trig_01NXuNHM9iYjDkgHqTaAPBLp) | fx/compost-melodie-phrase | T0 + 25 h |
 
 Texte de chaque tache (modele) : "VERROU ANTI-DOUBLON : [regle 1 de CHAINE-5.md, avec l'identifiant de la tache et la
 branche]. Chaine 5 de Compost (droz-lab/plugins, plugins/compost), etape X. [Autorisations de Fx du 03/12, comme dans
