@@ -210,7 +210,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | graine | Graine | 0 a 9999 | 0 | 0 : la progression visee par le rang. Autre valeur : une voisine tiree pres du rang (a plus ou moins 5 % de masse), toujours la meme pour une valeur ; automatisable et mappable dans Live. Le de de la banque (ex-"Nouvelle", 0.1.6) en tire une autre (1 a 9999) ; hors facade depuis 0.1.11 |
 | accords | Accords | 2 a 8 | 4 | Longueur du cycle |
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
-| duree_accord | Duree | 2 mesures, 1 mesure, 1/2 mesure | 1 mesure | Duree d'un accord (rythme harmonique). 1/2 mesure et cycle impair : le cycle est joue deux fois |
+| duree_accord | Duree | 2 mesures, 1 mesure, 1/2 mesure, 4 mesures (valeurs 0 a 3, 4 mesures ajoute en fin de liste a la 0.1.15) | 4 mesures (1 mesure avant 0.1.15) | Duree d'un accord (rythme harmonique), que prend chaque case "comme le cycle". 1/2 mesure et cycle impair : le cycle est joue deux fois. Menu (0.1.15). Une automation ou un mappage enregistre en valeur de 0 a 1 avant la 0.1.15 se decale (3 valeurs devenues 4) ; l'etat, lui, garde la valeur |
+| accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7 |
 | style | (muet) | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.11. Un etat d'avant : la famille devient des poids (Classique -> Classique ; Rock/Pop/Folk, Electro, Perso -> Pop rock ; Jazz/Funk/Hip-hop -> Jazz, un peu de Soul et funk), et sert a redonner la progression d'un etat d'avant 0.0.10 |
@@ -416,6 +417,16 @@ bandeau des motifs.
   sur le fil de message, jamais sur le fil audio ; la nouvelle table entre a la mesure suivante.
 - Cases du cycle : chacune est imposee (un chiffrage classique lu dans la gamme, "V7") ou libre (donnee par la
   progression choisie). Une case au-dela de la longueur du cycle est gardee et revient si le cycle s'allonge.
+- Duree et motif par case (0.1.15, etape Y ; PALIER-4.md 4.6) : chaque case a deux champs, rangés avec elle (etat et
+  emplacements, `d0` a `d7` et `m0` a `m7`) : "Duree de cet accord" (comme le cycle, 1/2, 1, 2, 4 mesures) et "Motif de
+  cet accord" (comme le role, ou un motif de la liste), dans le bandeau du selecteur quand une case est ouverte ; une
+  case qui differe porte un coin creux en haut a droite de son chiffrage. Les accords ne changent pas (la progression
+  est composee comme avant). Si les durees different, la table se decoupe en cases d'une unite, la plus petite duree du
+  cycle : un accord en occupe plusieurs (sa boite sur la partition les couvre toutes), son motif se lit depuis son
+  debut, sur toute sa duree, et il n'est pas rejoue au passage d'une case a la suivante ; basse, arpege, melodie et
+  batterie se calculent sur cette grille (une basse tenue tient tout l'accord). Au plus 64 cases : au-dela (des
+  demi-mesures et des accords de 4 mesures, total impair qui fait jouer le cycle deux fois), la composition est refusee
+  avec un message et la table d'avant reste. Un etat d'avant 0.1.15 : tout "comme le cycle", "comme le role".
 - Progression choisie (0.0.10 ; DECISIONS.md, reponse 8) : son identite est la suite de ses accords. Elle est
   enregistree dans l'etat (enfant CHOIX) et dans chaque emplacement, et la recette les ecrit tous comme cases. Elle vaut
   pour ses reglages (gamme, poids des styles, sons, longueur, cases fixees, rang, graine) : l'un d'eux bouge, et le chef en
@@ -567,6 +578,13 @@ reglage ; etat (page et assignations gardees, rien ne s'applique au rechargement
 seme (deux instances, memes valeurs), annulable exactement, rejouable, macro libre immobile ; interface (bandeau sous le
 bandeau superieur, potards relies, detail, Assigner puis un geste, Min / Max, retrait, de et Annuler, pupitre).
 
+Etape Y (0.1.15) : instance neuve a 4 mesures (melodie et batterie remplissent le cycle) ; lecture a 4 mesures sans
+attaque hors des debuts de case ; gate a 50 % (memes attaques, notes de moitie) ; duree par case (memes accords et
+memes voix, accord de 2 mesures pas rejoue, notes communes tenues au-dela) ; 1/2 et 4 mesures dans un cycle, refus
+au-dela de 64 cases ; 4 mesures et une case de 2 (toutes les lignes jouent) ; motif par case ; lecture d'un chef avec
+une case de 2 mesures et une case en croches (rien au milieu de l'accord long, rien ne pend) ; etat 8 relu, etat 7
+comme avant ; interface (menus de la case relies). Les tests d'avant remettent 1 mesure (`reglagesDAvantY`).
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -575,6 +593,13 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Chaine 5, etape Y (0.1.15). SUPPOSE : "4 mesures" ajoute au reglage Duree (pas un nouveau reglage), defaut des
+  instances neuves ; Duree en menu plutot qu'en crans (ses valeurs ne sont pas dans l'ordre) ; le gate des accords va
+  de 10 a 100 % (pas de liaison au-dela), 100 % par defaut ; le motif d'un accord de plusieurs cases se lit depuis son
+  debut ; une basse tenue tient tout l'accord, les autres jeux de basse et l'arpege (redemarrage "a chaque accord")
+  repartent a chaque case de la grille d'unite ; les deux menus de la case sont dans le bandeau du selecteur, sous les
+  accords du mode. Ornements d'accords : pas encore construits (reste de l'etape, NOTES.md).
 
 - Chaine 5, etape XM (0.1.14). SUPPOSE : quatre pages fixes (Jeu, Rythme, Melodie, Libre), modifiables, sans page
   ajoutee ni renommee ; 6 reglages par macro ; une macro n'a pas de nom a elle (celui de son reglage, sinon "Macro n",
