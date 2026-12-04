@@ -174,7 +174,7 @@ const juce::String& Cycle::affiche (const compost_plugin::Table& t, int k)
 
 void Cycle::rafraichir (const compost_plugin::Table& t)
 {
-    const int communes = valeur (processor, "communes");
+    const int communes = valeur (processor, "communes") + 2 * valeur (processor, "communes_basse");
     const double mesure = processor.vuMesureNoires.load();
     if (lignesPretes && t.numero == numeroVu && communes == communesVues && mesure == mesureVue && t.cases == casesVues)
         return;
@@ -183,7 +183,7 @@ void Cycle::rafraichir (const compost_plugin::Table& t)
     mesureVue = mesure;
     casesVues = t.cases;
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
-        lignes[static_cast<size_t> (r)] = compost_plugin::portee::ligneJouee (t, r, communes == 0, mesure);
+        lignes[static_cast<size_t> (r)] = compost_plugin::portee::ligneJouee (t, r, processor.tenirCommunes (r), mesure);
     lignesPretes = true;
 }
 
@@ -357,7 +357,7 @@ void Cycle::actualiser()
     const int posees = processor.porteesVues();
     const int mode = valeur (processor, "mode");
     if (posees == porteesVues && mode == modeVu && getLocalBounds() == boundsVus && table.numero == numeroPlace && lignesPretes
-        && table.numero == numeroVu && valeur (processor, "communes") == communesVues)
+        && table.numero == numeroVu && valeur (processor, "communes") + 2 * valeur (processor, "communes_basse") == communesVues)
         return;
     porteesVues = posees;
     modeVu = mode;

@@ -159,6 +159,12 @@ public:
     // l'hote (il ne change pas le son : c'est le muet qui fait taire).
     static const char* const idsMuets[compost_plugin::nbRoles];
     bool muet (int role) const noexcept;
+    /** Notes communes tenues (vrai) ou rejouees pour ce role : "communes_basse" pour la basse, "communes" sinon
+        (etape WB). Fil de message (affichage, clip). */
+    bool tenirCommunes (int role) const noexcept
+    {
+        return (role == roleBasse ? pCommunesBasse : pCommunes)->load() < 0.5f;
+    }
     std::atomic<int> portees { (1 << compost_plugin::nbRoles) - 1 };
     // Les portees a montrer : celles de l'instance sur un chef, celles du chef meneur sur un pupitre qui en voit un.
     int porteesVues() const noexcept;
@@ -375,6 +381,7 @@ private:
     std::atomic<float>* pTexture = nullptr;
     std::atomic<float>* pEmplacement = nullptr;
     std::atomic<float>* pCommunes = nullptr;
+    std::atomic<float>* pCommunesBasse = nullptr; // etape WB : la basse a son reglage
     std::atomic<float>* pChiffrage = nullptr;
     std::atomic<float>* pPort = nullptr;
     std::atomic<float>* pPartie = nullptr;
