@@ -54,17 +54,36 @@ public:
     void resized() override { if (placer) placer(); }
 };
 
-/** Le cycle : une case par accord, son chiffrage en haut, et les quatre voix sur un grand systeme (cle de sol, cle de
-    fa, armature, rondes, alterations, nom de chaque note a cote de sa tete ; basse et tenor en bas, alto et soprano en
-    haut). La case jouee est en orange. Une case imposee porte un carre plein (reglee ici), une case libre le mot
-    "libre" (tiree par la graine). Clic sur une case : "clic" recoit l'indice dans le cycle (0 a accords - 1). Lit tout
-    par std::atomic ou par des copies prises sur le fil de message ; jamais rien du fil audio. Le dessin de la portee
-    est dans Portee.h (modele et rendu separes, pour la future page Partition). */
+/** Bouton haut-parleur d'une portee (etape W, decision du 04/12 : un muet par role). Allume = le role est muet (le
+    haut-parleur est barre et eteint). Couleurs et epaisseurs de droz::ui ; a verser a droz::ui avec Crans et le de
+    (PR `commun:` a proposer). A relier au parametre "muet_..." par un ButtonAttachment. */
+class BoutonSon final : public juce::Button
+{
+public:
+    BoutonSon() : juce::Button ("son") { setClickingTogglesState (true); }
+    void paintButton (juce::Graphics&, bool survole, bool enfonce) override;
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BoutonSon)
+};
+
+/** Le cycle en partition d'orchestre (etape W, CHAINE-5.md ; retour 7 de Fx du 04/12) : une portee par role, empilees
+    (Accords, Basse, Arpege, Melodie, Batterie en portee de percussion). Chaque portee montre ce que le role joue
+    vraiment sur le cycle (Portee.h, ligneJouee) : les notes a leur date, un trait pour leur duree. Le chiffrage est
+    au-dessus de la premiere portee, la case jouee est en orange, un trait orange suit la lecture. Cliquer une portee
+    ou son nom la selectionne : c'est le role de la piste (PluginProcessor::choisirRole). Clic sur une case : on entend
+    son accord, et sur un chef "clic" recoit l'indice dans le cycle (le selecteur s'ouvre) ; clic sur un chiffrage : la
+    meme chose sans changer de role ; clic sur une note : on l'entend seule. A gauche de chaque portee : son nom, le
+    haut-parleur (muet du role) et, sur un chef, "x" qui la retire (le role se tait, ses reglages sont gardes) ; "+"
+    sous la derniere en ajoute une. Sur un pupitre : sa portee en clair, les autres en gris. Lit tout par std::atomic
+    ou par des copies prises sur le fil de message ; jamais rien du fil audio. */
 class Cycle final : public droz::ui::Visual, public juce::SettableTooltipClient
 {
 public:
-    explicit Cycle (PluginProcessor& p) : processor (p) {}
+    explicit Cycle (PluginProcessor&);
+    ~Cycle() override;
     void draw (juce::Graphics& g, juce::Rectangle<float> area, double seconds) override;
+    void resized() override { actualiser(); }
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -74,39 +93,96 @@ public:
 
     /** Indice dans le cycle de la case sous "position" (coordonnees du composant), -1 si aucune. */
     int caseSous (juce::Point<float> position) const;
+    /** Le role dont la portee (ou le nom) est sous "position", -1 si aucun. */
+    int roleSous (juce::Point<float> position) const;
 
-    /** Mise en page : interligne, debut des cases (apres cles et armature), noms affiches ou non. Tests et capture. */
+    /** Mise en page (tests et capture). Les portees se partagent la hauteur selon ce qu'il leur faut (notes les plus
+        hautes et les plus basses), au meme interligne. */
+    struct Rangee
+    {
+        int role = -1;
+        juce::Rectangle<float> zone; // toute la rangee, nom compris
+        float yDoCentral = 0.0f;     // portees a hauteurs ; batterie : y de sa ligne du haut
+        float ecart = 0.0f;          // batterie : entre deux lignes
+        bool cleDeFa = false;
+    };
     struct Geometrie
     {
-        juce::Rectangle<float> zone;    // interieur
-        float interligne = 8.0f;
-        float xCases = 0.0f;            // debut de la premiere case
+        juce::Rectangle<float> zone;       // interieur
+        juce::Rectangle<float> chiffrages; // la rangee des chiffrages, au-dessus de la premiere portee
+        float interligne = 6.0f;
+        float xPortees = 0.0f;  // debut des lignes (apres les noms)
+        float xCases = 0.0f;    // debut de la premiere case (apres cles et armature)
         float largeurCase = 0.0f;
-        float yDoCentral = 0.0f;
-        bool noms = true;
+        int n = 0;
+        std::array<Rangee, compost_plugin::nbRoles> rangees {};
+        const Rangee* rangeeDe (int role) const noexcept
+        {
+            for (int i = 0; i < n; ++i)
+                if (rangees[static_cast<size_t> (i)].role == role)
+                    return &rangees[static_cast<size_t> (i)];
+            return nullptr;
+        }
     };
-    Geometrie geometrie (const compost_plugin::Table&) const;
-    float xAccord (int k, const Geometrie&) const; // x ou dessinerAccord centre les tetes de la case k
-    // Notes MIDI entrantes dessinees au dernier dessin (tests) : leur nombre.
+    Geometrie geometrie (const compost_plugin::Table&);
+    static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieAccords, compost_plugin::partieBasse, compost_plugin::partieArpege,
+                                                            compost_plugin::partieMelodie, compost_plugin::partieBatterie };
+    static constexpr float largeurNoms = 150.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
+
+    /** Place les boutons des portees (haut-parleur, x, +) et les montre selon les portees posees, chef ou pupitre.
+        Appele par la minuterie de l'editeur, au changement de taille, et par les tests. */
+    void actualiser();
+    juce::Button& boutonMuet (int role) noexcept { return muets[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
+    juce::Button& boutonRetirer (int role) noexcept { return retraits[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
+    juce::Button& boutonAjouter() noexcept { return ajout; }
+    /** Les roles qu'on peut ajouter (sans portee), dans l'ordre des portees ; ajouter (role) en pose une. */
+    std::vector<int> rolesAbsents() const;
+    void ajouter (int role);
+    void retirer (int role);
+
+    // Au dernier dessin (tests et capture) : notes MIDI entrantes, frappes de la portee de percussion, notes de chaque
+    // portee a hauteurs (par role), portees dessinees.
     int entrantesDessinees = 0;
-    // Frappes de la portee de percussion au dernier dessin (pupitre Batterie, tests et capture).
     int batterieDessinee = 0;
+    std::array<int, compost_plugin::nbRoles> notesDessinees {};
+    int porteesDessinees = 0;
+    /** La ligne jouee d'un role, telle que la portee la montre (tests). */
+    const compost_plugin::portee::LigneJouee& ligne (int role, const compost_plugin::Table&);
 
 private:
-    juce::Rectangle<float> boite (int k, const Geometrie&) const; // case k de la table, en coordonnees du composant
-    void dessinerBatterie (juce::Graphics&, const compost_plugin::Table&, const Geometrie&, int caseJouee);
+    juce::Rectangle<float> boite (int k, const Geometrie&) const; // colonne de la case k, sur toutes les portees
+    void dessinerBatterie (juce::Graphics&, const compost_plugin::Table&, const Geometrie&, const Rangee&, int caseJouee, juce::Colour clair, float alpha);
+    void dessinerRole (juce::Graphics&, const compost_plugin::Table&, const Geometrie&, const Rangee&, juce::Colour clair, float alpha, double positionCases);
     int accordsDuCycle (const compost_plugin::Table&) const;
     bool chef() const;
     const juce::String& affiche (const compost_plugin::Table&, int k); // chiffrage de la case k, ecriture choisie
     juce::String aideDeCase (int k);
+    void rafraichir (const compost_plugin::Table&); // lignes jouees refaites quand la table ou les reglages changent
+    float xNote (const Geometrie&, float debutCases) const noexcept;
 
     PluginProcessor& processor;
-    int survolee = -1; // indice dans la table
+    int survolee = -1;     // indice dans la table
+    int roleSurvole = -1;
 
     // Chiffrages affiches, refaits seulement quand la table ou l'ecriture changent (fil de message).
     char vusChiffrages[compost_plugin::casesMax][compost_plugin::chiffrageMax] {};
     int vusGamme = -2, vusModerne = -1;
     juce::String textes[compost_plugin::casesMax];
+
+    // Lignes jouees, par role (indice = role) : refaites quand la table, les notes communes ou la mesure changent.
+    std::array<compost_plugin::portee::LigneJouee, compost_plugin::nbRoles> lignes;
+    std::uint32_t numeroVu = 0;
+    int communesVues = -1, casesVues = -1;
+    double mesureVue = 0.0;
+    bool lignesPretes = false;
+
+    std::array<BoutonSon, compost_plugin::nbRoles> muets;
+    std::array<juce::TextButton, compost_plugin::nbRoles> retraits;
+    juce::TextButton ajout;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> attachesMuets;
+    int porteesVues = -1, modeVu = -1;
+    juce::Rectangle<int> boundsVus;
+    std::uint32_t numeroPlace = 0;
 };
 
 /** Selecteur d'accords d'une case (picker). Trois rangees : les suggestions du moteur en tete avec leur probabilite
@@ -309,7 +385,9 @@ public:
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
     juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
     juce::ComboBox& menuPatron() noexcept { return batteriePatron; }
-    Crans& cransRole() noexcept { return role; }
+    Crans& cransRedemarrage() noexcept { return redemarrage; }
+    juce::ComboBox& menuTaille() noexcept { return taille; }
+    juce::Slider& curseurEcoute() noexcept { return ecoute; }
     ListeProgressions& listeProgressions() noexcept { return liste; }
     juce::Slider& curseurRang() noexcept { return rang; }
     juce::Component& contenuInterne() noexcept { return contenu; } // tous les controles sont dedans (tests)
@@ -321,12 +399,14 @@ public:
     // 100, 125, 150 et 200 % et le coin (rapport fixe) entre echelleMin et echelleMax. Les controles caches (pupitre) ne
     // comptent pas.
     static constexpr int largeurBase = 1100, hauteurBase = 780;
-    static constexpr float echelleMin = 0.8f, echelleMax = 2.0f;
+    static constexpr float echelleMin = 0.5f, echelleMax = 2.0f; // etape W (retour 1 du 04/12) : dezoom sous 100 %
     static constexpr int largeurDefaut = largeurBase, hauteurDefaut = hauteurBase;
-    static constexpr int largeurMin = 880, hauteurMin = 624; // echelleMin
-    static constexpr float paliers[4] = { 1.0f, 1.25f, 1.5f, 2.0f };
+    static constexpr int largeurMin = 550, hauteurMin = 390; // echelleMin
+    static constexpr int nbPaliers = 6;
+    static constexpr float paliers[nbPaliers] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
     float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
     void choisirEchelle (float e);
+    void releverTaille(); // le menu Taille montre le palier courant, ou la taille reglee au coin
     // Taille de depart d'un etat garde : une taille au rapport de la page la reprend ; une autre (avant 0.1.6) : 100 %.
     static juce::Point<int> tailleDepart (int largeur, int hauteur) noexcept;
 
@@ -347,8 +427,12 @@ private:
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
     Contenu contenu;
 
-    // Bande du chef (et l'instance : mode, role).
-    Crans mode, role;
+    // Bandeau superieur (etape W, retours 1 et 2 du 04/12) : les reglages essentiels de l'instance, discrets : Chef ou
+    // Pupitre, Sortie, Chiffrage, Port MIDI, Redemarrage, Ecoute (au casque : une pre-ecoute, pas une sortie), Taille
+    // (petit menu : 50 a 200 %), et l'etat en deux lignes. Le role se choisit en cliquant sa portee (plus de curseur).
+    Crans mode, redemarrage;
+    juce::ComboBox taille;
+    juce::Rectangle<int> zoneEtat, zoneCasque;
     juce::ComboBox tonique, gamme, style, unPeu;
     // Style (etape H) : le style principal (poids 100 %) et "un peu de" un autre (poids unPeuPoids), ecrits dans les
     // reglages "poids_..." ; relus a chaque tic de la minuterie (automation, emplacement). Id = rang dans stylesPeses + 1.
@@ -364,7 +448,6 @@ private:
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
     juce::ShapeButton de { "de", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent }; // ex-"Nouvelle" (retour 5)
     juce::TextButton emplacements[PluginProcessor::nbEmplacements];
-    juce::TextButton tailles[4]; // paliers 100, 125, 150, 200 %
 
     Cycle cycle;
     Selecteur selecteur;
@@ -377,12 +460,10 @@ private:
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
     Crans arpegeOctaves, arpegeRedemarrage;
     juce::Slider arpegeGate { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
-    juce::Rectangle<int> filetRoles; // separe la basse de l'arpege dans la rangee des roles
     // Melodie (etape P) : une rangee sous celle des roles.
     Crans melodieDensite;
     juce::ComboBox melodieAmbitus, melodiePhrase;
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
-    juce::Rectangle<int> filetMelodie; // separe la melodie des notes communes et du port
     // Batterie (etape V) : une rangee sous celle de la melodie.
     juce::ComboBox batteriePatron;
     std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1
@@ -420,7 +501,8 @@ private:
         juce::Rectangle<int> zone;
     };
     std::vector<Libelle> libelles;
-    juce::Rectangle<int> bande, cadre, dessusCycle, cadreListe, zoneAide, zoneTitrePupitre;
+    juce::Rectangle<int> bande, cadre, cadreListe, zoneTitrePupitre;
+    juce::String etatCourt (bool ligneDuHaut) const; // bandeau superieur : lecture et BPM, puis pupitres vus ou chef suivi
     juce::String dernierEtat;
     int dernierMode = -1, dernierePartie = -1;
     juce::String derniereEmpreinte; // reglages qui changent ce que propose le selecteur

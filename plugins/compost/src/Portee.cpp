@@ -512,4 +512,236 @@ void dessinerNoteEntrante (juce::Graphics& g, float x, const Mise& mise, const N
         poser (g, quoi, xTete - 0.2f * s - largeurGlyphe (quoi) * s, mise.y (n.pas, n.bas), s);
     }
 }
+//==============================================================================
+// Partition d'orchestre (etape W).
+namespace
+{
+constexpr int naturelsJoues[7] { 0, 2, 4, 5, 7, 9, 11 };
+
+// Orthographe d'une hauteur jouee dans la case k : celle de la voix de l'accord qui a cette note (a l'octave pres),
+// sinon celle de la gamme (armature), sinon la plus simple (dieses, ou bemols si l'armature en a).
+void orthographier (const Table& t, int k, int hauteur, const std::array<int, 7>& armature, NoteJouee& n) noexcept
+{
+    const int pc = ((hauteur % 12) + 12) % 12;
+    int lettre = -1, alteration = 0;
+    if (t.orthographiee && k >= 0 && k < t.cases)
+        for (int v = 0; v < voixTable && lettre < 0; ++v)
+            if (((t.hauteurs[k][v] % 12) + 12) % 12 == pc && t.lettres[k][v] >= 0 && t.lettres[k][v] <= 6)
+            {
+                lettre = t.lettres[k][v];
+                alteration = t.alterations[k][v];
+            }
+    for (int l = 0; l < 7 && lettre < 0; ++l)
+        if ((naturelsJoues[l] + armature[static_cast<size_t> (l)] + 12) % 12 == pc)
+        {
+            lettre = l;
+            alteration = armature[static_cast<size_t> (l)];
+        }
+    if (lettre < 0)
+    {
+        const auto simple = noteEntrante (hauteur, t.orthographiee ? t.quintes : 0);
+        lettre = simple.lettre;
+        alteration = simple.alteration;
+    }
+    n.lettre = static_cast<signed char> (lettre);
+    n.alteration = static_cast<signed char> (alteration);
+    const int octave = static_cast<int> (std::floor ((static_cast<double> (hauteur) - (naturelsJoues[lettre] + alteration)) / 12.0)) - 1;
+    n.octave = static_cast<signed char> (std::clamp (octave, -1, 10));
+    n.pas = static_cast<short> (pas (lettre, n.octave));
+}
+} // namespace
+
+LigneJouee ligneJouee (const Table& t, int role, bool tenir, double mesureNoires)
+{
+    LigneJouee l;
+    l.role = role;
+    if (t.cases <= 0 || t.cases > casesMax)
+        return l;
+    const double noiresCase = noiresParCase (t, mesureNoires);
+    if (! (noiresCase > 1.0e-6))
+        return l;
+    const float cases = static_cast<float> (t.cases);
+    const auto ajouter = [&] (double debut, double fin, int hauteur, int force, int voix)
+    {
+        if (debut < 0.0 || debut >= cases - 1.0e-4 || hauteur < 0 || hauteur > 127)
+            return;
+        NoteJouee n;
+        n.debut = static_cast<float> (debut);
+        n.fin = std::min (static_cast<float> (fin), cases);
+        n.hauteur = static_cast<unsigned char> (hauteur);
+        n.force = static_cast<unsigned char> (std::clamp (force, 0, 127));
+        n.voix = static_cast<signed char> (voix);
+        l.notes.push_back (n);
+    };
+    const auto duMotif = [&] (std::uint32_t masque)
+    {
+        for (const auto& n : notesDuRole (t, masque, tenir, mesureNoires, 1))
+            ajouter (n.debut / noiresCase, n.fin / noiresCase, n.hauteur, n.force, n.voix);
+    };
+    const auto deLaLigne = [&] (int partie, int voix)
+    {
+        int nb = 0;
+        const NoteLigne* notes = ligneDe (t, partie, nb);
+        for (int i = 0; i < nb; ++i)
+            ajouter (notes[i].debut, notes[i].fin, notes[i].hauteur, notes[i].force, voix);
+        return nb;
+    };
+    switch (role)
+    {
+        case partieBasse:
+            if (deLaLigne (partieBasse, 0) == 0)
+                duMotif (1u);
+            break;
+        case partieArpege: deLaLigne (partieArpege, 1); break;
+        case partieMelodie: deLaLigne (partieMelodie, 1); break;
+        case partieBatterie: deLaLigne (partieBatterie, 0); break;
+        default: duMotif (((1u << voixTable) - 1u) & ~1u); break; // accords : les voix du haut
+    }
+    std::stable_sort (l.notes.begin(), l.notes.end(), [] (const NoteJouee& a, const NoteJouee& b)
+                      { return a.debut != b.debut ? a.debut < b.debut : a.hauteur < b.hauteur; });
+    if (l.notes.empty())
+        return l;
+    {
+        float derniere = -1.0f;
+        for (const auto& n : l.notes)
+            if (n.debut > derniere + 1.0e-4f)
+            {
+                ++l.attaques;
+                derniere = n.debut;
+            }
+    }
+    l.valide = true;
+    if (role == partieBatterie)
+        return l; // pas de hauteurs : des instruments
+
+    // Orthographe : celle de la table pour la melodie (NoteLigne::lettre), sinon l'accord de la case, puis la gamme.
+    const auto armature = alterationsArmature (t.orthographiee ? t.quintes : 0);
+    int nbMelodie = 0;
+    const NoteLigne* melodie = role == partieMelodie ? ligneDe (t, partieMelodie, nbMelodie) : nullptr;
+    for (auto& n : l.notes)
+    {
+        const int k = std::clamp (static_cast<int> (n.debut + 1.0e-4f), 0, t.cases - 1);
+        orthographier (t, k, n.hauteur, armature, n);
+        if (melodie != nullptr)
+            for (int i = 0; i < nbMelodie; ++i)
+                if (melodie[i].debut == n.debut && melodie[i].hauteur == n.hauteur && melodie[i].lettre >= 0 && melodie[i].lettre <= 6
+                    && melodie[i].alteration >= -2 && melodie[i].alteration <= 2)
+                {
+                    n.lettre = melodie[i].lettre;
+                    n.alteration = melodie[i].alteration;
+                    const int octave = static_cast<int> (std::floor ((static_cast<double> (n.hauteur) - (naturelsJoues[n.lettre] + n.alteration)) / 12.0)) - 1;
+                    n.octave = static_cast<signed char> (std::clamp (octave, -1, 10));
+                    n.pas = static_cast<short> (pas (n.lettre, n.octave));
+                    break;
+                }
+    }
+    // Cle : celle qui demande le moins de lignes supplementaires (mediane des notes sous le do central : cle de fa).
+    {
+        std::vector<short> tri;
+        tri.reserve (l.notes.size());
+        for (const auto& n : l.notes)
+            tri.push_back (n.pas);
+        std::nth_element (tri.begin(), tri.begin() + static_cast<std::ptrdiff_t> (tri.size() / 2), tri.end());
+        l.cleDeFa = tri[tri.size() / 2] < 0;
+        const auto [mini, maxi] = std::minmax_element (l.notes.begin(), l.notes.end(), [] (const NoteJouee& a, const NoteJouee& b) { return a.pas < b.pas; });
+        l.pasMin = mini->pas;
+        l.pasMax = maxi->pas;
+    }
+    // Alterations par mesure (comme modeleMelodie) et secondes d'une meme attaque decalees.
+    const int parMesure = std::max (1, t.accordsParMesure);
+    const int mpa = std::clamp (t.mesuresParAccord, 1, 2);
+    int enCours[7][12] {};
+    int mesure = -1;
+    for (size_t i = 0; i < l.notes.size(); ++i)
+    {
+        auto& n = l.notes[i];
+        const int numero = static_cast<int> (std::floor (n.debut * static_cast<float> (mpa) / static_cast<float> (parMesure) + 1.0e-4f));
+        if (numero != mesure)
+        {
+            mesure = numero;
+            for (auto& x : enCours)
+                for (auto& o : x)
+                    o = 3; // pas encore ecrite : celle de l'armature
+        }
+        int& courante = enCours[n.lettre][std::clamp (n.octave + 1, 0, 11)];
+        const int attendue = courante == 3 ? armature[static_cast<size_t> (n.lettre)] : courante;
+        n.alterationVisible = attendue != n.alteration;
+        courante = n.alteration;
+        if (i > 0 && l.notes[i - 1].debut == n.debut && ! l.notes[i - 1].decalee && n.pas - l.notes[i - 1].pas <= 1
+            && n.pas - l.notes[i - 1].pas >= 0)
+            n.decalee = true;
+    }
+    return l;
+}
+
+void dessinerPorteeSeule (juce::Graphics& g, float x0, float x1, const Mise& mise, bool cleDeFa, juce::Colour couleur)
+{
+    g.setColour (couleur);
+    for (int p = pasLigneBasse (cleDeFa); p <= pasLigneHaute (cleDeFa); p += 2)
+        g.fillRect (juce::Rectangle<float> (x0, mise.y (p, cleDeFa) - 0.5f, x1 - x0, 1.0f));
+}
+
+void dessinerBarreSeule (juce::Graphics& g, float x, const Mise& mise, bool cleDeFa, juce::Colour couleur)
+{
+    g.setColour (couleur);
+    const float haut = mise.y (pasLigneHaute (cleDeFa), cleDeFa), bas = mise.y (pasLigneBasse (cleDeFa), cleDeFa);
+    g.fillRect (juce::Rectangle<float> (x - 0.5f, haut, 1.0f, bas - haut));
+}
+
+float dessinerCleSeule (juce::Graphics& g, float x, const Mise& mise, bool cleDeFa, int quintes, juce::Colour couleur)
+{
+    const float s = mise.interligne;
+    g.setColour (couleur);
+    x += 0.6f * s;
+    if (cleDeFa)
+        poser (g, cleFa, x, mise.y (-4, true), s); // sur la ligne du fa3
+    else
+        poser (g, cleSol, x, mise.y (4, false), s); // sur la ligne du sol4
+    x += 2.8f * s + 0.8f * s;
+    const int n = std::min (7, std::abs (quintes));
+    const auto quoi = quintes > 0 ? diese : bemol;
+    for (int k = 0; k < n; ++k)
+    {
+        poser (g, quoi, x, mise.y (pasArmature (quintes, k) - (cleDeFa ? 14 : 0), cleDeFa), s);
+        x += 1.0f * s;
+    }
+    return x + 0.6f * s;
+}
+
+float largeurTeteJouee (float interligne) noexcept { return largeurGlyphe (noire) * interligne; }
+
+juce::Rectangle<float> boiteNoteJouee (float x, const Mise& mise, const NoteJouee& n) noexcept
+{
+    const float s = mise.interligne, l = largeurGlyphe (noire) * s;
+    return juce::Rectangle<float> (x + (n.decalee ? l : 0.0f), mise.y (n.pas, false) - 0.55f * s, l, 1.1f * s).expanded (0.3f * s, 0.2f * s);
+}
+
+void dessinerNoteJouee (juce::Graphics& g, float x, float xFin, const Mise& mise, const NoteJouee& n, bool cleDeFa, juce::Colour couleur)
+{
+    const float s = mise.interligne;
+    const float l = largeurGlyphe (noire) * s;
+    const float xTete = x + (n.decalee ? l : 0.0f);
+    const float y = mise.y (n.pas, false);
+    // Trait de duree : de la tete a la fin de la note, plus clair que la tete.
+    if (xFin > xTete + l + 1.0f)
+    {
+        g.setColour (couleur.withMultipliedAlpha (0.45f));
+        const float e = std::max (1.5f, 0.3f * s);
+        g.fillRect (juce::Rectangle<float> (xTete + l * 0.6f, y - e * 0.5f, xFin - (xTete + l * 0.6f), e));
+    }
+    g.setColour (couleur);
+    const float l0 = xTete - 0.3f * s, l1 = xTete + l + 0.3f * s;
+    const auto trait = [&] (int p) { g.fillRect (juce::Rectangle<float> (l0, mise.y (p, false) - 0.5f, l1 - l0, 1.2f)); };
+    const int basse = pasLigneBasse (cleDeFa), haute = pasLigneHaute (cleDeFa);
+    for (int p = basse - 2; p >= n.pas; p -= 2)
+        trait (p);
+    for (int p = haute + 2; p <= n.pas; p += 2)
+        trait (p);
+    poser (g, noire, xTete, y, s);
+    if (n.alterationVisible)
+    {
+        const auto quoi = glypheAlteration (n.alteration);
+        poser (g, quoi, x - 0.2f * s - largeurGlyphe (quoi) * s, y, s);
+    }
+}
 } // namespace compost_plugin::portee

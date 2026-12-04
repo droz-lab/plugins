@@ -2,13 +2,20 @@
 # Heberge Compost (VST3) dans un vst~ et envoie son MIDI au synthe place apres lui sur la meme piste.
 # python3 build.py ecrit Compost.amxd et Compost.maxpat a cote.
 # Pose du .amxd : User Library/Presets/MIDI Effects/Max MIDI Effect/.
-# Face : Mode (Chef, Pupitre), Role (Basse, Accords, Arpege, Melodie), bouton Ouvrir (fenetre de Compost).
+# Face : Mode (Chef, Pupitre), Role (Basse, Accords, Arpege, Melodie, Batterie), bouton Ouvrir (fenetre de Compost).
 # Les menus du device font foi : un changement fait dans la fenetre de Compost n'y remonte pas.
 # vst~ : parametre n (compte a partir de 1) regle par la liste "n valeur", valeur normalisee 0..1.
 # Ordre des parametres de Compost (PluginProcessor.cpp) : 1 mode, 2 role (ancien, Basse ou Accords), ..., 33 partie
 # (etape N, quatre roles). Un choix a n valeurs : index k = valeur normalisee k / (n - 1) (Mode : 0 ou 1 ; Role :
 # 0, 1/3, 2/3, 1). Le menu Role regle "partie" ; un Set qui garde l'ancien device (Role sur le parametre 2) joue pareil,
 # Compost recopie "role" dans "partie".
+# Etape W (question 12 de PALIER-4.md, decision du 04/12) : le menu Role a un cinquieme choix, Batterie, relie au 48e
+# parametre ("batterie", oui / non). A chaque choix le device envoie d'abord "48 1." (Batterie) ou "48 0." (un autre
+# role) quand ce oui / non change (objet change, parti de 0), puis, pour un autre role, "33 k/3". Au chargement du Set le
+# menu renvoie sa valeur : s'il n'est pas sur Batterie, rien ne part vers le 48e (une piste mise en Batterie dans la
+# fenetre de Compost le reste) ; pour sortir d'une Batterie choisie dans la fenetre, cliquer une portee, ou passer le
+# menu sur Batterie puis sur le role voulu.
+# Les quatre premiers choix gardent leur rang : un Set fait avec l'ancien device retrouve son role.
 # La 4e sortie de vst~ (index 4 avec 2 sorties audio) porte le MIDI du plugin.
 import json, struct
 
@@ -56,7 +63,7 @@ ui("mode", "live.menu", [200, 60, 100, 15], 1, 3, ["", "", "float"], [4, 34, 90,
    parameter_enable=1, saved_attribute_attributes=saved("Mode", "Mode", ["Chef", "Pupitre"]),
    varname="Mode")
 ui("role", "live.menu", [320, 60, 100, 15], 1, 3, ["", "", "float"], [4, 70, 90, 15],
-   parameter_enable=1, saved_attribute_attributes=saved("Role", "Role", ["Basse", "Accords", "Arpege", "Melodie"]),
+   parameter_enable=1, saved_attribute_attributes=saved("Role", "Role", ["Basse", "Accords", "Arpege", "Melodie", "Batterie"]),
    varname="Role")
 ui("lm", "comment", [200, 40, 60, 20], 1, 0, [], [4, 20, 60, 14], text="Mode", fontsize=9.0)
 ui("lr", "comment", [320, 40, 60, 20], 1, 0, [], [4, 56, 60, 14], text="Role", fontsize=9.0)
@@ -64,10 +71,23 @@ ui("ouvrir", "live.text", [440, 60, 80, 20], 1, 2, ["", ""], [4, 100, 90, 18],
    text="Ouvrir", texton="Ouvrir", mode=0, parameter_enable=0)
 
 obj("pm", "pak 1 0.", [200, 120, 60, 22], 2, 1, [""])
-obj("div", "/ 3.", [320, 90, 40, 22], 2, 1, ["float"])
-obj("pr", "pak 33 0.", [320, 120, 60, 22], 2, 1, [""])
+obj("div", "/ 3.", [320, 132, 40, 22], 2, 1, ["float"])
+obj("pr", "pak 33 0.", [320, 160, 60, 22], 2, 1, [""])
 line("mode", 0, "pm", 1)
-line("role", 0, "div", 0)
+# Role : t i i sort a droite d'abord. A droite : == 4 (Batterie ?) vers le parametre 48. A gauche : les roles 0 a 3
+# seulement (split) vers "partie" ; Batterie (4) ne touche pas a "partie" (la piste y revient quand on en sort).
+obj("tii", "t i i", [320, 76, 40, 22], 1, 2, ["int", "int"])
+obj("estbat", "== 4", [400, 90, 40, 22], 2, 1, ["int"])
+obj("chg", "change", [400, 104, 50, 22], 1, 3, ["", "int", "int"])
+obj("pb", "pak 48 0.", [400, 132, 60, 22], 2, 1, [""])
+obj("split", "split 0 3", [320, 104, 60, 22], 3, 2, ["int", "int"])
+line("role", 0, "tii", 0)
+line("tii", 1, "estbat", 0)
+line("estbat", 0, "chg", 0)
+line("chg", 0, "pb", 1)
+line("pb", 0, "vst", 0)
+line("tii", 0, "split", 0)
+line("split", 0, "div", 0)
 line("div", 0, "pr", 1)
 line("pm", 0, "vst", 0)
 line("pr", 0, "vst", 0)

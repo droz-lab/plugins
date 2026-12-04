@@ -175,9 +175,10 @@
         "Basse",
         "Accords",
         "Arpege",
-        "Melodie"
+        "Melodie",
+        "Batterie"
        ],
-       "parameter_mmax": 3
+       "parameter_mmax": 4
       }
      },
      "varname": "Role"
@@ -285,7 +286,7 @@
      "text": "/ 3.",
      "patching_rect": [
       320,
-      90,
+      132,
       40,
       22
      ],
@@ -303,7 +304,7 @@
      "text": "pak 33 0.",
      "patching_rect": [
       320,
-      120,
+      160,
       60,
       22
      ],
@@ -311,6 +312,100 @@
      "numoutlets": 1,
      "outlettype": [
       ""
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "tii",
+     "maxclass": "newobj",
+     "text": "t i i",
+     "patching_rect": [
+      320,
+      76,
+      40,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 2,
+     "outlettype": [
+      "int",
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "estbat",
+     "maxclass": "newobj",
+     "text": "== 4",
+     "patching_rect": [
+      400,
+      90,
+      40,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "chg",
+     "maxclass": "newobj",
+     "text": "change",
+     "patching_rect": [
+      400,
+      104,
+      50,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "int",
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "pb",
+     "maxclass": "newobj",
+     "text": "pak 48 0.",
+     "patching_rect": [
+      400,
+      132,
+      60,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "split",
+     "maxclass": "newobj",
+     "text": "split 0 3",
+     "patching_rect": [
+      320,
+      104,
+      60,
+      22
+     ],
+     "numinlets": 3,
+     "numoutlets": 2,
+     "outlettype": [
+      "int",
+      "int"
      ]
     }
    },
@@ -413,6 +508,78 @@
     "patchline": {
      "source": [
       "role",
+      0
+     ],
+     "destination": [
+      "tii",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "tii",
+      1
+     ],
+     "destination": [
+      "estbat",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "estbat",
+      0
+     ],
+     "destination": [
+      "chg",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "chg",
+      0
+     ],
+     "destination": [
+      "pb",
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "pb",
+      0
+     ],
+     "destination": [
+      "vst",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "tii",
+      0
+     ],
+     "destination": [
+      "split",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "split",
       0
      ],
      "destination": [

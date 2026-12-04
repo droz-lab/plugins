@@ -62,7 +62,12 @@ pixels de haut au moins (640 avant). Version 0.1.6 (2026-12-03, etape R du palie
 la 0.1.5) : taille par paliers 100 a 200 % et coin, textes plus grands, "Modes diatoniques" du plus sombre au plus
 lumineux, pupitre qui n'affiche que sa voix et edite les reglages de son role (synchro avec le chef), "Conduite des
 voix" et "Ecoute" (ex-Texture, ex-Temoin), un seul geste pour garder un accord, notes MIDI entrantes sur la portee, le
-de a la place de "Nouvelle", curseurs a crans. Le son ne change pas.
+de a la place de "Nouvelle", curseurs a crans. Le son ne change pas. Version 0.1.11 (2026-12-04, etape W de la
+chaine 5, retours de Fx sur la 0.1.10) : bandeau superieur des reglages essentiels (Chef / Pupitre, Sortie, Chiffrage,
+Port MIDI, Redemarrage, Ecoute au casque, Taille de 50 a 200 %), partition d'orchestre (une portee par role, qui
+montre ce que le role joue vraiment ; on choisit le role en cliquant sa portee, plus de curseur Role), muet par role,
+portees qu'on retire et qu'on remet, batterie audible dans l'Ecoute, nouveau reglage Redemarrage (Instantane par
+defaut sur une instance neuve ; un Set 0.1.x garde Mesure et sonne pareil), device Max avec le choix Batterie.
 
 ## Intention
 
@@ -152,9 +157,20 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   batterie que le chef calcule a chaque composition (`compost::jouerBatterie`, le patron choisi repete sur le cycle,
   remplissages comptes dans le cycle) : canal 10, numeros General MIDI, force du patron telle quelle (accent, normale,
   fantome). Elle joue seule, meme en sortie "Les quatre voix". 4/4 seulement : sinon elle se tait et son pupitre le dit.
-  Le petit son interne (Ecoute) ne la joue pas. Basse et kick : en Suit ou Evite, la basse posee (un jeu de basse
+  L'Ecoute la joue depuis la 0.1.11 (etape W, retour 16) : une petite synthese par frappe du canal 10 (kick, caisse
+  claire, clap, cercle, charleys ferme et ouvert, toms, crash, ride ; bruit seme par la note, aucune allocation ; le
+  charley ferme coupe l'ouvert), pour entendre sans Drum Rack. Basse et kick : en Suit ou Evite, la basse posee (un jeu de basse
   choisi) prend le rythme du kick (`compost::basseSurKick`) ; Libre (defaut) : la basse d'avant, un Set 0.1.x sonne
   pareil.
+- Redemarrage (0.1.11, etape W, retours 2 et 18 du 04/12) : quand une nouvelle table du chef s'entend. Instantane
+  (defaut d'une instance neuve) : au bloc ou elle arrive ; si elle ne change rien a ce que joue la piste (son role, ou
+  basse et accords en "4 voix"), elle est prise sans rien couper ; sinon les notes en cours recoivent leur note-off et
+  la case en cours repart avec la nouvelle table, au meme echantillon. Mesure : au debut de la mesure suivante (ce que
+  faisaient les 0.1.x). Cycle : au retour du cycle de la table jouee. Les pupitres suivent le reglage du chef.
+- Muet par role (0.1.11, etape W) : `muet_basse`, `muet_accords`, `muet_arpege`, `muet_melodie`, `muet_batterie`. Un
+  role muet ne joue plus sur aucune piste (ses notes en cours s'arretent, la lecture reprend la ou elle en est quand on
+  le rallume) ; l'ecoute au clic reste audible. Regles sur le chef, suivis par les pupitres ; un pupitre qui en change
+  un l'ecrit dans le chef. Une portee retiree ("x") rend son role muet et garde ses reglages.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -207,11 +223,17 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | melodie_ambitus | Ambitus | 11 a 19 demi-tons | 12 | Ecart entre la note la plus grave et la plus aigue, au milieu du registre do4 a sol5 (regle `melodie-intervalles`) ; 19 = tout le registre. Range dans les emplacements (0.1.5) |
 | melodie_phrase | Phrase | 1 a 16 mesures | 4 | Longueur d'une phrase : cadence a la fin de chacune (regles `melodie-phrase`, `melodie-cadence`), la deuxieme d'une paire reprend le debut de la premiere (`melodie-repetition`). Range dans les emplacements (0.1.5) |
 | melodie_ornements | Ornements | 0 a 100 % | 20 % | Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (regle `melodie-ornement`) ; 0 : que des sons de l'accord sur les temps forts. Range dans les emplacements (0.1.5) |
-| batterie | Joue la batterie | Eteint, Allume | Eteint | Allume : la piste joue la batterie (canal 10), quel que soit `partie`. Le curseur Role (5 crans) l'allume sur Batterie et l'eteint sur un autre role ; un changement de `partie` ou `role` (device Max, automation) l'eteint (dernier geste gagnant). Hors de `partie` pour que le device Max, qui regle `partie` en k / 3, et les Sets existants ne bougent pas. Depuis 0.1.10, declare en dernier |
+| batterie | Joue la batterie | Eteint, Allume | Eteint | Allume : la piste joue la batterie (canal 10), quel que soit `partie`. Cliquer la portee Batterie l'allume, cliquer une autre portee l'eteint (0.1.11 ; avant : le curseur Role) ; le menu Role du device Max aussi (48e reglage) ; un changement de `partie` ou `role` (device Max, automation) l'eteint (dernier geste gagnant). Hors de `partie` pour que le device Max, qui regle `partie` en k / 3, et les Sets existants ne bougent pas. Depuis 0.1.10, declare en dernier |
 | batterie_patron | Batterie : patron | les 20 patrons de `savoir/batterie/patrons.json` (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (SUPPOSE). Depuis 0.1.10 |
 | batterie_basse_kick | Basse et kick | Libre, Suit, Evite | Libre | Suit : une note de basse sur chaque kick, plus une au changement d'accord sans kick ; Evite : une note entre deux kicks, coupee au kick suivant (regles `batterie-basse-suit`, `batterie-basse-evite`). Sans effet avec "Suivre le motif". Depuis 0.1.10 |
 | batterie_remplissage | Remplissage | Aucun, Toutes les 4 mesures, Toutes les 8 mesures, Fin du cycle | Aucun | Une mesure (ou demi-mesure) de remplissage en fin de phrase, crash et kick au temps qui suit (regle `batterie-remplissage`) ; jazz et shuffle n'en ont pas. Depuis 0.1.10 |
-| temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe ; dans la bande du haut depuis 0.1.6 |
+| temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 0 % | Niveau du petit son interne, pour entendre sans synthe, batterie comprise (0.1.11) ; une pre-ecoute, marquee d'un casque dans le bandeau superieur |
+| redemarrage | Redemarrage | Instantane, Mesure, Cycle | Instantane | Quand un changement du chef s'entend : tout de suite (notes en cours coupees proprement), au debut de la mesure suivante, ou au retour du cycle. Un etat d'avant la 0.1.11 prend Mesure. Suivi par les pupitres. Depuis 0.1.11 |
+| muet_basse | Muet basse | Joue, Muet | Joue | La basse se tait sur toutes les pistes ; haut-parleur de sa portee ; automatisable, mappable en pad. Depuis 0.1.11 |
+| muet_accords | Muet accords | Joue, Muet | Joue | Les accords se taisent. Depuis 0.1.11 |
+| muet_arpege | Muet arpege | Joue, Muet | Joue | L'arpege se tait. Depuis 0.1.11 |
+| muet_melodie | Muet melodie | Joue, Muet | Joue | La melodie se tait. Depuis 0.1.11 |
+| muet_batterie | Muet batterie | Joue, Muet | Joue | La batterie se tait. Depuis 0.1.11 |
 | chiffrage | Chiffrage | Classique, Moderne | Classique | Affichage seulement. Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporte a la gamme majeure de la tonique (bVII, IM7, Vsus4). Propre a l'instance |
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Propre a l'instance |
 | port_virtuel | Port MIDI (menu "Coupe" ou un port du systeme) | Coupe, Allume | Coupe | Envoie aussi la sortie de l'instance (basse canal 1, accords canal 2) sur un port MIDI du systeme, choisi par son nom (garde dans l'etat, `port_nom`) ; sous Windows, un bouclage de Windows MIDI Services cree avant. Dans Live, chaque piste de son ecoute ce port sur son canal. Envoi sur un fil a part (jamais le fil audio), retard non compense, pas d'export hors temps reel. Propre a l'instance, pas range dans les emplacements. Essai, en attente de l'essai dans Live (0.0.13) |
@@ -223,25 +245,41 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.6 (etape R, retouches de `paliers/PALIER-4.md` qui ne dependent pas de la maquette ; la refonte complete suit
-la maquette, chaine 5), plus le role Batterie (0.1.10, etape V) :
+Etat 0.1.11 (etape W de `paliers/CHAINE-5.md` : bandeau superieur et partition d'orchestre ; le bandeau des motifs et
+le selecteur en bandeau viennent a l'etape WB, la banque de progressions et les formes a l'etape X) :
 
-- Curseur Role a cinq crans : Basse, Accords, Arpege, Melodie, Batterie. Un pupitre Batterie montre une portee de
-  percussion a cinq lignes (cymbales, charley, toms, caisse claire, kick ; croix pour les cymbales et le charley, rond
-  pour le charley ouvert, tete pleine pour les peaux, fantome plus petit et gris), la case jouee en orange, et ses
-  reglages (patron, basse et kick, remplissage), le port et "Glisser la batterie". Le chef a une rangee Batterie sous la
-  melodie et un cinquieme bouton de clip.
-
-- Taille (retour 1) : la page est dessinee a 1100 x 780 et mise a l'echelle de la fenetre, rapport fixe. Boutons
-  100 %, 125 %, 150 %, 200 % au-dessus du cycle, coin en bas a droite entre 80 % et 200 %. Taille gardee dans l'etat ;
-  une taille d'avant 0.1.6 (autre rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes
-  en capitales 11, chiffrages et noms d'accords 14 ; le pied et les boutons viennent de droz::ui, 10 et 11).
-- En-tete Droz. Bande du haut : a gauche l'instance, Mode (Chef, Pupitre) et Role (Basse, Accords, Arpege, Melodie)
-  en curseurs a crans, un filet. Chef : Tonique, Gamme, Style, Un peu de, Commune -> Rare ; dessous Graine et le de
-  (ex-"Nouvelle" : tire une autre graine de 1 a 9999, jamais la meme, une voisine pres du rang), les 8 boutons
-  d'Emplacement, Ecoute (ex-Temoin). Pupitre : "Pupitre de la basse : suit le chef. Tonalite : ..." en lecture, et
-  Ecoute. Glisser Commune -> Rare remet la graine a 0.
-- Au-dessus du cycle : l'aide du clic a gauche, Taille, Chiffrage (curseur a crans) a droite.
+- Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 780 et mise a l'echelle de la fenetre,
+  rapport fixe. Petit menu Taille dans le bandeau superieur : 50, 75, 100, 125, 150, 200 % ; coin en bas a droite entre
+  50 % et 200 % (le menu ecrit alors la taille, "83 %"). Taille gardee dans l'etat ; une taille d'avant 0.1.6 (autre
+  rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes en capitales 11, noms des notes
+  13, noms des portees 15, chiffrages 17 ; le pied et les boutons viennent de droz::ui, 10 et 11).
+- En-tete Droz. Bandeau superieur, le meme sur un chef et un pupitre : Mode (Chef, Pupitre), Sortie (Son role, 4 voix),
+  Chiffrage (Classique, Moderne), Port MIDI, Redemarrage (Instantane, Mesure, Cycle), Ecoute avec un casque (volume du
+  son interne), Taille, et l'etat en deux lignes (lecture et tempo ; pupitres vus, ou "Suit le chef"). Un filet dessous.
+- Sous le bandeau, chef : Tonique, Gamme, Style, Un peu de, Commune -> Rare et le de (tire une autre graine de 1 a
+  9999 ; la graine n'est plus en facade, elle reste un parametre de l'hote), les 8 boutons d'Emplacement. Pupitre :
+  "Pupitre de la basse : suit le chef. Tonalite : ...". Glisser Commune -> Rare remet la graine a 0.
+- Au centre, la partition d'orchestre (retour 7 du 04/12) : une portee par role, empilees dans cet ordre : Accords,
+  Basse, Arpege, Melodie, Batterie. Chaque portee montre ce que le role joue vraiment sur le cycle : une tete par note
+  a sa date, un trait qui part de la tete pour sa duree, du vide pour les silences (notation proportionnelle, SUPPOSE).
+  Accords : les trois voix du haut jouees avec le motif (plaque : une attaque par case ; un motif rythme : chaque
+  frappe). Basse : la ligne du jeu de basse, ou la voix grave avec le motif. Arpege, Melodie : leur ligne. Batterie :
+  portee de percussion a cinq lignes (Cymb., Charl., Toms, Caisse, Kick ; croix pour cymbales et charley, rond pour le
+  charley ouvert, tete pleine pour les peaux, fantome plus petit). Cle de sol ou de fa selon le registre du role,
+  armature, alterations par mesure, lignes supplementaires, barres de mesure. Les portees se partagent la hauteur selon
+  les notes les plus hautes et les plus basses de chacune, au meme interligne. Une portee peu dense (une attaque par
+  case au plus) ecrit le nom de ses notes au-dessus (octaves a la francaise, La3 = 440 Hz).
+- Chiffrage de chaque case au-dessus de la premiere portee, un carre orange devant un accord garde ; la case jouee
+  cerclee d'orange sur toutes les portees, un trait orange suit la lecture, les notes qui sonnent passent en orange.
+- A gauche de chaque portee : son nom (le role de la piste a une barre orange), un haut-parleur (muet du role : barre
+  et eteint quand il est muet, la portee s'efface a 35 %) et, sur un chef, "x" qui retire la portee (le role devient
+  muet, ses reglages sont gardes ; pas la derniere). "+ Ajouter un role" sous la derniere portee remet une portee
+  retiree. Portees posees gardees dans l'etat (`portees`), montrees aussi par les pupitres.
+- Cliquer une portee ou son nom la choisit : c'est le role de la piste (`partie`, ou `batterie` pour la Batterie),
+  sur un chef comme sur un pupitre ; le cadre du bas montre ses reglages. Plus de curseur Role. Clic dans une case :
+  on entend son accord et, sur un chef, le selecteur s'ouvre ; clic sur un chiffrage : la meme chose sans changer de
+  role ; clic sur une tete de note : on l'entend seule.
+- Pupitre : sa portee en clair, les autres visibles en gris (SUPPOSE : voir le contexte aide), ni "x" ni "+".
 - Curseurs a crans (retour 7) : tout reglage de 5 options au plus (mode, role, sons, duree, conduite des voix, sortie,
   chiffrage, notes communes, octaves et redemarrage de l'arpege, densite de la melodie) : toutes les options ecrites
   sous le curseur, la courante en clair, un clic sur une option la choisit, double-clic = defaut. Au-dela (accords,
@@ -252,26 +290,21 @@ la maquette, chaine 5), plus le role Batterie (0.1.10, etape V) :
   jouee est en orange ; jouee hors de la liste : "Jouee : hors de la liste (plus rare)". Un seul geste (retour 10) :
   clic = on entend la progression (0,6 s par accord) et elle est a l'essai ; reclic sur la meme ligne (ou Entree) = elle
   est gardee (accords enregistres, Commune -> Rare pose sur elle). Plus de bouton "Choisir" ni de double-clic a part.
-- Au centre, le cycle : une case par accord, son chiffrage, "fixee" ou "libre" (chef), le numero ; la case jouee
-  cerclee d'orange. Les voix sur un grand systeme (cles, armature, rondes, alterations, lignes supplementaires, barres,
-  nom francais de chaque note avec son octave a la francaise, La3 = 440 Hz). Chef : les voix du role joue en clair, les
-  autres en gris. Pupitre (retour 2) : seulement sa voix (basse : la voix grave ; accords et arpege : les trois voix du
-  haut ; melodie : sa ligne), rien de grise. Piste Melodie : la melodie sur la portee du haut. Glyphes Leland (SIL OFL).
 - Notes MIDI entrantes (retour 11, volet 2) : une note jouee au clavier vers le plugin s'affiche sur la portee, en gris
-  clair, au bout de la case jouee (la premiere a l'arret), le temps qu'elle sonne ; sous le do central sur la portee du
-  bas ; orthographe simple dans l'armature. Elle n'est pas renvoyee en sortie.
+  clair, au bout de la case jouee (la premiere a l'arret), le temps qu'elle sonne, sur la portee du role de la piste
+  (la premiere portee a hauteurs pour une piste Batterie) ; orthographe simple dans l'armature. Elle n'est pas renvoyee en sortie.
 - Ecoute au clic : un clic sur une tete de note fait entendre cette note seule ; un clic ailleurs dans une case (chef
   comme pupitre) fait entendre son accord. Une seconde, sur la sortie MIDI et dans l'Ecoute, a l'arret comme en
   lecture, memes voix, canaux et velocites que la lecture ; une note deja jouee par la lecture n'est ni rejouee ni
   coupee ; un nouveau clic arrete l'ecoute precedente.
-- Cadre "Cycle, roles et sortie" (chef) : Accords, Sons, Duree, Motif, Conduite des voix, Sortie ; Basse (jeu,
-  approche), un filet, Arpege (ordre, vitesse, octaves, gate, redemarrage) ; Melodie (densite, ambitus, phrase,
-  ornements), un filet, Notes communes, Port MIDI ; les quatre clips a glisser.
-- Cadre du pupitre (retour 2) : "Basse : comment elle joue" (ou Accords, Arpege, Melodie) : les reglages de son role
-  seulement (Accords : motif et conduite des voix), editables ; puis Sortie, Notes communes, Port MIDI ; son clip. Les
-  reglages des roles restent ceux du chef : le pupitre en garde un miroir, ce qu'on y change part au chef (comme un
-  geste d'automation) et revient sur toutes les instances, dernier geste gagnant (`synchroniserRoles`, 20 fois par
-  seconde ; SUPPOSE : l'automation se fait sur le chef).
+- Cadre du bas (0.1.11) : les reglages du role choisi, sur un chef comme sur un pupitre : "Accords : comment ils sont
+  joues" (motif, conduite des voix), "Basse : comment elle joue" (jeu, approche), "Arpege" (ordre, vitesse, octaves,
+  gate, redemarrage), "Melodie" (densite, ambitus, phrase, ornements), "Batterie" (patron, basse et kick, remplissage).
+  Dessous : sur un chef Accords (longueur du cycle), Sons, Duree ; Notes communes (sauf Batterie) ; a droite le clip du
+  role a glisser. Plus de cadre "Cycle, roles et sortie" a quatre rangees : Sortie, Chiffrage et Port sont dans le
+  bandeau superieur. Les reglages des roles restent ceux du chef : le pupitre en garde un miroir, ce qu'on y change
+  part au chef (comme un geste d'automation) et revient sur toutes les instances, dernier geste gagnant
+  (`synchroniserRoles`, 20 fois par seconde ; muets et redemarrage compris ; SUPPOSE : l'automation se fait sur le chef).
 - Selecteur d'accords (clic sur une case du chef) : un panneau qui prend la place du cadre sous le cycle (rien ne se
   recouvre). En haut, la case et son etat, la saisie, "Fermer". Puis les suggestions du moteur (8 au plus, barre et
   pourcentage), les accords du mode a place fixe (grises si le moteur ne peut pas les poser la), les emprunts (16 au
@@ -281,7 +314,7 @@ la maquette, chaine 5), plus le role Batterie (0.1.10, etape V) :
   de bouton "Fixer". Echap ou "Fermer" ferme. Les suggestions se calculent hors du fil de l'interface ; changer gamme,
   sons, longueur, tonique, emplacement ou chiffrage rouvre le selecteur sur la meme case.
 - Info-bulle sur chaque controle ; double-clic sur un curseur = valeur par defaut. Couleurs, polices et controles de
-  `droz::ui` seulement (le curseur a crans et le de sont composes dans le plugin avec ses couleurs et polices :
+  `droz::ui` seulement (le curseur a crans, le de, le haut-parleur des portees et le casque sont composes dans le plugin avec ses couleurs et polices :
   proposition de les verser a `droz::ui`, PR `commun:` a faire).
 
 ## Emplacements et saisie accord par accord
@@ -414,6 +447,14 @@ jazz en quatre sons sur 8 cases compose sans liste ; liste = catalogue du moteur
 jouee et curseur pose sur elle, une progression par emplacement, rendue par l'etat, case fixee respectee ; ecoute
 d'une ligne : quatre accords a 0,6 s, rien ne pend, aucune allocation.
 
+Etape W (0.1.11) : rangs des reglages (partie 33e, batterie 48e, redemarrage 49e, muets 50e a 54e) et device Max ;
+etat 0.1.10 rouvert (Mesure, rien de muet, toutes les portees, patron de batterie garde) et etat 0.1.11 relu ;
+redemarrage Instantane, Mesure et Cycle dates a l'echantillon, sans note pendue ; table sans effet sur le role prise
+sans couper ; muet en lecture (coupe, silence, reprise, aucune allocation), en "4 voix", suivi par un pupitre et renvoye
+au chef ; batterie de l'Ecoute audible, bornee, deterministe, sans allocation, silencieuse a l'arret ; modele de la
+partition (accords par case ou par frappe, lignes de basse, d'arpege, de melodie, frappes ; orthographe juste) ;
+interface du chef et du pupitre (bandeau, cinq portees, clic = role, selecteur, haut-parleur, x et +, taille 50 %).
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -422,6 +463,15 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Chaine 5, etape W (0.1.11). SUPPOSE : notation proportionnelle sur les portees (tete a la date, trait pour la duree)
+  plutot que des figures de notes gravees (question 13 de `paliers/PALIER-4.md`) ; ordre des portees Accords, Basse,
+  Arpege, Melodie, Batterie ; les cinq portees posees sur une instance neuve et sur un Set 0.1.x ; une portee retiree
+  = role muet et portee cachee ; les muets ne sont pas ranges dans les emplacements (un geste de jeu, pas un preset) ;
+  le redemarrage et les muets regles sur le chef, suivis par les pupitres ; cliquer dans une case change aussi le role
+  (cliquer le chiffrage pour ne pas en changer) ; pupitre : les autres portees en gris ; le cadre du bas ne montre que
+  le role choisi (au lieu des quatre rangees de la 0.1.10) et la graine quitte la facade, pour donner sa hauteur a la
+  partition ; en Instantane, une table qui ne change pas ce que joue la piste est prise sans couper.
 
 - Palier 3, etape M (0.1.2, moteur seul ; `paliers/PALIER-3.md`, questions 1 a 6). SUPPOSE : jeu de basse par defaut
   "motif" (la basse fait ce qu'elle fait en 0.1.0) ; approche par defaut diatonique en marchante, aucune ailleurs ;

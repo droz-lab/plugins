@@ -483,6 +483,15 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
    de la chaine 5) ; b) un reglage "piste" a 16 valeurs qui remplace `partie` et `batterie`, et un nouveau device ;
    c) laisser ainsi (le role se choisit dans la fenetre de Compost).
 
+13. (etape W, chaine 5) Durees sur les portees : a) notation proportionnelle, une tete a la date de la note et un
+   trait pour sa duree, comme un piano roll pose sur la portee (recommande, fait en 0.1.11 : lisible meme avec un
+   arpege en doubles croches) ; b) de vraies figures de notes (hampes, ligatures, silences), plus proche d'une partition
+   imprimee, a graver dans une etape a part ; c) les deux, au choix dans le bandeau.
+14. (etape W) Clic dans une case d'une portee : a) il choisit aussi le role de la piste, le chiffrage se clique pour
+   changer d'accord sans changer de role (recommande, fait) ; b) seul le nom de la portee change le role.
+15. (etape W) Portees d'une instance neuve : a) les cinq (recommande, fait : on voit tout ce que Compost joue) ;
+   b) Accords, Basse et Melodie seulement, les autres par "+".
+
 ## 13. Suppositions (SUPPOSE)
 
 - Automation d'un reglage de role faite sur le chef ; miroir du pupitre renvoye au chef, dernier geste gagnant (2.2).
