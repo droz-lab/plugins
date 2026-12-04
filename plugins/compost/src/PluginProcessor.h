@@ -25,12 +25,14 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 16; // etape V : + les trois de la batterie
+    static constexpr int nbReglagesRoles = 22; // etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
     std::atomic<std::uint32_t> numerosDemandes[nbReglagesRoles] {};
     std::atomic<std::uint32_t> numerosAppliques[nbReglagesRoles] {};
+    // Portees posees sur le chef meneur (etape W) : bit r = le role r a sa portee. Affichage des pupitres seulement.
+    std::atomic<int> portees { (1 << compost_plugin::nbRoles) - 1 };
 };
 Partage& partage() noexcept;
 
@@ -122,7 +124,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3; // 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Reglages des roles (etape R) : un chef meneur les publie et applique les demandes des pupitres ; un pupitre en fait
@@ -150,6 +152,20 @@ public:
     // Choisit le role de la piste (0 a nbRoles - 1) comme un geste : Batterie allume "batterie", un autre role l'eteint et
     // regle "partie".
     void choisirRole (int role);
+
+    // Etape W (CHAINE-5.md) : un reglage "muet" par role (idsMuets, dans l'ordre des roles), automatisable et mappable ;
+    // le chef le publie, les pupitres le suivent (idsRoles). Une portee retiree ("x") : son role est muet et sa portee
+    // cachee, ses reglages gardes ; "portees" (bit r = le role r a sa portee) est garde dans l'etat, pas un parametre de
+    // l'hote (il ne change pas le son : c'est le muet qui fait taire).
+    static const char* const idsMuets[compost_plugin::nbRoles];
+    bool muet (int role) const noexcept;
+    std::atomic<int> portees { (1 << compost_plugin::nbRoles) - 1 };
+    // Les portees a montrer : celles de l'instance sur un chef, celles du chef meneur sur un pupitre qui en voit un.
+    int porteesVues() const noexcept;
+    // Pose ou retire la portee d'un role (fil de l'interface) : retiree, le role devient muet ; posee, il rejoue.
+    void poserPortee (int role, bool posee);
+    // Redemarrage (retours 2 et 18 du 04/12) : quand une nouvelle table du chef s'entend.
+    static constexpr int redemarrageInstantane = 0, redemarrageMesure = 1, redemarrageCycle = 2;
 
     // Etape N : "role" (ancien device Max, automations d'un Set 0.1.0) et "partie" se suivent. Un changement de "role"
     // met "partie" a la meme valeur ; "partie" mise a Basse ou Accords met "role" pareil (Arpege, Melodie : "role" ne
@@ -268,6 +284,23 @@ private:
     };
     static constexpr int attaquesMax = compost_plugin::frappesMax + 1;
 
+    // Batterie de l'Ecoute (etape W, retour 16) : une petite synthese par frappe du canal 10 (kick, caisse claire,
+    // charleys, toms, cymbales), bruit seme a chaque frappe (meme entree, meme sortie), aucune allocation.
+    struct Tambour
+    {
+        bool actif = false;
+        int note = 0;
+        double phase = 0.0, frequence = 0.0, frequenceFin = 0.0; // en cycles par echantillon
+        float glisse = 1.0f;                                     // la frequence rejoint frequenceFin
+        float ton = 0.0f, coefTon = 0.0f, niveauTon = 0.0f;
+        float bruit = 0.0f, coefBruit = 0.0f, niveauBruit = 0.0f;
+        float passeHaut = 0.0f, grave = 0.0f; // filtre du bruit : coefficient du passe-bas retire (0 : aucun), son etat
+        std::uint32_t graine = 1;
+    };
+    static constexpr int maxTambours = 8;
+    Tambour tambours[maxTambours];
+    void tambourOn (int note, int velocite) noexcept;
+
     struct Voix
     {
         bool libre = true, tenue = false, attaque = false;
@@ -360,6 +393,13 @@ private:
     std::atomic<float>* pBatteriePatron = nullptr;
     std::atomic<float>* pBatterieBasseKick = nullptr;
     std::atomic<float>* pBatterieRemplissage = nullptr;
+    std::atomic<float>* pRedemarrage = nullptr;
+    std::array<std::atomic<float>*, compost_plugin::nbRoles> pMuets {};
+    int muetsAudio = 0; // fil audio : masque des roles muets au dernier bloc
+    bool muetAudio (int role) const noexcept { return (muetsAudio >> role) & 1; }
+    // Fil audio : vrai si ce que joue l'instance (son role, ou basse et accords en "quatre voix") est le meme dans les
+    // deux tables ; une nouvelle table qui ne change rien pour elle est alors prise sans couper les notes.
+    bool memeJeu (const compost_plugin::Table&, const compost_plugin::Table&) const noexcept;
     int batterieVue = -1; // synchroniserPartie (fil de message)
     std::atomic<int> roleVu { -1 }, partieVue { -1 }; // synchroniserPartie (fil de message), -1 : a relever
 

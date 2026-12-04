@@ -6,6 +6,7 @@
 
 #include <array>
 #include <functional>
+#include <vector>
 
 // Portee du cycle (retours d'ecoute du 0.1, etape B) et premier pas de la page "Partition" (paliers/CADRAGE-PARTITION.md,
 // option A : dessin maison droz::ui et police SMuFL OFL). Deux parties separees, pour servir a la future page :
@@ -140,4 +141,46 @@ struct NoteEntrante
 };
 NoteEntrante noteEntrante (int hauteur, int quintes) noexcept;
 void dessinerNoteEntrante (juce::Graphics&, float x, const Mise&, const NoteEntrante&, juce::Colour);
+//==============================================================================
+// Partition d'orchestre (etape W, CHAINE-5.md ; retour 7 de Fx du 04/12) : une portee par role, qui montre ce que le
+// role joue vraiment sur le cycle : chaque note a sa date, avec sa duree (un trait qui part de la tete), les silences
+// en vide. Accords : les trois voix du haut jouees avec le motif ; Basse : la ligne du jeu de basse, ou la voix grave
+// avec le motif ; Arpege et Melodie : leur ligne ; Batterie : les frappes (hauteur = numero General MIDI, pas de pas).
+// Notation proportionnelle (SUPPOSE, question 13 de PALIER-4.md) : la place et le trait disent le rythme, pas des
+// figures de notes (hampes, ligatures, silences graves).
+struct NoteJouee
+{
+    float debut = 0.0f, fin = 0.0f; // en cases depuis le debut du cycle
+    short pas = 0;
+    signed char lettre = 0, alteration = 0, octave = 4;
+    bool alterationVisible = false;
+    bool decalee = false; // tete a droite : seconde avec une note de la meme attaque
+    unsigned char hauteur = 60, force = 85;
+    signed char voix = 0; // voix de la table (0 : basse), pour l'ecoute au clic
+};
+struct LigneJouee
+{
+    int role = partieAccords;
+    bool valide = false;  // faux : rien a montrer (table vide, pas de ligne, pas d'orthographe)
+    bool cleDeFa = false; // registre du role : cle de fa si ses notes sont surtout sous le do central
+    int pasMin = 0, pasMax = 0;
+    int attaques = 0;     // dates d'attaque distinctes (une portee peu dense montre le nom des notes)
+    std::vector<NoteJouee> notes; // triees par date puis par hauteur
+};
+// "tenir" : notes communes tenues (reglage "communes" de l'instance), comme la lecture. Fil de message (allocations).
+LigneJouee ligneJouee (const Table&, int role, bool tenir, double mesureNoires);
+// Lignes d'une portee seule : cle de sol aux pas 2 a 10, cle de fa aux pas -10 a -2.
+constexpr int pasLigneBasse (bool cleDeFa) noexcept { return cleDeFa ? -10 : 2; }
+constexpr int pasLigneHaute (bool cleDeFa) noexcept { return cleDeFa ? -2 : 10; }
+// Mise d'une portee seule : "yDoCentral" est le y du do central, sans ecart.
+inline Mise miseSeule (float interligne, float yDoCentral) noexcept { return { interligne, yDoCentral, 0.0f }; }
+void dessinerPorteeSeule (juce::Graphics&, float x0, float x1, const Mise&, bool cleDeFa, juce::Colour);
+void dessinerBarreSeule (juce::Graphics&, float x, const Mise&, bool cleDeFa, juce::Colour);
+// Cle et armature d'une portee seule ; rend le x de fin (meme largeur que largeurDebut).
+float dessinerCleSeule (juce::Graphics&, float x, const Mise&, bool cleDeFa, int quintes, juce::Colour);
+// La tete d'une note jouee, a gauche en "x" (decalee : une tete plus a droite), lignes supplementaires et alteration ;
+// "xFin" : bout du trait de duree (pas de trait si xFin <= la tete).
+void dessinerNoteJouee (juce::Graphics&, float x, float xFin, const Mise&, const NoteJouee&, bool cleDeFa, juce::Colour);
+juce::Rectangle<float> boiteNoteJouee (float x, const Mise&, const NoteJouee&) noexcept; // pour le clic
+float largeurTeteJouee (float interligne) noexcept;
 } // namespace compost_plugin::portee

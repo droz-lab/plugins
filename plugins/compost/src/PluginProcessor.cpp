@@ -28,6 +28,10 @@ namespace
 // 7 (etape N, palier 3) : le role se choisit par "partie" (Basse, Accords, Arpege, Melodie) ; "role" (Basse, Accords)
 //   reste lu comme alias (ancien device Max, automations d'un Set 0.1.0). Un etat 6 : "partie" prend la valeur de
 //   "role" ; les reglages des roles (basse_jeu...) prennent leur defaut, la basse "Suivre le motif" (celle du 0.1).
+//   Etape W (0.1.11) ajoute "redemarrage", les cinq "muet_...", l'attribut "portees" et les reglages de la batterie
+//   dans les emplacements, sans changer de version : un etat d'avant n'a pas "redemarrage" et prend Mesure (ce qu'il
+//   jouait ; une instance neuve part en Instantane) ; rien de muet, toutes les portees posees ; un emplacement sans les
+//   reglages de la batterie prend ceux de l'etat (ils etaient communs aux emplacements).
 constexpr int stateVersion = 7;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
@@ -165,6 +169,9 @@ PluginProcessor::PluginProcessor()
     pBatteriePatron = apvts.getRawParameterValue ("batterie_patron");
     pBatterieBasseKick = apvts.getRawParameterValue ("batterie_basse_kick");
     pBatterieRemplissage = apvts.getRawParameterValue ("batterie_remplissage");
+    pRedemarrage = apvts.getRawParameterValue ("redemarrage");
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        pMuets[static_cast<size_t> (r)] = apvts.getRawParameterValue (idsMuets[r]);
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     batterieVue = choix (pBatterie, 1);
@@ -383,6 +390,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::StringArray { "Aucun", "Toutes les 4 mesures", "Toutes les 8 mesures", "Fin du cycle" }, 0));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "batterie", 1 }, "Joue la batterie", false));
 
+    // Etape W (CHAINE-5.md, retours du 04/12), declares apres tous les autres (rangs 49 a 54). "redemarrage" : quand un
+    // changement du chef s'entend. Instantane : tout de suite, les notes en cours coupees proprement (defaut des
+    // instances neuves) ; Mesure : au debut de la mesure suivante (ce que faisaient les 0.1.x : un etat sans ce reglage
+    // le prend) ; Cycle : au retour du cycle.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "redemarrage", 1 }, juce::String::fromUTF8 ("Redémarrage"),
+        juce::StringArray { juce::String::fromUTF8 ("Instantané"), "Mesure", "Cycle" }, redemarrageInstantane));
+    // Un muet par role (question 7 de PALIER-4.md, decision du 04/12) : automatisable, mappable en pad.
+    static const char* const nomsMuets[compost_plugin::nbRoles] = { "Muet basse", "Muet accords", "Muet arpège", "Muet mélodie", "Muet batterie" };
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { idsMuets[r], 1 }, juce::String::fromUTF8 (nomsMuets[r]), false));
+
     return layout;
 }
 
@@ -406,6 +425,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     // bloc), leurs note-off partent au bloc suivant (lecture reprise ou arret).
     for (auto& v : voix)
         v = {};
+    for (auto& t : tambours)
+        t = {};
     enLecture = false;
     vuCase = -1;
 }
@@ -556,7 +577,10 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "basse_jeu", "basse_approche", "arpege_ordre", "arpege_vitesse", "arpege_octaves",
                                                         "arpege_gate", "arpege_redemarrage",
                                                         // Etape P : la melodie (absents d'un etat d'avant : leur defaut).
-                                                        "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements" };
+                                                        "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements",
+                                                        // Etape W : la batterie (decision du 04/12 ; absents d'un emplacement
+                                                        // d'avant : la valeur de l'etat, ils etaient communs aux emplacements).
+                                                        "batterie_patron", "batterie_basse_kick", "batterie_remplissage" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {
@@ -741,8 +765,42 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     "basse_jeu", "basse_approche",
     "arpege_ordre", "arpege_vitesse", "arpege_octaves", "arpege_gate", "arpege_redemarrage",
     "melodie_densite", "melodie_ambitus", "melodie_phrase", "melodie_ornements",
-    "batterie_patron", "batterie_basse_kick", "batterie_remplissage"
+    "batterie_patron", "batterie_basse_kick", "batterie_remplissage",
+    // Etape W : les muets des roles (dans l'ordre des roles) et le redemarrage, que les pupitres suivent aussi.
+    "muet_basse", "muet_accords", "muet_arpege", "muet_melodie", "muet_batterie", "redemarrage"
 };
+
+const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
+                                                                         "muet_batterie" };
+
+bool PluginProcessor::muet (int role) const noexcept
+{
+    return role >= 0 && role < compost_plugin::nbRoles && pMuets[static_cast<size_t> (role)]->load() > 0.5f;
+}
+
+int PluginProcessor::porteesVues() const noexcept
+{
+    const int toutes = (1 << compost_plugin::nbRoles) - 1;
+    if (choix (pMode, 1) == 0)
+        return portees.load() & toutes;
+    // Pupitre : les portees du chef, et toujours la sienne (il la joue, meme retiree du chef : elle est alors muette).
+    const int duChef = partage().meneur.load() != 0 && partage().rolesPublies.load() ? partage().portees.load() : toutes;
+    return (duChef | (1 << roleDeLaPiste())) & toutes;
+}
+
+void PluginProcessor::poserPortee (int role, bool posee)
+{
+    if (role < 0 || role >= compost_plugin::nbRoles)
+        return;
+    const int bit = 1 << role;
+    portees = posee ? (portees.load() | bit) : (portees.load() & ~bit);
+    if (auto* param = apvts.getParameter (idsMuets[role]); param != nullptr && (param->getValue() > 0.5f) == posee)
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (posee ? 0.0f : 1.0f);
+        param->endChangeGesture();
+    }
+}
 
 void PluginProcessor::reglagesDuRole (int partie, int& premier, int& nombre) noexcept
 {
@@ -803,6 +861,7 @@ void PluginProcessor::synchroniserRoles()
             }
             commun.roles[i].store (apvts.getRawParameterValue (idsRoles[i])->load());
         }
+        commun.portees.store (portees.load());
         commun.rolesPublies = true;
         return;
     }
@@ -907,7 +966,10 @@ void PluginProcessor::synchroniserPartie()
 void PluginProcessor::voixOn (int canal, int hauteur, int velocite) noexcept
 {
     if (canal == compost_plugin::canalBatterie)
-        return; // le petit son interne est accorde : il ne joue pas la batterie (numeros General MIDI, pas des hauteurs)
+    {
+        tambourOn (hauteur, velocite); // numeros General MIDI, pas des hauteurs : la petite batterie (etape W)
+        return;
+    }
     Voix* cible = &voix[0];
     for (auto& v : voix)
     {
@@ -927,6 +989,72 @@ void PluginProcessor::voixOn (int canal, int hauteur, int velocite) noexcept
     cible->phase = 0.0;
     cible->increment = 440.0 * std::pow (2.0, (hauteur - 69) / 12.0) / frequence;
     cible->niveau = 0.17f * static_cast<float> (velocite) / 127.0f; // -12 dBFS au plus par voix, harmoniques comprises
+}
+
+void PluginProcessor::tambourOn (int note, int velocite) noexcept
+{
+    // Une frappe = une voix a duree fixe (pas de note-off). Un ton (sinus qui glisse) et un bruit filtre, chacun avec sa
+    // chute : kick, caisse claire, clap, cercle, charleys, toms, cymbales (carte General MIDI, PALIER-4.md 7.1).
+    // Le charley ferme ou au pied coupe le charley ouvert, comme sur un vrai.
+    if (note == 42 || note == 44)
+        for (auto& t : tambours)
+            if (t.actif && t.note == 46)
+                t.coefBruit = juce::jmin (t.coefBruit, coefRelache);
+    Tambour* cible = &tambours[0];
+    for (auto& t : tambours)
+    {
+        if (! t.actif)
+        {
+            cible = &t;
+            break;
+        }
+        if (t.ton + t.bruit < cible->ton + cible->bruit)
+            cible = &t; // toutes prises : on reprend la plus faible
+    }
+    const auto chute = [this] (double secondes) { return static_cast<float> (std::exp (-1.0 / (secondes * frequence))); };
+    const auto ton = [&] (double hz, double hzFin, double glisseSecondes, double chuteSecondes, float niveau)
+    {
+        cible->frequence = hz / frequence;
+        cible->frequenceFin = hzFin / frequence;
+        cible->glisse = chute (glisseSecondes);
+        cible->coefTon = chute (chuteSecondes);
+        cible->niveauTon = niveau;
+        cible->ton = 1.0f;
+    };
+    // "coupure" : le bruit est prive de ce qui est sous cette frequence (0 : bruit entier).
+    const auto bruit = [&] (double chuteSecondes, float niveau, double coupure)
+    {
+        cible->coefBruit = chute (chuteSecondes);
+        cible->niveauBruit = niveau;
+        cible->passeHaut = coupure > 0.0 ? static_cast<float> (1.0 - std::exp (-6.283185307179586 * juce::jmin (coupure, 0.45 * frequence) / frequence)) : 0.0f;
+        cible->bruit = 1.0f;
+    };
+    *cible = {};
+    cible->actif = true;
+    cible->note = note;
+    cible->graine = 0x9e3779b9u ^ (static_cast<std::uint32_t> (note) * 2654435761u); // semee par la note : rendu deterministe
+    switch (note)
+    {
+        case 35: case 36: ton (130.0, 48.0, 0.035, 0.16, 0.50f); bruit (0.004, 0.10f, 0.0); break;          // kick
+        case 38: case 40: ton (210.0, 170.0, 0.03, 0.07, 0.22f); bruit (0.10, 0.30f, 1500.0); break;        // caisse claire
+        case 39: bruit (0.09, 0.32f, 1000.0); break;                                                        // clap
+        case 37: ton (820.0, 780.0, 0.01, 0.018, 0.22f); bruit (0.012, 0.12f, 2000.0); break;               // cercle
+        case 42: case 44: bruit (0.028, 0.22f, 7000.0); break;                                              // charley ferme, au pied
+        case 46: bruit (0.20, 0.22f, 7000.0); break;                                                        // charley ouvert
+        case 49: case 57: bruit (0.45, 0.24f, 5000.0); break;                                               // crash
+        case 51: case 59: ton (3100.0, 3100.0, 0.01, 0.12, 0.03f); bruit (0.22, 0.13f, 6000.0); break;      // ride
+        case 41: case 43: case 45: case 47: case 48: case 50:                                               // toms, du grave a l'aigu
+        {
+            const double hz = 80.0 * std::pow (2.0, (note - 41) / 12.0);
+            ton (hz * 1.5, hz, 0.04, 0.17, 0.38f);
+            bruit (0.01, 0.06f, 400.0);
+            break;
+        }
+        default: ton (900.0, 900.0, 0.01, 0.03, 0.10f); bruit (0.04, 0.12f, 4000.0); break;                 // autres percussions
+    }
+    const float force = static_cast<float> (juce::jlimit (1, 127, velocite)) / 127.0f;
+    cible->niveauTon *= force;
+    cible->niveauBruit *= force;
 }
 
 void PluginProcessor::voixOff (int canal, int hauteur) noexcept
@@ -996,6 +1124,8 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
         {
             if (! joueTout && r != roleJoue)
                 continue;
+            if (muetAudio (r))
+                continue; // role muet (etape W) : rien n'attaque, ce qui finit s'arrete quand meme (plus bas)
             if (r == roleBasse && tableJouee.nbBasse > 0)
                 continue; // basse posee (etape N) : la ligne de basse joue a la place de la voix grave
             const int premiere = r == roleBasse ? 0 : 1;
@@ -1079,14 +1209,15 @@ int PluginProcessor::ligneAJouer() const noexcept
 {
     if (tableJouee.cases <= 0 || tableJouee.cases > compost_plugin::casesMax)
         return -1;
+    // Un role muet (etape W) ne joue pas sa ligne.
     if ((joueTout || roleJoue == roleBasse) && tableJouee.nbBasse > 0)
-        return compost_plugin::partieBasse;
+        return muetAudio (roleBasse) ? -1 : compost_plugin::partieBasse;
     if (! joueTout && roleJoue == roleArpege && tableJouee.nbArpege > 0)
-        return compost_plugin::partieArpege;
+        return muetAudio (roleArpege) ? -1 : compost_plugin::partieArpege;
     if (! joueTout && roleJoue == roleMelodie && tableJouee.nbMelodie > 0)
-        return compost_plugin::partieMelodie;
+        return muetAudio (roleMelodie) ? -1 : compost_plugin::partieMelodie;
     if (roleJoue == roleBatterie && tableJouee.nbBatterie > 0) // joueTout est faux pour la batterie (processBlock)
-        return compost_plugin::partieBatterie;
+        return muetAudio (roleBatterie) ? -1 : compost_plugin::partieBatterie;
     return -1;
 }
 
@@ -1453,6 +1584,34 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
             if (v.phase >= 1.0)
                 v.phase -= 1.0;
         }
+        for (auto& t : tambours)
+        {
+            if (! t.actif)
+                continue;
+            float x = 0.0f;
+            if (t.ton > 1.0e-5f)
+            {
+                x += t.niveauTon * t.ton * static_cast<float> (std::sin (deuxPi * t.phase));
+                t.phase += t.frequence;
+                if (t.phase >= 1.0)
+                    t.phase -= 1.0;
+                t.frequence = t.frequenceFin + (t.frequence - t.frequenceFin) * static_cast<double> (t.glisse);
+                t.ton *= t.coefTon;
+            }
+            if (t.bruit > 1.0e-5f)
+            {
+                t.graine ^= t.graine << 13; // xorshift32 : bruit blanc seme, sans allocation
+                t.graine ^= t.graine >> 17;
+                t.graine ^= t.graine << 5;
+                const float blanc = static_cast<float> (t.graine) * (2.0f / 4294967295.0f) - 1.0f;
+                t.grave += (blanc - t.grave) * t.passeHaut; // passe-bas a un pole, retire du bruit : il reste l'aigu
+                x += t.niveauBruit * t.bruit * (t.passeHaut > 0.0f ? blanc - t.grave : blanc);
+                t.bruit *= t.coefBruit;
+            }
+            if (t.ton <= 1.0e-5f && t.bruit <= 1.0e-5f)
+                t.actif = false;
+            somme += x;
+        }
         gauche[i] = juce::jlimit (-1.0f, 1.0f, somme * temoin.next());
     }
 
@@ -1471,6 +1630,8 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     oublierEcoute();
     for (auto& v : voix)
         v = {};
+    for (auto& t : tambours)
+        t = {};
     enLecture = false;
     vuLecture = false;
     notesEntrantes[0] = 0;
@@ -1571,6 +1732,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         joueTout = tous;
         reprise = true;
     }
+    // Etape W : les muets des roles. Un role que joue l'instance devient muet ou rejoue : tout s'arrete et la case en
+    // cours repart (comme un changement de role), le role muet en moins.
+    {
+        int muets = 0;
+        for (int k = 0; k < compost_plugin::nbRoles; ++k)
+            if (pMuets[static_cast<size_t> (k)]->load() > 0.5f)
+                muets |= 1 << k;
+        const int joues = joueTout ? ((1 << roleBasse) | (1 << roleAccords)) : (1 << roleJoue);
+        if (((muets ^ muetsAudio) & joues) != 0)
+            reprise = true;
+        muetsAudio = muets;
+    }
+    const int redemarrage = choix (pRedemarrage, 2);
 
     // Position de l'hote : tout peut manquer (docs/METHODE.md, 5.5). Sans position ou a l'arret : rien ne joue.
     bool lecture = false;
@@ -1616,7 +1790,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // Depart, boucle, saut, ou changement de source, de role, de sortie, de mesure : la position recue n'est pas
         // celle attendue, ou ce qui sonne n'est plus juste. On coupe tout, la table recue est prise tout de suite, et
         // la case en cours entre au debut du bloc (ce qui y sonne a cette date attaque).
-        if (! enLecture || reprise || std::abs (ppq - ppqAttendu) > tolerancePpq)
+        // Etape W, redemarrage Instantane : une nouvelle table est prise tout de suite, au debut du bloc. Si elle ne
+        // change rien a ce que joue l'instance, elle est prise sans rien couper ; sinon les notes en cours s'arretent
+        // proprement (note-off) et la case en cours repart avec la nouvelle table.
+        bool instantane = false;
+        if (enLecture && ! reprise && redemarrage == redemarrageInstantane && tableRecue.numero != tableJouee.numero
+            && std::abs (ppq - ppqAttendu) <= tolerancePpq)
+        {
+            if (memeJeu (tableJouee, tableRecue))
+                adopter();
+            else
+                instantane = true;
+        }
+        if (! enLecture || reprise || instantane || std::abs (ppq - ppqAttendu) > tolerancePpq)
         {
             toutCouper (0);
             adopter();
@@ -1649,7 +1835,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const double mesures = finCase / mesureNoires;
                 const bool debutDeMesure = std::abs (mesures - std::round (mesures)) < 1.0e-6;
                 std::int64_t suivante = caseCourante + 1;
-                const bool nouvelle = debutDeMesure && tableRecue.numero != tableJouee.numero;
+                // Redemarrage Cycle (etape W) : la nouvelle table attend le retour du cycle de celle qu'on joue.
+                const std::int64_t casesJouees = tableJouee.cases > 0 ? tableJouee.cases : 1;
+                const bool finDeCycle = (((caseCourante + 1) % casesJouees) + casesJouees) % casesJouees == 0;
+                const bool nouvelle = debutDeMesure && tableRecue.numero != tableJouee.numero
+                                      && (redemarrage != redemarrageCycle || finDeCycle);
                 if (nouvelle)
                 {
                     adopter();
@@ -1699,13 +1889,71 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     // A l'arret, le temoin relache tout, sauf les notes d'une ecoute en cours (leur note-off viendra a la fin).
     if (! enLecture && ! ecouteEnCours())
+    {
         for (auto& v : voix)
             v.tenue = false;
+        for (auto& t : tambours) // la batterie de l'Ecoute s'eteint vite aussi (une cymbale ne traine pas apres l'arret)
+        {
+            t.coefTon = juce::jmin (t.coefTon, coefRelache);
+            t.coefBruit = juce::jmin (t.coefBruit, coefRelache);
+        }
+    }
 
     rendreTemoin (buffer);
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime()); // copie sans verrou ; l'envoi est sur un autre fil
+}
+
+bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plugin::Table& b) const noexcept
+{
+    if (a.cases != b.cases || a.cases <= 0 || a.cases > compost_plugin::casesMax || a.accordsParMesure != b.accordsParMesure
+        || a.mesuresParAccord != b.mesuresParAccord || a.mesureLignes != b.mesureLignes)
+        return false;
+    const auto memeLigne = [&] (int partie)
+    {
+        int na = 0, nb = 0;
+        const auto* la = compost_plugin::ligneDe (a, partie, na);
+        const auto* lb = compost_plugin::ligneDe (b, partie, nb);
+        return na == nb && (na == 0 || std::memcmp (la, lb, static_cast<size_t> (na) * sizeof (compost_plugin::NoteLigne)) == 0);
+    };
+    // Les voix d'un role jouees avec le motif d'accords : memes hauteurs, meme motif.
+    const auto memeMotif = [&]
+    {
+        if (a.nbFrappes != b.nbFrappes || a.noiresMotif != b.noiresMotif || a.basseTenue != b.basseTenue)
+            return false;
+        const int n = juce::jlimit (0, compost_plugin::frappesMax, a.nbFrappes);
+        for (int i = 0; i < n; ++i)
+            if (a.frappes[i].debut != b.frappes[i].debut || a.frappes[i].fin != b.frappes[i].fin || a.frappes[i].voix != b.frappes[i].voix
+                || a.frappes[i].force != b.frappes[i].force)
+                return false;
+        return true;
+    };
+    const auto memesVoix = [&] (int premiere, int derniere)
+    {
+        for (int k = 0; k < a.cases; ++k)
+            for (int v = premiere; v <= derniere; ++v)
+                if (a.hauteurs[k][v] != b.hauteurs[k][v])
+                    return false;
+        return true;
+    };
+    const auto memeBasse = [&]
+    {
+        if ((a.nbBasse > 0) != (b.nbBasse > 0))
+            return false;
+        return a.nbBasse > 0 ? memeLigne (compost_plugin::partieBasse) : (memeMotif() && memesVoix (0, 0));
+    };
+    const auto memesAccords = [&] { return memeMotif() && memesVoix (1, compost_plugin::voixTable - 1); };
+    if (joueTout)
+        return memeBasse() && memesAccords();
+    switch (roleJoue)
+    {
+        case roleBasse: return memeBasse();
+        case roleArpege: return memeLigne (compost_plugin::partieArpege);
+        case roleMelodie: return memeLigne (compost_plugin::partieMelodie);
+        case roleBatterie: return memeLigne (compost_plugin::partieBatterie);
+        default: return memesAccords();
+    }
 }
 
 //==============================================================================
@@ -1891,6 +2139,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
+    state.setProperty ("portees", portees.load(), nullptr); // etape W : les portees posees (bit r = role r)
     state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
@@ -1980,6 +2229,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         enfant.setProperty ("value", std::isfinite (v) && v < 0.5 ? 0.0 : 1.0, nullptr);
         state.appendChild (enfant, nullptr);
     }
+    // Etat d'avant l'etape W (0.1.x) : pas de "redemarrage". Il prend Mesure, ce que jouaient ces versions (le defaut
+    // Instantane ne vaut que pour une instance neuve) : un Set 0.1.x rouvert sonne pareil.
+    if (! state.getChildWithProperty ("id", "redemarrage").isValid())
+    {
+        juce::ValueTree enfant ("PARAM");
+        enfant.setProperty ("id", "redemarrage", nullptr);
+        enfant.setProperty ("value", static_cast<double> (redemarrageMesure), nullptr);
+        state.appendChild (enfant, nullptr);
+    }
+    // Absent avant l'etape W : toutes les portees posees.
+    portees = static_cast<int> (state.getProperty ("portees", (1 << compost_plugin::nbRoles) - 1)) & ((1 << compost_plugin::nbRoles) - 1);
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
@@ -2053,7 +2313,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 for (int r = 0; r < nbReglagesEmplacement; ++r)
                 {
                     const auto* p = apvts.getParameter (idsEmplacement[r]);
-                    const float defaut = p != nullptr ? p->convertFrom0to1 (p->getDefaultValue()) : 0.0f;
+                    // Absent de l'emplacement : la valeur de l'etat (un reglage qui n'etait pas encore range par
+                    // emplacement valait pour tous : la batterie avant l'etape W), sinon son defaut.
+                    float defaut = p != nullptr ? p->convertFrom0to1 (p->getDefaultValue()) : 0.0f;
+                    if (const auto global = state.getChildWithProperty ("id", idsEmplacement[r]); global.isValid() && ! e.hasProperty (idsEmplacement[r]))
+                        if (const auto v = static_cast<double> (global.getProperty ("value", defaut)); std::isfinite (v))
+                            defaut = static_cast<float> (v);
                     const auto lu = static_cast<float> (static_cast<double> (e.getProperty (idsEmplacement[r], defaut)));
                     emplacements[k].valeurs[r] = std::isfinite (lu) && p != nullptr
                                                      ? p->convertFrom0to1 (p->convertTo0to1 (lu)) // borne et arrondi au pas
