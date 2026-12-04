@@ -6396,7 +6396,7 @@ void etapeXM()
         gate->endChangeGesture();
         verifier (tenu && tire && ! m.tenuParHote ("basse_jeu") && ! m.tenuParHote ("arpege_gate"),
                   "etape XM : un reglage automatise par l'hote reste a l'hote, un reglage qu'on tire reste au geste ; les ecritures du plugin ne comptent pas",
-                  juce::String ((int) tenu) + (int) tire + (int) m.tenuParHote ("basse_jeu") + (int) m.tenuParHote ("arpege_gate") + " "
+                  juce::String ((int) tenu) + juce::String ((int) tire) + juce::String ((int) m.tenuParHote ("basse_jeu")) + juce::String ((int) m.tenuParHote ("arpege_gate")) + " "
                       + juce::String (norme (p, "melodie_densite"), 3) + " " + juce::String (gate->getValue(), 3) + "/" + juce::String (gateAvant, 3));
 
         // Pages : changer de page ne change aucun reglage, les macros se posent sur ceux de la page.
