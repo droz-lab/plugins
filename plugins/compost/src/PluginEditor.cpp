@@ -1430,6 +1430,24 @@ juce::String nomStyle (int k)
     return p != nullptr ? juce::String::fromUTF8 (p->style.c_str()) : juce::String ("?");
 }
 
+// Nom court d'un style sur son etiquette de la banque (etape X : les noms de PALIER-4.md 4.4, qui tiennent sur une
+// etiquette) ; l'info-bulle donne le nom complet.
+juce::String nomEtiquette (int k)
+{
+    static const char* const noms[compost_plugin::nbStylesPeses] = { "Pop rock", "Jazz", "Blues", "Latin", "Folk", "Soul funk",
+                                                                     "Classique", "Electro", "Hip-hop", "Reggae", "Metal", "Punk" };
+    return k >= 0 && k < compost_plugin::nbStylesPeses ? juce::String (noms[k]) : juce::String ("?");
+}
+
+// Les poids de style, pour savoir s'ils ont change (selecteur, menu des formes).
+juce::String empreintePoids (PluginProcessor& p)
+{
+    juce::String t;
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        t << juce::roundToInt (p.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() * 100.0f) << ",";
+    return t;
+}
+
 // Score de style, une decimale, virgule : "2,6".
 juce::String scoreTexte (float x)
 {
@@ -1458,19 +1476,29 @@ ListeProgressions::ListeProgressions (PluginProcessor& p) : processor (p), boite
     boite.setTooltip (utf8 ("Les progressions du style, de la plus commune à la plus rare. Clic : l'entendre et l'essayer. "
                             "Reclic (ou Entrée) : la garder, ses accords vont au cycle."));
     addAndMakeVisible (boite);
-    filtre.addItem (utf8 ("Tous les styles"), 1);
-    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-        filtre.addItem (nomStyle (k), k + 2);
-    filtre.setTooltip (utf8 ("Montre seulement les progressions courantes dans un style (score d'au moins 1 : au moins "
-                             "aussi courantes qu'en moyenne des styles). Rien n'est retiré du catalogue : le curseur "
-                             "Commune → Rare et le dé parcourent toujours toute la liste. Par défaut : tous."));
-    filtre.setSelectedId (processor.filtreStyle.load() + 2, juce::dontSendNotification);
-    filtre.onChange = [this]
+    // Etape X : plus de menu de style (les etiquettes de la banque sont les poids) ; un filtre garde par un etat d'avant
+    // se montre et s'enleve ici.
+    sansFiltreStyle.setTooltip (utf8 ("Ce morceau garde un filtre de style d'une version d'avant : seules les progressions "
+                                      "courantes dans ce style sont montrées. Clic : tout montrer."));
+    sansFiltreStyle.onClick = [this]
     {
-        processor.filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, filtre.getSelectedId() - 2);
+        processor.filtreStyle = -1;
         relever();
     };
-    addAndMakeVisible (filtre);
+    addChildComponent (sansFiltreStyle);
+    recherche.setTextToShowWhenEmpty (utf8 ("Chercher : ii V I"), c::dim);
+    recherche.setTooltip (utf8 ("Taper des accords (chiffrage classique ou moderne, séparés par des espaces) : la liste ne montre "
+                                "que les progressions qui les jouent à la suite, le dernier pouvant être le début d'un chiffrage "
+                                "(\"ii V\" trouve ii V7). Majuscules et minuscules comptent (ii n'est pas II). Vide : toutes."));
+    recherche.setFont (droz::ui::body (14.0f));
+    recherche.setColour (juce::TextEditor::backgroundColourId, c::panel);
+    recherche.setColour (juce::TextEditor::outlineColourId, c::line);
+    recherche.setColour (juce::TextEditor::focusedOutlineColourId, c::dim);
+    recherche.setColour (juce::TextEditor::textColourId, c::text);
+    recherche.setIndents (6, 4);
+    recherche.onTextChange = [this] { chercher (recherche.getText()); };
+    recherche.onEscapeKey = [this] { recherche.clear(); chercher ({}); };
+    addAndMakeVisible (recherche);
     filtreFam.addItem (utf8 ("Toutes les familles"), 1);
     for (int k = 0; k < compost::nbFamilles; ++k)
         filtreFam.addItem (utf8 (compost::familles()[static_cast<size_t> (k)].nom), k + 2);
@@ -1506,15 +1534,25 @@ bool ListeProgressions::relever()
         vue = nouvelle;
         vusModerne = moderne;
         textes.clear();
+        accordsAffiches.clear();
+        accordsClassiques.clear();
         if (vue != nullptr)
         {
             const auto& base = compost_plugin::baseEmbarquee();
             for (const auto& l : vue->lignes)
             {
                 juce::String t;
+                juce::StringArray affiches, classiques;
                 for (const auto& a : l.cases)
-                    t << (t.isEmpty() ? "" : "  ") << utf8 (compost_plugin::chiffrageAffiche (base, vue->contexte.gamme, a, moderne == 1));
+                {
+                    const auto affiche = utf8 (compost_plugin::chiffrageAffiche (base, vue->contexte.gamme, a, moderne == 1));
+                    t << (t.isEmpty() ? "" : "  ") << affiche;
+                    affiches.add (affiche);
+                    classiques.add (utf8 (a));
+                }
                 textes.push_back (t);
+                accordsAffiches.push_back (affiches);
+                accordsClassiques.push_back (classiques);
             }
             info.clear();
             if (! vue->erreur.empty())
@@ -1538,8 +1576,10 @@ bool ListeProgressions::relever()
     if (const int f = processor.filtreStyle.load(), g = processor.filtreFamille.load(); f != filtreVu || g != filtreFamilleVu)
     {
         // Un filtre a change (menu, etat relu) : autres rangees montrees, la selection ne vaut plus.
-        filtre.setSelectedId (f + 2, juce::dontSendNotification);
         filtreFam.setSelectedId (g + 2, juce::dontSendNotification);
+        sansFiltreStyle.setButtonText (utf8 ("Style ") + nomStyle (f) + utf8 (" seulement  \xc3\x97"));
+        sansFiltreStyle.setVisible (f >= 0);
+        resized();
         filtrer();
         boite.updateContent();
         boite.deselectAllRows();
@@ -1593,10 +1633,51 @@ void ListeProgressions::filtrer()
         return;
     const bool filtrant = filtreVu >= 0 && vue->notee;
     const bool parFamille = filtreFamilleVu >= 0 && vue->familles;
+    const bool parRecherche = ! cherches.isEmpty() && accordsAffiches.size() == vue->lignes.size();
     for (size_t i = 0; i < vue->lignes.size(); ++i)
         if ((! filtrant || compost_plugin::montreeParFiltre (vue->lignes[i], filtreVu))
-            && (! parFamille || compost_plugin::montreeParFamille (vue->lignes[i], filtreFamilleVu)))
+            && (! parFamille || compost_plugin::montreeParFamille (vue->lignes[i], filtreFamilleVu))
+            && (! parRecherche || contient (accordsAffiches[i], cherches) || contient (accordsClassiques[i], cherches)))
             montrees.push_back (static_cast<int> (i));
+}
+
+bool ListeProgressions::contient (const juce::StringArray& accords, const juce::StringArray& voulus)
+{
+    // Les accords voulus a la suite dans la progression ; le dernier peut n'etre que le debut d'un chiffrage. Les
+    // majuscules comptent (ii n'est pas II). Rien de voulu : oui.
+    const int n = accords.size(), k = voulus.size();
+    if (k == 0)
+        return true;
+    for (int debut = 0; debut + k <= n; ++debut)
+    {
+        bool ok = true;
+        for (int j = 0; j < k && ok; ++j)
+            ok = j + 1 < k ? accords[debut + j] == voulus[j] : accords[debut + j].startsWith (voulus[j]);
+        if (ok)
+            return true;
+    }
+    return false;
+}
+
+void ListeProgressions::chercher (const juce::String& texte)
+{
+    juce::StringArray voulus;
+    voulus.addTokens (texte.replace (",", " ").replace ("-", " "), " ", "");
+    voulus.removeEmptyStrings();
+    voulus.trim();
+    if (recherche.getText() != texte)
+        recherche.setText (texte, juce::dontSendNotification);
+    if (voulus == cherches)
+        return;
+    cherches = voulus;
+    filtrer();
+    boite.updateContent();
+    boite.deselectAllRows();
+    essai = -1;
+    if (jouee >= 0 && rangeeDe (jouee) >= 0)
+        boite.scrollToEnsureRowIsOnscreen (rangeeDe (jouee));
+    boite.repaint();
+    repaint();
 }
 
 int ListeProgressions::ligneDe (int rangee) const noexcept
@@ -1763,17 +1844,21 @@ bool ListeProgressions::choisir (int ligne)
 
 void ListeProgressions::resized()
 {
+    // De haut en bas : ce que montre la liste (et le filtre de style d'un etat d'avant), la recherche et la famille cote a
+    // cote, la liste, l'aide du geste.
     auto zone = getLocalBounds();
     zoneInfo = zone.removeFromTop (16);
-    zoneAide = zone.removeFromBottom (m::row);
-    zone.removeFromBottom (6);
-    // Les deux entrees de la liste, cote a cote au-dessus des boutons : par style, par famille de fonctions.
-    auto filtres = zone.removeFromBottom (m::row);
-    zone.removeFromBottom (6);
-    const int moitie = (filtres.getWidth() - m::gap) / 2;
-    filtre.setBounds (filtres.removeFromLeft (moitie));
-    filtres.removeFromLeft (m::gap);
+    if (sansFiltreStyle.isVisible())
+        sansFiltreStyle.setBounds (zoneInfo.removeFromRight (juce::jmin (170, zoneInfo.getWidth() / 2)).withHeight (16));
+    zone.removeFromTop (4);
+    auto filtres = zone.removeFromTop (m::row);
+    zone.removeFromTop (6);
+    const int moitie = (filtres.getWidth() - m::gap / 2) / 2;
+    recherche.setBounds (filtres.removeFromLeft (moitie));
+    filtres.removeFromLeft (m::gap / 2);
     filtreFam.setBounds (filtres);
+    zoneAide = zone.removeFromBottom (18);
+    zone.removeFromBottom (4);
     boite.setBounds (zone);
 }
 
@@ -1789,15 +1874,163 @@ void ListeProgressions::paint (juce::Graphics& g)
         texte = utf8 ("Le chef classe les progressions...");
     g.drawText (texte, zoneInfo, juce::Justification::centredLeft, true);
     juce::String aide = essai >= 0 ? utf8 ("À l'essai : recliquer la ligne pour la garder.") : utf8 ("Clic : entendre et essayer. Reclic : garder.");
-    if (chef && vue != nullptr && (filtreVu >= 0 || filtreFamilleVu >= 0) && aJour())
+    if (chef && vue != nullptr && (filtreVu >= 0 || filtreFamilleVu >= 0 || ! cherches.isEmpty()) && aJour())
         aide = (filtreVu >= 0 && ! vue->notee) ? utf8 ("Scores de style indisponibles : filtre sans effet.")
                : (filtreFamilleVu >= 0 && ! vue->familles) ? utf8 ("Familles indisponibles : filtre sans effet.")
                                                             : juce::String (nbMontrees()) + utf8 (" sur ") + juce::String (nbLignes());
+    if (chef && vue != nullptr && aJour() && ! cherches.isEmpty() && nbMontrees() == 0)
+        aide = utf8 ("Aucune progression de la liste ne joue ces accords à la suite.");
     const bool rare = chef && horsListe && aJour();
     if (rare)
         aide = utf8 ("Jouée : hors de la liste (plus rare).");
     g.setColour (rare ? c::accent : c::dim);
     g.drawText (aide, zoneAide, juce::Justification::centredLeft, true);
+}
+
+//==============================================================================
+BandeParties::BandeParties (PluginProcessor& p) : processor (p)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+int BandeParties::nbCases() const
+{
+    return processor.formeEnBoucle() ? PluginProcessor::nbEmplacements : static_cast<int> (processor.planDeForme().suite.size());
+}
+
+int BandeParties::emplacementDe (int i) const
+{
+    if (processor.formeEnBoucle())
+        return i;
+    const auto& suite = processor.planDeForme().suite;
+    return i >= 0 && i < static_cast<int> (suite.size()) ? suite[static_cast<size_t> (i)] : -1;
+}
+
+juce::String BandeParties::nomCase (int i) const
+{
+    const int e = emplacementDe (i);
+    const auto& noms = processor.planDeForme().emplacements;
+    return e >= 0 && e < static_cast<int> (noms.size()) ? compost_plugin::accentuer (noms[static_cast<size_t> (e)]) : juce::String();
+}
+
+juce::Rectangle<int> BandeParties::zoneCase (int i) const
+{
+    const int n = nbCases();
+    if (n <= 0 || i < 0 || i >= n)
+        return {};
+    constexpr int ecart = 4;
+    const int l = (getWidth() - (n - 1) * ecart) / n;
+    return { i * (l + ecart), 0, l, getHeight() };
+}
+
+int BandeParties::caseSous (juce::Point<int> p) const
+{
+    for (int i = 0; i < nbCases(); ++i)
+        if (zoneCase (i).contains (p))
+            return i;
+    return -1;
+}
+
+int BandeParties::caseJouee() const
+{
+    const int courant = processor.emplacementCourant();
+    if (processor.formeEnBoucle())
+        return courant;
+    const int position = processor.partieDansLaForme();
+    return position >= 0 && position < nbCases() && emplacementDe (position) == courant ? position : -1;
+}
+
+bool BandeParties::actualiser()
+{
+    // Ce qui change le dessin : la forme, la partie jouee, l'emplacement, et en lecture enchainee la case du cycle.
+    const bool avance = processor.apvts.getRawParameterValue ("enchainer")->load() > 0.5f && processor.vuLecture.load();
+    juce::String cle;
+    cle << valeur (processor, "forme") << "/" << processor.emplacementCourant() << "/" << processor.partieDansLaForme() << "/"
+        << (avance ? processor.vuCase.load() : -1) << "/" << (avance ? processor.vuCases.load() : 0) << "/" << survolee;
+    if (cle == vu)
+        return false;
+    vu = cle;
+    repaint();
+    return true;
+}
+
+void BandeParties::paint (juce::Graphics& g)
+{
+    const int n = nbCases();
+    const int jouee = caseJouee();
+    const int courant = processor.emplacementCourant();
+    const bool avance = processor.apvts.getRawParameterValue ("enchainer")->load() > 0.5f && processor.vuLecture.load();
+    for (int i = 0; i < n; ++i)
+    {
+        const auto zone = zoneCase (i).toFloat().reduced (0.5f);
+        const bool pleine = i == jouee;
+        const bool soeur = ! pleine && emplacementDe (i) == courant; // meme emplacement que la partie jouee
+        if (pleine)
+        {
+            g.setColour (c::accent);
+            g.fillRoundedRectangle (zone, m::corner);
+        }
+        else
+        {
+            g.setColour (i == survolee ? c::line : c::panel);
+            g.fillRoundedRectangle (zone, m::corner);
+            g.setColour (soeur ? c::accent : (i == survolee ? c::dim : c::line));
+            g.drawRoundedRectangle (zone, m::corner, soeur ? 1.5f : 1.0f);
+        }
+        // Le nom en capitales de droz::ui ; trop large : un corps plus petit, puis coupe.
+        const auto texte = droz::ui::upper (nomCase (i));
+        auto police = droz::ui::caps (10.0f);
+        if (juce::GlyphArrangement::getStringWidth (police, texte) > zone.getWidth() - 6.0f)
+            police = droz::ui::caps (8.5f);
+        g.setFont (police);
+        g.setColour (pleine ? c::background : (soeur ? c::text : c::dim));
+        g.drawText (texte, zoneCase (i).reduced (3, 0), juce::Justification::centred, true);
+        // Enchainer en lecture : un filet sous la partie jouee avance avec le cycle.
+        if (pleine && avance && processor.vuCases.load() > 0 && processor.vuCase.load() >= 0)
+        {
+            const float part = static_cast<float> (processor.vuCase.load() + 1) / static_cast<float> (processor.vuCases.load());
+            g.setColour (c::background.withAlpha (0.6f));
+            g.fillRect (zone.withTop (zone.getBottom() - 3.0f).withWidth (zone.getWidth() * juce::jlimit (0.0f, 1.0f, part)));
+        }
+    }
+}
+
+void BandeParties::mouseUp (const juce::MouseEvent& e)
+{
+    if (const int i = caseSous (e.getPosition()); i >= 0)
+    {
+        processor.choisirPartie (i);
+        actualiser();
+    }
+}
+
+void BandeParties::mouseMove (const juce::MouseEvent& e)
+{
+    survolee = caseSous (e.getPosition());
+    actualiser();
+}
+
+void BandeParties::mouseExit (const juce::MouseEvent&)
+{
+    survolee = -1;
+    actualiser();
+}
+
+juce::String BandeParties::getTooltip()
+{
+    const int i = survolee;
+    if (i < 0)
+        return utf8 ("Les parties de la forme, dans l'ordre. Clic : la partie jouée (ses réglages et sa progression reviennent).");
+    const int e = emplacementDe (i);
+    juce::String t = nomCase (i) + utf8 (" : partie ") + juce::String (i + 1) + utf8 (" de la forme, emplacement ") + juce::String (e + 1)
+                     + utf8 (" (un pad : réglage Emplacement = ") + juce::String (e + 1) + ").";
+    int memes = 0;
+    for (int k = 0; k < nbCases(); ++k)
+        memes += emplacementDe (k) == e ? 1 : 0;
+    if (memes > 1 && ! processor.formeEnBoucle())
+        t << utf8 (" Ses ") << memes << utf8 (" passages partagent la même progression et les mêmes réglages.");
+    t << utf8 (" Clic : la jouer.");
+    return t;
 }
 
 //==============================================================================
@@ -2002,26 +2235,23 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 attacheGamme->setValueAsCompleteGesture (static_cast<float> (id - 1));
         };
         attacheGamme->sendInitialUpdate();
-        libelles.push_back ({ utf8 ("Gamme"), &gamme, {} });
+        libelles.push_back ({ utf8 ("Mode"), &gamme, {} }); // etape X : "Tonalite et mode" (le reglage garde son nom)
     }
-    // Style (etape H, retour d'ecoute 6) : un style principal et "un peu de" un autre, ecrits dans les poids.
+    // Etiquettes de style de la banque (etape X) : chacune est un poids "poids_..." ; allumee = 100 %, eteinte = 0 %.
+    // Plusieurs allumees se melangent a parts egales ; aucune = tous les styles (PluginProcessor, poidsEffectifs).
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
     {
-        style.addItem (nomStyle (k), k + 1);
-        unPeu.addItem (nomStyle (k), k + 2);
+        auto& b = etiquettes[static_cast<size_t> (k)];
+        b.setButtonText (nomEtiquette (k));
+        b.setClickingTogglesState (false);
+        b.setTooltip (utf8 ("Style ") + nomStyle (k)
+                      + utf8 (" : allumé, ses enchaînements mesurés classent la liste et guident le dé (poids 100 %). Plusieurs "
+                              "allumés se mélangent ; aucun : tous les styles. Ce n'est pas une porte : toutes les progressions "
+                              "restent dans la liste. Chaque style est un réglage automatisable (Poids ")
+                      + nomStyle (k).toLowerCase() + utf8 (", de 0 à 100 %). Défaut : Pop rock seul."));
+        b.onClick = [this, k] { basculerStyle (k); };
+        ici.addAndMakeVisible (b);
     }
-    unPeu.addItem (utf8 ("Rien"), 1);
-    style.setTooltip (utf8 ("Le style principal : ses enchaînements mesurés (pop rock : Rock Corpus et Billboard ; jazz, blues, latin, "
-                            "folk, soul, classique : ChoCo ; electro, hip-hop, reggae, metal, punk : Chordonomicon) classent la liste et guident les tirages. Ce n'est pas une porte : toutes les progressions "
-                            "restent dans la liste. Défaut : Pop rock."));
-    unPeu.setTooltip (utf8 ("Mélange un peu d'un second style (35 %) au style principal. Chaque poids est aussi un "
-                            "réglage automatisable (Poids jazz, Poids blues...). Défaut : rien."));
-    style.onChange = [this] { if (style.getSelectedId() > 0) ecrirePoids (style.getSelectedId() - 1, unPeu.getSelectedId() - 2); };
-    unPeu.onChange = [this] { if (style.getSelectedId() > 0) ecrirePoids (style.getSelectedId() - 1, unPeu.getSelectedId() - 2); };
-    ici.addAndMakeVisible (style);
-    ici.addAndMakeVisible (unPeu);
-    libelles.push_back ({ utf8 ("Style"), &style, {} });
-    libelles.push_back ({ utf8 ("Un peu de"), &unPeu, {} });
     releverStyles();
     curseur (rang, "rang", "Commune → Rare",
              "Où chercher la progression, de la plus commune (à gauche) à la plus rare (à droite), en part du style : "
@@ -2048,16 +2278,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     de.onClick = [this] { nouvelleGraine(); };
     ici.addAndMakeVisible (de);
 
-    for (int k = 0; k < PluginProcessor::nbEmplacements; ++k)
+    // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6) : le menu des formes, la bande des parties
+    // (qui remplace les 8 emplacements), Enchainer.
+    forme.setTooltip (utf8 ("La forme du morceau : ses parties (Intro, Couplet, Refrain...) dans l'ordre. Chaque partie garde sa "
+                            "progression et ses réglages ; deux parties de même nom partagent les leurs. Classées de la plus "
+                            "courante à la plus rare (sources dans le savoir de Compost), celles des styles allumés d'abord. "
+                            "Boucle : une seule partie et 8 emplacements, comme avant. Automatisable (Forme du morceau). Défaut : Boucle."));
+    attacheForme = std::make_unique<juce::ParameterAttachment> (
+        *p.apvts.getParameter ("forme"), [this] (float v) { forme.setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification); });
+    forme.onChange = [this]
     {
-        auto& b = emplacements[k];
-        b.setButtonText (juce::String (k + 1));
-        b.setTooltip (utf8 ("Emplacement ") + juce::String (k + 1)
-                      + utf8 (" : les réglages du chef et les cases gardées y sont rangés. Automatisable (paramètre Emplacement)."));
-        b.onClick = [this, k] { choisirEmplacement (k); };
-        ici.addAndMakeVisible (b);
-    }
-    libelles.push_back ({ utf8 ("Emplacement"), &emplacements[0], {} });
+        if (const int id = forme.getSelectedId(); id > 0 && id - 1 != valeur (processor, "forme"))
+        {
+            processor.choisirForme (id - 1);
+            parties.actualiser();
+        }
+    };
+    releverFormes();
+    attacheForme->sendInitialUpdate();
+    ici.addAndMakeVisible (forme);
+    libelles.push_back ({ utf8 ("Forme du morceau"), &forme, {} });
+    ici.addAndMakeVisible (parties);
+    libelles.push_back ({ utf8 ("Parties : clic, la partie jouée (un pad par partie)"), &parties, {} });
+    enchainer.setButtonText (utf8 ("Enchaîner"));
+    enchainer.setTooltip (utf8 ("Allumé : en lecture, les parties de la forme s'enchaînent seules, chacune joue un tour de son cycle "
+                                "puis la suivante prend la main (au retour du cycle). Éteint : la partie jouée se choisit à la main "
+                                "ou par pad (réglage Emplacement). Automatisable. Défaut : éteint."));
+    ici.addAndMakeVisible (enchainer);
+    attacheEnchainer = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "enchainer", enchainer);
 
     ici.addAndMakeVisible (liste);
     ici.addAndMakeVisible (cycle);
@@ -2366,6 +2614,13 @@ juce::Point<int> PluginEditor::tailleDepart (int largeur, int hauteur) noexcept
     {
         const double rapport = static_cast<double> (largeur) / static_cast<double> (hauteur);
         const double voulu = static_cast<double> (largeurBase) / static_cast<double> (hauteurBase);
+        const double avantX = static_cast<double> (largeurBase) / static_cast<double> (hauteurAvantX);
+        if (std::abs (rapport - avantX) < 0.01)
+        {
+            // Une taille gardee par les 0.1.6 a 0.1.12 (page de 1100 x 780) : la meme echelle, a la nouvelle hauteur.
+            e = juce::jlimit (echelleMin, echelleMax, static_cast<float> (largeur) / static_cast<float> (largeurBase));
+            return { juce::roundToInt (static_cast<float> (largeurBase) * e), juce::roundToInt (static_cast<float> (hauteurBase) * e) };
+        }
         if (std::abs (rapport - voulu) < 0.01)
         {
             e = static_cast<float> (largeur) / static_cast<float> (largeurBase);
@@ -2448,46 +2703,57 @@ void PluginEditor::nouvelleGraine()
     param->endChangeGesture();
 }
 
-void PluginEditor::choisirEmplacement (int k)
+void PluginEditor::basculerStyle (int k)
 {
-    auto* param = processor.apvts.getParameter ("emplacement");
-    param->beginChangeGesture();
-    param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (k + 1)));
-    param->endChangeGesture();
-}
-
-void PluginEditor::ecrirePoids (int principal, int secondaire)
-{
-    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+    // Une etiquette : 100 % <-> 0 %. Un poids partiel (un etat d'avant, "un peu de" a 35 %, ou une automation) compte
+    // comme allume : le clic l'eteint.
+    if (k < 0 || k >= compost_plugin::nbStylesPeses)
+        return;
+    if (auto* param = processor.apvts.getParameter (compost_plugin::idsPoids[k]))
     {
-        const int voulu = k == principal ? 100 : (k == secondaire ? unPeuPoids : 0);
-        if (auto* param = processor.apvts.getParameter (compost_plugin::idsPoids[k]))
-        {
-            const float v = param->convertTo0to1 (static_cast<float> (voulu) / 100.0f);
-            if (std::abs (param->getValue() - v) > 1.0e-4f)
-            {
-                param->beginChangeGesture();
-                param->setValueNotifyingHost (v);
-                param->endChangeGesture();
-            }
-        }
+        const bool allume = processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() > 0.005f;
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (allume ? 0.0f : 1.0f));
+        param->endChangeGesture();
     }
+    releverStyles();
+    releverFormes();
 }
 
 void PluginEditor::releverStyles()
 {
-    // Les menus montrent les poids tels qu'ils sont : le plus lourd en principal, le second (s'il y en a un) en "un peu
-    // de". Des poids mis autrement (automation) se lisent au plus pres.
-    compost_plugin::Poids p {};
+    // Les etiquettes montrent les poids tels qu'ils sont (automation, emplacement, etat) : allumee si le poids n'est pas
+    // nul ; un poids partiel le dit dans son texte ("Latin 35 %").
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-        p[static_cast<size_t> (k)] = juce::roundToInt (processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() * 100.0f);
-    const int principal = compost_plugin::styleLePlusLourd (p);
-    int secondaire = -1;
+    {
+        const int w = juce::roundToInt (processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() * 100.0f);
+        auto& b = etiquettes[static_cast<size_t> (k)];
+        b.setToggleState (w > 0, juce::dontSendNotification);
+        const auto texte = w > 0 && w < 100 ? nomEtiquette (k) + " " + juce::String (w) + " %" : nomEtiquette (k);
+        if (b.getButtonText() != texte)
+            b.setButtonText (texte);
+    }
+}
+
+void PluginEditor::releverFormes()
+{
+    // Le menu des formes, de la plus courante a la plus rare, celles des styles allumes d'abord (regle
+    // forme-filtre-style) ; refait seulement quand cet ordre change.
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::vector<std::pair<std::string, double>> poids;
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-        if (k != principal && p[static_cast<size_t> (k)] > 0 && (secondaire < 0 || p[static_cast<size_t> (k)] > p[static_cast<size_t> (secondaire)]))
-            secondaire = k;
-    style.setSelectedId (principal >= 0 ? principal + 1 : 0, juce::dontSendNotification);
-    unPeu.setSelectedId (secondaire >= 0 ? secondaire + 2 : 1, juce::dontSendNotification);
+        poids.emplace_back (compost_plugin::stylesPeses[k], processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load());
+    const auto classees = compost::formesClassees (base, poids);
+    juce::String cle;
+    for (const auto* f : classees)
+        cle << f->numero << ",";
+    if (cle == formesVues && forme.getNumItems() > 0)
+        return;
+    formesVues = cle;
+    forme.clear (juce::dontSendNotification);
+    for (const auto* f : classees)
+        forme.addItem (compost_plugin::accentuer (f->nom), f->numero + 1);
+    forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
 }
 
 juce::String PluginEditor::etat() const
@@ -2592,14 +2858,16 @@ void PluginEditor::adapter()
 void PluginEditor::timerCallback()
 {
     const int courant = processor.emplacementCourant();
-    for (int k = 0; k < PluginProcessor::nbEmplacements; ++k)
-        emplacements[k].setToggleState (k == courant, juce::dontSendNotification);
+    parties.actualiser();
     releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
 
     if (valeur (processor, "mode") != dernierMode || processor.roleDeLaPiste() != dernierePartie)
         adapter();
     releverStyles();
+    releverFormes();
+    if (forme.getSelectedId() != valeur (processor, "forme") + 1)
+        forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
     releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
 
     // Selecteur ouvert : si la gamme, les sons, la longueur du cycle, la tonique ou l'emplacement changent (geste,
@@ -2608,7 +2876,7 @@ void PluginEditor::timerCallback()
     const juce::String empreinte = juce::String (valeur (processor, "gamme")) + "/" + juce::String (valeur (processor, "sons"))
                                    + "/" + juce::String (valeur (processor, "accords")) + "/" + juce::String (valeur (processor, "tonique"))
                                    + "/" + juce::String (courant) + "/" + juce::String (valeur (processor, "chiffrage"))
-                                   + "/" + juce::String (style.getSelectedId()) + "/" + juce::String (unPeu.getSelectedId());
+                                   + "/" + formesVues + "/" + empreintePoids (processor);
     if (empreinte != derniereEmpreinte)
     {
         derniereEmpreinte = empreinte;
@@ -2813,15 +3081,15 @@ void PluginEditor::placer()
     };
     const int hC = 14 + Crans::hauteur; // une rangee : libelle, curseur a crans et ses options
 
-    // Ce que montre la page : la progression (tonalite, style, position, emplacements, liste) sur un chef seulement ;
-    // le cadre du bas montre les reglages du role choisi. La graine n'est plus en facade (le de la tire ; elle reste un
-    // parametre de l'hote).
-    juce::Component* duChef[] = { &tonique, &gamme, &style, &unPeu, &rang, &de, &liste };
+    // Ce que montre la page : la forme, la tonalite et la banque de progressions sur un chef seulement ; le cadre du bas
+    // montre les reglages du role choisi. La graine n'est plus en facade (le de la tire ; elle reste un parametre de
+    // l'hote).
+    juce::Component* duChef[] = { &tonique, &gamme, &rang, &de, &liste, &forme, &parties, &enchainer };
     for (auto* x : duChef)
         x->setVisible (chef);
-    graine.setVisible (false);
-    for (auto& b : emplacements)
+    for (auto& b : etiquettes)
         b.setVisible (chef);
+    graine.setVisible (false);
     juce::Component* cadreTout[] = { &motif, &texture, &communes, &communesBasse, &basseJeu, &basseApproche, &arpegeOrdre,
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &clipBasse, &clipAccords, &clipArpege,
@@ -2855,54 +3123,53 @@ void PluginEditor::placer()
     }
     area.removeFromTop (m::gap);
 
-    // Sous le bandeau : la progression (chef), ou ce que suit le pupitre.
+    // Sous le bandeau (chef, etape X) : la forme du morceau (menu, bande des parties, Enchainer) ; un pupitre dit ce
+    // qu'il suit.
+    const int hL = 14 + m::row; // une rangee : libelle, menu ou bouton
     if (chef)
     {
-        auto ligne = area.removeFromTop (hC);
-        colonne (ligne, 72, &tonique);
-        colonne (ligne, 190, &gamme);
-        colonne (ligne, 124, &style);
-        colonne (ligne, 124, &unPeu);
-        {
-            auto col = ligne.removeFromLeft (230);
-            ligne.removeFromLeft (m::gap);
-            libelleDe (&rang) = col.removeFromTop (14);
-            auto l = col.removeFromTop (m::row);
-            de.setBounds (l.removeFromRight (m::row).reduced (1));
-            l.removeFromRight (8);
-            rang.setBounds (l);
-        }
-        {
-            auto col = ligne;
-            libelleDe (&emplacements[0]) = col.removeFromTop (14);
-            auto l = col.removeFromTop (m::row);
-            const int n = PluginProcessor::nbEmplacements;
-            const int largeur = juce::jmin (30, (l.getWidth() - (n - 1) * 4) / n);
-            for (auto& b : emplacements)
-            {
-                b.setBounds (l.removeFromLeft (largeur));
-                l.removeFromLeft (4);
-            }
-        }
+        auto ligne = area.removeFromTop (hL);
+        colonne (ligne, 210, &forme);
+        auto droite = ligne.removeFromRight (104);
+        ligne.removeFromRight (m::gap);
+        enchainer.setBounds (droite.removeFromBottom (m::row));
+        colonne (ligne, ligne.getWidth(), &parties);
         zoneTitrePupitre = {};
     }
     else
         zoneTitrePupitre = area.removeFromTop (m::row + 4);
     area.removeFromTop (m::gap);
 
-    // La liste des progressions a droite de la partition, sur sa hauteur (chef seulement) : un tiers de la largeur, de
-    // 280 a 360 pixels.
-    const auto placerListe = [this, chef] (juce::Rectangle<int>& zone)
+    // La banque de progressions a droite, de la forme jusqu'au selecteur (chef seulement), 360 points : les etiquettes de
+    // style (3 rangees de 4), la liste (recherche et famille au-dessus), puis la position Commune -> Rare et le de.
+    const auto placerListe = [this, chef, &libelleDe] (juce::Rectangle<int>& zone)
     {
         if (! chef)
         {
             cadreListe = {};
+            zoneRang = {};
             return;
         }
-        const int l = juce::jlimit (280, 360, zone.getWidth() / 3);
-        cadreListe = zone.removeFromRight (l);
+        cadreListe = zone.removeFromRight (360);
         zone.removeFromRight (m::gap);
-        liste.setBounds (cadreListe.reduced (m::gap).withTrimmedTop (18)); // sous le titre du cadre (drawPanel)
+        auto dedans = cadreListe.reduced (m::gap / 2 + 2).withTrimmedTop (18); // sous le titre du cadre (drawPanel)
+        constexpr int colonnes = 4, hEtiquette = 20, ecart = 4;
+        const int l = (dedans.getWidth() - (colonnes - 1) * ecart) / colonnes;
+        for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        {
+            const int x = dedans.getX() + (k % colonnes) * (l + ecart), y = dedans.getY() + (k / colonnes) * (hEtiquette + ecart);
+            etiquettes[static_cast<size_t> (k)].setBounds (x, y, l, hEtiquette);
+        }
+        const int rangees = (compost_plugin::nbStylesPeses + colonnes - 1) / colonnes;
+        dedans.removeFromTop (rangees * (hEtiquette + ecart) + 4);
+        auto bas = dedans.removeFromBottom (14 + m::row);
+        zoneRang = bas.removeFromTop (14);
+        libelleDe (&rang) = zoneRang;
+        de.setBounds (bas.removeFromRight (m::row).reduced (1));
+        bas.removeFromRight (8);
+        rang.setBounds (bas);
+        dedans.removeFromBottom (6);
+        liste.setBounds (dedans);
     };
 
     // Le bandeau du bas, reserve aux motifs (etape WB, retours 9 et 10 de Fx du 04/12). Une colonne par role, dans
@@ -3001,6 +3268,17 @@ void PluginEditor::placer()
         selecteur.setBounds (area.removeFromBottom (Selecteur::hauteur));
         area.removeFromBottom (m::gap);
     }
+    // La banque, au-dessus du selecteur ; a sa gauche la tonalite puis la partition.
     placerListe (area);
+
+    // A gauche de la banque : tonalite et mode sur leur ligne (chef), puis la partition.
+    if (chef)
+    {
+        auto ligne = area.removeFromTop (hL);
+        colonne (ligne, 80, &tonique);
+        colonne (ligne, 220, &gamme);
+        area.removeFromTop (m::gap);
+    }
+
     cycle.setBounds (area);
 }

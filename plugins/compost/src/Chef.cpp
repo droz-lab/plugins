@@ -90,6 +90,26 @@ Poids proportions (const Poids& p) noexcept
     return r;
 }
 
+Poids poidsEffectifs (const Poids& p) noexcept
+{
+    if (std::any_of (p.begin(), p.end(), [] (int w) { return w > 0; }))
+        return p;
+    Poids tous {};
+    tous.fill (100);
+    return tous;
+}
+
+juce::String accentuer (const std::string& nom)
+{
+    auto t = juce::String::fromUTF8 (nom.c_str());
+    static const char* const paires[][2] = { { "Pre-refrain", "Pr\xc3\xa9-refrain" }, { "pre-refrain", "pr\xc3\xa9-refrain" },
+                                             { "composee", "compos\xc3\xa9" "e" }, { "Montee", "Mont\xc3\xa9" "e" },
+                                             { "montee", "mont\xc3\xa9" "e" }, { "Theme", "Th\xc3\xa8me" }, { "theme", "th\xc3\xa8me" } };
+    for (const auto& p : paires)
+        t = t.replace (p[0], juce::String::fromUTF8 (p[1]));
+    return t;
+}
+
 int styleLePlusLourd (const Poids& p) noexcept
 {
     int k = -1;
@@ -1538,6 +1558,7 @@ void Chef::run()
             {
                 const juce::SpinLock::ScopedLockType verrou (verrouTable);
                 t.numero = publiee.numero + 1;
+                t.auCycle = auCycle.load();
                 publiee = t;
             }
             {

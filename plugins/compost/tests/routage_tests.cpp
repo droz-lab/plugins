@@ -1,5 +1,6 @@
 // Tests du plugin entier, lances par ctest (compost_routage) : ce que l'essai dans Live suppose deja acquis.
 #include "PluginEditor.h"
+#include "compost/navigateur.h"
 #include "PluginProcessor.h"
 #include "Savoir.h"
 
@@ -2518,7 +2519,7 @@ void retoursB()
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
         auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
         verifier (ed != nullptr && ed->getWidth() == PluginEditor::largeurDefaut && ed->getHeight() == PluginEditor::hauteurDefaut,
-                  "interface : taille par defaut 1100 x 780 (100 %)");
+                  "interface : taille par defaut 1100 x 880 (100 %)");
         if (editeur != nullptr)
         {
             juce::Component* cycle = nullptr;
@@ -2577,9 +2578,12 @@ void retoursB()
         const auto a015 = PluginEditor::tailleDepart (960, 720);
         verifier (ancienne == juce::Point<int> (PluginEditor::largeurBase, PluginEditor::hauteurBase) && a015 == ancienne,
                   "etat : une fenetre gardee avant 0.1.6 (800 x 560, 960 x 720) s'ouvre a 100 %");
-        verifier (PluginEditor::tailleDepart (1375, 975) == juce::Point<int> (1375, 975)
-                      && PluginEditor::tailleDepart (3000, 2127) == juce::Point<int> (2200, 1560),
-                  "etat : une taille au rapport de la page est reprise, bornee a 200 %");
+        // Etape X : la page passe de 1100 x 780 a 1100 x 880 ; une taille gardee a l'ancien rapport garde son echelle.
+        verifier (PluginEditor::tailleDepart (1375, 1100) == juce::Point<int> (1375, 1100)
+                      && PluginEditor::tailleDepart (3000, 2400) == juce::Point<int> (2200, 1760)
+                      && PluginEditor::tailleDepart (1375, 975) == juce::Point<int> (1375, 1100)
+                      && PluginEditor::tailleDepart (3000, 2127) == juce::Point<int> (2200, 1760),
+                  "etat : une taille au rapport de la page (ou a celui d'avant l'etape X) est reprise a son echelle, bornee a 200 %");
     }
 }
 
@@ -4498,11 +4502,11 @@ void etapeR()
         if (editeur != nullptr)
         {
             editeur->choisirEchelle (1.5f);
-            ok = ed->getWidth() == 1650 && ed->getHeight() == 1170 && p.editorWidth.load() == 1650
+            ok = ed->getWidth() == 1650 && ed->getHeight() == 1320 && p.editorWidth.load() == 1650
                  && editeur->contenuInterne().getWidth() == PluginEditor::largeurBase && std::abs (editeur->echelle() - 1.5f) < 0.001f;
             ecrire (*ed, "compost-interface-150.png", 1.0f);
             editeur->choisirEchelle (1.25f);
-            ok = ok && ed->getWidth() == 1375 && p.editorHeight.load() == 975;
+            ok = ok && ed->getWidth() == 1375 && p.editorHeight.load() == 1100;
             editeur->choisirEchelle (5.0f);
             ok = ok && ed->getWidth() == 2200;
         }
@@ -4927,7 +4931,7 @@ void etapeW()
             muets = muets && idDe (neuf, 49 + r) == PluginProcessor::idsMuets[r] && ! neuf.muet (r);
         const auto patch = juce::File (COMPOST_TESTS).getSiblingFile ("m4l").getChildFile ("Compost.maxpat").loadFileAsString();
         verifier (idDe (neuf, 32) == "partie" && idDe (neuf, 47) == "batterie" && idDe (neuf, 48) == "redemarrage" && muets
-                      && neuf.getParameters().size() == 55 && idDe (neuf, 54) == "communes_basse" && valeur (neuf, "redemarrage") == PluginProcessor::redemarrageInstantane
+                      && neuf.getParameters().size() >= 55 && idDe (neuf, 54) == "communes_basse" && valeur (neuf, "redemarrage") == PluginProcessor::redemarrageInstantane
                       && neuf.porteesVues() == (1 << nbRoles) - 1,
                   "etape W : redemarrage (49e, Instantane par defaut) et cinq muets declares apres tous les autres, toutes les portees posees",
                   juce::String (neuf.getParameters().size()));
@@ -5491,7 +5495,7 @@ void etapeWB()
         verifier (juce::String (vitessesArpege[valeur (neuf, "arpege_vitesse")]) == "1/4" && valeur (neuf, "arpege_octaves") == 1
                       && std::abs (lire (neuf, "arpege_gate") - 0.10f) < 1.0e-6f && valeur (neuf, "communes_basse") == 1 && valeur (neuf, "communes") == 0
                       && std::abs (lire (neuf, "melodie_ornements")) < 1.0e-6f && valeur (neuf, "melodie_ambitus") == ambitusMelodieMin
-                      && neuf.getParameters().size() == 55 && idDe (neuf, 54) == "communes_basse" && idDe (neuf, 32) == "partie" && idDe (neuf, 47) == "batterie"
+                      && neuf.getParameters().size() >= 55 && idDe (neuf, 54) == "communes_basse" && idDe (neuf, 32) == "partie" && idDe (neuf, 47) == "batterie"
                       && ! neuf.tenirCommunes (partieBasse) && neuf.tenirCommunes (partieAccords),
                   "etape WB : instance neuve : arpege 1/4, 1 octave, gate 10 % ; basse rejouee ; melodie sans ornement, ambitus au plus bas ; communes_basse 55e");
     }
@@ -5920,6 +5924,340 @@ void etapeWB()
     }
 }
 
+
+//==============================================================================
+// Etape X (CHAINE-5.md ; retours 4, 5 et 6 de Fx sur la 0.1.5 et 3 a 6 sur la 0.1.10) : banque de progressions (les
+// etiquettes de style sont les poids, recherche rapide), formes du morceau a la place des emplacements, tonalite et mode
+// sur leur ligne. Fait quand : la liste est celle du navigateur du moteur (donc de la 0.1.9) ligne a ligne, un etat
+// 0.1.x retrouve sa progression et ses emplacements, captures.
+void etapeX()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto idDe = [] (PluginProcessor& p, int rang)
+    {
+        auto* r = dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[rang]);
+        return r != nullptr ? r->getParameterID() : juce::String();
+    };
+    const auto valeur = [] (PluginProcessor& p, const char* id) { return juce::roundToInt (p.apvts.getRawParameterValue (id)->load()); };
+    const auto regler = [] (PluginProcessor& p, const char* id, float v)
+    {
+        auto* x = p.apvts.getParameter (id);
+        x->setValueNotifyingHost (x->convertTo0to1 (v));
+    };
+    const auto& base = compost_plugin::baseEmbarquee();
+
+    // Instance neuve : "forme" (Boucle) et "enchainer" (coupe) declares apres tous les autres.
+    {
+        PluginProcessor neuf;
+        verifier (neuf.getParameters().size() == 57 && idDe (neuf, 55) == "forme" && idDe (neuf, 56) == "enchainer"
+                      && idDe (neuf, 54) == "communes_basse" && valeur (neuf, "forme") == 0 && valeur (neuf, "enchainer") == 0
+                      && neuf.formeEnBoucle() && neuf.planDeForme().emplacements.size() == 8
+                      && neuf.getParameters()[55]->getText (neuf.getParameters()[55]->getValue(), 64) == "Boucle",
+                  "etape X : instance neuve : forme (56e, Boucle) et enchainer (57e, coupe)");
+    }
+
+    // La banque est la liste du navigateur du moteur (etape U) ligne a ligne : memes progressions dans le meme ordre, memes
+    // parts. Pop rock seul (le defaut, la liste de la 0.1.9), puis aucune etiquette allumee (tous les styles).
+    for (const bool aucune : { false, true })
+    {
+        PluginProcessor p;
+        if (aucune)
+            regler (p, "poids_pop_rock", 0.0f);
+        p.chef().attendre (20000);
+        std::shared_ptr<const ListeVue> vue;
+        const auto fin = juce::Time::getMillisecondCounter() + 30000;
+        while (juce::Time::getMillisecondCounter() < fin)
+        {
+            vue = p.chef().liste();
+            if (vue != nullptr && vue->contexte.poids == proportions (poidsEffectifs (p.reglagesParametres().poids)) && vue->lignes.size() >= 500)
+                break;
+            juce::Thread::sleep (10);
+        }
+        std::string erreur;
+        auto r = p.reglagesParametres();
+        const auto demande = demandeDe (base, r, erreur);
+        bool memes = vue != nullptr && demande.has_value() && p.chef().erreur().empty();
+        int n = 0;
+        if (memes)
+        {
+            const auto nav = compost::navigateur (base, *demande, static_cast<int> (vue->lignes.size()));
+            memes = nav && nav.lignes.size() == vue->lignes.size();
+            for (size_t i = 0; memes && i < nav.lignes.size(); ++i, ++n)
+                memes = nav.lignes[i].entree.cases == vue->lignes[i].cases && std::abs (nav.lignes[i].entree.part - vue->lignes[i].part) < 1.0e-12;
+        }
+        Poids tous {};
+        tous.fill (100);
+        verifier (memes && n > 0 && n == static_cast<int> (vue->lignes.size()) && (! aucune || r.poids == tous),
+                  aucune ? "etape X : aucune etiquette allumee : tous les styles a parts egales, la liste du navigateur ligne a ligne"
+                         : "etape X : pop rock (defaut) : la liste est celle du navigateur du moteur ligne a ligne",
+                  juce::String (n) + " lignes");
+    }
+
+    // Recherche rapide : les accords tapes a la suite, le dernier en debut de chiffrage, majuscules comprises.
+    {
+        const juce::StringArray prog { "ii", "V7", "I", "vi" };
+        verifier (ListeProgressions::contient (prog, { "ii", "V" }) && ListeProgressions::contient (prog, { "V7", "I", "vi" })
+                      && ! ListeProgressions::contient (prog, { "II" }) && ! ListeProgressions::contient (prog, { "V", "I" })
+                      && ! ListeProgressions::contient (prog, { "I", "ii" }) && ListeProgressions::contient (prog, {}),
+                  "etape X : recherche : accords a la suite, le dernier en debut de chiffrage, ii n'est pas II");
+    }
+
+    // L'interface : etiquettes, recherche, formes, bande des parties, tonalite et mode sur leur ligne, rien ne se
+    // recouvre.
+    {
+        auto banc = std::make_unique<Banc>();
+        auto& p = *banc->plugin;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr && ed->getHeight() == PluginEditor::hauteurBase && PluginEditor::hauteurBase == 880;
+        if (editeur != nullptr)
+        {
+            editeur->adapter();
+            auto& liste = editeur->listeProgressions();
+            const auto fin = juce::Time::getMillisecondCounter() + 30000;
+            while (juce::Time::getMillisecondCounter() < fin && ! (liste.relever() && liste.nbLignes() > 0))
+                juce::Thread::sleep (10);
+
+            // Etiquettes : pop rock allumee seule (defaut) ; un clic allume jazz (100 %), un autre l'eteint.
+            bool etiquettes = editeur->etiquetteStyle (0).getToggleState();
+            for (int k = 1; k < nbStylesPeses; ++k)
+                etiquettes = etiquettes && ! editeur->etiquetteStyle (k).getToggleState();
+            editeur->basculerStyle (1);
+            etiquettes = etiquettes && std::abs (p.apvts.getRawParameterValue ("poids_jazz")->load() - 1.0f) < 1.0e-6f && editeur->etiquetteStyle (1).getToggleState();
+            editeur->basculerStyle (1);
+            etiquettes = etiquettes && p.apvts.getRawParameterValue ("poids_jazz")->load() < 1.0e-6f && ! editeur->etiquetteStyle (1).getToggleState();
+            // Un poids partiel (etat d'avant, "un peu de" 35 %) : allumee, le poids dans son texte ; un clic l'eteint.
+            regler (p, "poids_latin", 0.35f);
+            editeur->releverStyles();
+            etiquettes = etiquettes && editeur->etiquetteStyle (3).getToggleState() && editeur->etiquetteStyle (3).getButtonText().contains ("35 %");
+            editeur->basculerStyle (3);
+            etiquettes = etiquettes && p.apvts.getRawParameterValue ("poids_latin")->load() < 1.0e-6f;
+            verifier (etiquettes, "etape X : etiquettes de style : pop rock allumee par defaut, un clic = 100 % ou 0 %, un poids partiel se montre");
+
+            // Recherche dans la liste : moins de lignes, chacune joue les accords tapes ; vide : toutes.
+            // Les deux derniers accords de la deuxieme ligne (en la mineur : "VI VII").
+            juce::StringArray deux;
+            {
+                const auto v = p.chef().liste();
+                for (size_t k = v->lignes[1].cases.size() - 2; k < v->lignes[1].cases.size(); ++k)
+                    deux.add (juce::String::fromUTF8 (v->lignes[1].cases[k].c_str()));
+            }
+            liste.chercher (deux.joinIntoString (" "));
+            bool trouvees = liste.nbMontrees() > 0 && liste.nbMontrees() < liste.nbLignes();
+            for (int i = 0; trouvees && i < liste.nbMontrees(); ++i)
+                trouvees = liste.texteLigne (liste.ligneDeMontree (i)).contains (deux.joinIntoString ("  "));
+            const int avecIV = liste.nbMontrees();
+            ecrire (*ed, "compost-x-recherche.png", 1.0f);
+            liste.chercher ({});
+            verifier (trouvees && liste.nbMontrees() == liste.nbLignes(), "etape X : recherche rapide : deux accords tapes montrent les progressions qui les jouent a la suite",
+                      deux.joinIntoString (" ") + " : " + juce::String (avecIV) + " sur " + juce::String (liste.nbLignes()));
+
+            // Boucle : 8 parties "Partie 1" a "Partie 8", la partie jouee pleine.
+            p.synchroniserEmplacement();
+            p.synchroniserForme();
+            auto& bande = editeur->bandeParties();
+            ok = ok && bande.nbCases() == 8 && bande.nomCase (0) == "Partie 1" && bande.nomCase (7) == "Partie 8" && bande.caseJouee() == 0;
+            bande.mouseUp (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), bande.zoneCase (2).getCentre().toFloat(), {}, 0.0f, 0.0f, 0.0f,
+                                             0.0f, 0.0f, &bande, &bande, juce::Time::getCurrentTime(), bande.zoneCase (2).getCentre().toFloat(),
+                                             juce::Time::getCurrentTime(), 1, false));
+            ok = ok && valeur (p, "emplacement") == 3 && p.emplacementCourant() == 2 && bande.caseJouee() == 2;
+            verifier (ok, "etape X : Boucle : la bande montre les 8 emplacements, un clic choisit la partie");
+
+            // Une forme : couplet-refrain avec pont (numero 1). Les parties dans l'ordre ; deux refrains partagent leur
+            // emplacement ; un clic sur le second refrain le joue.
+            p.choisirForme (1);
+            editeur->releverFormes();
+            const auto& plan = p.planDeForme();
+            bool forme = bande.nbCases() == 8 && bande.nomCase (0) == "Intro" && bande.nomCase (1) == "Couplet" && bande.nomCase (5) == "Pont"
+                         && bande.emplacementDe (2) == bande.emplacementDe (4) && bande.emplacementDe (2) == bande.emplacementDe (6)
+                         && plan.emplacements.size() == 5 && valeur (p, "forme") == 1 && p.emplacementCourant() == 0 && bande.caseJouee() == 0
+                         && editeur->menuForme().getSelectedId() == 2 && editeur->menuForme().getText() == "Couplet-refrain avec pont";
+            p.choisirPartie (4);
+            p.synchroniserForme();
+            forme = forme && p.emplacementCourant() == bande.emplacementDe (4) && bande.caseJouee() == 4 && p.partieDansLaForme() == 4;
+            // Par pad (le reglage emplacement) : la partie qui le joue, a partir de la position notee.
+            regler (p, "emplacement", 2.0f); // couplet
+            p.synchroniserEmplacement();
+            p.synchroniserForme();
+            forme = forme && (p.partieDansLaForme() == 1 || p.partieDansLaForme() == 3) && bande.emplacementDe (p.partieDansLaForme()) == 1;
+            verifier (forme, "etape X : forme couplet-refrain avec pont : parties dans l'ordre, refrains partages, clic et pad");
+
+            // Les formes du menu : la Boucle d'abord ; avec Jazz allume seul, l'AABA et theme-solos-theme avant les formes pop.
+            regler (p, "poids_pop_rock", 0.0f);
+            regler (p, "poids_jazz", 1.0f);
+            editeur->releverFormes();
+            auto& menu = editeur->menuForme();
+            verifier (menu.getItemId (0) == 1 && menu.getNumItems() == static_cast<int> (base.formes.size())
+                          && menu.indexOfItemId (5) < menu.indexOfItemId (2) && menu.indexOfItemId (10) < menu.indexOfItemId (2),
+                      "etape X : menu des formes : la Boucle d'abord, les formes des styles allumes ensuite");
+            regler (p, "poids_jazz", 0.0f);
+            regler (p, "poids_pop_rock", 1.0f);
+            editeur->releverStyles();
+            editeur->releverFormes();
+
+            // Mise en page : tonalite et mode sur leur ligne, au-dessus de la partition, a gauche de la banque ; la forme
+            // au-dessus des deux ; rien ne se recouvre.
+            const auto zone = [&] (juce::Component& c) { return c.getBoundsInParent(); };
+            const auto banque = editeur->cadreDeLaBanque();
+            auto& cycle = editeur->cycleInterne();
+            const bool place = zone (editeur->menuForme()).getBottom() < zone (editeur->menuTonique()).getY()
+                               && zone (editeur->menuTonique()).getY() == zone (editeur->menuGamme()).getY()
+                               && zone (editeur->menuGamme()).getBottom() < zone (cycle).getY() && zone (cycle).getRight() < banque.getX()
+                               && zone (editeur->menuForme()).getBottom() < banque.getY() && banque.getBottom() < zone (editeur->selecteurOuvert()).getY()
+                               && zone (bande).getRight() < zone (editeur->boutonEnchainer()).getX() && zone (cycle).getHeight() >= 300
+                               && zone (liste).getHeight() >= 180 && editeur->montre (bande) && editeur->montre (editeur->etiquetteStyle (11));
+            verifier (place, "etape X : forme, tonalite et mode, banque a droite au-dessus du selecteur, partition d'au moins 300 points",
+                      juce::String (zone (cycle).getHeight()) + " / " + juce::String (zone (liste).getHeight()));
+
+            // Captures : le chef a 100 % (case et partie choisies) et a 150 %.
+            p.choisirPartie (1);
+            editeur->ouvrirSelecteur (1);
+            for (int i = 0; i < 300 && ! editeur->selecteurOuvert().relever(); ++i)
+                juce::Thread::sleep (10);
+            p.chef().attendre (20000);
+            liste.relever();
+            banc->secondes (1.0);
+            bande.actualiser();
+            ecrire (*ed, "compost-x-chef-100.png", 2.0f);
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-x-chef-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+            // Pupitre : ni forme, ni tonalite, ni banque.
+            regler (p, "mode", 1.0f);
+            editeur->adapter();
+            verifier (! editeur->montre (bande) && ! editeur->montre (editeur->menuTonique()) && ! editeur->montre (liste)
+                          && ! editeur->montre (editeur->etiquetteStyle (0)) && editeur->cadreDeLaBanque().isEmpty(),
+                      "etape X : pupitre : ni forme, ni tonalite, ni banque");
+            ecrire (*ed, "compost-x-pupitre-100.png", 2.0f);
+            regler (p, "mode", 0.0f);
+            editeur->adapter();
+        }
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+
+    // Un etat 0.1.12 (sans forme ni enchainer) : la Boucle, ses 8 emplacements gardes, sa progression retrouvee.
+    {
+        juce::MemoryBlock vieux;
+        Choix choixAvant;
+        Table tableAvant;
+        {
+            PluginProcessor p;
+            p.synchroniserEmplacement();
+            regler (p, "tonique", 0.0f);
+            p.synchroniserEmplacement();
+            regler (p, "emplacement", 2.0f);
+            p.synchroniserEmplacement();
+            regler (p, "tonique", 5.0f);
+            regler (p, "gamme", 4.0f);
+            p.synchroniserEmplacement();
+            regler (p, "emplacement", 1.0f);
+            p.synchroniserEmplacement();
+            p.chef().attendre (20000);
+            p.synchroniserEmplacement();
+            choixAvant = p.choixCourant();
+            tableAvant = p.chef().derniere();
+            juce::MemoryBlock bloc;
+            p.getStateInformation (bloc);
+            auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+            for (const char* id : { "forme", "enchainer" })
+                if (auto* e = xml->getChildByAttribute ("id", id))
+                    xml->removeChildElement (e, true);
+            juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        }
+        PluginProcessor q;
+        regler (q, "forme", 3.0f); // loin de la valeur attendue avant de relire
+        regler (q, "enchainer", 1.0f);
+        q.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        q.synchroniserEmplacement();
+        q.synchroniserForme();
+        q.chef().attendre (20000);
+        bool ok = valeur (q, "forme") == 0 && valeur (q, "enchainer") == 0 && q.formeEnBoucle() && q.emplacementCourant() == 0
+                  && q.choixCourant() == choixAvant && choixAvant.rempli && memeTable (q.chef().derniere(), tableAvant) && valeur (q, "tonique") == 0;
+        q.choisirPartie (1); // la Boucle : le second emplacement
+        q.chef().attendre (20000);
+        ok = ok && q.emplacementCourant() == 1 && valeur (q, "tonique") == 5 && valeur (q, "gamme") == 4;
+        verifier (ok, "etape X : un etat 0.1.12 rouvert : Boucle, sa progression et ses emplacements retrouves");
+    }
+
+    // Enchainer : en lecture, chaque partie joue un tour de son cycle puis la suivante prend la main au retour du cycle,
+    // meme en redemarrage Instantane ; a la fin de la forme, on repart du debut. Couplet-refrain (numero 2) : intro,
+    // couplet, refrain, couplet, refrain, refrain, outro ; une tonique par partie, la basse le fait entendre.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        b.regler ("sortie", 1.0f); // basse canal 1
+        b.regler ("communes_basse", 1.0f); // une attaque de basse a chaque case
+        b.regler ("redemarrage", 0.0f);   // Instantane : sans la regle du cycle, la partie suivante couperait l'autre
+        p.choisirForme (2);
+        const int toniques[] = { 0, 2, 4, 7 }; // intro do, couplet re, refrain mi, outro sol
+        const auto& plan = p.planDeForme();
+        std::array<Table, 4> tables {};
+        bool pret = plan.emplacements.size() == 4 && plan.suite.size() == 7;
+        for (int e = 0; pret && e < 4; ++e)
+        {
+            int rang = -1;
+            for (int i = 0; i < static_cast<int> (plan.suite.size()) && rang < 0; ++i)
+                if (plan.suite[static_cast<size_t> (i)] == e)
+                    rang = i;
+            p.choisirPartie (rang);
+            regler (p, "tonique", static_cast<float> (toniques[e]));
+            p.synchroniserEmplacement();
+            p.chef().attendre (20000);
+            tables[static_cast<size_t> (e)] = p.chef().derniere();
+            pret = pret && tables[static_cast<size_t> (e)].cases == 4 && tables[static_cast<size_t> (e)].tonique == toniques[e];
+        }
+        p.choisirPartie (0);
+        p.chef().attendre (20000);
+        b.regler ("enchainer", 1.0f);
+        // Le banc fait la minuterie de l'instance a chaque bloc ; quand le passage est demande, le chef compose (comme
+        // il le fait en quelques ms dans un hote).
+        const double mesure = 60.0 / b.tete.bpm * 4.0 * b.frequence; // echantillons
+        const int mesures = 7 * 4 + 4;                                 // la forme entiere, puis l'intro qui revient
+        b.evenements.clear();
+        while (b.total < static_cast<juce::int64> (mesure * mesures + 100.0))
+        {
+            b.bloc();
+            const bool avant = p.chef().auCycle.load();
+            p.synchroniserEmplacement();
+            p.synchroniserForme();
+            if (! avant && p.chef().auCycle.load())
+                p.chef().attendre (20000);
+        }
+        // La basse attaquee au debut de chaque mesure : celle de la table de la partie attendue, case par case.
+        const int suite[] = { 0, 1, 2, 1, 2, 2, 3, 0 };
+        int justes = 0;
+        juce::String detail;
+        for (int m = 0; m < mesures; ++m)
+        {
+            const auto debut = static_cast<juce::int64> (std::ceil (m * mesure - 1.0e-6));
+            int basse = -1;
+            for (const auto& e : b.evenements)
+                if (e.on && e.canal == 1 && e.echantillon >= debut && e.echantillon <= debut + 1)
+                    basse = e.hauteur;
+            const auto& t = tables[static_cast<size_t> (suite[m / 4])];
+            const bool juste = basse == t.hauteurs[m % 4][0];
+            justes += juste ? 1 : 0;
+            if (! juste && detail.length() < 200)
+                detail << "m" << m << ":" << basse << "/" << t.hauteurs[m % 4][0] << " ";
+        }
+        verifier (pret && justes == mesures && b.tenues() <= 4, "etape X : enchainer : chaque partie joue son cycle entier, la suivante au retour du cycle, la forme reprend au debut",
+                  juce::String (justes) + " / " + juce::String (mesures) + " " + detail);
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -5948,6 +6286,7 @@ int main()
     etapeV();
     etapeW();
     etapeWB();
+    etapeX();
 
     {
         Banc b;

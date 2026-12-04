@@ -177,6 +177,8 @@ PluginProcessor::PluginProcessor()
     pRedemarrage = apvts.getRawParameterValue ("redemarrage");
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         pMuets[static_cast<size_t> (r)] = apvts.getRawParameterValue (idsMuets[r]);
+    pForme = apvts.getRawParameterValue ("forme");
+    pEnchainer = apvts.getRawParameterValue ("enchainer");
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     batterieVue = choix (pBatterie, 1);
@@ -414,6 +416,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "communes_basse", 1 }, "Notes communes de la basse",
         juce::StringArray { "Tenues", juce::String::fromUTF8 ("Rejouées") }, 1));
 
+    // Etape X (retour 6 de Fx sur la 0.1.5, decision du 04/12), declares apres tous les autres (rangs 56 et 57).
+    // "forme" : le numero stable de la forme (savoir/formes/formes.json), pas son rang dans un menu : une forme ajoutee a
+    // la base ne decale ni les etats ni les automations. 0 = Boucle, le comportement des 0.1.x (un etat sans ce reglage
+    // le prend). "enchainer" : les parties de la forme s'enchainent seules en lecture ; coupe = la partie se choisit a
+    // la main ou par pad (decision du 04/12, question 5 : les deux, la main par defaut).
+    layout.add (std::make_unique<juce::AudioParameterInt> (
+        juce::ParameterID { "forme", 1 }, "Forme du morceau", 0, formeMax, 0,
+        juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int)
+                                                                         {
+                                                                             const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), v);
+                                                                             return f != nullptr ? compost_plugin::accentuer (f->nom)
+                                                                                                 : juce::String ("Forme ") + juce::String (v);
+                                                                         })));
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "enchainer", 1 }, juce::String::fromUTF8 ("Enchaîner les parties"), false));
+
     return layout;
 }
 
@@ -490,6 +507,7 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (pRang->load() * static_cast<float> (compost_plugin::rangEchelle)));
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (pPoids[static_cast<size_t> (k)]->load() * 100.0f));
+    r.poids = compost_plugin::poidsEffectifs (r.poids); // etape X : aucune etiquette allumee = tous les styles
     r.basseJeu = choix (pBasseJeu, compost_plugin::nbJeuxBasse - 1);
     r.basseApproche = choix (pBasseApproche, compost_plugin::nbApproches - 1);
     r.arpegeOrdre = choix (pArpegeOrdre, compost_plugin::nbOrdresArpege - 1);
@@ -609,6 +627,7 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
     r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (e.valeurs[10] * static_cast<float> (compost_plugin::rangEchelle)));
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
+    r.poids = compost_plugin::poidsEffectifs (r.poids);
     r.cases = e.cases;
     return r;
 }
@@ -769,6 +788,135 @@ void PluginProcessor::synchroniserEmplacement()
     // Hors du verrou : l'hote est prevenu de chaque reglage remis.
     appliquer (cible);
     enApplication = false;
+}
+
+const compost::PlanForme& PluginProcessor::planDeForme() const
+{
+    const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
+    if (numero != formeDuPlan)
+    {
+        const auto& base = compost_plugin::baseEmbarquee();
+        const auto* f = compost::formeDeNumero (base, numero);
+        if (f == nullptr)
+            f = compost::formeDeNumero (base, 0); // inconnue (une forme d'une version plus recente) : la Boucle
+        planVu = f != nullptr ? compost::planForme (*f) : compost::PlanForme {};
+        if (planVu.suite.empty()) // base sans formes : une seule partie, comme la Boucle
+        {
+            for (int i = 0; i < nbEmplacements; ++i)
+            {
+                planVu.emplacements.push_back ("Partie " + std::to_string (i + 1));
+                planVu.parties.push_back ("boucle");
+            }
+            planVu.suite = { 0 };
+        }
+        formeDuPlan = numero;
+    }
+    return planVu;
+}
+
+juce::String PluginProcessor::nomDeForme (int numero) const
+{
+    const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), numero);
+    return f != nullptr ? compost_plugin::accentuer (f->nom) : juce::String ("Forme ") + juce::String (numero);
+}
+
+bool PluginProcessor::formeEnBoucle() const
+{
+    const auto& plan = planDeForme();
+    return plan.suite.size() == 1 && ! plan.parties.empty() && plan.parties.front() == "boucle";
+}
+
+void PluginProcessor::choisirPartie (int rang)
+{
+    const auto& plan = planDeForme();
+    int emplacement = -1;
+    if (formeEnBoucle())
+        emplacement = juce::jlimit (0, nbEmplacements - 1, rang); // la Boucle : les 8 emplacements, comme avant
+    else if (rang >= 0 && rang < static_cast<int> (plan.suite.size()))
+    {
+        emplacement = plan.suite[static_cast<size_t> (rang)];
+        positionSuite = rang;
+    }
+    if (emplacement < 0)
+        return;
+    if (auto* param = apvts.getParameter ("emplacement"))
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (emplacement + 1)));
+        param->endChangeGesture();
+    }
+    synchroniserEmplacement();
+}
+
+void PluginProcessor::choisirForme (int numero)
+{
+    if (auto* param = apvts.getParameter ("forme"))
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (juce::jlimit (0, formeMax, numero))));
+        param->endChangeGesture();
+    }
+    positionSuite = -1;
+    choisirPartie (0);
+}
+
+void PluginProcessor::synchroniserForme()
+{
+    if (chargement.load())
+        return;
+    const auto& plan = planDeForme();
+    const int n = static_cast<int> (plan.suite.size());
+    const int courantEmp = emplacementCourant();
+    const bool boucle = formeEnBoucle();
+
+    // La partie jouee suit l'emplacement (clic, pad, automation) : si la suite ne le joue pas a la position notee, la
+    // prochaine partie qui le joue (dans l'ordre de la forme, en repartant du debut) ; aucune : -1.
+    int position = positionSuite.load();
+    if (boucle)
+        position = courantEmp >= 0 ? 0 : -1;
+    else if (position < 0 || position >= n || plan.suite[static_cast<size_t> (position)] != courantEmp)
+    {
+        int trouvee = -1;
+        for (int k = 0; k < n && trouvee < 0; ++k)
+        {
+            const int i = (juce::jmax (0, position) + k) % n;
+            if (plan.suite[static_cast<size_t> (i)] == courantEmp)
+                trouvee = i;
+        }
+        position = trouvee;
+    }
+    positionSuite = position;
+
+    // Enchainer (chef, en lecture, forme de plus d'une partie) : pendant la derniere case du cycle joue, la partie
+    // suivante devient la partie jouee ; le chef la compose tout de suite et ses tables portent "auCycle" : le fil audio
+    // la prend au retour du cycle (SUPPOSE : une partie dure un tour de son cycle). Le drapeau tombe quand le cycle
+    // suivant a commence.
+    const bool actif = choix (pMode, 1) == 0 && pEnchainer->load() > 0.5f && ! boucle && n > 1 && vuLecture.load();
+    const int cases = vuCases.load(), c = vuCase.load();
+    const bool derniere = cases > 0 && c == cases - 1;
+    if (actif && derniere && ! passageDemande)
+    {
+        passageDemande = true;
+        chef().auCycle = true;
+        const int suivante = (juce::jmax (0, position) + 1) % n;
+        positionSuite = suivante;
+        const int emplacement = plan.suite[static_cast<size_t> (suivante)];
+        if (emplacement != courantEmp)
+        {
+            if (auto* param = apvts.getParameter ("emplacement"))
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (emplacement + 1)));
+                param->endChangeGesture();
+            }
+            synchroniserEmplacement();
+        }
+    }
+    else if (passageDemande && (! actif || ! derniere))
+    {
+        passageDemande = false;
+        chef().auCycle = false;
+    }
 }
 
 // Etape R : l'ordre compte (reglagesDuRole) : Accords (motif, conduite des voix), Basse, Arpege, Melodie.
@@ -1372,6 +1520,7 @@ void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantil
         return;
     }
     vuCase = static_cast<int> (indice % cases);
+    vuCases = cases;
     const double debut = static_cast<double> (indice) * longueurCase, fin = debut + longueurCase;
     if (tableJouee.basseTenue)
         attaques[n++] = { 1u, fin, compost::forceAttaque, true };
@@ -1815,8 +1964,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // change rien a ce que joue l'instance, elle est prise sans rien couper ; sinon les notes en cours s'arretent
         // proprement (note-off) et la case en cours repart avec la nouvelle table.
         bool instantane = false;
+        // Etape X : une table composee pour la partie suivante d'une forme enchainee attend le retour du cycle.
         if (enLecture && ! reprise && redemarrage == redemarrageInstantane && tableRecue.numero != tableJouee.numero
-            && std::abs (ppq - ppqAttendu) <= tolerancePpq)
+            && ! tableRecue.auCycle && std::abs (ppq - ppqAttendu) <= tolerancePpq)
         {
             if (memeJeu (tableJouee, tableRecue))
                 adopter();
@@ -1859,8 +2009,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 // Redemarrage Cycle (etape W) : la nouvelle table attend le retour du cycle de celle qu'on joue.
                 const std::int64_t casesJouees = tableJouee.cases > 0 ? tableJouee.cases : 1;
                 const bool finDeCycle = (((caseCourante + 1) % casesJouees) + casesJouees) % casesJouees == 0;
-                const bool nouvelle = debutDeMesure && tableRecue.numero != tableJouee.numero
-                                      && (redemarrage != redemarrageCycle || finDeCycle);
+                const bool auCycle = redemarrage == redemarrageCycle || tableRecue.auCycle;
+                const bool nouvelle = debutDeMesure && tableRecue.numero != tableJouee.numero && (! auCycle || finDeCycle);
                 if (nouvelle)
                 {
                     adopter();
@@ -2282,7 +2432,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));
-    editorHeight = juce::jlimit (300, 1700, static_cast<int> (state.getProperty ("hauteur", 780)));
+    editorHeight = juce::jlimit (300, 1800, static_cast<int> (state.getProperty ("hauteur", 880)));
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())
