@@ -491,9 +491,25 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
    changer d'accord sans changer de role (recommande, fait) ; b) seul le nom de la portee change le role.
 15. (etape W) Portees d'une instance neuve : a) les cinq (recommande, fait : on voit tout ce que Compost joue) ;
    b) Accords, Basse et Melodie seulement, les autres par "+".
+16. (etape WB) Curseur de motif des accords et de la batterie : a) du plus simple au plus dense toutes familles
+   confondues (attaques par mesure), le menu dessous range par familles (recommande, fait en 0.1.12) ; b) le curseur
+   suit l'ordre du menu, famille apres famille.
+17. (etape WB) Nombre d'accords, Sons et Duree du cycle : a) avec les autres reglages des Accords, visibles quand la
+   portee Accords est choisie (fait en 0.1.12, faute de place ailleurs avant l'etape X) ; b) toujours visibles, sur la
+   ligne de la tonalite, quand l'etape X l'aura refaite (recommande a terme).
+18. (etape WB) Selecteur d'accords sans case choisie : a) le bandeau reste, en palette a ecouter et a glisser
+   (recommande, fait : rien ne saute, on glisse sans cliquer d'abord) ; b) le bandeau disparait et la partition prend
+   sa place.
+19. (etape WB) Notes communes de la basse : a) un reglage a part pour la basse, Rejouees par defaut, les accords
+   restent Tenues (lecture du retour 13, fait) ; b) un seul reglage pour la piste, Rejouees par defaut partout.
+20. (etape WB) "Conduite des voix" : a) garder le nom, avec la phrase qui dit l'effet du choix (fait) ; b) "Mouvement
+   des voix : Separees / Ensemble" ; c) "Voix : Choeur / Bloc".
 
 ## 13. Suppositions (SUPPOSE)
 
+- Etape WB : questions 16 a 20, choix a ; hauteur du selecteur 102 points et du bandeau des motifs 138 (la partition
+  garde environ 290 points sur un chef a 100 %, cinq portees a interligne reduit : a revoir quand l'etape X range le
+  haut de la page).
 - Automation d'un reglage de role faite sur le chef ; miroir du pupitre renvoye au chef, dernier geste gagnant (2.2).
 - Ordre des formes 6 a 10 et ordre des sections de la forme electro (6.2).
 - Changement de partie au debut de la mesure suivante en lecture (6.3).
