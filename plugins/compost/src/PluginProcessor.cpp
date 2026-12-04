@@ -779,12 +779,13 @@ bool PluginProcessor::imposerNote (int i, int voix, int hauteur, juce::String& e
         erreur = juce::String::fromUTF8 ("case, voix ou hauteur hors des bornes (seules les voix des accords se déplacent)");
         return false;
     }
-    const auto accord = compost_plugin::accordDeCase (r, i);
+    const auto accord = compost_plugin::cleDeNote (r, i);
     if (accord.empty() || accord.size() >= static_cast<size_t> (compost_plugin::chiffrageMax))
     {
         erreur = juce::String::fromUTF8 ("l'accord de cette case n'est pas encore choisi : attendre que le chef ait composé");
         return false;
     }
+    const auto vu = r.parCase; // ce qu'on a lu : on n'ecrira que si rien n'a bouge entre-temps
     auto nouveau = r.parCase;
     auto& sur = nouveau.noteSur[static_cast<size_t> (i)];
     if (std::string (sur.data()) != accord)
@@ -795,11 +796,21 @@ bool PluginProcessor::imposerNote (int i, int voix, int hauteur, juce::String& e
     std::string e;
     if (! compost_plugin::conduitePossible (compost_plugin::baseEmbarquee(), r, e))
     {
-        erreur = juce::String::fromUTF8 (e.c_str());
+        // Le message du moteur, raccourci a sa raison (regle voix-note-imposee).
+        const std::string marque = "(regle voix-note-imposee) : ";
+        const auto p = e.find (marque);
+        erreur = p != std::string::npos ? juce::String::fromUTF8 (("règle voix-note-imposee : " + e.substr (p + marque.size())).c_str())
+                                        : juce::String::fromUTF8 (e.c_str());
         return false;
     }
     {
         const juce::SpinLock::ScopedLockType v (verrouCases);
+        // Un etat ou un emplacement a pu etre remis pendant la verification : on n'ecrase pas ce qu'il a pose.
+        if (parCases.note != vu.note || parCases.noteSur != vu.noteSur)
+        {
+            erreur = juce::String::fromUTF8 ("les réglages ont changé pendant la vérification : recommencer");
+            return false;
+        }
         historiqueNotes.push_back (parCases);
         if (historiqueNotes.size() > 32)
             historiqueNotes.erase (historiqueNotes.begin());

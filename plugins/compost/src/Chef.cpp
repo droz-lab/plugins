@@ -1098,6 +1098,14 @@ std::string accordDeCase (const Reglages& r, int i)
     return r.chiffrage (i);
 }
 
+std::string cleDeNote (const Reglages& r, int i)
+{
+    const auto accord = accordDeCase (r, i);
+    if (accord.empty())
+        return {};
+    return accord + "@" + std::to_string (r.tonique) + "." + std::to_string (r.gamme);
+}
+
 std::vector<NoteCase> notesQuiValent (const Reglages& r)
 {
     std::vector<NoteCase> v;
@@ -1105,8 +1113,8 @@ std::vector<NoteCase> notesQuiValent (const Reglages& r)
     {
         if (! r.parCase.notesImposees (i))
             continue;
-        const auto accord = accordDeCase (r, i);
-        if (accord.empty() || accord != std::string (r.parCase.noteSur[static_cast<size_t> (i)].data()))
+        const auto cle = cleDeNote (r, i);
+        if (cle.empty() || cle != std::string (r.parCase.noteSur[static_cast<size_t> (i)].data()))
             continue;
         for (int voix = 0; voix < voixTable; ++voix)
             if (const int h = r.parCase.note[static_cast<size_t> (i)][static_cast<size_t> (voix)]; h > 0 && h < 128)
@@ -1198,9 +1206,11 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
             if (n.indice == i && t.hauteurs[k][n.voix] == n.hauteur)
                 t.imposees[k] = static_cast<std::uint8_t> (t.imposees[k] | (1u << n.voix));
     }
-    if (! sansImposees.empty() && t.alerte[0] == 0)
+    if (! sansImposees.empty())
     {
         auto texte = "notes imposees ignorees : " + sansImposees;
+        if (t.alerte[0] != 0)
+            texte = std::string (t.alerte) + " ; " + texte;
         if (texte.size() >= sizeof (t.alerte))
             texte.resize (sizeof (t.alerte) - 1);
         std::memcpy (t.alerte, texte.data(), texte.size());

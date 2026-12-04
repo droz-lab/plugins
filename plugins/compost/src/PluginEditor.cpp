@@ -148,8 +148,11 @@ Cycle::Cycle (PluginProcessor& p) : processor (p)
     annuler.onClick = [this]
     {
         if (processor.annulerNote())
+        {
             messageNote = utf8 ("Note annulée : la conduite d'avant revient.");
-        messageJusqua = juce::Time::getMillisecondCounterHiRes() + 4000.0;
+            messageJusqua = juce::Time::getMillisecondCounterHiRes() + 4000.0;
+        }
+        actualiser();
         repaint();
     };
     addChildComponent (annuler);
@@ -519,6 +522,24 @@ void Cycle::mouseExit (const juce::MouseEvent&)
     repaint();
 }
 
+namespace
+{
+// Etape Z : les voix imposees (case de la table, voix) que montre la note "n" de la portee Accords. La portee fusionne les
+// notes communes tenues d'un accord au suivant et les unissons (une seule tete) : on regarde toutes les cases que la
+// note couvre et toutes les voix a sa hauteur.
+std::vector<std::pair<int, int>> imposeesSous (const compost_plugin::Table& t, const compost_plugin::portee::NoteJouee& n)
+{
+    std::vector<std::pair<int, int>> v;
+    const int k0 = juce::jlimit (0, juce::jmax (0, t.cases - 1), static_cast<int> (n.debut + 1.0e-4f));
+    const int k1 = juce::jlimit (k0, juce::jmax (0, t.cases - 1), static_cast<int> (std::ceil (n.fin - 1.0e-4f)) - 1);
+    for (int k = k0; k <= k1 && k < compost_plugin::casesMax; ++k)
+        for (int voix = 1; voix < compost_plugin::voixTable; ++voix)
+            if ((t.imposees[k] & (1u << voix)) != 0 && t.hauteurs[k][voix] == n.hauteur)
+                v.emplace_back (k, voix);
+    return v;
+}
+}
+
 int Cycle::cibleSous (const compost_plugin::Table& table, const Geometrie& geo, int k, int hauteur, float y) const
 {
     // Les sons de l'accord (classes des quatre voix de la case), de part et d'autre de la note prise, sur une octave et
@@ -581,15 +602,28 @@ void Cycle::mouseDown (const juce::MouseEvent& e)
     if (rangee == nullptr || ! rangee->zone.contains (e.position) || e.position.x < g.xCases)
         return;
     const auto mise = compost_plugin::portee::miseSeule (g.interligne, rangee->yDoCentral);
-    for (const auto& n : lignes[compost_plugin::partieAccords].notes)
-        if (n.voix > 0 && compost_plugin::portee::boiteNoteJouee (xNote (g, n.debut), mise, n).contains (e.position))
-        {
-            prise.k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
-            prise.voix = n.voix;
-            prise.hauteur = prise.cible = n.hauteur;
-            prise.y0 = e.position.y;
-            return;
-        }
+    // De la fin vers le debut : a deux tetes l'une sur l'autre, celle dessinee par-dessus. Une tete fusionnee (unisson)
+    // porte la voix la plus grave : on prend la plus haute des voix d'accord a cette hauteur dans sa case.
+    const auto& notes = lignes[compost_plugin::partieAccords].notes;
+    for (auto it = notes.rbegin(); it != notes.rend(); ++it)
+    {
+        const auto& n = *it;
+        if (! compost_plugin::portee::boiteNoteJouee (xNote (g, n.debut), mise, n).contains (e.position))
+            continue;
+        const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
+        int voix = -1;
+        for (int v = compost_plugin::voixTable - 1; v >= 1 && voix < 0; --v)
+            if (table.hauteurs[k][v] == n.hauteur)
+                voix = v;
+        if (voix < 0)
+            continue;
+        prise.k = k;
+        prise.voix = voix;
+        prise.hauteur = prise.cible = n.hauteur;
+        prise.y0 = e.position.y;
+        prise.numero = table.numero;
+        return;
+    }
 }
 
 void Cycle::mouseDrag (const juce::MouseEvent& e)
@@ -624,10 +658,11 @@ void Cycle::mouseDoubleClick (const juce::MouseEvent& e)
     const auto mise = compost_plugin::portee::miseSeule (g.interligne, rangee->yDoCentral);
     for (const auto& n : lignes[compost_plugin::partieAccords].notes)
     {
-        const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
-        if ((table.imposees[k] & (1u << n.voix)) != 0 && compost_plugin::portee::boiteNoteJouee (xNote (g, n.debut), mise, n).contains (e.position))
+        const auto sous = imposeesSous (table, n);
+        if (! sous.empty() && compost_plugin::portee::boiteNoteJouee (xNote (g, n.debut), mise, n).contains (e.position))
         {
-            processor.libererNote (compost_plugin::caseDuCycle (table, k), n.voix);
+            for (const auto& [k, v] : sous)
+                processor.libererNote (compost_plugin::caseDuCycle (table, k), v);
             messageNote = utf8 ("Note libérée : la conduite se refait.");
             messageJusqua = juce::Time::getMillisecondCounterHiRes() + 4000.0;
             actualiser();
@@ -644,7 +679,13 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
         const auto p = prise;
         prise = {};
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
-        if (p.cible != p.hauteur)
+        if (processor.tableVue().numero != p.numero)
+        {
+            // Le chef a publie une autre table pendant le glisser : la case visee n'est peut-etre plus la meme.
+            messageNote = utf8 ("Impossible : la partition a changé pendant le glisser, recommencer.");
+            messageJusqua = juce::Time::getMillisecondCounterHiRes() + 6000.0;
+        }
+        else if (p.cible != p.hauteur)
             deposerNote (p.k, p.voix, p.cible);
         repaint();
         return;
@@ -839,8 +880,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
     notesImposeesDessinees = 0;
     for (const auto& n : l.notes)
     {
-        const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
-        if (n.voix <= 0 || (table.imposees[k] & (1u << n.voix)) == 0)
+        if (imposeesSous (table, n).empty())
             continue;
         const auto b = pt::boiteNoteJouee (xNote (geo, n.debut), mise, n);
         g.setColour (c::accent.withMultipliedAlpha (alpha));
@@ -852,7 +892,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
         for (const auto& n : l.notes)
         {
             const int k = juce::jlimit (0, table.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
-            if (k != prise.k || n.voix != prise.voix)
+            if (k != prise.k || n.hauteur != prise.hauteur)
                 continue;
             const auto e = pt::noteEntrante (prise.cible, table.orthographiee ? table.quintes : 0);
             auto fantome = n;

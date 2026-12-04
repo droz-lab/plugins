@@ -50,6 +50,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   accords ; ornements d'accords reportes). Detail en fin de fichier.
 - v0.1.16 (2026-12-04) : etape YB de la chaine 5 (dix jeux de basse, vitesse de la batterie /4 a x4 ; reglages
   pratiques de la batterie et Ternaire cadres, a trancher). Detail en fin de fichier.
+- v0.1.17 (2026-12-04) : etape Z de la chaine 5 (edition des notes dans la portee : une note des Accords glissee
+  devient une note imposee, la conduite se refait autour ; annuler, liberer). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -928,4 +930,37 @@ W".
 - A essayer par Fx dans Live : les jeux Tumbao et Shuffle sous une batterie bossa et shuffle, la Vitesse x2 sur un
   patron trap ou house.
 - Prochaine etape : Z (edition des notes dans la portee).
+
+## Etape Z : edition des notes dans la portee (2026-12-04), version 0.1.17
+
+- Avant tout : boucle lue (aucune reponse depuis le 04/12 18:00), aucun commentaire sur l'artefact de la maquette, aucune
+  note non lue sur la fiche Regis "generateur-harmonique". Garde d'ordre : PR 138 (YB) fusionnee a 19:23 UTC ; verrou
+  pose a la suite. Le "Reste de l'etape Y" (ornements d'accords) reste en tete : Z ne touche pas a la lecture des accords.
+- Sources : DECISIONS.md, Partition (2026-12-02 : "une note deplacee devient une contrainte et la conduite se refait
+  autour") ; paliers/CADRAGE-PARTITION.md, etape 3 (une note imposee impossible est refusee avec la regle en cause) et
+  SUPPOSE (contrainte de la conduite, pas ecriture directe dans la table) ; PALIER-4.md 4.7 volet 3.
+- Moteur : `NoteImposee` (accord, voix ou -1, hauteur) dans `DemandeVoix::imposees` ; `realiser` ne garde que les
+  dispositions candidates qui la portent (dans la couche de l'accord : un accord tenu la partage), le plus court chemin
+  fait le reste. Refus (regle `voix-note-imposee`, ajoutee a savoir/regles/voix.json, niveau I) : pas d'accord ou de voix
+  a ce rang, pas un son de l'accord, hors tessiture, aucune disposition qui la porte. Recette : `voix.imposees`
+  (FORMAT.md). Liste vide : rien ne change (recettes de reference identiques ; version du moteur pas montee, comme aux
+  etapes d'avant : elle est dans les rapports de reference).
+- Plugin : `ParCase::note` (hauteur par case et par voix, 0 = libre) et `noteSur` (cle "accord@tonique.gamme") ;
+  `notesQuiValent` ne passe a la recette que les notes dont la case joue la meme cle (sinon elles dorment) ; `recetteDe`
+  les ecrit a chaque passage du cycle dans la section. `composerTable` : une composition refusee a cause d'elles est
+  refaite sans, l'alerte le dit ; `Table::imposees` marque les voix jouees telles quelles. Processeur : `imposerNote`
+  (verifie d'abord la conduite par `conduitePossible`, sur le fil de message, puis ecrit sous `verrouCases` si rien n'a
+  bouge entre-temps), `libererNote`, `annulerNote` (32 au plus, vide au changement d'emplacement ou d'etat). Etat :
+  `n0` a `n7`, `ns0` a `ns7` dans CASES et les emplacements, lecture tolerante ; pas de changement de `version_etat`.
+- Interface (`Cycle`) : prise d'une tete de la portee Accords (de la derniere dessinee a la premiere ; a l'unisson, la
+  voix la plus haute), glisser = aimantation sur le son de l'accord le plus proche (`cibleSous`, on l'entend, son nom
+  s'ecrit), lacher = `deposerNote` ; table changee pendant le glisser : refus dit. Note imposee cerclee d'orange (aussi
+  quand la portee fusionne une note commune tenue ou un unisson : `imposeesSous` regarde toutes les cases de la note) ;
+  double-clic : liberee ; bouton "Annuler la note" en haut a gauche ; message sous les chiffrages (refus 9 s).
+- Relecture par un second agent (lecture seule), corrections faites : notes communes tenues et unissons (cercle,
+  double-clic et prise sur la bonne voix), une autre tonique ne fait plus ignorer toutes les notes (cle avec tonique et
+  mode), course avec un etat recharge pendant la verification, table changee pendant le glisser, Annuler sans rien a
+  annuler, alerte ajoutee a celle d'une ligne refusee, message de refus raccourci a sa raison. Laisse, a savoir : la
+  verification compose sur le fil de message (quelques millisecondes pour 4 a 8 accords, pas mesure dans Live) ; une note
+  tenue d'un accord au suivant n'a qu'une tete, on ne peut prendre que celle de la premiere case.
 

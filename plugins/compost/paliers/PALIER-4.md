@@ -207,6 +207,12 @@ du role, en couleur de survol, le temps qu'elles sonnent (etape R) ; (3) edition
 tete de note d'un degre, la note devient une contrainte et la conduite se refait autour, decision du 02/12 sur la
 Partition) : chaine 5.
 
+Volet 3 fait a l'etape Z de la chaine 5 (0.1.17) : sur un chef, une tete de note de la portee Accords se glisse ; elle
+s'aimante sur le son de son accord le plus proche, et au lacher elle devient une note imposee (regle
+`voix-note-imposee` : seules les dispositions qui la portent restent candidates, la conduite se refait autour, une
+note impossible est refusee avec la regle et la raison). Cerclee d'orange ; double-clic : liberee ; "Annuler la note".
+SUPPOSE (question 28) : on glisse vers un autre son de l'accord, pas d'un degre de la gamme.
+
 ### 4.8 Renommages (retours 3, 13, 14)
 
 - "Modes d'eglise" -> "Modes diatoniques" (section 5).
@@ -595,7 +601,18 @@ A choix, option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse.
 27. (etape YB) Les rythmes deduits (reggae, tumbao, funk, ordre du shuffle) : a) garder et ecouter (recommande) ;
    b) en proposer deux variantes par style, au menu.
 
+28. (etape Z) Glisser une tete de note dans la portee : a) elle va sur un autre son de son accord, l'accord reste le
+   meme et la conduite se refait autour (recommande, fait en 0.1.17) ; b) elle va d'un degre de la gamme, quitte a
+   devenir une note etrangere (l'accord change : il faudrait le rechiffrer, add9, sus4...) ; c) les deux, b avec une
+   touche (Alt).
+29. (etape Z) La basse dans la portee : a) elle ne se glisse pas, elle porte le renversement choisi par l'accord
+   (recommande, fait) ; b) la glisser change le renversement de l'accord (I -> I6).
+
 ## 13. Suppositions (SUPPOSE)
+
+- Etape Z : questions 28 et 29, choix a ; une note imposee vaut tant que sa case joue l'accord sur lequel elle a ete
+  posee (sinon elle dort) ; Annuler sans Retablir (32 changements), pas de raccourci clavier (le clavier sert au
+  selecteur) ; le message d'un refus reste 9 secondes sous les chiffrages.
 
 - Etape YB : questions 24 a 27 en attente (rien de construit qui en depende) ; rythmes deduits des jeux reggae, tumbao,
   funk et ordre du shuffle (regle basse-jeu-dessins) ; menu des jeux de basse par familles et echelle du curseur.

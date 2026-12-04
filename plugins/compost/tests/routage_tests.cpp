@@ -7238,6 +7238,21 @@ void etapeZ()
         verifier (retire && ! w.parCasesCourantes().notesImposees (i), "etape Z : etat abime : notes illisibles = libres, sans planter");
     }
 
+    // Une autre tonique : la note dort aussi (elle serait etrangere a l'accord), sans alerte ; la tonique rendue la rend.
+    {
+        const int tonique = juce::roundToInt (p.apvts.getRawParameterValue ("tonique")->load());
+        const auto n0 = p.chef().derniere().numero;
+        banc.regler ("tonique", static_cast<float> ((tonique + 2) % 12));
+        const auto ta = nouvelleTable (p, n0);
+        bool dort = juce::String (ta.alerte).isEmpty();
+        for (int x = 0; x < ta.cases; ++x)
+            dort = dort && ta.imposees[x] == 0;
+        banc.regler ("tonique", static_cast<float> (tonique));
+        const auto tb = nouvelleTable (p, ta.numero);
+        verifier (dort && tb.hauteurs[k][voix] == cible && (tb.imposees[k] & (1u << voix)) != 0,
+                  "etape Z : une autre tonique laisse dormir la note sans alerte, la tonique rendue la rend", juce::String (ta.alerte));
+    }
+
     // Un autre accord a la case : la note dort (pas jouee, gardee) ; l'accord rendu la rend.
     {
         const auto chiffrage = juce::String::fromUTF8 (t1.chiffrages[k]);
@@ -7255,9 +7270,19 @@ void etapeZ()
         for (int x = 0; x < t2.cases; ++x)
             dort = dort && t2.imposees[x] == 0;
         p.saisirCase (i, chiffrage, e);
-        const auto t3 = nouvelleTable (p, t2.numero);
+        // Le chef peut publier deux fois (la case, puis la progression choisie de nouveau) : on attend l'etat stable.
+        auto t3 = nouvelleTable (p, t2.numero);
+        for (int essai = 0; essai < 100 && ! (t3.hauteurs[k][voix] == cible && (t3.imposees[k] & (1u << voix)) != 0); ++essai)
+        {
+            juce::Thread::sleep (50);
+            p.chef().attendre (20000);
+            t3 = p.chef().derniere();
+        }
         verifier (dort && t3.hauteurs[k][voix] == cible && (t3.imposees[k] & (1u << voix)) != 0,
-                  "etape Z : un autre accord laisse dormir la note, l'accord rendu la rend", e);
+                  "etape Z : un autre accord laisse dormir la note, l'accord rendu la rend",
+                  e + " dort " + juce::String ((int) dort) + " autre " + autre + " / " + chiffrage + " h " + juce::String (t3.hauteurs[k][voix])
+                      + " " + juce::String::fromUTF8 (t3.chiffrages[k]) + " " + juce::String::fromUTF8 (p.parCasesCourantes().noteSur[static_cast<size_t> (i)].data())
+                      + " " + juce::String (t3.alerte));
         p.saisirCase (i, {}, e);
         nouvelleTable (p, t3.numero);
     }

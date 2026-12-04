@@ -154,6 +154,7 @@ public:
         int hauteur = 0;   // la note prise
         int cible = 0;     // la note visee (aimantee sur un son de l'accord)
         float y0 = 0.0f;
+        std::uint32_t numero = 0; // table de la prise
         bool glisse = false;
     };
     const Prise& priseCourante() const noexcept { return prise; }

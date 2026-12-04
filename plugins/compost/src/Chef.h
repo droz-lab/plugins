@@ -455,6 +455,9 @@ std::string recetteDe (const compost::Base&, const Reglages&, std::string& erreu
 // Etape Z : le chiffrage classique que joue la case i du cycle d'apres les reglages (la progression choisie, sinon la
 // case saisie) ; vide si on ne le sait pas avant de composer (cycle tire sans choix).
 std::string accordDeCase (const Reglages&, int i);
+// Etape Z : ce que range ParCase::noteSur : l'accord de la case, la tonique et le mode ("V7@9.5") ; vide si l'accord
+// n'est pas connu. Une note imposee ne vaut que sous la meme cle (une autre tonique en ferait une note etrangere).
+std::string cleDeNote (const Reglages&, int i);
 // Etape Z : les notes imposees qui valent pour ces reglages (case du cycle, voix, hauteur), dans l'ordre des cases.
 struct NoteCase
 {
