@@ -140,6 +140,7 @@ private:
     std::unique_ptr<std::atomic<int>[]> gestes; // gestes en cours (compteur)
     std::atomic<int> appris { -1 }; // rang du reglage touche pendant l'apprentissage, pris par suivre()
     int rangDe (const juce::String& id) const noexcept;
+    static bool recent (juce::uint32 date) noexcept; // moins de tenueHote ms
     std::array<int, nb> rangsMacros {};
     mutable juce::CriticalSection verrou; // les pages : fil de message, et la sauvegarde (un autre fil chez certains hotes)
     std::atomic<int> interne { 0 };

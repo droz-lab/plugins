@@ -6378,7 +6378,7 @@ void etapeXM()
         // L'hote gagne : un reglage qu'il vient de changer (hors geste) n'est pas touche par la macro.
         m.assigner (4, "melodie_densite");
         hote (p, "melodie_densite", 0.0f);
-        geste (p, "macro_5", 1.0f);
+        geste (p, "macro_5", 0.5f); // la macro bouge vraiment (elle etait posee sur le reglage)
         m.suivre();
         const bool tenu = m.tenuParHote ("melodie_densite") && proche (norme (p, "melodie_densite"), 0.0f);
         // Ce que le plugin ecrit lui-meme (emplacement, etat relu) n'est pas l'hote.

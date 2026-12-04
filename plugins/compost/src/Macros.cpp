@@ -103,7 +103,8 @@ void Macros::parameterValueChanged (int index, float)
         return;
     if (ecriture.load() || interne.load() > 0 || gestes[static_cast<size_t> (index)].load() > 0)
         return;
-    hote[static_cast<size_t> (index)].store (juce::Time::getMillisecondCounter() | 1u);
+    const auto maintenant = juce::Time::getMillisecondCounter();
+    hote[static_cast<size_t> (index)].store (maintenant != 0 ? maintenant : 1u); // 0 : jamais
 }
 
 void Macros::parameterGestureChanged (int index, bool debut)
@@ -167,8 +168,7 @@ void Macros::recaler (int k)
     // La macro se pose la ou est son premier reglage dans sa plage : la toucher ne fait rien sauter.
     const auto& m = macro (k);
     const int r = rangsMacros[static_cast<size_t> (k)];
-    const bool tenue = r >= 0 && hote[static_cast<size_t> (r)].load() != 0
-                       && juce::Time::getMillisecondCounter() - hote[static_cast<size_t> (r)].load() < tenueHote;
+    const bool tenue = r >= 0 && recent (hote[static_cast<size_t> (r)].load());
     if (m.cibles.empty() || tenue) // une macro que l'hote automatise reste ou il la met
     {
         vues[static_cast<size_t> (k)] = valeurMacro (k);
@@ -199,13 +199,21 @@ void Macros::ecrireCible (juce::RangedAudioParameter& p, float normalisee)
     ecriture = false;
 }
 
+bool Macros::recent (juce::uint32 t) noexcept
+{
+    // Ecart signe : une date posee dans la milliseconde courante (ou un compteur qui repasse par 0) compte comme recente.
+    if (t == 0)
+        return false;
+    const auto ecart = static_cast<std::int32_t> (juce::Time::getMillisecondCounter() - t);
+    return ecart < static_cast<std::int32_t> (tenueHote);
+}
+
 bool Macros::tenuParHote (const juce::String& id) const noexcept
 {
     const int i = rangDe (id);
     if (i < 0)
         return false;
-    const auto t = hote[static_cast<size_t> (i)].load();
-    return t != 0 && juce::Time::getMillisecondCounter() - t < tenueHote;
+    return recent (hote[static_cast<size_t> (i)].load());
 }
 
 void Macros::appliquer (int k, float v)

@@ -825,6 +825,8 @@ W".
   l'etat hors du fil de message pendant que la minuterie lit les pages, une course reste possible (Live charge sur le
   fil de message) ; apres un rappel d'emplacement, les macros ne sont pas recalees (le premier mouvement fait sauter le
   reglage vers la plage).
+- Echec en CI (Linux) corrige : la date d'un changement de l'hote etait notee `compteur | 1`, donc parfois une
+  milliseconde dans le futur, et l'ecart non signe debordait (le reglage n'etait pas tenu). Ecart signe (`recent`).
 - Verifie : ctest, pluginval niveau 5 (SUCCESS), `droz.py fiche-params`. Captures regardees (`compost-xm-chef-100`,
   `-detail`, `-assigner`, `-de`, `-chef-150`, `-pupitre-100`) et comparees a `docs/habillage.png`.
 - Pas de rendu MP3 : le son ne change pas (les macros ecrivent dans les reglages existants).
