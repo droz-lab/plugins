@@ -2,6 +2,13 @@
 
 Responsable : fx
 
+
+> **Relais de la chaine 5 bloque (2026-12-04, fin de l'etape XM, vers 16:25 UTC)** : l'etape XM (PR 130, Compost
+> 0.1.14) est fusionnee, mais `fire_trigger` de l'etape Y (trig_016QSEs3mwq8KAjB6dCPuRuH) a ete refuse deux fois par le
+> filtre du mode automatique de la session. Y n'a pas demarre : la declencher a la main, ou laisser le veilleur le faire
+> (pas de branche fx/compost-cases-duree-motif). La Sortie 0.1.14 avait echoue sur un job Mac annule ; relancee une
+> fois. A retirer quand Y a demarre.
+
 ## But
 
 Generateur MIDI harmonique multipistes : la fonction harmonique comme moteur de plusieurs pistes coordonnees
