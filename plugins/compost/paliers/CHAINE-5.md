@@ -105,7 +105,7 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
   cadre "Cycle, roles et sortie" ni de panneau "Case n". "Conduite des voix" (retour 11) : rendre l'effet evident (une
   phrase sous le controle : "Classique : chaque voix a son chemin, comme un choeur" / "En bloc : les voix bougent
   ensemble, comme un pad ou un power chord"), ou un autre nom propose a Fx. Nouveaux defauts des instances neuves
-  (retours 12 a 15, ce qui existe deja) : arpege 1/4, 1 octave, gate 100 % (SUPPOSE, "gate 10") ; notes communes
+  (retours 12 a 15, ce qui existe deja) : arpege 1/4, 1 octave, gate 10 % (confirme par Fx le 04/12) ; notes communes
   rejouees pour la basse ; melodie : ornements 0 %, ambitus au plus bas. Les defauts qui demandent du moteur (ronde,
   4 mesures, liee) viennent aux etapes Y et ZM. Fait quand : captures, un Set 0.1.x rouvert sonne pareil, tests.
 - **X** (fx/compost-refonte-navigateur-forme) : banque de progressions, formes, tonalite et mode (retours 4, 5, 6).
