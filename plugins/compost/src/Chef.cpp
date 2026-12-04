@@ -717,6 +717,17 @@ bool epeler (const compost::Systeme& s, const std::vector<compost::Degre>& accor
 }
 } // namespace
 
+compost::DensiteMelodie densiteDuReglage (int rang) noexcept
+{
+    switch (std::clamp (rang, 0, nbDensitesMelodie - 1))
+    {
+        case 0: return compost::DensiteMelodie::rondes;
+        case 1: return compost::DensiteMelodie::blanches;
+        case 2: return compost::DensiteMelodie::noires;
+        default: return compost::DensiteMelodie::croches;
+    }
+}
+
 int grilleMelodie (int temps, int accordsParMesure) noexcept
 {
     temps = std::max (1, temps);
@@ -781,10 +792,15 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
         }
     }
     compost::ReglagesMelodie rm;
-    rm.densite = static_cast<compost::DensiteMelodie> (std::clamp (r.melodieDensite, 0, nbDensitesMelodie - 1));
+    rm.densite = densiteDuReglage (r.melodieDensite);
     rm.ambitus = std::clamp (r.melodieAmbitus, ambitusMelodieMin, ambitusMelodieMax);
     rm.phrase = std::clamp (r.melodiePhrase, phraseMelodieMin, phraseMelodieMax);
     rm.ornements = std::clamp (r.melodieOrnements, 0, 100) / 100.0;
+    rm.forme = static_cast<compost::FormePhrase> (std::clamp (r.melodieForme, 0, nbFormesPhrase - 1));
+    rm.passage = std::clamp (r.melodiePassage, 0, 100) / 100.0;
+    rm.silences = std::clamp (r.melodieSilences, 0, 100) / 100.0;
+    rm.liees = r.melodieLiees;
+    rm.glide = r.melodieGlide;
     if (! copierLigne (compost::composerMelodie (base, c, rm), noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
 

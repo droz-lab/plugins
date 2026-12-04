@@ -698,6 +698,11 @@ private:
     // Melodie (etape P).
     juce::ComboBox melodieDensite, melodieAmbitus, melodiePhrase;
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    // Etape ZM (retour 15 de Fx du 04/12) : forme de la phrase, notes de passage, silences, notes liees, glide.
+    juce::ComboBox melodieForme;
+    juce::Slider melodiePassage { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider melodieSilences { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    Crans melodieLiees, melodieGlide;
     // Batterie (etape V) : une rangee sous celle de la melodie.
     juce::ComboBox batteriePatron;
     std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1

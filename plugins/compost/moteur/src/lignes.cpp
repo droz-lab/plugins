@@ -8,6 +8,7 @@
 #include "compost/voix.h"
 
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -417,6 +418,22 @@ const char* nomDensite (DensiteMelodie d)
         case DensiteMelodie::blanches: return "blanches";
         case DensiteMelodie::noires: return "noires";
         case DensiteMelodie::croches: return "croches";
+        case DensiteMelodie::rondes: return "rondes";
+    }
+    return "?";
+}
+
+const char* nomForme (FormePhrase f)
+{
+    switch (f)
+    {
+        case FormePhrase::egale: return "egale";
+        case FormePhrase::ab: return "ab";
+        case FormePhrase::aaba: return "aaba";
+        case FormePhrase::abac: return "abac";
+        case FormePhrase::periode: return "periode";
+        case FormePhrase::sentence: return "sentence";
+        case FormePhrase::melangee: return "melangee";
     }
     return "?";
 }
@@ -1287,6 +1304,34 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
     // d'accord seulement (fin longue, POP909). Ailleurs, la cellule de la paire de phrases.
     std::vector<Attaque> at;
     const int groupe = temps == 4 ? 2 : temps;
+    // Niveau d'une densite, du plus lent au plus rapide : 0 rondes, 1 blanches, 2 noires, 3 croches.
+    const auto niveauDe = [] (DensiteMelodie d)
+    {
+        switch (d)
+        {
+            case DensiteMelodie::rondes: return 0;
+            case DensiteMelodie::blanches: return 1;
+            case DensiteMelodie::noires: return 2;
+            case DensiteMelodie::croches: return 3;
+        }
+        return 3;
+    };
+    const int densiteBase = niveauDe (r.densite);
+    // Forme de la phrase (regle melodie-forme) : les lettres et leur densite. b contraste avec a d'un cran (plus rapide,
+    // sauf en croches), c de deux crans ; la sentence accelere toujours (continuation plus rapide, Caplin).
+    const int contrasteB = densiteBase < 3 ? densiteBase + 1 : densiteBase - 1;
+    const int contrasteC = densiteBase + 2 <= 3 ? densiteBase + 2 : (contrasteB > densiteBase ? densiteBase - 1 : densiteBase - 2);
+    const char* lettres = "a";
+    switch (r.forme)
+    {
+        case FormePhrase::egale: case FormePhrase::melangee: lettres = "a"; break;
+        case FormePhrase::ab: lettres = "ab"; break;
+        case FormePhrase::aaba: lettres = "aaba"; break;
+        case FormePhrase::abac: lettres = "abac"; break;
+        case FormePhrase::periode: lettres = "abab"; break;
+        case FormePhrase::sentence: lettres = "aass"; break;
+    }
+    const int nbLettres = static_cast<int> (std::strlen (lettres));
     for (size_t p = 0; p < phrases.size(); ++p)
     {
         const auto& ph = phrases[p];
@@ -1294,9 +1339,27 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         const Cle cleR { rec.graine, roleMelodie, static_cast<std::uint32_t> (ph.section), static_cast<std::uint32_t> (paire), 0,
                          Usage::melodieRythme };
         const int coupe = static_cast<int> (tirer (cleR).entier() % static_cast<std::uint64_t> (groupe));
+        const int longueur = ph.m1 - ph.m0;
         for (int m = ph.m0; m < ph.m1; ++m)
         {
             const bool derniere = m == ph.m1 - 1;
+            // La densite de cette mesure.
+            int d = densiteBase;
+            const int j = m - ph.m0;
+            if (r.forme == FormePhrase::melangee)
+            {
+                const Cle cleF { rec.graine, roleMelodie, static_cast<std::uint32_t> (ph.section), static_cast<std::uint32_t> (paire),
+                                 static_cast<std::uint32_t> (j), Usage::melodieForme };
+                d = std::clamp (densiteBase - 1 + static_cast<int> (tirer (cleF).entier() % 3u), 0, 3);
+            }
+            else
+            {
+                const char lettre = lettres[std::min (nbLettres - 1, j * nbLettres / std::max (1, longueur))];
+                d = lettre == 'b' ? contrasteB : lettre == 'c' ? contrasteC : lettre == 's' ? std::min (3, densiteBase + 1) : densiteBase;
+                // Sentence en croches : la presentation passe en noires, pour que la continuation accelere quand meme.
+                if (r.forme == FormePhrase::sentence && densiteBase == 3 && lettre == 'a')
+                    d = 2;
+            }
             std::set<int> croches; // positions dans la mesure, en croches
             for (int b = 0; b < temps; ++b)
             {
@@ -1307,9 +1370,9 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                     if (changement) croches.insert (2 * b);
                     continue;
                 }
-                if (changement || tempsFort || (! derniere && r.densite != DensiteMelodie::blanches))
+                if (changement || b == 0 || (d >= 1 && tempsFort) || (! derniere && d >= 2))
                     croches.insert (2 * b);
-                if (! derniere && r.densite == DensiteMelodie::croches && b % groupe == coupe)
+                if (! derniere && d == 3 && b % groupe == coupe)
                     croches.insert (2 * b + 1);
             }
             for (int q : croches)
@@ -1808,6 +1871,132 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         }
         notes = std::move (o);
     }
+
+    // Etape ZM. La fin de chaque phrase (sa derniere note garde sa duree : fin longue, regle melodie-cadence).
+    const auto finDePhrase = [&] (const NoteM& nt)
+    {
+        for (const auto& ph : phrases)
+            if (nt.debut < ph.m1 * temps - epsilon && nt.fin > ph.m1 * temps - epsilon)
+                return true;
+        return false;
+    };
+
+    // Notes de passage ajoutees (regle melodie-passage) : entre deux notes qui se touchent, a une tierce ou une quarte
+    // (une ou deux notes du mode entre elles), la fin de la premiere se remplit de notes de passage, d'une croche a un
+    // temps chacune. Jamais une faute avec la basse vers la note d'arrivee.
+    if (r.passage > 0.0)
+    {
+        std::vector<NoteM> o;
+        for (size_t i = 0; i < notes.size(); ++i)
+        {
+            auto nt = notes[i];
+            if (i + 1 >= notes.size() || std::abs (nt.fin - notes[i + 1].debut) > epsilon)
+            {
+                o.push_back (nt);
+                continue;
+            }
+            const NoteM& B = notes[i + 1];
+            // Une appoggiature s'aborde par saut : son saut reste.
+            if (B.raison.find ("appoggiature") != std::string::npos)
+            {
+                o.push_back (nt);
+                continue;
+            }
+            std::vector<int> entre;
+            const int pas = B.h > nt.h ? 1 : -1;
+            for (int h = nt.h + pas; h != B.h && std::abs (h - nt.h) < 7; h += pas)
+                if (dans (x.gamme, h))
+                    entre.push_back (h);
+            const bool intervalle = std::abs (B.h - nt.h) >= 3 && std::abs (B.h - nt.h) <= 5;
+            const double duree = nt.fin - nt.debut;
+            const size_t nb = entre.size();
+            if (! intervalle || nb < 1 || nb > 2 || duree < static_cast<double> (nb) - epsilon || entre.front() < lo - 2 || entre.back() > hi + 2)
+            {
+                o.push_back (nt);
+                continue;
+            }
+            const Cle cle { rec.graine, roleMelodie, static_cast<std::uint32_t> (c.sectionDe[nt.k]), static_cast<std::uint32_t> (nt.k),
+                            static_cast<std::uint32_t> (std::lround (nt.debut * 2.0)), Usage::melodiePassage };
+            if (! (tirer (cle).unite() < r.passage))
+            {
+                o.push_back (nt);
+                continue;
+            }
+            // Elles prennent la fin de la note, un temps chacune au plus et la moitie de la note en tout : sur une
+            // ronde, le 4e temps ; sur une noire, la croche du "et". Jamais sur un temps fort.
+            const double part = std::min (1.0, duree / 2.0 / static_cast<double> (nb));
+            const double milieu = nt.fin - part * static_cast<double> (nb);
+            if (! fusion && ! fauteEntre (*x.systeme, basseA (c, milieu + part * static_cast<double> (nb - 1)), basseA (c, B.debut), entre.back(), B.h).empty())
+            {
+                o.push_back (nt);
+                continue;
+            }
+            const double finNote = nt.fin;
+            nt.fin = milieu;
+            o.push_back (nt);
+            for (size_t q = 0; q < nb; ++q)
+            {
+                const size_t kq = std::min (n - 1, static_cast<size_t> (std::floor ((milieu + part * static_cast<double> (q)) / npc + epsilon)));
+                o.push_back ({ milieu + part * static_cast<double> (q), q + 1 == nb ? finNote : milieu + part * static_cast<double> (q + 1),
+                               entre[q], kq, false,
+                               "melodie-passage : " + nomHauteur (x, entre[q], kq) + ", note de passage de " + nomHauteur (x, nt.h, nt.k) + " a "
+                                   + nomHauteur (x, B.h, B.k) });
+            }
+        }
+        notes = std::move (o);
+    }
+
+    // Silences (regle melodie-silences) : une note d'au moins un temps ne dure que sa premiere moitie, sauf la derniere
+    // note d'une phrase.
+    if (r.silences > 0.0)
+        for (auto& nt : notes)
+        {
+            // Un retard ou une appoggiature garde sa duree : il se resout sur la note qui suit.
+            if (nt.fin - nt.debut < 1.0 - epsilon || finDePhrase (nt) || nt.raison.find ("retard") != std::string::npos
+                || nt.raison.find ("appoggiature") != std::string::npos)
+                continue;
+            const Cle cle { rec.graine, roleMelodie, static_cast<std::uint32_t> (c.sectionDe[nt.k]), static_cast<std::uint32_t> (nt.k),
+                            static_cast<std::uint32_t> (std::lround (nt.debut * 4.0)), Usage::melodieSilence };
+            if (tirer (cle).unite() < r.silences)
+            {
+                nt.fin = nt.debut + (nt.fin - nt.debut) / 2.0;
+                nt.raison += " ; melodie-silences : la seconde moitie se tait";
+            }
+        }
+
+    // Notes liees (regle melodie-liees) : deux memes notes qui se touchent n'en font qu'une. Une note du squelette garde
+    // sa raison (le critique la reconnait).
+    if (r.liees)
+    {
+        std::vector<NoteM> o;
+        for (const auto& nt : notes)
+        {
+            if (! o.empty() && o.back().h == nt.h && std::abs (o.back().fin - nt.debut) < epsilon)
+            {
+                auto& a = o.back();
+                if (! a.squelette && nt.squelette)
+                {
+                    a.raison = nt.raison;
+                    a.squelette = true;
+                }
+                a.fin = nt.fin;
+                a.raison += " ; melodie-liees : liee a la meme note qui suit";
+                continue;
+            }
+            o.push_back (nt);
+        }
+        notes = std::move (o);
+    }
+
+    // Glide (regle melodie-glide) : deux notes differentes qui se touchent se chevauchent d'une triple croche (au plus la
+    // moitie de la suivante), pour qu'un synthe mono en mode legato glisse de l'une a l'autre.
+    if (r.glide)
+        for (size_t i = 0; i + 1 < notes.size(); ++i)
+            if (notes[i].h != notes[i + 1].h && std::abs (notes[i].fin - notes[i + 1].debut) < epsilon)
+            {
+                notes[i].fin = notes[i + 1].debut + std::min (0.125, (notes[i + 1].fin - notes[i + 1].debut) / 2.0);
+                notes[i].raison += " ; melodie-glide : chevauche la suivante";
+            }
 
     for (const auto& nt : notes)
         poser (l, nt.debut, nt.fin, nt.h, forceAttaque, nt.raison);

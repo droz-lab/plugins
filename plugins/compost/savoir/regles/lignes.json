@@ -258,7 +258,7 @@
     },
     {
       "id": "melodie-rythme",
-      "titre": "Rythme tant que la rythmique n'existe pas : blanches (temps forts et changements d'accord), noires (chaque temps) ou croches (chaque temps, et dans chaque demi-mesure, ou mesure en 2/4 et 3/4, un temps coupe en deux croches, le meme pour toute une paire de phrases) ; une note dure jusqu'a la suivante (legato)",
+      "titre": "Rythme tant que la rythmique n'existe pas : rondes (une note par mesure et par changement d'accord, etape ZM), blanches (temps forts et changements d'accord), noires (chaque temps) ou croches (chaque temps, et dans chaque demi-mesure, ou mesure en 2/4 et 3/4, un temps coupe en deux croches, le meme pour toute une paire de phrases) ; une note dure jusqu'a la suivante (legato)",
       "niveau": "I",
       "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
       "source": {
@@ -285,6 +285,62 @@
       "source": {
         "ref": "Open Music Theory, Second-species counterpoint (\"Do not begin two consecutive bars with the same perfect interval\" ; du temps faible au temps fort, memes principes qu'en premiere espece), lu le 2026-12-03 ; Huron 2001, regle D21 (voix-paralleles)",
         "url": "https://viva.pressbooks.pub/openmusictheory/chapter/second-species-counterpoint/",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-forme",
+      "titre": "Forme rythmique de la phrase (etape ZM) : la phrase se coupe en parts egales, une par lettre de la forme ; a garde la densite choisie, b et c en contrastent (b d'un cran, plus rapide sauf en croches ; c de deux crans). Formes : egale (le rythme d'avant), ab, aaba, abac, periode (a b a b : idee de base et idee contrastante, deux fois), sentence (a a puis continuation plus rapide : acceleration du rythme de surface ; en croches, la presentation passe en noires), melangee (chaque mesure tiree a un cran pres, la meme d'une phrase a l'autre d'une paire). La derniere mesure garde sa fin longue. Densites : rondes, blanches, noires, croches",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, The sentence (fragmentation, \"accelerated melodic rhythm\" dans la continuation) et Phrase archetypes (periode : idee de base et idee contrastante ; \"Increased rhythmic activity\" dans les continuations), lus le 2026-12-04 ; Berklee Online, Mastering Melody (repetition et contraste de longueurs de notes), lu le 2026-12-04 ; retour 15 de Fx du 04/12",
+        "url": "https://hybrid-pedagogy.github.io/openmusictheory/sentence.html",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-passage",
+      "titre": "Notes de passage ajoutees (etape ZM) : entre deux notes qui se touchent a une tierce ou une quarte, avec la chance \"passage\", la fin de la premiere (la moitie au plus, un temps au plus chacune, jamais sur un temps fort) se remplit des notes du mode qui les separent (une ou deux), par degre conjoint dans le meme sens ; jamais vers une appoggiature (son saut reste), jamais si la derniere fait, avec la basse, une faute de melodie-critique vers la note d'arrivee",
+      "niveau": "C",
+      "source": {
+        "ref": "Open Music Theory, Embellishing tones (note de passage : abordee et quittee par degre conjoint dans le meme sens), lu le 2026-12-03 ; retour 15 de Fx du 04/12 (curseur notes de passage)",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/embellishing-tones/",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-silences",
+      "titre": "Silences (etape ZM) : avec la chance \"silences\", une note d'au moins un temps ne dure que sa premiere moitie et laisse un silence ; jamais la derniere note d'une phrase (fin longue), ni un retard ou une appoggiature (ils se resolvent sur la note qui suit)",
+      "niveau": "I",
+      "signe": "Claude, d'apres le retour 15 de Fx du 04/12 (curseur silences)",
+      "source": {
+        "ref": "retour 15 de Fx du 04/12 ; Berklee Online, Mastering Melody (\"rest space\" reglable), lu le 2026-12-04",
+        "url": "https://online.berklee.edu/takenote/simple-tools-for-better-melodies/",
+        "licence": "a nous"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-liees",
+      "titre": "Notes liees (etape ZM, remplace \"tenue\" pour la melodie) : deux memes notes qui se touchent n'en font qu'une, tenue sur les deux durees, au lieu d'etre rejouees",
+      "niveau": "I",
+      "signe": "Claude, d'apres le retour 15 de Fx du 04/12",
+      "source": {
+        "ref": "retour 15 de Fx du 04/12 (\"il lie les memes notes qui se suivent quand on ne veut pas les rejouer\")",
+        "licence": "a nous"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-glide",
+      "titre": "Glide (etape ZM) : deux notes differentes qui se touchent se chevauchent d'une triple croche (au plus la moitie de la suivante) ; un synthe mono en mode legato ne glisse que si les notes se chevauchent. Le pitch bend vient a la chaine 6",
+      "niveau": "C",
+      "source": {
+        "ref": "Attack Magazine, Legato synths: glide, slide, portamento (\"need to overlap, so that the transition is perfectly smooth\"), lu le 2026-12-04 ; retour 15 de Fx du 04/12",
+        "url": "https://www.attackmagazine.com/technique/passing-notes/legato-synths-glide-slide-portamento/",
         "licence": "aucun texte repris"
       },
       "test": "melodie"

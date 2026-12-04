@@ -201,9 +201,16 @@ extern const char* const vitessesArpege[]; // "1/4", "1/4.", "1/4t", "1/8" ... (
 extern const int nbVitessesArpege;
 constexpr int vitesseArpegeDefaut = 6;     // 1/16 (moteur : ReglagesArpege)
 // Melodie (etape P) : bornes et defauts du moteur (compost::ReglagesMelodie, regles melodie-*).
-constexpr int nbDensitesMelodie = 3;       // compost::DensiteMelodie : blanches, noires, croches
-constexpr int densiteMelodieDefaut = 2;    // croches
+// Etape ZM : le reglage "melodie_densite" va du plus lent au plus rapide, Rondes, Blanches, Noires, Croches (densiteDuReglage
+// donne la valeur du moteur). Un etat d'avant (version 8 et moins) est converti (+1 : Blanches reste Blanches).
+constexpr int nbDensitesMelodie = 4;
+constexpr int densiteMelodieDefaut = 3;    // croches (le defaut du moteur)
+constexpr int densiteMelodieNeuve = 0;     // rondes (retour 15 de Fx du 04/12)
+compost::DensiteMelodie densiteDuReglage (int rang) noexcept;
+// Etape ZM : forme rythmique de la phrase (compost::FormePhrase, meme ordre), notes de passage, silences, liees, glide.
+constexpr int nbFormesPhrase = 7;
 constexpr int ambitusMelodieMin = 11, ambitusMelodieMax = 19, ambitusMelodieDefaut = 12; // demi-tons ; 19 : registre do4 a sol5
+constexpr int registreMelodieBas = 60, registreMelodieHaut = 79; // compost::ReglagesMelodie::registre (do4 a sol5)
 constexpr int phraseMelodieMin = 1, phraseMelodieMax = 16, phraseMelodieDefaut = 4;      // mesures
 constexpr int ornementsMelodieDefaut = 20; // en centiemes
 // Etape WB (CHAINE-5.md, retours 12, 13 et 15 de Fx du 04/12) : les reglages d'une instance neuve du plugin, a part des
@@ -248,6 +255,13 @@ struct Reglages
     int melodieAmbitus = ambitusMelodieDefaut;     // demi-tons
     int melodiePhrase = phraseMelodieDefaut;       // mesures
     int melodieOrnements = ornementsMelodieDefaut; // centiemes : chance d'une appoggiature ou d'un retard
+    // Etape ZM (retour 15 de Fx du 04/12). Les valeurs par defaut redonnent la melodie d'avant (structure, recette) ;
+    // une instance neuve a les notes liees (parametres du plugin).
+    int melodieForme = 0;       // compost::FormePhrase
+    int melodiePassage = 0;     // centiemes : chance qu'une tierce ou une quarte se remplisse de notes de passage
+    int melodieSilences = 0;    // centiemes : chance qu'une note d'au moins un temps ne dure que sa moitie
+    bool melodieLiees = false;  // deux memes notes qui se suivent liees
+    bool melodieGlide = false;  // notes differentes qui se chevauchent un peu (portamento d'un synthe mono)
     // Batterie (etape V) : toujours calculee (un pupitre Batterie peut la jouer), elle ne change la basse qu'en Suit ou Evite.
     int batteriePatron = patronDefaut;          // rang dans patronsDuPlugin
     int batterieBasseKick = basseKickLibre;     // basseKick...

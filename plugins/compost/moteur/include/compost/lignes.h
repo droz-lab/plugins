@@ -102,7 +102,23 @@ enum class DensiteMelodie
 {
     blanches, // une note par temps fort (temps 1 et 3 en 4/4, temps 1 en 3/4 et 2/4) et par changement d'accord
     noires,   // une note par temps
-    croches   // une note par temps, et dans chaque demi-mesure (mesure en 2/4 et 3/4) un temps coupe en deux croches
+    croches,  // une note par temps, et dans chaque demi-mesure (mesure en 2/4 et 3/4) un temps coupe en deux croches
+    // Etape ZM (chaine 5, retour 15 de Fx : "densite ronde"), au bout de la liste : les noms d'avant ne changent pas.
+    rondes    // une note par mesure (temps 1) et par changement d'accord
+};
+
+// Forme rythmique de la phrase (etape ZM, retour 15 de Fx : "faire evoluer phrase pour alterner entre differentes
+// durees de notes" ; PALIER-4.md 4.9 ; regle melodie-forme). Chaque lettre couvre une part egale de la phrase et porte
+// une densite : a = la densite choisie, b et c = des densites voisines (contraste). La derniere mesure garde sa fin longue.
+enum class FormePhrase
+{
+    egale,     // toute la phrase a la densite choisie (le rythme d'avant)
+    ab,        // deux moities, la seconde en contraste
+    aaba,      // quatre parts, la troisieme en contraste (forme AABA a l'echelle de la phrase)
+    abac,      // quatre parts, deux contrastes differents
+    periode,   // a b a b : antecedent et consequent faits de la meme idee et d'une idee contrastante
+    sentence,  // a a b b : presentation (idee repetee), puis continuation plus rapide (acceleration, Caplin)
+    melangee   // chaque mesure tiree autour de la densite choisie, la meme d'une phrase a l'autre d'une paire
 };
 
 struct ReglagesMelodie
@@ -112,6 +128,14 @@ struct ReglagesMelodie
     int phrase = 4;                   // longueur d'une phrase en mesures (1 a 16 ; regle melodie-phrase)
     Tessiture registre { 60, 79 };    // do4 a sol5 (SUPPOSE, PALIER-3.md section 10)
     double ornements = 0.2;           // chance qu'un temps fort eligible porte une appoggiature ou un retard (0 a 1)
+    // Etape ZM (chaine 5, retour 15 de Fx). Les valeurs par defaut redonnent la melodie d'avant, a la note pres.
+    FormePhrase forme = FormePhrase::egale; // regle melodie-forme
+    double passage = 0.0;   // chance qu'un intervalle de tierce ou de quarte entre deux notes se remplisse de notes de
+                            // passage, a la fin de la premiere (regle melodie-passage ; 0 a 1)
+    double silences = 0.0;  // chance qu'une note d'au moins un temps ne dure que sa premiere moitie (regle melodie-silences)
+    bool liees = false;     // deux memes notes qui se suivent sont liees en une seule (regle melodie-liees)
+    bool glide = false;     // deux notes differentes qui se suivent se chevauchent un peu : le portamento d'un synthe
+                            // mono en mode legato (regle melodie-glide)
 };
 
 // Batterie (paliers/PALIER-4.md 7, etape T ; compost/batterie.h).
@@ -192,6 +216,7 @@ LigneRole arpeger (const Base&, const Composition&, const ReglagesArpege&, bool 
 //    d'arche, notes guides ; notes imposees (cadences, reprise aa') garanties sans boucle d'essais.
 // 2. Temps faibles : sons de l'accord, notes de passage, broderies (Open Music Theory), jamais de chromatisme.
 // 3. Temps forts eligibles : appoggiature ou retard, avec la chance "ornements".
+// 4. (etape ZM) Notes de passage ajoutees, silences, notes liees, glide, dans cet ordre.
 // La basse (posee ou voix grave) sert au critique : quintes et octaves entre temps forts successifs.
 LigneRole composerMelodie (const Base&, const Composition&, const ReglagesMelodie&);
 
@@ -232,6 +257,7 @@ const char* nomApproche (Approche);
 const char* nomOrdre (OrdreArpege);
 const char* nomRedemarrage (Redemarrage);
 const char* nomDensite (DensiteMelodie);
+const char* nomForme (FormePhrase);
 
 // Approche effective d'un reglage (la valeur par defaut du jeu si la recette ne la donne pas).
 Approche approcheDe (const ReglagesBasse&);

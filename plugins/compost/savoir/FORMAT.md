@@ -437,11 +437,16 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `roles.arpege.gate` | non | part du pas que dure la note, 0,05 a 2, defaut 0,8 (plus de 1 : legato) |
 | `roles.arpege.redemarrage` | non | `accord` (defaut), `mesure`, `continu`, `proche` (regle `arpege-enchainement`) |
 | `roles.arpege.voix` | non | `toutes` ou `haut` (sans la voix grave). Defaut : `haut` si une basse est posee, `toutes` sinon |
-| `roles.melodie.densite` | non | `blanches` (temps forts et changements d'accord), `noires`, `croches` (defaut : chaque temps, un temps coupe en deux croches par demi-mesure) (regle `melodie-rythme`) |
+| `roles.melodie.densite` | non | `rondes` (une note par mesure et par changement d'accord, etape ZM), `blanches` (temps forts et changements d'accord), `noires`, `croches` (defaut : chaque temps, un temps coupe en deux croches par demi-mesure) (regle `melodie-rythme`) |
 | `roles.melodie.ambitus` | non | ecart entre la note la plus grave et la plus aigue, 11 a 24 demi-tons, defaut 12, au milieu du registre (regle `melodie-intervalles`) |
 | `roles.melodie.phrase` | non | longueur d'une phrase en mesures, 1 a 16, defaut 4 (regles `melodie-phrase`, `melodie-repetition`) |
 | `roles.melodie.registre` | non | `["do4", "sol5"]` par defaut, au moins 11 demi-tons et au moins l'ambitus (regle `melodie-registre`) |
 | `roles.melodie.ornements` | non | chance d'une appoggiature ou d'un retard sur un temps fort eligible, 0 a 1, defaut 0,2 (regle `melodie-ornement`) |
+| `roles.melodie.forme` | non | forme rythmique de la phrase : `egale` (defaut, le rythme d'avant), `ab`, `aaba`, `abac`, `periode`, `sentence`, `melangee` (regle `melodie-forme`) |
+| `roles.melodie.passage` | non | chance qu'une tierce ou une quarte entre deux notes se remplisse de notes de passage, 0 a 1, defaut 0 (regle `melodie-passage`) |
+| `roles.melodie.silences` | non | chance qu'une note d'au moins un temps ne dure que sa premiere moitie, 0 a 1, defaut 0 (regle `melodie-silences`) |
+| `roles.melodie.liees` | non | `true` : deux memes notes qui se suivent sont liees en une seule ; defaut `false` (regle `melodie-liees`) |
+| `roles.melodie.glide` | non | `true` : deux notes differentes qui se suivent se chevauchent d'une triple croche (portamento d'un synthe mono) ; defaut `false` (regle `melodie-glide`) |
 | `roles.batterie.style` | un des deux | style de batterie : `house`, `techno`, `rock`, `funk`, `boom-bap`, `trap`, `drum-and-bass`, `reggae`, `dembow`, `bossa`, `shuffle`, `jazz` (les styles des patrons de `batterie/`) ; mesure a 4 temps seulement (regle `batterie-lecture`) |
 | `roles.batterie.densite` | non | avec `style` : 1 (defaut, le patron le plus simple du style) a n, du plus simple au plus dense (regle `batterie-densite`) |
 | `roles.batterie.patron` | un des deux | identifiant d'un patron (`batterie-house`), a la place de `style` |

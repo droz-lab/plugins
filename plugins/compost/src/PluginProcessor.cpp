@@ -43,7 +43,12 @@ namespace
 //   Etape YB (0.1.16) ajoute, sans changer de version : dix jeux de basse au bout de "basse_jeu" (les valeurs d'avant ne
 //   changent pas) ; "batterie_vitesse" (/4 a x4) declare apres tous les autres, range dans les emplacements et suivi par
 //   les pupitres. Absent d'un etat d'avant : x1, le patron lu comme avant.
-constexpr int stateVersion = 8;
+// 9 (etape ZM de la chaine 5) : "melodie_densite" gagne Rondes en tete (Rondes, Blanches, Noires, Croches : du plus
+//   lent au plus rapide) ; un etat 8 et moins est converti (+1, dans l'etat et chaque emplacement : Croches reste
+//   Croches). Cinq reglages declares apres tous les autres, ranges dans les emplacements et suivis par les pupitres :
+//   "melodie_forme" (Egale), "melodie_passage" et "melodie_silences" (0 %), "melodie_liees" (Liees pour une instance
+//   neuve), "melodie_glide" (eteint). Un etat d'avant prend leur defaut (lecture tolerante).
+constexpr int stateVersion = 9;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
 constexpr int dureeDeuxMesures = 0, dureeUneMesure = 1, dureeDemiMesure = 2, dureeQuatreMesures = 3; // valeurs du reglage "duree_accord"
@@ -178,6 +183,11 @@ PluginProcessor::PluginProcessor()
     pMelodieAmbitus = apvts.getRawParameterValue ("melodie_ambitus");
     pMelodiePhrase = apvts.getRawParameterValue ("melodie_phrase");
     pMelodieOrnements = apvts.getRawParameterValue ("melodie_ornements");
+    pMelodieForme = apvts.getRawParameterValue ("melodie_forme");       // etape ZM
+    pMelodiePassage = apvts.getRawParameterValue ("melodie_passage");
+    pMelodieSilences = apvts.getRawParameterValue ("melodie_silences");
+    pMelodieLiees = apvts.getRawParameterValue ("melodie_liees");
+    pMelodieGlide = apvts.getRawParameterValue ("melodie_glide");
     pBatterie = apvts.getRawParameterValue ("batterie");
     pBatteriePatron = apvts.getRawParameterValue ("batterie_patron");
     pBatterieBasseKick = apvts.getRawParameterValue ("batterie_basse_kick");
@@ -368,7 +378,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // Etape P : la melodie (compost::ReglagesMelodie), reglages du chef comme ceux de la basse et de l'arpege.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "melodie_densite", 1 }, juce::String::fromUTF8 ("Densité de mélodie"),
-        juce::StringArray { "Blanches", "Noires", "Croches" }, compost_plugin::densiteMelodieDefaut));
+        // Etape ZM : Rondes en tete, du plus lent au plus rapide (version d'etat 9, un etat d'avant est converti).
+        juce::StringArray { "Rondes", "Blanches", "Noires", "Croches" }, compost_plugin::densiteMelodieNeuve));
     layout.add (std::make_unique<juce::AudioParameterInt> (
         juce::ParameterID { "melodie_ambitus", 1 }, juce::String::fromUTF8 ("Ambitus de mélodie"), compost_plugin::ambitusMelodieMin,
         compost_plugin::ambitusMelodieMax, compost_plugin::ambitusMelodieNeuf,
@@ -467,6 +478,29 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "batterie_vitesse", 1 }, "Vitesse de batterie", juce::StringArray { "/4", "/2", "x1", "x2", "x4" },
         compost_plugin::vitesseBatterieDefaut));
 
+    // Etape ZM (retour 15 de Fx du 04/12 ; PALIER-4.md 4.9), declares apres tous les autres (rangs 67 a 71) : la melodie.
+    // Ranges dans les emplacements, suivis par les pupitres. Defauts : la melodie d'avant, sauf les notes liees (defaut de
+    // la melodie voulu par Fx : "liee" remplace "tenue").
+    const auto pourcent = juce::AudioParameterFloatAttributes().withStringFromValueFunction (
+        [] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; });
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "melodie_forme", 1 }, juce::String::fromUTF8 ("Forme de la phrase"),
+        juce::StringArray { juce::String::fromUTF8 ("Égale"), "ab", "aaba", "abac", juce::String::fromUTF8 ("Période"), "Sentence",
+                            juce::String::fromUTF8 ("Mélangée") },
+        0));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "melodie_passage", 1 }, juce::String::fromUTF8 ("Notes de passage de mélodie"),
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "melodie_silences", 1 }, juce::String::fromUTF8 ("Silences de mélodie"),
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "melodie_liees", 1 }, juce::String::fromUTF8 ("Notes répétées de mélodie"),
+        juce::StringArray { juce::String::fromUTF8 ("Rejouées"), juce::String::fromUTF8 ("Liées") }, 1));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "melodie_glide", 1 }, juce::String::fromUTF8 ("Glide de mélodie"),
+        juce::StringArray { juce::String::fromUTF8 ("Éteint"), juce::String::fromUTF8 ("Allumé") }, 0));
+
     return layout;
 }
 
@@ -556,6 +590,11 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.melodieAmbitus = juce::jlimit (compost_plugin::ambitusMelodieMin, compost_plugin::ambitusMelodieMax, juce::roundToInt (pMelodieAmbitus->load()));
     r.melodiePhrase = juce::jlimit (compost_plugin::phraseMelodieMin, compost_plugin::phraseMelodieMax, juce::roundToInt (pMelodiePhrase->load()));
     r.melodieOrnements = juce::jlimit (0, 100, juce::roundToInt (pMelodieOrnements->load() * 100.0f));
+    r.melodieForme = choix (pMelodieForme, compost_plugin::nbFormesPhrase - 1); // etape ZM
+    r.melodiePassage = juce::jlimit (0, 100, juce::roundToInt (pMelodiePassage->load() * 100.0f));
+    r.melodieSilences = juce::jlimit (0, 100, juce::roundToInt (pMelodieSilences->load() * 100.0f));
+    r.melodieLiees = choix (pMelodieLiees, 1) == 1;
+    r.melodieGlide = choix (pMelodieGlide, 1) == 1;
     r.batteriePatron = choix (pBatteriePatron, compost_plugin::nbPatrons - 1);
     r.batterieBasseKick = choix (pBatterieBasseKick, compost_plugin::nbBasseKick - 1);
     r.batterieRemplissage = choix (pBatterieRemplissage, compost_plugin::nbRemplissages - 1);
@@ -654,7 +693,10 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         // la valeur de l'etat, ou 100 %).
                                                         "accords_gate",
                                                         // Etape YB : la vitesse de la batterie (absente : celle de l'etat, ou x1).
-                                                        "batterie_vitesse" };
+                                                        "batterie_vitesse",
+                                                        // Etape ZM : la melodie (absents : ceux de l'etat, ou leur defaut).
+                                                        "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees",
+                                                        "melodie_glide" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {
@@ -1099,7 +1141,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     // Etape Y : le gate des accords, que les pupitres suivent et peuvent demander au chef.
     "accords_gate",
     // Etape YB : la vitesse de la batterie.
-    "batterie_vitesse"
+    "batterie_vitesse",
+    // Etape ZM : la melodie.
+    "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees", "melodie_glide"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -2668,6 +2712,13 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         enfant.setProperty ("value", std::isfinite (v) && v >= 0.5 ? 1.0 : 0.0, nullptr);
         state.appendChild (enfant, nullptr);
     }
+    // Etat d'avant la version 9 (etape ZM) : "melodie_densite" valait Blanches, Noires, Croches ; Rondes est venue en
+    // tete. La valeur monte d'un cran : la meme densite.
+    const bool avantRondes = static_cast<int> (state.getProperty ("version_etat", 1)) < 9;
+    if (avantRondes)
+        if (auto densite = state.getChildWithProperty ("id", "melodie_densite"); densite.isValid())
+            if (const auto v = static_cast<double> (densite.getProperty ("value", 2.0)); std::isfinite (v))
+                densite.setProperty ("value", juce::jlimit (0.0, 3.0, std::round (v) + 1.0), nullptr);
     // Absent avant l'etape W : toutes les portees posees.
     portees = static_cast<int> (state.getProperty ("portees", (1 << compost_plugin::nbRoles) - 1)) & ((1 << compost_plugin::nbRoles) - 1);
     if (portees.load() == 0) // illisible ou retouche : jamais aucune portee (on ne pourrait plus en remettre)
@@ -2780,7 +2831,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                     if (const auto global = state.getChildWithProperty ("id", idsEmplacement[r]); global.isValid() && ! e.hasProperty (idsEmplacement[r]))
                         if (const auto v = static_cast<double> (global.getProperty ("value", defaut)); std::isfinite (v))
                             defaut = static_cast<float> (v);
-                    const auto lu = static_cast<float> (static_cast<double> (e.getProperty (idsEmplacement[r], defaut)));
+                    auto lu = static_cast<float> (static_cast<double> (e.getProperty (idsEmplacement[r], defaut)));
+                    // Etape ZM : la densite de melodie d'un emplacement d'avant la version 9 monte d'un cran (Rondes en
+                    // tete) ; absente, elle a pris celle de l'etat, deja convertie.
+                    if (avantRondes && e.hasProperty (idsEmplacement[r]) && std::string (idsEmplacement[r]) == "melodie_densite" && std::isfinite (lu))
+                        lu = juce::jlimit (0.0f, 3.0f, std::round (lu) + 1.0f);
                     emplacements[k].valeurs[r] = std::isfinite (lu) && p != nullptr
                                                      ? p->convertFrom0to1 (p->convertTo0to1 (lu)) // borne et arrondi au pas
                                                      : defaut;

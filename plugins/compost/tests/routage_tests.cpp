@@ -4046,10 +4046,10 @@ void etapeP()
             ranges = ranges && trouve;
         }
         const auto lire = [&] (const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
-        defauts = defauts && juce::roundToInt (lire ("melodie_densite")) == 2 && juce::roundToInt (lire ("melodie_ambitus")) == ambitusMelodieNeuf
+        defauts = defauts && juce::roundToInt (lire ("melodie_densite")) == densiteMelodieNeuve && juce::roundToInt (lire ("melodie_ambitus")) == ambitusMelodieNeuf
                   && juce::roundToInt (lire ("melodie_phrase")) == 4 && std::abs (lire ("melodie_ornements")) < 1.0e-6f; // etape WB : instance neuve
         const compost::ReglagesMelodie moteur;
-        defauts = defauts && static_cast<int> (moteur.densite) == densiteMelodieDefaut && moteur.ambitus == ambitusMelodieDefaut
+        defauts = defauts && moteur.densite == densiteDuReglage (densiteMelodieDefaut) && moteur.ambitus == ambitusMelodieDefaut
                   && moteur.phrase == phraseMelodieDefaut && juce::roundToInt (moteur.ornements * 100.0) == ornementsMelodieDefaut
                   && moteur.registre.haut - moteur.registre.bas == ambitusMelodieMax;
         verifier (partie != nullptr && partie->getParameterID() == "partie" && defauts && ranges,
@@ -4173,7 +4173,7 @@ void etapeP()
         // case 2, pas sur la case 4).
         auto x2 = r;
         x2.mesuresParAccord = 2;
-        x2.melodieDensite = 1; // noires
+        x2.melodieDensite = 2; // noires (etape ZM : Rondes, Blanches, Noires, Croches)
         Table y2;
         composerTable (base, x2, y2, err);
         int attaques = 0;
@@ -4252,7 +4252,7 @@ void etapeP()
         neuf.secondes (8.0);
         rouvert.secondes (8.0);
         const auto lire = [&] (const char* id) { return rouvert.plugin->apvts.getRawParameterValue (id)->load(); };
-        verifier (juce::roundToInt (lire ("melodie_densite")) == 2 && juce::roundToInt (lire ("melodie_ambitus")) == ambitusMelodieNeuf
+        verifier (juce::roundToInt (lire ("melodie_densite")) == densiteMelodieNeuve && juce::roundToInt (lire ("melodie_ambitus")) == ambitusMelodieNeuf
                       && juce::roundToInt (lire ("melodie_phrase")) == 4 && std::abs (lire ("melodie_ornements")) < 1.0e-6f && ! neuf.evenements.empty()
                       && neuf.evenements == rouvert.evenements,
                   partie < 1.5f ? "etape P : etat 0.1.3 (Accords) rouvert, reglages de la melodie a leur defaut, memes notes"
