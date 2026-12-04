@@ -49,6 +49,32 @@ Ce qui a ete appris : dans une session lancee par une tache, modifier ou creer u
    le rappelle).
 6. Creer ou modifier les taches se fait dans la conversation DROZ LAB, en reponse a un message de Fx.
 
+### Incident du 04/12 : la chaine s'est arretee 8 heures apres W (analyse du recap du matin, avec Fx)
+
+Ce qui s'est passe (heures UTC) : W a tourne de 02:07 a 02:59 et a fusionne (PR 122), mais n'a jamais declenche WB
+(la tache WB n'a aucun passage avant 11:20). Le veilleur n'a pas pris le relais : son passage de 06:41 etait encore
+"en attente" a 07:42, celui de 10:41 a dure 38 minutes pour une simple lecture. WB n'a demarre qu'a 11:19 (commit
+"verrou etape WB"), apres que Fx a lance a la main toutes les etapes en meme temps.
+Cause la plus probable : les taches de la chaine 5 et le veilleur ont ete creees sans "approbation automatique" (le
+champ permission_mode est vide, alors qu'il vaut "auto" pour les taches de la chaine 4 qui s'enchainaient bien et
+pour le recap du matin). Sans elle, une session lancee par une tache s'arrete a la premiere action qui demande un
+accord (ici fire_trigger) et attend quelqu'un qui n'est pas la. Le refus de update_trigger note plus haut vient, lui,
+du filtre du mode automatique : il reste vrai.
+Regles ajoutees :
+7. Toute tache de chaine (etapes et veilleur) est en "Approuver automatiquement" (reglage de la tache dans l'appli,
+   a activer par Fx : une session ne peut pas le demander). A verifier avant de lancer une chaine : list_triggers doit
+   montrer permission_mode "auto" pour chacune.
+8. Une seule etape a la fois. Les etapes ne sont pas independantes : chacune part du main laisse par la precedente
+   (memes fichiers, meme NOTES.md, version au patch suivant). Lancer toutes les taches en meme temps fait partir X, XM,
+   Y... d'un main sans WB : conflits, versions en double, fusions qui cassent. Le verrou empeche deux sessions sur la
+   meme etape, pas deux etapes en meme temps. Pour relancer une chaine arretee : declencher seulement la premiere
+   etape sans PR fusionnee (ou laisser le veilleur le faire).
+9. GARDE D'ORDRE (a ajouter au texte de chaque tache d'etape, depuis la conversation DROZ LAB) : avant le verrou,
+   verifier que la PR de l'etape precedente est fusionnee ; sinon s'arreter sans rien pousser.
+10. Si fire_trigger est refuse ou reste en attente en fin d'etape : l'ecrire en tete de NOTES.md et notifier Fx (une
+   ligne), au lieu de finir en silence. Le recap du matin compare l'heure de fin d'une etape et le premier passage de
+   la suivante : un ecart de plus de 2 heures est un blocage a signaler.
+
 ## Methode, autorisations, decisions, refus
 
 Ceux de l'en-tete de `CHAINE-4.md` ("En-tete d'origine"), sauf l'enchainement ci-dessus : contexte dans l'ordre
