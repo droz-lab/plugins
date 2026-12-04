@@ -766,6 +766,100 @@ void PluginProcessor::reglerCase (int i, int duree, int motif)
     parCases.motif[static_cast<size_t> (i)] = static_cast<std::int16_t> (juce::jlimit (0, compost_plugin::nbMotifs, motif));
 }
 
+bool PluginProcessor::imposerNote (int i, int voix, int hauteur, juce::String& erreur)
+{
+    compost_plugin::Reglages r;
+    if (! reglagesDuChef (r))
+    {
+        erreur = juce::String::fromUTF8 ("pupitre : les notes s'imposent sur le chef");
+        return false;
+    }
+    if (i < 0 || i >= r.accords || voix < 1 || voix >= compost_plugin::voixTable || hauteur < 1 || hauteur > 127)
+    {
+        erreur = juce::String::fromUTF8 ("case, voix ou hauteur hors des bornes (seules les voix des accords se déplacent)");
+        return false;
+    }
+    const auto accord = compost_plugin::cleDeNote (r, i);
+    if (accord.empty() || accord.size() >= static_cast<size_t> (compost_plugin::chiffrageMax))
+    {
+        erreur = juce::String::fromUTF8 ("l'accord de cette case n'est pas encore choisi : attendre que le chef ait composé");
+        return false;
+    }
+    const auto vu = r.parCase; // ce qu'on a lu : on n'ecrira que si rien n'a bouge entre-temps
+    auto nouveau = r.parCase;
+    auto& sur = nouveau.noteSur[static_cast<size_t> (i)];
+    if (std::string (sur.data()) != accord)
+        nouveau.note[static_cast<size_t> (i)] = {}; // posees sur un autre accord : elles ne valaient plus ici
+    compost_plugin::saisir (sur, accord);
+    nouveau.note[static_cast<size_t> (i)][static_cast<size_t> (voix)] = static_cast<std::uint8_t> (hauteur);
+    r.parCase = nouveau;
+    std::string e;
+    if (! compost_plugin::conduitePossible (compost_plugin::baseEmbarquee(), r, e))
+    {
+        // Le message du moteur, raccourci a sa raison (regle voix-note-imposee).
+        const std::string marque = "(regle voix-note-imposee) : ";
+        const auto p = e.find (marque);
+        erreur = p != std::string::npos ? juce::String::fromUTF8 (("règle voix-note-imposee : " + e.substr (p + marque.size())).c_str())
+                                        : juce::String::fromUTF8 (e.c_str());
+        return false;
+    }
+    {
+        const juce::SpinLock::ScopedLockType v (verrouCases);
+        // Un etat ou un emplacement a pu etre remis pendant la verification : on n'ecrase pas ce qu'il a pose.
+        if (parCases.note != vu.note || parCases.noteSur != vu.noteSur)
+        {
+            erreur = juce::String::fromUTF8 ("les réglages ont changé pendant la vérification : recommencer");
+            return false;
+        }
+        historiqueNotes.push_back (parCases);
+        if (historiqueNotes.size() > 32)
+            historiqueNotes.erase (historiqueNotes.begin());
+        parCases.note = nouveau.note;
+        parCases.noteSur = nouveau.noteSur;
+    }
+    erreur.clear();
+    return true;
+}
+
+void PluginProcessor::libererNote (int i, int voix)
+{
+    if (i < 0 || i >= compost_plugin::accordsMax)
+        return;
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    auto& notes = parCases.note[static_cast<size_t> (i)];
+    const auto avant = parCases;
+    if (voix < 0)
+        notes = {};
+    else if (voix < compost_plugin::voixTable)
+        notes[static_cast<size_t> (voix)] = 0;
+    if (! parCases.notesImposees (i))
+        parCases.noteSur[static_cast<size_t> (i)] = {};
+    if (parCases.note != avant.note)
+    {
+        historiqueNotes.push_back (avant);
+        if (historiqueNotes.size() > 32)
+            historiqueNotes.erase (historiqueNotes.begin());
+    }
+}
+
+bool PluginProcessor::annulerNote()
+{
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    if (historiqueNotes.empty())
+        return false;
+    // Seules les notes reviennent : la duree et le motif des cases ont pu changer depuis, ils restent.
+    parCases.note = historiqueNotes.back().note;
+    parCases.noteSur = historiqueNotes.back().noteSur;
+    historiqueNotes.pop_back();
+    return true;
+}
+
+bool PluginProcessor::peutAnnulerNote() const
+{
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    return ! historiqueNotes.empty();
+}
+
 compost::Suggestions PluginProcessor::suggestions (int i) const
 {
     compost_plugin::Reglages r;
@@ -813,6 +907,7 @@ void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrou
     const juce::SpinLock::ScopedLockType v (verrouCases);
     saisies = e.cases;
     parCases = e.parCase;
+    historiqueNotes.clear(); // etape Z : on n'annule pas vers un autre emplacement
     choisie = e.choix; // apres les parametres : le choix de l'emplacement l'emporte sur ce que le chef a pu faire entre-temps
 }
 
@@ -2414,6 +2509,15 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         {
             arbre.setProperty ("d" + juce::String (i), static_cast<int> (c.duree[static_cast<size_t> (i)]), nullptr);
             arbre.setProperty ("m" + juce::String (i), static_cast<int> (c.motif[static_cast<size_t> (i)]), nullptr);
+            // Etape Z : notes imposees ("n" : hauteurs MIDI des quatre voix, 0 = libre ; "ns" : l'accord sur lequel).
+            if (c.notesImposees (i))
+            {
+                juce::String n;
+                for (int v = 0; v < compost_plugin::voixTable; ++v)
+                    n << (v > 0 ? "," : "") << static_cast<int> (c.note[static_cast<size_t> (i)][static_cast<size_t> (v)]);
+                arbre.setProperty ("n" + juce::String (i), n, nullptr);
+                arbre.setProperty ("ns" + juce::String (i), juce::String::fromUTF8 (c.noteSur[static_cast<size_t> (i)].data()), nullptr);
+            }
         }
     };
     juce::ValueTree casesArbre ("CASES");
@@ -2630,6 +2734,19 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             const int mi = std::isfinite (m) ? juce::roundToInt (m) : 0;
             c.duree[static_cast<size_t> (i)] = static_cast<std::int8_t> (di >= 0 && di < compost_plugin::nbDureesCase ? di : 0);
             c.motif[static_cast<size_t> (i)] = static_cast<std::int16_t> (mi >= 0 && mi <= compost_plugin::nbMotifs ? mi : 0);
+            // Etape Z : absentes (etat d'avant) ou illisibles : libres.
+            const auto n = juce::StringArray::fromTokens (arbre.getProperty ("n" + juce::String (i)).toString(), ",", "");
+            const auto sur = arbre.getProperty ("ns" + juce::String (i)).toString().toStdString();
+            if (n.size() == compost_plugin::voixTable && ! sur.empty())
+            {
+                for (int v = 0; v < compost_plugin::voixTable; ++v)
+                {
+                    const int h = n[v].trim().getIntValue();
+                    c.note[static_cast<size_t> (i)][static_cast<size_t> (v)] = static_cast<std::uint8_t> (h >= 1 && h <= 127 && v > 0 ? h : 0);
+                }
+                if (c.notesImposees (i))
+                    compost_plugin::saisir (c.noteSur[static_cast<size_t> (i)], sur);
+            }
         }
         return c;
     };
@@ -2682,6 +2799,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         const juce::SpinLock::ScopedLockType vc (verrouCases);
         saisies = lues;
         parCases = parCasesLues;
+        historiqueNotes.clear();
         choisie = {};
     }
     apvts.replaceState (state);

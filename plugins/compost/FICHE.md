@@ -428,6 +428,18 @@ bandeau des motifs.
   batterie se calculent sur cette grille (une basse tenue tient tout l'accord). Au plus 64 cases : au-dela (des
   demi-mesures et des accords de 4 mesures, total impair qui fait jouer le cycle deux fois), la composition est refusee
   avec un message et la table d'avant reste. Un etat d'avant 0.1.15 : tout "comme le cycle", "comme le role".
+- Notes imposees (0.1.17, etape Z ; PALIER-4.md 4.7 volet 3 ; regle `voix-note-imposee`) : sur un chef, une tete de
+  note de la portee Accords (les trois voix du haut) se glisse vers le haut ou le bas ; elle s'aimante sur le son de
+  son accord le plus proche (on l'entend en passant, son nom s'ecrit a cote). Au lacher, la note est imposee a cette
+  voix de cette case du cycle : le chef recompose, la conduite des voix se refait autour (seules les dispositions qui la
+  portent restent candidates ; memes regles et meme cout pour le reste), a chaque passage de la case. Impossible (la
+  basse, pas un son de l'accord, hors tessiture, aucune disposition sans croisement) : rien ne change et un message dit
+  pourquoi, sous les chiffrages. Une note imposee est cerclee d'orange ; double-clic dessus : elle se libere ; "Annuler
+  la note" (en haut a gauche de la partition) revient au changement d'avant (32 au plus, vide a un changement
+  d'emplacement ou d'etat). Rangement par case avec l'accord sur lequel elle a ete posee (etat et emplacements, `n0` a
+  `n7` et `ns0` a `ns7`) : un autre accord a cette case la laisse dormir (pas jouee, gardee), l'accord rendu la rend.
+  Devenue impossible (un autre reglage), le chef compose sans les notes imposees et le pied le dit. Un pupitre n'impose
+  rien (la portee Accords ne se glisse que sur un chef). Etat d'avant 0.1.17 : aucune note imposee.
 - Progression choisie (0.0.10 ; DECISIONS.md, reponse 8) : son identite est la suite de ses accords. Elle est
   enregistree dans l'etat (enfant CHOIX) et dans chaque emplacement, et la recette les ecrit tous comme cases. Elle vaut
   pour ses reglages (gamme, poids des styles, sons, longueur, cases fixees, rang, graine) : l'un d'eux bouge, et le chef en
@@ -593,6 +605,12 @@ d'avant, x2 et x4, /2 et /4, reprise par section, remplissage a x1, refus d'une 
 jeu dans la table et le registre, x2 / x4 / /2 dans la table, etat relu et etat sans vitesse en x1, menu par familles
 et curseur relies.
 
+Etape Z (0.1.17) : moteur (`voix`, notes imposees : voix du haut deplacee et portee sans erreur, meme critique, sans
+voix, refus nommant la regle et la raison, accord tenu ; `recette`, champ `voix.imposees` lu, applique et refuse).
+Plugin (`etapeZ`) : note jouee a chaque passage de sa case avec les memes accords, recette du chef, refus hors de
+l'accord et pour la basse, etat relu et etat abime, note qui dort sous un autre accord et revient, Annuler et liberer,
+pupitre, interface (aimantation, depot, cercle, refus dit) ; rendu `z-note-imposee`.
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -612,6 +630,10 @@ Set, repli par memoire partagee entre processus.
   funk et ordre du shuffle (1 3 5 6 7 6 5 3) deduits des sources ; dessins cales sur la mesure de 4 temps ; le
   remplissage garde la vitesse x1 ; ordre du menu et de l'echelle des jeux de basse. A trancher (PALIER-4.md,
   questions 24 a 27) : reglages pratiques de la batterie (Swing, Force des fantomes...), bouton Ternaire, autres jeux.
+- Chaine 5, etape Z (0.1.17). SUPPOSE : glisser une note la porte sur un autre son de son accord (l'accord reste
+  l'accord), pas d'un degre de la gamme (la note deviendrait etrangere et l'accord changerait) : question 28 de
+  PALIER-4.md ; seules les trois voix des Accords se glissent (la basse porte le renversement) ; une note imposee
+  vaut tant que sa case joue le meme accord ; Annuler sans Retablir, pas de raccourci clavier.
 
 - Chaine 5, etape XM (0.1.14). SUPPOSE : quatre pages fixes (Jeu, Rythme, Melodie, Libre), modifiables, sans page
   ajoutee ni renommee ; 6 reglages par macro ; une macro n'a pas de nom a elle (celui de son reglage, sinon "Macro n",

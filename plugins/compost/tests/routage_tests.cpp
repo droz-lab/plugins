@@ -7128,6 +7128,279 @@ void etapeYB()
     }
 }
 
+// Etape Z de la chaine 5 (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : edition des notes dans la portee.
+void etapeZ()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto nouvelleTable = [] (PluginProcessor& p, std::uint32_t numero)
+    {
+        const auto fin = juce::Time::getMillisecondCounter() + 20000;
+        while (juce::Time::getMillisecondCounter() < fin && p.chef().derniere().numero == numero)
+            juce::Thread::sleep (10);
+        p.chef().attendre (20000);
+        return p.chef().derniere();
+    };
+    // Un autre son de l'accord de la case k, au-dessus de la voix v (dans l'octave), 0 s'il n'y en a pas.
+    const auto autreSon = [] (const Table& t, int k, int v)
+    {
+        const int h = t.hauteurs[k][v];
+        for (int x = h + 1; x <= h + 12; ++x)
+            for (int w = 0; w < voixTable; ++w)
+                if ((t.hauteurs[k][w] - x) % 12 == 0)
+                    return x;
+        return 0;
+    };
+
+    Banc banc;
+    auto& p = *banc.plugin;
+    p.chef().attendre (20000);
+    const auto t0 = p.chef().derniere();
+    const int k = 1, i = caseDuCycle (t0, k), voix = 3;
+    const int cible = autreSon (t0, k, voix);
+    verifier (t0.cases >= 4 && cible > 0 && t0.imposees[k] == 0, "etape Z : une table de depart, un autre son de l'accord au-dessus du soprano");
+
+    // Imposer : la note est jouee, la conduite se refait autour (les autres cases restent des dispositions de leur accord).
+    juce::String erreur;
+    const bool impose = p.imposerNote (i, voix, cible, erreur);
+    const auto t1 = nouvelleTable (p, t0.numero);
+    bool partout = impose && t1.cases == t0.cases;
+    for (int x = 0; partout && x < t1.cases; ++x)
+        if (caseDuCycle (t1, x) == i)
+            partout = t1.hauteurs[x][voix] == cible && (t1.imposees[x] & (1u << voix)) != 0;
+    bool memesAccords = partout;
+    for (int x = 0; memesAccords && x < t1.cases; ++x)
+        memesAccords = std::strcmp (t1.chiffrages[x], t0.chiffrages[x]) == 0;
+    verifier (partout && memesAccords && p.peutAnnulerNote(), "etape Z : note imposee jouee a chaque passage de sa case, memes accords",
+              erreur + " " + juce::String (t1.hauteurs[k][voix]) + " / " + juce::String (cible));
+    {
+        compost_plugin::Reglages r;
+        p.reglagesDuChef (r);
+        std::string e;
+        const auto texte = recetteDe (compost_plugin::baseEmbarquee(), r, e);
+        verifier (texte.find ("\"imposees\": [{ \"accord\": " + std::to_string (i + 1) + ", \"voix\": 4") != std::string::npos,
+                  "etape Z : la recette du chef porte la note imposee (voix.imposees)", juce::String (texte));
+    }
+
+    // Refus : une note hors de l'accord ne change rien et le message nomme la regle.
+    {
+        int hors = t1.hauteurs[k][voix] + 1;
+        for (bool dans = true; dans; ++hors)
+        {
+            dans = false;
+            for (int w = 0; w < voixTable; ++w)
+                dans = dans || (t1.hauteurs[k][w] - hors) % 12 == 0;
+            if (! dans)
+                break;
+        }
+        const auto avant = p.parCasesCourantes();
+        juce::String e;
+        const bool refuse = ! p.imposerNote (i, voix, hors, e);
+        verifier (refuse && e.contains ("voix-note-imposee") && p.parCasesCourantes() == avant,
+                  "etape Z : note hors de l'accord refusee avec la regle, rien ne change", e);
+        verifier (! p.imposerNote (i, 0, t1.hauteurs[k][0], e), "etape Z : la basse ne se deplace pas (seules les voix des accords)");
+    }
+
+    // Etat : relu tel quel ; un etat d'avant (sans "n") : aucune note imposee.
+    {
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor v;
+        v.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+        const auto lu = v.parCasesCourantes();
+        verifier (lu.note == p.parCasesCourantes().note && lu.noteSur == p.parCasesCourantes().noteSur && lu.notesImposees (i),
+                  "etape Z : etat : notes imposees et accord relus");
+        auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize()));
+        bool retire = false;
+        if (xml != nullptr)
+            for (auto* e : xml->getChildIterator())
+                for (int c = 0; c < accordsMax; ++c)
+                    if (e->hasAttribute ("n" + juce::String (c)))
+                    {
+                        e->setAttribute ("n" + juce::String (c), "abc,,");
+                        retire = true;
+                    }
+        juce::MemoryBlock abime;
+        if (xml != nullptr)
+            juce::AudioProcessor::copyXmlToBinary (*xml, abime);
+        PluginProcessor w;
+        w.setStateInformation (abime.getData(), static_cast<int> (abime.getSize()));
+        verifier (retire && ! w.parCasesCourantes().notesImposees (i), "etape Z : etat abime : notes illisibles = libres, sans planter");
+    }
+
+    // Une autre tonique : la note dort aussi (elle serait etrangere a l'accord), sans alerte ; la tonique rendue la rend.
+    {
+        const int tonique = juce::roundToInt (p.apvts.getRawParameterValue ("tonique")->load());
+        const auto n0 = p.chef().derniere().numero;
+        banc.regler ("tonique", static_cast<float> ((tonique + 2) % 12));
+        const auto ta = nouvelleTable (p, n0);
+        bool dort = juce::String (ta.alerte).isEmpty();
+        for (int x = 0; x < ta.cases; ++x)
+            dort = dort && ta.imposees[x] == 0;
+        banc.regler ("tonique", static_cast<float> (tonique));
+        const auto tb = nouvelleTable (p, ta.numero);
+        verifier (dort && tb.hauteurs[k][voix] == cible && (tb.imposees[k] & (1u << voix)) != 0,
+                  "etape Z : une autre tonique laisse dormir la note sans alerte, la tonique rendue la rend", juce::String (ta.alerte));
+    }
+
+    // Un autre accord a la case : la note dort (pas jouee, gardee) ; l'accord rendu la rend.
+    {
+        const auto chiffrage = juce::String::fromUTF8 (t1.chiffrages[k]);
+        const auto& base = compost_plugin::baseEmbarquee();
+        compost_plugin::Reglages r;
+        p.reglagesDuChef (r);
+        juce::String autre;
+        for (const auto& a : accordsDuModeDe (base, r))
+            if (juce::String::fromUTF8 (a.c_str()) != chiffrage && autre.isEmpty()
+                && juce::String::fromUTF8 (a.c_str()) != juce::String::fromUTF8 (t1.chiffrages[(k + t1.cases - 1) % t1.cases])
+                && juce::String::fromUTF8 (a.c_str()) != juce::String::fromUTF8 (t1.chiffrages[(k + 1) % t1.cases])) // pas deux cases voisines pareilles
+                autre = juce::String::fromUTF8 (a.c_str());
+        juce::String e;
+        p.saisirCase (i, autre, e);
+        auto t2 = nouvelleTable (p, t1.numero);
+        for (int essai = 0; essai < 100 && juce::String::fromUTF8 (t2.chiffrages[k]) != autre; ++essai)
+        {
+            juce::Thread::sleep (50);
+            p.chef().attendre (20000);
+            t2 = p.chef().derniere();
+        }
+        bool dort = p.parCasesCourantes().notesImposees (i);
+        for (int x = 0; x < t2.cases; ++x)
+            dort = dort && t2.imposees[x] == 0;
+        p.saisirCase (i, chiffrage, e);
+        // Le chef peut publier deux fois (la case, puis la progression choisie de nouveau) : on attend l'etat stable.
+        auto t3 = nouvelleTable (p, t2.numero);
+        for (int essai = 0; essai < 100 && ! (t3.hauteurs[k][voix] == cible && (t3.imposees[k] & (1u << voix)) != 0); ++essai)
+        {
+            juce::Thread::sleep (50);
+            p.chef().attendre (20000);
+            t3 = p.chef().derniere();
+        }
+        verifier (dort && t3.hauteurs[k][voix] == cible && (t3.imposees[k] & (1u << voix)) != 0,
+                  "etape Z : un autre accord laisse dormir la note, l'accord rendu la rend",
+                  e + " dort " + juce::String ((int) dort) + " " + juce::String::fromUTF8 (t2.chiffrages[k]) + " autre " + autre + " / " + chiffrage + " h " + juce::String (t3.hauteurs[k][voix])
+                      + " " + juce::String::fromUTF8 (t3.chiffrages[k]) + " " + juce::String::fromUTF8 (p.parCasesCourantes().noteSur[static_cast<size_t> (i)].data())
+                      + " " + juce::String (t3.alerte));
+        p.saisirCase (i, {}, e);
+        nouvelleTable (p, t3.numero);
+    }
+
+    // Annuler, liberer.
+    {
+        const auto n0 = p.chef().derniere().numero;
+        const bool annule = p.annulerNote();
+        const auto t4 = nouvelleTable (p, n0);
+        bool libre = annule && ! p.parCasesCourantes().notesImposees (i);
+        for (int x = 0; libre && x < t4.cases; ++x)
+            libre = t4.imposees[x] == 0;
+        verifier (libre && ! p.peutAnnulerNote(), "etape Z : Annuler rend la conduite d'avant (aucune note imposee)");
+        juce::String e;
+        p.imposerNote (i, voix, cible, e);
+        p.libererNote (i, voix);
+        verifier (! p.parCasesCourantes().notesImposees (i) && p.peutAnnulerNote(), "etape Z : liberer une note (annulable)");
+        p.annulerNote();
+        verifier (p.parCasesCourantes().notesImposees (i), "etape Z : annuler la liberation rend la note");
+        p.libererNote (i, -1);
+    }
+
+    // Pupitre : rien ne s'impose.
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        juce::String e;
+        verifier (! pupitre.plugin->imposerNote (i, voix, cible, e), "etape Z : un pupitre n'impose rien (le chef compose)");
+    }
+
+    // Interface : glisser une tete de note de la portee Accords vers un autre son de l'accord.
+    {
+        auto banc2 = std::make_unique<Banc>();
+        auto& q = *banc2->plugin;
+        q.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        if (editeur != nullptr)
+        {
+            editeur->adapter();
+            auto& cy = editeur->cycleInterne();
+            const auto t = q.chef().derniere();
+            const auto geo = cy.geometrie (t);
+            const auto* rangee = geo.rangeeDe (partieAccords);
+            const int c2 = autreSon (t, k, voix);
+            ok = rangee != nullptr && c2 > 0;
+            if (ok)
+            {
+                // La cible sous la souris : le y de la tete de cette hauteur sur la portee Accords.
+                const auto mise = compost_plugin::portee::miseSeule (geo.interligne, rangee->yDoCentral);
+                const float y = mise.y (compost_plugin::portee::noteEntrante (c2, t.orthographiee ? t.quintes : 0).pas, false);
+                ok = cy.cibleSous (t, geo, k, t.hauteurs[k][voix], y) == c2
+                     && cy.cibleSous (t, geo, k, t.hauteurs[k][voix], mise.y (compost_plugin::portee::noteEntrante (t.hauteurs[k][voix], 0).pas, false)) == t.hauteurs[k][voix];
+                ok = ok && cy.deposerNote (k, voix, c2);
+                const auto t5 = nouvelleTable (q, t.numero);
+                ok = ok && t5.hauteurs[k][voix] == c2 && cy.messageNote.contains (juce::String::fromUTF8 ("imposé"));
+                editeur->adapter();
+                cy.actualiser();
+                ok = ok && cy.boutonAnnuler().isVisible();
+                editeur->repaint();
+                ecrire (*ed, "compost-z-chef-100.png", 2.0f);
+                (void) ed->createComponentSnapshot (ed->getLocalBounds()); // un dessin, meme sans capture (CI)
+                ok = ok && cy.notesImposeesDessinees > 0;
+                // Une note impossible : refusee, le message le dit.
+                const bool refus = ! cy.deposerNote (k, voix, t5.hauteurs[k][voix] + 1);
+                ok = ok && refus && cy.messageNote.startsWith ("Impossible");
+                editeur->repaint();
+                ecrire (*ed, "compost-z-refus.png", 2.0f);
+                editeur->choisirEchelle (1.5f);
+                ecrire (*ed, "compost-z-chef-150.png", 1.0f);
+                editeur->choisirEchelle (1.0f);
+            }
+        }
+        verifier (ok, "etape Z : interface : glisser une note l'aimante sur un son de l'accord, l'impose, la cercle ; refus dit");
+        q.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+
+    // Rendu d'ecoute (COMPOST_CAPTURE) : l'Ecoute d'un chef en 4 voix, 100 BPM : 8 mesures libres, puis 8 avec le soprano
+    // de la case 2 impose un son plus haut (la conduite se refait autour).
+    if (capture.isNotEmpty())
+    {
+        Banc b;
+        b.tete.bpm = 100.0;
+        b.regler ("temoin", 45.0f);
+        b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
+        std::vector<float> son;
+        b.enregistrement = &son;
+        const double mesure = 4.0 * 60.0 / b.tete.bpm;
+        b.secondes (8.0 * mesure);
+        const auto t = b.plugin->chef().derniere();
+        juce::String e;
+        b.plugin->imposerNote (caseDuCycle (t, 1), 3, autreSon (t, 1, 3), e);
+        b.plugin->chef().attendre (20000);
+        b.secondes (8.0 * mesure);
+        b.tete.lecture = false;
+        b.secondes (1.0);
+        juce::AudioBuffer<float> rendu (2, static_cast<int> (son.size()));
+        for (int c = 0; c < 2; ++c)
+            rendu.copyFrom (c, 0, son.data(), static_cast<int> (son.size()));
+        juce::File f = juce::File (capture).getChildFile ("z-note-imposee.wav");
+        f.deleteFile();
+        if (auto flux = std::unique_ptr<juce::OutputStream> (f.createOutputStream()))
+            if (auto ecrivain = juce::WavAudioFormat().createWriterFor (flux, juce::AudioFormatWriterOptions().withSampleRate (48000.0).withNumChannels (2).withBitsPerSample (16)))
+                ecrivain->writeFromAudioSampleBuffer (rendu, 0, rendu.getNumSamples());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -7160,6 +7433,7 @@ int main()
     etapeXM();
     etapeY();
     etapeYB();
+    etapeZ();
 
     {
         Banc b;

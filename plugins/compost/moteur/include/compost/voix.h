@@ -74,6 +74,20 @@ struct Ecriture
     std::vector<std::string> eteintes; // regles perceptives debrayees
 };
 
+// Note imposee (etape Z de la chaine 5 ; PALIER-4.md 4.7 volet 3 ; regle voix-note-imposee) : une note deplacee a la
+// main dans la portee devient une contrainte de la conduite, qui se refait autour. L'accord "accord" (rang dans la
+// demande) doit porter "hauteur" (hauteur absolue) dans la voix "voix" (0 = la plus grave), ou dans une voix
+// quelconque si voix = -1. Seules les dispositions qui la portent restent candidates ; les autres accords se
+// realisent au mieux autour. Impossible (pas un son de l'accord, hors tessiture, aucune disposition qui la porte) :
+// la realisation est refusee, le message nomme la regle et la raison.
+struct NoteImposee
+{
+    int accord = 0;
+    int voix = -1;
+    int hauteur = 60;
+    bool operator== (const NoteImposee&) const = default;
+};
+
 struct DemandeVoix
 {
     std::string mode;            // identifiant ou alias : sert a la sensible et a l'orthographe
@@ -88,6 +102,8 @@ struct DemandeVoix
     // eteinte) et, dans un accord d'au moins quatre sons en etat fondamental, la fondamentale peut manquer au lieu de
     // la quinte (voicing sans fondamentale). Faux : comme avant.
     bool basseLibre = false;
+    // Notes imposees (regle voix-note-imposee). Vide : comme avant, a l'octet.
+    std::vector<NoteImposee> imposees;
 };
 
 struct Realisation

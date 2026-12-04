@@ -238,6 +238,17 @@
         "licence": "CC BY-SA 4.0, une phrase citee"
       },
       "test": "elastiques"
+    },
+    {
+      "id": "voix-note-imposee",
+      "titre": "Note imposee (recette voix.imposees ; note deplacee a la main dans la portee) : l'accord doit porter cette hauteur, dans la voix donnee ou dans une voix quelconque. Seules les dispositions qui la portent restent candidates, la conduite se refait autour (les autres accords au mieux, memes regles et meme cout). Impossible (pas un son de l'accord, hors tessiture, aucune disposition sans croisement qui la porte avec la basse de l'accord et ses sons) : la realisation est refusee et le message dit pourquoi, rien n'est ecrit a la place",
+      "niveau": "I",
+      "signe": "Fx (decision du 2026-12-02 sur la partition : une note deplacee devient une contrainte et la conduite se refait autour ; CADRAGE-PARTITION.md, etape 3 et SUPPOSE)",
+      "source": {
+        "ref": "paliers/CADRAGE-PARTITION.md (etape 3 : une note imposee impossible est refusee avec la regle en cause) et DECISIONS.md, Partition (2026-12-02) ; mise en oeuvre etape Z de la chaine 5 (PALIER-4.md 4.7 volet 3)",
+        "licence": "texte du projet"
+      },
+      "test": "voix"
     }
   ]
 }

@@ -422,6 +422,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `voix.texture` | non | `independantes` (defaut) ou `fusion` |
 | `voix.tessitures` | non | `"defaut"` (celles du profil d'ecriture) ou des paires `["fa2", "sol5"]`, de la basse vers le haut ; une seule paire vaut pour toutes les voix |
 | `voix.eteintes` | non | regles perceptives debrayees |
+| `voix.imposees` | non | Notes imposees (regle `voix-note-imposee`) : une liste de `{ "accord": 3, "voix": 2, "note": "mi4" }`, accord = rang dans la piece entiere a partir de 1, voix a partir de 1 (1 = la plus grave ; sans `voix` : une voix quelconque), note de do-1 a sol9. L'accord doit porter cette hauteur ; la conduite se refait autour. Impossible : erreur qui nomme le champ et la regle. Defaut : aucune |
 | `voix.elastiques` | non | `true` : voix elastiques, le nombre de voix suit les roles poses (trois voix d'accord sous la melodie, au-dessus de do3 avec une basse ; une basse qui ne suit pas le motif joue a part). Avec `nombre` auto, sans `tessitures` ni profil qui impose ses voix. Defaut `false` (regles `voix-elastiques`, `voix-basse-libre`) |
 | `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
 | `export.sorties` | non | avec des roles : `roles` (defaut : Basse 1, Accords 2, Arpege 3, Melodie 4), `un-canal` (une piste, canal 1), `voix-separees` (une piste et un canal par voix monophonique, le 10 saute) (regle `export-sorties`) |

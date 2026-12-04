@@ -589,7 +589,44 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue v;
     if (! l.echoue() && l.objet (o, "", "voix", v))
     {
-        l.champsConnus (v, "voix.", { "nombre", "tessitures", "texture", "ecriture", "eteintes", "elastiques" });
+        l.champsConnus (v, "voix.", { "nombre", "tessitures", "texture", "ecriture", "eteintes", "elastiques", "imposees" });
+        // Notes imposees (regle voix-note-imposee) : [{ "accord": 3, "voix": 2, "note": "mi4" }], accord et voix a partir
+        // de 1 (voix 1 = la plus grave ; sans "voix" : une voix quelconque).
+        if (v.hasObjectMember ("imposees"))
+        {
+            const auto t = v["imposees"];
+            if (! t.isArray() || t.size() > 256 || systeme == nullptr)
+                l.signaler ("voix.imposees", "attendu une liste (256 au plus) de { \"accord\", \"voix\", \"note\" }");
+            else
+                for (uint32_t i = 0; i < t.size() && ! l.echoue(); ++i)
+                {
+                    const std::string ou = "voix.imposees[" + std::to_string (i) + "].";
+                    if (! t[i].isObject())
+                    {
+                        l.signaler ("voix.imposees[" + std::to_string (i) + "]", "doit etre un objet");
+                        break;
+                    }
+                    l.champsConnus (t[i], ou, { "accord", "voix", "note" });
+                    NoteImposee ni;
+                    int accord = 0, voix = 0;
+                    std::string note;
+                    l.entier (t[i], ou, "accord", true, 1, 256, accord);
+                    l.entier (t[i], ou, "voix", false, 1, 16, voix);
+                    l.texte (t[i], ou, "note", true, note);
+                    if (l.echoue())
+                        break;
+                    const auto h = lireHauteur (*systeme, note);
+                    if (! h || *h < 0 || *h > 127)
+                    {
+                        l.signaler (ou + "note", "attendu une hauteur de do-1 a sol9 (\"mi4\", \"fa#3\")");
+                        break;
+                    }
+                    ni.accord = accord - 1;
+                    ni.voix = voix - 1;
+                    ni.hauteur = *h;
+                    rec.imposees.push_back (ni);
+                }
+        }
         l.booleen (v, "voix.", "elastiques", rec.voixElastiques);
         if (v.hasObjectMember ("nombre"))
         {
@@ -870,6 +907,14 @@ Composition composer (const Base& base, const Recette& rec)
     dv.tessitures = rec.tessitures;
     dv.ecriture = rec.ecriture;
     dv.boucle = rec.boucle;
+    dv.imposees = rec.imposees;
+    for (const auto& ni : rec.imposees)
+        if (ni.accord >= static_cast<int> (c.accords.size()))
+        {
+            c.erreur = "champ \"voix.imposees\" : accord " + std::to_string (ni.accord + 1) + " au-dela de la piece ("
+                       + std::to_string (c.accords.size()) + " accords)";
+            return c;
+        }
     std::vector<std::string> remarquesElastiques;
     if (! (rec.voixElastiques && voixElastiques (base, rec, dv, c, remarquesElastiques)))
         c.realisation = realiser (base, dv);
@@ -879,7 +924,8 @@ Composition composer (const Base& base, const Recette& rec)
     {
         c.erreur = traduire (c.realisation.erreur, { { "boucle", "harmonie.boucle" }, { "voix", "voix.nombre" },
                                                      { "tessitures", "voix.tessitures" }, { "accords", "sections" },
-                                                     { "ecriture", "voix.ecriture" }, { "eteintes", "voix.eteintes" } });
+                                                     { "ecriture", "voix.ecriture" }, { "eteintes", "voix.eteintes" },
+                                                     { "imposees", "voix.imposees" } });
         return c;
     }
     // Les lignes des roles (paliers/PALIER-3.md, etape M) : elles ne changent rien a ce qui precede.

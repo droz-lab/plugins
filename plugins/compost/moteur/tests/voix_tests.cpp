@@ -279,6 +279,62 @@ void exhaustif (const Base& base, const Systeme& s)
     verifier (essais == 24, "exhaustif : vingt-quatre problemes, dont huit avec un accord tenu");
 }
 
+// Notes imposees (etape Z de la chaine 5 ; regle voix-note-imposee).
+void notesImposees (const Base& base, const Systeme& s)
+{
+    auto d = demande (base, { "I", "vi", "IV", "V" }, 4, "ecriture-libre", Texture::independantes, true);
+    const auto libre = realiser (base, d);
+    verifier (libre && libre.voix == 4, "note imposee : la realisation libre de reference" + montrer (s, libre));
+    if (! libre)
+        return;
+    // Sans note imposee : la meme realisation (le champ vide ne change rien).
+    d.imposees.clear();
+    verifier (realiser (base, d).hauteurs == libre.hauteurs, "note imposee : liste vide, realisation identique");
+
+    // Deplacer la voix du haut de l'accord 3 (IV : fa la do) vers un autre son de l'accord, une octave de choix : elle y est,
+    // et la conduite se refait (le reste reste un chemin sans erreur).
+    const int haut = libre.hauteurs[2][3];
+    int cible = -1;
+    for (int h = haut + 1; h <= haut + 8 && cible < 0; ++h)
+        if (h % 12 == 5 || h % 12 == 9 || h % 12 == 0)
+            cible = h;
+    d.imposees = { { 2, 3, cible } };
+    const auto r = realiser (base, d);
+    verifier (r && r.hauteurs[2][3] == cible, "note imposee : la voix du haut de l'accord 3 porte la note" + montrer (s, r));
+    verifier (r && r.cout.erreurs == 0, "note imposee : aucune erreur autour" + montrer (s, r));
+    const auto c = critiquer (base, d, r.hauteurs);
+    verifier (r && c.cout == r.cout, "note imposee : meme critique pour generer et analyser");
+    verifier (realiser (base, d).hauteurs == r.hauteurs, "note imposee : meme demande, meme realisation");
+    // Sans voix : une voix quelconque la porte.
+    d.imposees = { { 2, -1, cible } };
+    const auto rq = realiser (base, d);
+    bool porte = false;
+    for (int h : rq.hauteurs[2])
+        porte = porte || h == cible;
+    verifier (rq && porte, "note imposee : sans voix, l'accord la porte");
+
+    // Refus, avec la regle et la raison.
+    const auto refus = [&] (NoteImposee ni, const char* raison, const std::string& quoi)
+    {
+        d.imposees = { ni };
+        const auto x = realiser (base, d);
+        verifier (! x && x.erreur.find ("voix-note-imposee") != std::string::npos && x.erreur.find (raison) != std::string::npos,
+                  "note imposee refusee : " + quoi + " (" + x.erreur + ")");
+    };
+    refus ({ 2, 3, 64 }, "pas un son de l'accord", "mi dans IV");
+    refus ({ 2, 3, 120 }, "tessiture", "trop aigue");
+    refus ({ 9, 3, 65 }, "pas d'accord", "accord hors de la demande");
+    refus ({ 2, 7, 65 }, "pas de voix", "voix hors du nombre");
+    refus ({ 2, 0, 69 }, "aucune disposition", "la (tierce) a la basse d'un IV en etat fondamental");
+
+    // Accord tenu : la contrainte vaut pour sa couche, les deux cases ont la meme disposition.
+    auto t = demande (base, { "I", "I", "V", "I" });
+    const auto rt0 = realiser (base, t);
+    t.imposees = { { 1, 3, rt0.hauteurs[1][3] + (rt0.hauteurs[1][3] % 12 == 7 ? 5 : (rt0.hauteurs[1][3] % 12 == 4 ? 3 : 4)) } };
+    const auto rt = realiser (base, t);
+    verifier (rt && rt.hauteurs[0] == rt.hauteurs[1] && rt.hauteurs[1][3] == t.imposees[0].hauteur, "note imposee : accord tenu" + montrer (s, rt));
+}
+
 void generation (const Base& base, const Systeme& s)
 {
     // Une cadence a quatre voix, voix independantes : aucune erreur, cout = critique de la realisation.
@@ -427,5 +483,6 @@ void essaisVoix (const std::filesystem::path& exemples, const std::filesystem::p
     critique (base, *s);
     exhaustif (base, *s);
     generation (base, *s);
+    notesImposees (base, *s);
     oracle (exemples, *s);
 }

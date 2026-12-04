@@ -575,7 +575,18 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     j += "    { \"nom\": \"A\", \"mesures\": " + std::to_string (mesures) + ", \"progression\": " + progression
          + ", \"surprise\": " + centiemes (r.surprise) + " }\n";
     j += "  ],\n";
-    j += std::string ("  \"voix\": { \"nombre\": 4, \"texture\": \"") + (r.fusion ? "fusion" : "independantes") + "\" }\n";
+    // Etape Z : les notes imposees qui valent (case qui joue encore l'accord sur lequel elles ont ete posees), a chaque
+    // passage du cycle dans la section (regle voix-note-imposee).
+    std::string imposees;
+    {
+        const int passages = std::max (1, mesures * r.accordsParMesure / std::max (1, r.accords));
+        for (int fois = 0; fois < passages; ++fois)
+            for (const auto& n : notesQuiValent (r))
+                imposees += std::string (imposees.empty() ? "" : ", ") + "{ \"accord\": " + std::to_string (fois * r.accords + n.indice + 1)
+                            + ", \"voix\": " + std::to_string (n.voix + 1) + ", \"note\": " + chaineJson (compost::ecrireHauteur (*systeme, n.hauteur)) + " }";
+    }
+    j += std::string ("  \"voix\": { \"nombre\": 4, \"texture\": \"") + (r.fusion ? "fusion" : "independantes") + "\""
+         + (imposees.empty() ? std::string() : ", \"imposees\": [" + imposees + "]") + " }\n";
     j += "}\n";
     erreur.clear();
     return j;
@@ -1058,23 +1069,81 @@ void appliquerGate (Table& t, int gate) noexcept
             raccourcir (t.autres[j].frappes[i]);
 }
 
-bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
+namespace
+{
+compost::Composition composerRecette (const compost::Base& base, const Reglages& r, std::string& erreur)
 {
     const auto texte = recetteDe (base, r, erreur);
     if (texte.empty())
-        return false;
+        return {};
     const auto lu = compost::lireRecette (base, texte);
     if (! lu)
     {
         erreur = lu.erreur;
-        return false;
+        return {};
     }
-    const auto composee = compost::composer (base, *lu.valeur);
-    if (! composee)
+    auto c = compost::composer (base, *lu.valeur);
+    if (! c)
+        erreur = c.erreur;
+    return c;
+}
+}
+
+std::string accordDeCase (const Reglages& r, int i)
+{
+    if (i < 0 || i >= r.accords || i >= accordsMax)
+        return {};
+    if (r.choix.rempli && ! r.choix.heritage)
+        return accordDuChoix (r.choix, i);
+    return r.chiffrage (i);
+}
+
+std::string cleDeNote (const Reglages& r, int i)
+{
+    const auto accord = accordDeCase (r, i);
+    if (accord.empty())
+        return {};
+    return accord + "@" + std::to_string (r.tonique) + "." + std::to_string (r.gamme);
+}
+
+std::vector<NoteCase> notesQuiValent (const Reglages& r)
+{
+    std::vector<NoteCase> v;
+    for (int i = 0; i < std::min (r.accords, accordsMax); ++i)
     {
-        erreur = composee.erreur;
-        return false;
+        if (! r.parCase.notesImposees (i))
+            continue;
+        const auto cle = cleDeNote (r, i);
+        if (cle.empty() || cle != std::string (r.parCase.noteSur[static_cast<size_t> (i)].data()))
+            continue;
+        for (int voix = 0; voix < voixTable; ++voix)
+            if (const int h = r.parCase.note[static_cast<size_t> (i)][static_cast<size_t> (voix)]; h > 0 && h < 128)
+                v.push_back ({ i, voix, h });
     }
+    return v;
+}
+
+bool conduitePossible (const compost::Base& base, const Reglages& r, std::string& erreur)
+{
+    const auto c = composerRecette (base, r, erreur);
+    return static_cast<bool> (c);
+}
+
+bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
+{
+    auto composee = composerRecette (base, r, erreur);
+    // Etape Z : des notes imposees devenues impossibles (un autre reglage a change les tessitures ou les sons) ne font
+    // pas taire le chef : il compose sans elles et le dit.
+    std::string sansImposees;
+    if (! composee && ! notesQuiValent (r).empty() && erreur.find ("voix-note-imposee") != std::string::npos)
+    {
+        sansImposees = erreur;
+        auto libre = r;
+        libre.parCase.note = {};
+        composee = composerRecette (base, libre, erreur);
+    }
+    if (! composee)
+        return false;
     // Etape Y : des accords de durees differentes. La composition est decoupee en cases d'une unite (la plus petite
     // duree du cycle) : un accord qui dure plusieurs unites est repete, et les lignes se calculent sur cette grille.
     Decoupe d;
@@ -1127,6 +1196,25 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
             t.basse[n++] = x;
         }
         t.nbBasse = n;
+    }
+    // Etape Z : les voix dont la note imposee est jouee telle quelle (pour la portee).
+    for (int k = 0; k < t.cases && sansImposees.empty(); ++k)
+    {
+        const int i = caseDuCycle (t, k);
+        t.imposees[k] = 0;
+        for (const auto& n : notesQuiValent (r))
+            if (n.indice == i && t.hauteurs[k][n.voix] == n.hauteur)
+                t.imposees[k] = static_cast<std::uint8_t> (t.imposees[k] | (1u << n.voix));
+    }
+    if (! sansImposees.empty())
+    {
+        auto texte = "notes imposees ignorees : " + sansImposees;
+        if (t.alerte[0] != 0)
+            texte = std::string (t.alerte) + " ; " + texte;
+        if (texte.size() >= sizeof (t.alerte))
+            texte.resize (sizeof (t.alerte) - 1);
+        std::memcpy (t.alerte, texte.data(), texte.size());
+        t.alerte[texte.size()] = 0;
     }
     erreur.clear();
     t.tonique = r.tonique;
