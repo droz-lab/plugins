@@ -75,6 +75,19 @@ Regles ajoutees :
    ligne), au lieu de finir en silence. Le recap du matin compare l'heure de fin d'une etape et le premier passage de
    la suivante : un ecart de plus de 2 heures est un blocage a signaler.
 
+### Relais revu le 04/12 au soir, avec Fx (apres XM)
+
+Ce qui s'est passe : en fin d'etape X puis XM, `fire_trigger` de l'etape suivante a ete refuse par le filtre du mode
+automatique de la session d'etape (motifs donnes : "Unsanctioned Communication", "Undermining Oversight"), meme avec
+"Approuver automatiquement" ; il a fallu une demande explicite de Fx dans la conversation pour lancer Y. Le veilleur, lui,
+declenche sans refus. Regles qui remplacent 4, 5 et 10 :
+11. Les etapes ne declenchent plus rien. Le veilleur passe toutes les heures (le plus court permis) et lance la premiere
+    etape sans PR fusionnee : l'attente entre deux etapes est d'une heure au plus.
+12. Une etape qui n'a pas pu fusionner l'ecrit en tete de NOTES.md sur sa branche ("Reste de l'etape X") et notifie Fx ;
+    sinon, aucune notification.
+13. La sortie se fait sans Mac (decision de Fx du 30/11 : priorite Windows ; PR `commun:` 133) : le 04/12, un job Mac
+    annule faute de machine a bloque la sortie 0.1.14 et le menage a retire la 0.1.13.
+
 ## Methode, autorisations, decisions, refus
 
 Ceux de l'en-tete de `CHAINE-4.md` ("En-tete d'origine"), sauf l'enchainement ci-dessus : contexte dans l'ordre
@@ -182,18 +195,18 @@ ecrire le reste en tete de NOTES.md ("Reste de l'etape X") : l'etape suivante le
   accents de la batterie, Nappe, Contrechant, batterie hors 4/4, pitch bend) ; notification push a Fx (trois lignes,
   dont : couper le veilleur).
 
-## Taches planifiees de la chaine 5 (creees le 04/12 depuis la conversation DROZ LAB, sans heure)
+## Taches planifiees de la chaine 5 (v2, recreees le 04/12 depuis la conversation DROZ LAB, sans heure)
 
 | Etape | Tache | Branche |
 |---|---|---|
-| W | trig_0112gMb8e5qMqjBbMfte2zZE | fx/compost-refonte-portees |
+| W | (faite, PR 122) | fx/compost-refonte-portees |
 | WB | trig_01V2sHJqHM5X7aGeLMVeiNmC | fx/compost-refonte-motifs |
-| X | trig_016M2rvMbC5vgEDYbCfMy8TJ | fx/compost-refonte-navigateur-forme |
-| XM | trig_01Mj7xbDrYVCuknonfQ6jjcS | fx/compost-macros |
-| Y | trig_01GFB6jfALgpjf6ZJU1XpD6L | fx/compost-cases-duree-motif |
-| YB | trig_01LSjLVKBvnhogivQC9TUQ7m | fx/compost-basse-batterie |
-| Z | trig_011u5Liarop89JyQYJpK97sy | fx/compost-notes-portee |
-| ZM | trig_01NXuNHM9iYjDkgHqTaAPBLp | fx/compost-melodie-phrase |
-| veilleur | trig_01QWynhKH4HppM4VgEtPqvcj (toutes les 2 heures) | - |
+| X | trig_01F9WH9Kdzi3h7Z5gUBVsbqY | fx/compost-refonte-navigateur-forme |
+| XM | trig_01FKU3tiKwHuxV1nCmYxG6YX | fx/compost-macros |
+| Y | trig_016QSEs3mwq8KAjB6dCPuRuH | fx/compost-cases-duree-motif |
+| YB | trig_01VVTv5BA7eaGndiuT5SbhQg | fx/compost-basse-batterie |
+| Z | trig_01VtSmub92DN5ebWBkkgvZhu | fx/compost-notes-portee |
+| ZM | trig_01DmVrif4iEBw1VaNWCwaTcL | fx/compost-melodie-phrase |
+| veilleur | trig_016pSzMJjNi22J32xZAfNgUY (toutes les heures, a la 41e minute) | - |
 
 W lancee le 04/12 par la conversation, apres la fusion de cette revision.
