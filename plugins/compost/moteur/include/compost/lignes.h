@@ -126,7 +126,7 @@ struct ReglagesMelodie
     DensiteMelodie densite = DensiteMelodie::croches;
     int ambitus = 12;                 // ecart entre la note la plus grave et la plus aigue, en demi-tons (11 a 24)
     int phrase = 4;                   // longueur d'une phrase en mesures (1 a 16 ; regle melodie-phrase)
-    Tessiture registre { 60, 79 };    // do4 a sol5 (SUPPOSE, PALIER-3.md section 10)
+    Tessiture registre { 60, 84 };    // do4 a do6 (SUPPOSE, PALIER-3.md section 10 ; etape AC : jusqu'a do6 pour chanter au-dessus des accords)
     double ornements = 0.2;           // chance qu'un temps fort eligible porte une appoggiature ou un retard (0 a 1)
     // Etape ZM (chaine 5, retour 15 de Fx). Les valeurs par defaut redonnent la melodie d'avant, a la note pres.
     FormePhrase forme = FormePhrase::egale; // regle melodie-forme

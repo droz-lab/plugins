@@ -181,7 +181,7 @@
     },
     {
       "id": "melodie-intervalles",
-      "titre": "Proximite et retour apres un saut : les petits intervalles dominent (attraction en 1/n^2) ; apres un intervalle d'une quarte ou plus, la ligne ne continue pas dans le meme sens (une note repetee est permise) ; aucun intervalle de plus d'une octave ; ambitus de 12 demi-tons par defaut (11 a 24), au milieu du registre (chorals de reference : 11,8 en moyenne, aucun intervalle au-dela de l'octave)",
+      "titre": "Proximite et retour apres un saut : les petits intervalles dominent (attraction en 1/n^2) ; apres un intervalle d'une quarte ou plus, la ligne ne continue pas dans le meme sens (une note repetee est permise) ; aucun intervalle de plus d'une octave ; ambitus de 12 demi-tons par defaut (11 a 24), place au-dessus des accords (regle melodie-registre) (chorals de reference : 11,8 en moyenne, aucun intervalle au-dela de l'octave)",
       "niveau": "P",
       "source": {
         "ref": "von Hippel et Huron 2000 ; Vos et Troost 1989 ; Pearce et Wiggins 2007 ; Temperley 2008 (recherche/passe2-D-melodie-rythme-forme-genre.md, lus le 2026-12-01)",
@@ -236,11 +236,33 @@
     },
     {
       "id": "melodie-contour",
-      "titre": "Biais d'arche par phrase : la hauteur visee monte du quart de l'ambitus au trois quarts au milieu de la phrase, puis redescend (parabole) ; poids 1 / (1 + d^2), d = ecart en quarts d'ambitus. Hauteur et place du sommet a regler a l'oreille (SUPPOSE)",
+      "titre": "Arche par phrase (etape AC) : la hauteur visee part du bas de la fenetre, monte jusqu'a son haut aux deux tiers des mesures qui chantent (la derniere, fin longue, compte comme la fin), puis redescend vers la cadence ; poids 1 / (1 + d^2)^2, d = ecart en quarts d'ambitus (sixiemes pour les temps faibles). Un seul sommet : la note du squelette la plus proche des deux tiers porte la plus haute hauteur de la phrase, toutes les autres notes restent dessous (essais du plus haut au plus bas, puis sans sommet impose). Place et forme de l'arche : SUPPOSE",
       "niveau": "C",
       "source": {
-        "ref": "Huron 1996, The melodic arch in Western folksongs (moyenne compatible avec une arche, beaucoup d'exceptions ; article primaire non ouvert), recherche/palier3-melodie.md, lu le 2026-12-03",
-        "url": "https://shanahdt.github.io/mus-345-445/emp_methods_workshop/quantitative.html",
+        "ref": "Music Theory, University of Queensland (\"reached once\", sommet au milieu chez Hildegard), lu le 2026-12-05 ; Ewer, Where Should You Put a Song Melody's High Point?, Secrets of Songwriting 2012 (sommet plutot tard, fin de refrain), lu le 2026-12-05 ; Huron 1996, The melodic arch in Western folksongs (titre seul)",
+        "url": "https://uq.pressbooks.pub/music-theory/?p=1094",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-registre",
+      "titre": "La melodie chante au-dessus des accords (etape AC) : fenetre d'ambitus qui commence sur la tonique ou la dominante (ambitus authentique ou plagal des modes), la plus basse au-dessus du quartile haut des voix hautes realisees des accords, ramenee sous le haut du registre (do4 a do6 par defaut, do4 a sol5 avant l'etape AC ; reglable, au moins 11 demi-tons) s'il le faut ; sur chaque temps fort et chaque note d'au moins un temps, la melodie reste strictement au-dessus de la voix haute de l'accord (ni unisson ni croisement) et jamais deux notes de suite a l'octave de cette voix ; contrainte a la composition, plus seulement critique. Sans son de l'accord au-dessus dans la fenetre, la note monte jusqu'au haut du registre ; sans tonique au-dessus, la cadence est relachee. Quartile et registre : SUPPOSE",
+      "niveau": "C",
+      "source": {
+        "ref": "Audit du 05/12 (paliers/CHAINE-6.md : 13 a 55 doublures ou croisements sur 4 mesures) ; regles critique-doublure et critique-croisement",
+        "url": "https://github.com/droz-lab/plugins/blob/main/plugins/compost/paliers/CHAINE-6.md",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-dynamique",
+      "titre": "Dynamique de phrase (etape AC) : velocite = 90 (a peine au-dessus de la force de reference des lignes, 85) x 10^(dB/40), bornee a 66..110 ; dB = -4 x (ecart au sommet de la phrase)^2 (arche en parabole, crescendo puis diminuendo, regle Phrase arch du systeme KTH ; amplitude SUPPOSE) + 3 dB par octave au-dessus du milieu de la fenetre (regle High loud, Friberg 1991, DPC 1B) + 1,5 dB sur un temps fort (SUPPOSE). Sans hasard",
+      "niveau": "C",
+      "source": {
+        "ref": "KTH, Phrase Arch (\"crescendos and diminuendos\", \"parabolic function\"), speech.kth.se, lu le 2026-12-05 ; Friberg 1991, Generative Rules for Music Performance (High Loud : 3 dB/octave), lu le 2026-12-05",
+        "url": "https://www.speech.kth.se/music/performance/Texts/phrasing.htm",
         "licence": "aucun texte repris"
       },
       "test": "melodie"
@@ -263,17 +285,6 @@
       "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
       "source": {
         "ref": "paliers/PALIER-3.md, question 5 (choix a en SUPPOSE)",
-        "licence": "a nous"
-      },
-      "test": "melodie"
-    },
-    {
-      "id": "melodie-registre",
-      "titre": "Registre de la melodie do4 a sol5 (MIDI 60 a 79) par defaut, reglable (au moins 11 demi-tons) ; la fenetre de l'ambitus est au milieu du registre. Aucun lien de registre avec la voix haute des accords a cette etape (chaine 4 : voix elastiques)",
-      "niveau": "I",
-      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
-      "source": {
-        "ref": "paliers/PALIER-3.md, 4.2 et section 10 (SUPPOSE)",
         "licence": "a nous"
       },
       "test": "melodie"

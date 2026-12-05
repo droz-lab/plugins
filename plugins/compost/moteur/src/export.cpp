@@ -1104,10 +1104,17 @@ std::string rapport (const Base& base, const Composition& c)
                         break;
                     }
         }
-        const int lo = (rm.registre.bas + rm.registre.haut - rm.ambitus) / 2;
+        // Etape AC : la fenetre se place au-dessus des accords (regle melodie-registre) ; le rapport dit les notes
+        // vraiment chantees.
+        int lo = 1000, hi = -1;
+        for (const auto& nr : c.melodie.notes)
+        {
+            lo = std::min (lo, nr.hauteur);
+            hi = std::max (hi, nr.hauteur);
+        }
         std::snprintf (tampon, sizeof tampon, "%.2f", rm.ornements);
-        t += "\nMelodie : densite " + std::string (nomDensite (rm.densite)) + ", ambitus " + std::to_string (rm.ambitus) + " ("
-             + (s != nullptr ? ecrireHauteur (*s, lo) + " a " + ecrireHauteur (*s, lo + rm.ambitus) : std::string()) + "), phrases de "
+        t += "\nMelodie : densite " + std::string (nomDensite (rm.densite)) + ", ambitus " + std::to_string (rm.ambitus) + " (chante de "
+             + (s != nullptr && hi >= 0 ? ecrireHauteur (*s, lo) + " a " + ecrireHauteur (*s, hi) : std::string()) + "), phrases de "
              + std::to_string (rm.phrase) + " mesures, ornements " + tampon;
         // Etape ZM : seulement ce qui differe des valeurs par defaut (un rapport d'avant reste le meme).
         if (rm.forme != FormePhrase::egale)

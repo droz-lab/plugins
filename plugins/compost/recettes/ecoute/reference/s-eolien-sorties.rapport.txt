@@ -1,4 +1,4 @@
-Compost, moteur 0.20.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Etape S : quatre roles en voix elastiques, sorties en voix separees ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
 
 Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -10,7 +10,7 @@ Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
   styles : Pop rock 0.17 ; Jazz 1.04 ; Blues 0.06 ; Latin et bresil 0.31 ; Folk et country 0.50 ; Soul et funk 2.15 ; Classique 0.04 ; Electro 2.39 ; Hip-hop 0.39 ; Reggae 0.57 ; Metal 1.64 ; Punk 2.75
 
 Voix : 3, ecriture ecriture-libre, texture independantes
-  remarque : voix elastiques : 3 voix d'accord, la basse jouee a part (fondamentale-quinte) : la voix grave des accords se libere, sous la melodie (plafond re#4, le bas de sa fenetre d'ambitus), au-dessus de do3 (place laissee a la basse)
+  remarque : voix elastiques : 3 voix d'accord, la basse jouee a part (fondamentale-quinte) : la voix grave des accords se libere, sous la melodie (plafond fa#4, le bas de sa fenetre d'ambitus), au-dessus de do3 (place laissee a la basse)
   cout : 0 erreur(s), 0 avertissement(s), deplacement 12 pas
     1  i          mi3 la3 do4
     2  VI         fa3 la3 do4
@@ -40,7 +40,7 @@ Verdicts du critique sur la basse posee (voix 1 = la basse) :
 
 Arpege : ordre montant, vitesse 1/16, octaves 1, gate 0.80, redemarrage accord, voix toutes, 64 notes (regle arpege-ordre)
 
-Melodie : densite croches, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornements 0.20, 19 notes, sons de l'accord 69 % de la duree
+Melodie : densite croches, ambitus 12 (chante de sol4 a mi5), phrases de 4 mesures, ornements 0.20, 19 notes, sons de l'accord 75 % de la duree
   mesure   1, temps 1     melodie-squelette : do5, tierce de l'accord
   mesure   1, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
   mesure   1, temps 2     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
@@ -48,22 +48,18 @@ Melodie : densite croches, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornem
   mesure   1, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
   mesure   1, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
   mesure   2, temps 1     melodie-squelette : do5, quinte de l'accord
-  mesure   2, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   2, temps 2     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
-  mesure   2, temps 3     melodie-squelette : la4, tierce de l'accord
+  mesure   2, temps 1.5   melodie-ornement : re5, broderie superieure de do5 (temps faible)
+  mesure   2, temps 2     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   2, temps 3     melodie-squelette : do5, quinte de l'accord
   mesure   2, temps 3.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   2, temps 4     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   3, temps 1     melodie-squelette : do5, fondamentale de l'accord
-  mesure   3, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   3, temps 2     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   3, temps 3     melodie-squelette : do5, fondamentale de l'accord
-  mesure   3, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   3, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   4, temps 1     melodie-squelette : si4, tierce de l'accord
-Melodie contre accords : 1 avis (il signale et propose, ne corrige rien)
-  avertissement critique-doublure : mesure 4, temps 1 : la voix haute des accords (si3) double la melodie a l'octave d'une note a l'autre (si4)
-Propositions :
-  laisser : laisser tel quel (1 avis -> 1)
+  mesure   2, temps 4     melodie-ornement : re5, note de passage de do5 a mi5 (temps faible)
+  mesure   3, temps 1     melodie-squelette : mi5, tierce de l'accord
+  mesure   3, temps 1.5   melodie-ornement : re5, note de passage de mi5 a do5 (temps faible)
+  mesure   3, temps 2     melodie-ornement : do5, son de l'accord (temps faible)
+  mesure   3, temps 3     melodie-squelette : sol4, quinte de l'accord
+  mesure   3, temps 3.5   melodie-ornement : la4, broderie superieure de sol4 (temps faible)
+  mesure   3, temps 4     melodie-ornement : sol4, son de l'accord (temps faible)
+  mesure   4, temps 1     melodie-squelette : sol4, fondamentale de l'accord
 
 Sorties : voix-separees (regle export-sorties)
   Basse : canal 1

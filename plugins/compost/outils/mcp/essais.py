@@ -122,8 +122,10 @@ class Generer(unittest.TestCase):
         sans = outils.generer_progression(tonique="sol", mode="ionien", style="rock-pop-folk", graine=3,
                                           progression=["I", "V", "vi", "IV"], voix=4, basse="fondamentale-quinte",
                                           melodie="croches", dossier=str(self.d), nom="sans")
-        self.assertIn("Propositions :", sans)
-        self.assertIn("voix-elastiques", sans)
+        # Etape AC (chaine 6) : la melodie se place au-dessus des accords, meme a quatre voix imposees : plus de
+        # croisement ni de doublure a proposer de reparer.
+        self.assertNotIn("critique-croisement", sans)
+        self.assertNotIn("critique-doublure", sans)
 
     def test_batterie(self):
         """Palier 4, etape T : batterie par style, basse sur le kick, piste Batterie au canal 10, refus nomme."""

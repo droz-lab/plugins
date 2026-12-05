@@ -1,4 +1,4 @@
-Compost, moteur 0.6.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Nappe en re phrygien ; re phrygien, style electro, tempo 140, mesure 4/4, graine 5
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
@@ -7,6 +7,7 @@ Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
   II           2.58 bits  entropie  2.58  candidats  6  contexte -1  egalite
   iv           2.58 bits  entropie  2.58  candidats  6  contexte -1  egalite
   total 10.34 bits
+  styles : Pop rock 1.92 ; Jazz 2.95 ; Blues 0.06 ; Latin et bresil 0.13 ; Folk et country 0.01 ; Soul et funk 1.50 ; Classique 2.24 ; Electro 0.00 ; Hip-hop 0.31 ; Reggae 0.10 ; Metal 2.47 ; Punk 0.31
   remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 3, ecriture ecriture-libre, texture fusion

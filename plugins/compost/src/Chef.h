@@ -209,8 +209,17 @@ constexpr int densiteMelodieNeuve = 0;     // rondes (retour 15 de Fx du 04/12)
 compost::DensiteMelodie densiteDuReglage (int rang) noexcept;
 // Etape ZM : forme rythmique de la phrase (compost::FormePhrase, meme ordre), notes de passage, silences, liees, glide.
 constexpr int nbFormesPhrase = 7;
-constexpr int ambitusMelodieMin = 11, ambitusMelodieMax = 19, ambitusMelodieDefaut = 12; // demi-tons ; 19 : registre do4 a sol5
-constexpr int registreMelodieBas = 60, registreMelodieHaut = 79; // compost::ReglagesMelodie::registre (do4 a sol5)
+constexpr int ambitusMelodieMin = 11, ambitusMelodieMax = 19, ambitusMelodieDefaut = 12; // demi-tons
+// Etape AC (chaine 6) : la fenetre de la melodie se place au-dessus des accords, sur la tonique ou la dominante (regle
+// melodie-registre) ; elle n'a plus de notes fixes. L'etendue se dit en intervalle, de 11 a 19 demi-tons (UTF-8).
+inline const char* nomEtendueMelodie (int demiTons) noexcept
+{
+    static const char* const noms[] = { "Septi\xc3\xa8me majeure", "Octave", "Neuvi\xc3\xa8me mineure", "Neuvi\xc3\xa8me",
+                                        "Dixi\xc3\xa8me mineure", "Dixi\xc3\xa8me", "Onzi\xc3\xa8me", "Onzi\xc3\xa8me augment\xc3\xa9" "e",
+                                        "Douzi\xc3\xa8me" };
+    return noms[demiTons < ambitusMelodieMin ? 0 : demiTons > ambitusMelodieMax ? ambitusMelodieMax - ambitusMelodieMin
+                                                                                 : demiTons - ambitusMelodieMin];
+}
 constexpr int phraseMelodieMin = 1, phraseMelodieMax = 16, phraseMelodieDefaut = 4;      // mesures
 constexpr int ornementsMelodieDefaut = 20; // en centiemes
 // Etape WB (CHAINE-5.md, retours 12, 13 et 15 de Fx du 04/12) : les reglages d'une instance neuve du plugin, a part des

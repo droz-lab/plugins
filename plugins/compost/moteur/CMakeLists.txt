@@ -156,3 +156,9 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 set_target_properties(compost_cli compost_moteur_tests compost_moteur_proprietes compost_moteur_releve PROPERTIES FOLDER "plugins/compost")
+
+# Mesures de la melodie (chaine 6, etape AC ; regle 17) : tableau sur toutes les recettes, objectifs verifies.
+add_executable(compost_moteur_mesures tests/mesures.cpp)
+target_link_libraries(compost_moteur_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_mesures
+  COMMAND compost_moteur_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

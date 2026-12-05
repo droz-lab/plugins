@@ -3,6 +3,7 @@
 #include "compost/lignes.h"
 
 #include "compost/accords.h"
+#include "compost/calcul.h"
 #include "compost/hasard.h"
 #include "compost/recette.h"
 #include "compost/voix.h"
@@ -1045,6 +1046,25 @@ bool continueApresSaut (int a, int b, int c)
     return a >= 0 && std::abs (b - a) >= 5 && c != b && signe (c - b) == signe (b - a);
 }
 
+// Etape AC : l'arche de la phrase (regle melodie-contour), en part de la fenetre, pour u de 0 (debut) a 1 (fin des
+// mesures qui chantent). Un seul sommet (atteint une fois : "reached once", Music Theory, University of Queensland,
+// lu le 2026-12-05), place aux deux tiers (SUPPOSE : la meme source le place au milieu pour Hildegard, Ewer, Secrets of
+// Songwriting 2012, plutot tard, en fin de refrain ; les deux tiers les departagent). Depart et fin au bas de la
+// fenetre : la melodie monte vers le sommet et redescend vers la cadence (SUPPOSE ; avant l'etape AC, un quart et trois
+// quarts de la fenetre, et la melodie restait sur trois hauteurs).
+constexpr double placeSommet = 2.0 / 3.0, departArche = 0.0, finArche = 0.0;
+double arche (double u)
+{
+    u = std::clamp (u, 0.0, 1.0);
+    if (u <= placeSommet)
+    {
+        const double t = 1.0 - u / placeSommet; // montee qui ralentit en approchant du sommet (quatre operations seulement :
+        return departArche + (1.0 - departArche) * (1.0 - t * t); // regle calcul-reproductible)
+    }
+    const double v = (u - placeSommet) / (1.0 - placeSommet);
+    return finArche + (1.0 - finArche) * (1.0 - v * v);
+}
+
 // Une attaque de la melodie : date en noires, case, phrase, et si c'est un temps fort (note du squelette).
 struct Attaque
 {
@@ -1277,8 +1297,40 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
     const double finPiece = static_cast<double> (n) * npc;
     const bool fusion = rec.ecriture.texture == Texture::fusion;
 
-    // La fenetre de la melodie : "ambitus" demi-tons au milieu du registre (regle melodie-intervalles).
-    const int lo = (r.registre.bas + r.registre.haut - r.ambitus) / 2, hi = lo + r.ambitus;
+    // Etape AC (chaine 6) : la melodie chante au-dessus des accords (regle melodie-registre).
+    // La voix haute REALISEE des accords, case par case (sans la voix de la basse posee), comme le critique la lit.
+    std::vector<int> haut (n, -1);
+    {
+        const size_t premiere = static_cast<size_t> (premiereVoixAccords (c));
+        for (size_t k = 0; k < n; ++k)
+            for (size_t v = premiere; v < c.realisation.hauteurs[k].size(); ++v)
+                haut[k] = std::max (haut[k], c.realisation.hauteurs[k][v]);
+    }
+    // La fenetre : "ambitus" demi-tons qui commencent sur la tonique ou la dominante (ambitus authentique ou plagal des
+    // modes), la plus basse au-dessus du quartile haut des voix hautes des accords ; ramenee dans le registre s'il le
+    // faut (regle melodie-registre ; le quartile est un SUPPOSE : les rares accords plus hauts sont tenus note par note).
+    int lo = 0, hi = 0;
+    {
+        std::vector<int> hauts;
+        for (int h : haut)
+            if (h >= 0)
+                hauts.push_back (h);
+        std::sort (hauts.begin(), hauts.end());
+        const int plancher = hauts.empty() ? r.registre.bas : hauts[(hauts.size() * 3) / 4] + 1;
+        lo = plancher;
+        while (classe12 (lo) != x.tonique && classe12 (lo) != classe12 (x.tonique + 7))
+            ++lo;
+        if (lo + r.ambitus > r.registre.haut)
+        {
+            lo = r.registre.haut - r.ambitus;
+            l.remarques.push_back ("melodie : fenetre ramenee sous le haut du registre (les accords montent haut : la melodie "
+                                   "reste au-dessus d'eux note par note, quand c'est possible)");
+        }
+        lo = std::max (lo, r.registre.bas);
+        hi = lo + r.ambitus;
+    }
+    // Une note qui sonne avec un accord : au-dessus de sa voix haute (ni unisson, ni croisement).
+    const auto dessus = [&] (size_t k, int h) { return haut[k] < 0 || h > haut[k]; };
 
     // Phrases : "phrase" mesures dans chaque section, la derniere plus courte s'il le faut (regle melodie-phrase).
     std::vector<Phrase> phrases;
@@ -1298,6 +1350,14 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             return l;
         }
     }
+
+    // Etape AC : la place d'une date dans sa phrase, de 0 a 1, la derniere mesure (la fin longue, la cadence) comptee
+    // comme la fin : l'arche monte et redescend sur les mesures qui chantent.
+    const auto placeDans = [&] (const Phrase& ph, double t)
+    {
+        const double t0 = ph.m0 * temps, duree = (ph.m1 - ph.m0 > 1 ? ph.m1 - ph.m0 - 1 : 1) * static_cast<double> (temps);
+        return std::clamp ((t - t0) / duree, 0.0, 1.0);
+    };
 
     // Les attaques (regle melodie-rythme), en croches. Temps forts : 1 (et 3 en 4/4) et chaque changement d'accord.
     // Derniere mesure d'une phrase : les temps forts seulement ; derniere mesure d'une section : les changements
@@ -1408,6 +1468,14 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
     const int tierceMode = x.gamme.size() >= 3 ? x.gamme[2] : -1;
     const auto aPasDeTonique = [&] (int h) { const int d = classe12 (h - toniqueC); return d == 1 || d == 2 || d == 10 || d == 11; };
     std::vector<std::vector<size_t>> squelettes (phrases.size());
+    std::vector<int> sommetDe (phrases.size(), 1000); // etape AC : la hauteur du sommet impose de chaque phrase
+    const auto sommetA = [&] (double t)
+    {
+        for (size_t q = 0; q < phrases.size(); ++q)
+            if (t >= phrases[q].m0 * temps - epsilon && t < phrases[q].m1 * temps - epsilon)
+                return sommetDe[q];
+        return 1000;
+    };
     for (size_t i = 0; i < at.size(); ++i)
         if (at[i].fort)
             squelettes[static_cast<size_t> (at[i].phrase)].push_back (i);
@@ -1422,11 +1490,28 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             continue;
         const double tp0 = ph.m0 * temps, tp1 = ph.m1 * temps;
         // Domaines : sons de l'accord dans la fenetre.
+        // Etape AC : au-dessus de la voix haute de l'accord (regle melodie-registre). Si la fenetre n'en a aucun, la note
+        // peut monter jusqu'au haut du registre ; sinon, la fenetre seule (le critique le signale).
         std::vector<std::vector<int>> dom (L);
         for (size_t i = 0; i < L; ++i)
+        {
+            const size_t k = at[sl[i]].k;
             for (int h = lo; h <= hi; ++h)
-                if (sonDe (x, at[sl[i]].k, h))
+                if (sonDe (x, k, h) && dessus (k, h))
                     dom[i].push_back (h);
+            if (dom[i].empty())
+                for (int h = hi + 1; h <= r.registre.haut; ++h)
+                    if (sonDe (x, k, h) && dessus (k, h))
+                        dom[i].push_back (h);
+            if (dom[i].empty())
+            {
+                for (int h = lo; h <= hi; ++h)
+                    if (sonDe (x, k, h))
+                        dom[i].push_back (h);
+                l.remarques.push_back ("melodie : case " + std::to_string (k + 1) + ", aucun son de l'accord au-dessus de sa voix haute "
+                                       "dans le registre (la melodie la croise)");
+            }
+        }
         // Contraintes de cadence (regle melodie-cadence) : derniere note de la phrase.
         std::vector<std::string> pourquoi (L);
         std::vector<std::vector<int>> cadence (L);
@@ -1446,6 +1531,21 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             };
             if ((ph.finSection || (estI && apresV)) && dans (x.sons[k], toniqueC))
             {
+                // Etape AC : la tonique de la cadence, au-dessus de la voix haute de l'accord ; si la fenetre n'en a pas,
+                // la plus proche au-dessus jusqu'au haut du registre. S'il n'y en a aucune, la voix haute des accords
+                // chante deja la tonique (ou la croiserait) : la cadence de la melodie est relachee, elle reste au-dessus.
+                if (std::none_of (dom[i].begin(), dom[i].end(), [&] (int h) { return classe12 (h) == toniqueC; }))
+                {
+                    for (int h = hi + 1; h <= r.registre.haut; ++h)
+                        if (classe12 (h) == toniqueC && dessus (k, h))
+                        {
+                            dom[i].push_back (h);
+                            break;
+                        }
+                    if (std::none_of (dom[i].begin(), dom[i].end(), [&] (int h) { return classe12 (h) == toniqueC; }))
+                        l.remarques.push_back ("phrase " + std::to_string (p + 1) + " : cadence relachee (aucune tonique au-dessus de la "
+                                               "voix haute des accords dans le registre : la melodie reste au-dessus d'elle)");
+                }
                 filtrer (i, [&] (int h) { return classe12 (h) == toniqueC; },
                          ph.finSection ? "tonique, fin de section" : "tonique, cadence parfaite");
                 if (apresV)
@@ -1487,8 +1587,27 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             if (reprise[i] >= 0)
                 garde = i + 1;
         const size_t repriseEntiere = garde;
+        // Etape AC : un seul sommet par phrase (regle melodie-contour). La note du squelette la plus proche des deux
+        // tiers des mesures qui chantent porte la hauteur "sommet" ; toutes les autres notes de la phrase restent
+        // dessous. -1 : pas de sommet impose (phrase de moins de trois notes, ou aucun sommet ne tient).
+        int sommet = -1;
+        size_t iSommet = 0;
+        {
+            double ecart = 1e9;
+            for (size_t i = 0; i < L; ++i)
+            {
+                const double e = std::abs (placeDans (ph, at[sl[i]].t) - placeSommet);
+                if (e < ecart - epsilon)
+                {
+                    ecart = e;
+                    iSommet = i;
+                }
+            }
+        }
         const auto permis = [&] (size_t i, int h)
         {
+            if (sommet >= 0 && (i == iSommet ? h != sommet : h >= sommet))
+                return false;
             if (niveau < 1 && reprise[i] >= 0 && i < garde)
                 return h == reprise[i];
             if (niveau < 3 && ! cadence[i].empty())
@@ -1501,13 +1620,21 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 return 0.0;
             const auto& A = at[sl[i]];
             const size_t k = A.k;
-            const double u = (A.t - tp0) / std::max (epsilon, tp1 - tp0);
-            const double cible = lo + r.ambitus * (0.25 + 0.5 * 4.0 * u * (1.0 - u));
+            const double cible = lo + r.ambitus * arche (placeDans (ph, A.t));
             const double sigma = r.ambitus / 4.0, d = (h - cible) / sigma;
-            double w = 1.0 / (1.0 + d * d); // arche (regle melodie-contour)
+            // Arche (regle melodie-contour). Etape AC : au carre, pour qu'elle tienne contre l'attraction et les notes
+            // guides (avant, la melodie restait sur trois hauteurs) ; mise a part de la racine du debut de phrase.
+            const double wArche = 1.0 / ((1.0 + d * d) * (1.0 + d * d));
+            double w = 1.0;
             if (b >= 0)
             {
                 if (std::abs (h - b) > 12)
+                    return 0.0;
+                // Etape AC : pas deux notes de suite doublees a l'octave par la voix haute des accords (octaves
+                // paralleles : la melodie fusionne avec elle ; regle critique-doublure).
+                const size_t kAvant = i > 0 ? at[sl[i - 1]].k : (p > 0 && ! squelettes[p - 1].empty() ? at[squelettes[p - 1].back()].k : k);
+                if (niveau < 2 && (i > 0 || p > 0) && h != b && haut[k] >= 0 && h - haut[k] == 12 && haut[kAvant] >= 0
+                    && b - haut[kAvant] == 12)
                     return 0.0;
                 if (niveau < 4 && continueApresSaut (a, b, h))
                     return 0.0;
@@ -1527,25 +1654,50 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 w = std::sqrt (w); // debut de phrase : choix moins previsibles (regle melodie-surprise ; racine exacte en IEEE 754)
             if (i == 0 && classe12 (h) == tierceMode)
                 w *= 2.0; // degre 3 en debut de phrase (Dai et al. 2020)
-            return w;
+            return w * wArche;
         };
         // Arriere : beta[i][a][b] sur les paires (note i-1, note i) ; la note "i-1" de la position 0 est la derniere de
         // la phrase precedente (fixe). Normalise couche par couche.
         std::vector<int> choisis;
         // Les essais, du plus contraint au moins contraint : la reprise entiere, puis de plus en plus courte, puis sans
         // reprise, sans critique, sans cadence, sans retour apres saut.
-        std::vector<std::pair<int, size_t>> essais;
+        // Etape AC : d'abord avec un sommet unique, du plus haut dans la fenetre au plus bas (trois hauteurs au plus),
+        // puis au-dessus de la fenetre, puis sans sommet impose.
+        struct Essai { int niveau; size_t garde; int sommet; };
+        std::vector<Essai> essais;
+        {
+            std::vector<int> sommets;
+            if (L >= 3 && iSommet + 1 < L && cadence[iSommet].empty() && iSommet < repriseEntiere && reprise[iSommet] >= 0)
+                sommets.push_back (reprise[iSommet]); // phrase courte : le sommet tombe dans la reprise aa', il la garde
+            else if (L >= 3 && iSommet + 1 < L && cadence[iSommet].empty())
+            {
+                for (size_t z = dom[iSommet].size(); z-- > 0 && sommets.size() < 3;)
+                    if (dom[iSommet][z] <= hi)
+                        sommets.push_back (dom[iSommet][z]);
+                for (int h : dom[iSommet])
+                    if (h > hi)
+                        sommets.push_back (h);
+            }
+            for (int hs : sommets)
+            {
+                for (size_t g = repriseEntiere; g >= 1; --g)
+                    essais.push_back ({ 0, g, hs });
+                if (repriseEntiere == 0)
+                    essais.push_back ({ 0, 0, hs });
+            }
+        }
         for (size_t g = repriseEntiere; g >= 1; --g)
-            essais.push_back ({ 0, g });
+            essais.push_back ({ 0, g, -1 });
         if (repriseEntiere == 0)
-            essais.push_back ({ 0, 0 });
+            essais.push_back ({ 0, 0, -1 });
         for (int nv = 1; nv <= 4; ++nv)
-            essais.push_back ({ nv, 0 });
+            essais.push_back ({ nv, 0, -1 });
         bool trouve = false;
-        for (const auto& [nv, g] : essais)
+        for (const auto& [nv, g, hs] : essais)
         {
             niveau = nv;
             garde = g;
+            sommet = hs;
             const auto avantDe = [&] (size_t i) -> std::vector<int> { return i == 0 ? std::vector<int> { precedente } : dom[i - 1]; };
             std::vector<std::vector<std::vector<double>>> beta (L);
             for (size_t i = L; i-- > 0;)
@@ -1613,6 +1765,8 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 break;
             }
         }
+        if (trouve && sommet >= 0)
+            sommetDe[p] = sommet;
         if (! trouve)
         {
             l.erreur = "champ \"roles.melodie\" : aucune melodie possible dans ce registre (elargir \"ambitus\" ou \"registre\")";
@@ -1673,7 +1827,7 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         const size_t k = at[i].k;
         const size_t nf = faibles.size();
         std::vector<int> candidats;
-        for (int h = lo; h <= hi; ++h)
+        for (int h = lo; h <= std::max ({ hi, A, B }); ++h)
             if (dans (x.gamme, h) || sonDe (x, k, h))
                 candidats.push_back (h);
         std::vector<int> seq (nf);
@@ -1714,6 +1868,32 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 for (size_t z = 0; z < nf; ++z)
                     if (typeDe (z == 0 ? A : seq[z - 1], seq[z], z + 1 < nf ? seq[z + 1] : B).empty())
                         return;
+                // Etape AC : une note d'au moins un temps reste au-dessus de la voix haute de l'accord (regle
+                // melodie-registre) ; une note plus courte peut passer dessous.
+                // Les notes jugees par le critique (le temps fort, les notes d'au moins un temps, le temps fort suivant) :
+                // jamais deux de suite doublees a l'octave par la voix haute des accords (regle critique-doublure).
+                // Les temps faibles restent entre les notes du squelette qui les entourent, a un ton pres : le
+                // squelette porte l'arche, les temps faibles le remplissent.
+                int jugee = A, octave = haut[k] >= 0 && A - haut[k] == 12 ? A : -1;
+                for (size_t z = 0; z < nf; ++z)
+                {
+                    if (B >= 0 && (seq[z] > std::max (A, B) + 2 || seq[z] < std::min (A, B) - 2))
+                        return;
+                    if (seq[z] >= sommetA (at[faibles[z]].t)) // sous le sommet de la phrase
+                        return;
+                    const double finZ = z + 1 < nf ? at[faibles[z + 1]].t : (j < at.size() ? at[j].t : finPiece);
+                    if (finZ - at[faibles[z]].t < 1.0 - epsilon)
+                        continue;
+                    if (! dessus (k, seq[z]))
+                        return;
+                    const bool oct = haut[k] >= 0 && seq[z] - haut[k] == 12;
+                    if (oct && octave >= 0 && seq[z] != jugee)
+                        return;
+                    jugee = seq[z];
+                    octave = oct ? seq[z] : -1;
+                }
+                if (B >= 0 && haut[kB] >= 0 && B - haut[kB] == 12 && octave >= 0 && B != jugee)
+                    return;
                 if (B >= 0 && ! fusion
                     && ! fauteEntre (*x.systeme, basseA (c, at[faibles.back()].t), basseA (c, at[j].t), seq.back(), B).empty())
                     return;
@@ -1725,6 +1905,13 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 }
                 if (B >= 0)
                     w *= attraction (x, kB, prev, B);
+                // Etape AC : les temps faibles suivent aussi l'arche (regle melodie-contour).
+                for (size_t z = 0; z < nf; ++z)
+                {
+                    const double cz = lo + r.ambitus * arche (placeDans (phrases[static_cast<size_t> (at[faibles[z]].phrase)], at[faibles[z]].t));
+                    const double dz = (seq[z] - cz) / (r.ambitus / 6.0);
+                    w *= 1.0 / (1.0 + dz * dz);
+                }
                 if (debutPhrase)
                     w = std::sqrt (w);
                 valides.push_back (seq);
@@ -1806,7 +1993,9 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             const double milieu = nt.debut + (nt.fin - nt.debut) / 2.0;
             // Retard : la note d'avant, son de l'accord d'avant, hors de l'accord, tenue sur le temps fort, se resout
             // par degre conjoint (en descendant : suspension ; en montant : retardation).
-            const bool retard = ! sonDe (x, nt.k, p) && dans (x.gamme, p) && sonDe (x, prec.k, p) && std::abs (p - S) <= 2 && p != S;
+            const bool retard = ! sonDe (x, nt.k, p) && dans (x.gamme, p) && sonDe (x, prec.k, p) && std::abs (p - S) <= 2 && p != S
+                                && dessus (nt.k, p) && (prec.squelette || dessus (prec.k, p)); // etape AC : tenu (long), il reste
+                                                                                                    // au-dessus des deux accords
             // Appoggiature : abordee par saut, resolue par degre conjoint dans l'autre sens. La note d'avant est un son de
             // son accord : une note de passage ou une broderie garde ainsi la note vers laquelle elle va.
             std::vector<int> appuis;
@@ -1815,7 +2004,8 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 if (! sonDe (x, prec.k, p))
                     break;
                 const int a = S + d;
-                if (a < lo || a > hi || sonDe (x, nt.k, a) || ! dans (x.gamme, a))
+                if (a < lo || a > std::max (hi, S) || sonDe (x, nt.k, a) || ! dans (x.gamme, a) || ! dessus (nt.k, a)
+                    || a >= sommetA (nt.debut))
                     continue;
                 if (std::abs (a - p) < 3 || std::abs (a - p) > 12 || signe (a - p) != -signe (S - a))
                     continue;
@@ -1918,7 +2108,12 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             const bool intervalle = std::abs (B.h - nt.h) >= 3 && std::abs (B.h - nt.h) <= 5;
             const double duree = nt.fin - nt.debut;
             const size_t nb = entre.size();
-            if (! intervalle || nb < 1 || nb > 2 || duree < static_cast<double> (nb) - epsilon || entre.front() < lo - 2 || entre.back() > hi + 2)
+            // Etape AC : les notes de passage restent au-dessus de la voix haute des accords (regle melodie-registre).
+            bool sous = false;
+            for (int h : entre)
+                sous = sous || ! dessus (nt.k, h) || ! dessus (B.k, h);
+            if (! intervalle || nb < 1 || nb > 2 || duree < static_cast<double> (nb) - epsilon || entre.front() < lo - 2
+                || entre.back() > std::max (hi, std::max (nt.h, B.h)) + 2 || sous)
             {
                 o.push_back (nt);
                 continue;
@@ -1999,8 +2194,9 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         {
             // Pas par-dessus la fin d'une phrase (la respiration reste), ni d'un temps faible vers une note du squelette
             // (le critique juge le squelette a sa date).
+            // Etape AC : une note qui devient longue (au moins un temps) reste au-dessus de la voix haute de son accord.
             if (! o.empty() && o.back().h == nt.h && std::abs (o.back().fin - nt.debut) < epsilon && ! finDePhrase (o.back())
-                && (o.back().squelette || ! nt.squelette))
+                && (o.back().squelette || ! nt.squelette) && (nt.fin - o.back().debut < 1.0 - epsilon || dessus (o.back().k, nt.h)))
             {
                 auto& a = o.back();
                 a.fin = nt.fin;
@@ -2022,8 +2218,32 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
                 notes[i].raison += " ; melodie-glide : chevauche la suivante";
             }
 
+    // Etape AC : dynamique de phrase (regle melodie-dynamique). En decibels autour du sommet de la phrase :
+    // - arche de la phrase : crescendo vers le sommet puis diminuendo, en parabole (regle Phrase arch du systeme KTH,
+    //   speech.kth.se, lu le 2026-12-05), de -4 dB aux bords a 0 au sommet (amplitude SUPPOSE) ;
+    // - plus aigu, plus fort : 3 dB par octave autour du milieu de la fenetre (regle High loud, Friberg 1991, DPC 1B) ;
+    // - temps fort : +1,5 dB (SUPPOSE).
+    // Velocite = 90 x 10^(dB/40) (90 : a peine au-dessus de 85, la force de reference des lignes que le plugin et l'export
+    // rapportent a la velocite du role ; relation velocite et niveau la plus repandue chez les synthes, SUPPOSE), bornee a 66..110 (sous
+    // 66, la portee la dessinerait en note fantome). Aucun hasard : meme recette, memes velocites.
+    const double milieu = (lo + hi) / 2.0;
+    const double ln10 = 2.302585092994045684;
     for (const auto& nt : notes)
-        poser (l, nt.debut, nt.fin, nt.h, forceAttaque, nt.raison);
+    {
+        double u = 0.0;
+        for (const auto& ph : phrases)
+            if (nt.debut >= ph.m0 * temps - epsilon && nt.debut < ph.m1 * temps - epsilon)
+                u = placeDans (ph, nt.debut);
+        const double e = u <= placeSommet ? (u - placeSommet) / placeSommet : (u - placeSommet) / (1.0 - placeSommet);
+        double db = -4.0 * e * e;
+        db += 3.0 * (nt.h - milieu) / 12.0;
+        const double dansMesure = nt.debut - std::floor (nt.debut / temps + epsilon) * temps;
+        const double dansCase = nt.debut - std::floor (nt.debut / npc + epsilon) * npc;
+        if (std::abs (dansMesure) < epsilon || std::abs (dansCase) < epsilon || (temps == 4 && std::abs (dansMesure - 2.0) < epsilon))
+            db += 1.5;
+        const int force = std::clamp (static_cast<int> (std::lround (90.0 * exponentielle (db / 40.0 * ln10))), 66, 110);
+        poser (l, nt.debut, nt.fin, nt.h, force, nt.raison);
+    }
     l.verdicts = critiquerMelodie (base, c, l);
     return l;
 }

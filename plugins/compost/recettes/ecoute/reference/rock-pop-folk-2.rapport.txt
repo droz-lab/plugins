@@ -1,4 +1,4 @@
-Compost, moteur 0.6.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Boucle rock en mi mixolydien ; mi mixolydien, style rock-pop-folk, tempo 120, mesure 4/4, graine 3
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
@@ -7,6 +7,7 @@ Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
   I            1.24 bits  entropie  1.06  candidats  6  contexte  2
   VII          0.64 bits  entropie  1.55  candidats  6  contexte  2
   total 3.76 bits
+  styles : Pop rock 1.28 ; Jazz 1.30 ; Blues 0.00 ; Latin et bresil 1.97 ; Folk et country 2.81 ; Soul et funk 1.20 ; Classique 0.00 ; Electro 0.43 ; Hip-hop 0.48 ; Reggae 0.85 ; Metal 0.76 ; Punk 0.92
 
 Voix : 4, ecriture ecriture-libre, texture fusion
   cout : 0 erreur(s), 0 avertissement(s), deplacement 56 pas

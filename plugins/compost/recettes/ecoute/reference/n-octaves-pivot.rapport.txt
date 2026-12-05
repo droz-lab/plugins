@@ -1,4 +1,4 @@
-Compost, moteur 0.20.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Etape N : basse en octaves, arpege pivot grave 1/16 sur deux octaves, au plus proche ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

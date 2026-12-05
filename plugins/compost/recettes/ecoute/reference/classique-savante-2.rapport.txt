@@ -1,4 +1,4 @@
-Compost, moteur 0.6.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Choral en la mineur harmonique ; la mineur-harmonique, style classique-savante, tempo 66, mesure 4/4, graine 2
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.40
@@ -7,6 +7,7 @@ Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.40
   V            3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction D
   iiø7        3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction S
   total 14.80 bits
+  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 11.99 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
   remarque : le profil "classique-savante" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-satb-omt, texture independantes

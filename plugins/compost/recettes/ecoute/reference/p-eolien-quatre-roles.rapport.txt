@@ -1,4 +1,4 @@
-Compost, moteur 0.20.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Etape P : quatre roles comme quatre pistes du plugin (la eolien, reglages par defaut sauf la basse) ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
 
 Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -36,40 +36,29 @@ Basse : jeu fondamentale-quinte, approche aucune, registre mi1 a sol3, 16 notes
 
 Arpege : ordre montant, vitesse 1/16, octaves 1, gate 0.80, redemarrage accord, voix haut, 64 notes (regle arpege-ordre)
 
-Melodie : densite croches, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornements 0.20, 19 notes, sons de l'accord 69 % de la duree
-  mesure   1, temps 1     melodie-squelette : do5, tierce de l'accord
-  mesure   1, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   1, temps 2     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   1, temps 3     melodie-squelette : do5, tierce de l'accord
-  mesure   1, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   1, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   2, temps 1     melodie-squelette : do5, quinte de l'accord
-  mesure   2, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   2, temps 2     melodie-ornement : si4, note de passage de do5 a la4 (temps faible)
-  mesure   2, temps 3     melodie-squelette : la4, tierce de l'accord
-  mesure   2, temps 3.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   2, temps 4     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   3, temps 1     melodie-squelette : do5, fondamentale de l'accord
-  mesure   3, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   3, temps 2     melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   3, temps 3     melodie-squelette : do5, fondamentale de l'accord
-  mesure   3, temps 3.5   melodie-ornement : si4, broderie inferieure de do5 (temps faible)
-  mesure   3, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   4, temps 1     melodie-squelette : si4, tierce de l'accord
-Melodie contre accords : 13 avis (il signale et propose, ne corrige rien)
-  avertissement critique-doublure : mesure 1, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 1, temps 2 : la melodie (si4) passe sous la voix haute des accords (do5)
-  avertissement critique-doublure : mesure 1, temps 3 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 1, temps 4 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 2, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 2, temps 2 : la melodie (si4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 2, temps 3 : la melodie (la4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 2, temps 4 : la melodie (si4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 3, temps 1 : la melodie (do5) passe sous la voix haute des accords (mi5)
-  avertissement critique-croisement : mesure 3, temps 2 : la melodie (si4) passe sous la voix haute des accords (mi5)
-  avertissement critique-croisement : mesure 3, temps 3 : la melodie (do5) passe sous la voix haute des accords (mi5)
-  avertissement critique-croisement : mesure 3, temps 4 : la melodie (do5) passe sous la voix haute des accords (mi5)
-  avertissement critique-croisement : mesure 4, temps 1 : la melodie (si4) passe sous la voix haute des accords (re5)
+Melodie : densite croches, ambitus 12 (chante de mi5 a do6), phrases de 4 mesures, ornements 0.20, 19 notes, sons de l'accord 66 % de la duree
+  remarque : melodie : fenetre ramenee sous le haut du registre (les accords montent haut : la melodie reste au-dessus d'eux note par note, quand c'est possible)
+  mesure   1, temps 1     melodie-squelette : mi5, quinte de l'accord
+  mesure   1, temps 1.5   melodie-ornement : fa5, broderie superieure de mi5 (temps faible)
+  mesure   1, temps 2     melodie-ornement : mi5, son de l'accord (temps faible)
+  mesure   1, temps 3     melodie-squelette : mi5, quinte de l'accord
+  mesure   1, temps 3.5   melodie-ornement : fa5, note de passage de mi5 a sol5 (temps faible)
+  mesure   1, temps 4     melodie-ornement : sol5, note de passage de fa5 a la5 (temps faible)
+  mesure   2, temps 1     melodie-squelette : la5, tierce de l'accord
+  mesure   2, temps 1.5   melodie-ornement : si5, broderie superieure de la5 (temps faible)
+  mesure   2, temps 2     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure   2, temps 3     melodie-squelette : la5, tierce de l'accord
+  mesure   2, temps 3.5   melodie-ornement : si5, broderie superieure de la5 (temps faible)
+  mesure   2, temps 4     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure   3, temps 1     melodie-squelette : do6, fondamentale de l'accord
+  mesure   3, temps 1.5   melodie-ornement : si5, note de passage de do6 a la5 (temps faible)
+  mesure   3, temps 2     melodie-ornement : la5, note de passage de si5 a sol5 (temps faible)
+  mesure   3, temps 3     melodie-squelette : sol5, quinte de l'accord
+  mesure   3, temps 3.5   melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   3, temps 4     melodie-ornement : fa5, broderie inferieure de sol5 (temps faible)
+  mesure   4, temps 1     melodie-squelette : sol5, fondamentale de l'accord
+Melodie contre accords : 1 avis (il signale et propose, ne corrige rien)
+  avertissement critique-seconde : mesure 3, temps 4 : la melodie (fa5) est une seconde mineure au-dessus d'une voix d'accord (mi5)
 Propositions :
-  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (13 avis -> 1)
-  laisser : laisser tel quel (13 avis -> 13)
+  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (1 avis -> 0)
+  laisser : laisser tel quel (1 avis -> 1)
