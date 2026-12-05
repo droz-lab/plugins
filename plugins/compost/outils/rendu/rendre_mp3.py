@@ -4,6 +4,8 @@
 # Usage : python3 rendre_mp3.py sortie.mp3 [--tours N] a.mid b.mid ...   (demande mido, numpy et ffmpeg)
 # --tours N (etape P) : chaque fichier joue N fois de suite, comme le cycle du plugin qui boucle (la melodie d'un cycle
 # est composee pour lui seul : elle revient telle quelle a chaque tour).
+# Etape AK : les CC 7 (volume) et 11 (expression) d'un canal reglent le gain de ses notes (lisse en 3 ms), comme l'Ecoute du
+# plugin : le ducking s'entend. Les autres CC ne changent rien au rendu (ils sont pour le synthe du DAW).
 import subprocess, sys, tempfile, wave
 import mido, numpy as np
 
@@ -78,8 +80,11 @@ def frappe(num, vel):
 def rendre(chemin, tours=1):
     m = mido.MidiFile(chemin)
     ouvertes, notes, t = {}, [], 0.0
+    gains = {}  # etape AK : canal -> [(date, gain)] des CC 7 et 11
     for msg in m:  # temps en secondes (tempo du fichier)
         t += msg.time
+        if msg.type == 'control_change' and msg.control in (7, 11):
+            gains.setdefault(msg.channel + 1, []).append((t, msg.value / 127.0))
         if msg.type == 'note_on' and msg.velocity > 0:
             ouvertes[(msg.channel, msg.note)] = (t, msg.velocity)
         elif msg.type in ('note_off', 'note_on'):
@@ -90,11 +95,30 @@ def rendre(chemin, tours=1):
     cycle = max(n[1] for n in notes)
     notes = [(d + k * cycle, f + k * cycle, c, h, v) for k in range(tours) for d, f, c, h, v in notes]
     fin = max(n[1] for n in notes) + 1.0
-    sortie = np.zeros(int(fin * SR) + SR)
+    n = int(fin * SR) + SR
+    pistes = {}  # un tampon par canal : le gain des CC s'y applique
     for d, f, c, h, v in notes:
         x = frappe(h, v) if c == 10 else note(440.0 * 2 ** ((h - 69) / 12), f - d + 0.02, c, v)
         i = int(d * SR)
-        sortie[i:i + len(x)] += x
+        b = pistes.setdefault(c, np.zeros(n))
+        b[i:i + len(x)] += x[:max(0, n - i)]
+    sortie = np.zeros(n)
+    for c, b in pistes.items():
+        if c in gains:
+            # Gain tenu entre deux messages, repete a chaque tour.
+            dates = np.array([int((d + k * cycle) * SR) for k in range(tours) for (d, g) in gains[c]])
+            valeurs = np.array([g for k in range(tours) for (d, g) in gains[c]])
+            ordre = np.argsort(dates, kind='stable')
+            dates, valeurs = dates[ordre], valeurs[ordre]
+            idx = np.searchsorted(dates, np.arange(n), side='right') - 1
+            pas = np.where(idx >= 0, valeurs[np.maximum(idx, 0)], 1.0)
+            lisse = np.empty(n)
+            a, y = 1.0 - np.exp(-1.0 / (0.003 * SR)), 1.0
+            for i in range(n):  # passe-bas a un pole (3 ms) : pas de clic
+                y += (pas[i] - y) * a
+                lisse[i] = y
+            b = b * lisse
+        sortie += b
     return sortie
 
 def main():

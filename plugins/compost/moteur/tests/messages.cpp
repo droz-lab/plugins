@@ -157,7 +157,8 @@ int main (int argc, char** argv)
         if (! lu || ! lu.valeur->roles.batterie || lu.valeur->sorties != Sorties::roles)
             continue;
         ++recettes;
-        const Recette r0 = *lu.valeur;
+        Recette r0 = *lu.valeur;
+        r0.messages = {}; // les recettes de l'etape AK en portent : avant = sans, comme la 0.1.28
         long ccAvant = 0;
         {
             const auto c = composer (base, r0);

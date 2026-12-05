@@ -223,6 +223,16 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   role muet ne joue plus sur aucune piste (ses notes en cours s'arretent, la lecture reprend la ou elle en est quand on
   le rallume) ; l'ecoute au clic reste audible. Regles sur le chef, suivis par les pupitres ; un pupitre qui en change
   un l'ecrit dans le chef. Une portee retiree ("x") rend son role muet et garde ses reglages.
+- Messages de controle (etape AK, 0.1.29, moteur 0.29.0 ; regles `messages-courbes`, `messages-ducking`,
+  `messages-sortie`) : chaque role ton (basse, accords, arpege, melodie) peut sortir un CC sur son canal (1, 11, 74, 7 ou
+  71), de 0 a 127, qui suit une courbe (Tension, Arche, Montee, Vague ; Aucune : 127) et baisse a chaque coup de grosse
+  caisse de la batterie (ducking : x (1 - profondeur), puis retour en (1 - t / L)^2, L = une croche ou l'ecart au kick
+  suivant). Grille fixe d'un 32e de noire depuis l'origine des cases, plus la date de chaque kick (en ternaire ou avec un
+  groove aussi) ; un message seulement quand la valeur change : memes messages aux memes echantillons quelle que soit la
+  taille des blocs, au plus 32 par noire et par role (plus les kicks hors grille). Avant les notes a la meme date. Un
+  role muet n'en sort pas ; batterie muette : plus de ducking. A l'arret : chaque CC revient a sa valeur sans ducking.
+  "Tous les roles" : chaque role ton sur son canal. Le clip glisse les porte aussi (canal du clip). L'Ecoute suit les
+  CC 7 et 11 (gain lisse en 3 ms) : la pompe s'entend sans synthe. Rien ne sort par defaut (comme la 0.1.28).
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -253,6 +263,9 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | tonalite_partie | Tonalite de cette partie (menu sur la ligne Tonique et Mode, chef seulement ; le libelle dit le ton applique, Tonique et Mode grises quand un ton voisin decide) | Reglee, Ton principal, Dominante, Sous-dominante, Relatif, Relatif de la dominante, Relatif de la sous-dominante, Homonyme, Demi-ton au-dessus, Ton au-dessus | Reglee | Etape AI (0.1.27, regles `modulation-tons-voisins`, `modulation-retour`). Reglee : la Tonique et le Mode de la partie (comme avant). Ton principal : celui de la premiere partie de la forme (son emplacement, releve par la minuterie). Les autres : le ton voisin de ce ton principal (dominante, sous-dominante : meme mode, +7, +5 ; relatif : eolien a +9 d'un mode majeur, ionien a +3 d'un mode mineur ; relatifs de la dominante et de la sous-dominante ; homonyme : ionien <-> eolien ; demi-ton, ton : meme mode, +1, +2). La premiere partie de la forme donne le ton principal : sa tonalite reste Reglee (menu grise). La recette porte alors `"modulation"` (ton principal, passage, cases fixees a la main gardees ; demi-ton et ton sans retour). Range dans les emplacements. 84e reglage. Nom vu par l'hote : "Partie : tonalite" |
 | passage_partie | Passage (menu a droite de la Tonalite, chef seulement, actif quand la partie module) | Pivot, Dominante secondaire, Directe | Pivot | Etape AI (0.1.27, regles `modulation-pivot`, `modulation-retour`, `modulation-directe`). Pivot : un accord commun aux deux tons (sous-dominante dans les deux, sinon l'ancienne tonique devenue sous-dominante ; jamais un accord de dominante), puis la dominante et la tonique du nouveau ton ; sans accord commun, la dominante seule. Dominante secondaire : la dominante du nouveau ton, puis sa tonique. Retour (pivot et dominante) : derniere case = dominante du ton principal ("V/IV" en sol depuis do), precedee d'un pivot de retour dans un cycle de 6 cases et plus. Directe : rien de prepare, pas de retour. Les cases de passage remplacent celles de la progression choisie ; une case fixee a la main garde son accord. Cycle de 2 : seulement V/I, I. Range dans les emplacements. 85e reglage. Nom vu par l'hote : "Partie : passage" |
 | critique | Critique (crans, bandeau superieur, a cote de Chiffrage ; chef et pupitre) | Visible, Masquee | Visible | Etape AJ (0.1.28, regles `critique-piece`, `critique-voyants`). Visible : les voyants du critique sur la partition (un petit point orange en haut a droite de la case, sur la portee du role : plein = erreur, cercle = avertissement ; sur le filet d'une portee repliee) ; au survol, la remarque, sa regle, son niveau de savoir (prouve, convention, imaginaire perso) et sa source. Masquee : plus de voyant. Affichage seulement, rien n'est corrige d'office, le son ne change pas. Propre a l'instance (pas dans les emplacements), non automatisable. 86e reglage. Nom vu par l'hote : "Critique" |
+| basse_cc_courbe, accords_cc_courbe, arpege_cc_courbe, melodie_cc_courbe | Courbe CC (menu, derriere "Plus" du role puis "CC", chef et pupitre) | Aucune, Tension, Arche, Montee, Vague | Aucune | Etape AK (0.1.29, regle `messages-courbes`). La forme du CC du role : Tension (la courbe de tension de l'etape AE, en rampe d'une case a la suivante ; sans "tension" : 64), Arche (chaque phrase monte jusqu'aux deux tiers puis redescend, demi-cosinus), Montee (le cycle de 0 a 127, puis retour en bas), Vague (une mesure, en bas au temps fort, en haut au milieu). Aucune : 127 (seul le ducking bouge). Suivie par les pupitres ; pas rangee dans les emplacements (SUPPOSE). Noms vus par l'hote : "Basse : courbe CC"... |
+| basse_cc_numero, accords_cc_numero, arpege_cc_numero, melodie_cc_numero | CC (menu, a cote) | 1 Modulation, 11 Expression, 74 Brillance, 7 Volume, 71 Timbre | 1 Modulation | Etape AK. Le numero du message, sur le canal du role. Nom vu par l'hote : "Basse : CC"... |
+| basse_ducking, accords_ducking, arpege_ducking, melodie_ducking | Ducking (curseur, a cote) | 0 a 100 % | 0 % | Etape AK (regle `messages-ducking`). Au coup de grosse caisse, le CC du role baisse de cette part (60 % : 127 -> 51), puis remonte en une croche (plus vite si le kick suivant vient avant) : la pompe du sidechain, en MIDI. Sans batterie jouee ou muette : rien. Rangs 86 a 97 (les 12 reglages AK). Nom vu par l'hote : "Basse : ducking"... |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | accords_ornement | Ornement (menu, derriere "Plus" des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
 | accords_ornements | Quantite (curseur, a cote du menu Ornement) | 0 a 100 % | 0 % | Etape AF (0.1.24). Chance qu'un accord porte un ornement, tiree par accord avec la graine (memes reglages, memes ornements ; plus de quantite garde ceux d'avant et en ajoute). 0 % : aucun, le son d'avant (un etat d'avant le prend). Range dans les emplacements, suivi par les pupitres. 76e reglage. Nom vu par l'hote : "Accords : ornements" |
@@ -348,6 +361,12 @@ bandeau des motifs.
   (prouve, convention, imaginaire perso, avec la lettre P, C, I) et sa source (coupee a 240 caracteres). Rien n'est
   corrige d'office : la reparation se demande a Claude (outil MCP `critiquer_composition`). Reglage Critique (bandeau
   superieur) : Masquee, plus rien.
+- Messages de controle (etape AK, 0.1.29) : derriere "Plus" de chaque role ton, un bouton "CC" (une demi-colonne, a la
+  fin des reglages avances, libelle "Messages") ; un clic montre Courbe CC, CC et Ducking du role a la place des autres
+  reglages avances, "Retour" les rend (la rangee ne grandit pas : Melodie et Arpege tiennent sur la leur). La basse a
+  donc maintenant un "Plus". La batterie n'a pas de bouton CC (elle est la source du ducking). Vue non gardee dans l'etat.
+  Partition : quand deux rangees de reglages s'ouvrent sur un chef, la portee de batterie peut descendre a 56 points
+  (68 avant), lignes a 10 points d'ecart au plus serre.
 - Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 880 (780 avant 0.1.13 : la forme, la
   tonalite et la banque prennent leur place sans tasser la partition) et mise a l'echelle de la fenetre,
   rapport fixe. Petit menu Taille dans le bandeau superieur : 50, 75, 100, 125, 150, 200 % ; coin en bas a droite entre
@@ -749,6 +768,15 @@ hors emplacements, etat ; remarques rangees dans la table (plafond 48, une par r
 ignoree) ; 7 modes x 6 graines : regle connue, role a portee, case valide, deterministes ; voyants dessines, info-bulle
 (remarque, regle, niveau, source), Masquee, pupitre).
 
+Etape AK (0.1.29) : moteur (`compost_moteur`, test "messages" : noms et numeros, formes des courbes et bornes, ducking
+(descente, retour quadratique, raccourci, tour suivant), grille et changements seulement, kicks d'une ligne, recette et
+export (CC sur la piste du role, descente a chaque kick de l'export, deterministe, rien d'actif = export d'avant a
+l'octet), refus) ; mesures (`compost_moteur_messages --verifier`, `recettes/ecoute/mesures-ak.md`) ; plugin (`etapeAK` :
+12 reglages en fin de liste (86 a 97), defauts, suivis par role, hors emplacements, etat ; aucun message par defaut ;
+ducking a chaque kick et retour, memes messages en blocs de 512 et de 97, au plus 32 par noire, 127 a l'arret, clip
+glisse, batterie muette, Vague de 0 a 127, Tous les roles par canal, l'Ecoute suit le CC 11 ; bouton CC de chaque role
+ton, pupitre). Essai dans Live : `ESSAI-LIVE.md`, section "Etape AK".
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -757,6 +785,10 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- SUPPOSE (etape AK) : retour du ducking fixe a une croche (raccourci au kick suivant), en (1 - t / L)^2 ; courbes de 0 a
+  127 (la plage utile se regle a l'arrivee) ; reglages des messages les memes pour toutes les parties (pas dans les
+  emplacements) ; la batterie ne sort pas de messages. Question posee a Fx dans sa boucle (retour reglable ou non).
 
 - Chaine 6, etape AI (0.1.27). SUPPOSE : ton principal = la premiere partie de la forme ; relatifs et homonyme en ionien
   ou eolien quel que soit le mode principal ; ordre pivot, dominante, tonique a l'entree, pivot de retour seulement a

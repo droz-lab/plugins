@@ -144,3 +144,33 @@ avant de lancer la chaine 5.
 12. Fermer et rouvrir le Set : tout revient (role Batterie compris).
 13. Ce qu'il manque le plus pour composer (priorites pour la chaine 5).
 
+
+## Etape AK : messages de controle et ducking MIDI (0.1.29, a faire dans le Set de test)
+
+But : verifier que les CC de Compost arrivent au synthe et que la pompe (ducking) tombe sur le kick. Rien ne sort tant
+qu'aucun reglage n'est tourne (un Set d'avant sonne pareil).
+
+Ce qu'on sait avant d'essayer (aide d'Ableton, "Using MIDI CC in Live", lue le 05/12) : les instruments de Live ne
+repondent pas aux CC envoyes sur une piste ; des plugins tiers oui (souvent clic droit sur un reglage, apprentissage
+MIDI). Live garde les CC recus dans l'enveloppe "MIDI Ctrl" d'un clip. Le device Max for Live "Expression Control"
+(Live Suite) branche la molette de modulation (CC 1) sur n'importe quel reglage d'un device : c'est le chemin le plus
+simple pour un instrument de Live. A verifier : qu'il voit bien le CC 1 qui sort de Compost dans `vst~` (device
+`m4l/`), et que Live importe les CC d'un clip glisse en enveloppe.
+
+1. Piste Accords (device Compost du Set, chef, joue Accords, synthe derriere dans la meme piste) et piste Batterie
+   (pupitre Batterie, patron house). Lecture.
+2. Accords, "Plus", puis "CC" : Ducking 60 %, CC 1 Modulation. Sur la piste : Expression Control apres le device,
+   source Modwheel, cible le volume (ou le gain d'un Utility) du synthe, plage 0 a 100 %. On doit entendre la nappe
+   s'effacer a chaque kick et revenir avant le suivant. Avec un synthe tiers : CC 11 Expression ou 7 Volume, sans
+   Expression Control.
+3. Muet de la batterie (x sur sa portee) : la pompe s'arrete. La rallumer : elle revient.
+4. Courbe Tension (energie de la partie sur Haute, puis Calme) sur le CC 74 Brillance branche au filtre : le filtre
+   s'ouvre sur les cases tendues. Montee : le filtre s'ouvre sur tout le cycle et retombe a la reprise. Vague : un
+   balancement d'une mesure.
+5. "Tous les roles" sur une seule piste : chaque role sur son canal (basse 1, accords 2, arpege 3, melodie 4).
+6. Glisser le clip des Accords dans une piste : ouvrir l'enveloppe "MIDI Ctrl" du clip, le CC y est-il ?
+7. Sans synthe : Ecoute a 30 %, Accords en CC 11 et ducking 100 % : la pompe s'entend dans le casque.
+8. Arret, boucle, saut : la valeur revient a son niveau sans ducking a l'arret ; rien ne reste baisse.
+9. Export audio de 8 mesures (hors temps reel) : la pompe tombe au meme endroit qu'a l'ecoute.
+
+Noter : ce qui marche, ce qui gene (temps de retour d'une croche : trop court, trop long ?), le CC le plus utile.

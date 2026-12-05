@@ -9437,10 +9437,10 @@ void etapeAK()
                                      && editeur->getLocalBounds().contains (editeur->curseurDucking (role).getBoundsInParent())
                                      && editeur->cadreDesMotifs().getHeight() <= cadre.getHeight() + 60;
                 if (role == partieMelodie && capture.isNotEmpty())
-                    for (const float echelle : { 1.0f })
+                    for (const float echelle : { 0.75f, 1.0f, 1.5f })
                     {
                         const auto img = editeur->createComponentSnapshot (editeur->getLocalBounds(), true, echelle);
-                        juce::File f = juce::File (capture).getChildFile ("ak-chef-melodie-cc-100.png");
+                        juce::File f = juce::File (capture).getChildFile ("ak-chef-melodie-cc-" + juce::String (juce::roundToInt (echelle * 100.0f)) + ".png");
                         f.deleteFile();
                         juce::FileOutputStream out (f);
                         juce::PNGImageFormat().writeImageToStream (img, out);
@@ -9451,9 +9451,45 @@ void etapeAK()
                 ok = ok && bouton && caches && montres && rendus;
                 detail << role << ":" << static_cast<int> (bouton) << static_cast<int> (caches) << static_cast<int> (montres) << static_cast<int> (rendus) << " ";
             }
+            if (capture.isNotEmpty())
+            {
+                // Plus ouvert, CC ferme (Accords) : le bouton a la fin des reglages avances.
+                p.afficherRole (partieAccords);
+                editeur->adapter();
+                const auto img = editeur->createComponentSnapshot (editeur->getLocalBounds(), true, 1.0f);
+                juce::File f = juce::File (capture).getChildFile ("ak-chef-accords-plus-100.png");
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            }
             p.editorBeingDeleted (ed.get());
         }
         verifier (ok, "etape AK : bouton CC derriere Plus de chaque role ton, courbe, numero et ducking a la place des avances", detail);
+        // Un pupitre de la Basse : son bouton CC et ses messages, comme sur le chef (les demandes vont au chef).
+        Banc pu;
+        pu.regler ("mode", 1.0f);
+        pu.plugin->choisirRole (partieBasse);
+        pu.plugin->synchroniserPartie();
+        pu.plugin->ouvrirPlus (partieBasse, true);
+        std::unique_ptr<juce::AudioProcessorEditor> edp (pu.plugin->createEditorAndMakeActive());
+        bool okp = false;
+        if (auto* e = dynamic_cast<PluginEditor*> (edp.get()))
+        {
+            e->adapter();
+            e->boutonMessages().onClick();
+            e->adapter();
+            okp = e->menuCourbeCC (partieBasse).isVisible() && e->curseurDucking (partieBasse).isVisible();
+            if (capture.isNotEmpty())
+            {
+                const auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
+                juce::File f = juce::File (capture).getChildFile ("ak-pupitre-basse-cc-100.png");
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            }
+            pu.plugin->editorBeingDeleted (edp.get());
+        }
+        verifier (okp, "etape AK : pupitre de la Basse, ses messages derriere Plus puis CC");
     }
     {
         // L'Ecoute suit le CC 11 : sur un accord tenu, la crete baisse au kick (ducking 100 %) puis revient.
