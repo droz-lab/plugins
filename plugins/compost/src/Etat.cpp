@@ -94,6 +94,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
     state.setProperty ("portees", portees.load(), nullptr); // etape W : les portees posees (bit r = role r)
+    state.setProperty ("plus_ouverts", plusOuverts.load(), nullptr); // etape AB2 : "Plus" ouvert (bit r = role r)
     state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
@@ -220,6 +221,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             duree.setProperty ("value", dureeVersEtat10 (static_cast<float> (static_cast<double> (duree.getProperty ("value", 3.0)))), nullptr);
     // Absent avant l'etape W : toutes les portees posees.
     portees = static_cast<int> (state.getProperty ("portees", (1 << compost_plugin::nbRoles) - 1)) & ((1 << compost_plugin::nbRoles) - 1);
+    plusOuverts = static_cast<int> (state.getProperty ("plus_ouverts", 0)) & ((1 << compost_plugin::nbRoles) - 1); // etape AB2 : absent = replie
     if (portees.load() == 0) // illisible ou retouche : jamais aucune portee (on ne pourrait plus en remettre)
         portees = (1 << compost_plugin::nbRoles) - 1;
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));

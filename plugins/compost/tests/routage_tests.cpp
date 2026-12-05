@@ -4887,8 +4887,8 @@ void etapeV()
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f); // dessine la portee
             juce::ignoreUnused (img);
             ok = ok && editeur->cycleInterne().batterieDessinee > 0;
-            // Etape W, puis AA : un pupitre ne montre que sa portee ; son role se choisit au menu des roles (Cycle::jouerRole).
-            const auto cliquer = [&] (int role) { editeur->cycleInterne().jouerRole (role); };
+            // Etape W, AA, puis AB2 : le role joue se choisit au menu "joue" de l'en-tete.
+            const auto cliquer = [&] (int role) { editeur->menuJoue().setSelectedId (role + 1, juce::sendNotificationSync); };
             cliquer (partieBasse);
             pupitre.plugin->synchroniserPartie();
             const bool versBasse = pupitre.plugin->roleDeLaPiste() == partieBasse;
@@ -5306,13 +5306,16 @@ void etapeW()
             ecrire (*ed, "compost-w-chef-100.png", 2.0f);
             // Clic sur le nom d'une portee : le role de la piste, et ses reglages dans le cadre du bas.
             const auto nomDe = [&] (int role) { const auto* r = cycle.geometrie (p.tableVue()).rangeeDe (role); return juce::Point<float> (r->zone.getX() + 30.0f, r->zone.getCentreY()); };
-            // Etape AA (question 1, SUPPOSE a) : un clic AFFICHE la portee (ses reglages), le role joue ne change pas ; un
-            // double-clic sur le nom le change.
+            // Etape AA puis AB2 (question 1, reponse a) : un clic AFFICHE la portee (ses reglages), le role joue ne change pas,
+            // un double-clic sur le nom non plus ; seul le menu "joue" de l'en-tete le change.
             cliquer (cycle, nomDe (partieArpege));
             p.synchroniserPartie();
             editeur->adapter();
-            const bool affiche = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords && editeur->menuVitesse().isVisible();
             doubleCliquer (cycle, nomDe (partieArpege));
+            p.synchroniserPartie();
+            const bool affiche = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords && editeur->menuVitesse().isVisible()
+                                 && editeur->menuJoue().getSelectedId() == partieAccords + 1;
+            editeur->menuJoue().setSelectedId (partieArpege + 1, juce::sendNotificationSync);
             p.synchroniserPartie();
             editeur->adapter();
             const bool versArpege = affiche && p.roleDeLaPiste() == partieArpege && p.roleAfficheVu() == partieArpege && editeur->menuMotif().isVisible()
@@ -5338,7 +5341,7 @@ void etapeW()
                 juce::Thread::sleep (10);
             ecrire (*ed, "compost-w-chef-selecteur.png", 2.0f);
             editeur->selecteurOuvert().fermer();
-            doubleCliquer (cycle, nomDe (partieAccords));
+            editeur->menuJoue().setSelectedId (partieAccords + 1, juce::sendNotificationSync);
             p.synchroniserPartie();
             editeur->adapter();
             const bool retour = p.roleDeLaPiste() == partieAccords && p.roleAfficheVu() == partieAccords && editeur->menuMotif().isVisible();
@@ -5385,7 +5388,8 @@ void etapeW()
         chef->plugin->editorBeingDeleted (ed.get());
         ed.reset();
 
-        // Pupitre Basse : sa seule portee (etape AA, question 2), ni x ni + ; le menu des roles (clic sur son nom) change son role.
+        // Pupitre Basse (etape AB2, question 2 a) : sa portee ouverte, les autres repliees ; ni x ni + ; un clic sur une portee
+        // repliee l'ouvre (ses reglages) sans changer le role joue ; le menu "joue" change le role.
         for (int i = 0; i < 3; ++i)
         {
             chef->plugin->synchroniserRoles();
@@ -5399,7 +5403,11 @@ void etapeW()
             auto& cycle = editeurP->cycleInterne();
             editeurP->adapter();
             dessiner (*edP);
-            okP = cycle.porteesDessinees == 1 && cycle.geometrie (pupitre.plugin->tableVue()).rangeeDe (partieBasse) != nullptr
+            const auto geoP = cycle.geometrie (pupitre.plugin->tableVue());
+            const auto* melodieRepliee = geoP.rangeeDe (partieMelodie);
+            okP = cycle.porteesDessinees == 1 && cycle.porteesRepliees == geoP.n - 1 && geoP.n == nbRoles
+                  && geoP.rangeeDe (partieBasse) != nullptr && ! geoP.rangeeDe (partieBasse)->repliee
+                  && melodieRepliee != nullptr && melodieRepliee->repliee && melodieRepliee->zone.getHeight() < 30.0f
                   && ! cycle.boutonRetirer (partieBasse).isVisible() && ! cycle.boutonAjouter().isVisible()
                   && cycle.boutonMuet (partieBasse).isVisible() && ! editeurP->listeProgressions().isVisible() && ! editeurP->boutonDe().isVisible()
                   && editeurP->cransRedemarrage().isVisible();
@@ -5408,15 +5416,25 @@ void etapeW()
             editeurP->adapter();
             ecrire (*edP, "compost-w-pupitre-150.png", 1.0f);
             editeurP->choisirEchelle (1.0f);
-            cycle.jouerRole (partieBatterie); // le choix du menu des roles (asynchrone : appele directement)
+            // Clic sur la portee repliee de la Melodie : elle s'ouvre, ses reglages s'affichent, la piste joue toujours la basse.
+            cliquer (cycle, { melodieRepliee->zone.getX() + 30.0f, melodieRepliee->zone.getCentreY() });
+            pupitre.plugin->synchroniserPartie();
+            editeurP->adapter();
+            dessiner (*edP);
+            const auto geoM = cycle.geometrie (pupitre.plugin->tableVue());
+            const bool ouverte = pupitre.plugin->roleAfficheVu() == partieMelodie && pupitre.plugin->roleDeLaPiste() == partieBasse
+                                 && ! geoM.rangeeDe (partieMelodie)->repliee && geoM.rangeeDe (partieBasse)->repliee
+                                 && editeurP->menuEtendue().isVisible() && cycle.notesDessinees[static_cast<size_t> (partieMelodie)] > 0;
+            editeurP->menuJoue().setSelectedId (partieBatterie + 1, juce::sendNotificationSync);
             pupitre.plugin->synchroniserPartie();
             dessiner (*edP);
-            okP = okP && pupitre.plugin->roleDeLaPiste() == partieBatterie && cycle.porteesDessinees == 1
-                  && cycle.geometrie (pupitre.plugin->tableVue()).rangeeDe (partieBatterie) != nullptr;
+            okP = okP && ouverte && pupitre.plugin->roleDeLaPiste() == partieBatterie && cycle.porteesDessinees == 1
+                  && cycle.geometrie (pupitre.plugin->tableVue()).rangeeDe (partieBatterie) != nullptr
+                  && ! cycle.geometrie (pupitre.plugin->tableVue()).rangeeDe (partieBatterie)->repliee;
             editeurP->adapter();
             ecrire (*edP, "compost-w-pupitre-batterie.png", 2.0f);
         }
-        verifier (okP, "etape W et AA : interface du pupitre (sa seule portee, ni x ni +, menu des roles)");
+        verifier (okP, "etapes W, AA et AB2 : interface du pupitre (sa portee ouverte, les autres repliees, ni x ni +, clic = afficher, menu joue)");
         pupitre.plugin->editorBeingDeleted (edP.get());
         edP.reset();
         for (auto* x : { chef.get(), &pupitre })
@@ -5763,7 +5781,7 @@ void etapeWB()
             const auto boundsCycle = cycle.getBounds();
             const auto boundsSel = sel.getBounds();
             cliquerNom (partieArpege);
-            // Etape AA : un clic affiche le role (ses reglages), un double-clic le fait jouer.
+            // Etape AA puis AB2 : un clic affiche le role (ses reglages) ; un double-clic ne le fait plus jouer (menu "joue").
             const bool afficheSeul = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords;
             {
                 auto& contenu = editeur->contenuInterne();
@@ -5774,7 +5792,7 @@ void etapeWB()
                 p.synchroniserPartie();
                 editeur->adapter();
             }
-            const bool nom = afficheSeul && p.roleDeLaPiste() == partieArpege && cycle.getBounds() == boundsCycle && sel.getBounds() == boundsSel
+            const bool nom = afficheSeul && p.roleDeLaPiste() == partieAccords && cycle.getBounds() == boundsCycle && sel.getBounds() == boundsSel
                              && editeur->cadreDesMotifs() == cadre;
             cliquerNom (partieAccords);
             p.choisirRole (partieAccords);
@@ -7652,10 +7670,87 @@ void etapeAA()
         const bool affiche = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords;
         p.choisirRole (partieMelodie);
         const bool suit = p.roleAfficheVu() == partieMelodie && p.roleAfficheVu() == p.roleDeLaPiste();
-        pupitre.plugin->afficherRole (partieArpege); // sans effet sur un pupitre
-        const bool pupitreSeul = pupitre.plugin->roleAfficheVu() == partieBasse && pupitre.plugin->porteesAffichees() == (1 << partieBasse)
-                                 && p.porteesAffichees() == p.porteesVues();
-        verifier (affiche && suit && pupitreSeul, "etape AA : un clic affiche une portee sans changer le role joue ; un pupitre ne montre que la sienne");
+        pupitre.plugin->afficherRole (partieArpege); // etape AB2 : un pupitre affiche aussi les autres portees
+        const bool pupitreAffiche = pupitre.plugin->roleAfficheVu() == partieArpege && pupitre.plugin->roleDeLaPiste() == partieBasse
+                                    && pupitre.plugin->porteesAffichees() == pupitre.plugin->porteesVues() && p.porteesAffichees() == p.porteesVues();
+        pupitre.plugin->afficherRole (-1);
+        const bool pupitreRevient = pupitre.plugin->roleAfficheVu() == partieBasse;
+        verifier (affiche && suit && pupitreAffiche && pupitreRevient,
+                  "etapes AA et AB2 : un clic affiche une portee sans changer le role joue, sur un chef comme sur un pupitre");
+    }
+
+    // Etape AB2 : "Plus" par role (garde dans l'etat, tolerant), reglages avances caches tant qu'il est ferme, menu "joue"
+    // dans l'en-tete (seul geste qui change le role joue ; un role sans portee y est grise sur un chef).
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        juce::String detail;
+        if (editeur != nullptr)
+        {
+            p.choisirRole (partieAccords);
+            p.synchroniserPartie();
+            p.afficherRole (partieMelodie);
+            editeur->adapter();
+            // Melodie, Plus ferme : etendue en facade, glide cache ; "Plus" visible, sous le nom du role.
+            const auto cadreFerme = editeur->cadreDesMotifs();
+            const bool ferme = editeur->menuEtendue().isVisible() && ! editeur->reglageMelodie (3).isVisible() && editeur->boutonPlus().isVisible()
+                               && editeur->boutonPlus().getButtonText() == "Plus" && editeur->reglageMelodie (0).isVisible();
+            editeur->boutonPlus().triggerClick();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            editeur->adapter();
+            const auto cadreOuvert = editeur->cadreDesMotifs();
+            const bool ouvert = p.plusOuvert (partieMelodie) && editeur->reglageMelodie (3).isVisible() && editeur->reglageMelodie (1).isVisible()
+                                && editeur->boutonPlus().getButtonText() == "Moins" && cadreOuvert.getHeight() > cadreFerme.getHeight()
+                                && editeur->reglageMelodie (3).getY() > editeur->menuEtendue().getY();
+            // Un autre role garde son propre "Plus" (ferme) ; la basse n'a pas de reglage avance : pas de bouton.
+            p.afficherRole (partieArpege);
+            editeur->adapter();
+            const bool parRole = ! p.plusOuvert (partieArpege) && editeur->menuVitesse().isVisible() && editeur->boutonPlus().isVisible();
+            p.afficherRole (partieBasse);
+            editeur->adapter();
+            const bool basse = ! editeur->boutonPlus().isVisible();
+            // Garde dans l'etat ; un etat sans la propriete (avant AB2) ou illisible : tout replie.
+            juce::MemoryBlock etat;
+            p.getStateInformation (etat);
+            Banc relu;
+            relu.plugin->setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+            const bool garde = relu.plugin->plusOuvert (partieMelodie) && ! relu.plugin->plusOuvert (partieArpege);
+            auto arbre = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize())));
+            arbre.removeProperty ("plus_ouverts", nullptr);
+            juce::MemoryBlock ancien;
+            juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), ancien);
+            Banc avant;
+            avant.plugin->ouvrirPlus (partieBatterie, true);
+            avant.plugin->setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+            const bool tolerant = avant.plugin->plusOuverts.load() == 0;
+            arbre.setProperty ("plus_ouverts", "n'importe quoi", nullptr);
+            juce::MemoryBlock faux;
+            juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), faux);
+            avant.plugin->setStateInformation (faux.getData(), static_cast<int> (faux.getSize()));
+            const bool illisible = avant.plugin->plusOuverts.load() == 0;
+            // Menu "joue" : il suit le role ; le choisir change le role joue ; un role sans portee est grise sur un chef.
+            p.afficherRole (-1);
+            editeur->adapter();
+            const bool suit = editeur->menuJoue().getSelectedId() == partieAccords + 1 && editeur->menuJoue().isVisible()
+                              && editeur->menuJoue().getBottom() <= droz::ui::metrics::header;
+            editeur->menuJoue().setSelectedId (partieBatterie + 1, juce::sendNotificationSync);
+            p.synchroniserPartie();
+            const bool change = p.roleDeLaPiste() == partieBatterie && p.roleAfficheVu() == partieBatterie;
+            editeur->cycleInterne().retirer (partieArpege);
+            editeur->releverJoue();
+            const bool grise = ! editeur->menuJoue().isItemEnabled (partieArpege + 1) && editeur->menuJoue().isItemEnabled (partieMelodie + 1);
+            editeur->cycleInterne().ajouter (partieArpege);
+            editeur->releverJoue();
+            const bool regrise = editeur->menuJoue().isItemEnabled (partieArpege + 1);
+            ok = ferme && ouvert && parRole && basse && garde && tolerant && illisible && suit && change && grise && regrise;
+            for (const bool x : { ferme, ouvert, parRole, basse, garde, tolerant, illisible, suit, change, grise, regrise })
+                detail << static_cast<int> (x);
+        }
+        verifier (ok, "etape AB2 : Plus par role (garde dans l'etat, tolerant), menu joue de l'en-tete (seul geste, roles sans portee grises)", detail);
+        p.editorBeingDeleted (ed.get());
     }
 
     // Sortie "Tous les roles" (question 9) : chaque role pose sur son canal, ensemble ; rien ne reste tenu a l'arret.

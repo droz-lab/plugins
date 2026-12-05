@@ -161,14 +161,25 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     // lignes plus ecartees (leurs noms a gauche se lisent).
     struct Besoin { int haut = 0, bas = 0; bool noms = false; };
     std::array<Besoin, compost_plugin::nbRoles> besoins {};
-    int totalPas = 0, nbBatterie = 0;
+    int totalPas = 0, nbBatterie = 0, ouvertes = 0;
     float fixe = 0.0f;
+    // Etape AB2 (question 2 du 05/12, reponse a avec la nuance de Fx) : sur un pupitre, seule la portee affichee est
+    // ouverte ; les autres tiennent sur une ligne fine avec leur nom (un clic les ouvre).
+    const int ouverte = chef() ? -1 : processor.roleAfficheVu();
     for (const int role : ordre)
     {
         if ((posees & (1 << role)) == 0)
             continue;
         auto& r = g.rangees[static_cast<size_t> (g.n)];
         r.role = role;
+        if (ouverte >= 0 && role != ouverte)
+        {
+            r.repliee = true;
+            fixe += hauteurRepliee;
+            ++g.n;
+            continue;
+        }
+        ++ouvertes;
         if (role == compost_plugin::partieBatterie)
             ++nbBatterie;
         else
@@ -191,20 +202,26 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     }
     if (g.n == 0)
         return g;
-    const float pourBatterie = nbBatterie > 0 ? juce::jmin (84.0f, juce::jmax (68.0f, reste.getHeight() / static_cast<float> (g.n))) : 0.0f;
+    const float pourBatterie = nbBatterie > 0 ? juce::jmin (84.0f, juce::jmax (68.0f, reste.getHeight() / static_cast<float> (juce::jmax (1, ouvertes)))) : 0.0f;
     g.interligne = totalPas > 0 ? juce::jlimit (3.5f, 8.0f, 2.0f * (reste.getHeight() - fixe - pourBatterie) / static_cast<float> (totalPas)) : 6.0f;
     const float demi = g.interligne * 0.5f;
     float pris = pourBatterie + fixe;
     for (int i = 0; i < g.n; ++i)
-        if (g.rangees[static_cast<size_t> (i)].role != compost_plugin::partieBatterie)
+        if (const auto& r = g.rangees[static_cast<size_t> (i)]; r.role != compost_plugin::partieBatterie && ! r.repliee)
             pris += static_cast<float> (besoins[static_cast<size_t> (i)].haut - besoins[static_cast<size_t> (i)].bas + 4) * demi;
-    const float marge = juce::jmax (0.0f, (reste.getHeight() - pris) / static_cast<float> (g.n)); // le reste, partage
+    // Le reste, partage entre les portees ouvertes (une portee repliee garde sa ligne fine).
+    const float marge = juce::jmax (0.0f, (reste.getHeight() - pris) / static_cast<float> (juce::jmax (1, ouvertes)));
     float y = reste.getY();
     for (int i = 0; i < g.n; ++i)
     {
         auto& r = g.rangees[static_cast<size_t> (i)];
         const auto& b = besoins[static_cast<size_t> (i)];
-        if (r.role == compost_plugin::partieBatterie)
+        if (r.repliee)
+        {
+            r.zone = { g.zone.getX(), y, g.zone.getWidth(), hauteurRepliee };
+            r.yDoCentral = r.zone.getCentreY();
+        }
+        else if (r.role == compost_plugin::partieBatterie)
         {
             const float h = pourBatterie + marge;
             r.zone = { g.zone.getX(), y, g.zone.getWidth(), h };
@@ -321,11 +338,13 @@ void Cycle::actualiser()
         const auto zone = getLocalBounds().toFloat().reduced (1.0f).reduced (static_cast<float> (m::gap), static_cast<float> (m::gap) * 0.5f);
         annuler.setBounds (juce::roundToInt (zone.getX()), juce::roundToInt (zone.getY()) + 4, 132, 22);
     }
-    if (posees == porteesVues && mode == modeVu && getLocalBounds() == boundsVus && table.numero == numeroPlace && lignesPretes
+    const int affiche = processor.roleAfficheVu(); // etape AB2 : sur un pupitre, la portee ouverte deplace les autres
+    if (posees == porteesVues && mode == modeVu && affiche == afficheVu && getLocalBounds() == boundsVus && table.numero == numeroPlace && lignesPretes
         && table.numero == numeroVu && valeur (processor, "communes") + 2 * valeur (processor, "communes_basse") == communesVues)
         return;
     porteesVues = posees;
     modeVu = mode;
+    afficheVu = affiche;
     boundsVus = getLocalBounds();
     numeroPlace = table.numero;
     const bool estChef = mode == 0;
@@ -358,8 +377,8 @@ juce::String Cycle::aideDeCase (int k)
     const auto& table = processor.tableAffichee();
     if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
         return utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle (un trait = la durée de la note). Clic sur "
-                     "une portée ou son nom : cette piste joue ce rôle. Clic sur une case : l'entendre et choisir son accord ; "
-                     "clic sur un chiffrage : pareil, sans changer de rôle ; clic sur une note : l'entendre seule.");
+                     "une portée ou son nom : ses réglages s'affichent en bas (le rôle joué ne change pas : il se choisit en "
+                     "haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule.");
     juce::String t;
     t << utf8 ("Case ") << juce::String (compost_plugin::caseDuCycle (table, k) + 1) << " : " << affiche (table, k);
     if (table.orthographiee)
@@ -438,8 +457,13 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
     {
         survolee = k;
         roleSurvole = role;
-        if (surNom)
-            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic pour que cette piste joue ce rôle (ses autres réglages s'affichent en bas, sous les motifs)."));
+        const auto* r = role >= 0 ? geometrie (table).rangeeDe (role) : nullptr;
+        if (r != nullptr && r->repliee)
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir et afficher ses réglages en bas "
+                                                                             "(ce qu'on y change va au chef). Le rôle joué ne change pas."));
+        else if (surNom)
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic pour afficher ses réglages en bas, sous les motifs. Le rôle "
+                                                                             "joué par cette piste ne change pas : il se choisit en haut (« joue »)."));
         else
             setTooltip (aideDeCase (k));
         setMouseCursor ((k >= 0 || role >= 0) && isEnabled() ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
@@ -584,21 +608,9 @@ void Cycle::mouseDoubleClick (const juce::MouseEvent& e)
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
         return;
     const auto g = geometrie (table);
-    // Etape AA : un double-clic sur le nom d'une portee (a gauche des cases) : cette piste joue ce role.
-    if (e.position.x < g.xCases)
-    {
-        for (int i = 0; i < g.n; ++i)
-            if (const auto& r = g.rangees[static_cast<size_t> (i)]; r.zone.contains (e.position))
-            {
-                if (processor.roleDeLaPiste() != r.role)
-                    processor.choisirRole (r.role);
-                else
-                    processor.afficherRole (-1);
-                return;
-            }
-        return;
-    }
-    if (! chef())
+    // Etape AB2 : le double-clic sur le nom d'une portee ne change plus le role joue (seul le menu "joue" de l'en-tete
+    // le change, question 1 du 05/12) ; il reste celui qui libere une note imposee.
+    if (e.position.x < g.xCases || ! chef())
         return;
     const auto* rangee = g.rangeeDe (compost_plugin::partieAccords);
     if (rangee == nullptr || ! rangee->zone.contains (e.position))
@@ -671,24 +683,15 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
             rangee = &g.rangees[static_cast<size_t> (i)];
     if (rangee == nullptr)
         return;
-    // Sur une portee ou son nom : elle est affichee, ses reglages dans le cadre du bas (etape AA, question 1 du 05/12,
-    // SUPPOSE a). Le role JOUE ne change pas : un double-clic sur le nom le change (mouseDoubleClick). Un pupitre ne
-    // montre que sa portee (question 2) : un clic sur son nom ouvre le menu des roles (geste explicite).
-    if (isEnabled() && chef())
+    // Sur une portee ou son nom : elle est affichee, ses reglages dans le cadre du bas, chef comme pupitre (etape AB2,
+    // question 1 du 05/12, reponse a). Le role JOUE ne change jamais ici : seul le menu "joue" de l'en-tete le change.
+    // Sur un pupitre, la portee affichee s'ouvre et les autres se replient (question 2). Une portee repliee : rien d'autre.
+    if (isEnabled())
         processor.afficherRole (rangee->role);
-    else if (isEnabled() && e.position.x < g.xCases)
+    if (rangee->repliee)
     {
-        juce::PopupMenu menu;
-        menu.setLookAndFeel (&getLookAndFeel());
-        menu.addSectionHeader (utf8 ("Cette piste joue"));
-        for (const int r : ordre)
-            menu.addItem (r + 1, utf8 (nomDePortee (r)), true, r == processor.roleDeLaPiste());
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
-                            [garde = juce::Component::SafePointer<Cycle> (this)] (int choisi)
-                            {
-                                if (garde != nullptr && choisi > 0)
-                                    garde->jouerRole (choisi - 1);
-                            });
+        actualiser();
+        repaint();
         return;
     }
     if (e.position.x < g.xCases)
@@ -709,6 +712,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
 
 void Cycle::jouerRole (int role)
 {
+    // Le role joue de la piste (etape AB2 : appele par le menu "joue" de l'en-tete, PluginEditor ; plus par la partition).
     if (role >= 0 && role < compost_plugin::nbRoles && processor.roleDeLaPiste() != role)
         processor.choisirRole (role);
     actualiser();
@@ -898,6 +902,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const bool estChef = chef();
     entrantesDessinees = 0;
     porteesDessinees = 0;
+    porteesRepliees = 0;
     actualiser(); // ne fait rien si rien n'a bouge (une nouvelle table peut deplacer les portees, donc leurs boutons)
 
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
@@ -988,30 +993,39 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     if (geo.n == 0)
         return;
 
-    // Les portees : sur un chef toutes en clair ; sur un pupitre la sienne en clair, les autres en gris (SUPPOSE : voir
-    // le contexte aide) ; un role muet s'efface (35 %, comme un controle desactive).
+    // Les portees : sur un chef toutes en clair ; sur un pupitre la portee ouverte en clair, les autres repliees (etape
+    // AB2) ; un role muet s'efface (35 %, comme un controle desactive).
     for (int i = 0; i < geo.n; ++i)
     {
         const auto& rangee = geo.rangees[static_cast<size_t> (i)];
         const bool choisie = rangee.role == role;
         const bool muette = processor.muet (rangee.role);
-        const bool enClair = estChef || choisie;
+        const bool enClair = estChef || choisie || rangee.role == vu; // etape AB2 : la portee ouverte d'un pupitre, en clair
         const float alpha = muette ? 0.35f : (enClair ? 1.0f : 0.7f);
         const auto clair = enClair ? c::text : c::dim;
 
         if (choisie) // le role de la piste : "c'est regle ici"
         {
             g.setColour (c::accent);
-            g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getCentreY() - 12.0f, 3.0f, 24.0f));
+            const float h = juce::jmin (24.0f, rangee.zone.getHeight() - 4.0f);
+            g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getCentreY() - h * 0.5f, 3.0f, h));
         }
-        g.setColour ((choisie || rangee.role == vu || rangee.role == roleSurvole ? c::text : c::dim).withMultipliedAlpha (muette ? 0.6f : 1.0f));
-        g.setFont (droz::ui::body (15.0f));
+        g.setColour ((rangee.role == vu || rangee.role == roleSurvole ? c::text : c::dim).withMultipliedAlpha (muette ? 0.6f : 1.0f));
+        g.setFont (droz::ui::body (rangee.repliee ? 14.0f : 15.0f));
         g.drawText (utf8 (nomDePortee (rangee.role)), juce::Rectangle<float> (rangee.zone.getX() + 10.0f, rangee.zone.getCentreY() - 11.0f, 80.0f, 22.0f),
                     juce::Justification::centredLeft, false);
         if (i > 0)
         {
             g.setColour (c::line.withMultipliedAlpha (0.6f));
             g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getY() - 0.5f, largeurNoms - 10.0f, 1.0f));
+        }
+        if (rangee.repliee)
+        {
+            // Etape AB2 : une portee repliee (pupitre) : son nom et un filet, un clic l'ouvre.
+            g.setColour ((rangee.role == roleSurvole ? c::dim : c::line).withMultipliedAlpha (muette ? 0.6f : 1.0f));
+            g.fillRect (juce::Rectangle<float> (geo.xPortees, rangee.zone.getCentreY() - 0.5f, geo.zone.getRight() - geo.xPortees, 1.0f));
+            ++porteesRepliees;
+            continue;
         }
 
         if (rangee.role == compost_plugin::partieBatterie)
@@ -1051,7 +1065,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         for (int i = 0; i < geo.n; ++i)
         {
             const auto& r = geo.rangees[static_cast<size_t> (i)];
-            if (r.role == compost_plugin::partieBatterie)
+            if (r.role == compost_plugin::partieBatterie || r.repliee)
                 continue;
             if (cible == nullptr || r.role == role)
                 cible = &r;
