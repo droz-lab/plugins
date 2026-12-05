@@ -1,38 +1,40 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Boucle pop en sol ; sol ionien, style rock-pop-folk, tempo 112, mesure 4/4, graine 20261201
 
 Section Couplet : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
-  I            0.98 bits  entropie  1.60  candidats  6  contexte  2
+  I            0.55 bits  entropie  1.33  candidats  6  contexte  2
+  I            0.00 bits  entropie  0.00  candidats  0  contexte -1  tenu
   IV           1.01 bits  entropie  1.84  candidats  6  contexte  2
-  I            0.60 bits  entropie  1.28  candidats  6  contexte  2
-  V            1.71 bits  entropie  1.65  candidats  6  contexte  2
-  total 4.30 bits
-  styles : Pop rock 0.87 ; Jazz 1.09 ; Blues 2.62 ; Latin et bresil 0.51 ; Folk et country 2.45 ; Soul et funk 0.45 ; Classique 0.73 ; Electro 0.60 ; Hip-hop 0.50 ; Reggae 0.73 ; Metal 0.58 ; Punk 0.88
+  V            1.86 bits  entropie  1.28  candidats  6  contexte  2
+  total 3.42 bits
+  styles : Pop rock 1.19 ; Jazz 0.54 ; Blues 0.51 ; Latin et bresil 0.85 ; Folk et country 1.42 ; Soul et funk 0.52 ; Classique 0.50 ; Electro 1.21 ; Hip-hop 1.12 ; Reggae 1.52 ; Metal 1.02 ; Punk 1.59
+  remarque : 1 case(s) reprennent l'accord d'avant (repetition du style)
 
 Section Refrain : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.70
-  I            0.53 bits  entropie  1.44  candidats  6  contexte  2
-  V            1.94 bits  entropie  1.84  candidats  6  contexte  2
-  ii           4.98 bits  entropie  1.60  candidats  6  contexte  2
-  V            0.73 bits  entropie  1.71  candidats  6  contexte  2
-  total 8.18 bits
-  styles : Pop rock 1.14 ; Jazz 1.64 ; Blues 0.40 ; Latin et bresil 3.78 ; Folk et country 1.03 ; Soul et funk 1.77 ; Classique 0.67 ; Electro 0.29 ; Hip-hop 0.28 ; Reggae 0.36 ; Metal 0.40 ; Punk 0.24
+  I            0.60 bits  entropie  1.28  candidats  6  contexte  2
+  I            0.00 bits  entropie  0.00  candidats  0  contexte -1  tenu
+  IV           0.90 bits  entropie  1.65  candidats  6  contexte  2
+  IV           0.00 bits  entropie  0.00  candidats  0  contexte -1  tenu
+  total 1.50 bits
+  styles : Pop rock 1.38 ; Jazz 0.95 ; Blues 1.54 ; Latin et bresil 1.05 ; Folk et country 0.72 ; Soul et funk 1.40 ; Classique 0.61 ; Electro 0.63 ; Hip-hop 0.79 ; Reggae 1.25 ; Metal 0.88 ; Punk 0.78
+  remarque : 2 case(s) reprennent l'accord d'avant (repetition du style)
 
 Voix : 4, ecriture ecriture-libre, texture independantes
   remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
-  cout : 0 erreur(s), 0 avertissement(s), deplacement 132 pas
-    1  I          sol3 re4 sol4 si4
-    2  IV         do4 mi4 sol4 do5
-    3  I          sol3 re4 sol4 si4
-    4  V          re3 re4 fa#4 la4
-    5  I          sol3 re4 sol4 si4
-    6  IV         do4 mi4 sol4 do5
-    7  I          sol3 re4 sol4 si4
-    8  V          re3 re4 fa#4 la4
-    9  I          sol3 re4 sol4 si4
-   10  V          re3 re4 fa#4 la4
-   11  ii         la2 do4 mi4 la4
-   12  V          re3 re4 fa#4 la4
-   13  I          sol3 re4 sol4 si4
-   14  V          re3 re4 fa#4 la4
-   15  ii         la2 do4 mi4 la4
-   16  V          re3 re4 fa#4 la4
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 84 pas
+    1  I          sol2 si3 re4 sol4
+    2  I          sol2 si3 re4 sol4
+    3  IV         do3 do4 mi4 sol4
+    4  V          re3 la3 re4 fa#4
+    5  I          sol3 si3 re4 sol4
+    6  I          sol3 si3 re4 sol4
+    7  IV         do3 do4 mi4 sol4
+    8  V          re3 la3 re4 fa#4
+    9  I          sol3 si3 re4 sol4
+   10  I          sol3 si3 re4 sol4
+   11  IV         do3 do4 mi4 sol4
+   12  IV         do3 do4 mi4 sol4
+   13  I          sol2 si3 re4 sol4
+   14  I          sol2 si3 re4 sol4
+   15  IV         do3 do4 mi4 sol4
+   16  IV         do3 do4 mi4 sol4

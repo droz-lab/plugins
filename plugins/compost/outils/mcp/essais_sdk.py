@@ -53,7 +53,7 @@ async def essais(cli: str, sortie: str) -> None:
         verifier(not r.is_error and "Electro : montee et drop" in texte(r), "formes : " + texte(r))
 
         r = await client.call_tool("catalogue_progressions", {"mode": "ionien", "style": "rock-pop-folk", "k": 3})
-        verifier(not r.is_error and "progressions permises : 186 ; listees : 3 ;" in texte(r), "catalogue : " + texte(r))
+        verifier(not r.is_error and "progressions permises : 294 ; listees : 3 ;" in texte(r), "catalogue : " + texte(r))
 
         r = await client.call_tool("expliquer_regle", {"identifiant": "surprise-inclinaison"})
         verifier(not r.is_error and "niveau : " in texte(r) and "test : progression" in texte(r), texte(r))

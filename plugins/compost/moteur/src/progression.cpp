@@ -368,6 +368,7 @@ struct Preparation
     std::vector<bool> tenue;
     std::vector<Accord> ecrits;
     std::vector<int> imposeDe;          // element impose de chaque case, -1 si elle est libre
+    std::vector<double> versTonique;    // regle progression-cadence : ln du facteur de chaque element (calcule une fois)
     bool boucle = false;
     std::string erreur;                 // "champ \"x\" : message"
     std::vector<std::string> remarques;
@@ -400,8 +401,10 @@ void poserCadence (const Demande& d, Preparation& p)
     const int m = c.taille();
     const int parRacine = p.modele.taille() / p.s->periode;
     const auto racine = [&] (int e) { return c.univers[static_cast<size_t> (e)].symbole / parRacine; };
-    std::vector<double> versTonique (static_cast<size_t> (m), 0.0);
-    if (p.modele.vide())
+    auto& versTonique = p.versTonique;
+    if (static_cast<int> (versTonique.size()) == m)
+        ; // deja calcule (il ne depend pas des evenements)
+    else if (versTonique.assign (static_cast<size_t> (m), 0.0); p.modele.vide())
     {
         for (int e = 0; e < m; ++e)
             versTonique[static_cast<size_t> (e)] = racine (e) * 12 == 7 * p.s->periode ? logarithme (2.0) : 0.0;
@@ -1062,19 +1065,28 @@ Motifs motifsProbables (const Base& base, const Demande& d, Preparation& p)
     visiter (visiter, 0);
     r.coupe = reprisesMaximum < nb;
     std::stable_sort (tous.begin(), tous.end(), [] (const auto& a, const auto& b) { return a.second > b.second; });
+    // Les motifs ecartes (moins de deux accords nouveaux) sortent de la loi : les autres sont renormalises.
+    std::vector<bool> admis (tous.size(), true);
+    double ecartes = 0.0;
+    for (size_t i = 0; i < tous.size(); ++i)
+        if (! grouper (d, p, &tous[i].first, false) || (d.cases.size() >= 2 && p.c->evenements.size() < 2))
+        {
+            p.erreur.clear();
+            admis[i] = false;
+            ecartes += exponentielle (tous[i].second);
+        }
+    const double lnZ = ecartes < 1.0 ? logarithme (1.0 - ecartes) : 0.0;
     double masse = 0.0;
     for (size_t i = 0; i < tous.size(); ++i)
     {
+        if (! admis[i])
+            continue;
         if (static_cast<int> (r.liste.size()) >= motifsMaximum || masse >= masseMotifs)
         {
             r.coupe = true;
             break;
         }
-        if (! grouper (d, p, &tous[i].first, false) || (d.cases.size() >= 2 && p.c->evenements.size() < 2))
-        {
-            p.erreur.clear();
-            continue;
-        }
+        tous[i].second -= lnZ;
         masse += exponentielle (tous[i].second);
         r.liste.push_back (std::move (tous[i]));
     }

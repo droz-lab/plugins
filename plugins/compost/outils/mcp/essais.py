@@ -238,19 +238,20 @@ class Analyser(unittest.TestCase):
 
 class Catalogue(unittest.TestCase):
     def test_liste_complete(self):
-        """4 cases en triades, ionien, en boucle : 186 progressions permises, toutes listees (regle
-        catalogue-k-meilleures, verifiee contre l'enumeration dans le test du moteur)."""
+        """4 cases en triades, ionien, en boucle : 186 progressions permises sans reprise, 294 avec les reprises du pop
+        rock (etape AD, regle progression-repetition), toutes listees (regle catalogue-k-meilleures, verifiee contre
+        l'enumeration dans le test du moteur)."""
         r = outils.catalogue_progressions("ionien", "rock-pop-folk", accords=4, k=500)
-        self.assertIn("progressions permises : 186 ; listees : 186 (toutes) ; masse couverte : 100.00 %", r)
+        self.assertIn("progressions permises : 294 ; listees : 294 (toutes) ; masse couverte : 100.00 %", r)
         lignes = [l for l in r.splitlines() if l[:4].strip().isdigit()]
-        self.assertEqual(len(lignes), 186)
+        self.assertEqual(len(lignes), 294)
         # Chaque ligne finit par les deux styles ou la progression est la plus courante (regle style-score), puis ses
         # familles de fonctions entre crochets s'il y en a (regles famille-...).
         self.assertTrue(all(re.search(r"  \([^()]+ \d+\.\d\d, [^()]+ \d+\.\d\d\)(  \[[^\[\]]+\])?$", l) for l in lignes))
         self.assertTrue(any(l.endswith("I V vi IV  (" + l.rsplit("  (", 1)[1].split(")")[0] + ")  [axe, plagale, rompue]")
                             for l in lignes))
         lignes = [l.rsplit("  (", 1)[0] for l in lignes]
-        self.assertTrue(lignes[0].endswith("I IV I IV"))
+        self.assertTrue(lignes[0].endswith("I I IV V"))  # etape AD : une reprise (I tenu deux cases) en tete
         self.assertIn("vide, la liste est complete", r)
 
     def test_filtre_famille(self):
@@ -298,8 +299,8 @@ class Navigateur(unittest.TestCase):
         nav = outils.navigateur_progressions("ionien", ["rock-pop-folk"], accords=4, k=500)
         a = [l for l in cat.splitlines() if l[:4].strip().isdigit()]
         b = [l for l in nav.splitlines() if l[:4].strip().isdigit()]
-        self.assertEqual(len(a), 186)
-        self.assertEqual(len(b), 186)
+        self.assertEqual(len(a), 294)
+        self.assertEqual(len(b), 294)
         for x, y in zip(a, b):
             self.assertEqual(x.split(" %")[0], y.split(" %")[0])  # rang et part
             suite = x.rsplit("  (", 1)[0].split("  ")[-1]

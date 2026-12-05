@@ -14,7 +14,9 @@ Mesures :
 2. Acceleration (Billboard seulement : une ligne d'annotation est une phrase, d'apres ses auteurs). Le meme taux,
    separe selon la place de la frontiere dans la ligne : premiere moitie, seconde moitie.
 3. Fins de phrase (Billboard) : fondamentale du dernier accord de chaque ligne, relative a la tonique, et des deux
-   derniers ; "conclusive" = derniere sur I apres V, IV ou bVII ; "demi-cadence" = derniere sur V. Separe : lignes qui
+   derniers ; "conclusive" = derniere sur I apres V, IV ou bVII ; "demi-cadence" = derniere sur V ; "retour" =
+   derniere sur IV ou bVII et la ligne suivante commence sur I. "cadence" = l'une des trois (la definition que
+   compost_moteur_cadences applique aux progressions de Compost). Separe : lignes qui
    finissent une section (la suivante porte une lettre de section ou la fin), et lignes au milieu d'une section.
 
 Usage : python repetitions.py --billboard billboard-2.0-salami_chords.tar.gz --rock rock_corpus_v2-1.zip
@@ -102,6 +104,7 @@ def mesurer_billboard(chemin):
     rep = Counter()
     fins = {'section': Counter(), 'milieu': Counter()}
     paires = {'section': Counter(), 'milieu': Counter()}
+    retours = {'section': Counter(), 'milieu': Counter()}  # (derniere, premiere de la ligne suivante)
     morceaux = 0
     with tarfile.open(chemin, 'r:gz') as t:
         membres = sorted((m for m in t.getmembers() if m.isfile() and m.name.endswith('/salami_chords.txt')),
@@ -134,7 +137,9 @@ def mesurer_billboard(chemin):
                 derniere, avant = accords[-1][1], accords[-2][1]
                 fins[genre][derniere] += 1
                 paires[genre][(avant, derniere)] += 1
-    return morceaux, rep, fins, paires
+                if suivante is not None and suivante[2]:
+                    retours[genre][(derniere, suivante[2][0][1])] += 1
+    return morceaux, rep, fins, paires, retours
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -184,7 +189,7 @@ def main():
     a.add_argument('--rock', required=True)
     args = a.parse_args()
 
-    nb, rb, fins, paires = mesurer_billboard(args.billboard)
+    nb, rb, fins, paires, retours = mesurer_billboard(args.billboard)
     nr, rr = mesurer_rock(args.rock)
     sortie = {
         'billboard': {
@@ -215,6 +220,9 @@ def main():
             'V-I': taux(paires[genre][(7, 0)], total),
             'IV-I': taux(paires[genre][(5, 0)], total),
             'bVII-I': taux(paires[genre][(10, 0)], total),
+            'IV_ou_bVII_puis_I': taux(retours[genre][(5, 0)] + retours[genre][(10, 0)], total),
+            'V_puis_I': taux(retours[genre][(7, 0)], total),
+            'cadence': taux(conclusives + fins[genre][7] + retours[genre][(5, 0)] + retours[genre][(10, 0)], total),
         }
     json.dump(sortie, sys.stdout, indent=2, ensure_ascii=False)
     print()

@@ -1,4 +1,4 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Etape O : melodie jazz, ii V I vi en fa, basse marchante ; fa ionien, style style-jazz, tempo 132, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
@@ -19,7 +19,7 @@ Section B : 8 mesures, cycle de 8 accords joue 1 fois, surprise 0.50
   I            0.58 bits  entropie  1.75  candidats 13  contexte  2  impose
   I            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
   total 16.99 bits
-  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  styles : Pop rock 0.29 ; Jazz 2.45 ; Blues 0.01 ; Latin et bresil 1.76 ; Folk et country 0.36 ; Soul et funk 1.84 ; Classique 0.86 ; Electro 0.41 ; Hip-hop 0.96 ; Reggae 2.74 ; Metal 0.13 ; Punk 0.20
 
 Voix : 4, ecriture ecriture-libre, texture independantes
   remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche

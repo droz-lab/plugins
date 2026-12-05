@@ -162,3 +162,9 @@ add_executable(compost_moteur_mesures tests/mesures.cpp)
 target_link_libraries(compost_moteur_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_mesures
   COMMAND compost_moteur_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures des progressions (chaine 6, etape AD ; regle 17) : cadences et reprises par style et par recette.
+add_executable(compost_moteur_cadences tests/cadences.cpp)
+target_link_libraries(compost_moteur_cadences PRIVATE compost::moteur)
+add_test(NAME compost_moteur_cadences
+  COMMAND compost_moteur_cadences "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

@@ -1,4 +1,4 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Etape T : batterie techno, basse et kick selon le patron ; fa eolien, style electro, tempo 131, mesure 4/4, graine 20261204
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
@@ -7,7 +7,7 @@ Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
   VI           2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
   VII          2.58 bits  entropie  2.58  candidats  6  contexte -1  impose  egalite
   total 7.75 bits
-  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  styles : Pop rock 2.01 ; Jazz 0.36 ; Blues 1.30 ; Latin et bresil 0.26 ; Folk et country 0.72 ; Soul et funk 0.45 ; Classique 0.00 ; Electro 1.54 ; Hip-hop 1.57 ; Reggae 0.92 ; Metal 1.72 ; Punk 1.15
   remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-libre, texture independantes

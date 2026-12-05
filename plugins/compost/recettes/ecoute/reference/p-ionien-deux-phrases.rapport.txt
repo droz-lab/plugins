@@ -1,4 +1,4 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Etape P : huit accords, deux phrases (do ionien, marchante, melodie en noires) ; do ionien, style rock-pop-folk, tempo 100, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 8 accords joue 1 fois, surprise 0.50
@@ -11,7 +11,7 @@ Section A : 8 mesures, cycle de 8 accords joue 1 fois, surprise 0.50
   V            1.86 bits  entropie  1.28  candidats  6  contexte  2  impose
   I            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
   total 8.84 bits
-  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  styles : Pop rock 1.81 ; Jazz 0.17 ; Blues 0.02 ; Latin et bresil 0.45 ; Folk et country 0.22 ; Soul et funk 0.30 ; Classique 0.08 ; Electro 1.43 ; Hip-hop 1.68 ; Reggae 2.71 ; Metal 1.00 ; Punk 2.14
 
 Voix : 4, ecriture ecriture-libre, texture independantes
   cout : 0 erreur(s), 0 avertissement(s), deplacement 52 pas

@@ -1,13 +1,13 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Etape O : melodie en la fx-mineur-plus, basse tenue ; la fx-mineur-plus, style electro, tempo 110, mesure 4/4, graine 20261201
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.30
   i            3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
   III+         3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
   iv           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
-  VI           3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
+  V            3.17 bits  entropie  3.17  candidats  9  contexte -1  egalite
   total 12.68 bits
-  styles : Pop rock 0.00 ; Jazz 0.19 ; Blues 0.00 ; Latin et bresil 3.29 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 8.51 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  styles : Pop rock 0.00 ; Jazz 0.98 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 11.02 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
   remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.00
@@ -16,20 +16,20 @@ Section B : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.00
   V7           3.32 bits  entropie  3.32  candidats 10  contexte -1  impose  egalite
   i            0.00 bits  entropie  0.00  candidats  0  contexte -1  impose  tenu
   total 9.81 bits
-  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 0.00 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  styles : Pop rock 1.20 ; Jazz 1.14 ; Blues 0.98 ; Latin et bresil 2.16 ; Folk et country 1.72 ; Soul et funk 0.90 ; Classique 0.58 ; Electro 0.38 ; Hip-hop 0.88 ; Reggae 0.86 ; Metal 0.18 ; Punk 1.02
   remarque : le profil "electro" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-libre, texture independantes
-  cout : 0 erreur(s), 0 avertissement(s), deplacement 110 pas
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 116 pas
     1  i          la2 do4 la4 mi5
     2  III+       do3 do4 sol#4 mi5
     3  iv         re3 fa4 la4 re5
-    4  VI         fa3 fa4 la4 do5
+    4  V          mi3 mi4 sol#4 si4
     5  i          la2 mi4 la4 do5
     6  III+       do3 mi4 sol#4 do5
     7  iv         re3 re4 la4 fa5
-    8  VI         fa3 do4 la4 fa5
-    9  i          la3 do4 la4 mi5
+    8  V          mi3 si3 sol#4 mi5
+    9  i          la2 do4 la4 mi5
    10  iv         re3 re4 la4 fa5
    11  V7         mi3 re4 sol#4 si4
    12  i          la2 mi4 la4 do5
@@ -42,11 +42,11 @@ Basse : jeu tenue, approche aucune, registre mi1 a sol3, 16 notes
   mesure   1, temps 1     basse-cible : la2, la voix grave de l'accord
   mesure   2, temps 1     basse-cible : do3, la voix grave de l'accord
   mesure   3, temps 1     basse-cible : re3, la voix grave de l'accord
-  mesure   4, temps 1     basse-cible : fa3, la voix grave de l'accord
+  mesure   4, temps 1     basse-cible : mi3, la voix grave de l'accord
   mesure   5, temps 1     basse-cible : la2, la voix grave de l'accord
   mesure   6, temps 1     basse-cible : do3, la voix grave de l'accord
   mesure   7, temps 1     basse-cible : re3, la voix grave de l'accord
-  mesure   8, temps 1     basse-cible : fa3, la voix grave de l'accord
+  mesure   8, temps 1     basse-cible : mi3, la voix grave de l'accord
   mesure   9, temps 1     basse-cible : la2, la voix grave de l'accord
   mesure  10, temps 1     basse-cible : re2, la voix grave de l'accord
   mesure  11, temps 1     basse-cible : mi2, la voix grave de l'accord
@@ -58,6 +58,8 @@ Basse : jeu tenue, approche aucune, registre mi1 a sol3, 16 notes
 
 Melodie : densite noires, ambitus 12 (chante de mi5 a do6), phrases de 4 mesures, ornements 0.20, 54 notes, sons de l'accord 80 % de la duree
   remarque : melodie : fenetre ramenee sous le haut du registre (les accords montent haut : la melodie reste au-dessus d'eux note par note, quand c'est possible)
+  remarque : phrase 2 : reprise aa' relachee (aucune melodie ne tenait toutes les contraintes)
+  remarque : phrase 4 : reprise aa' raccourcie a 3 note(s) du squelette (la suite ne tenait pas les autres contraintes)
   mesure   1, temps 1     melodie-squelette : do6, tierce de l'accord
   mesure   1, temps 2     melodie-ornement : si5, note de passage de do6 a la5 (temps faible)
   mesure   1, temps 3     melodie-squelette : la5, fondamentale de l'accord
@@ -69,24 +71,24 @@ Melodie : densite noires, ambitus 12 (chante de mi5 a do6), phrases de 4 mesures
   mesure   3, temps 1     melodie-squelette : la5, quinte de l'accord
   mesure   3, temps 2     melodie-ornement : sol#5, broderie inferieure de la5 (temps faible)
   mesure   3, temps 3     melodie-squelette : la5, quinte de l'accord
-  mesure   3, temps 4     melodie-ornement : fa5, son de l'accord (temps faible)
-  mesure   4, temps 1     melodie-squelette : fa5, fondamentale de l'accord
-  mesure   4, temps 3     melodie-squelette : la5, tierce de l'accord
-  mesure   5, temps 1     melodie-repetition : do6, tierce de l'accord, reprise de la phrase precedente
-  mesure   5, temps 2     melodie-ornement : si5, note de passage de do6 a la5 (temps faible)
-  mesure   5, temps 3     melodie-repetition : la5, fondamentale de l'accord, reprise de la phrase precedente
+  mesure   3, temps 4     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure   4, temps 1     melodie-squelette : sol#5, tierce de l'accord
+  mesure   4, temps 3     melodie-cadence : si5, quinte de l'accord, demi-cadence sur V, fin de phrase
+  mesure   5, temps 1     melodie-squelette : la5, fondamentale de l'accord
+  mesure   5, temps 2     melodie-ornement : sol5, broderie inferieure de la5 (temps faible)
+  mesure   5, temps 3     melodie-squelette : la5, fondamentale de l'accord
   mesure   5, temps 4     melodie-ornement : la5, son de l'accord (temps faible)
-  mesure   6, temps 1     melodie-repetition : sol#5, quinte de l'accord, reprise de la phrase precedente
-  mesure   6, temps 2     melodie-ornement : do6, son de l'accord (temps faible)
-  mesure   6, temps 3     melodie-repetition : do6, fondamentale de l'accord, reprise de la phrase precedente
+  mesure   6, temps 1     melodie-squelette : sol#5, quinte de l'accord
+  mesure   6, temps 2     melodie-ornement : sol#5, son de l'accord (temps faible)
+  mesure   6, temps 3     melodie-squelette : do6, fondamentale de l'accord
   mesure   6, temps 4     melodie-ornement : si5, note de passage de do6 a la5 (temps faible)
   mesure   7, temps 1     melodie-squelette : la5, quinte de l'accord
   mesure   7, temps 2     melodie-ornement : si5, broderie superieure de la5 (temps faible)
   mesure   7, temps 3     melodie-squelette : la5, quinte de l'accord
-  mesure   7, temps 4     melodie-ornement : sol5, broderie inferieure de la5 (temps faible)
-  mesure   8, temps 1     melodie-cadence : la5, tierce de l'accord, tonique, fin de section
-  mesure   9, temps 1     melodie-squelette : do6, tierce de l'accord
-  mesure   9, temps 2     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure   7, temps 4     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure   8, temps 1     melodie-cadence : sol#5, tierce de l'accord, demi-cadence sur V, fin de section
+  mesure   9, temps 1     melodie-squelette : la5, fondamentale de l'accord
+  mesure   9, temps 2     melodie-ornement : sol5, broderie inferieure de la5 (temps faible)
   mesure   9, temps 3     melodie-squelette : la5, fondamentale de l'accord
   mesure   9, temps 4     melodie-ornement : sol#5, broderie inferieure de la5 (temps faible)
   mesure  10, temps 1     melodie-squelette : la5, quinte de l'accord
@@ -99,21 +101,22 @@ Melodie : densite noires, ambitus 12 (chante de mi5 a do6), phrases de 4 mesures
   mesure  11, temps 4     melodie-ornement : sol#5, son de l'accord (temps faible)
   mesure  12, temps 1     melodie-squelette : la5, fondamentale de l'accord
   mesure  12, temps 3     melodie-squelette : mi5, quinte de l'accord
-  mesure  13, temps 1     melodie-repetition : do6, tierce de l'accord, reprise de la phrase precedente
-  mesure  13, temps 2     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure  13, temps 1     melodie-repetition : la5, fondamentale de l'accord, reprise de la phrase precedente
+  mesure  13, temps 2     melodie-ornement : sol5, broderie inferieure de la5 (temps faible)
   mesure  13, temps 3     melodie-repetition : la5, fondamentale de l'accord, reprise de la phrase precedente
   mesure  13, temps 4     melodie-ornement : sol#5, broderie inferieure de la5 (temps faible)
   mesure  14, temps 1     melodie-repetition : la5, quinte de l'accord, reprise de la phrase precedente
-  mesure  14, temps 2     melodie-ornement : si5, broderie superieure de la5 (temps faible)
-  mesure  14, temps 3     melodie-repetition : la5, quinte de l'accord, reprise de la phrase precedente
-  mesure  14, temps 4     melodie-ornement : la5, son de l'accord (temps faible)
-  mesure  15, temps 1     melodie-squelette : sol#5, tierce de l'accord, note guide
-  mesure  15, temps 2     melodie-ornement : sol5, broderie inferieure de sol#5 (temps faible)
+  mesure  14, temps 2     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure  14, temps 3     melodie-squelette : fa5, tierce de l'accord
+  mesure  14, temps 4     melodie-ornement : fa5, son de l'accord (temps faible)
+  mesure  15, temps 1     melodie-squelette : si5, quinte de l'accord
+  mesure  15, temps 2     melodie-ornement : la5, note de passage de si5 a sol#5 (temps faible)
   mesure  15, temps 3     melodie-cadence : sol#5, tierce de l'accord, degre 2 ou 7 sur V, avant la tonique
   mesure  15, temps 4     melodie-ornement : sol#5, son de l'accord (temps faible)
   mesure  16, temps 1     melodie-cadence : la5, fondamentale de l'accord, tonique, fin de section
-Melodie contre accords : 1 avis (il signale et propose, ne corrige rien)
+Melodie contre accords : 2 avis (il signale et propose, ne corrige rien)
   avertissement critique-seconde : mesure 11, temps 2 : la melodie (la5) est une neuvieme mineure au-dessus d'une voix d'accord (sol#4)
+  avertissement critique-seconde : mesure 15, temps 2 : la melodie (la5) est une neuvieme mineure au-dessus d'une voix d'accord (sol#4)
 Propositions :
-  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (1 avis -> 0)
-  laisser : laisser tel quel (1 avis -> 1)
+  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (2 avis -> 0)
+  laisser : laisser tel quel (2 avis -> 2)

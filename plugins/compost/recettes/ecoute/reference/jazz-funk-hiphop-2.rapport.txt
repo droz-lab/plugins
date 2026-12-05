@@ -1,4 +1,4 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Boucle mixolydienne en sol ; sol mixolydien, style jazz-funk-hiphop, tempo 96, mesure 4/4, graine 11
 
 Section A : 4 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
