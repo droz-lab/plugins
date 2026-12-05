@@ -41,7 +41,7 @@ def unite(durees):
 
 
 def cases(d, u):
-    return max(1, round(d / u))
+    return max(1, int(d / u + Fraction(1, 2)))  # arrondi au plus proche, 2,5 -> 3 (round() de Python arrondit au pair)
 
 
 # ---------------------------------------------------------------------------------------------------------------

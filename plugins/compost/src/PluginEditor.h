@@ -720,6 +720,7 @@ private:
     juce::ComboBox accords, motif;
     Crans sons, texture, sortie, chiffrage, communes, communesBasse;
     Crans duree; // etape AA : crans 1/2, 1, 2, 4 mesures (reglage reordonne, etat 10)
+    Crans rythme; // etape AD : rythme harmonique (comme le style, un accord par case, accelere vers la cadence)
     juce::Slider gateAccords { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // etape Y
     // Roles (etape N) : sur un pupitre, seuls ceux de son role (etape R).
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;

@@ -256,6 +256,12 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "Durée d'un accord : 1/2, 1, 2 ou 4 mesures (le rythme harmonique). Une case peut avoir la sienne (Durée de cet accord, "
            "dans le bandeau des accords). Défaut : 4 mesures.",
            { "1/2", "1", "2", "4" });
+    crans (rythme, "rythme_harmonique", "Rythme harmonique",
+           "Rythme harmonique de la progression. Style : un accord peut durer deux cases ou plus, aussi souvent que dans le "
+           "style (pop rock : environ une case sur trois, mesuré dans Billboard et Rock Corpus ; les autres styles n'ont pas de "
+           "durées mesurées : un accord par case). Par case : un accord nouveau à chaque case. Accélère : les accords durent "
+           "plus longtemps en début de phrase et changent plus vite vers la cadence. Défaut : Style.",
+           { "Style", "Par case", utf8 ("Accélère") });
     curseur (gateAccords, "accords_gate", "Gate",
              "Gate des accords : la part de chaque frappe du motif qui sonne. 100 % : le motif tel qu'il est écrit (un plaqué tient "
              "tout l'accord) ; moins : plus détaché. Double-clic : 100 %.", 44);
@@ -1124,7 +1130,7 @@ void PluginEditor::placer()
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme, &melodiePassage,
                                      &melodieSilences, &melodieLiees, &melodieGlide, &clipBasse, &clipAccords, &clipArpege,
-                                     &clipMelodie, &accords, &sons, &duree, &gateAccords, &batteriePatron, &batterieBasseKick,
+                                     &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
@@ -1270,6 +1276,8 @@ void PluginEditor::placer()
             facade.push_back ({ &texture, 2 });
             facade.push_back ({ nullptr, 2 });
             avances = { { &gateAccords, 2 }, { &communes, 2 } };
+            if (chef)
+                avances.push_back ({ &rythme, 2 }); // etape AD : derriere "Plus", comme le cycle seulement sur le chef
             break;
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);

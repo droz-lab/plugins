@@ -57,7 +57,7 @@
     },
     {
       "id": "progression-contraintes",
-      "titre": "Contraintes dures d'une progression, appliquees avant tout tirage : un accord libre est un accord du mode ou un emprunt declare ; deux accords qui se suivent different ; les cases imposees sont respectees. Par defaut, et debrayable : la premiere case libre prend un accord pose sur le premier degre, et la progression se rejoue en boucle (son dernier accord revient au premier). La probabilite d'un accord se lit parmi les accords du mode et les emprunts, moins l'accord d'avant : le depart sur la tonique et les cases imposees filtrent sans changer cette mesure",
+      "titre": "Contraintes dures d'une progression, appliquees avant tout tirage : un accord libre est un accord du mode ou un emprunt declare ; deux accords nouveaux qui se suivent different (une case peut reprendre l'accord d'avant, regle progression-repetition : c'est le meme accord tenu) ; les cases imposees sont respectees. Par defaut, et debrayable : la premiere case libre prend un accord pose sur le premier degre, et la progression se rejoue en boucle (son dernier accord revient au premier). La probabilite d'un accord se lit parmi les accords du mode et les emprunts, moins l'accord d'avant : le depart sur la tonique et les cases imposees filtrent sans changer cette mesure",
       "niveau": "I",
       "source": {
         "ref": "proposition de conception (Claude), validee par Fx le 2026-12-01 (depart sur la tonique et boucle par defaut ; pas de contrainte \"accords tous differents\") ; les tables ne disent ni le mode ni le debut des sections",
@@ -68,11 +68,33 @@
     },
     {
       "id": "surprise-inclinaison",
-      "titre": "Reglage Surprise s, de 0 a 1 : parmi les progressions permises, chacune pese P^b, P = sa probabilite dans le modele du profil, b = (1 - s) / s. A 0 : la plus probable. A 0,5 : le style tel qu'il est mesure. A 1 : toutes a egalite. C'est la forme exponentielle des distributions d'entropie maximale a moyenne imposee ; le contenu d'information moyen monte avec s. Le choix de b en fonction de s est a nous",
+      "titre": "Reglage Surprise s, de 0 a 1 (recette : sections.surprise ; outils MCP) : parmi les progressions permises, chacune pese P^b, P = sa probabilite dans le modele du profil (et sa place dans la phrase, regle progression-cadence), b = (1 - s) / s. A 0 : la plus probable. A 0,5 : le style tel qu'il est mesure. A 1 : toutes a egalite. C'est la forme exponentielle des distributions d'entropie maximale a moyenne imposee ; le contenu d'information moyen monte avec s. Le choix de b en fonction de s est a nous. Dans le plugin, Surprise n'est plus un reglage depuis la 0.0.10 (remplace par le rang Commune -> Rare, regle catalogue-rang) : il ne sert qu'a relire un etat d'avant le rang",
       "niveau": "I",
       "source": {
-        "ref": "proposition de conception (Claude), validee par Fx le 2026-12-01 (0 = la plus probable, 0,5 = le style mesure, 1 = tout a egalite) ; forme exponentielle : principe d'entropie maximale (Jaynes 1957, non relu : forme lue dans une source secondaire)",
+        "ref": "proposition de conception (Claude), validee par Fx le 2026-12-01 (0 = la plus probable, 0,5 = le style mesure, 1 = tout a egalite) ; forme exponentielle : principe d'entropie maximale (Jaynes 1957, non relu : forme lue dans une source secondaire) ; remise au propre le 2026-12-05 (etape AD, audit du 05/12) : n'est plus decrite comme reglage du plugin",
         "licence": "a nous"
+      },
+      "test": "progression",
+      "signe": "claude"
+    },
+    {
+      "id": "progression-cadence",
+      "titre": "Place dans la phrase (recette : harmonie.cadence de 0 a 2, 1 par defaut ; harmonie.phrase, cases par phrase, 0 = 4 quand le cycle a au moins 8 cases et un multiple de 4, sinon tout le cycle). A la fin de chaque phrase, chaque accord libre pese en plus (P(tonique | accord) / P(tonique))^cadence, lu a l'ordre 1 dans le modele du style, borne de x0,22 a x7,4 : les accords que le style fait suivre de la tonique (V partout, IV et bVII en pop rock) ; la tonique y pese moins. C'est la demi-cadence au milieu et, en boucle, la fin qui ramene au premier accord. Progression jouee une fois : la derniere case prend la tonique (x3^cadence) et l'avant-derniere le poids d'avant la tonique (cadence conclusive). Modele sans table : V pese x2. Le facteur passe sous l'exposant de Surprise ; il vaut pour le generateur, les suggestions, le catalogue et la queue. Mesure (compost_moteur_cadences) : demi-cadences a la fin de la premiere phrase d'un cycle de 8 cases, pop rock 0,23 -> 0,38 (Billboard : fins de ligne au milieu d'une section 0,25, fins de section 0,34), jazz 0,38 -> 0,71, classique 0,45 -> 0,73",
+      "niveau": "C",
+      "source": {
+        "ref": "convention d'ecole : phrase de 4 mesures, periode antecedent (demi-cadence) / consequent (cadence parfaite) (Caplin, Classical Form, 1998 ; non relu pour cette etape, la convention est seulement nommee). Fins de phrase du pop mesurees dans McGill Billboard 2.0 (Burgoyne, Wild et Fujinaga 2011 ; une ligne d'annotation = une phrase) par outils/donnees/repetitions.py : V 0,34, I 0,32, IV 0,13, bVII 0,06 en fin de section. Facteurs x3 (tonique finale), x2 (V sans table) et bornes : SUPPOSE (a regler a l'oreille)",
+        "licence": "a nous"
+      },
+      "test": "progression",
+      "signe": "claude"
+    },
+    {
+      "id": "progression-repetition",
+      "titre": "Reprise d'accord (question 3 de Fx, 05/12 : permise, avec sa probabilite mesuree par style ; recette : harmonie.repetition et harmonie.acceleration, \"style\" par defaut). Une case libre peut reprendre l'accord de la case libre d'avant (le meme accord tenu, 0 bit) ; jamais au debut d'une phrase, jamais avec une case imposee ; au moins deux accords nouveaux par cycle. Probabilite a la frontiere de place x (0 a 1 dans la phrase) : repetition x (1 + acceleration x (1 - 2x)), au plus 0,9. Pop rock : repetition 0,356 (Billboard et Rock Corpus : taux de cases qui reprennent l'accord d'avant, la case valant la duree d'accord la plus frequente du morceau), acceleration 0,15 (Billboard : 0,395 de reprises en premiere moitie de ligne, 0,340 en seconde). Les autres styles n'ont pas de durees dans leurs corpus (ChoCo, Chordonomicon : suites sans durees) : aucune reprise, l'interdiction d'avant est gardee. Le catalogue est le melange des motifs de reprises les plus probables (au plus 16, masse 0,995), chaque progression pesant P(motif) x sa part dans son motif ; les styles notent la suite des accords nouveaux",
+      "niveau": "P",
+      "source": {
+        "ref": "Rock Corpus 2.1 (de Clercq et Temperley, CC BY 4.0) et McGill Billboard 2.0 (Burgoyne, Wild et Fujinaga, CC0), mesures par outils/donnees/repetitions.py le 2026-12-05 sur les archives de sources.json (memes empreintes) ; forme lineaire de l'acceleration et plafond 0,9 : SUPPOSE",
+        "licence": "a nous (mesures sur des donnees CC BY 4.0 et CC0)"
       },
       "test": "progression",
       "signe": "claude"

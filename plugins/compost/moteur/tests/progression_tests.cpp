@@ -409,6 +409,150 @@ void gardees (const Base& base)
     verifier (logarithme (0.3) == -0x1.34378fcbda721p+0 && exponentielle (1.0) == 0x1.5bf0a8b14576ap+1 && logarithme2 (3.0) == 0x1.95c01a39fbd69p+0,
               "calcul reproductible : trois valeurs gardees au bit pres");
 }
+// Etape AD (regles progression-cadence et progression-repetition).
+void cadencesEtReprises (const Base& base)
+{
+    // Valeurs par defaut de la demande : le generateur d'avant (aucune cadence, aucune reprise).
+    {
+        Demande d;
+        d.profil = "rock-pop-folk";
+        d.mode = "ionien";
+        d.cases.assign (8, "?");
+        d.graine = 7;
+        Demande e = d;
+        e.cadence = 0.0;
+        e.repetition = 0.0;
+        verifier (ecrite (progression (base, d)) == ecrite (progression (base, e)), "AD : demande sans cadence ni reprise = generateur d'avant");
+    }
+    // Reprises : jamais au debut d'une phrase, jamais sur une case imposee, deterministes, et au moins deux accords
+    // nouveaux ; le meme accord reste interdit entre deux accords nouveaux voisins.
+    {
+        int reprises = 0;
+        bool debutPhrase = false, imposee = false, voisins = false, determinisme = true, unSeul = false;
+        for (std::uint64_t g = 1; g <= 200; ++g)
+        {
+            Demande d;
+            d.profil = "rock-pop-folk";
+            d.mode = "ionien";
+            d.cases = { "?", "?", "?", "?", "?", "IV", "?", "?" };
+            d.graine = g;
+            d.cadence = 1.0;
+            d.repetition = -1.0;
+            const auto p = progression (base, d);
+            if (! p)
+                continue;
+            determinisme = determinisme && ecrite (p) == ecrite (progression (base, d));
+            std::set<std::string> accords;
+            for (size_t i = 0; i < p.pas.size(); ++i)
+            {
+                accords.insert (p.pas[i].chiffrage);
+                if (i == 0 || p.pas[i].chiffrage != p.pas[i - 1].chiffrage)
+                    continue;
+                ++reprises;
+                debutPhrase = debutPhrase || i == 4;
+                imposee = imposee || d.cases[i] != "?" || d.cases[i - 1] != "?";
+                voisins = voisins || ! p.pas[i].tenu;
+            }
+            unSeul = unSeul || accords.size() < 2;
+        }
+        verifier (reprises > 50, "AD : le pop rock reprend des accords (" + std::to_string (reprises) + " reprises sur 200 tirages)");
+        verifier (! debutPhrase, "AD : aucune reprise au debut d'une phrase");
+        verifier (! imposee, "AD : aucune reprise sur ou depuis une case imposee");
+        verifier (! voisins, "AD : une reprise est toujours marquee tenue");
+        verifier (! unSeul, "AD : au moins deux accords");
+        verifier (determinisme, "AD : reprises deterministes");
+    }
+    // Un style sans duree mesuree ne reprend rien.
+    {
+        bool reprise = false;
+        for (std::uint64_t g = 1; g <= 50; ++g)
+        {
+            Demande d;
+            d.profil = "style-jazz";
+            d.mode = "ionien";
+            d.cases.assign (4, "?");
+            d.graine = g;
+            d.cadence = 1.0;
+            d.repetition = -1.0;
+            const auto p = progression (base, d);
+            for (size_t i = 1; i < p.pas.size(); ++i)
+                reprise = reprise || p.pas[i].tenu;
+        }
+        verifier (! reprise, "AD : le jazz (sans duree dans son corpus) ne reprend aucun accord");
+    }
+    // Catalogue avec reprises : parts decroissantes, somme <= 1, aucune progression deux fois, la queue hors de la tete.
+    {
+        Demande d;
+        d.profil = "rock-pop-folk";
+        d.mode = "ionien";
+        d.cases.assign (8, "?");
+        d.cadence = 1.0;
+        d.repetition = -1.0;
+        const auto c = catalogue (base, d, 300);
+        verifier (static_cast<bool> (c), "AD : catalogue avec reprises (" + c.erreur + ")");
+        bool decroissant = true, avecReprise = false;
+        std::set<std::vector<std::string>> vues;
+        double somme = 0.0;
+        for (size_t i = 0; i < c.progressions.size(); ++i)
+        {
+            somme += c.progressions[i].part;
+            decroissant = decroissant && (i == 0 || c.progressions[i].part <= c.progressions[i - 1].part * (1.0 + 1e-12));
+            vues.insert (c.progressions[i].cases);
+            for (size_t k = 1; k < c.progressions[i].cases.size(); ++k)
+                avecReprise = avecReprise || c.progressions[i].cases[k] == c.progressions[i].cases[k - 1];
+        }
+        verifier (decroissant && somme <= 1.0 + 1e-9 && vues.size() == c.progressions.size(), "AD : catalogue melange ordonne, sans doublon");
+        verifier (avecReprise, "AD : le catalogue du pop rock liste des reprises");
+        d.graine = 3;
+        const auto q = tirerQueue (base, d, c);
+        verifier (q && (! q.queue || ! vues.count (q.progression.cases)), "AD : la queue tire hors de la tete");
+    }
+    // Cadence : sur 8 cases (deux phrases), la case 4 (fin de la premiere phrase) finit plus souvent sur V qu'avant.
+    {
+        int avant = 0, apres = 0;
+        for (std::uint64_t g = 1; g <= 200; ++g)
+            for (int etape = 0; etape < 2; ++etape)
+            {
+                Demande d;
+                d.profil = "style-jazz";
+                d.mode = "ionien";
+                d.cases.assign (8, "?");
+                d.graine = g;
+                d.cadence = etape;
+                const auto p = progression (base, d);
+                if (p && p.pas[3].chiffrage.rfind ("V", 0) == 0 && p.pas[3].chiffrage.rfind ("VI", 0) != 0)
+                    (etape == 0 ? avant : apres) += 1;
+            }
+        verifier (apres > avant + 20, "AD : demi-cadence a la fin de la premiere phrase (" + std::to_string (avant) + " -> " + std::to_string (apres) + " sur 200)");
+        // Progression jouee une fois : elle finit sur la tonique.
+        int tonique = 0;
+        for (std::uint64_t g = 1; g <= 100; ++g)
+        {
+            Demande d;
+            d.profil = "rock-pop-folk";
+            d.mode = "ionien";
+            d.cases.assign (4, "?");
+            d.boucle = false;
+            d.graine = g;
+            d.cadence = 1.0;
+            const auto p = progression (base, d);
+            tonique += p && p.pas.back().chiffrage == "I" ? 1 : 0;
+        }
+        verifier (tonique >= 60, "AD : une progression jouee une fois finit sur I (" + std::to_string (tonique) + " sur 100)");
+    }
+    // Bornes de la demande.
+    {
+        Demande d;
+        d.profil = "rock-pop-folk";
+        d.mode = "ionien";
+        d.cases.assign (4, "?");
+        d.cadence = 3.0;
+        verifier (progression (base, d).erreur.find ("cadence") != std::string::npos, "AD : cadence hors bornes refusee");
+        d.cadence = 1.0;
+        d.repetition = 0.95;
+        verifier (progression (base, d).erreur.find ("repetition") != std::string::npos, "AD : repetition hors bornes refusee");
+    }
+}
 }
 
 void essaisProgression (const std::filesystem::path& exemples, const std::filesystem::path& savoir)
@@ -424,4 +568,5 @@ void essaisProgression (const std::filesystem::path& exemples, const std::filesy
     contraintes (base);
     enumeration (base);
     gardees (base);
+    cadencesEtReprises (base);
 }

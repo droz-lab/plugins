@@ -429,9 +429,11 @@ void poserCadence (const Demande& d, Preparation& p)
             versTonique[static_cast<size_t> (e)] = fond > 0.0 && vers > 0.0 ? std::clamp (logarithme (vers / fond), -1.5, 2.0) : -1.5;
         }
     }
+    std::vector<bool> pose (c.evenements.size(), false); // un evenement qui couvre deux fins ne compte qu'une fois
     const auto poser = [&] (int t, auto facteur) {
-        if (t < 0)
+        if (t < 0 || pose[static_cast<size_t> (t)])
             return;
+        pose[static_cast<size_t> (t)] = true;
         auto& ev = c.evenements[static_cast<size_t> (t)];
         if (! ev.libre)
             return;
@@ -622,6 +624,36 @@ std::vector<Frontiere> frontieres (const Base& base, const Demande& d)
             r.push_back ({ i, q });
     }
     return r;
+}
+
+// Un motif de reprises est admis s'il laisse au moins deux accords nouveaux (cycle de deux cases ou plus) et si chaque
+// evenement libre garde un accord possible different des accords imposes voisins (une reprise peut coller un depart
+// sur la tonique contre une tonique imposee). Verifie sur le regroupement courant de "p".
+bool admis (const Demande& d, const Preparation& p)
+{
+    const auto& c = *p.c;
+    const int n = static_cast<int> (c.evenements.size());
+    if (d.cases.size() >= 2 && n < 2)
+        return false;
+    for (int t = 0; t < n; ++t)
+    {
+        const auto& e = c.evenements[static_cast<size_t> (t)];
+        if (! e.libre)
+            continue;
+        const auto impose = [&] (int u) {
+            if (u < 0 || u >= n || u == t)
+                return -1;
+            const auto& v = c.evenements[static_cast<size_t> (u)];
+            return v.libre ? -1 : v.candidats.front();
+        };
+        const int avant = impose (p.boucle ? (t - 1 + n) % n : t - 1), apres = impose (p.boucle ? (t + 1) % n : t + 1);
+        bool reste = false;
+        for (int k : e.candidats)
+            reste = reste || (k != avant && k != apres);
+        if (! reste)
+            return false;
+    }
+    return true;
 }
 
 // Les reprises tirees pour une demande (generateur, queue du catalogue) : chaque frontiere a sa cle de hasard (graine
@@ -816,6 +848,16 @@ bool preparer (const Base& base, const Demande& d, Preparation& p, bool garde = 
 }
 }
 
+namespace
+{
+struct Motifs
+{
+    std::vector<std::pair<std::vector<bool>, double>> liste; // (reprises par case, vide = aucune ; ln P du motif)
+    bool coupe = false;
+};
+Motifs motifsProbables (const Base& base, const Demande& d, Preparation& p);
+}
+
 Progression progression (const Base& base, const Demande& d)
 {
     Progression r;
@@ -826,15 +868,38 @@ Progression progression (const Base& base, const Demande& d)
         r.remarques = p.remarques;
         return r;
     }
-    // Les reprises (regle progression-repetition) : tirees d'abord, une cle par frontiere ; moins de deux accords
-    // nouveaux sur un cycle de deux cases ou plus : aucune reprise.
+    // Les reprises (regle progression-repetition) : tirees d'abord, une cle par frontiere ; un motif non admis (moins de
+    // deux accords nouveaux, ou plus aucune progression possible) est retire, jusqu'a 16 fois, puis aucune reprise. A
+    // Surprise 0 : le motif admis le plus probable, sans tirage.
     int reprises = 0;
     if (const auto fr = frontieres (base, d); ! fr.empty())
     {
-        double lnMotif = 0.0;
-        const auto tenues = tirerTenues (d, fr, 0, lnMotif);
-        reprises = static_cast<int> (std::count (tenues.begin(), tenues.end(), true));
-        if (reprises > 0 && (! grouper (d, p, &tenues, true) || p.c->evenements.size() < 2))
+        const auto essayer = [&] (const std::vector<bool>& tenues) {
+            std::vector<int> brouillon (p.c->evenements.size(), -1);
+            if (! grouper (d, p, &tenues, true) || ! admis (d, p))
+                return false;
+            brouillon.assign (p.c->evenements.size(), -1);
+            return p.boucle ? enBoucle (d, *p.c, brouillon) : lineaire (d, *p.c, brouillon);
+        };
+        bool trouve = false;
+        if (p.c->maximum)
+        {
+            const auto motifs = motifsProbables (base, d, p);
+            const auto& tenues = motifs.liste.front().first;
+            trouve = ! tenues.empty() && essayer (tenues);
+            if (trouve)
+                reprises = static_cast<int> (std::count (tenues.begin(), tenues.end(), true));
+        }
+        else
+            for (std::uint32_t essai = 0; essai < 16 && ! trouve; ++essai)
+            {
+                double lnMotif = 0.0;
+                const auto tenues = tirerTenues (d, fr, essai == 0 ? 0 : 1000 + essai, lnMotif);
+                trouve = essayer (tenues);
+                if (trouve)
+                    reprises = static_cast<int> (std::count (tenues.begin(), tenues.end(), true));
+            }
+        if (! trouve)
         {
             reprises = 0;
             p.erreur.clear();
@@ -1024,12 +1089,8 @@ bool preparerCatalogue (const Base& base, const Demande& demande, Preparation& p
 // plus "reprisesMaximum" cases, de la plus probable a la moins, tant que leur masse n'atteint pas "masseMotifs" et
 // qu'on en a moins de "motifsMaximum" (SUPPOSE : temps de calcul). Un motif qui laisse moins de deux accords nouveaux
 // sur un cycle de deux cases ou plus est ecarte. "coupe" : des motifs ne sont pas classes (leur masse va a la queue).
-struct Motifs
-{
-    std::vector<std::pair<std::vector<bool>, double>> liste; // (reprises par case, vide = aucune ; ln P du motif)
-    bool coupe = false;
-};
-constexpr int motifsMaximum = 16;
+constexpr int motifsMaximum = 12;     // triades sans emprunt
+constexpr int motifsMaximumRiche = 6; // quatre sons ou emprunts : chaque motif coute dix fois plus
 constexpr double masseMotifs = 0.995;
 
 Motifs motifsProbables (const Base& base, const Demande& d, Preparation& p)
@@ -1066,22 +1127,22 @@ Motifs motifsProbables (const Base& base, const Demande& d, Preparation& p)
     r.coupe = reprisesMaximum < nb;
     std::stable_sort (tous.begin(), tous.end(), [] (const auto& a, const auto& b) { return a.second > b.second; });
     // Les motifs ecartes (moins de deux accords nouveaux) sortent de la loi : les autres sont renormalises.
-    std::vector<bool> admis (tous.size(), true);
+    std::vector<bool> retenu (tous.size(), true);
     double ecartes = 0.0;
     for (size_t i = 0; i < tous.size(); ++i)
-        if (! grouper (d, p, &tous[i].first, false) || (d.cases.size() >= 2 && p.c->evenements.size() < 2))
+        if (! grouper (d, p, &tous[i].first, false) || ! admis (d, p))
         {
             p.erreur.clear();
-            admis[i] = false;
+            retenu[i] = false;
             ecartes += exponentielle (tous[i].second);
         }
     const double lnZ = ecartes < 1.0 ? logarithme (1.0 - ecartes) : 0.0;
     double masse = 0.0;
     for (size_t i = 0; i < tous.size(); ++i)
     {
-        if (! admis[i])
+        if (! retenu[i])
             continue;
-        if (static_cast<int> (r.liste.size()) >= motifsMaximum || masse >= masseMotifs)
+        if (static_cast<int> (r.liste.size()) >= (d.sons == 4 || ! d.emprunts.empty() ? motifsMaximumRiche : motifsMaximum) || masse >= masseMotifs)
         {
             r.coupe = true;
             break;
@@ -1188,6 +1249,7 @@ Catalogue catalogue (const Base& base, const Demande& demande, int k)
     };
     std::vector<Trouvee> toutes;
     double permises = 0.0;
+    double perdue = 0.0; // masse des motifs listes sans aucune progression : les autres sont renormalises
     for (const auto& [tenues, lnMotif] : motifs.liste)
     {
         if (! grouper (demande, p, tenues.empty() ? nullptr : &tenues, true))
@@ -1212,7 +1274,10 @@ Catalogue catalogue (const Base& base, const Demande& demande, int k)
             c.denses.clear();
             const double total = logTotal (c, boucle);
             if (total == jamais)
-                return true; // aucune progression avec ces reprises
+            {
+                perdue += exponentielle (lnMotif); // aucune progression avec ces reprises : hors de la loi
+                return true;
+            }
 
             // Les K meilleures, du meilleur d'abord. Une progression commencee (ses premiers accords) a pour valeur ce qu'elle
             // a deja (g) plus le maximum exact de ce qui peut la finir (h, programmation dynamique en arriere, comme Surprise 0).
@@ -1331,6 +1396,13 @@ Catalogue catalogue (const Base& base, const Demande& demande, int k)
         r.erreur = "champ \"cases\" : aucune progression ne respecte les contraintes (deux accords qui se suivent doivent differer)";
         return r;
     }
+    if (perdue > 0.0 && perdue < 1.0)
+        for (auto& t : toutes)
+        {
+            t.lnPart -= logarithme (1.0 - perdue);
+            t.entree.part = std::min (1.0, exponentielle (t.lnPart));
+            t.entree.information = 0.0 - t.lnPart / ln2;
+        }
     // Les listes des motifs fondues, de la plus probable a la moins (a egalite : l'ordre des motifs, puis celui de
     // chaque liste), coupees a K.
     std::stable_sort (toutes.begin(), toutes.end(), [] (const Trouvee& a, const Trouvee& b) { return a.lnPart > b.lnPart; });
@@ -1410,14 +1482,10 @@ ChoixQueue tirerQueue (const Base& base, const Demande& demande, const Catalogue
         std::vector<bool> tenues;
         if (! fr.empty())
             tenues = tirerTenues (demande, fr, static_cast<std::uint32_t> (essai) + 1, lnMotif);
-        if (! grouper (demande, p, tenues.empty() ? nullptr : &tenues, false) || (demande.cases.size() >= 2 && c.evenements.size() < 2))
+        if (! grouper (demande, p, tenues.empty() ? nullptr : &tenues, false) || ! admis (demande, p))
         {
             p.erreur.clear();
-            tenues.clear();
-            lnMotif = 0.0;
-            for (const auto& f : fr)
-                lnMotif += logarithme (1.0 - f.p);
-            grouper (demande, p, nullptr, false);
+            continue; // motif hors de la loi du catalogue : un autre essai
         }
         const bool boucle = p.boucle;
         const int n = static_cast<int> (c.evenements.size());

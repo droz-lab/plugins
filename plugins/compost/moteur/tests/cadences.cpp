@@ -9,8 +9,8 @@
 //   sur IV ou bVII suivis de I (retour) ; la meme definition que outils/donnees/repetitions.py sur McGill Billboard
 //   (fins de section 0,72, fins de ligne au milieu d'une section 0,63) ; "V" : part qui finit sur V seul ;
 // - reprises : part des frontieres entre deux cases voisines du cycle ou l'accord est repris (Billboard et Rock
-//   Corpus : 0,355 ; regle progression-repetition), et la meme dans la premiere et la seconde moitie des phrases
-//   (Billboard : 0,394 et 0,339).
+//   Corpus : 0,356 ; regle progression-repetition), et la meme dans la premiere et la seconde moitie des phrases
+//   (Billboard : 0,395 et 0,340).
 // Usage : compost_moteur_cadences <savoir> <recettes> [--verifier] [tirages]. Avec --verifier, les objectifs de l'etape
 // AD deviennent des echecs (code de sortie 1) : aucun style n'a moins de cadences en fin de cycle qu'avant (0,03
 // pres) ; en pop rock sur 8 cases, les demi-cadences du milieu montent d'au moins 0,10, la part des fins du milieu
@@ -232,12 +232,12 @@ int main (int argc, char** argv)
                 if (apres.cadenceMilieu() < 0.55 || apres.cadenceMilieu() > 0.85)
                     echec ("pop rock 8 cases : cadences au milieu " + std::to_string (apres.cadenceMilieu()) + " (corpus 0,63 a 0,72 : attendu 0,55 a 0,85)");
                 if (apres.reprise() < 0.255 || apres.reprise() > 0.455 || apres.debut() <= apres.fin())
-                    echec ("pop rock 8 cases : reprises " + std::to_string (apres.reprise()) + " (attendu 0,355 a 0,10 pres, plus en debut de phrase)");
+                    echec ("pop rock 8 cases : reprises " + std::to_string (apres.reprise()) + " (attendu 0,356 a 0,10 pres, plus en debut de phrase)");
             }
         }
     }
     std::printf ("\nCorpus (McGill Billboard, outils/donnees/repetitions.py) : cadence 0.72 en fin de section, 0.63 au milieu ; "
-                 "sur V 0.34 et 0.25 ; reprises 0.355 (Billboard et Rock Corpus), 0.394 / 0.339.\n\n");
+                 "sur V 0.34 et 0.25 ; reprises 0.356 (Billboard et Rock Corpus), 0.395 / 0.340.\n\n");
 
     // 2. Par recette.
     std::printf ("## Par recette (cycles de toutes les sections ; avant -> apres)\n\n");
