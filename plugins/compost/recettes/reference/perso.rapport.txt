@@ -1,4 +1,4 @@
-Compost, moteur 0.25.0, format de base 1
+Compost, moteur 0.26.0, format de base 1
 Recette : Essai du profil perso en mi eolien ; mi eolien, style perso, tempo 100, mesure 3/4, graine 42
 
 Section A : 6 mesures, cycle de 3 accords joue 2 fois, surprise 0.50

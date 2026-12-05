@@ -28,7 +28,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 34; // etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 36; // etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -140,7 +140,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1 + 2 + 4; // AG : ternaire, swing, fantomes, ouverture ; AF : ornements d'accords (type, quantite) ; AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1 + 2 + 4 + 3; // AH : groove, accents des accords et de la melodie ; AG : ternaire, swing, fantomes, ouverture ; AF : ornements d'accords (type, quantite) ; AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
@@ -500,6 +500,7 @@ private:
     std::atomic<float>* pOrnementType = nullptr; // etape AF : "accords_ornement"
     std::atomic<float>* pOrnements = nullptr;    // etape AF : "accords_ornements"
     std::atomic<float>* pTernaire = nullptr;     // etape AG : "ternaire"
+    std::atomic<float>* pGroove = nullptr, *pAccordsAccents = nullptr, *pMelodieAccents = nullptr; // etape AH
     std::atomic<float>* pBatterieSwing = nullptr, *pBatterieFantomes = nullptr, *pBatterieOuverture = nullptr; // etape AG
     std::atomic<float>* pMotif = nullptr;
     std::atomic<float>* pTexture = nullptr;

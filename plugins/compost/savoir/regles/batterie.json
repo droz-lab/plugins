@@ -148,6 +148,42 @@
         "licence": "resume, aucun texte repris"
       },
       "test": "ternaire"
+    },
+    {
+      "id": "groove-gabarits",
+      "titre": "Grooves : un gabarit donne pour chaque pas de double croche d'une mesure de 4 temps un decalage et un facteur de force, pose sur toute la piste au dernier moment (export MIDI, table du plugin) sur des notes ecrites droit ; forces lues sur la date droite, decalages poses apres le ternaire sur les seules notes restees sur la grille des doubles croches. Swing MPC (Roger Linn) : la seconde double croche de chaque croche passe a 54, 58, 62, 66 (triolet parfait) ou 71 % de la croche ; 50 % = droit, 54 % detend sans sonner swing. En arriere / en avant : les temps 2 et 4 de 0,03 noire apres ou 0,02 avant (amplitudes SUPPOSE). Accents metriques : force x 1,10 sur le 1, 1,05 sur le 3, 1 sur 2 et 4, 0,9 sur les contretemps de croche, 0,8 sur les doubles (hierarchie des temps ; facteurs SUPPOSE). Aucun : l'export d'avant, a l'octet. La partition et le rapport restent droits",
+      "niveau": "C",
+      "signe": "Fx, retour 18 (grooves) et CHAINE-6.md etape AH ; decision du 01/12 (humaniser n'apporte pas de groove : des gabarits, pas du hasard)",
+      "source": {
+        "ref": "Attack Magazine, Roger Linn on swing, groove and the magic of the MPC's timing (entretien : delai de la seconde double croche de chaque croche, 50 % droit, 54 % pour detendre, 66 % triolet parfait, reglages utiles de 50 a environ 70 %), lu le 2026-12-05",
+        "url": "https://www.attackmagazine.com/features/interview/roger-linn-swing-groove-magic-mpc-timing/",
+        "licence": "resume, aucun texte repris"
+      },
+      "test": "groove"
+    },
+    {
+      "id": "accents-grille-commune",
+      "titre": "Grille rythmique commune : les accords peuvent jouer sur les accents de la batterie (kick, caisse claire, clap, side stick hors notes fantomes, premiere mesure du patron : une frappe de toutes les voix par accent, jusqu'au suivant) ; la melodie peut prendre les accents de la batterie ou les attaques des accords : une attaque hors grille va a l'accent le plus proche a une double croche au plus, sans sortir de sa case ni passer une autre note, la note d'avant suit (legato et glide gardes). Par defaut : le motif des accords et la melodie libre, comme avant. Fenetre d'une double croche : SUPPOSE",
+      "niveau": "C",
+      "signe": "Fx, critere de coherence rythmee entre les voix (PALIER-4.md 7.2) et CHAINE-6.md etape AH",
+      "source": {
+        "ref": "Biamonte, Formal functions of metric dissonance in rock music, Routledge Companion to Popular Music Analysis (2018), p. 192-193 : la batterie et la guitare rythmique forment une couche fixe sous des couches melodiques variables ; le kick et la basse coincident souvent ; lu le 2026-12-05",
+        "url": "https://music.arts.uci.edu/abauer/6.2/readings/Routledge_Companion_Popular_Music_Analysis__Biamonte_rhythmic_fctns-13_chapter.pdf",
+        "licence": "resume, aucun texte repris"
+      },
+      "test": "groove"
+    },
+    {
+      "id": "melodie-caisse-claire",
+      "titre": "Dans un style a backbeat (caisse claire ou clap aux temps 2 et 4), une melodie calee sur une grille evite de doubler les attaques de la caisse claire : elle appuie plutot les temps 1 et 3 ou les contretemps de croche (au contretemps voisin, avant d'abord, si aucun accent permis n'est a une double croche), sauf la derniere note d'une phrase, ou les couches se rejoignent. Melodie libre : rien ne change",
+      "niveau": "C",
+      "signe": "CHAINE-6.md etape AH (la melodie evite de doubler les attaques de la caisse claire quand c'est le style)",
+      "source": {
+        "ref": "Biamonte, Formal functions of metric dissonance in rock music, Routledge Companion to Popular Music Analysis (2018), p. 193-194 : la melodie fait contrepoint au backbeat en appuyant les temps 1 et 3 ou les contretemps plutot que 2 et 4 ; en fin de phrase les couches convergent ; lu le 2026-12-05",
+        "url": "https://music.arts.uci.edu/abauer/6.2/readings/Routledge_Companion_Popular_Music_Analysis__Biamonte_rhythmic_fctns-13_chapter.pdf",
+        "licence": "resume, aucun texte repris"
+      },
+      "test": "groove"
     }
   ]
 }

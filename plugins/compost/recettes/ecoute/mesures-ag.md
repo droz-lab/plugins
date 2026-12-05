@@ -1,4 +1,4 @@
-# Mesures du ternaire, du swing, de la batterie et des jeux de basse, etape AG (compost_moteur_rythme, moteur 0.25.0)
+# Mesures du ternaire, du swing, de la batterie et des jeux de basse, etape AG (compost_moteur_rythme, moteur 0.26.0)
 
 Regle 17 de paliers/CHAINE-6.md. Refaire : `compost_moteur_rythme <savoir> <recettes> --verifier` (test ctest compost_moteur_rythme).
 

@@ -1,4 +1,4 @@
-Compost, moteur 0.25.0, format de base 1
+Compost, moteur 0.26.0, format de base 1
 Recette : Etape S : o-jazz en voix elastiques (basse marchante jouee a part, voix d'accord liberees, sous la melodie) ; fa ionien, style style-jazz, tempo 132, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

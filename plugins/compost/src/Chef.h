@@ -311,6 +311,12 @@ struct Reglages
     int batterieSwing = 0;
     int batterieFantomes = fantomesDefaut;
     int batterieOuverture = 0;
+    // Etape AH (regles groove-gabarits, accents-grille-commune, melodie-caisse-claire) : le groove de toute la piste
+    // (rang de compost::Groove, 0 : aucun) ; les accords sur les accents de la batterie (faux : leur motif) ; la grille
+    // de la melodie (rang de compost::AccentsMelodie, 0 : libre). Les valeurs par defaut redonnent la table d'avant.
+    int groove = 0;
+    bool accordsAccents = false;
+    int melodieAccents = 0;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -546,6 +552,12 @@ void appliquerGate (Table&, int gate) noexcept;
 // la batterie prend le plus grand de son swing et du ternaire, la basse calee sur le kick celui de la batterie. Rien a
 // faire (ni ternaire ni swing) : la table d'avant, a l'octet.
 void appliquerTernaire (Table&, const Reglages&) noexcept;
+// Etape AH (regle groove-gabarits) : les forces du groove, sur les dates droites (avant appliquerTernaire), puis ses
+// decalages (apres), sur toutes les lignes et les frappes des motifs ; les lignes restent triees. Aucun : rien ne change.
+void grooverForcesTable (Table&, const Reglages&) noexcept;
+void grooverDatesTable (Table&, const Reglages&) noexcept;
+constexpr int nbGrooves = 9;      // compost::nbGrooves (meme rang)
+constexpr int nbAccentsMelodie = 3; // libre, batterie, accords (compost::AccentsMelodie)
 
 // Etape AF : les ornements d'accords des reglages (type, quantite, graine) dans la table : compost::orner sur les notes
 // des accords telles que la lecture les joue (motifs, durees, gate), puis sansVoix et la ligne "ornements". Sans
@@ -619,8 +631,11 @@ bool ecrireLignes (const compost::Base&, const compost::Composition&, const Regl
 // Le nombre de temps sur lequel la melodie se compose pour une mesure de l'hote de "temps" noires (2, 3 ou 4 : ce que
 // le moteur sait faire ; pair avec deux accords par mesure).
 int grilleMelodie (int temps, int accordsParMesure) noexcept;
+// Etape AH : "batterie" (dates en noires d'une case de "noiresCaseBasse", forces du patron) sert a la grille de la
+// melodie (reglage melodieAccents) ; les attaques des accords se lisent sur les frappes de la table.
 bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
-                    double noiresCaseBasse, Table&, std::string& erreur, const std::vector<double>& courbe = {});
+                    double noiresCaseBasse, Table&, std::string& erreur, const std::vector<double>& courbe = {},
+                    const compost::LigneRole& batterie = {});
 
 //==============================================================================
 // Le rang et la liste (etape G ; cadrage du catalogue, sections 2.4 a 2.7).

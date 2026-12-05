@@ -53,6 +53,7 @@ add_library(compost_moteur STATIC
   src/tension.cpp
   src/ornements.cpp
   src/ternaire.cpp
+  src/groove.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -73,6 +74,7 @@ add_library(compost_moteur STATIC
   include/compost/tension.h
   include/compost/ornements.h
   include/compost/ternaire.h
+  include/compost/groove.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -116,6 +118,7 @@ add_executable(compost_moteur_tests
   tests/tension_tests.cpp
   tests/ornements_tests.cpp
   tests/ternaire_tests.cpp
+  tests/groove_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")

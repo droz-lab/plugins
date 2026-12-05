@@ -1,6 +1,7 @@
 #pragma once
 
 #include "compost/accords.h"
+#include "compost/groove.h"
 #include "compost/lignes.h"
 #include "compost/ornements.h"
 #include "compost/progression.h"
@@ -92,6 +93,11 @@ struct Recette
     // Etape AG (regle rythme-ternaire ; question 25 a) : toute la piece en ternaire, a l'export MIDI (la partition et le
     // rapport restent ecrits droit). Faux : comme avant, a l'octet.
     bool ternaire = false;
+    // Etape AH (regles groove-gabarits, accents-grille-commune) : le groove de toute la piece, pose a l'export MIDI
+    // ("groove", racine ; aucun : comme avant, a l'octet) ; les accords sur les accents de la batterie
+    // ("harmonie.accents": "batterie" ; faux : leur motif, comme avant).
+    Groove groove = Groove::aucun;
+    bool accentsAccords = false;
     ReglagesOrnements ornements;       // etape AF : harmonie.ornements (quantite 0 : aucun, l'export d'avant)
 
     int voix = 0;                      // 0 = "auto"
@@ -113,6 +119,11 @@ struct Recette
     // Section "roles" (paliers/PALIER-3.md, etape M) : lignes posees sur les accords. Vide : les fichiers d'avant.
     Roles roles;
 };
+
+// Etape AH : le motif que jouent les accords de la composition (harmonie.accents "batterie" : les accents de la batterie ;
+// sinon harmonie.motif compile ; sans motif : vide, le plaque).
+struct Composition;
+MotifCompile motifDesAccords (const Base&, const Composition&);
 
 // Lit une recette JSON. Un champ inconnu, d'un mauvais type ou hors bornes, un mode, un style, une tonique
 // ou un profil d'ecriture absents de la base : erreur qui nomme le champ, aucune recette rendue.
