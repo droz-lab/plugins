@@ -31,7 +31,7 @@ input::placeholder{color:#8E979F}
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>
       </button>
     </div>
-    <div style="width: 260px; text-align: right; font-size: 11px; color: #8E979F">maquette AB · d'après 0.1.19</div>
+    <div style="width: 260px; text-align: right; font-size: 12px; color: #8E979F">maquette AB · d'après 0.1.19</div>
     <sc-if value="{{ menuJoue }}" hint-placeholder-val="{{ false }}">
       <div style="position: absolute; top: 40px; left: 560px; z-index: 20; width: 200px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; padding: 6px 0; box-shadow: none">
         <div style="font-size: 12px; color: #8E979F; padding: 4px 12px 6px">Cette piste joue</div>
@@ -135,7 +135,7 @@ input::placeholder{color:#8E979F}
   <div style="flex: 1 1 0px; min-height: 0; display: flex; gap: 12px; padding: 0 16px 12px">
     <div style="flex: 1 1 0px; min-width: 0; background: #22262B; border-radius: 3px; display: flex; flex-direction: column; padding: 8px 12px 12px 0; box-sizing: border-box">
       <div style="height: 30px; flex: 0 0 30px; display: flex">
-        <div style="width: 132px; padding-left: 12px; box-sizing: border-box; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F; display: flex; align-items: center">PARTITION</div>
+        <div style="width: 132px; padding-left: 12px; box-sizing: border-box; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F; display: flex; align-items: center; gap: 8px">PARTITION<sc-if value="{{ estChef }}" hint-placeholder-val="{{ true }}"><button onMouseEnter="{{ aideAjout }}" aria-label="Ajouter un rôle" style="height: 20px; padding: 0 6px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #8E979F; font-size: 12px; font-family: 'Hanken Grotesk', sans-serif">+ rôle</button></sc-if></div>
         <div style="flex: 1 1 0px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0px">
           <sc-for list="{{ cases }}" as="c" hint-placeholder-count="4">
             <button onClick="{{ c.ouvrir }}" onMouseEnter="{{ aideCase }}" style="{{ c.style }}"><span style="font-size: 16px">{{ c.ch }}</span> <span style="font-size: 12px; color: #8E979F">{{ c.nom }}</span></button>
@@ -156,6 +156,7 @@ input::placeholder{color:#8E979F}
               <sc-if value="{{ r.replie }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #8E979F">▸</span></sc-if>
               <sc-if value="{{ r.ouvert }}" hint-placeholder-val="{{ true }}">
                 <svg width="13" height="12" viewBox="0 0 13 12" role="img" aria-label="Muet" style="margin-left: auto; margin-right: 4px"><path d="M1 4 H3.5 L6.5 1.5 V10.5 L3.5 8 H1 Z" fill="#8E979F"></path><path d="M8.5 4 Q10 6 8.5 8" fill="none" stroke="#8E979F" stroke-width="1.2"></path></svg>
+                <sc-if value="{{ r.retirable }}" hint-placeholder-val="{{ true }}"><svg width="9" height="9" viewBox="0 0 9 9" role="img" aria-label="Retirer la portée" style="margin-right: 6px"><path d="M1 1 L8 8 M8 1 L1 8" stroke="#8E979F" stroke-width="1.3"></path></svg></sc-if>
               </sc-if>
             </div>
             <div style="flex: 1 1 0px; position: relative; height: 100%">
@@ -180,7 +181,7 @@ input::placeholder{color:#8E979F}
     <sc-if value="{{ estChef }}" hint-placeholder-val="{{ true }}">
       <div style="width: 348px; flex: 0 0 348px; background: #22262B; border-radius: 3px; padding: 10px 12px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
         <div style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F">PROGRESSIONS</div>
-        <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px" onMouseEnter="{{ aideStyles }}">
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px" onMouseEnter="{{ aideStyles }}">
           <sc-for list="{{ styles }}" as="s" hint-placeholder-count="12">
             <button onClick="{{ s.pick }}" style="{{ s.style }}">{{ s.nom }}</button>
           </sc-for>
@@ -193,7 +194,7 @@ input::placeholder{color:#8E979F}
           <sc-for list="{{ progs }}" as="p" hint-placeholder-count="8">
             <button onClick="{{ p.pick }}" onMouseEnter="{{ aideListe }}" style="{{ p.style }}">
               <span style="width: 18px; color: #8E979F; font-size: 12px">{{ p.n }}</span>
-              <span style="flex: 1 1 0px; text-align: left; font-size: 14px">{{ p.ch }}<span style="display: block; font-size: 11px; color: #8E979F">{{ p.fam }}</span></span>
+              <span style="flex: 1 1 0px; text-align: left; font-size: 14px">{{ p.ch }}<span style="display: block; font-size: 12px; color: #8E979F">{{ p.fam }}</span></span>
               <span style="font-size: 12px; color: #8E979F">{{ p.part }}</span>
             </button>
           </sc-for>
@@ -232,10 +233,10 @@ input::placeholder{color:#8E979F}
         </div>
       </div>
       <div style="flex: 1 1 0px"></div>
-      <sc-if value="{{ caseFermee }}" hint-placeholder-val="{{ true }}">
-        <input aria-label="Taper un chiffrage" placeholder="Ou taper" style="width: 96px; height: 26px; box-sizing: border-box; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; padding: 0 8px; font-family: 'Hanken Grotesk', sans-serif">
-      </sc-if>
-      <sc-if value="{{ caseOuverteB }}" hint-placeholder-val="{{ false }}">
+    </div>
+  </sc-if>
+  <sc-if value="{{ caseOuverteB }}" hint-placeholder-val="{{ false }}">
+    <div style="height: 50px; flex: 0 0 50px; display: flex; align-items: flex-end; gap: 12px; padding: 0 16px 10px 160px; box-sizing: border-box">
         <div style="display: flex; flex-direction: column; gap: 3px" onMouseEnter="{{ aideDureeCase }}">
           <span style="font-size: 12px; color: #8E979F">Durée de cet accord</span>
           <div style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden">
@@ -248,8 +249,11 @@ input::placeholder{color:#8E979F}
           <span style="font-size: 12px; color: #8E979F">Motif de cet accord</span>
           <button onClick="{{ nextMotifCase }}" style="height: 26px; width: 120px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">{{ motifCase }}</button>
         </div>
+        <div style="display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 12px; color: #8E979F">Ou taper</span>
+          <input aria-label="Taper un chiffrage" placeholder="chiffrage" style="width: 110px; height: 26px; box-sizing: border-box; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; padding: 0 8px; font-family: 'Hanken Grotesk', sans-serif">
+        </div>
         <button onClick="{{ fermerCase }}" aria-label="Fermer la case" style="width: 26px; height: 26px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #8E979F; font-size: 14px">×</button>
-      </sc-if>
     </div>
   </sc-if>
 
@@ -263,7 +267,7 @@ input::placeholder{color:#8E979F}
             <span style="{{ c.titreStyle }}">{{ c.titre }}</span>
             <span style="font-size: 12px; color: #8E979F">· {{ c.quoi }}</span>
             <span style="flex: 1 1 0px"></span>
-            <span onMouseEnter="{{ aideClip }}" style="font-size: 11px; color: #8E979F; border: 1px solid #3A4047; border-radius: 3px; padding: 1px 5px; display: flex; align-items: center; gap: 4px"><svg width="6" height="10" viewBox="0 0 6 10" aria-hidden="true"><circle cx="1.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="8" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="8" r="1" fill="#8E979F"></circle></svg>clip</span>
+            <span onMouseEnter="{{ aideClip }}" style="font-size: 12px; color: #8E979F; border: 1px solid #3A4047; border-radius: 3px; padding: 1px 5px; display: flex; align-items: center; gap: 4px"><svg width="6" height="10" viewBox="0 0 6 10" aria-hidden="true"><circle cx="1.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="8" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="8" r="1" fill="#8E979F"></circle></svg>clip</span>
           </div>
           <button onClick="{{ c.next }}" onMouseEnter="{{ c.survol }}" aria-label="Motif suivant" style="height: 16px; background: transparent; border: 0; padding: 0; position: relative; display: block; width: 100%">
             <div style="position: absolute; left: 0px; right: 0px; top: 7px; height: 2px; background: #3A4047"></div>
@@ -350,7 +354,7 @@ const REGLAGES = {
       { id: "sons", label: "Sons", type: "seg", opts: ["Triades","Quatre sons"], def: 0, aide: "Triades ou accords de quatre sons." },
       { id: "conduite", label: "Conduite des voix", type: "seg", opts: ["Classique","En bloc"], def: 0, aide: "Classique : chaque voix a son chemin, comme un chœur. En bloc : les voix bougent ensemble, comme un pad." } ],
     plus: [
-      { id: "longA", label: "Longueur des notes", type: "pct", def: 5, aide: "Avant : « Gate ». La part de chaque frappe du motif qui sonne : 100 % tel qu'écrit, moins = plus détaché." },
+      { id: "longA", label: "Longueur des notes", type: "pct", pas: [10, 25, 50, 75, 100], def: 4, aide: "Avant : « Gate ». La part de chaque frappe du motif qui sonne : 100 % tel qu'écrit, moins = plus détaché." },
       { id: "communes", label: "Notes communes", type: "seg", opts: ["Tenues","Rejouées"], def: 0, aide: "Une note commune à deux accords voisins : tenue, ou rejouée à chaque accord (piano, guitare)." } ] },
   basse: { facade: [
       { id: "approche", label: "Approche", type: "menu", opts: L.basse_approche, def: 0, aide: "La note juste avant l'accord suivant." },
@@ -359,7 +363,7 @@ const REGLAGES = {
   arpege: { facade: [
       { id: "vitesse", label: "Vitesse", type: "menu", opts: L.arpege_vitesse, def: 0, aide: "Durée d'un pas de l'arpège, en valeur de note." },
       { id: "octaves", label: "Octaves", type: "seg", opts: ["1","2","3","4"], def: 0, aide: "Sur combien d'octaves l'arpège monte avant de repartir." },
-      { id: "longArp", label: "Longueur des notes", type: "pct", def: 1, aide: "Avant : « Gate ». Durée de chaque note en part du pas : moins de 100 % détaché." } ],
+      { id: "longArp", label: "Longueur des notes", type: "pct", pas: [10, 25, 50, 100, 150, 200], def: 0, aide: "Avant : « Gate ». Durée de chaque note en part du pas : moins de 100 % détaché." } ],
     plus: [
       { id: "repart", label: "Repart", type: "seg", opts: ["Accord","Mesure","Continu","Proche"], def: 0, aide: "Avant : « Redémarrage ». Où l'arpège repart du début." } ] },
   melodie: { facade: [
@@ -370,7 +374,7 @@ const REGLAGES = {
     plus: [
       { id: "ornements", label: "Ornements", type: "pct", def: 0, aide: "Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard." },
       { id: "silences", label: "Silences", type: "pct", def: 0, aide: "Chance qu'une note d'au moins un temps s'arrête à sa moitié et laisse un silence." },
-      { id: "repetees", label: "Notes répétées", type: "seg", opts: ["Liées","Rejouées"], def: 0, aide: "Deux mêmes notes qui se suivent : une seule note tenue, ou la note repart." },
+      { id: "repetees", label: "Notes répétées", type: "seg", opts: ["Rejouées","Liées"], def: 1, aide: "Deux mêmes notes qui se suivent : une seule note tenue, ou la note repart." },
       { id: "glide", label: "Glide", type: "seg", opts: ["Éteint","Allumé"], def: 0, aide: "Allumé : deux notes qui se suivent se chevauchent un peu, pour le portamento d'un synthé mono." } ] },
   batterie: { facade: [
       { id: "vitB", label: "Vitesse", type: "seg", opts: ["/4","/2","x1","x2","x4"], def: 2, aide: "Vitesse de lecture du rythme, calée sur la mesure." },
@@ -445,7 +449,7 @@ class Component extends DCLogic {
 
     // Partition : lignes, notes, portees repliees du pupitre.
     const rows = ROLES.map(function (r) {
-      const ouvert = chef || r.id === affiche || r.id === s.joue || !!s.deplie[r.id];
+      const ouvert = chef || r.id === s.joue || !!s.deplie[r.id];
       const estAffiche = r.id === affiche;
       const batt = r.id === "batterie";
       const lignes = [0,1,2,3,4].map(function (i) {
@@ -468,7 +472,13 @@ class Component extends DCLogic {
         boite: "display: flex; cursor: pointer; position: relative; z-index: 1; box-sizing: border-box; border-radius: 3px; "
           + (ouvert ? "flex: 1 1 0px; min-height: 0; " : "flex: 0 0 26px; ")
           + (estAffiche ? "box-shadow: inset 0 0 0 1px #8E979F" : ""),
-        afficher: function () { const d = Object.assign({}, s.deplie); if (!chef && !ouvert) d[r.id] = true; else if (!chef && r.id !== s.joue && r.id === affiche) d[r.id] = false; self.setState({ affiche: r.id, deplie: d, aide: "Portée " + r.nom + " affichée : ses réglages sont en bas. Ce clic ne change pas le rôle joué (menu « joue » en haut)." }); },
+        afficher: function () {
+          const d = Object.assign({}, s.deplie);
+          if (!chef && r.id !== s.joue && ouvert && r.id === affiche) { d[r.id] = false; self.setState({ deplie: d, affiche: s.joue, aide: "Portée " + r.nom + " repliée." }); return; }
+          if (!chef && r.id !== s.joue) d[r.id] = true;
+          self.setState({ affiche: r.id, deplie: d, aide: "Portée " + r.nom + " affichée : ses réglages sont en bas. Ce clic ne change pas le rôle joué (menu « joue » en haut)." + (chef ? "" : " Reclic : la replier.") });
+        },
+        retirable: chef,
         survol: dire(chef ? "Clic sur une portée : l'afficher (ses réglages en bas). Le rôle JOUÉ se choisit en haut, à droite du titre. Muet et retirer : au survol du nom." : "Pupitre : sa portée ouverte, les autres repliées. Clic sur une portée repliée : la déplier et voir ses réglages.")
       };
     });
@@ -501,16 +511,16 @@ class Component extends DCLogic {
     const liste = reg.facade.concat(plusOuvert ? reg.plus : []);
     const reglages = liste.map(function (c) {
       const val = s.v[c.id];
-      const next = function () { const v = Object.assign({}, s.v); v[c.id] = (val + 1) % (c.type === "pct" ? PCTS.length : c.opts.length); self.setState({ v: v }); };
+      const next = function () { const v = Object.assign({}, s.v); v[c.id] = (val + 1) % (c.type === "pct" ? (c.pas || PCTS).length : c.opts.length); self.setState({ v: v }); };
       const g = { label: c.label, estSeg: c.type === "seg", estMenu: c.type === "menu", estPct: c.type === "pct", next: next, survol: dire(c.label + " : " + c.aide) };
       if (c.type === "seg") g.opts = c.opts.map(function (o, i) { return { nom: o, style: segStyle(i === val), pick: function () { const v = Object.assign({}, s.v); v[c.id] = i; self.setState({ v: v }); } }; });
       else g.opts = [];
       if (c.type === "menu") g.val = c.opts[val];
       if (c.type === "pct") {
-        const p = PCTS[val];
+        const pas = c.pas || PCTS, p = pas[val], f = Math.round(p / pas[pas.length - 1] * 100);
         g.val = p + " %";
-        g.rempli = "position: absolute; left: 0px; top: 0px; height: 2px; background: #FF5B1F; width: " + p + "%";
-        g.poignee = "position: absolute; top: -6px; width: 2px; height: 14px; background: #ECEFF1; left: " + p + "%";
+        g.rempli = "position: absolute; left: 0px; top: 0px; height: 2px; background: #FF5B1F; width: " + f + "%";
+        g.poignee = "position: absolute; top: -6px; width: 2px; height: 14px; background: #ECEFF1; left: " + f + "%";
       }
       return g;
     });
@@ -550,7 +560,7 @@ class Component extends DCLogic {
     const styles = L.styles.map(function (nom, k) {
       const on = !!s.styles[k];
       return { nom: nom, pick: function () { const st = Object.assign({}, s.styles); st[k] = !on; self.setState({ styles: st }); },
-        style: "height: 22px; padding: 0 2px; border-radius: 3px; font-size: 11px; white-space: nowrap; overflow: hidden; " + (on ? "background: #FF5B1F; color: #0E0F11; border: 1px solid #FF5B1F" : "background: #0E0F11; color: #8E979F; border: 1px solid #3A4047") };
+        style: "height: 22px; padding: 0 2px; border-radius: 3px; font-size: 12px; white-space: nowrap; overflow: hidden; " + (on ? "background: #FF5B1F; color: #0E0F11; border: 1px solid #FF5B1F" : "background: #0E0F11; color: #8E979F; border: 1px solid #3A4047") };
     });
     const progs = L.prog.map(function (p, i) {
       const on = i === s.prog;
@@ -626,6 +636,7 @@ class Component extends DCLogic {
       aideDureeCase: dire("Durée de cet accord, en mesures : comme le cycle, ou 1/2, 1, 2, 4."),
       aideMotifCase: dire("Motif de cet accord : comme le rôle, ou un motif à lui."),
       aideClip: dire("Clip : à tirer vers une piste MIDI de Live, dépose le cycle de ce rôle en clip."),
+      aideAjout: dire("+ rôle : remet la portée d'un rôle retiré (le rôle rejoue, avec ses réglages). La croix d'une portée la retire."),
       aidePlus: dire("Plus : les autres réglages de ce rôle (repliés par défaut, ouverts ou fermés pour chaque rôle).")
     };
   }

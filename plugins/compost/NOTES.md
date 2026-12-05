@@ -1080,5 +1080,9 @@ Chaine 6, `paliers/CHAINE-6.md`. Pas de code du plugin, pas de nouvelle version.
   hierarchie de texte et grille, info-bulles devenues fausses depuis AA : partition, portees, Mode, Port MIDI).
 - References lues le 05/12 (Scaler 3, Cthulhu, Captain Chords, Live 12, Ozone, ShaperBox 3, NN/g, IxDF, Apple HIG) :
   PALIER-5.md section 7, avec ce qui n'a pas pu etre lu.
+- Relecture par un second agent : hauteurs du tableau 2.1 corrigees, questions 1, 4 et 5 signalent ce qui contredit
+  les retours du 04/12, questions 2 et 7 disent que AB2 applique deja l'option a, gestes qui changent encore le role
+  joue (double-clic, menu du pupitre) ajoutes a AB2 ; maquette : portee repliee du pupitre qui ne se repliait plus,
+  saisie du chiffrage seulement case ouverte, ordre de Notes repetees, plages des gates, croix et "+ role", textes a 12.
 - Mesures (regle 17) : sans objet (pas de musique touchee). Pas de MP3.
 

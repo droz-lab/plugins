@@ -34,16 +34,16 @@ De haut en bas, sept bandes empilees sans hierarchie entre elles :
 
 | Zone | Ce qu'on voit | Hauteur |
 |---|---|---|
-| Bandeau superieur | Mode (Chef/Pupitre), Sortie, Chiffrage, Port MIDI, Redemarrage, Ecoute, Taille, etat a droite | 52 |
-| Macros | page (Jeu), 8 potards avec noms sur deux lignes, de, Annuler | 64 |
+| Bandeau superieur | Mode (Chef/Pupitre), Sortie, Chiffrage, Port MIDI, Redemarrage, Ecoute, Taille, etat a droite | 50 |
+| Macros | page (Jeu), 8 potards avec noms sur deux lignes, de, Annuler | 52 |
 | Forme | Forme du morceau, 8 pads "Partie 1" a "Partie 8", Enchainer | 38 |
 | Tonalite | Tonique, Mode | 38 |
-| Partition + banque | 5 portees (haut-parleur, x par portee) ; a droite 12 etiquettes de style, recherche, famille, liste, Commune -> Rare, de | 290 |
-| Selecteur | "Accords a glisser", phrase d'aide permanente, 7 accords du mode, 10 emprunts | 100 |
+| Partition + banque | 5 portees (haut-parleur, x par portee) ; a droite 12 etiquettes de style, recherche, famille, liste, Commune -> Rare, de (la banque monte jusqu'a la ligne Tonalite : 340) | 290 |
+| Selecteur | "Accords a glisser", phrase d'aide permanente, 7 accords du mode, 10 emprunts | 102 |
 | Motifs + reglages du role | 5 colonnes (nom, Clip, curseur, menu), puis les autres reglages du role affiche | 140 |
 
 Compte : environ 95 controles cliquables visibles en meme temps (7 en haut, 11 dans les macros, 10 pour la forme, 2
-pour la tonalite, 11 sur les portees, 17 dans la banque, 17 dans le selecteur, 15 dans les colonnes de motifs, 4 a 8
+pour la tonalite, 10 sur les portees, 17 dans la banque, 17 dans le selecteur, 15 dans les colonnes de motifs, 4 a 8
 pour le role). La partition, qui est le coeur ("elle centralise les roles", retour 7 du 04/12), n'a que 290 points
 sur 880, a peine plus que le bandeau des motifs et le selecteur reunis.
 
@@ -54,7 +54,8 @@ des macros et des pads ("Partie 6", "Accords : notes com...") deviennent diffici
 
 ### 2.3 Pupitre (`pupitre-100-melodie.png`, `pupitre-100-batterie.png`, `pupitre-75-basse.png`)
 
-- Le bandeau superieur et les macros restent identiques au chef (11 + 7 controles), alors qu'un pupitre ne compose pas.
+- Le bandeau superieur et les macros restent identiques au chef (7 controles en haut, 11 dans les macros), alors qu'un
+  pupitre ne compose pas.
 - Une phrase d'en-tete longue ("Pupitre de la melodie : suit le chef. Tonalite : La eolien (mineur naturel). Clic sur
   le nom de la portee : le menu des roles ; ce qu'on regle ici s'ecrit dans le chef.").
 - Une seule portee centree dans 500 points de haut : environ 60 % de la fenetre est vide.
@@ -65,7 +66,7 @@ des macros et des pads ("Partie 6", "Accords : notes com...") deviennent diffici
 
 1. Deux bandes pour le morceau (Forme, puis Tonique et Mode) alors qu'elles tiennent sur une ligne.
 2. Les 8 pads "Partie 1" a "Partie 8" en forme Boucle : huit boutons pour une seule partie.
-3. Le selecteur occupe 100 points en permanence, avec une phrase d'aide de deux lignes, meme quand aucune case n'est
+3. Le selecteur occupe 102 points en permanence, avec une phrase d'aide de deux lignes, meme quand aucune case n'est
    ouverte.
 4. Dans la banque, 3 rangees d'etiquettes de style pour une liste qui ne montre que 3 progressions a la fois.
 5. Tous les reglages de chaque role a plat, sur une rangee : 8 pour la melodie, 7 pour les accords.
@@ -90,7 +91,7 @@ des macros et des pads ("Partie 6", "Accords : notes com...") deviennent diffici
 |---|---|---|
 | Mode (Chef / Pupitre) | meme mot que le mode musical, juste dessous | pas de libelle : un interrupteur "Chef / Pupitre" |
 | Sortie : Son role / Tous | "sortie" de quoi ? | "Envoie : ce role / tous les roles" |
-| Port MIDI | technique, utile une fois | dans les reglages de l'instance |
+| Port MIDI | technique, utile une fois | petit menu compact dans le bandeau (question 1) |
 | Redemarrage (instance) | evoque un redemarrage du plugin | "Changements : tout de suite / a la mesure / au cycle" |
 | Redemarrage (arpege) | autre sens que le precedent | "Repart : a chaque accord / mesure / jamais / au plus proche" |
 | Gate (accords, arpege) | jargon de synthe | "Longueur des notes" (detache -> lie) |
@@ -108,8 +109,8 @@ autres en gris" ; Port MIDI parle de "Sortie sur 4 voix".
 
 - Libelles en capitales de 11 points (Lexend Exa), sous le minimum de 12 points fixe par PALIER-4.md 4.11 ; des noms
   coupes : "Accords : notes com...", "NOTES DE PASS...".
-- Trois styles de libelles se cotoient : capitales au-dessus des controles, texte gris sous les potards des macros (sur
-  deux lignes, alignes a gauche sur un potard centre), texte blanc dans les pads.
+- Trois styles de libelles se cotoient : capitales au-dessus des controles, texte gris a droite des potards des macros
+  (sur deux lignes, nom au-dessus de la valeur), texte blanc dans les pads.
 - Les colonnes ne s'alignent pas d'une bande a l'autre : la forme, la tonalite, la partition et les motifs ont chacune
   leur propre decoupage horizontal ; seule la banque (360 points a droite) tient une ligne verticale.
 - L'orange marque a la fois le role joue (barre), la case jouee (cadre), les valeurs des potards et le style allume :
@@ -141,11 +142,11 @@ autres en gris" ; Port MIDI parle de "Sortie sur 4 voix".
 |---|---|---|
 | En-tete | logo, COMPOST, version | logo, COMPOST, puis a droite du titre "joue : Accords" (le role JOUE, menu ; question 1 du 05/12) ; version |
 | Bandeau de l'instance | 7 controles, curseurs a crans de 100 a 180 points | une ligne : Chef / Pupitre (interrupteur), Envoie, Chiffrage, Changements, Port MIDI en petits menus valeur seule ; Ecoute (casque et volume) ; etat sur une ligne ; Taille au coin et dans un menu discret |
-| Macros | 8 potards, noms sur deux lignes | 8 potards alignes sur la grille, nom d'une ligne (12) et valeur (14) ; page, de et Annuler aux deux bouts ; repliables en une ligne (question 3) |
-| Morceau | deux bandes (forme ; tonique et mode) | une ligne : Tonalite (La, Eolien), Forme, Parties (pads a la taille de leur nom ; en Boucle, emplacements 1 a 8), Enchainer |
+| Macros | 8 potards, noms sur deux lignes | 8 potards alignes sur la grille, nom d'une ligne (12) et valeur (14) sous le potard ; page, de et Annuler aux deux bouts ; la maquette montre aussi le repli en une ligne (option b de la question 3, a essayer) |
+| Morceau | deux bandes (forme ; tonique et mode) | une ligne : Tonalite (La, Eolien), Forme, Parties (pads a la taille de leur nom ; en Boucle, emplacements 1 a 8), Enchainer. Ordre inverse du retour du 04/12 (forme puis tonalite) : la tonalite devant parce qu'elle vaut pour tout le morceau ; a trancher (question 4) |
 | Partition | 290 points, portees serrees | 420 points ; nom de portee, muet et retirer au survol ; le role affiche encadre, le role joue marque d'un point orange |
-| Banque | 12 etiquettes sur 3 rangees, 3 lignes de liste | etiquettes plus petites sur 2 rangees de 6, 8 lignes de liste, Commune -> Rare et de en bas |
-| Selecteur | 100 points, phrase d'aide permanente | une rangee de 48 points : "Case 1 : i" (ou "Accords"), Du mode, Emprunts, saisie ; la duree et le motif de la case apparaissent quand une case est ouverte ; l'aide passe dans le pied |
+| Banque | 12 etiquettes sur 3 rangees, 3 lignes de liste | etiquettes plus basses (22 points, texte 12), 8 lignes de liste, Commune -> Rare et de en bas |
+| Selecteur | 100 points, phrase d'aide permanente | une rangee de 52 points : "Case 1 : i" (ou "Accords"), Du mode, Emprunts ; quand une case est ouverte, une seconde rangee avec sa duree, son motif et la saisie du chiffrage (comme dans le plugin, la saisie n'existe que case ouverte) ; l'aide passe dans le pied |
 | Roles | 5 colonnes, puis tous les reglages du role affiche | 5 colonnes (nom, poignee du clip, curseur, menu) ; dessous "Reglages : Melodie" avec 4 reglages et "Plus" |
 | Pied | etat (doublon) | aide du controle survole, comme la barre d'aide de ShaperBox |
 | Pupitre | memes bandeaux que le chef, une portee perdue dans 500 points | memes en-tete et macros ; sa portee ouverte en grand, les autres repliees en lignes fines avec leur nom, un clic les deplie (question 2 du 05/12) ; ses reglages sur toute la largeur |
@@ -163,24 +164,31 @@ Reglages en facade par role (le reste derriere "Plus") :
 ## 5. Ce que l'etape AB2 en prend sans attendre dimanche
 
 Decoule des decisions deja prises (regle 18, CHAINE-6.md) : le role joue en haut a droite du titre ; un clic sur une
-portee l'affiche seulement ; les portees repliees du pupitre ; les reglages avances repliables par role ("Plus") ; la
-hierarchie de texte (section 3, point 3) et les alignements sur la grille ; les info-bulles fausses (2.6). Le reste
+portee l'affiche seulement, et les deux gestes qui changent encore le role joue disparaissent (double-clic sur le nom
+de portee, Cycle.cpp ; menu des roles du pupitre, Cycle.cpp et phrase d'en-tete du pupitre) ; les portees repliees du pupitre ; les reglages avances repliables par role ("Plus") ; la
+hierarchie de texte (section 3, point 3) et les alignements sur la grille ; les info-bulles fausses (2.6, plus celle des colonnes de motifs : "Double-clic : cette piste joue ce role",
+PluginEditor.cpp). Le reste
 (compactage du bandeau, macros repliables, ligne Morceau, selecteur d'une rangee, banque, vocabulaire, pied d'aide)
 attend les reponses de Fx.
 
-## 6. Questions pour Fx (option recommandee en premier, suivie en SUPPOSE par AB2 seulement si elle decoule d'une decision)
+## 6. Questions pour Fx
 
-1. Bandeau de l'instance : a) une ligne compacte, valeurs seules, Taille au coin ; b) Envoie, Chiffrage, Port MIDI,
-   Changements et Taille dans un tiroir (roue dentee) ; c) garder les curseurs a crans actuels.
+Option recommandee en premier. Questions 2 et 7 : AB2 applique deja l'option a avant dimanche (elle decoule de la
+consigne d'AB2) ; une reponse b ou c la fait defaire. Les autres attendent la reponse de Fx.
+
+1. Bandeau de l'instance (ton retour 2 du 04/12 voulait ces reglages en haut, "discrets et larges") : a) une ligne
+   compacte, valeurs seules dans de petits menus, Taille au coin (discret, moins large) ; b) Envoie, Chiffrage, Port MIDI,
+   Changements et Taille dans un tiroir (roue dentee ; contraire au retour 2) ; c) garder les curseurs a crans actuels.
 2. Reglages de chaque role : a) quatre en facade, les autres derriere "Plus" (replie par defaut, garde par role) ;
    b) tout visible ; c) un mode Simple / Avance pour toute la fenetre.
 3. Macros : a) toujours visibles, noms d'une ligne ; b) repliables en une ligne fine (valeurs seules) ; c) comme
    aujourd'hui.
-4. Morceau : a) tonalite, mode, forme et parties sur une seule ligne ; b) deux lignes comme aujourd'hui.
-5. Selecteur d'accords : a) une rangee compacte sous la partition, la duree et le motif de la case quand une case est
-   ouverte ; b) dans la colonne de droite, un onglet "Accord" a cote de "Progressions" (la partition gagne encore 48
-   points) ; c) comme aujourd'hui.
-6. Banque : a) etiquettes plus petites sur deux rangees, 8 lignes de liste ; b) styles dans un menu a cocher, liste
+4. Morceau : a) une seule ligne, tonalite puis forme et parties ; b) une seule ligne, forme puis tonalite (l'ordre de
+   ton retour du 04/12) ; c) deux lignes comme aujourd'hui.
+5. Selecteur d'accords : a) une rangee compacte sous la partition, une seconde rangee (duree, motif, saisie) quand une
+   case est ouverte ; b) dans la colonne de droite, un onglet "Accord" a cote de "Progressions" (la partition gagne encore 48
+   points ; contraire a ton retour 8 du 04/12, "un bandeau sous la partition") ; c) comme aujourd'hui.
+6. Banque : a) etiquettes plus basses, 8 lignes de liste ; b) styles dans un menu a cocher, liste
    plus haute encore ; c) comme aujourd'hui.
 7. Libelles : a) minuscules en police de texte (12), capitales seulement pour les titres de zone ; b) tout en capitales
    (actuel, porte a 12 points).
