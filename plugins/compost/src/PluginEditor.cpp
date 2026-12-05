@@ -275,7 +275,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            { utf8 ("Son rôle"), utf8 ("Tous") });
     curseur (ecoute, "temoin", "Écoute",
              "Écoute au casque : le petit son interne, pour entendre sans synthé (clics et batterie compris). Une pré-écoute, "
-             "pas une sortie : le vrai son vient du MIDI, vers les instruments du DAW. Son volume ; double-clic : 30 % (défaut).", 44);
+             "pas une sortie : le vrai son vient du MIDI, vers les instruments du DAW. Son volume ; double-clic : 0 (muet).", 44);
     ecoute.setTextValueSuffix (" %");
     // Roles (etape N, paliers/PALIER-3.md) : basse et arpege lies aux accords, calcules par le chef.
     {

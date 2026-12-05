@@ -202,7 +202,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "temoin", 1 },
         juce::String::fromUTF8 ("Écoute"),
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
-        30.0f, // etape AA (question 8 du 05/12, SUPPOSE a) : 30 %, le clic sur une note s'entend sans synthe
+        0.0f, // question 8 du 05/12, reponse de Fx : b, 0 % (muet) par defaut
         juce::AudioParameterFloatAttributes().withLabel ("%")));
 
     // Palier 2, etape 2 : les reglages du chef (paliers/PALIER-2.md, "Reglages"). Identifiants figes des leur sortie.

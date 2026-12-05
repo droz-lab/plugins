@@ -151,8 +151,7 @@ struct Banc
         // les remet ; etapeWB essaie les nouveaux.
         reglagesDAvantWB (*plugin);
         reglagesDAvantY (*plugin);
-        // Etape AA : une instance neuve a l'Ecoute a 30 % (question 8). Les tests d'avant la supposent muette : le banc
-        // la remet a 0 ; etapeAA essaie le nouveau defaut.
+        // Etape AA : l'Ecoute reste a 0 % pour une instance neuve (question 8 b) ; le banc la met a 0 de toute facon.
         if (auto* e = plugin->apvts.getParameter ("temoin"))
             e->setValueNotifyingHost (e->convertTo0to1 (0.0f));
         plugin->setPlayHead (&tete);
@@ -7561,7 +7560,7 @@ void etapeAA()
         PluginProcessor p;
         auto* sortie = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("sortie"));
         auto* duree = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("duree_accord"));
-        const bool defauts = std::abs (p.apvts.getRawParameterValue ("temoin")->load() - 30.0f) < 0.01f && sortie != nullptr
+        const bool defauts = p.apvts.getRawParameterValue ("temoin")->load() == 0.0f && sortie != nullptr
                              && sortie->choices[1] == juce::String::fromUTF8 ("Tous les rôles") && duree != nullptr
                              && duree->choices == juce::StringArray { "1/2 mesure", "1 mesure", "2 mesures", "4 mesures" }
                              && juce::roundToInt (p.apvts.getRawParameterValue ("duree_accord")->load()) == 3;
@@ -7581,7 +7580,7 @@ void etapeAA()
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
         verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.20.0",
-                  "etape AA : Ecoute 30 %, Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.20.0", d);
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.20.0", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.

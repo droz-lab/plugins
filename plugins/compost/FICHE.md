@@ -88,7 +88,7 @@ defaut des instances neuves, en tete du reglage), forme de la phrase (Egale, ab,
 Melangee : les durees alternent dans la phrase), curseurs notes de passage et silences, notes repetees Liees (defaut) ou
 Rejouees, glide (notes qui se chevauchent pour le portamento d'un synthe mono), etendue montree en notes ("Mi3 a Re#4").
 Version 0.1.19 (2026-12-05, etape AA de la chaine 6, audit du 05/12) : un clic affiche une portee, un double-clic sur
-son nom la fait jouer ; un pupitre ne montre que sa portee ; Ecoute a 30 % ; sortie "Tous les roles" ; Duree, Duree de
+son nom la fait jouer ; un pupitre ne montre que sa portee ; Ecoute toujours a 0 % (question 8 b) ; sortie "Tous les roles" ; Duree, Duree de
 cet accord et Phrase en crans ; macros en 12 points ; noms de l'hote alignes sur l'interface ; macros appliquees aussi
 en export (rendu hors temps reel) ; interface plus legere (table en cache).
 
@@ -237,7 +237,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | poids_metal | Poids metal | 0 a 100 % | 0 % | Part du metal (Chordonomicon : 4 328 grilles), comme poids_electro |
 | poids_punk | Poids punk | 0 a 100 % | 0 % | Part du punk (Chordonomicon : 7 587 grilles), comme poids_electro |
 | texture | Conduite des voix (Texture avant 0.1.6) | Classique, En bloc | Classique | Curseur a crans. Classique (ex-"voix independantes") : les voix s'entendent separees, quintes et octaves paralleles, unissons et directes evites, au moins 4 voix en automatique. En bloc (ex-"voix en fusion") : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords, une voix par son de l'accord. Identifiant et valeurs inchanges |
-| sortie | Sortie | Son role, Tous les roles | Son role | Tous les roles (0.1.19, etape AA, question 9 du 05/12, SUPPOSE a ; "Les quatre voix" avant) : chaque role pose et non muet sur son canal, ensemble (basse 1, accords 2, arpege 3, melodie 4, batterie 10), pour une seule piste qui joue tout. Avant la 0.1.19 : seulement basse et accords. Une piste Batterie joue seule |
+| sortie | Sortie | Son role, Tous les roles | Son role | Tous les roles (0.1.19, etape AA, question 9 du 05/12 : a, Fx ; "Les quatre voix" avant) : chaque role pose et non muet sur son canal, ensemble (basse 1, accords 2, arpege 3, melodie 4, batterie 10), pour une seule piste qui joue tout. Avant la 0.1.19 : seulement basse et accords. Une piste Batterie joue seule |
 | basse_jeu | Basse : jeu | Suivre le motif, Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante, puis (0.1.16) Croches, Contretemps, Pedale, Fondamentale-quinte-octave, Arpege 1-3-5, Poussee, Reggae, Tumbao, Funk, Shuffle | Suivre le motif | Suivre le motif : la basse du 0.1 (voix grave realisee, jouee avec le motif d'accords, a son octave). Les autres : une ligne du moteur (regles `basse-jeu`, `basse-jeu-dessins`), dans le registre mi1 a sol3, cible sur la voix grave de l'accord au premier temps (regle `basse-cible`) : tenue, la note a chaque temps, basse alternee, octaves en croches, walking bass (chemin et approche) ; depuis 0.1.16, dix jeux de plus au bout de la liste (les valeurs d'avant ne changent pas) : un dessin d'une mesure de 4 temps repete sur la case. Menu par familles, curseur du plus simple au plus dense. Range dans les emplacements |
 | basse_approche | Basse : approche | Selon le jeu, Aucune, Diatonique, Par la quinte, Chromatique, Corpus jazz | Selon le jeu | La note juste avant l'accord suivant (regle `basse-approche`) ; selon le jeu : diatonique en marchante, aucune sinon ; corpus jazz : poids de FiloBass (`basse-approche-corpus`). Range dans les emplacements |
 | arpege_ordre | Arpege : ordre | Montant, Descendant, Montant-descendant, Montant-descendant repete, Convergent, Divergent, Pivot grave, Pivot aigu, Alberti, Melange | Montant | L'ordre des notes de l'accord (sans la voix grave), par indices du grave a l'aigu (regles `arpege-ordre`, `arpege-alberti`) ; melange seme par la graine. Range dans les emplacements |
@@ -259,7 +259,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | batterie_basse_kick | Basse et kick | Libre, Suit, Evite | Libre | Suit : une note de basse sur chaque kick, plus une au changement d'accord sans kick ; Evite : une note entre deux kicks, coupee au kick suivant (regles `batterie-basse-suit`, `batterie-basse-evite`). Sans effet avec "Suivre le motif". Depuis 0.1.10 |
 | batterie_remplissage | Remplissage | Aucun, Toutes les 4 mesures, Toutes les 8 mesures, Fin du cycle | Aucun | Une mesure (ou demi-mesure) de remplissage en fin de phrase, crash et kick au temps qui suit (regle `batterie-remplissage`) ; jazz et shuffle n'en ont pas. Depuis 0.1.10 |
 | batterie_vitesse | Vitesse de batterie | /4, /2, x1, x2, x4 | x1 | Le patron lu plus vite ou plus lentement, cale sur la mesure : x2 deux fois par mesure, /2 une mesure du patron sur deux (regle `batterie-vitesse`, d'apres la macro Vitesse du rack FLX_MIDI de Fx) ; repart a chaque section ; le remplissage garde x1. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.16 (67e reglage, retour 16 du 04/12) ; un etat d'avant : x1 |
-| temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 30 % (0 % avant 0.1.19, question 8 du 05/12, SUPPOSE a) | Niveau du petit son interne, pour entendre sans synthe, batterie comprise (0.1.11) ; une pre-ecoute, marquee d'un casque dans le bandeau superieur. A 30 % par defaut, le clic sur une note s'entend a la premiere ouverture ; un etat d'avant garde sa valeur |
+| temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 0 % (question 8 du 05/12 : b, Fx) | Niveau du petit son interne, pour entendre sans synthe, batterie comprise (0.1.11) ; une pre-ecoute, marquee d'un casque dans le bandeau superieur. |
 | redemarrage | Redemarrage | Instantane, Mesure, Cycle | Instantane | Quand un changement du chef s'entend : tout de suite (notes en cours coupees proprement), au debut de la mesure suivante, ou au retour du cycle. Un etat d'avant la 0.1.11 prend Mesure. Suivi par les pupitres. Depuis 0.1.11 |
 | muet_basse | Muet basse | Joue, Muet | Joue | La basse se tait sur toutes les pistes ; haut-parleur de sa portee ; automatisable, mappable en pad. Depuis 0.1.11 |
 | muet_accords | Muet accords | Joue, Muet | Joue | Les accords se taisent. Depuis 0.1.11 |
@@ -345,13 +345,13 @@ bandeau des motifs.
   et eteint quand il est muet, la portee s'efface a 35 %) et, sur un chef, "x" qui retire la portee (le role devient
   muet, ses reglages sont gardes ; pas la derniere). "+ Ajouter un role" sous la derniere portee remet une portee
   retiree. Portees posees gardees dans l'etat (`portees`), montrees aussi par les pupitres.
-- Depuis 0.1.19 (etape AA, question 1 du 05/12, SUPPOSE a) : cliquer une portee ou son nom l'AFFICHE (nom en clair,
+- Depuis 0.1.19 (etape AA, question 1 du 05/12 : a ; le selecteur du role joue dans le bandeau superieur arrive a AB2, le double-clic est provisoire) : cliquer une portee ou son nom l'AFFICHE (nom en clair,
   ses autres reglages dans le bandeau du bas) sans changer le role JOUE ; un double-clic sur son nom (ou sur le nom du
   role dans le bandeau des motifs) en fait le role de la piste (`partie`, ou `batterie` pour la Batterie ; barre
   orange). Avant : le clic changeait le role joue, piegeux en jam. Plus de curseur Role. Clic dans une case : on entend
   son accord et, sur un chef, elle devient la case du selecteur ; clic sur un chiffrage : la meme chose ; clic sur une
   tete de note : on l'entend seule.
-- Pupitre : sa seule portee (0.1.19, etape AA, question 2 du 05/12, SUPPOSE a, decision du 03/12 "un pupitre n'affiche
+- Pupitre : sa seule portee (0.1.19, etape AA, question 2 du 05/12 : a ; les autres repliees en une ligne : AB2 ; decision du 03/12 "un pupitre n'affiche
   que sa voix"), ni "x" ni "+" ; un clic sur son nom ouvre le menu des roles ("Cette piste joue").
 - Curseurs a crans (retour 7) : tout reglage de 5 options au plus (mode, role, sons, duree, conduite des voix, sortie,
   chiffrage, notes communes, octaves et redemarrage de l'arpege) : toutes les options ecrites

@@ -1014,8 +1014,10 @@ W".
 
 ## Etape AA : correctifs de l'audit du 05/12 (2026-12-05), version 0.1.19, moteur 0.20.0
 
-Chaine 6, `paliers/CHAINE-6.md`. Aucune reponse de Fx aux questions du 05/12 au moment de l'etape (DECISIONS.md, boucle
-lue depuis le 05/12 0 h, notes Regis : rien) : les SUPPOSE a des questions 1, 2, 8 et 9 sont suivis.
+Chaine 6, `paliers/CHAINE-6.md`. Les reponses de Fx (DECISIONS.md, 05/12 3 h 43) sont arrivees sur main pendant l'etape :
+questions 1 a, 2 a, 9 a suivies ; question 8 b (Ecoute a 0 %) appliquee. Restent pour AB2 (CHAINE-6.md) : le
+selecteur du role joue dans le bandeau superieur (question 1 : le double-clic sur le nom d'une portee, provisoire,
+disparait) et les autres portees repliees sur un pupitre (nuance de la question 2).
 
 - Cache de la table dans l'interface (`rafraichirTableAffichee`, `tableAffichee`) : copiee seulement quand son numero
   ou sa source change (avant : 160 Ko copies sous verrou a chaque evenement souris, 15 appels dont deux par mouseMove).
@@ -1025,8 +1027,7 @@ lue depuis le 05/12 0 h, notes Regis : rien) : les SUPPOSE a des questions 1, 2,
   automation directe).
 - Question 1 (SUPPOSE a) : un clic sur une portee ou le nom d'un role l'AFFICHE (ses reglages), le role JOUE ne change
   que par un double-clic sur le nom (barre orange = role joue). Question 2 (SUPPOSE a) : un pupitre ne montre que sa
-  portee ; un clic sur son nom ouvre le menu des roles. Question 8 (SUPPOSE a) : Ecoute a 30 % pour une instance
-  neuve. Question 9 (SUPPOSE a) : la sortie "Les quatre voix" devient "Tous les roles" (chaque role pose et non muet
+  portee ; un clic sur son nom ouvre le menu des roles. Question 8 (b) : Ecoute a 0 %, inchangee. Question 9 (a) : la sortie "Les quatre voix" devient "Tous les roles" (chaque role pose et non muet
   sur son canal ; lecteur de lignes a plusieurs curseurs). Un Set sauve en "4 voix" joue maintenant tous les roles.
 - Crans : Duree des accords (reordonnee 1/2, 1, 2, 4 ; etat 10, conversion de l'etat et des emplacements ; une
   automation ou une plage de macro enregistree avant echange 2 mesures et 1/2 mesure, continuite des Sets non
