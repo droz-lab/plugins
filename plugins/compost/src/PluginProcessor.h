@@ -434,7 +434,8 @@ private:
     static constexpr int lignesMax = 5; // etape AF : + la ligne des ornements d'accords
     int lignesAJouer (int (&dest)[lignesMax]) const noexcept;
     void placerLigne (double date) noexcept;              // curseurs sur la premiere note qui commence a "date" ou apres
-    void reprendreLigne (double date, int echantillon) noexcept; // notes commencees avant "date" et qui sonnent encore
+    void reprendreLigne (double date, int echantillon) noexcept; // + reprendreOrnements : la seule ligne des ornements (etape AF)
+    void reprendreOrnements (double date, int echantillon) noexcept; // notes commencees avant "date" et qui sonnent encore
     bool prochaineNoteLigne (double& date, int& quelle) const noexcept; // la plus proche, et sa ligne (rang dans lignesJouees)
     void jouerNoteLigne (double date, int echantillon, int quelle) noexcept;
     void attaquerLigne (int canal, int hauteur, int velocite, double fin, int echantillon) noexcept;
@@ -454,13 +455,14 @@ private:
     // Etape AF : la velocite d'une note de ligne ; les ornements prennent aussi la nuance de leur case (courbe de tension).
     int velociteNote (int ligne, const compost_plugin::NoteLigne& n) const noexcept
     {
-        int v = velociteLigne (ligne, n.force);
         if (ligne == compost_plugin::partieOrnements && tableJouee.cases > 0)
         {
+            // Comme le clip : un seul arrondi (velocite du role x force x nuance de la case).
             const int k = juce::jlimit (0, compost_plugin::casesMax - 1, static_cast<int> (std::floor (n.debut + 1.0e-4f)) % tableJouee.cases);
-            v = juce::jlimit (1, 127, v * (tableJouee.nuance[k] > 0 ? tableJouee.nuance[k] : 100) / 100);
+            const int centiemes = tableJouee.nuance[k] > 0 ? tableJouee.nuance[k] : 100;
+            return juce::jlimit (1, 127, velociteDe (ligne) * n.force * centiemes / (compost::forceAttaque * 100));
         }
-        return v;
+        return velociteLigne (ligne, n.force);
     }
     int lignesJouees[lignesMax] {};
     int nbLignes = 0;

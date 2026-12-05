@@ -3,14 +3,14 @@
 Responsable : fx
 
 
-> Etape AE de la chaine 6 faite (05/12, Compost 0.1.23, moteur 0.23.0) : une courbe de tension par case (energie de
-> la partie, tension de l'accord d'apres Lerdahl, arche de la phrase), lue par tous les roles (velocites), et la forme
-> qui pilote la musique : chaque partie (Intro, Couplet, Refrain...) a un profil (energie, densite, registre de la
-> melodie, cadence). Nouveau reglage "Energie de cette partie" dans la rangee de la forme (Auto par defaut, Sans = comme
-> avant). Mesure : velocite moyenne intro 74 / couplet 81 / refrain 98 (avant : 83 partout), melodie du refrain 1,8
-> demi-ton plus haut. A ecouter : `recettes/ecoute/mp3/ae-forme-avant-apres.mp3`. Voir "Etape AE" en fin de fichier.
-> Suite de la chaine : AF (ornements d'accords). Questions toujours ouvertes : Rythme harmonique par defaut (AD) ;
-> epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AF de la chaine 6 faite (05/12, Compost 0.1.24, moteur 0.24.0) : ornements d'accords sur la voix du haut,
+> un menu du type (Appoggiature, Note ajoutee, Anticipation, Les trois) et un curseur Quantite derriere "Plus" des
+> Accords (question 5 b). 0 % par defaut : rien ne change. Mesure : a 30 % d'appoggiatures, 35 % des accords ornes,
+> toutes resolues par degre ; notes ajoutees toujours dans la gamme, jamais doublees ; anticipations toutes a la croche.
+> A ecouter : `recettes/ecoute/mp3/af-ornements.mp3` (avant, appoggiature 60 %, note ajoutee, anticipation, les trois).
+> Voir "Etape AF" en fin de fichier. Suite de la chaine : AG (ternaire, swing, jeux de basse). Questions toujours
+> ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
+> https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -29,7 +29,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
-| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; modulation : chaine 6 (AI) |
+| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; modulation : chaine 6 (AI) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
@@ -66,6 +66,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   harmonique, moteur 0.22.0). Detail en fin de fichier.
 - v0.1.23 (2026-12-05) : etape AE de la chaine 6 (courbe de tension, profils des parties de la forme, reglage Energie de
   cette partie, moteur 0.23.0). Detail en fin de fichier.
+- v0.1.24 (2026-12-05) : etape AF de la chaine 6 (ornements d'accords : appoggiature, note ajoutee, anticipation, moteur
+  0.24.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -891,3 +893,77 @@ Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12
   source) ; une recette de plusieurs parties (ligne de commande) garde registre et densite de la melodie pour toute la
   piece ; l'ouverture des voix des accords eux-memes n'est pas faite (seul l'arpege s'ouvre) ; le tempo, autre indice de
   Farbood, n'est pas touche (c'est l'hote qui le donne).
+
+## Etape AF : ornements d'accords (2026-12-05), version 0.1.24, moteur 0.24.0
+
+Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 159 (AE) fusionnee a
+11:42 UTC ; verrou pose vers 12:15 UTC. Reponse de Fx suivie : question 5 b (menu du type et curseur de quantite).
+
+- Sources : Wikipedia "Nonchord tone" et "Added tone chord" (lues le 04/12, cadrage de l'etape Y) ; J. Peterson,
+  "Embellishing Tones", Open Music Theory (lu le 05/12) : appoggiature "usually on a strong part of the beat", quittee
+  par degre, "more common ... left by motion downward" ; anticipation "a chord tone heard early", "usually on a weaker
+  part of the beat", quittee par la meme note. Regle `accords-ornements` (`savoir/regles/motifs.json`).
+- Moteur (`compost/ornements.h`, `ornements.cpp`) : `orner` pose les ornements sur des notes deja rythmees
+  (`rythmerAccords`), voix du haut seulement ; un tirage par accord (`Usage::accordOrnement`, nouveau numero 14) compare
+  a la quantite ; le type de chaque accord est choisi d'abord, une appoggiature et l'anticipation de l'accord suivant
+  (meme voix) gardent celle dont le tirage est le plus petit : plus de quantite garde les ornements d'avant.
+  Appoggiature : degre de la gamme au-dessus (1 ou 2 demi-tons), la moitie de la premiere frappe (une noire au plus),
+  resolution a 0,8 de la force ; une frappe de moins d'une croche est remplacee, la suivante resout. Note ajoutee : add9
+  (2 fois sur 3) ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix au plus loin des notes de
+  l'accord, pas sous le sol 3, suit les frappes du haut a 0,85. Anticipation : la note du haut de l'accord suivant, une
+  croche avant, si elle n'est pas deja dans l'accord d'avant ; la voix du haut d'avant (et une note ajoutee de meme
+  hauteur) s'arrete la. Recette : `harmonie.ornements` { type, quantite } ; l'export MIDI les pose (un plaque fusionne
+  les accords repetes, comme avant ; quantite 0 : l'export d'avant a l'octet).
+- Plugin : reglages `accords_ornement` (75e, Appoggiature / Note ajoutee / Anticipation / Les trois) et
+  `accords_ornements` (76e, 0 a 100 %, defaut 0), en fin de liste, ranges dans les emplacements, suivis par les pupitres
+  (reglages des Accords, `nbReglagesRoles` 31) ; menu sur une demi-colonne et curseur derriere "Plus" des Accords (regle
+  18). `ecrireOrnements` (Chef.cpp) appelle `orner` sur les notes que la lecture joue (motifs, durees, gate), puis remplit
+  `Table::sansVoix` (la voix du haut des accords dont le haut change) et la ligne `Table::ornements` (partie 5, canal des
+  accords, nuance de la case a la lecture). `frapper` saute les voix de `sansVoix` ; la ligne joue avec les Accords
+  (`lignesMax` 5) ; `notesDuRole` (clip, portee) fait le meme calcul (hauteur hors bornes pour les voix laissees, puis la
+  ligne). `memeJeu` compare aussi `sansVoix` et la ligne ; une nouvelle table prise au milieu d'un accord rattaque la
+  voix du haut de la ligne comme ses frappes (`reprendreOrnements`). Recette du plugin : `harmonie.ornements` quand la
+  quantite est au-dessus de 0. Etat inchange (version 10) : un etat d'avant prend 0 %.
+- Mesures (regle 17) : `compost_moteur_ornements --verifier` (nouveau test), tableau complet :
+  `recettes/ecoute/mesures-af.md`. 71 recettes d'ecoute, accords seuls avec leur motif :
+
+| Type | Quantite | Accords ornes | Voix du haut etrangere aux changements | Attaques du haut par accord | Appoggiatures resolues par degre | Notes ajoutees dans la gamme / doublees / ecart moyen | Anticipations a la croche |
+|---|---|---|---|---|---|---|---|
+| avant (aucun) | 0 % | 0.00 | 0.00 | 1.84 | - | - | - |
+| appoggiature | 30 % | 0.35 | 0.32 | 2.17 | 169 / 169 | - | - |
+| appoggiature | 60 % | 0.57 | 0.52 | 2.39 | 277 / 277 | - | - |
+| appoggiature | 100 % | 1.00 | 0.91 | 2.79 | 485 / 485 | - | - |
+| note ajoutee | 30 % | 0.26 | 0.00 | 1.84 | - | 125 / 0 / 1.94 | - |
+| note ajoutee | 60 % | 0.42 | 0.00 | 1.84 | - | 203 / 0 / 2.19 | - |
+| note ajoutee | 100 % | 0.72 | 0.00 | 1.84 | - | 347 / 0 / 2.12 | - |
+| anticipation | 30 % | 0.21 | 0.00 | 2.03 | - | - | 103 / 103 |
+| anticipation | 60 % | 0.34 | 0.00 | 2.14 | - | - | 166 / 166 |
+| anticipation | 100 % | 0.56 | 0.00 | 2.33 | - | - | 273 / 273 |
+| les trois | 30 % | 0.21 | 0.03 | 1.94 | 13 / 13 | 50 / 0 / 2.10 | 41 / 41 |
+| les trois | 60 % | 0.33 | 0.05 | 2.02 | 29 / 29 | 66 / 0 / 2.26 | 67 / 67 |
+| les trois | 100 % | 0.62 | 0.20 | 2.20 | 100 / 100 | 109 / 0 / 2.14 | 94 / 94 |
+
+  "Voix du haut etrangere aux changements" : part des attaques de la voix du haut au debut d'un accord qui ne sont pas
+  une note de l'accord (0 avant : aucune tension melodique dans les accords). La part d'accords ornes reste sous la
+  quantite pour la note ajoutee (pas sur les accords de septieme ni diminues) et l'anticipation (pas sur le premier
+  accord, ni quand la note est deja la).
+- MP3 : `recettes/ecoute/mp3/af-ornements.mp3` (90 BPM, rendu sec, accords et basse pulsee, la eolien, i VI III VII i
+  iv VII III, 21 s chacun) : avant, appoggiature 60 %, note ajoutee 100 %, anticipation 100 %, les trois 60 %
+  (recettes `recettes/ecoute/af-ornements/`). Ecouter : la voix du haut qui attaque un ton au-dessus puis se pose ; la
+  couleur add9 ; la note du haut qui arrive en avance sur le temps faible.
+- Captures : `docs/captures-af/` (chef a 75, 100 et 150 %, pupitre Accords a 100 %, "Plus" ouvert), comparees a
+  `docs/habillage.png` : menu et curseur de droz::ui, orange seulement pour la valeur reglee.
+- Tests : `compost_moteur` (groupe "ornements"), `compost_moteur_ornements`, routage `etapeAF` (reglages, recette,
+  table, la lecture joue le clip pour les quatre types en plaque et en gallop sans note pendue, etat).
+- Relecture par un second agent (lecture seule), corrections faites : en Instantane, changer seulement les ornements
+  passait par `memeJeu` (la voix du haut se taisait) -> `sansVoix` et la ligne compares ; table prise au milieu d'un
+  accord : la voix du haut ne se rattaquait pas -> `reprendreOrnements` ; anticipation sur une note ajoutee de meme
+  hauteur -> la note ajoutee s'arrete ; plus de quantite pouvait retirer une anticipation -> choix des types d'abord,
+  conflit tranche par le tirage ; quantite ecrite par `std::to_string` (separateur de la langue) -> `centiemes` ;
+  velocite de la ligne arrondie en deux temps -> un seul, comme le clip. Laisse (note) : la ligne de commande fusionne
+  les accords repetes d'un plaque, le plugin non (memes regles, pas forcement les memes accords ornes) ; en export
+  une piste par voix, une quantite au-dessus de 0 fusionne les unissons entre voix.
+- Limites et a decider : forces (0,8, 0,85), proportion add9 / add6, appoggiature toujours par-dessus, anticipation
+  rejouee plutot que liee : SUPPOSE. Pas de retard (note de l'accord d'avant tenue puis resolue) : a proposer a Fx si
+  le reste plait.

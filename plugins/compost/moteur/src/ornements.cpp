@@ -118,16 +118,31 @@ AccordsOrnes orner (const std::vector<NoteRythmee>& notes, const std::vector<Acc
     const auto contient = [] (const std::vector<int>& h, int x) { return std::find (h.begin(), h.end(), x) != h.end(); };
 
     const double avance = std::clamp (r.avance, 0.125, 2.0);
+    // D'abord le type de chaque accord (-1 : aucun). Une appoggiature sur un accord et l'anticipation de l'accord suivant
+    // touchent la meme voix : celle dont le tirage est le plus petit reste, pour que plus de quantite garde les ornements
+    // d'avant.
+    std::vector<int> types (accords.size(), -1);
+    std::vector<double> tirages (accords.size(), 1.0);
     for (size_t ia = 0; ia < accords.size(); ++ia)
     {
-        const auto& a = accords[ia];
-        if (a.hauteurs.empty() || ! (a.duree > eps))
-            continue;
-        if (! (tirage (r, static_cast<int> (ia), 0) < q))
+        tirages[ia] = tirage (r, static_cast<int> (ia), 0);
+        if (accords[ia].hauteurs.empty() || ! (accords[ia].duree > eps) || ! (tirages[ia] < q))
             continue;
         TypeOrnement type = r.type;
         if (type == TypeOrnement::melange)
             type = static_cast<TypeOrnement> (std::min (2, static_cast<int> (tirage (r, static_cast<int> (ia), 1) * 3.0)));
+        types[ia] = static_cast<int> (type);
+    }
+    for (size_t ia = 1; ia < accords.size(); ++ia)
+        if (types[ia] == static_cast<int> (TypeOrnement::anticipation) && types[ia - 1] == static_cast<int> (TypeOrnement::appoggiature))
+            (tirages[ia] < tirages[ia - 1] ? types[ia - 1] : types[ia]) = -1;
+
+    for (size_t ia = 0; ia < accords.size(); ++ia)
+    {
+        const auto& a = accords[ia];
+        if (types[ia] < 0)
+            continue;
+        const TypeOrnement type = static_cast<TypeOrnement> (types[ia]);
         const int tv = static_cast<int> (a.hauteurs.size()) - 1;
 
         if (type == TypeOrnement::appoggiature)
@@ -233,6 +248,15 @@ AccordsOrnes orner (const std::vector<NoteRythmee>& notes, const std::vector<Acc
                 else if (n.fin > ta)
                     n.fin = ta;
             }
+            // Une note ajoutee de l'accord d'avant sur la meme hauteur s'arrete aussi (une hauteur, une note a la fois).
+            for (auto& x : w)
+                if (! x.retiree && x.note.voix == res.voixAjoutee && x.note.hauteur == h && x.note.fin > ta + eps && x.note.debut < a.debut - eps)
+                {
+                    if (x.note.debut >= ta - eps)
+                        x.retiree = true;
+                    else
+                        x.note.fin = ta;
+                }
             const int tvp = static_cast<int> (p.hauteurs.size()) - 1;
             w.push_back ({ { ta, a.debut, tvp, h, w[tops[0]].note.force }, false });
             res.ornements.push_back ({ static_cast<int> (ia), type, h, h, ta, a.debut });

@@ -1823,6 +1823,28 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
     }
 }
 
+void PluginProcessor::reprendreOrnements (double date, int echantillon) noexcept
+{
+    // Etape AF : entrerCase rattaque les frappes commencees avant "date" qui sonnent encore ; la voix du haut qu'un
+    // ornement laisse a la ligne en fait autant (les autres lignes ne se reprennent pas ici, comme avant).
+    const double cycle = tableJouee.cases * longueurCase;
+    for (int l = 0; l < nbLignes; ++l)
+    {
+        if (lignesJouees[l] != compost_plugin::partieOrnements)
+            continue;
+        int n = 0;
+        const auto* notes = compost_plugin::ligneDe (tableJouee, compost_plugin::partieOrnements, n);
+        const double debutTour = origine + static_cast<double> (toursLigne[l]) * cycle;
+        for (int i = 0; i < indicesLigne[l] && i < n; ++i)
+        {
+            const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
+            if (fin > date + epsilonNoires && notes[i].hauteur <= 127)
+                attaquerLigne (canalDeLigne (compost_plugin::partieOrnements), notes[i].hauteur, velociteNote (compost_plugin::partieOrnements, notes[i]),
+                               fin, echantillon);
+        }
+    }
+}
+
 void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantillon, bool continuer) noexcept
 {
     // Entree dans la case "indice" a la date "date" (son debut, ou plus loin : depart, saut, nouvelle table). Les frappes
@@ -2362,7 +2384,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 }
                 entrerCase (suivante, finCase, ech, ! nouvelle);
                 if (nouvelle)
+                {
                     placerLigne (finCase); // la ligne de la nouvelle table, a partir de cette date
+                    reprendreOrnements (finCase, ech); // etape AF : la voix du haut d'un accord deja commence, comme ses frappes
+                }
             }
             else if (aFrappe && frappe <= date + epsilonNoires)
             {
@@ -2474,7 +2499,11 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
             return false;
         return a.nbBasse > 0 ? memeLigne (compost_plugin::partieBasse) : (memeMotif() && memesVoix (0, 0));
     };
-    const auto memesAccords = [&] { return memeMotif() && memesVoix (1, compost_plugin::voixTable - 1); };
+    // Etape AF : les ornements (voix laissees a la ligne, et la ligne) font partie du jeu des accords.
+    const auto memesAccords = [&] {
+        return memeMotif() && memesVoix (1, compost_plugin::voixTable - 1) && std::memcmp (a.sansVoix, b.sansVoix, sizeof a.sansVoix) == 0
+               && memeLigne (compost_plugin::partieOrnements);
+    };
     if (joueTout)
         return memeBasse() && memesAccords() && memeLigne (compost_plugin::partieArpege) && memeLigne (compost_plugin::partieMelodie)
                && memeLigne (compost_plugin::partieBatterie);

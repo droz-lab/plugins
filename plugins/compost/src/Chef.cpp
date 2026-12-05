@@ -676,7 +676,7 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
          // Etape AF : les ornements d'accords (la ligne de commande les pose sur son export ; le plugin, sur sa table).
          + (r.ornements > 0 ? std::string (", \"ornements\": { \"type\": \"")
                                   + compost::nomOrnement (static_cast<compost::TypeOrnement> (std::clamp (r.ornementType, 0, nbTypesOrnement - 1)))
-                                  + "\", \"quantite\": " + std::to_string (r.ornements / 100.0) + " }"
+                                  + "\", \"quantite\": " + centiemes (r.ornements) + " }"
                             : std::string())
          + " },\n";
     j += "  \"sections\": [\n";

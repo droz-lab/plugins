@@ -157,6 +157,17 @@ void essaisOrnements (const std::filesystem::path&, const std::filesystem::path&
             for (const auto& o : m.ornements)
                 types.insert (static_cast<int> (o.type));
             verifier (accordsOrnes (m).size() == m.ornements.size(), "ornements : un seul ornement par accord" + ou);
+            bool chevauche = false;
+            for (size_t x = 0; x < m.notes.size(); ++x)
+                for (size_t y = x + 1; y < m.notes.size(); ++y)
+                    chevauche = chevauche || (m.notes[x].hauteur == m.notes[y].hauteur && m.notes[y].debut < m.notes[x].fin - 1.0e-9
+                                              && m.notes[x].debut < m.notes[y].fin - 1.0e-9);
+            verifier (! chevauche, "ornements : une hauteur, une note a la fois" + ou);
+            // Plus de quantite garde les accords ornes d'avant, aussi dans le melange.
+            auto moins = r;
+            moins.quantite = 0.4;
+            const auto sm = accordsOrnes (orner (j.notes, j.accords, doMajeur, moins)), sp = accordsOrnes (m);
+            verifier (std::includes (sp.begin(), sp.end(), sm.begin(), sm.end()), "ornements : melange, plus de quantite garde ceux d'avant" + ou);
         }
         verifier (types.size() == 3, "ornements : les trois types sortent du melange" + ou);
     }
