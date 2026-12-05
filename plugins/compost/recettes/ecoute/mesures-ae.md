@@ -1,4 +1,4 @@
-# Mesures de la tension et de la forme, etape AE (compost_moteur_tension, moteur 0.23.0)
+# Mesures de la tension et de la forme, etape AE (compost_moteur_tension, moteur 0.24.0)
 
 Genere par `compost_moteur_tension plugins/compost/savoir plugins/compost/recettes` (regle 17 de CHAINE-6.md). Avant : sans "tension" (les fichiers d'avant). Apres : la meme recette jouee en intro / couplet / refrain.
 

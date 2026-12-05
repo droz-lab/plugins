@@ -282,7 +282,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "tiré pour chaque accord orné. La quantité dit combien d'accords en portent. Défaut : Appoggiature.");
     curseur (ornements, "accords_ornements", "Quantité",
              "Chance qu'un accord porte un ornement (du type choisi à côté), tirée avec la graine : le même réglage redonne les "
-             "mêmes ornements ; plus de quantité garde ceux d'avant et en ajoute. 0 % : aucun ornement. Double-clic : 0 %.", 36);
+             "mêmes ornements ; plus de quantité garde ceux d'avant et en ajoute. 0 % : aucun ornement. Double-clic : 0 %.", 44);
     {
         // Motif : par groupes d'usage de la base, sous un intitule chacun, du plus simple au plus dense dans un groupe.
         const auto noms = PluginProcessor::nomsDesMotifs();
@@ -1302,10 +1302,10 @@ void PluginEditor::placer()
             avances = { { &gateAccords, 2 }, { &communes, 2 } };
             if (chef)
                 avances.push_back ({ &rythme, 2 }); // etape AD : derriere "Plus", comme le cycle seulement sur le chef
-            // Etape AF : les ornements d'accords, sur chef et pupitre (le pupitre les demande au chef) ; la quantite sur
-            // une demi-colonne, pour tenir dans la rangee du chef (9 demi-colonnes).
-            avances.push_back ({ &ornementType, 2 });
-            avances.push_back ({ &ornements, 1 });
+            // Etape AF : les ornements d'accords, sur chef et pupitre (le pupitre les demande au chef) ; le menu sur une
+            // demi-colonne, pour tenir dans la rangee du chef (9 demi-colonnes).
+            avances.push_back ({ &ornementType, 1 });
+            avances.push_back ({ &ornements, 2 });
             break;
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);

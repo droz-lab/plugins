@@ -112,6 +112,7 @@ add_executable(compost_moteur_tests
   tests/batterie_tests.cpp
   tests/navigateur_tests.cpp
   tests/tension_tests.cpp
+  tests/ornements_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -178,3 +179,9 @@ add_executable(compost_moteur_tension tests/tension.cpp)
 target_link_libraries(compost_moteur_tension PRIVATE compost::moteur)
 add_test(NAME compost_moteur_tension
   COMMAND compost_moteur_tension "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures des ornements d'accords (chaine 6, etape AF ; regle 17).
+add_executable(compost_moteur_ornements tests/ornements.cpp)
+target_link_libraries(compost_moteur_ornements PRIVATE compost::moteur)
+add_test(NAME compost_moteur_ornements
+  COMMAND compost_moteur_ornements "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

@@ -1218,7 +1218,7 @@ int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax
     static constexpr int arpege[] = { 4, 5, 6, 7, 8 };
     static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28 };
     static constexpr int batterie[] = { 13, 14, 15, 23 };
-    static constexpr int accords[] = { 0, 1, 22 };
+    static constexpr int accords[] = { 0, 1, 22, 29, 30 }; // etape AF : type et quantite des ornements
     const auto copier = [&rangs] (const auto& liste)
     {
         int n = 0;
