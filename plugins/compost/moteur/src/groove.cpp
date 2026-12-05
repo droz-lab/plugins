@@ -95,6 +95,16 @@ const GabaritGroove& gabarit (Groove g)
     return gabarits()[static_cast<size_t> (std::clamp (static_cast<int> (g), 0, nbGrooves - 1))];
 }
 
+bool grooveDeMesure (Groove g)
+{
+    return g == Groove::enArriere || g == Groove::enAvant || g == Groove::accents;
+}
+
+Groove grooveSelonMesure (Groove g, double temps)
+{
+    return grooveDeMesure (g) && std::abs (temps - 4.0) > 1.0e-6 ? Groove::aucun : g;
+}
+
 const char* nomGroove (Groove g)
 {
     return noms[std::clamp (static_cast<int> (g), 0, nbGrooves - 1)];
@@ -157,7 +167,13 @@ void grooverDates (std::vector<NoteRythmee>& notes, Groove g)
     for (auto& n : notes)
     {
         if (pasDuGroove (n.debut) < 0)
-            continue; // hors grille (triolets, ternaire) : ne bouge pas
+        {
+            // Attaque hors grille (triolets, ternaire) : elle ne bouge pas, mais une fin sur la grille suit l'attaque
+            // suivante (jamais de chevauchement avec elle).
+            if (pasDuGroove (n.fin) >= 0)
+                n.fin = std::max (n.debut + epsilon, placerGroove (n.fin, g));
+            continue;
+        }
         const double d = placerGroove (n.debut, g);
         double f = placerGroove (n.fin, g);
         if (f <= d + epsilon)
@@ -308,6 +324,8 @@ int calerMelodie (LigneRole& l, const std::vector<double>& grilleLue, const std:
             auto& p = n[ordre[r - 1]];
             if (p.fin >= t - 1.0e-4)
                 p.fin = std::max (p.debut + epsilon, p.fin + (cible - t));
+            else if (p.fin > cible)
+                p.fin = std::max (p.debut + epsilon, cible); // un silence plus court que le recul : elle s'arrete a temps
         }
         x.debut = cible;
         if (x.fin <= cible + epsilon)

@@ -1070,6 +1070,13 @@ publies, pas du hasard.
   frappent avec le kick et la caisse claire.
 - Captures : `docs/captures-ah/` (chef a 75, 100 et 150 %, Accords avec "Plus" ouvert ; chef Melodie et pupitre Melodie a
   100 %), comparees a `docs/habillage.png`.
+- Relecture par un second agent (lecture seule), corrections faites : le motif des accents des accords etait lu sur la
+  batterie finale (fantomes rendus plus forts par le reglage ou la tension comptes comme accents) -> pris sur le patron,
+  avant les reglages de jeu (`Composition::motifAccents`) ; En arriere, En avant et Accents lisaient la mesure de 4 temps
+  en toute mesure -> seulement en 4/4 (`grooveSelonMesure`) ; une note a l'attaque hors grille (ternaire) gardait sa fin
+  et chevauchait la suivante avancee -> la fin suit ; `calerMelodie` : la note d'avant suivie d'un court silence n'etait
+  pas raccourcie -> elle s'arrete avant l'attaque avancee ; batterie sans accent : le motif choisi (comme le plugin).
+  Reste noté (mineur) : un motif de 3 noires lit les pas du groove dans le motif.
 - Tests : `compost_moteur` (groupe "groove"), `compost_moteur_accents`, routage `etapeAH` ; `etapeAG` accepte plus de 80
   reglages ; `etapeAA` : moteur 0.26.0, dix reglages a la Melodie.
 - Limites et a decider : amplitudes de En arriere / En avant et facteurs des Accents (SUPPOSE) ; un seul groove pour

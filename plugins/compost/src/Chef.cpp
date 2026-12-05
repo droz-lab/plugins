@@ -1471,9 +1471,11 @@ double noiresCaseTable (const Table& t) noexcept
     return static_cast<double> (temps) / std::max (1, t.accordsParMesure);
 }
 
-compost::Groove grooveDe (const Reglages& r) noexcept
+// Les gabarits de la mesure de 4 temps ne valent qu'en 4/4 (mesure de l'hote).
+compost::Groove grooveDe (const Reglages& r, const Table& t) noexcept
 {
-    return static_cast<compost::Groove> (std::clamp (r.groove, 0, nbGrooves - 1));
+    return compost::grooveSelonMesure (static_cast<compost::Groove> (std::clamp (r.groove, 0, nbGrooves - 1)),
+                                       t.mesureLignes > 0.0 ? t.mesureLignes : 4.0);
 }
 
 void forcesLigne (NoteLigne* notes, int n, double noiresCase, compost::Groove g) noexcept
@@ -1498,7 +1500,12 @@ void datesLigne (NoteLigne* notes, int n, double noiresCase, compost::Groove g) 
         auto& x = notes[i];
         const double d = x.debut * noiresCase, f = x.fin * noiresCase;
         if (compost::pasDuGroove (d, toleranceTable) < 0)
-            continue; // hors grille (ternaire, triolets) : ne bouge pas
+        {
+            // Hors grille (ternaire, triolets) : l'attaque ne bouge pas ; une fin sur la grille suit (pas de chevauchement).
+            if (compost::pasDuGroove (f, toleranceTable) >= 0)
+                x.fin = static_cast<float> (std::max (d + 1.0e-6, compost::placerGroove (f, g, toleranceTable)) / noiresCase);
+            continue;
+        }
         const double d2 = std::max (0.0, compost::placerGroove (d, g, toleranceTable));
         double f2 = compost::placerGroove (f, g, toleranceTable);
         if (f2 <= d2 + 1.0e-6)
@@ -1520,7 +1527,11 @@ void datesFrappes (FrappeTable* frappes, int n, double noires, compost::Groove g
         auto& x = frappes[i];
         const double d = x.debut * noires, f = x.fin * noires;
         if (compost::pasDuGroove (d, toleranceTable) < 0)
+        {
+            if (compost::pasDuGroove (f, toleranceTable) >= 0)
+                x.fin = std::clamp (std::max (d + 1.0e-6, compost::placerGroove (f, g, toleranceTable)) / noires, x.debut, 1.0);
             continue;
+        }
         const double d2 = compost::placerGroove (d, g, toleranceTable);
         const double f2 = compost::placerGroove (f, g, toleranceTable);
         x.debut = std::clamp (d2 / noires, 0.0, 1.0);
@@ -1534,7 +1545,7 @@ void datesFrappes (FrappeTable* frappes, int n, double noires, compost::Groove g
 
 void grooverForcesTable (Table& t, const Reglages& r) noexcept
 {
-    const auto g = grooveDe (r);
+    const auto g = grooveDe (r, t);
     if (g == compost::Groove::aucun)
         return;
     const double nc = noiresCaseTable (t);
@@ -1552,7 +1563,7 @@ void grooverForcesTable (Table& t, const Reglages& r) noexcept
 
 void grooverDatesTable (Table& t, const Reglages& r) noexcept
 {
-    const auto g = grooveDe (r);
+    const auto g = grooveDe (r, t);
     if (g == compost::Groove::aucun)
         return;
     const double nc = noiresCaseTable (t);

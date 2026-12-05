@@ -45,6 +45,11 @@ struct GabaritGroove
 };
 
 const GabaritGroove& gabarit (Groove);
+// Vrai pour les gabarits qui lisent la mesure de 4 temps (En arriere, En avant, Accents) : hors 4/4, ils ne s'appliquent
+// pas (le swing MPC, lui, se lit dans chaque croche et vaut pour toute mesure).
+bool grooveDeMesure (Groove);
+// Le groove effectif pour une mesure de "temps" noires.
+Groove grooveSelonMesure (Groove, double temps);
 const char* nomGroove (Groove);
 bool lireGroove (const std::string&, Groove&);
 

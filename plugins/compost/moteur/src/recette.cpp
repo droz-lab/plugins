@@ -1069,6 +1069,8 @@ Composition composer (const Base& base, const Recette& lue)
             c.erreur = c.batterie.erreur;
             return c;
         }
+        if (rec.accentsAccords) // etape AH : sur le patron tel quel
+            c.motifAccents = motifDesAccents (c.batterie, static_cast<double> (rec.temps));
     }
     if (rec.roles.basse)
     {
@@ -1152,8 +1154,8 @@ Composition composer (const Base& base, const Recette& lue)
 MotifCompile motifDesAccords (const Base& base, const Composition& c)
 {
     const auto& r = c.recette;
-    if (r.accentsAccords && r.roles.batterie)
-        return motifDesAccents (c.batterie, static_cast<double> (r.temps));
+    if (r.accentsAccords && r.roles.batterie && ! c.motifAccents.frappes.empty())
+        return c.motifAccents; // une batterie sans accent : le motif choisi, comme le plugin
     const Motif* m = r.motif.empty() ? nullptr : base.motif (r.motif);
     return m != nullptr ? compiler (*m) : MotifCompile {};
 }

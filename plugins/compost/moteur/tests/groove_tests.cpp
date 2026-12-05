@@ -54,6 +54,20 @@ void essaisGroove (const std::filesystem::path&, const std::filesystem::path& sa
                   && forceGroove (1.0, Groove::accents) > forceGroove (0.5, Groove::accents)
                   && forceGroove (0.5, Groove::accents) > forceGroove (0.25, Groove::accents),
               "groove-gabarits : accents metriques, 1 > 3 > 2 et 4 > contretemps > doubles");
+    verifier (grooveSelonMesure (Groove::enArriere, 3.0) == Groove::aucun && grooveSelonMesure (Groove::accents, 3.0) == Groove::aucun
+                  && grooveSelonMesure (Groove::mpc58, 3.0) == Groove::mpc58 && grooveSelonMesure (Groove::enAvant, 4.0) == Groove::enAvant,
+              "groove-gabarits : les gabarits de la mesure seulement en 4/4");
+    {
+        // Attaque hors grille (ternaire) et fin sur la grille : la fin suit l'attaque suivante, sans chevauchement.
+        std::vector<NoteRythmee> t { { 2.0 / 3.0, 1.0, 0, 60, 85 }, { 1.0, 1.5, 0, 60, 85 } };
+        grooverDates (t, Groove::enAvant);
+        verifier (proche (t[1].debut, 0.98) && t[0].fin <= t[1].debut + 1.0e-12, "groove-gabarits : jamais de chevauchement en ternaire");
+        LigneRole s;
+        s.notes = { { 0.0, 0.9, 0, 72, 85 }, { 1.0, 2.0, 0, 72, 85 } };
+        s.raisons = { "a", "b" };
+        calerMelodie (s, { 0.0, 0.75 }, {}, 4.0, 16.0);
+        verifier (proche (s.notes[1].debut, 0.75) && s.notes[0].fin <= 0.75 + 1.0e-12, "accents-grille-commune : la note d'avant s'arrete avant l'attaque avancee");
+    }
     verifier (proche (placerGroove (0.25, Groove::aucun), 0.25) && forceGroove (0.25, Groove::aucun) == 1.0, "groove-gabarits : aucun");
     for (int i = 0; i < nbGrooves; ++i)
     {
