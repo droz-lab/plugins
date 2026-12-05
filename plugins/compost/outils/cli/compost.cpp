@@ -370,7 +370,6 @@ int afficherFormes (const compost::Base& base, const std::vector<std::string>& p
     return 0;
 }
 
-// Un entier positif ecrit en chiffres seulement ; -1 sinon.
 // Etape AJ (regles critique-piece, critique-reparation, mcp-critiquer) : la critique d'une piece entiere et ses
 // reparations, en JSON sur la sortie standard (l'outil MCP critiquer_composition la lit). Cases et voix a partir de 1.
 std::string chaineJson (const std::string& texte)
@@ -438,6 +437,7 @@ int afficherCritique (const compost::Base& base, const compost::Composition& c)
     return 0;
 }
 
+// Un entier positif ecrit en chiffres seulement ; -1 sinon.
 int entier (const std::string& texte)
 {
     if (texte.empty() || texte.size() > 6 || texte.find_first_not_of ("0123456789") != std::string::npos)

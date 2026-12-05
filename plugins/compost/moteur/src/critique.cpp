@@ -114,11 +114,25 @@ std::vector<Reparation> reparer (const Base& base, const Composition& c, int& co
                     h[v] -= 12;
                     possible = possible && h[v] >= plancher;
                 }
+            // Aucune voix d'accord ne passe sous la basse (la voix grave posee, ou la ligne de basse dans la case) : seuls les
+            // avis melodie contre accords sont refaits, les verdicts de la conduite et de la basse restent valables.
+            const double npc = c.recette.temps > 0 && c.recette.accordsParMesure > 0
+                                   ? static_cast<double> (c.recette.temps) / c.recette.accordsParMesure : 4.0;
+            for (size_t k = 0; possible && k < d.realisation.hauteurs.size(); ++k)
+            {
+                const auto& h = d.realisation.hauteurs[k];
+                int basse = premiere > 0 && ! h.empty() ? h[0] : -1;
+                for (const auto& n : c.basse.notes)
+                    if (n.debut < static_cast<double> (k + 1) * npc - 1e-9 && n.fin > static_cast<double> (k) * npc + 1e-9)
+                        basse = std::max (basse, n.hauteur);
+                for (size_t v = static_cast<size_t> (premiere); v < h.size(); ++v)
+                    possible = possible && h[v] > basse;
+            }
             if (possible)
             {
                 d.avis = critiquerMelodieAccords (base, d);
-                Reparation x { "accords-octave-bas", "baisser les accords d'une octave (melodie et basse inchangees) : dans le DAW, "
-                                                     "ou les tessitures de la recette",
+                Reparation x { "accords-octave-bas", "baisser les accords d'une octave (melodie et basse inchangees, aucune voix "
+                                                     "sous la basse) : un geste dans le DAW",
                                avant, bilanDe (critiquerPiece (base, d)), {} };
                 garder (std::move (x));
             }
@@ -126,7 +140,7 @@ std::vector<Reparation> reparer (const Base& base, const Composition& c, int& co
         // 2. Voix elastiques : les accords passent sous la melodie (la piece est refaite).
         if (c.recette.roles.melodie && ! c.recette.voixElastiques)
         {
-            Recette r = c.recette;
+            Recette r = c.lue;
             r.voixElastiques = true;
             r.voix = 0;
             r.tessitures.clear();
@@ -144,8 +158,8 @@ std::vector<Reparation> reparer (const Base& base, const Composition& c, int& co
             bool trouvee = false;
             for (int k = 1; k <= graines; ++k)
             {
-                Recette r = c.recette;
-                r.graine = c.recette.graine + static_cast<std::uint64_t> (k);
+                Recette r = c.lue;
+                r.graine = c.lue.graine + static_cast<std::uint64_t> (k);
                 if (r.graine > (std::uint64_t { 1 } << 53) - 1)
                     r.graine = static_cast<std::uint64_t> (k);
                 Bilan b;
@@ -167,20 +181,21 @@ std::vector<Reparation> reparer (const Base& base, const Composition& c, int& co
         //    d'ecriture, pas une correction : propose seulement s'il reste des erreurs de conduite.
         if (c.recette.ecriture.texture == Texture::independantes && avant.erreurs > 0)
         {
-            Recette r = c.recette;
+            Recette r = c.lue;
             r.ecriture.texture = Texture::fusion;
             if (Bilan b; refaire (r, b))
-                garder ({ "texture-en-bloc", "conduite en bloc : les voix se soudent, paralleles voulues (un choix de son, pas une "
-                                             "correction : pads, power chords)",
+                garder ({ "texture-en-bloc", "conduite en bloc : les voix se soudent, les paralleles deviennent des licences (un "
+                                             "choix de son, pas une correction : pads, power chords ; jamais conseillee)",
                           avant, b, { { "voix.texture", "\"fusion\"" } } });
         }
     }
     p.push_back ({ "laisser", avant.total() == 0 ? "rien a reparer" : "laisser tel quel : un choix d'ecriture peut vouloir ces remarques",
                    avant, avant, {} });
-    // La conseillee : le moins de remarques (erreurs d'abord), a egalite la plus douce (la premiere).
+    // La conseillee : le moins de remarques (erreurs d'abord), a egalite la plus douce (la premiere). La conduite en bloc
+    // n'est jamais conseillee : elle ne corrige rien, elle change la regle (les paralleles deviennent des licences).
     conseillee = static_cast<int> (p.size()) - 1;
     for (int i = 0; i + 1 < static_cast<int> (p.size()); ++i)
-        if (p[static_cast<size_t> (i)].apres < p[static_cast<size_t> (conseillee)].apres)
+        if (p[static_cast<size_t> (i)].id != "texture-en-bloc" && p[static_cast<size_t> (i)].apres < p[static_cast<size_t> (conseillee)].apres)
             conseillee = i;
     return p;
 }

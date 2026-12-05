@@ -6,6 +6,7 @@
 #include "PluginProcessor.h"
 #include "Savoir.h"
 
+#include "compost/critique.h"
 #include "compost/recette.h"
 
 #include <cstring>
@@ -7629,8 +7630,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.27.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.27.0 (etape AI)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.28.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.28.0 (etape AJ)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -8864,7 +8865,7 @@ void etapeAI()
     // voisin donne la tonique et le mode de la partie depuis le ton principal.
     {
         PluginProcessor p;
-        bool rangs = p.getParameters().size() == 85 && p.getParameters()[83] == p.apvts.getParameter ("tonalite_partie")
+        bool rangs = p.getParameters().size() >= 85 && p.getParameters()[83] == p.apvts.getParameter ("tonalite_partie")
                      && p.getParameters()[84] == p.apvts.getParameter ("passage_partie");
         const bool ranges = rangDe (PluginProcessor::idsEmplacement, PluginProcessor::nbReglagesEmplacement, "tonalite_partie") >= 0
                             && rangDe (PluginProcessor::idsEmplacement, PluginProcessor::nbReglagesEmplacement, "passage_partie") >= 0;
@@ -8964,6 +8965,243 @@ void etapeAI()
     verifier (refus == 0, "etape AI : 7 modes x 10 tonalites x 3 passages x 4 longueurs, tout se compose", juce::String (refus) + " refus sur " + juce::String (essais) + " " + juce::String (err));
 }
 
+/** Etape AJ (CHAINE-6.md ; regles critique-piece, critique-voyants) : les remarques du critique dans la table, les
+    voyants de la partition, leur info-bulle (remarque, regle, niveau de savoir, source), le reglage Critique. */
+void etapeAJ()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    // Le reglage : en fin de liste (rang 85), Visible par defaut, non automatisable, propre a l'instance (pas dans les
+    // emplacements), sauve et relu.
+    {
+        PluginProcessor p;
+        auto* q = p.apvts.getParameter ("critique");
+        bool hors = true;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            hors = hors && std::string (PluginProcessor::idsEmplacement[k]) != "critique";
+        const bool ok = p.getParameters().size() == 86 && p.getParameters()[85] == q && q != nullptr && q->getValue() == 0.0f
+                        && ! q->isAutomatable() && hors;
+        q->setValueNotifyingHost (1.0f);
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor r;
+        r.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (ok && r.apvts.getRawParameterValue ("critique")->load() == 1.0f,
+                  "etape AJ : reglage Critique en fin de liste, Visible, non automatisable, hors emplacements, sauve et relu",
+                  juce::String (p.getParameters().size()));
+    }
+    // ajouterRemarque : licence, case hors table et regle vide ignorees ; une seule remarque d'une regle par case et par
+    // role ; au plus remarquesMax, le reste compte ; texte coupe sans casser un caractere UTF-8.
+    {
+        Table t;
+        t.cases = 8;
+        ajouterRemarque (t, partieAccords, 1, 2, compost::Gravite::licence, "voix-paralleles", "x");
+        ajouterRemarque (t, partieAccords, 8, 2, compost::Gravite::erreur, "voix-paralleles", "x");
+        ajouterRemarque (t, partieAccords, 1, 2, compost::Gravite::erreur, "", "x");
+        const bool ignorees = t.nbRemarques == 0;
+        ajouterRemarque (t, partieAccords, 1, 2, compost::Gravite::erreur, "voix-paralleles", "quintes paralleles");
+        ajouterRemarque (t, partieAccords, 1, 0, compost::Gravite::erreur, "voix-paralleles", "octaves paralleles");
+        ajouterRemarque (t, partieMelodie, 1, 3, compost::Gravite::avertissement, "voix-paralleles", "y");
+        const bool unique = t.nbRemarques == 2 && t.remarques[0].erreur && t.remarques[0].voix == 2 && t.remarques[1].role == partieMelodie
+                            && ! t.remarques[1].erreur;
+        std::string long_ (texteRemarqueMax - 2, 'a');
+        long_ += "\xC3\xA9\xC3\xA9"; // "ee" accentues a cheval sur la fin
+        ajouterRemarque (t, partieBasse, 2, -1, compost::Gravite::avertissement, "basse-x", long_);
+        const std::string coupe (t.remarques[2].texte);
+        const bool utf8Ok = coupe.size() == texteRemarqueMax - 2 && juce::CharPointer_UTF8::isValidString (coupe.c_str(), static_cast<int> (coupe.size()));
+        for (int k = 0; k < 8; ++k)
+            for (int i = 0; i < 8; ++i)
+                ajouterRemarque (t, partieMelodie, k, -1, compost::Gravite::avertissement, "critique-" + std::to_string (i), "z");
+        verifier (ignorees && unique && utf8Ok && t.nbRemarques == remarquesMax && t.remarquesEnTrop == 3 + 64 - remarquesMax,
+                  "etape AJ : remarques rangees (licence et hors table ignorees, une par regle et par case, plafond, UTF-8 entier)",
+                  juce::String (t.nbRemarques) + " " + juce::String (t.remarquesEnTrop) + " " + juce::String (coupe.size()));
+    }
+    // La table du chef : sur 7 modes x 6 graines avec basse et melodie, chaque remarque nomme une regle de la base, un role
+    // qui a une portee (Accords, Basse, Melodie) et une case de la table ; il y en a ; meme reglage, memes remarques.
+    {
+        Reglages r;
+        r.accords = 4;
+        r.basseJeu = 3;
+        int total = 0, fausses = 0, refus = 0;
+        bool memes = true;
+        for (int g = 0; g < 7; ++g)
+            for (int graine = 1; graine <= 6; ++graine)
+            {
+                r.gamme = g;
+                r.graine = graine;
+                Table t, u;
+                if (! composerTable (base, r, t, err))
+                {
+                    ++refus;
+                    continue;
+                }
+                composerTable (base, r, u, err);
+                memes = memes && u.nbRemarques == t.nbRemarques
+                        && std::memcmp (u.remarques, t.remarques, sizeof (RemarqueTable) * static_cast<size_t> (t.nbRemarques)) == 0;
+                total += t.nbRemarques;
+                // Etape Y : deux mesures par accord, puis des durees de case differentes (decoupe) : une remarque Accords
+                // tombe sur la premiere case d'un accord, toutes restent dans la table.
+                for (int variante = 0; variante < 2; ++variante)
+                {
+                    Reglages rv = r;
+                    if (variante == 0)
+                        rv.mesuresParAccord = 2;
+                    else
+                    {
+                        rv.parCase.duree[0] = 3; // 2 mesures
+                        rv.parCase.duree[2] = 1; // 1/2 mesure
+                    }
+                    Table tv;
+                    if (! composerTable (base, rv, tv, err))
+                    {
+                        ++refus;
+                        continue;
+                    }
+                    total += tv.nbRemarques;
+                    for (int i = 0; i < tv.nbRemarques; ++i)
+                    {
+                        const auto& x = tv.remarques[i];
+                        fausses += x.kase >= 0 && x.kase < tv.cases && base.trouver (x.regle) != nullptr
+                                           && (x.role != partieAccords || suiteDe (tv, x.kase) == 0)
+                                       ? 0 : 1;
+                    }
+                }
+                for (int i = 0; i < t.nbRemarques; ++i)
+                {
+                    const auto& x = t.remarques[i];
+                    fausses += base.trouver (x.regle) != nullptr && x.kase >= 0 && x.kase < t.cases
+                                       && (x.role == partieAccords || x.role == partieBasse || x.role == partieMelodie) && x.texte[0] != 0
+                                   ? 0 : 1;
+                }
+            }
+        verifier (refus == 0 && fausses == 0 && total > 0 && memes, "etape AJ : remarques de la table (regle connue, role a portee, case valide, deterministes)",
+                  juce::String (total) + " remarques, " + juce::String (fausses) + " fausses, " + juce::String (refus) + " refus " + juce::String (err));
+    }
+    // L'interface : les voyants dessines (un par portee et par case remarquee), l'info-bulle, Masquee : plus rien.
+    {
+        auto banc = std::make_unique<Banc>();
+        auto& p = *banc->plugin;
+        const auto valeurDe = [] (PluginProcessor& q, const char* id) { return q.apvts.getRawParameterValue (id)->load(); };
+        juce::String detailGraine;
+        p.chef().attendre (20000);
+        // Une graine dont la table a des remarques (les voyants se voient sur la capture).
+        banc->regler ("basse_jeu", 3.0f);
+        p.chef().attendre (20000);
+        for (int k = 0; k < 42 && p.chef().derniere().nbRemarques == 0; ++k)
+        {
+            banc->regler ("gamme", static_cast<float> (k % 7));
+            banc->regler ("graine", static_cast<float> (1 + k / 7));
+            p.chef().attendre (20000);
+        }
+        detailGraine = juce::String (valeurDe (p, "gamme")) + "/" + juce::String (valeurDe (p, "graine"));
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        juce::String detail;
+        if (editeur != nullptr)
+        {
+            editeur->adapter();
+            editeur->resized();
+            auto& cy = editeur->cycleInterne();
+            (void) ed->createComponentSnapshot (ed->getLocalBounds()); // un dessin
+            const auto t = p.tableAffichee();
+            const auto geo = cy.geometrie (t);
+            std::set<int> attendus;
+            int premier = -1;
+            for (int i = 0; i < t.nbRemarques; ++i)
+                if (geo.rangeeDe (t.remarques[i].role) != nullptr)
+                {
+                    attendus.insert (t.remarques[i].role * casesMax + t.remarques[i].kase);
+                    if (premier < 0)
+                        premier = i;
+                }
+            detail << "gamme/graine " << detailGraine << ", " << t.nbRemarques << " remarques, " << static_cast<int> (attendus.size()) << " voyants attendus, " << cy.voyantsDessines << " dessines";
+            ok = t.nbRemarques > 0 && cy.voyantsDessines == static_cast<int> (attendus.size()) && premier >= 0;
+            if (ok)
+            {
+                const auto& x = t.remarques[premier];
+                const auto* rangee = geo.rangeeDe (x.role);
+                const auto centre = cy.boiteVoyant (geo, *rangee, x.kase).getCentre();
+                const int cle = cy.voyantSous (t, geo, centre);
+                const auto texte = cy.texteVoyant (t, cle);
+                const auto n = compost::noticeDe (base, x.regle);
+                detail << " | " << texte;
+                detail << " [" << static_cast<int> (cle == x.role * casesMax + x.kase) << static_cast<int> (texte.contains (juce::String::fromUTF8 ("Règle ") + x.regle))
+                       << static_cast<int> (texte.contains (juce::String::fromUTF8 (x.texte))) << static_cast<int> (texte.contains ("Source : "))
+                       << static_cast<int> (cy.voyantSous (t, geo, centre + juce::Point<float> (0.0f, 30.0f)) != cle) << "]";
+                ok = cle == x.role * casesMax + x.kase && texte.contains (juce::String::fromUTF8 ("Règle ") + x.regle)
+                     && texte.contains (juce::String::fromUTF8 (x.texte)) && texte.contains ("Source : ")
+                     && texte.contains (n.lettre == "P" ? juce::String::fromUTF8 ("prouvé") : juce::String (n.niveau))
+                     && cy.voyantSous (t, geo, centre + juce::Point<float> (0.0f, 30.0f)) != cle;
+                // Le survol pose l'info-bulle.
+                cy.mouseMove (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), centre, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                                &cy, &cy, juce::Time::getCurrentTime(), centre, juce::Time::getCurrentTime(), 1, false));
+                ok = ok && cy.getTooltip() == texte;
+                detail << " bulle " << static_cast<int> (cy.getTooltip() == texte);
+                editeur->repaint();
+                ecrire (*ed, "compost-aj-chef-100.png", 2.0f);
+                editeur->choisirEchelle (0.75f);
+                ecrire (*ed, "compost-aj-chef-75.png", 2.0f);
+                editeur->choisirEchelle (1.5f);
+                ecrire (*ed, "compost-aj-chef-150.png", 1.0f);
+                editeur->choisirEchelle (1.0f);
+                // Masquee : aucun voyant, aucune info-bulle de critique.
+                banc->regler ("critique", 1.0f);
+                (void) ed->createComponentSnapshot (ed->getLocalBounds());
+                ok = ok && cy.voyantsDessines == 0 && cy.voyantSous (t, geo, centre) == -1;
+                detail << " masquee " << cy.voyantsDessines;
+                ecrire (*ed, "compost-aj-masquee.png", 2.0f);
+                banc->regler ("critique", 0.0f);
+                // Pupitre (un autre processeur, la table du chef) : les voyants aussi, sur les portees repliees (sur leur filet).
+                Banc pupitre;
+                pupitre.regler ("mode", 1.0f);
+                pupitre.regler ("critique", 0.0f);
+                pupitre.plugin->choisirRole (partieArpege);
+                banc->bloc();
+                pupitre.secondes (0.2);
+                std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+                if (auto* editeurP = dynamic_cast<PluginEditor*> (edP.get()))
+                {
+                    editeurP->adapter();
+                    editeurP->resized();
+                    // La table du chef arrive au pupitre par la diffusion (le chef doit jouer un bloc en meneur).
+                    for (int essai = 0; essai < 100; ++essai)
+                    {
+                        pupitre.plugin->rafraichirTableAffichee();
+                        if (pupitre.plugin->tableAffichee().nbRemarques == t.nbRemarques)
+                            break;
+                        banc->bloc();
+                        pupitre.secondes (0.05);
+                        juce::Thread::sleep (10);
+                    }
+                    (void) edP->createComponentSnapshot (edP->getLocalBounds()); // le premier dessin prend la table du chef
+                    (void) edP->createComponentSnapshot (edP->getLocalBounds());
+                    auto& cyP = editeurP->cycleInterne();
+                    ok = ok && cyP.voyantsDessines == static_cast<int> (attendus.size());
+                    detail << " pupitre " << cyP.voyantsDessines << " " << pupitre.plugin->tableAffichee().nbRemarques;
+                    ecrire (*edP, "compost-aj-pupitre-100.png", 2.0f);
+                    pupitre.plugin->editorBeingDeleted (edP.get());
+                }
+                else
+                    ok = false;
+            }
+        }
+        verifier (ok, "etape AJ : voyants dessines, info-bulle (remarque, regle, niveau, source), Masquee", detail);
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -9012,6 +9250,7 @@ int main()
     lancer ("etapeAG", etapeAG);
     lancer ("etapeAH", etapeAH);
     lancer ("etapeAI", etapeAI);
+    lancer ("etapeAJ", etapeAJ);
 
     {
         Banc b;

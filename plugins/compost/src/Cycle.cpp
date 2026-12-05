@@ -2,6 +2,8 @@
 #include "EditeurCommun.h"
 #include "Savoir.h"
 
+#include "compost/critique.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -453,12 +455,21 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
                 role = g.rangees[static_cast<size_t> (i)].role;
         surNom = role >= 0 && e.position.x < g.xCases;
     }
-    if (k != survolee || role != roleSurvole)
+    const bool valide = table.cases > 0 && table.cases <= compost_plugin::casesMax;
+    const auto geo = valide ? geometrie (table) : Geometrie {};
+    const int voyant = valide ? voyantSous (table, geo, e.position) : -1;
+    if (k != survolee || role != roleSurvole || voyant != voyantSurvole)
     {
         survolee = k;
         roleSurvole = role;
-        const auto* r = role >= 0 ? geometrie (table).rangeeDe (role) : nullptr;
-        if (r != nullptr && r->repliee)
+        voyantSurvole = voyant;
+        const auto* r = role >= 0 ? geo.rangeeDe (role) : nullptr; // etape AJ : plus de pointeur dans une geometrie temporaire
+        if (voyant >= 0) // etape AJ : la remarque du critique, sa regle, son niveau et sa source
+        {
+            setTooltip (texteVoyant (table, voyant));
+            numeroBulle = table.numero;
+        }
+        else if (r != nullptr && r->repliee)
             setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir et afficher ses réglages en bas "
                                                                              "(ce qu'on y change va au chef). Le rôle joué ne change pas."));
         else if (surNom)
@@ -475,6 +486,7 @@ void Cycle::mouseExit (const juce::MouseEvent&)
 {
     survolee = -1;
     roleSurvole = -1;
+    voyantSurvole = -1;
     repaint();
 }
 
@@ -891,6 +903,67 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
     }
 }
 
+bool Cycle::critiqueVisible() const { return valeur (processor, "critique") == 0; }
+
+juce::Rectangle<float> Cycle::boiteVoyant (const Geometrie& g, const Rangee& r, int k) const
+{
+    // En haut a droite de la case, dans la rangee du role ; sur le filet d'une portee repliee. Diametre : un interligne
+    // (6 a 9 pixels a 100 %), au moins 6.
+    const float d = juce::jlimit (6.0f, 9.0f, g.interligne);
+    const float x = g.xCases + g.largeurCase * static_cast<float> (k + 1) - d - 5.0f;
+    const float y = r.repliee ? r.zone.getCentreY() - d * 0.5f : r.zone.getY() + 4.0f;
+    return { x, y, d, d };
+}
+
+int Cycle::voyantSous (const compost_plugin::Table& t, const Geometrie& g, juce::Point<float> position) const
+{
+    if (! critiqueVisible())
+        return -1;
+    for (int i = 0; i < juce::jlimit (0, compost_plugin::remarquesMax, t.nbRemarques); ++i)
+    {
+        const auto& r = t.remarques[i];
+        const auto* rangee = g.rangeeDe (r.role);
+        if (rangee != nullptr && r.kase >= 0 && r.kase < t.cases && boiteVoyant (g, *rangee, r.kase).expanded (4.0f).contains (position))
+            return r.role * compost_plugin::casesMax + r.kase;
+    }
+    return -1;
+}
+
+juce::String Cycle::texteVoyant (const compost_plugin::Table& t, int cle)
+{
+    if (cle < 0)
+        return {};
+    const int role = cle / compost_plugin::casesMax, k = cle % compost_plugin::casesMax;
+    juce::String s = utf8 ("Critique, ") + utf8 (nomDePortee (role)) + utf8 (", case ") + juce::String (k + 1);
+    if (const auto& ch = affiche (t, k); ch.isNotEmpty())
+        s += " (" + ch + ")";
+    s += " :";
+    for (int i = 0; i < juce::jlimit (0, compost_plugin::remarquesMax, t.nbRemarques); ++i)
+    {
+        const auto& r = t.remarques[i];
+        if (r.role != role || r.kase != k)
+            continue;
+        const std::string regle (r.regle, ::strnlen (r.regle, compost_plugin::regleMax));
+        const auto n = compost::noticeDe (compost_plugin::baseEmbarquee(), regle);
+        const juce::String niveau = n.niveau == "prouve" ? utf8 ("prouvé") : utf8 (n.niveau.c_str());
+        s += "\n\n" + utf8 (r.erreur ? "Erreur : " : "Avertissement : ") + utf8 (std::string (r.texte, ::strnlen (r.texte, compost_plugin::texteRemarqueMax)).c_str());
+        s += "\n" + utf8 ("Règle ") + utf8 (regle);
+        if (niveau.isNotEmpty())
+            s += utf8 (", savoir : ") + niveau + " (" + utf8 (n.lettre.c_str()) + ")";
+        if (! n.source.empty())
+        {
+            auto source = n.source;
+            if (source.size() > 240)
+                source = source.substr (0, 237) + "...";
+            s += "\n" + utf8 ("Source : ") + utf8 (source.c_str());
+        }
+    }
+    if (t.remarquesEnTrop > 0)
+        s += "\n\n" + juce::String (t.remarquesEnTrop) + utf8 (" autre(s) remarque(s) non montrée(s) : l'outil MCP critiquer_composition les donne toutes.");
+    s += utf8 ("\n\nRien n'est corrigé d'office. Masquer : réglage Critique, en haut.");
+    return s;
+}
+
 void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
     namespace pt = compost_plugin::portee;
@@ -1033,6 +1106,43 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         else
             dessinerRole (g, table, geo, rangee, clair, alpha, position);
         ++porteesDessinees;
+    }
+
+    // Etape AJ (regle critique-voyants) : les voyants du critique, discrets, un par portee et par case remarquee. Une
+    // info-bulle de voyant devenue fausse (nouvelle table, Critique masquee) s'efface sans attendre un geste.
+    voyantsDessines = 0;
+    if (voyantSurvole >= 0 && (! critiqueVisible() || table.numero != numeroBulle))
+    {
+        voyantSurvole = -1;
+        setTooltip (aideDeCase (survolee));
+    }
+    if (critiqueVisible())
+    {
+        std::array<std::uint8_t, compost_plugin::nbRoles * compost_plugin::casesMax> vus {}; // 1 : avertissement, 2 : erreur
+        for (int i = 0; i < juce::jlimit (0, compost_plugin::remarquesMax, table.nbRemarques); ++i)
+        {
+            const auto& r = table.remarques[i];
+            if (r.role < 0 || r.role >= compost_plugin::nbRoles || r.kase < 0 || r.kase >= table.cases)
+                continue;
+            auto& v = vus[static_cast<size_t> (r.role * compost_plugin::casesMax + r.kase)];
+            v = std::max<std::uint8_t> (v, r.erreur ? 2 : 1);
+        }
+        for (size_t cle = 0; cle < vus.size(); ++cle)
+        {
+            if (vus[cle] == 0)
+                continue;
+            const auto* rangee = geo.rangeeDe (static_cast<int> (cle) / compost_plugin::casesMax);
+            if (rangee == nullptr)
+                continue;
+            const auto b = boiteVoyant (geo, *rangee, static_cast<int> (cle) % compost_plugin::casesMax);
+            const bool survole = static_cast<int> (cle) == voyantSurvole;
+            g.setColour (c::accent.withMultipliedAlpha (survole ? 1.0f : 0.85f));
+            if (vus[cle] == 2)
+                g.fillEllipse (b);
+            else
+                g.drawEllipse (b.reduced (0.75f), 1.5f);
+            ++voyantsDessines;
+        }
     }
 
     // Le trait de lecture, sur toutes les portees.

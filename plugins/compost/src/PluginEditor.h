@@ -250,6 +250,16 @@ public:
     int porteesDessinees = 0;
     int porteesRepliees = 0; // etape AB2 : pupitre, portees repliees au dernier dessin
     int notesImposeesDessinees = 0; // etape Z : notes cerclees (imposees) a la portee Accords
+
+    // Etape AJ (regle critique-voyants) : les voyants du critique. Un par portee et par case qui a au moins une remarque
+    // (plein orange : une erreur ; cercle : des avertissements), en haut a droite de la case (sur le filet d'une portee
+    // repliee). Survol : la remarque, sa regle, son niveau de savoir et sa source (texteVoyant). Reglage "critique" :
+    // Masquee, plus rien. Une "cle" = role x casesMax + case.
+    int voyantsDessines = 0; // au dernier dessin (tests et capture)
+    bool critiqueVisible() const;
+    juce::Rectangle<float> boiteVoyant (const Geometrie&, const Rangee&, int k) const;
+    int voyantSous (const compost_plugin::Table&, const Geometrie&, juce::Point<float> position) const; // cle, -1 : aucun
+    juce::String texteVoyant (const compost_plugin::Table&, int cle);
     /** La ligne jouee d'un role, telle que la portee la montre (tests). */
     const compost_plugin::portee::LigneJouee& ligne (int role, const compost_plugin::Table&);
 
@@ -267,6 +277,8 @@ private:
     PluginProcessor& processor;
     int survolee = -1;     // indice dans la table
     int roleSurvole = -1;
+    int voyantSurvole = -1; // etape AJ : cle du voyant sous la souris
+    std::uint32_t numeroBulle = 0; // etape AJ : table de l'info-bulle du voyant
 
     // Chiffrages affiches, refaits seulement quand la table ou l'ecriture changent (fil de message).
     char vusChiffrages[compost_plugin::casesMax][compost_plugin::chiffrageMax] {};
@@ -730,7 +742,7 @@ private:
     std::array<juce::Rectangle<int>, compost_plugin::nbRoles> zonesRoles {}; // le nom de chaque role (clic : le choisir)
     juce::Rectangle<int> zoneTitreRole, zonePhrase;
     juce::ComboBox accords, motif;
-    Crans sons, texture, sortie, chiffrage, communes, communesBasse;
+    Crans sons, texture, sortie, chiffrage, critique, communes, communesBasse; // critique : etape AJ
     Crans duree; // etape AA : crans 1/2, 1, 2, 4 mesures (reglage reordonne, etat 10)
     Crans rythme; // etape AD : rythme harmonique (comme le style, un accord par case, accelere vers la cadence)
     Crans energie; // etape AE : energie de la partie jouee, dans la rangee de la forme (compact)

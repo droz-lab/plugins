@@ -143,6 +143,9 @@ Lu<Recette> lireRecette (const Base&, std::string_view json);
 struct Composition
 {
     Recette recette;
+    // Etape AJ : la recette telle que lue, avant les reglages que composer() y pose (etape AE : reglerRoles, qui ne
+    // s'applique qu'une fois). Refaire la piece (reparations, propositions) part d'elle.
+    Recette lue;
     std::vector<Progression> progressions; // une par section : son cycle
     std::vector<Accord> accords;           // la piece entiere, une case par accord
     std::vector<std::string> chiffrages;   // memes cases

@@ -3,15 +3,16 @@
 Responsable : fx
 
 
-> Etape AI de la chaine 6 faite (05/12, Compost 0.1.27, moteur 0.27.0) : une partie peut moduler. Sur la ligne Tonique
-> et Mode du chef : "Tonalite de cette partie" (Reglee, Ton principal, Dominante, Sous-dominante, Relatif, relatifs de la
-> dominante et de la sous-dominante, Homonyme, Demi-ton et Ton au-dessus ; le ton principal est celui de la premiere
-> partie de la forme) et "Passage" (Pivot, Dominante secondaire, Directe) : la partie entre par un accord commun puis la
-> dominante et la tonique du nouveau ton, et finit sur la dominante du ton principal. Defaut Reglee : le son d'avant.
-> Mesure (71 recettes x 8 tons voisins) : nouveau ton etabli par V -> I 7 % -> 100 %, retour prepare 10 % -> 100 %,
-> notes etrangeres au ton principal a l'entree 0,72 -> 0,20. A ecouter : `recettes/ecoute/mp3/ai-pivot.mp3`,
-> `ai-dominante.mp3`. Voir "Etape AI" en fin de fichier. Suite de la chaine : AJ (critique visible). Questions toujours
-> ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
+> Etape AJ de la chaine 6 faite (05/12, Compost 0.1.28, moteur 0.28.0) : le critique se voit. Sur la partition, un petit
+> voyant orange en haut a droite d'une case, sur la portee du role, quand une regle est enfreinte (plein : erreur ;
+> cercle : avertissement) ; au survol, la remarque, sa regle, son niveau de savoir (prouve, convention, imaginaire perso)
+> et sa source. Reglage "Critique" (Visible, Masquee) dans le bandeau superieur, a cote de Chiffrage. Le son ne change
+> pas. Pour Claude : outil MCP `critiquer_composition` (une recette entiere, remarques par role et par case, reparations
+> mesurees, la conseillee marquee, `appliquer` ecrit une recette reparee a cote). Mesure (71 recettes) : remarques
+> visibles 0 % -> 100 % (toutes avec niveau et source) ; 134 remarques, 53 apres la reparation conseillee (les 23
+> erreurs restantes sont dans des progressions ecrites : seule la conduite en bloc les ferait taire, jamais conseillee).
+> Voir "Etape AJ" en fin de fichier. Suite de la chaine : AK (messages MIDI). Questions toujours ouvertes : Rythme
+> harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
 > https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
@@ -32,7 +33,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
-| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
+| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
 ## Etat
@@ -76,6 +77,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   accords, moteur 0.26.0). Detail en fin de fichier.
 - v0.1.27 (2026-12-05) : etape AI de la chaine 6 (modulation : tonalite et passage de la partie, tons voisins, pivot,
   dominante du nouveau ton, retour ; moteur 0.27.0). Detail en fin de fichier.
+- v0.1.28 (2026-12-05) : etape AJ de la chaine 6 (critique visible : voyants, info-bulle avec niveau et source, reglage
+  Critique ; outil MCP critiquer_composition ; moteur 0.28.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1154,3 +1157,62 @@ Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12
   seul accord dans la phrase (tonicisation breve) restent a la main (selecteur : dominantes secondaires, emprunts) ; pas
   de reglage "Tonalite" sur un pupitre (il suit la table du chef).
 
+## Etape AJ : critique visible et reparation par MCP (2026-12-05), version 0.1.28, moteur 0.28.0
+
+Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 167 (AI) fusionnee a
+17:47 UTC ; verrou pose a 18:43 UTC.
+
+- Pas de source nouvelle : le critique ne cree aucune regle, il rassemble les verdicts que le moteur rend deja (conduite
+  des voix, Huron 2001 ; basse posee ; melodie contre basse ; avis melodie contre accords) et montre la notice de chaque
+  regle (niveau P, C, I et source, deja dans la base). Regles nouvelles, niveau I signe Claude : `critique-piece`,
+  `critique-reparation`, `critique-voyants` (`savoir/regles/lignes.json`), `mcp-critiquer` (`mcp.json`).
+- Moteur : `compost/critique.h` (`Remarque`, `critiquerPiece`, `Bilan`, `noticeDe`, `Reparation`, `reparer`).
+  Reparations, chacune mesuree en refaisant la piece : accords une octave plus bas (geste dans le DAW ; refusee si une
+  voix passerait sous la basse), voix elastiques, autre graine (la meilleure de 8 ; les cases ecrites restent), conduite
+  en bloc (seulement s'il reste des erreurs ; listee, jamais conseillee : elle change la regle), laisser. Gardee si elle
+  retire une remarque sans ajouter d'erreur. `Composition::lue` : la recette telle que lue (composer y pose les reglages
+  de la partie, etape AE, une seule fois : refaire depuis `recette` les aurait poses deux fois ; `proposer` corrige
+  aussi). Ligne de commande : `compost critique <recette.json>` (JSON : accords, bilan, remarques avec niveau, titre et
+  source, reparations et champs de la recette a changer). References : seule la ligne de version change.
+- MCP : `critiquer_composition` (recette ou chemin ; texte par role et par case ; `appliquer` : la conseillee, ou
+  `reparation`, ecrite dans `<nom>-reparee.json/.mid/.musicxml/.rapport.txt` ; la recette donnee n'est jamais modifiee).
+- Plugin : la table porte au plus 48 remarques (`RemarqueTable` : role, case, voix, gravite, regle, texte de 160 octets
+  coupe sans casser l'UTF-8), une par regle, case et role (la plus grave l'emporte), rangees par le fil du chef :
+  Accords a la premiere case de l'accord (a chaque tour d'un cycle joue deux fois), Basse (ligne posee), Melodie
+  (refaite sur la melodie jouee, apres le calage sur les accents). Le fil audio ne les lit pas (table un peu plus grosse,
+  meme copie). Voyants dans `Cycle` : point plein ou cercle orange (droz::ui accent), diametre d'un interligne, en haut a
+  droite de la case ; sur le filet d'une portee repliee. Info-bulle : case et accord, chaque remarque, regle, niveau et
+  lettre, source (240 caracteres au plus), puis "Rien n'est corrige d'office". Reglage `critique` (86e, non
+  automatisable, propre a l'instance, hors emplacements) ; bandeau superieur resserre pour lui faire place (l'etat
+  garde sa colonne a droite). Etat inchange (version 10) : un etat d'avant prend Visible.
+- Mesures (regle 17) : `compost_moteur_critique --verifier` (nouveau test), tableau `recettes/ecoute/mesures-aj.md`.
+
+| 71 recettes d'ecoute | Avant l'etape | Apres |
+|---|---|---|
+| Remarques visibles dans le plugin, avec niveau et source | 0 % (rien n'etait montre) | 100 % (134 sur 134, toutes C) |
+| Remarques (erreurs) avant / apres la reparation conseillee | - | 134 (23) -> 53 (23) |
+| Recettes a remarques ameliorees par la reparation conseillee | - | 18 sur 34 (53 %, toutes par une autre graine) |
+
+  Par role : Accords 94, Basse 27, Melodie 13. Les 23 erreurs sont des paralleles dans des progressions ecrites a la
+  main (aucune graine n'y change rien) ; la conduite en bloc les ferait devenir des licences, ce n'est pas une correction.
+- Son : inchange (affichage seulement) : pas de MP3.
+- Captures : `docs/captures-aj/` (chef a 75, 100 et 150 %, Critique masquee, pupitre a 100 % : voyant sur la portee
+  repliee de la Basse ; graine 1, la dorien, basse fondamentale-quinte : une quinte parallele a la case 3), comparees a
+  `docs/habillage.png` (seule couleur vive : l'accent orange ; polices et curseurs a crans de droz::ui). Le numero de
+  version de la capture est celui du dossier de compilation local (0.1.27) : la Release dira 0.1.28.
+- Tests : `compost_moteur` (groupe "critique", dont une recette avec tension), `compost_moteur_critique`, `compost_mcp`
+  et `compost_mcp_sdk` (outil nouveau), routage `etapeAJ` (reglage, remarques rangees, 7 modes x 6 graines x trois
+  grilles dont deux mesures par accord et des durees de case differentes, voyants, info-bulle, Masquee, pupitre) ;
+  `etapeAI` accepte plus de 85 reglages ; `etapeAA` : moteur 0.28.0. pluginval niveau 5 : SUCCESS (Linux, local, sans
+  les essais d'interface).
+- Relecture par un second agent (lecture seule), corrections faites : bilans faux avec "tension" (refaire depuis la
+  recette lue) ; "accords une octave plus bas" ne recalculait que les avis (refusee maintenant si une voix passe sous la
+  basse) ; conduite en bloc conseillee alors qu'elle ne corrige rien (jamais conseillee) ; un avertissement pouvait
+  cacher une erreur de la meme regle (la plus grave l'emporte) ; second tour d'un cycle decoupe sans remarque Accords ;
+  info-bulle d'un voyant figee apres une nouvelle table ou Masquee (effacee au dessin) ; tests sans decoupe ni deux
+  mesures par accord (ajoutes) ; commentaire deplace dans la ligne de commande. Laisse : la colonne Sortie passe de 112 a
+  100 (« Tous les roles » tient encore a 75 et 100 %, verifie sur les captures).
+- Limites et a decider : 48 remarques au plus dans la table (le reste compte, l'info-bulle renvoie a l'outil MCP) ;
+  pas de voyant sur l'Arpege ni la Batterie (aucune regle ne les juge) ; pas de reparation proposee dans le plugin lui-meme
+  (Claude par MCP, comme decide le 01/12 : "critique deterministe + citations + Claude par MCP").

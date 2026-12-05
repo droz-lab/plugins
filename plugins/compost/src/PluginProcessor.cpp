@@ -559,6 +559,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "passage_partie", 1 }, juce::String::fromUTF8 ("Partie : passage"),
         juce::StringArray { "Pivot", "Dominante secondaire", "Directe" }, 0));
+    // Etape AJ, en fin de liste (regle critique-voyants) : les voyants du critique sur la partition, propres a l'instance
+    // (pas dans les emplacements), affichage seulement : non automatisable.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "critique", 1 }, "Critique",
+        juce::StringArray { "Visible", juce::String::fromUTF8 ("Masquée") }, 0,
+        juce::AudioParameterChoiceAttributes().withAutomatable (false)));
 
     return layout;
 }

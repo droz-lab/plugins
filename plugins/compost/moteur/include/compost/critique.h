@@ -72,7 +72,8 @@ struct Reparation
 // Les reparations d'une composition, de la plus douce a la plus forte, chacune mesuree en refaisant la piece ; seules
 // celles qui retirent au moins une remarque sans ajouter d'erreur sont gardees, puis "laisser" (toujours la, en
 // dernier). "conseillee" recoit le rang de celle qui laisse le moins de remarques (erreurs d'abord ; a egalite la plus
-// douce) ; celui de "laisser" s'il n'y a rien a reparer. Vide si la composition a echoue. Sans hasard : memes
+// douce ; jamais "texture-en-bloc", qui change la regle au lieu de corriger) ; celui de "laisser" sinon. La piece est
+// refaite depuis Composition::lue. Vide si la composition a echoue. Sans hasard : memes
 // reparations pour la meme recette.
 // "graines" : combien d'autres graines essayer pour "autre-graine" (0 : aucune).
 std::vector<Reparation> reparer (const Base&, const Composition&, int& conseillee, int graines = 8);

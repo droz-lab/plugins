@@ -368,22 +368,22 @@ class Critique(unittest.TestCase):
         self.assertIn("1 erreur(s)", r)
         self.assertRegex(r, r"case 4 \(IV\).*voix-paralleles \[C convention\]")
         self.assertIn("source : Huron 2001", r)
-        self.assertRegex(r, r"texture-en-bloc <- conseillee .*voix\.texture = \"fusion\"")
-        self.assertIn("- laisser", r)
+        self.assertRegex(r, r"- texture-en-bloc : .*jamais conseillee.*voix\.texture = \"fusion\"")
+        self.assertIn("- laisser <- conseillee", r)  # les cases sont ecrites : rien d'autre ne corrige
 
     def test_appliquer(self):
         with tempfile.TemporaryDirectory() as d:
             source = Path(d) / "paralleles.json"
             source.write_text(json.dumps(self.PARALLELES), encoding="utf-8")
             avant = source.read_text(encoding="utf-8")
-            r = outils.critiquer_composition(chemin=str(source), appliquer=True, dossier=d)
+            r = outils.critiquer_composition(chemin=str(source), appliquer=True, dossier=d, reparation="texture-en-bloc")
             self.assertIn("Reparation \"texture-en-bloc\" appliquee : nouvelle recette, 0 erreur(s), 0 avertissement(s)", r)
             self.assertEqual(source.read_text(encoding="utf-8"), avant)  # la recette donnee n'est jamais modifiee
             reparee = json.loads((Path(d) / "paralleles-reparee.json").read_text(encoding="utf-8"))
             self.assertEqual(reparee["voix"]["texture"], "fusion")
             for ext in (".mid", ".musicxml", ".rapport.txt"):
                 self.assertTrue((Path(d) / f"paralleles-reparee{ext}").is_file())
-            r = outils.critiquer_composition(recette=self.PARALLELES, appliquer=True, reparation="laisser", dossier=d)
+            r = outils.critiquer_composition(recette=self.PARALLELES, appliquer=True, dossier=d)  # la conseillee : laisser
             self.assertIn("Rien d'ecrit", r)
 
     def test_refus(self):

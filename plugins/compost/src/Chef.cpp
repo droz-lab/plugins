@@ -874,6 +874,42 @@ bool tableDe (const compost::Composition& c, Table& t, std::string& erreur)
     return true;
 }
 
+void ajouterRemarque (Table& t, int role, int kase, int voix, compost::Gravite gravite, const std::string& regle, const std::string& texte)
+{
+    if (gravite == compost::Gravite::licence || regle.empty() || kase < 0 || kase >= std::min (t.cases, casesMax))
+        return;
+    const int n = std::clamp (t.nbRemarques, 0, remarquesMax);
+    for (int i = 0; i < n; ++i) // une seule remarque d'une regle par case et par role (les paralleles de deux voix...)
+        if (t.remarques[i].role == role && t.remarques[i].kase == kase && regle.compare (0, regleMax - 1, t.remarques[i].regle) == 0)
+        {
+            t.remarques[i].erreur = t.remarques[i].erreur || gravite == compost::Gravite::erreur; // la plus grave l'emporte
+            return;
+        }
+    if (n >= remarquesMax)
+    {
+        ++t.remarquesEnTrop;
+        return;
+    }
+    auto& r = t.remarques[n];
+    r = RemarqueTable {};
+    r.role = static_cast<std::int8_t> (role);
+    r.kase = static_cast<std::int8_t> (kase);
+    r.voix = static_cast<std::int8_t> (std::clamp (voix, -1, 127));
+    r.erreur = gravite == compost::Gravite::erreur;
+    std::memcpy (r.regle, regle.data(), std::min (regle.size(), static_cast<size_t> (regleMax - 1)));
+    // Le texte, coupe avant un caractere UTF-8 entame s'il est trop long.
+    size_t l = std::min (texte.size(), static_cast<size_t> (texteRemarqueMax - 1));
+    while (l > 0 && l < texte.size() && (static_cast<unsigned char> (texte[l]) & 0xC0) == 0x80)
+        --l;
+    std::memcpy (r.texte, texte.data(), l);
+    t.nbRemarques = n + 1;
+}
+
+void ajouterRemarque (Table& t, int role, int kase, const compost::Verdict& v)
+{
+    ajouterRemarque (t, role, kase, v.voix, v.gravite, v.regle, v.texte);
+}
+
 void ecrireOrthographe (const compost::Base& base, const compost::Composition& c, Table& t)
 {
     t.orthographiee = false;
@@ -1081,6 +1117,16 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
                                                                                        : std::vector<double> {};
         compost::calerMelodie (ligne, grille, evitees, noiresCase, static_cast<double> (rm.phrase * temps));
     }
+    // Etape AJ (regle critique-piece) : la melodie jouee, critiquee contre la basse et contre les accords. Les cases de
+    // "c" sont celles de la table repetees "mpa" fois.
+    if (ligne)
+    {
+        for (const auto& v : compost::critiquerMelodie (base, c, ligne))
+            ajouterRemarque (t, partieMelodie, v.accord / mpa, v);
+        c.melodie = ligne;
+        for (const auto& a : compost::critiquerMelodieAccords (base, c))
+            ajouterRemarque (t, partieMelodie, a.case_ / mpa, a.voix, a.gravite, a.regle, a.texte);
+    }
     compost::nuancerLigne (ligne, courbe, noiresCase);
     if (! copierLigne (ligne, noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
@@ -1243,6 +1289,8 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             basse = compost::basseSurKick (c, basse, batterie,
                                            r.batterieBasseKick == basseKickSuit ? compost::BasseKick::suit : compost::BasseKick::evite);
         }
+        for (const auto& v : basse.verdicts) // etape AJ : la basse posee contre les voix d'accord
+            ajouterRemarque (t, partieBasse, v.accord, v);
         auto jouee = basse;
         compost::nuancerLigne (jouee, courbe, noiresCase); // etape AE
         if (std::string eB; ! copierLigne (jouee, noiresCase, t.basse, t.nbBasse, "basse", eB)) // refusee : vide, l'arpege suit
@@ -1718,6 +1766,17 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
             courbe.push_back (co[static_cast<size_t> (i)]);
             t.nuance[k] = static_cast<std::uint8_t> (std::clamp (static_cast<int> (std::lround (100.0 * compost::nuance (courbe.back()))), 1, 255));
         }
+    }
+    // Etape AJ (regle critique-piece) : les verdicts de la conduite des voix, a la premiere case de leur accord.
+    // Decoupee : a la premiere case de l'accord, a chaque tour (un cycle de demi-mesures impair se joue deux fois).
+    for (const auto& v : composee.realisation.verdicts)
+    {
+        if (! d.decoupee)
+            ajouterRemarque (t, partieAccords, v.accord, v);
+        else
+            for (int j = 0; j < t.cases; ++j)
+                if (d.caseDe[static_cast<size_t> (j)] == v.accord && d.suite[static_cast<size_t> (j)] == 0)
+                    ajouterRemarque (t, partieAccords, j, v);
     }
     std::string alerte;
     if (! ecrireLignes (base, composition, ru, t, alerte, courbe))

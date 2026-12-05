@@ -507,6 +507,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     crans (chiffrage, "chiffrage", "Chiffrage",
            "Classique : lu dans la gamme (VII en la mineur = sol majeur, V54). Moderne : rapporté à la gamme majeure de la "
            "tonique (bVII, IM7, Vsus4). Affichage seulement. Défaut : Classique.");
+    crans (critique, "critique", "Critique",
+           "Les voyants du critique sur la partition : un petit point sur la portée d'un rôle, dans la case où une règle "
+           "d'écriture est enfreinte (plein : erreur, cercle : avertissement). Survolez-le : la remarque, la règle, son niveau "
+           "de savoir (prouvé, convention, imaginaire perso) et sa source. Rien n'est corrigé d'office. Masquée : plus de "
+           "voyants. Affichage seulement. Défaut : Visible.");
     crans (communes, "communes", "Notes communes",
            "Une note commune à deux accords voisins, quand le motif est plaqué. Tenues : elle continue sans être rejouée. "
            "Rejouées : elle repart à chaque accord (piano, guitare). Vaut pour les accords de cette piste et leur clip. "
@@ -1247,23 +1252,24 @@ void PluginEditor::placer()
         auto ligne = bande;
         // Etape AG : colonnes resserrees pour faire place aux Croches ; etape AH : encore, pour le Groove (l'etat garde sa
         // place a droite).
-        colonne (ligne, 76, &mode);
-        colonne (ligne, 112, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
-        colonne (ligne, 100, &chiffrage);
+        colonne (ligne, 70, &mode);
+        colonne (ligne, 100, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
+        colonne (ligne, 88, &chiffrage);
+        colonne (ligne, 76, &critique); // etape AJ : les voyants du critique, a cote de l'autre reglage d'affichage
         // Etape AG (question 25 a) : le ternaire de toute la piste, sur le chef (un pupitre joue la table du chef).
         if (chef)
-            colonne (ligne, 102, &ternaire);
+            colonne (ligne, 88, &ternaire);
         else
             ternaire.setVisible (false);
         // Etape AH (regle groove-gabarits) : le groove de toute la piste, a cote des Croches, sur le chef.
         if (chef)
-            colonne (ligne, 96, &groove);
+            colonne (ligne, 84, &groove);
         else
             groove.setVisible (false);
-        colonne (ligne, 92, &port);
+        colonne (ligne, 84, &port);
         colonne (ligne, 134, &redemarrage);
-        colonne (ligne, 96, &ecoute);
-        colonne (ligne, 70, &taille);
+        colonne (ligne, 80, &ecoute);
+        colonne (ligne, 64, &taille);
         zoneEtat = ligne;
         auto& libelleEcoute = libelleDe (&ecoute);
         zoneCasque = libelleEcoute.withWidth (16);

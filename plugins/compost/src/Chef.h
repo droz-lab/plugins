@@ -397,6 +397,21 @@ constexpr int notesLigneMax = 1024;
 // patron le plus dense (bossa, 108 frappes par mesure a x4 : 3 456) tient.
 constexpr int notesBatterieMax = 4096;
 
+// Etape AJ (regles critique-piece, critique-voyants) : une remarque du critique, en taille fixe, pour les voyants de la
+// partition. "role" : partieAccords, partieBasse ou partieMelodie ; "kase" : case de la table ; "voix" : voix de la
+// realisation en cause (-1 : aucune) ; "erreur" : faux pour un avertissement. La regle nomme la notice de la base (niveau,
+// source), que l'interface lit au survol ; le texte dit ce qui est constate (tronque proprement s'il est trop long).
+constexpr int remarquesMax = 48, regleMax = 40, texteRemarqueMax = 160;
+struct RemarqueTable
+{
+    std::int8_t role = 1; // partieAccords (litteral : GCC 13 refuse sinon "t = {}")
+    std::int8_t kase = 0;
+    std::int8_t voix = -1;
+    bool erreur = false;
+    char regle[regleMax] {};
+    char texte[texteRemarqueMax] {};
+};
+
 // Table publiee aux pupitres : de taille fixe, copiable par memcpy.
 struct Table
 {
@@ -467,6 +482,10 @@ struct Table
     // Etape X (forme enchainee) : composee pour la partie suivante de la forme. Le fil audio (chef et pupitres) la prend
     // au retour du cycle de la table jouee, quel que soit le redemarrage : chaque partie joue son cycle entier.
     bool auCycle = false;
+    // Etape AJ : les remarques du critique (accords, puis basse, puis melodie ; au plus remarquesMax, les suivantes sont
+    // comptees dans "remarquesEnTrop" sans etre gardees).
+    int nbRemarques = 0, remarquesEnTrop = 0;
+    RemarqueTable remarques[remarquesMax] {};
 };
 static_assert (std::is_trivially_copyable_v<Table>);
 static_assert (sizeof (Table) < 160 * 1024, "la table est copiee sur la pile des fils");
@@ -590,6 +609,10 @@ constexpr int nbTypesOrnement = 4;
 // Recopie dans la table l'orthographe de la composition (compost::orthographier), pour la portee de l'interface.
 // Laisse "orthographiee" a faux si le systeme ne s'y prete pas.
 void ecrireOrthographe (const compost::Base&, const compost::Composition&, Table&);
+// Etape AJ : range une remarque du critique dans la table (fil du chef). Case hors de la table, regle vide ou licence :
+// rien. Pleine : compte dans remarquesEnTrop. Deux remarques de meme regle a la meme case du meme role : une seule.
+void ajouterRemarque (Table&, int role, int kase, const compost::Verdict&);
+void ajouterRemarque (Table&, int role, int kase, int voix, compost::Gravite, const std::string& regle, const std::string& texte);
 
 // La demande au generateur pour le cycle des reglages (memes contraintes que la recette : depart sur la tonique,
 // boucle). Rien si les reglages ne se traduisent pas.

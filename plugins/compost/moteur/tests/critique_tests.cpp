@@ -84,6 +84,8 @@ void essaisCritique (const std::filesystem::path&, const std::filesystem::path& 
         const auto p = reparer (base, c, conseillee);
         verifier (! p.empty() && p.back().id == "laisser", "critique : laisser en dernier");
         verifier (conseillee >= 0 && conseillee < static_cast<int> (p.size()), "critique : une reparation conseillee");
+        verifier (conseillee < 0 || conseillee >= static_cast<int> (p.size()) || p[static_cast<size_t> (conseillee)].id != "texture-en-bloc",
+                  "critique : la conduite en bloc n'est jamais conseillee");
         verifier (bilanDe (r).erreurs > 0, "critique : la recette des paralleles a une erreur de conduite");
         if (conseillee < 0 || conseillee >= static_cast<int> (p.size()))
             return;
@@ -103,7 +105,7 @@ void essaisCritique (const std::filesystem::path&, const std::filesystem::path& 
         const auto& choisie = p[static_cast<size_t> (conseillee)];
         if (choisie.id == "texture-en-bloc" || choisie.id == "autre-graine")
         {
-            Recette rr = c.recette;
+            Recette rr = c.lue;
             if (choisie.id == "texture-en-bloc")
                 rr.ecriture.texture = Texture::fusion;
             else
@@ -138,7 +140,46 @@ void essaisCritique (const std::filesystem::path&, const std::filesystem::path& 
                 verifier (x.date < static_cast<double> (m.accords.size()) * 4.0 + 1e-9, "critique : date d'une remarque dans la piece");
     }
 
-    // 5. Une composition echouee : ni remarque ni reparation.
+    // 5. Une recette avec "tension" (etape AE : composer regle les roles de la partie une fois) : chaque reparation qui
+    //    s'ecrit dans la recette, appliquee a la recette LUE et recomposee, donne le bilan annonce.
+    {
+        auto json = lire (savoir / ".." / "recettes" / "ecoute" / "p-eolien-quatre-roles.json");
+        const auto pos = json.find ("\"tonique\"");
+        json.insert (pos, "\"tension\": true, ");
+        const auto lu = lireRecette (base, json);
+        verifier (static_cast<bool> (lu) && lu.valeur->tension, "critique : recette avec tension lue");
+        if (lu)
+        {
+            const auto m = composer (base, *lu.valeur);
+            int k = -1;
+            const auto p = reparer (base, m, k, 4);
+            bool tiennent = ! p.empty();
+            for (const auto& x : p)
+            {
+                if (x.changements.empty())
+                    continue;
+                Recette rr = *lu.valeur;
+                for (const auto& [chemin, valeur] : x.changements)
+                {
+                    if (chemin == "graine")
+                        rr.graine = std::stoull (valeur);
+                    else if (chemin == "voix.elastiques")
+                        rr.voixElastiques = true;
+                    else if (chemin == "voix.nombre")
+                        rr.voix = 0;
+                    else if (chemin == "voix.tessitures")
+                        rr.tessitures.clear();
+                    else if (chemin == "voix.texture")
+                        rr.ecriture.texture = Texture::fusion;
+                }
+                const auto d = composer (base, rr);
+                tiennent = tiennent && static_cast<bool> (d) && bilanDe (critiquerPiece (base, d)) == x.apres;
+            }
+            verifier (tiennent, "critique : avec tension, chaque reparation tient son bilan depuis la recette lue");
+        }
+    }
+
+    // 6. Une composition echouee : ni remarque ni reparation.
     {
         Composition vide;
         vide.erreur = "rien";
