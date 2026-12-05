@@ -7628,8 +7628,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.22.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.22.0 (etape AD)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.23.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.23.0 (etape AE)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7897,7 +7897,7 @@ void etapeZM()
     // Reglages : cinq declares apres tous les autres (rangs 67 a 71), defauts, ranges et suivis ; la densite en tete Rondes.
     {
         PluginProcessor p;
-        bool rangs = p.getParameters().size() == 73; // 72, puis "rythme_harmonique" (etape AD) au rang 72
+        bool rangs = p.getParameters().size() == 74; // 72, puis "rythme_harmonique" (etape AD) au rang 72, "energie_partie" (etape AE) au rang 73
         for (int k = 0; rangs && k < 5; ++k)
             rangs = idDe (p, 67 + k) == nouveaux[k];
         auto* densite = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("melodie_densite"));
@@ -8210,7 +8210,7 @@ void etapeAD()
     {
         PluginProcessor p;
         auto* q = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("rythme_harmonique"));
-        const bool rang = p.getParameters().size() == 73 && p.getParameters()[72] == p.apvts.getParameter ("rythme_harmonique");
+        const bool rang = p.getParameters().size() >= 73 && p.getParameters()[72] == p.apvts.getParameter ("rythme_harmonique");
         bool range = false;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
             range = range || juce::String (PluginProcessor::idsEmplacement[k]) == "rythme_harmonique";
@@ -8239,6 +8239,121 @@ void etapeAD()
         };
         verifier (la && lb && reprises (la) > 0 && reprises (lb) == 0, "etape AD : la liste du pop rock a des reprises, Un accord par case aucune",
                   juce::String (reprises (la)) + " / " + juce::String (reprises (lb)));
+    }
+}
+
+void etapeAE()
+{
+    using namespace compost_plugin;
+    const auto regler = [] (PluginProcessor& p, const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    // Le reglage : en fin de liste (rang 73), 7 crans, defaut Auto, range dans les emplacements, lu par reglagesParametres
+    // et reglagesDe ; la partie de l'emplacement vient de la forme.
+    {
+        PluginProcessor p;
+        auto* q = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("energie_partie"));
+        const bool rang = p.getParameters().size() == 74 && p.getParameters()[73] == p.apvts.getParameter ("energie_partie");
+        bool range = false;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            range = range || juce::String (PluginProcessor::idsEmplacement[k]) == "energie_partie";
+        const bool defaut = p.reglagesParametres().energie == energieAuto && p.reglagesParametres().partie == 0;
+        q->setValueNotifyingHost (q->convertTo0to1 (5.0f));
+        const bool lu = p.reglagesParametres().energie == 5;
+        // Forme couplet-refrain (numero 2) : emplacements Intro, Couplet, Refrain, Outro.
+        regler (p, "forme", 2.0f);
+        regler (p, "emplacement", 3.0f);
+        const auto& connues = compost::partiesConnues();
+        const int partie = p.reglagesParametres().partie;
+        const bool refrain = partie >= 0 && partie < static_cast<int> (connues.size()) && connues[static_cast<size_t> (partie)].first == "refrain";
+        verifier (q != nullptr && q->choices.size() == nbEnergies && rang && range && defaut && lu && refrain,
+                  "etape AE : reglage Energie de cette partie en fin de liste, defaut Auto, range, partie de la forme lue",
+                  juce::String (p.getParameters().size()) + " parametres, partie " + juce::String (partie));
+    }
+    // La recette : Auto -> tension et partie ; Sans ou etat d'avant le rang -> rien ; une energie donnee -> ecrite.
+    {
+        Reglages a, sans, haute, ancien;
+        sans.energie = energieSans;
+        haute.energie = 5;
+        haute.partie = 4; // refrain
+        ancien.styleAncien = true;
+        const auto ta = recetteDe (base, a, err), ts = recetteDe (base, sans, err), th = recetteDe (base, haute, err),
+                   tn = recetteDe (base, ancien, err);
+        verifier (ta.find ("\"tension\": true") != std::string::npos && ta.find ("\"partie\": \"boucle\"") != std::string::npos
+                      && ta.find ("\"energie\"") == std::string::npos && ts.find ("tension") == std::string::npos
+                      && th.find ("\"partie\": \"refrain\"") != std::string::npos && th.find ("\"energie\": 0.7") != std::string::npos
+                      && tn.find ("tension") == std::string::npos,
+                  "etape AE : la recette porte la tension, la partie et l'energie donnee ; Sans et l'etat d'avant le rang, rien");
+    }
+    // La table : velocites des accords par case (nuance), qui varient avec Auto, rien avec Sans ; le refrain plus fort
+    // que le couplet, l'intro sans notes fantomes.
+    {
+        const auto moyenne = [] (const Table& t) {
+            double m = 0.0;
+            for (int k = 0; k < t.cases; ++k)
+                m += t.nuance[k];
+            return t.cases > 0 ? m / t.cases : 0.0;
+        };
+        const auto forces = [] (const NoteLigne* l, int n) {
+            double m = 0.0;
+            for (int i = 0; i < n; ++i)
+                m += l[i].force;
+            return n > 0 ? m / n : 0.0;
+        };
+        Reglages a, sans, couplet, refrain;
+        a.accords = sans.accords = couplet.accords = refrain.accords = 4;
+        sans.energie = energieSans;
+        couplet.partie = 2;
+        refrain.partie = 4;
+        Table ta, ts, tc, tr;
+        const bool ok = composerTable (base, a, ta, err) && composerTable (base, sans, ts, err) && composerTable (base, couplet, tc, err)
+                        && composerTable (base, refrain, tr, err);
+        bool varie = false, vide = true;
+        for (int k = 1; k < ta.cases; ++k)
+            varie = varie || ta.nuance[k] != ta.nuance[0];
+        for (int k = 0; k < ts.cases; ++k)
+            vide = vide && ts.nuance[k] == 0;
+        verifier (ok && varie && vide, "etape AE : Auto, velocites des accords par case qui varient ; Sans, aucune", juce::String (err));
+        verifier (ok && moyenne (tr) > moyenne (tc) + 10.0 && forces (tr.basse, tr.nbBasse) >= forces (tc.basse, tc.nbBasse)
+                      && forces (tr.melodie, tr.nbMelodie) > forces (tc.melodie, tc.nbMelodie),
+                  "etape AE : refrain plus fort que le couplet (accords, basse, melodie)",
+                  juce::String (moyenne (tr), 1) + " / " + juce::String (moyenne (tc), 1));
+    }
+    // Clip des accords : chaque case avec sa velocite (la lecture fait le meme calcul, PluginProcessor::frapper).
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        const auto fichier = p.ecrireClip (PluginProcessor::roleAccords);
+        juce::MidiFile lu;
+        juce::FileInputStream flux (fichier);
+        std::set<int> velocites;
+        if (flux.openedOk() && lu.readFrom (flux) && lu.getNumTracks() == 1)
+            for (const auto* e : *lu.getTrack (0))
+                if (e->message.isNoteOn())
+                    velocites.insert (e->message.getVelocity());
+        verifier (velocites.size() > 1, "etape AE : clip des accords, la velocite suit la courbe", juce::String (static_cast<int> (velocites.size())));
+    }
+    // Un etat d'avant l'etape AE (sans le reglage) : Sans, le calcul d'avant ; un etat d'apres garde sa valeur.
+    {
+        PluginProcessor a;
+        regler (a, "energie_partie", 6.0f);
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const bool garde = b.reglagesParametres().energie == 6;
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        for (auto* enfant : xml->getChildIterator())
+            if (enfant->getStringAttribute ("id") == "energie_partie")
+            {
+                xml->removeChildElement (enfant, true);
+                break;
+            }
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        PluginProcessor c;
+        c.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+        verifier (garde && c.reglagesParametres().energie == energieSans, "etape AE : etat d'avant, Sans ; etat d'apres, sa valeur");
     }
 }
 
@@ -8285,6 +8400,7 @@ int main()
     lancer ("etapeAA", etapeAA);
     lancer ("etapeAC", etapeAC);
     lancer ("etapeAD", etapeAD);
+    lancer ("etapeAE", etapeAE);
 
     {
         Banc b;

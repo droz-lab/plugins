@@ -32,6 +32,10 @@ struct SectionRecette
     int accords = 0;                   // longueur du cycle en "auto" ; 0 = toute la section
     double surprise = 0.5;
     std::vector<std::string> emprunts;
+    // Etape AE (regle forme-profil) : la partie de la forme (compost::partiesConnues ; absente : le nom de la section
+    // s'il en est une, sinon "boucle") et son energie de 0 a 1 (-1 : celle du profil). Ne servent qu'avec "tension".
+    std::string partie = "boucle";
+    double energie = -1.0;
 };
 
 enum class Pistes
@@ -81,6 +85,9 @@ struct Recette
     double repetition = -1.0;
     double acceleration = -1.0;
     std::vector<SectionRecette> sections;
+    // Etape AE : "tension": true. La courbe de tension pilote velocites, registre, densite et cadence de chaque partie
+    // (compost/tension.h). Faux : les fichiers d'avant, a l'octet.
+    bool tension = false;
 
     int voix = 0;                      // 0 = "auto"
     std::vector<Tessiture> tessitures; // vide = "defaut" (celles du profil d'ecriture)
@@ -121,6 +128,7 @@ struct Composition
     bool basseLibre = false;
     std::vector<int> basseDe;                  // en basse libre : classe absolue (0 = do) de la basse de chaque case
     std::vector<Avis> avis;                    // critique "melodie contre accords" (vide sans melodie)
+    std::vector<double> tension;               // etape AE : courbe de tension par case, de 0 a 1 (vide sans "tension")
     std::string erreur;                    // non vide : rien n'a ete produit, le message nomme le champ
 
     explicit operator bool() const { return erreur.empty(); }

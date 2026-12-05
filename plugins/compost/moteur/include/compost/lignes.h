@@ -136,6 +136,9 @@ struct ReglagesMelodie
     bool liees = false;     // deux memes notes qui se suivent sont liees en une seule (regle melodie-liees)
     bool glide = false;     // deux notes differentes qui se suivent se chevauchent un peu : le portamento d'un synthe
                             // mono en mode legato (regle melodie-glide)
+    // Etape AE (regle tension-roles) : la fenetre de la melodie part de "elevation" demi-tons plus haut au-dessus des
+    // accords (le refrain chante plus haut). 0 : comme avant.
+    int elevation = 0;
 };
 
 // Batterie (paliers/PALIER-4.md 7, etape T ; compost/batterie.h).

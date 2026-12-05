@@ -4,6 +4,7 @@
 #include "compost/batterie.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
+#include "compost/tension.h"
 #include "compost/version.h"
 
 #include <algorithm>
@@ -18,6 +19,16 @@ namespace compost
 {
 namespace
 {
+// Etape AE : velocite d'un accord a la case "position" (en cases, fraction comprise) selon la courbe de tension.
+int velociteCase (const Composition& c, int velocite, double position)
+{
+    if (c.tension.empty())
+        return velocite;
+    const auto k = static_cast<size_t> (std::clamp (static_cast<long> (std::floor (position + 1.0e-9)), 0L,
+                                                    static_cast<long> (c.tension.size()) - 1));
+    return nuancer (velocite, c.tension[k]);
+}
+
 // Resolution du fichier MIDI : ticks par noire. 480 se divise par 2, 3, 4, 5, 6, 8, 10, 12, 16.
 constexpr int ticksNoire = 480;
 
@@ -303,7 +314,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                 const auto tick = [] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * ticksNoire)); };
                 const auto d = tick (nr.debut), f = tick (nr.fin);
                 if (f > d)
-                    notes[static_cast<size_t> (p)].push_back ({ nr.hauteur, d, f, std::clamp (r.velocite * nr.force / forceAttaque, 1, 127) });
+                    notes[static_cast<size_t> (p)].push_back ({ nr.hauteur, d, f, velociteCase (c, std::clamp (r.velocite * nr.force / forceAttaque, 1, 127),
+                                                                                                   nr.debut / noiresParCase) });
             }
         }
     }
@@ -334,7 +346,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                         prolongee = true;
                     }
             if (! prolongee)
-                liste.push_back ({ hauteur, debut, debut + dureeAccord, -1 });
+                liste.push_back ({ hauteur, debut, debut + dureeAccord, c.tension.empty() ? -1 : velociteCase (c, r.velocite, static_cast<double> (k)) });
         }
     }
 

@@ -121,6 +121,7 @@ PluginProcessor::PluginProcessor()
     pRythme = apvts.getRawParameterValue ("rythme");
     pDuree = apvts.getRawParameterValue ("duree_accord");
     pRythmeHarmonique = apvts.getRawParameterValue ("rythme_harmonique");
+    pEnergie = apvts.getRawParameterValue ("energie_partie");
     pGateAccords = apvts.getRawParameterValue ("accords_gate");
     pMotif = apvts.getRawParameterValue ("motif");
     pTexture = apvts.getRawParameterValue ("texture");
@@ -155,6 +156,23 @@ PluginProcessor::PluginProcessor()
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         pMuets[static_cast<size_t> (r)] = apvts.getRawParameterValue (idsMuets[r]);
     pForme = apvts.getRawParameterValue ("forme");
+    // Etape AE : la partie de chaque emplacement, pour chaque numero de forme (inconnu : la Boucle).
+    {
+        const auto& base = compost_plugin::baseEmbarquee();
+        const auto& connues = compost::partiesConnues();
+        static_assert (formeMax + 1 <= 32);
+        for (int numero = 0; numero <= formeMax; ++numero)
+        {
+            const auto* f = compost::formeDeNumero (base, numero);
+            if (f == nullptr)
+                continue;
+            const auto plan = compost::planForme (*f);
+            for (size_t e = 0; e < plan.parties.size() && e < 8; ++e)
+                for (size_t k = 0; k < connues.size(); ++k)
+                    if (connues[k].first == plan.parties[e])
+                        partiesDesFormes[static_cast<size_t> (numero)][e] = static_cast<std::int8_t> (k);
+        }
+    }
     pEnchainer = apvts.getRawParameterValue ("enchainer");
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
@@ -474,6 +492,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "rythme_harmonique", 1 }, juce::String::fromUTF8 ("Accords : rythme harmonique"),
         juce::StringArray { "Comme le style", juce::String::fromUTF8 ("Un accord par case"), juce::String::fromUTF8 ("Accélère vers la cadence") }, 0));
+    // Etape AE, en fin de liste (rangs d'avant inchanges) : l'energie de la partie jouee, rangee par emplacement. Auto :
+    // le profil de la partie de la forme (refrain plus haut et plus plein que le couplet, intro et outro nues). Sans :
+    // ni courbe de tension ni profil (le calcul d'avant, celui des etats d'avant l'etape AE). Puis cinq energies.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "energie_partie", 1 }, juce::String::fromUTF8 ("Partie : énergie"),
+        juce::StringArray { juce::String::fromUTF8 ("Auto (selon la partie)"), "Sans", "Nue", "Calme", "Moyenne", "Haute", "Pleine" }, 0));
 
     return layout;
 }
@@ -548,6 +572,9 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.mesuresParAccord = duree == dureeDeuxMesures ? 2 : (duree == dureeQuatreMesures ? 4 : 1);
     r.gateAccords = juce::jlimit (10, 100, juce::roundToInt (pGateAccords->load() * 100.0f));
     r.rythmeHarmonique = choix (pRythmeHarmonique, 2);
+    r.energie = choix (pEnergie, compost_plugin::nbEnergies - 1); // etape AE
+    r.partie = partiesDesFormes[static_cast<size_t> (juce::jlimit (0, formeMax, juce::roundToInt (pForme->load())))]
+                               [static_cast<size_t> (juce::jlimit (1, nbEmplacements, juce::roundToInt (pEmplacement->load())) - 1)];
     r.motif = choix (pMotif, compost_plugin::nbMotifs - 1);
     r.fusion = choix (pTexture, 1) == 1;
     r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (pRang->load() * static_cast<float> (compost_plugin::rangEchelle)));
@@ -673,9 +700,12 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees",
                                                         "melodie_glide",
                                                         // Etape AD : le rythme harmonique (absent : celui de l'etat, ou Comme le style).
-                                                        "rythme_harmonique" };
+                                                        "rythme_harmonique",
+                                                        // Etape AE : l'energie de la partie (absente : celle de l'etat ;
+                                                        // un etat d'avant l'etape AE : Sans).
+                                                        "energie_partie" };
 
-compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
+compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie)
 {
     // Memes conversions que reglagesParametres, sur les valeurs rangees (ordre d'idsEmplacement).
     compost_plugin::Reglages r;
@@ -691,7 +721,9 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
     r.poids = compost_plugin::poidsEffectifs (r.poids);
-    r.rythmeHarmonique = entier (nbReglagesEmplacement - 1, 0, 2); // etape AD
+    r.rythmeHarmonique = entier (nbReglagesEmplacement - 2, 0, 2); // etape AD
+    r.energie = entier (nbReglagesEmplacement - 1, 0, compost_plugin::nbEnergies - 1); // etape AE
+    r.partie = partie;
     r.cases = e.cases;
     r.parCase = e.parCase;
     return r;
@@ -1531,7 +1563,8 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
                     if ((attaques[k].voix & (1u << static_cast<unsigned> (v))) == 0)
                         continue;
                     const int h = juce::jlimit (0, 127, tableJouee.hauteurs[c][v]);
-                    const int vel = juce::jlimit (1, 127, reference * attaques[k].force / compost::forceAttaque);
+                    const int centiemes = tableJouee.nuance[c] > 0 ? tableJouee.nuance[c] : 100; // etape AE : la courbe de tension
+                    const int vel = juce::jlimit (1, 127, reference * attaques[k].force * centiemes / (compost::forceAttaque * 100));
                     int j = 0;
                     while (j < nc && ! (cibles[j].canal == r + 1 && cibles[j].hauteur == h))
                         ++j;
@@ -2539,7 +2572,14 @@ juce::File PluginProcessor::ecrireClip (int role) const
     for (const auto& n : ligne ? compost_plugin::notesDeLigne (table, role, mesure) : compost_plugin::notesDuRole (table, voixDuRole, tenir, mesure))
     {
         const int h = juce::jlimit (0, 127, n.hauteur);
-        const int velocite = role == roleBatterie ? juce::jlimit (1, 127, n.force) : juce::jlimit (1, 127, reference * n.force / compost::forceAttaque);
+        int centiemes = 100; // etape AE : les accords prennent la velocite de leur case (les lignes ont deja la leur)
+        if (! ligne && parCase > 0.0)
+        {
+            const int k = static_cast<int> (std::floor (n.debut / parCase + 1.0e-9)) % table.cases;
+            centiemes = table.nuance[juce::jlimit (0, compost_plugin::casesMax - 1, k)] > 0 ? table.nuance[juce::jlimit (0, compost_plugin::casesMax - 1, k)] : 100;
+        }
+        const int velocite = role == roleBatterie ? juce::jlimit (1, 127, n.force)
+                                                  : juce::jlimit (1, 127, reference * n.force * centiemes / (compost::forceAttaque * 100));
         sequence.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velocite)), tick (n.debut));
         sequence.addEvent (juce::MidiMessage::noteOff (canal, h), tick (n.fin));
     }

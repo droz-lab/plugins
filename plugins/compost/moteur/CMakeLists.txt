@@ -50,6 +50,7 @@ add_library(compost_moteur STATIC
   src/batterie.cpp
   src/formes.cpp
   src/navigateur.cpp
+  src/tension.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -67,6 +68,7 @@ add_library(compost_moteur STATIC
   include/compost/batterie.h
   include/compost/formes.h
   include/compost/navigateur.h
+  include/compost/tension.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -107,6 +109,7 @@ add_executable(compost_moteur_tests
   tests/elastiques_tests.cpp
   tests/batterie_tests.cpp
   tests/navigateur_tests.cpp
+  tests/tension_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -168,3 +171,8 @@ add_executable(compost_moteur_cadences tests/cadences.cpp)
 target_link_libraries(compost_moteur_cadences PRIVATE compost::moteur)
 add_test(NAME compost_moteur_cadences
   COMMAND compost_moteur_cadences "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+# Mesures de la tension et de la forme (chaine 6, etape AE ; regle 17).
+add_executable(compost_moteur_tension tests/tension.cpp)
+target_link_libraries(compost_moteur_tension PRIVATE compost::moteur)
+add_test(NAME compost_moteur_tension
+  COMMAND compost_moteur_tension "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

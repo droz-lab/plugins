@@ -415,12 +415,15 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `harmonie.cadence` | non | de 0 (aucune) a 2, 1 par defaut : poids de la cadence en fin de phrase (regle `progression-cadence`, etape AD). 0 : le generateur d'avant |
 | `harmonie.phrase` | non | cases par phrase, de 0 a 256 ; 0 (defaut) : 4 quand le cycle a au moins 8 cases et un multiple de 4, sinon tout le cycle |
 | `harmonie.repetition`, `harmonie.acceleration` | non | `"style"` (defaut : celles du profil, regle `progression-repetition`) ou un nombre (repetition de 0 a 0,9, acceleration de 0 a 1). `"repetition": 0` : un accord nouveau a chaque case, comme avant l'etape AD |
+| `tension` | non | `true` : courbe de tension et forme qui pilote la musique (etape AE ; regles `tension-harmonique`, `tension-courbe`, `tension-roles`, `forme-profil`). Une valeur de 0 a 1 par case (energie de la partie, tension harmonique de Lerdahl, arche de la phrase, pente de la partie) : les velocites de tous les roles la suivent ; la cadence de fin de phrase prend le facteur de la partie ; une piece d'une seule partie regle aussi registre et densite de la melodie, ouverture de l'arpege, densite de la batterie et de l'arpege. Defaut `false` : les fichiers d'avant, a l'octet |
 | `sections[].nom` | non | defaut : A, B, C... |
 | `sections[].mesures` | oui | de 1 a 256, et 256 accords au plus par section (mesures x accords par mesure) et dans la piece |
 | `sections[].progression` | non | `"auto"` (defaut) ou une liste de chiffrages classiques, `"?"` pour une case libre |
 | `sections[].accords` | non | avec `"auto"` seulement : longueur du cycle, 256 au plus. Defaut : toute la section. Un long cycle libre peut etre refuse (trop de combinaisons) : le message le dit |
 | `sections[].surprise` | non | de 0 a 1, defaut 0,5 |
 | `sections[].emprunts` | non | accords permis en plus de ceux du mode |
+| `sections[].partie` | non | avec `tension` : la partie de la forme (`boucle`, `intro`, `couplet`, `pre-refrain`, `refrain`, `post-refrain`, `pont`, `outro`, `a`, `b`, `c`, `grille`, `montee`, `drop`, `break`, `theme`, `solo`, `coda`), qui donne son profil (regle `forme-profil`). Defaut : le nom de la section s'il en est une, sinon `boucle` |
+| `sections[].energie` | non | avec `tension` : l'energie de la partie, de 0 a 1 ; densite et registre suivent l'ecart au profil. Defaut : celle du profil |
 | `voix.nombre` | non | `"auto"` (defaut) ou de 2 a 16. En pratique, avec les tessitures par defaut, cinq voix au plus passent la garde de cout ; au-dela, des tessitures taillees voix par voix |
 | `voix.ecriture` | non | profil d'ecriture (`ecritures/`), defaut `ecriture-libre` |
 | `voix.texture` | non | `independantes` (defaut) ou `fusion` |

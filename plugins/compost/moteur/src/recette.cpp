@@ -2,6 +2,7 @@
 #include "compost/recette.h"
 
 #include "compost/batterie.h"
+#include "compost/tension.h"
 
 #include <choc/text/choc_JSON.h>
 
@@ -467,7 +468,8 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Recette rec;
     const Vue o = racine;
     l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "styles", "tempo", "graine", "mesure", "harmonie",
-                             "sections", "voix", "export", "roles" });
+                             "sections", "voix", "export", "roles", "tension" });
+    l.booleen (o, "", "tension", rec.tension); // etape AE
     int format = 0;
     l.entier (o, "", "recette", true, 1, 1, format);
     l.texte (o, "", "titre", false, rec.titre);
@@ -598,9 +600,26 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             }
             const Vue s = ss[i];
             SectionRecette sec;
-            l.champsConnus (s, ou, { "nom", "mesures", "progression", "accords", "surprise", "emprunts" });
+            l.champsConnus (s, ou, { "nom", "mesures", "progression", "accords", "surprise", "emprunts", "partie", "energie" });
             sec.nom = std::string (1, static_cast<char> ('A' + static_cast<int> (i % 26)));
             l.texte (s, ou, "nom", false, sec.nom);
+            // Etape AE (regle forme-profil) : la partie (absente : le nom s'il en est une) et son energie.
+            {
+                const auto connue = [] (const std::string& id) {
+                    for (const auto& [pid, nom] : partiesConnues())
+                        if (pid == id)
+                            return true;
+                    return false;
+                };
+                sec.partie = connue (sec.nom) ? sec.nom : "boucle";
+                if (s.hasObjectMember ("partie"))
+                {
+                    l.texte (s, ou, "partie", false, sec.partie);
+                    if (! l.echoue() && ! connue (sec.partie))
+                        l.signaler (ou + "partie", "\"" + sec.partie + "\" : partie inconnue");
+                }
+                l.taux (s, ou, "energie", 0.0, 1.0, false, sec.energie);
+            }
             l.entier (s, ou, "mesures", true, 1, mesuresMax, sec.mesures);
             l.entier (s, ou, "accords", false, 1, accordsMax, sec.accords);
             l.surprise (s, ou, sec.surprise);
@@ -792,6 +811,8 @@ Demande demandeDe (const Recette& rec, size_t i)
     d.emprunts = s.emprunts;
     d.departTonique = rec.departTonique;
     d.cadence = rec.cadence;
+    if (rec.tension) // etape AE : la cadence de la partie (ouverte, conclusive), dans les bornes de harmonie.cadence
+        d.cadence = std::clamp (rec.cadence * profilPartie (s.partie).cadence, 0.0, 2.0);
     d.phrase = rec.phrase;
     d.repetition = rec.repetition;
     d.acceleration = rec.acceleration;
@@ -921,9 +942,20 @@ bool voixElastiques (const Base& base, const Recette& rec, DemandeVoix& dv, Comp
 }
 }
 
-Composition composer (const Base& base, const Recette& rec)
+Composition composer (const Base& base, const Recette& lue)
 {
     Composition c;
+    Recette rec = lue;
+    // Etape AE : une partie seule (ou des sections toutes de la meme partie) regle ses roles selon son profil (registre,
+    // densite, ouverture). Plusieurs parties : les roles gardent leurs reglages (une ligne couvre toute la piece), la courbe pilote les velocites.
+    const auto memePartie = [] (const Recette& r) {
+        for (const auto& sec : r.sections)
+            if (sec.partie != r.sections[0].partie || sec.energie != r.sections[0].energie)
+                return false;
+        return ! r.sections.empty();
+    };
+    if (rec.tension && memePartie (rec))
+        reglerRoles (rec.roles, profilSelon (rec.sections[0].partie, rec.sections[0].energie));
     c.recette = rec;
     for (size_t i = 0; i < rec.sections.size(); ++i)
     {
@@ -1028,6 +1060,27 @@ Composition composer (const Base& base, const Recette& rec)
             return c;
         }
         c.avis = critiquerMelodieAccords (base, c);
+    }
+    // Etape AE : la courbe de tension, lue par tous les roles (velocites ; densite de la partie pour la batterie et
+    // l'arpege). Les accords la lisent a l'export (velocite de chaque case).
+    if (rec.tension)
+    {
+        c.tension = courbeTension (base, c, {});
+        const double parCase = static_cast<double> (rec.temps) / rec.accordsParMesure;
+        double debut = 0.0;
+        for (const auto& sec : rec.sections)
+        {
+            const double fin = debut + sec.mesures * rec.accordsParMesure * parCase;
+            const auto profil = profilSelon (sec.partie, sec.energie);
+            eclaircirBatterie (c.batterie, profil.densite, debut, fin);
+            eclaircirArpege (c.arpege, profil.densite, debut, fin);
+            debut = fin;
+        }
+        if (! memePartie (rec))
+            c.realisation.remarques.push_back ("tension : plusieurs parties, registre et densite de la melodie gardes pour toute "
+                                               "la piece (une partie seule les regle selon son profil)");
+        for (auto* l : { &c.basse, &c.arpege, &c.melodie, &c.batterie })
+            nuancerLigne (*l, c.tension, parCase);
     }
     if (rec.sorties == Sorties::voixSeparees && ! rec.roles.aucun() && tableSorties (c).empty())
         c.erreur = "champ \"export.sorties\" : voix separees : " + std::to_string (c.realisation.voix - premiereVoixAccords (c))

@@ -3,14 +3,14 @@
 Responsable : fx
 
 
-> Etape AD de la chaine 6 faite (05/12, Compost 0.1.22, moteur 0.22.0) : les progressions savent ou est la cadence
-> (fin de phrase : les accords qui menent a la tonique pesent plus ; demi-cadences au milieu d'un cycle de 8 : jazz
-> 0,38 -> 0,71, pop rock 0,23 -> 0,38) et un accord peut durer deux cases (pop rock : 0,356 par case, mesure dans
-> Billboard et Rock Corpus ; nouveau reglage "Rythme harmonique" derriere "Plus" des Accords). A ecouter :
-> `recettes/ecoute/mp3/ad-avant-apres.mp3`. Voir "Etape AD" en fin de fichier. Suite de la chaine : AE (tension et
-> forme). Question posee a Fx : garder "Style" par defaut (le cycle par defaut devient i i i iv) ou "Par case".
-> L'epuration de l'interface attend toujours les reponses de Fx a `paliers/PALIER-5.md` section 6 (maquette
-> https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AE de la chaine 6 faite (05/12, Compost 0.1.23, moteur 0.23.0) : une courbe de tension par case (energie de
+> la partie, tension de l'accord d'apres Lerdahl, arche de la phrase), lue par tous les roles (velocites), et la forme
+> qui pilote la musique : chaque partie (Intro, Couplet, Refrain...) a un profil (energie, densite, registre de la
+> melodie, cadence). Nouveau reglage "Energie de cette partie" dans la rangee de la forme (Auto par defaut, Sans = comme
+> avant). Mesure : velocite moyenne intro 74 / couplet 81 / refrain 98 (avant : 83 partout), melodie du refrain 1,8
+> demi-ton plus haut. A ecouter : `recettes/ecoute/mp3/ae-forme-avant-apres.mp3`. Voir "Etape AE" en fin de fichier.
+> Suite de la chaine : AF (ornements d'accords). Questions toujours ouvertes : Rythme harmonique par defaut (AD) ;
+> epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -29,7 +29,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
-| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension, forme qui pilote la musique, modulation : chaine 6 (AE, AI) |
+| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; modulation : chaine 6 (AI) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
@@ -64,6 +64,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   de fichier.
 - v0.1.22 (2026-12-05) : etape AD de la chaine 6 (cadences en fin de phrase, reprises d'accord mesurees, reglage Rythme
   harmonique, moteur 0.22.0). Detail en fin de fichier.
+- v0.1.23 (2026-12-05) : etape AE de la chaine 6 (courbe de tension, profils des parties de la forme, reglage Energie de
+  cette partie, moteur 0.23.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -822,3 +824,70 @@ probabilite mesuree par style.
   - Rock Corpus compte aussi les frontieres de debut de phrase (il ne marque pas les phrases), Billboard seulement
     l'interieur des lignes ; les deux sont fondus dans 0,356.
 
+## Etape AE : courbe de tension et forme qui pilote la musique (2026-12-05), version 0.1.23, moteur 0.23.0
+
+Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 155 (AD) fusionnee a
+10:17 UTC ; verrou pose vers 10:35 UTC.
+
+- Sources lues le 05/12 : Farbood 2012 (modele de tension, Music Perception 29(4) : nuance et hauteur de la melodie
+  pesent 3, densite d'attaques et tempo 2, harmonie, basse et voix interieures 1 ; 2661 auditeurs) ; Van Balen,
+  Burgoyne, Wiering et Veltkamp 2013 (ISMIR, 6462 sections de Billboard : le refrain un peu plus aigu, plus rugueux,
+  timbre plus varie, plage dynamique plus etroite ; sonie seule non significative) ; regle "Harmonic Charge" de KTH
+  (Friberg, Sundberg : accords eloignes de la tonique plus forts, sans valeur chiffree sur la page). Deja lues le 01/12 :
+  Lerdahl via Henry 2017 et Wagner 2014 (delta = i + j + k, surface), Herremans et Chew 2016, Solberg 2014 et Raveform
+  (sections de l'electro). Toutes dans `savoir/regles/navigateur-formes.json` (regles `tension-harmonique`,
+  `tension-courbe`, `tension-roles`, `forme-profil`).
+- Moteur (`compost/tension.h`, `tension.cpp`) : distance de Lerdahl (12 pas ; la sensible d'un mode mineur reste dans
+  sa region, SUPPOSE), tension harmonique par case (delta depuis la tonique + surface), courbe de tension par case (0 a
+  1 : energie + 0,35 x ecart harmonique / 12 + 0,1 x arche + pente x place), profils des 18 parties connues,
+  `profilSelon` (une energie donnee : densite et registre suivent l'ecart), outils des roles (nuance 0,7 + 0,6 t,
+  eclaircir batterie et arpege, densite de la melodie d'un cran, registre et elevation de la melodie, octave de plus a
+  l'arpege). Recette : `"tension": true`, `sections[].partie`, `sections[].energie` ; `harmonie.cadence` multipliee par
+  le facteur de la partie ; `ReglagesMelodie::elevation` (la fenetre de la melodie part plus haut au-dessus des
+  accords). Sans "tension" : les fichiers d'avant a l'octet (fichiers de reference inchanges, seule la ligne de version
+  des rapports change).
+- Plugin : reglage "Energie de cette partie" (`energie_partie`, 74e, en fin de liste : Auto, Sans, Nue, Calme, Moyenne,
+  Haute, Pleine ; defaut Auto), crans sur une rangee dans la rangee de la forme (regle 18), range par emplacement ; la
+  partie de chaque emplacement vient de la forme (`partiesDesFormes`, calcule a la construction, lu sans verrou par le
+  fil du chef). La recette du chef porte la tension, la partie et l'energie donnee ; `Table::nuance` (velocite des
+  accords par case, lue par `frapper` et le clip) ; les lignes recoivent la courbe (basse, arpege, melodie, batterie) et
+  le profil (registre, densite, ouverture). Etat d'avant (sans le reglage) : Sans, lui et ses emplacements. Le facteur de
+  cadence entre dans le contexte du choix (`Contexte::cadence`) : la liste change avec la partie.
+- Mesures (regle 17) : `compost_moteur_tension` (nouveau test, objectifs verifies a chaque PR) ; tableau complet :
+  `recettes/ecoute/mesures-ae.md`. Ensemble des 71 recettes d'ecoute, chacune jouee en intro, couplet, refrain :
+
+| Partie | Velocite moyenne | Ecart type dans la partie | Attaques par mesure (lignes) |
+|---|---|---|---|
+| Avant (sans tension) | 83,2 | 7,0 | 13,2 |
+| Intro | 74,2 | 9,2 | 8,7 |
+| Couplet | 80,7 | 9,7 | 13,2 |
+| Refrain | 97,5 | 10,1 | 13,2 |
+
+  Melodie du refrain 1,81 demi-ton plus haut que celle du couplet en moyenne (9 recettes avec melodie) ; correlation
+  tension harmonique / velocite des accords de 0,89 a 0,99 (0 avant : velocite fixe). Distances : I -> V 5, IV 5, vi 7
+  (Henry 2017), ii 8, iii 7, viio 8, bVII 10, bVI 14 ; i -> V en mineur 6.
+- MP3 : `recettes/ecoute/mp3/ae-forme-avant-apres.mp3` (110 BPM, rendu sec, 52 s chacune) : une forme couplet-refrain
+  entiere (intro, couplet, refrain, couplet, refrain, outro, 4 mesures chacune ; la eolien, pop rock, basse en croches,
+  arpege, melodie, batterie rock), une recette par partie comme le plugin les compose (`recettes/ecoute/ae-forme/`, la
+  version "avant" = les memes sans "tension" ni "partie"), enchainees par `outils/rendu/enchainer_midi.py`. Avant :
+  six fois la meme chose. Apres : intro nue (arpege en croches une sur deux, batterie sans charleston hors des temps,
+  melodie plus clairsemee, plus douce), refrain plus fort, plus aigu, melodie plus dense, arpege sur deux octaves,
+  outro qui retombe. Ecouter : le passage couplet -> refrain, et les accords tendus (V, ii) un peu plus appuyes.
+- Captures : `docs/captures-ae/` (rangee de la forme, couplet-refrain, Refrain, 75, 100 et 150 %), comparees a
+  `docs/habillage.png`.
+- Tests : `compost_moteur` (groupe "tension" : distances de Henry, i -> V en mineur, courbe bornee et deterministe, V plus
+  tendu que I, roles qui la lisent, refrain plus fort et plus aigu que le couplet, intro eclaircie, champs refuses hors
+  bornes, profils complets), `compost_moteur_tension`, routage `etapeAE` (reglage, recette, table, clip, etat d'avant) ;
+  `tests/chef-defaut.json` porte la tension et la partie.
+- Relecture par un second agent (lecture seule), corrections faites : la courbe appliquee a la batterie avant
+  `basseSurKick` faisait passer des kicks fantomes (30) au-dessus du seuil -> courbe sur une copie ; la liste changeait
+  avec la partie sans que le choix le sache -> `Contexte::cadence` (et la partie passee a `reglagesDe` pour les
+  emplacements, a l'ecriture et a la lecture de l'etat) ; le V du mineur sortait a 11 (changement de region) -> la
+  sensible reste dans la region (6) ; l'arche se decalait quand la phrase ne divise pas le cycle -> comptee dans le
+  cycle. Laisse (note) : au changement d'emplacement, une table peut etre calculee une fois avec la partie nouvelle et
+  les reglages d'avant (recalculee aussitot).
+- Limites et a decider : les valeurs des profils, des poids et des seuils sont SUPPOSE (seul le sens des ecarts est
+  source) ; une recette de plusieurs parties (ligne de commande) garde registre et densite de la melodie pour toute la
+  piece ; l'ouverture des voix des accords eux-memes n'est pas faite (seul l'arpege s'ouvre) ; le tempo, autre indice de
+  Farbood, n'est pas touche (c'est l'hote qui le donne).

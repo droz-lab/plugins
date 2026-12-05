@@ -6,6 +6,7 @@
 #include "compost/motifs.h"
 #include "compost/progression.h"
 #include "compost/recette.h"
+#include "compost/tension.h"
 
 #include <algorithm>
 #include <array>
@@ -145,6 +146,7 @@ struct Contexte
 {
     int gamme = -1, style = -1, sons = 0, accords = 0, rang = -1, graine = -1; // style : plus utilise depuis les poids
     int rythme = 0;         // etape AD : le reglage "rythme_harmonique" (il change la liste)
+    int cadence = 100;      // etape AE : le facteur de cadence de la partie, en centiemes (il change la liste)
     Poids poids {};         // en proportions (proportions ()) : le melange, pas les valeurs des reglages
     CasesSaisies cases {};
     bool operator== (const Contexte&) const = default;
@@ -195,6 +197,15 @@ std::vector<EntreeMotifs> ordreDesJeuxBasse();
 std::vector<int> echelleDesJeuxBasse();
 // Etape YB : vitesse de la batterie (reglage "batterie_vitesse") : /4, /2, x1, x2, x4 ; facteur 2^(rang - 2).
 constexpr int nbVitessesBatterie = 5, vitesseBatterieDefaut = 2;
+// Etape AE (reglage "energie_partie", par partie de la forme) : Auto (le profil de la partie), Sans (pas de courbe de
+// tension : le calcul d'avant), puis cinq energies de Nue a Pleine.
+constexpr int nbEnergies = 7, energieAuto = 0, energieSans = 1;
+// L'energie voulue d'un reglage : -1 pour Auto (celle du profil de la partie).
+inline double energieDuReglage (int rang) noexcept
+{
+    constexpr double valeurs[] { -1.0, -1.0, 0.15, 0.35, 0.5, 0.7, 0.9 };
+    return valeurs[std::clamp (rang, 0, nbEnergies - 1)];
+}
 constexpr int nbApproches = 6;       // selon le jeu, puis compost::Approche aucune a corpus
 constexpr int nbOrdresArpege = 10;   // compost::OrdreArpege, dans son ordre
 constexpr int nbRedemarrages = 4;    // compost::Redemarrage, dans son ordre
@@ -281,6 +292,10 @@ struct Reglages
     int batterieRemplissage = 0;                // compost::Remplissage
     int batterieVitesse = vitesseBatterieDefaut; // etape YB : rang dans /4, /2, x1, x2, x4
     double mesureNoires = 4.0; // mesure de l'hote en noires : les lignes se calculent sur sa grille
+    // Etape AE : l'energie de la partie (energieAuto, energieSans, 2 a 6 : Nue a Pleine) et la partie de la forme que
+    // joue l'emplacement (rang dans compost::partiesConnues, 0 : boucle). Sans : ni courbe ni profil (comme avant).
+    int energie = energieAuto;
+    int partie = 0;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -366,6 +381,8 @@ struct Table
     MotifCase autres[accordsMax] {};
     int gateAccords = 100;    // centiemes, deja applique aux frappes (pour l'affichage)
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
+    // Etape AE : velocite des accords de chaque case, en centiemes de la velocite du role (la courbe de tension) ; 0 : 100.
+    std::uint8_t nuance[casesMax] {};
     char chiffrages[casesMax][chiffrageMax] {};
     int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
     int accords = 0;              // longueur du cycle de ces reglages : case k de la table = case k % accords du cycle
@@ -556,7 +573,10 @@ bool composerTable (const compost::Base&, const Reglages&, Table&, std::string& 
 // arpege toujours (sans la voix grave), melodie toujours (compost::composerMelodie, sur la grille de la mesure de
 // l'hote, jugee contre la basse jouee ; notes orthographiees pour la portee). Faux si le moteur refuse ou si une ligne ne tient pas : "erreur" dit pourquoi,
 // la ligne refusee est vide. composerTable range alors le message dans Table::alerte et publie les accords.
-bool ecrireLignes (const compost::Base&, const compost::Composition&, const Reglages&, Table&, std::string& erreur);
+// Etape AE : "courbe" = la tension de chaque case de la table (vide : aucune) ; les lignes la lisent (velocites) et le
+// profil de la partie (composition.recette) regle registre, densite et ouverture.
+bool ecrireLignes (const compost::Base&, const compost::Composition&, const Reglages&, Table&, std::string& erreur,
+                   const std::vector<double>& courbe = {});
 // La melodie seule (etape P), appelee par ecrireLignes : "basse" est la ligne de basse posee (vide : la voix grave),
 // ses dates en noires d'une case de "noiresCaseBasse". Faux (avec le message) si le moteur refuse ou si elle ne tient
 // pas : nbMelodie = 0.
@@ -564,7 +584,7 @@ bool ecrireLignes (const compost::Base&, const compost::Composition&, const Regl
 // le moteur sait faire ; pair avec deux accords par mesure).
 int grilleMelodie (int temps, int accordsParMesure) noexcept;
 bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
-                    double noiresCaseBasse, Table&, std::string& erreur);
+                    double noiresCaseBasse, Table&, std::string& erreur, const std::vector<double>& courbe = {});
 
 //==============================================================================
 // Le rang et la liste (etape G ; cadrage du catalogue, sections 2.4 a 2.7).

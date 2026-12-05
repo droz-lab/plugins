@@ -84,7 +84,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
                     e.setProperty (idsEmplacement[r], emplacements[k].valeurs[r], nullptr);
                 ecrireCases (e, emplacements[k].cases);
                 ecrireParCase (e, emplacements[k].parCase);
-                ecrireChoix (e, emplacements[k].choix, reglagesDe (emplacements[k]));
+                ecrireChoix (e, emplacements[k].choix,
+                             reglagesDe (emplacements[k], partieDeLEmplacement (juce::roundToInt (pForme->load()), k)));
             }
             tous.appendChild (e, nullptr);
         }
@@ -233,6 +234,15 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));
     editorHeight = juce::jlimit (300, 1800, static_cast<int> (state.getProperty ("hauteur", 880)));
+    // Etape AE : un etat d'avant l'energie des parties garde le calcul d'avant (Sans), lui et ses emplacements (un
+    // emplacement sans la valeur prend celle de l'etat).
+    if (! state.getChildWithProperty ("id", "energie_partie").isValid())
+    {
+        juce::ValueTree enfant ("PARAM");
+        enfant.setProperty ("id", "energie_partie", nullptr);
+        enfant.setProperty ("value", compost_plugin::energieSans, nullptr);
+        state.appendChild (enfant, nullptr);
+    }
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())
@@ -305,6 +315,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto casesArbre = state.getChildWithName ("CASES");
     const auto choixArbre = state.getChildWithName ("CHOIX");
     const auto tous = state.getChildWithName ("EMPLACEMENTS");
+    // Etape AE : la forme de l'etat (les parametres ne sont pas encore en place) : la partie de chaque emplacement.
+    int formeLue = 0;
+    if (const auto f = state.getChildWithProperty ("id", "forme"); f.isValid())
+        if (const auto v = static_cast<double> (f.getProperty ("value", 0)); std::isfinite (v))
+            formeLue = juce::roundToInt (v);
     const auto lues = lireCases (casesArbre); // arbre absent : toutes libres
     const auto parCasesLues = lireParCase (casesArbre);
     state.removeChild (casesArbre, nullptr);
@@ -346,7 +361,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 }
                 emplacements[k].cases = lireCases (e);
                 emplacements[k].parCase = lireParCase (e);
-                emplacements[k].choix = lireChoix (e, reglagesDe (emplacements[k]));
+                emplacements[k].choix = lireChoix (e, reglagesDe (emplacements[k], partieDeLEmplacement (formeLue, k)));
             }
             const int c = static_cast<int> (tous.getProperty ("courant", -1));
             courant = c >= 0 && c < nbEmplacements && emplacements[c].rempli ? c : -1;
