@@ -29,6 +29,7 @@
 // Les formes du morceau, de la plus courante a la plus rare (regle forme-classement), ou d'abord celles des styles
 // nommes (forme-filtre-style) : numero, nom, parties, emplacements, niveau et source.
 // Le serveur MCP (outils/mcp/) appelle ces commandes.
+#include "compost/critique.h"
 #include "compost/familles.h"
 #include "compost/formes.h"
 #include "compost/navigateur.h"
@@ -370,6 +371,73 @@ int afficherFormes (const compost::Base& base, const std::vector<std::string>& p
 }
 
 // Un entier positif ecrit en chiffres seulement ; -1 sinon.
+// Etape AJ (regles critique-piece, critique-reparation, mcp-critiquer) : la critique d'une piece entiere et ses
+// reparations, en JSON sur la sortie standard (l'outil MCP critiquer_composition la lit). Cases et voix a partir de 1.
+std::string chaineJson (const std::string& texte)
+{
+    std::string s = "\"";
+    for (const unsigned char ch : texte)
+    {
+        if (ch == '"' || ch == '\\')
+            s += static_cast<char> ('\\'), s += static_cast<char> (ch);
+        else if (ch == '\n')
+            s += "\\n";
+        else if (ch < 0x20)
+        {
+            char tampon[8];
+            std::snprintf (tampon, sizeof (tampon), "\\u%04x", static_cast<unsigned> (ch));
+            s += tampon;
+        }
+        else
+            s += static_cast<char> (ch);
+    }
+    return s + "\"";
+}
+
+int afficherCritique (const compost::Base& base, const compost::Composition& c)
+{
+    const auto remarques = compost::critiquerPiece (base, c);
+    const auto bilan = compost::bilanDe (remarques);
+    int conseillee = -1;
+    const auto reparations = compost::reparer (base, c, conseillee);
+    const auto bilanJson = [] (const compost::Bilan& b) {
+        return "{ \"erreurs\": " + std::to_string (b.erreurs) + ", \"avertissements\": " + std::to_string (b.avertissements) + " }";
+    };
+    std::string o = "{\n  \"moteur\": " + chaineJson (compost::versionMoteur) + ",\n  \"accords\": [";
+    for (size_t i = 0; i < c.chiffrages.size(); ++i)
+        o += (i > 0 ? ", " : "") + chaineJson (c.chiffrages[i]);
+    o += "],\n  \"bilan\": " + bilanJson (bilan) + ",\n  \"remarques\": [";
+    for (size_t i = 0; i < remarques.size(); ++i)
+    {
+        const auto& r = remarques[i];
+        const auto n = compost::noticeDe (base, r.regle);
+        o += std::string (i > 0 ? "," : "") + "\n    { \"role\": " + chaineJson (r.role) + ", \"case\": " + std::to_string (r.case_ + 1)
+             + ", \"accord\": " + chaineJson (r.case_ >= 0 && r.case_ < static_cast<int> (c.chiffrages.size()) ? c.chiffrages[static_cast<size_t> (r.case_)] : "")
+             + ", \"date\": " + (r.date >= 0.0 ? nombre ("%.3f", r.date) : std::string ("null"))
+             + ", \"voix\": " + (r.voix >= 0 ? std::to_string (r.voix + 1) : std::string ("null"))
+             + ", \"gravite\": " + chaineJson (r.gravite == compost::Gravite::erreur ? "erreur" : "avertissement")
+             + ", \"regle\": " + chaineJson (r.regle) + ", \"texte\": " + chaineJson (r.texte)
+             + ", \"niveau\": " + chaineJson (n.niveau) + ", \"lettre\": " + chaineJson (n.lettre)
+             + ", \"titre\": " + chaineJson (n.titre) + ", \"source\": " + chaineJson (n.source) + " }";
+    }
+    o += remarques.empty() ? "],\n" : "\n  ],\n";
+    o += "  \"reparations\": [";
+    for (size_t i = 0; i < reparations.size(); ++i)
+    {
+        const auto& r = reparations[i];
+        o += std::string (i > 0 ? "," : "") + "\n    { \"id\": " + chaineJson (r.id) + ", \"texte\": " + chaineJson (r.texte)
+             + ", \"conseillee\": " + (static_cast<int> (i) == conseillee ? "true" : "false")
+             + ", \"avant\": " + bilanJson (r.avant) + ", \"apres\": " + bilanJson (r.apres) + ", \"changements\": {";
+        for (size_t k = 0; k < r.changements.size(); ++k)
+            o += std::string (k > 0 ? ", " : " ") + chaineJson (r.changements[k].first) + ": " + r.changements[k].second
+                 + (k + 1 == r.changements.size() ? " " : "");
+        o += "} }";
+    }
+    o += "\n  ]\n}\n";
+    std::cout << o;
+    return 0;
+}
+
 int entier (const std::string& texte)
 {
     if (texte.empty() || texte.size() > 6 || texte.find_first_not_of ("0123456789") != std::string::npos)
@@ -454,7 +522,7 @@ int main (int argc, char** argv)
             std::cerr << (commande == "regle" ? "identifiant vide" : "argument vide") << "\n";
             return 2;
         }
-        else if (commande.empty() && recette.empty() && (a == "regle" || a == "regles" || a == "catalogue" || a == "navigateur" || a == "formes"))
+        else if (commande.empty() && recette.empty() && (a == "regle" || a == "regles" || a == "catalogue" || a == "navigateur" || a == "formes" || a == "critique"))
             commande = a;
         else if (! commande.empty() && (mots.empty() || commande == "formes") && a[0] != '-')
             mots.push_back (a);
@@ -496,6 +564,13 @@ int main (int argc, char** argv)
     }
     if (commande == "catalogue")
         recette = mots[0];
+    if (commande == "critique" && mots.empty())
+    {
+        std::cerr << "usage : compost critique <recette.json> [--savoir <dossier>]\n";
+        return 2;
+    }
+    if (commande == "critique")
+        recette = mots[0];
     if (commande.empty() && recette.empty())
     {
         std::cerr << "usage : compost <recette.json> [--sortie <dossier>] [--savoir <dossier>]\n"
@@ -503,7 +578,8 @@ int main (int argc, char** argv)
                      "        compost regles [<debut>] [--savoir <dossier>]\n"
                      "        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--famille <famille>] [--savoir <dossier>]\n"
                      "        compost navigateur <recette.json> [--k <nombre>] [--section <rang>] [--rang <0 a 1>] [--id \"<identifiant>\"] [--etiquettes <profils|tous>] [--savoir <dossier>]\n"
-                     "        compost formes [<profil>...] [--savoir <dossier>]\n";
+                     "        compost formes [<profil>...] [--savoir <dossier>]\n"
+                     "        compost critique <recette.json> [--savoir <dossier>]\n";
         return 2;
     }
 
@@ -558,6 +634,8 @@ int main (int argc, char** argv)
         std::cerr << recette.string() << " : " << c.erreur << "\n";
         return 1;
     }
+    if (commande == "critique")
+        return afficherCritique (base, c);
     const auto midi = compost::exporterMidi (base, c);
     const auto xml = compost::exporterMusicXml (base, c);
     if (midi.empty() || xml.empty())

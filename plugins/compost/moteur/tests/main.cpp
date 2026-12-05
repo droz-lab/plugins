@@ -61,6 +61,7 @@ int main (int argc, char** argv)
     essaisTernaire (argv[1], argv[2]);
     essaisGroove (argv[1], argv[2]);
     essaisModulation (argv[1], argv[2]);
+    essaisCritique (argv[1], argv[2]);
 
     std::cout << "moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << " : "
               << (echecs == 0 ? "tout passe" : std::to_string (echecs) + " echec(s)") << "\n";

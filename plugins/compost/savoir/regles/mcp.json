@@ -66,6 +66,17 @@
       },
       "signe": "claude",
       "test": "outil_mcp"
+    },
+    {
+      "id": "mcp-critiquer",
+      "titre": "Critiquer une composition entiere : une recette (chemin ou JSON) est composee puis critiquee (critique-piece) ; l'outil rend, par role et par case, chaque remarque avec sa regle, son niveau de savoir et sa source, le compte des erreurs et des avertissements, et les reparations (critique-reparation) avec le compte avant et apres et les champs de la recette a changer. Avec appliquer : la reparation conseillee (ou celle nommee) est ecrite dans une nouvelle recette a cote, composee et rangee comme generer_progression ; la recette donnee n'est jamais modifiee",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "paliers/CHAINE-6.md, etape AJ ; regle mcp-generer (les fichiers ranges sous le nom de la recette)",
+        "licence": "a nous"
+      },
+      "test": "outil_mcp"
     }
   ]
 }
