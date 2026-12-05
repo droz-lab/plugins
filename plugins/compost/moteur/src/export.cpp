@@ -629,7 +629,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             return {};
         for (int p = 0; p < pistes; ++p)
             if (! piste (r.pistes == Pistes::voix ? "Voix " + std::to_string (p + 1 + premiere) : std::string ("Accords"), 1,
-                         notes[static_cast<size_t> (p)], 1)) // etape AK : en pistes par voix, chaque piste porte les messages
+                         notes[static_cast<size_t> (p)], p == 0 ? 1 : -1)) // etape AK : en pistes par voix, la premiere porte les messages
                 return {};
         if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege, swing.arpege), 2))
             return {};

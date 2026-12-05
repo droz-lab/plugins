@@ -471,7 +471,7 @@
     },
     {
       "id": "messages-sortie",
-      "titre": "Sortie des messages (etape AK) : grille fixe d'un 32e de noire depuis le debut du cycle (environ 16 ms a 120 BPM), un message seulement quand la valeur change : meme entree, meme sortie quelle que soit la taille des blocs, et l'export sonne comme l'ecoute. Plugin : sur le canal du role que joue la piste, ou de chaque role ton en Tous les roles ; a l'arret, le CC revient a sa valeur sans ducking. Recette : \"messages\" { role: { courbe, cc, ducking } }, ecrits sur la piste du role a l'export MIDI (sorties \"roles\" seulement) ; la batterie n'en a pas (elle est la source du ducking)",
+      "titre": "Sortie des messages (etape AK) : grille fixe d'un 32e de noire depuis le debut du cycle (environ 16 ms a 120 BPM), un message seulement quand la valeur change : meme entree, meme sortie quelle que soit la taille des blocs, et l'export sonne comme l'ecoute. Plugin : sur le canal du role que joue la piste, ou de chaque role ton en Tous les roles ; a l'arret, au saut, au changement de role ou de numero, chaque CC envoye revient a 127. Recette : \"messages\" { role: { courbe, cc, ducking } }, ecrits sur la piste du role a l'export MIDI (sorties \"roles\" seulement) ; la batterie n'en a pas (elle est la source du ducking)",
       "niveau": "I",
       "signe": "Claude, etape AK de paliers/CHAINE-6.md",
       "source": {

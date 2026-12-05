@@ -1707,12 +1707,15 @@ bool PluginProcessor::prochainMessage (double& date) const noexcept
         return false;
     bool actif = false, ducking = false;
     for (int role = 0; role < compost_plugin::rolesMessages; ++role)
+    {
+        actif = actif || dernierCC[role] >= 0; // un role qui a parle et doit etre rendu a 127
         if (roleEnvoieMessages (role))
         {
             const auto r = reglagesMessages (role);
-            actif = actif || r.actif() || dernierCC[role] >= 0;
+            actif = actif || r.actif();
             ducking = ducking || r.ducking > 0.0;
         }
+    }
     if (! actif)
         return false;
     // Un kick hors de la grille (ternaire, groove) a son message a sa date meme.
@@ -1720,38 +1723,46 @@ bool PluginProcessor::prochainMessage (double& date) const noexcept
     return true;
 }
 
-void PluginProcessor::envoyerMessages (double date, int echantillon, bool repos) noexcept
+void PluginProcessor::envoyerMessages (double date, int echantillon) noexcept
 {
-    // Etape AK (regle messages-sortie) : la valeur de chaque role a cette date, envoyee si elle change. "repos" (arret) :
-    // la valeur sans ducking, pour ne pas laisser le synthe baisse.
+    // Etape AK (regle messages-sortie) : la valeur de chaque role a cette date, envoyee si elle change. Un role qui ne sort
+    // plus rien (reglage remis a Aucune et 0 %, role muet ou plus joue) ou qui change de numero : son ancien CC revient a
+    // 127 une fois (le synthe ne reste pas baisse).
     auto contexte = contexteMessages.contexte;
     if (muetAudio (roleBatterie))
         contexte.nbKicks = 0; // la batterie muette ne fait plus rien baisser
     for (int role = 0; role < compost_plugin::rolesMessages; ++role)
     {
-        auto r = reglagesMessages (role);
-        if (! roleEnvoieMessages (role) || (! r.actif() && dernierCC[role] < 0))
-            continue;
-        if (repos)
-            r.ducking = 0.0;
-        // Un role qui ne sort plus rien (reglage remis a Aucune, ducking 0) : son CC revient a 127 une fois, puis se tait.
-        const int valeur = r.actif() ? compost::valeurMessage (r, contexte, date - origine) : 127;
+        const auto r = reglagesMessages (role);
+        const bool parle = roleEnvoieMessages (role) && r.actif();
         const int canal = role + 1;
-        if (valeur != dernierCC[role] || r.numero != dernierNumero[role])
+        if (dernierCC[role] >= 0 && (! parle || r.numero != dernierNumero[role]))
+        {
+            if (dernierCC[role] != 127)
+                sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canal, dernierNumero[role], 127), echantillon);
+            dernierCC[role] = dernierNumero[role] = -1;
+        }
+        if (! parle)
+            continue;
+        const int valeur = compost::valeurMessage (r, contexte, date - origine);
+        if (valeur != dernierCC[role])
         {
             sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canal, r.numero, valeur), echantillon);
             dernierCC[role] = valeur;
             dernierNumero[role] = r.numero;
         }
-        if (! r.actif())
-            dernierCC[role] = -1;
     }
 }
 
-void PluginProcessor::oublierMessages() noexcept
+void PluginProcessor::relacherMessages (int echantillon) noexcept
 {
+    // Arret, saut, changement de role : chaque CC envoye revient a 127 (repos), puis tout est oublie.
     for (int role = 0; role < compost_plugin::rolesMessages; ++role)
+    {
+        if (dernierCC[role] >= 0 && dernierCC[role] != 127)
+            sortieMidi.addEvent (juce::MidiMessage::controllerEvent (role + 1, dernierNumero[role], 127), echantillon);
         dernierCC[role] = dernierNumero[role] = -1;
+    }
 }
 
 void PluginProcessor::bornesAccord (std::int64_t indice, double& debutAccord, double& finAccord) const noexcept
@@ -2538,9 +2549,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     if (! lecture)
     {
-        if (enLecture) // etape AK : a l'arret, chaque CC revient a sa valeur sans ducking
-            envoyerMessages (curseurMessages, 0, true);
-        oublierMessages();
+        relacherMessages (0); // etape AK : a l'arret, chaque CC envoye revient a 127
         toutCouper (0); // rien si rien ne sonne ; sinon les note-off (arret, ou prepareToPlay rappele)
         enLecture = false;
     }
@@ -2582,11 +2591,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             entrerCase (static_cast<std::int64_t> (std::floor ((ppq - origine) / longueurCase + epsilonNoires)), ppq, 0);
             reprendreLigne (ppq, 0);
             enLecture = true;
-            // Etape AK : les messages repartent de ce point de la grille, chaque valeur renvoyee.
+            // Etape AK : les messages repartent de ce point (les CC du role d'avant rendus a 127, puis chaque valeur renvoyee).
             curseurMessages = ppq;
-            oublierMessages();
+            relacherMessages (0);
         }
 
+        // Etape AK : le curseur des messages ne reste jamais derriere le bloc (messages restes inactifs, table arrivee
+        // apres le depart) : pas de rafale de points passes.
+        // Un point tombe juste avant ce bloc (date arrondie a l'echantillon suivant) reste du : marge d'un pas.
+        curseurMessages = juce::jmax (curseurMessages, ppq - compost::pasMessages);
         // Les evenements du bloc, dans l'ordre des dates : fins de notes, frappes du motif, changements de case.
         for (int garde = 0; garde < 4096; ++garde)
         {
@@ -2603,7 +2616,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     finNote = juce::jmin (finNote, a.fin);
             double date = juce::jmin (juce::jmin (finCase, aFrappe ? frappe : finCase, finNote), aLigne ? noteLigne : finCase);
             // Etape AK : un message a la meme date passe avant (le synthe a sa valeur quand la note attaque).
-            const bool messageDAbord = aMessage && message <= date + epsilonNoires;
+            // Sauf a une fin de case ou une nouvelle table sera prise : elle d'abord, le message lit la nouvelle table.
+            const bool messageDAbord = aMessage && message <= date + epsilonNoires
+                                       && ! (finCase <= message + epsilonNoires && tableRecue.numero != tableJouee.numero);
             if (messageDAbord)
                 date = juce::jmin (date, message);
             const int e = echantillonDe (date);
@@ -2613,7 +2628,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
             if (messageDAbord)
             {
-                envoyerMessages (message, ech, false);
+                envoyerMessages (message, ech);
                 curseurMessages = message + 1.0e-6; // le point suivant (grille ou kick)
             }
             else if (finCase <= date + epsilonNoires)
@@ -2881,6 +2896,19 @@ juce::File PluginProcessor::ecrireClip (int role) const
 
     juce::MidiMessageSequence sequence;
     sequence.addEvent (juce::MidiMessage::textMetaEvent (3, nom), 0.0); // 3 = nom de piste
+    // Etape AK (regle messages-sortie) : les messages de controle du role, sur le canal du clip, comme a la lecture ;
+    // ajoutes avant les notes : a la meme date, le message passe avant la note.
+    if (role < compost_plugin::rolesMessages && parCase > 0.0)
+        if (const auto r = reglagesMessages (role); r.actif())
+        {
+            auto contexte = std::make_unique<compost_plugin::ContexteTable>();
+            contexte->remplir (table, parCase, mesure);
+            auto c = contexte->contexte;
+            if (muet (roleBatterie))
+                c.nbKicks = 0;
+            for (const auto& m : compost::messagesDuCycle (r, c))
+                sequence.addEvent (juce::MidiMessage::controllerEvent (canal, r.numero, m.valeur), tick (m.date));
+        }
     for (const auto& n : ligne ? compost_plugin::notesDeLigne (table, role, mesure) : compost_plugin::notesDuRole (table, voixDuRole, tenir, mesure))
     {
         const int h = juce::jlimit (0, 127, n.hauteur);
@@ -2895,18 +2923,6 @@ juce::File PluginProcessor::ecrireClip (int role) const
         sequence.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velocite)), tick (n.debut));
         sequence.addEvent (juce::MidiMessage::noteOff (canal, h), tick (n.fin));
     }
-    // Etape AK (regle messages-sortie) : les messages de controle du role, sur le canal du clip, comme a la lecture.
-    if (role < compost_plugin::rolesMessages && parCase > 0.0)
-        if (const auto r = reglagesMessages (role); r.actif())
-        {
-            auto contexte = std::make_unique<compost_plugin::ContexteTable>();
-            contexte->remplir (table, parCase, mesure);
-            auto c = contexte->contexte;
-            if (muet (roleBatterie))
-                c.nbKicks = 0;
-            for (const auto& m : compost::messagesDuCycle (r, c))
-                sequence.addEvent (juce::MidiMessage::controllerEvent (canal, r.numero, m.valeur), tick (m.date));
-        }
     sequence.updateMatchedPairs();
     sequence.addEvent (juce::MidiMessage::endOfTrack(), tick (table.cases * parCase)); // le cycle pile
 

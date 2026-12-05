@@ -19,6 +19,10 @@ static_assert (std::size (numerosMessages) == compost::nbNumerosProposes);
 
 struct ContexteTable
 {
+    ContexteTable() = default;
+    ContexteTable (const ContexteTable&) = delete; // "contexte" pointe vers les tableaux de l'objet : jamais copie
+    ContexteTable& operator= (const ContexteTable&) = delete;
+
     double kicks[kicksMax] {};
     double tension[casesMax] {};
     compost::ContexteMessages contexte;
@@ -34,7 +38,11 @@ struct ContexteTable
         contexte.noiresParCase = noiresCase;
         contexte.cycle = cases * noiresCase;
         contexte.mesure = mesure > 1.0e-6 && std::isfinite (mesure) ? mesure : 4.0;
-        contexte.casesParPhrase = compost::casesParPhrase (cases);
+        // Phrases comme celles des progressions (regle progression-cadence) : 4 accords dans un cycle d'au moins 8 multiple
+        // de 4, sinon le cycle ; en cases de la table (un accord peut en couvrir plusieurs).
+        const int accords = t.accords > 0 ? std::min (t.accords, cases) : cases;
+        const int parPhrase = compost::casesParPhrase (accords);
+        contexte.casesParPhrase = cases % accords == 0 && parPhrase < accords ? parPhrase * (cases / accords) : cases;
         // La tension de chaque case, relue dans sa nuance (etape AE : facteur 0,7 + 0,6 t, en centiemes ; 0 : sans tension).
         bool avecTension = false;
         for (int k = 0; k < cases; ++k)

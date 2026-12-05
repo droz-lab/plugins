@@ -91,7 +91,7 @@ double niveauCourbe (Courbe courbe, const ContexteMessages& c, double date) noex
                 return 0.0;
             double p = std::fmod (x, phrase) / phrase;
             p = std::clamp (p, 0.0, 1.0);
-            constexpr double sommet = 2.0 / 3.0; // comme l'arche de la melodie (regle melodie-arche, etape AC)
+            constexpr double sommet = 2.0 / 3.0; // sommet aux deux tiers, comme l'arche de la melodie (etape AC)
             return p <= sommet ? doux (p / sommet) : doux ((1.0 - p) / (1.0 - sommet));
         }
         case Courbe::montee:

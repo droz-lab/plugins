@@ -3,17 +3,17 @@
 Responsable : fx
 
 
-> Etape AJ de la chaine 6 faite (05/12, Compost 0.1.28, moteur 0.28.0) : le critique se voit. Sur la partition, un petit
-> voyant orange en haut a droite d'une case, sur la portee du role, quand une regle est enfreinte (plein : erreur ;
-> cercle : avertissement) ; au survol, la remarque, sa regle, son niveau de savoir (prouve, convention, imaginaire perso)
-> et sa source. Reglage "Critique" (Visible, Masquee) dans le bandeau superieur, a cote de Chiffrage. Le son ne change
-> pas. Pour Claude : outil MCP `critiquer_composition` (une recette entiere, remarques par role et par case, reparations
-> mesurees, la conseillee marquee, `appliquer` ecrit une recette reparee a cote). Mesure (71 recettes) : remarques
-> visibles 0 % -> 100 % (toutes avec niveau et source) ; 134 remarques, 53 apres la reparation conseillee (les 23
-> erreurs restantes sont dans des progressions ecrites : seule la conduite en bloc les ferait taire, jamais conseillee).
-> Voir "Etape AJ" en fin de fichier. Suite de la chaine : AK (messages MIDI). Questions toujours ouvertes : Rythme
-> harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
-> https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AK de la chaine 6 faite (05/12, Compost 0.1.29, moteur 0.29.0) : messages MIDI de controle. Chaque role ton
+> (basse, accords, arpege, melodie) peut sortir un CC sur son canal (1 Modulation, 11 Expression, 74 Brillance, 7
+> Volume, 71 Timbre) qui suit une courbe (Tension, Arche, Montee, Vague) et/ou baisse a chaque kick de la batterie
+> (Ducking : la pompe du sidechain, en MIDI). Reglages derriere "Plus" du role, puis "Regler" (libelle Messages). Rien
+> ne sort par defaut. L'Ecoute suit les CC 7 et 11 : la pompe s'entend sans synthe. A ecouter :
+> `recettes/ecoute/mp3/ak-ducking.mp3` (sans, 60 %, 100 %) et `ak-courbes.mp3` (tension, arche, montee + ducking,
+> vague). Essai dans Live : `ESSAI-LIVE.md`, "Etape AK". Mesure (85 recettes avec batterie) : kicks qui font descendre
+> le CC 0 % -> 100 %, retours complets avant le kick suivant 100 %, au plus 32 messages par noire. Voir "Etape AK" en
+> fin de fichier. Suite de la chaine : AL (batterie hors 4/4). Questions ouvertes : retour du ducking (croche fixe,
+> question posee dans la boucle) ; Rythme harmonique par defaut (AD) ; epuration de l'interface
+> (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -33,7 +33,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
-| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) |
+| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
 ## Etat
@@ -79,6 +79,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   dominante du nouveau ton, retour ; moteur 0.27.0). Detail en fin de fichier.
 - v0.1.28 (2026-12-05) : etape AJ de la chaine 6 (critique visible : voyants, info-bulle avec niveau et source, reglage
   Critique ; outil MCP critiquer_composition ; moteur 0.28.0). Detail en fin de fichier.
+- v0.1.29 (2026-12-05) : etape AK de la chaine 6 (messages de controle par role : courbes et ducking sur la grosse caisse,
+  bouton Regler derriere Plus, l'Ecoute suit les CC 7 et 11 ; moteur 0.29.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -834,3 +836,65 @@ Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12
 - Limites et a decider : 48 remarques au plus dans la table (le reste compte, l'info-bulle renvoie a l'outil MCP) ;
   pas de voyant sur l'Arpege ni la Batterie (aucune regle ne les juge) ; pas de reparation proposee dans le plugin lui-meme
   (Claude par MCP, comme decide le 01/12 : "critique deterministe + citations + Claude par MCP").
+
+## Etape AK : messages MIDI de controle et ducking (2026-12-05), version 0.1.29, moteur 0.29.0
+
+Chaine 6, `paliers/CHAINE-6.md` (retour 18 de Fx du 03/12 : "sidechain / ducking MIDI ; courbes de messages MIDI").
+AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis "generateur-harmonique" (aucune note non
+lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 169 (AJ) fusionnee a 19:40 UTC ; verrou pose a 19:43 UTC.
+
+- Sources lues le 05/12 : table des CC de MIDI 1.0 (MIDI Association : 1 molette, 7 volume du canal, 11 expression,
+  71 timbre, 74 brillance ; 32 a 63 = LSB) ; Sweetwater (CC 7 = niveau du canal, CC 11 = crescendos du jeu) ; Ableton
+  (Sidechain compression part 1 : le ducking ; aide "Using MIDI CC in Live" : les instruments de Live ne repondent pas
+  aux CC d'une piste, des plugins tiers oui, enveloppe "MIDI Ctrl") ; MusicRadar (attaque la plus rapide, le retour fixe
+  le temps de la pompe) ; Reason Sidechain Tool (courbe et profondeur dessinees). Aucune ne chiffre la forme du
+  retour : croche et (1 - t / L)^2 sont SUPPOSE. Regles nouvelles : `messages-courbes` (I), `messages-ducking` (C),
+  `messages-sortie` (I) dans `savoir/regles/lignes.json`.
+- Moteur : `compost/messages.h` (Courbe, ReglagesMessages, ContexteMessages, niveauCourbe, gainDucking, valeurMessage,
+  prochaineDateMessage, messagesDuCycle, datesDesKicks ; aucune allocation dans les fonctions de valeur). Grille d'un 32e
+  de noire, plus la date exacte de chaque kick (un kick hors grille, ternaire ou groove, a sa descente a sa date) ; un
+  message seulement quand la valeur change. Recette : `"messages": { "accords": { "courbe", "cc", "ducking" } }`, roles
+  tons poses seulement, ducking avec une batterie, sorties "roles" ; export MIDI : CC sur la piste du role (la premiere
+  piste en pistes par voix), avant les notes a la meme date ; rapport : une ligne par role. Sans messages : export et
+  rapport d'avant a l'octet (references : seule la ligne de version change).
+- Plugin : 12 reglages en fin de liste (rangs 86 a 97 : `<role>_cc_courbe`, `<role>_cc_numero`, `<role>_ducking`),
+  suivis par les pupitres (idsRoles 36 a 47), pas dans les emplacements (SUPPOSE). Fil audio : contexte de taille fixe
+  rempli a chaque table adoptee (`src/Messages.h` : kicks de la ligne de batterie, tension relue dans la nuance des
+  cases, phrases comme les progressions) ; evenement "message" dans la boucle de processBlock, avant les notes a la meme
+  date, sauf a une fin de case ou une nouvelle table est prise (elle d'abord) ; curseur jamais plus d'un pas derriere
+  le bloc. A l'arret, au saut, au changement de role ou de numero, a un role muet ou remis a rien : le CC envoye revient
+  a 127. Clip glisse : les CC du role, avant les notes. Ecoute : gain par canal sur les CC 7 et 11, lisse en 3 ms.
+  Interface : bouton "Regler" (libelle Messages) a la fin des reglages avances de chaque role ton ; ouvert, Courbe CC,
+  CC et Ducking a la place des autres avances ("Retour"). La basse a maintenant un "Plus". Partition : portee de
+  batterie a 56 points au plus serre (68), pour que deux rangees de reglages ouvertes sur un chef ne coupent rien.
+- Mesures (regle 17) : `compost_moteur_messages --verifier`, `recettes/ecoute/mesures-ak.md`.
+
+| 85 recettes d'ecoute avec batterie | Avant (0.1.28) | Apres |
+|---|---|---|
+| Kicks ou le CC de chaque role ton descend (ducking 60 %, CC 11) | 0 % (aucun message) | 100 % (3146 sur 3146) |
+| Retours complets a 127 avant le kick suivant (ecart d'une croche au moins) | - | 100 % (2572 sur 2572) |
+| Messages par noire et par role (moyenne / plus) | 0 | ducking 11,5 / 32 ; tension 4,4 / 18 ; arche 15,6 / 32 ; montee 6,7 / 9 ; vague 29,1 / 30 |
+| Correlation CC moyen par case / tension de la case | - | 0,999 au plus faible |
+
+- Son : `recettes/ecoute/mp3/ak-ducking.mp3` (sans, 60 %, 100 % ; house a 124 BPM, la eolien, basse contretemps,
+  arpege 1/16), `ak-courbes.mp3` (tension, arche, montee + ducking 50 %, vague sur l'arpege), CC 11 rendus en gain
+  (`outils/rendu/rendre_mp3.py` suit les CC 7 et 11) ; recettes `recettes/ecoute/ak-messages/`.
+- Captures : `docs/captures-ak/` (chef Melodie, Regler ouvert, a 75, 100 et 150 % ; chef Accords, Plus ouvert ; pupitre
+  Basse), comparees a `docs/habillage.png` : panneaux, menus, curseur et bouton de droz::ui, seul l'orange en accent. La
+  version affichee est celle du dossier de compilation local (0.1.28) : la Release dira 0.1.29.
+- Tests : `compost_moteur` (groupe "messages"), `compost_moteur_messages`, routage `etapeAK` (reglages, defauts, suivis,
+  etat ; aucun message par defaut ; descente a chaque kick et retour ; memes messages en blocs de 512 et 97 ; 32 par
+  noire ; 127 a l'arret ; clip ; active en lecture sans rafale ; changement de numero ; batterie muette ; Vague ; Tous
+  les roles ; bouton Regler sur chaque role ton et un pupitre ; l'Ecoute suit le CC 11). `etapeAA` et `etapeAB2`
+  adaptes (moteur 0.29.0, la melodie a 13 reglages de role, la basse a "Plus"), `etapeAJ` accepte plus de 86 reglages.
+- Relecture par un second agent (lecture seule), corrections faites : curseur fige quand rien n'etait actif (rafale de
+  points passes a l'activation : borne au bloc) ; message calcule avec l'ancienne table a un changement de table ; CC
+  laisse baisse a l'arret, au changement de numero ou de role (rendu a 127) ; CC apres les notes dans le clip ; arche
+  sur des phrases differentes du moteur ; copie de ContexteTable interdite ; CC repetes sur chaque piste "Voix n" de
+  l'export ; nom du bouton (deux "CC" de suite : "Regler"). Laisse : avant le premier kick d'un depart, la valeur suit le
+  dernier kick du tour d'avant (un kick en fin de cycle fait commencer baisse) ; un depart hors grille envoie son premier
+  CC au point suivant (au plus un 32e de noire) ; la tension relue dans la nuance au centieme (1 a 2 de difference avec
+  l'export).
+- Limites et a decider : retour du ducking fixe (croche) : question posee a Fx dans sa boucle ; la batterie ne sort pas
+  de messages ; pas de reglage de plage (0 a 127, a regler a l'arrivee) ; pas encore essaye dans Live (protocole ecrit).
+

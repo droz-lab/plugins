@@ -1452,7 +1452,7 @@ void PluginEditor::placer()
     {
         const auto k = static_cast<size_t> (partie);
         const bool ouverts = (messagesOuverts >> partie) & 1;
-        boutonCC.setButtonText (ouverts ? utf8 ("Retour") : utf8 ("CC"));
+        boutonCC.setButtonText (ouverts ? utf8 ("Retour") : utf8 ("Régler"));
         if (ouverts)
             avances = { { &ccCourbe[k], 2 }, { &ccNumero[k], 2 }, { &ccDucking[k], 2 } };
         avances.push_back ({ &boutonCC, 1 });

@@ -9360,6 +9360,27 @@ void etapeAK()
         clip.deleteFile();
     }
     {
+        // Active en cours de lecture (apres 20 s sans message) : pas de rafale de points passes ; puis changer de numero
+        // rend l'ancien CC a 127.
+        auto a = jouer (512, 0.0f, 0, false, 20.0);
+        a->regler ("accords_ducking", 0.6f);
+        const auto avant = a->controles.size();
+        a->bloc();
+        const auto unBloc = a->controles.size() - avant;
+        a->secondes (2.0);
+        const bool vu = a->controles.size() > avant;
+        a->regler ("accords_cc_numero", 0.0f); // 1 Modulation
+        a->secondes (1.0);
+        bool rendu = false, nouveau = false;
+        for (const auto& c : a->controles)
+        {
+            rendu = rendu || (c.numero == 11 && c.valeur == 127 && c.echantillon > a->total - 48000 - 512);
+            nouveau = nouveau || (c.numero == 1 && c.valeur == 51);
+        }
+        verifier (unBloc <= 2 && vu && rendu && nouveau, "etape AK : active en lecture sans rafale ; changer de CC rend l'ancien a 127",
+                  juce::String (static_cast<int> (unBloc)) + " " + juce::String ((int) vu) + juce::String ((int) rendu) + juce::String ((int) nouveau));
+    }
+    {
         // Batterie muette : rien ne baisse (un seul message, 127, au depart).
         const auto a = jouer (512, 0.6f, 0, true, 3.0);
         bool haut = ! a->controles.empty();
@@ -9428,7 +9449,7 @@ void etapeAK()
                     ok = ok && ! bouton;
                     continue;
                 }
-                const bool caches = ! editeur->menuCourbeCC (role).isVisible() && editeur->boutonMessages().getButtonText() == "CC";
+                const bool caches = ! editeur->menuCourbeCC (role).isVisible() && editeur->boutonMessages().getButtonText() == juce::String::fromUTF8 ("Régler");
                 editeur->boutonMessages().onClick();
                 editeur->adapter();
                 const bool montres = editeur->menuCourbeCC (role).isVisible() && editeur->menuNumeroCC (role).isVisible()

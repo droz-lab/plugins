@@ -541,8 +541,8 @@ private:
     float coefGain = 0.01f;
     bool roleEnvoieMessages (int role) const noexcept;
     bool prochainMessage (double& date) const noexcept;
-    void envoyerMessages (double date, int echantillon, bool repos) noexcept;
-    void oublierMessages() noexcept;
+    void envoyerMessages (double date, int echantillon) noexcept;
+    void relacherMessages (int echantillon) noexcept;
     std::atomic<int> toniquePrincipale { -1 }, gammePrincipale { -1 }; // etape AI : le ton de la premiere partie de la forme
     std::atomic<int> emplacementPrincipal { 0 };                         // etape AI : son emplacement (de 0 a 7)
     std::atomic<float>* pBatterieSwing = nullptr, *pBatterieFantomes = nullptr, *pBatterieOuverture = nullptr; // etape AG
