@@ -1163,6 +1163,9 @@ Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12
   recours (croisait la voix haute) -> cadence relachee.
 - Plugin : l'etendue se dit en intervalle ("Septieme majeure", "Octave"... "Douzieme", `nomEtendueMelodie`), menu, info-
   bulle et texte vu par l'hote (la fenetre n'a plus de notes fixes). Rien d'autre ne bouge dans l'interface (regle 18).
+  Captures (outil `docs/captures-ab2/capture_ab2.cpp`, prefixe ac-) : `docs/captures-ac/` (chef Melodie, pupitre),
+  comparees a `docs/habillage.png` : couleurs, polices et controles de droz::ui seulement ; la portee Melodie passe
+  au-dessus de celle des accords.
 - Mesures (regle 17) : `compost_moteur_mesures` (nouveau test, `moteur/tests/mesures.cpp`) sur les 76 recettes de
   `recettes/` et `recettes/ecoute/` (melodie par defaut posee si absente) ; tableaux complets :
   `recettes/ecoute/mesures-ac-avant.md` et `mesures-ac-apres.md`. Objectifs verifies a chaque PR (zero sur les temps
