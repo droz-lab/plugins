@@ -285,7 +285,7 @@ public:
     std::atomic<int> vuCases { 0 };             // nombre de cases de la table jouee (etape X : fin du cycle)
     std::atomic<std::uint32_t> vuAdoptionsAuCycle { 0 }; // etape X : tables "auCycle" prises par le fil audio
     std::atomic<double> vuMesureNoires { 4.0 }; // longueur de la mesure de l'hote, en noires
-    std::atomic<int> vuMesureNum { 4 }, vuMesureDen { 4 }; // etape AL : sa signature
+    std::atomic<int> vuSignature { (4 << 8) | 4 }; // etape AL : sa signature, numerateur << 8 | denominateur
     std::atomic<std::uint32_t> vuNumeroTable { 0 }; // numero de la table recue par le fil audio (tests)
 
     // Base de connaissances embarquee (src/Savoir.h), lue a la construction, sur le fil de message : la premiere

@@ -9653,6 +9653,22 @@ void etapeAL()
                   "etape AL : meme duree, autre signature : le 6/8 joue un patron de 6/8", juce::String::fromUTF8 (t68->infoBatterie));
     }
 
+    // Relecture : accords sur les accents de la batterie, le motif dure une vraie mesure de l'hote ; 2/2 joue comme 4/4.
+    for (const auto sig : { Sig { 6, 8 }, Sig { 12, 8 }, Sig { 7, 8 }, Sig { 4, 4 }, Sig { 2, 2 } })
+    {
+        Reglages r;
+        r.mesureNum = sig.num;
+        r.mesureDen = sig.den;
+        r.mesureNoires = 4.0 * sig.num / sig.den;
+        r.accordsAccents = true;
+        auto t = std::make_unique<Table>();
+        std::string e;
+        const bool ok = composerTable (base, r, *t, e);
+        verifier (ok && t->nbBatterie > 0 && t->nbFrappes > 0 && std::abs (t->noiresMotif - r.mesureNoires) < 1.0e-6,
+                  "etape AL : accords sur les accents de la batterie, un motif d'une vraie mesure (2/2 : joue comme 4/4)",
+                  juce::String (sig.num) + "/" + juce::String (sig.den) + " : " + juce::String (t->noiresMotif) + " noires, " + juce::String (t->nbBatterie) + " frappes");
+    }
+
     // La lecture : chef et pupitre Batterie dans un hote en 7/8 puis en 6/8. Chaque frappe a l'echantillon de sa date dans
     // la vraie mesure ; aucune allocation ; arret sans note pendue.
     for (const auto sig : { Sig { 7, 8 }, Sig { 6, 8 }, Sig { 5, 4 } })

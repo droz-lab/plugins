@@ -715,8 +715,12 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     compost_plugin::appliquerTonalite (r);
     const double mesure = vuMesureNoires.load();
     r.mesureNoires = std::isfinite (mesure) && mesure > 0.0 ? mesure : 4.0;
-    r.mesureNum = vuMesureNum.load(); // etape AL
-    r.mesureDen = vuMesureDen.load();
+    // Etape AL : la signature, et la duree qui en decoule (lues ensemble : jamais l'ancienne duree avec la nouvelle signature).
+    const int signature = vuSignature.load();
+    r.mesureNum = signature >> 8;
+    r.mesureDen = signature & 0xFF;
+    if (r.mesureNum >= 1 && r.mesureDen >= 1)
+        r.mesureNoires = 4.0 * r.mesureNum / r.mesureDen;
     return r;
 }
 
@@ -2545,8 +2549,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         mesureNoires = mesure;
         mesureNum = num;
         mesureDen = den;
-        vuMesureNum = num; // avant la duree : le chef relit la duree puis la signature
-        vuMesureDen = den;
+        vuSignature = (num << 8) | den; // etape AL : un seul atomique, le chef ne lit jamais une moitie de signature
         vuMesureNoires = mesure;
         reprise = true;
     }
