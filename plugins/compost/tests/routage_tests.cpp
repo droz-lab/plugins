@@ -8871,6 +8871,11 @@ void etapeAI()
         const auto regler = [&p] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
         regler ("tonique", 0.0f);
         regler ("gamme", 0.0f); // ionien
+        // La premiere partie de la forme donne le ton principal : sa tonalite reste Reglee.
+        regler ("tonalite_partie", 2.0f);
+        const bool principale = p.reglagesParametres().tonalite == tonaliteReglee && p.reglagesParametres().tonique == 0;
+        regler ("tonalite_partie", 0.0f);
+        regler ("emplacement", 2.0f); // Partie 2
         const auto r0 = p.reglagesParametres();
         const bool defauts = r0.tonalite == tonaliteReglee && r0.passage == 0 && r0.tonique == 0 && r0.gamme == 0;
         regler ("tonalite_partie", 2.0f); // dominante
@@ -8880,7 +8885,8 @@ void etapeAI()
         regler ("tonalite_partie", 4.0f); // relatif : la mineur (eolien)
         const auto r2 = p.reglagesParametres();
         const bool relatif = r2.tonique == 9 && r2.gamme == rangDe (modesDuPlugin, nbModes, "eolien");
-        verifier (rangs && ranges && defauts && lus && relatif, "etape AI : tonalite et passage en fin de liste, defauts, ranges, ton voisin applique",
+        verifier (rangs && ranges && principale && defauts && lus && relatif,
+                  "etape AI : tonalite et passage en fin de liste, defauts, ranges, ton voisin applique (pas sur la premiere partie)",
                   juce::String (p.getParameters().size()) + " parametres, " + juce::String (r1.tonique) + " " + juce::String (r2.tonique) + " " + juce::String (r2.gamme));
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);

@@ -672,7 +672,7 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.accordsAccents = choix (pAccordsAccents, 1) == 1;
     r.melodieAccents = choix (pMelodieAccents, compost_plugin::nbAccentsMelodie - 1);
     // Etape AI : la tonalite de la partie depuis le ton principal (premiere partie de la forme, releve par la minuterie).
-    r.tonalite = choix (pTonalite, compost_plugin::nbTonalites - 1);
+    r.tonalite = partiePrincipale() ? compost_plugin::tonaliteReglee : choix (pTonalite, compost_plugin::nbTonalites - 1);
     r.passage = choix (pPassage, compost_plugin::nbPassages - 1);
     r.toniquePrincipale = toniquePrincipale.load();
     r.gammePrincipale = gammePrincipale.load();
@@ -797,7 +797,7 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         // Pivot : comme avant).
                                                         "tonalite_partie", "passage_partie" };
 
-compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie, int toniquePrincipale, int gammePrincipale)
+compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie, int toniquePrincipale, int gammePrincipale, bool principal)
 {
     // Memes conversions que reglagesParametres, sur les valeurs rangees (ordre d'idsEmplacement).
     compost_plugin::Reglages r;
@@ -822,7 +822,7 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int 
     r.groove = entier (nbReglagesEmplacement - 5, 0, compost_plugin::nbGrooves - 1);
     r.accordsAccents = entier (nbReglagesEmplacement - 4, 0, 1) == 1;
     r.melodieAccents = entier (nbReglagesEmplacement - 3, 0, compost_plugin::nbAccentsMelodie - 1);
-    r.tonalite = entier (nbReglagesEmplacement - 2, 0, compost_plugin::nbTonalites - 1); // etape AI
+    r.tonalite = principal ? compost_plugin::tonaliteReglee : entier (nbReglagesEmplacement - 2, 0, compost_plugin::nbTonalites - 1); // etape AI
     r.passage = entier (nbReglagesEmplacement - 1, 0, compost_plugin::nbPassages - 1);
     r.toniquePrincipale = toniquePrincipale >= 0 ? toniquePrincipale : r.tonique;
     r.gammePrincipale = toniquePrincipale >= 0 ? gammePrincipale : r.gamme;
@@ -1173,10 +1173,12 @@ void PluginProcessor::choisirForme (int numero)
     choisirPartie (0);
 }
 
-bool PluginProcessor::principalRange (int forme, int& tonique, int& gamme) const
+bool PluginProcessor::principalRange (int forme, int& tonique, int& gamme, int* emplacement) const
 {
     const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), juce::jlimit (0, formeMax, forme));
     const int k = f != nullptr ? [&] { const auto plan = compost::planForme (*f); return plan.suite.empty() ? 0 : plan.suite.front(); }() : 0;
+    if (emplacement != nullptr)
+        *emplacement = juce::jlimit (0, nbEmplacements - 1, k);
     if (k < 0 || k >= nbEmplacements || ! emplacements[k].rempli)
         return false;
     tonique = juce::jlimit (0, 11, juce::roundToInt (emplacements[k].valeurs[0]));
@@ -1188,12 +1190,13 @@ void PluginProcessor::releverPrincipal()
 {
     if (chargement.load())
         return;
-    int t = -1, g = -1;
+    int t = -1, g = -1, k = 0;
     {
         const juce::ScopedLock v (verrouEmplacements);
-        if (! principalRange (juce::roundToInt (pForme->load()), t, g))
+        if (! principalRange (juce::roundToInt (pForme->load()), t, g, &k))
             t = g = -1; // emplacement pas encore rempli : la partie jouee sert de ton principal
     }
+    emplacementPrincipal = k;
     gammePrincipale = g;
     toniquePrincipale = t;
 }

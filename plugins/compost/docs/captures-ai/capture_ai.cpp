@@ -97,6 +97,8 @@ int main (int argc, char** argv)
         chef.poserPortee (r, true);
     chef.choisirRole (compost_plugin::partieAccords);
     chef.synchroniserPartie();
+    regler (chef, "emplacement", 2.0f);       // Partie 2 (la premiere donne le ton principal)
+    pomper (chef, tc, 20);
     regler (chef, "duree_accord", 1.0f);
     regler (chef, "accords", 8.0f);
     regler (chef, "tonalite_partie", 4.0f);  // Relatif

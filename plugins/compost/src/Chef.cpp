@@ -794,9 +794,17 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
             if (const auto tp = compost::toniqueSimple (*systeme, *mp, r.toniquePrincipale))
             {
                 static const char* const passages[] = { "pivot", "dominante", "directe" };
+                // Les cases fixees a la main gardent leur accord ; le changement de ton du pop (demi-ton, ton) ne revient pas.
+                std::string garder;
+                for (int i = 0; i < r.accords; ++i)
+                    if (r.imposee (i))
+                        garder += (garder.empty() ? "" : ", ") + std::to_string (i + 1);
+                const bool pop = r.tonalite == tonalitePrincipale + static_cast<int> (compost::TonVoisin::demiTon)
+                                 || r.tonalite == tonalitePrincipale + static_cast<int> (compost::TonVoisin::ton);
                 modulation = ", \"modulation\": { \"depuis\": { \"tonique\": " + chaineJson (systeme->nomNote (*tp)) + ", \"mode\": "
                              + chaineJson (modesDuPlugin[r.gammePrincipale]) + " }, \"passage\": \""
-                             + passages[std::clamp (r.passage, 0, nbPassages - 1)] + "\" }";
+                             + passages[std::clamp (r.passage, 0, nbPassages - 1)] + "\"" + (pop ? ", \"retour\": false" : "")
+                             + (garder.empty() ? std::string() : ", \"garder\": [" + garder + "]") + " }";
             }
     j += "    { \"nom\": \"A\", \"mesures\": " + std::to_string (mesures) + ", \"progression\": " + progression
          + ", \"surprise\": " + centiemes (r.surprise) + partie + modulation + " }\n";
@@ -1437,7 +1445,11 @@ std::string cleDeNote (const Reglages& r, int i)
     const auto accord = accordDeCase (r, i);
     if (accord.empty())
         return {};
-    return accord + "@" + std::to_string (r.tonique) + "." + std::to_string (r.gamme);
+    // Etape AI : une partie qui module a ses cases de passage ; une note posee vaut pour ce passage-la.
+    return accord + "@" + std::to_string (r.tonique) + "." + std::to_string (r.gamme)
+           + (partieModule (r) ? "~" + std::to_string (r.tonalite) + "." + std::to_string (r.passage) + "." + std::to_string (r.toniquePrincipale)
+                                     + "." + std::to_string (r.gammePrincipale)
+                               : std::string());
 }
 
 std::vector<NoteCase> notesQuiValent (const Reglages& r)
@@ -1802,6 +1814,9 @@ Contexte contexteDe (const Reglages& r)
         const auto& id = connues[static_cast<size_t> (std::clamp (r.partie, 0, static_cast<int> (connues.size()) - 1))].first;
         c.cadence = static_cast<int> (std::lround (100.0 * compost::profilPartie (id).cadence));
     }
+    // Etape AI : les cases de passage entrent dans la recette (et la liste) quand la partie module.
+    if (partieModule (r))
+        c.modulation = 1 + r.gammePrincipale + 100 * r.toniquePrincipale + 10000 * (r.passage + 10 * r.tonalite);
     c.rang = r.rang;
     c.graine = r.graine;
     for (int i = 0; i < r.accords && i < accordsMax; ++i) // les cases gardees au-dela du cycle ne comptent pas
@@ -1812,7 +1827,7 @@ Contexte contexteDe (const Reglages& r)
 bool memeListe (const Contexte& a, const Contexte& b)
 {
     return a.gamme == b.gamme && a.poids == b.poids && a.sons == b.sons && a.accords == b.accords && a.cases == b.cases
-           && a.rythme == b.rythme && a.cadence == b.cadence;
+           && a.rythme == b.rythme && a.cadence == b.cadence && a.modulation == b.modulation;
 }
 
 std::string accordDuChoix (const Choix& c, int i)

@@ -337,16 +337,23 @@ private:
     };
     // Contexte d'un emplacement ; "partie" : la partie de la forme qu'il joue (etape AE, rang dans compost::partiesConnues).
     // Etape AI : le ton principal (tonique, rang de gamme ; -1 : celui de l'emplacement lui-meme).
-    static compost_plugin::Reglages reglagesDe (const Emplacement&, int partie = 0, int toniquePrincipale = -1, int gammePrincipale = -1);
+    // "principal" : cet emplacement est la premiere partie de la forme (sa tonalite est toujours Reglee).
+    static compost_plugin::Reglages reglagesDe (const Emplacement&, int partie = 0, int toniquePrincipale = -1, int gammePrincipale = -1,
+                                                bool principal = false);
     // Etape AI : le ton principal tel que les emplacements le rangent (premiere partie de la forme "forme") ; faux si
     // son emplacement n'est pas rempli. Sous verrouEmplacements ou pendant le chargement.
-    bool principalRange (int forme, int& tonique, int& gamme) const;
+    bool principalRange (int forme, int& tonique, int& gamme, int* emplacement = nullptr) const;
     void releverPrincipal(); // minuterie : met a jour toniquePrincipale et gammePrincipale
 public:
     // Etape AI, pour l'interface : le ton principal releve (tonique x 100 + gamme ; -1 : inconnu) et les reglages de la
     // partie jouee, tonalite appliquee.
     int tonPrincipal() const noexcept { const int t = toniquePrincipale.load(); return t < 0 ? -1 : t * 100 + gammePrincipale.load(); }
     compost_plugin::Reglages reglagesAffiches() const noexcept { return reglagesParametres(); }
+    // La partie jouee est la premiere de la forme : elle donne le ton principal, sa tonalite est toujours Reglee.
+    bool partiePrincipale() const noexcept
+    {
+        return juce::jlimit (1, nbEmplacements, juce::roundToInt (pEmplacement->load())) - 1 == emplacementPrincipal.load();
+    }
 private:
     int partieDeLEmplacement (int forme, int emplacement) const noexcept
     {
@@ -515,6 +522,7 @@ private:
     std::atomic<float>* pGroove = nullptr, *pAccordsAccents = nullptr, *pMelodieAccents = nullptr; // etape AH
     std::atomic<float>* pTonalite = nullptr, *pPassage = nullptr; // etape AI
     std::atomic<int> toniquePrincipale { -1 }, gammePrincipale { -1 }; // etape AI : le ton de la premiere partie de la forme
+    std::atomic<int> emplacementPrincipal { 0 };                         // etape AI : son emplacement (de 0 a 7)
     std::atomic<float>* pBatterieSwing = nullptr, *pBatterieFantomes = nullptr, *pBatterieOuverture = nullptr; // etape AG
     std::atomic<float>* pMotif = nullptr;
     std::atomic<float>* pTexture = nullptr;

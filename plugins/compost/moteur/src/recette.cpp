@@ -695,7 +695,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             if (l.objet (s, ou, "modulation", mo))
             {
                 const std::string om = ou + "modulation.";
-                l.champsConnus (mo, om, { "depuis", "passage", "retour" });
+                l.champsConnus (mo, om, { "depuis", "passage", "retour", "garder" });
                 Vue de;
                 std::string tonDepuis, modeDepuis, passage = "pivot";
                 if (! l.echoue() && ! l.objet (mo, om, "depuis", de))
@@ -729,6 +729,21 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
                     sec.depuis = { systeme->classeNote (*td), md->id };
                     sec.passages = casesDePassage (base, Tonalite { systeme->classeNote (*ts), mode->id }, sec.depuis, sec.passage,
                                                    sec.retour, cycle, rec.sons);
+                    // "garder" : les cases (rang depuis 1) dont l'accord ecrit l'emporte sur le passage.
+                    if (mo.hasObjectMember ("garder"))
+                    {
+                        const auto g = mo["garder"];
+                        if (! g.isArray())
+                            l.signaler (om + "garder", "attendu une liste de rangs de cases (depuis 1)");
+                        else
+                            for (uint32_t k = 0; k < g.size() && ! l.echoue(); ++k)
+                            {
+                                if (! g[k].isInt() || g[k].getWithDefault<std::int64_t> (0) < 1 || g[k].getWithDefault<std::int64_t> (0) > cycle)
+                                    l.signaler (om + "garder", "rang de case hors du cycle (de 1 a " + std::to_string (cycle) + ")");
+                                else
+                                    sec.passages[static_cast<size_t> (g[k].getWithDefault<std::int64_t> (0) - 1)].clear();
+                            }
+                    }
                 }
             }
             if (l.echoue())

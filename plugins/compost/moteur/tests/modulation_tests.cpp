@@ -141,6 +141,15 @@ void essaisModulation (const std::filesystem::path&, const std::filesystem::path
         const auto lu = lireRecette (base, recette ("sol", "ionien", R"([ "I", "IV", "V", "I" ])", ""));
         verifier (sans && sans.chiffrages[0] == "I" && lu && ! lu.valeur->sections[0].module, "modulation : absente, rien ne change");
     }
+    // "garder" : une case fixee a la main l'emporte sur le passage.
+    {
+        const auto g = faire (base, recette ("sol", "ionien", R"([ "vi", "IV", "V", "I" ])",
+                                             R"({ "depuis": { "tonique": "do", "mode": "ionien" }, "passage": "pivot", "garder": [ 1 ] })"));
+        verifier (g && g.chiffrages[0] == "vi" && g.chiffrages[1] == "V/I" && g.chiffrages[3] == "V/IV", "modulation : garder, la case 1 reste vi");
+        const auto lu = lireRecette (base, recette ("sol", "ionien", R"("auto", "accords": 4)",
+                                                    R"({ "depuis": { "tonique": "do" }, "garder": [ 5 ] })"));
+        verifier (! lu && lu.erreur.find ("garder") != std::string::npos, "modulation : garder hors du cycle refuse");
+    }
     // Directe : seulement le ton (rien d'impose) ; retour demande a la main : la dominante du ton principal.
     {
         const auto d = faire (base, recette ("re", "ionien", R"("auto", "accords": 4)",

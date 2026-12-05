@@ -955,13 +955,14 @@ void PluginEditor::adapter()
 void PluginEditor::releverTonalite()
 {
     // Etape AI : un ton voisin decide de la tonique et du mode de la partie : Tonique et Mode grises, le libelle dit le ton.
-    const int t = valeur (processor, "tonalite_partie");
     const auto r = processor.reglagesAffiches();
-    const bool voisin = t != compost_plugin::tonaliteReglee;
+    const bool principale = processor.partiePrincipale();
+    const bool voisin = r.tonalite != compost_plugin::tonaliteReglee;
     tonique.setEnabled (! voisin);
     gamme.setEnabled (! voisin);
+    tonalite.setEnabled (! principale);
     passage.setEnabled (compost_plugin::partieModule (r));
-    juce::String texte = utf8 ("Tonalité de cette partie");
+    juce::String texte = utf8 (principale ? "Tonalité : cette partie donne le ton principal" : "Tonalité de cette partie");
     if (voisin && r.tonique >= 0 && r.tonique < 12 && r.gamme >= 0 && r.gamme < compost_plugin::nbModes)
         texte << " : " << PluginProcessor::nomsDesNotes()[r.tonique] << " " << PluginProcessor::nomsDesModes()[r.gamme].toLowerCase();
     if (texte == derniereTonalite)
@@ -1000,7 +1001,8 @@ void PluginEditor::timerCallback()
                                    + "/" + juce::String (valeur (processor, "accords")) + "/" + juce::String (valeur (processor, "tonique"))
                                    + "/" + juce::String (courant) + "/" + juce::String (valeur (processor, "chiffrage"))
                                    + "/" + formesVues + "/" + empreintePoids (processor)
-                                   + "/" + juce::String (valeur (processor, "tonalite_partie")) + "/" + juce::String (processor.tonPrincipal());
+                                   + "/" + juce::String (valeur (processor, "tonalite_partie")) + "/" + juce::String (valeur (processor, "passage_partie"))
+                                   + "/" + juce::String (processor.tonPrincipal()) + "/" + juce::String (processor.partiePrincipale() ? 1 : 0);
     if (empreinte != derniereEmpreinte)
     {
         derniereEmpreinte = empreinte;

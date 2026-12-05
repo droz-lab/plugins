@@ -47,7 +47,8 @@ struct SectionRecette
     Tonalite depuis;
     Passage passage = Passage::pivot;
     bool retour = true;                 // defaut : vrai, sauf passage "directe"
-    std::vector<std::string> passages;  // calculees a la lecture : un chiffrage par case du cycle, "" hors passage
+    std::vector<std::string> passages;  // calculees a la lecture : un chiffrage par case du cycle, "" hors passage (et
+                                        // hors des cases "garder" : rangs depuis 1 dont l'accord ecrit l'emporte)
 };
 
 enum class Pistes

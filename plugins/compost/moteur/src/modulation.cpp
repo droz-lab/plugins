@@ -146,7 +146,7 @@ std::string pivotEntre (const Base& base, const Tonalite& section, const Tonalit
     if (! t)
         return {};
     std::string meilleur;
-    double score = -1.0;
+    double score = retour ? 0.0 : -1.0; // retour : un pivot sans fonction de sous-dominante ne sert a rien
     for (const auto& a : accordsDuMode (*t.s, t.section->degres, 3))
     {
         const auto cl = classesAccord (*t.s, a);

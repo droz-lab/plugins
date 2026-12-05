@@ -278,7 +278,7 @@ void Selecteur::choisir (const juce::String& chiffrage, bool tape, bool peutLibe
 
 juce::String Selecteur::afficher (const juce::String& classique) const
 {
-    return utf8 (compost_plugin::chiffrageAffiche (compost_plugin::baseEmbarquee(), valeur (processor, "gamme"),
+    return utf8 (compost_plugin::chiffrageAffiche (compost_plugin::baseEmbarquee(), processor.reglagesAffiches().gamme, // etape AI : le mode de la partie
                                                    classique.toStdString(), valeur (processor, "chiffrage") == 1));
 }
 
@@ -376,7 +376,7 @@ void Selecteur::reconstruire()
                 return false;
         return true;
     };
-    const int ecriture = valeur (processor, "chiffrage") + 2 * valeur (processor, "gamme");
+    const int ecriture = valeur (processor, "chiffrage") + 2 * processor.reglagesAffiches().gamme; // etape AI : le mode de la partie
     if (ecriture != modeAffiche || ! memes (mode, voulusMode))
     {
         mode.clear();
