@@ -3,10 +3,11 @@
 Responsable : fx
 
 
-> Etape AB2 de la chaine 6 faite (05/12, Compost 0.1.20) : premiere tranche de l'epuration. Le role joue se choisit en
-> haut ("joue", a droite du titre), un clic sur une portee l'affiche seulement, un pupitre replie les autres portees,
-> "Plus" par role. Voir "Etape AB2" en fin de fichier. La suite de l'epuration attend les reponses de Fx a
-> `paliers/PALIER-5.md` section 6 (maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AC de la chaine 6 faite (05/12, Compost 0.1.21, moteur 0.21.0) : la melodie chante au-dessus des accords
+> (fenetre calee sur leur voix haute, zero doublure ou croisement sur les temps forts des 76 recettes, avant 617), un
+> seul sommet par phrase, velocites qui suivent la phrase. A ecouter : `recettes/ecoute/mp3/ac-avant-apres.mp3`. Voir
+> "Etape AC" en fin de fichier. Suite de la chaine : AD (cadences). L'epuration de l'interface attend toujours les
+> reponses de Fx a `paliers/PALIER-5.md` section 6 (maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -56,6 +57,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.19 (2026-12-05) : etape AA de la chaine 6 (correctifs de l'audit du 05/12, sans changer la mise en page).
   Detail en fin de fichier.
 - v0.1.20 (2026-12-05) : etape AB2 de la chaine 6 (premiere tranche de l'interface epuree). Detail en fin de fichier.
+- v0.1.21 (2026-12-05) : etape AC de la chaine 6 (la melodie chante au-dessus des accords, moteur 0.21.0). Detail en fin
+  de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1127,3 +1130,69 @@ et 2 a). AVANT TOUT : boucle (rien depuis le 05/12 0 h), commentaires de la maqu
 - Mesures (regle 17) : sans objet, le moteur et le son ne changent pas. Pas de MP3.
 - Reste pour dimanche (reponses de Fx a PALIER-5.md section 6) : bandeau de l'instance compact, macros repliables,
   ligne Morceau, selecteur d'une rangee, banque, vocabulaire, pied d'aide, point orange du role joue.
+
+## Etape AC : la melodie chante au-dessus des accords (2026-12-05), version 0.1.21, moteur 0.21.0
+
+Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 151 (AB2) fusionnee a
+06:26 UTC ; verrou pose a 06:42 UTC.
+
+- Moteur (`composerMelodie`, regles `melodie-registre` refaite, `melodie-contour` refaite, `melodie-dynamique` neuve) :
+  - registre par defaut do4 a do6 (avant do4 a sol5, SUPPOSE) ; fenetre de "ambitus" demi-tons qui commence sur la
+    tonique ou la dominante, la plus basse au-dessus du quartile haut des voix hautes REALISEES des accords (sans la
+    basse posee), ramenee sous le haut du registre s'il le faut (remarque) ;
+  - squelette : seulement des sons de l'accord strictement au-dessus de sa voix haute (sinon jusqu'au haut du registre,
+    sinon la fenetre et une remarque "croise") ; jamais deux notes jugees de suite a l'octave de la voix haute (critique-
+    doublure), entre phrases aussi ; temps faibles d'au moins un temps au-dessus, et tous entre les notes du squelette
+    qui les entourent a un ton pres ; appoggiature, retard, notes de passage, notes liees : au-dessus aussi ;
+  - cadence : tonique au-dessus de la voix haute (jusqu'au haut du registre) ; sinon cadence relachee (remarque), la
+    melodie reste au-dessus plutot que de croiser ;
+  - arche : du bas de la fenetre au haut aux deux tiers des mesures qui chantent (la derniere, fin longue, compte comme
+    la fin), puis retour en bas ; poids au carre ; un seul sommet impose (la note du squelette la plus proche des deux
+    tiers porte la plus haute hauteur de la phrase, essais du plus haut au plus bas, puis sans sommet) ; temps faibles
+    et ornements sous le sommet ; sur une phrase courte ou le sommet tombe dans la reprise aa', c'est la note reprise ;
+  - dynamique : velocite = 90 x 10^(dB/40), 66 a 110 ; parabole -4 dB aux bords, 0 au sommet (Phrase arch, KTH) ;
+    +3 dB par octave (High loud, Friberg 1991) ; +1,5 dB sur un temps fort ; sans hasard (calcul.h, pas de libm).
+- Sources lues le 2026-12-05 : Music Theory, University of Queensland (sommet "reached once") ; Ewer, Secrets of
+  Songwriting 2012 (sommet plutot tard) ; KTH, Phrase Arch ("crescendos and diminuendos", "parabolic function") ;
+  Friberg 1991, Generative Rules for Music Performance (High Loud 3 dB/octave). Pas trouve de source chiffree pour les
+  deux tiers ni pour les amplitudes : SUPPOSE, notes dans `savoir/regles/lignes.json`.
+- Essaye et change : arche au milieu, quart et trois quarts (avant) -> sommet aux deux tiers, depart au tiers bas :
+  sommet moyen a 0,24 (la melodie partait haut et repetait le sommet) -> sommet unique impose, depart et fin en bas ;
+  sigma 1/6, 1/5, 1/4 de l'ambitus : sans effet mesurable (garde 1/4) ; cadence : tonique de la fenetre en dernier
+  recours (croisait la voix haute) -> cadence relachee.
+- Plugin : l'etendue se dit en intervalle ("Septieme majeure", "Octave"... "Douzieme", `nomEtendueMelodie`), menu, info-
+  bulle et texte vu par l'hote (la fenetre n'a plus de notes fixes). Rien d'autre ne bouge dans l'interface (regle 18).
+- Mesures (regle 17) : `compost_moteur_mesures` (nouveau test, `moteur/tests/mesures.cpp`) sur les 76 recettes de
+  `recettes/` et `recettes/ecoute/` (melodie par defaut posee si absente) ; tableaux complets :
+  `recettes/ecoute/mesures-ac-avant.md` et `mesures-ac-apres.md`. Objectifs verifies a chaque PR (zero sur les temps
+  forts, etendue >= 70 %, sommet moyen 0,40 a 0,80, sommet unique >= 75 %, au moins 4 velocites).
+
+| Recette | Etendue / ambitus | Hauteurs | Sommet (place) | Sommet unique | Doubl. + crois. temps forts | Velocites |
+|---|---|---|---|---|---|---|
+| p-eolien-quatre-roles (audit) | 0,25 -> 0,67 | 3 -> 6 | 0,00 -> 0,50 | 0 -> 100 % | 7 -> 0 | 1 -> 15 |
+| o-pop | 0,71 -> 0,46 | 7 -> 5 | 0,12 -> 0,50 | 50 -> 100 % | 30 -> 0 | 1 -> 19 |
+| o-jazz | 0,73 -> 0,69 | 7 -> 7 | 0,21 -> 0,44 | 25 -> 75 % | 28 -> 0 | 1 -> 22 |
+| k2-electro | 0,42 -> 0,83 | 5 -> 7 | 0,12 -> 0,50 | 0 -> 100 % | 27 -> 0 | 1 -> 24 |
+| **76 recettes (moyenne / total)** | **0,59 -> 0,74** | **5,6 -> 6,6** | **0,21 -> 0,46** | **23 -> 85 %** | **617 -> 0** | **1 -> 17** |
+
+  Sommet 0,5 = deux tiers des 3 mesures qui chantent d'une phrase de 4. Hors temps forts : 984 -> 1 avis (une doublure).
+  Limite : quand les accords montent haut (voix haute vers do5), la fenetre est ramenee sous do6 et le bas de la fenetre
+  sert peu (o-pop 0,46) : la proposition "accords-octave-bas" du critique ou les voix elastiques laissent la place.
+- MP3 : `recettes/ecoute/mp3/ac-avant-apres.mp3` (100 BPM, rendu sec, avant puis apres : p-eolien-quatre-roles, o-pop,
+  o-jazz, p-ionien-deux-phrases). Ecouter : la melodie au-dessus des accords, la montee vers un sommet puis la
+  descente, les nuances (plus fort au sommet).
+- References refaites (`recettes/reference`, `recettes/ecoute/reference`, moteur 0.21.0). Les recettes de base n'ont pas
+  de melodie : seules leurs premieres lignes changent.
+- Tests : `compost_moteur` (temps forts au-dessus dans chaque cas melodie, registre), proprietes RapidCheck (AC :
+  temps forts au-dessus ou remarque, velocites 66..110 et variees, determinisme ; ZM : registre), `compost_mcp` (plus
+  de croisement ni de doublure a quatre voix), `compost_moteur_mesures`, routage `etapeAC` et etapes P, AA, ZM adaptees.
+- Relecture par un second agent (lecture seule), corrections faites : velocite centree sur 100 alors que le plugin la
+  rapporte a 85 (melodie +18 %, sommets ecretes a 127) -> centree sur 90, bornee a 110, arche de -4 dB (a -6 dB, une phrase courte en rondes restait collee au plancher 66 : propriete RapidCheck) ; retard prepare par un temps
+  faible court sous les accords, et notes liees qui deviennent longues sous eux -> refuses ; sommet impose qui coupait
+  la reprise aa' sur les phrases courtes -> le sommet prend la note reprise ; domaine etendu reduit a une seule note
+  au-dessus de la fenetre -> tous les sons au-dessus ; fiche de regle `melodie-registre` perimee -> refaite. Laisse
+  (note) : les tests ne bornent plus l'ecart grave-aigu a l'ambitus (la melodie peut depasser le haut de la fenetre
+  quand l'accord l'y pousse) ; repli "note repetee" des temps faibles qui peut redire le sommet ; un echec total reste
+  possible si un saut de plus d'une octave est force (jamais vu sur 76 recettes et 600 tirages).
+

@@ -13,7 +13,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
-#include <cstdio>
 #include <limits>
 #include <map>
 #include <optional>
@@ -1500,9 +1499,10 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             for (int h = lo; h <= hi; ++h)
                 if (sonDe (x, k, h) && dessus (k, h))
                     dom[i].push_back (h);
-            for (int h = hi + 1; dom[i].empty() && h <= r.registre.haut; ++h)
-                if (sonDe (x, k, h) && dessus (k, h))
-                    dom[i].push_back (h);
+            if (dom[i].empty())
+                for (int h = hi + 1; h <= r.registre.haut; ++h)
+                    if (sonDe (x, k, h) && dessus (k, h))
+                        dom[i].push_back (h);
             if (dom[i].empty())
             {
                 for (int h = lo; h <= hi; ++h)
@@ -1667,7 +1667,9 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         std::vector<Essai> essais;
         {
             std::vector<int> sommets;
-            if (L >= 3 && iSommet + 1 < L && cadence[iSommet].empty())
+            if (L >= 3 && iSommet + 1 < L && cadence[iSommet].empty() && iSommet < repriseEntiere && reprise[iSommet] >= 0)
+                sommets.push_back (reprise[iSommet]); // phrase courte : le sommet tombe dans la reprise aa', il la garde
+            else if (L >= 3 && iSommet + 1 < L && cadence[iSommet].empty())
             {
                 for (size_t z = dom[iSommet].size(); z-- > 0 && sommets.size() < 3;)
                     if (dom[iSommet][z] <= hi)
@@ -1992,7 +1994,8 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             // Retard : la note d'avant, son de l'accord d'avant, hors de l'accord, tenue sur le temps fort, se resout
             // par degre conjoint (en descendant : suspension ; en montant : retardation).
             const bool retard = ! sonDe (x, nt.k, p) && dans (x.gamme, p) && sonDe (x, prec.k, p) && std::abs (p - S) <= 2 && p != S
-                                && dessus (nt.k, p); // etape AC : tenu sur l'accord suivant, il reste au-dessus de lui
+                                && dessus (nt.k, p) && (prec.squelette || dessus (prec.k, p)); // etape AC : tenu (long), il reste
+                                                                                                    // au-dessus des deux accords
             // Appoggiature : abordee par saut, resolue par degre conjoint dans l'autre sens. La note d'avant est un son de
             // son accord : une note de passage ou une broderie garde ainsi la note vers laquelle elle va.
             std::vector<int> appuis;
@@ -2191,8 +2194,9 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         {
             // Pas par-dessus la fin d'une phrase (la respiration reste), ni d'un temps faible vers une note du squelette
             // (le critique juge le squelette a sa date).
+            // Etape AC : une note qui devient longue (au moins un temps) reste au-dessus de la voix haute de son accord.
             if (! o.empty() && o.back().h == nt.h && std::abs (o.back().fin - nt.debut) < epsilon && ! finDePhrase (o.back())
-                && (o.back().squelette || ! nt.squelette))
+                && (o.back().squelette || ! nt.squelette) && (nt.fin - o.back().debut < 1.0 - epsilon || dessus (o.back().k, nt.h)))
             {
                 auto& a = o.back();
                 a.fin = nt.fin;
@@ -2216,11 +2220,12 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
 
     // Etape AC : dynamique de phrase (regle melodie-dynamique). En decibels autour du sommet de la phrase :
     // - arche de la phrase : crescendo vers le sommet puis diminuendo, en parabole (regle Phrase arch du systeme KTH,
-    //   speech.kth.se, lu le 2026-12-05), de -6 dB aux bords a 0 au sommet (amplitude SUPPOSE) ;
+    //   speech.kth.se, lu le 2026-12-05), de -4 dB aux bords a 0 au sommet (amplitude SUPPOSE) ;
     // - plus aigu, plus fort : 3 dB par octave autour du milieu de la fenetre (regle High loud, Friberg 1991, DPC 1B) ;
     // - temps fort : +1,5 dB (SUPPOSE).
-    // Velocite = 100 x 10^(dB/40) (relation velocite et niveau la plus repandue chez les synthes, SUPPOSE), bornee a
-    // 66..120 (sous 66, la portee la dessinerait en note fantome). Aucun hasard : meme recette, memes velocites.
+    // Velocite = 90 x 10^(dB/40) (90 : a peine au-dessus de 85, la force de reference des lignes que le plugin et l'export
+    // rapportent a la velocite du role ; relation velocite et niveau la plus repandue chez les synthes, SUPPOSE), bornee a 66..110 (sous
+    // 66, la portee la dessinerait en note fantome). Aucun hasard : meme recette, memes velocites.
     const double milieu = (lo + hi) / 2.0;
     const double ln10 = 2.302585092994045684;
     for (const auto& nt : notes)
@@ -2230,13 +2235,13 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             if (nt.debut >= ph.m0 * temps - epsilon && nt.debut < ph.m1 * temps - epsilon)
                 u = placeDans (ph, nt.debut);
         const double e = u <= placeSommet ? (u - placeSommet) / placeSommet : (u - placeSommet) / (1.0 - placeSommet);
-        double db = -6.0 * e * e;
+        double db = -4.0 * e * e;
         db += 3.0 * (nt.h - milieu) / 12.0;
         const double dansMesure = nt.debut - std::floor (nt.debut / temps + epsilon) * temps;
         const double dansCase = nt.debut - std::floor (nt.debut / npc + epsilon) * npc;
         if (std::abs (dansMesure) < epsilon || std::abs (dansCase) < epsilon || (temps == 4 && std::abs (dansMesure - 2.0) < epsilon))
             db += 1.5;
-        const int force = std::clamp (static_cast<int> (std::lround (100.0 * exponentielle (db / 40.0 * ln10))), 66, 120);
+        const int force = std::clamp (static_cast<int> (std::lround (90.0 * exponentielle (db / 40.0 * ln10))), 66, 110);
         poser (l, nt.debut, nt.fin, nt.h, force, nt.raison);
     }
     l.verdicts = critiquerMelodie (base, c, l);

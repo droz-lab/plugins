@@ -236,7 +236,7 @@
     },
     {
       "id": "melodie-contour",
-      "titre": "Arche par phrase (etape AC) : la hauteur visee part du bas de la fenetre, monte jusqu'a son haut aux deux tiers des mesures qui chantent (la derniere, fin longue, compte comme la fin), puis redescend vers la cadence ; poids 1 / (1 + d^2)^2, d = ecart en sixiemes d'ambitus. Un seul sommet : la note du squelette la plus proche des deux tiers porte la plus haute hauteur de la phrase, toutes les autres notes restent dessous (essais du plus haut au plus bas, puis sans sommet impose). Place et forme de l'arche : SUPPOSE",
+      "titre": "Arche par phrase (etape AC) : la hauteur visee part du bas de la fenetre, monte jusqu'a son haut aux deux tiers des mesures qui chantent (la derniere, fin longue, compte comme la fin), puis redescend vers la cadence ; poids 1 / (1 + d^2)^2, d = ecart en quarts d'ambitus (sixiemes pour les temps faibles). Un seul sommet : la note du squelette la plus proche des deux tiers porte la plus haute hauteur de la phrase, toutes les autres notes restent dessous (essais du plus haut au plus bas, puis sans sommet impose). Place et forme de l'arche : SUPPOSE",
       "niveau": "C",
       "source": {
         "ref": "Music Theory, University of Queensland (\"reached once\", sommet au milieu chez Hildegard), lu le 2026-12-05 ; Ewer, Where Should You Put a Song Melody's High Point?, Secrets of Songwriting 2012 (sommet plutot tard, fin de refrain), lu le 2026-12-05 ; Huron 1996, The melodic arch in Western folksongs (titre seul)",
@@ -247,18 +247,18 @@
     },
     {
       "id": "melodie-registre",
-      "titre": "Registre de la melodie do4 a sol5 (MIDI 60 a 79) par defaut, reglable (au moins 11 demi-tons) ; la fenetre de l'ambitus est au milieu du registre. Aucun lien de registre avec la voix haute des accords a cette etape (chaine 4 : voix elastiques)",
-      "niveau": "I",
-      "signe": "Claude, en attente de la reponse de Fx (paliers/PALIER-3.md, questions)",
+      "titre": "La melodie chante au-dessus des accords (etape AC) : fenetre d'ambitus qui commence sur la tonique ou la dominante (ambitus authentique ou plagal des modes), la plus basse au-dessus du quartile haut des voix hautes realisees des accords, ramenee sous le haut du registre (do4 a do6 par defaut, do4 a sol5 avant l'etape AC ; reglable, au moins 11 demi-tons) s'il le faut ; sur chaque temps fort et chaque note d'au moins un temps, la melodie reste strictement au-dessus de la voix haute de l'accord (ni unisson ni croisement) et jamais deux notes de suite a l'octave de cette voix ; contrainte a la composition, plus seulement critique. Sans son de l'accord au-dessus dans la fenetre, la note monte jusqu'au haut du registre ; sans tonique au-dessus, la cadence est relachee. Quartile et registre : SUPPOSE",
+      "niveau": "C",
       "source": {
-        "ref": "paliers/PALIER-3.md, 4.2 et section 10 (SUPPOSE)",
-        "licence": "a nous"
+        "ref": "Audit du 05/12 (paliers/CHAINE-6.md : 13 a 55 doublures ou croisements sur 4 mesures) ; regles critique-doublure et critique-croisement",
+        "url": "https://github.com/droz-lab/plugins/blob/main/plugins/compost/paliers/CHAINE-6.md",
+        "licence": "aucun texte repris"
       },
       "test": "melodie"
     },
     {
       "id": "melodie-dynamique",
-      "titre": "Dynamique de phrase (etape AC) : velocite = 100 x 10^(dB/40), bornee a 66..120 ; dB = -6 x (ecart au sommet de la phrase)^2 (arche en parabole, crescendo puis diminuendo, regle Phrase arch du systeme KTH ; amplitude SUPPOSE) + 3 dB par octave au-dessus du milieu de la fenetre (regle High loud, Friberg 1991, DPC 1B) + 1,5 dB sur un temps fort (SUPPOSE). Sans hasard",
+      "titre": "Dynamique de phrase (etape AC) : velocite = 90 (a peine au-dessus de la force de reference des lignes, 85) x 10^(dB/40), bornee a 66..110 ; dB = -4 x (ecart au sommet de la phrase)^2 (arche en parabole, crescendo puis diminuendo, regle Phrase arch du systeme KTH ; amplitude SUPPOSE) + 3 dB par octave au-dessus du milieu de la fenetre (regle High loud, Friberg 1991, DPC 1B) + 1,5 dB sur un temps fort (SUPPOSE). Sans hasard",
       "niveau": "C",
       "source": {
         "ref": "KTH, Phrase Arch (\"crescendos and diminuendos\", \"parabolic function\"), speech.kth.se, lu le 2026-12-05 ; Friberg 1991, Generative Rules for Music Performance (High Loud : 3 dB/octave), lu le 2026-12-05",

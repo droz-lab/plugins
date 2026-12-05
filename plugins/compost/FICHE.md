@@ -148,7 +148,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   et les joue a leur date ; une note en cours au depart ou apres un saut attaque au debut du bloc ; une nouvelle table
   entre a la mesure suivante. Velocites : basse 96, arpege 80, melodie 90 (force des notes du moteur ; melodie un peu
   au-dessus des accords, SUPPOSE). Depuis 0.1.21 (etape AC, regle `melodie-dynamique`), la force des notes de la
-  melodie suit la phrase (66 a 120 dans le moteur, soit environ 70 a 127 en sortie) : crescendo vers le sommet puis
+  melodie suit la phrase (66 a 110 dans le moteur, soit environ 70 a 116 en sortie) : crescendo vers le sommet puis
   diminuendo, plus fort dans l'aigu (3 dB par octave) et sur les temps forts.
 - Melodie (etape P) : le chef la compose avec `compost::composerMelodie` (regles `melodie-*`, etape O), sur un cycle,
   memes notes que la recette avec `roles.melodie` en 4/4 a une mesure par accord (test). Grille : la mesure de l'hote

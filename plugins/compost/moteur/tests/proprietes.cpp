@@ -620,7 +620,7 @@ int main (int argc, char** argv)
         }
     });
 
-    ok &= rc::check ("melodie (AC) : temps forts au-dessus de la voix haute des accords (ou remarque), velocites 66 a 120 et variees, un sommet unique le plus souvent, meme reglage = meme melodie", [&] {
+    ok &= rc::check ("melodie (AC) : temps forts au-dessus de la voix haute des accords (ou remarque), velocites 66 a 110 et variees, un sommet unique le plus souvent, meme reglage = meme melodie", [&] {
         auto r = *recetteDeBase;
         r.graine = *rc::gen::inRange<std::uint64_t> (0, 100000);
         r.roles.melodie = true;
@@ -643,7 +643,7 @@ int main (int argc, char** argv)
         for (size_t i = 0; i < l.notes.size(); ++i)
         {
             const auto& n = l.notes[i];
-            RC_ASSERT (n.force >= 66 && n.force <= 120);
+            RC_ASSERT (n.force >= 66 && n.force <= 110);
             forces.insert (n.force);
             const bool squelette = l.raisons[i].rfind ("melodie-squelette", 0) == 0 || l.raisons[i].rfind ("melodie-cadence", 0) == 0
                                    || l.raisons[i].rfind ("melodie-repetition", 0) == 0;
@@ -653,7 +653,7 @@ int main (int argc, char** argv)
             for (size_t v = premiere; v < c.realisation.hauteurs[k].size(); ++v)
                 RC_ASSERT (n.hauteur > c.realisation.hauteurs[k][v]);
         }
-        RC_ASSERT (l.notes.size() < 4 || forces.size() >= 2);
+        RC_ASSERT (l.notes.size() < 4 || m.phrase < 4 || forces.size() >= 2); // phrase courte en rondes : toutes les notes aux bords
         RC_ASSERT (composer (base, r).melodie.notes == l.notes);
     });
 
