@@ -88,7 +88,13 @@ struct Recette
     std::vector<std::pair<std::string, double>> styles;
     int tempo = 120;                   // noires par minute
     std::uint64_t graine = 0;
-    int temps = 4;                     // mesure a temps/4 : 2, 3 ou 4
+    int temps = 4;                     // mesure a temps/4 : 2, 3 ou 4 ; avec mesureNum, les temps de la grille (ci-dessous)
+    // Etape AL (regle batterie-mesures) : une mesure ecrite autrement que 2/4, 3/4, 4/4 ("mesure": "5/4", "6/8", "7/8",
+    // "12/8"). 0 : la mesure est temps/4, comme avant. Sinon toute la piece se compose sur une grille de "temps" noires
+    // (5/4 : 5 ; 6/8 : 2 temps, la noire pointee ; 12/8 : 4 ; 7/8 : 4, etire) et l'export la joue a la duree reelle de la
+    // mesure (facteurMesure) ; la batterie se lit dans sa vraie mesure (compost/batterie.h).
+    int mesureNum = 0;
+    int mesureDen = 4;
     int accordsParMesure = 1;          // rythme harmonique : 1, ou 2 si temps est pair
     std::string motif;                 // jeu d'accords (savoir/motifs/) ; vide = plaque, l'export d'avant a l'octet
     int sons = 3;
@@ -137,6 +143,26 @@ struct Recette
     // Section "roles" (paliers/PALIER-3.md, etape M) : lignes posees sur les accords. Vide : les fichiers d'avant.
     Roles roles;
 };
+
+// Etape AL (regle batterie-mesures). La mesure de la recette : numerateur et denominateur (temps/4 sans "mesureNum").
+inline int numerateurMesure (const Recette& r) noexcept { return r.mesureNum > 0 ? r.mesureNum : r.temps; }
+inline int denominateurMesure (const Recette& r) noexcept { return r.mesureNum > 0 ? r.mesureDen : 4; }
+// Duree reelle d'une mesure, en noires (7/8 : 3,5).
+inline double noiresParMesure (const Recette& r) noexcept { return 4.0 * numerateurMesure (r) / denominateurMesure (r); }
+// Duree reelle d'une noire de la grille de composition (1 sauf 6/8, 12/8 : 1,5 ; 7/8 : 0,875).
+inline double facteurMesure (const Recette& r) noexcept { return r.temps > 0 ? noiresParMesure (r) / r.temps : 1.0; }
+// Les temps de la grille pour une mesure num/den (0 si elle n'est pas connue) : x/4 jusqu'a 5 temps, 6/8 et 12/8 en noires
+// pointees (2 et 4 temps), 7/8 en 4 temps etires (comme le plugin depuis l'etape P).
+inline int tempsDeGrille (int num, int den) noexcept
+{
+    if (den == 4 && num >= 2 && num <= 5)
+        return num;
+    if (den == 8 && (num == 6 || num == 12))
+        return num / 3;
+    if (den == 8 && num == 7)
+        return 4;
+    return 0;
+}
 
 // Etape AH : le motif que jouent les accords de la composition (harmonie.accents "batterie" : les accents de la batterie ;
 // sinon harmonie.motif compile ; sans motif : vide, le plaque).

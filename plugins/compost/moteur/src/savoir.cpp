@@ -1468,11 +1468,23 @@ void lireMotif (const Vue& o, const std::string& ou, const Lecteur& l, Base& bas
 void lirePatron (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
 {
     const auto erreursAvant = base.erreurs.size();
-    if (! lireRegle (o, ou, l, base.regles, { "type", "style", "pas", "mesures", "basse_kick", "remplissage", "debut", "garde", "lignes" }))
+    if (! lireRegle (o, ou, l, base.regles, { "type", "style", "pas", "mesures", "basse_kick", "remplissage", "debut", "garde", "lignes", "mesure" }))
         return;
     const std::string p = ou + ".";
     PatronBatterie b;
     b.id = base.regles.back().id;
+    if (o.hasObjectMember ("mesure")) // etape AL (regle batterie-mesures)
+    {
+        const auto m = l.texte (o, p, "mesure", true);
+        if (m == "4/4" || m == "3/4" || m == "5/4" || m == "6/8" || m == "7/8" || m == "12/8")
+        {
+            const auto barre = m.find ('/');
+            b.mesureNum = std::stoi (m.substr (0, barre));
+            b.mesureDen = std::stoi (m.substr (barre + 1));
+        }
+        else
+            l.erreur (p + "mesure", "\"" + m + "\" : attendu 4/4 (defaut), 3/4, 5/4, 6/8, 7/8 ou 12/8");
+    }
     if (o.hasObjectMember ("type"))
     {
         const auto t = l.texte (o, p, "type", true);
@@ -1481,8 +1493,8 @@ void lirePatron (const Vue& o, const std::string& ou, const Lecteur& l, Base& ba
         else if (t != "patron")
             l.erreur (p + "type", "\"" + t + "\" : attendu \"patron\" (defaut) ou \"remplissage\"");
     }
-    l.entier (o, p, "pas", 12, 16, b.pas);
-    if (b.pas != 12 && b.pas != 16)
+    l.entier (o, p, "pas", 1, 48, b.pas);
+    if (b.mesureNum == 4 && b.mesureDen == 4 && b.pas != 12 && b.pas != 16)
         l.erreur (p + "pas", "attendu 16 (doubles croches) ou 12 (triolets de croches)");
     if (b.remplissage)
     {
@@ -1506,6 +1518,8 @@ void lirePatron (const Vue& o, const std::string& ou, const Lecteur& l, Base& ba
                 l.erreur (p + "remplissage", "\"" + b.remplissageId + "\" : attendu un remplissage deja lu (plus haut dans la liste)");
             else if (r->pas != b.pas)
                 l.erreur (p + "remplissage", "\"" + b.remplissageId + "\" : pas de " + std::to_string (r->pas) + " pas par mesure");
+            else if (r->mesureNum != b.mesureNum || r->mesureDen != b.mesureDen)
+                l.erreur (p + "remplissage", "\"" + b.remplissageId + "\" : pas dans la mesure du patron");
         }
     }
     static const char* const instruments[] = { "kick", "snare", "clap", "rim", "charley-ferme", "charley-pied", "charley-ouvert",

@@ -449,6 +449,207 @@
         "kick": "g..g..g..g..",
         "rim": ".........x.."
       }
+    },
+    {
+      "id": "batterie-valse",
+      "titre": "Valse (3/4, six croches) : kick sur le 1, caisse claire sur 2 et 3, charley sur les trois temps",
+      "niveau": "C",
+      "source": {
+        "ref": "drumscore, 3/4 grooves waltz style (kick sur le 1, caisses claires sur 2 et 3) ; lu le 2026-12-05",
+        "url": "https://drumscore.com/lessons/level-1/grooves/grooves-in-different-time-signatures/3-4-grooves-waltz-style",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "valse",
+      "mesure": "3/4",
+      "pas": 6,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X.....",
+        "snare": "..x.x.",
+        "charley-ferme": "x.x.x."
+      }
+    },
+    {
+      "id": "batterie-rock-trois-temps",
+      "titre": "Rock a trois temps (3/4, six croches) : la mesure de 4/4 a un temps de moins, kick sur 1 et 3, caisse claire sur 2, charley en croches ; placement des kicks SUPPOSE (pris au rock de 4/4)",
+      "niveau": "C",
+      "source": {
+        "ref": "Bax Music, Drumming in irregular time signatures (exercice 2 : 3/4, un patron de 4/4 avec un temps de moins) ; lu le 2026-12-05",
+        "url": "https://bax-shop.co.uk/blog/drums/drumming-in-irregular-time-signatures-examples-exercises",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "rock",
+      "mesure": "3/4",
+      "pas": 6,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X...x.",
+        "snare": "..X...",
+        "charley-ferme": "xxxxxx"
+      }
+    },
+    {
+      "id": "batterie-six-huit",
+      "titre": "Six-huit (6/8, six croches) : kick sur le 1, caisse claire sur le 4, charley en croches, accents sur les deux temps (noires pointees)",
+      "niveau": "C",
+      "source": {
+        "ref": "Soundbrenner, Rhythm library 6/8 (kick sur 1, caisse claire ou accent sur 4, croches continues sur les six places) ; lu le 2026-12-05",
+        "url": "https://www.soundbrenner.com/blogs/articles/rhythm-library-6-8",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "ballade",
+      "mesure": "6/8",
+      "pas": 6,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X.....",
+        "snare": "...X..",
+        "charley-ferme": "Xxxxxx"
+      }
+    },
+    {
+      "id": "batterie-six-huit-roulee",
+      "titre": "Six-huit roule (6/8) : kick et caisse claire ensemble sur les deux temps, charley sur les quatre places entre (l'elan de balancoire)",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, 6/8 time signature (kick et caisse claire sur les temps 1 et 2, charley sur les places entre) ; lu le 2026-12-05",
+        "url": "https://www.native-instruments.com/blogs/blog/6-8-time-signature",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "ballade",
+      "mesure": "6/8",
+      "pas": 6,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X..X..",
+        "snare": "x..X..",
+        "charley-ferme": ".xx.xx"
+      }
+    },
+    {
+      "id": "batterie-blues-douze-huit",
+      "titre": "Slow blues (12/8, douze croches) : ride sur le 1 et le troisieme triolet de chaque temps, kick sur 1 et 3, caisse claire sur 2 et 4",
+      "niveau": "C",
+      "source": {
+        "ref": "Soundbrenner, Slow blues shuffle (ride ou charley sur le 1 et le 3e triolet de chaque temps, kick sur 1 et 3, caisse claire sur 2 et 4) ; lu le 2026-12-05",
+        "url": "https://www.soundbrenner.com/blogs/articles/slow-blues-shuffle",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "blues",
+      "mesure": "12/8",
+      "pas": 12,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X.....x.....",
+        "snare": "...X.....X..",
+        "ride": "x.xx.xx.xx.x"
+      }
+    },
+    {
+      "id": "batterie-douze-huit-triolets",
+      "titre": "Douze-huit en triolets (12/8) : quatre temps de trois croches, charley sur les douze, kick sur 1 et 3, caisse claire sur 2 et 4 ; placement des frappes SUPPOSE (pris au slow blues)",
+      "niveau": "C",
+      "source": {
+        "ref": "Bax Music, Drumming in irregular time signatures (exercice 4 : 12/8 compte en quatre noires de trois) ; lu le 2026-12-05",
+        "url": "https://bax-shop.co.uk/blog/drums/drumming-in-irregular-time-signatures-examples-exercises",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "blues",
+      "mesure": "12/8",
+      "pas": 12,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X.....x.....",
+        "snare": "...X.....X..",
+        "charley-ferme": "Xxxxxxxxxxxx"
+      }
+    },
+    {
+      "id": "batterie-rock-cinq-temps",
+      "titre": "Rock a cinq temps (5/4, dix croches) : un patron de 4/4 avec une noire de plus, caisse claire sur 2 et 4 (backbeat garde), kick sur 1, 3 et 5, charley en croches ; kick du 5 SUPPOSE",
+      "niveau": "C",
+      "source": {
+        "ref": "bonedo, Schlagzeug-Workshop ungerade Metren (5/4 : un groove de 4/4 et une noire de plus, backbeat sur 2 et 4) ; lu le 2026-12-05",
+        "url": "https://www.bonedo.de/artikel/schlagzeug-workshop-ungerade-metren-odd-meter-wwww-bonedo-de/",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "rock",
+      "mesure": "5/4",
+      "pas": 10,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X...x...x.",
+        "snare": "..X...X...",
+        "charley-ferme": "xxxxxxxxxx"
+      }
+    },
+    {
+      "id": "batterie-cinq-temps-3-2",
+      "titre": "Cinq temps en 3 + 2 (5/4, dix croches, facon Take Five) : ride sur les cinq temps, kick sur le 1 et le 4 (debut de chaque groupe), cercle sur le 3 et le 5, charley au pied sur 2 et 4 ; placement SUPPOSE d'apres le groupement",
+      "niveau": "C",
+      "source": {
+        "ref": "bonedo, Schlagzeug-Workshop ungerade Metren (Take Five et Morning Bell : 5/4 groupe 3 + 2) ; lu le 2026-12-05",
+        "url": "https://www.bonedo.de/artikel/schlagzeug-workshop-ungerade-metren-odd-meter-wwww-bonedo-de/",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "jazz",
+      "mesure": "5/4",
+      "pas": 10,
+      "basse_kick": "libre",
+      "lignes": {
+        "ride": "x.x.x.x.x.",
+        "kick": "X.....X...",
+        "rim": "....x...x.",
+        "charley-pied": "..x...x..."
+      }
+    },
+    {
+      "id": "batterie-sept-huit",
+      "titre": "Sept-huit (7/8, sept croches) : la mesure de 4/4 en croches sans sa derniere croche, kick sur 1 et 3, caisse claire sur 2 et 4 (groupes 2 + 2 + 3), charley en croches",
+      "niveau": "C",
+      "source": {
+        "ref": "bonedo (7/8 : un groove de 4/4 sans la derniere croche, backbeat sur 2 et 4) ; Bax Music (7/8 groupe 2 + 2 + 3) ; Online Drummer, What is 7/8 ; lu le 2026-12-05",
+        "url": "https://www.onlinedrummer.com/blogs/drum-lessons/what-is-78",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "rock",
+      "mesure": "7/8",
+      "pas": 7,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X...x..",
+        "snare": "..X...X",
+        "charley-ferme": "xxxxxxx"
+      }
+    },
+    {
+      "id": "batterie-sept-huit-3-2-2",
+      "titre": "Sept-huit en 3 + 2 + 2 (7/8) : kick au debut du premier et du troisieme groupe, caisse claire au debut du deuxieme, charley en croches accentue sur chaque groupe ; placement SUPPOSE d'apres le groupement",
+      "niveau": "C",
+      "source": {
+        "ref": "bonedo, Schlagzeug-Workshop ungerade Metren (Sound of Muzak : sept parts groupees 3 + 2 + 2, charley qui marque la pulsation) ; lu le 2026-12-05",
+        "url": "https://www.bonedo.de/artikel/schlagzeug-workshop-ungerade-metren-odd-meter-wwww-bonedo-de/",
+        "licence": "article ou page pedagogique publie, seul le rythme est repris (grille ecrite d'apres le texte, les grilles de la page sont des images)"
+      },
+      "test": "batterie",
+      "style": "rock",
+      "mesure": "7/8",
+      "pas": 7,
+      "basse_kick": "suit",
+      "lignes": {
+        "kick": "X....x.",
+        "snare": "...X...",
+        "charley-ferme": "XxxXxXx"
+      }
     }
   ]
 }

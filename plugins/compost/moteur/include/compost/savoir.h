@@ -169,8 +169,13 @@ struct PatronBatterie
     std::string id;
     bool remplissage = false;          // "type": "remplissage"
     std::string style;                 // patron : "house", "rock"... (vide pour un remplissage)
-    int pas = 16;                      // pas par mesure de 4/4 : 16 (doubles croches) ou 12 (triolets de croches)
+    int pas = 16;                      // pas par mesure : en 4/4, 16 (doubles croches) ou 12 (triolets de croches)
     int mesures = 1;
+    // Etape AL (regle batterie-mesures) : la mesure du patron, "mesure" dans le fichier (4/4 par defaut) : 3/4, 5/4, 6/8,
+    // 7/8 ou 12/8 en plus. Ses pas partagent la mesure en parts egales (6 croches en 3/4, 7 en 7/8...).
+    int mesureNum = 4;
+    int mesureDen = 4;
+    double noiresMesure() const noexcept { return 4.0 * mesureNum / mesureDen; }
     std::string basseKick = "libre";   // patron : "suit", "evite" ou "libre" (regle batterie-basse-defaut)
     std::string remplissageId;         // patron : son remplissage (vide : aucun)
     int debut = 1;                     // remplissage : premier pas remplace (1 = toute la mesure)
