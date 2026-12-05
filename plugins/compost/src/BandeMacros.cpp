@@ -308,9 +308,11 @@ void BandeMacros::paint (juce::Graphics& g)
             const auto& mac = macros.macro (k);
             const bool vide = mac.cibles.empty();
             const bool apprend = macros.apprentissage() == k;
-            g.setFont (droz::ui::caps (12.0f));
+            // Etape AA : 12 points (PALIER-4.md 4.11) en bas de casse, sur deux lignes : les noms longs ("Conduite des
+            // voix", "Accords : notes communes") ne se coupent pas au milieu d'un mot.
+            g.setFont (droz::ui::body (12.0f));
             g.setColour (apprend ? c::accent : (survolee == k ? c::text : c::dim));
-            g.drawFittedText (droz::ui::upper (macros.nomDe (k)), z.withHeight (30), juce::Justification::topLeft, 2, 0.8f);
+            g.drawFittedText (macros.nomDe (k), z.withHeight (30), juce::Justification::topLeft, 2, 1.0f);
             g.setFont (droz::ui::body (12.0f));
             g.setColour (vide ? c::dim : c::text);
             const auto texte = vide ? utf8 ("libre") : macros.texteValeur (k);

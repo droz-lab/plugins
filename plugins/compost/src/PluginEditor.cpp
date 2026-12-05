@@ -1000,7 +1000,7 @@ void PluginEditor::peindre (juce::Graphics& g)
             if (t.tonique >= 0 && t.gamme >= 0 && t.gamme < compost_plugin::nbModes)
                 texte << utf8 (" Tonalité : ") << PluginProcessor::nomsDesNotes()[t.tonique] << " "
                       << PluginProcessor::nomsDesModes()[t.gamme].toLowerCase() << ".";
-            texte << utf8 (" Cliquer une portée change de rôle ; ce qu'on règle ici s'écrit dans le chef.");
+            texte << utf8 (" Clic sur le nom de la portée : le menu des rôles ; ce qu'on règle ici s'écrit dans le chef.");
         }
         else
             texte << utf8 (" : aucun chef vu dans ce processus, il se tait.");
