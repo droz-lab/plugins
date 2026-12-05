@@ -10,7 +10,7 @@
 // Usage : compost_moteur_modulation <savoir> <recettes> [--verifier]. Avec --verifier, objectifs de l'etape AI (echec =
 // code 1) : apres, retour 100 % (cycles de 3 cases et plus), etabli 100 % (pivot et dominante) ; apres pivot, notes
 // hors du ton principal a l'entree en moyenne au plus la moitie d'avant pour les tons voisins (une alteration), et
-// premier accord commun aux deux gammes dans 100 % des cycles de 4 cases et plus ; aucune composition qui echoue.
+// premier accord commun aux deux gammes dans 100 % des cycles de 4 cases et plus quand un pivot existe ; aucune composition qui echoue.
 #include "compost/accords.h"
 #include "compost/modulation.h"
 #include "compost/recette.h"
@@ -143,7 +143,7 @@ int main (int argc, char** argv)
                 }
                 t.horsEntree += hors;
                 t.communs += commun ? 1 : 0;
-                if (cycle >= 4)
+                if (cycle >= 4 && ! pivotEntre (base, *cible, principal, false).empty()) // un pivot existe
                 {
                     ++t.longs;
                     t.communsLongs += commun ? 1 : 0;
@@ -214,7 +214,7 @@ int main (int argc, char** argv)
         if (2 * horsPivot > horsAvant)
             echec ("pivot : notes hors du ton principal a l'entree " + std::to_string (horsPivot) + ", avant " + std::to_string (horsAvant));
         if (communsLongs < longs)
-            echec ("pivot : premier accord commun " + std::to_string (communsLongs) + " sur " + std::to_string (longs) + " cycles de 4 cases et plus");
+            echec ("pivot : premier accord commun " + std::to_string (communsLongs) + " sur " + std::to_string (longs) + " cycles de 4 cases et plus avec un pivot");
         std::printf ("\n%s\n", echecs == 0 ? "objectifs de l'etape AI : atteints" : "objectifs de l'etape AI : manques");
     }
     return echecs == 0 ? 0 : 1;

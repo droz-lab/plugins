@@ -62,24 +62,34 @@ std::string verifie (const Tons& t, const std::string& texte, int fondamentale)
     return texte;
 }
 
-// Le chiffre romain d'un degre (classe relative a la section), alteration comprise ("IV", "bVII", "#iv").
-std::string romain (const Tons& t, int classe, bool majuscule)
+// Les chiffres romains d'un degre (classe relative a la section), alteration comprise ("IV", puis "bVII", "#iv") : le
+// degre du mode d'abord, puis les ecritures alterees depuis ses voisins (un mode qui a deux degres du meme nom).
+std::vector<std::string> romains (const Tons& t, int classe, bool majuscule)
 {
+    std::vector<std::string> v;
     if (const int k = rangDansMode (*t.s, *t.section, classe); k >= 0)
-        return chiffreRomain (k + 1, majuscule);
+        v.push_back (chiffreRomain (k + 1, majuscule));
     for (const int alt : { -1, 1 })
         if (const int k = rangDansMode (*t.s, *t.section, classe - alt); k >= 0)
-            return std::string (alt < 0 ? "b" : "#") + chiffreRomain (k + 1, majuscule);
-    return {};
+            v.push_back (std::string (alt < 0 ? "b" : "#") + chiffreRomain (k + 1, majuscule));
+    return v;
 }
 
 // La dominante d'un degre (classe relative a la section), en accord applique : "V7/IV", "V/i".
 std::string dominanteDe (const Tons& t, int classe, bool majeur, int sons)
 {
-    const auto cible = romain (t, classe, majeur);
-    if (cible.empty())
-        return {};
-    return verifie (t, std::string (sons >= 4 ? "V7/" : "V/") + cible, classe + 7);
+    for (const auto& cible : romains (t, classe, majeur))
+        if (auto texte = verifie (t, std::string (sons >= 4 ? "V7/" : "V/") + cible, classe + 7); ! texte.empty())
+            return texte;
+    return {};
+}
+
+// Un accord de fonction dominante dans un ton : sur sa dominante (+7) ou sur sa sensible (+11). Le bVII des modes
+// sans sensible (dorien, mixolydien, eolien) n'en est pas un.
+bool dominantDans (const Systeme& s, const Mode& m, int fondamentale)
+{
+    const int k = rangDansMode (s, m, fondamentale);
+    return k >= 0 && (s.classeRelative (m.degres[static_cast<size_t> (k)]) == 7 || s.classeRelative (m.degres[static_cast<size_t> (k)]) == 11);
 }
 }
 
@@ -149,9 +159,10 @@ std::string pivotEntre (const Base& base, const Tonalite& section, const Tonalit
         const int dp = rangDansMode (*t.s, *t.principal, cl.front() - t.decalage);
         if (! commun || ds < 0 || dp < 0)
             continue;
-        // Jamais la dominante (V, vii) de l'un ou de l'autre ton ; ni la tonique du ton ou l'on arrive.
+        // Jamais un accord de dominante (sur le V ou la sensible) de l'un ou de l'autre ton ; ni la tonique du ton ou l'on
+        // arrive.
         const int arrivee = retour ? dp : ds, depart = retour ? ds : dp;
-        if (ds == 4 || ds == 6 || dp == 4 || dp == 6 || arrivee == 0)
+        if (dominantDans (*t.s, *t.section, cl.front()) || dominantDans (*t.s, *t.principal, cl.front() - t.decalage) || arrivee == 0)
             continue;
         double sc = 0.0;
         if (arrivee == 1 || arrivee == 3)

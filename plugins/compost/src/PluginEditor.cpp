@@ -946,6 +946,7 @@ void PluginEditor::adapter()
         selecteur.fermer();
     else if (dernierMode == 0 && selecteur.indice() < 0)
         selecteur.ouvrir (-1); // la palette, pour les reglages de ce chef
+    releverTonalite(); // etape AI : le libelle dit le ton de la partie des l'ouverture
     placer();
     cycle.actualiser();
     contenu.repaint();
