@@ -31,3 +31,4 @@ void essaisTension (const std::filesystem::path& exemples, const std::filesystem
 void essaisOrnements (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // ornements d'accords
 void essaisTernaire (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // ternaire, swing, fantomes, ouverture du charley
 void essaisGroove (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // grooves, accords et melodie sur les accents
+void essaisModulation (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // tons voisins, pivot, retour

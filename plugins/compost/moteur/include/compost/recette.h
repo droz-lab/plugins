@@ -3,6 +3,7 @@
 #include "compost/accords.h"
 #include "compost/groove.h"
 #include "compost/lignes.h"
+#include "compost/modulation.h"
 #include "compost/ornements.h"
 #include "compost/progression.h"
 #include "compost/savoir.h"
@@ -38,6 +39,15 @@ struct SectionRecette
     // s'il en est une, sinon "boucle") et son energie de 0 a 1 (-1 : celle du profil). Ne servent qu'avec "tension".
     std::string partie = "boucle";
     double energie = -1.0;
+    // Etape AI (regles modulation-*) : "modulation": { "depuis": { "tonique", "mode" }, "passage", "retour" }. La section
+    // est dans le ton de la recette et vient du ton "depuis" (le ton principal du morceau) : ses cases de passage
+    // (pivot ou dominante du nouveau ton a l'entree, dominante du ton principal en derniere case) remplacent ce que la
+    // section ecrit a leur place. Absent : comme avant, a l'octet.
+    bool module = false;
+    Tonalite depuis;
+    Passage passage = Passage::pivot;
+    bool retour = true;                 // defaut : vrai, sauf passage "directe"
+    std::vector<std::string> passages;  // calculees a la lecture : un chiffrage par case du cycle, "" hors passage
 };
 
 enum class Pistes
