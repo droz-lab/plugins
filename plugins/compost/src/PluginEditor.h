@@ -615,6 +615,11 @@ public:
     // Etape AF (tests) : le type d'ornement et la quantite.
     juce::ComboBox& menuOrnement() noexcept { return ornementType; }
     juce::Slider& curseurOrnements() noexcept { return ornements; }
+    // Etape AG (tests) : le ternaire et les trois reglages de jeu de la batterie.
+    Crans& cransTernaire() noexcept { return ternaire; }
+    juce::Slider& curseurSwing() noexcept { return batterieSwing; }
+    juce::Slider& curseurFantomes() noexcept { return batterieFantomes; }
+    juce::Slider& curseurOuverture() noexcept { return batterieOuverture; }
     // Etape ZM (tests) : l'etendue en notes, les reglages de la melodie.
     juce::ComboBox& menuEtendue() noexcept { return melodieAmbitus; }
     juce::ComboBox& menuFormePhrase() noexcept { return melodieForme; }
@@ -747,6 +752,12 @@ private:
     juce::ComboBox batteriePatron;
     std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1
     Crans batterieBasseKick, batterieRemplissage, batterieVitesse; // vitesse : etape YB
+    // Etape AG (question 6 b du 05/12) : swing, force des fantomes et ouverture du charley de la batterie ; le ternaire de
+    // toute la piste (question 25 a) dans le bandeau superieur d'un chef.
+    juce::Slider batterieSwing { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider batterieFantomes { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider batterieOuverture { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    Crans ternaire;
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
     // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
     struct MenuPorts final : juce::ComboBox

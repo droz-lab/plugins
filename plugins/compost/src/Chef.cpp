@@ -6,6 +6,7 @@
 #include "compost/lignes.h"
 #include "compost/motifs.h"
 #include "compost/ornements.h"
+#include "compost/ternaire.h"
 
 #include <algorithm>
 #include <cmath>
@@ -217,6 +218,10 @@ std::vector<EntreeMotifs> ordreDesJeuxBasse()
         { "Pulsation", { 2, 7, 6, 4 } },                // pulsee, contretemps, croches, octaves
         { "Alternances et arpèges", { 3, 9, 10 } },     // fondamentale-quinte, 1-5-8, 1-3-5
         { "Styles", { 11, 12, 13, 14, 15 } },           // poussee, reggae, tumbao, funk, shuffle
+        // Etape AG (question 7 de Fx) : les jeux ajoutes, par familles d'ecoute.
+        { "Électro", { 16, 17, 22, 23 } },              // roulante, psytrance, drum and bass, hip-hop
+        { "Rock et funk", { 18, 19, 20 } },             // pointee, galop, slap
+        { "Reggae, latin, afro", { 21, 24, 25 } },      // dub, bossa, afrobeat
         { "Ligne", { 5 } }                              // marchante
     };
     std::vector<EntreeMotifs> menu;
@@ -234,7 +239,9 @@ std::vector<EntreeMotifs> ordreDesJeuxBasse()
 // croches, shuffle) ; a egalite, les plus statiques d'abord.
 std::vector<int> echelleDesJeuxBasse()
 {
-    return { 0, 8, 1, 13, 11, 2, 3, 9, 10, 7, 12, 5, 14, 4, 6, 15 };
+    // Etape AG : drum and bass 2, dub et hip-hop 3, bossa 4, pointee 5, afrobeat 6, slap 9, galop et psytrance 12,
+    // roulante 16 (mesures de recettes/ecoute/mesures-ag.md).
+    return { 0, 8, 1, 13, 22, 11, 21, 23, 2, 3, 9, 10, 7, 12, 5, 24, 14, 18, 25, 4, 6, 15, 20, 19, 17, 16 };
 }
 
 // Vitesses d'arpege (etape N) : les noms que la recette accepte (roles.arpege.vitesse), de la plus lente a la plus
@@ -605,6 +612,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
         || (r.mesuresParAccord != 1 && r.mesuresParAccord != 2 && r.mesuresParAccord != 4) || (r.mesuresParAccord > 1 && r.accordsParMesure != 1)
         || r.gateAccords < 10 || r.gateAccords > 100 || r.ornementType < 0 || r.ornementType >= nbTypesOrnement
         || r.ornements < 0 || r.ornements > 100
+        || r.batterieSwing < 0 || r.batterieSwing > 100 || r.batterieFantomes < 0 || r.batterieFantomes > 100
+        || r.batterieOuverture < 0 || r.batterieOuverture > 100
         || std::any_of (r.parCase.duree.begin(), r.parCase.duree.end(), [] (int d) { return d < 0 || d >= nbDureesCase; })
         || std::any_of (r.parCase.motif.begin(), r.parCase.motif.end(), [] (int m) { return m < 0 || m > nbMotifs; })
         || r.motif < 0 || r.motif >= nbMotifs
@@ -663,6 +672,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     const bool tension = ! r.styleAncien && r.energie != energieSans;
     if (tension)
         j += "  \"tension\": true,\n";
+    if (r.ternaire) // etape AG : la ligne de commande le pose sur son export MIDI
+        j += "  \"ternaire\": true,\n";
     j += "  \"graine\": " + std::to_string (r.graine) + ",\n";
     j += "  \"mesure\": \"4/4\",\n";
     j += "  \"harmonie\": { \"sons\": " + std::to_string (r.sons) + ", \"accords_par_mesure\": " + std::to_string (r.accordsParMesure)
@@ -1058,6 +1069,11 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     if (batterieOk)
     {
         auto jouee = batterie; // la courbe sur une copie : basseSurKick lit les forces du patron (fantomes a 30)
+        // Etape AG : force des fantomes et ouverture du charley, apres l'eclaircie et avant la courbe (comme le moteur).
+        compost::ReglagesBatterie rj;
+        rj.fantomes = std::clamp (r.batterieFantomes, 0, 100) / 100.0;
+        rj.ouverture = std::clamp (r.batterieOuverture, 0, 100) / 100.0;
+        compost::reglerBatterie (jouee, rj);
         compost::nuancerLigne (jouee, courbe, noiresCase);
         batterieOk = copierLigne (jouee, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
     }
@@ -1315,6 +1331,77 @@ bool conduitePossible (const compost::Base& base, const Reglages& r, std::string
     return static_cast<bool> (c);
 }
 
+namespace
+{
+// Etape AG : une ligne de la table (dates en cases) passee au swing "sw", puis retriee par debut (tri par insertion :
+// la ligne reste presque triee, aucune allocation).
+void swinguerLigne (NoteLigne* notes, int n, double noiresCase, double sw) noexcept
+{
+    if (! (sw > 0.0) || notes == nullptr || ! (noiresCase > 1.0e-9))
+        return;
+    for (int i = 0; i < n; ++i)
+    {
+        auto& x = notes[i];
+        const double d = x.debut * noiresCase, f = x.fin * noiresCase;
+        if (! compost::surGrilleDoubles (d))
+            continue; // triolets, shuffle : deja ternaires (et une note deja deplacee ne bouge plus)
+        const double d2 = compost::placerTernaire (d, sw);
+        double f2 = compost::placerTernaire (f, sw);
+        if (f2 <= d2 + 1.0e-6)
+            f2 = d2 + std::max (1.0e-6, (f - d) * 0.5);
+        x.debut = static_cast<float> (d2 / noiresCase);
+        x.fin = static_cast<float> (f2 / noiresCase);
+    }
+    for (int i = 1; i < n; ++i)
+        for (int k = i; k > 0 && notes[k].debut < notes[k - 1].debut; --k)
+            std::swap (notes[k], notes[k - 1]);
+}
+
+// Les frappes d'un motif (dates en part du motif) : seulement s'il a sa propre longueur en noires ; un motif qui dure
+// l'accord (plaque) n'a qu'une frappe par accord.
+void swinguerFrappes (FrappeTable* frappes, int n, double noiresMotif, double sw) noexcept
+{
+    if (! (sw > 0.0) || ! (noiresMotif > 1.0e-3))
+        return;
+    for (int i = 0; i < n; ++i)
+    {
+        auto& x = frappes[i];
+        const double d = x.debut * noiresMotif, f = x.fin * noiresMotif;
+        if (! compost::surGrilleDoubles (d))
+            continue;
+        const double d2 = compost::placerTernaire (d, sw);
+        double f2 = compost::placerTernaire (f, sw);
+        if (f2 <= d2 + 1.0e-6)
+            f2 = d2 + std::max (1.0e-6, (f - d) * 0.5);
+        x.debut = std::clamp (d2 / noiresMotif, 0.0, 1.0);
+        x.fin = std::clamp (f2 / noiresMotif, x.debut, 1.0);
+    }
+}
+} // namespace
+
+void appliquerTernaire (Table& t, const Reglages& r) noexcept
+{
+    const double ternaire = r.ternaire ? 1.0 : 0.0;
+    const double batterie = std::max (ternaire, std::clamp (r.batterieSwing, 0, 100) / 100.0);
+    const bool basseSurKick = r.batterieBasseKick != basseKickLibre && r.basseJeu > 0 && t.nbBatterie > 0;
+    const double basse = basseSurKick ? batterie : ternaire;
+    if (! (batterie > 0.0))
+        return; // ni ternaire ni swing : la table d'avant
+    // Les lignes : la meme case que ecrireLignes (mesure de l'hote x mesures par accord, arrondie, par accords par mesure).
+    const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : 4.0;
+    const int temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (t.mesuresParAccord, 1, 4))), 1, 32);
+    const double noiresCase = static_cast<double> (temps) / std::max (1, t.accordsParMesure);
+    swinguerLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), noiresCase, batterie);
+    swinguerLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), noiresCase, basse);
+    swinguerLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), noiresCase, ternaire);
+    swinguerLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), noiresCase, ternaire);
+    swinguerLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), noiresCase, ternaire);
+    // Les motifs d'accords (et la basse du 0.1 qui suit le motif) : en ternaire seulement.
+    swinguerFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, ternaire);
+    for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
+        swinguerFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, ternaire);
+}
+
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {
     auto composee = composerRecette (base, r, erreur);
@@ -1421,6 +1508,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         std::memcpy (t.alerte, texte.data(), texte.size());
         t.alerte[texte.size()] = 0;
     }
+    appliquerTernaire (t, r); // etape AG : en dernier, sur les notes ecrites droit
     erreur.clear();
     t.tonique = r.tonique;
     t.gamme = r.gamme;

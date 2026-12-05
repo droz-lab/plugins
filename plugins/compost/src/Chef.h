@@ -192,13 +192,15 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base&);
 // Echelle du curseur de patron (etape WB) : tous les patrons du plus simple au plus dense (regle batterie-densite :
 // attaques par mesure), styles confondus ; a egalite, l'ordre du menu. Rangs dans patronsDuPlugin.
 std::vector<int> echelleDesPatrons (const compost::Base&);
-constexpr int nbJeuxBasse = 16;      // suivre le motif (0.1), puis compost::JeuBasse tenue a shuffle (meme rang)
+constexpr int nbJeuxBasse = 26;      // suivre le motif (0.1), puis compost::JeuBasse tenue a afrobeat (meme rang ; etape AG : 16 a 25)
 // Etape YB : le menu des jeux de basse par familles, et l'echelle du curseur (du plus simple au plus dense : attaques
 // par mesure de 4 temps, puis l'ordre du menu). Rangs = valeurs du reglage "basse_jeu". Hors temps reel.
 std::vector<EntreeMotifs> ordreDesJeuxBasse();
 std::vector<int> echelleDesJeuxBasse();
 // Etape YB : vitesse de la batterie (reglage "batterie_vitesse") : /4, /2, x1, x2, x4 ; facteur 2^(rang - 2).
 constexpr int nbVitessesBatterie = 5, vitesseBatterieDefaut = 2;
+// Etape AG : la force des fantomes par defaut, en centiemes de la force d'une attaque (35 : 30, celle des patrons).
+constexpr int fantomesDefaut = 35;
 // Etape AE (reglage "energie_partie", par partie de la forme) : Auto (le profil de la partie), Sans (pas de courbe de
 // tension : le calcul d'avant), puis cinq energies de Nue a Pleine.
 constexpr int nbEnergies = 7, energieAuto = 0, energieSans = 1;
@@ -302,6 +304,13 @@ struct Reglages
     // note ajoutee, anticipation, les trois) et la quantite en centiemes (0 : aucun, le son d'avant).
     int ornementType = 0;
     int ornements = 0;
+    // Etape AG (questions 6 b et 25 a du 05/12 ; regles rythme-ternaire, batterie-fantomes, batterie-ouverture) : toute la
+    // piste en ternaire ; swing, force des fantomes et ouverture du charley de la batterie, en centiemes. Les valeurs par
+    // defaut redonnent la table d'avant.
+    bool ternaire = false;
+    int batterieSwing = 0;
+    int batterieFantomes = fantomesDefaut;
+    int batterieOuverture = 0;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -532,6 +541,12 @@ bool conduitePossible (const compost::Base&, const Reglages&, std::string& erreu
 bool tableDe (const compost::Composition&, Table&, std::string& erreur);
 // Etape Y : raccourcit les frappes du motif d'accords (et des motifs des cases) a "gate" centiemes de leur duree.
 void appliquerGate (Table&, int gate) noexcept;
+// Etape AG (regle rythme-ternaire) : le ternaire et le swing poses sur la table, au dernier moment, sur des notes ecrites
+// droit (lignes, frappes des motifs d'accords, ornements) ; les lignes restent triees. Ternaire : 1 pour tous les roles ;
+// la batterie prend le plus grand de son swing et du ternaire, la basse calee sur le kick celui de la batterie. Rien a
+// faire (ni ternaire ni swing) : la table d'avant, a l'octet.
+void appliquerTernaire (Table&, const Reglages&) noexcept;
+
 // Etape AF : les ornements d'accords des reglages (type, quantite, graine) dans la table : compost::orner sur les notes
 // des accords telles que la lecture les joue (motifs, durees, gate), puis sansVoix et la ligne "ornements". Sans
 // ornement (quantite 0, mode hors douze pas) : tout a 0. Faux si la ligne ne tient pas (elle est alors vide).

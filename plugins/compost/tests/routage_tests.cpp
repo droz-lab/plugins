@@ -1,6 +1,7 @@
 // Tests du plugin entier, lances par ctest (compost_routage) : ce que l'essai dans Live suppose deja acquis.
 #include <cstdlib>
 #include "PluginEditor.h"
+#include "compost/ternaire.h"
 #include "compost/navigateur.h"
 #include "PluginProcessor.h"
 #include "Savoir.h"
@@ -4819,7 +4820,7 @@ void etapeV()
         PluginProcessor relu;
         relu.apvts.getParameter ("batterie")->setValueNotifyingHost (1.0f);
         relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
-        verifier (retires == 5 && relu.roleDeLaPiste() == partieArpege // etape YB : + batterie_vitesse (absente d'un etat 0.1.10 aussi)
+        verifier (retires == 8 && relu.roleDeLaPiste() == partieArpege // etape YB : + batterie_vitesse ; etape AG : + swing, fantomes, ouverture
                       && juce::roundToInt (relu.apvts.getRawParameterValue ("batterie_patron")->load()) == patronDefaut,
                   "etape V : etat d'avant 0.1.10 relu : son role, batterie eteinte, patron par defaut", juce::String (retires));
     }
@@ -8368,7 +8369,7 @@ void etapeAF()
     {
         PluginProcessor p;
         auto* type = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("accords_ornement"));
-        const bool rangs = p.getParameters().size() == 76 && p.getParameters()[74] == p.apvts.getParameter ("accords_ornement")
+        const bool rangs = p.getParameters().size() >= 76 && p.getParameters()[74] == p.apvts.getParameter ("accords_ornement")
                            && p.getParameters()[75] == p.apvts.getParameter ("accords_ornements");
         bool range = false;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
@@ -8497,6 +8498,218 @@ void etapeAF()
     }
 }
 
+// Etape AG (chaine 6, questions 6 b, 7 et 25 a du 05/12) : ternaire de toute la piste, swing, force des fantomes et
+// ouverture du charley de la batterie, dix jeux de basse de plus.
+void etapeAG()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    const auto rangDe = [] (const char* const* liste, int n, const char* id) {
+        for (int k = 0; k < n; ++k)
+            if (std::string (liste[k]) == id)
+                return k;
+        return -1;
+    };
+    // Les reglages : en fin de liste (rangs 76 a 79), defauts (droit, 0 %, 35 %, 0 %), ranges, lus ; les trois de la
+    // batterie suivis par les pupitres ; "basse_jeu" a 26 valeurs, les 16 d'avant inchangees.
+    {
+        PluginProcessor p;
+        const char* ids[] = { "ternaire", "batterie_swing", "batterie_fantomes", "batterie_ouverture" };
+        bool rangs = p.getParameters().size() == 80;
+        for (int k = 0; k < 4; ++k)
+            rangs = rangs && p.getParameters()[76 + k] == p.apvts.getParameter (ids[k]);
+        bool ranges = true;
+        for (const char* id : ids)
+            ranges = ranges && rangDe (PluginProcessor::idsEmplacement, PluginProcessor::nbReglagesEmplacement, id) >= 0;
+        int roles[PluginProcessor::reglagesParRoleMax] {};
+        const int n = PluginProcessor::reglagesDuRole (partieBatterie, roles);
+        int suivis = 0;
+        for (int i = 0; i < n; ++i)
+            for (const char* id : { "batterie_swing", "batterie_fantomes", "batterie_ouverture" })
+                suivis += std::string (PluginProcessor::idsRoles[roles[i]]) == id ? 1 : 0;
+        const auto r0 = p.reglagesParametres();
+        const bool defauts = ! r0.ternaire && r0.batterieSwing == 0 && r0.batterieFantomes == fantomesDefaut && r0.batterieOuverture == 0;
+        auto* jeu = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("basse_jeu"));
+        const bool jeux = jeu != nullptr && jeu->choices.size() == nbJeuxBasse && jeu->choices[15] == "Shuffle" && jeu->choices[25] == "Afrobeat"
+                          && echelleDesJeuxBasse().size() == static_cast<size_t> (nbJeuxBasse);
+        int dansMenu = 0;
+        for (const auto& e : ordreDesJeuxBasse())
+            dansMenu += e.rang >= 0 ? 1 : 0;
+        const auto regler = [&p] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler ("ternaire", 1.0f);
+        regler ("batterie_swing", 0.6f);
+        regler ("batterie_fantomes", 0.1f);
+        regler ("batterie_ouverture", 0.75f);
+        const auto r1 = p.reglagesParametres();
+        const bool lus = r1.ternaire && r1.batterieSwing == 60 && r1.batterieFantomes == 10 && r1.batterieOuverture == 75;
+        verifier (rangs && ranges && suivis == 3 && defauts && jeux && dansMenu == nbJeuxBasse && lus,
+                  "etape AG : ternaire, swing, fantomes, ouverture en fin de liste, defauts, ranges, suivis, lus ; 26 jeux de basse",
+                  juce::String (p.getParameters().size()) + " parametres, " + juce::String (suivis) + " suivis, " + juce::String (dansMenu) + " au menu");
+        // Etat sauve et relu.
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto r2 = q.reglagesParametres();
+        verifier (r2.ternaire && r2.batterieSwing == 60 && r2.batterieFantomes == 10 && r2.batterieOuverture == 75, "etape AG : etat sauve et relu");
+    }
+    // La table : droit = rien ne bouge ; ternaire : plus aucune attaque au milieu d'un temps, des attaques au tiers.
+    {
+        const auto milieu = [] (const NoteLigne* l, int n, double nc, int& tiers) {
+            int m = 0;
+            tiers = 0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double d = l[i].debut * nc, f = d - std::floor (d + 1.0e-6);
+                m += std::abs (f - 0.5) < 1.0e-3 ? 1 : 0;
+                tiers += std::abs (f - 2.0 / 3.0) < 1.0e-3 ? 1 : 0;
+            }
+            return m;
+        };
+        Reglages droit;
+        droit.accords = 4;
+        droit.basseJeu = 6; // croches
+        droit.motif = rangDe (motifsDuPlugin, nbMotifs, "motif-croches");
+        droit.arpegeVitesse = 3; // 1/8
+        droit.batteriePatron = rangDe (patronsDuPlugin, nbPatrons, "batterie-rock");
+        auto tern = droit;
+        tern.ternaire = true;
+        Table a, b;
+        const bool ok = droit.motif > 0 && composerTable (base, droit, a, err) && composerTable (base, tern, b, err);
+        const double nc = noiresParCase (a, 4.0);
+        int ta = 0, tb = 0, x = 0;
+        const int ma = milieu (a.basse, a.nbBasse, nc, ta), mb = milieu (b.basse, b.nbBasse, nc, tb);
+        const int aa = milieu (a.arpege, a.nbArpege, nc, x), ab = milieu (b.arpege, b.nbArpege, nc, x);
+        const int ba = milieu (a.batterie, a.nbBatterie, nc, x), bb = milieu (b.batterie, b.nbBatterie, nc, x);
+        bool triees = true;
+        for (int i = 1; i < b.nbBatterie; ++i)
+            triees = triees && b.batterie[i].debut >= b.batterie[i - 1].debut;
+        int frappesMilieu = 0, frappesTiers = 0;
+        for (int i = 0; i < b.nbFrappes; ++i)
+        {
+            const double d = b.frappes[i].debut * b.noiresMotif, f = d - std::floor (d + 1.0e-6);
+            frappesMilieu += std::abs (f - 0.5) < 1.0e-3 ? 1 : 0;
+            frappesTiers += std::abs (f - 2.0 / 3.0) < 1.0e-3 ? 1 : 0;
+        }
+        verifier (ok && ma > 0 && mb == 0 && tb == ma && aa > 0 && ab == 0 && ba > 0 && bb == 0 && triees && frappesMilieu == 0 && frappesTiers > 0
+                      && a.nbBasse == b.nbBasse && a.nbBatterie == b.nbBatterie,
+                  "etape AG : ternaire, les croches de la basse, de l'arpege, de la batterie et du motif au tiers de temps",
+                  juce::String (ma) + "/" + juce::String (mb) + "/" + juce::String (tb) + " " + juce::String (aa) + "/" + juce::String (ab) + " "
+                      + juce::String (ba) + "/" + juce::String (bb) + " " + juce::String (frappesTiers) + " " + juce::String (err));
+        // Swing de la batterie seule ; la basse calee sur le kick le prend aussi.
+        auto swing = droit;
+        swing.batterieSwing = 50;
+        auto suit = swing;
+        suit.batterieBasseKick = basseKickSuit;
+        auto suitDroit = droit;
+        suitDroit.batterieBasseKick = basseKickSuit;
+        Table c, d, e;
+        composerTable (base, swing, c, err);
+        composerTable (base, suit, d, err);
+        composerTable (base, suitDroit, e, err);
+        const bool basseIntacte = c.nbBasse == a.nbBasse && std::memcmp (c.basse, a.basse, sizeof (NoteLigne) * static_cast<size_t> (a.nbBasse)) == 0;
+        const bool batterieBouge = std::memcmp (c.batterie, a.batterie, sizeof (NoteLigne) * static_cast<size_t> (a.nbBatterie)) != 0;
+        bool basseSuit = d.nbBasse == e.nbBasse;
+        for (int i = 0; basseSuit && i < d.nbBasse; ++i)
+            basseSuit = std::abs (d.basse[i].debut * nc - compost::placerTernaire (e.basse[i].debut * nc, 0.5)) < 1.0e-4
+                        || ! compost::surGrilleDoubles (e.basse[i].debut * nc);
+        bool frappesIntactes = std::memcmp (c.frappes, a.frappes, sizeof (a.frappes)) == 0;
+        verifier (basseIntacte && batterieBouge && basseSuit && frappesIntactes,
+                  "etape AG : le swing ne touche que la batterie, et la basse qui suit le kick");
+    }
+    // Force des fantomes et ouverture du charley dans la table.
+    {
+        Reglages r;
+        r.accords = 4;
+        r.energie = energieSans; // sans courbe de tension : les forces du patron telles quelles
+        r.batteriePatron = rangDe (patronsDuPlugin, nbPatrons, "batterie-funk");
+        auto zero = r;
+        zero.batterieFantomes = 0;
+        auto ouvert = r;
+        ouvert.batteriePatron = rangDe (patronsDuPlugin, nbPatrons, "batterie-rock");
+        ouvert.batterieOuverture = 100;
+        auto ferme = ouvert;
+        ferme.batterieOuverture = 0;
+        Table a, b, c, d;
+        composerTable (base, r, a, err);
+        composerTable (base, zero, b, err);
+        composerTable (base, ouvert, c, err);
+        composerTable (base, ferme, d, err);
+        const auto compte = [] (const Table& t, int hauteur, int force) {
+            int n = 0;
+            for (int i = 0; i < t.nbBatterie; ++i)
+                n += t.batterie[i].hauteur == hauteur || (hauteur < 0 && t.batterie[i].force == force) ? 1 : 0;
+            return n;
+        };
+        const int fantomes = compte (a, -1, compost::forceFantome);
+        verifier (fantomes > 0 && compte (b, -1, compost::forceFantome) == 0 && b.nbBatterie == a.nbBatterie - fantomes,
+                  "etape AG : fantomes a 0 %, seuls les fantomes se taisent", juce::String (fantomes));
+        verifier (compte (d, 46, 0) == 0 && compte (c, 46, 0) > 0 && c.nbBatterie == d.nbBatterie,
+                  "etape AG : charley ouvert a 100 %, les contretemps du rock ouverts", juce::String (compte (c, 46, 0)));
+    }
+    // Chaque jeu de basse ajoute fait une ligne.
+    {
+        int bons = 0;
+        for (int j = 16; j < nbJeuxBasse; ++j)
+        {
+            Reglages r;
+            r.accords = 4;
+            r.basseJeu = j;
+            Table t;
+            bons += composerTable (base, r, t, err) && t.nbBasse > 0 && t.alerte[0] == 0 ? 1 : 0;
+        }
+        verifier (bons == nbJeuxBasse - 16, "etape AG : les dix jeux de basse ajoutes font chacun une ligne", juce::String (bons));
+    }
+    // La lecture joue le clip en ternaire (accords en croches, basse en croches), rien ne pend.
+    {
+        Banc b;
+        b.regler ("sortie", 1.0f);
+        b.regler ("motif", static_cast<float> (rangDe (motifsDuPlugin, nbMotifs, "motif-croches")));
+        b.regler ("duree_accord", 1.0f);
+        b.regler ("accords", 4.0f);
+        b.regler ("communes", 1.0f);
+        b.regler ("communes_basse", 1.0f);
+        b.regler ("rythme_harmonique", 1.0f);
+        b.regler ("basse_jeu", 6.0f);
+        b.regler ("ternaire", 1.0f);
+        b.plugin->chef().attendre (20000);
+        const auto t = b.plugin->chef().derniere();
+        const double mesure = 4.0;
+        const double cycle = t.cases * noiresParCase (t, mesure);
+        const double sParNoire = 60.0 / b.tete.bpm;
+        b.secondes (2.0 * cycle * sParNoire + 0.05);
+        const auto fin = static_cast<juce::int64> (2.0 * cycle * sParNoire * b.frequence);
+        std::vector<std::tuple<int, int, juce::int64>> attendus, joues;
+        const auto ech = [&] (double noires) { return static_cast<juce::int64> (std::ceil (noires * sParNoire * b.frequence - 1.0e-6)); };
+        for (const auto& n : notesDuRole (t, 0b1110u, false, mesure, 2))
+            if (ech (n.debut) < fin - 2)
+                attendus.push_back ({ 2, n.hauteur, ech (n.debut) });
+        for (const auto& n : notesDeLigne (t, partieBasse, mesure, 2))
+            if (ech (n.debut) < fin - 2)
+                attendus.push_back ({ 1, n.hauteur, ech (n.debut) });
+        for (const auto& e : b.evenements)
+            if (e.on && e.echantillon < fin - 2 && (e.canal == 1 || e.canal == 2))
+                joues.push_back ({ e.canal, e.hauteur, e.echantillon });
+        std::sort (attendus.begin(), attendus.end());
+        std::sort (joues.begin(), joues.end());
+        bool ok = attendus.size() == joues.size() && ! attendus.empty();
+        int auTiers = 0;
+        for (size_t i = 0; ok && i < attendus.size(); ++i)
+        {
+            ok = std::get<0> (attendus[i]) == std::get<0> (joues[i]) && std::get<1> (attendus[i]) == std::get<1> (joues[i])
+                 && std::abs (std::get<2> (attendus[i]) - std::get<2> (joues[i])) <= 1;
+            const double noires = static_cast<double> (std::get<2> (joues[i])) / (sParNoire * b.frequence);
+            auTiers += std::abs (noires - std::floor (noires + 1.0e-6) - 2.0 / 3.0) < 0.01 ? 1 : 0;
+        }
+        b.tete.lecture = false;
+        b.bloc();
+        verifier (ok && auTiers > 0 && b.tenues() == 0, "etape AG : la lecture joue le clip en ternaire, rien ne pend",
+                  juce::String (static_cast<int> (attendus.size())) + " attendus, " + juce::String (static_cast<int> (joues.size())) + " joues, "
+                      + juce::String (auTiers) + " au tiers");
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -8542,6 +8755,7 @@ int main()
     lancer ("etapeAD", etapeAD);
     lancer ("etapeAE", etapeAE);
     lancer ("etapeAF", etapeAF);
+    lancer ("etapeAG", etapeAG);
 
     {
         Banc b;
