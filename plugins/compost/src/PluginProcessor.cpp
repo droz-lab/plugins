@@ -48,10 +48,22 @@ namespace
 //   Croches). Cinq reglages declares apres tous les autres, ranges dans les emplacements et suivis par les pupitres :
 //   "melodie_forme" (Egale), "melodie_passage" et "melodie_silences" (0 %), "melodie_liees" (Liees pour une instance
 //   neuve), "melodie_glide" (eteint). Un etat d'avant prend leur defaut (lecture tolerante).
-constexpr int stateVersion = 9;
+// 10 (etape AA de la chaine 6, audit du 05/12) : "duree_accord" reordonne du plus court au plus long (1/2 mesure,
+//   1 mesure, 2 mesures, 4 mesures) pour ses crans ; un etat 9 et moins est converti (2 mesures et 1/2 mesure
+//   echangees, dans l'etat et chaque emplacement : la meme duree). Defaut neuf inchange (4 mesures, rang 3).
+constexpr int stateVersion = 10;
 constexpr double tolerancePpq = 1.0e-3;
 constexpr double epsilonNoires = 1.0e-9;
-constexpr int dureeDeuxMesures = 0, dureeUneMesure = 1, dureeDemiMesure = 2, dureeQuatreMesures = 3; // valeurs du reglage "duree_accord"
+[[maybe_unused]] constexpr int dureeUneMesure = 1;
+constexpr int dureeDemiMesure = 0, dureeDeuxMesures = 2, dureeQuatreMesures = 3; // valeurs du reglage "duree_accord" (etat 10)
+// Avant l'etat 10 : 2 mesures, 1 mesure, 1/2 mesure, 4 mesures. Echange 0 <-> 2 pour convertir.
+float dureeVersEtat10 (float ancienne) noexcept
+{
+    if (! std::isfinite (ancienne))
+        return ancienne;
+    const int v = juce::roundToInt (ancienne);
+    return static_cast<float> (v == 0 ? 2 : (v == 2 ? 0 : v));
+}
 
 int choix (const std::atomic<float>* p, int max) noexcept
 {
@@ -87,9 +99,18 @@ int PluginProcessor::roleDeLaPiste() const noexcept
     return choix (pBatterie, 1) == 1 ? compost_plugin::partieBatterie : choix (pPartie, compost_plugin::nbParties - 1);
 }
 
+int PluginProcessor::roleAfficheVu() const noexcept
+{
+    const int vu = roleAffiche.load();
+    if (choix (pMode, 1) == 0 && vu >= 0 && vu < compost_plugin::nbRoles && (porteesVues() & (1 << vu)) != 0)
+        return vu;
+    return roleDeLaPiste();
+}
+
 void PluginProcessor::choisirRole (int role)
 {
     role = juce::jlimit (0, compost_plugin::nbRoles - 1, role);
+    roleAffiche = -1; // etape AA : la portee affichee suit le role qu'on vient de choisir
     const auto poser = [this] (const char* id, float valeur)
     {
         if (auto* param = apvts.getParameter (id); param != nullptr && std::abs (param->convertFrom0to1 (param->getValue()) - valeur) > 0.5f)
@@ -234,7 +255,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "mode", 1 }, "Mode", juce::StringArray { "Chef", "Pupitre" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "role", 1 }, juce::String::fromUTF8 ("Rôle (ancien, alias)"), nomsDesRoles(), 1));
+        juce::ParameterID { "role", 1 }, juce::String::fromUTF8 ("Rôle (ancien, alias)"), nomsDesRoles(), 1,
+        juce::AudioParameterChoiceAttributes().withAutomatable (false))); // etape AA : plus automatisable (identifiant garde)
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "tonique", 1 }, "Tonique", nomsDesNotes(), 9));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
@@ -244,7 +266,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "temoin", 1 },
         juce::String::fromUTF8 ("Écoute"),
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
-        0.0f,
+        30.0f, // etape AA (question 8 du 05/12, SUPPOSE a) : 30 %, le clic sur une note s'entend sans synthe
         juce::AudioParameterFloatAttributes().withLabel ("%")));
 
     // Palier 2, etape 2 : les reglages du chef (paliers/PALIER-2.md, "Reglages"). Identifiants figes des leur sortie.
@@ -254,10 +276,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // d'avant.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "style", 1 }, "Style (ancien, muet)",
-        juce::StringArray { "Classique", "Rock/Pop/Folk", "Jazz/Funk/Hip-hop", "Electro", "Perso" }, 1));
+        juce::StringArray { "Classique", "Rock/Pop/Folk", "Jazz/Funk/Hip-hop", "Electro", "Perso" }, 1,
+        juce::AudioParameterChoiceAttributes().withAutomatable (false))); // etape AA
     // Muet depuis 0.0.10 (remplace par "rang") : declare pour garder son identifiant et recalculer les etats d'avant.
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "surprise", 1 }, "Surprise (ancien, muet)", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.5f));
+        juce::ParameterID { "surprise", 1 }, "Surprise (ancien, muet)", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.5f,
+        juce::AudioParameterFloatAttributes().withAutomatable (false))); // etape AA
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "graine", 1 }, "Graine", 0, 9999, 0));
     layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "accords", 1 }, "Accords", 2, 8, 4));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
@@ -266,7 +290,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // et la lecture des anciens etats.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "rythme", 1 }, "Rythme (ancien, muet)",
-        juce::StringArray { "Un par mesure", "Deux par mesure" }, 0));
+        juce::StringArray { "Un par mesure", "Deux par mesure" }, 0,
+        juce::AudioParameterChoiceAttributes().withAutomatable (false))); // etape AA
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "texture", 1 }, "Conduite des voix",
         juce::StringArray { "Classique", "En bloc" }, 0)); // etape R (retour 13) : ex-"Texture, Voix independantes / en fusion"
@@ -278,15 +303,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "chiffrage", 1 }, "Chiffrage", juce::StringArray { "Classique", "Moderne" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "communes", 1 }, "Notes communes",
+        juce::ParameterID { "communes", 1 }, juce::String::fromUTF8 ("Accords : notes communes"),
         juce::StringArray { "Tenues", juce::String::fromUTF8 ("Rejouées") }, 0));
 
     // 0.0.7 (strumming, retour d'ecoute 8) : rythme harmonique et jeu d'accords, ranges dans les emplacements.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "duree_accord", 1 }, juce::String::fromUTF8 ("Durée d'un accord"),
-        juce::StringArray { "2 mesures", "1 mesure", "1/2 mesure", "4 mesures" }, dureeQuatreMesures)); // etape Y : 4 mesures en fin de liste, defaut neuf
+        juce::ParameterID { "duree_accord", 1 }, juce::String::fromUTF8 ("Accords : durée"),
+        juce::StringArray { "1/2 mesure", "1 mesure", "2 mesures", "4 mesures" }, dureeQuatreMesures)); // etape AA : du plus court au plus long (crans)
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "motif", 1 }, "Motif", nomsDesMotifs(), 0));
+        juce::ParameterID { "motif", 1 }, juce::String::fromUTF8 ("Accords : motif"), nomsDesMotifs(), 0));
 
     // 0.0.10 (etape G, retours d'ecoute 2 et 7) : le curseur "Commune -> Rare", en masse cumulee du style (0,5 : la
     // progression mediane du style mesure). Range dans les emplacements.
@@ -338,16 +363,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "partie", 1 }, juce::String::fromUTF8 ("Rôle"), nomsDesParties(), compost_plugin::partieAccords));
     // Les reglages des roles, sur le chef, ranges dans les emplacements (PALIER-3.md, question 1, SUPPOSE a).
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "basse_jeu", 1 }, "Jeu de basse",
+        juce::ParameterID { "basse_jeu", 1 }, juce::String::fromUTF8 ("Basse : jeu"),
         // Etape YB : dix jeux au bout de la liste (compost::JeuBasse, meme ordre) ; les valeurs d'avant ne changent pas.
         juce::StringArray { "Suivre le motif", "Tenue", juce::String::fromUTF8 ("Pulsée"), "Fondamentale-quinte", "Octaves", "Marchante",
                             "Croches", "Contretemps", juce::String::fromUTF8 ("Pédale"), "Fondamentale-quinte-octave", juce::String::fromUTF8 ("Arpège 1-3-5"),
                             juce::String::fromUTF8 ("Poussée"), "Reggae", "Tumbao", "Funk", "Shuffle" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "basse_approche", 1 }, "Approche de basse",
+        juce::ParameterID { "basse_approche", 1 }, juce::String::fromUTF8 ("Basse : approche"),
         juce::StringArray { "Selon le jeu", "Aucune", "Diatonique", "Par la quinte", "Chromatique", "Corpus jazz" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "arpege_ordre", 1 }, juce::String::fromUTF8 ("Ordre d'arpège"),
+        juce::ParameterID { "arpege_ordre", 1 }, juce::String::fromUTF8 ("Arpège : ordre"),
         juce::StringArray { "Montant", "Descendant", "Montant-descendant", juce::String::fromUTF8 ("Montant-descendant répété"),
                             "Convergent", "Divergent", "Pivot grave", "Pivot aigu", "Alberti", juce::String::fromUTF8 ("Mélange") }, 0));
     {
@@ -362,34 +387,43 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
             vitesses.add (v);
         }
         layout.add (std::make_unique<juce::AudioParameterChoice> (
-            juce::ParameterID { "arpege_vitesse", 1 }, juce::String::fromUTF8 ("Vitesse d'arpège"), vitesses, compost_plugin::vitesseArpegeNeuve));
+            juce::ParameterID { "arpege_vitesse", 1 }, juce::String::fromUTF8 ("Arpège : vitesse"), vitesses, compost_plugin::vitesseArpegeNeuve));
     }
-    layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "arpege_octaves", 1 }, juce::String::fromUTF8 ("Octaves d'arpège"), 1, 4, 1));
+    layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "arpege_octaves", 1 }, juce::String::fromUTF8 ("Arpège : octaves"), 1, 4, 1));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "arpege_gate", 1 }, juce::String::fromUTF8 ("Gate d'arpège"),
+        juce::ParameterID { "arpege_gate", 1 }, juce::String::fromUTF8 ("Arpège : gate"),
         juce::NormalisableRange<float> (0.1f, 2.0f, 0.01f), compost_plugin::gateArpegeNeuf / 100.0f,
         juce::AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
             .withValueFromStringFunction ([] (const juce::String& t)
                                           { return juce::jlimit (0.1f, 2.0f, t.retainCharacters ("0123456789").getFloatValue() / 100.0f); })));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "arpege_redemarrage", 1 }, juce::String::fromUTF8 ("Redémarrage d'arpège"),
+        juce::ParameterID { "arpege_redemarrage", 1 }, juce::String::fromUTF8 ("Arpège : redémarrage"),
         juce::StringArray { juce::String::fromUTF8 ("À chaque accord"), juce::String::fromUTF8 ("À chaque mesure"), "Continu", "Au plus proche" }, 0));
     // Etape P : la melodie (compost::ReglagesMelodie), reglages du chef comme ceux de la basse et de l'arpege.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "melodie_densite", 1 }, juce::String::fromUTF8 ("Densité de mélodie"),
+        juce::ParameterID { "melodie_densite", 1 }, juce::String::fromUTF8 ("Mélodie : densité"),
         // Etape ZM : Rondes en tete, du plus lent au plus rapide (version d'etat 9, un etat d'avant est converti).
         juce::StringArray { "Rondes", "Blanches", "Noires", "Croches" }, compost_plugin::densiteMelodieNeuve));
     layout.add (std::make_unique<juce::AudioParameterInt> (
-        juce::ParameterID { "melodie_ambitus", 1 }, juce::String::fromUTF8 ("Ambitus de mélodie"), compost_plugin::ambitusMelodieMin,
+        juce::ParameterID { "melodie_ambitus", 1 }, juce::String::fromUTF8 ("Mélodie : étendue"), compost_plugin::ambitusMelodieMin,
         compost_plugin::ambitusMelodieMax, compost_plugin::ambitusMelodieNeuf,
-        juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + " dt"; })));
+        juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int)
+                                                                       {
+                                                                           // Etape AA : en notes, comme l'interface ("Do3 à Ré4") ;
+                                                                           // la valeur reste en demi-tons.
+                                                                           static const char* const classes[12] = { "Do", "Do#", "R\xc3\xa9", "R\xc3\xa9#", "Mi", "Fa",
+                                                                                                                    "Fa#", "Sol", "Sol#", "La", "La#", "Si" };
+                                                                           const auto nom = [] (int h) { return juce::String::fromUTF8 (classes[((h % 12) + 12) % 12]) + juce::String (h / 12 - 2); };
+                                                                           const int lo = (compost_plugin::registreMelodieBas + compost_plugin::registreMelodieHaut - v) / 2;
+                                                                           return nom (lo) + juce::String::fromUTF8 (" \xc3\xa0 ") + nom (lo + v);
+                                                                       })));
     layout.add (std::make_unique<juce::AudioParameterInt> (
-        juce::ParameterID { "melodie_phrase", 1 }, juce::String::fromUTF8 ("Phrase de mélodie"), compost_plugin::phraseMelodieMin,
+        juce::ParameterID { "melodie_phrase", 1 }, juce::String::fromUTF8 ("Mélodie : phrase"), compost_plugin::phraseMelodieMin,
         compost_plugin::phraseMelodieMax, compost_plugin::phraseMelodieDefaut,
         juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + (v > 1 ? " mesures" : " mesure"); })));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "melodie_ornements", 1 }, juce::String::fromUTF8 ("Ornements de mélodie"),
+        juce::ParameterID { "melodie_ornements", 1 }, juce::String::fromUTF8 ("Mélodie : ornements"),
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), compost_plugin::ornementsMelodieNeufs / 100.0f,
         juce::AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })
@@ -412,13 +446,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         for (const char* n : noms)
             patrons.add (n);
         layout.add (std::make_unique<juce::AudioParameterChoice> (
-            juce::ParameterID { "batterie_patron", 1 }, "Patron de batterie", patrons, compost_plugin::patronDefaut));
+            juce::ParameterID { "batterie_patron", 1 }, juce::String::fromUTF8 ("Batterie : patron"), patrons, compost_plugin::patronDefaut));
     }
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "batterie_basse_kick", 1 }, "Basse et kick",
+        juce::ParameterID { "batterie_basse_kick", 1 }, juce::String::fromUTF8 ("Batterie : basse et kick"),
         juce::StringArray { "Libre", "Suit le kick", juce::String::fromUTF8 ("Évite le kick") }, compost_plugin::basseKickLibre));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "batterie_remplissage", 1 }, "Remplissage de batterie",
+        juce::ParameterID { "batterie_remplissage", 1 }, juce::String::fromUTF8 ("Batterie : remplissage"),
         juce::StringArray { "Aucun", "Toutes les 4 mesures", "Toutes les 8 mesures", "Fin du cycle" }, 0));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "batterie", 1 }, "Joue la batterie", false));
 
@@ -438,7 +472,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // autres (rang 55). Les notes communes de la basse, a part de celles des accords ("communes") : propre a l'instance,
     // comme lui. Rejouees pour une instance neuve ; un etat d'avant prend la valeur de son "communes".
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "communes_basse", 1 }, "Notes communes de la basse",
+        juce::ParameterID { "communes_basse", 1 }, juce::String::fromUTF8 ("Basse : notes communes"),
         juce::StringArray { "Tenues", juce::String::fromUTF8 ("Rejouées") }, 1));
 
     // Etape X (retour 6 de Fx sur la 0.1.5, decision du 04/12), declares apres tous les autres (rangs 56 et 57).
@@ -468,14 +502,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // chaque frappe du motif d'accords qui sonne. 100 % : les frappes du motif telles quelles (le son d'avant ; un etat
     // sans ce reglage le prend). Range dans les emplacements.
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "accords_gate", 1 }, "Gate des accords", juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f), 1.0f,
+        juce::ParameterID { "accords_gate", 1 }, juce::String::fromUTF8 ("Accords : gate"), juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f), 1.0f,
         juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })));
 
     // Etape YB (retour 16 de Fx du 04/12 : jouer la batterie x2, x4, /2, /4, d'apres la macro Vitesse de son rack), declare
     // apres tous les autres (67e reglage, rang 66) : le patron lu plus vite ou plus lentement, cale sur la mesure. x1 (le son d'avant ;
     // un etat sans ce reglage le prend). Range dans les emplacements, suivi par les pupitres.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "batterie_vitesse", 1 }, "Vitesse de batterie", juce::StringArray { "/4", "/2", "x1", "x2", "x4" },
+        juce::ParameterID { "batterie_vitesse", 1 }, juce::String::fromUTF8 ("Batterie : vitesse"), juce::StringArray { "/4", "/2", "x1", "x2", "x4" },
         compost_plugin::vitesseBatterieDefaut));
 
     // Etape ZM (retour 15 de Fx du 04/12 ; PALIER-4.md 4.9), declares apres tous les autres (rangs 67 a 71) : la melodie.
@@ -484,21 +518,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     const auto pourcent = juce::AudioParameterFloatAttributes().withStringFromValueFunction (
         [] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; });
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "melodie_forme", 1 }, juce::String::fromUTF8 ("Forme de la phrase"),
+        juce::ParameterID { "melodie_forme", 1 }, juce::String::fromUTF8 ("Mélodie : forme"),
         juce::StringArray { juce::String::fromUTF8 ("Égale"), "ab", "aaba", "abac", juce::String::fromUTF8 ("Période"), "Sentence",
                             juce::String::fromUTF8 ("Mélangée") },
         0));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "melodie_passage", 1 }, juce::String::fromUTF8 ("Notes de passage de mélodie"),
+        juce::ParameterID { "melodie_passage", 1 }, juce::String::fromUTF8 ("Mélodie : notes de passage"),
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "melodie_silences", 1 }, juce::String::fromUTF8 ("Silences de mélodie"),
+        juce::ParameterID { "melodie_silences", 1 }, juce::String::fromUTF8 ("Mélodie : silences"),
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "melodie_liees", 1 }, juce::String::fromUTF8 ("Notes répétées de mélodie"),
+        juce::ParameterID { "melodie_liees", 1 }, juce::String::fromUTF8 ("Mélodie : notes répétées"),
         juce::StringArray { juce::String::fromUTF8 ("Rejouées"), juce::String::fromUTF8 ("Liées") }, 1));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "melodie_glide", 1 }, juce::String::fromUTF8 ("Glide de mélodie"),
+        juce::ParameterID { "melodie_glide", 1 }, juce::String::fromUTF8 ("Mélodie : glide"),
         juce::StringArray { juce::String::fromUTF8 ("Éteint"), juce::String::fromUTF8 ("Allumé") }, 0));
 
     return layout;
@@ -1164,6 +1198,13 @@ int PluginProcessor::porteesVues() const noexcept
     return (duChef | (1 << roleDeLaPiste())) & toutes;
 }
 
+int PluginProcessor::porteesAffichees() const noexcept
+{
+    if (choix (pMode, 1) == 0)
+        return porteesVues();
+    return (1 << roleDeLaPiste()) & ((1 << compost_plugin::nbRoles) - 1);
+}
+
 void PluginProcessor::poserPortee (int role, bool posee)
 {
     if (role < 0 || role >= compost_plugin::nbRoles)
@@ -1178,15 +1219,27 @@ void PluginProcessor::poserPortee (int role, bool posee)
     portees = posee ? (portees.load() | bit) : (portees.load() & ~bit); // apres le muet : retiree = muette
 }
 
-void PluginProcessor::reglagesDuRole (int partie, int& premier, int& nombre) noexcept
+int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept
 {
+    static constexpr int basse[] = { 2, 3 };
+    static constexpr int arpege[] = { 4, 5, 6, 7, 8 };
+    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28 };
+    static constexpr int batterie[] = { 13, 14, 15, 23 };
+    static constexpr int accords[] = { 0, 1, 22 };
+    const auto copier = [&rangs] (const auto& liste)
+    {
+        int n = 0;
+        for (const int r : liste)
+            rangs[n++] = r;
+        return n;
+    };
     switch (partie)
     {
-        case compost_plugin::partieBasse: premier = 2; nombre = 2; break;
-        case compost_plugin::partieArpege: premier = 4; nombre = 5; break;
-        case compost_plugin::partieMelodie: premier = 9; nombre = 4; break;
-        case compost_plugin::partieBatterie: premier = 13; nombre = 3; break;
-        default: premier = 0; nombre = 2; break; // Accords
+        case compost_plugin::partieBasse: return copier (basse);
+        case compost_plugin::partieArpege: return copier (arpege);
+        case compost_plugin::partieMelodie: return copier (melodie);
+        case compost_plugin::partieBatterie: return copier (batterie);
+        default: return copier (accords);
     }
 }
 
@@ -2077,13 +2130,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     sortieMidi.clear(); // le MIDI entrant n'est pas renvoye : la portee le montre seulement (etape R)
-    if (buffer.getNumSamples() > 0)
-        releverEntrees (midi);
+    // Etape AA : en rendu hors temps reel (export), la minuterie qui applique les macros ne suit pas le temps du morceau ;
+    // les macros automatisees s'appliquent donc ici, en tete de bloc (sans allocation : copie atomique des plages).
+    if (isNonRealtime() && macros != nullptr)
+        macros->suivreHorsTempsReel();
+    releverEntrees (midi); // un seul releve, bloc vide compris (etape AA)
 
     const int numSamples = buffer.getNumSamples();
     if (numSamples == 0)
     {
-        releverEntrees (midi);
         midi.clear(); // bloc vide (parametres seuls chez certains hotes) : ni la lecture ni la grille ne bougent
         return;
     }
@@ -2405,6 +2460,26 @@ compost_plugin::Table PluginProcessor::tableVue() const
     return {};
 }
 
+bool PluginProcessor::rafraichirTableAffichee()
+{
+    // Source : 0 sur un chef, l'identifiant du meneur suivi sur un pupitre (0 : aucun, table vide).
+    const bool estChef = choix (pMode, 1) == 0;
+    const std::uint64_t meneur = estChef ? 0 : partage().meneur.load();
+    const std::uint64_t source = estChef ? 0 : (meneur != 0 ? meneur : ~std::uint64_t (1));
+    bool change = false;
+    if (source != sourceAffichee)
+    {
+        sourceAffichee = source;
+        *affichee = compost_plugin::Table {};
+        change = true;
+    }
+    if (estChef)
+        return compositeur->derniereSi (*affichee) || change;
+    if (meneur != 0)
+        return partage().diffusion.derniereSi (*affichee, meneur) || change;
+    return change;
+}
+
 juce::String PluginProcessor::nomDuClip (const compost_plugin::Table& table, int role)
 {
     // Nom en ASCII (docs/PIEGES.md, Distribution) : il sert au fichier et au clip. Role, tonique, mode, chiffrages :
@@ -2634,7 +2709,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         const auto duree = [] (const juce::var& rythme)
         {
             const double r = rythme.isVoid() ? 0.0 : static_cast<double> (rythme);
-            return std::isfinite (r) && r >= 0.5 ? dureeDemiMesure : dureeUneMesure;
+            return std::isfinite (r) && r >= 0.5 ? 2 : 1; // numerotation d'avant l'etat 10 (1/2 mesure : 2), convertie plus bas
         };
         if (! state.getChildWithProperty ("id", "duree_accord").isValid())
         {
@@ -2719,6 +2794,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (auto densite = state.getChildWithProperty ("id", "melodie_densite"); densite.isValid())
             if (const auto v = static_cast<double> (densite.getProperty ("value", 2.0)); std::isfinite (v))
                 densite.setProperty ("value", juce::jlimit (0.0, 3.0, std::round (v) + 1.0), nullptr);
+    // Etat d'avant la version 10 (etape AA) : "duree_accord" reordonne ; 2 mesures et 1/2 mesure echangees.
+    const bool avantDureesOrdonnees = static_cast<int> (state.getProperty ("version_etat", 1)) < 10;
+    if (avantDureesOrdonnees)
+        if (auto duree = state.getChildWithProperty ("id", "duree_accord"); duree.isValid())
+            duree.setProperty ("value", dureeVersEtat10 (static_cast<float> (static_cast<double> (duree.getProperty ("value", 3.0)))), nullptr);
     // Absent avant l'etape W : toutes les portees posees.
     portees = static_cast<int> (state.getProperty ("portees", (1 << compost_plugin::nbRoles) - 1)) & ((1 << compost_plugin::nbRoles) - 1);
     if (portees.load() == 0) // illisible ou retouche : jamais aucune portee (on ne pourrait plus en remettre)
@@ -2836,6 +2916,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                     // tete) ; absente, elle a pris celle de l'etat, deja convertie.
                     if (avantRondes && e.hasProperty (idsEmplacement[r]) && std::string (idsEmplacement[r]) == "melodie_densite" && std::isfinite (lu))
                         lu = juce::jlimit (0.0f, 3.0f, std::round (lu) + 1.0f);
+                    // Etape AA : la duree d'un emplacement d'avant la version 10 (absente : celle de l'etat, convertie).
+                    if (avantDureesOrdonnees && e.hasProperty (idsEmplacement[r]) && std::string (idsEmplacement[r]) == "duree_accord")
+                        lu = dureeVersEtat10 (lu);
                     emplacements[k].valeurs[r] = std::isfinite (lu) && p != nullptr
                                                      ? p->convertFrom0to1 (p->convertTo0to1 (lu)) // borne et arrondi au pas
                                                      : defaut;

@@ -80,6 +80,7 @@ Macros::Macros (juce::AudioProcessor& p) : processor (p)
         pages[static_cast<size_t> (k)] = pageParDefaut (k);
     for (int k = 0; k < nb; ++k)
         recaler (k);
+    publierPlan();
 }
 
 Macros::~Macros()
@@ -224,8 +225,59 @@ void Macros::appliquer (int k, float v)
             ecrireCible (*p, c.min + v * (c.max - c.min));
 }
 
+void Macros::publierPlan()
+{
+    for (int k = 0; k < nb; ++k)
+    {
+        const auto& cibles = macro (k).cibles;
+        for (int c = 0; c < ciblesMax; ++c)
+        {
+            auto& pc = plan[static_cast<size_t> (k)][static_cast<size_t> (c)];
+            const int rang = c < static_cast<int> (cibles.size()) ? rangDe (cibles[static_cast<size_t> (c)].id) : -1;
+            if (rang >= 0)
+            {
+                pc.min.store (cibles[static_cast<size_t> (c)].min);
+                pc.max.store (cibles[static_cast<size_t> (c)].max);
+            }
+            pc.rang.store (rang);
+        }
+    }
+}
+
+void Macros::suivreHorsTempsReel() noexcept
+{
+    const auto& parametres = processor.getParameters();
+    for (int k = 0; k < nb; ++k)
+    {
+        const float v = valeurMacro (k);
+        if (v == vues[static_cast<size_t> (k)].load())
+            continue;
+        vues[static_cast<size_t> (k)].store (v);
+        for (const auto& pc : plan[static_cast<size_t> (k)])
+        {
+            const int rang = pc.rang.load();
+            if (rang < 0 || rang >= nbParametres)
+                continue;
+            if (recent (hote[static_cast<size_t> (rang)].load()) || gestes[static_cast<size_t> (rang)].load() > 0)
+                continue;
+            auto* p = dynamic_cast<juce::RangedAudioParameter*> (parametres[rang]);
+            if (p == nullptr)
+                continue;
+            const float mini = pc.min.load(), maxi = pc.max.load();
+            const float normalisee = juce::jlimit (0.0f, 1.0f, mini + v * (maxi - mini));
+            const float voulue = p->convertTo0to1 (p->convertFrom0to1 (normalisee)); // le pas du reglage, comme ecrireCible
+            if (std::abs (p->getValue() - voulue) < 1.0e-6f)
+                continue;
+            ecriture = true;
+            p->setValueNotifyingHost (voulue);
+            ecriture = false;
+        }
+    }
+}
+
 void Macros::suivre()
 {
+    publierPlan();
     if (const int i = appris.exchange (-1); i >= 0 && enApprentissage >= 0)
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (processor.getParameters()[i]))
         {
@@ -236,7 +288,7 @@ void Macros::suivre()
     for (int k = 0; k < nb; ++k)
     {
         const float v = valeurMacro (k);
-        if (v == vues[static_cast<size_t> (k)])
+        if (v == vues[static_cast<size_t> (k)].load())
             continue;
         vues[static_cast<size_t> (k)] = v;
         appliquer (k, v);
@@ -500,6 +552,7 @@ void Macros::lire (const juce::ValueTree& arbre)
 
 void Macros::apresChargement (bool macrosDansLEtat)
 {
+    publierPlan();
     // Les valeurs relues ne s'appliquent pas : le Set sonne comme il a ete sauve. Un etat d'avant XM (pas de macros) :
     // les macros se posent sur leurs reglages.
     for (int k = 0; k < nb; ++k)

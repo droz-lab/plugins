@@ -3,7 +3,9 @@
 // Versions du moteur de Compost. Le moteur ne depend ni de JUCE ni du plugin.
 namespace compost
 {
-inline constexpr const char* versionMoteur = "0.18.0";
+// Monte d'un cran (mineur) a chaque etape qui change le moteur ou ce qu'il produit (etape AA, audit du 05/12) :
+// 0.18.0 etape U, 0.19.0 etape Z (notes imposees), 0.20.0 etape ZM (melodie : forme, passage, silences, liees, glide).
+inline constexpr const char* versionMoteur = "0.20.0";
 
 // Format des fichiers de la base de connaissances (savoir/FORMAT.md).
 // Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.

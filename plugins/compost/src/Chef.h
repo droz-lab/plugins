@@ -633,6 +633,9 @@ public:
     bool lire (Table& dest, std::uint64_t auteur) noexcept;
     // Fil de l'interface ou des tests : la table diffusee, vide si elle n'est pas de "auteur".
     Table derniere (std::uint64_t auteur) const;
+    // Fil de l'interface (etape AA) : copie la table diffusee dans "dest" seulement si elle a change (numero), ou la
+    // vide si elle n'est pas de "auteur". Pas de copie de 160 Ko quand rien n'a bouge. Vrai si "dest" a change.
+    bool derniereSi (Table& dest, std::uint64_t auteur) const;
     bool aJour (std::uint64_t auteur, std::uint32_t numeroDuChef) const noexcept
     {
         return auteurCourant.load() == auteur && numeroSource.load() == numeroDuChef;
@@ -665,6 +668,7 @@ public:
 
     // Fil de l'interface ou des tests.
     Table derniere() const;               // la table publiee (verrou bloquant bref, jamais sur le fil audio)
+    bool derniereSi (Table& dest) const;  // la meme, copiee seulement si son numero a change (etape AA)
     std::string erreur() const;           // vide si la derniere composition a reussi
     std::shared_ptr<const ListeVue> liste() const; // la derniere liste calculee, nul avant la premiere
     bool attendre (int millisecondes);    // vrai quand les reglages courants ont ete traites (tests)

@@ -163,8 +163,11 @@ public:
     // gagnant). Fil de message (minuterie, 20 fois par seconde), appele aussi par les tests.
     void synchroniserRoles();
     static const char* const idsRoles[Partage::nbReglagesRoles];
-    // Les reglages du role "partie" dans idsRoles (premier rang, nombre) : ce que montre un pupitre de ce role.
-    static void reglagesDuRole (int partie, int& premier, int& nombre) noexcept;
+    // Les reglages du role "partie" : leurs rangs dans idsRoles, ecrits dans "rangs" ; rend leur nombre. Ce que montre
+    // un pupitre de ce role. Etape AA : complete avec les reglages ajoutes par Y, YB et ZM (rangs 22 a 28) ; les muets
+    // et le redemarrage (16 a 21) ne sont a aucun role.
+    static constexpr int reglagesParRoleMax = 10;
+    static int reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept;
 
     // Notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2) : bit n = la note n sonne. Ecrit par le fil audio,
     // lu par l'interface (la portee les montre).
@@ -183,6 +186,13 @@ public:
     // Choisit le role de la piste (0 a nbRoles - 1) comme un geste : Batterie allume "batterie", un autre role l'eteint et
     // regle "partie".
     void choisirRole (int role);
+    // Etape AA (question 1 du 05/12, SUPPOSE a) : la portee AFFICHEE (ses reglages dans le cadre du bas) est distincte du
+    // role JOUE. Un clic sur une portee l'affiche ; le role joue change par un geste explicite (double-clic sur le nom de
+    // la portee ou du role). Sur un chef seulement ; sur un pupitre, la portee affichee est celle qu'il joue. -1 : la
+    // portee affichee suit le role joue (choisirRole y revient). Pas dans l'etat (une vue).
+    int roleAfficheVu() const noexcept;
+    void afficherRole (int role) noexcept { roleAffiche = role >= 0 && role < compost_plugin::nbRoles ? role : -1; }
+    std::atomic<int> roleAffiche { -1 };
 
     // Etape W (CHAINE-5.md) : un reglage "muet" par role (idsMuets, dans l'ordre des roles), automatisable et mappable ;
     // le chef le publie, les pupitres le suivent (idsRoles). Une portee retiree ("x") : son role est muet et sa portee
@@ -199,6 +209,9 @@ public:
     std::atomic<int> portees { (1 << compost_plugin::nbRoles) - 1 };
     // Les portees a montrer : celles de l'instance sur un chef, celles du chef meneur sur un pupitre qui en voit un.
     int porteesVues() const noexcept;
+    // Etape AA (question 2 du 05/12, SUPPOSE a, decision du 03/12 "un pupitre n'affiche que sa voix") : les portees que
+    // dessine l'interface. Un chef : porteesVues ; un pupitre : la sienne seulement.
+    int porteesAffichees() const noexcept;
     // Pose ou retire la portee d'un role (fil de l'interface) : retiree, le role devient muet ; posee, il rejoue.
     void poserPortee (int role, bool posee);
     // Redemarrage (retours 2 et 18 du 04/12) : quand une nouvelle table du chef s'entend.
@@ -268,6 +281,13 @@ public:
     // La table que montre l'interface : celle du chef sur un chef, la table diffusee sur un pupitre qui voit un chef.
     // Fil de l'interface seulement (verrou bloquant bref).
     compost_plugin::Table tableVue() const;
+
+    // Etape AA (audit du 05/12) : la meme table, gardee en cache pour l'interface. rafraichirTableAffichee() la recopie
+    // seulement quand son numero ou sa source (chef, meneur suivi) change ; l'editeur l'appelle une fois par tic de sa
+    // minuterie, et tous ses dessins et gestes lisent tableAffichee() sans copie (avant : 160 Ko copies sous verrou
+    // a chaque evenement souris). Fil de message seulement.
+    bool rafraichirTableAffichee();
+    const compost_plugin::Table& tableAffichee() const noexcept { return *affichee; }
 
     // Bandeau des macros (etape XM, src/Macros.h) : huit reglages "macro_1" a "macro_8" (declares apres tous les autres),
     // leurs assignations par page, le de. Fil de message.
@@ -541,6 +561,10 @@ private:
     int repFrappe = 0, indiceFrappe = 0;
     int roleJoue = -1;
     bool joueTout = false;
+
+    // Etape AA : cache de la table montree par l'interface (fil de message).
+    std::unique_ptr<compost_plugin::Table> affichee = std::make_unique<compost_plugin::Table>();
+    std::uint64_t sourceAffichee = ~std::uint64_t (0);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
