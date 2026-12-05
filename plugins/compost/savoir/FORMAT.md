@@ -245,6 +245,7 @@ Racine : `{ "format": 1, "profils": [ ... ] }`. Exemple complet : `profils/famil
 | `tables` | les tables ou le profil tire ses probabilites. Leurs comptes s'additionnent : chaque accord annote pese autant, quel que soit le corpus. Liste vide : rien n'est mesure, le tirage se fait a egalite et le rapport le dit |
 | `fonction` | facultatif : la fonction qui etiquette les accords. Absente : pas d'etiquettes |
 | `style` | facultatif : le nom court d'un style pesable ("Jazz"). Present, le profil est un style : on peut le peser (regle `style-ponderation`) et chaque progression y recoit un score (regle `style-score`). Un style repose sur au moins une table ; deux styles n'ont jamais le meme nom |
+| `repetition`, `acceleration` | facultatifs (etape AD, regle `progression-repetition`) : probabilite qu'une case reprenne l'accord de la case d'avant, de 0 a 0,9 (0 par defaut : jamais), et glissement des reprises vers le debut de la phrase, de 0 a 1. Une repetition mesuree repose sur au moins une table ; la source de la mesure est dans la notice de la regle |
 
 La notice dit ce qui est mesure et ce qui ne l'est pas : niveau `P` pour un profil qui repose sur des tables, `C`
 pour une convention sourcee, `I` signe pour le reste. Le titre le dit en clair.
@@ -411,6 +412,9 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `harmonie.accords_par_mesure` | non | 1 (defaut) ou 2 (mesure a 2 ou 4 temps) |
 | `harmonie.motif` | non | identifiant d'un motif de jeu d'accords (`savoir/motifs/`) pour l'export MIDI ; absent : accords plaques |
 | `harmonie.depart_tonique`, `harmonie.boucle` | non | contraintes de `progression-contraintes`, vraies par defaut. `boucle` vaut aussi pour la conduite des voix de la piece |
+| `harmonie.cadence` | non | de 0 (aucune) a 2, 1 par defaut : poids de la cadence en fin de phrase (regle `progression-cadence`, etape AD). 0 : le generateur d'avant |
+| `harmonie.phrase` | non | cases par phrase, de 0 a 256 ; 0 (defaut) : 4 quand le cycle a au moins 8 cases et un multiple de 4, sinon tout le cycle |
+| `harmonie.repetition`, `harmonie.acceleration` | non | `"style"` (defaut : celles du profil, regle `progression-repetition`) ou un nombre (repetition de 0 a 0,9, acceleration de 0 a 1). `"repetition": 0` : un accord nouveau a chaque case, comme avant l'etape AD |
 | `sections[].nom` | non | defaut : A, B, C... |
 | `sections[].mesures` | oui | de 1 a 256, et 256 accords au plus par section (mesures x accords par mesure) et dans la piece |
 | `sections[].progression` | non | `"auto"` (defaut) ou une liste de chiffrages classiques, `"?"` pour une case libre |

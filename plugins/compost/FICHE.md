@@ -123,6 +123,12 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   et garde l'ancienne table si le verrou est pris. Meme reglages = meme recette que `compost <recette.json>` (ligne
   de commande) = memes accords et memes voix (`tests/chef-defaut.json` pour les reglages par defaut).
 - Composition impossible : la table d'avant reste, le message s'affiche au pied de l'interface.
+- Progressions (etape AD, 0.1.22, moteur 0.22.0) : en fin de phrase (4 cases dans un cycle de 8, sinon tout le cycle),
+  les accords que le style fait suivre de la tonique pesent plus (demi-cadence au milieu, retour a la tonique en fin de
+  boucle ; regle `progression-cadence`) ; une case peut reprendre l'accord d'avant selon le Rythme harmonique (regle
+  `progression-repetition`). La liste des progressions est le melange des motifs de reprises : sur 8 cases en quatre
+  sons, les 500 premieres couvrent environ 16 % du style (52 % avant) ; au-dela, le curseur Commune -> Rare tire dans
+  la queue.
 - Pupitres : le premier chef declare dans le processus du DAW (le meneur) recopie sa table, depuis son fil, dans
   une diffusion commune (meme regle : SpinLock, `ScopedTryLock` cote audio). Un pupitre la lit et joue son role.
   Sans chef : il se tait et le dit.
@@ -230,6 +236,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | accords | Accords | 2 a 8 | 4 | Longueur du cycle |
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
 | duree_accord | Duree (crans) | 1/2 mesure, 1 mesure, 2 mesures, 4 mesures (valeurs 0 a 3, du plus court au plus long depuis 0.1.19, etat 10) | 4 mesures (1 mesure avant 0.1.15) | Duree d'un accord (rythme harmonique), que prend chaque case "comme le cycle". 1/2 mesure et cycle impair : le cycle est joue deux fois. Curseur a crans (0.1.19, etape AA ; menu avant). Reordonne a la 0.1.19 : un etat d'avant est converti (meme duree) ; une automation enregistree en valeur de 0 a 1 avant la 0.1.19 echange 2 mesures et 1/2 mesure. Nom vu par l'hote : "Accords : duree" |
+| rythme_harmonique | Rythme harmonique (crans, derriere "Plus" des Accords, chef seulement) | Style, Par case, Accelere | Style | Etape AD (0.1.22, question 3 de Fx du 05/12, reponse a). Style : une case peut reprendre l'accord de la case d'avant, avec la probabilite mesuree du style (pop rock 0,356 par case, Billboard et Rock Corpus ; les autres styles n'ont pas de durees dans leurs corpus : aucune reprise), un peu plus en debut de phrase (acceleration 0,15). Par case : un accord nouveau a chaque case (avant 0.1.22). Accelere : reprises en debut de phrase seulement (repetition 0,35, acceleration 1 : SUPPOSE hors pop rock). Change la liste des progressions. Range dans les emplacements (absent d'un etat d'avant : Style). 73e reglage, en fin de liste. Nom vu par l'hote : "Accords : rythme harmonique" |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7. Plus automatisable depuis 0.1.19 |
@@ -427,7 +434,7 @@ bandeau des motifs.
   chaque role dans l'etat (`plus_ouverts`, bit r = role r ; absent ou illisible : tout replie). Rien ne disparait : un
   reglage replie garde sa valeur, ses automations et ses macros. En facade / derriere "Plus" : Accords : (chef) Accords,
   Duree, Sons, puis Conduite des voix et sa phrase ("Chaque voix a son chemin, comme un choeur." ou "Les voix bougent
-  ensemble, comme un pad ou un power chord.", retour 11) / Gate, Notes communes. Basse : Basse : approche, Notes
+  ensemble, comme un pad ou un power chord.", retour 11) / Gate, Notes communes, Rythme harmonique (chef, etape AD). Basse : Basse : approche, Notes
   communes de la basse / (rien, pas de bouton). Arpege : Vitesse, Octaves, Gate / Redemarrage. Melodie : Etendue (en
   notes), Phrase, Forme, Notes de passage / Ornements, Silences, Notes repetees, Glide. Batterie : Vitesse,
   Remplissage / Basse et kick. Pupitre : meme bandeau, la colonne du motif du role affiche seule au-dessus (le cycle,
@@ -673,6 +680,12 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Chaine 6, etape AD (0.1.22). SUPPOSE : le reglage "Rythme harmonique" derriere "Plus" (regle 18 : pas de nouvelle
+  place) ; "Accelere" = repetition 0,35 et acceleration 1 quel que soit le style ; la reprise vaut quelle que soit la
+  duree d'une case (Billboard : 0,38 a 1 mesure, 0,41 a 2 mesures : pas de baisse mesuree avec la duree) ; force de la
+  cadence 1 sans reglage dans le plugin (champ harmonie.cadence de la recette). Question posee a Fx dans sa boucle :
+  garder "Style" par defaut (le cycle par defaut devient i i i iv) ou passer a "Par case".
 
 - Chaine 5, etape ZM (0.1.18). SUPPOSE : "forme de la phrase" est un reglage a part de "Phrase" (sa longueur), Egale
   par defaut (question 30 de PALIER-4.md) ; b = un cran plus rapide que a (plus lent en croches), c = deux crans ;

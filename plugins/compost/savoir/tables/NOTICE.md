@@ -149,6 +149,18 @@ README de ChoCo (section "References").
 | `chordonomicon-metal.json` | 4 328 | metal |
 | `chordonomicon-punk.json` | 7 587 | punk |
 
+## Reprises d'accord et fins de phrase (etape AD, 2026-12-05)
+
+Les tables comptent des suites d'accords differents (les repetitions sont fusionnees). Le taux de reprise du profil
+`rock-pop-folk` (0,356) et son acceleration (0,15), et les fins de phrase citees par la regle `progression-cadence`,
+sont mesures par `../../outils/donnees/repetitions.py` sur les memes archives de Rock Corpus 2.1 (CC BY 4.0) et de
+McGill Billboard 2.0 (CC0) que les tables (empreintes de `sources.json`, verifiees le 2026-12-05). Seuls ces deux corpus
+donnent la duree des accords ; ChoCo et Chordonomicon ne la donnent pas : leurs styles ne reprennent aucun accord.
+Mesures (le detail : la notice de la regle `progression-repetition`) : reprises 0,363 dans Billboard, 0,344 dans Rock
+Corpus (toutes les frontieres, y compris aux debuts de phrase et de section : Rock Corpus ne marque pas les phrases),
+0,356 ensemble ; Billboard par moitie de ligne 0,395 puis 0,340 ; fins de ligne en fin de section : V 0,34, I 0,32,
+IV 0,13, bVII 0,06.
+
 ## Licence de ces tables
 
 Decision de Fx notee dans `../../NOTES.md` : les donnees de Compost sont en CC BY (version non precisee ; la

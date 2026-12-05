@@ -165,6 +165,15 @@ Tonalite (le coeur du script, detail et sources en tete de section "Tonalite" de
 - `chordonomicon.py` ne touche pas `savoir/base.json` ; les tables y ont ete ajoutees a la main (etape K2), avec un
   profil de style chacune (`savoir/profils/familles.json`).
 
+## repetitions.py : reprises d'accord et fins de phrase (etape AD)
+
+`python repetitions.py --billboard billboard-2.0-salami_chords.tar.gz --rock rock_corpus_v2-1.zip` (memes archives que
+tables.py, bibliotheque standard) rend en JSON : le taux de reprise (dans chaque morceau, l'unite est la duree d'accord
+la plus frequente ; un accord qui dure d fait d / unite cases, arrondi au plus proche, au moins une ; une case de plus
+est une reprise), le meme par moitie de ligne Billboard (une ligne = une phrase), et les fins de ligne Billboard (dernier
+accord, cadence conclusive, demi-cadence, retour IV ou bVII puis I). Limites : un "." en tete de ligne (accord tenu
+depuis la ligne d'avant) est perdu ; une ligne coupee par un silence compte sa derniere case avant la coupure comme fin.
+
 ## oracle_music21.py
 
 Compare le moteur a music21 : memes notes pour les modes et pour les accords chiffres.
