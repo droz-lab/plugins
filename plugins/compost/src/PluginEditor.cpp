@@ -1190,16 +1190,17 @@ void PluginEditor::placer()
     bande = area.removeFromTop (hC);
     {
         auto ligne = bande;
-        colonne (ligne, 96, &mode);
-        colonne (ligne, 150, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
-        colonne (ligne, 120, &chiffrage);
+        // Etape AG : colonnes resserrees pour faire place aux Croches (l'etat garde sa place a droite).
+        colonne (ligne, 86, &mode);
+        colonne (ligne, 124, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
+        colonne (ligne, 110, &chiffrage);
         // Etape AG (question 25 a) : le ternaire de toute la piste, sur le chef (un pupitre joue la table du chef).
         if (chef)
-            colonne (ligne, 136, &ternaire);
+            colonne (ligne, 118, &ternaire);
         else
             ternaire.setVisible (false);
-        colonne (ligne, 140, &port);
-        colonne (ligne, 168, &redemarrage);
+        colonne (ligne, 116, &port);
+        colonne (ligne, 140, &redemarrage);
         colonne (ligne, 124, &ecoute);
         colonne (ligne, 70, &taille);
         zoneEtat = ligne;

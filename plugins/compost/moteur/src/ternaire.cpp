@@ -11,10 +11,20 @@ namespace
 constexpr double epsilon = 1.0e-6;
 }
 
-bool surGrilleDoubles (double noires)
+bool surGrilleDoubles (double noires, double tolerance)
 {
     const double q = noires * 4.0;
-    return std::abs (q - std::round (q)) < 4.0 * epsilon;
+    return std::abs (q - std::round (q)) < 4.0 * tolerance;
+}
+
+double finTernaire (double debut, double fin, double debutPlace, double swing, double tolerance)
+{
+    const double six = fin * 6.0;
+    const bool triolet = std::abs (six - std::round (six)) < 6.0 * tolerance;
+    double f = surGrilleDoubles (fin, tolerance) || ! triolet ? placerTernaire (fin, swing) : fin;
+    if (f <= debutPlace + epsilon)
+        f = debutPlace + std::max (epsilon, (fin - debut) * 0.5);
+    return f;
 }
 
 double placerTernaire (double noires, double swing)
@@ -40,11 +50,8 @@ void ternariser (std::vector<NoteRythmee>& notes, double swing)
         if (! surGrilleDoubles (n.debut))
             continue;
         const double d = placerTernaire (n.debut, swing);
-        double f = placerTernaire (n.fin, swing);
-        if (f <= d + epsilon)
-            f = d + std::max (epsilon, (n.fin - n.debut) * 0.5);
+        n.fin = finTernaire (n.debut, n.fin, d, swing);
         n.debut = d;
-        n.fin = f;
     }
     // Pas de tri ici : l'ordre suit celui des notes (placerTernaire ne fait que retarder), et une ligne garde ses raisons
     // au meme rang. Qui a besoin de l'ordre des attaques trie lui-meme (l'export trie ses evenements).

@@ -18,14 +18,20 @@
 //
 // Une note dont l'attaque n'est pas sur la grille des doubles croches (triolets, shuffle deja ternaire, attaques deja
 // deplacees) ne bouge pas : le calcul ne s'applique jamais deux fois. Sa fin suit le meme calcul que l'attaque (une
-// note liee jusqu'a l'attaque suivante y reste liee) et reste apres elle.
+// note liee jusqu'a l'attaque suivante y reste liee), sauf sur la grille des triolets (finTernaire), et reste apres elle.
 namespace compost
 {
 // La date (en noires depuis le debut) deplacee par le swing (0 a 1, borne).
 double placerTernaire (double noires, double swing);
 
-// Vrai si la date tombe sur la grille des doubles croches (a un millionieme de noire pres).
-bool surGrilleDoubles (double noires);
+// Vrai si la date tombe sur la grille des doubles croches (a "tolerance" noire pres ; le plugin, qui garde ses dates en
+// float, passe une tolerance plus large).
+bool surGrilleDoubles (double noires, double tolerance = 1.0e-6);
+
+// La fin d'une note deplacee : sur la grille des doubles croches, le meme calcul que l'attaque ; sur la grille des
+// triolets (un tiers ou un sixieme de temps : shuffle, notes deja ternaires), elle ne bouge pas ; ailleurs (une note
+// raccourcie par un gate), le meme calcul que l'attaque. Toujours apres l'attaque deplacee.
+double finTernaire (double debut, double fin, double debutPlace, double swing, double tolerance = 1.0e-6);
 
 // Deplace les notes d'une ligne (dates en noires), sans les retrier. swing <= 0 : rien ne change, a l'octet.
 void ternariser (std::vector<NoteRythmee>& notes, double swing);

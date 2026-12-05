@@ -51,6 +51,14 @@ void essaisTernaire (const std::filesystem::path&, const std::filesystem::path& 
                   "rythme-ternaire : longue-courte, la note liee le reste");
         verifier (proche (w[2].debut, 1.0 / 3.0) && proche (w[2].fin, 2.0 / 3.0), "rythme-ternaire : un triolet ne bouge pas");
         verifier (proche (w[3].debut, 1.0) && proche (w[3].fin, 3.0), "rythme-ternaire : les valeurs longues ne bougent pas");
+        // Une note longue de shuffle (0 a 2/3) garde sa fin au tiers : elle ne mord pas sur la courte qui suit.
+        std::vector<NoteRythmee> sh { { 0.0, 2.0 / 3.0, 0, 40, 85 }, { 2.0 / 3.0, 1.0, 0, 40, 70 } };
+        ternariser (sh, 1.0);
+        verifier (proche (sh[0].fin, 2.0 / 3.0) && proche (sh[1].debut, 2.0 / 3.0), "rythme-ternaire : une fin sur la grille des triolets ne bouge pas");
+        // Une note raccourcie (gate) suit l'attaque : 0,5 a 0,7 -> 2/3 a 0,8.
+        std::vector<NoteRythmee> g { { 0.5, 0.7, 0, 60, 85 } };
+        ternariser (g, 1.0);
+        verifier (proche (g[0].debut, 2.0 / 3.0) && proche (g[0].fin, 0.8), "rythme-ternaire : une note raccourcie suit l'attaque");
         auto x = v;
         ternariser (x, 0.0);
         verifier (x == v, "rythme-ternaire : swing 0, notes identiques");

@@ -3,14 +3,14 @@
 Responsable : fx
 
 
-> Etape AF de la chaine 6 faite (05/12, Compost 0.1.24, moteur 0.24.0) : ornements d'accords sur la voix du haut,
-> un menu du type (Appoggiature, Note ajoutee, Anticipation, Les trois) et un curseur Quantite derriere "Plus" des
-> Accords (question 5 b). 0 % par defaut : rien ne change. Mesure : a 30 % d'appoggiatures, 35 % des accords ornes,
-> toutes resolues par degre ; notes ajoutees toujours dans la gamme, jamais doublees ; anticipations toutes a la croche.
-> A ecouter : `recettes/ecoute/mp3/af-ornements.mp3` (avant, appoggiature 60 %, note ajoutee, anticipation, les trois).
-> Voir "Etape AF" en fin de fichier. Suite de la chaine : AG (ternaire, swing, jeux de basse). Questions toujours
-> ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
-> https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AG de la chaine 6 faite (05/12, Compost 0.1.25, moteur 0.25.0) : "Croches" Droites / Ternaires pour toute la
+> piste (bandeau superieur du chef, question 25 a) ; Swing, Fantomes et Charley ouvert de la batterie (question 6 b) ;
+> dix jeux de basse de plus (question 7 : roulante, psytrance, pointee, galop, slap, dub, drum and bass, hip-hop, bossa,
+> afrobeat). Defauts : le son d'avant, a l'octet. Mesure : en ternaire, rapport longue / courte des croches 2,00 sur
+> chaque role, attaques sur les temps inchangees. A ecouter : `recettes/ecoute/mp3/ag-ternaire.mp3`,
+> `ag-batterie-reglages.mp3`, `ag-basse-jeux.mp3`. Voir "Etape AG" en fin de fichier. Suite de la chaine : AH (grooves
+> et accents). Questions toujours ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface
+> (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -29,7 +29,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
-| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; modulation : chaine 6 (AI) |
+| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; modulation : chaine 6 (AI) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
@@ -68,6 +68,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   cette partie, moteur 0.23.0). Detail en fin de fichier.
 - v0.1.24 (2026-12-05) : etape AF de la chaine 6 (ornements d'accords : appoggiature, note ajoutee, anticipation, moteur
   0.24.0). Detail en fin de fichier.
+- v0.1.25 (2026-12-05) : etape AG de la chaine 6 (ternaire de toute la piste, swing, fantomes et charley ouvert de la
+  batterie, dix jeux de basse, moteur 0.25.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -967,3 +969,58 @@ Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12
 - Limites et a decider : forces (0,8, 0,85), proportion add9 / add6, appoggiature toujours par-dessus, anticipation
   rejouee plutot que liee : SUPPOSE. Pas de retard (note de l'accord d'avant tenue puis resolue) : a proposer a Fx si
   le reste plait.
+
+## Etape AG : ternaire, swing, reglages de la batterie, jeux de basse (2026-12-05), version 0.1.25, moteur 0.25.0
+
+Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 161 (AF) fusionnee a
+13:07 UTC ; verrou pose a la suite. Reponses de Fx suivies : 6 b (Swing, Force des fantomes, Ouverture du charley ;
+Ternaire pour toute la piste) et 7 a "et plus" (inventaire large de jeux de basse).
+
+- Sources lues le 05/12 (liste dans les regles `basse-jeu-dessins`, `rythme-ternaire`, `batterie-fantomes`,
+  `batterie-ouverture`) : LANDR "10 bassline styles" ; Attack Magazine "Warehouse rolling techno bass" ; Bonedo
+  "Psytrance produzieren #1" ; Wikipedia "Heavy metal gallop" et "Dub music" ; Talkingbass "Bossa nova bass lines" ;
+  Splice "How to write a bassline for different genres" ; Soundfly (afrobeat) ; Open Music Theory "Swing rhythms" et
+  Yamaha (lus le 04/12, PALIER-4.md 7.3). Aucune source ne donne de grille pour pointee, slap, dub, drum and bass,
+  hip-hop, afrobeat : dates deduites, SUPPOSE.
+- Moteur : `compost/ternaire.h` (`placerTernaire`, `ternariser`, `finTernaire`) : un seul calcul, pose au dernier moment
+  (export MIDI ; table du plugin) sur des notes ecrites droit ; dans chaque temps la seconde croche passe a 1/2 + swing/6,
+  lineaire par morceaux ; attaques hors de la grille des doubles croches et fins sur la grille des triolets immobiles
+  (jamais applique deux fois, le shuffle reste juste). Recette : `"ternaire": true` (racine), `roles.batterie.swing`,
+  `fantomes`, `ouverture` ; `swingDesRoles` (la basse calee sur le kick prend le swing de la batterie) ; `reglerBatterie`
+  (charley ouvert dans l'ordre et du 4, du 2, du 3, du 1 ; fantomes = fantomes x 85, 0,35 donne 30) apres l'eclaircie et
+  avant la courbe. La partition MusicXML et le rapport restent ecrits droit (comme une partition de jazz "swing").
+  `JeuBasse` : roulante, psytrance, pointee, galop, slap, dub, drumAndBass, hipHop, bossa, afrobeat au bout de la liste.
+- Plugin : `ternaire` (77e reglage, crans "Croches" Droites / Ternaires dans le bandeau superieur du chef ; colonnes
+  du bandeau resserrees pour garder l'etat a droite), `batterie_swing` (78e, en facade de la Batterie),
+  `batterie_fantomes` (79e, 35 %) et `batterie_ouverture` (80e) derriere "Plus" de la Batterie ; ranges dans les
+  emplacements (`reglagesDe` lit le ternaire, qui change la table des accords), les trois de la batterie suivis par les
+  pupitres (`nbReglagesRoles` 34). `basse_jeu` a 26 valeurs (menu : familles Electro, Rock et funk, Reggae latin afro ;
+  echelle du plus simple au plus dense d'apres les mesures). `appliquerTernaire` (Chef.cpp) en fin de `composerTable` :
+  lignes (tolerance d'un millieme de noire, dates en float) et frappes des motifs, retriees par insertion. Etat
+  inchange (version 10) : un etat d'avant prend les defauts.
+- Mesures (regle 17) : `compost_moteur_rythme --verifier` (nouveau test), tableau complet `recettes/ecoute/mesures-ag.md`.
+  Ternaire sur 61 recettes avec des roles : rapport longue / courte des croches 1,00 -> 2,00 (accords, arpege, melodie,
+  basse), 1,08 -> 1,99 (batterie : shuffle et jazz deja ternaires) ; plus aucun contretemps droit ; attaques sur les temps
+  inchangees ; sans ternaire, 61 exports identiques a l'octet. Swing de la batterie 0 / 50 / 100 % : 1,08 / 1,44 / 1,99.
+  Fantomes 0 / 35 / 70 / 100 % : 0 / 152 / 152 / 152 notes, force 30 / 59 / 85. Charley ouvert 0 / 25 / 50 / 100 % :
+  0,71 / 1,19 / 1,83 / 3,04 ouverts par mesure, aucun doublon. Jeux (attaques par mesure) : drum and bass 2, dub et
+  hip-hop 3, bossa 4, pointee 5, afrobeat 6, slap 9, galop et psytrance 12, roulante 16.
+- MP3 (100 BPM, la eolien, i VI III VII, deux tours de 4 mesures, recettes `recettes/ecoute/ag-rythme/`) :
+  `ag-ternaire.mp3` (tous les roles en croches, droit puis ternaire) ; `ag-batterie-reglages.mp3` (funk : swing 0, 50,
+  100 % ; fantomes 0 et 100 % ; charley ouvert 25 et 100 %) ; `ag-basse-jeux.mp3` (les dix jeux, chacun sous une
+  batterie de son style). Ecouter : le balancement du ternaire, la caisse claire fantome du funk, l'ouvert du "et" du 4,
+  et juger les jeux deduits (slap, dub, afrobeat).
+- Captures : `docs/captures-ag/` (chef a 75, 100 et 150 %, pupitre Batterie a 100 %, "Plus" ouvert), comparees a
+  `docs/habillage.png` : crans et curseurs de droz::ui, orange pour la valeur reglee ; l'etat du bandeau superieur
+  ("Lecture, 120 BPM") tient encore a 100 %.
+- Tests : `compost_moteur` (groupe "ternaire", jeux de basse dans "lignes"), `compost_moteur_rythme`, routage `etapeAG` ;
+  `etapeV` compte 8 reglages "batterie..." retires, `etapeAF` accepte plus de 76 reglages ; essais MCP : jeu refuse
+  "zouk" (slap existe). pluginval niveau 5 : SUCCESS. `droz.py fiche-params` : vert.
+- Relecture par un second agent (lecture seule), corrections faites : la fin d'une note de shuffle (2/3) etait deplacee
+  en ternaire et mordait sur la courte suivante -> `finTernaire` laisse les fins sur la grille des triolets ; tolerance
+  trop serree pour les dates en float de la table (3/4, 5/4, cycles longs) -> un millieme de noire ; frappes des motifs
+  retriees apres deplacement.
+- Limites et a decider : doubles croches en ternaire placees lineairement (1/3, 5/6) ; swing a la croche seulement (pas
+  de "swing 16") ; ordre du charley ouvert ; forces douces de roulante et psytrance : SUPPOSE. Les grooves par pas et
+  les accents partages sont l'etape AH.

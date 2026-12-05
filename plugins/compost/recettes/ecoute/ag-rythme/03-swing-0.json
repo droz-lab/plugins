@@ -1,0 +1,43 @@
+{
+  "recette": 1,
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 100,
+  "graine": 20261205,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "funk"
+    },
+    "batterie": {
+      "style": "funk",
+      "densite": 1,
+      "basse_kick": "libre",
+      "swing": 0
+    }
+  },
+  "titre": "AG swing-0"
+}

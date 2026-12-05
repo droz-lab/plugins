@@ -1333,6 +1333,8 @@ bool conduitePossible (const compost::Base& base, const Reglages& r, std::string
 
 namespace
 {
+constexpr double toleranceTable = 1.0e-3;
+
 // Etape AG : une ligne de la table (dates en cases) passee au swing "sw", puis retriee par debut (tri par insertion :
 // la ligne reste presque triee, aucune allocation).
 void swinguerLigne (NoteLigne* notes, int n, double noiresCase, double sw) noexcept
@@ -1343,12 +1345,11 @@ void swinguerLigne (NoteLigne* notes, int n, double noiresCase, double sw) noexc
     {
         auto& x = notes[i];
         const double d = x.debut * noiresCase, f = x.fin * noiresCase;
-        if (! compost::surGrilleDoubles (d))
+        // Dates en float : tolerance d'un millieme de noire (un triolet est a un douzieme de temps de la grille).
+        if (! compost::surGrilleDoubles (d, toleranceTable))
             continue; // triolets, shuffle : deja ternaires (et une note deja deplacee ne bouge plus)
         const double d2 = compost::placerTernaire (d, sw);
-        double f2 = compost::placerTernaire (f, sw);
-        if (f2 <= d2 + 1.0e-6)
-            f2 = d2 + std::max (1.0e-6, (f - d) * 0.5);
+        const double f2 = compost::finTernaire (d, f, d2, sw, toleranceTable);
         x.debut = static_cast<float> (d2 / noiresCase);
         x.fin = static_cast<float> (f2 / noiresCase);
     }
@@ -1367,15 +1368,17 @@ void swinguerFrappes (FrappeTable* frappes, int n, double noiresMotif, double sw
     {
         auto& x = frappes[i];
         const double d = x.debut * noiresMotif, f = x.fin * noiresMotif;
-        if (! compost::surGrilleDoubles (d))
+        if (! compost::surGrilleDoubles (d, toleranceTable))
             continue;
         const double d2 = compost::placerTernaire (d, sw);
-        double f2 = compost::placerTernaire (f, sw);
-        if (f2 <= d2 + 1.0e-6)
-            f2 = d2 + std::max (1.0e-6, (f - d) * 0.5);
+        const double f2 = compost::finTernaire (d, f, d2, sw, toleranceTable);
         x.debut = std::clamp (d2 / noiresMotif, 0.0, 1.0);
         x.fin = std::clamp (f2 / noiresMotif, x.debut, 1.0);
     }
+    // La lecture suit les frappes dans l'ordre : un motif qui melangerait doubles croches et triolets reste trie.
+    for (int i = 1; i < n; ++i)
+        for (int k = i; k > 0 && frappes[k].debut < frappes[k - 1].debut; --k)
+            std::swap (frappes[k], frappes[k - 1]);
 }
 } // namespace
 
