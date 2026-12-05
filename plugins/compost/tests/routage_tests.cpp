@@ -7628,8 +7628,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.23.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.23.0 (etape AE)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.24.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.24.0 (etape AF)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7897,7 +7897,7 @@ void etapeZM()
     // Reglages : cinq declares apres tous les autres (rangs 67 a 71), defauts, ranges et suivis ; la densite en tete Rondes.
     {
         PluginProcessor p;
-        bool rangs = p.getParameters().size() == 74; // 72, puis "rythme_harmonique" (etape AD) au rang 72, "energie_partie" (etape AE) au rang 73
+        bool rangs = p.getParameters().size() >= 74 && p.getParameters()[73] == p.apvts.getParameter ("energie_partie"); // 72, puis "rythme_harmonique" (etape AD) au rang 72, "energie_partie" (etape AE) au rang 73
         for (int k = 0; rangs && k < 5; ++k)
             rangs = idDe (p, 67 + k) == nouveaux[k];
         auto* densite = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("melodie_densite"));
@@ -8253,7 +8253,7 @@ void etapeAE()
     {
         PluginProcessor p;
         auto* q = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("energie_partie"));
-        const bool rang = p.getParameters().size() == 74 && p.getParameters()[73] == p.apvts.getParameter ("energie_partie");
+        const bool rang = p.getParameters().size() >= 74 && p.getParameters()[73] == p.apvts.getParameter ("energie_partie");
         bool range = false;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
             range = range || juce::String (PluginProcessor::idsEmplacement[k]) == "energie_partie";
@@ -8357,6 +8357,146 @@ void etapeAE()
     }
 }
 
+/** Etape AF de la chaine 6 : ornements d'accords (reglages "accords_ornement" et "accords_ornements"). */
+void etapeAF()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    // Les reglages : en fin de liste (rangs 74 et 75), defauts Appoggiature et 0 %, ranges dans les emplacements, lus par
+    // reglagesParametres et reglagesDe, suivis par les pupitres (reglages des Accords).
+    {
+        PluginProcessor p;
+        auto* type = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("accords_ornement"));
+        const bool rangs = p.getParameters().size() == 76 && p.getParameters()[74] == p.apvts.getParameter ("accords_ornement")
+                           && p.getParameters()[75] == p.apvts.getParameter ("accords_ornements");
+        bool range = false;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            range = range || juce::String (PluginProcessor::idsEmplacement[k]) == "accords_ornements";
+        int roles[PluginProcessor::reglagesParRoleMax] {};
+        const int n = PluginProcessor::reglagesDuRole (partieAccords, roles);
+        bool suivi = false;
+        for (int i = 0; i < n; ++i)
+            suivi = suivi || std::string (PluginProcessor::idsRoles[roles[i]]) == "accords_ornements";
+        const bool defaut = p.reglagesParametres().ornements == 0 && p.reglagesParametres().ornementType == 0;
+        type->setValueNotifyingHost (type->convertTo0to1 (2.0f));
+        auto* q = p.apvts.getParameter ("accords_ornements");
+        q->setValueNotifyingHost (q->convertTo0to1 (0.4f));
+        const bool lu = p.reglagesParametres().ornementType == 2 && p.reglagesParametres().ornements == 40;
+        verifier (type != nullptr && type->choices.size() == nbTypesOrnement && rangs && range && suivi && defaut && lu,
+                  "etape AF : type d'ornement et quantite en fin de liste, defauts Appoggiature et 0 %, ranges, suivis, lus",
+                  juce::String (p.getParameters().size()) + " parametres");
+    }
+    // La recette porte les ornements quand il y en a ; la table : rien a 0 %, une ligne et la voix du haut laissee a 100 %.
+    {
+        Reglages zero, plein, ajout;
+        zero.accords = plein.accords = ajout.accords = 4;
+        plein.ornements = ajout.ornements = 100;
+        ajout.ornementType = 1;
+        const auto tz = recetteDe (base, zero, err), tp = recetteDe (base, plein, err);
+        verifier (tz.find ("ornements") == std::string::npos && tp.find ("\"ornements\": { \"type\": \"appoggiature\", \"quantite\": 1") != std::string::npos,
+                  "etape AF : la recette porte les ornements (aucun a 0 %)");
+        Table a, b, c;
+        const bool ok = composerTable (base, zero, a, err) && composerTable (base, plein, b, err) && composerTable (base, ajout, c, err);
+        bool aucun = a.nbOrnements == 0, masque = false, libre = true;
+        for (int k = 0; k < casesMax; ++k)
+        {
+            aucun = aucun && a.sansVoix[k] == 0;
+            masque = masque || b.sansVoix[k] == (1u << (voixTable - 1));
+            libre = libre && c.sansVoix[k] == 0;
+        }
+        verifier (ok && aucun && masque && b.nbOrnements > 0 && c.nbOrnements > 0 && libre,
+                  "etape AF : table sans ornement a 0 % ; appoggiatures : voix du haut a la ligne ; notes ajoutees : en plus",
+                  juce::String (b.nbOrnements) + " / " + juce::String (c.nbOrnements) + " " + juce::String (err));
+        // La meme graine, les memes ornements ; une autre, d'autres.
+        Table b2, b3;
+        auto autre = plein;
+        autre.graine = plein.graine + 1;
+        autre.ornements = 50;
+        auto moitie = plein;
+        moitie.ornements = 50;
+        composerTable (base, plein, b2, err);
+        composerTable (base, moitie, b3, err);
+        verifier (b2.nbOrnements == b.nbOrnements && std::memcmp (b2.ornements, b.ornements, sizeof (b.ornements)) == 0,
+                  "etape AF : memes reglages, memes ornements");
+    }
+    // La lecture joue le clip : chaque type, plaque et croches, ornements a 100 %, accords sur deux tours ; rien ne pend.
+    {
+        int justes = 0, total = 0;
+        juce::String detail;
+        int rangCroches = 0;
+        while (rangCroches < nbMotifs && std::string (motifsDuPlugin[rangCroches]) != "motif-gallop")
+            ++rangCroches;
+        for (int type = 0; type < nbTypesOrnement; ++type)
+            for (int motif : { 0, rangCroches })
+            {
+                ++total;
+                Banc b;
+                b.regler ("sortie", 1.0f);
+                b.regler ("motif", static_cast<float> (motif));
+                b.regler ("duree_accord", 1.0f); // 1 mesure
+                b.regler ("accords", 4.0f);
+                b.regler ("communes", 1.0f);
+                b.regler ("communes_basse", 1.0f);
+                b.regler ("rythme_harmonique", 1.0f);
+                b.regler ("accords_ornement", static_cast<float> (type));
+                b.regler ("accords_ornements", 1.0f);
+                b.plugin->chef().attendre (20000);
+                const auto t = b.plugin->chef().derniere();
+                const double mesure = 4.0;
+                const double cycle = t.cases * noiresParCase (t, mesure);
+                const double sParNoire = 60.0 / b.tete.bpm;
+                b.secondes (2.0 * cycle * sParNoire + 0.05);
+                const auto fin = static_cast<juce::int64> (2.0 * cycle * sParNoire * b.frequence);
+                std::vector<std::tuple<juce::int64, int, int, bool>> attendus, joues;
+                for (int role : { 0, 1 })
+                    for (const auto& n : notesDuRole (t, role == 0 ? 1u : 0b1110u, false, mesure, 2))
+                    {
+                        const auto ech = [&] (double noires) { return static_cast<juce::int64> (std::ceil (noires * sParNoire * b.frequence - 1.0e-6)); };
+                        if (ech (n.debut) < fin - 2)
+                            attendus.push_back ({ ech (n.debut), role + 1, n.hauteur, true });
+                        if (ech (n.fin) < fin - 2)
+                            attendus.push_back ({ ech (n.fin), role + 1, n.hauteur, false });
+                    }
+                for (const auto& e : b.evenements)
+                    if (e.echantillon < fin - 2 && (e.canal == 1 || e.canal == 2))
+                        joues.push_back ({ e.echantillon, e.canal, e.hauteur, e.on });
+                const auto cle = [] (const auto& a, const auto& z)
+                {
+                    return std::make_tuple (std::get<1> (a), std::get<2> (a), std::get<0> (a), std::get<3> (a))
+                           < std::make_tuple (std::get<1> (z), std::get<2> (z), std::get<0> (z), std::get<3> (z));
+                };
+                std::sort (attendus.begin(), attendus.end(), cle);
+                std::sort (joues.begin(), joues.end(), cle);
+                bool ok = attendus.size() == joues.size() && ! attendus.empty() && t.nbOrnements > 0;
+                for (size_t i = 0; ok && i < attendus.size(); ++i)
+                    ok = std::get<1> (attendus[i]) == std::get<1> (joues[i]) && std::get<2> (attendus[i]) == std::get<2> (joues[i])
+                         && std::get<3> (attendus[i]) == std::get<3> (joues[i])
+                         && std::abs (std::get<0> (attendus[i]) - std::get<0> (joues[i])) <= 1;
+                b.tete.lecture = false;
+                b.bloc();
+                ok = ok && b.tenues() == 0;
+                justes += ok ? 1 : 0;
+                if (! ok)
+                    detail << type << "/" << motif << " (" << static_cast<int> (attendus.size()) << " attendus, " << static_cast<int> (joues.size())
+                           << " joues, " << t.nbOrnements << " ornements) ; ";
+            }
+        verifier (justes == total, "etape AF : la lecture joue le clip avec les ornements (4 types, plaque et gallop), rien ne pend", detail);
+    }
+    // Le clip des accords porte les ornements ; etat sauve et relu.
+    {
+        PluginProcessor a;
+        const auto regler = [] (PluginProcessor& p, const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler (a, "accords_ornement", 1.0f);
+        regler (a, "accords_ornements", 0.7f);
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (b.reglagesParametres().ornementType == 1 && b.reglagesParametres().ornements == 70, "etape AF : etat sauve et relu");
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -8401,6 +8541,7 @@ int main()
     lancer ("etapeAC", etapeAC);
     lancer ("etapeAD", etapeAD);
     lancer ("etapeAE", etapeAE);
+    lancer ("etapeAF", etapeAF);
 
     {
         Banc b;

@@ -121,6 +121,17 @@
         "licence": "a nous"
       },
       "test": "motifs"
+    },
+    {
+      "id": "accords-ornements",
+      "titre": "Ornements d'accords sur la voix du haut, tires par accord avec la graine (quantite = chance qu'un accord en porte un) : appoggiature (le degre de la gamme juste au-dessus, un ou deux demi-tons, sur le changement d'accord, la moitie de la premiere frappe et une noire au plus, resolue par degre descendant dans l'accord ; resolution a 0,8 de la force) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, sans septieme, entre les voix, jamais doublee, neuvieme deux fois sur trois, 0,85 de la force) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement ; pas si elle est deja dans l'accord d'avant). Forces et proportions SUPPOSE",
+      "niveau": "C",
+      "source": {
+        "ref": "Wikipedia, Nonchord tone et Added tone chord (lus le 2026-12-04) ; J. Peterson, Embellishing Tones, Open Music Theory (Gotham et al.), lu le 2026-12-05 : appoggiature usually on a strong part of the beat, left by step, more common left by motion downward ; anticipation a chord tone heard early, usually on a weaker part of the beat, left by a static note",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/embellishing-tones/",
+        "licence": "resume, aucun texte repris au-dela de courtes citations"
+      },
+      "test": "ornements"
     }
   ]
 }

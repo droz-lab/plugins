@@ -2,6 +2,7 @@
 
 #include "compost/accords.h"
 #include "compost/lignes.h"
+#include "compost/ornements.h"
 #include "compost/progression.h"
 #include "compost/savoir.h"
 #include "compost/voix.h"
@@ -88,6 +89,7 @@ struct Recette
     // Etape AE : "tension": true. La courbe de tension pilote velocites, registre, densite et cadence de chaque partie
     // (compost/tension.h). Faux : les fichiers d'avant, a l'octet.
     bool tension = false;
+    ReglagesOrnements ornements;       // etape AF : harmonie.ornements (quantite 0 : aucun, l'export d'avant)
 
     int voix = 0;                      // 0 = "auto"
     std::vector<Tessiture> tessitures; // vide = "defaut" (celles du profil d'ecriture)

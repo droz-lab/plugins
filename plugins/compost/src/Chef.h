@@ -174,6 +174,8 @@ constexpr int partieBasse = 0, partieAccords = 1, partieArpege = 2, partieMelodi
 // regle en k / 3 : lui en ajouter une deplacerait Arpege et Melodie dans les Sets existants). Un pupitre joue la batterie
 // quand son reglage "batterie" est allume ; il sort sur le canal 10 (General MIDI, regle batterie-gm).
 constexpr int partieBatterie = 4, nbRoles = 5;
+// Etape AF : la ligne des ornements d'accords (pas un role : elle joue avec les Accords, sur leur canal).
+constexpr int partieOrnements = 5;
 constexpr int canalBatterie = 10;
 // Les patrons proposes (savoir/batterie/patrons.json, sans les remplissages), dans un ordre fige : le rang est la valeur
 // du reglage "batterie_patron". Un patron ajoute a la base s'ajoute en fin de liste.
@@ -296,6 +298,10 @@ struct Reglages
     // joue l'emplacement (rang dans compost::partiesConnues, 0 : boucle). Sans : ni courbe ni profil (comme avant).
     int energie = energieAuto;
     int partie = 0;
+    // Etape AF (question 5 du 05/12, reponse b) : ornements d'accords, le type (compost::TypeOrnement : appoggiature,
+    // note ajoutee, anticipation, les trois) et la quantite en centiemes (0 : aucun, le son d'avant).
+    int ornementType = 0;
+    int ornements = 0;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -383,6 +389,13 @@ struct Table
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
     // Etape AE : velocite des accords de chaque case, en centiemes de la velocite du role (la courbe de tension) ; 0 : 100.
     std::uint8_t nuance[casesMax] {};
+    // Etape AF : ornements d'accords. Par case, les voix des accords que les frappes du motif ne jouent pas (bit v = voix
+    // v : la voix du haut d'un accord ornemente) ; la ligne "ornements" les joue a leur place, ornement compris, avec les
+    // notes ajoutees. Dates en cases comme les autres lignes, force du motif (la nuance de la case s'y applique a la
+    // lecture). Tout a 0 : pas d'ornement.
+    std::uint8_t sansVoix[casesMax] {};
+    int nbOrnements = 0;
+    NoteLigne ornements[notesLigneMax] {};
     char chiffrages[casesMax][chiffrageMax] {};
     int tonique = -1, gamme = -1; // reglages du chef qui l'a composee (nom du clip), -1 si inconnus
     int accords = 0;              // longueur du cycle de ces reglages : case k de la table = case k % accords du cycle
@@ -465,11 +478,13 @@ inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
     const NoteLigne* l = partie == partieBasse ? t.basse
                          : partie == partieArpege ? t.arpege
                          : partie == partieMelodie ? t.melodie
-                         : partie == partieBatterie ? t.batterie : nullptr;
+                         : partie == partieBatterie ? t.batterie
+                         : partie == partieOrnements ? t.ornements : nullptr;
     const int nb = partie == partieBasse ? t.nbBasse
                    : partie == partieArpege ? t.nbArpege
                    : partie == partieMelodie ? t.nbMelodie
-                   : partie == partieBatterie ? t.nbBatterie : 0;
+                   : partie == partieBatterie ? t.nbBatterie
+                   : partie == partieOrnements ? t.nbOrnements : 0;
     const int max = partie == partieBatterie ? notesBatterieMax : notesLigneMax;
     n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > max ? max : nb));
     return l;
@@ -517,6 +532,12 @@ bool conduitePossible (const compost::Base&, const Reglages&, std::string& erreu
 bool tableDe (const compost::Composition&, Table&, std::string& erreur);
 // Etape Y : raccourcit les frappes du motif d'accords (et des motifs des cases) a "gate" centiemes de leur duree.
 void appliquerGate (Table&, int gate) noexcept;
+// Etape AF : les ornements d'accords des reglages (type, quantite, graine) dans la table : compost::orner sur les notes
+// des accords telles que la lecture les joue (motifs, durees, gate), puis sansVoix et la ligne "ornements". Sans
+// ornement (quantite 0, mode hors douze pas) : tout a 0. Faux si la ligne ne tient pas (elle est alors vide).
+bool ecrireOrnements (const compost::Base&, const Reglages&, Table&, std::string& erreur);
+// Les noms du menu "Type d'ornement", dans l'ordre fige du reglage (rang = compost::TypeOrnement).
+constexpr int nbTypesOrnement = 4;
 
 // Recopie dans la table l'orthographe de la composition (compost::orthographier), pour la portee de l'interface.
 // Laisse "orthographiee" a faux si le systeme ne s'y prete pas.

@@ -5,6 +5,7 @@
 #include "compost/batterie.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
+#include "compost/ornements.h"
 
 #include <algorithm>
 #include <cmath>
@@ -393,15 +394,17 @@ double noiresParCase (const Table& t, double mesureNoires) noexcept
     return mesureNoires * mpa / apm;
 }
 
-std::vector<compost::NoteRythmee> notesDuRole (const Table& table, std::uint32_t voix, bool tenir, double mesureNoires, int cycles)
+namespace
 {
-    // Etape Y : chaque accord avec sa duree (ses cases) et son motif, lu depuis son debut. Une table d'avant (une case
-    // par accord, un seul motif) donne les memes notes que compost::rythmer.
-    auto t = table;
-    completerMotif (t);
+// Les accords d'un cycle de la table pour compost::rythmerAccords (etape Y), sur "cycles" tours ; "motifs" garde les
+// motifs compiles qu'ils pointent. Etape AF : une voix de sansVoix recoit une hauteur hors de 0 a 127 (une par voix :
+// jamais confondue avec une autre note, jamais tenue), retiree ensuite.
+std::vector<compost::AccordRythme> accordsDeTable (const Table& t, double mesureNoires, int cycles, std::vector<compost::MotifCompile>& motifs,
+                                                   bool masquer)
+{
     const int cases = std::clamp (t.cases, 0, casesMax);
     const double l = noiresParCase (t, mesureNoires);
-    std::vector<compost::MotifCompile> motifs;
+    motifs.clear();
     motifs.push_back (motifDe (t));
     for (int j = 0; j < t.nbAutres; ++j)
     {
@@ -416,10 +419,118 @@ std::vector<compost::NoteRythmee> notesDuRole (const Table& table, std::uint32_t
                 continue; // la suite d'un accord commence avant
             const int j = std::clamp (static_cast<int> (t.motifDe[c]), 0, t.nbAutres);
             const int n = std::min (longueurDe (t, c), cases - c);
-            accords.push_back ({ &motifs[static_cast<size_t> (j)], std::vector<int> (std::begin (t.hauteurs[c]), std::end (t.hauteurs[c])),
-                                 (static_cast<double> (k) * cases + c) * l, n * l });
+            std::vector<int> h (std::begin (t.hauteurs[c]), std::end (t.hauteurs[c]));
+            if (masquer)
+                for (int v = 0; v < voixTable; ++v)
+                    if ((t.sansVoix[c] & (1u << v)) != 0)
+                        h[static_cast<size_t> (v)] = -1000 - v;
+            accords.push_back ({ &motifs[static_cast<size_t> (j)], std::move (h), (static_cast<double> (k) * cases + c) * l, n * l });
         }
-    return compost::rythmerAccords (accords, tenir, voix);
+    return accords;
+}
+}
+
+std::vector<compost::NoteRythmee> notesDuRole (const Table& table, std::uint32_t voix, bool tenir, double mesureNoires, int cycles)
+{
+    // Etape Y : chaque accord avec sa duree (ses cases) et son motif, lu depuis son debut. Une table d'avant (une case
+    // par accord, un seul motif) donne les memes notes que compost::rythmer.
+    auto t = table;
+    completerMotif (t);
+    std::vector<compost::MotifCompile> motifs;
+    const auto accords = accordsDeTable (t, mesureNoires, cycles, motifs, true);
+    auto notes = compost::rythmerAccords (accords, tenir, voix);
+    // Etape AF : les voix laissees a la ligne des ornements se retirent, la ligne s'ajoute (aux voix du haut). Comme la
+    // lecture : les frappes sans ces voix, la ligne sur le canal des accords.
+    const bool orne = t.nbOrnements > 0 || std::any_of (std::begin (t.sansVoix), std::end (t.sansVoix), [] (std::uint8_t m) { return m != 0; });
+    if (! orne)
+        return notes;
+    notes.erase (std::remove_if (notes.begin(), notes.end(), [] (const compost::NoteRythmee& n) { return n.hauteur < 0; }), notes.end());
+    if ((voix & (1u << (voixTable - 1))) != 0)
+    {
+        for (const auto& n : notesDeLigne (t, partieOrnements, mesureNoires, cycles))
+        {
+            auto x = n;
+            x.voix = voixTable - 1;
+            notes.push_back (x);
+        }
+        std::stable_sort (notes.begin(), notes.end(), [] (const compost::NoteRythmee& a, const compost::NoteRythmee& b)
+                          { return a.debut < b.debut - 1.0e-9 || (a.debut <= b.debut + 1.0e-9 && a.voix < b.voix); });
+    }
+    return notes;
+}
+
+bool ecrireOrnements (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
+{
+    std::fill (std::begin (t.sansVoix), std::end (t.sansVoix), std::uint8_t { 0 });
+    t.nbOrnements = 0;
+    if (r.ornements <= 0 || t.cases <= 0 || r.gamme < 0 || r.gamme >= nbModes)
+        return true;
+    const auto* mode = base.mode (modesDuPlugin[r.gamme]);
+    const auto* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr || s->periode != 12 || mode->gamme.periode != 12)
+        return true; // pas de gamme en douze pas : pas d'ornement (comme l'orthographe)
+    std::vector<int> gamme;
+    for (int x : mode->gamme.classes())
+        gamme.push_back (((x + r.tonique) % 12 + 12) % 12);
+    auto tc = t;
+    completerMotif (tc);
+    const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : r.mesureNoires;
+    const double l = noiresParCase (tc, mesure);
+    if (! (l > 1.0e-9))
+        return true;
+    std::vector<compost::MotifCompile> motifs;
+    const auto accords = accordsDeTable (tc, mesure, 1, motifs, false);
+    const std::uint32_t haut = ((1u << voixTable) - 1u) & ~1u;
+    compost::ReglagesOrnements ro;
+    ro.type = static_cast<compost::TypeOrnement> (std::clamp (r.ornementType, 0, nbTypesOrnement - 1));
+    ro.quantite = std::clamp (r.ornements, 0, 100) / 100.0;
+    ro.graine = static_cast<std::uint64_t> (std::max (0, r.graine));
+    const auto ornes = compost::orner (compost::rythmerAccords (accords, false, haut), accords, gamme, ro);
+    if (ornes.ornements.empty())
+        return true;
+    // Les cases de chaque accord dont la voix du haut change : elle passe a la ligne.
+    std::vector<int> premiereCase;
+    for (int c = 0; c < tc.cases; ++c)
+        if (suiteDe (tc, c) == 0)
+            premiereCase.push_back (c);
+    const auto accordDe = [&] (double debut)
+    {
+        int ia = -1;
+        for (size_t i = 0; i < accords.size(); ++i)
+            if (debut >= accords[i].debut - 1.0e-6)
+                ia = static_cast<int> (i);
+        return ia;
+    };
+    for (size_t i = 0; i < accords.size() && i < premiereCase.size(); ++i)
+        if (ornes.dessusChange[i])
+        {
+            const int c0 = premiereCase[i];
+            for (int c = c0; c < std::min (tc.cases, c0 + std::max (1, longueurDe (tc, c0))); ++c)
+                t.sansVoix[c] = static_cast<std::uint8_t> (1u << (voixTable - 1));
+        }
+    int n = 0;
+    for (const auto& note : ornes.notes)
+    {
+        const int ia = accordDe (note.debut);
+        const bool dessus = note.voix == voixTable - 1 && ia >= 0 && ornes.dessusChange[static_cast<size_t> (ia)];
+        if (! dessus && note.voix != ornes.voixAjoutee)
+            continue;
+        if (n >= notesLigneMax)
+        {
+            t.nbOrnements = 0;
+            std::fill (std::begin (t.sansVoix), std::end (t.sansVoix), std::uint8_t { 0 });
+            erreur = "ornements d'accords : plus de " + std::to_string (notesLigneMax) + " notes, refuses";
+            return false;
+        }
+        auto& x = t.ornements[n++];
+        x = {};
+        x.debut = static_cast<float> (note.debut / l);
+        x.fin = static_cast<float> (note.fin / l);
+        x.hauteur = static_cast<std::uint8_t> (std::clamp (note.hauteur, 0, 127));
+        x.force = static_cast<std::uint8_t> (std::clamp (note.force, 1, 255));
+    }
+    t.nbOrnements = n;
+    return true;
 }
 
 std::vector<compost::NoteRythmee> notesDeLigne (const Table& t, int partie, double mesureNoires, int cycles)
@@ -492,7 +603,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     if (r.gamme < 0 || r.gamme >= nbModes || r.style < 0 || r.style >= nbStyles || r.tonique < 0 || r.tonique > 11
         || r.accords < 2 || r.accords > 8 || (r.sons != 3 && r.sons != 4) || (r.accordsParMesure != 1 && r.accordsParMesure != 2)
         || (r.mesuresParAccord != 1 && r.mesuresParAccord != 2 && r.mesuresParAccord != 4) || (r.mesuresParAccord > 1 && r.accordsParMesure != 1)
-        || r.gateAccords < 10 || r.gateAccords > 100
+        || r.gateAccords < 10 || r.gateAccords > 100 || r.ornementType < 0 || r.ornementType >= nbTypesOrnement
+        || r.ornements < 0 || r.ornements > 100
         || std::any_of (r.parCase.duree.begin(), r.parCase.duree.end(), [] (int d) { return d < 0 || d >= nbDureesCase; })
         || std::any_of (r.parCase.motif.begin(), r.parCase.motif.end(), [] (int m) { return m < 0 || m > nbMotifs; })
         || r.motif < 0 || r.motif >= nbMotifs
@@ -560,7 +672,13 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
          + (r.styleAncien ? std::string (", \"cadence\": 0, \"repetition\": 0") // l'etat d'avant le rang : le calcul d'avant
             : r.rythmeHarmonique == 1 ? std::string (", \"repetition\": 0")
                                     : r.rythmeHarmonique == 2 ? std::string (", \"repetition\": 0.35, \"acceleration\": 1") : std::string())
-         + (r.motif > 0 ? std::string (", \"motif\": ") + chaineJson (motifsDuPlugin[r.motif]) : std::string()) + " },\n";
+         + (r.motif > 0 ? std::string (", \"motif\": ") + chaineJson (motifsDuPlugin[r.motif]) : std::string())
+         // Etape AF : les ornements d'accords (la ligne de commande les pose sur son export ; le plugin, sur sa table).
+         + (r.ornements > 0 ? std::string (", \"ornements\": { \"type\": \"")
+                                  + compost::nomOrnement (static_cast<compost::TypeOrnement> (std::clamp (r.ornementType, 0, nbTypesOrnement - 1)))
+                                  + "\", \"quantite\": " + centiemes (r.ornements) + " }"
+                            : std::string())
+         + " },\n";
     j += "  \"sections\": [\n";
     // La progression choisie (etape G) : ses accords, imposes a toutes les cases. Sinon les cases saisies (etape 4) :
     // une liste, "?" pour une case libre. Sans case imposee, "auto" : la recette d'avant.
@@ -1258,6 +1376,13 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
             alerte.resize (sizeof (t.alerte) - 1);
         std::memcpy (t.alerte, alerte.data(), alerte.size());
         t.alerte[alerte.size()] = 0;
+    }
+    // Etape AF : les ornements d'accords, sur les notes que la lecture joue (motifs, durees et gate poses).
+    if (std::string refus; ! ecrireOrnements (base, r, t, refus) && t.alerte[0] == 0)
+    {
+        refus.resize (std::min (refus.size(), sizeof (t.alerte) - 1));
+        std::memcpy (t.alerte, refus.data(), refus.size());
+        t.alerte[refus.size()] = 0;
     }
     // Etape Y : une basse tenue sur un accord de plusieurs cases tient tout l'accord (pas une note par case).
     if (d.decoupee && r.basseJeu == 1 && t.nbBasse > 1)

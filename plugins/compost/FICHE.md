@@ -135,6 +135,12 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   Couplet, Refrain... d'apres la forme) donne son profil : registre et densite de la melodie, ouverture de l'arpege,
   densite de la batterie et de l'arpege, cadence de fin de phrase (regle `forme-profil`). Reglage "Energie de cette
   partie" ; Sans : le calcul d'avant.
+- Ornements d'accords (etape AF, 0.1.24, moteur 0.24.0 ; `compost::orner`, regle `accords-ornements`) : poses sur les
+  notes des accords telles que la lecture les joue (motifs, durees par case, gate). Dans la table : `sansVoix` (par case,
+  la voix du haut que les frappes ne jouent plus) et la ligne `ornements` (cette voix, ornement compris, et les notes
+  ajoutees), jouee sur le canal des accords avec la nuance de sa case ; le clip et la portee font le meme calcul
+  (`notesDuRole`). La ligne de commande les lit dans `harmonie.ornements` (type, quantite) et les pose sur son export ;
+  elle fusionne les accords repetes d'un plaque (le plugin non) : memes regles, pas forcement les memes accords ornes.
 - Pupitres : le premier chef declare dans le processus du DAW (le meneur) recopie sa table, depuis son fil, dans
   une diffusion commune (meme regle : SpinLock, `ScopedTryLock` cote audio). Un pupitre la lit et joue son role.
   Sans chef : il se tait et le dit.
@@ -245,6 +251,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | rythme_harmonique | Rythme harmonique (crans, derriere "Plus" des Accords, chef seulement) | Style, Par case, Accelere | Style | Etape AD (0.1.22, question 3 de Fx du 05/12, reponse a). Style : une case peut reprendre l'accord de la case d'avant, avec la probabilite mesuree du style (pop rock 0,356 par case, Billboard et Rock Corpus ; les autres styles n'ont pas de durees dans leurs corpus : aucune reprise), un peu plus en debut de phrase (acceleration 0,15). Par case : un accord nouveau a chaque case (avant 0.1.22). Accelere : reprises en debut de phrase seulement (repetition 0,35, acceleration 1 : SUPPOSE hors pop rock). Change la liste des progressions. Range dans les emplacements (absent d'un etat d'avant : Style). 73e reglage, en fin de liste. Nom vu par l'hote : "Accords : rythme harmonique" |
 | energie_partie | Energie de cette partie (crans sur une rangee, dans la rangee de la forme, entre la bande des parties et Enchainer, chef seulement) | Auto, Sans, Nue, Calme, Moy., Haute, Pleine (0,15 / 0,35 / 0,5 / 0,7 / 0,9) | Auto | Etape AE (0.1.23). Auto : le profil de la partie jouee (refrain 0,8, plus haut de 2 demi-tons, plus dense ; couplet 0,45 ; intro et outro 0,3, plus nues ; montee qui monte ; cadence conclusive au refrain, a l'outro et a la coda, ouverte a l'intro, au pont, a la montee, au break et au solo ; Boucle : 0,5, neutre). Les velocites de tous les roles suivent la courbe de tension (0,7 + 0,6 x tension) ; une energie donnee remplace celle du profil (densite et registre suivent). Sans : ni courbe ni profil (le calcul d'avant ; un etat d'avant l'etape AE s'ouvre en Sans). La cadence de la partie change la liste des progressions. Range dans les emplacements. 74e reglage, en fin de liste. Nom vu par l'hote : "Partie : energie" |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
+| accords_ornement | Ornement (menu, derriere "Plus" des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
+| accords_ornements | Quantite (curseur, a cote du menu Ornement) | 0 a 100 % | 0 % | Etape AF (0.1.24). Chance qu'un accord porte un ornement, tiree par accord avec la graine (memes reglages, memes ornements ; plus de quantite garde ceux d'avant et en ajoute). 0 % : aucun, le son d'avant (un etat d'avant le prend). Range dans les emplacements, suivi par les pupitres. 76e reglage. Nom vu par l'hote : "Accords : ornements" |
 | motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7. Plus automatisable depuis 0.1.19 |
 | style | (muet) | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.11. Un etat d'avant : la famille devient des poids (Classique -> Classique ; Rock/Pop/Folk, Electro, Perso -> Pop rock ; Jazz/Funk/Hip-hop -> Jazz, un peu de Soul et funk), et sert a redonner la progression d'un etat d'avant 0.0.10. Plus automatisable depuis 0.1.19 |
@@ -677,7 +685,13 @@ fins de phrase ; liees sans perte de duree ; glide court entre notes differentes
 (`etapeZM`) : cinq reglages apres tous les autres (72), defauts, emplacements et pupitres ; toutes densites et formes
 dans la table ; rondes, liees et glide dans la table ; etat garde, etat 0.1.17 relu (Croches reste Croches) ; forme et
 glide entre chef et pupitre ; interface (etendue en notes, rangee de la melodie dans la fenetre, curseur des rondes aux
-croches) ; huit rendus `zm-*`.
+croches) ; huit rendus `zm-*`. Etape AF : moteur (`compost_moteur`, test "ornements" : quantite 0 sans
+effet, appoggiature d'un degre au-dessus resolue dans l'accord, note ajoutee neuvieme ou sixte dans la gamme jamais
+doublee, anticipation une croche avant, une hauteur une note a la fois, deterministe, plus de quantite garde les
+ornements d'avant, recette lue et refusee hors bornes, export d'avant a l'octet a 0 %) ; mesures
+(`compost_moteur_ornements --verifier`, `recettes/ecoute/mesures-af.md`) ; plugin (`etapeAF` : deux reglages en fin
+de liste, defauts, emplacements, pupitres ; recette ; table ; la lecture joue le clip pour les quatre types, plaque et
+gallop, rien ne pend ; etat).
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
@@ -687,6 +701,11 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Chaine 6, etape AF (0.1.24). SUPPOSE : resolution de l'appoggiature a 0,8 de la force, note ajoutee a 0,85 ;
+  neuvieme deux fois sur trois (sinon la sixte) ; appoggiature toujours par-dessus (Open Music Theory : resolution
+  descendante plus courante) ; anticipation rejouee au changement (pas liee) ; pas de note ajoutee sous le sol 3 ;
+  "Les trois" en quatrieme valeur du menu ; menu et quantite derriere "Plus" des Accords (regle 18).
 
 - Chaine 6, etape AE (0.1.23). SUPPOSE : les valeurs des profils (energie, densite, registre, cadence, pente ; seul le
   sens des ecarts est source : Van Balen et al. 2013 pour le refrain, Solberg 2014 pour l'electro) ; les poids de la
@@ -713,7 +732,7 @@ Set, repli par memoire partagee entre processus.
   de 10 a 100 % (pas de liaison au-dela), 100 % par defaut ; le motif d'un accord de plusieurs cases se lit depuis son
   debut ; une basse tenue tient tout l'accord, les autres jeux de basse et l'arpege (redemarrage "a chaque accord")
   repartent a chaque case de la grille d'unite ; les deux menus de la case sont dans le bandeau du selecteur, sous les
-  accords du mode. Ornements d'accords : pas encore construits (reste de l'etape, NOTES.md).
+  accords du mode. Ornements d'accords : construits a l'etape AF de la chaine 6 (0.1.24).
 - Chaine 5, etape YB (0.1.16). SUPPOSE : rythmes des jeux reggae, tumbao (la quinte puis l'accord suivant anticipe),
   funk et ordre du shuffle (1 3 5 6 7 6 5 3) deduits des sources ; dessins cales sur la mesure de 4 temps ; le
   remplissage garde la vitesse x1 ; ordre du menu et de l'echelle des jeux de basse. A trancher (PALIER-4.md,

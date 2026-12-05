@@ -521,7 +521,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     if (l.objet (o, "", "harmonie", h))
     {
         l.champsConnus (h, "harmonie.", { "sons", "accords_par_mesure", "depart_tonique", "boucle", "motif", "cadence", "phrase",
-                                          "repetition", "acceleration" });
+                                          "repetition", "acceleration", "ornements" });
         l.entier (h, "harmonie.", "sons", false, 3, 4, rec.sons);
         l.entier (h, "harmonie.", "accords_par_mesure", false, 1, 2, rec.accordsParMesure);
         l.booleen (h, "harmonie.", "depart_tonique", rec.departTonique);
@@ -532,6 +532,15 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         l.entier (h, "harmonie.", "phrase", false, 0, 256, rec.phrase);
         l.taux (h, "harmonie.", "repetition", 0.0, 0.9, true, rec.repetition);
         l.taux (h, "harmonie.", "acceleration", 0.0, 1.0, true, rec.acceleration);
+        // Etape AF (regle accords-ornements) : "ornements": { "type": ..., "quantite": 0 a 1 }. Absent : aucun.
+        Vue orn;
+        if (! l.echoue() && l.objet (h, "harmonie.", "ornements", orn))
+        {
+            l.champsConnus (orn, "harmonie.ornements.", { "type", "quantite" });
+            if (const int t = choix (l, orn, "harmonie.ornements.", "type", { "appoggiature", "ajoutee", "anticipation", "melange" }); t >= 0)
+                rec.ornements.type = static_cast<TypeOrnement> (t);
+            l.taux (orn, "harmonie.ornements.", "quantite", 0.0, 1.0, false, rec.ornements.quantite);
+        }
     }
     if (! l.echoue() && rec.accordsParMesure == 2 && rec.temps % 2 != 0)
         l.signaler ("harmonie.accords_par_mesure", "2 accords par mesure demandent une mesure a 2 ou 4 temps");

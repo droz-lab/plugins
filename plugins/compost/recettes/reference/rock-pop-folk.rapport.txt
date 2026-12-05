@@ -1,4 +1,4 @@
-Compost, moteur 0.23.0, format de base 1
+Compost, moteur 0.24.0, format de base 1
 Recette : Boucle pop en sol ; sol ionien, style rock-pop-folk, tempo 112, mesure 4/4, graine 20261201
 
 Section Couplet : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

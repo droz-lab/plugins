@@ -29,7 +29,9 @@ enum class Usage : std::uint16_t
     melodieForme = 10,      // la densite d'une mesure en forme melangee (regle melodie-forme) ; mesure = rang de la paire, pas = mesure dans la phrase
     melodiePassage = 11,    // un intervalle rempli de notes de passage (regle melodie-passage) ; mesure = case, pas = demi-noire de la note
     melodieSilence = 12,    // une note raccourcie de moitie (regle melodie-silences) ; mesure = case, pas = quart de noire de la note
-    tenue = 13              // une case qui reprend l'accord d'avant (regle progression-repetition) ; mesure = case, pas = essai (0 : generateur)
+    tenue = 13,             // une case qui reprend l'accord d'avant (regle progression-repetition) ; mesure = case, pas = essai (0 : generateur)
+    accordOrnement = 14     // un ornement d'accord (regle accords-ornements) ; mesure = rang de l'accord, pas 0 : porte-t-il un ornement,
+                            // pas 1 : lequel (melange), pas 2 : neuvieme ou sixte (note ajoutee)
 };
 
 // Qui tire. Memes regles que les usages. 0 : l'harmonie, commune a tous les roles.

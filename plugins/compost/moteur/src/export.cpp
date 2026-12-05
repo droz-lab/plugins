@@ -102,6 +102,22 @@ struct Note
 
 // Un accord tenu (meme accord que la case d'avant) a la meme disposition (voix.h) : ses notes se
 // prolongent au lieu d'etre rejouees.
+// Etape AF : les classes absolues (0 = do) de la gamme de la recette ; vide si le mode ou la tonique ne se lisent pas.
+std::vector<int> gammeAbsolue (const Base& base, const Recette& r)
+{
+    const auto* mode = base.mode (r.mode);
+    const auto* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr || s->periode != 12 || mode->gamme.periode != 12)
+        return {};
+    const auto t = s->lireNote (r.tonique);
+    if (! t)
+        return {};
+    std::vector<int> g;
+    for (int x : mode->gamme.classes())
+        g.push_back (((x + s->classeNote (*t)) % 12 + 12) % 12);
+    return g;
+}
+
 bool tenu (const Composition& c, size_t k)
 {
     return k > 0 && c.accords[k] == c.accords[k - 1] && c.realisation.hauteurs[k] == c.realisation.hauteurs[k - 1];
@@ -292,7 +308,49 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     // avec la force de chaque frappe. Sans motif, le chemin d'avant, a l'octet.
     const Motif* motif = r.motif.empty() ? nullptr : base.motif (r.motif);
     const auto compile = motif != nullptr ? compiler (*motif) : MotifCompile {};
-    if (motif != nullptr && ! plaque (compile))
+    // Etape AF (regle accords-ornements) : avec des ornements, les notes des accords passent par compost::orner. Sans
+    // motif, le plaque (un accord repris tient, comme le chemin d'avant).
+    const std::vector<int> gamme = gammeAbsolue (base, r);
+    if (r.ornements.quantite > 0.0 && ! gamme.empty())
+    {
+        const double noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
+        MotifCompile plaqueCompile;
+        plaqueCompile.frappes.push_back ({ 0.0, 1.0, voixToutes, forceAttaque });
+        const MotifCompile& jeu = motif != nullptr ? compile : plaqueCompile;
+        const bool avecPlaque = motif == nullptr || plaque (compile);
+        auto hauteurs = c.realisation.hauteurs;
+        int decalage = premiere;
+        if (c.basseLibre)
+        {
+            for (auto& h : hauteurs)
+                h.insert (h.begin(), h.empty() ? 0 : h.front() - 12);
+            decalage = 1;
+        }
+        std::vector<AccordRythme> accords;
+        for (size_t k = 0; k < n; ++k)
+        {
+            if (avecPlaque && ! accords.empty() && tenu (c, k))
+            {
+                accords.back().duree += noiresParCase;
+                continue;
+            }
+            accords.push_back ({ &jeu, hauteurs[k], static_cast<double> (k) * noiresParCase, noiresParCase });
+        }
+        const auto masque = voixToutes & ~((1u << static_cast<unsigned> (decalage)) - 1u);
+        ReglagesOrnements ro = r.ornements;
+        ro.graine = r.graine;
+        const auto ornes = orner (rythmerAccords (accords, false, masque), accords, gamme, ro);
+        for (const auto& nr : ornes.notes)
+        {
+            const auto tick = [] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * ticksNoire)); };
+            const auto d = tick (nr.debut), f = tick (nr.fin);
+            const int p = parVoix ? std::clamp (nr.voix - decalage, 0, pistes - 1) : 0;
+            if (f > d)
+                notes[static_cast<size_t> (p)].push_back ({ nr.hauteur, d, f, velociteCase (c, std::clamp (r.velocite * nr.force / forceAttaque, 1, 127),
+                                                                                              nr.debut / noiresParCase) });
+        }
+    }
+    else if (motif != nullptr && ! plaque (compile))
     {
         const double noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
         // Basse libre (voix elastiques) : rythmer lit la voix 0 comme la basse du motif ; on lui donne une voix de basse
