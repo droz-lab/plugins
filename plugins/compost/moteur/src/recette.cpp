@@ -232,7 +232,10 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         auto& rb = roles.reglagesBasse;
         l.champsConnus (b, "roles.basse.", { "jeu", "approche", "registre" });
         if (const int j = choix (l, b, "roles.basse.", "jeu", { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante", "croches", "contretemps", "pedale",
-                                                                         "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao", "funk", "shuffle" }); j >= 0)
+                                                                         "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao", "funk", "shuffle",
+                                                                         // Etape AG : les jeux ajoutes (meme ordre que compost::JeuBasse).
+                                                                         "roulante", "psytrance", "pointee", "galop", "slap", "dub", "drum-and-bass",
+                                                                         "hip-hop", "bossa", "afrobeat" }); j >= 0)
         {
             rb.jeu = static_cast<JeuBasse> (j);
             rb.jeuDonne = true;
@@ -353,7 +356,8 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         // Batterie (paliers/PALIER-4.md 7 ; regles batterie-*) : un patron, ou un style et une densite (1 = le plus simple).
         roles.batterie = true;
         auto& rt = roles.reglagesBatterie;
-        l.champsConnus (ba, "roles.batterie.", { "patron", "style", "densite", "basse_kick", "remplissage", "vitesse" });
+        l.champsConnus (ba, "roles.batterie.", { "patron", "style", "densite", "basse_kick", "remplissage", "vitesse",
+                                                 "swing", "fantomes", "ouverture" });
         const bool parPatron = ba.hasObjectMember ("patron"), parStyle = ba.hasObjectMember ("style");
         if (parPatron == parStyle)
             l.signaler ("roles.batterie", "attendu \"style\" (avec ou sans \"densite\") ou \"patron\", l'un des deux");
@@ -393,6 +397,10 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
             rt.remplissage = static_cast<Remplissage> (f);
         if (const int v = choix (l, ba, "roles.batterie.", "vitesse", { "/4", "/2", "x1", "x2", "x4" }); v >= 0)
             rt.vitesse = std::ldexp (1.0, v - 2); // 1/4, 1/2, 1, 2, 4
+        // Etape AG (regles rythme-ternaire, batterie-fantomes, batterie-ouverture) : 0 a 1.
+        l.taux (ba, "roles.batterie.", "swing", 0.0, 1.0, false, rt.swing);
+        l.taux (ba, "roles.batterie.", "fantomes", 0.0, 1.0, false, rt.fantomes);
+        l.taux (ba, "roles.batterie.", "ouverture", 0.0, 1.0, false, rt.ouverture);
     }
     if (! l.echoue() && roles.aucun())
         l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\" ou \"batterie\"");
@@ -468,8 +476,9 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Recette rec;
     const Vue o = racine;
     l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "styles", "tempo", "graine", "mesure", "harmonie",
-                             "sections", "voix", "export", "roles", "tension" });
+                             "sections", "voix", "export", "roles", "tension", "ternaire" });
     l.booleen (o, "", "tension", rec.tension); // etape AE
+    l.booleen (o, "", "ternaire", rec.ternaire); // etape AG (regle rythme-ternaire)
     int format = 0;
     l.entier (o, "", "recette", true, 1, 1, format);
     l.texte (o, "", "titre", false, rec.titre);
@@ -1070,6 +1079,9 @@ Composition composer (const Base& base, const Recette& lue)
         }
         c.avis = critiquerMelodieAccords (base, c);
     }
+    // Etape AG : les reglages de jeu de la batterie (sans courbe de tension ; avec, ils se posent dans le bloc suivant).
+    if (rec.roles.batterie && ! rec.tension)
+        reglerBatterie (c.batterie, rec.roles.reglagesBatterie);
     // Etape AE : la courbe de tension, lue par tous les roles (velocites ; densite de la partie pour la batterie et
     // l'arpege). Les accords la lisent a l'export (velocite de chaque case).
     if (rec.tension)
@@ -1085,6 +1097,8 @@ Composition composer (const Base& base, const Recette& lue)
             eclaircirArpege (c.arpege, profil.densite, debut, fin);
             debut = fin;
         }
+        if (rec.roles.batterie)
+            reglerBatterie (c.batterie, rec.roles.reglagesBatterie); // etape AG : apres l'eclaircie (fantomes du patron), avant la nuance
         if (! memePartie (rec))
             c.realisation.remarques.push_back ("tension : plusieurs parties, registre et densite de la melodie gardes pour toute "
                                                "la piece (une partie seule les regle selon son profil)");

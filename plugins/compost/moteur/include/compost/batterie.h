@@ -14,6 +14,7 @@
 namespace compost
 {
 struct Composition;
+struct Recette;
 
 struct InstrumentBatterie
 {
@@ -44,6 +45,19 @@ LigneRole jouerBatterie (const Base&, const Composition&, const ReglagesBatterie
 // La basse posee recalee sur le kick de la batterie (Suit ou Evite) : la cible de chaque case, rythme du kick. Libre :
 // la ligne rendue telle quelle.
 LigneRole basseSurKick (const Composition&, const LigneRole& basse, const LigneRole& batterie, BasseKick);
+
+// Etape AG (question 6 b de Fx ; regles batterie-fantomes, batterie-ouverture) : les reglages de jeu, apres le patron
+// et la basse calee sur le kick (qui juge les kicks sur les forces du patron), avant la courbe de tension.
+// Ouverture du charley : sur chaque mesure, round(4 x ouverture) charleys fermes des contretemps de croche deviennent
+// ouverts, dans l'ordre "et" du 4, du 2, du 3, du 1 (le charley ouvert du "et" du 4 qui relance la mesure, puis les
+// contretemps de la house) ; un contretemps sans charley ferme n'en gagne pas. Force des fantomes : les notes a la
+// force fantome du patron prennent fantomes x la force d'une attaque (0,35 : 30, celle d'avant ; 0 : elles se taisent).
+// Le swing ne se pose pas ici : il se pose avec le ternaire, au dernier moment (compost/ternaire.h).
+void reglerBatterie (LigneRole&, const ReglagesBatterie&);
+
+// Etape AG (regle rythme-ternaire) : le swing de chaque role a l'export. Ternaire : 1 partout ; la batterie prend le plus
+// grand de son swing et du ternaire ; la basse calee sur le kick (Suit, Evite) prend celui de la batterie.
+SwingRoles swingDesRoles (const Base&, const Recette&);
 
 const char* nomBasseKick (BasseKick);
 const char* nomRemplissage (Remplissage);

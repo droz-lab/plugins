@@ -29,3 +29,4 @@ void essaisBatterie (const std::filesystem::path& exemples, const std::filesyste
 void essaisNavigateur (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // navigateur de progressions, formes du morceau
 void essaisTension (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // courbe de tension, profils des parties
 void essaisOrnements (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // ornements d'accords
+void essaisTernaire (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // ternaire, swing, fantomes, ouverture du charley

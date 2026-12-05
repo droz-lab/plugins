@@ -2,6 +2,7 @@
 #include "compost/recette.h"
 
 #include "compost/batterie.h"
+#include "compost/ternaire.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
 #include "compost/tension.h"
@@ -408,6 +409,20 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         }
     }
 
+    // Etape AG : les accords en ternaire (dates en tics, ramenees en noires pour le calcul commun).
+    if (r.ternaire)
+        for (auto& liste : notes)
+            for (auto& note : liste)
+            {
+                NoteRythmee x;
+                x.debut = static_cast<double> (note.debut) / ticksNoire;
+                x.fin = static_cast<double> (note.fin) / ticksNoire;
+                std::vector<NoteRythmee> une { x };
+                ternariser (une, 1.0);
+                note.debut = static_cast<std::uint32_t> (std::llround (une[0].debut * ticksNoire));
+                note.fin = std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * ticksNoire)));
+            }
+
     std::vector<std::uint8_t> o;
     for (std::uint8_t b : { 'M', 'T', 'h', 'd' })
         o.push_back (b);
@@ -448,10 +463,14 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         ecrirePiste (o, ev, fin);
         return true;
     };
-    const auto deLigne = [&] (const LigneRole& l)
+    // Etape AG (regle rythme-ternaire) : le swing de chaque role, pose ici seulement (la composition reste ecrite droit).
+    const auto swing = swingDesRoles (base, r);
+    const auto deLigne = [&] (const LigneRole& l, double sw)
     {
         std::vector<Note> liste;
-        for (const auto& nr : l.notes)
+        auto notesLigne = l.notes;
+        ternariser (notesLigne, sw);
+        for (const auto& nr : notesLigne)
         {
             const auto d = static_cast<std::uint32_t> (std::llround (nr.debut * ticksNoire));
             const auto f = std::min (fin, static_cast<std::uint32_t> (std::llround (nr.fin * ticksNoire)));
@@ -468,9 +487,10 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         std::vector<Note> tout;
         for (const auto& l : notes)
             tout.insert (tout.end(), l.begin(), l.end());
-        for (const LigneRole* l : { &c.basse, &c.arpege, &c.melodie })
+        for (const auto& [l, sw] : { std::pair<const LigneRole*, double> { &c.basse, swing.basse }, { &c.arpege, swing.arpege },
+                                     { &c.melodie, swing.melodie } })
         {
-            const auto x = deLigne (*l);
+            const auto x = deLigne (*l, sw);
             tout.insert (tout.end(), x.begin(), x.end());
         }
         std::stable_sort (tout.begin(), tout.end(), [] (const Note& a, const Note& b) {
@@ -493,7 +513,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         }
         if (! piste ("Compost", 0, fusion))
             return {};
-        if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie)))
+        if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
         return o;
     }
@@ -524,10 +544,10 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         {
             const std::uint8_t canal = static_cast<std::uint8_t> (so.canal);
             bool ok = true;
-            if (so.role == "basse") ok = piste (so.nom, canal, mono (deLigne (c.basse)));
-            else if (so.role == "arpege") ok = piste (so.nom, canal, mono (deLigne (c.arpege)));
-            else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie)));
-            else if (so.role == "batterie") ok = piste (so.nom, canal, deLigne (c.batterie)); // polyphonique : un instrument par note
+            if (so.role == "basse") ok = piste (so.nom, canal, mono (deLigne (c.basse, swing.basse)));
+            else if (so.role == "arpege") ok = piste (so.nom, canal, mono (deLigne (c.arpege, swing.arpege)));
+            else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie, swing.melodie)));
+            else if (so.role == "batterie") ok = piste (so.nom, canal, deLigne (c.batterie, swing.batterie)); // polyphonique : un instrument par note
             else ok = i < notes.size() && piste (so.nom, canal, mono (notes[i++]));
             if (! ok)
                 return {};
@@ -536,17 +556,17 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     }
     if (roles)
     {
-        if (r.roles.basse && ! piste ("Basse", 0, deLigne (c.basse)))
+        if (r.roles.basse && ! piste ("Basse", 0, deLigne (c.basse, swing.basse)))
             return {};
         for (int p = 0; p < pistes; ++p)
             if (! piste (r.pistes == Pistes::voix ? "Voix " + std::to_string (p + 1 + premiere) : std::string ("Accords"), 1,
                          notes[static_cast<size_t> (p)]))
                 return {};
-        if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege)))
+        if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege, swing.arpege)))
             return {};
-        if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie)))
+        if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie, swing.melodie)))
             return {};
-        if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie)))
+        if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
         return o;
     }

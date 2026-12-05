@@ -89,6 +89,9 @@ struct Recette
     // Etape AE : "tension": true. La courbe de tension pilote velocites, registre, densite et cadence de chaque partie
     // (compost/tension.h). Faux : les fichiers d'avant, a l'octet.
     bool tension = false;
+    // Etape AG (regle rythme-ternaire ; question 25 a) : toute la piece en ternaire, a l'export MIDI (la partition et le
+    // rapport restent ecrits droit). Faux : comme avant, a l'octet.
+    bool ternaire = false;
     ReglagesOrnements ornements;       // etape AF : harmonie.ornements (quantite 0 : aucun, l'export d'avant)
 
     int voix = 0;                      // 0 = "auto"
