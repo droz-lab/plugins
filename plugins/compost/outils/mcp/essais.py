@@ -104,7 +104,7 @@ class Generer(unittest.TestCase):
         outils.generer_progression(recette=recette, dossier=str(self.d), nom="roles2")
         self.assertEqual(midi, (self.d / "roles2.mid").read_bytes())
         with self.assertRaises(outils.ErreurCompost) as e:
-            outils.generer_progression("fa", "ionien", "style-jazz", basse="slap", dossier=str(self.d), nom="non")
+            outils.generer_progression("fa", "ionien", "style-jazz", basse="zouk", dossier=str(self.d), nom="non")
         self.assertIn("roles.basse.jeu", str(e.exception))
         self.assertFalse((self.d / "non.mid").exists())
 

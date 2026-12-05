@@ -82,7 +82,10 @@ def generer_progression(
     dossier: Dossier = None,
     nom: Annotated[str | None, Field(description="Nom des fichiers, sans extension.")] = None,
     basse: Annotated[str | None, Field(description="Pose une ligne de basse liee aux accords, jeu : motif, tenue, "
-                                                   "pulsee, fondamentale-quinte, octaves ou marchante.")] = None,
+                                                   "pulsee, fondamentale-quinte, octaves, marchante, croches, contretemps, pedale, "
+                                                   "fondamentale-quinte-octave, arpege-1-3-5, poussee, reggae, tumbao, funk, shuffle, "
+                                                   "roulante, psytrance, pointee, galop, slap, dub, drum-and-bass, hip-hop, bossa ou "
+                                                   "afrobeat.")] = None,
     approche: Annotated[str | None, Field(description="Note avant chaque changement d'accord : aucune, diatonique, "
                                                       "quinte, chromatique ou corpus (poids de FiloBass).")] = None,
     arpege: Annotated[str | None, Field(description="Pose un arpege des voix d'accord, ordre : montant, descendant, "

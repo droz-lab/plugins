@@ -1,4 +1,4 @@
-Compost, moteur 0.24.0, format de base 1
+Compost, moteur 0.25.0, format de base 1
 Recette : Etape P : huit accords, deux phrases (do ionien, marchante, melodie en noires) ; do ionien, style rock-pop-folk, tempo 100, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 8 accords joue 1 fois, surprise 0.50

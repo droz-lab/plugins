@@ -124,8 +124,10 @@ const char* jeux[] = { "motif", "tenue", "pulsee", "fondamentale-quinte", "octav
                       // Etape YB : la pedale (tonique), le tumbao (rien au premier temps) et le shuffle (bati sur la
                       // fondamentale) ne commencent pas une case par la voix grave : exemptes de ce controle.
                       "croches", "contretemps", "pedale", "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao",
-                      "funk", "shuffle" };
-bool sansCibleEnTete (const std::string& jeu) { return jeu == "pedale" || jeu == "tumbao" || jeu == "shuffle"; }
+                      "funk", "shuffle",
+                      // Etape AG : la psytrance laisse la premiere double croche au kick (exemptee).
+                      "roulante", "psytrance", "pointee", "galop", "slap", "dub", "drum-and-bass", "hip-hop", "bossa", "afrobeat" };
+bool sansCibleEnTete (const std::string& jeu) { return jeu == "pedale" || jeu == "tumbao" || jeu == "shuffle" || jeu == "psytrance"; }
 }
 
 void essaisLignes (const std::filesystem::path&, const std::filesystem::path& savoir)
@@ -144,7 +146,7 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
             const auto r = lireRecette (base, avecRoles (r0, roles));
             verifier (! r && r.erreur.find (champ) != std::string::npos, "recette-roles : refus " + roles + " -> " + r.erreur);
         };
-        refus (R"({ "basse": { "jeu": "slap" } })", "roles.basse.jeu");
+        refus (R"({ "basse": { "jeu": "zouk" } })", "roles.basse.jeu");
         refus (R"({ "basse": { "registre": ["mi1", "re2"] } })", "roles.basse.registre");
         refus (R"({ "basse": { "inconnu": 1 } })", "roles.basse.inconnu");
         refus (R"({ "arpege": { "vitesse": "1/12" } })", "roles.arpege.vitesse");
@@ -566,7 +568,8 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
         }
         // Chaque jeu dessine s'exporte : mesures pleines en MusicXML, meme recette memes notes.
         for (const char* jeu : { "croches", "contretemps", "pedale", "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae",
-                                 "tumbao", "funk", "shuffle" })
+                                 "tumbao", "funk", "shuffle", "roulante", "psytrance", "pointee", "galop", "slap", "dub", "drum-and-bass",
+                                 "hip-hop", "bossa", "afrobeat" })
         {
             const auto c = jouer (jeu);
             const auto x = c ? exporterMusicXml (base, c) : std::string();

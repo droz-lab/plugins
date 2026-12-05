@@ -332,8 +332,67 @@ const std::vector<AttaqueDessin>& dessinDe (JeuBasse j)
                            b % 2 == 0 ? forceAttaque : forceAttaque - 15, b });
         return v;
     }();
+    // Etape AG (question 7 de Fx). Sources lues le 2026-12-05 : LANDR "10 bassline styles" (trance : doubles croches
+    // roulantes et sidechain ; dotted eighths ; the slap) ; Attack Magazine "Warehouse rolling techno bass" (la premiere
+    // double croche de chaque temps laissee au kick) ; Bonedo "Psytrance produzieren #1" (trois doubles croches apres le
+    // kick, la premiere plus douce) ; Wikipedia "Heavy metal gallop" (une croche et deux doubles croches) ; Talkingbass
+    // "Bossa nova bass lines" (fondamentale au 1, quinte au 3, noire pointee et croche) ; Wikipedia "Dub music" ; Splice
+    // "How to write a bassline for different genres" (DnB simple et tenue ; trap : le 808 avec le kick) ; Soundfly
+    // "Afrobeat songs are long and repetitive" (la basse sur les temps, la syncope autour, le riff qui ne bouge pas).
+    // Dates exactes deduites quand la source ne donne pas de grille : SUPPOSE (regle basse-jeu-dessins).
+    static const std::vector<AttaqueDessin> roulante = [] {
+        std::vector<AttaqueDessin> v;
+        for (int b = 0; b < 16; ++b)
+            v.push_back ({ b * 0.25, 0.25, N::cible, b % 4 == 0 ? 55 : forceAttaque });
+        return v;
+    }();
+    static const std::vector<AttaqueDessin> psytrance = [] {
+        std::vector<AttaqueDessin> v;
+        for (int b = 0; b < 16; ++b)
+            if (b % 4 != 0)
+                v.push_back ({ b * 0.25, 0.25, N::cible, b % 4 == 1 ? 65 : forceAttaque });
+        return v;
+    }();
+    static const std::vector<AttaqueDessin> pointee { { 0, 0.75, N::cible, forceAccent }, { 0.75, 0.75, N::cible, forceAttaque },
+                                                      { 1.5, 0.75, N::octave, forceAttaque }, { 2.25, 0.75, N::cible, forceAttaque },
+                                                      { 3, 1, N::quinte, forceAttaque } };
+    static const std::vector<AttaqueDessin> galop = [] {
+        std::vector<AttaqueDessin> v;
+        for (int b = 0; b < 4; ++b)
+        {
+            v.push_back ({ b + 0.0, 0.5, N::cible, b == 0 ? forceAccent : forceAttaque });
+            v.push_back ({ b + 0.5, 0.25, N::cible, forceAttaque });
+            v.push_back ({ b + 0.75, 0.25, N::cible, forceAttaque });
+        }
+        return v;
+    }();
+    static const std::vector<AttaqueDessin> slap { { 0, 0.25, N::cible, forceAccent }, { 0.5, 0.25, N::octave, forceAccent },
+                                                   { 0.75, 0.25, N::cible, forceFantome }, { 1.5, 0.25, N::octave, forceAccent },
+                                                   { 2, 0.25, N::cible, forceAccent }, { 2.25, 0.25, N::cible, forceFantome },
+                                                   { 2.5, 0.25, N::octave, forceAccent }, { 3.25, 0.25, N::cible, forceAttaque },
+                                                   { 3.5, 0.25, N::octave, forceAccent } };
+    static const std::vector<AttaqueDessin> dub { { 0, 1.75, N::cible, forceAccent }, { 2, 1.5, N::quinteBas, forceAttaque },
+                                                  { 3.5, 0.5, N::cible, forceAttaque } };
+    static const std::vector<AttaqueDessin> dnb { { 0, 2.5, N::cible, forceAccent }, { 2.5, 1.5, N::cible, forceAttaque } };
+    static const std::vector<AttaqueDessin> hipHop { { 0, 1.5, N::cible, forceAccent }, { 1.75, 0.75, N::cible, forceAttaque },
+                                                     { 2.5, 1.5, N::cible, forceAttaque } };
+    static const std::vector<AttaqueDessin> bossa { { 0, 1.5, N::cible, forceAttaque }, { 1.5, 0.5, N::quinteBas, forceAttaque },
+                                                    { 2, 1.5, N::quinteBas, forceAttaque }, { 3.5, 0.5, N::cible, forceAttaque } };
+    static const std::vector<AttaqueDessin> afrobeat { { 0, 0.5, N::cible, forceAccent }, { 0.75, 0.5, N::cible, forceAttaque },
+                                                       { 1.5, 0.5, N::quinte, forceAttaque }, { 2.5, 0.5, N::octave, forceAttaque },
+                                                       { 3, 0.5, N::quinte, forceAttaque }, { 3.5, 0.5, N::cible, forceFantome } };
     switch (j)
     {
+        case JeuBasse::roulante: return roulante;
+        case JeuBasse::psytrance: return psytrance;
+        case JeuBasse::pointee: return pointee;
+        case JeuBasse::galop: return galop;
+        case JeuBasse::slap: return slap;
+        case JeuBasse::dub: return dub;
+        case JeuBasse::drumAndBass: return dnb;
+        case JeuBasse::hipHop: return hipHop;
+        case JeuBasse::bossa: return bossa;
+        case JeuBasse::afrobeat: return afrobeat;
         case JeuBasse::croches: return croches;
         case JeuBasse::contretemps: return contretemps;
         case JeuBasse::fondamentaleQuinteOctave: return q158;
@@ -377,6 +436,16 @@ const char* nomJeu (JeuBasse j)
         case JeuBasse::tumbao: return "tumbao";
         case JeuBasse::funk: return "funk";
         case JeuBasse::shuffle: return "shuffle";
+        case JeuBasse::roulante: return "roulante";
+        case JeuBasse::psytrance: return "psytrance";
+        case JeuBasse::pointee: return "pointee";
+        case JeuBasse::galop: return "galop";
+        case JeuBasse::slap: return "slap";
+        case JeuBasse::dub: return "dub";
+        case JeuBasse::drumAndBass: return "drum-and-bass";
+        case JeuBasse::hipHop: return "hip-hop";
+        case JeuBasse::bossa: return "bossa";
+        case JeuBasse::afrobeat: return "afrobeat";
     }
     return "?";
 }
@@ -610,6 +679,16 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
             case JeuBasse::tumbao:
             case JeuBasse::funk:
             case JeuBasse::shuffle:
+            case JeuBasse::roulante:
+            case JeuBasse::psytrance:
+            case JeuBasse::pointee:
+            case JeuBasse::galop:
+            case JeuBasse::slap:
+            case JeuBasse::dub:
+            case JeuBasse::drumAndBass:
+            case JeuBasse::hipHop:
+            case JeuBasse::bossa:
+            case JeuBasse::afrobeat:
             {
                 const auto& dessin = dessinDe (r.jeu);
                 const char* nom = nomJeu (r.jeu);

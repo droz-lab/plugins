@@ -335,6 +335,79 @@ LigneRole basseSurKick (const Composition& c, const LigneRole& basse, const Lign
     return l;
 }
 
+SwingRoles swingDesRoles (const Base& base, const Recette& r)
+{
+    SwingRoles s;
+    const double t = r.ternaire ? 1.0 : 0.0;
+    s.accords = s.basse = s.arpege = s.melodie = s.batterie = t;
+    if (r.roles.batterie)
+    {
+        s.batterie = std::max (t, std::clamp (r.roles.reglagesBatterie.swing, 0.0, 1.0));
+        if (r.roles.basse && basseKickDe (base, r.roles) != BasseKick::libre)
+            s.basse = s.batterie;
+    }
+    return s;
+}
+
+void reglerBatterie (LigneRole& l, const ReglagesBatterie& r)
+{
+    // Ouverture du charley (regle batterie-ouverture) : les contretemps de croche, par mesure de 4 temps, dans l'ordre
+    // "et" du 4, du 2, du 3, du 1. Le charley ferme y devient ouvert (meme force, meme duree).
+    const int ouverts = std::clamp (static_cast<int> (std::lround (4.0 * std::clamp (r.ouverture, 0.0, 1.0))), 0, 4);
+    if (ouverts > 0)
+    {
+        static constexpr int ordre[] = { 3, 1, 2, 0 };
+        const int ferme = instrumentsBatterie()[static_cast<size_t> (rangInstrument ("charley-ferme"))].note;
+        const int ouvert = rangInstrument ("charley-ouvert");
+        for (auto& n : l.notes)
+        {
+            if (n.hauteur != ferme)
+                continue;
+            const double t = std::fmod (n.debut, 4.0);
+            const double temps = std::floor (t + epsilon);
+            if (std::abs (t - temps - 0.5) > 1.0e-6)
+                continue;
+            const int b = static_cast<int> (temps);
+            if (std::find (std::begin (ordre), std::begin (ordre) + ouverts, b) == std::begin (ordre) + ouverts)
+                continue;
+            n.hauteur = instrumentsBatterie()[static_cast<size_t> (ouvert)].note;
+            n.voix = ouvert;
+        }
+        // Un ouvert et un ferme a la meme date (regle batterie-charley) : l'ouvert seul. Ici, le patron avait deja un ouvert.
+        const int noteOuvert = instrumentsBatterie()[static_cast<size_t> (ouvert)].note;
+        for (size_t i = 0; i < l.notes.size(); ++i)
+            for (size_t j = i + 1; j < l.notes.size() && l.notes[i].hauteur == noteOuvert && l.notes[j].debut < l.notes[i].debut + epsilon; ++j)
+                if (l.notes[j].hauteur == noteOuvert && std::abs (l.notes[i].debut - l.notes[j].debut) < epsilon)
+                    l.notes[j].hauteur = -1; // doublon (deux ouverts a la meme date) : retire plus bas
+        for (size_t i = 0; i < l.raisons.size() && i < l.notes.size(); ++i)
+            if (l.notes[i].hauteur == instrumentsBatterie()[static_cast<size_t> (ouvert)].note
+                && l.raisons[i].find ("charley-ferme") != std::string::npos)
+                l.raisons[i] += ", ouvert (batterie-ouverture)";
+    }
+    // Force des fantomes (regle batterie-fantomes) : les notes a la force fantome du patron.
+    const double f = std::clamp (r.fantomes, 0.0, 1.0);
+    const int force = static_cast<int> (std::lround (forceAttaque * f));
+    LigneRole garde;
+    garde.verdicts = l.verdicts;
+    garde.remarques = l.remarques;
+    garde.erreur = l.erreur;
+    for (size_t i = 0; i < l.notes.size(); ++i)
+    {
+        auto n = l.notes[i];
+        if (n.hauteur < 0)
+            continue;
+        if (n.force == forceFantome)
+        {
+            if (force <= 0)
+                continue;
+            n.force = force;
+        }
+        garde.notes.push_back (n);
+        garde.raisons.push_back (i < l.raisons.size() ? l.raisons[i] : std::string());
+    }
+    l = std::move (garde);
+}
+
 const char* nomBasseKick (BasseKick b)
 {
     switch (b)

@@ -450,6 +450,26 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "mesure du patron sur deux, /4 sur quatre. Le remplissage garde sa vitesse. Comme la macro Vitesse du rack FLX_MIDI. "
            "Défaut : x1.",
            { "/4", "/2", "x1", "x2", "x4" });
+    // Etape AG (question 6 b du 05/12 ; regles rythme-ternaire, batterie-fantomes, batterie-ouverture).
+    curseur (batterieSwing, "batterie_swing", "Swing",
+             "Swing de la batterie : la seconde croche de chaque temps arrive plus tard. 0 % : droit ; 100 % : ternaire (la "
+             "croche au tiers de temps qui suit, longue-courte 2:1) ; 50 % : entre les deux. Les doubles croches suivent. Une "
+             "basse qui suit ou évite le kick prend le même swing. Les patrons déjà ternaires (shuffle, jazz) ne bougent pas. "
+             "Double-clic : 0 %.", 44);
+    curseur (batterieFantomes, "batterie_fantomes", "Fantômes",
+             "Force des notes fantômes du patron (les petites notes de caisse claire ou de kick entre les appuis : funk, "
+             "techno roulante, bossa), en part de la force d'une frappe. 35 % : celle du patron ; 0 % : elles se taisent ; "
+             "100 % : aussi fortes qu'une frappe. Double-clic : 35 %.", 44);
+    curseur (batterieOuverture, "batterie_ouverture", "Charley ouvert",
+             "Ouverture du charley : sur les contretemps de croche, le charley fermé devient ouvert. 25 % : le « et » du 4 "
+             "(il relance la mesure) ; 50 % : et du 2 ; 75 % : et du 3 ; 100 % : tous les contretemps (house). Un contretemps "
+             "sans charley n'en gagne pas. Double-clic : 0 %.", 44);
+    crans (ternaire, "ternaire", "Croches",
+           "Croches de toute la piste. Droites : comme écrit. Ternaires : la seconde croche de chaque temps passe au tiers de "
+           "temps qui suit (longue-courte, 2:1), pour tous les rôles (accords, basse, arpège, mélodie, batterie) ; les "
+           "valeurs d'un temps et plus ne bougent pas, les triolets non plus. Le clip glissé est en ternaire aussi. Défaut : "
+           "Droites.",
+           { "Droites", "Ternaires" });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -1149,7 +1169,8 @@ void PluginEditor::placer()
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme, &melodiePassage,
                                      &melodieSilences, &melodieLiees, &melodieGlide, &clipBasse, &clipAccords, &clipArpege,
                                      &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
-                                     &batterieRemplissage, &batterieVitesse, &clipBatterie };
+                                     &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
+                                     &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     for (auto& g : glisses)
@@ -1169,11 +1190,17 @@ void PluginEditor::placer()
     bande = area.removeFromTop (hC);
     {
         auto ligne = bande;
-        colonne (ligne, 96, &mode);
-        colonne (ligne, 150, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
-        colonne (ligne, 120, &chiffrage);
-        colonne (ligne, 140, &port);
-        colonne (ligne, 168, &redemarrage);
+        // Etape AG : colonnes resserrees pour faire place aux Croches (l'etat garde sa place a droite).
+        colonne (ligne, 86, &mode);
+        colonne (ligne, 124, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
+        colonne (ligne, 110, &chiffrage);
+        // Etape AG (question 25 a) : le ternaire de toute la piste, sur le chef (un pupitre joue la table du chef).
+        if (chef)
+            colonne (ligne, 118, &ternaire);
+        else
+            ternaire.setVisible (false);
+        colonne (ligne, 116, &port);
+        colonne (ligne, 140, &redemarrage);
         colonne (ligne, 124, &ecoute);
         colonne (ligne, 70, &taille);
         zoneEtat = ligne;
@@ -1289,8 +1316,9 @@ void PluginEditor::placer()
             avances = { { &melodieOrnements, 2 }, { &melodieSilences, 2 }, { &melodieLiees, 2 }, { &melodieGlide, 2 } };
             break;
         case compost_plugin::partieBatterie:
-            facade = { { &batterieVitesse, 2 }, { &batterieRemplissage, 2 } };
-            avances = { { &batterieBasseKick, 2 } };
+            // Etape AG : le Swing en facade ; fantomes et charley ouvert derriere "Plus".
+            facade = { { &batterieVitesse, 2 }, { &batterieRemplissage, 2 }, { &batterieSwing, 2 } };
+            avances = { { &batterieBasseKick, 2 }, { &batterieFantomes, 2 }, { &batterieOuverture, 2 } };
             break;
         default:
             // Accords : sur un chef le cycle (nombre d'accords, duree, sons), puis la conduite des voix et sa phrase ; le

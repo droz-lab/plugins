@@ -1,4 +1,4 @@
-Compost, moteur 0.24.0, format de base 1
+Compost, moteur 0.25.0, format de base 1
 Recette : Etape T : rock, basse et kick libre ; mi ionien, style rock-pop-folk, tempo 100, mesure 4/4, graine 20261204
 
 Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50

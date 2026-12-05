@@ -41,7 +41,19 @@ enum class JeuBasse
     reggae,              // rien sur le 1 (drop one) : entree sur la croche qui suit, la quinte sur le "et" du 3
     tumbao,              // les deux contretemps du tresillo : la quinte sur le "et" du 2, la cible suivante au 4
     funk,                // le 1 accentue, octaves fantomes en doubles croches, le "et" du 4 (on the one)
-    shuffle              // boogie : 1 3 5 6 7 6 5 3 en croches ternaires (longue, courte)
+    shuffle,             // boogie : 1 3 5 6 7 6 5 3 en croches ternaires (longue, courte)
+    // Etape AG (chaine 6, question 7 de Fx : "la basse merite plus de jeux !"), au bout de la liste : les valeurs d'avant
+    // ne changent pas. Dessins d'une mesure de 4 temps, comme ceux de l'etape YB (regle basse-jeu-dessins).
+    roulante,            // trance, techno : les seize doubles croches, celle du temps plus douce (sous le kick)
+    psytrance,           // les trois doubles croches apres chaque kick, la premiere plus douce (rolling, KBBB)
+    pointee,             // croches pointees 3-3-3-3-4 (dotted eighths) : l'elan passe la barre de mesure
+    galop,               // metal : une croche et deux doubles croches par temps (gallop, Iron Maiden)
+    slap,                // funk slap : le pouce sur la cible, le "pop" a l'octave, des notes etouffees entre
+    dub,                 // notes longues et rares : la cible tenue, la quinte grave au 3, une relance au "et" du 4
+    drumAndBass,         // notes tenues et syncopees : la cible au 1, rejouee au "et" du 3 (avec le kick a deux pas)
+    hipHop,              // 808, boom bap : notes longues sur les kicks types (1, le "a" du 2, le "et" du 3)
+    bossa,               // bossa nova : noire pointee et croche, la cible au 1, la quinte au 3 avec sa croche avant
+    afrobeat             // riff court et syncope autour des temps, repete (afrobeat, Fela Kuti, Tony Allen)
 };
 
 // La note qui precede une cible (regles basse-approche et basse-approche-corpus).
@@ -167,6 +179,13 @@ struct ReglagesBatterie
     // patron lu plus vite ou plus lentement, cale sur la mesure. 2 : deux fois par mesure ; 0,5 : une mesure du patron
     // sur deux mesures. Le remplissage garde sa vitesse (x1) : c'est une transition. 0,25, 0,5, 1, 2 ou 4.
     double vitesse = 1.0;
+    // Etape AG (question 6 b de Fx ; PALIER-4.md 7.3) : les reglages qu'on regle le plus sur une boite a rythmes.
+    // Swing : la seconde croche de chaque temps retardee, 0 (droit) a 1 (ternaire, 2:1 ; regle rythme-ternaire), pose a
+    // l'export. Force des fantomes : en part de la force d'une attaque (0,35 = 30, la force d'avant ; 0 : muettes).
+    // Ouverture du charley : part des contretemps de croche ou le charley ferme devient ouvert (0 : le patron tel quel).
+    double swing = 0.0;
+    double fantomes = 0.35;
+    double ouverture = 0.0;
 };
 
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.
@@ -182,6 +201,13 @@ struct Roles
     ReglagesBatterie reglagesBatterie;
 
     bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie; }
+};
+
+// Etape AG (regle rythme-ternaire) : le swing de chaque role a l'export, d'apres le ternaire de la piece et le swing de
+// la batterie. La basse calee sur le kick (Suit, Evite) prend celui de la batterie.
+struct SwingRoles
+{
+    double accords = 0.0, basse = 0.0, arpege = 0.0, melodie = 0.0, batterie = 0.0;
 };
 
 // Une ligne calculee : ses notes (dates en noires depuis le debut de la piece, voix = 0), la raison de chaque note

@@ -112,6 +112,42 @@
         "licence": "norme publiee (MMA), aucun texte repris"
       },
       "test": "batterie"
+    },
+    {
+      "id": "rythme-ternaire",
+      "titre": "Ternaire et swing, un seul calcul pour tous les roles, pose au dernier moment (export MIDI, table du plugin) sur des notes ecrites droit : dans chaque temps, la seconde croche passe de 1/2 a p = 1/2 + swing/6 (swing 0 droit 1:1, swing 1 ternaire 2:1, le tiers de temps qui suit) ; le reste du temps suit lineairement par morceaux (le e d'une double croche a p/2, le a a (1+p)/2) ; les valeurs d'un temps et plus ne bougent pas ; une note dont l'attaque n'est pas sur la grille des doubles croches (triolets, shuffle deja ternaire) ne bouge pas. Ternaire de la piece : swing 1 pour tous les roles ; Swing de la batterie : la batterie seule (le plus grand des deux), et la basse calee sur le kick (Suit, Evite) avec elle. La partition et le rapport restent ecrits droit. Placement des doubles croches en ternaire : SUPPOSE (lineaire par morceaux, comme le swing des sequenceurs sur la grille de la croche)",
+      "niveau": "C",
+      "signe": "Fx, retour 19 du 04/12 et reponses 6 b et 25 a du 05/12 (Ternaire pour toute la piste, Swing)",
+      "source": {
+        "ref": "Open Music Theory, Swing rhythms (la croche en quasi-triolet, la premiere environ deux fois plus longue ; rapport variable, plus egal aux tempos rapides), lu le 2026-12-04 ; Yamaha, How to play shuffles on bass (shuffle tout en triolets), lu le 2026-12-04",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/swing-rhythms/",
+        "licence": "resume, aucun texte repris"
+      },
+      "test": "ternaire"
+    },
+    {
+      "id": "batterie-fantomes",
+      "titre": "Force des fantomes : les notes fantomes du patron (force fantome) jouent a fantomes x la force d'une attaque ; 0,35 donne 30, la force d'avant ; 0 les tait. Appliquee apres la basse calee sur le kick (un kick fantome ne compte jamais comme kick entendu) et l'eclaircie de la partie, avant la courbe de tension",
+      "niveau": "C",
+      "signe": "Fx, reponse 6 b du 05/12",
+      "source": {
+        "ref": "Yamaha, How to play shuffles on bass (le shuffle Purdie tient a ses notes fantomes syncopees sur la caisse claire) ; LANDR, 10 bassline styles (Bootsy : notes fantomes entre les appuis) ; lus le 2026-12-04",
+        "url": "https://blog.landr.com/10-basslines-every-producer-should-know",
+        "licence": "resume, aucun texte repris"
+      },
+      "test": "ternaire"
+    },
+    {
+      "id": "batterie-ouverture",
+      "titre": "Ouverture du charley : sur chaque mesure, round(4 x ouverture) contretemps de croche ou le charley ferme devient ouvert, dans l'ordre le et du 4 (relance de la mesure), du 2, du 3, du 1 ; un contretemps sans charley ferme n'en gagne pas ; un ouvert deja la ne se double pas. Ordre des contretemps : SUPPOSE",
+      "niveau": "C",
+      "signe": "Fx, reponse 6 b du 05/12 (Ouverture du charley)",
+      "source": {
+        "ref": "MusicRadar, How to program 6 different four-to-the-floor grooves (charley ouvert sur les contretemps, house), lu le 2026-12-03 ; PALIER-4.md 7.1",
+        "url": "https://www.musicradar.com/how-to/how-to-program-6-different-four-to-the-floor-grooves",
+        "licence": "resume, aucun texte repris"
+      },
+      "test": "ternaire"
     }
   ]
 }

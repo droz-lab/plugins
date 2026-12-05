@@ -52,6 +52,7 @@ add_library(compost_moteur STATIC
   src/navigateur.cpp
   src/tension.cpp
   src/ornements.cpp
+  src/ternaire.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -71,6 +72,7 @@ add_library(compost_moteur STATIC
   include/compost/navigateur.h
   include/compost/tension.h
   include/compost/ornements.h
+  include/compost/ternaire.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -113,6 +115,7 @@ add_executable(compost_moteur_tests
   tests/navigateur_tests.cpp
   tests/tension_tests.cpp
   tests/ornements_tests.cpp
+  tests/ternaire_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -185,3 +188,9 @@ add_executable(compost_moteur_ornements tests/ornements.cpp)
 target_link_libraries(compost_moteur_ornements PRIVATE compost::moteur)
 add_test(NAME compost_moteur_ornements
   COMMAND compost_moteur_ornements "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures du ternaire, du swing, des reglages de la batterie et des jeux de basse (chaine 6, etape AG ; regle 17).
+add_executable(compost_moteur_rythme tests/rythme.cpp)
+target_link_libraries(compost_moteur_rythme PRIVATE compost::moteur)
+add_test(NAME compost_moteur_rythme
+  COMMAND compost_moteur_rythme "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
