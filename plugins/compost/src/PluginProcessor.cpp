@@ -123,6 +123,8 @@ PluginProcessor::PluginProcessor()
     pRythmeHarmonique = apvts.getRawParameterValue ("rythme_harmonique");
     pEnergie = apvts.getRawParameterValue ("energie_partie");
     pGateAccords = apvts.getRawParameterValue ("accords_gate");
+    pOrnementType = apvts.getRawParameterValue ("accords_ornement");
+    pOrnements = apvts.getRawParameterValue ("accords_ornements");
     pMotif = apvts.getRawParameterValue ("motif");
     pTexture = apvts.getRawParameterValue ("texture");
     pEmplacement = apvts.getRawParameterValue ("emplacement");
@@ -498,6 +500,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "energie_partie", 1 }, juce::String::fromUTF8 ("Partie : énergie"),
         juce::StringArray { juce::String::fromUTF8 ("Auto (selon la partie)"), "Sans", "Nue", "Calme", "Moyenne", "Haute", "Pleine" }, 0));
+    // Etape AF, en fin de liste (rangs d'avant inchanges ; question 5 du 05/12, reponse b) : les ornements d'accords, un
+    // menu du type et la quantite (chance qu'un accord en porte un ; 0 % : aucun, le son d'avant). Ranges dans les
+    // emplacements, suivis par les pupitres.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "accords_ornement", 1 }, juce::String::fromUTF8 ("Accords : type d'ornement"),
+        juce::StringArray { "Appoggiature", juce::String::fromUTF8 ("Note ajoutée"), "Anticipation", "Les trois" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "accords_ornements", 1 }, juce::String::fromUTF8 ("Accords : ornements"),
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
 
     return layout;
 }
@@ -573,6 +584,8 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.gateAccords = juce::jlimit (10, 100, juce::roundToInt (pGateAccords->load() * 100.0f));
     r.rythmeHarmonique = choix (pRythmeHarmonique, 2);
     r.energie = choix (pEnergie, compost_plugin::nbEnergies - 1); // etape AE
+    r.ornementType = choix (pOrnementType, compost_plugin::nbTypesOrnement - 1); // etape AF
+    r.ornements = juce::jlimit (0, 100, juce::roundToInt (pOrnements->load() * 100.0f));
     r.partie = partiesDesFormes[static_cast<size_t> (juce::jlimit (0, formeMax, juce::roundToInt (pForme->load())))]
                                [static_cast<size_t> (juce::jlimit (1, nbEmplacements, juce::roundToInt (pEmplacement->load())) - 1)];
     r.motif = choix (pMotif, compost_plugin::nbMotifs - 1);
@@ -703,7 +716,9 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "rythme_harmonique",
                                                         // Etape AE : l'energie de la partie (absente : celle de l'etat ;
                                                         // un etat d'avant l'etape AE : Sans).
-                                                        "energie_partie" };
+                                                        "energie_partie",
+                                                        // Etape AF : les ornements d'accords (absents : ceux de l'etat, ou aucun).
+                                                        "accords_ornement", "accords_ornements" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie)
 {
@@ -721,8 +736,10 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int 
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
     r.poids = compost_plugin::poidsEffectifs (r.poids);
-    r.rythmeHarmonique = entier (nbReglagesEmplacement - 2, 0, 2); // etape AD
-    r.energie = entier (nbReglagesEmplacement - 1, 0, compost_plugin::nbEnergies - 1); // etape AE
+    r.rythmeHarmonique = entier (nbReglagesEmplacement - 4, 0, 2); // etape AD
+    r.energie = entier (nbReglagesEmplacement - 3, 0, compost_plugin::nbEnergies - 1); // etape AE
+    r.ornementType = entier (nbReglagesEmplacement - 2, 0, compost_plugin::nbTypesOrnement - 1); // etape AF
+    r.ornements = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[nbReglagesEmplacement - 1] * 100.0f));
     r.partie = partie;
     r.cases = e.cases;
     r.parCase = e.parCase;
@@ -1153,7 +1170,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     // Etape YB : la vitesse de la batterie.
     "batterie_vitesse",
     // Etape ZM : la melodie.
-    "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees", "melodie_glide"
+    "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees", "melodie_glide",
+    // Etape AF : les ornements d'accords.
+    "accords_ornement", "accords_ornements"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -1562,6 +1581,8 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
                 {
                     if ((attaques[k].voix & (1u << static_cast<unsigned> (v))) == 0)
                         continue;
+                    if ((tableJouee.sansVoix[c] & (1u << static_cast<unsigned> (v))) != 0)
+                        continue; // etape AF : la ligne des ornements joue cette voix
                     const int h = juce::jlimit (0, 127, tableJouee.hauteurs[c][v]);
                     const int centiemes = tableJouee.nuance[c] > 0 ? tableJouee.nuance[c] : 100; // etape AE : la courbe de tension
                     const int vel = juce::jlimit (1, 127, reference * attaques[k].force * centiemes / (compost::forceAttaque * 100));
@@ -1653,6 +1674,7 @@ int PluginProcessor::lignesAJouer (int (&dest)[lignesMax]) const noexcept
         ajouter (roleArpege, compost_plugin::partieArpege, tableJouee.nbArpege);
         ajouter (roleMelodie, compost_plugin::partieMelodie, tableJouee.nbMelodie);
         ajouter (roleBatterie, compost_plugin::partieBatterie, tableJouee.nbBatterie);
+        ajouter (roleAccords, compost_plugin::partieOrnements, tableJouee.nbOrnements); // etape AF
         return n;
     }
     switch (roleJoue)
@@ -1661,6 +1683,7 @@ int PluginProcessor::lignesAJouer (int (&dest)[lignesMax]) const noexcept
         case roleArpege: ajouter (roleArpege, compost_plugin::partieArpege, tableJouee.nbArpege); break;
         case roleMelodie: ajouter (roleMelodie, compost_plugin::partieMelodie, tableJouee.nbMelodie); break;
         case roleBatterie: ajouter (roleBatterie, compost_plugin::partieBatterie, tableJouee.nbBatterie); break;
+        case roleAccords: ajouter (roleAccords, compost_plugin::partieOrnements, tableJouee.nbOrnements); break; // etape AF
         default: break;
     }
     return n;
@@ -1774,7 +1797,7 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon, int quelle) 
     const double fin = origine + static_cast<double> (tour) * cycle + juce::jmin (note.fin * longueurCase, cycle);
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
         return;
-    attaquerLigne (canalDeLigne (ligne), note.hauteur, velociteLigne (ligne, note.force), fin, echantillon);
+    attaquerLigne (canalDeLigne (ligne), note.hauteur, velociteNote (ligne, note), fin, echantillon);
 }
 
 void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
@@ -1795,7 +1818,7 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
         {
             const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
             if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127)
-                attaquerLigne (canalDeLigne (ligne), notes[i].hauteur, velociteLigne (ligne, notes[i].force), fin, echantillon);
+                attaquerLigne (canalDeLigne (ligne), notes[i].hauteur, velociteNote (ligne, notes[i]), fin, echantillon);
         }
     }
 }

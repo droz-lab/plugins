@@ -51,6 +51,7 @@ add_library(compost_moteur STATIC
   src/formes.cpp
   src/navigateur.cpp
   src/tension.cpp
+  src/ornements.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -69,6 +70,7 @@ add_library(compost_moteur STATIC
   include/compost/formes.h
   include/compost/navigateur.h
   include/compost/tension.h
+  include/compost/ornements.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)

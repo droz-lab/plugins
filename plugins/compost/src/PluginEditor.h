@@ -612,6 +612,9 @@ public:
     BandeParties& bandeParties() noexcept { return parties; }
     BandeMacros& bandeMacros() noexcept { return macros; } // etape XM
     juce::ComboBox& menuForme() noexcept { return forme; }
+    // Etape AF (tests) : le type d'ornement et la quantite.
+    juce::ComboBox& menuOrnement() noexcept { return ornementType; }
+    juce::Slider& curseurOrnements() noexcept { return ornements; }
     // Etape ZM (tests) : l'etendue en notes, les reglages de la melodie.
     juce::ComboBox& menuEtendue() noexcept { return melodieAmbitus; }
     juce::ComboBox& menuFormePhrase() noexcept { return melodieForme; }
@@ -723,6 +726,9 @@ private:
     Crans rythme; // etape AD : rythme harmonique (comme le style, un accord par case, accelere vers la cadence)
     Crans energie; // etape AE : energie de la partie jouee, dans la rangee de la forme (compact)
     juce::Slider gateAccords { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // etape Y
+    // Etape AF (question 5 du 05/12, reponse b) : ornements d'accords, le type et la quantite, derriere "Plus" des Accords.
+    juce::ComboBox ornementType;
+    juce::Slider ornements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Roles (etape N) : sur un pupitre, seuls ceux de son role (etape R).
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
     std::unique_ptr<juce::ParameterAttachment> attacheBasseJeu; // etape YB : menu par familles (ordreDesJeuxBasse), id = rang + 1

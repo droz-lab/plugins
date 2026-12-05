@@ -28,7 +28,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 29; // etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 31; // etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -140,7 +140,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1; // AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1 + 2; // AF : ornements d'accords (type, quantite) ; AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
@@ -431,7 +431,7 @@ private:
     // la prochaine note (tour du cycle, rang dans la ligne). Dates absolues = tour x longueur du cycle + date de la note.
     // Etape AA (question 9) : plusieurs lignes a la fois quand la sortie est "Tous les roles" (basse, arpege, melodie,
     // batterie), un curseur par ligne.
-    static constexpr int lignesMax = 4;
+    static constexpr int lignesMax = 5; // etape AF : + la ligne des ornements d'accords
     int lignesAJouer (int (&dest)[lignesMax]) const noexcept;
     void placerLigne (double date) noexcept;              // curseurs sur la premiere note qui commence a "date" ou apres
     void reprendreLigne (double date, int echantillon) noexcept; // notes commencees avant "date" et qui sonnent encore
@@ -440,11 +440,27 @@ private:
     void attaquerLigne (int canal, int hauteur, int velocite, double fin, int echantillon) noexcept;
     // Canal et velocite d'une note de ligne : canal = role + 1, la batterie au canal 10 avec la force du patron telle
     // quelle (accent, normale, fantome : regle batterie-lecture) ; les autres a leur velocite de reference.
-    static int canalDeLigne (int ligne) noexcept { return ligne == compost_plugin::partieBatterie ? compost_plugin::canalBatterie : ligne + 1; }
+    // Etape AF : la ligne des ornements joue sur le canal des accords, a leur velocite.
+    static int canalDeLigne (int ligne) noexcept
+    {
+        return ligne == compost_plugin::partieBatterie ? compost_plugin::canalBatterie
+                                                       : (ligne == compost_plugin::partieOrnements ? roleAccords + 1 : ligne + 1);
+    }
     static int velociteLigne (int ligne, int force) noexcept
     {
         return ligne == compost_plugin::partieBatterie ? juce::jlimit (1, 127, force)
                                                        : juce::jlimit (1, 127, velociteDe (ligne) * force / compost::forceAttaque);
+    }
+    // Etape AF : la velocite d'une note de ligne ; les ornements prennent aussi la nuance de leur case (courbe de tension).
+    int velociteNote (int ligne, const compost_plugin::NoteLigne& n) const noexcept
+    {
+        int v = velociteLigne (ligne, n.force);
+        if (ligne == compost_plugin::partieOrnements && tableJouee.cases > 0)
+        {
+            const int k = juce::jlimit (0, compost_plugin::casesMax - 1, static_cast<int> (std::floor (n.debut + 1.0e-4f)) % tableJouee.cases);
+            v = juce::jlimit (1, 127, v * (tableJouee.nuance[k] > 0 ? tableJouee.nuance[k] : 100) / 100);
+        }
+        return v;
     }
     int lignesJouees[lignesMax] {};
     int nbLignes = 0;
@@ -479,6 +495,8 @@ private:
     // construction : le fil du chef la lit sans verrou (reglagesParametres).
     std::array<std::array<std::int8_t, 8>, 32> partiesDesFormes {};
     std::atomic<float>* pGateAccords = nullptr; // etape Y
+    std::atomic<float>* pOrnementType = nullptr; // etape AF : "accords_ornement"
+    std::atomic<float>* pOrnements = nullptr;    // etape AF : "accords_ornements"
     std::atomic<float>* pMotif = nullptr;
     std::atomic<float>* pTexture = nullptr;
     std::atomic<float>* pEmplacement = nullptr;

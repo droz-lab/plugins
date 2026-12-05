@@ -274,6 +274,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     curseur (gateAccords, "accords_gate", "Gate",
              "Gate des accords : la part de chaque frappe du motif qui sonne. 100 % : le motif tel qu'il est écrit (un plaqué tient "
              "tout l'accord) ; moins : plus détaché. Double-clic : 100 %.", 44);
+    // Etape AF : ornements d'accords (regle accords-ornements).
+    menu (ornementType, "accords_ornement", "Ornement",
+          "Type d'ornement des accords, sur leur voix du haut. Appoggiature : la note juste au-dessus attaque sur le changement "
+          "d'accord et descend sur la note de l'accord. Note ajoutée : la neuvième (add9) ou la sixte (add6) d'un accord parfait, "
+          "dans la gamme. Anticipation : la note du haut de l'accord suivant arrive une croche avant lui. Les trois : un type "
+          "tiré pour chaque accord orné. La quantité dit combien d'accords en portent. Défaut : Appoggiature.");
+    curseur (ornements, "accords_ornements", "Quantité",
+             "Chance qu'un accord porte un ornement (du type choisi à côté), tirée avec la graine : le même réglage redonne les "
+             "mêmes ornements ; plus de quantité garde ceux d'avant et en ajoute. 0 % : aucun ornement. Double-clic : 0 %.", 36);
     {
         // Motif : par groupes d'usage de la base, sous un intitule chacun, du plus simple au plus dense dans un groupe.
         const auto noms = PluginProcessor::nomsDesMotifs();
@@ -1139,7 +1148,7 @@ void PluginEditor::placer()
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme, &melodiePassage,
                                      &melodieSilences, &melodieLiees, &melodieGlide, &clipBasse, &clipAccords, &clipArpege,
-                                     &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &batteriePatron, &batterieBasseKick,
+                                     &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
@@ -1293,6 +1302,10 @@ void PluginEditor::placer()
             avances = { { &gateAccords, 2 }, { &communes, 2 } };
             if (chef)
                 avances.push_back ({ &rythme, 2 }); // etape AD : derriere "Plus", comme le cycle seulement sur le chef
+            // Etape AF : les ornements d'accords, sur chef et pupitre (le pupitre les demande au chef) ; la quantite sur
+            // une demi-colonne, pour tenir dans la rangee du chef (9 demi-colonnes).
+            avances.push_back ({ &ornementType, 2 });
+            avances.push_back ({ &ornements, 1 });
             break;
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
