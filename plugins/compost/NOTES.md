@@ -3,11 +3,8 @@
 Responsable : fx
 
 
-> **Reste de l'etape Y (repris par l'etape AA de la chaine 6, `paliers/CHAINE-6.md`)** : les ornements d'accords
-> (curseur 0 a 100 %, 0 par defaut) ne sont pas construits. Cadrage sur sources fait (PALIER-4.md 4.6, questions 21 a
-> 23) : appoggiature de la voix du haut, note ajoutee (add9 / add6), anticipation de l'accord suivant. Ils demandent que
-> la lecture des accords joue des notes hors de la table (une ligne d'ornements a part, comme l'arpege). Le reste de
-> l'etape Y est fait (0.1.15).
+> Etape AA de la chaine 6 faite (0.1.19, audit du 05/12) : voir "Etape AA" en fin de fichier. Les ornements d'accords
+> (reste de l'etape Y) sont l'etape AF de `paliers/CHAINE-6.md`.
 
 ## But
 
@@ -24,9 +21,9 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 |---|---|---|
 | 0. Cadrage | decisions, plugin d'essai de routage, fiche du palier 1 | fait le 2026-12-01 : la forme chef et pupitres tient dans Live |
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
-| 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | cadre le 2026-12-01 ; etapes 1 et 2 faites le 2026-12-02 |
-| 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | cadre le 2026-12-03 (etape L) ; M (moteur, 0.1.2), N (plugin, 0.1.3), O (moteur, 0.1.4) et P (plugin, 0.1.5) faites le 2026-12-03. Suite : chaine 4 (`paliers/CHAINE-4.md`) |
-| 4. Forme et espace | gabarits de forme, modulation, tension, vues | - |
+| 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
+| 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
+| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension, forme qui pilote la musique, modulation : chaine 6 (AE, AI) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
@@ -54,13 +51,18 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   devient une note imposee, la conduite se refait autour ; annuler, liberer). Detail en fin de fichier.
 - v0.1.18 (2026-12-04) : etape ZM de la chaine 5, la derniere (melodie : rondes, forme de la phrase, notes de passage,
   silences, notes liees, glide, etendue en notes). Fin de la chaine 5. Detail en fin de fichier.
+- v0.1.19 (2026-12-05) : etape AA de la chaine 6 (correctifs de l'audit du 05/12, sans changer la mise en page).
+  Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
 
 ## Decisions (Fx, 2026-12-01)
 
-La liste complete, datee et sourcee, qui fait foi : `DECISIONS.md`. Resume :
+La liste complete, datee et sourcee, qui fait foi : `DECISIONS.md`. Resume des decisions de depart ci-dessous ; depuis :
+partition d'orchestre et pupitres (03/12), palier 4 et chaine 5 (04/12 : batterie, macros, formes, duree par case,
+edition des notes, melodie phrasee), continuite des Sets non exigee (04/12), retours sur la 0.1.18 et audit (05/12 :
+interface a epurer d'apres le retour de Fx du 06/12, beaute musicale d'abord, `paliers/CHAINE-6.md`).
 
 
 - Forme dans Live : un chef et des pupitres, une instance par piste. Live seul pour l'instant (pas de Bitwig).
@@ -1008,3 +1010,46 @@ W".
   les reperes de l'observateur) ; `paliers/CHAINE-6.md` (AA ornements d'accords, AB ternaire et swing, AC batterie hors
   4/4, AD grooves et accents, AE messages MIDI et ducking, AF pitch bend, AG Nappe, AH Contrechant), ses taches a creer
   par Fx dans la conversation DROZ LAB ; le veilleur de la chaine 5 est a couper.
+
+
+## Etape AA : correctifs de l'audit du 05/12 (2026-12-05), version 0.1.19, moteur 0.20.0
+
+Chaine 6, `paliers/CHAINE-6.md`. Les reponses de Fx (DECISIONS.md, 05/12 3 h 43) sont arrivees sur main pendant l'etape :
+questions 1 a, 2 a, 9 a suivies ; question 8 b (Ecoute a 0 %) appliquee. Restent pour AB2 (CHAINE-6.md) : le
+selecteur du role joue dans le bandeau superieur (question 1 : le double-clic sur le nom d'une portee, provisoire,
+disparait) et les autres portees repliees sur un pupitre (nuance de la question 2).
+
+- Cache de la table dans l'interface (`rafraichirTableAffichee`, `tableAffichee`) : copiee seulement quand son numero
+  ou sa source change (avant : 160 Ko copies sous verrou a chaque evenement souris, 15 appels dont deux par mouseMove).
+- Macros en rendu hors temps reel : processBlock les applique en tete de bloc quand `isNonRealtime()`
+  (`Macros::suivreHorsTempsReel`, plan des cibles en atomiques, drapeau d'ecriture a part ; la minuterie ne s'en mele
+  plus pendant l'export). Limite notee : un reglage lu par le chef s'entend quand le chef a recompose (comme une
+  automation directe).
+- Question 1 (SUPPOSE a) : un clic sur une portee ou le nom d'un role l'AFFICHE (ses reglages), le role JOUE ne change
+  que par un double-clic sur le nom (barre orange = role joue). Question 2 (SUPPOSE a) : un pupitre ne montre que sa
+  portee ; un clic sur son nom ouvre le menu des roles. Question 8 (b) : Ecoute a 0 %, inchangee. Question 9 (a) : la sortie "Les quatre voix" devient "Tous les roles" (chaque role pose et non muet
+  sur son canal ; lecteur de lignes a plusieurs curseurs). Un Set sauve en "4 voix" joue maintenant tous les roles.
+- Crans : Duree des accords (reordonnee 1/2, 1, 2, 4 ; etat 10, conversion de l'etat et des emplacements ; une
+  automation ou une plage de macro enregistree avant echange 2 mesures et 1/2 mesure, continuite des Sets non
+  exigee), Duree de cet accord (crans compacts sur la rangee du selecteur), Phrase (crans 1 a 16).
+- Bandeau des macros en 12 points (noms en bas de casse sur deux lignes). Noms vus par l'hote alignes sur l'interface
+  ("Melodie : etendue" avec la valeur en notes, "Accords : duree", "Basse : jeu"...). role, style, surprise, rythme :
+  plus automatisables (identifiants gardes).
+- reglagesDuRole complet (Y, YB, ZM) ; un seul releverEntrees ; versionMoteur 0.20.0 (0.19 pour Z, 0.20 pour ZM ; les
+  56 rapports de reference ne changent que de premiere ligne) ; tableau des paliers et resume des decisions a jour.
+- Decoupe sans changement de comportement : PluginEditor.cpp en Cycle, Selecteur, ListeProgressions, BandeParties,
+  Crans, BandeMacros (+ EditeurCommun.h) ; l'etat dans Etat.cpp (+ ProcesseurCommun.h). Relecture : le decoupage
+  compare ligne a ligne ne perd rien.
+- Tests : etapeAA (cache, macros hors temps reel, propriete des assignations de macros sur 40 tirages, defauts et
+  noms, etat 9 converti, reglagesDuRole, roles affiche et joue, Tous les roles) ; proprietes RapidCheck du moteur pour
+  la melodie ZM (forme, passage, silences, liees, glide), les 16 jeux de basse, la vitesse de la batterie, les notes
+  imposees. Tests d'avant adaptes (double-clic, menu du pupitre, rangs de duree, Banc garde l'ancienne "4 voix").
+- Mesures (regle 17) : l'etape ne change pas ce que compose le moteur (references identiques a la premiere ligne
+  pres) : pas de tableau avant / apres. Pas de MP3 (le son par defaut ne change pas ; "Tous les roles" est un choix).
+- PR 107 et 126 fermees avec un mot. Leurs branches n'ont pas pu etre supprimees (refus de la session) : a supprimer a
+  la main sur GitHub (fx/compost-session-test-q9, fx/compost-chaine5-taches-v2).
+- Relecture par un second agent : drapeau d'ecriture partage entre fils (corrige), plan des macros lu dechire
+  (corrige), table perimee au lacher d'un glisser (corrige) ; automations de duree_accord non converties (assume,
+  note ci-dessus).
+- Verifie : ctest 8/8 (Linux, local), `droz.py fiche-params`, captures regardees (chef 100 %, pupitre, melodie,
+  selecteur) contre `docs/habillage.png`.

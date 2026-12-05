@@ -86,6 +86,13 @@ public:
     /** Minuterie de l'instance (fil de message) : une macro qui a bouge (geste, automation, de) ecrit dans ses reglages,
         sauf ceux que l'hote tient. */
     void suivre();
+    /** Etape AA (audit du 05/12, regle "l'export sonne comme l'ecoute") : en rendu hors temps reel, processBlock
+        l'appelle en tete de chaque bloc. Fil audio, sans allocation, sans verrou ni chaine : les macros qui ont bouge
+        (automation de l'hote) ecrivent dans leurs cibles d'apres une copie atomique des plages de la page courante,
+        refaite par suivre(). Les reglages tenus par l'hote ou en geste ne sont pas touches, comme sur le fil de message.
+        Limite : un reglage que lit le chef (motif, duree, texture...) s'entend quand le chef a recompose, sur son fil,
+        avec un retard qui depend de la vitesse du rendu (comme une automation directe de ce reglage). */
+    void suivreHorsTempsReel() noexcept;
     bool tenuParHote (const juce::String& id) const noexcept;
 
     // Textes de l'interface.
@@ -125,7 +132,18 @@ private:
     int pageCourante = 0;
     int enApprentissage = -1;
     std::uint32_t tirage = 0;
-    std::array<float, nb> vues {};
+    // Derniere valeur appliquee de chaque macro : partagee par le fil de message (suivre) et le fil audio en rendu hors
+    // temps reel (suivreHorsTempsReel), d'ou l'atomique.
+    std::array<std::atomic<float>, nb> vues {};
+
+    // Etape AA : la page courante en rangs de parametres et plages, pour le fil audio (copie atomique, rang -1 : vide).
+    struct PlanCible
+    {
+        std::atomic<int> rang { -1 };
+        std::atomic<float> min { 0.0f }, max { 1.0f };
+    };
+    std::array<std::array<PlanCible, ciblesMax>, nb> plan;
+    void publierPlan(); // fil de message
 
     struct Instantane
     {
@@ -145,6 +163,7 @@ private:
     mutable juce::CriticalSection verrou; // les pages : fil de message, et la sauvegarde (un autre fil chez certains hotes)
     std::atomic<int> interne { 0 };
     std::atomic<bool> ecriture { false };
+    std::atomic<bool> ecritureAudio { false }; // etape AA : ecritures du fil audio (rendu hors temps reel)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Macros)
 };

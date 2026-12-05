@@ -36,6 +36,12 @@ public:
 
     juce::Slider curseur { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     juce::StringArray options; // ecrites sous le curseur, dans l'ordre des valeurs
+    // Etape AA : sur une seule rangee (m::row de haut, le bandeau des accords) : les crans sont les options elles-memes,
+    // cote a cote, la courante sur fond clair ; un libelle facultatif devant. Le curseur reste dessous, cache, pour la valeur.
+    bool compact = false;
+    juce::String libelleCompact;
+    std::function<void()> surChoix; // apres un clic sur une option (geste de l'utilisateur)
+    juce::Rectangle<float> zoneOption (int i) const; // compact : la case de l'option i
     int choisie() const { return juce::roundToInt (curseur.getValue() - curseur.getMinimum()); }
     float xOption (int i) const; // centre de l'option i, en coordonnees du composant
     static constexpr int hauteurCurseur = 20, hauteurOptions = 16, hauteur = hauteurCurseur + hauteurOptions;
@@ -65,6 +71,12 @@ public:
     {
         if (clic && ! e.mouseWasDraggedSinceMouseDown())
             clic (e.getPosition());
+    }
+    std::function<void (juce::Point<int>)> doubleClic; // etape AA : double-clic sur le nom d'un role (il devient joue)
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (doubleClic)
+            doubleClic (e.getPosition());
     }
 };
 
@@ -120,11 +132,12 @@ private:
     (Accords, Basse, Arpege, Melodie, Batterie en portee de percussion). Chaque portee montre ce que le role joue
     vraiment sur le cycle (Portee.h, ligneJouee) : les notes a leur date, un trait pour leur duree. Le chiffrage est
     au-dessus de la premiere portee, la case jouee est en orange, un trait orange suit la lecture. Cliquer une portee
-    ou son nom la selectionne : c'est le role de la piste (PluginProcessor::choisirRole). Clic sur une case : on entend
+    ou son nom l'affiche : ses reglages dans le cadre du bas (PluginProcessor::afficherRole, etape AA) ; un double-clic
+    sur son nom en fait le role joue par la piste (choisirRole, marque orange). Clic sur une case : on entend
     son accord, et sur un chef "clic" recoit l'indice dans le cycle (le selecteur s'ouvre) ; clic sur un chiffrage : la
     meme chose sans changer de role ; clic sur une note : on l'entend seule. A gauche de chaque portee : son nom, le
     haut-parleur (muet du role) et, sur un chef, "x" qui la retire (le role se tait, ses reglages sont gardes) ; "+"
-    sous la derniere en ajoute une. Sur un pupitre : sa portee en clair, les autres en gris. Lit tout par std::atomic
+    sous la derniere en ajoute une. Sur un pupitre : sa seule portee (etape AA, decision du 03/12). Lit tout par std::atomic
     ou par des copies prises sur le fil de message ; jamais rien du fil audio. */
 class Cycle final : public droz::ui::Visual, public juce::SettableTooltipClient, public juce::DragAndDropTarget
 {
@@ -139,6 +152,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void jouerRole (int role); // etape AA : la piste joue ce role (double-clic sur un nom, menu des roles d'un pupitre)
 
     std::function<void (int)> clic; // indice dans le cycle
 
@@ -385,11 +399,12 @@ private:
     juce::TextButton fermerBouton;
     juce::TextEditor saisie;
     // Etape Y (PALIER-4.md 4.6) : "Duree de cet accord" et "Motif de cet accord", pour la case ouverte.
-    juce::ComboBox dureeCase, motifCase;
+    Crans dureeCase;      // etape AA : crans compacts (Cycle, 1/2, 1, 2, 4), la valeur = rang dans nomsDureesCase
+    juce::ComboBox motifCase;
     void montrerCase();   // les deux menus prennent les valeurs de la case ouverte
     void changerCase();   // un menu a bouge : la case garde sa duree et son motif
 public:
-    juce::ComboBox& menuDuree() noexcept { return dureeCase; }  // tests et capture
+    Crans& menuDuree() noexcept { return dureeCase; }  // tests et capture
     juce::ComboBox& menuMotif() noexcept { return motifCase; }
 private:
 
@@ -578,6 +593,7 @@ public:
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
     juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
     juce::ComboBox& menuPatron() noexcept { return batteriePatron; }
+    juce::Component& menuVitesse() noexcept { return arpegeVitesse; } // etape AA : un reglage de l'Arpege (tests)
     // Bandeau des motifs (etape WB) : le curseur et le menu du role (tests et capture).
     juce::Slider& glisseDuRole (int role) noexcept { return glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
     juce::ComboBox& menuDuRole (int role) noexcept;
@@ -696,7 +712,7 @@ private:
     juce::Rectangle<int> zoneTitreRole, zonePhrase;
     juce::ComboBox accords, motif;
     Crans sons, texture, sortie, chiffrage, communes, communesBasse;
-    juce::ComboBox duree; // etape Y : 4 valeurs (2, 1, 1/2, 4 mesures), dans l'ordre du reglage : un menu plutot que des crans
+    Crans duree; // etape AA : crans 1/2, 1, 2, 4 mesures (reglage reordonne, etat 10)
     juce::Slider gateAccords { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // etape Y
     // Roles (etape N) : sur un pupitre, seuls ceux de son role (etape R).
     juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
@@ -704,7 +720,8 @@ private:
     Crans arpegeOctaves, arpegeRedemarrage;
     juce::Slider arpegeGate { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Melodie (etape P).
-    juce::ComboBox melodieDensite, melodieAmbitus, melodiePhrase;
+    juce::ComboBox melodieDensite, melodieAmbitus;
+    Crans melodiePhrase; // etape AA : crans (longueur de la phrase en mesures)
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Etape ZM (retour 15 de Fx du 04/12) : forme de la phrase, notes de passage, silences, notes liees, glide.
     juce::ComboBox melodieForme;

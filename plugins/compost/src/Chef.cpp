@@ -1744,6 +1744,22 @@ Table Diffusion::derniere (std::uint64_t auteur) const
     return auteur != 0 && auteurCourant.load() == auteur ? table : Table {};
 }
 
+bool Diffusion::derniereSi (Table& dest, std::uint64_t auteur) const
+{
+    const juce::SpinLock::ScopedLockType v (const_cast<juce::SpinLock&> (verrou));
+    if (auteur == 0 || auteurCourant.load() != auteur)
+    {
+        if (dest.cases == 0 && dest.numero == 0)
+            return false;
+        dest = Table {};
+        return true;
+    }
+    if (table.numero == dest.numero)
+        return false;
+    dest = table;
+    return true;
+}
+
 //==============================================================================
 Chef::Chef (const compost::Base& b, std::function<bool (Reglages&)> reglages, Diffusion* d, std::function<bool()> meneur,
             std::uint64_t id, std::function<bool (const Choix&, const Choix&)> retenu)
@@ -1785,6 +1801,15 @@ Table Chef::derniere() const
 {
     const juce::SpinLock::ScopedLockType verrou (const_cast<juce::SpinLock&> (verrouTable));
     return publiee;
+}
+
+bool Chef::derniereSi (Table& dest) const
+{
+    const juce::SpinLock::ScopedLockType verrou (const_cast<juce::SpinLock&> (verrouTable));
+    if (publiee.numero == dest.numero)
+        return false;
+    dest = publiee;
+    return true;
 }
 
 std::string Chef::erreur() const
