@@ -1316,7 +1316,7 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             if (h >= 0)
                 hauts.push_back (h);
         std::sort (hauts.begin(), hauts.end());
-        const int plancher = hauts.empty() ? r.registre.bas : hauts[(hauts.size() * 3) / 4] + 1;
+        const int plancher = (hauts.empty() ? r.registre.bas : hauts[(hauts.size() * 3) / 4] + 1) + std::clamp (r.elevation, 0, 12);
         lo = plancher;
         while (classe12 (lo) != x.tonique && classe12 (lo) != classe12 (x.tonique + 7))
             ++lo;
