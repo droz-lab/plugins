@@ -23,6 +23,8 @@
 #include <tuple>
 #include <vector>
 
+#include <compost/version.h>
+
 // Sonde d'allocation (meme principe que tools/outil/outil.cpp) : compte les malloc / free faits par le fil qui
 // l'active, pendant processBlock. glibc seulement ; ailleurs le test dit qu'il ne mesure pas.
 #if defined(__GLIBC__)
@@ -148,6 +150,10 @@ struct Banc
         // les remet ; etapeWB essaie les nouveaux.
         reglagesDAvantWB (*plugin);
         reglagesDAvantY (*plugin);
+        // Etape AA : une instance neuve a l'Ecoute a 30 % (question 8). Les tests d'avant la supposent muette : le banc
+        // la remet a 0 ; etapeAA essaie le nouveau defaut.
+        if (auto* e = plugin->apvts.getParameter ("temoin"))
+            e->setValueNotifyingHost (e->convertTo0to1 (0.0f));
         plugin->setPlayHead (&tete);
         plugin->setRateAndBufferSizeDetails (sr, bloc);
         plugin->prepareToPlay (sr, bloc);
@@ -157,8 +163,15 @@ struct Banc
     {
         auto* p = plugin->apvts.getParameter (id);
         p->setValueNotifyingHost (p->convertTo0to1 (valeur));
+        // Etape AA (question 9) : la sortie 1 devient "Tous les roles". Les tests ecrits pour l'ancienne "4 voix" (basse et
+        // accords) la retrouvent : arpege, melodie et batterie muets. etapeAA essaie "Tous les roles" sans muet.
+        if (std::string (id) == "sortie" && valeur > 0.5f && quatreVoix)
+            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie" })
+                if (auto* m = plugin->apvts.getParameter (muet))
+                    m->setValueNotifyingHost (1.0f);
         plugin->synchroniserPartie(); // ce que fait la minuterie de l'instance (20 fois par seconde) : "role" et "partie" se suivent
     }
+    bool quatreVoix = true; // voir regler ("sortie", 1)
 
     void bloc()
     {
@@ -357,7 +370,7 @@ void chef()
             { "defaut", {} },
             { "do ionien classique, surprise 0", { { "tonique", 0 }, { "gamme", 0 }, { "poids_pop_rock", 0.0f }, { "poids_classique", 1.0f }, { "surprise", 0.0f } } },
             { "quatre sons, 8 accords, graine 4242", { { "sons", 1 }, { "accords", 8 }, { "graine", 4242 } } },
-            { "fusion, deux par mesure, 5 accords", { { "texture", 1 }, { "duree_accord", 2 }, { "accords", 5 }, { "surprise", 0.83f } } },
+            { "fusion, deux par mesure, 5 accords", { { "texture", 1 }, { "duree_accord", 0 }, { "accords", 5 }, { "surprise", 0.83f } } },
             { "fa# fx-mineur-plus, pop rock et un peu de soul", { { "tonique", 6 }, { "gamme", 24 }, { "poids_soul_funk", 0.35f }, { "graine", 9999 } } },
             { "sib dorien jazz, surprise 1", { { "tonique", 10 }, { "gamme", 1 }, { "poids_pop_rock", 0.0f }, { "poids_jazz", 1.0f }, { "surprise", 1.0f } } },
             { "cases saisies : ? iv ? V7, quatre sons", { { "sons", 1 }, { "graine", 31 } }, { "", "iv", "", "V7" } },
@@ -575,7 +588,7 @@ void chef()
         juce::MemoryBlock bloc;
         p.getStateInformation (bloc);
         const auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
-        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 9, "etat : version_etat 9"); // etape ZM
+        verifier (xml != nullptr && xml->getIntAttribute ("version_etat") == 10, "etat : version_etat 10"); // etape AA
 
         for (const double ancien : { 0.0, 1.0, 2.0, 3.0 })
         {
@@ -771,7 +784,7 @@ void lecture()
         for (auto* b : { &petit, &grand, &irregulier })
         {
             b->regler ("sortie", 1.0f);
-            b->regler ("duree_accord", 2.0f);
+            b->regler ("duree_accord", 0.0f) /* 1/2 mesure (etat 10) */;
             b->plugin->chef().attendre (20000);
             b->secondes (8.0);
         }
@@ -905,7 +918,7 @@ void lecture()
         Banc b;
         b.plugin->chef().attendre (20000);
         b.secondes (2.5);
-        b.regler ("duree_accord", 2.0f);
+        b.regler ("duree_accord", 0.0f) /* 1/2 mesure (etat 10) */;
         b.plugin->chef().attendre (20000);
         const auto nouvelle = b.plugin->chef().derniere();
         const auto changement = b.total;
@@ -1397,7 +1410,7 @@ void strumming()
         PluginProcessor q;
         q.setStateInformation (b.getData(), static_cast<int> (b.getSize()));
         q.synchroniserEmplacement();
-        const float attendu = ancien > 0.5 ? 2.0f : 1.0f;
+        const float attendu = ancien > 0.5 ? 0.0f : 1.0f; // etat 10 (etape AA) : 1/2 mesure au rang 0
         const bool lu = q.apvts.getRawParameterValue ("duree_accord")->load() == attendu && q.apvts.getRawParameterValue ("motif")->load() == 0.0f;
         Reglages reg;
         q.reglagesDuChef (reg);
@@ -1414,7 +1427,7 @@ void strumming()
         // L'autre emplacement garde sa propre conversion.
         q.apvts.getParameter ("emplacement")->setValueNotifyingHost (q.apvts.getParameter ("emplacement")->convertTo0to1 (2.0f));
         q.synchroniserEmplacement();
-        const bool autre = q.apvts.getRawParameterValue ("duree_accord")->load() == (ancien > 0.5 ? 1.0f : 2.0f);
+        const bool autre = q.apvts.getRawParameterValue ("duree_accord")->load() == (ancien > 0.5 ? 1.0f : 0.0f);
         verifier (lu && meme && autre, ancien > 0.5 ? "etat version 3 : Deux par mesure -> 1/2 mesure, motif plaque, meme table"
                                                     : "etat version 3 : Un par mesure -> 1 mesure, motif plaque, meme table");
     }
@@ -1440,7 +1453,7 @@ void strumming()
             b.tete.numerateur = c.numerateur;
             b.regler ("sortie", 1.0f);
             b.regler ("motif", static_cast<float> (rang));
-            b.regler ("duree_accord", static_cast<float> (c.duree));
+            b.regler ("duree_accord", static_cast<float> (c.duree == 0 ? 2 : (c.duree == 2 ? 0 : c.duree)) /* rangs d'avant l'etat 10 */);
             b.regler ("communes", static_cast<float> (c.communes));
             b.regler ("accords", 3.0f);
             b.plugin->chef().attendre (20000);
@@ -1512,7 +1525,7 @@ void strumming()
         {
             b->regler ("sortie", 1.0f);
             b->regler ("motif", 12.0f); // funk
-            b->regler ("duree_accord", 2.0f);
+            b->regler ("duree_accord", 0.0f) /* 1/2 mesure (etat 10) */;
             b->plugin->chef().attendre (20000);
             b->secondes (0.1);
             const long avant = sonde::compte.load();
@@ -1553,7 +1566,7 @@ void strumming()
         b.regler ("motif", 7.0f); // skank ska
         b.plugin->chef().attendre (20000);
         b.secondes (3.0);
-        b.regler ("duree_accord", 0.0f);
+        b.regler ("duree_accord", 2.0f) /* 2 mesures (etat 10) */;
         b.plugin->chef().attendre (20000);
         b.secondes (3.0);
         const auto t = b.plugin->chef().derniere();
@@ -1736,7 +1749,7 @@ void etape5()
                 regler ("gamme", static_cast<float> (nbModes - 1));
                 regler ("sons", 1.0f);
                 regler ("accords", 8.0f);
-                regler ("duree_accord", 2.0f);
+                regler ("duree_accord", 0.0f) /* 1/2 mesure (etat 10) */;
                 p.chef().attendre (20000);
                 ed->setSize (PluginEditor::largeurMin, PluginEditor::hauteurMin);
                 editeur->ouvrirSelecteur (3);
@@ -2459,7 +2472,7 @@ void retoursB()
                 b.regler ("tonique", static_cast<float> (tonique));
                 b.regler ("sons", tonique % 2 == 0 ? 1.0f : 0.0f);
                 b.regler ("accords", tonique == 6 ? 7.0f : 4.0f);
-                b.regler ("duree_accord", tonique == 6 ? 2.0f : 1.0f);
+                b.regler ("duree_accord", tonique == 6 ? 0.0f : 1.0f);
                 b.plugin->chef().attendre (20000);
                 const auto t = b.plugin->chef().derniere();
                 const auto modele = pt::modeleDe (t);
@@ -4664,6 +4677,7 @@ void etapeV()
         chefBanc->regler ("batterie_patron", 1.0f); // house
         chefBanc->regler ("batterie_remplissage", 1.0f);
         batterie.regler ("mode", 1.0f);
+        batterie.quatreVoix = false; // etape AA : la batterie elle-meme ne se tait pas
         batterie.regler ("sortie", 1.0f); // "les quatre voix" : la batterie joue seule quand meme
         batterie.plugin->choisirRole (partieBatterie);
         chefBanc->tete.lecture = false;
@@ -4873,19 +4887,8 @@ void etapeV()
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f); // dessine la portee
             juce::ignoreUnused (img);
             ok = ok && editeur->cycleInterne().batterieDessinee > 0;
-            // Etape W : plus de curseur Role, on clique la portee du role (son nom) : Basse, puis Batterie.
-            const auto cliquer = [&] (int role)
-            {
-                auto& cycle = editeur->cycleInterne();
-                const auto geo = cycle.geometrie (pupitre.plugin->tableVue());
-                if (const auto* rangee = geo.rangeeDe (role))
-                {
-                    const auto point = juce::Point<float> (rangee->zone.getX() + 30.0f, rangee->zone.getCentreY());
-                    const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), point, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                                              &cycle, &cycle, juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 1, false);
-                    cycle.mouseUp (e);
-                }
-            };
+            // Etape W, puis AA : un pupitre ne montre que sa portee ; son role se choisit au menu des roles (Cycle::jouerRole).
+            const auto cliquer = [&] (int role) { editeur->cycleInterne().jouerRole (role); };
             cliquer (partieBasse);
             pupitre.plugin->synchroniserPartie();
             const bool versBasse = pupitre.plugin->roleDeLaPiste() == partieBasse;
@@ -5264,6 +5267,12 @@ void etapeW()
                                       &cycle, &cycle, juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 1, false);
             cycle.mouseUp (e);
         };
+        const auto doubleCliquer = [] (Cycle& cycle, juce::Point<float> point) // etape AA : le role joue
+        {
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), point, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                      &cycle, &cycle, juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 2, false);
+            cycle.mouseDoubleClick (e);
+        };
 
         std::unique_ptr<juce::AudioProcessorEditor> ed (chef->plugin->createEditorAndMakeActive());
         auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
@@ -5297,34 +5306,42 @@ void etapeW()
             ecrire (*ed, "compost-w-chef-100.png", 2.0f);
             // Clic sur le nom d'une portee : le role de la piste, et ses reglages dans le cadre du bas.
             const auto nomDe = [&] (int role) { const auto* r = cycle.geometrie (p.tableVue()).rangeeDe (role); return juce::Point<float> (r->zone.getX() + 30.0f, r->zone.getCentreY()); };
+            // Etape AA (question 1, SUPPOSE a) : un clic AFFICHE la portee (ses reglages), le role joue ne change pas ; un
+            // double-clic sur le nom le change.
             cliquer (cycle, nomDe (partieArpege));
             p.synchroniserPartie();
             editeur->adapter();
-            const bool versArpege = p.roleDeLaPiste() == partieArpege && editeur->menuMotif().isVisible() && editeur->selecteurOuvert().indice() < 0;
-            // Clic dans une case de la portee Melodie : le role change et le selecteur s'ouvre sur la case.
+            const bool affiche = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords && editeur->menuVitesse().isVisible();
+            doubleCliquer (cycle, nomDe (partieArpege));
+            p.synchroniserPartie();
+            editeur->adapter();
+            const bool versArpege = affiche && p.roleDeLaPiste() == partieArpege && p.roleAfficheVu() == partieArpege && editeur->menuMotif().isVisible()
+                                    && editeur->selecteurOuvert().indice() < 0;
+            // Clic dans une case de la portee Melodie : elle s'affiche (le role joue reste Arpege) et le selecteur s'ouvre sur la case.
             {
                 const auto g = cycle.geometrie (p.tableVue());
                 const auto* r = g.rangeeDe (partieMelodie);
                 cliquer (cycle, { g.xCases + 2.5f * g.largeurCase, r->zone.getBottom() - 3.0f });
             }
             p.synchroniserPartie();
-            const bool versMelodie = p.roleDeLaPiste() == partieMelodie && editeur->selecteurOuvert().isVisible() && editeur->selecteurOuvert().indice() == 2;
+            const bool versMelodie = p.roleAfficheVu() == partieMelodie && p.roleDeLaPiste() == partieArpege && editeur->selecteurOuvert().isVisible()
+                                     && editeur->selecteurOuvert().indice() == 2;
             // Clic sur un chiffrage : la case, sans changer de role.
             editeur->selecteurOuvert().fermer();
             {
                 const auto g = cycle.geometrie (p.tableVue());
                 cliquer (cycle, { g.xCases + 0.5f * g.largeurCase, g.chiffrages.getCentreY() });
             }
-            const bool chiffrage = p.roleDeLaPiste() == partieMelodie && editeur->selecteurOuvert().indice() == 0;
+            const bool chiffrage = p.roleAfficheVu() == partieMelodie && editeur->selecteurOuvert().indice() == 0;
             editeur->adapter();
             for (const auto fin = juce::Time::getMillisecondCounter() + 20000; ! editeur->selecteurOuvert().relever() && juce::Time::getMillisecondCounter() < fin;)
                 juce::Thread::sleep (10);
             ecrire (*ed, "compost-w-chef-selecteur.png", 2.0f);
             editeur->selecteurOuvert().fermer();
-            cliquer (cycle, nomDe (partieAccords));
+            doubleCliquer (cycle, nomDe (partieAccords));
             p.synchroniserPartie();
             editeur->adapter();
-            const bool retour = p.roleDeLaPiste() == partieAccords && editeur->menuMotif().isVisible();
+            const bool retour = p.roleDeLaPiste() == partieAccords && p.roleAfficheVu() == partieAccords && editeur->menuMotif().isVisible();
             // Muet par le haut-parleur ; x retire la portee (role muet, reglages gardes), + la remet.
             cycle.boutonMuet (partieBasse).setToggleState (true, juce::sendNotificationSync);
             const bool muet = p.muet (partieBasse);
@@ -5368,7 +5385,7 @@ void etapeW()
         chef->plugin->editorBeingDeleted (ed.get());
         ed.reset();
 
-        // Pupitre Basse : toutes les portees, la sienne choisie, ni x ni + ; un clic sur une autre portee change son role.
+        // Pupitre Basse : sa seule portee (etape AA, question 2), ni x ni + ; le menu des roles (clic sur son nom) change son role.
         for (int i = 0; i < 3; ++i)
         {
             chef->plugin->synchroniserRoles();
@@ -5382,7 +5399,8 @@ void etapeW()
             auto& cycle = editeurP->cycleInterne();
             editeurP->adapter();
             dessiner (*edP);
-            okP = cycle.porteesDessinees == nbRoles && ! cycle.boutonRetirer (partieBasse).isVisible() && ! cycle.boutonAjouter().isVisible()
+            okP = cycle.porteesDessinees == 1 && cycle.geometrie (pupitre.plugin->tableVue()).rangeeDe (partieBasse) != nullptr
+                  && ! cycle.boutonRetirer (partieBasse).isVisible() && ! cycle.boutonAjouter().isVisible()
                   && cycle.boutonMuet (partieBasse).isVisible() && ! editeurP->listeProgressions().isVisible() && ! editeurP->boutonDe().isVisible()
                   && editeurP->cransRedemarrage().isVisible();
             ecrire (*edP, "compost-w-pupitre-100.png", 2.0f);
@@ -5390,14 +5408,15 @@ void etapeW()
             editeurP->adapter();
             ecrire (*edP, "compost-w-pupitre-150.png", 1.0f);
             editeurP->choisirEchelle (1.0f);
-            const auto g = cycle.geometrie (pupitre.plugin->tableVue());
-            const auto* r = g.rangeeDe (partieBatterie);
-            cliquer (cycle, { r->zone.getX() + 30.0f, r->zone.getCentreY() });
-            okP = okP && pupitre.plugin->roleDeLaPiste() == partieBatterie;
+            cycle.jouerRole (partieBatterie); // le choix du menu des roles (asynchrone : appele directement)
+            pupitre.plugin->synchroniserPartie();
+            dessiner (*edP);
+            okP = okP && pupitre.plugin->roleDeLaPiste() == partieBatterie && cycle.porteesDessinees == 1
+                  && cycle.geometrie (pupitre.plugin->tableVue()).rangeeDe (partieBatterie) != nullptr;
             editeurP->adapter();
             ecrire (*edP, "compost-w-pupitre-batterie.png", 2.0f);
         }
-        verifier (okP, "etape W : interface du pupitre (toutes les portees, ni x ni +, clic sur une portee = son role)");
+        verifier (okP, "etape W et AA : interface du pupitre (sa seule portee, ni x ni +, menu des roles)");
         pupitre.plugin->editorBeingDeleted (edP.get());
         edP.reset();
         for (auto* x : { chef.get(), &pupitre })
@@ -5526,7 +5545,9 @@ void etapeWB()
             reglagesDAvantWB (p);
             reglagesDAvantY (p);
             p.apvts.getParameter ("communes")->setValueNotifyingHost (communes);
-            p.apvts.getParameter ("sortie")->setValueNotifyingHost (1.0f); // 4 voix : la basse et les accords
+            p.apvts.getParameter ("sortie")->setValueNotifyingHost (1.0f); // la basse et les accords (etape AA : Tous les roles,
+            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie" })   // les autres roles muets, comme Banc)
+                p.apvts.getParameter (muet)->setValueNotifyingHost (1.0f);
             juce::String erreur;
             p.saisirCase (0, "i", erreur);
             p.saisirCase (1, "VI6", erreur); // la meme basse que la case 1 : une note commune a tenir ou a rejouer
@@ -5742,9 +5763,23 @@ void etapeWB()
             const auto boundsCycle = cycle.getBounds();
             const auto boundsSel = sel.getBounds();
             cliquerNom (partieArpege);
-            const bool nom = p.roleDeLaPiste() == partieArpege && cycle.getBounds() == boundsCycle && sel.getBounds() == boundsSel
+            // Etape AA : un clic affiche le role (ses reglages), un double-clic le fait jouer.
+            const bool afficheSeul = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords;
+            {
+                auto& contenu = editeur->contenuInterne();
+                const auto point = editeur->zoneDuRole (partieArpege).getCentre().toFloat();
+                const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), point, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                          &contenu, &contenu, juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 2, false);
+                contenu.mouseDoubleClick (e);
+                p.synchroniserPartie();
+                editeur->adapter();
+            }
+            const bool nom = afficheSeul && p.roleDeLaPiste() == partieArpege && cycle.getBounds() == boundsCycle && sel.getBounds() == boundsSel
                              && editeur->cadreDesMotifs() == cadre;
             cliquerNom (partieAccords);
+            p.choisirRole (partieAccords);
+            p.synchroniserPartie();
+            editeur->adapter();
             // Conduite des voix : une phrase dit l'effet du choix courant (retour 11).
             const auto classique = editeur->phraseConduite();
             p.apvts.getParameter ("texture")->setValueNotifyingHost (1.0f);
@@ -6865,9 +6900,9 @@ void etapeY()
             auto& sel = editeur->selecteurOuvert();
             ok = ! sel.menuDuree().isVisible();
             editeur->ouvrirSelecteur (1);
-            ok = ok && sel.menuDuree().isVisible() && sel.menuMotif().isVisible() && sel.menuDuree().getSelectedId() == 1
+            ok = ok && sel.menuDuree().isVisible() && sel.menuMotif().isVisible() && sel.menuDuree().choisie() == 0
                  && sel.menuMotif().getSelectedId() == 1 && sel.menuMotif().getRight() <= sel.getWidth();
-            sel.menuDuree().setSelectedId (4, juce::sendNotificationSync); // 2 mesures
+            sel.menuDuree().curseur.setValue (3.0, juce::sendNotificationSync); // 2 mesures (etape AA : crans)
             sel.menuMotif().setSelectedId (2 + 5, juce::sendNotificationSync);
             const auto pc = p.parCasesCourantes();
             ok = ok && pc.duree[1] == 3 && pc.motif[1] == 6;
@@ -6877,9 +6912,9 @@ void etapeY()
                 juce::Thread::sleep (10);
             ok = ok && p.chef().derniere().decoupee;
             editeur->ouvrirSelecteur (2);
-            ok = ok && sel.menuDuree().getSelectedId() == 1;
+            ok = ok && sel.menuDuree().choisie() == 0;
             editeur->ouvrirSelecteur (1);
-            ok = ok && sel.menuDuree().getSelectedId() == 4 && sel.menuMotif().getSelectedId() == 7;
+            ok = ok && sel.menuDuree().choisie() == 3 && sel.menuMotif().getSelectedId() == 7;
             editeur->repaint();
             ecrire (*ed, "compost-y-chef-100.png", 2.0f);
             editeur->choisirEchelle (1.5f);
@@ -7404,6 +7439,206 @@ void etapeZ()
 // Etape ZM de la chaine 5 (CHAINE-5.md ; retour 15 de Fx du 04/12 ; PALIER-4.md 4.9) : la melodie. Densite jusqu'a la
 // ronde (defaut des instances neuves), forme de la phrase, notes de passage, silences, notes liees (defaut), glide,
 // etendue montree en notes.
+/** Etape AA de la chaine 6 (audit du 05/12) : corrections sans changer la mise en page. Cache de la table de l'interface,
+    macros en rendu hors temps reel, roles affiche et joue (question 1), pupitre a sa seule portee (question 2), Ecoute a
+    30 % (question 8), sortie "Tous les roles" (question 9), duree des accords reordonnee (etat 10), noms vus par l'hote,
+    anciens reglages non automatisables, reglagesDuRole complet, version du moteur. */
+void etapeAA()
+{
+    using namespace compost_plugin;
+    const auto hote = [] (PluginProcessor& p, const char* id, float normalisee) { p.apvts.getParameter (id)->setValueNotifyingHost (normalisee); };
+    const auto norme = [] (PluginProcessor& p, const char* id) { return p.apvts.getParameter (id)->getValue(); };
+    const auto proche = [] (float a, float b) { return std::abs (a - b) < 0.011f; };
+
+    // Cache de la table : une copie seulement quand elle change ; la meme que tableVue.
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        const bool premiere = p.rafraichirTableAffichee();
+        const bool rien = ! p.rafraichirTableAffichee();
+        const bool meme = p.tableAffichee().numero == p.tableVue().numero && p.tableAffichee().cases == p.tableVue().cases
+                          && std::memcmp (p.tableAffichee().hauteurs, p.tableVue().hauteurs, sizeof (p.tableVue().hauteurs)) == 0;
+        const auto numero = p.tableAffichee().numero;
+        hote (p, "graine", p.apvts.getParameter ("graine")->convertTo0to1 (77.0f));
+        for (const auto fin = juce::Time::getMillisecondCounter() + 20000; p.chef().derniere().numero == numero && juce::Time::getMillisecondCounter() < fin;)
+            juce::Thread::sleep (5);
+        const bool suit = p.rafraichirTableAffichee() && p.tableAffichee().numero != numero && p.tableAffichee().numero == p.tableVue().numero;
+        verifier (premiere && rien && meme && suit, "etape AA : table de l'interface en cache (copiee seulement quand son numero change)");
+    }
+
+    // Macros en rendu hors temps reel : l'automation d'une macro s'applique dans processBlock, sans la minuterie.
+    {
+        PluginProcessor p;
+        auto& m = p.lesMacros();
+        m.choisirPage (3); // Libre
+        const bool assigne = m.assigner (0, "arpege_gate", 0.0f, 1.0f) && m.assigner (0, "melodie_ornements", 1.0f, 0.0f);
+        m.suivre(); // la minuterie a vu la page (plan publie)
+        p.setRateAndBufferSizeDetails (48000.0, 256);
+        p.prepareToPlay (48000.0, 256);
+        juce::AudioBuffer<float> audio (2, 256);
+        juce::MidiBuffer midi;
+        p.setNonRealtime (true);
+        hote (p, "macro_1", 0.7f);
+        p.processBlock (audio, midi);
+        const bool horsTempsReel = proche (norme (p, "arpege_gate"), 0.7f) && proche (norme (p, "melodie_ornements"), 0.3f);
+        hote (p, "macro_1", 0.25f);
+        p.processBlock (audio, midi);
+        const bool suitLAutomation = proche (norme (p, "arpege_gate"), 0.25f) && proche (norme (p, "melodie_ornements"), 0.75f);
+        // En temps reel, rien dans processBlock (la minuterie s'en charge).
+        p.setNonRealtime (false);
+        hote (p, "macro_1", 0.9f);
+        p.processBlock (audio, midi);
+        const bool tempsReel = proche (norme (p, "arpege_gate"), 0.25f);
+        m.suivre();
+        const bool minuterie = proche (norme (p, "arpege_gate"), 0.9f);
+        verifier (assigne && horsTempsReel && suitLAutomation && tempsReel && minuterie,
+                  "etape AA : macros appliquees en rendu hors temps reel (export), par la minuterie en temps reel");
+    }
+
+    // Defauts et noms : Ecoute 30 %, sortie "Tous les roles", duree des accords du plus court au plus long, noms alignes
+    // sur l'interface, anciens reglages non automatisables, version du moteur.
+    {
+        PluginProcessor p;
+        auto* sortie = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("sortie"));
+        auto* duree = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("duree_accord"));
+        const bool defauts = std::abs (p.apvts.getRawParameterValue ("temoin")->load() - 30.0f) < 0.01f && sortie != nullptr
+                             && sortie->choices[1] == juce::String::fromUTF8 ("Tous les rôles") && duree != nullptr
+                             && duree->choices == juce::StringArray { "1/2 mesure", "1 mesure", "2 mesures", "4 mesures" }
+                             && juce::roundToInt (p.apvts.getRawParameterValue ("duree_accord")->load()) == 3;
+        const bool noms = p.apvts.getParameter ("melodie_ambitus")->getName (64) == juce::String::fromUTF8 ("Mélodie : étendue")
+                          && p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText().contains (juce::String::fromUTF8 (" à "))
+                          && p.apvts.getParameter ("duree_accord")->getName (64) == juce::String::fromUTF8 ("Accords : durée")
+                          && p.apvts.getParameter ("basse_jeu")->getName (64) == "Basse : jeu"
+                          && p.apvts.getParameter ("batterie_patron")->getName (64) == "Batterie : patron";
+        bool anciens = true;
+        for (const char* id : { "role", "style", "surprise", "rythme" })
+            anciens = anciens && ! p.apvts.getParameter (id)->isAutomatable();
+        for (const char* id : { "partie", "motif", "macro_1", "temoin" })
+            anciens = anciens && p.apvts.getParameter (id)->isAutomatable();
+        juce::String d;
+        d << static_cast<int> (defauts) << static_cast<int> (noms) << static_cast<int> (anciens) << " " << p.apvts.getParameter ("melodie_ambitus")->getName (64)
+          << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
+        for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
+            d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.20.0",
+                  "etape AA : Ecoute 30 %, Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.20.0", d);
+    }
+
+    // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
+    {
+        PluginProcessor source;
+        hote (source, "duree_accord", 0.0f);
+        juce::MemoryBlock bloc;
+        source.getStateInformation (bloc);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        bool ok = xml != nullptr;
+        if (xml != nullptr)
+        {
+            xml->setAttribute ("version_etat", 9);
+            for (auto* enfant : xml->getChildIterator())
+                if (enfant->getStringAttribute ("id") == "duree_accord")
+                    enfant->setAttribute ("value", 0.0); // ancien rang 0 : 2 mesures
+            if (auto* tous = xml->getChildByName ("EMPLACEMENTS"))
+                if (auto* e = tous->getFirstChildElement())
+                {
+                    e->setAttribute ("rempli", true);
+                    e->setAttribute ("duree_accord", 2.0); // ancien rang 2 : 1/2 mesure
+                }
+            juce::MemoryBlock vieux;
+            juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+            PluginProcessor q;
+            q.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+            ok = juce::roundToInt (q.apvts.getRawParameterValue ("duree_accord")->load()) == 2;
+            q.synchroniserEmplacement();
+            ok = ok && juce::roundToInt (q.apvts.getRawParameterValue ("duree_accord")->load()) == 0;
+            juce::MemoryBlock relu;
+            q.getStateInformation (relu);
+            auto x2 = juce::AudioProcessor::getXmlFromBinary (relu.getData(), static_cast<int> (relu.getSize()));
+            ok = ok && x2 != nullptr && x2->getIntAttribute ("version_etat") == 10;
+        }
+        verifier (ok, "etape AA : etat 9 relu, duree des accords convertie (etat et emplacement), etat 10 ecrit");
+    }
+
+    // reglagesDuRole : chaque reglage d'un role dans exactement un role ; muets et redemarrage dans aucun.
+    {
+        int compte[Partage::nbReglagesRoles] {};
+        for (int r = 0; r < nbRoles; ++r)
+        {
+            int rangs[PluginProcessor::reglagesParRoleMax] {};
+            const int n = PluginProcessor::reglagesDuRole (r, rangs);
+            for (int i = 0; i < n; ++i)
+                ++compte[rangs[i]];
+        }
+        bool ok = true;
+        for (int i = 0; i < Partage::nbReglagesRoles; ++i)
+        {
+            const bool muetOuRedemarrage = i >= 16 && i <= 21;
+            ok = ok && compte[i] == (muetOuRedemarrage ? 0 : 1);
+        }
+        int rangs[PluginProcessor::reglagesParRoleMax] {};
+        const int nMelodie = PluginProcessor::reglagesDuRole (partieMelodie, rangs);
+        ok = ok && nMelodie == 9 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide";
+        verifier (ok, "etape AA : reglagesDuRole complet (Y, YB, ZM compris), muets et redemarrage a aucun role");
+    }
+
+    // Role affiche et role joue (question 1), pupitre a sa seule portee (question 2).
+    {
+        Banc chef, pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.plugin->choisirRole (partieBasse);
+        pupitre.plugin->synchroniserPartie();
+        auto& p = *chef.plugin;
+        p.choisirRole (partieAccords);
+        p.afficherRole (partieArpege);
+        const bool affiche = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords;
+        p.choisirRole (partieMelodie);
+        const bool suit = p.roleAfficheVu() == partieMelodie && p.roleAfficheVu() == p.roleDeLaPiste();
+        pupitre.plugin->afficherRole (partieArpege); // sans effet sur un pupitre
+        const bool pupitreSeul = pupitre.plugin->roleAfficheVu() == partieBasse && pupitre.plugin->porteesAffichees() == (1 << partieBasse)
+                                 && p.porteesAffichees() == p.porteesVues();
+        verifier (affiche && suit && pupitreSeul, "etape AA : un clic affiche une portee sans changer le role joue ; un pupitre ne montre que la sienne");
+    }
+
+    // Sortie "Tous les roles" (question 9) : chaque role pose sur son canal, ensemble ; rien ne reste tenu a l'arret.
+    {
+        Banc b;
+        b.quatreVoix = false;
+        b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
+        const auto t = b.plugin->chef().derniere();
+        b.secondes (16.0);
+        std::set<int> canaux;
+        for (const auto& e : b.evenements)
+            if (e.on)
+                canaux.insert (e.canal);
+        std::set<int> attendus { 1, 2 }; // la basse (sa ligne ou la voix grave) et les accords
+        if (t.nbArpege > 0)
+            attendus.insert (3);
+        if (t.nbMelodie > 0)
+            attendus.insert (4);
+        if (t.nbBatterie > 0)
+            attendus.insert (canalBatterie);
+        b.tete.lecture = false;
+        b.bloc();
+        juce::String d;
+        for (const int c : canaux)
+            d << c << " ";
+        verifier (canaux == attendus && attendus.size() >= 4 && b.tenues() == 0,
+                  "etape AA : sortie Tous les roles, chaque role pose sur son canal, rien de tenu a l'arret", d);
+        // Un role muet sort de "Tous les roles".
+        Banc m;
+        m.quatreVoix = false;
+        m.regler ("sortie", 1.0f);
+        m.regler ("muet_melodie", 1.0f);
+        m.plugin->chef().attendre (20000);
+        m.secondes (16.0);
+        bool sansMelodie = true;
+        for (const auto& e : m.evenements)
+            sansMelodie = sansMelodie && ! (e.on && e.canal == 4);
+        verifier (sansMelodie && ! m.evenements.empty(), "etape AA : Tous les roles sans un role muet");
+    }
+}
+
 void etapeZM()
 {
     using namespace compost_plugin;
@@ -7756,6 +7991,7 @@ int main()
     etapeYB();
     etapeZ();
     etapeZM();
+    etapeAA();
 
     {
         Banc b;

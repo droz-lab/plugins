@@ -152,6 +152,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void jouerRole (int role); // etape AA : la piste joue ce role (double-clic sur un nom, menu des roles d'un pupitre)
 
     std::function<void (int)> clic; // indice dans le cycle
 
@@ -592,6 +593,7 @@ public:
     Selecteur& selecteurOuvert() noexcept { return selecteur; }
     juce::ComboBox& menuMotif() noexcept { return motif; } // tests : capture du menu ouvert
     juce::ComboBox& menuPatron() noexcept { return batteriePatron; }
+    juce::Component& menuVitesse() noexcept { return arpegeVitesse; } // etape AA : un reglage de l'Arpege (tests)
     // Bandeau des motifs (etape WB) : le curseur et le menu du role (tests et capture).
     juce::Slider& glisseDuRole (int role) noexcept { return glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
     juce::ComboBox& menuDuRole (int role) noexcept;

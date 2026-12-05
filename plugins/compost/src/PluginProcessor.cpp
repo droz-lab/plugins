@@ -261,7 +261,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "tonique", 1 }, "Tonique", nomsDesNotes(), 9));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "sortie", 1 }, "Sortie",
-        juce::StringArray { juce::String::fromUTF8 ("Son rôle"), "Les quatre voix" }, 0));
+        juce::StringArray { juce::String::fromUTF8 ("Son rôle"), juce::String::fromUTF8 ("Tous les rôles") }, 0)); // etape AA (question 9)
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "temoin", 1 },
         juce::String::fromUTF8 ("Écoute"),
@@ -1660,60 +1660,88 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
     }
 }
 
-int PluginProcessor::ligneAJouer() const noexcept
+int PluginProcessor::lignesAJouer (int (&dest)[lignesMax]) const noexcept
 {
+    int n = 0;
     if (tableJouee.cases <= 0 || tableJouee.cases > compost_plugin::casesMax)
-        return -1;
-    // Un role muet (etape W) ne joue pas sa ligne.
-    if ((joueTout || roleJoue == roleBasse) && tableJouee.nbBasse > 0)
-        return muetAudio (roleBasse) ? -1 : compost_plugin::partieBasse;
-    if (! joueTout && roleJoue == roleArpege && tableJouee.nbArpege > 0)
-        return muetAudio (roleArpege) ? -1 : compost_plugin::partieArpege;
-    if (! joueTout && roleJoue == roleMelodie && tableJouee.nbMelodie > 0)
-        return muetAudio (roleMelodie) ? -1 : compost_plugin::partieMelodie;
-    if (roleJoue == roleBatterie && tableJouee.nbBatterie > 0) // joueTout est faux pour la batterie (processBlock)
-        return muetAudio (roleBatterie) ? -1 : compost_plugin::partieBatterie;
-    return -1;
+        return 0;
+    // Un role muet (etape W) ne joue pas sa ligne. Etape AA (question 9 du 05/12, SUPPOSE a) : "Tous les roles" joue la
+    // ligne de chaque role pose (basse, arpege, melodie, batterie) en plus des accords, chacune sur son canal.
+    const auto ajouter = [&] (int role, int partie, int nb)
+    {
+        if (nb > 0 && ! muetAudio (role) && n < lignesMax)
+            dest[n++] = partie;
+    };
+    if (joueTout)
+    {
+        ajouter (roleBasse, compost_plugin::partieBasse, tableJouee.nbBasse);
+        ajouter (roleArpege, compost_plugin::partieArpege, tableJouee.nbArpege);
+        ajouter (roleMelodie, compost_plugin::partieMelodie, tableJouee.nbMelodie);
+        ajouter (roleBatterie, compost_plugin::partieBatterie, tableJouee.nbBatterie);
+        return n;
+    }
+    switch (roleJoue)
+    {
+        case roleBasse: ajouter (roleBasse, compost_plugin::partieBasse, tableJouee.nbBasse); break;
+        case roleArpege: ajouter (roleArpege, compost_plugin::partieArpege, tableJouee.nbArpege); break;
+        case roleMelodie: ajouter (roleMelodie, compost_plugin::partieMelodie, tableJouee.nbMelodie); break;
+        case roleBatterie: ajouter (roleBatterie, compost_plugin::partieBatterie, tableJouee.nbBatterie); break;
+        default: break;
+    }
+    return n;
 }
 
 void PluginProcessor::placerLigne (double date) noexcept
 {
-    ligneJouee = ligneAJouer();
-    tourLigne = 0;
-    indiceLigne = 0;
-    if (ligneJouee < 0)
-        return;
+    nbLignes = lignesAJouer (lignesJouees);
     const double cycle = tableJouee.cases * longueurCase;
-    int n = 0;
-    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
-    tourLigne = static_cast<std::int64_t> (std::floor ((date - origine) / cycle + epsilonNoires));
-    const double debutTour = origine + static_cast<double> (tourLigne) * cycle;
-    while (indiceLigne < n && debutTour + (notes[indiceLigne].debut * longueurCase) < date - epsilonNoires)
-        ++indiceLigne;
+    for (int l = 0; l < nbLignes; ++l)
+    {
+        int n = 0;
+        const auto* notes = compost_plugin::ligneDe (tableJouee, lignesJouees[l], n);
+        auto& tour = toursLigne[l];
+        auto& indice = indicesLigne[l];
+        tour = static_cast<std::int64_t> (std::floor ((date - origine) / cycle + epsilonNoires));
+        indice = 0;
+        const double debutTour = origine + static_cast<double> (tour) * cycle;
+        while (indice < n && debutTour + (notes[indice].debut * longueurCase) < date - epsilonNoires)
+            ++indice;
+    }
 }
 
-bool PluginProcessor::prochaineNoteLigne (double& date) const noexcept
+bool PluginProcessor::prochaineNoteLigne (double& date, int& quelle) const noexcept
 {
-    if (ligneJouee < 0)
-        return false;
-    int n = 0;
-    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
+    // La plus proche des notes a venir des lignes jouees ; a egalite, la premiere ligne (ordre fixe : deterministe).
+    bool trouvee = false;
     const double cycle = tableJouee.cases * longueurCase;
-    if (n == 0 || ! (cycle > epsilonNoires))
+    if (! (cycle > epsilonNoires))
         return false;
-    // Une note qui commence au-dela du cycle (table calculee pour une autre mesure) est sautee : la suivante est celle
-    // du tour suivant.
-    std::int64_t tour = tourLigne;
-    int i = indiceLigne;
-    if (i >= n || (notes[i].debut * longueurCase) >= cycle - epsilonNoires)
+    for (int l = 0; l < nbLignes; ++l)
     {
-        ++tour;
-        i = 0;
-        if ((notes[0].debut * longueurCase) >= cycle - epsilonNoires)
-            return false;
+        int n = 0;
+        const auto* notes = compost_plugin::ligneDe (tableJouee, lignesJouees[l], n);
+        if (n == 0)
+            continue;
+        // Une note qui commence au-dela du cycle (table calculee pour une autre mesure) est sautee : la suivante est
+        // celle du tour suivant.
+        std::int64_t tour = toursLigne[l];
+        int i = indicesLigne[l];
+        if (i >= n || (notes[i].debut * longueurCase) >= cycle - epsilonNoires)
+        {
+            ++tour;
+            i = 0;
+            if ((notes[0].debut * longueurCase) >= cycle - epsilonNoires)
+                continue;
+        }
+        const double d = origine + static_cast<double> (tour) * cycle + (notes[i].debut * longueurCase);
+        if (! trouvee || d < date - epsilonNoires)
+        {
+            date = d;
+            quelle = l;
+            trouvee = true;
+        }
     }
-    date = origine + static_cast<double> (tour) * cycle + (notes[i].debut * longueurCase);
-    return true;
+    return trouvee;
 }
 
 void PluginProcessor::attaquerLigne (int canal, int hauteur, int velocite, double fin, int echantillon) noexcept
@@ -1746,45 +1774,54 @@ void PluginProcessor::attaquerLigne (int canal, int hauteur, int velocite, doubl
         sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, hauteur, static_cast<juce::uint8> (velocite)), echantillon);
 }
 
-void PluginProcessor::jouerNoteLigne (double date, int echantillon) noexcept
+void PluginProcessor::jouerNoteLigne (double date, int echantillon, int quelle) noexcept
 {
-    // La note du curseur (prochaineNoteLigne vient de la dater a "date") : ce qui finit a cette date s'arrete, puis elle
-    // attaque, et le curseur passe a la suivante.
+    // La note du curseur de la ligne "quelle" (prochaineNoteLigne vient de la dater a "date") : ce qui finit a cette date
+    // s'arrete, puis elle attaque, et le curseur passe a la suivante.
     finir (date, echantillon);
+    if (quelle < 0 || quelle >= nbLignes)
+        return;
+    const int ligne = lignesJouees[quelle];
+    auto& tour = toursLigne[quelle];
+    auto& indice = indicesLigne[quelle];
     int n = 0;
-    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
+    const auto* notes = compost_plugin::ligneDe (tableJouee, ligne, n);
     const double cycle = tableJouee.cases * longueurCase;
-    if (indiceLigne >= n || (notes[indiceLigne].debut * longueurCase) >= cycle - epsilonNoires)
+    if (indice >= n || (notes[indice].debut * longueurCase) >= cycle - epsilonNoires)
     {
-        ++tourLigne;
-        indiceLigne = 0;
+        ++tour;
+        indice = 0;
     }
     if (n == 0)
         return;
-    const auto& note = notes[indiceLigne];
-    ++indiceLigne;
-    const double fin = origine + static_cast<double> (tourLigne) * cycle + juce::jmin (note.fin * longueurCase, cycle);
+    const auto& note = notes[indice];
+    ++indice;
+    const double fin = origine + static_cast<double> (tour) * cycle + juce::jmin (note.fin * longueurCase, cycle);
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
         return;
-    attaquerLigne (canalDeLigne (ligneJouee), note.hauteur, velociteLigne (ligneJouee, note.force), fin, echantillon);
+    attaquerLigne (canalDeLigne (ligne), note.hauteur, velociteLigne (ligne, note.force), fin, echantillon);
 }
 
 void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
 {
-    // Depart, saut, nouvelle table : les notes de la ligne commencees avant "date" et qui sonnent encore attaquent
-    // tout de suite (comme l'accord en cours), puis le curseur va a la premiere note a venir.
+    // Depart, saut, nouvelle table : les notes des lignes commencees avant "date" et qui sonnent encore attaquent
+    // tout de suite (comme l'accord en cours), puis chaque curseur va a la premiere note a venir.
     placerLigne (date);
-    if (ligneJouee < 0 || ligneJouee == compost_plugin::partieBatterie)
-        return; // une frappe de batterie ne se reprend pas en route (elle sonnerait a cote du temps) : la suivante attaque
-    int n = 0;
-    const auto* notes = compost_plugin::ligneDe (tableJouee, ligneJouee, n);
     const double cycle = tableJouee.cases * longueurCase;
-    const double debutTour = origine + static_cast<double> (tourLigne) * cycle;
-    for (int i = 0; i < indiceLigne; ++i)
+    for (int l = 0; l < nbLignes; ++l)
     {
-        const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
-        if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127)
-            attaquerLigne (canalDeLigne (ligneJouee), notes[i].hauteur, velociteLigne (ligneJouee, notes[i].force), fin, echantillon);
+        const int ligne = lignesJouees[l];
+        if (ligne == compost_plugin::partieBatterie)
+            continue; // une frappe de batterie ne se reprend pas en route (elle sonnerait a cote du temps) : la suivante attaque
+        int n = 0;
+        const auto* notes = compost_plugin::ligneDe (tableJouee, ligne, n);
+        const double debutTour = origine + static_cast<double> (toursLigne[l]) * cycle;
+        for (int i = 0; i < indicesLigne[l]; ++i)
+        {
+            const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
+            if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127)
+                attaquerLigne (canalDeLigne (ligne), notes[i].hauteur, velociteLigne (ligne, notes[i].force), fin, echantillon);
+        }
     }
 }
 
@@ -2189,7 +2226,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     // Etape V : la piste joue la batterie quel que soit "partie".
     const int r = batterieEffective ? compost_plugin::partieBatterie : roleEffectif;
-    const bool tous = choix (pSortie, 1) == 1 && r != compost_plugin::partieBatterie; // la batterie joue seule
+    // Etape AA : "Tous les roles" sur une piste qui ne joue pas la batterie (une piste Batterie joue seule, canal 10).
+    const bool tous = choix (pSortie, 1) == 1 && r != compost_plugin::partieBatterie;
     if (r != roleJoue || tous != joueTout)
     {
         roleJoue = r;
@@ -2203,7 +2241,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (int k = 0; k < compost_plugin::nbRoles; ++k)
             if (pMuets[static_cast<size_t> (k)]->load() > 0.5f)
                 muets |= 1 << k;
-        const int joues = joueTout ? ((1 << roleBasse) | (1 << roleAccords)) : (1 << roleJoue);
+        const int joues = joueTout ? ((1 << compost_plugin::nbRoles) - 1) : (1 << roleJoue); // etape AA : tous les roles
         if (((muets ^ muetsAudio) & joues) != 0)
             reprise = true;
         muetsAudio = muets;
@@ -2285,8 +2323,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             const double finCase = origine + static_cast<double> (caseCourante + 1) * longueurCase;
             double frappe = 0.0, noteLigne = 0.0;
+            int ligneSuivante = -1;
             const bool aFrappe = prochaineFrappe (frappe);
-            const bool aLigne = prochaineNoteLigne (noteLigne);
+            const bool aLigne = prochaineNoteLigne (noteLigne, ligneSuivante);
             double finNote = finCase;
             for (const auto& a : actives)
                 if (a.tenue)
@@ -2353,7 +2392,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 frapper (attaques, n, date, ech);
             }
             else if (aLigne && noteLigne <= date + epsilonNoires)
-                jouerNoteLigne (date, ech);
+                jouerNoteLigne (date, ech, ligneSuivante);
             else
                 finir (date, ech);
         }
@@ -2439,7 +2478,8 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
     };
     const auto memesAccords = [&] { return memeMotif() && memesVoix (1, compost_plugin::voixTable - 1); };
     if (joueTout)
-        return memeBasse() && memesAccords();
+        return memeBasse() && memesAccords() && memeLigne (compost_plugin::partieArpege) && memeLigne (compost_plugin::partieMelodie)
+               && memeLigne (compost_plugin::partieBatterie);
     switch (roleJoue)
     {
         case roleBasse: return memeBasse();

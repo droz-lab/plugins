@@ -411,11 +411,14 @@ private:
 
     // Lignes des roles (etape N) : la ligne que joue l'instance (partieBasse, partieArpege, -1 : aucune) et son curseur,
     // la prochaine note (tour du cycle, rang dans la ligne). Dates absolues = tour x longueur du cycle + date de la note.
-    int ligneAJouer() const noexcept;
-    void placerLigne (double date) noexcept;              // curseur sur la premiere note qui commence a "date" ou apres
+    // Etape AA (question 9) : plusieurs lignes a la fois quand la sortie est "Tous les roles" (basse, arpege, melodie,
+    // batterie), un curseur par ligne.
+    static constexpr int lignesMax = 4;
+    int lignesAJouer (int (&dest)[lignesMax]) const noexcept;
+    void placerLigne (double date) noexcept;              // curseurs sur la premiere note qui commence a "date" ou apres
     void reprendreLigne (double date, int echantillon) noexcept; // notes commencees avant "date" et qui sonnent encore
-    bool prochaineNoteLigne (double& date) const noexcept;
-    void jouerNoteLigne (double date, int echantillon) noexcept;
+    bool prochaineNoteLigne (double& date, int& quelle) const noexcept; // la plus proche, et sa ligne (rang dans lignesJouees)
+    void jouerNoteLigne (double date, int echantillon, int quelle) noexcept;
     void attaquerLigne (int canal, int hauteur, int velocite, double fin, int echantillon) noexcept;
     // Canal et velocite d'une note de ligne : canal = role + 1, la batterie au canal 10 avec la force du patron telle
     // quelle (accent, normale, fantome : regle batterie-lecture) ; les autres a leur velocite de reference.
@@ -425,13 +428,14 @@ private:
         return ligne == compost_plugin::partieBatterie ? juce::jlimit (1, 127, force)
                                                        : juce::jlimit (1, 127, velociteDe (ligne) * force / compost::forceAttaque);
     }
-    int ligneJouee = -1;
+    int lignesJouees[lignesMax] {};
+    int nbLignes = 0;
     int roleAudio = 1, partieAudio = 1, roleEffectif = 1; // fil audio : derniers "role" et "partie" lus, role joue
     int batterieAudio = 0;          // fil audio : dernier "batterie" lu (etape V)
     bool batterieEffective = false; // fil audio : la piste joue la batterie
     std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
-    std::int64_t tourLigne = 0;
-    int indiceLigne = 0;
+    std::int64_t toursLigne[lignesMax] {};
+    int indicesLigne[lignesMax] {};
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
     void voixOn (int canal, int hauteur, int velocite) noexcept;
     void voixOff (int canal, int hauteur) noexcept;
@@ -508,7 +512,7 @@ private:
     compost_plugin::Table tableRecue, tableJouee;
     Source source = Source::aucune;
 
-    static constexpr int maxActives = 32; // 4 voix d'accord, une ligne en legato (gate jusqu'a 200 %) ; marge
+    static constexpr int maxActives = 48; // 4 voix d'accord, les lignes en legato (gate jusqu'a 200 %), Tous les roles ; marge
     static constexpr int maxVoix = 8;
     Active actives[maxActives];
 

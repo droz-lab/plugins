@@ -378,6 +378,7 @@ void Cycle::retirer (int role)
 
 void Cycle::actualiser()
 {
+    processor.rafraichirTableAffichee(); // etape AA : copie seulement si la table a change (minuterie, dessin, gestes finis)
     const auto& table = processor.tableAffichee();
     const int posees = processor.porteesAffichees();
     const int mode = valeur (processor, "mode");
@@ -739,9 +740,25 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
     if (rangee == nullptr)
         return;
     // Sur une portee ou son nom : elle est affichee, ses reglages dans le cadre du bas (etape AA, question 1 du 05/12,
-    // SUPPOSE a). Le role JOUE ne change pas : un double-clic sur le nom le change (mouseDoubleClick).
+    // SUPPOSE a). Le role JOUE ne change pas : un double-clic sur le nom le change (mouseDoubleClick). Un pupitre ne
+    // montre que sa portee (question 2) : un clic sur son nom ouvre le menu des roles (geste explicite).
     if (isEnabled() && chef())
         processor.afficherRole (rangee->role);
+    else if (isEnabled() && e.position.x < g.xCases)
+    {
+        juce::PopupMenu menu;
+        menu.setLookAndFeel (&getLookAndFeel());
+        menu.addSectionHeader (utf8 ("Cette piste joue"));
+        for (const int r : ordre)
+            menu.addItem (r + 1, utf8 (nomDePortee (r)), true, r == processor.roleDeLaPiste());
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                            [garde = juce::Component::SafePointer<Cycle> (this)] (int choisi)
+                            {
+                                if (garde != nullptr && choisi > 0)
+                                    garde->jouerRole (choisi - 1);
+                            });
+        return;
+    }
     if (e.position.x < g.xCases)
         return;
     // Sur une tete de note : on entend cette note seule (rien d'autre).
@@ -756,6 +773,14 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
             }
     }
     ouvrir();
+}
+
+void Cycle::jouerRole (int role)
+{
+    if (role >= 0 && role < compost_plugin::nbRoles && processor.roleDeLaPiste() != role)
+        processor.choisirRole (role);
+    actualiser();
+    repaint();
 }
 
 void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& table, const Geometrie& geo, const Rangee& rangee, int caseJouee,
@@ -933,6 +958,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
 void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
     namespace pt = compost_plugin::portee;
+    processor.rafraichirTableAffichee(); // etape AA : avant de prendre la table (copie seulement si elle a change)
     const auto& table = processor.tableAffichee();
     const int caseJouee = processor.vuCase.load();
     const int role = processor.roleDeLaPiste();
@@ -2758,9 +2784,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         contenu.repaint(); // la phrase a cote du curseur dit l'effet du choix courant (retour 11 du 04/12)
     };
     crans (sortie, "sortie", "Sortie",
-           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, batterie 10). 4 voix : "
-           "basse canal 1 (la ligne du jeu de basse s'il y en a un) et accords canal 2 ensemble. Défaut : Son rôle.",
-           { utf8 ("Son rôle"), utf8 ("4 voix") });
+           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, batterie 10). Tous les "
+           "rôles : chaque rôle posé (non muet) sur son canal, ensemble, pour une seule piste qui joue tout. Défaut : Son rôle.",
+           { utf8 ("Son rôle"), utf8 ("Tous") });
     curseur (ecoute, "temoin", "Écoute",
              "Écoute au casque : le petit son interne, pour entendre sans synthé (clics et batterie compris). Une pré-écoute, "
              "pas une sortie : le vrai son vient du MIDI, vers les instruments du DAW. Son volume ; double-clic : 30 % (défaut).", 44);
@@ -3695,9 +3721,9 @@ void PluginEditor::placer()
                 colonne (ligne, serre ? 116 : 132, &melodieAmbitus);
                 colonne (ligne, serre ? 96 : 112, &melodiePhrase); // etape AA : crans de 1 a 16
                 colonne (ligne, serre ? 84 : 92, &melodieForme);
-                colonne (ligne, serre ? 96 : 120, &melodieOrnements);
-                colonne (ligne, serre ? 96 : 120, &melodiePassage);
-                colonne (ligne, serre ? 96 : 120, &melodieSilences);
+                colonne (ligne, serre ? 84 : 100, &melodieOrnements); // etape AA : 20 points de moins chacun pour les crans
+                colonne (ligne, serre ? 84 : 100, &melodiePassage);   // de la phrase
+                colonne (ligne, serre ? 84 : 100, &melodieSilences);
                 colonne (ligne, serre ? 104 : 120, &melodieLiees);
                 colonne (ligne, serre ? 80 : 92, &melodieGlide);
             }
