@@ -206,3 +206,9 @@ add_executable(compost_moteur_accents tests/accents.cpp)
 target_link_libraries(compost_moteur_accents PRIVATE compost::moteur)
 add_test(NAME compost_moteur_accents
   COMMAND compost_moteur_accents "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures de la modulation (chaine 6, etape AI ; regle 17) : entree, cadence du nouveau ton, retour au ton principal.
+add_executable(compost_moteur_modulation tests/modulation.cpp)
+target_link_libraries(compost_moteur_modulation PRIVATE compost::moteur)
+add_test(NAME compost_moteur_modulation
+  COMMAND compost_moteur_modulation "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

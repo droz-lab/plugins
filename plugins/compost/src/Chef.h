@@ -210,6 +210,15 @@ inline double energieDuReglage (int rang) noexcept
     constexpr double valeurs[] { -1.0, -1.0, 0.15, 0.35, 0.5, 0.7, 0.9 };
     return valeurs[std::clamp (rang, 0, nbEnergies - 1)];
 }
+// Etape AI (reglages "tonalite_partie" et "passage_partie", par partie de la forme ; regles modulation-*) : Reglee (la
+// Tonique et le Mode de la partie, comme avant), Ton principal (celui de la premiere partie de la forme), puis les tons
+// voisins (compost::TonVoisin dominante a ton, meme ordre). Passage : Pivot, Dominante secondaire, Directe.
+constexpr int nbTonalites = 10, tonaliteReglee = 0, tonalitePrincipale = 1;
+constexpr int nbPassages = 3;
+// La tonique et le mode (rang dans modesDuPlugin) d'une partie depuis le ton principal ; faux pour Reglee, ou si le
+// ton ne se calcule pas (mode a tierce ni majeure ni mineure, relatif hors des modes du plugin). Sans allocation apres
+// le premier appel (table calculee une fois, hors du fil audio).
+bool tonaliteDeLaPartie (int toniquePrincipale, int gammePrincipale, int tonalite, int& tonique, int& gamme) noexcept;
 constexpr int nbApproches = 6;       // selon le jeu, puis compost::Approche aucune a corpus
 constexpr int nbOrdresArpege = 10;   // compost::OrdreArpege, dans son ordre
 constexpr int nbRedemarrages = 4;    // compost::Redemarrage, dans son ordre
@@ -317,6 +326,12 @@ struct Reglages
     int groove = 0;
     bool accordsAccents = false;
     int melodieAccents = 0;
+    // Etape AI : la tonalite de la partie (tonaliteReglee... : rang du reglage) et son passage (0 pivot, 1 dominante,
+    // 2 directe) ; le ton principal (tonique, rang de gamme ; -1 : inconnu). Quand la tonalite est un ton voisin,
+    // "tonique" et "gamme" ci-dessus sont deja ceux de la partie (appliquerTonalite) et la recette dit d'ou elle vient.
+    int tonalite = tonaliteReglee;
+    int passage = 0;
+    int toniquePrincipale = -1, gammePrincipale = -1;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -329,6 +344,11 @@ struct Reglages
     }
     std::string chiffrage (int i) const; // vide si la case est libre
 };
+
+// Etape AI : met dans r.tonique et r.gamme le ton de la partie (tonalite autre que Reglee, ton principal connu).
+void appliquerTonalite (Reglages& r) noexcept;
+// La partie module : un ton voisin, et un ton different du ton principal (la recette porte alors "modulation").
+bool partieModule (const Reglages& r) noexcept;
 
 // Ecrit "texte" dans une case (tronque a chiffrageMax - 1 octets, jamais au milieu d'un caractere UTF-8). Un caractere
 // de controle laisse la case libre.

@@ -140,7 +140,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1 + 2 + 4 + 3; // AH : groove, accents des accords et de la melodie ; AG : ternaire, swing, fantomes, ouverture ; AF : ornements d'accords (type, quantite) ; AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1 + 2 + 4 + 3 + 2; // AI : tonalite et passage de la partie ; AH : groove, accents des accords et de la melodie ; AG : ternaire, swing, fantomes, ouverture ; AF : ornements d'accords (type, quantite) ; AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
@@ -320,6 +320,7 @@ private:
             const compost_plugin::Macros::Interne interne (*macros);
             synchroniserEmplacement();
             synchroniserForme();
+            releverPrincipal();
             synchroniserPartie();
             synchroniserRoles();
         }
@@ -335,7 +336,18 @@ private:
         compost_plugin::Choix choix;             // la progression choisie, pour ces reglages
     };
     // Contexte d'un emplacement ; "partie" : la partie de la forme qu'il joue (etape AE, rang dans compost::partiesConnues).
-    static compost_plugin::Reglages reglagesDe (const Emplacement&, int partie = 0);
+    // Etape AI : le ton principal (tonique, rang de gamme ; -1 : celui de l'emplacement lui-meme).
+    static compost_plugin::Reglages reglagesDe (const Emplacement&, int partie = 0, int toniquePrincipale = -1, int gammePrincipale = -1);
+    // Etape AI : le ton principal tel que les emplacements le rangent (premiere partie de la forme "forme") ; faux si
+    // son emplacement n'est pas rempli. Sous verrouEmplacements ou pendant le chargement.
+    bool principalRange (int forme, int& tonique, int& gamme) const;
+    void releverPrincipal(); // minuterie : met a jour toniquePrincipale et gammePrincipale
+public:
+    // Etape AI, pour l'interface : le ton principal releve (tonique x 100 + gamme ; -1 : inconnu) et les reglages de la
+    // partie jouee, tonalite appliquee.
+    int tonPrincipal() const noexcept { const int t = toniquePrincipale.load(); return t < 0 ? -1 : t * 100 + gammePrincipale.load(); }
+    compost_plugin::Reglages reglagesAffiches() const noexcept { return reglagesParametres(); }
+private:
     int partieDeLEmplacement (int forme, int emplacement) const noexcept
     {
         return partiesDesFormes[static_cast<size_t> (juce::jlimit (0, formeMax, forme))][static_cast<size_t> (juce::jlimit (0, nbEmplacements - 1, emplacement))];
@@ -501,6 +513,8 @@ private:
     std::atomic<float>* pOrnements = nullptr;    // etape AF : "accords_ornements"
     std::atomic<float>* pTernaire = nullptr;     // etape AG : "ternaire"
     std::atomic<float>* pGroove = nullptr, *pAccordsAccents = nullptr, *pMelodieAccents = nullptr; // etape AH
+    std::atomic<float>* pTonalite = nullptr, *pPassage = nullptr; // etape AI
+    std::atomic<int> toniquePrincipale { -1 }, gammePrincipale { -1 }; // etape AI : le ton de la premiere partie de la forme
     std::atomic<float>* pBatterieSwing = nullptr, *pBatterieFantomes = nullptr, *pBatterieOuverture = nullptr; // etape AG
     std::atomic<float>* pMotif = nullptr;
     std::atomic<float>* pTexture = nullptr;

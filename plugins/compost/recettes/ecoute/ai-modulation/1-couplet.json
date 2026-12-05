@@ -1,0 +1,51 @@
+{
+  "recette": 1,
+  "titre": "AI couplet",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 110,
+  "graine": 20261205,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": "auto",
+      "accords": 4,
+      "partie": "couplet"
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "croches"
+    },
+    "arpege": {
+      "ordre": "montant",
+      "vitesse": "1/8",
+      "octaves": 1,
+      "gate": 0.8
+    },
+    "melodie": {
+      "densite": "noires",
+      "ambitus": 12,
+      "phrase": 4,
+      "ornements": 0.1
+    },
+    "batterie": {
+      "style": "rock",
+      "densite": 2
+    }
+  },
+  "tension": true
+}

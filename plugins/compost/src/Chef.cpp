@@ -5,11 +5,13 @@
 #include "compost/batterie.h"
 #include "compost/groove.h"
 #include "compost/lignes.h"
+#include "compost/modulation.h"
 #include "compost/motifs.h"
 #include "compost/ornements.h"
 #include "compost/ternaire.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <iterator>
@@ -581,6 +583,68 @@ std::string centiemes (int c)
 }
 } // namespace
 
+namespace
+{
+// Etape AI : pour chaque gamme du plugin et chaque ton voisin, (decalage de la tonique, rang de la gamme), -1 si rien.
+struct TonsDuPlugin
+{
+    std::array<std::array<std::pair<int, int>, nbTonalites>, 32> t {};
+    TonsDuPlugin()
+    {
+        static_assert (32 >= 25);
+        const auto& base = baseEmbarquee();
+        for (auto& ligne : t)
+            ligne.fill ({ 0, -1 });
+        for (int g = 0; g < nbModes && g < 32; ++g)
+            for (int k = tonalitePrincipale; k < nbTonalites; ++k)
+            {
+                const auto v = static_cast<compost::TonVoisin> (k - tonalitePrincipale);
+                const auto ton = compost::tonDe (base, compost::Tonalite { 0, modesDuPlugin[g] }, v);
+                if (! ton)
+                    continue;
+                for (int h = 0; h < nbModes; ++h)
+                    if (ton->mode == modesDuPlugin[h])
+                        t[static_cast<size_t> (g)][static_cast<size_t> (k)] = { ton->classe, h };
+            }
+    }
+};
+const TonsDuPlugin& tonsDuPlugin()
+{
+    static const TonsDuPlugin t;
+    return t;
+}
+}
+
+bool tonaliteDeLaPartie (int toniquePrincipale, int gammePrincipale, int tonalite, int& tonique, int& gamme) noexcept
+{
+    if (tonalite <= tonaliteReglee || tonalite >= nbTonalites || toniquePrincipale < 0 || toniquePrincipale > 11
+        || gammePrincipale < 0 || gammePrincipale >= nbModes)
+        return false;
+    const auto [pas, h] = tonsDuPlugin().t[static_cast<size_t> (gammePrincipale)][static_cast<size_t> (tonalite)];
+    if (h < 0)
+        return false;
+    tonique = (toniquePrincipale + pas) % 12;
+    gamme = h;
+    return true;
+}
+
+void appliquerTonalite (Reglages& r) noexcept
+{
+    int t = 0, g = 0;
+    if (tonaliteDeLaPartie (r.toniquePrincipale, r.gammePrincipale, r.tonalite, t, g))
+    {
+        r.tonique = t;
+        r.gamme = g;
+    }
+}
+
+bool partieModule (const Reglages& r) noexcept
+{
+    int t = 0, g = 0;
+    return r.tonalite > tonalitePrincipale && tonaliteDeLaPartie (r.toniquePrincipale, r.gammePrincipale, r.tonalite, t, g)
+           && (t != r.toniquePrincipale || g != r.gammePrincipale);
+}
+
 std::string Reglages::chiffrage (int i) const
 {
     if (! imposee (i))
@@ -616,6 +680,7 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
         || r.batterieSwing < 0 || r.batterieSwing > 100 || r.batterieFantomes < 0 || r.batterieFantomes > 100
         || r.batterieOuverture < 0 || r.batterieOuverture > 100
         || r.groove < 0 || r.groove >= nbGrooves || r.melodieAccents < 0 || r.melodieAccents >= nbAccentsMelodie
+        || r.tonalite < 0 || r.tonalite >= nbTonalites || r.passage < 0 || r.passage >= nbPassages
         || std::any_of (r.parCase.duree.begin(), r.parCase.duree.end(), [] (int d) { return d < 0 || d >= nbDureesCase; })
         || std::any_of (r.parCase.motif.begin(), r.parCase.motif.end(), [] (int m) { return m < 0 || m > nbMotifs; })
         || r.motif < 0 || r.motif >= nbMotifs
@@ -722,8 +787,19 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
         if (const double e = energieDuReglage (r.energie); e >= 0.0)
             partie += ", \"energie\": " + centiemes (static_cast<int> (std::lround (e * 100.0)));
     }
+    // Etape AI : la partie vient du ton principal (un ton voisin) : pivot, dominante ou directe, retour (regles modulation-*).
+    std::string modulation;
+    if (partieModule (r))
+        if (const auto* mp = base.mode (modesDuPlugin[r.gammePrincipale]))
+            if (const auto tp = compost::toniqueSimple (*systeme, *mp, r.toniquePrincipale))
+            {
+                static const char* const passages[] = { "pivot", "dominante", "directe" };
+                modulation = ", \"modulation\": { \"depuis\": { \"tonique\": " + chaineJson (systeme->nomNote (*tp)) + ", \"mode\": "
+                             + chaineJson (modesDuPlugin[r.gammePrincipale]) + " }, \"passage\": \""
+                             + passages[std::clamp (r.passage, 0, nbPassages - 1)] + "\" }";
+            }
     j += "    { \"nom\": \"A\", \"mesures\": " + std::to_string (mesures) + ", \"progression\": " + progression
-         + ", \"surprise\": " + centiemes (r.surprise) + partie + " }\n";
+         + ", \"surprise\": " + centiemes (r.surprise) + partie + modulation + " }\n";
     j += "  ],\n";
     // Etape Z : les notes imposees qui valent (case qui joue encore l'accord sur lequel elles ont ete posees), a chaque
     // passage du cycle dans la section (regle voix-note-imposee).

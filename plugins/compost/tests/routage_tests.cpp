@@ -8727,7 +8727,7 @@ void etapeAH()
     {
         PluginProcessor p;
         const char* ids[] = { "groove", "accords_accents", "melodie_accents" };
-        bool rangs = p.getParameters().size() == 83;
+        bool rangs = p.getParameters().size() >= 83; // etape AI : + tonalite et passage (85)
         for (int k = 0; k < 3; ++k)
             rangs = rangs && p.getParameters()[80 + k] == p.apvts.getParameter (ids[k]);
         bool ranges = true;
@@ -8848,6 +8848,116 @@ void etapeAH()
     }
 }
 
+// Etape AI (regles modulation-*) : tonalite et passage de la partie.
+void etapeAI()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    const auto rangDe = [] (const char* const* liste, int n, const char* id) {
+        for (int k = 0; k < n; ++k)
+            if (std::string (liste[k]) == id)
+                return k;
+        return -1;
+    };
+    // Les reglages : en fin de liste (rangs 83 et 84), defauts (Reglee, Pivot), ranges, lus, sauves et relus ; un ton
+    // voisin donne la tonique et le mode de la partie depuis le ton principal.
+    {
+        PluginProcessor p;
+        bool rangs = p.getParameters().size() == 85 && p.getParameters()[83] == p.apvts.getParameter ("tonalite_partie")
+                     && p.getParameters()[84] == p.apvts.getParameter ("passage_partie");
+        const bool ranges = rangDe (PluginProcessor::idsEmplacement, PluginProcessor::nbReglagesEmplacement, "tonalite_partie") >= 0
+                            && rangDe (PluginProcessor::idsEmplacement, PluginProcessor::nbReglagesEmplacement, "passage_partie") >= 0;
+        const auto regler = [&p] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler ("tonique", 0.0f);
+        regler ("gamme", 0.0f); // ionien
+        const auto r0 = p.reglagesParametres();
+        const bool defauts = r0.tonalite == tonaliteReglee && r0.passage == 0 && r0.tonique == 0 && r0.gamme == 0;
+        regler ("tonalite_partie", 2.0f); // dominante
+        regler ("passage_partie", 1.0f);  // dominante secondaire
+        const auto r1 = p.reglagesParametres();
+        const bool lus = r1.tonalite == 2 && r1.passage == 1 && r1.tonique == 7 && r1.gamme == 0 && partieModule (r1);
+        regler ("tonalite_partie", 4.0f); // relatif : la mineur (eolien)
+        const auto r2 = p.reglagesParametres();
+        const bool relatif = r2.tonique == 9 && r2.gamme == rangDe (modesDuPlugin, nbModes, "eolien");
+        verifier (rangs && ranges && defauts && lus && relatif, "etape AI : tonalite et passage en fin de liste, defauts, ranges, ton voisin applique",
+                  juce::String (p.getParameters().size()) + " parametres, " + juce::String (r1.tonique) + " " + juce::String (r2.tonique) + " " + juce::String (r2.gamme));
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto r3 = q.reglagesParametres();
+        verifier (r3.tonalite == 4 && r3.passage == 1 && r3.tonique == 9, "etape AI : etat sauve et relu");
+    }
+    // La table : Reglee = la table d'avant ; Dominante (pivot) depuis do majeur : la partie en sol, IV (do), V/I, I, V/IV
+    // (sol, dominante de do) ; Directe : rien d'impose ; la recette porte "modulation".
+    Reglages ref;
+    ref.tonique = 0;
+    ref.gamme = 0;
+    ref.accords = 4;
+    ref.toniquePrincipale = 0;
+    ref.gammePrincipale = 0;
+    Table a, b;
+    const bool okA = composerTable (base, ref, a, err);
+    auto reglee = ref;
+    reglee.tonalite = tonaliteReglee;
+    appliquerTonalite (reglee);
+    composerTable (base, reglee, b, err);
+    verifier (okA && std::memcmp (a.chiffrages, b.chiffrages, sizeof (a.chiffrages)) == 0 && std::memcmp (a.hauteurs, b.hauteurs, sizeof (a.hauteurs)) == 0
+                  && recetteDe (base, ref, err).find ("modulation") == std::string::npos,
+              "etape AI : Reglee, la table d'avant");
+    auto dom = ref;
+    dom.tonalite = 2;
+    appliquerTonalite (dom);
+    Table c;
+    const bool okC = composerTable (base, dom, c, err);
+    const auto recette = recetteDe (base, dom, err);
+    const auto classesBasse = [] (const Table& t, int i) { return t.hauteurs[i][0] % 12; };
+    verifier (okC && dom.tonique == 7 && std::string (c.chiffrages[0]) == "IV" && std::string (c.chiffrages[1]) == "V/I"
+                  && std::string (c.chiffrages[2]) == "I" && std::string (c.chiffrages[3]) == "V/IV" && classesBasse (c, 3) % 12 >= 0
+                  && recette.find ("\"modulation\": { \"depuis\": { \"tonique\": \"do\", \"mode\": \"ionien\" }, \"passage\": \"pivot\" }") != std::string::npos,
+              "etape AI : dominante par pivot, IV V/I I V/IV en sol, recette avec modulation",
+              juce::String (c.chiffrages[0]) + " " + juce::String (c.chiffrages[1]) + " " + juce::String (c.chiffrages[2]) + " " + juce::String (c.chiffrages[3]) + " " + juce::String (err));
+    // Toutes les notes de la derniere case : sol si re (dominante de do), sans fa# ; la premiere : do mi sol (commune).
+    {
+        bool fin = true, debut = true;
+        for (int v = 0; v < voixTable; ++v)
+        {
+            const int x = c.hauteurs[3][v] % 12, y = c.hauteurs[0][v] % 12;
+            fin = fin && (x == 7 || x == 11 || x == 2 || x == 5);
+            debut = debut && (y == 0 || y == 4 || y == 7);
+        }
+        verifier (fin && debut, "etape AI : premiere case commune aux deux tons, derniere case dominante de do");
+    }
+    auto directe = dom;
+    directe.passage = 2;
+    Table d;
+    composerTable (base, directe, d, err);
+    bool aucunV = true;
+    for (int i = 0; i < d.cases; ++i)
+        aucunV = aucunV && std::string (d.chiffrages[i]).find ('/') == std::string::npos;
+    verifier (aucunV && recetteDe (base, directe, err).find ("\"passage\": \"directe\"") != std::string::npos, "etape AI : directe, aucun passage");
+    // Toutes les tonalites et tous les passages, sur les 7 modes diatoniques et quatre longueurs : la table se compose.
+    int refus = 0, essais = 0;
+    for (int g = 0; g < 7; ++g)
+        for (int t = 0; t < nbTonalites; ++t)
+            for (int pa = 0; pa < nbPassages; ++pa)
+                for (const int n : { 2, 3, 4, 8 })
+                {
+                    Reglages r = ref;
+                    r.gamme = r.gammePrincipale = g;
+                    r.tonique = r.toniquePrincipale = 2;
+                    r.accords = n;
+                    r.tonalite = t;
+                    r.passage = pa;
+                    appliquerTonalite (r);
+                    Table x;
+                    ++essais;
+                    refus += composerTable (base, r, x, err) ? 0 : 1;
+                }
+    verifier (refus == 0, "etape AI : 7 modes x 10 tonalites x 3 passages x 4 longueurs, tout se compose", juce::String (refus) + " refus sur " + juce::String (essais) + " " + juce::String (err));
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -8895,6 +9005,7 @@ int main()
     lancer ("etapeAF", etapeAF);
     lancer ("etapeAG", etapeAG);
     lancer ("etapeAH", etapeAH);
+    lancer ("etapeAI", etapeAI);
 
     {
         Banc b;
