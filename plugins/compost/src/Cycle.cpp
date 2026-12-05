@@ -204,7 +204,9 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     }
     if (g.n == 0)
         return g;
-    const float pourBatterie = nbBatterie > 0 ? juce::jmin (84.0f, juce::jmax (68.0f, reste.getHeight() / static_cast<float> (juce::jmax (1, ouvertes)))) : 0.0f;
+    // Etape AK : 56 au moins (68 avant) : quand "Plus" ouvre deux rangees de reglages sur un chef (Melodie, Accords), la
+    // derniere portee reste dans la partition ; les lignes de la batterie se resserrent (ecart de 10 au plus juste).
+    const float pourBatterie = nbBatterie > 0 ? juce::jmin (84.0f, juce::jmax (56.0f, reste.getHeight() / static_cast<float> (juce::jmax (1, ouvertes)))) : 0.0f;
     g.interligne = totalPas > 0 ? juce::jlimit (3.5f, 8.0f, 2.0f * (reste.getHeight() - fixe - pourBatterie) / static_cast<float> (totalPas)) : 6.0f;
     const float demi = g.interligne * 0.5f;
     float pris = pourBatterie + fixe;
@@ -227,7 +229,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
         {
             const float h = pourBatterie + marge;
             r.zone = { g.zone.getX(), y, g.zone.getWidth(), h };
-            r.ecart = juce::jlimit (13.0f, 18.0f, (h - 16.0f) / 4.0f);
+            r.ecart = juce::jlimit (10.0f, 18.0f, (h - 16.0f) / 4.0f);
             r.yDoCentral = y + (h - 4.0f * r.ecart) * 0.5f;
         }
         else

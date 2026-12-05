@@ -189,6 +189,8 @@ struct Banc
             const auto m = meta.getMessage();
             if (m.isNoteOn() || m.isNoteOff())
                 evenements.push_back ({ total + meta.samplePosition, m.getChannel(), m.getNoteNumber(), m.isNoteOn() });
+            else if (m.isController()) // etape AK
+                controles.push_back ({ total + meta.samplePosition, m.getChannel(), m.getControllerNumber(), m.getControllerValue() });
         }
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < tailleBloc; ++i)
@@ -233,6 +235,13 @@ struct Banc
     double decalagePpq = 0.0;
     juce::int64 position = 0, total = 0;
     std::vector<Evenement> evenements;
+    struct Controle // etape AK : les messages de controle sortis
+    {
+        juce::int64 echantillon;
+        int canal, numero, valeur;
+        bool operator== (const Controle&) const = default;
+    };
+    std::vector<Controle> controles;
     float crete = 0.0f;
     std::vector<float>* enregistrement = nullptr;
     juce::MidiBuffer midi = [] { juce::MidiBuffer m; m.ensureSize (65536); return m; }(); // jamais realloue cote banc
@@ -7630,8 +7639,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.28.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.28.0 (etape AJ)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.29.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.29.0 (etape AK)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7687,8 +7696,9 @@ void etapeAA()
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
         const int nMelodie = PluginProcessor::reglagesDuRole (partieMelodie, rangs);
-        ok = ok && nMelodie == 10 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
-             && std::string (PluginProcessor::idsRoles[rangs[9]]) == "melodie_accents"; // etape AH : + les accents
+        ok = ok && nMelodie == 13 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
+             && std::string (PluginProcessor::idsRoles[rangs[9]]) == "melodie_accents" // etape AH : + les accents
+             && std::string (PluginProcessor::idsRoles[rangs[12]]) == "melodie_ducking"; // etape AK : + les messages
         verifier (ok, "etape AA : reglagesDuRole complet (Y, YB, ZM compris), muets et redemarrage a aucun role");
     }
 
@@ -7744,20 +7754,22 @@ void etapeAA()
                 auto& cycle = editeur->cycleInterne();
                 const auto g = cycle.geometrie (p.tableVue());
                 dansLaPartition = g.n == nbRoles && g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() <= static_cast<float> (cycle.getHeight()) + 0.5f;
+                detail << "[bas " << g.rangees[static_cast<size_t> (juce::jmax (0, g.n - 1))].zone.getBottom() << " / " << cycle.getHeight()
+                       << ", interligne " << g.interligne << "] ";
                 detail << "[" << g.n << " " << (g.n > 0 ? g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() : 0.0f) << " " << cycle.getHeight() << "] ";
             }
             // Un autre role garde son propre "Plus" (ferme) ; la basse n'a pas de reglage avance : pas de bouton.
             p.afficherRole (partieArpege);
             editeur->adapter();
             const bool parRole = ! p.plusOuvert (partieArpege) && editeur->menuVitesse().isVisible() && editeur->boutonPlus().isVisible();
-            // L'arpege : son reglage avance tient dans la meme rangee (le bandeau ne grandit pas).
+            // L'arpege : son reglage avance tient dans la meme rangee (le bandeau ne grandit pas ; etape AK : avec le bouton CC).
             const auto cadreArpege = editeur->cadreDesMotifs();
             editeur->boutonPlus().onClick(); // le clic (triggerClick passe par la boucle de messages)
             editeur->adapter();
-            const bool memeRangee = p.plusOuvert (partieArpege) && editeur->cadreDesMotifs() == cadreArpege;
+            const bool memeRangee = p.plusOuvert (partieArpege) && editeur->cadreDesMotifs() == cadreArpege && editeur->boutonMessages().isVisible();
             p.afficherRole (partieBasse);
             editeur->adapter();
-            const bool basse = ! editeur->boutonPlus().isVisible();
+            const bool basse = editeur->boutonPlus().isVisible(); // etape AK : la basse a "Plus" (ses messages de controle)
             // Garde dans l'etat ; un etat sans la propriete (avant AB2) ou illisible : tout replie.
             juce::MemoryBlock etat;
             p.getStateInformation (etat);
@@ -8991,7 +9003,8 @@ void etapeAJ()
         bool hors = true;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
             hors = hors && std::string (PluginProcessor::idsEmplacement[k]) != "critique";
-        const bool ok = p.getParameters().size() == 86 && p.getParameters()[85] == q && q != nullptr && q->getValue() == 0.0f
+        // Etape AK : 12 reglages de plus apres lui (les messages de controle).
+        const bool ok = p.getParameters().size() >= 86 && p.getParameters()[85] == q && q != nullptr && q->getValue() == 0.0f
                         && ! q->isAutomatable() && hors;
         q->setValueNotifyingHost (1.0f);
         juce::MemoryBlock bloc;
@@ -9202,6 +9215,330 @@ void etapeAJ()
     }
 }
 
+// Etape AK (regles messages-courbes, messages-ducking, messages-sortie) : messages de controle par role, ducking MIDI.
+void etapeAK()
+{
+    using namespace compost_plugin;
+    const auto rangDe = [] (const char* const* liste, int n, const char* id) {
+        for (int k = 0; k < n; ++k)
+            if (std::string (liste[k]) == id)
+                return k;
+        return -1;
+    };
+    // Les reglages : en fin de liste (rangs 86 a 97), defauts (rien ne sort), suivis par les pupitres (trois par role ton,
+    // aucun pour la batterie), pas ranges dans les emplacements, sauves et relus.
+    {
+        PluginProcessor p;
+        bool rangs = p.getParameters().size() == 98;
+        for (int r = 0; rangs && r < rolesMessages; ++r)
+            rangs = p.getParameters()[86 + 3 * r] == p.apvts.getParameter (PluginProcessor::idsCourbes[r])
+                    && p.getParameters()[87 + 3 * r] == p.apvts.getParameter (PluginProcessor::idsNumeros[r])
+                    && p.getParameters()[88 + 3 * r] == p.apvts.getParameter (PluginProcessor::idsDucking[r]);
+        bool defauts = true, hors = true;
+        for (int r = 0; r < rolesMessages; ++r)
+        {
+            const auto m = p.reglagesMessages (r);
+            defauts = defauts && ! m.actif() && m.numero == 1;
+            for (const char* id : { PluginProcessor::idsCourbes[r], PluginProcessor::idsNumeros[r], PluginProcessor::idsDucking[r] })
+                hors = hors && rangDe (PluginProcessor::idsEmplacement, PluginProcessor::nbReglagesEmplacement, id) < 0;
+        }
+        int suivis[nbRoles] {};
+        for (int role = 0; role < nbRoles; ++role)
+        {
+            int rangsRole[PluginProcessor::reglagesParRoleMax] {};
+            const int n = PluginProcessor::reglagesDuRole (role, rangsRole);
+            for (int i = 0; i < n; ++i)
+            {
+                const std::string id = PluginProcessor::idsRoles[rangsRole[i]];
+                suivis[role] += id.find ("_cc_") != std::string::npos || id.find ("_ducking") != std::string::npos ? 1 : 0;
+            }
+        }
+        const bool parRole = suivis[partieBasse] == 3 && suivis[partieAccords] == 3 && suivis[partieArpege] == 3 && suivis[partieMelodie] == 3
+                             && suivis[partieBatterie] == 0;
+        const auto regler = [&p] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler ("melodie_cc_courbe", 4.0f);
+        regler ("melodie_cc_numero", 2.0f);
+        regler ("accords_ducking", 0.6f);
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto mm = q.reglagesMessages (partieMelodie), ma = q.reglagesMessages (partieAccords);
+        const bool relus = mm.courbe == compost::Courbe::vague && mm.numero == 74 && std::abs (ma.ducking - 0.6) < 1.0e-6 && ma.numero == 1;
+        verifier (rangs && defauts && hors && parRole && relus,
+                  "etape AK : 12 reglages en fin de liste, rien ne sort par defaut, suivis par role, sauves et relus",
+                  juce::String (p.getParameters().size()) + " parametres " + juce::String ((int) rangs) + juce::String ((int) defauts)
+                      + juce::String ((int) hors) + juce::String ((int) parRole) + juce::String ((int) relus));
+    }
+    // Un chef aux accords, batterie house (kick sur les temps) : par defaut aucun message ; avec un ducking de 60 % sur le
+    // CC 11, le CC des accords descend a 51 au kick, remonte a 127 avant le suivant, independamment de la taille des blocs.
+    const auto jouer = [&] (int tailleBloc, float ducking, int courbe, bool batterieMuette, double secondes)
+    {
+        auto b = std::make_unique<Banc> (tailleBloc);
+        b->regler ("batterie_patron", static_cast<float> (rangDe (patronsDuPlugin, nbPatrons, "batterie-house-simple")));
+        b->regler ("accords_cc_numero", 1.0f); // 11 Expression
+        b->regler ("accords_ducking", ducking);
+        b->regler ("accords_cc_courbe", static_cast<float> (courbe));
+        if (batterieMuette)
+            b->regler ("muet_batterie", 1.0f);
+        b->plugin->chef().attendre (20000);
+        b->secondes (secondes);
+        return b;
+    };
+    {
+        const auto a = jouer (512, 0.0f, 0, false, 3.0);
+        verifier (a->controles.empty() && ! a->evenements.empty(), "etape AK : par defaut, aucun message de controle (comme la 0.1.28)");
+    }
+    {
+        const auto a = jouer (512, 0.6f, 0, false, 6.0);
+        const auto b = jouer (97, 0.6f, 0, false, 6.0);
+        const auto table = a->plugin->tableVue();
+        const double nc = noiresParCase (table, 4.0);
+        const double echParNoire = 48000.0 * 60.0 / a->tete.bpm;
+        // Les kicks joues dans les 6 secondes (la grille part de 0), en echantillons.
+        std::vector<juce::int64> kicks;
+        const double cycle = table.cases * nc;
+        for (int tour = 0; tour < 8; ++tour)
+            for (int i = 0; i < table.nbBatterie; ++i)
+                if (table.batterie[i].hauteur == 36)
+                {
+                    const auto e = static_cast<juce::int64> (std::ceil ((tour * cycle + table.batterie[i].debut * nc) * echParNoire - 1.0e-6));
+                    if (e < a->total - 4800)
+                        kicks.push_back (e);
+                }
+        std::sort (kicks.begin(), kicks.end());
+        int descentes = 0, retours = 0, autres = 0;
+        for (const auto& c : a->controles)
+            autres += c.canal != 2 || c.numero != 11 ? 1 : 0;
+        for (size_t i = 0; i < kicks.size(); ++i)
+        {
+            bool descend = false, revient = false;
+            for (const auto& c : a->controles)
+            {
+                descend = descend || (std::abs (c.echantillon - kicks[i]) <= 1 && c.valeur == 51);
+                revient = revient || (c.echantillon > kicks[i] && (i + 1 >= kicks.size() || c.echantillon < kicks[i + 1]) && c.valeur == 127);
+            }
+            descentes += descend ? 1 : 0;
+            retours += revient ? 1 : 0;
+        }
+        verifier (! kicks.empty() && descentes == static_cast<int> (kicks.size()) && retours == static_cast<int> (kicks.size()) && autres == 0,
+                  "etape AK : ducking, le CC 11 des accords descend a 51 a chaque kick et remonte avant le suivant",
+                  juce::String (descentes) + "/" + juce::String (retours) + " sur " + juce::String (static_cast<int> (kicks.size())) + ", "
+                      + juce::String (autres) + " autres");
+        // Meme sortie avec des blocs de 97 echantillons (sur la duree commune).
+        const auto jusqua = std::min (a->total, b->total) - 2048;
+        std::vector<Banc::Controle> ca, cb;
+        for (const auto& c : a->controles)
+            if (c.echantillon < jusqua)
+                ca.push_back (c);
+        for (const auto& c : b->controles)
+            if (c.echantillon < jusqua)
+                cb.push_back (c);
+        verifier (! ca.empty() && ca == cb, "etape AK : memes messages, aux memes echantillons, quelle que soit la taille des blocs",
+                  juce::String (static_cast<int> (ca.size())) + " / " + juce::String (static_cast<int> (cb.size())));
+        verifier (static_cast<double> (a->controles.size()) <= 6.0 * a->tete.bpm / 60.0 * 32.0 + 1.0, "etape AK : au plus 32 messages par noire");
+        // A l'arret : le CC revient a sa valeur sans ducking (127).
+        a->tete.lecture = false;
+        a->secondes (0.1);
+        verifier (! a->controles.empty() && a->controles.back().valeur == 127 && a->controles.back().canal == 2,
+                  "etape AK : a l'arret, le CC revient a 127");
+        // Le clip glisse porte les messages, sur le canal du clip.
+        const auto clip = a->plugin->ecrireClip (PluginProcessor::roleAccords);
+        juce::MidiFile f;
+        int ccClip = 0, bas = 0;
+        {
+            juce::FileInputStream in (clip);
+            if (in.openedOk() && f.readFrom (in) && f.getNumTracks() > 0)
+                for (const auto* e : *f.getTrack (0))
+                    if (e->message.isController() && e->message.getControllerNumber() == 11)
+                    {
+                        ++ccClip;
+                        bas += e->message.getControllerValue() == 51 ? 1 : 0;
+                    }
+        }
+        verifier (ccClip > 0 && bas > 0, "etape AK : le clip glisse porte le CC 11 et ses descentes", juce::String (ccClip));
+        clip.deleteFile();
+    }
+    {
+        // Active en cours de lecture (apres 20 s sans message) : pas de rafale de points passes ; puis changer de numero
+        // rend l'ancien CC a 127.
+        auto a = jouer (512, 0.0f, 0, false, 20.0);
+        a->regler ("accords_ducking", 0.6f);
+        const auto avant = a->controles.size();
+        a->bloc();
+        const auto unBloc = a->controles.size() - avant;
+        a->secondes (2.0);
+        const bool vu = a->controles.size() > avant;
+        a->regler ("accords_cc_numero", 0.0f); // 1 Modulation
+        a->secondes (1.0);
+        bool rendu = false, nouveau = false;
+        for (const auto& c : a->controles)
+        {
+            rendu = rendu || (c.numero == 11 && c.valeur == 127 && c.echantillon > a->total - 48000 - 512);
+            nouveau = nouveau || (c.numero == 1 && c.valeur == 51);
+        }
+        verifier (unBloc <= 2 && vu && rendu && nouveau, "etape AK : active en lecture sans rafale ; changer de CC rend l'ancien a 127",
+                  juce::String (static_cast<int> (unBloc)) + " " + juce::String ((int) vu) + juce::String ((int) rendu) + juce::String ((int) nouveau));
+    }
+    {
+        // Batterie muette : rien ne baisse (un seul message, 127, au depart).
+        const auto a = jouer (512, 0.6f, 0, true, 3.0);
+        bool haut = ! a->controles.empty();
+        for (const auto& c : a->controles)
+            haut = haut && c.valeur == 127;
+        verifier (haut && a->controles.size() == 1, "etape AK : batterie muette, le ducking ne fait rien",
+                  juce::String (static_cast<int> (a->controles.size())));
+    }
+    {
+        // Courbe Vague, sans ducking : le CC va de 0 a 127 sur chaque mesure.
+        const auto a = jouer (512, 0.0f, 4, false, 4.0);
+        int mini = 127, maxi = 0;
+        for (const auto& c : a->controles)
+        {
+            mini = std::min (mini, c.valeur);
+            maxi = std::max (maxi, c.valeur);
+        }
+        verifier (mini == 0 && maxi == 127, "etape AK : courbe Vague, de 0 a 127", juce::String (mini) + " a " + juce::String (maxi));
+    }
+    {
+        // Tous les roles : chaque role ton sort ses messages sur son canal ; un role muet n'en sort pas.
+        Banc b;
+        b.quatreVoix = false;
+        b.regler ("batterie_patron", static_cast<float> (rangDe (patronsDuPlugin, nbPatrons, "batterie-house-simple")));
+        b.regler ("basse_jeu", 6.0f);
+        for (const char* id : { "basse_ducking", "accords_ducking", "arpege_ducking", "melodie_ducking" })
+            b.regler (id, 0.5f);
+        b.regler ("muet_arpege", 1.0f);
+        b.regler ("sortie", 1.0f);
+        b.plugin->chef().attendre (20000);
+        b.secondes (3.0);
+        int parCanal[17] {};
+        for (const auto& c : b.controles)
+            ++parCanal[juce::jlimit (0, 16, c.canal)];
+        verifier (parCanal[1] > 0 && parCanal[2] > 0 && parCanal[3] == 0 && parCanal[4] > 0 && parCanal[10] == 0,
+                  "etape AK : Tous les roles, un CC par role ton sur son canal, rien pour un role muet ni la batterie",
+                  juce::String (parCanal[1]) + " " + juce::String (parCanal[2]) + " " + juce::String (parCanal[3]) + " " + juce::String (parCanal[4]));
+    }
+    {
+        // L'interface : pour chaque role ton, "Plus" montre le bouton CC a la fin des reglages avances ; un clic montre la
+        // courbe, le numero et le ducking a leur place (la rangee ne grandit pas), avec leur info-bulle ; "Retour" les rend.
+        // La batterie n'a pas de bouton CC. COMPOST_CAPTURE : captures de la Melodie (CC montres), chef a 100 %.
+        const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+        Banc b;
+        auto& p = *b.plugin;
+        b.regler ("batterie_patron", static_cast<float> (rangDe (patronsDuPlugin, nbPatrons, "batterie-house-simple")));
+        b.regler ("melodie_cc_courbe", 2.0f);
+        b.regler ("melodie_ducking", 0.5f);
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool ok = editeur != nullptr;
+        juce::String detail;
+        if (editeur != nullptr)
+        {
+            p.rafraichirTableAffichee();
+            for (int role = 0; role < nbRoles; ++role)
+            {
+                p.afficherRole (role);
+                p.ouvrirPlus (role, true);
+                editeur->adapter();
+                const auto cadre = editeur->cadreDesMotifs();
+                const bool bouton = editeur->boutonMessages().isVisible();
+                if (role == partieBatterie)
+                {
+                    ok = ok && ! bouton;
+                    continue;
+                }
+                const bool caches = ! editeur->menuCourbeCC (role).isVisible() && editeur->boutonMessages().getButtonText() == juce::String::fromUTF8 ("Régler");
+                editeur->boutonMessages().onClick();
+                editeur->adapter();
+                const bool montres = editeur->menuCourbeCC (role).isVisible() && editeur->menuNumeroCC (role).isVisible()
+                                     && editeur->curseurDucking (role).isVisible() && editeur->boutonMessages().getButtonText() == "Retour"
+                                     && editeur->menuCourbeCC (role).getTooltip().isNotEmpty() && editeur->curseurDucking (role).getTooltip().isNotEmpty()
+                                     && editeur->getLocalBounds().contains (editeur->curseurDucking (role).getBoundsInParent())
+                                     && editeur->cadreDesMotifs().getHeight() <= cadre.getHeight() + 60;
+                if (role == partieMelodie && capture.isNotEmpty())
+                    for (const float echelle : { 0.75f, 1.0f, 1.5f })
+                    {
+                        const auto img = editeur->createComponentSnapshot (editeur->getLocalBounds(), true, echelle);
+                        juce::File f = juce::File (capture).getChildFile ("ak-chef-melodie-cc-" + juce::String (juce::roundToInt (echelle * 100.0f)) + ".png");
+                        f.deleteFile();
+                        juce::FileOutputStream out (f);
+                        juce::PNGImageFormat().writeImageToStream (img, out);
+                    }
+                editeur->boutonMessages().onClick();
+                editeur->adapter();
+                const bool rendus = ! editeur->menuCourbeCC (role).isVisible() && editeur->cadreDesMotifs() == cadre;
+                ok = ok && bouton && caches && montres && rendus;
+                detail << role << ":" << static_cast<int> (bouton) << static_cast<int> (caches) << static_cast<int> (montres) << static_cast<int> (rendus) << " ";
+            }
+            if (capture.isNotEmpty())
+            {
+                // Plus ouvert, CC ferme (Accords) : le bouton a la fin des reglages avances.
+                p.afficherRole (partieAccords);
+                editeur->adapter();
+                const auto img = editeur->createComponentSnapshot (editeur->getLocalBounds(), true, 1.0f);
+                juce::File f = juce::File (capture).getChildFile ("ak-chef-accords-plus-100.png");
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            }
+            p.editorBeingDeleted (ed.get());
+        }
+        verifier (ok, "etape AK : bouton CC derriere Plus de chaque role ton, courbe, numero et ducking a la place des avances", detail);
+        // Un pupitre de la Basse : son bouton CC et ses messages, comme sur le chef (les demandes vont au chef).
+        Banc pu;
+        pu.regler ("mode", 1.0f);
+        pu.plugin->choisirRole (partieBasse);
+        pu.plugin->synchroniserPartie();
+        pu.plugin->ouvrirPlus (partieBasse, true);
+        std::unique_ptr<juce::AudioProcessorEditor> edp (pu.plugin->createEditorAndMakeActive());
+        bool okp = false;
+        if (auto* e = dynamic_cast<PluginEditor*> (edp.get()))
+        {
+            e->adapter();
+            e->boutonMessages().onClick();
+            e->adapter();
+            okp = e->menuCourbeCC (partieBasse).isVisible() && e->curseurDucking (partieBasse).isVisible();
+            if (capture.isNotEmpty())
+            {
+                const auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
+                juce::File f = juce::File (capture).getChildFile ("ak-pupitre-basse-cc-100.png");
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            }
+            pu.plugin->editorBeingDeleted (edp.get());
+        }
+        verifier (okp, "etape AK : pupitre de la Basse, ses messages derriere Plus puis CC");
+    }
+    {
+        // L'Ecoute suit le CC 11 : sur un accord tenu, la crete baisse au kick (ducking 100 %) puis revient.
+        auto b = std::make_unique<Banc> (512);
+        b->regler ("batterie_patron", static_cast<float> (rangDe (patronsDuPlugin, nbPatrons, "batterie-house-simple")));
+        b->regler ("accords_cc_numero", 1.0f);
+        b->regler ("accords_ducking", 1.0f);
+        b->regler ("muet_batterie", 0.0f);
+        b->regler ("temoin", 100.0f);
+        b->plugin->chef().attendre (20000);
+        std::vector<float> son;
+        b->enregistrement = &son;
+        b->secondes (2.0);
+        // Niveau juste apres un kick (le 3e temps) et juste avant le suivant.
+        const double echParNoire = 48000.0 * 60.0 / b->tete.bpm;
+        const auto niveau = [&] (double noire, double largeur) {
+            const auto d = static_cast<size_t> (noire * echParNoire), f = static_cast<size_t> ((noire + largeur) * echParNoire);
+            float m = 0.0f;
+            for (size_t i = d; i < f && i < son.size(); ++i)
+                m = std::max (m, std::abs (son[i]));
+            return m;
+        };
+        const float apres = niveau (2.01, 0.05), avant = niveau (2.85, 0.1);
+        verifier (avant > 0.0f && apres < 0.5f * avant, "etape AK : l'Ecoute suit le CC 11 (la pompe s'entend sans synthe)",
+                  juce::String (apres) + " / " + juce::String (avant));
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -9251,6 +9588,7 @@ int main()
     lancer ("etapeAH", etapeAH);
     lancer ("etapeAI", etapeAI);
     lancer ("etapeAJ", etapeAJ);
+    lancer ("etapeAK", etapeAK);
 
     {
         Banc b;

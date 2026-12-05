@@ -133,6 +133,12 @@ PluginProcessor::PluginProcessor()
     pAccordsAccents = apvts.getRawParameterValue ("accords_accents");
     pMelodieAccents = apvts.getRawParameterValue ("melodie_accents");
     pTonalite = apvts.getRawParameterValue ("tonalite_partie"); // etape AI
+    for (int role = 0; role < compost_plugin::rolesMessages; ++role) // etape AK
+    {
+        pCourbes[static_cast<size_t> (role)] = apvts.getRawParameterValue (idsCourbes[role]);
+        pNumeros[static_cast<size_t> (role)] = apvts.getRawParameterValue (idsNumeros[role]);
+        pDucking[static_cast<size_t> (role)] = apvts.getRawParameterValue (idsDucking[role]);
+    }
     pPassage = apvts.getRawParameterValue ("passage_partie");
     pMotif = apvts.getRawParameterValue ("motif");
     pTexture = apvts.getRawParameterValue ("texture");
@@ -565,9 +571,32 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "critique", 1 }, "Critique",
         juce::StringArray { "Visible", juce::String::fromUTF8 ("Masquée") }, 0,
         juce::AudioParameterChoiceAttributes().withAutomatable (false)));
+    // Etape AK, en fin de liste (regles messages-courbes, messages-ducking) : pour chaque role ton, un message de controle
+    // sur son canal : sa courbe, son numero, son ducking sur la grosse caisse. Defauts : rien ne sort (comme avant). Suivis
+    // par les pupitres (idsRoles) ; pas ranges dans les emplacements (le meme pour toutes les parties, SUPPOSE).
+    for (int role = 0; role < compost_plugin::rolesMessages; ++role)
+    {
+        const juce::String nom = nomsDesParties()[role];
+        layout.add (std::make_unique<juce::AudioParameterChoice> (
+            juce::ParameterID { idsCourbes[role], 1 }, nom + " : courbe CC",
+            juce::StringArray { "Aucune", "Tension", "Arche", juce::String::fromUTF8 ("Montée"), "Vague" }, 0));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (
+            juce::ParameterID { idsNumeros[role], 1 }, nom + " : CC",
+            juce::StringArray { "1 Modulation", "11 Expression", "74 Brillance", "7 Volume", "71 Timbre" }, 0));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { idsDucking[role], 1 }, nom + " : ducking",
+            juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
+    }
 
     return layout;
 }
+
+const char* const PluginProcessor::idsCourbes[compost_plugin::rolesMessages] = { "basse_cc_courbe", "accords_cc_courbe", "arpege_cc_courbe",
+                                                                                 "melodie_cc_courbe" };
+const char* const PluginProcessor::idsNumeros[compost_plugin::rolesMessages] = { "basse_cc_numero", "accords_cc_numero", "arpege_cc_numero",
+                                                                                 "melodie_cc_numero" };
+const char* const PluginProcessor::idsDucking[compost_plugin::rolesMessages] = { "basse_ducking", "accords_ducking", "arpege_ducking",
+                                                                                 "melodie_ducking" };
 
 void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
@@ -582,6 +611,9 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     coefAttaque = coef (0.002);
     coefTenue = coef (0.35);
     coefRelache = coef (0.03);
+    coefGain = 1.0f - coef (0.003); // etape AK : le temoin suit les CC 7 et 11 en 3 ms (pas de clic)
+    for (int c = 0; c < 16; ++c)
+        gainCanal[c] = gainCible[c] = 1.0f;
 
     sortieMidi.ensureSize (16384);
     sortieMidi.clear();
@@ -1297,7 +1329,12 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     // Etape AG : swing, force des fantomes, ouverture du charley.
     "batterie_swing", "batterie_fantomes", "batterie_ouverture",
     // Etape AH : les accents des accords et de la melodie.
-    "accords_accents", "melodie_accents"
+    "accords_accents", "melodie_accents",
+    // Etape AK : les messages de controle de chaque role ton (courbe, numero, ducking), rangs 36 a 47.
+    "basse_cc_courbe", "basse_cc_numero", "basse_ducking",
+    "accords_cc_courbe", "accords_cc_numero", "accords_ducking",
+    "arpege_cc_courbe", "arpege_cc_numero", "arpege_ducking",
+    "melodie_cc_courbe", "melodie_cc_numero", "melodie_ducking"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -1339,11 +1376,12 @@ void PluginProcessor::poserPortee (int role, bool posee)
 
 int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept
 {
-    static constexpr int basse[] = { 2, 3 };
-    static constexpr int arpege[] = { 4, 5, 6, 7, 8 };
-    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35 }; // etape AH : accents
+    // Etape AK : + les trois messages de controle de chaque role ton.
+    static constexpr int basse[] = { 2, 3, 36, 37, 38 };
+    static constexpr int arpege[] = { 4, 5, 6, 7, 8, 42, 43, 44 };
+    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35, 45, 46, 47 }; // etape AH : accents
     static constexpr int batterie[] = { 13, 14, 15, 23, 31, 32, 33 }; // etape AG : swing, fantomes, ouverture
-    static constexpr int accords[] = { 0, 1, 22, 29, 30, 34 }; // etape AF : type et quantite des ornements ; AH : accents
+    static constexpr int accords[] = { 0, 1, 22, 29, 30, 34, 39, 40, 41 }; // etape AF : type et quantite des ornements ; AH : accents
     const auto copier = [&rangs] (const auto& liste)
     {
         int n = 0;
@@ -1638,6 +1676,93 @@ void PluginProcessor::adopter() noexcept
     longueurCase = tableJouee.cases > 0 ? compost_plugin::noiresParCase (tableJouee, mesureNoires) : mesureNoires;
     if (! (longueurCase > 1.0e-3))
         longueurCase = mesureNoires;
+    contexteMessages.remplir (tableJouee, longueurCase, mesureNoires); // etape AK
+}
+
+compost::ReglagesMessages PluginProcessor::reglagesMessages (int role) const noexcept
+{
+    compost::ReglagesMessages r;
+    if (role < 0 || role >= compost_plugin::rolesMessages)
+        return r;
+    const auto k = static_cast<size_t> (role);
+    r.courbe = static_cast<compost::Courbe> (choix (pCourbes[k], compost::nbCourbes - 1));
+    r.numero = compost_plugin::numerosMessages[choix (pNumeros[k], compost::nbNumerosProposes - 1)];
+    const float d = pDucking[k]->load();
+    r.ducking = std::isfinite (d) ? juce::jlimit (0.0, 1.0, static_cast<double> (d)) : 0.0;
+    return r;
+}
+
+bool PluginProcessor::roleEnvoieMessages (int role) const noexcept
+{
+    if (role < 0 || role >= compost_plugin::rolesMessages || muetAudio (role))
+        return false;
+    return joueTout || roleJoue == role;
+}
+
+bool PluginProcessor::prochainMessage (double& date) const noexcept
+{
+    // Etape AK : le prochain point de la grille (un 32e de noire depuis l'origine des cases) a partir du curseur, si un
+    // role que joue l'instance sort des messages.
+    if (! (contexteMessages.contexte.cycle > 1.0e-9))
+        return false;
+    bool actif = false, ducking = false;
+    for (int role = 0; role < compost_plugin::rolesMessages; ++role)
+    {
+        actif = actif || dernierCC[role] >= 0; // un role qui a parle et doit etre rendu a 127
+        if (roleEnvoieMessages (role))
+        {
+            const auto r = reglagesMessages (role);
+            actif = actif || r.actif();
+            ducking = ducking || r.ducking > 0.0;
+        }
+    }
+    if (! actif)
+        return false;
+    // Un kick hors de la grille (ternaire, groove) a son message a sa date meme.
+    date = origine + compost::prochaineDateMessage (contexteMessages.contexte, curseurMessages - origine, ducking && ! muetAudio (roleBatterie));
+    return true;
+}
+
+void PluginProcessor::envoyerMessages (double date, int echantillon) noexcept
+{
+    // Etape AK (regle messages-sortie) : la valeur de chaque role a cette date, envoyee si elle change. Un role qui ne sort
+    // plus rien (reglage remis a Aucune et 0 %, role muet ou plus joue) ou qui change de numero : son ancien CC revient a
+    // 127 une fois (le synthe ne reste pas baisse).
+    auto contexte = contexteMessages.contexte;
+    if (muetAudio (roleBatterie))
+        contexte.nbKicks = 0; // la batterie muette ne fait plus rien baisser
+    for (int role = 0; role < compost_plugin::rolesMessages; ++role)
+    {
+        const auto r = reglagesMessages (role);
+        const bool parle = roleEnvoieMessages (role) && r.actif();
+        const int canal = role + 1;
+        if (dernierCC[role] >= 0 && (! parle || r.numero != dernierNumero[role]))
+        {
+            if (dernierCC[role] != 127)
+                sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canal, dernierNumero[role], 127), echantillon);
+            dernierCC[role] = dernierNumero[role] = -1;
+        }
+        if (! parle)
+            continue;
+        const int valeur = compost::valeurMessage (r, contexte, date - origine);
+        if (valeur != dernierCC[role])
+        {
+            sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canal, r.numero, valeur), echantillon);
+            dernierCC[role] = valeur;
+            dernierNumero[role] = r.numero;
+        }
+    }
+}
+
+void PluginProcessor::relacherMessages (int echantillon) noexcept
+{
+    // Arret, saut, changement de role : chaque CC envoye revient a 127 (repos), puis tout est oublie.
+    for (int role = 0; role < compost_plugin::rolesMessages; ++role)
+    {
+        if (dernierCC[role] >= 0 && dernierCC[role] != 127)
+            sortieMidi.addEvent (juce::MidiMessage::controllerEvent (role + 1, dernierNumero[role], 127), echantillon);
+        dernierCC[role] = dernierNumero[role] = -1;
+    }
 }
 
 void PluginProcessor::bornesAccord (std::int64_t indice, double& debutAccord, double& finAccord) const noexcept
@@ -2198,7 +2323,11 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
                 voixOn (m.getChannel(), m.getNoteNumber(), m.getVelocity());
             else if (m.isNoteOff())
                 voixOff (m.getChannel(), m.getNoteNumber());
+            else if (m.isController() && (m.getControllerNumber() == 7 || m.getControllerNumber() == 11))
+                gainCible[juce::jlimit (1, 16, m.getChannel()) - 1] = static_cast<float> (m.getControllerValue()) / 127.0f; // etape AK
         }
+        for (int c = 0; c < 16; ++c)
+            gainCanal[c] += (gainCible[c] - gainCanal[c]) * coefGain;
 
         float somme = 0.0f;
         for (auto& v : voix)
@@ -2222,7 +2351,7 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
                 }
             }
             const double a = deuxPi * v.phase;
-            somme += v.niveau * v.enveloppe
+            somme += v.niveau * v.enveloppe * gainCanal[juce::jlimit (1, 16, v.canal) - 1]
                      * static_cast<float> (std::sin (a) + 0.3 * std::sin (2.0 * a) + 0.15 * std::sin (3.0 * a));
             v.phase += v.increment;
             if (v.phase >= 1.0)
@@ -2420,6 +2549,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     if (! lecture)
     {
+        relacherMessages (0); // etape AK : a l'arret, chaque CC envoye revient a 127
         toutCouper (0); // rien si rien ne sonne ; sinon les note-off (arret, ou prepareToPlay rappele)
         enLecture = false;
     }
@@ -2461,8 +2591,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             entrerCase (static_cast<std::int64_t> (std::floor ((ppq - origine) / longueurCase + epsilonNoires)), ppq, 0);
             reprendreLigne (ppq, 0);
             enLecture = true;
+            // Etape AK : les messages repartent de ce point (les CC du role d'avant rendus a 127, puis chaque valeur renvoyee).
+            curseurMessages = ppq;
+            relacherMessages (0);
         }
 
+        // Etape AK : le curseur des messages ne reste jamais derriere le bloc (messages restes inactifs, table arrivee
+        // apres le depart) : pas de rafale de points passes.
+        // Un point tombe juste avant ce bloc (date arrondie a l'echantillon suivant) reste du : marge d'un pas.
+        curseurMessages = juce::jmax (curseurMessages, ppq - compost::pasMessages);
         // Les evenements du bloc, dans l'ordre des dates : fins de notes, frappes du motif, changements de case.
         for (int garde = 0; garde < 4096; ++garde)
         {
@@ -2471,17 +2608,30 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             int ligneSuivante = -1;
             const bool aFrappe = prochaineFrappe (frappe);
             const bool aLigne = prochaineNoteLigne (noteLigne, ligneSuivante);
+            double message = 0.0;
+            const bool aMessage = prochainMessage (message); // etape AK
             double finNote = finCase;
             for (const auto& a : actives)
                 if (a.tenue)
                     finNote = juce::jmin (finNote, a.fin);
-            const double date = juce::jmin (juce::jmin (finCase, aFrappe ? frappe : finCase, finNote), aLigne ? noteLigne : finCase);
+            double date = juce::jmin (juce::jmin (finCase, aFrappe ? frappe : finCase, finNote), aLigne ? noteLigne : finCase);
+            // Etape AK : un message a la meme date passe avant (le synthe a sa valeur quand la note attaque).
+            // Sauf a une fin de case ou une nouvelle table sera prise : elle d'abord, le message lit la nouvelle table.
+            const bool messageDAbord = aMessage && message <= date + epsilonNoires
+                                       && ! (finCase <= message + epsilonNoires && tableRecue.numero != tableJouee.numero);
+            if (messageDAbord)
+                date = juce::jmin (date, message);
             const int e = echantillonDe (date);
             if (e >= numSamples)
                 break;
             const int ech = juce::jmax (0, e);
 
-            if (finCase <= date + epsilonNoires)
+            if (messageDAbord)
+            {
+                envoyerMessages (message, ech);
+                curseurMessages = message + 1.0e-6; // le point suivant (grille ou kick)
+            }
+            else if (finCase <= date + epsilonNoires)
             {
                 // Debut de mesure : une table arrivee entre-temps devient celle qu'on joue. La duree d'un accord peut
                 // changer avec elle : on retrouve la case de la nouvelle grille a cette date.
@@ -2746,6 +2896,19 @@ juce::File PluginProcessor::ecrireClip (int role) const
 
     juce::MidiMessageSequence sequence;
     sequence.addEvent (juce::MidiMessage::textMetaEvent (3, nom), 0.0); // 3 = nom de piste
+    // Etape AK (regle messages-sortie) : les messages de controle du role, sur le canal du clip, comme a la lecture ;
+    // ajoutes avant les notes : a la meme date, le message passe avant la note.
+    if (role < compost_plugin::rolesMessages && parCase > 0.0)
+        if (const auto r = reglagesMessages (role); r.actif())
+        {
+            auto contexte = std::make_unique<compost_plugin::ContexteTable>();
+            contexte->remplir (table, parCase, mesure);
+            auto c = contexte->contexte;
+            if (muet (roleBatterie))
+                c.nbKicks = 0;
+            for (const auto& m : compost::messagesDuCycle (r, c))
+                sequence.addEvent (juce::MidiMessage::controllerEvent (canal, r.numero, m.valeur), tick (m.date));
+        }
     for (const auto& n : ligne ? compost_plugin::notesDeLigne (table, role, mesure) : compost_plugin::notesDuRole (table, voixDuRole, tenir, mesure))
     {
         const int h = juce::jlimit (0, 127, n.hauteur);

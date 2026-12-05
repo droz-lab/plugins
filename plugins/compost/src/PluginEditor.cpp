@@ -126,6 +126,19 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             adapter();
         };
         ici.addAndMakeVisible (plus);
+        // Etape AK : les messages de controle du role affiche, derriere "Plus", a la place des autres reglages avances.
+        boutonCC.setClickingTogglesState (false);
+        boutonCC.setTooltip (utf8 ("Messages de contrôle (CC) du rôle affiché : sa courbe, son numéro et le ducking sur la grosse "
+                                   "caisse, à la place des autres réglages avancés. « Retour » les rend. Rien n'est perdu."));
+        boutonCC.onClick = [this]
+        {
+            const int r = processor.roleAfficheVu();
+            if (r >= 0 && r < compost_plugin::rolesMessages)
+                messagesOuverts ^= 1 << r;
+            adapter();
+        };
+        ici.addAndMakeVisible (boutonCC);
+        libelles.push_back ({ utf8 ("Messages"), &boutonCC, {} });
     }
     crans (redemarrage, "redemarrage", "Redémarrage",
            "Quand un changement s'entend (un autre accord, une autre progression, un réglage). Instantané : tout de suite, les "
@@ -499,6 +512,26 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "croche au plus) s'y pose. Accords : sur les attaques des accords. Avec une caisse claire sur 2 et 4 (backbeat), la "
            "mélodie évite de la doubler et appuie plutôt 1, 3 ou les contretemps, sauf la dernière note de la phrase. "
            "Défaut : Libre.");
+    // Etape AK (regles messages-courbes, messages-ducking, messages-sortie) : derriere "Plus" de chaque role ton.
+    for (int r = 0; r < compost_plugin::rolesMessages; ++r)
+    {
+        const auto k = static_cast<size_t> (r);
+        menu (ccCourbe[k], PluginProcessor::idsCourbes[r], "Courbe CC",
+              "Un message de contrôle (CC) qui sort sur le canal du rôle et suit une courbe, de 0 à 127 : Tension (la courbe de "
+              "tension, d'une case à la suivante), Arche (chaque phrase monte jusqu'aux deux tiers puis redescend), Montée (tout "
+              "le cycle monte, puis repart d'en bas), Vague (une mesure, en bas au temps fort, en haut au milieu). Aucune : le "
+              "CC reste à 127, seul le ducking le fait bouger. Dans le synthé, brancher ce CC sur le filtre, le volume... "
+              "Défaut : Aucune (rien ne sort).");
+        menu (ccNumero[k], PluginProcessor::idsNumeros[r], "CC",
+              "Le numéro du message : 1 Modulation (la molette, que presque tout synthé sait router), 11 Expression (le volume "
+              "de jeu), 74 Brillance (souvent le filtre), 7 Volume, 71 Timbre (souvent la résonance). Défaut : 1 Modulation.");
+        ccDucking[k].setSliderStyle (juce::Slider::LinearHorizontal);
+        ccDucking[k].setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, m::row);
+        curseur (ccDucking[k], PluginProcessor::idsDucking[r], "Ducking",
+                 "Sidechain en MIDI : à chaque coup de grosse caisse de la batterie, le CC du rôle baisse de cette part, puis "
+                 "remonte en une croche (plus vite si le kick suivant arrive avant) : la « pompe ». Avec le CC 7 ou 11, "
+                 "l'Écoute la fait entendre. Batterie muette : rien ne baisse. Double-clic : 0 %.", 44);
+    }
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -1233,6 +1266,13 @@ void PluginEditor::placer()
                                      &accordsAccents, &melodieAccents, &groove, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
+    boutonCC.setVisible (false);
+    for (int r = 0; r < compost_plugin::rolesMessages; ++r) // etape AK
+    {
+        ccCourbe[static_cast<size_t> (r)].setVisible (false);
+        ccNumero[static_cast<size_t> (r)].setVisible (false);
+        ccDucking[static_cast<size_t> (r)].setVisible (false);
+    }
     for (auto& g : glisses)
         g.setVisible (false);
     for (auto& z : zonesRoles)
@@ -1404,6 +1444,18 @@ void PluginEditor::placer()
             avances.push_back ({ &ornements, 2 });
             avances.push_back ({ &accordsAccents, 2 }); // etape AH : sur un chef, une rangee de plus (au-dela de 9 demi-colonnes)
             break;
+    }
+    // Etape AK : les messages de controle de chaque role ton, derriere "Plus" (regle 18 : la place la plus simple). Le bouton
+    // "CC" a la fin des reglages avances ; ouvert, ses trois reglages prennent la place des autres (la rangee ne grandit pas
+    // pour la Melodie, ni pour l'Arpege ferme).
+    if (partie >= 0 && partie < compost_plugin::rolesMessages)
+    {
+        const auto k = static_cast<size_t> (partie);
+        const bool ouverts = (messagesOuverts >> partie) & 1;
+        boutonCC.setButtonText (ouverts ? utf8 ("Retour") : utf8 ("Régler"));
+        if (ouverts)
+            avances = { { &ccCourbe[k], 2 }, { &ccNumero[k], 2 }, { &ccDucking[k], 2 } };
+        avances.push_back ({ &boutonCC, 1 });
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
     // Les reglages avances prennent les demi-colonnes libres de la rangee quand ils y tiennent (Arpege, Batterie, Accords

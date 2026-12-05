@@ -1,4 +1,4 @@
-Compost, moteur 0.26.0, format de base 1
+Compost, moteur 0.29.0, format de base 1
 Recette : Basse motif bossa (etape M) ; sol ionien, style rock-pop-folk, tempo 104, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

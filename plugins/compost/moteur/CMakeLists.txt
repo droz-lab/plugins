@@ -56,6 +56,7 @@ add_library(compost_moteur STATIC
   src/groove.cpp
   src/modulation.cpp
   src/critique.cpp
+  src/messages.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -79,6 +80,7 @@ add_library(compost_moteur STATIC
   include/compost/groove.h
   include/compost/modulation.h
   include/compost/critique.h
+  include/compost/messages.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -125,6 +127,7 @@ add_executable(compost_moteur_tests
   tests/groove_tests.cpp
   tests/modulation_tests.cpp
   tests/critique_tests.cpp
+  tests/messages_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -221,3 +224,9 @@ add_executable(compost_moteur_critique tests/critique.cpp)
 target_link_libraries(compost_moteur_critique PRIVATE compost::moteur)
 add_test(NAME compost_moteur_critique
   COMMAND compost_moteur_critique "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures des messages de controle (chaine 6, etape AK ; regle 17) : ducking sur les kicks, courbes, densite des messages.
+add_executable(compost_moteur_messages tests/messages.cpp)
+target_link_libraries(compost_moteur_messages PRIVATE compost::moteur)
+add_test(NAME compost_moteur_messages
+  COMMAND compost_moteur_messages "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

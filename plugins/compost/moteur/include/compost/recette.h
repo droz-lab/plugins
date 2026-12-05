@@ -1,7 +1,10 @@
 #pragma once
 
+#include <array>
+
 #include "compost/accords.h"
 #include "compost/groove.h"
+#include "compost/messages.h"
 #include "compost/lignes.h"
 #include "compost/modulation.h"
 #include "compost/ornements.h"
@@ -110,6 +113,10 @@ struct Recette
     Groove groove = Groove::aucun;
     bool accentsAccords = false;
     ReglagesOrnements ornements;       // etape AF : harmonie.ornements (quantite 0 : aucun, l'export d'avant)
+    // Etape AK (regles messages-*) : "messages", un objet par role ton ("basse", "accords", "arpege", "melodie" :
+    // { "courbe", "cc", "ducking" }). Ecrits a l'export MIDI, sur la piste du role (sorties "roles" seulement). Aucun :
+    // l'export d'avant, a l'octet. Rang : 0 basse, 1 accords, 2 arpege, 3 melodie.
+    std::array<ReglagesMessages, 4> messages {};
 
     int voix = 0;                      // 0 = "auto"
     std::vector<Tessiture> tessitures; // vide = "defaut" (celles du profil d'ecriture)

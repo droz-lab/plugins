@@ -479,7 +479,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Recette rec;
     const Vue o = racine;
     l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "styles", "tempo", "graine", "mesure", "harmonie",
-                             "sections", "voix", "export", "roles", "tension", "ternaire", "groove" });
+                             "sections", "voix", "export", "roles", "tension", "ternaire", "groove", "messages" });
     l.booleen (o, "", "tension", rec.tension); // etape AE
     l.booleen (o, "", "ternaire", rec.ternaire); // etape AG (regle rythme-ternaire)
     if (o.hasObjectMember ("groove")) // etape AH (regle groove-gabarits)
@@ -880,6 +880,35 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         lireRoles (l, ro, base, systeme, rec.roles);
     if (! l.echoue() && rec.sortiesDonnees && rec.roles.aucun())
         l.signaler ("export.sorties", "sert quand des roles sont poses (section \"roles\")");
+    // Etape AK (regles messages-*) : "messages": { "<role>": { "courbe", "cc", "ducking" } }, roles tons seulement.
+    Vue me;
+    if (! l.echoue() && l.objet (o, "", "messages", me))
+    {
+        static constexpr const char* rolesMessages[] = { "basse", "accords", "arpege", "melodie" };
+        l.champsConnus (me, "messages.", { "basse", "accords", "arpege", "melodie" });
+        for (size_t i = 0; i < 4 && ! l.echoue(); ++i)
+        {
+            Vue un;
+            const std::string ou = std::string ("messages.") + rolesMessages[i] + ".";
+            if (! l.objet (me, "messages.", rolesMessages[i], un))
+                continue;
+            l.champsConnus (un, ou, { "courbe", "cc", "ducking" });
+            auto& m = rec.messages[i];
+            if (const int c = choix (l, un, ou, "courbe", { "aucune", "tension", "arche", "montee", "vague" }); c >= 0)
+                m.courbe = static_cast<Courbe> (c);
+            l.entier (un, ou, "cc", false, 1, 119, m.numero);
+            if (! l.echoue() && ! numeroPermis (m.numero))
+                l.signaler (ou + "cc", "32 a 63 sont les octets de poids faible des controleurs 0 a 31 : choisir un autre numero");
+            l.taux (un, ou, "ducking", 0.0, 1.0, false, m.ducking);
+            const bool rolePose = i == 1 || (i == 0 && rec.roles.basse) || (i == 2 && rec.roles.arpege) || (i == 3 && rec.roles.melodie);
+            if (! l.echoue() && m.actif() && ! rolePose)
+                l.signaler (std::string ("messages.") + rolesMessages[i], "le role n'est pas pose (section \"roles\")");
+            if (! l.echoue() && m.ducking > 0.0 && ! rec.roles.batterie)
+                l.signaler (ou + "ducking", "demande une batterie (roles.batterie) : le ducking suit sa grosse caisse");
+            if (! l.echoue() && m.actif() && (rec.roles.aucun() || rec.sorties != Sorties::roles))
+                l.signaler (std::string ("messages.") + rolesMessages[i], "s'ecrit sur la piste du role : section \"roles\" et export.sorties \"roles\"");
+        }
+    }
     // Etape AH : les accents de la batterie demandent une batterie.
     if (! l.echoue() && rec.accentsAccords && ! rec.roles.batterie)
         l.signaler ("harmonie.accents", "\"batterie\" demande une batterie (roles.batterie)");
