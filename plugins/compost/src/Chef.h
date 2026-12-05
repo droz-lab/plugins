@@ -144,6 +144,7 @@ constexpr int tailleListe = compost::catalogueDefaut; // progressions montrees (
 struct Contexte
 {
     int gamme = -1, style = -1, sons = 0, accords = 0, rang = -1, graine = -1; // style : plus utilise depuis les poids
+    int rythme = 0;         // etape AD : le reglage "rythme_harmonique" (il change la liste)
     Poids poids {};         // en proportions (proportions ()) : le melange, pas les valeurs des reglages
     CasesSaisies cases {};
     bool operator== (const Contexte&) const = default;
@@ -243,6 +244,9 @@ struct Reglages
     int accords = 4;        // longueur du cycle, de 2 a 8
     int sons = 3;           // 3 (triades) ou 4 (quatre sons)
     int accordsParMesure = 1; // 2 : une demi-mesure par accord (reglage "duree_accord")
+    // Etape AD (reglage "rythme_harmonique") : 0 comme le style (reprises d'accord mesurees, aucune hors pop rock),
+    // 1 un accord nouveau par case (comme avant), 2 accelere vers la cadence (reprises en debut de phrase).
+    int rythmeHarmonique = 0;
     int mesuresParAccord = 1; // 2 ou 4 (etape Y) : deux ou quatre mesures par accord (avec accordsParMesure = 1)
     int motif = 0;            // rang dans motifsDuPlugin (0 : plaque)
     int gateAccords = 100;    // etape Y : part de la duree de chaque frappe du motif d'accords, en centiemes (10 a 100)

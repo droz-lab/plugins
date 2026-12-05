@@ -1,4 +1,5 @@
 // Tests du plugin entier, lances par ctest (compost_routage) : ce que l'essai dans Live suppose deja acquis.
+#include <cstdlib>
 #include "PluginEditor.h"
 #include "compost/navigateur.h"
 #include "PluginProcessor.h"
@@ -440,9 +441,11 @@ void chef()
     }
 
     // Composition impossible par les reglages du plugin : une pentatonique n'a que deux triades, un cycle impair qui
-    // boucle ne peut pas les alterner. La table d'avant reste, le message est garde.
+    // boucle ne peut pas les alterner (un accord par case : depuis l'etape AD, une reprise le permet). La table d'avant
+    // reste, le message est garde.
     {
         Banc b;
+        b.regler ("rythme_harmonique", 1.0f);
         b.plugin->chef().attendre (20000);
         const auto avant = b.plugin->chef().derniere();
         b.regler ("gamme", 21.0f); // pentatonique majeure
@@ -522,6 +525,7 @@ void chef()
                         r.sons = sons;
                         r.accords = n;
                         r.accordsParMesure = apm;
+                        r.rythmeHarmonique = 1; // un accord par case (avec les reprises du style, tout compose : plus bas)
                         Table t;
                         const bool ok = composerTable (base, r, t, err);
                         const bool pentatonique = std::string (modesDuPlugin[g]).rfind ("pentatonique-", 0) == 0;
@@ -533,6 +537,17 @@ void chef()
                     }
         verifier (inattendus.isEmpty() && refuses == 12, "chef : 700 combinaisons, refus seulement pentatonique + triades + cycle impair",
                   juce::String (refuses) + " refus " + inattendus);
+        // Etape AD : avec les reprises du pop rock (defaut), le cycle impair d'une pentatonique compose (un accord tenu).
+        int composes = 0;
+        for (int n : { 3, 5, 7 })
+        {
+            Reglages r;
+            r.gamme = 21; // pentatonique majeure
+            r.accords = n;
+            Table t;
+            composes += composerTable (base, r, t, err) ? 1 : 0;
+        }
+        verifier (composes == 3, "etape AD : pentatonique en triades, cycle impair : compose avec une reprise", juce::String (composes));
     }
 
     // Langue de l'hote avec virgule decimale : le chef compose quand meme (lecteur JSON en "C" sur son fil).
@@ -1103,10 +1118,10 @@ void lecture()
                     grave = grave && c < t.cases && e->message.getNoteNumber() == t.hauteurs[c][0];
                     ++nb;
                 }
-        int attendusBasse = 0;
-        for (int c = 0; c < t.cases; ++c)
-            attendusBasse += c == 0 || t.hauteurs[c][0] != t.hauteurs[c - 1][0] ? 1 : 0;
-        verifier (grave && nb == attendusBasse, "clip : la basse se tire aussi, voix grave", juce::String (nb) + " notes");
+        // Basse : notes communes rejouees par defaut (etape WB) : une note par case, meme quand la case reprend l'accord
+        // d'avant (etape AD).
+        const int attendusBasse = t.cases;
+        verifier (grave && nb == attendusBasse, "clip : la basse se tire aussi, voix grave", juce::String (nb) + " notes, " + juce::String (attendusBasse) + " attendues" + (grave ? "" : ", pas la voix grave"));
 
         // Nommes : role, tonique, mode, chiffrages, en ASCII.
         juce::String chiffres;
@@ -1159,6 +1174,7 @@ void etape4()
         d.mode = "eolien";
         d.cases = { "?", "?", "iv", "?" };
         d.surprise = 0.5;
+        d.cadence = 1.0; // etape AD : la cadence de la recette (les suggestions ne tirent pas de reprise)
         const auto ref = compost::suggestions (disque, d, 1);
         bool pareil = s && ref && s.accords.size() == ref.accords.size() && ! s.accords.empty();
         for (size_t i = 0; pareil && i < s.accords.size(); ++i)
@@ -1174,8 +1190,11 @@ void etape4()
     }
 
     // Saisie : une case imposee est jouee, les autres sont tirees par la graine ; une case liberee rend la table d'avant.
+    // Un accord par case (etape AD : avec les reprises du style, une progression tenue peut couvrir toute la fenetre de
+    // Nouvelle autour du rang sur un cycle si court).
     {
         Banc b;
+        b.regler ("rythme_harmonique", 1.0f);
         b.plugin->chef().attendre (20000);
         const auto libre = b.plugin->chef().derniere();
         juce::String e;
@@ -1192,6 +1211,7 @@ void etape4()
                   "saisie : chiffrage illisible refuse, la suggestion en tete se pose a sa case", chiffrages (imposee));
 
         bool tenue = true, varie = false;
+        juce::String vues = chiffrages (imposee);
         for (int g : { 1, 2, 3, 4, 5, 6 })
         {
             b.regler ("graine", static_cast<float> (g));
@@ -1199,8 +1219,9 @@ void etape4()
             const auto t = b.plugin->chef().derniere();
             tenue = tenue && std::string (t.chiffrages[1]) == meilleure;
             varie = varie || chiffrages (t) != chiffrages (imposee);
+            vues << " / " << chiffrages (t);
         }
-        verifier (tenue && varie, "saisie : la case imposee reste, les cases libres suivent la graine");
+        verifier (tenue && varie, "saisie : la case imposee reste, les cases libres suivent la graine", vues);
 
         b.regler ("graine", 0.0f);
         b.plugin->saisirCase (1, "", e);
@@ -1456,6 +1477,7 @@ void strumming()
             b.regler ("duree_accord", static_cast<float> (c.duree == 0 ? 2 : (c.duree == 2 ? 0 : c.duree)) /* rangs d'avant l'etat 10 */);
             b.regler ("communes", static_cast<float> (c.communes));
             b.regler ("accords", 3.0f);
+            b.regler ("rythme_harmonique", 1.0f); // un accord par case : un accord repris est tenu a la lecture (voir NOTES, etape AD)
             b.plugin->chef().attendre (20000);
             const auto t = b.plugin->chef().derniere();
             const double mesure = c.numerateur;
@@ -2705,6 +2727,7 @@ void rangG()
         a.reglagesDuChef (r1);
         r1.choix = {};
         r1.rang = rangDefaut;
+        r1.styleAncien = true; // etape AD : le calcul d'avant (ni cadence ni reprise)
         Table attendue1;
         composerTable (base, r1, attendue1, err);
 
@@ -2721,6 +2744,7 @@ void rangG()
         Reglages r2;
         q.reglagesDuChef (r2);
         r2.choix = {};
+        r2.styleAncien = true; // etape AD : le calcul d'avant (ni cadence ni reprise)
         Table attendue2;
         composerTable (base, r2, attendue2, err);
         verifier (memeTable (q.chef().derniere(), attendue2) && r2.surprise == 30 && r2.graine == 77 && r2.accords == 5,
@@ -2777,8 +2801,11 @@ void rangG()
             return -1;
         };
         bool exacts = cat && cat.progressions.size() == 500;
-        for (const float x : { 0.0f, 0.1f, 0.25f, 0.4f })
+        // Des positions dans la masse listee (etape AD : avec les reprises, la liste de 8 cases en quatre sons couvre moins
+        // de masse qu'avant, environ 0,16 ; au-dela, c'est la queue).
+        for (const double f : { 0.0, 0.2, 0.5, 0.8 })
         {
+            const float x = static_cast<float> (std::floor (f * cumul * rangEchelle) / rangEchelle);
             regler (p, "rang", x);
             regler (p, "graine", 0.0f);
             synchroniser (p);
@@ -2787,7 +2814,8 @@ void rangG()
                      && debuts[static_cast<size_t> (i)] + cat.progressions[static_cast<size_t> (i)].part > x - 1.0e-9
                      && accordsDe (p.chef().derniere()) == cat.progressions[static_cast<size_t> (i)].cases;
         }
-        verifier (exacts, "rang : graine 0, la progression du curseur (segment qui contient la position), jouee telle quelle");
+        verifier (exacts, "rang : graine 0, la progression du curseur (segment qui contient la position), jouee telle quelle",
+                  "masse " + juce::String (cumul, 3));
 
         int hors = 0, queue = 0, essais = 0;
         std::set<std::vector<std::string>> vues;
@@ -3052,7 +3080,7 @@ void stylesH()
                 auto tiers = r;
                 tiers.poids = { 30, 0, 0, 0, 0, 0, 0 };
                 memes = memes && composerTable (base, r, a, err) && composerTable (base, ancien, b, err) && composerTable (base, tiers, c, err)
-                        && memeTable (a, b) && memeTable (a, c);
+                        && memeTable (a, c); // etape AD : "ancien" (b) compose aussi, mais sans cadence ni reprise (le calcul d'avant)
             }
         const auto texte = recetteDe (base, Reglages {}, err);
         verifier (memes && texte.find ("\"styles\": { \"rock-pop-folk\": 1 }") != std::string::npos,
@@ -5063,6 +5091,7 @@ void etapeW()
     {
         Banc b;
         b.regler ("redemarrage", 0.0f);
+        b.regler ("rythme_harmonique", 1.0f); // un accord nouveau a la mesure suivante (sans reprise, etape AD)
         b.plugin->chef().attendre (20000);
         b.secondes (0.5);
         const auto avant = b.evenements.size();
@@ -7218,6 +7247,7 @@ void etapeZ()
 
     Banc banc;
     auto& p = *banc.plugin;
+    banc.regler ("rythme_harmonique", 1.0f); // etape AD : des cases voisines differentes (le test change l'accord d'une case)
     p.chef().attendre (20000);
     const auto t0 = p.chef().derniere();
     const int k = 1, i = caseDuCycle (t0, k), voix = 3;
@@ -7598,8 +7628,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.21.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.21.0 (etape AC)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.22.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.22.0 (etape AD)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7867,7 +7897,7 @@ void etapeZM()
     // Reglages : cinq declares apres tous les autres (rangs 67 a 71), defauts, ranges et suivis ; la densite en tete Rondes.
     {
         PluginProcessor p;
-        bool rangs = p.getParameters().size() == 72;
+        bool rangs = p.getParameters().size() == 73; // 72, puis "rythme_harmonique" (etape AD) au rang 72
         for (int k = 0; rangs && k < 5; ++k)
             rangs = idDe (p, 67 + k) == nouveaux[k];
         auto* densite = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("melodie_densite"));
@@ -7933,6 +7963,7 @@ void etapeZM()
         rejouees.melodieDensite = 3;
         liees.melodieDensite = 3;
         liees.melodieLiees = true;
+        rejouees.rythmeHarmonique = liees.rythmeHarmonique = 1; // etape AD : sans accord repris (une note reprise sur un temps faible vers le squelette n'est pas liee)
         glide.melodieDensite = 2;
         glide.melodieLiees = true;
         glide.melodieGlide = true;
@@ -7941,10 +7972,17 @@ void etapeZM()
                   && composerTable (base, liees, tl, err) && composerTable (base, glide, tg, err);
         verifier (ok && tr.nbMelodie > 0 && tr.nbMelodie < tc.nbMelodie / 2, "etape ZM : rondes, bien moins de notes que les croches",
                   juce::String (tr.nbMelodie) + " / " + juce::String (tc.nbMelodie));
-        bool touchent = false;
-        for (int i = 0; i + 1 < tl.nbMelodie; ++i)
-            touchent = touchent || (tl.melodie[i].hauteur == tl.melodie[i + 1].hauteur && std::abs (tl.melodie[i].fin - tl.melodie[i + 1].debut) < 1.0e-5f);
-        verifier (ok && ! touchent && tl.nbMelodie <= tj.nbMelodie, "etape ZM : notes liees dans la table");
+        // Deux memes notes qui se touchent : moins avec "liees" qu'avec "rejouees" (la regle melodie-liees garde la
+        // respiration en fin de phrase et ne lie pas un temps faible a une note du squelette : il peut en rester).
+        const auto touchent = [] (const Table& t) {
+            int n = 0;
+            for (int i = 0; i + 1 < t.nbMelodie; ++i)
+                n += t.melodie[i].hauteur == t.melodie[i + 1].hauteur && std::abs (t.melodie[i].fin - t.melodie[i + 1].debut) < 1.0e-5f ? 1 : 0;
+            return n;
+        };
+        const int tL = touchent (tl), tJ = touchent (tj);
+        verifier (ok && (tL < tJ || tJ == 0) && tL <= 1 && tl.nbMelodie < tj.nbMelodie, "etape ZM : notes liees dans la table",
+                  juce::String (tL) + " / " + juce::String (tJ) + " qui se touchent, " + juce::String (tl.nbMelodie) + " / " + juce::String (tj.nbMelodie));
         int chevauche = 0;
         bool courts = true;
         for (int i = 0; i + 1 < tg.nbMelodie; ++i)
@@ -8162,6 +8200,48 @@ void etapeZM()
     }
 }
 
+/** Etape AD de la chaine 6 : cadences et reprises d'accord (reglage "rythme_harmonique"). */
+void etapeAD()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    // Le reglage : en fin de liste (rang 72), defaut Comme le style, range dans les emplacements, lu par reglagesDe.
+    {
+        PluginProcessor p;
+        auto* q = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("rythme_harmonique"));
+        const bool rang = p.getParameters().size() == 73 && p.getParameters()[72] == p.apvts.getParameter ("rythme_harmonique");
+        bool range = false;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            range = range || juce::String (PluginProcessor::idsEmplacement[k]) == "rythme_harmonique";
+        q->setValueNotifyingHost (q->convertTo0to1 (2.0f));
+        const bool lu = p.reglagesParametres().rythmeHarmonique == 2;
+        verifier (q != nullptr && q->choices.size() == 3 && rang && range && lu,
+                  "etape AD : reglage Rythme harmonique en fin de liste, defaut Comme le style, range dans les emplacements");
+    }
+    // La recette : rien (le style), "repetition": 0, ou les reprises qui accelerent ; le contexte change la liste.
+    {
+        Reglages a, b, c;
+        b.rythmeHarmonique = 1;
+        c.rythmeHarmonique = 2;
+        const auto ta = recetteDe (base, a, err), tb = recetteDe (base, b, err), tc = recetteDe (base, c, err);
+        verifier (ta.find ("repetition") == std::string::npos && tb.find ("\"repetition\": 0") != std::string::npos
+                      && tc.find ("\"acceleration\": 1") != std::string::npos && ! memeListe (contexteDe (a), contexteDe (b)),
+                  "etape AD : la recette porte le rythme harmonique, la liste se recalcule");
+        // Pop rock (defaut) : des progressions de la liste reprennent un accord ; un accord par case : aucune.
+        const auto la = catalogueDe (base, a, err), lb = catalogueDe (base, b, err);
+        const auto reprises = [] (const compost::Catalogue& l) {
+            int n = 0;
+            for (const auto& x : l.progressions)
+                for (size_t k = 1; k < x.cases.size(); ++k)
+                    n += x.cases[k] == x.cases[k - 1] ? 1 : 0;
+            return n;
+        };
+        verifier (la && lb && reprises (la) > 0 && reprises (lb) == 0, "etape AD : la liste du pop rock a des reprises, Un accord par case aucune",
+                  juce::String (reprises (la)) + " / " + juce::String (reprises (lb)));
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -8171,33 +8251,40 @@ int main()
     chef();
     verifier (PluginProcessor().baseValide, "processeur : base embarquee lue a la construction");
 
-    lecture();
-    etape4();
-    etape5();
-    retoursA();
-    retoursB();
-    graineInterface();
-    retours005();
-    retours006();
-    strumming();
-    rangG();
-    stylesH();
-    stylesK2();
-    portJ();
-    etapeN();
-    etapeP();
-    etapeR();
-    etapeV();
-    etapeW();
-    etapeWB();
-    etapeX();
-    etapeXM();
-    etapeY();
-    etapeYB();
-    etapeZ();
-    etapeZM();
-    etapeAA();
-    etapeAC();
+    // COMPOST_ROUTAGE="etape4 rangG" : seulement ces groupes (mise au point ; vide ou absent : tout).
+    const char* seul = std::getenv ("COMPOST_ROUTAGE");
+    const auto lancer = [seul] (const char* nom, void (*f)()) {
+        if (seul == nullptr || *seul == 0 || (" " + std::string (seul) + " ").find (" " + std::string (nom) + " ") != std::string::npos)
+            f();
+    };
+    lancer ("lecture", lecture);
+    lancer ("etape4", etape4);
+    lancer ("etape5", etape5);
+    lancer ("retoursA", retoursA);
+    lancer ("retoursB", retoursB);
+    lancer ("graineInterface", graineInterface);
+    lancer ("retours005", retours005);
+    lancer ("retours006", retours006);
+    lancer ("strumming", strumming);
+    lancer ("rangG", rangG);
+    lancer ("stylesH", stylesH);
+    lancer ("stylesK2", stylesK2);
+    lancer ("portJ", portJ);
+    lancer ("etapeN", etapeN);
+    lancer ("etapeP", etapeP);
+    lancer ("etapeR", etapeR);
+    lancer ("etapeV", etapeV);
+    lancer ("etapeW", etapeW);
+    lancer ("etapeWB", etapeWB);
+    lancer ("etapeX", etapeX);
+    lancer ("etapeXM", etapeXM);
+    lancer ("etapeY", etapeY);
+    lancer ("etapeYB", etapeYB);
+    lancer ("etapeZ", etapeZ);
+    lancer ("etapeZM", etapeZM);
+    lancer ("etapeAA", etapeAA);
+    lancer ("etapeAC", etapeAC);
+    lancer ("etapeAD", etapeAD);
 
     {
         Banc b;

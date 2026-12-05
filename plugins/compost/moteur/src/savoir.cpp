@@ -1247,7 +1247,7 @@ void lireFonction (const Vue& o, const std::string& ou, const Lecteur& l, Base& 
 void lireProfil (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
 {
     const auto erreursAvant = base.erreurs.size();
-    if (! lireRegle (o, ou, l, base.regles, { "systeme", "tables", "fonction", "style" }))
+    if (! lireRegle (o, ou, l, base.regles, { "systeme", "tables", "fonction", "style", "repetition", "acceleration" }))
         return;
     const std::string p = ou + ".";
     Profil profil;
@@ -1273,6 +1273,21 @@ void lireProfil (const Vue& o, const std::string& ou, const Lecteur& l, Base& ba
     for (const auto& autre : base.profils)
         if (! profil.style.empty() && autre.style == profil.style)
             l.erreur (p + "style", "\"" + profil.style + "\" : nom de style deja pris par le profil \"" + autre.id + "\"");
+    // Rythme harmonique mesure (etape AD) : facultatifs, de 0 a 0,9 et de 0 a 1.
+    const auto taux = [&] (const char* nom, double maxi, double& valeur) {
+        if (! o.hasObjectMember (nom))
+            return;
+        const auto v = o[nom];
+        const double x = v.isInt() || v.isFloat() ? v.getWithDefault<double> (-1.0) : -1.0;
+        if (! std::isfinite (x) || x < 0.0 || x > maxi)
+            l.erreur (p + nom, "attendu un nombre de 0 a " + std::to_string (maxi));
+        else
+            valeur = x;
+    };
+    taux ("repetition", 0.9, profil.repetition);
+    taux ("acceleration", 1.0, profil.acceleration);
+    if (profil.repetition > 0.0 && profil.tables.empty())
+        l.erreur (p + "repetition", "une repetition mesuree repose sur au moins une table");
     profil.fonction = l.texte (o, p, "fonction", false);
     if (! profil.fonction.empty())
     {

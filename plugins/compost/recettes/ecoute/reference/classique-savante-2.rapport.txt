@@ -1,26 +1,22 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Choral en la mineur harmonique ; la mineur-harmonique, style classique-savante, tempo 66, mesure 4/4, graine 2
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.40
   i            3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction T
   vii°        3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction D
   V            3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction D
-  iiø7        3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction S
+  III+7        3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite
   total 14.80 bits
-  styles : Pop rock 0.00 ; Jazz 0.00 ; Blues 0.00 ; Latin et bresil 0.00 ; Folk et country 0.00 ; Soul et funk 0.00 ; Classique 11.99 ; Electro 0.00 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
+  styles : Pop rock 0.00 ; Jazz 0.09 ; Blues 0.15 ; Latin et bresil 0.13 ; Folk et country 0.00 ; Soul et funk 0.01 ; Classique 11.61 ; Electro 0.01 ; Hip-hop 0.00 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
   remarque : le profil "classique-savante" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-satb-omt, texture independantes
-  cout : 0 erreur(s), 2 avertissement(s), deplacement 64 pas
-    1  i          la3 do4 mi4 la4
-    2  vii°      sol#3 si3 re4 si4
-    3  V          mi3 si3 mi4 sol#4
-    4  iiø7      si3 re4 fa4 la4
-    5  i          la3 do4 mi4 la4
-    6  vii°      sol#3 si3 re4 si4
-    7  V          mi3 si3 mi4 sol#4
-    8  iiø7      si3 re4 fa4 la4
-
-Verdicts du critique :
-  accord 4, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
-  accord 8, voix 2 : avertissement voix-note-commune : note commune aux deux accords, gardee par aucune voix
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 56 pas
+    1  i          la2 la3 mi4 do5
+    2  vii°      sol#2 si3 re4 si4
+    3  V          mi3 sol#3 mi4 si4
+    4  III+7      do3 sol#3 mi4 si4
+    5  i          la2 la3 mi4 do5
+    6  vii°      sol#2 si3 re4 si4
+    7  V          mi3 sol#3 mi4 si4
+    8  III+7      do3 sol#3 mi4 si4

@@ -1,31 +1,22 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Boucle rock en mi mixolydien ; mi mixolydien, style rock-pop-folk, tempo 120, mesure 4/4, graine 3
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
-  I            1.24 bits  entropie  1.06  candidats  6  contexte  2
-  VII          0.64 bits  entropie  1.55  candidats  6  contexte  2
-  I            1.24 bits  entropie  1.06  candidats  6  contexte  2
-  VII          0.64 bits  entropie  1.55  candidats  6  contexte  2
-  total 3.76 bits
-  styles : Pop rock 1.28 ; Jazz 1.30 ; Blues 0.00 ; Latin et bresil 1.97 ; Folk et country 2.81 ; Soul et funk 1.20 ; Classique 0.00 ; Electro 0.43 ; Hip-hop 0.48 ; Reggae 0.85 ; Metal 0.76 ; Punk 0.92
+  I            0.16 bits  entropie  0.65  candidats  6  contexte  2
+  I            0.00 bits  entropie  0.00  candidats  0  contexte -1  tenu
+  v            5.28 bits  entropie  1.52  candidats  6  contexte  2
+  IV           0.98 bits  entropie  1.46  candidats  6  contexte  2
+  total 6.42 bits
+  styles : Pop rock 0.97 ; Jazz 0.04 ; Blues 0.47 ; Latin et bresil 0.05 ; Folk et country 0.01 ; Soul et funk 0.37 ; Classique 0.11 ; Electro 4.73 ; Hip-hop 2.49 ; Reggae 1.69 ; Metal 0.85 ; Punk 0.22
+  remarque : 1 case(s) reprennent l'accord d'avant (repetition du style)
 
 Voix : 4, ecriture ecriture-libre, texture fusion
   cout : 0 erreur(s), 0 avertissement(s), deplacement 56 pas
     1  I          mi3 sol#3 mi4 si4
-    2  VII        re3 la3 fa#4 la4
-    3  I          mi3 sol#3 mi4 si4
-    4  VII        re3 la3 fa#4 la4
+    2  I          mi3 sol#3 mi4 si4
+    3  v          si2 fa#3 re4 si4
+    4  IV         la2 la3 mi4 do#5
     5  I          mi3 sol#3 mi4 si4
-    6  VII        re3 la3 fa#4 la4
-    7  I          mi3 sol#3 mi4 si4
-    8  VII        re3 la3 fa#4 la4
-
-Verdicts du critique :
-  accord 1, voix 1 et 4 : licence voix-paralleles : quintes paralleles
-  accord 2, voix 1 et 4 : licence voix-paralleles : quintes paralleles
-  accord 3, voix 1 et 4 : licence voix-paralleles : quintes paralleles
-  accord 4, voix 1 et 4 : licence voix-paralleles : quintes paralleles
-  accord 5, voix 1 et 4 : licence voix-paralleles : quintes paralleles
-  accord 6, voix 1 et 4 : licence voix-paralleles : quintes paralleles
-  accord 7, voix 1 et 4 : licence voix-paralleles : quintes paralleles
-  accord 8, voix 1 et 4 : licence voix-paralleles : quintes paralleles
+    6  I          mi3 sol#3 mi4 si4
+    7  v          si2 fa#3 re4 si4
+    8  IV         la2 la3 mi4 do#5

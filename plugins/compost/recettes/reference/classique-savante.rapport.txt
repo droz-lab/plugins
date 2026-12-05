@@ -1,13 +1,13 @@
-Compost, moteur 0.21.0, format de base 1
+Compost, moteur 0.22.0, format de base 1
 Recette : Choral en re majeur ; re ionien, style classique-savante, tempo 72, mesure 4/4, graine 1
 
 Section A : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
   I7           3.81 bits  entropie  3.81  candidats 14  contexte -1  egalite  fonction T
-  IV           3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction S
+  iii          3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction T
   IV7          3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction S
-  V            3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction D
+  IV           3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite  fonction S
   total 14.91 bits
-  styles : Pop rock 2.18 ; Jazz 4.58 ; Blues 0.00 ; Latin et bresil 0.05 ; Folk et country 0.00 ; Soul et funk 1.17 ; Classique 0.10 ; Electro 0.00 ; Hip-hop 2.02 ; Reggae 1.32 ; Metal 0.59 ; Punk 0.00
+  styles : Pop rock 0.00 ; Jazz 0.01 ; Blues 0.00 ; Latin et bresil 0.08 ; Folk et country 0.00 ; Soul et funk 7.32 ; Classique 0.01 ; Electro 4.56 ; Hip-hop 0.01 ; Reggae 0.00 ; Metal 0.00 ; Punk 0.00
   remarque : le profil "classique-savante" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Section B : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -20,12 +20,12 @@ Section B : 2 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
   remarque : le profil "classique-savante" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-satb-omt, texture independantes
-  cout : 0 erreur(s), 0 avertissement(s), deplacement 43 pas
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 39 pas
     1  I7         re3 do#4 fa#4 la4
-    2  IV         sol2 re4 sol4 si4
-    3  IV7        sol2 re4 fa#4 si4
-    4  V          la2 do#4 mi4 la4
-    5  ii65       sol2 re4 mi4 si4
-    6  V7         la2 do#4 mi4 sol4
-    7  vi         si2 si3 re4 fa#4
-    8  I          re3 la3 re4 fa#4
+    2  iii        fa#2 do#4 fa#4 la4
+    3  IV7        sol2 si3 fa#4 re5
+    4  IV         sol2 si3 sol4 re5
+    5  ii65       sol2 si3 mi4 re5
+    6  V7         la2 sol3 mi4 do#5
+    7  vi         si2 fa#3 re4 si4
+    8  I          re3 fa#3 re4 la4

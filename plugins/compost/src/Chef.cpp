@@ -551,6 +551,11 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     j += "  \"mesure\": \"4/4\",\n";
     j += "  \"harmonie\": { \"sons\": " + std::to_string (r.sons) + ", \"accords_par_mesure\": " + std::to_string (r.accordsParMesure)
          + ", \"depart_tonique\": true, \"boucle\": true"
+         // Etape AD : rien = le rythme harmonique du style ; sinon un accord nouveau par case, ou des reprises en debut
+         // de phrase (repetition proche de celle du pop rock, SUPPOSE pour les autres styles).
+         + (r.styleAncien ? std::string (", \"cadence\": 0, \"repetition\": 0") // l'etat d'avant le rang : le calcul d'avant
+            : r.rythmeHarmonique == 1 ? std::string (", \"repetition\": 0")
+                                    : r.rythmeHarmonique == 2 ? std::string (", \"repetition\": 0.35, \"acceleration\": 1") : std::string())
          + (r.motif > 0 ? std::string (", \"motif\": ") + chaineJson (motifsDuPlugin[r.motif]) : std::string()) + " },\n";
     j += "  \"sections\": [\n";
     // La progression choisie (etape G) : ses accords, imposes a toutes les cases. Sinon les cases saisies (etape 4) :
@@ -1264,6 +1269,7 @@ Contexte contexteDe (const Reglages& r)
     c.poids = proportions (r.poids);
     c.sons = r.sons;
     c.accords = r.accords;
+    c.rythme = r.rythmeHarmonique;
     c.rang = r.rang;
     c.graine = r.graine;
     for (int i = 0; i < r.accords && i < accordsMax; ++i) // les cases gardees au-dela du cycle ne comptent pas
@@ -1273,7 +1279,8 @@ Contexte contexteDe (const Reglages& r)
 
 bool memeListe (const Contexte& a, const Contexte& b)
 {
-    return a.gamme == b.gamme && a.poids == b.poids && a.sons == b.sons && a.accords == b.accords && a.cases == b.cases;
+    return a.gamme == b.gamme && a.poids == b.poids && a.sons == b.sons && a.accords == b.accords && a.cases == b.cases
+           && a.rythme == b.rythme;
 }
 
 std::string accordDuChoix (const Choix& c, int i)
@@ -1833,7 +1840,9 @@ const compost::Catalogue& Chef::catalogueDe (const Reglages& r, std::string& err
     std::string cle;
     if (const auto d = demandeDe (base, sans, erreur))
     {
-        cle = d->profil + "|" + d->mode + "|" + std::to_string (d->sons) + "|" + (d->departTonique ? "t" : "-") + (d->boucle ? "b" : "-");
+        cle = d->profil + "|" + d->mode + "|" + std::to_string (d->sons) + "|" + (d->departTonique ? "t" : "-") + (d->boucle ? "b" : "-")
+              + "|" + std::to_string (d->cadence) + "|" + std::to_string (d->phrase) + "|" + std::to_string (d->repetition) + "|"
+              + std::to_string (d->acceleration);
         double somme = 0.0;
         for (const auto& [id, w] : d->styles)
             somme += w;

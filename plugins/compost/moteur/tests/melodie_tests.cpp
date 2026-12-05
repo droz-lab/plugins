@@ -346,9 +346,14 @@ void essaisMelodie (const std::filesystem::path&, const std::filesystem::path& s
         if (erreur.empty())
         {
             const double npc = static_cast<double> (c.recette.temps) / c.recette.accordsParMesure;
-            const int b0 = c.realisation.hauteurs[0][0], b1 = c.realisation.hauteurs[1][0];
+            // Deux cases voisines dont la basse change (depuis l'etape AD, une case peut reprendre l'accord d'avant).
+            size_t k = 0;
+            while (k + 2 < c.realisation.hauteurs.size() && c.realisation.hauteurs[k][0] == c.realisation.hauteurs[k + 1][0])
+                ++k;
+            const int b0 = c.realisation.hauteurs[k][0], b1 = c.realisation.hauteurs[k + 1][0];
+            const double t0 = static_cast<double> (k) * npc;
             LigneRole l;
-            l.notes = { { 0.0, npc, 0, b0 + 24, 85 }, { npc, 2 * npc, 0, b1 + 24, 85 } };
+            l.notes = { { t0, t0 + npc, 0, b0 + 24, 85 }, { t0 + npc, t0 + 2 * npc, 0, b1 + 24, 85 } };
             l.raisons = { "melodie-squelette : a", "melodie-squelette : b" };
             const auto v = critiquerMelodie (base, c, l);
             const bool octaves = b0 != b1 && std::any_of (v.begin(), v.end(), [] (const Verdict& x) {
@@ -356,7 +361,7 @@ void essaisMelodie (const std::filesystem::path&, const std::filesystem::path& s
             verifier (octaves && v.size() == 1, "melodie-critique : octaves paralleles entre temps forts comptees");
             // Temps fort -> temps faible : rien n'est compte.
             LigneRole f;
-            f.notes = { { 0.0, npc / 2, 0, b0 + 24, 85 }, { npc / 2, npc, 0, b0 + 31, 85 } };
+            f.notes = { { t0, t0 + npc / 2, 0, b0 + 24, 85 }, { t0 + npc / 2, t0 + npc, 0, b0 + 31, 85 } };
             f.raisons = { "melodie-squelette : a", "melodie-ornement : b" };
             verifier (critiquerMelodie (base, c, f).empty(), "melodie-critique : une note de temps faible apres le temps fort ne compte pas");
             // En texture fusion, la meme faute est une licence.

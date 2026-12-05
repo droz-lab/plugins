@@ -13,7 +13,11 @@
 //
 // 1. Les contraintes dures d'abord : chaque accord libre est un accord du mode (ou un emprunt
 //    declare), deux accords qui se suivent different, les cases imposees sont respectees, et par
-//    defaut la progression part d'un accord pose sur la tonique et se rejoue en boucle.
+//    defaut la progression part d'un accord pose sur la tonique et se rejoue en boucle. Depuis l'etape AD, une case
+//    libre peut reprendre l'accord de la case d'avant (repetition mesuree du style : regle progression-repetition) :
+//    c'est le meme accord tenu, pas un accord nouveau, et la suite des accords nouveaux suit toujours la regle.
+// 1 bis. La place dans la phrase (regle progression-cadence) : en fin de phrase, les accords que le style fait suivre
+//    de la tonique pesent plus (cadence).
 // 2. Puis le style : parmi les progressions permises, chacune pese P^b, ou P est sa probabilite
 //    dans le modele du profil et b = (1 - surprise) / surprise.
 //    Surprise 0 : la progression la plus probable, toujours la meme. 0,5 : le style tel qu'il est
@@ -42,6 +46,12 @@ struct Demande
     bool departTonique = true;         // une premiere case libre prend un accord pose sur le premier degre
     bool boucle = true;                // la progression se rejoue : le dernier accord revient au premier
     double surprise = 0.5;             // de 0 a 1
+    // Etape AD (regles progression-cadence et progression-repetition). Les valeurs par defaut redonnent le generateur
+    // d'avant ; la recette pose celles du style (cadence 1, repetition et acceleration du style).
+    double cadence = 0.0;      // de 0 (aucune) a 2 : poids de la cadence en fin de phrase ; 1 = tel que le style le mesure
+    int phrase = 0;            // cases par phrase ; 0 : 4 si le cycle en a au moins 8 et un multiple de 4, sinon tout le cycle
+    double repetition = 0.0;   // probabilite qu'une case libre reprenne l'accord de la case libre d'avant ; -1 : celle du style
+    double acceleration = -1.0;// de 0 (reprises partout) a 1 (au debut de la phrase seulement) ; -1 : celle du style
     std::uint64_t graine = 0;
     std::uint32_t section = 0;         // rang de la section dans la recette
 };

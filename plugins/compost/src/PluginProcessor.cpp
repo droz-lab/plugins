@@ -120,6 +120,7 @@ PluginProcessor::PluginProcessor()
     pSons = apvts.getRawParameterValue ("sons");
     pRythme = apvts.getRawParameterValue ("rythme");
     pDuree = apvts.getRawParameterValue ("duree_accord");
+    pRythmeHarmonique = apvts.getRawParameterValue ("rythme_harmonique");
     pGateAccords = apvts.getRawParameterValue ("accords_gate");
     pMotif = apvts.getRawParameterValue ("motif");
     pTexture = apvts.getRawParameterValue ("texture");
@@ -466,6 +467,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "melodie_glide", 1 }, juce::String::fromUTF8 ("Mélodie : glide"),
         juce::StringArray { juce::String::fromUTF8 ("Éteint"), juce::String::fromUTF8 ("Allumé") }, 0));
+    // Etape AD, en fin de liste (les rangs des parametres d'avant ne bougent pas : device Max, essais) (question 3 du 05/12, reponse a) : le rythme harmonique des progressions. Comme le style : un accord peut
+    // etre repris a la case suivante, avec la probabilite mesuree du style (pop rock : Billboard et Rock Corpus ; les
+    // autres styles n'en mesurent pas). Un par case : un accord nouveau a chaque case (avant). Accelere : des reprises
+    // en debut de phrase, des changements rapides vers la cadence.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "rythme_harmonique", 1 }, juce::String::fromUTF8 ("Accords : rythme harmonique"),
+        juce::StringArray { "Comme le style", juce::String::fromUTF8 ("Un accord par case"), juce::String::fromUTF8 ("Accélère vers la cadence") }, 0));
 
     return layout;
 }
@@ -539,6 +547,7 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.accordsParMesure = duree == dureeDemiMesure ? 2 : 1;
     r.mesuresParAccord = duree == dureeDeuxMesures ? 2 : (duree == dureeQuatreMesures ? 4 : 1);
     r.gateAccords = juce::jlimit (10, 100, juce::roundToInt (pGateAccords->load() * 100.0f));
+    r.rythmeHarmonique = choix (pRythmeHarmonique, 2);
     r.motif = choix (pMotif, compost_plugin::nbMotifs - 1);
     r.fusion = choix (pTexture, 1) == 1;
     r.rang = juce::jlimit (0, compost_plugin::rangEchelle, juce::roundToInt (pRang->load() * static_cast<float> (compost_plugin::rangEchelle)));
@@ -662,7 +671,9 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "batterie_vitesse",
                                                         // Etape ZM : la melodie (absents : ceux de l'etat, ou leur defaut).
                                                         "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees",
-                                                        "melodie_glide" };
+                                                        "melodie_glide",
+                                                        // Etape AD : le rythme harmonique (absent : celui de l'etat, ou Comme le style).
+                                                        "rythme_harmonique" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
 {
@@ -680,6 +691,7 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
     r.poids = compost_plugin::poidsEffectifs (r.poids);
+    r.rythmeHarmonique = entier (nbReglagesEmplacement - 1, 0, 2); // etape AD
     r.cases = e.cases;
     r.parCase = e.parCase;
     return r;
