@@ -86,6 +86,54 @@
         "licence": "a nous"
       },
       "test": "navigateur"
+    },
+    {
+      "id": "tension-harmonique",
+      "titre": "Tension harmonique d'une case : distance de Lerdahl de l'accord de tonique du mode a l'accord, delta = i + j + k (i : regions sur le cercle des quintes, la collection du mode transposee du moins de quintes qui contient l'accord ; j : quintes entre les fondamentales sur le cercle diatonique de la region, cercle chromatique sinon ; k : classes nouvelles aux niveaux fondamentale, quinte, triade, diatonique), plus la surface : +2 renverse, +1 par son au-dela de la triade (septieme). C'est la tension hierarchique la plus simple : la tonique domine tout le cycle (pas d'arbre de prolongation). Systemes de 12 pas seulement",
+      "niveau": "C",
+      "source": {
+        "ref": "Lerdahl, Tonal Pitch Space (2001) et Lerdahl et Krumhansl 2007, regles relues dans Henry 2017 (these, York University) et Wagner 2014, recherche/passe2-C-harmonie-constantes.md 2.2, lues le 2026-12-01 ; valeurs I -> V 5, I -> IV 5, I -> vi 7 verifiees par compost_moteur_tension",
+        "url": "https://yorkspace.library.yorku.ca/xmlui/bitstream/10315/33626/2/Henry_Deborah_L_2017_PhD.pdf",
+        "licence": "a nous (regles d'une theorie publiee, calcul ecrit par nous)"
+      },
+      "test": "tension",
+      "signe": "claude"
+    },
+    {
+      "id": "tension-courbe",
+      "titre": "Courbe de tension d'une partie, de 0 a 1 par case (recette : \"tension\": true) : energie de la partie + 0,35 x (tension harmonique - sa moyenne dans la partie) / 12 + 0,1 x arche de la phrase (de -0,5 au debut a +0,5 aux deux tiers, puis -0,5 a la fin) + pente de la partie x place dans la partie (-0,5 a +0,5). Phrase : 4 cases dans un cycle d'au moins 8 multiple de 4, sinon le cycle (regle progression-cadence). Modele lineaire comme celui de Farbood 2012 (indices de tension ponderes et sommes) ; les poids 0,35 et 0,1 et l'arche sont SUPPOSE",
+      "niveau": "I",
+      "source": {
+        "ref": "Farbood 2012, A Parametric, Temporal Model of Musical Tension, Music Perception 29(4) : lu le 2026-12-05 (nuance et hauteur de la melodie poids 3, tempo et densite d'attaques 2, harmonie, basse et voix interieures 1 ; 2661 auditeurs en ligne, 33 en laboratoire). Herremans et Chew 2016 (rubans de tension) lus le 2026-12-01 pour la forme generale. Poids et arche : SUPPOSE (a regler a l'oreille)",
+        "url": "https://bpb-us-e1.wpmucdn.com/wp.nyu.edu/dist/f/11865/files/2020/08/Farbood_2012_Musical_Tension.pdf",
+        "licence": "a nous"
+      },
+      "test": "tension",
+      "signe": "claude"
+    },
+    {
+      "id": "tension-roles",
+      "titre": "Ce que les roles font de la courbe, par ordre de poids des indices de Farbood 2012 : la velocite de toutes les notes (accords, basse, arpege, melodie, batterie) est multipliee par 0,7 + 0,6 t (1 a t = 0,5), t = la tension de la case ; la melodie part de \"registre\" demi-tons plus haut (fenetre au-dessus des accords et registre decales, regle melodie-registre) ; l'arpege prend une octave de plus a partir d'une energie de 0,75 (ouverture) ; densite de la partie : sous 0,5 la batterie perd ses notes fantomes et son charleston hors des temps, l'arpege une note sur deux (la gardee tient jusqu'a la suivante), sous 0,3 le charleston ne joue plus qu'un temps sur deux ; la melodie change d'un cran (rondes < blanches < noires < croches) sous 0,45 et au-dela de 0,85. Une piece de plusieurs parties garde registre et densite de la melodie (une ligne couvre toute la piece) ; le plugin compose chaque partie a part. Les plus fortes velocites suivent aussi la regle \"charge harmonique\" de KTH (accords eloignes de la tonique joues plus fort ; Friberg)",
+      "niveau": "I",
+      "source": {
+        "ref": "Farbood 2012 (ordre des indices) ; regle Harmonic Charge du systeme de regles d'interpretation de KTH (Friberg, Sundberg), page lue le 2026-12-05 : la charge est une somme ponderee des charges melodiques des sons de l'accord, rapportee a la tonique, le niveau sonore et le tempo la suivent (aucune valeur chiffree sur la page). Facteurs 0,7 + 0,6 t, seuils 0,3, 0,45, 0,5, 0,75 et 0,85 : SUPPOSE",
+        "url": "https://www.speech.kth.se/music/performance/Texts/harmonic_charge.htm",
+        "licence": "a nous"
+      },
+      "test": "tension",
+      "signe": "claude"
+    },
+    {
+      "id": "forme-profil",
+      "titre": "Profil de chaque partie de la forme : energie, densite, registre de la melodie (demi-tons), facteur de cadence en fin de phrase (multiplie harmonie.cadence, borne a 2 : 0,5 ouverte, 1,5 conclusive), pente de l'energie. Boucle 0,5 / 0,6 / 0 / 1 ; intro 0,3 / 0,4 / -2 / 0,5, montante ; couplet 0,45 / 0,6 / 0 / 1 ; pre-refrain 0,6 / 0,7 / +1 / 1, montant ; refrain 0,8 / 0,9 / +2 / 1,5 ; post-refrain 0,6 ; pont 0,5, cadence ouverte ; outro et coda 0,3 / 0,4 / -2 / 1,5, descendantes ; a, c, grille, theme 0,5 a 0,55 ; b 0,6, ouverte ; montee 0,65, pente +0,3 ; drop 0,9 / 0,95 / +2 ; break 0,3 / 0,4 ; solo 0,7. Une energie donnee (recette : sections[].energie ; plugin : reglage Energie de cette partie) remplace celle du profil, densite et registre suivent l'ecart (registre + 5 x ecart). Sens des ecarts d'apres les sources ; valeurs SUPPOSE",
+      "niveau": "C",
+      "source": {
+        "ref": "Van Balen, Burgoyne, Wiering et Veltkamp 2013, An Analysis of Chorus Features in Popular Song, ISMIR (Billboard, 649 chansons, 6462 sections) : lu le 2026-12-05, le refrain a une hauteur moyenne un peu plus aigue (0,10), plus de rugosite (0,12) et de variete de timbre (0,12), une plage dynamique plus etroite ; la sonie seule n'est pas significative. Solberg 2014 (montee et drop en musique electronique) et Raveform (intro, montee, drop, break), recherche/passe2-D-melodie-rythme-forme-genre.md 2.3, lus le 2026-12-01. Intro et outro plus nues, demi-cadence (ouverte) et cadence parfaite (conclusive) : conventions d'ecole (Caplin 1998, seulement nomme). Valeurs : SUPPOSE",
+        "url": "https://archives.ismir.net/ismir2013/paper/000180.pdf",
+        "licence": "a nous"
+      },
+      "test": "tension",
+      "signe": "claude"
     }
   ]
 }

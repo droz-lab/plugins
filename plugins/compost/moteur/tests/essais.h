@@ -27,3 +27,4 @@ void essaisMelodie (const std::filesystem::path& exemples, const std::filesystem
 void essaisElastiques (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // voix elastiques, critique melodie contre accords, sorties
 void essaisBatterie (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // batterie, basse et kick
 void essaisNavigateur (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // navigateur de progressions, formes du morceau
+void essaisTension (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // courbe de tension, profils des parties

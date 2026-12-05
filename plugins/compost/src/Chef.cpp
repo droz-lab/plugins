@@ -547,6 +547,10 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
         j += " },\n";
     }
     j += "  \"tempo\": 120,\n";
+    // Etape AE : la courbe de tension et le profil de la partie (Sans, ou un etat d'avant le rang : comme avant).
+    const bool tension = ! r.styleAncien && r.energie != energieSans;
+    if (tension)
+        j += "  \"tension\": true,\n";
     j += "  \"graine\": " + std::to_string (r.graine) + ",\n";
     j += "  \"mesure\": \"4/4\",\n";
     j += "  \"harmonie\": { \"sons\": " + std::to_string (r.sons) + ", \"accords_par_mesure\": " + std::to_string (r.accordsParMesure)
@@ -577,8 +581,16 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
     }
     else
         progression = "\"auto\", \"accords\": " + std::to_string (r.accords);
+    std::string partie;
+    if (tension)
+    {
+        const auto& connues = compost::partiesConnues();
+        partie = ", \"partie\": " + chaineJson (connues[static_cast<size_t> (std::clamp (r.partie, 0, static_cast<int> (connues.size()) - 1))].first);
+        if (const double e = energieDuReglage (r.energie); e >= 0.0)
+            partie += ", \"energie\": " + centiemes (static_cast<int> (std::lround (e * 100.0)));
+    }
     j += "    { \"nom\": \"A\", \"mesures\": " + std::to_string (mesures) + ", \"progression\": " + progression
-         + ", \"surprise\": " + centiemes (r.surprise) + " }\n";
+         + ", \"surprise\": " + centiemes (r.surprise) + partie + " }\n";
     j += "  ],\n";
     // Etape Z : les notes imposees qui valent (case qui joue encore l'accord sur lequel elles ont ete posees), a chaque
     // passage du cycle dans la section (regle voix-note-imposee).
@@ -746,8 +758,19 @@ int grilleMelodie (int temps, int accordsParMesure) noexcept
     return 4;
 }
 
+namespace
+{
+// Etape AE : le profil de la partie d'une composition faite avec "tension" (sa section), sinon rien.
+std::optional<compost::ProfilPartie> profilDe (const compost::Composition& c)
+{
+    if (! c.recette.tension || c.recette.sections.empty())
+        return std::nullopt;
+    return compost::profilSelon (c.recette.sections[0].partie, c.recette.sections[0].energie);
+}
+} // namespace
+
 bool ecrireMelodie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, const compost::LigneRole& basse,
-                    double noiresCaseBasse, Table& t, std::string& erreur)
+                    double noiresCaseBasse, Table& t, std::string& erreur, const std::vector<double>& courbe)
 {
     t.nbMelodie = 0;
     erreur.clear();
@@ -806,7 +829,15 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     rm.silences = std::clamp (r.melodieSilences, 0, 100) / 100.0;
     rm.liees = r.melodieLiees;
     rm.glide = r.melodieGlide;
-    if (! copierLigne (compost::composerMelodie (base, c, rm), noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
+    if (const auto profil = profilDe (composition)) // etape AE : registre et densite de la partie
+    {
+        rm.registre = compost::registreSelon (rm.registre, profil->registre);
+        rm.elevation = std::max (0, profil->registre);
+        rm.densite = compost::densiteSelon (rm.densite, profil->densite);
+    }
+    auto ligne = compost::composerMelodie (base, c, rm);
+    compost::nuancerLigne (ligne, courbe, noiresCase);
+    if (! copierLigne (ligne, noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
 
     // Orthographe de chaque note (portee) : l'accord de sa case, puis la gamme.
@@ -882,8 +913,10 @@ bool composerBatterie (const compost::Base& base, const compost::Composition& co
 }
 } // namespace
 
-bool ecrireLignes (const compost::Base& base, const compost::Composition& composition, const Reglages& r, Table& t, std::string& erreur)
+bool ecrireLignes (const compost::Base& base, const compost::Composition& composition, const Reglages& r, Table& t, std::string& erreur,
+                   const std::vector<double>& courbe)
 {
+    const auto profil = profilDe (composition); // etape AE
     erreur.clear();
     t.nbBasse = t.nbArpege = 0;
     t.alerte[0] = 0;
@@ -902,6 +935,9 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     compost::LigneRole batterie;
     std::string eb;
     bool batterieOk = composerBatterie (base, composition, r, batterie, eb);
+    if (batterieOk && profil) // etape AE : la densite de la partie
+        compost::eclaircirBatterie (batterie, profil->densite);
+    compost::nuancerLigne (batterie, courbe, noiresCase);
     if (batterieOk)
         batterieOk = copierLigne (batterie, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
     if (! batterieOk)
@@ -930,7 +966,9 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             basse = compost::basseSurKick (c, basse, batterie,
                                            r.batterieBasseKick == basseKickSuit ? compost::BasseKick::suit : compost::BasseKick::evite);
         }
-        if (std::string eB; ! copierLigne (basse, noiresCase, t.basse, t.nbBasse, "basse", eB)) // refusee : vide, l'arpege suit
+        auto jouee = basse;
+        compost::nuancerLigne (jouee, courbe, noiresCase); // etape AE
+        if (std::string eB; ! copierLigne (jouee, noiresCase, t.basse, t.nbBasse, "basse", eB)) // refusee : vide, l'arpege suit
         {
             erreur += (erreur.empty() ? "" : " ; ") + eB;
             basse = {};
@@ -948,11 +986,17 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     ra.gate = std::clamp (r.arpegeGate, 10, 200) / 100.0;
     ra.redemarrage = static_cast<compost::Redemarrage> (std::clamp (r.arpegeRedemarrage, 0, nbRedemarrages - 1));
     ra.voix = 1; // sans la voix grave : dans le plugin, la basse est toujours un role (le sien ou celui du 0.1)
+    if (profil)
+        ra.octaves = compost::octavesSelon (ra.octaves, profil->energie); // etape AE : l'arpege s'ouvre
     std::string e2;
-    if (! copierLigne (compost::arpeger (base, c, ra, true), noiresCase, t.arpege, t.nbArpege, "arpege", e2))
+    auto arpege = compost::arpeger (base, c, ra, true);
+    if (arpege && profil)
+        compost::eclaircirArpege (arpege, profil->densite);
+    compost::nuancerLigne (arpege, courbe, noiresCase);
+    if (! copierLigne (arpege, noiresCase, t.arpege, t.nbArpege, "arpege", e2))
         erreur += (erreur.empty() ? "" : " ; ") + e2;
     std::string e3;
-    if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3))
+    if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3, courbe))
         erreur += (erreur.empty() ? "" : " ; ") + e3;
     return erreur.empty();
 }
@@ -1192,8 +1236,20 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         return false;
     appliquerGate (t, r.gateAccords);
     // Une ligne refusee (trop de notes, moteur qui refuse) se tait et le dit ; les accords sont publies quand meme.
+    // Etape AE : la courbe de tension, calculee sur la composition d'origine (ses phrases), lue par case de la table.
+    std::vector<double> courbe;
+    if (composee.recette.tension)
+    {
+        const auto co = compost::courbeTension (base, composee, {});
+        for (int k = 0; k < t.cases && ! co.empty(); ++k)
+        {
+            const int i = std::clamp (d.decoupee ? d.caseDe[static_cast<size_t> (k)] : k, 0, static_cast<int> (co.size()) - 1);
+            courbe.push_back (co[static_cast<size_t> (i)]);
+            t.nuance[k] = static_cast<std::uint8_t> (std::clamp (static_cast<int> (std::lround (100.0 * compost::nuance (courbe.back()))), 1, 255));
+        }
+    }
     std::string alerte;
-    if (! ecrireLignes (base, composition, ru, t, alerte))
+    if (! ecrireLignes (base, composition, ru, t, alerte, courbe))
     {
         if (alerte.size() >= sizeof (t.alerte))
             alerte.resize (sizeof (t.alerte) - 1);

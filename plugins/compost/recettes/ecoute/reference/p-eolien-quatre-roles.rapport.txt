@@ -1,4 +1,4 @@
-Compost, moteur 0.22.0, format de base 1
+Compost, moteur 0.23.0, format de base 1
 Recette : Etape P : quatre roles comme quatre pistes du plugin (la eolien, reglages par defaut sauf la basse) ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
 
 Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50

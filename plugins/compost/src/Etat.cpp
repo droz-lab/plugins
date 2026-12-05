@@ -233,6 +233,15 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));
     editorHeight = juce::jlimit (300, 1800, static_cast<int> (state.getProperty ("hauteur", 880)));
+    // Etape AE : un etat d'avant l'energie des parties garde le calcul d'avant (Sans), lui et ses emplacements (un
+    // emplacement sans la valeur prend celle de l'etat).
+    if (! state.getChildWithProperty ("id", "energie_partie").isValid())
+    {
+        juce::ValueTree enfant ("PARAM");
+        enfant.setProperty ("id", "energie_partie", nullptr);
+        enfant.setProperty ("value", compost_plugin::energieSans, nullptr);
+        state.appendChild (enfant, nullptr);
+    }
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.
     for (auto* parametre : getParameters())

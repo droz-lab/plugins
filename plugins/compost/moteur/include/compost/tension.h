@@ -72,8 +72,8 @@ inline int nuancer (int force, double t) { return std::clamp (static_cast<int> (
 // Velocites d'une ligne suivant la courbe : chaque note prend le facteur de la case ou elle commence.
 void nuancerLigne (LigneRole&, const std::vector<double>& courbe, double noiresParCase);
 
-// Densite d'une partie appliquee aux roles (regle tension-roles). Batterie : sous 0,5 sans notes fantomes, sous 0,3
-// sans charleston hors des temps. Arpege : sous 0,5 une note sur deux (celles qui tombent sur la croche), la note
+// Densite d'une partie appliquee aux roles (regle tension-roles). Batterie : sous 0,5 sans notes fantomes et charleston
+// sur les temps seulement, sous 0,3 un temps sur deux. Arpege : sous 0,5 une note sur deux (celles qui tombent sur la croche), la note
 // gardee tient jusqu'a la suivante ou deux fois sa duree. Melodie : un cran plus clairsemee sous 0,45, plus dense au-dela
 // de 0,85 (rondes < blanches < noires < croches).
 // Seules les notes qui commencent dans [debut, fin) (en noires) sont touchees.

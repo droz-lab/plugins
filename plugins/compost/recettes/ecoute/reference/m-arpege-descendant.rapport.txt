@@ -1,4 +1,4 @@
-Compost, moteur 0.22.0, format de base 1
+Compost, moteur 0.23.0, format de base 1
 Recette : Arpege descendant (etape M) ; la eolien, style style-electro, tempo 120, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.40

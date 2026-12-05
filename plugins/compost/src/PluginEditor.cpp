@@ -243,6 +243,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                 "ou par pad (réglage Emplacement). Automatisable. Défaut : éteint."));
     ici.addAndMakeVisible (enchainer);
     attacheEnchainer = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "enchainer", enchainer);
+    // Etape AE : l'energie de la partie jouee (rangee par partie), dans la rangee de la forme, sans deplacer de bandeau.
+    crans (energie, "energie_partie", "Énergie de cette partie",
+           "Énergie de la partie jouée, rangée avec elle. Auto : selon la partie de la forme (refrain plus haut, plus fort et "
+           "plus plein que le couplet ; intro, outro et break plus nus ; montée qui monte ; cadence conclusive au refrain, "
+           "ouverte à l'intro et au pont). Les vélocités de tous les rôles suivent une courbe de tension (énergie de la partie, "
+           "tension de chaque accord d'après Lerdahl, arche de la phrase) ; le registre de la mélodie, l'ouverture de l'arpège "
+           "et la densité (batterie, arpège, mélodie) suivent l'énergie. Sans : rien de tout cela (comme avant). Défaut : Auto.",
+           { "Auto", "Sans", "Nue", "Calme", "Moy.", "Haute", "Pleine" });
+    energie.compact = true;
 
     ici.addAndMakeVisible (liste);
     ici.addAndMakeVisible (cycle);
@@ -1120,7 +1129,7 @@ void PluginEditor::placer()
     // Ce que montre la page : la forme, la tonalite et la banque de progressions sur un chef seulement ; le cadre du bas
     // montre les reglages du role choisi. La graine n'est plus en facade (le de la tire ; elle reste un parametre de
     // l'hote).
-    juce::Component* duChef[] = { &tonique, &gamme, &rang, &de, &liste, &forme, &parties, &enchainer };
+    juce::Component* duChef[] = { &tonique, &gamme, &rang, &de, &liste, &forme, &parties, &enchainer, &energie };
     for (auto* x : duChef)
         x->setVisible (chef);
     for (auto& b : etiquettes)
@@ -1180,6 +1189,12 @@ void PluginEditor::placer()
         auto droite = ligne.removeFromRight (104);
         ligne.removeFromRight (m::gap);
         enchainer.setBounds (droite.removeFromBottom (m::row));
+        // Etape AE : l'energie de la partie, entre la bande des parties et Enchainer (crans sur une rangee).
+        auto zoneEnergie = ligne.removeFromRight (juce::jmin (300, ligne.getWidth() / 3));
+        ligne.removeFromRight (m::gap);
+        libelleDe (&energie) = zoneEnergie.removeFromTop (14);
+        energie.setBounds (zoneEnergie.removeFromBottom (m::row));
+        energie.setVisible (true);
         colonne (ligne, ligne.getWidth(), &parties);
         zoneTitrePupitre = {};
     }

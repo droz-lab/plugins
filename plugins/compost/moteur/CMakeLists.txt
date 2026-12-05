@@ -109,6 +109,7 @@ add_executable(compost_moteur_tests
   tests/elastiques_tests.cpp
   tests/batterie_tests.cpp
   tests/navigateur_tests.cpp
+  tests/tension_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")

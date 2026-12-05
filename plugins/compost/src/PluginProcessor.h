@@ -140,7 +140,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1; // AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1; // AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
@@ -469,6 +469,10 @@ private:
     std::atomic<float>* pRythme = nullptr; // muet depuis 0.0.7 (la conversion des anciens etats lit l'arbre)
     std::atomic<float>* pDuree = nullptr;
     std::atomic<float>* pRythmeHarmonique = nullptr; // etape AD
+    std::atomic<float>* pEnergie = nullptr; // etape AE : "energie_partie"
+    // Etape AE : la partie de chaque emplacement de chaque forme (rang dans compost::partiesConnues), calculee a la
+    // construction : le fil du chef la lit sans verrou (reglagesParametres).
+    std::array<std::array<std::int8_t, 8>, 32> partiesDesFormes {};
     std::atomic<float>* pGateAccords = nullptr; // etape Y
     std::atomic<float>* pMotif = nullptr;
     std::atomic<float>* pTexture = nullptr;

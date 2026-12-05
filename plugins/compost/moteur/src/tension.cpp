@@ -304,13 +304,15 @@ void eclaircirBatterie (LigneRole& l, double densite, double debut, double fin)
 {
     if (densite >= 0.5)
         return;
+    // Sous 0,5 : sans notes fantomes, charleston sur les temps seulement ; sous 0,3 : charleston un temps sur deux.
+    const double grille = densite < 0.3 ? 2.0 : 1.0;
     filtrer (l, [=] (const NoteRythmee& n) {
         if (n.debut < debut - 1.0e-9 || n.debut >= fin - 1.0e-9)
             return true;
         if (n.force <= forceFantome)
-            return false; // notes fantomes
+            return false;
         const bool charley = n.hauteur == 42 || n.hauteur == 44 || n.hauteur == 46;
-        return ! (densite < 0.3 && charley && ! surLaGrille (n.debut, 1.0));
+        return ! charley || surLaGrille (n.debut - debut, grille);
     });
 }
 
