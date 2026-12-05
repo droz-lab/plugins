@@ -1048,6 +1048,7 @@ bool voixElastiques (const Base& base, const Recette& rec, DemandeVoix& dv, Comp
 Composition composer (const Base& base, const Recette& lue)
 {
     Composition c;
+    c.lue = lue;
     Recette rec = lue;
     // Etape AE : une partie seule (ou des sections toutes de la meme partie) regle ses roles selon son profil (registre,
     // densite, ouverture). Plusieurs parties : les roles gardent leurs reglages (une ligne couvre toute la piece), la courbe pilote les velocites.
@@ -1309,7 +1310,7 @@ std::vector<Proposition> proposer (const Base& base, const Composition& c)
     // 2. Voix elastiques : les accords passent sous la melodie (la piece est refaite, la melodie peut changer).
     if (! c.recette.voixElastiques)
     {
-        Recette r = c.recette;
+        Recette r = c.lue; // etape AJ : la recette lue (composer y pose les reglages de la partie une seule fois)
         r.voixElastiques = true;
         r.voix = 0;            // le nombre de voix et les tessitures de la recette laissent la place aux voix elastiques
         r.tessitures.clear();

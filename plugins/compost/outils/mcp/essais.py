@@ -356,6 +356,54 @@ class Formes(unittest.TestCase):
             outils.formes_du_morceau(["style-polka"])
 
 
+class Critique(unittest.TestCase):
+    """Etape AJ (regles mcp-critiquer, critique-piece, critique-reparation)."""
+    PARALLELES = {"recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 100, "graine": 3,
+                  "mesure": "4/4", "harmonie": {"sons": 3, "accords_par_mesure": 1, "depart_tonique": True, "boucle": False},
+                  "sections": [{"nom": "A", "mesures": 4, "progression": ["I", "ii", "iii", "IV"]}],
+                  "voix": {"nombre": 3, "texture": "independantes", "tessitures": [["sol3", "sol5"]]}}
+
+    def test_remarques_et_reparations(self):
+        r = outils.critiquer_composition(recette=self.PARALLELES)
+        self.assertIn("1 erreur(s)", r)
+        self.assertRegex(r, r"case 4 \(IV\).*voix-paralleles \[C convention\]")
+        self.assertIn("source : Huron 2001", r)
+        self.assertRegex(r, r"- texture-en-bloc : .*jamais conseillee.*voix\.texture = \"fusion\"")
+        self.assertIn("- laisser <- conseillee", r)  # les cases sont ecrites : rien d'autre ne corrige
+
+    def test_appliquer(self):
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d) / "paralleles.json"
+            source.write_text(json.dumps(self.PARALLELES), encoding="utf-8")
+            avant = source.read_text(encoding="utf-8")
+            r = outils.critiquer_composition(chemin=str(source), appliquer=True, dossier=d, reparation="texture-en-bloc")
+            self.assertIn("Reparation \"texture-en-bloc\" appliquee : nouvelle recette, 0 erreur(s), 0 avertissement(s)", r)
+            self.assertEqual(source.read_text(encoding="utf-8"), avant)  # la recette donnee n'est jamais modifiee
+            reparee = json.loads((Path(d) / "paralleles-reparee.json").read_text(encoding="utf-8"))
+            self.assertEqual(reparee["voix"]["texture"], "fusion")
+            for ext in (".mid", ".musicxml", ".rapport.txt"):
+                self.assertTrue((Path(d) / f"paralleles-reparee{ext}").is_file())
+            r = outils.critiquer_composition(recette=self.PARALLELES, appliquer=True, dossier=d)  # la conseillee : laisser
+            self.assertIn("Rien d'ecrit", r)
+
+    def test_refus(self):
+        with self.assertRaises(outils.ErreurCompost):
+            outils.critiquer_composition()
+        with self.assertRaises(outils.ErreurCompost):
+            outils.critiquer_composition(recette=self.PARALLELES, chemin="x.json")
+        with self.assertRaises(outils.ErreurCompost):
+            outils.critiquer_composition(chemin="/nulle/part.json")
+        with self.assertRaises(outils.ErreurCompost):
+            outils.critiquer_composition(recette=self.PARALLELES, appliquer=True, reparation="voix-elastiques")
+        with self.assertRaises(outils.ErreurCompost):
+            outils.critiquer_composition(recette={**self.PARALLELES, "mode": "aucun"})
+
+    def test_appliquer_chemins(self):
+        r = outils._appliquer({"voix": {"tessitures": [["do3", "do5"]], "texture": "x"}, "graine": 1},
+                              {"voix.tessitures": None, "voix.elastiques": True, "graine": 9, "a.b": 1})
+        self.assertEqual(r, {"voix": {"texture": "x", "elastiques": True}, "graine": 9, "a": {"b": 1}})
+
+
 class Cli(unittest.TestCase):
     def test_introuvable(self):
         ancien = os.environ["COMPOST_CLI"]

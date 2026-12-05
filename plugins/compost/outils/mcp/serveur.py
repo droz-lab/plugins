@@ -1,7 +1,7 @@
 """Serveur MCP de Compost (paliers/PALIER-1.md, etape 7), transport stdio.
 
-Six outils : generer_progression, analyser_suite, expliquer_regle, catalogue_progressions, navigateur_progressions,
-formes_du_morceau. Ils sont ecrits dans compost_outils.py
+Sept outils : generer_progression, analyser_suite, expliquer_regle, catalogue_progressions, navigateur_progressions,
+formes_du_morceau, critiquer_composition (etape AJ). Ils sont ecrits dans compost_outils.py
 (bibliotheque standard seulement) ; ce fichier ne fait que les declarer avec le SDK officiel, `mcp` 2.3.0 (MIT),
 fige dans requirements.txt. Installation et declaration dans Claude : LISEZMOI.md.
 
@@ -243,6 +243,30 @@ def formes_du_morceau(etiquettes: Etiquettes = None) -> str:
     parties, leurs emplacements, leurs styles, leur niveau et leur source. Etiquettes : d'abord les formes de ces
     styles."""
     return _appel(outils.formes_du_morceau, etiquettes=etiquettes)
+
+
+@serveur.tool()
+def critiquer_composition(
+    recette: Annotated[dict | None, Field(description="Une recette complete (savoir/FORMAT.md, \"La recette\"). Ou "
+                                                       "bien `chemin`.")] = None,
+    chemin: Annotated[str | None, Field(description="Chemin d'un fichier de recette .json (par exemple celui que "
+                                                    "generer_progression a ecrit). Ou bien `recette`.")] = None,
+    appliquer: Annotated[bool, Field(description="Vrai : la reparation conseillee (ou `reparation`) est posee dans une "
+                                                 "nouvelle recette, composee et rangee dans le dossier. La recette "
+                                                 "donnee n'est jamais modifiee.")] = False,
+    reparation: Annotated[str | None, Field(description="Identifiant d'une reparation proposee (voix-elastiques, "
+                                                        "autre-graine, texture-en-bloc...) a appliquer a la place de "
+                                                        "la conseillee.")] = None,
+    dossier: Dossier = None,
+    nom: Annotated[str | None, Field(description="Nom des fichiers de la recette reparee. Defaut : celui de la recette "
+                                                 "suivi de -reparee.")] = None,
+) -> str:
+    """Critique une composition entiere : remarques par role (Accords : conduite des voix ; Basse : ligne posee contre
+    les accords ; Melodie : contre la basse et contre les accords), chacune avec sa case, son accord, sa regle, son
+    niveau de savoir (P prouve, C convention, I imaginaire perso) et sa source ; puis les reparations, de la plus douce
+    a la plus forte, mesurees en refaisant la piece, la conseillee marquee. Avec appliquer, ecrit la piece reparee."""
+    return _appel(outils.critiquer_composition, recette=recette, chemin=chemin, appliquer=appliquer,
+                  reparation=reparation, dossier=dossier, nom=nom)
 
 
 if __name__ == "__main__":

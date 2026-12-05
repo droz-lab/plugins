@@ -40,8 +40,8 @@ async def essais(cli: str, sortie: str) -> None:
     params = StdioServerParameters(command=sys.executable, args=[str(ICI / "serveur.py")], env=env)
     async with Client(params) as client:
         outils = sorted(t.name for t in (await client.list_tools()).tools)
-        verifier(outils == ["analyser_suite", "catalogue_progressions", "expliquer_regle", "formes_du_morceau",
-                            "generer_progression", "navigateur_progressions"],
+        verifier(outils == ["analyser_suite", "catalogue_progressions", "critiquer_composition", "expliquer_regle",
+                            "formes_du_morceau", "generer_progression", "navigateur_progressions"],
                  f"outils : {outils}")
 
         r = await client.call_tool("navigateur_progressions", {"mode": "ionien", "etiquettes": ["style-jazz"], "k": 3,
@@ -83,6 +83,13 @@ async def essais(cli: str, sortie: str) -> None:
         r = await client.call_tool("analyser_suite", {"accords": ["i", "iv"], "tonique": "la", "mode": "eolien",
                                                       "style": "rock-pop-folk", "voix": "3"})
         verifier(not r.is_error and "Voix : 3" in texte(r), "voix en texte : " + texte(r))
+
+        r = await client.call_tool("critiquer_composition", {"recette": {
+            "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 100, "graine": 3,
+            "mesure": "4/4", "harmonie": {"sons": 3, "boucle": False},
+            "sections": [{"nom": "A", "mesures": 4, "progression": ["I", "ii", "iii", "IV"]}],
+            "voix": {"nombre": 3, "texture": "independantes", "tessitures": [["sol3", "sol5"]]}}})
+        verifier(not r.is_error and "voix-paralleles" in texte(r) and "conseillee" in texte(r), "critique : " + texte(r))
 
         r = await client.call_tool("generer_progression", {"tonique": "re", "mode": "dorien", "style": "aucun"})
         verifier(r.is_error and "style" in texte(r), "style inconnu : " + texte(r))

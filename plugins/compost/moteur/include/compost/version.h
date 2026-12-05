@@ -11,7 +11,7 @@ namespace compost
 // (ternaire, swing, fantomes et charley ouvert de la batterie, dix jeux de basse), 0.26.0 etape AH (grooves, accords et
 // melodie sur les accents de la batterie ou des accords), 0.27.0 etape AI (modulation : tons voisins, pivot, dominante
 // du nouveau ton, retour au ton principal).
-inline constexpr const char* versionMoteur = "0.27.0";
+inline constexpr const char* versionMoteur = "0.28.0";
 
 // Format des fichiers de la base de connaissances (savoir/FORMAT.md).
 // Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.

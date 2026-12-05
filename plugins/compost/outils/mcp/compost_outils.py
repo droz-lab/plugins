@@ -367,3 +367,112 @@ def expliquer_regle(identifiant: str = "") -> str:
     if not _IDENTIFIANT.match(identifiant) or len(identifiant) > 80:
         raise ErreurCompost(f"identifiant \"{identifiant}\" : minuscules, chiffres et tirets seulement")
     return _lancer(["regle", identifiant])
+
+
+_ROLES = {"accords": "Accords", "basse": "Basse", "melodie": "Melodie"}
+
+
+def _critique_brute(recette: dict) -> dict:
+    """`compost critique` sur la recette, ecrite dans un dossier provisoire. Rend le JSON de la ligne de commande."""
+    with tempfile.TemporaryDirectory(prefix="compost-") as provisoire:
+        ici = Path(provisoire)
+        (ici / "critique.json").write_text(json.dumps(recette, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        try:
+            sortie = _lancer(["critique", "critique.json"], ici)
+        except ErreurCompost as e:
+            texte = str(e)
+            raise ErreurCompost(texte[len("critique.json : "):] if texte.startswith("critique.json : ") else texte) from None
+    try:
+        return json.loads(sortie)
+    except json.JSONDecodeError:
+        raise ErreurCompost("la ligne de commande n'a pas rendu de JSON lisible (compost critique)") from None
+
+
+def _appliquer(recette: dict, changements: dict) -> dict:
+    """Copie de la recette avec les champs poses (chemin pointe -> valeur ; None : le champ est retire)."""
+    nouvelle = json.loads(json.dumps(recette))
+    for chemin, valeur in changements.items():
+        cles = chemin.split(".")
+        noeud = nouvelle
+        for c in cles[:-1]:
+            if not isinstance(noeud.get(c), dict):
+                noeud[c] = {}
+            noeud = noeud[c]
+        if valeur is None:
+            noeud.pop(cles[-1], None)
+        else:
+            noeud[cles[-1]] = valeur
+    return nouvelle
+
+
+def _bilan(b: dict) -> str:
+    return f"{b['erreurs']} erreur(s), {b['avertissements']} avertissement(s)"
+
+
+def critiquer_composition(recette: dict | None = None, chemin: str | None = None, appliquer: bool = False,
+                          reparation: str | None = None, dossier: str | None = None, nom: str | None = None) -> str:
+    """Critique une composition entiere (regle mcp-critiquer) : la recette (objet, ou fichier .json par `chemin`) est
+    composee puis critiquee role par role (critique-piece) ; chaque remarque dit sa case, son accord, sa regle, son
+    niveau de savoir (P prouve, C convention, I imaginaire perso) et sa source. Puis les reparations (critique-reparation),
+    chacune avec le compte avant et apres et les champs de la recette qu'elle change ; la conseillee est marquee.
+    `appliquer` : la reparation conseillee (ou `reparation`, son identifiant) est posee dans une NOUVELLE recette, composee
+    et rangee comme generer_progression (nom par defaut : celui de la recette suivi de -reparee) ; la recette donnee n'est
+    jamais modifiee."""
+    if (recette is None) == (not chemin):
+        raise ErreurCompost("donner soit une recette (objet JSON), soit le chemin d'un fichier .json, pas les deux")
+    if chemin:
+        fichier = Path(chemin).expanduser()
+        if not fichier.is_file():
+            raise ErreurCompost(f"{chemin} : fichier introuvable")
+        try:
+            recette = json.loads(fichier.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise ErreurCompost(f"{chemin} : recette illisible ({e})") from None
+    if not isinstance(recette, dict):
+        raise ErreurCompost("recette : un objet JSON au format de savoir/FORMAT.md, \"La recette\"")
+    d = _critique_brute(recette)
+    lignes = [f"Critique de la piece ({' '.join(d['accords'][:16])}{' ...' if len(d['accords']) > 16 else ''}) : "
+              f"{_bilan(d['bilan'])}, moteur {d['moteur']}."]
+    if not d["remarques"]:
+        lignes.append("Aucune remarque : la conduite des voix, la basse et la melodie respectent les regles actives.")
+    for role in ("accords", "basse", "melodie"):
+        r = [x for x in d["remarques"] if x["role"] == role]
+        if not r:
+            continue
+        lignes.append(f"\n{_ROLES[role]} ({len(r)}) :")
+        for x in r:
+            lieu = f"case {x['case']} ({x['accord']})"
+            if x.get("voix"):
+                lieu += f", voix {x['voix']}"
+            lignes.append(f"  - {lieu} : {x['gravite']} {x['regle']} [{x['lettre'] or '?'} {x['niveau']}] : {x['texte']}")
+            if x.get("source"):
+                lignes.append(f"      source : {x['source']}")
+    lignes.append("\nReparations (de la plus douce a la plus forte, chacune mesuree en refaisant la piece) :")
+    conseillee = None
+    for x in d["reparations"]:
+        marque = " <- conseillee" if x["conseillee"] else ""
+        if x["conseillee"]:
+            conseillee = x
+        champs = ", ".join(f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in x["changements"].items())
+        lignes.append(f"  - {x['id']}{marque} : {x['texte']} ; avant {_bilan(x['avant'])}, apres {_bilan(x['apres'])}"
+                      + (f" ; recette : {champs}" if champs else ""))
+    if not appliquer:
+        return "\n".join(lignes) + "\n"
+    choisie = conseillee if not reparation else next((x for x in d["reparations"] if x["id"] == reparation), None)
+    if choisie is None:
+        ids = ", ".join(x["id"] for x in d["reparations"])
+        raise ErreurCompost(f"reparation \"{reparation}\" : pas proposee pour cette piece (proposees : {ids})")
+    if not choisie["changements"]:
+        lignes.append(f"\nRien d'ecrit : \"{choisie['id']}\" ne change aucun champ de la recette"
+                      + (" (un geste dans le DAW)." if choisie["id"] != "laisser" else "."))
+        return "\n".join(lignes) + "\n"
+    nouvelle = _appliquer(recette, choisie["changements"])
+    if not nom:
+        base = Path(chemin).stem if chemin else "-".join(str(recette.get(c, "")) for c in ("tonique", "mode", "style"))
+        nom = f"{base}-reparee"
+    rendu = generer_progression(recette=nouvelle, dossier=dossier, nom=nom)
+    apres = _critique_brute(nouvelle)
+    lignes.append(f"\nReparation \"{choisie['id']}\" appliquee : nouvelle recette, {_bilan(apres['bilan'])} "
+                  f"(annonce : {_bilan(choisie['apres'])}).")
+    lignes.append(rendu.split("Fichiers ecrits", 1)[-1].join(["Fichiers ecrits", ""]) if "Fichiers ecrits" in rendu else rendu)
+    return "\n".join(lignes) + "\n"

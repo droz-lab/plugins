@@ -55,6 +55,7 @@ add_library(compost_moteur STATIC
   src/ternaire.cpp
   src/groove.cpp
   src/modulation.cpp
+  src/critique.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -77,6 +78,7 @@ add_library(compost_moteur STATIC
   include/compost/ternaire.h
   include/compost/groove.h
   include/compost/modulation.h
+  include/compost/critique.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -122,6 +124,7 @@ add_executable(compost_moteur_tests
   tests/ternaire_tests.cpp
   tests/groove_tests.cpp
   tests/modulation_tests.cpp
+  tests/critique_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -212,3 +215,9 @@ add_executable(compost_moteur_modulation tests/modulation.cpp)
 target_link_libraries(compost_moteur_modulation PRIVATE compost::moteur)
 add_test(NAME compost_moteur_modulation
   COMMAND compost_moteur_modulation "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures du critique visible (chaine 6, etape AJ ; regle 17) : remarques par role et par niveau, reparation conseillee.
+add_executable(compost_moteur_critique tests/critique.cpp)
+target_link_libraries(compost_moteur_critique PRIVATE compost::moteur)
+add_test(NAME compost_moteur_critique
+  COMMAND compost_moteur_critique "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

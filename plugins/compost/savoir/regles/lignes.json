@@ -411,6 +411,39 @@
         "licence": "a nous"
       },
       "test": "elastiques"
+    },
+    {
+      "id": "critique-piece",
+      "titre": "Critique d'une composition entiere (etape AJ) : il rassemble, role par role, les verdicts que le moteur rend deja, sans regle nouvelle : Accords, la conduite des voix ; Basse, la ligne posee contre les voix d'accord ; Melodie, la melodie contre la basse (melodie-critique) et les avis melodie contre accords (critique-*). Les licences ne sont pas des remarques. Chaque remarque nomme sa regle, donc son niveau de savoir (P, C, I) et sa source",
+      "niveau": "I",
+      "signe": "Claude, etape AJ de paliers/CHAINE-6.md (critique visible, decidee par Fx le 05/12)",
+      "source": {
+        "ref": "paliers/CHAINE-6.md, etape AJ ; DECISIONS.md (2026-12-01 : trois niveaux de savoir affiches separement ; assistant : critique deterministe + citations + Claude par MCP)",
+        "licence": "a nous"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "critique-reparation",
+      "titre": "Reparation proposee par le critique (etape AJ), de la plus douce a la plus forte, chacune mesuree en refaisant la piece et en recomptant les remarques : baisser les accords d'une octave (geste dans le DAW), voix elastiques, une autre graine (la meilleure de 8 essayees, les cases ecrites restent), conduite en bloc (seulement s'il reste des erreurs : un choix de son, pas une correction), puis laisser. Gardee seulement si elle retire au moins une remarque sans ajouter d'erreur ; conseillee : celle qui laisse le moins de remarques, erreurs d'abord. Rien n'est applique d'office",
+      "niveau": "I",
+      "signe": "Claude, etape AJ de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "paliers/CHAINE-6.md, etape AJ (un outil qui critique une composition entiere et propose une reparation) ; regle critique-propositions (PALIER-3.md, question 2, validee par Fx le 2026-12-03)",
+        "licence": "a nous"
+      },
+      "test": "critique"
+    },
+    {
+      "id": "critique-voyants",
+      "titre": "Critique visible dans le plugin (etape AJ) : un petit voyant sur la portee du role, dans la case ou une regle est enfreinte (plein : erreur ; cercle : avertissement), discret pour ne pas encombrer ; au survol, la remarque, la regle, son niveau de savoir (prouve, convention, imaginaire perso) et sa source. Le reglage Critique (Montree, Masquee) les cache ; affichage seulement, sans effet sur le son. Au plus 48 remarques par table, les premieres dans l'ordre accords, basse, melodie",
+      "niveau": "I",
+      "signe": "Claude, etape AJ de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "paliers/CHAINE-6.md, etape AJ ; paliers/PALIER-5.md (interface epuree : discretion, hierarchie)",
+        "licence": "a nous"
+      },
+      "test": "critique"
     }
   ]
 }
