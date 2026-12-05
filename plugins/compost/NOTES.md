@@ -3,13 +3,13 @@
 Responsable : fx
 
 
-> Etape AG de la chaine 6 faite (05/12, Compost 0.1.25, moteur 0.25.0) : "Croches" Droites / Ternaires pour toute la
-> piste (bandeau superieur du chef, question 25 a) ; Swing, Fantomes et Charley ouvert de la batterie (question 6 b) ;
-> dix jeux de basse de plus (question 7 : roulante, psytrance, pointee, galop, slap, dub, drum and bass, hip-hop, bossa,
-> afrobeat). Defauts : le son d'avant, a l'octet. Mesure : en ternaire, rapport longue / courte des croches 2,00 sur
-> chaque role, attaques sur les temps inchangees. A ecouter : `recettes/ecoute/mp3/ag-ternaire.mp3`,
-> `ag-batterie-reglages.mp3`, `ag-basse-jeux.mp3`. Voir "Etape AG" en fin de fichier. Suite de la chaine : AH (grooves
-> et accents). Questions toujours ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface
+> Etape AH de la chaine 6 faite (05/12, Compost 0.1.26, moteur 0.26.0) : Groove de toute la piste (menu dans le bandeau
+> superieur du chef : swing MPC 54 a 71 %, En arriere, En avant, Accents) ; Accents des Accords (Motif / Batterie : les
+> accords frappent avec le kick et la caisse claire) ; Accents de la Melodie (Libre / Batterie / Accords ; en backbeat
+> elle evite de doubler la caisse claire). Defauts : le son d'avant, a l'octet. Mesure : melodie sur la caisse claire
+> 33 % -> 0 % (rock, funk, house, boom bap), sur un kick 42 % -> 54 % (rock) ; accords sur les accents 76 % -> 100 %.
+> A ecouter : `recettes/ecoute/mp3/ah-grooves.mp3`, `ah-accents.mp3`. Voir "Etape AH" en fin de fichier. Suite de la
+> chaine : AI (modulation). Questions toujours ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface
 > (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
@@ -29,7 +29,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
-| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; modulation : chaine 6 (AI) |
+| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation : chaine 6 (AI) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
@@ -70,6 +70,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   0.24.0). Detail en fin de fichier.
 - v0.1.25 (2026-12-05) : etape AG de la chaine 6 (ternaire de toute la piste, swing, fantomes et charley ouvert de la
   batterie, dix jeux de basse, moteur 0.25.0). Detail en fin de fichier.
+- v0.1.26 (2026-12-05) : etape AH de la chaine 6 (grooves, accords et melodie sur les accents de la batterie ou des
+  accords, moteur 0.26.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1024,3 +1026,53 @@ Ternaire pour toute la piste) et 7 a "et plus" (inventaire large de jeux de bass
 - Limites et a decider : doubles croches en ternaire placees lineairement (1/3, 5/6) ; swing a la croche seulement (pas
   de "swing 16") ; ordre du charley ouvert ; forces douces de roulante et psytrance : SUPPOSE. Les grooves par pas et
   les accents partages sont l'etape AH.
+
+## Etape AH : grooves et grille rythmique commune (2026-12-05), version 0.1.26, moteur 0.26.0
+
+Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 163 (AG) fusionnee a
+14:02 UTC ; verrou pose a 14:42 UTC. Decision suivie : "humaniser n'apporte pas de groove" (01/12) : des gabarits
+publies, pas du hasard.
+
+- Sources lues le 05/12 (regles `groove-gabarits`, `accents-grille-commune`, `melodie-caisse-claire`) : Attack Magazine,
+  entretien avec Roger Linn sur le swing de la MPC (seconde double croche de chaque croche retardee ; 50 % droit, 54 %
+  detend sans sonner swing, 66 % triolet parfait, reglages utiles jusqu'a environ 70 %) ; Biamonte, "Formal functions
+  of metric dissonance in rock music" (Routledge Companion to Popular Music Analysis, 2018, p. 192-194 : la melodie fait
+  contrepoint au backbeat en appuyant 1 et 3 ou les contretemps, les couches se rejoignent en fin de phrase ; le kick et
+  la basse coincident souvent) ; Berklee Online, "Singers: how to talk to your band about grooves". Non lu (page
+  refusee) : Camara et al. (RITMO, Oslo) sur le jeu laid-back et pushed : amplitudes de En arriere / En avant SUPPOSE.
+- Moteur : `compost/groove.h` (gabarits, `placerGroove`, `forceGroove`, `grooverForces`, `grooverDates`,
+  `accentsBatterie`, `caisseClaire`, `backbeat`, `motifDesAccents`, `attaquesAccords`, `calerMelodie`) ; recette :
+  `"groove"` (racine), `harmonie.accents` ("motif", "batterie"), `roles.melodie.accents` ("libre", "batterie",
+  "accords") ; `motifDesAccords` (recette.h) donne le motif que les accords jouent, lu par l'export et par la grille de
+  la melodie. Le groove se pose a l'export : forces sur les dates droites, ternaire, puis decalages sur les notes restees
+  sur la grille des doubles croches. La melodie se cale dans `composer`, avant le critique.
+- Plugin : `groove` (81e reglage, menu dans le bandeau superieur du chef, a cote des Croches), `accords_accents` (82e,
+  derriere "Plus" des Accords : chez le chef, une rangee de plus, les reglages avances passent a la ligne au-dela de
+  9 demi-colonnes), `melodie_accents` (83e, en facade de la Melodie, la place libre de la rangee). Ranges dans les
+  emplacements ; les deux accents suivis par les pupitres (`nbReglagesRoles` 36). Table : `grooverForcesTable` avant
+  `appliquerTernaire`, `grooverDatesTable` apres ; accords sur la batterie dans `ecrireLignes` (frappes de la premiere
+  mesure, gate pose) ; melodie calee dans `ecrireMelodie` (batterie de la table, frappes de la table). Etat inchange
+  (version 10) : un etat d'avant prend les defauts.
+- Mesures (regle 17) : `compost_moteur_accents --verifier` (nouveau test), tableau `recettes/ecoute/mesures-ah.md`. Neuf
+  recettes avec une melodie, chacune sur cinq batteries (45 pieces). Melodie sur la caisse claire, styles a backbeat :
+  33 % -> 0 % (calee sur la batterie ou sur les accords). Melodie sur un accent permis (kick) : rock 42 -> 54 %, funk
+  47 -> 55 %, boom bap 34 -> 55 %, house 42 -> 42 %, reggae 20 -> 20 % (une seule frappe, au 3). Attaques deplacees : 33
+  a 46 %. Aucune note perdue. Accords sur les accents de la batterie : 76 % (motif) -> 100 %. Grooves sur l'export :
+  seconde double croche a 54,2 / 57,9 / 62,1 / 66,7 / 70,8 % de la croche ; temps 2 et 4 a +14,6 ms (En arriere) et
+  -10,4 ms (En avant) a 120 BPM ; Accents : forces 92 / 85 / 86 / 72 / 28 (1, 3, 2 et 4, contretemps, doubles) contre
+  84 / 82 / 86 / 80 / 35. Groove aucun et melodie libre : exports identiques a l'octet.
+- MP3 (100 BPM, la eolien, i VI III VII, deux tours de 4 mesures, recettes `recettes/ecoute/ah-grooves/`) :
+  `ah-grooves.mp3` (batterie funk, basse funk, arpege en doubles croches : aucun, MPC 54, 62, 66, 71, En arriere,
+  Accents) ; `ah-accents.mp3` (batterie rock : melodie libre, calee sur la batterie, sur les accords en tresillo ; puis
+  batterie funk : accords en croches, puis sur les accents de la batterie). Ecouter : le balancement des doubles croches
+  de 54 a 71 %, la caisse claire un peu en retard de En arriere, la melodie qui quitte les temps 2 et 4, les accords qui
+  frappent avec le kick et la caisse claire.
+- Captures : `docs/captures-ah/` (chef a 75, 100 et 150 %, Accords avec "Plus" ouvert ; chef Melodie et pupitre Melodie a
+  100 %), comparees a `docs/habillage.png`.
+- Tests : `compost_moteur` (groupe "groove"), `compost_moteur_accents`, routage `etapeAH` ; `etapeAG` accepte plus de 80
+  reglages ; `etapeAA` : moteur 0.26.0, dix reglages a la Melodie.
+- Limites et a decider : amplitudes de En arriere / En avant et facteurs des Accents (SUPPOSE) ; un seul groove pour
+  toute la piste (pas un par role) ; grooves extraits d'enregistrements (Groove MIDI Dataset) pas faits ; calage de la
+  melodie a une double croche au plus ; la grille "Accords" ignore les motifs propres aux cases.
+
