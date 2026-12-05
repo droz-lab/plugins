@@ -1,4 +1,4 @@
-Compost, moteur 0.20.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Etape P : melodie en blanches, ambitus 15, ornements 50 % (re dorien, basse tenue, Alberti 1/8) ; re dorien, style rock-pop-folk, tempo 90, mesure 4/4, graine 20261203
 
 Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
@@ -24,12 +24,11 @@ Basse : jeu tenue, approche aucune, registre mi1 a sol3, 4 notes
 
 Arpege : ordre alberti, vitesse 1/8, octaves 1, gate 0.80, redemarrage accord, voix haut, 32 notes (regle arpege-ordre)
 
-Melodie : densite blanches, ambitus 15 (re4 a fa5), phrases de 4 mesures, ornements 0.50, 8 notes, sons de l'accord 94 % de la duree
-  mesure   1, temps 1     melodie-squelette : re5, fondamentale de l'accord
-  mesure   1, temps 3     melodie-squelette : fa5, tierce de l'accord
-  mesure   2, temps 1     melodie-squelette : re5, quinte de l'accord
-  mesure   2, temps 3     melodie-squelette : si4, tierce de l'accord
-  mesure   3, temps 1     melodie-ornement : mi5, appoggiature (temps fort), resolue sur re5
-  mesure   3, temps 2     melodie-squelette : re5, fondamentale de l'accord
-  mesure   3, temps 3     melodie-squelette : re5, fondamentale de l'accord
+Melodie : densite blanches, ambitus 15 (chante de la4 a la5), phrases de 4 mesures, ornements 0.50, 7 notes, sons de l'accord 100 % de la duree
+  mesure   1, temps 1     melodie-squelette : la4, quinte de l'accord
+  mesure   1, temps 3     melodie-squelette : la4, quinte de l'accord
+  mesure   2, temps 1     melodie-squelette : sol5, fondamentale de l'accord
+  mesure   2, temps 3     melodie-squelette : sol5, fondamentale de l'accord ; melodie-ornement : retard prepare, tenu sur le temps fort, resolu sur la5 (retardation)
+  mesure   3, temps 2     melodie-squelette : la5, quinte de l'accord
+  mesure   3, temps 3     melodie-squelette : fa5, tierce de l'accord
   mesure   4, temps 1     melodie-cadence : re5, quinte de l'accord, tonique, fin de section

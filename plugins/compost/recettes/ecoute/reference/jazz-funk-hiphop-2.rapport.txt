@@ -1,4 +1,4 @@
-Compost, moteur 0.6.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Boucle mixolydienne en sol ; sol mixolydien, style jazz-funk-hiphop, tempo 96, mesure 4/4, graine 11
 
 Section A : 4 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
@@ -7,6 +7,7 @@ Section A : 4 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
   I7           3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite
   v7           3.70 bits  entropie  3.70  candidats 13  contexte -1  egalite
   total 14.80 bits
+  styles : Pop rock 1.12 ; Jazz 0.78 ; Blues 5.20 ; Latin et bresil 2.29 ; Folk et country 0.00 ; Soul et funk 0.37 ; Classique 1.03 ; Electro 0.03 ; Hip-hop 0.39 ; Reggae 0.00 ; Metal 0.76 ; Punk 0.03
   remarque : le profil "jazz-funk-hiphop" n'a pas encore de table : tirage a egalite parmi les accords permis
 
 Voix : 4, ecriture ecriture-libre, texture independantes

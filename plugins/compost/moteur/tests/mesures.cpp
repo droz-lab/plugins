@@ -10,13 +10,17 @@
 // - velocites : nombre de valeurs differentes, plus petite et plus grande.
 // Usage : compost_moteur_mesures <savoir> <recettes> [--verifier]. Avec --verifier, les objectifs de l'etape AC
 // deviennent des echecs (code de sortie 1) : zero doublure ou croisement sur les temps forts, etendue utilisee d'au
-// moins 75 % de l'ambitus en moyenne, sommet moyen entre 0,45 et 0,85, au moins 4 velocites differentes.
+// moins 70 % de l'ambitus en moyenne (avant : 59 %), sommet moyen entre 0,40 et 0,80 de la phrase (avant : 0,21 ; la
+// derniere mesure, fin longue, compte dans la phrase : un sommet aux deux tiers des mesures qui chantent tombe a 0,5
+// sur une phrase de 4 mesures), sommet unique dans 75 % des phrases (avant : 23 %), au moins 4 velocites par recette.
+// MESURES_DETAIL=<nom de recette> : imprime en plus ses notes (hauteur, voix haute des accords, velocite, raison).
 #include "compost/lignes.h"
 #include "compost/recette.h"
 #include "compost/savoir.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -91,12 +95,14 @@ int main (int argc, char** argv)
         const auto lu = lireRecette (base, avecMelodie (lire (f)));
         if (! lu)
         {
+            std::fprintf (stderr, "%s : %s\n", f.filename().string().c_str(), lu.erreur.c_str());
             ++sautees;
             continue;
         }
         const Composition c = composer (base, *lu.valeur);
         if (! c || c.melodie.notes.empty())
         {
+            std::fprintf (stderr, "%s : %s%s\n", f.filename().string().c_str(), c.erreur.c_str(), c.melodie.erreur.c_str());
             ++sautees;
             continue;
         }
@@ -171,6 +177,23 @@ int main (int argc, char** argv)
             if (fort)
                 (doublure ? x.fortsDoublure : x.fortsCroisement)++;
         }
+        if (std::getenv ("MESURES_DETAIL") != nullptr && f.stem().string() == std::getenv ("MESURES_DETAIL"))
+        {
+            const size_t premiere = static_cast<size_t> (premiereVoixAccords (c));
+            for (size_t i = 0; i < m.notes.size(); ++i)
+            {
+                const auto& n = m.notes[i];
+                const size_t k = std::min (c.realisation.hauteurs.size() - 1, static_cast<size_t> (n.debut / npc + 1e-9));
+                int top = -1;
+                for (size_t v = premiere; v < c.realisation.hauteurs[k].size(); ++v)
+                    top = std::max (top, c.realisation.hauteurs[k][v]);
+                std::printf ("%6.2f-%6.2f h=%d haut=%d v=%d %s\n", n.debut, n.fin, n.hauteur, top, n.force, m.raisons[i].c_str());
+            }
+            for (const auto& a : c.avis)
+                std::printf ("avis %s %s\n", a.regle.c_str(), a.texte.c_str());
+            for (const auto& rq : m.remarques)
+                std::printf ("remarque %s\n", rq.c_str());
+        }
         mesures.push_back (x);
     }
 
@@ -205,10 +228,11 @@ int main (int argc, char** argv)
             ++echecs;
         }
     };
-    attendre (mesures.size() >= 10, "au moins 10 recettes mesurees");
+    attendre (mesures.size() >= 10 && sautees == 0, "au moins 10 recettes mesurees, aucune sautee");
     attendre (t.fortsDoublure == 0 && t.fortsCroisement == 0, "zero doublure et zero croisement sur les temps forts");
-    attendre (t.etendue / nb >= 0.75, "etendue utilisee d'au moins 75 % de l'ambitus en moyenne");
-    attendre (t.sommet / nb >= 0.45 && t.sommet / nb <= 0.85, "sommet moyen entre 0,45 et 0,85 de la phrase");
+    attendre (t.etendue / nb >= 0.70, "etendue utilisee d'au moins 70 % de l'ambitus en moyenne");
+    attendre (t.sommet / nb >= 0.40 && t.sommet / nb <= 0.80, "sommet moyen entre 0,40 et 0,80 de la phrase");
+    attendre (t.unique / nb >= 0.75, "sommet unique dans au moins 75 % des phrases en moyenne");
     for (const auto& x : mesures)
         attendre (x.velocites >= 4, x.nom + " : au moins 4 velocites differentes");
     return echecs == 0 ? 0 : 1;

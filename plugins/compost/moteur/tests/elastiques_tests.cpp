@@ -218,7 +218,8 @@ void essaisElastiques (const std::filesystem::path&, const std::filesystem::path
         verifier (contient (rapport (base, c), "la basse de l'accord (voix elastiques)"), quoi + " : raison de la cible au rapport");
         // Moins d'avis qu'en voix imposees (le but du reglage).
         const auto sans = composerTexte (base, avecVoix (json, R"({ "nombre": 4 })"), erreur);
-        verifier (sans && c.avis.size() < sans.avis.size(), quoi + " : moins d'avis du critique qu'a quatre voix imposees");
+        // Etape AC : la melodie se place deja au-dessus des accords, a quatre voix aussi : pas plus d'avis (avant : moins).
+        verifier (sans && c.avis.size() <= sans.avis.size(), quoi + " : pas plus d'avis du critique qu'a quatre voix imposees");
         // Meme recette, memes fichiers.
         const auto c2 = composerTexte (base, avecVoix (json, R"({ "elastiques": true })"), erreur);
         verifier (exporterMidi (base, c) == exporterMidi (base, c2) && rapport (base, c) == rapport (base, c2), quoi + " : deterministe");
@@ -304,7 +305,19 @@ void essaisElastiques (const std::filesystem::path&, const std::filesystem::path
                        && std::find (h.begin() + 1, h.end(), a.accord) != h.end();
         }
         verifier (bons, "critique : chaque avis tient (note de melodie, case, intervalle, voix haute)");
-        verifier (croisement, "critique : o-pop a quatre voix croise la melodie (voix d'accord jusqu'a re5)");
+        // Etape AC : la melodie ne croise plus les accords d'elle-meme (regle melodie-registre) ; le critique doit encore
+        // voir un croisement pose a la main : la voix haute de la premiere case montee au-dessus de la premiere note.
+        verifier (! croisement, "critique : o-pop a quatre voix, la melodie ne croise plus la voix haute (etape AC)");
+        {
+            Composition e = c;
+            const auto& n0 = c.melodie.notes.front();
+            auto& h0 = e.realisation.hauteurs[0];
+            *std::max_element (h0.begin() + 1, h0.end()) = n0.hauteur + 2;
+            bool vu = false;
+            for (const auto& a : critiquerMelodieAccords (base, e))
+                vu = vu || (a.regle == "critique-croisement" && a.date == n0.debut && a.accord == n0.hauteur + 2);
+            verifier (vu, "critique : une voix d'accord posee au-dessus de la melodie, un avis de croisement");
+        }
         const auto texte = rapport (base, c);
         verifier (contient (texte, "Melodie contre accords : ") && contient (texte, "Propositions :"), "critique : section du rapport");
 
@@ -323,9 +336,9 @@ void essaisElastiques (const std::filesystem::path&, const std::filesystem::path
         const auto p = proposer (base, c);
         bool elastiques = false;
         for (const auto& x : p)
-            elastiques = elastiques || (x.id == "voix-elastiques" && x.apres < x.avant && x.avant == static_cast<int> (c.avis.size()));
+            elastiques = elastiques || (x.id == "voix-elastiques" && x.apres <= x.avant && x.avant == static_cast<int> (c.avis.size()));
         verifier (! p.empty() && p.back().id == "laisser" && p.back().apres == p.back().avant, "propositions : laisser en dernier");
-        verifier (elastiques, "propositions : voix elastiques, moins d'avis apres");
+        verifier (elastiques, "propositions : voix elastiques, pas plus d'avis apres");
         verifier (critiquerMelodieAccords (base, composerTexte (base, lire (savoir / ".." / "recettes" / "electro.json"), erreur)).empty(),
                   "critique : rien sans melodie");
     }

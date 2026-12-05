@@ -1,4 +1,4 @@
-Compost, moteur 0.20.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Etape O : melodie jazz, ii V I vi en fa, basse marchante ; fa ionien, style style-jazz, tempo 132, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50
@@ -111,142 +111,93 @@ Verdicts du critique sur la basse posee (voix 1 = la basse) :
   accord 10, voix 1 et 3 : avertissement voix-directes : quinte directe, aucune voix par degre conjoint
   accord 14, voix 1 et 3 : avertissement voix-directes : quinte directe, aucune voix par degre conjoint
 
-Melodie : densite croches, ambitus 12 (re#4 a re#5), phrases de 4 mesures, ornements 0.30, 78 notes, sons de l'accord 75 % de la duree
-  remarque : phrase 2 : reprise aa' raccourcie a 2 note(s) du squelette (la suite ne tenait pas les autres contraintes)
+Melodie : densite croches, ambitus 12 (chante de re5 a do6), phrases de 4 mesures, ornements 0.30, 78 notes, sons de l'accord 71 % de la duree
+  remarque : melodie : fenetre ramenee sous le haut du registre (les accords montent haut : la melodie reste au-dessus d'eux note par note, quand c'est possible)
+  remarque : phrase 2 : reprise aa' raccourcie a 3 note(s) du squelette (la suite ne tenait pas les autres contraintes)
   remarque : phrase 4 : reprise aa' relachee (aucune melodie ne tenait toutes les contraintes)
   mesure   1, temps 1     melodie-squelette : re5, quinte de l'accord
-  mesure   1, temps 1.5   melodie-ornement : re5, son de l'accord (temps faible)
-  mesure   1, temps 2     melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure   1, temps 3     melodie-squelette : re5, quinte de l'accord
-  mesure   1, temps 3.5   melodie-ornement : do5, broderie inferieure de re5 (temps faible)
-  mesure   1, temps 4     melodie-ornement : re5, son de l'accord (temps faible)
-  mesure   2, temps 1     melodie-squelette : do5, fondamentale de l'accord
-  mesure   2, temps 1.5   melodie-ornement : re5, broderie superieure de do5 (temps faible)
-  mesure   2, temps 2     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   2, temps 3     melodie-squelette : do5, fondamentale de l'accord
-  mesure   2, temps 3.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   2, temps 4     melodie-ornement : re5, broderie superieure de do5 (temps faible)
-  mesure   3, temps 1     melodie-squelette : do5, quinte de l'accord
-  mesure   3, temps 1.5   melodie-ornement : la4, son de l'accord (temps faible)
-  mesure   3, temps 2     melodie-ornement : sib4, broderie superieure de la4 (temps faible)
-  mesure   3, temps 3     melodie-squelette : la4, tierce de l'accord
-  mesure   3, temps 3.5   melodie-ornement : sib4, note de passage de la4 a do5 (temps faible)
-  mesure   3, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   4, temps 1     melodie-squelette : la4, quinte de l'accord
-  mesure   4, temps 3     melodie-squelette : fa4, tierce de l'accord
-  mesure   5, temps 1     melodie-repetition : re5, quinte de l'accord, reprise de la phrase precedente
-  mesure   5, temps 1.5   melodie-ornement : re5, son de l'accord (temps faible)
-  mesure   5, temps 2     melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure   5, temps 3     melodie-repetition : re5, quinte de l'accord, reprise de la phrase precedente
-  mesure   5, temps 3.5   melodie-ornement : do5, note de passage de re5 a sib4 (temps faible)
-  mesure   5, temps 4     melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure   6, temps 1     melodie-squelette : sol4, quinte de l'accord
-  mesure   6, temps 1.5   melodie-ornement : la4, note de passage de sol4 a sib4 (temps faible)
-  mesure   6, temps 2     melodie-ornement : sib4, note de passage de la4 a do5 (temps faible)
-  mesure   6, temps 3     melodie-squelette : do5, fondamentale de l'accord
-  mesure   6, temps 3.5   melodie-ornement : sib4, broderie inferieure de do5 (temps faible)
-  mesure   6, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure   7, temps 1     melodie-squelette : do5, quinte de l'accord
-  mesure   7, temps 1.5   melodie-ornement : la4, son de l'accord (temps faible)
-  mesure   7, temps 2     melodie-ornement : sib4, broderie superieure de la4 (temps faible)
-  mesure   7, temps 3     melodie-squelette : la4, tierce de l'accord
-  mesure   7, temps 3.5   melodie-ornement : fa4, son de l'accord (temps faible)
-  mesure   7, temps 4     melodie-ornement : mi4, broderie inferieure de fa4 (temps faible)
-  mesure   8, temps 1     melodie-cadence : fa4, tierce de l'accord, tonique, fin de section
-  mesure   9, temps 1     melodie-squelette : sol4, fondamentale de l'accord
-  mesure   9, temps 1.5   melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure   9, temps 2     melodie-ornement : la4, broderie inferieure de sib4 (temps faible)
-  mesure   9, temps 3     melodie-squelette : sib4, tierce de l'accord
-  mesure   9, temps 3.5   melodie-ornement : la4, broderie inferieure de sib4 (temps faible)
-  mesure   9, temps 4     melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure  10, temps 1     melodie-squelette : do5, fondamentale de l'accord
-  mesure  10, temps 1.5   melodie-ornement : sib4, broderie inferieure de do5 (temps faible)
-  mesure  10, temps 2     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure  10, temps 3     melodie-squelette : do5, fondamentale de l'accord
-  mesure  10, temps 3.5   melodie-ornement : re5, broderie superieure de do5 (temps faible)
-  mesure  10, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure  11, temps 1     melodie-squelette : do5, tierce de l'accord
-  mesure  11, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure  11, temps 2     melodie-ornement : sib4, broderie inferieure de do5 (temps faible)
-  mesure  11, temps 3     melodie-squelette : do5, tierce de l'accord
-  mesure  11, temps 3.5   melodie-ornement : re5, broderie superieure de do5 (temps faible)
-  mesure  11, temps 4     melodie-ornement : do5, son de l'accord (temps faible)
-  mesure  12, temps 1     melodie-squelette : re5, fondamentale de l'accord
-  mesure  12, temps 3     melodie-squelette : la4, quinte de l'accord
-  mesure  13, temps 1     melodie-squelette : sib4, tierce de l'accord
-  mesure  13, temps 1.5   melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure  13, temps 2     melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure  13, temps 3     melodie-squelette : sol4, fondamentale de l'accord
-  mesure  13, temps 3.5   melodie-ornement : la4, note de passage de sol4 a sib4 (temps faible)
-  mesure  13, temps 4     melodie-ornement : sib4, son de l'accord (temps faible)
-  mesure  14, temps 1     melodie-squelette : do5, fondamentale de l'accord
-  mesure  14, temps 1.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure  14, temps 2     melodie-ornement : sib4, broderie inferieure de do5 (temps faible)
-  mesure  14, temps 3     melodie-squelette : do5, fondamentale de l'accord
-  mesure  14, temps 3.5   melodie-ornement : do5, son de l'accord (temps faible)
-  mesure  14, temps 4     melodie-ornement : re5, broderie superieure de do5 (temps faible)
-  mesure  15, temps 1     melodie-squelette : do5, quinte de l'accord
-  mesure  15, temps 1.5   melodie-ornement : la4, son de l'accord (temps faible)
-  mesure  15, temps 2     melodie-ornement : sib4, broderie superieure de la4 (temps faible)
-  mesure  15, temps 3     melodie-squelette : la4, tierce de l'accord
-  mesure  15, temps 3.5   melodie-ornement : sib4, broderie superieure de la4 (temps faible)
-  mesure  15, temps 4     melodie-ornement : la4, son de l'accord (temps faible)
-  mesure  16, temps 1     melodie-cadence : fa4, fondamentale de l'accord, tonique, fin de section
-Melodie contre accords : 53 avis (il signale et propose, ne corrige rien)
-  avertissement critique-doublure : mesure 1, temps 2 : la voix haute des accords (sib4) double la melodie a l'unisson (sib4)
-  avertissement critique-doublure : mesure 2, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 2, temps 2 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 2, temps 3 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 3, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 3, temps 2 : la melodie (sib4) passe sous la voix haute des accords (do5)
-  avertissement critique-seconde : mesure 3, temps 2 : la melodie (sib4) est une seconde mineure au-dessus d'une voix d'accord (la4)
-  avertissement critique-croisement : mesure 3, temps 3 : la melodie (la4) passe sous la voix haute des accords (do5)
-  avertissement critique-doublure : mesure 3, temps 4 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 4, temps 1 : la melodie (la4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 4, temps 3 : la melodie (fa4) passe sous la voix haute des accords (re5)
-  avertissement critique-doublure : mesure 5, temps 1 : la voix haute des accords (re5) double la melodie a l'unisson (re5)
-  avertissement critique-croisement : mesure 5, temps 2 : la melodie (sib4) passe sous la voix haute des accords (re5)
-  avertissement critique-doublure : mesure 5, temps 3 : la voix haute des accords (re5) double la melodie a l'unisson (re5)
-  avertissement critique-croisement : mesure 5, temps 4 : la melodie (sib4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 6, temps 1 : la melodie (sol4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 6, temps 2 : la melodie (sib4) passe sous la voix haute des accords (do5)
-  avertissement critique-doublure : mesure 6, temps 3 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 6, temps 4 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 7, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 7, temps 2 : la melodie (sib4) passe sous la voix haute des accords (do5)
-  avertissement critique-seconde : mesure 7, temps 2 : la melodie (sib4) est une seconde mineure au-dessus d'une voix d'accord (la4)
-  avertissement critique-croisement : mesure 7, temps 3 : la melodie (la4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 7, temps 4 : la melodie (mi4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 8, temps 1 : la melodie (fa4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 9, temps 1 : la melodie (sol4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 9, temps 2 : la melodie (la4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 9, temps 3 : la melodie (sib4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 9, temps 4 : la melodie (sib4) passe sous la voix haute des accords (re5)
-  avertissement critique-doublure : mesure 10, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 10, temps 2 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 10, temps 3 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 10, temps 4 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 11, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 11, temps 2 : la melodie (sib4) passe sous la voix haute des accords (do5)
-  avertissement critique-seconde : mesure 11, temps 2 : la melodie (sib4) est une seconde mineure au-dessus d'une voix d'accord (la4)
-  avertissement critique-doublure : mesure 11, temps 3 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 11, temps 4 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 12, temps 1 : la voix haute des accords (re5) double la melodie a l'unisson (re5)
-  avertissement critique-croisement : mesure 12, temps 3 : la melodie (la4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 13, temps 1 : la melodie (sib4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 13, temps 2 : la melodie (sib4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 13, temps 3 : la melodie (sol4) passe sous la voix haute des accords (re5)
-  avertissement critique-croisement : mesure 13, temps 4 : la melodie (sib4) passe sous la voix haute des accords (re5)
-  avertissement critique-doublure : mesure 14, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 14, temps 2 : la melodie (sib4) passe sous la voix haute des accords (do5)
-  avertissement critique-doublure : mesure 14, temps 3 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-doublure : mesure 15, temps 1 : la voix haute des accords (do5) double la melodie a l'unisson (do5)
-  avertissement critique-croisement : mesure 15, temps 2 : la melodie (sib4) passe sous la voix haute des accords (do5)
-  avertissement critique-seconde : mesure 15, temps 2 : la melodie (sib4) est une seconde mineure au-dessus d'une voix d'accord (la4)
-  avertissement critique-croisement : mesure 15, temps 3 : la melodie (la4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 15, temps 4 : la melodie (la4) passe sous la voix haute des accords (do5)
-  avertissement critique-croisement : mesure 16, temps 1 : la melodie (fa4) passe sous la voix haute des accords (do5)
+  mesure   1, temps 1.5   melodie-ornement : mi5, note de passage de re5 a fa5 (temps faible)
+  mesure   1, temps 2     melodie-ornement : fa5, note de passage de mi5 a sol5 (temps faible)
+  mesure   1, temps 3     melodie-squelette : sol5, fondamentale de l'accord
+  mesure   1, temps 3.5   melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure   1, temps 4     melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   2, temps 1     melodie-squelette : sol5, quinte de l'accord
+  mesure   2, temps 1.5   melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure   2, temps 2     melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   2, temps 3     melodie-squelette : sol5, quinte de l'accord
+  mesure   2, temps 3.5   melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure   2, temps 4     melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   3, temps 1     melodie-squelette : do6, quinte de l'accord
+  mesure   3, temps 1.5   melodie-ornement : la5, son de l'accord (temps faible)
+  mesure   3, temps 2     melodie-ornement : sib5, broderie superieure de la5 (temps faible)
+  mesure   3, temps 3     melodie-squelette : la5, tierce de l'accord
+  mesure   3, temps 3.5   melodie-ornement : sol5, note de passage de la5 a fa5 (temps faible)
+  mesure   3, temps 4     melodie-ornement : fa5, son de l'accord (temps faible)
+  mesure   4, temps 1     melodie-squelette : fa5, tierce de l'accord
+  mesure   4, temps 3     melodie-squelette : fa5, tierce de l'accord
+  mesure   5, temps 1     melodie-squelette : sib5, tierce de l'accord
+  mesure   5, temps 1.5   melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   5, temps 2     melodie-ornement : fa5, broderie inferieure de sol5 (temps faible)
+  mesure   5, temps 3     melodie-repetition : sol5, fondamentale de l'accord, reprise de la phrase precedente
+  mesure   5, temps 3.5   melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure   5, temps 4     melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   6, temps 1     melodie-repetition : sol5, quinte de l'accord, reprise de la phrase precedente
+  mesure   6, temps 1.5   melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure   6, temps 2     melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   6, temps 3     melodie-squelette : mi5, tierce de l'accord
+  mesure   6, temps 3.5   melodie-ornement : fa5, broderie superieure de mi5 (temps faible)
+  mesure   6, temps 4     melodie-ornement : mi5, son de l'accord (temps faible)
+  mesure   7, temps 1     melodie-squelette : do6, quinte de l'accord
+  mesure   7, temps 1.5   melodie-ornement : la5, son de l'accord (temps faible)
+  mesure   7, temps 2     melodie-ornement : sib5, broderie superieure de la5 (temps faible)
+  mesure   7, temps 3     melodie-squelette : la5, tierce de l'accord
+  mesure   7, temps 3.5   melodie-ornement : fa5, son de l'accord (temps faible)
+  mesure   7, temps 4     melodie-ornement : mi5, broderie inferieure de fa5 (temps faible)
+  mesure   8, temps 1     melodie-cadence : fa5, tierce de l'accord, tonique, fin de section
+  mesure   9, temps 1     melodie-squelette : sol5, fondamentale de l'accord
+  mesure   9, temps 1.5   melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure   9, temps 2     melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure   9, temps 3     melodie-squelette : sol5, fondamentale de l'accord
+  mesure   9, temps 3.5   melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure   9, temps 4     melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure  10, temps 1     melodie-squelette : sol5, quinte de l'accord
+  mesure  10, temps 1.5   melodie-ornement : sol5, son de l'accord (temps faible)
+  mesure  10, temps 2     melodie-ornement : la5, broderie superieure de sol5 (temps faible)
+  mesure  10, temps 3     melodie-squelette : sol5, quinte de l'accord
+  mesure  10, temps 3.5   melodie-ornement : la5, note de passage de sol5 a sib5 (temps faible)
+  mesure  10, temps 4     melodie-ornement : sib5, note de passage de la5 a do6 (temps faible)
+  mesure  11, temps 1     melodie-squelette : do6, tierce de l'accord
+  mesure  11, temps 1.5   melodie-ornement : sib5, note de passage de do6 a la5 (temps faible)
+  mesure  11, temps 2     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure  11, temps 3     melodie-squelette : la5, fondamentale de l'accord
+  mesure  11, temps 3.5   melodie-ornement : sib5, broderie superieure de la5 (temps faible)
+  mesure  11, temps 4     melodie-ornement : la5, son de l'accord (temps faible)
+  mesure  12, temps 1     melodie-squelette : fa5, tierce de l'accord
+  mesure  12, temps 3     melodie-squelette : fa5, tierce de l'accord
+  mesure  13, temps 1     melodie-squelette : sib5, tierce de l'accord
+  mesure  13, temps 1.5   melodie-ornement : la5, broderie inferieure de sib5 (temps faible)
+  mesure  13, temps 2     melodie-ornement : sib5, son de l'accord (temps faible)
+  mesure  13, temps 3     melodie-squelette : sol5, fondamentale de l'accord
+  mesure  13, temps 3.5   melodie-ornement : la5, note de passage de sol5 a sib5 (temps faible)
+  mesure  13, temps 4     melodie-ornement : sib5, son de l'accord (temps faible)
+  mesure  14, temps 1     melodie-squelette : do6, fondamentale de l'accord
+  mesure  14, temps 1.5   melodie-ornement : sib5, broderie inferieure de do6 (temps faible)
+  mesure  14, temps 2     melodie-ornement : do6, son de l'accord (temps faible)
+  mesure  14, temps 3     melodie-squelette : do6, fondamentale de l'accord
+  mesure  14, temps 3.5   melodie-ornement : do6, son de l'accord (temps faible)
+  mesure  14, temps 4     melodie-ornement : sib5, broderie inferieure de do6 (temps faible)
+  mesure  15, temps 1     melodie-squelette : do6, quinte de l'accord
+  mesure  15, temps 1.5   melodie-ornement : la5, son de l'accord (temps faible)
+  mesure  15, temps 2     melodie-ornement : sib5, broderie superieure de la5 (temps faible)
+  mesure  15, temps 3     melodie-squelette : la5, tierce de l'accord
+  mesure  15, temps 3.5   melodie-ornement : fa5, son de l'accord (temps faible)
+  mesure  15, temps 4     melodie-ornement : mi5, broderie inferieure de fa5 (temps faible)
+  mesure  16, temps 1     melodie-cadence : fa5, fondamentale de l'accord, tonique, fin de section
+Melodie contre accords : 3 avis (il signale et propose, ne corrige rien)
+  avertissement critique-seconde : mesure 3, temps 2 : la melodie (sib5) est une neuvieme mineure au-dessus d'une voix d'accord (la4)
+  avertissement critique-seconde : mesure 7, temps 2 : la melodie (sib5) est une neuvieme mineure au-dessus d'une voix d'accord (la4)
+  avertissement critique-seconde : mesure 15, temps 2 : la melodie (sib5) est une neuvieme mineure au-dessus d'une voix d'accord (la4)
 Propositions :
-  accords-octave-bas : baisser les accords d'une octave (melodie et basse inchangees) (53 avis -> 5)
-  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (53 avis -> 5)
-  laisser : laisser tel quel (53 avis -> 53)
+  accords-octave-bas : baisser les accords d'une octave (melodie et basse inchangees) (3 avis -> 0)
+  voix-elastiques : voix elastiques : 3 voix d'accord sous la melodie (la piece est refaite) (3 avis -> 0)
+  laisser : laisser tel quel (3 avis -> 3)

@@ -1,0 +1,60 @@
+Compost, moteur 0.21.0, format de base 1
+Recette : Basse croches (etape YB) ; la eolien, style rock-pop-folk, tempo 120, mesure 4/4, graine 20261204
+
+Section A : 4 mesures, cycle de 4 accords joue 1 fois, surprise 0.50
+  i            1.98 bits  entropie  1.95  candidats  6  contexte  2  impose
+  VI           1.70 bits  entropie  1.68  candidats  6  contexte  2  impose
+  III          4.47 bits  entropie  1.38  candidats  6  contexte  2  impose
+  VII          1.23 bits  entropie  1.93  candidats  6  contexte  2  impose
+  total 9.38 bits
+  styles : Pop rock 0.17 ; Jazz 1.04 ; Blues 0.06 ; Latin et bresil 0.31 ; Folk et country 0.50 ; Soul et funk 2.15 ; Classique 0.04 ; Electro 2.39 ; Hip-hop 0.39 ; Reggae 0.57 ; Metal 1.64 ; Punk 2.75
+
+Voix : 4, ecriture ecriture-libre, texture independantes
+  remarque : voix : 4 (auto) : voix independantes, au moins quatre (le cas courant de la tradition, Huron 2001), et une par son de l'accord le plus riche
+  cout : 0 erreur(s), 0 avertissement(s), deplacement 38 pas
+    1  i          la2 do4 mi4 do5
+    2  VI         fa2 do4 la4 do5
+    3  III        do3 do4 sol4 mi5
+    4  VII        sol2 si3 sol4 re5
+
+Basse : jeu croches, approche aucune, registre mi1 a sol3, 32 notes
+  mesure   1, temps 1     basse-cible : la2, la voix grave de l'accord
+  mesure   1, temps 1.5   basse-jeu : croches, la2
+  mesure   1, temps 2     basse-jeu : croches, la2
+  mesure   1, temps 2.5   basse-jeu : croches, la2
+  mesure   1, temps 3     basse-jeu : croches, la2
+  mesure   1, temps 3.5   basse-jeu : croches, la2
+  mesure   1, temps 4     basse-jeu : croches, la2
+  mesure   1, temps 4.5   basse-jeu : croches, la2
+  mesure   2, temps 1     basse-cible : fa2, la voix grave de l'accord
+  mesure   2, temps 1.5   basse-jeu : croches, fa2
+  mesure   2, temps 2     basse-jeu : croches, fa2
+  mesure   2, temps 2.5   basse-jeu : croches, fa2
+  mesure   2, temps 3     basse-jeu : croches, fa2
+  mesure   2, temps 3.5   basse-jeu : croches, fa2
+  mesure   2, temps 4     basse-jeu : croches, fa2
+  mesure   2, temps 4.5   basse-jeu : croches, fa2
+  mesure   3, temps 1     basse-cible : do2, la voix grave de l'accord
+  mesure   3, temps 1.5   basse-jeu : croches, do2
+  mesure   3, temps 2     basse-jeu : croches, do2
+  mesure   3, temps 2.5   basse-jeu : croches, do2
+  mesure   3, temps 3     basse-jeu : croches, do2
+  mesure   3, temps 3.5   basse-jeu : croches, do2
+  mesure   3, temps 4     basse-jeu : croches, do2
+  mesure   3, temps 4.5   basse-jeu : croches, do2
+  mesure   4, temps 1     basse-cible : sol2, la voix grave de l'accord
+  mesure   4, temps 1.5   basse-jeu : croches, sol2
+  mesure   4, temps 2     basse-jeu : croches, sol2
+  mesure   4, temps 2.5   basse-jeu : croches, sol2
+  mesure   4, temps 3     basse-jeu : croches, sol2
+  mesure   4, temps 3.5   basse-jeu : croches, sol2
+  mesure   4, temps 4     basse-jeu : croches, sol2
+  mesure   4, temps 4.5   basse-jeu : croches, sol2
+
+Batterie (canal 10, General MIDI) : patron batterie-rock-simple (style rock, densite 1 sur 2), basse et kick libre, remplissage aucun, 48 frappes
+  Rock : kick sur 1 et 3, caisse claire sur 2 et 4, charley en croches
+  source : Native Instruments, Drum patterns (section Rock) ; lu le 2026-12-03 (https://www.native-instruments.com/blogs/blog/drum-patterns)
+  kick           X.......X.......
+  snare          ....X.......X...
+  charley-ferme  x.x.x.x.x.x.x.x.
+  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)

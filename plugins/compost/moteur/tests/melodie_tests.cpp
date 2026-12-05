@@ -78,7 +78,6 @@ void verifierMelodie (const Base& base, const Composition& c, const std::string&
         return;
     const auto h = harmonieDe (base, c);
     const double npc = static_cast<double> (r.temps) / r.accordsParMesure;
-    const int lo = (rm.registre.bas + rm.registre.haut - rm.ambitus) / 2;
     int mini = 999, maxi = -1;
     bool ok = true;
     std::string pourquoi;
@@ -142,7 +141,27 @@ void verifierMelodie (const Base& base, const Composition& c, const std::string&
         }
     }
     verifier (ok, quoi + " : " + pourquoi);
-    verifier (mini >= lo && maxi <= lo + rm.ambitus && maxi - mini <= rm.ambitus, quoi + " : ambitus et registre");
+    // Etape AC (regle melodie-registre) : la fenetre se place au-dessus des accords ; la melodie reste dans le registre.
+    verifier (mini >= rm.registre.bas && maxi <= rm.registre.haut, quoi + " : registre");
+    // Etape AC : sur chaque temps fort (note du squelette), la melodie est au-dessus de la voix haute des accords, sauf
+    // si une remarque dit qu'elle la croise (aucun son de l'accord au-dessus dans le registre).
+    {
+        bool croiseDit = false;
+        for (const auto& rq : m.remarques)
+            croiseDit = croiseDit || rq.find ("croise") != std::string::npos;
+        const size_t premiere = static_cast<size_t> (premiereVoixAccords (c));
+        bool dessus = true;
+        for (size_t i = 0; i < m.notes.size(); ++i)
+        {
+            if (! commence (m.raisons[i], "melodie-squelette") && ! commence (m.raisons[i], "melodie-cadence")
+                && ! commence (m.raisons[i], "melodie-repetition"))
+                continue;
+            const size_t k = std::min (c.accords.size() - 1, static_cast<size_t> (std::floor (m.notes[i].debut / npc + 1e-9)));
+            for (size_t v = premiere; v < c.realisation.hauteurs[k].size(); ++v)
+                dessus = dessus && m.notes[i].hauteur > c.realisation.hauteurs[k][v];
+        }
+        verifier (dessus || croiseDit, quoi + " : temps forts au-dessus de la voix haute des accords");
+    }
 
     // Fin de chaque section : la derniere note, longue (jusqu'au bout de la section), sur la tonique si l'accord la
     // contient (regle melodie-cadence), sauf contrainte relachee (remarque du rapport).

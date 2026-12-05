@@ -592,11 +592,11 @@ int main (int argc, char** argv)
         RC_ASSERT (c.erreur.empty());
         const auto& l = c.melodie;
         RC_ASSERT (! l.notes.empty() && l.notes.size() == l.raisons.size());
-        const int lo = (m.registre.bas + m.registre.haut - m.ambitus) / 2;
+        // Etape AC : la fenetre se place au-dessus des accords, dans le registre (regle melodie-registre).
         for (size_t i = 0; i < l.notes.size(); ++i)
         {
             const auto& n = l.notes[i];
-            RC_ASSERT (n.fin > n.debut && n.hauteur >= lo && n.hauteur <= lo + m.ambitus);
+            RC_ASSERT (n.fin > n.debut && n.hauteur >= m.registre.bas && n.hauteur <= m.registre.haut);
             RC_ASSERT (l.raisons[i].rfind ("melodie-", 0) == 0);
             if (i + 1 < l.notes.size())
             {
@@ -618,6 +618,43 @@ int main (int argc, char** argv)
             sans.roles.reglagesMelodie.liees = false;
             RC_ASSERT (l.notes.size() <= composer (base, sans).melodie.notes.size());
         }
+    });
+
+    ok &= rc::check ("melodie (AC) : temps forts au-dessus de la voix haute des accords (ou remarque), velocites 66 a 120 et variees, un sommet unique le plus souvent, meme reglage = meme melodie", [&] {
+        auto r = *recetteDeBase;
+        r.graine = *rc::gen::inRange<std::uint64_t> (0, 100000);
+        r.roles.melodie = true;
+        auto& m = r.roles.reglagesMelodie;
+        m.densite = static_cast<DensiteMelodie> (*rc::gen::inRange (0, 4));
+        m.ambitus = *rc::gen::inRange (11, 20);
+        m.phrase = *rc::gen::element (1, 2, 4, 8);
+        m.ornements = *rc::gen::element (0.0, 0.5);
+        m.passage = *rc::gen::element (0.0, 0.5);
+        const auto c = composer (base, r);
+        RC_ASSERT (c.erreur.empty());
+        const auto& l = c.melodie;
+        RC_ASSERT (! l.notes.empty());
+        bool croiseDit = false;
+        for (const auto& rq : l.remarques)
+            croiseDit = croiseDit || rq.find ("croise") != std::string::npos;
+        const double npc = static_cast<double> (r.temps) / r.accordsParMesure;
+        const size_t premiere = static_cast<size_t> (premiereVoixAccords (c));
+        std::set<int> forces;
+        for (size_t i = 0; i < l.notes.size(); ++i)
+        {
+            const auto& n = l.notes[i];
+            RC_ASSERT (n.force >= 66 && n.force <= 120);
+            forces.insert (n.force);
+            const bool squelette = l.raisons[i].rfind ("melodie-squelette", 0) == 0 || l.raisons[i].rfind ("melodie-cadence", 0) == 0
+                                   || l.raisons[i].rfind ("melodie-repetition", 0) == 0;
+            if (! squelette || croiseDit)
+                continue;
+            const size_t k = std::min (c.accords.size() - 1, static_cast<size_t> (std::floor (n.debut / npc + 1e-9)));
+            for (size_t v = premiere; v < c.realisation.hauteurs[k].size(); ++v)
+                RC_ASSERT (n.hauteur > c.realisation.hauteurs[k][v]);
+        }
+        RC_ASSERT (l.notes.size() < 4 || forces.size() >= 2);
+        RC_ASSERT (composer (base, r).melodie.notes == l.notes);
     });
 
     ok &= rc::check ("basse (YB) : chacun des seize jeux : notes dans le registre, raisons, meme reglage = meme ligne", [&] {

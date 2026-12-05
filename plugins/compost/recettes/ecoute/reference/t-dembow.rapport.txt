@@ -1,4 +1,4 @@
-Compost, moteur 0.20.0, format de base 1
+Compost, moteur 0.21.0, format de base 1
 Recette : Etape T : batterie dembow, basse et kick selon le patron ; la eolien, style style-hip-hop, tempo 95, mesure 4/4, graine 20261204
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

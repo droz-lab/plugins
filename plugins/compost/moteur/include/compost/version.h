@@ -4,8 +4,9 @@
 namespace compost
 {
 // Monte d'un cran (mineur) a chaque etape qui change le moteur ou ce qu'il produit (etape AA, audit du 05/12) :
-// 0.18.0 etape U, 0.19.0 etape Z (notes imposees), 0.20.0 etape ZM (melodie : forme, passage, silences, liees, glide).
-inline constexpr const char* versionMoteur = "0.20.0";
+// 0.18.0 etape U, 0.19.0 etape Z (notes imposees), 0.20.0 etape ZM (melodie : forme, passage, silences, liees, glide),
+// 0.21.0 etape AC (melodie au-dessus des accords, arche a sommet unique, dynamique de phrase).
+inline constexpr const char* versionMoteur = "0.21.0";
 
 // Format des fichiers de la base de connaissances (savoir/FORMAT.md).
 // Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.
