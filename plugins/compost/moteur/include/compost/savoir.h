@@ -108,6 +108,11 @@ struct Profil
     // Non vide : le profil est un style pesable et note (regle style-ponderation) ; le nom court affiche ("Jazz").
     // Un style repose sur au moins une table.
     std::string style;
+    // Rythme harmonique mesure (etape AD ; regle progression-repetition) : probabilite qu'une case reprenne l'accord de
+    // la case d'avant (0 : jamais, comme avant), et acceleration vers la fin de la phrase (0 : uniforme ; 1 : deux fois
+    // plus de reprises au debut de la phrase qu'en moyenne, aucune a la fin). Facultatifs dans la base.
+    double repetition = 0.0;
+    double acceleration = 0.0;
 };
 
 // Tessiture d'une voix, en hauteurs absolues (lireHauteur), bornes comprises.

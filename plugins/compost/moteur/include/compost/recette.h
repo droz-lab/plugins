@@ -74,6 +74,12 @@ struct Recette
     int sons = 3;
     bool departTonique = true;
     bool boucle = true;
+    // Etape AD : harmonie.cadence (0 a 2, 1 par defaut : la cadence telle que le style la mesure), harmonie.phrase
+    // (cases par phrase, 0 = auto), harmonie.repetition et harmonie.acceleration ("style" par defaut = -1).
+    double cadence = 1.0;
+    int phrase = 0;
+    double repetition = -1.0;
+    double acceleration = -1.0;
     std::vector<SectionRecette> sections;
 
     int voix = 0;                      // 0 = "auto"

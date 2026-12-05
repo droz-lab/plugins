@@ -15,7 +15,9 @@
         "table-rock-corpus",
         "table-billboard"
       ],
-      "style": "Pop rock"
+      "style": "Pop rock",
+      "repetition": 0.355,
+      "acceleration": 0.15
     },
     {
       "id": "classique-savante",

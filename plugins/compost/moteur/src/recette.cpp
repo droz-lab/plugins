@@ -134,6 +134,37 @@ struct Lecture
         v = x;
     }
 
+    // Nombre de "mini" a "maxi" ; avec "style" permis, le texte "style" donne -1 (la valeur du style).
+    void taux (const Vue& o, const std::string& ou, const char* nom, double mini, double maxi, bool style, double& v)
+    {
+        if (! o.hasObjectMember (nom))
+            return;
+        const auto s = o[nom];
+        const std::string attendu = (style ? "\"style\" ou " : "") + std::string ("un nombre de ") + nombreTexte (mini) + " a " + nombreTexte (maxi);
+        if (style && s.isString() && std::string (s.getString()) == "style")
+        {
+            v = -1.0;
+            return;
+        }
+        const double x = s.isInt() || s.isFloat() ? s.getWithDefault<double> (mini - 1.0) : mini - 1.0;
+        if (! std::isfinite (x) || x < mini || x > maxi)
+        {
+            signaler (ou + nom, "attendu " + attendu);
+            return;
+        }
+        v = x;
+    }
+
+    static std::string nombreTexte (double x)
+    {
+        std::string t = std::to_string (x);
+        while (t.size() > 1 && t.back() == '0')
+            t.pop_back();
+        if (! t.empty() && t.back() == '.')
+            t.pop_back();
+        return t;
+    }
+
     void textes (const Vue& o, const std::string& ou, const char* nom, std::vector<std::string>& v)
     {
         if (! o.hasObjectMember (nom))
@@ -487,12 +518,18 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue h;
     if (l.objet (o, "", "harmonie", h))
     {
-        l.champsConnus (h, "harmonie.", { "sons", "accords_par_mesure", "depart_tonique", "boucle", "motif" });
+        l.champsConnus (h, "harmonie.", { "sons", "accords_par_mesure", "depart_tonique", "boucle", "motif", "cadence", "phrase",
+                                          "repetition", "acceleration" });
         l.entier (h, "harmonie.", "sons", false, 3, 4, rec.sons);
         l.entier (h, "harmonie.", "accords_par_mesure", false, 1, 2, rec.accordsParMesure);
         l.booleen (h, "harmonie.", "depart_tonique", rec.departTonique);
         l.booleen (h, "harmonie.", "boucle", rec.boucle);
         l.texte (h, "harmonie.", "motif", false, rec.motif);
+        // Etape AD (regles progression-cadence et progression-repetition).
+        l.taux (h, "harmonie.", "cadence", 0.0, 2.0, false, rec.cadence);
+        l.entier (h, "harmonie.", "phrase", false, 0, 256, rec.phrase);
+        l.taux (h, "harmonie.", "repetition", 0.0, 0.9, true, rec.repetition);
+        l.taux (h, "harmonie.", "acceleration", 0.0, 1.0, true, rec.acceleration);
     }
     if (! l.echoue() && rec.accordsParMesure == 2 && rec.temps % 2 != 0)
         l.signaler ("harmonie.accords_par_mesure", "2 accords par mesure demandent une mesure a 2 ou 4 temps");
@@ -754,6 +791,10 @@ Demande demandeDe (const Recette& rec, size_t i)
                                     : s.progression;
     d.emprunts = s.emprunts;
     d.departTonique = rec.departTonique;
+    d.cadence = rec.cadence;
+    d.phrase = rec.phrase;
+    d.repetition = rec.repetition;
+    d.acceleration = rec.acceleration;
     d.boucle = rec.boucle;
     d.surprise = s.surprise;
     d.graine = rec.graine;
@@ -902,7 +943,9 @@ Composition composer (const Base& base, const Recette& rec)
             p.erreur = traduire (p.erreur, { { "cases", sec + (s.progression.empty() ? "accords" : "progression") },
                                              { "emprunts", sec + "emprunts" }, { "surprise", sec + "surprise" },
                                              { "profil", "style" }, { "sons", "harmonie.sons" }, { "boucle", "harmonie.boucle" },
-                                             { "departTonique", "harmonie.depart_tonique" } });
+                                             { "departTonique", "harmonie.depart_tonique" }, { "cadence", "harmonie.cadence" },
+                                             { "phrase", "harmonie.phrase" }, { "repetition", "harmonie.repetition" },
+                                             { "acceleration", "harmonie.acceleration" } });
             c.erreur = "section \"" + s.nom + "\" (sections[" + std::to_string (i) + "]) : " + p.erreur;
             return c;
         }
