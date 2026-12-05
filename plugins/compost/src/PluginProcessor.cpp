@@ -38,7 +38,7 @@ int PluginProcessor::roleDeLaPiste() const noexcept
 int PluginProcessor::roleAfficheVu() const noexcept
 {
     const int vu = roleAffiche.load();
-    if (choix (pMode, 1) == 0 && vu >= 0 && vu < compost_plugin::nbRoles && (porteesVues() & (1 << vu)) != 0)
+    if (vu >= 0 && vu < compost_plugin::nbRoles && (porteesVues() & (1 << vu)) != 0) // etape AB2 : chef et pupitre
         return vu;
     return roleDeLaPiste();
 }
@@ -1136,9 +1136,7 @@ int PluginProcessor::porteesVues() const noexcept
 
 int PluginProcessor::porteesAffichees() const noexcept
 {
-    if (choix (pMode, 1) == 0)
-        return porteesVues();
-    return (1 << roleDeLaPiste()) & ((1 << compost_plugin::nbRoles) - 1);
+    return porteesVues(); // etape AB2 : un pupitre montre aussi les autres portees, repliees (Cycle::geometrie)
 }
 
 void PluginProcessor::poserPortee (int role, bool posee)

@@ -186,13 +186,25 @@ public:
     // Choisit le role de la piste (0 a nbRoles - 1) comme un geste : Batterie allume "batterie", un autre role l'eteint et
     // regle "partie".
     void choisirRole (int role);
-    // Etape AA (question 1 du 05/12, SUPPOSE a) : la portee AFFICHEE (ses reglages dans le cadre du bas) est distincte du
-    // role JOUE. Un clic sur une portee l'affiche ; le role joue change par un geste explicite (double-clic sur le nom de
-    // la portee ou du role). Sur un chef seulement ; sur un pupitre, la portee affichee est celle qu'il joue. -1 : la
-    // portee affichee suit le role joue (choisirRole y revient). Pas dans l'etat (une vue).
+    // Etape AA, puis AB2 (question 1 du 05/12, reponse de Fx : a) : la portee AFFICHEE (ses reglages dans le cadre du bas)
+    // est distincte du role JOUE. Un clic sur une portee l'affiche, sur un chef comme sur un pupitre (on regle les autres
+    // parties depuis n'importe quelle instance ; un pupitre les renvoie au chef, synchroniserRoles) ; le role joue ne
+    // change que par le menu "joue" de l'en-tete (choisirRole). Sur un pupitre, la portee affichee est la seule ouverte,
+    // les autres sont repliees (question 2, reponse a). -1 : la portee affichee suit le role joue (choisirRole y revient).
+    // Pas dans l'etat (une vue).
     int roleAfficheVu() const noexcept;
     void afficherRole (int role) noexcept { roleAffiche = role >= 0 && role < compost_plugin::nbRoles ? role : -1; }
     std::atomic<int> roleAffiche { -1 };
+    // Etape AB2 (PALIER-5.md 3.2, question 2 a) : les reglages avances de chaque role, derriere "Plus". Bit r = "Plus"
+    // ouvert pour le role r. Garde dans l'etat ("plus_ouverts", lu avec 0 par defaut : tout replie), pas un parametre de
+    // l'hote (une vue). Fil de message.
+    std::atomic<int> plusOuverts { 0 };
+    bool plusOuvert (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && (plusOuverts.load() & (1 << role)) != 0; }
+    void ouvrirPlus (int role, bool ouvert) noexcept
+    {
+        if (role >= 0 && role < compost_plugin::nbRoles)
+            plusOuverts = ouvert ? (plusOuverts.load() | (1 << role)) : (plusOuverts.load() & ~(1 << role));
+    }
 
     // Etape W (CHAINE-5.md) : un reglage "muet" par role (idsMuets, dans l'ordre des roles), automatisable et mappable ;
     // le chef le publie, les pupitres le suivent (idsRoles). Une portee retiree ("x") : son role est muet et sa portee
@@ -209,8 +221,9 @@ public:
     std::atomic<int> portees { (1 << compost_plugin::nbRoles) - 1 };
     // Les portees a montrer : celles de l'instance sur un chef, celles du chef meneur sur un pupitre qui en voit un.
     int porteesVues() const noexcept;
-    // Etape AA (question 2 du 05/12, SUPPOSE a, decision du 03/12 "un pupitre n'affiche que sa voix") : les portees que
-    // dessine l'interface. Un chef : porteesVues ; un pupitre : la sienne seulement.
+    // Les portees que dessine l'interface (etape AA, puis AB2, question 2 du 05/12, reponse a avec la nuance de Fx) :
+    // porteesVues, chef comme pupitre ; sur un pupitre, seule la portee affichee est ouverte, les autres sont repliees en
+    // une ligne avec leur nom (Cycle::geometrie).
     int porteesAffichees() const noexcept;
     // Pose ou retire la portee d'un role (fil de l'interface) : retiree, le role devient muet ; posee, il rejoue.
     void poserPortee (int role, bool posee);

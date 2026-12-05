@@ -91,6 +91,10 @@ Version 0.1.19 (2026-12-05, etape AA de la chaine 6, audit du 05/12) : un clic a
 son nom la fait jouer ; un pupitre ne montre que sa portee ; Ecoute toujours a 0 % (question 8 b) ; sortie "Tous les roles" ; Duree, Duree de
 cet accord et Phrase en crans ; macros en 12 points ; noms de l'hote alignes sur l'interface ; macros appliquees aussi
 en export (rendu hors temps reel) ; interface plus legere (table en cache).
+Version 0.1.20 (2026-12-05, etape AB2 de la chaine 6, premiere tranche de l'epuration, PALIER-5.md) : le role joue se
+choisit dans l'en-tete ("joue", a droite du titre), un clic sur une portee l'affiche seulement, chef comme pupitre ; un
+pupitre montre sa portee ouverte et les autres repliees en une ligne ; reglages avances de chaque role derriere "Plus" ;
+libelles en minuscules 12, titres en capitales 12, reglages du role alignes sur la grille des colonnes.
 
 ## Intention
 
@@ -301,8 +305,8 @@ bandeau des motifs.
   rapport fixe. Petit menu Taille dans le bandeau superieur : 50, 75, 100, 125, 150, 200 % ; coin en bas a droite entre
   50 % et 200 % (le menu ecrit alors la taille, "83 %"). Taille gardee dans l'etat ; une taille gardee par les 0.1.6 a 0.1.12 (1100 x 780)
   garde son echelle ; une taille d'avant 0.1.6 (autre rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes en capitales 11, noms des notes
-  13, noms des portees 15, chiffrages 17 ; le pied et les boutons viennent de droz::ui, 10 et 11).
-- En-tete Droz. Bandeau superieur, le meme sur un chef et un pupitre : Mode (Chef, Pupitre), Sortie (Son role, Tous),
+  13, noms des portees 15, chiffrages 17 ; le pied et les boutons viennent de droz::ui, 10 et 11 ; depuis 0.1.20 : libelles en Hanken 12, titres en capitales 12).
+- En-tete Droz, et a droite du titre le menu "joue" (role joue par la piste, 0.1.20). Bandeau superieur, le meme sur un chef et un pupitre : Mode (Chef, Pupitre), Sortie (Son role, Tous les roles),
   Chiffrage (Classique, Moderne), Port MIDI, Redemarrage (Instantane, Mesure, Cycle), Ecoute avec un casque (volume du
   son interne), Taille, et l'etat en deux lignes (lecture et tempo ; pupitres vus, ou "Suit le chef"). Un filet dessous.
 - Bandeau des macros (0.1.14, retour 3 du 04/12 ; `src/Macros.h`), sur un chef comme sur un pupitre, 52 points de haut :
@@ -345,14 +349,19 @@ bandeau des motifs.
   et eteint quand il est muet, la portee s'efface a 35 %) et, sur un chef, "x" qui retire la portee (le role devient
   muet, ses reglages sont gardes ; pas la derniere). "+ Ajouter un role" sous la derniere portee remet une portee
   retiree. Portees posees gardees dans l'etat (`portees`), montrees aussi par les pupitres.
-- Depuis 0.1.19 (etape AA, question 1 du 05/12 : a ; le selecteur du role joue dans le bandeau superieur arrive a AB2, le double-clic est provisoire) : cliquer une portee ou son nom l'AFFICHE (nom en clair,
-  ses autres reglages dans le bandeau du bas) sans changer le role JOUE ; un double-clic sur son nom (ou sur le nom du
-  role dans le bandeau des motifs) en fait le role de la piste (`partie`, ou `batterie` pour la Batterie ; barre
-  orange). Avant : le clic changeait le role joue, piegeux en jam. Plus de curseur Role. Clic dans une case : on entend
-  son accord et, sur un chef, elle devient la case du selecteur ; clic sur un chiffrage : la meme chose ; clic sur une
-  tete de note : on l'entend seule.
-- Pupitre : sa seule portee (0.1.19, etape AA, question 2 du 05/12 : a ; les autres repliees en une ligne : AB2 ; decision du 03/12 "un pupitre n'affiche
-  que sa voix"), ni "x" ni "+" ; un clic sur son nom ouvre le menu des roles ("Cette piste joue").
+- Role joue et role affiche (0.1.20, etape AB2, question 1 du 05/12, reponse de Fx : a). Le role JOUE par la piste
+  (`partie`, ou `batterie` pour la Batterie ; barre orange sur sa portee et sur son nom en bas) se choisit dans
+  l'en-tete, a droite du titre : le menu "joue" (Accords, Basse, Arpege, Melodie, Batterie ; sur un chef, un role sans
+  portee y est grise). C'est le seul geste qui le change. Cliquer une portee ou son nom l'AFFICHE seulement (nom en
+  clair, ses reglages dans le bandeau du bas), sur un chef comme sur un pupitre : on regle les autres parties depuis
+  n'importe quelle instance (un pupitre renvoie au chef ce qu'on y change). Le double-clic sur un nom (0.1.19,
+  provisoire) et le menu des roles du pupitre ne changent plus rien. Clic dans une case : on entend son accord et, sur un
+  chef, elle devient la case du selecteur ; clic sur un chiffrage : la meme chose ; clic sur une tete de note : on
+  l'entend seule.
+- Pupitre (0.1.20, etape AB2, question 2 du 05/12 : a, avec la nuance de Fx) : la portee affichee est ouverte (au debut,
+  celle du role qu'il joue), les autres portees du chef sont repliees en une ligne fine (26 points) avec leur nom, leur
+  haut-parleur et un filet ; un clic sur une portee repliee l'ouvre (et replie l'autre) et montre ses reglages. Ni "x"
+  ni "+".
 - Curseurs a crans (retour 7) : tout reglage de 5 options au plus (mode, role, sons, duree, conduite des voix, sortie,
   chiffrage, notes communes, octaves et redemarrage de l'arpege) : toutes les options ecrites
   sous le curseur, la courante en clair, un clic sur une option la choisit, double-clic = defaut. Au-dela (accords,
@@ -398,21 +407,31 @@ bandeau des motifs.
 - Bandeau du bas, reserve aux motifs (0.1.12, retours 9 et 10 du 04/12). Chef, premiere rangee : une colonne par role,
   dans l'ordre des portees, toutes au meme niveau : le nom ("Accords : motif", "Basse : jeu", "Arpege : ordre",
   "Melodie : densite", "Batterie : patron" ; celui du role affiche en clair, celui du role joue avec sa barre orange ;
-  un clic sur le nom l'affiche, un double-clic le fait jouer, comme sur sa portee), le bouton "Clip" du role, un curseur qui passe d'un motif au
+  un clic sur le nom l'affiche, comme sur sa portee), le bouton "Clip" du role, un curseur qui passe d'un motif au
   suivant, et dessous un menu qui dit le motif en clair et le range par categories. Curseur des accords et de la
   batterie : tous les motifs (tous les patrons) du plus simple au plus dense, familles confondues (attaques par mesure ;
   SUPPOSE) ; le menu, lui, range par familles (par styles pour la batterie). Basse, arpege, melodie : les valeurs du
   reglage dans leur ordre ; menus a intitules (basse : avec les accords, notes longues, pulsation, ligne ; arpege : une
-  direction, aller-retour, vers le centre ou les bords, autour d'une note, figures). Seconde rangee : les autres
-  reglages du role choisi, sans changer de fenetre : Accords : Conduite des voix et sa phrase ("Chaque voix a son
-  chemin, comme un choeur." ou "Les voix bougent ensemble, comme un pad ou un power chord.", retour 11), puis le cycle
-  (Accords, Sons, Duree) et Notes communes ; Basse : approche, notes communes de la basse ; Arpege : vitesse, octaves,
-  gate, redemarrage ; Melodie : etendue (en notes), phrase, forme, ornements, notes de passage, silences, notes
-  repetees, glide (0.1.18) ; Batterie : basse et kick, remplissage. Pupitre : la colonne
-  de son role seule et ses autres reglages a cote, sur une rangee (rien de grise). Plus de cadre "Cycle, roles et
+  direction, aller-retour, vers le centre ou les bords, autour d'une note, figures). Seconde rangee (0.1.20, etape AB2,
+  PALIER-5.md 3.2 et 3.4) : les reglages du role affiche, sur la grille des cinq colonnes du dessus coupees en deux
+  demi-colonnes. La premiere porte le nom du role (capitales 12) et le bouton "Plus" ; les reglages en facade suivent,
+  quatre au plus ; "Plus" (devenu "Moins") ouvre une rangee dessous avec les reglages avances, sur les memes lignes
+  verticales (le bandeau grandit de 58 points, pris a la partition et au selecteur). Ouvert ou ferme, c'est garde pour
+  chaque role dans l'etat (`plus_ouverts`, bit r = role r ; absent ou illisible : tout replie). Rien ne disparait : un
+  reglage replie garde sa valeur, ses automations et ses macros. En facade / derriere "Plus" : Accords : (chef) Accords,
+  Duree, Sons, puis Conduite des voix et sa phrase ("Chaque voix a son chemin, comme un choeur." ou "Les voix bougent
+  ensemble, comme un pad ou un power chord.", retour 11) / Gate, Notes communes. Basse : Basse : approche, Notes
+  communes de la basse / (rien, pas de bouton). Arpege : Vitesse, Octaves, Gate / Redemarrage. Melodie : Etendue (en
+  notes), Phrase, Forme, Notes de passage / Ornements, Silences, Notes repetees, Glide. Batterie : Vitesse,
+  Remplissage / Basse et kick. Pupitre : meme bandeau, la colonne du motif du role affiche seule au-dessus (le cycle,
+  Accords, Duree et Sons, ne se regle que sur le chef). Plus de cadre "Cycle, roles et
   sortie" ni de panneau "Case n" a part. Les reglages des roles restent ceux du chef : le pupitre en garde un miroir, ce
   qu'on y change part au chef (comme un geste d'automation) et revient sur toutes les instances, dernier geste gagnant
   (`synchroniserRoles`, 20 fois par seconde ; muets et redemarrage compris ; SUPPOSE : l'automation se fait sur le chef).
+- Texte (0.1.20, etape AB2, PALIER-5.md 3.3, question 7 a appliquee avant la reponse) : titres de zone en capitales
+  Lexend Exa 12 (noms des roles en bas, titres du selecteur) ; libelles des reglages en minuscules, Hanken Grotesk 12,
+  gris ; plus de capitales de 11 points dans la fenetre (les pads des parties gardent les leurs, a trancher dimanche).
+  Valeurs des menus : la taille de `droz::ui` (13), 14 demanderait une PR `commun:`.
 - Info-bulle sur chaque controle ; double-clic sur un curseur = valeur par defaut. Couleurs, polices et controles de
   `droz::ui` seulement (le curseur a crans, le de, le haut-parleur des portees et le casque sont composes dans le plugin avec ses couleurs et polices :
   proposition de les verser a `droz::ui`, PR `commun:` a faire).

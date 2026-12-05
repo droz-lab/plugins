@@ -536,7 +536,7 @@ void Selecteur::paint (juce::Graphics& g)
     const auto libelle = [&g] (juce::Rectangle<int> zone, const juce::String& texte, juce::Colour couleur)
     {
         g.setColour (couleur);
-        g.setFont (droz::ui::caps (11.0f));
+        g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
         g.drawText (droz::ui::upper (texte), zone, juce::Justification::centredLeft);
     };
     // Le titre de la premiere rangee : la case choisie, et dessous ce que montrent ses cartes.

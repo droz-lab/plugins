@@ -3,9 +3,10 @@
 Responsable : fx
 
 
-> Etape AB de la chaine 6 faite (05/12, document et maquette, pas de code du plugin) : proposition d'epuration dans
-> `paliers/PALIER-5.md`, maquette a annoter pour dimanche https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK . Voir
-> "Etape AB" en fin de fichier. Etape AA faite (0.1.19). Les ornements d'accords sont l'etape AF de `paliers/CHAINE-6.md`.
+> Etape AB2 de la chaine 6 faite (05/12, Compost 0.1.20) : premiere tranche de l'epuration. Le role joue se choisit en
+> haut ("joue", a droite du titre), un clic sur une portee l'affiche seulement, un pupitre replie les autres portees,
+> "Plus" par role. Voir "Etape AB2" en fin de fichier. La suite de l'epuration attend les reponses de Fx a
+> `paliers/PALIER-5.md` section 6 (maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -54,6 +55,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   silences, notes liees, glide, etendue en notes). Fin de la chaine 5. Detail en fin de fichier.
 - v0.1.19 (2026-12-05) : etape AA de la chaine 6 (correctifs de l'audit du 05/12, sans changer la mise en page).
   Detail en fin de fichier.
+- v0.1.20 (2026-12-05) : etape AB2 de la chaine 6 (premiere tranche de l'interface epuree). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1086,3 +1088,42 @@ Chaine 6, `paliers/CHAINE-6.md`. Pas de code du plugin, pas de nouvelle version.
   saisie du chiffrage seulement case ouverte, ordre de Notes repetees, plages des gates, croix et "+ role", textes a 12.
 - Mesures (regle 17) : sans objet (pas de musique touchee). Pas de MP3.
 
+## Etape AB2 : premiere tranche de l'interface epuree (2026-12-05), version 0.1.20
+
+Chaine 6, `paliers/CHAINE-6.md`, d'apres `paliers/PALIER-5.md` section 5 et les reponses de Fx du 05/12 (questions 1 a
+et 2 a). AVANT TOUT : boucle (rien depuis le 05/12 0 h), commentaires de la maquette (aucun), notes Regis (aucune).
+
+- Role joue : un menu "joue" dans l'en-tete, a droite du titre (chef et pupitre ; sur un chef, un role sans portee y est
+  grise). C'est le seul geste qui le change. Le double-clic sur un nom de portee ou de role (provisoire depuis AA) et le
+  menu des roles du pupitre sont retires (Cycle.cpp, PluginEditor.cpp).
+- Clic sur une portee : l'affiche (ses reglages en bas), sur un chef comme sur un pupitre (`roleAfficheVu` ne depend
+  plus du mode). Un pupitre renvoie au chef ce qu'on regle (synchroniserRoles, deja la depuis R).
+- Pupitre : toutes les portees du chef (`porteesAffichees` = `porteesVues`), l'affichee ouverte, les autres repliees en
+  26 points (nom, haut-parleur, filet ; `Rangee::repliee`). Un clic sur une repliee l'ouvre. Les notes MIDI entrantes ne
+  vont jamais sur une portee repliee.
+- "Plus" par role (PALIER-5.md 3.2, question 2 a) : quatre reglages au plus en facade, le reste derriere "Plus" (bouton
+  sous le nom du role, "Moins" ouvert, sans orange). Les reglages avances prennent les demi-colonnes libres de la
+  rangee quand ils y tiennent (Arpege, Batterie, Accords d'un pupitre), sinon une rangee dessous (Melodie, Accords d'un
+  chef : la partition perd 58 points, la batterie tient encore, test). Etat : `plus_ouverts` (bit r), lu a 0 si absent
+  ou illisible, sans monter version_etat (propriete ajoutee). Repartition : FICHE.md, bandeau du bas.
+- Grille : les reglages du role sur les cinq colonnes des roles coupees en demi-colonnes (93 points), la premiere pour
+  le nom et "Plus" ; meme chose sur un pupitre (la colonne du motif du role affiche seule au-dessus).
+- Texte (PALIER-5.md 3.3, question 7 a appliquee d'avance) : libelles en Hanken 12 gris, tels qu'ecrits (majuscule
+  initiale, plus de capitales) ; titres de zone en capitales 12 (noms des roles en bas, selecteur). Pas fait : valeurs
+  en 14 (la taille des menus vient de droz::ui, PR `commun:` a proposer si Fx la veut), pads des parties (caps 10).
+- Info-bulles corrigees : partition, portees, noms des roles, Mode, Port MIDI (canaux de "Tous les roles") ; crans de
+  Sortie : "Tous les roles" en toutes lettres (question 9 a).
+- Questions 1, 2, 8, 9 contre DECISIONS.md : 1 a et 2 a faites ici ; 8 b (Ecoute a 0 % par defaut) et 9 a (sortie
+  "Tous les roles", tous les roles poses) deja justes depuis AA, verifies.
+- Tests : etapeW (clic, double-clic sans effet, menu joue), pupitre (portees repliees, clic sur une repliee), role
+  affiche sur un pupitre, nouveau test AB2 (Plus par role, meme rangee pour l'arpege, partition qui tient avec Plus
+  ouvert, etat garde et tolerant, menu joue et roles grises), ZM (Plus ouvert pour les huit reglages). ctest 8/8 local.
+- Captures avant / apres (chef et pupitre Melodie, 75, 100, 150 %, plus chef Melodie avec Plus ouvert, pupitre qui
+  affiche la batterie) : `docs/captures-ab2/` ; outil `capture_ab2.cpp` (pas compile par le depot, mode d'emploi en
+  tete). Comparees a `docs/habillage.png` : couleurs, polices et controles de droz::ui seulement.
+- Relecture par un second agent : partition trop courte avec Plus ouvert (corrige : meme rangee quand ca tient, test de
+  hauteur), menu joue pas regrise apres une automation du role (corrige), commentaires perimes (corriges), membre
+  doubleClic mort (retire), notes entrantes sur une portee repliee (corrige). Assume : libelles a majuscule initiale.
+- Mesures (regle 17) : sans objet, le moteur et le son ne changent pas. Pas de MP3.
+- Reste pour dimanche (reponses de Fx a PALIER-5.md section 6) : bandeau de l'instance compact, macros repliables,
+  ligne Morceau, selecteur d'une rangee, banque, vocabulaire, pied d'aide, point orange du role joue.

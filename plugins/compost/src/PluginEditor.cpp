@@ -27,19 +27,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             if (zonesRoles[static_cast<size_t> (r)].contains (position))
                 processor.afficherRole (r);
     };
-    contenu.doubleClic = [this] (juce::Point<int> position)
-    {
-        // Etape AA : un double-clic sur le nom d'un role : cette piste joue ce role.
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-            if (zonesRoles[static_cast<size_t> (r)].contains (position) && processor.roleDeLaPiste() != r)
-                processor.choisirRole (r);
-    };
+    // Etape AB2 : plus de double-clic sur le nom d'un role (il changeait le role joue) : seul le menu "joue" le change.
 
     contenu.aide = [this] (juce::Point<int> position)
     {
         for (int r = 0; r < compost_plugin::nbRoles; ++r)
             if (zonesRoles[static_cast<size_t> (r)].contains (position))
-                return utf8 ("Clic : les réglages de ") + utf8 (nomDuRole (r)) + utf8 (" s'affichent dessous. Double-clic : cette piste joue ce rôle (marque orange).");
+                return utf8 ("Clic : les réglages de ") + utf8 (nomDuRole (r)) + utf8 (" s'affichent dessous. Le rôle joué par cette piste "
+                             "(marque orange) se choisit en haut, « joue ».");
         return juce::String();
     };
 
@@ -97,10 +92,41 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         libelles.push_back ({ utf8 (libelle), &x, {} });
     };
 
-    // Bandeau superieur (etape W) : les reglages essentiels de l'instance. Le role se choisit en cliquant sa portee.
+    // Bandeau superieur (etape W) : les reglages essentiels de l'instance. Le role joue : le menu "joue" de l'en-tete (AB2).
     crans (mode, "mode", "Mode",
-           "Chef : compose la progression et l'impose. Pupitre : joue la partie de son rôle (cliquer sa portée), montre les "
-           "autres en gris et les réglages de son rôle (ce qu'on y change va au chef). Défaut : Chef.");
+           "Chef : compose la progression et l'impose. Pupitre : joue la partie de son rôle (choisi en haut, « joue ») ; sa "
+           "portée est ouverte, les autres repliées (un clic en ouvre une et montre ses réglages, ce qu'on y change va au "
+           "chef). Défaut : Chef.");
+    {
+        // Etape AB2 (question 1 du 05/12, reponse de Fx : a) : le role JOUE, dans l'en-tete a droite du titre. C'est le
+        // seul geste qui le change ; cliquer une portee l'affiche seulement.
+        for (const int r : Cycle::ordre)
+            joue.addItem (utf8 (nomDePortee (r)), r + 1);
+        joue.setTooltip (utf8 ("Le rôle que joue cette piste : sa partie sort en MIDI (marque orange sur sa portée). C'est le seul "
+                               "endroit qui le change : cliquer une portée montre seulement ses réglages, pour régler les autres "
+                               "parties depuis n'importe quelle instance. Sur un chef, un rôle sans portée est grisé. "
+                               "Défaut : Accords."));
+        joue.onChange = [this]
+        {
+            if (const int id = joue.getSelectedId(); id > 0 && id - 1 != processor.roleDeLaPiste())
+            {
+                cycle.jouerRole (id - 1);
+                adapter();
+            }
+        };
+        ici.addAndMakeVisible (joue);
+        plus.setButtonText (utf8 ("Plus"));
+        plus.setClickingTogglesState (false);
+        plus.setTooltip (utf8 ("Les réglages avancés du rôle affiché, sur une rangée dessous. Ouvert ou fermé, c'est gardé pour chaque "
+                               "rôle avec le morceau. Rien n'est perdu : un réglage replié garde sa valeur et ses automations."));
+        plus.onClick = [this]
+        {
+            const int r = processor.roleAfficheVu();
+            processor.ouvrirPlus (r, ! processor.plusOuvert (r));
+            adapter();
+        };
+        ici.addAndMakeVisible (plus);
+    }
     crans (redemarrage, "redemarrage", "Redémarrage",
            "Quand un changement s'entend (un autre accord, une autre progression, un réglage). Instantané : tout de suite, les "
            "notes en cours sont coupées proprement. Mesure : au début de la mesure suivante. Cycle : au retour du cycle. "
@@ -220,7 +246,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     ici.addAndMakeVisible (liste);
     ici.addAndMakeVisible (cycle);
-    cycle.setTooltip (utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle. Clic sur une portée ou son nom : cette piste joue ce rôle. Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
+    cycle.setTooltip (utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle. Clic sur une portée ou son nom : ses réglages s'affichent en bas (le rôle joué ne change pas : il se choisit en haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
     cycle.clic = [this] (int i) { ouvrirSelecteur (i); };
 
     // Bandeau du bas : les motifs de chaque role, puis les autres reglages du role choisi.
@@ -272,7 +298,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     crans (sortie, "sortie", "Sortie",
            "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, batterie 10). Tous les "
            "rôles : chaque rôle posé (non muet) sur son canal, ensemble, pour une seule piste qui joue tout. Défaut : Son rôle.",
-           { utf8 ("Son rôle"), utf8 ("Tous") });
+           { utf8 ("Son rôle"), utf8 ("Tous les rôles") }); // etape AB2 : le nom de la question 9 (reponse a)
     curseur (ecoute, "temoin", "Écoute",
              "Écoute au casque : le petit son interne, pour entendre sans synthé (clics et batterie compris). Une pré-écoute, "
              "pas une sortie : le vrai son vient du MIDI, vers les instruments du DAW. Son volume ; double-clic : 0 (muet).", 44);
@@ -482,7 +508,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Port MIDI virtuel (etape J) : propre a l'instance.
     port.setTooltip (utf8 ("Envoie aussi la sortie de cette instance sur un port MIDI du système (sous Windows : un "
                            "bouclage de Windows MIDI Services, à créer avant). Dans Live, chaque piste de son écoute ce port "
-                           "sur son canal : basse canal 1, accords canal 2 (Sortie sur 4 voix). Essai : le retard "
+                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
                            "n'est pas compensé et l'export hors temps réel ne passe pas par le port. Défaut : Coupé."));
     port.onChange = [this]
     {
@@ -713,6 +739,25 @@ void PluginEditor::releverStyles()
     }
 }
 
+void PluginEditor::releverJoue()
+{
+    // Le menu "joue" montre le role de la piste ; sur un chef, un role sans portee est grise (on ne joue pas un role
+    // retire : sa portee se remet par "+").
+    const int role = processor.roleDeLaPiste();
+    const int posees = valeur (processor, "mode") == 0 ? processor.porteesVues() : toutesLesPortees;
+    if (posees != porteesJoueVues || role != joueVu)
+    {
+        porteesJoueVues = posees;
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            joue.setItemEnabled (r + 1, (posees & (1 << r)) != 0 || r == role);
+    }
+    if (role != joueVu || joue.getSelectedId() != role + 1)
+    {
+        joue.setSelectedId (role + 1, juce::dontSendNotification);
+    }
+    joueVu = role;
+}
+
 void PluginEditor::releverFormes()
 {
     // Le menu des formes, de la plus courante a la plus rare, celles des styles allumes d'abord (regle
@@ -828,6 +873,8 @@ void PluginEditor::adapter()
     // Chef ou pupitre, et le role : ce que montre la page (placer decide de chaque controle). Rien n'est grise (retour 2).
     dernierMode = valeur (processor, "mode");
     dernierePartie = processor.roleAfficheVu();
+    dernierPlus = processor.plusOuverts.load();
+    releverJoue();
     if (dernierMode != 0 && selecteur.indice() >= 0)
         selecteur.fermer();
     else if (dernierMode == 0 && selecteur.indice() < 0)
@@ -846,8 +893,10 @@ void PluginEditor::timerCallback()
     releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
 
-    if (valeur (processor, "mode") != dernierMode || processor.roleAfficheVu() != dernierePartie)
+    if (valeur (processor, "mode") != dernierMode || processor.roleAfficheVu() != dernierePartie
+        || processor.plusOuverts.load() != dernierPlus)
         adapter();
+    releverJoue();
     releverStyles();
     releverFormes();
     if (forme.getSelectedId() != valeur (processor, "forme") + 1)
@@ -934,7 +983,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         droz::ui::drawPanel (g, cadre);
         static const char* const titres[compost_plugin::nbRoles] = { "Basse : jeu", "Accords : motif", "Arp\xc3\xa8ge : ordre",
                                                                      "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron" };
-        g.setFont (droz::ui::caps (11.0f));
+        g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
         for (int r = 0; r < compost_plugin::nbRoles; ++r)
         {
             const auto z = zonesRoles[static_cast<size_t> (r)];
@@ -948,14 +997,11 @@ void PluginEditor::peindre (juce::Graphics& g)
             g.setColour (r == partie ? c::text : c::dim); // en clair : le role affiche
             g.drawText (droz::ui::upper (utf8 (titres[r])), z.withTrimmedLeft (9), juce::Justification::centredLeft);
         }
-        if (! zoneTitreRole.isEmpty())
+        if (! zoneTitreRole.isEmpty()) // etape AB2 : le nom du role affiche au-dessus de "Plus"
         {
             g.setColour (c::text);
-            g.setFont (droz::ui::caps (11.0f));
-            g.drawText (droz::ui::upper (utf8 (nomDePortee (partie))), zoneTitreRole.withHeight (14), juce::Justification::centredLeft);
-            g.setColour (c::dim);
-            g.setFont (droz::ui::body (12.0f));
-            g.drawFittedText (utf8 ("autres r\xc3\xa9glages"), zoneTitreRole.withTrimmedTop (16).withHeight (18), juce::Justification::centredLeft, 1);
+            g.setFont (droz::ui::caps (12.0f));
+            g.drawText (droz::ui::upper (utf8 (nomDePortee (partie))), zoneTitreRole, juce::Justification::centredLeft);
         }
         if (! zonePhrase.isEmpty()) // ce que fait la conduite des voix choisie, en clair (retour 11 de Fx du 04/12)
         {
@@ -1000,7 +1046,7 @@ void PluginEditor::peindre (juce::Graphics& g)
             if (t.tonique >= 0 && t.gamme >= 0 && t.gamme < compost_plugin::nbModes)
                 texte << utf8 (" Tonalité : ") << PluginProcessor::nomsDesNotes()[t.tonique] << " "
                       << PluginProcessor::nomsDesModes()[t.gamme].toLowerCase() << ".";
-            texte << utf8 (" Clic sur le nom de la portée : le menu des rôles ; ce qu'on règle ici s'écrit dans le chef.");
+            texte << utf8 (" Clic sur une portée : elle s'ouvre avec ses réglages ; ce qu'on règle ici s'écrit dans le chef.");
         }
         else
             texte << utf8 (" : aucun chef vu dans ce processus, il se tait.");
@@ -1009,14 +1055,20 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.drawFittedText (texte, zoneTitrePupitre, juce::Justification::centredLeft, 1);
     }
 
-    g.setFont (droz::ui::caps (11.0f));
+    // Etape AB2 (PALIER-5.md 3.3, question 7 a) : les libelles en minuscules, police de texte 12, gris ; les capitales
+    // restent aux titres de zone.
+    g.setFont (droz::ui::body (12.0f));
     for (const auto& l : libelles)
     {
         if (! l.controle->isVisible())
             continue;
         g.setColour (c::dim);
-        g.drawText (droz::ui::upper (l.texte), l.zone, juce::Justification::centredLeft);
+        g.drawFittedText (l.texte, l.zone, juce::Justification::centredLeft, 1);
     }
+
+    // Le libelle du menu "joue", dans l'en-tete (etape AB2).
+    g.setColour (c::dim);
+    g.drawText (utf8 ("joue"), zoneJoue, juce::Justification::centredRight);
 }
 
 void PluginEditor::resized()
@@ -1090,15 +1142,20 @@ void PluginEditor::placer()
     zonePhrase = {};
     selecteur.setVisible (chef);
 
+    // Etape AB2 (question 1 du 05/12) : le role JOUE dans l'en-tete, a droite du titre, chef comme pupitre.
+    zoneJoue = { largeurBase / 2 + 66, (m::header - m::row) / 2, 36, m::row };
+    joue.setBounds (zoneJoue.getRight() + 6, (m::header - m::row) / 2, 150, m::row);
+    joue.setVisible (true);
+
     // Bandeau superieur (etape W) : Chef / Pupitre, Sortie, Chiffrage, Port MIDI, Redemarrage, Ecoute, Taille, etat.
     bande = area.removeFromTop (hC);
     {
         auto ligne = bande;
         colonne (ligne, 96, &mode);
-        colonne (ligne, 108, &sortie);
-        colonne (ligne, 124, &chiffrage);
+        colonne (ligne, 150, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
+        colonne (ligne, 120, &chiffrage);
         colonne (ligne, 140, &port);
-        colonne (ligne, 180, &redemarrage);
+        colonne (ligne, 168, &redemarrage);
         colonne (ligne, 124, &ecoute);
         colonne (ligne, 70, &taille);
         zoneEtat = ligne;
@@ -1164,8 +1221,8 @@ void PluginEditor::placer()
 
     // Le bandeau du bas, reserve aux motifs (etape WB, retours 9 et 10 de Fx du 04/12). Une colonne par role, dans
     // l'ordre des portees : son nom et son clip a tirer, son curseur de motif, le menu qui dit le motif. Chef : les cinq
-    // roles au meme niveau, et dessous les autres reglages du role choisi. Pupitre : son role seul, ses autres reglages
-    // a cote, sur une rangee (rien de grise, retour 2 du 03/12).
+    // roles au meme niveau, et dessous les reglages du role affiche (etape AB2 : grille et "Plus"). Pupitre : la colonne
+    // du role affiche seule, le meme bandeau de reglages dessous.
     constexpr int hNom = 16, hGlisse = 20, hMotif = hNom + 2 + hGlisse + 2 + m::row; // 64
     const auto colonneMotif = [&] (juce::Rectangle<int> col, int role)
     {
@@ -1184,82 +1241,92 @@ void PluginEditor::placer()
         menuRole.setBounds (col.removeFromTop (m::row));
         menuRole.setVisible (true);
     };
-    // Les autres reglages du role choisi, de gauche a droite dans "ligne".
-    const auto autresReglages = [&] (juce::Rectangle<int> ligne)
+
+    // Etape AB2 (PALIER-5.md 3.2 et 3.4) : les reglages du role affiche sur la grille des cinq colonnes des roles, chacune
+    // coupee en deux demi-colonnes. La premiere demi-colonne porte le nom du role et "Plus" ; les reglages en facade
+    // suivent (quatre au plus) ; "Plus" ouvre une rangee dessous avec les reglages avances, sur les memes lignes
+    // verticales. Rien ne disparait : tous les reglages restent, a un clic au plus.
+    const int largeurColonne = (area.getWidth() - 2 * m::gap - (compost_plugin::nbRoles - 1) * m::gap) / compost_plugin::nbRoles;
+    const int demi = (largeurColonne - m::gap) / 2;
+    const auto xDemi = [&] (int x0, int k) { return x0 + (k / 2) * (largeurColonne + m::gap) + (k % 2) * (demi + m::gap); };
+    struct Place { juce::Component* controle; int demis; }; // controle nul : la phrase de la conduite des voix
+    std::vector<Place> facade, avances;
+    switch (partie)
     {
-        switch (partie)
+        case compost_plugin::partieBasse:
+            facade = { { &basseApproche, 2 }, { &communesBasse, 2 } };
+            break;
+        case compost_plugin::partieArpege:
+            facade = { { &arpegeVitesse, 2 }, { &arpegeOctaves, 2 }, { &arpegeGate, 2 } };
+            avances = { { &arpegeRedemarrage, 2 } };
+            break;
+        case compost_plugin::partieMelodie:
+            facade = { { &melodieAmbitus, 2 }, { &melodiePhrase, 2 }, { &melodieForme, 1 }, { &melodiePassage, 2 } };
+            avances = { { &melodieOrnements, 2 }, { &melodieSilences, 2 }, { &melodieLiees, 2 }, { &melodieGlide, 2 } };
+            break;
+        case compost_plugin::partieBatterie:
+            facade = { { &batterieVitesse, 2 }, { &batterieRemplissage, 2 } };
+            avances = { { &batterieBasseKick, 2 } };
+            break;
+        default:
+            // Accords : sur un chef le cycle (nombre d'accords, duree, sons), puis la conduite des voix et sa phrase ; le
+            // gate et les notes communes de la piste derriere "Plus". Le cycle n'est reglable que sur le chef.
+            if (chef)
+                facade = { { &accords, 1 }, { &duree, 2 }, { &sons, 2 } };
+            facade.push_back ({ &texture, 2 });
+            facade.push_back ({ nullptr, 2 });
+            avances = { { &gateAccords, 2 }, { &communes, 2 } };
+            break;
+    }
+    const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
+    // Les reglages avances prennent les demi-colonnes libres de la rangee quand ils y tiennent (Arpege, Batterie, Accords
+    // d'un pupitre) ; sinon une rangee dessous (Melodie, Accords d'un chef), prise a la partition.
+    const auto demisDe = [] (const std::vector<Place>& v) { int n = 0; for (const auto& x : v) n += x.demis; return n; };
+    const bool memeRangee = demisDe (facade) + demisDe (avances) <= 9;
+    if (plusOuvert && memeRangee)
+        facade.insert (facade.end(), avances.begin(), avances.end());
+    const auto rangeeDeReglages = [&] (int x0, int y, const std::vector<Place>& places)
+    {
+        int k = 1; // apres la demi-colonne du nom
+        for (const auto& place : places)
         {
-            case compost_plugin::partieBasse:
-                colonne (ligne, 200, &basseApproche);
-                colonne (ligne, 150, &communesBasse);
-                break;
-            case compost_plugin::partieArpege:
-                colonne (ligne, 110, &arpegeVitesse);
-                colonne (ligne, 110, &arpegeOctaves);
-                colonne (ligne, 140, &arpegeGate);
-                colonne (ligne, 200, &arpegeRedemarrage);
-                break;
-            case compost_plugin::partieMelodie:
-                // Etape ZM : l'etendue en notes, la phrase et sa forme, puis les curseurs et les interrupteurs.
+            const int x = xDemi (x0, k);
+            const int largeur = xDemi (x0, k + place.demis - 1) + demi - x;
+            k += place.demis;
+            if (place.controle == nullptr)
             {
-                // Pupitre : la colonne de son motif prend la gauche de la rangee, les colonnes se resserrent.
-                const bool serre = ligne.getWidth() < 932;
-                colonne (ligne, serre ? 116 : 132, &melodieAmbitus);
-                colonne (ligne, serre ? 96 : 112, &melodiePhrase); // etape AA : crans de 1 a 16
-                colonne (ligne, serre ? 84 : 92, &melodieForme);
-                colonne (ligne, serre ? 84 : 100, &melodieOrnements); // etape AA : 20 points de moins chacun pour les crans
-                colonne (ligne, serre ? 84 : 100, &melodiePassage);   // de la phrase
-                colonne (ligne, serre ? 84 : 100, &melodieSilences);
-                colonne (ligne, serre ? 104 : 120, &melodieLiees);
-                colonne (ligne, serre ? 80 : 92, &melodieGlide);
+                zonePhrase = { x, y + 14, largeur, Crans::hauteur };
+                continue;
             }
-                break;
-            case compost_plugin::partieBatterie:
-                colonne (ligne, 200, &batterieBasseKick);
-                colonne (ligne, 220, &batterieVitesse); // etape YB
-                colonne (ligne, 240, &batterieRemplissage);
-                break;
-            default:
-                // Accords : la conduite des voix et sa phrase, puis sur un chef le cycle (nombre d'accords, sons, duree),
-                // et les notes communes de la piste.
-                colonne (ligne, 140, &texture);
-                zonePhrase = ligne.removeFromLeft (juce::jmin (160, ligne.getWidth())).withHeight (hC);
-                ligne.removeFromLeft (juce::jmin (m::gap, ligne.getWidth()));
-                if (chef)
-                {
-                    colonne (ligne, 60, &accords);
-                    colonne (ligne, 124, &sons);
-                    colonne (ligne, 116, &duree); // etape AA : crans 1/2, 1, 2, 4
-                }
-                colonne (ligne, 130, &gateAccords); // etape Y
-                colonne (ligne, 150, &communes);
-                break;
+            libelleDe (place.controle) = { x, y, largeur, 14 };
+            place.controle->setBounds (x, y + 14, largeur, hauteurDe (place.controle));
+            place.controle->setVisible (true);
         }
     };
-    const int largeurColonne = (area.getWidth() - 2 * m::gap - (compost_plugin::nbRoles - 1) * m::gap) / compost_plugin::nbRoles;
-    if (chef)
+    const int hReglages = hC + (plusOuvert && ! memeRangee ? 8 + hC : 0);
+    cadre = area.removeFromBottom (8 + hMotif + 8 + hReglages + 8);
     {
-        cadre = area.removeFromBottom (8 + hMotif + 8 + hC + 8);
         auto interieur = cadre.reduced (m::gap, 8);
+        const int x0 = interieur.getX();
         auto rangee = interieur.removeFromTop (hMotif);
-        for (const int role : Cycle::ordre)
-        {
-            colonneMotif (rangee.removeFromLeft (largeurColonne), role);
-            rangee.removeFromLeft (m::gap);
-        }
+        if (chef)
+            for (const int role : Cycle::ordre)
+            {
+                colonneMotif (rangee.removeFromLeft (largeurColonne), role);
+                rangee.removeFromLeft (m::gap);
+            }
+        else
+            colonneMotif (rangee.removeFromLeft (largeurColonne), partie); // pupitre : le motif du role affiche
         interieur.removeFromTop (8);
-        auto ligne = interieur.removeFromTop (hC);
-        zoneTitreRole = ligne.removeFromLeft (96);
-        ligne.removeFromLeft (m::gap);
-        autresReglages (ligne);
-    }
-    else
-    {
-        cadre = area.removeFromBottom (8 + hMotif + 8);
-        auto interieur = cadre.reduced (m::gap, 8);
-        colonneMotif (interieur.removeFromLeft (largeurColonne), partie);
-        interieur.removeFromLeft (2 * m::gap);
-        autresReglages (interieur.withTrimmedTop (hMotif - hC)); // alignes sur le menu du motif
+        const int y = interieur.getY();
+        zoneTitreRole = { x0, y, demi, 14 };
+        plus.setVisible (! avances.empty());
+        plus.setButtonText (plusOuvert ? utf8 ("Moins") : utf8 ("Plus"));
+        // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat (Plus / Moins).
+        plus.setBounds (x0, y + 14, juce::jmin (demi, 72), m::row);
+        rangeeDeReglages (x0, y, facade);
+        if (plusOuvert && ! memeRangee)
+            rangeeDeReglages (x0, y + hC + 8, avances);
     }
     area.removeFromBottom (m::gap);
 

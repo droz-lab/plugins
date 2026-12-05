@@ -72,12 +72,6 @@ public:
         if (clic && ! e.mouseWasDraggedSinceMouseDown())
             clic (e.getPosition());
     }
-    std::function<void (juce::Point<int>)> doubleClic; // etape AA : double-clic sur le nom d'un role (il devient joue)
-    void mouseDoubleClick (const juce::MouseEvent& e) override
-    {
-        if (doubleClic)
-            doubleClic (e.getPosition());
-    }
 };
 
 /** Bouton qu'on tire : au-dela de 6 points, "tirer" est appele une fois (un clip MIDI vers une piste du DAW, un accord
@@ -132,12 +126,13 @@ private:
     (Accords, Basse, Arpege, Melodie, Batterie en portee de percussion). Chaque portee montre ce que le role joue
     vraiment sur le cycle (Portee.h, ligneJouee) : les notes a leur date, un trait pour leur duree. Le chiffrage est
     au-dessus de la premiere portee, la case jouee est en orange, un trait orange suit la lecture. Cliquer une portee
-    ou son nom l'affiche : ses reglages dans le cadre du bas (PluginProcessor::afficherRole, etape AA) ; un double-clic
-    sur son nom en fait le role joue par la piste (choisirRole, marque orange). Clic sur une case : on entend
+    ou son nom l'affiche : ses reglages dans le cadre du bas (PluginProcessor::afficherRole, etape AA), chef comme pupitre ;
+    le role joue par la piste (marque orange) ne se change que par le menu "joue" de l'en-tete (etape AB2). Clic sur une case : on entend
     son accord, et sur un chef "clic" recoit l'indice dans le cycle (le selecteur s'ouvre) ; clic sur un chiffrage : la
     meme chose sans changer de role ; clic sur une note : on l'entend seule. A gauche de chaque portee : son nom, le
     haut-parleur (muet du role) et, sur un chef, "x" qui la retire (le role se tait, ses reglages sont gardes) ; "+"
-    sous la derniere en ajoute une. Sur un pupitre : sa seule portee (etape AA, decision du 03/12). Lit tout par std::atomic
+    sous la derniere en ajoute une. Sur un pupitre (etape AB2) : la portee affichee ouverte, les autres repliees en une ligne
+    fine avec leur nom ; un clic en ouvre une (et ferme l'autre). Lit tout par std::atomic
     ou par des copies prises sur le fil de message ; jamais rien du fil audio. */
 class Cycle final : public droz::ui::Visual, public juce::SettableTooltipClient, public juce::DragAndDropTarget
 {
@@ -152,7 +147,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
-    void jouerRole (int role); // etape AA : la piste joue ce role (double-clic sur un nom, menu des roles d'un pupitre)
+    void jouerRole (int role); // la piste joue ce role (etape AB2 : le menu "joue" de l'en-tete, PluginEditor)
 
     std::function<void (int)> clic; // indice dans le cycle
 
@@ -205,6 +200,7 @@ public:
         float yDoCentral = 0.0f;     // portees a hauteurs ; batterie : y de sa ligne du haut
         float ecart = 0.0f;          // batterie : entre deux lignes
         bool cleDeFa = false;
+        bool repliee = false;        // etape AB2 : pupitre, une portee qui n'est pas affichee (son nom et un filet)
     };
     struct Geometrie
     {
@@ -233,6 +229,7 @@ public:
     static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieAccords, compost_plugin::partieBasse, compost_plugin::partieArpege,
                                                             compost_plugin::partieMelodie, compost_plugin::partieBatterie };
     static constexpr float largeurNoms = 150.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
+    static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
 
     /** Place les boutons des portees (haut-parleur, x, +) et les montre selon les portees posees, chef ou pupitre.
         Appele par la minuterie de l'editeur, au changement de taille, et par les tests. */
@@ -251,6 +248,7 @@ public:
     int batterieDessinee = 0;
     std::array<int, compost_plugin::nbRoles> notesDessinees {};
     int porteesDessinees = 0;
+    int porteesRepliees = 0; // etape AB2 : pupitre, portees repliees au dernier dessin
     int notesImposeesDessinees = 0; // etape Z : notes cerclees (imposees) a la portee Accords
     /** La ligne jouee d'un role, telle que la portee la montre (tests). */
     const compost_plugin::portee::LigneJouee& ligne (int role, const compost_plugin::Table&);
@@ -289,7 +287,7 @@ private:
     Prise prise;
     double messageJusqua = 0.0;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> attachesMuets;
-    int porteesVues = -1, modeVu = -1;
+    int porteesVues = -1, modeVu = -1, afficheVu = -2;
     juce::Rectangle<int> boundsVus;
     std::uint32_t numeroPlace = 0;
 };
@@ -598,6 +596,10 @@ public:
     juce::Slider& glisseDuRole (int role) noexcept { return glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
     juce::ComboBox& menuDuRole (int role) noexcept;
     juce::Button& clipDuRole (int role) noexcept;
+    // Etape AB2 : le role JOUE, menu de l'en-tete a droite du titre (question 1 du 05/12) ; "Plus" du role affiche.
+    juce::ComboBox& menuJoue() noexcept { return joue; }
+    juce::Button& boutonPlus() noexcept { return plus; }
+    void releverJoue(); // le menu "joue" suit le role de la piste et les portees posees (minuterie, tests)
     juce::Rectangle<int> zoneDuRole (int role) const noexcept { return zonesRoles[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
     juce::Rectangle<int> cadreDesMotifs() const noexcept { return cadre; }
     juce::String phraseConduite() const; // la phrase sous "Conduite des voix" (retour 11 du 04/12)
@@ -666,8 +668,13 @@ private:
 
     // Bandeau superieur (etape W, retours 1 et 2 du 04/12) : les reglages essentiels de l'instance, discrets : Chef ou
     // Pupitre, Sortie, Chiffrage, Port MIDI, Redemarrage, Ecoute (au casque : une pre-ecoute, pas une sortie), Taille
-    // (petit menu : 50 a 200 %), et l'etat en deux lignes. Le role se choisit en cliquant sa portee (plus de curseur).
+    // (petit menu : 50 a 200 %), et l'etat en deux lignes. Le role JOUE : le menu "joue" de l'en-tete (etape AB2).
     Crans mode, redemarrage;
+    juce::ComboBox joue;          // etape AB2 : id = role + 1, dans l'ordre des portees
+    juce::Rectangle<int> zoneJoue; // son libelle, dans l'en-tete
+    int joueVu = -1, porteesJoueVues = -1;
+    // Etape AB2 (PALIER-5.md 3.2) : "Plus" ouvre les reglages avances du role affiche, sur une rangee sous les autres.
+    juce::TextButton plus;
     juce::ComboBox taille;
     juce::Rectangle<int> zoneEtat, zoneCasque;
     juce::ComboBox tonique, gamme;
@@ -704,7 +711,7 @@ private:
     // au meme niveau, un curseur qui passe d'un motif au suivant du plus simple au plus dense, et dessous un menu qui dit
     // le motif en clair et le range par categories : motif d'accords, jeu de basse, ordre d'arpege, densite de melodie,
     // patron de batterie ; a droite du nom, le clip du role a tirer vers le DAW. Seconde rangee : les autres reglages du
-    // role choisi (la portee cliquee, ou son nom ici). Sur un pupitre : son role seul, sur une rangee.
+    // role affiche (la portee cliquee, ou son nom ici), quatre en facade et "Plus" (etape AB2). Sur un pupitre : la colonne du role affiche seule.
     std::array<juce::Slider, compost_plugin::nbRoles> glisses; // indice = role
     std::vector<int> echelleMotifs, echellePatrons, echelleJeuxBasse; // position du curseur -> rang (du simple au dense)
     std::unique_ptr<juce::ParameterAttachment> attacheGlisseMotif, attacheGlissePatron, attacheGlisseBasse;
@@ -768,7 +775,7 @@ private:
     juce::Rectangle<int> bande, cadre, cadreListe, zoneTitrePupitre;
     juce::String etatCourt (bool ligneDuHaut) const; // bandeau superieur : lecture et BPM, puis pupitres vus ou chef suivi
     juce::String dernierEtat;
-    int dernierMode = -1, dernierePartie = -1;
+    int dernierMode = -1, dernierePartie = -1, dernierPlus = -1;
     juce::String derniereEmpreinte; // reglages qui changent ce que propose le selecteur
 
     juce::TooltipWindow tooltips { this, 600 };
