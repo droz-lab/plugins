@@ -3,9 +3,9 @@
 Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 **[Telecharger le Droz Software Center](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Software-Center-Setup.exe)** (Windows) : installe et met a jour tous les plugins d'un clic.
 
-| Plugin | Version | Par | Ce que ca fait | Installer |
+| Plugin | Version | Par | Description | Installer |
 |---|---|---|---|---|
-| **[Compost](plugins/compost/FICHE.md)** | 0.1.22 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
+| **[Compost](plugins/compost/FICHE.md)** | 0.1.22 | Fx | Un bon terreau | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
 | **[Droz Courbes](plugins/courbes/FICHE.md)** | 0.4.0 | Zomban | Generateur de courbes synchronisees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Courbes-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
