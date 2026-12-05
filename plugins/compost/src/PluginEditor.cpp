@@ -356,20 +356,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "note par temps fort. Noires : une par temps. Croches : une par temps, et un temps coupé en deux croches par "
           "demi-mesure. Les fins de phrase restent longues. Défaut : Rondes.",
           { { "Du plus calme au plus dense", 4 } });
-    {
-        // Etape ZM (PALIER-4.md 4.9) : l'etendue montree en notes, du bas vers le haut ; la valeur reste en demi-tons. Les
-        // textes avant le menu (qui garde ceux qu'il trouve).
-        static const char* const classes[12] = { "Do", "Do#", "R\xc3\xa9", "R\xc3\xa9#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si" };
-        const auto nomNote = [] (int h) { return utf8 (classes[((h % 12) + 12) % 12]) + juce::String (h / 12 - 2); };
-        for (int v = compost_plugin::ambitusMelodieMin; v <= compost_plugin::ambitusMelodieMax; ++v)
-        {
-            const int lo = (compost_plugin::registreMelodieBas + compost_plugin::registreMelodieHaut - v) / 2;
-            melodieAmbitus.addItem (nomNote (lo) + utf8 (" à ") + nomNote (lo + v), v - compost_plugin::ambitusMelodieMin + 1);
-        }
-    }
+    // Etape AC : l'etendue en intervalle (la fenetre se place au-dessus des accords, ses notes changent avec eux). Les
+    // textes avant le menu (qui garde ceux qu'il trouve).
+    for (int v = compost_plugin::ambitusMelodieMin; v <= compost_plugin::ambitusMelodieMax; ++v)
+        melodieAmbitus.addItem (utf8 (compost_plugin::nomEtendueMelodie (v)), v - compost_plugin::ambitusMelodieMin + 1);
     menu (melodieAmbitus, "melodie_ambitus", "Étendue",
-          "Étendue de la mélodie : de sa note la plus grave à la plus aiguë (octaves à la française : Do3 = do du milieu du "
-          "piano). Du plus resserré au plus large ; la mélodie reste au milieu de Do3 à Sol4. Défaut : la plus resserrée.");
+          "Étendue de la mélodie : l'écart entre sa note la plus grave et la plus aiguë, de la septième majeure à la "
+          "douzième. Elle chante au-dessus des accords : sa fenêtre commence sur la tonique ou la dominante, juste au-dessus "
+          "de la voix haute des accords, et monte vers un seul sommet par phrase. Défaut : la plus resserrée.");
 
     crans (melodiePhrase, "melodie_phrase", "Phrase",
            "Longueur d'une phrase en mesures : la mélodie respire et cadence à la fin de chaque phrase, la deuxième reprend "

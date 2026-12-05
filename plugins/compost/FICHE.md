@@ -86,7 +86,7 @@ s'ouvre avec les pages par defaut et sonne pareil.
 Version 0.1.18 (2026-12-04, etape ZM de la chaine 5, retour 15 de Fx) : la melodie. Densite jusqu'a la ronde (Rondes,
 defaut des instances neuves, en tete du reglage), forme de la phrase (Egale, ab, aaba, abac, Periode, Sentence,
 Melangee : les durees alternent dans la phrase), curseurs notes de passage et silences, notes repetees Liees (defaut) ou
-Rejouees, glide (notes qui se chevauchent pour le portamento d'un synthe mono), etendue montree en notes ("Mi3 a Re#4").
+Rejouees, glide (notes qui se chevauchent pour le portamento d'un synthe mono), etendue montree en notes ("Mi3 a Re#4" ; en intervalle depuis 0.1.21).
 Version 0.1.19 (2026-12-05, etape AA de la chaine 6, audit du 05/12) : un clic affiche une portee, un double-clic sur
 son nom la fait jouer ; un pupitre ne montre que sa portee ; Ecoute toujours a 0 % (question 8 b) ; sortie "Tous les roles" ; Duree, Duree de
 cet accord et Phrase en crans ; macros en 12 points ; noms de l'hote alignes sur l'interface ; macros appliquees aussi
@@ -95,6 +95,11 @@ Version 0.1.20 (2026-12-05, etape AB2 de la chaine 6, premiere tranche de l'epur
 choisit dans l'en-tete ("joue", a droite du titre), un clic sur une portee l'affiche seulement, chef comme pupitre ; un
 pupitre montre sa portee ouverte et les autres repliees en une ligne ; reglages avances de chaque role derriere "Plus" ;
 libelles en minuscules 12, titres en capitales 12, reglages du role alignes sur la grille des colonnes.
+Version 0.1.21 (2026-12-05, etape AC de la chaine 6, moteur 0.21.0) : la melodie chante au-dessus des accords. Sa
+fenetre commence sur la tonique ou la dominante, juste au-dessus de la voix haute realisee des accords (registre do4 a
+do6, avant do4 a sol5) ; chaque temps fort et chaque note d'au moins un temps reste au-dessus de cette voix, sans
+octaves suivies ; un seul sommet par phrase, aux deux tiers des mesures qui chantent ; velocites qui suivent la phrase
+(crescendo vers le sommet, plus fort dans l'aigu et sur les temps forts). L'etendue se dit en intervalle ("Octave").
 
 ## Intention
 
@@ -142,7 +147,9 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   dense en 4/4, 1/32 triolet sur 16 mesures, fait 768 notes). L'arpege joue les voix du haut (sans la voix grave). Le fil audio lit les notes
   et les joue a leur date ; une note en cours au depart ou apres un saut attaque au debut du bloc ; une nouvelle table
   entre a la mesure suivante. Velocites : basse 96, arpege 80, melodie 90 (force des notes du moteur ; melodie un peu
-  au-dessus des accords, SUPPOSE).
+  au-dessus des accords, SUPPOSE). Depuis 0.1.21 (etape AC, regle `melodie-dynamique`), la force des notes de la
+  melodie suit la phrase (66 a 120 dans le moteur, soit environ 70 a 127 en sortie) : crescendo vers le sommet puis
+  diminuendo, plus fort dans l'aigu (3 dB par octave) et sur les temps forts.
 - Melodie (etape P) : le chef la compose avec `compost::composerMelodie` (regles `melodie-*`, etape O), sur un cycle,
   memes notes que la recette avec `roles.melodie` en 4/4 a une mesure par accord (test). Grille : la mesure de l'hote
   arrondie a la noire, composee sur 2, 3 ou 4 temps (le moteur ne sait que ceux-la : 6/4 = 3 temps de deux noires,
@@ -250,7 +257,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | arpege_gate | Gate | 10 a 200 % | 10 % (80 % avant 0.1.12) | Duree de chaque note en part du pas : detache sous 100 %, lie au-dessus (coupe a la fin de l'accord). Range dans les emplacements |
 | arpege_redemarrage | Redemarrage | A chaque accord, A chaque mesure, Continu, Au plus proche | A chaque accord | Ou l'arpege repart du debut ; au plus proche : a chaque accord, sur la note la plus proche de la derniere jouee (regle `arpege-enchainement`, SUPPOSE). A deux mesures par accord, "a chaque mesure" repart toutes les deux mesures (le moteur compte la case comme une mesure). Range dans les emplacements |
 | melodie_densite | Melodie : densite | Rondes, Blanches, Noires, Croches | Rondes (Croches avant 0.1.18) | Combien de notes chante la melodie (regle `melodie-rythme`) : une par mesure, une par temps fort, une par temps, ou une par temps et un temps coupe en deux croches par demi-mesure ; une note par changement d'accord ; fins de phrase longues. Rondes en tete depuis 0.1.18 (version d'etat 9 : un etat d'avant monte d'un cran, Croches reste Croches). Range dans les emplacements (0.1.5) |
-| melodie_ambitus | Etendue (Ambitus avant 0.1.18) | 11 a 19 demi-tons, montres en notes : "Mi3 a Re#4" a "Do3 a Sol4" (octaves a la francaise) | 11, le plus bas (12 avant 0.1.12) | Ecart entre la note la plus grave et la plus aigue, au milieu du registre do4 a sol5 (regle `melodie-intervalles`) ; 19 = tout le registre. Range dans les emplacements (0.1.5) |
+| melodie_ambitus | Etendue (Ambitus avant 0.1.18) | 11 a 19 demi-tons, montres en intervalle depuis 0.1.21 : "Septieme majeure", "Octave"... "Douzieme" (en notes de 0.1.18 a 0.1.20) | 11, le plus bas (12 avant 0.1.12) | Ecart entre la note la plus grave et la plus aigue de la fenetre. Depuis 0.1.21 (etape AC, regle `melodie-registre`) la fenetre commence sur la tonique ou la dominante, juste au-dessus de la voix haute des accords, dans le registre do4 a do6 ; avant, au milieu de do4 a sol5. Range dans les emplacements (0.1.5) |
 | melodie_phrase | Phrase (crans) | 1 a 16 mesures | 4 | Longueur d'une phrase : cadence a la fin de chacune (regles `melodie-phrase`, `melodie-cadence`), la deuxieme d'une paire reprend le debut de la premiere (`melodie-repetition`). Range dans les emplacements (0.1.5). Curseur a crans de 1 a 16 (0.1.19, menu avant) |
 | melodie_ornements | Ornements | 0 a 100 % | 0 % (20 % avant 0.1.12) | Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (regle `melodie-ornement`) ; 0 : que des sons de l'accord sur les temps forts. Range dans les emplacements (0.1.5) |
 | melodie_forme | Forme | Egale, ab, aaba, abac, Periode, Sentence, Melangee | Egale | Forme rythmique de la phrase (regle `melodie-forme`) : la phrase coupee en parts, une par lettre ; b et c plus rapides ou plus lents que a ; Sentence : presentation un cran plus calme, continuation au moins deux crans plus vite ; Melangee : chaque mesure tiree a un cran pres, la meme d'une phrase a l'autre d'une paire ; les lettres se repartissent sur les mesures avant la derniere (fin longue), Sentence = Egale sous 3 mesures. Range, suivi par les pupitres. Depuis 0.1.18 (68e reglage) |
@@ -726,7 +733,9 @@ Set, repli par memoire partagee entre processus.
 - Palier 3, etape P (0.1.5). SUPPOSE : reglages de la melodie sur le chef seulement (le pupitre qui force ses
   reglages, reponse 1 c de Fx, vient avec la chaine 4) ; velocite de la melodie 90 ; "Les quatre voix" reste basse et
   accords, sans melodie (question 7 ; sorties combinables a la chaine 4) ; deux mesures par accord comptees comme deux
-  mesures du meme accord pour la melodie ; registre do4 a sol5 sans lien avec la voix haute des accords (question 8 a).
+  mesures du meme accord pour la melodie ; registre do4 a sol5 sans lien avec la voix haute des accords (question 8 a ; remplace a l'etape AC, 0.1.21 : la
+  fenetre se cale sur la voix haute realisee, registre do4 a do6, quartile haut des voix hautes, arche aux deux tiers,
+  amplitudes de la dynamique : SUPPOSE notes dans `savoir/regles/lignes.json`).
 
 - Palier 4, etape S (0.1.7, moteur seul ; `paliers/PALIER-4.md` 8.1, 8.2, 8.4). SUPPOSE : trois voix d'accord sous la
   melodie toujours, meme quand elle descend sous sol4 (la decision "au moins 3 sons" prime sur le "deux" du cadrage) ;

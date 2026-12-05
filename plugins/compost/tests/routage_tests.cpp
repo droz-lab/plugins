@@ -4064,7 +4064,7 @@ void etapeP()
         const compost::ReglagesMelodie moteur;
         defauts = defauts && moteur.densite == densiteDuReglage (densiteMelodieDefaut) && moteur.ambitus == ambitusMelodieDefaut
                   && moteur.phrase == phraseMelodieDefaut && juce::roundToInt (moteur.ornements * 100.0) == ornementsMelodieDefaut
-                  && moteur.registre.haut - moteur.registre.bas == ambitusMelodieMax;
+                  && moteur.registre.haut - moteur.registre.bas >= ambitusMelodieMax; // etape AC : do4 a do6
         verifier (partie != nullptr && partie->getParameterID() == "partie" && defauts && ranges,
                   "etape P : reglages de la melodie (defauts du moteur, ambitus au plus le registre), ranges dans les emplacements, partie reste le 33e");
     }
@@ -4086,8 +4086,9 @@ void etapeP()
             triee = triee && n.fin > n.debut && n.fin <= t.cases + 1.0e-5 && (i == 0 || n.debut >= t.melodie[i - 1].debut);
             epelee = epelee && n.lettre >= 0 && n.lettre <= 6 && ((naturels[n.lettre] + n.alteration - n.hauteur) % 12 + 12) % 12 == 0;
         }
-        verifier (ok && t.nbMelodie > 0 && t.alerte[0] == 0 && bas >= 60 && haut <= 79 && haut - bas <= 12 && triee && epelee,
-                  "etape P : melodie dans la table (do4 a sol5, une octave au plus, triee, dans le cycle, orthographiee)",
+        // Etape AC : la fenetre se place au-dessus des accords, dans le registre do4 a do6 (avant : do4 a sol5, au milieu).
+        verifier (ok && t.nbMelodie > 0 && t.alerte[0] == 0 && bas >= 60 && haut <= 84 && triee && epelee,
+                  "etape P : melodie dans la table (do4 a do6 depuis l'etape AC, triee, dans le cycle, orthographiee)",
                   juce::String (t.nbMelodie) + " notes, " + juce::String (bas) + " a " + juce::String (haut) + " " + juce::String (t.alerte));
 
         // Memes notes que la ligne de commande (recette avec "roles"), avec une basse marchante posee : la melodie est
@@ -7583,7 +7584,7 @@ void etapeAA()
                              && duree->choices == juce::StringArray { "1/2 mesure", "1 mesure", "2 mesures", "4 mesures" }
                              && juce::roundToInt (p.apvts.getRawParameterValue ("duree_accord")->load()) == 3;
         const bool noms = p.apvts.getParameter ("melodie_ambitus")->getName (64) == juce::String::fromUTF8 ("Mélodie : étendue")
-                          && p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText().contains (juce::String::fromUTF8 (" à "))
+                          && p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText() == juce::String::fromUTF8 ("Septième majeure")
                           && p.apvts.getParameter ("duree_accord")->getName (64) == juce::String::fromUTF8 ("Accords : durée")
                           && p.apvts.getParameter ("basse_jeu")->getName (64) == "Basse : jeu"
                           && p.apvts.getParameter ("batterie_patron")->getName (64) == "Batterie : patron";
@@ -7597,8 +7598,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.20.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.20.0", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.21.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.21.0 (etape AC)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7805,6 +7806,41 @@ void etapeAA()
     }
 }
 
+// Etape AC (chaine 6) : la melodie de la table chante au-dessus des accords (aucun avis de croisement ni de doublure
+// du critique sur la recette du chef par defaut avec une melodie), velocites de phrase variees, l'etendue en intervalle.
+void etapeAC()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    for (const int densite : { 0, 3 })
+    {
+        Reglages r;
+        r.melodieDensite = densite;
+        r.melodieAmbitus = 12;
+        Table t;
+        std::string err;
+        const bool ok = composerTable (base, r, t, err);
+        std::set<int> forces;
+        for (int i = 0; i < t.nbMelodie; ++i)
+            forces.insert (t.melodie[i].force);
+        std::string e2;
+        const auto texte = avecRoles (recetteDe (base, r, e2), densite == 0 ? "{ \"melodie\": { \"densite\": \"rondes\" } }"
+                                                                            : "{ \"melodie\": { \"densite\": \"croches\" } }");
+        const auto lu = compost::lireRecette (base, texte);
+        const auto c = lu ? compost::composer (base, *lu.valeur) : compost::Composition {};
+        int croisements = 0;
+        for (const auto& a : c.avis)
+            croisements += a.regle == "critique-croisement" || a.regle == "critique-doublure";
+        verifier (ok && t.nbMelodie > 0 && c && croisements == 0 && (t.nbMelodie < 4 || forces.size() >= 2),
+                  "etape AC : melodie au-dessus des accords (aucun croisement ni doublure), velocites de phrase",
+                  juce::String (t.nbMelodie) + " notes, " + juce::String (static_cast<int> (forces.size())) + " velocites, "
+                      + juce::String (croisements) + " avis " + juce::String (lu.erreur));
+    }
+    verifier (juce::String::fromUTF8 (nomEtendueMelodie (12)) == "Octave" && juce::String::fromUTF8 (nomEtendueMelodie (19)) == juce::String::fromUTF8 ("Douzième")
+                  && juce::String::fromUTF8 (nomEtendueMelodie (18)) == juce::String::fromUTF8 ("Onzième augmentée"),
+              "etape AC : l'etendue de la melodie en intervalle");
+}
+
 void etapeZM()
 {
     using namespace compost_plugin;
@@ -7999,7 +8035,8 @@ void etapeZM()
         {
             auto& etendue = editeur->menuEtendue();
             detail << etendue.getItemText (0) << " | " << etendue.getText() << " | ";
-            ok = etendue.getNumItems() == ambitusMelodieMax - ambitusMelodieMin + 1 && etendue.getItemText (0) == juce::String::fromUTF8 ("Mi3 à Ré#4")
+            ok = etendue.getNumItems() == ambitusMelodieMax - ambitusMelodieMin + 1 && etendue.getItemText (0) == juce::String::fromUTF8 ("Septième majeure")
+                 && etendue.getItemText (1) == "Octave" // etape AC : en intervalle
                  && etendue.getText() == etendue.getItemText (val (p, "melodie_ambitus") - ambitusMelodieMin);
             p.choisirRole (partieMelodie);
             p.ouvrirPlus (partieMelodie, true); // etape AB2 : silences, notes repetees et glide sont derriere "Plus"
@@ -8160,6 +8197,7 @@ int main()
     etapeZ();
     etapeZM();
     etapeAA();
+    etapeAC();
 
     {
         Banc b;

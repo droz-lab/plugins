@@ -346,13 +346,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         compost_plugin::ambitusMelodieMax, compost_plugin::ambitusMelodieNeuf,
         juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int)
                                                                        {
-                                                                           // Etape AA : en notes, comme l'interface ("Do3 à Ré4") ;
-                                                                           // la valeur reste en demi-tons.
-                                                                           static const char* const classes[12] = { "Do", "Do#", "R\xc3\xa9", "R\xc3\xa9#", "Mi", "Fa",
-                                                                                                                    "Fa#", "Sol", "Sol#", "La", "La#", "Si" };
-                                                                           const auto nom = [] (int h) { return juce::String::fromUTF8 (classes[((h % 12) + 12) % 12]) + juce::String (h / 12 - 2); };
-                                                                           const int lo = (compost_plugin::registreMelodieBas + compost_plugin::registreMelodieHaut - v) / 2;
-                                                                           return nom (lo) + juce::String::fromUTF8 (" \xc3\xa0 ") + nom (lo + v);
+                                                                           // Etape AC : en intervalle, comme l'interface (la fenetre
+                                                                           // suit les accords) ; la valeur reste en demi-tons.
+                                                                           return juce::String::fromUTF8 (compost_plugin::nomEtendueMelodie (v));
                                                                        })));
     layout.add (std::make_unique<juce::AudioParameterInt> (
         juce::ParameterID { "melodie_phrase", 1 }, juce::String::fromUTF8 ("Mélodie : phrase"), compost_plugin::phraseMelodieMin,
