@@ -25,7 +25,7 @@ bool testConnu (const std::string& nom)
                                "hasard", "calcul", "modele", "fonctions", "profils", "progression",
                                "voix", "critique", "oracle_voix",
                                "suggestions", "recette", "export_midi", "export_musicxml", "reference", "tonique",
-                               "outil_mcp", "motifs", "catalogue", "styles", "familles", "lignes", "melodie", "elastiques", "batterie", "navigateur", "formes", "tension", "ornements", "ternaire" }) // outil_mcp : outils/mcp/essais.py, test ctest compost_mcp
+                               "outil_mcp", "motifs", "catalogue", "styles", "familles", "lignes", "melodie", "elastiques", "batterie", "navigateur", "formes", "tension", "ornements", "ternaire", "groove" }) // outil_mcp : outils/mcp/essais.py, test ctest compost_mcp
         if (nom == connu)
             return true;
     return false;
@@ -59,6 +59,7 @@ int main (int argc, char** argv)
     essaisTension (argv[1], argv[2]);
     essaisOrnements (argv[1], argv[2]);
     essaisTernaire (argv[1], argv[2]);
+    essaisGroove (argv[1], argv[2]);
 
     std::cout << "moteur " << compost::versionMoteur << ", format de base " << compost::formatBase << " : "
               << (echecs == 0 ? "tout passe" : std::to_string (echecs) + " echec(s)") << "\n";

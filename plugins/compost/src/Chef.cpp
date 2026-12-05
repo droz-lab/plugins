@@ -3,6 +3,7 @@
 
 #include "compost/accords.h"
 #include "compost/batterie.h"
+#include "compost/groove.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
 #include "compost/ornements.h"
@@ -614,6 +615,7 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
         || r.ornements < 0 || r.ornements > 100
         || r.batterieSwing < 0 || r.batterieSwing > 100 || r.batterieFantomes < 0 || r.batterieFantomes > 100
         || r.batterieOuverture < 0 || r.batterieOuverture > 100
+        || r.groove < 0 || r.groove >= nbGrooves || r.melodieAccents < 0 || r.melodieAccents >= nbAccentsMelodie
         || std::any_of (r.parCase.duree.begin(), r.parCase.duree.end(), [] (int d) { return d < 0 || d >= nbDureesCase; })
         || std::any_of (r.parCase.motif.begin(), r.parCase.motif.end(), [] (int m) { return m < 0 || m > nbMotifs; })
         || r.motif < 0 || r.motif >= nbMotifs
@@ -674,6 +676,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
         j += "  \"tension\": true,\n";
     if (r.ternaire) // etape AG : la ligne de commande le pose sur son export MIDI
         j += "  \"ternaire\": true,\n";
+    if (r.groove > 0) // etape AH : la ligne de commande le pose sur son export MIDI (les accents demandent des roles)
+        j += std::string ("  \"groove\": \"") + compost::nomGroove (static_cast<compost::Groove> (std::clamp (r.groove, 0, nbGrooves - 1))) + "\",\n";
     j += "  \"graine\": " + std::to_string (r.graine) + ",\n";
     j += "  \"mesure\": \"4/4\",\n";
     j += "  \"harmonie\": { \"sons\": " + std::to_string (r.sons) + ", \"accords_par_mesure\": " + std::to_string (r.accordsParMesure)
@@ -899,7 +903,8 @@ std::optional<compost::ProfilPartie> profilDe (const compost::Composition& c)
 } // namespace
 
 bool ecrireMelodie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, const compost::LigneRole& basse,
-                    double noiresCaseBasse, Table& t, std::string& erreur, const std::vector<double>& courbe)
+                    double noiresCaseBasse, Table& t, std::string& erreur, const std::vector<double>& courbe,
+                    const compost::LigneRole& batterie)
 {
     t.nbMelodie = 0;
     erreur.clear();
@@ -965,6 +970,33 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
         rm.densite = compost::densiteSelon (rm.densite, profil->densite);
     }
     auto ligne = compost::composerMelodie (base, c, rm);
+    // Etape AH (regles accents-grille-commune, melodie-caisse-claire) : la melodie sur les accents de la batterie ou les
+    // attaques des accords (frappes de la table), en evitant la caisse claire en backbeat. Libre : comme avant.
+    if (ligne && r.melodieAccents > 0 && r.melodieAccents < nbAccentsMelodie)
+    {
+        // La batterie et la basse ont une case de "noiresCaseBasse" noires ; la melodie, de "noiresCase".
+        const double echelle = noiresCaseBasse > 0.0 ? noiresCase / noiresCaseBasse : 1.0;
+        auto remettre = [echelle] (std::vector<double> v) {
+            for (auto& d : v)
+                d *= echelle;
+            return v;
+        };
+        std::vector<double> grille;
+        if (r.melodieAccents == 1)
+            grille = remettre (compost::accentsBatterie (batterie));
+        else
+        {
+            // Les frappes du motif d'accords de la table : en part du motif ("noiresMotif" noires de l'hote ; 0 : la case).
+            compost::MotifCompile m;
+            for (int i = 0; i < std::clamp (t.nbFrappes, 0, frappesMax); ++i)
+                m.frappes.push_back ({ t.frappes[i].debut, t.frappes[i].fin, t.frappes[i].voix, t.frappes[i].force });
+            m.noires = t.noiresMotif > 1.0e-3 && noiresCaseBasse > 0.0 ? t.noiresMotif * echelle : 0.0;
+            grille = compost::attaquesAccords (m, static_cast<int> (c.accords.size()), noiresCase);
+        }
+        const auto evitees = ! batterie.notes.empty() && compost::backbeat (batterie) ? remettre (compost::caisseClaire (batterie))
+                                                                                       : std::vector<double> {};
+        compost::calerMelodie (ligne, grille, evitees, noiresCase, static_cast<double> (rm.phrase * temps));
+    }
     compost::nuancerLigne (ligne, courbe, noiresCase);
     if (! copierLigne (ligne, noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
@@ -1077,6 +1109,30 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         compost::nuancerLigne (jouee, courbe, noiresCase);
         batterieOk = copierLigne (jouee, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
     }
+    // Etape AH (regle accents-grille-commune) : les accords sur les accents de la batterie (premiere mesure du patron, une
+    // frappe de toutes les voix par accent), a la place du motif choisi ; gate des accords pose comme sur le motif. Les
+    // motifs propres a une case gardent la main.
+    if (batterieOk && r.accordsAccents)
+    {
+        const auto m = compost::motifDesAccents (batterie, 4.0);
+        if (! m.frappes.empty() && m.frappes.size() <= static_cast<size_t> (frappesMax))
+        {
+            const double g = std::clamp (r.gateAccords, 10, 100) / 100.0;
+            t.nbFrappes = static_cast<int> (m.frappes.size());
+            for (int i = 0; i < frappesMax; ++i)
+            {
+                if (i >= t.nbFrappes)
+                {
+                    t.frappes[i] = FrappeTable {};
+                    continue;
+                }
+                const auto& f = m.frappes[static_cast<size_t> (i)];
+                t.frappes[i] = FrappeTable { f.debut, f.debut + (f.fin - f.debut) * g, f.voix, f.force };
+            }
+            t.noiresMotif = m.noires;
+            t.basseTenue = false;
+        }
+    }
     if (! batterieOk)
     {
         // Pas dans l'alerte commune : une piece en 3/4 sans pupitre Batterie n'a rien a signaler. Le pupitre Batterie le dit.
@@ -1133,7 +1189,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     if (! copierLigne (arpege, noiresCase, t.arpege, t.nbArpege, "arpege", e2))
         erreur += (erreur.empty() ? "" : " ; ") + e2;
     std::string e3;
-    if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3, courbe))
+    if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3, courbe, batterieOk ? batterie : compost::LigneRole {}))
         erreur += (erreur.empty() ? "" : " ; ") + e3;
     return erreur.empty();
 }
@@ -1405,6 +1461,122 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
         swinguerFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, ternaire);
 }
 
+namespace
+{
+// Etape AH : la grille de la table (la meme case que ecrireLignes et appliquerTernaire), en noires.
+double noiresCaseTable (const Table& t) noexcept
+{
+    const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : 4.0;
+    const int temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (t.mesuresParAccord, 1, 4))), 1, 32);
+    return static_cast<double> (temps) / std::max (1, t.accordsParMesure);
+}
+
+// Les gabarits de la mesure de 4 temps ne valent qu'en 4/4 (mesure de l'hote).
+compost::Groove grooveDe (const Reglages& r, const Table& t) noexcept
+{
+    return compost::grooveSelonMesure (static_cast<compost::Groove> (std::clamp (r.groove, 0, nbGrooves - 1)),
+                                       t.mesureLignes > 0.0 ? t.mesureLignes : 4.0);
+}
+
+void forcesLigne (NoteLigne* notes, int n, double noiresCase, compost::Groove g) noexcept
+{
+    for (int i = 0; i < n; ++i)
+        notes[i].force = static_cast<std::uint8_t> (std::clamp (
+            static_cast<int> (std::lround (notes[i].force * compost::forceGroove (notes[i].debut * noiresCase, g, toleranceTable))), 1, 127));
+}
+
+void forcesFrappes (FrappeTable* frappes, int n, double noires, compost::Groove g) noexcept
+{
+    for (int i = 0; i < n; ++i)
+        frappes[i].force = std::clamp (static_cast<int> (std::lround (frappes[i].force * compost::forceGroove (frappes[i].debut * noires, g, toleranceTable))), 1, 127);
+}
+
+void datesLigne (NoteLigne* notes, int n, double noiresCase, compost::Groove g) noexcept
+{
+    if (notes == nullptr || ! (noiresCase > 1.0e-9))
+        return;
+    for (int i = 0; i < n; ++i)
+    {
+        auto& x = notes[i];
+        const double d = x.debut * noiresCase, f = x.fin * noiresCase;
+        if (compost::pasDuGroove (d, toleranceTable) < 0)
+        {
+            // Hors grille (ternaire, triolets) : l'attaque ne bouge pas ; une fin sur la grille suit (pas de chevauchement).
+            if (compost::pasDuGroove (f, toleranceTable) >= 0)
+                x.fin = static_cast<float> (std::max (d + 1.0e-6, compost::placerGroove (f, g, toleranceTable)) / noiresCase);
+            continue;
+        }
+        const double d2 = std::max (0.0, compost::placerGroove (d, g, toleranceTable));
+        double f2 = compost::placerGroove (f, g, toleranceTable);
+        if (f2 <= d2 + 1.0e-6)
+            f2 = d2 + std::max (1.0e-6, (f - d) * 0.5);
+        x.debut = static_cast<float> (d2 / noiresCase);
+        x.fin = static_cast<float> (f2 / noiresCase);
+    }
+    for (int i = 1; i < n; ++i)
+        for (int k = i; k > 0 && notes[k].debut < notes[k - 1].debut; --k)
+            std::swap (notes[k], notes[k - 1]);
+}
+
+void datesFrappes (FrappeTable* frappes, int n, double noires, compost::Groove g) noexcept
+{
+    if (! (noires > 1.0e-3))
+        return;
+    for (int i = 0; i < n; ++i)
+    {
+        auto& x = frappes[i];
+        const double d = x.debut * noires, f = x.fin * noires;
+        if (compost::pasDuGroove (d, toleranceTable) < 0)
+        {
+            if (compost::pasDuGroove (f, toleranceTable) >= 0)
+                x.fin = std::clamp (std::max (d + 1.0e-6, compost::placerGroove (f, g, toleranceTable)) / noires, x.debut, 1.0);
+            continue;
+        }
+        const double d2 = compost::placerGroove (d, g, toleranceTable);
+        const double f2 = compost::placerGroove (f, g, toleranceTable);
+        x.debut = std::clamp (d2 / noires, 0.0, 1.0);
+        x.fin = std::clamp (std::max (f2, d2 + 1.0e-6) / noires, x.debut, 1.0);
+    }
+    for (int i = 1; i < n; ++i)
+        for (int k = i; k > 0 && frappes[k].debut < frappes[k - 1].debut; --k)
+            std::swap (frappes[k], frappes[k - 1]);
+}
+} // namespace
+
+void grooverForcesTable (Table& t, const Reglages& r) noexcept
+{
+    const auto g = grooveDe (r, t);
+    if (g == compost::Groove::aucun)
+        return;
+    const double nc = noiresCaseTable (t);
+    forcesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
+    forcesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
+    forcesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
+    forcesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
+    forcesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
+    // Un motif qui dure l'accord (noiresMotif 0) : ses frappes lues sur la case.
+    forcesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif > 1.0e-3 ? t.noiresMotif : nc, g);
+    for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
+        forcesFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax),
+                       t.autres[j].noiresMotif > 1.0e-3 ? t.autres[j].noiresMotif : nc, g);
+}
+
+void grooverDatesTable (Table& t, const Reglages& r) noexcept
+{
+    const auto g = grooveDe (r, t);
+    if (g == compost::Groove::aucun)
+        return;
+    const double nc = noiresCaseTable (t);
+    datesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
+    datesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
+    datesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
+    datesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
+    datesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
+    datesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, g);
+    for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
+        datesFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, g);
+}
+
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {
     auto composee = composerRecette (base, r, erreur);
@@ -1511,7 +1683,9 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         std::memcpy (t.alerte, texte.data(), texte.size());
         t.alerte[texte.size()] = 0;
     }
+    grooverForcesTable (t, r); // etape AH : les forces du groove sur les dates droites
     appliquerTernaire (t, r); // etape AG : en dernier, sur les notes ecrites droit
+    grooverDatesTable (t, r); // etape AH : les decalages du groove, apres le ternaire
     erreur.clear();
     t.tonique = r.tonique;
     t.gamme = r.gamme;

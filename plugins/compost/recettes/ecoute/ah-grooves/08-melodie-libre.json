@@ -1,0 +1,47 @@
+{
+  "recette": 1,
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 100,
+  "graine": 20261205,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true,
+    "motif": "motif-croches"
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "croches"
+    },
+    "melodie": {
+      "densite": "croches",
+      "accents": "libre"
+    },
+    "batterie": {
+      "style": "rock",
+      "densite": 2,
+      "basse_kick": "libre"
+    }
+  },
+  "titre": "AH melodie libre"
+}

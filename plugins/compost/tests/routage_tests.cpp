@@ -7629,8 +7629,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.25.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.25.0 (etape AG)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.26.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.26.0 (etape AH)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7686,7 +7686,8 @@ void etapeAA()
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
         const int nMelodie = PluginProcessor::reglagesDuRole (partieMelodie, rangs);
-        ok = ok && nMelodie == 9 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide";
+        ok = ok && nMelodie == 10 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
+             && std::string (PluginProcessor::idsRoles[rangs[9]]) == "melodie_accents"; // etape AH : + les accents
         verifier (ok, "etape AA : reglagesDuRole complet (Y, YB, ZM compris), muets et redemarrage a aucun role");
     }
 
@@ -8516,7 +8517,7 @@ void etapeAG()
     {
         PluginProcessor p;
         const char* ids[] = { "ternaire", "batterie_swing", "batterie_fantomes", "batterie_ouverture" };
-        bool rangs = p.getParameters().size() == 80;
+        bool rangs = p.getParameters().size() >= 80; // etape AH : + groove et accents (83)
         for (int k = 0; k < 4; ++k)
             rangs = rangs && p.getParameters()[76 + k] == p.apvts.getParameter (ids[k]);
         bool ranges = true;
@@ -8710,6 +8711,143 @@ void etapeAG()
     }
 }
 
+void etapeAH()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    std::string err;
+    const auto rangDe = [] (const char* const* liste, int n, const char* id) {
+        for (int k = 0; k < n; ++k)
+            if (std::string (liste[k]) == id)
+                return k;
+        return -1;
+    };
+    // Les reglages : en fin de liste (rangs 80 a 82), defauts (aucun, motif, libre), ranges, lus ; les deux accents suivis
+    // par les pupitres (Accords et Melodie).
+    {
+        PluginProcessor p;
+        const char* ids[] = { "groove", "accords_accents", "melodie_accents" };
+        bool rangs = p.getParameters().size() == 83;
+        for (int k = 0; k < 3; ++k)
+            rangs = rangs && p.getParameters()[80 + k] == p.apvts.getParameter (ids[k]);
+        bool ranges = true;
+        for (const char* id : ids)
+            ranges = ranges && rangDe (PluginProcessor::idsEmplacement, PluginProcessor::nbReglagesEmplacement, id) >= 0;
+        const auto suivi = [] (int partie, const char* id) {
+            int roles[PluginProcessor::reglagesParRoleMax] {};
+            const int n = PluginProcessor::reglagesDuRole (partie, roles);
+            for (int i = 0; i < n; ++i)
+                if (std::string (PluginProcessor::idsRoles[roles[i]]) == id)
+                    return true;
+            return false;
+        };
+        const auto r0 = p.reglagesParametres();
+        const bool defauts = r0.groove == 0 && ! r0.accordsAccents && r0.melodieAccents == 0;
+        const auto regler = [&p] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler ("groove", 2.0f);
+        regler ("accords_accents", 1.0f);
+        regler ("melodie_accents", 2.0f);
+        const auto r1 = p.reglagesParametres();
+        const bool lus = r1.groove == 2 && r1.accordsAccents && r1.melodieAccents == 2;
+        verifier (rangs && ranges && suivi (partieAccords, "accords_accents") && suivi (partieMelodie, "melodie_accents") && defauts && lus,
+                  "etape AH : groove et accents en fin de liste, defauts, ranges, suivis, lus", juce::String (p.getParameters().size()) + " parametres");
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto r2 = q.reglagesParametres();
+        verifier (r2.groove == 2 && r2.accordsAccents && r2.melodieAccents == 2, "etape AH : etat sauve et relu");
+    }
+    Reglages ref;
+    ref.accords = 4;
+    ref.basseJeu = 6; // croches
+    ref.motif = rangDe (motifsDuPlugin, nbMotifs, "motif-croches");
+    ref.arpegeVitesse = 6; // 1/16
+    ref.batteriePatron = rangDe (patronsDuPlugin, nbPatrons, "batterie-rock");
+    Table a;
+    const bool okRef = ref.motif > 0 && composerTable (base, ref, a, err);
+    const double nc = noiresParCase (a, 4.0);
+    // Groove : Aucun = la table d'avant ; MPC 66 % : les doubles croches paires au tiers de croche, rien d'autre ne bouge,
+    // les lignes restent triees.
+    {
+        auto aucun = ref;
+        aucun.groove = 0;
+        auto mpc = ref;
+        mpc.groove = 4; // MPC 66 %
+        Table b, c;
+        composerTable (base, aucun, b, err);
+        composerTable (base, mpc, c, err);
+        const bool identique = std::memcmp (a.arpege, b.arpege, sizeof (NoteLigne) * static_cast<size_t> (a.nbArpege)) == 0 && a.nbArpege == b.nbArpege;
+        int auTiers = 0, auQuart = 0;
+        bool triee = true;
+        for (int i = 0; i < c.nbArpege; ++i)
+        {
+            const double d = c.arpege[i].debut * nc, f = d * 2.0 - std::floor (d * 2.0 + 1.0e-6); // en part de croche
+            auTiers += std::abs (f - 2.0 / 3.0) < 1.0e-3 ? 1 : 0;
+            auQuart += std::abs (f - 0.5) < 1.0e-3 ? 1 : 0;
+            triee = triee && (i == 0 || c.arpege[i].debut >= c.arpege[i - 1].debut);
+        }
+        verifier (okRef && identique && auTiers > 0 && auQuart == 0 && triee && c.nbArpege == a.nbArpege,
+                  "etape AH : groove MPC 66 %, les doubles croches de l'arpege au tiers de croche", juce::String (auTiers) + " " + juce::String (err));
+        auto accents = ref;
+        accents.groove = 8;
+        Table e;
+        composerTable (base, accents, e, err);
+        int plusFort = 0, plusDoux = 0;
+        for (int i = 0; i < std::min (e.nbArpege, a.nbArpege); ++i)
+        {
+            plusFort += e.arpege[i].force > a.arpege[i].force ? 1 : 0;
+            plusDoux += e.arpege[i].force < a.arpege[i].force ? 1 : 0;
+        }
+        verifier (plusFort > 0 && plusDoux > 0, "etape AH : groove Accents, des forces plus fortes et plus douces");
+    }
+    // Accords sur les accents de la batterie : une frappe par accent de la premiere mesure du patron.
+    {
+        auto acc = ref;
+        acc.accordsAccents = true;
+        Table b;
+        const bool ok = composerTable (base, acc, b, err);
+        std::vector<double> accents;
+        for (int i = 0; i < b.nbBatterie; ++i)
+        {
+            const double d = b.batterie[i].debut * nc;
+            const int h = b.batterie[i].hauteur;
+            if (d < 4.0 - 1.0e-6 && (h == 36 || h == 38 || h == 39 || h == 40 || h == 37) && b.batterie[i].force > compost::forceFantome
+                && std::none_of (accents.begin(), accents.end(), [d] (double x) { return std::abs (x - d) < 1.0e-4; }))
+                accents.push_back (d);
+        }
+        bool surAccents = b.nbFrappes == static_cast<int> (accents.size()) && b.noiresMotif == 4.0;
+        for (int i = 0; surAccents && i < b.nbFrappes; ++i)
+            surAccents = std::any_of (accents.begin(), accents.end(), [&] (double x) { return std::abs (x - b.frappes[i].debut * 4.0) < 1.0e-4; });
+        verifier (ok && surAccents && ! accents.empty(), "etape AH : accords sur les accents de la batterie",
+                  juce::String (b.nbFrappes) + " frappes, " + juce::String (static_cast<int> (accents.size())) + " accents");
+    }
+    // Melodie sur la batterie (rock, backbeat) : moins d'attaques sur la caisse claire, autant de notes.
+    {
+        const auto surCaisse = [nc] (const Table& t) {
+            int n = 0;
+            for (int i = 0; i < t.nbMelodie; ++i)
+                for (int j = 0; j < t.nbBatterie; ++j)
+                    if ((t.batterie[j].hauteur == 38 || t.batterie[j].hauteur == 40) && t.batterie[j].force > compost::forceFantome
+                        && std::abs (t.batterie[j].debut - t.melodie[i].debut) * nc < 1.0e-3)
+                    {
+                        ++n;
+                        break;
+                    }
+            return n;
+        };
+        auto mel = ref;
+        mel.melodieAccents = 1;
+        auto melAcc = ref;
+        melAcc.melodieAccents = 2;
+        Table b, c;
+        const bool ok = composerTable (base, mel, b, err) && composerTable (base, melAcc, c, err);
+        verifier (ok && b.nbMelodie == a.nbMelodie && surCaisse (b) < surCaisse (a) && c.nbMelodie == a.nbMelodie,
+                  "etape AH : la melodie sur la batterie evite la caisse claire en backbeat",
+                  juce::String (surCaisse (a)) + " -> " + juce::String (surCaisse (b)) + " " + juce::String (err));
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -8756,6 +8894,7 @@ int main()
     lancer ("etapeAE", etapeAE);
     lancer ("etapeAF", etapeAF);
     lancer ("etapeAG", etapeAG);
+    lancer ("etapeAH", etapeAH);
 
     {
         Banc b;

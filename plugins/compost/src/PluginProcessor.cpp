@@ -129,6 +129,9 @@ PluginProcessor::PluginProcessor()
     pBatterieSwing = apvts.getRawParameterValue ("batterie_swing");
     pBatterieFantomes = apvts.getRawParameterValue ("batterie_fantomes");
     pBatterieOuverture = apvts.getRawParameterValue ("batterie_ouverture");
+    pGroove = apvts.getRawParameterValue ("groove"); // etape AH
+    pAccordsAccents = apvts.getRawParameterValue ("accords_accents");
+    pMelodieAccents = apvts.getRawParameterValue ("melodie_accents");
     pMotif = apvts.getRawParameterValue ("motif");
     pTexture = apvts.getRawParameterValue ("texture");
     pEmplacement = apvts.getRawParameterValue ("emplacement");
@@ -530,6 +533,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "batterie_ouverture", 1 }, juce::String::fromUTF8 ("Batterie : ouverture du charley"),
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
+    // Etape AH, en fin de liste (regles groove-gabarits, accents-grille-commune, melodie-caisse-claire) : le groove de
+    // toute la piste ; les accords et la melodie sur les accents. Defauts : la table d'avant. Ranges dans les
+    // emplacements ; les deux accents suivis par les pupitres.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "groove", 1 }, "Groove",
+        juce::StringArray { "Aucun", "MPC 54 %", "MPC 58 %", "MPC 62 %", "MPC 66 %", "MPC 71 %", juce::String::fromUTF8 ("En arrière"),
+                            "En avant", "Accents" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "accords_accents", 1 }, juce::String::fromUTF8 ("Accords : accents"),
+        juce::StringArray { "Motif", "Batterie" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "melodie_accents", 1 }, juce::String::fromUTF8 ("Mélodie : accents"),
+        juce::StringArray { "Libre", "Batterie", "Accords" }, 0));
 
     return layout;
 }
@@ -639,6 +655,9 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.batterieSwing = juce::jlimit (0, 100, juce::roundToInt (pBatterieSwing->load() * 100.0f));
     r.batterieFantomes = juce::jlimit (0, 100, juce::roundToInt (pBatterieFantomes->load() * 100.0f));
     r.batterieOuverture = juce::jlimit (0, 100, juce::roundToInt (pBatterieOuverture->load() * 100.0f));
+    r.groove = choix (pGroove, compost_plugin::nbGrooves - 1); // etape AH
+    r.accordsAccents = choix (pAccordsAccents, 1) == 1;
+    r.melodieAccents = choix (pMelodieAccents, compost_plugin::nbAccentsMelodie - 1);
     const double mesure = vuMesureNoires.load();
     r.mesureNoires = std::isfinite (mesure) && mesure > 0.0 ? mesure : 4.0;
     return r;
@@ -746,7 +765,10 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "accords_ornement", "accords_ornements",
                                                         // Etape AG : ternaire, swing, fantomes, ouverture du charley
                                                         // (absents : ceux de l'etat, ou leur defaut).
-                                                        "ternaire", "batterie_swing", "batterie_fantomes", "batterie_ouverture" };
+                                                        "ternaire", "batterie_swing", "batterie_fantomes", "batterie_ouverture",
+                                                        // Etape AH : groove, accents des accords et de la melodie
+                                                        // (absents : ceux de l'etat, ou leur defaut).
+                                                        "groove", "accords_accents", "melodie_accents" };
 
 compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie)
 {
@@ -764,11 +786,15 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int 
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
     r.poids = compost_plugin::poidsEffectifs (r.poids);
-    r.rythmeHarmonique = entier (nbReglagesEmplacement - 8, 0, 2); // etape AD
-    r.energie = entier (nbReglagesEmplacement - 7, 0, compost_plugin::nbEnergies - 1); // etape AE
-    r.ornementType = entier (nbReglagesEmplacement - 6, 0, compost_plugin::nbTypesOrnement - 1); // etape AF
-    r.ornements = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[nbReglagesEmplacement - 5] * 100.0f));
-    r.ternaire = entier (nbReglagesEmplacement - 4, 0, 1) == 1; // etape AG (le ternaire change la table des accords)
+    r.rythmeHarmonique = entier (nbReglagesEmplacement - 11, 0, 2); // etape AD
+    r.energie = entier (nbReglagesEmplacement - 10, 0, compost_plugin::nbEnergies - 1); // etape AE
+    r.ornementType = entier (nbReglagesEmplacement - 9, 0, compost_plugin::nbTypesOrnement - 1); // etape AF
+    r.ornements = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[nbReglagesEmplacement - 8] * 100.0f));
+    r.ternaire = entier (nbReglagesEmplacement - 7, 0, 1) == 1; // etape AG (le ternaire change la table des accords)
+    // Etape AH : le groove et les accents changent la table aussi.
+    r.groove = entier (nbReglagesEmplacement - 3, 0, compost_plugin::nbGrooves - 1);
+    r.accordsAccents = entier (nbReglagesEmplacement - 2, 0, 1) == 1;
+    r.melodieAccents = entier (nbReglagesEmplacement - 1, 0, compost_plugin::nbAccentsMelodie - 1);
     r.partie = partie;
     r.cases = e.cases;
     r.parCase = e.parCase;
@@ -1203,7 +1229,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     // Etape AF : les ornements d'accords.
     "accords_ornement", "accords_ornements",
     // Etape AG : swing, force des fantomes, ouverture du charley.
-    "batterie_swing", "batterie_fantomes", "batterie_ouverture"
+    "batterie_swing", "batterie_fantomes", "batterie_ouverture",
+    // Etape AH : les accents des accords et de la melodie.
+    "accords_accents", "melodie_accents"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -1247,9 +1275,9 @@ int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax
 {
     static constexpr int basse[] = { 2, 3 };
     static constexpr int arpege[] = { 4, 5, 6, 7, 8 };
-    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28 };
+    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35 }; // etape AH : accents
     static constexpr int batterie[] = { 13, 14, 15, 23, 31, 32, 33 }; // etape AG : swing, fantomes, ouverture
-    static constexpr int accords[] = { 0, 1, 22, 29, 30 }; // etape AF : type et quantite des ornements
+    static constexpr int accords[] = { 0, 1, 22, 29, 30, 34 }; // etape AF : type et quantite des ornements ; AH : accents
     const auto copier = [&rangs] (const auto& liste)
     {
         int n = 0;

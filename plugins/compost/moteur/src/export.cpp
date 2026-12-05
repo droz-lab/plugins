@@ -307,8 +307,11 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     std::vector<std::vector<Note>> notes (static_cast<size_t> (pistes));
     // Un motif autre que le plaque (regle motif-lecture) : les notes viennent de compost::rythmer, une piste a la fois,
     // avec la force de chaque frappe. Sans motif, le chemin d'avant, a l'octet.
-    const Motif* motif = r.motif.empty() ? nullptr : base.motif (r.motif);
-    const auto compile = motif != nullptr ? compiler (*motif) : MotifCompile {};
+    // Etape AH (regle accents-grille-commune) : harmonie.accents "batterie" : le motif des accents de la batterie.
+    const auto compile = motifDesAccords (base, c);
+    // Etape AH : les gabarits de la mesure de 4 temps ne valent qu'en 4/4.
+    const Groove groove = grooveSelonMesure (r.groove, static_cast<double> (r.temps));
+    const bool avecMotif = ! compile.frappes.empty();
     // Etape AF (regle accords-ornements) : avec des ornements, les notes des accords passent par compost::orner. Sans
     // motif, le plaque (un accord repris tient, comme le chemin d'avant).
     const std::vector<int> gamme = gammeAbsolue (base, r);
@@ -317,8 +320,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         const double noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
         MotifCompile plaqueCompile;
         plaqueCompile.frappes.push_back ({ 0.0, 1.0, voixToutes, forceAttaque });
-        const MotifCompile& jeu = motif != nullptr ? compile : plaqueCompile;
-        const bool avecPlaque = motif == nullptr || plaque (compile);
+        const MotifCompile& jeu = avecMotif ? compile : plaqueCompile;
+        const bool avecPlaque = ! avecMotif || plaque (compile);
         auto hauteurs = c.realisation.hauteurs;
         int decalage = premiere;
         if (c.basseLibre)
@@ -351,7 +354,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                                                                                               nr.debut / noiresParCase) });
         }
     }
-    else if (motif != nullptr && ! plaque (compile))
+    else if (avecMotif && ! plaque (compile))
     {
         const double noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
         // Basse libre (voix elastiques) : rythmer lit la voix 0 comme la basse du motif ; on lui donne une voix de basse
@@ -409,6 +412,14 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         }
     }
 
+    // Etape AH (regle groove-gabarits) : les forces du groove, lues sur les dates droites (avant le ternaire).
+    if (groove != Groove::aucun)
+        for (auto& liste : notes)
+            for (auto& note : liste)
+            {
+                const int v = note.velocite >= 0 ? note.velocite : r.velocite;
+                note.velocite = std::clamp (static_cast<int> (std::lround (v * forceGroove (static_cast<double> (note.debut) / ticksNoire, groove))), 1, 127);
+            }
     // Etape AG : les accords en ternaire (dates en tics, ramenees en noires pour le calcul commun).
     if (r.ternaire)
         for (auto& liste : notes)
@@ -421,6 +432,20 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                 ternariser (une, 1.0);
                 note.debut = static_cast<std::uint32_t> (std::llround (une[0].debut * ticksNoire));
                 note.fin = std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * ticksNoire)));
+            }
+
+    // Etape AH : les decalages du groove, apres le ternaire (seules les notes restees sur la grille des doubles croches).
+    if (groove != Groove::aucun)
+        for (auto& liste : notes)
+            for (auto& note : liste)
+            {
+                NoteRythmee x;
+                x.debut = static_cast<double> (note.debut) / ticksNoire;
+                x.fin = static_cast<double> (note.fin) / ticksNoire;
+                std::vector<NoteRythmee> une { x };
+                grooverDates (une, groove);
+                note.debut = static_cast<std::uint32_t> (std::llround (std::max (0.0, une[0].debut) * ticksNoire));
+                note.fin = std::min (fin, std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * ticksNoire))));
             }
 
     std::vector<std::uint8_t> o;
@@ -469,7 +494,9 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     {
         std::vector<Note> liste;
         auto notesLigne = l.notes;
+        grooverForces (notesLigne, groove); // etape AH : forces sur les dates droites
         ternariser (notesLigne, sw);
+        grooverDates (notesLigne, groove);  // etape AH : decalages apres le ternaire
         for (const auto& nr : notesLigne)
         {
             const auto d = static_cast<std::uint32_t> (std::llround (nr.debut * ticksNoire));

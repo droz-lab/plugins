@@ -133,6 +133,14 @@ enum class FormePhrase
     melangee   // chaque mesure tiree autour de la densite choisie, la meme d'une phrase a l'autre d'une paire
 };
 
+// Etape AH (regle accents-grille-commune) : la grille d'attaques que la melodie prend (compost/groove.h, calerMelodie).
+enum class AccentsMelodie
+{
+    libre,     // la melodie telle que composee (avant l'etape AH)
+    batterie,  // sur les accents de la batterie (kick, caisse claire), en evitant la caisse claire en backbeat
+    accords    // sur les attaques des accords (leur motif), en evitant la caisse claire en backbeat
+};
+
 struct ReglagesMelodie
 {
     DensiteMelodie densite = DensiteMelodie::croches;
@@ -151,6 +159,8 @@ struct ReglagesMelodie
     // Etape AE (regle tension-roles) : la fenetre de la melodie part de "elevation" demi-tons plus haut au-dessus des
     // accords (le refrain chante plus haut). 0 : comme avant.
     int elevation = 0;
+    // Etape AH : libre = comme avant, a la note pres.
+    AccentsMelodie accents = AccentsMelodie::libre;
 };
 
 // Batterie (paliers/PALIER-4.md 7, etape T ; compost/batterie.h).

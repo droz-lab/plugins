@@ -306,7 +306,7 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         roles.melodie = true;
         auto& rm = roles.reglagesMelodie;
         l.champsConnus (me, "roles.melodie.", { "densite", "ambitus", "phrase", "registre", "ornements", "forme", "passage",
-                                                       "silences", "liees", "glide" });
+                                                       "silences", "liees", "glide", "accents" });
         // Etape ZM : "rondes" au bout de la liste (meme rang que compost::DensiteMelodie).
         if (const int d = choix (l, me, "roles.melodie.", "densite", { "blanches", "noires", "croches", "rondes" }); d >= 0)
             rm.densite = static_cast<DensiteMelodie> (d);
@@ -349,6 +349,9 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
             }
         l.booleen (me, "roles.melodie.", "liees", rm.liees);
         l.booleen (me, "roles.melodie.", "glide", rm.glide);
+        // Etape AH (regles accents-grille-commune, melodie-caisse-claire).
+        if (const int a = choix (l, me, "roles.melodie.", "accents", { "libre", "batterie", "accords" }); a >= 0)
+            rm.accents = static_cast<AccentsMelodie> (a);
     }
     Vue ba;
     if (! l.echoue() && l.objet (ro, "roles.", "batterie", ba))
@@ -476,9 +479,20 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Recette rec;
     const Vue o = racine;
     l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "styles", "tempo", "graine", "mesure", "harmonie",
-                             "sections", "voix", "export", "roles", "tension", "ternaire" });
+                             "sections", "voix", "export", "roles", "tension", "ternaire", "groove" });
     l.booleen (o, "", "tension", rec.tension); // etape AE
     l.booleen (o, "", "ternaire", rec.ternaire); // etape AG (regle rythme-ternaire)
+    if (o.hasObjectMember ("groove")) // etape AH (regle groove-gabarits)
+    {
+        const std::string g = o["groove"].isString() ? std::string (o["groove"].getString()) : std::string();
+        if (! lireGroove (g, rec.groove))
+        {
+            std::string attendu;
+            for (int i = 0; i < nbGrooves; ++i)
+                attendu += std::string (attendu.empty() ? "" : ", ") + "\"" + nomGroove (static_cast<Groove> (i)) + "\"";
+            l.signaler ("groove", "attendu " + attendu);
+        }
+    }
     int format = 0;
     l.entier (o, "", "recette", true, 1, 1, format);
     l.texte (o, "", "titre", false, rec.titre);
@@ -530,7 +544,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     if (l.objet (o, "", "harmonie", h))
     {
         l.champsConnus (h, "harmonie.", { "sons", "accords_par_mesure", "depart_tonique", "boucle", "motif", "cadence", "phrase",
-                                          "repetition", "acceleration", "ornements" });
+                                          "repetition", "acceleration", "ornements", "accents" });
         l.entier (h, "harmonie.", "sons", false, 3, 4, rec.sons);
         l.entier (h, "harmonie.", "accords_par_mesure", false, 1, 2, rec.accordsParMesure);
         l.booleen (h, "harmonie.", "depart_tonique", rec.departTonique);
@@ -541,6 +555,9 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         l.entier (h, "harmonie.", "phrase", false, 0, 256, rec.phrase);
         l.taux (h, "harmonie.", "repetition", 0.0, 0.9, true, rec.repetition);
         l.taux (h, "harmonie.", "acceleration", 0.0, 1.0, true, rec.acceleration);
+        // Etape AH (regle accents-grille-commune) : "accents": "motif" (defaut) ou "batterie".
+        if (const int a = choix (l, h, "harmonie.", "accents", { "motif", "batterie" }); a >= 0)
+            rec.accentsAccords = a == 1;
         // Etape AF (regle accords-ornements) : "ornements": { "type": ..., "quantite": 0 a 1 }. Absent : aucun.
         Vue orn;
         if (! l.echoue() && l.objet (h, "harmonie.", "ornements", orn))
@@ -805,6 +822,11 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         lireRoles (l, ro, base, systeme, rec.roles);
     if (! l.echoue() && rec.sortiesDonnees && rec.roles.aucun())
         l.signaler ("export.sorties", "sert quand des roles sont poses (section \"roles\")");
+    // Etape AH : les accents de la batterie demandent une batterie.
+    if (! l.echoue() && rec.accentsAccords && ! rec.roles.batterie)
+        l.signaler ("harmonie.accents", "\"batterie\" demande une batterie (roles.batterie)");
+    if (! l.echoue() && rec.roles.melodie && rec.roles.reglagesMelodie.accents == AccentsMelodie::batterie && ! rec.roles.batterie)
+        l.signaler ("roles.melodie.accents", "\"batterie\" demande une batterie (roles.batterie)");
 
     if (l.echoue())
     {
@@ -1047,6 +1069,8 @@ Composition composer (const Base& base, const Recette& lue)
             c.erreur = c.batterie.erreur;
             return c;
         }
+        if (rec.accentsAccords) // etape AH : sur le patron tel quel
+            c.motifAccents = motifDesAccents (c.batterie, static_cast<double> (rec.temps));
     }
     if (rec.roles.basse)
     {
@@ -1076,6 +1100,22 @@ Composition composer (const Base& base, const Recette& lue)
         {
             c.erreur = c.melodie.erreur;
             return c;
+        }
+        // Etape AH (regles accents-grille-commune, melodie-caisse-claire) : la melodie sur les accents de la batterie ou
+        // des accords ; en backbeat, elle evite la caisse claire. Libre : comme avant.
+        const auto& rm = rec.roles.reglagesMelodie;
+        if (rm.accents != AccentsMelodie::libre)
+        {
+            const double parCase = static_cast<double> (rec.temps) / rec.accordsParMesure;
+            std::vector<double> grille;
+            if (rm.accents == AccentsMelodie::batterie)
+                grille = accentsBatterie (c.batterie);
+            else
+                grille = attaquesAccords (motifDesAccords (base, c), static_cast<int> (c.accords.size()), parCase);
+            const auto evitees = rec.roles.batterie && backbeat (c.batterie) ? caisseClaire (c.batterie) : std::vector<double> {};
+            const int n = calerMelodie (c.melodie, grille, evitees, parCase, static_cast<double> (rm.phrase * rec.temps));
+            c.melodie.remarques.push_back ("accents (" + std::string (nomAccentsMelodie (rm.accents)) + ") : " + std::to_string (n)
+                                           + " attaques calees" + (evitees.empty() ? "" : ", caisse claire evitee (backbeat)"));
         }
         c.avis = critiquerMelodieAccords (base, c);
     }
@@ -1109,6 +1149,15 @@ Composition composer (const Base& base, const Recette& lue)
         c.erreur = "champ \"export.sorties\" : voix separees : " + std::to_string (c.realisation.voix - premiereVoixAccords (c))
                    + " voix d'accord et les roles demandent plus de 15 canaux (le 10 est la batterie) : moins de voix, ou \"roles\"";
     return c;
+}
+
+MotifCompile motifDesAccords (const Base& base, const Composition& c)
+{
+    const auto& r = c.recette;
+    if (r.accentsAccords && r.roles.batterie && ! c.motifAccents.frappes.empty())
+        return c.motifAccents; // une batterie sans accent : le motif choisi, comme le plugin
+    const Motif* m = r.motif.empty() ? nullptr : base.motif (r.motif);
+    return m != nullptr ? compiler (*m) : MotifCompile {};
 }
 
 int premiereVoixAccords (const Composition& c)

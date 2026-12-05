@@ -1,4 +1,4 @@
-Compost, moteur 0.25.0, format de base 1
+Compost, moteur 0.26.0, format de base 1
 Recette : Punk en la majeur (etape K2, table Chordonomicon) ; la ionien, style style-punk, tempo 170, mesure 4/4, graine 3
 Styles peses : style-punk 1.00
 

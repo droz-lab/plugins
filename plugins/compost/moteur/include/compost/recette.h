@@ -1,6 +1,7 @@
 #pragma once
 
 #include "compost/accords.h"
+#include "compost/groove.h"
 #include "compost/lignes.h"
 #include "compost/ornements.h"
 #include "compost/progression.h"
@@ -92,6 +93,11 @@ struct Recette
     // Etape AG (regle rythme-ternaire ; question 25 a) : toute la piece en ternaire, a l'export MIDI (la partition et le
     // rapport restent ecrits droit). Faux : comme avant, a l'octet.
     bool ternaire = false;
+    // Etape AH (regles groove-gabarits, accents-grille-commune) : le groove de toute la piece, pose a l'export MIDI
+    // ("groove", racine ; aucun : comme avant, a l'octet) ; les accords sur les accents de la batterie
+    // ("harmonie.accents": "batterie" ; faux : leur motif, comme avant).
+    Groove groove = Groove::aucun;
+    bool accentsAccords = false;
     ReglagesOrnements ornements;       // etape AF : harmonie.ornements (quantite 0 : aucun, l'export d'avant)
 
     int voix = 0;                      // 0 = "auto"
@@ -114,6 +120,11 @@ struct Recette
     Roles roles;
 };
 
+// Etape AH : le motif que jouent les accords de la composition (harmonie.accents "batterie" : les accents de la batterie ;
+// sinon harmonie.motif compile ; sans motif : vide, le plaque).
+struct Composition;
+MotifCompile motifDesAccords (const Base&, const Composition&);
+
 // Lit une recette JSON. Un champ inconnu, d'un mauvais type ou hors bornes, un mode, un style, une tonique
 // ou un profil d'ecriture absents de la base : erreur qui nomme le champ, aucune recette rendue.
 Lu<Recette> lireRecette (const Base&, std::string_view json);
@@ -128,6 +139,9 @@ struct Composition
     Realisation realisation;
     LigneRole basse, arpege, melodie;          // les lignes des roles poses (recette.roles), vides sinon
     LigneRole batterie;                        // la batterie (hauteur = note General MIDI, canal 10), vide sinon
+    // Etape AH : le motif des accents de la batterie (harmonie.accents "batterie"), pris sur le patron avant les reglages
+    // de jeu et la tension (une note fantome rendue plus forte ne devient pas un accent). Vide sinon.
+    MotifCompile motifAccents;
     // Voix elastiques : la basse posee joue a part (la realisation ne contient que des voix d'accord) ; sinon la voix
     // grave de la realisation est celle de la basse quand une basse est posee, comme avant.
     bool basseLibre = false;

@@ -470,6 +470,22 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "valeurs d'un temps et plus ne bougent pas, les triolets non plus. Le clip glissé est en ternaire aussi. Défaut : "
            "Droites.",
            { "Droites", "Ternaires" });
+    // Etape AH (regles groove-gabarits, accents-grille-commune, melodie-caisse-claire).
+    menu (groove, "groove", "Groove",
+          "Groove de toute la piste : un gabarit qui décale et nuance chaque double croche, pour tous les rôles (le clip glissé "
+          "aussi). MPC 54 à 71 % : le swing de la MPC de Roger Linn, la seconde double croche de chaque croche retardée (54 % "
+          "détend sans sonner swing, 66 % = triolet). En arrière / En avant : les temps 2 et 4 un peu après ou avant "
+          "(laid-back, pushed). Accents : la force suit les temps (le 1 plus fort, les doubles croches plus douces). En "
+          "Croches ternaires, le swing MPC n'ajoute rien. Défaut : Aucun.");
+    crans (accordsAccents, "accords_accents", "Accents",
+           "Rythme des accords. Motif : le motif choisi. Batterie : les accords frappent sur les accents de la batterie (kick "
+           "et caisse claire de la première mesure du patron, sans les notes fantômes), pour que tout le groupe tape ensemble. "
+           "Un motif propre à une case garde la main. Défaut : Motif.");
+    crans (melodieAccents, "melodie_accents", "Accents",
+           "Grille de la mélodie. Libre : comme composée. Batterie : chaque note proche d'un accent de la batterie (à une double "
+           "croche au plus) s'y pose. Accords : sur les attaques des accords. Avec une caisse claire sur 2 et 4 (backbeat), la "
+           "mélodie évite de la doubler et appuie plutôt 1, 3 ou les contretemps, sauf la dernière note de la phrase. "
+           "Défaut : Libre.");
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -1170,7 +1186,7 @@ void PluginEditor::placer()
                                      &melodieSilences, &melodieLiees, &melodieGlide, &clipBasse, &clipAccords, &clipArpege,
                                      &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
-                                     &clipBatterie };
+                                     &accordsAccents, &melodieAccents, &groove, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     for (auto& g : glisses)
@@ -1190,18 +1206,24 @@ void PluginEditor::placer()
     bande = area.removeFromTop (hC);
     {
         auto ligne = bande;
-        // Etape AG : colonnes resserrees pour faire place aux Croches (l'etat garde sa place a droite).
-        colonne (ligne, 86, &mode);
-        colonne (ligne, 124, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
-        colonne (ligne, 110, &chiffrage);
+        // Etape AG : colonnes resserrees pour faire place aux Croches ; etape AH : encore, pour le Groove (l'etat garde sa
+        // place a droite).
+        colonne (ligne, 76, &mode);
+        colonne (ligne, 112, &sortie); // etape AB2 : "Tous les roles" en toutes lettres
+        colonne (ligne, 100, &chiffrage);
         // Etape AG (question 25 a) : le ternaire de toute la piste, sur le chef (un pupitre joue la table du chef).
         if (chef)
-            colonne (ligne, 118, &ternaire);
+            colonne (ligne, 102, &ternaire);
         else
             ternaire.setVisible (false);
-        colonne (ligne, 116, &port);
-        colonne (ligne, 140, &redemarrage);
-        colonne (ligne, 124, &ecoute);
+        // Etape AH (regle groove-gabarits) : le groove de toute la piste, a cote des Croches, sur le chef.
+        if (chef)
+            colonne (ligne, 96, &groove);
+        else
+            groove.setVisible (false);
+        colonne (ligne, 92, &port);
+        colonne (ligne, 134, &redemarrage);
+        colonne (ligne, 96, &ecoute);
         colonne (ligne, 70, &taille);
         zoneEtat = ligne;
         auto& libelleEcoute = libelleDe (&ecoute);
@@ -1312,7 +1334,8 @@ void PluginEditor::placer()
             avances = { { &arpegeRedemarrage, 2 } };
             break;
         case compost_plugin::partieMelodie:
-            facade = { { &melodieAmbitus, 2 }, { &melodiePhrase, 2 }, { &melodieForme, 1 }, { &melodiePassage, 2 } };
+            // Etape AH : les accents de la melodie en facade (la place libre de la rangee).
+            facade = { { &melodieAmbitus, 2 }, { &melodiePhrase, 2 }, { &melodieForme, 1 }, { &melodiePassage, 2 }, { &melodieAccents, 2 } };
             avances = { { &melodieOrnements, 2 }, { &melodieSilences, 2 }, { &melodieLiees, 2 }, { &melodieGlide, 2 } };
             break;
         case compost_plugin::partieBatterie:
@@ -1334,6 +1357,7 @@ void PluginEditor::placer()
             // demi-colonne, pour tenir dans la rangee du chef (9 demi-colonnes).
             avances.push_back ({ &ornementType, 1 });
             avances.push_back ({ &ornements, 2 });
+            avances.push_back ({ &accordsAccents, 2 }); // etape AH : sur un chef, une rangee de plus (au-dela de 9 demi-colonnes)
             break;
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
@@ -1361,7 +1385,15 @@ void PluginEditor::placer()
             place.controle->setVisible (true);
         }
     };
-    const int hReglages = hC + (plusOuvert && ! memeRangee ? 8 + hC : 0);
+    // Etape AH : des reglages avances qui depassent une rangee (9 demi-colonnes) passent a la suivante.
+    std::vector<std::vector<Place>> rangeesAvances;
+    for (const auto& place : avances)
+    {
+        if (rangeesAvances.empty() || demisDe (rangeesAvances.back()) + place.demis > 9)
+            rangeesAvances.emplace_back();
+        rangeesAvances.back().push_back (place);
+    }
+    const int hReglages = hC + (plusOuvert && ! memeRangee ? static_cast<int> (rangeesAvances.size()) * (8 + hC) : 0);
     cadre = area.removeFromBottom (8 + hMotif + 8 + hReglages + 8);
     {
         auto interieur = cadre.reduced (m::gap, 8);
@@ -1384,7 +1416,8 @@ void PluginEditor::placer()
         plus.setBounds (x0, y + 14, juce::jmin (demi, 72), m::row);
         rangeeDeReglages (x0, y, facade);
         if (plusOuvert && ! memeRangee)
-            rangeeDeReglages (x0, y + hC + 8, avances);
+            for (size_t k = 0; k < rangeesAvances.size(); ++k)
+                rangeeDeReglages (x0, y + static_cast<int> (k + 1) * (hC + 8), rangeesAvances[k]);
     }
     area.removeFromBottom (m::gap);
 
