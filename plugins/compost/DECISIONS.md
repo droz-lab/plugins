@@ -431,3 +431,13 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
   CLAUDE.md) : un etat d'avant se relit sans planter (lecture tolerante, version_etat monte si le format change),
   identifiants de reglages jamais reutilises pour autre chose.
 
+
+## Retours de Fx sur la 0.1.18 (2026-12-05, conv.)
+
+- "Epoustoufle par les premiers resultats" ; la plupart des fonctionnalites marchent bien ; il reste beaucoup de travail
+  avant une version satisfaisante, mais "ca prend bonne forme".
+- A ameliorer : l'interface (l'epurer, la rendre plus belle), l'UX et l'ergonomie, la logique d'emplacement des
+  fonctions. Retour detaille de Fx le dimanche 06/12 : d'ici la, pas de refonte de la mise en page, seulement des
+  corrections et une proposition d'epuration a annoter (etape AB de la chaine 6 revisee).
+- Il demande une analyse du code confrontee aux decisions, puis une chaine qui tourne seule jusqu'au moment de tester
+  une nouvelle version (dimanche apres-midi). Audit et chaine : `paliers/CHAINE-6.md` (revision du 05/12).
