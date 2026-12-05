@@ -157,9 +157,22 @@ const char* const patronsDuPlugin[] = {
     "batterie-house-simple", "batterie-house", "batterie-techno-simple", "batterie-techno-roulante",
     "batterie-rock-simple", "batterie-rock", "batterie-funk", "batterie-boom-bap-simple", "batterie-boom-bap",
     "batterie-trap-simple", "batterie-trap", "batterie-dnb-simple", "batterie-dnb", "batterie-one-drop",
-    "batterie-steppers-simple", "batterie-steppers", "batterie-dembow", "batterie-bossa", "batterie-shuffle", "batterie-jazz"
+    "batterie-steppers-simple", "batterie-steppers", "batterie-dembow", "batterie-bossa", "batterie-shuffle", "batterie-jazz",
+    // Etape AL (regle batterie-mesures) : les patrons hors 4/4.
+    "batterie-valse", "batterie-rock-trois-temps", "batterie-six-huit", "batterie-six-huit-roulee", "batterie-blues-douze-huit",
+    "batterie-douze-huit-triolets", "batterie-rock-cinq-temps", "batterie-cinq-temps-3-2", "batterie-sept-huit", "batterie-sept-huit-3-2-2"
 };
 const int nbPatrons = static_cast<int> (std::size (patronsDuPlugin));
+// Noms courts (les titres de la base sont des phrases ; deux commencent par "Rock"). Le simple d'un style d'abord, puis
+// le patron de la source nommee ; hors 4/4, la mesure dans le nom.
+const char* const nomsPatrons[] = {
+    "House simple", "House (NI)", "Techno simple", "Techno roulante", "Rock simple", "Rock (NI)", "Funk (NI)",
+    "Boom bap simple", "Hip-hop (NI)", "Trap simple", "Trap (NI)", "Drum and bass two-step", "Drum and bass (NI)",
+    "Reggae one drop", "Reggae steppers simple", "Reggae steppers", "Dembow", "Bossa nova", "Blues shuffle", "Jazz swing",
+    "Valse 3/4", "Rock 3/4", "Ballade 6/8", "Ballade 6/8 balancée", "Slow blues 12/8", "Triolets 12/8", "Rock 5/4",
+    "Jazz 5/4 (3 + 2)", "Rock 7/8", "Rock 7/8 (3 + 2 + 2)"
+};
+static_assert (std::size (nomsPatrons) == std::size (patronsDuPlugin));
 static_assert (std::size (patronsDuPlugin) > static_cast<size_t> (patronDefaut));
 
 std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
@@ -178,7 +191,8 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
     static const std::map<std::string, std::string> noms {
         { "house", "House" }, { "techno", "Techno" }, { "rock", "Rock" }, { "funk", "Funk" }, { "boom-bap", "Boom bap" },
         { "trap", "Trap" }, { "drum-and-bass", "Drum and bass" }, { "reggae", "Reggae" }, { "dembow", "Dembow" },
-        { "bossa", "Bossa nova" }, { "shuffle", "Shuffle" }, { "jazz", "Jazz" }
+        { "bossa", "Bossa nova" }, { "shuffle", "Shuffle" }, { "jazz", "Jazz" },
+        { "valse", "Valse" }, { "ballade", "Ballade" }, { "blues", "Blues" } // etape AL
     };
     for (const auto& style : compost::stylesBatterie (base))
     {
@@ -204,7 +218,7 @@ std::vector<int> echelleDesPatrons (const compost::Base& base)
         for (const auto* p : compost::patronsDuStyle (base, style))
             for (int r = 0; r < nbPatrons; ++r)
                 if (p->id == patronsDuPlugin[r])
-                    tous.push_back ({ compost::attaquesParMesure (*p), r });
+                    tous.push_back ({ compost::attaquesParMesure (*p) / p->noiresMesure(), r }); // etape AL : par noire (toutes mesures)
     std::stable_sort (tous.begin(), tous.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
     std::vector<int> rangs;
     for (const auto& x : tous)
@@ -998,6 +1012,19 @@ compost::DensiteMelodie densiteDuReglage (int rang) noexcept
     }
 }
 
+int tempsGrilleHote (double mesureNoires, int num, int den) noexcept
+{
+    if (const int g = compost::tempsDeGrille (num, den); g > 0 && std::abs (4.0 * num / std::max (1, den) - mesureNoires) < 1.0e-6)
+        return g;
+    return std::clamp (static_cast<int> (std::lround (std::isfinite (mesureNoires) ? mesureNoires : 4.0)), 1, 32);
+}
+
+bool grilleEtiree (const Table& t) noexcept
+{
+    const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : 4.0;
+    return std::abs (static_cast<double> (tempsGrilleHote (mesure, t.mesureNum, t.mesureDen)) - mesure) > 1.0e-6;
+}
+
 int grilleMelodie (int temps, int accordsParMesure) noexcept
 {
     temps = std::max (1, temps);
@@ -1037,7 +1064,8 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     // Deux mesures par accord : chaque case est doublee (deux mesures du meme accord), pour que les phrases, les temps
     // forts et les cadences se comptent en vraies mesures.
     const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
-    const int tempsHote = std::clamp (static_cast<int> (std::lround (mesure)), 1, 32);
+    // Etape AL : la grille de l'hote (6/8 : deux noires pointees, 12/8 : quatre, 7/8 : quatre temps etires).
+    const int tempsHote = tempsGrilleHote (mesure, r.mesureNum, r.mesureDen);
     const int apm = std::max (1, composition.recette.accordsParMesure);
     const int mpa = std::clamp (r.mesuresParAccord, 1, 4);
     const int temps = grilleMelodie (tempsHote, apm);
@@ -1110,7 +1138,8 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
             compost::MotifCompile m;
             for (int i = 0; i < std::clamp (t.nbFrappes, 0, frappesMax); ++i)
                 m.frappes.push_back ({ t.frappes[i].debut, t.frappes[i].fin, t.frappes[i].voix, t.frappes[i].force });
-            m.noires = t.noiresMotif > 1.0e-3 && noiresCaseBasse > 0.0 ? t.noiresMotif * echelle : 0.0;
+            // Etape AL : "noiresMotif" est en noires de l'hote ; la grille de la melodie en compte tempsHote par mesure.
+            m.noires = t.noiresMotif > 1.0e-3 && noiresCaseBasse > 0.0 ? t.noiresMotif * (tempsHote / mesure) * echelle : 0.0;
             grille = compost::attaquesAccords (m, static_cast<int> (c.accords.size()), noiresCase);
         }
         const auto evitees = ! batterie.notes.empty() && compost::backbeat (batterie) ? remettre (compost::caisseClaire (batterie))
@@ -1159,22 +1188,30 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
 
 namespace
 {
-// La batterie de la table (etape V) : compost::jouerBatterie sur une composition en 4/4 (une case = une mesure, ou une
-// demi-mesure a deux accords par mesure ; deux mesures par accord : chaque case doublee, comme pour la melodie, pour que
-// les remplissages se comptent en vraies mesures). Les dates sont en noires de cette composition, la meme duree que
-// celles de la basse : basseSurKick peut les comparer. Faux (avec le message) si la mesure de l'hote n'est pas de quatre
-// noires ou si la ligne ne tient pas.
+// La batterie de la table (etape V) : compost::jouerBatterie sur une composition dans la mesure de l'hote (etape AL :
+// 4/4, 3/4, 5/4, 6/8, 7/8, 12/8 ; une case = une mesure, ou une demi-mesure a deux accords par mesure ; deux mesures par
+// accord : chaque case doublee, comme pour la melodie, pour que les remplissages se comptent en vraies mesures). Le patron
+// se lit a la duree reelle de la mesure ; les dates rendues sont en noires de la grille (tempsGrilleHote), la meme duree
+// que celles de la basse : basseSurKick peut les comparer. Un patron d'une autre mesure joue son equivalent ("info" le
+// dit). Faux (avec le message) si aucun patron n'est ecrit dans la mesure de l'hote ou si la ligne ne tient pas.
 bool composerBatterie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, compost::LigneRole& ligne,
-                       std::string& erreur)
+                       std::string& erreur, std::string& info)
 {
     const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
-    if (std::abs (mesure - 4.0) > 1.0e-6)
+    int num = r.mesureNum, den = r.mesureDen;
+    if (compost::tempsDeGrille (num, den) <= 0 && std::abs (mesure - 4.0) < 1.0e-6)
+        num = den = 4; // 2/2, 8/8... : quatre noires, joue comme 4/4 (comme avant l'etape AL)
+    const int grille = compost::tempsDeGrille (num, den);
+    if (grille <= 0 || std::abs (4.0 * num / std::max (1, den) - mesure) > 1.0e-6)
     {
-        erreur = "batterie : les patrons sont en 4/4 (regle batterie-lecture), la mesure de l'hote ne l'est pas";
+        erreur = "Pas de batterie en " + std::to_string (r.mesureNum) + "/" + std::to_string (r.mesureDen)
+                 + " : les patrons sont en 4/4, 3/4, 5/4, 6/8, 7/8 et 12/8.";
         return false;
     }
     compost::Composition c = composition;
-    c.recette.temps = 4;
+    c.recette.temps = grille;
+    c.recette.mesureNum = num; // etape AL : la vraie mesure (4/4 : comme avant)
+    c.recette.mesureDen = den;
     if (const int mpa = std::clamp (r.mesuresParAccord, 1, 4); mpa > 1)
     {
         const auto repeter = [mpa] (auto& v)
@@ -1200,6 +1237,16 @@ bool composerBatterie (const compost::Base& base, const compost::Composition& co
         erreur = "batterie : " + ligne.erreur;
         return false;
     }
+    info.clear();
+    for (const auto& rq : ligne.remarques)
+        if (rq.rfind ("batterie-mesures", 0) == 0)
+        {
+            const auto id = rq.substr (rq.rfind (' ') + 1);
+            for (int i = 0; i < nbPatrons; ++i)
+                if (id == patronsDuPlugin[i])
+                    info = std::string ("Mesure ") + std::to_string (r.mesureNum) + "/" + std::to_string (r.mesureDen) + " : joue \""
+                           + nomsPatrons[i] + "\"";
+        }
     return true;
 }
 } // namespace
@@ -1216,16 +1263,28 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     // case du moteur) : la lecture les remet sur la duree reelle de la case de l'hote, quelle que soit sa mesure.
     compost::Composition c = composition;
     const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
-    c.recette.temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (r.mesuresParAccord, 1, 4))), 1, 32);
+    // Etape AL : la grille de l'hote (tempsGrilleHote : 6/8 en deux noires pointees, 12/8 en quatre, 7/8 etire).
+    const int grille = tempsGrilleHote (mesure, r.mesureNum, r.mesureDen);
+    c.recette.temps = std::clamp (grille * std::clamp (r.mesuresParAccord, 1, 4), 1, 32);
     const double noiresCase = static_cast<double> (c.recette.temps) / std::max (1, c.recette.accordsParMesure);
     t.mesureLignes = mesure;
+    t.mesureNum = r.mesureNum;
+    t.mesureDen = r.mesureDen;
+    const bool etiree = std::abs (static_cast<double> (grille) - mesure) > 1.0e-6;
     // La batterie d'abord : la basse peut se caler sur son kick. Refusee (mesure qui n'est pas en 4/4) : elle se tait et
     // le dit, le reste joue.
     t.nbBatterie = 0;
     t.alerteBatterie[0] = 0;
+    t.infoBatterie[0] = 0;
     compost::LigneRole batterie;
-    std::string eb;
-    bool batterieOk = composerBatterie (base, composition, r, batterie, eb);
+    std::string eb, ib;
+    bool batterieOk = composerBatterie (base, composition, r, batterie, eb, ib);
+    if (batterieOk && ! ib.empty())
+    {
+        ib.resize (std::min (ib.size(), sizeof (t.infoBatterie) - 1));
+        std::memcpy (t.infoBatterie, ib.data(), ib.size());
+        t.infoBatterie[ib.size()] = 0;
+    }
     if (batterieOk && profil) // etape AE : la densite de la partie
         compost::eclaircirBatterie (batterie, profil->densite);
     if (batterieOk)
@@ -1235,7 +1294,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         compost::ReglagesBatterie rj;
         rj.fantomes = std::clamp (r.batterieFantomes, 0, 100) / 100.0;
         rj.ouverture = std::clamp (r.batterieOuverture, 0, 100) / 100.0;
-        compost::reglerBatterie (jouee, rj);
+        compost::reglerBatterie (jouee, rj, etiree ? 0.0 : static_cast<double> (grille)); // etape AL : ouverture aux mesures a la noire
         compost::nuancerLigne (jouee, courbe, noiresCase);
         batterieOk = copierLigne (jouee, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
     }
@@ -1244,7 +1303,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     // motifs propres a une case gardent la main.
     if (batterieOk && r.accordsAccents)
     {
-        const auto m = compost::motifDesAccents (batterie, 4.0);
+        const auto m = compost::motifDesAccents (batterie, static_cast<double> (grille)); // etape AL : la mesure de la grille
         if (! m.frappes.empty() && m.frappes.size() <= static_cast<size_t> (frappesMax))
         {
             const double g = std::clamp (r.gateAccords, 10, 100) / 100.0;
@@ -1259,7 +1318,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
                 const auto& f = m.frappes[static_cast<size_t> (i)];
                 t.frappes[i] = FrappeTable { f.debut, f.debut + (f.fin - f.debut) * g, f.voix, f.force };
             }
-            t.noiresMotif = m.noires;
+            t.noiresMotif = m.noires * mesure / grille; // etape AL : en noires de l'hote (la lecture des frappes l'attend)
             t.basseTenue = false;
         }
     }
@@ -1582,9 +1641,11 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
     const double basse = basseSurKick ? batterie : ternaire;
     if (! (batterie > 0.0))
         return; // ni ternaire ni swing : la table d'avant
-    // Les lignes : la meme case que ecrireLignes (mesure de l'hote x mesures par accord, arrondie, par accords par mesure).
+    if (grilleEtiree (t))
+        return; // etape AL : 6/8, 12/8, 7/8, la grille n'est pas en noires (le 6/8 et le 12/8 sont deja ternaires)
+    // Les lignes : la meme case que ecrireLignes (grille de l'hote x mesures par accord, par accords par mesure).
     const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : 4.0;
-    const int temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (t.mesuresParAccord, 1, 4))), 1, 32);
+    const int temps = std::clamp (tempsGrilleHote (mesure, t.mesureNum, t.mesureDen) * std::clamp (t.mesuresParAccord, 1, 4), 1, 32);
     const double noiresCase = static_cast<double> (temps) / std::max (1, t.accordsParMesure);
     swinguerLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), noiresCase, batterie);
     swinguerLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), noiresCase, basse);
@@ -1603,13 +1664,15 @@ namespace
 double noiresCaseTable (const Table& t) noexcept
 {
     const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : 4.0;
-    const int temps = std::clamp (static_cast<int> (std::lround (mesure * std::clamp (t.mesuresParAccord, 1, 4))), 1, 32);
+    const int temps = std::clamp (tempsGrilleHote (mesure, t.mesureNum, t.mesureDen) * std::clamp (t.mesuresParAccord, 1, 4), 1, 32);
     return static_cast<double> (temps) / std::max (1, t.accordsParMesure);
 }
 
 // Les gabarits de la mesure de 4 temps ne valent qu'en 4/4 (mesure de l'hote).
 compost::Groove grooveDe (const Reglages& r, const Table& t) noexcept
 {
+    if (grilleEtiree (t))
+        return compost::Groove::aucun; // etape AL : 6/8, 12/8, 7/8 (grille qui n'est pas en noires)
     return compost::grooveSelonMesure (static_cast<compost::Groove> (std::clamp (r.groove, 0, nbGrooves - 1)),
                                        t.mesureLignes > 0.0 ? t.mesureLignes : 4.0);
 }

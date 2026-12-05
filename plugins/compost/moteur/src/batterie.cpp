@@ -64,6 +64,48 @@ std::vector<const PatronBatterie*> patronsDuStyle (const Base& base, const std::
     return v;
 }
 
+std::vector<const PatronBatterie*> patronsDuStyle (const Base& base, const std::string& style, int num, int den)
+{
+    auto v = patronsDuStyle (base, style);
+    v.erase (std::remove_if (v.begin(), v.end(), [&] (const PatronBatterie* p) { return p->mesureNum != num || p->mesureDen != den; }),
+             v.end());
+    return v;
+}
+
+bool patronTernaire (const PatronBatterie& p)
+{
+    return (p.mesureDen == 4 && p.pas == 3 * p.mesureNum) || (p.mesureDen == 8 && p.mesureNum % 3 == 0);
+}
+
+const PatronBatterie* patronPourMesure (const Base& base, const PatronBatterie& p, int num, int den)
+{
+    if (p.mesureNum == num && p.mesureDen == den)
+        return &p;
+    // Regle batterie-mesures : dans la mesure demandee, le meme style d'abord, puis le meme debit (ternaire ou droit),
+    // puis la densite par noire la plus proche ; a egalite, l'ordre de la base.
+    const double densite = attaquesParMesure (p) / p.noiresMesure();
+    const PatronBatterie* choisi = nullptr;
+    double meilleur = 0.0;
+    for (const auto& q : base.patrons)
+    {
+        if (q.remplissage || q.mesureNum != num || q.mesureDen != den)
+            continue;
+        const double score = (q.style == p.style ? 0.0 : 1000.0) + (patronTernaire (q) == patronTernaire (p) ? 0.0 : 100.0)
+                             + std::abs (attaquesParMesure (q) / q.noiresMesure() - densite);
+        if (choisi == nullptr || score < meilleur - epsilon)
+        {
+            choisi = &q;
+            meilleur = score;
+        }
+    }
+    return choisi;
+}
+
+std::string nomMesure (int num, int den)
+{
+    return std::to_string (num) + "/" + std::to_string (den);
+}
+
 std::vector<std::string> stylesBatterie (const Base& base)
 {
     std::vector<std::string> s;
@@ -90,18 +132,27 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
 {
     LigneRole l;
     const auto& r = c.recette;
-    const auto* p = base.patron (reglages.patron);
-    if (p == nullptr || p->remplissage)
+    const auto* demande = base.patron (reglages.patron);
+    if (demande == nullptr || demande->remplissage)
     {
         l.erreur = "champ \"roles.batterie.patron\" : \"" + reglages.patron + "\" : patron inconnu";
         return l;
     }
-    if (r.temps != 4)
+    // Etape AL (regle batterie-mesures) : la batterie joue dans la mesure de la piece ; un patron ecrit dans une autre
+    // mesure laisse la place a son equivalent (meme style, meme debit, densite la plus proche).
+    const int num = numerateurMesure (r), den = denominateurMesure (r);
+    const auto* p = patronPourMesure (base, *demande, num, den);
+    if (p == nullptr)
     {
-        l.erreur = "champ \"roles.batterie\" : les patrons de batterie sont en 4/4, la recette est en " + std::to_string (r.temps)
-                   + "/4 (regle batterie-lecture)";
+        l.erreur = "champ \"roles.batterie\" : aucun patron de batterie en " + nomMesure (num, den)
+                   + " (4/4, 3/4, 5/4, 6/8, 7/8, 12/8 ; regle batterie-mesures)";
         return l;
     }
+    if (p != demande)
+        l.remarques.push_back ("batterie-mesures : " + demande->id + " est en " + nomMesure (demande->mesureNum, demande->mesureDen)
+                               + ", la piece en " + nomMesure (num, den) + " : joue " + p->id);
+    // Dates : le patron se lit dans la vraie mesure (L noires), puis se ramene sur la grille de la composition (/ f).
+    const double L = noiresParMesure (r), f = facteurMesure (r);
     const auto* fill = p->remplissageId.empty() ? nullptr : base.patron (p->remplissageId);
     if (reglages.remplissage != Remplissage::aucun && fill == nullptr)
         l.remarques.push_back ("remplissage : le patron " + p->id + " n'en a pas (aucun remplissage source pour ce patron)");
@@ -115,7 +166,7 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
         const size_t k = static_cast<size_t> (m * r.accordsParMesure);
         section[static_cast<size_t> (m)] = k < c.sectionDe.size() ? c.sectionDe[k] : 0;
     }
-    const double pas = static_cast<double> (r.temps) / p->pas; // en noires
+    const double pas = L / p->pas; // en noires reelles
 
     // Une mesure porte-t-elle un remplissage (regle batterie-remplissage) ? Fin de phrase de 4 ou 8 mesures, ou de
     // section ; jamais deux de suite (une section courte ou de longueur impaire aurait sinon deux remplissages colles).
@@ -143,7 +194,7 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
     // Vitesse (etape YB) : le patron lu v fois plus vite, cale sur la mesure ; repart au debut de chaque section. Les
     // dates du patron se comptent en "noires du patron" : la mesure m de sa section en lit [m x 4v, (m + 1) x 4v).
     const double v = reglages.vitesse >= 0.25 - epsilon && reglages.vitesse <= 4.0 + epsilon ? reglages.vitesse : 1.0;
-    const double longueurPatron = static_cast<double> (r.temps) * p->mesures;
+    const double longueurPatron = L * p->mesures;
     constexpr double tic = 3840.0; // une noire en tics : cle exacte des dates (doubles croches, triolets, vitesses)
     struct Frappe
     {
@@ -159,12 +210,12 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
         const int rm = m - debutSection; // le patron repart au debut de chaque section
         const bool rempli = remplie (m);
         const bool apres = m > 0 && remplie (m - 1);
-        const double debutFill = rempli ? (fill->debut - 1) * pas : static_cast<double> (r.temps) + 1.0; // en noires de la mesure
+        const double debutFill = rempli ? (fill->debut - 1) * pas : L + 1.0; // en noires de la mesure
         // Une frappe par instrument et par date : (date en tics, rang instrument) -> frappe ; l'ordre de la table est
         // celui de la sortie (date, puis instrument).
         std::map<std::pair<long long, int>, Frappe> frappes;
         const auto cle = [&] (double t, int i) { return std::make_pair (std::llround (t * tic), i); };
-        const double p0 = rm * r.temps * v, p1 = p0 + r.temps * v;
+        const double p0 = rm * L * v, p1 = p0 + L * v;
         for (double tour = std::floor (p0 / longueurPatron + epsilon) * longueurPatron; tour < p1 - epsilon; tour += longueurPatron)
             for (const auto& lg : p->lignes)
             {
@@ -176,7 +227,7 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
                     for (int st = 0; st < p->pas; ++st)
                     {
                         const char sym = lg.grille[static_cast<size_t> (pb * p->pas + st)];
-                        const double u = tour + pb * r.temps + st * pas;
+                        const double u = tour + pb * L + st * pas;
                         if (! frappe (sym) || u < p0 - epsilon || u >= p1 - epsilon)
                             continue;
                         const double t = (u - p0) / v;
@@ -212,21 +263,21 @@ LigneRole jouerBatterie (const Base& base, const Composition& c, const ReglagesB
             else
                 ++it;
 
-        for (const auto& [k, f] : frappes)
+        for (const auto& [k, fr] : frappes)
         {
             const auto i = static_cast<size_t> (k.second);
             NoteRythmee n;
             const double t = static_cast<double> (k.first) / tic;
-            n.debut = m * r.temps + t;
-            n.fin = n.debut + f.duree;
+            n.debut = (m * L + t) / f;
+            n.fin = n.debut + fr.duree / f;
             n.voix = static_cast<int> (i);
             n.hauteur = instruments[i].note;
-            n.force = forceDe (f.sym);
+            n.force = forceDe (fr.sym);
             l.notes.push_back (n);
             std::string raison;
             if (apres && k.first == 0 && (instruments[i].nom == std::string ("crash") || instruments[i].nom == std::string ("kick")))
                 raison = "batterie-remplissage : " + std::string (instruments[i].nom) + " au premier temps apres le remplissage";
-            else if (f.deFill)
+            else if (fr.deFill)
                 raison = "batterie-remplissage : " + fill->id + ", " + instruments[i].nom;
             else
                 raison = "batterie-lecture : " + p->id + ", " + instruments[i].nom
@@ -338,6 +389,8 @@ LigneRole basseSurKick (const Composition& c, const LigneRole& basse, const Lign
 SwingRoles swingDesRoles (const Base& base, const Recette& r)
 {
     SwingRoles s;
+    if (std::abs (facteurMesure (r) - 1.0) > epsilon)
+        return s; // etape AL : 6/8, 12/8, 7/8, pas de swing sur une grille qui n'est pas en noires (regle batterie-mesures)
     const double t = r.ternaire ? 1.0 : 0.0;
     s.accords = s.basse = s.arpege = s.melodie = s.batterie = t;
     if (r.roles.batterie)
@@ -349,26 +402,35 @@ SwingRoles swingDesRoles (const Base& base, const Recette& r)
     return s;
 }
 
-void reglerBatterie (LigneRole& l, const ReglagesBatterie& r)
+void reglerBatterie (LigneRole& l, const ReglagesBatterie& r, double mesure)
 {
-    // Ouverture du charley (regle batterie-ouverture) : les contretemps de croche, par mesure de 4 temps, dans l'ordre
-    // "et" du 4, du 2, du 3, du 1. Le charley ferme y devient ouvert (meme force, meme duree).
-    const int ouverts = std::clamp (static_cast<int> (std::lround (4.0 * std::clamp (r.ouverture, 0.0, 1.0))), 0, 4);
+    // Ouverture du charley (regle batterie-ouverture) : les contretemps de croche, par mesure de T temps (une noire
+    // chacun), dans l'ordre "et" du dernier temps, du 2, du 3, du 1, puis les suivants (4/4 : du 4, du 2, du 3, du 1). Le
+    // charley ferme y devient ouvert (meme force, meme duree). Etape AL : mesure = duree de la mesure en noires de la
+    // ligne ; 0 (6/8, 12/8, 7/8 : la ligne n'est pas en noires) : pas d'ouverture.
+    const int T = mesure > 0.0 ? static_cast<int> (std::lround (mesure)) : 0;
+    const int ouverts = T > 0 && std::abs (mesure - T) < epsilon
+                            ? std::clamp (static_cast<int> (std::lround (T * std::clamp (r.ouverture, 0.0, 1.0))), 0, T) : 0;
     if (ouverts > 0)
     {
-        static constexpr int ordre[] = { 3, 1, 2, 0 };
+        std::vector<int> ordre { T - 1 };
+        for (int b : { 1, 2, 0 })
+            if (b < T - 1)
+                ordre.push_back (b);
+        for (int b = 3; b < T - 1; ++b)
+            ordre.push_back (b);
         const int ferme = instrumentsBatterie()[static_cast<size_t> (rangInstrument ("charley-ferme"))].note;
         const int ouvert = rangInstrument ("charley-ouvert");
         for (auto& n : l.notes)
         {
             if (n.hauteur != ferme)
                 continue;
-            const double t = std::fmod (n.debut, 4.0);
+            const double t = std::fmod (n.debut, static_cast<double> (T));
             const double temps = std::floor (t + epsilon);
             if (std::abs (t - temps - 0.5) > 1.0e-6)
                 continue;
             const int b = static_cast<int> (temps);
-            if (std::find (std::begin (ordre), std::begin (ordre) + ouverts, b) == std::begin (ordre) + ouverts)
+            if (std::find (ordre.begin(), ordre.begin() + ouverts, b) == ordre.begin() + ouverts)
                 continue;
             n.hauteur = instrumentsBatterie()[static_cast<size_t> (ouvert)].note;
             n.voix = ouvert;

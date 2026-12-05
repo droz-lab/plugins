@@ -761,6 +761,15 @@ void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& ta
     for (int l = 0; l < 5; ++l)
         g.drawText (utf8 (courts[l]), juce::Rectangle<float> (geo.xPortees - 4.0f, y0 + static_cast<float> (l) * ecart - 7.0f, geo.xCases - geo.xPortees - 6.0f, 14.0f),
                     juce::Justification::centredRight, false);
+    // Etape AL (regle batterie-mesures) : le patron choisi est d'une autre mesure que celle de l'hote ; celui qui joue a sa
+    // place, en petit, au-dessus de la portee a droite.
+    if (table.infoBatterie[0] != 0)
+    {
+        g.setColour (c::dim.withMultipliedAlpha (alpha));
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (utf8 (table.infoBatterie), juce::Rectangle<float> (geo.xCases, y0 - ecart - 16.0f, geo.zone.getRight() - geo.xCases - 4.0f, 14.0f),
+                    juce::Justification::centredRight, true);
+    }
     // Barres de mesure : a chaque fin de mesure du cycle.
     const int parMesure = juce::jmax (1, table.accordsParMesure);
     g.setColour (matiere);

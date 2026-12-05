@@ -288,7 +288,10 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     if (! c || c.accords.empty())
         return {};
     const Recette& r = c.recette;
-    const std::uint32_t dureeAccord = static_cast<std::uint32_t> (r.temps * ticksNoire / r.accordsParMesure);
+    // Etape AL (regle batterie-mesures) : une noire de la grille de composition dure facteurMesure noires reelles (6/8 et
+    // 12/8 : 1,5 ; 7/8 : 0,875 ; 1 ailleurs, l'export d'avant a l'octet). Toutes les dates passent par tpn.
+    const double tpn = ticksNoire * facteurMesure (r);
+    const std::uint32_t dureeAccord = static_cast<std::uint32_t> (std::llround (r.temps * tpn / r.accordsParMesure));
     const size_t n = c.accords.size();
     const std::uint32_t fin = dureeAccord * static_cast<std::uint32_t> (n);
     const int voix = c.realisation.voix;
@@ -311,7 +314,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     // Etape AH (regle accents-grille-commune) : harmonie.accents "batterie" : le motif des accents de la batterie.
     const auto compile = motifDesAccords (base, c);
     // Etape AH : les gabarits de la mesure de 4 temps ne valent qu'en 4/4.
-    const Groove groove = grooveSelonMesure (r.groove, static_cast<double> (r.temps));
+    const Groove groove = std::abs (facteurMesure (r) - 1.0) > 1.0e-9 ? Groove::aucun : grooveSelonMesure (r.groove, static_cast<double> (r.temps));
     const bool avecMotif = ! compile.frappes.empty();
     // Etape AF (regle accords-ornements) : avec des ornements, les notes des accords passent par compost::orner. Sans
     // motif, le plaque (un accord repris tient, comme le chemin d'avant).
@@ -347,7 +350,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         const auto ornes = orner (rythmerAccords (accords, false, masque), accords, gamme, ro);
         for (const auto& nr : ornes.notes)
         {
-            const auto tick = [] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * ticksNoire)); };
+            const auto tick = [tpn] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * tpn)); };
             const auto d = tick (nr.debut), f = tick (nr.fin);
             const int p = parVoix ? std::clamp (nr.voix - decalage, 0, pistes - 1) : 0;
             if (f > d)
@@ -374,7 +377,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                                         : (voixToutes & ~((1u << static_cast<unsigned> (decalage)) - 1u));
             for (const auto& nr : rythmer (compile, hauteurs, noiresParCase, false, masque))
             {
-                const auto tick = [] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * ticksNoire)); };
+                const auto tick = [tpn] (double noires) { return static_cast<std::uint32_t> (std::llround (noires * tpn)); };
                 const auto d = tick (nr.debut), f = tick (nr.fin);
                 if (f > d)
                     notes[static_cast<size_t> (p)].push_back ({ nr.hauteur, d, f, velociteCase (c, std::clamp (r.velocite * nr.force / forceAttaque, 1, 127),
@@ -419,7 +422,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             for (auto& note : liste)
             {
                 const int v = note.velocite >= 0 ? note.velocite : r.velocite;
-                note.velocite = std::clamp (static_cast<int> (std::lround (v * forceGroove (static_cast<double> (note.debut) / ticksNoire, groove))), 1, 127);
+                note.velocite = std::clamp (static_cast<int> (std::lround (v * forceGroove (static_cast<double> (note.debut) / tpn, groove))), 1, 127);
             }
     // Etape AG : les accords en ternaire (dates en tics, ramenees en noires pour le calcul commun).
     if (r.ternaire)
@@ -427,12 +430,12 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             for (auto& note : liste)
             {
                 NoteRythmee x;
-                x.debut = static_cast<double> (note.debut) / ticksNoire;
-                x.fin = static_cast<double> (note.fin) / ticksNoire;
+                x.debut = static_cast<double> (note.debut) / tpn;
+                x.fin = static_cast<double> (note.fin) / tpn;
                 std::vector<NoteRythmee> une { x };
                 ternariser (une, 1.0);
-                note.debut = static_cast<std::uint32_t> (std::llround (une[0].debut * ticksNoire));
-                note.fin = std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * ticksNoire)));
+                note.debut = static_cast<std::uint32_t> (std::llround (une[0].debut * tpn));
+                note.fin = std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * tpn)));
             }
 
     // Etape AH : les decalages du groove, apres le ternaire (seules les notes restees sur la grille des doubles croches).
@@ -441,12 +444,12 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             for (auto& note : liste)
             {
                 NoteRythmee x;
-                x.debut = static_cast<double> (note.debut) / ticksNoire;
-                x.fin = static_cast<double> (note.fin) / ticksNoire;
+                x.debut = static_cast<double> (note.debut) / tpn;
+                x.fin = static_cast<double> (note.fin) / tpn;
                 std::vector<NoteRythmee> une { x };
                 grooverDates (une, groove);
-                note.debut = static_cast<std::uint32_t> (std::llround (std::max (0.0, une[0].debut) * ticksNoire));
-                note.fin = std::min (fin, std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * ticksNoire))));
+                note.debut = static_cast<std::uint32_t> (std::llround (std::max (0.0, une[0].debut) * tpn));
+                note.fin = std::min (fin, std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * tpn))));
             }
 
     std::vector<std::uint8_t> o;
@@ -463,7 +466,9 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     // Piste 1 : la carte de tempo. Nom de la sequence, mesure, tempo, a la date 0.
     std::vector<Evenement> tempo;
     tempo.push_back ({ 0, 0, 0, 0, texteMeta (0x03, r.titre) });
-    tempo.push_back ({ 0, 0, 1, 0, meta (0x58, { static_cast<std::uint8_t> (r.temps), 2, 24, 8 }) });
+    const int den = denominateurMesure (r); // etape AL : 2 = noire, 3 = croche (puissance de deux)
+    tempo.push_back ({ 0, 0, 1, 0, meta (0x58, { static_cast<std::uint8_t> (numerateurMesure (r)), static_cast<std::uint8_t> (den == 8 ? 3 : 2),
+                                                 static_cast<std::uint8_t> (den == 8 && numerateurMesure (r) % 3 == 0 ? 36 : 24), 8 }) });
     const auto us = static_cast<std::uint32_t> (60000000 / r.tempo); // tempo entier de 20 a 400 : exact a la microseconde pres
     tempo.push_back ({ 0, 0, 2, 0, meta (0x51, { static_cast<std::uint8_t> (us >> 16), static_cast<std::uint8_t> (us >> 8),
                                                  static_cast<std::uint8_t> (us) }) });
@@ -492,11 +497,11 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             ternariser (notesBatterie, swingDesRoles (base, r).batterie);
             grooverDates (notesBatterie, groove);
             k.notes = notesBatterie;
-            kicksMessages = datesDesKicks (k, static_cast<double> (fin) / ticksNoire);
+            kicksMessages = datesDesKicks (k, static_cast<double> (fin) / tpn);
         }
         kicksLus = true;
         ContexteMessages cm;
-        cm.cycle = static_cast<double> (fin) / ticksNoire;
+        cm.cycle = static_cast<double> (fin) / tpn;
         cm.noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
         cm.mesure = static_cast<double> (r.temps);
         cm.cases = static_cast<int> (n);
@@ -504,9 +509,11 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         cm.casesParPhrase = casesParPhrase (static_cast<int> (n), r.phrase);
         cm.kicks = kicksMessages.empty() ? nullptr : kicksMessages.data();
         cm.nbKicks = static_cast<int> (kicksMessages.size());
+        if (std::abs (facteurMesure (r) - 1.0) > 1.0e-9) // etape AL : la grille d'un 32e de noire reelle
+            cm.pas = pasMessages / facteurMesure (r);
         for (const auto& m : messagesDuCycle (rm, cm))
         {
-            const auto tick = static_cast<std::uint32_t> (std::llround (m.date * ticksNoire));
+            const auto tick = static_cast<std::uint32_t> (std::llround (m.date * tpn));
             if (tick < fin)
                 ev.push_back ({ tick, 1, -1, canal, { static_cast<std::uint8_t> (0xB0 | canal), static_cast<std::uint8_t> (rm.numero),
                                                       static_cast<std::uint8_t> (m.valeur) } });
@@ -541,8 +548,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         grooverDates (notesLigne, groove);  // etape AH : decalages apres le ternaire
         for (const auto& nr : notesLigne)
         {
-            const auto d = static_cast<std::uint32_t> (std::llround (nr.debut * ticksNoire));
-            const auto f = std::min (fin, static_cast<std::uint32_t> (std::llround (nr.fin * ticksNoire)));
+            const auto d = static_cast<std::uint32_t> (std::llround (nr.debut * tpn));
+            const auto f = std::min (fin, static_cast<std::uint32_t> (std::llround (nr.fin * tpn)));
             if (f > d)
                 liste.push_back ({ nr.hauteur, d, f, std::clamp (r.velocite * nr.force / forceAttaque, 1, 127) });
         }
@@ -1114,7 +1121,8 @@ std::string rapport (const Base& base, const Composition& c)
     char tampon[160];
     t += "Compost, moteur " + std::string (versionMoteur) + ", format de base " + std::to_string (formatBase) + "\n";
     t += "Recette : " + r.titre + " ; " + r.tonique + " " + r.mode + ", style " + r.style + ", tempo "
-         + std::to_string (r.tempo) + ", mesure " + std::to_string (r.temps) + "/4, graine " + std::to_string (r.graine) + "\n";
+         + std::to_string (r.tempo) + ", mesure " + nomMesure (numerateurMesure (r), denominateurMesure (r))
+         + (r.mesureNum > 0 ? " (grille de " + std::to_string (r.temps) + " temps)" : std::string()) + ", graine " + std::to_string (r.graine) + "\n";
     if (! r.styles.empty())
     {
         t += "Styles peses :";
@@ -1344,7 +1352,7 @@ std::string rapport (const Base& base, const Composition& c)
         std::string rang;
         if (p != nullptr)
         {
-            const auto liste = patronsDuStyle (base, p->style);
+            const auto liste = patronsDuStyle (base, p->style, p->mesureNum, p->mesureDen);
             for (size_t i = 0; i < liste.size(); ++i)
                 if (liste[i] == p)
                     rang = ", densite " + std::to_string (i + 1) + " sur " + std::to_string (liste.size());
@@ -1360,8 +1368,10 @@ std::string rapport (const Base& base, const Composition& c)
             t += "  " + notice->titre + "\n  source : " + notice->source.ref + (notice->source.url.empty() ? "" : " (" + notice->source.url + ")") + "\n";
         for (const auto& rq : c.batterie.remarques)
             t += "  remarque : " + rq + "\n";
-        if (p != nullptr)
-            for (const auto& lg : p->lignes)
+        // Etape AL : la grille du patron joue (son equivalent dans la mesure de la piece, s'il a change).
+        const auto* joue = p != nullptr ? patronPourMesure (base, *p, numerateurMesure (r), denominateurMesure (r)) : nullptr;
+        if (joue != nullptr)
+            for (const auto& lg : joue->lignes)
                 t += "  " + lg.instrument + std::string (lg.instrument.size() < 15 ? 15 - lg.instrument.size() : 0, ' ') + lg.grille + "\n";
         int remplis = 0;
         for (const auto& ra : c.batterie.raisons)
@@ -1369,6 +1379,12 @@ std::string rapport (const Base& base, const Composition& c)
         if (remplis > 0)
             t += "  " + std::to_string (remplis) + " frappes de remplissage (regle batterie-remplissage)\n";
         t += "  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)\n";
+    }
+    if (r.mesureNum > 0 && std::abs (facteurMesure (r) - 1.0) > 1.0e-9)
+    {
+        // Etape AL : la partition garde la grille de composition ; le MIDI joue la vraie mesure.
+        t += "\nMesure " + nomMesure (numerateurMesure (r), denominateurMesure (r)) + " : la partition MusicXML s'ecrit sur la grille de "
+             + std::to_string (r.temps) + " temps (" + std::to_string (r.temps) + "/4), le MIDI joue la vraie mesure (regle batterie-mesures)\n";
     }
     // Etape AK (regles messages-*) : seulement si un role sort des messages (un rapport d'avant reste le meme).
     {

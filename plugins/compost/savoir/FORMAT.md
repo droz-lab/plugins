@@ -407,7 +407,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `styles` | non | ponderation des styles (regle `style-ponderation`) : `{ "rock-pop-folk": 1, "style-jazz": 0.35 }`, des poids de 0 a 1, au moins un non nul. Present : le modele est le melange de ces styles ; `style` garde la theorie (etiquettes de fonction). Absent : le modele de `style`, comme avant. Le rapport ecrit les poids et, pour chaque section, les scores de style de son cycle |
 | `tempo` | oui | noires par minute, entier de 20 a 400 |
 | `graine` | oui | entier de 0 a 2^53 - 1 |
-| `mesure` | non | `2/4`, `3/4` ou `4/4` (defaut) |
+| `mesure` | non | `2/4`, `3/4` ou `4/4` (defaut) ; etape AL : `5/4`, `6/8`, `7/8`, `12/8`, composes sur une grille de 5, 2, 4 et 4 temps (6/8 et 12/8 en noires pointees, 7/8 etire) et exportes a la duree reelle de la mesure (signature MIDI comprise ; la partition MusicXML garde la grille). `ternaire` et `groove` y sont refuses en 6/8, 7/8, 12/8 (regle `batterie-mesures`) |
 | `harmonie.sons` | non | 3 (triades, defaut) ou 4 (triades et accords de quatre sons) |
 | `harmonie.accords_par_mesure` | non | 1 (defaut) ou 2 (mesure a 2 ou 4 temps) |
 | `harmonie.motif` | non | identifiant d'un motif de jeu d'accords (`savoir/motifs/`) pour l'export MIDI ; absent : accords plaques |
@@ -456,7 +456,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `roles.melodie.silences` | non | chance qu'une note d'au moins un temps ne dure que sa premiere moitie, 0 a 1, defaut 0 (regle `melodie-silences`) |
 | `roles.melodie.liees` | non | `true` : deux memes notes qui se suivent sont liees en une seule ; defaut `false` (regle `melodie-liees`) |
 | `roles.melodie.glide` | non | `true` : deux notes differentes qui se suivent se chevauchent d'une triple croche (portamento d'un synthe mono) ; defaut `false` (regle `melodie-glide`) |
-| `roles.batterie.style` | un des deux | style de batterie : `house`, `techno`, `rock`, `funk`, `boom-bap`, `trap`, `drum-and-bass`, `reggae`, `dembow`, `bossa`, `shuffle`, `jazz` (les styles des patrons de `batterie/`) ; mesure a 4 temps seulement (regle `batterie-lecture`) |
+| `roles.batterie.style` | un des deux | style de batterie : `house`, `techno`, `rock`, `funk`, `boom-bap`, `trap`, `drum-and-bass`, `reggae`, `dembow`, `bossa`, `shuffle`, `jazz` (les styles des patrons de `batterie/` ; etape AL : `valse`, `ballade`, `blues` en plus) ; la densite se compte parmi les patrons du style ecrits dans la mesure de la recette ; un patron d'une autre mesure joue son equivalent (regle `batterie-mesures`) ; aucun patron en 2/4 |
 | `roles.batterie.densite` | non | avec `style` : 1 (defaut, le patron le plus simple du style) a n, du plus simple au plus dense (regle `batterie-densite`) |
 | `roles.batterie.patron` | un des deux | identifiant d'un patron (`batterie-house`), a la place de `style` |
 | `roles.batterie.basse_kick` | non | `suit` (la basse attaque sur les kicks), `evite` (entre les kicks, coupee au kick), `libre` (la basse garde son jeu). Defaut : celui du patron, ou `libre` si `roles.basse.jeu` est ecrit (regles `batterie-basse-*`) |
@@ -542,8 +542,9 @@ par une tenue ; 64 attaques au plus. Lecture : regle `motif-lecture`.
 ## Batterie
 
 Section `batterie` du manifeste, fichiers `{ "format": 1, "patrons": [...] }` (paliers/PALIER-4.md 7, etape T). Un
-patron porte les champs d'une regle (id, titre, niveau, source, test) et : `style`, `pas` (16 : doubles croches d'une
-mesure de 4/4 ; 12 : triolets de croches), `mesures` (1 ou 2), `basse_kick` (`suit`, `evite` ou `libre` : ce que dit
+patron porte les champs d'une regle (id, titre, niveau, source, test) et : `style`, `mesure` (etape AL, facultatif :
+`4/4` par defaut, `3/4`, `5/4`, `6/8`, `7/8`, `12/8`), `pas` (en 4/4 : 16, doubles croches, ou 12, triolets de croches ;
+ailleurs 1 a 48 parts egales de la mesure, en croches pour les patrons de l'etape AL), `mesures` (1 ou 2), `basse_kick` (`suit`, `evite` ou `libre` : ce que dit
 la source du style, `libre` sans source), `remplissage` (facultatif : identifiant d'un remplissage lu plus haut, de
 meme `pas`), `lignes` : un objet de grilles par instrument (`kick`, `snare`, `clap`, `rim`, `charley-ferme`,
 `charley-pied`, `charley-ouvert`, `ride`, `crash`, `tom-aigu`, `tom-grave`), `X` accent, `x` frappe, `g` note fantome,

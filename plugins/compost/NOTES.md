@@ -3,16 +3,16 @@
 Responsable : fx
 
 
-> Etape AK de la chaine 6 faite (05/12, Compost 0.1.29, moteur 0.29.0) : messages MIDI de controle. Chaque role ton
-> (basse, accords, arpege, melodie) peut sortir un CC sur son canal (1 Modulation, 11 Expression, 74 Brillance, 7
-> Volume, 71 Timbre) qui suit une courbe (Tension, Arche, Montee, Vague) et/ou baisse a chaque kick de la batterie
-> (Ducking : la pompe du sidechain, en MIDI). Reglages derriere "Plus" du role, puis "Regler" (libelle Messages). Rien
-> ne sort par defaut. L'Ecoute suit les CC 7 et 11 : la pompe s'entend sans synthe. A ecouter :
-> `recettes/ecoute/mp3/ak-ducking.mp3` (sans, 60 %, 100 %) et `ak-courbes.mp3` (tension, arche, montee + ducking,
-> vague). Essai dans Live : `ESSAI-LIVE.md`, "Etape AK". Mesure (85 recettes avec batterie) : kicks qui font descendre
-> le CC 0 % -> 100 %, retours complets avant le kick suivant 100 %, au plus 32 messages par noire. Voir "Etape AK" en
-> fin de fichier. Suite de la chaine : AL (batterie hors 4/4). Questions ouvertes : retour du ducking (croche fixe,
-> question posee dans la boucle) ; Rythme harmonique par defaut (AD) ; epuration de l'interface
+> Etape AL de la chaine 6 faite (05/12, Compost 0.1.30, moteur 0.30.0) : batterie hors 4/4. Le plugin lit la
+> signature de l'hote (pas seulement sa duree : 3/4 et 6/8 ne se jouent pas pareil) et la batterie joue dans la vraie
+> mesure 3/4, 5/4, 6/8, 7/8 ou 12/8 (dix patrons sources, en fin du menu Patron). Un patron d'une autre mesure joue son
+> equivalent (meme style, meme debit, densite la plus proche) et la portee de batterie le dit ("Mesure 7/8 : joue "Rock
+> 7/8""). Basse en Suit : une attaque sur chaque kick de la vraie mesure. A ecouter : `recettes/ecoute/mp3/al-mesures.mp3`
+> (valse 3/4, ballade 6/8, slow blues 12/8, jazz 5/4 en 3 + 2, rock 7/8, rock 7/8 en 3 + 2 + 2) et `al-basse-kick.mp3`
+> (7/8 : avant sans batterie, basse libre, basse qui suit le kick). Essai dans Live : `ESSAI-LIVE.md`, "Etape AL". Mesure :
+> 7 recettes hors 4/4, frappes sur la grille de la vraie mesure 100 %, kick au temps 1 100 %, basse sur kick 100 % ; 85
+> recettes 4/4 inchangees. Suite de la chaine : AM (pitch bend, lettres de la forme). Questions ouvertes : retour du
+> ducking (croche fixe, question posee dans la boucle) ; Rythme harmonique par defaut (AD) ; epuration de l'interface
 > (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
@@ -33,7 +33,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
-| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) |
+| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
 ## Etat
@@ -897,4 +897,68 @@ lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 169 (AJ) fusionnee a 19:40 
   l'export).
 - Limites et a decider : retour du ducking fixe (croche) : question posee a Fx dans sa boucle ; la batterie ne sort pas
   de messages ; pas de reglage de plage (0 a 127, a regler a l'arrivee) ; pas encore essaye dans Live (protocole ecrit).
+
+## Etape AL : batterie hors 4/4, signature de l'hote, basse et kick (2026-12-05), version 0.1.30, moteur 0.30.0
+
+Chaine 6, `paliers/CHAINE-6.md` (ancienne AC du 04/12). AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac
+compris), fiche Regis "generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 171
+(AK) fusionnee a 20:51 UTC ; verrou pose a 21:43 UTC.
+
+- Sources lues le 05/12 : Bax Music, Drumming in irregular time signatures (6/8 "ONE two three FOUR five six", 7/8 en
+  2 + 2 + 3, 12/8 en quatre noires de trois, 3/4 = un patron de 4/4 avec un temps de moins) ; bonedo, Schlagzeug-Workshop
+  ungerade Metren (5/4 et 7/8 tires du 4/4 en gardant le backbeat, Take Five et Morning Bell en 3 + 2, Sound of Muzak en
+  3 + 2 + 2) ; drumscore (valse : kick sur 1, caisses claires sur 2 et 3) ; Soundbrenner (6/8 : kick 1, caisse 4,
+  croches continues ; slow blues 12/8 : ride sur le 1 et le 3e triolet, kick 1 et 3, caisse 2 et 4) ; Native
+  Instruments (6/8 balance : kick et caisse sur les deux temps) ; Online Drummer (7/8 = 4/4 sans la derniere croche).
+  Les pages donnent les grilles en images : les placements ecrits du texte seulement ; ceux qui en sont deduits sont
+  marques SUPPOSE dans le titre du patron (kick du 5 en 5/4 rock, placements du 5/4 en 3 + 2 et du 7/8 en 3 + 2 + 2,
+  rock 3/4). Regle nouvelle : `batterie-mesures` (C) dans `savoir/regles/batterie.json`.
+- Moteur : patrons avec `mesure` (dix nouveaux : valse et rock en 3/4, deux 6/8, deux 12/8, rock et jazz 3 + 2 en 5/4,
+  deux 7/8) ; `patronPourMesure` (equivalent : style, debit, densite par noire) ; recette `"mesure"` en 5/4, 6/8, 7/8,
+  12/8 : composee sur une grille (5, 2, 4 et 4 temps ; 6/8 et 12/8 en noires pointees, 7/8 etire), exportee a la vraie
+  duree (`facteurMesure` : 1 en 5/4, sur sa grille de 5 ; 6/8 et 12/8 : 1,5 ; 7/8 : 0,875), signature MIDI
+  num/den ; la batterie se lit a la duree reelle puis se ramene sur la grille, la basse Suit/Evite la compare donc sur
+  la meme echelle. Ternaire et groove refuses en 6/8, 7/8, 12/8 ; ouverture du charley seulement aux mesures a la noire
+  (ordre : et du dernier temps, du 2, du 3, du 1, puis les suivants ; 4/4 inchange). Messages CC : grille d'un 32e de
+  noire REELLE en 6/8, 7/8, 12/8 ; une date de la grille qui tombe sur un kick a l'arrondi pres compte comme le kick.
+  Rapport : mesure reelle et grille, grille du patron joue, remarque sur la partition MusicXML (ecrite sur la grille).
+  Export 4/4 : identique a l'octet (references : seule la ligne de version change).
+- Plugin : le processeur lit numerateur et denominateur (un seul atomique, lu d'un coup par le chef) ; la table garde
+  la signature (`memeJeu` la compare : 3/4 -> 6/8 recompose et se prend) ; grille de l'hote `tempsGrilleHote` pour les
+  lignes, la melodie, le ternaire et le groove (coupes sur une grille etiree) ; batterie dans la vraie mesure,
+  `infoBatterie` dessinee au-dessus de la portee de batterie. 2/2, 8/8 (quatre noires) : joues comme 4/4 ; 2/4, 9/8... :
+  batterie muette, le pupitre le dit. Reglage `batterie_patron` : 30 valeurs (les 20 d'avant a leur rang ; une
+  automation normalisee d'un Set d'avant tomberait sur un autre patron, sans importance : continuite non exigee).
+- Mesures (regle 17) : `compost_moteur_batterie_mesures --verifier`, `recettes/ecoute/mesures-al.md`.
+
+| 7 recettes d'ecoute hors 4/4 avec batterie | Avant (0.1.29) | Apres |
+|---|---|---|
+| Recettes composees | 0 (5/4, 6/8, 7/8, 12/8 refusees ; 3/4 : batterie refusee) | 7 |
+| Frappes de batterie par mesure | 0 | 6 a 12 |
+| Frappes sur la grille du patron dans la vraie mesure | - | 100 % |
+| Mesures dont le temps 1 porte un kick | 0 % | 100 % |
+| Kicks portant une attaque de basse (Suit) | 0 % | 100 % (6 recettes en Suit) |
+| Signature MIDI et duree a la vraie mesure | - | 100 % |
+| 85 recettes 4/4 avec batterie : patron joue tel quel | 100 % | 100 % (export identique) |
+
+- Son : `recettes/ecoute/mp3/al-mesures.mp3`, `al-basse-kick.mp3` ; recettes `recettes/ecoute/al-mesures/`.
+- Captures : `docs/captures-al/` (pupitre Batterie en 7/8 a 75, 100, 150 % ; chef en 7/8), comparees a
+  `docs/habillage.png` : rien de nouveau hors droz::ui, le texte "Mesure 7/8 : joue ..." en gris 12 points au-dessus de
+  la portee. La version affichee est celle du dossier local (0.1.29) : la Release dira 0.1.30.
+- Tests : `compost_moteur` (groupe batterie, 11 : patrons par mesure, equivalents, kicks a la duree reelle, basse sur
+  kick, signature et duree de l'export, rapport, determinisme ; recettes 9/8 et 6/8 + ternaire refusees),
+  `compost_moteur_batterie_mesures`, `compost_moteur_messages` (tension relue en temps reel), routage `etapeAL` (menu de
+  30 patrons ; table pour chaque signature et 1 ou 2 mesures par accord ; valse telle quelle ; 6/8 differe de 3/4 ;
+  accents de la batterie en vraie mesure, 2/2 comme 4/4 ; pupitre Batterie en 7/8, 6/8, 5/4 a l'echantillon, sans
+  allocation, arret sans note pendue ; captures) ; `etapeV` (2/4 se tait) et `etapeAA` (moteur 0.30.0) adaptes.
+- Relecture par un second agent (lecture seule), corrections faites : accords sur les accents de la batterie et melodie
+  sur les accents des accords hors 4/4 (motif en noires de grille au lieu de noires de l'hote) ; 2/2 et 8/8 rendus muets
+  par erreur ; signature et duree lues en deux fois par le chef ; curseur Patron trie par attaques par mesure (par noire
+  maintenant). Laisse, a ecouter : en 7/8 les lignes sont sur une grille de 4 temps etires (seule la basse en Suit suit
+  les vraies croches ; deux accords par mesure tombent entre deux croches) ; energie basse en 7/8 : l'eclaircie du
+  charley garde peu de frappes ; `backbeat` jamais vrai en 7/8 (la melodie n'evite pas la caisse) ; retour du ducking
+  en noires de grille a l'export (0,75 noire en 6/8) ; en 9/8, 3/8, 5/8 le swing est coupe ; partition MusicXML ecrite
+  sur la grille ; le menu Patron range par style, mesures melangees (nom avec la mesure).
+- Limites et a decider : pas de remplissage hors 4/4 (aucun source) ; melodie en 5/4 toujours sur 4 temps etires dans le
+  plugin (le moteur la compose sur 5) ; pas encore essaye dans Live (protocole ecrit).
 

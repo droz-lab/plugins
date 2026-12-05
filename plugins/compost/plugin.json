@@ -3,7 +3,7 @@
   "cible": "Compost",
   "code": "Com1",
   "type": "instrument",
-  "version": "0.1.29",
+  "version": "0.1.30",
   "auteur": "fx",
   "description": "Essai de routage MIDI dans Live : un chef et des pupitres jouent une progression fixe, chacun son rôle, calés au tempo"
 }

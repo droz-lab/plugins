@@ -184,6 +184,18 @@
         "licence": "resume, aucun texte repris"
       },
       "test": "groove"
+    },
+    {
+      "id": "batterie-mesures",
+      "titre": "Batterie hors 4/4 : un patron s'ecrit dans sa mesure (3/4 et 5/4 en croches, 6/8, 7/8, 12/8 en croches), ses pas partageant la mesure en parts egales ; il se lit a la duree reelle de la mesure de la piece (celle de l'hote dans le plugin). Une mesure composee se sent en noires pointees (6/8 : deux temps, 12/8 : quatre), une mesure impaire en groupes de deux et trois croches (7/8 : 2 + 2 + 3 ou 3 + 2 + 2 ; 5/4 : 3 + 2). Un patron choisi dans une autre mesure laisse la place a celui de la mesure de la piece du meme style, puis du meme debit (ternaire ou droit), puis de densite par noire la plus proche. Le ternaire, le swing, les grooves et l'ouverture du charley restent aux mesures a la noire",
+      "niveau": "C",
+      "signe": "CHAINE-6.md etape AL (batterie hors 4/4, mesure de l'hote, basse et kick)",
+      "source": {
+        "ref": "Bax Music, Drumming in irregular time signatures (6/8 compte ONE two three FOUR five six ; 7/8 en 2 + 2 + 3 ; 12/8 en quatre noires de trois) ; bonedo, Schlagzeug-Workshop ungerade Metren (5/4 et 7/8 tires du 4/4, backbeat garde ; Take Five en 3 + 2) ; lus le 2026-12-05",
+        "url": "https://bax-shop.co.uk/blog/drums/drumming-in-irregular-time-signatures-examples-exercises",
+        "licence": "resume, aucun texte repris"
+      },
+      "test": "batterie"
     }
   ]
 }

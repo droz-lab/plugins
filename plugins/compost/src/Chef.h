@@ -182,6 +182,7 @@ constexpr int canalBatterie = 10;
 // du reglage "batterie_patron". Un patron ajoute a la base s'ajoute en fin de liste.
 extern const char* const patronsDuPlugin[];
 extern const int nbPatrons;
+extern const char* const nomsPatrons[]; // noms courts, dans l'ordre de patronsDuPlugin (le reglage et le menu)
 constexpr int patronDefaut = 4; // batterie-rock-simple : kick 1 et 3, caisse claire 2 et 4, charley en croches
 // "Basse et kick" (regles batterie-basse-*) : Libre d'abord, pour qu'un Set d'avant la batterie sonne pareil (un jeu de
 // basse choisi garde la main, regle batterie-basse-defaut, question 11 de PALIER-4.md).
@@ -306,6 +307,7 @@ struct Reglages
     int batterieRemplissage = 0;                // compost::Remplissage
     int batterieVitesse = vitesseBatterieDefaut; // etape YB : rang dans /4, /2, x1, x2, x4
     double mesureNoires = 4.0; // mesure de l'hote en noires : les lignes se calculent sur sa grille
+    int mesureNum = 4, mesureDen = 4; // etape AL : la signature de l'hote (3/4 et 6/8 ont la meme duree)
     // Etape AE : l'energie de la partie (energieAuto, energieSans, 2 a 6 : Nue a Pleine) et la partie de la forme que
     // joue l'emplacement (rang dans compost::partiesConnues, 0 : boucle). Sans : ni courbe ni profil (comme avant).
     int energie = energieAuto;
@@ -476,8 +478,10 @@ struct Table
     // Batterie (etape V) : compost::jouerBatterie, hauteur = numero General MIDI de l'instrument, memes dates en cases.
     int nbBatterie = 0;
     NoteLigne batterie[notesBatterieMax] {}; // etape YB : notesBatterieMax
-    char alerteBatterie[128] {}; // batterie refusee (mesure qui n'est pas en 4/4...) : vide sinon
+    char alerteBatterie[128] {}; // batterie refusee (aucun patron dans la mesure de l'hote) : vide sinon
+    char infoBatterie[128] {};   // etape AL : le patron joue a la place de celui choisi (autre mesure) ; vide sinon
     double mesureLignes = 4.0;
+    int mesureNum = 4, mesureDen = 4; // etape AL : la signature de l'hote pour laquelle la table est calculee
     char alerte[128] {}; // une ligne refusee (vide sinon) : elle se tait, les accords jouent, l'interface le dit
     // Etape X (forme enchainee) : composee pour la partie suivante de la forme. Le fil audio (chef et pupitres) la prend
     // au retour du cycle de la table jouee, quel que soit le redemarrage : chaque partie joue son cycle entier.
@@ -556,6 +560,13 @@ bool ecrireMotif (const compost::Base&, int motif, Table&, std::string& erreur);
 void completerMotif (Table&) noexcept;
 // Le motif de la table, pour compost::rythmer (fil de l'interface et tests).
 compost::MotifCompile motifDe (const Table&);
+// Etape AL (regle batterie-mesures) : les temps de la grille de composition d'une mesure de l'hote (compost::tempsDeGrille :
+// 6/8 en deux noires pointees, 12/8 en quatre, 7/8 en quatre temps etires, x/4 jusqu'a 5 temps) ; une autre mesure :
+// sa duree arrondie a la noire, comme avant l'etape AL.
+int tempsGrilleHote (double mesureNoires, int num, int den) noexcept;
+// Vrai si la grille de la table n'est pas en noires reelles (6/8, 12/8, 7/8) : pas de swing ni de groove.
+bool grilleEtiree (const Table&) noexcept;
+
 // Longueur d'une case de la table en noires, pour une mesure de "mesureNoires" noires.
 double noiresParCase (const Table&, double mesureNoires) noexcept;
 // Les notes d'un role (masque de voix de la table) sur "cycles" tours du cycle, comme la lecture les joue : motif de la

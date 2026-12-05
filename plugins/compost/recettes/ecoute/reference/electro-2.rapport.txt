@@ -1,4 +1,4 @@
-Compost, moteur 0.29.0, format de base 1
+Compost, moteur 0.30.0, format de base 1
 Recette : Nappe en re phrygien ; re phrygien, style electro, tempo 140, mesure 4/4, graine 5
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

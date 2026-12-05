@@ -1,0 +1,42 @@
+{
+  "recette": 1,
+  "titre": "AL jazz 5/4 (3 + 2)",
+  "tonique": "mib",
+  "mode": "dorien",
+  "style": "jazz-funk-hiphop",
+  "tempo": 170,
+  "graine": 20261206,
+  "mesure": "5/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "IV",
+        "i",
+        "IV"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "pulsee"
+    },
+    "batterie": {
+      "style": "jazz",
+      "basse_kick": "suit"
+    },
+    "melodie": {}
+  }
+}

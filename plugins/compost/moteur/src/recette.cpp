@@ -222,7 +222,7 @@ int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std
 }
 
 // Section "roles" (paliers/PALIER-3.md, 4.2 ; savoir/FORMAT.md, "La recette").
-void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* systeme, Roles& roles)
+void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* systeme, Roles& roles, int mesNum, int mesDen)
 {
     l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie" });
     Vue b;
@@ -376,7 +376,11 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         else
         {
             const std::string st = ba["style"].isString() ? std::string (ba["style"].getString()) : std::string();
-            const auto liste = patronsDuStyle (base, st);
+            // Etape AL : les patrons du style dans la mesure de la recette d'abord ; aucun : tous (la lecture prend
+            // l'equivalent dans la mesure, regle batterie-mesures).
+            auto liste = patronsDuStyle (base, st, mesNum, mesDen);
+            if (liste.empty())
+                liste = patronsDuStyle (base, st);
             int densite = 1;
             if (liste.empty())
             {
@@ -536,8 +540,15 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
         const std::string m = o["mesure"].isString() ? std::string (o["mesure"].getString()) : std::string();
         if (m == "2/4" || m == "3/4" || m == "4/4")
             rec.temps = m[0] - '0';
+        else if (m == "5/4" || m == "6/8" || m == "7/8" || m == "12/8") // etape AL (regle batterie-mesures)
+        {
+            const auto barre = m.find ('/');
+            rec.mesureNum = std::stoi (m.substr (0, barre));
+            rec.mesureDen = std::stoi (m.substr (barre + 1));
+            rec.temps = tempsDeGrille (rec.mesureNum, rec.mesureDen);
+        }
         else
-            l.signaler ("mesure", "attendu \"2/4\", \"3/4\" ou \"4/4\"");
+            l.signaler ("mesure", "attendu \"2/4\", \"3/4\", \"4/4\", \"5/4\", \"6/8\", \"7/8\" ou \"12/8\"");
     }
 
     Vue h;
@@ -568,6 +579,9 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             l.taux (orn, "harmonie.ornements.", "quantite", 0.0, 1.0, false, rec.ornements.quantite);
         }
     }
+    // Etape AL : le ternaire et les grooves se posent sur des noires ; en 6/8, 12/8 et 7/8 la grille n'en est pas.
+    if (! l.echoue() && std::abs (facteurMesure (rec) - 1.0) > 1.0e-9 && (rec.ternaire || rec.groove != Groove::aucun))
+        l.signaler ("mesure", "\"ternaire\" et \"groove\" : en mesure a la noire seulement (2/4 a 5/4), le 6/8 et le 12/8 sont deja ternaires");
     if (! l.echoue() && rec.accordsParMesure == 2 && rec.temps % 2 != 0)
         l.signaler ("harmonie.accords_par_mesure", "2 accords par mesure demandent une mesure a 2 ou 4 temps");
 
@@ -877,7 +891,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
 
     Vue ro;
     if (! l.echoue() && l.objet (o, "", "roles", ro))
-        lireRoles (l, ro, base, systeme, rec.roles);
+        lireRoles (l, ro, base, systeme, rec.roles, numerateurMesure (rec), denominateurMesure (rec));
     if (! l.echoue() && rec.sortiesDonnees && rec.roles.aucun())
         l.signaler ("export.sorties", "sert quand des roles sont poses (section \"roles\")");
     // Etape AK (regles messages-*) : "messages": { "<role>": { "courbe", "cc", "ducking" } }, roles tons seulement.
@@ -1214,7 +1228,7 @@ Composition composer (const Base& base, const Recette& lue)
     }
     // Etape AG : les reglages de jeu de la batterie (sans courbe de tension ; avec, ils se posent dans le bloc suivant).
     if (rec.roles.batterie && ! rec.tension)
-        reglerBatterie (c.batterie, rec.roles.reglagesBatterie);
+        reglerBatterie (c.batterie, rec.roles.reglagesBatterie, std::abs (facteurMesure (rec) - 1.0) < 1.0e-9 ? static_cast<double> (rec.temps) : 0.0);
     // Etape AE : la courbe de tension, lue par tous les roles (velocites ; densite de la partie pour la batterie et
     // l'arpege). Les accords la lisent a l'export (velocite de chaque case).
     if (rec.tension)
@@ -1231,7 +1245,7 @@ Composition composer (const Base& base, const Recette& lue)
             debut = fin;
         }
         if (rec.roles.batterie)
-            reglerBatterie (c.batterie, rec.roles.reglagesBatterie); // etape AG : apres l'eclaircie (fantomes du patron), avant la nuance
+            reglerBatterie (c.batterie, rec.roles.reglagesBatterie, std::abs (facteurMesure (rec) - 1.0) < 1.0e-9 ? static_cast<double> (rec.temps) : 0.0); // etape AG : apres l'eclaircie (fantomes du patron), avant la nuance
         if (! memePartie (rec))
             c.realisation.remarques.push_back ("tension : plusieurs parties, registre et densite de la melodie gardes pour toute "
                                                "la piece (une partie seule les regle selon son profil)");

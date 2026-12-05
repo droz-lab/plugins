@@ -122,7 +122,8 @@ void essaisRecette (const std::filesystem::path&, const std::filesystem::path& s
     refus (base, recette (R"("couleur": "bleu",)"), "couleur");
     refus (base, recette (R"("harmonie": { "sons": 5 },)"), "harmonie.sons");
     refus (base, recette (R"("harmonie": { "acords_par_mesure": 2 },)"), "harmonie.acords_par_mesure");
-    refus (base, recette (R"("mesure": "5/4",)"), "mesure");
+    refus (base, recette (R"("mesure": "9/8",)"), "mesure");
+    refus (base, recette (R"("mesure": "6/8", "ternaire": true,)"), "mesure"); // etape AL : le 6/8 est deja ternaire
     refus (base, recette (R"("mesure": "3/4", "harmonie": { "accords_par_mesure": 2 },)"), "harmonie.accords_par_mesure");
     refus (base, R"({ "recette": 2, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 100, "graine": 3, "sections": [{ "mesures": 4 }] })", "recette");
     refus (base, R"({ "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "graine": 3, "sections": [{ "mesures": 4 }] })", "tempo");

@@ -125,7 +125,9 @@ double gainDucking (const ContexteMessages& c, double date, double profondeur) n
     else
         dernier = *(suivant - 1);
     prochain = suivant == fin ? *debut + c.cycle : *suivant;
-    const double t = x - dernier;
+    // Etape AL : une date de la grille qui tombe sur le kick a l'arrondi pres (grille d'un 28e ou 48e de noire en 7/8,
+    // 6/8) compte comme le kick.
+    const double t = x - dernier > -1.0e-9 ? std::max (0.0, x - dernier) : x - dernier;
     const double l = std::min (retourDucking, std::max (prochain - dernier, pasMessages));
     if (t < 0.0 || t >= l)
         return 1.0;
@@ -141,7 +143,8 @@ int valeurMessage (const ReglagesMessages& r, const ContexteMessages& c, double 
 
 double prochaineDateMessage (const ContexteMessages& c, double date, bool kicks) noexcept
 {
-    double prochaine = std::ceil (date / pasMessages - 1.0e-6) * pasMessages;
+    const double pas = c.pas > 0.0 ? c.pas : pasMessages;
+    double prochaine = std::ceil (date / pas - 1.0e-6) * pas;
     if (kicks && c.kicks != nullptr && c.nbKicks > 0 && c.cycle > 1.0e-9)
     {
         const double tour = std::floor (date / c.cycle);

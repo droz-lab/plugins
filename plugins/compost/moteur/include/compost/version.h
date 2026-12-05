@@ -11,8 +11,9 @@ namespace compost
 // (ternaire, swing, fantomes et charley ouvert de la batterie, dix jeux de basse), 0.26.0 etape AH (grooves, accords et
 // melodie sur les accents de la batterie ou des accords), 0.27.0 etape AI (modulation : tons voisins, pivot, dominante
 // du nouveau ton, retour au ton principal), 0.28.0 etape AJ (critique d'une piece entiere), 0.29.0 etape AK (messages de
-// controle : courbes par role, ducking sur la grosse caisse).
-inline constexpr const char* versionMoteur = "0.29.0";
+// controle : courbes par role, ducking sur la grosse caisse), 0.30.0 etape AL (batterie hors 4/4 : 3/4, 5/4, 6/8, 7/8, 12/8,
+// export a la duree reelle de la mesure).
+inline constexpr const char* versionMoteur = "0.30.0";
 
 // Format des fichiers de la base de connaissances (savoir/FORMAT.md).
 // Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.

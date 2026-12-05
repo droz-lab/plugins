@@ -308,8 +308,9 @@ void essaisBatterie (const std::filesystem::path&, const std::filesystem::path& 
     verifier (x && rapport (base, x).find ("Batterie (canal 10") != std::string::npos, "batterie : le rapport la decrit");
 
     // 9. Erreurs qui nomment le champ.
-    faire (base, recette (R"({ "batterie": { "style": "house" } })", "3/4"), &err);
-    verifier (err.find ("roles.batterie") != std::string::npos, "batterie : 3/4 refuse, le champ est nomme");
+    faire (base, recette (R"({ "batterie": { "style": "house" } })", "2/4"), &err);
+    verifier (err.find ("roles.batterie") != std::string::npos && err.find ("2/4") != std::string::npos,
+              "batterie : 2/4 (aucun patron) refuse, le champ et la mesure sont nommes");
     faire (base, recette (R"({ "batterie": { "style": "polka" } })"), &err);
     verifier (err.find ("roles.batterie.style") != std::string::npos && err.find ("house") != std::string::npos,
               "batterie : style inconnu, les styles connus sont donnes");
@@ -365,5 +366,124 @@ void essaisBatterie (const std::filesystem::path&, const std::filesystem::path& 
         // Triolets (shuffle, douze pas) a x2 : les dates restent exactes.
         const auto sh = faire (base, recette (R"({ "batterie": { "style": "shuffle", "vitesse": "x2" } })"));
         verifier (static_cast<bool> (sh), "batterie-vitesse : shuffle x2 se compose");
+    }
+
+    // 11. Etape AL (regle batterie-mesures) : batterie hors 4/4, dans la vraie mesure ; basse et kick qui suit.
+    {
+        // Chaque mesure a ses patrons, ecrits dans leur mesure (pas = parts egales de la mesure).
+        for (const auto& [num, den] : std::vector<std::pair<int, int>> { { 3, 4 }, { 5, 4 }, { 6, 8 }, { 7, 8 }, { 12, 8 } })
+        {
+            int n = 0;
+            for (const auto& p : base.patrons)
+                if (! p.remplissage && p.mesureNum == num && p.mesureDen == den)
+                    ++n;
+            verifier (n >= 1, "batterie (AL) : au moins un patron en " + nomMesure (num, den));
+        }
+        // L'equivalent : meme style d'abord, puis meme debit.
+        const auto* rock = base.patron ("batterie-rock");
+        const auto* shuffle = base.patron ("batterie-shuffle");
+        const auto* jazz = base.patron ("batterie-jazz");
+        if (rock && shuffle && jazz)
+        {
+            const auto* r78 = patronPourMesure (base, *rock, 7, 8);
+            verifier (r78 && r78->style == "rock" && r78->mesureNum == 7, "batterie (AL) : rock en 7/8 = un rock en 7/8");
+            const auto* s128 = patronPourMesure (base, *shuffle, 12, 8);
+            verifier (s128 && patronTernaire (*s128), "batterie (AL) : shuffle en 12/8 = un patron ternaire");
+            const auto* j54 = patronPourMesure (base, *jazz, 5, 4);
+            verifier (j54 && j54->style == "jazz", "batterie (AL) : jazz en 5/4 = le 5/4 en 3 + 2");
+            verifier (patronPourMesure (base, *rock, 4, 4) == rock, "batterie (AL) : dans sa mesure, le patron lui-meme");
+            verifier (patronPourMesure (base, *rock, 2, 4) == nullptr, "batterie (AL) : aucun patron en 2/4");
+            const auto* valse = base.patron ("batterie-valse");
+            verifier (valse && patronPourMesure (base, *valse, 4, 4) && patronPourMesure (base, *valse, 4, 4)->mesureNum == 4,
+                      "batterie (AL) : un patron de valse dans une piece en 4/4 joue un 4/4");
+        }
+        // Chaque mesure : les frappes tombent aux places du patron, a la duree reelle de la mesure (l'export MIDI), la
+        // basse en Suit attaque sur chaque kick, l'export porte la vraie mesure.
+        struct Cas
+        {
+            const char* mesure;
+            const char* style;
+            int num, den;
+        };
+        for (const auto& cas : { Cas { "3/4", "rock", 3, 4 }, Cas { "5/4", "rock", 5, 4 }, Cas { "6/8", "rock", 6, 8 },
+                                 Cas { "7/8", "rock", 7, 8 }, Cas { "12/8", "shuffle", 12, 8 } })
+        {
+            const std::string nom = std::string ("batterie (AL) ") + cas.mesure + " : ";
+            const auto c = faire (base, recette (std::string (R"({ "basse": { "jeu": "pulsee" }, "batterie": { "style": ")") + cas.style
+                                                     + R"(", "basse_kick": "suit" } })", cas.mesure), &err);
+            verifier (c && err.empty(), nom + "compose (" + err + ")");
+            if (! c)
+                continue;
+            const auto& r = c.recette;
+            verifier (numerateurMesure (r) == cas.num && denominateurMesure (r) == cas.den, nom + "mesure lue");
+            const double f = facteurMesure (r), L = noiresParMesure (r);
+            const double finPiece = static_cast<double> (c.accords.size()) * r.temps / r.accordsParMesure;
+            // Le patron joue : la remarque le nomme s'il a change.
+            std::string joue = r.roles.reglagesBatterie.patron;
+            for (const auto& rq : c.batterie.remarques)
+                if (rq.rfind ("batterie-mesures", 0) == 0)
+                    joue = rq.substr (rq.rfind (' ') + 1);
+            const auto* p = base.patron (joue);
+            verifier (p && p->mesureNum == cas.num && p->mesureDen == cas.den, nom + "le patron joue est dans la mesure (" + joue + ")");
+            if (! p)
+                continue;
+            // Kicks : aux places du patron, chaque mesure, en temps reel.
+            std::set<long long> attendus, lus;
+            const int mesures = static_cast<int> (std::llround (finPiece / r.temps));
+            for (int m = 0; m < mesures; ++m)
+                for (const int k : pasDe (*p, "kick"))
+                    attendus.insert (std::llround ((m * L + (k - 1) * L / p->pas) * 960.0));
+            for (double d : dates (c.batterie, 36))
+                lus.insert (std::llround (d * f * 960.0));
+            verifier (lus == attendus, nom + "kicks aux places du patron, a la duree reelle de la mesure");
+            bool dedans = true;
+            for (const auto& n : c.batterie.notes)
+                dedans = dedans && n.debut >= -1.0e-9 && n.fin <= finPiece + 1.0e-9 && n.fin > n.debut;
+            verifier (dedans, nom + "frappes dans la piece");
+            // Basse et kick : chaque kick porte une attaque de basse.
+            std::set<long long> basse;
+            for (const auto& n : c.basse.notes)
+                basse.insert (std::llround (n.debut * 960.0));
+            bool suit = true;
+            for (double d : dates (c.batterie, 36, false))
+                suit = suit && basse.count (std::llround (d * 960.0)) == 1;
+            verifier (suit, nom + "basse et kick : la basse attaque sur chaque kick");
+            // Export : signature de la mesure, duree totale a la vraie mesure.
+            const auto octets = exporterMidi (base, c);
+            choc::midi::File fi;
+            bool lu = ! octets.empty();
+            try
+            {
+                if (lu)
+                    fi.load (octets.data(), octets.size());
+            }
+            catch (...)
+            {
+                lu = false;
+            }
+            bool signature = false;
+            double finMidi = 0.0;
+            for (size_t t = 0; lu && t < fi.tracks.size(); ++t)
+                for (const auto& ev : fi.tracks[t].events)
+                {
+                    const auto& msg = ev.message;
+                    if (msg.isMetaEventOfType (0x58) && msg.getMetaEventData().size() >= 2)
+                        signature = static_cast<int> (msg.getMetaEventData()[0]) == cas.num
+                                    && (1 << static_cast<int> (msg.getMetaEventData()[1])) == cas.den;
+                    if (msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0))
+                        finMidi = std::max (finMidi, ev.tickPosition / 480.0);
+                }
+            verifier (lu && signature, nom + "l'export porte la signature " + cas.mesure);
+            verifier (lu && std::abs (finMidi - mesures * L) < 1.0e-6, nom + "l'export dure " + std::to_string (mesures) + " mesures de "
+                                                                      + std::to_string (L) + " noires");
+            verifier (rapport (base, c).find (std::string ("mesure ") + cas.mesure) != std::string::npos, nom + "le rapport donne la mesure");
+            const auto c2 = faire (base, recette (std::string (R"({ "basse": { "jeu": "pulsee" }, "batterie": { "style": ")") + cas.style
+                                                      + R"(", "basse_kick": "suit" } })", cas.mesure));
+            verifier (c2 && exporterMidi (base, c2) == octets, nom + "meme recette, meme fichier");
+        }
+        // Le style de la recette choisit dans sa mesure : "rock", densite 1, en 7/8 = le plus simple des rocks en 7/8.
+        const auto c78 = faire (base, recette (R"({ "batterie": { "style": "rock" } })", "7/8"));
+        const auto* choisi = c78 ? base.patron (c78.recette.roles.reglagesBatterie.patron) : nullptr;
+        verifier (choisi && choisi->mesureNum == 7 && choisi->mesureDen == 8, "batterie (AL) : style rock en 7/8, densite dans le 7/8");
     }
 }

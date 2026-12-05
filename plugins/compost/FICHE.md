@@ -208,7 +208,16 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 - Role Batterie (etape V, 0.1.10, `paliers/PALIER-4.md` 7.2) : une piste dont le reglage `batterie` est allume joue la
   batterie que le chef calcule a chaque composition (`compost::jouerBatterie`, le patron choisi repete sur le cycle,
   remplissages comptes dans le cycle) : canal 10, numeros General MIDI, force du patron telle quelle (accent, normale,
-  fantome). Elle joue seule, meme en sortie "Les quatre voix". 4/4 seulement : sinon elle se tait et son pupitre le dit.
+  fantome). Elle joue seule, meme en sortie "Les quatre voix". Hors 4/4 (etape AL, 0.1.30, regle `batterie-mesures`) :
+  elle lit la signature de l'hote (3/4 et 6/8 durent pareil, ils ne se jouent pas pareil) et joue dans la vraie mesure
+  3/4, 5/4, 6/8, 7/8 ou 12/8 ; dix patrons y sont ecrits (Valse 3/4, Rock 3/4, Ballade 6/8, Ballade 6/8 balancee, Slow
+  blues 12/8, Triolets 12/8, Rock 5/4, Jazz 5/4 en 3 + 2, Rock 7/8, Rock 7/8 en 3 + 2 + 2). Un patron choisi dans une
+  autre mesure laisse la place a l'equivalent de la mesure de l'hote (meme style, puis meme debit ternaire ou droit, puis
+  densite par noire la plus proche) et la portee de batterie le dit en petit ("Mesure 7/8 : joue "Rock 7/8""). Les
+  lignes (basse, arpege, melodie) se composent sur la grille de l'hote : 6/8 en deux noires pointees, 12/8 en quatre,
+  7/8 en quatre temps etires ; la basse en Suit attaque sur chaque kick de la vraie mesure. En 6/8, 12/8 et 7/8 : pas de
+  swing, de Croches ternaires, de groove ni d'ouverture du charley (la grille n'est pas en noires ; le 6/8 et le 12/8
+  sont deja ternaires). Autre mesure (2/4, 9/8...) : elle se tait et son pupitre le dit.
   L'Ecoute la joue depuis la 0.1.11 (etape W, retour 16) : une petite synthese par frappe du canal 10 (kick, caisse
   claire, clap, cercle, charleys ferme et ouvert, toms, crash, ride ; bruit seme par la note, aucune allocation ; le
   charley ferme coupe l'ouvert), pour entendre sans Drum Rack. Basse et kick : en Suit ou Evite, la basse posee (un jeu de basse
@@ -309,7 +318,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | melodie_glide | Glide | Eteint, Allume | Eteint | Deux notes differentes qui se touchent se chevauchent d'une triple croche (au plus la moitie de la suivante) : un synthe mono en mode legato glisse (regle `melodie-glide`). L'Ecoute n'a pas de portamento : le glide s'entend sur le synthe. Pitch bend : chaine 6. Depuis 0.1.18 (72e) |
 | melodie_accents | Accents (crans, en facade de la Melodie) | Libre, Batterie, Accords | Libre | Etape AH (0.1.26, regles `accents-grille-commune`, `melodie-caisse-claire`). Batterie : chaque attaque de la melodie hors des accents de la batterie va a l'accent le plus proche a une double croche au plus, sans sortir de sa case ni passer une autre note (la note d'avant suit, legato et glide gardes) ; Accords : la meme chose sur les attaques des accords (frappes du motif, ou de la batterie si les Accents des accords sont sur Batterie). Avec une caisse claire ou un clap sur 2 et 4 (backbeat), la melodie evite de la doubler et appuie 1, 3 ou les contretemps (au contretemps voisin, avant d'abord), sauf la derniere note de la phrase (Biamonte 2018). Libre : la melodie d'avant, a la note pres. Recette : `roles.melodie.accents`. Range, suivi. 83e reglage
 | batterie | Joue la batterie | Eteint, Allume | Eteint | Allume : la piste joue la batterie (canal 10), quel que soit `partie`. Cliquer la portee Batterie l'allume, cliquer une autre portee l'eteint (0.1.11 ; avant : le curseur Role) ; le menu Role du device Max aussi (48e reglage) ; un changement de `partie` ou `role` (device Max, automation) l'eteint (dernier geste gagnant). Hors de `partie` pour que le device Max, qui regle `partie` en k / 3, et les Sets existants ne bougent pas. Depuis 0.1.10, declare en dernier |
-| batterie_patron | Batterie : patron | les 20 patrons de `savoir/batterie/patrons.json` (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (SUPPOSE). Depuis 0.1.10 |
+| batterie_patron | Batterie : patron | les 30 patrons de `savoir/batterie/patrons.json` (dix hors 4/4 depuis 0.1.30, en fin de liste) (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (SUPPOSE). Depuis 0.1.10 |
 | batterie_basse_kick | Basse et kick | Libre, Suit, Evite | Libre | Suit : une note de basse sur chaque kick, plus une au changement d'accord sans kick ; Evite : une note entre deux kicks, coupee au kick suivant (regles `batterie-basse-suit`, `batterie-basse-evite`). Sans effet avec "Suivre le motif". Depuis 0.1.10 |
 | batterie_remplissage | Remplissage | Aucun, Toutes les 4 mesures, Toutes les 8 mesures, Fin du cycle | Aucun | Une mesure (ou demi-mesure) de remplissage en fin de phrase, crash et kick au temps qui suit (regle `batterie-remplissage`) ; jazz et shuffle n'en ont pas. Depuis 0.1.10 |
 | batterie_vitesse | Vitesse de batterie | /4, /2, x1, x2, x4 | x1 | Le patron lu plus vite ou plus lentement, cale sur la mesure : x2 deux fois par mesure, /2 une mesure du patron sur deux (regle `batterie-vitesse`, d'apres la macro Vitesse du rack FLX_MIDI de Fx) ; repart a chaque section ; le remplissage garde x1. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.16 (67e reglage, retour 16 du 04/12) ; un etat d'avant : x1 |
@@ -596,7 +605,8 @@ bandeau des motifs.
   contourne continue de diffuser sa table aux pupitres (seule sa propre sortie se tait).
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons : memes notes aux memes echantillons quelle que soit la taille de
   bloc (verifie a 32, 441 et 512).
-- Mesure de l'hote : 2/4, 3/4, 4/4, 6/8... : une case par mesure de l'hote (4/4 si l'hote ne la donne pas). Le cycle
+- Mesure de l'hote : 2/4, 3/4, 4/4, 6/8... : une case par mesure de l'hote (4/4 si l'hote ne la donne pas). La
+  signature compte aussi (etape AL) : un passage de 3/4 a 6/8 recompose sur l'autre grille et l'autre patron. Le cycle
   est compte depuis le debut du morceau avec la mesure courante : un changement de mesure en cours de morceau coupe
   tout et recale le cycle comme si toute la piste etait dans la nouvelle mesure (SUPPOSE).
 - Lecture lancee avant la premiere composition : silence jusqu'a la mesure qui suit l'arrivee de la table.

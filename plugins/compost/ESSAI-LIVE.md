@@ -174,3 +174,20 @@ simple pour un instrument de Live. A verifier : qu'il voit bien le CC 1 qui sort
 9. Export audio de 8 mesures (hors temps reel) : la pompe tombe au meme endroit qu'a l'ecoute.
 
 Noter : ce qui marche, ce qui gene (temps de retour d'une croche : trop court, trop long ?), le CC le plus utile.
+
+## Etape AL : batterie hors 4/4 (0.1.30, a faire dans le Set de test)
+
+But : verifier que Compost lit la signature de Live et que la batterie joue dans la vraie mesure.
+
+1. Piste Accords (chef) et piste Batterie (pupitre Batterie, patron Rock simple). Ecoute a 30 % ou un Drum Rack.
+2. Signature de Live a 7/8 (en haut a gauche). Lecture : la batterie joue un 7/8 (kick, caisse, kick, caisse sur sept
+   croches) ; la portee de batterie ecrit "Mesure 7/8 : joue "Rock 7/8"".
+3. Basse (jeu Pulsee) et Basse et kick sur Suit : une note de basse sur chaque kick.
+4. Passer a 3/4, puis a 6/8 (meme duree) : la batterie change de patron (rock 3/4, puis ballade 6/8) ; les accords
+   restent un par mesure.
+5. Patron Valse 3/4 en 4/4 : il joue un patron de 4/4 et le dit. En 2/4 : la batterie se tait et le dit.
+6. 12/8 : slow blues ; 5/4 : choisir Jazz 5/4 (3 + 2).
+7. Glisser le clip de la batterie en 7/8 : le clip tombe sur la grille de Live.
+
+Noter : les patrons qui sonnent juste, ceux qui manquent (remplissages hors 4/4 ?), le rendu des lignes en 7/8.
+
