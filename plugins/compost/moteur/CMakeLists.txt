@@ -224,3 +224,9 @@ add_executable(compost_moteur_critique tests/critique.cpp)
 target_link_libraries(compost_moteur_critique PRIVATE compost::moteur)
 add_test(NAME compost_moteur_critique
   COMMAND compost_moteur_critique "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures des messages de controle (chaine 6, etape AK ; regle 17) : ducking sur les kicks, courbes, densite des messages.
+add_executable(compost_moteur_messages tests/messages.cpp)
+target_link_libraries(compost_moteur_messages PRIVATE compost::moteur)
+add_test(NAME compost_moteur_messages
+  COMMAND compost_moteur_messages "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

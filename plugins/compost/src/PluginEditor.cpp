@@ -126,6 +126,19 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             adapter();
         };
         ici.addAndMakeVisible (plus);
+        // Etape AK : les messages de controle du role affiche, derriere "Plus", a la place des autres reglages avances.
+        boutonCC.setClickingTogglesState (false);
+        boutonCC.setTooltip (utf8 ("Messages de contrôle (CC) du rôle affiché : sa courbe, son numéro et le ducking sur la grosse "
+                                   "caisse, à la place des autres réglages avancés. « Retour » les rend. Rien n'est perdu."));
+        boutonCC.onClick = [this]
+        {
+            const int r = processor.roleAfficheVu();
+            if (r >= 0 && r < compost_plugin::rolesMessages)
+                messagesOuverts ^= 1 << r;
+            adapter();
+        };
+        ici.addAndMakeVisible (boutonCC);
+        libelles.push_back ({ utf8 ("Messages"), &boutonCC, {} });
     }
     crans (redemarrage, "redemarrage", "Redémarrage",
            "Quand un changement s'entend (un autre accord, une autre progression, un réglage). Instantané : tout de suite, les "
@@ -1253,6 +1266,7 @@ void PluginEditor::placer()
                                      &accordsAccents, &melodieAccents, &groove, &clipBatterie };
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
+    boutonCC.setVisible (false);
     for (int r = 0; r < compost_plugin::rolesMessages; ++r) // etape AK
     {
         ccCourbe[static_cast<size_t> (r)].setVisible (false);
@@ -1431,13 +1445,17 @@ void PluginEditor::placer()
             avances.push_back ({ &accordsAccents, 2 }); // etape AH : sur un chef, une rangee de plus (au-dela de 9 demi-colonnes)
             break;
     }
-    // Etape AK : les messages de controle de chaque role ton, derriere "Plus" (regle 18 : la place la plus simple).
+    // Etape AK : les messages de controle de chaque role ton, derriere "Plus" (regle 18 : la place la plus simple). Le bouton
+    // "CC" a la fin des reglages avances ; ouvert, ses trois reglages prennent la place des autres (la rangee ne grandit pas
+    // pour la Melodie, ni pour l'Arpege ferme).
     if (partie >= 0 && partie < compost_plugin::rolesMessages)
     {
         const auto k = static_cast<size_t> (partie);
-        avances.push_back ({ &ccCourbe[k], 2 });
-        avances.push_back ({ &ccNumero[k], 2 });
-        avances.push_back ({ &ccDucking[k], 2 });
+        const bool ouverts = (messagesOuverts >> partie) & 1;
+        boutonCC.setButtonText (ouverts ? utf8 ("Retour") : utf8 ("CC"));
+        if (ouverts)
+            avances = { { &ccCourbe[k], 2 }, { &ccNumero[k], 2 }, { &ccDucking[k], 2 } };
+        avances.push_back ({ &boutonCC, 1 });
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
     // Les reglages avances prennent les demi-colonnes libres de la rangee quand ils y tiennent (Arpege, Batterie, Accords

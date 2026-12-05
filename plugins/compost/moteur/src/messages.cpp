@@ -139,15 +139,29 @@ int valeurMessage (const ReglagesMessages& r, const ContexteMessages& c, double 
     return std::clamp (static_cast<int> (std::lround (std::isfinite (v) ? v : 127.0)), 0, 127);
 }
 
+double prochaineDateMessage (const ContexteMessages& c, double date, bool kicks) noexcept
+{
+    double prochaine = std::ceil (date / pasMessages - 1.0e-6) * pasMessages;
+    if (kicks && c.kicks != nullptr && c.nbKicks > 0 && c.cycle > 1.0e-9)
+    {
+        const double tour = std::floor (date / c.cycle);
+        const double x = date - tour * c.cycle;
+        const double* fin = c.kicks + c.nbKicks;
+        const double* k = std::lower_bound (c.kicks, fin, x - 1.0e-9);
+        const double d = k != fin ? tour * c.cycle + *k : (tour + 1.0) * c.cycle + c.kicks[0];
+        prochaine = std::min (prochaine, d);
+    }
+    return prochaine;
+}
+
 std::vector<MessageCC> messagesDuCycle (const ReglagesMessages& r, const ContexteMessages& c)
 {
     std::vector<MessageCC> m;
     if (! r.actif() || ! (c.cycle > 1.0e-9))
         return m;
-    const auto points = static_cast<long> (std::ceil (c.cycle / pasMessages - 1.0e-9));
-    for (long i = 0; i < points; ++i)
+    const bool kicks = r.ducking > 0.0;
+    for (double d = 0.0; d < c.cycle - 1.0e-9; d = prochaineDateMessage (c, d + 1.0e-6, kicks))
     {
-        const double d = static_cast<double> (i) * pasMessages;
         const int v = valeurMessage (r, c, d);
         if (m.empty() || m.back().valeur != v)
             m.push_back ({ d, v });

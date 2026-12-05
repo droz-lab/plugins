@@ -65,7 +65,12 @@ double gainDucking (const ContexteMessages&, double date, double profondeur) noe
 // Valeur du CC (0 a 127) a la date : arrondi de 127 x niveau x gain.
 int valeurMessage (const ReglagesMessages&, const ContexteMessages&, double date) noexcept;
 
-// Les messages d'un cycle : un a la date 0, puis un a chaque point de la grille ou la valeur change.
+// La prochaine date ou un message peut partir, a "date" ou apres (dates absolues, le cycle se repete depuis 0) : le
+// prochain point de la grille, ou le prochain kick s'il vient avant ("kicks" : avec un ducking ; un kick hors de la
+// grille, en ternaire ou avec un groove, a son message a sa date meme : la descente tombe avec la frappe).
+double prochaineDateMessage (const ContexteMessages&, double date, bool kicks) noexcept;
+
+// Les messages d'un cycle : un a la date 0, puis un a chaque date de prochaineDateMessage ou la valeur change.
 struct MessageCC
 {
     double date = 0.0; // en noires depuis le debut du cycle

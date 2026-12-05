@@ -1705,13 +1705,18 @@ bool PluginProcessor::prochainMessage (double& date) const noexcept
     // role que joue l'instance sort des messages.
     if (! (contexteMessages.contexte.cycle > 1.0e-9))
         return false;
-    bool actif = false;
-    for (int role = 0; role < compost_plugin::rolesMessages && ! actif; ++role)
-        actif = roleEnvoieMessages (role) && (reglagesMessages (role).actif() || dernierCC[role] >= 0);
+    bool actif = false, ducking = false;
+    for (int role = 0; role < compost_plugin::rolesMessages; ++role)
+        if (roleEnvoieMessages (role))
+        {
+            const auto r = reglagesMessages (role);
+            actif = actif || r.actif() || dernierCC[role] >= 0;
+            ducking = ducking || r.ducking > 0.0;
+        }
     if (! actif)
         return false;
-    const double k = std::ceil ((curseurMessages - origine) / compost::pasMessages - 1.0e-6);
-    date = origine + k * compost::pasMessages;
+    // Un kick hors de la grille (ternaire, groove) a son message a sa date meme.
+    date = origine + compost::prochaineDateMessage (contexteMessages.contexte, curseurMessages - origine, ducking && ! muetAudio (roleBatterie));
     return true;
 }
 
@@ -2609,7 +2614,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (messageDAbord)
             {
                 envoyerMessages (message, ech, false);
-                curseurMessages = message + 0.5 * compost::pasMessages;
+                curseurMessages = message + 1.0e-6; // le point suivant (grille ou kick)
             }
             else if (finCase <= date + epsilonNoires)
             {

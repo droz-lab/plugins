@@ -638,6 +638,7 @@ public:
     Crans& cransAccentsMelodie() noexcept { return melodieAccents; }
     juce::ComboBox& menuCourbeCC (int role) noexcept { return ccCourbe[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
     juce::ComboBox& menuNumeroCC (int role) noexcept { return ccNumero[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
+    juce::Button& boutonMessages() noexcept { return boutonCC; }
     juce::Slider& curseurDucking (int role) noexcept { return ccDucking[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
     // Etape ZM (tests) : l'etendue en notes, les reglages de la melodie.
     juce::ComboBox& menuEtendue() noexcept { return melodieAmbitus; }
@@ -787,6 +788,10 @@ private:
     // du message de controle, son numero, le ducking sur la grosse caisse.
     std::array<juce::ComboBox, compost_plugin::rolesMessages> ccCourbe, ccNumero;
     std::array<juce::Slider, compost_plugin::rolesMessages> ccDucking;
+    // Le bouton "CC" (une demi-colonne, a la fin des reglages avances) : il montre les trois reglages des messages a la place
+    // des autres reglages avances du role, puis "Retour" les rend (la rangee ne grandit pas). Une vue : pas dans l'etat.
+    juce::TextButton boutonCC;
+    int messagesOuverts = 0; // bit r : les messages du role r sont montres
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
     // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
     struct MenuPorts final : juce::ComboBox
