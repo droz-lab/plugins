@@ -87,6 +87,10 @@ Version 0.1.18 (2026-12-04, etape ZM de la chaine 5, retour 15 de Fx) : la melod
 defaut des instances neuves, en tete du reglage), forme de la phrase (Egale, ab, aaba, abac, Periode, Sentence,
 Melangee : les durees alternent dans la phrase), curseurs notes de passage et silences, notes repetees Liees (defaut) ou
 Rejouees, glide (notes qui se chevauchent pour le portamento d'un synthe mono), etendue montree en notes ("Mi3 a Re#4").
+Version 0.1.19 (2026-12-05, etape AA de la chaine 6, audit du 05/12) : un clic affiche une portee, un double-clic sur
+son nom la fait jouer ; un pupitre ne montre que sa portee ; Ecoute a 30 % ; sortie "Tous les roles" ; Duree, Duree de
+cet accord et Phrase en crans ; macros en 12 points ; noms de l'hote alignes sur l'interface ; macros appliquees aussi
+en export (rendu hors temps reel) ; interface plus legere (table en cache).
 
 ## Intention
 

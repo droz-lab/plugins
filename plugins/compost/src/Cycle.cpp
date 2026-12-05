@@ -622,6 +622,7 @@ void Cycle::mouseDoubleClick (const juce::MouseEvent& e)
 
 void Cycle::mouseUp (const juce::MouseEvent& e)
 {
+    processor.rafraichirTableAffichee(); // etape AA : la table du moment (le glisser a pu durer pendant une publication)
     if (prise.k >= 0 && prise.glisse)
     {
         const auto p = prise;

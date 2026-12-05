@@ -103,7 +103,7 @@ void Macros::parameterValueChanged (int index, float)
     // que l'hote automatise ne se recale pas a un changement de page).
     if (index < 0 || index >= nbParametres)
         return;
-    if (ecriture.load() || interne.load() > 0 || gestes[static_cast<size_t> (index)].load() > 0)
+    if (ecriture.load() || ecritureAudio.load() || interne.load() > 0 || gestes[static_cast<size_t> (index)].load() > 0)
         return;
     const auto maintenant = juce::Time::getMillisecondCounter();
     hote[static_cast<size_t> (index)].store (maintenant != 0 ? maintenant : 1u); // 0 : jamais
@@ -234,6 +234,12 @@ void Macros::publierPlan()
         {
             auto& pc = plan[static_cast<size_t> (k)][static_cast<size_t> (c)];
             const int rang = c < static_cast<int> (cibles.size()) ? rangDe (cibles[static_cast<size_t> (c)].id) : -1;
+            // Le rang d'abord invalide, puis la plage, puis le rang : le fil audio ne lit jamais un rang avec la plage
+            // d'une autre cible (il saute une cible en cours d'ecriture).
+            if (pc.rang.load() == rang && rang >= 0 && pc.min.load() == cibles[static_cast<size_t> (c)].min
+                && pc.max.load() == cibles[static_cast<size_t> (c)].max)
+                continue;
+            pc.rang.store (-1);
             if (rang >= 0)
             {
                 pc.min.store (cibles[static_cast<size_t> (c)].min);
@@ -268,9 +274,9 @@ void Macros::suivreHorsTempsReel() noexcept
             const float voulue = p->convertTo0to1 (p->convertFrom0to1 (normalisee)); // le pas du reglage, comme ecrireCible
             if (std::abs (p->getValue() - voulue) < 1.0e-6f)
                 continue;
-            ecriture = true;
+            ecritureAudio = true; // son propre drapeau : le fil de message a le sien (ecriture)
             p->setValueNotifyingHost (voulue);
-            ecriture = false;
+            ecritureAudio = false;
         }
     }
 }
@@ -278,6 +284,10 @@ void Macros::suivreHorsTempsReel() noexcept
 void Macros::suivre()
 {
     publierPlan();
+    // Rendu hors temps reel : processBlock applique les macros (suivreHorsTempsReel) ; la minuterie ne s'en mele pas
+    // (deux fils qui ecrivent les memes reglages rendraient l'export non deterministe).
+    if (processor.isNonRealtime())
+        return;
     if (const int i = appris.exchange (-1); i >= 0 && enApprentissage >= 0)
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (processor.getParameters()[i]))
         {

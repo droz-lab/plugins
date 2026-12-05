@@ -89,7 +89,9 @@ public:
     /** Etape AA (audit du 05/12, regle "l'export sonne comme l'ecoute") : en rendu hors temps reel, processBlock
         l'appelle en tete de chaque bloc. Fil audio, sans allocation, sans verrou ni chaine : les macros qui ont bouge
         (automation de l'hote) ecrivent dans leurs cibles d'apres une copie atomique des plages de la page courante,
-        refaite par suivre(). Les reglages tenus par l'hote ou en geste ne sont pas touches, comme sur le fil de message. */
+        refaite par suivre(). Les reglages tenus par l'hote ou en geste ne sont pas touches, comme sur le fil de message.
+        Limite : un reglage que lit le chef (motif, duree, texture...) s'entend quand le chef a recompose, sur son fil,
+        avec un retard qui depend de la vitesse du rendu (comme une automation directe de ce reglage). */
     void suivreHorsTempsReel() noexcept;
     bool tenuParHote (const juce::String& id) const noexcept;
 
@@ -161,6 +163,7 @@ private:
     mutable juce::CriticalSection verrou; // les pages : fil de message, et la sauvegarde (un autre fil chez certains hotes)
     std::atomic<int> interne { 0 };
     std::atomic<bool> ecriture { false };
+    std::atomic<bool> ecritureAudio { false }; // etape AA : ecritures du fil audio (rendu hors temps reel)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Macros)
 };
