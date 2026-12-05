@@ -3,8 +3,9 @@
 Responsable : fx
 
 
-> Etape AA de la chaine 6 faite (0.1.19, audit du 05/12) : voir "Etape AA" en fin de fichier. Les ornements d'accords
-> (reste de l'etape Y) sont l'etape AF de `paliers/CHAINE-6.md`.
+> Etape AB de la chaine 6 faite (05/12, document et maquette, pas de code du plugin) : proposition d'epuration dans
+> `paliers/PALIER-5.md`, maquette a annoter pour dimanche https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK . Voir
+> "Etape AB" en fin de fichier. Etape AA faite (0.1.19). Les ornements d'accords sont l'etape AF de `paliers/CHAINE-6.md`.
 
 ## But
 
@@ -1053,3 +1054,31 @@ disparait) et les autres portees repliees sur un pupitre (nuance de la question 
   note ci-dessus).
 - Verifie : ctest 8/8 (Linux, local), `droz.py fiche-params`, captures regardees (chef 100 %, pupitre, melodie,
   selecteur) contre `docs/habillage.png`.
+
+## Etape AB : proposition d'epuration de l'interface (2026-12-05), document et maquette, version inchangee (0.1.19)
+
+Chaine 6, `paliers/CHAINE-6.md`. Pas de code du plugin, pas de nouvelle version. Reponses de Fx relues en AVANT TOUT
+(DECISIONS.md du 05/12 ; boucle : rien de neuf depuis le 05/12 0 h ; fiche Regis : aucune note non lue).
+
+- Inventaire de la 0.1.19, ecran par ecran : `paliers/PALIER-5.md` section 2 (environ 95 controles visibles sur un
+  chef ; partition 290 points sur 880 ; pupitre vide a 60 % ; doublons de noms ; vocabulaire ; libelles de 11 points).
+  Captures : `docs/inventaire-0.1.19/` (chef 100 % accords, melodie, batterie ; chef 75 % ; pupitre 100 % melodie,
+  batterie ; pupitre 75 % basse).
+- Outil de capture local (`docs/inventaire-0.1.19/capture_ab.cpp`, pas compile par le depot) : un chef avec les cinq
+  portees posees et la basse en Fondamentale-quinte, chaque role affiche, 1100 x 880 et 825 x 660, puis un pupitre de
+  chaque role ; avec un argument, il ecrit les vraies listes du plugin (choix des reglages, motifs, jeux de basse,
+  rythmes par familles, modes, formes et leurs parties, styles, 24 premieres progressions de la banque). Construit par
+  un `add_executable` ajoute a un plugin.cmake local, retire avant le commit ; lance sous xvfb-run.
+- Proposition (PALIER-5.md sections 3 a 5) : une zone principale (la partition passe d'environ 290 a 420 points),
+  quatre reglages au plus par role et "Plus" pour le reste, trois niveaux de texte (titres en capitales 12, libelles en
+  minuscules 12, valeurs 14), une grille de 12 colonnes, l'orange pour ce qui joue seulement, un mot par idee, aide du
+  controle survole dans le pied.
+- Maquette cliquable, canvas Design prive : https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK (ecran "Apres", chef et
+  pupitre, avec les vrais noms ; ecran "Avant" : deux captures numerotees). Copie : `docs/maquette-epuree/`.
+- Dix questions a choix pour Fx (PALIER-5.md section 6) ; reponses a recopier dans DECISIONS.md. Ce que AB2 prend sans
+  attendre : PALIER-5.md section 5 (role joue en haut, clic = afficher, portees repliees du pupitre, "Plus" par role,
+  hierarchie de texte et grille, info-bulles devenues fausses depuis AA : partition, portees, Mode, Port MIDI).
+- References lues le 05/12 (Scaler 3, Cthulhu, Captain Chords, Live 12, Ozone, ShaperBox 3, NN/g, IxDF, Apple HIG) :
+  PALIER-5.md section 7, avec ce qui n'a pas pu etre lu.
+- Mesures (regle 17) : sans objet (pas de musique touchee). Pas de MP3.
+

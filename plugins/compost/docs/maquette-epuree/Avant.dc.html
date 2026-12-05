@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compost 0.1.19, inventaire</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&amp;family=Lexend+Exa:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F11}
+a{color:#FF5B1F}a:hover{color:#ECEFF1}
+</style>
+</helmet>
+<div style="width: 1100px; height: 2140px; box-sizing: border-box; background: #0E0F11; color: #ECEFF1; font-family: 'Hanken Grotesk', sans-serif; display: flex; flex-direction: column">
+  <div style="height: 64px; flex: 0 0 64px; display: flex; align-items: center; gap: 16px; padding: 0 16px">
+    <h1 style="margin: 0; font-family: 'Lexend Exa', sans-serif; font-weight: 400; font-size: 18px; letter-spacing: 2px">AVANT · COMPOST 0.1.19</h1>
+    <span style="font-size: 14px; color: #8E979F">Chef à 100 %, rôle Accords affiché. Environ 95 contrôles visibles ; la partition a 290 points sur 880.</span>
+  </div>
+  <div style="position: relative; width: 1100px; height: 880px; flex: 0 0 880px">
+    <img src="/_blob/acf6dccaf1f2063d92d9a8ae14602e0c" alt="Compost 0.1.19, chef à 100 %" style="width: 1100px; height: 880px; display: block">
+    <sc-for list="{{ pinsChef }}" as="p" hint-placeholder-count="10">
+      <div style="{{ p.style }}">{{ p.n }}</div>
+    </sc-for>
+  </div>
+  <div style="padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; font-size: 14px; line-height: 1.4">
+    <sc-for list="{{ legendeChef }}" as="l" hint-placeholder-count="10">
+      <div style="display: flex; gap: 10px"><span style="flex: 0 0 22px; height: 22px; border-radius: 50%; background: #FF5B1F; color: #0E0F11; font-weight: 600; font-size: 12px; display: flex; align-items: center; justify-content: center">{{ l.n }}</span><span>{{ l.t }}</span></div>
+    </sc-for>
+  </div>
+  <div style="height: 48px; flex: 0 0 48px; display: flex; align-items: center; padding: 0 16px; margin-top: 16px">
+    <span style="font-size: 14px; color: #8E979F">Pupitre Mélodie à 100 % : mêmes bandeaux que le chef, une portée dans 500 points de haut.</span>
+  </div>
+  <div style="position: relative; width: 1100px; height: 880px; flex: 0 0 880px">
+    <img src="/_blob/ffd882616cce67dfb7db5836e2fa9854" alt="Compost 0.1.19, pupitre Mélodie à 100 %" style="width: 1100px; height: 880px; display: block">
+    <sc-for list="{{ pinsPupitre }}" as="p" hint-placeholder-count="4">
+      <div style="{{ p.style }}">{{ p.n }}</div>
+    </sc-for>
+  </div>
+  <div style="padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; font-size: 14px; line-height: 1.4">
+    <sc-for list="{{ legendePupitre }}" as="l" hint-placeholder-count="4">
+      <div style="display: flex; gap: 10px"><span style="flex: 0 0 22px; height: 22px; border-radius: 50%; background: #FF5B1F; color: #0E0F11; font-weight: 600; font-size: 12px; display: flex; align-items: center; justify-content: center">{{ l.n }}</span><span>{{ l.t }}</span></div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":2140}}'>
+const CHEF = [
+  [1, 300, 96, "Bandeau : curseurs à crans de 100 à 180 points pour deux ou trois choix ; « Mode » (Chef / Pupitre) et « Mode » (la gamme) sur la même page."],
+  [2, 560, 150, "Macros : noms sur deux lignes, alignés à gauche sur des potards centrés ; « Accords : notes com... » coupé."],
+  [3, 640, 228, "Huit pads « Partie 1 » à « Partie 8 » pour une forme Boucle ; le libellé est une consigne (« clic, la partie jouée... »)."],
+  [4, 330, 262, "Tonique et Mode sur une bande à eux, alors qu'ils tiennent sur la ligne de la forme."],
+  [5, 470, 300, "La partition, zone principale, n'a que 290 points de haut."],
+  [6, 900, 330, "Banque : trois rangées d'étiquettes de style pour une liste qui montre trois progressions."],
+  [7, 940, 610, "Sélecteur : 100 points permanents et une phrase d'aide de deux lignes, même sans case ouverte."],
+  [8, 120, 790, "Le nom du rôle trois fois (portée, colonne « ACCORDS : MOTIF », « ACCORDS autres réglages »)."],
+  [9, 1070, 66, "État en haut à droite, répété dans le pied avec une autre écriture (120,0 / 120.0 BPM ; « 0 pupitre(s) vu(s) »)."],
+  [10, 700, 778, "Libellés en capitales de 11 points (minimum voulu : 12) ; orange à la fois pour « joue », « réglé ici » et les valeurs."]
+];
+const PUP = [
+  [11, 600, 128, "Pupitre : le bandeau de l'instance et les macros identiques au chef."],
+  [12, 830, 200, "Phrase d'en-tête longue, qui mêle état, tonalité et mode d'emploi."],
+  [13, 640, 380, "Une seule portée centrée dans 500 points : environ 60 % de la fenêtre vide."],
+  [14, 690, 770, "Réglages tassés : curseurs de 20 points (Ornements, Notes de passage, Silences), libellé « NOTES DE P... » coupé."]
+];
+const pin = function (p) {
+  return { n: p[0], style: "position: absolute; left: " + (p[1] - 13) + "px; top: " + (p[2] - 13) + "px; width: 26px; height: 26px; border-radius: 50%; background: #FF5B1F; color: #0E0F11; font-weight: 600; font-size: 13px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px #0E0F11" };
+};
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      pinsChef: CHEF.map(pin), pinsPupitre: PUP.map(pin),
+      legendeChef: CHEF.map(function (p) { return { n: p[0], t: p[3] }; }),
+      legendePupitre: PUP.map(function (p) { return { n: p[0], t: p[3] }; })
+    };
+  }
+}
+</script>
+</body>
+</html>
