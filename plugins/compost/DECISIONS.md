@@ -441,3 +441,19 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
   corrections et une proposition d'epuration a annoter (etape AB de la chaine 6 revisee).
 - Il demande une analyse du code confrontee aux decisions, puis une chaine qui tourne seule jusqu'au moment de tester
   une nouvelle version (dimanche apres-midi). Audit et chaine : `paliers/CHAINE-6.md` (revision du 05/12).
+
+## Reponses de Fx aux questions de CHAINE-6.md (2026-12-05, 3 h 43, conv.)
+
+- "Je suis d'accord sur toute la ligne" (audit et chaine revisee), "on est bien, tu peux y aller".
+- 1 a, precise : le role JOUE se choisit dans le bandeau tout en haut, a droite du titre ; cliquer une portee ne change
+  jamais le role joue. Ca permet d'editer les autres parties depuis n'importe quelle instance.
+- 2 a, avec une nuance : le pupitre montre sa portee, les autres repliees (une ligne fine avec leur nom) pour pouvoir
+  passer de l'une a l'autre.
+- 3 a : un meme accord deux cases de suite est permis, avec sa probabilite mesuree par style.
+- 4 c : l'interface d'abord.
+- 5 b : ornements d'accords par un menu du type et un curseur de quantite.
+- 6 b : Swing, Force des fantomes et Ouverture du charley ; Ternaire pour toute la piste.
+- 7 a, et plus : "la basse merite plus de jeux !" (inventaire large par style, pas seulement les deux proposes).
+- 8 b : Ecoute a 0 % par defaut.
+- 9 a : la Sortie "4 voix" sort tous les roles poses, renommee "Tous les roles".
+- 10 b : le veilleur ne lance plus d'etape apres le dimanche 06/12 a 14 h (Paris).
