@@ -7,6 +7,7 @@
 
 #include "Chef.h"
 #include "Macros.h"
+#include "Messages.h"
 #include "PortVirtuel.h"
 
 #include "compost/formes.h"
@@ -28,7 +29,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 36; // etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 48; // etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -166,7 +167,7 @@ public:
     // Les reglages du role "partie" : leurs rangs dans idsRoles, ecrits dans "rangs" ; rend leur nombre. Ce que montre
     // un pupitre de ce role. Etape AA : complete avec les reglages ajoutes par Y, YB et ZM (rangs 22 a 28) ; les muets
     // et le redemarrage (16 a 21) ne sont a aucun role.
-    static constexpr int reglagesParRoleMax = 10;
+    static constexpr int reglagesParRoleMax = 13; // etape AK : la melodie en a 13
     static int reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept;
 
     // Notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2) : bit n = la note n sonne. Ecrit par le fil audio,
@@ -211,6 +212,13 @@ public:
     // cachee, ses reglages gardes ; "portees" (bit r = le role r a sa portee) est garde dans l'etat, pas un parametre de
     // l'hote (il ne change pas le son : c'est le muet qui fait taire).
     static const char* const idsMuets[compost_plugin::nbRoles];
+    // Etape AK (regles messages-*) : les reglages des messages de controle de chaque role ton (basse, accords, arpege,
+    // melodie : rang = role).
+    static const char* const idsCourbes[compost_plugin::rolesMessages];
+    static const char* const idsNumeros[compost_plugin::rolesMessages];
+    static const char* const idsDucking[compost_plugin::rolesMessages];
+    // Les reglages de messages du role (0 a 3) tels que les parametres les donnent (fil audio ou de message).
+    compost::ReglagesMessages reglagesMessages (int role) const noexcept;
     bool muet (int role) const noexcept;
     /** Notes communes tenues (vrai) ou rejouees pour ce role : "communes_basse" pour la basse, "communes" sinon
         (etape WB). Fil de message (affichage, clip). */
@@ -521,6 +529,20 @@ private:
     std::atomic<float>* pTernaire = nullptr;     // etape AG : "ternaire"
     std::atomic<float>* pGroove = nullptr, *pAccordsAccents = nullptr, *pMelodieAccents = nullptr; // etape AH
     std::atomic<float>* pTonalite = nullptr, *pPassage = nullptr; // etape AI
+    // Etape AK : messages de controle. Fil audio : le contexte de la table jouee, le curseur de la grille (la prochaine
+    // date a traiter), la derniere valeur et le dernier numero envoyes par role (-1 : rien). Temoin : gain par canal
+    // suivant les CC 7 et 11 qu'il voit passer.
+    std::array<std::atomic<float>*, compost_plugin::rolesMessages> pCourbes {}, pNumeros {}, pDucking {};
+    compost_plugin::ContexteTable contexteMessages;
+    double curseurMessages = 0.0;
+    int dernierCC[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
+    int dernierNumero[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
+    float gainCanal[16] {}, gainCible[16] {};
+    float coefGain = 0.01f;
+    bool roleEnvoieMessages (int role) const noexcept;
+    bool prochainMessage (double& date) const noexcept;
+    void envoyerMessages (double date, int echantillon, bool repos) noexcept;
+    void oublierMessages() noexcept;
     std::atomic<int> toniquePrincipale { -1 }, gammePrincipale { -1 }; // etape AI : le ton de la premiere partie de la forme
     std::atomic<int> emplacementPrincipal { 0 };                         // etape AI : son emplacement (de 0 a 7)
     std::atomic<float>* pBatterieSwing = nullptr, *pBatterieFantomes = nullptr, *pBatterieOuverture = nullptr; // etape AG

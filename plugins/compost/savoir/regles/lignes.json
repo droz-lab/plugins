@@ -444,6 +444,41 @@
         "licence": "a nous"
       },
       "test": "critique"
+    },
+    {
+      "id": "messages-courbes",
+      "titre": "Courbes de messages de controle par role (etape AK) : chaque role ton (basse, accords, arpege, melodie) peut sortir sur son canal un CC dont la valeur (0 a 127) suit une courbe : aucune (127, seul le ducking bouge), tension (la courbe de tension de l'etape AE, en rampe d'une case a la suivante), arche (chaque phrase monte jusqu'aux deux tiers puis redescend, en demi-cosinus, comme l'arche de la melodie), montee (tout le cycle de 0 a 127, la montee d'une partie), vague (une mesure, en bas au temps fort, en haut au milieu). Numeros proposes : 1 modulation, 11 expression, 74 brillance, 7 volume, 71 timbre (noms de la table des CC de MIDI 1.0). La courbe couvre 0 a 127 : la plage utile se regle a l'arrivee (synthe, Expression Control, mappage). Formes et plage : SUPPOSE",
+      "niveau": "I",
+      "signe": "Claude, etape AK de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "MIDI Association, MIDI 1.0 Control Change Messages (page lue le 2026-12-05 : 1 Modulation Wheel, 7 Channel Volume, 11 Expression Controller, 71 Sound Controller 2 Timbre, 74 Sound Controller 5 Brightness ; 32 a 63 : LSB des controleurs 0 a 31) ; Sweetwater, What is the difference between MIDI volume and expression (CC 7 regle le niveau du canal, CC 11 les crescendos et decrescendos du jeu) ; retour 18 de Fx du 03/12 (DECISIONS.md)",
+        "url": "https://midi.org/midi-1-0-control-change-messages",
+        "licence": "a nous"
+      },
+      "test": "messages"
+    },
+    {
+      "id": "messages-ducking",
+      "titre": "Ducking MIDI (sidechain fait en MIDI, etape AK) : a chaque coup de grosse caisse de la batterie (notes 35 et 36 de General MIDI, telles que la piste les joue, swing et groove compris), la valeur du CC du role est multipliee par 1 - profondeur, puis revient en (1 - t / L)^2 : attaque immediate, retour L d'une croche, raccourci a l'ecart au kick suivant. La batterie muette ne fait plus rien baisser. Forme et longueur du retour : SUPPOSE (les sources disent seulement : attaque aussi rapide que possible, le retour fixe le temps de la pompe, la courbe se dessine)",
+      "niveau": "C",
+      "signe": "Claude, etape AK de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Ableton, Sidechain compression part 1 (2018 : ducking = un signal reduit en proportion d'un autre, la pompe quand le kick frappe) ; MusicRadar, How to create classic pumping sidechain compression (attaque aussi rapide que possible ; \"The Release is incredibly important as it sets the timing of the pumping\") ; Reason Studios, Sidechain Tool (courbe d'attaque et de retour dessinee, profondeur) ; PALIER-4.md 7.1 (la basse baisse a chaque kick, environ 3 dB naturel, plus = pompage voulu)",
+        "url": "https://www.musicradar.com/tuition/tech/how-to-create-classic-pumping-sidechain-compression-624915",
+        "licence": "a nous"
+      },
+      "test": "messages"
+    },
+    {
+      "id": "messages-sortie",
+      "titre": "Sortie des messages (etape AK) : grille fixe d'un 32e de noire depuis le debut du cycle (environ 16 ms a 120 BPM), un message seulement quand la valeur change : meme entree, meme sortie quelle que soit la taille des blocs, et l'export sonne comme l'ecoute. Plugin : sur le canal du role que joue la piste, ou de chaque role ton en Tous les roles ; a l'arret, le CC revient a sa valeur sans ducking. Recette : \"messages\" { role: { courbe, cc, ducking } }, ecrits sur la piste du role a l'export MIDI (sorties \"roles\" seulement) ; la batterie n'en a pas (elle est la source du ducking)",
+      "niveau": "I",
+      "signe": "Claude, etape AK de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "CLAUDE.md du depot (rendu deterministe) ; paliers/CHAINE-6.md, etape AK",
+        "licence": "a nous"
+      },
+      "test": "messages"
     }
   ]
 }

@@ -636,6 +636,9 @@ public:
     juce::ComboBox& menuGroove() noexcept { return groove; }
     Crans& cransAccentsAccords() noexcept { return accordsAccents; }
     Crans& cransAccentsMelodie() noexcept { return melodieAccents; }
+    juce::ComboBox& menuCourbeCC (int role) noexcept { return ccCourbe[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
+    juce::ComboBox& menuNumeroCC (int role) noexcept { return ccNumero[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
+    juce::Slider& curseurDucking (int role) noexcept { return ccDucking[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
     // Etape ZM (tests) : l'etendue en notes, les reglages de la melodie.
     juce::ComboBox& menuEtendue() noexcept { return melodieAmbitus; }
     juce::ComboBox& menuFormePhrase() noexcept { return melodieForme; }
@@ -780,6 +783,10 @@ private:
     // Etape AH : le groove de toute la piste (bandeau superieur d'un chef) ; les accents des accords et de la melodie.
     juce::ComboBox groove;
     Crans accordsAccents, melodieAccents;
+    // Etape AK (regles messages-*) : pour chaque role ton (basse, accords, arpege, melodie), derriere "Plus" : la courbe
+    // du message de controle, son numero, le ducking sur la grosse caisse.
+    std::array<juce::ComboBox, compost_plugin::rolesMessages> ccCourbe, ccNumero;
+    std::array<juce::Slider, compost_plugin::rolesMessages> ccDucking;
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
     // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
     struct MenuPorts final : juce::ComboBox

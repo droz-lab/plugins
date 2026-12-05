@@ -4,6 +4,7 @@
 #include "compost/batterie.h"
 #include "compost/ternaire.h"
 #include "compost/lignes.h"
+#include "compost/messages.h"
 #include "compost/motifs.h"
 #include "compost/tension.h"
 #include "compost/version.h"
@@ -471,10 +472,51 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     // Une piste de notes. Sans "roles" : canal 1 partout (en format 1, les pistes separent deja les voix ; le canal 10
     // est la batterie en General MIDI). Avec "roles" : la table role vers canal, basse 1, accords 2, arpege 3,
     // melodie 4 (regle export-roles).
-    const auto piste = [&] (const std::string& nom, std::uint8_t canal, const std::vector<Note>& liste)
+    // Etape AK (regles messages-*) : les messages de controle de chaque role ton, sur la piste du role. "role" : 0 basse,
+    // 1 accords, 2 arpege, 3 melodie ; -1 : aucun. A la meme date, un message passe apres les meta et avant les notes.
+    std::vector<double> kicksMessages;
+    bool kicksLus = false;
+    const auto messagesDe = [&] (int role, std::uint8_t canal, std::vector<Evenement>& ev)
+    {
+        if (role < 0 || role > 3)
+            return;
+        const auto& rm = r.messages[static_cast<size_t> (role)];
+        if (! rm.actif())
+            return;
+        if (! kicksLus && r.roles.batterie)
+        {
+            // Les kicks tels que l'export les joue (ternaire et groove compris).
+            LigneRole k;
+            auto notesBatterie = c.batterie.notes;
+            grooverForces (notesBatterie, groove);
+            ternariser (notesBatterie, swingDesRoles (base, r).batterie);
+            grooverDates (notesBatterie, groove);
+            k.notes = notesBatterie;
+            kicksMessages = datesDesKicks (k, static_cast<double> (fin) / ticksNoire);
+        }
+        kicksLus = true;
+        ContexteMessages cm;
+        cm.cycle = static_cast<double> (fin) / ticksNoire;
+        cm.noiresParCase = static_cast<double> (r.temps) / r.accordsParMesure;
+        cm.mesure = static_cast<double> (r.temps);
+        cm.cases = static_cast<int> (n);
+        cm.tension = c.tension.size() == n ? c.tension.data() : nullptr;
+        cm.casesParPhrase = casesParPhrase (static_cast<int> (n), r.phrase);
+        cm.kicks = kicksMessages.empty() ? nullptr : kicksMessages.data();
+        cm.nbKicks = static_cast<int> (kicksMessages.size());
+        for (const auto& m : messagesDuCycle (rm, cm))
+        {
+            const auto tick = static_cast<std::uint32_t> (std::llround (m.date * ticksNoire));
+            if (tick < fin)
+                ev.push_back ({ tick, 1, -1, canal, { static_cast<std::uint8_t> (0xB0 | canal), static_cast<std::uint8_t> (rm.numero),
+                                                      static_cast<std::uint8_t> (m.valeur) } });
+        }
+    };
+    const auto piste = [&] (const std::string& nom, std::uint8_t canal, const std::vector<Note>& liste, int roleMessages = -1)
     {
         std::vector<Evenement> ev;
         ev.push_back ({ 0, 0, 0, 0, texteMeta (0x03, nom) });
+        messagesDe (roleMessages, canal, ev);
         for (const auto& note : liste)
         {
             if (note.hauteur < 0 || note.hauteur > 127)
@@ -583,15 +625,15 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     }
     if (roles)
     {
-        if (r.roles.basse && ! piste ("Basse", 0, deLigne (c.basse, swing.basse)))
+        if (r.roles.basse && ! piste ("Basse", 0, deLigne (c.basse, swing.basse), 0))
             return {};
         for (int p = 0; p < pistes; ++p)
             if (! piste (r.pistes == Pistes::voix ? "Voix " + std::to_string (p + 1 + premiere) : std::string ("Accords"), 1,
-                         notes[static_cast<size_t> (p)]))
+                         notes[static_cast<size_t> (p)], 1)) // etape AK : en pistes par voix, chaque piste porte les messages
                 return {};
-        if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege, swing.arpege)))
+        if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege, swing.arpege), 2))
             return {};
-        if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie, swing.melodie)))
+        if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie, swing.melodie), 3))
             return {};
         if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
@@ -1327,6 +1369,25 @@ std::string rapport (const Base& base, const Composition& c)
         if (remplis > 0)
             t += "  " + std::to_string (remplis) + " frappes de remplissage (regle batterie-remplissage)\n";
         t += "  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)\n";
+    }
+    // Etape AK (regles messages-*) : seulement si un role sort des messages (un rapport d'avant reste le meme).
+    {
+        static constexpr const char* nomsRoles[] = { "basse", "accords", "arpege", "melodie" };
+        std::string lignes;
+        for (size_t i = 0; i < 4; ++i)
+        {
+            const auto& m = r.messages[i];
+            if (! m.actif())
+                continue;
+            lignes += "  " + std::string (nomsRoles[i]) + " (canal " + std::to_string (i + 1) + ") : CC " + std::to_string (m.numero)
+                      + ", courbe " + nomCourbe (m.courbe);
+            if (m.ducking > 0.0)
+                lignes += ", ducking " + std::to_string (static_cast<int> (std::lround (m.ducking * 100.0))) + " % sur la grosse caisse";
+            lignes += "\n";
+        }
+        if (! lignes.empty())
+            t += "\nMessages de controle (regles messages-courbes, messages-ducking ; un 32e de noire au plus fin, seulement quand la "
+                 "valeur change) :\n" + lignes;
     }
     if (r.sortiesDonnees)
     {
