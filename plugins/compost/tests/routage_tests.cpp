@@ -7698,17 +7698,29 @@ void etapeAA()
             const auto cadreFerme = editeur->cadreDesMotifs();
             const bool ferme = editeur->menuEtendue().isVisible() && ! editeur->reglageMelodie (3).isVisible() && editeur->boutonPlus().isVisible()
                                && editeur->boutonPlus().getButtonText() == "Plus" && editeur->reglageMelodie (0).isVisible();
-            editeur->boutonPlus().triggerClick();
-            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            editeur->boutonPlus().onClick(); // le clic (triggerClick passe par la boucle de messages)
             editeur->adapter();
             const auto cadreOuvert = editeur->cadreDesMotifs();
             const bool ouvert = p.plusOuvert (partieMelodie) && editeur->reglageMelodie (3).isVisible() && editeur->reglageMelodie (1).isVisible()
                                 && editeur->boutonPlus().getButtonText() == "Moins" && cadreOuvert.getHeight() > cadreFerme.getHeight()
                                 && editeur->reglageMelodie (3).getY() > editeur->menuEtendue().getY();
+            // Plus ouvert sur un chef : la derniere portee reste dans la partition (rien de coupe).
+            bool dansLaPartition = false;
+            {
+                auto& cycle = editeur->cycleInterne();
+                const auto g = cycle.geometrie (p.tableVue());
+                dansLaPartition = g.n == nbRoles && g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() <= static_cast<float> (cycle.getHeight()) + 0.5f;
+                detail << "[" << g.n << " " << (g.n > 0 ? g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() : 0.0f) << " " << cycle.getHeight() << "] ";
+            }
             // Un autre role garde son propre "Plus" (ferme) ; la basse n'a pas de reglage avance : pas de bouton.
             p.afficherRole (partieArpege);
             editeur->adapter();
             const bool parRole = ! p.plusOuvert (partieArpege) && editeur->menuVitesse().isVisible() && editeur->boutonPlus().isVisible();
+            // L'arpege : son reglage avance tient dans la meme rangee (le bandeau ne grandit pas).
+            const auto cadreArpege = editeur->cadreDesMotifs();
+            editeur->boutonPlus().onClick(); // le clic (triggerClick passe par la boucle de messages)
+            editeur->adapter();
+            const bool memeRangee = p.plusOuvert (partieArpege) && editeur->cadreDesMotifs() == cadreArpege;
             p.afficherRole (partieBasse);
             editeur->adapter();
             const bool basse = ! editeur->boutonPlus().isVisible();
@@ -7717,7 +7729,7 @@ void etapeAA()
             p.getStateInformation (etat);
             Banc relu;
             relu.plugin->setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
-            const bool garde = relu.plugin->plusOuvert (partieMelodie) && ! relu.plugin->plusOuvert (partieArpege);
+            const bool garde = relu.plugin->plusOuvert (partieMelodie) && relu.plugin->plusOuvert (partieArpege) && ! relu.plugin->plusOuvert (partieBatterie);
             auto arbre = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize())));
             arbre.removeProperty ("plus_ouverts", nullptr);
             juce::MemoryBlock ancien;
@@ -7744,9 +7756,9 @@ void etapeAA()
             const bool grise = ! editeur->menuJoue().isItemEnabled (partieArpege + 1) && editeur->menuJoue().isItemEnabled (partieMelodie + 1);
             editeur->cycleInterne().ajouter (partieArpege);
             editeur->releverJoue();
-            const bool regrise = editeur->menuJoue().isItemEnabled (partieArpege + 1);
-            ok = ferme && ouvert && parRole && basse && garde && tolerant && illisible && suit && change && grise && regrise;
-            for (const bool x : { ferme, ouvert, parRole, basse, garde, tolerant, illisible, suit, change, grise, regrise })
+            const bool reactive = editeur->menuJoue().isItemEnabled (partieArpege + 1);
+            ok = ferme && ouvert && parRole && basse && garde && tolerant && illisible && suit && change && grise && reactive && dansLaPartition && memeRangee;
+            for (const bool x : { ferme, ouvert, parRole, basse, garde, tolerant, illisible, suit, change, grise, reactive, dansLaPartition, memeRangee })
                 detail << static_cast<int> (x);
         }
         verifier (ok, "etape AB2 : Plus par role (garde dans l'etat, tolerant), menu joue de l'en-tete (seul geste, roles sans portee grises)", detail);
@@ -7990,6 +8002,7 @@ void etapeZM()
             ok = etendue.getNumItems() == ambitusMelodieMax - ambitusMelodieMin + 1 && etendue.getItemText (0) == juce::String::fromUTF8 ("Mi3 à Ré#4")
                  && etendue.getText() == etendue.getItemText (val (p, "melodie_ambitus") - ambitusMelodieMin);
             p.choisirRole (partieMelodie);
+            p.ouvrirPlus (partieMelodie, true); // etape AB2 : silences, notes repetees et glide sont derriere "Plus"
             editeur->adapter();
             editeur->resized();
             bool visibles = editeur->montre (editeur->menuFormePhrase());
@@ -8025,6 +8038,7 @@ void etapeZM()
             editeur->repaint();
             ecrire (*ed, "compost-zm-pupitre.png", 2.0f);
             p.apvts.getParameter ("mode")->setValueNotifyingHost (0.0f);
+            p.ouvrirPlus (partieMelodie, false);
         }
         verifier (ok, "etape ZM : interface : etendue en notes (Mi3 a Re#4), reglages de la melodie visibles, densite des rondes aux croches", detail);
         p.editorBeingDeleted (ed.get());

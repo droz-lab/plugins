@@ -92,7 +92,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         libelles.push_back ({ utf8 (libelle), &x, {} });
     };
 
-    // Bandeau superieur (etape W) : les reglages essentiels de l'instance. Le role se choisit en cliquant sa portee.
+    // Bandeau superieur (etape W) : les reglages essentiels de l'instance. Le role joue : le menu "joue" de l'en-tete (AB2).
     crans (mode, "mode", "Mode",
            "Chef : compose la progression et l'impose. Pupitre : joue la partie de son rôle (choisi en haut, « joue ») ; sa "
            "portée est ouverte, les autres repliées (un clic en ouvre une et montre ses réglages, ce qu'on y change va au "
@@ -745,7 +745,7 @@ void PluginEditor::releverJoue()
     // retire : sa portee se remet par "+").
     const int role = processor.roleDeLaPiste();
     const int posees = valeur (processor, "mode") == 0 ? processor.porteesVues() : toutesLesPortees;
-    if (posees != porteesJoueVues)
+    if (posees != porteesJoueVues || role != joueVu)
     {
         porteesJoueVues = posees;
         for (int r = 0; r < compost_plugin::nbRoles; ++r)
@@ -753,9 +753,9 @@ void PluginEditor::releverJoue()
     }
     if (role != joueVu || joue.getSelectedId() != role + 1)
     {
-        joueVu = role;
         joue.setSelectedId (role + 1, juce::dontSendNotification);
     }
+    joueVu = role;
 }
 
 void PluginEditor::releverFormes()
@@ -1221,8 +1221,8 @@ void PluginEditor::placer()
 
     // Le bandeau du bas, reserve aux motifs (etape WB, retours 9 et 10 de Fx du 04/12). Une colonne par role, dans
     // l'ordre des portees : son nom et son clip a tirer, son curseur de motif, le menu qui dit le motif. Chef : les cinq
-    // roles au meme niveau, et dessous les autres reglages du role choisi. Pupitre : son role seul, ses autres reglages
-    // a cote, sur une rangee (rien de grise, retour 2 du 03/12).
+    // roles au meme niveau, et dessous les reglages du role affiche (etape AB2 : grille et "Plus"). Pupitre : la colonne
+    // du role affiche seule, le meme bandeau de reglages dessous.
     constexpr int hNom = 16, hGlisse = 20, hMotif = hNom + 2 + hGlisse + 2 + m::row; // 64
     const auto colonneMotif = [&] (juce::Rectangle<int> col, int role)
     {
@@ -1279,6 +1279,12 @@ void PluginEditor::placer()
             break;
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
+    // Les reglages avances prennent les demi-colonnes libres de la rangee quand ils y tiennent (Arpege, Batterie, Accords
+    // d'un pupitre) ; sinon une rangee dessous (Melodie, Accords d'un chef), prise a la partition.
+    const auto demisDe = [] (const std::vector<Place>& v) { int n = 0; for (const auto& x : v) n += x.demis; return n; };
+    const bool memeRangee = demisDe (facade) + demisDe (avances) <= 9;
+    if (plusOuvert && memeRangee)
+        facade.insert (facade.end(), avances.begin(), avances.end());
     const auto rangeeDeReglages = [&] (int x0, int y, const std::vector<Place>& places)
     {
         int k = 1; // apres la demi-colonne du nom
@@ -1297,7 +1303,7 @@ void PluginEditor::placer()
             place.controle->setVisible (true);
         }
     };
-    const int hReglages = hC + (plusOuvert ? 8 + hC : 0);
+    const int hReglages = hC + (plusOuvert && ! memeRangee ? 8 + hC : 0);
     cadre = area.removeFromBottom (8 + hMotif + 8 + hReglages + 8);
     {
         auto interieur = cadre.reduced (m::gap, 8);
@@ -1319,7 +1325,7 @@ void PluginEditor::placer()
         // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat (Plus / Moins).
         plus.setBounds (x0, y + 14, juce::jmin (demi, 72), m::row);
         rangeeDeReglages (x0, y, facade);
-        if (plusOuvert)
+        if (plusOuvert && ! memeRangee)
             rangeeDeReglages (x0, y + hC + 8, avances);
     }
     area.removeFromBottom (m::gap);

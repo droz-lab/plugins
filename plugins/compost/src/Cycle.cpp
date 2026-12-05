@@ -1059,7 +1059,8 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         messageNote.clear();
 
     // Les notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2), le temps qu'elles sonnent : en gris, au
-    // bout de la case jouee (la premiere a l'arret), sur la portee du role de la piste (la premiere a hauteurs sinon).
+    // bout de la case jouee (la premiere a l'arret), sur la portee du role de la piste (la premiere a hauteurs sinon). Etape
+    // AB2 : jamais sur une portee repliee (pupitre : la portee ouverte, si elle a des hauteurs ; batterie ouverte : rien).
     {
         const Rangee* cible = nullptr;
         for (int i = 0; i < geo.n; ++i)

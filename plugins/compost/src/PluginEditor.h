@@ -72,12 +72,6 @@ public:
         if (clic && ! e.mouseWasDraggedSinceMouseDown())
             clic (e.getPosition());
     }
-    std::function<void (juce::Point<int>)> doubleClic; // etape AA : double-clic sur le nom d'un role (il devient joue)
-    void mouseDoubleClick (const juce::MouseEvent& e) override
-    {
-        if (doubleClic)
-            doubleClic (e.getPosition());
-    }
 };
 
 /** Bouton qu'on tire : au-dela de 6 points, "tirer" est appele une fois (un clip MIDI vers une piste du DAW, un accord
@@ -717,7 +711,7 @@ private:
     // au meme niveau, un curseur qui passe d'un motif au suivant du plus simple au plus dense, et dessous un menu qui dit
     // le motif en clair et le range par categories : motif d'accords, jeu de basse, ordre d'arpege, densite de melodie,
     // patron de batterie ; a droite du nom, le clip du role a tirer vers le DAW. Seconde rangee : les autres reglages du
-    // role choisi (la portee cliquee, ou son nom ici). Sur un pupitre : son role seul, sur une rangee.
+    // role affiche (la portee cliquee, ou son nom ici), quatre en facade et "Plus" (etape AB2). Sur un pupitre : la colonne du role affiche seule.
     std::array<juce::Slider, compost_plugin::nbRoles> glisses; // indice = role
     std::vector<int> echelleMotifs, echellePatrons, echelleJeuxBasse; // position du curseur -> rang (du simple au dense)
     std::unique_ptr<juce::ParameterAttachment> attacheGlisseMotif, attacheGlissePatron, attacheGlisseBasse;
