@@ -142,6 +142,54 @@
       },
       "test": "catalogue",
       "signe": "claude"
+    },
+    {
+      "id": "modulation-tons-voisins",
+      "titre": "Tons d'une partie par rapport au ton principal : tons voisins d'abord (armatures a une alteration au plus : en majeur V, IV, vi, iii, ii ; en mineur v, iv, III, VII, VI), homonyme (ionien <-> eolien), puis demi-ton et ton au-dessus (changement de ton du pop). Dominante, sous-dominante, demi-ton, ton : meme mode ; relatifs et homonyme : ionien ou eolien selon la tierce du mode principal (SUPPOSE pour les modes autres que majeur et mineur)",
+      "niveau": "C",
+      "source": {
+        "ref": "Gotham et al., Open Music Theory, \"Extended Tonicization and Modulation to Closely Related Keys\" (lu le 2026-12-05) : les tons voisins different d'une alteration au plus ; en majeur I -> V et I -> vi sont les plus courants, en mineur i -> III et i -> v. NPR, \"Where did all the key changes go\" (2022, d'apres Chris Dalla Riva, lu le 2026-12-05) : environ un quart des numeros un du Billboard des annees 1960 a 1990 changent de ton, souvent d'un demi-ton ou d'un ton vers le haut au dernier refrain ; Griffiths 2015, Popular Music 34(1) (resume seul lu : la modulation \"truck-driver\")",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/extended-tonicization-and-modulation-to-closely-related-keys/",
+        "licence": "a nous"
+      },
+      "test": "modulation",
+      "signe": "claude"
+    },
+    {
+      "id": "modulation-pivot",
+      "titre": "Entree par un accord pivot (commun aux deux tons) puis la dominante et la tonique du nouveau ton (la cadence qui l'etablit). Pivot prefere : sous-dominante dans les deux tons (ii, IV), sinon l'ancienne tonique devenue sous-dominante, sinon vi ; jamais la dominante (V, vii) de l'un ou de l'autre, ni la tonique du ton d'arrivee. Sans accord commun (homonyme, demi-ton) : la dominante du nouveau ton seule. Cycle de 2 ou 3 : dominante et tonique seulement",
+      "niveau": "C",
+      "source": {
+        "ref": "Gotham et al., Open Music Theory, \"Extended Tonicization and Modulation to Closely Related Keys\" (lu le 2026-12-05) : le meilleur pivot est une sous-dominante dans les deux tons, le second une tonique de l'ancien ton qui devient sous-dominante ; \"V becomes I\" est un mauvais pivot ; une cadence dans le nouveau ton l'etablit. Ordre pivot, dominante, tonique et longueurs minimales : SUPPOSE",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/extended-tonicization-and-modulation-to-closely-related-keys/",
+        "licence": "a nous"
+      },
+      "test": "modulation",
+      "signe": "claude"
+    },
+    {
+      "id": "modulation-retour",
+      "titre": "Retour au ton principal avant la reprise : la derniere case de la partie est la dominante du ton principal (accord applique ecrit dans le ton de la partie, V7/IV), precedee dans un cycle de 6 cases ou plus d'un pivot de retour (sous-dominante du ton principal commune aux deux). La partie suivante entre dans le ton principal sur une cadence. Vrai par defaut pour pivot et dominante",
+      "niveau": "C",
+      "source": {
+        "ref": "Gotham et al., Open Music Theory, \"Extended Tonicization and Modulation to Closely Related Keys\" (lu le 2026-12-05) : une modulation qui revient au ton de depart juste apres la cadence est plus faible (tonicisation longue) ; le retour prepare par la dominante du ton principal est une convention d'ecole (CHAINE-6.md, etape AI : \"retour au ton principal avant la reprise\"). Place du pivot de retour : SUPPOSE",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/extended-tonicization-and-modulation-to-closely-related-keys/",
+        "licence": "a nous"
+      },
+      "test": "modulation",
+      "signe": "claude"
+    },
+    {
+      "id": "modulation-directe",
+      "titre": "Modulation directe (changement de ton par phrase) : rien de prepare a l'entree, pas de retour par defaut (le changement de ton du pop au dernier refrain, un demi-ton ou un ton plus haut). Retour possible a la demande (modulation.retour)",
+      "niveau": "C",
+      "source": {
+        "ref": "NPR 2022 (Dalla Riva), lu le 2026-12-05 : la montee d'un demi-ton ou d'un ton, souvent au dernier refrain, pour donner de l'energie ; Griffiths 2015 (resume)",
+        "url": "https://www.npr.org/2022/11/30/1139707179/where-did-all-the-key-changes-go",
+        "licence": "a nous"
+      },
+      "test": "modulation",
+      "signe": "claude"
     }
   ]
 }

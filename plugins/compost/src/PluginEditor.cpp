@@ -252,6 +252,19 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "et la densité (batterie, arpège, mélodie) suivent l'énergie. Sans : rien de tout cela (comme avant). Défaut : Auto.",
            { "Auto", "Sans", "Nue", "Calme", "Moy.", "Haute", "Pleine" });
     energie.compact = true;
+    // Etape AI (regles modulation-*) : la tonalite de la partie jouee et son passage, sur la ligne Tonique et Mode.
+    menu (tonalite, "tonalite_partie", "Tonalité de cette partie",
+          "Tonalité de la partie jouée, rangée avec elle. Réglée : la Tonique et le Mode ci-contre (comme avant). Ton principal : "
+          "celui de la première partie de la forme. Les autres suivent ce ton principal : dominante, sous-dominante, relatif, "
+          "relatif de la dominante ou de la sous-dominante (les tons voisins, une altération d'écart au plus), homonyme "
+          "(majeur <-> mineur), ou un demi-ton, un ton au-dessus (le changement de ton du pop, au dernier refrain). La partie y "
+          "entre et en sort selon le Passage. Défaut : Réglée.");
+    menu (passage, "passage_partie", "Passage",
+          "Comment la partie entre dans son ton et en sort (seulement si sa Tonalité est un ton voisin du ton principal). "
+          "Pivot : un accord commun aux deux tons, puis la dominante et la tonique du nouveau ton ; en fin de cycle, la "
+          "dominante du ton principal pour y revenir. Dominante secondaire : la dominante du nouveau ton, puis sa tonique ; "
+          "même retour. Directe : rien de préparé, pas de retour. Les cases de passage remplacent ce que le cycle avait à "
+          "leur place. Défaut : Pivot.");
 
     ici.addAndMakeVisible (liste);
     ici.addAndMakeVisible (cycle);
@@ -933,9 +946,32 @@ void PluginEditor::adapter()
         selecteur.fermer();
     else if (dernierMode == 0 && selecteur.indice() < 0)
         selecteur.ouvrir (-1); // la palette, pour les reglages de ce chef
+    releverTonalite(); // etape AI : le libelle dit le ton de la partie des l'ouverture
     placer();
     cycle.actualiser();
     contenu.repaint();
+}
+
+void PluginEditor::releverTonalite()
+{
+    // Etape AI : un ton voisin decide de la tonique et du mode de la partie : Tonique et Mode grises, le libelle dit le ton.
+    const auto r = processor.reglagesAffiches();
+    const bool principale = processor.partiePrincipale();
+    const bool voisin = r.tonalite != compost_plugin::tonaliteReglee;
+    tonique.setEnabled (! voisin);
+    gamme.setEnabled (! voisin);
+    tonalite.setEnabled (! principale);
+    passage.setEnabled (compost_plugin::partieModule (r));
+    juce::String texte = utf8 (principale ? "Tonalité : cette partie donne le ton principal" : "Tonalité de cette partie");
+    if (voisin && r.tonique >= 0 && r.tonique < 12 && r.gamme >= 0 && r.gamme < compost_plugin::nbModes)
+        texte << " : " << PluginProcessor::nomsDesNotes()[r.tonique] << " " << PluginProcessor::nomsDesModes()[r.gamme].toLowerCase();
+    if (texte == derniereTonalite)
+        return;
+    derniereTonalite = texte;
+    for (auto& l : libelles)
+        if (l.controle == &tonalite)
+            l.texte = texte;
+    repaint();
 }
 
 void PluginEditor::timerCallback()
@@ -951,6 +987,7 @@ void PluginEditor::timerCallback()
         || processor.plusOuverts.load() != dernierPlus)
         adapter();
     releverJoue();
+    releverTonalite();
     releverStyles();
     releverFormes();
     if (forme.getSelectedId() != valeur (processor, "forme") + 1)
@@ -963,7 +1000,9 @@ void PluginEditor::timerCallback()
     const juce::String empreinte = juce::String (valeur (processor, "gamme")) + "/" + juce::String (valeur (processor, "sons"))
                                    + "/" + juce::String (valeur (processor, "accords")) + "/" + juce::String (valeur (processor, "tonique"))
                                    + "/" + juce::String (courant) + "/" + juce::String (valeur (processor, "chiffrage"))
-                                   + "/" + formesVues + "/" + empreintePoids (processor);
+                                   + "/" + formesVues + "/" + empreintePoids (processor)
+                                   + "/" + juce::String (valeur (processor, "tonalite_partie")) + "/" + juce::String (valeur (processor, "passage_partie"))
+                                   + "/" + juce::String (processor.tonPrincipal()) + "/" + juce::String (processor.partiePrincipale() ? 1 : 0);
     if (empreinte != derniereEmpreinte)
     {
         derniereEmpreinte = empreinte;
@@ -1174,7 +1213,7 @@ void PluginEditor::placer()
     // Ce que montre la page : la forme, la tonalite et la banque de progressions sur un chef seulement ; le cadre du bas
     // montre les reglages du role choisi. La graine n'est plus en facade (le de la tire ; elle reste un parametre de
     // l'hote).
-    juce::Component* duChef[] = { &tonique, &gamme, &rang, &de, &liste, &forme, &parties, &enchainer, &energie };
+    juce::Component* duChef[] = { &tonique, &gamme, &rang, &de, &liste, &forme, &parties, &enchainer, &energie, &tonalite, &passage };
     for (auto* x : duChef)
         x->setVisible (chef);
     for (auto& b : etiquettes)
@@ -1436,7 +1475,10 @@ void PluginEditor::placer()
     {
         auto ligne = area.removeFromTop (hL);
         colonne (ligne, 80, &tonique);
-        colonne (ligne, 220, &gamme);
+        colonne (ligne, 200, &gamme);
+        // Etape AI : la tonalite de la partie et son passage, a la suite (regle 18 : la place la plus simple).
+        colonne (ligne, 200, &tonalite);
+        colonne (ligne, juce::jmax (0, juce::jmin (150, ligne.getWidth())), &passage);
         area.removeFromTop (m::gap);
     }
 

@@ -84,8 +84,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
                     e.setProperty (idsEmplacement[r], emplacements[k].valeurs[r], nullptr);
                 ecrireCases (e, emplacements[k].cases);
                 ecrireParCase (e, emplacements[k].parCase);
+                int tp = -1, gp = -1, kp = 0; // etape AI : le ton principal des emplacements
+                if (! principalRange (juce::roundToInt (pForme->load()), tp, gp, &kp))
+                    tp = gp = -1;
                 ecrireChoix (e, emplacements[k].choix,
-                             reglagesDe (emplacements[k], partieDeLEmplacement (juce::roundToInt (pForme->load()), k)));
+                             reglagesDe (emplacements[k], partieDeLEmplacement (juce::roundToInt (pForme->load()), k), tp, gp, k == kp));
             }
             tous.appendChild (e, nullptr);
         }
@@ -361,8 +364,18 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 }
                 emplacements[k].cases = lireCases (e);
                 emplacements[k].parCase = lireParCase (e);
-                emplacements[k].choix = lireChoix (e, reglagesDe (emplacements[k], partieDeLEmplacement (formeLue, k)));
             }
+            // Etape AI : les choix se lisent une fois tous les emplacements en place (le ton principal en vient).
+            int tp = -1, gp = -1, kp = 0;
+            if (! principalRange (formeLue, tp, gp, &kp))
+                tp = gp = -1;
+            for (int k = 0; k < nbEmplacements; ++k)
+                if (emplacements[k].rempli)
+                    if (const auto e = tous.getChild (k); e.isValid())
+                        emplacements[k].choix = lireChoix (e, reglagesDe (emplacements[k], partieDeLEmplacement (formeLue, k), tp, gp, k == kp));
+            emplacementPrincipal = kp;
+            toniquePrincipale = tp; // avant la lecture du choix de l'etat (contexte dans le ton de la partie)
+            gammePrincipale = gp;
             const int c = static_cast<int> (tous.getProperty ("courant", -1));
             courant = c >= 0 && c < nbEmplacements && emplacements[c].rempli ? c : -1;
         }

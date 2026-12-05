@@ -3,14 +3,16 @@
 Responsable : fx
 
 
-> Etape AH de la chaine 6 faite (05/12, Compost 0.1.26, moteur 0.26.0) : Groove de toute la piste (menu dans le bandeau
-> superieur du chef : swing MPC 54 a 71 %, En arriere, En avant, Accents) ; Accents des Accords (Motif / Batterie : les
-> accords frappent avec le kick et la caisse claire) ; Accents de la Melodie (Libre / Batterie / Accords ; en backbeat
-> elle evite de doubler la caisse claire). Defauts : le son d'avant, a l'octet. Mesure : melodie sur la caisse claire
-> 33 % -> 0 % (rock, funk, house, boom bap), sur un kick 42 % -> 54 % (rock) ; accords sur les accents 76 % -> 100 %.
-> A ecouter : `recettes/ecoute/mp3/ah-grooves.mp3`, `ah-accents.mp3`. Voir "Etape AH" en fin de fichier. Suite de la
-> chaine : AI (modulation). Questions toujours ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface
-> (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AI de la chaine 6 faite (05/12, Compost 0.1.27, moteur 0.27.0) : une partie peut moduler. Sur la ligne Tonique
+> et Mode du chef : "Tonalite de cette partie" (Reglee, Ton principal, Dominante, Sous-dominante, Relatif, relatifs de la
+> dominante et de la sous-dominante, Homonyme, Demi-ton et Ton au-dessus ; le ton principal est celui de la premiere
+> partie de la forme) et "Passage" (Pivot, Dominante secondaire, Directe) : la partie entre par un accord commun puis la
+> dominante et la tonique du nouveau ton, et finit sur la dominante du ton principal. Defaut Reglee : le son d'avant.
+> Mesure (71 recettes x 8 tons voisins) : nouveau ton etabli par V -> I 7 % -> 100 %, retour prepare 10 % -> 100 %,
+> notes etrangeres au ton principal a l'entree 0,72 -> 0,20. A ecouter : `recettes/ecoute/mp3/ai-pivot.mp3`,
+> `ai-dominante.mp3`. Voir "Etape AI" en fin de fichier. Suite de la chaine : AJ (critique visible). Questions toujours
+> ouvertes : Rythme harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
+> https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -29,7 +31,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 1. Noyau harmonique | bibliotheque + ligne de commande, sans plugin (`paliers/PALIER-1.md`) | etapes 1 a 8 faites le 2026-12-01 (squelette ; hauteurs, gammes, modes, accords en degres ; tables de comptage ; accords sans tierce ; fonctions, profils, progressions, Surprise, hasard ; conduite des voix et critique ; recette, ligne de commande, exports MIDI et MusicXML ; serveur MCP et skill "theorie Fx" ; ecoute de dix progressions dans Live). Clos le 2026-12-01 |
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
-| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation : chaine 6 (AI) |
+| 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | - |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
@@ -72,6 +74,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   batterie, dix jeux de basse, moteur 0.25.0). Detail en fin de fichier.
 - v0.1.26 (2026-12-05) : etape AH de la chaine 6 (grooves, accords et melodie sur les accents de la batterie ou des
   accords, moteur 0.26.0). Detail en fin de fichier.
+- v0.1.27 (2026-12-05) : etape AI de la chaine 6 (modulation : tonalite et passage de la partie, tons voisins, pivot,
+  dominante du nouveau ton, retour ; moteur 0.27.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1082,4 +1086,71 @@ publies, pas du hasard.
 - Limites et a decider : amplitudes de En arriere / En avant et facteurs des Accents (SUPPOSE) ; un seul groove pour
   toute la piste (pas un par role) ; grooves extraits d'enregistrements (Groove MIDI Dataset) pas faits ; calage de la
   melodie a une double croche au plus ; la grille "Accords" ignore les motifs propres aux cases.
+
+## Etape AI : modulation et emprunts phrases (2026-12-05), version 0.1.27, moteur 0.27.0
+
+Chaine 6, `paliers/CHAINE-6.md`. AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 165 (AH) fusionnee a
+15:52 UTC ; verrou pose a 16:42 UTC.
+
+- Sources lues le 05/12 (regles `modulation-tons-voisins`, `modulation-pivot`, `modulation-retour`, `modulation-directe`
+  de `savoir/regles/progressions.json`) : Open Music Theory (Gotham et al.), "Extended Tonicization and Modulation to
+  Closely Related Keys" (tons voisins = une alteration d'ecart ; en majeur I -> V et I -> vi les plus courants, en mineur
+  i -> III et i -> v ; meilleur pivot : sous-dominante dans les deux tons, puis l'ancienne tonique devenue
+  sous-dominante ; "V becomes I" est un mauvais pivot ; la cadence etablit le ton) ; NPR 2022 d'apres Chris Dalla Riva
+  (un quart des numeros un du Billboard des annees 1960 a 1990 changent de ton, souvent d'un demi-ton ou d'un ton vers le
+  haut, au dernier refrain) ; Griffiths 2015, Popular Music 34(1) (resume seul : la modulation "truck-driver"). Non lus
+  (pages refusees) : Griffiths en entier, Hanenberg (MTO 22.2, "Rock Modulation and Narrative").
+- Moteur : `compost/modulation.h` (`TonVoisin`, `Passage`, `tonDe`, `pivotEntre`, `casesDePassage`, `modeMajeur`) ;
+  recette : `sections[].modulation` (`depuis` : le ton principal ; `passage` ; `retour` ; `garder` : cases dont l'accord
+  ecrit l'emporte). La section est composee dans le ton de la recette ; les cases de passage, calculees a la lecture,
+  remplacent celles du cycle dans `demandeDe` (imposees : le style choisit le reste autour d'elles). Pivot : accord
+  commun, sans fonction de dominante (V ou sensible) dans l'un ou l'autre ton, ni tonique du ton d'arrivee ; puis
+  V(7)/I et I ; retour : V(7)/x (x = la tonique principale lue dans le ton de la partie, alteree si besoin : V/bVII),
+  precede d'un pivot de retour (ayant une fonction de sous-dominante) a partir de 6 cases. Triades : V ; quatre sons :
+  V7. Rapport : une ligne "modulation". Sans "modulation" : les fichiers d'avant (references : seule la ligne de version
+  change).
+- Plugin : `tonalite_partie` (84e reglage) et `passage_partie` (85e), menus sur la ligne Tonique et Mode du chef (regle
+  18), ranges dans les emplacements. Le ton principal = l'emplacement de la premiere partie de la forme, releve par la
+  minuterie (`releverPrincipal`, atomiques) et a la lecture de l'etat ; `reglagesParametres` applique le ton voisin
+  (`appliquerTonalite`, table calculee une fois : `tonaliteDeLaPartie`) : tout le plugin (selecteur, saisie, clip,
+  orthographe) voit le ton de la partie. La premiere partie reste Reglee (menu grise). `recetteDe` ecrit la modulation
+  (cases fixees a la main en `garder` ; demi-ton et ton sans retour : le changement de ton du pop). Le contexte de la
+  progression choisie et la cle des notes imposees portent la modulation. Interface : Tonique et Mode grises quand un
+  ton voisin decide, le libelle dit le ton ("Tonalite de cette partie : Do ionien (majeur)"), Passage actif seulement
+  quand la partie module. Etat inchange (version 10) : un etat d'avant prend Reglee et Pivot.
+- Mesures (regle 17) : `compost_moteur_modulation --verifier` (nouveau test), tableau `recettes/ecoute/mesures-ai.md`.
+  71 recettes d'ecoute, chacune rejouee dans les 8 tons voisins de son ton (568 parties par maniere) :
+
+| Maniere | Notes hors du ton principal au 1er accord | 1er accord commun aux deux tons | Nouveau ton etabli (V -> I) | Retour (derniere case = V du ton principal) |
+|---|---|---|---|---|
+| Avant (ton change sans passage) | 0,72 | 36 % | 7 % | 10 % |
+| Pivot | 0,20 | 76 % (100 % des cycles de 4 cases et plus quand un pivot existe) | 100 % | 100 % |
+| Dominante secondaire | 1,07 | 18 % | 100 % | 100 % |
+
+  Sans accord commun (homonyme, demi-ton : 0 a 1 %) le pivot devient la dominante du nouveau ton. La dominante
+  secondaire entre volontairement par une note etrangere (la sensible du nouveau ton).
+- MP3 (110 BPM, rendu sec, recettes `recettes/ecoute/ai-modulation/`, enchainees par `outils/rendu/enchainer_midi.py`,
+  qui accepte maintenant une longueur par fichier, `b.mid@8`) : `ai-pivot.mp3` : couplet en la mineur, pont de 8 mesures
+  en do majeur, refrain en la, dernier refrain un ton plus haut (directe) ; d'abord AVANT (le pont simplement regle en
+  do), puis APRES (pivot : ii, V/I, I ... ii, V/vi = re mineur, sol, do ... re mineur, mi majeur). `ai-dominante.mp3` :
+  couplet en la, pont en fa majeur (relatif de la sous-dominante), refrain ; avant, puis dominante secondaire (V/I, I ...
+  V/iii = do, fa ... mi majeur). Ecouter : l'entree du pont qui glisse au lieu de sauter, et le mi majeur final du pont
+  qui ramene le refrain en la.
+- Captures : `docs/captures-ai/` (chef a 75, 100 et 150 %, pupitre a 100 % ; Partie 2 en Relatif, Pivot, cycle de 8),
+  comparees a `docs/habillage.png` (couleurs, polices, menus de droz::ui ; menus grises en gris attenue). Outil :
+  `docs/captures-ai/capture_ai.cpp`.
+- Tests : `compost_moteur` (groupe "modulation"), `compost_moteur_modulation`, routage `etapeAI` ; `etapeAH` accepte plus
+  de 83 reglages ; `etapeAA` : moteur 0.27.0. pluginval niveau 5 : SUCCESS (Linux, local).
+- Relecture par un second agent (lecture seule), corrections faites : la progression choisie gardait les accords de
+  passage quand on changeait Tonalite ou Passage -> la modulation entre dans le `Contexte` ; une case fixee a la main
+  sur une case de passage rendait la liste inutilisable -> `garder` ; une note imposee survivait a un changement de
+  passage et faisait echouer la composition -> la cle de la note porte la modulation ; la premiere partie pouvait
+  prendre un ton voisin d'elle-meme -> toujours Reglee ; le selecteur lisait le mode regle au lieu du mode applique ->
+  mode de la partie ; pivot de retour sans fonction accepte -> refuse ; demi-ton et ton revenaient a chaque tour -> sans
+  retour dans le plugin. Laisse (note dans FICHE.md, Questions ouvertes) : une partie qui boucle sur elle-meme rejoue
+  entree et retour a chaque tour ; deux accords par mesure et cycle impair ; pentatoniques sans passage.
+- Limites et a decider : le ton principal est celui de la premiere partie de la forme (SUPPOSE) ; les emprunts d'un
+  seul accord dans la phrase (tonicisation breve) restent a la main (selecteur : dominantes secondaires, emprunts) ; pas
+  de reglage "Tonalite" sur un pupitre (il suit la table du chef).
 

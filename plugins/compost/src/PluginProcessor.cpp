@@ -132,6 +132,8 @@ PluginProcessor::PluginProcessor()
     pGroove = apvts.getRawParameterValue ("groove"); // etape AH
     pAccordsAccents = apvts.getRawParameterValue ("accords_accents");
     pMelodieAccents = apvts.getRawParameterValue ("melodie_accents");
+    pTonalite = apvts.getRawParameterValue ("tonalite_partie"); // etape AI
+    pPassage = apvts.getRawParameterValue ("passage_partie");
     pMotif = apvts.getRawParameterValue ("motif");
     pTexture = apvts.getRawParameterValue ("texture");
     pEmplacement = apvts.getRawParameterValue ("emplacement");
@@ -546,6 +548,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "melodie_accents", 1 }, juce::String::fromUTF8 ("Mélodie : accents"),
         juce::StringArray { "Libre", "Batterie", "Accords" }, 0));
+    // Etape AI, en fin de liste (regles modulation-*) : la tonalite de la partie jouee, rangee par emplacement. Reglee :
+    // la Tonique et le Mode de la partie (comme avant). Ton principal : celui de la premiere partie de la forme. Puis les
+    // tons voisins de ce ton principal (et le changement de ton du pop). Passage : comment la partie y entre et en sort.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "tonalite_partie", 1 }, juce::String::fromUTF8 ("Partie : tonalité"),
+        juce::StringArray { juce::String::fromUTF8 ("Réglée"), "Ton principal", "Dominante", "Sous-dominante", "Relatif",
+                            "Relatif de la dominante", "Relatif de la sous-dominante", "Homonyme",
+                            juce::String::fromUTF8 ("Demi-ton au-dessus"), juce::String::fromUTF8 ("Ton au-dessus") }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "passage_partie", 1 }, juce::String::fromUTF8 ("Partie : passage"),
+        juce::StringArray { "Pivot", "Dominante secondaire", "Directe" }, 0));
 
     return layout;
 }
@@ -658,6 +671,17 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.groove = choix (pGroove, compost_plugin::nbGrooves - 1); // etape AH
     r.accordsAccents = choix (pAccordsAccents, 1) == 1;
     r.melodieAccents = choix (pMelodieAccents, compost_plugin::nbAccentsMelodie - 1);
+    // Etape AI : la tonalite de la partie depuis le ton principal (premiere partie de la forme, releve par la minuterie).
+    r.tonalite = partiePrincipale() ? compost_plugin::tonaliteReglee : choix (pTonalite, compost_plugin::nbTonalites - 1);
+    r.passage = choix (pPassage, compost_plugin::nbPassages - 1);
+    r.toniquePrincipale = toniquePrincipale.load();
+    r.gammePrincipale = gammePrincipale.load();
+    if (r.toniquePrincipale < 0) // pas encore releve : la partie elle-meme
+    {
+        r.toniquePrincipale = r.tonique;
+        r.gammePrincipale = r.gamme;
+    }
+    compost_plugin::appliquerTonalite (r);
     const double mesure = vuMesureNoires.load();
     r.mesureNoires = std::isfinite (mesure) && mesure > 0.0 ? mesure : 4.0;
     return r;
@@ -768,9 +792,12 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         "ternaire", "batterie_swing", "batterie_fantomes", "batterie_ouverture",
                                                         // Etape AH : groove, accents des accords et de la melodie
                                                         // (absents : ceux de l'etat, ou leur defaut).
-                                                        "groove", "accords_accents", "melodie_accents" };
+                                                        "groove", "accords_accents", "melodie_accents",
+                                                        // Etape AI : tonalite et passage de la partie (absents : Reglee,
+                                                        // Pivot : comme avant).
+                                                        "tonalite_partie", "passage_partie" };
 
-compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie)
+compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie, int toniquePrincipale, int gammePrincipale, bool principal)
 {
     // Memes conversions que reglagesParametres, sur les valeurs rangees (ordre d'idsEmplacement).
     compost_plugin::Reglages r;
@@ -786,15 +813,20 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int 
     for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
         r.poids[static_cast<size_t> (k)] = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[11 + k] * 100.0f));
     r.poids = compost_plugin::poidsEffectifs (r.poids);
-    r.rythmeHarmonique = entier (nbReglagesEmplacement - 11, 0, 2); // etape AD
-    r.energie = entier (nbReglagesEmplacement - 10, 0, compost_plugin::nbEnergies - 1); // etape AE
-    r.ornementType = entier (nbReglagesEmplacement - 9, 0, compost_plugin::nbTypesOrnement - 1); // etape AF
-    r.ornements = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[nbReglagesEmplacement - 8] * 100.0f));
-    r.ternaire = entier (nbReglagesEmplacement - 7, 0, 1) == 1; // etape AG (le ternaire change la table des accords)
+    r.rythmeHarmonique = entier (nbReglagesEmplacement - 13, 0, 2); // etape AD
+    r.energie = entier (nbReglagesEmplacement - 12, 0, compost_plugin::nbEnergies - 1); // etape AE
+    r.ornementType = entier (nbReglagesEmplacement - 11, 0, compost_plugin::nbTypesOrnement - 1); // etape AF
+    r.ornements = juce::jlimit (0, 100, juce::roundToInt (e.valeurs[nbReglagesEmplacement - 10] * 100.0f));
+    r.ternaire = entier (nbReglagesEmplacement - 9, 0, 1) == 1; // etape AG (le ternaire change la table des accords)
     // Etape AH : le groove et les accents changent la table aussi.
-    r.groove = entier (nbReglagesEmplacement - 3, 0, compost_plugin::nbGrooves - 1);
-    r.accordsAccents = entier (nbReglagesEmplacement - 2, 0, 1) == 1;
-    r.melodieAccents = entier (nbReglagesEmplacement - 1, 0, compost_plugin::nbAccentsMelodie - 1);
+    r.groove = entier (nbReglagesEmplacement - 5, 0, compost_plugin::nbGrooves - 1);
+    r.accordsAccents = entier (nbReglagesEmplacement - 4, 0, 1) == 1;
+    r.melodieAccents = entier (nbReglagesEmplacement - 3, 0, compost_plugin::nbAccentsMelodie - 1);
+    r.tonalite = principal ? compost_plugin::tonaliteReglee : entier (nbReglagesEmplacement - 2, 0, compost_plugin::nbTonalites - 1); // etape AI
+    r.passage = entier (nbReglagesEmplacement - 1, 0, compost_plugin::nbPassages - 1);
+    r.toniquePrincipale = toniquePrincipale >= 0 ? toniquePrincipale : r.tonique;
+    r.gammePrincipale = toniquePrincipale >= 0 ? gammePrincipale : r.gamme;
+    compost_plugin::appliquerTonalite (r);
     r.partie = partie;
     r.cases = e.cases;
     r.parCase = e.parCase;
@@ -1139,6 +1171,34 @@ void PluginProcessor::choisirForme (int numero)
     }
     positionSuite = -1;
     choisirPartie (0);
+}
+
+bool PluginProcessor::principalRange (int forme, int& tonique, int& gamme, int* emplacement) const
+{
+    const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), juce::jlimit (0, formeMax, forme));
+    const int k = f != nullptr ? [&] { const auto plan = compost::planForme (*f); return plan.suite.empty() ? 0 : plan.suite.front(); }() : 0;
+    if (emplacement != nullptr)
+        *emplacement = juce::jlimit (0, nbEmplacements - 1, k);
+    if (k < 0 || k >= nbEmplacements || ! emplacements[k].rempli)
+        return false;
+    tonique = juce::jlimit (0, 11, juce::roundToInt (emplacements[k].valeurs[0]));
+    gamme = juce::jlimit (0, compost_plugin::nbModes - 1, juce::roundToInt (emplacements[k].valeurs[1]));
+    return true;
+}
+
+void PluginProcessor::releverPrincipal()
+{
+    if (chargement.load())
+        return;
+    int t = -1, g = -1, k = 0;
+    {
+        const juce::ScopedLock v (verrouEmplacements);
+        if (! principalRange (juce::roundToInt (pForme->load()), t, g, &k))
+            t = g = -1; // emplacement pas encore rempli : la partie jouee sert de ton principal
+    }
+    emplacementPrincipal = k;
+    gammePrincipale = g;
+    toniquePrincipale = t;
 }
 
 void PluginProcessor::synchroniserForme()

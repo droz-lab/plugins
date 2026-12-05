@@ -734,6 +734,9 @@ private:
     Crans duree; // etape AA : crans 1/2, 1, 2, 4 mesures (reglage reordonne, etat 10)
     Crans rythme; // etape AD : rythme harmonique (comme le style, un accord par case, accelere vers la cadence)
     Crans energie; // etape AE : energie de la partie jouee, dans la rangee de la forme (compact)
+    juce::ComboBox tonalite, passage; // etape AI : tonalite et passage de la partie jouee, sur la ligne Tonique et Mode
+    juce::String derniereTonalite;    // etape AI : le libelle affiche (ton de la partie), refait quand il change
+    void releverTonalite();
     juce::Slider gateAccords { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // etape Y
     // Etape AF (question 5 du 05/12, reponse b) : ornements d'accords, le type et la quantite, derriere "Plus" des Accords.
     juce::ComboBox ornementType;

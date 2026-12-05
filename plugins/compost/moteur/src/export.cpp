@@ -1099,6 +1099,21 @@ std::string rapport (const Base& base, const Composition& c)
         t += "\nSection " + sec.nom + " : " + std::to_string (sec.mesures) + " mesures, cycle de "
              + std::to_string (p.pas.size()) + " accords joue " + std::to_string (cases / static_cast<int> (p.pas.size()))
              + " fois, surprise " + tampon + "\n";
+        if (sec.module && s != nullptr) // etape AI
+        {
+            const auto* md = base.mode (sec.depuis.mode);
+            const auto tp = md != nullptr ? toniqueSimple (*s, *md, sec.depuis.classe) : std::nullopt;
+            t += "  modulation : depuis " + (tp ? s->nomNote (*tp) : std::to_string (sec.depuis.classe)) + " " + sec.depuis.mode
+                 + ", passage " + nomPassage (sec.passage) + (sec.retour ? ", retour au ton principal" : ", sans retour") + " ; cases de passage :";
+            bool une = false;
+            for (size_t k = 0; k < sec.passages.size(); ++k)
+                if (! sec.passages[k].empty())
+                {
+                    t += " " + std::to_string (k + 1) + " " + sec.passages[k];
+                    une = true;
+                }
+            t += une ? "\n" : " aucune\n";
+        }
         for (const auto& pas : p.pas)
         {
             std::snprintf (tampon, sizeof tampon, "  %-10s %6.2f bits  entropie %5.2f  candidats %2d  contexte %2d", pas.chiffrage.c_str(),

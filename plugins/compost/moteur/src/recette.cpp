@@ -635,7 +635,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             }
             const Vue s = ss[i];
             SectionRecette sec;
-            l.champsConnus (s, ou, { "nom", "mesures", "progression", "accords", "surprise", "emprunts", "partie", "energie" });
+            l.champsConnus (s, ou, { "nom", "mesures", "progression", "accords", "surprise", "emprunts", "partie", "energie", "modulation" });
             sec.nom = std::string (1, static_cast<char> ('A' + static_cast<int> (i % 26)));
             l.texte (s, ou, "nom", false, sec.nom);
             // Etape AE (regle forme-profil) : la partie (absente : le nom s'il en est une) et son energie.
@@ -690,6 +690,64 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
                             "le cycle de " + std::to_string (cycle) + " accords ne remplit pas les " + std::to_string (cases)
                                 + " cases de la section (" + std::to_string (sec.mesures) + " mesures x "
                                 + std::to_string (rec.accordsParMesure) + ") : il doit en etre un diviseur");
+            // Etape AI (regles modulation-*) : d'ou vient la section, comment elle y entre et en sort.
+            Vue mo;
+            if (l.objet (s, ou, "modulation", mo))
+            {
+                const std::string om = ou + "modulation.";
+                l.champsConnus (mo, om, { "depuis", "passage", "retour", "garder" });
+                Vue de;
+                std::string tonDepuis, modeDepuis, passage = "pivot";
+                if (! l.echoue() && ! l.objet (mo, om, "depuis", de))
+                    l.signaler (om + "depuis", "obligatoire : { \"tonique\": ..., \"mode\": ... }, le ton principal");
+                if (! l.echoue())
+                {
+                    l.champsConnus (de, om + "depuis.", { "tonique", "mode" });
+                    l.texte (de, om + "depuis.", "tonique", true, tonDepuis);
+                    modeDepuis = rec.mode;
+                    l.texte (de, om + "depuis.", "mode", false, modeDepuis);
+                }
+                l.texte (mo, om, "passage", false, passage);
+                const auto pa = lirePassage (passage);
+                if (! l.echoue() && ! pa)
+                    l.signaler (om + "passage", "\"" + passage + "\" : attendu \"pivot\", \"dominante\" ou \"directe\"");
+                const auto* md = l.echoue() ? nullptr : base.mode (modeDepuis);
+                if (! l.echoue() && md == nullptr)
+                    l.signaler (om + "depuis.mode", "\"" + modeDepuis + "\" n'est pas un mode de la base");
+                const auto td = systeme != nullptr && ! l.echoue() ? systeme->lireNote (tonDepuis) : std::nullopt;
+                const auto ts = systeme != nullptr ? systeme->lireNote (rec.tonique) : std::nullopt;
+                if (! l.echoue() && (! td || ! ts))
+                    l.signaler (om + "depuis.tonique", "\"" + tonDepuis + "\" n'est pas un nom de note");
+                if (! l.echoue() && (md->systeme != mode->systeme || systeme->periode != 12))
+                    l.signaler (om + "depuis.mode", "la modulation demande deux modes du meme systeme a 12 pas");
+                if (! l.echoue())
+                {
+                    sec.module = true;
+                    sec.passage = *pa;
+                    sec.retour = *pa != Passage::directe;
+                    l.booleen (mo, om, "retour", sec.retour);
+                    sec.depuis = { systeme->classeNote (*td), md->id };
+                    sec.passages = casesDePassage (base, Tonalite { systeme->classeNote (*ts), mode->id }, sec.depuis, sec.passage,
+                                                   sec.retour, cycle, rec.sons);
+                    // "garder" : les cases (rang depuis 1) dont l'accord ecrit l'emporte sur le passage.
+                    if (mo.hasObjectMember ("garder"))
+                    {
+                        const auto g = mo["garder"];
+                        if (! g.isArray())
+                            l.signaler (om + "garder", "attendu une liste de rangs de cases (depuis 1)");
+                        else
+                            for (uint32_t k = 0; k < g.size() && ! l.echoue(); ++k)
+                            {
+                                if (! g[k].isInt() || g[k].getWithDefault<std::int64_t> (0) < 1 || g[k].getWithDefault<std::int64_t> (0) > cycle)
+                                    l.signaler (om + "garder", "rang de case hors du cycle (de 1 a " + std::to_string (cycle) + ")");
+                                else
+                                    sec.passages[static_cast<size_t> (g[k].getWithDefault<std::int64_t> (0) - 1)].clear();
+                            }
+                    }
+                }
+            }
+            if (l.echoue())
+                break;
             rec.sections.push_back (std::move (sec));
         }
     }
@@ -848,6 +906,11 @@ Demande demandeDe (const Recette& rec, size_t i)
     d.sons = rec.sons;
     d.cases = s.progression.empty() ? std::vector<std::string> (static_cast<size_t> (s.accords > 0 ? s.accords : cases), "?")
                                     : s.progression;
+    // Etape AI : les cases de passage de la modulation remplacent celles du cycle.
+    if (s.module && s.passages.size() == d.cases.size())
+        for (size_t k = 0; k < d.cases.size(); ++k)
+            if (! s.passages[k].empty())
+                d.cases[k] = s.passages[k];
     d.emprunts = s.emprunts;
     d.departTonique = rec.departTonique;
     d.cadence = rec.cadence;
