@@ -146,6 +146,7 @@ struct Contexte
 {
     int gamme = -1, style = -1, sons = 0, accords = 0, rang = -1, graine = -1; // style : plus utilise depuis les poids
     int rythme = 0;         // etape AD : le reglage "rythme_harmonique" (il change la liste)
+    int cadence = 100;      // etape AE : le facteur de cadence de la partie, en centiemes (il change la liste)
     Poids poids {};         // en proportions (proportions ()) : le melange, pas les valeurs des reglages
     CasesSaisies cases {};
     bool operator== (const Contexte&) const = default;

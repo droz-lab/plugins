@@ -7897,7 +7897,7 @@ void etapeZM()
     // Reglages : cinq declares apres tous les autres (rangs 67 a 71), defauts, ranges et suivis ; la densite en tete Rondes.
     {
         PluginProcessor p;
-        bool rangs = p.getParameters().size() == 73; // 72, puis "rythme_harmonique" (etape AD) au rang 72
+        bool rangs = p.getParameters().size() == 74; // 72, puis "rythme_harmonique" (etape AD) au rang 72, "energie_partie" (etape AE) au rang 73
         for (int k = 0; rangs && k < 5; ++k)
             rangs = idDe (p, 67 + k) == nouveaux[k];
         auto* densite = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("melodie_densite"));

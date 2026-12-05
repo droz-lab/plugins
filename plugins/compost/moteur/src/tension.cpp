@@ -113,9 +113,22 @@ std::optional<Espace> espaceDe (const Systeme& s, const Gamme& mode, const Accor
     e.triade = masqueDe (std::vector<int> (cl.begin(), cl.begin() + static_cast<long> (std::min<size_t> (3, cl.size()))));
     const auto tout = masqueDe (cl);
     const auto col = masqueDe (mode.classes());
-    // Region : la collection du mode transposee du moins de quintes possible qui contient tout l'accord.
+    // Region : la collection du mode transposee du moins de quintes possible qui contient tout l'accord. Exception : un
+    // seul son hors du mode, la sensible (un demi-ton sous la tonique) d'un mode qui a la septieme mineure (V et viio du
+    // mineur harmonique) : l'accord reste dans la region du mode, la sensible compte au niveau diatonique (k), pas comme
+    // un changement de region (SUPPOSE ; sinon V en mineur vaudrait 11 contre 5 en majeur).
     e.region = 7; // aucune : hors de toute region voisine
     e.diatonique = col;
+    {
+        const auto hors = static_cast<std::uint16_t> (tout & ~col);
+        if (compter (hors) == 1)
+            for (int c = 0; c < 12; ++c)
+                if (((hors >> c) & 1u) && c == 11 && ((col >> 10) & 1u) && compter (col) == 7)
+                {
+                    e.region = 0;
+                    e.diatonique = static_cast<std::uint16_t> (col | tout);
+                }
+    }
     for (int d = 0; d <= 6 && e.region == 7; ++d)
         for (int sens : { 1, -1 })
         {
@@ -250,7 +263,7 @@ std::vector<double> courbeTension (const Base& base, const Composition& c, const
             const int dans = static_cast<int> (k - debut);
             // Arche : de -0,5 au debut de la phrase a +0,5 aux deux tiers, puis retour a -0,5 a la fin (sommet vers les
             // deux tiers, comme la melodie de l'etape AC).
-            const double p = (static_cast<double> (dans % phrase) + 0.5) / phrase;
+            const double p = (static_cast<double> ((dans % std::max (1, cycle)) % phrase) + 0.5) / phrase;
             const double arche = (p <= 2.0 / 3.0 ? p * 1.5 : (1.0 - p) * 3.0) - 0.5;
             const double place = fin - debut > 1 ? static_cast<double> (dans) / static_cast<double> (fin - debut - 1) - 0.5 : 0.0;
             const double h = harm.empty() ? 0.0 : (harm[k] - moyenne) / 12.0; // un ecart de 12 (I -> bVII renverse) = 1

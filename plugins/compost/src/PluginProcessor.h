@@ -334,7 +334,12 @@ private:
         compost_plugin::ParCase parCase;         // etape Y : duree et motif par case
         compost_plugin::Choix choix;             // la progression choisie, pour ces reglages
     };
-    static compost_plugin::Reglages reglagesDe (const Emplacement&); // contexte d'un emplacement
+    // Contexte d'un emplacement ; "partie" : la partie de la forme qu'il joue (etape AE, rang dans compost::partiesConnues).
+    static compost_plugin::Reglages reglagesDe (const Emplacement&, int partie = 0);
+    int partieDeLEmplacement (int forme, int emplacement) const noexcept
+    {
+        return partiesDesFormes[static_cast<size_t> (juce::jlimit (0, formeMax, forme))][static_cast<size_t> (juce::jlimit (0, nbEmplacements - 1, emplacement))];
+    }
     Emplacement releve() const;            // reglages courants (verrouEmplacements tenu)
     void appliquer (const Emplacement&);   // fil de message (verrouEmplacements tenu)
 

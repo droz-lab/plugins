@@ -705,7 +705,7 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         // un etat d'avant l'etape AE : Sans).
                                                         "energie_partie" };
 
-compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
+compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int partie)
 {
     // Memes conversions que reglagesParametres, sur les valeurs rangees (ordre d'idsEmplacement).
     compost_plugin::Reglages r;
@@ -723,6 +723,7 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e)
     r.poids = compost_plugin::poidsEffectifs (r.poids);
     r.rythmeHarmonique = entier (nbReglagesEmplacement - 2, 0, 2); // etape AD
     r.energie = entier (nbReglagesEmplacement - 1, 0, compost_plugin::nbEnergies - 1); // etape AE
+    r.partie = partie;
     r.cases = e.cases;
     r.parCase = e.parCase;
     return r;

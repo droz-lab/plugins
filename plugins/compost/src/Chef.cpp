@@ -937,9 +937,12 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     bool batterieOk = composerBatterie (base, composition, r, batterie, eb);
     if (batterieOk && profil) // etape AE : la densite de la partie
         compost::eclaircirBatterie (batterie, profil->densite);
-    compost::nuancerLigne (batterie, courbe, noiresCase);
     if (batterieOk)
-        batterieOk = copierLigne (batterie, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
+    {
+        auto jouee = batterie; // la courbe sur une copie : basseSurKick lit les forces du patron (fantomes a 30)
+        compost::nuancerLigne (jouee, courbe, noiresCase);
+        batterieOk = copierLigne (jouee, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
+    }
     if (! batterieOk)
     {
         // Pas dans l'alerte commune : une piece en 3/4 sans pupitre Batterie n'a rien a signaler. Le pupitre Batterie le dit.
@@ -1326,6 +1329,13 @@ Contexte contexteDe (const Reglages& r)
     c.sons = r.sons;
     c.accords = r.accords;
     c.rythme = r.rythmeHarmonique;
+    // Etape AE : la cadence de la partie entre dans la recette (et la liste) quand la tension vaut.
+    if (! r.styleAncien && r.energie != energieSans)
+    {
+        const auto& connues = compost::partiesConnues();
+        const auto& id = connues[static_cast<size_t> (std::clamp (r.partie, 0, static_cast<int> (connues.size()) - 1))].first;
+        c.cadence = static_cast<int> (std::lround (100.0 * compost::profilPartie (id).cadence));
+    }
     c.rang = r.rang;
     c.graine = r.graine;
     for (int i = 0; i < r.accords && i < accordsMax; ++i) // les cases gardees au-dela du cycle ne comptent pas
@@ -1336,7 +1346,7 @@ Contexte contexteDe (const Reglages& r)
 bool memeListe (const Contexte& a, const Contexte& b)
 {
     return a.gamme == b.gamme && a.poids == b.poids && a.sons == b.sons && a.accords == b.accords && a.cases == b.cases
-           && a.rythme == b.rythme;
+           && a.rythme == b.rythme && a.cadence == b.cadence;
 }
 
 std::string accordDuChoix (const Choix& c, int i)

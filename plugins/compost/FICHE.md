@@ -129,6 +129,12 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   `progression-repetition`). La liste des progressions est le melange des motifs de reprises : sur 8 cases en quatre
   sons, les 500 premieres couvrent environ 16 % du style (52 % avant) ; au-dela, le curseur Commune -> Rare tire dans
   la queue.
+- Tension et forme (etape AE, 0.1.23, moteur 0.23.0) : chaque case a une tension de 0 a 1 (energie de la partie,
+  tension de l'accord d'apres Lerdahl, arche de la phrase, pente de la partie ; regles `tension-*`). Les velocites de
+  tous les roles la suivent (accords par case, `Table::nuance` ; lignes note par note) ; la partie jouee (Intro,
+  Couplet, Refrain... d'apres la forme) donne son profil : registre et densite de la melodie, ouverture de l'arpege,
+  densite de la batterie et de l'arpege, cadence de fin de phrase (regle `forme-profil`). Reglage "Energie de cette
+  partie" ; Sans : le calcul d'avant.
 - Pupitres : le premier chef declare dans le processus du DAW (le meneur) recopie sa table, depuis son fil, dans
   une diffusion commune (meme regle : SpinLock, `ScopedTryLock` cote audio). Un pupitre la lit et joue son role.
   Sans chef : il se tait et le dit.
@@ -237,6 +243,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
 | duree_accord | Duree (crans) | 1/2 mesure, 1 mesure, 2 mesures, 4 mesures (valeurs 0 a 3, du plus court au plus long depuis 0.1.19, etat 10) | 4 mesures (1 mesure avant 0.1.15) | Duree d'un accord (rythme harmonique), que prend chaque case "comme le cycle". 1/2 mesure et cycle impair : le cycle est joue deux fois. Curseur a crans (0.1.19, etape AA ; menu avant). Reordonne a la 0.1.19 : un etat d'avant est converti (meme duree) ; une automation enregistree en valeur de 0 a 1 avant la 0.1.19 echange 2 mesures et 1/2 mesure. Nom vu par l'hote : "Accords : duree" |
 | rythme_harmonique | Rythme harmonique (crans, derriere "Plus" des Accords, chef seulement) | Style, Par case, Accelere | Style | Etape AD (0.1.22, question 3 de Fx du 05/12, reponse a). Style : une case peut reprendre l'accord de la case d'avant, avec la probabilite mesuree du style (pop rock 0,356 par case, Billboard et Rock Corpus ; les autres styles n'ont pas de durees dans leurs corpus : aucune reprise), un peu plus en debut de phrase (acceleration 0,15). Par case : un accord nouveau a chaque case (avant 0.1.22). Accelere : reprises en debut de phrase seulement (repetition 0,35, acceleration 1 : SUPPOSE hors pop rock). Change la liste des progressions. Range dans les emplacements (absent d'un etat d'avant : Style). 73e reglage, en fin de liste. Nom vu par l'hote : "Accords : rythme harmonique" |
+| energie_partie | Energie de cette partie (crans sur une rangee, dans la rangee de la forme, entre la bande des parties et Enchainer, chef seulement) | Auto, Sans, Nue, Calme, Moy., Haute, Pleine (0,15 / 0,35 / 0,5 / 0,7 / 0,9) | Auto | Etape AE (0.1.23). Auto : le profil de la partie jouee (refrain 0,8, plus haut de 2 demi-tons, plus dense ; couplet 0,45 ; intro et outro 0,3, plus nues ; montee qui monte ; cadence conclusive au refrain, a l'outro et a la coda, ouverte a l'intro, au pont, a la montee, au break et au solo ; Boucle : 0,5, neutre). Les velocites de tous les roles suivent la courbe de tension (0,7 + 0,6 x tension) ; une energie donnee remplace celle du profil (densite et registre suivent). Sans : ni courbe ni profil (le calcul d'avant ; un etat d'avant l'etape AE s'ouvre en Sans). La cadence de la partie change la liste des progressions. Range dans les emplacements. 74e reglage, en fin de liste. Nom vu par l'hote : "Partie : energie" |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7. Plus automatisable depuis 0.1.19 |
@@ -680,6 +687,13 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- Chaine 6, etape AE (0.1.23). SUPPOSE : les valeurs des profils (energie, densite, registre, cadence, pente ; seul le
+  sens des ecarts est source : Van Balen et al. 2013 pour le refrain, Solberg 2014 pour l'electro) ; les poids de la
+  courbe (0,35 harmonie, 0,1 arche) ; le facteur de velocite 0,7 + 0,6 t ; les seuils de densite (0,3, 0,45, 0,5, 0,85)
+  et d'ouverture (0,75) ; la sensible du mineur (V, viio) gardee dans la region du mode. Reglage dans la rangee de la
+  forme (regle 18 : sans deplacer de bandeau). Defaut Auto pour une instance neuve (Sans pour un Set d'avant). Une
+  recette de plusieurs parties (ligne de commande) garde registre et densite de la melodie pour toute la piece.
 
 - Chaine 6, etape AD (0.1.22). SUPPOSE : le reglage "Rythme harmonique" derriere "Plus" (regle 18 : pas de nouvelle
   place) ; "Accelere" = repetition 0,35 et acceleration 1 quel que soit le style ; la reprise vaut quelle que soit la

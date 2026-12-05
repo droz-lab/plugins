@@ -6,11 +6,12 @@
   "style": "rock-pop-folk",
   "styles": { "rock-pop-folk": 1 },
   "tempo": 120,
+  "tension": true,
   "graine": 0,
   "mesure": "4/4",
   "harmonie": { "sons": 3, "accords_par_mesure": 1, "depart_tonique": true, "boucle": true },
   "sections": [
-    { "nom": "A", "mesures": 4, "progression": "auto", "accords": 4, "surprise": 0.50 }
+    { "nom": "A", "mesures": 4, "progression": "auto", "accords": 4, "surprise": 0.50, "partie": "boucle" }
   ],
   "voix": { "nombre": 4, "texture": "independantes" }
 }

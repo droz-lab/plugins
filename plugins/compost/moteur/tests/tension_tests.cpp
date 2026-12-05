@@ -54,6 +54,13 @@ void essaisTension (const std::filesystem::path&, const std::filesystem::path& s
     verifier (distanceLerdahl (*s, ionien->gamme, accord ("I"), accord ("I")) == 0, "tension-harmonique : I -> I = 0");
     verifier (distanceLerdahl (*s, ionien->gamme, accord ("I"), accord ("bVII")) > distanceLerdahl (*s, ionien->gamme, accord ("I"), accord ("vi")),
               "tension-harmonique : bVII plus loin que vi");
+    // En mineur (eolien), le V majeur (sensible haussee) reste dans la region du mode : 5 + 1 (la sensible au niveau
+    // diatonique), pas un changement de region.
+    if (const auto* eolien = base.mode ("eolien"))
+    {
+        const auto i = lireAccord (*s, eolien->degres, "i"), v = lireAccordReference (*s, "V");
+        verifier (i && v && distanceLerdahl (*s, eolien->gamme, *i.valeur, *v.valeur) == 6, "tension-harmonique : i -> V en mineur = 6");
+    }
 
     // Sans "tension" : rien ne change (memes notes, memes forces, pas de courbe).
     const auto lu = lireRecette (base, recetteDeBase);
