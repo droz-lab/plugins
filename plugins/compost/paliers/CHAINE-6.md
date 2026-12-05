@@ -5,10 +5,9 @@ Revisee par Claude le 05/12/2026 vers 4 h dans la conversation DROZ LAB, a la de
 le resume est plus bas. Remplace la version du 04/12 (etapes AA a AH, reprises ci-dessous sous d'autres lettres).
 Un retour de Fx qui arrive pendant la chaine fait foi sur cette consigne : l'etape le suit et le note.
 
-Priorite de la nuit (SUPPOSE, question 4) : la beaute musicale d'abord (critere numero 1 de Fx : tension, relachement
-et surprise phrases, coherence rythmique entre les voix), puis le rythme, puis l'expression MIDI. L'interface ne change
-pas de mise en page avant le retour detaille de Fx du dimanche : seulement des corrections et une proposition
-d'epuration a annoter.
+Priorite (reponse de Fx du 05/12 a 3 h 43, question 4 c) : l'interface d'abord (etapes AA, AB, AB2), puis la beaute
+musicale (AC a AE), puis le rythme et l'expression. Reponses aux questions 1 a 10 : DECISIONS.md, section "Reponses de
+Fx aux questions de CHAINE-6.md" ; elles remplacent les SUPPOSE ci-dessous.
 
 ## Audit du 05/12 (Compost 0.1.18, main efc1854)
 
@@ -83,10 +82,11 @@ un second agent, FICHE.md et NOTES.md dans la meme PR, version au patch suivant)
 Ajouts du 05/12 :
 17. Chaque etape qui touche la musique ajoute au moins un test de MESURE (pas seulement de contrainte) : ce qu'elle
     ameliore se chiffre sur les recettes de `recettes/ecoute/` avant et apres (tableau dans la PR et dans NOTES.md).
-18. Pas de refonte de la mise en page avant le retour de Fx du 06/12 : un nouveau reglage prend la place la plus
-    simple dans le bandeau de son role ; aucun bandeau deplace.
-19. Pause pour tester (question 10, SUPPOSE a) : le veilleur ne lance aucune NOUVELLE etape apres le dimanche 06/12 a
-    12 h, heure de Paris (une reprise d'etape commencee, oui). L'etape qui finit apres le dimanche 06/12 a 11 h ecrit
+18. Jusqu'au retour detaille de Fx du 06/12, seule l'etape AB2 retouche la mise en page (premiere tranche de
+    l'epuration, d'apres les decisions deja prises) ; ailleurs, un nouveau reglage prend la place la plus simple dans
+    le bandeau de son role.
+19. Pause pour tester (question 10 b) : le veilleur ne lance aucune NOUVELLE etape apres le dimanche 06/12 a
+    14 h, heure de Paris (une reprise d'etape commencee, oui). L'etape qui finit apres le dimanche 06/12 a 11 h ecrit
     en tete de NOTES.md "Ou en est la chaine 6" (etapes faites, version a installer, quoi ecouter, questions ouvertes)
     et envoie une notification push a Fx (trois lignes). La chaine reprend quand Fx le dit, a la premiere etape sans
     PR fusionnee.
@@ -117,6 +117,14 @@ Ajouts du 05/12 :
   dans `docs/maquette-epuree/index.html` et le Drive DROZ. Ajouter a `paliers/PALIER-5.md` (nouveau) : principes,
   avant / apres, questions a choix pour Fx. C'est la base de son retour du dimanche. Notification push a Fx avec le
   lien de la maquette (une ligne).
+- **AB2** (fx/compost-interface-epuree-1) : premiere tranche de l'epuration, d'apres les decisions deja prises et la
+  proposition de AB (sans attendre l'annotation de Fx, tout ce qui n'en decoule pas reste pour dimanche) : selecteur du
+  role JOUE dans le bandeau superieur, a droite du titre (question 1) ; cliquer une portee choisit seulement la portee
+  affichee et ses reglages, depuis n'importe quelle instance, chef ou pupitre (on edite les autres parties partout) ;
+  pupitre : sa portee ouverte, les autres repliees en une ligne fine avec leur nom, un clic les deplie (question 2) ;
+  reglages avances de chaque role repliables ; hierarchie typographique, alignements et espaces de la proposition AB ;
+  verifier ce que AA a fait des questions 1, 2, 8, 9 contre DECISIONS.md et corriger (Ecoute a 0 % par defaut,
+  question 8 b). Captures avant / apres a 75, 100 et 150 %, chef et pupitre.
 - **AC** (fx/compost-melodie-registre) : la melodie chante au-dessus des accords. Registre cale sur la voix haute
   REALISEE des accords (la melodie au-dessus, sans doublure ni croisement sur les temps forts : contrainte a la
   composition, pas seulement critique) ; fenetre qui suit la tonalite et le mode ; arche reelle : un sommet par phrase
@@ -137,9 +145,13 @@ Ajouts du 05/12 :
   densite, ouverture des voix). Chaque partie de la forme recoit un profil (energie, densite, type de cadence) : le
   refrain plus haut et plus dense que le couplet, l'intro et l'outro plus nues, d'apres les sources. Dans le plugin :
   un reglage "Energie" par partie dans la bande des parties (sans deplacer de bandeau). MP3 d'une forme entiere.
-- **AF** (fx/compost-ornements-accords) (AA) : ornements d'accords, question 5. Moteur puis plugin. MP3.
-- **AG** (fx/compost-ternaire-swing) (AB) : questions 6 et 7. Ternaire pour toute la piste, Swing, Force des fantomes,
-  jeux de basse en plus. MP3 par reglage.
+- **AF** (fx/compost-ornements-accords) (AA) : ornements d'accords (question 5 b : un menu du type, appoggiature, note
+  ajoutee, anticipation, et un curseur de quantite). Moteur puis plugin. MP3.
+- **AG** (fx/compost-ternaire-swing) (AB) : questions 6 b et 7. Ternaire pour toute la piste, Swing, Force des
+  fantomes, Ouverture du charley ; basse : "elle merite plus de jeux" : inventaire large sur sources par style (trance
+  roulante, croches pointees, octaves disco, slap funk, reggae one drop et steppers, dub, drum and bass, techno
+  rolling, psytrance, house offbeat, hip-hop 808, walking jazz, latin, afrobeat, rock, metal...), ceux qui manquent
+  ajoutes et testes. MP3 par reglage et par jeu.
 - **AH** (fx/compost-grooves-accents) (AD) : grooves (decalages et forces par pas, gabarits publies) et grille
   rythmique commune : accords et melodie peuvent prendre les accents de la batterie et du motif (option par role),
   la melodie evite de doubler les attaques de la caisse claire quand c'est le style. Mesure : coincidences d'attaques
