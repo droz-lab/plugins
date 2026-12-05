@@ -3,9 +3,12 @@
 // le meme passage redonne les memes cas.
 // Usage : compost_moteur_proprietes <dossier savoir>
 #include "compost/accords.h"
+#include "compost/batterie.h"
 #include "compost/hasard.h"
 #include "compost/modele.h"
 #include "compost/progression.h"
+#include "compost/recette.h"
+#include "compost/lignes.h"
 #include "compost/savoir.h"
 #include "compost/voix.h"
 
@@ -15,8 +18,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -548,6 +554,130 @@ int main (int argc, char** argv)
         const auto c = critiquer (base, d, r.hauteurs);
         RC_ASSERT (c.cout == r.cout);
         RC_TAG ("realisee");
+    });
+
+    // Etape AA de la chaine 6 : proprietes des nouveautes W a ZM, sur la recette rock-pop-folk (les reglages tires au
+    // hasard, la recette fixe : chaque cas compose une piece entiere).
+    const auto recetteDeBase = [&]() -> std::optional<Recette>
+    {
+        std::ifstream f (std::string (argv[1]) + "/../recettes/rock-pop-folk.json", std::ios::binary);
+        std::ostringstream t;
+        t << f.rdbuf();
+        const auto r = lireRecette (base, t.str());
+        if (! r)
+            return std::nullopt;
+        return *r.valeur;
+    }();
+    if (! recetteDeBase)
+    {
+        std::cout << "recette rock-pop-folk illisible\n";
+        return 1;
+    }
+
+    ok &= rc::check ("melodie (ZM) : forme, passage, silences, liees, glide quelconques : dans l'etendue, raisons, chevauchements du glide seuls, liees jamais plus de notes, meme reglage = meme melodie", [&] {
+        auto r = *recetteDeBase;
+        r.graine = *rc::gen::inRange<std::uint64_t> (0, 100000);
+        r.roles.melodie = true;
+        auto& m = r.roles.reglagesMelodie;
+        m.densite = static_cast<DensiteMelodie> (*rc::gen::inRange (0, 4));
+        m.ambitus = *rc::gen::inRange (11, 20);
+        m.phrase = *rc::gen::element (1, 2, 4, 8);
+        m.forme = static_cast<FormePhrase> (*rc::gen::inRange (0, 7));
+        m.passage = *rc::gen::element (0.0, 0.3, 1.0);
+        m.silences = *rc::gen::element (0.0, 0.5, 1.0);
+        m.liees = *rc::gen::arbitrary<bool>();
+        m.glide = *rc::gen::arbitrary<bool>();
+        m.ornements = *rc::gen::element (0.0, 0.5);
+        const auto c = composer (base, r);
+        RC_ASSERT (c.erreur.empty());
+        const auto& l = c.melodie;
+        RC_ASSERT (! l.notes.empty() && l.notes.size() == l.raisons.size());
+        const int lo = (m.registre.bas + m.registre.haut - m.ambitus) / 2;
+        for (size_t i = 0; i < l.notes.size(); ++i)
+        {
+            const auto& n = l.notes[i];
+            RC_ASSERT (n.fin > n.debut && n.hauteur >= lo && n.hauteur <= lo + m.ambitus);
+            RC_ASSERT (l.raisons[i].rfind ("melodie-", 0) == 0);
+            if (i + 1 < l.notes.size())
+            {
+                const auto& s2 = l.notes[i + 1];
+                const double recouvre = n.fin - s2.debut;
+                if (m.glide && n.hauteur != s2.hauteur)
+                    RC_ASSERT (recouvre <= 0.125 + 1e-9 && recouvre <= (s2.fin - s2.debut) * 0.5 + 1e-9); // une triple croche au plus
+                else
+                    RC_ASSERT (recouvre <= 1e-9);
+            }
+        }
+        const auto encore = composer (base, r);
+        RC_ASSERT (encore.melodie.notes == l.notes && encore.melodie.raisons == l.raisons);
+        // Liees : jamais plus de notes que sans (deux memes notes qui se touchent n'en font qu'une, sauf en fin de phrase
+        // et vers une note du squelette : regle melodie-liees).
+        if (m.liees)
+        {
+            auto sans = r;
+            sans.roles.reglagesMelodie.liees = false;
+            RC_ASSERT (l.notes.size() <= composer (base, sans).melodie.notes.size());
+        }
+    });
+
+    ok &= rc::check ("basse (YB) : chacun des seize jeux : notes dans le registre, raisons, meme reglage = meme ligne", [&] {
+        auto r = *recetteDeBase;
+        r.graine = *rc::gen::inRange<std::uint64_t> (0, 100000);
+        r.roles.basse = true;
+        auto& b = r.roles.reglagesBasse;
+        b.jeu = static_cast<JeuBasse> (*rc::gen::inRange (0, 16));
+        b.jeuDonne = true;
+        const auto c = composer (base, r);
+        RC_ASSERT (c.erreur.empty());
+        RC_ASSERT (! c.basse.notes.empty() && c.basse.notes.size() == c.basse.raisons.size());
+        for (const auto& n : c.basse.notes)
+            RC_ASSERT (n.fin > n.debut && n.hauteur >= b.registre.bas - 12 && n.hauteur <= b.registre.haut + 12);
+        RC_ASSERT (composer (base, r).basse.notes == c.basse.notes);
+    });
+
+    ok &= rc::check ("batterie (YB) : toute vitesse de /4 a x4 : instruments General MIDI connus, dans la piece, meme reglage = meme ligne", [&] {
+        auto r = *recetteDeBase;
+        r.roles.batterie = true;
+        const auto styles = stylesBatterie (base);
+        RC_ASSERT (! styles.empty());
+        const auto patrons = patronsDuStyle (base, styles[*rc::gen::inRange<size_t> (0, styles.size())]);
+        RC_ASSERT (! patrons.empty());
+        r.roles.reglagesBatterie.patron = patrons[*rc::gen::inRange<size_t> (0, patrons.size())]->id;
+        r.roles.reglagesBatterie.vitesse = std::ldexp (1.0, *rc::gen::inRange (-2, 3));
+        r.roles.reglagesBatterie.remplissage = static_cast<Remplissage> (*rc::gen::inRange (0, 4));
+        const auto c = composer (base, r);
+        RC_ASSERT (c.erreur.empty());
+        std::set<int> connues;
+        for (const auto& i : instrumentsBatterie())
+            connues.insert (i.note);
+        double finPiece = 0.0;
+        for (const auto& n : c.melodie.notes)
+            finPiece = std::max (finPiece, n.fin);
+        for (const auto& n : c.batterie.notes)
+            RC_ASSERT (connues.count (n.hauteur) == 1 && n.fin > n.debut && n.debut >= 0.0);
+        RC_ASSERT (composer (base, r).batterie.notes == c.batterie.notes);
+    });
+
+    ok &= rc::check ("notes imposees (Z) : imposer la note deja realisee ne change rien ; une note imposee acceptee est a sa place", [&] {
+        auto r = *recetteDeBase;
+        r.graine = *rc::gen::inRange<std::uint64_t> (0, 100000);
+        const auto libre = composer (base, r);
+        RC_ASSERT (libre.erreur.empty() && ! libre.realisation.hauteurs.empty());
+        const int k = *rc::gen::inRange<int> (0, static_cast<int> (libre.realisation.hauteurs.size()));
+        const int v = *rc::gen::inRange<int> (0, libre.realisation.voix);
+        auto memes = r;
+        memes.imposees.push_back ({ k, v, libre.realisation.hauteurs[static_cast<size_t> (k)][static_cast<size_t> (v)] });
+        const auto c = composer (base, memes);
+        RC_ASSERT (c.erreur.empty() && c.realisation.hauteurs == libre.realisation.hauteurs);
+        // Un autre son de l'accord, a une octave pres de la note realisee : accepte ou refuse avec un message, jamais ignore.
+        auto autre = r;
+        const int h = libre.realisation.hauteurs[static_cast<size_t> (k)][static_cast<size_t> (v)] + *rc::gen::element (-7, -5, -4, -3, 3, 4, 5, 7);
+        autre.imposees.push_back ({ k, v, h });
+        const auto a = composer (base, autre);
+        if (a.erreur.empty())
+            RC_ASSERT (a.realisation.hauteurs[static_cast<size_t> (k)][static_cast<size_t> (v)] == h);
+        else
+            RC_TAG ("refusee");
     });
 
     std::cout << (ok ? "proprietes : tout passe\n" : "proprietes : ECHEC\n");

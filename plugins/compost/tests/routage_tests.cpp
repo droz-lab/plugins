@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <random>
 #include <set>
 #include <sstream>
 #include <tuple>
@@ -7493,6 +7494,65 @@ void etapeAA()
         const bool minuterie = proche (norme (p, "arpege_gate"), 0.9f);
         verifier (assigne && horsTempsReel && suitLAutomation && tempsReel && minuterie,
                   "etape AA : macros appliquees en rendu hors temps reel (export), par la minuterie en temps reel");
+    }
+
+    // Propriete des assignations de macros (XM), graine fixe : quelle que soit la plage, une macro qui bouge pose chacun
+    // de ses reglages a min + v x (max - min), arrondi au pas du reglage ; en rendu hors temps reel, pareil.
+    {
+        std::mt19937 hasard (20261205);
+        const char* const cibles[] = { "arpege_gate", "melodie_ornements", "melodie_passage", "melodie_silences", "accords_gate",
+                                       "rang", "accords", "sons", "texture", "melodie_phrase", "batterie_vitesse", "basse_jeu" };
+        int justes = 0, essais = 0;
+        for (int cas = 0; cas < 40; ++cas)
+        {
+            PluginProcessor p;
+            auto& m = p.lesMacros();
+            m.choisirPage (3);
+            std::uniform_real_distribution<float> u (0.0f, 1.0f);
+            std::vector<std::tuple<juce::String, float, float>> poses;
+            const int n = 1 + static_cast<int> (hasard() % 6);
+            for (int i = 0; i < n; ++i)
+            {
+                const juce::String id = cibles[hasard() % std::size (cibles)];
+                const float lo = u (hasard), hi = u (hasard);
+                if (m.assigner (0, id, lo, hi))
+                {
+                    poses.erase (std::remove_if (poses.begin(), poses.end(), [&] (const auto& x) { return std::get<0> (x) == id; }), poses.end());
+                    poses.emplace_back (id, lo, hi);
+                }
+            }
+            const float v = u (hasard);
+            const bool horsTempsReel = (cas % 2) == 1;
+            if (horsTempsReel)
+            {
+                m.suivre();
+                p.setNonRealtime (true);
+                p.setRateAndBufferSizeDetails (48000.0, 64);
+                p.prepareToPlay (48000.0, 64);
+                hote (p, "macro_1", v);
+                juce::AudioBuffer<float> audio (2, 64);
+                juce::MidiBuffer midi;
+                p.processBlock (audio, midi);
+            }
+            else
+            {
+                auto* x = p.apvts.getParameter ("macro_1");
+                x->beginChangeGesture();
+                x->setValueNotifyingHost (v);
+                x->endChangeGesture();
+                m.suivre();
+            }
+            const float vue = p.apvts.getParameter ("macro_1")->getValue();
+            for (const auto& [id, lo, hi] : poses)
+            {
+                auto* r = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (id));
+                const float attendue = r->convertTo0to1 (r->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, lo + vue * (hi - lo))));
+                ++essais;
+                justes += std::abs (r->getValue() - attendue) < 1.0e-4f ? 1 : 0;
+            }
+        }
+        verifier (essais > 40 && justes == essais, "etape AA : propriete des assignations de macros (40 tirages, temps reel et hors temps reel)",
+                  juce::String (justes) + " / " + juce::String (essais));
     }
 
     // Defauts et noms : Ecoute 30 %, sortie "Tous les roles", duree des accords du plus court au plus long, noms alignes

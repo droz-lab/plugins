@@ -1,0 +1,150 @@
+#pragma once
+
+// Aides communes aux fichiers de l'interface (etape AA de la chaine 6 : PluginEditor.cpp decoupe en un fichier par
+// composant, sans changement de comportement). Prive au plugin : inclus seulement par les .cpp de l'interface.
+#include "PluginEditor.h"
+#include "Savoir.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace compost_editeur
+{
+inline juce::String utf8 (const char* texte) { return juce::String::fromUTF8 (texte); }
+inline juce::String utf8 (const std::string& texte) { return juce::String::fromUTF8 (texte.c_str()); }
+
+inline int valeur (const PluginProcessor& p, const char* id)
+{
+    return juce::roundToInt (p.apvts.getRawParameterValue (id)->load());
+}
+
+inline constexpr int suggestionsMax = 8; // en tete du selecteur
+
+// Portee de percussion (etape V, PALIER-4.md 4.2 et 7.2) : cinq lignes, de haut en bas cymbales (crash, ride),
+// charley (ferme, ouvert, au pied), toms, caisse claire (et cercle, clap), kick. Une tete par frappe a sa date dans sa
+// case : en croix pour les cymbales et le charley (un rond pour le charley ouvert), pleine pour les peaux ; une note
+// fantome plus petite et grise. Rang de ligne -1 : instrument inconnu (pas dessine).
+inline int ligneDePercussion (int note) noexcept
+{
+    switch (note)
+    {
+        case 49: case 57: case 51: case 59: return 0;
+        case 42: case 44: case 46: return 1;
+        case 41: case 43: case 45: case 47: case 48: case 50: return 2;
+        case 37: case 38: case 39: case 40: return 3;
+        case 35: case 36: return 4;
+        default: return -1;
+    }
+}
+
+inline const char* nomDuRole (int partie)
+{
+    switch (partie)
+    {
+        case compost_plugin::partieBasse: return "la basse";
+        case compost_plugin::partieArpege: return "l'arpège";
+        case compost_plugin::partieMelodie: return "la mélodie";
+        case compost_plugin::partieBatterie: return "la batterie";
+        default: return "les accords";
+    }
+}
+
+// Une probabilite en pourcentage entier ; une part non nulle qui s'arrondirait a 0 s'ecrit "< 1 %".
+inline juce::String pourcent (double p)
+{
+    const int n = juce::roundToInt (p * 100.0);
+    return (n == 0 && p > 0.0) ? juce::String ("< 1 %") : juce::String (n) + " %";
+}
+
+inline const char* nomDePortee (int role)
+{
+    switch (role)
+    {
+        case compost_plugin::partieBasse: return "Basse";
+        case compost_plugin::partieArpege: return "Arp\xc3\xa8ge";
+        case compost_plugin::partieMelodie: return "M\xc3\xa9lodie";
+        case compost_plugin::partieBatterie: return "Batterie";
+        default: return "Accords";
+    }
+}
+inline constexpr int toutesLesPortees = (1 << compost_plugin::nbRoles) - 1;
+inline constexpr float hauteurNoms = 15.0f; // bande des noms de notes au-dessus d'une portee peu dense
+
+// Le de (retour 5 de Fx : "Nouvelle" devient un symbole) : une face de cinq, les points en creux.
+inline juce::Path faceDeDe()
+{
+    juce::Path p;
+    p.addRoundedRectangle (0.0f, 0.0f, 20.0f, 20.0f, 4.0f);
+    for (const auto& point : { juce::Point<float> (5.5f, 5.5f), { 14.5f, 5.5f }, { 10.0f, 10.0f }, { 5.5f, 14.5f }, { 14.5f, 14.5f } })
+        p.addEllipse (point.x - 1.9f, point.y - 1.9f, 3.8f, 3.8f);
+    p.setUsingNonZeroWinding (false);
+    return p;
+}
+
+// Part du style en pourcentage, virgule decimale : "3,1 %", "0,04 %", "< 0,01 %".
+inline juce::String partTexte (double p)
+{
+    const double x = p * 100.0;
+    if (x > 0.0 && x < 0.01)
+        return utf8 ("< 0,01 %");
+    // Arrondi a la main : juce::String (double, n) ne borne pas toujours les decimales.
+    const int decimales = x >= 10.0 ? 0 : (x >= 0.1 ? 1 : 2);
+    const int echelle = decimales == 0 ? 1 : (decimales == 1 ? 10 : 100);
+    const auto n = static_cast<juce::int64> (std::llround (x * echelle));
+    juce::String t (n / echelle);
+    if (decimales > 0)
+        t << "," << juce::String (n % echelle).paddedLeft ('0', decimales);
+    return t + " %";
+}
+
+// Nom court d'un style pesable (champ "style" de son profil dans la base embarquee), "?" s'il manque.
+inline juce::String nomStyle (int k)
+{
+    if (k < 0 || k >= compost_plugin::nbStylesPeses)
+        return "?";
+    const auto* p = compost_plugin::baseEmbarquee().profil (compost_plugin::stylesPeses[k]);
+    return p != nullptr ? juce::String::fromUTF8 (p->style.c_str()) : juce::String ("?");
+}
+
+// Nom court d'un style sur son etiquette de la banque (etape X : les noms de PALIER-4.md 4.4, qui tiennent sur une
+// etiquette) ; l'info-bulle donne le nom complet.
+inline juce::String nomEtiquette (int k)
+{
+    static const char* const noms[compost_plugin::nbStylesPeses] = { "Pop rock", "Jazz", "Blues", "Latin", "Folk", "Soul funk",
+                                                                     "Classique", "Electro", "Hip-hop", "Reggae", "Metal", "Punk" };
+    return k >= 0 && k < compost_plugin::nbStylesPeses ? juce::String (noms[k]) : juce::String ("?");
+}
+
+// Les poids de style, pour savoir s'ils ont change (selecteur, menu des formes).
+inline juce::String empreintePoids (PluginProcessor& p)
+{
+    juce::String t;
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        t << juce::roundToInt (p.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() * 100.0f) << ",";
+    return t;
+}
+
+// Score de style, une decimale, virgule : "2,6".
+inline juce::String scoreTexte (float x)
+{
+    const auto n = static_cast<juce::int64> (std::llround (std::min (99.0f, std::max (0.0f, x)) * 10.0f));
+    return juce::String (n / 10) + "," + juce::String (n % 10);
+}
+
+// Un grand nombre, par paquets de trois chiffres : "116 532 962".
+inline juce::String nombreTexte (double n)
+{
+    if (! std::isfinite (n) || n < 0.0)
+        return "?";
+    auto t = juce::String (static_cast<juce::int64> (std::llround (std::min (n, 9.0e18))));
+    for (int i = t.length() - 3; i > 0; i -= 3)
+        t = t.substring (0, i) + juce::String (" ") + t.substring (i);
+    return t;
+}
+} // namespace compost_editeur
+
+// Dans chaque fichier de l'interface : les aides et les raccourcis de droz::ui.
+using namespace compost_editeur;
+namespace c = droz::ui::colours;
+namespace m = droz::ui::metrics;
