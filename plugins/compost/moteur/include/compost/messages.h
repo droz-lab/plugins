@@ -55,6 +55,7 @@ struct ContexteMessages
     int casesParPhrase = 0;      // 0 : le cycle entier
     const double* kicks = nullptr;   // dates des coups de grosse caisse dans le cycle, croissantes ; nullptr : aucun
     int nbKicks = 0;
+    double pas = 0.0;            // etape AL : pas de la grille des messages, en noires du cycle ; 0 : pasMessages
 };
 
 // Niveau de la courbe a la date (ramenee dans le cycle), de 0 a 1.

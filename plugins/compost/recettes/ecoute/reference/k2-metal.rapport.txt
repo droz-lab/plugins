@@ -1,4 +1,4 @@
-Compost, moteur 0.29.0, format de base 1
+Compost, moteur 0.30.0, format de base 1
 Recette : Metal en mi mineur (etape K2, table Chordonomicon) ; mi eolien, style style-metal, tempo 140, mesure 4/4, graine 3
 Styles peses : style-metal 1.00
 

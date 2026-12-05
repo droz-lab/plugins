@@ -8,6 +8,7 @@
 
 #include "compost/critique.h"
 #include "compost/recette.h"
+#include "compost/batterie.h"
 
 #include <cstring>
 
@@ -100,13 +101,14 @@ struct Tete final : juce::AudioPlayHead
     {
         PositionInfo info;
         info.setBpm (bpm);
-        info.setTimeSignature (TimeSignature { numerateur, 4 });
+        info.setTimeSignature (TimeSignature { numerateur, denominateur });
         info.setPpqPosition (ppq);
         info.setIsPlaying (lecture);
         return info;
     }
     double bpm = 140.0, ppq = 0.0;
     int numerateur = 4;
+    int denominateur = 4; // etape AL
     bool lecture = true;
 };
 
@@ -4667,12 +4669,14 @@ void etapeV()
         verifier (surKick && s->nbBasse != a->nbBasse, "etape V : Suit, la basse attaque sur les kicks (ou au changement d'accord)",
                   juce::String (s->nbBasse) + " notes de basse");
         r.batterieBasseKick = basseKickLibre;
-        r.mesureNoires = 3.0;
+        r.mesureNoires = 2.0; // etape AL : 3/4 joue maintenant ; 2/4 n'a aucun patron
+        r.mesureNum = 2;
         auto t3 = std::make_unique<Table>();
         const bool ok3 = composerTable (base, r, *t3, e);
         verifier (ok3 && t3->nbBatterie == 0 && t3->alerteBatterie[0] != 0 && t3->alerte[0] == 0 && t3->nbBasse > 0,
-                  "etape V : en 3/4, la batterie se tait et le dit (a son pupitre seulement), le reste joue", t3->alerteBatterie);
+                  "etape V : en 2/4 (aucun patron), la batterie se tait et le dit (a son pupitre seulement), le reste joue", t3->alerteBatterie);
         r.mesureNoires = 4.0;
+        r.mesureNum = 4;
         r.mesuresParAccord = 2;
         auto t2 = std::make_unique<Table>();
         const bool ok2 = composerTable (base, r, *t2, e);
@@ -7639,8 +7643,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.29.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.29.0 (etape AK)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.30.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.30.0 (etape AL)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -9539,6 +9543,213 @@ void etapeAK()
     }
 }
 
+// Etape AL (chaine 6 ; regle batterie-mesures) : batterie hors 4/4, signature de l'hote, basse et kick qui suit.
+void etapeAL()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+
+    // Les patrons : trente au menu (les vingt d'avant a leur rang), chaque mesure en a.
+    {
+        bool connus = nbPatrons == 30 && std::string (patronsDuPlugin[19]) == "batterie-jazz";
+        for (int k = 0; k < nbPatrons; ++k)
+            connus = connus && base.patron (patronsDuPlugin[k]) != nullptr && nomsPatrons[k] != nullptr;
+        int dansMenu = 0;
+        for (const auto& e : ordreDesPatrons (base))
+            dansMenu += e.rang >= 0 ? 1 : 0;
+        PluginProcessor p;
+        auto* choixPatron = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("batterie_patron"));
+        verifier (connus && dansMenu == nbPatrons && choixPatron != nullptr && choixPatron->choices.size() == nbPatrons
+                      && choixPatron->choices[20] == "Valse 3/4",
+                  "etape AL : 30 patrons (dix hors 4/4 en fin de liste), tous au menu, noms au reglage", juce::String (dansMenu));
+    }
+
+    // La table, pour chaque signature : la batterie joue dans la vraie mesure (kicks aux places du patron joue), le patron
+    // choisi en 4/4 laisse la place a son equivalent et le dit, la basse en Suit attaque sur chaque kick.
+    struct Sig
+    {
+        int num, den;
+    };
+    for (const auto sig : { Sig { 3, 4 }, Sig { 5, 4 }, Sig { 6, 8 }, Sig { 7, 8 }, Sig { 12, 8 }, Sig { 4, 4 } })
+        for (const int mpa : { 1, 2 })
+        {
+            Reglages r;
+            r.mesureNum = sig.num;
+            r.mesureDen = sig.den;
+            r.mesureNoires = 4.0 * sig.num / sig.den;
+            r.mesuresParAccord = mpa;
+            r.basseJeu = 2; // pulsee
+            r.batterieBasseKick = basseKickSuit;
+            auto t = std::make_unique<Table>();
+            std::string e;
+            const bool ok = composerTable (base, r, *t, e);
+            const auto* choisi = base.patron (patronsDuPlugin[r.batteriePatron]);
+            const auto* joue = choisi != nullptr ? compost::patronPourMesure (base, *choisi, sig.num, sig.den) : nullptr;
+            juce::String detail;
+            detail << sig.num << "/" << sig.den << " x" << mpa << " : " << (joue ? joue->id.c_str() : "?") << ", " << t->nbBatterie << " frappes, "
+                   << juce::String::fromUTF8 (t->infoBatterie);
+            bool kicks = ok && joue != nullptr && t->nbBatterie > 0 && t->alerteBatterie[0] == 0;
+            if (kicks)
+            {
+                // Une case = mpa mesures : les kicks attendus, en cases.
+                std::set<long> attendus, lus;
+                std::vector<int> places;
+                for (const auto& l : joue->lignes)
+                    if (l.instrument == "kick")
+                        for (int i = 0; i < joue->pas; ++i)
+                            if (l.grille[static_cast<size_t> (i)] != '.')
+                                places.push_back (i);
+                for (int m = 0; m < t->cases * mpa; ++m)
+                    for (const int i : places)
+                        attendus.insert (std::lround ((m + static_cast<double> (i) / joue->pas) / mpa * 10000.0));
+                for (int j = 0; j < t->nbBatterie; ++j)
+                    if (t->batterie[j].hauteur == 36)
+                        lus.insert (std::lround (t->batterie[j].debut * 10000.0));
+                kicks = lus == attendus;
+                detail << ", kicks " << static_cast<int> (lus.size()) << "/" << static_cast<int> (attendus.size());
+            }
+            const bool dit = (joue == choisi) == (t->infoBatterie[0] == 0);
+            bool suit = kicks && t->nbBasse > 0;
+            for (int j = 0; suit && j < t->nbBatterie; ++j)
+                if (t->batterie[j].hauteur == 36 && t->batterie[j].force > 30)
+                {
+                    bool basse = false;
+                    for (int i = 0; ! basse && i < t->nbBasse; ++i)
+                        basse = std::abs (t->basse[i].debut - t->batterie[j].debut) < 1.0e-4f;
+                    suit = basse;
+                }
+            verifier (kicks && dit && suit,
+                      "etape AL : batterie dans la vraie mesure de l'hote, patron equivalent annonce, basse sur chaque kick (Suit)", detail);
+        }
+
+    // Un patron ecrit dans la mesure de l'hote joue tel quel, sans message ; 2/4 se tait et le dit.
+    {
+        Reglages r;
+        r.mesureNum = 3;
+        r.mesureNoires = 3.0;
+        for (int k = 0; k < nbPatrons; ++k)
+            if (std::string (patronsDuPlugin[k]) == "batterie-valse")
+                r.batteriePatron = k;
+        auto t = std::make_unique<Table>();
+        std::string e;
+        verifier (composerTable (base, r, *t, e) && t->nbBatterie > 0 && t->infoBatterie[0] == 0 && t->alerteBatterie[0] == 0,
+                  "etape AL : la valse en 3/4 joue telle quelle", juce::String (t->nbBatterie));
+        r.mesureNum = 6;
+        r.mesureDen = 8; // 6/8 dure 3 noires comme 3/4, mais ne se joue pas pareil
+        auto t68 = std::make_unique<Table>();
+        verifier (composerTable (base, r, *t68, e) && t68->nbBatterie > 0 && t68->infoBatterie[0] != 0
+                      && juce::String::fromUTF8 (t68->infoBatterie).contains ("6/8") && t->nbBatterie != t68->nbBatterie,
+                  "etape AL : meme duree, autre signature : le 6/8 joue un patron de 6/8", juce::String::fromUTF8 (t68->infoBatterie));
+    }
+
+    // La lecture : chef et pupitre Batterie dans un hote en 7/8 puis en 6/8. Chaque frappe a l'echantillon de sa date dans
+    // la vraie mesure ; aucune allocation ; arret sans note pendue.
+    for (const auto sig : { Sig { 7, 8 }, Sig { 6, 8 }, Sig { 5, 4 } })
+    {
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+        auto chefBanc = std::make_unique<Banc>();
+        Banc batterie;
+        for (auto* x : { chefBanc.get(), &batterie })
+        {
+            x->tete.numerateur = sig.num;
+            x->tete.denominateur = sig.den;
+        }
+        batterie.regler ("mode", 1.0f);
+        batterie.quatreVoix = false;
+        batterie.plugin->choisirRole (partieBatterie);
+        chefBanc->tete.lecture = false;
+        chefBanc->bloc();
+        batterie.tete.lecture = false;
+        batterie.bloc();
+        chefBanc->total = 0;
+        batterie.total = 0;
+        chefBanc->tete.lecture = true;
+        batterie.tete.lecture = true;
+        juce::Thread::sleep (50);
+        chefBanc->plugin->chef().attendre (20000);
+        attendreDiffusion (n0);
+        const auto t = chefBanc->plugin->chef().derniere();
+        const long allocs = sonde::compte.load();
+        for (int i = 0; i < static_cast<int> (8.0 * 48000.0 / 512); ++i)
+        {
+            chefBanc->bloc();
+            batterie.bloc();
+        }
+        const long n = sonde::compte.load() - allocs;
+        const double L = 4.0 * sig.num / sig.den;
+        const double noires = 8.0 * 140.0 / 60.0;
+        Notes att;
+        for (const auto& x : compost_plugin::notesDeLigne (t, partieBatterie, L, 16))
+            if (x.debut < noires - 1.0e-9)
+                att.push_back ({ frontiere (batterie, x.debut), x.hauteur });
+        const auto o = notesOn (batterie, canalBatterie);
+        juce::String detail;
+        detail << sig.num << "/" << sig.den << " : " << static_cast<int> (o.size()) << " / " << static_cast<int> (att.size()) << " frappes, "
+               << juce::String::fromUTF8 (t.infoBatterie) << ", table " << t.mesureNum << "/" << t.mesureDen;
+        verifier (t.nbBatterie > 0 && t.mesureNum == sig.num && t.mesureDen == sig.den && ! o.empty() && o == att
+                      && autresCanaux (batterie, canalBatterie) == 0 && incoherences (batterie) == 0,
+                  "etape AL : pupitre Batterie dans un hote hors 4/4, chaque frappe a sa date dans la vraie mesure", detail);
+       #if COMPOST_SONDE
+        verifier (n == 0, "etape AL : aucune allocation dans processBlock (chef, batterie, hors 4/4)", juce::String (n));
+       #endif
+        juce::ignoreUnused (n);
+        if (sig.num == 7)
+        {
+            // Captures : le pupitre Batterie en 7/8 (le patron joue a la place du Rock simple, au-dessus de la portee).
+            std::unique_ptr<juce::AudioProcessorEditor> ed (batterie.plugin->createEditorAndMakeActive());
+            if (auto* editeur = dynamic_cast<PluginEditor*> (ed.get()))
+            {
+                editeur->adapter();
+                editeur->resized();
+                for (int essai = 0; essai < 50 && batterie.plugin->tableAffichee().nbBatterie == 0; ++essai)
+                {
+                    batterie.plugin->rafraichirTableAffichee();
+                    chefBanc->bloc();
+                    batterie.bloc();
+                }
+                (void) ed->createComponentSnapshot (ed->getLocalBounds());
+                (void) ed->createComponentSnapshot (ed->getLocalBounds());
+                verifier (editeur->cycleInterne().batterieDessinee > 0, "etape AL : la portee de batterie se dessine en 7/8",
+                          juce::String (editeur->cycleInterne().batterieDessinee));
+                ecrire (*ed, "compost-al-pupitre-78-100.png", 2.0f);
+                editeur->choisirEchelle (0.75f);
+                ecrire (*ed, "compost-al-pupitre-78-75.png", 2.0f);
+                editeur->choisirEchelle (1.5f);
+                ecrire (*ed, "compost-al-pupitre-78-150.png", 1.0f);
+                editeur->choisirEchelle (1.0f);
+                batterie.plugin->editorBeingDeleted (ed.get());
+            }
+            std::unique_ptr<juce::AudioProcessorEditor> edC (chefBanc->plugin->createEditorAndMakeActive());
+            if (auto* editeurC = dynamic_cast<PluginEditor*> (edC.get()))
+            {
+                editeurC->adapter();
+                editeurC->resized();
+                (void) edC->createComponentSnapshot (edC->getLocalBounds());
+                ecrire (*edC, "compost-al-chef-78-100.png", 2.0f);
+                chefBanc->plugin->editorBeingDeleted (edC.get());
+            }
+        }
+        for (auto* x : { chefBanc.get(), &batterie })
+        {
+            x->tete.lecture = false;
+            x->bloc();
+        }
+        verifier (batterie.tenues() == 0 && incoherences (batterie) == 0, "etape AL : arret hors 4/4, aucune note pendue");
+        chefBanc.reset();
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -9589,6 +9800,7 @@ int main()
     lancer ("etapeAI", etapeAI);
     lancer ("etapeAJ", etapeAJ);
     lancer ("etapeAK", etapeAK);
+    lancer ("etapeAL", etapeAL);
 
     {
         Banc b;

@@ -509,6 +509,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         cm.casesParPhrase = casesParPhrase (static_cast<int> (n), r.phrase);
         cm.kicks = kicksMessages.empty() ? nullptr : kicksMessages.data();
         cm.nbKicks = static_cast<int> (kicksMessages.size());
+        if (std::abs (facteurMesure (r) - 1.0) > 1.0e-9) // etape AL : la grille d'un 32e de noire reelle
+            cm.pas = pasMessages / facteurMesure (r);
         for (const auto& m : messagesDuCycle (rm, cm))
         {
             const auto tick = static_cast<std::uint32_t> (std::llround (m.date * tpn));
@@ -1366,8 +1368,10 @@ std::string rapport (const Base& base, const Composition& c)
             t += "  " + notice->titre + "\n  source : " + notice->source.ref + (notice->source.url.empty() ? "" : " (" + notice->source.url + ")") + "\n";
         for (const auto& rq : c.batterie.remarques)
             t += "  remarque : " + rq + "\n";
-        if (p != nullptr)
-            for (const auto& lg : p->lignes)
+        // Etape AL : la grille du patron joue (son equivalent dans la mesure de la piece, s'il a change).
+        const auto* joue = p != nullptr ? patronPourMesure (base, *p, numerateurMesure (r), denominateurMesure (r)) : nullptr;
+        if (joue != nullptr)
+            for (const auto& lg : joue->lignes)
                 t += "  " + lg.instrument + std::string (lg.instrument.size() < 15 ? 15 - lg.instrument.size() : 0, ' ') + lg.grille + "\n";
         int remplis = 0;
         for (const auto& ra : c.batterie.raisons)
@@ -1375,6 +1379,12 @@ std::string rapport (const Base& base, const Composition& c)
         if (remplis > 0)
             t += "  " + std::to_string (remplis) + " frappes de remplissage (regle batterie-remplissage)\n";
         t += "  la batterie n'est pas ecrite dans la partition MusicXML (regle batterie-export)\n";
+    }
+    if (r.mesureNum > 0 && std::abs (facteurMesure (r) - 1.0) > 1.0e-9)
+    {
+        // Etape AL : la partition garde la grille de composition ; le MIDI joue la vraie mesure.
+        t += "\nMesure " + nomMesure (numerateurMesure (r), denominateurMesure (r)) + " : la partition MusicXML s'ecrit sur la grille de "
+             + std::to_string (r.temps) + " temps (" + std::to_string (r.temps) + "/4), le MIDI joue la vraie mesure (regle batterie-mesures)\n";
     }
     // Etape AK (regles messages-*) : seulement si un role sort des messages (un rapport d'avant reste le meme).
     {

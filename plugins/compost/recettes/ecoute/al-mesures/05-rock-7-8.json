@@ -1,0 +1,43 @@
+{
+  "recette": 1,
+  "titre": "AL rock 7/8",
+  "tonique": "mi",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 132,
+  "graine": 20261206,
+  "mesure": "7/8",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "VII",
+        "i"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "pulsee"
+    },
+    "melodie": {},
+    "batterie": {
+      "style": "rock",
+      "basse_kick": "suit",
+      "densite": 2
+    }
+  }
+}

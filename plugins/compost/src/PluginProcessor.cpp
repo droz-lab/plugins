@@ -404,18 +404,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // Etape V (PALIER-4.md 7.2) : la batterie, reglages du chef comme ceux des autres roles, et "batterie" qui fait de la
     // piste un pupitre Batterie (hors de "partie" : le device Max regle "partie" en k / 3).
     {
-        // Noms courts, dans l'ordre de compost_plugin::patronsDuPlugin (les titres de la base sont des phrases ; deux
-        // commencent par "Rock"). Le simple d'un style d'abord, puis le patron de la source nommee.
-        static const char* const noms[] = {
-            "House simple", "House (NI)", "Techno simple", "Techno roulante", "Rock simple", "Rock (NI)", "Funk (NI)",
-            "Boom bap simple", "Hip-hop (NI)", "Trap simple", "Trap (NI)", "Drum and bass two-step", "Drum and bass (NI)",
-            "Reggae one drop", "Reggae steppers simple", "Reggae steppers", "Dembow", "Bossa nova", "Blues shuffle", "Jazz swing"
-        };
-        static_assert (std::size (noms) == 20);
-        jassert (compost_plugin::nbPatrons == static_cast<int> (std::size (noms)));
+        // Noms courts, dans l'ordre de compost_plugin::patronsDuPlugin (compost_plugin::nomsPatrons). Etape AL : dix
+        // patrons hors 4/4 en fin de liste (les rangs d'avant ne bougent pas).
         juce::StringArray patrons;
-        for (const char* n : noms)
-            patrons.add (n);
+        for (int i = 0; i < compost_plugin::nbPatrons; ++i)
+            patrons.add (juce::String::fromUTF8 (compost_plugin::nomsPatrons[i]));
         layout.add (std::make_unique<juce::AudioParameterChoice> (
             juce::ParameterID { "batterie_patron", 1 }, juce::String::fromUTF8 ("Batterie : patron"), patrons, compost_plugin::patronDefaut));
     }
@@ -722,6 +715,8 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     compost_plugin::appliquerTonalite (r);
     const double mesure = vuMesureNoires.load();
     r.mesureNoires = std::isfinite (mesure) && mesure > 0.0 ? mesure : 4.0;
+    r.mesureNum = vuMesureNum.load(); // etape AL
+    r.mesureDen = vuMesureDen.load();
     return r;
 }
 
@@ -2525,6 +2520,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // Position de l'hote : tout peut manquer (docs/METHODE.md, 5.5). Sans position ou a l'arret : rien ne joue.
     bool lecture = false;
     double ppq = 0.0, bpm = 0.0, mesure = 4.0;
+    int num = 4, den = 4; // etape AL : la signature (3/4 et 6/8 durent pareil, ils ne se jouent pas pareil)
     if (auto* tete = getPlayHead())
         if (const auto position = tete->getPosition())
         {
@@ -2538,11 +2534,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             if (const auto sig = position->getTimeSignature())
                 if (sig->numerator >= 1 && sig->numerator <= 64 && sig->denominator >= 1 && sig->denominator <= 64)
+                {
                     mesure = 4.0 * sig->numerator / sig->denominator;
+                    num = sig->numerator;
+                    den = sig->denominator;
+                }
         }
-    if (mesure != mesureNoires)
+    if (mesure != mesureNoires || num != mesureNum || den != mesureDen)
     {
         mesureNoires = mesure;
+        mesureNum = num;
+        mesureDen = den;
+        vuMesureNum = num; // avant la duree : le chef relit la duree puis la signature
+        vuMesureDen = den;
         vuMesureNoires = mesure;
         reprise = true;
     }
@@ -2727,7 +2731,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plugin::Table& b) const noexcept
 {
     if (a.cases != b.cases || a.cases <= 0 || a.cases > compost_plugin::casesMax || a.accordsParMesure != b.accordsParMesure
-        || a.mesuresParAccord != b.mesuresParAccord || a.mesureLignes != b.mesureLignes)
+        || a.mesuresParAccord != b.mesuresParAccord || a.mesureLignes != b.mesureLignes || a.mesureNum != b.mesureNum
+        || a.mesureDen != b.mesureDen)
         return false;
     const auto memeLigne = [&] (int partie)
     {

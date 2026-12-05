@@ -1,4 +1,4 @@
-Compost, moteur 0.29.0, format de base 1
+Compost, moteur 0.30.0, format de base 1
 Recette : Etape N : basse fondamentale-quinte, arpege Alberti 1/8 ; la eolien, style rock-pop-folk, tempo 110, mesure 4/4, graine 20261203
 
 Section A : 8 mesures, cycle de 4 accords joue 2 fois, surprise 0.50

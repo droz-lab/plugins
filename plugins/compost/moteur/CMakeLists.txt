@@ -230,3 +230,9 @@ add_executable(compost_moteur_messages tests/messages.cpp)
 target_link_libraries(compost_moteur_messages PRIVATE compost::moteur)
 add_test(NAME compost_moteur_messages
   COMMAND compost_moteur_messages "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures de la batterie hors 4/4 (chaine 6, etape AL ; regle 17) : grille de la vraie mesure, temps 1, basse sur kick.
+add_executable(compost_moteur_batterie_mesures tests/batterie_mesures.cpp)
+target_link_libraries(compost_moteur_batterie_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_batterie_mesures
+  COMMAND compost_moteur_batterie_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

@@ -251,7 +251,7 @@ int main (int argc, char** argv)
                     int n = 0;
                     for (double d = k * noiresCase; d < (k + 1) * noiresCase - 1.0e-9; d += pasMessages)
                     {
-                        const auto tick = static_cast<std::uint32_t> (std::llround (d * tN));
+                        const auto tick = static_cast<std::uint32_t> (std::llround (d * tN * facteurMesure (r))); // etape AL : grille -> temps reel
                         int v = 127;
                         for (const auto& e : liste)
                             if (e.tick <= tick)
