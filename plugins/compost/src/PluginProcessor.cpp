@@ -164,6 +164,7 @@ PluginProcessor::PluginProcessor()
     pMelodieSilences = apvts.getRawParameterValue ("melodie_silences");
     pMelodieLiees = apvts.getRawParameterValue ("melodie_liees");
     pMelodieGlide = apvts.getRawParameterValue ("melodie_glide");
+    pMelodieBend = apvts.getRawParameterValue ("melodie_bend"); // etape AM
     pBatterie = apvts.getRawParameterValue ("batterie");
     pBatteriePatron = apvts.getRawParameterValue ("batterie_patron");
     pBatterieBasseKick = apvts.getRawParameterValue ("batterie_basse_kick");
@@ -580,6 +581,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
             juce::ParameterID { idsDucking[role], 1 }, nom + " : ducking",
             juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, pourcent));
     }
+    // Etape AM, en fin de liste (regle melodie-bend) : la molette de la melodie (glissade pour un synthe sans portamento),
+    // eteinte ou allumee a l'etendue du synthe (compost::etenduesBend). Defaut : eteinte (comme avant). Suivie par les
+    // pupitres (idsRoles) ; pas rangee dans les emplacements (le synthe est le meme pour toutes les parties, SUPPOSE).
+    {
+        juce::StringArray etendues { juce::String::fromUTF8 ("Éteint") };
+        for (const int e : compost::etenduesBend)
+            etendues.add (juce::String::fromUTF8 ("±") + juce::String (e) + (e == 1 ? juce::String::fromUTF8 (" demi-ton") : juce::String::fromUTF8 (" demi-tons")));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (
+            juce::ParameterID { "melodie_bend", 1 }, juce::String::fromUTF8 ("Mélodie : pitch bend"), etendues, 0));
+    }
 
     return layout;
 }
@@ -606,7 +617,11 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     coefRelache = coef (0.03);
     coefGain = 1.0f - coef (0.003); // etape AK : le temoin suit les CC 7 et 11 en 3 ms (pas de clic)
     for (int c = 0; c < 16; ++c)
+    {
         gainCanal[c] = gainCible[c] = 1.0f;
+        facteurCanal[c] = 1.0; // etape AM : molette au centre
+    }
+    dernierBend = -1; // etape AM : la molette se redit au bloc suivant (le temoin repart du centre)
 
     sortieMidi.ensureSize (16384);
     sortieMidi.clear();
@@ -1333,7 +1348,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     "basse_cc_courbe", "basse_cc_numero", "basse_ducking",
     "accords_cc_courbe", "accords_cc_numero", "accords_ducking",
     "arpege_cc_courbe", "arpege_cc_numero", "arpege_ducking",
-    "melodie_cc_courbe", "melodie_cc_numero", "melodie_ducking"
+    "melodie_cc_courbe", "melodie_cc_numero", "melodie_ducking",
+    // Etape AM : la molette de la melodie, rang 48.
+    "melodie_bend"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -1375,10 +1392,10 @@ void PluginProcessor::poserPortee (int role, bool posee)
 
 int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept
 {
-    // Etape AK : + les trois messages de controle de chaque role ton.
+    // Etape AK : + les trois messages de controle de chaque role ton. Etape AM : + la molette de la melodie.
     static constexpr int basse[] = { 2, 3, 36, 37, 38 };
     static constexpr int arpege[] = { 4, 5, 6, 7, 8, 42, 43, 44 };
-    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35, 45, 46, 47 }; // etape AH : accents
+    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35, 45, 46, 47, 48 }; // etape AH : accents ; AM : molette
     static constexpr int batterie[] = { 13, 14, 15, 23, 31, 32, 33 }; // etape AG : swing, fantomes, ouverture
     static constexpr int accords[] = { 0, 1, 22, 29, 30, 34, 39, 40, 41 }; // etape AF : type et quantite des ornements ; AH : accents
     const auto copier = [&rangs] (const auto& liste)
@@ -1676,6 +1693,7 @@ void PluginProcessor::adopter() noexcept
     if (! (longueurCase > 1.0e-3))
         longueurCase = mesureNoires;
     contexteMessages.remplir (tableJouee, longueurCase, mesureNoires); // etape AK
+    remplirBend(); // etape AM
 }
 
 compost::ReglagesMessages PluginProcessor::reglagesMessages (int role) const noexcept
@@ -1762,6 +1780,118 @@ void PluginProcessor::relacherMessages (int echantillon) noexcept
             sortieMidi.addEvent (juce::MidiMessage::controllerEvent (role + 1, dernierNumero[role], 127), echantillon);
         dernierCC[role] = dernierNumero[role] = -1;
     }
+}
+
+int PluginProcessor::etendueBend() const noexcept
+{
+    // Etape AM : 0 eteint, sinon l'etendue choisie (compost::etenduesBend).
+    const int k = choix (pMelodieBend, compost::nbEtenduesBend);
+    return k <= 0 ? 0 : compost::etenduesBend[k - 1];
+}
+
+bool PluginProcessor::melodieEnvoieBend() const noexcept
+{
+    return etendueBend() > 0 && ! muetAudio (roleMelodie) && (joueTout || roleJoue == roleMelodie);
+}
+
+void PluginProcessor::remplirBend() noexcept
+{
+    // Etape AM (regle melodie-bend) : les glissades de la melodie de la table jouee, en noires du cycle. L'ecart est garde
+    // entier (etendue maximale) : la valeur le borne a l'etendue du moment (une etendue changee en route vaut tout de
+    // suite). La premiere note du cycle ne glisse pas (calculerGlissades ne regarde pas le tour d'avant).
+    contexteBend = {};
+    const int cases = tableJouee.cases;
+    if (cases <= 0 || cases > compost_plugin::casesMax || ! (longueurCase > 1.0e-6))
+        return;
+    const double cycle = cases * longueurCase;
+    int n = juce::jlimit (0, compost_plugin::notesLigneMax, tableJouee.nbMelodie);
+    while (n > 0 && static_cast<double> (tableJouee.melodie[n - 1].debut) * longueurCase >= cycle - epsilonNoires)
+        --n; // une note au-dela du cycle ne joue pas
+    compost::ReglagesBend r;
+    r.actif = true;
+    r.etendue = 127;
+    const auto& t = tableJouee;
+    const double lc = longueurCase;
+    const int nb = compost::calculerGlissades (n, [&t, lc, cycle] (int i, double& d, double& f, int& h) {
+        d = static_cast<double> (t.melodie[i].debut) * lc;
+        f = juce::jmin (static_cast<double> (t.melodie[i].fin) * lc, cycle);
+        h = t.melodie[i].hauteur;
+    }, r, glissades, compost_plugin::notesLigneMax);
+    contexteBend.glissades = glissades;
+    contexteBend.nb = nb;
+    contexteBend.cycle = cycle;
+}
+
+bool PluginProcessor::prochainBend (double& date) const noexcept
+{
+    // Etape AM : le prochain point d'une glissade a partir du curseur, si l'instance joue la melodie molette allumee ; ou
+    // tout de suite, si la molette n'est pas au centre et doit y revenir (molette eteinte, role muet ou change).
+    const bool parle = melodieEnvoieBend();
+    if (! parle)
+    {
+        if (dernierBend < 0)
+            return false;
+        date = curseurBend;
+        return true;
+    }
+    if (dernierBend < 0 || etendueAnnoncee != etendueBend())
+    {
+        date = curseurBend; // le RPN et la valeur du moment, tout de suite
+        return true;
+    }
+    // La molette envoyee n'est pas celle du moment (nouvelle table prise en pleine glissade, etendue changee) : tout de
+    // suite aussi, pour ne jamais laisser une note attaquer tournee.
+    {
+        auto c = contexteBend;
+        c.etendue = etendueBend();
+        if (compost::valeurBendA (c, curseurBend - origine) != dernierBend)
+        {
+            date = curseurBend;
+            return true;
+        }
+    }
+    double p = 0.0;
+    if (! compost::prochaineDateBend (contexteBend, curseurBend - origine, p))
+        return false;
+    date = origine + p;
+    return true;
+}
+
+void PluginProcessor::envoyerBend (double date, int echantillon) noexcept
+{
+    // Etape AM (regle melodie-bend) : la molette de la melodie a cette date, envoyee si elle change ; le RPN 0 annonce
+    // l'etendue avant la premiere valeur (et quand elle change). Plus rien a envoyer : elle revient au centre une fois.
+    const int canal = roleMelodie + 1;
+    if (! melodieEnvoieBend())
+    {
+        relacherBend (echantillon);
+        return;
+    }
+    const int e = etendueBend();
+    if (etendueAnnoncee != e)
+    {
+        unsigned char rpn[18] {};
+        compost::octetsRpnEtendue (canal - 1, e, rpn);
+        for (int i = 0; i < 6; ++i)
+            sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canal, rpn[3 * i + 1], rpn[3 * i + 2]), echantillon);
+        etendueAnnoncee = e;
+    }
+    auto c = contexteBend;
+    c.etendue = e;
+    const int v = compost::valeurBendA (c, date - origine);
+    if (v != dernierBend)
+    {
+        sortieMidi.addEvent (juce::MidiMessage::pitchWheel (canal, v), echantillon);
+        dernierBend = v;
+    }
+}
+
+void PluginProcessor::relacherBend (int echantillon) noexcept
+{
+    // Arret, saut, contournement, molette eteinte, melodie muette ou plus jouee : la molette revient au centre (une fois).
+    if (dernierBend >= 0 && dernierBend != compost::centreBend)
+        sortieMidi.addEvent (juce::MidiMessage::pitchWheel (roleMelodie + 1, compost::centreBend), echantillon);
+    dernierBend = -1;
 }
 
 void PluginProcessor::bornesAccord (std::int64_t indice, double& debutAccord, double& finAccord) const noexcept
@@ -2324,6 +2454,12 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
                 voixOff (m.getChannel(), m.getNoteNumber());
             else if (m.isController() && (m.getControllerNumber() == 7 || m.getControllerNumber() == 11))
                 gainCible[juce::jlimit (1, 16, m.getChannel()) - 1] = static_cast<float> (m.getControllerValue()) / 127.0f; // etape AK
+            else if (m.isPitchWheel()) // etape AM : la molette, a l'etendue reglee (2 si eteinte)
+            {
+                const int e = etendueBend() > 0 ? etendueBend() : compost::etendueBendDefaut;
+                const double demiTons = static_cast<double> (m.getPitchWheelValue() - compost::centreBend) / compost::centreBend * e;
+                facteurCanal[juce::jlimit (1, 16, m.getChannel()) - 1] = std::pow (2.0, demiTons / 12.0);
+            }
         }
         for (int c = 0; c < 16; ++c)
             gainCanal[c] += (gainCible[c] - gainCanal[c]) * coefGain;
@@ -2352,9 +2488,9 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
             const double a = deuxPi * v.phase;
             somme += v.niveau * v.enveloppe * gainCanal[juce::jlimit (1, 16, v.canal) - 1]
                      * static_cast<float> (std::sin (a) + 0.3 * std::sin (2.0 * a) + 0.15 * std::sin (3.0 * a));
-            v.phase += v.increment;
+            v.phase += v.increment * facteurCanal[juce::jlimit (1, 16, v.canal) - 1];
             if (v.phase >= 1.0)
-                v.phase -= 1.0;
+                v.phase -= std::floor (v.phase);
         }
         for (auto& t : tambours)
         {
@@ -2397,6 +2533,11 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     sortieMidi.clear();
+    relacherMessages (0); // etape AM : contournement, les CC reviennent a 127
+    relacherBend (0);     // et la molette au centre
+    etendueAnnoncee = -1;
+    for (auto& f : facteurCanal)
+        f = 1.0;
     toutCouper (0); // contournement : tout ce qui sonne s'arrete ; a la reprise, la lecture repart de la position
     couperEcoute (0);
     oublierEcoute();
@@ -2557,6 +2698,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (! lecture)
     {
         relacherMessages (0); // etape AK : a l'arret, chaque CC envoye revient a 127
+        relacherBend (0);     // etape AM : la molette revient au centre
+        etendueAnnoncee = -1; // et l'etendue se redit au depart suivant
         toutCouper (0); // rien si rien ne sonne ; sinon les note-off (arret, ou prepareToPlay rappele)
         enLecture = false;
     }
@@ -2601,12 +2744,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             // Etape AK : les messages repartent de ce point (les CC du role d'avant rendus a 127, puis chaque valeur renvoyee).
             curseurMessages = ppq;
             relacherMessages (0);
+            // Etape AM : la molette repart du centre ; le point du moment (au milieu d'une glissade : sa valeur) suit.
+            curseurBend = ppq;
+            relacherBend (0);
         }
 
         // Etape AK : le curseur des messages ne reste jamais derriere le bloc (messages restes inactifs, table arrivee
         // apres le depart) : pas de rafale de points passes.
         // Un point tombe juste avant ce bloc (date arrondie a l'echantillon suivant) reste du : marge d'un pas.
         curseurMessages = juce::jmax (curseurMessages, ppq - compost::pasMessages);
+        curseurBend = juce::jmax (curseurBend, ppq - compost::pasBend); // etape AM : de meme pour la molette
         // Les evenements du bloc, dans l'ordre des dates : fins de notes, frappes du motif, changements de case.
         for (int garde = 0; garde < 4096; ++garde)
         {
@@ -2628,12 +2775,31 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                                        && ! (finCase <= message + epsilonNoires && tableRecue.numero != tableJouee.numero);
             if (messageDAbord)
                 date = juce::jmin (date, message);
+            // Etape AM : la molette a la meme date passe avant aussi (la note qui glisse attaque deja tournee). Meme exception
+            // a une fin de case ou une nouvelle table sera prise.
+            double bend = 0.0;
+            const bool bendDAbord = prochainBend (bend) && bend <= date + epsilonNoires
+                                    && ! (finCase <= bend + epsilonNoires && tableRecue.numero != tableJouee.numero);
+            if (bendDAbord)
+                date = juce::jmin (date, bend);
             const int e = echantillonDe (date);
             if (e >= numSamples)
                 break;
             const int ech = juce::jmax (0, e);
 
-            if (messageDAbord)
+            if (bendDAbord && (! messageDAbord || bend <= message))
+            {
+                // La note de la melodie qui finit a cette date s'arrete d'abord (comme a l'export) : sa queue ne glisse pas.
+                for (auto& a : actives)
+                    if (a.tenue && a.canal == roleMelodie + 1 && a.fin <= bend + epsilonNoires)
+                    {
+                        a.tenue = false;
+                        sortieMidi.addEvent (juce::MidiMessage::noteOff (a.canal, a.hauteur), ech);
+                    }
+                envoyerBend (bend, ech);
+                curseurBend = bend + 1.0e-6; // le point suivant de la glissade
+            }
+            else if (messageDAbord)
             {
                 envoyerMessages (message, ech);
                 curseurMessages = message + 1.0e-6; // le point suivant (grille ou kick)
@@ -2902,7 +3068,7 @@ juce::File PluginProcessor::ecrireClip (int role) const
     const int canal = role == roleBatterie ? compost_plugin::canalBatterie : 1; // batterie : canal 10 (regle batterie-gm)
     const auto tick = [] (double noires) { return static_cast<double> (juce::roundToInt (noires * ticksParNoire)); };
 
-    juce::MidiMessageSequence sequence;
+    juce::MidiMessageSequence sequence, attaques;
     sequence.addEvent (juce::MidiMessage::textMetaEvent (3, nom), 0.0); // 3 = nom de piste
     // Etape AK (regle messages-sortie) : les messages de controle du role, sur le canal du clip, comme a la lecture ;
     // ajoutes avant les notes : a la meme date, le message passe avant la note.
@@ -2928,9 +3094,37 @@ juce::File PluginProcessor::ecrireClip (int role) const
         }
         const int velocite = role == roleBatterie ? juce::jlimit (1, 127, n.force)
                                                   : juce::jlimit (1, 127, reference * n.force * centiemes / (compost::forceAttaque * 100));
-        sequence.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velocite)), tick (n.debut));
+        // Etape AM : a la meme date, les fins de notes, puis la molette, puis les attaques (MidiMessageSequence range un
+        // ajout apres ceux de meme date) : les attaques attendent la molette.
+        attaques.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velocite)), tick (n.debut));
         sequence.addEvent (juce::MidiMessage::noteOff (canal, h), tick (n.fin));
     }
+    // Etape AM (regle melodie-bend) : la molette de la melodie, comme a la lecture : le RPN 0 au debut, puis chaque glissade
+    // (apres les fins de notes, avant les attaques a la meme date). Le clip finit au centre.
+    if (role == roleMelodie && etendueBend() > 0)
+    {
+        const auto notesMelodie = compost_plugin::notesDeLigne (table, role, mesure);
+        std::vector<compost::NoteRythmee> notesBend;
+        for (const auto& n : notesMelodie)
+            notesBend.push_back ({ n.debut, n.fin, 0, n.hauteur, compost::forceAttaque });
+        std::stable_sort (notesBend.begin(), notesBend.end(), [] (const auto& a, const auto& b) { return a.debut < b.debut; });
+        compost::ReglagesBend rb;
+        rb.actif = true;
+        rb.etendue = etendueBend();
+        const auto g = compost::glissadesDeLigne (notesBend, rb);
+        unsigned char rpn[18] {};
+        compost::octetsRpnEtendue (canal - 1, rb.etendue, rpn);
+        for (int i = 0; i < 6; ++i)
+            sequence.addEvent (juce::MidiMessage::controllerEvent (canal, rpn[3 * i + 1], rpn[3 * i + 2]), 0.0);
+        compost::ContexteBend cb;
+        cb.glissades = g.data();
+        cb.nb = static_cast<int> (g.size());
+        cb.etendue = rb.etendue;
+        for (const auto& m : compost::messagesBend (cb))
+            sequence.addEvent (juce::MidiMessage::pitchWheel (canal, m.valeur), tick (m.date));
+    }
+    for (int i = 0; i < attaques.getNumEvents(); ++i)
+        sequence.addEvent (attaques.getEventPointer (i)->message);
     sequence.updateMatchedPairs();
     sequence.addEvent (juce::MidiMessage::endOfTrack(), tick (table.cases * parCase)); // le cycle pile
 

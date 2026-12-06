@@ -399,6 +399,17 @@ constexpr int notesLigneMax = 1024;
 // patron le plus dense (bossa, 108 frappes par mesure a x4 : 3 456) tient.
 constexpr int notesBatterieMax = 4096;
 
+// Etape AM (regle melodie-forme-lettres) : un repere de la forme de la melodie, pour la portee : ou commence une phrase
+// (A, ou A' pour la seconde d'une paire) et ou commence une part de sa forme (a, b, c). Dates en cases, comme les notes.
+struct RepereTable
+{
+    float debut = 0.0f;
+    char lettre = 0;          // 'a', 'b', 'c' ; 0 : pas de part
+    std::uint8_t phrase = 0;  // 0 : pas un debut de phrase ; 1 : A ; 2 : A'
+    std::uint8_t mesures = 0; // jusqu'au repere suivant
+};
+constexpr int reperesMax = 128; // un par mesure du plus long cycle (8 accords de 4 mesures : 32), et de la marge
+
 // Etape AJ (regles critique-piece, critique-voyants) : une remarque du critique, en taille fixe, pour les voyants de la
 // partition. "role" : partieAccords, partieBasse ou partieMelodie ; "kase" : case de la table ; "voix" : voix de la
 // realisation en cause (-1 : aucune) ; "erreur" : faux pour un avertissement. La regle nomme la notice de la base (niveau,
@@ -475,6 +486,9 @@ struct Table
     // Melodie (etape P) : compost::composerMelodie, memes dates en cases, notes orthographiees (lettre, alteration).
     int nbMelodie = 0;
     NoteLigne melodie[notesLigneMax] {};
+    // Etape AM : les reperes de la forme de la melodie (compost::reperesForme), tries par debut.
+    int nbReperes = 0;
+    RepereTable reperes[reperesMax] {};
     // Batterie (etape V) : compost::jouerBatterie, hauteur = numero General MIDI de l'instrument, memes dates en cases.
     int nbBatterie = 0;
     NoteLigne batterie[notesBatterieMax] {}; // etape YB : notesBatterieMax

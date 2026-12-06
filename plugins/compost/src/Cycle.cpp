@@ -161,7 +161,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     // Ce qu'il faut a chaque portee : en pas (demi-interlignes) de la note la plus basse a la plus haute, deux pas de
     // marge de chaque cote ; une bande pour les noms des notes quand la portee est peu dense ; la batterie a ses cinq
     // lignes plus ecartees (leurs noms a gauche se lisent).
-    struct Besoin { int haut = 0, bas = 0; bool noms = false; };
+    struct Besoin { int haut = 0, bas = 0; bool noms = false; bool lettres = false; }; // etape AM : la bande des lettres de la forme
     std::array<Besoin, compost_plugin::nbRoles> besoins {};
     int totalPas = 0, nbBatterie = 0, ouvertes = 0;
     float fixe = 0.0f;
@@ -196,9 +196,10 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
                 b.haut = juce::jmax (b.haut, l.pasMax);
                 b.bas = juce::jmin (b.bas, l.pasMin);
                 b.noms = l.attaques <= cases && cases <= compost_plugin::accordsMax;
+                b.lettres = role == compost_plugin::partieMelodie && t.nbReperes > 0;
             }
             totalPas += b.haut - b.bas + 4;
-            fixe += b.noms ? hauteurNoms : 0.0f;
+            fixe += (b.noms ? hauteurNoms : 0.0f) + (b.lettres ? hauteurLettres : 0.0f);
         }
         ++g.n;
     }
@@ -234,9 +235,11 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
         }
         else
         {
-            const float h = static_cast<float> (b.haut - b.bas + 4) * demi + (b.noms ? hauteurNoms : 0.0f) + marge;
+            const float bandes = (b.noms ? hauteurNoms : 0.0f) + (b.lettres ? hauteurLettres : 0.0f);
+            const float h = static_cast<float> (b.haut - b.bas + 4) * demi + bandes + marge;
             r.zone = { g.zone.getX(), y, g.zone.getWidth(), h };
-            r.yDoCentral = y + marge * 0.5f + (b.noms ? hauteurNoms : 0.0f) + static_cast<float> (b.haut + 2) * demi;
+            r.yDoCentral = y + marge * 0.5f + bandes + static_cast<float> (b.haut + 2) * demi;
+            r.lettres = b.lettres;
         }
         y = r.zone.getBottom();
     }
@@ -875,6 +878,51 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
         }
     }
     ecrire();
+    // Etape AM (regle melodie-forme-lettres) : au-dessus de la portee de la melodie (et de ses noms de notes), la forme :
+    // A ou A' au debut de chaque phrase, avec un filet ; la lettre de chaque part en minuscule. Une lettre qui ne tient
+    // pas avant la suivante n'est pas ecrite.
+    if (rangee.role == compost_plugin::partieMelodie && rangee.lettres)
+    {
+        lettresDessinees = 0;
+        const int haut = juce::jmax (static_cast<int> (l.pasMax), pt::pasLigneHaute (rangee.cleDeFa) + 1) + 2;
+        const float yBas = rangee.yDoCentral - static_cast<float> (haut) * geo.interligne * 0.5f - (noms ? hauteurNoms : 0.0f);
+        const auto bande = juce::Rectangle<float> (geo.xCases, yBas - hauteurLettres, geo.zone.getRight() - geo.xCases, hauteurLettres);
+        const auto policePhrase = droz::ui::body (12.0f).boldened();
+        const auto policePart = droz::ui::body (12.0f).italicised();
+        const int nb = juce::jlimit (0, compost_plugin::reperesMax, table.nbReperes);
+        for (int i = 0; i < nb; ++i)
+        {
+            const auto& r = table.reperes[i];
+            if (r.debut < 0.0f || r.debut >= static_cast<float> (table.cases))
+                continue;
+            const float x = geo.xCases + r.debut * geo.largeurCase;
+            const float xSuivant = i + 1 < nb ? geo.xCases + table.reperes[i + 1].debut * geo.largeurCase : geo.zone.getRight();
+            juce::String phrase, part;
+            if (r.phrase != 0)
+                phrase = r.phrase == 2 ? "A'" : "A";
+            if (r.lettre != 0)
+                part = juce::String::charToString (static_cast<juce::juce_wchar> (r.lettre));
+            const float lp = phrase.isEmpty() ? 0.0f : juce::GlyphArrangement::getStringWidth (policePhrase, phrase) + 3.0f;
+            const float lq = part.isEmpty() ? 0.0f : juce::GlyphArrangement::getStringWidth (policePart, part) + 3.0f;
+            if (x + 3.0f + lp + lq > xSuivant)
+                continue;
+            if (r.phrase != 0)
+            {
+                g.setColour (c::dim.withMultipliedAlpha (0.6f * alpha));
+                g.fillRect (juce::Rectangle<float> (x - 0.5f, bande.getY() + 1.0f, 1.0f, bande.getHeight() - 2.0f));
+                g.setColour (clair.withMultipliedAlpha (alpha));
+                g.setFont (policePhrase);
+                g.drawText (phrase, juce::Rectangle<float> (x + 3.0f, bande.getY(), lp, bande.getHeight()), juce::Justification::centredLeft, false);
+            }
+            if (! part.isEmpty())
+            {
+                g.setColour (c::dim.withMultipliedAlpha (alpha));
+                g.setFont (policePart);
+                g.drawText (part, juce::Rectangle<float> (x + 3.0f + lp, bande.getY(), lq, bande.getHeight()), juce::Justification::centredLeft, false);
+            }
+            ++lettresDessinees;
+        }
+    }
     if (rangee.role != compost_plugin::partieAccords)
         return;
     // Etape Z : les notes imposees, cerclees d'orange ("c'est regle ici") ; pendant un glisser, la note visee en clair.

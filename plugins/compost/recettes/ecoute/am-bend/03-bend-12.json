@@ -1,0 +1,51 @@
+{
+  "recette": 1,
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "electro",
+  "tempo": 100,
+  "graine": 20261206,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII",
+        "i",
+        "VI",
+        "iv",
+        "V"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "tenue"
+    },
+    "melodie": {
+      "densite": "noires",
+      "phrase": 4,
+      "forme": "aaba",
+      "liees": true,
+      "ambitus": 14,
+      "bend": {
+        "etendue": 12
+      }
+    }
+  },
+  "titre": "AM molette +/-12, double croche"
+}

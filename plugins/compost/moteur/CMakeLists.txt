@@ -57,6 +57,7 @@ add_library(compost_moteur STATIC
   src/modulation.cpp
   src/critique.cpp
   src/messages.cpp
+  src/bend.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -81,6 +82,7 @@ add_library(compost_moteur STATIC
   include/compost/modulation.h
   include/compost/critique.h
   include/compost/messages.h
+  include/compost/bend.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -128,6 +130,7 @@ add_executable(compost_moteur_tests
   tests/modulation_tests.cpp
   tests/critique_tests.cpp
   tests/messages_tests.cpp
+  tests/bend_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -236,3 +239,9 @@ add_executable(compost_moteur_batterie_mesures tests/batterie_mesures.cpp)
 target_link_libraries(compost_moteur_batterie_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_batterie_mesures
   COMMAND compost_moteur_batterie_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures du pitch bend de la melodie et des reperes de la forme (chaine 6, etape AM ; regle 17).
+add_executable(compost_moteur_bend_mesures tests/bend_mesures.cpp)
+target_link_libraries(compost_moteur_bend_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_bend_mesures
+  COMMAND compost_moteur_bend_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

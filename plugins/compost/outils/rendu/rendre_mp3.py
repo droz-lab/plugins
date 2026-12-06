@@ -6,29 +6,34 @@
 # est composee pour lui seul : elle revient telle quelle a chaque tour).
 # Etape AK : les CC 7 (volume) et 11 (expression) d'un canal reglent le gain de ses notes (lisse en 3 ms), comme l'Ecoute du
 # plugin : le ducking s'entend. Les autres CC ne changent rien au rendu (ils sont pour le synthe du DAW).
+# Etape AM : la molette (pitch bend) d'un canal change la hauteur de ses notes, a l'etendue annoncee par le RPN 0 (CC 101 et
+# 100 a 0, puis CC 6 = demi-tons ; +/-2 sans RPN), tenue entre deux messages : la glissade de la melodie s'entend.
 import subprocess, sys, tempfile, wave
 import mido, numpy as np
 
 SR = 44100
 
-def note(freq, duree, canal, vel):
+def note(freq, duree, canal, vel, facteur=None):
     n = int(duree * SR)
     t = np.arange(n) / SR
     a = vel / 127.0
+    tp = t
+    if facteur is not None and len(facteur) >= n:  # etape AM : la molette, facteur de frequence par echantillon
+        tp = np.cumsum(facteur[:n]) / SR  # "temps de phase" : sin(2 pi f tp) suit la hauteur tournee
     if canal == 1:    # basse : fondamentale et un peu d'octave, attaque nette
-        s = np.sin(2 * np.pi * freq * t) + 0.35 * np.sin(4 * np.pi * freq * t)
+        s = np.sin(2 * np.pi * freq * tp) + 0.35 * np.sin(4 * np.pi * freq * tp)
         env = np.minimum(1, t / 0.005) * np.exp(-t * 1.2)
         g = 0.33
     elif canal == 3:  # arpege : pince, decroit vite
-        s = np.sin(2 * np.pi * freq * t) + 0.5 * np.sin(4 * np.pi * freq * t) + 0.25 * np.sin(6 * np.pi * freq * t)
+        s = np.sin(2 * np.pi * freq * tp) + 0.5 * np.sin(4 * np.pi * freq * tp) + 0.25 * np.sin(6 * np.pi * freq * tp)
         env = np.minimum(1, t / 0.003) * np.exp(-t * 6.0)
         g = 0.16
     elif canal == 4:  # melodie : voix claire, un peu de vibrato d'amplitude, au-dessus des accords
-        s = np.sin(2 * np.pi * freq * t) + 0.3 * np.sin(4 * np.pi * freq * t) + 0.12 * np.sin(6 * np.pi * freq * t)
+        s = np.sin(2 * np.pi * freq * tp) + 0.3 * np.sin(4 * np.pi * freq * tp) + 0.12 * np.sin(6 * np.pi * freq * tp)
         env = np.minimum(1, t / 0.012) * np.exp(-t * 0.9) * (1 + 0.06 * np.sin(2 * np.pi * 5.5 * t))
         g = 0.2
     else:             # accords : nappe douce
-        s = np.sin(2 * np.pi * freq * t) + 0.2 * np.sin(4 * np.pi * freq * t)
+        s = np.sin(2 * np.pi * freq * tp) + 0.2 * np.sin(4 * np.pi * freq * tp)
         env = np.minimum(1, t / 0.03) * np.exp(-t * 0.4)
         g = 0.07
     rel = np.minimum(1, (n - np.arange(n)) / (0.01 * SR))  # fin sans clic
@@ -81,10 +86,17 @@ def rendre(chemin, tours=1):
     m = mido.MidiFile(chemin)
     ouvertes, notes, t = {}, [], 0.0
     gains = {}  # etape AK : canal -> [(date, gain)] des CC 7 et 11
+    molettes, etendues, rpn = {}, {}, {}  # etape AM : canal -> [(date, valeur)] ; etendue ; RPN choisi (101, 100)
     for msg in m:  # temps en secondes (tempo du fichier)
         t += msg.time
         if msg.type == 'control_change' and msg.control in (7, 11):
             gains.setdefault(msg.channel + 1, []).append((t, msg.value / 127.0))
+        if msg.type == 'control_change' and msg.control in (101, 100):
+            rpn.setdefault(msg.channel, [127, 127])[0 if msg.control == 101 else 1] = msg.value
+        if msg.type == 'control_change' and msg.control == 6 and rpn.get(msg.channel) == [0, 0]:
+            etendues[msg.channel + 1] = max(1, msg.value)
+        if msg.type == 'pitchwheel':
+            molettes.setdefault(msg.channel + 1, []).append((t, msg.pitch))  # mido : -8192 a 8191
         if msg.type == 'note_on' and msg.velocity > 0:
             ouvertes[(msg.channel, msg.note)] = (t, msg.velocity)
         elif msg.type in ('note_off', 'note_on'):
@@ -96,9 +108,20 @@ def rendre(chemin, tours=1):
     notes = [(d + k * cycle, f + k * cycle, c, h, v) for k in range(tours) for d, f, c, h, v in notes]
     fin = max(n[1] for n in notes) + 1.0
     n = int(fin * SR) + SR
+    # Etape AM : le facteur de frequence de chaque canal tourne, tenu entre deux messages, repete a chaque tour.
+    facteurs = {}
+    for c, liste in molettes.items():
+        dates = np.array([int((d + k * cycle) * SR) for k in range(tours) for (d, p) in liste])
+        valeurs = np.array([p for k in range(tours) for (d, p) in liste], dtype=float)
+        ordre = np.argsort(dates, kind='stable')
+        dates, valeurs = dates[ordre], valeurs[ordre]
+        idx = np.searchsorted(dates, np.arange(n), side='right') - 1
+        demi = np.where(idx >= 0, valeurs[np.maximum(idx, 0)], 0.0) / 8192.0 * etendues.get(c, 2)
+        facteurs[c] = 2.0 ** (demi / 12.0)
     pistes = {}  # un tampon par canal : le gain des CC s'y applique
     for d, f, c, h, v in notes:
-        x = frappe(h, v) if c == 10 else note(440.0 * 2 ** ((h - 69) / 12), f - d + 0.02, c, v)
+        fac = facteurs[c][int(d * SR):] if c in facteurs else None
+        x = frappe(h, v) if c == 10 else note(440.0 * 2 ** ((h - 69) / 12), f - d + 0.02, c, v, fac)
         i = int(d * SR)
         b = pistes.setdefault(c, np.zeros(n))
         b[i:i + len(x)] += x[:max(0, n - i)]

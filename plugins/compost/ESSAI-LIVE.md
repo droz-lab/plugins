@@ -191,3 +191,24 @@ But : verifier que Compost lit la signature de Live et que la batterie joue dans
 
 Noter : les patrons qui sonnent juste, ceux qui manquent (remplissages hors 4/4 ?), le rendu des lignes en 7/8.
 
+
+## Etape AM : pitch bend de la melodie, lettres de la forme (0.1.31, a faire dans le Set de test)
+
+But : verifier qu'un synthe sans portamento glisse d'une note a l'autre, que la molette revient toujours au centre, et
+que les lettres de la forme se lisent sur la portee.
+
+1. Piste Accords (chef), piste Melodie (pupitre Melodie) vers un synthe mono sans portamento (Analog, Wavetable en Mono
+   avec Glide a 0, ou un plugin tiers). Melodie : Densite Noires, Notes repetees Liees.
+2. Melodie, "Plus" puis "Regler" : Pitch bend sur ±2 demi-tons. Regler la molette du synthe sur ±2 aussi (s'il ne
+   comprend pas le RPN). Lecture : les pas d'un ton glissent jusqu'a leur note ; les sauts plus grands partent de 2
+   demi-tons en dessous ou au-dessus (petit "scoop").
+3. Mettre le synthe et Compost a ±12 : chaque saut glisse en entier, en une double croche. Toutes les notes arrivent
+   justes (accordeur de Live sur la piste du synthe).
+4. Arreter la lecture en pleine glissade, puis relancer : le synthe joue juste (molette au centre). Pareil en coupant
+   la Melodie (x), en eteignant Pitch bend, en desactivant Compost (bouton de Live).
+5. Glisser le clip de la Melodie dans une piste : la molette est dans le clip (enveloppe Pitch Bend de Live), elle finit
+   au centre.
+6. Forme aaba, Phrase 4 : au-dessus de la portee de la melodie, "A a a b" puis "A' a a b". Sentence : "A a a b".
+   Egale : "A", "A'" seulement.
+
+Noter : l'etendue qui sonne le mieux, si la double croche est trop courte ou trop longue, si le synthe a compris le RPN.
