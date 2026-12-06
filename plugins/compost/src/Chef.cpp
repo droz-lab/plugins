@@ -1051,8 +1051,9 @@ std::optional<compost::ProfilPartie> profilDe (const compost::Composition& c)
 
 bool ecrireMelodie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, const compost::LigneRole& basse,
                     double noiresCaseBasse, Table& t, std::string& erreur, const std::vector<double>& courbe,
-                    const compost::LigneRole& batterie)
+                    const compost::LigneRole& batterie, std::string& alerteContrechant)
 {
+    alerteContrechant.clear();
     t.nbMelodie = 0;
     t.nbContrechant = 0;
     t.nbReperes = 0;
@@ -1178,8 +1179,11 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     compost::nuancerLigne (ligne, courbe, noiresCase);
     if (! copierLigne (ligne, noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
-    if (std::string e5; contrechant && ! copierLigne (contrechant, noiresCase, t.contrechant, t.nbContrechant, "contrechant", e5))
-        erreur = e5; // la melodie joue ; le contrechant refuse le dit
+    // La melodie joue ; un contrechant refuse le dit dans l'alerte de la table (comme la nappe), sans faire echouer la melodie.
+    std::string e5 = ligne && ! contrechant ? contrechant.erreur : std::string();
+    if (contrechant && ! copierLigne (contrechant, noiresCase, t.contrechant, t.nbContrechant, "contrechant", e5))
+        t.nbContrechant = 0;
+    alerteContrechant = e5;
     // Etape AM (regle melodie-forme-lettres) : les reperes de la forme, en cases (la grille de "c").
     t.nbReperes = 0;
     for (const auto& x : compost::reperesForme (c, rm))
@@ -1288,6 +1292,14 @@ bool composerBatterie (const compost::Base& base, const compost::Composition& co
     return true;
 }
 } // namespace
+
+bool ecrireMelodie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, const compost::LigneRole& basse,
+                    double noiresCaseBasse, Table& t, std::string& erreur, const std::vector<double>& courbe,
+                    const compost::LigneRole& batterie)
+{
+    std::string ignoree;
+    return ecrireMelodie (base, composition, r, basse, noiresCaseBasse, t, erreur, courbe, batterie, ignoree);
+}
 
 bool ecrireLignes (const compost::Base& base, const compost::Composition& composition, const Reglages& r, Table& t, std::string& erreur,
                    const std::vector<double>& courbe)
@@ -1418,8 +1430,11 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     if (! copierLigne (arpege, noiresCase, t.arpege, t.nbArpege, "arpege", e2))
         erreur += (erreur.empty() ? "" : " ; ") + e2;
     std::string e3;
-    if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3, courbe, batterieOk ? batterie : compost::LigneRole {}))
+    std::string eC; // etape AO : le contrechant refuse (la melodie joue quand meme)
+    if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3, courbe, batterieOk ? batterie : compost::LigneRole {}, eC))
         erreur += (erreur.empty() ? "" : " ; ") + e3;
+    if (! eC.empty())
+        erreur += (erreur.empty() ? "" : " ; ") + eC;
     // Etape AN (regles nappe-*) : la nappe, au-dessus de la basse, nuancee par la courbe de tension.
     compost::ReglagesNappe rn;
     rn.voix = std::clamp (r.nappeVoix, compost::voixNappeMin, compost::voixNappeMax);

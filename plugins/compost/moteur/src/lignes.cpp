@@ -2893,6 +2893,11 @@ LigneRole composerContrechant (const Base& base, const Composition& c, const Reg
             for (int p = bas; p <= haut; ++p)
                 if (dans (x.gamme, p))
                     cand[i].push_back (p);
+        if (cand[i].empty())
+        {
+            l.erreur = "contrechant : aucune hauteur possible dans le registre";
+            return l;
+        }
         if (avecMelodie)
             mel[i] = melodieA (m, a.t + epsilon);
         bas_[i] = basseA (c, a.t + epsilon);

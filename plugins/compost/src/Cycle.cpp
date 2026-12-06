@@ -209,7 +209,16 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     // derniere portee reste dans la partition ; les lignes de la batterie se resserrent (ecart de 10 au plus juste).
     const float pourBatterie = nbBatterie > 0 ? juce::jmin (84.0f, juce::jmax (56.0f, reste.getHeight() / static_cast<float> (juce::jmax (1, ouvertes)))) : 0.0f;
     // Etape AN : 2,8 au plus serre (3,5 avant) : six portees, dont la nappe qui couvre jusqu'a quatre octaves, tiennent.
-    g.interligne = totalPas > 0 ? juce::jlimit (2.8f, 8.0f, 2.0f * (reste.getHeight() - fixe - pourBatterie) / static_cast<float> (totalPas)) : 6.0f;
+    // Etape AO : sept portees. Si elles ne tiennent pas a 2,8, les bandes des noms de notes tombent d'abord (les notes
+    // restent ; le survol les nomme), puis l'interligne descend jusqu'a 2,4.
+    if (totalPas > 0 && 2.0f * (reste.getHeight() - fixe - pourBatterie) / static_cast<float> (totalPas) < 2.8f)
+        for (int i = 0; i < g.n; ++i)
+            if (auto& b = besoins[static_cast<size_t> (i)]; b.noms)
+            {
+                b.noms = false;
+                fixe -= hauteurNoms;
+            }
+    g.interligne = totalPas > 0 ? juce::jlimit (2.4f, 8.0f, 2.0f * (reste.getHeight() - fixe - pourBatterie) / static_cast<float> (totalPas)) : 6.0f;
     const float demi = g.interligne * 0.5f;
     float pris = pourBatterie + fixe;
     for (int i = 0; i < g.n; ++i)
@@ -241,6 +250,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
             r.zone = { g.zone.getX(), y, g.zone.getWidth(), h };
             r.yDoCentral = y + marge * 0.5f + bandes + static_cast<float> (b.haut + 2) * demi;
             r.lettres = b.lettres;
+            r.noms = b.noms;
         }
         y = r.zone.getBottom();
     }
@@ -840,7 +850,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
     }
     // Portee peu dense (une attaque par case au plus) : le nom des notes de chaque attaque, du grave a l'aigu, dans la
     // bande au-dessus de la portee.
-    const bool noms = l.attaques <= table.cases && table.cases <= compost_plugin::accordsMax;
+    const bool noms = rangee.noms; // etape AO : decide par la geometrie (la bande peut tomber faute de place)
     const auto police = droz::ui::body (13.0f);
     juce::String ecrits;
     float xNoms = 0.0f, debutNoms = -1.0f;

@@ -10,6 +10,8 @@
 # 100 a 0, puis CC 6 = demi-tons ; +/-2 sans RPN), tenue entre deux messages : la glissade de la melodie s'entend.
 # Etape AN : la nappe (canal 5) a son timbre de pad : attaque lente (0,25 s), tenue sans chute, deux ondes un peu
 # desaccordees ; elle ne prend plus le timbre des accords.
+# Etape AO : le contrechant (canal 6) a un timbre de cor doux : harmoniques impaires, attaque moyenne (40 ms), tenu,
+# sous la melodie pour qu'on distingue les deux lignes.
 import subprocess, sys, tempfile, wave
 import mido, numpy as np
 
@@ -39,6 +41,10 @@ def note(freq, duree, canal, vel, facteur=None):
              + 0.25 * np.sin(4 * np.pi * freq * tp) + 0.1 * np.sin(6 * np.pi * freq * tp))
         env = np.minimum(1, t / 0.25) * (0.85 + 0.15 * np.exp(-t * 0.5))
         g = 0.045
+    elif canal == 6:  # contrechant (etape AO) : cor doux, harmoniques impaires, attaque moyenne
+        s = np.sin(2 * np.pi * freq * tp) + 0.4 * np.sin(6 * np.pi * freq * tp) + 0.15 * np.sin(10 * np.pi * freq * tp)
+        env = np.minimum(1, t / 0.04) * (0.7 + 0.3 * np.exp(-t * 1.5))
+        g = 0.17
     else:             # accords : nappe douce
         s = np.sin(2 * np.pi * freq * tp) + 0.2 * np.sin(4 * np.pi * freq * tp)
         env = np.minimum(1, t / 0.03) * np.exp(-t * 0.4)

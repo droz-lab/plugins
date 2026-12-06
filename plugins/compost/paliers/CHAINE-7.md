@@ -1,0 +1,89 @@
+# Compost : chaine 7 (redigee le 06/12 a la fin de la chaine 6, etape AO)
+
+Redigee par Claude a la fin de l'etape AO (Compost 0.1.33, moteur 0.33.0), comme le demandait `CHAINE-6.md` : application
+autonome et grille texte en degres, retouches faites dans Live, palier 6. A relire et lancer par Fx depuis la
+conversation DROZ LAB : rien ne part tout seul. Un retour de Fx qui arrive avant ou pendant la chaine fait foi sur cette
+consigne (son retour detaille sur l'interface, annonce pour le dimanche 06/12, passe en premier).
+
+## Bilan des questions a la fin de la chaine 6
+
+Tranchees (DECISIONS.md, "Reponses de Fx aux questions de CHAINE-6.md", 05/12) : les dix questions de CHAINE-6.md
+(clic sur une portee, pupitre, accord repete, priorite, ornements, batterie, basse, Ecoute, Sortie, pause).
+
+Encore ouvertes :
+1. Duree de la glissade du pitch bend (etape AM ; posee dans la boucle).
+2. Retour du ducking, croche fixe ou reglable (etape AK ; posee dans la boucle).
+3. Epuration de l'interface : la maquette annotee (`paliers/PALIER-5.md` section 6,
+   https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ). Les titres coupes du bandeau des motifs (sept colonnes) en font
+   partie.
+4. SUPPOSE de la Nappe (AN) et du Contrechant (AO) : FICHE.md, "Questions ouvertes" (defauts, forces, registres,
+   reglages communs a toutes les parties de la forme, pas de CC ni de MusicXML pour ces deux roles).
+5. Les essais dans Live des etapes AK a AO (`ESSAI-LIVE.md`) : pas encore faits.
+
+## Questions pour Fx (option recommandee en premier, suivie en SUPPOSE jusqu'a la reponse)
+
+1. Application autonome : a) un format Standalone de JUCE (la meme fenetre, sortie MIDI vers un port et un petit synthe
+   interne pour ecouter), Windows d'abord ; b) une application a part (sans JUCE pour l'interface) ; c) plus tard.
+2. Grille texte : a) une zone de texte dans le plugin et dans l'application ("i VI III VII | iv V", une barre = une
+   mesure, "." = l'accord d'avant, "%" = la mesure d'avant), aller-retour avec la partition ; b) seulement a l'import
+   (coller une grille, elle remplace les cases).
+3. Retouches faites dans Live : a) Compost relit un clip MIDI qu'on lui redonne (glisse sur sa fenetre, ou joue sur son
+   entree MIDI pendant un tour) et en fait des notes imposees pour le role choisi, le reste se recompose autour ; b)
+   seulement les accords (il reconnait les accords du clip et les pose dans les cases) ; c) ne pas le faire.
+4. Palier 6, ordre : a) presets (sauver, rappeler, partager des jeux de reglages), puis OSC vers VJ et lumiere, puis
+   micro-tonalite ; b) OSC d'abord (pour un live) ; c) micro-tonalite d'abord.
+5. Pause pour tester : a) comme la chaine 6, le veilleur ne lance plus d'etape a une heure dite par Fx ; b) pas de
+   pause.
+
+## Regles, methode, autorisations
+
+Celles de `CHAINE-6.md` restent en vigueur a l'identique (regles 1 a 20, dont : verrou, garde d'ordre, une etape a la
+fois, fusion automatique des la PR ouverte, notes de Fx sur Regis et boucle lues en AVANT TOUT, mesures avant / apres
+dans chaque etape qui touche la musique, relecture par un second agent, captures comparees a `docs/habillage.png`, MP3
+quand le son change, FICHE.md et NOTES.md dans la meme PR, version au patch suivant). Ajouts :
+21. Une etape qui ajoute un format de sortie (application, fichier texte) ajoute un test qui fait l'aller-retour (ecrire,
+    relire, meme resultat).
+22. Avant toute etape d'interface : le retour de Fx sur la maquette epuree, s'il est arrive, est applique d'abord (etape
+    BA) ; sinon BA attend et la chaine commence a BB.
+23. Rien qui demande un compte, un paiement ou un service en ligne (l'application reste locale).
+
+## Etapes (dans l'ordre)
+
+- **BA** (fx/compost-epuration-2) : seconde tranche de l'epuration, d'apres l'annotation de Fx sur la maquette (et
+  seulement elle) ; titres du bandeau des motifs lisibles avec sept roles ; captures avant / apres a 75, 100, 150 %, chef
+  et pupitre. Sans retour de Fx : etape sautee, notee.
+- **BB** (fx/compost-grille-texte) : grille texte en degres (question 2). Moteur : lire et ecrire une grille ("i VI III
+  VII | iv V", barres, "." et "%", chiffrage classique et moderne, emprunts "V/V", renversements), erreurs nommees
+  (position, attendu) ; recette : champ `grille` equivalent a `sections[].progression` ; ligne de commande `--grille`.
+  Plugin : une zone de texte sous la partition (chef), aller-retour avec les cases (ecrire la grille pose les cases ; une
+  case changee reecrit la grille). Tests d'aller-retour sur toutes les recettes d'ecoute.
+- **BC** (fx/compost-application) : application autonome (question 1). Format Standalone de JUCE pour Compost (CMake :
+  `DROZ_FORMATS` du plugin), la meme fenetre ; un chef seul ; sortie MIDI vers un port du systeme (choix dans la
+  fenetre) et l'Ecoute comme son interne ; un transport interne (lecture, arret, tempo, mesure) puisqu'il n'y a pas
+  d'hote ; export du cycle en fichier MIDI (tous les roles). Release : l'installeur Windows propose l'application.
+  Verifier sur Actions (Windows, et Mac avec la case "mac").
+- **BD** (fx/compost-grille-application) : dans l'application, ouvrir et enregistrer une grille texte (.txt) et une
+  recette (.json) ; glisser-deposer d'un fichier sur la fenetre. Test d'aller-retour.
+- **BE** (fx/compost-retouches-live) : retouches faites dans Live (question 3). Relire un clip MIDI redonne (glisse sur
+  la fenetre, ou capture d'un tour sur l'entree MIDI d'un pupitre) : par role, ses notes deviennent des notes imposees
+  (comme l'etape Z pour les accords, etendu aux autres roles), la conduite et les autres roles se refont autour ; pour
+  les accords, reconnaissance de l'accord de chaque case (sons presents, basse) et chiffrage dans le mode. Moteur puis
+  plugin. Mesure : part des notes du clip retrouvees, part des accords reconnus sur les recettes d'ecoute exportees puis
+  relues. MP3 avant / apres une retouche.
+- **BF** (fx/compost-presets) : palier 6, presets (question 4 a). Sauver, rappeler, renommer un jeu de reglages (tous
+  les roles, ou un role) dans un dossier de l'utilisateur ; presets d'usine par style (un par etiquette de la banque) ;
+  identifiants stables ; etat tolerant (un preset d'une version d'avant se relit). Pas de reseau.
+- **BG** (fx/compost-osc) : palier 6, OSC vers VJ et lumiere. Envoi (UDP, adresse et port reglables, coupe par defaut)
+  de la position (mesure, temps), de l'accord en cours (degre, fonction, tension), de chaque note par role ; documentation
+  des adresses ; essai avec un recepteur de test. Aucun envoi dans processBlock (file sans allocation vers un fil).
+- **BH** (fx/compost-microtonal) : palier 6, micro-tonalite et autres systemes (le moteur connait deja des systemes
+  autres que douze pas pour les accords). Sortie MPE ou pitch bend par note pour les hauteurs hors du tempere ; un
+  systeme de la base au choix (19 et 31 pas, juste intonation) ; les roles qui ne savent pas encore (lignes) le disent.
+  FIN DE CHAINE : bilan des questions, CHAINE-8.md, fiche Regis, notification a Fx (trois lignes, dont : couper le
+  veilleur).
+
+## Taches planifiees de la chaine 7
+
+A creer depuis la conversation DROZ LAB quand Fx lance la chaine (comme la chaine 6 : une tache par etape, sans heure,
+et un veilleur toutes les heures qui lance la premiere etape sans PR fusionnee). Le veilleur de la chaine 6 est a couper
+d'abord.

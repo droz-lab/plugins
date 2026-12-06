@@ -5052,7 +5052,7 @@ void etapeW()
         relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
         relu.synchroniserEmplacement(); // l'emplacement courant est rappele
         relu.synchroniserEmplacement();
-        verifier (retires == 10 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
+        verifier (retires == 11 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
                       && relu.porteesVues() == ((1 << nbRoles) - 1 & ~(1 << partieNappe) & ~(1 << partieContrechant)) && relu.muet (partieNappe) // etape AN
                       && relu.muet (partieContrechant) // etape AO
                       && valeur (relu, "batterie_patron") == 1,
@@ -5418,16 +5418,17 @@ void etapeW()
             const bool remise = cycle.porteesDessinees == nbRoles && ! p.muet (partieArpege) && ! cycle.boutonAjouter().isVisible()
                                 && p.apvts.getRawParameterValue ("arpege_gate")->load() == gate;
             // La derniere portee ne se retire pas ; retirer celle du role de la piste fait passer la piste a la premiere qui reste.
-            for (const int r : { partieNappe, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe
+            for (const int r : { partieNappe, partieContrechant, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe ; AO : + le contrechant
                 cycle.retirer (r);
             cycle.retirer (partieAccords);
             const bool derniere = p.porteesVues() == (1 << partieAccords) && ! cycle.boutonRetirer (partieAccords).isVisible();
-            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie }) // la nappe reste retiree
+            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie }) // la nappe et le contrechant restent retires
                 cycle.ajouter (r);
             cycle.retirer (partieAccords);
             p.synchroniserPartie();
             const bool passe = p.roleDeLaPiste() == partieBasse;
             cycle.ajouter (partieNappe);
+            cycle.ajouter (partieContrechant);
             cycle.ajouter (partieAccords);
             p.choisirRole (partieAccords);
             p.synchroniserPartie();
@@ -7657,8 +7658,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.32.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.32.0 (etape AN)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.33.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.33.0 (etape AO)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7851,6 +7852,8 @@ void etapeAA()
             attendus.insert (canalBatterie);
         if (t.nbNappe > 0) // etape AN
             attendus.insert (canalNappe);
+        if (t.nbContrechant > 0) // etape AO
+            attendus.insert (canalContrechant);
         b.tete.lecture = false;
         b.bloc();
         juce::String d;
@@ -9116,7 +9119,7 @@ void etapeAJ()
                 {
                     const auto& x = t.remarques[i];
                     fausses += base.trouver (x.regle) != nullptr && x.kase >= 0 && x.kase < t.cases
-                                       && (x.role == partieAccords || x.role == partieBasse || x.role == partieMelodie) && x.texte[0] != 0
+                                       && (x.role == partieAccords || x.role == partieBasse || x.role == partieMelodie || x.role == partieContrechant) && x.texte[0] != 0
                                    ? 0 : 1;
                 }
             }

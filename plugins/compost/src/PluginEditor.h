@@ -202,6 +202,7 @@ public:
         bool cleDeFa = false;
         bool repliee = false;        // etape AB2 : pupitre, une portee qui n'est pas affichee (son nom et un filet)
         bool lettres = false;        // etape AM : la melodie a une bande pour les lettres de sa forme
+        bool noms = false;           // etape AO : la bande des noms de notes (tombe quand sept portees ne tiennent pas)
     };
     struct Geometrie
     {

@@ -3,16 +3,25 @@
 Responsable : fx
 
 
-> Etape AN de la chaine 6 faite (06/12, Compost 0.1.32, moteur 0.32.0) : role Nappe. Un sixieme role, canal 5 : les
-> accords tenus en notes longues, voix larges (Ouverture Serree, Ouverte = drop 2, Large = drop 2 + 4), conduite douce
-> (chaque voix bouge le moins possible), 3 a 6 voix, Place Autour ou Au-dessus, Motif Tenue (notes communes liees), Par
-> accord ou Par mesure. Portee sous les Accords, colonne "Nappe : motif" et Clip dans le bandeau des motifs, "Nappe" dans
-> le menu "joue", choix Nappe dans le device Max refait (`m4l/Compost.amxd`, 100e reglage). A ecouter :
-> `recettes/ecoute/mp3/an-nappe.mp3` (avant : accords plaques ; puis nappe ouverte, serree, large a 6 voix, par accord,
-> au-dessus). Essai dans Live : `ESSAI-LIVE.md`, "Etape AN". Mesure : ecart moyen 13,0 -> 15,8 demi-tons, deplacement par
-> voix 1,5 -> 0,9, tous les sons de l'accord 73 % -> 100 %, notes de 4,0 -> 6,4 noires. Suite de la chaine : AO
-> (Contrechant, fin de chaine). Questions ouvertes : duree de la glissade (boucle) ; retour du ducking (boucle) ;
-> epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
+> AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
+> AE (tension et forme), AF (ornements d'accords), AG (ternaire, swing, jeux de basse), AH (grooves, accents), AI
+> (modulation), AJ (critique visible), AK (messages MIDI, ducking), AL (batterie hors 4/4), AM (pitch bend, lettres de la
+> forme), AN (Nappe), AO (Contrechant). Version a installer : la derniere Release `compost-v0.1.33` (sinon 0.1.32).
+> Quoi ecouter : `recettes/ecoute/mp3/ao-contrechant.mp3` (1 : basse, accords, melodie seule ; puis contrechant Notes
+> longues, Complementaire, Reponse, Dessus), `an-nappe.mp3`, `am-bend.mp3`. Essais dans Live : `ESSAI-LIVE.md`, etapes AK
+> a AO. Questions ouvertes : duree de la glissade (boucle) ; retour du ducking (boucle) ; epuration de l'interface
+> (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ) ; SUPPOSE de la Nappe
+> et du Contrechant (FICHE.md, Questions ouvertes). Suite : `paliers/CHAINE-7.md` (application autonome, grille texte
+> en degres, retouches faites dans Live, palier 6), a lancer quand Fx le dit depuis la conversation DROZ LAB.
+>
+> Etape AO faite (06/12, 0.1.33, moteur 0.33.0) : role Contrechant, canal 6. Une seconde ligne qui repond a la melodie :
+> jeu Notes longues, Complementaire (defaut : il bouge quand elle tient), Reponse (dans ses silences et notes longues) ;
+> Place Dessous ou Dessus ; Contraire 0 a 100 %. Notes guides (tierce, septieme), mouvement contraire, jamais de quintes
+> ni d'octaves paralleles contre la melodie et la basse ; critique et voyants sur sa portee. Portee sous la Melodie,
+> colonne "Contrechant : jeu" et Clip, "Contrechant" dans le menu "joue" et le device Max (106e reglage). Mesure (toutes
+> les recettes, Complementaire) : fautes 6,1 -> 0,3 pour 100 attaques, mouvement contraire 34 % -> 83 %, notes guides
+> 57 % -> 65 %, intervalles d'au plus un ton 74 % -> 78 %.
 
 ## But
 
@@ -32,7 +41,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
-| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) ; role Nappe (AN, 0.1.32) |
+| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) ; role Nappe (AN, 0.1.32) ; role Contrechant (AO, 0.1.33), fin de la chaine 6 |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
 ## Etat
@@ -82,6 +91,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   bouton Regler derriere Plus, l'Ecoute suit les CC 7 et 11 ; moteur 0.29.0). Detail en fin de fichier.
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail en fin de fichier.
+- v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+  Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1090,3 +1101,63 @@ d'ordre : PR 175 (AM) fusionnee a 00:57 UTC ; verrou pose a 01:43 UTC.
 - Limites et a decider : pas de messages de controle (CC, ducking) ni de partie MusicXML pour la nappe ; reglages communs
   a toutes les parties de la forme ; outil MCP sans option nappe (une recette avec `roles.nappe` passe) ; pas encore
   essaye dans Live (protocole ecrit).
+
+## Etape AO : role Contrechant (2026-12-06), version 0.1.33, moteur 0.33.0
+
+Chaine 6, `paliers/CHAINE-6.md` (ancienne AH du 04/12 : "une seconde ligne melodique qui repond a la melodie (mouvement
+contraire, notes longues quand elle bouge, questions-reponses), jugee par le critique contre melodie et basse. Moteur puis
+plugin"). AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis "generateur-harmonique" (aucune
+note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 177 (AN) fusionnee a 03:24 UTC ; verrou pose ensuite.
+
+- Sources lues le 06/12 : Nick Ess, "A beginner's guide to counter-melodies" (Medium : rythme complementaire, "just one
+  long note" quand la melodie bouge, une octave sous la melodie, "counter means opposite") ; Open Music Theory, "First-species
+  counterpoint" (mouvement contraire de preference, pas de quintes ni d'octaves paralleles ou directes, pas de croisement,
+  pas de sauts de triton ni de septieme) ; LearnJazzStandards, "How to Use Guide-Tones" (tierces et septiemes, la septieme
+  qui descend sur la tierce suivante). Regles nouvelles dans `savoir/regles/lignes.json` : `contrechant-rythme` (C),
+  `contrechant-mouvement` (C), `contrechant-notes-guides` (C), `contrechant-registre` (I), `contrechant-critique` (C).
+- Moteur : `composerContrechant`, `critiquerContrechant` (lignes.cpp). Attaques selon le jeu (Longues : chaque accord ;
+  Complementaire : chaque temps sans attaque de la melodie, et chaque accord ; Reponse : les temps des zones de silence et
+  de notes longues, repli sur Longues s'il n'y en a pas). Hauteurs : Viterbi sur toutes les attaques, couts nommes (sons de
+  l'accord sur les temps forts, notes guides, registre, cote de la melodie, dissonances dures, sauts, mouvement contraire
+  pondere, fautes paralleles contre melodie et basse a 30, repetition hors changement d'accord payee). Recette
+  `roles.contrechant` (`jeu`, `place`, `contraire`) ; export : piste Contrechant canal 6 ; rapport et critique ;
+  `critiquerPiece` : role "contrechant" ; nuance par la tension.
+- Plugin : `partieContrechant` = 6, `nbRoles` 7 (`partieOrnements` 7) ; table : ligne `contrechant` (512 notes). Cinq
+  reglages en fin de liste (106 a 110) : `contrechant` (hors de `partie` ; batterie, nappe et contrechant s'excluent, logique
+  generalisee dans synchroniserPartie et processBlock), `muet_contrechant`, `contrechant_jeu`, `contrechant_place`,
+  `contrechant_contraire` ; suivis par les pupitres (rangs 54 a 57), hors emplacements. Compose dans `ecrireMelodie` sur la
+  grille de la melodie, remarques du critique dans la table (voyants). Lecture canal 6, Ecoute a 13 voix, clip. Interface :
+  portee sous la Melodie ; sept portees : si elles ne tiennent pas, les bandes des noms de notes tombent, interligne jusqu'a
+  2,4 ; colonne de jeu, Place et Contraire en facade. Device Max : septieme choix ("106 1."). Un etat d'avant le garde muet
+  et sans portee.
+- Mesures (regle 17) : `compost_moteur_contrechant_mesures --verifier`, `recettes/ecoute/mesures-ao.md` (145 recettes) :
+
+| Mesure (toutes les recettes) | Avant : voix haute des accords (0.1.32) | Longues | Complementaire | Reponse | Complementaire dessus |
+|---|---|---|---|---|---|
+| Fautes contre melodie ou basse (quintes, octaves, unissons), pour 100 attaques | 6.1 | 0.5 | 0.3 | 0.0 | 0.6 |
+| Croisements et unissons avec la melodie, pour 100 attaques | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Mouvement contraire (quand les deux lignes bougent) | 34 % | 83 % | 83 % | 99 % | 79 % |
+| Attaques en meme temps que la melodie, hors changements d'accord | 0 % | 0 % | 0 % | 0 % | 0 % |
+| Notes guides (tierce, septieme) sur les temps forts | 57 % | 65 % | 65 % | 100 % | 63 % |
+| Intervalles d'au plus un ton | 74 % | 57 % | 78 % | 86 % | 76 % |
+| Attaques | 621 | 806 | 1438 | 634 | 1452 |
+
+- Son : `recettes/ecoute/mp3/ao-contrechant.mp3` (la eolien, 90 BPM, basse tenue, melodie en blanches, forme periode,
+  deux tours par extrait ; 1 : sans contrechant ; 2 a 5 : Notes longues, Complementaire, Reponse, Dessus) ; recettes
+  `recettes/ecoute/ao-contrechant/`. `outils/rendu/rendre_mp3.py` : timbre de cor doux pour le canal 6.
+- Captures : `docs/captures-ao/` (chef, Contrechant affiche, 75, 100 et 150 %), comparees a `docs/habillage.png` : portees,
+  crans, menu, curseur de droz::ui, rien d'autre. Les sept titres du bandeau des motifs se coupent ("CONTRECH...") : a
+  reprendre avec l'epuration.
+- Tests : `compost_moteur` (test "contrechant"), `compost_moteur_contrechant_mesures`, routage `etapeAO`. Adaptes : etapeW
+  (muet_contrechant retire d'un etat 0.1.10, portees), etapeAA (canal 6, moteur 0.33.0, rang 54), etapeAJ (role a portee),
+  etapeAK (pas de CC pour le contrechant), etapeAN (nombre de reglages au moins 105). Rapports de reference regeneres
+  (seule la ligne de version change). Un essai de `rangG` ("liste : fx-mineur-plus") a echoue une fois sous charge (attente
+  de 20 s) et passe seul.
+- Relecture par un second agent (lecture seule), corrections faites : cinq tests de routage restes a l'etat de la Nappe ;
+  refus du contrechant jamais affiche (alerte maintenant remontee comme celle de la nappe) ; garde contre une liste de
+  candidats vide dans le Viterbi. Note : apres un etat relu avec batterie et nappe allumees, eteindre la batterie seule
+  laisse jouer la nappe (cas negligeable, garde tel quel).
+- Limites et a decider : pas de messages de controle ni de partie MusicXML ; reglages communs a toutes les parties ; pas
+  d'imitation de la melodie (reprise de son motif decale) ; en Complementaire sur une melodie en croches, il ne bouge
+  qu'aux accords (voulu : il tient quand elle bouge) ; pas encore essaye dans Live (protocole ecrit).
+

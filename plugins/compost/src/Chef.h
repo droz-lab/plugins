@@ -740,6 +740,10 @@ int grilleMelodie (int temps, int accordsParMesure) noexcept;
 bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
                     double noiresCaseBasse, Table&, std::string& erreur, const std::vector<double>& courbe = {},
                     const compost::LigneRole& batterie = {});
+// Etape AO : de meme, et le contrechant (table.contrechant) ; "alerteContrechant" dit pourquoi il est refuse (vide sinon).
+bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
+                    double noiresCaseBasse, Table&, std::string& erreur, const std::vector<double>& courbe,
+                    const compost::LigneRole& batterie, std::string& alerteContrechant);
 
 //==============================================================================
 // Le rang et la liste (etape G ; cadrage du catalogue, sections 2.4 a 2.7).
