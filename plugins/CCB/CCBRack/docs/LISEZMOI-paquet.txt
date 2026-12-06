@@ -1,0 +1,31 @@
+CCB - suite d'effets vintage / lo-fi
+=====================================
+
+Ce dossier contient TOUS les plugins CCB, toujours ranges de la meme facon :
+
+  VST3/   CCB Tape, CCB Distortion, CCB Filter, CCB Comp,
+          CCB Noise, CCB Delay, CCB Crush, CCB Reverb,
+          CCB Rack (tous les modules dans une console)   (fichiers .vst3)
+  AU/     les memes en Audio Unit (.component), Mac seulement
+
+Installer (Ableton Live ferme)
+------------------------------
+
+Windows :
+  Copier tout le CONTENU du dossier VST3 dans
+  C:\Program Files\Common Files\VST3
+
+Mac :
+  1. Copier le contenu du dossier VST3 dans  ~/Library/Audio/Plug-Ins/VST3
+     (et, si besoin, celui du dossier AU dans ~/Library/Audio/Plug-Ins/Components)
+  2. Dans le Terminal, debloquer les fichiers telecharges :
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CCB*
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/CCB*
+
+Mettre a jour : copier les nouveaux fichiers par-dessus les anciens
+(remplacer). Il n'y a jamais de doublons : un plugin = un fichier.
+
+Dans Ableton : Preferences > Plug-ins > activer les dossiers systeme VST3,
+puis Rescanner. Les plugins sont dans Plug-ins > CCB.
+
+Guide complet : https://github.com/YoY-coder/CCB/blob/main/docs/INSTALLATION.md

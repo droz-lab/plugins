@@ -1,0 +1,26 @@
+CCB Granular - instrument granulaire
+====================================
+
+Projet de l'ecosysteme CCB, distribue a part de la suite d'effets.
+
+  VST3/   CCB Granular.vst3
+  AU/     CCB Granular.component (Mac seulement)
+
+Installer (Ableton Live ferme)
+------------------------------
+
+Windows :
+  Copier le CONTENU du dossier VST3 dans
+  C:\Program Files\Common Files\VST3
+
+Mac :
+  1. Copier le contenu du dossier VST3 dans  ~/Library/Audio/Plug-Ins/VST3
+     (et, si besoin, celui du dossier AU dans ~/Library/Audio/Plug-Ins/Components)
+  2. Dans le Terminal, debloquer les fichiers telecharges :
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CCB*
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/CCB*
+
+Dans Ableton : Preferences > Plug-ins > Rescanner. CCB Granular est un
+INSTRUMENT : le glisser sur une piste MIDI (Plug-ins > CCB).
+
+Glisser un sample ou une loop (WAV, AIFF, FLAC, MP3) sur une des trois lanes.

@@ -1,0 +1,50 @@
+CCB Shaper - shaper de volume rythmique
+=======================================
+
+Module a part de la suite CCB : ce zip ne contient QUE lui.
+
+  VST3/   CCB Shaper.vst3
+
+Installer (Ableton Live ferme)
+------------------------------
+
+Windows :
+  Copier "CCB Shaper.vst3" dans
+  C:\Program Files\Common Files\VST3
+
+Mac :
+  1. Copier "CCB Shaper.vst3" dans  ~/Library/Audio/Plug-Ins/VST3
+  2. Dans le Terminal, debloquer le fichier telecharge :
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CCB\ Shaper.vst3
+
+Mettre a jour : recopier par-dessus (remplacer).
+
+Dans Ableton : Preferences > Plug-ins > activer les dossiers systeme VST3,
+puis Rescanner. Le plugin est dans Plug-ins > CCB > CCB Shaper.
+
+Patterns : zone d'edition et 8 slots
+------------------------------------
+  La grille est une zone d'edition libre (dessin, generateur, presets).
+  STORE puis un numero ......... range le pattern dans ce slot (ecrase, annulable)
+  clic sur un numero ........... le recharge dans la zone d'edition
+  EDIT ......................... on entend la zone d'edition
+  Parametre "Pattern" (Edition, 1..8) : automatisable, choisit ce qu'on entend dans le morceau.
+  Chaque slot montre sa courbe en miniature. Clic droit sur un slot : recharger / ranger / vider.
+
+Raccourcis de la grille
+-----------------------
+  clic dans le vide ............ ajoute un point (snappe si SNAP)
+  glisser dans le vide ......... selection (rectangle)
+  glisser un point / losange ... deplace le point / courbe le segment
+  double-clic sur un point ..... le supprime (bords compris)
+  Maj + glisser ................ marches (niveau plat par pas)
+  Ctrl (Cmd) + glisser ......... triangles
+  Ctrl (Cmd) + Maj + glisser ... rampes descendantes
+  Alt + glisser vertical ....... courbe les segments survoles
+  clic droit ................... menu (ratchet, verrou, copier / coller, grille triolet / pointee, snap)
+  bande sous la grille ......... ratchet (clic = suivant, clic droit = precedent) et verrou de chaque pas
+  Suppr / Ctrl+A / C / V ....... supprimer / tout selectionner / copier / coller
+  Ctrl+Z / Ctrl+Maj+Z .......... annuler / retablir (generations comprises)
+  Ctrl+D ....................... dupliquer la premiere moitie sur la seconde
+  fleches gauche / droite ...... decaler d'un pas (selection, sinon tout le pattern)
+  x2 / ÷2 ...................... lire le motif deux fois plus vite / moins vite (change la resolution)
