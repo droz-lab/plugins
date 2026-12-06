@@ -1054,6 +1054,7 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
                     const compost::LigneRole& batterie)
 {
     t.nbMelodie = 0;
+    t.nbContrechant = 0;
     t.nbReperes = 0;
     erreur.clear();
     // La grille de la melodie : la mesure de l'hote arrondie a la noire, une case = une mesure, ou une demi-mesure (deux
@@ -1157,9 +1158,28 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
         for (const auto& a : compost::critiquerMelodieAccords (base, c))
             ajouterRemarque (t, partieMelodie, a.case_ / mpa, a.voix, a.gravite, a.regle, a.texte);
     }
+    // Etape AO (regles contrechant-*) : le contrechant repond a la melodie jouee (sur la meme grille), critique contre
+    // elle et contre la basse ; nuance par la courbe de tension comme elle.
+    compost::LigneRole contrechant;
+    if (ligne)
+    {
+        compost::ReglagesContrechant rc;
+        rc.jeu = static_cast<compost::JeuContrechant> (std::clamp (r.contrechantJeu, 0, nbJeuxContrechant - 1));
+        rc.place = static_cast<compost::PlaceContrechant> (std::clamp (r.contrechantPlace, 0, nbPlacesContrechant - 1));
+        rc.contraire = std::clamp (r.contrechantContraire, 0, 100) / 100.0;
+        contrechant = compost::composerContrechant (base, c, rc);
+        if (contrechant)
+        {
+            for (const auto& v : contrechant.verdicts)
+                ajouterRemarque (t, partieContrechant, v.accord / mpa, v);
+            compost::nuancerLigne (contrechant, courbe, noiresCase);
+        }
+    }
     compost::nuancerLigne (ligne, courbe, noiresCase);
     if (! copierLigne (ligne, noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
+    if (std::string e5; contrechant && ! copierLigne (contrechant, noiresCase, t.contrechant, t.nbContrechant, "contrechant", e5))
+        erreur = e5; // la melodie joue ; le contrechant refuse le dit
     // Etape AM (regle melodie-forme-lettres) : les reperes de la forme, en cases (la grille de "c").
     t.nbReperes = 0;
     for (const auto& x : compost::reperesForme (c, rm))
@@ -1183,19 +1203,24 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     for (const auto& d : mode->degres)
         gamme.push_back (systeme->note (*ton, d));
     const int cases = static_cast<int> (composition.accords.size());
-    for (int i = 0; i < t.nbMelodie; ++i)
+    const auto epelerLigne = [&] (NoteLigne* notes, int nb)
     {
-        auto& note = t.melodie[i];
-        const int k = std::clamp (static_cast<int> (std::floor (note.debut + 1.0e-6)), 0, std::max (0, cases - 1));
-        const auto accord = cases > 0 ? compost::notesAccord (*systeme, *ton, composition.accords[static_cast<size_t> (k)])
-                                      : std::vector<compost::Degre> {};
-        int lettre = -1, alteration = 0;
-        if (epeler (*systeme, accord, gamme, note.hauteur, lettre, alteration))
+        for (int i = 0; i < nb; ++i)
         {
-            note.lettre = static_cast<std::int8_t> (lettre);
-            note.alteration = static_cast<std::int8_t> (alteration);
+            auto& note = notes[i];
+            const int k = std::clamp (static_cast<int> (std::floor (note.debut + 1.0e-6)), 0, std::max (0, cases - 1));
+            const auto accord = cases > 0 ? compost::notesAccord (*systeme, *ton, composition.accords[static_cast<size_t> (k)])
+                                          : std::vector<compost::Degre> {};
+            int lettre = -1, alteration = 0;
+            if (epeler (*systeme, accord, gamme, note.hauteur, lettre, alteration))
+            {
+                note.lettre = static_cast<std::int8_t> (lettre);
+                note.alteration = static_cast<std::int8_t> (alteration);
+            }
         }
-    }
+    };
+    epelerLigne (t.melodie, t.nbMelodie);
+    epelerLigne (t.contrechant, t.nbContrechant); // etape AO
     return true;
 }
 
@@ -1681,6 +1706,7 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
     swinguerLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), noiresCase, ternaire);
     swinguerLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), noiresCase, ternaire);
     swinguerLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), noiresCase, ternaire); // etape AN
+    swinguerLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), noiresCase, ternaire); // etape AO
     // Les motifs d'accords (et la basse du 0.1 qui suit le motif) : en ternaire seulement.
     swinguerFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, ternaire);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1783,6 +1809,7 @@ void grooverForcesTable (Table& t, const Reglages& r) noexcept
     forcesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     forcesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
     forcesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
+    forcesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
     // Un motif qui dure l'accord (noiresMotif 0) : ses frappes lues sur la case.
     forcesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif > 1.0e-3 ? t.noiresMotif : nc, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1802,6 +1829,7 @@ void grooverDatesTable (Table& t, const Reglages& r) noexcept
     datesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     datesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
     datesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
+    datesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
     datesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
         datesFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, g);

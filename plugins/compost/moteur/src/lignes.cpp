@@ -2743,6 +2743,7 @@ struct AttaqueC
     double t = 0.0, fin = 0.0;
     size_t k = 0;
     bool fort = false;
+    bool changement = false; // debut d'une case (changement d'accord)
 };
 
 // Les attaques du jeu choisi (regle contrechant-rythme), triees, chacune jusqu'a la suivante (ou la fin de sa zone).
@@ -2828,6 +2829,7 @@ std::vector<AttaqueC> attaquesContrechant (const Composition& c, const ReglagesC
         x.t = dates[i];
         x.k = caseDe (x.t);
         x.fort = fortA (x.t);
+        x.changement = debutCase (x.t);
         x.fin = i + 1 < dates.size() ? dates[i + 1] : total;
         if (! zones.empty()) // Reponse : la note s'arrete au bout de sa zone (la melodie reprend)
             for (const auto& [za, zb] : zones)
@@ -2902,7 +2904,7 @@ LigneRole composerContrechant (const Base& base, const Composition& c, const Reg
         double v = 0.05 * std::abs (p - centre);
         const bool son = sonDe (x, a.k, p);
         if (! son)
-            v += 2.5; // note de passage ou broderie : seulement sur un temps faible, et payee
+            v += 1.0; // note de passage ou broderie : seulement sur un temps faible, atteinte et quittee par degre (cout2)
         else
         {
             const int cl = classe12 (p);
@@ -2941,6 +2943,10 @@ LigneRole composerContrechant (const Base& base, const Composition& c, const Reg
         else if (s <= 7) v += 2.5;
         else v += 5.0;
         if (s == 6 || s == 10 || s == 11) v += 3.0; // triton, septiemes : sauts interdits en contrepoint
+        // Complementaire, Reponse : une attaque hors d'un changement d'accord est la pour bouger (la melodie tient ou se
+        // tait) ; la meme note y serait liee a la precedente et l'attaque perdue.
+        if (s == 0 && r.jeu != JeuContrechant::longues && ! att[i].changement)
+            v += 3.0;
         if (! sonDe (x, att[i].k, p) && s > 2) v += 6.0; // une note etrangere s'atteint par degre
         if (i >= 1 && ! sonDe (x, att[i - 1].k, q) && s > 2) v += 6.0; // et se quitte par degre
         const int m1 = mel[i - 1], m2 = mel[i];

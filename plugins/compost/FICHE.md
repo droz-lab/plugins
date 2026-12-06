@@ -262,6 +262,22 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   Export (ligne de commande, `"nappe": { "voix", "ouverture", "motif", "place" }` dans `roles`) : une piste Nappe au
   canal 5, une piste par voix en sorties separees ; pas de partie MusicXML (SUPPOSE). Mesures avant / apres :
   `recettes/ecoute/mesures-an.md`.
+- Contrechant (etape AO, 0.1.33, moteur 0.33.0 ; regles `contrechant-rythme`, `contrechant-mouvement`,
+  `contrechant-notes-guides`, `contrechant-registre`, `contrechant-critique`) : septieme role, canal 6. Une seconde ligne
+  qui repond a la melodie jouee. Rythme (jeu) : Notes longues (une note par accord), Complementaire (une attaque a chaque
+  temps ou la melodie n'attaque pas, et a chaque accord : il tient quand elle bouge, il bouge quand elle tient), Reponse
+  (il ne joue que dans les silences et les notes longues de la melodie, apres leur premier temps ; sans place : notes
+  longues, dit au rapport). Hauteurs : plus court chemin exact sur toutes ses attaques ; sur un temps fort un son de
+  l'accord, la tierce ou la septieme de preference (notes guides) ; sur un temps faible une note de passage par degre ;
+  mouvement contraire a la melodie de preference (reglage Contraire), jamais de quintes ni d'octaves paralleles ou
+  directes contre la melodie et la basse, pas de croisement ni d'unisson avec la melodie, toujours au-dessus de la basse.
+  Registre : Dessous, centre une octave sous la mediane de la melodie ; Dessus, une quinte au-dessus ; 18 demi-tons, pas
+  sous sol2. Force 74 sur les temps forts, 66 ailleurs, nuancee par la courbe de tension. Le critique le juge contre la
+  melodie et la basse : ses remarques s'affichent en voyants sur sa portee (role contrechant de `critiquerPiece`).
+  Toujours calcule avec la melodie : il sort sur une piste Contrechant (reglage `contrechant`, menu "joue" ou device Max)
+  ou en "Tous les roles". Export (ligne de commande, `"contrechant": { "jeu", "place", "contraire" }` dans `roles`) : une
+  piste Contrechant au canal 6 ; pas de partie MusicXML ni de messages de controle (SUPPOSE). Mesures avant / apres :
+  `recettes/ecoute/mesures-ao.md`.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -270,7 +286,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
 | mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
-| partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max). Batterie et Nappe se jouent par leurs reglages `batterie` et `nappe` (hors de `partie`) |
+| partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max). Batterie, Nappe et Contrechant se jouent par leurs reglages `batterie`, `nappe` et `contrechant` (hors de `partie`) |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
 | rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10) |
@@ -302,6 +318,11 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | nappe_voix | Voix (crans, en facade de la Nappe) | 3 a 6 | 4 | Etape AN (regle `nappe-disposition`). Tous les sons de l'accord sonnent (meme une quinte que les accords omettent) ; au-dela, repris a l'octave |
 | nappe_ouverture | Ouverture (crans, en facade de la Nappe) | Serree, Ouverte, Large | Ouverte | Etape AN. Serree : les voix dans une octave. Ouverte : drop 2 (la deuxieme voix depuis le haut descend d'une octave). Large : drop 2 + 4 (a 3 voix : la triade etalee 1-5-10). Ecart moyen mesure : 11,7 / 15,8 / 23,7 demi-tons |
 | nappe_place | Place (crans, en facade de la Nappe) | Autour, Au-dessus | Autour | Etape AN (regle `nappe-registre`). Autour : registre des accords, centre vers mi4, jamais sous sol2 (43). Au-dessus : une octave plus haut |
+| contrechant | Joue le contrechant | Eteint, Allume | Eteint | Etape AO (0.1.33). Allume : la piste joue le contrechant (canal 6), quel que soit `partie` ; `batterie`, `nappe` et `contrechant` s'excluent (allumer l'un eteint les autres), un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix Contrechant du device Max (106e reglage) |
+| muet_contrechant | Muet contrechant | Joue, Muet | Joue | Etape AO. Le contrechant se tait ; haut-parleur de sa portee. 107e reglage. Un etat d'avant le garde muet et sans portee |
+| contrechant_jeu | Contrechant : jeu (curseur et menu de la colonne Contrechant du bandeau des motifs) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (SUPPOSE) |
+| contrechant_place | Place (crans, en facade du Contrechant) | Dessous, Dessus | Dessous | Etape AO (regle `contrechant-registre`). Dessous : vers une octave sous la melodie, en fond. Dessus : au-dessus d'elle (descant). Jamais de l'autre cote de la melodie a une attaque |
+| contrechant_contraire | Contraire (curseur, en facade du Contrechant) | 0 a 100 % | 60 % | Etape AO (regle `contrechant-mouvement`). Poids du mouvement contraire face a la melodie (quand elle monte, il descend). Mesure : 84 % de mouvements contraires a 60 % (34 % pour la voix haute des accords) |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | accords_ornement | Ornement (menu, derriere "Plus" des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
 | accords_ornements | Quantite (curseur, a cote du menu Ornement) | 0 a 100 % | 0 % | Etape AF (0.1.24). Chance qu'un accord porte un ornement, tiree par accord avec la graine (memes reglages, memes ornements ; plus de quantite garde ceux d'avant et en ajoute). 0 % : aucun, le son d'avant (un etat d'avant le prend). Range dans les emplacements, suivi par les pupitres. 76e reglage. Nom vu par l'hote : "Accords : ornements" |
@@ -388,6 +409,10 @@ progressions). De haut en bas, une seule fenetre : bandeau superieur, bandeau de
 a gauche tonalite et mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le
 bandeau des motifs.
 
+- Contrechant (etape AO, 0.1.33) : sa portee juste sous celle de la Melodie (retiree par "x", remise par "+ Ajouter un
+  role") ; sa colonne dans le bandeau des motifs (Contrechant : jeu, curseur et menu, et son Clip) ; ses reglages en
+  facade : Place, Contraire ; ses voyants du critique sur sa portee. "Contrechant" dans le menu "joue" de l'en-tete. Les
+  sept colonnes du bandeau des motifs sont plus etroites (six avant ; titres coupes, a reprendre avec l'epuration).
 - Nappe (etape AN, 0.1.32) : sa portee juste sous celle des Accords (retiree par "x", remise par "+ Ajouter un role") ;
   sa colonne dans le bandeau des motifs (Nappe : motif, curseur et menu, et son Clip) ; ses reglages en facade : Voix,
   Ouverture, Place. "Nappe" dans le menu "joue" de l'en-tete. Les six colonnes du bandeau des motifs sont plus etroites
@@ -816,6 +841,18 @@ hors emplacements, etat ; remarques rangees dans la table (plafond 48, une par r
 ignoree) ; 7 modes x 6 graines : regle connue, role a portee, case valide, deterministes ; voyants dessines, info-bulle
 (remarque, regle, niveau, source), Masquee, pupitre).
 
+Etape AO (0.1.33) : moteur (`compost_moteur`, test "contrechant" : regles dans la base ; recette (jeu inconnu,
+contraire hors bornes, champ inconnu) ; sans melodie, ligne de notes guides ; 3 jeux x 2 places : une note a la fois,
+au-dessus de la basse, jamais de l'autre cote de la melodie, raisons contrechant-*, aucune erreur du critique ; Longues :
+attaques aux changements d'accord ; Complementaire : il ne bouge que quand la melodie tient ; Reponse : jamais sur une
+attaque de la melodie ; notes guides ; contraire 1 contre 0 ; deterministe, canal 6 a l'export, table des sorties,
+rapport ; une ligne posee a l'octave de la melodie : critique et critiquerPiece la signalent) ; mesures
+(`compost_moteur_contrechant_mesures --verifier`, `recettes/ecoute/mesures-ao.md`) ; plugin (`etapeAO` : cinq reglages
+en fin de liste (contrechant au 106e), defauts, suivis, hors emplacements, etat, device Max ; Batterie, Nappe et
+Contrechant s'excluent, `partie` l'eteint ; table (une note a la fois, sous la melodie ; Notes longues ; Dessus) ; piste
+sur le canal 6 seul, memes notes en blocs de 512 et 97, aucune note pendue, aucune allocation ; Tous les roles et muet ;
+clip ; portee sous la Melodie et reglages visibles, captures). Essai dans Live : `ESSAI-LIVE.md`, "Etape AO".
+
 Etape AN (0.1.32) : moteur (`compost_moteur`, test "nappe" : recette (bornes, champ inconnu), 3 a 6 voix x 3 ouvertures
 x 2 places : sons de l'accord seulement, tous presents, aucun unisson, registre ; ecart croissant de Serree a Large ;
 conduite (3 demi-tons au plus par voix en Serree) ; Tenue : notes liees, jamais rejouees a la suite ; Par accord, Par
@@ -843,6 +880,13 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- SUPPOSE (etape AO) : trois jeux (Notes longues, Complementaire, Reponse) ; Complementaire par defaut ; Reponse apres le
+  premier temps d'une note de melodie d'au moins deux temps ; registre (Dessous : une octave sous la mediane de la melodie,
+  Dessus : une quinte au-dessus, 18 demi-tons) ; poids du chemin (sauts, notes guides, dissonances avec la melodie) ;
+  Contraire 60 % ; forces 74 et 66 ; reglages communs a toutes les parties (pas dans les emplacements) ; pas de messages de
+  controle ni de partie MusicXML ; portee posee et sonore par defaut sur une instance neuve (en "Tous les roles", il joue
+  au canal 6).
 
 - SUPPOSE (etape AN) : motifs Tenue, Par accord, Par mesure (la consigne disait "tenue, enveloppe par accord, reattaque a
   la case" : l'enveloppe est celle du synthe, que la reattaque fait repartir) ; respiration d'une triple croche ; force 72 ;

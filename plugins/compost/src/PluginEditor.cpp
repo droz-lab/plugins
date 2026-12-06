@@ -346,7 +346,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         contenu.repaint(); // la phrase a cote du curseur dit l'effet du choix courant (retour 11 du 04/12)
     };
     crans (sortie, "sortie", "Sortie",
-           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, nappe 5, batterie 10). Tous les "
+           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, batterie 10). Tous les "
            "rôles : chaque rôle posé (non muet) sur son canal, ensemble, pour une seule piste qui joue tout. Défaut : Son rôle.",
            { utf8 ("Son rôle"), utf8 ("Tous les rôles") }); // etape AB2 : le nom de la question 9 (reponse a)
     curseur (ecoute, "temoin", "Écoute",
@@ -556,6 +556,20 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "Registre de la nappe. Autour : dans celui des accords (autour du mi4), jamais sous le sol2 pour laisser la basse. "
            "Au-dessus : une octave plus haut, au-dessus des accords et souvent de la mélodie. Défaut : Autour.",
            { "Autour", utf8 ("Au-dessus") });
+    // Etape AO (regles contrechant-*) : le contrechant. Son jeu dans la colonne des motifs ; place et contraire en facade.
+    menu (contrechantJeu, "contrechant_jeu", nullptr,
+          "Jeu du contrechant, la seconde ligne qui répond à la mélodie. Notes longues : une note par accord, la tierce ou la "
+          "septième qui bouge le moins (une ligne de notes guides). Complémentaire : il bouge quand la mélodie tient ou se tait, "
+          "et tient quand elle bouge. Réponse : il ne joue que dans les silences et les notes longues de la mélodie, comme une "
+          "réponse à sa question. Toujours au plus loin des quintes et octaves parallèles. Défaut : Complémentaire.",
+          { { "Du plus calme au plus bavard", 3 } });
+    crans (contrechantPlace, "contrechant_place", "Place",
+           "Registre du contrechant. Dessous : vers une octave sous la mélodie, en fond (comme un cor sous le chant), jamais "
+           "sous la basse. Dessus : au-dessus de la mélodie (un descant). Il ne croise jamais la mélodie. Défaut : Dessous.",
+           { "Dessous", "Dessus" });
+    curseur (contrechantContraire, "contrechant_contraire", "Contraire",
+             "Combien le contrechant cherche le mouvement contraire : quand la mélodie monte, il descend, et l'inverse (les deux "
+             "lignes restent indépendantes). 0 % : indifférent ; 100 % : le plus fort. Défaut : 60 %.", 44);
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -635,11 +649,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     glisseParEchelle (compost_plugin::partieBatterie, "batterie_patron", echellePatrons, attacheGlissePatron);
     glisse (compost_plugin::partieNappe, "Glisser : le motif de la nappe, de Tenue (lisse) à Par mesure (pulsé). Double-clic : Tenue.");
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "nappe_motif", glisses[compost_plugin::partieNappe]));
+    glisse (compost_plugin::partieContrechant, "Glisser : le jeu du contrechant, de Notes longues (calme) à Réponse (bavard). Double-clic : Complémentaire.");
+    attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "contrechant_jeu", glisses[compost_plugin::partieContrechant]));
 
     // Port MIDI virtuel (etape J) : propre a l'instance.
     port.setTooltip (utf8 ("Envoie aussi la sortie de cette instance sur un port MIDI du système (sous Windows : un "
                            "bouclage de Windows MIDI Services, à créer avant). Dans Live, chaque piste de son écoute ce port "
-                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, nappe 5, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
+                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
                            "n'est pas compensé et l'export hors temps réel ne passe pas par le port. Défaut : Coupé."));
     port.onChange = [this]
     {
@@ -687,6 +703,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de la mélodie en clip, avec ses réglages.");
     preparerClip (clipNappe, PluginProcessor::roleNappe, "Clip",
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de la nappe en clip, avec ses réglages.");
+    preparerClip (clipContrechant, PluginProcessor::roleContrechant, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle du contrechant en clip, avec ses réglages.");
     preparerClip (clipBatterie, PluginProcessor::roleBatterie, "Clip",
                   "À tirer vers une piste MIDI du DAW (un Drum Rack) : dépose le cycle de la batterie en clip, notes General MIDI "
                   "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
@@ -805,6 +823,7 @@ juce::ComboBox& PluginEditor::menuDuRole (int role) noexcept
         case compost_plugin::partieMelodie: return melodieDensite;
         case compost_plugin::partieBatterie: return batteriePatron;
         case compost_plugin::partieNappe: return nappeMotif;
+        case compost_plugin::partieContrechant: return contrechantJeu;
         default: return motif;
     }
 }
@@ -818,6 +837,7 @@ juce::Button& PluginEditor::clipDuRole (int role) noexcept
         case compost_plugin::partieMelodie: return clipMelodie;
         case compost_plugin::partieBatterie: return clipBatterie;
         case compost_plugin::partieNappe: return clipNappe;
+        case compost_plugin::partieContrechant: return clipContrechant;
         default: return clipAccords;
     }
 }
@@ -1143,7 +1163,8 @@ void PluginEditor::peindre (juce::Graphics& g)
         // piste en clair avec sa marque orange ("c'est regle ici", comme sa portee) ; puis les autres reglages du role.
         droz::ui::drawPanel (g, cadre);
         static const char* const titres[compost_plugin::nbRoles] = { "Basse : jeu", "Accords : motif", "Arp\xc3\xa8ge : ordre",
-                                                                     "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron", "Nappe : motif" };
+                                                                     "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron", "Nappe : motif",
+                                                                     "Contrechant : jeu" };
         g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
         for (int r = 0; r < compost_plugin::nbRoles; ++r)
         {
@@ -1294,7 +1315,8 @@ void PluginEditor::placer()
                                      &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
                                      &accordsAccents, &melodieAccents, &groove, &clipBatterie,
-                                     &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace, &clipNappe }; // etape AN
+                                     &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace, &clipNappe, // etape AN
+                                     &contrechantJeu, &contrechantPlace, &contrechantContraire, &clipContrechant }; // etape AO
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     boutonCC.setVisible (false);
@@ -1462,6 +1484,9 @@ void PluginEditor::placer()
             break;
         case compost_plugin::partieNappe: // etape AN
             facade = { { &nappeVoix, 2 }, { &nappeOuverture, 2 }, { &nappePlace, 2 } };
+            break;
+        case compost_plugin::partieContrechant: // etape AO
+            facade = { { &contrechantPlace, 2 }, { &contrechantContraire, 2 } };
             break;
         default:
             // Accords : sur un chef le cycle (nombre d'accords, duree, sons), puis la conduite des voix et sa phrase ; le

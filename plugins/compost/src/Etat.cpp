@@ -231,6 +231,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Etape AN : un etat d'avant la nappe (sans "muet_nappe") n'a pas sa portee (muette plus bas, avant replaceState).
     if (! state.getChildWithProperty ("id", "muet_nappe").isValid())
         portees = portees.load() & ~(1 << compost_plugin::partieNappe);
+    // Etape AO : de meme pour le contrechant (sans "muet_contrechant").
+    if (! state.getChildWithProperty ("id", "muet_contrechant").isValid())
+        portees = portees.load() & ~(1 << compost_plugin::partieContrechant);
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
@@ -255,6 +258,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         juce::ValueTree v ("PARAM");
         v.setProperty ("id", "muet_nappe", nullptr);
+        v.setProperty ("value", 1.0, nullptr);
+        state.appendChild (v, nullptr);
+    }
+    // Etape AO : un etat d'avant le contrechant le garde muet et sans portee, comme la nappe.
+    if (! state.getChildWithProperty ("id", "muet_contrechant").isValid())
+    {
+        juce::ValueTree v ("PARAM");
+        v.setProperty ("id", "muet_contrechant", nullptr);
         v.setProperty ("value", 1.0, nullptr);
         state.appendChild (v, nullptr);
     }
@@ -411,6 +422,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     batterieVue = choix (pBatterie, 1);
     nappeVue = choix (pNappe, 1); // etape AN
+    contrechantVu = choix (pContrechant, 1); // etape AO
     etatRelu = true;
     // Le choix de l'etat, pour les reglages relus (son contexte), une fois les parametres en place.
     {

@@ -58,7 +58,7 @@ Cycle::Cycle (PluginProcessor& p) : processor (p)
         addChildComponent (x);
     }
     ajout.setButtonText (utf8 ("+ Ajouter un rôle"));
-    ajout.setTooltip (utf8 ("Remet la portée d'un rôle retiré (Accords, Basse, Arpège, Mélodie, Batterie, Nappe) : il rejoue, avec ses réglages."));
+    ajout.setTooltip (utf8 ("Remet la portée d'un rôle retiré (Accords, Basse, Arpège, Mélodie, Batterie, Nappe, Contrechant) : il rejoue, avec ses réglages."));
     ajout.onClick = [this]
     {
         const auto absents = rolesAbsents();
