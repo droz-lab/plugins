@@ -3,18 +3,16 @@
 Responsable : fx
 
 
-> Etape AM de la chaine 6 faite (06/12, Compost 0.1.31, moteur 0.31.0) : pitch bend de la melodie et lettres de la
-> forme. Melodie, "Plus" puis "Regler" : Pitch bend (Eteint, ±1 a ±48 demi-tons). Quand deux notes differentes se
-> touchent, la seconde part de la hauteur de la premiere et glisse jusqu'a la sienne en une double croche (molette du
-> canal 4, RPN 0 qui annonce l'etendue au synthe) ; un saut plus grand que l'etendue part de l'etendue. La molette revient
-> toujours au centre (fin de glissade, arret, saut, contournement, molette eteinte, melodie muette). Au-dessus de la
-> portee de la melodie : A / A' au debut de chaque phrase, a b c au debut de chaque part de la Forme. A ecouter :
-> `recettes/ecoute/mp3/am-bend.mp3` (sans, ±2, ±12, glissade d'une croche, avec le glide). Essai dans Live :
-> `ESSAI-LIVE.md`, "Etape AM". Mesure : 754 liaisons sur 35 recettes, 100 % glissent a la valeur juste, 100 % des autres
-> attaques au centre, 100 % des glissades revenues au centre. Suite de la chaine : AN (role Nappe). Questions ouvertes :
-> duree de la glissade (question posee dans la boucle) ; retour du ducking (croche fixe, question posee) ; Rythme
-> harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
-> https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AN de la chaine 6 faite (06/12, Compost 0.1.32, moteur 0.32.0) : role Nappe. Un sixieme role, canal 5 : les
+> accords tenus en notes longues, voix larges (Ouverture Serree, Ouverte = drop 2, Large = drop 2 + 4), conduite douce
+> (chaque voix bouge le moins possible), 3 a 6 voix, Place Autour ou Au-dessus, Motif Tenue (notes communes liees), Par
+> accord ou Par mesure. Portee sous les Accords, colonne "Nappe : motif" et Clip dans le bandeau des motifs, "Nappe" dans
+> le menu "joue", choix Nappe dans le device Max refait (`m4l/Compost.amxd`, 100e reglage). A ecouter :
+> `recettes/ecoute/mp3/an-nappe.mp3` (avant : accords plaques ; puis nappe ouverte, serree, large a 6 voix, par accord,
+> au-dessus). Essai dans Live : `ESSAI-LIVE.md`, "Etape AN". Mesure : ecart moyen 13,0 -> 15,8 demi-tons, deplacement par
+> voix 1,5 -> 0,9, tous les sons de l'accord 73 % -> 100 %, notes de 4,0 -> 6,4 noires. Suite de la chaine : AO
+> (Contrechant, fin de chaine). Questions ouvertes : duree de la glissade (boucle) ; retour du ducking (boucle) ;
+> epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -34,7 +32,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
-| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) |
+| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) ; role Nappe (AN, 0.1.32) |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
 ## Etat
@@ -82,6 +80,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
   Critique ; outil MCP critiquer_composition ; moteur 0.28.0). Detail en fin de fichier.
 - v0.1.29 (2026-12-05) : etape AK de la chaine 6 (messages de controle par role : courbes et ducking sur la grosse caisse,
   bouton Regler derriere Plus, l'Ecoute suit les CC 7 et 11 ; moteur 0.29.0). Detail en fin de fichier.
+- v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
+  Nappe, moteur 0.32.0). Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
 - Essaye dans Live 12.4.16 le 2026-12-01 : voir "Ce que le palier 0 a appris".
@@ -1029,3 +1029,64 @@ lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 173 (AL) fusionnee a 22:56 
   canal (pour un synthe mono ou en legato) ; pas de molette en sortie un canal ; pas encore essaye dans Live (protocole
   ecrit).
 
+## Etape AN : role Nappe (2026-12-06), version 0.1.32, moteur 0.32.0
+
+Chaine 6, `paliers/CHAINE-6.md` (ancienne AG du 04/12 : "accords tenus en notes longues, voix larges, au-dessus ou autour
+des accords, conduite douce ; portee, muet, motif (tenue, enveloppe par accord, reattaque a la case). Canal propre ; le
+device Max refait"). AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis
+"generateur-harmonique" (aucune note non lue), "Reste de l'etape" : aucun, retours de la fiche d'essai : aucun. Garde
+d'ordre : PR 175 (AM) fusionnee a 00:57 UTC ; verrou pose a 01:43 UTC.
+
+- Sources lues le 06/12 : Robin Hoffmann, "Drop 2 and Drop 2+4" (definitions depuis une position serree ; plus de place
+  pour la voix du haut ; les notes descendues peuvent faire des neuviemes mineures) ; Sweetwater InSync, "Open Voicing /
+  Spread Voicing" (sons sur plus d'une octave, do2-sol2-mi3-do4 ; en big band ces dispositions s'appelaient des pads) ;
+  Sound On Sound, "Perfect Pads" (au moins trois notes, triades deplacees d'accord en accord, progressions lentes, sustain
+  plein, attaque et relachement lents). Regles nouvelles dans `savoir/regles/lignes.json` : `nappe-disposition` (C),
+  `nappe-conduite` (C), `nappe-motif` (I), `nappe-registre` (I).
+- Moteur : `composerNappe`, `dispositionsNappe` (lignes.cpp) : par accord, positions serrees a partir de chaque son et a
+  chaque octave, ouvertes (drop 2 ; drop 2 + 4, a 3 voix 1 et 3 ; avec plus de voix que de sons, la voix suivante vers le
+  bas quand la doublure retomberait a l'unisson), dans [43, 88] (Autour) ou +12 (Au-dessus) ; plus court chemin exact,
+  cout 4 x deplacement des voix triees + ecart au centre, retour au debut en boucle. Motifs : Tenue (une voix qui garde sa
+  hauteur tient), Par accord, Par mesure (respiration d'une triple croche). Pour le plugin : `ReglagesNappe::mesure` (une
+  case peut durer 2 ou 4 mesures) et `suite` (un accord de plusieurs cases ne se reattaque pas). Recette `roles.nappe`
+  (`voix`, `ouverture`, `motif`, `place`) ; export : piste Nappe canal 5, une par voix en sorties separees (en-tete du
+  fichier corrige pour elles), fusionnee en un canal ; rapport ; nuancee par la courbe de tension.
+- Plugin : `partieNappe` = 5, `nbRoles` 6 (`partieOrnements` passe a 6, rang garde nulle part) ; table : ligne `nappe`
+  (1024 notes). Six reglages en fin de liste (100 a 105) : `nappe` (comme `batterie` : hors de `partie`, exclusifs, un
+  changement de `partie` les eteint), `muet_nappe`, `nappe_voix`, `nappe_ouverture`, `nappe_motif`, `nappe_place` ; suivis
+  par les pupitres (rangs 49 a 53 des reglages de role), hors emplacements. Lecture : canal 5, force 72, "Tous les roles"
+  la joue ; Ecoute a 12 voix (8 avant). Clip. Interface : portee sous les Accords (interligne au plus serre 2,8 au lieu de
+  3,5, pour six portees), colonne de motif, Voix / Ouverture / Place en facade. Device Max : sixieme choix Nappe ("100 1."
+  puis "48" puis "33"). Un etat d'avant la nappe la garde muette et sans portee (un Set ne se met pas a jouer au canal 5).
+- Mesures (regle 17) : `compost_moteur_nappe_mesures --verifier`, `recettes/ecoute/mesures-an.md` (145 recettes d'ecoute).
+
+| Mesure (toutes les recettes) | Avant : les accords tenus (0.1.31) | Apres : nappe 4 voix ouverte tenue | Nappe serree | Nappe large |
+|---|---|---|---|---|
+| Ecart moyen voix du haut - voix du bas (demi-tons) | 13.0 | 15.8 | 11.7 | 23.7 |
+| Deplacement moyen par voix et par changement (demi-tons) | 1.5 | 0.9 | 0.9 | 0.9 |
+| Cases ou sonnent tous les sons de l'accord | 73 % | 100 % | 100 % | 100 % |
+| Voix qui gardent leur note d'un accord au suivant | 35 % | 42 % | 41 % | 41 % |
+| ... tenues sans etre rejouees | 0 % (rejouees) | 38 % | 38 % | 37 % |
+| Duree moyenne d'une note (noires) | 4.0 | 6.4 | 6.4 | 6.3 |
+| Notes entre sol2 et mi6 | 100 % | 100 % | 100 % | 100 % |
+| Cases dont la voix du bas est sous sol2 | 1 % | 0 % | 0 % | 0 % |
+
+- Son : `recettes/ecoute/mp3/an-nappe.mp3` (la eolien, 90 BPM, basse tenue ; 1 : basse et accords plaques ; 2 a 6 : basse
+  et nappe seules, accords retires du rendu : ouverte, serree, large a 6 voix, par accord, au-dessus a 5 voix) ; recettes
+  `recettes/ecoute/an-nappe/`. `outils/rendu/rendre_mp3.py` : timbre de pad pour le canal 5 (attaque 0,25 s, tenu).
+- Captures : `docs/captures-an/` (chef, Nappe affichee, a 75, 100 et 150 %), comparees a `docs/habillage.png` : portee,
+  crans, menu et boutons de droz::ui, rien d'autre. Les titres des six colonnes du bandeau des motifs se coupent ("ACCORDS :
+  MO...") : a reprendre avec l'epuration (PALIER-5.md).
+- Tests : `compost_moteur` (test "nappe"), `compost_moteur_nappe_mesures`, routage `etapeAN` (reglages, exclusion
+  Nappe / Batterie, table, canal 5 seul, blocs de 512 et 97, aucune note pendue, aucune allocation, Tous les roles et muet,
+  clip, interface). Adaptes : `etapeW` (cinq muets aux rangs 49 a 53, etat 0.1.10 : nappe muette et retiree, retirer les
+  portees), `etapeWB`, `etapeAA` (canal 5, muet_nappe hors des roles, moteur 0.32.0), `etapeAK` (pas de CC pour la
+  nappe), `etapeAM` (melodie_bend au 99e, plus le dernier) ; le banc fait taire la nappe en "Tous les roles" pour les tests
+  d'avant. Rapports de reference regeneres (seule la ligne de version change).
+- Relecture par un second agent (lecture seule), corrections faites : rapports de reference a regenerer ; en-tete MIDI
+  faux en sorties separees avec une nappe ; Par mesure sans effet (une case du moteur dure une mesure : mesure passee par
+  le plugin) ; Par accord qui reattaquait a chaque case d'un accord long (suite des cases) ; ancien Set qui jouait la nappe
+  (muette et retiree a la relecture) ; synchroniserPartie qui pouvait eteindre une nappe juste allumee.
+- Limites et a decider : pas de messages de controle (CC, ducking) ni de partie MusicXML pour la nappe ; reglages communs
+  a toutes les parties de la forme ; outil MCP sans option nappe (une recette avec `roles.nappe` passe) ; pas encore
+  essaye dans Live (protocole ecrit).

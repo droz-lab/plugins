@@ -1572,8 +1572,8 @@ void PluginProcessor::synchroniserPartie()
             param->endChangeGesture();
         }
     };
-    const int b = choix (pBatterie, 1);
-    const int n = choix (pNappe, 1); // etape AN
+    int b = choix (pBatterie, 1);
+    int n = choix (pNappe, 1); // etape AN
     if (roleVu < 0 || partieVue < 0)
     {
         roleVu = r; // premiere fois, ou apres un etat relu : rien n'a bouge
@@ -1582,8 +1582,6 @@ void PluginProcessor::synchroniserPartie()
         nappeVue = n;
         return;
     }
-    // Etape AN : "nappe" suit la meme loi que "batterie" (dernier geste gagnant), et les deux s'excluent : celui qu'on
-    // vient d'allumer eteint l'autre.
     const auto eteindre = [this] (const char* id)
     {
         if (auto* param = apvts.getParameter (id))
@@ -1593,41 +1591,34 @@ void PluginProcessor::synchroniserPartie()
             param->endChangeGesture();
         }
     };
-    if (n == 1 && nappeVue != 1 && b == 1)
+    // Etape AN : "nappe" suit la meme loi que "batterie" (dernier geste gagnant), et les deux s'excluent : celle qu'on
+    // vient d'allumer eteint l'autre (les deux a la fois : la nappe).
+    const bool nappeAllumee = n == 1 && nappeVue != 1, batterieAllumee = b == 1 && batterieVue != 1;
+    if (nappeAllumee && b == 1)
     {
         eteindre ("batterie");
-        batterieVue = 0;
-        nappeVue = 1;
-        return;
+        b = 0;
     }
-    if (b == 1 && batterieVue != 1 && n == 1)
+    else if (batterieAllumee && n == 1)
     {
         eteindre ("nappe");
-        nappeVue = 0;
-        batterieVue = 1;
-        return;
+        n = 0;
     }
-    if ((r != roleVu || p != partieVue) && n == 1 && n == nappeVue)
+    // Etape V : "partie" ou "role" qui bougent (menu Role du device Max, automation) eteignent "batterie" et "nappe"
+    // allumees avant : dernier geste gagnant. Les allumer ne touche pas a "partie" (la piste y revient quand on les eteint).
+    const bool roleBouge = r != roleVu || p != partieVue;
+    if (roleBouge && n == 1 && ! nappeAllumee)
     {
         eteindre ("nappe");
-        nappeVue = 0;
+        n = 0;
     }
-    else
-        nappeVue = n;
-    // Etape V : "partie" ou "role" qui bougent (menu Role du device Max, automation) eteignent "batterie" : dernier geste
-    // gagnant. Allumer "batterie" ne touche pas a "partie" (la piste y revient quand on l'eteint).
-    if ((r != roleVu || p != partieVue) && b == 1 && b == batterieVue)
+    nappeVue = n;
+    if (roleBouge && b == 1 && ! batterieAllumee)
     {
-        if (auto* param = apvts.getParameter ("batterie"))
-        {
-            param->beginChangeGesture();
-            param->setValueNotifyingHost (0.0f);
-            param->endChangeGesture();
-        }
-        batterieVue = 0;
+        eteindre ("batterie");
+        b = 0;
     }
-    else
-        batterieVue = b;
+    batterieVue = b;
     if (r != roleVu)
     {
         // "role" a bouge (ancien device Max, automation d'un Set 0.1.0) : il fait foi.

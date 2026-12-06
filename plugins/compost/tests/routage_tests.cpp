@@ -4999,7 +4999,7 @@ void etapeW()
     {
         PluginProcessor neuf;
         bool muets = true;
-        for (int r = 0; r < nbRoles; ++r)
+        for (int r = 0; r < partieNappe; ++r) // etape AN : le muet de la nappe est en fin de liste
             muets = muets && idDe (neuf, 49 + r) == PluginProcessor::idsMuets[r] && ! neuf.muet (r);
         const auto patch = juce::File (COMPOST_TESTS).getSiblingFile ("m4l").getChildFile ("Compost.maxpat").loadFileAsString();
         verifier (idDe (neuf, 32) == "partie" && idDe (neuf, 47) == "batterie" && idDe (neuf, 48) == "redemarrage" && muets
@@ -5052,10 +5052,12 @@ void etapeW()
         relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
         relu.synchroniserEmplacement(); // l'emplacement courant est rappele
         relu.synchroniserEmplacement();
-        verifier (retires == 9 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
-                      && relu.porteesVues() == (1 << nbRoles) - 1 && valeur (relu, "batterie_patron") == 1,
-                  "etape W : etat 0.1.10 rouvert : redemarrage Mesure, rien de muet, toutes les portees, patron de batterie garde",
-                  juce::String (retires) + " " + juce::String (valeur (relu, "batterie_patron")));
+        verifier (retires == 10 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
+                      && relu.porteesVues() == ((1 << nbRoles) - 1 & ~(1 << partieNappe)) && relu.muet (partieNappe) // etape AN
+                      && valeur (relu, "batterie_patron") == 1,
+                  "etape W : etat 0.1.10 rouvert : redemarrage Mesure, rien de muet, toutes les portees (la nappe, venue apres, muette et retiree), patron de batterie garde",
+                  juce::String (retires) + " " + juce::String (valeur (relu, "batterie_patron")) + " " + juce::String (relu.porteesVues()) + " "
+                      + juce::String ((int) relu.muet (partieNappe)) + juce::String ((int) relu.muet (partieBasse)) + juce::String (valeur (relu, "redemarrage")));
         // Et un etat de la 0.1.11 revient tel quel (portees, muet, redemarrage, patron par emplacement).
         PluginProcessor a;
         a.poserPortee (partieArpege, false);
@@ -5353,8 +5355,9 @@ void etapeW()
             for (int i = 0; i < geo.n; ++i)
             {
                 const auto& r = geo.rangees[static_cast<size_t> (i)];
-                boutons = boutons && r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible() && cycle.boutonRetirer (r.role).isVisible()
-                          && r.zone.toNearestInt().contains (cycle.boutonMuet (r.role).getBounds()) && r.zone.getHeight() > 30.0f;
+                const bool b = r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible() && cycle.boutonRetirer (r.role).isVisible()
+                          && r.zone.toNearestInt().contains (cycle.boutonMuet (r.role).getBounds()) && r.zone.getHeight() > 22.0f; // etape AN : six portees (30 avant)
+                boutons = boutons && b;
             }
             boutons = boutons && ! cycle.boutonAjouter().isVisible();
             ecrire (*ed, "compost-w-chef-100.png", 2.0f);
@@ -5414,15 +5417,16 @@ void etapeW()
             const bool remise = cycle.porteesDessinees == nbRoles && ! p.muet (partieArpege) && ! cycle.boutonAjouter().isVisible()
                                 && p.apvts.getRawParameterValue ("arpege_gate")->load() == gate;
             // La derniere portee ne se retire pas ; retirer celle du role de la piste fait passer la piste a la premiere qui reste.
-            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie })
+            for (const int r : { partieNappe, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe
                 cycle.retirer (r);
             cycle.retirer (partieAccords);
             const bool derniere = p.porteesVues() == (1 << partieAccords) && ! cycle.boutonRetirer (partieAccords).isVisible();
-            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie })
+            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie }) // la nappe reste retiree
                 cycle.ajouter (r);
             cycle.retirer (partieAccords);
             p.synchroniserPartie();
             const bool passe = p.roleDeLaPiste() == partieBasse;
+            cycle.ajouter (partieNappe);
             cycle.ajouter (partieAccords);
             p.choisirRole (partieAccords);
             p.synchroniserPartie();
@@ -5618,7 +5622,7 @@ void etapeWB()
             reglagesDAvantY (p);
             p.apvts.getParameter ("communes")->setValueNotifyingHost (communes);
             p.apvts.getParameter ("sortie")->setValueNotifyingHost (1.0f); // la basse et les accords (etape AA : Tous les roles,
-            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie" })   // les autres roles muets, comme Banc)
+            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe" }) // les autres roles muets, comme Banc)
                 p.apvts.getParameter (muet)->setValueNotifyingHost (1.0f);
             juce::String erreur;
             p.saisirCase (0, "i", erreur);
@@ -7704,7 +7708,7 @@ void etapeAA()
         bool ok = true;
         for (int i = 0; i < Partage::nbReglagesRoles; ++i)
         {
-            const bool muetOuRedemarrage = i >= 16 && i <= 21;
+            const bool muetOuRedemarrage = (i >= 16 && i <= 21) || i == 49; // etape AN : muet_nappe au rang 49
             ok = ok && compte[i] == (muetOuRedemarrage ? 0 : 1);
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
@@ -7844,6 +7848,8 @@ void etapeAA()
             attendus.insert (4);
         if (t.nbBatterie > 0)
             attendus.insert (canalBatterie);
+        if (t.nbNappe > 0) // etape AN
+            attendus.insert (canalNappe);
         b.tete.lecture = false;
         b.bloc();
         juce::String d;
@@ -9458,7 +9464,7 @@ void etapeAK()
                 editeur->adapter();
                 const auto cadre = editeur->cadreDesMotifs();
                 const bool bouton = editeur->boutonMessages().isVisible();
-                if (role == partieBatterie)
+                if (role == partieBatterie || role == partieNappe) // etape AN : pas de messages pour la nappe
                 {
                     ok = ok && ! bouton;
                     continue;

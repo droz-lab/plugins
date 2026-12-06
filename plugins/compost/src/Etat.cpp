@@ -228,6 +228,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     plusOuverts = static_cast<int> (state.getProperty ("plus_ouverts", 0)) & ((1 << compost_plugin::nbRoles) - 1); // etape AB2 : absent = replie
     if (portees.load() == 0) // illisible ou retouche : jamais aucune portee (on ne pourrait plus en remettre)
         portees = (1 << compost_plugin::nbRoles) - 1;
+    // Etape AN : un etat d'avant la nappe (sans "muet_nappe") n'a pas sa portee (muette plus bas, avant replaceState).
+    if (! state.getChildWithProperty ("id", "muet_nappe").isValid())
+        portees = portees.load() & ~(1 << compost_plugin::partieNappe);
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
@@ -245,6 +248,15 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         enfant.setProperty ("id", "energie_partie", nullptr);
         enfant.setProperty ("value", compost_plugin::energieSans, nullptr);
         state.appendChild (enfant, nullptr);
+    }
+    // Etape AN : un etat d'avant la nappe (sans "muet_nappe") la garde muette et sans portee (son "portees" n'a pas son
+    // bit) : un Set ouvert ne se met pas a jouer une nappe au canal 5 en "Tous les roles". "+ Ajouter un role" la pose.
+    if (! state.getChildWithProperty ("id", "muet_nappe").isValid())
+    {
+        juce::ValueTree v ("PARAM");
+        v.setProperty ("id", "muet_nappe", nullptr);
+        v.setProperty ("value", 1.0, nullptr);
+        state.appendChild (v, nullptr);
     }
     // Tolerance : un parametre absent de l'etat (etat d'avant son arrivee) reprend sa valeur par defaut, pas la valeur
     // courante de l'instance.

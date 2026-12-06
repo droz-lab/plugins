@@ -204,6 +204,36 @@ void essaisNappe (const std::filesystem::path&, const std::filesystem::path& sav
         verifier (static_cast<bool> (d) && d.nappe.notes.size() == 4u * 4u, "nappe-motif : par mesure, une attaque par voix et par mesure");
     }
 
+    // Pour le plugin : une mesure plus courte que la case (accords de plusieurs mesures) et les cases qui continuent un
+    // accord (accords de plusieurs cases).
+    {
+        const auto c = faire (base, recette ("{}", "", "", R"("i", "i", "VI", "VI", "III", "III", "VII", "VII")"));
+        ReglagesNappe rn;
+        rn.motif = MotifNappe::mesure;
+        rn.mesure = 2.0; // deux "mesures" par case de 4 noires
+        const auto m = composerNappe (base, c, rn);
+        verifier (m && m.notes.size() == 8u * 4u * 2u, "nappe-motif : par mesure, une attaque par voix a chaque barre (mesure de 2 noires) : " + std::to_string (m.notes.size()));
+        rn.motif = MotifNappe::accord;
+        rn.mesure = 0.0;
+        rn.suite = { 0, 1, 0, 1, 0, 1, 0, 1 };
+        const auto a = composerNappe (base, c, rn);
+        bool longues = true;
+        for (const auto& x : a.notes)
+            longues = longues && std::abs ((x.fin - x.debut) - (8.0 - respirationNappe)) < 1.0e-9;
+        verifier (a && a.notes.size() == 4u * 4u && longues, "nappe-motif : par accord, un accord de deux cases n'est attaque qu'une fois : " + std::to_string (a.notes.size()));
+    }
+
+    // Sorties separees : une piste par voix de la nappe, l'en-tete du fichier compte toutes les pistes.
+    {
+        const auto c = faire (base, recette (R"({ "voix": 4 })", R"("basse": {}, )", R"("export": { "sorties": "voix-separees" }, )"));
+        const auto midi = exporterMidi (base, c);
+        int pistes = 0;
+        for (size_t i = 0; i + 4 <= midi.size(); ++i)
+            pistes += midi[i] == 'M' && midi[i + 1] == 'T' && midi[i + 2] == 'r' && midi[i + 3] == 'k' ? 1 : 0;
+        const int annoncees = midi.size() > 11 ? (midi[10] << 8) | midi[11] : -1;
+        verifier (c && pistes > 5 && pistes == annoncees, "nappe : sorties separees, l'en-tete annonce toutes les pistes : " + std::to_string (annoncees) + " / " + std::to_string (pistes) + " " + c.erreur);
+    }
+
     // Deterministe, et canal 5 a l'export (avec les autres roles).
     {
         const auto json = recette (R"({ "voix": 5, "ouverture": "large" })", R"("basse": { "jeu": "tenue" }, "melodie": {}, )");

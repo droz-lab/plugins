@@ -2624,25 +2624,29 @@ LigneRole composerNappe (const Base& base, const Composition& c, const ReglagesN
     }
     const Recette& rec = c.recette;
     const double npc = noiresParCaseDe (rec);
-    const double mesure = static_cast<double> (rec.temps);
+    const double mesure = r.mesure > epsilon ? r.mesure : static_cast<double> (rec.temps);
     const int n = static_cast<int> (disp.size());
     const int voix = r.voix;
     // Motif (regle nappe-motif). Tenue : une voix qui garde sa hauteur d'un accord au suivant tient (une seule note) ;
-    // le cycle ne se lie pas a lui-meme (il se rejoue). Accord, Mesure : reattaque, avec une respiration avant.
-    std::vector<int> ouverte (static_cast<size_t> (voix), -1); // rang de la note qui sonne encore dans chaque voix
+    // le cycle ne se lie pas a lui-meme (il se rejoue). Accord, Mesure : reattaque, avec une respiration avant ; une case
+    // qui continue l'accord d'avant (r.suite, plugin) ne reattaque pas, sauf a une barre en Par mesure.
+    std::vector<int> ouverte (static_cast<size_t> (voix), -1); // rang de la derniere note de chaque voix
     int tenues = 0;
+    const auto finDe = [] (double a, double b) { return b - std::min (respirationNappe, (b - a) * 0.25); };
+    const auto surBarre = [mesure] (double t) { return mesure > epsilon && std::abs (t / mesure - std::round (t / mesure)) < 1.0e-6; };
     for (int k = 0; k < n; ++k)
     {
         const double t0 = k * npc, t1 = t0 + npc;
         const auto& d = disp[static_cast<size_t> (k)];
-        // Les segments de la case : la case entiere, ou ses mesures (dates de barre comptees depuis le debut).
+        const bool suite = k > 0 && static_cast<size_t> (k) < r.suite.size() && r.suite[static_cast<size_t> (k)] != 0;
+        // Les segments de la case : la case entiere, ou ses mesures (barres comptees depuis le debut).
         std::vector<std::pair<double, double>> segments;
         if (r.motif == MotifNappe::mesure && mesure > epsilon)
         {
             double a = t0;
             while (a < t1 - epsilon)
             {
-                const double barre = (std::floor (a / mesure + epsilon) + 1.0) * mesure;
+                const double barre = (std::floor (a / mesure + 1.0e-6) + 1.0) * mesure;
                 const double b = std::min (t1, barre);
                 segments.push_back ({ a, b });
                 a = b;
@@ -2654,9 +2658,10 @@ LigneRole composerNappe (const Base& base, const Composition& c, const ReglagesN
         {
             const auto vs = static_cast<size_t> (v);
             const int h = d[vs];
+            const bool memeNote = k > 0 && ouverte[vs] >= 0 && l.notes[static_cast<size_t> (ouverte[vs])].hauteur == h;
             if (r.motif == MotifNappe::tenue)
             {
-                if (k > 0 && ouverte[vs] >= 0 && l.notes[static_cast<size_t> (ouverte[vs])].hauteur == h)
+                if (memeNote)
                 {
                     l.notes[static_cast<size_t> (ouverte[vs])].fin = t1;
                     ++tenues;
@@ -2667,10 +2672,18 @@ LigneRole composerNappe (const Base& base, const Composition& c, const ReglagesN
                 l.raisons.push_back ("nappe-conduite : voix " + std::to_string (v + 1) + ", accord " + std::to_string (k + 1));
                 continue;
             }
-            for (const auto& [a, b] : segments)
+            for (size_t j = 0; j < segments.size(); ++j)
             {
-                const double fin = b - std::min (respirationNappe, (b - a) * 0.25);
-                l.notes.push_back ({ a, fin, v, h, forceNappe });
+                const auto [a, b] = segments[j];
+                const bool continuer = j == 0 && suite && memeNote && (r.motif == MotifNappe::accord || ! surBarre (a));
+                if (continuer)
+                {
+                    auto& prec = l.notes[static_cast<size_t> (ouverte[vs])];
+                    prec.fin = finDe (prec.debut, b);
+                    continue;
+                }
+                ouverte[vs] = static_cast<int> (l.notes.size());
+                l.notes.push_back ({ a, finDe (a, b), v, h, forceNappe });
                 l.raisons.push_back ("nappe-motif : " + std::string (nomMotifNappe (r.motif)) + ", voix " + std::to_string (v + 1));
             }
         }

@@ -458,7 +458,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         o.push_back (b);
     mot32 (o, 6);
     mot16 (o, 1);                                       // format 1
-    const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0) + (r.roles.melodie ? 1 : 0) + (r.roles.nappe ? 1 : 0);
+    const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0) + (r.roles.melodie ? 1 : 0)
+                            + (r.roles.nappe ? (separees ? r.roles.reglagesNappe.voix : 1) : 0); // etape AN : une piste par voix en sorties separees
     const bool unCanal = roles && r.sorties == Sorties::unCanal;
     const int pisteBatterie = r.roles.batterie ? 1 : 0; // regle batterie-export : une piste a part, canal 10, dans tous les cas
     mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles) + pisteBatterie)); // carte de tempo + pistes de notes

@@ -1401,6 +1401,10 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     rn.ouverture = static_cast<compost::OuvertureNappe> (std::clamp (r.nappeOuverture, 0, nbOuverturesNappe - 1));
     rn.motif = static_cast<compost::MotifNappe> (std::clamp (r.nappeMotif, 0, nbMotifsNappe - 1));
     rn.place = static_cast<compost::PlaceNappe> (std::clamp (r.nappePlace, 0, nbPlacesNappe - 1));
+    rn.mesure = static_cast<double> (grille); // une mesure de la grille (une case peut en durer 2 ou 4)
+    if (t.decoupee) // etape Y : un accord de plusieurs cases ne se reattaque pas a chaque case
+        for (int k = 0; k < t.cases; ++k)
+            rn.suite.push_back (suiteDe (t, k) > 0 ? 1 : 0);
     auto nappe = compost::composerNappe (base, c, rn);
     if (nappe)
         compost::nuancerLigne (nappe, courbe, noiresCase);

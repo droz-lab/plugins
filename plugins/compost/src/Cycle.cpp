@@ -208,7 +208,8 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     // Etape AK : 56 au moins (68 avant) : quand "Plus" ouvre deux rangees de reglages sur un chef (Melodie, Accords), la
     // derniere portee reste dans la partition ; les lignes de la batterie se resserrent (ecart de 10 au plus juste).
     const float pourBatterie = nbBatterie > 0 ? juce::jmin (84.0f, juce::jmax (56.0f, reste.getHeight() / static_cast<float> (juce::jmax (1, ouvertes)))) : 0.0f;
-    g.interligne = totalPas > 0 ? juce::jlimit (3.5f, 8.0f, 2.0f * (reste.getHeight() - fixe - pourBatterie) / static_cast<float> (totalPas)) : 6.0f;
+    // Etape AN : 2,8 au plus serre (3,5 avant) : six portees, dont la nappe qui couvre jusqu'a quatre octaves, tiennent.
+    g.interligne = totalPas > 0 ? juce::jlimit (2.8f, 8.0f, 2.0f * (reste.getHeight() - fixe - pourBatterie) / static_cast<float> (totalPas)) : 6.0f;
     const float demi = g.interligne * 0.5f;
     float pris = pourBatterie + fixe;
     for (int i = 0; i < g.n; ++i)

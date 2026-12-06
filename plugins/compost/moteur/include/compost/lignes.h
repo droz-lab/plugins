@@ -234,6 +234,11 @@ struct ReglagesNappe
     OuvertureNappe ouverture = OuvertureNappe::ouverte;
     MotifNappe motif = MotifNappe::tenue;
     PlaceNappe place = PlaceNappe::autour;
+    // Pour le plugin (pas dans la recette) : la duree d'une mesure en noires (0 : recette.temps, une case du moteur dure
+    // au plus une mesure) ; et, par case, 1 si elle continue l'accord de la case d'avant (accords de plusieurs cases :
+    // en Par accord, pas de reattaque a l'interieur d'un accord ; en Par mesure, seulement aux barres).
+    double mesure = 0.0;
+    std::vector<std::uint8_t> suite;
 };
 inline constexpr int voixNappeMin = 3, voixNappeMax = 6;
 inline constexpr int forceNappe = 72;              // plus douce que les accords (85) : un fond (SUPPOSE, a l'oreille)
