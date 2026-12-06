@@ -306,7 +306,7 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         roles.melodie = true;
         auto& rm = roles.reglagesMelodie;
         l.champsConnus (me, "roles.melodie.", { "densite", "ambitus", "phrase", "registre", "ornements", "forme", "passage",
-                                                       "silences", "liees", "glide", "accents" });
+                                                       "silences", "liees", "glide", "accents", "bend" });
         // Etape ZM : "rondes" au bout de la liste (meme rang que compost::DensiteMelodie).
         if (const int d = choix (l, me, "roles.melodie.", "densite", { "blanches", "noires", "croches", "rondes" }); d >= 0)
             rm.densite = static_cast<DensiteMelodie> (d);
@@ -352,6 +352,23 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         // Etape AH (regles accents-grille-commune, melodie-caisse-claire).
         if (const int a = choix (l, me, "roles.melodie.", "accents", { "libre", "batterie", "accords" }); a >= 0)
             rm.accents = static_cast<AccentsMelodie> (a);
+        // Etape AM (regle melodie-bend) : "bend": { "etendue": demi-tons (1 a 96), "duree": noires (1/32 a 1) }.
+        Vue be;
+        if (! l.echoue() && l.objet (me, "roles.melodie.", "bend", be))
+        {
+            rm.bend.actif = true;
+            l.champsConnus (be, "roles.melodie.bend.", { "etendue", "duree" });
+            l.entier (be, "roles.melodie.bend.", "etendue", false, 1, 96, rm.bend.etendue);
+            if (be.hasObjectMember ("duree"))
+            {
+                const auto g = be["duree"];
+                const double v = (g.isInt() || g.isFloat()) ? g.getWithDefault<double> (-1.0) : -1.0;
+                if (! std::isfinite (v) || v < 1.0 / 32.0 - 1.0e-9 || v > 1.0)
+                    l.signaler ("roles.melodie.bend.duree", "attendu un nombre de noires de 1/32 a 1 (0,25 : une double croche)");
+                else
+                    rm.bend.duree = v;
+            }
+        }
     }
     Vue ba;
     if (! l.echoue() && l.objet (ro, "roles.", "batterie", ba))

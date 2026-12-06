@@ -4,6 +4,7 @@
 #include "compost/batterie.h"
 #include "compost/ternaire.h"
 #include "compost/lignes.h"
+#include "compost/bend.h"
 #include "compost/messages.h"
 #include "compost/motifs.h"
 #include "compost/tension.h"
@@ -519,11 +520,43 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                                                       static_cast<std::uint8_t> (m.valeur) } });
         }
     };
-    const auto piste = [&] (const std::string& nom, std::uint8_t canal, const std::vector<Note>& liste, int roleMessages = -1)
+    // Etape AM (regle melodie-bend) : la molette de la melodie, sur sa piste, d'apres ses notes telles que l'export les
+    // joue (swing et groove compris). Au depart, le RPN 0 annonce l'etendue au synthe. A la meme date, la molette passe
+    // apres les fins de notes et avant les attaques (la note attaque deja tournee).
+    const auto& rb = r.roles.reglagesMelodie.bend;
+    const auto bendDe = [&] (std::uint8_t canal, const std::vector<Note>& liste, std::vector<Evenement>& ev)
+    {
+        if (! r.roles.melodie || ! rb.actif)
+            return;
+        unsigned char rpn[18] {};
+        octetsRpnEtendue (canal, rb.etendue, rpn);
+        for (int i = 0; i < 6; ++i)
+            ev.push_back ({ 0, 1, -2, canal, { rpn[3 * i], rpn[3 * i + 1], rpn[3 * i + 2] } });
+        auto triees = liste;
+        std::stable_sort (triees.begin(), triees.end(), [] (const Note& a, const Note& b) { return a.debut < b.debut; });
+        std::vector<NoteRythmee> notesBend;
+        for (const auto& note : triees)
+            notesBend.push_back ({ static_cast<double> (note.debut) / tpn, static_cast<double> (note.fin) / tpn, 0, note.hauteur, forceAttaque });
+        const auto g = glissadesDeLigne (notesBend, rb);
+        ContexteBend cb;
+        cb.glissades = g.data();
+        cb.nb = static_cast<int> (g.size());
+        cb.etendue = rb.etendue;
+        for (const auto& m : messagesBend (cb))
+        {
+            const auto tick = std::min (fin, static_cast<std::uint32_t> (std::llround (m.date * tpn)));
+            ev.push_back ({ tick, 1, 128, canal, { static_cast<std::uint8_t> (0xE0 | canal), static_cast<std::uint8_t> (m.valeur & 0x7F),
+                                                   static_cast<std::uint8_t> ((m.valeur >> 7) & 0x7F) } });
+        }
+    };
+    const auto piste = [&] (const std::string& nom, std::uint8_t canal, const std::vector<Note>& liste, int roleMessages = -1,
+                            bool bend = false)
     {
         std::vector<Evenement> ev;
         ev.push_back ({ 0, 0, 0, 0, texteMeta (0x03, nom) });
         messagesDe (roleMessages, canal, ev);
+        if (bend)
+            bendDe (canal, liste, ev);
         for (const auto& note : liste)
         {
             if (note.hauteur < 0 || note.hauteur > 127)
@@ -622,7 +655,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             bool ok = true;
             if (so.role == "basse") ok = piste (so.nom, canal, mono (deLigne (c.basse, swing.basse)));
             else if (so.role == "arpege") ok = piste (so.nom, canal, mono (deLigne (c.arpege, swing.arpege)));
-            else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie, swing.melodie)));
+            else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie, swing.melodie)), -1, true);
             else if (so.role == "batterie") ok = piste (so.nom, canal, deLigne (c.batterie, swing.batterie)); // polyphonique : un instrument par note
             else ok = i < notes.size() && piste (so.nom, canal, mono (notes[i++]));
             if (! ok)
@@ -640,7 +673,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                 return {};
         if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege, swing.arpege), 2))
             return {};
-        if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie, swing.melodie), 3))
+        if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie, swing.melodie), 3, true))
             return {};
         if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
@@ -1404,6 +1437,27 @@ std::string rapport (const Base& base, const Composition& c)
         if (! lignes.empty())
             t += "\nMessages de controle (regles messages-courbes, messages-ducking ; un 32e de noire au plus fin, seulement quand la "
                  "valeur change) :\n" + lignes;
+    }
+    // Etape AM (regle melodie-bend) : seulement si la melodie glisse a la molette (un rapport d'avant reste le meme).
+    if (r.roles.melodie && r.roles.reglagesMelodie.bend.actif)
+    {
+        const auto& rb = r.roles.reglagesMelodie.bend;
+        const Groove gr = std::abs (facteurMesure (r) - 1.0) > 1.0e-9 ? Groove::aucun : grooveSelonMesure (r.groove, static_cast<double> (r.temps));
+        auto notesBend = c.melodie.notes;
+        grooverForces (notesBend, gr);
+        ternariser (notesBend, swingDesRoles (base, r).melodie);
+        grooverDates (notesBend, gr);
+        std::stable_sort (notesBend.begin(), notesBend.end(), [] (const auto& a, const auto& b) { return a.debut < b.debut; });
+        const auto g = glissadesDeLigne (notesBend, rb);
+        int bornees = 0;
+        for (const auto& x : g)
+            bornees += x.bornee ? 1 : 0;
+        char d[32];
+        std::snprintf (d, sizeof d, "%.3g", rb.duree);
+        t += "\nPitch bend de la melodie (regle melodie-bend) : etendue +/-" + std::to_string (rb.etendue) + " demi-tons (RPN 0 au depart), "
+             + "glissade de " + d + " noire au plus (la moitie de la note au plus), " + std::to_string (g.size()) + " glissades entre notes qui se touchent"
+             + (bornees > 0 ? ", " + std::to_string (bornees) + " partent de l'etendue (ecart plus grand)" : std::string())
+             + (r.sorties == Sorties::unCanal ? " ; un seul canal : pas de molette (elle tournerait tous les roles)" : std::string()) + "\n";
     }
     if (r.sortiesDonnees)
     {

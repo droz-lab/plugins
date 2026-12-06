@@ -1,5 +1,6 @@
 #pragma once
 
+#include "compost/bend.h"
 #include "compost/motifs.h"
 #include "compost/savoir.h"
 #include "compost/voix.h"
@@ -161,6 +162,9 @@ struct ReglagesMelodie
     int elevation = 0;
     // Etape AH : libre = comme avant, a la note pres.
     AccentsMelodie accents = AccentsMelodie::libre;
+    // Etape AM (regle melodie-bend) : la molette glisse d'une note a la suivante quand elles se touchent. Ne change pas
+    // les notes : seulement les messages de molette de l'export (et du plugin).
+    ReglagesBend bend;
 };
 
 // Batterie (paliers/PALIER-4.md 7, etape T ; compost/batterie.h).
@@ -297,6 +301,27 @@ const char* nomOrdre (OrdreArpege);
 const char* nomRedemarrage (Redemarrage);
 const char* nomDensite (DensiteMelodie);
 const char* nomForme (FormePhrase);
+
+// Etape AM (regle melodie-forme-lettres) : les lettres de la forme d'une phrase ("a", "ab", "aaba", "abac", "abab" pour la
+// periode, "aass" pour la sentence : s = continuation) et la part que joue la mesure j d'une phrase de "longueur"
+// mesures (rang dans ces lettres ; la derniere mesure garde la part de l'avant-derniere, sa fin longue).
+const char* lettresDeForme (FormePhrase) noexcept;
+int partDeMesure (FormePhrase, int j, int longueur) noexcept;
+
+// Ou commencent les phrases de la melodie et les parts de leur forme, pour les dessiner sur la portee (etape AM).
+// Une phrase s'ecrit A, la seconde d'une paire de meme longueur A' (regle melodie-repetition : elle reprend la
+// premiere) ; une part s'ecrit en minuscule (a, b, c ; la continuation d'une sentence : b), seulement quand la forme
+// a des parts (pas en Egale ni en Melangee). Une part qui ne joue pas (phrase trop courte pour toutes ses lettres) n'a
+// pas de repere : on ecrit ce qui s'entend.
+struct RepereForme
+{
+    double date = 0.0;        // en noires depuis le debut de la piece (une mesure = recette.temps noires)
+    bool debutPhrase = false;
+    bool reprise = false;     // debut d'une phrase a'
+    char lettre = 0;          // 0 : pas de part
+    int mesures = 0;          // jusqu'au repere suivant
+};
+std::vector<RepereForme> reperesForme (const Composition&, const ReglagesMelodie&);
 
 // Approche effective d'un reglage (la valeur par defaut du jeu si la recette ne la donne pas).
 Approche approcheDe (const ReglagesBasse&);

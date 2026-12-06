@@ -508,6 +508,29 @@ const char* nomForme (FormePhrase f)
     return "?";
 }
 
+const char* lettresDeForme (FormePhrase f) noexcept
+{
+    switch (f)
+    {
+        case FormePhrase::egale: case FormePhrase::melangee: return "a";
+        case FormePhrase::ab: return "ab";
+        case FormePhrase::aaba: return "aaba";
+        case FormePhrase::abac: return "abac";
+        case FormePhrase::periode: return "abab";
+        case FormePhrase::sentence: return "aass";
+    }
+    return "a";
+}
+
+int partDeMesure (FormePhrase f, int j, int longueur) noexcept
+{
+    // Les lettres se repartissent sur les mesures avant la derniere (elle garde sa fin longue) ; une phrase d'une mesure
+    // n'a que a.
+    const int nb = static_cast<int> (std::strlen (lettresDeForme (f)));
+    const int utiles = std::max (1, longueur - 1);
+    return std::clamp (std::min (nb - 1, std::min (std::max (0, j), utiles - 1) * nb / utiles), 0, nb - 1);
+}
+
 const char* nomRedemarrage (Redemarrage r)
 {
     switch (r)
@@ -1460,17 +1483,7 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
     // sauf en croches), c de deux crans ; la sentence accelere toujours (continuation plus rapide, Caplin).
     const int contrasteB = densiteBase < 3 ? densiteBase + 1 : densiteBase - 1;
     const int contrasteC = densiteBase + 2 <= 3 ? densiteBase + 2 : (contrasteB > densiteBase ? densiteBase - 1 : densiteBase - 2);
-    const char* lettres = "a";
-    switch (r.forme)
-    {
-        case FormePhrase::egale: case FormePhrase::melangee: lettres = "a"; break;
-        case FormePhrase::ab: lettres = "ab"; break;
-        case FormePhrase::aaba: lettres = "aaba"; break;
-        case FormePhrase::abac: lettres = "abac"; break;
-        case FormePhrase::periode: lettres = "abab"; break;
-        case FormePhrase::sentence: lettres = "aass"; break;
-    }
-    const int nbLettres = static_cast<int> (std::strlen (lettres));
+    const char* lettres = lettresDeForme (r.forme);
     for (size_t p = 0; p < phrases.size(); ++p)
     {
         const auto& ph = phrases[p];
@@ -1495,8 +1508,7 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
             {
                 // Les lettres se repartissent sur les mesures avant la derniere (elle garde sa fin longue) ; une phrase
                 // d'une mesure n'a que a.
-                const int utiles = std::max (1, longueur - 1);
-                const char lettre = lettres[std::min (nbLettres - 1, std::min (j, utiles - 1) * nbLettres / utiles)];
+                const char lettre = lettres[partDeMesure (r.forme, j, longueur)];
                 d = lettre == 'b' ? contrasteB : lettre == 'c' ? contrasteC : densiteBase;
                 // Sentence : la presentation un cran plus calme, la continuation au moins deux crans plus vite qu'elle
                 // (acceleration, fragmentation) ; elle se distingue ainsi de aaba.
@@ -2325,5 +2337,58 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
     }
     l.verdicts = critiquerMelodie (base, c, l);
     return l;
+}
+
+std::vector<RepereForme> reperesForme (const Composition& c, const ReglagesMelodie& r)
+{
+    std::vector<RepereForme> v;
+    if (! c)
+        return v;
+    const Recette& rec = c.recette;
+    const int temps = std::max (1, rec.temps);
+    const int phrase = std::max (1, r.phrase);
+    const char* lettres = lettresDeForme (r.forme);
+    const bool parts = r.forme != FormePhrase::egale && r.forme != FormePhrase::melangee;
+    int m0 = 0;
+    for (size_t s = 0; s < rec.sections.size(); ++s)
+    {
+        const int ms = rec.sections[s].mesures;
+        int longueurAvant = -1;
+        for (int j = 0; j * phrase < ms; ++j)
+        {
+            const int a = m0 + j * phrase, b = m0 + std::min (ms, (j + 1) * phrase);
+            const int longueur = b - a;
+            // Regle melodie-repetition : la seconde phrase d'une paire, de meme longueur, reprend la premiere (a').
+            const bool reprise = j % 2 == 1 && longueur == longueurAvant;
+            int partAvant = -1;
+            for (int m = a; m < b; ++m)
+            {
+                const int part = parts ? partDeMesure (r.forme, m - a, longueur) : 0;
+                if (m != a && part == partAvant)
+                    continue;
+                RepereForme x;
+                x.date = static_cast<double> (m) * temps;
+                x.debutPhrase = m == a;
+                x.reprise = x.debutPhrase && reprise;
+                const char l = parts ? lettres[part] : 0;
+                x.lettre = l == 's' ? 'b' : l; // sentence : presentation a a, continuation b
+                x.mesures = 0;
+                v.push_back (x);
+                partAvant = part;
+            }
+            longueurAvant = longueur;
+        }
+        m0 += ms;
+    }
+    // La longueur de chaque repere, jusqu'au suivant (le dernier : jusqu'a la fin de la piece).
+    int total = 0;
+    for (const auto& sec : rec.sections)
+        total += sec.mesures;
+    for (size_t i = 0; i < v.size(); ++i)
+    {
+        const double fin = i + 1 < v.size() ? v[i + 1].date : static_cast<double> (total) * temps;
+        v[i].mesures = static_cast<int> (std::lround ((fin - v[i].date) / temps));
+    }
+    return v;
 }
 }

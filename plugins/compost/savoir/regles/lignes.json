@@ -357,6 +357,30 @@
       "test": "melodie"
     },
     {
+      "id": "melodie-bend",
+      "titre": "Pitch bend de la melodie (etape AM) : une glissade pour un synthe sans portamento. Quand deux notes differentes de la melodie se touchent (la seconde attaque a la fin de la premiere, ou avant avec le glide), la seconde attaque la molette deja tournee de l'ecart entre elles (elle sonne a la hauteur de la premiere), puis la molette revient au centre en ligne droite en demi-tons pendant une double croche (la moitie de la note au plus), un message par 128e de noire au plus. Etendue reglable (1 a 48 demi-tons, 2 par defaut) : elle doit etre celle du synthe ; le RPN 0 l'annonce au depart (un synthe qui l'ignore se regle a la main) ; un ecart plus grand part de l'etendue et la note arrive juste. Remise a zero garantie : chaque glissade finit au centre (8192), la premiere note du cycle ne glisse pas, le plugin renvoie le centre a l'arret, au saut, au contournement, au role muet ou change. Duree, forme droite et pas : SUPPOSE",
+      "niveau": "C",
+      "signe": "Claude, etape AM de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Sound On Sound, Q. How can I use MIDI to specify the way in which one note glides to another? (le pitch bend donne la main sur le temps et la forme de la glissade, l'etendue du synthe reglee sur l'intervalle ; il n'y a pas de message MIDI pour le temps du portamento), lu le 2026-12-05 ; Dobrian, Max Cookbook, MIDI glissando (etendue de la molette d'ordinaire +/-2 demi-tons, reglable sur l'appareil ou a distance par le RPN, que certains synthes comprennent), lu le 2026-12-05 ; MIDI Association, forum MIDI specifications, When did pitch bend become 14 bits (la molette a toujours 14 bits en MIDI 1.0, etendue d'ordinaire +/-2, deux octaves au plus chez Roland), lu le 2026-12-05 ; CCRMA, Common Music, MIDI controllers (RPN Pitch Bend Sensitivity, RPN Reset contre une donnee suivante), lu le 2026-12-05 ; question 31 c de PALIER-4.md et CHAINE-6.md (etape AM)",
+        "url": "https://www.soundonsound.com/sound-advice/q-how-can-use-midi-specify-way-which-one-note-glides-another",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
+      "id": "melodie-forme-lettres",
+      "titre": "Lettres de la forme sur la portee de la melodie (etape AM) : au debut de chaque phrase, A, ou A' pour la seconde phrase d'une paire de meme longueur (elle reprend la premiere, regle melodie-repetition) ; au debut de chaque part de la forme de la phrase (regle melodie-forme), sa lettre en minuscule (a, b, c ; la continuation d'une sentence : b). Egale et Melangee n'ont que les lettres des phrases. Une part qui ne joue pas (phrase trop courte pour toutes ses lettres) n'est pas ecrite : on ecrit ce qui s'entend. Majuscules pour les phrases, minuscules pour les parts : la convention des analyses de forme (grandes lettres pour les grandes parties)",
+      "niveau": "C",
+      "signe": "Claude, etape AM de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Open Music Theory, Phrase archetypes et The sentence (lettres a, a', b des idees de la phrase), lus le 2026-12-04 (etape ZM) ; PALIER-4.md 4.9 (dessin de lettres au-dessus de la portee de la melodie, demande de Fx du 03/12)",
+        "url": "https://hybrid-pedagogy.github.io/openmusictheory/sentence.html",
+        "licence": "aucun texte repris"
+      },
+      "test": "melodie"
+    },
+    {
       "id": "critique-doublure",
       "titre": "Critique melodie contre accords : la voix haute des accords joue la melodie, a l'unisson, ou a l'octave au-dessous d'une note jugee a la suivante (octaves paralleles, les deux lignes fusionnent). Jugee sur les notes de la melodie de temps fort ou d'au moins un temps, contre la realisation de la case (sans la voix de la basse posee). Avertissement : il signale et propose, ne corrige rien",
       "niveau": "C",
