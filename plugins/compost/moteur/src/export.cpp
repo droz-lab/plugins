@@ -535,8 +535,10 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         auto triees = liste;
         std::stable_sort (triees.begin(), triees.end(), [] (const Note& a, const Note& b) { return a.debut < b.debut; });
         std::vector<NoteRythmee> notesBend;
+        // En vraies noires (etape AL : hors 4/4 la grille de composition est etiree) : la glissade dure une vraie double croche.
+        const double tn = static_cast<double> (ticksNoire);
         for (const auto& note : triees)
-            notesBend.push_back ({ static_cast<double> (note.debut) / tpn, static_cast<double> (note.fin) / tpn, 0, note.hauteur, forceAttaque });
+            notesBend.push_back ({ static_cast<double> (note.debut) / tn, static_cast<double> (note.fin) / tn, 0, note.hauteur, forceAttaque });
         const auto g = glissadesDeLigne (notesBend, rb);
         ContexteBend cb;
         cb.glissades = g.data();
@@ -544,7 +546,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         cb.etendue = rb.etendue;
         for (const auto& m : messagesBend (cb))
         {
-            const auto tick = std::min (fin, static_cast<std::uint32_t> (std::llround (m.date * tpn)));
+            const auto tick = std::min (fin, static_cast<std::uint32_t> (std::llround (m.date * tn)));
             ev.push_back ({ tick, 1, 128, canal, { static_cast<std::uint8_t> (0xE0 | canal), static_cast<std::uint8_t> (m.valeur & 0x7F),
                                                    static_cast<std::uint8_t> ((m.valeur >> 7) & 0x7F) } });
         }

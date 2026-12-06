@@ -239,3 +239,9 @@ add_executable(compost_moteur_batterie_mesures tests/batterie_mesures.cpp)
 target_link_libraries(compost_moteur_batterie_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_batterie_mesures
   COMMAND compost_moteur_batterie_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures du pitch bend de la melodie et des reperes de la forme (chaine 6, etape AM ; regle 17).
+add_executable(compost_moteur_bend_mesures tests/bend_mesures.cpp)
+target_link_libraries(compost_moteur_bend_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_bend_mesures
+  COMMAND compost_moteur_bend_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

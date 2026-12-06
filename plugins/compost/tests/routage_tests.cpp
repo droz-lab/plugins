@@ -193,6 +193,8 @@ struct Banc
                 evenements.push_back ({ total + meta.samplePosition, m.getChannel(), m.getNoteNumber(), m.isNoteOn() });
             else if (m.isController()) // etape AK
                 controles.push_back ({ total + meta.samplePosition, m.getChannel(), m.getControllerNumber(), m.getControllerValue() });
+            else if (m.isPitchWheel()) // etape AM : la molette, avec le nombre de notes deja sorties (l'ordre au meme echantillon)
+                molettes.push_back ({ total + meta.samplePosition, m.getChannel(), m.getPitchWheelValue(), static_cast<int> (evenements.size()) });
         }
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < tailleBloc; ++i)
@@ -244,6 +246,13 @@ struct Banc
         bool operator== (const Controle&) const = default;
     };
     std::vector<Controle> controles;
+    struct Molette // etape AM : les messages de molette sortis
+    {
+        juce::int64 echantillon;
+        int canal, valeur, rang; // rang : nombre d'evenements de notes sortis avant elle
+        bool operator== (const Molette&) const = default;
+    };
+    std::vector<Molette> molettes;
     float crete = 0.0f;
     std::vector<float>* enregistrement = nullptr;
     juce::MidiBuffer midi = [] { juce::MidiBuffer m; m.ensureSize (65536); return m; }(); // jamais realloue cote banc
@@ -7643,8 +7652,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.30.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.30.0 (etape AL)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.31.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.31.0 (etape AM)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7700,9 +7709,10 @@ void etapeAA()
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
         const int nMelodie = PluginProcessor::reglagesDuRole (partieMelodie, rangs);
-        ok = ok && nMelodie == 13 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
+        ok = ok && nMelodie == 14 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
              && std::string (PluginProcessor::idsRoles[rangs[9]]) == "melodie_accents" // etape AH : + les accents
-             && std::string (PluginProcessor::idsRoles[rangs[12]]) == "melodie_ducking"; // etape AK : + les messages
+             && std::string (PluginProcessor::idsRoles[rangs[12]]) == "melodie_ducking" // etape AK : + les messages
+             && std::string (PluginProcessor::idsRoles[rangs[13]]) == "melodie_bend"; // etape AM : + la molette
         verifier (ok, "etape AA : reglagesDuRole complet (Y, YB, ZM compris), muets et redemarrage a aucun role");
     }
 
@@ -9233,7 +9243,7 @@ void etapeAK()
     // aucun pour la batterie), pas ranges dans les emplacements, sauves et relus.
     {
         PluginProcessor p;
-        bool rangs = p.getParameters().size() == 98;
+        bool rangs = p.getParameters().size() >= 98; // etape AM : + melodie_bend apres eux
         for (int r = 0; rangs && r < rolesMessages; ++r)
             rangs = p.getParameters()[86 + 3 * r] == p.apvts.getParameter (PluginProcessor::idsCourbes[r])
                     && p.getParameters()[87 + 3 * r] == p.apvts.getParameter (PluginProcessor::idsNumeros[r])
@@ -9766,6 +9776,299 @@ void etapeAL()
     }
 }
 
+//==============================================================================
+// Etape AM (chaine 6, regles melodie-bend et melodie-forme-lettres) : pitch bend de la melodie, lettres de la forme.
+void etapeAM()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    // Le reglage : apres tous les autres, Eteint par defaut, dix valeurs, suivi par les pupitres (role Melodie), pas range
+    // dans les emplacements, sauve et relu.
+    {
+        PluginProcessor p;
+        auto* q = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("melodie_bend"));
+        const auto& params = p.getParameters();
+        bool hors = true;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            hors = hors && juce::String (PluginProcessor::idsEmplacement[k]) != "melodie_bend";
+        int rangs[PluginProcessor::reglagesParRoleMax] {};
+        const int n = PluginProcessor::reglagesDuRole (partieMelodie, rangs);
+        bool suivi = false;
+        for (int i = 0; i < n; ++i)
+            suivi = suivi || std::string (PluginProcessor::idsRoles[rangs[i]]) == "melodie_bend";
+        const bool forme = q != nullptr && params.size() == 99 && params.getLast() == q && q->choices.size() == 10 && q->getIndex() == 0
+                           && q->choices[2] == juce::String::fromUTF8 ("±2 demi-tons") && q->choices[7] == juce::String::fromUTF8 ("±12 demi-tons");
+        if (q != nullptr)
+            q->setValueNotifyingHost (q->convertTo0to1 (7.0f));
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor r;
+        r.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        auto* qr = dynamic_cast<juce::AudioParameterChoice*> (r.apvts.getParameter ("melodie_bend"));
+        verifier (forme && hors && suivi && qr != nullptr && qr->getIndex() == 7,
+                  "etape AM : melodie_bend en fin de liste (99e), Eteint, dix valeurs, suivi par les pupitres, sauve et relu",
+                  juce::String (params.size()) + " " + juce::String ((int) forme) + juce::String ((int) hors) + juce::String ((int) suivi));
+    }
+
+    // La lecture : un chef qui sort tous les roles, melodie en noires (notes qui se touchent).
+    const auto jouer = [&] (int tailleBloc, int bend, double secondes)
+    {
+        auto b = std::make_unique<Banc> (tailleBloc);
+        b->quatreVoix = false;
+        b->regler ("sortie", 1.0f);
+        for (const char* id : { "muet_basse", "muet_arpege", "muet_batterie" })
+            b->regler (id, 1.0f);
+        b->regler ("melodie_densite", 2.0f); // noires
+        b->regler ("melodie_liees", 1.0f);
+        b->regler ("melodie_bend", static_cast<float> (bend));
+        b->plugin->chef().attendre (20000);
+        b->secondes (secondes);
+        return b;
+    };
+    {
+        const auto a = jouer (512, 0, 4.0);
+        verifier (a->molettes.empty() && ! notesOn (*a, PluginProcessor::roleMelodie + 1).empty(), "etape AM : par defaut, aucune molette (comme la 0.1.30)");
+    }
+    {
+        const long allocs = sonde::compte.load();
+        const auto a = jouer (512, 7, 8.0); // +/-12
+        const long nAlloc = sonde::compte.load() - allocs;
+        const auto b = jouer (97, 7, 8.0);
+        // Chaque attaque de la melodie : la molette du moment (la derniere sortie avant elle). Une note qui suit la
+        // precedente sans silence et d'une autre hauteur part tournee de l'ecart ; toute autre attaque part du centre.
+        int tournees = 0, justes = 0, fausses = 0, autres = 0;
+        int valeur = compost::centreBend;
+        size_t m = 0;
+        juce::int64 finPrecedente = -1;
+        int hauteurPrecedente = -1;
+        std::vector<std::pair<juce::int64, int>> ouvertes;
+        for (const auto& w : a->molettes)
+            autres += w.canal != PluginProcessor::roleMelodie + 1 ? 1 : 0;
+        // La premiere note de chaque cycle ne glisse jamais (le tour d'avant ne compte pas).
+        const auto tableJouee = a->plugin->tableVue();
+        const double cycleNoires = tableJouee.cases * noiresParCase (tableJouee, 4.0);
+        const auto debutDeCycle = [&] (juce::int64 e)
+        {
+            for (int k = 0; k < 64; ++k)
+                if (std::abs (frontiere (*a, k * cycleNoires) - e) <= 1)
+                    return true;
+            return false;
+        };
+        for (size_t i = 0; i < a->evenements.size(); ++i)
+        {
+            while (m < a->molettes.size() && a->molettes[m].rang <= static_cast<int> (i))
+                valeur = a->molettes[m++].valeur;
+            const auto& e = a->evenements[i];
+            if (e.canal != PluginProcessor::roleMelodie + 1)
+                continue;
+            if (! e.on)
+            {
+                finPrecedente = e.echantillon;
+                continue;
+            }
+            const bool touche = hauteurPrecedente >= 0 && finPrecedente >= e.echantillon - 1 && hauteurPrecedente != e.hauteur
+                                && ! debutDeCycle (e.echantillon);
+            const int attendu = touche ? compost::valeurBend (hauteurPrecedente - e.hauteur, 12) : compost::centreBend;
+            tournees += valeur != compost::centreBend ? 1 : 0;
+            (valeur == attendu ? justes : fausses) += 1;
+            hauteurPrecedente = e.hauteur;
+            finPrecedente = -1; // elle sonne
+        }
+        // Apres chaque valeur tournee, le centre revient en une double croche au plus (plus un bloc).
+        const double echParNoire = 48000.0 * 60.0 / a->tete.bpm;
+        int retours = 0, ecarts = 0;
+        for (size_t i = 0; i < a->molettes.size(); ++i)
+        {
+            if (a->molettes[i].valeur == compost::centreBend)
+                continue;
+            if (i == 0 || a->molettes[i - 1].valeur == compost::centreBend)
+            {
+                ++ecarts;
+                for (size_t j = i + 1; j < a->molettes.size(); ++j)
+                    if (a->molettes[j].valeur == compost::centreBend)
+                    {
+                        retours += a->molettes[j].echantillon - a->molettes[i].echantillon <= static_cast<juce::int64> (0.25 * echParNoire) + 2 ? 1 : 0;
+                        break;
+                    }
+            }
+        }
+        verifier (tournees > 0 && fausses == 0 && autres == 0,
+                  "etape AM : chaque attaque qui suit sans silence part tournee de l'ecart (+/-12), les autres du centre, canal de la melodie seulement",
+                  juce::String (tournees) + " tournees, " + juce::String (justes) + " justes, " + juce::String (fausses) + " fausses, " + juce::String (autres) + " autres");
+        verifier (ecarts > 0 && retours == ecarts, "etape AM : chaque glissade revient au centre en une double croche",
+                  juce::String (retours) + " sur " + juce::String (ecarts));
+        const auto jusqua = std::min (a->total, b->total) - 2048;
+        std::vector<Banc::Molette> ma, mb;
+        for (const auto& w : a->molettes)
+            if (w.echantillon < jusqua)
+                ma.push_back ({ w.echantillon, w.canal, w.valeur, 0 });
+        for (const auto& w : b->molettes)
+            if (w.echantillon < jusqua)
+                mb.push_back ({ w.echantillon, w.canal, w.valeur, 0 });
+        verifier (! ma.empty() && ma == mb, "etape AM : memes molettes aux memes echantillons, blocs de 512 et de 97",
+                  juce::String (static_cast<int> (ma.size())) + " / " + juce::String (static_cast<int> (mb.size())));
+        // Le RPN 0 annonce +/-12 au depart, puis le RPN nul.
+        int rpn = 0;
+        for (const auto& c : a->controles)
+            rpn += c.canal == PluginProcessor::roleMelodie + 1 && ((c.numero == 101 && c.valeur == 0) || (c.numero == 100 && c.valeur == 0) || (c.numero == 6 && c.valeur == 12)
+                                                  || (c.numero == 101 && c.valeur == 127)) ? 1 : 0;
+        verifier (rpn == 4 && a->controles.size() == 6, "etape AM : le RPN 0 (+/-12) une fois au depart", juce::String (static_cast<int> (a->controles.size())));
+       #if COMPOST_SONDE
+        verifier (nAlloc == 0, "etape AM : aucune allocation dans processBlock avec la molette", juce::String (nAlloc));
+       #endif
+        juce::ignoreUnused (nAlloc);
+        // Le clip glisse de la melodie : le RPN, la molette, fini au centre.
+        const auto clip = a->plugin->ecrireClip (PluginProcessor::roleMelodie);
+        int mClip = 0, rpnClip = 0, derniere = -1;
+        {
+            juce::MidiFile f;
+            juce::FileInputStream in (clip);
+            if (in.openedOk() && f.readFrom (in) && f.getNumTracks() > 0)
+                for (const auto* e : *f.getTrack (0))
+                {
+                    if (e->message.isPitchWheel())
+                    {
+                        ++mClip;
+                        derniere = e->message.getPitchWheelValue();
+                    }
+                    if (e->message.isController() && e->message.getControllerNumber() == 6 && e->message.getControllerValue() == 12)
+                        ++rpnClip;
+                }
+        }
+        clip.deleteFile();
+        verifier (mClip > 0 && rpnClip == 1 && derniere == compost::centreBend, "etape AM : le clip glisse porte le RPN et la molette, fini au centre",
+                  juce::String (mClip));
+    }
+    {
+        // Remise a zero garantie : a l'arret, molette eteinte en route, melodie muette, contournement, en pleine glissade.
+        const auto auMilieu = [] (Banc& b)
+        {
+            // Avance jusqu'a une molette tournee (au plus 8 s).
+            for (int i = 0; i < 1000; ++i)
+            {
+                b.bloc();
+                if (! b.molettes.empty() && b.molettes.back().valeur != compost::centreBend)
+                    return true;
+            }
+            return false;
+        };
+        bool ok = true;
+        juce::String detail;
+        for (int cas = 0; cas < 4; ++cas)
+        {
+            auto b = jouer (64, 7, 0.0);
+            const bool milieu = auMilieu (*b);
+            if (cas == 0)
+                b->tete.lecture = false;
+            else if (cas == 1)
+                b->regler ("melodie_bend", 0.0f);
+            else if (cas == 2)
+                b->regler ("muet_melodie", 1.0f);
+            const auto avant = b->molettes.size();
+            if (cas == 3)
+            {
+                juce::AudioBuffer<float> audio (2, 64);
+                juce::MidiBuffer midi;
+                b->plugin->processBlockBypassed (audio, midi);
+                for (const auto meta : midi)
+                    if (meta.getMessage().isPitchWheel())
+                        b->molettes.push_back ({ 0, meta.getMessage().getChannel(), meta.getMessage().getPitchWheelValue(), 0 });
+            }
+            b->secondes (2.0);
+            const bool centre = b->molettes.size() > avant && b->molettes[avant].valeur == compost::centreBend;
+            const bool plusRien = cas == 3 || b->molettes.size() == avant + 1; // contournement : la lecture repart ensuite
+            ok = ok && milieu && centre && plusRien;
+            detail << cas << ":" << (int) milieu << (int) centre << (int) plusRien << " ";
+        }
+        verifier (ok, "etape AM : en pleine glissade, arret, molette eteinte, melodie muette, contournement : la molette revient au centre", detail);
+    }
+    {
+        // L'Ecoute suit la molette : a la meme crete pres, un son entendu (la note glisse, pas de clic hors borne).
+        auto b = jouer (512, 7, 0.0);
+        b->regler ("temoin", 100.0f);
+        b->secondes (6.0);
+        verifier (b->crete > 0.02f && b->crete <= 1.0f && ! b->molettes.empty(), "etape AM : l'Ecoute joue la melodie qui glisse, bornee", juce::String (b->crete, 3));
+    }
+
+    // Les lettres de la forme dans la table : aaba sur des phrases de 4 mesures, 8 accords.
+    {
+        const auto& base = compost_plugin::baseEmbarquee();
+        const auto lettres = [&] (int forme, int phrase)
+        {
+            Reglages r;
+            r.accords = 8;
+            r.melodieForme = forme;
+            r.melodiePhrase = phrase;
+            auto t = std::make_unique<Table>();
+            std::string e;
+            juce::String s;
+            if (! composerTable (base, r, *t, e) || t->nbMelodie == 0)
+                return juce::String ("?") + juce::String (e);
+            for (int i = 0; i < t->nbReperes; ++i)
+            {
+                const auto& x = t->reperes[i];
+                if (x.phrase != 0)
+                    s << "|" << (x.phrase == 2 ? "A'" : "A") << "@" << juce::String (x.debut, 1);
+                if (x.lettre != 0)
+                    s << juce::String::charToString (static_cast<juce::juce_wchar> (x.lettre));
+            }
+            return s;
+        };
+        const auto aaba = lettres (2, 4), egale = lettres (0, 4), sentence = lettres (5, 4);
+        verifier (aaba == "|A@0.0aab|A'@4.0aab" && egale == "|A@0.0|A'@4.0" && sentence == "|A@0.0aab|A'@4.0aab",
+                  "etape AM : reperes de la forme dans la table (aaba, Egale, Sentence ; phrases de 4 mesures)", aaba + " " + egale + " " + sentence);
+    }
+    // La portee de la melodie : ses lettres au-dessus, sur un chef (Melodie affichee) et un pupitre Melodie. Captures.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        b.regler ("accords", 8.0f);
+        b.regler ("melodie_forme", 2.0f); // aaba
+        b.regler ("melodie_bend", 7.0f);
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        bool ok = false;
+        juce::String detail;
+        if (auto* editeur = dynamic_cast<PluginEditor*> (ed.get()))
+        {
+            p.rafraichirTableAffichee();
+            p.afficherRole (partieMelodie);
+            p.ouvrirPlus (partieMelodie, true);
+            editeur->adapter();
+            editeur->resized();
+            (void) ed->createComponentSnapshot (ed->getLocalBounds());
+            const int lettresVues = editeur->cycleInterne().lettresDessinees;
+            const bool cache = ! editeur->menuBend().isVisible();
+            editeur->boutonMessages().onClick();
+            editeur->adapter();
+            const bool montre = editeur->menuBend().isVisible() && editeur->menuBend().getTooltip().isNotEmpty()
+                                && editeur->getLocalBounds().contains (editeur->menuBend().getBoundsInParent())
+                                && editeur->menuBend().getText() == juce::String::fromUTF8 ("±12 demi-tons");
+            (void) ed->createComponentSnapshot (ed->getLocalBounds());
+            ecrire (*ed, "compost-am-chef-melodie-100.png", 2.0f);
+            editeur->choisirEchelle (0.75f);
+            ecrire (*ed, "compost-am-chef-melodie-75.png", 2.0f);
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-am-chef-melodie-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+            ok = lettresVues >= 6 && cache && montre;
+            detail << lettresVues << " lettres, " << (int) cache << (int) montre;
+            p.editorBeingDeleted (ed.get());
+        }
+        verifier (ok, "etape AM : lettres de la forme au-dessus de la melodie ; Pitch bend dans Regler de la melodie, avec son info-bulle", detail);
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -9817,6 +10120,7 @@ int main()
     lancer ("etapeAJ", etapeAJ);
     lancer ("etapeAK", etapeAK);
     lancer ("etapeAL", etapeAL);
+    lancer ("etapeAM", etapeAM);
 
     {
         Banc b;
