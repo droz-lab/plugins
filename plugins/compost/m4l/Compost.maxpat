@@ -176,9 +176,10 @@
         "Accords",
         "Arpege",
         "Melodie",
-        "Batterie"
+        "Batterie",
+        "Nappe"
        ],
-       "parameter_mmax": 4
+       "parameter_mmax": 5
       }
      },
      "varname": "Role"
@@ -319,16 +320,17 @@
     "box": {
      "id": "tii",
      "maxclass": "newobj",
-     "text": "t i i",
+     "text": "t i i i",
      "patching_rect": [
       320,
       76,
-      40,
+      50,
       22
      ],
      "numinlets": 1,
-     "numoutlets": 2,
+     "numoutlets": 3,
      "outlettype": [
+      "int",
       "int",
       "int"
      ]
@@ -406,6 +408,62 @@
      "outlettype": [
       "int",
       "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "estnap",
+     "maxclass": "newobj",
+     "text": "== 5",
+     "patching_rect": [
+      480,
+      90,
+      40,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "chgn",
+     "maxclass": "newobj",
+     "text": "change",
+     "patching_rect": [
+      480,
+      104,
+      50,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "int",
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "pn",
+     "maxclass": "newobj",
+     "text": "pak 100 0.",
+     "patching_rect": [
+      480,
+      132,
+      66,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -512,6 +570,54 @@
      ],
      "destination": [
       "tii",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "tii",
+      2
+     ],
+     "destination": [
+      "estnap",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "estnap",
+      0
+     ],
+     "destination": [
+      "chgn",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "chgn",
+      0
+     ],
+     "destination": [
+      "pn",
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "pn",
+      0
+     ],
+     "destination": [
+      "vst",
       0
      ]
     }

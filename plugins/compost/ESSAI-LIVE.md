@@ -212,3 +212,25 @@ que les lettres de la forme se lisent sur la portee.
    Egale : "A", "A'" seulement.
 
 Noter : l'etendue qui sonne le mieux, si la double croche est trop courte ou trop longue, si le synthe a compris le RPN.
+
+
+## Etape AN : role Nappe (0.1.32, a faire dans le Set de test)
+
+But : verifier que la nappe tient les accords en notes longues, larges et liees, sur son canal, et que le device Max la
+choisit.
+
+1. Piste Accords (chef). Nouvelle piste MIDI avec Compost (ou le device Max refait, `m4l/Compost.amxd`), Mode Pupitre,
+   en haut "joue" : Nappe (device : Role Nappe). Apres lui, un synthe de pad (Wavetable, preset "Pad", attaque lente).
+2. Lecture : un accord tenu par case, 4 voix ; les notes communes (la et do de i a VI) continuent sans etre rejouees.
+   Sur la portee Nappe du chef (sous les Accords), les rondes liees.
+3. Ouverture : Serree, Ouverte, Large. Le pad s'ouvre ; chaque voix bouge peu d'un accord a l'autre. Voix 6 : plus riche.
+4. Motif : Par accord (le pad repart a chaque accord, un souffle avant), Par mesure (avec des accords de 4 mesures, il
+   repart a chaque barre). Place Au-dessus : une octave plus haut.
+5. Chef en Sortie "Tous les roles" : la nappe sort au canal 5. Une piste qui ecoute ce canal (Port MIDI ou routage de
+   Live) la joue seule. Le haut-parleur de la portee Nappe la fait taire.
+6. Device Max : passer le Role de Nappe a Batterie puis a Accords : la piste suit (Nappe et Batterie ne jouent jamais
+   ensemble). Arreter la lecture : plus aucune note ne tient.
+7. Glisser le clip de la Nappe dans une piste : ses notes longues.
+
+Noter : l'ouverture qui sonne le mieux, la respiration en Par accord (trop courte ?), la place par rapport a la melodie,
+un reglage qui manque (octave, etendue, nappe propre a chaque partie de la forme ?).

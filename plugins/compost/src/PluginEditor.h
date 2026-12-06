@@ -227,8 +227,9 @@ public:
     /** Le son de l'accord de la case k de la table le plus proche de "y" sur la portee Accords (tests : la geometrie de
         la prise). */
     int cibleSous (const compost_plugin::Table&, const Geometrie&, int k, int hauteur, float y) const;
-    static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieAccords, compost_plugin::partieBasse, compost_plugin::partieArpege,
-                                                            compost_plugin::partieMelodie, compost_plugin::partieBatterie };
+    // Etape AN : la Nappe juste sous les Accords (elle tient les memes accords).
+    static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieAccords, compost_plugin::partieNappe, compost_plugin::partieBasse,
+                                                            compost_plugin::partieArpege, compost_plugin::partieMelodie, compost_plugin::partieBatterie };
     static constexpr float largeurNoms = 150.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
 
@@ -651,6 +652,12 @@ public:
         juce::Component* x[] = { &melodiePassage, &melodieSilences, &melodieLiees, &melodieGlide };
         return *x[juce::jlimit (0, 3, k)];
     }
+    // Etape AN (tests) : les reglages de la nappe (0 motif, 1 voix, 2 ouverture, 3 place).
+    juce::Component& reglageNappe (int k) noexcept
+    {
+        juce::Component* x[] = { &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace };
+        return *x[juce::jlimit (0, 3, k)];
+    }
     juce::Button& boutonEnchainer() noexcept { return enchainer; }
     juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
     juce::ComboBox& menuTonique() noexcept { return tonique; }
@@ -778,6 +785,9 @@ private:
     juce::ComboBox batteriePatron;
     std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1
     Crans batterieBasseKick, batterieRemplissage, batterieVitesse; // vitesse : etape YB
+    // Etape AN : la nappe. Le motif (menu sous le curseur de la colonne), puis voix, ouverture et place en facade.
+    juce::ComboBox nappeMotif;
+    Crans nappeVoix, nappeOuverture, nappePlace;
     // Etape AG (question 6 b du 05/12) : swing, force des fantomes et ouverture du charley de la batterie ; le ternaire de
     // toute la piste (question 25 a) dans le bandeau superieur d'un chef.
     juce::Slider batterieSwing { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
@@ -814,7 +824,7 @@ private:
     void releverPorts (bool relire);
     std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider ecoute { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // ex-"Temoin" (retour 14)
-    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie, clipBatterie; // un fichier MIDI par role
+    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie, clipBatterie, clipNappe; // un fichier MIDI par role
 
     using AttacheMenu = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using AttacheCurseur = juce::AudioProcessorValueTreeState::SliderAttachment;

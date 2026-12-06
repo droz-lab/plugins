@@ -2,7 +2,7 @@
 # Heberge Compost (VST3) dans un vst~ et envoie son MIDI au synthe place apres lui sur la meme piste.
 # python3 build.py ecrit Compost.amxd et Compost.maxpat a cote.
 # Pose du .amxd : User Library/Presets/MIDI Effects/Max MIDI Effect/.
-# Face : Mode (Chef, Pupitre), Role (Basse, Accords, Arpege, Melodie, Batterie), bouton Ouvrir (fenetre de Compost).
+# Face : Mode (Chef, Pupitre), Role (Basse, Accords, Arpege, Melodie, Batterie, Nappe), bouton Ouvrir (fenetre de Compost).
 # Les menus du device font foi : un changement fait dans la fenetre de Compost n'y remonte pas.
 # vst~ : parametre n (compte a partir de 1) regle par la liste "n valeur", valeur normalisee 0..1.
 # Ordre des parametres de Compost (PluginProcessor.cpp) : 1 mode, 2 role (ancien, Basse ou Accords), ..., 33 partie
@@ -16,6 +16,9 @@
 # fenetre de Compost le reste) ; pour sortir d'une Batterie choisie dans la fenetre, cliquer une portee, ou passer le
 # menu sur Batterie puis sur le role voulu.
 # Les quatre premiers choix gardent leur rang : un Set fait avec l'ancien device retrouve son role.
+# Etape AN (chaine 6) : un sixieme choix, Nappe, relie au 100e parametre ("nappe", oui / non), comme Batterie : "100 1."
+# (Nappe) ou "100 0." (un autre role) quand ce oui / non change, avant "48" et "33". Batterie et Nappe s'excluent dans
+# Compost (allumer l'une eteint l'autre).
 # La 4e sortie de vst~ (index 4 avec 2 sorties audio) porte le MIDI du plugin.
 import json, struct
 
@@ -63,7 +66,7 @@ ui("mode", "live.menu", [200, 60, 100, 15], 1, 3, ["", "", "float"], [4, 34, 90,
    parameter_enable=1, saved_attribute_attributes=saved("Mode", "Mode", ["Chef", "Pupitre"]),
    varname="Mode")
 ui("role", "live.menu", [320, 60, 100, 15], 1, 3, ["", "", "float"], [4, 70, 90, 15],
-   parameter_enable=1, saved_attribute_attributes=saved("Role", "Role", ["Basse", "Accords", "Arpege", "Melodie", "Batterie"]),
+   parameter_enable=1, saved_attribute_attributes=saved("Role", "Role", ["Basse", "Accords", "Arpege", "Melodie", "Batterie", "Nappe"]),
    varname="Role")
 ui("lm", "comment", [200, 40, 60, 20], 1, 0, [], [4, 20, 60, 14], text="Mode", fontsize=9.0)
 ui("lr", "comment", [320, 40, 60, 20], 1, 0, [], [4, 56, 60, 14], text="Role", fontsize=9.0)
@@ -76,12 +79,20 @@ obj("pr", "pak 33 0.", [320, 160, 60, 22], 2, 1, [""])
 line("mode", 0, "pm", 1)
 # Role : t i i sort a droite d'abord. A droite : == 4 (Batterie ?) vers le parametre 48. A gauche : les roles 0 a 3
 # seulement (split) vers "partie" ; Batterie (4) ne touche pas a "partie" (la piste y revient quand on en sort).
-obj("tii", "t i i", [320, 76, 40, 22], 1, 2, ["int", "int"])
+obj("tii", "t i i i", [320, 76, 50, 22], 1, 3, ["int", "int", "int"])
 obj("estbat", "== 4", [400, 90, 40, 22], 2, 1, ["int"])
 obj("chg", "change", [400, 104, 50, 22], 1, 3, ["", "int", "int"])
 obj("pb", "pak 48 0.", [400, 132, 60, 22], 2, 1, [""])
 obj("split", "split 0 3", [320, 104, 60, 22], 3, 2, ["int", "int"])
+# Etape AN : la sortie de droite d'abord : == 5 (Nappe ?) vers le parametre 100 ; puis celle du milieu (Batterie).
+obj("estnap", "== 5", [480, 90, 40, 22], 2, 1, ["int"])
+obj("chgn", "change", [480, 104, 50, 22], 1, 3, ["", "int", "int"])
+obj("pn", "pak 100 0.", [480, 132, 66, 22], 2, 1, [""])
 line("role", 0, "tii", 0)
+line("tii", 2, "estnap", 0)
+line("estnap", 0, "chgn", 0)
+line("chgn", 0, "pn", 1)
+line("pn", 0, "vst", 0)
 line("tii", 1, "estbat", 0)
 line("estbat", 0, "chg", 0)
 line("chg", 0, "pb", 1)

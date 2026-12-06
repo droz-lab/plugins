@@ -434,12 +434,17 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `voix.imposees` | non | Notes imposees (regle `voix-note-imposee`) : une liste de `{ "accord": 3, "voix": 2, "note": "mi4" }`, accord = rang dans la piece entiere a partir de 1, voix a partir de 1 (1 = la plus grave ; sans `voix` : une voix quelconque), note de do-1 a sol9. L'accord doit porter cette hauteur ; la conduite se refait autour. Impossible : erreur qui nomme le champ et la regle. Defaut : aucune |
 | `voix.elastiques` | non | `true` : voix elastiques, le nombre de voix suit les roles poses (trois voix d'accord sous la melodie, au-dessus de do3 avec une basse ; une basse qui ne suit pas le motif joue a part). Avec `nombre` auto, sans `tessitures` ni profil qui impose ses voix. Defaut `false` (regles `voix-elastiques`, `voix-basse-libre`) |
 | `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
-| `export.sorties` | non | avec des roles : `roles` (defaut : Basse 1, Accords 2, Arpege 3, Melodie 4), `un-canal` (une piste, canal 1), `voix-separees` (une piste et un canal par voix monophonique, le 10 saute) (regle `export-sorties`) |
+| `export.sorties` | non | avec des roles : `roles` (defaut : Basse 1, Accords 2, Arpege 3, Melodie 4, Nappe 5, Batterie 10), `un-canal` (une piste, canal 1), `voix-separees` (une piste et un canal par voix monophonique, le 10 saute) (regle `export-sorties`) |
 | `export.velocite` | non | de 1 a 127, defaut 80 |
-| `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse`, `arpege`, `melodie` (etape O) ou `batterie` (etape T) |
+| `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse`, `arpege`, `melodie` (etape O), `batterie` (etape T) ou `nappe` (etape AN) |
 | `roles.basse.jeu` | non | `motif` (defaut : le rythme de la ligne de basse de `harmonie.motif`, tenue sans motif), `tenue`, `pulsee`, `fondamentale-quinte`, `octaves`, `marchante` (regle `basse-jeu`) |
 | `roles.basse.approche` | non | note avant chaque changement d'accord : `aucune`, `diatonique`, `quinte`, `chromatique`, `corpus` (poids de FiloBass). Defaut : `diatonique` en `marchante`, `aucune` sinon (regles `basse-approche`, `basse-approche-corpus`) |
 | `roles.basse.registre` | non | `["mi1", "sol3"]` par defaut, au moins une octave (regle `basse-registre`) |
+| `roles.nappe` | non | etape AN : la nappe, accords tenus en voix larges au-dessus de la basse (regles `nappe-*`) ; piste Nappe au canal 5 (une par voix en `voix-separees`), pas de partie MusicXML. `{}` : les defauts |
+| `roles.nappe.voix` | non | 3 a 6, defaut 4 (regle `nappe-disposition`) |
+| `roles.nappe.ouverture` | non | `serree`, `ouverte` (defaut, drop 2), `large` (drop 2 + 4) |
+| `roles.nappe.motif` | non | `tenue` (defaut : notes communes liees), `accord`, `mesure` (reattaque, regle `nappe-motif`) |
+| `roles.nappe.place` | non | `autour` (defaut, centre mi4, au-dessus de sol2) ou `dessus` (une octave plus haut) (regle `nappe-registre`) |
 | `roles.arpege.ordre` | non | `montant` (defaut), `descendant`, `montant-descendant`, `montant-descendant-repete`, `convergent`, `divergent`, `pivot-grave`, `pivot-aigu`, `alberti`, `melange` (regles `arpege-ordre`, `arpege-alberti`) |
 | `roles.arpege.vitesse` | non | `1/4`, `1/8`, `1/16` (defaut), `1/32`, suivis ou non de `t` (triolet) ou `.` (pointe ; pas de `1/32.`) |
 | `roles.arpege.octaves` | non | 1 (defaut) a 4 |

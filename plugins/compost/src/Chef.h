@@ -174,10 +174,17 @@ constexpr int partieBasse = 0, partieAccords = 1, partieArpege = 2, partieMelodi
 // Batterie (etape V, PALIER-4.md 7.2) : un cinquieme role, hors du reglage "partie" (quatre valeurs, que le device Max
 // regle en k / 3 : lui en ajouter une deplacerait Arpege et Melodie dans les Sets existants). Un pupitre joue la batterie
 // quand son reglage "batterie" est allume ; il sort sur le canal 10 (General MIDI, regle batterie-gm).
-constexpr int partieBatterie = 4, nbRoles = 5;
-// Etape AF : la ligne des ornements d'accords (pas un role : elle joue avec les Accords, sur leur canal).
-constexpr int partieOrnements = 5;
-constexpr int canalBatterie = 10;
+constexpr int partieBatterie = 4;
+// Etape AN : la Nappe, sixieme role, hors du reglage "partie" comme la batterie (reglage "nappe", oui / non). Elle sort sur
+// le canal 5 (comme a l'export du moteur : basse 1, accords 2, arpege 3, melodie 4, nappe 5, batterie 10).
+constexpr int partieNappe = 5, nbRoles = 6;
+// Etape AF : la ligne des ornements d'accords (pas un role : elle joue avec les Accords, sur leur canal). Etape AN : 6
+// (5 est la nappe) ; ce rang n'est garde nulle part (ni etat ni reglage).
+constexpr int partieOrnements = 6;
+constexpr int canalBatterie = 10, canalNappe = 5;
+// Etape AN (regles nappe-*) : les reglages de la nappe, rangs des menus = valeurs du moteur (compost::OuvertureNappe,
+// MotifNappe, PlaceNappe). Voix : 3 a 6.
+constexpr int voixNappeDefaut = 4, nbOuverturesNappe = 3, ouvertureNappeDefaut = 1, nbMotifsNappe = 3, nbPlacesNappe = 2;
 // Les patrons proposes (savoir/batterie/patrons.json, sans les remplissages), dans un ordre fige : le rang est la valeur
 // du reglage "batterie_patron". Un patron ajoute a la base s'ajoute en fin de liste.
 extern const char* const patronsDuPlugin[];
@@ -335,6 +342,11 @@ struct Reglages
     int tonalite = tonaliteReglee;
     int passage = 0;
     int toniquePrincipale = -1, gammePrincipale = -1;
+    // Etape AN : la nappe (toujours calculee : un pupitre Nappe ou "Tous les roles" la joue).
+    int nappeVoix = voixNappeDefaut;
+    int nappeOuverture = ouvertureNappeDefaut; // serree, ouverte, large
+    int nappeMotif = 0;                        // tenue, par accord, par mesure
+    int nappePlace = 0;                        // autour, dessus
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -492,6 +504,9 @@ struct Table
     // Batterie (etape V) : compost::jouerBatterie, hauteur = numero General MIDI de l'instrument, memes dates en cases.
     int nbBatterie = 0;
     NoteLigne batterie[notesBatterieMax] {}; // etape YB : notesBatterieMax
+    // Etape AN : la nappe (compost::composerNappe), polyphonique, memes dates en cases.
+    int nbNappe = 0;
+    NoteLigne nappe[notesLigneMax] {};
     char alerteBatterie[128] {}; // batterie refusee (aucun patron dans la mesure de l'hote) : vide sinon
     char infoBatterie[128] {};   // etape AL : le patron joue a la place de celui choisi (autre mesure) ; vide sinon
     double mesureLignes = 4.0;
@@ -552,11 +567,13 @@ inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
                          : partie == partieArpege ? t.arpege
                          : partie == partieMelodie ? t.melodie
                          : partie == partieBatterie ? t.batterie
+                         : partie == partieNappe ? t.nappe
                          : partie == partieOrnements ? t.ornements : nullptr;
     const int nb = partie == partieBasse ? t.nbBasse
                    : partie == partieArpege ? t.nbArpege
                    : partie == partieMelodie ? t.nbMelodie
                    : partie == partieBatterie ? t.nbBatterie
+                   : partie == partieNappe ? t.nbNappe
                    : partie == partieOrnements ? t.nbOrnements : 0;
     const int max = partie == partieBatterie ? notesBatterieMax : notesLigneMax;
     n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > max ? max : nb));

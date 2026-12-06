@@ -171,7 +171,7 @@ struct Banc
         // Etape AA (question 9) : la sortie 1 devient "Tous les roles". Les tests ecrits pour l'ancienne "4 voix" (basse et
         // accords) la retrouvent : arpege, melodie et batterie muets. etapeAA essaie "Tous les roles" sans muet.
         if (std::string (id) == "sortie" && valeur > 0.5f && quatreVoix)
-            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie" })
+            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe" }) // etape AN : + la nappe
                 if (auto* m = plugin->apvts.getParameter (muet))
                     m->setValueNotifyingHost (1.0f);
         plugin->synchroniserPartie(); // ce que fait la minuterie de l'instance (20 fois par seconde) : "role" et "partie" se suivent
@@ -4999,7 +4999,7 @@ void etapeW()
     {
         PluginProcessor neuf;
         bool muets = true;
-        for (int r = 0; r < nbRoles; ++r)
+        for (int r = 0; r < partieNappe; ++r) // etape AN : le muet de la nappe est en fin de liste
             muets = muets && idDe (neuf, 49 + r) == PluginProcessor::idsMuets[r] && ! neuf.muet (r);
         const auto patch = juce::File (COMPOST_TESTS).getSiblingFile ("m4l").getChildFile ("Compost.maxpat").loadFileAsString();
         verifier (idDe (neuf, 32) == "partie" && idDe (neuf, 47) == "batterie" && idDe (neuf, 48) == "redemarrage" && muets
@@ -5052,10 +5052,12 @@ void etapeW()
         relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
         relu.synchroniserEmplacement(); // l'emplacement courant est rappele
         relu.synchroniserEmplacement();
-        verifier (retires == 9 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
-                      && relu.porteesVues() == (1 << nbRoles) - 1 && valeur (relu, "batterie_patron") == 1,
-                  "etape W : etat 0.1.10 rouvert : redemarrage Mesure, rien de muet, toutes les portees, patron de batterie garde",
-                  juce::String (retires) + " " + juce::String (valeur (relu, "batterie_patron")));
+        verifier (retires == 10 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
+                      && relu.porteesVues() == ((1 << nbRoles) - 1 & ~(1 << partieNappe)) && relu.muet (partieNappe) // etape AN
+                      && valeur (relu, "batterie_patron") == 1,
+                  "etape W : etat 0.1.10 rouvert : redemarrage Mesure, rien de muet, toutes les portees (la nappe, venue apres, muette et retiree), patron de batterie garde",
+                  juce::String (retires) + " " + juce::String (valeur (relu, "batterie_patron")) + " " + juce::String (relu.porteesVues()) + " "
+                      + juce::String ((int) relu.muet (partieNappe)) + juce::String ((int) relu.muet (partieBasse)) + juce::String (valeur (relu, "redemarrage")));
         // Et un etat de la 0.1.11 revient tel quel (portees, muet, redemarrage, patron par emplacement).
         PluginProcessor a;
         a.poserPortee (partieArpege, false);
@@ -5353,8 +5355,9 @@ void etapeW()
             for (int i = 0; i < geo.n; ++i)
             {
                 const auto& r = geo.rangees[static_cast<size_t> (i)];
-                boutons = boutons && r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible() && cycle.boutonRetirer (r.role).isVisible()
-                          && r.zone.toNearestInt().contains (cycle.boutonMuet (r.role).getBounds()) && r.zone.getHeight() > 30.0f;
+                const bool b = r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible() && cycle.boutonRetirer (r.role).isVisible()
+                          && r.zone.toNearestInt().contains (cycle.boutonMuet (r.role).getBounds()) && r.zone.getHeight() > 22.0f; // etape AN : six portees (30 avant)
+                boutons = boutons && b;
             }
             boutons = boutons && ! cycle.boutonAjouter().isVisible();
             ecrire (*ed, "compost-w-chef-100.png", 2.0f);
@@ -5414,15 +5417,16 @@ void etapeW()
             const bool remise = cycle.porteesDessinees == nbRoles && ! p.muet (partieArpege) && ! cycle.boutonAjouter().isVisible()
                                 && p.apvts.getRawParameterValue ("arpege_gate")->load() == gate;
             // La derniere portee ne se retire pas ; retirer celle du role de la piste fait passer la piste a la premiere qui reste.
-            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie })
+            for (const int r : { partieNappe, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe
                 cycle.retirer (r);
             cycle.retirer (partieAccords);
             const bool derniere = p.porteesVues() == (1 << partieAccords) && ! cycle.boutonRetirer (partieAccords).isVisible();
-            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie })
+            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie }) // la nappe reste retiree
                 cycle.ajouter (r);
             cycle.retirer (partieAccords);
             p.synchroniserPartie();
             const bool passe = p.roleDeLaPiste() == partieBasse;
+            cycle.ajouter (partieNappe);
             cycle.ajouter (partieAccords);
             p.choisirRole (partieAccords);
             p.synchroniserPartie();
@@ -5618,7 +5622,7 @@ void etapeWB()
             reglagesDAvantY (p);
             p.apvts.getParameter ("communes")->setValueNotifyingHost (communes);
             p.apvts.getParameter ("sortie")->setValueNotifyingHost (1.0f); // la basse et les accords (etape AA : Tous les roles,
-            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie" })   // les autres roles muets, comme Banc)
+            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe" }) // les autres roles muets, comme Banc)
                 p.apvts.getParameter (muet)->setValueNotifyingHost (1.0f);
             juce::String erreur;
             p.saisirCase (0, "i", erreur);
@@ -7652,8 +7656,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.31.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.31.0 (etape AM)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.32.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.32.0 (etape AN)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7704,7 +7708,7 @@ void etapeAA()
         bool ok = true;
         for (int i = 0; i < Partage::nbReglagesRoles; ++i)
         {
-            const bool muetOuRedemarrage = i >= 16 && i <= 21;
+            const bool muetOuRedemarrage = (i >= 16 && i <= 21) || i == 49; // etape AN : muet_nappe au rang 49
             ok = ok && compte[i] == (muetOuRedemarrage ? 0 : 1);
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
@@ -7844,6 +7848,8 @@ void etapeAA()
             attendus.insert (4);
         if (t.nbBatterie > 0)
             attendus.insert (canalBatterie);
+        if (t.nbNappe > 0) // etape AN
+            attendus.insert (canalNappe);
         b.tete.lecture = false;
         b.bloc();
         juce::String d;
@@ -9458,7 +9464,7 @@ void etapeAK()
                 editeur->adapter();
                 const auto cadre = editeur->cadreDesMotifs();
                 const bool bouton = editeur->boutonMessages().isVisible();
-                if (role == partieBatterie)
+                if (role == partieBatterie || role == partieNappe) // etape AN : pas de messages pour la nappe
                 {
                     ok = ok && ! bouton;
                     continue;
@@ -9806,7 +9812,7 @@ void etapeAM()
         bool suivi = false;
         for (int i = 0; i < n; ++i)
             suivi = suivi || std::string (PluginProcessor::idsRoles[rangs[i]]) == "melodie_bend";
-        const bool forme = q != nullptr && params.size() == 99 && params.getLast() == q && q->choices.size() == 10 && q->getIndex() == 0
+        const bool forme = q != nullptr && params.size() >= 99 && params[98] == q // etape AN : la nappe apres elle && q->choices.size() == 10 && q->getIndex() == 0
                            && q->choices[2] == juce::String::fromUTF8 ("±2 demi-tons") && q->choices[7] == juce::String::fromUTF8 ("±12 demi-tons");
         if (q != nullptr)
             q->setValueNotifyingHost (q->convertTo0to1 (7.0f));
@@ -10069,6 +10075,210 @@ void etapeAM()
     }
 }
 
+//==============================================================================
+// Etape AN (paliers/CHAINE-6.md ; regles nappe-*) : le role Nappe.
+void etapeAN()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    // Les reglages : en fin de liste (les rangs d'avant ne bougent pas : le device Max parle par rang), "nappe" au 100e,
+    // suivis par les pupitres, hors des emplacements, sauves et relus.
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        const auto idDe = [&] (int rang)
+        {
+            auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
+            return r != nullptr ? r->getParameterID() : juce::String();
+        };
+        const bool rangs = params.size() == 105 && idDe (47) == "batterie" && idDe (32) == "partie" && idDe (98) == "melodie_bend"
+                           && idDe (99) == "nappe" && idDe (100) == "muet_nappe" && idDe (101) == "nappe_voix" && idDe (102) == "nappe_ouverture"
+                           && idDe (103) == "nappe_motif" && idDe (104) == "nappe_place";
+        bool hors = true;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            hors = hors && ! juce::String (PluginProcessor::idsEmplacement[k]).startsWith ("nappe");
+        int r[PluginProcessor::reglagesParRoleMax] {};
+        const int n = PluginProcessor::reglagesDuRole (partieNappe, r);
+        bool suivis = n == 4;
+        for (int i = 0; i < n; ++i)
+            suivis = suivis && juce::String (PluginProcessor::idsRoles[r[i]]).startsWith ("nappe_");
+        const auto defauts = p.reglagesParametres();
+        const bool neufs = defauts.nappeVoix == 4 && defauts.nappeOuverture == 1 && defauts.nappeMotif == 0 && defauts.nappePlace == 0
+                           && p.roleDeLaPiste() == partieAccords && std::string (PluginProcessor::idsMuets[partieNappe]) == "muet_nappe";
+        p.apvts.getParameter ("nappe_voix")->setValueNotifyingHost (p.apvts.getParameter ("nappe_voix")->convertTo0to1 (6.0f));
+        p.apvts.getParameter ("nappe_place")->setValueNotifyingHost (1.0f);
+        p.choisirRole (partieNappe);
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto relus = q.reglagesParametres();
+        verifier (rangs && hors && suivis && neufs && relus.nappeVoix == 6 && relus.nappePlace == 1 && q.roleDeLaPiste() == partieNappe,
+                  "etape AN : six reglages en fin de liste (nappe au 100e), defauts, suivis par les pupitres, hors emplacements, sauves et relus",
+                  juce::String (params.size()) + " " + juce::String ((int) rangs) + juce::String ((int) hors) + juce::String ((int) suivis) + juce::String ((int) neufs));
+    }
+    // Le role joue : Nappe et Batterie s'excluent, un role de "partie" les eteint, "partie" bouge seul (device Max) : il
+    // eteint la nappe.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        p.choisirRole (partieNappe);
+        p.synchroniserPartie();
+        const bool nappe = p.roleDeLaPiste() == partieNappe;
+        p.choisirRole (partieBatterie);
+        p.synchroniserPartie();
+        const bool batterie = p.roleDeLaPiste() == partieBatterie && b.plugin->apvts.getRawParameterValue ("nappe")->load() < 0.5f;
+        p.choisirRole (partieNappe);
+        p.synchroniserPartie();
+        const bool retour = p.roleDeLaPiste() == partieNappe && b.plugin->apvts.getRawParameterValue ("batterie")->load() < 0.5f;
+        b.regler ("partie", 3.0f); // le device Max regle "partie" seul
+        const bool melodie = p.roleDeLaPiste() == partieMelodie;
+        b.regler ("nappe", 1.0f); // le device Max allume "nappe"
+        const bool encore = p.roleDeLaPiste() == partieNappe;
+        verifier (nappe && batterie && retour && melodie && encore, "etape AN : Nappe et Batterie s'excluent ; partie qui bouge eteint la nappe",
+                  juce::String ((int) nappe) + juce::String ((int) batterie) + juce::String ((int) retour) + juce::String ((int) melodie) + juce::String ((int) encore));
+    }
+    // La table : la nappe toujours composee, 4 voix ouvertes, dans le registre, tenue (des notes plus longues qu'une case).
+    {
+        const auto& base = compost_plugin::baseEmbarquee();
+        Reglages r;
+        r.accords = 4;
+        auto t = std::make_unique<Table>();
+        std::string e;
+        const bool ok = composerTable (base, r, *t, e);
+        bool registre = t->nbNappe > 0, longues = false;
+        int attaquesCase0 = 0;
+        for (int i = 0; i < t->nbNappe; ++i)
+        {
+            registre = registre && t->nappe[i].hauteur >= 43 && t->nappe[i].hauteur <= 88;
+            longues = longues || t->nappe[i].fin - t->nappe[i].debut > 1.01f;
+            attaquesCase0 += t->nappe[i].debut < 0.01f ? 1 : 0;
+        }
+        r.nappeMotif = 1; // par accord
+        auto u = std::make_unique<Table>();
+        composerTable (base, r, *u, e);
+        verifier (ok && registre && longues && attaquesCase0 == 4 && u->nbNappe == 4 * 4 && t->nbNappe < u->nbNappe,
+                  "etape AN : nappe dans la table (4 voix, registre, notes communes liees ; Par accord : 4 x 4 attaques)",
+                  juce::String (t->nbNappe) + " / " + juce::String (u->nbNappe) + " " + juce::String (e));
+    }
+    // La lecture : un pupitre... ici un chef qui joue la Nappe (son role), canal 5 seul ; puis Tous les roles avec la nappe
+    // muette ; blocs de 512 et 97 : memes notes ; aucune allocation.
+    {
+        const auto jouer = [] (int tailleBloc, bool tous, bool muette)
+        {
+            auto b = std::make_unique<Banc> (tailleBloc);
+            b->quatreVoix = false;
+            if (tous)
+                b->regler ("sortie", 1.0f);
+            else
+                b->plugin->choisirRole (partieNappe);
+            b->plugin->synchroniserPartie();
+            if (muette)
+                b->regler ("muet_nappe", 1.0f);
+            b->plugin->chef().attendre (20000);
+            b->secondes (8.0);
+            return b;
+        };
+        const long allocs = sonde::compte.load();
+        const auto a = jouer (512, false, false);
+        const long nAlloc = sonde::compte.load() - allocs;
+        const auto c = jouer (97, false, false);
+        int autres = 0;
+        for (const auto& e : a->evenements)
+            autres += e.canal != canalNappe ? 1 : 0;
+        const auto n512 = notesOn (*a, canalNappe), n97 = notesOn (*c, canalNappe);
+        verifier (n512.size() >= 4 && autres == 0, "etape AN : la piste Nappe joue sur le canal 5 seul", juce::String (static_cast<int> (n512.size())) + " notes, " + juce::String (autres) + " ailleurs");
+        const auto jusqua = std::min (a->total, c->total) - 2048;
+        Notes x, y;
+        for (const auto& v : n512)
+            if (v.first < jusqua)
+                x.push_back (v);
+        for (const auto& v : n97)
+            if (v.first < jusqua)
+                y.push_back (v);
+        verifier (! x.empty() && x == y, "etape AN : memes notes de nappe aux memes echantillons, blocs de 512 et de 97");
+        // Chaque note-on a son note-off (aucune note pendue a l'arret).
+        int ouvertes = 0;
+        for (const auto& e : a->evenements)
+            ouvertes += e.canal == canalNappe ? (e.on ? 1 : -1) : 0;
+        a->tete.lecture = false;
+        a->secondes (0.5);
+        int apres = 0;
+        for (const auto& e : a->evenements)
+            apres += e.canal == canalNappe ? (e.on ? 1 : -1) : 0;
+        verifier (apres == 0, "etape AN : a l'arret, toutes les notes de la nappe s'eteignent", juce::String (ouvertes) + " -> " + juce::String (apres));
+       #if COMPOST_SONDE
+        verifier (nAlloc == 0, "etape AN : aucune allocation dans processBlock avec la nappe", juce::String (nAlloc));
+       #endif
+        juce::ignoreUnused (nAlloc);
+        const auto t = jouer (512, true, false);
+        const auto m = jouer (512, true, true);
+        verifier (! notesOn (*t, canalNappe).empty() && notesOn (*m, canalNappe).empty() && ! notesOn (*m, 2).empty(),
+                  "etape AN : Tous les roles joue la nappe au canal 5 ; muette, elle se tait et les accords jouent");
+        // Le clip de la nappe : ses notes, comme la table.
+        const auto clip = a->plugin->ecrireClip (PluginProcessor::roleNappe);
+        int notesClip = 0;
+        {
+            juce::MidiFile f;
+            juce::FileInputStream in (clip);
+            if (in.openedOk() && f.readFrom (in) && f.getNumTracks() > 0)
+                for (const auto* e : *f.getTrack (0))
+                    notesClip += e->message.isNoteOn() ? 1 : 0;
+        }
+        const bool nomClip = clip.getFileName().startsWith ("Compost-Nappe");
+        clip.deleteFile();
+        const auto tableA = a->plugin->tableVue();
+        verifier (notesClip == tableA.nbNappe && nomClip, "etape AN : le clip de la nappe porte ses notes", juce::String (notesClip) + " / " + juce::String (tableA.nbNappe));
+    }
+    // L'interface : la portee Nappe sous les Accords, sa colonne de motif, ses reglages en facade. Captures.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        b.regler ("accords", 4.0f);
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        bool ok = false;
+        juce::String detail;
+        if (auto* editeur = dynamic_cast<PluginEditor*> (ed.get()))
+        {
+            p.rafraichirTableAffichee();
+            p.afficherRole (partieNappe);
+            editeur->adapter();
+            editeur->resized();
+            (void) ed->createComponentSnapshot (ed->getLocalBounds());
+            bool visibles = true;
+            for (int k = 0; k < 4; ++k)
+            {
+                auto& x = editeur->reglageNappe (k);
+                visibles = visibles && x.isVisible() && editeur->getLocalBounds().contains (x.getBoundsInParent()) && ! x.getBounds().isEmpty();
+            }
+            const auto geo = editeur->cycleInterne().geometrie (p.tableAffichee());
+            const bool portee = geo.rangeeDe (partieNappe) != nullptr && geo.rangeeDe (partieAccords) != nullptr
+                                && geo.rangeeDe (partieNappe)->zone.getY() > geo.rangeeDe (partieAccords)->zone.getY();
+            ecrire (*ed, "compost-an-chef-nappe-100.png", 2.0f);
+            editeur->choisirEchelle (0.75f);
+            ecrire (*ed, "compost-an-chef-nappe-75.png", 2.0f);
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-an-chef-nappe-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+            ok = visibles && portee;
+            detail << (int) visibles << (int) portee;
+            p.editorBeingDeleted (ed.get());
+        }
+        verifier (ok, "etape AN : portee Nappe sous les Accords, motif, voix, ouverture et place visibles", detail);
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -10121,6 +10331,7 @@ int main()
     lancer ("etapeAK", etapeAK);
     lancer ("etapeAL", etapeAL);
     lancer ("etapeAM", etapeAM);
+    lancer ("etapeAN", etapeAN);
 
     {
         Banc b;

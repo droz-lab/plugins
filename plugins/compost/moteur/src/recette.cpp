@@ -224,7 +224,7 @@ int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std
 // Section "roles" (paliers/PALIER-3.md, 4.2 ; savoir/FORMAT.md, "La recette").
 void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* systeme, Roles& roles, int mesNum, int mesDen)
 {
-    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie" });
+    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie", "nappe" });
     Vue b;
     if (! l.echoue() && l.objet (ro, "roles.", "basse", b))
     {
@@ -426,8 +426,23 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         l.taux (ba, "roles.batterie.", "fantomes", 0.0, 1.0, false, rt.fantomes);
         l.taux (ba, "roles.batterie.", "ouverture", 0.0, 1.0, false, rt.ouverture);
     }
+    // Etape AN (regles nappe-*) : la nappe.
+    Vue na;
+    if (! l.echoue() && l.objet (ro, "roles.", "nappe", na))
+    {
+        roles.nappe = true;
+        auto& rn = roles.reglagesNappe;
+        l.champsConnus (na, "roles.nappe.", { "voix", "ouverture", "motif", "place" });
+        l.entier (na, "roles.nappe.", "voix", false, voixNappeMin, voixNappeMax, rn.voix);
+        if (const int o = choix (l, na, "roles.nappe.", "ouverture", { "serree", "ouverte", "large" }); o >= 0)
+            rn.ouverture = static_cast<OuvertureNappe> (o);
+        if (const int m = choix (l, na, "roles.nappe.", "motif", { "tenue", "accord", "mesure" }); m >= 0)
+            rn.motif = static_cast<MotifNappe> (m);
+        if (const int p = choix (l, na, "roles.nappe.", "place", { "autour", "dessus" }); p >= 0)
+            rn.place = static_cast<PlaceNappe> (p);
+    }
     if (! l.echoue() && roles.aucun())
-        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\" ou \"batterie\"");
+        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\", \"batterie\" ou \"nappe\"");
 }
 
 // Le moteur borne une section, et la piece entiere, a 256 accords (progression.h, voix.h).
@@ -1243,6 +1258,15 @@ Composition composer (const Base& base, const Recette& lue)
         }
         c.avis = critiquerMelodieAccords (base, c);
     }
+    if (rec.roles.nappe) // etape AN
+    {
+        c.nappe = composerNappe (base, c, rec.roles.reglagesNappe);
+        if (! c.nappe)
+        {
+            c.erreur = c.nappe.erreur;
+            return c;
+        }
+    }
     // Etape AG : les reglages de jeu de la batterie (sans courbe de tension ; avec, ils se posent dans le bloc suivant).
     if (rec.roles.batterie && ! rec.tension)
         reglerBatterie (c.batterie, rec.roles.reglagesBatterie, std::abs (facteurMesure (rec) - 1.0) < 1.0e-9 ? static_cast<double> (rec.temps) : 0.0);
@@ -1266,7 +1290,7 @@ Composition composer (const Base& base, const Recette& lue)
         if (! memePartie (rec))
             c.realisation.remarques.push_back ("tension : plusieurs parties, registre et densite de la melodie gardes pour toute "
                                                "la piece (une partie seule les regle selon son profil)");
-        for (auto* l : { &c.basse, &c.arpege, &c.melodie, &c.batterie })
+        for (auto* l : { &c.basse, &c.arpege, &c.melodie, &c.batterie, &c.nappe })
             nuancerLigne (*l, c.tension, parCase);
     }
     if (rec.sorties == Sorties::voixSeparees && ! rec.roles.aucun() && tableSorties (c).empty())
@@ -1322,6 +1346,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
                 t.push_back ({ "Accords", 1, "accords", -1 });
             if (ro.arpege) t.push_back ({ "Arpege", 2, "arpege", -1 });
             if (ro.melodie) t.push_back ({ "Melodie", 3, "melodie", -1 });
+            if (ro.nappe) t.push_back ({ "Nappe", 4, "nappe", -1 }); // etape AN : canal 5
             if (ro.batterie) t.push_back ({ "Batterie", 9, "batterie", -1 });
             return t;
         case Sorties::voixSeparees:
@@ -1333,6 +1358,9 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
                 t.push_back ({ "Accords " + std::to_string (v + 1), suivant(), "accords", v });
             if (ro.arpege) t.push_back ({ "Arpege", suivant(), "arpege", -1 });
             if (ro.melodie) t.push_back ({ "Melodie", suivant(), "melodie", -1 });
+            if (ro.nappe) // etape AN : une voix par canal, comme les accords
+                for (int v = 0; v < ro.reglagesNappe.voix; ++v)
+                    t.push_back ({ "Nappe " + std::to_string (v + 1), suivant(), "nappe", v });
             for (const auto& x : t)
                 if (x.canal > 15)
                     return {};

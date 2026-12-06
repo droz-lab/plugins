@@ -458,7 +458,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         o.push_back (b);
     mot32 (o, 6);
     mot16 (o, 1);                                       // format 1
-    const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0) + (r.roles.melodie ? 1 : 0);
+    const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0) + (r.roles.melodie ? 1 : 0)
+                            + (r.roles.nappe ? (separees ? r.roles.reglagesNappe.voix : 1) : 0); // etape AN : une piste par voix en sorties separees
     const bool unCanal = roles && r.sorties == Sorties::unCanal;
     const int pisteBatterie = r.roles.batterie ? 1 : 0; // regle batterie-export : une piste a part, canal 10, dans tous les cas
     mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles) + pisteBatterie)); // carte de tempo + pistes de notes
@@ -599,7 +600,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         for (const auto& l : notes)
             tout.insert (tout.end(), l.begin(), l.end());
         for (const auto& [l, sw] : { std::pair<const LigneRole*, double> { &c.basse, swing.basse }, { &c.arpege, swing.arpege },
-                                     { &c.melodie, swing.melodie } })
+                                     { &c.melodie, swing.melodie }, { &c.nappe, swing.nappe } })
         {
             const auto x = deLigne (*l, sw);
             tout.insert (tout.end(), x.begin(), x.end());
@@ -659,6 +660,14 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             else if (so.role == "arpege") ok = piste (so.nom, canal, mono (deLigne (c.arpege, swing.arpege)));
             else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie, swing.melodie)), -1, true);
             else if (so.role == "batterie") ok = piste (so.nom, canal, deLigne (c.batterie, swing.batterie)); // polyphonique : un instrument par note
+            else if (so.role == "nappe") // etape AN : la voix so.voix de la nappe
+            {
+                LigneRole v;
+                for (const auto& nr : c.nappe.notes)
+                    if (nr.voix == so.voix)
+                        v.notes.push_back (nr);
+                ok = piste (so.nom, canal, mono (deLigne (v, swing.nappe)));
+            }
             else ok = i < notes.size() && piste (so.nom, canal, mono (notes[i++]));
             if (! ok)
                 return {};
@@ -676,6 +685,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         if (r.roles.arpege && ! piste ("Arpege", 2, deLigne (c.arpege, swing.arpege), 2))
             return {};
         if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie, swing.melodie), 3, true))
+            return {};
+        if (r.roles.nappe && ! piste ("Nappe", 4, deLigne (c.nappe, swing.nappe))) // etape AN : canal 5, polyphonique
             return {};
         if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
@@ -1302,6 +1313,12 @@ std::string rapport (const Base& base, const Composition& c)
         t += "\nArpege : ordre " + std::string (nomOrdre (ra.ordre)) + ", vitesse " + ra.vitesse + ", octaves "
              + std::to_string (ra.octaves) + ", gate " + tampon + ", redemarrage " + nomRedemarrage (ra.redemarrage) + ", voix "
              + (sansBasse ? "haut" : "toutes") + ", " + std::to_string (c.arpege.notes.size()) + " notes (regle arpege-ordre)\n";
+    }
+    if (r.roles.nappe) // etape AN
+    {
+        t += "\nNappe : " + std::to_string (c.nappe.notes.size()) + " notes, canal 5 (regles nappe-disposition, nappe-conduite)\n";
+        for (const auto& x : c.nappe.remarques)
+            t += "  " + x + "\n";
     }
     if (r.roles.melodie)
     {

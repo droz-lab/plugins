@@ -30,7 +30,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 49; // etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 54; // etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -256,9 +256,15 @@ public:
     // Melodie (etape P) : un peu au-dessus des accords pour qu'elle se detache (SUPPOSE, a regler a l'oreille).
     static constexpr int velociteMelodie = 90;
     static constexpr int roleBatterie = compost_plugin::partieBatterie;
+    // Etape AN : la nappe joue la force de ses notes telle quelle (compost::forceNappe, 72 : un fond, sous les accords).
+    static constexpr int roleNappe = compost_plugin::partieNappe;
+    static constexpr int velociteNappe = compost::forceAttaque;
     static constexpr int velociteDe (int role) noexcept
     {
-        return role == roleBasse ? velociteBasse : (role == roleArpege ? velociteArpege : (role == roleMelodie ? velociteMelodie : velociteAccords));
+        return role == roleBasse ? velociteBasse
+               : role == roleArpege ? velociteArpege
+               : role == roleMelodie ? velociteMelodie
+               : role == roleNappe ? velociteNappe : velociteAccords;
     }
 
     juce::AudioProcessorValueTreeState apvts;
@@ -460,7 +466,7 @@ private:
     // la prochaine note (tour du cycle, rang dans la ligne). Dates absolues = tour x longueur du cycle + date de la note.
     // Etape AA (question 9) : plusieurs lignes a la fois quand la sortie est "Tous les roles" (basse, arpege, melodie,
     // batterie), un curseur par ligne.
-    static constexpr int lignesMax = 5; // etape AF : + la ligne des ornements d'accords
+    static constexpr int lignesMax = 6; // etape AF : + la ligne des ornements d'accords ; etape AN : + la nappe
     int lignesAJouer (int (&dest)[lignesMax]) const noexcept;
     void placerLigne (double date) noexcept;              // curseurs sur la premiere note qui commence a "date" ou apres
     void reprendreLigne (double date, int echantillon) noexcept; // + reprendreOrnements : la seule ligne des ornements (etape AF)
@@ -474,7 +480,8 @@ private:
     static int canalDeLigne (int ligne) noexcept
     {
         return ligne == compost_plugin::partieBatterie ? compost_plugin::canalBatterie
-                                                       : (ligne == compost_plugin::partieOrnements ? roleAccords + 1 : ligne + 1);
+               : ligne == compost_plugin::partieNappe   ? compost_plugin::canalNappe // etape AN
+                                                        : (ligne == compost_plugin::partieOrnements ? roleAccords + 1 : ligne + 1);
     }
     static int velociteLigne (int ligne, int force) noexcept
     {
@@ -498,6 +505,8 @@ private:
     int roleAudio = 1, partieAudio = 1, roleEffectif = 1; // fil audio : derniers "role" et "partie" lus, role joue
     int batterieAudio = 0;          // fil audio : dernier "batterie" lu (etape V)
     bool batterieEffective = false; // fil audio : la piste joue la batterie
+    int nappeAudio = 0;             // etape AN : dernier "nappe" lu
+    bool nappeEffective = false;    // fil audio : la piste joue la nappe
     std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t toursLigne[lignesMax] {};
     int indicesLigne[lignesMax] {};
@@ -583,6 +592,11 @@ private:
     std::atomic<float>* pMelodiePhrase = nullptr;
     std::atomic<float>* pMelodieOrnements = nullptr;
     std::atomic<float>* pBatterie = nullptr;
+    std::atomic<float>* pNappe = nullptr; // etape AN
+    std::atomic<float>* pNappeVoix = nullptr;
+    std::atomic<float>* pNappeOuverture = nullptr;
+    std::atomic<float>* pNappeMotif = nullptr;
+    std::atomic<float>* pNappePlace = nullptr;
     std::atomic<float>* pBatteriePatron = nullptr;
     std::atomic<float>* pBatterieBasseKick = nullptr;
     std::atomic<float>* pBatterieRemplissage = nullptr;
@@ -610,6 +624,7 @@ private:
     // deux tables ; une nouvelle table qui ne change rien pour elle est alors prise sans couper les notes.
     bool memeJeu (const compost_plugin::Table&, const compost_plugin::Table&) const noexcept;
     int batterieVue = -1; // synchroniserPartie (fil de message)
+    int nappeVue = -1;    // etape AN : de meme pour "nappe"
     std::atomic<int> roleVu { -1 }, partieVue { -1 }; // synchroniserPartie (fil de message), -1 : a relever
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
@@ -620,7 +635,7 @@ private:
     Source source = Source::aucune;
 
     static constexpr int maxActives = 48; // 4 voix d'accord, les lignes en legato (gate jusqu'a 200 %), Tous les roles ; marge
-    static constexpr int maxVoix = 8;
+    static constexpr int maxVoix = 12; // etape AN : + la nappe (jusqu a 6 voix) en "Tous les roles"
     Active actives[maxActives];
 
     // Ecoute au clic : demandee par l'interface (copie fixe sous SpinLock, numero qui monte), jouee par le fil audio.

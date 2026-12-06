@@ -346,7 +346,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         contenu.repaint(); // la phrase a cote du curseur dit l'effet du choix courant (retour 11 du 04/12)
     };
     crans (sortie, "sortie", "Sortie",
-           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, batterie 10). Tous les "
+           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, nappe 5, batterie 10). Tous les "
            "rôles : chaque rôle posé (non muet) sur son canal, ensemble, pour une seule piste qui joue tout. Défaut : Son rôle.",
            { utf8 ("Son rôle"), utf8 ("Tous les rôles") }); // etape AB2 : le nom de la question 9 (reponse a)
     curseur (ecoute, "temoin", "Écoute",
@@ -539,6 +539,23 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "l'étendue de la molette du synthé (±2 sur la plupart) : Compost l'annonce au départ (RPN), un synthé qui l'ignore "
           "se règle à la main. Un saut plus grand part de l'étendue. La molette revient toujours au centre. "
           "L'Écoute la fait entendre. Défaut : Éteint.");
+    // Etape AN (regles nappe-*) : la nappe. Son motif dans la colonne des motifs ; voix, ouverture, place en facade.
+    menu (nappeMotif, "nappe_motif", nullptr,
+          "Motif de la nappe. Tenue : chaque voix tient sa note, une note commune à deux accords continue sans être rejouée "
+          "(le pad qui coule). Par accord : toutes les voix repartent à chaque accord (l'enveloppe du synthé redémarre), avec "
+          "un souffle juste avant. Par mesure : elles repartent à chaque barre. Défaut : Tenue.",
+          { { "Du plus lisse au plus pulsé", 3 } });
+    crans (nappeVoix, "nappe_voix", "Voix",
+           "Nombre de notes de la nappe, de 3 à 6. Tous les sons de l'accord sonnent (même une quinte que les accords "
+           "laissent) ; au-delà, la fondamentale et les sons suivants sont repris à l'octave. Défaut : 4.");
+    crans (nappeOuverture, "nappe_ouverture", "Ouverture",
+           "Comment la nappe s'étale. Serrée : les voix dans une octave. Ouverte : la deuxième voix depuis le haut descend "
+           "d'une octave (drop 2), plus d'air. Large : deux voix descendues (drop 2 + 4), le grand pad qui couvre deux "
+           "octaves. D'un accord à l'autre, chaque voix bouge le moins possible. Défaut : Ouverte.");
+    crans (nappePlace, "nappe_place", "Place",
+           "Registre de la nappe. Autour : dans celui des accords (autour du mi4), jamais sous le sol2 pour laisser la basse. "
+           "Au-dessus : une octave plus haut, au-dessus des accords et souvent de la mélodie. Défaut : Autour.",
+           { "Autour", utf8 ("Au-dessus") });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -616,11 +633,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     glisse (compost_plugin::partieBatterie, "Glisser : passe d'un patron de batterie au suivant, du plus simple au plus dense, tous styles "
                                            "confondus. Le menu dessous dit le patron et les range par styles. Double-clic : Rock simple.");
     glisseParEchelle (compost_plugin::partieBatterie, "batterie_patron", echellePatrons, attacheGlissePatron);
+    glisse (compost_plugin::partieNappe, "Glisser : le motif de la nappe, de Tenue (lisse) à Par mesure (pulsé). Double-clic : Tenue.");
+    attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "nappe_motif", glisses[compost_plugin::partieNappe]));
 
     // Port MIDI virtuel (etape J) : propre a l'instance.
     port.setTooltip (utf8 ("Envoie aussi la sortie de cette instance sur un port MIDI du système (sous Windows : un "
                            "bouclage de Windows MIDI Services, à créer avant). Dans Live, chaque piste de son écoute ce port "
-                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
+                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, nappe 5, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
                            "n'est pas compensé et l'export hors temps réel ne passe pas par le port. Défaut : Coupé."));
     port.onChange = [this]
     {
@@ -666,6 +685,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de l'arpège en clip, avec ses réglages.");
     preparerClip (clipMelodie, PluginProcessor::roleMelodie, "Clip",
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de la mélodie en clip, avec ses réglages.");
+    preparerClip (clipNappe, PluginProcessor::roleNappe, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la nappe en clip, avec ses réglages.");
     preparerClip (clipBatterie, PluginProcessor::roleBatterie, "Clip",
                   "À tirer vers une piste MIDI du DAW (un Drum Rack) : dépose le cycle de la batterie en clip, notes General MIDI "
                   "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
@@ -783,6 +804,7 @@ juce::ComboBox& PluginEditor::menuDuRole (int role) noexcept
         case compost_plugin::partieArpege: return arpegeOrdre;
         case compost_plugin::partieMelodie: return melodieDensite;
         case compost_plugin::partieBatterie: return batteriePatron;
+        case compost_plugin::partieNappe: return nappeMotif;
         default: return motif;
     }
 }
@@ -795,6 +817,7 @@ juce::Button& PluginEditor::clipDuRole (int role) noexcept
         case compost_plugin::partieArpege: return clipArpege;
         case compost_plugin::partieMelodie: return clipMelodie;
         case compost_plugin::partieBatterie: return clipBatterie;
+        case compost_plugin::partieNappe: return clipNappe;
         default: return clipAccords;
     }
 }
@@ -1120,7 +1143,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         // piste en clair avec sa marque orange ("c'est regle ici", comme sa portee) ; puis les autres reglages du role.
         droz::ui::drawPanel (g, cadre);
         static const char* const titres[compost_plugin::nbRoles] = { "Basse : jeu", "Accords : motif", "Arp\xc3\xa8ge : ordre",
-                                                                     "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron" };
+                                                                     "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron", "Nappe : motif" };
         g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
         for (int r = 0; r < compost_plugin::nbRoles; ++r)
         {
@@ -1270,7 +1293,8 @@ void PluginEditor::placer()
                                      &melodieSilences, &melodieLiees, &melodieGlide, &clipBasse, &clipAccords, &clipArpege,
                                      &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
-                                     &accordsAccents, &melodieAccents, &groove, &clipBatterie };
+                                     &accordsAccents, &melodieAccents, &groove, &clipBatterie,
+                                     &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace, &clipNappe }; // etape AN
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     boutonCC.setVisible (false);
@@ -1435,6 +1459,9 @@ void PluginEditor::placer()
             // Etape AG : le Swing en facade ; fantomes et charley ouvert derriere "Plus".
             facade = { { &batterieVitesse, 2 }, { &batterieRemplissage, 2 }, { &batterieSwing, 2 } };
             avances = { { &batterieBasseKick, 2 }, { &batterieFantomes, 2 }, { &batterieOuverture, 2 } };
+            break;
+        case compost_plugin::partieNappe: // etape AN
+            facade = { { &nappeVoix, 2 }, { &nappeOuverture, 2 }, { &nappePlace, 2 } };
             break;
         default:
             // Accords : sur un chef le cycle (nombre d'accords, duree, sons), puis la conduite des voix et sa phrase ; le

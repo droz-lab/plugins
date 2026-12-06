@@ -503,6 +503,52 @@
         "licence": "a nous"
       },
       "test": "messages"
+    },
+    {
+      "id": "nappe-disposition",
+      "titre": "Disposition de la nappe (etape AN) : chaque accord pose d'abord en position serree (n voix, 3 a 6 : les sons de l'accord empiles en montant a partir d'un de ses sons, la fondamentale reprise a l'octave quand il y a plus de voix que de sons ; tous les sons de l'accord, y compris une quinte que les accords omettent), puis ouvert : Serree telle quelle ; Ouverte = drop 2 (la deuxieme voix depuis le haut descend d'une octave) ; Large = drop 2 + 4 (a partir de 4 voix ; a 3 voix, voix 1 et 3 descendues : la triade etalee 1-5-10). Plus de voix que de sons : la voix a descendre peut retomber sur sa doublure ; on essaie alors la suivante vers le bas (drop 3, drop 4 ; en Large : 2+5, 3+5, 2+6, 3+6), dans cet ordre, et une disposition qui garde un unisson est ecartee (SUPPOSE). Pas de basse imposee dans la voix grave : la nappe joue au-dessus de la basse (posee ou voix grave des accords)",
+      "niveau": "C",
+      "signe": "Claude, etape AN de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Robin Hoffmann, Drop 2 and Drop 2+4 (definitions depuis une position serree ; plus de place pour la voix du haut ; les notes descendues peuvent faire des neuviemes mineures), lu le 2026-12-06 ; Sweetwater InSync, Open Voicing / Spread Voicing (les sons repartis sur plus d'une octave, exemple do2-sol2-mi3-do4 ; en arrangement de big band ces dispositions s'appelaient des pads), lu le 2026-12-06 ; Sound On Sound, Perfect Pads (au moins trois notes, la triade de base deplacee d'accord en accord, progressions lentes), lu le 2026-12-06",
+        "url": "https://www.robin-hoffmann.com/?p=4125",
+        "licence": "aucun texte repris"
+      },
+      "test": "nappe"
+    },
+    {
+      "id": "nappe-conduite",
+      "titre": "Conduite de la nappe (etape AN) : parmi les dispositions de chaque accord (chaque son de depart, a chaque octave du registre), la suite qui bouge le moins : cout = 4 x somme des deplacements des voix triees du grave a l'aigu (norme taxicab, Tymoczko 2008, comme la regle voix-conduite) + ecart de la moyenne des voix au centre du registre (departage, empeche la derive) ; plus court chemin exact, retour du dernier accord au premier compte en boucle. Le poids 4 : SUPPOSE",
+      "niveau": "C",
+      "signe": "Claude, etape AN de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Tymoczko 2008 (smoothness, deplacement en taxicab), deja cite par la regle voix-conduite ; Sound On Sound, Perfect Pads (attaque et relachement lents pour lisser le passage d'un accord a l'autre), lu le 2026-12-06",
+        "url": "https://www.soundonsound.com/techniques/perfect-pads",
+        "licence": "aucun texte repris"
+      },
+      "test": "nappe"
+    },
+    {
+      "id": "nappe-motif",
+      "titre": "Motif de la nappe (etape AN) : Tenue (defaut) : chaque voix tient sa note toute la case ; une voix qui garde sa hauteur d'un accord au suivant n'est pas rejouee (note commune liee), le cycle ne se lie pas a lui-meme ; Par accord : toutes les voix rejouees a chaque accord (l'enveloppe du synthe repart) ; Par mesure : rejouees a chaque barre de mesure. En reattaque, une respiration d'une triple croche (un quart du morceau au plus) avant la note suivante, pour que l'enveloppe reparte (SUPPOSE). Force 72 (accords 85) : un fond (SUPPOSE, a l'oreille)",
+      "niveau": "I",
+      "signe": "Claude, etape AN de paliers/CHAINE-6.md (motifs tires de la consigne : tenue, enveloppe par accord, reattaque a la case)",
+      "source": {
+        "ref": "paliers/CHAINE-6.md, version du 04/12 (etape AG : motif tenue, enveloppe par accord, reattaque a la case) ; Sound On Sound, Perfect Pads (sustain plein), lu le 2026-12-06",
+        "licence": "a nous"
+      },
+      "test": "nappe"
+    },
+    {
+      "id": "nappe-registre",
+      "titre": "Registre de la nappe (etape AN) : Autour : entre sol2 (43) et mi6 (88), centre vers mi4 (64), dans le registre des accords ; Dessus : une octave plus haut (55 a 100, centre mi5). Sous sol2 la nappe brouillerait la basse (intervalles serres dans le grave, regle d'espacement de Huron 2001 deja dans voix.json). Bornes et centres : SUPPOSE",
+      "niveau": "I",
+      "signe": "Claude, etape AN de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Huron 2001 (espacement : intervalles larges dans le grave), deja cite par voix.json ; bornes choisies par Claude",
+        "licence": "a nous"
+      },
+      "test": "nappe"
     }
   ]
 }

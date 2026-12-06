@@ -34,4 +34,5 @@ void essaisGroove (const std::filesystem::path& exemples, const std::filesystem:
 void essaisModulation (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // tons voisins, pivot, retour
 void essaisCritique (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // critique d'une piece entiere, reparations
 void essaisMessages (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // courbes de CC, ducking sur la grosse caisse
+void essaisNappe (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // nappe (etape AN)
 void essaisBend (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // pitch bend de la melodie, lettres de la forme
