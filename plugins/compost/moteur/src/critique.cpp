@@ -11,7 +11,7 @@ namespace
 {
 int rangRole (const std::string& role)
 {
-    return role == "accords" ? 0 : role == "basse" ? 1 : 2;
+    return role == "accords" ? 0 : role == "basse" ? 1 : role == "melodie" ? 2 : 3; // etape AO : contrechant en dernier
 }
 
 void ajouter (std::vector<Remarque>& r, const char* role, const Verdict& v)
@@ -43,6 +43,8 @@ std::vector<Remarque> critiquerPiece (const Base& base, const Composition& c)
             if (a.gravite != Gravite::licence)
                 r.push_back ({ "melodie", a.regle, a.gravite, a.case_, a.date, a.voix, a.texte });
     }
+    for (const auto& v : c.contrechant.verdicts) // etape AO (regle contrechant-critique)
+        ajouter (r, "contrechant", v);
     std::stable_sort (r.begin(), r.end(), [] (const Remarque& a, const Remarque& b)
     {
         return std::make_tuple (rangRole (a.role), a.case_, a.date) < std::make_tuple (rangRole (b.role), b.case_, b.date);

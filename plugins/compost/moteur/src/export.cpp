@@ -459,7 +459,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     mot32 (o, 6);
     mot16 (o, 1);                                       // format 1
     const int pistesRoles = (r.roles.basse ? 1 : 0) + (r.roles.arpege ? 1 : 0) + (r.roles.melodie ? 1 : 0)
-                            + (r.roles.nappe ? (separees ? r.roles.reglagesNappe.voix : 1) : 0); // etape AN : une piste par voix en sorties separees
+                            + (r.roles.nappe ? (separees ? r.roles.reglagesNappe.voix : 1) : 0) // etape AN : une piste par voix en sorties separees
+                            + (r.roles.contrechant ? 1 : 0);                                     // etape AO
     const bool unCanal = roles && r.sorties == Sorties::unCanal;
     const int pisteBatterie = r.roles.batterie ? 1 : 0; // regle batterie-export : une piste a part, canal 10, dans tous les cas
     mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles) + pisteBatterie)); // carte de tempo + pistes de notes
@@ -600,7 +601,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         for (const auto& l : notes)
             tout.insert (tout.end(), l.begin(), l.end());
         for (const auto& [l, sw] : { std::pair<const LigneRole*, double> { &c.basse, swing.basse }, { &c.arpege, swing.arpege },
-                                     { &c.melodie, swing.melodie }, { &c.nappe, swing.nappe } })
+                                     { &c.melodie, swing.melodie }, { &c.nappe, swing.nappe },
+                                     { &c.contrechant, swing.contrechant } })
         {
             const auto x = deLigne (*l, sw);
             tout.insert (tout.end(), x.begin(), x.end());
@@ -660,6 +662,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             else if (so.role == "arpege") ok = piste (so.nom, canal, mono (deLigne (c.arpege, swing.arpege)));
             else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie, swing.melodie)), -1, true);
             else if (so.role == "batterie") ok = piste (so.nom, canal, deLigne (c.batterie, swing.batterie)); // polyphonique : un instrument par note
+            else if (so.role == "contrechant") ok = piste (so.nom, canal, mono (deLigne (c.contrechant, swing.contrechant))); // etape AO
             else if (so.role == "nappe") // etape AN : la voix so.voix de la nappe
             {
                 LigneRole v;
@@ -687,6 +690,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         if (r.roles.melodie && ! piste ("Melodie", 3, deLigne (c.melodie, swing.melodie), 3, true))
             return {};
         if (r.roles.nappe && ! piste ("Nappe", 4, deLigne (c.nappe, swing.nappe))) // etape AN : canal 5, polyphonique
+            return {};
+        if (r.roles.contrechant && ! piste ("Contrechant", 5, deLigne (c.contrechant, swing.contrechant))) // etape AO : canal 6
             return {};
         if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
@@ -1319,6 +1324,22 @@ std::string rapport (const Base& base, const Composition& c)
         t += "\nNappe : " + std::to_string (c.nappe.notes.size()) + " notes, canal 5 (regles nappe-disposition, nappe-conduite)\n";
         for (const auto& x : c.nappe.remarques)
             t += "  " + x + "\n";
+    }
+    if (r.roles.contrechant) // etape AO
+    {
+        t += "\nContrechant : " + std::to_string (c.contrechant.notes.size()) + " notes, canal 6 (regles contrechant-rythme, "
+             "contrechant-mouvement, contrechant-notes-guides)\n";
+        for (const auto& x : c.contrechant.remarques)
+            t += "  " + x + "\n";
+        int erreurs = 0, autres = 0;
+        for (const auto& v : c.contrechant.verdicts)
+            (v.gravite == Gravite::erreur ? erreurs : autres) += v.gravite == Gravite::licence ? 0 : 1;
+        t += "  critique (regle contrechant-critique) : " + std::to_string (erreurs) + " erreur(s), " + std::to_string (autres)
+             + " avertissement(s)\n";
+        int dites = 0;
+        for (const auto& v : c.contrechant.verdicts)
+            if (v.gravite != Gravite::licence && dites++ < 12)
+                t += "  case " + std::to_string (v.accord + 1) + " : " + v.texte + "\n";
     }
     if (r.roles.melodie)
     {

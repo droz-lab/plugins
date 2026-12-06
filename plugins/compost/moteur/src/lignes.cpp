@@ -2705,4 +2705,388 @@ LigneRole composerNappe (const Base& base, const Composition& c, const ReglagesN
                                + (r.motif == MotifNappe::tenue ? ", " + std::to_string (tenues) + " notes communes tenues" : std::string()));
     return triee;
 }
+
+// --- Etape AO : contrechant (regles contrechant-*) ---
+
+const char* nomJeuContrechant (JeuContrechant j)
+{
+    switch (j)
+    {
+        case JeuContrechant::longues: return "longues";
+        case JeuContrechant::complementaire: return "complementaire";
+        case JeuContrechant::reponse: return "reponse";
+    }
+    return "complementaire";
+}
+
+const char* nomPlaceContrechant (PlaceContrechant p) { return p == PlaceContrechant::dessus ? "dessus" : "dessous"; }
+
+namespace
+{
+// La note de la melodie qui sonne a la date t (debut <= t < fin), -1 : silence.
+int melodieA (const LigneRole& m, double t)
+{
+    int h = -1;
+    for (const auto& n : m.notes)
+    {
+        if (n.debut > t + epsilon)
+            break;
+        if (n.fin > t + epsilon)
+            h = n.hauteur;
+    }
+    return h;
+}
+
+// Une attaque du contrechant : date, fin, case, temps fort.
+struct AttaqueC
+{
+    double t = 0.0, fin = 0.0;
+    size_t k = 0;
+    bool fort = false;
+};
+
+// Les attaques du jeu choisi (regle contrechant-rythme), triees, chacune jusqu'a la suivante (ou la fin de sa zone).
+std::vector<AttaqueC> attaquesContrechant (const Composition& c, const ReglagesContrechant& r, bool& replie)
+{
+    replie = false;
+    const Recette& rec = c.recette;
+    const double npc = noiresParCaseDe (rec);
+    const size_t n = c.accords.size();
+    const double total = static_cast<double> (n) * npc;
+    const double mesure = static_cast<double> (std::max (1, rec.temps));
+    const auto& m = c.melodie;
+    const bool avecMelodie = ! m.notes.empty();
+    const auto caseDe = [&] (double t) { return std::min (n - 1, static_cast<size_t> (std::max (0.0, std::floor (t / npc + epsilon)))); };
+    const auto debutCase = [&] (double t) { return std::abs (t / npc - std::round (t / npc)) < 1.0e-6; };
+    // Temps fort : le debut d'une case, d'une mesure, ou de sa seconde moitie (temps 3 en 4/4).
+    const auto fortA = [&] (double t) {
+        const double x = std::fmod (t + epsilon, mesure);
+        return debutCase (t) || x < 2.0 * epsilon || (rec.temps % 2 == 0 && std::abs (x - mesure / 2.0) < 2.0 * epsilon);
+    };
+    // Une attaque de la melodie dans [a, b) ?
+    const auto melodieAttaque = [&] (double a, double b) {
+        for (const auto& x : m.notes)
+            if (x.debut >= a - epsilon && x.debut < b - epsilon)
+                return true;
+        return false;
+    };
+    std::vector<double> dates;
+    std::vector<std::pair<double, double>> zones; // jeu Reponse : ou il peut jouer
+    JeuContrechant jeu = r.jeu;
+    if (jeu == JeuContrechant::reponse && ! avecMelodie)
+        jeu = JeuContrechant::complementaire; // rien a quoi repondre : il complete les accords
+    if (jeu == JeuContrechant::reponse)
+    {
+        // Les zones de reponse : apres le premier temps d'une note de melodie d'au moins deux temps, jusqu'a l'attaque
+        // suivante ; et chaque silence d'au moins un temps. Calees sur les temps.
+        std::vector<std::pair<double, double>> brutes;
+        double avant = 0.0;
+        for (const auto& x : m.notes)
+        {
+            if (x.debut - avant >= 1.0 - epsilon)
+                brutes.push_back ({ avant, x.debut });
+            avant = std::max (avant, x.fin);
+        }
+        if (total - avant >= 1.0 - epsilon)
+            brutes.push_back ({ avant, total });
+        for (size_t i = 0; i < m.notes.size(); ++i)
+        {
+            const auto& x = m.notes[i];
+            const double suivante = i + 1 < m.notes.size() ? m.notes[i + 1].debut : total;
+            if (x.fin - x.debut >= 2.0 - epsilon)
+                brutes.push_back ({ x.debut + 1.0, suivante });
+        }
+        for (auto [a, b] : brutes)
+        {
+            a = std::ceil (a - epsilon);
+            if (b - a >= 1.0 - epsilon)
+                zones.push_back ({ a, b });
+        }
+        std::sort (zones.begin(), zones.end());
+        for (const auto& [a, b] : zones)
+            for (double t = a; t < b - epsilon; t += 1.0)
+                if (dates.empty() || t > dates.back() + epsilon)
+                    dates.push_back (t);
+        if (dates.empty())
+        {
+            replie = true; // la melodie ne laisse aucune place : notes longues
+            jeu = JeuContrechant::longues;
+            zones.clear();
+        }
+    }
+    if (jeu == JeuContrechant::longues)
+        for (size_t k = 0; k < n; ++k)
+            dates.push_back (static_cast<double> (k) * npc);
+    else if (jeu == JeuContrechant::complementaire)
+        for (double t = 0.0; t < total - epsilon; t += 1.0)
+            if (debutCase (t) || ! avecMelodie || ! melodieAttaque (t, t + 1.0))
+                dates.push_back (t);
+    std::vector<AttaqueC> a;
+    for (size_t i = 0; i < dates.size(); ++i)
+    {
+        AttaqueC x;
+        x.t = dates[i];
+        x.k = caseDe (x.t);
+        x.fort = fortA (x.t);
+        x.fin = i + 1 < dates.size() ? dates[i + 1] : total;
+        if (! zones.empty()) // Reponse : la note s'arrete au bout de sa zone (la melodie reprend)
+            for (const auto& [za, zb] : zones)
+                if (x.t >= za - epsilon && x.t < zb - epsilon)
+                    x.fin = std::min (x.fin, zb);
+        if (x.fin > x.t + epsilon)
+            a.push_back (x);
+    }
+    return a;
+}
+}
+
+LigneRole composerContrechant (const Base& base, const Composition& c, const ReglagesContrechant& r)
+{
+    LigneRole l;
+    const Contexte x = contexteDe (base, c);
+    if (! x.erreur.empty())
+    {
+        l.erreur = "contrechant : " + x.erreur;
+        return l;
+    }
+    if (c.accords.empty())
+    {
+        l.erreur = "contrechant : rien a jouer";
+        return l;
+    }
+    bool replie = false;
+    const auto att = attaquesContrechant (c, r, replie);
+    if (att.empty())
+    {
+        l.erreur = "contrechant : aucune attaque";
+        return l;
+    }
+    const auto& m = c.melodie;
+    const bool avecMelodie = ! m.notes.empty();
+    // Registre (regle contrechant-registre) : autour de la mediane de la melodie, une octave plus bas (Dessous) ou une
+    // quinte plus haut (Dessus) ; sans melodie, do4 ou sol5. Fenetre de 18 demi-tons, jamais sous sol2 (la basse).
+    int centre = r.place == PlaceContrechant::dessus ? 79 : 60;
+    if (avecMelodie)
+    {
+        std::vector<int> h;
+        for (const auto& n : m.notes)
+            h.push_back (n.hauteur);
+        std::nth_element (h.begin(), h.begin() + static_cast<long> (h.size() / 2), h.end());
+        centre = h[h.size() / 2] + (r.place == PlaceContrechant::dessus ? 7 : -12);
+    }
+    centre = std::clamp (centre, 52, 91);
+    const int bas = std::max (43, centre - 9), haut = std::min (100, centre + 9);
+    const double contraire = std::clamp (r.contraire, 0.0, 1.0);
+    const size_t N = att.size();
+    // Les hauteurs candidates de chaque attaque : sons de l'accord, et sur un temps faible les notes de la gamme.
+    std::vector<std::vector<int>> cand (N);
+    std::vector<int> mel (N, -1), bas_ (N, -1);
+    for (size_t i = 0; i < N; ++i)
+    {
+        const auto& a = att[i];
+        for (int p = bas; p <= haut; ++p)
+            if (sonDe (x, a.k, p) || (! a.fort && dans (x.gamme, p)))
+                cand[i].push_back (p);
+        if (cand[i].empty())
+            for (int p = bas; p <= haut; ++p)
+                if (dans (x.gamme, p))
+                    cand[i].push_back (p);
+        if (avecMelodie)
+            mel[i] = melodieA (m, a.t + epsilon);
+        bas_[i] = basseA (c, a.t + epsilon);
+    }
+    const bool dessous = r.place == PlaceContrechant::dessous;
+    // Cout d'une hauteur seule (regles contrechant-notes-guides, contrechant-registre, contrechant-critique).
+    const auto cout1 = [&] (size_t i, int p) {
+        const auto& a = att[i];
+        double v = 0.05 * std::abs (p - centre);
+        const bool son = sonDe (x, a.k, p);
+        if (! son)
+            v += 2.5; // note de passage ou broderie : seulement sur un temps faible, et payee
+        else
+        {
+            const int cl = classe12 (p);
+            if (cl == x.tierce[a.k] || cl == x.septieme[a.k])
+                v -= a.fort ? 1.5 : 0.5; // notes guides
+            else if (cl == x.fondamentale[a.k] && a.fort)
+                v += 0.6; // la fondamentale : deja dans la basse
+        }
+        const int mh = mel[i];
+        if (mh >= 0)
+        {
+            if ((dessous && p >= mh) || (! dessous && p <= mh))
+                v += 20.0; // croisement ou unisson avec la melodie
+            const int d = std::abs (p - mh), ic = d % 12;
+            if (ic == 0) v += a.fort ? 4.0 : 2.0;  // doublure a l'octave
+            else if (ic == 1 || ic == 11) v += 6.0; // seconde mineure, septieme majeure, neuvieme mineure
+            else if (ic == 2) v += 1.5;
+            else if (ic == 6) v += 1.0;
+            if (d < 3) v += 2.0;   // trop pres : la ligne se confond avec la melodie
+            if (d > 19) v += 1.0;  // trop loin : elle ne lui repond plus
+        }
+        const int b = bas_[i];
+        if (b >= 0)
+        {
+            if (p <= b) v += 20.0;
+            else if (p - b < 3) v += 5.0;
+        }
+        return v;
+    };
+    const auto cout2 = [&] (size_t i, int q, int p) {
+        double v = 0.0;
+        const int s = std::abs (p - q);
+        if (s == 0) v += 0.3;
+        else if (s <= 2) v += 0.0;
+        else if (s <= 4) v += 0.8;
+        else if (s <= 7) v += 2.0;
+        else v += 5.0;
+        if (s == 6 || s == 10 || s == 11) v += 3.0; // triton, septiemes : sauts interdits en contrepoint
+        if (! sonDe (x, att[i].k, p) && s > 2) v += 6.0; // une note etrangere s'atteint par degre
+        if (i >= 1 && ! sonDe (x, att[i - 1].k, q) && s > 2) v += 6.0; // et se quitte par degre
+        const int m1 = mel[i - 1], m2 = mel[i];
+        if (m1 >= 0 && m2 >= 0)
+        {
+            const int dm = signe (m2 - m1), dc = signe (p - q);
+            if (dm != 0 && dc == -dm) v -= 2.0 * contraire;     // mouvement contraire
+            else if (dm != 0 && dc == dm) v += 1.5 * contraire; // mouvement direct
+            const auto f = dessous ? fauteEntre (*x.systeme, q, p, m1, m2) : fauteEntre (*x.systeme, m1, m2, q, p);
+            if (! f.empty()) v += 30.0;
+            // Quinte ou octave directe (atteinte par mouvement direct) : evitee (Open Music Theory)
+            const int ic = std::abs (p - m2) % 12;
+            if (dm != 0 && dc == dm && (ic == 0 || ic == 7)) v += 3.0;
+        }
+        const int b1 = bas_[i - 1], b2 = bas_[i];
+        if (b1 >= 0 && b2 >= 0 && ! fauteEntre (*x.systeme, b1, b2, q, p).empty())
+            v += 30.0;
+        return v;
+    };
+    // Plus court chemin exact (Viterbi).
+    std::vector<std::vector<double>> d (N);
+    std::vector<std::vector<int>> pred (N);
+    for (size_t i = 0; i < N; ++i)
+    {
+        d[i].assign (cand[i].size(), 1.0e18);
+        pred[i].assign (cand[i].size(), -1);
+        for (size_t j = 0; j < cand[i].size(); ++j)
+        {
+            const double u = cout1 (i, cand[i][j]);
+            if (i == 0)
+            {
+                d[i][j] = u;
+                continue;
+            }
+            for (size_t q = 0; q < cand[i - 1].size(); ++q)
+            {
+                const double v = d[i - 1][q] + cout2 (i, cand[i - 1][q], cand[i][j]) + u;
+                if (v < d[i][j])
+                {
+                    d[i][j] = v;
+                    pred[i][j] = static_cast<int> (q);
+                }
+            }
+        }
+    }
+    std::vector<int> choix (N, 0);
+    {
+        size_t j = 0;
+        for (size_t q = 1; q < d[N - 1].size(); ++q)
+            if (d[N - 1][q] < d[N - 1][j])
+                j = q;
+        for (size_t i = N; i-- > 0;)
+        {
+            choix[i] = cand[i][j];
+            if (i > 0)
+                j = static_cast<size_t> (std::max (0, pred[i][j]));
+        }
+    }
+    // Les notes : une meme hauteur qui suit sans silence est liee (pas rejouee).
+    int contraires = 0, directs = 0, guides = 0;
+    for (size_t i = 0; i < N; ++i)
+    {
+        const auto& a = att[i];
+        const int p = choix[i];
+        if (i > 0 && p == choix[i - 1] && std::abs (l.notes.back().fin - a.t) < epsilon)
+        {
+            l.notes.back().fin = a.fin;
+            continue;
+        }
+        std::string raison;
+        const int cl = classe12 (p);
+        if (! sonDe (x, a.k, p))
+            raison = "contrechant-mouvement : note de passage";
+        else if (cl == x.tierce[a.k] || cl == x.septieme[a.k])
+        {
+            raison = std::string ("contrechant-notes-guides : ") + (cl == x.tierce[a.k] ? "tierce" : "septieme");
+            ++guides;
+        }
+        else
+            raison = "contrechant-notes-guides : son de l'accord";
+        if (i > 0 && mel[i - 1] >= 0 && mel[i] >= 0)
+        {
+            const int dm = signe (mel[i] - mel[i - 1]), dc = signe (p - choix[i - 1]);
+            if (dm != 0 && dc == -dm) { raison += ", contraire"; ++contraires; }
+            else if (dm != 0 && dc == dm) { raison += ", direct"; ++directs; }
+            else raison += ", oblique";
+        }
+        l.notes.push_back ({ a.t, a.fin, 0, p, a.fort ? forceContrechant : forceContrechantFaible });
+        l.raisons.push_back (raison);
+    }
+    l.remarques.push_back ("contrechant : jeu " + std::string (nomJeuContrechant (r.jeu)) + ", place " + nomPlaceContrechant (r.place)
+                           + ", " + std::to_string (l.notes.size()) + " notes, " + std::to_string (guides) + " notes guides, "
+                           + std::to_string (contraires) + " mouvements contraires et " + std::to_string (directs)
+                           + " directs face a la melodie" + (avecMelodie ? "" : " (pas de melodie : ligne de notes guides)"));
+    if (replie)
+        l.remarques.push_back ("contrechant : la melodie ne laisse aucun silence ni note longue ou repondre, notes longues a la place");
+    l.verdicts = critiquerContrechant (base, c, l);
+    return l;
+}
+
+std::vector<Verdict> critiquerContrechant (const Base& base, const Composition& c, const LigneRole& l)
+{
+    std::vector<Verdict> v;
+    const Contexte x = contexteDe (base, c);
+    if (! x.erreur.empty() || l.notes.empty())
+        return v;
+    const Recette& rec = c.recette;
+    const double npc = noiresParCaseDe (rec);
+    const double mesure = static_cast<double> (std::max (1, rec.temps));
+    const Gravite g = rec.ecriture.texture == Texture::fusion ? Gravite::licence : Gravite::erreur;
+    const auto& m = c.melodie;
+    const auto caseDe = [&] (double t) { return static_cast<int> (std::floor (t / npc + epsilon)); };
+    for (size_t i = 0; i < l.notes.size(); ++i)
+    {
+        const auto& n = l.notes[i];
+        const int k = caseDe (n.debut);
+        const int mh = m.notes.empty() ? -1 : melodieA (m, n.debut + epsilon);
+        const bool fort = std::abs (n.debut / npc - std::round (n.debut / npc)) < 1.0e-6 || std::fmod (n.debut + epsilon, mesure) < 2.0 * epsilon;
+        // Le croisement : la melodie est la voix du haut, sauf si le contrechant est tout entier au-dessus (descant).
+        if (mh >= 0)
+        {
+            if (fort && n.hauteur != mh && std::abs (n.hauteur - mh) % 12 == 0)
+                v.push_back ({ "contrechant-critique", Gravite::avertissement, k, -1, -1, "doublure a l'octave de la melodie sur un temps fort" });
+            else if (n.hauteur == mh)
+                v.push_back ({ "contrechant-critique", Gravite::avertissement, k, -1, -1, "unisson avec la melodie" });
+        }
+        if (i == 0)
+            continue;
+        const auto& p = l.notes[i - 1];
+        if (! m.notes.empty())
+        {
+            const int m1 = melodieA (m, p.debut + epsilon), m2 = mh;
+            if (m1 >= 0 && m2 >= 0)
+            {
+                const bool dessous = p.hauteur < m1;
+                const auto f = dessous ? fauteEntre (*x.systeme, p.hauteur, n.hauteur, m1, m2) : fauteEntre (*x.systeme, m1, m2, p.hauteur, n.hauteur);
+                if (! f.empty())
+                    v.push_back ({ "contrechant-critique", g, k, -1, -1, f + " entre le contrechant et la melodie" });
+                if ((p.hauteur < m1) != (n.hauteur < m2) && n.hauteur != m2 && p.hauteur != m1)
+                    v.push_back ({ "contrechant-critique", Gravite::avertissement, k, -1, -1, "croisement avec la melodie" });
+            }
+        }
+        const int b1 = basseA (c, p.debut + epsilon), b2 = basseA (c, n.debut + epsilon);
+        if (const auto f = fauteEntre (*x.systeme, b1, b2, p.hauteur, n.hauteur); ! f.empty())
+            v.push_back ({ "contrechant-critique", g, k, -1, -1, f + " entre la basse et le contrechant" });
+    }
+    return v;
+}
 }

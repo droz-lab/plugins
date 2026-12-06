@@ -549,6 +549,66 @@
         "licence": "a nous"
       },
       "test": "nappe"
+    },
+    {
+      "id": "contrechant-rythme",
+      "titre": "Rythme du contrechant (etape AO) : complementaire a la melodie. Quand la melodie bouge, le contrechant tient une note longue ; quand elle se tait ou tient, il bouge. Trois jeux : Longues (une note par accord), Complementaire (une attaque a chaque temps ou la melodie n'attaque pas, et a chaque accord), Reponse (il ne joue que dans les silences et les notes longues de la melodie, apres leur premier temps : questions-reponses ; sans place, notes longues)",
+      "niveau": "C",
+      "signe": "Claude, etape AO de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Nick Ess, \"A beginner's guide to counter-melodies\", Medium (lu le 06/12/2026) : \"When the main melody rests, the counter-melody is active and vice-versa\" ; \"Just one long note\" quand la melodie est active",
+        "url": "https://medium.com/@NickEss/a-beginners-guide-to-counter-melodies-ebc5ae8b10cd",
+        "licence": "citation courte"
+      },
+      "test": "contrechant"
+    },
+    {
+      "id": "contrechant-mouvement",
+      "titre": "Mouvement du contrechant face a la melodie (etape AO) : le mouvement contraire de preference (poids reglable, Contraire), le direct paye ; jamais deux consonances parfaites de meme taille de suite (quintes, octaves, unissons paralleles ou consecutifs), pas de quinte ni d'octave atteinte par mouvement direct, pas de croisement ; degres de preference, sauts de triton et de septieme interdits, une note etrangere a l'accord s'atteint et se quitte par degre",
+      "niveau": "C",
+      "signe": "Claude, etape AO de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Open Music Theory (Shaffer, Hughes, Moseley), \"First-species counterpoint\" (lu le 06/12/2026) : \"Contrary motion is best for variety and preserving the independence of the lines\" ; \"Avoid voice crossing\" ; Nick Ess : \"Counter means opposite\"",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/first-species-counterpoint/",
+        "licence": "CC BY-SA 4.0"
+      },
+      "test": "contrechant"
+    },
+    {
+      "id": "contrechant-notes-guides",
+      "titre": "Notes du contrechant (etape AO) : sur un temps fort, un son de l'accord, de preference la tierce ou la septieme (les notes guides, qui distinguent les accords et s'enchainent par notes communes ou par degre, la septieme qui descend sur la tierce suivante) ; la fondamentale, deja dans la basse, un peu payee ; sur un temps faible, une note de la gamme de passage ou de broderie",
+      "niveau": "C",
+      "signe": "Claude, etape AO de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "LearnJazzStandards, \"How to Use Guide-Tones to Navigate Chord Changes\" (lu le 06/12/2026) : 3rds et 7ths, \"the 7th of one chord resolving neatly into the 3rd of the next chord\"",
+        "url": "https://www.learnjazzstandards.com/blog/learning-jazz/jazz-theory/use-guide-tones-navigate-chord-changes/",
+        "licence": "citation courte"
+      },
+      "test": "contrechant"
+    },
+    {
+      "id": "contrechant-registre",
+      "titre": "Registre du contrechant (etape AO) : Dessous : centre une octave sous la mediane de la melodie (le fond, qui ne lui vole pas la vedette : les sons aigus attirent l'attention) ; Dessus : une quinte au-dessus (descant). Fenetre de 18 demi-tons, jamais sous sol2 ni sous la basse ; pas plus pres de la melodie qu'une tierce mineure, pas plus loin qu'une dixieme ; dissonances dures avec elle (seconde mineure, septieme majeure) evitees. Centre, fenetre et poids : SUPPOSE",
+      "niveau": "I",
+      "signe": "Claude, etape AO de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Nick Ess (contrechant une octave sous la melodie : \"You don't want your counter-melody to take the place of your main melody\") ; bornes et poids choisis par Claude",
+        "url": "https://medium.com/@NickEss/a-beginners-guide-to-counter-melodies-ebc5ae8b10cd",
+        "licence": "a nous"
+      },
+      "test": "contrechant"
+    },
+    {
+      "id": "contrechant-critique",
+      "titre": "Critique du contrechant (etape AO) : entre deux attaques successives, quintes, octaves et unissons paralleles ou consecutifs contre la melodie et contre la basse (erreur en texture independantes, licence en fusion) ; croisement avec la melodie, unisson, doublure a l'octave sur un temps fort (avertissements). Le contrechant est compose pour les eviter (cout tres fort) : une remarque dit qu'il n'y avait pas d'autre chemin",
+      "niveau": "C",
+      "signe": "Claude, etape AO de paliers/CHAINE-6.md",
+      "source": {
+        "ref": "Open Music Theory, \"First-species counterpoint\" (meme page que contrechant-mouvement)",
+        "url": "https://viva.pressbooks.pub/openmusictheory/chapter/first-species-counterpoint/",
+        "licence": "CC BY-SA 4.0"
+      },
+      "test": "contrechant"
     }
   ]
 }

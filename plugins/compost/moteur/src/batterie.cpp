@@ -392,7 +392,7 @@ SwingRoles swingDesRoles (const Base& base, const Recette& r)
     if (std::abs (facteurMesure (r) - 1.0) > epsilon)
         return s; // etape AL : 6/8, 12/8, 7/8, pas de swing sur une grille qui n'est pas en noires (regle batterie-mesures)
     const double t = r.ternaire ? 1.0 : 0.0;
-    s.accords = s.basse = s.arpege = s.melodie = s.batterie = s.nappe = t;
+    s.accords = s.basse = s.arpege = s.melodie = s.batterie = s.nappe = s.contrechant = t;
     if (r.roles.batterie)
     {
         s.batterie = std::max (t, std::clamp (r.roles.reglagesBatterie.swing, 0.0, 1.0));
