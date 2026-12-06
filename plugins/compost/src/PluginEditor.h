@@ -202,6 +202,7 @@ public:
         bool cleDeFa = false;
         bool repliee = false;        // etape AB2 : pupitre, une portee qui n'est pas affichee (son nom et un filet)
         bool lettres = false;        // etape AM : la melodie a une bande pour les lettres de sa forme
+        bool noms = false;           // etape AO : la bande des noms de notes (tombe quand sept portees ne tiennent pas)
     };
     struct Geometrie
     {
@@ -228,8 +229,10 @@ public:
         la prise). */
     int cibleSous (const compost_plugin::Table&, const Geometrie&, int k, int hauteur, float y) const;
     // Etape AN : la Nappe juste sous les Accords (elle tient les memes accords).
+    // Etape AO : le Contrechant juste sous la Melodie (il lui repond).
     static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieAccords, compost_plugin::partieNappe, compost_plugin::partieBasse,
-                                                            compost_plugin::partieArpege, compost_plugin::partieMelodie, compost_plugin::partieBatterie };
+                                                            compost_plugin::partieArpege, compost_plugin::partieMelodie,
+                                                            compost_plugin::partieContrechant, compost_plugin::partieBatterie };
     static constexpr float largeurNoms = 150.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
 
@@ -658,6 +661,12 @@ public:
         juce::Component* x[] = { &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace };
         return *x[juce::jlimit (0, 3, k)];
     }
+    // Etape AO (tests) : les reglages du contrechant (0 jeu, 1 place, 2 contraire).
+    juce::Component& reglageContrechant (int k) noexcept
+    {
+        juce::Component* x[] = { &contrechantJeu, &contrechantPlace, &contrechantContraire };
+        return *x[juce::jlimit (0, 2, k)];
+    }
     juce::Button& boutonEnchainer() noexcept { return enchainer; }
     juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
     juce::ComboBox& menuTonique() noexcept { return tonique; }
@@ -788,6 +797,10 @@ private:
     // Etape AN : la nappe. Le motif (menu sous le curseur de la colonne), puis voix, ouverture et place en facade.
     juce::ComboBox nappeMotif;
     Crans nappeVoix, nappeOuverture, nappePlace;
+    // Etape AO : le contrechant. Le jeu (menu sous le curseur de la colonne), puis place et contraire en facade.
+    juce::ComboBox contrechantJeu;
+    Crans contrechantPlace;
+    juce::Slider contrechantContraire { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Etape AG (question 6 b du 05/12) : swing, force des fantomes et ouverture du charley de la batterie ; le ternaire de
     // toute la piste (question 25 a) dans le bandeau superieur d'un chef.
     juce::Slider batterieSwing { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
@@ -824,7 +837,7 @@ private:
     void releverPorts (bool relire);
     std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider ecoute { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // ex-"Temoin" (retour 14)
-    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie, clipBatterie, clipNappe; // un fichier MIDI par role
+    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie, clipBatterie, clipNappe, clipContrechant; // un fichier MIDI par role
 
     using AttacheMenu = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using AttacheCurseur = juce::AudioProcessorValueTreeState::SliderAttachment;

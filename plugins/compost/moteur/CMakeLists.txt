@@ -132,6 +132,7 @@ add_executable(compost_moteur_tests
   tests/messages_tests.cpp
   tests/bend_tests.cpp
   tests/nappe_tests.cpp
+  tests/contrechant_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -252,3 +253,9 @@ add_executable(compost_moteur_nappe_mesures tests/nappe_mesures.cpp)
 target_link_libraries(compost_moteur_nappe_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_nappe_mesures
   COMMAND compost_moteur_nappe_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures du contrechant (chaine 6, etape AO ; regle 17).
+add_executable(compost_moteur_contrechant_mesures tests/contrechant_mesures.cpp)
+target_link_libraries(compost_moteur_contrechant_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_contrechant_mesures
+  COMMAND compost_moteur_contrechant_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)

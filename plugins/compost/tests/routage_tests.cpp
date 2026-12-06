@@ -171,7 +171,7 @@ struct Banc
         // Etape AA (question 9) : la sortie 1 devient "Tous les roles". Les tests ecrits pour l'ancienne "4 voix" (basse et
         // accords) la retrouvent : arpege, melodie et batterie muets. etapeAA essaie "Tous les roles" sans muet.
         if (std::string (id) == "sortie" && valeur > 0.5f && quatreVoix)
-            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe" }) // etape AN : + la nappe
+            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe", "muet_contrechant" }) // etape AN : + la nappe
                 if (auto* m = plugin->apvts.getParameter (muet))
                     m->setValueNotifyingHost (1.0f);
         plugin->synchroniserPartie(); // ce que fait la minuterie de l'instance (20 fois par seconde) : "role" et "partie" se suivent
@@ -5052,8 +5052,9 @@ void etapeW()
         relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
         relu.synchroniserEmplacement(); // l'emplacement courant est rappele
         relu.synchroniserEmplacement();
-        verifier (retires == 10 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
-                      && relu.porteesVues() == ((1 << nbRoles) - 1 & ~(1 << partieNappe)) && relu.muet (partieNappe) // etape AN
+        verifier (retires == 11 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
+                      && relu.porteesVues() == ((1 << nbRoles) - 1 & ~(1 << partieNappe) & ~(1 << partieContrechant)) && relu.muet (partieNappe) // etape AN
+                      && relu.muet (partieContrechant) // etape AO
                       && valeur (relu, "batterie_patron") == 1,
                   "etape W : etat 0.1.10 rouvert : redemarrage Mesure, rien de muet, toutes les portees (la nappe, venue apres, muette et retiree), patron de batterie garde",
                   juce::String (retires) + " " + juce::String (valeur (relu, "batterie_patron")) + " " + juce::String (relu.porteesVues()) + " "
@@ -5417,16 +5418,17 @@ void etapeW()
             const bool remise = cycle.porteesDessinees == nbRoles && ! p.muet (partieArpege) && ! cycle.boutonAjouter().isVisible()
                                 && p.apvts.getRawParameterValue ("arpege_gate")->load() == gate;
             // La derniere portee ne se retire pas ; retirer celle du role de la piste fait passer la piste a la premiere qui reste.
-            for (const int r : { partieNappe, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe
+            for (const int r : { partieNappe, partieContrechant, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe ; AO : + le contrechant
                 cycle.retirer (r);
             cycle.retirer (partieAccords);
             const bool derniere = p.porteesVues() == (1 << partieAccords) && ! cycle.boutonRetirer (partieAccords).isVisible();
-            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie }) // la nappe reste retiree
+            for (const int r : { partieBasse, partieArpege, partieMelodie, partieBatterie }) // la nappe et le contrechant restent retires
                 cycle.ajouter (r);
             cycle.retirer (partieAccords);
             p.synchroniserPartie();
             const bool passe = p.roleDeLaPiste() == partieBasse;
             cycle.ajouter (partieNappe);
+            cycle.ajouter (partieContrechant);
             cycle.ajouter (partieAccords);
             p.choisirRole (partieAccords);
             p.synchroniserPartie();
@@ -5622,7 +5624,7 @@ void etapeWB()
             reglagesDAvantY (p);
             p.apvts.getParameter ("communes")->setValueNotifyingHost (communes);
             p.apvts.getParameter ("sortie")->setValueNotifyingHost (1.0f); // la basse et les accords (etape AA : Tous les roles,
-            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe" }) // les autres roles muets, comme Banc)
+            for (const char* muet : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe", "muet_contrechant" }) // les autres roles muets, comme Banc)
                 p.apvts.getParameter (muet)->setValueNotifyingHost (1.0f);
             juce::String erreur;
             p.saisirCase (0, "i", erreur);
@@ -7656,8 +7658,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.32.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.32.0 (etape AN)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.33.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.33.0 (etape AO)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -7708,7 +7710,7 @@ void etapeAA()
         bool ok = true;
         for (int i = 0; i < Partage::nbReglagesRoles; ++i)
         {
-            const bool muetOuRedemarrage = (i >= 16 && i <= 21) || i == 49; // etape AN : muet_nappe au rang 49
+            const bool muetOuRedemarrage = (i >= 16 && i <= 21) || i == 49 || i == 54; // etape AN : muet_nappe au rang 49 ; AO : muet_contrechant au 54
             ok = ok && compte[i] == (muetOuRedemarrage ? 0 : 1);
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
@@ -7850,6 +7852,8 @@ void etapeAA()
             attendus.insert (canalBatterie);
         if (t.nbNappe > 0) // etape AN
             attendus.insert (canalNappe);
+        if (t.nbContrechant > 0) // etape AO
+            attendus.insert (canalContrechant);
         b.tete.lecture = false;
         b.bloc();
         juce::String d;
@@ -9115,7 +9119,7 @@ void etapeAJ()
                 {
                     const auto& x = t.remarques[i];
                     fausses += base.trouver (x.regle) != nullptr && x.kase >= 0 && x.kase < t.cases
-                                       && (x.role == partieAccords || x.role == partieBasse || x.role == partieMelodie) && x.texte[0] != 0
+                                       && (x.role == partieAccords || x.role == partieBasse || x.role == partieMelodie || x.role == partieContrechant) && x.texte[0] != 0
                                    ? 0 : 1;
                 }
             }
@@ -9464,7 +9468,7 @@ void etapeAK()
                 editeur->adapter();
                 const auto cadre = editeur->cadreDesMotifs();
                 const bool bouton = editeur->boutonMessages().isVisible();
-                if (role == partieBatterie || role == partieNappe) // etape AN : pas de messages pour la nappe
+                if (role == partieBatterie || role == partieNappe || role == partieContrechant) // etape AN, AO : pas de messages pour la nappe ni le contrechant
                 {
                     ok = ok && ! bouton;
                     continue;
@@ -10101,7 +10105,7 @@ void etapeAN()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 105 && idDe (47) == "batterie" && idDe (32) == "partie" && idDe (98) == "melodie_bend"
+        const bool rangs = params.size() >= 105 && idDe (47) == "batterie" && idDe (32) == "partie" && idDe (98) == "melodie_bend"
                            && idDe (99) == "nappe" && idDe (100) == "muet_nappe" && idDe (101) == "nappe_voix" && idDe (102) == "nappe_ouverture"
                            && idDe (103) == "nappe_motif" && idDe (104) == "nappe_place";
         bool hors = true;
@@ -10279,6 +10283,228 @@ void etapeAN()
     }
 }
 
+void etapeAO()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    // Les reglages : en fin de liste, "contrechant" au 106e (le device Max parle par rang), suivis par les pupitres, hors
+    // des emplacements, sauves et relus.
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        const auto idDe = [&] (int rang)
+        {
+            auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
+            return r != nullptr ? r->getParameterID() : juce::String();
+        };
+        const bool rangs = params.size() == 110 && idDe (99) == "nappe" && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+                           && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
+                           && idDe (109) == "contrechant_contraire";
+        bool hors = true;
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            hors = hors && ! juce::String (PluginProcessor::idsEmplacement[k]).startsWith ("contrechant");
+        int r[PluginProcessor::reglagesParRoleMax] {};
+        const int n = PluginProcessor::reglagesDuRole (partieContrechant, r);
+        bool suivis = n == 3;
+        for (int i = 0; i < n; ++i)
+            suivis = suivis && juce::String (PluginProcessor::idsRoles[r[i]]).startsWith ("contrechant_");
+        const auto defauts = p.reglagesParametres();
+        const bool neufs = defauts.contrechantJeu == 1 && defauts.contrechantPlace == 0 && defauts.contrechantContraire == 60
+                           && p.roleDeLaPiste() == partieAccords && std::string (PluginProcessor::idsMuets[partieContrechant]) == "muet_contrechant"
+                           && PluginProcessor::nomsDesRolesPiste().size() == nbRoles;
+        p.apvts.getParameter ("contrechant_jeu")->setValueNotifyingHost (1.0f); // Reponse
+        p.apvts.getParameter ("contrechant_place")->setValueNotifyingHost (1.0f);
+        p.choisirRole (partieContrechant);
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto relus = q.reglagesParametres();
+        const auto patch = juce::File (COMPOST_TESTS).getSiblingFile ("m4l").getChildFile ("Compost.maxpat").loadFileAsString();
+        verifier (rangs && hors && suivis && neufs && relus.contrechantJeu == 2 && relus.contrechantPlace == 1
+                      && q.roleDeLaPiste() == partieContrechant && patch.contains ("pak 106 0.") && patch.contains ("Contrechant"),
+                  "etape AO : cinq reglages en fin de liste (contrechant au 106e), defauts, suivis, hors emplacements, sauves et relus, device Max",
+                  juce::String (params.size()) + " " + juce::String ((int) rangs) + juce::String ((int) hors) + juce::String ((int) suivis) + juce::String ((int) neufs));
+    }
+    // Le role joue : Batterie, Nappe, Contrechant s'excluent ; "partie" qui bouge seul (device Max) eteint le contrechant.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        p.choisirRole (partieContrechant);
+        p.synchroniserPartie();
+        const bool contre = p.roleDeLaPiste() == partieContrechant;
+        p.choisirRole (partieNappe);
+        p.synchroniserPartie();
+        const bool nappe = p.roleDeLaPiste() == partieNappe && p.apvts.getRawParameterValue ("contrechant")->load() < 0.5f;
+        b.regler ("contrechant", 1.0f); // le device Max allume "contrechant" : il eteint la nappe
+        const bool retour = p.roleDeLaPiste() == partieContrechant && p.apvts.getRawParameterValue ("nappe")->load() < 0.5f;
+        b.regler ("batterie", 1.0f);
+        const bool batterie = p.roleDeLaPiste() == partieBatterie && p.apvts.getRawParameterValue ("contrechant")->load() < 0.5f;
+        b.regler ("contrechant", 1.0f);
+        b.regler ("partie", 3.0f); // le device Max regle "partie" seul
+        const bool melodie = p.roleDeLaPiste() == partieMelodie && p.apvts.getRawParameterValue ("contrechant")->load() < 0.5f;
+        verifier (contre && nappe && retour && batterie && melodie, "etape AO : Batterie, Nappe et Contrechant s'excluent ; partie qui bouge eteint le contrechant",
+                  juce::String ((int) contre) + juce::String ((int) nappe) + juce::String ((int) retour) + juce::String ((int) batterie) + juce::String ((int) melodie));
+    }
+    // La table : le contrechant toujours compose avec la melodie ; une note a la fois, sous la melodie (Dessous) ; Notes
+    // longues : une attaque par accord au plus ; Dessus : au-dessus de la melodie.
+    {
+        const auto& base = compost_plugin::baseEmbarquee();
+        Reglages r;
+        r.accords = 4;
+        auto t = std::make_unique<Table>();
+        std::string e;
+        const bool ok = composerTable (base, r, *t, e);
+        const auto sonne = [] (const NoteLigne* l, int n, float d)
+        {
+            int h = -1;
+            for (int i = 0; i < n; ++i)
+                if (l[i].debut <= d + 1.0e-4f && d < l[i].fin - 1.0e-4f)
+                    h = l[i].hauteur;
+            return h;
+        };
+        const auto cote = [&] (const Table& x, bool dessous)
+        {
+            bool bon = x.nbContrechant > 0;
+            for (int i = 0; i < x.nbContrechant; ++i)
+            {
+                const int m = sonne (x.melodie, x.nbMelodie, x.contrechant[i].debut);
+                if (m >= 0)
+                    bon = bon && (dessous ? x.contrechant[i].hauteur < m : x.contrechant[i].hauteur > m);
+                if (i > 0)
+                    bon = bon && x.contrechant[i].debut >= x.contrechant[i - 1].fin - 1.0e-4f;
+            }
+            return bon;
+        };
+        r.contrechantJeu = 0; // notes longues
+        auto u = std::make_unique<Table>();
+        composerTable (base, r, *u, e);
+        bool parAccord = u->nbContrechant > 0;
+        for (int i = 0; i < u->nbContrechant; ++i)
+            parAccord = parAccord && std::abs (u->contrechant[i].debut - std::round (u->contrechant[i].debut)) < 1.0e-3f;
+        r.contrechantJeu = 1;
+        r.contrechantPlace = 1; // dessus
+        auto d = std::make_unique<Table>();
+        composerTable (base, r, *d, e);
+        verifier (ok && cote (*t, true) && parAccord && u->nbContrechant <= u->cases && cote (*d, false),
+                  "etape AO : contrechant dans la table (une note a la fois, sous la melodie ; Notes longues : une par accord ; Dessus : au-dessus)",
+                  juce::String (t->nbContrechant) + " / " + juce::String (u->nbContrechant) + " / " + juce::String (d->nbContrechant) + " " + juce::String (e));
+    }
+    // La lecture : un chef qui joue le Contrechant, canal 6 seul ; blocs de 512 et 97 : memes notes ; aucune allocation ;
+    // Tous les roles et muet ; clip.
+    {
+        const auto jouer = [] (int tailleBloc, bool tous, bool muet)
+        {
+            auto b = std::make_unique<Banc> (tailleBloc);
+            b->quatreVoix = false;
+            if (tous)
+                b->regler ("sortie", 1.0f);
+            else
+                b->plugin->choisirRole (partieContrechant);
+            b->plugin->synchroniserPartie();
+            if (muet)
+                b->regler ("muet_contrechant", 1.0f);
+            b->plugin->chef().attendre (20000);
+            b->secondes (8.0);
+            return b;
+        };
+        const long allocs = sonde::compte.load();
+        const auto a = jouer (512, false, false);
+        const long nAlloc = sonde::compte.load() - allocs;
+        const auto c = jouer (97, false, false);
+        int autres = 0;
+        for (const auto& e : a->evenements)
+            autres += e.canal != canalContrechant ? 1 : 0;
+        const auto n512 = notesOn (*a, canalContrechant), n97 = notesOn (*c, canalContrechant);
+        verifier (n512.size() >= 2 && autres == 0, "etape AO : la piste Contrechant joue sur le canal 6 seul",
+                  juce::String (static_cast<int> (n512.size())) + " notes, " + juce::String (autres) + " ailleurs");
+        const auto jusqua = std::min (a->total, c->total) - 2048;
+        Notes x, y;
+        for (const auto& v : n512)
+            if (v.first < jusqua)
+                x.push_back (v);
+        for (const auto& v : n97)
+            if (v.first < jusqua)
+                y.push_back (v);
+        verifier (! x.empty() && x == y, "etape AO : memes notes de contrechant aux memes echantillons, blocs de 512 et de 97");
+        a->tete.lecture = false;
+        a->secondes (0.5);
+        int apres = 0;
+        for (const auto& e : a->evenements)
+            apres += e.canal == canalContrechant ? (e.on ? 1 : -1) : 0;
+        verifier (apres == 0, "etape AO : a l'arret, aucune note de contrechant pendue", juce::String (apres));
+       #if COMPOST_SONDE
+        verifier (nAlloc == 0, "etape AO : aucune allocation dans processBlock avec le contrechant", juce::String (nAlloc));
+       #endif
+        juce::ignoreUnused (nAlloc);
+        const auto t = jouer (512, true, false);
+        const auto m = jouer (512, true, true);
+        verifier (! notesOn (*t, canalContrechant).empty() && notesOn (*m, canalContrechant).empty() && ! notesOn (*m, 4).empty(),
+                  "etape AO : Tous les roles joue le contrechant au canal 6 ; muet, il se tait et la melodie joue");
+        const auto clip = a->plugin->ecrireClip (PluginProcessor::roleContrechant);
+        int notesClip = 0;
+        {
+            juce::MidiFile f;
+            juce::FileInputStream in (clip);
+            if (in.openedOk() && f.readFrom (in) && f.getNumTracks() > 0)
+                for (const auto* e : *f.getTrack (0))
+                    notesClip += e->message.isNoteOn() ? 1 : 0;
+        }
+        const bool nomClip = clip.getFileName().startsWith ("Compost-Contrechant");
+        clip.deleteFile();
+        const auto tableA = a->plugin->tableVue();
+        verifier (notesClip == tableA.nbContrechant && nomClip, "etape AO : le clip du contrechant porte ses notes",
+                  juce::String (notesClip) + " / " + juce::String (tableA.nbContrechant));
+    }
+    // L'interface : la portee Contrechant sous la Melodie, sa colonne de jeu, ses reglages en facade. Captures.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        b.regler ("accords", 4.0f);
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        bool ok = false;
+        juce::String detail;
+        if (auto* editeur = dynamic_cast<PluginEditor*> (ed.get()))
+        {
+            p.rafraichirTableAffichee();
+            p.afficherRole (partieContrechant);
+            editeur->adapter();
+            editeur->resized();
+            (void) ed->createComponentSnapshot (ed->getLocalBounds());
+            bool visibles = true;
+            for (int k = 0; k < 3; ++k)
+            {
+                auto& x = editeur->reglageContrechant (k);
+                visibles = visibles && x.isVisible() && editeur->getLocalBounds().contains (x.getBoundsInParent()) && ! x.getBounds().isEmpty();
+            }
+            const auto geo = editeur->cycleInterne().geometrie (p.tableAffichee());
+            const bool portee = geo.rangeeDe (partieContrechant) != nullptr && geo.rangeeDe (partieMelodie) != nullptr
+                                && geo.rangeeDe (partieContrechant)->zone.getY() > geo.rangeeDe (partieMelodie)->zone.getY();
+            ecrire (*ed, "compost-ao-chef-contrechant-100.png", 2.0f);
+            editeur->choisirEchelle (0.75f);
+            ecrire (*ed, "compost-ao-chef-contrechant-75.png", 2.0f);
+            editeur->choisirEchelle (1.5f);
+            ecrire (*ed, "compost-ao-chef-contrechant-150.png", 1.0f);
+            editeur->choisirEchelle (1.0f);
+            ok = visibles && portee;
+            detail << (int) visibles << (int) portee;
+            p.editorBeingDeleted (ed.get());
+        }
+        verifier (ok, "etape AO : portee Contrechant sous la Melodie, jeu, place et contraire visibles", detail);
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -10332,6 +10558,7 @@ int main()
     lancer ("etapeAL", etapeAL);
     lancer ("etapeAM", etapeAM);
     lancer ("etapeAN", etapeAN);
+    lancer ("etapeAO", etapeAO);
 
     {
         Banc b;

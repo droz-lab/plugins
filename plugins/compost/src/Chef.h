@@ -177,11 +177,17 @@ constexpr int partieBasse = 0, partieAccords = 1, partieArpege = 2, partieMelodi
 constexpr int partieBatterie = 4;
 // Etape AN : la Nappe, sixieme role, hors du reglage "partie" comme la batterie (reglage "nappe", oui / non). Elle sort sur
 // le canal 5 (comme a l'export du moteur : basse 1, accords 2, arpege 3, melodie 4, nappe 5, batterie 10).
-constexpr int partieNappe = 5, nbRoles = 6;
-// Etape AF : la ligne des ornements d'accords (pas un role : elle joue avec les Accords, sur leur canal). Etape AN : 6
-// (5 est la nappe) ; ce rang n'est garde nulle part (ni etat ni reglage).
-constexpr int partieOrnements = 6;
-constexpr int canalBatterie = 10, canalNappe = 5;
+constexpr int partieNappe = 5;
+// Etape AO : le Contrechant, septieme role, hors du reglage "partie" comme la batterie et la nappe (reglage
+// "contrechant", oui / non ; les trois s'excluent). Il sort sur le canal 6 (export du moteur : contrechant 6).
+constexpr int partieContrechant = 6, nbRoles = 7;
+// Etape AF : la ligne des ornements d'accords (pas un role : elle joue avec les Accords, sur leur canal). Etape AN : 6 ;
+// etape AO : 7 ; ce rang n'est garde nulle part (ni etat ni reglage).
+constexpr int partieOrnements = 7;
+constexpr int canalBatterie = 10, canalNappe = 5, canalContrechant = 6;
+// Etape AO (regles contrechant-*) : les reglages du contrechant, rangs des menus = valeurs du moteur
+// (compost::JeuContrechant, PlaceContrechant). Contraire : 0 a 100 %.
+constexpr int nbJeuxContrechant = 3, jeuContrechantDefaut = 1, nbPlacesContrechant = 2, contraireContrechantDefaut = 60;
 // Etape AN (regles nappe-*) : les reglages de la nappe, rangs des menus = valeurs du moteur (compost::OuvertureNappe,
 // MotifNappe, PlaceNappe). Voix : 3 a 6.
 constexpr int voixNappeDefaut = 4, nbOuverturesNappe = 3, ouvertureNappeDefaut = 1, nbMotifsNappe = 3, nbPlacesNappe = 2;
@@ -347,6 +353,10 @@ struct Reglages
     int nappeOuverture = ouvertureNappeDefaut; // serree, ouverte, large
     int nappeMotif = 0;                        // tenue, par accord, par mesure
     int nappePlace = 0;                        // autour, dessus
+    // Etape AO : le contrechant (toujours calcule, avec la melodie : un pupitre Contrechant ou "Tous les roles" le joue).
+    int contrechantJeu = jeuContrechantDefaut;   // longues, complementaire, reponse
+    int contrechantPlace = 0;                    // dessous, dessus
+    int contrechantContraire = contraireContrechantDefaut;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -407,6 +417,9 @@ static_assert (sizeof (NoteLigne) <= 12);
 // Au plus par ligne : un arpege au 1/32 en triolets sur 16 mesures de 4/4 fait 768 notes. Au-dela, la composition est
 // refusee avec un message (garde de cout), jamais tronquee en silence.
 constexpr int notesLigneMax = 1024;
+// Etape AO : le contrechant attaque au plus une fois par temps (32 mesures de 4/4 : 128) ; 512 laisse de la marge sans
+// grossir la table copiee sur la pile.
+constexpr int notesContrechantMax = 512;
 // Batterie (etape YB) : la vitesse x4 quadruple les frappes ; le plus long cycle (8 accords de 4 mesures, 32 mesures) du
 // patron le plus dense (bossa, 108 frappes par mesure a x4 : 3 456) tient.
 constexpr int notesBatterieMax = 4096;
@@ -507,6 +520,9 @@ struct Table
     // Etape AN : la nappe (compost::composerNappe), polyphonique, memes dates en cases.
     int nbNappe = 0;
     NoteLigne nappe[notesLigneMax] {};
+    // Etape AO : le contrechant (compost::composerContrechant), monophonique, memes dates en cases.
+    int nbContrechant = 0;
+    NoteLigne contrechant[notesContrechantMax] {};
     char alerteBatterie[128] {}; // batterie refusee (aucun patron dans la mesure de l'hote) : vide sinon
     char infoBatterie[128] {};   // etape AL : le patron joue a la place de celui choisi (autre mesure) ; vide sinon
     double mesureLignes = 4.0;
@@ -568,14 +584,16 @@ inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
                          : partie == partieMelodie ? t.melodie
                          : partie == partieBatterie ? t.batterie
                          : partie == partieNappe ? t.nappe
+                         : partie == partieContrechant ? t.contrechant
                          : partie == partieOrnements ? t.ornements : nullptr;
     const int nb = partie == partieBasse ? t.nbBasse
                    : partie == partieArpege ? t.nbArpege
                    : partie == partieMelodie ? t.nbMelodie
                    : partie == partieBatterie ? t.nbBatterie
                    : partie == partieNappe ? t.nbNappe
+                   : partie == partieContrechant ? t.nbContrechant
                    : partie == partieOrnements ? t.nbOrnements : 0;
-    const int max = partie == partieBatterie ? notesBatterieMax : notesLigneMax;
+    const int max = partie == partieBatterie ? notesBatterieMax : (partie == partieContrechant ? notesContrechantMax : notesLigneMax);
     n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > max ? max : nb));
     return l;
 }
@@ -722,6 +740,10 @@ int grilleMelodie (int temps, int accordsParMesure) noexcept;
 bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
                     double noiresCaseBasse, Table&, std::string& erreur, const std::vector<double>& courbe = {},
                     const compost::LigneRole& batterie = {});
+// Etape AO : de meme, et le contrechant (table.contrechant) ; "alerteContrechant" dit pourquoi il est refuse (vide sinon).
+bool ecrireMelodie (const compost::Base&, const compost::Composition&, const Reglages&, const compost::LigneRole& basse,
+                    double noiresCaseBasse, Table&, std::string& erreur, const std::vector<double>& courbe,
+                    const compost::LigneRole& batterie, std::string& alerteContrechant);
 
 //==============================================================================
 // Le rang et la liste (etape G ; cadrage du catalogue, sections 2.4 a 2.7).

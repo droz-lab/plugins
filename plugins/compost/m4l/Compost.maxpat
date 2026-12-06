@@ -177,9 +177,10 @@
         "Arpege",
         "Melodie",
         "Batterie",
-        "Nappe"
+        "Nappe",
+        "Contrechant"
        ],
-       "parameter_mmax": 5
+       "parameter_mmax": 6
       }
      },
      "varname": "Role"
@@ -320,16 +321,17 @@
     "box": {
      "id": "tii",
      "maxclass": "newobj",
-     "text": "t i i i",
+     "text": "t i i i i",
      "patching_rect": [
       320,
       76,
-      50,
+      60,
       22
      ],
      "numinlets": 1,
-     "numoutlets": 3,
+     "numoutlets": 4,
      "outlettype": [
+      "int",
       "int",
       "int",
       "int"
@@ -469,6 +471,62 @@
    },
    {
     "box": {
+     "id": "estcon",
+     "maxclass": "newobj",
+     "text": "== 6",
+     "patching_rect": [
+      560,
+      90,
+      40,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "chgc",
+     "maxclass": "newobj",
+     "text": "change",
+     "patching_rect": [
+      560,
+      104,
+      50,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "int",
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "pc",
+     "maxclass": "newobj",
+     "text": "pak 106 0.",
+     "patching_rect": [
+      560,
+      132,
+      66,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "init",
      "maxclass": "newobj",
      "text": "live.thisdevice",
@@ -570,6 +628,54 @@
      ],
      "destination": [
       "tii",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "tii",
+      3
+     ],
+     "destination": [
+      "estcon",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "estcon",
+      0
+     ],
+     "destination": [
+      "chgc",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "chgc",
+      0
+     ],
+     "destination": [
+      "pc",
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "pc",
+      0
+     ],
+     "destination": [
+      "vst",
       0
      ]
     }

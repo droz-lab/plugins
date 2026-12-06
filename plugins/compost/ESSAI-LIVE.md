@@ -234,3 +234,25 @@ choisit.
 
 Noter : l'ouverture qui sonne le mieux, la respiration en Par accord (trop courte ?), la place par rapport a la melodie,
 un reglage qui manque (octave, etendue, nappe propre a chaque partie de la forme ?).
+
+## Etape AO : role Contrechant (0.1.33, a faire dans le Set de test)
+
+But : verifier que le contrechant repond a la melodie (il bouge quand elle tient, va a l'oppose, ne la double pas), sur
+son canal, et que le device Max le choisit.
+
+1. Piste Accords (chef), melodie posee (densite Blanches pour lui laisser de la place). Nouvelle piste MIDI avec Compost
+   (ou le device Max refait, `m4l/Compost.amxd`), Mode Pupitre, en haut "joue" : Contrechant (device : Role
+   Contrechant). Apres lui, un synthe doux et different de celui de la melodie (cor, violoncelle, Wavetable "Soft").
+2. Lecture : Complementaire (defaut) : quand la melodie tient une blanche, le contrechant bouge ; quand elle avance, il
+   tient. Sur la portee Contrechant du chef (sous la Melodie), ses notes.
+3. Jeu : Notes longues (une note par accord, la tierce ou la septieme), Reponse (seulement dans les silences et les notes
+   longues de la melodie : une question, une reponse). Place Dessus : il passe au-dessus de la melodie (descant).
+4. Contraire : 0 % puis 100 % : a 100 %, quand la melodie monte, il descend presque toujours.
+5. Critique visible : un voyant sur sa portee si une quinte ou une octave parallele reste (rare : il les evite).
+6. Chef en Sortie "Tous les roles" : le contrechant sort au canal 6. Le haut-parleur de sa portee le fait taire.
+7. Device Max : passer le Role de Contrechant a Nappe puis a Batterie puis a Melodie : la piste suit (un seul de
+   Batterie, Nappe, Contrechant a la fois). Arreter la lecture : plus aucune note ne tient.
+8. Glisser le clip du Contrechant dans une piste : ses notes.
+
+Noter : le jeu qui sonne le mieux, la place (dessous, dessus), s'il gene la melodie, un reglage qui manque (densite,
+registre en octaves, imitation de la melodie, contrechant propre a chaque partie de la forme ?).

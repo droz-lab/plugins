@@ -23,7 +23,7 @@ namespace compost
 {
 struct Remarque
 {
-    std::string role;     // "accords", "basse" ou "melodie"
+    std::string role;     // "accords", "basse", "melodie" ou "contrechant" (etape AO)
     std::string regle;    // identifiant dans la base
     Gravite gravite = Gravite::avertissement; // erreur ou avertissement (jamais licence)
     int case_ = 0;        // case de la composition (rang de l'accord)

@@ -47,6 +47,7 @@ inline const char* nomDuRole (int partie)
         case compost_plugin::partieMelodie: return "la mélodie";
         case compost_plugin::partieBatterie: return "la batterie";
         case compost_plugin::partieNappe: return "la nappe";
+        case compost_plugin::partieContrechant: return "le contrechant";
         default: return "les accords";
     }
 }
@@ -67,6 +68,7 @@ inline const char* nomDePortee (int role)
         case compost_plugin::partieMelodie: return "M\xc3\xa9lodie";
         case compost_plugin::partieBatterie: return "Batterie";
         case compost_plugin::partieNappe: return "Nappe";
+        case compost_plugin::partieContrechant: return "Contrechant";
         default: return "Accords";
     }
 }

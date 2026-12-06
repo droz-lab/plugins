@@ -596,6 +596,7 @@ LigneJouee ligneJouee (const Table& t, int role, bool tenir, double mesureNoires
         case partieMelodie: deLaLigne (partieMelodie, 1); break;
         case partieBatterie: deLaLigne (partieBatterie, 0); break;
         case partieNappe: deLaLigne (partieNappe, 1); break; // etape AN
+        case partieContrechant: deLaLigne (partieContrechant, 1); break; // etape AO
         default: duMotif (((1u << voixTable) - 1u) & ~1u); break; // accords : les voix du haut
     }
     std::stable_sort (l.notes.begin(), l.notes.end(), [] (const NoteJouee& a, const NoteJouee& b)

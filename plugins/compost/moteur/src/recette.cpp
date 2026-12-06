@@ -224,7 +224,7 @@ int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std
 // Section "roles" (paliers/PALIER-3.md, 4.2 ; savoir/FORMAT.md, "La recette").
 void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* systeme, Roles& roles, int mesNum, int mesDen)
 {
-    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie", "nappe" });
+    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie", "nappe", "contrechant" });
     Vue b;
     if (! l.echoue() && l.objet (ro, "roles.", "basse", b))
     {
@@ -441,8 +441,21 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         if (const int p = choix (l, na, "roles.nappe.", "place", { "autour", "dessus" }); p >= 0)
             rn.place = static_cast<PlaceNappe> (p);
     }
+    // Etape AO (regles contrechant-*) : le contrechant.
+    Vue co;
+    if (! l.echoue() && l.objet (ro, "roles.", "contrechant", co))
+    {
+        roles.contrechant = true;
+        auto& rc = roles.reglagesContrechant;
+        l.champsConnus (co, "roles.contrechant.", { "jeu", "place", "contraire" });
+        if (const int j = choix (l, co, "roles.contrechant.", "jeu", { "longues", "complementaire", "reponse" }); j >= 0)
+            rc.jeu = static_cast<JeuContrechant> (j);
+        if (const int p = choix (l, co, "roles.contrechant.", "place", { "dessous", "dessus" }); p >= 0)
+            rc.place = static_cast<PlaceContrechant> (p);
+        l.taux (co, "roles.contrechant.", "contraire", 0.0, 1.0, false, rc.contraire);
+    }
     if (! l.echoue() && roles.aucun())
-        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\", \"batterie\" ou \"nappe\"");
+        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\", \"batterie\", \"nappe\" ou \"contrechant\"");
 }
 
 // Le moteur borne une section, et la piece entiere, a 256 accords (progression.h, voix.h).
@@ -1267,6 +1280,15 @@ Composition composer (const Base& base, const Recette& lue)
             return c;
         }
     }
+    if (rec.roles.contrechant) // etape AO : apres la melodie calee (il lui repond)
+    {
+        c.contrechant = composerContrechant (base, c, rec.roles.reglagesContrechant);
+        if (! c.contrechant)
+        {
+            c.erreur = c.contrechant.erreur;
+            return c;
+        }
+    }
     // Etape AG : les reglages de jeu de la batterie (sans courbe de tension ; avec, ils se posent dans le bloc suivant).
     if (rec.roles.batterie && ! rec.tension)
         reglerBatterie (c.batterie, rec.roles.reglagesBatterie, std::abs (facteurMesure (rec) - 1.0) < 1.0e-9 ? static_cast<double> (rec.temps) : 0.0);
@@ -1290,7 +1312,7 @@ Composition composer (const Base& base, const Recette& lue)
         if (! memePartie (rec))
             c.realisation.remarques.push_back ("tension : plusieurs parties, registre et densite de la melodie gardes pour toute "
                                                "la piece (une partie seule les regle selon son profil)");
-        for (auto* l : { &c.basse, &c.arpege, &c.melodie, &c.batterie, &c.nappe })
+        for (auto* l : { &c.basse, &c.arpege, &c.melodie, &c.batterie, &c.nappe, &c.contrechant })
             nuancerLigne (*l, c.tension, parCase);
     }
     if (rec.sorties == Sorties::voixSeparees && ! rec.roles.aucun() && tableSorties (c).empty())
@@ -1347,6 +1369,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
             if (ro.arpege) t.push_back ({ "Arpege", 2, "arpege", -1 });
             if (ro.melodie) t.push_back ({ "Melodie", 3, "melodie", -1 });
             if (ro.nappe) t.push_back ({ "Nappe", 4, "nappe", -1 }); // etape AN : canal 5
+            if (ro.contrechant) t.push_back ({ "Contrechant", 5, "contrechant", -1 }); // etape AO : canal 6
             if (ro.batterie) t.push_back ({ "Batterie", 9, "batterie", -1 });
             return t;
         case Sorties::voixSeparees:
@@ -1361,6 +1384,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
             if (ro.nappe) // etape AN : une voix par canal, comme les accords
                 for (int v = 0; v < ro.reglagesNappe.voix; ++v)
                     t.push_back ({ "Nappe " + std::to_string (v + 1), suivant(), "nappe", v });
+            if (ro.contrechant) t.push_back ({ "Contrechant", suivant(), "contrechant", -1 }); // etape AO
             for (const auto& x : t)
                 if (x.canal > 15)
                     return {};

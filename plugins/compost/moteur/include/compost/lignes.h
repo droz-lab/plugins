@@ -244,6 +244,35 @@ inline constexpr int voixNappeMin = 3, voixNappeMax = 6;
 inline constexpr int forceNappe = 72;              // plus douce que les accords (85) : un fond (SUPPOSE, a l'oreille)
 inline constexpr double respirationNappe = 0.125;  // en noires : le silence avant une reattaque (SUPPOSE)
 
+// Contrechant (etape AO de la chaine 6 ; regles contrechant-* de savoir/regles/lignes.json) : une seconde ligne qui
+// repond a la melodie. Trois idees des sources lues le 06/12 : le rythme complementaire (quand la melodie bouge, le
+// contrechant tient une note longue ; quand elle se tait ou tient, il bouge : Nick Ess, "A beginner's guide to
+// counter-melodies") ; le mouvement contraire de preference, jamais de quintes ni d'octaves paralleles, pas de
+// croisement (Open Music Theory, "First-species counterpoint") ; les notes guides, tierce et septieme de chaque accord,
+// qui s'enchainent par notes communes et par degres (LearnJazzStandards, "How to Use Guide-Tones"). Les hauteurs sont
+// choisies par un plus court chemin exact (Viterbi) sur toutes les attaques, chaque cout nomme dans la raison.
+enum class JeuContrechant
+{
+    longues,        // une note par accord, la note guide qui bouge le moins (ligne de notes guides)
+    complementaire, // une attaque a chaque temps ou la melodie n'attaque pas, et a chaque accord : il tient quand elle bouge
+    reponse         // il ne joue que dans les silences et les notes longues de la melodie (questions-reponses)
+};
+
+enum class PlaceContrechant
+{
+    dessous, // sous la melodie, vers une octave plus bas (le fond, comme un cor sous le chant)
+    dessus   // au-dessus de la melodie (un descant), vers une quinte plus haut
+};
+
+struct ReglagesContrechant
+{
+    JeuContrechant jeu = JeuContrechant::complementaire;
+    PlaceContrechant place = PlaceContrechant::dessous;
+    double contraire = 0.6; // poids du mouvement contraire face a la melodie (0 : indifferent, 1 : le plus fort)
+};
+inline constexpr int forceContrechant = 74;      // sous la melodie (85) et au-dessus de la nappe (72) : SUPPOSE, a l'oreille
+inline constexpr int forceContrechantFaible = 66; // une attaque hors des temps forts (SUPPOSE)
+
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.
 struct Roles
 {
@@ -257,15 +286,17 @@ struct Roles
     ReglagesBatterie reglagesBatterie;
     bool nappe = false;          // etape AN
     ReglagesNappe reglagesNappe;
+    bool contrechant = false;    // etape AO
+    ReglagesContrechant reglagesContrechant;
 
-    bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie && ! nappe; }
+    bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie && ! nappe && ! contrechant; }
 };
 
 // Etape AG (regle rythme-ternaire) : le swing de chaque role a l'export, d'apres le ternaire de la piece et le swing de
 // la batterie. La basse calee sur le kick (Suit, Evite) prend celui de la batterie.
 struct SwingRoles
 {
-    double accords = 0.0, basse = 0.0, arpege = 0.0, melodie = 0.0, batterie = 0.0, nappe = 0.0;
+    double accords = 0.0, basse = 0.0, arpege = 0.0, melodie = 0.0, batterie = 0.0, nappe = 0.0, contrechant = 0.0;
 };
 
 // Une ligne calculee : ses notes (dates en noires depuis le debut de la piece, voix = 0), la raison de chaque note
@@ -377,6 +408,18 @@ std::vector<std::vector<int>> dispositionsNappe (const Base&, const Composition&
 const char* nomOuverture (OuvertureNappe);
 const char* nomMotifNappe (MotifNappe);
 const char* nomPlace (PlaceNappe);
+
+// Etape AO : le contrechant de toute la piece (voix 0, monophonique). Il lit la melodie de la composition (c.melodie,
+// vide : il suit seulement les accords, en notes guides) et la basse (posee, sinon la voix grave des accords). Erreur :
+// systeme autre que douze pas, aucune hauteur possible.
+LigneRole composerContrechant (const Base&, const Composition&, const ReglagesContrechant&);
+// Le critique du contrechant (regle contrechant-critique) : quintes, octaves et unissons paralleles ou consecutifs
+// contre la melodie et contre la basse entre deux attaques successives, croisement avec la melodie, doublure (unisson
+// ou octave avec elle) sur un temps fort. Erreur en texture independantes, licence en fusion ; croisement et doublure :
+// avertissements. Verdict::accord = case.
+std::vector<Verdict> critiquerContrechant (const Base&, const Composition&, const LigneRole& contrechant);
+const char* nomJeuContrechant (JeuContrechant);
+const char* nomPlaceContrechant (PlaceContrechant);
 
 // Approche effective d'un reglage (la valeur par defaut du jeu si la recette ne la donne pas).
 Approche approcheDe (const ReglagesBasse&);
