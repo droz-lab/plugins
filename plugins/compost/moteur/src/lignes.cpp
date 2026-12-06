@@ -2937,8 +2937,8 @@ LigneRole composerContrechant (const Base& base, const Composition& c, const Reg
         const int s = std::abs (p - q);
         if (s == 0) v += 0.3;
         else if (s <= 2) v += 0.0;
-        else if (s <= 4) v += 0.8;
-        else if (s <= 7) v += 2.0;
+        else if (s <= 4) v += 1.2;
+        else if (s <= 7) v += 2.5;
         else v += 5.0;
         if (s == 6 || s == 10 || s == 11) v += 3.0; // triton, septiemes : sauts interdits en contrepoint
         if (! sonDe (x, att[i].k, p) && s > 2) v += 6.0; // une note etrangere s'atteint par degre
