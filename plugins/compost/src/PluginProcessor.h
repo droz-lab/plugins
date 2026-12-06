@@ -10,6 +10,7 @@
 #include "Messages.h"
 #include "PortVirtuel.h"
 
+#include "compost/bend.h"
 #include "compost/formes.h"
 
 #include <atomic>
@@ -29,7 +30,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 48; // etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 49; // etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -167,7 +168,7 @@ public:
     // Les reglages du role "partie" : leurs rangs dans idsRoles, ecrits dans "rangs" ; rend leur nombre. Ce que montre
     // un pupitre de ce role. Etape AA : complete avec les reglages ajoutes par Y, YB et ZM (rangs 22 a 28) ; les muets
     // et le redemarrage (16 a 21) ne sont a aucun role.
-    static constexpr int reglagesParRoleMax = 13; // etape AK : la melodie en a 13
+    static constexpr int reglagesParRoleMax = 14; // etape AM : la melodie en a 14
     static int reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept;
 
     // Notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2) : bit n = la note n sonne. Ecrit par le fil audio,
@@ -544,6 +545,21 @@ private:
     bool prochainMessage (double& date) const noexcept;
     void envoyerMessages (double date, int echantillon) noexcept;
     void relacherMessages (int echantillon) noexcept;
+    // Etape AM (regle melodie-bend) : la molette de la melodie. Fil audio : les glissades de la table jouee (dates en
+    // noires du cycle), le curseur de leur grille, la derniere valeur envoyee (-1 : rien depuis le centre annonce) et
+    // l'etendue annoncee par le RPN 0 (-1 : pas encore). Temoin : le facteur de frequence de chaque canal.
+    std::atomic<float>* pMelodieBend = nullptr;
+    compost::Glissade glissades[compost_plugin::notesLigneMax] {};
+    compost::ContexteBend contexteBend;
+    double curseurBend = 0.0;
+    int dernierBend = -1, etendueAnnoncee = -1;
+    double facteurCanal[16] {};
+    int etendueBend() const noexcept;        // 0 : eteint
+    bool melodieEnvoieBend() const noexcept; // l'instance joue la melodie, molette allumee
+    void remplirBend() noexcept;
+    bool prochainBend (double& date) const noexcept;
+    void envoyerBend (double date, int echantillon) noexcept;
+    void relacherBend (int echantillon) noexcept;
     std::atomic<int> toniquePrincipale { -1 }, gammePrincipale { -1 }; // etape AI : le ton de la premiere partie de la forme
     std::atomic<int> emplacementPrincipal { 0 };                         // etape AI : son emplacement (de 0 a 7)
     std::atomic<float>* pBatterieSwing = nullptr, *pBatterieFantomes = nullptr, *pBatterieOuverture = nullptr; // etape AG

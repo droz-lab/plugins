@@ -201,6 +201,7 @@ public:
         float ecart = 0.0f;          // batterie : entre deux lignes
         bool cleDeFa = false;
         bool repliee = false;        // etape AB2 : pupitre, une portee qui n'est pas affichee (son nom et un filet)
+        bool lettres = false;        // etape AM : la melodie a une bande pour les lettres de sa forme
     };
     struct Geometrie
     {
@@ -246,6 +247,7 @@ public:
     // portee a hauteurs (par role), portees dessinees.
     int entrantesDessinees = 0;
     int batterieDessinee = 0;
+    int lettresDessinees = 0; // etape AM : reperes de la forme ecrits au-dessus de la melodie
     std::array<int, compost_plugin::nbRoles> notesDessinees {};
     int porteesDessinees = 0;
     int porteesRepliees = 0; // etape AB2 : pupitre, portees repliees au dernier dessin
@@ -639,6 +641,7 @@ public:
     juce::ComboBox& menuCourbeCC (int role) noexcept { return ccCourbe[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
     juce::ComboBox& menuNumeroCC (int role) noexcept { return ccNumero[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
     juce::Button& boutonMessages() noexcept { return boutonCC; }
+    juce::ComboBox& menuBend() noexcept { return melodieBend; } // etape AM (tests)
     juce::Slider& curseurDucking (int role) noexcept { return ccDucking[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
     // Etape ZM (tests) : l'etendue en notes, les reglages de la melodie.
     juce::ComboBox& menuEtendue() noexcept { return melodieAmbitus; }
@@ -788,6 +791,7 @@ private:
     // du message de controle, son numero, le ducking sur la grosse caisse.
     std::array<juce::ComboBox, compost_plugin::rolesMessages> ccCourbe, ccNumero;
     std::array<juce::Slider, compost_plugin::rolesMessages> ccDucking;
+    juce::ComboBox melodieBend; // etape AM : la molette de la melodie, dans "Regler" de la melodie
     // Le bouton "CC" (une demi-colonne, a la fin des reglages avances) : il montre les trois reglages des messages a la place
     // des autres reglages avances du role, puis "Retour" les rend (la rangee ne grandit pas). Une vue : pas dans l'etat.
     juce::TextButton boutonCC;

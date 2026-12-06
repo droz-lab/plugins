@@ -532,6 +532,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                  "remonte en une croche (plus vite si le kick suivant arrive avant) : la « pompe ». Avec le CC 7 ou 11, "
                  "l'Écoute la fait entendre. Batterie muette : rien ne baisse. Double-clic : 0 %.", 44);
     }
+    // Etape AM (regle melodie-bend) : la molette de la melodie, avec les messages de la melodie ("Regler").
+    menu (melodieBend, "melodie_bend", "Pitch bend",
+          "Glissade pour un synthé sans portamento : quand deux notes différentes se touchent, la seconde part de la hauteur "
+          "de la première et glisse jusqu'à la sienne en une double croche (molette sur le canal de la mélodie). Choisir "
+          "l'étendue de la molette du synthé (±2 sur la plupart) : Compost l'annonce au départ (RPN), un synthé qui l'ignore "
+          "se règle à la main. Un saut plus grand part de l'étendue. La molette revient toujours au centre. "
+          "L'Écoute la fait entendre. Défaut : Éteint.");
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -1273,6 +1280,7 @@ void PluginEditor::placer()
         ccNumero[static_cast<size_t> (r)].setVisible (false);
         ccDucking[static_cast<size_t> (r)].setVisible (false);
     }
+    melodieBend.setVisible (false); // etape AM
     for (auto& g : glisses)
         g.setVisible (false);
     for (auto& z : zonesRoles)
@@ -1454,7 +1462,11 @@ void PluginEditor::placer()
         const bool ouverts = (messagesOuverts >> partie) & 1;
         boutonCC.setButtonText (ouverts ? utf8 ("Retour") : utf8 ("Régler"));
         if (ouverts)
+        {
             avances = { { &ccCourbe[k], 2 }, { &ccNumero[k], 2 }, { &ccDucking[k], 2 } };
+            if (partie == compost_plugin::partieMelodie)
+                avances.push_back ({ &melodieBend, 2 }); // etape AM : 9 demi-colonnes avec le bouton
+        }
         avances.push_back ({ &boutonCC, 1 });
     }
     const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);

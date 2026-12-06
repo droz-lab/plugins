@@ -1054,6 +1054,7 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
                     const compost::LigneRole& batterie)
 {
     t.nbMelodie = 0;
+    t.nbReperes = 0;
     erreur.clear();
     // La grille de la melodie : la mesure de l'hote arrondie a la noire, une case = une mesure, ou une demi-mesure (deux
     // accords par mesure). Le moteur ne connait que des mesures de 2, 3 ou 4 temps (au-dela, sa recherche des temps
@@ -1159,6 +1160,18 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     compost::nuancerLigne (ligne, courbe, noiresCase);
     if (! copierLigne (ligne, noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
+    // Etape AM (regle melodie-forme-lettres) : les reperes de la forme, en cases (la grille de "c").
+    t.nbReperes = 0;
+    for (const auto& x : compost::reperesForme (c, rm))
+    {
+        if (t.nbReperes >= reperesMax || ! (noiresCase > 0.0))
+            break;
+        auto& r = t.reperes[t.nbReperes++];
+        r.debut = static_cast<float> (x.date / noiresCase);
+        r.lettre = x.lettre;
+        r.phrase = static_cast<std::uint8_t> (x.debutPhrase ? (x.reprise ? 2 : 1) : 0);
+        r.mesures = static_cast<std::uint8_t> (std::clamp (x.mesures, 0, 255));
+    }
 
     // Orthographe de chaque note (portee) : l'accord de sa case, puis la gamme.
     const auto* mode = base.mode (composition.recette.mode);

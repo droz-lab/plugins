@@ -69,6 +69,7 @@ inline const char* nomDePortee (int role)
     }
 }
 inline constexpr int toutesLesPortees = (1 << compost_plugin::nbRoles) - 1;
+inline constexpr float hauteurLettres = 14.0f; // etape AM : bande des lettres de la forme au-dessus de la melodie
 inline constexpr float hauteurNoms = 15.0f; // bande des noms de notes au-dessus d'une portee peu dense
 
 // Le de (retour 5 de Fx : "Nouvelle" devient un symbole) : une face de cinq, les points en creux.
