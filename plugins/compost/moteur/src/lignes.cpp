@@ -2397,4 +2397,299 @@ std::vector<RepereForme> reperesForme (const Composition& c, const ReglagesMelod
     }
     return v;
 }
+
+//==============================================================================
+// Nappe (etape AN de la chaine 6 ; regles nappe-disposition, nappe-conduite, nappe-motif, nappe-registre).
+const char* nomOuverture (OuvertureNappe o)
+{
+    switch (o)
+    {
+        case OuvertureNappe::serree: return "serree";
+        case OuvertureNappe::ouverte: return "ouverte";
+        case OuvertureNappe::large: return "large";
+    }
+    return "?";
+}
+
+const char* nomMotifNappe (MotifNappe m)
+{
+    switch (m)
+    {
+        case MotifNappe::tenue: return "tenue";
+        case MotifNappe::accord: return "accord";
+        case MotifNappe::mesure: return "mesure";
+    }
+    return "?";
+}
+
+const char* nomPlace (PlaceNappe p)
+{
+    return p == PlaceNappe::dessus ? "dessus" : "autour";
+}
+
+namespace
+{
+// Les dispositions candidates d'un accord : "sons" = ses classes (la fondamentale d'abord), n voix. Position serree a
+// partir de chaque son, la plus basse dans [plancher, plancher + 12), puis l'ouverture ; gardees si elles tiennent dans
+// [bas, haut]. Triees du grave a l'aigu. Ordre fixe (son de depart, du plus grave au plus aigu) : meme entree, meme sortie.
+std::vector<std::vector<int>> candidatsNappe (const std::vector<int>& sons, int n, OuvertureNappe ouverture, int plancher, int bas, int haut)
+{
+    std::vector<std::vector<int>> c;
+    const int m = static_cast<int> (sons.size());
+    if (m == 0)
+        return c;
+    // Les classes rangees en montant depuis la fondamentale (empilement par tierces dans un accord en etat fondamental).
+    std::vector<int> rel;
+    for (int s : sons)
+        rel.push_back (classe12 (s - sons[0]));
+    std::sort (rel.begin(), rel.end());
+    rel.erase (std::unique (rel.begin(), rel.end()), rel.end());
+    const int k = static_cast<int> (rel.size());
+    for (int depart = 0; depart < k; ++depart)
+    {
+        // La premiere hauteur de cette classe dans [plancher, plancher + 12).
+        int h = plancher + classe12 (sons[0] + rel[static_cast<size_t> (depart)] - plancher);
+        std::vector<int> v { h };
+        for (int i = 1; i < n; ++i)
+        {
+            const int cl = classe12 (sons[0] + rel[static_cast<size_t> ((depart + i) % k)]);
+            int x = v.back() + 1;
+            while (classe12 (x) != cl)
+                ++x;
+            v.push_back (x);
+        }
+        // Ouverture : rangs comptes depuis le haut (1 = la voix du haut). Avec plus de voix que de sons, la voix a
+        // descendre peut retomber sur sa doublure (unisson) : on essaie alors la suivante vers le bas (drop 3, drop 2 + 5...),
+        // dans un ordre fixe, et on garde la premiere qui ne fait pas d'unisson.
+        std::vector<std::vector<int>> essais;
+        if (ouverture == OuvertureNappe::serree)
+            essais = { {} };
+        else if (ouverture == OuvertureNappe::ouverte)
+            essais = { { 2 }, { 3 }, { 4 } };
+        else if (n >= 4)
+            essais = { { 2, 4 }, { 2, 5 }, { 3, 5 }, { 2, 6 }, { 3, 6 } };
+        else
+            essais = { { 1, 3 } };
+        std::vector<int> retenue;
+        for (const auto& rangs : essais)
+        {
+            auto w = v;
+            for (int rang : rangs)
+                if (const int i = static_cast<int> (w.size()) - rang; i >= 0)
+                    w[static_cast<size_t> (i)] -= 12;
+            std::sort (w.begin(), w.end());
+            if (std::adjacent_find (w.begin(), w.end()) == w.end())
+            {
+                retenue = std::move (w);
+                break;
+            }
+        }
+        if (retenue.empty())
+            continue; // aucune ouverture sans unisson a partir de ce son
+        v = std::move (retenue);
+        if (v.front() >= bas && v.back() <= haut)
+            c.push_back (std::move (v));
+    }
+    return c;
+}
+
+int deplacementNappe (const std::vector<int>& a, const std::vector<int>& b)
+{
+    int d = 0;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+        d += std::abs (a[i] - b[i]);
+    return d;
+}
+}
+
+std::vector<std::vector<int>> dispositionsNappe (const Base& base, const Composition& c, const ReglagesNappe& r, std::string* erreur)
+{
+    const auto echec = [erreur] (const std::string& e) { if (erreur != nullptr) *erreur = e; return std::vector<std::vector<int>> {}; };
+    if (! c)
+        return echec (c.erreur);
+    const auto x = contexteDe (base, c);
+    if (! x.erreur.empty())
+        return echec (x.erreur);
+    if (r.voix < voixNappeMin || r.voix > voixNappeMax)
+        return echec ("champ \"roles.nappe.voix\" : attendu 3 a 6");
+    const int n = static_cast<int> (c.accords.size());
+    if (n == 0 || c.realisation.hauteurs.size() != static_cast<size_t> (n))
+        return echec ("nappe : aucun accord");
+    // Registre (regle nappe-registre) : la position serree commence entre plancher et plancher + 11 ; la nappe tient dans
+    // [bas, haut] et la conduite la tire vers "centre" (moyenne des voix). Autour : centre mi4 (64), au-dessus de sol2
+    // (43, sous lequel elle brouillerait la basse) ; Dessus : une octave plus haut.
+    const int octave = r.place == PlaceNappe::dessus ? 12 : 0;
+    const int centre = 64 + octave;
+    const int bas = 43 + octave, haut = 88 + octave;
+    std::vector<std::vector<std::vector<int>>> cand (static_cast<size_t> (n));
+    for (int k = 0; k < n; ++k)
+    {
+        const auto ks = static_cast<size_t> (k);
+        // Les sons : ceux de l'accord (contexte), fondamentale d'abord ; la realisation ne les change pas (une quinte
+        // omise par les accords revient dans la nappe : elle a ses propres voix).
+        std::vector<int> sons { x.fondamentale[ks] };
+        for (int s : x.sons[ks])
+            if (s != x.fondamentale[ks])
+                sons.push_back (s);
+        // Un plancher par octave : chaque depart, a chaque octave du registre (sans doublon).
+        for (int plancher = bas - 12; plancher <= haut - 12; plancher += 12)
+        {
+            for (auto& v : candidatsNappe (sons, r.voix, r.ouverture, plancher, bas, haut))
+                if (std::find (cand[ks].begin(), cand[ks].end(), v) == cand[ks].end())
+                    cand[ks].push_back (std::move (v));
+        }
+        if (cand[ks].empty())
+            return echec ("nappe : aucune disposition de l'accord " + std::to_string (k + 1) + " dans le registre");
+    }
+    // Cout d'une disposition seule : l'ecart de sa moyenne au centre (en demi-tons, departage de la conduite).
+    const auto registre = [centre] (const std::vector<int>& v)
+    {
+        double s = 0.0;
+        for (int h : v)
+            s += h;
+        return static_cast<int> (std::lround (std::abs (s / static_cast<double> (v.size()) - centre)));
+    };
+    // Plus court chemin exact (regle nappe-conduite) : cout = deplacement x 4 + registre (la conduite d'abord). En boucle,
+    // on essaie chaque depart et on ajoute le retour au premier accord.
+    const bool boucle = c.recette.boucle && n > 1;
+    constexpr long long infini = std::numeric_limits<long long>::max() / 4;
+    std::vector<int> meilleur;
+    long long meilleurCout = infini;
+    const size_t departs = boucle ? cand[0].size() : 1;
+    for (size_t d0 = 0; d0 < departs; ++d0)
+    {
+        std::vector<std::vector<long long>> cout (static_cast<size_t> (n));
+        std::vector<std::vector<int>> prec (static_cast<size_t> (n));
+        for (int k = 0; k < n; ++k)
+        {
+            const auto ks = static_cast<size_t> (k);
+            cout[ks].assign (cand[ks].size(), infini);
+            prec[ks].assign (cand[ks].size(), -1);
+        }
+        for (size_t j = 0; j < cand[0].size(); ++j)
+            if (! boucle || j == d0)
+                cout[0][j] = registre (cand[0][j]);
+        for (int k = 1; k < n; ++k)
+        {
+            const auto ks = static_cast<size_t> (k);
+            for (size_t j = 0; j < cand[ks].size(); ++j)
+                for (size_t i = 0; i < cand[ks - 1].size(); ++i)
+                {
+                    if (cout[ks - 1][i] >= infini)
+                        continue;
+                    const long long v = cout[ks - 1][i] + 4LL * deplacementNappe (cand[ks - 1][i], cand[ks][j]) + registre (cand[ks][j]);
+                    if (v < cout[ks][j])
+                    {
+                        cout[ks][j] = v;
+                        prec[ks][j] = static_cast<int> (i);
+                    }
+                }
+        }
+        const auto ns = static_cast<size_t> (n - 1);
+        for (size_t j = 0; j < cand[ns].size(); ++j)
+        {
+            if (cout[ns][j] >= infini)
+                continue;
+            const long long v = cout[ns][j] + (boucle ? 4LL * deplacementNappe (cand[ns][j], cand[0][d0]) : 0);
+            if (v < meilleurCout)
+            {
+                meilleurCout = v;
+                meilleur.assign (static_cast<size_t> (n), 0);
+                int jj = static_cast<int> (j);
+                for (int k = n - 1; k >= 0; --k)
+                {
+                    meilleur[static_cast<size_t> (k)] = jj;
+                    jj = k > 0 ? prec[static_cast<size_t> (k)][static_cast<size_t> (jj)] : jj;
+                }
+            }
+        }
+    }
+    if (meilleur.empty())
+        return echec ("nappe : aucune conduite");
+    std::vector<std::vector<int>> v;
+    for (int k = 0; k < n; ++k)
+        v.push_back (cand[static_cast<size_t> (k)][static_cast<size_t> (meilleur[static_cast<size_t> (k)])]);
+    return v;
+}
+
+LigneRole composerNappe (const Base& base, const Composition& c, const ReglagesNappe& r)
+{
+    LigneRole l;
+    std::string e;
+    const auto disp = dispositionsNappe (base, c, r, &e);
+    if (disp.empty())
+    {
+        l.erreur = e.empty() ? "nappe : rien a jouer" : e;
+        return l;
+    }
+    const Recette& rec = c.recette;
+    const double npc = noiresParCaseDe (rec);
+    const double mesure = static_cast<double> (rec.temps);
+    const int n = static_cast<int> (disp.size());
+    const int voix = r.voix;
+    // Motif (regle nappe-motif). Tenue : une voix qui garde sa hauteur d'un accord au suivant tient (une seule note) ;
+    // le cycle ne se lie pas a lui-meme (il se rejoue). Accord, Mesure : reattaque, avec une respiration avant.
+    std::vector<int> ouverte (static_cast<size_t> (voix), -1); // rang de la note qui sonne encore dans chaque voix
+    int tenues = 0;
+    for (int k = 0; k < n; ++k)
+    {
+        const double t0 = k * npc, t1 = t0 + npc;
+        const auto& d = disp[static_cast<size_t> (k)];
+        // Les segments de la case : la case entiere, ou ses mesures (dates de barre comptees depuis le debut).
+        std::vector<std::pair<double, double>> segments;
+        if (r.motif == MotifNappe::mesure && mesure > epsilon)
+        {
+            double a = t0;
+            while (a < t1 - epsilon)
+            {
+                const double barre = (std::floor (a / mesure + epsilon) + 1.0) * mesure;
+                const double b = std::min (t1, barre);
+                segments.push_back ({ a, b });
+                a = b;
+            }
+        }
+        else
+            segments.push_back ({ t0, t1 });
+        for (int v = 0; v < voix && v < static_cast<int> (d.size()); ++v)
+        {
+            const auto vs = static_cast<size_t> (v);
+            const int h = d[vs];
+            if (r.motif == MotifNappe::tenue)
+            {
+                if (k > 0 && ouverte[vs] >= 0 && l.notes[static_cast<size_t> (ouverte[vs])].hauteur == h)
+                {
+                    l.notes[static_cast<size_t> (ouverte[vs])].fin = t1;
+                    ++tenues;
+                    continue;
+                }
+                ouverte[vs] = static_cast<int> (l.notes.size());
+                l.notes.push_back ({ t0, t1, v, h, forceNappe });
+                l.raisons.push_back ("nappe-conduite : voix " + std::to_string (v + 1) + ", accord " + std::to_string (k + 1));
+                continue;
+            }
+            for (const auto& [a, b] : segments)
+            {
+                const double fin = b - std::min (respirationNappe, (b - a) * 0.25);
+                l.notes.push_back ({ a, fin, v, h, forceNappe });
+                l.raisons.push_back ("nappe-motif : " + std::string (nomMotifNappe (r.motif)) + ", voix " + std::to_string (v + 1));
+            }
+        }
+    }
+    std::vector<size_t> ordre (l.notes.size());
+    for (size_t i = 0; i < ordre.size(); ++i)
+        ordre[i] = i;
+    std::stable_sort (ordre.begin(), ordre.end(), [&l] (size_t a, size_t b) {
+        return std::tie (l.notes[a].debut, l.notes[a].voix) < std::tie (l.notes[b].debut, l.notes[b].voix);
+    });
+    LigneRole triee;
+    for (size_t i : ordre)
+    {
+        triee.notes.push_back (l.notes[i]);
+        triee.raisons.push_back (l.raisons[i]);
+    }
+    triee.remarques.push_back ("nappe : " + std::to_string (voix) + " voix, ouverture " + nomOuverture (r.ouverture) + ", motif "
+                               + nomMotifNappe (r.motif) + ", place " + nomPlace (r.place)
+                               + (r.motif == MotifNappe::tenue ? ", " + std::to_string (tenues) + " notes communes tenues" : std::string()));
+    return triee;
+}
 }

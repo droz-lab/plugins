@@ -202,6 +202,43 @@ struct ReglagesBatterie
     double ouverture = 0.0;
 };
 
+// Nappe (etape AN de la chaine 6 ; regles nappe-* de savoir/regles/lignes.json) : les accords tenus en notes longues,
+// voix larges, conduite douce, au-dessus de la basse. Chaque accord est d'abord pose en position serree (n sons de
+// l'accord empiles a partir d'un de ses sons, la fondamentale reprise a l'octave quand il y a plus de voix que de
+// sons), puis ouvert par "drop" (Hoffmann, Drop 2 and Drop 2+4) ; la conduite choisit, case par case, la disposition qui
+// bouge le moins (somme des deplacements des voix triees, Tymoczko 2008), plus court chemin exact, retour au debut
+// compris en boucle.
+enum class OuvertureNappe
+{
+    serree,  // position serree : les voix tiennent dans une octave (ou presque)
+    ouverte, // drop 2 : la deuxieme voix depuis le haut descend d'une octave
+    large    // drop 2 + 4 (a partir de 4 voix ; a 3 voix : 1 et 3, la triade etalee 1-5-10)
+};
+
+enum class MotifNappe
+{
+    tenue,  // chaque voix tient sa note ; une note commune a deux accords voisins est liee (pas rejouee)
+    accord, // toutes les voix rejouees a chaque accord (l'enveloppe du synthe repart), une respiration avant le suivant
+    mesure  // toutes les voix rejouees a chaque mesure (un accord de plusieurs mesures repart a chaque barre)
+};
+
+enum class PlaceNappe
+{
+    autour, // dans le registre des accords (centre vers mi4)
+    dessus  // une octave plus haut (centre vers mi5)
+};
+
+struct ReglagesNappe
+{
+    int voix = 4;                                  // 3 a 6
+    OuvertureNappe ouverture = OuvertureNappe::ouverte;
+    MotifNappe motif = MotifNappe::tenue;
+    PlaceNappe place = PlaceNappe::autour;
+};
+inline constexpr int voixNappeMin = 3, voixNappeMax = 6;
+inline constexpr int forceNappe = 72;              // plus douce que les accords (85) : un fond (SUPPOSE, a l'oreille)
+inline constexpr double respirationNappe = 0.125;  // en noires : le silence avant une reattaque (SUPPOSE)
+
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.
 struct Roles
 {
@@ -213,15 +250,17 @@ struct Roles
     ReglagesMelodie reglagesMelodie;
     bool batterie = false;
     ReglagesBatterie reglagesBatterie;
+    bool nappe = false;          // etape AN
+    ReglagesNappe reglagesNappe;
 
-    bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie; }
+    bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie && ! nappe; }
 };
 
 // Etape AG (regle rythme-ternaire) : le swing de chaque role a l'export, d'apres le ternaire de la piece et le swing de
 // la batterie. La basse calee sur le kick (Suit, Evite) prend celui de la batterie.
 struct SwingRoles
 {
-    double accords = 0.0, basse = 0.0, arpege = 0.0, melodie = 0.0, batterie = 0.0;
+    double accords = 0.0, basse = 0.0, arpege = 0.0, melodie = 0.0, batterie = 0.0, nappe = 0.0;
 };
 
 // Une ligne calculee : ses notes (dates en noires depuis le debut de la piece, voix = 0), la raison de chaque note
@@ -322,6 +361,17 @@ struct RepereForme
     int mesures = 0;          // jusqu'au repere suivant
 };
 std::vector<RepereForme> reperesForme (const Composition&, const ReglagesMelodie&);
+
+// Etape AN : la nappe de toute la piece (voix = rang de la voix, 0 = la plus grave ; force forceNappe). Les sons de
+// chaque accord sont ceux de la realisation (et la basse de l'accord en basse libre). Erreur : systeme autre que douze
+// pas, reglages hors bornes, aucune disposition dans le registre.
+LigneRole composerNappe (const Base&, const Composition&, const ReglagesNappe&);
+// Les dispositions de la nappe, case par case (de la plus grave a la plus aigue), sans les dates : pour les tests et les
+// mesures. Vide en cas d'erreur.
+std::vector<std::vector<int>> dispositionsNappe (const Base&, const Composition&, const ReglagesNappe&, std::string* erreur = nullptr);
+const char* nomOuverture (OuvertureNappe);
+const char* nomMotifNappe (MotifNappe);
+const char* nomPlace (PlaceNappe);
 
 // Approche effective d'un reglage (la valeur par defaut du jeu si la recette ne la donne pas).
 Approche approcheDe (const ReglagesBasse&);
