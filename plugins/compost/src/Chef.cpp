@@ -1269,7 +1269,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
 {
     const auto profil = profilDe (composition); // etape AE
     erreur.clear();
-    t.nbBasse = t.nbArpege = 0;
+    t.nbBasse = t.nbArpege = t.nbNappe = 0;
     t.alerte[0] = 0;
     // Les lignes suivent la grille de l'hote : le moteur les calcule avec une case de "temps" noires entieres (mesure de
     // l'hote x mesures par accord, arrondie : 7/8 compte 4 noires), et la table les garde en cases (date / duree de la
@@ -1395,6 +1395,17 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     std::string e3;
     if (! ecrireMelodie (base, composition, r, basse, noiresCase, t, e3, courbe, batterieOk ? batterie : compost::LigneRole {}))
         erreur += (erreur.empty() ? "" : " ; ") + e3;
+    // Etape AN (regles nappe-*) : la nappe, au-dessus de la basse, nuancee par la courbe de tension.
+    compost::ReglagesNappe rn;
+    rn.voix = std::clamp (r.nappeVoix, compost::voixNappeMin, compost::voixNappeMax);
+    rn.ouverture = static_cast<compost::OuvertureNappe> (std::clamp (r.nappeOuverture, 0, nbOuverturesNappe - 1));
+    rn.motif = static_cast<compost::MotifNappe> (std::clamp (r.nappeMotif, 0, nbMotifsNappe - 1));
+    rn.place = static_cast<compost::PlaceNappe> (std::clamp (r.nappePlace, 0, nbPlacesNappe - 1));
+    auto nappe = compost::composerNappe (base, c, rn);
+    if (nappe)
+        compost::nuancerLigne (nappe, courbe, noiresCase);
+    if (std::string e4; ! copierLigne (nappe, noiresCase, t.nappe, t.nbNappe, "nappe", e4))
+        erreur += (erreur.empty() ? "" : " ; ") + e4;
     return erreur.empty();
 }
 
@@ -1665,6 +1676,7 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
     swinguerLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), noiresCase, ternaire);
     swinguerLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), noiresCase, ternaire);
     swinguerLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), noiresCase, ternaire);
+    swinguerLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), noiresCase, ternaire); // etape AN
     // Les motifs d'accords (et la basse du 0.1 qui suit le motif) : en ternaire seulement.
     swinguerFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, ternaire);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1766,6 +1778,7 @@ void grooverForcesTable (Table& t, const Reglages& r) noexcept
     forcesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
     forcesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     forcesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
+    forcesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
     // Un motif qui dure l'accord (noiresMotif 0) : ses frappes lues sur la case.
     forcesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif > 1.0e-3 ? t.noiresMotif : nc, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1784,6 +1797,7 @@ void grooverDatesTable (Table& t, const Reglages& r) noexcept
     datesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
     datesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     datesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
+    datesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
     datesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
         datesFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, g);

@@ -398,6 +398,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     batterieVue = choix (pBatterie, 1);
+    nappeVue = choix (pNappe, 1); // etape AN
     etatRelu = true;
     // Le choix de l'etat, pour les reglages relus (son contexte), une fois les parametres en place.
     {

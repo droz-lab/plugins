@@ -8,6 +8,8 @@
 # plugin : le ducking s'entend. Les autres CC ne changent rien au rendu (ils sont pour le synthe du DAW).
 # Etape AM : la molette (pitch bend) d'un canal change la hauteur de ses notes, a l'etendue annoncee par le RPN 0 (CC 101 et
 # 100 a 0, puis CC 6 = demi-tons ; +/-2 sans RPN), tenue entre deux messages : la glissade de la melodie s'entend.
+# Etape AN : la nappe (canal 5) a son timbre de pad : attaque lente (0,25 s), tenue sans chute, deux ondes un peu
+# desaccordees ; elle ne prend plus le timbre des accords.
 import subprocess, sys, tempfile, wave
 import mido, numpy as np
 
@@ -32,6 +34,11 @@ def note(freq, duree, canal, vel, facteur=None):
         s = np.sin(2 * np.pi * freq * tp) + 0.3 * np.sin(4 * np.pi * freq * tp) + 0.12 * np.sin(6 * np.pi * freq * tp)
         env = np.minimum(1, t / 0.012) * np.exp(-t * 0.9) * (1 + 0.06 * np.sin(2 * np.pi * 5.5 * t))
         g = 0.2
+    elif canal == 5:  # nappe (etape AN) : pad, attaque lente, tenue, chorus leger
+        s = (np.sin(2 * np.pi * freq * tp) + np.sin(2 * np.pi * freq * 1.004 * tp)
+             + 0.25 * np.sin(4 * np.pi * freq * tp) + 0.1 * np.sin(6 * np.pi * freq * tp))
+        env = np.minimum(1, t / 0.25) * (0.85 + 0.15 * np.exp(-t * 0.5))
+        g = 0.045
     else:             # accords : nappe douce
         s = np.sin(2 * np.pi * freq * tp) + 0.2 * np.sin(4 * np.pi * freq * tp)
         env = np.minimum(1, t / 0.03) * np.exp(-t * 0.4)

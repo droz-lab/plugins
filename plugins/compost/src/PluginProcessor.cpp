@@ -27,12 +27,15 @@ juce::StringArray PluginProcessor::nomsDesRolesPiste()
 {
     auto noms = nomsDesParties();
     noms.add ("Batterie");
+    noms.add ("Nappe"); // etape AN
     return noms;
 }
 
 int PluginProcessor::roleDeLaPiste() const noexcept
 {
-    return choix (pBatterie, 1) == 1 ? compost_plugin::partieBatterie : choix (pPartie, compost_plugin::nbParties - 1);
+    if (choix (pBatterie, 1) == 1)
+        return compost_plugin::partieBatterie;
+    return choix (pNappe, 1) == 1 ? compost_plugin::partieNappe : choix (pPartie, compost_plugin::nbParties - 1); // etape AN
 }
 
 int PluginProcessor::roleAfficheVu() const noexcept
@@ -56,13 +59,22 @@ void PluginProcessor::choisirRole (int role)
             param->endChangeGesture();
         }
     };
+    // Etape AN : Batterie et Nappe s'excluent (une piste joue un role) ; un role de "partie" les eteint toutes deux.
     if (role == compost_plugin::partieBatterie)
     {
+        poser ("nappe", 0.0f);
         poser ("batterie", 1.0f);
+        return;
+    }
+    if (role == compost_plugin::partieNappe)
+    {
+        poser ("batterie", 0.0f);
+        poser ("nappe", 1.0f);
         return;
     }
     poser ("partie", static_cast<float> (role)); // synchroniserPartie suit ("role" pour Basse et Accords)
     poser ("batterie", 0.0f);
+    poser ("nappe", 0.0f);
 }
 
 juce::StringArray PluginProcessor::nomsDesModes()
@@ -166,6 +178,11 @@ PluginProcessor::PluginProcessor()
     pMelodieGlide = apvts.getRawParameterValue ("melodie_glide");
     pMelodieBend = apvts.getRawParameterValue ("melodie_bend"); // etape AM
     pBatterie = apvts.getRawParameterValue ("batterie");
+    pNappe = apvts.getRawParameterValue ("nappe"); // etape AN
+    pNappeVoix = apvts.getRawParameterValue ("nappe_voix");
+    pNappeOuverture = apvts.getRawParameterValue ("nappe_ouverture");
+    pNappeMotif = apvts.getRawParameterValue ("nappe_motif");
+    pNappePlace = apvts.getRawParameterValue ("nappe_place");
     pBatteriePatron = apvts.getRawParameterValue ("batterie_patron");
     pBatterieBasseKick = apvts.getRawParameterValue ("batterie_basse_kick");
     pBatterieRemplissage = apvts.getRawParameterValue ("batterie_remplissage");
@@ -195,10 +212,13 @@ PluginProcessor::PluginProcessor()
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     batterieVue = choix (pBatterie, 1);
+    nappeVue = choix (pNappe, 1);
     roleAudio = roleVu.load();
     partieAudio = roleEffectif = partieVue.load();
     batterieAudio = choix (pBatterie, 1);
     batterieEffective = batterieAudio == 1;
+    nappeAudio = choix (pNappe, 1);
+    nappeEffective = nappeAudio == 1 && ! batterieEffective;
     partage().instances.fetch_add (1);
     compositeur = std::make_unique<compost_plugin::Chef> (
         compost_plugin::baseEmbarquee(),
@@ -429,8 +449,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "redemarrage", 1 }, juce::String::fromUTF8 ("Redémarrage"),
         juce::StringArray { juce::String::fromUTF8 ("Instantané"), "Mesure", "Cycle" }, redemarrageInstantane));
     // Un muet par role (question 7 de PALIER-4.md, decision du 04/12) : automatisable, mappable en pad.
-    static const char* const nomsMuets[compost_plugin::nbRoles] = { "Muet basse", "Muet accords", "Muet arpège", "Muet mélodie", "Muet batterie" };
-    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+    // Etape AN : le muet de la nappe est declare en fin de liste (les rangs des reglages ne bougent pas).
+    static const char* const nomsMuets[compost_plugin::partieNappe] = { "Muet basse", "Muet accords", "Muet arpège", "Muet mélodie", "Muet batterie" };
+    for (int r = 0; r < compost_plugin::partieNappe; ++r)
         layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { idsMuets[r], 1 }, juce::String::fromUTF8 (nomsMuets[r]), false));
 
     // Etape WB (retour 13 de Fx du 04/12 : "Basse : rejouer les notes tenues par defaut"), declare apres tous les
@@ -591,6 +612,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         layout.add (std::make_unique<juce::AudioParameterChoice> (
             juce::ParameterID { "melodie_bend", 1 }, juce::String::fromUTF8 ("Mélodie : pitch bend"), etendues, 0));
     }
+    // Etape AN, en fin de liste (regles nappe-*) : la Nappe. "nappe" fait de la piste un pupitre Nappe (hors de "partie",
+    // comme "batterie" ; les deux s'excluent) ; son muet ; voix, ouverture, motif et place. Suivis par les pupitres
+    // (idsRoles) ; pas ranges dans les emplacements (SUPPOSE : une nappe pour tout le morceau, comme la molette).
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "nappe", 1 }, "Joue la nappe", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "muet_nappe", 1 }, "Muet nappe", false));
+    layout.add (std::make_unique<juce::AudioParameterInt> (
+        juce::ParameterID { "nappe_voix", 1 }, "Nappe : voix", compost::voixNappeMin, compost::voixNappeMax, compost_plugin::voixNappeDefaut,
+        juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + " voix"; })));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "nappe_ouverture", 1 }, "Nappe : ouverture",
+        juce::StringArray { juce::String::fromUTF8 ("Serrée"), "Ouverte", "Large" }, compost_plugin::ouvertureNappeDefaut));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "nappe_motif", 1 }, "Nappe : motif", juce::StringArray { "Tenue", "Par accord", "Par mesure" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "nappe_place", 1 }, "Nappe : place", juce::StringArray { "Autour", "Au-dessus" }, 0));
 
     return layout;
 }
@@ -717,6 +753,11 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.groove = choix (pGroove, compost_plugin::nbGrooves - 1); // etape AH
     r.accordsAccents = choix (pAccordsAccents, 1) == 1;
     r.melodieAccents = choix (pMelodieAccents, compost_plugin::nbAccentsMelodie - 1);
+    // Etape AN : la nappe.
+    r.nappeVoix = juce::jlimit (compost::voixNappeMin, compost::voixNappeMax, juce::roundToInt (pNappeVoix->load()));
+    r.nappeOuverture = choix (pNappeOuverture, compost_plugin::nbOuverturesNappe - 1);
+    r.nappeMotif = choix (pNappeMotif, compost_plugin::nbMotifsNappe - 1);
+    r.nappePlace = choix (pNappePlace, compost_plugin::nbPlacesNappe - 1);
     // Etape AI : la tonalite de la partie depuis le ton principal (premiere partie de la forme, releve par la minuterie).
     r.tonalite = partiePrincipale() ? compost_plugin::tonaliteReglee : choix (pTonalite, compost_plugin::nbTonalites - 1);
     r.passage = choix (pPassage, compost_plugin::nbPassages - 1);
@@ -1350,11 +1391,13 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     "arpege_cc_courbe", "arpege_cc_numero", "arpege_ducking",
     "melodie_cc_courbe", "melodie_cc_numero", "melodie_ducking",
     // Etape AM : la molette de la melodie, rang 48.
-    "melodie_bend"
+    "melodie_bend",
+    // Etape AN : le muet et les reglages de la nappe, rangs 49 a 53.
+    "muet_nappe", "nappe_voix", "nappe_ouverture", "nappe_motif", "nappe_place"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
-                                                                         "muet_batterie" };
+                                                                         "muet_batterie", "muet_nappe" };
 
 bool PluginProcessor::muet (int role) const noexcept
 {
@@ -1398,6 +1441,7 @@ int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax
     static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35, 45, 46, 47, 48 }; // etape AH : accents ; AM : molette
     static constexpr int batterie[] = { 13, 14, 15, 23, 31, 32, 33 }; // etape AG : swing, fantomes, ouverture
     static constexpr int accords[] = { 0, 1, 22, 29, 30, 34, 39, 40, 41 }; // etape AF : type et quantite des ornements ; AH : accents
+    static constexpr int nappe[] = { 50, 51, 52, 53 }; // etape AN
     const auto copier = [&rangs] (const auto& liste)
     {
         int n = 0;
@@ -1411,6 +1455,7 @@ int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax
         case compost_plugin::partieArpege: return copier (arpege);
         case compost_plugin::partieMelodie: return copier (melodie);
         case compost_plugin::partieBatterie: return copier (batterie);
+        case compost_plugin::partieNappe: return copier (nappe);
         default: return copier (accords);
     }
 }
@@ -1528,13 +1573,47 @@ void PluginProcessor::synchroniserPartie()
         }
     };
     const int b = choix (pBatterie, 1);
+    const int n = choix (pNappe, 1); // etape AN
     if (roleVu < 0 || partieVue < 0)
     {
         roleVu = r; // premiere fois, ou apres un etat relu : rien n'a bouge
         partieVue = p;
         batterieVue = b;
+        nappeVue = n;
         return;
     }
+    // Etape AN : "nappe" suit la meme loi que "batterie" (dernier geste gagnant), et les deux s'excluent : celui qu'on
+    // vient d'allumer eteint l'autre.
+    const auto eteindre = [this] (const char* id)
+    {
+        if (auto* param = apvts.getParameter (id))
+        {
+            param->beginChangeGesture();
+            param->setValueNotifyingHost (0.0f);
+            param->endChangeGesture();
+        }
+    };
+    if (n == 1 && nappeVue != 1 && b == 1)
+    {
+        eteindre ("batterie");
+        batterieVue = 0;
+        nappeVue = 1;
+        return;
+    }
+    if (b == 1 && batterieVue != 1 && n == 1)
+    {
+        eteindre ("nappe");
+        nappeVue = 0;
+        batterieVue = 1;
+        return;
+    }
+    if ((r != roleVu || p != partieVue) && n == 1 && n == nappeVue)
+    {
+        eteindre ("nappe");
+        nappeVue = 0;
+    }
+    else
+        nappeVue = n;
     // Etape V : "partie" ou "role" qui bougent (menu Role du device Max, automation) eteignent "batterie" : dernier geste
     // gagnant. Allumer "batterie" ne touche pas a "partie" (la piste y revient quand on l'eteint).
     if ((r != roleVu || p != partieVue) && b == 1 && b == batterieVue)
@@ -2054,6 +2133,7 @@ int PluginProcessor::lignesAJouer (int (&dest)[lignesMax]) const noexcept
         ajouter (roleMelodie, compost_plugin::partieMelodie, tableJouee.nbMelodie);
         ajouter (roleBatterie, compost_plugin::partieBatterie, tableJouee.nbBatterie);
         ajouter (roleAccords, compost_plugin::partieOrnements, tableJouee.nbOrnements); // etape AF
+        ajouter (roleNappe, compost_plugin::partieNappe, tableJouee.nbNappe);            // etape AN
         return n;
     }
     switch (roleJoue)
@@ -2062,6 +2142,7 @@ int PluginProcessor::lignesAJouer (int (&dest)[lignesMax]) const noexcept
         case roleArpege: ajouter (roleArpege, compost_plugin::partieArpege, tableJouee.nbArpege); break;
         case roleMelodie: ajouter (roleMelodie, compost_plugin::partieMelodie, tableJouee.nbMelodie); break;
         case roleBatterie: ajouter (roleBatterie, compost_plugin::partieBatterie, tableJouee.nbBatterie); break;
+        case roleNappe: ajouter (roleNappe, compost_plugin::partieNappe, tableJouee.nbNappe); break; // etape AN
         case roleAccords: ajouter (roleAccords, compost_plugin::partieOrnements, tableJouee.nbOrnements); break; // etape AF
         default: break;
     }
@@ -2622,6 +2703,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         const int roleLu = choix (pRole, 1), partieLue = choix (pPartie, compost_plugin::nbParties - 1);
         const int batterieLue = choix (pBatterie, 1);
+        const int nappeLue = choix (pNappe, 1); // etape AN
         const bool roleBouge = partieLue != partieAudio || roleLu != roleAudio;
         if (partieLue != partieAudio)
             roleEffectif = partieLue;
@@ -2630,16 +2712,29 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // Etape V : "batterie" qui bouge fait foi ; "partie" ou "role" qui bougent seuls (device Max, automation)
         // l'eteignent tout de suite, ici, a la position du bloc (la minuterie ne recale le reglage qu'apres, et pas a
         // l'export hors temps reel : l'export sonne comme l'ecoute).
-        if (batterieLue != batterieAudio || etatRelu.exchange (false)) // etat relu : tout bouge ensemble, il fait foi
+        const bool relu = etatRelu.exchange (false); // etat relu : tout bouge ensemble, il fait foi
+        if (batterieLue != batterieAudio || relu)
             batterieEffective = batterieLue == 1;
         else if (roleBouge)
             batterieEffective = false;
+        // Etape AN : "nappe" pareil ; allumer l'un eteint l'autre (la minuterie recale les reglages ensuite).
+        if (nappeLue != nappeAudio || relu)
+        {
+            nappeEffective = nappeLue == 1;
+            if (nappeEffective && nappeLue != nappeAudio && ! relu)
+                batterieEffective = false;
+        }
+        else if (roleBouge)
+            nappeEffective = false;
+        if (batterieEffective && batterieLue != batterieAudio)
+            nappeEffective = false;
         roleAudio = roleLu;
         partieAudio = partieLue;
         batterieAudio = batterieLue;
+        nappeAudio = nappeLue;
     }
     // Etape V : la piste joue la batterie quel que soit "partie".
-    const int r = batterieEffective ? compost_plugin::partieBatterie : roleEffectif;
+    const int r = batterieEffective ? compost_plugin::partieBatterie : (nappeEffective ? compost_plugin::partieNappe : roleEffectif); // etape AN
     // Etape AA : "Tous les roles" sur une piste qui ne joue pas la batterie (une piste Batterie joue seule, canal 10).
     const bool tous = choix (pSortie, 1) == 1 && r != compost_plugin::partieBatterie;
     if (r != roleJoue || tous != joueTout)
@@ -2955,13 +3050,14 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
     };
     if (joueTout)
         return memeBasse() && memesAccords() && memeLigne (compost_plugin::partieArpege) && memeLigne (compost_plugin::partieMelodie)
-               && memeLigne (compost_plugin::partieBatterie);
+               && memeLigne (compost_plugin::partieBatterie) && memeLigne (compost_plugin::partieNappe);
     switch (roleJoue)
     {
         case roleBasse: return memeBasse();
         case roleArpege: return memeLigne (compost_plugin::partieArpege);
         case roleMelodie: return memeLigne (compost_plugin::partieMelodie);
         case roleBatterie: return memeLigne (compost_plugin::partieBatterie);
+        case roleNappe: return memeLigne (compost_plugin::partieNappe); // etape AN
         default: return memesAccords();
     }
 }
@@ -3027,7 +3123,7 @@ juce::String PluginProcessor::nomDuClip (const compost_plugin::Table& table, int
         }
         return r;
     };
-    static const char* const roles[] = { "Basse", "Accords", "Arpege", "Melodie", "Batterie" };
+    static const char* const roles[] = { "Basse", "Accords", "Arpege", "Melodie", "Batterie", "Nappe" };
     static_assert (std::size (roles) == compost_plugin::nbRoles);
     juce::String nom = juce::String ("Compost-") + roles[juce::jlimit (0, compost_plugin::nbRoles - 1, role)];
     const auto& base = compost_plugin::baseEmbarquee();
@@ -3064,7 +3160,8 @@ juce::File PluginProcessor::ecrireClip (int role) const
     const std::uint32_t voixDuRole = role == roleBasse ? 1u : 0b1110u;
     const int reference = velociteDe (role);
     // Basse posee, arpege, melodie : la ligne de la table ; sinon les voix du role, avec le motif.
-    const bool ligne = role == roleArpege || role == roleMelodie || role == roleBatterie || (role == roleBasse && table.nbBasse > 0);
+    const bool ligne = role == roleArpege || role == roleMelodie || role == roleBatterie || role == roleNappe // etape AN
+                       || (role == roleBasse && table.nbBasse > 0);
     const int canal = role == roleBatterie ? compost_plugin::canalBatterie : 1; // batterie : canal 10 (regle batterie-gm)
     const auto tick = [] (double noires) { return static_cast<double> (juce::roundToInt (noires * ticksParNoire)); };
 

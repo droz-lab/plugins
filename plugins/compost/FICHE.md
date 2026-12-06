@@ -252,6 +252,16 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   muette ou plus jouee ; la premiere note du cycle ne glisse pas. Export (ligne de commande, `"bend": { "etendue",
   "duree" }` dans `roles.melodie`) : sur la piste de la melodie, en vraies noires hors 4/4 ; rien en sortie un canal.
   L'Ecoute change la hauteur de ses notes a l'etendue reglee. Rien ne sort par defaut (comme la 0.1.30).
+- Nappe (etape AN, 0.1.32, moteur 0.32.0 ; regles `nappe-disposition`, `nappe-conduite`, `nappe-motif`,
+  `nappe-registre`) : sixieme role, canal 5. Les accords de la table tenus en notes longues : chaque accord pose en
+  position serree (3 a 6 voix, tous ses sons, la fondamentale reprise a l'octave au-dela), puis ouvert (Ouverte : drop 2 ;
+  Large : drop 2 + 4), au-dessus de sol2 ; d'un accord au suivant, la disposition qui bouge le moins (plus court chemin
+  exact, retour au debut compris). Motif Tenue : une note commune n'est pas rejouee ; Par accord, Par mesure : toutes les
+  voix repartent, une triple croche de silence avant. Force 72, nuancee par la courbe de tension. Toujours calculee
+  (comme l'arpege) : elle sort sur une piste Nappe (reglage `nappe`, menu "joue" ou device Max) ou en "Tous les roles".
+  Export (ligne de commande, `"nappe": { "voix", "ouverture", "motif", "place" }` dans `roles`) : une piste Nappe au
+  canal 5, une piste par voix en sorties separees ; pas de partie MusicXML (SUPPOSE). Mesures avant / apres :
+  `recettes/ecoute/mesures-an.md`.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -260,7 +270,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
 | mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
-| partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max) |
+| partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max). Batterie et Nappe se jouent par leurs reglages `batterie` et `nappe` (hors de `partie`) |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
 | rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10) |
@@ -286,6 +296,12 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | basse_cc_numero, accords_cc_numero, arpege_cc_numero, melodie_cc_numero | CC (menu, a cote) | 1 Modulation, 11 Expression, 74 Brillance, 7 Volume, 71 Timbre | 1 Modulation | Etape AK. Le numero du message, sur le canal du role. Nom vu par l'hote : "Basse : CC"... |
 | basse_ducking, accords_ducking, arpege_ducking, melodie_ducking | Ducking (curseur, a cote) | 0 a 100 % | 0 % | Etape AK (regle `messages-ducking`). Au coup de grosse caisse, le CC du role baisse de cette part (60 % : 127 -> 51), puis remonte en une croche (plus vite si le kick suivant vient avant) : la pompe du sidechain, en MIDI. Sans batterie jouee ou muette : rien. Rangs 86 a 97 (les 12 reglages AK). Nom vu par l'hote : "Basse : ducking"... |
 | melodie_bend | Pitch bend (menu, derriere "Plus" de la Melodie puis "Regler", a cote du Ducking ; chef et pupitre) | Eteint, ±1, ±2, ±3, ±4, ±5, ±7, ±12, ±24, ±48 demi-tons | Eteint | Etape AM (0.1.31, regle `melodie-bend`). Glissade pour un synthe sans portamento : quand deux notes differentes de la melodie se touchent (ou se chevauchent avec le Glide), la seconde attaque la molette deja tournee de l'ecart (elle sonne a la hauteur de la premiere), puis la molette revient au centre en ligne droite (en demi-tons) en une double croche, la moitie de la note au plus, un message par 128e de noire au plus. L'etendue est celle de la molette du synthe : le RPN 0 l'annonce au depart (et quand elle change) ; un ecart plus grand part de l'etendue, la note arrive juste. La premiere note du cycle ne glisse pas. Remise a zero garantie : la molette revient au centre a l'arret, au saut, au contournement, molette eteinte, melodie muette ou plus jouee, et a la fin de chaque glissade. Pour un synthe mono (ou en legato) : la molette tourne tout le canal, une note encore tenue ou dans sa queue glisserait aussi (a l'arret d'une note qui finit au debut de la glissade : son note-off part avant la molette). Canal de la melodie (4) seulement ; aussi dans le clip glisse de la melodie (RPN au debut, fini au centre) ; l'Ecoute la fait entendre. Suivi par les pupitres, pas range dans les emplacements (SUPPOSE). 99e reglage. Nom vu par l'hote : "Melodie : pitch bend" |
+| nappe | Joue la nappe | Eteint, Allume | Eteint | Etape AN (0.1.32). Allume : la piste joue la nappe (canal 5), quel que soit `partie`, comme `batterie` ; les deux s'excluent (allumer l'une eteint l'autre), un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix Nappe du device Max (100e reglage) |
+| muet_nappe | Muet nappe | Joue, Muet | Joue | Etape AN. La nappe se tait ; haut-parleur de sa portee. 101e reglage (en fin de liste, pas avec les autres muets : les rangs d'avant ne bougent pas) |
+| nappe_motif | Nappe : motif (curseur et menu de la colonne Nappe du bandeau des motifs) | Tenue, Par accord, Par mesure | Tenue | Etape AN (regle `nappe-motif`). Tenue : chaque voix tient sa note, une note commune a deux accords voisins continue sans etre rejouee. Par accord : toutes les voix repartent a chaque accord. Par mesure : a chaque barre. En reattaque, une triple croche de silence avant (SUPPOSE). Suivi par les pupitres, hors emplacements (SUPPOSE) |
+| nappe_voix | Voix (crans, en facade de la Nappe) | 3 a 6 | 4 | Etape AN (regle `nappe-disposition`). Tous les sons de l'accord sonnent (meme une quinte que les accords omettent) ; au-dela, repris a l'octave |
+| nappe_ouverture | Ouverture (crans, en facade de la Nappe) | Serree, Ouverte, Large | Ouverte | Etape AN. Serree : les voix dans une octave. Ouverte : drop 2 (la deuxieme voix depuis le haut descend d'une octave). Large : drop 2 + 4 (a 3 voix : la triade etalee 1-5-10). Ecart moyen mesure : 11,7 / 15,8 / 23,7 demi-tons |
+| nappe_place | Place (crans, en facade de la Nappe) | Autour, Au-dessus | Autour | Etape AN (regle `nappe-registre`). Autour : registre des accords, centre vers mi4, jamais sous sol2 (43). Au-dessus : une octave plus haut |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | accords_ornement | Ornement (menu, derriere "Plus" des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
 | accords_ornements | Quantite (curseur, a cote du menu Ornement) | 0 a 100 % | 0 % | Etape AF (0.1.24). Chance qu'un accord porte un ornement, tiree par accord avec la graine (memes reglages, memes ornements ; plus de quantite garde ceux d'avant et en ajoute). 0 % : aucun, le son d'avant (un etat d'avant le prend). Range dans les emplacements, suivi par les pupitres. 76e reglage. Nom vu par l'hote : "Accords : ornements" |
@@ -372,6 +388,10 @@ progressions). De haut en bas, une seule fenetre : bandeau superieur, bandeau de
 a gauche tonalite et mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le
 bandeau des motifs.
 
+- Nappe (etape AN, 0.1.32) : sa portee juste sous celle des Accords (retiree par "x", remise par "+ Ajouter un role") ;
+  sa colonne dans le bandeau des motifs (Nappe : motif, curseur et menu, et son Clip) ; ses reglages en facade : Voix,
+  Ouverture, Place. "Nappe" dans le menu "joue" de l'en-tete. Les six colonnes du bandeau des motifs sont plus etroites
+  (cinq avant).
 - Lettres de la forme (etape AM, 0.1.31 ; regle `melodie-forme-lettres`) : au-dessus de la portee de la melodie (et de
   ses noms de notes), une bande de 14 points : au debut de chaque phrase un filet et A, ou A' pour la seconde phrase
   d'une paire de meme longueur (elle reprend la premiere) ; au debut de chaque part de la Forme (ab, aaba, abac,
@@ -796,6 +816,16 @@ hors emplacements, etat ; remarques rangees dans la table (plafond 48, une par r
 ignoree) ; 7 modes x 6 graines : regle connue, role a portee, case valide, deterministes ; voyants dessines, info-bulle
 (remarque, regle, niveau, source), Masquee, pupitre).
 
+Etape AN (0.1.32) : moteur (`compost_moteur`, test "nappe" : recette (bornes, champ inconnu), 3 a 6 voix x 3 ouvertures
+x 2 places : sons de l'accord seulement, tous presents, aucun unisson, registre ; ecart croissant de Serree a Large ;
+conduite (3 demi-tons au plus par voix en Serree) ; Tenue : notes liees, jamais rejouees a la suite ; Par accord, Par
+mesure ; deterministe, canal 5 a l'export, rapport) ; mesures (`compost_moteur_nappe_mesures --verifier`,
+`recettes/ecoute/mesures-an.md`) ; plugin (`etapeAN` : six reglages en fin de liste (nappe au 100e), defauts, suivis par
+les pupitres, hors emplacements, etat ; Nappe et Batterie s'excluent, `partie` l'eteint ; table (4 voix, registre,
+notes liees, Par accord 4 x 4) ; piste Nappe sur le canal 5 seul, memes notes en blocs de 512 et 97, aucune note pendue
+a l'arret, aucune allocation ; Tous les roles et muet ; clip ; portee sous les Accords et reglages visibles, captures).
+Essai dans Live : `ESSAI-LIVE.md`, "Etape AN".
+
 Etape AK (0.1.29) : moteur (`compost_moteur`, test "messages" : noms et numeros, formes des courbes et bornes, ducking
 (descente, retour quadratique, raccourci, tour suivant), grille et changements seulement, kicks d'une ligne, recette et
 export (CC sur la piste du role, descente a chaque kick de l'export, deterministe, rien d'actif = export d'avant a
@@ -813,6 +843,12 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- SUPPOSE (etape AN) : motifs Tenue, Par accord, Par mesure (la consigne disait "tenue, enveloppe par accord, reattaque a
+  la case" : l'enveloppe est celle du synthe, que la reattaque fait repartir) ; respiration d'une triple croche ; force 72 ;
+  registre Autour 43 a 88 (centre 64), Au-dessus +12 ; poids 4 de la conduite contre le registre ; reglages de la nappe
+  les memes pour toutes les parties (pas dans les emplacements) ; pas de messages de controle (CC, ducking) ni de partie
+  MusicXML pour la nappe ; portee posee et sonore par defaut (une instance en "Tous les roles" joue la nappe au canal 5).
 
 - SUPPOSE (etape AM) : glissade d'une double croche (la moitie de la note au plus), en ligne droite en demi-tons, un
   message par 128e de noire ; etendue ±2 proposee d'abord (celle de la plupart des synthes) ; la premiere note du cycle
