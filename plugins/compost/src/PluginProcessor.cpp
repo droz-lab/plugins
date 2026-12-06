@@ -621,6 +621,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
         gainCanal[c] = gainCible[c] = 1.0f;
         facteurCanal[c] = 1.0; // etape AM : molette au centre
     }
+    dernierBend = -1; // etape AM : la molette se redit au bloc suivant (le temoin repart du centre)
 
     sortieMidi.ensureSize (16384);
     sortieMidi.clear();
@@ -1838,6 +1839,17 @@ bool PluginProcessor::prochainBend (double& date) const noexcept
         date = curseurBend; // le RPN et la valeur du moment, tout de suite
         return true;
     }
+    // La molette envoyee n'est pas celle du moment (nouvelle table prise en pleine glissade, etendue changee) : tout de
+    // suite aussi, pour ne jamais laisser une note attaquer tournee.
+    {
+        auto c = contexteBend;
+        c.etendue = etendueBend();
+        if (compost::valeurBendA (c, curseurBend - origine) != dernierBend)
+        {
+            date = curseurBend;
+            return true;
+        }
+    }
     double p = 0.0;
     if (! compost::prochaineDateBend (contexteBend, curseurBend - origine, p))
         return false;
@@ -2777,6 +2789,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
             if (bendDAbord && (! messageDAbord || bend <= message))
             {
+                // La note de la melodie qui finit a cette date s'arrete d'abord (comme a l'export) : sa queue ne glisse pas.
+                for (auto& a : actives)
+                    if (a.tenue && a.canal == roleMelodie + 1 && a.fin <= bend + epsilonNoires)
+                    {
+                        a.tenue = false;
+                        sortieMidi.addEvent (juce::MidiMessage::noteOff (a.canal, a.hauteur), ech);
+                    }
                 envoyerBend (bend, ech);
                 curseurBend = bend + 1.0e-6; // le point suivant de la glissade
             }
@@ -3049,7 +3068,7 @@ juce::File PluginProcessor::ecrireClip (int role) const
     const int canal = role == roleBatterie ? compost_plugin::canalBatterie : 1; // batterie : canal 10 (regle batterie-gm)
     const auto tick = [] (double noires) { return static_cast<double> (juce::roundToInt (noires * ticksParNoire)); };
 
-    juce::MidiMessageSequence sequence;
+    juce::MidiMessageSequence sequence, attaques;
     sequence.addEvent (juce::MidiMessage::textMetaEvent (3, nom), 0.0); // 3 = nom de piste
     // Etape AK (regle messages-sortie) : les messages de controle du role, sur le canal du clip, comme a la lecture ;
     // ajoutes avant les notes : a la meme date, le message passe avant la note.
@@ -3064,8 +3083,24 @@ juce::File PluginProcessor::ecrireClip (int role) const
             for (const auto& m : compost::messagesDuCycle (r, c))
                 sequence.addEvent (juce::MidiMessage::controllerEvent (canal, r.numero, m.valeur), tick (m.date));
         }
+    for (const auto& n : ligne ? compost_plugin::notesDeLigne (table, role, mesure) : compost_plugin::notesDuRole (table, voixDuRole, tenir, mesure))
+    {
+        const int h = juce::jlimit (0, 127, n.hauteur);
+        int centiemes = 100; // etape AE : les accords prennent la velocite de leur case (les lignes ont deja la leur)
+        if (! ligne && parCase > 0.0)
+        {
+            const int k = static_cast<int> (std::floor (n.debut / parCase + 1.0e-9)) % table.cases;
+            centiemes = table.nuance[juce::jlimit (0, compost_plugin::casesMax - 1, k)] > 0 ? table.nuance[juce::jlimit (0, compost_plugin::casesMax - 1, k)] : 100;
+        }
+        const int velocite = role == roleBatterie ? juce::jlimit (1, 127, n.force)
+                                                  : juce::jlimit (1, 127, reference * n.force * centiemes / (compost::forceAttaque * 100));
+        // Etape AM : a la meme date, les fins de notes, puis la molette, puis les attaques (MidiMessageSequence range un
+        // ajout apres ceux de meme date) : les attaques attendent la molette.
+        attaques.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velocite)), tick (n.debut));
+        sequence.addEvent (juce::MidiMessage::noteOff (canal, h), tick (n.fin));
+    }
     // Etape AM (regle melodie-bend) : la molette de la melodie, comme a la lecture : le RPN 0 au debut, puis chaque glissade
-    // (avant les notes : a la meme date, la note attaque deja tournee). Le clip finit au centre.
+    // (apres les fins de notes, avant les attaques a la meme date). Le clip finit au centre.
     if (role == roleMelodie && etendueBend() > 0)
     {
         const auto notesMelodie = compost_plugin::notesDeLigne (table, role, mesure);
@@ -3088,20 +3123,8 @@ juce::File PluginProcessor::ecrireClip (int role) const
         for (const auto& m : compost::messagesBend (cb))
             sequence.addEvent (juce::MidiMessage::pitchWheel (canal, m.valeur), tick (m.date));
     }
-    for (const auto& n : ligne ? compost_plugin::notesDeLigne (table, role, mesure) : compost_plugin::notesDuRole (table, voixDuRole, tenir, mesure))
-    {
-        const int h = juce::jlimit (0, 127, n.hauteur);
-        int centiemes = 100; // etape AE : les accords prennent la velocite de leur case (les lignes ont deja la leur)
-        if (! ligne && parCase > 0.0)
-        {
-            const int k = static_cast<int> (std::floor (n.debut / parCase + 1.0e-9)) % table.cases;
-            centiemes = table.nuance[juce::jlimit (0, compost_plugin::casesMax - 1, k)] > 0 ? table.nuance[juce::jlimit (0, compost_plugin::casesMax - 1, k)] : 100;
-        }
-        const int velocite = role == roleBatterie ? juce::jlimit (1, 127, n.force)
-                                                  : juce::jlimit (1, 127, reference * n.force * centiemes / (compost::forceAttaque * 100));
-        sequence.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velocite)), tick (n.debut));
-        sequence.addEvent (juce::MidiMessage::noteOff (canal, h), tick (n.fin));
-    }
+    for (int i = 0; i < attaques.getNumEvents(); ++i)
+        sequence.addEvent (attaques.getEventPointer (i)->message);
     sequence.updateMatchedPairs();
     sequence.addEvent (juce::MidiMessage::endOfTrack(), tick (table.cases * parCase)); // le cycle pile
 

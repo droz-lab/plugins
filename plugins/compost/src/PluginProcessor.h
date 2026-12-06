@@ -553,7 +553,7 @@ private:
     compost::ContexteBend contexteBend;
     double curseurBend = 0.0;
     int dernierBend = -1, etendueAnnoncee = -1;
-    double facteurCanal[16] {};
+    double facteurCanal[16] { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };
     int etendueBend() const noexcept;        // 0 : eteint
     bool melodieEnvoieBend() const noexcept; // l'instance joue la melodie, molette allumee
     void remplirBend() noexcept;

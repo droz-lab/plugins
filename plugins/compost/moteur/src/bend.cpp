@@ -69,7 +69,12 @@ int valeurBendA (const ContexteBend& c, double date) noexcept
     if (local >= g.debut + g.duree - 1.0e-9)
         return centreBend;
     const int k = static_cast<int> (std::floor ((local - g.debut) / pasBend + 1.0e-9));
-    return valeurBend (ecartAuPoint (g, std::max (0, k)), c.etendue);
+    // L'ecart borne a l'etendue du moment avant la rampe (un plugin garde l'ecart entier : l'etendue changee en route vaut
+    // tout de suite, et la glissade descend en ligne droite depuis l'etendue, comme a l'export).
+    auto b = g;
+    const double e = static_cast<double> (std::max (1, c.etendue));
+    b.ecart = std::clamp (g.ecart, -e, e);
+    return valeurBend (ecartAuPoint (b, std::max (0, k)), c.etendue);
 }
 
 bool prochaineDateBend (const ContexteBend& c, double date, double& prochaine) noexcept
@@ -116,9 +121,12 @@ std::vector<MessageBend> messagesBend (const ContexteBend& c)
     for (int i = 0; i < c.nb; ++i)
     {
         const auto& g = c.glissades[i];
+        auto b = g;
+        const double e = static_cast<double> (std::max (1, c.etendue));
+        b.ecart = std::clamp (g.ecart, -e, e);
         for (int k = 0; static_cast<double> (k) * pasBend < g.duree - 1.0e-12; ++k)
         {
-            const int v = valeurBend (ecartAuPoint (g, k), c.etendue);
+            const int v = valeurBend (ecartAuPoint (b, k), c.etendue);
             if (v != avant)
                 m.push_back ({ g.debut + static_cast<double> (k) * pasBend, v });
             avant = v;

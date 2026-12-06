@@ -2366,6 +2366,12 @@ std::vector<RepereForme> reperesForme (const Composition& c, const ReglagesMelod
                 const int part = parts ? partDeMesure (r.forme, m - a, longueur) : 0;
                 if (m != a && part == partAvant)
                     continue;
+                // Sentence : la continuation (s s) est une seule part, ecrite une fois.
+                if (m != a && partAvant >= 0 && lettres[part] == 's' && lettres[partAvant] == 's')
+                {
+                    partAvant = part;
+                    continue;
+                }
                 RepereForme x;
                 x.date = static_cast<double> (m) * temps;
                 x.debutPhrase = m == a;

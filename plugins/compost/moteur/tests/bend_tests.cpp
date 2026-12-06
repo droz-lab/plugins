@@ -160,6 +160,11 @@ void essaisBend (const std::filesystem::path&, const std::filesystem::path& savo
         for (const auto& x : m)
             auCentre += x.valeur == centreBend ? 1 : 0;
         verifier (auCentre == 2, "melodie-bend : un retour au centre par glissade");
+        // Un ecart plus grand que l'etendue descend en ligne droite depuis l'etendue (le plugin garde l'ecart entier).
+        std::vector<Glissade> large { { 0.0, 0.25, -7.0, true } };
+        ContexteBend cl { large.data(), 1, 2, 0.0 };
+        verifier (valeurBendA (cl, 0.0) == 0 && valeurBendA (cl, 0.125) == valeurBend (-1.0, 2) && messagesBend (cl).front().valeur == 0,
+                  "melodie-bend : ecart borne a l'etendue avant la rampe (comme a l'export)");
         // Un depart au milieu d'une glissade lit le point atteint.
         verifier (valeurBendA (c, 1.0 + 0.5 * 0.25) == valeurBend (-1.0, 2), "melodie-bend : a mi-chemin, un demi-ecart");
     }
@@ -260,6 +265,7 @@ void essaisBend (const std::filesystem::path&, const std::filesystem::path& savo
         verifier (lettres (R"({ "phrase": 4, "forme": "aaba" })") == "|Aaab|A'aab", "melodie-forme-lettres : aaba sur 4 mesures, le dernier a ne joue pas");
         verifier (lettres (R"({ "phrase": 8, "forme": "abac" })") == "|Aabac", "melodie-forme-lettres : abac sur 8 mesures");
         verifier (lettres (R"({ "phrase": 4, "forme": "sentence" })") == "|Aaab|A'aab", "melodie-forme-lettres : sentence, continuation b");
+        verifier (lettres (R"({ "phrase": 8, "forme": "sentence" })") == "|Aaab", "melodie-forme-lettres : sentence sur 8 mesures, la continuation ecrite une fois");
         verifier (lettres (R"({ "phrase": 2, "forme": "melangee" })") == "|A|A'|A|A'", "melodie-forme-lettres : Melangee, phrases seules");
         verifier (lettres (R"({ "phrase": 3 })") == "|A|A'|A", "melodie-forme-lettres : 3 + 3 + 2, la derniere phrase seule");
         const auto c = faire (base, recette (R"({ "phrase": 4, "forme": "ab" })"));

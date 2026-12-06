@@ -3,17 +3,18 @@
 Responsable : fx
 
 
-> Etape AL de la chaine 6 faite (05/12, Compost 0.1.30, moteur 0.30.0) : batterie hors 4/4. Le plugin lit la
-> signature de l'hote (pas seulement sa duree : 3/4 et 6/8 ne se jouent pas pareil) et la batterie joue dans la vraie
-> mesure 3/4, 5/4, 6/8, 7/8 ou 12/8 (dix patrons sources, en fin du menu Patron). Un patron d'une autre mesure joue son
-> equivalent (meme style, meme debit, densite la plus proche) et la portee de batterie le dit ("Mesure 7/8 : joue "Rock
-> 7/8""). Basse en Suit : une attaque sur chaque kick de la vraie mesure. A ecouter : `recettes/ecoute/mp3/al-mesures.mp3`
-> (valse 3/4, ballade 6/8, slow blues 12/8, jazz 5/4 en 3 + 2, rock 7/8, rock 7/8 en 3 + 2 + 2) et `al-basse-kick.mp3`
-> (7/8 : avant sans batterie, basse libre, basse qui suit le kick). Essai dans Live : `ESSAI-LIVE.md`, "Etape AL". Mesure :
-> 7 recettes hors 4/4, frappes sur la grille de la vraie mesure 100 %, kick au temps 1 100 %, basse sur kick 100 % ; 85
-> recettes 4/4 inchangees. Suite de la chaine : AM (pitch bend, lettres de la forme). Questions ouvertes : retour du
-> ducking (croche fixe, question posee dans la boucle) ; Rythme harmonique par defaut (AD) ; epuration de l'interface
-> (`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
+> Etape AM de la chaine 6 faite (06/12, Compost 0.1.31, moteur 0.31.0) : pitch bend de la melodie et lettres de la
+> forme. Melodie, "Plus" puis "Regler" : Pitch bend (Eteint, ±1 a ±48 demi-tons). Quand deux notes differentes se
+> touchent, la seconde part de la hauteur de la premiere et glisse jusqu'a la sienne en une double croche (molette du
+> canal 4, RPN 0 qui annonce l'etendue au synthe) ; un saut plus grand que l'etendue part de l'etendue. La molette revient
+> toujours au centre (fin de glissade, arret, saut, contournement, molette eteinte, melodie muette). Au-dessus de la
+> portee de la melodie : A / A' au debut de chaque phrase, a b c au debut de chaque part de la Forme. A ecouter :
+> `recettes/ecoute/mp3/am-bend.mp3` (sans, ±2, ±12, glissade d'une croche, avec le glide). Essai dans Live :
+> `ESSAI-LIVE.md`, "Etape AM". Mesure : 754 liaisons sur 35 recettes, 100 % glissent a la valeur juste, 100 % des autres
+> attaques au centre, 100 % des glissades revenues au centre. Suite de la chaine : AN (role Nappe). Questions ouvertes :
+> duree de la glissade (question posee dans la boucle) ; retour du ducking (croche fixe, question posee) ; Rythme
+> harmonique par defaut (AD) ; epuration de l'interface (`paliers/PALIER-5.md` section 6, maquette
+> https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ).
 
 ## But
 
@@ -33,7 +34,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 2. Premier plugin 0.1 | chef et pupitre, progression, voicings, basse, glisser-deposer (`paliers/PALIER-2.md`) | clos le 2026-12-03 (0.1.0, etape K) |
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
-| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) |
+| 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) |
 | 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
 
 ## Etat
@@ -961,4 +962,70 @@ compris), fiche Regis "generateur-harmonique" (aucune note non lue), "Reste de l
   sur la grille ; le menu Patron range par style, mesures melangees (nom avec la mesure).
 - Limites et a decider : pas de remplissage hors 4/4 (aucun source) ; melodie en 5/4 toujours sur 4 temps etires dans le
   plugin (le moteur la compose sur 5) ; pas encore essaye dans Live (protocole ecrit).
+
+## Etape AM : pitch bend de la melodie, lettres de la forme (2026-12-06), version 0.1.31, moteur 0.31.0
+
+Chaine 6, `paliers/CHAINE-6.md` (ancienne AF du 04/12 ; question 31 c de PALIER-4.md ; PALIER-4.md 4.9 pour les lettres).
+AVANT TOUT : boucle de Fx (rien depuis le 05/12 0 h, vrac compris), fiche Regis "generateur-harmonique" (aucune note non
+lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 173 (AL) fusionnee a 22:56 UTC le 05/12 ; verrou pose a 23:42 UTC.
+
+- Sources lues le 05/12 : Sound On Sound, "How can I use MIDI to specify the way in which one note glides to another?"
+  (le pitch bend donne la main sur le temps et la forme de la glissade, l'etendue du synthe reglee sur l'intervalle ; pas
+  de message MIDI pour le temps du portamento) ; Dobrian, Max Cookbook, MIDI glissando (etendue d'ordinaire ±2, reglable
+  par RPN, que certains synthes comprennent) ; forum de la MIDI Association, "When did pitch bend become 14 bits" (14 bits
+  depuis MIDI 1.0, ±2 d'ordinaire, deux octaves au plus chez Roland) ; CCRMA, Common Music, MIDI controllers (RPN Pitch
+  Bend Sensitivity, RPN Reset). SUPPOSE : double croche, ligne droite en demi-tons, un message par 128e de noire,
+  premiere note du cycle sans glissade. Regles nouvelles : `melodie-bend` (C), `melodie-forme-lettres` (C) dans
+  `savoir/regles/lignes.json`.
+- Moteur : `compost/bend.h` (ReglagesBend, Glissade, calculerGlissades en gabarit sans allocation, valeurBend,
+  valeurBendA, prochaineDateBend, messagesBend, octetsRpnEtendue) ; recette `roles.melodie.bend` (`etendue` 1 a 96,
+  `duree` 1/32 a 1 noire) ; export : RPN 0 a la date 0 puis la molette sur la piste de la melodie, apres les fins de notes
+  et avant les attaques, en vraies noires hors 4/4 ; rien en sortie un canal ; rapport : une ligne, seulement si la
+  molette sert. Lettres : `lettresDeForme`, `partDeMesure` (la formule de ZM sortie de composerMelodie, a l'identique :
+  toutes les references MIDI et MusicXML inchangees, seule la ligne de version des rapports change), `reperesForme`.
+- Plugin : reglage `melodie_bend` (99e, rang 48 des reglages de role, suivi par les pupitres, pas dans les
+  emplacements). Fil audio : glissades de la table jouee (ecart entier, borne a l'etendue du moment a la lecture),
+  evenement "molette" dans la boucle de processBlock (avant les notes a la meme date ; la note de la melodie qui finit la
+  s'arrete d'abord), curseur borne au bloc, valeur renvoyee tout de suite si elle n'est pas celle du moment (nouvelle
+  table en pleine glissade, etendue changee). Centre a l'arret, au saut, au contournement (et les CC de l'etape AK a 127,
+  qui manquaient au contournement), molette eteinte, melodie muette ou plus jouee. Clip de la melodie : RPN, molette,
+  fini au centre (fins de notes, molette, attaques a la meme date). Ecoute : facteur de frequence par canal. Table :
+  `reperes` (128 au plus) ; partition : bande de 14 points au-dessus de la melodie, A / A' et filet a chaque phrase, a b c
+  en italique a chaque part. Menu Pitch bend dans "Regler" de la Melodie (9 demi-colonnes avec le bouton).
+- Mesures (regle 17) : `compost_moteur_bend_mesures --verifier`, `recettes/ecoute/mesures-am.md` (35 recettes d'ecoute
+  avec melodie, chacune exportee sans puis avec bend ±12).
+
+| Mesure (toutes les recettes) | Avant (0.1.30) | Apres (bend +/-12) |
+|---|---|---|
+| Glissades a la molette | 0 (aucune molette) | 754 |
+| Liaisons (attaque sans silence, autre hauteur) qui glissent, a la valeur juste | 0 % | 100 % (754 sur 754) |
+| Autres attaques parties molette au centre | 100 % | 100 % (202 sur 202) |
+| Glissades revenues au centre en une double croche | - | 100 % |
+| Pieces finies molette au centre | - | 100 % |
+| Notes identiques avec et sans molette | - | 100 % |
+| Messages de molette par noire (au plus) | 0 | 74 |
+| Liaisons plus larges que +/-2 (partent de 2 demi-tons a l'etendue par defaut) | - | 17 % |
+| Reperes de la forme : phrases, parts (lettres) | aucun dessin | 60 phrases, 30 parts, 100 % justes |
+
+- Son : `recettes/ecoute/mp3/am-bend.mp3` (la eolien, 100 BPM, basse tenue, melodie en noires aaba : sans molette, ±2,
+  ±12, glissade d'une croche, ±12 avec le glide ; deux tours chacun) ; recettes `recettes/ecoute/am-bend/`.
+  `outils/rendu/rendre_mp3.py` suit maintenant la molette (etendue du RPN 0). Verifie sur le rendu : do5 -> re5 passe de
+  528 a 587 Hz en 0,15 s.
+- Captures : `docs/captures-am/` (chef, Melodie affichee, "Regler" ouvert, forme aaba, a 75, 100 et 150 %), comparees a
+  `docs/habillage.png` : menu et texte de droz::ui, lettres en blanc et gris, filet gris, rien d'autre. La version
+  affichee est celle du dossier local (0.1.30) : la Release dira 0.1.31.
+- Tests : `compost_moteur` (bend : valeurs, glissades, grille, cycle, RPN, recette, export, rapport, erreurs ; lettres),
+  `compost_moteur_bend_mesures`, routage `etapeAM` (reglage, defaut sans molette, chaque attaque juste, retour au centre,
+  blocs de 512 et 97, RPN une fois, aucune allocation, clip, remise au centre en pleine glissade a l'arret, molette
+  eteinte, melodie muette, contournement, Ecoute, reperes de la table, lettres dessinees et menu) ; `etapeAA` (moteur
+  0.31.0, la melodie a 14 reglages de role) et `etapeAK` (99 reglages) adaptes.
+- Relecture par un second agent (lecture seule), corrections faites : ecart non borne a la lecture (la molette restait
+  au plafond puis tombait, pas comme l'export) ; molette restee tournee si une nouvelle table est prise en pleine
+  glissade ; ordre fin de note / molette / attaque aligne entre lecture, clip et export ; temoin initialise au centre ;
+  continuation d'une sentence de 8 mesures ecrite une fois. Laisse : a un depart ou un saut, une note reprise en route
+  attaque au meme echantillon que la valeur de molette (avant elle) ; le rapport compte les glissades sur la grille de
+  composition hors 4/4 (une de plus ou de moins possible en fin de piece).
+- Limites et a decider : duree de la glissade fixe (question posee a Fx dans sa boucle) ; la molette tourne tout le
+  canal (pour un synthe mono ou en legato) ; pas de molette en sortie un canal ; pas encore essaye dans Live (protocole
+  ecrit).
 
