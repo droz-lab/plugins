@@ -262,6 +262,9 @@ private:
     // Sortie
     Smoother mixSm, drySm, noiseOnlySm, outputSm, bypassSm;
     float transportGain = 1.0f;
+    // Porte de silence (chaine Droz) : sans aucun son en entree, le bruit s'eteint en douceur.
+    float silenceGain = 1.0f;
+    int silentSamples = 0;
     noise::Svf dcBlock[2];
     float noiseMeter = 0.0f;
 

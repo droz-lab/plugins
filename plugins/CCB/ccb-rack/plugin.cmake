@@ -15,3 +15,15 @@ set_target_properties(${cible}_polices_ccb PROPERTIES POSITION_INDEPENDENT_CODE 
 target_link_libraries(${cible} PRIVATE ${cible}_polices_ccb)
 target_include_directories(${cible} PRIVATE "${ccb_racine}/shared/shaper")
 set_target_properties(${cible} PROPERTIES JUCE_EDITOR_WANTS_KEYBOARD_FOCUS TRUE) # raccourcis clavier du Rack
+
+# Tests CCB d'origine (DSP de chaque module et du rack), lances par ctest avec les tests communs.
+juce_add_console_app(${cible}_tests_ccb PRODUCT_NAME "CCB Rack Tests")
+file(GLOB ccb_tests CONFIGURE_DEPENDS "${ccb_racine}/tests/*Tests.cpp")
+file(GLOB_RECURSE ccb_partage CONFIGURE_DEPENDS "${ccb_racine}/shared/*.cpp")
+target_sources(${cible}_tests_ccb PRIVATE "${ccb_racine}/tests/Main.cpp" "${ccb_racine}/tests/RackParamsDump.cpp" ${ccb_tests}
+  ${ccb_partage})
+target_include_directories(${cible}_tests_ccb PRIVATE "${ccb_racine}/shared" "${ccb_racine}/shared/shaper" "${ccb_racine}/tests")
+target_compile_definitions(${cible}_tests_ccb PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(${cible}_tests_ccb PRIVATE ${cible}_polices_ccb juce::juce_audio_utils juce::juce_dsp
+  PUBLIC juce::juce_recommended_config_flags)
+add_test(NAME ccb-rack_tests_ccb COMMAND ${cible}_tests_ccb)

@@ -304,6 +304,7 @@ void DelayProcessor::prepare (double newSampleRate, int)
     meterRelease = std::exp (-1.0f / (::ccb::meterRelease * fs));
 
     hissHp.set (sampleRate, 900.0, 0.6);
+    hissRelease = std::exp (-1.0f / (0.3f * fs));
     reset();
 }
 
@@ -314,6 +315,7 @@ void DelayProcessor::reset()
     writePos = 0;
     for (auto& c : chains) c.reset();
     hissHp.reset();
+    hissEnv = 0.0f;
     wowPhase = flutterPhase = flutterPhase2 = 0.0;
     wowDrift = wowDriftTarget = 0.0f;
     duckEnv = 0.0f; duckGain = 1.0f;
@@ -614,10 +616,18 @@ void DelayProcessor::process (juce::AudioBuffer<float>& buffer) noexcept
             }
 
             // --- Souffle, limiteur de boucle, ecriture ----------------------
-            if (hissGain > 0.0f)
+            // Souffle dose par le son qui circule (entree + echos) : plein au-dessus de -60 dBFS,
+            // proportionnel en dessous. Gain de boucle du souffle sur lui-meme < 1 : il s'eteint.
             {
-                wL += hissGain * hissHp.highPass (hissRng.next(), 0);
-                wR += hissGain * hissHp.highPass (hissRng.next(), 1);
+                const float lvl = std::max ({ std::abs (inL), std::abs (inR), std::abs (a1), std::abs (b1), std::abs (a2), std::abs (b2) });
+                hissEnv = lvl > hissEnv ? lvl : hissEnv * hissRelease;
+                if (hissEnv < 1.0e-9f) hissEnv = 0.0f;
+            }
+            if (hissGain > 0.0f && hissEnv > 0.0f)
+            {
+                const float g = hissGain * juce::jmin (1.0f, hissEnv * 1000.0f);
+                wL += g * hissHp.highPass (hissRng.next(), 0);
+                wR += g * hissHp.highPass (hissRng.next(), 1);
             }
             L[writePos] = softLimit (wL, loopKnee, loopRoom);
             R[writePos] = softLimit (wR, loopKnee, loopRoom);

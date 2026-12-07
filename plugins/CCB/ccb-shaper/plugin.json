@@ -5,7 +5,7 @@
   "type": "effet",
   "version": "0.1.0",
   "auteur": "yoy",
-  "description": "Modulation de volume dessinee sur une grille, calee au tempo.",
+  "description": "Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux.",
   "fabricant": "CCB",
   "code_fabricant": "Ccbx",
   "importe_de": "CCB"

@@ -18,6 +18,11 @@ namespace
     constexpr float typeFadeSeconds    = 0.03f;   // crossfade lors d'un changement de type
     constexpr float transportFadeOut   = 0.35f;   // le bruit s'eteint en douceur a l'arret
     constexpr float transportFadeIn    = 0.05f;
+    // Porte de silence : entree sous -80 dBFS pendant 0,3 s -> le bruit s'eteint en 0,6 s ;
+    // il revient en 0,05 s des que le son reprend. Pendant le jeu, rien ne change.
+    constexpr float silenceThreshold   = 1.0e-4f;
+    constexpr float silenceHoldSeconds = 0.3f;
+    constexpr float silenceFadeOut     = 0.6f;
     constexpr float envToToneOctaves   = 4.0f;    // amplitude max de l'Env -> Tone
     constexpr float dcBlockHz          = 6.0f;
     constexpr float meterSeconds       = 0.05f;
@@ -316,6 +321,8 @@ void NoiseProcessor::reset()
     lastEnvNorm = 0.0f;
     noiseMeter = 0.0f;
     transportGain = (current.stopWithTransport && transport == Transport::stopped) ? 0.0f : 1.0f;
+    silenceGain = 0.0f;
+    silentSamples = (int) (silenceHoldSeconds * fs) + 1;
 
     setTargets (current, true);
     lastEnvGain = envelopeGainFor (0.0f);
@@ -440,9 +447,10 @@ void NoiseProcessor::processChunk (const float* inL, const float* inR, float* ou
     const float attCoef = 1.0f - std::exp (-1.0f / (attackSeconds * fs));
     const float relStep = 1.0f / (releaseSeconds * fs);
     const float invRange = 1.0f / envRangeDb;
-    float blockPeak = 0.0f;
+    float blockPeak = 0.0f, rawPeak = 0.0f;
     for (int i = 0; i < n; ++i)
     {
+        rawPeak = std::max (rawPeak, std::max (std::abs (inL[i]), std::abs (inR[i])));
         float d;
         if (useMax)
             d = std::max (std::abs (detectHp[0].hp (inL[i])), std::abs (detectHp[1].hp (inR[i])));
@@ -503,15 +511,21 @@ void NoiseProcessor::processChunk (const float* inL, const float* inR, float* ou
         renderSlot (slot, s, n, lpMul);
     }
 
-    // 4. Somme : anti-DC, fondu transport, mesure
+    // 4. Somme : anti-DC, fondu transport, porte de silence, mesure
     const float tUp = 1.0f / (transportFadeIn * fs), tDown = 1.0f / (transportFadeOut * fs);
+    if (rawPeak > silenceThreshold) silentSamples = 0;
+    else                            silentSamples = std::min (silentSamples + n, (int) (silenceHoldSeconds * fs) + 1);
+    const float sTarget = silentSamples > (int) (silenceHoldSeconds * fs) ? 0.0f : 1.0f;
+    const float sDown = 1.0f / (silenceFadeOut * fs);
     const float meterCoef = timeCoef (meterSeconds, fs);
     for (int i = 0; i < n; ++i)
     {
         if (transportGain < tTarget)      transportGain = std::min (tTarget, transportGain + tUp);
         else if (transportGain > tTarget) transportGain = std::max (tTarget, transportGain - tDown);
+        if (silenceGain < sTarget)      silenceGain = std::min (sTarget, silenceGain + tUp);
+        else if (silenceGain > sTarget) silenceGain = std::max (sTarget, silenceGain - sDown);
         // Courbe douce (carree) : le fondu sonne naturel.
-        const float tg = transportGain * transportGain;
+        const float tg = transportGain * transportGain * silenceGain * silenceGain;
         busL[i] = dcBlock[0].hp (busL[i]) * tg;
         busR[i] = dcBlock[1].hp (busR[i]) * tg;
         const float p = 0.5f * (busL[i] * busL[i] + busR[i] * busR[i]);

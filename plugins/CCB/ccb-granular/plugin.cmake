@@ -14,3 +14,13 @@ juce_add_binary_data(${cible}_polices_ccb
 set_target_properties(${cible}_polices_ccb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(${cible} PRIVATE ${cible}_polices_ccb)
 target_compile_definitions(${cible} PUBLIC JUCE_USE_MP3AUDIOFORMAT=1) # samples MP3
+
+# Tests CCB d'origine du moteur granulaire, lances par ctest avec les tests communs.
+juce_add_console_app(${cible}_tests_ccb PRODUCT_NAME "CCB Granular Tests")
+file(GLOB_RECURSE ccb_partage CONFIGURE_DEPENDS "${ccb_racine}/shared/*.cpp")
+target_sources(${cible}_tests_ccb PRIVATE "${ccb_racine}/tests/GranularMain.cpp" "${ccb_racine}/tests/GranularTests.cpp" ${ccb_partage})
+target_include_directories(${cible}_tests_ccb PRIVATE "${ccb_racine}/shared" "${ccb_racine}/tests")
+target_compile_definitions(${cible}_tests_ccb PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_USE_MP3AUDIOFORMAT=1)
+target_link_libraries(${cible}_tests_ccb PRIVATE ${cible}_polices_ccb juce::juce_audio_utils juce::juce_dsp
+  PUBLIC juce::juce_recommended_config_flags)
+add_test(NAME ccb-granular_tests_ccb COMMAND ${cible}_tests_ccb)

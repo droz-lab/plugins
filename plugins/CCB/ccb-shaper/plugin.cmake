@@ -14,3 +14,13 @@ juce_add_binary_data(${cible}_polices_ccb
 set_target_properties(${cible}_polices_ccb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(${cible} PRIVATE ${cible}_polices_ccb)
 set_target_properties(${cible} PROPERTIES JUCE_EDITOR_WANTS_KEYBOARD_FOCUS TRUE) # Ctrl+Z, Ctrl+C / V, Suppr dans la grille
+
+# Tests CCB d'origine (moteur, generateur, etat), lances par ctest avec les tests communs.
+juce_add_console_app(${cible}_tests_ccb PRODUCT_NAME "CCB Shaper Tests")
+target_sources(${cible}_tests_ccb PRIVATE "${ccb_racine}/standalone/CCBShaper/tests/ShaperTests.cpp" ${ccb_sources})
+target_include_directories(${cible}_tests_ccb PRIVATE "${ccb_racine}/shared" "${ccb_src}")
+target_compile_definitions(${cible}_tests_ccb PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+  JucePlugin_Name="CCB Shaper" JucePlugin_VersionString="${version}")
+target_link_libraries(${cible}_tests_ccb PRIVATE ${cible}_polices_ccb juce::juce_audio_utils juce::juce_dsp
+  PUBLIC juce::juce_recommended_config_flags)
+add_test(NAME ccb-shaper_tests_ccb COMMAND ${cible}_tests_ccb)
