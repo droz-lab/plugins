@@ -22,6 +22,25 @@ inline const juce::Colour line { 0xff3a4047 };       // filets, pistes, etat ete
 inline const juce::Colour text { 0xffeceff1 };       // texte du site
 inline const juce::Colour dim { 0xff8e979f };        // libelles, texte secondaire
 inline const juce::Colour accent { 0xffff5b1f };     // orange du site : la seule couleur vive
+
+// Couleurs de pistes : seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel
+// (ex. les 8 courbes de Courbes). Jamais en fond, jamais en decoration. La piste 1 est l'orange du site ;
+// les autres sont de meme clarte, pour rester lisibles sur `panel` sans voler la vedette a l'orange.
+inline constexpr int trackCount = 8;
+inline juce::Colour track (int index)
+{
+    static const juce::Colour pistes[trackCount] = {
+        juce::Colour (0xffff5b1f), // orange du site
+        juce::Colour (0xff4fb8e8), // bleu ciel
+        juce::Colour (0xff9ccf63), // vert
+        juce::Colour (0xffe8c547), // jaune
+        juce::Colour (0xffb48cf2), // violet
+        juce::Colour (0xff45c9ad), // turquoise
+        juce::Colour (0xfff27ba3), // rose
+        juce::Colour (0xff9aa8f5), // lavande
+    };
+    return pistes[((index % trackCount) + trackCount) % trackCount];
+}
 } // namespace colours
 
 //==============================================================================

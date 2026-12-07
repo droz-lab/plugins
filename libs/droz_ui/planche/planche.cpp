@@ -69,7 +69,7 @@ struct Planche final : juce::Component
             addAndMakeVisible (*c);
 
         setLookAndFeel (&look);
-        setSize (640, 520);
+        setSize (640, 548);
     }
 
     ~Planche() override { setLookAndFeel (nullptr); }
@@ -99,6 +99,18 @@ struct Planche final : juce::Component
             g.setColour (colours::text);
             g.setFont (body (12.0f));
             g.drawText (juce::String (noms[i]) + "  #" + nuancier[i].toDisplayString (false), ligne.withTrimmedLeft (8), juce::Justification::centredLeft);
+        }
+        // Couleurs de pistes (plusieurs courbes dans un meme visuel).
+        zone.removeFromTop (4);
+        auto pistes = zone.removeFromTop (20);
+        g.setColour (colours::dim);
+        g.setFont (body (12.0f));
+        g.drawText ("track (i)", pistes.removeFromRight (64), juce::Justification::centredRight);
+        for (int i = 0; i < colours::trackCount; ++i)
+        {
+            const auto pastille = pistes.removeFromLeft (24).reduced (2, 3).toFloat();
+            g.setColour (colours::track (i));
+            g.fillRoundedRectangle (pastille, 2.0f);
         }
     }
 
