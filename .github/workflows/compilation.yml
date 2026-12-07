@@ -43,7 +43,7 @@ on:
         default: false
 
 # Sur une branche, un nouveau push remplace le run en cours. Pas sur main : chaque fusion garde son run,
-# sinon la fusion du README par le robot annule la compilation de la fusion d'avant.
+# sinon deux fusions rapprochees s'annuleraient et la premiere ne serait jamais compilee.
 concurrency:
   group: compilation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -95,7 +95,7 @@ jobs:
           elif [ "$EVENEMENT" = "push" ]; then base="origin/main"
           else base="aucune"; fi
           if [ "$DEMANDE" = "aucun" ]; then
-            # Changement sans code (la page d'accueil refaite par centre.yml) : registre et tests de libs/ suffisent.
+            # Changement sans code (demande "aucun") : registre et tests de libs/ suffisent.
             liste=""
             centre=non
           elif [ -n "$DEMANDE" ]; then
