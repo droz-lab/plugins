@@ -590,7 +590,7 @@ function notesDe(role) {
     }
     if (role === "batterie") {
       for (let t = 0; t < 8; t++) n.push([k, 0.07 + t * 0.115, 9, 0.125, "x", true, k * 10 + Math.floor(t / 2)]);
-      n.push([k, 0.07, 1, 0.25, "n", false]); n.push([k, 0.53, 1, 0.25, "n", false]); n.push([k, 0.30, 5, 0.25, "n", true]); n.push([k, 0.76, 5, 0.25, "n", true]);
+      n.push([k, 0.07, 1, 0.25, "n", false]); n.push([k, 0.53, 1, 0.25, "n", false]); n.push([k, 0.30, 5, 0.25, "n", false]); n.push([k, 0.76, 5, 0.25, "n", false]);
     }
   }
   return n;
@@ -664,31 +664,31 @@ class Component extends DCLogic {
       // Position dans la mesure apres l'en-tete de portee (cle, armure, 4/4) : decal px reserves a gauche.
       const X = function (pc, px) { return "calc(" + decal + "px + (100% - " + decal + "px) * " + (pc / 100) + (px ? " + " + px + "px" : "") + ")"; };
       const lignes = [{ style: "position: absolute; left: " + decal + "px; width: calc((100% - " + decal + "px) * 0.25); top: 0px; bottom: 0px; background: rgba(255,91,31,0.10)" }].concat([0,1,2,3,4].map(function (i) {
-        return { style: "position: absolute; left: 0px; right: 0px; height: 1px; background: " + trait5 + "; top: " + (20 + i * 15) + "%" };
+        return { style: "position: absolute; left: 0px; right: 0px; height: 1px; background: " + trait5 + "; top: " + (30 + i * 12) + "%" };
       })).concat([25, 50, 75, 100].map(function (pc) {
-        return { style: "position: absolute; top: 20%; height: 60%; width: 1px; background: " + trait5 + "; left: " + X(pc, -1) };
-      })).concat([{ style: "position: absolute; top: 20%; height: 60%; width: 1px; background: " + trait5 + "; left: 0px" }]);
+        return { style: "position: absolute; top: 30%; height: 48%; width: 1px; background: " + trait5 + "; left: " + X(pc, -1) };
+      })).concat([{ style: "position: absolute; top: 30%; height: 48%; width: 1px; background: " + trait5 + "; left: 0px" }]);
       // Cle (sol, fa ou batterie), armure, 4/4. Positions en pas (0 = ligne du bas, 2 par interligne).
       const cle = batt ? "\u{1D125}" : (r.id === "basse" ? "\u{1D122}" : "\u{1D11E}");
-      const posCle = batt ? 50 : (r.id === "basse" ? 35 : 65);
+      const posCle = batt ? 54 : (r.id === "basse" ? 42 : 66);
       const signe = function (txt, topPc, leftPx, taille, extra) { return { txt: txt, style: "position: absolute; left: " + leftPx + "px; top: " + topPc + "%; transform: translateY(-50%); line-height: 1; color: " + encre + "; font-size: " + taille + "; white-space: nowrap; " + (extra || "") }; };
-      const signes = [signe(cle, posCle, 4, batt ? "40cqh" : "62cqh", "font-family: 'Noto Music', serif; transform: translateY(-58%)")];
-      if (!batt) armure.pas.forEach(function (q, i) { signes.push(signe(armure.diese ? "\u266F" : "\u266D", 80 - (r.id === "basse" ? q - 2 : q) * 7.5, 26 + i * 7, "20cqh", "font-family: 'Noto Music', serif")); });
+      const signes = [signe(cle, posCle, 4, batt ? "32cqh" : "50cqh", "font-family: 'Noto Music', serif; transform: translateY(-58%)")];
+      if (!batt) armure.pas.forEach(function (q, i) { signes.push(signe(armure.diese ? "\u266F" : "\u266D", 78 - (r.id === "basse" ? q - 2 : q) * 6, 26 + i * 7, "16cqh", "font-family: 'Noto Music', serif")); });
       const xMesure = 28 + (batt ? 0 : armure.pas.length * 7) + 2;
-      signes.push(signe("4", 42.5 - 7.5, xMesure, "28cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
-      signes.push(signe("4", 72.5 - 7.5, xMesure, "28cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
+      signes.push(signe("4", 42, xMesure, "23cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
+      signes.push(signe("4", 66, xMesure, "23cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
       // Groupes ligatures (croches par 2) : sens et bout de hampe communs.
-      const L26 = "min(26px, 26%)";
+      const L26 = "54%"; // hampe de 4,5 interlignes (plus haute, demande de Fx)
       const groupes = {};
       NOTES[r.id].forEach(function (x) { if (x[6] !== undefined) (groupes[x[6]] = groupes[x[6]] || []).push(x); });
       const infoGroupe = {};
       const ligatures = [];
       Object.keys(groupes).forEach(function (gid) {
         const gr = groupes[gid];
-        const tops = gr.map(function (x) { return 80 - x[2] * 7.5; });
+        const tops = gr.map(function (x) { return 78 - x[2] * 6; });
         const moy = gr.reduce(function (sm, x) { return sm + x[2]; }, 0) / gr.length;
         const haut = gr[0][5] !== undefined ? gr[0][5] : moy < 4;
-        const bout = batt ? (haut ? "3%" : "97%") : (haut ? "calc(" + Math.min.apply(null, tops) + "% - " + L26 + ")" : "calc(" + Math.max.apply(null, tops) + "% + " + L26 + ")");
+        const bout = batt ? (haut ? "2%" : "98%") : (haut ? "calc(" + Math.min.apply(null, tops) + "% - " + L26 + ")" : "calc(" + Math.max.apply(null, tops) + "% + " + L26 + ")");
         infoGroupe[gid] = { haut: haut, bout: bout };
         const xs = gr.map(function (x) { return (x[0] + x[1]) * 25; });
         const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
@@ -697,7 +697,7 @@ class Component extends DCLogic {
       const notes = NOTES[r.id].map(function (x) {
         const coul = encre;
         const fig = x[4];
-        const pc = (x[0] + x[1]) * 25, top = 80 - x[2] * 7.5;
+        const pc = (x[0] + x[1]) * 25, top = 78 - x[2] * 6;
         const creuse = fig === "r" || fig === "b" || fig === "bp";
         const tete = fig === "x"
           ? "position: absolute; left: " + X(pc) + "; top: " + top + "%; width: 9px; height: 9px; transform: translate(-50%, -50%); background: linear-gradient(45deg, transparent 42%, " + coul + " 42%, " + coul + " 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, " + coul + " 42%, " + coul + " 58%, transparent 58%)"
@@ -710,12 +710,12 @@ class Component extends DCLogic {
           hTop = haut ? ig.bout : top + "%";
           hHaut = haut ? "calc(" + top + "% - " + ig.bout + ")" : "calc(" + ig.bout + " - " + top + "%)";
         } else {
-          hTop = batt ? (haut ? "3%" : top + "%") : (haut ? "calc(" + top + "% - " + L26 + ")" : top + "%");
-          hHaut = batt ? (haut ? (top - 3) + "%" : (97 - top) + "%") : L26;
+          hTop = batt ? (haut ? "2%" : top + "%") : (haut ? "calc(" + top + "% - " + L26 + ")" : top + "%");
+          hHaut = batt ? (haut ? (top - 2) + "%" : (98 - top) + "%") : L26;
         }
         const trait = fig === "r" ? "display: none"
           : "position: absolute; width: 1.5px; height: " + hHaut + "; background: " + coul + "; left: " + X(pc, haut ? 4 : -5.5) + "; top: " + hTop;
-        const finHampe = haut ? hTop : (batt ? "calc(97% - 11px)" : "calc(" + top + "% + " + L26 + " - 11px)");
+        const finHampe = haut ? hTop : (batt ? "calc(98% - 11px)" : "calc(" + top + "% + " + L26 + " - 11px)");
         const drapeau = (!ig && (fig === "c" || fig === "x"))
           ? "position: absolute; width: 6px; height: 11px; box-sizing: border-box; border-right: 1.5px solid " + coul + "; left: " + X(pc, haut ? 5 : -4) + "; top: " + finHampe + "; " + (haut ? "border-top-right-radius: 6px 11px" : "border-bottom-right-radius: 6px 11px")
           : "display: none";
@@ -724,7 +724,7 @@ class Component extends DCLogic {
       });
       return {
         nom: r.nom, ouvert: ouvert, replie: !ouvert, lignes: lignes, notes: notes, signes: signes, ligatures: ligatures,
-        cadrePortee: "position: absolute; left: 0px; right: 0px; top: 50%; transform: translateY(-50%); height: min(100%, 90px); container-type: size",
+        cadrePortee: "position: absolute; left: 0px; right: 0px; top: 50%; transform: translateY(-50%); height: min(100%, 110px); container-type: size",
         portee: "flex: 1 1 0px; position: relative; height: 100%; overflow: hidden; " + (ouvert ? "background: " + (papierOn ? "#F4F0E6" : "#060708") + "; border-radius: 2px; margin: 2px 0" : ""),
         dot: dot(r.id === s.joue),
         nomStyle: "font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: " + r.couleur + "; " + (estAffiche ? "font-weight: 600" : "opacity: 0.75"),
