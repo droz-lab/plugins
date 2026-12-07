@@ -98,6 +98,7 @@ jobs:
     needs: lire
     if: needs.lire.outputs.dossiers != '' || needs.lire.outputs.centre == 'oui'
     uses: ./.github/workflows/compilation.yml
+    secrets: inherit # le jeton SignPath (docs/SIGNATURE.md), absent tant que le projet n'est pas accepte
     with:
       # Le centre seul : on compile quand meme le modele, pour ne pas recompiler tous les plugins.
       plugins: ${{ needs.lire.outputs.dossiers || '_modele' }}
