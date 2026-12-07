@@ -652,7 +652,7 @@ class Component extends DCLogic {
     const QUINTES = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 1: -5, 8: -4, 3: -3, 10: -2, 5: -1 };
     const nq = QUINTES[majeur];
     const armure = { diese: nq > 0, pas: nq > 0 ? [8, 5, 9, 6, 3, 7, 4].slice(0, nq) : [4, 7, 3, 6, 2, 5, 1].slice(0, -nq) };
-    const decal = 28 + armure.pas.length * 7 + 24;
+    const decal = 42 + armure.pas.length * 7 + 24;
     // Partition : lignes, notes, portees repliees du pupitre.
     const rows = ROLES.map(function (r) {
       const ouvert = s.solo ? r.id === s.solo : (chef || r.id === s.joue || !!s.deplie[r.id]);
@@ -670,11 +670,11 @@ class Component extends DCLogic {
       })).concat([{ style: "position: absolute; top: 30%; height: 48%; width: 1px; background: " + trait5 + "; left: 0px" }]);
       // Cle (sol, fa ou batterie), armure, 4/4. Positions en pas (0 = ligne du bas, 2 par interligne).
       const cle = batt ? "\u{1D125}" : (r.id === "basse" ? "\u{1D122}" : "\u{1D11E}");
-      const posCle = batt ? 54 : (r.id === "basse" ? 42 : 66);
+      const posCle = batt ? 54 : (r.id === "basse" ? 54 : 60);
       const signe = function (txt, topPc, leftPx, taille, extra) { return { txt: txt, style: "position: absolute; left: " + leftPx + "px; top: " + topPc + "%; transform: translateY(-50%); line-height: 1; color: " + encre + "; font-size: " + taille + "; white-space: nowrap; " + (extra || "") }; };
       const signes = [signe(cle, posCle, 4, batt ? "32cqh" : "50cqh", "font-family: 'Noto Music', serif; transform: translateY(-58%)")];
-      if (!batt) armure.pas.forEach(function (q, i) { signes.push(signe(armure.diese ? "\u266F" : "\u266D", 78 - (r.id === "basse" ? q - 2 : q) * 6, 26 + i * 7, "16cqh", "font-family: 'Noto Music', serif")); });
-      const xMesure = 28 + (batt ? 0 : armure.pas.length * 7) + 2;
+      if (!batt) armure.pas.forEach(function (q, i) { signes.push(signe(armure.diese ? "\u266F" : "\u266D", 78 - (r.id === "basse" ? q - 2 : q) * 6, 40 + i * 7, "16cqh", "font-family: 'Noto Music', serif")); });
+      const xMesure = 42 + (batt ? 0 : armure.pas.length * 7) + 2;
       signes.push(signe("4", 42, xMesure, "23cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
       signes.push(signe("4", 66, xMesure, "23cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
       // Groupes ligatures (croches par 2) : sens et bout de hampe communs.
