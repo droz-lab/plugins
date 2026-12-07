@@ -246,6 +246,8 @@ Partition
 - Code couleur par voix, le meme partout (portee, notes, case de motif, nom sous REGLAGES, menu Joue, cadre de la fenetre
   d'un pupitre) : Accords bleu, Basse violet, Arpege vert d'eau, Melodie or, Nappe vert, Contrechant sable, Batterie
   rose. L'orange est reserve a ce qui est choisi ou joue maintenant.
+- Ordre des voix (portees, bandeau des voix, menu Joue) par registre, aigu en haut : Melodie, Contrechant, Arpege,
+  Accords, Nappe, Basse, puis Batterie tout en bas.
 - Clic sur une voix : elle seule, en grand, les autres repliees ; clic sur une autre : y passer ; reclic : tout deplier.
   Portee de hauteur fixe (pas d'agrandissement des signes).
 - Croix de suppression a gauche du nom ; M et S (muet, solo) a droite ; "Ajouter une voix" sous la derniere voix, au

@@ -490,13 +490,14 @@ const ETENDUES = [11,12,13,14,15,16,17,18,19].map(function (v) { const lo = Math
 const PHRASES = ["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16"].map(function (x) { return x + (x === "1" ? " mesure" : " mesures"); });
 const PCTS = [0, 10, 25, 50, 75, 100];
 
+// Ordre du registre : aigu en haut, grave en bas, batterie tout en bas (demande de Fx du 08/12).
 const ROLES = [
-  { id: "accords", couleur: "#4F8FE0", encre: "#2A62AD", nom: "Accords", quoi: "motif", liste: L.motifs, def: 0, aide: "Motif d'accords : comment chaque accord est joué pendant sa durée. Curseur : du plus simple au plus dense ; menu : par familles." },
-  { id: "basse", couleur: "#A274E0", encre: "#6E3FB0", nom: "Basse", quoi: "jeu", liste: L.jeux, def: 7, aide: "Jeu de basse : comment la basse joue chaque accord (Suivre le motif, Tenue, Pédale, Pulsée... Marchante)." },
-  { id: "arpege", couleur: "#2BB3A3", encre: "#0F7C70", nom: "Arpège", quoi: "ordre", liste: L.arpege_ordre, def: 0, aide: "Ordre d'arpège : dans quel ordre l'arpège joue les notes de l'accord." },
   { id: "melodie", couleur: "#E3C043", encre: "#94700A", nom: "Mélodie", quoi: "densité", liste: L.melodie_densite, def: 0, aide: "Densité de la mélodie, des rondes aux croches." },
-  { id: "nappe", couleur: "#6DB35B", encre: "#3E7A30", nom: "Nappe", quoi: "motif", liste: ["Tenue","Par accord","Par mesure"], def: 0, aide: "Motif de la nappe : Tenue (chaque voix tient, une note commune continue), Par accord (toutes repartent), Par mesure (à chaque barre)." },
   { id: "contrechant", couleur: "#C9A27A", encre: "#86603A", nom: "Contrechant", quoi: "jeu", liste: ["Notes longues","Complémentaire","Réponse"], def: 1, aide: "Jeu du contrechant : Notes longues (une note par accord), Complémentaire (il bouge quand la mélodie tient ou se tait), Réponse (seulement dans ses silences)." },
+  { id: "arpege", couleur: "#2BB3A3", encre: "#0F7C70", nom: "Arpège", quoi: "ordre", liste: L.arpege_ordre, def: 0, aide: "Ordre d'arpège : dans quel ordre l'arpège joue les notes de l'accord." },
+  { id: "accords", couleur: "#4F8FE0", encre: "#2A62AD", nom: "Accords", quoi: "motif", liste: L.motifs, def: 0, aide: "Motif d'accords : comment chaque accord est joué pendant sa durée. Curseur : du plus simple au plus dense ; menu : par familles." },
+  { id: "nappe", couleur: "#6DB35B", encre: "#3E7A30", nom: "Nappe", quoi: "motif", liste: ["Tenue","Par accord","Par mesure"], def: 0, aide: "Motif de la nappe : Tenue (chaque voix tient, une note commune continue), Par accord (toutes repartent), Par mesure (à chaque barre)." },
+  { id: "basse", couleur: "#A274E0", encre: "#6E3FB0", nom: "Basse", quoi: "jeu", liste: L.jeux, def: 7, aide: "Jeu de basse : comment la basse joue chaque accord (Suivre le motif, Tenue, Pédale, Pulsée... Marchante)." },
   { id: "batterie", couleur: "#E2607F", encre: "#B0364F", nom: "Batterie", quoi: "rythme", liste: L.patrons, def: 4, aide: "Rythme de batterie (avant : « Patron »), relevé dans une source par style, du plus simple au plus dense." }
 ];
 
