@@ -5,6 +5,9 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 
 | Plugin | Version | Par | Ce que ca fait | Installer |
 |---|---|---|---|---|
+| **[CCB Granular](plugins/CCB/ccb-granular/FICHE.md)** | 0.1.0 | YoY | Instrument granulaire : grains, samples, warp, filtre CCB en fin de chaine. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Granular-Setup.exe) |
+| **[CCB Rack](plugins/CCB/ccb-rack/FICHE.md)** | 0.1.0 | YoY | Rack d'effets CCB (tape | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Rack-Setup.exe) |
+| **[CCB Shaper](plugins/CCB/ccb-shaper/FICHE.md)** | 0.1.0 | YoY | Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Shaper-Setup.exe) |
 | **[Compost](plugins/compost/FICHE.md)** | 0.1.33 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
 | **[Droz Courbes](plugins/courbes/FICHE.md)** | 0.4.0 | Zomban | Generateur de courbes synchronisees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Courbes-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
