@@ -147,7 +147,7 @@ private:
 // Familles : chaque famille est un generateur a 4 reglages (v[0..3] dans [0, 1]) et une graine.
 // Les membres d'une famille sont des reglages choisis ; "Generer" tire tout au hasard.
 
-constexpr int nombreFamilles = 16;
+constexpr int nombreFamilles = 21;
 constexpr int membresParFamille = 8;
 constexpr int nombreReglages = 4;
 
@@ -183,6 +183,12 @@ inline const InfoFamille& infoFamille (int f) noexcept
         { "Hasard brutal", { "Pas", "Écart", "Sauts", "Niveaux" }, "Sauts aléatoires secs, en marches." },
         { "Hasard nerveux", { "Points", "Écart", "Pics", "Hauteur des pics" }, "Fond calme traversé de pics soudains." },
         { "Dérive", { "Points", "Pas max", "Rappel", "Lissage" }, "Marche au hasard qui dérive peu à peu." },
+        // v0.5 : familles inspirées des générateurs de Stride (noms et formes à nous).
+        { "Organique", { "Couches", "Vitesse", "Relief", "Respiration" }, "Plusieurs ondes lentes superposées : un mouvement vivant, jamais pareil." },
+        { "Saccades", { "Pas", "Densité", "Bégaiements", "Chutes" }, "Rampes pointées, coupes, bégaiements et chutes syncopées." },
+        { "Échantillonné", { "Pas", "Polyrythme", "Écart", "Glisse" }, "Échantillonneur-bloqueur : paliers au hasard, sur la grille ou en polyrythme." },
+        { "Glissés acides", { "Pas", "Glissés", "Étendue", "Accents" }, "Séquence en double-croches avec glissés et accents, façon 303." },
+        { "Glitch", { "Densité", "Finesse", "Écart", "Trous" }, "Fond stable traversé de rafales hachées et de trous." },
     };
     return infos[std::clamp (f, 0, nombreFamilles - 1)];
 }
@@ -601,6 +607,199 @@ inline void derive (const Reglage& r, Courbe& c)
         y = borne (y, 0.0f, 1.0f);
     }
 }
+
+// v0.5 : familles inspirees des generateurs de Stride. Formes ecrites ici, rien n'est copie.
+
+/** Plusieurs sinusoides de periodes entieres (la courbe boucle), phases et poids tires par la graine. */
+inline void organique (const Reglage& r, Courbe& c)
+{
+    const int couches = 2 + choix (r.v[0], 4);           // 2 a 5
+    const int vitesseMax = 1 + choix (r.v[1], 6);        // harmonique la plus rapide : 1 a 6
+    const float relief = 0.25f + 0.75f * r.v[2];         // amplitude totale
+    const float respiration = r.v[3];                    // part d'une enveloppe lente qui gonfle et degonfle
+    Hasard h (r.graine);
+    std::array<float, 5> freq {}, phase {}, poids {};
+    float somme = 0.0f;
+    for (int k = 0; k < couches; ++k)
+    {
+        freq[static_cast<size_t> (k)] = static_cast<float> (1 + choix (h.suivant(), vitesseMax));
+        phase[static_cast<size_t> (k)] = h.suivant();
+        poids[static_cast<size_t> (k)] = 0.3f + h.suivant() / freq[static_cast<size_t> (k)];
+        somme += poids[static_cast<size_t> (k)];
+    }
+    const float phaseResp = h.suivant();
+    constexpr int nb = 48;
+    constexpr float deuxPi = 6.28318530718f;
+    for (int i = 0; i < nb; ++i)
+    {
+        const float x = static_cast<float> (i) / static_cast<float> (nb);
+        float v = 0.0f;
+        for (int k = 0; k < couches; ++k)
+            v += poids[static_cast<size_t> (k)] * std::sin (deuxPi * (freq[static_cast<size_t> (k)] * x + phase[static_cast<size_t> (k)]));
+        v /= std::max (1.0e-3f, somme);                                    // [-1, 1]
+        const float resp = 1.0f - respiration * 0.5f * (1.0f + std::cos (deuxPi * (x + phaseResp)));
+        c.ajouter (x, borne (0.5f + 0.5f * relief * resp * v, 0.0f, 1.0f), 0.0f, Segment::s);
+    }
+}
+
+/** Grille de pas ; chaque temps est une rampe pointee, une coupe, un begaiement ou une chute. */
+inline void saccades (const Reglage& r, Courbe& c)
+{
+    constexpr int listePas[] = { 8, 16, 16, 32 };
+    const int pas = dansListe (r.v[0], listePas);
+    const float densite = r.v[1];
+    const float begaie = r.v[2];
+    const float chutes = r.v[3];
+    Hasard h (r.graine);
+    const float d = 1.0f / static_cast<float> (pas);
+    int k = 0;
+    while (k < pas && c.taille() < maxPoints - 8)
+    {
+        const float x = static_cast<float> (k) * d;
+        const float tirage = h.suivant();
+        if (tirage > densite)
+        {
+            c.ajouter (x, 0.0f, 0.0f, Segment::marche); // silence
+            ++k;
+            continue;
+        }
+        const float choixGeste = h.suivant();
+        if (choixGeste < begaie * 0.6f && k + 1 < pas)
+        {
+            // Begaiement : 4 petites dents sur deux pas.
+            const float haut = 0.6f + 0.4f * h.suivant();
+            for (int b = 0; b < 4; ++b)
+            {
+                const float xb = x + static_cast<float> (b) * d * 0.5f;
+                c.ajouter (xb, haut, 0.0f, Segment::courbe);
+                c.ajouter (xb + d * 0.45f, 0.1f, 0.0f, Segment::marche);
+            }
+            k += 2;
+        }
+        else if (choixGeste < 0.6f + chutes * 0.3f && h.suivant() < chutes && k > 0)
+        {
+            // Chute syncopee : tient haut puis tombe a contretemps.
+            c.ajouter (x, 1.0f, 0.0f, Segment::marche);
+            c.ajouter (x + d * 0.5f, 0.0f, 0.0f, Segment::marche);
+            ++k;
+        }
+        else if (k + 2 < pas && h.suivant() < 0.5f)
+        {
+            // Rampe pointee : monte sur un pas et demi.
+            c.ajouter (x, 0.0f, 0.5f, Segment::courbe);
+            c.ajouter (x + d * 1.5f, 1.0f, 0.0f, Segment::marche);
+            c.ajouter (x + d * 1.5f + 0.001f, 0.2f, 0.0f, Segment::marche);
+            k += 2;
+        }
+        else
+        {
+            // Coupe : un coup bref.
+            c.ajouter (x, 0.4f + 0.6f * h.suivant(), 0.0f, Segment::marche);
+            c.ajouter (x + d * 0.5f, 0.0f, 0.0f, Segment::marche);
+            ++k;
+        }
+    }
+}
+
+/** Echantillonneur-bloqueur : un palier au hasard par pas, grille binaire ou nombre impair (polyrythme). */
+inline void echantillonne (const Reglage& r, Courbe& c)
+{
+    constexpr int grille[] = { 4, 8, 16, 32 };
+    constexpr int impairs[] = { 3, 5, 7, 9, 11, 13 };
+    const bool poly = r.v[1] > 0.5f;
+    const int pas = poly ? dansListe (r.v[0], impairs) : dansListe (r.v[0], grille);
+    const float ecart = 0.2f + 0.8f * r.v[2];
+    const float glisse = r.v[3];
+    Hasard h (r.graine);
+    for (int k = 0; k < pas; ++k)
+    {
+        const float y = borne (0.5f + (h.suivant() - 0.5f) * ecart, 0.0f, 1.0f);
+        const float x = static_cast<float> (k) / static_cast<float> (pas);
+        if (glisse < 0.05f)
+            c.ajouter (x, y, 0.0f, Segment::marche);
+        else
+        {
+            // Tient le palier puis glisse vers le suivant sur une part du pas.
+            const float tenue = (1.0f - glisse) / static_cast<float> (pas);
+            c.ajouter (x, y, 0.0f, Segment::marche);
+            c.ajouter (x + tenue, y, 0.0f, Segment::s);
+        }
+    }
+}
+
+/** Sequence de niveaux en double-croches ; certains pas glissent depuis le precedent, d'autres sont accentues. */
+inline void glissesAcides (const Reglage& r, Courbe& c)
+{
+    constexpr int listePas[] = { 8, 16, 16, 32 };
+    const int pas = dansListe (r.v[0], listePas);
+    const float glisses = r.v[1];
+    const float etendue = 0.3f + 0.7f * r.v[2];
+    const float accents = r.v[3];
+    Hasard h (r.graine);
+    constexpr int degres[] = { 0, 3, 5, 7, 10, 12 }; // gamme mineure pentatonique sur une octave
+    const float d = 1.0f / static_cast<float> (pas);
+    for (int k = 0; k < pas; ++k)
+    {
+        const int degre = degres[choix (h.suivant(), 6)];
+        float y = 0.5f - etendue * 0.5f + etendue * static_cast<float> (degre) / 12.0f;
+        const bool accent = h.suivant() < accents * 0.5f;
+        if (accent)
+            y = std::min (1.0f, y + 0.25f);
+        const float x = static_cast<float> (k) * d;
+        if (k > 0 && h.suivant() < glisses)
+        {
+            // Glisse : le pas precedent rejoint celui-ci en courbe sur sa fin.
+            c.ajouter (x - d * 0.35f, c.point (c.taille() - 1).y, 0.0f, Segment::s);
+            c.ajouter (x, borne (y, 0.0f, 1.0f), 0.0f, Segment::marche);
+        }
+        else
+            c.ajouter (x, borne (y, 0.0f, 1.0f), 0.0f, Segment::marche);
+    }
+}
+
+/** Fond stable, rafales de petits paliers tres courts, et trous a zero. */
+inline void glitch (const Reglage& r, Courbe& c)
+{
+    const float densite = r.v[0];
+    const int division = r.v[1] < 0.5f ? 32 : 64;
+    const float ecart = 0.3f + 0.7f * r.v[2];
+    const float trous = r.v[3];
+    Hasard h (r.graine);
+    const float fond = 0.35f + 0.3f * h.suivant();
+    const float d = 1.0f / static_cast<float> (division);
+    int k = 0;
+    bool dansFond = false;
+    while (k < division && c.taille() < maxPoints - 2)
+    {
+        const float x = static_cast<float> (k) * d;
+        const float t = h.suivant();
+        if (t < densite * 0.5f)
+        {
+            // Rafale : 2 a 6 paliers, parfois un meme palier repete (begaiement).
+            const int longueur = 2 + choix (h.suivant(), 5);
+            const bool repete = h.suivant() < 0.4f;
+            const float y0 = borne (fond + (h.suivant() - 0.5f) * ecart * 2.0f, 0.0f, 1.0f);
+            for (int b = 0; b < longueur && k < division && c.taille() < maxPoints - 2; ++b, ++k)
+            {
+                const float y = repete ? (b % 2 == 0 ? y0 : fond) : borne (fond + (h.suivant() - 0.5f) * ecart * 2.0f, 0.0f, 1.0f);
+                c.ajouter (static_cast<float> (k) * d, y, 0.0f, Segment::marche);
+            }
+            dansFond = false;
+            continue;
+        }
+        if (t < densite * 0.5f + trous * 0.15f)
+        {
+            c.ajouter (x, 0.0f, 0.0f, Segment::marche);
+            dansFond = false;
+        }
+        else if (! dansFond)
+        {
+            c.ajouter (x, fond, 0.0f, Segment::marche);
+            dansFond = true;
+        }
+        ++k;
+    }
+}
 } // namespace detail
 
 /** Remplit `c` avec la forme de la famille `f` pour le reglage `r`. */
@@ -625,7 +824,12 @@ inline void generer (int f, const Reglage& r, Courbe& c)
         case 12: hasardLisse (r, c); break;
         case 13: hasardBrutal (r, c); break;
         case 14: hasardNerveux (r, c); break;
-        default: derive (r, c); break;
+        case 15: derive (r, c); break;
+        case 16: organique (r, c); break;
+        case 17: saccades (r, c); break;
+        case 18: echantillonne (r, c); break;
+        case 19: glissesAcides (r, c); break;
+        default: glitch (r, c); break;
     }
     c.trier();
     if (c.taille() == 0)
@@ -685,6 +889,21 @@ inline Reglage membre (int f, int m) noexcept
         // Derive : points, pas max, rappel, lissage
         { { 0.4f, 0.4f, 0.1f, 1.0f, 3 }, { 0.6f, 0.6f, 0.2f, 1.0f, 8 }, { 0.6f, 0.3f, 0.0f, 0.5f, 13 }, { 0.8f, 0.5f, 0.5f, 0.0f, 21 },
           { 1.0f, 0.3f, 0.3f, 0.5f, 34 }, { 0.2f, 0.9f, 0.1f, 1.0f, 55 }, { 0.4f, 1.0f, 0.8f, 0.0f, 89 }, { 1.0f, 0.7f, 0.2f, 1.0f, 144 } },
+        // Organique : couches, vitesse, relief, respiration
+        { { 0.3f, 0.3f, 0.8f, 0.0f, 3 }, { 0.6f, 0.5f, 0.9f, 0.3f, 8 }, { 1.0f, 0.2f, 1.0f, 0.0f, 13 }, { 0.3f, 0.8f, 0.6f, 0.6f, 21 },
+          { 0.8f, 0.6f, 1.0f, 0.8f, 34 }, { 0.0f, 0.0f, 1.0f, 0.5f, 55 }, { 1.0f, 1.0f, 0.7f, 0.2f, 89 }, { 0.6f, 0.4f, 0.5f, 1.0f, 144 } },
+        // Saccades : pas, densite, begaiements, chutes
+        { { 0.4f, 0.8f, 0.3f, 0.3f, 3 }, { 0.4f, 0.6f, 0.7f, 0.2f, 8 }, { 0.4f, 0.9f, 0.1f, 0.8f, 13 }, { 0.9f, 0.7f, 0.5f, 0.5f, 21 },
+          { 0.1f, 0.9f, 0.2f, 0.6f, 34 }, { 0.6f, 0.5f, 0.9f, 0.1f, 55 }, { 0.4f, 1.0f, 0.4f, 0.9f, 89 }, { 0.9f, 0.9f, 0.8f, 0.8f, 144 } },
+        // Echantillonne : pas, polyrythme, ecart, glisse
+        { { 0.6f, 0.0f, 0.8f, 0.0f, 3 }, { 0.9f, 0.0f, 1.0f, 0.0f, 8 }, { 0.3f, 0.0f, 1.0f, 0.5f, 13 }, { 0.2f, 1.0f, 0.9f, 0.0f, 21 },
+          { 0.5f, 1.0f, 1.0f, 0.0f, 34 }, { 0.8f, 1.0f, 0.6f, 0.4f, 55 }, { 0.6f, 0.0f, 0.5f, 0.9f, 89 }, { 1.0f, 1.0f, 1.0f, 0.2f, 144 } },
+        // Glisses acides : pas, glisses, etendue, accents
+        { { 0.4f, 0.3f, 0.7f, 0.4f, 3 }, { 0.4f, 0.6f, 0.8f, 0.6f, 8 }, { 0.4f, 0.15f, 1.0f, 0.8f, 13 }, { 0.1f, 0.5f, 0.6f, 0.2f, 21 },
+          { 0.9f, 0.4f, 0.9f, 0.5f, 34 }, { 0.4f, 0.9f, 0.5f, 0.3f, 55 }, { 0.6f, 0.3f, 1.0f, 1.0f, 89 }, { 0.4f, 0.0f, 0.8f, 0.6f, 144 } },
+        // Glitch : densite, finesse, ecart, trous
+        { { 0.4f, 0.2f, 0.6f, 0.3f, 3 }, { 0.7f, 0.2f, 0.8f, 0.2f, 8 }, { 0.3f, 0.8f, 0.9f, 0.5f, 13 }, { 0.9f, 0.9f, 1.0f, 0.1f, 21 },
+          { 0.5f, 0.3f, 0.4f, 0.9f, 34 }, { 0.2f, 0.1f, 1.0f, 0.6f, 55 }, { 0.6f, 0.7f, 0.7f, 0.4f, 89 }, { 1.0f, 0.5f, 0.9f, 0.7f, 144 } },
     };
     const auto& l = table[std::clamp (f, 0, nombreFamilles - 1)][std::clamp (m, 0, membresParFamille - 1)];
     Reglage r;
@@ -786,7 +1005,7 @@ inline const char* nomGroupe (int g) noexcept
 
 inline int groupeFamille (int f) noexcept
 {
-    static const int groupes[nombreFamilles] = { 0, 0, 0, 1, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3 };
+    static const int groupes[nombreFamilles] = { 0, 0, 0, 1, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 0, 1, 3, 1, 3 };
     return groupes[std::clamp (f, 0, nombreFamilles - 1)];
 }
 

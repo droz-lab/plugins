@@ -5,7 +5,8 @@ namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
 // v1 : une courbe, "vitesse". v2 : une courbe, "longueur". v3 : 8 onglets.
-constexpr int stateVersion = 3;
+// v4 (0.5.0) : chaine hebergee, cibles Map, nombre de courbes ouvertes, sortie CC par courbe.
+constexpr int stateVersion = 4;
 
 // Le CC est reevalue tous les 32 echantillons (< 1 ms) et envoye seulement s'il change.
 constexpr int pasEnvoi = 32;
@@ -69,10 +70,10 @@ float defautEvo (int champ)
     switch (champ)
     {
         case evo::garder: return 50.0f;
-        case evo::revenir: return 10.0f;
-        case evo::varier: return 30.0f;
-        case evo::changer: return 10.0f;
-        case evo::intensite: return 40.0f;
+        case evo::revenir: return 5.0f;
+        case evo::varier: return 45.0f;
+        case evo::changer: return 0.0f; // v0.5 : on reste dans la famille, on en change a la main
+        case evo::intensite: return 25.0f; // generations proches : un mouvement plus continu
         case evo::cycles: return 1.0f;
         default: return 50.0f;
     }
@@ -83,7 +84,7 @@ float defautEvo (int champ)
 const char* PluginProcessor::nomParametreOnglet (int champ)
 {
     static const char* noms[nombreChamps] = { "mute", "solo", "longueur", "ternaire", "grille", "grille_ternaire", "phase", "cc", "canal",
-                                              "min", "max", "lissage", "swing", "depart", "evolution", "lie", "coherence", "fondu", "verrou" };
+                                              "min", "max", "lissage", "swing", "depart", "evolution", "lie", "coherence", "fondu", "verrou", "sortie_cc" };
     return noms[juce::jlimit (0, nombreChamps - 1, champ)];
 }
 
@@ -190,6 +191,13 @@ PluginProcessor::PluginProcessor()
     pRythme = apvts.getRawParameterValue ("evol_rythme");
     pSeedDepart = apvts.getRawParameterValue ("seed_depart");
     pMesures = apvts.getRawParameterValue ("evol_mesures");
+    hote.onLatence = [this] (int l) { setLatencySamples (l); };
+    midiEntree.ensureSize (8192);
+    for (int t = 0; t < nombreOnglets; ++t)
+    {
+        cibleEmplacement[static_cast<size_t> (t)] = -1;
+        cibleParametre[static_cast<size_t> (t)] = -1;
+    }
 
     for (int t = 0; t < nombreOnglets; ++t)
     {
@@ -214,7 +222,7 @@ PluginProcessor::PluginProcessor()
         reglageSeedPartage[static_cast<size_t> (t)] = v.rBase;
         familleSeedPartagee[static_cast<size_t> (t)] = f;
         versionSeed[static_cast<size_t> (t)] = 1;
-        visible[static_cast<size_t> (t)] = t == 0; // comme "actif" : seul l'onglet 1 au depart
+        visible[static_cast<size_t> (t)] = true; // une courbe ouverte est visible
     }
 }
 
@@ -246,7 +254,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
             layout.add (std::make_unique<Float> (juce::ParameterID { id (t, base), 1 }, nom (n),
                                                  juce::NormalisableRange<float> (0.0f, maxi, 0.1f), defaut, Attr().withLabel ("%")));
         };
-        bascule ("mute", "Mute", t != 0); // au depart, seul l'onglet 1 envoie son CC
+        bascule ("mute", "Mute", false); // v0.5 : les courbes fermees ne jouent pas, une courbe ouverte joue
         bascule ("solo", "Solo", false);
         layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id (t, "longueur"), 1 }, nom ("Longueur"),
                                                                   nomsLongueurs, longueurParDefaut));
@@ -271,12 +279,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     }
 
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "evol_rythme", 1 }, "Evolution : rythme",
-                                                              juce::StringArray { "Chaque iteration", "Toutes les N mesures" }, 0));
+                                                              juce::StringArray { "Chaque iteration", "Toutes les N mesures" }, 1));
     {
         juce::StringArray noms;
         for (const auto& m : mesuresEvolution())
             noms.add (m.first);
-        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "evol_mesures", 1 }, "Evolution : tous les", noms, 2));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "evol_mesures", 1 }, "Evolution : tous les", noms, 5));
     }
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "seed_depart", 1 }, "Repartir de la seed a chaque lecture",
                                                               juce::StringArray { "Non", "Oui" }, 0));
@@ -305,6 +313,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         layout.add (std::make_unique<Float> (juce::ParameterID { idc, 1 }, n,
                                              juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defautEvo (c), Attr().withLabel ("%")));
     }
+
+    // v0.5 : ajoutes en fin de liste (les hotes rangent l'automation par position).
+    for (int t = 0; t < nombreOnglets; ++t)
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id (t, "sortie_cc"), 1 },
+                                                                  juce::String (t + 1) + " Sortie CC", juce::StringArray { "Non", "Oui" }, 0));
     return layout;
 }
 
@@ -358,7 +371,7 @@ courbes::Evolution PluginProcessor::lireEvolution (int t, bool communs, int& cyc
     e.garder = lit (evo::garder);
     e.revenir = lit (evo::revenir);
     e.varier = lit (evo::varier);
-    e.changer = lit (evo::changer);
+    e.changer = 0.0f; // v0.5 : l'evolution reste dans la famille ; "Autre famille" en change a la main
     e.intensite = lit (evo::intensite) * 0.01f;
     bool unSolo = false;
     for (int f = 0; f < courbes::nombreFamilles; ++f)
@@ -373,9 +386,10 @@ courbes::Evolution PluginProcessor::lireEvolution (int t, bool communs, int& cyc
 }
 
 //==============================================================================
-void PluginProcessor::prepareToPlay (double sampleRate, int)
+void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     sr = sampleRate;
+    hote.preparer (sampleRate, samplesPerBlock);
     phaseTon = 0.0;
     ecoute.reset (sr, 20.0f);
     ton.reset (sr, 1.5f);
@@ -584,6 +598,8 @@ void PluginProcessor::surCycle (int t, double p, bool saut, double cycleN, doubl
         v.fJouee = v.fProchaine;
         v.joueeEstLaBase = v.prochaineEstLaBase;
         ++v.changements;
+        debutGeneration[static_cast<size_t> (t)].store (temps, std::memory_order_relaxed);
+        compteGenerations[static_cast<size_t> (t)].fetch_add (1, std::memory_order_release);
 
         // Historique : la nouvelle courbe en tete.
         for (int i = Lecture::tailleHistorique - 1; i > 0; --i)
@@ -641,6 +657,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const int numSamples = buffer.getNumSamples();
     buffer.clear();
 
+    // Notes recues : gardees pour la chaine hebergee, avant d'ajouter nos CC.
+    midiEntree.clear();
+    midiEntree.addEvents (midi, 0, numSamples, 0);
+
     // Notes recues (pour le depart "Note"), relevees avant d'ajouter nos CC.
     std::array<int, 64> notes {};
     int nbNotes = 0;
@@ -651,9 +671,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // Position dans le temps : celle du DAW. A l'arret, le plugin ne joue pas.
     double bpm = 120.0, ppq = 0.0, npm = 4.0;
     bool joue = false;
+    juce::Optional<juce::AudioPlayHead::PositionInfo> positionBloc;
     if (auto* head = getPlayHead())
     {
-        if (const auto pos = head->getPosition())
+        positionBloc = head->getPosition();
+        if (const auto& pos = positionBloc)
         {
             if (const auto b = pos->getBpm())
                 bpm = juce::jlimit (10.0, 999.0, *b);
@@ -685,10 +707,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     etaitEnLecture = joue;
     const double noiresParEchantillon = bpm / 60.0 / sr;
+    const int nb = nbCourbes.load (std::memory_order_relaxed);
+    tempsAffiche.store (tempsNoires, std::memory_order_relaxed);
 
     for (int t = 0; t < nombreOnglets; ++t)
     {
         auto& v = voix[static_cast<size_t> (t)];
+        module[static_cast<size_t> (t)] = false;
+        if (t >= nb)
+        {
+            // Courbe fermee : elle ne joue pas.
+            ccAffiche[static_cast<size_t> (t)].store (-1, std::memory_order_relaxed);
+            continue;
+        }
         auto& version = versionCourbe[static_cast<size_t> (t)];
         const double cycle = cycleNoires (t, npm);
 
@@ -725,6 +756,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
 
         const bool envoi = envoie (t);
+        const bool envoiCc = envoi && lire (t, sortieCc) > 0.5f;
+        const bool cibleValide = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed) >= 0;
         const bool modeNote = lire (t, depart) > 0.5f;
         const double pas = noiresParEchantillon / cycle;
         const double pasFondu = lire (t, fondu) > 0.0f ? pas / (lire (t, fondu) * 0.01) : 1.0;
@@ -814,7 +847,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 v.sortie.snap (0.0f);
             }
 
-            if (envoi && --v.compteurEnvoi <= 0)
+            if ((i % Hote::tailleTranche) == 0)
+                valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (juce::jmin (i / Hote::tailleTranche, 1023))] = v.valeur;
+            if ((i % pasEnvoi) == 0)
+                pousserTrace (t, tempsNoires + noiresParEchantillon * i, v.valeur);
+
+            if (envoiCc && --v.compteurEnvoi <= 0)
             {
                 v.compteurEnvoi = pasEnvoi;
                 const int valeurCc = juce::jlimit (0, 127, juce::roundToInt (v.valeur * 127.0f));
@@ -843,8 +881,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             position += pas;
         }
-        if (! envoi)
+        if (! envoiCc)
             v.dernierCc = -1; // a la reprise (dé-mute), renvoyer la valeur tout de suite
+        module[static_cast<size_t> (t)] = envoi && cibleValide;
 
         if (modeNote)
             v.positionNote = position;
@@ -854,10 +893,209 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             publier (t);
         phaseAffichee[static_cast<size_t> (t)].store (phaseCourbe, std::memory_order_relaxed);
         valeurAffichee[static_cast<size_t> (t)].store (v.valeur, std::memory_order_relaxed);
-        ccAffiche[static_cast<size_t> (t)].store (envoi ? v.dernierCc : -1, std::memory_order_relaxed);
+        ccAffiche[static_cast<size_t> (t)].store (envoiCc ? v.dernierCc : -1, std::memory_order_relaxed);
     }
     if (joue)
         tempsNoires += noiresParEchantillon * numSamples;
+
+    // Chaine hebergee : par tranches de 64 echantillons, chaque reglage mappe recoit la valeur de sa courbe.
+    Hote::Session chaine (hote);
+    if (chaine.active())
+    {
+        for (int debut = 0; debut < numSamples; debut += Hote::tailleTranche)
+        {
+            const int n = juce::jmin (Hote::tailleTranche, numSamples - debut);
+            const int k = juce::jmin (debut / Hote::tailleTranche, 1023);
+            for (int t = 0; t < nb; ++t)
+            {
+                if (! module[static_cast<size_t> (t)])
+                    continue;
+                if (auto* q = chaine.parametre (cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed),
+                                                cibleParametre[static_cast<size_t> (t)].load (std::memory_order_relaxed)))
+                    q->setValue (juce::jlimit (0.0f, 1.0f, valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (k)]));
+            }
+            chaine.traiter (buffer, debut, n, midiEntree, positionBloc, sr);
+        }
+    }
+}
+
+//==============================================================================
+void PluginProcessor::pousserTrace (int t, double temps, float valeur) noexcept
+{
+    auto& f = traces[static_cast<size_t> (t)];
+    const auto scope = f.fifo.write (1);
+    if (scope.blockSize1 > 0)
+        f.points[static_cast<size_t> (scope.startIndex1)] = { temps, valeur };
+    else if (scope.blockSize2 > 0)
+        f.points[static_cast<size_t> (scope.startIndex2)] = { temps, valeur };
+}
+
+int PluginProcessor::lireTrace (int t, Trace* dest, int maxi) noexcept
+{
+    auto& f = traces[static_cast<size_t> (juce::jlimit (0, nombreOnglets - 1, t))];
+    const auto scope = f.fifo.read (juce::jmin (maxi, f.fifo.getNumReady()));
+    int n = 0;
+    for (int i = 0; i < scope.blockSize1; ++i)
+        dest[n++] = f.points[static_cast<size_t> (scope.startIndex1 + i)];
+    for (int i = 0; i < scope.blockSize2; ++i)
+        dest[n++] = f.points[static_cast<size_t> (scope.startIndex2 + i)];
+    return n;
+}
+
+double PluginProcessor::dureeGeneration (int t) const
+{
+    const double npm = noiresParMesure.load();
+    if (pRythme->load() > 0.5f)
+    {
+        const auto& liste = mesuresEvolution();
+        const int index = juce::jlimit (0, static_cast<int> (liste.size()) - 1, juce::roundToInt (pMesures->load()));
+        return liste[static_cast<size_t> (index)].second * npm;
+    }
+    int n = 1;
+    lireEvolution (t, lire (t, lie) > 0.5f, n);
+    return cycleNoires (t, npm) * n;
+}
+
+//==============================================================================
+PluginProcessor::Cible PluginProcessor::getCible (int t) const noexcept
+{
+    t = juce::jlimit (0, nombreOnglets - 1, t);
+    return { cibleEmplacement[static_cast<size_t> (t)].load(), cibleParametre[static_cast<size_t> (t)].load() };
+}
+
+void PluginProcessor::setCible (int t, int e, int q)
+{
+    t = juce::jlimit (0, nombreOnglets - 1, t);
+    const bool valide = e >= 0 && q >= 0;
+    // Le parametre d'abord a -1 : le fil audio ne voit jamais un melange de l'ancienne et de la nouvelle cible.
+    cibleEmplacement[static_cast<size_t> (t)] = -1;
+    cibleParametre[static_cast<size_t> (t)] = valide ? q : -1;
+    cibleEmplacement[static_cast<size_t> (t)] = valide ? e : -1;
+    const juce::ScopedLock sl (verrouInterface);
+    nomsCibles[static_cast<size_t> (t)] = valide ? hote.nomParametre (e, q) + " (" + hote.nom (e) + ")" : juce::String();
+}
+
+void PluginProcessor::oublierCibles (int e)
+{
+    for (int t = 0; t < nombreOnglets; ++t)
+        if (cibleEmplacement[static_cast<size_t> (t)].load() == e)
+            oublierCible (t);
+}
+
+juce::String PluginProcessor::nomCible (int t) const
+{
+    const juce::ScopedLock sl (verrouInterface);
+    return nomsCibles[static_cast<size_t> (juce::jlimit (0, nombreOnglets - 1, t))];
+}
+
+int PluginProcessor::mapper (int e, int q)
+{
+    const int nb = nbCourbes.load();
+    for (int t = 0; t < nb; ++t)
+        if (cibleEmplacement[static_cast<size_t> (t)].load() == e && cibleParametre[static_cast<size_t> (t)].load() == q)
+            return t; // deja mappe : on montre sa courbe
+    int choix = -1;
+    const int affichee = ongletAffiche.load();
+    if (affichee < nb && cibleEmplacement[static_cast<size_t> (affichee)].load() < 0)
+        choix = affichee;
+    for (int t = 0; t < nb && choix < 0; ++t)
+        if (cibleEmplacement[static_cast<size_t> (t)].load() < 0)
+            choix = t;
+    if (choix < 0)
+        choix = ajouterCourbe();
+    if (choix < 0)
+        return -1;
+    setCible (choix, e, q);
+    return choix;
+}
+
+void PluginProcessor::reglerParDefaut (int t)
+{
+    for (int c = 0; c < nombreChamps; ++c)
+        if (auto* q = apvts.getParameter (id (t, nomParametreOnglet (c))))
+            q->setValueNotifyingHost (q->getDefaultValue());
+    for (int c = 0; c < evo::total; ++c)
+        evoPropre[static_cast<size_t> (t)][static_cast<size_t> (c)] = defautEvo (c);
+    for (auto& s : soloPropre[static_cast<size_t> (t)])
+        s = false;
+    visible[static_cast<size_t> (t)] = true;
+    oublierCible (t);
+    {
+        const juce::ScopedLock sl (verrouInterface);
+        seedsStockees[static_cast<size_t> (t)].clear();
+    }
+}
+
+int PluginProcessor::ajouterCourbe()
+{
+    const int t = nbCourbes.load();
+    if (t >= nombreOnglets)
+        return -1;
+    reglerParDefaut (t);
+    // Une famille differente de la courbe precedente : on voit tout de suite que c'est une autre courbe.
+    const int f = (getFamille (juce::jmax (0, t - 1)) + 3) % courbes::nombreFamilles;
+    const auto r = courbes::membre (f, 0);
+    courbes::Courbe c;
+    courbes::generer (f, r, c);
+    setCourbe (t, c, f, 0, r);
+    setSeed (t, { c, f, r, {} });
+    nbCourbes = t + 1;
+    return t;
+}
+
+void PluginProcessor::retirerCourbe (int k)
+{
+    const int nb = nbCourbes.load();
+    if (k < 0 || k >= nb)
+        return;
+    if (nb <= 1)
+    {
+        reglerParDefaut (0);
+        return;
+    }
+    // Les courbes suivantes prennent la place : reglages, courbe, seed, evolution, cible.
+    nbCourbes = nb - 1; // le fil audio arrete tout de suite la derniere
+    for (int t = k; t < nb - 1; ++t)
+    {
+        for (int c = 0; c < nombreChamps; ++c)
+        {
+            auto* dst = apvts.getParameter (id (t, nomParametreOnglet (c)));
+            auto* src = apvts.getParameter (id (t + 1, nomParametreOnglet (c)));
+            if (dst != nullptr && src != nullptr)
+                dst->setValueNotifyingHost (src->getValue());
+        }
+        setCourbe (t, getCourbe (t + 1), getFamille (t + 1), getMembre (t + 1), getReglage (t + 1));
+        setSeed (t, getSeed (t + 1));
+        {
+            const juce::ScopedLock sl (verrouInterface);
+            seedsStockees[static_cast<size_t> (t)] = seedsStockees[static_cast<size_t> (t + 1)];
+        }
+        for (int c = 0; c < evo::total; ++c)
+            evoPropre[static_cast<size_t> (t)][static_cast<size_t> (c)] = evoPropre[static_cast<size_t> (t + 1)][static_cast<size_t> (c)].load();
+        for (int f = 0; f < courbes::nombreFamilles; ++f)
+            soloPropre[static_cast<size_t> (t)][static_cast<size_t> (f)] = soloPropre[static_cast<size_t> (t + 1)][static_cast<size_t> (f)].load();
+        visible[static_cast<size_t> (t)] = visible[static_cast<size_t> (t + 1)].load();
+        const auto c = getCible (t + 1);
+        setCible (t, c.emplacement, c.parametre);
+    }
+    reglerParDefaut (nb - 1);
+    ongletAffiche = juce::jlimit (0, nb - 2, ongletAffiche.load());
+}
+
+void PluginProcessor::changerDeFamille (int t, uint32_t graine)
+{
+    t = juce::jlimit (0, nombreOnglets - 1, t);
+    courbes::Hasard h (graine);
+    const int actuelle = getFamille (t);
+    int f = actuelle;
+    while (f == actuelle)
+        f = courbes::choix (h.suivant(), courbes::nombreFamilles);
+    const int m = courbes::choix (h.suivant(), courbes::membresParFamille);
+    auto r = courbes::perturber (courbes::membre (f, m), 0.15f, h);
+    courbes::Courbe c;
+    courbes::generer (f, r, c);
+    setCourbe (t, c, f, m, r);
+    setSeed (t, { c, f, r, {} }); // "revenir" ramene dans la nouvelle famille, pas dans l'ancienne
 }
 
 //==============================================================================
@@ -966,6 +1204,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("graine_evolution", static_cast<juce::int64> (graineEvolution.load()), nullptr);
     state.setProperty ("insectes", insectes.load(), nullptr);
     state.setProperty ("panneau_evolution", panneauEvolution.load(), nullptr);
+    state.setProperty ("nb_courbes", nbCourbes.load(), nullptr);
+    state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     {
         juce::String solos;
         for (int f = 0; f < courbes::nombreFamilles; ++f)
@@ -974,8 +1214,23 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     }
 
     for (int i = state.getNumChildren(); --i >= 0;)
-        if (state.getChild (i).hasType ("COURBE") || state.getChild (i).hasType ("EVOLUTION") || state.getChild (i).hasType ("SEED"))
+        if (state.getChild (i).hasType ("COURBE") || state.getChild (i).hasType ("EVOLUTION") || state.getChild (i).hasType ("SEED")
+            || state.getChild (i).hasType ("CIBLE") || state.getChild (i).hasType ("CHAINE"))
             state.removeChild (i, nullptr);
+
+    state.appendChild (hote.versArbre(), nullptr);
+    for (int t = 0; t < nombreOnglets; ++t)
+    {
+        const auto c = getCible (t);
+        if (! c.valide())
+            continue;
+        juce::ValueTree a ("CIBLE");
+        a.setProperty ("onglet", t, nullptr);
+        a.setProperty ("emplacement", c.emplacement, nullptr);
+        a.setProperty ("parametre", c.parametre, nullptr);
+        a.setProperty ("nom", nomCible (t), nullptr);
+        state.appendChild (a, nullptr);
+    }
 
     const auto seedVersArbre = [] (const Seed& s, int t, bool stockee)
     {
@@ -1033,6 +1288,55 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return; // etat illisible : on garde les reglages courants plutot que de planter
 
     auto state = juce::ValueTree::fromXml (*xml);
+    const int versionLue = static_cast<int> (state.getProperty ("version_etat", 1));
+    if (versionLue < 4)
+    {
+        // v0.4 et avant -> v4 : les courbes jouees restent ouvertes et gardent leur CC (le projet sonne pareil).
+        int ouvertes = 1;
+        for (int t = 0; t < nombreOnglets; ++t)
+        {
+            const auto p = state.getChildWithProperty ("id", id (t, "mute"));
+            bool vue = t == 0;
+            for (const auto& e : state)
+                if (e.hasType ("EVOLUTION") && static_cast<int> (e.getProperty ("onglet", -1)) == t)
+                    vue = static_cast<bool> (e.getProperty ("visible", t == 0));
+            if (vue || (p.isValid() && static_cast<float> (p.getProperty ("value", 1.0f)) < 0.5f))
+                ouvertes = t + 1;
+            auto sortie = state.getChildWithProperty ("id", id (t, "sortie_cc"));
+            if (! sortie.isValid())
+            {
+                sortie = juce::ValueTree ("PARAM");
+                sortie.setProperty ("id", id (t, "sortie_cc"), nullptr);
+                state.appendChild (sortie, nullptr);
+            }
+            sortie.setProperty ("value", 1.0f, nullptr);
+        }
+        state.setProperty ("nb_courbes", ouvertes, nullptr);
+    }
+    nbCourbes = juce::jlimit (1, nombreOnglets, static_cast<int> (state.getProperty ("nb_courbes", 1)));
+    iterationsVisibles = juce::jlimit (1, 8, static_cast<int> (state.getProperty ("iterations_visibles", 4)));
+    hote.depuisArbre (state.getChildWithName ("CHAINE"));
+    for (int t = 0; t < nombreOnglets; ++t)
+    {
+        cibleEmplacement[static_cast<size_t> (t)] = -1;
+        cibleParametre[static_cast<size_t> (t)] = -1;
+        const juce::ScopedLock sl (verrouInterface);
+        nomsCibles[static_cast<size_t> (t)] = {};
+    }
+    for (const auto& a : state)
+    {
+        if (! a.hasType ("CIBLE"))
+            continue;
+        const int t = juce::jlimit (0, nombreOnglets - 1, static_cast<int> (a.getProperty ("onglet", 0)));
+        const int e = static_cast<int> (a.getProperty ("emplacement", -1));
+        const int q = static_cast<int> (a.getProperty ("parametre", -1));
+        if (e < 0 || e >= Hote::maxPlugins || q < 0)
+            continue;
+        cibleParametre[static_cast<size_t> (t)] = q;
+        cibleEmplacement[static_cast<size_t> (t)] = e;
+        const juce::ScopedLock sl (verrouInterface);
+        nomsCibles[static_cast<size_t> (t)] = a["nom"].toString(); // le plugin peut encore etre en chargement
+    }
     // v1/v2 -> v3 : une seule courbe (enfant COURBE sans "onglet") = onglet 1 ; les autres onglets gardent
     // leur courbe par defaut. Les parametres de l'onglet 1 ont garde leurs identifiants.
     editorWidth = juce::jlimit (1200, 2400, static_cast<int> (state.getProperty ("largeur", 1400)));
@@ -1097,7 +1401,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
     }
     for (int i = state.getNumChildren(); --i >= 0;)
-        if (state.getChild (i).hasType ("COURBE") || state.getChild (i).hasType ("EVOLUTION") || state.getChild (i).hasType ("SEED"))
+        if (state.getChild (i).hasType ("COURBE") || state.getChild (i).hasType ("EVOLUTION") || state.getChild (i).hasType ("SEED")
+            || state.getChild (i).hasType ("CIBLE") || state.getChild (i).hasType ("CHAINE"))
             state.removeChild (i, nullptr);
     apvts.replaceState (state);
 }

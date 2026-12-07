@@ -29,7 +29,7 @@ struct Session
     int ccPendantArret = 0;
     // suivi par onglet
     std::array<courbes::Courbe, 8> jouee, prochaine; std::array<bool, 8> prochaineValide {}; std::array<int, 8> changements {}, incoherences {}, prochainesFigees {};
-    Session() { p.setPlayHead (&daw); p.prepareToPlay (48000, 1024); for (int t = 0; t < 8; ++t) { PluginProcessor::Lecture l; p.getLecture (t, l); jouee[(size_t) t] = l.jouee; } }
+    Session() { p.setPlayHead (&daw); p.prepareToPlay (48000, 1024); while (p.ajouterCourbe() >= 0) {} for (int t = 0; t < 8; ++t) { regleO (t, "sortie_cc", 1); regleO (t, "mute", t == 0 ? 0 : 1); } for (int t = 0; t < 8; ++t) { PluginProcessor::Lecture l; p.getLecture (t, l); jouee[(size_t) t] = l.jouee; } }
     ~Session() { p.setPlayHead (nullptr); }
     void regle (const juce::String& id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); }
     void regleO (int t, const char* b, float v) { regle (PluginProcessor::id (t, b), v); }
@@ -158,10 +158,48 @@ int main()
       for (int k = 0; k < 300; ++k) { s.jouer (0.05); std::array<int, 3> c { s.changements[0], s.changements[1], s.changements[2] }; if (c != avant) moments.push_back (c); avant = c; }
       bool ensemble = true; for (auto& m : moments) ensemble = ensemble && m[0] == m[1] && m[1] == m[2];
       verifie (ensemble && avant[0] >= 5, "3 onglets lies (1/4, 1/2, 1 mesure), toutes les mesures : changent ensemble"); }
-    // Multi-solo des familles.
-    { Session s; configurer (s, 0, false, 1, 0, 6); s.regle ("p_varier", 0); s.regle ("p_changer", 100); s.p.setSolo (0, true, 9, true); s.p.setSolo (0, true, 12, true);
+    // v0.5 : l'evolution reste dans sa famille, meme avec "changer" a 100 %.
+    { Session s; configurer (s, 0, false, 1, 0, 6); s.regle ("p_varier", 50); s.regle ("p_changer", 100); s.p.setSolo (0, true, 9, true);
+      PluginProcessor::Lecture l0; s.p.getLecture (0, l0); const int depart = l0.familleJouee;
       std::set<int> fam; for (int k = 0; k < 200; ++k) { s.jouer (0.05); PluginProcessor::Lecture l; s.p.getLecture (0, l); fam.insert (l.familleJouee); }
-      fam.erase (0); verifie (fam == std::set<int> { 9, 12 }, "multi-solo : seulement Gates et Hasard lisse"); }
+      verifie (fam == std::set<int> { depart } && s.changements[0] >= 5, "l'evolution reste dans sa famille (" + juce::String ((int) fam.size()) + " famille(s), " + juce::String (s.changements[0]) + " changements)");
+      // "Autre famille" : change de famille, et l'evolution reste ensuite dans la nouvelle.
+      s.p.changerDeFamille (0, 99); const int nouvelle = s.p.getFamille (0);
+      verifie (nouvelle != depart && s.p.getSeed (0).famille == nouvelle, "Autre famille : nouvelle famille, seed comprise");
+      fam.clear(); s.jouer (0.2); for (int k = 0; k < 100; ++k) { s.jouer (0.05); PluginProcessor::Lecture l; s.p.getLecture (0, l); fam.insert (l.familleJouee); }
+      verifie (fam == std::set<int> { nouvelle }, "apres Autre famille : l'evolution reste dans la nouvelle famille"); }
+    // v0.5 : toutes les familles donnent une courbe valide, pour tous les membres et des reglages au hasard.
+    { bool ok = true; courbes::Hasard h (5);
+      for (int f = 0; f < courbes::nombreFamilles; ++f)
+          for (int m = 0; m < 40; ++m)
+          { courbes::Reglage r = m < courbes::membresParFamille ? courbes::membre (f, m) : courbes::perturber (courbes::membre (f, 0), 1.0f, h);
+            courbes::Courbe c; courbes::generer (f, r, c);
+            ok = ok && c.taille() >= 1 && c.taille() <= courbes::maxPoints;
+            for (int k = 0; k <= 200; ++k) { const float v = c.valeur (k / 200.0f * 0.9999f); ok = ok && std::isfinite (v) && v >= 0.0f && v <= 1.0f; } }
+      verifie (ok, juce::String (courbes::nombreFamilles) + " familles : courbes valides (taille, valeurs entre 0 et 1)"); }
+    // v0.5 : courbes ouvertes. Une au depart, + jusqu'a 8, retrait qui decale les suivantes.
+    { PluginProcessor p; verifie (p.getNbCourbes() == 1, "une seule courbe au depart");
+      int n = 1; while (p.ajouterCourbe() >= 0) ++n; verifie (n == 8 && p.getNbCourbes() == 8, "le bouton + va jusqu'a 8 courbes");
+      p.setCible (2, 0, 7); p.setCible (3, 1, 4); const auto f3 = p.getFamille (3);
+      p.retirerCourbe (2); const auto c2 = p.getCible (2);
+      verifie (p.getNbCourbes() == 7 && c2.emplacement == 1 && c2.parametre == 4 && p.getFamille (2) == f3, "retirer une courbe : les suivantes prennent sa place");
+      verifie (! p.getCible (6).valide(), "la derniere place est remise a zero"); }
+    // v0.5 : Map. La courbe affichee si libre, sinon la premiere libre, sinon une nouvelle ; un reglage deja mappe garde sa courbe.
+    { PluginProcessor p; verifie (p.mapper (0, 3) == 0, "Map : la courbe affichee, libre, prend le reglage");
+      verifie (p.mapper (0, 5) == 1 && p.getNbCourbes() == 2, "Map : sinon une nouvelle courbe est ouverte");
+      verifie (p.mapper (0, 3) == 0 && p.getNbCourbes() == 2, "Map : un reglage deja mappe retrouve sa courbe");
+      for (int k = 0; k < 6; ++k) p.mapper (1, k);
+      verifie (p.getNbCourbes() == 8 && p.mapper (2, 0) == -1, "Map : pas plus de 8 courbes"); }
+    // v0.5 : etat. Courbes ouvertes, cibles et sortie CC gardees ; un projet v0.4 rouvre avec ses courbes et ses CC.
+    { PluginProcessor a; a.ajouterCourbe(); a.ajouterCourbe(); a.setCible (1, 0, 9); juce::MemoryBlock m; a.getStateInformation (m);
+      PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (b.getNbCourbes() == 3 && b.getCible (1).parametre == 9 && b.getCible (1).emplacement == 0, "etat : courbes ouvertes et cibles retrouvees");
+      auto xml = juce::AudioProcessor::getXmlFromBinary (m.getData(), (int) m.getSize()); xml->setAttribute ("version_etat", 3); xml->removeAttribute ("nb_courbes");
+      for (auto* e : xml->getChildIterator()) if (e->getStringAttribute ("id") == "o3_mute") e->setAttribute ("value", 0.0);
+      for (auto* e : xml->getChildIterator()) if (e->getStringAttribute ("id").endsWith ("_sortie_cc")) e->setAttribute ("value", 0.0);
+      juce::MemoryBlock ancien; juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+      PluginProcessor c; c.setStateInformation (ancien.getData(), (int) ancien.getSize());
+      verifie (c.getNbCourbes() >= 3 && c.valeur (0, "sortie_cc") > 0.5f && c.valeur (2, "sortie_cc") > 0.5f, "projet v0.4 : courbes jouees ouvertes, CC gardes"); }
     // Mute / solo des onglets.
     { Session s; for (int t : { 0, 1, 2 }) s.regleO (t, "mute", 0); s.regleO (1, "mute", 1); s.jouer (2);
       verifie (! s.cc[0].empty() && s.cc[1].empty() && ! s.cc[2].empty(), "mute : l'onglet 2 n'envoie rien");
