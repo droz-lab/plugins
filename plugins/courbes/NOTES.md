@@ -4,6 +4,8 @@ Responsable : Zomban (Bitwig, doit aussi marcher dans Ableton ; Windows seulemen
 
 ## But
 
+(v0.5 : Courbes héberge le synthé et ses effets et pilote directement leurs réglages, voir plus bas.)
+
 Generateur de courbes synchronisees au tempo, rangees par familles (comme les familles de formes
 de ShaperBox, mais avec notre propre look), envoyees en MIDI CC pour moduler n'importe quel parametre
 de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes dans une famille.
@@ -77,7 +79,35 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 
 - 2026-11-30 : `FICHE.md` ecrite apres coup par Fx a partir du code et de ces notes. Suppositions a valider par Zomban en bas de la fiche. La branche a beaucoup de retard sur `main` et modifie des fichiers communs (workflows, cmake pour la sortie MIDI) : a remettre a jour avant de fusionner, conflits a prevoir dans `.github/workflows/`.
 
+- v0.5.0 (2026-12-07) : "V1" pour Zomban, inspirée de Stride.
+  - Décisions de Zomban : Courbes devient un hôte (comme Stride) et la sortie CC devient une option par courbe ;
+    instrument seul (les effets se chargent dans la chaîne) ; 1 courbe au départ, + jusqu'à 8 ; nouvelles familles
+    et outils inspirés de Stride ; l'évolution reste dans sa famille (bouton « Autre famille ») ; générations plus
+    longues, grand visuel où la génération en cours se dessine, nombre de générations visibles réglable ; une couleur
+    par courbe au plus près de la charte ; sortie en 0.5.0, 1.0.0 après essais dans Bitwig et Ableton.
+  - Chaîne : 4 emplacements VST3 (1 instrument + 3 effets), `src/Hote.*`. Fenêtre de chaque plugin à part.
+    Traitée par tranches de 64 échantillons ; chaque réglage mappé reçoit la valeur de sa courbe au début de la tranche.
+  - Map : un début de geste sur un réglage d'un plugin chargé (beginEdit VST3) est noté par l'hôte, l'interface le
+    donne à une courbe (`PluginProcessor::mapper`) : la courbe affichée si elle est libre, sinon la première libre,
+    sinon une nouvelle. Une courbe = un réglage.
+  - Familles 17 à 21 : Organique, Saccades, Échantillonné, Glissés acides, Glitch. Poids "poids_16" à "poids_20"
+    ajoutés (inutilisés tant que l'évolution ne change plus de famille).
+  - Nouveaux paramètres en fin de liste : `o1_sortie_cc` à `o8_sortie_cc`. Défauts changés pour les nouvelles
+    instances : mute Non, rythme « toutes les N mesures », 4 mesures, intensité 25 %.
+  - État v4 : chaîne (description + état de chaque plugin), cibles, nombre de courbes, générations visibles.
+    Projet v0.4 : les courbes jouées restent ouvertes, Sortie CC allumée (il sonne pareil).
+  - Interface passée à la charte Droz : en-tête et pied communs, `droz::ui::LookAndFeel`, plus d'insectes ni de logo
+    propre ; couleurs de pistes `droz::ui::colours::track` (PR commune #186).
+  - Vérifié : tests communs (une alerte temps réel déjà présente en 0.4 : la sortie CC fait grandir le MidiBuffer de
+    l'outil de test), pluginval 5 et 10 (Linux), `tests/evolution.cpp` 684 vérifications dont l'hébergement du plugin
+    modèle compilé (`DROZ_VST3_ESSAI=<chemin .vst3>`). `tests/apercu.cpp` : capture de démonstration.
+  - Pas encore essayé dans un DAW : à faire par Zomban (Bitwig puis Ableton, Windows).
+
 ## A faire / idees
+
+- Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
+- Outils entre courbes vus dans Stride : miroir d'une courbe, variantes tirées de la courbe affichée, mélange.
+- Courbe qui pilote plusieurs réglages (aujourd'hui une courbe = un réglage).
 
 - Tester dans Bitwig et Ableton le routage du CC (voir "Utilisation" ci-dessous) et noter ce qui marche.
 - CC 14 bits pour les parametres qui demandent de la finesse.

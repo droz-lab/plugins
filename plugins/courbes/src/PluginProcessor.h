@@ -4,6 +4,7 @@
 #include <droz/dsp.h>
 
 #include "Courbe.h"
+#include "Hote.h"
 
 #include <array>
 #include <atomic>
@@ -46,7 +47,7 @@ public:
     PluginProcessor();
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override {}
+    void releaseResources() override { hote.liberer(); }
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using juce::AudioProcessor::processBlock;
@@ -77,7 +78,7 @@ public:
     float valeur (int onglet, const char* base) const;
 
     // Interface : taille, aimant, onglet affiche (garde avec le projet).
-    std::atomic<int> editorWidth { 1400 }, editorHeight { 960 };
+    std::atomic<int> editorWidth { 1400 }, editorHeight { 1000 };
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
@@ -146,6 +147,54 @@ public:
     uint32_t getGraine() const noexcept { return graineEvolution.load(); }
     void setGraine (uint32_t g) noexcept { graineEvolution = g; }
 
+    //== v0.5 : hote, courbes ouvertes, Map ======================================================
+    /** La chaine de plugins chargee dans Courbes. */
+    Hote hote;
+
+    /** Nombre de courbes ouvertes (1 a 8). Les suivantes ne jouent pas. */
+    int getNbCourbes() const noexcept { return nbCourbes.load(); }
+    /** Ouvre une courbe de plus (reglages par defaut). Renvoie son numero, ou -1 s'il y en a deja 8. */
+    int ajouterCourbe();
+    /** Ferme la courbe `t` : les suivantes prennent sa place. Il en reste toujours une. */
+    void retirerCourbe (int t);
+
+    /** Le reglage pilote par une courbe : emplacement dans la chaine et numero du reglage (-1 : aucun). */
+    struct Cible
+    {
+        int emplacement = -1, parametre = -1;
+        bool valide() const noexcept { return emplacement >= 0 && parametre >= 0; }
+    };
+    Cible getCible (int t) const noexcept;
+    void setCible (int t, int emplacement, int parametre);
+    void oublierCible (int t) { setCible (t, -1, -1); }
+    /** Oublie les cibles qui visent l'emplacement `e` (plugin retire ou remplace). */
+    void oublierCibles (int e);
+    juce::String nomCible (int t) const;
+    /** Map : le reglage (e, p) vient d'etre touche. Le donne a une courbe (celle affichee si elle est libre,
+        sinon la premiere libre, sinon une nouvelle). Renvoie la courbe, ou -1 (deja 8 courbes occupees). */
+    int mapper (int e, int p);
+    std::atomic<bool> modeMap { false };
+
+    /** Change la courbe `t` de famille (une autre, au hasard) : l'evolution reste ensuite dans la nouvelle famille. */
+    void changerDeFamille (int t, uint32_t graine);
+
+    //== Grand visuel ===========================================================================
+    /** Valeurs jouees, poussees par le fil audio tous les 32 echantillons pendant la lecture. */
+    struct Trace
+    {
+        double temps = 0.0; // temps joue en noires (toujours croissant)
+        float valeur = 0.0f;
+    };
+    static constexpr int tailleTrace = 8192;
+    /** Recupere les points traces depuis le dernier appel (fil de l'interface). */
+    int lireTrace (int t, Trace* dest, int maxi) noexcept;
+    std::atomic<int> iterationsVisibles { 4 };
+    std::array<std::atomic<int>, nombreOnglets> compteGenerations {};
+    std::array<std::atomic<double>, nombreOnglets> debutGeneration {};
+    std::atomic<double> tempsAffiche { 0.0 };
+    /** Duree d'une generation de la courbe `t`, en noires. */
+    double dureeGeneration (int t) const;
+
     // Pour l'affichage.
     std::array<std::atomic<float>, nombreOnglets> phaseAffichee {}, valeurAffichee {};
     std::array<std::atomic<int>, nombreOnglets> ccAffiche {};
@@ -189,7 +238,7 @@ private:
 public:
     /** Parametres de chaque onglet, dans l'ordre de nomsParametresOnglet(). */
     enum Champ : int { mute = 0, solo, longueur, ternaire, grille, grilleTernaire, phase, cc, canal, min, max, lissage,
-                       swing, depart, evolution, lie, coherence, fondu, verrou, nombreChamps };
+                       swing, depart, evolution, lie, coherence, fondu, verrou, sortieCc, nombreChamps };
     /** L'onglet envoie-t-il son CC (mute / solo, comme sur une table de mixage) ? */
     bool envoie (int onglet) const noexcept;
     static const char* nomParametreOnglet (int champ);
@@ -224,6 +273,21 @@ private:
     std::array<std::array<std::atomic<float>, evo::total>, nombreOnglets> evoPropre;
     std::array<std::atomic<float>*, evo::total> evoCommun {};
     std::atomic<uint32_t> graineEvolution { 12345 };
+
+    std::atomic<int> nbCourbes { 1 };
+    std::array<std::atomic<int>, nombreOnglets> cibleEmplacement {}, cibleParametre {};
+    std::array<juce::String, nombreOnglets> nomsCibles; // sous verrouInterface
+    std::array<std::array<float, 1024>, nombreOnglets> valeursTranche {}; // valeur au debut de chaque tranche de la chaine
+    std::array<bool, nombreOnglets> module {};
+    juce::MidiBuffer midiEntree;
+    struct FileTrace
+    {
+        juce::AbstractFifo fifo { tailleTrace };
+        std::array<Trace, tailleTrace> points {};
+    };
+    std::array<FileTrace, nombreOnglets> traces;
+    void pousserTrace (int t, double temps, float v) noexcept;
+    void reglerParDefaut (int t);
 
     std::atomic<float>* pEcoute = nullptr;
     std::atomic<float>* pSeedDepart = nullptr;

@@ -9,3 +9,9 @@ add_executable(evolution evolution.cpp)
 target_link_libraries(evolution PRIVATE DrozCourbes droz::dsp)
 target_compile_definitions(evolution PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
 target_include_directories(evolution PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)
+
+# Capture de demonstration (3 courbes, evolution, quelques mesures jouees) : apercu sortie.png [echelle]
+add_executable(apercu apercu.cpp)
+target_link_libraries(apercu PRIVATE DrozCourbes droz::dsp)
+target_compile_definitions(apercu PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
+target_include_directories(apercu PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)

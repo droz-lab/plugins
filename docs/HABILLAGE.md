@@ -40,6 +40,8 @@ Donc : fond presque noir, texte blanc casse, traits fins, et l'orange du site co
 | `text` | #ECEFF1 | texte, reperes, matiere du visuel |
 | `accent` | #FF5B1F | valeur d'un controle, etat allume, tete de lecture |
 
+Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel (ex. les courbes de Courbes) : un trait, un point, une pastille. Jamais en fond ni en decoration.
+
 - Aucune autre couleur dans un plugin, aucune couleur ecrite en dur. Un besoin qui revient s'ajoute dans `ui.h` par une PR `commun:`.
 - L'orange veut dire "ca joue" ou "c'est regle ici". Jamais en decoration, jamais en fond.
 - Controle desactive : meme dessin a 35 % d'opacite.

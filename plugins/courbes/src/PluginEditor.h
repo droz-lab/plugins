@@ -2,45 +2,34 @@
 
 #include "PluginProcessor.h"
 
+#include <droz/ui.h>
+
 #include <functional>
 
-/** Couleurs de Droz Courbes. */
+/** Couleurs de Courbes : celles de l'habillage Droz (droz::ui), et une couleur de piste par courbe. */
 namespace palette
 {
-const juce::Colour fond { 0xff0e1014 };
-const juce::Colour panneau { 0xff181b21 };
-const juce::Colour panneauClair { 0xff20242c };
-const juce::Colour grille { 0xff252a33 };
-const juce::Colour grilleForte { 0xff363c48 };
-const juce::Colour grilleMesure { 0xff4a5262 };
-const juce::Colour texte { 0xffdfe2e8 };
-const juce::Colour texteDoux { 0xff8b919d };
-const juce::Colour lecture { 0xffe9edf2 };
+const juce::Colour fond = droz::ui::colours::background;
+const juce::Colour panneau = droz::ui::colours::panel;
+const juce::Colour panneauClair = droz::ui::colours::background; // encart dans un cadre
+const juce::Colour grille = droz::ui::colours::line.withAlpha (0.45f);
+const juce::Colour grilleForte = droz::ui::colours::line;
+const juce::Colour grilleMesure = droz::ui::colours::dim.withAlpha (0.55f);
+const juce::Colour texte = droz::ui::colours::text;
+const juce::Colour texteDoux = droz::ui::colours::dim;
+const juce::Colour lecture = droz::ui::colours::text;
+const juce::Colour accent = droz::ui::colours::accent;
 
-/** Couleur de chaque onglet. */
-juce::Colour onglet (int t);
+/** Couleur de chaque courbe (couleurs de pistes de droz::ui). */
+inline juce::Colour onglet (int t) { return droz::ui::colours::track (t); }
 } // namespace palette
-
-/** Dessine l'insecte de l'onglet `t` (8 insectes differents) dans `zone`. */
-void dessinerInsecte (juce::Graphics&, int t, juce::Rectangle<float> zone, juce::Colour);
-
-/** Style commun : sliders fins, boutons a bascule colores quand ils sont allumes. */
-class Style final : public juce::LookAndFeel_V4
-{
-public:
-    Style();
-    void setAccent (juce::Colour);
-    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
-                           juce::Slider::SliderStyle, juce::Slider&) override;
-    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool survol, bool appui) override;
-};
 
 /** Bouton d'onglet : couleur, insecte, numero, CC, et un point quand l'onglet est actif. */
 class BoutonOnglet final : public juce::Button
 {
 public:
     explicit BoutonOnglet (int index);
-    void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur);
+    void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc);
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
 
 private:
@@ -48,17 +37,8 @@ private:
     bool actif = false, evolution = false, visible = true;
     float valeur = -1.0f; // derniere valeur envoyee (0..1), -1 : rien
     int cc = 0;
-};
-
-/** Logo DROZ COURBES : le O en planete avec son anneau, des etoiles, un insecte sur une courbe. */
-class LogoDroz final : public juce::Component
-{
-public:
-    void setCouleur (juce::Colour c) { couleur = c; repaint(); }
-    void paint (juce::Graphics&) override;
-
-private:
-    juce::Colour couleur { 0xffeea63a };
+    juce::String cible;
+    bool sortieCc = false;
 };
 
 /** Fleche Annuler (gauche) ou Retablir (droite), dessinee. */
@@ -195,6 +175,25 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VueCourbe)
 };
 
+/** Grand visuel : les dernieres generations de l'evolution cote a cote, la generation en cours se dessine
+    au fil de la lecture (a droite), la suite prevue de la courbe en pointilles devant la tete de lecture. */
+class VueGenerations final : public droz::ui::Visual, public juce::SettableTooltipClient
+{
+public:
+    explicit VueGenerations (PluginProcessor&);
+    void setActif (int t) noexcept { actif = t; }
+    void draw (juce::Graphics&, juce::Rectangle<float> zone, double secondes) override;
+    /** Recupere les valeurs jouees depuis le fil audio (appele par le minuteur de l'editeur). */
+    void lire();
+
+private:
+    PluginProcessor& processor;
+    int actif = 0;
+    std::array<std::vector<PluginProcessor::Trace>, nombreOnglets> points;
+    std::vector<PluginProcessor::Trace> tampon = std::vector<PluginProcessor::Trace> (PluginProcessor::tailleTrace);
+    double dernierTemps = -1.0;
+};
+
 class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -204,6 +203,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
+    /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
+    void rafraichir() { timerCallback(); }
 
 private:
     /** Un slider horizontal avec son nom (au-dessus ou a gauche). */
@@ -277,7 +278,7 @@ private:
     bool ready = false; // vrai une fois la taille gardee restauree
     int onglet = 0;
 
-    Style style;
+    droz::ui::LookAndFeel style;
     juce::TooltipWindow infobulles { this, 500 };
 
     juce::Label titre, version;
@@ -296,10 +297,27 @@ private:
     // Dans chaque onglet : Visible, Solo, Mute.
     std::array<juce::TextButton, nombreOnglets> boutonsVisible, boutonsSolo, boutonsMute;
     std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute;
-    LogoDroz logo;
 
     VueCourbe vue;
     juce::Label aide;
+
+    // v0.5 : chaine de plugins, Map, courbes ouvertes, grand visuel.
+    void menuEmplacement (int e);
+    void chargerDans (int e, const juce::File& paquet);
+    void majChaine();
+    void message (const juce::String& texte);
+    std::array<juce::TextButton, Hote::maxPlugins> emplacements;
+    juce::TextButton boutonMap, boutonAjouter, autreFamille, sortieCc;
+    std::array<juce::TextButton, nombreOnglets> boutonsFermer;
+    std::unique_ptr<AttacheBouton> attacheSortieCc;
+    VueGenerations generations { processor };
+    juce::ComboBox iterations;
+    juce::Label nomIterations;
+    std::unique_ptr<juce::FileChooser> choixFichier;
+    int compteurToucheConnu = 0, versionChaineConnue = -1, nbCourbesConnu = -1;
+    juce::String texteMessage;
+    double finMessage = 0.0;
+    juce::Rectangle<int> zoneChaine, zoneVisuel, zonePied;
 
     // Temps.
     juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
