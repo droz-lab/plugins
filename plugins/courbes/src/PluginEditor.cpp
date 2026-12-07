@@ -1043,6 +1043,38 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     iterations.onChange = [this] { processor.iterationsVisibles = juce::jlimit (1, 8, iterations.getSelectedId()); };
     addAndMakeVisible (iterations);
 
+    // v0.6 : memoire et role.
+    preparerNom (titreMemoire, T ("Mémoire et rôle"));
+    preparerNom (nomRole, T ("Rôle"));
+    preparerNom (nomReference, T ("Écoute"));
+    for (int r = 0; r < static_cast<int> (courbes::Role::nombre); ++r)
+        role.addItem (T (courbes::nomRole (r)), r + 1);
+    role.setTooltip (T ("Comment cette courbe écoute sa référence à chaque génération.\n"
+                        "Unisson : elle la suit. Suiveuse : elle la suit de loin, plus petite. Réponse : elle la rejoue une demi-courbe plus tard.\n"
+                        "Contraire : elle va à l'opposé. Canon : elle rejoue ce que l'autre vient de jouer. Écho : la même, adoucie et plus faible."));
+    addAndMakeVisible (role);
+    reference.addItem (T ("Précédente"), 1);
+    for (int k = 0; k < nombreOnglets; ++k)
+        reference.addItem ("Courbe " + juce::String (k + 1), k + 2);
+    reference.setTooltip (T ("La courbe que celle-ci écoute pour son rôle. Précédente : celle juste avant."));
+    addAndMakeVisible (reference);
+    preparerReglette (couplage, T ("Couplage"), T ("À quel point la courbe obéit à son rôle : bas = elle garde sa personnalité, haut = presque une copie transformée."), 46);
+    preparerReglette (grain, T ("Grain"), T ("Ce que Varier déforme sur une courbe dessinée à la main : bas = la forme d'ensemble, haut = le détail nerveux."), 46);
+    preparerBouton (epingler, T ("Épingler"), T ("Garde la courbe en cours comme motif : Revenir y reviendra, comme à un refrain (4 motifs au plus)."),
+                    [this]
+                    {
+                        processor.epingler (onglet);
+                        majEpingles();
+                        message (T ("Motif épinglé. Monte Revenir pour l'entendre revenir."));
+                    });
+    preparerBouton (oublierMemoire, T ("Oublier"), T ("Vide la mémoire de la courbe : ses générations passées et ses motifs épinglés."),
+                    [this]
+                    {
+                        processor.oublier (onglet);
+                        majEpingles();
+                        message (T ("Mémoire vidée : Revenir ramène à la seed."));
+                    });
+
     preparerBascule (boutonPanneau, T ("Évolution"), T ("Afficher ou masquer le panneau Évolution."));
     boutonPanneau.setToggleState (processor.panneauEvolution.load(), juce::dontSendNotification);
     boutonPanneau.onClick = [this]
@@ -1541,6 +1573,13 @@ void PluginEditor::lierOnglet (int t)
     attacher (maximum, "max");
     attacher (lissage, "lissage");
     attacher (coherence, "coherence");
+    attacher (couplage, "couplage");
+    attacher (grain, "grain");
+    attacheRole.reset();
+    attacheRole = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.apvts, id ("role"), role);
+    attacheReference.reset();
+    attacheReference = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.apvts, id ("reference"), reference);
+    majEpingles();
 
     versionConnue = -1;
     versionLectureConnue = -1;
@@ -2115,6 +2154,8 @@ void PluginEditor::timerCallback()
         }
     }
     generations.lire();
+    if (processor.getNbEpingles (onglet) != nbEpinglesConnu)
+        majEpingles();
     if (texteMessage.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > finMessage && ! processor.modeMap.load())
     {
         texteMessage.clear();
@@ -2251,6 +2292,48 @@ void PluginEditor::majChaine()
         else
             b.setButtonText (juce::String (e + 1) + (e == 0 ? T ("  + Instrument") : T ("  + Effet")));
         b.setAlpha (processor.hote.manquant (e) ? 0.5f : 1.0f);
+    }
+}
+
+void PluginEditor::majEpingles()
+{
+    nbEpinglesConnu = processor.getNbEpingles (onglet);
+    epingler.setButtonText (nbEpinglesConnu > 0 ? T ("Épingler") + " (" + juce::String (nbEpinglesConnu) + ")" : T ("Épingler"));
+}
+
+bool PluginEditor::isInterestedInFileDrag (const juce::StringArray& fichiers)
+{
+    for (const auto& f : fichiers)
+        if (f.endsWithIgnoreCase (".vst3") || f.endsWithIgnoreCase (".vstpreset"))
+            return true;
+    return false;
+}
+
+void PluginEditor::filesDropped (const juce::StringArray& fichiers, int, int)
+{
+    for (const auto& chemin : fichiers)
+    {
+        const juce::File f (chemin);
+        if (f.hasFileExtension ("vstpreset"))
+        {
+            juce::String texte;
+            const int e = processor.hote.chargerPreset (f, texte);
+            if (e >= 0)
+            {
+                processor.hote.ouvrirFenetre (e);
+                texte << T (" Allume Map et touche un de ses réglages pour en faire une courbe.");
+            }
+            message (texte);
+            majChaine();
+        }
+        else if (f.hasFileExtension ("vst3"))
+        {
+            const int e = processor.hote.premierLibre();
+            if (e < 0)
+                message (T ("La chaîne est pleine : retire un plugin avant d'en glisser un autre."));
+            else
+                chargerDans (e, f);
+        }
     }
 }
 
@@ -2409,9 +2492,20 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
                     p.lineTo (e);
                 commence = true;
             }
-            g.setColour (palette::onglet (t).withAlpha (t == t0 ? 1.0f : 0.4f));
-            g.strokePath (p, juce::PathStrokeType (t == t0 ? droz::ui::metrics::stroke : 1.2f));
+            const bool ecoutee = t == processor.referenceAffichee (t0);
+            g.setColour (palette::onglet (t).withAlpha (t == t0 ? 1.0f : (ecoutee ? 0.85f : 0.4f)));
+            g.strokePath (p, juce::PathStrokeType (t == t0 ? droz::ui::metrics::stroke : (ecoutee ? 1.8f : 1.2f)));
         }
+
+    // v0.6 : la courbe ecoutee (role) est plus marquee, et nommee dans sa couleur.
+    if (const int ref = processor.referenceAffichee (t0); ref >= 0)
+    {
+        const int r = juce::roundToInt (processor.valeur (t0, "role"));
+        g.setFont (droz::ui::caps (9.0f));
+        g.setColour (palette::onglet (ref));
+        g.drawText (juce::String::fromUTF8 (courbes::nomRoleCapitales (r)) + juce::String::fromUTF8 (" DE LA COURBE ") + juce::String (ref + 1),
+                    juce::Rectangle<float> (zone.getX() + 14.0f, zone.getBottom() - 16.0f, 260.0f, 12.0f), juce::Justification::centredLeft);
+    }
 
     // Devant la tete de lecture : la suite prevue de la courbe en cours, en pointilles.
     PluginProcessor::Lecture l;
@@ -2541,7 +2635,9 @@ void PluginEditor::resized()
     for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nomSuite, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                              &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
                                                              &titreReglages, &styles[0], &styles[1], &styles[2], &rythme, &cycles, &nomCycles,
-                                                             &mesuresEvo, &titreIssues, &cadenas, &seedDepart, &fondu.slider, &fondu.nom, &titreHistorique })
+                                                             &mesuresEvo, &titreIssues, &cadenas, &seedDepart, &fondu.slider, &fondu.nom, &titreHistorique,
+                                                             &titreMemoire, &nomRole, &role, &nomReference, &reference, &couplage.slider, &couplage.nom,
+                                                             &grain.slider, &grain.nom, &epingler, &oublierMemoire })
         c->setVisible (panneau);
     for (int i = 0; i < static_cast<int> (issues.size()); ++i)
         for (auto* c : std::initializer_list<juce::Component*> { &issues[static_cast<size_t> (i)].nom, &issues[static_cast<size_t> (i)].pourcent,
@@ -2633,6 +2729,22 @@ void PluginEditor::resized()
             l.pourcent.setBounds (ligne.removeFromRight (46));
             l.slider.setBounds (ligne);
         }
+        e.removeFromTop (12);
+        titreMemoire.setBounds (e.removeFromTop (18));
+        ligne = e.removeFromTop (24);
+        nomRole.setBounds (ligne.removeFromLeft (40));
+        role.setBounds (ligne.removeFromLeft (118));
+        ligne.removeFromLeft (6);
+        nomReference.setBounds (ligne.removeFromLeft (48));
+        reference.setBounds (ligne);
+        e.removeFromTop (4);
+        placer (couplage, e.removeFromTop (22), true, 72);
+        placer (grain, e.removeFromTop (22), true, 72);
+        e.removeFromTop (4);
+        ligne = e.removeFromTop (26);
+        epingler.setBounds (ligne.removeFromLeft (ligne.getWidth() / 2 - 3));
+        ligne.removeFromLeft (6);
+        oublierMemoire.setBounds (ligne);
     }
 
     // En-tete : familles et formes.

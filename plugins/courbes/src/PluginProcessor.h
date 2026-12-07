@@ -4,6 +4,7 @@
 #include <droz/dsp.h>
 
 #include "Courbe.h"
+#include "Memoire.h"
 #include "Hote.h"
 
 #include <array>
@@ -178,6 +179,19 @@ public:
     /** Change la courbe `t` de famille (une autre, au hasard) : l'evolution reste ensuite dans la nouvelle famille. */
     void changerDeFamille (int t, uint32_t graine);
 
+    //== v0.6 : memoire et roles ================================================================
+    /** Epingle la courbe que joue `t` : "Revenir" y reviendra. Au-dela de 4, le plus ancien motif part. */
+    void epingler (int t);
+    int getNbEpingles (int t) const;
+    /** Vide la memoire et les motifs epingles de `t`. */
+    void oublier (int t);
+    /** Courbe que `t` ecoute pour son role (-1 : aucune, ou role Libre). */
+    int referenceAffichee (int t) const noexcept
+    {
+        t = juce::jlimit (0, nombreOnglets - 1, t);
+        return juce::roundToInt (lire (t, role)) == 0 ? -1 : referenceDe (t, getNbCourbes());
+    }
+
     //== Grand visuel ===========================================================================
     /** Valeurs jouees, poussees par le fil audio tous les 32 echantillons pendant la lecture. */
     struct Trace
@@ -219,6 +233,9 @@ private:
         std::array<int, Lecture::tailleHistorique> famillesHistorique {};
         std::array<courbes::Reglage, Lecture::tailleHistorique> reglagesHistorique {};
         int nbHistorique = 0;
+        courbes::Memoire memoire;
+        std::array<courbes::Courbe, courbes::maxEpingles> epingles {};
+        int nbEpingles = 0, versionEpinglesAudio = 0;
         bool aPublier = true;
         double phaseLibre = 0.0, positionNote = 0.0;
         droz::Smoother sortie, decalage, bas, haut;
@@ -238,7 +255,8 @@ private:
 public:
     /** Parametres de chaque onglet, dans l'ordre de nomsParametresOnglet(). */
     enum Champ : int { mute = 0, solo, longueur, ternaire, grille, grilleTernaire, phase, cc, canal, min, max, lissage,
-                       swing, depart, evolution, lie, coherence, fondu, verrou, sortieCc, nombreChamps };
+                       swing, depart, evolution, lie, coherence, fondu, verrou, sortieCc, role, reference, couplage, grain,
+                       nombreChamps };
     /** L'onglet envoie-t-il son CC (mute / solo, comme sur une table de mixage) ? */
     bool envoie (int onglet) const noexcept;
     static const char* nomParametreOnglet (int champ);
@@ -287,6 +305,15 @@ private:
     };
     std::array<FileTrace, nombreOnglets> traces;
     void pousserTrace (int t, double temps, float v) noexcept;
+
+    // Motifs epingles : copie de l'interface (sous verrouInterface), copie partagee sous SpinLock.
+    std::array<std::array<courbes::Courbe, courbes::maxEpingles>, nombreOnglets> epinglesInterface {}, epinglesPartagees {};
+    std::array<int, nombreOnglets> nbEpinglesInterface {}, nbEpinglesPartagees {};
+    std::array<std::atomic<int>, nombreOnglets> versionEpingles {};
+    std::array<std::atomic<bool>, nombreOnglets> oublierDemande {};
+    void partagerEpingles (int t); // sous verrouInterface
+    /** Courbe de reference du role de `t` (-1 : aucune). */
+    int referenceDe (int t, int nb) const noexcept;
     void reglerParDefaut (int t);
 
     std::atomic<float>* pEcoute = nullptr;

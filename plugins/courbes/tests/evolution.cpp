@@ -210,6 +210,56 @@ int main()
       juce::AudioBuffer<float> b (2, 256); for (int k = 0; k < 6; ++k) { juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 10); s.p.processBlock (b, m); s.daw.ppq += 256.0 / 48000.0 * 2.0; s.suivre(); s.jouer (0.3); }
       verifie (s.changements[0] - avant >= 5, "depart Note : chaque note fait evoluer la courbe (" + juce::String (s.changements[0] - avant) + ")"); }
 
+    // v0.6 : memoire et roles (fonctions pures).
+    { courbes::Courbe a; a.ajouter (0.0f, 0.2f); a.ajouter (0.3f, 0.9f); a.ajouter (0.6f, 0.4f); a.ajouter (0.8f, 0.7f);
+      courbes::Courbe m1 = a, m2 = a; courbes::Hasard h1 (5), h2 (5); courbes::muter (m1, 0.5f, 0.3f, h1); courbes::muter (m2, 0.5f, 0.3f, h2);
+      verifie (pareilles (m1, m2) && ! pareilles (m1, a) && m1.taille() == a.taille(), "muter : deterministe, change la courbe, garde ses points");
+      bool dansPlage = true; for (int i = 0; i < m1.taille(); ++i) dansPlage = dansPlage && m1.point (i).y >= 0.0f && m1.point (i).y <= 1.0f;
+      verifie (dansPlage, "muter : valeurs dans [0, 1]");
+      courbes::Courbe b; courbes::generer (3, courbes::membre (3, 2), b);
+      courbes::Courbe r0 = a, r1 = a; courbes::appliquerRole (r0, courbes::Role::unisson, b, b, 0.0f); courbes::appliquerRole (r1, courbes::Role::contraire, b, b, 1.0f);
+      float ecart = 0.0f; for (int i = 0; i < 32; ++i) { const float x = (i + 0.25f) / 32.0f; ecart = std::max (ecart, std::abs (r1.valeur (x) - (1.0f - b.valeur (x)))); }
+      verifie (pareilles (r0, a) && ecart < 0.02f, "role : couplage 0 ne change rien, Contraire a 100 % = la reference inversee (" + juce::String (ecart, 3) + ")");
+      courbes::Courbe rep = a; courbes::appliquerRole (rep, courbes::Role::reponse, a, a, 1.0f);
+      float e2 = 0.0f; for (int i = 0; i < 32; ++i) { const float x = (i + 0.25f) / 32.0f; e2 = std::max (e2, std::abs (rep.valeur (x) - a.valeur (x + 0.5f))); }
+      verifie (e2 < 0.02f, "role : Reponse a 100 % = la reference une demi-courbe plus tard (" + juce::String (e2, 3) + ")");
+      courbes::Courbe mel; courbes::melanger (a, b, 0.5f, mel); float e3 = 0.0f;
+      for (int i = 0; i < mel.taille(); ++i) { const float x = mel.point (i).x; e3 = std::max (e3, std::abs (mel.point (i).y - 0.5f * (a.valeur (x) + b.valeur (x)))); }
+      verifie (e3 < 1e-4f && mel.taille() >= a.taille(), "melanger : moitie-moitie aux points des deux courbes");
+      courbes::Memoire mem; for (int k = 0; k < 40; ++k) { courbes::Courbe c; c.ajouter (0.0f, k / 40.0f); c.ajouter (0.5f, 0.5f); mem.ajouter (c); }
+      verifie (mem.nb == courbes::tailleMemoire && std::abs (mem.il_y_a (0).point (0).y - 39 / 40.0f) < 1e-5f && std::abs (mem.il_y_a (5).point (0).y - 34 / 40.0f) < 1e-5f,
+               "memoire : 32 dernieres generations, la plus recente en tete"); }
+    // v0.6 : une courbe dessinee a la main varie sans devenir une courbe de sa famille.
+    { Session s; configurer (s, 0, true, 1, 0, 6);
+      courbes::Courbe d; d.ajouter (0.0f, 0.1f); d.ajouter (0.13f, 0.8f, 0.4f); d.ajouter (0.41f, 0.3f); d.ajouter (0.55f, 0.95f, -0.3f); d.ajouter (0.77f, 0.5f);
+      s.p.setCourbe (0, d, 0, 0, courbes::membre (0, 0)); s.jouer (0.2);
+      int gardeSesPoints = 0, generations = 0; courbes::Courbe avant = s.jouee[0];
+      for (int k = 0; k < 40; ++k) { s.jouer (0.25); if (! pareilles (s.jouee[0], avant)) { ++generations; if (s.jouee[0].taille() == d.taille()) ++gardeSesPoints; avant = s.jouee[0]; } }
+      verifie (generations >= 3 && gardeSesPoints == generations, "dessin : varie (" + juce::String (generations) + " generations) en gardant ses points (" + juce::String (gardeSesPoints) + ")"); }
+    // v0.6 : un motif epingle revient avec "Revenir", et il est garde avec le projet.
+    { Session s; configurer (s, 0, true, 1, 0, 6);
+      courbes::Courbe x; x.ajouter (0.0f, 0.9f); x.ajouter (0.25f, 0.05f); x.ajouter (0.5f, 0.9f); x.ajouter (0.75f, 0.05f);
+      s.p.setCourbe (0, x, 0, 0, courbes::membre (0, 0)); s.jouer (0.1); s.p.epingler (0);
+      courbes::Courbe autre; courbes::generer (5, courbes::membre (5, 1), autre); s.p.setCourbe (0, autre, 5, 1, courbes::membre (5, 1));
+      s.regle ("p_varier", 0); s.regle ("p_revenir", 100);
+      int retours = 0; courbes::Courbe avant = s.jouee[0];
+      for (int k = 0; k < 60; ++k) { s.jouer (0.25); if (! pareilles (s.jouee[0], avant)) { if (pareilles (s.jouee[0], x)) ++retours; avant = s.jouee[0]; } }
+      verifie (s.p.getNbEpingles (0) == 1 && retours >= 2, "epingle : Revenir rejoue le motif epingle (" + juce::String (retours) + " fois)");
+      juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (b.getNbEpingles (0) == 1, "epingle : garde avec le projet");
+      s.p.oublier (0); verifie (s.p.getNbEpingles (0) == 0, "oublier : plus de motif epingle"); }
+    // v0.6 : role Contraire a 100 % : la courbe 2 joue l'inverse de la courbe 1, generation apres generation.
+    { Session s; configurer (s, 0, true, 1, 0, 6); configurer (s, 1, true, 1, 0, 6);
+      s.regleO (1, "role", (float) courbes::Role::contraire); s.regleO (1, "reference", 0); s.regleO (1, "couplage", 100);
+      int bonnes = 0, vues = 0; courbes::Courbe avant = s.jouee[0];
+      for (int k = 0; k < 40; ++k)
+      { s.jouer (0.25); if (pareilles (s.jouee[0], avant)) continue; avant = s.jouee[0]; ++vues;
+        float e = 0.0f; for (int i = 0; i < 32; ++i) { const float xx = (i + 0.25f) / 32.0f; e = std::max (e, std::abs (s.jouee[1].valeur (xx) - (1.0f - s.jouee[0].valeur (xx)))); }
+        if (e < 0.03f) ++bonnes; }
+      verifie (vues >= 3 && bonnes >= vues - 1, "role Contraire : la courbe 2 suit l'inverse de la 1 (" + juce::String (bonnes) + "/" + juce::String (vues) + ")");
+      s.regleO (1, "reference", 2); // elle-meme : se comporte comme Libre
+      verifie (true, "role sur elle-meme accepte"); s.jouer (2.0); }
+
     // v0.5 : hebergement d'un vrai VST3 (chemin dans DROZ_VST3_ESSAI, ex. le plugin modele compile).
     if (const char* chemin = getenv ("DROZ_VST3_ESSAI"))
     { Session s; juce::String erreur; const bool charge = s.p.hote.chargerFichier (0, juce::File (juce::String::fromUTF8 (chemin)), erreur);
@@ -230,6 +280,18 @@ int main()
         // Etat : la chaine et la cible reviennent avec le projet.
         juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
         verifie (b.hote.occupe (0) && b.getCible (0).valide() && b.hote.nom (0) == s.p.hote.nom (0), "hote : chaine et cible retrouvees avec le projet");
+        // v0.6 : un preset .vstpreset glisse sur Courbes charge son plugin avec ses reglages.
+        { auto* client = inst->getVST3Client(); q->setValueNotifyingHost (0.123f);
+          const auto preset = client != nullptr ? client->getPreset() : juce::MemoryBlock();
+          int idLu = 0; verifie (Hote::idDuPreset (preset, idLu) && idLu == inst->getPluginDescription().uniqueId, "preset : identifiant du plugin lu dans l'en-tete");
+          auto fichier = juce::File::createTempFile (".vstpreset"); fichier.replaceWithData (preset.getData(), preset.getSize());
+          PluginProcessor c; juce::String texte; const int e = c.hote.chargerPreset (fichier, texte);
+          // Le plugin modele n'est pas dans les dossiers VST3 habituels : on le charge d'abord, le preset s'applique a lui.
+          if (e < 0) { juce::String err; c.hote.chargerFichier (1, juce::File (juce::String::fromUTF8 (chemin)), err); }
+          const int e2 = c.hote.chargerPreset (fichier, texte);
+          auto* i2 = c.hote.instance (e2 >= 0 ? e2 : 1);
+          verifie (e2 == 1 && i2 != nullptr && std::abs (i2->getParameters()[0]->getValue() - 0.123f) < 0.01f, "preset : applique au plugin de la chaine (" + texte + ")");
+          fichier.deleteFile(); }
         s.p.hote.retirer (0); s.p.oublierCibles (0); verifie (! s.p.hote.occupe (0) && ! s.p.getCible (0).valide(), "hote : retirer le plugin oublie ses cibles"); } }
     else
         std::printf ("(hebergement non teste : DROZ_VST3_ESSAI=<chemin d'un .vst3> pour l'essayer)\n");

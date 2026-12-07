@@ -194,7 +194,7 @@ private:
     double dernierTemps = -1.0;
 };
 
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor&);
@@ -205,6 +205,10 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
     void rafraichir() { timerCallback(); }
+
+    // v0.6 : glisser un .vst3 ou un .vstpreset sur Courbes.
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
+    void filesDropped (const juce::StringArray& fichiers, int x, int y) override;
 
 private:
     /** Un slider horizontal avec son nom (au-dessus ou a gauche). */
@@ -318,6 +322,15 @@ private:
     juce::String texteMessage;
     double finMessage = 0.0;
     juce::Rectangle<int> zoneChaine, zoneVisuel, zonePied;
+
+    // v0.6 : memoire et role de la courbe affichee.
+    juce::Label titreMemoire, nomRole, nomReference;
+    juce::ComboBox role, reference;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheRole, attacheReference;
+    Reglette couplage, grain;
+    juce::TextButton epingler, oublierMemoire;
+    int nbEpinglesConnu = -1;
+    void majEpingles();
 
     // Temps.
     juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };

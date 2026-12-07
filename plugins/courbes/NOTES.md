@@ -103,10 +103,30 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
     modèle compilé (`DROZ_VST3_ESSAI=<chemin .vst3>`). `tests/apercu.cpp` : capture de démonstration.
   - Pas encore essayé dans un DAW : à faire par Zomban (Bitwig puis Ableton, Windows).
 
+- v0.6.0 (2026-12-07) : mémoire et rôles. Choix de Zomban sur la proposition « évolution intelligente »
+  (Claude Doc) : mémoire et rôles d'abord, écosystèmes (Lotka-Volterra, ronde, synchronisation...) en 0.7.
+  - `src/Memoire.h` (C++ pur, sans allocation) : mutation douce par champ de cosinus (`muter`, le Grain choisit les
+    harmoniques), `melanger` (points des deux courbes, valeurs mélangées), rôles (`appliquerRole`), mémoire des 32
+    dernières générations, `souvenir` pour « Revenir ».
+  - « Varier » sur une courbe dessinée ou retouchée (elle n'est plus ce que sa famille donne) la déforme en gardant
+    ses points au lieu de tirer une courbe de sa famille. « Revenir » rejoue un motif épinglé, une ancienne
+    génération ou la seed.
+  - Rôles : Libre, Unisson, Suiveuse, Réponse, Contraire, Canon, Écho ; une référence par courbe (Précédente ou
+    Courbe 1 à 8), Couplage 0 à 100 %. Le grand visuel marque la courbe écoutée et l'écrit dans sa couleur.
+  - Motifs épinglés (4 au plus) gardés dans l'état (enfants "EPINGLE", version_etat 5) ; la mémoire des 32
+    générations ne l'est pas (elle se refait en jouant). « Oublier » vide les deux.
+  - Glisser un `.vst3` ou un `.vstpreset` sur la fenêtre : le plugin se charge dans le premier emplacement libre ;
+    un preset est appliqué au plugin déjà chargé qui le reconnaît, sinon son plugin est cherché dans les dossiers
+    VST3 habituels (identifiant lu dans l'en-tête du preset, même hachage que JUCE). Glisser un plugin déjà ouvert
+    dans le DAW est impossible en VST3. Pas vérifié : quels DAW savent enregistrer un `.vstpreset`.
+  - Nouveaux paramètres en fin de liste : `oN_role`, `oN_reference`, `oN_couplage`, `oN_grain`.
+  - Vérifié : tests communs (même alerte temps réel qu'en 0.5), pluginval 5 et 10 (Linux), `tests/evolution.cpp`
+    698 vérifications (dont dessin qui varie, épingle, rôle Contraire, preset réel du plugin modèle).
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
-- Outils entre courbes vus dans Stride : miroir d'une courbe, variantes tirées de la courbe affichée, mélange.
+- 0.7 : écosystèmes (proie-prédateur, ronde, synchronisation), réglages Cycle et Vie. Voir la proposition.
 - Courbe qui pilote plusieurs réglages (aujourd'hui une courbe = un réglage).
 
 - Tester dans Bitwig et Ableton le routage du CC (voir "Utilisation" ci-dessous) et noter ce qui marche.

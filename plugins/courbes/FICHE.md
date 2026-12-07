@@ -3,11 +3,13 @@
 <!--
 v0.5 ("V1" pour Zomban, 2026-12-07) : Courbes devient un hote, a la maniere de Stride.
 Decisions de Zomban notees dans NOTES.md. Ce qui a ete suppose est note SUPPOSE dans "Questions ouvertes".
+v0.6 (2026-12-07) : evolution par memoire et roles entre courbes (choix de Zomban : "Memoire et roles" d'abord,
+les ecosystemes type Lotka-Volterra viendront en 0.7).
 -->
 
 ## Intention
 
-Faire bouger les réglages d'un synthé et de ses effets avec des courbes calées au tempo, sans passer par les CC : on charge le synthé (et ses effets) dans Courbes, on arme « Map », on touche un potard, et il devient une courbe. Une courbe au départ, un bouton + jusqu'à 8. Les courbes viennent de familles de formes (rampes, pompes, gates, organique, saccades, glissés acides...) et évoluent toutes seules d'une génération à l'autre en restant dans leur famille ; on change de famille seulement d'un clic. Pour la compo et le live, dans Bitwig d'abord, Ableton aussi.
+Faire bouger les réglages d'un synthé et de ses effets avec des courbes calées au tempo, sans passer par les CC : on charge le synthé (et ses effets) dans Courbes, on arme « Map », on touche un potard, et il devient une courbe. Une courbe au départ, un bouton + jusqu'à 8. Les courbes viennent de familles de formes (rampes, pompes, gates, organique, saccades, glissés acides...) et évoluent toutes seules d'une génération à l'autre en restant dans leur famille ; on change de famille seulement d'un clic. Chaque courbe se souvient de ses générations passées, même dessinées à la main : elle y revient comme à un refrain, et on peut épingler un motif qu'on aime. Les courbes s'écoutent entre elles : l'une suit l'autre, lui répond, va à l'opposé ou la rejoue en canon. Pour la compo et le live, dans Bitwig d'abord, Ableton aussi.
 
 ## References d'ecoute
 
@@ -22,12 +24,14 @@ Faire bouger les réglages d'un synthé et de ses effets avec des courbes calée
 - Par courbe (1 à 8) : position dans le cycle (Longueur, Décalage, Swing) -> valeur de la courbe -> plage Minimum à Maximum -> Lissage -> le réglage visé (cible Map) et, si « Sortie CC » est allumée, un CC MIDI.
 - La valeur est réévaluée tous les 32 échantillons ; la chaîne hébergée est traitée par tranches de 32 échantillons au plus, pour qu'elle reçoive la modulation sans escalier.
 - Évolution : toutes les N itérations ou toutes les N mesures, une nouvelle génération est tirée dans la même famille (garder, revenir, varier). « Autre famille » change de famille à la main.
+- Mémoire : les 32 dernières générations de chaque courbe et jusqu'à 4 motifs épinglés. « Revenir » rejoue un souvenir (motif épinglé, ancienne génération ou courbe de départ). « Varier » sur une courbe dessinée ou retouchée à la main la déforme doucement (le Grain dit si on touche la forme d'ensemble ou le détail) au lieu de la remplacer par une courbe de sa famille.
+- Rôle : après son tirage, une courbe peut se rapprocher d'une courbe de référence selon son rôle (Unisson, Suiveuse, Réponse, Contraire, Canon, Écho), d'autant plus que le Couplage est haut.
 - Sortie MIDI : les CC des courbes dont « Sortie CC » est allumée. Sortie audio : celle de la chaîne, ou le son test d'Écoute.
 - Calé au tempo : oui. Hôte à l'arrêt : les courbes ne bougent pas, la chaîne hébergée continue de sonner (notes tenues, queues d'effets).
 
 ## Reglages en facade
 
-Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8_...`). Derrière : Mute, Solo, Grille, Ternaire, Décalage, Numéro et canal de CC, Swing, Départ, Fondu, Cadenas, et les réglages d'Évolution.
+Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8_...`). Derrière : Mute, Solo, Grille, Ternaire, Décalage, Sortie CC (`o1_sortie_cc`), Numéro et canal de CC, Swing, Départ, Fondu, Cadenas, les réglages d'Évolution, et pour la mémoire et le rôle : Référence (`o1_reference`, la courbe écoutée : Précédente ou Courbe 1 à 8) et Grain (`o1_grain`, ce que « Varier » déforme sur une courbe dessinée : la forme d'ensemble ou le détail).
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -36,7 +40,8 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 | `o1_max` | Maximum | 0 à 100 % | 100 % | le haut de la course du réglage piloté |
 | `o1_lissage` | Lissage | 0 à 200 ms | 2 ms | arrondit les marches et les sauts : à 0 des crans nets, plus haut un glissement |
 | `o1_evolution` | Evolution | Non, Oui | Non | la courbe change d'une génération à l'autre, dans sa famille, au lieu de se répéter |
-| `o1_sortie_cc` | Sortie CC | Non, Oui | Non | la courbe envoie aussi son CC MIDI, en plus du réglage mappé |
+| `o1_role` | Rôle | Libre, Unisson, Suiveuse, Réponse, Contraire, Canon, Écho | Libre | comment la courbe écoute sa référence : la suit, lui répond une demi-courbe plus tard, va à l'opposé, la rejoue en canon ou en écho adouci |
+| `o1_couplage` | Couplage | 0 à 100 % | 50 % | à quel point elle obéit à son rôle : bas = elle garde sa personnalité, haut = presque une copie transformée |
 | `evol_mesures` | Evolution : tous les | 1/4 à 32 mesures | 1 mesure | la durée d'une génération quand le rythme est « toutes les N mesures » : long = changements rares et amples |
 
 ## Cas limites
@@ -47,6 +52,9 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - Automation rapide d'un reglage : la valeur passe par le Lissage. Le réglage mappé reçoit la valeur toutes les 32 échantillons au plus.
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : le tirage de l'évolution est semé par la position. La chaîne hébergée est préparée à la même fréquence et à la même taille de bloc que Courbes.
 - Plugin hébergé introuvable à la réouverture du projet (désinstallé, autre machine) : son emplacement reste dans la chaîne, grisé, avec son nom ; les courbes gardent leur cible et reprennent quand il revient.
+- Rôle dont la référence est fermée, ou est la courbe elle-même : la courbe se comporte comme « Libre ».
+- « Oublier » vide la mémoire et les motifs épinglés de la courbe ; « Revenir » ramène alors à la courbe de départ.
+- Fichier `.vst3` ou preset `.vstpreset` glissé sur Courbes : le plugin se charge dans le premier emplacement libre de la chaîne (avec les réglages du preset). Preset d'un plugin introuvable ou chaîne pleine : message, rien ne change.
 - Plugin hébergé chargé ou retiré pendant la lecture : la chaîne est échangée sans attendre côté audio ; au pire un bloc de silence.
 
 ## Qualite attendue
@@ -60,7 +68,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 
 ## Comment on verifie
 
-- Tests communs (sans plugin hébergé), pluginval niveau 5, et `tests/evolution.cpp` (transport, rythme, longueur, arrêt, déterminisme, seed, fondu, onglets liés, solo et mute, familles, évolution qui reste dans sa famille).
+- Tests communs (sans plugin hébergé), pluginval niveau 5, et `tests/evolution.cpp` (transport, rythme, longueur, arrêt, déterminisme, seed, fondu, onglets liés, solo et mute, familles, évolution qui reste dans sa famille, mémoire, motifs épinglés, rôles, courbe dessinée qui varie sans changer de nature).
 - A l'oreille, dans Bitwig puis Ableton : charger un synthé dans Courbes, Map puis toucher sa coupure, forme Pompes sur 1/4, puis Évolution sur 4 mesures. Le filtre suit la courbe sans cran ; la même suite revient en relançant au même endroit ; la famille ne change pas tant qu'on ne clique pas « Autre famille ».
 - Sans rien charger : Écoute sur Oui.
 
@@ -71,6 +79,8 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - AU, CLAP, VST2 dans la chaîne hébergée : VST3 seulement.
 - CC 14 bits.
 - Plusieurs réglages pilotés par une même courbe : une courbe = un réglage, comme Stride.
+- Écosystèmes (proie-prédateur, ronde, synchronisation, nuée...) : prévus pour la 0.7.
+- Glisser un plugin déjà ouvert dans le DAW : impossible en VST3 (chaque plugin est isolé). On glisse son fichier `.vst3` ou un preset `.vstpreset`.
 
 ## Questions ouvertes
 
@@ -78,4 +88,6 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - SUPPOSE : une courbe pilote un seul réglage (Map sur un réglage déjà mappé le reprend pour la courbe choisie).
 - SUPPOSE : les projets v0.4 rouvrent avec leurs courbes ouvertes et « Sortie CC » allumée, pour qu'ils sonnent pareil.
 - SUPPOSE : nombre d'itérations visibles dans le grand visuel, de 1 à 8, 4 par défaut.
+- SUPPOSE : une courbe écoute une seule référence. La mémoire des 32 générations n'est pas gardée dans le projet (elle se refait en jouant) ; les motifs épinglés, eux, le sont.
+- SUPPOSE : « Revenir » choisit un motif épinglé 6 fois sur 10 s'il y en a, sinon une ancienne génération (les récentes plus souvent) ou la courbe de départ.
 - Pas encore testé dans Bitwig ni Ableton : hébergement, Map, fenêtres des plugins hébergés.

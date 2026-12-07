@@ -27,6 +27,11 @@ int main (int argc, char** argv)
         regle (PluginProcessor::id (t, "longueur"), t == 0 ? 12.0f : t == 1 ? 6.0f : 10.0f);
     }
     regle ("evol_mesures", 3); // 2 mesures
+    // v0.6 : la courbe 1 repond a la courbe 2 (couplage 70 %), un motif epingle.
+    regle (PluginProcessor::id (0, "role"), (float) courbes::Role::reponse);
+    regle (PluginProcessor::id (0, "reference"), 2);
+    regle (PluginProcessor::id (0, "couplage"), 70);
+    p.epingler (0);
     juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
     auto* ed = dynamic_cast<PluginEditor*> (p.createEditorAndMakeActive());
     ed->setSize (1400, 1000);

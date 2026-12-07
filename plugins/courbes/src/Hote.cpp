@@ -1,5 +1,7 @@
 #include "Hote.h"
 
+#include <cstring>
+
 #include <droz/ui.h>
 
 namespace
@@ -101,6 +103,95 @@ bool Hote::chargerFichier (int e, const juce::File& paquet, juce::String& erreur
         return false;
     }
     return chargerDescription (e, *types[0], nullptr, erreur);
+}
+
+int Hote::premierLibre() const noexcept
+{
+    for (int e = 0; e < maxPlugins; ++e)
+        if (! occupe (e) && ! manquant (e))
+            return e;
+    return -1;
+}
+
+bool Hote::idDuPreset (const juce::MemoryBlock& donnees, int& uniqueId) noexcept
+{
+    // En-tete d'un .vstpreset : "VST3", version (4 octets), identifiant de classe en 32 caracteres hexa.
+    // JUCE en tire uniqueId en hachant ses 4 mots de 32 bits (meme calcul que juce_VST3PluginFormatImpl.h).
+    if (donnees.getSize() < 48)
+        return false;
+    const auto* o = static_cast<const char*> (donnees.getData());
+    if (std::memcmp (o, "VST3", 4) != 0)
+        return false;
+    uint32_t valeur = 0;
+    for (int mot = 0; mot < 4; ++mot)
+    {
+        uint32_t m = 0;
+        for (int k = 0; k < 8; ++k)
+        {
+            const int c = juce::CharacterFunctions::getHexDigitValue (static_cast<juce::juce_wchar> (o[8 + mot * 8 + k]));
+            if (c < 0)
+                return false;
+            m = (m << 4) | static_cast<uint32_t> (c);
+        }
+        valeur = valeur * 31u + m;
+    }
+    uniqueId = static_cast<int> (valeur);
+    return true;
+}
+
+int Hote::chargerPreset (const juce::File& preset, juce::String& message)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    juce::MemoryBlock donnees;
+    int id = 0;
+    if (! preset.loadFileAsData (donnees) || ! idDuPreset (donnees, id))
+    {
+        message = preset.getFileName() + juce::String::fromUTF8 (" n'est pas un preset VST3 lisible.");
+        return -1;
+    }
+    const auto appliquer = [&] (int e)
+    {
+        auto* client = instance (e) != nullptr ? instance (e)->getVST3Client() : nullptr;
+        if (client == nullptr || ! client->setPreset (donnees))
+        {
+            message = nom (e) + juce::String::fromUTF8 (" a refusé le preset ") + preset.getFileNameWithoutExtension() + ".";
+            return -1;
+        }
+        message = juce::String::fromUTF8 ("Preset ") + preset.getFileNameWithoutExtension() + juce::String::fromUTF8 (" chargé dans ") + nom (e) + ".";
+        return e;
+    };
+    // Le plugin du preset est deja dans la chaine : on lui applique.
+    for (int e = 0; e < maxPlugins; ++e)
+        if (auto* i = instance (e))
+            if (i->getPluginDescription().uniqueId == id)
+                return appliquer (e);
+    // Sinon on le cherche parmi les plugins installes.
+    const int libre = premierLibre();
+    if (libre < 0)
+    {
+        message = juce::String::fromUTF8 ("La chaîne est pleine : retire un plugin avant de glisser ce preset.");
+        return -1;
+    }
+    for (const auto& paquet : paquetsDisponibles())
+    {
+        juce::OwnedArray<juce::PluginDescription> types;
+        for (auto* format : formats.getFormats())
+            if (format->getName() == "VST3")
+                format->findAllTypesForFile (types, paquet.getFullPathName());
+        for (auto* d : types)
+            if (d->uniqueId == id)
+            {
+                juce::String erreur;
+                if (! chargerDescription (libre, *d, nullptr, erreur))
+                {
+                    message = erreur.isNotEmpty() ? erreur : juce::String::fromUTF8 ("Impossible de charger ") + d->name;
+                    return -1;
+                }
+                return appliquer (libre);
+            }
+    }
+    message = juce::String::fromUTF8 ("Le plugin de ce preset n'est pas installé dans les dossiers VST3 habituels.");
+    return -1;
 }
 
 bool Hote::chargerDescription (int e, const juce::PluginDescription& d, const juce::MemoryBlock* etat, juce::String& erreur)
