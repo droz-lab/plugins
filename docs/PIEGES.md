@@ -91,3 +91,4 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
   au bout de 15 minutes, le Verdict le compte comme abandonne (le `continue-on-error` ne couvre pas l'annulation), la
   publication est sautee et le menage retirait quand meme l'ancienne version. Corrige : pas de Mac a la sortie, pas de
   menage sans publication.
+- 2026-12-07, Fx, decide. Le README ne se refait plus : il est fixe et renvoie vers la page `dernier`. Plus de PR du robot (`robot/accueil`) ni de run en plus a chaque fusion. Les entrees ci-dessus sur le robot du README sont donc historiques ; la variable `ROBOT_CLIENT_ID` et le secret `ROBOT_CLE` ne servent plus.

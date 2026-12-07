@@ -36,12 +36,13 @@ Instrument : le modele est un effet. Premiere chose a faire dans `PluginProcesso
 ## Perimetre
 
 - Tu modifies `plugins/<dossier>/` du plugin en cours, rien d'autre.
-- Besoin de changer du commun (`libs/`, `cmake/`, `tools/`, `.github/`, `CMakeLists.txt`, ce fichier) : PR separee, titre commencant par `commun:`, et dis-le clairement a la personne. Elle doit etre relue par un autre membre.
+- Besoin de changer du commun (`libs/`, `cmake/`, `tools/`, `.github/`, `CMakeLists.txt`, ce fichier) : PR separee, titre commencant par `commun:`, et dis-le clairement a la personne. Les autres membres sont prevenus (CODEOWNERS) ; leur relecture est bienvenue, pas obligatoire pour fusionner.
 - Une brique DSP utile a plusieurs plugins va dans `libs/droz_dsp/` avec son test, pas en copie dans chaque plugin.
 
 ## Branches et PR
 
 - Jamais de push sur `main`. Branche `<prenom>/<dossier>-<sujet>`, PR vers `main`.
+- A l'ouverture de la PR, active la fusion automatique (auto-merge) : elle part seule des que le Verdict est vert. Une PR qui a besoin d'une autre PR (souvent une `commun:`) le dit en tete de description, `Depend de #N`, et n'active l'auto-merge qu'une fois #N fusionnee.
 - La PR est prete quand le controle **Verdict** est vert. S'il est rouge : lis le journal du job en echec et corrige toi-meme, y compris sur Mac ou Windows. Ne demande de l'aide qu'apres deux essais.
 - Ne desactive jamais un test pour faire passer une PR. Si un test commun est faux pour ton plugin, propose sa correction dans une PR `commun:`.
 
