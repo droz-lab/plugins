@@ -326,6 +326,7 @@ void RackEngine::prepare (double sampleRate, int maximumBlockSize)
     comp.prepare (fs, maxBlock);
     crush.prepare (fs, maxBlock);
     noise.prepare (fs, maxBlock);
+    noise.setSilenceGate (true);   // chaine Droz : dans le Rack, le bruit s'eteint quand le son s'arrete (NOTES.md)
     delay.prepare (fs, maxBlock);
     reverb.prepare (fs, maxBlock);
     eq1.prepare (fs, maxBlock);

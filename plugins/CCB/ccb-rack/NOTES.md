@@ -12,8 +12,10 @@ Responsable : yoy. Plugin importe de la suite CCB : le depot CCB de yoy reste la
 ## Ecarts avec le depot CCB (a reporter la-bas avant la prochaine recopie)
 
 - `plugins/CCBRack/src/PluginProcessor.cpp` : hauteur de fenetre relue telle quelle (test commun "interface").
-- `shared/dsp/NoiseProcessor.*` : porte de silence. Entree sous -80 dBFS pendant 0,3 s : le bruit (vinyle, hiss...)
-  s'eteint en 0,6 s, et revient en 0,05 s quand le son reprend. Pendant le jeu, rien ne change.
+- `shared/dsp/NoiseProcessor.*` : porte de silence optionnelle (`setSilenceGate`), activee par `shared/rack/RackEngine.cpp`
+  seulement. Entree sous -80 dBFS pendant 0,3 s : le bruit (vinyle, hiss...) s'eteint en 0,6 s, et revient en 2 ms quand
+  le son reprend. Pendant le jeu, rien ne change. Coupee par defaut : le module Noise seul garde son comportement
+  (Env Amount -100 % remplit les silences), et ses tests CCB passent toujours.
 - `shared/dsp/DelayProcessor.*` : le souffle (Age) est dose par le son qui circule dans le delay (plein au-dessus de
   -60 dBFS) : il s'eteint avec les echos.
 

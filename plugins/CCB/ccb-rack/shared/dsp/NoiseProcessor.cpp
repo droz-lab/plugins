@@ -23,6 +23,7 @@ namespace
     constexpr float silenceThreshold   = 1.0e-4f;
     constexpr float silenceHoldSeconds = 0.3f;
     constexpr float silenceFadeOut     = 0.6f;
+    constexpr float silenceFadeIn      = 0.002f;  // rouverte avant l'attaque du suiveur d'enveloppe
     constexpr float envToToneOctaves   = 4.0f;    // amplitude max de l'Env -> Tone
     constexpr float dcBlockHz          = 6.0f;
     constexpr float meterSeconds       = 0.05f;
@@ -321,8 +322,8 @@ void NoiseProcessor::reset()
     lastEnvNorm = 0.0f;
     noiseMeter = 0.0f;
     transportGain = (current.stopWithTransport && transport == Transport::stopped) ? 0.0f : 1.0f;
-    silenceGain = 0.0f;
-    silentSamples = (int) (silenceHoldSeconds * fs) + 1;
+    silenceGain = 1.0f;
+    silentSamples = 0;
 
     setTargets (current, true);
     lastEnvGain = envelopeGainFor (0.0f);
@@ -515,14 +516,14 @@ void NoiseProcessor::processChunk (const float* inL, const float* inR, float* ou
     const float tUp = 1.0f / (transportFadeIn * fs), tDown = 1.0f / (transportFadeOut * fs);
     if (rawPeak > silenceThreshold) silentSamples = 0;
     else                            silentSamples = std::min (silentSamples + n, (int) (silenceHoldSeconds * fs) + 1);
-    const float sTarget = silentSamples > (int) (silenceHoldSeconds * fs) ? 0.0f : 1.0f;
-    const float sDown = 1.0f / (silenceFadeOut * fs);
+    const float sTarget = silenceGateOn && silentSamples > (int) (silenceHoldSeconds * fs) ? 0.0f : 1.0f;
+    const float sUp = 1.0f / (silenceFadeIn * fs), sDown = 1.0f / (silenceFadeOut * fs);
     const float meterCoef = timeCoef (meterSeconds, fs);
     for (int i = 0; i < n; ++i)
     {
         if (transportGain < tTarget)      transportGain = std::min (tTarget, transportGain + tUp);
         else if (transportGain > tTarget) transportGain = std::max (tTarget, transportGain - tDown);
-        if (silenceGain < sTarget)      silenceGain = std::min (sTarget, silenceGain + tUp);
+        if (silenceGain < sTarget)      silenceGain = std::min (sTarget, silenceGain + sUp);
         else if (silenceGain > sTarget) silenceGain = std::max (sTarget, silenceGain - sDown);
         // Courbe douce (carree) : le fondu sonne naturel.
         const float tg = transportGain * transportGain * silenceGain * silenceGain;
