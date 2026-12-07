@@ -9,7 +9,7 @@
 <x-dc>
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&amp;family=Lexend+Exa:wght@400;500&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&amp;family=Lexend+Exa:wght@400;500&amp;family=Noto+Music&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#0E0F11}
 a{color:#FF5B1F}a:hover{color:#ECEFF1}
@@ -17,23 +17,75 @@ button{font-family:'Hanken Grotesk',sans-serif;cursor:pointer}
 input::placeholder{color:#8E979F}
 </style>
 </helmet>
-<div style="width: 1100px; height: 880px; box-sizing: border-box; background: #0E0F11; color: #ECEFF1; font-family: 'Hanken Grotesk', sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+<div style="{{ racine }}">
 
   <!-- En-tete : logo, titre, role JOUE a droite du titre (question 1 du 05/12), version -->
-  <div style="height: 44px; flex: 0 0 44px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #3A4047; position: relative">
-    <div style="font-family: 'Lexend Exa', sans-serif; font-size: 15px; letter-spacing: 6px; color: #ECEFF1; width: 260px">DROZ</div>
-    <div style="flex: 1 1 0px; display: flex; align-items: center; justify-content: center; gap: 16px">
+  <div style="height: 52px; flex: 0 0 52px; display: flex; align-items: center; padding: 6px 16px 0; box-sizing: border-box; border-bottom: 1px solid #3A4047; position: relative">
+    <div style="flex: 1 1 0px; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 12px">
       <div style="font-family: 'Lexend Exa', sans-serif; font-size: 15px; letter-spacing: 3px">COMPOST</div>
-      <button onClick="{{ toggleMenuJoue }}" onMouseEnter="{{ aideJoue }}" aria-label="Rôle joué par cette piste" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 12px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px">
-        <span style="width: 7px; height: 7px; border-radius: 50%; background: #FF5B1F"></span>
-        <span style="color: #8E979F; font-size: 12px">joue</span>
-        <span style="font-weight: 600">{{ joueNom }}</span>
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>
-      </button>
+      <div style="position: relative">
+        <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">Instance</span>
+        <div style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden" onMouseEnter="{{ aideMode }}">
+          <button onClick="{{ setChef }}" style="{{ segChef }}">Chef</button>
+          <button onClick="{{ setPupitre }}" style="{{ segPupitre }}">Pupitre</button>
+        </div>
+        <span onMouseEnter="{{ aideEtat }}" aria-label="{{ etatTexte }}" style="position: absolute; top: -7px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #ECEFF1; color: #0E0F11; font-size: 10px; font-weight: 600; line-height: 16px; text-align: center">{{ nbPupitres }}</span>
+      </div>
+      <div style="position: relative">
+        <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">Joue</span>
+        <button onClick="{{ toggleMenuJoue }}" onMouseEnter="{{ aideJoue }}" aria-label="Rôle joué par cette piste" style="display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px 0 12px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px">
+          <span style="{{ joueDot }}"></span>
+          <span style="font-weight: 600">{{ joueNom }}</span>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>
+        </button>
+      </div>
     </div>
-    <div style="width: 260px; text-align: right; font-size: 12px; color: #8E979F">maquette AB · d'après 0.1.19</div>
+    <div style="flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: 12px">
+      <sc-for list="{{ entete }}" as="c" hint-placeholder-count="3">
+        <div style="position: relative" onMouseEnter="{{ c.survol }}">
+          <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">{{ c.label }}</span>
+          <div style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden">
+            <sc-for list="{{ c.opts }}" as="o" hint-placeholder-count="2">
+              <button onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.nom }}</button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+      <div style="position: relative">
+        <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">Taille %</span>
+        <div onMouseEnter="{{ aideTaille }}" style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden">
+          <sc-for list="{{ tailles }}" as="o" hint-placeholder-count="4">
+            <button onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.nom }}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="position: relative; height: 26px; display: flex; align-items: center; gap: 8px" onMouseEnter="{{ aideEcoute }}">
+        <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">Écoute</span>
+        <svg width="16" height="14" viewBox="0 0 16 14" role="img" aria-label="Écoute au casque"><path d="M2.5 9 V7 a5.5 5.5 0 0 1 11 0 V9" fill="none" stroke="#8E979F" stroke-width="1.5"></path><rect x="1.5" y="8" width="3" height="5" rx="1" fill="#8E979F"></rect><rect x="11.5" y="8" width="3" height="5" rx="1" fill="#8E979F"></rect></svg>
+        <div style="width: 40px; height: 2px; background: #3A4047; position: relative"><div style="position: absolute; left: 0; top: -5px; width: 2px; height: 12px; background: #ECEFF1"></div></div>
+      </div>
+      <div style="position: relative">
+        <button onClick="{{ togglePrefs }}" aria-label="Préférences" style="height: 26px; padding: 0 6px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; display: flex; align-items: center; gap: 4px"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4" fill="none" stroke="#8E979F" stroke-width="1.4"></circle><path d="M8 1.5 V3.5 M8 12.5 V14.5 M1.5 8 H3.5 M12.5 8 H14.5 M3.4 3.4 L4.8 4.8 M11.2 11.2 L12.6 12.6 M3.4 12.6 L4.8 11.2 M11.2 4.8 L12.6 3.4" stroke="#8E979F" stroke-width="1.4"></path></svg><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+        <sc-if value="{{ prefsOuvert }}" hint-placeholder-val="{{ false }}">
+          <div style="position: absolute; top: 32px; right: 0px; z-index: 40; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.5)">
+            <div style="font-size: 12px; color: #8E979F">Préférences (réglées une fois)</div>
+            <button onClick="{{ toggleAssigner }}" onMouseEnter="{{ aideAssigner }}" style="{{ assignerBouton }}">{{ assignerTexte }}</button>
+            <sc-for list="{{ prefsReglages }}" as="c" hint-placeholder-count="2">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px" onMouseEnter="{{ c.survol }}">
+                <span style="font-size: 12px; color: #8E979F; white-space: nowrap">{{ c.label }}</span>
+                <div style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden">
+                  <sc-for list="{{ c.opts }}" as="o" hint-placeholder-count="2">
+                    <button onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.nom }}</button>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </div>
     <sc-if value="{{ menuJoue }}" hint-placeholder-val="{{ false }}">
-      <div style="position: absolute; top: 40px; left: 560px; z-index: 20; width: 200px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; padding: 6px 0; box-shadow: none">
+      <div style="position: absolute; top: 40px; top: 46px; left: 250px; z-index: 20; width: 200px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; padding: 6px 0; box-shadow: none">
         <div style="font-size: 12px; color: #8E979F; padding: 4px 12px 6px">Cette piste joue</div>
         <sc-for list="{{ rolesMenu }}" as="r" hint-placeholder-count="5">
           <button onClick="{{ r.pick }}" style="display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 12px; background: transparent; border: 0; color: #ECEFF1; font-size: 14px; text-align: left">
@@ -44,28 +96,16 @@ input::placeholder{color:#8E979F}
     </sc-if>
   </div>
 
-  <!-- Bandeau de l'instance : une ligne compacte (question 1 de PALIER-5) -->
-  <div style="height: 44px; flex: 0 0 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #3A4047">
-    <div style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden" onMouseEnter="{{ aideMode }}">
-      <button onClick="{{ setChef }}" style="{{ segChef }}">Chef</button>
-      <button onClick="{{ setPupitre }}" style="{{ segPupitre }}">Pupitre</button>
-    </div>
-    <sc-for list="{{ instance }}" as="c" hint-placeholder-count="4">
-      <div style="display: flex; align-items: center; gap: 6px" onMouseEnter="{{ c.survol }}">
-        <span style="font-size: 12px; color: #8E979F">{{ c.label }}</span>
-        <button onClick="{{ c.next }}" style="height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px">{{ c.val }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
-      </div>
-    </sc-for>
-    <div style="display: flex; align-items: center; gap: 8px; margin-left: 4px" onMouseEnter="{{ aideEcoute }}">
-      <svg width="16" height="14" viewBox="0 0 16 14" role="img" aria-label="Écoute au casque"><path d="M2.5 9 V7 a5.5 5.5 0 0 1 11 0 V9" fill="none" stroke="#8E979F" stroke-width="1.5"></path><rect x="1.5" y="8" width="3" height="5" rx="1" fill="#8E979F"></rect><rect x="11.5" y="8" width="3" height="5" rx="1" fill="#8E979F"></rect></svg>
-      <div style="width: 70px; height: 2px; background: #3A4047; position: relative"><div style="position: absolute; left: 0; top: -5px; width: 2px; height: 12px; background: #ECEFF1"></div></div>
-      <span style="font-size: 13px; color: #8E979F">0 %</span>
-    </div>
-    <div style="flex: 1 1 0px"></div>
-    <div style="font-size: 12px; color: #8E979F; text-align: right" onMouseEnter="{{ aideEtat }}"><span style="color: #FF5B1F">●</span> Lecture · 120 BPM · {{ etatTexte }}</div>
-    <button onMouseEnter="{{ aideTaille }}" style="height: 26px; padding: 0 8px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #8E979F; font-size: 12px">100 %</button>
-  </div>
 
+  <!-- Mode Assigner (point 15 des retours 0.1.5, maquette du 08/12) -->
+  <sc-if value="{{ assignerOn }}" hint-placeholder-val="{{ false }}">
+    <div style="height: 30px; flex: 0 0 30px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: rgba(255,91,31,0.12); border-bottom: 1px solid #FF5B1F; font-size: 13px">
+      <span style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #FF5B1F">ASSIGNER</span>
+      <span>1. clique un réglage (potard, curseur, case) · 2. tourne un potard ou frappe un pad de ton contrôleur · la macro prend le nom du réglage</span>
+      <span style="flex: 1 1 0px"></span>
+      <button onClick="{{ toggleAssigner }}" style="height: 22px; padding: 0 10px; background: #FF5B1F; border: 0; border-radius: 3px; color: #0E0F11; font-size: 12px; font-weight: 600">Terminé</button>
+    </div>
+  </sc-if>
   <!-- Macros : potards sur la grille, nom d'une ligne (question 3) -->
   <sc-if value="{{ macrosOuvertes }}" hint-placeholder-val="{{ true }}">
     <div style="height: 76px; flex: 0 0 76px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #3A4047">
@@ -73,7 +113,18 @@ input::placeholder{color:#8E979F}
         <button onClick="{{ toggleMacros }}" style="display: flex; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; color: #8E979F; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px">
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>MACROS
         </button>
-        <button onClick="{{ nextPage }}" onMouseEnter="{{ aidePage }}" style="height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px">Page {{ pageNom }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+        <div style="position: relative">
+          <button onClick="{{ pageMenu.toggle }}" onMouseEnter="{{ aidePage }}" style="height: 26px; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px">Page {{ pageNom }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+          <sc-if value="{{ pageMenu.menuOuvert }}" hint-placeholder-val="{{ false }}">
+            <div style="{{ pageMenu.menuBoite }}" onClick="{{ pageMenu.stop }}">
+              <div style="{{ pageMenu.menuGrille }}">
+                <sc-for list="{{ pageMenu.menuItems }}" as="m" hint-placeholder-count="10">
+                  <button onClick="{{ m.pick }}" style="{{ m.style }}">{{ m.nom }}</button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+        </div>
       </div>
       <div style="flex: 1 1 0px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px">
         <sc-for list="{{ knobs }}" as="k" hint-placeholder-count="8">
@@ -88,7 +139,7 @@ input::placeholder{color:#8E979F}
       </div>
       <div style="width: 132px; display: flex; gap: 8px; justify-content: flex-end">
         <button aria-label="Tirer les macros au dé" onMouseEnter="{{ aideDeMacros }}" style="width: 30px; height: 28px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" fill="none" stroke="#ECEFF1" stroke-width="1.5"></rect><circle cx="5" cy="5" r="1.3" fill="#ECEFF1"></circle><circle cx="11" cy="11" r="1.3" fill="#ECEFF1"></circle><circle cx="8" cy="8" r="1.3" fill="#ECEFF1"></circle></svg></button>
-        <button style="height: 28px; padding: 0 10px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px">Annuler</button>
+        <button aria-label="Annuler le dernier tirage des macros" onMouseEnter="{{ aideAnnulerDe }}" style="width: 30px; height: 28px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 L2 6 L5 9" fill="none" stroke="#ECEFF1" stroke-width="1.5"></path><path d="M2.5 6 H10 a4 4 0 0 1 0 8 H6" fill="none" stroke="#ECEFF1" stroke-width="1.5"></path></svg></button>
       </div>
     </div>
   </sc-if>
@@ -104,17 +155,58 @@ input::placeholder{color:#8E979F}
   </sc-if>
 
   <!-- Morceau (chef) : tonalite, forme et parties sur une ligne (question 4) -->
-  <sc-if value="{{ estChef }}" hint-placeholder-val="{{ true }}">
-    <div style="height: 48px; flex: 0 0 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px">
-      <span style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F; width: 132px">MORCEAU</span>
-      <div style="display: flex; align-items: center; gap: 6px" onMouseEnter="{{ aideTonalite }}">
-        <span style="font-size: 12px; color: #8E979F">Tonalité</span>
-        <button onClick="{{ nextTonique }}" style="height: 28px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px; width: 52px">{{ tonique }}</button>
-        <button onClick="{{ nextMode }}" style="height: 28px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px; width: 150px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">{{ modeMusical }}</button>
+  <sc-if value="{{ morceauReplie }}" hint-placeholder-val="{{ false }}">
+    <div style="height: 30px; flex: 0 0 30px; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid #3A4047">
+      <button onClick="{{ toggleMorceau }}" style="display: flex; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; color: #8E979F; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; width: 132px">
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 L6.5 5 L3.5 8" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>MORCEAU
+      </button>
+      <span style="font-size: 12px; color: #ECEFF1; white-space: nowrap">{{ morceauResume }}</span>
+    </div>
+  </sc-if>
+  <sc-if value="{{ morceauVisible }}" hint-placeholder-val="{{ true }}">
+    <div style="height: 52px; flex: 0 0 52px; display: flex; align-items: center; gap: 16px; padding: 10px 16px 0; box-sizing: border-box; position: relative">
+      <button onClick="{{ toggleMorceau }}" style="display: flex; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; color: #8E979F; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; width: 132px; flex: 0 0 132px"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>MORCEAU</button>
+      <div style="display: flex; align-items: center; gap: 6px; position: relative" onMouseEnter="{{ aideTonalite }}">
+        <sc-if value="{{ derouleTonalite }}" hint-placeholder-val="{{ false }}">
+          <div style="{{ derouleBoite }}">
+            <div style="font-size: 12px; color: #8E979F; padding: 0 4px 6px">{{ derouleTitre }}</div>
+            <div style="{{ derouleGrille }}">
+              <sc-for list="{{ derouleItems }}" as="d" hint-placeholder-count="12">
+                <button onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.nom }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">Tonalité</span>
+        <button onClick="{{ ouvrirTonique }}" style="height: 28px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px; width: 64px; display: flex; align-items: center; justify-content: space-between; gap: 6px">{{ tonique }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+        <button onClick="{{ ouvrirMode }}" style="height: 28px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px; min-width: 120px; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="white-space: nowrap">{{ modeMusical }}</span><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
       </div>
-      <div style="display: flex; align-items: center; gap: 6px; margin-left: 6px" onMouseEnter="{{ aideForme }}">
-        <span style="font-size: 12px; color: #8E979F">Forme</span>
-        <button onClick="{{ nextForme }}" style="height: 28px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px; width: 170px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">{{ formeNom }}</button>
+      <div style="display: flex; align-items: center; gap: 6px; position: relative" onMouseEnter="{{ aideRang }}">
+        <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">Progression</span>
+        <button onClick="{{ ouvrirProg }}" style="{{ progBouton }}"><span style="white-space: nowrap">{{ progNom }}</span><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+        <div style="width: 72px; height: 2px; background: #3A4047; position: relative; margin: 0 4px">
+          <sc-for list="{{ presetCrans }}" as="k" hint-placeholder-count="8"><div style="{{ k.style }}"></div></sc-for>
+          <div style="{{ presetRempli }}"></div><div style="{{ presetPoignee }}"></div>
+        </div>
+        <span style="font-size: 12px; color: #8E979F; white-space: nowrap">{{ presetTexte }}</span>
+        <button aria-label="Tirer une progression au dé" style="width: 28px; height: 28px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" fill="none" stroke="#ECEFF1" stroke-width="1.5"></rect><circle cx="5" cy="5" r="1.3" fill="#ECEFF1"></circle><circle cx="11" cy="11" r="1.3" fill="#ECEFF1"></circle></svg></button>
+      </div>
+    </div>
+    <div style="height: 46px; flex: 0 0 46px; display: flex; align-items: center; gap: 12px; padding: 8px 16px 0; box-sizing: border-box">
+      <span style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F; width: 132px; flex: 0 0 132px">PARTIES</span>
+      <div style="display: flex; align-items: center; gap: 6px; position: relative" onMouseEnter="{{ aideForme }}">
+        <sc-if value="{{ derouleForme }}" hint-placeholder-val="{{ false }}">
+          <div style="{{ derouleBoite }}">
+            <div style="font-size: 12px; color: #8E979F; padding: 0 4px 6px">{{ derouleTitre }}</div>
+            <div style="{{ derouleGrille }}">
+              <sc-for list="{{ derouleItems }}" as="d" hint-placeholder-count="11">
+                <button onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.nom }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <span style="position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 11px; line-height: 12px; color: #8E979F; letter-spacing: 0.5px; white-space: nowrap">Forme</span>
+        <button onClick="{{ ouvrirForme }}" style="height: 28px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 14px; min-width: 120px; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="white-space: nowrap">{{ formeNom }}</span><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
       </div>
       <div style="flex: 1 1 0px; display: flex; gap: 4px; min-width: 0" onMouseEnter="{{ aideParties }}">
         <sc-for list="{{ pads }}" as="p" hint-placeholder-count="7">
@@ -127,97 +219,155 @@ input::placeholder{color:#8E979F}
   <sc-if value="{{ estPupitre }}" hint-placeholder-val="{{ false }}">
     <div style="height: 40px; flex: 0 0 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14px">
       <span style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F; width: 132px">PUPITRE</span>
-      <span>{{ joueNom }}</span><span style="color: #8E979F">· suit le chef · La éolien · ce qu'on règle ici va au chef</span>
+      <span style="color: #8E979F">Pupitre de</span><span style="{{ joueNomStyle }}">{{ joueNom }}</span><span style="color: #8E979F">· suit le chef</span>
     </div>
   </sc-if>
 
   <!-- Milieu : la partition (zone principale) et la banque (chef) -->
-  <div style="flex: 1 1 0px; min-height: 0; display: flex; gap: 12px; padding: 0 16px 12px">
+  <div style="flex: 1 1 0px; min-height: 0; display: flex; gap: 12px; padding: 0 16px 12px; position: relative">
     <div style="flex: 1 1 0px; min-width: 0; background: #22262B; border-radius: 3px; display: flex; flex-direction: column; padding: 8px 12px 12px 0; box-sizing: border-box">
       <div style="height: 30px; flex: 0 0 30px; display: flex">
-        <div style="width: 132px; padding-left: 12px; box-sizing: border-box; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F; display: flex; align-items: center; gap: 8px">PARTITION<sc-if value="{{ estChef }}" hint-placeholder-val="{{ true }}"><button onMouseEnter="{{ aideAjout }}" aria-label="Ajouter un rôle" style="height: 20px; padding: 0 6px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #8E979F; font-size: 12px; font-family: 'Hanken Grotesk', sans-serif">+ rôle</button></sc-if></div>
-        <div style="flex: 1 1 0px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0px">
+        <div style="width: 150px; flex: 0 0 150px; padding-left: 12px; box-sizing: border-box; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F; display: flex; align-items: center; gap: 8px">PARTITION</div>
+        <div style="{{ grilleCases }}">
           <sc-for list="{{ cases }}" as="c" hint-placeholder-count="4">
             <button onClick="{{ c.ouvrir }}" onMouseEnter="{{ aideCase }}" style="{{ c.style }}"><span style="font-size: 16px">{{ c.ch }}</span> <span style="font-size: 12px; color: #8E979F">{{ c.nom }}</span></button>
           </sc-for>
+        <sc-if value="{{ caseOuverteB }}" hint-placeholder-val="{{ false }}">
+          <div style="{{ caseBoite }}">
+              <div style="display: flex; flex-direction: column; gap: 3px" onMouseEnter="{{ aideDureeCase }}">
+                <span style="font-size: 12px; color: #8E979F">Durée de cet accord</span>
+                <div style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden">
+                  <sc-for list="{{ dureeCase }}" as="o" hint-placeholder-count="5">
+                    <button onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.nom }}</button>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 3px" onMouseEnter="{{ aideMotifCase }}">
+                <span style="font-size: 12px; color: #8E979F">Motif de cet accord</span>
+                <div style="position: relative">
+                <button onClick="{{ motifCaseMenu.toggle }}" style="height: 26px; min-width: 120px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap">{{ motifCase }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+                <sc-if value="{{ motifCaseMenu.menuOuvert }}" hint-placeholder-val="{{ false }}">
+                  <div style="{{ motifCaseMenu.menuBoite }}" onClick="{{ motifCaseMenu.stop }}">
+                    <div style="{{ motifCaseMenu.menuGrille }}">
+                      <sc-for list="{{ motifCaseMenu.menuItems }}" as="m" hint-placeholder-count="10">
+                        <button onClick="{{ m.pick }}" style="{{ m.style }}">{{ m.nom }}</button>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+                </div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 3px">
+                <span style="font-size: 12px; color: #8E979F">Ou taper</span>
+                <input aria-label="Taper un chiffrage" placeholder="chiffrage" style="width: 110px; height: 26px; box-sizing: border-box; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; padding: 0 8px; font-family: 'Hanken Grotesk', sans-serif">
+              </div>
+              <button onClick="{{ fermerCase }}" aria-label="Fermer la case" style="width: 26px; height: 26px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #8E979F; font-size: 14px">×</button>
+          </div>
+        </sc-if>
         </div>
       </div>
       <div style="flex: 1 1 0px; min-height: 0; position: relative; display: flex; flex-direction: column">
-        <div style="position: absolute; left: 132px; right: 0px; top: 0px; bottom: 0px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+        <div style="{{ grilleCadres }}">
           <sc-for list="{{ cases }}" as="c" hint-placeholder-count="4">
             <div style="{{ c.cadre }}"></div>
           </sc-for>
         </div>
         <sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
           <div style="{{ r.boite }}" onClick="{{ r.afficher }}" onMouseEnter="{{ r.survol }}">
-            <div style="width: 132px; flex: 0 0 132px; display: flex; align-items: center; gap: 8px; padding-left: 12px; box-sizing: border-box">
-              <span style="{{ r.dot }}"></span>
+            <div style="width: 150px; flex: 0 0 150px; display: flex; align-items: center; gap: 7px; padding-left: 7px; box-sizing: border-box">
+              <sc-if value="{{ r.retirable }}" hint-placeholder-val="{{ true }}"><svg width="9" height="9" viewBox="0 0 9 9" role="img" aria-label="Retirer la portée" style="flex: 0 0 9px"><path d="M1 1 L8 8 M8 1 L1 8" stroke="#8E979F" stroke-width="1.3"></path></svg></sc-if>
               <span style="{{ r.nomStyle }}">{{ r.nom }}</span>
               <sc-if value="{{ r.replie }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #8E979F">▸</span></sc-if>
-              <sc-if value="{{ r.ouvert }}" hint-placeholder-val="{{ true }}">
-                <svg width="13" height="12" viewBox="0 0 13 12" role="img" aria-label="Muet" style="margin-left: auto; margin-right: 4px"><path d="M1 4 H3.5 L6.5 1.5 V10.5 L3.5 8 H1 Z" fill="#8E979F"></path><path d="M8.5 4 Q10 6 8.5 8" fill="none" stroke="#8E979F" stroke-width="1.2"></path></svg>
-                <sc-if value="{{ r.retirable }}" hint-placeholder-val="{{ true }}"><svg width="9" height="9" viewBox="0 0 9 9" role="img" aria-label="Retirer la portée" style="margin-right: 6px"><path d="M1 1 L8 8 M8 1 L1 8" stroke="#8E979F" stroke-width="1.3"></path></svg></sc-if>
-              </sc-if>
+              <span style="margin-left: auto; display: flex; gap: 3px; margin-right: 4px">
+                <button aria-label="Muet" onMouseEnter="{{ aideMS }}" style="width: 18px; height: 18px; padding: 0; border: 1px solid #3A4047; border-radius: 3px; background: transparent; color: #8E979F; font-size: 10px; font-weight: 600">M</button>
+                <button aria-label="Solo" onMouseEnter="{{ aideMS }}" style="width: 18px; height: 18px; padding: 0; border: 1px solid #3A4047; border-radius: 3px; background: transparent; color: #8E979F; font-size: 10px; font-weight: 600">S</button>
+              </span>
             </div>
-            <div style="flex: 1 1 0px; position: relative; height: 100%">
+            <div style="{{ r.portee }}">
               <sc-if value="{{ r.ouvert }}" hint-placeholder-val="{{ true }}">
+               <div style="{{ r.cadrePortee }}">
                 <sc-for list="{{ r.lignes }}" as="l" hint-placeholder-count="5">
                   <div style="{{ l.style }}"></div>
                 </sc-for>
+                <sc-for list="{{ r.signes }}" as="g" hint-placeholder-count="3">
+                  <span style="{{ g.style }}">{{ g.txt }}</span>
+                </sc-for>
+                <sc-for list="{{ r.ligatures }}" as="b" hint-placeholder-count="2">
+                  <div style="{{ b.style }}"></div>
+                </sc-for>
                 <sc-for list="{{ r.notes }}" as="n" hint-placeholder-count="8">
                   <div style="{{ n.trait }}"></div>
+                  <div style="{{ n.drapeau }}"></div>
                   <div style="{{ n.tete }}"></div>
+                  <div style="{{ n.point }}"></div>
                 </sc-for>
+               </div>
               </sc-if>
               <sc-if value="{{ r.replie }}" hint-placeholder-val="{{ false }}">
                 <div style="position: absolute; left: 0px; right: 0px; top: 50%; height: 1px; background: #3A4047"></div>
               </sc-if>
             </div>
+            <div style="width: 48px; flex: 0 0 48px; display: flex; align-items: center; justify-content: center">
+              <span onMouseEnter="{{ aideClip }}" aria-label="Glisser le clip de cette voix vers Live" style="font-size: 11px; color: #8E979F; border: 1px solid #3A4047; border-radius: 3px; padding: 1px 5px; display: flex; align-items: center; gap: 4px; cursor: grab"><svg width="6" height="10" viewBox="0 0 6 10" aria-hidden="true"><circle cx="1.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="8" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="8" r="1" fill="#8E979F"></circle></svg>clip</span>
+            </div>
           </div>
         </sc-for>
+        <sc-if value="{{ estChef }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex: 0 0 26px; position: relative; z-index: 1">
+            <div style="width: 150px; flex: 0 0 150px; display: flex; align-items: center; gap: 7px; padding-left: 7px; box-sizing: border-box">
+              <button onMouseEnter="{{ aideAjout }}" aria-label="Ajouter une voix" style="display: flex; align-items: center; gap: 7px; background: transparent; border: 0; padding: 0; color: #8E979F; font-size: 14px; font-family: 'Hanken Grotesk', sans-serif"><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true" style="flex: 0 0 9px"><path d="M4.5 0.5 V8.5 M0.5 4.5 H8.5" stroke="#8E979F" stroke-width="1.3"></path></svg>Ajouter une voix</button>
+            </div>
+          </div>
+        </sc-if>
       </div>
     </div>
 
-    <sc-if value="{{ estChef }}" hint-placeholder-val="{{ true }}">
-      <div style="width: 348px; flex: 0 0 348px; background: #22262B; border-radius: 3px; padding: 10px 12px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
+    <sc-if value="{{ progOuvert }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; top: 0px; right: 16px; bottom: 12px; z-index: 30; width: 348px; box-shadow: 0 0 0 1px #3A4047, 0 8px 24px rgba(0,0,0,0.5); background: #22262B; border-radius: 3px; padding: 10px 12px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
         <div style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F">PROGRESSIONS</div>
-        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px" onMouseEnter="{{ aideStyles }}">
+        <div style="display: flex; flex-wrap: wrap; gap: 3px" onMouseEnter="{{ aideStyles }}">
           <sc-for list="{{ styles }}" as="s" hint-placeholder-count="12">
             <button onClick="{{ s.pick }}" style="{{ s.style }}">{{ s.nom }}</button>
           </sc-for>
         </div>
         <div style="display: flex; gap: 6px">
           <input aria-label="Chercher une progression" placeholder="Chercher : ii V I" style="flex: 1 1 0px; min-width: 0; height: 26px; box-sizing: border-box; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; padding: 0 8px; font-family: 'Hanken Grotesk', sans-serif">
-          <button style="height: 26px; padding: 0 8px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; width: 120px; text-align: left">Toutes familles</button>
+          <button onMouseEnter="{{ aideFamilles }}" style="height: 26px; padding: 0 8px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap">Fonctions : toutes<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
         </div>
         <div style="flex: 1 1 0px; min-height: 0; overflow: hidden; display: flex; flex-direction: column; border-top: 1px solid #3A4047">
+          <div onMouseEnter="{{ aidePart }}" style="display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 10px; letter-spacing: 0.5px; color: #8E979F; border-bottom: 1px solid #3A4047">
+            <span style="width: 14px">#</span><span style="width: 92px">Grille</span><span style="flex: 1 1 0px">Familles</span><span style="width: 74px; text-align: right">Part</span>
+          </div>
           <sc-for list="{{ progs }}" as="p" hint-placeholder-count="8">
             <button onClick="{{ p.pick }}" onMouseEnter="{{ aideListe }}" style="{{ p.style }}">
-              <span style="width: 18px; color: #8E979F; font-size: 12px">{{ p.n }}</span>
-              <span style="flex: 1 1 0px; text-align: left; font-size: 14px">{{ p.ch }}<span style="display: block; font-size: 12px; color: #8E979F">{{ p.fam }}</span></span>
-              <span style="font-size: 12px; color: #8E979F">{{ p.part }}</span>
+              <span style="width: 14px; color: #8E979F; font-size: 11px; text-align: left">{{ p.n }}</span>
+              <span style="width: 92px; text-align: left; font-size: 13px; white-space: nowrap">{{ p.ch }}</span>
+              <span style="flex: 1 1 0px; min-width: 0; text-align: left; font-size: 12px; color: #8E979F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ p.fam }}</span>
+              <span style="width: 74px; display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 12px; color: #8E979F"><span style="width: 30px; height: 3px; background: #3A4047; position: relative; display: block"><span style="{{ p.barre }}"></span></span>{{ p.part }}</span>
             </button>
           </sc-for>
-        </div>
-        <div style="display: flex; align-items: center; gap: 10px" onMouseEnter="{{ aideRang }}">
-          <span style="font-size: 12px; color: #8E979F; white-space: nowrap">Commune → Rare</span>
-          <div style="flex: 1 1 0px; height: 2px; background: #3A4047; position: relative"><div style="position: absolute; left: 0px; top: 0px; width: 50%; height: 2px; background: #FF5B1F"></div><div style="position: absolute; left: 50%; top: -6px; width: 2px; height: 14px; background: #ECEFF1"></div></div>
-          <span style="font-size: 13px">50 %</span>
-          <button aria-label="Tirer une progression au dé" style="width: 28px; height: 26px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" fill="none" stroke="#ECEFF1" stroke-width="1.5"></rect><circle cx="5" cy="5" r="1.3" fill="#ECEFF1"></circle><circle cx="11" cy="11" r="1.3" fill="#ECEFF1"></circle></svg></button>
         </div>
       </div>
     </sc-if>
   </div>
 
-  <!-- Selecteur d'accords (chef) : une rangee (question 5) -->
-  <sc-if value="{{ estChef }}" hint-placeholder-val="{{ true }}">
+  <!-- Selecteur d'accords (chef) : replie par defaut, s'ouvre avec une case (retour de Fx du 08/12) -->
+  <sc-if value="{{ paletteRepliee }}" hint-placeholder-val="{{ true }}">
+    <div style="height: 30px; flex: 0 0 30px; display: flex; align-items: center; gap: 16px; padding: 0 16px">
+      <button onClick="{{ togglePalette }}" style="display: flex; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; color: #8E979F; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; white-space: nowrap">
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 L6.5 5 L3.5 8" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>PALETTE D'ACCORDS
+      </button>
+      
+    </div>
+  </sc-if>
+  <sc-if value="{{ paletteOuverte }}" hint-placeholder-val="{{ false }}">
     <div style="height: 52px; flex: 0 0 52px; display: flex; align-items: flex-end; gap: 12px; padding: 0 16px 10px; box-sizing: border-box">
       <div style="width: 132px; display: flex; flex-direction: column; gap: 2px">
-        <span style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: {{ selTitreCouleur }}">{{ selTitre }}</span>
+        <button onClick="{{ togglePalette }}" style="display: flex; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; text-align: left; color: {{ selTitreCouleur }}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 10px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg>{{ selTitre }}</button>
         <span style="font-size: 12px; color: #8E979F">{{ selSous }}</span>
       </div>
       <div style="display: flex; flex-direction: column; gap: 3px">
-        <span style="font-size: 12px; color: #8E979F">Du mode</span>
+        <span onMouseEnter="{{ aideDansGamme }}" style="font-size: 12px; color: #8E979F; white-space: nowrap">Dans la gamme · {{ gammeNom }}</span>
         <div style="display: flex; gap: 4px">
           <sc-for list="{{ chipsMode }}" as="x" hint-placeholder-count="7">
             <button onClick="{{ x.pick }}" onMouseEnter="{{ aideChip }}" style="{{ x.style }}">{{ x.ch }}</button>
@@ -225,7 +375,7 @@ input::placeholder{color:#8E979F}
         </div>
       </div>
       <div style="display: flex; flex-direction: column; gap: 3px">
-        <span style="font-size: 12px; color: #8E979F">Emprunts</span>
+        <span onMouseEnter="{{ aideHorsGamme }}" style="font-size: 12px; color: #8E979F; white-space: nowrap">Hors gamme · dominantes secondaires et emprunts</span>
         <div style="display: flex; gap: 4px">
           <sc-for list="{{ chipsEmprunts }}" as="x" hint-placeholder-count="10">
             <button onClick="{{ x.pick }}" onMouseEnter="{{ aideChip }}" style="{{ x.style }}">{{ x.ch }}</button>
@@ -235,27 +385,6 @@ input::placeholder{color:#8E979F}
       <div style="flex: 1 1 0px"></div>
     </div>
   </sc-if>
-  <sc-if value="{{ caseOuverteB }}" hint-placeholder-val="{{ false }}">
-    <div style="height: 50px; flex: 0 0 50px; display: flex; align-items: flex-end; gap: 12px; padding: 0 16px 10px 160px; box-sizing: border-box">
-        <div style="display: flex; flex-direction: column; gap: 3px" onMouseEnter="{{ aideDureeCase }}">
-          <span style="font-size: 12px; color: #8E979F">Durée de cet accord</span>
-          <div style="display: flex; border: 1px solid #3A4047; border-radius: 3px; overflow: hidden">
-            <sc-for list="{{ dureeCase }}" as="o" hint-placeholder-count="5">
-              <button onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.nom }}</button>
-            </sc-for>
-          </div>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 3px" onMouseEnter="{{ aideMotifCase }}">
-          <span style="font-size: 12px; color: #8E979F">Motif de cet accord</span>
-          <button onClick="{{ nextMotifCase }}" style="height: 26px; width: 120px; padding: 0 8px; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">{{ motifCase }}</button>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 3px">
-          <span style="font-size: 12px; color: #8E979F">Ou taper</span>
-          <input aria-label="Taper un chiffrage" placeholder="chiffrage" style="width: 110px; height: 26px; box-sizing: border-box; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; padding: 0 8px; font-family: 'Hanken Grotesk', sans-serif">
-        </div>
-        <button onClick="{{ fermerCase }}" aria-label="Fermer la case" style="width: 26px; height: 26px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #8E979F; font-size: 14px">×</button>
-    </div>
-  </sc-if>
 
   <!-- Roles : les motifs au meme niveau, puis les reglages du role affiche, avances derriere Plus (question 2) -->
   <div style="flex: 0 0 auto; margin: 0 16px 8px; background: #22262B; border-radius: 3px; padding: 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
@@ -263,27 +392,38 @@ input::placeholder{color:#8E979F}
       <sc-for list="{{ colonnes }}" as="c" hint-placeholder-count="5">
         <div style="{{ c.boite }}" onClick="{{ c.afficher }}">
           <div style="display: flex; align-items: center; gap: 6px; height: 16px">
-            <span style="{{ c.dot }}"></span>
             <span style="{{ c.titreStyle }}">{{ c.titre }}</span>
             <span style="font-size: 12px; color: #8E979F">· {{ c.quoi }}</span>
             <span style="flex: 1 1 0px"></span>
-            <span onMouseEnter="{{ aideClip }}" style="font-size: 12px; color: #8E979F; border: 1px solid #3A4047; border-radius: 3px; padding: 1px 5px; display: flex; align-items: center; gap: 4px"><svg width="6" height="10" viewBox="0 0 6 10" aria-hidden="true"><circle cx="1.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="2" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="5" r="1" fill="#8E979F"></circle><circle cx="1.5" cy="8" r="1" fill="#8E979F"></circle><circle cx="4.5" cy="8" r="1" fill="#8E979F"></circle></svg>clip</span>
           </div>
           <button onClick="{{ c.next }}" onMouseEnter="{{ c.survol }}" aria-label="Motif suivant" style="height: 16px; background: transparent; border: 0; padding: 0; position: relative; display: block; width: 100%">
             <div style="position: absolute; left: 0px; right: 0px; top: 7px; height: 2px; background: #3A4047"></div>
+            <sc-for list="{{ c.crans }}" as="k" hint-placeholder-count="12"><div style="{{ k.style }}"></div></sc-for>
             <div style="{{ c.rempli }}"></div>
             <div style="{{ c.poignee }}"></div>
           </button>
-          <button onClick="{{ c.next }}" onMouseEnter="{{ c.survol }}" style="height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; width: 100%; overflow: hidden; white-space: nowrap">{{ c.val }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+          <div style="position: relative">
+          <button onClick="{{ c.menu.toggle }}" onMouseEnter="{{ c.survol }}" style="height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; width: 100%; overflow: hidden; white-space: nowrap">{{ c.val }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+          <sc-if value="{{ c.menu.menuOuvert }}" hint-placeholder-val="{{ false }}">
+            <div style="{{ c.menu.menuBoite }}" onClick="{{ c.menu.stop }}">
+              <div style="{{ c.menu.menuGrille }}">
+                <sc-for list="{{ c.menu.menuItems }}" as="m" hint-placeholder-count="10">
+                  <button onClick="{{ m.pick }}" style="{{ m.style }}">{{ m.nom }}</button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+          </div>
         </div>
       </sc-for>
     </div>
     <div style="height: 1px; background: #3A4047"></div>
     <div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; row-gap: 10px">
       <div style="width: 120px; display: flex; flex-direction: column; gap: 2px">
-        <span style="font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: #8E979F">RÉGLAGES</span>
-        <span style="font-size: 14px; font-weight: 600">{{ afficheNom }}</span>
+        <button onClick="{{ toggleReglages }}" style="display: flex; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; color: #8E979F; font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px"><sc-if value="{{ reglagesOuverts }}" hint-placeholder-val="{{ true }}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></sc-if><sc-if value="{{ reglagesFermes }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 L6.5 5 L3.5 8" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></sc-if>RÉGLAGES</button>
+        <span style="{{ afficheNomStyle }}">{{ afficheNom }}</span>
       </div>
+      <sc-if value="{{ reglagesOuverts }}" hint-placeholder-val="{{ true }}">
       <sc-for list="{{ reglages }}" as="g" hint-placeholder-count="4">
         <div style="display: flex; flex-direction: column; gap: 4px" onMouseEnter="{{ g.survol }}">
           <span style="font-size: 12px; color: #8E979F; white-space: nowrap">{{ g.label }}</span>
@@ -295,7 +435,18 @@ input::placeholder{color:#8E979F}
             </div>
           </sc-if>
           <sc-if value="{{ g.estMenu }}" hint-placeholder-val="{{ false }}">
-            <button onClick="{{ g.next }}" style="height: 26px; min-width: 96px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; white-space: nowrap">{{ g.val }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+            <div style="position: relative">
+            <button onClick="{{ g.menu.toggle }}" style="height: 26px; min-width: 96px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; white-space: nowrap">{{ g.val }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+            <sc-if value="{{ g.menu.menuOuvert }}" hint-placeholder-val="{{ false }}">
+            <div style="{{ g.menu.menuBoite }}" onClick="{{ g.menu.stop }}">
+              <div style="{{ g.menu.menuGrille }}">
+                <sc-for list="{{ g.menu.menuItems }}" as="m" hint-placeholder-count="10">
+                  <button onClick="{{ m.pick }}" style="{{ m.style }}">{{ m.nom }}</button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+            </div>
           </sc-if>
           <sc-if value="{{ g.estPct }}" hint-placeholder-val="{{ false }}">
             <button onClick="{{ g.next }}" style="height: 26px; display: flex; align-items: center; gap: 8px; background: transparent; border: 0; padding: 0; color: #ECEFF1; font-size: 13px">
@@ -308,6 +459,7 @@ input::placeholder{color:#8E979F}
       <sc-if value="{{ aDuPlus }}" hint-placeholder-val="{{ true }}">
         <button onClick="{{ togglePlus }}" onMouseEnter="{{ aidePlus }}" style="height: 26px; padding: 0 10px; background: transparent; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; white-space: nowrap">{{ plusTexte }}</button>
       </sc-if>
+      </sc-if>
     </div>
   </div>
 
@@ -315,7 +467,7 @@ input::placeholder{color:#8E979F}
   <div style="height: 26px; flex: 0 0 26px; border-top: 1px solid #3A4047; display: flex; align-items: center; padding: 0 16px; font-size: 12px; color: #8E979F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ aide }}</div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"vue":{"editor":"enum","options":["chef","pupitre"],"default":"chef"},"$preview":{"width":1100,"height":880}}'>
+<script type="text/x-dc" data-dc-script data-props='{"vue":{"editor":"enum","options":["chef","pupitre"],"default":"chef"},"partition":{"editor":"enum","options":["noir","papier"],"default":"noir"},"$preview":{"width":1100,"height":880}}'>
 const L = {"motifs":["Plaque","Blanches","Noires","Croches","Doubles croches","Folk","Train beat","Croches rock","Gallop","Valse","Stride","Boom-chicka country","Polka","Skank reggae","Skank ska","Bubble, orgue reggae","Stab house","Ghost","Funk en doubles","Tresillo","Tumbao","Habanera","Montuno sur clave 2-3","Clave son 3-2","Clave son 2-3","Clave rumba 3-2","Cloche standard en 12/8","Bossa nova, guitare","Dembow","Cumbia","Rumba flamenca","Charleston","Valse jazz","Pompe manouche","Shuffle","Ternaire lent","Arpege montant en croches","Arpege descendant en croches","Basse d'Alberti"],
 "jeux":["Suivre le motif","Tenue","Pédale","Pulsée","Contretemps","Croches","Octaves","Fondamentale-quinte","Fondamentale-quinte-octave","Arpège 1-3-5","Poussée","Reggae","Tumbao","Funk","Shuffle","Marchante"],
 "patrons":["House simple","House (NI)","Techno simple","Techno roulante","Rock simple","Rock (NI)","Funk (NI)","Boom bap simple","Hip-hop (NI)","Trap simple","Trap (NI)","Drum and bass two-step","Drum and bass (NI)","Reggae steppers simple","Reggae one drop","Reggae steppers","Dembow","Bossa nova","Blues shuffle","Jazz swing"],
@@ -324,7 +476,7 @@ const L = {"motifs":["Plaque","Blanches","Noires","Croches","Doubles croches","F
 "formesParties":[["boucle"],["intro","couplet","refrain","couplet","refrain","refrain","outro"],["intro","couplet","refrain","couplet","refrain","pont","refrain","outro"],["intro","couplet","pre-refrain","refrain","post-refrain","couplet","pre-refrain","refrain","post-refrain","pont","refrain","outro"],["intro","a","a","b","a","outro"],["intro","couplet","couplet","couplet","couplet","outro"],["intro","grille","grille","grille","grille","outro"],["intro","couplet","refrain","couplet","refrain","pont","couplet","refrain","outro"],["intro","montee","drop","break","montee","drop","outro"],["intro","theme","solo","solo","solo","theme","coda"],["a","b","a","c","a"]],
 "styles":["Pop rock","Jazz","Blues","Latin","Folk","Soul funk","Classique","Electro","Hip-hop","Reggae","Metal","Punk"],
 "toniques":["Do","Do#","Ré","Ré#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"],
-"prog":[["i iv i iv",29.5,"navette, plagale, sans V"],["i VII VI VII",17.2,"éolienne, navette, sans V"],["i VII i VII",11.5,"navette, sans V"],["i v i v",6.2,"navette, sans V"],["i III i III",5.2,"navette, sans V"],["i VI i VII",2.9,"sans V"],["i VII i VI",2.9,"sans V"],["i v iv v",2.3,"sans V"]],
+"prog":[["i VI VI VII", 15.2, "éolienne, sans V"], ["i VI VII VII", 13.0, "éolienne, sans V"], ["i iv i iv", 12.5, "navette, plagale, sans V"], ["i VII VI VII", 9.1, "éolienne, navette, sans V"], ["i VII i VII", 6.1, "navette, sans V"], ["i iv iv iv", 4.4, "navette, plagale, sans V"], ["i VII VII VI", 4.4, "sans V"], ["i VII VI VI", 3.7, "sans V"], ["i VII VII VII", 3.4, "navette, sans V"], ["i v i v", 3.0, "navette, sans V"], ["i v v v", 2.3, "navette, sans V"], ["i iv iv v", 1.7, "quintes, sans V"], ["i VI i VII", 1.5, "sans V"], ["i iv v v", 1.5, "quintes, sans V"], ["i v iv v", 1.1, "sans V"], ["i III i III", 1.0, "navette, sans V"], ["i v VI VII", 0.9, "éolienne, sans V"], ["i VII i VI", 0.9, "sans V"], ["i III III VI", 0.8, "sans V"], ["i III III III", 0.8, "navette, sans V"]],
 "arpege_ordre":["Montant","Descendant","Montant-descendant","Montant-descendant répété","Convergent","Divergent","Pivot grave","Pivot aigu","Alberti","Mélange"],
 "arpege_vitesse":["1/4","1/4 pointée","1/4 triolet","1/8","1/8 pointée","1/8 triolet","1/16","1/16 pointée","1/16 triolet","1/32","1/32 triolet"],
 "melodie_densite":["Rondes","Blanches","Noires","Croches"],
@@ -339,11 +491,13 @@ const PHRASES = ["1","2","3","4","5","6","7","8","9","10","11","12","13","14","1
 const PCTS = [0, 10, 25, 50, 75, 100];
 
 const ROLES = [
-  { id: "accords", nom: "Accords", quoi: "motif", liste: L.motifs, def: 0, aide: "Motif d'accords : comment chaque accord est joué pendant sa durée. Curseur : du plus simple au plus dense ; menu : par familles." },
-  { id: "basse", nom: "Basse", quoi: "jeu", liste: L.jeux, def: 7, aide: "Jeu de basse : comment la basse joue chaque accord (Suivre le motif, Tenue, Pédale, Pulsée... Marchante)." },
-  { id: "arpege", nom: "Arpège", quoi: "ordre", liste: L.arpege_ordre, def: 0, aide: "Ordre d'arpège : dans quel ordre l'arpège joue les notes de l'accord." },
-  { id: "melodie", nom: "Mélodie", quoi: "densité", liste: L.melodie_densite, def: 0, aide: "Densité de la mélodie, des rondes aux croches." },
-  { id: "batterie", nom: "Batterie", quoi: "rythme", liste: L.patrons, def: 4, aide: "Rythme de batterie (avant : « Patron »), relevé dans une source par style, du plus simple au plus dense." }
+  { id: "accords", couleur: "#4F8FE0", encre: "#2A62AD", nom: "Accords", quoi: "motif", liste: L.motifs, def: 0, aide: "Motif d'accords : comment chaque accord est joué pendant sa durée. Curseur : du plus simple au plus dense ; menu : par familles." },
+  { id: "basse", couleur: "#A274E0", encre: "#6E3FB0", nom: "Basse", quoi: "jeu", liste: L.jeux, def: 7, aide: "Jeu de basse : comment la basse joue chaque accord (Suivre le motif, Tenue, Pédale, Pulsée... Marchante)." },
+  { id: "arpege", couleur: "#2BB3A3", encre: "#0F7C70", nom: "Arpège", quoi: "ordre", liste: L.arpege_ordre, def: 0, aide: "Ordre d'arpège : dans quel ordre l'arpège joue les notes de l'accord." },
+  { id: "melodie", couleur: "#E3C043", encre: "#94700A", nom: "Mélodie", quoi: "densité", liste: L.melodie_densite, def: 0, aide: "Densité de la mélodie, des rondes aux croches." },
+  { id: "nappe", couleur: "#6DB35B", encre: "#3E7A30", nom: "Nappe", quoi: "motif", liste: ["Tenue","Par accord","Par mesure"], def: 0, aide: "Motif de la nappe : Tenue (chaque voix tient, une note commune continue), Par accord (toutes repartent), Par mesure (à chaque barre)." },
+  { id: "contrechant", couleur: "#C9A27A", encre: "#86603A", nom: "Contrechant", quoi: "jeu", liste: ["Notes longues","Complémentaire","Réponse"], def: 1, aide: "Jeu du contrechant : Notes longues (une note par accord), Complémentaire (il bouge quand la mélodie tient ou se tait), Réponse (seulement dans ses silences)." },
+  { id: "batterie", couleur: "#E2607F", encre: "#B0364F", nom: "Batterie", quoi: "rythme", liste: L.patrons, def: 4, aide: "Rythme de batterie (avant : « Patron »), relevé dans une source par style, du plus simple au plus dense." }
 ];
 
 // Reglages par role : en facade (4 au plus) et derriere "Plus" (PALIER-5.md, section 4).
@@ -376,6 +530,15 @@ const REGLAGES = {
       { id: "silences", label: "Silences", type: "pct", def: 0, aide: "Chance qu'une note d'au moins un temps s'arrête à sa moitié et laisse un silence." },
       { id: "repetees", label: "Notes répétées", type: "seg", opts: ["Rejouées","Liées"], def: 1, aide: "Deux mêmes notes qui se suivent : une seule note tenue, ou la note repart." },
       { id: "glide", label: "Glide", type: "seg", opts: ["Éteint","Allumé"], def: 0, aide: "Allumé : deux notes qui se suivent se chevauchent un peu, pour le portamento d'un synthé mono." } ] },
+  nappe: { facade: [
+      { id: "nappeVoix", label: "Voix", type: "seg", opts: ["3","4","5","6"], def: 1, aide: "Nombre de voix de la nappe. Tous les sons de l'accord sonnent ; au-delà, repris à l'octave." },
+      { id: "nappeOuv", label: "Ouverture", type: "seg", opts: ["Serrée","Ouverte","Large"], def: 1, aide: "Serrée : dans une octave. Ouverte : drop 2. Large : drop 2 + 4." },
+      { id: "nappePlace", label: "Place", type: "seg", opts: ["Autour","Au-dessus"], def: 0, aide: "Autour : registre des accords. Au-dessus : une octave plus haut." } ],
+    plus: [] },
+  contrechant: { facade: [
+      { id: "ccPlace", label: "Place", type: "seg", opts: ["Dessous","Dessus"], def: 0, aide: "Dessous : vers une octave sous la mélodie, en fond. Dessus : au-dessus d'elle (descant)." },
+      { id: "ccContraire", label: "Contraire", type: "pct", pas: [0, 25, 50, 60, 75, 100], def: 3, aide: "Poids du mouvement contraire face à la mélodie (quand elle monte, il descend)." } ],
+    plus: [] },
   batterie: { facade: [
       { id: "vitB", label: "Vitesse", type: "seg", opts: ["/4","/2","x1","x2","x4"], def: 2, aide: "Vitesse de lecture du rythme, calée sur la mesure." },
       { id: "remplissage", label: "Remplissage", type: "seg", opts: ["Aucun","4","8","Cycle"], def: 0, aide: "Une mesure de remplissage (fill) toutes les 4 ou 8 mesures, ou à la fin du cycle." } ],
@@ -383,41 +546,56 @@ const REGLAGES = {
       { id: "bk", label: "Basse et kick", type: "seg", opts: ["Libre","Suit","Évite"], def: 0, aide: "Comment la basse (un jeu de basse choisi) se cale sur le kick." } ] }
 };
 
+// Menus deroulants en colonnes (retour de Fx du 07/12) : remplis colonne par colonne.
+const DEROULE = {
+  tonique: { titre: "Tonique", liste: "toniques", cle: "tonique", lignes: 3, col: 52, x: 0 },
+  mode: { titre: "Mode : diatoniques du plus sombre au plus lumineux, puis les autres", liste: "modes", cle: "modeMusical", lignes: 9, col: 230, x: 70 },
+  forme: { titre: "Forme du morceau, de la plus courante à la plus rare", liste: "formes", cle: "forme", lignes: 6, col: 220, x: 0 }
+};
+
+const ENTETE = [
+  { id: "changements", label: "Changements", opts: ["Direct","Mesure","Cycle"], aide: "Avant : « Redémarrage ». Quand un changement s'entend : tout de suite, au début de la mesure suivante, ou au retour du cycle." },
+  { id: "chiffrage", label: "Chiffrage", pref: true, opts: ["Classique","Moderne"], aide: "Classique : lu dans la gamme (VII en la mineur). Moderne : rapporté au majeur (♭VII). Affichage seulement." },
+  { id: "port", label: "Port MIDI", pref: true, opts: ["Coupé","Bouclage 1"], aide: "Envoie aussi la sortie sur un port MIDI du système. Réglé une fois." }
+];
+
 const INSTANCE = [
-  { id: "envoie", label: "Envoie", opts: ["Ce rôle","Tous les rôles"], aide: "Avant : « Sortie ». Ce rôle : la partie choisie, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, batterie 10). Tous les rôles : chaque rôle posé et non muet." },
-  { id: "chiffrage", label: "Chiffrage", opts: ["Classique","Moderne"], aide: "Classique : lu dans la gamme (VII en la mineur). Moderne : rapporté au majeur (bVII). Affichage seulement." },
-  { id: "changements", label: "Changements", opts: ["Tout de suite","À la mesure","Au cycle"], aide: "Avant : « Redémarrage ». Quand un changement s'entend : tout de suite, au début de la mesure suivante, ou au retour du cycle." },
-  { id: "port", label: "Port MIDI", opts: ["Coupé","Bouclage 1"], aide: "Envoie aussi la sortie sur un port MIDI du système. Réglé une fois." }
 ];
 
 const PAGES = [
-  { nom: "Jeu", knobs: [["Commune → Rare","50 %",0.5],["Accords","4",0.33],["Sons","Triades",0],["Conduite","Classique",0],["Motif","Plaque",0],["Durée","4 mesures",1],["Communes","Tenues",0],["Tonique","La",0.82]] },
+  { nom: "Jeu", knobs: [["Preset","3 / 8",0.29],["Accords","4",0.33],["Sons","Triades",0],["Conduite","Classique",0],["Motif","Plaque",0],["Durée","4 mesures",1],["Communes","Tenues",0],["Tonique","La",0.82]] },
   { nom: "Rythme", knobs: [["Rythme","Rock simple",0.2],["Remplissage","Aucun",0],["Basse et kick","Libre",0],["Jeu de basse","Fond.-quinte",0.45],["Approche","Selon le jeu",0],["Vitesse arp.","1/4",0],["Longueur arp.","10 %",0.1],["Changements","Tout de suite",0]] },
   { nom: "Mélodie", knobs: [["Densité","Rondes",0],["Étendue","Mi3 à Ré#4",0],["Phrase","4 mesures",0.2],["Ornements","0 %",0],["Forme","Égale",0],["Passage","0 %",0],["Silences","0 %",0],["Mouvement","0 %",0]] },
-  { nom: "Libre", knobs: [["Macro 1","libre",0],["Macro 2","libre",0],["Macro 3","libre",0],["Macro 4","libre",0],["Macro 5","libre",0],["Macro 6","libre",0],["Macro 7","libre",0],["Macro 8","libre",0]] }
+  { nom: "Libre", knobs: [["Macro 1","",0],["Macro 2","",0],["Macro 3","",0],["Macro 4","",0],["Macro 5","",0],["Macro 6","",0],["Macro 7","",0],["Macro 8","",0]] }
 ];
 
 // Notes d'illustration sur 4 cases (la mineur, sol majeur, la mineur, sol majeur). pas : 0 = ligne du bas, 8 = ligne du haut.
 function notesDe(role) {
   const n = [];
-  const am = [0, 2], tri = [[3,5,7],[2,4,6]];
+  // [case, position dans la mesure, pas sur la portee (0 = ligne du bas), duree, figure (r ronde, b blanche, bp blanche pointee, n noire, c croche, x cymbale), hampe en haut]
+  const tri = [[3,5,7],[2,4,6]];
   for (let k = 0; k < 4; k++) {
     const g = k % 2;
-    if (role === "accords") tri[g].forEach(function (p) { n.push([k, 0.06, p, 0.86]); });
-    if (role === "basse") for (let t = 0; t < 4; t++) n.push([k, 0.06 + t * 0.235, (t % 2 === 0) ? (g ? 0 : 1) : (g ? 4 : 5), 0.12]);
-    if (role === "arpege") { const s = g ? [2,4,6,4] : [3,5,7,5]; for (let t = 0; t < 4; t++) n.push([k, 0.06 + t * 0.235, s[t], 0.1]); }
+    if (role === "accords") tri[g].forEach(function (p) { n.push([k, 0.08, p, 1, "r"]); });
+    if (role === "basse") for (let t = 0; t < 4; t++) n.push([k, 0.08 + t * 0.23, (t % 2 === 0) ? (g ? 0 : 1) : (g ? 4 : 5), 0.25, "n"]);
+    if (role === "arpege") { const s = g ? [2,4,6,4,2,4,6,4] : [3,5,7,5,3,5,7,5]; for (let t = 0; t < 8; t++) n.push([k, 0.07 + t * 0.115, s[t], 0.125, "c", undefined, k * 10 + Math.floor(t / 2)]); }
     if (role === "melodie") {
-      const m = [[[0.06,1,0.42],[0.55,4,0.4]],[[0.06,6,0.2],[0.3,4,0.2],[0.55,6,0.2],[0.8,5,0.14]],[[0.06,5,0.55],[0.7,3,0.24]],[[0.06,4,0.86]]][k];
-      m.forEach(function (x) { n.push([k, x[0], x[1], x[2]]); });
+      const m = [[[0.08,1,"b"],[0.55,4,"b"]],[[0.08,6,"n"],[0.31,4,"n"],[0.54,6,"n"],[0.77,5,"n"]],[[0.08,5,"bp"],[0.77,3,"n"]],[[0.08,4,"r"]]][k];
+      m.forEach(function (x) { n.push([k, x[0], x[1], 0, x[2]]); });
+    }
+    if (role === "nappe") (g ? [1,3,5,7] : [2,4,6,8]).forEach(function (q) { n.push([k, 0.08, q, 1, "r"]); });
+    if (role === "contrechant") {
+      const m = [[[0.08,3,"b"],[0.55,2,"b"]],[[0.08,1,"r"]],[[0.08,2,"b"],[0.55,1,"b"]],[[0.08,0,"r"]]][k];
+      m.forEach(function (x) { n.push([k, x[0], x[1], 0, x[2]]); });
     }
     if (role === "batterie") {
-      for (let t = 0; t < 8; t++) n.push([k, 0.04 + t * 0.12, 8, 0, "x"]);
-      n.push([k, 0.04, 0, 0]); n.push([k, 0.52, 0, 0]); n.push([k, 0.28, 4, 0]); n.push([k, 0.76, 4, 0]);
+      for (let t = 0; t < 8; t++) n.push([k, 0.07 + t * 0.115, 9, 0.125, "x", true, k * 10 + Math.floor(t / 2)]);
+      n.push([k, 0.07, 1, 0.25, "n", false]); n.push([k, 0.53, 1, 0.25, "n", false]); n.push([k, 0.30, 5, 0.25, "n", true]); n.push([k, 0.76, 5, 0.25, "n", true]);
     }
   }
   return n;
 }
-const NOTES = { accords: notesDe("accords"), basse: notesDe("basse"), arpege: notesDe("arpege"), melodie: notesDe("melodie"), batterie: notesDe("batterie") };
+const NOTES = { nappe: notesDe("nappe"), contrechant: notesDe("contrechant"), accords: notesDe("accords"), basse: notesDe("basse"), arpege: notesDe("arpege"), melodie: notesDe("melodie"), batterie: notesDe("batterie") };
 const AIDE_DEFAUT = "Survoler un réglage : son aide s'affiche ici (dans la 0.1.19, ce pied répétait l'état déjà affiché en haut).";
 
 class Component extends DCLogic {
@@ -425,11 +603,11 @@ class Component extends DCLogic {
     super(props);
     const v = {};
     Object.keys(REGLAGES).forEach(function (r) { REGLAGES[r].facade.concat(REGLAGES[r].plus).forEach(function (c) { v[c.id] = c.def; }); });
-    INSTANCE.forEach(function (c) { v[c.id] = 0; });
+    INSTANCE.concat(ENTETE).forEach(function (c) { v[c.id] = 0; });
     const motifs = {};
     ROLES.forEach(function (r) { motifs[r.id] = r.def; });
-    this.state = { mode: null, joue: "accords", affiche: "melodie", plus: {}, menuJoue: false, macros: true, page: 0,
-      tonique: 9, modeMusical: 2, forme: 1, partie: 1, enchainer: false, styles: { 0: true }, prog: 2,
+    this.state = { mode: null, joue: "accords", affiche: props.vue === "pupitre" ? "accords" : "melodie", plus: {}, menuJoue: false, tous: false, macros: true, page: 3,
+      tonique: 9, modeMusical: 2, forme: 1, partie: 1, enchainer: false, styles: { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true }, prog: 4,
       cycle: ["i","VII","i","VII"], caseOuverte: -1, dureeCase: {}, motifCase: {}, deplie: {}, v: v, motifs: motifs, aide: AIDE_DEFAUT };
   }
 
@@ -438,6 +616,24 @@ class Component extends DCLogic {
     const mode = s.mode || this.props.vue || "chef";
     const chef = mode === "chef";
     const set = function (patch) { return function () { self.setState(patch); }; };
+    // Menus deroulants generiques (retour de Fx du 08/12) : tout ce qui a une fleche ouvre un menu, en colonnes au-dela de 10 choix.
+    const menuPop = function (cle, opts, cur, choisirIdx, place) {
+      const ouvert = s.menuOuvert === cle;
+      const lignes = Math.min(10, opts.length), cols = Math.ceil(opts.length / lignes);
+      const pos = (place && place.haut ? "bottom: 30px; " : "top: 30px; ") + (place && place.droite ? "right: 0px; " : "left: 0px; ");
+      return {
+        menuOuvert: ouvert,
+        toggle: set({ menuOuvert: ouvert ? null : cle, deroule: null }),
+        stop: function () {},
+        menuBoite: "position: absolute; " + pos + "z-index: 40; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.5)",
+        menuGrille: "display: grid; grid-auto-flow: column; grid-template-rows: repeat(" + lignes + ", auto); grid-auto-columns: minmax(" + (cols > 1 ? 150 : 120) + "px, auto); gap: 1px 8px",
+        menuItems: opts.map(function (nom, i) {
+          const on = i === cur;
+          return { nom: nom, pick: function () { const p = choisirIdx(i); p.menuOuvert = null; self.setState(p); },
+            style: "height: 22px; padding: 0 8px; text-align: left; border: 0; border-radius: 3px; font-size: 13px; white-space: nowrap; color: #ECEFF1; " + (on ? "background: #3A4047; box-shadow: inset 2px 0 0 #FF5B1F" : "background: transparent") };
+        })
+      };
+    };
     const dire = function (t) { return function () { self.setState({ aide: t }); }; };
     const role = function (id) { return ROLES.filter(function (r) { return r.id === id; })[0]; };
     const segStyle = function (on) {
@@ -446,40 +642,102 @@ class Component extends DCLogic {
     };
     const dot = function (on) { return "width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; background: " + (on ? "#FF5B1F" : "transparent"); };
     const affiche = s.affiche;
+    const papierOn = (s.theme || self.props.partition || "noir") === "papier";
 
+    // Armure du mode (diatoniques exacts ; les autres modes : celle du mineur ou du majeur de meme tonique).
+    const DECALAGES = [11, 4, 9, 2, 7, 0, 5];
+    const nomMode = L.modes[s.modeMusical];
+    const dec = s.modeMusical < 7 ? DECALAGES[s.modeMusical] : (/ineur|Phryg|Locr|Dorien|Altér|olien/.test(nomMode) ? 9 : 0);
+    const majeur = (s.tonique - dec + 12) % 12;
+    const QUINTES = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 1: -5, 8: -4, 3: -3, 10: -2, 5: -1 };
+    const nq = QUINTES[majeur];
+    const armure = { diese: nq > 0, pas: nq > 0 ? [8, 5, 9, 6, 3, 7, 4].slice(0, nq) : [4, 7, 3, 6, 2, 5, 1].slice(0, -nq) };
+    const decal = 28 + armure.pas.length * 7 + 24;
     // Partition : lignes, notes, portees repliees du pupitre.
     const rows = ROLES.map(function (r) {
-      const ouvert = chef || r.id === s.joue || !!s.deplie[r.id];
+      const ouvert = s.solo ? r.id === s.solo : (chef || r.id === s.joue || !!s.deplie[r.id]);
       const estAffiche = r.id === affiche;
       const batt = r.id === "batterie";
-      const lignes = [0,1,2,3,4].map(function (i) {
-        return { style: "position: absolute; left: 0px; right: 0px; height: 1px; background: " + (batt && i === 4 ? "#8E979F" : "#3A4047") + "; top: " + (20 + i * 15) + "%" };
+      // Rendu partition (retour de Fx du 08/12) : papier, encre, figures de note, barres de mesure.
+      const papier = papierOn;
+      const encre = papier ? r.encre : r.couleur, trait5 = papier ? "#7A746A" : "#4A5058";
+      // Position dans la mesure apres l'en-tete de portee (cle, armure, 4/4) : decal px reserves a gauche.
+      const X = function (pc, px) { return "calc(" + decal + "px + (100% - " + decal + "px) * " + (pc / 100) + (px ? " + " + px + "px" : "") + ")"; };
+      const lignes = [{ style: "position: absolute; left: " + decal + "px; width: calc((100% - " + decal + "px) * 0.25); top: 0px; bottom: 0px; background: rgba(255,91,31,0.10)" }].concat([0,1,2,3,4].map(function (i) {
+        return { style: "position: absolute; left: 0px; right: 0px; height: 1px; background: " + trait5 + "; top: " + (20 + i * 15) + "%" };
+      })).concat([25, 50, 75, 100].map(function (pc) {
+        return { style: "position: absolute; top: 20%; height: 60%; width: 1px; background: " + trait5 + "; left: " + X(pc, -1) };
+      })).concat([{ style: "position: absolute; top: 20%; height: 60%; width: 1px; background: " + trait5 + "; left: 0px" }]);
+      // Cle (sol, fa ou batterie), armure, 4/4. Positions en pas (0 = ligne du bas, 2 par interligne).
+      const cle = batt ? "\u{1D125}" : (r.id === "basse" ? "\u{1D122}" : "\u{1D11E}");
+      const posCle = batt ? 50 : (r.id === "basse" ? 35 : 65);
+      const signe = function (txt, topPc, leftPx, taille, extra) { return { txt: txt, style: "position: absolute; left: " + leftPx + "px; top: " + topPc + "%; transform: translateY(-50%); line-height: 1; color: " + encre + "; font-size: " + taille + "; white-space: nowrap; " + (extra || "") }; };
+      const signes = [signe(cle, posCle, 4, batt ? "40cqh" : "62cqh", "font-family: 'Noto Music', serif; transform: translateY(-58%)")];
+      if (!batt) armure.pas.forEach(function (q, i) { signes.push(signe(armure.diese ? "\u266F" : "\u266D", 80 - (r.id === "basse" ? q - 2 : q) * 7.5, 26 + i * 7, "20cqh", "font-family: 'Noto Music', serif")); });
+      const xMesure = 28 + (batt ? 0 : armure.pas.length * 7) + 2;
+      signes.push(signe("4", 42.5 - 7.5, xMesure, "28cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
+      signes.push(signe("4", 72.5 - 7.5, xMesure, "28cqh", "font-family: Georgia, 'Times New Roman', serif; font-weight: 700"));
+      // Groupes ligatures (croches par 2) : sens et bout de hampe communs.
+      const L26 = "min(26px, 26%)";
+      const groupes = {};
+      NOTES[r.id].forEach(function (x) { if (x[6] !== undefined) (groupes[x[6]] = groupes[x[6]] || []).push(x); });
+      const infoGroupe = {};
+      const ligatures = [];
+      Object.keys(groupes).forEach(function (gid) {
+        const gr = groupes[gid];
+        const tops = gr.map(function (x) { return 80 - x[2] * 7.5; });
+        const moy = gr.reduce(function (sm, x) { return sm + x[2]; }, 0) / gr.length;
+        const haut = gr[0][5] !== undefined ? gr[0][5] : moy < 4;
+        const bout = batt ? (haut ? "3%" : "97%") : (haut ? "calc(" + Math.min.apply(null, tops) + "% - " + L26 + ")" : "calc(" + Math.max.apply(null, tops) + "% + " + L26 + ")");
+        infoGroupe[gid] = { haut: haut, bout: bout };
+        const xs = gr.map(function (x) { return (x[0] + x[1]) * 25; });
+        const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+        ligatures.push({ style: "position: absolute; height: 3px; background: " + encre + "; left: " + X(x0, haut ? 4 : -5.5) + "; width: calc((100% - " + decal + "px) * " + ((x1 - x0) / 100) + " + 1.5px); top: " + (haut ? bout : "calc(" + bout + " - 3px)") });
       });
       const notes = NOTES[r.id].map(function (x) {
-        const joue = x[0] === 0;
-        const coul = joue ? "#FF5B1F" : "#ECEFF1";
-        const left = (x[0] + x[1]) * 25, top = 80 - x[2] * 7.5, w = x[3] * 25;
-        const tete = x[4] === "x"
-          ? "position: absolute; left: " + left + "%; top: " + top + "%; width: 7px; height: 7px; transform: translate(-50%, -50%) rotate(45deg); border: 1.5px solid " + coul + "; border-left: 0; border-top: 0; box-sizing: border-box"
-          : "position: absolute; left: " + left + "%; top: " + top + "%; width: 9px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%) rotate(-20deg); background: " + coul;
-        const trait = "position: absolute; left: " + left + "%; top: " + top + "%; width: " + w + "%; height: 2px; transform: translateY(-50%); background: " + (joue ? "#FF5B1F" : "#8E979F") + "; opacity: " + (w > 0 ? 0.6 : 0);
-        return { tete: tete, trait: trait };
+        const coul = encre;
+        const fig = x[4];
+        const pc = (x[0] + x[1]) * 25, top = 80 - x[2] * 7.5;
+        const creuse = fig === "r" || fig === "b" || fig === "bp";
+        const tete = fig === "x"
+          ? "position: absolute; left: " + X(pc) + "; top: " + top + "%; width: 9px; height: 9px; transform: translate(-50%, -50%); background: linear-gradient(45deg, transparent 42%, " + coul + " 42%, " + coul + " 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, " + coul + " 42%, " + coul + " 58%, transparent 58%)"
+          : "position: absolute; left: " + X(pc) + "; top: " + top + "%; width: 11px; height: 8px; border-radius: 50%; box-sizing: border-box; transform: translate(-50%, -50%) rotate(-20deg); " + (creuse ? "border: 2px solid " + coul + "; background: transparent" : "background: " + coul);
+        const ig = x[6] !== undefined ? infoGroupe[x[6]] : null;
+        const haut = ig ? ig.haut : (x[5] !== undefined ? x[5] : x[2] < 4);
+        // Hampes contenues dans la portee de la voix.
+        let hTop, hHaut;
+        if (ig) {
+          hTop = haut ? ig.bout : top + "%";
+          hHaut = haut ? "calc(" + top + "% - " + ig.bout + ")" : "calc(" + ig.bout + " - " + top + "%)";
+        } else {
+          hTop = batt ? (haut ? "3%" : top + "%") : (haut ? "calc(" + top + "% - " + L26 + ")" : top + "%");
+          hHaut = batt ? (haut ? (top - 3) + "%" : (97 - top) + "%") : L26;
+        }
+        const trait = fig === "r" ? "display: none"
+          : "position: absolute; width: 1.5px; height: " + hHaut + "; background: " + coul + "; left: " + X(pc, haut ? 4 : -5.5) + "; top: " + hTop;
+        const finHampe = haut ? hTop : (batt ? "calc(97% - 11px)" : "calc(" + top + "% + " + L26 + " - 11px)");
+        const drapeau = (!ig && (fig === "c" || fig === "x"))
+          ? "position: absolute; width: 6px; height: 11px; box-sizing: border-box; border-right: 1.5px solid " + coul + "; left: " + X(pc, haut ? 5 : -4) + "; top: " + finHampe + "; " + (haut ? "border-top-right-radius: 6px 11px" : "border-bottom-right-radius: 6px 11px")
+          : "display: none";
+        const point = fig === "bp" ? "position: absolute; width: 3px; height: 3px; border-radius: 50%; background: " + coul + "; left: " + X(pc, 9) + "; top: calc(" + top + "% - 4px)" : "display: none";
+        return { tete: tete, trait: trait, drapeau: drapeau, point: point };
       });
       return {
-        nom: r.nom, ouvert: ouvert, replie: !ouvert, lignes: lignes, notes: notes,
+        nom: r.nom, ouvert: ouvert, replie: !ouvert, lignes: lignes, notes: notes, signes: signes, ligatures: ligatures,
+        cadrePortee: "position: absolute; left: 0px; right: 0px; top: 50%; transform: translateY(-50%); height: min(100%, 90px); container-type: size",
+        portee: "flex: 1 1 0px; position: relative; height: 100%; overflow: hidden; " + (ouvert ? "background: " + (papierOn ? "#F4F0E6" : "#060708") + "; border-radius: 2px; margin: 2px 0" : ""),
         dot: dot(r.id === s.joue),
-        nomStyle: "font-size: 14px; " + (estAffiche ? "color: #ECEFF1; font-weight: 600" : "color: #8E979F"),
+        nomStyle: "font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: " + r.couleur + "; " + (estAffiche ? "font-weight: 600" : "opacity: 0.75"),
         boite: "display: flex; cursor: pointer; position: relative; z-index: 1; box-sizing: border-box; border-radius: 3px; "
           + (ouvert ? "flex: 1 1 0px; min-height: 0; " : "flex: 0 0 26px; ")
-          + (estAffiche ? "box-shadow: inset 0 0 0 1px #8E979F" : ""),
+          + "border-left: 3px solid " + r.couleur + "; "
+          + (estAffiche ? "box-shadow: inset 0 0 0 1px " + r.couleur : ""),
         afficher: function () {
-          const d = Object.assign({}, s.deplie);
-          if (!chef && r.id !== s.joue && ouvert && r.id === affiche) { d[r.id] = false; self.setState({ deplie: d, affiche: s.joue, aide: "Portée " + r.nom + " repliée." }); return; }
-          if (!chef && r.id !== s.joue) d[r.id] = true;
-          self.setState({ affiche: r.id, deplie: d, aide: "Portée " + r.nom + " affichée : ses réglages sont en bas. Ce clic ne change pas le rôle joué (menu « joue » en haut)." + (chef ? "" : " Reclic : la replier.") });
+          if (s.solo === r.id) { self.setState({ solo: null, deplie: {}, affiche: chef ? r.id : s.joue, aide: "Toutes les portées dépliées." }); return; }
+          self.setState({ solo: r.id, affiche: r.id, aide: "Portée " + r.nom + " seule, en grand ; les autres repliées (clic sur l'une : y passer). Reclic sur " + r.nom + " : tout déplier. Ses réglages sont en bas ; le rôle joué ne change pas." });
         },
         retirable: chef,
-        survol: dire(chef ? "Clic sur une portée : l'afficher (ses réglages en bas). Le rôle JOUÉ se choisit en haut, à droite du titre. Muet et retirer : au survol du nom." : "Pupitre : sa portée ouverte, les autres repliées. Clic sur une portée repliée : la déplier et voir ses réglages.")
+        survol: dire("Clic sur une voix : elle seule, en grand, les autres repliées ; clic sur une autre : y passer ; reclic sur la même : tout déplier. Ses réglages sont en bas. Le rôle joué se choisit en haut (Joue).")
       };
     });
 
@@ -515,11 +773,12 @@ class Component extends DCLogic {
       const g = { label: c.label, estSeg: c.type === "seg", estMenu: c.type === "menu", estPct: c.type === "pct", next: next, survol: dire(c.label + " : " + c.aide) };
       if (c.type === "seg") g.opts = c.opts.map(function (o, i) { return { nom: o, style: segStyle(i === val), pick: function () { const v = Object.assign({}, s.v); v[c.id] = i; self.setState({ v: v }); } }; });
       else g.opts = [];
-      if (c.type === "menu") g.val = c.opts[val];
+      if (c.type === "menu") { g.val = c.opts[val]; g.menu = menuPop("reg-" + c.id, c.opts, val, function (i) { const v = Object.assign({}, s.v); v[c.id] = i; return { v: v }; }, { haut: true }); }
+      else g.menu = { menuOuvert: false, toggle: function () {}, stop: function () {}, menuItems: [], menuBoite: "", menuGrille: "" };
       if (c.type === "pct") {
         const pas = c.pas || PCTS, p = pas[val], f = Math.round(p / pas[pas.length - 1] * 100);
         g.val = p + " %";
-        g.rempli = "position: absolute; left: 0px; top: 0px; height: 2px; background: #FF5B1F; width: " + f + "%";
+        g.rempli = "position: absolute; left: 0px; top: 0px; height: 2px; background: " + ro.couleur + "; width: " + f + "%";
         g.poignee = "position: absolute; top: -6px; width: 2px; height: 14px; background: #ECEFF1; left: " + f + "%";
       }
       return g;
@@ -532,11 +791,13 @@ class Component extends DCLogic {
       return {
         titre: r.nom, quoi: r.quoi, val: r.liste[idx],
         dot: dot(r.id === s.joue),
-        titreStyle: "font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; " + (estAffiche ? "color: #ECEFF1" : "color: #8E979F"),
-        boite: "display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; margin: -6px -8px; border-radius: 3px; cursor: pointer; " + (estAffiche ? "box-shadow: inset 0 0 0 1px #8E979F" : ""),
-        rempli: "position: absolute; left: 0px; top: 7px; height: 2px; background: #FF5B1F; width: " + (f * 100) + "%",
+        titreStyle: "font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: " + r.couleur + "; " + (estAffiche ? "" : "opacity: 0.8"),
+        boite: "display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 6px 7px; margin: -6px -8px; border-radius: 3px; cursor: pointer; border-left: 3px solid " + r.couleur + "; " + (estAffiche ? "box-shadow: inset 0 0 0 1px " + r.couleur : ""),
+        rempli: "position: absolute; left: 0px; top: 7px; height: 2px; background: " + r.couleur + "; width: " + (f * 100) + "%",
+        crans: r.liste.map(function (x, i) { return { style: "position: absolute; top: 5px; width: 1px; height: 6px; background: " + (i <= idx ? r.couleur : "#3A4047") + "; left: " + (n > 1 ? i / (n - 1) * 100 : 0) + "%" }; }),
         poignee: "position: absolute; top: 2px; width: 2px; height: 12px; background: #ECEFF1; left: " + (f * 100) + "%",
         next: function () { const m = Object.assign({}, s.motifs); m[r.id] = (idx + 1) % n; self.setState({ motifs: m, affiche: r.id }); },
+        menu: menuPop("motif-" + r.id, r.liste, idx, function (i) { const m = Object.assign({}, s.motifs); m[r.id] = i; return { motifs: m, affiche: r.id }; }, { haut: true, droite: colRoles.indexOf(r) >= 2 }),
         afficher: function () { self.setState({ affiche: r.id }); },
         survol: dire(r.aide + " (" + n + " choix ; ici un clic passe au suivant.)")
       };
@@ -546,7 +807,7 @@ class Component extends DCLogic {
     const knobs = page.knobs.map(function (k) {
       const deg = -135 + 270 * k[2];
       return { nom: k[0], val: k[1], survol: dire("Macro « " + k[0] + " » (page " + page.nom + ") : pilote son réglage dans sa plage. Clic dans le plugin : voir, assigner, régler les plages."),
-        aiguille: "position: absolute; left: 12px; top: 1px; width: 2px; height: 12px; border-radius: 1px; transform-origin: 1px 12px; background: " + (k[2] > 0 ? "#FF5B1F" : "#8E979F") + "; transform: rotate(" + deg + "deg)" };
+        aiguille: "position: absolute; left: 12px; top: 1px; width: 2px; height: 12px; border-radius: 1px; transform-origin: 1px 12px; background: " + (k[2] > 0 ? "#ECEFF1" : "#8E979F") + "; transform: rotate(" + deg + "deg)" };
     });
 
     const formeParties = L.formesParties[s.forme];
@@ -554,19 +815,20 @@ class Component extends DCLogic {
     const pads = (boucle ? ["1","2","3","4","5","6","7","8"] : formeParties.map(function (p) { return PARTIES[p] || p; })).map(function (nom, i) {
       const on = i === s.partie;
       return { nom: nom, pick: set({ partie: i }),
-        style: "flex: 1 1 0px; min-width: 0; height: 28px; border-radius: 3px; font-size: 12px; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; " + (on ? "background: #FF5B1F; color: #0E0F11; border: 1px solid #FF5B1F" : "background: #22262B; color: #ECEFF1; border: 1px solid #3A4047") };
+        style: "flex: 1 1 auto; height: 28px; border-radius: 3px; font-size: 12px; padding: 0 8px; white-space: nowrap; " + (on ? "background: #FF5B1F; color: #0E0F11; border: 1px solid #FF5B1F" : "background: #22262B; color: #ECEFF1; border: 1px solid #3A4047") };
     });
 
     const styles = L.styles.map(function (nom, k) {
       const on = !!s.styles[k];
       return { nom: nom, pick: function () { const st = Object.assign({}, s.styles); st[k] = !on; self.setState({ styles: st }); },
-        style: "height: 22px; padding: 0 2px; border-radius: 3px; font-size: 12px; white-space: nowrap; overflow: hidden; " + (on ? "background: #FF5B1F; color: #0E0F11; border: 1px solid #FF5B1F" : "background: #0E0F11; color: #8E979F; border: 1px solid #3A4047") };
+        style: "height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; line-height: 16px; white-space: nowrap; " + (on ? "background: transparent; color: #ECEFF1; border: 1px solid #8E979F" : "background: transparent; color: #5E666E; text-decoration: line-through; border: 1px solid #2C31370F11; color: #8E979F; border: 1px solid #3A4047") };
     });
     const progs = L.prog.map(function (p, i) {
       const on = i === s.prog;
       return { n: i + 1, ch: p[0], fam: p[2], part: String(p[1]).replace(".", ",") + " %",
+        barre: "position: absolute; left: 0; top: 0; height: 3px; background: #8E979F; width: " + Math.round(Math.min(100, p[1] / L.prog[0][1] * 100)) + "%",
         pick: function () { self.setState({ prog: i, cycle: p[0].split(" "), caseOuverte: -1 }); },
-        style: "display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; border-bottom: 1px solid #3A4047; color: #ECEFF1; " + (on ? "background: #3A4047" : "background: transparent") };
+        style: "display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border: 0; border-bottom: 1px solid #3A4047; color: #ECEFF1; " + (on ? "background: #3A4047" : "background: transparent") };
     });
 
     const caseOuv = s.caseOuverte;
@@ -575,68 +837,125 @@ class Component extends DCLogic {
       return { nom: nom, style: segStyle(i === dureeIdx), pick: function () { const d = Object.assign({}, s.dureeCase); d[caseOuv] = i; self.setState({ dureeCase: d }); } };
     });
     const motifIdx = caseOuv >= 0 && s.motifCase[caseOuv] !== undefined ? s.motifCase[caseOuv] : -1;
+    const motifCaseMenu = menuPop("motifcase", ["= motif du rôle"].concat(L.motifs), motifIdx + 1, function (i) { const m = Object.assign({}, s.motifCase); if (i === 0) delete m[caseOuv]; else m[caseOuv] = i - 1; return { motifCase: m }; }, { droite: caseOuv >= 2 });
 
     const rolesMenu = ROLES.map(function (r) {
-      return { nom: r.nom, dot: dot(r.id === s.joue), pick: set({ joue: r.id, affiche: r.id, menuJoue: false, aide: "Cette piste joue maintenant " + r.nom + ". La portée affichée suit ce choix." }) };
+      return { nom: r.nom, dot: "width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: " + r.couleur + "; " + (!s.tous && r.id === s.joue ? "box-shadow: 0 0 0 2px #22262B, 0 0 0 3px #ECEFF1" : ""), pick: set({ joue: r.id, tous: false, affiche: r.id, menuJoue: false, aide: "Cette piste joue maintenant " + r.nom + ", sur son canal. La portée affichée suit ce choix." }) };
     });
+    rolesMenu.push({ nom: "Tous les rôles", dot: dot(s.tous), pick: set({ tous: true, menuJoue: false, aide: "Cette piste envoie tous les rôles posés et non muets, chacun sur son canal (avant : « Envoie : Tous »)." }) });
 
-    const inst = INSTANCE.map(function (c) {
+    const inst = INSTANCE.concat(ENTETE).map(function (c) {
       const val = s.v[c.id];
       return { label: c.label, val: c.opts[val], survol: dire(c.label + " : " + c.aide),
+        opts: c.opts.map(function (o, i) { return { nom: o, style: segStyle(i === val).replace("padding: 0 10px", "padding: 0 8px"), pick: function () { const v = Object.assign({}, s.v); v[c.id] = i; self.setState({ v: v }); } }; }),
         next: function () { const v = Object.assign({}, s.v); v[c.id] = (val + 1) % c.opts.length; self.setState({ v: v }); } };
     });
 
     return {
       estChef: chef, estPupitre: !chef,
-      joueNom: role(s.joue).nom, afficheNom: ro.nom,
+      joueNom: s.tous ? "Tous les rôles" : role(s.joue).nom, afficheNom: ro.nom, afficheNomStyle: "font-size: 14px; font-weight: 600; color: " + ro.couleur + "; border-left: 3px solid " + ro.couleur + "; padding-left: 6px",
       menuJoue: s.menuJoue, rolesMenu: rolesMenu,
       toggleMenuJoue: set({ menuJoue: !s.menuJoue }),
-      setChef: set({ mode: "chef", menuJoue: false }), setPupitre: set({ mode: "pupitre", menuJoue: false, affiche: s.joue, deplie: {} }),
+      setChef: set({ mode: "chef", menuJoue: false }), setPupitre: set({ mode: "pupitre", menuJoue: false, affiche: s.joue, deplie: {}, solo: null }),
       segChef: segStyle(chef), segPupitre: segStyle(!chef),
-      instance: inst,
+      racine: "width: 1100px; height: 880px; box-sizing: border-box; background: #0E0F11; color: #ECEFF1; font-family: 'Hanken Grotesk', sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative; " + (chef || s.tous ? "" : "border: 3px solid " + role(s.joue).couleur + "; border-radius: 4px"),
+      joueNomStyle: "font-size: 14px; font-weight: 600; color: " + (s.tous ? "#ECEFF1" : role(s.joue).couleur),
+      joueDot: "width: 8px; height: 8px; border-radius: 50%; background: " + (s.tous ? "#ECEFF1" : role(s.joue).couleur),
+      nbPupitres: 4,
+      instance: inst.slice(0, INSTANCE.length),
+      entete: inst.slice(INSTANCE.length).filter(function (c, i) { return !ENTETE[i].pref; }),
+      prefsReglages: inst.slice(INSTANCE.length).filter(function (c, i) { return ENTETE[i].pref; }).concat([{ label: "Partition", survol: dire("Fond de la partition : noir ou papier crème."),
+        opts: ["Noir","Papier"].map(function (o, i) { return { nom: o, style: segStyle(i === (papierOn ? 1 : 0)).replace("padding: 0 10px", "padding: 0 8px"), pick: set({ theme: i === 1 ? "papier" : "noir" }) }; }) }]),
+      assignerOn: !!s.assigner, toggleAssigner: set({ assigner: !s.assigner, prefs: false }),
+      assignerTexte: s.assigner ? "Assigner MIDI : en cours" : "Assigner MIDI…",
+      assignerBouton: "height: 26px; padding: 0 10px; border-radius: 3px; font-size: 13px; text-align: left; " + (s.assigner ? "background: #FF5B1F; border: 1px solid #FF5B1F; color: #0E0F11" : "background: #0E0F11; border: 1px solid #3A4047; color: #ECEFF1"),
+      aideAssigner: dire("Assigner MIDI : un clic sur un réglage, puis un potard ou un pad du contrôleur. Le réglage passe sur une macro libre, qui prend son nom. Plusieurs réglages par macro possibles."),
+      prefsOuvert: !!s.prefs, togglePrefs: set({ prefs: !s.prefs, menuOuvert: null }),
+      tailles: ["100","125","150","200"].map(function (o, i) { return { nom: o, style: segStyle(i === (s.taille || 0)).replace("padding: 0 10px", "padding: 0 7px"), pick: set({ taille: i }) }; }),
       etatTexte: chef ? "4 pupitres" : "suit le chef",
       macrosOuvertes: s.macros, macrosRepliees: !s.macros, toggleMacros: set({ macros: !s.macros }),
       pageNom: page.nom, nextPage: set({ page: (s.page + 1) % PAGES.length }), knobs: knobs,
+      pageMenu: menuPop("page", PAGES.map(function (p) { return p.nom; }), s.page, function (i) { return { page: i }; }),
+      motifCaseMenu: motifCaseMenu,
       tonique: L.toniques[s.tonique], nextTonique: set({ tonique: (s.tonique + 1) % 12 }),
       modeMusical: L.modes[s.modeMusical], nextMode: set({ modeMusical: (s.modeMusical + 1) % L.modes.length }),
       formeNom: L.formes[s.forme], nextForme: set({ forme: (s.forme + 1) % L.formes.length, partie: 0 }),
+      ouvrirTonique: set({ deroule: s.deroule === "tonique" ? null : "tonique" }),
+      ouvrirMode: set({ deroule: s.deroule === "mode" ? null : "mode" }),
+      ouvrirForme: set({ deroule: s.deroule === "forme" ? null : "forme" }),
+      derouleOuvert: !!s.deroule && !!DEROULE[s.deroule],
+      morceauVisible: chef && s.morceau !== false, morceauReplie: chef && s.morceau === false,
+      toggleMorceau: set({ morceau: s.morceau === false, deroule: null }),
+      morceauResume: L.toniques[s.tonique] + " " + L.modes[s.modeMusical] + " · " + L.formes[s.forme] + " · " + (pads[s.partie] ? pads[s.partie].nom : ""),
+      derouleTonalite: s.deroule === "tonique" || s.deroule === "mode",
+      derouleForme: s.deroule === "forme",
+      derouleTitre: s.deroule && DEROULE[s.deroule] ? DEROULE[s.deroule].titre : "",
+      derouleBoite: s.deroule && DEROULE[s.deroule] ? "position: absolute; top: 34px; left: " + DEROULE[s.deroule].x + "px; z-index: 30; background: #22262B; border: 1px solid #3A4047; border-radius: 3px; padding: 8px" : "display: none",
+      derouleGrille: s.deroule && DEROULE[s.deroule] ? "display: grid; grid-auto-flow: column; grid-template-rows: repeat(" + DEROULE[s.deroule].lignes + ", auto); grid-auto-columns: " + DEROULE[s.deroule].col + "px; gap: 2px 8px" : "",
+      derouleItems: !s.deroule || !DEROULE[s.deroule] ? [] : L[DEROULE[s.deroule].liste].map(function (nom, i) {
+        const dd = DEROULE[s.deroule]; const on = i === s[dd.cle];
+        return { nom: nom, style: "height: 24px; padding: 0 8px; text-align: left; border: 0; border-radius: 3px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; " + (on ? "background: #3A4047; color: #ECEFF1; box-shadow: inset 2px 0 0 #FF5B1F" : "background: transparent; color: #ECEFF1"),
+          pick: function () { const p = { deroule: null }; p[dd.cle] = i; if (dd.cle === "forme") p.partie = 0; self.setState(p); } };
+      }),
       pads: pads, enchainerStyle: "height: 28px; padding: 0 10px; border-radius: 3px; font-size: 13px; " + (s.enchainer ? "background: #FF5B1F; color: #0E0F11; border: 1px solid #FF5B1F" : "background: transparent; color: #ECEFF1; border: 1px solid #3A4047"),
       toggleEnchainer: set({ enchainer: !s.enchainer }),
       rows: rows, cases: cases,
       styles: styles, progs: progs,
-      selTitre: caseOuv >= 0 ? "CASE " + (caseOuv + 1) + " · " + s.cycle[caseOuv] : "ACCORDS",
-      selSous: caseOuv >= 0 ? (NOMS_ACCORDS[s.cycle[caseOuv]] || "") : "à écouter, à glisser",
+      selTitre: caseOuv >= 0 ? "CASE " + (caseOuv + 1) + " · " + s.cycle[caseOuv] : "PALETTE D'ACCORDS",
+      selSous: caseOuv >= 0 ? (NOMS_ACCORDS[s.cycle[caseOuv]] || "") : "",
       selTitreCouleur: caseOuv >= 0 ? "#ECEFF1" : "#8E979F",
+      gammeNom: L.toniques[s.tonique] + " " + L.modes[s.modeMusical].replace(/ \(.*\)/, "").toLowerCase(),
+      aideDansGamme: dire("Dans la gamme : les accords construits sur chaque degré de la gamme choisie (ici sans altération ajoutée)."),
+      aideHorsGamme: dire("Hors gamme : accords qui prennent une note hors de la gamme. V/iv = la dominante qui mène à iv (dominante secondaire) ; bII, #vi... = accords empruntés à un mode voisin."),
       chipsMode: ["i","ii°","III","iv","v","VI","VII"].map(chip),
       chipsEmprunts: ["V/iv","V/v","V/VII","ii","#iii","V","#vi","bII","vii","#vii"].map(chip),
+      grilleCases: "flex: 1 1 0px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0px; margin-right: 48px; position: relative; margin-left: " + decal + "px",
+      grilleCadres: "position: absolute; left: " + (150 + decal) + "px; right: 48px; top: 0px; bottom: 0px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))",
+      caseBoite: "position: absolute; top: 32px; " + (caseOuv >= 2 ? "right: calc(" + ((3 - caseOuv) * 25) + "% + 4px); " : "left: calc(" + (caseOuv * 25) + "% + 4px); ") + "z-index: 45; display: flex; align-items: flex-end; gap: 12px; padding: 10px 12px; background: #22262B; border: 1px solid #8E979F; border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,0.5)",
+      aideMS: dire("M : muet (la voix se tait). S : solo (on n'entend qu'elle). Comme dans Live."),
       caseFermee: caseOuv < 0, caseOuverteB: caseOuv >= 0, fermerCase: set({ caseOuverte: -1 }),
+      paletteOuverte: chef && s.palette !== false, paletteRepliee: chef && s.palette === false,
+      togglePalette: set({ palette: s.palette === false }),
+      reglagesOuverts: s.reglagesOuverts !== false, reglagesFermes: s.reglagesOuverts === false, toggleReglages: set({ reglagesOuverts: s.reglagesOuverts === false }),
+      flecheReglages: s.reglagesOuverts === false ? "M3.5 2 L6.5 5 L3.5 8" : "M2 3.5 L5 6.5 L8 3.5",
       dureeCase: dureeCase, motifCase: motifIdx < 0 ? "Comme le rôle" : L.motifs[motifIdx],
       nextMotifCase: function () { const m = Object.assign({}, s.motifCase); m[caseOuv] = motifIdx + 1 >= L.motifs.length ? -1 : motifIdx + 1; self.setState({ motifCase: m }); },
-      nbColonnes: chef ? 5 : 1, colonnes: colonnes,
+      nbColonnes: chef ? ROLES.length : 3, colonnes: colonnes,
       reglages: reglages, aDuPlus: reg.plus.length > 0,
       plusTexte: plusOuvert ? "Moins" : "Plus (" + reg.plus.length + ")",
       togglePlus: function () { const p = Object.assign({}, s.plus); p[affiche] = !plusOuvert; self.setState({ plus: p }); },
       aide: s.aide,
       aideJoue: dire("Le rôle JOUÉ par cette piste (question 1 du 05/12). Cliquer une portée ne le change jamais : on peut éditer les autres parties depuis n'importe quelle instance."),
       aideMode: dire("Chef : compose la progression et l'impose. Pupitre : joue la partie de son rôle, suit le chef. (Avant : libellé « Mode », comme le mode musical.)"),
-      aideEcoute: dire("Écoute au casque : le petit son interne, pour entendre sans synthé. Une pré-écoute, pas une sortie : le vrai son vient du MIDI. Défaut : 0 %."),
-      aideEtat: dire("État de l'instance : lecture, tempo, pupitres vus (chef) ou chef suivi (pupitre). Une seule fois sur la page."),
+      aideEcoute: dire("Volume d'écoute au casque, 0 % par défaut. Écoute au casque : le petit son interne, pour entendre sans synthé. Une pré-écoute, pas une sortie : le vrai son vient du MIDI. Défaut : 0 %."),
+      aideEtat: dire("Bulle : nombre de pupitres reliés au chef (4 dans cet exemple), visible en chef comme en pupitre. Lecture et tempo viennent de Live, pas affichés ici."),
       aideTaille: dire("Taille de la fenêtre, 50 à 200 % ; le coin en bas à droite règle entre les paliers."),
-      aidePage: dire("Pages de macros : Jeu, Rythme, Mélodie, Libre. Chaque page donne aux 8 macros d'autres réglages à piloter."),
+      aidePage: dire("Pages de macros : Libre (par défaut : Macro 1 à 8, chacune prend le nom de ce qu'on lui assigne, plusieurs réglages possibles par macro), Jeu, Rythme, Mélodie. Chaque page donne aux 8 macros d'autres réglages à piloter."),
       aideDeMacros: dire("Dé des macros : tire leurs valeurs (tirage semé, annulable). Le dé de la banque, lui, tire une progression."),
       aideTonalite: dire("Tonalité : tonique et mode (modes diatoniques du plus sombre au plus lumineux, puis les familles)."),
       aideForme: dire("Forme du morceau : ses parties dans l'ordre. Chaque partie garde sa progression et ses réglages."),
       aideParties: dire("Parties de la forme : clic, la partie jouée (un pad par partie, mappable). En Boucle : emplacements 1 à 8."),
       aideEnchainer: dire("Enchaîner : en lecture, les parties s'enchaînent seules, un tour de cycle chacune."),
       aideCase: dire("Clic sur un chiffrage : ouvrir la case (son accord, sa durée, son motif). Case orange : celle qui joue."),
-      aideStyles: dire("Styles : allumés, leurs enchaînements mesurés classent la liste et guident le dé. Aucun : tous les styles."),
-      aideListe: dire("Clic : entendre et essayer la progression ; reclic : la garder."),
-      aideRang: dire("Commune → Rare : où chercher la progression dans le style. Dé : une voisine tirée près de la position."),
+      aideStyles: dire("Styles : tous allumés par défaut. Allumés, leurs enchaînements mesurés classent la liste et guident le dé ; en éteindre resserre le choix."),
+      aideListe: dire("Clic : entendre et essayer la progression ; reclic : la garder. Part : probabilité donnée par le moteur."),
+      presetTexte: (s.prog + 1) + " / " + L.prog.length,
+      progOuvert: chef && !!s.progOuvert,
+      ouvrirProg: set({ progOuvert: !s.progOuvert, deroule: null }),
+      progNom: L.prog[s.prog][0],
+      progBouton: "height: 28px; padding: 0 8px; border-radius: 3px; color: #ECEFF1; font-size: 14px; display: flex; align-items: center; gap: 8px; " + (s.progOuvert ? "background: #3A4047; border: 1px solid #8E979F" : "background: #22262B; border: 1px solid #3A4047"),
+      presetCrans: L.prog.map(function (p, i) { return { style: "position: absolute; top: -3px; width: 1px; height: 8px; background: " + (i <= s.prog ? "#ECEFF1" : "#3A4047") + "; left: " + (i / (L.prog.length - 1) * 100) + "%" }; }),
+      presetRempli: "position: absolute; left: 0px; top: 0px; height: 2px; background: #ECEFF1; width: " + (s.prog / (L.prog.length - 1) * 100) + "%",
+      presetPoignee: "position: absolute; top: -6px; width: 2px; height: 14px; background: #ECEFF1; left: " + (s.prog / (L.prog.length - 1) * 100) + "%",
+      aideFamilles: dire("Fonctions : ce que fait la grille harmoniquement (cadence parfaite, plagale, navette, éolienne, sans V...). Les styles au-dessus disent où elle se joue ; les fonctions, comment elle sonne."),
+      aidePart: dire("Part : la probabilité que le moteur donne à cette grille, apprise sur les corpus des styles allumés (catalogue de la 0.1.33, la éolien, 4 cases). La barre compare à la plus courante."),
+      aideRang: dire("Presets : un cran par progression de la banque (bouton de la grille) ; 3 / 8 = la 3e des 8. Dé : une voisine tirée près de la position."),
       aideChip: dire(caseOuv >= 0 ? "Clic : poser cet accord sur la case ouverte." : "Clic : l'entendre. Glisser sur une case de la partition : le poser. Ou cliquer un chiffrage pour ouvrir la case."),
       aideDureeCase: dire("Durée de cet accord, en mesures : comme le cycle, ou 1/2, 1, 2, 4."),
       aideMotifCase: dire("Motif de cet accord : comme le rôle, ou un motif à lui."),
-      aideClip: dire("Clip : à tirer vers une piste MIDI de Live, dépose le cycle de ce rôle en clip."),
-      aideAjout: dire("+ rôle : remet la portée d'un rôle retiré (le rôle rejoue, avec ses réglages). La croix d'une portée la retire."),
+      aideClip: dire("Clip : à tirer depuis la portée vers une piste MIDI de Live, dépose le cycle de cette voix en clip."),
+      aideAnnulerDe: dire("Annuler le dé : remet les macros comme avant le dernier tirage au dé (une seule étape)."),
+      aideAjout: dire("Ajouter une voix : remet la portée d'un rôle retiré (le rôle rejoue, avec ses réglages). La croix d'une portée la retire."),
       aidePlus: dire("Plus : les autres réglages de ce rôle (repliés par défaut, ouverts ou fermés pour chaque rôle).")
     };
   }

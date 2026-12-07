@@ -198,6 +198,89 @@ consigne d'AB2) ; une reponse b ou c la fait defaire. Les autres attendent la re
 10. Role affiche et role joue : a) joue = point orange (et le menu en haut), affiche = cadre clair ; b) comme aujourd'hui
     (barre orange = joue, nom en blanc = affiche).
 
+## 8. Annotations de Fx sur la maquette (07-08/12/2026, conv. et commentaires de l'artefact)
+
+Retour detaille de Fx, donne dans la conversation DROZ LAB et sur la maquette (commentaires), applique au fur et a mesure
+dans la maquette (meme lien, version du 08/12 vers 0 h 40, copie dans `docs/maquette-epuree/`). Il remplace les
+questions de la section 6 partout ou il tranche. Fait foi pour les etapes BA1 a BA3 de `CHAINE-7.md`.
+
+En-tete (une seule ligne, le second bandeau disparait)
+- A gauche : COMPOST, puis Chef | Pupitre (curseur a cases) avec une bulle du nombre de pupitres en haut a droite de
+  "Pupitre", puis le role joue. "DROZ" retire du titre ; Lecture et BPM retires (Live les montre).
+- "Envoie" fusionne dans le menu du role joue : les roles, puis "Tous les roles".
+- A droite : Changements (Direct | Mesure | Cycle), Taille % (100 | 125 | 150 | 200), Ecoute (casque, curseur, tout a
+  droite), puis un menu Preferences (roue) : Port MIDI, Chiffrage (Classique | Moderne), fond de partition (Noir |
+  Papier) et le mode Assigner MIDI.
+- Tous les choix en curseurs a cases (rendu de Chef | Pupitre), tous les boutons a la meme hauteur, l'intitule de
+  chaque choix centre AU-DESSUS du bouton, jamais a gauche (regle generale, lignes Morceau et Parties comprises).
+
+Macros
+- Ouvertes par defaut, les 8 potards visibles meme non assignes. Page "Libre" par defaut : Macro 1 a 8, sans texte
+  "libre" ; une macro prend le nom de ce qu'on lui assigne, plusieurs assignations par macro possibles.
+- De sans texte ; "Annuler" devient une fleche retour a cote du de (annule le dernier tirage).
+- Mode Assigner (point 15 des retours sur la 0.1.5, propose par Claude et retenu) : bandeau "clique un reglage, puis un
+  potard ou un pad du controleur", la macro prend le nom du reglage. A cadrer dans BA1 (MIDI learn de l'hote ou du plugin).
+
+Morceau et parties
+- Ligne MORCEAU (repliable, fleche comme MACROS) : Tonalite (tonique + mode) et Progression (grille en cours dans un
+  bouton qui ouvre la banque en panneau flottant, curseur Presets crante "5 / 20", de).
+- Ligne PARTIES : le menu Forme juste a gauche des cases de parties ; les cases a la largeur de leur nom (aucune
+  troncature), Enchainer a droite.
+- Boutons a la largeur de leur texte (mode, forme), jamais tronques.
+
+Menus
+- Tout ce qui ouvre un menu porte une petite fleche vers le bas ; un clic ouvre un vrai menu (plus de "valeur suivante au
+  clic"). Au-dela d'environ 10 choix, le menu passe en colonnes (remplies colonne par colonne).
+
+Banque de progressions (panneau flottant)
+- Pleine largeur pour la partition ; la banque s'ouvre depuis la ligne Morceau.
+- Styles = filtres en petites pastilles, tous allumes par defaut, eteints barres (pas d'orange).
+- "Fonctions : toutes" (ex "Toutes familles") : ce que fait la grille ; les styles disent ou elle se joue.
+- Liste compacte, une ligne par grille : n, grille, familles, Part (probabilite donnee par le moteur, pas une part de
+  morceaux : verifie sur `compost catalogue` le 08/12), avec une barre relative a la plus courante.
+- "Commune -> Rare" devient "Presets" (defilement de presets, sans le dire), en crans, valeur "n / N", jamais en %.
+
+Partition
+- Rendu de partition classique : figures de notes (rondes, blanches, noires, croches, pointees), hampes et ligatures,
+  cle (sol, fa, batterie), armure du mode, 4/4, barres de mesure ; fond noir par defaut, papier en option.
+- Code couleur par voix, le meme partout (portee, notes, case de motif, nom sous REGLAGES, menu Joue, cadre de la fenetre
+  d'un pupitre) : Accords bleu, Basse violet, Arpege vert d'eau, Melodie or, Nappe vert, Contrechant sable, Batterie
+  rose. L'orange est reserve a ce qui est choisi ou joue maintenant.
+- Clic sur une voix : elle seule, en grand, les autres repliees ; clic sur une autre : y passer ; reclic : tout deplier.
+  Portee de hauteur fixe (pas d'agrandissement des signes).
+- Croix de suppression a gauche du nom ; M et S (muet, solo) a droite ; "Ajouter une voix" sous la derniere voix, au
+  meme endroit que les noms ; bouton Clip au bout de la portee (plus sur les cases de motif).
+- Les notes de chaque voix restent dans sa portee (la batterie debordait).
+- Reglages d'une case (duree, motif, saisie) en panneau flottant sous la case : rien ne bouge en dessous.
+
+Palette d'accords
+- Toujours depliee. "PALETTE D'ACCORDS" ; "Dans la gamme - La eolien" et "Hors gamme - dominantes secondaires et
+  emprunts" (ex "Du mode" et "Emprunts").
+
+Bandeau des voix et reglages
+- Sept colonnes (Nappe et Contrechant compris), curseurs de motif crantes (un cran par choix) dans la couleur de la voix.
+- RÉGLAGES suit la voix affichee (choix confirme par Fx apres discussion) ; repliable ; "Plus (n)" ouvre les reglages
+  avances.
+
+Pupitre (aligne sur le chef)
+- Meme en-tete et memes macros, cadre de la couleur de sa voix ; "Pupitre de <voix> - suit le chef" a la place de Morceau
+  et de la palette ; sa portee en grand, les autres repliees ; sa case de motif et ses reglages.
+
+Lisibilite
+- Intitules au-dessus des boutons en 11 points au moins, rien sous 12 pour ce qui se lit en jouant (premier retour sur la
+  0.1.5).
+
+Test des 5 taches (methode du point 19, avant le code de BA2)
+Avec une personne qui compose mais n'a jamais touche un VST ni un DAW, sur la maquette en mode Play, sans aide orale.
+Noter pour chaque tache : reussie seule / avec un indice / echec, le temps, la premiere chose cliquee, les mots qui l'ont
+arretee.
+1. Fais jouer une suite d'accords en sol majeur, puis change-la pour une autre plus rare.
+2. Remplace le deuxieme accord par un accord de la palette, et fais-le durer deux fois plus longtemps.
+3. Coupe la batterie, puis ecoute la melodie seule.
+4. Change la forme du morceau en couplet-refrain avec pont, et passe au refrain.
+5. Mets la basse en jeu "Marchante" et regarde sa partition seule, en grand.
+Fin : "Qu'est-ce qui t'a surpris ?" et "Quel mot n'etait pas clair ?". Resultats a recopier ici.
+
 ## 7. References (lues le 05/12/2026)
 
 - Sound On Sound, test de Scaler 3 : https://www.soundonsound.com/reviews/scaler-music-scaler-3 . Trois pages par etape
