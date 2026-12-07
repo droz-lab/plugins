@@ -703,7 +703,7 @@ def cmd_accueil(a) -> int:
            "# DROZ LAB",
            "Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>",
            f"**[Telecharger le Droz Software Center]({DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE})** (Windows) : "
-           "installe et met a jour tous les plugins d'un clic. [Code signing policy](docs/SIGNATURE.md)", "",
+           "installe et met a jour tous les plugins d'un clic. Signature : SignPath.io, certificat SignPath Foundation ([Code signing policy](docs/SIGNATURE.md)).", "",
            "| Plugin | Version | Par | Ce que ca fait | Installer |", "|---|---|---|---|---|"]
     vide = len(out)
     for dossier, m in metas().items():
