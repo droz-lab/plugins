@@ -1,7 +1,7 @@
 <!-- Page ecrite par `python tools/droz.py accueil` et rangee toute seule (centre.yml). Ne pas modifier a la main. -->
 # DROZ LAB
 Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
-**[Telecharger le Droz Software Center](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Software-Center-Setup.exe)** (Windows) : installe et met a jour tous les plugins d'un clic.
+**[Telecharger le Droz Software Center](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Software-Center-Setup.exe)** (Windows) : installe et met a jour tous les plugins d'un clic. [Code signing policy](docs/SIGNATURE.md)
 
 | Plugin | Version | Par | Ce que ca fait | Installer |
 |---|---|---|---|---|
