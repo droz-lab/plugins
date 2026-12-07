@@ -157,7 +157,7 @@ jobs:
           echec=0
           for dossier in ${LISTE//;/ }; do
             case "$dossier" in _*) continue ;; esac
-            cible=$(python3 -c "import json,sys; print(json.load(open('plugins/'+sys.argv[1]+'/plugin.json'))['cible'])" "$dossier")
+            cible=$(python3 tools/droz.py champ "$dossier" cible)
             outil=$(find build -type f -name "${cible}_outil" | head -n 1)
             "$outil" params > "$RUNNER_TEMP/$dossier-params.txt"
             python3 tools/droz.py fiche-params "$dossier" "$RUNNER_TEMP/$dossier-params.txt" || echec=1
@@ -198,11 +198,11 @@ jobs:
         run: |
           mkdir -p apercu
           for dossier in ${LISTE//;/ }; do
-            cible=$(python3 -c "import json,sys; print(json.load(open('plugins/'+sys.argv[1]+'/plugin.json'))['cible'])" "$dossier")
+            cible=$(python3 tools/droz.py champ "$dossier" cible)
             outil=$(find build -type f -name "${cible}_outil" | head -n 1)
             xvfb-run -a "$outil" capture "apercu/$dossier.png"
             "$outil" params > "apercu/$dossier-parametres.txt"
-            for boucle in "plugins/$dossier"/boucles/*.wav; do
+            for boucle in "$(python3 tools/droz.py chemin "$dossier")"/boucles/*.wav; do
               [ -e "$boucle" ] || continue
               "$outil" rendu "$boucle" "apercu/$dossier-$(basename "$boucle")"
             done

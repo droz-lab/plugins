@@ -1,0 +1,12 @@
+{
+  "nom": "CCB Rack",
+  "cible": "CCBRack",
+  "code": "CRck",
+  "type": "effet",
+  "version": "0.1.0",
+  "auteur": "yoy",
+  "description": "Rack d'effets CCB (tape, disto, comp, noise, delay, crush, filtre, reverb) avec les 3 LFO du Shaper.",
+  "fabricant": "CCB",
+  "code_fabricant": "Ccbx",
+  "importe_de": "CCB"
+}

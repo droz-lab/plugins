@@ -257,6 +257,8 @@ private:
     detail::Noise rng;
     detail::Noise hissRng;
     detail::Svf hissHp;
+    // Le souffle suit le son (chaine Droz) : il s'eteint avec les echos au lieu de tourner sans fin.
+    float hissEnv = 0.0f, hissRelease = 0.0f;
 
     // Parametres lisses
     Smoother feedbackSm, toneSm, ageSm, widthSm, focusSm, mixSm, outputSm, bypassSm, duckSm, panSm;

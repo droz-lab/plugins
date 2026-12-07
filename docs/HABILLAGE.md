@@ -15,6 +15,14 @@ L'habillage Droz est obligatoire pour tous les plugins du depot, quel que soit l
 - Une envie differente (autre couleur, autre police, nouveau controle) se propose pour tout le monde dans une PR `commun:`. Pas d'exception dans un seul plugin.
 - `python tools/droz.py verifier` liste les plugins qui s'en ecartent.
 
+### Seule exception : les plugins importes
+
+Un plugin ne ailleurs et importe dans le Droz Lab (ex. la suite CCB de yoy, dans `plugins/CCB/`) garde son habillage d'origine : il est aussi partage hors du collectif, et doit y rester le meme.
+
+- Son `plugin.json` le dit : `"importe_de": "<d'ou il vient>"` (ex. `"CCB"`). `verifier` ne le signale plus comme un ecart.
+- L'exception ne vaut que pour l'habillage. Fiche, tests communs, pluginval et regles de code s'appliquent comme a tout plugin du depot.
+- Un plugin cree dans le Droz Lab n'est pas un plugin importe, meme s'il en reprend du code.
+
 ## D'ou ca vient
 
 Du site [drozrecordz.com](https://drozrecordz.com) : memes couleurs, memes polices, meme logo. Un plugin Droz se reconnait comme une page du site.

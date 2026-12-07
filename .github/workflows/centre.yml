@@ -64,11 +64,9 @@ jobs:
           # envoi rate) le retrouve depuis sa Release <dossier>-v<version>. Sans lui, le catalogue l'oublie.
           if gh release view dernier > /dev/null 2>&1; then
             presents=$(gh release view dernier --json assets --jq '.assets[].name')
-            for meta in plugins/*/plugin.json; do
-              dossier=$(basename "$(dirname "$meta")")
-              case "$dossier" in _*) continue ;; esac
-              fichier=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['nom'].replace(' ', '-') + '-Setup.exe')" "$meta")
-              version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$meta")
+            for dossier in $(python3 tools/droz.py dossiers); do
+              fichier="$(python3 tools/droz.py champ "$dossier" nom | tr ' ' '-')-Setup.exe"
+              version=$(python3 tools/droz.py champ "$dossier" version)
               if ! echo "$presents" | grep -qxF "$fichier"; then
                 rm -rf repare && mkdir repare
                 if gh release download "$dossier-v$version" --pattern "$fichier" --dir repare 2> /dev/null; then

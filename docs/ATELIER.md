@@ -43,7 +43,7 @@ Ferme le DAW ou retire le plugin des pistes avant de mettre a jour : Windows ver
 
 | Dossier | Role | Qui modifie |
 |---|---|---|
-| `plugins/<dossier>/` | Un plugin : `plugin.json` (identite), `FICHE.md` (ce qu'il doit faire, ecrite avant le code), `src/`, `NOTES.md` (memoire du plugin), `boucles/` (WAV courts pour les rendus) | Son responsable |
+| `plugins/<dossier>/` (ou `plugins/<categorie>/<dossier>/`, ex. `plugins/CCB/`) | Un plugin : `plugin.json` (identite), `FICHE.md` (ce qu'il doit faire, ecrite avant le code), `src/`, `NOTES.md` (memoire du plugin), `boucles/` (WAV courts pour les rendus) | Son responsable |
 | `plugins/_modele/` | Le point de depart, compile a chaque changement commun | PR relue |
 | `libs/droz_dsp/` | Briques DSP partagees, C++ pur, testees | PR relue |
 | `libs/droz_ui/` | Habillage commun des interfaces, regle dans `docs/HABILLAGE.md` | PR relue |

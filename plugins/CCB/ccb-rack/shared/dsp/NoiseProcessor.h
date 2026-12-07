@@ -162,6 +162,9 @@ public:
 
     /** Etat de lecture de l'hote. Peut etre appele a chaque bloc depuis le fil audio. */
     void setTransport (Transport t) noexcept { transport = t; }
+    /** Porte de silence (chaine Droz, CCB Rack seulement) : sans aucun son en entree, le bruit s'eteint.
+        Coupee par defaut : le module seul garde son comportement (Env Amount -100 % remplit les silences). */
+    void setSilenceGate (bool on) noexcept { silenceGateOn = on; }
     /** Lit l'etat de lecture d'un AudioPlayHead (nullptr ou inconnu = Transport::unknown,
         traite comme "en lecture" pour ne jamais couper le bruit a tort). Temps reel. */
     static Transport transportFrom (juce::AudioPlayHead* playHead) noexcept;
@@ -262,6 +265,10 @@ private:
     // Sortie
     Smoother mixSm, drySm, noiseOnlySm, outputSm, bypassSm;
     float transportGain = 1.0f;
+    // Porte de silence (chaine Droz) : sans aucun son en entree, le bruit s'eteint en douceur.
+    bool silenceGateOn = false;
+    float silenceGain = 1.0f;
+    int silentSamples = 0;
     noise::Svf dcBlock[2];
     float noiseMeter = 0.0f;
 
