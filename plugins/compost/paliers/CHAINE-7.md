@@ -92,8 +92,10 @@ quand le son change, FICHE.md et NOTES.md dans la meme PR, version au patch suiv
   FIN DE CHAINE : bilan des questions, CHAINE-8.md, fiche Regis, notification a Fx (trois lignes, dont : couper le
   veilleur).
 
-## Taches planifiees de la chaine 7
+## Taches planifiees de la chaine 7 (creees le 08/12 vers 0 h 50 depuis la conversation DROZ LAB)
 
-A creer depuis la conversation DROZ LAB quand Fx lance la chaine (comme la chaine 6 : une tache par etape, sans heure,
-et un veilleur toutes les heures qui lance la premiere etape sans PR fusionnee). Le veilleur de la chaine 6 est a couper
-d'abord.
+Deux taches, en approbation automatique : "Compost chaine 7, etape" (trig_01459FzXLAdNEHFi1AFvZh61, sans heure : elle
+prend la premiere etape sans PR fusionnee, BA1 a BH, avec verrou et garde d'ordre) et "Compost chaine 7, veilleur"
+(trig_01BrQWnB8NYYnFRbzDvwQEku, toutes les heures a la 51e minute : il declenche la tache d'etape quand la premiere
+etape sans PR fusionnee n'a pas de branche ou plus de commit depuis 4 heures ; deux reprises = notification a Fx).
+Plus de veilleur de la chaine 6 a couper : il n'existait plus. A couper par Fx a la fin de la chaine (BH le rappelle).
