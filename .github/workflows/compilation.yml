@@ -138,11 +138,13 @@ jobs:
 
       # Cache de compilation : un fichier deja compile dans un run precedent (JUCE surtout) n'est pas recompile.
       # Les branches reprennent le cache de main. Sans cache (premier run, cache efface), tout se compile comme avant.
+      # Seul main enregistre : GitHub garde 10 Go de cache par depot, les branches pousseraient dehors celui de main.
       - name: Cache de compilation (ccache)
         uses: hendrikmuhs/ccache-action@v1.2.24
         with:
           key: plugins-${{ matrix.nom }}
           max-size: 2G
+          save: ${{ github.ref == 'refs/heads/main' }}
 
       # Windows : Ninja a besoin du compilateur Visual Studio dans le PATH (ccache ne passe pas par MSBuild).
       - name: Compilateur Visual Studio (Windows)
