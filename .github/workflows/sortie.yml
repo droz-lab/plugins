@@ -16,7 +16,7 @@ name: Sortie
 on:
   push:
     branches: [main]
-    paths: ["plugins/*/plugin.json", "apps/centre/app.json", ".github/workflows/sortie.yml"]
+    paths: ["plugins/*/plugin.json", "plugins/*/*/plugin.json", "apps/centre/app.json", ".github/workflows/sortie.yml"]
     tags: ["*-v[0-9]*"]
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
           DEMANDE: ${{ inputs.dossier }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          version_de() { python3 -c "import json,sys; print(json.load(open('plugins/'+sys.argv[1]+'/plugin.json'))['version'])" "$1"; }
+          version_de() { python3 tools/droz.py champ "$1" version; }
           dossiers=""
           centre=non
           version_centre=$(python3 -c "import json; print(json.load(open('apps/centre/app.json'))['version'])" 2> /dev/null || true)
@@ -59,13 +59,13 @@ jobs:
             fi
             centre=oui
           elif [ "$EVENEMENT" = "workflow_dispatch" ]; then
-            if [ ! -f "plugins/$DEMANDE/plugin.json" ]; then
-              echo "Pas de plugin dans plugins/$DEMANDE"
+            if ! python3 tools/droz.py chemin "$DEMANDE" > /dev/null; then
+              echo "Pas de plugin '$DEMANDE' dans plugins/ (ni dans une categorie)"
               exit 1
             fi
             tag="$DEMANDE-v$(version_de "$DEMANDE")"
             if gh release view "$tag" > /dev/null 2>&1; then
-              echo "La version $tag existe deja : monter 'version' dans plugins/$DEMANDE/plugin.json avant de publier."
+              echo "La version $tag existe deja : monter 'version' dans $(python3 tools/droz.py chemin "$DEMANDE")/plugin.json avant de publier."
               exit 1
             fi
             dossiers="$DEMANDE"
@@ -78,15 +78,13 @@ jobs:
           elif [ "$TYPE_REF" = "tag" ]; then
             dossier="${REF%-v*}"
             if [ "${REF##*-v}" != "$(version_de "$dossier")" ]; then
-              echo "L'etiquette $REF ne correspond pas a la version de plugins/$dossier/plugin.json : aligner les deux."
+              echo "L'etiquette $REF ne correspond pas a la version du plugin.json de $dossier : aligner les deux."
               exit 1
             fi
             gh release view "$REF" > /dev/null 2>&1 || dossiers="$dossier"
           else
             # Fusion dans main : tout plugin dont la version n'a pas encore de Release.
-            for meta in plugins/*/plugin.json; do
-              dossier=$(basename "$(dirname "$meta")")
-              case "$dossier" in _*) continue ;; esac
+            for dossier in $(python3 tools/droz.py dossiers); do
               gh release view "$dossier-v$(version_de "$dossier")" > /dev/null 2>&1 || dossiers="${dossiers:+$dossiers,}$dossier"
             done
             # Et le Droz Software Center, si sa version n'a pas encore de Release.
@@ -130,13 +128,13 @@ jobs:
             gh release view dernier > /dev/null 2>&1 || gh release create dernier --title "Droz Lab : l'atelier" --latest=false --target "$GITHUB_SHA" \
               --notes "Le Droz Software Center et un installeur Windows par plugin, toujours la derniere version."
           }
-          champ() { python3 -c "import json,sys; print(json.load(open('plugins/'+sys.argv[1]+'/plugin.json'))[sys.argv[2]])" "$1" "$2"; }
+          champ() { python3 tools/droz.py champ "$1" "$2"; }
           for dossier in ${DOSSIERS//,/ }; do
             nom=$(champ "$dossier" nom)
             version=$(champ "$dossier" version)
             fichier="${nom// /-}"
             tag="$dossier-v$version"
-            notes="plugins/$dossier/NOTES.md"
+            notes="$(python3 tools/droz.py chemin "$dossier")/NOTES.md"
             [ -f "$notes" ] || notes=README.md
             capture="recu/apercu/$dossier.png"
             [ -f "$capture" ] || capture=""

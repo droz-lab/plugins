@@ -38,10 +38,20 @@ if(DROZ_BUILD_PLUGINS)
 
   add_subdirectory(libs/droz_ui)
   include(cmake/DrozPlugin.cmake)
-  file(GLOB droz_metas CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/plugin.json")
+  # plugins/<dossier>/ ou plugins/<categorie>/<dossier>/ (une categorie n'a pas de plugin.json, ex. plugins/CCB/).
+  # Le nom du dossier du plugin l'identifie (DROZ_PLUGINS, tests) : tools/droz.py verifie qu'il est unique.
+  file(GLOB droz_metas CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/plugin.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/*/plugin.json")
   foreach(meta IN LISTS droz_metas)
     get_filename_component(dir "${meta}" DIRECTORY)
     get_filename_component(dossier "${dir}" NAME)
+    get_filename_component(parent "${dir}" DIRECTORY)
+    get_filename_component(categorie "${parent}" NAME)
+    if(NOT parent STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/plugins"
+       AND (EXISTS "${parent}/plugin.json" OR categorie MATCHES "^_"))
+      continue() # sous-dossier d'un plugin, pas une categorie
+    endif()
     if(DROZ_PLUGINS STREQUAL "" OR dossier IN_LIST DROZ_PLUGINS)
       droz_add_plugin("${dir}")
     endif()

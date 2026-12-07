@@ -3,8 +3,11 @@
 
   python tools/droz.py bilan [--prenom fx]   A LANCER EN DEBUT DE SESSION : ce qui est pret, ce qui manque,
                                            et ce que l'assistant doit demander a la personne
-  python tools/droz.py nouveau <dossier> --nom "Mon Plugin" [--type effet|instrument] [--auteur fx]
+  python tools/droz.py nouveau <dossier> --nom "Mon Plugin" [--type effet|instrument] [--auteur fx] [--categorie CCB]
   python tools/droz.py verifier            registre des plugins (codes uniques, champs) et fiches (FICHE.md)
+  python tools/droz.py chemin <dossier>    ou vit le plugin : plugins/<dossier> ou plugins/<categorie>/<dossier>
+  python tools/droz.py champ <dossier> <champ>   un champ de son plugin.json
+  python tools/droz.py dossiers            les plugins de main, un par ligne
   python tools/droz.py palier <dossier>    palier du plugin : chantier (0.x) ou pro (1.0.0 et plus)
   python tools/droz.py niveau "<Nom>"      niveau pluginval exige pour ce plugin (5 ou 10)
   python tools/droz.py fiche-params <dossier> <params.txt>   les reglages de la fiche existent dans le plugin
@@ -44,23 +47,80 @@ RESERVES = ("centre", "dernier", "essais")
 RETIRES = ("DrozPremierJet",)
 
 
-def metas() -> dict[str, dict]:
-    out = {}
-    for f in sorted(PLUGINS.glob("*/plugin.json")):
-        out[f.parent.name] = json.loads(f.read_text(encoding="utf-8"))
+# Un plugin vit dans plugins/<dossier>/, ou dans une categorie : plugins/<categorie>/<dossier>/ (ex. plugins/CCB/,
+# des plugins importes d'ailleurs). Une categorie est un dossier sans plugin.json. Le nom du dossier du plugin
+# reste son identifiant partout (etiquettes, essais, tests) : il est donc unique, toutes categories confondues.
+# Chaque plugin.json lu recoit "_chemin" : son dossier depuis la racine du depot (ex. plugins/CCB/ccb-granular).
+_DOUBLONS: list[str] = []
+
+
+def reperer(fichiers) -> dict[str, str]:
+    """Parmi des chemins depuis la racine du depot (plugins/...), les plugins : dossier -> plugins/[categorie/]dossier."""
+    fichiers = set(fichiers)
+    out: dict[str, str] = {}
+    for f in sorted(fichiers):
+        morceaux = f.split("/")
+        if morceaux[0] != "plugins" or morceaux[-1] != "plugin.json" or len(morceaux) not in (3, 4):
+            continue
+        if len(morceaux) == 4 and (morceaux[1].startswith("_") or f"plugins/{morceaux[1]}/plugin.json" in fichiers):
+            continue  # pas une categorie : un sous-dossier d'un plugin
+        dossier = morceaux[-2]
+        if dossier in out:
+            _DOUBLONS.append(f"{dossier} : meme nom de dossier dans {out[dossier]} et {'/'.join(morceaux[:-1])} (un nom par plugin, toutes categories confondues)")
+            continue
+        out[dossier] = "/".join(morceaux[:-1])
     return out
 
 
+_METAS = None
+
+
+def metas() -> dict[str, dict]:
+    global _METAS
+    if _METAS is None:
+        _DOUBLONS.clear()
+        fichiers = [f.relative_to(RACINE).as_posix() for motif in ("*/plugin.json", "*/*/plugin.json") for f in PLUGINS.glob(motif)]
+        _METAS = {}
+        for dossier, chemin in reperer(fichiers).items():
+            _METAS[dossier] = {**json.loads((RACINE / chemin / "plugin.json").read_text(encoding="utf-8")), "_chemin": chemin}
+    return {d: dict(m) for d, m in _METAS.items()}
+
+
+def chemin(dossier: str) -> Path:
+    """Dossier d'un plugin de main. Inconnu : plugins/<dossier>, comme avant les categories."""
+    return RACINE / metas().get(dossier, {}).get("_chemin", f"plugins/{dossier}")
+
+
+def rel(dossier: str) -> str:
+    return chemin(dossier).relative_to(RACINE).as_posix()
+
+
+def dossier_de_fichier(f: str, plugins: dict[str, dict]) -> str | None:
+    """Le plugin auquel appartient un fichier du depot (chemin depuis la racine), ou None."""
+    for dossier, m in plugins.items():
+        if f.startswith(m["_chemin"] + "/"):
+            return dossier
+    return None
+
+
+def importe(meta: dict) -> bool:
+    """Plugin importe d'ailleurs ("importe_de" dans plugin.json, ex. "CCB") : il garde son habillage d'origine."""
+    return bool(str(meta.get("importe_de", "")).strip())
+
+
 def erreurs_registre() -> list[str]:
-    err = []
+    plugins = metas()
+    err = list(_DOUBLONS)
     vus_code, vus_cible, vus_nom = {}, {}, {}
-    for dossier, m in metas().items():
+    for dossier, m in plugins.items():
         for champ in ("nom", "cible", "code", "type", "version", "auteur"):
             if not str(m.get(champ, "")).strip():
                 err.append(f"{dossier} : champ '{champ}' manquant dans plugin.json")
         code, cible = m.get("code", ""), m.get("cible", "")
         if not re.fullmatch(r"[A-Z][A-Za-z0-9]{3}", code):
             err.append(f"{dossier} : code '{code}' invalide (4 caracteres, lettres ou chiffres, majuscule en premier)")
+        if not dossier.startswith("_") and not re.fullmatch(r"[a-z0-9][a-z0-9-]*", dossier):
+            err.append(f"{m['_chemin']} : nom de dossier invalide (minuscules, chiffres et tirets : il sert d'etiquette de sortie)")
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", cible):
             err.append(f"{dossier} : cible '{cible}' invalide (lettres et chiffres, sans espace)")
         if m.get("type") not in ("effet", "instrument"):
@@ -122,7 +182,7 @@ def fiches_absentes(bloquantes: bool, dossiers=None) -> list[str]:
     for dossier, m in metas().items():
         if dossier.startswith("_") or (dossiers is not None and dossier not in dossiers):
             continue
-        if not (PLUGINS / dossier / "FICHE.md").exists() and (palier(m) == "pro") == bloquantes:
+        if not (chemin(dossier) / "FICHE.md").exists() and (palier(m) == "pro") == bloquantes:
             out.append(dossier)
     return out
 
@@ -132,9 +192,9 @@ def erreurs_fiches(dossiers=None) -> list[str]:
     for dossier, m in metas().items():
         if dossier.startswith("_") or (dossiers is not None and dossier not in dossiers):
             continue
-        if not (PLUGINS / dossier / "FICHE.md").exists() and palier(m) != "pro":
+        if not (chemin(dossier) / "FICHE.md").exists() and palier(m) != "pro":
             continue  # alerte seulement, voir fiches_absentes
-        fiche = PLUGINS / dossier / "FICHE.md"
+        fiche = chemin(dossier) / "FICHE.md"
         aide = ("mets d'abord ta branche a jour avec `git fetch origin main && git merge origin/main`, "
                 "puis lis docs/METHODE.md et lance `python tools/droz.py bilan` ; modele : plugins/_modele/FICHE.md")
         if not fiche.exists():
@@ -171,7 +231,11 @@ def cmd_nouveau(a) -> int:
         raise SystemExit("dossier : minuscules, chiffres et tirets (ex. spiralift)")
     if a.dossier in RESERVES:
         raise SystemExit(f"dossier : '{a.dossier}' est reserve, en choisir un autre")
-    cible_dir = PLUGINS / a.dossier
+    if a.categorie and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", a.categorie):
+        raise SystemExit("categorie : lettres, chiffres et tirets (ex. CCB)")
+    if a.dossier in metas():
+        raise SystemExit(f"un plugin s'appelle deja '{a.dossier}' ({rel(a.dossier)}) : un nom par plugin, toutes categories confondues")
+    cible_dir = PLUGINS / a.categorie / a.dossier if a.categorie else PLUGINS / a.dossier
     if cible_dir.exists():
         raise SystemExit(f"{cible_dir} existe deja")
     cible = "".join(p.capitalize() for p in re.split(r"[^A-Za-z0-9]+", a.nom) if p)
@@ -193,12 +257,14 @@ def cmd_nouveau(a) -> int:
     editeur.write_text(editeur.read_text(encoding="utf-8").replace("Droz Modèle", a.nom), encoding="utf-8")
     fiche = cible_dir / "FICHE.md"
     fiche.write_text(fiche.read_text(encoding="utf-8").replace("# Fiche : Droz Modele", f"# Fiche : {a.nom}"), encoding="utf-8")
+    global _METAS
+    _METAS = None  # le nouveau plugin compte
     err = erreurs_registre()
     if err:
         shutil.rmtree(cible_dir)
         raise SystemExit("\n".join(err))
-    print(f"cree : plugins/{a.dossier} (cible {cible}, code {meta['code']})")
-    print(f"AVANT le code : remplir plugins/{a.dossier}/FICHE.md (docs/METHODE.md). Le Verdict refuse une fiche incomplete.")
+    print(f"cree : {rel(a.dossier)} (cible {cible}, code {meta['code']})")
+    print(f"AVANT le code : remplir {rel(a.dossier)}/FICHE.md (docs/METHODE.md). Le Verdict refuse une fiche incomplete.")
     print(f"compiler : cmake --build build --target {cible}_VST3 {cible}_outil")
     return 0
 
@@ -243,8 +309,10 @@ HORS_CHARTE = re.compile(r"juce::Colour\s*\(\s*0x|juce::Colours::(?!transparent)
 
 def ecarts_habillage() -> list[str]:
     out = []
-    for dossier in metas():
-        sources = [f for f in sorted((PLUGINS / dossier / "src").glob("**/*")) if f.suffix in (".cpp", ".h")]
+    for dossier, m in metas().items():
+        if importe(m):
+            continue  # plugin importe : son habillage d'origine est garde (docs/HABILLAGE.md)
+        sources = [f for f in sorted((chemin(dossier) / "src").glob("**/*")) if f.suffix in (".cpp", ".h")]
         textes = {f: f.read_text(encoding="utf-8", errors="replace") for f in sources}
         editeurs = [f for f in sources if "Editor" in f.name]
         if editeurs and not any("droz/ui.h" in textes[f] for f in editeurs):
@@ -284,15 +352,11 @@ def plugins_en_chantier() -> dict[str, tuple[str, dict]]:
         branche = ref.removeprefix("origin/")
         if branche in ("HEAD", "main") or ref == "origin":
             continue
-        for fichier in _git("ls-tree", "-r", "--name-only", ref, "--", "plugins").split("\n"):
-            morceaux = fichier.split("/")
-            if len(morceaux) != 3 or morceaux[2] != "plugin.json":
-                continue
-            dossier = morceaux[1]
+        for dossier, ou in reperer(_git("ls-tree", "-r", "--name-only", ref, "--", "plugins").split("\n")).items():
             if dossier.startswith("_") or dossier in dans_main:
                 continue
             try:
-                meta = json.loads(_git("show", f"{ref}:{fichier}"))
+                meta = {**json.loads(_git("show", f"{ref}:{ou}/plugin.json")), "_chemin": ou}
             except json.JSONDecodeError:
                 continue
             if str(meta.get("cible")) in cibles_main or str(meta.get("cible")) in RETIRES:
@@ -337,7 +401,7 @@ def resume_fiche(texte: str) -> dict:
 
 def fiche_de(dossier: str) -> dict:
     try:
-        return resume_fiche((PLUGINS / dossier / "FICHE.md").read_text(encoding="utf-8"))
+        return resume_fiche((chemin(dossier) / "FICHE.md").read_text(encoding="utf-8"))
     except OSError:
         return resume_fiche("")
 
@@ -404,15 +468,11 @@ def cmd_essais(a) -> int:
     cibles_main = {str(m.get("cible")) for m in metas().values()}
     fichiers_main = {str(m.get("nom")).replace(" ", "-") + "-Setup.exe" for m in metas().values()} | {INSTALLEUR_CENTRE}
     poser, poses = [], set()
-    for chemin in _git("ls-tree", "-r", "--name-only", a.commit, "--", "plugins").split("\n"):
-        morceaux = chemin.split("/")
-        if len(morceaux) != 3 or morceaux[2] != "plugin.json":
-            continue
-        dossier = morceaux[1]
+    for dossier, ou in reperer(_git("ls-tree", "-r", "--name-only", a.commit, "--", "plugins").split("\n")).items():
         if dossier.startswith("_") or dossier in dans_main or dossier in RESERVES:
             continue
         try:
-            meta = json.loads(_git("show", f"{a.commit}:{chemin}"))
+            meta = json.loads(_git("show", f"{a.commit}:{ou}/plugin.json"))
         except json.JSONDecodeError:
             continue
         nom, version = str(meta.get("nom", "")), str(meta.get("version", ""))
@@ -429,8 +489,8 @@ def cmd_essais(a) -> int:
             continue  # pas compile par ce run
         essais[dossier] = {
             "nom": nom, "auteur": _qui(meta), "description": _quoi(meta, 200),
-            **resume_fiche(_git("show", f"{a.commit}:plugins/{dossier}/FICHE.md")), "version": version,
-            "build": a.commit[:7], "branche": a.branche, "fichier": nom_fichier,
+            **resume_fiche(_git("show", f"{a.commit}:{ou}/FICHE.md")), "version": version,
+            "build": a.commit[:7], "branche": a.branche, "fichier": nom_fichier, "chemin": ou,
             "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
         }
         poser.append(str(trouves[0]))
@@ -470,7 +530,7 @@ def etat_atelier(essais: dict[str, dict]) -> dict:
     for dossier, (branche, m) in sorted(plugins_en_chantier().items(), key=lambda x: str(x[1][1].get("nom")).lower()):
         chantiers.append({
             "dossier": dossier, "branche": branche, "meta": m, "pr": prs.get(branche),
-            "fiche": bool(_git("ls-tree", "--name-only", f"origin/{branche}", f"plugins/{dossier}/FICHE.md").strip()),
+            "fiche": bool(_git("ls-tree", "--name-only", f"origin/{branche}", f"{m['_chemin']}/FICHE.md").strip()),
             "verdict": verdict(_git("rev-parse", f"origin/{branche}").strip()),
             "essai": essais.get(dossier),
         })
@@ -516,7 +576,7 @@ def cmd_catalogue(a) -> int:
             "dossier": dossier, "nom": str(m.get("nom")), "auteur": _qui(m), "description": _quoi(m, 200),
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
             "installeur": lien_installeur(str(m.get("nom"))),
-            "page": f"{BLOB}/plugins/{dossier}/{'FICHE.md' if (PLUGINS / dossier / 'FICHE.md').exists() else 'NOTES.md'}",
+            "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
         })
     noms = {p["nom"] for p in plugins}
     for dossier, e in sorted(essais.items(), key=lambda x: str(x[1].get("nom")).lower()):
@@ -528,7 +588,7 @@ def cmd_catalogue(a) -> int:
             "fiche": str(e.get("fiche", "")), "reglages": list(e.get("reglages") or []),
             "version": str(e.get("version")), "build": str(e.get("build", "")), "etat": "essai",
             "installeur": lien_essai(str(e.get("fichier"))), "branche": str(e.get("branche", "")),
-            "page": f"{DEPOT}/tree/{e.get('branche')}/plugins/{dossier}",
+            "page": f"{DEPOT}/tree/{e.get('branche')}/{e.get('chemin') or 'plugins/' + dossier}",
         })
     centre = meta_centre()
     catalogue = {
@@ -576,9 +636,9 @@ def cmd_centre(a) -> int:
         if dossier.startswith("_"):
             continue
         lignes += 1
-        fiche = f"[fiche]({BLOB}/plugins/{dossier}/FICHE.md), " if (PLUGINS / dossier / "FICHE.md").exists() else ""
+        fiche = f"[fiche]({BLOB}/{rel(dossier)}/FICHE.md), " if (chemin(dossier) / "FICHE.md").exists() else ""
         out.append(f"| **{m.get('nom')}** | {m.get('version')} | {_quoi(m)} | {_qui(m)} | [Installer]({lien_installeur(str(m.get('nom')))}) | "
-                   f"{fiche}[notes]({BLOB}/plugins/{dossier}/NOTES.md) |")
+                   f"{fiche}[notes]({BLOB}/{rel(dossier)}/NOTES.md) |")
     if not lignes:
         out.append("| - | - | aucun plugin publie pour l'instant : voir les chantiers ci-dessous | - | - | - |")
     out += ["", f"Mac et Linux : zips sur la page de chaque version ([Releases]({DEPOT}/releases)), marche a suivre dans le [README]({DEPOT}#readme).", "",
@@ -593,7 +653,7 @@ def cmd_centre(a) -> int:
             suivre = f"[PR {pr['number']}]({DEPOT}/pull/{pr['number']})"
         else:
             ou = f"branche sans PR, Verdict {c['verdict']}"
-            suivre = f"[branche]({DEPOT}/tree/{c['branche']}/plugins/{c['dossier']})"
+            suivre = f"[branche]({DEPOT}/tree/{c['branche']}/{c['meta']['_chemin']})"
         essayer = f"[Installer l'essai]({lien_essai(e['fichier'])}) ({e.get('version')}, {e.get('build')})" if e else "pas encore de Verdict vert"
         out.append(f"| **{m.get('nom')}** | {_qui(m)} | {_quoi(m)} | {ou} | {'oui' if c['fiche'] else 'a ecrire'} | {essayer} | {suivre} |")
     if not etat["chantiers"]:
@@ -649,13 +709,13 @@ def cmd_accueil(a) -> int:
     for dossier, m in metas().items():
         if dossier.startswith("_"):
             continue
-        page = "FICHE.md" if (PLUGINS / dossier / "FICHE.md").exists() else "NOTES.md"
-        out.append(f"| **[{m.get('nom')}](plugins/{dossier}/{page})** | {m.get('version')} | {_qui(m)} | {_quoi(m)} | "
+        page = "FICHE.md" if (chemin(dossier) / "FICHE.md").exists() else "NOTES.md"
+        out.append(f"| **[{m.get('nom')}]({rel(dossier)}/{page})** | {m.get('version')} | {_qui(m)} | {_quoi(m)} | "
                    f"[Windows]({lien_installeur(str(m.get('nom')))}) |")
     for dossier, (branche, m) in sorted(plugins_en_chantier().items(), key=lambda x: str(x[1][1].get("nom")).lower()):
         e = essais.get(dossier)
         installer = f"[Windows]({lien_essai(e['fichier'])})" if e else "bientot"
-        out.append(f"| **[{m.get('nom')}]({DEPOT}/tree/{branche}/plugins/{dossier})** | {(e or m).get('version')} essai | {_qui(m)} | "
+        out.append(f"| **[{m.get('nom')}]({DEPOT}/tree/{branche}/{m['_chemin']})** | {(e or m).get('version')} essai | {_qui(m)} | "
                    f"{_quoi(m)} | {installer} |")
     if len(out) == vide:
         out.append("| - | - | - | aucun plugin pour l'instant | - |")
@@ -695,8 +755,32 @@ def cmd_centre_touche(a) -> int:
 def cmd_palier(a) -> int:
     m = metas().get(a.dossier)
     if m is None:
-        raise SystemExit(f"pas de plugin dans plugins/{a.dossier}")
+        raise SystemExit(f"pas de plugin '{a.dossier}' dans plugins/")
     print(palier(m))
+    return 0
+
+
+def cmd_chemin(a) -> int:
+    """Dossier d'un plugin depuis la racine du depot (plugins/<dossier> ou plugins/<categorie>/<dossier>)."""
+    m = metas().get(a.dossier)
+    if m is None:
+        raise SystemExit(f"pas de plugin '{a.dossier}' dans plugins/")
+    print(m["_chemin"])
+    return 0
+
+
+def cmd_champ(a) -> int:
+    """Un champ du plugin.json d'un plugin (pour les workflows)."""
+    m = metas().get(a.dossier)
+    if m is None or a.champ not in m:
+        raise SystemExit(f"pas de champ '{a.champ}' pour le plugin '{a.dossier}'")
+    print(m[a.champ])
+    return 0
+
+
+def cmd_dossiers(_) -> int:
+    """Les plugins de main (hors modele), un par ligne : le nom de leur dossier."""
+    print("\n".join(d for d in metas() if not d.startswith("_")))
     return 0
 
 
@@ -712,7 +796,7 @@ def cmd_niveau(a) -> int:
 
 def cmd_fiche_params(a) -> int:
     """Chaque reglage de la fiche doit exister dans le plugin (sortie de `<cible>_outil params`)."""
-    fiche = PLUGINS / a.dossier / "FICHE.md"
+    fiche = chemin(a.dossier) / "FICHE.md"
     if not fiche.exists():
         en_pro = palier(metas().get(a.dossier, {})) == "pro"
         print(f"{'ERREUR' if en_pro else 'A FAIRE'} fiche : {a.dossier} : pas de FICHE.md" + ("" if en_pro else " (pas bloquant en 0.x)"))
@@ -783,20 +867,19 @@ def cmd_bilan(a) -> int:
     tous = metas()
     touches = set()
     for f in _git("diff", "--name-only", "origin/main...HEAD").split():
-        if f.startswith("plugins/") and f.count("/") >= 2:
-            touches.add(f.split("/")[1])
+        touches.add(dossier_de_fichier(f, tous))
     concernes = sorted(d for d, m in tous.items() if not d.startswith("_") and (d in touches or str(m.get("auteur", "")).lower() == prenom))
     for d in concernes:
         infos.append(f"plugin : {d} ({tous[d].get('nom')}, version {tous[d].get('version')}, palier {palier(tous[d])})")
     for d in (fiches_absentes(False, concernes) + fiches_absentes(True, concernes)) if concernes else []:
-        regler.append(f"{d} n'a pas de FICHE.md : copie plugins/_modele/FICHE.md dans plugins/{d}/, remplis-la a partir de ce que le plugin "
+        regler.append(f"{d} n'a pas de FICHE.md : copie plugins/_modele/FICHE.md dans {rel(d)}/, remplis-la a partir de ce que le plugin "
                       "fait deja (lis son code et son NOTES.md), note ce que tu supposes `SUPPOSE : ...`, puis resume-la en cinq lignes a la personne")
     for e in erreurs_fiches(concernes) if concernes else []:
         regler.append("fiche, " + e.split(" (mets d'abord")[0])
     for d in concernes:
-        if not (PLUGINS / d / "NOTES.md").exists():
+        if not (chemin(d) / "NOTES.md").exists():
             regler.append(f"{d} : pas de NOTES.md (memoire du plugin)")
-        if not list((PLUGINS / d / "boucles").glob("*.wav")):
+        if not list((chemin(d) / "boucles").glob("*.wav")):
             demander.append(f"Une ou deux boucles courtes pour {d} (WAV, moins de 10 s, faites par toi, sans droits) : sans elles, pas de rendu a ecouter. Sinon je fabrique un signal de test")
     if not concernes:
         infos.append("aucun plugin a ton nom ni touche par cette branche : pour en creer un, `python tools/droz.py nouveau ...` puis la fiche")
@@ -850,7 +933,8 @@ def cmd_depassees(a) -> int:
 
 
 def cmd_modifies(a) -> int:
-    tous = sorted(metas())
+    plugins = metas()
+    tous = sorted(plugins)
     try:
         diff = subprocess.run(["git", "diff", "--name-only", f"{a.base}...HEAD"], cwd=RACINE,
                               capture_output=True, text=True, check=True).stdout.split()
@@ -859,7 +943,7 @@ def cmd_modifies(a) -> int:
     if diff is None or any(f.startswith(COMMUN) for f in diff):
         choisis = tous
     else:
-        touches = {f.split("/")[1] for f in diff if f.startswith("plugins/") and f.count("/") >= 2}
+        touches = {dossier_de_fichier(f, plugins) for f in diff}
         choisis = [d for d in tous if d in touches]
     print(json.dumps(choisis))
     return 0
@@ -875,6 +959,7 @@ def main() -> int:
     n.add_argument("--auteur", default="equipe")
     n.add_argument("--description", default="")
     n.add_argument("--code", default="")
+    n.add_argument("--categorie", default="", help="range le plugin dans plugins/<categorie>/ (ex. CCB)")
     n.set_defaults(f=cmd_nouveau)
     sub.add_parser("verifier").set_defaults(f=cmd_verifier)
     sub.add_parser("liste").set_defaults(f=cmd_liste)
@@ -910,6 +995,13 @@ def main() -> int:
     pa = sub.add_parser("palier")
     pa.add_argument("dossier")
     pa.set_defaults(f=cmd_palier)
+    for nom, fonction in (("chemin", cmd_chemin), ("champ", cmd_champ)):
+        sp = sub.add_parser(nom)
+        sp.add_argument("dossier")
+        if nom == "champ":
+            sp.add_argument("champ")
+        sp.set_defaults(f=fonction)
+    sub.add_parser("dossiers").set_defaults(f=cmd_dossiers)
     ni = sub.add_parser("niveau")
     ni.add_argument("nom")
     ni.set_defaults(f=cmd_niveau)
