@@ -99,7 +99,10 @@ void CCBRackProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto tree = juce::ValueTree::fromXml (*xml);
             const int w = tree.getProperty ("uiWidth", baseWidth);
             uiWidth  = juce::jlimit (baseWidth * 6 / 10, baseWidth * 2, w);
-            uiHeight = juce::roundToInt ((float) uiWidth.load() * (float) baseHeight / (float) baseWidth);
+            // Hauteur sauvegardee si elle existe (chaine Droz : la taille choisie revient au pixel pres), sinon deduite du rapport.
+            uiHeight = tree.hasProperty ("uiHeight")
+                           ? juce::jlimit (baseHeight * 6 / 10, baseHeight * 2, (int) tree.getProperty ("uiHeight"))
+                           : juce::roundToInt ((float) uiWidth.load() * (float) baseHeight / (float) baseWidth);
             controller.readFromState (tree);
             state.replaceState (tree);
         }

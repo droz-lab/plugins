@@ -276,6 +276,7 @@ void CCBGranularProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto copy = state.copyState();
     copy.setProperty ("version_etat", stateVersion, nullptr);
     copy.setProperty ("uiWidth", uiWidth.load(), nullptr);
+    copy.setProperty ("uiHeight", uiHeight.load(), nullptr);
     copy.setProperty ("presetName", presetName, nullptr);
 
     juce::ValueTree samples ("SAMPLES");
@@ -333,7 +334,10 @@ void CCBGranularProcessor::setStateInformation (const void* data, int sizeInByte
     // Taille de fenetre : rapport fixe, de 50 % a 200 % de la base 1480 x 1000
     const int w = juce::jlimit (baseWidth / 2, baseWidth * 2, (int) tree.getProperty ("uiWidth", uiWidth.load()));
     uiWidth = w;
-    uiHeight = juce::roundToInt (w * (double) baseHeight / baseWidth);
+    // Hauteur sauvegardee si elle existe (chaine Droz : la taille choisie revient au pixel pres), sinon deduite du rapport.
+    uiHeight = tree.hasProperty ("uiHeight")
+                   ? juce::jlimit (baseHeight / 2, baseHeight * 2, (int) tree.getProperty ("uiHeight"))
+                   : juce::roundToInt (w * (double) baseHeight / baseWidth);
 
     presetName = tree.getProperty ("presetName", "Sans titre").toString();
     const auto samples = tree.getChildWithName ("SAMPLES");

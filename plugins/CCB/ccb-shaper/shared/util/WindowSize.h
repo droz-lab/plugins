@@ -20,6 +20,9 @@ inline void restoreWindowSize (const juce::ValueTree& tree, int legacyBaseWidth,
     const double zoom = juce::jlimit (0.6, 2.5, (double) savedW / (double) juce::jmax (1, base));
     uiWidth  = juce::roundToInt (uiBaseWidth * zoom);
     uiHeight = juce::roundToInt (uiBaseHeight * zoom);
+    // Hauteur sauvegardee avec le gabarit actuel : reprise telle quelle (chaine Droz : la taille choisie revient au pixel pres).
+    if (tree.hasProperty ("uiBase") && tree.hasProperty ("uiHeight") && base == uiBaseWidth && savedW == uiWidth.load())
+        uiHeight = juce::jlimit (juce::roundToInt (uiBaseHeight * 0.6), juce::roundToInt (uiBaseHeight * 2.5), (int) tree.getProperty ("uiHeight"));
 }
 
 /** Ecrit la taille de fenetre (et la taille de base qui va avec) dans l'etat. */
