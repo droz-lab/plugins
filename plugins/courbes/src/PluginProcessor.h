@@ -78,7 +78,7 @@ public:
     float valeur (int onglet, const char* base) const;
 
     // Interface : taille, aimant, onglet affiche (garde avec le projet).
-    std::atomic<int> editorWidth { 1400 }, editorHeight { 960 };
+    std::atomic<int> editorWidth { 1400 }, editorHeight { 1000 };
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};

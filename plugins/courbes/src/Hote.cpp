@@ -1,5 +1,7 @@
 #include "Hote.h"
 
+#include <droz/ui.h>
+
 namespace
 {
 /** Fenetre d'un plugin charge. La fermer la cache seulement (comme dans un DAW). */
@@ -7,7 +9,7 @@ class FenetrePlugin final : public juce::DocumentWindow
 {
 public:
     FenetrePlugin (juce::AudioProcessorEditor* editeur, const juce::String& titre)
-        : juce::DocumentWindow (titre, juce::Colours::black, juce::DocumentWindow::closeButton)
+        : juce::DocumentWindow (titre, droz::ui::colours::background, juce::DocumentWindow::closeButton)
     {
         setUsingNativeTitleBar (true);
         setContentOwned (editeur, true);

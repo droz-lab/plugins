@@ -37,6 +37,8 @@ public:
     juce::String nom (int e) const;
     juce::String nomParametre (int e, int index) const;
     int nombreParametres (int e) const;
+    /** Le plugin charge dans l'emplacement `e` (fil de l'interface), ou nullptr. */
+    juce::AudioPluginInstance* instance (int e) const noexcept { return occupe (e) ? emplacements[static_cast<size_t> (e)].instance.get() : nullptr; }
     void ouvrirFenetre (int e);
     void fermerFenetres();
 

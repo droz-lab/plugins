@@ -1340,7 +1340,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // v1/v2 -> v3 : une seule courbe (enfant COURBE sans "onglet") = onglet 1 ; les autres onglets gardent
     // leur courbe par defaut. Les parametres de l'onglet 1 ont garde leurs identifiants.
     editorWidth = juce::jlimit (1200, 2400, static_cast<int> (state.getProperty ("largeur", 1400)));
-    editorHeight = juce::jlimit (880, 1600, static_cast<int> (state.getProperty ("hauteur", 960)));
+    editorHeight = juce::jlimit (900, 1600, static_cast<int> (state.getProperty ("hauteur", 1000)));
     aimant = static_cast<bool> (state.getProperty ("aimant", true));
     ongletAffiche = juce::jlimit (0, nombreOnglets - 1, static_cast<int> (state.getProperty ("onglet_affiche", 0)));
     graineEvolution = static_cast<uint32_t> (static_cast<juce::int64> (state.getProperty ("graine_evolution", 12345)));

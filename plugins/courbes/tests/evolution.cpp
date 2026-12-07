@@ -210,6 +210,30 @@ int main()
       juce::AudioBuffer<float> b (2, 256); for (int k = 0; k < 6; ++k) { juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 10); s.p.processBlock (b, m); s.daw.ppq += 256.0 / 48000.0 * 2.0; s.suivre(); s.jouer (0.3); }
       verifie (s.changements[0] - avant >= 5, "depart Note : chaque note fait evoluer la courbe (" + juce::String (s.changements[0] - avant) + ")"); }
 
+    // v0.5 : hebergement d'un vrai VST3 (chemin dans DROZ_VST3_ESSAI, ex. le plugin modele compile).
+    if (const char* chemin = getenv ("DROZ_VST3_ESSAI"))
+    { Session s; juce::String erreur; const bool charge = s.p.hote.chargerFichier (0, juce::File (juce::String::fromUTF8 (chemin)), erreur);
+      verifie (charge && s.p.hote.occupe (0), "hote : le VST3 se charge (" + erreur + ")");
+      if (charge)
+      { auto* inst = s.p.hote.instance (0); auto* q = inst->getParameters()[0];
+        // Map : un geste sur le reglage du plugin heberge le donne a une courbe.
+        const int avant = s.p.hote.compteurTouche.load(); q->beginChangeGesture(); q->endChangeGesture();
+        verifie (s.p.hote.compteurTouche.load() == avant + 1 && s.p.hote.toucheParametre.load() == 0, "hote : toucher un reglage est vu par Map");
+        const int t = s.p.mapper (s.p.hote.toucheEmplacement.load(), s.p.hote.toucheParametre.load());
+        verifie (t == 0 && s.p.nomCible (0).isNotEmpty(), "hote : Map donne le reglage a la courbe 1 (" + s.p.nomCible (0) + ")");
+        // La courbe pilote le reglage : une rampe montante, on lit la valeur du reglage pendant la lecture.
+        courbes::Courbe c; courbes::generer (0, courbes::membre (0, 0), c); s.p.setCourbe (0, c, 0, 0, courbes::membre (0, 0));
+        s.regleO (0, "lissage", 0); s.regleO (0, "longueur", 10); s.regleO (0, "sortie_cc", 0); s.cc[0].clear();
+        float mini = 1.0f, maxi = 0.0f; for (int k = 0; k < 40; ++k) { s.jouer (0.05); const float v = q->getValue(); mini = std::min (mini, v); maxi = std::max (maxi, v); }
+        verifie (maxi - mini > 0.8f, "hote : le reglage mappe suit la courbe (" + juce::String (mini, 2) + " a " + juce::String (maxi, 2) + ")");
+        verifie (s.cc[0].empty(), "hote : Sortie CC eteinte, aucun CC");
+        // Etat : la chaine et la cible reviennent avec le projet.
+        juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
+        verifie (b.hote.occupe (0) && b.getCible (0).valide() && b.hote.nom (0) == s.p.hote.nom (0), "hote : chaine et cible retrouvees avec le projet");
+        s.p.hote.retirer (0); s.p.oublierCibles (0); verifie (! s.p.hote.occupe (0) && ! s.p.getCible (0).valide(), "hote : retirer le plugin oublie ses cibles"); } }
+    else
+        std::printf ("(hebergement non teste : DROZ_VST3_ESSAI=<chemin d'un .vst3> pour l'essayer)\n");
+
     std::printf ("%d verifications, %d echec(s)\n", tests, echecs);
     return echecs ? 1 : 0;
 }
