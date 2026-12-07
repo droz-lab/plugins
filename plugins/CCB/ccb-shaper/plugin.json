@@ -1,0 +1,12 @@
+{
+  "nom": "CCB Shaper",
+  "cible": "CCBShaper",
+  "code": "CShp",
+  "type": "effet",
+  "version": "0.1.0",
+  "auteur": "yoy",
+  "description": "Modulation de volume dessinee sur une grille, calee au tempo.",
+  "fabricant": "CCB",
+  "code_fabricant": "Ccbx",
+  "importe_de": "CCB"
+}

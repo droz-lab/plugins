@@ -1,0 +1,12 @@
+{
+  "nom": "CCB Granular",
+  "cible": "CCBGranular",
+  "code": "CGrn",
+  "type": "instrument",
+  "version": "0.1.0",
+  "auteur": "yoy",
+  "description": "Instrument granulaire : grains, samples, warp, filtre CCB en fin de chaine.",
+  "fabricant": "CCB",
+  "code_fabricant": "Ccbx",
+  "importe_de": "CCB"
+}
