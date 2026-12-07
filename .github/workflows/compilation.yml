@@ -292,6 +292,42 @@ jobs:
           cmake -S . -B build -DDROZ_CENTRE=ON "-DDROZ_PLUGINS=_modele"
           cmake --build build --config Release --parallel 4 --target DrozSoftwareCenter DrozModele_VST3
 
+      # Signature SignPath (gratuite, SignPath Foundation) : seulement a la Sortie, et seulement une fois le projet
+      # accepte (variable SIGNPATH_ORGANIZATION_ID posee dans les reglages du depot). Sans elle, rien ne change.
+      # Politique : docs/SIGNATURE.md. Deux passes : l'appli (sinon le Controle intelligent des applications de
+      # Windows 11 la bloque apres installation), puis l'installeur.
+      - name: Appli a signer
+        id: exe_brut
+        if: github.workflow == 'Sortie' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: centre-exe-brut
+          path: build/**/Release/DrozSoftwareCenter.exe
+          if-no-files-found: error
+
+      - name: Signature de l'appli (SignPath, attend l'approbation)
+        if: steps.exe_brut.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: droz-lab-plugins
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: centre-exe
+          github-artifact-id: ${{ steps.exe_brut.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signe-exe
+
+      - name: L'appli signee remplace l'appli compilee
+        if: steps.exe_brut.outcome == 'success'
+        shell: pwsh
+        run: |
+          $signe = Get-ChildItem signe-exe -Recurse -File -Filter DrozSoftwareCenter.exe | Select-Object -First 1
+          if (-not $signe) { Write-Host "appli signee absente"; exit 1 }
+          $exe = Get-ChildItem build -Recurse -File -Filter DrozSoftwareCenter.exe | Select-Object -First 1
+          Copy-Item $signe.FullName $exe.FullName -Force
+          (Get-AuthenticodeSignature $exe.FullName).Status
+
       - name: Installeurs (l'appli, et deux versions du plugin modele pour l'essai)
         shell: pwsh
         run: |
@@ -349,9 +385,33 @@ jobs:
           if ($p.ExitCode -ne 0) { exit 1 }
 
       - uses: actions/upload-artifact@v4
+        id: setup_brut
         with:
           name: centre-Windows
           path: dist/Droz-Software-Center-Setup.exe
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Signature de l'installeur (SignPath, attend l'approbation)
+        if: steps.exe_brut.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: droz-lab-plugins
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: centre-setup
+          github-artifact-id: ${{ steps.setup_brut.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signe-setup
+
+      - name: L'installeur signe remplace l'installeur publie
+        if: steps.exe_brut.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: centre-Windows
+          path: signe-setup/Droz-Software-Center-Setup.exe
+          overwrite: true
           retention-days: 30
           if-no-files-found: error
 
