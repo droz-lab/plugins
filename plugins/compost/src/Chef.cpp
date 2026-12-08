@@ -1770,6 +1770,13 @@ void swinguerFrappes (FrappeTable* frappes, int n, double noiresMotif, double sw
 }
 } // namespace
 
+// Etape BE : la ligne de cette partie est-elle retouchee pour ce cycle (jouee telle quelle : ni swing ni groove) ?
+static bool retouchee (const Reglages& r, int partie, int cases) noexcept
+{
+    const int k = rangDeRetouche (partie);
+    return k >= 0 && r.retouches.lignes[static_cast<size_t> (k)].n > 0 && r.retouches.lignes[static_cast<size_t> (k)].cases == cases;
+}
+
 void appliquerTernaire (Table& t, const Reglages& r) noexcept
 {
     const double ternaire = r.ternaire ? 1.0 : 0.0;
@@ -1784,13 +1791,19 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
     const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : 4.0;
     const int temps = std::clamp (tempsGrilleHote (mesure, t.mesureNum, t.mesureDen) * std::clamp (t.mesuresParAccord, 1, 4), 1, 32);
     const double noiresCase = static_cast<double> (temps) / std::max (1, t.accordsParMesure);
-    swinguerLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), noiresCase, batterie);
-    swinguerLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), noiresCase, basse);
-    swinguerLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), noiresCase, ternaire);
-    swinguerLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), noiresCase, ternaire);
+    if (! retouchee (r, partieBatterie, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), noiresCase, batterie);
+    if (! retouchee (r, partieBasse, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), noiresCase, basse);
+    if (! retouchee (r, partieArpege, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), noiresCase, ternaire);
+    if (! retouchee (r, partieMelodie, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), noiresCase, ternaire);
     swinguerLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), noiresCase, ternaire);
-    swinguerLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), noiresCase, ternaire); // etape AN
-    swinguerLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), noiresCase, ternaire); // etape AO
+    if (! retouchee (r, partieNappe, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), noiresCase, ternaire); // etape AN
+    if (! retouchee (r, partieContrechant, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), noiresCase, ternaire); // etape AO
     // Les motifs d'accords (et la basse du 0.1 qui suit le motif) : en ternaire seulement.
     swinguerFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, ternaire);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1887,13 +1900,19 @@ void grooverForcesTable (Table& t, const Reglages& r) noexcept
     if (g == compost::Groove::aucun)
         return;
     const double nc = noiresCaseTable (t);
-    forcesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
-    forcesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
-    forcesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
-    forcesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieBatterie, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
+    if (! retouchee (r, partieBasse, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieArpege, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieMelodie, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     forcesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
-    forcesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
-    forcesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
+    if (! retouchee (r, partieNappe, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
+    if (! retouchee (r, partieContrechant, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
     // Un motif qui dure l'accord (noiresMotif 0) : ses frappes lues sur la case.
     forcesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif > 1.0e-3 ? t.noiresMotif : nc, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1907,13 +1926,19 @@ void grooverDatesTable (Table& t, const Reglages& r) noexcept
     if (g == compost::Groove::aucun)
         return;
     const double nc = noiresCaseTable (t);
-    datesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
-    datesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
-    datesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
-    datesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieBatterie, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
+    if (! retouchee (r, partieBasse, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieArpege, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieMelodie, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     datesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
-    datesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
-    datesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
+    if (! retouchee (r, partieNappe, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
+    if (! retouchee (r, partieContrechant, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
     datesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
         datesFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, g);

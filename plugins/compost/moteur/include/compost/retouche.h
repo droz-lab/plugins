@@ -120,7 +120,7 @@ struct RetoucheFaite
 
 // La ligne du role "role" devient "notes" (dates en vraies noires depuis le debut de la piece, comme le fichier MIDI) :
 // le role est pose s'il ne l'etait pas, ses notes sont ramenees a la grille de composition (mesures hors x/4) et rejouees
-// tous les "longueur" noires (0 : la piece entiere). Refus : role inconnu ou "accords", aucune note, plus de 4096 notes.
+// tous les "longueur" noires (0 : la piece entiere ; sinon au moins une noire). Refus : role inconnu ou "accords", aucune note, plus de 4096 notes.
 RetoucheFaite retoucherLigne (const Base&, Recette&, std::string_view role, const std::vector<NoteClip>& notes, double longueur = 0.0);
 
 // Les accords : la composition "c" de la recette donne les cases ; l'accord de chaque case que le clip couvre est

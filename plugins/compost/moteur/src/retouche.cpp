@@ -141,6 +141,7 @@ Clip lireClip (const std::uint8_t* octets, size_t taille)
         std::uint32_t statut = 0;
         // Notes en cours : (canal, hauteur) -> debuts dans l'ordre (tick, force).
         std::map<std::pair<int, int>, std::deque<std::pair<std::uint64_t, int>>> ouvertes;
+        size_t enCours = 0; // notes commencees et pas encore finies (un fichier hostile n'en accumule pas sans fin)
         const auto fermer = [&] (int canal, int h, std::uint64_t t)
         {
             auto it = ouvertes.find ({ canal, h });
@@ -148,6 +149,7 @@ Clip lireClip (const std::uint8_t* octets, size_t taille)
                 return;
             const auto [debut, force] = it->second.front();
             it->second.pop_front();
+            --enCours;
             if (t > debut)
                 clip.notes.push_back ({ static_cast<double> (debut) / tpn, static_cast<double> (t) / tpn, h, force, canal, piste });
         };
@@ -231,7 +233,8 @@ Clip lireClip (const std::uint8_t* octets, size_t taille)
             if (genre == 0x90 && d2 > 0)
             {
                 ouvertes[{ canal, h }].push_back ({ tick, static_cast<int> (d2) });
-                if (clip.notes.size() + ouvertes.size() > notesMax)
+                ++enCours;
+                if (clip.notes.size() + enCours > notesMax)
                 {
                     clip.erreur = "fichier MIDI de plus de " + std::to_string (notesMax) + " notes";
                     return clip;
@@ -669,6 +672,7 @@ RetoucheFaite retoucherAccords (const Base& base, Recette& rec, const Compositio
         pose[i].assign (cycle.size(), false);
     }
     std::vector<NoteImposee> imposees, hautes;
+    int divergentes = 0;
     for (const auto& ni : rec.imposees) // les notes imposees hors du clip restent
         if (ni.accord >= couvertes)
         {
@@ -691,6 +695,12 @@ RetoucheFaite retoucherAccords (const Base& base, Recette& rec, const Compositio
             pose[sec][j] = true;
             ++f.casesReconnues;
         }
+        else if (prog[j] != a.chiffrage)
+        {
+            // Un autre passage du cycle joue un autre accord : le premier fait foi, ses notes ne s'imposent pas ici.
+            ++divergentes;
+            continue;
+        }
         // Les notes qui sonnent au debut de la case (ou attaquent dans son premier huitieme) et sont des sons de l'accord.
         // Seulement les sons de l'accord reconnu : une note etrangere (passage, retard) ne s'impose pas.
         const double t0 = k * npc;
@@ -704,7 +714,7 @@ RetoucheFaite retoucherAccords (const Base& base, Recette& rec, const Compositio
                 hauteurs.push_back (x.hauteur);
         // Chaque note a sa voix, de la plus haute vers le bas (la voix grave reste a la basse quand elle est posee).
         std::sort (hauteurs.begin(), hauteurs.end());
-        const int place = nbVoix - premiere;
+        const int place = std::max (0, nbVoix - premiere);
         if (static_cast<int> (hauteurs.size()) > place)
             hauteurs.erase (hauteurs.begin(), hauteurs.begin() + (static_cast<long> (hauteurs.size()) - place));
         for (size_t v = 0; v < hauteurs.size(); ++v)
@@ -717,6 +727,8 @@ RetoucheFaite retoucherAccords (const Base& base, Recette& rec, const Compositio
         f.erreur = "accords : aucun accord reconnu dans le clip";
         return f;
     }
+    if (divergentes > 0)
+        f.remarques.push_back (std::to_string (divergentes) + " cases jouent un autre accord qu'au premier passage du cycle : le premier passage fait foi");
     f.notes = static_cast<int> (notes.size());
     const auto essayer = [&] (const std::vector<NoteImposee>& liste) {
         Recette e = r;
@@ -769,12 +781,15 @@ bool appliquerRetouche (const Recette& rec, std::string_view role, double longue
         return false;
     ligne.clear();
     raisons.clear();
-    const double boucle = t->longueur > 0.0 ? t->longueur : longueurPiece;
+    const double boucle = t->longueur > 0.0 ? std::max (t->longueur, 1.0) : longueurPiece; // au moins une noire
     if (! (boucle > 0.0))
         return true;
+    constexpr size_t produitesMax = 65536; // une recette ecrite a la main ne fait pas exploser la memoire
     for (int tour = 0; tour * boucle < longueurPiece - eps && tour < 4096; ++tour)
         for (const auto& n : t->notes)
         {
+            if (ligne.size() >= produitesMax)
+                return true;
             NoteRythmee x = n;
             x.debut += tour * boucle;
             x.fin = std::min (x.fin + tour * boucle, longueurPiece);

@@ -486,7 +486,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         historiqueNotes.clear();
         choisie = {};
     }
-    avantRetouche.reset(); // etape BE : pas d'annulation vers un etat d'avant le chargement
+    oublierAnnulationRetouche(); // etape BE : pas d'annulation vers un etat d'avant le chargement
     apvts.replaceState (state);
     // Etape XM : les pages et assignations relues ; les macros relues ne s'appliquent pas (le Set sonne pareil), un
     // etat d'avant XM pose ses macros sur les reglages de la page Jeu.

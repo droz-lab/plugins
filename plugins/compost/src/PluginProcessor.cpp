@@ -1037,6 +1037,7 @@ bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::St
             choisie.contexte = compost_plugin::contexteDe (r);
         }
     }
+    oublierAnnulationRetouche(); // etape BE : une case changee a la main ne s'efface pas en annulant une retouche
     erreur.clear();
     return true;
 }
@@ -1151,6 +1152,7 @@ bool PluginProcessor::imposerNote (int i, int voix, int hauteur, juce::String& e
         parCases.note = nouveau.note;
         parCases.noteSur = nouveau.noteSur;
     }
+    oublierAnnulationRetouche(); // etape BE
     erreur.clear();
     return true;
 }
@@ -1228,6 +1230,7 @@ PluginProcessor::Emplacement PluginProcessor::releve() const
 
 void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrouEmplacements libre
 {
+    oublierAnnulationRetouche(); // etape BE : pas d'annulation vers un autre emplacement
     for (int k = 0; k < nbReglagesEmplacement; ++k)
         if (auto* p = apvts.getParameter (idsEmplacement[k]))
         {
@@ -1243,7 +1246,6 @@ void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrou
     saisies = e.cases;
     parCases = e.parCase;
     retouches = e.retouches;
-    avantRetouche.reset(); // etape BE : pas d'annulation vers un autre emplacement
     historiqueNotes.clear(); // etape Z : on n'annule pas vers un autre emplacement
     choisie = e.choix; // apres les parametres : le choix de l'emplacement l'emporte sur ce que le chef a pu faire entre-temps
 }

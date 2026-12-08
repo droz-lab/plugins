@@ -3,10 +3,12 @@
 Responsable : fx
 
 
-> Chaine 7 au 08/12 : BA1, BA2, BA3, BB (grille texte, 0.1.37), BC (application autonome, 0.1.38) et BD (grille et
-> recette ouvertes et enregistrees dans l'application, 0.1.39) faites ; suite BE (retouches faites dans Live). Quoi
-> essayer : l'application Compost (`Compost.exe`, menu Demarrer > Droz) : Enregistrer > Recette (.json) puis Ouvrir, ou
-> glisser un .json / .txt sur la fenetre ; une grille "i VI | III VII" tapee dans un .txt devient le cycle.
+> Chaine 7 au 08/12 : BA1, BA2, BA3, BB (grille texte, 0.1.37), BC (application autonome, 0.1.38), BD (grille et
+> recette dans l'application, 0.1.39) et BE (retouches faites dans Live, 0.1.40, moteur 0.35.0) faites ; suite BF
+> (presets). Quoi essayer dans Live : tirer le clip Melodie (bouton Clip), y changer des notes, puis glisser le clip de
+> Live sur la fenetre du chef : la melodie joue tes notes, le contrechant se refait autour ("Annuler la retouche" pour
+> revenir). Meme chose avec le clip Accords : change un accord, il est reconnu. Ecouter :
+> `recettes/ecoute/mp3/be-retouche-melodie.mp3` et `be-retouche-accords.mp3` (avant, puis apres).
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
@@ -97,6 +99,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail dans `JOURNAL-ETAPES-AA-AO.md`.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.40 (2026-12-08) : etape BE de la chaine 7 (retouches faites dans Live : clip MIDI relu, lignes retouchees,
+  accords reconnus, moteur 0.35.0). Detail en fin de fichier.
 - v0.1.39 (2026-12-08) : etape BD de la chaine 7 (ouvrir et enregistrer une grille .txt et une recette .json dans
   l'application, glisser-deposer). Detail en fin de fichier.
 - v0.1.38 (2026-12-08) : etape BC de la chaine 7 (application autonome : la fenetre du plugin, un chef seul, transport
@@ -459,3 +463,58 @@ Consigne : `paliers/CHAINE-7.md`, BD. Aucune note de Fx ni reponse dans la boucl
   la grille enregistree juste apres un changement peut etre celle de la table d'avant (le chef recompose en quelques ms).
 - Question ajoutee (FICHE.md, 14) : une recette de plusieurs sections, premiere section seule (actuel) ou une partie de
   la forme par section.
+
+## Etape BE : retouches faites dans Live (2026-12-08, 0.1.40, moteur 0.35.0)
+
+Consigne : `paliers/CHAINE-7.md`, BE (question 3, option a sans reponse : SUPPOSE, FICHE.md question 15). Aucune note de
+Fx ni reponse dans la boucle a l'ouverture de l'etape.
+
+- Moteur (`compost/retouche.h`, regles retouche-clip, retouche-ligne, retouche-accords dans `savoir/regles/chiffrage.json`) :
+  `lireClip` (fichier MIDI format 0 ou 1, statut courant, note-on de force 0, note sans fin fermee en fin de piste ;
+  abime, format 2, SMPTE : refus nomme) ; `separerRoles` (nom de piste lu mot par mot, sinon canaux de la table des
+  sorties, sinon le role choisi) ; `reconnaitreAccord(s)` (toutes les qualites du systeme sur chaque nom naturel ou
+  altere d'un cran ; note = duree des sons de l'accord - sons etrangers - moitie du poids moyen par son absent ; la basse
+  jouee doit en faire partie ; a egalite fondamentale a la basse, accord du mode, moins de sons, moins d'alterations
+  ecrites ; basse d'une ligne a part : sa note du debut de case seule ; basse absente : etat fondamental) ;
+  `retoucherLigne`, `retoucherAccords` (cycle de la section, notes imposees par voix depuis le haut, repli note haute puis
+  aucune) ; champ `retouches` des recettes (le role est pose, sa ligne n'est ni composee ni eclaircie ni nuancee) ;
+  `compost <recette> --retouche clip.mid [--role r]`. La force relue est ramenee a celle de la recette (l'export joue
+  velocite x force / 85) : la piste reexportee est identique a l'octet.
+- Plugin : `Retouches` dans les reglages (6 roles x 512 notes, en cases de la table, longueur du cycle gardee) ; le chef
+  les pose a la place des lignes composees (`ligneRetouchee`, Chef.cpp), avant les roles qui en dependent.
+  `PluginProcessor::retoucherClip` (src/Retouche.cpp, fil de message) : lignes, puis accords reconnus case par case
+  (cases imposees, progression choisie oubliee) et notes imposees verifiees par `conduitePossible` avant d'ecrire.
+  `annulerRetouche` (un niveau), `oublierRetouches`. Etat : `rt0` a `rt5` dans CASES et dans chaque emplacement, lecture
+  tolerante (ligne illisible oubliee), pas de nouvelle version d'etat (absent = aucune). Editeur : glisser un .mid (cadre
+  orange), message dans la rangee des chiffrages, bouton "Annuler la retouche" / "Rendre les lignes". Application :
+  glisser ou Ouvrir un .mid. Rien dans processBlock.
+- Pas fait (reste de la consigne, a reprendre) : la capture d'un tour sur l'entree MIDI d'un pupitre (la consigne dit
+  "ou" ; le glisser couvre l'usage dans Live). Une ligne retouchee n'a pas de critique propre (la melodie retouchee est
+  critiquee contre les accords).
+- Mesures (`compost_moteur_retouche_mesures`, 138 recettes d'ecoute droites, exportees puis relues ; AVANT : aucun clip
+  relu, 0 %) : lignes 100 % des notes retrouvees, pistes reexportees 100 % identiques ; accords reconnus 98,5 % (memes
+  sons), 98,0 % (meme chiffrage) ; ornements d'accords 75 % (notes ajoutees, appoggiatures : un autre accord a l'oreille
+  aussi) ; notes d'accords rejouees apres la retouche 98,5 % ; retouches d'accords abouties 100 %.
+- Son : `recettes/ecoute/mp3/be-retouche-melodie.mp3` (ao-contrechant/03, avant puis apres : mesures 5 a 8 de la melodie
+  une tierce plus haut dans Live ; 8 notes changent, le contrechant en refait 4) et `be-retouche-accords.mp3` (mesure 7 :
+  re fa la devient mi sol si ; reconnu v, la conduite et la basse suivent). Clips : `recettes/ecoute/be-retouches/`.
+- Tests (`etapeBE`, regle 21) : aller-retour Clip -> copie -> relu pour les six lignes (meme ligne) et les accords (memes
+  chiffrages, memes voix) ; melodie changee jouee telle quelle, contrechant change ; etat sauve et relu, ligne abimee
+  oubliee ; annuler ; accord change reconnu ; refus (clip exporte par la fenetre, fichier abime, pupitre) ; editeur
+  (survol, depot, message, bouton). Moteur : test "retouche" (fichier ecrit a la main, roles, reconnaissance, champ
+  `retouches`, refus nommes, aller-retour sur toutes les recettes d'ecoute). pluginval niveau 5 : vert.
+- Captures : `docs/captures-be/` (chef avant / apres a 75, 100, 150 %, survol ; pupitre avant / apres). Avant :
+  `docs/captures-bb/`. A cote de la maquette : le bouton prend la place d'"Annuler la note" (meme rangee), rien d'autre ne
+  bouge ; le pupitre ne change pas.
+
+- Relecture par un second agent (15 points) : corriges : swing et groove poses deux fois sur une ligne relue (le chef ne
+  les pose plus sur une ligne retouchee) ; velocite qui montait a chaque aller-retour (force ramenee a la velocite du
+  role) ; passage du cycle qui joue un autre accord (le premier fait foi, ses notes ne s'imposent pas, c'est dit) ;
+  recette a la main qui ferait des millions de notes (boucle d'au moins une noire, 65 536 notes au plus) ; notes
+  ouvertes d'un fichier hostile comptees ; ligne de commande : accords retouches sur la piece deja recomposee avec les
+  lignes, clip plus court que la piece qui boucle ; borne de voix ; annulation effacee par un geste a la main (case,
+  note) et liberation de memoire hors du verrou. Laisses (notes ici) : la recette enregistree (BD) ne porte pas les
+  retouches ; dans le plugin, un clip Accords sans piste Basse s'ecrit a l'etat fondamental (la basse est toujours un
+  role a part) ; les reglages passent a 38 Ko (retouches de taille fixe ; a surveiller sur Mac, pile du fil du chef) ; un
+  clip reecrit au meme chemin que le dernier exporte est ignore ; le moteur, lui, pose encore swing et groove de la
+  recette a l'export d'une ligne retouchee (la ligne de commande ; le test l'evite).

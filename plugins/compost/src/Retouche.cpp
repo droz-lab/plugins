@@ -149,7 +149,11 @@ bool PluginProcessor::retoucherClip (const std::vector<std::uint8_t>& octets, in
             d.debut = static_cast<float> (n.debut / npc);
             d.fin = static_cast<float> (std::min (n.fin, longueur) / npc);
             d.hauteur = static_cast<std::uint8_t> (juce::jlimit (0, 127, n.hauteur));
-            d.force = static_cast<std::uint8_t> (juce::jlimit (1, 127, n.force));
+            // La force de la table : la lecture et Clip jouent velocite du role x force / 85 (la batterie : la force) ; on
+            // prend la plus petite force qui redonne la velocite du clip (sinon elle monterait a chaque aller-retour).
+            const int ref = juce::jlimit (1, 127, velociteDe (partie));
+            const int v = juce::jlimit (1, 127, n.force);
+            d.force = static_cast<std::uint8_t> (partie == partieBatterie ? v : juce::jlimit (1, 127, (v * compost::forceAttaque + ref - 1) / ref));
         }
         const int dedans = static_cast<int> (x.notes.size()) - dehors;
         if (dedans > notesRetoucheMax)
@@ -322,7 +326,7 @@ bool PluginProcessor::retoucherClip (const std::vector<std::uint8_t>& octets, in
         avant->saisies = saisies;
         avant->parCases = parCases;
         avant->choisie = choisie;
-        avantRetouche = std::move (avant);
+        std::swap (avantRetouche, avant); // l'ancien part avec "avant", detruit hors du verrou
         retouches = essai.retouches;
         if (casesReconnues > 0)
         {
@@ -350,6 +354,7 @@ bool PluginProcessor::peutAnnulerRetouche() const
 
 bool PluginProcessor::annulerRetouche()
 {
+    std::unique_ptr<AvantRetouche> fait; // detruit hors du verrou
     const juce::SpinLock::ScopedLockType v (verrouCases);
     if (avantRetouche == nullptr || ! avantRetouche->rempli)
         return false;
@@ -357,8 +362,15 @@ bool PluginProcessor::annulerRetouche()
     saisies = avantRetouche->saisies;
     parCases = avantRetouche->parCases;
     choisie = avantRetouche->choisie;
-    avantRetouche.reset();
+    std::swap (fait, avantRetouche);
     return true;
+}
+
+void PluginProcessor::oublierAnnulationRetouche()
+{
+    std::unique_ptr<AvantRetouche> vieux; // detruit hors du verrou
+    const juce::SpinLock::ScopedLockType v (verrouCases);
+    std::swap (vieux, avantRetouche);
 }
 
 void PluginProcessor::oublierRetouches (int role)

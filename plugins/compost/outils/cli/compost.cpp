@@ -713,10 +713,26 @@ int main (int argc, char** argv)
             if (r.role == "basse")
                 basse = r.notes;
         auto r = *lu.valeur;
-        for (const auto& x : roles)
+        // Les lignes d'abord (un clip plus court que la piece y boucle, comme le cycle du plugin) ; les accords ensuite,
+        // sur la piece recomposee avec elles (une basse posee par le clip change les voix des accords).
+        auto ordre = roles;
+        std::stable_partition (ordre.begin(), ordre.end(), [] (const compost::NotesDuRole& x) { return x.role != "accords"; });
+        bool lignes = false;
+        for (const auto& x : ordre)
         {
+            if (x.role == "accords" && lignes)
+            {
+                c = compost::composer (base, r);
+                lignes = false;
+                if (! c)
+                {
+                    std::cerr << clipRetouche.string() << " : la piece retouchee ne se compose pas : " << c.erreur << "\n";
+                    return 1;
+                }
+            }
             const auto fait = x.role == "accords" ? compost::retoucherAccords (base, r, c, x.notes, basse)
-                                                  : compost::retoucherLigne (base, r, x.role, x.notes);
+                                                  : compost::retoucherLigne (base, r, x.role, x.notes, clip.longueur);
+            lignes = lignes || x.role != "accords";
             if (! fait.erreur.empty())
             {
                 std::cerr << clipRetouche.string() << " : " << fait.erreur << "\n";

@@ -103,6 +103,8 @@ public:
     void oublierRetouches (int role = -1);
     compost_plugin::Retouches retouchesCourantes() const;
     bool peutAnnulerRetouche() const;
+    /** Un geste a la main (case, note) apres une retouche : elle ne s'annule plus (l'annuler l'effacerait). */
+    void oublierAnnulationRetouche();
     /** Le dernier clip que l'editeur a exporte par glisser : relache sur la fenetre, il n'est pas relu. */
     juce::File dernierClipEcrit() const;
 
