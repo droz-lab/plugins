@@ -143,10 +143,10 @@ jobs:
             # La Release vient ensuite : le catalogue (droz.py version_sortie) n'annonce une version qu'une fois sa
             # Release creee, donc jamais avant que son installeur soit sur la page.
             page_dernier
-            gh release upload dernier recu/plugins-*/"$fichier"-Setup.exe --clobber
+            gh release upload dernier recu/pour-la-sortie-Windows/"$fichier"-Setup.exe --clobber
 
             # Cree aussi l'etiquette si elle n'existe pas encore.
-            gh release create "$tag" recu/plugins-*/"$fichier"-* $capture --title "$nom $version" --notes-file "$notes" --target "$GITHUB_SHA" --latest=false
+            gh release create "$tag" recu/pour-la-sortie-*/"$fichier"-* $capture --title "$nom $version" --notes-file "$notes" --target "$GITHUB_SHA" --latest=false
           done
 
           # Le Droz Software Center : sa Release, et son installeur sur la page "dernier".
