@@ -7,6 +7,7 @@
 #include "Memoire.h"
 #include "Ecosysteme.h"
 #include "Hote.h"
+#include "Preferences.h"
 
 #include <array>
 #include <atomic>
@@ -85,6 +86,7 @@ public:
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
     std::atomic<bool> insectes { true }, panneauEvolution { true };
+    std::atomic<int> tiroirs { 0b0101 }; // v1.0 : tiroirs ouverts (Forme, Sortie, Evolution, Memoire), gardes avec le projet
 
     //== Durees ===================================================================================
     static const std::vector<Duree>& longueurs();
@@ -226,6 +228,13 @@ public:
     /** Prend un instantane tout de suite si l'etat a change (avant une action, et toutes les 0,4 s). */
     void noterPourAnnuler();
 
+    //== v1.0 : export et sorties automatisables ===================================================
+    /** Rend `generations` generations de la courbe 1 depuis le debut du morceau en clip MIDI (CC de chaque courbe
+        ouverte) dans `dossier`. Un fichier, ou un par courbe. Renvoie les fichiers ecrits. Fil de l'interface. */
+    juce::Array<juce::File> exporterMidi (const juce::File& dossier, int generations, bool parCourbe);
+    /** Les reglages "Sortie 1" a "Sortie 8" suivent la valeur jouee des courbes (le DAW peut les enregistrer). */
+    std::atomic<bool> sortiesAutomatisables { false };
+
     /** Courbe que `t` ecoute pour son role (-1 : aucune, ou role Libre). */
     int referenceAffichee (int t) const noexcept
     {
@@ -239,6 +248,7 @@ public:
     {
         double temps = 0.0; // temps joue en noires (toujours croissant)
         float valeur = 0.0f;
+        float energie = 1.0f; // v1.0 : energie de l'ecosysteme a ce moment (epaisseur du trait)
     };
     static constexpr int tailleTrace = 8192;
     /** Recupere les points traces depuis le dernier appel (fil de l'interface). */
@@ -356,7 +366,7 @@ private:
         std::array<Trace, tailleTrace> points {};
     };
     std::array<FileTrace, nombreOnglets> traces;
-    void pousserTrace (int t, double temps, float v) noexcept;
+    void pousserTrace (int t, double temps, float v, float energie) noexcept;
 
     // Motifs epingles : copie de l'interface (sous verrouInterface), copie partagee sous SpinLock.
     std::array<std::array<courbes::Souvenir, courbes::maxEpingles>, nombreOnglets> epinglesInterface {}, epinglesPartagees {};
@@ -375,12 +385,15 @@ private:
     void partagerParties(); // sous verrouInterface
     int partieAudio = 0, partiesVuesInterface = 0;
     std::atomic<float>* pPartie = nullptr;
-    std::atomic<float>* pEco = nullptr, *pEcoCycle = nullptr, *pEcoVie = nullptr;
+    std::atomic<float>* pEco = nullptr, *pEcoCycle = nullptr, *pEcoVie = nullptr, *pEcoDensite = nullptr;
     void timerCallback() override; // remet l'interface a jour apres une partie appliquee par le fil audio
     static bool estDessinee (const courbes::Courbe&, int famille, const courbes::Reglage&) noexcept;
     /** Courbe de reference du role de `t` (-1 : aucune). */
     int referenceDe (int t, int nb) const noexcept;
     void reglerParDefaut (int t);
+    void reglerSortieParDefaut (int t);
+    std::array<juce::RangedAudioParameter*, nombreOnglets> pSorties {};
+    std::array<float, nombreOnglets> derniereSortie {};
 
     std::atomic<float>* pEcoute = nullptr;
     std::atomic<float>* pSeedDepart = nullptr;

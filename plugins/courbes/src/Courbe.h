@@ -803,6 +803,26 @@ inline void glitch (const Reglage& r, Courbe& c)
 } // namespace detail
 
 /** Remplit `c` avec la forme de la famille `f` pour le reglage `r`. */
+/** v1.0 : nombre de pas d'une courbe en marches (gates, marches, arpeges...), 0 pour une famille sans pas. */
+inline int nombrePas (int f, const Reglage& r) noexcept
+{
+    using namespace detail;
+    constexpr int arp[] = { 4, 6, 8, 12, 16, 24 };
+    constexpr int eucl[] = { 5, 7, 8, 9, 11, 12, 13, 16, 24, 32 };
+    constexpr int seq[] = { 8, 16, 16, 32 };
+    constexpr int grille[] = { 4, 8, 16, 32 };
+    constexpr int impairs[] = { 3, 5, 7, 9, 11, 13 };
+    switch (f)
+    {
+        case 7: case 9: case 11: case 13: return dansListe (r.v[0], pasLongs);
+        case 8: return dansListe (r.v[0], arp);
+        case 10: return dansListe (r.v[0], eucl);
+        case 17: case 19: return dansListe (r.v[0], seq);
+        case 18: return r.v[1] > 0.5f ? dansListe (r.v[0], impairs) : dansListe (r.v[0], grille);
+        default: return 0;
+    }
+}
+
 inline void generer (int f, const Reglage& r, Courbe& c)
 {
     c.vider();

@@ -196,7 +196,14 @@ PluginProcessor::PluginProcessor()
     pEco = apvts.getRawParameterValue ("eco_type");
     pEcoCycle = apvts.getRawParameterValue ("eco_cycle");
     pEcoVie = apvts.getRawParameterValue ("eco_vie");
-    courbes::ecosysteme::TableLotkaVolterra::get(); // calculee ici, pas dans le fil audio
+    pEcoDensite = apvts.getRawParameterValue ("eco_densite");
+    courbes::ecosysteme::TableLotkaVolterra::get(); // calculees ici, pas dans le fil audio
+    courbes::ecosysteme::TableLorenz::get();
+    // v1.0 : taille de fenetre des nouvelles instances = reglage "Taille" du poste (un projet garde la sienne).
+    editorWidth = 1400 * preferences::taille() / 100;
+    editorHeight = 1000 * preferences::taille() / 100;
+    for (int t = 0; t < nombreOnglets; ++t)
+        pSorties[static_cast<size_t> (t)] = apvts.getParameter ("sortie_" + juce::String (t + 1));
     hote.onLatence = [this] (int l) { setLatencySamples (l); };
     midiEntree.ensureSize (8192);
     for (int t = 0; t < nombreOnglets; ++t)
@@ -230,6 +237,9 @@ PluginProcessor::PluginProcessor()
         versionSeed[static_cast<size_t> (t)] = 1;
         visible[static_cast<size_t> (t)] = true; // une courbe ouverte est visible
     }
+    // v1.0 : sortie MIDI des nouvelles courbes : canal et premier CC choisis dans les Reglages.
+    for (int t = 0; t < nombreOnglets; ++t)
+        reglerSortieParDefaut (t);
     etatInitial = ecrireEtat (true);
     startTimerHz (10);
 }
@@ -287,7 +297,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     }
 
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "evol_rythme", 1 }, "Evolution : rythme",
-                                                              juce::StringArray { "Chaque iteration", "Toutes les N mesures" }, 1));
+                                                              juce::StringArray { "Chaque iteration", "Toutes les N mesures" }, 0)); // v1.0 : chaque iteration par defaut (demande Zomban)
     {
         juce::StringArray noms;
         for (const auto& m : mesuresEvolution())
@@ -363,11 +373,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         for (int k = 0; k < courbes::ecosysteme::nombre; ++k)
             types.add (juce::String::fromUTF8 (courbes::ecosysteme::nom (k)));
         layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "eco_type", 1 }, juce::String::fromUTF8 ("Écosystème"), types, 0));
-        layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "eco_cycle", 1 }, juce::String::fromUTF8 ("Écosystème : cycle"), 2, 64, 16,
+        layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "eco_cycle", 1 }, juce::String::fromUTF8 ("Écosystème : cycle"), 1, 64, 16,
                                                                juce::AudioParameterIntAttributes().withLabel ("gen.")));
         layout.add (std::make_unique<Float> (juce::ParameterID { "eco_vie", 1 }, juce::String::fromUTF8 ("Écosystème : vie"),
                                              juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, Attr().withLabel ("%")));
     }
+    // v1.0 : densite de l'ecosysteme (une courbe qui s'efface joue aussi moins de mouvements).
+    layout.add (std::make_unique<Float> (juce::ParameterID { "eco_densite", 1 }, juce::String::fromUTF8 ("Écosystème : densité"),
+                                         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, Attr().withLabel ("%")));
+    // v1.0 : sorties automatisables : la valeur jouee de chaque courbe, que le DAW peut enregistrer en automation.
+    for (int t = 0; t < nombreOnglets; ++t)
+        layout.add (std::make_unique<Float> (juce::ParameterID { "sortie_" + juce::String (t + 1), 1 }, "Sortie " + juce::String (t + 1),
+                                             juce::NormalisableRange<float> (0.0f, 1.0f), 0.0f));
     return layout;
 }
 
@@ -837,6 +854,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // v0.8 : ecosysteme : energie et decalage de chaque courbe, fonction de la position (en tours).
     const int typeEco = juce::roundToInt (pEco->load());
     const double tours = tempsNoires / (juce::jmax (1.0e-3, dureeGeneration (0)) * juce::jmax (1.0f, pEcoCycle->load()));
+    // v1.0 : l'ecosysteme ne touche que les courbes dont l'evolution est allumee ; elles se numerotent entre elles.
+    std::array<int, nombreOnglets> rangEco {};
+    int nbEco = 0;
+    for (int t = 0; t < nombreOnglets; ++t)
+        rangEco[static_cast<size_t> (t)] = (t < getNbCourbes() && lire (t, evolution) > 0.5f) ? nbEco++ : -1;
+    const float densiteEco = typeEco != 0 ? pEcoDensite->load() * 0.01f : 0.0f;
 
     // v0.7 : nouvelle partie choisie (bouton ou automation) : ses courbes deviennent la seed et la courbe jouee.
     if (const int partie = juce::roundToInt (pPartie->load()); partie != partieAudio)
@@ -947,7 +970,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         v.haut.setTarget (lire (t, max) * 0.01f);
         v.tilt.setTarget (lire (t, tilt) * 0.01f);
         {
-            const auto e = courbes::ecosysteme::etat (typeEco, tours, t, nb, pEcoVie->load() * 0.01f);
+            const int rang = rangEco[static_cast<size_t> (t)];
+            const auto e = rang >= 0 ? courbes::ecosysteme::etat (typeEco, tours, rang, nbEco, pEcoVie->load() * 0.01f)
+                                     : courbes::ecosysteme::Etat {};
             v.energie.setTarget (e.energie);
             v.decalageEco.setTarget (e.decalage);
             energieAffichee[static_cast<size_t> (t)].store (e.energie, std::memory_order_relaxed);
@@ -1012,7 +1037,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             v.derniereP = p;
 
-            const double pLue = p + static_cast<double> (v.decalageEco.next()); // synchronisation : lecture decalee
+            double pLue = p + static_cast<double> (v.decalageEco.next()); // synchronisation : lecture decalee
+            const float energieEco = v.energie.next();
+            // v1.0 : densite : une courbe qui s'efface tient chaque valeur plus longtemps (moins de mouvements).
+            if (const double tenue = densiteEco * (1.0f - energieEco) * 0.25; tenue > 0.004)
+                pLue = std::floor (pLue / tenue) * tenue;
             phaseCourbe = courbes::swinguer (static_cast<float> (pLue - std::floor (pLue)), cases, swingOnglet);
             float brut = v.jouee.valeur (phaseCourbe);
             if (v.fondu < 1.0)
@@ -1022,7 +1051,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 brut = v.ancienne.valeur (phaseCourbe) + (brut - v.ancienne.valeur (phaseCourbe)) * w;
                 v.fondu = juce::jmin (1.0, v.fondu + pasFondu);
             }
-            brut = courbes::tilter (brut, v.tilt.next()) * v.energie.next();
+            brut = courbes::tilter (brut, v.tilt.next()) * energieEco;
             const float lo = v.bas.next(), hi = v.haut.next();
             v.sortie.setTarget (lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
@@ -1035,7 +1064,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if ((i % Hote::tailleTranche) == 0)
                 valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (juce::jmin (i / Hote::tailleTranche, 1023))] = v.valeur;
             if ((i % pasEnvoi) == 0)
-                pousserTrace (t, tempsNoires + noiresParEchantillon * i, v.valeur);
+                pousserTrace (t, tempsNoires + noiresParEchantillon * i, v.valeur, energieEco);
 
             if (envoiCc && --v.compteurEnvoi <= 0)
             {
@@ -1083,6 +1112,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (joue)
         tempsNoires += noiresParEchantillon * numSamples;
 
+    // v1.0 : sorties automatisables : le DAW voit la valeur jouee de chaque courbe (a enregistrer en automation).
+    if (joue && sortiesAutomatisables.load (std::memory_order_relaxed))
+        for (int t = 0; t < nb; ++t)
+            if (auto* q = pSorties[static_cast<size_t> (t)])
+            {
+                const float v = juce::jlimit (0.0f, 1.0f, voix[static_cast<size_t> (t)].valeur);
+                if (std::abs (v - derniereSortie[static_cast<size_t> (t)]) > 1.0f / 512.0f)
+                {
+                    derniereSortie[static_cast<size_t> (t)] = v;
+                    q->setValueNotifyingHost (v);
+                }
+            }
+
     // Chaine hebergee : par tranches de 64 echantillons, chaque reglage mappe recoit la valeur de sa courbe.
     Hote::Session chaine (hote);
     if (chaine.active())
@@ -1105,12 +1147,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 }
 
 //==============================================================================
-void PluginProcessor::pousserTrace (int t, double temps, float valeur) noexcept
+void PluginProcessor::pousserTrace (int t, double temps, float valeur, float energie) noexcept
 {
     auto& f = traces[static_cast<size_t> (t)];
     const auto scope = f.fifo.write (1);
     if (scope.blockSize1 > 0)
-        f.points[static_cast<size_t> (scope.startIndex1)] = { temps, valeur };
+        f.points[static_cast<size_t> (scope.startIndex1)] = { temps, valeur, energie };
     else if (scope.blockSize2 > 0)
         f.points[static_cast<size_t> (scope.startIndex2)] = { temps, valeur };
 }
@@ -1212,6 +1254,155 @@ void PluginProcessor::reglerParDefaut (int t)
         partagerEpingles (t);
     }
     oublierDemande[static_cast<size_t> (t)] = true;
+    reglerSortieParDefaut (t);
+}
+
+void PluginProcessor::reglerSortieParDefaut (int t)
+{
+    const auto regler = [this] (const juce::String& pid, float v)
+    {
+        if (auto* q = apvts.getParameter (pid))
+            q->setValueNotifyingHost (q->convertTo0to1 (v));
+    };
+    regler (id (t, "cc"), static_cast<float> (juce::jmin (127, preferences::premierCc() + t)));
+    regler (id (t, "canal"), static_cast<float> (preferences::canalDefaut()));
+}
+
+//== v1.0 : export MIDI =========================================================================
+namespace
+{
+/** Tete de lecture d'un rendu hors temps reel : en lecture, a la position voulue. */
+struct TeteExport final : juce::AudioPlayHead
+{
+    double ppq = 0.0, bpm = 120.0, npm = 4.0;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setIsPlaying (true);
+        p.setBpm (bpm);
+        p.setPpqPosition (ppq);
+        p.setTimeInSeconds (ppq * 60.0 / bpm);
+        p.setTimeSignature (TimeSignature { juce::jmax (1, juce::roundToInt (npm * 2.0)), 8 });
+        return p;
+    }
+};
+} // namespace
+
+juce::Array<juce::File> PluginProcessor::exporterMidi (const juce::File& dossier, int generations, bool parCourbe)
+{
+    // Rendu deterministe : une copie de Courbes (sans la chaine hebergee) joue depuis le debut du morceau,
+    // toutes ses courbes envoyant leur CC ; on releve les CC. Meme suite qu'a l'ecoute depuis le debut.
+    auto copie = std::make_unique<PluginProcessor>();
+    copie->lireEtat (ecrireEtat (true), false, false);
+    const int nb = copie->getNbCourbes();
+    std::array<int, nombreOnglets> numeros {}, canaux {};
+    for (int t = 0; t < nb; ++t)
+    {
+        if (auto* q = copie->apvts.getParameter (id (t, "sortie_cc")))
+            q->setValueNotifyingHost (1.0f);
+        numeros[static_cast<size_t> (t)] = juce::roundToInt (copie->valeur (t, "cc"));
+        canaux[static_cast<size_t> (t)] = juce::roundToInt (copie->valeur (t, "canal"));
+    }
+    if (auto* q = copie->apvts.getParameter ("ecoute_on"))
+        q->setValueNotifyingHost (0.0f);
+
+    TeteExport tete;
+    tete.bpm = juce::jlimit (10.0, 999.0, tempoAffiche.load());
+    tete.npm = juce::jlimit (0.5, 32.0, noiresParMesure.load());
+    constexpr double frequence = 48000.0;
+    constexpr int bloc = 512;
+    copie->setPlayHead (&tete);
+    copie->setRateAndBufferSizeDetails (frequence, bloc);
+    copie->prepareToPlay (frequence, bloc);
+
+    const double duree = juce::jmax (1.0, copie->dureeGeneration (0)) * juce::jlimit (1, 64, generations);
+    const double noiresParBloc = bloc * tete.bpm / 60.0 / frequence;
+    constexpr int ticks = 960;
+    std::array<juce::MidiMessageSequence, nombreOnglets> pistes;
+    juce::AudioBuffer<float> audio (2, bloc);
+    juce::MidiBuffer midi;
+    for (double q = 0.0; q < duree; q += noiresParBloc)
+    {
+        tete.ppq = q;
+        midi.clear();
+        copie->processBlock (audio, midi);
+        for (const auto meta : midi)
+        {
+            auto m = meta.getMessage();
+            if (! m.isController())
+                continue;
+            const double temps = q + meta.samplePosition * tete.bpm / 60.0 / frequence;
+            if (temps >= duree)
+                continue;
+            for (int t = 0; t < nb; ++t)
+                if (m.getControllerNumber() == numeros[static_cast<size_t> (t)] && m.getChannel() == canaux[static_cast<size_t> (t)])
+                {
+                    m.setTimeStamp (std::round (temps * ticks));
+                    pistes[static_cast<size_t> (t)].addEvent (m);
+                    break;
+                }
+        }
+    }
+    copie->releaseResources();
+    copie->setPlayHead (nullptr);
+
+    const auto nouveauFichier = [&] (const juce::String& nom) -> juce::MidiFile
+    {
+        juce::ignoreUnused (nom);
+        juce::MidiFile mf;
+        mf.setTicksPerQuarterNote (ticks);
+        return mf;
+    };
+    const auto entete = [&] ()
+    {
+        juce::MidiMessageSequence s;
+        s.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60000000.0 / tete.bpm)), 0.0);
+        s.addEvent (juce::MidiMessage::timeSignatureMetaEvent (juce::jmax (1, juce::roundToInt (tete.npm * 2.0)), 8), 0.0);
+        return s;
+    };
+    const auto ecrire = [&] (juce::MidiFile& mf, const juce::File& f) -> bool
+    {
+        f.deleteFile();
+        juce::FileOutputStream sortie (f);
+        return sortie.openedOk() && mf.writeTo (sortie);
+    };
+
+    juce::Array<juce::File> fichiers;
+    bool rien = true;
+    for (const auto& p : pistes)
+        rien = rien && p.getNumEvents() == 0;
+    if (rien || ! dossier.createDirectory())
+        return fichiers;
+    const auto base = juce::File::createLegalFileName ("Biocycles " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"));
+    if (parCourbe)
+    {
+        for (int t = 0; t < nb; ++t)
+        {
+            if (pistes[static_cast<size_t> (t)].getNumEvents() == 0)
+                continue; // courbe muette : pas de clip vide
+            auto mf = nouveauFichier ({});
+            auto piste = entete();
+            piste.addSequence (pistes[static_cast<size_t> (t)], 0.0);
+            piste.updateMatchedPairs();
+            mf.addTrack (piste);
+            const auto f = dossier.getChildFile (base + " - courbe " + juce::String (t + 1) + ".mid");
+            if (ecrire (mf, f))
+                fichiers.add (f);
+        }
+    }
+    else
+    {
+        auto mf = nouveauFichier ({});
+        auto piste = entete();
+        for (int t = 0; t < nb; ++t)
+            piste.addSequence (pistes[static_cast<size_t> (t)], 0.0);
+        piste.sort();
+        mf.addTrack (piste);
+        const auto f = dossier.getChildFile (base + ".mid");
+        if (ecrire (mf, f))
+            fichiers.add (f);
+    }
+    return fichiers;
 }
 
 //== v0.6 : memoire et roles ====================================================================
@@ -1372,7 +1563,7 @@ const ModeEvolution& modeEvolutionNumero (int m)
     static const ModeEvolution modes[] = {
         { "Stable", "Change rarement et peu : la courbe garde son caractère.", 80, 10, 10, 20, -1, 50, 50, 0 },
         { "Évolutif", "Change souvent, par petites touches, et revient parfois en arrière.", 50, 15, 35, 45, -1, 50, 50, 0 },
-        { "Chaotique", "Change à chaque fois, beaucoup, jusqu'au détail.", 10, 5, 85, 85, -1, 50, 80, 0 },
+        { "Chaotique", "Change à chaque fois, beaucoup, jusqu'au détail.", 0, 5, 95, 85, -1, 50, 80, 0 },
         { "Refrain", "Revient souvent à ses anciennes courbes et aux motifs épinglés, comme un refrain.", 35, 45, 20, 35, -1, 50, 40, 0 },
         { "Fin vivante", "Le début reste fixe, seul le dernier quart varie à chaque génération.", 20, 10, 70, 50, -1, 50, 60, 2 },
         { "Dialogue", "Chaque courbe répond à la précédente une demi-courbe plus tard : question, réponse.", 30, 15, 55, 45, 3, 60, 50, 0 },
@@ -1493,8 +1684,7 @@ void PluginProcessor::chargerEnsemble (const juce::ValueTree& ensemble, const ju
 
 juce::File PluginProcessor::dossierEnsembles()
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("Droz").getChildFile ("Droz Courbes").getChildFile ("Ensembles");
+    return preferences::dossierEnsembles();
 }
 
 juce::Array<juce::File> PluginProcessor::listeEnsembles() const
@@ -1855,6 +2045,8 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("nb_courbes", nbCourbes.load(), nullptr);
     state.setProperty ("mode_evolution", modeEvolution.load(), nullptr);
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
+    state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
+    state.setProperty ("tiroirs", tiroirs.load(), nullptr);
     {
         juce::String solos;
         for (int f = 0; f < courbes::nombreFamilles; ++f)
@@ -1874,6 +2066,12 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
         state.setProperty ("ensemble", true, nullptr);
         for (auto* nom : { "largeur", "hauteur", "onglet_affiche", "panneau_evolution", "insectes", "aimant", "iterations_visibles" })
             state.removeProperty (nom, nullptr);
+        // Les sorties automatisables bougent toutes seules pendant la lecture : ni dans un ensemble, ni dans l'annulation.
+        state.removeProperty ("sorties_auto", nullptr);
+        state.removeProperty ("tiroirs", nullptr);
+        for (int i = state.getNumChildren(); --i >= 0;)
+            if (state.getChild (i).getProperty ("id").toString().startsWith ("sortie_"))
+                state.removeChild (i, nullptr);
     }
     else
     {
@@ -2055,6 +2253,8 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         aimant = static_cast<bool> (state.getProperty ("aimant", true));
         ongletAffiche = juce::jlimit (0, nombreOnglets - 1, static_cast<int> (state.getProperty ("onglet_affiche", 0)));
         insectes = static_cast<bool> (state.getProperty ("insectes", true));
+        sortiesAutomatisables = static_cast<bool> (state.getProperty ("sorties_auto", false));
+        tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0101));
         panneauEvolution = static_cast<bool> (state.getProperty ("panneau_evolution", true));
     }
     graineEvolution = static_cast<uint32_t> (static_cast<juce::int64> (state.getProperty ("graine_evolution", 12345)));

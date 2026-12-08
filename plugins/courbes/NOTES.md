@@ -1,4 +1,4 @@
-# Droz Courbes
+# Droz Biocycles (ex Droz Courbes)
 
 Responsable : Zomban (Bitwig, doit aussi marcher dans Ableton ; Windows seulement sauf demande).
 
@@ -169,10 +169,28 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
     enfant (sauf le coin de redimensionnement et la fenêtre d'infobulles) et sur le dessin du fond. 60 % à 200 %.
 
 
+- v0.9.0 (2026-12-08) : la "V1" de Zomban (retours sur la 0.8, faits d'un coup) et nouveau nom **Droz Biocycles**.
+  - Nom : "Droz Biocycles" dans plugin.json et l'en-tete. Code Dro1, cible DrozCourbes et dossier `plugins/courbes`
+    inchanges : les projets rouvrent tels quels. Risque : l'ancien "Droz Courbes.vst3" reste installe a cote (meme
+    identifiant) : le supprimer. L'hote ignore aussi "Biocycles" dans sa liste (pas de Biocycles dans Biocycles).
+  - Ecosystemes : Nuee, Chaos doux (table de Lorenz precalculee), Ressort, Contagion, Tension ; fiche detaillee pour
+    chacun (bouton "?", noms des chercheurs) ; n'agissent que sur les courbes avec E ; Cycle de 1 a 64 generations ;
+    Densite (`eco_densite`, paliers quand une courbe se retire).
+  - Evolution "Chaque iteration" par defaut (demande Zomban) ; mode Chaotique : garder 0 %.
+  - Export MIDI hors temps reel (copie du processeur + AudioPlayHead maison, 960 ticks / noire), bouton a glisser ;
+    "Sorties automatisables" ecrit `sortie_1..8` (setValueNotifyingHost depuis le fil audio, seulement en lecture
+    et si la valeur bouge de plus de 1/512).
+  - Interface : tiroirs (bit masque `tiroirs` garde avec le projet, pas dans les ensembles), Map orange qui clignote,
+    double-clic sur un emplacement = fenetre du plugin, E et famille sur chaque onglet, nombre de pas (gates, arpeges,
+    sequences), plus de bouton "Toutes les courbes", specimens (8 insectes horizontaux) sur le grand visuel, trait
+    plus epais quand l'energie monte. Cle a molette (9 reglages du poste, Preferences.h, fichier
+    "Droz/DrozCourbes.settings") et tuto de premier lancement (Panneaux.h).
+  - Verifie : tests/evolution 720/720, ctest, pluginval 10 (sans tests d'interface), captures. Pas encore dans un DAW.
+  - Pourquoi 0.9 et pas 1.0 : 1.0.0 = palier pro (liste de docs/METHODE.md + essais Bitwig/Ableton par Zomban).
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
-- Plus tard : écosystèmes (proie-prédateur, ronde, synchronisation), réglages Cycle et Vie. Voir la proposition.
 - Courbe qui pilote plusieurs réglages (aujourd'hui une courbe = un réglage).
 
 - Tester dans Bitwig et Ableton le routage du CC (voir "Utilisation" ci-dessous) et noter ce qui marche.

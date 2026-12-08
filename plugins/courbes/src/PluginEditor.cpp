@@ -20,10 +20,11 @@ BoutonOnglet::BoutonOnglet (int i) : juce::Button ("Onglet " + juce::String (i +
     setClickingTogglesState (false);
 }
 
-void BoutonOnglet::setInfos (bool a, int c, bool e, bool v, float val, const juce::String& ci, bool s)
+void BoutonOnglet::setInfos (bool a, int c, bool e, bool v, float val, const juce::String& ci, bool s, const juce::String& fam)
 {
-    if (a != actif || c != cc || e != evolution || v != visible || std::abs (val - valeur) > 0.004f || ci != cible || s != sortieCc)
+    if (a != actif || c != cc || e != evolution || v != visible || std::abs (val - valeur) > 0.004f || ci != cible || s != sortieCc || fam != famille)
     {
+        famille = fam;
         cible = ci;
         sortieCc = s;
         actif = a;
@@ -95,18 +96,14 @@ void BoutonOnglet::paintButton (juce::Graphics& g, bool survol, bool)
     auto contenu = r.reduced (8.0f, 5.0f);
     contenu.removeFromRight (52.0f); // V / S / M et fermer
     contenu.removeFromBottom (6.0f); // mini-barre
+    // v1.0 : le specimen de la courbe, puis numero et famille.
+    const auto icone = contenu.removeFromLeft (26.0f);
+    specimens::dessiner (g, index, icone.getCentre(), 24.0f, 0.0f, actif ? couleur : couleur.withAlpha (0.35f), 1.4f);
+    contenu.removeFromLeft (6.0f);
     auto ligne = contenu.removeFromTop (contenu.getHeight() * 0.5f);
-    const auto pastille = ligne.removeFromLeft (10.0f).withSizeKeepingCentre (8.0f, 8.0f);
-    g.setColour (actif ? couleur : couleur.withAlpha (0.35f));
-    if (visible)
-        g.fillEllipse (pastille);
-    else
-        g.drawEllipse (pastille, 1.5f);
-    ligne.removeFromLeft (6.0f);
     g.setColour (actif ? palette::texte : palette::texteDoux);
-    g.setFont (droz::ui::caps (10.0f));
-    g.drawText (juce::String (index + 1) + (evolution && actif ? juce::String::fromUTF8 ("  ÉVOL.") : juce::String()), ligne,
-                juce::Justification::centredLeft);
+    g.setFont (droz::ui::body (13.0f).boldened());
+    g.drawText (juce::String (index + 1) + juce::String::fromUTF8 (" · ") + famille, ligne, juce::Justification::centredLeft, true);
     g.setFont (droz::ui::body (11.0f));
     g.setColour (cible.isNotEmpty() ? palette::texte : palette::texteDoux);
     juce::String bas = cible.isNotEmpty() ? cible : juce::String::fromUTF8 ("Aucune cible : Map");
@@ -1070,12 +1067,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     for (int e = 0; e < Hote::maxPlugins; ++e)
     {
         auto& b = emplacements[static_cast<size_t> (e)];
-        b.setTooltip (e == 0 ? T ("Emplacement 1 : l'instrument (il reçoit les notes). Clic : charger un plugin VST3, l'ouvrir, le retirer.")
-                             : T ("Emplacement ") + juce::String (e + 1) + T (" : un effet après l'instrument. Clic : charger, ouvrir, retirer."));
-        b.onClick = [this, e] { menuEmplacement (e); };
+        b.setTooltip (e == 0 ? T ("Emplacement 1 : l'instrument (il reçoit les notes). Clic : charger, ouvrir, retirer. Double-clic : ouvrir sa fenêtre.")
+                             : T ("Emplacement ") + juce::String (e + 1) + T (" : un effet après l'instrument. Clic : charger, ouvrir, retirer. Double-clic : ouvrir sa fenêtre."));
+        b.occupe = [this, e] { return processor.hote.occupe (e); };
+        b.onMenu = [this, e] { menuEmplacement (e); };
+        b.onOuvrir = [this, e] { processor.hote.ouvrirFenetre (e); };
         addAndMakeVisible (b);
     }
-    preparerBascule (boutonMap, "Map", T ("Allumé : touche un réglage d'un plugin chargé (dans sa fenêtre) et il devient une courbe. "
+    preparerBascule (boutonMap, T ("● MAP"), T ("Allumé : touche un réglage d'un plugin chargé (dans sa fenêtre) et il devient une courbe. "
                                          "La courbe affichée le prend si elle est libre, sinon une nouvelle courbe s'ouvre."));
     boutonMap.onClick = [this]
     {
@@ -1083,6 +1082,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         compteurToucheConnu = processor.hote.compteurTouche.load();
         message (processor.modeMap.load() ? T ("Map : touche un réglage dans la fenêtre d'un plugin chargé.") : juce::String());
     };
+    // v1.0 : Map plus visible (texte orange, et il clignote quand il attend un reglage).
     preparerBouton (boutonAjouter, "+", T ("Ouvrir une courbe de plus (jusqu'à 8)."), [this]
                     {
                         const int t = processor.ajouterCourbe();
@@ -1246,13 +1246,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Visible / Solo / Mute dans chaque onglet.
     for (int t = 0; t < nombreOnglets; ++t)
     {
+        // v1.0 : E (évolution) remplace V : chaque courbe montre si elle évolue, et l'écosystème ne touche qu'elles.
         auto& v = boutonsVisible[static_cast<size_t> (t)];
-        preparerBascule (v, "V", T ("Visible : afficher cette courbe dans « Toutes les courbes »."));
-        v.setToggleState (processor.visible[static_cast<size_t> (t)].load(), juce::dontSendNotification);
+        preparerBascule (v, "E", T ("Évolution de cette courbe. Allumée : elle change d'une génération à l'autre et l'écosystème la fait vivre. Éteinte : elle reste fixe."));
+        attachesEvolutionOnglet[static_cast<size_t> (t)] = std::make_unique<AttacheBouton> (processor.apvts, PluginProcessor::id (t, "evolution"), v);
         v.onClick = [this, t]
         {
-            processor.visible[static_cast<size_t> (t)] = boutonsVisible[static_cast<size_t> (t)].getToggleState();
-            majCalques();
+            if (boutonsVisible[static_cast<size_t> (t)].getToggleState())
+                ouvrirTiroir (Tiroir::evolution); // v1.0 : tiroir automatique
         };
         auto& so = boutonsSolo[static_cast<size_t> (t)];
         preparerBascule (so, "S", T ("Solo : seuls les onglets en solo envoient leur CC."));
@@ -1266,7 +1267,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             if (! boutonsMute[static_cast<size_t> (t)].getToggleState())
             {
                 processor.visible[static_cast<size_t> (t)] = true;
-                boutonsVisible[static_cast<size_t> (t)].setToggleState (true, juce::dontSendNotification);
                 majCalques();
             }
         };
@@ -1332,12 +1332,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     zone.setTooltip (T ("Où l'évolution a le droit de changer la courbe. Dernier quart : les 3/4 du début restent fixes, seule la fin varie."));
     addAndMakeVisible (zone);
 
-    preparerBascule (boutonMulti, T ("Toutes les courbes"), T ("Affiche toutes les courbes allumées en même temps. Leurs points se sélectionnent et se déplacent ensemble."));
-    boutonMulti.onClick = [this]
-    {
-        multi = boutonMulti.getToggleState();
-        majCalques();
-    };
+    // v1.0 : plus de bouton "Toutes les courbes" : le grand visuel des generations les montre toutes.
+    multi = false;
 
     vue.onDebutModif = [this] { memoriser(); };
     vue.onModif = [this] (uint32_t masque)
@@ -1545,7 +1541,77 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ecoCycle.attache = std::make_unique<AttacheSlider> (processor.apvts, "eco_cycle", ecoCycle.slider);
     ecoVie.attache = std::make_unique<AttacheSlider> (processor.apvts, "eco_vie", ecoVie.slider);
     ecoCycle.slider.setDoubleClickReturnValue (true, 16.0);
+    ecoCycle.slider.setTextValueSuffix (T (" gén."));
     ecoVie.slider.setDoubleClickReturnValue (true, 50.0);
+    preparerReglette (ecoDensite, T ("Densité"), T ("Ce que l'écosystème fait au détail. Une courbe qui se retire devient aussi plus pauvre : "
+                                                     "elle tient ses valeurs par paliers au lieu de glisser. 0 % : seule l'amplitude bouge."), 58);
+    ecoDensite.attache = std::make_unique<AttacheSlider> (processor.apvts, "eco_densite", ecoDensite.slider);
+    ecoDensite.slider.setDoubleClickReturnValue (true, 50.0);
+    preparerBouton (boutonEcoAide, "?", T ("Fiche complète de l'écosystème choisi : d'où il vient, ce qu'il imite, ce qu'il fait au signal."),
+                    [this]
+                    {
+                        const int k = juce::roundToInt (processor.apvts.getRawParameterValue ("eco_type")->load());
+                        montrerAide (boutonEcoAide, k == 0 ? T ("Choisis un écosystème dans la liste : sa fiche s'affiche ici.")
+                                                          : T (courbes::ecosysteme::nom (k)) + "\n\n" + T (courbes::ecosysteme::fiche (k)));
+                    });
+    preparerNom (nomPas, {});
+    nomPas.setColour (juce::Label::textColourId, palette::texteDoux);
+    nomPas.setJustificationType (juce::Justification::centredRight);
+
+    // v1.0 : tiroirs. Clic : ouvrir / fermer. Alt + clic : tout ouvrir.
+    {
+        static const char* nomsTiroirs[nombreTiroirs] = { "Forme", "Sortie · CC", "Évolution", "Mémoire · Rôle" };
+        static const char* aidesTiroirs[nombreTiroirs] = {
+            "Temps, grille, swing, décalage, min / max, tilt, lissage de la courbe affichée.",
+            "Départ, écoute, sortie CC et canal de la courbe affichée. S'ouvre tout seul après un Map.",
+            "Tirages de l'évolution, seeds, historique, modes. S'ouvre tout seul quand tu allumes E.",
+            "Rôle de la courbe, mémoire, couplage, zone qui varie."
+        };
+        for (int i = 0; i < nombreTiroirs; ++i)
+        {
+            auto& b = boutonsTiroirs[static_cast<size_t> (i)];
+            b.setTooltip (T (aidesTiroirs[i]) + T ("\nAlt + clic : ouvrir tous les tiroirs."));
+            b.setColour (juce::TextButton::buttonColourId, palette::fond);
+            b.setColour (juce::TextButton::textColourOffId, palette::texte);
+            b.setConnectedEdges (0);
+            b.onClick = [this, i]
+            {
+                if (juce::ModifierKeys::currentModifiers.isAltDown())
+                {
+                    processor.tiroirs = (1 << nombreTiroirs) - 1;
+                    majTiroirs();
+                }
+                else
+                    ouvrirTiroir (static_cast<Tiroir> (i), ! tiroirOuvert (static_cast<Tiroir> (i)));
+            };
+            b.setName (T (nomsTiroirs[i]));
+            addAndMakeVisible (b);
+        }
+    }
+
+    // v1.0 : export MIDI (clic : dans le dossier Exports ; glisser : directement dans le DAW) et sorties automatisables.
+    boutonExporter.setButtonText (T ("⇣ Export MIDI"));
+    boutonExporter.setTooltip (T ("Glisse ce bouton sur une piste du DAW : un clip MIDI avec les CC des courbes (évolution et écosystème compris), "
+                                  "depuis le début du morceau. Clic : le range dans le dossier Exports. Durée et format : clé à molette."));
+    boutonExporter.fichiers = [this] { return exporterFichiers(); };
+    boutonExporter.onClick = [this] { exporterClic(); };
+    addAndMakeVisible (boutonExporter);
+    preparerBascule (sortiesAuto, T ("Sorties automatisables"), T ("Allumé : chaque courbe pousse sa valeur sur « Sortie 1 » à « Sortie 8 », des paramètres "
+                                                                  "que le DAW sait enregistrer en automation (armer l'écriture d'automation, puis Play)."));
+    sortiesAuto.setToggleState (processor.sortiesAutomatisables.load(), juce::dontSendNotification);
+    sortiesAuto.onClick = [this]
+    {
+        processor.sortiesAutomatisables = sortiesAuto.getToggleState();
+        message (sortiesAuto.getToggleState() ? T ("Sorties 1-8 actives : arme l'automation dans le DAW sur Biocycles, puis Play.") : juce::String());
+    };
+
+    // v1.0 : cle a molette et tuto.
+    boutonReglages.setTooltip (T ("Réglages de Biocycles sur ce poste : affichage, dossiers, export, sortie MIDI."));
+    boutonReglages.onClick = [this] { ouvrirReglages(); };
+    addAndMakeVisible (boutonReglages);
+    boutonTuto.setTooltip (T ("Relancer le tuto de premier lancement."));
+    boutonTuto.onClick = [this] { lancerTuto(); };
+    addAndMakeVisible (boutonTuto);
 
     preparerNom (nomModes, T ("Mode"));
     {
@@ -1667,6 +1733,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     setResizeLimits (840, 600, 2800, 2000); // v0.8 : de 60 % a 200 % (tout grandit ou rapetisse d'un bloc)
     setSize (width, height);
     ready = true;
+    appliquerPreferences (false);
+    majTiroirs();
+    if (! preferences::tutoVu())
+        lancerTuto();
     timerCallback(); // premier affichage complet, sans attendre le minuteur
     startTimerHz (30);
 }
@@ -2171,6 +2241,9 @@ void PluginEditor::majTitreMembre()
     if (modifiee)
         t << T ("  ·  modifiée");
     nomMembre.setText (t, juce::dontSendNotification);
+    // v1.0 : nombre de pas des familles a pas (gates, arpeges, sequences...).
+    const int pas = courbes::nombrePas (famille, reglage);
+    nomPas.setText (pas > 0 ? juce::String (pas) + T (" pas") : juce::String(), juce::dontSendNotification);
     boutonAnnuler.setEnabled (processor.peutAnnuler());
     boutonRetablir.setEnabled (processor.peutRetablir());
     boutonColler.setEnabled (pressePapier != nullptr);
@@ -2210,8 +2283,188 @@ void PluginEditor::majGrille()
 //== Mes courbes =================================================================
 juce::File PluginEditor::fichierMesCourbes() const
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("Droz").getChildFile ("Droz Courbes").getChildFile ("mes-courbes.xml");
+    return preferences::fichierMesCourbes();
+}
+
+//== v1.0 : tiroirs, export, reglages, tuto ======================================
+void PluginEditor::ouvrirTiroir (Tiroir i, bool ouvert)
+{
+    const int bit = 1 << static_cast<int> (i);
+    const int avant = processor.tiroirs.load();
+    const int apres = ouvert ? (avant | bit) : (avant & ~bit);
+    if (apres == avant)
+        return;
+    processor.tiroirs = apres;
+    majTiroirs();
+}
+
+void PluginEditor::majTiroirs()
+{
+    for (int i = 0; i < nombreTiroirs; ++i)
+    {
+        auto& b = boutonsTiroirs[static_cast<size_t> (i)];
+        const bool ouvert = tiroirOuvert (static_cast<Tiroir> (i));
+        b.setButtonText ((ouvert ? T ("▾  ") : T ("▸  ")) + b.getName().toUpperCase());
+        b.setColour (juce::TextButton::textColourOffId, ouvert ? palette::texte : palette::texteDoux);
+    }
+    resized();
+    repaint();
+}
+
+juce::StringArray PluginEditor::exporterFichiers()
+{
+    const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Biocycles export");
+    dossier.deleteRecursively();
+    dossier.createDirectory();
+    juce::StringArray liste;
+    for (const auto& f : processor.exporterMidi (dossier, preferences::exportGenerations(), preferences::exportFormat() == 1))
+        liste.add (f.getFullPathName());
+    if (liste.isEmpty())
+        message (T ("Export : aucune courbe à exporter (une courbe muette ou sans évolution exporte quand même sa forme)."));
+    return liste;
+}
+
+void PluginEditor::exporterClic()
+{
+    const auto dossier = preferences::dossierExports();
+    dossier.createDirectory();
+    const auto fichiers = processor.exporterMidi (dossier, preferences::exportGenerations(), preferences::exportFormat() == 1);
+    if (fichiers.isEmpty())
+    {
+        message (T ("Export : rien à écrire."));
+        return;
+    }
+    fichiers.getFirst().revealToUser();
+    message (T ("Export : ") + juce::String (fichiers.size()) + (fichiers.size() > 1 ? T (" fichiers MIDI dans ") : T (" fichier MIDI dans "))
+             + dossier.getFullPathName() + T (". Astuce : glisse le bouton directement sur une piste."));
+}
+
+void PluginEditor::appliquerPreferences (bool taille)
+{
+    generations.specimensVisibles = preferences::specimens();
+    generations.repaint();
+    infobulles.setMillisecondsBeforeTipAppears (preferences::infobulles() ? 500 : 3600000);
+    if (taille)
+        setSize (1400 * preferences::taille() / 100, 1000 * preferences::taille() / 100);
+}
+
+void PluginEditor::ouvrirReglages()
+{
+    if (panneauReglages != nullptr)
+    {
+        panneauReglages.reset();
+        boutonReglages.setToggleState (false, juce::dontSendNotification);
+        return;
+    }
+    panneauReglages = std::make_unique<panneaux::Reglages>();
+    int tailleConnue = preferences::taille();
+    panneauReglages->onChange = [this, tailleConnue]() mutable
+    {
+        const bool taille = preferences::taille() != tailleConnue;
+        tailleConnue = preferences::taille();
+        appliquerPreferences (taille);
+    };
+    panneauReglages->onFermer = [this]
+    {
+        juce::MessageManager::callAsync ([moi = juce::Component::SafePointer<PluginEditor> (this)]
+                                         {
+                                             if (moi != nullptr && moi->panneauReglages != nullptr)
+                                                 moi->ouvrirReglages();
+                                         });
+    };
+    panneauReglages->onTuto = [this]
+    {
+        juce::MessageManager::callAsync ([moi = juce::Component::SafePointer<PluginEditor> (this)]
+                                         {
+                                             if (moi == nullptr)
+                                                 return;
+                                             if (moi->panneauReglages != nullptr)
+                                                 moi->ouvrirReglages();
+                                             moi->lancerTuto();
+                                         });
+    };
+    panneauReglages->onDossiersVst3 = [this] { menuEmplacement (0); };
+    panneauReglages->setLookAndFeel (&style);
+    addAndMakeVisible (*panneauReglages);
+    boutonReglages.setToggleState (true, juce::dontSendNotification);
+    resized();
+    panneauReglages->toFront (true);
+    panneauReglages->grabKeyboardFocus();
+}
+
+juce::Rectangle<int> PluginEditor::zoneTuto (int etape) const
+{
+    switch (etape)
+    {
+        case 0: return emplacements[0].getBounds();
+        case 1: return boutonMap.getBounds();
+        case 2: return vue.getBounds();
+        case 3: return zoneVisuel;
+        case 4: return zoneEco.getUnion (onglets[onglet]->getBounds());
+        default: return {};
+    }
+}
+
+void PluginEditor::lancerTuto()
+{
+    tuto = std::make_unique<panneaux::Tuto>();
+    tuto->zone = [this] (int e) { return zoneTuto (e); };
+    tuto->onFin = [this]
+    {
+        juce::MessageManager::callAsync ([moi = juce::Component::SafePointer<PluginEditor> (this)]
+                                         {
+                                             if (moi != nullptr)
+                                                 moi->tuto.reset();
+                                         });
+    };
+    tuto->setLookAndFeel (&style);
+    addAndMakeVisible (*tuto);
+    tutoVersionCourbe = processor.getVersionCourbe (onglet);
+    tutoPhase = -1.0f;
+    resized();
+    tuto->toFront (false);
+}
+
+void PluginEditor::suivreTuto()
+{
+    if (tuto == nullptr)
+        return;
+    const int e = tuto->etape();
+    bool fait = false;
+    switch (e)
+    {
+        case 0:
+            for (int k = 0; k < Hote::maxPlugins; ++k)
+                fait = fait || processor.hote.occupe (k);
+            break;
+        case 1:
+            for (int t = 0; t < processor.getNbCourbes(); ++t)
+                fait = fait || processor.getCible (t).valide();
+            break;
+        case 2:
+            fait = processor.getVersionCourbe (onglet) != tutoVersionCourbe;
+            break;
+        case 3:
+        {
+            const float ph = processor.phaseAffichee[static_cast<size_t> (onglet)].load();
+            fait = tutoPhase >= 0.0f && std::abs (ph - tutoPhase) > 1.0e-4f;
+            tutoPhase = ph;
+            break;
+        }
+        case 4:
+            fait = processor.apvts.getRawParameterValue ("eco_type")->load() > 0.5f;
+            break;
+        default: break;
+    }
+    if (fait)
+    {
+        tuto->gesteFait (e);
+        if (tuto != nullptr)
+        {
+            tutoVersionCourbe = processor.getVersionCourbe (onglet);
+            tutoPhase = -1.0f;
+        }
+    }
 }
 
 void PluginEditor::menuMesCourbes()
@@ -2370,9 +2623,10 @@ void PluginEditor::majEvolution (bool forcer)
                                     : processor.getEvo (onglet, c, evo::cycles),
                          juce::dontSendNotification);
 
-    mesuresEvo.setVisible (parMesures && processor.panneauEvolution.load());
-    cycles.setVisible (! parMesures && processor.panneauEvolution.load());
-    nomCycles.setVisible (! parMesures && processor.panneauEvolution.load());
+    const bool evoVisible = processor.panneauEvolution.load() && tiroirOuvert (Tiroir::evolution);
+    mesuresEvo.setVisible (parMesures && evoVisible);
+    cycles.setVisible (! parMesures && evoVisible);
+    nomCycles.setVisible (! parMesures && evoVisible);
 
     // Familles : en multi-solo, seules les familles en solo comptent, a parts egales.
     int solos = 0;
@@ -2431,6 +2685,7 @@ void PluginEditor::timerCallback()
             if (t >= 0)
             {
                 lierOnglet (t);
+                ouvrirTiroir (Tiroir::sortie);
                 message (T ("Map : ") + processor.nomCible (t) + T (" → courbe ") + juce::String (t + 1));
             }
             else
@@ -2438,6 +2693,13 @@ void PluginEditor::timerCallback()
         }
     }
     generations.lire();
+    {
+        // v1.0 : Map clignote tant qu'il attend un reglage.
+        const bool attend = processor.modeMap.load();
+        const bool allume = ! attend || std::fmod (juce::Time::getMillisecondCounterHiRes(), 900.0) < 520.0;
+        boutonMap.setAlpha (allume ? 1.0f : 0.45f);
+    }
+    suivreTuto();
     majTous();
     majParties(); // partie en cours (automation comprise), parties pleines, nom de l'ensemble
     {
@@ -2537,7 +2799,8 @@ void PluginEditor::timerCallback()
                               processor.ccAffiche[static_cast<size_t> (t)].load() < 0 && ! processor.getCible (t).valide()
                                   ? -1.0f
                                   : processor.valeurAffichee[static_cast<size_t> (t)].load(),
-                              processor.nomCible (t), processor.valeur (t, "sortie_cc") > 0.5f);
+                              processor.nomCible (t), processor.valeur (t, "sortie_cc") > 0.5f,
+                              T (courbes::infoFamille (processor.getFamille (t)).nom));
         juce::ignoreUnused (dernier);
     }
 
@@ -2556,7 +2819,7 @@ void PluginEditor::paint (juce::Graphics& g)
     g.fillAll (palette::fond);
     g.addTransform (juce::AffineTransform::scale (zoom));
     const juce::Rectangle<int> logique (0, 0, juce::roundToInt (static_cast<float> (getWidth()) / zoom), juce::roundToInt (static_cast<float> (getHeight()) / zoom));
-    droz::ui::drawHeader (g, logique, "Courbes", JucePlugin_VersionString);
+    droz::ui::drawHeader (g, logique, "Biocycles", JucePlugin_VersionString);
     juce::String pied = texteMessage;
     if (pied.isEmpty())
         pied = T ("Glisser un point : déplacer  ·  Sur la ligne : courber  ·  Dans le vide : sélectionner  ·  Double-clic : ajouter / supprimer  ·  "
@@ -2816,30 +3079,108 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
                     juce::Rectangle<float> (x + 6.0f, zone.getY() + 3.0f, 140.0f, 12.0f), juce::Justification::centredLeft);
     }
 
-    // Courbes jouees : la courbe affichee par-dessus, les autres plus fines.
+    // Courbes jouees : la courbe affichee par-dessus, les autres plus fines. v1.0 : l'epaisseur suit l'energie
+    // de l'ecosysteme (une courbe qui domine s'epaissit, une courbe qui se retire devient un fil).
+    std::array<juce::Point<float>, nombreOnglets> tetes {};
+    std::array<float, nombreOnglets> angles {}, energies {};
+    std::array<bool, nombreOnglets> aTete {};
     for (int pass = 0; pass < 2; ++pass)
         for (int t = 0; t < nb; ++t)
         {
             if ((pass == 0) == (t == t0) || ! processor.visible[static_cast<size_t> (t)].load())
                 continue;
             const auto& v = points[static_cast<size_t> (t)];
+            const bool ecoutee = t == processor.referenceAffichee (t0);
+            const float base = t == t0 ? droz::ui::metrics::stroke : (ecoutee ? 1.8f : 1.2f);
+            const auto couleur = palette::onglet (t).withAlpha (t == t0 ? 1.0f : (ecoutee ? 0.85f : 0.55f));
             juce::Path p;
+            float energieTroncon = -1.0f;
+            juce::Point<float> precedent, avant;
             bool commence = false;
+            const auto tracer = [&]
+            {
+                if (p.isEmpty())
+                    return;
+                const float e = juce::jlimit (0.0f, 1.0f, energieTroncon);
+                g.setColour (couleur.withMultipliedAlpha (0.45f + 0.55f * e));
+                g.strokePath (p, juce::PathStrokeType (base * (0.45f + 1.35f * e), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                p.clear();
+            };
             for (const auto& q : v)
             {
                 if (q.temps < debut)
                     continue;
                 const juce::Point<float> e { xDe (q.temps), yDe (q.valeur) };
-                if (! commence)
-                    p.startNewSubPath (e);
+                if (! commence || std::abs (q.energie - energieTroncon) > 0.06f)
+                {
+                    tracer();
+                    energieTroncon = q.energie;
+                    p.startNewSubPath (commence ? precedent : e);
+                    if (commence)
+                        p.lineTo (e);
+                }
                 else
                     p.lineTo (e);
+                if (commence && e.getDistanceFrom (precedent) > 0.5f)
+                    avant = precedent;
+                precedent = e;
                 commence = true;
             }
-            const bool ecoutee = t == processor.referenceAffichee (t0);
-            g.setColour (palette::onglet (t).withAlpha (t == t0 ? 1.0f : (ecoutee ? 0.85f : 0.4f)));
-            g.strokePath (p, juce::PathStrokeType (t == t0 ? droz::ui::metrics::stroke : (ecoutee ? 1.8f : 1.2f)));
+            tracer();
+            if (commence)
+            {
+                tetes[static_cast<size_t> (t)] = precedent;
+                angles[static_cast<size_t> (t)] = avant == juce::Point<float>() ? 0.0f : std::atan2 (precedent.y - avant.y, precedent.x - avant.x);
+                energies[static_cast<size_t> (t)] = juce::jlimit (0.0f, 1.0f, v.back().energie);
+                aTete[static_cast<size_t> (t)] = v.back().temps >= maintenant - gen * 0.05;
+            }
         }
+
+    // v1.0 : les specimens marchent sur la tete de lecture de leur courbe, et se comportent comme l'ecosysteme.
+    if (specimensVisibles)
+    {
+        const int typeEco = juce::roundToInt (processor.apvts.getRawParameterValue ("eco_type")->load());
+        const auto horloge = static_cast<float> (juce::Time::getMillisecondCounterHiRes() * 0.001);
+        // Liens : ressort (fil elastique entre voisines), proie-predateur (la predatrice vise sa proie).
+        for (int t = 1; t < nb; ++t)
+        {
+            const auto a = static_cast<size_t> (t - 1), b = static_cast<size_t> (t);
+            if (! aTete[a] || ! aTete[b])
+                continue;
+            if (typeEco == courbes::ecosysteme::ressort)
+            {
+                juce::Path fil;
+                fil.startNewSubPath (tetes[a]);
+                const auto milieu = (tetes[a] + tetes[b]) * 0.5f + juce::Point<float> (0.0f, 6.0f * std::sin (horloge * 7.0f + static_cast<float> (t)));
+                fil.quadraticTo (milieu, tetes[b]);
+                g.setColour (palette::texteDoux.withAlpha (0.5f));
+                g.strokePath (fil, juce::PathStrokeType (1.0f));
+            }
+            else if (typeEco == courbes::ecosysteme::proiePredateur && t % 2 == 1)
+            {
+                juce::Path chasse, tirets;
+                chasse.startNewSubPath (tetes[b]);
+                chasse.lineTo (tetes[a]);
+                const float motif[] = { 2.0f, 4.0f };
+                juce::PathStrokeType (1.0f).createDashedStroke (tirets, chasse, motif, 2);
+                g.setColour (palette::onglet (t).withAlpha (0.6f));
+                g.fillPath (tirets);
+            }
+        }
+        for (int t = 0; t < nb; ++t)
+        {
+            if (! aTete[static_cast<size_t> (t)])
+                continue;
+            float alpha = 0.35f + 0.65f * energies[static_cast<size_t> (t)];
+            if (typeEco == courbes::ecosysteme::synchronisation || typeEco == courbes::ecosysteme::contagion)
+                alpha *= 0.55f + 0.45f * std::sin (horloge * 6.0f + (typeEco == courbes::ecosysteme::synchronisation ? 0.0f : static_cast<float> (t) * 0.9f));
+            float angle = angles[static_cast<size_t> (t)];
+            if (typeEco == courbes::ecosysteme::tension)
+                angle += 0.35f * energies[static_cast<size_t> (t)] * std::sin (horloge * 30.0f + static_cast<float> (t)); // il s'agite
+            const float taille = (t == t0 ? 26.0f : 20.0f) * (0.75f + 0.35f * energies[static_cast<size_t> (t)]);
+            specimens::dessiner (g, t, tetes[static_cast<size_t> (t)], taille, angle, palette::onglet (t).withAlpha (alpha), t == t0 ? 1.8f : 1.4f);
+        }
+    }
 
     // v0.6 : la courbe ecoutee (role) est plus marquee, et nommee dans sa couleur.
     if (const int ref = processor.referenceAffichee (t0); ref >= 0)
@@ -2909,8 +3250,16 @@ void PluginEditor::resized()
     // Taille logique : au moins 1400 x 1000, le reste de la fenetre est une mise a l'echelle.
     zoom = juce::jlimit (0.6f, 2.0f, juce::jmin (static_cast<float> (getWidth()) / 1400.0f, static_cast<float> (getHeight()) / 1000.0f));
     const juce::Rectangle<int> logique (0, 0, juce::roundToInt (static_cast<float> (getWidth()) / zoom), juce::roundToInt (static_cast<float> (getHeight()) / zoom));
+    zoneLogique = logique;
     auto area = logique;
-    area.removeFromTop (m::header);
+    {
+        // En-tete : cle a molette et "?" a gauche de la version.
+        auto entete = area.removeFromTop (m::header).reduced (m::margin, 0);
+        entete.removeFromRight (64);
+        boutonReglages.setBounds (entete.removeFromRight (30).withSizeKeepingCentre (30, 26));
+        entete.removeFromRight (6);
+        boutonTuto.setBounds (entete.removeFromRight (30).withSizeKeepingCentre (30, 26));
+    }
     zonePied = area.removeFromBottom (m::footer);
     area.reduce (m::margin, 10);
 
@@ -2939,7 +3288,7 @@ void PluginEditor::resized()
             ligne.removeFromLeft (6);
         }
         ligne.removeFromLeft (6);
-        boutonMap.setBounds (ligne.removeFromLeft (72).reduced (0, 2));
+        boutonMap.setBounds (ligne.removeFromLeft (110).reduced (0, 1));
     }
     area.removeFromTop (10);
 
@@ -2989,7 +3338,11 @@ void PluginEditor::resized()
         ligne.removeFromLeft (12);
         placer (ecoCycle, ligne.removeFromLeft (190), true, 40);
         ligne.removeFromLeft (12);
-        placer (ecoVie, ligne.removeFromLeft (180), true, 30);
+        placer (ecoVie, ligne.removeFromLeft (170), true, 30);
+        ligne.removeFromLeft (12);
+        placer (ecoDensite, ligne.removeFromLeft (200), true, 58);
+        ligne.removeFromLeft (8);
+        boutonEcoAide.setBounds (ligne.removeFromLeft (26).reduced (0, 1));
         ligne.removeFromLeft (12);
         iterations.setBounds (ligne.removeFromRight (56).reduced (0, 1));
         nomIterations.setBounds (ligne.removeFromRight (140));
@@ -3002,20 +3355,27 @@ void PluginEditor::resized()
     area.removeFromTop (10);
 
     // Panneau Evolution a droite (masquable).
+    // v1.0 : le panneau de droite est fait de deux tiroirs, Evolution et Memoire / role.
     const bool panneau = processor.panneauEvolution.load();
+    const bool tiroirEvo = panneau && tiroirOuvert (Tiroir::evolution), tiroirMem = panneau && tiroirOuvert (Tiroir::memoire);
     for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nomSuite, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                              &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
                                                              &titreReglages, &modes, &nomModes, &rythme, &cycles, &nomCycles,
-                                                             &mesuresEvo, &titreIssues, &cadenas, &seedDepart, &fondu.slider, &fondu.nom, &titreHistorique,
-                                                             &titreMemoire, &nomRole, &role, &nomReference, &reference, &nomZone, &zone, &couplage.slider, &couplage.nom,
-                                                             &grain.slider, &grain.nom, &epingler, &oublierMemoire, &aideMemoire })
-        c->setVisible (panneau);
+                                                             &mesuresEvo, &titreIssues, &cadenas, &seedDepart, &fondu.slider, &fondu.nom, &titreHistorique })
+        c->setVisible (tiroirEvo);
+    for (auto* c : std::initializer_list<juce::Component*> { &nomRole, &role, &nomReference, &reference, &nomZone, &zone, &couplage.slider, &couplage.nom,
+                                                             &grain.slider, &grain.nom, &epingler, &oublierMemoire })
+        c->setVisible (tiroirMem);
+    titreMemoire.setVisible (false);
+    aideMemoire.setVisible (panneau);
+    for (const auto i : { Tiroir::evolution, Tiroir::memoire })
+        boutonsTiroirs[static_cast<size_t> (i)].setVisible (panneau);
     for (int i = 0; i < static_cast<int> (issues.size()); ++i)
         for (auto* c : std::initializer_list<juce::Component*> { &issues[static_cast<size_t> (i)].nom, &issues[static_cast<size_t> (i)].pourcent,
                                                                  &issues[static_cast<size_t> (i)].slider })
-            c->setVisible (panneau && i != evo::changer); // v0.5 : on ne change plus de famille au hasard
+            c->setVisible (tiroirEvo && i != evo::changer); // v0.5 : on ne change plus de famille au hasard
     for (auto& h : historiqueVues)
-        h.setVisible (panneau);
+        h.setVisible (tiroirEvo);
     // v0.5 : plus de chances par famille (l'evolution reste dans la famille, "Autre famille" en change).
     for (auto* c : std::initializer_list<juce::Component*> { &titreFamilles, &aucunSolo, &fullRandom })
         c->setVisible (false);
@@ -3033,7 +3393,12 @@ void PluginEditor::resized()
         zoneEvolution = area.removeFromRight (340);
         area.removeFromRight (m::gap);
         auto e = zoneEvolution.reduced (12, 10);
-        auto ligne = e.removeFromTop (28);
+        boutonsTiroirs[static_cast<size_t> (Tiroir::evolution)].setBounds (e.removeFromTop (24));
+        e.removeFromTop (6);
+        auto ligne = e;
+        if (tiroirEvo)
+        {
+        ligne = e.removeFromTop (28);
         evolution.setBounds (ligne.removeFromLeft (96));
         ligne.removeFromLeft (4);
         cadenas.setBounds (ligne.removeFromLeft (76));
@@ -3098,11 +3463,16 @@ void PluginEditor::resized()
             l.slider.setBounds (ligne);
         }
         e.removeFromTop (12);
-        {
-            auto titre = e.removeFromTop (20);
-            aideMemoire.setBounds (titre.removeFromRight (24).reduced (0, 1));
-            titreMemoire.setBounds (titre);
         }
+        {
+            auto entete = e.removeFromTop (24);
+            aideMemoire.setBounds (entete.removeFromRight (24).reduced (0, 1));
+            entete.removeFromRight (6);
+            boutonsTiroirs[static_cast<size_t> (Tiroir::memoire)].setBounds (entete);
+        }
+        e.removeFromTop (6);
+        if (tiroirMem)
+        {
         ligne = e.removeFromTop (24);
         nomRole.setBounds (ligne.removeFromLeft (40));
         role.setBounds (ligne.removeFromLeft (118));
@@ -3121,6 +3491,7 @@ void PluginEditor::resized()
         epingler.setBounds (ligne.removeFromLeft (ligne.getWidth() / 2 - 3));
         ligne.removeFromLeft (6);
         oublierMemoire.setBounds (ligne);
+        }
     }
 
     // En-tete : familles et formes.
@@ -3168,11 +3539,29 @@ void PluginEditor::resized()
             b->setBounds (ligne.removeFromLeft (66));
             ligne.removeFromLeft (4);
         }
-        boutonMulti.setBounds (ligne.removeFromRight (130));
+        nomPas.setBounds (ligne.removeFromRight (160));
     }
 
-    // Bas : temps, sortie.
-    auto bas = area.removeFromBottom (150);
+    // Bas : v1.0 : deux tiroirs, Forme (temps, decalage, min / max, tilt, lissage) et Sortie (depart, ecoute, CC).
+    const bool tiroirForme = tiroirOuvert (Tiroir::forme), tiroirSortie = tiroirOuvert (Tiroir::sortie);
+    for (auto* c : std::initializer_list<juce::Component*> { &nomLongueur, &ternaire, &longueur, &nomGrille, &grille, &grilleTernaire, &boutonAimant,
+                                                             &swing.nom, &swing.slider, &decalage.nom, &decalage.slider, &minimum.nom, &minimum.slider,
+                                                             &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider })
+        c->setVisible (tiroirForme);
+    for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc })
+        c->setVisible (tiroirSortie);
+    auto bas = area.removeFromBottom (26 + (tiroirForme ? 96 : 0) + (tiroirSortie ? 34 : 0));
+    {
+        auto ligne = bas.removeFromTop (24);
+        boutonsTiroirs[static_cast<size_t> (Tiroir::forme)].setBounds (ligne.removeFromLeft (150));
+        ligne.removeFromLeft (8);
+        boutonsTiroirs[static_cast<size_t> (Tiroir::sortie)].setBounds (ligne.removeFromLeft (170));
+        boutonExporter.setBounds (ligne.removeFromRight (170));
+        ligne.removeFromRight (8);
+        sortiesAuto.setBounds (ligne.removeFromRight (190));
+        bas.removeFromTop (2);
+    }
+    if (tiroirForme)
     {
         auto ligne = bas.removeFromTop (40);
         auto gauche = ligne.removeFromLeft (ligne.getWidth() * 42 / 100);
@@ -3190,16 +3579,16 @@ void PluginEditor::resized()
         boutonAimant.setBounds (g.removeFromLeft (72).reduced (0, 1));
         ligne.removeFromLeft (16);
         placer (swing, ligne, false, 0);
-    }
-    bas.removeFromTop (10);
-    {
-        auto ligne = bas.removeFromTop (40);
+        bas.removeFromTop (10);
+        ligne = bas.removeFromTop (40);
         const int w = ligne.getWidth() / 5;
         for (auto* r : { &decalage, &minimum, &maximum, &tilt, &lissage })
             placer (*r, ligne.removeFromLeft (w).withTrimmedRight (16), false, 0);
+        bas.removeFromTop (6);
     }
-    bas.removeFromTop (14);
+    if (tiroirSortie)
     {
+        bas.removeFromTop (4);
         auto ligne = bas.removeFromTop (28);
         nomDepart.setBounds (ligne.removeFromLeft (50));
         depart.setBounds (ligne.removeFromLeft (86));
@@ -3219,6 +3608,17 @@ void PluginEditor::resized()
     area.removeFromBottom (8);
     area.removeFromTop (6);
     vue.setBounds (area);
+    // Panneaux par-dessus tout (les "x" des onglets se remettent devant a chaque placement).
+    if (tuto != nullptr)
+    {
+        tuto->setBounds (logique);
+        tuto->toFront (false);
+    }
+    if (panneauReglages != nullptr)
+    {
+        panneauReglages->setBounds (logique);
+        panneauReglages->toFront (false);
+    }
     const auto echelle = juce::AffineTransform::scale (zoom);
     for (auto* c : getChildren())
         if (c != resizableCorner.get() && c != &infobulles)

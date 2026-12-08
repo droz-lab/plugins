@@ -355,6 +355,57 @@ int main()
       juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor c; c.setStateInformation (m.getData(), (int) m.getSize());
       verifie (c.modeEvolution.load() == 4, "mode d'evolution garde avec le projet"); }
 
+    // v1.0 : ecosystemes : toutes les familles donnent des valeurs finies, dans 0..1, quel que soit le nombre de courbes.
+    { bool ok = true; juce::String pire;
+      for (int k = 1; k < courbes::ecosysteme::nombre; ++k)
+          for (int nb = 1; nb <= 8; ++nb)
+              for (int t = 0; t < nb; ++t)
+                  for (double tours = 0.0; tours < 70.0; tours += 0.137)
+                      for (float vie : { 0.0f, 0.5f, 1.0f })
+                      { const auto e = courbes::ecosysteme::etat (k, tours, t, nb, vie);
+                        const bool bon = std::isfinite (e.energie) && std::isfinite (e.decalage) && e.energie >= 0.0f && e.energie <= 1.0f && std::abs (e.decalage) <= 1.0f;
+                        if (! bon && ok) pire = courbes::ecosysteme::nom (k);
+                        ok = ok && bon; }
+      verifie (ok, "ecosystemes : energie dans 0..1 et decalage fini pour les " + juce::String (courbes::ecosysteme::nombre - 1) + " ecosystemes " + pire);
+      bool fiches = true; for (int k = 1; k < courbes::ecosysteme::nombre; ++k) fiches = fiches && juce::String::fromUTF8 (courbes::ecosysteme::fiche (k)).length() > 200;
+      verifie (fiches, "ecosystemes : chaque ecosysteme a sa fiche detaillee"); }
+
+    // v1.0 : l'ecosysteme ne touche que les courbes dont l'evolution est allumee.
+    { Session s; courbes::Courbe plate; plate.ajouter (0.0f, 1.0f, 0.0f, courbes::Segment::marche); plate.ajouter (1.0f, 1.0f, 0.0f, courbes::Segment::marche);
+      for (int t = 0; t < 2; ++t) { s.p.setCourbe (t, plate, 0, -1, courbes::Reglage {}); s.regleO (t, "mute", 0); s.regleO (t, "lissage", 0); s.regleO (t, "longueur", 10); }
+      s.regle ("p_garder", 100); s.regle ("p_revenir", 0); s.regle ("p_varier", 0); s.regle ("p_changer", 0);
+      s.regleO (0, "evolution", 1); s.regleO (1, "evolution", 0);
+      s.regle ("eco_type", 1); s.regle ("eco_vie", 100); s.regle ("eco_cycle", 1); s.regle ("eco_densite", 0);
+      s.cc[0].clear(); s.cc[1].clear(); s.jouer (24.0);
+      const auto mini = [] (const std::vector<int>& v) { int m = 127; for (int x : v) m = std::min (m, x); return m; };
+      verifie (! s.cc[0].empty() && mini (s.cc[0]) < 100, "ecosysteme : la courbe avec E bouge (CC mini " + juce::String (mini (s.cc[0])) + ")");
+      verifie (! s.cc[1].empty() && mini (s.cc[1]) == 127, "ecosysteme : la courbe sans E reste intacte (CC mini " + juce::String (mini (s.cc[1])) + ")"); }
+
+    // v1.0 : cycle d'ecosysteme jusqu'a 1 generation ; mode Chaotique : garder 0 %.
+    { PluginProcessor p; auto* q = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter ("eco_cycle"));
+      verifie (q != nullptr && q->getNormalisableRange().start <= 1.0f, "ecosysteme : le cycle descend a 1 generation");
+      const int chaos = PluginProcessor::nomsModesEvolution().indexOf ("Chaotique");
+      p.appliquerModeEvolution (chaos);
+      verifie (chaos >= 0 && p.getEvo (0, true, evo::garder) < 0.5f, "mode Chaotique : 0 % de chances de garder"); }
+
+    // v1.0 : export MIDI (rendu hors temps reel) et sorties automatisables.
+    { Session s; courbes::Courbe rampe; rampe.ajouter (0.0f, 0.0f); rampe.ajouter (1.0f, 1.0f);
+      s.p.setCourbe (0, rampe, 0, -1, courbes::Reglage {}); s.regleO (0, "lissage", 0); s.regleO (0, "longueur", 10);
+      auto dossier = juce::File::createTempFile ("export"); dossier.createDirectory();
+      const auto un = s.p.exporterMidi (dossier, 2, false);
+      int nbCc = 0, mini = 127, maxi = 0;
+      if (un.size() == 1)
+      { juce::FileInputStream in (un.getFirst()); juce::MidiFile mf; if (mf.readFrom (in)) for (int k = 0; k < mf.getNumTracks(); ++k) for (auto* ev : *mf.getTrack (k))
+          if (ev->message.isController() && ev->message.getControllerNumber() == juce::roundToInt (s.p.valeur (0, "cc"))) { ++nbCc; mini = std::min (mini, ev->message.getControllerValue()); maxi = std::max (maxi, ev->message.getControllerValue()); } }
+      verifie (un.size() == 1 && nbCc > 50 && mini < 10 && maxi > 117, "export MIDI : un clip, la rampe de la courbe 1 en CC (" + juce::String (nbCc) + " CC, " + juce::String (mini) + " a " + juce::String (maxi) + ")");
+      s.regleO (1, "mute", 0);
+      const auto parCourbe = s.p.exporterMidi (dossier, 1, true);
+      verifie (parCourbe.size() == 2, "export MIDI : un clip par courbe qui joue (" + juce::String (parCourbe.size()) + ")");
+      dossier.deleteRecursively();
+      s.p.sortiesAutomatisables = true; auto* sortie = s.p.apvts.getParameter ("sortie_1");
+      float a = 1.0f, b = 0.0f; for (int k = 0; k < 40; ++k) { s.jouer (0.05); a = std::min (a, sortie->getValue()); b = std::max (b, sortie->getValue()); }
+      verifie (b - a > 0.7f, "sorties automatisables : Sortie 1 suit la courbe 1 (" + juce::String (a, 2) + " a " + juce::String (b, 2) + ")"); }
+
     // v0.7.1 : un dossier VST3 ajoute a la main est fouille ; un paquet compte une fois (pas son binaire interne).
     { auto racine = juce::File::createTempFile ("vst3"); racine.createDirectory();
       auto paquet = racine.getChildFile ("Sous").getChildFile ("Essai Droz.vst3");
