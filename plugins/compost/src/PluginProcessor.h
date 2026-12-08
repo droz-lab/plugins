@@ -191,7 +191,9 @@ private:
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
     static const char* const proprietesInstance[];
-    static const char* const reglagesInstance[];
+public:
+    static const char* const reglagesInstance[]; // etape BH : lue par les tests (micro_sortie y est)
+private:
     bool poserEtatPreset (juce::ValueTree etat, juce::String& erreur);
 
 public:

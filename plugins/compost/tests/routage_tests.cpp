@@ -12773,8 +12773,8 @@ void etapeBH()
             const int attendu = compost::valeurBend (t.ecarts[e.hauteur % 12] / 100.0, 48);
             justes += moletteAvant (*b, e.canal, i) == attendu ? 1 : 0;
         }
-        verifier (t.accordage == 3 && annonce && etendues >= 15 && notes > 20 && justes == notes && horsZone == 0 && partagees == 0 && batterie > 0,
-                  "etape BH : juste en MPE, zone annoncee (RPN 6 = 15, RPN 0 = 48), chaque note sur un canal membre libre avec la molette de son ecart, batterie sur 10",
+        verifier (t.accordage == 3 && annonce && etendues >= 14 && notes > 20 && justes == notes && horsZone == 0 && partagees == 0 && batterie > 0,
+                  "etape BH : juste en MPE, zone annoncee (RPN 6 = 15, RPN 0 = 48 sauf sur le 10), chaque note sur un canal membre libre avec la molette de son ecart, batterie sur 10",
                   juce::String (notes) + " notes, " + juce::String (justes) + " justes, " + juce::String (horsZone) + " hors zone, " + juce::String (partagees) + " partagees");
         verifier (allocs == 0, "etape BH : aucune allocation dans processBlock (MPE)", juce::String (allocs));
         // L'hote rappelle prepareToPlay en lecture (taille de bloc) : ce qui sonnait accorde s'arrete quand meme.
@@ -12802,6 +12802,8 @@ void etapeBH()
     {
         auto b = jouer (2, 1, { "muet_basse", "muet_accords", "muet_arpege", "muet_batterie", "muet_nappe", "muet_contrechant" }, 0.1);
         b->regler ("melodie_bend", 7.0f);
+        b->regler ("melodie_densite", 2.0f); // noires
+        b->plugin->chef().attendre (20000);
         b->secondes (8.0);
         const auto t = b->plugin->tableVue();
         int notes = 0, justes = 0;

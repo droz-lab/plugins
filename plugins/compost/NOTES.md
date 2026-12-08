@@ -22,7 +22,11 @@ Responsable : fx
 > ecart moyen au pur des tierces majeures / mineures / quintes) : tempere 13,7 / 15,6 / 2,0 cents ; juste 0,2 / 3,0 /
 > 3,6 ; 31 pas 1,0 / 6,0 / 5,2 ; 19 pas 7,6 / 0,2 / 7,2. Essaye et laisse : composer en 19 ou 31 pas (le format 1 de la
 > base veut une alteration d'un pas : 31 pas en demande 2) ; juste adaptative ; clip glisse accorde (Live ignore le MTS
-> d'un clip) : question 18.
+> d'un clip) : question 18. Captures : avant `docs/captures-bg/` (Preferences de la 0.1.42), apres `docs/captures-bh/`
+> (chef et pupitre a 75, 100, 150 % : Accordage et Sortie micro-tonale sous Groove, dans le panneau de la maquette ;
+> pupitre : la sortie seule). Relecture par un second agent : prepareToPlay ne vide plus la table des notes accordees,
+> tampons de meme reserve, note-off d'une note deja coupee avale, canal 10 hors de l'annonce MPE ; appliques.
+> pluginval niveau 5 : vert en local (Linux).
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
