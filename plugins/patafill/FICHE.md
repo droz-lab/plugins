@@ -58,7 +58,6 @@ glisser en WAV dans l'arrangement.
 | longueur | Longueur | 1 temps, 2 temps, 1 mesure, 2 mesures | 1 mesure | la duree du fill |
 | ratchet_prob | Ratchets | 0 a 100 % | 15 % | des coups doubles, triples ou quadruples tres serres apparaissent |
 | sons_max | Sons max | 2 a 8 | 8 | combien de sons differents un fill peut prendre dans le pool |
-| entree | Entree | -24 a +24 dB | 0 dB | niveau qui entre dans la chaine master |
 | sortie | Sortie | -24 a +12 dB | 0 dB | volume de sortie, avant le limiteur |
 
 Disposition : trois pages, la barre (Generate, Lock, seed...) reste sur toutes.
@@ -77,14 +76,14 @@ Disposition : trois pages, la barre (Generate, Lock, seed...) reste sur toutes.
   Lanes : fleches gauche / droite = autre son du meme tag, de = autre son au hasard dans le pool ; glisser une
   lane (sa pastille de couleur) dans le break pose un coup de ce son.
 - Effets : un ecran graphique par module (poignees a glisser, molette = 3e reglage, double-clic = defaut), facon
-  CCB Rack ; on deplace un module en glissant son titre. A droite, gain d'entree puis fader de sortie vertical
+  CCB Rack ; on deplace un module en glissant sa poignee (a droite de son titre). A droite, gain d'entree puis fader de sortie vertical
   avec le niveau dedans. Saturation : niveau d'entree et de sortie dans son ecran.
 
 Autres reglages (automatisables aussi) :
 
 - Generation : `mode` (rejouer le fill courant, par defaut / nouveau fill a chaque note), `verrou` (Lock), `velo_sens`
   (sensibilite a la velocite), `ratchet_max` (2, 3 ou 4), `mutation` (intensite de Mutate).
-- Master (page Effets) : `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_pente_bas eq_b1_freq eq_b1_gain
+- Master (page Effets) : `entree` (gain avant toute la chaine, -24 a +24 dB, 0 dB), `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_pente_bas eq_b1_freq eq_b1_gain
   eq_b1_q eq_b2_freq eq_b2_gain eq_b2_q eq_coupe_haut eq_pente_haut`, `comp_on comp_seuil comp_ratio comp_attaque
   comp_relache comp_gain comp_genou`, `ott_on ott_mix ott_profondeur ott_temps ott_entree ott_sortie`,
   `sat_on sat_drive sat_mix`, `rev_on rev_duree rev_taille rev_mix rev_predelai rev_largeur rev_amorti`,

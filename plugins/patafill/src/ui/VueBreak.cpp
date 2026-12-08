@@ -1,6 +1,7 @@
 #include "VueBreak.h"
 
 #include "../moteur/Generateur.h"
+#include "Ecrans.h"
 
 namespace pf::ui
 {
@@ -9,7 +10,7 @@ namespace c = pf::look::colours;
 namespace
 {
 const char* nomsCourbes[] = { "ACCENTS", "PITCH", "TIGHTNESS" };
-const juce::Colour teintesCourbes[] = { pf::look::colours::accent, juce::Colour (0xff3ff3e8), juce::Colour (0xffff3fa4) };
+const juce::Colour teintesCourbes[] = { pf::look::colours::accent, pf::ui::neon::cyan, pf::ui::neon::magenta };
 // Pitch : plus fin autour de 0 (position = racine de |demi-tons| / 12).
 float pitchVersPos (float v) { return (v < 0.0f ? -1.0f : 1.0f) * std::sqrt (std::abs (v) / 12.0f); }
 float posVersPitch (float n) { return (n < 0.0f ? -1.0f : 1.0f) * 12.0f * n * n; }
