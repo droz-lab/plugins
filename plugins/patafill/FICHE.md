@@ -150,8 +150,13 @@ Autres reglages (automatisables aussi) :
 - SUPPOSE : decay de l'enveloppe = duree avant la chute (release), pas une pente vers un sustain.
 - SUPPOSE : le swing s'applique a la lecture (automatisable), pas a la generation ; rien en triolet.
 - SUPPOSE : 8 sons au plus par fill (demande yoy : "pas plus de 6 ou 8").
-- SUPPOSE : raccourcis de ratchet = Shift+clic (+1) et Ctrl/Cmd+clic (-1), de 1 a 4 en boucle.
-- SUPPOSE : courbe de pitch par pas, valeurs en demi-tons entiers (Shift = au centieme pres) ; elle s'ajoute au
+- SUPPOSE : raccourcis de ratchet = Shift+clic (+1) et Ctrl/Cmd+clic sans glisser (-1), de 1 a 4 en boucle ;
+  Ctrl/Cmd+glisser copie le coup.
+- SUPPOSE : le pad (et Sons max) regenere depuis la seed du fill : un fill mute ou edite a la main repart de sa
+  seed ; les courbes sont gardees si la grille n'a pas change. Pas d'entree d'historique par mouvement.
+- SUPPOSE : bords a glisser seulement pour un one-shot (une tranche se regle dans l'editeur de coupes de sa
+  boucle) ; fondus pour tous les sons sauf une boucle entiere. Double-clic : remise a zero.
+- SUPPOSE : courbe de pitch par pas, valeurs en demi-tons entiers (Shift = au dixieme pres) ; elle s'ajoute au
   pitch du son. Tightness : positif = attaque plus forte et queue plus courte, negatif = attaque adoucie et queue
   remontee (jusqu'a +8 dB).
 - SUPPOSE : effet Haas = un seul reglage, -20 a +20 ms (negatif : la gauche est retardee, positif : la droite).

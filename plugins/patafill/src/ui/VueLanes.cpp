@@ -6,7 +6,7 @@ namespace c = pf::look::colours;
 
 namespace
 {
-constexpr int hLane = 46;
+constexpr int hLane = 40;
 const juce::String legende = juce::String::fromUTF8 ("glisser : valeur  ·  clic droit glissé (ou Alt) : hasard  ·  double-clic : défaut");
 } // namespace
 
@@ -52,7 +52,9 @@ public:
         };
         addAndMakeVisible (enveloppe);
         addAndMakeVisible (filtre);
-        setTooltip (u8 ("Clic : choisir ce son (double-clic sur le break pour en ajouter un coup). Clic sur le triangle : l'écouter."));
+        setTooltip (u8 ("Clic : choisir ce son (double-clic sur le break pour en ajouter un coup). Clic sur le triangle : l'écouter.\n"
+                        "Glisser la pastille (ou le nom) sur le break : y ajouter un coup de ce son.\n"
+                        "◀ ▶ : son précédent / suivant du même tag · dé : un autre son du pool au hasard."));
         mettreAJour();
     }
 
@@ -101,7 +103,28 @@ public:
         tri.addTriangle (jeu.getX(), jeu.getY(), jeu.getX(), jeu.getBottom(), jeu.getRight(), jeu.getCentreY());
         g.setColour (teinte);
         g.fillPath (tri);
-        auto zn = zone (1).reduced (0, 7);
+        // Fleches et de, a droite du nom.
+        for (int b = 0; b < 3; ++b)
+        {
+            const auto rb = boutonLane (b).toFloat();
+            const bool dessus = b == survolBouton;
+            g.setColour (dessus ? teinte.withAlpha (0.3f) : c::background.withAlpha (0.5f));
+            g.fillRoundedRectangle (rb, 3.0f);
+            g.setColour (dessus ? c::text : teinte.withAlpha (0.9f));
+            if (b < 2)
+            {
+                auto t = rb.withSizeKeepingCentre (6.0f, 8.0f);
+                juce::Path fl;
+                if (b == 0)
+                    fl.addTriangle (t.getRight(), t.getY(), t.getRight(), t.getBottom(), t.getX(), t.getCentreY());
+                else
+                    fl.addTriangle (t.getX(), t.getY(), t.getX(), t.getBottom(), t.getRight(), t.getCentreY());
+                g.fillPath (fl);
+            }
+            else
+                dessinerDe (g, rb.reduced (3.0f), dessus ? c::text : teinte);
+        }
+        auto zn = zone (1).reduced (0, 7).withTrimmedRight (3 * 22 + 6);
         g.setColour (c::text);
         g.setFont (pf::look::body (13.5f));
         g.drawText (nom, zn.removeFromTop (zn.getHeight() / 2 + 2), juce::Justification::centredLeft, true);
@@ -138,6 +161,13 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        glisse = false;
+        for (int b = 0; b < 3; ++b)
+            if (boutonLane (b).contains (e.getPosition()))
+            {
+                changerSon (b);
+                return;
+            }
         selection.choisirSon (index);
         selection.prevenir();
         const auto col = VueLanes::colonnes (getWidth());
@@ -145,7 +175,83 @@ public:
             proc.ecouterSon (index);
     }
 
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        const auto col = VueLanes::colonnes (getWidth());
+        const bool depuisPastille = e.getMouseDownX() < col.c[1].getEnd();
+        if (glisse || ! depuisPastille || e.getDistanceFromDragStart() < 6)
+            return;
+        if (auto* dd = juce::DragAndDropContainer::findParentDragContainerFor (this))
+        {
+            glisse = true;
+            juce::Image img (juce::Image::ARGB, 36, 18, true);
+            {
+                juce::Graphics gi (img);
+                gi.setColour (couleurLane (lane));
+                gi.fillRoundedRectangle (1.0f, 2.0f, 34.0f, 14.0f, 3.0f);
+            }
+            dd->startDragging ("lane:" + juce::String (index), this, juce::ScaledImage (img), true);
+        }
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        int b = -1;
+        for (int k = 0; k < 3; ++k)
+            if (boutonLane (k).contains (e.getPosition()))
+                b = k;
+        if (b != survolBouton)
+        {
+            survolBouton = b;
+            repaint();
+        }
+        const auto col = VueLanes::colonnes (getWidth());
+        setMouseCursor (b < 0 && e.x < col.c[1].getEnd() ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+    }
+
+    void mouseExit (const juce::MouseEvent&) override
+    {
+        survolBouton = -1;
+        repaint();
+    }
+
 private:
+    juce::Rectangle<int> boutonLane (int b) const
+    {
+        const auto col = VueLanes::colonnes (getWidth());
+        return { col.c[1].getEnd() - (3 - b) * 22, (getHeight() - 20) / 2, 20, 20 };
+    }
+
+    /** 0 : son precedent du meme tag ; 1 : suivant ; 2 : un autre son du pool au hasard. */
+    void changerSon (int b)
+    {
+        const int n = proc.pool().nb();
+        if (index >= n || proc.params.verrou())
+            return;
+        std::vector<int> candidats;
+        for (int k = 0; k < n; ++k)
+            if (proc.pool().son (k).genre != Genre::boucle && (b == 2 || proc.pool().son (k).tag == tag))
+                candidats.push_back (k);
+        if (candidats.size() < 2)
+            return;
+        int nouveau = index;
+        if (b == 2)
+        {
+            while (nouveau == index)
+                nouveau = candidats[static_cast<size_t> (juce::Random::getSystemRandom().nextInt (static_cast<int> (candidats.size())))];
+        }
+        else
+        {
+            const auto it = std::find (candidats.begin(), candidats.end(), index);
+            const int pos = it == candidats.end() ? 0 : static_cast<int> (it - candidats.begin());
+            const int m = static_cast<int> (candidats.size());
+            nouveau = candidats[static_cast<size_t> ((pos + (b == 0 ? m - 1 : 1)) % m)];
+        }
+        selection.choisirSon (nouveau);
+        proc.remplacerSon (index, nouveau);
+        proc.ecouterSon (nouveau);
+    }
+
     void calculerOnde()
     {
         const auto col = VueLanes::colonnes (getWidth());
@@ -178,7 +284,8 @@ private:
     Selection& selection;
     juce::String nom;
     Tag tag = Tag::perc;
-    int nbCoups = 0;
+    int nbCoups = 0, survolBouton = -1;
+    bool glisse = false;
     std::vector<float> onde;
     std::unique_ptr<MiniPotard> poids;
     struct Relie

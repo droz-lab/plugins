@@ -138,7 +138,9 @@ public:
         };
         for (auto* comp : std::initializer_list<juce::Component*> { &tag, &genre, &exclu, &poids, &ciseaux, &suppr })
             addAndMakeVisible (comp);
-        setTooltip (u8 ("Clic sur la forme d'onde : écouter le son."));
+        setTooltip (u8 ("Clic sur la forme d'onde : écouter le son.\n"
+                        "Glisser un bord de l'onde : raccourcir le son (one-shot). Les petites poignées en haut : fondus d'entrée et de sortie.\n"
+                        "Double-clic sur un bord ou une poignée : remise à zéro."));
         mettreAJour();
     }
 
@@ -157,6 +159,10 @@ public:
         poids.teinte = couleurTag (s.tag);
         poids.repaint();
         exclus = s.exclu;
+        debut = s.debut;
+        fin = s.fin;
+        fonduE = s.fonduDebut;
+        fonduS = s.fonduFin;
         calculer();
         repaint();
     }
@@ -202,6 +208,38 @@ public:
         g.setColour (c::text.withAlpha (0.55f));
         for (float x : coupesX)
             g.fillRect (zo.getX() + x, zo.getY() + 2.0f, 1.0f, zo.getHeight() - 4.0f);
+        // Region jouee (one-shot : le reste du fichier est voile), bords et fondus.
+        const float xd = xDe (debut), xf = xDe (fin);
+        g.setColour (c::panel.withAlpha (0.75f));
+        g.fillRect (juce::Rectangle<float> (zo.getX(), zo.getY(), xd - zo.getX(), zo.getHeight()));
+        g.fillRect (juce::Rectangle<float> (xf, zo.getY(), zo.getRight() - xf, zo.getHeight()));
+        if (rogner())
+        {
+            for (int k = 0; k < 2; ++k)
+            {
+                g.setColour (geste == k + 1 ? c::text : teinte.withAlpha (0.8f));
+                g.fillRect ((k == 0 ? xd : xf) - 1.0f, zo.getY(), 2.0f, zo.getHeight());
+            }
+        }
+        if (genreSon != static_cast<int> (Genre::boucle))
+        {
+            const float xfe = xDe (debut + echDe (fonduE)), xfs = xDe (fin - echDe (fonduS));
+            juce::Path p;
+            p.startNewSubPath (xd, zo.getBottom() - 2.0f);
+            p.lineTo (xfe, zo.getY() + 4.0f);
+            p.lineTo (xfs, zo.getY() + 4.0f);
+            p.lineTo (xf, zo.getBottom() - 2.0f);
+            g.setColour (c::text.withAlpha (0.55f));
+            g.strokePath (p, juce::PathStrokeType (1.0f));
+            for (int k = 0; k < 2; ++k)
+            {
+                const auto pg = poignee (k);
+                g.setColour (geste == 3 + k ? c::text : c::background);
+                g.fillRect (pg);
+                g.setColour (c::text);
+                g.drawRect (pg, 1.0f);
+            }
+        }
         g.setColour (c::dim);
         g.setFont (pf::look::body (9.5f));
         g.drawText (juce::String (duree, 2).replace (".", ",") + " s", zo.reduced (4.0f, 2.0f), juce::Justification::bottomRight);
@@ -227,13 +265,61 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         selection.choisirSon (index);
+        geste = gesteSous (e.position);
         repaint();
-        if (zoneOnde().contains (e.getPosition()) || e.y < 24)
+        if (geste == 0 && (zoneOnde().contains (e.getPosition()) || e.y < 24))
             proc.ecouterSon (index);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (geste == 0)
+            return;
+        const int ech = echDeX (e.position.x);
+        const int mini = std::max (1, static_cast<int> (0.005 * sr)); // 5 ms au moins
+        if (geste == 1)
+            debut = juce::jlimit (0, fin - mini, ech);
+        else if (geste == 2)
+            fin = juce::jlimit (debut + mini, longueurSource, ech);
+        else
+        {
+            const double ms = 1000.0 * std::max (0, geste == 3 ? ech - debut : fin - ech) / sr;
+            const float borne = static_cast<float> (500.0 * (fin - debut) / sr); // la moitie de la region
+            (geste == 3 ? fonduE : fonduS) = juce::jlimit (0.0f, borne, static_cast<float> (ms));
+        }
+        calculer();
+        repaint();
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        if (geste != 0)
+            appliquerRegion();
+        geste = 0;
+        repaint();
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const int g = gesteSous (e.position);
+        setMouseCursor (g == 1 || g == 2 ? juce::MouseCursor::LeftRightResizeCursor
+                                         : (g >= 3 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor));
     }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
+        const int g = gesteSous (e.position);
+        if (g != 0)
+        {
+            if (g == 1)
+                debut = 0;
+            else if (g == 2)
+                fin = longueurSource;
+            else
+                (g == 3 ? fonduE : fonduS) = 0.0f;
+            appliquerRegion();
+            return;
+        }
         if (zoneOnde().contains (e.getPosition()) && genreSon == static_cast<int> (Genre::boucle))
             vue.ouvrirOnde (index);
     }
@@ -250,6 +336,61 @@ public:
 private:
     juce::Rectangle<int> zoneOnde() const { return getLocalBounds().reduced (6, 0).withTrimmedTop (28).withTrimmedBottom (30); }
 
+    // Un one-shot montre tout son fichier (pour pouvoir rallonger) ; une boucle ou une tranche, sa region.
+    bool rogner() const { return genreSon == static_cast<int> (Genre::oneShot) && longueurSource > 0; }
+    int vueDebut() const { return rogner() ? 0 : debut; }
+    int vueFin() const { return rogner() ? longueurSource : fin; }
+    float xDe (int ech) const
+    {
+        const auto zo = zoneOnde().toFloat();
+        return zo.getX() + zo.getWidth() * static_cast<float> (ech - vueDebut()) / static_cast<float> (std::max (1, vueFin() - vueDebut()));
+    }
+    int echDeX (float x) const
+    {
+        const auto zo = zoneOnde().toFloat();
+        return vueDebut() + juce::roundToInt ((x - zo.getX()) / std::max (1.0f, zo.getWidth()) * static_cast<float> (vueFin() - vueDebut()));
+    }
+    int echDe (float ms) const { return std::min ((fin - debut) / 2, static_cast<int> (ms * 0.001 * sr)); }
+    juce::Rectangle<float> poignee (int k) const
+    {
+        const auto zo = zoneOnde().toFloat();
+        const float x = k == 0 ? xDe (debut + echDe (fonduE)) : xDe (fin - echDe (fonduS));
+        return { x - 4.0f, zo.getY() + 1.0f, 8.0f, 7.0f };
+    }
+    /** 1 : bord gauche, 2 : bord droit, 3 : fondu d'entree, 4 : fondu de sortie, 0 : rien. */
+    int gesteSous (juce::Point<float> p) const
+    {
+        if (! zoneOnde().toFloat().expanded (3.0f, 2.0f).contains (p) || longueurSource <= 0)
+            return 0;
+        if (genreSon != static_cast<int> (Genre::boucle))
+            for (int k = 0; k < 2; ++k)
+                if (poignee (k).expanded (3.0f).contains (p))
+                    return 3 + k;
+        if (rogner())
+        {
+            if (std::abs (p.x - xDe (debut)) < 5.0f)
+                return 1;
+            if (std::abs (p.x - xDe (fin)) < 5.0f)
+                return 2;
+        }
+        return 0;
+    }
+    void appliquerRegion()
+    {
+        const int d = debut, f = fin;
+        const float fe = fonduE, fs = fonduS;
+        const bool r = rogner();
+        proc.modifierSon (index, [d, f, fe, fs, r] (Son& x) {
+            if (r)
+            {
+                x.debut = d;
+                x.fin = f;
+            }
+            x.fonduDebut = fe;
+            x.fonduFin = fs;
+        }, false);
+    }
+
     void calculer()
     {
         const auto& s = proc.pool().son (index);
@@ -259,12 +400,15 @@ private:
         duree = 0.0;
         if (src == nullptr || src->audio == nullptr)
         {
+            longueurSource = 0;
             mi.assign (static_cast<size_t> (n), 0.0f);
             ma = mi;
             return;
         }
-        calculerMinMax (*src->audio, s.debut, s.fin, n, mi, ma);
-        duree = static_cast<double> (s.fin - s.debut) / std::max (1.0, src->sr);
+        longueurSource = src->audio->getNumSamples();
+        sr = std::max (1.0, src->sr);
+        calculerMinMax (*src->audio, vueDebut(), vueFin(), n, mi, ma);
+        duree = static_cast<double> (fin - debut) / sr;
         if (s.genre == Genre::boucle && s.fin > s.debut)
             for (int cp : s.coupes)
                 coupesX.push_back (static_cast<float> (static_cast<double> (cp) / (s.fin - s.debut) * n));
@@ -277,7 +421,9 @@ private:
     int genreSon = 0;
     Tag tagSon = Tag::perc;
     bool exclus = false, dansFill = false;
-    double duree = 0.0;
+    double duree = 0.0, sr = 48000.0;
+    int debut = 0, fin = 0, longueurSource = 0, geste = 0;
+    float fonduE = 0.0f, fonduS = 0.0f;
     std::vector<float> mi, ma, coupesX;
     juce::ComboBox tag, genre;
     juce::ToggleButton exclu { "Exclu" };

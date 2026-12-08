@@ -6,6 +6,15 @@ namespace pf::ui
 {
 namespace c = pf::look::colours;
 
+namespace
+{
+const char* nomsCourbes[] = { "ACCENTS", "PITCH", "TIGHTNESS" };
+const juce::Colour teintesCourbes[] = { pf::look::colours::accent, juce::Colour (0xff3ff3e8), juce::Colour (0xffff3fa4) };
+// Pitch : plus fin autour de 0 (position = racine de |demi-tons| / 12).
+float pitchVersPos (float v) { return (v < 0.0f ? -1.0f : 1.0f) * std::sqrt (std::abs (v) / 12.0f); }
+float posVersPitch (float n) { return (n < 0.0f ? -1.0f : 1.0f) * 12.0f * n * n; }
+} // namespace
+
 //==============================================================================
 RenduBreak::RenduBreak (PluginProcessor& p) : juce::Thread ("Patafill rendu du break"), proc (p)
 {
@@ -61,9 +70,10 @@ VueBreak::VueBreak (PluginProcessor& p, Selection& s) : proc (p), selection (s),
 {
     setTooltip (u8 ("Le break rendu, chaîne master comprise : chaque réglage se voit sur l'onde.\n"
                     "Glisser une pastille : la déplacer ; la lâcher sur une autre : les intervertir.\n"
-                    "Maj + clic : ratchet suivant · Ctrl + clic : ratchet précédent · Alt + glisser : vélocité.\n"
-                    "Double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup du son choisi.\n"
-                    "Clic droit : menu. En bas : la courbe d'accents, à redessiner."));
+                    "Ctrl + glisser : la copier · Maj + clic : ratchet suivant · Ctrl + clic : ratchet précédent · Alt + glisser : vélocité.\n"
+                    "Double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup du son choisi. Lâcher une lane ici : ajouter un de ses coups.\n"
+                    "En bas, par pas : accents, pitch (-12 à +12 demi-tons, Maj = fin), tightness (serre ou ouvre l'attaque).\n"
+                    "Un pas à ratchet se divise en sous-pas. Double-clic sur une courbe : remise à zéro. Le dé : une courbe au hasard."));
 }
 
 bool VueBreak::editable() const { return ! proc.params.verrou(); }
@@ -72,14 +82,47 @@ juce::Rectangle<float> VueBreak::zoneOnde() const
 {
     auto r = getLocalBounds().toFloat().reduced (10.0f, 8.0f);
     r.removeFromTop (16.0f);
-    r.removeFromBottom (hauteurAccents + 6.0f);
+    r.removeFromBottom (3.0f * hauteurCourbe + 2.0f * ecartCourbe + 6.0f);
     return r;
 }
 
-juce::Rectangle<float> VueBreak::zoneAccents() const
+juce::Rectangle<float> VueBreak::zoneCourbes() const
 {
     auto r = getLocalBounds().toFloat().reduced (10.0f, 8.0f);
-    return r.removeFromBottom (hauteurAccents);
+    return r.removeFromBottom (3.0f * hauteurCourbe + 2.0f * ecartCourbe);
+}
+
+juce::Rectangle<float> VueBreak::zoneCourbe (int k) const
+{
+    const auto z = zoneCourbes();
+    return z.withY (z.getY() + static_cast<float> (k) * (hauteurCourbe + ecartCourbe)).withHeight (hauteurCourbe);
+}
+
+juce::Rectangle<float> VueBreak::boutonDe (int k) const
+{
+    const auto z = zoneCourbe (k);
+    const float x = xDeTic (proc.fillCourant().tics) + 10.0f;
+    return { x, z.getCentreY() - 9.0f, 18.0f, 18.0f };
+}
+
+int VueBreak::sousPas (const Fill& f, int i) const
+{
+    int n = 1;
+    for (int k = 0; k < f.nbCoups; ++k)
+        if (f.pasA (f.coups[k].tic) == i)
+            n = std::max (n, static_cast<int> (f.coups[k].ratchet));
+    return n;
+}
+
+float VueBreak::valeurCourbe (const Fill& f, int k, int i, int sous) const
+{
+    if (k == 0)
+        return f.accents[i];
+    if (sous > 0)
+        for (int j = 0; j < f.nbCoups; ++j)
+            if (f.pasA (f.coups[j].tic) == i && f.coups[j].ratchet > sous)
+                return k == 1 ? f.coups[j].pitchRatchet[sous] : f.coups[j].serreRatchet[sous];
+    return k == 1 ? f.pitchs[i] : f.serres[i];
 }
 
 float VueBreak::xDeTic (double tic) const
@@ -161,7 +204,14 @@ void VueBreak::surveiller (int versionPool)
             meleF (v);
     }
     for (int i = 0; i < f.nbAccents; ++i)
-        meleF (f.accents[i]);
+        for (float v : { f.accents[i], f.pitchs[i], f.serres[i] })
+            meleF (v);
+    for (int i = 0; i < f.nbCoups; ++i)
+        for (int k = 1; k < 4; ++k)
+        {
+            meleF (f.coups[i].pitchRatchet[k]);
+            meleF (f.coups[i].serreRatchet[k]);
+        }
     for (auto* prm : proc.getParameters())
         meleF (prm->getValue());
     mele (&versionPool, sizeof versionPool);
@@ -216,7 +266,7 @@ void VueBreak::draw (juce::Graphics& g, juce::Rectangle<float>, double)
 {
     const Fill& f = edition != nullptr ? *edition : proc.fillCourant();
     const auto z = zoneOnde();
-    const auto za = zoneAccents();
+    const auto za = zoneCourbes();
     const int tps = 4 * ticsParNoire / std::max (1, proc.signatureDen());
     const int mesure = tps * std::max (1, proc.signatureNum());
 
@@ -296,27 +346,18 @@ void VueBreak::draw (juce::Graphics& g, juce::Rectangle<float>, double)
         }
     }
 
-    // Accents.
-    if (f.nbAccents > 0)
+    // Courbes par pas : accents, pitch, tightness.
+    for (int k = 0; k < 3; ++k)
+        dessinerCourbe (g, f, k);
+
+    // Depot d'une lane.
+    if (ticDepot >= 0)
     {
-        g.setColour (c::dim);
-        g.setFont (pf::look::caps (8.0f));
-        g.drawText ("ACCENTS", za.withWidth (70.0f).translated (2.0f, -2.0f), juce::Justification::topLeft);
-        const float w = (xFin - za.getX()) / static_cast<float> (f.nbAccents);
-        juce::Path p;
-        for (int i = 0; i < f.nbAccents; ++i)
-        {
-            const float a = f.accents[i];
-            g.setColour (c::line.withAlpha (0.7f));
-            g.fillRect (juce::Rectangle<float> (za.getX() + w * static_cast<float> (i) + 1.0f, za.getBottom() - a * za.getHeight(), std::max (1.0f, w - 2.0f), a * za.getHeight()));
-            const float x = za.getX() + w * (static_cast<float> (i) + 0.5f);
-            const float y = za.getBottom() - a * za.getHeight();
-            if (i == 0)
-                p.startNewSubPath (x, y);
-            else
-                p.lineTo (x, y);
-        }
-        pf::look::traitLumineux (g, p, c::accent, 1.4f);
+        const float x = xDeTic (ticDepot);
+        g.setColour (c::jeu.withAlpha (0.25f));
+        g.fillRect (juce::Rectangle<float> (x, z.getY(), xDeTic (ticDepot + std::max (1, f.caseTics)) - x, z.getHeight()));
+        g.setColour (c::jeu);
+        g.fillRect (juce::Rectangle<float> (x - 1.0f, z.getY(), 2.0f, z.getHeight()));
     }
 
     // Tete de lecture.
@@ -350,19 +391,105 @@ void VueBreak::appliquer (const Fill& f, bool historique)
         fillModifie();
 }
 
-void VueBreak::dessinerAccents (const juce::MouseEvent& e)
+void VueBreak::dessinerCourbe (juce::Graphics& g, const Fill& f, int k)
+{
+    const auto zc = zoneCourbe (k);
+    const float xFin = xDeTic (f.tics);
+    const auto teinte = teintesCourbes[k];
+    // Etiquette et de, apres la fin du fill.
+    const auto de = boutonDe (k);
+    g.setColour (survolDe == k ? teinte.withAlpha (0.25f) : c::background.withAlpha (0.4f));
+    g.fillRoundedRectangle (de.expanded (2.0f), 3.0f);
+    dessinerDe (g, de, survolDe == k ? c::text : teinte);
+    g.setColour (c::dim);
+    g.setFont (pf::look::caps (8.0f));
+    g.drawText (nomsCourbes[k], juce::Rectangle<float> (de.getRight() + 6.0f, zc.getY(), zc.getRight() - de.getRight() - 6.0f, zc.getHeight()),
+                juce::Justification::centredLeft, false);
+    if (f.nbAccents <= 0)
+        return;
+    const bool bipolaire = k > 0;
+    const float base = bipolaire ? zc.getCentreY() : zc.getBottom();
+    g.setColour (c::background.withAlpha (0.35f));
+    g.fillRect (juce::Rectangle<float> (zc.getX(), zc.getY(), xFin - zc.getX(), zc.getHeight()));
+    if (bipolaire)
+    {
+        g.setColour (c::line.withAlpha (0.8f));
+        g.fillRect (zc.getX(), base, xFin - zc.getX(), 1.0f);
+    }
+    const float w = (xFin - zc.getX()) / static_cast<float> (f.nbAccents);
+    juce::Path p;
+    bool premier = true;
+    for (int i = 0; i < f.nbAccents; ++i)
+    {
+        const int n = k == 0 ? 1 : sousPas (f, i);
+        const float ws = w / static_cast<float> (n);
+        for (int s = 0; s < n; ++s)
+        {
+            const float v = valeurCourbe (f, k, i, s);
+            const float pos = k == 1 ? pitchVersPos (v) : v;
+            const float x0 = zc.getX() + w * static_cast<float> (i) + ws * static_cast<float> (s);
+            const float y = bipolaire ? base - pos * zc.getHeight() * 0.5f : base - pos * zc.getHeight();
+            g.setColour (teinte.withAlpha (s > 0 ? 0.16f : 0.26f));
+            g.fillRect (juce::Rectangle<float> (x0 + 1.0f, std::min (y, base), std::max (1.0f, ws - 2.0f), std::max (1.0f, std::abs (base - y))));
+            const float xm = x0 + ws * 0.5f;
+            if (premier)
+                p.startNewSubPath (xm, y);
+            else
+                p.lineTo (xm, y);
+            premier = false;
+        }
+    }
+    pf::look::traitLumineux (g, p, teinte, 1.3f);
+}
+
+void VueBreak::editerCourbe (const juce::MouseEvent& e)
 {
     if (edition == nullptr || edition->nbAccents <= 0)
         return;
-    const auto za = zoneAccents();
-    const float xFin = xDeTic (edition->tics);
-    const int i = juce::jlimit (0, edition->nbAccents - 1, static_cast<int> ((e.position.x - za.getX()) / (xFin - za.getX()) * static_cast<float> (edition->nbAccents)));
-    edition->accents[i] = juce::jlimit (0.05f, 1.0f, (za.getBottom() - e.position.y) / za.getHeight());
-    proc.definirFill (*edition, false);
+    auto& f = *edition;
+    const int k = courbeEditee;
+    const auto zc = zoneCourbe (k);
+    const float xFin = xDeTic (f.tics);
+    const float rel = juce::jlimit (0.0f, 0.99999f, (e.position.x - zc.getX()) / (xFin - zc.getX())) * static_cast<float> (f.nbAccents);
+    const int i = juce::jlimit (0, f.nbAccents - 1, static_cast<int> (rel));
+    const int n = k == 0 ? 1 : sousPas (f, i);
+    const int sous = juce::jlimit (0, n - 1, static_cast<int> ((rel - static_cast<float> (i)) * static_cast<float> (n)));
+    float v;
+    if (k == 0)
+        v = juce::jlimit (0.05f, 1.0f, (zc.getBottom() - e.position.y) / zc.getHeight());
+    else
+    {
+        const float pos = juce::jlimit (-1.0f, 1.0f, (zc.getCentreY() - e.position.y) / (zc.getHeight() * 0.5f));
+        if (k == 1)
+        {
+            v = posVersPitch (pos);
+            v = e.mods.isShiftDown() ? std::round (v * 10.0f) / 10.0f : std::round (v);
+        }
+        else
+            v = std::abs (pos) < 0.04f ? 0.0f : pos;
+    }
+    if (k == 0)
+        f.accents[i] = v;
+    else if (sous == 0)
+        (k == 1 ? f.pitchs : f.serres)[i] = v;
+    else
+        for (int j = 0; j < f.nbCoups; ++j)
+            if (f.pasA (f.coups[j].tic) == i && f.coups[j].ratchet > sous)
+                (k == 1 ? f.coups[j].pitchRatchet : f.coups[j].serreRatchet)[sous] = v;
+    proc.definirFill (f, false);
 }
 
 void VueBreak::mouseMove (const juce::MouseEvent& e)
 {
+    int d = -1;
+    for (int k = 0; k < 3; ++k)
+        if (boutonDe (k).expanded (2.0f).contains (e.position))
+            d = k;
+    if (d != survolDe)
+    {
+        survolDe = d;
+        repaint();
+    }
     const int s = coupSous (e.position);
     if (s != survol)
     {
@@ -374,16 +501,27 @@ void VueBreak::mouseMove (const juce::MouseEvent& e)
 void VueBreak::mouseDown (const juce::MouseEvent& e)
 {
     geste = Geste::rien;
+    copie = false;
     if (! editable())
         return;
+    for (int k = 0; k < 3; ++k)
+        if (boutonDe (k).expanded (2.0f).contains (e.position))
+        {
+            proc.aleaCourbe (k);
+            if (fillModifie)
+                fillModifie();
+            return;
+        }
     edition = std::make_unique<Fill> (proc.fillCourant());
     auto& f = *edition;
-    if (zoneAccents().expanded (0.0f, 3.0f).contains (e.position) && e.position.x < xDeTic (f.tics))
-    {
-        geste = Geste::accents;
-        dessinerAccents (e);
-        return;
-    }
+    for (int k = 0; k < 3; ++k)
+        if (zoneCourbe (k).expanded (0.0f, 1.5f).contains (e.position) && e.position.x < xDeTic (f.tics))
+        {
+            geste = Geste::courbe;
+            courbeEditee = k;
+            editerCourbe (e);
+            return;
+        }
     const int i = coupSous (e.position);
     if (i < 0)
     {
@@ -400,19 +538,19 @@ void VueBreak::mouseDown (const juce::MouseEvent& e)
         return;
     }
     auto& cp = f.coups[i];
-    if (e.mods.isShiftDown() || e.mods.isCommandDown() || e.mods.isCtrlDown())
+    if (e.mods.isShiftDown())
     {
-        // Ratchets au clavier : Maj = un coup de plus, Ctrl (Cmd) = un de moins (1 a 4, en boucle).
-        const int r = cp.ratchet;
-        cp.ratchet = static_cast<std::uint8_t> (e.mods.isShiftDown() ? (r % 4) + 1 : (r + 2) % 4 + 1);
+        // Maj + clic : un ratchet de plus (1 a 4, en boucle). Ctrl (Cmd) + clic sans glisser : un de moins (au lacher).
+        cp.ratchet = static_cast<std::uint8_t> ((cp.ratchet % 4) + 1);
         appliquer (f, true);
         edition.reset();
         return;
     }
+    copie = e.mods.isCommandDown() || e.mods.isCtrlDown();
     coupGlisse = i;
     ticDepart = ticCible = cp.tic;
     velDepart = cp.velocite;
-    geste = e.mods.isAltDown() ? Geste::velocite : Geste::choix;
+    geste = e.mods.isAltDown() && ! copie ? Geste::velocite : Geste::choix;
     proc.ecouterSon (cp.son);
 }
 
@@ -420,15 +558,15 @@ void VueBreak::mouseDrag (const juce::MouseEvent& e)
 {
     if (edition == nullptr)
         return;
-    if (geste == Geste::accents)
+    if (geste == Geste::courbe)
     {
-        dessinerAccents (e);
+        editerCourbe (e);
         return;
     }
     if (coupGlisse < 0 || coupGlisse >= edition->nbCoups)
         return;
     if (geste == Geste::choix && e.getDistanceFromDragStart() > 4)
-        geste = std::abs (e.getDistanceFromDragStartY()) > std::abs (e.getDistanceFromDragStartX()) * 2 ? Geste::velocite : Geste::deplacer;
+        geste = ! copie && std::abs (e.getDistanceFromDragStartY()) > std::abs (e.getDistanceFromDragStartX()) * 2 ? Geste::velocite : Geste::deplacer;
     if (geste == Geste::velocite)
     {
         edition->coups[coupGlisse].velocite = juce::jlimit (0.05f, 1.0f, velDepart - static_cast<float> (e.getDistanceFromDragStartY()) / 120.0f);
@@ -443,9 +581,28 @@ void VueBreak::mouseUp (const juce::MouseEvent& e)
     if (edition != nullptr)
     {
         auto& f = *edition;
-        if (geste == Geste::accents || geste == Geste::velocite)
+        if (geste == Geste::courbe || geste == Geste::velocite)
             appliquer (f, true);
-        else if (geste == Geste::deplacer && coupGlisse >= 0 && ticCible != ticDepart)
+        else if (geste == Geste::choix && copie && coupGlisse >= 0)
+        {
+            // Ctrl + clic sans glisser : un ratchet de moins (1 a 4, en boucle).
+            auto& cp = f.coups[coupGlisse];
+            cp.ratchet = static_cast<std::uint8_t> ((cp.ratchet + 2) % 4 + 1);
+            appliquer (f, true);
+        }
+        else if (geste == Geste::deplacer && copie && coupGlisse >= 0 && ticCible != ticDepart && f.nbCoups < maxCoups)
+        {
+            // Ctrl + glisser : une copie du coup a la nouvelle place, l'original reste.
+            Coup cp = f.coups[coupGlisse];
+            cp.tic = static_cast<std::int16_t> (ticCible);
+            f.coups[f.nbCoups++] = cp;
+            trierCoups (f);
+            for (int k = 0; k < f.nbCoups; ++k)
+                if (f.coups[k].tic == ticCible && f.coups[k].son == cp.son)
+                    selection.coup = k;
+            appliquer (f, true);
+        }
+        else if (geste == Geste::deplacer && ! copie && coupGlisse >= 0 && ticCible != ticDepart)
         {
             // Lachee sur un autre coup : les deux s'intervertissent ; sinon le coup change de place.
             int autre = -1;
@@ -473,6 +630,19 @@ void VueBreak::mouseDoubleClick (const juce::MouseEvent& e)
     if (! editable())
         return;
     auto f = std::make_unique<Fill> (proc.fillCourant());
+    for (int k = 0; k < 3; ++k)
+        if (zoneCourbe (k).contains (e.position) && e.position.x < xDeTic (f->tics) && f->nbAccents > 0)
+        {
+            // Remise a zero de toute la courbe (accents : 0,8).
+            for (int i = 0; i < f->nbAccents; ++i)
+                (k == 0 ? f->accents : (k == 1 ? f->pitchs : f->serres))[i] = k == 0 ? 0.8f : 0.0f;
+            if (k > 0)
+                for (int j = 0; j < f->nbCoups; ++j)
+                    for (int r = 0; r < 4; ++r)
+                        (k == 1 ? f->coups[j].pitchRatchet : f->coups[j].serreRatchet)[r] = 0.0f;
+            appliquer (*f, true);
+            return;
+        }
     const int i = coupSous (e.position);
     if (i >= 0)
     {
@@ -489,9 +659,14 @@ void VueBreak::mouseDoubleClick (const juce::MouseEvent& e)
     int son = selection.son;
     if (son < 0 || son >= proc.pool().nb() || proc.pool().son (son).genre == Genre::boucle)
         son = lanes.empty() ? -1 : lanes.front();
-    if (son < 0)
+    ajouterCoup (son, ticDeX (e.position.x, *f));
+}
+
+void VueBreak::ajouterCoup (int son, int tic)
+{
+    auto f = std::make_unique<Fill> (proc.fillCourant());
+    if (son < 0 || son >= proc.pool().nb() || f->nbCoups >= maxCoups || f->tics <= 0)
         return;
-    const int tic = ticDeX (e.position.x, *f);
     Coup cp;
     cp.tic = static_cast<std::int16_t> (tic);
     cp.duree = static_cast<std::int16_t> (std::max (1, f->caseTics));
@@ -505,6 +680,42 @@ void VueBreak::mouseDoubleClick (const juce::MouseEvent& e)
             selection.coup = k;
     appliquer (*f, true);
     proc.ecouterSon (son);
+}
+
+bool VueBreak::isInterestedInDragSource (const SourceDetails& d)
+{
+    return editable() && d.description.toString().startsWith ("lane:");
+}
+
+void VueBreak::itemDragMove (const SourceDetails& d)
+{
+    const auto p = d.localPosition.toFloat();
+    const auto& f = proc.fillCourant();
+    const int t = p.x <= xDeTic (f.tics) ? ticDeX (p.x, f) : -1;
+    if (t != ticDepot)
+    {
+        ticDepot = t;
+        repaint();
+    }
+}
+
+void VueBreak::itemDragExit (const SourceDetails&)
+{
+    ticDepot = -1;
+    repaint();
+}
+
+void VueBreak::itemDropped (const SourceDetails& d)
+{
+    const int t = ticDepot;
+    ticDepot = -1;
+    const int son = d.description.toString().fromFirstOccurrenceOf ("lane:", false, false).getIntValue();
+    if (t >= 0)
+    {
+        selection.choisirSon (son);
+        ajouterCoup (son, t);
+    }
+    repaint();
 }
 
 void VueBreak::menuCoup (int i)

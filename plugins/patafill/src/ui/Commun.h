@@ -58,6 +58,17 @@ inline std::vector<int> lanesDuFill (const Fill& f, int nbSons, const std::funct
 /** Couleur d'une lane : une couleur Patafora par lane (deux caisses claires ne se confondent pas). */
 inline juce::Colour couleurLane (int lane) { return pf::look::colours::track (lane); }
 
+/** Un de (contour et trois points en diagonale) : le bouton « au hasard » des lanes et des courbes. */
+inline void dessinerDe (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour couleur)
+{
+    r = r.withSizeKeepingCentre (std::min (r.getWidth(), r.getHeight()), std::min (r.getWidth(), r.getHeight()));
+    g.setColour (couleur);
+    g.drawRoundedRectangle (r.reduced (0.5f), r.getWidth() * 0.22f, 1.1f);
+    const float p = std::max (1.6f, r.getWidth() * 0.16f);
+    for (float t : { 0.28f, 0.5f, 0.72f })
+        g.fillEllipse (r.getX() + r.getWidth() * t - p * 0.5f, r.getY() + r.getHeight() * t - p * 0.5f, p, p);
+}
+
 /** Potard compact (libelle, valeur, info-bulle) : le pf::look::Knob a une taille reduite. */
 inline constexpr int petitLarge = 58, petitHaut = 74;
 

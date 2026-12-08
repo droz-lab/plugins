@@ -10,9 +10,9 @@ namespace
 const juce::Rectangle<int> zBarre { 16, 54, 1368, 28 };
 const juce::Rectangle<int> zPage { 0, 92, 1400, 756 };
 // Page Fill (coordonnees de la page).
-const juce::Rectangle<int> zBreak { 16, 0, 1030, 312 };
-const juce::Rectangle<int> zGeneration { 1058, 0, 326, 312 };
-const juce::Rectangle<int> zLanes { 16, 324, 1368, 432 };
+const juce::Rectangle<int> zBreak { 16, 0, 1030, 372 };
+const juce::Rectangle<int> zGeneration { 1058, 0, 326, 372 };
+const juce::Rectangle<int> zLanes { 16, 384, 1368, 372 };
 // Page Pool.
 const juce::Rectangle<int> zPool { 16, 0, 1368, 756 };
 // Page Effets : deux rangees de modules, la sortie a droite.
@@ -159,7 +159,8 @@ Contenu::Contenu (PluginProcessor& p)
               { "1/8", "1/16", "1/32", "1/8T", "1/16T", "Mix" }),
       longueur (p.apvts, pf::ids::longueur, "Longueur", u8 ("Longueur du fill, en temps musicaux (suit la signature du projet)."), pf::look::colours::track (5),
                 { "1 t", "2 t", "1 m", "2 m" }),
-      ratchetMax (p.apvts, pf::ids::ratchetMax, "Ratchet max", u8 ("Nombre maximal de coups d'un ratchet."), pf::look::colours::track (1))
+      ratchetMax (p.apvts, pf::ids::ratchetMax, "Ratchet max", u8 ("Nombre maximal de coups d'un ratchet."), pf::look::colours::track (1)),
+      sonsMax (p.apvts, pf::ids::sonsMax, "Sons max", u8 ("Nombre maximal de sons différents dans un fill (2 à 8)."), pf::look::colours::track (2))
 {
     addAndMakeVisible (pageFill);
     addChildComponent (pagePool);
@@ -248,7 +249,7 @@ Contenu::Contenu (PluginProcessor& p)
     pad.setTooltip (u8 ("Densité (gauche / droite) : de quelques coups aérés à un roulement plein.\n"
                         "Complexité (bas / haut) : variété des sons, syncopes, ghost notes, ratchets.\n"
                         "Attrape le point n'importe où. Double-clic : valeurs par défaut."));
-    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &velocite, &mutation, &swing, &grille, &longueur, &ratchetMax })
+    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &velocite, &mutation, &swing, &grille, &longueur, &ratchetMax, &sonsMax })
         pageFill.addAndMakeVisible (comp);
 
     // Effets : un module par pf::Module (meme ordre), puis le limiteur.
@@ -337,6 +338,16 @@ void Contenu::majEtats()
 
 void Contenu::timerCallback()
 {
+    // Pad densite / complexite (et sons max) : le break suit en direct, meme graine, courbes gardees.
+    {
+        const float v[3] = { proc.apvts.getRawParameterValue (pf::ids::densite)->load(), proc.apvts.getRawParameterValue (pf::ids::complexite)->load(),
+                             proc.apvts.getRawParameterValue (pf::ids::sonsMax)->load() };
+        const bool premier = padVu[0] < 0.0f;
+        const bool change = ! std::equal (std::begin (v), std::end (v), std::begin (padVu));
+        std::copy (std::begin (v), std::end (v), std::begin (padVu));
+        if (change && ! premier && proc.fillCourant().nbCoups > 0)
+            proc.regenererEnDirect();
+    }
     const bool nouveau = proc.recevoirDuFilAudio();
     const bool poolChange = proc.versionPool() != versionPool;
     if (poolChange)
@@ -523,6 +534,8 @@ void Contenu::resized()
         longueur.setBounds (bas.removeFromLeft (bas.getWidth() * 3 / 5));
         bas.removeFromLeft (10);
         ratchetMax.setBounds (bas);
+        g.removeFromTop (6);
+        sonsMax.setBounds (g.removeFromTop (36));
     }
 
     placerModules();

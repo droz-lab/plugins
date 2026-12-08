@@ -246,9 +246,16 @@ Segments::Segments (juce::AudioProcessorValueTreeState& s, const char* id, const
     if (textes.isEmpty())
         if (auto* ch = dynamic_cast<juce::AudioParameterChoice*> (p))
             textes = ch->choices;
+    if (auto* en = dynamic_cast<juce::AudioParameterInt*> (p))
+    {
+        decalage = en->getRange().getStart();
+        if (textes.isEmpty())
+            for (int v = en->getRange().getStart(); v <= en->getRange().getEnd(); ++v)
+                textes.add (juce::String (v));
+    }
     setTooltip (aide);
     a = std::make_unique<juce::ParameterAttachment> (*p, [this] (float v) {
-        choix = juce::roundToInt (v);
+        choix = juce::roundToInt (v) - decalage;
         repaint();
     });
     a->sendInitialUpdate();
@@ -286,6 +293,6 @@ void Segments::mouseDown (const juce::MouseEvent& e)
         return;
     const int n = std::max (1, textes.size());
     const int i = juce::jlimit (0, n - 1, (e.x - r.getX()) * n / std::max (1, r.getWidth()));
-    a->setValueAsCompleteGesture (static_cast<float> (i));
+    a->setValueAsCompleteGesture (static_cast<float> (i + decalage));
 }
 } // namespace pf::ui

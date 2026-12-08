@@ -2,9 +2,11 @@
 // (fill, reglages d'un son, effets, tempo). Chaque coup est une pastille posee sur l'onde, dans la couleur de sa
 // lane ; l'onde prend la couleur du son qui joue. On y edite le fill a la main :
 //   glisser une pastille : la deplacer (sur la grille) ; la lacher sur une autre : les intervertir ;
-//   Maj + clic : ratchet suivant ; Ctrl (Cmd) + clic : ratchet precedent ; Alt + glisser : velocite ;
-//   double-clic sur une pastille : la retirer ; double-clic ailleurs : ajouter un coup du son choisi ;
-//   clic droit : menu (son, ratchet, ghost, ecouter, retirer). En bas, la courbe d'accents se redessine.
+//   Ctrl (Cmd) + glisser : la copier ; Maj + clic : ratchet suivant ; Ctrl (Cmd) + clic : ratchet precedent ;
+//   Alt + glisser : velocite ; double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup du son choisi ;
+//   clic droit : menu (son, ratchet, ghost, ecouter, retirer) ; une lane lachee sur le break y ajoute un coup.
+// En bas, trois courbes par pas a redessiner (accents, pitch, tightness), avec un de chacune ; un pas qui porte
+// un ratchet se divise en autant de sous-pas.
 #pragma once
 
 #include "../PluginProcessor.h"
@@ -35,7 +37,7 @@ private:
     bool nouveau = false;
 };
 
-class VueBreak final : public pf::look::Visual, public juce::SettableTooltipClient
+class VueBreak final : public pf::look::Visual, public juce::SettableTooltipClient, public juce::DragAndDropTarget
 {
 public:
     VueBreak (PluginProcessor& p, Selection& s);
@@ -49,6 +51,11 @@ public:
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
 
+    bool isInterestedInDragSource (const SourceDetails& d) override;
+    void itemDragMove (const SourceDetails& d) override;
+    void itemDragExit (const SourceDetails& d) override;
+    void itemDropped (const SourceDetails& d) override;
+
     /** A appeler regulierement (minuterie de l'editeur) : relance le rendu si quelque chose a change. */
     void surveiller (int versionPool);
 
@@ -57,7 +64,14 @@ public:
 
 private:
     juce::Rectangle<float> zoneOnde() const;
-    juce::Rectangle<float> zoneAccents() const;
+    juce::Rectangle<float> zoneCourbes() const;
+    juce::Rectangle<float> zoneCourbe (int k) const;
+    juce::Rectangle<float> boutonDe (int k) const;
+    /** Nombre de sous-pas du pas `i` (le plus grand ratchet qui y part) ; 1 sans ratchet. */
+    int sousPas (const Fill& f, int i) const;
+    float valeurCourbe (const Fill& f, int k, int i, int sous) const;
+    void dessinerCourbe (juce::Graphics& g, const Fill& f, int k);
+    void ajouterCoup (int son, int tic);
     juce::Rectangle<float> rectCoup (const Fill& f, int i) const;
     float xDeTic (double tic) const;
     int ticDeX (float x, const Fill& f) const;
@@ -65,7 +79,7 @@ private:
     int laneDe (int son) const;
     juce::Colour couleurSon (int son) const;
     bool editable() const;
-    void dessinerAccents (const juce::MouseEvent& e);
+    void editerCourbe (const juce::MouseEvent& e);
     void menuCoup (int i);
     void appliquer (const Fill& f, bool historique);
     void calculerOnde();
@@ -82,9 +96,10 @@ private:
 
     std::unique_ptr<Fill> edition;
     int coupGlisse = -1, survol = -1;
-    enum class Geste { rien, choix, deplacer, velocite, accents } geste = Geste::rien;
+    enum class Geste { rien, choix, deplacer, velocite, courbe } geste = Geste::rien;
     float velDepart = 0.0f;
-    int ticDepart = 0, ticCible = 0;
-    static constexpr float hauteurAccents = 34.0f, hauteurPastille = 14.0f;
+    int ticDepart = 0, ticCible = 0, courbeEditee = 0, ticDepot = -1, survolDe = -1;
+    bool copie = false;
+    static constexpr float hauteurCourbe = 30.0f, ecartCourbe = 4.0f, hauteurPastille = 14.0f;
 };
 } // namespace pf::ui

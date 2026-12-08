@@ -52,7 +52,9 @@ Trois pages, au choix en haut à droite : **Pool** (tous tes sons), **Fill** (le
 Une carte par son, avec sa vraie forme d'onde :
 - clic sur la forme d'onde (ou le triangle) : écouter ; **X** : supprimer ;
 - **Tag** (Kick, Snare, Tom, Hat, Cymbale, Perc, trouvé tout seul, modifiable ; Glitch se choisit à la main et sort surtout quand la complexité monte) et **Type** (One-shot ou Boucle) ;
-- **Poids** : la barre se glisse, probabilité d'être tiré (0 % = jamais) ; **Exclu** : jamais tiré ;
+- **Poids** : la barre se glisse, probabilité d'être tiré (0 % = jamais, 50 % par défaut) ; **Exclu** : jamais tiré ;
+- one-shot : glisse les bords de sa forme d'onde pour le raccourcir ; les deux petites poignées en haut règlent
+  les fondus d'entrée et de sortie (double-clic : remise à zéro) ;
 - boucle : les ciseaux (ou double-clic sur sa forme d'onde) ouvrent l'éditeur de coupes : glisser une coupe la
   déplace, double-clic en ajoute une, clic droit la retire, « Redécouper » recommence.
 - pastille cyan : le son joue dans le fill en cours.
@@ -69,21 +71,33 @@ coup, dans la couleur de son son. À la souris :
 - glisser une pastille à gauche ou à droite : déplace le coup (calé sur la grille) ;
 - la lâcher sur un autre coup : les deux s'intervertissent ;
 - glisser vers le haut ou le bas (ou Alt + glisser) : vélocité ;
+- **Ctrl + glisser** : copie le coup à un autre endroit (l'original reste) ;
 - **Shift + clic** : un ratchet de plus (2, 3, 4 puis retour à 1) ; **Ctrl + clic** : un de moins ;
 - double-clic sur un coup : le retire ; double-clic dans le vide : ajoute un coup du son choisi ;
-- clic droit : changer de son, ratchet, ghost note, écouter, retirer.
+- clic droit : changer de son, ratchet, ghost note, écouter, retirer ;
+- glisser une lane (sa pastille ou son nom) sur le break : y pose un coup de ce son.
+
+Sous l'onde, trois courbes, une valeur par pas de la grille, à redessiner à la souris :
+- **Accents** : la force de chaque pas ;
+- **Pitch** : -12 à +12 demi-tons (plus fin autour de 0 ; Shift = au dixième) ;
+- **Tightness** : vers le haut, l'attaque claque et la queue se raccourcit ; vers le bas, l'attaque s'adoucit et
+  la queue remonte. Plate (0) par défaut.
+Un pas qui porte un ratchet se divise : une valeur par répétition. Le dé à droite de chaque courbe en tire une
+au hasard ; double-clic sur une courbe : remise à zéro.
 
 **BOUNCE · DRAG** (dans le cadre du break) : maintiens et glisse vers l'arrangement. Le WAV est rendu au tempo
 du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb. Fichier
 `Patafill_<longueur>_<bpm>bpm_seed<n>.wav`, dans le dossier temporaire de Windows, sous-dossier Patafill.
 
 **Génération** (en haut à droite) :
-- le carré : Densité (gauche-droite) et Complexité (bas-haut), à glisser ensemble ;
+- le carré : Densité (gauche-droite) et Complexité (bas-haut), à glisser ensemble ; le break suit tout de suite
+  (même seed : monter la densité ajoute des coups sans changer ceux déjà là ; les courbes restent) ;
 - les arcs : Ratchets (probabilité), Vélocité (0 % = la vélocité de la note est ignorée), Mutation ;
-- le rail : Swing ; les cases : Grille, Longueur, Ratchet max.
+- le rail : Swing ; les cases : Grille, Longueur, Ratchet max, **Sons max** (2 à 8 sons différents par fill).
 
 **Sons du fill** (en bas) : seulement les sons joués par ce fill, 8 au plus. Par son :
 - triangle : écouter ; miniature de sa forme ; **Poids** ;
+- flèches ◀ ▶ : remplace le son par le précédent / suivant du même tag ; dé : par un autre son du pool au hasard ;
 - **Enveloppe** : glisse ses points (attaque, maintien, fin) ;
 - **Filtre** : deux points à glisser, coupe-bas et coupe-haut ;
 - **Pitch**, **Volume**.
@@ -96,19 +110,23 @@ Chaque réglage a une valeur de base **et une plage de hasard**, tirée à chaqu
 
 ### Page Effets
 
-La chaîne master, dans l'ordre du signal, chaque module avec son interrupteur et son écran. Sur un écran :
-glisser une poignée, Shift pour aller fin, molette (ou Alt + glisser) pour le troisième réglage, double-clic
-pour revenir au défaut.
-1. **Transient** : un point (attaque, maintien) sur la forme d'un coup.
-2. **EQ** : quatre points sur le spectre (coupe-bas, deux cloches, coupe-haut) ; molette = largeur ou pente.
-3. **Compresseur** : la courbe ; le point du seuil (molette = genou) et celui du ratio. Sans limites de VCA.
-4. **OTT** : mêmes réglages que dans le CCB Rack ; barres par bande (cyan = remonté, rose = réduit).
-5. **Saturation** : la courbe de transfert ; le point règle le drive (molette = mix).
-6. **Reverb** : un point durée / taille ; molette = pré-délai.
-7. **Clipper** : le niveau qui arrive face au seuil (rouge au-dessus) ; cases **SOFT / HARD**.
-8. **Limiteur** : vue-mètre vertical ; descends le seuil pour pousser le niveau ; molette = plafond.
+La chaîne master, dans l'ordre du signal. Tout est allumé au départ mais neutre (rien ne change le son tant
+que tu ne touches à rien). Chaque module a son interrupteur, son écran et une poignée (☰) : glisse-la sur un
+autre module pour changer l'ordre (le limiteur reste toujours le dernier). Sur un écran : glisser une poignée,
+Shift pour aller fin, molette (ou Alt + glisser) pour le troisième réglage, double-clic pour revenir au défaut.
+- **Transient** : un point (attaque, maintien) sur la forme d'un coup.
+- **EQ** : quatre points sur le spectre (coupe-bas, deux cloches, coupe-haut) ; molette = largeur ou pente.
+- **Compresseur** : la courbe ; le point du seuil (molette = genou) et celui du ratio (1:1 au départ).
+- **OTT** : mêmes réglages que dans le CCB Rack (Amount à 0 au départ) ; barres par bande.
+- **Saturation** : la courbe de transfert, le point du niveau qui entre, vu-mètres IN / OUT ; le point règle le
+  drive (molette = mix, 50 % au départ).
+- **Reverb** : courte, 0,2 à 1 s ; un point durée / taille ; molette = pré-délai ; arcs Largeur et Amorti.
+- **Haas** : retarde un côté de 0 à 20 ms (à gauche : la gauche est retardée) pour élargir.
+- **Clipper** : Entrée (pousse le signal), Seuil, Genou (0 = coupe nette, plus = arrondi) ; l'écran montre le
+  niveau face au seuil.
+- **Limiteur** : vue-mètre vertical ; descends le seuil pour pousser le niveau ; molette = plafond.
 
-À droite, **Sortie** : fader vertical avec le niveau de sortie dedans. Le plafond du limiteur ne dépasse
+À droite, **Sortie** : en haut, **Entrée** (gain avant toute la chaîne), puis un fader vertical avec le niveau de sortie dedans. Le plafond du limiteur ne dépasse
 jamais 0 dBFS.
 
 Tous les réglages de Génération et des Effets sont automatisables dans Live.

@@ -96,6 +96,6 @@ private:
     juce::String libelle;
     juce::StringArray textes;
     juce::Colour teinte;
-    int choix = 0;
+    int choix = 0, decalage = 0; // decalage : premiere valeur d'un parametre entier
 };
 } // namespace pf::ui

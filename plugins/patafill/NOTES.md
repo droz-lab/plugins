@@ -34,6 +34,21 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   6 snares industrielles faites par yoy, 10 glitchs tires de ses glitch fills. Nouveau tag Glitch : choisi a la main, entre dans
   le kit d'un fill avec une probabilite egale a la complexite, poids 0,6 x complexite^2 (hors temps forts).
 
+- 2026-12-08, retours de yoy faits :
+  - Break : trois courbes par pas (accents, pitch -12..+12 plus fin autour de 0, tightness = transient shaping
+    par coup), un sous-pas par repetition de ratchet, un de par courbe, double-clic = remise a zero ;
+    Ctrl+glisser copie un coup ; une lane lachee sur le break pose un coup.
+  - Pad XY et Sons max : le break suit en direct (meme seed, tirages par case : les coups d'une densite basse
+    restent a densite haute, mesure 100 %).
+  - Lanes : fleches = son voisin du meme tag, de = autre son du pool ; volume garde.
+  - Generation : Sons max (2..8), mode "Rejouer" et poids 50 % par defaut.
+  - Pool : bords et fondus a glisser sur les cartes.
+  - Effets : tout allume mais neutre ; gain d'entree ; reverb 0,2-1 s avec largeur et amorti ; clipper
+    entree / seuil / genou (ADAA) ; niveaux dans la saturation ; Haas ; modules deplacables (poignee), limiteur
+    toujours dernier, ordre garde dans l'etat.
+  - Tests : `Patafill_tests` 0 echec (nouveaux : pad imbrique, des, courbes dans l'etat, sons max, clipper,
+    Haas, ordre) ; tests communs 0 echec, 0 alerte.
+
 ## Organisation du code
 
 - `src/moteur/` : sans interface, testable.
@@ -68,21 +83,8 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
 
 ## A faire / idees
 
-- Retours de yoy du 2026-12-08, a faire (fiche d'abord) :
-  - Break : Ctrl + glisser = copier ; pad XY qui agit tout de suite (un fill plein prepare une fois, la densite
-    choisit les coups entendus, la complexite leur ordre) ; lane de pitch par pas (-12..+12, fine autour de 0,
-    un pas par ratchet) ; lane de tightness par pas (transient shaping par coup, plate a 0 par defaut, un pas
-    par ratchet) ; un de pour chaque courbe (accents, pitch, tightness).
-  - Lanes : fleches gauche / droite = autre son du meme tag ; de = autre son au hasard dans le pool ; glisser une
-    lane dans le break pour poser le son. Volume par son garde (decide yoy).
-  - Generation : reglage du nombre de sons max ; mode par defaut "rejouer le fill courant" ; poids par defaut 50 %.
-  - Pool : bords (debut / fin) et fondus d'entree / sortie a glisser sur la carte.
-  - Effets : tout allume par defaut mais neutre (reverb mix 0, sat drive 0 mix 50 %, comp ratio 1, OTT amount 0) ;
-    gain d'entree ; reverb 1 s max + largeur, amortissement ; clipper = drive (entree) + seuil + knee (plus de
-    SOFT / HARD) ; niveau dans l'ecran de la saturation ; module Haas (retard G ou D en ms) ; modules deplacables
-    (ordre actuel par defaut).
-  - Kit d'usine : navigateur par categories (Kick, Snare, Tom, Perc, Little Perc...) ; sons d'usine ranges par
-    nom dans l'etat (hors des 60 s). Basses : plus tard, a decider.
+- Kit d'usine : navigateur par categories (Kick, Snare, Tom, Perc, Little Perc...) a reprendre si yoy le
+  redemande ; basses : plus tard, a decider. (Bibliotheque perso abandonnee, decision yoy.)
 
 - Ecoute de yoy : cout du rendu du break en fond sur un gros projet (rendu complet a chaque reglage, apres 100 ms).
 - Ecoute de yoy sur ses propres samples : regler les seuils de tags si besoin.

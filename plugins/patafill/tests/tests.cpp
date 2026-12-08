@@ -437,6 +437,15 @@ void testRendu (const juce::File& dossier)
             ecrire (nom + "_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
             ecrire (nom + "_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
         }
+        // Meme fill, courbes pitch et tightness tirees aux des ; Haas et clipper en plus sur le traite.
+        pf::aleaPitchs (*f, 7u);
+        pf::aleaSerres (*f, 7u);
+        traite.haasRetard = 12.0f;
+        traite.clipEntree = 6.0f;
+        traite.clipSeuil = -3.0f;
+        traite.clipGenou = 0.4f;
+        ecrire ("courbes_pitch_tightness_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
+        ecrire ("courbes_pitch_tightness_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
         std::printf ("  rendus d'ecoute dans %s\n", dossier.getFullPathName().toRawUTF8());
     }
 }

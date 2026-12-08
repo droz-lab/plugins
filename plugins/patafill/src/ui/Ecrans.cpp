@@ -624,10 +624,10 @@ void EcranSat::dessiner (juce::Graphics& g, juce::Rectangle<float> zone)
     }
 
     // Vu-metres entree / sortie (-48 .. 0 dB).
-    auto m = zone.removeFromRight (28.0f).reduced (2.0f, 2.0f);
+    auto m = zone.removeFromRight (44.0f).reduced (2.0f, 2.0f);
     for (int k = 0; k < 2; ++k)
     {
-        auto b = (k == 0 ? m.removeFromLeft (m.getWidth() * 0.5f) : m).reduced (2.0f, 12.0f);
+        auto b = (k == 0 ? m.removeFromLeft (m.getWidth() * 0.5f) : m).reduced (5.0f, 12.0f);
         g.setColour (noir.withAlpha (0.6f));
         g.fillRoundedRectangle (b, 2.0f);
         const float db = k == 0 ? entree : sortie;
@@ -636,7 +636,7 @@ void EcranSat::dessiner (juce::Graphics& g, juce::Rectangle<float> zone)
         g.fillRoundedRectangle (b.withTop (b.getBottom() - u * b.getHeight()), 2.0f);
         g.setColour (c::dim);
         g.setFont (pf::look::caps (8.0f));
-        g.drawText (k == 0 ? "IN" : "OUT", b.withY (b.getBottom() + 1.0f).withHeight (11.0f).expanded (6.0f, 0.0f), juce::Justification::centred);
+        g.drawText (k == 0 ? "IN" : "OUT", b.withY (b.getBottom() + 1.0f).withHeight (11.0f).expanded (8.0f, 0.0f), juce::Justification::centred, false);
     }
 }
 

@@ -70,7 +70,7 @@ public:
 
 /** Contenu de la fenetre, dessine a sa taille de base puis mis a l'echelle (ratio fixe).
     En haut, trois onglets : Pool (tous les sons), Fill (le break, la generation, les sons du fill) et Effets. */
-class Contenu final : public juce::Component, private juce::Timer
+class Contenu final : public juce::Component, public juce::DragAndDropContainer, private juce::Timer
 {
 public:
     static constexpr int largeur = 1400, hauteur = 880;
@@ -132,7 +132,7 @@ private:
     pf::ui::PadXY pad;
     pf::ui::Arc ratchets, velocite, mutation;
     pf::ui::Rail swing;
-    pf::ui::Segments grille, longueur, ratchetMax;
+    pf::ui::Segments grille, longueur, ratchetMax, sonsMax;
 
     std::vector<std::unique_ptr<Module>> modules;
     std::unique_ptr<pf::ui::FaderSortie> fader;
@@ -146,6 +146,7 @@ private:
     int messageAge = 0;
     int versionPool = -1;
     std::uint64_t signatureFill = 0;
+    float padVu[3] { -1.0f, -1.0f, -1.0f }; // densite, complexite, sons max : le pad regenere en direct
     std::uint32_t seedAffichee = 0xffffffffu;
 
     friend class PluginEditor;
