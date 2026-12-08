@@ -64,6 +64,22 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
 
 ## A faire / idees
 
+- Retours de yoy du 2026-12-08, a faire (fiche d'abord) :
+  - Break : Ctrl + glisser = copier ; pad XY qui agit tout de suite (un fill plein prepare une fois, la densite
+    choisit les coups entendus, la complexite leur ordre) ; lane de pitch par pas (-12..+12, fine autour de 0,
+    un pas par ratchet) ; lane de tightness par pas (transient shaping par coup, plate a 0 par defaut, un pas
+    par ratchet) ; un de pour chaque courbe (accents, pitch, tightness).
+  - Lanes : fleches gauche / droite = autre son du meme tag ; de = autre son au hasard dans le pool ; glisser une
+    lane dans le break pour poser le son. Volume par son garde (decide yoy).
+  - Generation : reglage du nombre de sons max ; mode par defaut "rejouer le fill courant" ; poids par defaut 50 %.
+  - Pool : bords (debut / fin) et fondus d'entree / sortie a glisser sur la carte.
+  - Effets : tout allume par defaut mais neutre (reverb mix 0, sat drive 0 mix 50 %, comp ratio 1, OTT amount 0) ;
+    gain d'entree ; reverb 1 s max + largeur, amortissement ; clipper = drive (entree) + seuil + knee (plus de
+    SOFT / HARD) ; niveau dans l'ecran de la saturation ; module Haas (retard G ou D en ms) ; modules deplacables
+    (ordre actuel par defaut).
+  - Kit d'usine : navigateur par categories (Kick, Snare, Tom, Perc, Little Perc...), sons de toms a recevoir de
+    yoy ; sons d'usine ranges par nom dans l'etat (hors des 60 s). Basses : plus tard, a decider.
+
 - Ecoute de yoy : cout du rendu du break en fond sur un gros projet (rendu complet a chaque reglage, apres 100 ms).
 - Ecoute de yoy sur ses propres samples : regler les seuils de tags si besoin.
 - Avant 1.0.0 : faire admettre l'exception d'habillage (PR `commun:`), ou faire de Patafora un theme commun.
