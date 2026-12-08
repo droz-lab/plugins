@@ -847,6 +847,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         grilleTexte.setIndents (6, 4);
         grilleTexte.setSelectAllWhenFocused (false);
         grilleTexte.onReturnKey = [this] { poserGrilleTexte(); };
+        // Un texte laisse sans Entree ne reste pas affiche comme s'il jouait : la grille revient au cycle joue (sauf
+        // apres un refus, pour corriger). Un retour a la ligne colle devient une barre (le champ tient sur une ligne).
+        grilleTexte.onFocusLost = [this]
+        {
+            if (grilleMessage.isEmpty() && grilleCycleVue.isNotEmpty())
+                grilleTexte.setText (grilleCycleVue, juce::dontSendNotification);
+        };
+        grilleTexte.setInputFilter (new FiltreGrille(), true);
         grilleTexte.onEscapeKey = [this]
         {
             grilleMessage.clear();
@@ -1086,6 +1094,14 @@ void PluginEditor::releverGrille()
 
 void PluginEditor::poserGrilleTexte()
 {
+    // Entree sur la grille telle que le cycle la joue : rien a poser (les cases libres le restent, la duree aussi).
+    if (grilleTexte.getText().trim() == grilleCycleVue.trim())
+    {
+        grilleMessage.clear();
+        grilleTexte.giveAwayKeyboardFocus();
+        contenu.repaint (zoneGrilleMessage);
+        return;
+    }
     juce::String erreur;
     int position = 0;
     if (processor.appliquerGrille (grilleTexte.getText(), erreur, position))

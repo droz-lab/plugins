@@ -11136,7 +11136,7 @@ void etapeBA3()
 void etapeBB()
 {
     using namespace compost_plugin;
-    const auto& base = baseEmbarquee();
+    const auto& base = compost_plugin::baseEmbarquee();
     const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
     const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
     {
@@ -11226,6 +11226,19 @@ void etapeBB()
                   && champ.getText() == p.grilleTexte(),
               "etape BB : champ de la grille sous la partition, rempli par le cycle", champ.getBounds().toString() + " " + champ.getText());
     ecrire (*ed, "compost-bb-chef-100.png", 2.0f);
+    {
+        // Entree sur la grille telle qu'elle joue : rien n'est pose (une case libre le reste).
+        juce::String e3;
+        p.saisirCase (3, "", e3);
+        p.chef().attendre (20000);
+        b.bloc();
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        editeur->suivreGrille();
+        champ.onReturnKey();
+        verifier (p.casesSaisies()[3][0] == 0 && editeur->messageGrille().isEmpty(), "etape BB : Entree sur la grille jouee ne fige rien",
+                  champ.getText());
+    }
     champ.setText ("i VI | III VII | iv | V", juce::sendNotification);
     champ.onReturnKey();
     p.chef().attendre (20000);

@@ -3,6 +3,10 @@
 Responsable : fx
 
 
+> Chaine 7 au 08/12 : BA1, BA2, BA3 et BB (grille texte, 0.1.37, moteur 0.34.0) faites ; suite BC (application
+> autonome). Quoi essayer : taper une grille sous la partition du chef ("i VI | III VII | iv | V", Entree) ; en ligne de
+> commande `compost grille recettes/electro.json`. Le son ne change pas (memes fichiers MIDI, a l'octet).
+>
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
 > AE (tension et forme), AF (ornements d'accords), AG (ternaire, swing, jeux de basse), AH (grooves, accents), AI
@@ -92,6 +96,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail en fin de fichier.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.37 (2026-12-08) : etape BB de la chaine 7 (grille texte en degres : moteur 0.34.0, champ "grille" des recettes,
+  `compost grille` et `--grille`, champ Grille sous la partition du chef). Detail en fin de fichier.
 - v0.1.36 (2026-12-08) : etape BA3 de la chaine 7 (lignes Morceau et Parties, banque et case en panneaux flottants,
   Presets "n / N", palette toujours depliee, voix crantees en couleur, pupitre aligne). Detail en fin de fichier.
 - v0.1.35 (2026-12-08) : etape BA2 de la chaine 7 (partition classique, voix par registre et en couleur, voix seule, M S,
@@ -1280,4 +1286,38 @@ son change (pas de MP3 ni de mesure). Test des 5 taches : toujours pas fait (per
   par la place restante), panneaux repasses devant les Preferences a chaque placement, placer() a chaque changement de
   grille (seulement si la largeur du bouton change), double-clic et graine de Presets, ombre hors droz::ui : corriges.
 - Question posee (FICHE.md, 10) : styles allumes sur une instance neuve (Pop rock seul garde : le son ne change pas).
+
+## Etape BB : grille texte en degres (2026-12-08, 0.1.37, moteur 0.34.0)
+
+Consigne : `paliers/CHAINE-7.md`, BB (question 2, option a, sans reponse de Fx : SUPPOSE note dans FICHE.md, questions
+11 et 12). Regle `grille-texte` (savoir/regles/chiffrage.json), format : `savoir/FORMAT.md`, "La grille texte".
+
+- Moteur (`compost/grille.h`, `src/grille.cpp`) : `lireGrille` (barres "|" ou retours a la ligne ; sans barre un accord
+  par mesure ; "." tenu, "%" mesure repetee (tenue apres un seul accord, rejouee sinon), "?" libre ; classique ou
+  moderne, l'autre en repli ; chiffrages rendus classiques par le moteur ; erreur : caractere UTF-8 depuis 1, mesure,
+  attendu), `ecrireGrille` (le moins d'accords par mesure, "%", " |" final pour une seule mesure de plusieurs accords),
+  `accordsDeGrille` / `grilleDAccords` (durees en pas), `progressionDeGrille` / `grilleDeProgression` (cycle de recette,
+  tenue repetee).
+- Recette : `sections[].grille` a la place de `progression` (et `accords`) ; `mesures` facultatif avec elle (celles de la
+  grille ; donne : le cycle s'y repete). `poserGrille` (section qui module refusee) et `grillesDe` (la grille jouee de
+  chaque section). Ligne de commande : `compost grille <recette> [--moderne]`, `compost <recette> --grille "..."
+  [--section n]`.
+- Plugin : `grilleDuCycle` / `lireGrilleCycle` (Chef), `grilleTexte` / `appliquerGrille` (processeur, fil de message,
+  cases et durees sous `verrouCases`, reglage `accords` par geste) ; champ `grilleTexte` sous la partition (chef),
+  intitule au-dessus, message de refus a droite, Echap et perte du focus : retour au cycle joue ; Entree sur le texte
+  joue : rien ; filtre (retour a la ligne -> barre, espace insecable -> espace). Rien de nouveau dans l'etat ni dans
+  processBlock.
+- Mesures (regle 21, aller-retour) : toutes les recettes du depot et d'ecoute qui composent (une cinquantaine) : la
+  grille de chaque section relue redonne ses accords, en classique et en moderne ; chaque section ecrite en
+  "progression" posee en grille redonne le meme fichier MIDI, a l'octet. Le son ne change pas : pas de MP3 (rien a
+  entendre de different).
+- Tests : moteur, test "grille" ; plugin, `etapeBB` (grille -> cycle, refus, moderne, aller-retour avec le cycle joue,
+  case changee, refus sans effet, Chiffrage, champ, Entree, message, Echap, Entree sans changement, pupitre).
+- Captures : `docs/captures-bb/` (chef 75, 100, 150 %, refus ; pupitre 75, 100, 150 %). Avant : `docs/captures-ba3/`.
+  Maquette : la grille texte n'y figure pas (fonction de BB) ; elle prend une rangee entre partition et palette, le reste
+  ne bouge pas ; le pupitre est inchange.
+- Relecture par un second agent : Entree sur la grille affichee figeait les cases libres et allongeait un cycle impair
+  (corrige : rien n'est pose si le texte n'a pas change) ; texte tape non pose laisse affiche (retour au cycle a la perte
+  du focus) ; retour a la ligne colle lu comme espace (filtre) ; erreur de recette nommee "progression" au lieu de
+  "grille" (corrige). Notes dans FICHE.md : retards refuses en case, cases au-dela du cycle effacees, partie qui module.
 

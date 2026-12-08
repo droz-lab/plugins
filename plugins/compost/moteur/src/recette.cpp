@@ -776,7 +776,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             const int cycle = ! sec.progression.empty() ? static_cast<int> (sec.progression.size())
                                                          : (sec.accords > 0 ? sec.accords : cases);
             if (cases % cycle != 0)
-                l.signaler (ou + (sec.progression.empty() ? "accords" : "progression"),
+                l.signaler (ou + (mesuresGrille > 0 ? "grille" : sec.progression.empty() ? "accords" : "progression"),
                             "le cycle de " + std::to_string (cycle) + " accords ne remplit pas les " + std::to_string (cases)
                                 + " cases de la section (" + std::to_string (sec.mesures) + " mesures x "
                                 + std::to_string (rec.accordsParMesure) + ") : il doit en etre un diviseur");

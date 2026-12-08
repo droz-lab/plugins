@@ -975,6 +975,14 @@ private:
 
     // Etape BB (CHAINE-7.md) : la grille texte sous la partition (chef). Elle suit le cycle joue tant qu'on n'y tape pas ;
     // Entree la pose (cases, durees, nombre d'accords), Echap revient au cycle. Le message d'une grille refusee a droite.
+    struct FiltreGrille : juce::TextEditor::InputFilter
+    {
+        juce::String filterNewText (juce::TextEditor&, const juce::String& t) override
+        {
+            return t.replace ("\r\n", " | ").replace ("\n", " | ").replace ("\r", " | ")
+                    .replace (juce::String::charToString (0x00A0), " ");
+        }
+    };
     juce::TextEditor grilleTexte;
     juce::String grilleCycleVue, grilleMessage;
     juce::Rectangle<int> zoneGrilleMessage;
