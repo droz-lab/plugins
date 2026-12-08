@@ -1,0 +1,50 @@
+{
+  "recette": 1,
+  "tonique": "do",
+  "mode": "ionien",
+  "style": "rock-pop-folk",
+  "tempo": 72,
+  "graine": 20261208,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": true
+  },
+  "sections": [
+    {
+      "nom": "A",
+      "mesures": 8,
+      "progression": [
+        "I",
+        "vi",
+        "IV",
+        "V",
+        "I",
+        "ii",
+        "V",
+        "I"
+      ]
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "tenue"
+    },
+    "melodie": {
+      "densite": "blanches",
+      "phrase": 4,
+      "liees": true,
+      "ambitus": 12
+    }
+  },
+  "export": {
+    "accordage": "juste"
+  },
+  "titre": "BH accords tenus, juste intonation"
+}

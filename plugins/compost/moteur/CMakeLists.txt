@@ -268,6 +268,13 @@ target_link_libraries(compost_moteur_contrechant_mesures PRIVATE compost::moteur
 add_test(NAME compost_moteur_contrechant_mesures
   COMMAND compost_moteur_contrechant_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
 
+# Mesures des accordages (chaine 7, etape BH ; regle 17) : ecart au pur des tierces et quintes des accords, par accordage.
+add_executable(compost_moteur_accordage_mesures tests/accordage_mesures.cpp)
+target_link_libraries(compost_moteur_accordage_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_accordage_mesures
+  COMMAND compost_moteur_accordage_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+set_target_properties(compost_moteur_accordage_mesures PROPERTIES FOLDER "plugins/compost")
+
 # Mesures des retouches faites dans Live (chaine 7, etape BE ; regle 17) : clips relus, accords reconnus, notes retrouvees.
 add_executable(compost_moteur_retouche_mesures tests/retouche_mesures.cpp)
 target_link_libraries(compost_moteur_retouche_mesures PRIVATE compost::moteur)

@@ -1,4 +1,5 @@
 #include "Chef.h"
+#include "compost/accordage.h"
 #include "Savoir.h"
 
 #include "compost/accords.h"
@@ -834,6 +835,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
                 imposees += std::string (imposees.empty() ? "" : ", ") + "{ \"accord\": " + std::to_string (fois * r.accords + n.indice + 1)
                             + ", \"voix\": " + std::to_string (n.voix + 1) + ", \"note\": " + chaineJson (compost::ecrireHauteur (*systeme, n.hauteur)) + " }";
     }
+    if (r.accordage > 0 && r.accordage < nbAccordages) // etape BH : l'accordage, que l'export MIDI pose en MTS
+        j += std::string ("  \"export\": { \"accordage\": \"") + accordagesDuPlugin[r.accordage] + "\" },\n";
     j += std::string ("  \"voix\": { \"nombre\": 4, \"texture\": \"") + (r.fusion ? "fusion" : "independantes") + "\""
          + (imposees.empty() ? std::string() : ", \"imposees\": [" + imposees + "]") + " }\n";
     j += "}\n";
@@ -1972,6 +1975,27 @@ static void ecrireFonctions (const compost::Base& base, const compost::Compositi
     }
 }
 
+// Etape BH (regle accordage-micro) : l'ecart de chaque classe dans le ton de la table (tonique et mode des reglages,
+// ceux de la partie), selon l'accordage choisi. Tempere, ou ton illisible : tout a 0.
+void accorderTable (const compost::Base& base, const Reglages& r, Table& t)
+{
+    t.accordage = 0;
+    for (auto& e : t.ecarts)
+        e = 0.0f;
+    if (r.accordage <= 0 || r.accordage >= nbAccordages || r.gamme < 0 || r.gamme >= nbModes)
+        return;
+    const auto* mode = base.mode (modesDuPlugin[r.gamme]);
+    const auto* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    const auto* a = systeme != nullptr ? compost::accordageDe (*systeme, accordagesDuPlugin[r.accordage]) : nullptr;
+    const auto tonique = a != nullptr ? compost::toniqueSimple (*systeme, *mode, ((r.tonique % 12) + 12) % 12) : std::nullopt;
+    if (! tonique || systeme->periode != classesAccordage)
+        return;
+    const auto e = compost::ecartsDuTon (*systeme, *a, mode, *tonique);
+    for (int k = 0; k < classesAccordage && k < static_cast<int> (e.size()); ++k)
+        t.ecarts[k] = static_cast<float> (e[static_cast<size_t> (k)]);
+    t.accordage = r.accordage;
+}
+
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {
     auto composee = composerRecette (base, r, erreur);
@@ -2102,6 +2126,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     t.tonique = r.tonique;
     t.gamme = r.gamme;
     t.accords = r.accords;
+    accorderTable (base, r, t); // etape BH
     return true;
 }
 

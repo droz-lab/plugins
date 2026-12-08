@@ -1188,6 +1188,8 @@ std::string rapport (const Base& base, const Composition& c)
     t += "Recette : " + r.titre + " ; " + r.tonique + " " + r.mode + ", style " + r.style + ", tempo "
          + std::to_string (r.tempo) + ", mesure " + nomMesure (numerateurMesure (r), denominateurMesure (r))
          + (r.mesureNum > 0 ? " (grille de " + std::to_string (r.temps) + " temps)" : std::string()) + ", graine " + std::to_string (r.graine) + "\n";
+    if (! r.accordage.empty()) // etape BH : absent en tempere (le rapport d'avant, a l'octet)
+        t += "Accordage : " + r.accordage + " (messages MTS en tete du fichier MIDI)\n";
     if (! r.styles.empty())
     {
         t += "Styles peses :";

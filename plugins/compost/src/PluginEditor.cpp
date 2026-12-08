@@ -534,6 +534,20 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "détend sans sonner swing, 66 % = triolet). En arrière / En avant : les temps 2 et 4 un peu après ou avant "
           "(laid-back, pushed). Accents : la force suit les temps (le 1 plus fort, les doubles croches plus douces). En "
           "Croches ternaires, le swing MPC n'ajoute rien. Défaut : Aucun.");
+    // Etape BH (palier 6, regle accordage-micro) : l'accordage du morceau (chef) et la sortie micro-tonale (chaque instance).
+    menu (accordage, "accordage", "Accordage",
+          "Accordage de toute la piste : la musique reste la même (mêmes notes, mêmes accords), chaque note sonne à la hauteur "
+          "que l'accordage donne à son degré dans le ton de la partie. 19 pas égaux : do# plus bas que réb, tierces mineures "
+          "presque pures. 31 pas égaux : proche du mésotonique, tierces majeures presque pures. Juste : tierces 5/4 et 6/5, "
+          "quintes 3/2 sur la tonique (la quinte du ii est courte de 22 cents). Les pupitres suivent le chef. La glissade de "
+          "la mélodie se coupe tant qu'un accordage est choisi. Il faut un synthé MPE, ou la molette par canal (voir dessous). "
+          "Défaut : Tempéré.");
+    menu (microSortie, "micro_sortie", "Sortie micro-tonale",
+          "Comment cette instance envoie les notes accordées (sans effet en Tempéré). MPE : chaque note sur son propre canal "
+          "(2 à 16) avec sa molette (±48 demi-tons, annoncée par RPN) ; le synthé doit être en mode MPE (Vital, Surge XT, "
+          "Pigments, Live : MPE dans les réglages de la piste). Molette par canal : la note garde le canal de son rôle, la "
+          "molette du canal (±2) prend son écart ; juste pour une ligne (basse, mélodie, contrechant), les notes tenues "
+          "ensemble jouent au plus près (le bandeau d'état le compte). Défaut : MPE.");
     crans (accordsAccents, "accords_accents", "Accents",
            "Rythme des accords. Motif : le motif choisi. Batterie : les accords frappent sur les accents de la batterie (kick "
            "et caisse claire de la première mesure du patron, sans les notes fantômes), pour que tout le groupe tape ensemble. "
@@ -782,7 +796,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         };
         panneauPrefs.addAndMakeVisible (assignerMidi);
         panneauPrefs.libelles.push_back ({ utf8 ("Macros et contrôleur"), &assignerMidi });
-        for (auto* x : std::initializer_list<juce::Component*> { &port, &ligneOsc, &adresseOsc, &chiffrage, &critique, &ternaire, &groove })
+        for (auto* x : std::initializer_list<juce::Component*> { &port, &ligneOsc, &adresseOsc, &chiffrage, &critique, &ternaire, &groove,
+                                                                 &accordage, &microSortie }) // etape BH
         {
             juce::String texte;
             for (auto it = libelles.begin(); it != libelles.end(); ++it)
@@ -1471,6 +1486,17 @@ juce::String PluginEditor::etat() const
             texte << " (" << juce::String (static_cast<int> (perdus)) << utf8 (" messages perdus)");
     }
 
+    // Etape BH : l'accordage joue, la sortie, et ce qu'elle ne sait pas faire (notes au plus pres, glissade coupee).
+    if (processor.micro.enMarche())
+    {
+        static const char* const noms[] = { "", "19 pas", "31 pas", "juste" };
+        const int a = juce::jlimit (0, compost_plugin::nbAccordages - 1, processor.vuAccordage.load());
+        texte << utf8 (" - accordage ") << utf8 (noms[a]) << (processor.micro.modeEnCours() == SortieMicro::mpe ? utf8 (" en MPE") : utf8 (" à la molette"));
+        if (const auto n = processor.micro.approchees.load(); n > 0 && processor.micro.modeEnCours() == SortieMicro::molette)
+            texte << " (" << juce::String (static_cast<int> (n)) << utf8 (" notes tenues ensemble au plus près : MPE pour les accords)");
+        if (valeur (processor, "melodie_bend") > 0)
+            texte << utf8 (" ; glissade de la mélodie coupée");
+    }
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";
     else
@@ -1711,6 +1737,8 @@ void PluginEditor::placerPreferences()
     const bool chef = valeur (processor, "mode") == 0;
     ternaire.setVisible (chef);
     groove.setVisible (chef);
+    accordage.setVisible (chef); // etape BH : l'accordage vient du chef ; la sortie est a chaque instance
+    microSortie.setVisible (true);
     constexpr int largeur = 260, marge = 12;
     int y = marge + 16 + 8;
     for (auto& l : panneauPrefs.libelles)

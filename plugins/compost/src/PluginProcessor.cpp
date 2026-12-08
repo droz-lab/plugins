@@ -191,6 +191,8 @@ PluginProcessor::PluginProcessor()
     pMelodieLiees = apvts.getRawParameterValue ("melodie_liees");
     pMelodieGlide = apvts.getRawParameterValue ("melodie_glide");
     pMelodieBend = apvts.getRawParameterValue ("melodie_bend"); // etape AM
+    pAccordage = apvts.getRawParameterValue ("accordage");      // etape BH
+    pMicroSortie = apvts.getRawParameterValue ("micro_sortie"); // etape BH
     pBatterie = apvts.getRawParameterValue ("batterie");
     pNappe = apvts.getRawParameterValue ("nappe"); // etape AN
     pNappeVoix = apvts.getRawParameterValue ("nappe_voix");
@@ -662,6 +664,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterInt> (
         juce::ParameterID { "contrechant_contraire", 1 }, "Contrechant : contraire", 0, 100, compost_plugin::contraireContrechantDefaut,
         juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + " %"; })));
+    // Etape BH, en fin de liste (regle accordage-micro) : l'accordage du morceau (suivi par les pupitres avec la table du
+    // chef) et la sortie micro-tonale de l'instance (MPE ou molette par canal ; pas dans les presets). Defaut : Tempere,
+    // MPE (sans effet tant que l'accordage est Tempere : rien ne change pour un Set d'avant).
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "accordage", 1 }, "Accordage",
+        juce::StringArray { juce::String::fromUTF8 ("Tempéré"), juce::String::fromUTF8 ("19 pas égaux"),
+                            juce::String::fromUTF8 ("31 pas égaux"), "Juste" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "micro_sortie", 1 }, juce::String::fromUTF8 ("Sortie micro-tonale"),
+        juce::StringArray { "MPE", "Molette par canal" }, 0));
 
     return layout;
 }
@@ -695,6 +707,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     dernierBend = -1; // etape AM : la molette se redit au bloc suivant (le temoin repart du centre)
 
     sortieMidi.ensureSize (16384);
+    tamponMicro.ensureSize (32768); // etape BH : la sortie accordee (annonce MPE et molettes en plus des notes)
+    micro.oublier();
     sortieMidi.clear();
     // Les notes tenues ne sont pas oubliees : l'hote peut rappeler prepareToPlay en lecture (frequence, taille de
     // bloc), leurs note-off partent au bloc suivant (lecture reprise ou arret).
@@ -782,6 +796,7 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.batterieRemplissage = choix (pBatterieRemplissage, compost_plugin::nbRemplissages - 1);
     r.batterieVitesse = choix (pBatterieVitesse, compost_plugin::nbVitessesBatterie - 1);
     r.ternaire = choix (pTernaire, 1) == 1; // etape AG
+    r.accordage = choix (pAccordage, compost_plugin::nbAccordages - 1); // etape BH
     r.batterieSwing = juce::jlimit (0, 100, juce::roundToInt (pBatterieSwing->load() * 100.0f));
     r.batterieFantomes = juce::jlimit (0, 100, juce::roundToInt (pBatterieFantomes->load() * 100.0f));
     r.batterieOuverture = juce::jlimit (0, 100, juce::roundToInt (pBatterieOuverture->load() * 100.0f));
@@ -1958,9 +1973,21 @@ int PluginProcessor::etendueBend() const noexcept
     return k <= 0 ? 0 : compost::etenduesBend[k - 1];
 }
 
+bool PluginProcessor::microActif() const noexcept
+{
+    return tableJouee.accordage > 0 || (tableJouee.cases <= 0 && tableRecue.accordage > 0);
+}
+
+const float* PluginProcessor::ecartsJoues() const noexcept
+{
+    return tableJouee.cases > 0 ? tableJouee.ecarts : tableRecue.ecarts;
+}
+
 bool PluginProcessor::melodieEnvoieBend() const noexcept
 {
-    return etendueBend() > 0 && ! muetAudio (roleMelodie) && (joueTout || roleJoue == roleMelodie);
+    // Etape BH : sous un accordage, la molette est a l'accordage (MPE : celle de chaque note ; molette par canal : celle
+    // du canal) ; la glissade de la melodie ne sait pas encore s'y ajouter, elle se coupe (l'interface le dit).
+    return ! microActif() && etendueBend() > 0 && ! muetAudio (roleMelodie) && (joueTout || roleJoue == roleMelodie);
 }
 
 void PluginProcessor::remplirBend() noexcept
@@ -2629,9 +2656,9 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
                 voixOff (m.getChannel(), m.getNoteNumber());
             else if (m.isController() && (m.getControllerNumber() == 7 || m.getControllerNumber() == 11))
                 gainCible[juce::jlimit (1, 16, m.getChannel()) - 1] = static_cast<float> (m.getControllerValue()) / 127.0f; // etape AK
-            else if (m.isPitchWheel()) // etape AM : la molette, a l'etendue reglee (2 si eteinte)
+            else if (m.isPitchWheel()) // etape AM : la molette, a l'etendue reglee (2 si eteinte) ; etape BH : celle de l'accordage
             {
-                const int e = etendueBend() > 0 ? etendueBend() : compost::etendueBendDefaut;
+                const int e = micro.enMarche() ? micro.etendue() : etendueBend() > 0 ? etendueBend() : compost::etendueBendDefaut;
                 const double demiTons = static_cast<double> (m.getPitchWheelValue() - compost::centreBend) / compost::centreBend * e;
                 facteurCanal[juce::jlimit (1, 16, m.getChannel()) - 1] = std::pow (2.0, demiTons / 12.0);
             }
@@ -2725,10 +2752,13 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     vuLecture = false;
     notesEntrantes[0] = 0;
     notesEntrantes[1] = 0;
+    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : les fins de notes partent aussi en OSC
+    // Etape BH : contournement, ce qui sonne accorde s'arrete sur son canal de sortie, les molettes reviennent au centre.
+    micro.traiter (sortieMidi, tamponMicro, ecartsJoues(), false, choix (pMicroSortie, 1));
+    sortieMidi.swapWith (tamponMicro);
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime());
-    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : les fins de notes partent aussi en OSC
     if (oscLecture)
         osc.pousserTransport (false, oscCommun());
     oscLecture = false;
@@ -3129,11 +3159,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
+    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : de meme pour l'OSC (avant l'accordage : canaux des roles)
+    // Etape BH : l'accordage, en dernier (le temoin, l'hote et le port recoivent les notes accordees).
+    micro.traiter (sortieMidi, tamponMicro, ecartsJoues(), microActif(), choix (pMicroSortie, 1));
+    sortieMidi.swapWith (tamponMicro);
+    vuAccordage.store (microActif() ? (tableJouee.cases > 0 ? tableJouee.accordage : tableRecue.accordage) : 0, std::memory_order_relaxed);
     rendreTemoin (buffer);
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime()); // copie sans verrou ; l'envoi est sur un autre fil
-    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : de meme pour l'OSC
 }
 
 void PluginProcessor::oscTemps (double ppq, double ppqParEchantillon, int numSamples, double bpm) noexcept
