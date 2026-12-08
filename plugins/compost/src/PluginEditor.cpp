@@ -831,6 +831,40 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     };
     // Etape BA3 (PALIER-5.md 8) : les panneaux flottants passent par-dessus la partition (ajoutes apres elle) : les
     // reglages de la case ouverte, sous son chiffrage ; la banque de progressions, ouverte par le bouton Progression.
+    // Etape BB (CHAINE-7.md ; regle grille-texte) : la grille texte, sous la partition (chef seulement).
+    {
+        grilleTexte.setTooltip (utf8 ("La grille du cycle en texte : une barre | sépare les mesures, les accords d'une mesure se la "
+                                      "partagent. « . » tient l'accord d'avant, « % » répète la mesure d'avant, « ? » laisse la case "
+                                      "libre. Ex. : i VI | III VII | iv | V. Écriture du réglage Chiffrage (l'autre en repli). "
+                                      "Entrée : la grille devient les cases (2 à 8 accords, de 1/2, 1, 2 ou 4 mesures). Échap : revenir "
+                                      "au cycle joué. Une case changée réécrit la grille."));
+        grilleTexte.setTextToShowWhenEmpty (utf8 ("i VI | III VII | iv | V"), c::dim);
+        grilleTexte.setFont (droz::ui::body (14.0f));
+        grilleTexte.setColour (juce::TextEditor::backgroundColourId, c::panel);
+        grilleTexte.setColour (juce::TextEditor::outlineColourId, c::line);
+        grilleTexte.setColour (juce::TextEditor::focusedOutlineColourId, c::dim);
+        grilleTexte.setColour (juce::TextEditor::textColourId, c::text);
+        grilleTexte.setIndents (6, 4);
+        grilleTexte.setSelectAllWhenFocused (false);
+        grilleTexte.onReturnKey = [this] { poserGrilleTexte(); };
+        grilleTexte.onEscapeKey = [this]
+        {
+            grilleMessage.clear();
+            grilleTexte.setText (grilleCycleVue, juce::dontSendNotification);
+            grilleTexte.giveAwayKeyboardFocus();
+            contenu.repaint (zoneGrilleMessage);
+        };
+        grilleTexte.onTextChange = [this]
+        {
+            if (grilleMessage.isNotEmpty())
+            {
+                grilleMessage.clear();
+                contenu.repaint (zoneGrilleMessage);
+            }
+        };
+        ici.addChildComponent (grilleTexte);
+        libelles.push_back ({ utf8 ("Grille"), &grilleTexte, {} });
+    }
     ici.addChildComponent (selecteur.panneauCase());
     selecteur.surPanneau = [this] { placerPanneauCase(); };
     ici.addChildComponent (banque);
@@ -1034,6 +1068,39 @@ bool PluginEditor::releverProgression()
     progression.repaint();
     // Le bouton prend la largeur de sa grille (120 a 260) : la ligne ne se replace que si cette largeur change.
     return juce::jlimit (120, 260, avant) != juce::jlimit (120, 260, progression.largeurVoulue());
+}
+
+// Etape BB ------------------------------------------------------------------------------------------------------------
+void PluginEditor::releverGrille()
+{
+    if (! grilleTexte.isVisible())
+        return;
+    const auto texte = processor.grilleTexte();
+    if (texte == grilleCycleVue)
+        return;
+    grilleCycleVue = texte;
+    // Pendant la frappe, le texte tape reste : le cycle ne le remplace qu'une fois la grille posee ou abandonnee.
+    if (! grilleTexte.hasKeyboardFocus (true))
+        grilleTexte.setText (texte, juce::dontSendNotification);
+}
+
+void PluginEditor::poserGrilleTexte()
+{
+    juce::String erreur;
+    int position = 0;
+    if (processor.appliquerGrille (grilleTexte.getText(), erreur, position))
+    {
+        grilleMessage.clear();
+        grilleCycleVue.clear(); // la minuterie reecrit la grille depuis le cycle recompose
+        grilleTexte.giveAwayKeyboardFocus();
+    }
+    else
+    {
+        grilleMessage = erreur;
+        if (position > 0)
+            grilleTexte.setCaretPosition (position - 1);
+    }
+    contenu.repaint (zoneGrilleMessage);
 }
 
 void PluginEditor::releverPresets()
@@ -1383,6 +1450,7 @@ void PluginEditor::timerCallback()
         contenu.repaint();
     }
     releverPresets();
+    releverGrille(); // etape BB : la grille texte suit le cycle joue
     if (processor.morceauReplie.load())
         if (const auto r = resumeMorceau(); r != resumeVu)
         {
@@ -1696,6 +1764,12 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.setColour (c::dim);
         g.setFont (droz::ui::caps (12.0f));
         g.drawText ("PARTIES", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
+    }
+    if (grilleMessage.isNotEmpty() && ! zoneGrilleMessage.isEmpty())
+    {
+        g.setColour (c::text);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawFittedText (utf8 ("Grille refusée : ") + grilleMessage, zoneGrilleMessage, juce::Justification::centredLeft, 2, 0.8f);
     }
     if (! zoneTextePresets.isEmpty() && presets.isVisible())
     {
@@ -2201,7 +2275,17 @@ void PluginEditor::placer()
     {
         selecteur.setBounds (area.removeFromBottom (Selecteur::hauteur));
         area.removeFromBottom (m::gap);
+        // Etape BB : la grille texte, juste sous la partition, son intitule au-dessus ; le message a droite.
+        auto z = area.removeFromBottom (14 + m::row);
+        area.removeFromBottom (m::gap);
+        auto champ = z.withTrimmedTop (14).withWidth (juce::jmin (z.getWidth(), 640));
+        libelleDe (&grilleTexte) = champ.withY (z.getY()).withHeight (14);
+        grilleTexte.setBounds (champ);
+        zoneGrilleMessage = z.withTrimmedTop (14).withTrimmedLeft (champ.getWidth() + 12);
     }
+    else
+        zoneGrilleMessage = {};
+    grilleTexte.setVisible (chef);
     cycle.setBounds (area);
     // Etape BA3 (PALIER-5.md 8, "Banque") : la banque flottante, a droite par-dessus la partition, sur toute sa hauteur :
     // le titre, les styles en pastilles (a la largeur de leur nom), puis la liste (recherche, fonctions, une ligne par

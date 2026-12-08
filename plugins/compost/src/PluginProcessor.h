@@ -89,6 +89,12 @@ public:
     // Etape Y : duree et motif de chaque case du cycle (0 : comme la progression, comme le role). Fil de message.
     compost_plugin::ParCase parCasesCourantes() const;
     void reglerCase (int i, int duree, int motif);
+    /** Etape BB (CHAINE-7.md ; regle grille-texte) : la grille texte du chef. "grilleTexte" : le cycle joue en grille,
+        dans l'ecriture affichee (vide sans table a jour). "appliquerGrille" : la grille devient le cycle (nombre
+        d'accords, accords imposes, "?" libre, durees) ; faux, avec le message et le caractere fautif (depuis 1, 0 :
+        aucun), sans rien changer, si elle ne se lit pas. Chef seulement ; fil de message. */
+    juce::String grilleTexte() const;
+    bool appliquerGrille (const juce::String& texte, juce::String& erreur, int& position);
     /** Etape Z (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : impose la hauteur MIDI "hauteur" a la voix "voix" (1 a 3 : les
         voix des accords) de la case i du cycle, sur l'accord que la case joue. Verifie d'abord qu'une conduite existe
         (regle voix-note-imposee) : faux, avec le message, sinon (rien ne change). Le chef recompose autour. Chef

@@ -173,7 +173,8 @@ std::string ecrireGrille (const Systeme& s, const std::vector<Degre>& mode, cons
         const auto& m = g.mesures[k];
         if (k > 0)
             texte += " | ";
-        if (m.size() == 1 && m[0] == "." && k > 0 && unSeulAccord (g.mesures[k - 1]))
+        // "%" : une mesure tenue apres une mesure d'un seul accord, ou la meme mesure de plusieurs accords.
+        if (k > 0 && ((m.size() == 1 && m[0] == "." && unSeulAccord (g.mesures[k - 1])) || (m == g.mesures[k - 1] && ! unSeulAccord (m))))
         {
             texte += "%";
             continue;

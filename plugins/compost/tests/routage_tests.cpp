@@ -11132,6 +11132,147 @@ void etapeBA3()
 }
 
 
+// Etape BB (CHAINE-7.md ; regle grille-texte) : la grille texte du chef, en aller-retour avec les cases.
+void etapeBB()
+{
+    using namespace compost_plugin;
+    const auto& base = baseEmbarquee();
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+
+    // Fonctions pures : la grille devient un cycle (nombre, accords, durees), erreurs nommees.
+    {
+        Reglages r; // la eolien, accords de 4 mesures par defaut
+        r.accordsParMesure = 1;
+        r.mesuresParAccord = 1;
+        const auto c = lireGrilleCycle (base, r, "i VI | III | VII . | ? iv", false);
+        bool ok = c && c.accords == 6 && std::string (c.cases[0].data()) == "i" && std::string (c.cases[1].data()) == "VI"
+                  && std::string (c.cases[2].data()) == "III" && c.cases[4][0] == 0 && std::string (c.cases[5].data()) == "iv";
+        ok = ok && c.duree[0] == 1 && c.duree[1] == 1 && c.duree[2] == dureeCommeProgression && c.duree[3] == dureeCommeProgression
+             && c.duree[4] == 1 && c.duree[5] == 1;
+        verifier (ok, "etape BB : grille -> cycle (6 accords, demi-mesures, duree du reglage, ? libre)", juce::String (c.erreur));
+        const auto e = lireGrilleCycle (base, r, "i | Vx", false);
+        const auto neuf = lireGrilleCycle (base, r, "i ii | III iv | v VI | VII i | V", false);
+        const auto trois = lireGrilleCycle (base, r, "i VI III | V", false);
+        const auto longue = lireGrilleCycle (base, r, "i | % | % | V", false);
+        const auto un = lireGrilleCycle (base, r, "i", false);
+        verifier (! e && e.position == 5 && ! neuf && ! trois && ! longue && ! un,
+                  "etape BB : refus nommes (accord illisible au caractere 5, 9 accords, 3 accords par mesure, 3 mesures, 1 accord)",
+                  juce::String (e.erreur + " / " + neuf.erreur + " / " + trois.erreur + " / " + longue.erreur + " / " + un.erreur));
+        const auto m = lireGrilleCycle (base, r, "i bVI | bVII", true);
+        verifier (m && std::string (m.cases[1].data()) == "VI" && std::string (m.cases[2].data()) == "VII",
+                  "etape BB : grille en chiffrage moderne (bVI = VI en eolien)", juce::String (m.erreur));
+    }
+
+    // Processeur : poser la grille, la relire du cycle joue ; une case changee reecrit la grille ; Moderne.
+    Banc b;
+    auto& p = *b.plugin;
+    const auto valeur = [] (PluginProcessor& q, const char* id) { return juce::roundToInt (q.apvts.getRawParameterValue (id)->load()); };
+    p.chef().attendre (20000);
+    juce::String erreur;
+    int position = -1;
+    const bool pose = p.appliquerGrille ("i | VI | III | VII", erreur, position);
+    p.chef().attendre (20000);
+    for (int i = 0; i < 4; ++i)
+        b.bloc();
+    p.chef().attendre (20000);
+    p.rafraichirTableAffichee();
+    verifier (pose && valeur (p, "accords") == 4 && p.grilleTexte() == "i | VI | III | VII",
+              "etape BB : grille posee, relue du cycle joue a l'identique", p.grilleTexte() + " " + erreur);
+    juce::String e2;
+    p.saisirCase (1, "iv", e2);
+    p.chef().attendre (20000);
+    b.bloc();
+    p.chef().attendre (20000);
+    p.rafraichirTableAffichee();
+    verifier (p.grilleTexte() == "i | iv | III | VII", "etape BB : une case changee reecrit la grille", p.grilleTexte());
+    const bool deux = p.appliquerGrille ("i VI | % | iv | V7", erreur, position);
+    p.chef().attendre (20000);
+    b.bloc();
+    p.chef().attendre (20000);
+    p.rafraichirTableAffichee();
+    verifier (deux && valeur (p, "accords") == 6 && p.grilleTexte() == "i VI | % | iv | V7",
+              "etape BB : demi-mesures et mesure repetee", p.grilleTexte() + " " + erreur);
+    const auto avant = p.casesSaisies();
+    const bool refus = ! p.appliquerGrille ("i | VI | Vx", erreur, position);
+    verifier (refus && position == 10 && erreur.contains ("mesure 3") && p.casesSaisies() == avant,
+              "etape BB : grille refusee, rien ne change, caractere et mesure nommes", erreur + " @" + juce::String (position));
+    b.regler ("chiffrage", 1.0f);
+    verifier (p.grilleTexte().contains ("bVI"), "etape BB : la grille suit le reglage Chiffrage (moderne)", p.grilleTexte());
+    b.regler ("chiffrage", 0.0f);
+
+    // Interface : le champ sous la partition (chef), intitule au-dessus ; Entree pose, Echap revient ; pupitre : rien.
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape BB : editeur");
+        return;
+    }
+    editeur->adapter();
+    editeur->suivreGrille();
+    auto& champ = editeur->champGrille();
+    const auto partition = editeur->cycleInterne().getBoundsInParent();
+    verifier (champ.isVisible() && champ.getY() > partition.getBottom() && champ.getY() - partition.getBottom() < 40
+                  && champ.getText() == p.grilleTexte(),
+              "etape BB : champ de la grille sous la partition, rempli par le cycle", champ.getBounds().toString() + " " + champ.getText());
+    ecrire (*ed, "compost-bb-chef-100.png", 2.0f);
+    champ.setText ("i VI | III VII | iv | V", juce::sendNotification);
+    champ.onReturnKey();
+    p.chef().attendre (20000);
+    b.bloc();
+    p.chef().attendre (20000);
+    p.rafraichirTableAffichee();
+    editeur->suivreGrille();
+    verifier (valeur (p, "accords") == 6 && champ.getText() == "i VI | III VII | iv | V",
+              "etape BB : Entree pose la grille tapee", champ.getText());
+    champ.setText ("i | Vx", juce::sendNotification);
+    champ.onReturnKey();
+    verifier (editeur->messageGrille().contains ("caractere 5") && valeur (p, "accords") == 6, "etape BB : message de refus a cote du champ",
+              editeur->messageGrille());
+    ecrire (*ed, "compost-bb-refus.png", 2.0f);
+    champ.onEscapeKey();
+    verifier (editeur->messageGrille().isEmpty() && champ.getText() == p.grilleTexte(), "etape BB : Echap revient au cycle joue");
+    for (const float k : { 0.75f, 1.5f })
+    {
+        editeur->choisirEchelle (k);
+        editeur->adapter();
+        ecrire (*ed, k < 1.0f ? "compost-bb-chef-75.png" : "compost-bb-chef-150.png", 1.0f);
+    }
+    editeur->choisirEchelle (1.0f);
+    p.editorBeingDeleted (ed.get());
+    ed.reset();
+
+    Banc pupitre;
+    pupitre.regler ("mode", 1.0f);
+    pupitre.regler ("partie", static_cast<float> (partieBasse));
+    std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+    if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+    {
+        e->adapter();
+        verifier (! e->champGrille().isVisible(), "etape BB : pas de grille sur un pupitre");
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e->choisirEchelle (k);
+            e->adapter();
+            ecrire (*edP, k < 0.8f ? "compost-bb-pupitre-75.png" : (k < 1.2f ? "compost-bb-pupitre-100.png" : "compost-bb-pupitre-150.png"),
+                    k < 1.2f && k > 0.8f ? 2.0f : 1.0f);
+        }
+        e->choisirEchelle (1.0f);
+    }
+    pupitre.plugin->editorBeingDeleted (edP.get());
+    edP.reset();
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -11189,6 +11330,7 @@ int main()
     lancer ("etapeBA1", etapeBA1);
     lancer ("etapeBA2", etapeBA2);
     lancer ("etapeBA3", etapeBA3);
+    lancer ("etapeBB", etapeBB);
 
     {
         Banc b;

@@ -3,6 +3,7 @@
 
 #include "compost/accords.h"
 #include "compost/batterie.h"
+#include "compost/grille.h"
 #include "compost/groove.h"
 #include "compost/lignes.h"
 #include "compost/modulation.h"
@@ -2386,6 +2387,85 @@ std::string classiqueDepuisModerne (const compost::Base& base, int gamme, const 
     if (! lu || ! compost::accordValide (*m.systeme, *lu.valeur))
         return {};
     return compost::ecrireAccord (*m.systeme, m.mode->degres, *lu.valeur);
+}
+
+std::string grilleDuCycle (const compost::Base& base, const Reglages& r, const Table& t, bool moderne)
+{
+    const auto m = modeDes (base, r);
+    const int accords = std::clamp (r.accords, 1, accordsMax);
+    if (m.mode == nullptr || t.cases <= 0 || t.cases > casesMax || t.accords != accords || t.gamme != r.gamme)
+        return {};
+    std::vector<compost::AccordGrille> cycle;
+    for (int i = 0; i < accords; ++i)
+    {
+        std::string chiffrage;
+        for (int k = 0; k < t.cases && chiffrage.empty(); ++k)
+            if (caseDuCycle (t, k) == i && suiteDe (t, k) == 0)
+                chiffrage = std::string (t.chiffrages[k], strnlen (t.chiffrages[k], chiffrageMax));
+        if (chiffrage.empty())
+            return {};
+        cycle.push_back ({ chiffrage, r.demiMesuresCase (i) });
+    }
+    return compost::ecrireGrille (*m.systeme, m.mode->degres, compost::grilleDAccords (cycle, 2),
+                                  moderne ? compost::Notation::moderne : compost::Notation::classique);
+}
+
+CycleDeGrille lireGrilleCycle (const compost::Base& base, const Reglages& r, const std::string& texte, bool moderne)
+{
+    CycleDeGrille c;
+    const auto m = modeDes (base, r);
+    if (m.mode == nullptr)
+    {
+        c.erreur = "mode inconnu";
+        return c;
+    }
+    const auto g = compost::lireGrille (*m.systeme, m.mode->degres, texte, moderne ? compost::Notation::moderne : compost::Notation::classique);
+    if (! g)
+    {
+        c.erreur = g.erreur;
+        c.position = g.position;
+        return c;
+    }
+    const auto a = compost::accordsDeGrille (*g.valeur, 2); // en demi-mesures
+    if (! a)
+    {
+        c.erreur = a.erreur;
+        return c;
+    }
+    const auto& accords = *a.valeur;
+    if (accords.size() < 2 || static_cast<int> (accords.size()) > accordsMax)
+    {
+        c.erreur = std::to_string (accords.size()) + " accord(s) : le cycle en a de 2 a " + std::to_string (accordsMax);
+        return c;
+    }
+    int debut = 0; // en demi-mesures
+    for (size_t i = 0; i < accords.size(); ++i)
+    {
+        const auto& x = accords[i];
+        const int mesure = debut / 2 + 1;
+        debut += x.pas;
+        int duree = -1;
+        for (int d = 1; d < nbDureesCase; ++d)
+            if (demiMesuresDe (d) == x.pas)
+                duree = d;
+        if (duree < 0)
+        {
+            c.erreur = "mesure " + std::to_string (mesure) + " : \"" + x.chiffrage + "\" dure " + std::to_string (x.pas)
+                       + " demi-mesures ; attendu 1/2, 1, 2 ou 4 mesures";
+            return c;
+        }
+        std::string erreur;
+        if (x.chiffrage != "?" && ! chiffrageLisible (base, r, x.chiffrage, erreur))
+        {
+            c.erreur = "mesure " + std::to_string (mesure) + " : \"" + x.chiffrage + "\" : " + erreur;
+            return c;
+        }
+        c.duree[i] = static_cast<std::int8_t> (x.pas == r.demiMesures() ? dureeCommeProgression : duree);
+        if (x.chiffrage != "?")
+            saisir (c.cases[i], x.chiffrage);
+    }
+    c.accords = static_cast<int> (accords.size());
+    return c;
 }
 
 std::vector<Emprunt> empruntsDe (const compost::Base& base, const Reglages& r)

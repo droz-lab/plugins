@@ -1045,6 +1045,50 @@ compost_plugin::ParCase PluginProcessor::parCasesCourantes() const
     return parCases;
 }
 
+juce::String PluginProcessor::grilleTexte() const
+{
+    compost_plugin::Reglages r;
+    if (! reglagesDuChef (r))
+        return {};
+    const auto texte = compost_plugin::grilleDuCycle (compost_plugin::baseEmbarquee(), r, tableAffichee(), choix (pChiffrage, 1) == 1);
+    return juce::String::fromUTF8 (texte.c_str());
+}
+
+bool PluginProcessor::appliquerGrille (const juce::String& texte, juce::String& erreur, int& position)
+{
+    position = 0;
+    compost_plugin::Reglages r;
+    if (! reglagesDuChef (r))
+    {
+        erreur = juce::String::fromUTF8 ("la grille s'écrit sur le chef");
+        return false;
+    }
+    const auto c = compost_plugin::lireGrilleCycle (compost_plugin::baseEmbarquee(), r, texte.toStdString(), choix (pChiffrage, 1) == 1);
+    if (! c)
+    {
+        erreur = juce::String::fromUTF8 (c.erreur.c_str());
+        position = c.position;
+        return false;
+    }
+    {
+        const juce::SpinLock::ScopedLockType v (verrouCases);
+        for (int i = 0; i < compost_plugin::accordsMax; ++i)
+        {
+            const auto k = static_cast<size_t> (i);
+            saisies[k] = i < c.accords ? c.cases[k] : compost_plugin::CaseSaisie {};
+            parCases.duree[k] = i < c.accords ? c.duree[k] : std::int8_t { 0 };
+        }
+    }
+    if (auto* param = apvts.getParameter ("accords"))
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (c.accords)));
+        param->endChangeGesture();
+    }
+    erreur.clear();
+    return true;
+}
+
 void PluginProcessor::reglerCase (int i, int duree, int motif)
 {
     if (i < 0 || i >= compost_plugin::accordsMax)

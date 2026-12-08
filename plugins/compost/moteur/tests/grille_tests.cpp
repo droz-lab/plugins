@@ -149,7 +149,7 @@ void essaisGrille (const std::filesystem::path&, const std::filesystem::path& sa
           "mesure": "4/4", "harmonie": { "sons": 3, "accords_par_mesure": 2, "depart_tonique": true, "boucle": true },
           "sections": [ { "nom": "A", )";
         const std::string fin = R"( } ], "voix": { "nombre": 4, "texture": "independantes" },
-          "roles": { "basse": { "jeu": "fondamentale" }, "melodie": {} } })";
+          "roles": { "basse": { "jeu": "tenue" }, "melodie": {} } })";
         const auto a = lireRecette (base, debut + R"("mesures": 4, "progression": [ "i", "i", "VI", "VII", "iv", "iv", "V", "V" ])" + fin);
         const auto b = lireRecette (base, debut + R"("grille": "i | VI VII | iv | V")" + fin);
         verifier (a.valeur.has_value() && b.valeur.has_value(), "grille : recette avec grille lue : " + a.erreur + b.erreur);

@@ -717,6 +717,23 @@ std::string chiffrageAffiche (const compost::Base&, int gamme, const std::string
 // s'il ne se lit pas en ecriture de reference.
 std::string classiqueDepuisModerne (const compost::Base&, int gamme, const std::string& moderne);
 
+// Etape BB (CHAINE-7.md ; regle grille-texte) : la grille texte du chef, sous la partition, en aller-retour avec les
+// cases. "grilleDuCycle" : le cycle joue (accords de la table, tires compris, sur leurs durees) en grille texte, dans
+// l'ecriture affichee ; vide si la table n'est pas celle de ces reglages. "lireGrilleCycle" : une grille texte devenue
+// cycle : 2 a 8 accords, chacun de 1/2, 1, 2 ou 4 mesures ("?" : case libre) ; la duree "comme la progression" quand
+// elle est celle du reglage Duree. Une erreur dit le caractere, la mesure et ce qui etait attendu.
+std::string grilleDuCycle (const compost::Base&, const Reglages&, const Table&, bool moderne);
+struct CycleDeGrille
+{
+    int accords = 0;
+    CasesSaisies cases {};
+    std::array<std::int8_t, accordsMax> duree {};
+    std::string erreur;  // vide : lue
+    int position = 0;    // caractere fautif, depuis 1 (0 : aucun)
+    explicit operator bool() const noexcept { return erreur.empty(); }
+};
+CycleDeGrille lireGrilleCycle (const compost::Base&, const Reglages&, const std::string& texte, bool moderne);
+
 // Compose une table a partir des reglages, comme le fera le fil du chef (pour lui et pour les tests). Avec un choix
 // rempli (Reglages::choix), ses accords sont imposes a toutes les cases du cycle ; sans choix, la recette d'avant le
 // rang (cases libres tirees par surprise et graine).

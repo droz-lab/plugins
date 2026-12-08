@@ -46,7 +46,8 @@ struct GrilleLue
 // Lit une grille. "notation" : l'ecriture essayee d'abord ; l'autre sert de repli (comme la saisie du plugin).
 GrilleLue lireGrille (const Systeme&, const std::vector<Degre>& mode, std::string_view texte,
                       Notation notation = Notation::classique);
-// Ecrit une grille : mesures separees par " | ", "%" pour une mesure tenue apres une mesure d'un seul accord. Toujours
+// Ecrit une grille : mesures separees par " | ", "%" pour une mesure tenue apres une mesure d'un seul accord, ou pour la
+// meme mesure de plusieurs accords que celle d'avant. Toujours
 // relisible a l'identique par lireGrille dans la meme notation.
 std::string ecrireGrille (const Systeme&, const std::vector<Degre>& mode, const Grille&,
                           Notation notation = Notation::classique);
