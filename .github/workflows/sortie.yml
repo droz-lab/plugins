@@ -139,21 +139,23 @@ jobs:
             [ -f "$notes" ] || notes=README.md
             capture="recu/apercu/$dossier.png"
             [ -f "$capture" ] || capture=""
-            # Cree aussi l'etiquette si elle n'existe pas encore.
-            gh release create "$tag" recu/plugins-*/"$fichier"-* $capture --title "$nom $version" --notes-file "$notes" --target "$GITHUB_SHA" --latest=false
-
-            # Page fixe "dernier" : un seul fichier par plugin, l'installeur Windows de sa derniere version.
+            # Page fixe "dernier" d'abord : un seul fichier par plugin, l'installeur Windows de sa derniere version.
+            # La Release vient ensuite : le catalogue (droz.py version_sortie) n'annonce une version qu'une fois sa
+            # Release creee, donc jamais avant que son installeur soit sur la page.
             page_dernier
             gh release upload dernier recu/plugins-*/"$fichier"-Setup.exe --clobber
+
+            # Cree aussi l'etiquette si elle n'existe pas encore.
+            gh release create "$tag" recu/plugins-*/"$fichier"-* $capture --title "$nom $version" --notes-file "$notes" --target "$GITHUB_SHA" --latest=false
           done
 
           # Le Droz Software Center : sa Release, et son installeur sur la page "dernier".
           if [ "$CENTRE" = "oui" ]; then
             version=$(python3 -c "import json; print(json.load(open('apps/centre/app.json'))['version'])")
-            gh release create "centre-v$version" recu/centre-Windows/Droz-Software-Center-Setup.exe recu/apercu-centre/apercu-centre/*.png \
-              --title "Droz Software Center $version" --notes-file apps/centre/NOTES.md --target "$GITHUB_SHA" --latest=false
             page_dernier
             gh release upload dernier recu/centre-Windows/Droz-Software-Center-Setup.exe --clobber
+            gh release create "centre-v$version" recu/centre-Windows/Droz-Software-Center-Setup.exe recu/apercu-centre/apercu-centre/*.png \
+              --title "Droz Software Center $version" --notes-file apps/centre/NOTES.md --target "$GITHUB_SHA" --latest=false
           fi
 
           # Menage : on retire de la page tout ce qui n'y a pas sa place (python tools/droz.py attendus) :
