@@ -1,0 +1,85 @@
+// Parametres automatisables de Patafill. Les identifiants ne changent JAMAIS apres une sortie (projets, automations).
+#pragma once
+
+#include "moteur/Master.h"
+#include "moteur/Types.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace pf::ids
+{
+// Generation
+inline constexpr const char* densite = "densite";
+inline constexpr const char* complexite = "complexite";
+inline constexpr const char* swing = "swing";
+inline constexpr const char* grille = "grille";
+inline constexpr const char* longueur = "longueur";
+inline constexpr const char* ratchetProb = "ratchet_prob";
+inline constexpr const char* ratchetMax = "ratchet_max";
+inline constexpr const char* mode = "mode";
+inline constexpr const char* verrou = "verrou";
+inline constexpr const char* veloSens = "velo_sens";
+inline constexpr const char* mutation = "mutation";
+// Master
+inline constexpr const char* tsOn = "ts_on";
+inline constexpr const char* tsAttaque = "ts_attaque";
+inline constexpr const char* tsMaintien = "ts_maintien";
+inline constexpr const char* eqOn = "eq_on";
+inline constexpr const char* eqCoupeBas = "eq_coupe_bas";
+inline constexpr const char* eqB1Freq = "eq_b1_freq";
+inline constexpr const char* eqB1Gain = "eq_b1_gain";
+inline constexpr const char* eqB2Freq = "eq_b2_freq";
+inline constexpr const char* eqB2Gain = "eq_b2_gain";
+inline constexpr const char* eqCoupeHaut = "eq_coupe_haut";
+inline constexpr const char* compOn = "comp_on";
+inline constexpr const char* compSeuil = "comp_seuil";
+inline constexpr const char* compRatio = "comp_ratio";
+inline constexpr const char* compAttaque = "comp_attaque";
+inline constexpr const char* compRelache = "comp_relache";
+inline constexpr const char* compGain = "comp_gain";
+inline constexpr const char* ottOn = "ott_on";
+inline constexpr const char* ottMix = "ott_mix";
+inline constexpr const char* ottProfondeur = "ott_profondeur";
+inline constexpr const char* satOn = "sat_on";
+inline constexpr const char* satDrive = "sat_drive";
+inline constexpr const char* satMix = "sat_mix";
+inline constexpr const char* revOn = "rev_on";
+inline constexpr const char* revDuree = "rev_duree";
+inline constexpr const char* revTaille = "rev_taille";
+inline constexpr const char* revMix = "rev_mix";
+inline constexpr const char* clipOn = "clip_on";
+inline constexpr const char* clipDrive = "clip_drive";
+inline constexpr const char* limOn = "lim_on";
+inline constexpr const char* limPlafond = "lim_plafond";
+inline constexpr const char* mix = "mix";
+inline constexpr const char* sortie = "sortie";
+} // namespace pf::ids
+
+namespace pf
+{
+juce::AudioProcessorValueTreeState::ParameterLayout creerParametres();
+
+/** Lecture des parametres, sans verrou (valeurs atomiques de l'APVTS). */
+class LecteurParametres
+{
+public:
+    explicit LecteurParametres (juce::AudioProcessorValueTreeState& apvts);
+    ParamsGen generation() const noexcept;
+    ReglagesMaster master() const noexcept;
+    float swing() const noexcept { return swingP->load() * 0.01f; }
+    int mode() const noexcept { return static_cast<int> (modeP->load()); }
+    bool verrou() const noexcept { return verrouP->load() > 0.5f; }
+    float veloSens() const noexcept { return veloP->load() * 0.01f; }
+    float mutation() const noexcept { return mutationP->load() * 0.01f; }
+    bool reverbAllumee() const noexcept { return revOnP->load() > 0.5f; }
+    float reverbDuree() const noexcept { return revDureeP->load(); }
+
+private:
+    std::atomic<float>* p (const char* id) const;
+    juce::AudioProcessorValueTreeState& state;
+    std::atomic<float>*densiteP, *complexiteP, *swingP, *grilleP, *longueurP, *ratchetP, *ratchetMaxP, *modeP, *verrouP, *veloP, *mutationP;
+    std::atomic<float>*tsOnP, *tsAP, *tsMP, *eqOnP, *eqLcP, *eqB1fP, *eqB1gP, *eqB2fP, *eqB2gP, *eqHcP, *compOnP, *compSeuilP,
+        *compRatioP, *compAttP, *compRelP, *compGainP, *ottOnP, *ottMixP, *ottProfP, *satOnP, *satDriveP, *satMixP, *revOnP,
+        *revDureeP, *revTailleP, *revMixP, *clipOnP, *clipDriveP, *limOnP, *limPlafondP, *mixP, *sortieP;
+};
+} // namespace pf

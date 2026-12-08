@@ -1,0 +1,599 @@
+#include "PluginProcessor.h"
+
+#include "FillEtat.h"
+#include "Fichiers.h"
+#include "PluginEditor.h"
+#include "moteur/Generateur.h"
+#include "moteur/Rendu.h"
+
+namespace
+{
+// Monter ce numero a chaque changement de format de l'etat, et convertir l'ancien dans chargerEtat.
+constexpr int stateVersion = 1;
+constexpr int tailleHistoriqueMax = 50;
+} // namespace
+
+PluginProcessor::PluginProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "PARAMS", pf::creerParametres())
+{
+    {
+        const juce::ScopedLock l (verrouModele);
+        modele.ajouterUsine();
+        publierPhoto();
+    }
+    // Premier fill : seed 1, reglages par defaut (determinisme : meme ouverture, meme fill).
+    pf::Fill f;
+    pf::generer (f, paramsGenMessage(), photoPubliee->info, 1u);
+    courant = f;
+    fillAudio = f;
+    pousserHistorique (f);
+    photoAudio = photoPubliee;
+}
+
+PluginProcessor::~PluginProcessor() = default;
+
+double PluginProcessor::getTailLengthSeconds() const
+{
+    return params.reverbAllumee() ? 0.5 + 1.5 * params.reverbDuree() : 0.5;
+}
+
+void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    sampleRateCourant = sampleRate > 0.0 ? sampleRate : 48000.0;
+    lecteur.prepare (sampleRateCourant);
+    master.prepare (sampleRateCourant, std::max (16, samplesPerBlock));
+    setLatencySamples (master.latence());
+}
+
+bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo() && layouts.getMainInputChannelSet().isDisabled();
+}
+
+void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    buffer.clear();
+    if (n <= 0 || buffer.getNumChannels() < 2)
+        return;
+
+    // Tempo et signature de l'hote, avec repli (120 BPM, 4/4) s'il ne donne rien.
+    double b = 120.0;
+    int num = 4, den = 4;
+    if (auto* ph = getPlayHead())
+        if (const auto pos = ph->getPosition())
+        {
+            if (const auto x = pos->getBpm(); x && std::isfinite (*x) && *x >= 20.0 && *x <= 999.0)
+                b = *x;
+            if (const auto ts = pos->getTimeSignature(); ts && ts->numerator >= 1 && ts->numerator <= 16
+                                                         && (ts->denominator == 2 || ts->denominator == 4 || ts->denominator == 8 || ts->denominator == 16))
+            {
+                num = ts->numerator;
+                den = ts->denominator;
+            }
+        }
+    bpm.store (b);
+    sigNum.store (num);
+    sigDen.store (den);
+
+    // Nouvelle photo du pool (essai de prise seulement).
+    {
+        const juce::SpinLock::ScopedTryLockType l (verrouPhoto);
+        if (l.isLocked() && photoPubliee != photoAudio)
+        {
+            if (photoAncienne != nullptr && lecteur.voixActives() > 0)
+                lecteur.couper(); // deux changements pendant que des sons de l'ancienne photo jouent : on coupe
+            photoAncienne = photoAudio;
+            photoAudio = photoPubliee;
+        }
+    }
+    if (photoAncienne != nullptr && ! lecteur.joue())
+        photoAncienne.reset(); // jamais la derniere reference : la liste `retenues` la garde
+    if (photoAudio == nullptr)
+        return;
+    const auto& pool = *photoAudio;
+
+    // Fill envoye par l'interface.
+    bool demandeEnAttente = false;
+    {
+        const juce::SpinLock::ScopedTryLockType l (verrouDemande);
+        if (l.isLocked())
+        {
+            if (demandeNouvelle)
+            {
+                fillAudio = fillDemande;
+                demandeNouvelle = false;
+            }
+        }
+        else
+            demandeEnAttente = true;
+    }
+    if (const auto s = seedSuiteDemandee.exchange (0); s != 0)
+        seedSuite = s;
+
+    float* g = buffer.getWritePointer (0);
+    float* d = buffer.getWritePointer (1);
+    const float swing = params.swing();
+
+    if (! demandeEnAttente && demandeEcoute.exchange (false))
+        lecteur.lancer (fillAudio, pool, b, 1.0f, swing, 0);
+    if (const int s = demandeSon.exchange (-1); s >= 0)
+        lecteur.ecouter (s, pool, 0);
+
+    // Notes : n'importe quelle note lance le fill, a l'echantillon pres (le bloc est coupe a chaque note).
+    int pos = 0;
+    for (const auto meta : midi)
+    {
+        const auto msg = meta.getMessage();
+        if (! msg.isNoteOn())
+            continue;
+        const int t = std::clamp (meta.samplePosition, 0, n - 1);
+        if (t > pos)
+        {
+            lecteur.process (g + pos, d + pos, t - pos, pool);
+            pos = t;
+        }
+        if (params.mode() == 0 && ! params.verrou())
+        {
+            auto pg = params.generation();
+            pg.sigNum = num;
+            pg.sigDen = den;
+            pf::generer (fillAudio, pg, pool.info, seedSuite);
+            seedSuite = pf::seedSuivante (seedSuite);
+            seedSuiteEtat.store (seedSuite);
+            aPublier = true;
+        }
+        const float sens = params.veloSens();
+        const float gainNote = 1.0f - sens + sens * msg.getFloatVelocity();
+        lecteur.lancer (fillAudio, pool, b, gainNote, swing, 0);
+    }
+    if (pos < n)
+        lecteur.process (g + pos, d + pos, n - pos, pool);
+
+    if (aPublier)
+    {
+        const juce::SpinLock::ScopedTryLockType l (verrouGenere);
+        if (l.isLocked())
+        {
+            fillGenere = fillAudio;
+            genereNouveau = true;
+            aPublier = false;
+        }
+    }
+
+    master.process (g, d, n, params.master());
+    tic.store (lecteur.ticCourant());
+}
+
+juce::AudioProcessorEditor* PluginProcessor::createEditor()
+{
+    return new PluginEditor (*this);
+}
+
+//==============================================================================
+pf::ParamsGen PluginProcessor::paramsGenMessage() const
+{
+    auto pg = params.generation();
+    pg.sigNum = sigNum.load();
+    pg.sigDen = sigDen.load();
+    return pg;
+}
+
+void PluginProcessor::publierPhoto()
+{
+    // Appele avec verrouModele pris.
+    std::shared_ptr<const pf::DonneesPool> p = modele.photo();
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        photoPubliee = p;
+    }
+    retenues.push_back (p);
+    // Liberation des photos que plus personne ne lit (ni l'audio, ni la publication).
+    retenues.erase (std::remove_if (retenues.begin(), retenues.end(),
+                                    [] (const std::shared_ptr<const pf::DonneesPool>& x) { return x.use_count() == 1; }),
+                    retenues.end());
+    ++compteurPool;
+}
+
+void PluginProcessor::envoyerAuFilAudio (const pf::Fill& f)
+{
+    const juce::SpinLock::ScopedLockType l (verrouDemande);
+    fillDemande = f;
+    demandeNouvelle = true;
+}
+
+void PluginProcessor::pousserHistorique (const pf::Fill& f)
+{
+    if (indexHisto + 1 < static_cast<int> (historique.size()))
+        historique.erase (historique.begin() + indexHisto + 1, historique.end());
+    historique.push_back (f);
+    if (static_cast<int> (historique.size()) > tailleHistoriqueMax)
+        historique.erase (historique.begin());
+    indexHisto = static_cast<int> (historique.size()) - 1;
+}
+
+bool PluginProcessor::recevoirDuFilAudio()
+{
+    auto f = std::make_unique<pf::Fill>();
+    bool nouveau = false;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouGenere);
+        if (genereNouveau)
+        {
+            *f = fillGenere;
+            genereNouveau = false;
+            nouveau = true;
+        }
+    }
+    if (nouveau)
+    {
+        const juce::ScopedLock l (verrouCourant);
+        courant = *f;
+        pousserHistorique (*f);
+    }
+    {
+        // Menage des photos retenues, meme sans changement du pool.
+        const juce::ScopedLock l (verrouModele);
+        retenues.erase (std::remove_if (retenues.begin(), retenues.end(),
+                                        [] (const std::shared_ptr<const pf::DonneesPool>& x) { return x.use_count() == 1; }),
+                        retenues.end());
+    }
+    return nouveau;
+}
+
+void PluginProcessor::definirFill (const pf::Fill& f, bool histo)
+{
+    {
+        const juce::ScopedLock l (verrouCourant);
+        courant = f;
+        if (histo)
+            pousserHistorique (f);
+        else if (indexHisto >= 0 && indexHisto < static_cast<int> (historique.size()))
+            historique[static_cast<size_t> (indexHisto)] = f;
+    }
+    envoyerAuFilAudio (f);
+}
+
+void PluginProcessor::generer (std::uint32_t seed, bool ecouter)
+{
+    if (params.verrou())
+        return;
+    std::shared_ptr<const pf::DonneesPool> p;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        p = photoPubliee;
+    }
+    auto f = std::make_unique<pf::Fill>();
+    pf::generer (*f, paramsGenMessage(), p->info, seed % 1000000u);
+    definirFill (*f, true);
+    if (ecouter)
+        demandeEcoute = true;
+}
+
+void PluginProcessor::genererAuHasard (bool ecouter)
+{
+    generer (static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (1000000)), ecouter);
+}
+
+void PluginProcessor::muter()
+{
+    if (params.verrou())
+        return;
+    std::shared_ptr<const pf::DonneesPool> p;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        p = photoPubliee;
+    }
+    auto f = std::make_unique<pf::Fill>();
+    const auto graine = ++compteurMutation + static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (100000)) * 64u;
+    pf::muter (*f, courant, params.mutation(), paramsGenMessage(), p->info, graine);
+    definirFill (*f, true);
+    demandeEcoute = true;
+}
+
+void PluginProcessor::ecouterFill() { demandeEcoute = true; }
+void PluginProcessor::ecouterSon (int index) { demandeSon = index; }
+
+bool PluginProcessor::allerA (int index)
+{
+    if (index < 0 || index >= static_cast<int> (historique.size()) || index == indexHisto)
+        return false;
+    indexHisto = index;
+    {
+        const juce::ScopedLock l (verrouCourant);
+        courant = historique[static_cast<size_t> (index)];
+    }
+    envoyerAuFilAudio (courant);
+    return true;
+}
+
+bool PluginProcessor::annuler() { return allerA (indexHisto - 1); }
+bool PluginProcessor::refaire() { return allerA (indexHisto + 1); }
+
+//==============================================================================
+void PluginProcessor::appliquerRemap (const pf::Pool::Remap& r)
+{
+    bool identite = true;
+    for (size_t i = 0; i < r.size(); ++i)
+        identite = identite && r[i] == static_cast<int> (i);
+    if (identite)
+        return;
+    auto corrige = [&r] (pf::Fill& f) {
+        int k = 0;
+        for (int i = 0; i < f.nbCoups; ++i)
+        {
+            const int s = f.coups[i].son;
+            const int nouveau = s < static_cast<int> (r.size()) ? r[static_cast<size_t> (s)] : -1;
+            if (nouveau < 0)
+                continue;
+            f.coups[k] = f.coups[i];
+            f.coups[k].son = static_cast<std::uint8_t> (nouveau);
+            ++k;
+        }
+        f.nbCoups = k;
+    };
+    {
+        const juce::ScopedLock l (verrouCourant);
+        corrige (courant);
+        for (auto& h : historique)
+            corrige (h);
+    }
+    envoyerAuFilAudio (courant);
+}
+
+juce::String PluginProcessor::ajouterFichiers (const juce::StringArray& fichiers)
+{
+    juce::StringArray erreurs;
+    for (const auto& chemin : fichiers)
+    {
+        pf::Pool::Remap r;
+        juce::String e;
+        {
+            const juce::ScopedLock l (verrouModele);
+            e = modele.ajouterFichier (juce::File (chemin), r);
+            publierPhoto();
+        }
+        appliquerRemap (r);
+        if (e.isNotEmpty())
+            erreurs.add (e);
+    }
+    dernierMessage = erreurs.joinIntoString (" ; ");
+    return dernierMessage;
+}
+
+void PluginProcessor::supprimerSon (int index)
+{
+    pf::Pool::Remap r;
+    {
+        const juce::ScopedLock l (verrouModele);
+        modele.supprimer (index, r);
+        publierPhoto();
+    }
+    appliquerRemap (r);
+}
+
+void PluginProcessor::viderPool()
+{
+    pf::Pool::Remap r;
+    {
+        const juce::ScopedLock l (verrouModele);
+        modele.vider (r);
+        publierPhoto();
+    }
+    appliquerRemap (r);
+}
+
+void PluginProcessor::ajouterKitUsine()
+{
+    {
+        const juce::ScopedLock l (verrouModele);
+        modele.ajouterUsine();
+        publierPhoto();
+    }
+}
+
+void PluginProcessor::changerGenre (int index, pf::Genre g)
+{
+    pf::Pool::Remap r;
+    {
+        const juce::ScopedLock l (verrouModele);
+        modele.changerGenre (index, g, r);
+        publierPhoto();
+    }
+    appliquerRemap (r);
+}
+
+void PluginProcessor::redecouper (int index, float sensibilite)
+{
+    pf::Pool::Remap r;
+    {
+        const juce::ScopedLock l (verrouModele);
+        modele.redecouper (index, sensibilite, r);
+        publierPhoto();
+    }
+    appliquerRemap (r);
+}
+
+void PluginProcessor::appliquerCoupes (int index, const std::vector<int>& coupes)
+{
+    pf::Pool::Remap r;
+    {
+        const juce::ScopedLock l (verrouModele);
+        modele.appliquerCoupes (index, coupes, r);
+        publierPhoto();
+    }
+    appliquerRemap (r);
+}
+
+void PluginProcessor::modifierSon (int index, const std::function<void (pf::Son&)>& f, bool retirer)
+{
+    pf::ReglagesSon reglages;
+    {
+        const juce::ScopedLock l (verrouModele);
+        if (index < 0 || index >= modele.nb())
+            return;
+        f (modele.son (index));
+        reglages = modele.son (index).reglages;
+        publierPhoto();
+    }
+    if (retirer)
+    {
+        // Le fill courant prend tout de suite les nouveaux reglages, avec le meme hasard (deterministe).
+        auto copie = std::make_unique<pf::Fill>();
+        {
+            const juce::ScopedLock l (verrouCourant);
+            *copie = courant;
+        }
+        pf::retirerSon (*copie, index, reglages);
+        definirFill (*copie, false);
+    }
+}
+
+//==============================================================================
+juce::ValueTree PluginProcessor::etatComplet (bool avecAudio)
+{
+    juce::ValueTree racine ("PATAFILL");
+    racine.setProperty ("version_etat", stateVersion, nullptr);
+    racine.setProperty ("largeur", editorWidth.load(), nullptr);
+    racine.setProperty ("hauteur", editorHeight.load(), nullptr);
+    racine.setProperty ("seed_suite", static_cast<juce::int64> (seedSuiteEtat.load()), nullptr);
+    racine.appendChild (apvts.copyState(), nullptr);
+    {
+        const juce::ScopedLock l (verrouModele);
+        racine.appendChild (modele.enregistrer (avecAudio), nullptr);
+    }
+    {
+        const juce::ScopedLock l (verrouCourant);
+        racine.appendChild (pf::fillEnArbre (courant), nullptr);
+    }
+    return racine;
+}
+
+void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    if (auto xml = etatComplet (true).createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    const auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr || ! xml->hasTagName ("PATAFILL"))
+        return; // etat illisible : on garde les reglages courants plutot que de planter
+    chargerEtat (juce::ValueTree::fromXml (*xml), false);
+}
+
+void PluginProcessor::chargerEtat (const juce::ValueTree& racine, bool depuisPreset)
+{
+    // version_etat 1 : format actuel. Les formats suivants se convertissent ici.
+    if (! depuisPreset)
+    {
+        editorWidth = juce::jlimit (560, 2800, static_cast<int> (racine.getProperty ("largeur", 1120)));
+        editorHeight = juce::jlimit (360, 1800, static_cast<int> (racine.getProperty ("hauteur", 704)));
+        const auto s = static_cast<juce::int64> (racine.getProperty ("seed_suite", 1));
+        seedSuiteEtat = static_cast<std::uint32_t> (s);
+        seedSuiteDemandee = std::max<std::uint32_t> (1u, static_cast<std::uint32_t> (s));
+    }
+
+    const auto etatParams = racine.getChildWithName (apvts.state.getType());
+    if (etatParams.isValid())
+        apvts.replaceState (etatParams);
+
+    const auto arbrePool = racine.getChildWithName ("POOL");
+    const bool avecAudio = arbrePool.isValid() && static_cast<bool> (arbrePool.getProperty ("avec_audio", true));
+    pf::Pool::Remap r;
+    {
+        const juce::ScopedLock l (verrouModele);
+        if (avecAudio)
+            modele.charger (arbrePool, r);
+        else if (arbrePool.isValid())
+            modele.appliquerReglagesParNom (arbrePool);
+        publierPhoto();
+    }
+
+    pf::Fill f;
+    const auto arbreFill = racine.getChildWithName ("FILL");
+    if (avecAudio && pf::fillDepuis (arbreFill, f, modele.nb()))
+    {
+        const juce::ScopedLock l (verrouCourant);
+        courant = f;
+        historique.clear();
+        indexHisto = -1;
+        pousserHistorique (f);
+        envoyerAuFilAudio (f);
+    }
+    else if (avecAudio)
+        appliquerRemap (r);
+}
+
+bool PluginProcessor::sauverPreset (const juce::File& fichier, bool avecPool)
+{
+    auto racine = etatComplet (avecPool);
+    racine.setProperty ("preset", true, nullptr);
+    if (auto xml = racine.createXml())
+        return xml->writeTo (fichier);
+    return false;
+}
+
+bool PluginProcessor::chargerPreset (const juce::File& fichier)
+{
+    const auto xml = juce::XmlDocument::parse (fichier);
+    if (xml == nullptr || ! xml->hasTagName ("PATAFILL"))
+        return false;
+    chargerEtat (juce::ValueTree::fromXml (*xml), true);
+    return true;
+}
+
+//==============================================================================
+juce::AudioBuffer<float> PluginProcessor::rendreFillCourant (bool queue, double& srOut)
+{
+    std::shared_ptr<const pf::DonneesPool> p;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        p = photoPubliee;
+    }
+    auto f = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *f = courant;
+    }
+    pf::OptionsRendu o;
+    o.sr = sampleRateCourant;
+    o.bpm = bpm.load();
+    o.swing = params.swing();
+    o.queue = queue;
+    srOut = o.sr;
+    return pf::rendreFill (*f, *p, params.master(), o);
+}
+
+juce::File PluginProcessor::rendreFichier (bool queue)
+{
+    double sr = 48000.0;
+    const auto audio = rendreFillCourant (queue, sr);
+    static const char* longueurs[] = { "1temps", "2temps", "1mesure", "2mesures" };
+    const int l = std::clamp (params.generation().longueur, 0, 3);
+    pf::Fill f;
+    {
+        const juce::ScopedLock v (verrouCourant);
+        f = courant;
+    }
+    juce::String nom = "Patafill_" + juce::String (longueurs[l]) + "_" + juce::String (juce::roundToInt (bpm.load())) + "bpm_seed"
+                       + juce::String (static_cast<int> (f.seed));
+    if (f.mutation != 0)
+        nom << "-m" << juce::String (static_cast<int> (f.mutation % 10000u));
+    const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Patafill");
+    dossier.createDirectory();
+    auto fichier = dossier.getChildFile (nom + ".wav");
+    fichier.deleteFile();
+    juce::WavAudioFormat wav;
+    if (! pf::ecrireAudio (wav, fichier.createOutputStream(), audio, sr, 24))
+        return {};
+    return fichier;
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new PluginProcessor();
+}

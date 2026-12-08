@@ -1,0 +1,123 @@
+# Patafill
+
+Générateur de fills de batterie (VST3, instrument). Une note MIDI lance un fill calé sur le tempo de Live,
+joué à partir des sons que tu glisses dans le plugin, puis passé dans une chaîne master. Le bouton DRAG
+sort le fill en fichier WAV à glisser dans l'arrangement.
+
+## 1. L'installer
+
+**Le plus simple (après la première sortie)** : ouvre le Droz Software Center, Patafill y apparaît.
+Installe-le, relance Live.
+
+**À la main, depuis le dépôt (Windows)** :
+
+1. Installe une fois : Visual Studio 2022 Community (case « Développement Desktop en C++ »), CMake et Git.
+2. Ouvre « x64 Native Tools Command Prompt for VS 2022 » et tape, ligne par ligne :
+   ```
+   git clone https://github.com/droz-lab/plugins.git
+   cd plugins
+   cmake -B build -DCMAKE_BUILD_TYPE=Release
+   cmake --build build --config Release --target Patafill_VST3
+   ```
+   La première fois, compte 10 à 20 minutes (JUCE se télécharge).
+3. Copie le dossier `build\Patafill_artefacts\Release\VST3\Patafill.vst3` dans
+   `C:\Program Files\Common Files\VST3\`.
+4. Dans Live : Préférences > Plug-Ins > « Re-scanner ». Patafill est dans Plug-ins > VST3 > Droz.
+
+## 2. Premier fill en une minute
+
+1. Glisse Patafill sur une piste MIDI. Le pool contient déjà un petit kit synthétisé (« Kit usine »).
+2. Clique **Generate** : un fill apparaît dans la grille et tu l'entends (prévisualisation).
+3. Dans un clip, pose une note (n'importe laquelle) là où le fill doit partir. Lance la lecture.
+4. Tourne **Densité** et **Complexité**, reclique Generate jusqu'à ce que ça te plaise, puis **Lock**.
+
+## 3. La fenêtre, de haut en bas
+
+**Pool** (en haut)
+- Glisse des WAV, AIFF, FLAC ou MP3 dans la liste (ou bouton Ajouter).
+- Chaque son est classé tout seul : Kick, Snare, Tom, Hat, Cymbale, Perc. La liste à droite du nom permet de corriger.
+- One-shot ou Boucle est détecté tout seul ; une boucle est découpée sur ses attaques, chaque tranche devient un son.
+- Clique un son : sa forme d'onde s'affiche à droite. Sur une boucle, tu peux :
+  - glisser une coupe pour la déplacer ;
+  - double-cliquer pour ajouter ou retirer une coupe ;
+  - régler la sensibilité puis cliquer Redécouper.
+- Le triangle fait écouter le son. Le curseur règle son poids (0 % = jamais tiré). « Exclu » le met de côté.
+- Le compteur montre la place prise : 64 sons et 60 secondes d'audio au plus (30 s par fichier).
+  Le pool est rangé dans le projet Live.
+
+**Barre d'outils**
+- **Generate** : nouveau fill (nouvelle seed). **Écouter** : rejoue le fill.
+- **Mutate** : change une partie du fill, selon le réglage Mutation.
+- **Lock** : fige le fill. Generate et la grille sont bloqués.
+- **Seed** : le numéro du fill. Tape un numéro et Entrée pour retrouver exactement le même fill.
+- **< >** : historique des 50 derniers fills (annuler, refaire).
+- **Mode** :
+  - « Nouveau fill à chaque note » : chaque note MIDI joue un fill neuf ;
+  - « Rejouer le fill courant » : chaque note rejoue le même fill.
+- **DRAG** : maintiens et glisse vers l'arrangement. Le WAV est rendu au tempo du projet, chaîne master comprise.
+  - Case « Queue » : garde la fin de la reverb.
+  - Nom du fichier : `Patafill_<longueur>_<bpm>bpm_seed<n>.wav`, rangé dans le dossier temporaire de Windows,
+    sous-dossier Patafill.
+- **Sauver / Charger** : presets `.patafill`. La case « Avec le pool » range aussi les sons.
+
+**Grille** (au milieu)
+- Une ligne par type de son. Clic dans une case vide : ajoute un coup.
+- Clic sur un coup : le choisit (ses réglages s'affichent à droite). Glisser vers le haut ou le bas : vélocité.
+- Double-clic : supprime le coup. Clic droit : changer de son, ratchet, écouter, retirer.
+- La ligne Accents en bas se redessine à la souris.
+
+**Génération** : Densité, Complexité, Swing, Ratchets (probabilité), Vélocité (0 % = la vélocité de la note
+est ignorée), Mutation, Grille, Longueur, Ratchets max.
+
+**Son choisi** (à droite) : réglages du son sélectionné.
+- Chaque réglage a sa valeur de base et son « ± » : la plage tirée au hasard à chaque génération.
+- Les réglages : pitch (tirage en cloche, « Largeur » règle son étalement), filtre LP/HP/BP, transient shaper,
+  enveloppe A/D/R, enveloppe de pitch, volume.
+
+**Chaîne master** (en bas), dans l'ordre du signal, chacun avec son interrupteur :
+1. Transient
+2. EQ
+3. Compresseur
+4. OTT
+5. Saturation
+6. Reverb
+7. Clipper
+8. Limiteur
+
+Le plafond du limiteur ne dépasse jamais 0 dBFS. Mix (sec / traité) et Sortie à droite.
+
+Tous les réglages de Génération et du Master sont automatisables dans Live.
+
+## 4. Choix faits sans consigne (à valider)
+
+- **Look** : la règle du dépôt impose l'habillage Droz commun (`droz::ui`). L'image « Pataphora » (fond bleu
+  étoilé, lettres or, spirale cyan) n'est donc pas appliquée ici. Elle peut devenir un thème de l'habillage commun,
+  à proposer dans une PR `commun:`.
+- **Limites du pool** : 64 sons, 60 s d'audio en tout, 30 s par fichier. Audio rangé en FLAC 24 bits dans l'état
+  (environ moitié moins lourd qu'un WAV).
+- **Kit usine** : 7 sons synthétisés dans le plugin (aucun sample sous droits), pour que le plugin sonne dès
+  l'ouverture.
+- **EQ, OTT et reverb** : ce sont les modules de CCB Rack (`plugins/CCB/ccb-rack/shared`), compilés tels quels,
+  pas copiés.
+- **Saturation et clipper** : courbes douces avec anti-repliement (ADAA), pour éviter les aigus métalliques.
+- **Limiteur** : 1,5 ms d'anticipation, annoncée à Live (latence compensée). Une sécurité finale empêche tout
+  dépassement de 0 dBFS et toute valeur non finie.
+- **Decay** de l'enveloppe = durée de maintien avant le release (pour un son de batterie c'est le plus lisible).
+- **Swing** appliqué à la lecture : le tourner ne change pas le fill, seulement son placement.
+- **Mutate** garde la seed et ajoute un numéro de mutation (affiché `seed-m2`) : on retrouve toujours le résultat.
+- **Mode « nouveau fill à chaque note »** : la seed suivante se déduit de la précédente, l'export rejoue donc
+  la même suite de fills.
+- **Grille interne** : 24 pas par noire (assez pour 1/32 et les triolets).
+- **48 voix** (le cahier des charges demandait au moins 32).
+- **Hors du MIDI** : sans tempo de l'hôte (Live à l'arrêt), 120 BPM en 4/4.
+
+## 5. Tests
+
+- `Patafill_tests` vérifie :
+  - même seed = même fill ;
+  - le découpage d'une boucle tombe sur les attaques (à 2 ms près) ;
+  - les tags automatiques ;
+  - le rendu hors ligne (fini, sous le plafond, identique d'un rendu à l'autre, longueur exacte sans queue) ;
+  - l'état du projet (pool et fill retrouvés).
+- `Patafill_outil test` lance les tests communs du dépôt : silence, état, clics, interface, temps réel,
+  transport, reprise.

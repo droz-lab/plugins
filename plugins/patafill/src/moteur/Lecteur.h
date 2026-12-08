@@ -1,0 +1,84 @@
+// Lecture d'un fill : liste d'evenements (ratchets et swing compris) a l'echantillon pres, 48 voix.
+// Sans allocation apres prepare().
+#pragma once
+
+#include "DonneesPool.h"
+#include "Dynamique.h"
+#include "Types.h"
+
+#include <droz/filtres.h>
+
+#include <cstdint>
+
+namespace pf
+{
+/** Un coup joue par une voix : valeurs deja tirees. */
+struct Voix
+{
+    bool active = false;
+    const float* g = nullptr;
+    const float* d = nullptr;
+    double pos = 0.0, debut = 0.0, fin = 0.0, pas = 1.0;
+    double fondu = 1.0; // longueur du fondu de fin, en echantillons du fichier
+    float gain = 1.0f;
+    std::int64_t age = 0;
+    int aEch = 0, dEch = 0, rEch = 1, retard = 0;
+    float pitchEnv = 0.0f, pitchCoef = 1.0f;
+    int filtreMode = 0;
+    bool filtre = false, shaper = false;
+    float tsA = 0.0f, tsM = 0.0f;
+    droz::FiltreSVF svf;
+    TransientShaper ts;
+    std::uint64_t ordre = 0;
+};
+
+class Lecteur
+{
+public:
+    static constexpr int nbVoix = 48;
+    static constexpr int maxEvts = maxCoups * 4;
+
+    void prepare (double sampleRate) noexcept;
+    void reset() noexcept;
+
+    /** Demarre `fill` a l'echantillon `decalage` du prochain process. Les voix en cours finissent leur son. */
+    void lancer (const Fill& fill, const DonneesPool& pool, double bpm, float gainNote, float swing, int decalage) noexcept;
+
+    /** Pre-ecoute d'un son avec ses reglages de base. */
+    void ecouter (int son, const DonneesPool& pool, int decalage) noexcept;
+
+    /** Ajoute le son du bloc dans g et d (n echantillons). */
+    void process (float* g, float* d, int n, const DonneesPool& pool) noexcept;
+
+    /** Coupe tout (changement de pool). */
+    void couper() noexcept;
+
+    bool joue() const noexcept;           // un fill en cours ou une voix active
+    double ticCourant() const noexcept;   // position dans le fill (tics), -1 hors fill
+    int voixActives() const noexcept;
+
+    /** Duree du fill lance, en echantillons. */
+    std::int64_t dureeFill() const noexcept { return longueurEch; }
+
+private:
+    struct Evt
+    {
+        std::int64_t t = 0;
+        int coup = 0;
+        float gain = 1.0f;
+    };
+
+    void demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool) noexcept;
+    void rendreVoix (Voix& v, float* g, float* d, int n) noexcept;
+
+    double sr = 48000.0;
+    Fill fill;
+    Evt evts[maxEvts];
+    int nbEvts = 0, prochain = 0;
+    std::int64_t horloge = 0, longueurEch = 0;
+    double echParTic = 1000.0;
+    bool enFill = false;
+    Voix voix[nbVoix];
+    std::uint64_t compteur = 0;
+};
+} // namespace pf

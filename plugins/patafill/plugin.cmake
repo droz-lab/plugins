@@ -1,0 +1,22 @@
+# Reglages propres a Patafill (inclus par cmake/DrozPlugin.cmake, variables cible / dir / dossier).
+
+# Modules DSP du CCB Rack reutilises tels quels pour la chaine master : EQ 4 bandes, multibande facon OTT, reverb.
+# Compiles depuis plugins/CCB/ccb-rack/shared (aucune copie) : une correction la-bas profite a Patafill.
+set(patafill_ccb "${CMAKE_SOURCE_DIR}/plugins/CCB/ccb-rack/shared")
+target_sources(${cible} PRIVATE
+  "${patafill_ccb}/dsp/EqProcessor.cpp"
+  "${patafill_ccb}/dsp/MultibandProcessor.cpp"
+  "${patafill_ccb}/dsp/ReverbProcessor.cpp"
+  "${patafill_ccb}/dsp/reverb/HallEngine.cpp")
+target_include_directories(${cible} PRIVATE "${patafill_ccb}")
+
+# Lecture des MP3 dans le pool (decodeur JUCE), en plus de WAV, AIFF et FLAC.
+target_compile_definitions(${cible} PUBLIC JUCE_USE_MP3AUDIOFORMAT=1)
+
+# Tests propres a Patafill (generation, decoupe, rendu hors ligne), lances par ctest avec les tests communs.
+add_executable(${cible}_tests "${dir}/tests/tests.cpp")
+target_link_libraries(${cible}_tests PRIVATE ${cible} droz::dsp)
+target_compile_definitions(${cible}_tests PRIVATE $<TARGET_PROPERTY:${cible},COMPILE_DEFINITIONS>)
+target_include_directories(${cible}_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
+set_target_properties(${cible}_tests PROPERTIES FOLDER "plugins/${dossier}")
+add_test(NAME ${dossier}_tests_moteur COMMAND ${cible}_tests)
