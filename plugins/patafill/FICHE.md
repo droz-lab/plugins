@@ -85,9 +85,9 @@ Autres reglages (automatisables aussi) :
 - Automation rapide d'un reglage : les reglages de generation servent au fill suivant ; ceux du master sont lisses.
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : les samples sont reechantillonnes a la lecture. Sortie
   stereo seulement.
-- Pool a l'ouverture : kit d'usine de 34 one-shots de yoy, tires de ses boucles et glitch fills ou enregistres un
-  par un (4 kicks, 5 snares, 8 toms, 3 hats, 2 cymbales, 2 percs, 10 glitch), 9 s d'audio, compiles dans le
-  plugin (`kit/`). Il prend 34 des 64 places du pool.
+- Pool a l'ouverture : kit d'usine de 40 one-shots de yoy, tires de ses boucles et glitch fills ou faits un par un
+  (4 kicks, 11 snares dont 6 industrielles, 8 toms, 3 hats, 2 cymbales, 2 percs, 10 glitch), 12 s d'audio,
+  compiles dans le plugin (`kit/`). Il prend 40 des 64 places du pool.
 - Tag Glitch (choisi a la main, jamais propose par l'analyse) : absent des fills a complexite 0, de plus en plus
   present quand elle monte.
   Tous les samples exclus : silence, rien ne plante.

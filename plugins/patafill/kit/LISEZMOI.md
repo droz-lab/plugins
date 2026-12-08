@@ -38,6 +38,12 @@ ci-dessus, 44,1 kHz.
 | kit_tom_7.flac | Tom 7 | tom | Tom_Reel_A2 (~77 Hz) | 0.75 s |
 | kit_tom_8.flac | Tom 8 | tom | Tom_Reel_A3 (~65 Hz) | 0.748 s |
 | kit_hat_3.flac | Hat 3 | hat | Hat_reel | 0.277 s |
+| kit_snare_6.flac | Snare indus 1 | snare | iNDUSTRIAL_SNARE_DAMAGE-4 | 0.662 s |
+| kit_snare_7.flac | Snare indus 2 | snare | iNDUSTRIAL_SNARE_DAMAGE-5 | 0.600 s |
+| kit_snare_8.flac | Snare indus 3 | snare | iNDUSTRIAL_SNARE_DAMAGE-8 | 0.600 s |
+| kit_snare_9.flac | Snare indus 4 | snare | iNDUSTRIAL_SNARE_DAMAGE-9 | 0.523 s |
+| kit_snare_10.flac | Snare indus 5 | snare | iNDUSTRIAL_SNARE_DAMAGE-10 | 0.300 s |
+| kit_snare_11.flac | Snare indus 6 | snare | iNDUSTRIAL_SNARE_DAMAGE-13 | 0.386 s |
 
 Glitch (2026-12-08) : tranches des glitch fills de yoy a la decoupe par defaut de Patafill, memes traitements que
 les tranches des boucles ci-dessus. Categorie choisie a la main (l'analyse ne propose jamais "glitch").

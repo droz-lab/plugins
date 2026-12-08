@@ -23,6 +23,12 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_snare_3", "Snare 3", Tag::snare }, // Drum_Fill_12, tranche 8
     { "kit_snare_4", "Snare 4", Tag::snare }, // Heavy_Rock_Fill_L-4_01, tranche 9
     { "kit_snare_5", "Snare 5", Tag::snare }, // one-shot enregistre par yoy (Snare_reel_A1)
+    { "kit_snare_6", "Snare indus 1", Tag::snare }, // iNDUSTRIAL_SNARE_DAMAGE-4, one-shot fait par yoy
+    { "kit_snare_7", "Snare indus 2", Tag::snare }, // iNDUSTRIAL_SNARE_DAMAGE-5, one-shot fait par yoy
+    { "kit_snare_8", "Snare indus 3", Tag::snare }, // iNDUSTRIAL_SNARE_DAMAGE-8, one-shot fait par yoy
+    { "kit_snare_9", "Snare indus 4", Tag::snare }, // iNDUSTRIAL_SNARE_DAMAGE-9, one-shot fait par yoy
+    { "kit_snare_10", "Snare indus 5", Tag::snare }, // iNDUSTRIAL_SNARE_DAMAGE-10, one-shot fait par yoy
+    { "kit_snare_11", "Snare indus 6", Tag::snare }, // iNDUSTRIAL_SNARE_DAMAGE-13, one-shot fait par yoy
     { "kit_tom_1", "Tom 1", Tag::tom }, // Drum_Fill_Tight (2), tranche 7
     { "kit_tom_2", "Tom 2", Tag::tom }, // Drum_Fill_Tight (2), tranche 1
     { "kit_tom_3", "Tom 3", Tag::tom }, // Heavy_Rock_Fill_L-4_02, tranche 14

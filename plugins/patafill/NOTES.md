@@ -30,8 +30,8 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   (comp, EQ avec spectre, OTT, sat, reverb, clipper soft/hard, limiteur en vue-metre, fader de sortie). Mix retire.
   Tests communs : 0 echec, 0 alerte ; `Patafill_tests` : 0 echec.
 
-- 2026-12-08, suite : kit d'usine a 34 sons : 6 one-shots enregistres par yoy (3 toms, kick, snare, hat),
-  10 glitchs tires de ses glitch fills. Nouveau tag Glitch : choisi a la main, entre dans
+- 2026-12-08, suite : kit d'usine a 40 sons : 6 one-shots enregistres par yoy (3 toms, kick, snare, hat),
+  6 snares industrielles faites par yoy, 10 glitchs tires de ses glitch fills. Nouveau tag Glitch : choisi a la main, entre dans
   le kit d'un fill avec une probabilite egale a la complexite, poids 0,6 x complexite^2 (hors temps forts).
 
 ## Organisation du code
