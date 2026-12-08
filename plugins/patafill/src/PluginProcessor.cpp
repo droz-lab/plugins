@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "moteur/KitUsine.h"
 
 #include "FillEtat.h"
 #include "Fichiers.h"
@@ -166,6 +167,38 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     master.process (g, d, n, params.master (ordre.load()));
     tic.store (lecteur.ticCourant());
+
+    // Apercu de l'explorateur du kit d'usine : joue sec, par-dessus la sortie.
+    {
+        const juce::SpinLock::ScopedTryLockType l (verrouApercu);
+        if (l.isLocked() && apercuNouveau)
+        {
+            apercuAudio = apercuDemande;
+            posApercu = 0.0;
+            pasApercu = srApercuDemande / std::max (1.0, sampleRateCourant);
+            apercuNouveau = false;
+        }
+    }
+    if (apercuAudio != nullptr)
+    {
+        const auto& a = *apercuAudio;
+        const int len = a.getNumSamples();
+        const float* ag = a.getReadPointer (0);
+        const float* ad = a.getReadPointer (std::min (1, a.getNumChannels() - 1));
+        for (int i = 0; i < n; ++i)
+        {
+            const auto k = static_cast<int> (posApercu);
+            if (k + 1 >= len)
+            {
+                apercuAudio = nullptr;
+                break;
+            }
+            const float t = static_cast<float> (posApercu - k);
+            g[i] = std::clamp (g[i] + 0.7f * (ag[k] + t * (ag[k + 1] - ag[k])), -1.0f, 1.0f);
+            d[i] = std::clamp (d[i] + 0.7f * (ad[k] + t * (ad[k + 1] - ad[k])), -1.0f, 1.0f);
+            posApercu += pasApercu;
+        }
+    }
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
@@ -333,6 +366,77 @@ void PluginProcessor::aleaCourbe (int quelle)
     definirFill (*f, true);
 }
 
+int PluginProcessor::sonAuHasard (int tag) const
+{
+    const auto& f = courant;
+    std::vector<int> cand;
+    std::vector<float> poids;
+    for (int k = 0; k < pool().nb(); ++k)
+    {
+        const auto& s = pool().son (k);
+        if (s.genre == pf::Genre::boucle || static_cast<int> (s.tag) != tag)
+            continue;
+        bool dans = false;
+        for (int i = 0; i < f.nbCoups && ! dans; ++i)
+            dans = f.coups[i].son == k;
+        if (! dans)
+        {
+            cand.push_back (k);
+            poids.push_back (std::max (0.02f, s.poids));
+        }
+    }
+    if (cand.empty())
+        return -1;
+    float total = 0.0f;
+    for (auto w : poids)
+        total += w;
+    float r = juce::Random::getSystemRandom().nextFloat() * total;
+    for (size_t i = 0; i < cand.size(); ++i)
+    {
+        r -= poids[i];
+        if (r <= 0.0f)
+            return cand[i];
+    }
+    return cand.back();
+}
+
+juce::String PluginProcessor::ajouterSonAuFill (int son)
+{
+    if (params.verrou())
+        return juce::String::fromUTF8 ("Lock : le fill est figé.");
+    if (son < 0 || son >= pool().nb())
+        return juce::String::fromUTF8 ("Aucun son de ce type hors du fill.");
+    auto f = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *f = courant;
+    }
+    bool vu[pf::maxSons] {};
+    int n = 0;
+    for (int i = 0; i < f->nbCoups; ++i)
+        if (! vu[f->coups[i].son])
+        {
+            vu[f->coups[i].son] = true;
+            ++n;
+        }
+    if (n >= params.generation().sonsMax)
+        return juce::String::fromUTF8 ("Le fill a déjà son nombre maximal de sons (Sons max).");
+    const int tic = pf::pasLibre (*f, 0);
+    if (tic < 0 || f->nbCoups >= pf::maxCoups)
+        return juce::String::fromUTF8 ("Plus de pas libre dans le fill.");
+    pf::Coup cp;
+    cp.tic = static_cast<std::int16_t> (tic);
+    cp.duree = static_cast<std::int16_t> (std::max (1, f->caseTics));
+    cp.son = static_cast<std::uint8_t> (son);
+    cp.velocite = 0.8f;
+    pf::tirerReglages (cp, pool().son (son).reglages, f->seed * 31u + static_cast<std::uint32_t> (tic * 131 + son));
+    f->coups[f->nbCoups++] = cp;
+    pf::trierCoups (*f);
+    definirFill (*f, true);
+    ecouterSon (son);
+    return {};
+}
+
 void PluginProcessor::effetsAuHasard()
 {
     const auto graine = static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (0x7fffffff));
@@ -472,6 +576,44 @@ void PluginProcessor::ajouterKitUsine()
         modele.ajouterUsine();
         publierPhoto();
     }
+}
+
+bool PluginProcessor::ajouterSonUsine (int index)
+{
+    const juce::ScopedLock l (verrouModele);
+    const bool ok = modele.ajouterUsine (index);
+    if (ok)
+        publierPhoto();
+    return ok;
+}
+
+bool PluginProcessor::aSonUsine (int index) const
+{
+    const juce::ScopedLock l (verrouModele);
+    return modele.aUsine (index);
+}
+
+void PluginProcessor::ecouterUsine (int index)
+{
+    if (index < 0 || index >= pf::nbSonsUsine)
+        return;
+    if (cacheApercu.empty())
+    {
+        cacheApercu.resize (static_cast<size_t> (pf::nbSonsUsine));
+        srCacheApercu.assign (static_cast<size_t> (pf::nbSonsUsine), 48000.0);
+    }
+    auto& b = cacheApercu[static_cast<size_t> (index)];
+    if (b == nullptr)
+    {
+        auto lu = std::make_unique<juce::AudioBuffer<float>>();
+        if (! pf::lireUsine (index, *lu, srCacheApercu[static_cast<size_t> (index)]) || lu->getNumSamples() < 2)
+            return;
+        b = std::move (lu);
+    }
+    const juce::SpinLock::ScopedLockType l (verrouApercu);
+    apercuDemande = b.get();
+    srApercuDemande = srCacheApercu[static_cast<size_t> (index)];
+    apercuNouveau = true;
 }
 
 void PluginProcessor::changerGenre (int index, pf::Genre g)

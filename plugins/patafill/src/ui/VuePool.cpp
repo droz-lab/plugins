@@ -1,5 +1,7 @@
 #include "VuePool.h"
 
+#include "../moteur/KitUsine.h"
+
 namespace pf::ui
 {
 namespace c = pf::look::colours;
@@ -639,7 +641,135 @@ void VueOnde::mouseDoubleClick (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), onde (p, s)
+//==============================================================================
+ExplorateurUsine::ExplorateurUsine (PluginProcessor& p) : proc (p)
+{
+    int compte[nbTags] {};
+    for (int i = 0; i < nbSonsUsine; ++i)
+    {
+        const int t = static_cast<int> (sonUsine (i).tag) % nbTags;
+        colonne.push_back (t);
+        rang.push_back (compte[t]++);
+    }
+    fermer.setTooltip (u8 ("Fermer l'explorateur."));
+    tout.setTooltip (u8 ("Remettre tout le kit d'usine dans le pool (dans la limite de 128 sons)."));
+    tout.onClick = [this] {
+        proc.ajouterKitUsine();
+        repaint();
+    };
+    addAndMakeVisible (fermer);
+    addAndMakeVisible (tout);
+}
+
+juce::Rectangle<int> ExplorateurUsine::ligne (int i) const
+{
+    const auto z = getLocalBounds().reduced (12).withTrimmedTop (56);
+    const int lc = z.getWidth() / nbTags;
+    return { z.getX() + colonne[static_cast<size_t> (i)] * lc + 2, z.getY() + rang[static_cast<size_t> (i)] * 24, lc - 8, 22 };
+}
+
+int ExplorateurUsine::sous (juce::Point<int> p) const
+{
+    for (int i = 0; i < nbSonsUsine; ++i)
+        if (ligne (i).contains (p))
+            return i;
+    return -1;
+}
+
+void ExplorateurUsine::resized()
+{
+    auto h = getLocalBounds().reduced (12).removeFromTop (22);
+    fermer.setBounds (h.removeFromRight (80));
+    h.removeFromRight (8);
+    tout.setBounds (h.removeFromRight (110));
+}
+
+void ExplorateurUsine::paint (juce::Graphics& g)
+{
+    g.setColour (c::background);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), pf::look::metrics::corner);
+    g.setColour (c::accent.withAlpha (0.6f));
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), pf::look::metrics::corner, 1.2f);
+    const auto z = getLocalBounds().reduced (12);
+    g.setColour (c::accent);
+    g.setFont (pf::look::caps (11.0f));
+    g.drawText (u8 ("KIT D'USINE"), z.withHeight (22), juce::Justification::centredLeft);
+    g.setColour (c::dim);
+    g.setFont (pf::look::body (11.0f));
+    g.drawText (u8 ("triangle : écouter  ·  + : ajouter au pool  ·  coché : déjà dans le pool"), z.withHeight (22).withTrimmedLeft (110),
+                juce::Justification::centredLeft);
+    const int lc = z.getWidth() / nbTags;
+    for (int t = 0; t < nbTags; ++t)
+    {
+        g.setColour (couleurTag (static_cast<Tag> (t)));
+        g.setFont (pf::look::caps (9.5f));
+        g.drawText (pf::look::upper (u8 (nomTag (static_cast<Tag> (t)))), z.getX() + t * lc + 2, z.getY() + 32, lc - 8, 16, juce::Justification::centredLeft);
+    }
+    for (int i = 0; i < nbSonsUsine; ++i)
+    {
+        const auto r = ligne (i);
+        const bool la = proc.aSonUsine (i);
+        const auto teinte = couleurTag (sonUsine (i).tag);
+        g.setColour (i == survol ? teinte.withAlpha (0.18f) : c::panel);
+        g.fillRoundedRectangle (r.toFloat(), 3.0f);
+        auto jeu = r.toFloat().removeFromLeft (20.0f).withSizeKeepingCentre (7.0f, 9.0f);
+        juce::Path tri;
+        tri.addTriangle (jeu.getX(), jeu.getY(), jeu.getX(), jeu.getBottom(), jeu.getRight(), jeu.getCentreY());
+        g.setColour (teinte);
+        g.fillPath (tri);
+        g.setColour (la ? c::dim : c::text);
+        g.setFont (pf::look::body (11.5f));
+        g.drawText (u8 (sonUsine (i).nom), r.withTrimmedLeft (22).withTrimmedRight (22), juce::Justification::centredLeft, true);
+        const auto bp = r.toFloat().removeFromRight (20.0f).reduced (3.0f);
+        g.setColour (la ? c::dim : teinte);
+        if (la)
+        {
+            juce::Path coche;
+            coche.startNewSubPath (bp.getX() + 1.0f, bp.getCentreY());
+            coche.lineTo (bp.getCentreX() - 1.0f, bp.getBottom() - 2.0f);
+            coche.lineTo (bp.getRight(), bp.getY() + 1.0f);
+            g.strokePath (coche, juce::PathStrokeType (1.5f));
+        }
+        else
+        {
+            g.fillRect (bp.withSizeKeepingCentre (bp.getWidth(), 1.6f));
+            g.fillRect (bp.withSizeKeepingCentre (1.6f, bp.getHeight()));
+        }
+    }
+}
+
+void ExplorateurUsine::mouseMove (const juce::MouseEvent& e)
+{
+    const int s = sous (e.getPosition());
+    if (s != survol)
+    {
+        survol = s;
+        repaint();
+    }
+}
+
+void ExplorateurUsine::mouseDown (const juce::MouseEvent& e)
+{
+    const int i = sous (e.getPosition());
+    if (i < 0)
+        return;
+    const auto r = ligne (i);
+    if (e.x >= r.getRight() - 22)
+    {
+        if (proc.aSonUsine (i))
+            return;
+        if (! proc.ajouterSonUsine (i) && message)
+            message (u8 ("Pool plein (128 sons au plus)."));
+        else if (message)
+            message (u8 (sonUsine (i).nom) + u8 (" ajouté au pool."));
+        repaint();
+    }
+    else
+        proc.ecouterUsine (i);
+}
+
+//==============================================================================
+VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), onde (p, s), explorateur (p)
 {
     defilement.setViewedComponent (&liste, false);
     defilement.setScrollBarsShown (true, false);
@@ -666,8 +796,26 @@ VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), o
         selection.son = -1;
         selection.prevenir();
     };
-    usine.setTooltip (u8 ("Remettre le kit d'usine (40 sons) dans le pool."));
-    usine.onClick = [this] { proc.ajouterKitUsine(); };
+    usine.setTooltip (u8 ("Explorateur du kit d'usine : écouter ses sons par catégorie et les remettre dans le pool."));
+    usine.onClick = [this] {
+        explorateur.setVisible (! explorateur.isVisible());
+        explorateur.toFront (false);
+        explorateur.repaint();
+    };
+    addChildComponent (explorateur);
+    explorateur.fermer.onClick = [this] { explorateur.setVisible (false); };
+    explorateur.message = [this] (const juce::String& t) { if (message) message (t); };
+    for (int t = 0; t < nbTags; ++t)
+    {
+        auto* b = filtres.add (new juce::ToggleButton (u8 (nomTag (static_cast<Tag> (t)))));
+        b->setToggleState (true, juce::dontSendNotification);
+        b->setTooltip (u8 ("Afficher ou masquer les sons de ce type dans la liste (ils restent dans le pool)."));
+        b->onClick = [this, t, b] {
+            montre[t] = b->getToggleState();
+            resized();
+        };
+        addAndMakeVisible (b);
+    }
     addAndMakeVisible (ajouter);
     addAndMakeVisible (vider);
     addAndMakeVisible (usine);
@@ -700,6 +848,7 @@ void VuePool::rafraichir()
             l->mettreAJour();
     else
         reconstruire();
+    explorateur.repaint();
     if (onde.isVisible())
     {
         onde.rafraichir();
@@ -761,24 +910,37 @@ void VuePool::resized()
 {
     auto inner = getLocalBounds().reduced (pf::look::metrics::gap);
     auto haut = inner.removeFromTop (18);
-    usine.setBounds (haut.removeFromRight (84).withHeight (18));
+    usine.setBounds (haut.removeFromRight (96).withHeight (18));
     haut.removeFromRight (6);
     vider.setBounds (haut.removeFromRight (60).withHeight (18));
     haut.removeFromRight (6);
     ajouter.setBounds (haut.removeFromRight (76).withHeight (18));
-    inner.removeFromTop (10);
+    inner.removeFromTop (8);
+    auto cases = inner.removeFromTop (22);
+    for (auto* b : filtres)
+    {
+        b->setBounds (cases.removeFromLeft (104));
+        cases.removeFromLeft (4);
+    }
+    inner.removeFromTop (6);
     defilement.setBounds (inner);
     onde.setBounds (getLocalBounds().reduced (4).withTrimmedTop (22));
+    explorateur.setBounds (getLocalBounds().reduced (4).withTrimmedTop (22));
     constexpr int colonnes = 4, ecart = 10, hCarte = 150;
     const int largeur = inner.getWidth() - 10;
     const int lc = (largeur - (colonnes - 1) * ecart) / colonnes;
-    const int rangees = (static_cast<int> (cartes.size()) + colonnes - 1) / colonnes;
-    liste.setSize (largeur, std::max (inner.getHeight(), rangees * (hCarte + ecart)));
-    for (size_t i = 0; i < cartes.size(); ++i)
+    int k = 0;
+    for (auto& carte : cartes)
     {
-        const int k = static_cast<int> (i);
-        cartes[i]->setBounds ((k % colonnes) * (lc + ecart), (k / colonnes) * (hCarte + ecart), lc, hCarte);
+        const bool vu = carte->index >= proc.pool().nb() || montre[static_cast<int> (proc.pool().son (carte->index).tag) % nbTags];
+        carte->setVisible (vu);
+        if (! vu)
+            continue;
+        carte->setBounds ((k % colonnes) * (lc + ecart), (k / colonnes) * (hCarte + ecart), lc, hCarte);
+        ++k;
     }
+    const int rangees = (k + colonnes - 1) / colonnes;
+    liste.setSize (largeur, std::max (inner.getHeight(), rangees * (hCarte + ecart)));
 }
 
 bool VuePool::isInterestedInFileDrag (const juce::StringArray& files)

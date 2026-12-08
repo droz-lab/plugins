@@ -175,7 +175,9 @@ void VueEnveloppe::definir (const ReglagesSon& r)
         return;
     const float b[3] = { r.envA.base, r.envD.base, r.envR.base };
     const float h[3] = { r.envA.alea, r.envD.alea, r.envR.alea };
-    bool pareil = true;
+    bool pareil = std::abs (r.envS.base - maintien) < 1.0e-6f && std::abs (r.envS.alea - hasardMaintien) < 1.0e-6f;
+    maintien = juce::jlimit (0.0f, 1.0f, r.envS.base);
+    hasardMaintien = r.envS.alea;
     for (int i = 0; i < 3; ++i)
         pareil = pareil && std::abs (b[i] - bases[i]) < 1.0e-6f && std::abs (h[i] - hasards[i]) < 1.0e-6f;
     if (pareil)
@@ -193,8 +195,10 @@ void VueEnveloppe::majAide()
 {
     auto ms = [] (float v) { return v >= 1000.0f ? nombre (v / 1000.0f, 2) + " s" : nombre (v, v < 10.0f ? 1 : 0) + " ms"; };
     juce::String t = u8 ("Enveloppe de volume. Attaque ") + ms (bases[0]) + u8 (", decay ") + ms (bases[1])
-                     + (bases[1] >= bornes::envDMax ? u8 (" (son entier)") : juce::String()) + u8 (", release ") + ms (bases[2]) + ".";
-    t << u8 ("\nGlisser un point : le déplacer. Clic droit glissé (ou Alt) : sa plage de hasard. Double-clic : valeurs par défaut.");
+                     + (bases[1] >= bornes::envDMax ? u8 (" (son entier)") : juce::String()) + u8 (", maintien ")
+                     + juce::String (juce::roundToInt (maintien * 100.0f)) + u8 (" %, release ") + ms (bases[2]) + ".";
+    t << u8 ("\nGlisser un point : le déplacer. Le 2e point descend aussi : niveau de maintien (en bas = forme pointue).\n"
+             "Clic droit glissé (ou Alt) : sa plage de hasard. Double-clic : valeurs par défaut.");
     setTooltip (t);
 }
 
@@ -225,15 +229,22 @@ void VueEnveloppe::paint (juce::Graphics& g)
     bande (1, bases[1] * (1.0f - hasards[1]), bases[1] * (1.0f + hasards[1]));
     bande (2, bases[2] * (1.0f - hasards[2]), bases[2] * (1.0f + hasards[2]));
 
+    // Attaque, decay vers le niveau de maintien, release.
+    const float yS = bas - (bas - haut) * maintien;
     juce::Path p;
     p.startNewSubPath (4.0f, bas);
     p.lineTo (xA, haut);
-    p.lineTo (std::max (xA, xD), haut);
     const float x0 = std::max (xA, xD);
     for (int i = 1; i <= 16; ++i)
     {
         const float t = static_cast<float> (i) / 16.0f;
-        p.lineTo (x0 + (xR - x0) * t, haut + (bas - haut) * (1.0f - std::pow (1.0f - t, 3.0f)));
+        const float env = maintien + (1.0f - maintien) * std::exp (-4.6f * t) * (1.0f - t);
+        p.lineTo (xA + (x0 - xA) * t, bas - (bas - haut) * env);
+    }
+    for (int i = 1; i <= 16; ++i)
+    {
+        const float t = static_cast<float> (i) / 16.0f;
+        p.lineTo (x0 + (xR - x0) * t, yS + (bas - yS) * (1.0f - std::pow (1.0f - t, 3.0f)));
     }
     juce::Path plein (p);
     plein.lineTo (xR, bas);
@@ -244,7 +255,7 @@ void VueEnveloppe::paint (juce::Graphics& g)
     g.strokePath (p, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     if (isMouseOverOrDragging())
     {
-        const float xs[3] = { xA, x0, xR }, ys[3] = { haut, haut, bas };
+        const float xs[3] = { xA, x0, xR }, ys[3] = { haut, yS, bas };
         for (int i = 0; i < 3; ++i)
         {
             g.setColour (i == point ? c::text : teinte);
@@ -264,6 +275,7 @@ void VueEnveloppe::mouseDown (const juce::MouseEvent& e)
     modeHasard = e.mods.isPopupMenu() || e.mods.isAltDown();
     departBase = plages[point].convertTo0to1 (juce::jlimit (plages[point].start, plages[point].end, bases[point]));
     departHasard = hasards[point];
+    departMaintien = maintien;
     repaint();
 }
 
@@ -273,7 +285,20 @@ void VueEnveloppe::mouseDrag (const juce::MouseEvent& e)
         return;
     const float largeurs[3] = { 0.2f, 0.4f, 0.4f };
     const float zone = std::max (10.0f, (static_cast<float> (getWidth()) - 8.0f) * largeurs[point]);
-    const float dx = static_cast<float> (e.getDistanceFromDragStartX()) - static_cast<float> (e.getDistanceFromDragStartY());
+    float dx = static_cast<float> (e.getDistanceFromDragStartX()) - static_cast<float> (e.getDistanceFromDragStartY());
+    if (point == 1 && ! modeHasard)
+    {
+        // 2e point : gauche / droite = decay, haut / bas = niveau de maintien.
+        dx = static_cast<float> (e.getDistanceFromDragStartX());
+        const float h = std::max (8.0f, static_cast<float> (getHeight()) - 12.0f);
+        const float s2 = juce::jlimit (0.0f, 1.0f, departMaintien - static_cast<float> (e.getDistanceFromDragStartY()) / h);
+        if (std::abs (s2 - maintien) > 1.0e-6f)
+        {
+            maintien = s2;
+            if (change)
+                change (3, maintien, hasardMaintien);
+        }
+    }
     if (modeHasard)
         hasards[point] = juce::jlimit (0.0f, 1.0f, departHasard + dx / 120.0f);
     else
@@ -303,6 +328,12 @@ void VueEnveloppe::mouseDoubleClick (const juce::MouseEvent& e)
         if (change)
             change (i, bases[i], hasards[i]);
     }
+    if (e.mods.isAltDown() || e.mods.isPopupMenu())
+        hasardMaintien = 0.0f;
+    else
+        maintien = 1.0f;
+    if (change)
+        change (3, maintien, hasardMaintien);
     majAide();
     repaint();
 }

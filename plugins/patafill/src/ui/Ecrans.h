@@ -144,6 +144,19 @@ protected:
     juce::Point<float> position (int, juce::Rectangle<float>) const override;
 };
 
+/** Hauteur globale : harmoniques d'un son (pointilles) et ou elles partent (neon). Clic sur l'etiquette du haut =
+    change de mode (frequency shifter / pitch shifter). Poignee haute = decalage en Hz, basse = demi-tons ; molette = mix. */
+class EcranHauteur final : public Ecran
+{
+public:
+    explicit EcranHauteur (juce::AudioProcessorValueTreeState&);
+    void mouseDown (const juce::MouseEvent&) override;
+protected:
+    void dessiner (juce::Graphics&, juce::Rectangle<float>) override;
+private:
+    juce::Rectangle<float> zoneMode() const { return getLocalBounds().toFloat().reduced (8.0f).withHeight (16.0f); }
+};
+
 /** Reverb : la queue (duree en largeur, taille en hauteur), predelai avant la montee. */
 class EcranReverb final : public Ecran
 {

@@ -1,12 +1,14 @@
 // Le break : la forme d'onde du fill rendu (chaine master comprise), recalculee en fond a chaque changement
 // (fill, reglages d'un son, effets, tempo). Chaque coup est une pastille posee sur l'onde, dans la couleur de sa
 // lane ; l'onde prend la couleur du son qui joue. On y edite le fill a la main :
-//   glisser une pastille : la deplacer (sur la grille) ; la lacher sur une autre : les intervertir ;
-//   Ctrl (Cmd) + glisser : la copier ; Maj + clic : ratchet suivant ; Ctrl (Cmd) + clic : ratchet precedent ;
-//   Alt + glisser : velocite ; double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup du son choisi ;
+//   glisser une pastille a gauche / droite : la deplacer (sur la grille) ; la lacher sur une autre : les intervertir ;
+//   Ctrl (Cmd) pendant le glisser, meme en cours de route : la copier ("+" a cote) ; Ctrl (Cmd) + D : copie du coup
+//   choisi sur le pas libre suivant ; glisser en haut / bas : nombre de ratchets (1 a 4) ; Maj + clic : ratchet
+//   suivant ; Alt + glisser : velocite ; double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup ;
 //   clic droit : menu (son, ratchet, ghost, ecouter, retirer) ; une lane lachee sur le break y ajoute un coup.
-// En bas, trois courbes par pas a redessiner (accents, pitch, tightness), avec un de chacune ; un pas qui porte
-// un ratchet se divise en autant de sous-pas.
+//   Jamais deux coups sur le meme pas : ajout, copie et depot sur un pas pris sont refuses.
+// En bas, quatre courbes par pas a redessiner (accents, pitch, tightness, Haas), avec un de chacune ; un pas qui
+// porte un ratchet se divise en autant de sous-pas.
 #pragma once
 
 #include "../PluginProcessor.h"
@@ -50,6 +52,9 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
+    bool keyPressed (const juce::KeyPress& k) override;
+    /** Copie le coup choisi sur le pas libre suivant (Ctrl / Cmd + D). */
+    void dupliquer();
 
     bool isInterestedInDragSource (const SourceDetails& d) override;
     void itemDragMove (const SourceDetails& d) override;
@@ -60,6 +65,7 @@ public:
     void surveiller (int versionPool);
 
     std::function<void()> fillModifie;
+    std::function<void (const juce::String&)> message;
     std::vector<int> lanes; // sons du fill, une couleur par lane
 
 private:
@@ -96,10 +102,12 @@ private:
 
     std::unique_ptr<Fill> edition;
     int coupGlisse = -1, survol = -1;
-    enum class Geste { rien, choix, deplacer, velocite, courbe } geste = Geste::rien;
+    enum class Geste { rien, choix, deplacer, velocite, ratchet, courbe } geste = Geste::rien;
     float velDepart = 0.0f;
+    int ratchetDepart = 1;
     int ticDepart = 0, ticCible = 0, courbeEditee = 0, ticDepot = -1, survolDe = -1;
     bool copie = false;
-    static constexpr float hauteurCourbe = 30.0f, ecartCourbe = 4.0f, hauteurPastille = 14.0f;
+    static constexpr int nbCourbes = 4;
+    static constexpr float hauteurCourbe = 26.0f, ecartCourbe = 4.0f, hauteurPastille = 14.0f;
 };
 } // namespace pf::ui

@@ -44,6 +44,29 @@ private:
 
 class CarteSon;
 
+/** Explorateur du kit d'usine, par-dessus les cartes : une colonne par categorie, chaque son s'ecoute (triangle)
+    et s'ajoute au pool (+) ; ceux deja dans le pool sont coches. */
+class ExplorateurUsine final : public juce::Component
+{
+public:
+    explicit ExplorateurUsine (PluginProcessor& p);
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent&) override { survol = -1; repaint(); }
+    juce::TextButton fermer { "Fermer" }, tout { "Tout ajouter" };
+    std::function<void (const juce::String&)> message;
+
+private:
+    /** Zone d'un son : ligne entiere, triangle d'ecoute, bouton d'ajout. */
+    juce::Rectangle<int> ligne (int i) const;
+    int sous (juce::Point<int> p) const;
+    PluginProcessor& proc;
+    std::vector<int> colonne, rang; // par son d'usine
+    int survol = -1;
+};
+
 /** Page Pool : chaque son en carte, avec sa vraie forme d'onde. Ecouter, choisir le tag, le type, le poids,
     l'exclure, ouvrir une boucle pour regler ses coupes, le retirer. Zone de depot pour WAV, AIFF, FLAC, MP3. */
 class VuePool final : public juce::Component, public juce::FileDragAndDropTarget
@@ -79,7 +102,11 @@ private:
     juce::Component liste;
     std::vector<std::unique_ptr<CarteSon>> cartes;
     VueOnde onde;
-    juce::TextButton ajouter { u8 ("Ajouter") }, vider { u8 ("Vider") }, usine { u8 ("Kit usine") };
+    juce::TextButton ajouter { u8 ("Ajouter") }, vider { u8 ("Vider") }, usine { u8 ("Kit usine…") };
+    ExplorateurUsine explorateur;
+    // Cases par type : afficher / masquer les cartes d'un tag.
+    juce::OwnedArray<juce::ToggleButton> filtres;
+    bool montre[nbTags] { true, true, true, true, true, true, true };
     std::unique_ptr<juce::FileChooser> choix;
     bool survol = false;
 };

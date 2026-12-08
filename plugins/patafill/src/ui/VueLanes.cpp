@@ -35,10 +35,11 @@ public:
         poids->change = [this] (float b, float) { proc.modifierSon (index, [b] (Son& x) { x.poids = b * 0.01f; }, false); };
         addAndMakeVisible (*poids);
         relier (defs::pitch, [] (ReglagesSon& r) -> Plage& { return r.pitch; });
+        relier (defs::haas, [] (ReglagesSon& r) -> Plage& { return r.haas; });
         relier (defs::volume, [] (ReglagesSon& r) -> Plage& { return r.volume; });
         enveloppe.change = [this] (int pt, float b, float h) {
             proc.modifierSon (index, [pt, b, h] (Son& x) {
-                Plage& pl = pt == 0 ? x.reglages.envA : (pt == 1 ? x.reglages.envD : x.reglages.envR);
+                Plage& pl = pt == 0 ? x.reglages.envA : (pt == 1 ? x.reglages.envD : (pt == 2 ? x.reglages.envR : x.reglages.envS));
                 pl.base = b;
                 pl.alea = h;
             }, true);
@@ -156,6 +157,7 @@ public:
         place (filtre, 5, getHeight() - 8);
         place (*potards[0].potard, 6, getHeight() - 2);
         place (*potards[1].potard, 7, getHeight() - 2);
+        place (*potards[2].potard, 8, getHeight() - 2);
         calculerOnde();
     }
 
@@ -228,9 +230,15 @@ private:
         const int n = proc.pool().nb();
         if (index >= n || proc.params.verrou())
             return;
+        // Le de ne tire qu'un son absent du fill.
+        std::vector<bool> dansFill (static_cast<size_t> (n), false);
+        const auto& f = proc.fillCourant();
+        for (int i = 0; i < f.nbCoups; ++i)
+            if (f.coups[i].son < n)
+                dansFill[f.coups[i].son] = true;
         std::vector<int> candidats;
         for (int k = 0; k < n; ++k)
-            if (proc.pool().son (k).genre != Genre::boucle && (b == 2 || proc.pool().son (k).tag == tag))
+            if (proc.pool().son (k).genre != Genre::boucle && (b == 2 ? ! dansFill[static_cast<size_t> (k)] || k == index : proc.pool().son (k).tag == tag))
                 candidats.push_back (k);
         if (candidats.size() < 2)
             return;
@@ -302,16 +310,16 @@ private:
 //==============================================================================
 VueLanes::Colonnes VueLanes::colonnes (int largeur)
 {
-    // 0 ecoute, 1 nom, 2 onde, 3 poids, 4 enveloppe, 5 filtre, 6 pitch, 7 volume.
-    static constexpr int fixes[8] = { 24, 0, 150, 50, 300, 360, 50, 50 };
+    // 0 ecoute, 1 nom, 2 onde, 3 poids, 4 enveloppe, 5 filtre, 6 pitch, 7 Haas, 8 volume.
+    static constexpr int fixes[9] = { 24, 0, 170, 50, 320, 210, 50, 50, 50 };
     constexpr int ecart = 18;
     int somme = 12;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
         somme += fixes[i] + (i > 0 ? ecart : 0);
     const int nomLarge = std::max (120, largeur - somme - 8);
     Colonnes col;
     int x = 12;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
     {
         if (i > 0)
             x += ecart;
@@ -324,6 +332,10 @@ VueLanes::Colonnes VueLanes::colonnes (int largeur)
 
 VueLanes::VueLanes (PluginProcessor& p, Selection& s) : proc (p), selection (s)
 {
+    plus.setTooltip (u8 ("Ajouter un son au fill : choisis une catégorie (un son au hasard, selon les poids, pris hors du fill) "
+                         "ou un son précis. Son coup va sur le premier pas libre."));
+    plus.onClick = [this] { menuPlus(); };
+    addAndMakeVisible (plus);
     selection.ecouteurs.push_back ([this] {
         for (auto& l : lanes)
             l->repaint();
@@ -350,6 +362,47 @@ void VueLanes::definirLanes (const std::vector<int>& s)
     repaint();
 }
 
+void VueLanes::menuPlus()
+{
+    const auto& f = proc.fillCourant();
+    juce::PopupMenu menu;
+    for (int t = 0; t < nbTags; ++t)
+    {
+        juce::PopupMenu sous;
+        sous.addItem (1000 + t, u8 ("Au hasard"));
+        sous.addSeparator();
+        int n = 0;
+        for (int k = 0; k < proc.pool().nb(); ++k)
+        {
+            const auto& son = proc.pool().son (k);
+            if (son.genre == Genre::boucle || static_cast<int> (son.tag) != t)
+                continue;
+            bool dans = false;
+            for (int i = 0; i < f.nbCoups && ! dans; ++i)
+                dans = f.coups[i].son == k;
+            if (! dans)
+            {
+                sous.addItem (1 + k, son.nom);
+                ++n;
+            }
+        }
+        menu.addSubMenu (u8 (nomTag (static_cast<Tag> (t))), sous, n > 0);
+    }
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (plus), [this] (int choix) {
+        if (choix <= 0)
+            return;
+        const int son = choix >= 1000 ? proc.sonAuHasard (choix - 1000) : choix - 1;
+        const auto erreur = proc.ajouterSonAuFill (son);
+        if (erreur.isNotEmpty() && message)
+            message (erreur);
+        else if (son >= 0)
+        {
+            selection.choisirSon (son);
+            selection.prevenir();
+        }
+    });
+}
+
 void VueLanes::rafraichir()
 {
     for (auto& l : lanes)
@@ -367,7 +420,7 @@ void VueLanes::paint (juce::Graphics& g)
     const int x0 = pf::look::metrics::gap, y = pf::look::metrics::gap + 18;
     g.setColour (c::accent.withAlpha (0.75f));
     g.setFont (pf::look::caps (8.5f));
-    const std::pair<int, const char*> titres[] = { { 1, "Son" }, { 2, "Forme" }, { 3, "Poids" }, { 4, "Enveloppe  (A · D · R)" }, { 5, "Filtre  (coupe-bas · coupe-haut)" }, { 6, "Pitch" }, { 7, "Volume" } };
+    const std::pair<int, const char*> titres[] = { { 1, "Son" }, { 2, "Forme" }, { 3, "Poids" }, { 4, "Enveloppe  (A · D/S · R)" }, { 5, "Filtre  (bas · haut)" }, { 6, "Pitch" }, { 7, "Haas" }, { 8, "Volume" } };
     for (const auto& [k, t] : titres)
         g.drawText (pf::look::upper (u8 (t)), juce::Rectangle<int> (x0 + col.c[k].getStart() - (k >= 6 || k == 3 ? 10 : 0), y, col.c[k].getLength() + (k >= 6 || k == 3 ? 20 : 0), 12),
                     k >= 3 && k != 4 && k != 5 ? juce::Justification::centred : juce::Justification::centredLeft, false);
@@ -388,5 +441,6 @@ void VueLanes::resized()
         l->setBounds (inner.removeFromTop (hLane - 3));
         inner.removeFromTop (3);
     }
+    plus.setBounds (inner.removeFromTop (26).removeFromLeft (44).translated (12, 2));
 }
 } // namespace pf::ui

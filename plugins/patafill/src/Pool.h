@@ -43,6 +43,9 @@ struct Son
     std::vector<int> coupes;
 };
 
+/** Audio d'un son du kit d'usine (ressources compilees). */
+bool lireUsine (int index, juce::AudioBuffer<float>& out, double& sr);
+
 class Pool
 {
 public:
@@ -60,6 +63,10 @@ public:
     /** Ajoute de l'audio deja decode (tests, glisser depuis la memoire). */
     juce::String ajouterAudio (const juce::String& nom, const juce::AudioBuffer<float>& audio, double sr, Remap& remap);
     void ajouterUsine();
+    /** Un seul son du kit d'usine (explorateur). Faux s'il est deja la ou si le pool est plein. */
+    bool ajouterUsine (int index);
+    /** Vrai si le son d'usine `index` est dans le pool. */
+    bool aUsine (int index) const;
     void supprimer (int index, Remap& remap);
     void vider (Remap& remap);
 

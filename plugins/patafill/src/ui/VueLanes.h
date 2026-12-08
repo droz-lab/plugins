@@ -34,5 +34,10 @@ private:
     Selection& selection;
     std::vector<int> sons;
     std::vector<std::unique_ptr<LaneSon>> lanes;
+    juce::TextButton plus { "+" };
+    void menuPlus();
+
+public:
+    std::function<void (const juce::String&)> message;
 };
 } // namespace pf::ui

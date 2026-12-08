@@ -88,7 +88,7 @@ private:
     struct Module
     {
         juce::Colour teinte;
-        int id = 0;        // pf::Module (8 = limiteur, toujours le dernier)
+        int id = 0;        // pf::Module (nbModules = limiteur, toujours le dernier)
         int largeur = 240; // largeur souhaitee ; la rangee l'etire pour remplir la page
         std::unique_ptr<PoigneeModule> poignee;
         std::unique_ptr<juce::ToggleButton> marche;
@@ -133,12 +133,19 @@ private:
     pf::ui::Arc ratchets, velocite, mutation;
     pf::ui::Rail swing;
     pf::ui::Segments grille, longueur, ratchetMax, sonsMax;
+    juce::ToggleButton genPitch { "Pitch" }, genSerre { "Tightness" }, genHaas { "Haas" };
+    std::vector<std::unique_ptr<AttacheBouton>> attachesGen;
 
     std::vector<std::unique_ptr<Module>> modules;
     std::unique_ptr<pf::ui::FaderSortie> fader;
     std::unique_ptr<pf::ui::Arc> gainEntree;
     int cibleDeplacement = -1;
     juce::Rectangle<int> zoneSortie;
+    // Module tire : son image suit la souris (comme dans CCB Rack).
+    juce::ImageComponent fantome;
+    juce::Point<int> prise;
+    std::unique_ptr<pf::ui::Arc> chaos;
+    juce::TextButton hasard { "Random" }, depart { "Reset" };
 
     std::unique_ptr<juce::FileChooser> choix;
     juce::Image fond;

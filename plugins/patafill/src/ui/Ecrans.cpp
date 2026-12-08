@@ -691,6 +691,77 @@ void EcranHaas::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
 }
 
 //==============================================================================
+EcranHauteur::EcranHauteur (juce::AudioProcessorValueTreeState& s) : Ecran (s, neon::givre.interpolatedWith (neon::violet, 0.45f))
+{
+    Poignee f;
+    f.x = lineaire (s.getParameter (ids::pitchFreq), u8 ("Décalage"));
+    f.molette = lineaire (s.getParameter (ids::pitchMix), "Mix");
+    f.yFixe = 0.62f;
+    f.etiquette = "Hz";
+    ajouter (f);
+    Poignee d;
+    d.x = lineaire (s.getParameter (ids::pitchDemi), "Demi-tons");
+    d.molette = lineaire (s.getParameter (ids::pitchMix), "Mix");
+    d.yFixe = 0.22f;
+    d.etiquette = "st";
+    ajouter (d);
+    setTooltip (u8 ("Hauteur de tout le fill. Frequency shifter : décale toutes les fréquences du même nombre de Hz (inharmonique, "
+                    "métallique). Pitch shifter : transpose en demi-tons. Clic sur le nom du mode pour changer. "
+                    "Poignée haute = Hz, basse = demi-tons, molette = mix. Double-clic : 0, neutre."));
+}
+
+void EcranHauteur::mouseDown (const juce::MouseEvent& e)
+{
+    if (zoneMode().contains (e.position))
+    {
+        if (auto* p = etat.getParameter (ids::pitchMode))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f);
+            p->endChangeGesture();
+        }
+        repaint();
+        return;
+    }
+    Ecran::mouseDown (e);
+}
+
+void EcranHauteur::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
+{
+    grille (g, p, 4, 2);
+    const bool on = brut (ids::pitchOn) > 0.5f;
+    const bool freq = brut (ids::pitchMode) < 0.5f;
+    const float hz = brut (ids::pitchFreq), st = brut (ids::pitchDemi), mix = brut (ids::pitchMix) * 0.01f;
+    // Harmoniques d'une fondamentale a 110 Hz, axe log 50 Hz..8 kHz.
+    auto xDe = [&p] (float f) { return p.getX() + p.getWidth() * std::log (std::max (50.0f, f) / 50.0f) / std::log (160.0f); };
+    const float bas = p.getBottom() - 4.0f;
+    for (int k = 1; k <= 12; ++k)
+    {
+        const float f0 = 110.0f * static_cast<float> (k);
+        const float h = p.getHeight() * 0.55f / std::sqrt (static_cast<float> (k));
+        const float x0 = xDe (f0);
+        g.setColour (c::dim.withAlpha (0.5f));
+        for (float y = bas; y > bas - h; y -= 4.0f)
+            g.fillRect (x0 - 0.5f, y - 2.0f, 1.0f, 2.0f);
+        const float f1 = freq ? f0 + hz : f0 * std::pow (2.0f, st / 12.0f);
+        if (f1 < 50.0f || f1 > 8000.0f)
+            continue;
+        juce::Path l;
+        l.startNewSubPath (xDe (f1), bas);
+        l.lineTo (xDe (f1), bas - h * (0.3f + 0.7f * mix));
+        traitNeon (g, l, on ? accent : c::dim, 1.6f, on ? 0.5f : 0.0f);
+    }
+    // Mode (cliquable) et valeur.
+    g.setFont (pf::look::caps (9.0f));
+    g.setColour (on ? accent : c::dim);
+    g.drawText (freq ? u8 ("◂ FREQ SHIFT ▸") : u8 ("◂ PITCH SHIFT ▸"), zoneMode(), juce::Justification::centredLeft);
+    g.setColour (c::dim);
+    const juce::String v = freq ? (hz >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (hz)) + " Hz"
+                                : (st >= 0.0f ? "+" : "") + juce::String (st, 1) + " st";
+    g.drawText (v, zoneMode(), juce::Justification::centredRight);
+}
+
+//==============================================================================
 EcranReverb::EcranReverb (juce::AudioProcessorValueTreeState& s) : Ecran (s, neon::brume)
 {
     Poignee h;

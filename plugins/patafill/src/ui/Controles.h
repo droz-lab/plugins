@@ -64,7 +64,7 @@ public:
     void definir (const ReglagesSon& r);
     void couleur (juce::Colour c) { teinte = c; repaint(); }
     bool enCours() const { return point >= 0; }
-    std::function<void (int point, float base, float hasard)> change; // point 0 = A, 1 = D, 2 = R
+    std::function<void (int point, float base, float hasard)> change; // point 0 = A, 1 = D, 2 = R, 3 = niveau de maintien
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -78,9 +78,10 @@ private:
 
     juce::NormalisableRange<float> plages[3];
     float bases[3] {}, hasards[3] {};
+    float maintien = 1.0f, hasardMaintien = 0.0f; // niveau apres le decay (0 = forme pointue)
     int point = -1;
     bool modeHasard = false;
-    float departBase = 0.0f, departHasard = 0.0f;
+    float departBase = 0.0f, departHasard = 0.0f, departMaintien = 1.0f;
     juce::Colour teinte { 0xffe3b341 };
 };
 
@@ -122,6 +123,7 @@ namespace defs
 using H = MiniPotard::Hasard;
 inline const MiniPotard::Def poids { "Poids", "Poids : probabilité d'être tiré à la génération (0 % = jamais).", 0, 100, 50, 0, "%", 0, H::aucun, 0, 0, 0.01f };
 inline const MiniPotard::Def pitch { "Pitch", "Hauteur en demi-tons. Hasard : largeur de la cloche (tirage gaussien, le plus souvent près de la base).", -12, 12, 0, 0, "st", 1, H::absolu, 12, 1 };
+inline const MiniPotard::Def haas { "Haas", "Haas : retarde la gauche (-) ou la droite (+) de ce son, en ms. Hasard : largeur de la cloche.", -20, 20, 0, 0, "ms", 1, H::absolu, 20, 1 };
 inline const MiniPotard::Def volume { "Volume", "Volume du son.", -48, 12, 0, 0, "dB", 1, H::absolu, 24, 1 };
 } // namespace defs
 } // namespace pf::ui

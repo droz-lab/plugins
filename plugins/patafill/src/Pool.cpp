@@ -63,7 +63,7 @@ bool decoderFlac (const juce::MemoryBlock& bloc, juce::AudioBuffer<float>& out, 
 }
 
 /** Audio d'un son du kit d'usine, depuis les ressources compilees (kit/<id>.flac). */
-bool lireUsine (int index, juce::AudioBuffer<float>& out, double& sr)
+bool lireUsineRessource (int index, juce::AudioBuffer<float>& out, double& sr)
 {
     int taille = 0;
     const juce::String nom = juce::String (sonUsine (index).id) + "_flac";
@@ -91,6 +91,8 @@ std::vector<int> coupesDepuis (const juce::String& s)
     return c;
 }
 } // namespace
+
+bool lireUsine (int index, juce::AudioBuffer<float>& out, double& sr) { return lireUsineRessource (index, out, sr); }
 
 Pool::Pool()
 {
@@ -233,29 +235,40 @@ juce::String Pool::ajouterAudio (const juce::String& nom, const juce::AudioBuffe
 void Pool::ajouterUsine()
 {
     for (int i = 0; i < nbSonsUsine; ++i)
-    {
-        const auto& u = sonUsine (i);
-        if (source (u.id) != nullptr || nb() >= maxNbSons)
-            continue; // deja la (bouton "Kit usine" appuye deux fois) ou pool plein
-        Source src;
-        src.id = u.id;
-        src.nom = juce::String::fromUTF8 (u.nom);
-        src.usine = i;
-        src.audio = std::make_shared<juce::AudioBuffer<float>>();
-        if (! lireUsine (i, *src.audio, src.sr))
-            continue; // ressource absente : ne devrait pas arriver, le kit est compile dans le plugin
-        sources.push_back (src);
+        ajouterUsine (i); // deja la (bouton "Kit usine" appuye deux fois) ou pool plein : ignore
+}
 
-        Son s;
-        s.uid = nouvelUid();
-        s.nom = src.nom;
-        s.source = src.id;
-        s.fin = src.audio->getNumSamples();
-        analyserSon (s);
-        s.tag = u.tag; // le kit d'usine connait ses tags
-        s.reglages = reglagesDeDepart (s.tag);
-        sons.push_back (s);
-    }
+bool Pool::aUsine (int index) const
+{
+    return index >= 0 && index < nbSonsUsine && source (sonUsine (index).id) != nullptr;
+}
+
+bool Pool::ajouterUsine (int i)
+{
+    if (i < 0 || i >= nbSonsUsine)
+        return false;
+    const auto& u = sonUsine (i);
+    if (source (u.id) != nullptr || nb() >= maxNbSons)
+        return false;
+    Source src;
+    src.id = u.id;
+    src.nom = juce::String::fromUTF8 (u.nom);
+    src.usine = i;
+    src.audio = std::make_shared<juce::AudioBuffer<float>>();
+    if (! lireUsine (i, *src.audio, src.sr))
+        return false; // ressource absente : ne devrait pas arriver, le kit est compile dans le plugin
+    sources.push_back (src);
+
+    Son s;
+    s.uid = nouvelUid();
+    s.nom = src.nom;
+    s.source = src.id;
+    s.fin = src.audio->getNumSamples();
+    analyserSon (s);
+    s.tag = u.tag; // le kit d'usine connait ses tags
+    s.reglages = reglagesDeDepart (s.tag);
+    sons.push_back (s);
+    return true;
 }
 
 void Pool::supprimer (int index, Remap& remap)

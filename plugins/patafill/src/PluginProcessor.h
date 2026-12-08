@@ -69,6 +69,10 @@ public:
     /** Page Effets : Random (gaussien autour du depart, largeur = Chaos) et Reset (tout au depart, ordre compris). */
     void effetsAuHasard();
     void effetsAuDepart();
+    /** Lanes "+" : un coup du son `son` sur le premier pas libre. Renvoie un message d'erreur, vide si c'est fait. */
+    juce::String ajouterSonAuFill (int son);
+    /** Un son du tag `tag` absent du fill, tire selon les poids ; -1 s'il n'y en a pas. */
+    int sonAuHasard (int tag) const;
     /** Lanes : le son `ancien` est remplace par `nouveau` dans tout le fill. */
     void remplacerSon (int ancien, int nouveau);
     void ecouterFill();
@@ -89,6 +93,10 @@ public:
     void modifierSon (int index, const std::function<void (pf::Son&)>& f, bool retirer);
     void viderPool();
     void ajouterKitUsine();
+    /** Explorateur du kit d'usine : ajouter un son, savoir s'il est la, l'ecouter sans l'ajouter. */
+    bool ajouterSonUsine (int index);
+    bool aSonUsine (int index) const;
+    void ecouterUsine (int index);
     const pf::Pool& pool() const { return modele; }
     int versionPool() const { return compteurPool.load(); }
 
@@ -131,7 +139,7 @@ private:
     void chargerEtat (const juce::ValueTree& racine, bool depuisPreset);
 
     // Modele du pool : fil des messages, et getState / setState (verrou ordinaire, jamais pris par l'audio).
-    juce::CriticalSection verrouModele;
+    mutable juce::CriticalSection verrouModele;
     pf::Pool modele;
     std::atomic<int> compteurPool { 0 };
 
@@ -162,6 +170,15 @@ private:
     std::atomic<double> tic { -1.0 }, bpm { 120.0 };
     std::atomic<int> sigNum { 4 }, sigDen { 4 };
     std::atomic<pf::Ordre> ordre { pf::ordreDefaut };
+    // Apercu du kit d'usine : audio charge une fois (jamais libere avant le processeur), pointeur passe sous SpinLock.
+    std::vector<std::unique_ptr<juce::AudioBuffer<float>>> cacheApercu;
+    std::vector<double> srCacheApercu;
+    juce::SpinLock verrouApercu;
+    const juce::AudioBuffer<float>* apercuDemande = nullptr;
+    double srApercuDemande = 48000.0;
+    bool apercuNouveau = false;
+    const juce::AudioBuffer<float>* apercuAudio = nullptr; // fil audio
+    double posApercu = 0.0, pasApercu = 1.0;
     double sampleRateCourant = 48000.0;
 
     // Fil des messages

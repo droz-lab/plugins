@@ -97,7 +97,18 @@ Contenu::Module& Contenu::module (const char* titre, const char* idMarche, juce:
         // Glisser la poignee : la place visee s'allume ; lacher : le module y passe.
         const int id = mo->id;
         mo->poignee = std::make_unique<PoigneeModule>();
-        mo->poignee->glisse = [this] (juce::Point<int> p) {
+        mo->poignee->glisse = [this, id] (juce::Point<int> p) {
+            auto& tire = *modules[static_cast<size_t> (id)];
+            if (! fantome.isVisible())
+            {
+                fantome.setImage (pageEffets.createComponentSnapshot (tire.zone, true, 1.0f));
+                fantome.setAlpha (0.85f);
+                fantome.setBounds (tire.zone);
+                prise = p - tire.zone.getPosition();
+                fantome.setVisible (true);
+                fantome.toFront (false);
+            }
+            fantome.setTopLeftPosition (p - prise);
             const int c = moduleSous (p);
             if (c != cibleDeplacement)
             {
@@ -106,6 +117,8 @@ Contenu::Module& Contenu::module (const char* titre, const char* idMarche, juce:
             }
         };
         mo->poignee->lache = [this, id] (juce::Point<int> p) {
+            fantome.setVisible (false);
+            fantome.setImage ({});
             const int cible = moduleSous (p);
             cibleDeplacement = -1;
             if (cible >= 0 && cible < pf::nbModules && cible != id)
@@ -251,6 +264,17 @@ Contenu::Contenu (PluginProcessor& p)
                         "Attrape le point n'importe où. Double-clic : valeurs par défaut."));
     for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &velocite, &mutation, &swing, &grille, &longueur, &ratchetMax, &sonsMax })
         pageFill.addAndMakeVisible (comp);
+    {
+        const std::pair<juce::ToggleButton*, const char*> gens[] = { { &genPitch, pf::ids::genPitch }, { &genSerre, pf::ids::genSerre }, { &genHaas, pf::ids::genHaas } };
+        for (auto& [b, id] : gens)
+        {
+            attachesGen.push_back (std::make_unique<AttacheBouton> (proc.apvts, id, *b));
+            pageFill.addAndMakeVisible (*b);
+        }
+        genPitch.setTooltip (u8 ("Generate dessine aussi la courbe de pitch (sinon elle reste à plat)."));
+        genSerre.setTooltip (u8 ("Generate dessine aussi la courbe de tightness."));
+        genHaas.setTooltip (u8 ("Generate dessine aussi la courbe de Haas (stéréo par pas)."));
+    }
 
     // Effets : un module par pf::Module (meme ordre), puis le limiteur.
     auto& ap = proc.apvts;
@@ -302,6 +326,13 @@ Contenu::Contenu (PluginProcessor& p)
         arc (m, pf::ids::clipGenou, "Genou", "0 % : écrêtage net. 100 % : arrondi très doux (aussi : molette sur l'écran).");
     }
     {
+        auto& m = module ("Pitch", pf::ids::pitchOn, neon::givre.interpolatedWith (neon::violet, 0.45f), 260,
+                          std::make_unique<pf::ui::EcranHauteur> (ap));
+        arc (m, pf::ids::pitchFreq, u8 ("Décalage").toRawUTF8(), "Frequency shifter : décale toutes les fréquences de -500 à +500 Hz (0 = neutre).", true);
+        arc (m, pf::ids::pitchDemi, "Demi-tons", "Pitch shifter : transpose de -12 à +12 demi-tons (0 = neutre).", true);
+        arc (m, pf::ids::pitchMix, "Mix", "Dosage du signal décalé.");
+    }
+    {
         auto& m = module ("Limiteur", pf::ids::limOn, neon::cyan, 200, std::make_unique<pf::ui::EcranLimiteur> (ap, proc.mesures));
         arc (m, pf::ids::limPlafond, "Plafond", "Plafond du limiteur : rien ne le dépasse, ni 0 dBFS.");
     }
@@ -310,9 +341,28 @@ Contenu::Contenu (PluginProcessor& p)
     gainEntree = std::make_unique<pf::ui::Arc> (ap, pf::ids::entree, u8 ("Entrée"),
                                                 u8 ("Gain d'entrée de la chaîne master, avant tous les modules."), c::accent, true);
     pageEffets.addAndMakeVisible (*gainEntree);
+    chaos = std::make_unique<pf::ui::Arc> (ap, pf::ids::chaos, "Chaos",
+                                           u8 ("Largeur de Random : à 0 % rien ne bouge, à 100 % les réglages partent loin de leur départ."),
+                                           neon::magenta);
+    pageEffets.addAndMakeVisible (*chaos);
+    hasard.setTooltip (u8 ("Random : tire de nouveaux réglages autour du départ (largeur = Chaos). Ne touche jamais au limiteur, "
+                           "au clipper ni à l'EQ ; la reverb reste discrète."));
+    hasard.onClick = [this] { proc.effetsAuHasard(); pageEffets.repaint(); };
+    depart.setTooltip (u8 ("Reset : toute la page Effets revient à son état de départ, ordre des modules compris."));
+    depart.onClick = [this] {
+        proc.effetsAuDepart();
+        placerModules();
+        pageEffets.repaint();
+    };
+    pageEffets.addAndMakeVisible (hasard);
+    pageEffets.addAndMakeVisible (depart);
+    fantome.setInterceptsMouseClicks (false, false);
+    pageEffets.addChildComponent (fantome);
 
     pool.message = [this] (const juce::String& t) { montrer (t); };
     vueBreak.fillModifie = [this] { repaint (zBarre); };
+    vueBreak.message = [this] (const juce::String& t) { montrer (t); };
+    lanes.message = [this] (const juce::String& t) { montrer (t); };
 
     startTimerHz (30);
 }
@@ -437,6 +487,9 @@ void Contenu::montrerPage (int p)
 void Contenu::dessinerFill (juce::Graphics& g)
 {
     pf::look::drawPanel (g, zGeneration, u8 ("Génération"));
+    g.setColour (c::dim);
+    g.setFont (pf::look::caps (9.0f));
+    g.drawText ("COURBES", genPitch.getBounds().withX (zGeneration.getX() + m::gap).withWidth (62), juce::Justification::centredLeft);
 }
 
 void Contenu::dessinerEffets (juce::Graphics& g)
@@ -536,6 +589,13 @@ void Contenu::resized()
         ratchetMax.setBounds (bas);
         g.removeFromTop (6);
         sonsMax.setBounds (g.removeFromTop (36));
+        g.removeFromTop (4);
+        auto opts = g.removeFromTop (22);
+        opts.removeFromLeft (64); // libelle "COURBES"
+        const int lo = opts.getWidth() / 3;
+        genPitch.setBounds (opts.removeFromLeft (lo));
+        genSerre.setBounds (opts.removeFromLeft (lo));
+        genHaas.setBounds (opts);
     }
 
     placerModules();
@@ -561,17 +621,20 @@ void Contenu::placerModules()
 
     constexpr int fleche = 16;
     const int largeurPage = zEffets.getWidth();
+    // Deux rangees equilibrees : on coupe la ou la premiere depasse la moitie de la largeur totale voulue.
+    int total = 0;
+    for (auto* mo : suite)
+        total += mo->largeur;
     std::vector<std::vector<Module*>> rangees (1);
     int somme = 0;
     for (auto* mo : suite)
     {
-        const int besoin = mo->largeur + (rangees.back().empty() ? 0 : fleche);
-        if (rangees.size() == 1 && ! rangees.back().empty() && somme + besoin > largeurPage)
+        if (rangees.size() == 1 && ! rangees.back().empty() && somme + mo->largeur / 2 > total / 2)
         {
             rangees.emplace_back();
             somme = 0;
         }
-        somme += mo->largeur + (rangees.back().empty() ? 0 : fleche);
+        somme += mo->largeur;
         rangees.back().push_back (mo);
     }
     const int hRangee = (zEffets.getHeight() - fleche) / 2;
@@ -610,7 +673,14 @@ void Contenu::placerModules()
     auto colonne = zFader.reduced (14).withTrimmedTop (24);
     gainEntree->setBounds (colonne.removeFromTop (84).withSizeKeepingCentre (74, 80));
     colonne.removeFromTop (8);
+    auto basCol = colonne.removeFromBottom (150);
     fader->setBounds (colonne);
+    basCol.removeFromTop (8);
+    chaos->setBounds (basCol.removeFromTop (80).withSizeKeepingCentre (74, 80));
+    basCol.removeFromTop (6);
+    hasard.setBounds (basCol.removeFromTop (26));
+    basCol.removeFromTop (6);
+    depart.setBounds (basCol.removeFromTop (26));
 }
 
 //==============================================================================
