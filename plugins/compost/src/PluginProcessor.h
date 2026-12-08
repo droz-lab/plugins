@@ -104,6 +104,20 @@ public:
         aucun), sans rien changer, si elle ne se lit pas. Chef seulement ; fil de message. */
     juce::String grilleTexte() const;
     bool appliquerGrille (const juce::String& texte, juce::String& erreur, int& position);
+    /** Etape BD (CHAINE-7.md) : la recette JSON du chef (src/Recette.cpp). "recetteTexte" : celle que le chef compose
+        (compost_plugin::recetteDe), avec ce tempo et cette mesure (le transport de l'application) ; vide, avec le
+        message, sur un pupitre ou si elle ne s'ecrit pas. "ouvrirRecette" : la recette, lue par le moteur, devient les
+        reglages du chef (tonique, mode, styles, sons, duree, rythme harmonique, motif, ornements, ternaire, groove,
+        texture, energie, graine, surprise, cycle de la premiere section) ; "infos" rend son tempo, sa mesure et ce qui
+        n'a pas ete repris. Faux, avec le message, sans rien changer si elle ne se lit pas ou sort du plugin (mode).
+        Fil de message. */
+    struct RecetteOuverte
+    {
+        int tempo = 120, num = 4, den = 4;
+        juce::StringArray nonRepris;
+    };
+    juce::String recetteTexte (double tempo, int num, int den, juce::String& erreur) const;
+    bool ouvrirRecette (const juce::String& json, juce::String& erreur, RecetteOuverte& infos);
     /** Etape Z (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : impose la hauteur MIDI "hauteur" a la voix "voix" (1 a 3 : les
         voix des accords) de la case i du cycle, sur l'accord que la case joue. Verifie d'abord qu'une conduite existe
         (regle voix-note-imposee) : faux, avec le message, sinon (rien ne change). Le chef recompose autour. Chef

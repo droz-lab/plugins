@@ -6,14 +6,18 @@
 //   Compost                          l'application
 //   Compost --capture f.png [--echelle 0.75]  image de la fenetre (xvfb sous Linux), puis quitte
 //   Compost --exporter f.mid [--tempo 120]    compose avec les reglages gardes, exporte le cycle, puis quitte
+//   Compost [--ouvrir] f.json | f.txt         ouvre une recette ou une grille au lancement (etape BD ; avec --capture :
+//                                             l'image apres ouverture)
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/ui.h>
 
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "Fichiers.h"
 #include "Transport.h"
 
+#include <cstring>
 #include <memory>
 
 
@@ -78,6 +82,16 @@ public:
         exporter.onClick = [this] { lancerExport(); };
         addAndMakeVisible (exporter);
 
+        // Etape BD : grille texte et recette, ouvertes et enregistrees (aussi par glisser-deposer sur la fenetre).
+        ouvrirB.setTooltip (utf8 ("Ouvre une grille texte (.txt, « i VI | III VII ») ou une recette (.json) : elle devient le "
+                                  "cycle et les réglages du chef. On peut aussi glisser le fichier sur la fenêtre."));
+        ouvrirB.onClick = [this] { lancerOuverture(); };
+        addAndMakeVisible (ouvrirB);
+        enregistrerB.setTooltip (utf8 ("Enregistre la grille du cycle joué (.txt) ou la recette du chef (.json, avec le tempo "
+                                       "et la mesure), relisibles par Compost et par sa ligne de commande."));
+        enregistrerB.onClick = [this] { lancerEnregistrement(); };
+        addAndMakeVisible (enregistrerB);
+
         setLookAndFeel (&look);
         releverSorties();
         relever();
@@ -117,9 +131,8 @@ public:
         g.fillRect (0, 0, getWidth(), 1);
         g.setFont (droz::ui::caps (9.0f));
         g.setColour (c::dim);
-        for (auto& [texte, controle] : libelles)
-            g.drawText (droz::ui::upper (texte), controle->getBounds().withY (8).withHeight (14).expanded (16, 0),
-                        juce::Justification::centred, false);
+        for (auto& [texte, zone] : libelles)
+            g.drawText (droz::ui::upper (texte), zone.withY (8).withHeight (14).expanded (16, 0), juce::Justification::centred, false);
         // La position : mesure et temps, comme un DAW (1.1 au debut).
         const int num = transport.numerateur(), den = transport.denominateur();
         const double noiresParTemps = 4.0 / den, ppq = transport.positionNoires();
@@ -139,22 +152,47 @@ public:
         {
             comp.setBounds (x, y, largeur, m::row);
             if (libelle != nullptr)
-                libelles.push_back ({ utf8 (libelle), &comp });
+                libelles.push_back ({ utf8 (libelle), comp.getBounds() });
             x += largeur + m::gap;
         };
         libelles.clear();
         poser (lecture, 96, "Transport");
         zonePosition = { x, y, 64, m::row };
         x += 64 + m::gap;
-        poser (tempo, 200, "Tempo");
-        poser (mesure, 76, "Mesure");
-        poser (sortie, 260, "Sortie MIDI");
+        poser (tempo, 156, "Tempo");
+        poser (mesure, 72, "Mesure");
+        poser (sortie, 200, "Sortie MIDI");
+        // A droite : Ecoute, puis Fichier (Ouvrir, Enregistrer, Exporter MIDI) sous un seul intitule.
         int d = getWidth() - m::margin;
-        exporter.setBounds (d - 132, y, 132, m::row);
-        libelles.push_back ({ utf8 ("Fichier"), &exporter });
-        d -= 132 + m::gap;
-        carte.setBounds (d - 104, y, 104, m::row);
-        libelles.push_back ({ utf8 ("Écoute"), &carte });
+        exporter.setBounds (d - 116, y, 116, m::row);
+        d -= 116 + m::gap;
+        enregistrerB.setBounds (d - 96, y, 96, m::row);
+        d -= 96 + m::gap;
+        ouvrirB.setBounds (d - 72, y, 72, m::row);
+        libelles.push_back ({ utf8 ("Fichier"), ouvrirB.getBounds().getUnion (exporter.getBounds()) });
+        d -= 72 + m::gap;
+        carte.setBounds (d - 96, y, 96, m::row);
+        libelles.push_back ({ utf8 ("Écoute"), carte.getBounds() });
+    }
+
+    /** Etape BD : ouvre une grille (.txt) ou une recette (.json) sur le chef ; la recette pose aussi son tempo et sa
+        mesure. Un refus ou ce qui n'a pas ete repris s'affiche. Vrai si le fichier a ete applique. */
+    bool ouvrirFichier (const juce::File& f, bool afficher = true)
+    {
+        const auto o = ouvrir (plugin, f);
+        if (o.ok && o.transport)
+        {
+            reglerTempo (juce::jlimit (Transport::tempoMin, Transport::tempoMax, static_cast<double> (o.tempo)));
+            reglerMesure (o.num, o.den);
+        }
+        if (o.ok)
+            dernier = f;
+        if (afficher && o.message.isNotEmpty())
+            juce::AlertWindow::showMessageBoxAsync (o.ok ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
+                                                    o.ok ? utf8 ("Ouvert") : utf8 ("Ouverture"), o.message);
+        else if (! afficher && o.message.isNotEmpty())
+            juce::Logger::writeToLog ("Compost : " + o.message);
+        return o.ok;
     }
 
 private:
@@ -257,6 +295,68 @@ private:
                             });
     }
 
+    juce::File dossierDepart() const
+    {
+        return dernier != juce::File() ? dernier.getParentDirectory()
+                                       : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    }
+
+    void lancerOuverture()
+    {
+        choix = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une grille ou une recette"), dossierDepart(), "*.txt;*.json");
+        juce::Component::SafePointer<Barre> moi (this);
+        choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                            [moi] (const juce::FileChooser& f)
+                            {
+                                if (moi != nullptr && f.getResult() != juce::File())
+                                    moi->ouvrirFichier (f.getResult());
+                            });
+    }
+
+    void lancerEnregistrement()
+    {
+        juce::PopupMenu menu;
+        menu.setLookAndFeel (&look);
+        menu.addItem (1, utf8 ("Recette (.json) : tous les réglages du chef, tempo et mesure"));
+        menu.addItem (2, utf8 ("Grille texte (.txt) : le cycle en degrés"));
+        juce::Component::SafePointer<Barre> moi (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&enregistrerB),
+                            [moi] (int r)
+                            {
+                                if (moi != nullptr && r > 0)
+                                    moi->choisirEnregistrement (r == 1 ? "json" : "txt");
+                            });
+    }
+
+    void choisirEnregistrement (const char* extension)
+    {
+        const auto& table = plugin.tableAffichee();
+        auto nom = table.cases > 0 ? PluginProcessor::nomDuClip (table, PluginProcessor::roleAccords).replace ("-Accords-", "-") : juce::String ("Compost");
+        const auto depart = dossierDepart().getChildFile (nom).withFileExtension (extension);
+        choix = std::make_unique<juce::FileChooser> (std::strcmp (extension, "json") == 0 ? utf8 ("Enregistrer la recette")
+                                                                                         : utf8 ("Enregistrer la grille"),
+                                                     depart, juce::String ("*.") + extension);
+        juce::Component::SafePointer<Barre> moi (this);
+        const juce::String ext (extension);
+        choix->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                | juce::FileBrowserComponent::warnAboutOverwriting,
+                            [moi, ext] (const juce::FileChooser& f)
+                            {
+                                if (moi == nullptr || f.getResult() == juce::File())
+                                    return;
+                                auto cible = f.getResult();
+                                if (! cible.hasFileExtension (ext))
+                                    cible = cible.withFileExtension (ext);
+                                juce::String erreur;
+                                if (enregistrer (moi->plugin, cible, moi->transport.tempoCourant(), moi->transport.numerateur(),
+                                                 moi->transport.denominateur(), erreur))
+                                    moi->dernier = cible;
+                                else
+                                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                                            utf8 ("Enregistrement"), erreur);
+                            });
+    }
+
     PluginProcessor& plugin;
     Transport& transport;
     juce::AudioDeviceManager& audio;
@@ -267,7 +367,10 @@ private:
     juce::ComboBox sortie;
     juce::TextButton carte { utf8 ("Carte son") };
     juce::TextButton exporter { utf8 ("Exporter MIDI") };
-    std::vector<std::pair<juce::String, juce::Component*>> libelles;
+    juce::TextButton ouvrirB { utf8 ("Ouvrir") };
+    juce::TextButton enregistrerB { utf8 ("Enregistrer") };
+    juce::File dernier; // le dernier fichier ouvert ou enregistre : les dialogues partent de son dossier
+    std::vector<std::pair<juce::String, juce::Rectangle<int>>> libelles;
     juce::Rectangle<int> zonePosition;
     juce::StringArray vus;
     bool actifVu = false;
@@ -279,7 +382,7 @@ private:
 //==============================================================================
 /** Le contenu de la fenetre : l'editeur du plugin en haut, la barre dessous, a la meme echelle. Suit la taille de
     l'editeur (son coin et ses cases Taille). */
-class Contenu final : public juce::Component, private juce::ComponentListener
+class Contenu final : public juce::Component, public juce::FileDragAndDropTarget, private juce::ComponentListener
 {
 public:
     Contenu (PluginProcessor& p, Transport& t, juce::AudioDeviceManager& a) : barre (p, t, a)
@@ -303,6 +406,35 @@ public:
 
     PluginEditor* editeurCompost() const noexcept { return dynamic_cast<PluginEditor*> (editeur.get()); }
     Barre& laBarre() noexcept { return barre; }
+
+    // Etape BD : une grille (.txt) ou une recette (.json) glissee sur la fenetre s'ouvre (un clip .mid : message).
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override
+    {
+        for (const auto& f : fichiers)
+            if (genreDe (juce::File (f)) != Genre::inconnu)
+                return true;
+        return false;
+    }
+    void fileDragEnter (const juce::StringArray&, int, int) override { survol = true; repaint(); }
+    void fileDragExit (const juce::StringArray&) override { survol = false; repaint(); }
+    void filesDropped (const juce::StringArray& fichiers, int, int) override
+    {
+        survol = false;
+        repaint();
+        for (const auto& f : fichiers)
+            if (genreDe (juce::File (f)) != Genre::inconnu)
+            {
+                barre.ouvrirFichier (juce::File (f));
+                return;
+            }
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! survol)
+            return;
+        g.setColour (c::accent);
+        g.drawRect (getLocalBounds(), 3);
+    }
 
     bool keyPressed (const juce::KeyPress& k) override
     {
@@ -334,6 +466,7 @@ private:
 
     std::unique_ptr<juce::AudioProcessorEditor> editeur;
     Barre barre;
+    bool survol = false; // un fichier est tenu au-dessus de la fenetre
 };
 
 //==============================================================================
@@ -393,6 +526,14 @@ public:
         auto* contenu = new Contenu (*plugin, transport, audio);
         contenu->laBarre().reglerTempo (reglages->getDoubleValue ("tempo", Transport::tempoDefaut));
         contenu->laBarre().reglerMesure (reglages->getIntValue ("mesure_num", 4), reglages->getIntValue ("mesure_den", 4));
+        // Etape BD : "--ouvrir f", ou un fichier seul (Ouvrir avec... du systeme), apres les reglages gardes.
+        {
+            auto aOuvrir = valeurApres ("--ouvrir");
+            if (aOuvrir.isEmpty() && args.size() == 1 && genreDe (juce::File::getCurrentWorkingDirectory().getChildFile (args[0].unquoted())) != Genre::inconnu)
+                aOuvrir = args[0].unquoted();
+            if (aOuvrir.isNotEmpty())
+                fichierLancement = juce::File::getCurrentWorkingDirectory().getChildFile (aOuvrir);
+        }
         if (args.contains ("--capture"))
         {
             const float e = args.contains ("--echelle") ? valeurApres ("--echelle").getFloatValue() : 1.0f;
@@ -404,6 +545,8 @@ public:
             capture = juce::File::getCurrentWorkingDirectory().getChildFile (valeurApres ("--capture"));
             juce::Desktop::getInstance().getMainMouseSource().setScreenPosition ({ 0.0f, 0.0f }); // pas d'info-bulle sur l'image
             moteur->preparer (48000.0, 512); // sans carte son : le chef compose quand meme
+            if (fichierLancement != juce::File())
+                contenu->laBarre().ouvrirFichier (fichierLancement, false);
             startTimer (2500);
             return;
         }
@@ -418,6 +561,8 @@ public:
 
         fenetre = std::make_unique<Fenetre> (contenu, [this] { systemRequestedQuit(); });
         fenetre->setVisible (true);
+        if (fichierLancement != juce::File())
+            contenu->laBarre().ouvrirFichier (fichierLancement);
         contenu->setWantsKeyboardFocus (true);
         contenu->grabKeyboardFocus();
         startTimer (60 * 1000); // sauvegarde de secours, toutes les minutes
@@ -540,6 +685,7 @@ private:
     juce::AudioDeviceManager audio;
     std::unique_ptr<Fenetre> fenetre;
     juce::File capture;
+    juce::File fichierLancement; // etape BD : grille ou recette a ouvrir au lancement
     juce::File exportVise;
     double exportTempo = Transport::tempoDefaut;
     int essaisExport = 0;

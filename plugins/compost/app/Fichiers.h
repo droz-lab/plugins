@@ -1,0 +1,127 @@
+#pragma once
+
+// Etape BD (CHAINE-7.md) : ouvrir et enregistrer, dans l'application autonome, une grille texte (.txt) et une recette
+// (.json). Sans fenetre (les tests l'appellent) : la barre de l'application et le glisser-deposer passent par ici.
+// Fil de message.
+
+#include "PluginProcessor.h"
+
+namespace compost_app
+{
+enum class Genre
+{
+    grille,  // .txt : la grille texte en degres (etape BB, regle grille-texte)
+    recette, // .json : la recette du moteur (savoir/FORMAT.md, "La recette")
+    clip,    // .mid : relu a l'etape BE (retouches faites dans Live), pas encore
+    inconnu
+};
+
+inline Genre genreDe (const juce::File& f)
+{
+    if (f.hasFileExtension ("txt"))
+        return Genre::grille;
+    if (f.hasFileExtension ("json"))
+        return Genre::recette;
+    if (f.hasFileExtension ("mid;midi"))
+        return Genre::clip;
+    return Genre::inconnu;
+}
+
+/** Ce que l'ouverture a donne : reussie ou non, un message a montrer (vide : rien a dire), et pour une recette son
+    tempo et sa mesure (l'application les pose sur son transport). */
+struct Ouverture
+{
+    bool ok = false;
+    juce::String message;
+    bool transport = false;
+    int tempo = 120, num = 4, den = 4;
+};
+
+/** Ecrit la grille du cycle joue ou la recette du chef (selon l'extension), a cote puis a la place du fichier. */
+inline bool enregistrer (PluginProcessor& p, const juce::File& cible, double tempo, int num, int den, juce::String& erreur)
+{
+    juce::String texte;
+    switch (genreDe (cible))
+    {
+        case Genre::grille:
+            texte = p.grilleTexte();
+            if (texte.isEmpty())
+            {
+                erreur = juce::String::fromUTF8 ("pas encore de grille : le chef n'a pas fini de composer");
+                return false;
+            }
+            texte << "\n";
+            break;
+        case Genre::recette:
+            texte = p.recetteTexte (tempo, num, den, erreur);
+            if (texte.isEmpty())
+                return false;
+            break;
+        case Genre::clip:
+        case Genre::inconnu:
+        default:
+            erreur = juce::String::fromUTF8 ("enregistrer en .txt (grille) ou en .json (recette)");
+            return false;
+    }
+    cible.getParentDirectory().createDirectory();
+    juce::TemporaryFile temporaire (cible);
+    if (! temporaire.getFile().replaceWithText (texte, false, false, "\n") || ! temporaire.overwriteTargetFileWithTemporary())
+    {
+        erreur = juce::String::fromUTF8 ("impossible d'écrire ") + cible.getFullPathName();
+        return false;
+    }
+    erreur.clear();
+    return true;
+}
+
+/** Ouvre une grille (.txt) ou une recette (.json) sur le chef. Rien ne change si elle ne se lit pas. */
+inline Ouverture ouvrir (PluginProcessor& p, const juce::File& f)
+{
+    Ouverture o;
+    const auto nom = f.getFileName();
+    const auto genre = genreDe (f);
+    if (genre == Genre::clip)
+    {
+        o.message = juce::String::fromUTF8 ("Un clip MIDI ne s'ouvre pas encore : Compost le relira à l'étape BE (retouches faites dans Live).");
+        return o;
+    }
+    if (genre == Genre::inconnu)
+    {
+        o.message = juce::String::fromUTF8 ("« ") + nom + juce::String::fromUTF8 (" » : Compost ouvre une grille (.txt) ou une recette (.json).");
+        return o;
+    }
+    if (! f.existsAsFile() || f.getSize() > 1024 * 1024)
+    {
+        o.message = juce::String::fromUTF8 ("« ") + nom + juce::String::fromUTF8 (" » : fichier absent ou trop gros (1 Mo au plus).");
+        return o;
+    }
+    auto texte = f.loadFileAsString(); // UTF-8, marque d'ordre retiree
+    if (genre == Genre::grille)
+    {
+        texte = texte.trim().replace ("\r\n", "\n").replace ("\r", "\n");
+        juce::String erreur;
+        int position = 0;
+        o.ok = p.appliquerGrille (texte, erreur, position);
+        if (! o.ok)
+            o.message = juce::String::fromUTF8 ("Grille « ") + nom + juce::String::fromUTF8 (" » : ") + erreur
+                        + (position > 0 ? juce::String::fromUTF8 (" (caractère ") + juce::String (position) + ")" : juce::String());
+        return o;
+    }
+    PluginProcessor::RecetteOuverte infos;
+    juce::String erreur;
+    o.ok = p.ouvrirRecette (texte, erreur, infos);
+    if (! o.ok)
+    {
+        o.message = juce::String::fromUTF8 ("Recette « ") + nom + juce::String::fromUTF8 (" » : ") + erreur;
+        return o;
+    }
+    o.transport = true;
+    o.tempo = infos.tempo;
+    o.num = infos.num;
+    o.den = infos.den;
+    if (! infos.nonRepris.isEmpty())
+        o.message = juce::String::fromUTF8 ("Recette ouverte. Pas repris (le chef ne les porte pas) : ")
+                    + infos.nonRepris.joinIntoString (" ; ") + ".";
+    return o;
+}
+} // namespace compost_app
