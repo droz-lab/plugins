@@ -485,6 +485,16 @@ void testRendu (const juce::File& dossier)
         traite.clipGenou = 0.4f;
         ecrire ("courbes_pitch_tightness_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
         ecrire ("courbes_pitch_tightness_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
+        // Vague 2 : courbe Haas par pas (sec), puis frequency shifter +120 Hz, puis pitch shifter -5 demi-tons.
+        pf::aleaHaas (*f, 7u);
+        ecrire ("vague2_haas_par_pas_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
+        auto decale = neutre;
+        decale.pitchFreq = 120.0f;
+        ecrire ("vague2_freq_shift_120hz.wav", pf::rendreFill (*f, *photo, decale, ro));
+        decale.pitchFreq = 0.0f;
+        decale.pitchMode = 1;
+        decale.pitchDemi = -5.0f;
+        ecrire ("vague2_pitch_shift_moins5.wav", pf::rendreFill (*f, *photo, decale, ro));
         std::printf ("  rendus d'ecoute dans %s\n", dossier.getFullPathName().toRawUTF8());
     }
 }

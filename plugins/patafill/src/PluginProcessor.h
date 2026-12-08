@@ -48,6 +48,9 @@ public:
     pf::LecteurParametres params { apvts };
 
     std::atomic<int> editorWidth { 1120 }, editorHeight { 704 };
+    /** Interrupteur Animations de l'interface (confettis, Generate magique, break vivant), garde dans l'etat. */
+    std::atomic<bool> animations { true };
+    bool animationsAllumees() const { return animations.load(); }
 
     //==========================================================================
     // Cote interface (fil des messages).

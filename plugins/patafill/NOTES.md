@@ -49,6 +49,23 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   - Tests : `Patafill_tests` 0 echec (nouveaux : pad imbrique, des, courbes dans l'etat, sons max, clipper,
     Haas, ordre) ; tests communs 0 echec, 0 alerte.
 
+- 2026-12-08, vague 2 des retours de yoy :
+  - Kit d'usine a 101 sons (61 nouveaux, samples de yoy) ; snares indus raccourcies (fondu exponentiel) ; pool
+    128 sons / 120 s.
+  - Moteur : Haas par son et par pas (une voie lue plus tot dans le fichier, sans ligne a retard) ; niveau de
+    maintien de l'enveloppe ; un seul coup par pas (generation, mutation, edition) ; options gen_pitch /
+    gen_serre / gen_haas ; module Pitch global (frequency shifter Hilbert, pitch shifter a deux lectures, 40 ms),
+    ordre des effets sur 64 bits (9 modules, anciens ordres convertis) ; Random (gaussien, largeur = chaos) et Reset.
+  - Interface : gestes du break (Ctrl+D, Ctrl en cours de glisser, ratchets au glisser vertical, Alt = velocite),
+    tightness affichee a l'envers, courbe Haas en escalier ; cases Courbes ; lanes : Haas, filtre plus etroit,
+    maintien, de sans doublon, "+" par categorie ; pool : cases par type, explorateur du kit avec ecoute ; effets :
+    module qui suit la souris, Pitch, Chaos / Random / Reset ; onglets Fill / Pool / Effets ; ratio fixe au
+    redimensionnement ; logo Droz ; polices : Federo seulement pour grands boutons et titres ; animations
+    (confettis, Generate magique, break vivant) avec interrupteur garde dans l'etat.
+  - Tests : `Patafill_tests` 0 echec ; tests communs 0 echec, 0 alerte.
+  - Poids d'un projet : les sons du kit sont gardes par leur identifiant (quelques octets) ; seul l'audio ajoute
+    par l'utilisateur compte : au pire 120 s en FLAC 24 bits stereo, environ 25 a 30 Mo dans le projet.
+
 ## Organisation du code
 
 - `src/moteur/` : sans interface, testable.
@@ -58,7 +75,8 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   Le fil audio garde l'ancienne photo tant que des voix la lisent ; elles sont liberees sur le fil message.
 - `src/ui/` : `VuePool` (cartes du pool, VueOnde pour les coupes), `VueBreak` (break en forme d'onde, rendu dans un
   fil a part, edition a la souris), `VueLanes` (sons du fill), `Controles` (MiniPotard, VueEnveloppe, FiltreMini),
-  `Widgets` (Arc, Rail, PadXY, Segments), `Ecrans` (ecrans des modules, portes du RackScreen du CCB Rack).
+  `Widgets` (Arc, Rail, PadXY, Segments), `Ecrans` (ecrans des modules, portes du RackScreen du CCB Rack),
+  `Animations` (confettis, Generate magique ; calque par-dessus la fenetre, ne prend pas la souris).
   `PluginEditor` : contenu 1400x880 mis a l'echelle (ratio fixe), trois pages et la barre commune.
 
 ## Decisions et lecons
@@ -70,7 +88,8 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
 - Frequences affichees "120 Hz" / "4.0 kHz" (texte du parametre), sinon "20000.00 Hz" deborde du potard.
 - Habillage Patafora (`src/ui/Patafora.h`), demande expresse de yoy : meme interface que `droz::ui` (colours, caps,
   body, drawPanel, Knob, Visual...), les vues n'ont pas change. Fond etoile dessine une fois dans une image.
-  Federo est plus large que Lexend : libelles raccourcis (Graves / Aigus pour l'EQ, Force pour l'OTT).
+  Vague 2 : caps() et body() passent aux polices de la charte (Lexend Exa a 86 %, Hanken Grotesk) ; grand() =
+  Federo, seulement pour les boutons de 24 px et plus, les titres de panneaux et de modules (propriete "titre").
 - Kit d'usine : tranches des boucles de yoy, choisies sur les caracteristiques (crete, longueur, tag) et le
   spectrogramme, pas a l'oreille. Script d'extraction non garde (une fois) ; origine de chaque son dans kit/LISEZMOI.md.
 - Decoupe revue sur ces boucles : elle ratait des coups (caisse sous une cymbale, coups faibles).
@@ -83,8 +102,10 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
 
 ## A faire / idees
 
-- Kit d'usine : navigateur par categories (Kick, Snare, Tom, Perc, Little Perc...) a reprendre si yoy le
-  redemande ; basses : plus tard, a decider. (Bibliotheque perso abandonnee, decision yoy.)
+- Kit d'usine : basses plus tard, a decider. (Bibliotheque perso abandonnee, decision yoy.) Explorateur fait (vague 2).
+- Ecoute de yoy : module Pitch (frequency shifter / pitch shifter), Random des effets (regles a ajuster a l'oreille).
+- Taille de fenetre : ratio fixe au redimensionnement, mais une taille sauvee hors ratio est rendue telle quelle
+  (test commun) ; bandes possibles jusqu'au premier redimensionnement.
 
 - Ecoute de yoy : cout du rendu du break en fond sur un gros projet (rendu complet a chaque reglage, apres 100 ms).
 - Ecoute de yoy sur ses propres samples : regler les seuils de tags si besoin.

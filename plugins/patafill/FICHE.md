@@ -68,7 +68,7 @@ Disposition : trois pages, dans l'ordre Fill, Pool, Effets ; la barre (Generate,
 Fenetre redimensionnable en gardant ses proportions. En-tete : spirale et logo Droz (charte, sans l'orange), titre
 PATAFILL. Polices : Cinzel Decorative pour le titre, Federo pour les grands boutons et titres de panneaux, polices
 de la charte Droz (Lexend Exa, Hanken Grotesk) pour tout le reste. GENERATE est le bouton star (halo or qui respire).
-Animations (interrupteur dans l'en-tete, allumees par defaut) : confettis aux couleurs des lanes a chaque coup,
+Animations (interrupteur dans la barre d'outils, allumees par defaut) : confettis aux couleurs des lanes a chaque coup,
 lances depuis le titre (plus pour un accent, presque rien pour une ghost note) ; au clic sur GENERATE, onde de choc,
 poussiere d'or et balayage lumineux du nouveau break ; sur le break, la pastille jouee fait un « pop » et l'onde
 s'allume derriere la tete de lecture.

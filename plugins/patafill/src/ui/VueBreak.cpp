@@ -274,7 +274,7 @@ void VueBreak::draw (juce::Graphics& g, juce::Rectangle<float>, double)
     const int mesure = tps * std::max (1, proc.signatureNum());
 
     g.setColour (c::accent.withAlpha (0.85f));
-    g.setFont (pf::look::caps (10.0f));
+    g.setFont (pf::look::grand (10.0f));
     g.drawText ("BREAK", getLocalBounds().toFloat().reduced (12.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft);
     g.setColour (c::dim);
     g.setFont (pf::look::body (10.5f));
@@ -329,6 +329,15 @@ void VueBreak::draw (juce::Graphics& g, juce::Rectangle<float>, double)
         g.fillRect (r.getX() - 1.0f, r.getBottom(), 1.0f, z.getBottom() - r.getBottom());
         if (joue)
         {
+            // Break vivant : la pastille jouee saute (grossit puis revient sur la duree de sa case).
+            if (proc.animationsAllumees())
+            {
+                const float x = juce::jlimit (0.0f, 1.0f, static_cast<float> ((tete - cp.tic) / std::max (1, static_cast<int> (cp.duree))));
+                const float pop = 1.0f + 0.45f * (1.0f - x) * (1.0f - x);
+                r = r.withSizeKeepingCentre (r.getWidth() * (1.0f + (pop - 1.0f) * 0.5f), r.getHeight() * pop);
+                g.setColour (couleurSon (cp.son).withAlpha (0.35f * (1.0f - x)));
+                g.fillRoundedRectangle (r.expanded (6.0f * (1.0f - x) + 2.0f), 6.0f);
+            }
             g.setColour (c::jeu.withAlpha (0.3f));
             g.fillRoundedRectangle (r.expanded (3.0f), 4.0f);
         }
@@ -379,6 +388,14 @@ void VueBreak::draw (juce::Graphics& g, juce::Rectangle<float>, double)
     if (tete >= 0.0 && f.tics > 0)
     {
         const float x = xDeTic (tete);
+        if (proc.animationsAllumees())
+        {
+            // Trainee de lumiere derriere la tete de lecture.
+            const float l = 70.0f;
+            juce::ColourGradient gr (c::jeu.withAlpha (0.0f), x - l, 0.0f, c::jeu.withAlpha (0.22f), x, 0.0f, false);
+            g.setGradientFill (gr);
+            g.fillRect (juce::Rectangle<float> (std::max (z.getX(), x - l), z.getY(), std::min (l, x - z.getX()), za.getBottom() - z.getY()));
+        }
         g.setColour (c::jeu.withAlpha (0.18f));
         g.fillRect (juce::Rectangle<float> (x - 4.0f, z.getY(), 8.0f, za.getBottom() - z.getY()));
         g.setColour (c::jeu);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "ui/Animations.h"
 #include "ui/Ecrans.h"
 #include "ui/VueBreak.h"
 #include "ui/VueLanes.h"
@@ -121,7 +122,7 @@ private:
 
     juce::TextButton generer { "Generate" }, ecouter { pf::ui::u8 ("Écouter") }, muter { "Mutate" }, verrou { "Lock" };
     juce::TextButton annuler { "<" }, refaire { ">" }, sauver { "Sauver" }, charger { "Charger" };
-    juce::ToggleButton queue { "Queue" }, avecPool { "Avec le pool" };
+    juce::ToggleButton queue { "Queue" }, avecPool { "Avec le pool" }, boutonAnimations { "Animations" };
     juce::TextEditor seed;
     juce::ComboBox mode;
     BoutonGlisser glisser { proc };
@@ -147,6 +148,7 @@ private:
     std::unique_ptr<pf::ui::Arc> chaos;
     juce::TextButton hasard { "Random" }, depart { "Reset" };
 
+    pf::ui::Animations animations { proc };
     std::unique_ptr<juce::FileChooser> choix;
     juce::Image fond;
     juce::String message;

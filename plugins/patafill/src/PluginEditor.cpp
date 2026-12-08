@@ -145,6 +145,7 @@ Contenu::Module& Contenu::module (const char* titre, const char* idMarche, juce:
         pageEffets.addAndMakeVisible (*mo->poignee);
     }
     mo->marche = std::make_unique<juce::ToggleButton> (u8 (titre));
+    mo->marche->getProperties().set ("titre", true);
     mo->marche->setTooltip (u8 ("Allume ou éteint ce module de la chaîne master (sans clic)."));
     mo->attache = std::make_unique<AttacheBouton> (proc.apvts, idMarche, *mo->marche);
     pageEffets.addAndMakeVisible (*mo->marche);
@@ -201,7 +202,10 @@ Contenu::Contenu (PluginProcessor& p)
 
     // Barre d'outils.
     generer.setTooltip (u8 ("Génère un nouveau fill (nouvelle seed) et le pré-écoute. Désactivé quand Lock est allumé."));
-    generer.onClick = [this] { proc.genererAuHasard (true); };
+    generer.onClick = [this] {
+        proc.genererAuHasard (true);
+        animations.declencherGenerate();
+    };
     ecouter.setTooltip (u8 ("Pré-écoute du fill courant, sans note MIDI."));
     ecouter.onClick = [this] { proc.ecouterFill(); };
     muter.setTooltip (u8 ("Mutate : une variante du fill courant. L'intensité se règle dans Génération."));
@@ -363,6 +367,29 @@ Contenu::Contenu (PluginProcessor& p)
     vueBreak.fillModifie = [this] { repaint (zBarre); };
     vueBreak.message = [this] (const juce::String& t) { montrer (t); };
     lanes.message = [this] (const juce::String& t) { montrer (t); };
+
+    // Animations, par-dessus tout.
+    boutonAnimations.setTooltip (u8 ("Animations de l'interface : confettis à chaque coup, Generate magique, break vivant. "
+                                     "Réglage gardé avec le projet."));
+    boutonAnimations.setToggleState (proc.animationsAllumees(), juce::dontSendNotification);
+    boutonAnimations.onClick = [this] {
+        proc.animations = boutonAnimations.getToggleState();
+        repaint();
+    };
+    addAndMakeVisible (boutonAnimations);
+    animations.zoneGenerer = [this] { return generer.getBounds().toFloat(); };
+    animations.zoneBreak = [this] {
+        return pageFill.isVisible() ? vueBreak.getBounds().translated (pageFill.getX(), pageFill.getY()).toFloat() : juce::Rectangle<float>();
+    };
+    animations.centreTitre = [] { return juce::Point<float> (largeur * 0.5f, 26.0f); };
+    animations.couleurSon = [this] (int son) {
+        for (size_t k = 0; k < vueBreak.lanes.size(); ++k)
+            if (vueBreak.lanes[k] == son)
+                return pf::ui::couleurLane (static_cast<int> (k));
+        return c::accent;
+    };
+    addAndMakeVisible (animations);
+    animations.toFront (false);
 
     startTimerHz (30);
 }
@@ -528,7 +555,7 @@ void Contenu::dessinerEffets (juce::Graphics& g)
     g.setColour (c::accent.withAlpha (0.5f));
     g.drawRoundedRectangle (r.reduced (0.5f), m::corner, 1.2f);
     g.setColour (c::accent);
-    g.setFont (pf::look::caps (11.0f));
+    g.setFont (pf::look::grand (11.0f));
     g.drawText ("SORTIE", zoneSortie.withHeight (30), juce::Justification::centred);
 }
 
@@ -543,9 +570,10 @@ void Contenu::resized()
     queue.setBounds (glisser.getX() - 8 - 70, zBreak.getY() + 6, 70, 20);
 
     // Onglets, dans l'en-tete a droite.
+    // Ordre : Fill, Pool, Effets.
     ongletEffets.setBounds (largeur - 16 - 60 - 80, 10, 80, 24);
-    ongletFill.setBounds (ongletEffets.getX() - 6 - 80, 10, 80, 24);
-    ongletPool.setBounds (ongletFill.getX() - 6 - 80, 10, 80, 24);
+    ongletPool.setBounds (ongletEffets.getX() - 6 - 80, 10, 80, 24);
+    ongletFill.setBounds (ongletPool.getX() - 6 - 80, 10, 80, 24);
 
     // Barre d'outils.
     auto b = zBarre;
@@ -566,6 +594,9 @@ void Contenu::resized()
     sauver.setBounds (b.removeFromRight (80));
     b.removeFromRight (8);
     avecPool.setBounds (b.removeFromRight (120));
+    b.removeFromRight (12);
+    boutonAnimations.setBounds (b.removeFromRight (120));
+    animations.setBounds (getLocalBounds());
 
     // Generation : pad XY a gauche, trois arcs de tailles et couleurs differentes a droite, rail du swing, segments.
     {
@@ -695,6 +726,10 @@ PluginEditor::PluginEditor (PluginProcessor& p) : AudioProcessorEditor (&p), pro
     const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
     setResizable (true, true);
     setResizeLimits (840, 528, 2800, 1760);
+    // Redimensionnement proportionnel : jamais de bandes vides autour du contenu.
+    const double ratio = static_cast<double> (Contenu::largeur) / Contenu::hauteur;
+    getConstrainer()->setFixedAspectRatio (ratio);
+    // Taille gardee rendue telle quelle (test commun : la fenetre se rouvre a la taille sauvee).
     setSize (width, height);
     ready = true;
 }

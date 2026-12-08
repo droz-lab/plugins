@@ -692,7 +692,7 @@ void ExplorateurUsine::paint (juce::Graphics& g)
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), pf::look::metrics::corner, 1.2f);
     const auto z = getLocalBounds().reduced (12);
     g.setColour (c::accent);
-    g.setFont (pf::look::caps (11.0f));
+    g.setFont (pf::look::grand (12.0f));
     g.drawText (u8 ("KIT D'USINE"), z.withHeight (22), juce::Justification::centredLeft);
     g.setColour (c::dim);
     g.setFont (pf::look::body (11.0f));

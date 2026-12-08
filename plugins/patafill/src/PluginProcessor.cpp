@@ -680,6 +680,7 @@ juce::ValueTree PluginProcessor::etatComplet (bool avecAudio)
     racine.setProperty ("version_etat", stateVersion, nullptr);
     racine.setProperty ("largeur", editorWidth.load(), nullptr);
     racine.setProperty ("hauteur", editorHeight.load(), nullptr);
+    racine.setProperty ("animations", animations.load(), nullptr);
     racine.setProperty ("seed_suite", static_cast<juce::int64> (seedSuiteEtat.load()), nullptr);
     racine.setProperty ("ordre_effets", static_cast<juce::int64> (ordre.load()), nullptr);
     racine.appendChild (apvts.copyState(), nullptr);
@@ -715,6 +716,7 @@ void PluginProcessor::chargerEtat (const juce::ValueTree& racine, bool depuisPre
     {
         editorWidth = juce::jlimit (560, 2800, static_cast<int> (racine.getProperty ("largeur", 1120)));
         editorHeight = juce::jlimit (360, 1800, static_cast<int> (racine.getProperty ("hauteur", 704)));
+        animations = static_cast<bool> (racine.getProperty ("animations", true));
         const auto s = static_cast<juce::int64> (racine.getProperty ("seed_suite", 1));
         seedSuiteEtat = static_cast<std::uint32_t> (s);
         seedSuiteDemandee = std::max<std::uint32_t> (1u, static_cast<std::uint32_t> (s));

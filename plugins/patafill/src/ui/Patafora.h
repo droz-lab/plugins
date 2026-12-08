@@ -2,10 +2,12 @@
 // Exception a l'habillage commun droz::ui, voulue par yoy (FICHE.md, NOTES.md). Meme interface que droz::ui
 // (colours, metrics, caps, body, drawHeader, drawPanel, LookAndFeel, Knob, Visual) pour pouvoir y revenir
 // ou en faire un theme commun sans toucher aux vues.
-// Polices SIL OFL dans polices/ : Cinzel Decorative (titre), Federo (libelles et texte).
+// Polices SIL OFL : Cinzel Decorative (le nom PATAFILL), Federo (grands boutons et titres de panneaux, grand()),
+// et pour tout le reste les polices de la charte Droz (Lexend Exa et Hanken Grotesk, via droz::ui).
 #pragma once
 
 #include <PatafillDonnees.h>
+#include <droz/ui.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cmath>
@@ -69,16 +71,22 @@ inline juce::Typeface::Ptr texteTypeface()
     return face;
 }
 
-/** Federo en capitales espacees : libelles courts, boutons. */
+/** Libelles courts en capitales : Lexend Exa de la charte Droz (plus large que Federo, d'ou l'echelle). */
 inline juce::Font caps (float size)
 {
-    return juce::Font (juce::FontOptions (texteTypeface()).withHeight (size * 1.15f)).withExtraKerningFactor (0.03f);
+    return droz::ui::caps (size * 0.86f);
 }
 
-/** Federo : valeurs, menus, textes. */
+/** Valeurs, menus, textes : Hanken Grotesk de la charte Droz. */
 inline juce::Font body (float size)
 {
-    return juce::Font (juce::FontOptions (texteTypeface()).withHeight (size * 1.08f));
+    return droz::ui::body (size);
+}
+
+/** Federo en capitales espacees : seulement les grands boutons et les titres de panneaux. */
+inline juce::Font grand (float size)
+{
+    return juce::Font (juce::FontOptions (texteTypeface()).withHeight (size * 1.15f)).withExtraKerningFactor (0.03f);
 }
 
 /** Cinzel Decorative : le nom du plugin et les grands titres. */
@@ -173,9 +181,14 @@ inline juce::Rectangle<int> drawHeader (juce::Graphics& g, juce::Rectangle<int> 
     auto gauche = inner.removeFromLeft (180);
     const auto zs = gauche.removeFromLeft (34).toFloat();
     traitLumineux (g, spirale (zs.getCentre(), 15.0f, 7.0f, 3.0f), colours::jeu, 1.2f);
-    g.setColour (colours::dim);
-    g.setFont (caps (9.0f));
-    g.drawText ("DROZ LAB", gauche.withTrimmedLeft (8), juce::Justification::centredLeft, true);
+    // Logo Droz de la charte, teinte ivoire (jamais d'orange ici).
+    const auto image = droz::ui::logo();
+    if (image.isValid())
+    {
+        const float h = 13.0f, w = h * (float) image.getWidth() / (float) image.getHeight();
+        g.setColour (colours::text.withAlpha (0.85f));
+        g.drawImage (image, gauche.withTrimmedLeft (10).toFloat().withWidth (w).withSizeKeepingCentre (w, h), juce::RectanglePlacement::centred, true);
+    }
 
     // Titre : contour or (lettres creuses, comme le titre Patafora), un leger halo.
     const auto nom = upper (pluginName);
@@ -230,7 +243,7 @@ inline juce::Rectangle<int> drawPanel (juce::Graphics& g, juce::Rectangle<int> a
     if (title.isNotEmpty())
     {
         g.setColour (colours::accent.withAlpha (0.85f));
-        g.setFont (caps (9.0f));
+        g.setFont (grand (10.0f));
         g.drawText (upper (title), inner.removeFromTop (14), juce::Justification::centredLeft);
         inner.removeFromTop (4);
     }
@@ -360,12 +373,14 @@ public:
         g.drawRoundedRectangle (area, r, 1.0f);
     }
 
-    juce::Font getTextButtonFont (juce::TextButton&, int) override { return caps (10.0f); }
+    /** Grands boutons (24 px et plus a la taille de base) : Federo ; petits : la police de la charte. */
+    static juce::Font policeBouton (const juce::Component& b) { return b.getHeight() >= 24 ? grand (11.0f) : caps (9.5f); }
+    juce::Font getTextButtonFont (juce::TextButton& b, int) override { return policeBouton (b); }
 
     void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down) override
     {
         const bool on = button.getToggleState() || down;
-        g.setFont (caps (10.0f));
+        g.setFont (policeBouton (button));
         g.setColour ((on ? colours::background : colours::accent).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
         g.drawText (upper (button.getButtonText()), button.getLocalBounds().reduced (6, 0), juce::Justification::centred, true);
     }
@@ -395,7 +410,8 @@ public:
             g.strokePath (losange, juce::PathStrokeType (1.3f));
         }
         g.setColour (colours::text.withMultipliedAlpha (alpha));
-        g.setFont (body (13.0f));
+        // Titre d'un module (propriete "titre") : Federo ; sinon la police de texte.
+        g.setFont (button.getProperties()["titre"] ? grand (13.0f) : body (13.0f));
         g.drawText (button.getButtonText(), area.withTrimmedLeft (8), juce::Justification::centredLeft, true);
     }
 
