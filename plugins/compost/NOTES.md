@@ -1230,3 +1230,15 @@ rien de neuf (boucle, notes Regis). Pas de son change (pas de MP3 ni de mesure).
 - Interligne : 6 au plus (au lieu de 8) : sur un chef avec sept voix rien ne change (2,4 a 4) ; une voix seule ou un
   pupitre gardent des signes de taille normale, la place restante en marge.
 
+## Tri des SUPPOSE de FICHE.md (2026-12-08, apres BA2, version inchangee 0.1.35)
+
+Demande de Fx (conversation DROZ LAB, reponse a : juste apres BA2, PR a part). Une soixantaine de SUPPOSE accumules
+depuis la 0.0.3, jamais relus. "Questions ouvertes" ne garde que 9 vrais choix (3 deja dans la boucle : glissade, ducking,
+rythme harmonique ; 6 poses le 08/12 : q691 Nappe et Contrechant sur une instance neuve, q692 controleur et macros, q693
+relacher S, q694 couleur du Contrechant, q695 fond Papier, q696 titre de l'en-tete) et un point a verifier (partage
+d'etat sous Mac). Les reglages fins passent dans "Choix faits" (une ligne par etape). Retires car remplaces : notation
+proportionnelle et ordre des portees (BA2), clic dans une case qui change le role (AB2), Clip pres du nom (BA2), page
+1100 x 880 et partition qui cede 64 points (XM), "Les quatre voix" (AA), melodie reglee sur le chef seulement et son
+registre (chaine 4, AC), questions 24 a 27 de PALIER-4.md (tranchees le 05/12, 6 b). Dans le corps de la fiche, les
+mentions restantes deviennent "choix fait". Une reponse de Fx se recopie dans DECISIONS.md et met la fiche a jour.
+
