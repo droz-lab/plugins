@@ -551,16 +551,42 @@ def message_a_coller() -> str:
     return m.group(1).strip() if m else ""
 
 
+def _cle_version(v: str) -> tuple:
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def version_sortie(prefixe: str, voulue: str, etiquettes: set[str] | None) -> str:
+    """La version dont l'installeur est vraiment sur la page "dernier".
+    La version de main n'y est qu'une fois sa Release <prefixe>-v<version> creee par sortie.yml. Entre la fusion et
+    la fin de la compilation (10 a 20 min), la page garde l'installeur de la version d'avant : l'annoncer ferait
+    tourner l'installeur pour rien, et le Droz Software Center dirait "Version posee : X, attendue : Y" (08/12/2026).
+    Sans acces a GitHub : la version de main."""
+    if etiquettes is None or f"{prefixe}-v{voulue}" in etiquettes:
+        return voulue
+    sorties = [t[len(prefixe) + 2:] for t in etiquettes if re.fullmatch(re.escape(prefixe) + r"-v\d+\.\d+\.\d+", t)]
+    return max(sorties, key=_cle_version) if sorties else voulue
+
+
+def etiquettes_sorties() -> set[str] | None:
+    """Etiquettes des Releases publiees (une par plugin, plus centre-v<version>). None sans acces a GitHub."""
+    releases = _api("repos/droz-lab/plugins/releases?per_page=100")
+    if not isinstance(releases, list):
+        return None
+    return {str(r.get("tag_name")) for r in releases if not r.get("draft")}
+
+
 def publies() -> list[tuple[str, dict]]:
-    """Plugins de main dont l'installeur est sur la page "dernier". Sans acces a GitHub : tous ceux de main."""
+    """Plugins de main dont l'installeur est sur la page "dernier", avec la version de cet installeur (voir
+    version_sortie). Sans acces a GitHub : tous ceux de main, a leur version de main."""
     page = _api("repos/droz-lab/plugins/releases/tags/dernier")
     poses = {f.get("name") for f in page.get("assets", [])} if isinstance(page, dict) and "assets" in page else None
+    etiquettes = etiquettes_sorties()
     out = []
     for dossier, m in metas().items():
         if dossier.startswith("_"):
             continue
         if poses is None or str(m.get("nom")).replace(" ", "-") + "-Setup.exe" in poses:
-            out.append((dossier, m))
+            out.append((dossier, {**m, "version": version_sortie(dossier, str(m.get("version")), etiquettes)}))
     return out
 
 
@@ -591,10 +617,11 @@ def cmd_catalogue(a) -> int:
             "page": f"{DEPOT}/tree/{e.get('branche')}/{e.get('chemin') or 'plugins/' + dossier}",
         })
     centre = meta_centre()
+    version_centre = version_sortie("centre", str(centre.get("version", "")), etiquettes_sorties()) if centre else ""
     catalogue = {
         "format": 1,
         "genere": datetime.datetime.now(datetime.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
-        "centre": {"version": str(centre.get("version", "")), "installeur": f"{DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE}",
+        "centre": {"version": version_centre, "installeur": f"{DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE}",
                    "page": f"{DEPOT}/releases/tag/dernier"},
         "plugins": plugins,
         "atelier": {
