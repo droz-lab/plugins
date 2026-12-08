@@ -43,7 +43,7 @@ Hote::~Hote()
 //==============================================================================
 bool Hote::estCourbes (const juce::PluginDescription& d)
 {
-    return d.manufacturerName.containsIgnoreCase ("Droz") && d.name.containsIgnoreCase ("Courbes");
+    return d.manufacturerName.containsIgnoreCase ("Droz") && (d.name.containsIgnoreCase ("Courbes") || d.name.containsIgnoreCase ("Biocycles"));
 }
 
 namespace
@@ -120,8 +120,8 @@ juce::Array<juce::File> Hote::paquetsDisponibles()
             bool dansUnPaquet = false; // le binaire range dans un paquet (Contents/x86_64-win/...) n'est pas un plugin de plus
             for (auto d = f.getParentDirectory(); d != dossier && d != d.getParentDirectory(); d = d.getParentDirectory())
                 dansUnPaquet = dansUnPaquet || d.hasFileExtension ("vst3");
-            if (dansUnPaquet || f.getFileNameWithoutExtension().containsIgnoreCase ("Courbes"))
-                continue; // dans un paquet, ou Courbes lui-meme
+            if (dansUnPaquet || f.getFileNameWithoutExtension().containsIgnoreCase ("Courbes") || f.getFileNameWithoutExtension().containsIgnoreCase ("Biocycles"))
+                continue; // dans un paquet, ou Courbes / Biocycles lui-meme
             paquets.addIfNotAlreadyThere (f);
         }
     struct ParNom

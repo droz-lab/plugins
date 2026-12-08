@@ -1,6 +1,8 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Specimens.h"
+#include "Panneaux.h"
 
 #include <droz/ui.h>
 
@@ -29,7 +31,8 @@ class BoutonOnglet final : public juce::Button
 {
 public:
     explicit BoutonOnglet (int index);
-    void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc);
+    void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc,
+                   const juce::String& famille);
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
 
 private:
@@ -37,7 +40,7 @@ private:
     bool actif = false, evolution = false, visible = true;
     float valeur = -1.0f; // derniere valeur envoyee (0..1), -1 : rien
     int cc = 0;
-    juce::String cible;
+    juce::String cible, famille;
     bool sortieCc = false;
 };
 
@@ -87,6 +90,34 @@ public:
         if (! e.mods.isPopupMenu())
             juce::TextButton::mouseUp (e);
     }
+};
+
+/** v1.0 : Export MIDI : un clic ecrit le clip dans le dossier Exports, un glisser le depose sur une piste du DAW. */
+class BoutonExport final : public juce::TextButton
+{
+public:
+    std::function<juce::StringArray()> fichiers; // rend le clip et renvoie ses fichiers
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (glisse || e.getDistanceFromDragStart() < 8 || fichiers == nullptr)
+            return;
+        glisse = true;
+        const auto liste = fichiers();
+        if (! liste.isEmpty())
+            juce::DragAndDropContainer::performExternalDragDropOfFiles (liste, false, this);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        const bool etaitGlisse = glisse;
+        glisse = false;
+        if (! etaitGlisse)
+            juce::TextButton::mouseUp (e);
+        else
+            setState (juce::Button::buttonNormal);
+    }
+
+private:
+    bool glisse = false;
 };
 
 /** Petite vue d'une courbe, sans edition (courbe jouee, prochaine courbe). */
@@ -229,6 +260,7 @@ class VueGenerations final : public droz::ui::Visual, public juce::SettableToolt
 public:
     explicit VueGenerations (PluginProcessor&);
     void setActif (int t) noexcept { actif = t; }
+    bool specimensVisibles = true; // v1.0 : reglage "Specimens"
     void draw (juce::Graphics&, juce::Rectangle<float> zone, double secondes) override;
     /** Recupere les valeurs jouees depuis le fil audio (appele par le minuteur de l'editeur). */
     void lire();
@@ -252,6 +284,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
     void rafraichir() { timerCallback(); }
+    void ouvrirPanneau (bool reglages) { reglages ? ouvrirReglages() : lancerTuto(); } // apercu (tests)
 
     // v0.6 : glisser un .vst3 ou un .vstpreset sur Courbes.
     bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
@@ -343,13 +376,13 @@ private:
     // Outils.
     BoutonFleche boutonAnnuler { false }, boutonRetablir { true };
     juce::TextButton boutonCrayon, boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
-        boutonCopier, boutonColler, boutonMulti;
+        boutonCopier, boutonColler;
     // v0.7 : tout muter, tout en solo, toute l'evolution (barres quand ce n'est pas le cas partout).
     BoutonTous toutMute, toutSolo, toutEvol;
     void majTous();
     // Dans chaque onglet : Visible, Solo, Mute.
     std::array<juce::TextButton, nombreOnglets> boutonsVisible, boutonsSolo, boutonsMute;
-    std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute;
+    std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute, attachesEvolutionOnglet;
 
     VueCourbe vue;
     juce::Label aide;
@@ -359,8 +392,9 @@ private:
     void chargerDans (int e, const juce::File& paquet);
     void majChaine();
     void message (const juce::String& texte);
-    std::array<juce::TextButton, Hote::maxPlugins> emplacements;
-    juce::TextButton boutonMap, boutonAjouter, autreFamille, sortieCc;
+    std::array<panneaux::BoutonEmplacement, Hote::maxPlugins> emplacements;
+    panneaux::BoutonMap boutonMap;
+    juce::TextButton boutonAjouter, autreFamille, sortieCc;
     std::array<juce::TextButton, nombreOnglets> boutonsFermer;
     std::unique_ptr<AttacheBouton> attacheSortieCc;
     VueGenerations generations { processor };
@@ -437,6 +471,31 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheEco;
     Reglette ecoCycle, ecoVie;
     juce::Rectangle<int> zoneEco;
+    // v1.0 : tiroirs repliables (tous les reglages restent la, on n'ouvre que ce qui sert).
+    enum class Tiroir : int { forme = 0, sortie, evolution, memoire, parties };
+    static constexpr int nombreTiroirs = 5;
+    bool tiroirOuvert (Tiroir i) const noexcept { return (processor.tiroirs.load() >> static_cast<int> (i)) & 1; }
+    void ouvrirTiroir (Tiroir i, bool ouvert = true);
+    std::array<juce::TextButton, nombreTiroirs> boutonsTiroirs;
+    void majTiroirs();
+    BoutonExport boutonExporter;
+    juce::TextButton sortiesAuto, boutonEcoAide;
+    Reglette ecoDensite;
+    juce::Label nomPas;
+    // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.
+    panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
+    std::unique_ptr<panneaux::Reglages> panneauReglages;
+    std::unique_ptr<panneaux::Tuto> tuto;
+    void ouvrirReglages();
+    void lancerTuto();
+    void suivreTuto();
+    void appliquerPreferences (bool taille);
+    juce::Rectangle<int> zoneTuto (int etape) const;
+    juce::Rectangle<int> zoneLogique;
+    int tutoVersionCourbe = -1;
+    float tutoPhase = -1.0f;
+    void exporterClic();
+    juce::StringArray exporterFichiers();
     // v0.8 : la fenetre se redimensionne d'un bloc : tout est dessine a l'echelle `zoom` (1 = 1400 x 1000).
     float zoom = 1.0f;
     void repaintLogique (juce::Rectangle<int> r) { repaint (r.toFloat().transformedBy (juce::AffineTransform::scale (zoom)).getSmallestIntegerContainer()); }
