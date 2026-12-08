@@ -38,3 +38,4 @@ void essaisContrechant (const std::filesystem::path& exemples, const std::filesy
 void essaisNappe (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // nappe (etape AN)
 void essaisBend (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // pitch bend de la melodie, lettres de la forme
 void essaisGrille (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // grille texte en degres (etape BB)
+void essaisRetouche (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // retouches faites dans Live (etape BE)

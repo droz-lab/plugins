@@ -9,6 +9,7 @@
 #include "compost/modulation.h"
 #include "compost/ornements.h"
 #include "compost/progression.h"
+#include "compost/retouche.h"
 #include "compost/savoir.h"
 #include "compost/voix.h"
 
@@ -142,6 +143,11 @@ struct Recette
 
     // Section "roles" (paliers/PALIER-3.md, etape M) : lignes posees sur les accords. Vide : les fichiers d'avant.
     Roles roles;
+
+    // Etape BE (regle retouche-ligne) : "retouches", les lignes rejouees telles quelles a la place de celles du role (un
+    // clip retouche dans Live et relu). Le role est pose ; sa ligne n'est pas composee, ni nuancee ni eclaircie ; les
+    // roles composes apres lui et la critique se refont autour. Vide : comme avant, a l'octet.
+    std::vector<Retouche> retouches;
 };
 
 // Etape AL (regle batterie-mesures). La mesure de la recette : numerateur et denominateur (temps/4 sans "mesureNum").

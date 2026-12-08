@@ -34,11 +34,16 @@
 //        compost grille <recette.json> [--moderne] [--savoir <dossier>]
 // La grille de chaque section, telle que la piece la joue (accords tires compris) : "A : i | VI | III | VII". Relue
 // par --grille ou le champ "grille" d'une section, elle redonne les memes accords. --moderne : chiffrage moderne.
+//        compost <recette.json> --retouche <clip.mid> [--role <role>] [--sortie <dossier>] [--savoir <dossier>]
+// Etape BE (regles retouche-*) : un clip retouche dans Live est relu ; ses notes vont a leur role (nom de piste, canal
+// de la table des sorties, sinon --role, "melodie" par defaut) : un role ligne joue les notes du clip, les accords sont
+// reconnus case par case et leurs notes imposees ; la piece se recompose autour. Ce qui a ete fait s'ecrit sur la sortie.
 // Le serveur MCP (outils/mcp/) appelle ces commandes.
 #include "compost/critique.h"
 #include "compost/familles.h"
 #include "compost/formes.h"
 #include "compost/grille.h"
+#include "compost/retouche.h"
 #include "compost/navigateur.h"
 #include "compost/recette.h"
 #include "compost/version.h"
@@ -467,6 +472,9 @@ int main (int argc, char** argv)
     std::vector<std::string> mots;  // arguments de la commande
     std::string grille;             // etape BB : --grille
     bool grilleDonnee = false, moderne = false, sectionDonnee = false;
+    std::filesystem::path clipRetouche; // etape BE : --retouche
+    std::string roleRetouche = "melodie";
+    bool roleDonne = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -491,6 +499,13 @@ int main (int argc, char** argv)
                 sectionDonnee = true;
             if (a == "--k")
                 optionsCatalogue = true;
+        }
+        else if (a == "--retouche" && valeur)
+            clipRetouche = argv[++i];
+        else if (a == "--role" && valeur)
+        {
+            roleRetouche = argv[++i];
+            roleDonne = true;
         }
         else if (a == "--grille" && i + 1 < argc)
         {
@@ -561,6 +576,11 @@ int main (int argc, char** argv)
     const bool listeur = commande == "catalogue" || commande == "navigateur";
     if (sectionDonnee && ! listeur && ! grilleDonnee)
         optionsCatalogue = true;
+    if ((! clipRetouche.empty() || roleDonne) && (! commande.empty() || clipRetouche.empty() || ! compost::roleRetouchable (roleRetouche)))
+    {
+        std::cerr << "--retouche <clip.mid> [--role basse|accords|arpege|melodie|nappe|contrechant|batterie] : seulement avec compost <recette.json>\n";
+        return 2;
+    }
     if ((grilleDonnee && ! commande.empty()) || (moderne && commande != "grille"))
     {
         std::cerr << (grilleDonnee && ! commande.empty() ? "--grille : seulement avec compost <recette.json>"
@@ -615,7 +635,8 @@ int main (int argc, char** argv)
                      "        compost formes [<profil>...] [--savoir <dossier>]\n"
                      "        compost critique <recette.json> [--savoir <dossier>]\n"
                      "        compost <recette.json> --grille \"<grille>\" [--section <rang>] [--sortie <dossier>] [--savoir <dossier>]\n"
-                     "        compost grille <recette.json> [--moderne] [--savoir <dossier>]\n";
+                     "        compost grille <recette.json> [--moderne] [--savoir <dossier>]\n"
+                     "        compost <recette.json> --retouche <clip.mid> [--role <role>] [--sortie <dossier>] [--savoir <dossier>]\n";
         return 2;
     }
 
@@ -670,11 +691,46 @@ int main (int argc, char** argv)
                                        etiquettesDonnees ? &etiquettes : nullptr);
         return afficherCatalogue (base, *lu.valeur, static_cast<size_t> (section), k, filtre, filtreFamille);
     }
-    const auto c = compost::composer (base, *lu.valeur);
+    auto c = compost::composer (base, *lu.valeur);
     if (! c)
     {
         std::cerr << recette.string() << " : " << c.erreur << "\n";
         return 1;
+    }
+    if (! clipRetouche.empty()) // etape BE : les roles du clip, les lignes d'abord, les accords ensuite (sur la piece d'avant)
+    {
+        std::ifstream fc (clipRetouche, std::ios::binary);
+        const std::vector<std::uint8_t> octets ((std::istreambuf_iterator<char> (fc)), std::istreambuf_iterator<char>());
+        const auto clip = compost::lireClip (octets);
+        if (! fc || ! clip)
+        {
+            std::cerr << clipRetouche.string() << " : " << (clip ? std::string ("fichier introuvable ou illisible") : clip.erreur) << "\n";
+            return 1;
+        }
+        const auto roles = compost::separerRoles (clip, roleRetouche);
+        std::vector<compost::NoteClip> basse;
+        for (const auto& r : roles)
+            if (r.role == "basse")
+                basse = r.notes;
+        auto r = *lu.valeur;
+        for (const auto& x : roles)
+        {
+            const auto fait = x.role == "accords" ? compost::retoucherAccords (base, r, c, x.notes, basse)
+                                                  : compost::retoucherLigne (base, r, x.role, x.notes);
+            if (! fait.erreur.empty())
+            {
+                std::cerr << clipRetouche.string() << " : " << fait.erreur << "\n";
+                return 1;
+            }
+            for (const auto& t : fait.remarques)
+                std::cout << x.role << " : " << t << "\n";
+        }
+        c = compost::composer (base, r);
+        if (! c)
+        {
+            std::cerr << clipRetouche.string() << " : la piece retouchee ne se compose pas : " << c.erreur << "\n";
+            return 1;
+        }
     }
     if (commande == "critique")
         return afficherCritique (base, c);
