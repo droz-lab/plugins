@@ -17,6 +17,10 @@ void Master::prepare (double sampleRate, int maxBlock)
     reverb.prepare (sr, maxBloc);
     limiteur.prepare (sr);
     haas.prepare (sr);
+    hauteur.prepare (sr);
+    mouilleHauteur.prepare (sr, 30.0f, 0.0f);
+    pitchHz.prepare (sr, 30.0f, 0.0f);
+    pitchDemi.prepare (sr, 30.0f, 0.0f);
     const ReglagesMaster r;
     onTs.prepare (sr, 10.0f, 0.0f);
     onComp.prepare (sr, 10.0f, 0.0f);
@@ -48,6 +52,7 @@ void Master::reset()
     sat.reset();
     clipper.reset();
     haas.reset();
+    hauteur.reset();
     limiteur.reset();
 }
 
@@ -75,7 +80,7 @@ void Master::process (float* g, float* d, int n, const ReglagesMaster& r) noexce
     juce::AudioBuffer<float> vue (canaux, 2, n);
 
     // Modules dans l'ordre choisi (ordre invalide : ordre de depart).
-    const std::uint32_t ordre = ordreValide (r.ordre) ? r.ordre : ordreDefaut;
+    const Ordre ordre = ordreValide (r.ordre) ? r.ordre : ordreDefaut;
     for (int place = 0; place < nbModules; ++place)
         module (moduleA (ordre, place), g, d, n, r, vue);
 
@@ -241,6 +246,29 @@ void Master::module (int m, float* g, float* d, int n, const ReglagesMaster& r, 
                 d[i] += on * (hd - d[i]);
             }
             break;
+
+        case Module::hauteur:
+        {
+            // Neutre a 0 : le mouille retombe a zero, et un changement de mode passe par le sec.
+            const bool actif = r.pitchOn && (r.pitchMode == 0 ? std::abs (r.pitchFreq) > 0.05f : std::abs (r.pitchDemi) > 0.005f);
+            const float cible = actif && r.pitchMode == modeHauteur ? std::clamp (r.pitchMix, 0.0f, 1.0f) : 0.0f;
+            for (int i = 0; i < n; ++i)
+            {
+                const float w = mouilleHauteur.next (cible);
+                const float hz = pitchHz.next (std::clamp (r.pitchFreq, -500.0f, 500.0f));
+                const float st = pitchDemi.next (std::clamp (r.pitchDemi, -12.0f, 12.0f));
+                float hg = g[i], hd = d[i];
+                hauteur.traite (hg, hd, modeHauteur, hz, st);
+                g[i] += w * (hg - g[i]);
+                d[i] += w * (hd - d[i]);
+            }
+            if (r.pitchMode != modeHauteur && mouilleHauteur.s.current() < 1.0e-4f)
+            {
+                modeHauteur = std::clamp (r.pitchMode, 0, 1);
+                hauteur.reset();
+            }
+            break;
+        }
 
         case Module::clipper:
         {

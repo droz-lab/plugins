@@ -22,14 +22,15 @@
 namespace pf
 {
 /** Modules deplacables de la chaine (le gain d'entree reste en tete, la sortie et le limiteur a la fin). */
-enum class Module : std::uint8_t { transient = 0, eq, comp, ott, sat, reverb, haas, clipper };
-inline constexpr int nbModules = 8;
+enum class Module : std::uint8_t { transient = 0, eq, comp, ott, sat, reverb, haas, clipper, hauteur };
+inline constexpr int nbModules = 9;
 
-/** Ordre de la chaine, 4 bits par module (nibble i = module a la place i). */
-inline constexpr std::uint32_t ordreDefaut = 0x76543210u;
-inline int moduleA (std::uint32_t ordre, int place) noexcept { return static_cast<int> ((ordre >> (4 * place)) & 0xFu); }
-/** Vrai si l'ordre contient chaque module une fois. */
-inline bool ordreValide (std::uint32_t ordre) noexcept
+/** Ordre de la chaine, 4 bits par module (nibble i = module a la place i). La hauteur part en tete. */
+using Ordre = std::uint64_t;
+inline constexpr Ordre ordreDefaut = 0x765432108ull;
+inline int moduleA (Ordre ordre, int place) noexcept { return static_cast<int> ((ordre >> (4 * place)) & 0xFu); }
+/** Vrai si l'ordre contient chaque module une fois (et rien au-dela). */
+inline bool ordreValide (Ordre ordre) noexcept
 {
     int vu = 0;
     for (int i = 0; i < nbModules; ++i)
@@ -39,12 +40,34 @@ inline bool ordreValide (std::uint32_t ordre) noexcept
             return false;
         vu |= 1 << m;
     }
-    return true;
+    return (ordre >> (4 * nbModules)) == 0;
+}
+/** Ordre lu dans un etat : les anciens ordres a 8 modules (sans la hauteur) recoivent la hauteur en tete. */
+inline Ordre ordreDepuisEtat (std::int64_t v) noexcept
+{
+    const auto o = static_cast<Ordre> (v);
+    if (ordreValide (o))
+        return o;
+    const auto ancien = o & 0xFFFFFFFFull;
+    if ((o >> 32) == 0 && ancien != 0)
+    {
+        int vu = 0;
+        bool ok = true;
+        for (int i = 0; i < 8 && ok; ++i)
+        {
+            const int m = moduleA (ancien, i);
+            ok = m < 8 && (vu & (1 << m)) == 0;
+            vu |= 1 << m;
+        }
+        if (ok)
+            return (ancien << 4) | static_cast<Ordre> (Module::hauteur);
+    }
+    return ordreDefaut;
 }
 
 struct ReglagesMaster
 {
-    std::uint32_t ordre = ordreDefaut;
+    Ordre ordre = ordreDefaut;
     float entreeDb = 0.0f;
     bool tsOn = true;
     float tsAttaque = 0.0f, tsMaintien = 0.0f;
@@ -66,6 +89,9 @@ struct ReglagesMaster
     float clipEntree = 0.0f, clipSeuil = 0.0f, clipGenou = 0.0f;
     bool limOn = true;
     float limPlafond = -0.3f, limSeuil = 0.0f;
+    bool pitchOn = true;
+    int pitchMode = 0; // 0 : frequency shifter, 1 : pitch shifter
+    float pitchFreq = 0.0f, pitchDemi = 0.0f, pitchMix = 1.0f;
     float sortieDb = 0.0f;
 };
 
@@ -126,10 +152,12 @@ private:
     ccb::ReverbProcessor reverb;
     Clipper clipper;
     Haas haas;
+    Hauteur hauteur;
     Limiteur limiteur;
 
-    Lisse onTs, onComp, onSat, onClip, onHaas, tsA, tsM, compGain, satDrive, satMix, clipEntree, clipSeuil, clipGenou, entree,
+    Lisse onTs, onComp, onSat, onClip, onHaas, mouilleHauteur, pitchHz, pitchDemi, tsA, tsM, compGain, satDrive, satMix, clipEntree, clipSeuil, clipGenou, entree,
         sortie, plafond, seuilLim;
     Mesures* mesures = nullptr;
+    int modeHauteur = 0;
 };
 } // namespace pf

@@ -326,9 +326,35 @@ void PluginProcessor::aleaCourbe (int quelle)
         pf::aleaAccents (*f, sigDen.load(), graine);
     else if (quelle == 1)
         pf::aleaPitchs (*f, graine);
-    else
+    else if (quelle == 2)
         pf::aleaSerres (*f, graine);
+    else
+        pf::aleaHaas (*f, graine);
     definirFill (*f, true);
+}
+
+void PluginProcessor::effetsAuHasard()
+{
+    const auto graine = static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (0x7fffffff));
+    for (const auto& t : pf::tirerEffets (params.chaos(), graine))
+        if (auto* prm = apvts.getParameter (t.id))
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 (t.valeur));
+            prm->endChangeGesture();
+        }
+}
+
+void PluginProcessor::effetsAuDepart()
+{
+    for (const auto* id : pf::idsEffets())
+        if (auto* prm = apvts.getParameter (id))
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->getDefaultValue());
+            prm->endChangeGesture();
+        }
+    ordre.store (pf::ordreDefaut);
 }
 
 void PluginProcessor::remplacerSon (int ancien, int nouveau)
@@ -553,8 +579,8 @@ void PluginProcessor::chargerEtat (const juce::ValueTree& racine, bool depuisPre
     }
 
     {
-        const auto o = static_cast<std::uint32_t> (static_cast<juce::int64> (racine.getProperty ("ordre_effets", static_cast<juce::int64> (pf::ordreDefaut))));
-        ordre.store (pf::ordreValide (o) ? o : pf::ordreDefaut);
+        // Ancien etat a 8 modules : la hauteur est ajoutee en tete (pf::ordreDepuisEtat).
+        ordre.store (pf::ordreDepuisEtat (static_cast<juce::int64> (racine.getProperty ("ordre_effets", static_cast<juce::int64> (pf::ordreDefaut)))));
     }
     const auto etatParams = racine.getChildWithName (apvts.state.getType());
     if (etatParams.isValid())

@@ -426,6 +426,8 @@ juce::ValueTree Pool::reglagesEnArbre (const ReglagesSon& r)
     plage ("env_d", r.envD);
     plage ("env_r", r.envR);
     plage ("volume", r.volume);
+    plage ("env_s", r.envS);
+    plage ("haas", r.haas);
     return v;
 }
 
@@ -467,6 +469,8 @@ ReglagesSon Pool::reglagesDepuis (const juce::ValueTree& v)
     plage ("env_d", r.envD, b::envDMin, b::envDMax, 1.0f);
     plage ("env_r", r.envR, b::envRMin, b::envRMax, 1.0f);
     plage ("volume", r.volume, b::volumeMin, b::volumeMax, 24.0f);
+    plage ("env_s", r.envS, 0.0f, 1.0f, 1.0f);
+    plage ("haas", r.haas, -b::haasMax, b::haasMax, b::haasMax);
     return r;
 }
 

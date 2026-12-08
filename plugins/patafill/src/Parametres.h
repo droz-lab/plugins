@@ -21,6 +21,9 @@ inline constexpr const char* verrou = "verrou";
 inline constexpr const char* veloSens = "velo_sens";
 inline constexpr const char* mutation = "mutation";
 inline constexpr const char* sonsMax = "sons_max";
+inline constexpr const char* genPitch = "gen_pitch";
+inline constexpr const char* genSerre = "gen_serre";
+inline constexpr const char* genHaas = "gen_haas";
 // Master
 inline constexpr const char* tsOn = "ts_on";
 inline constexpr const char* tsAttaque = "ts_attaque";
@@ -70,11 +73,29 @@ inline constexpr const char* limOn = "lim_on";
 inline constexpr const char* limPlafond = "lim_plafond";
 inline constexpr const char* limSeuil = "lim_seuil";
 inline constexpr const char* sortie = "sortie";
+inline constexpr const char* pitchOn = "pitch_on";
+inline constexpr const char* pitchMode = "pitch_mode";
+inline constexpr const char* pitchFreq = "pitch_freq";
+inline constexpr const char* pitchDemi = "pitch_demi";
+inline constexpr const char* pitchMix = "pitch_mix";
+inline constexpr const char* chaos = "chaos";
 } // namespace pf::ids
 
 namespace pf
 {
 juce::AudioProcessorValueTreeState::ParameterLayout creerParametres();
+
+/** Un reglage d'effet tire par le bouton Random (valeur reelle, dans l'unite du parametre). */
+struct TirageEffet
+{
+    const char* id;
+    float valeur;
+};
+/** Random des effets : tirage gaussien autour de l'etat de depart, largeur suivant chaos (0..1). Jamais le limiteur,
+    le clipper ni l'EQ ; reverb discrete, compresseur jamais sous -15 dB. Deterministe pour une graine donnee. */
+std::vector<TirageEffet> tirerEffets (float chaos, std::uint32_t graine);
+/** Identifiants remis a leur valeur de depart par Reset (toute la page Effets, sauf Chaos). */
+const std::vector<const char*>& idsEffets();
 
 /** Lecture des parametres, sans verrou (valeurs atomiques de l'APVTS). */
 class LecteurParametres
@@ -83,7 +104,7 @@ public:
     explicit LecteurParametres (juce::AudioProcessorValueTreeState& apvts);
     ParamsGen generation() const noexcept;
     /** Reglages du master ; `ordre` vient de l'etat (pas un parametre). */
-    ReglagesMaster master (std::uint32_t ordre = ordreDefaut) const noexcept;
+    ReglagesMaster master (Ordre ordre = ordreDefaut) const noexcept;
     float swing() const noexcept { return swingP->load() * 0.01f; }
     int mode() const noexcept { return static_cast<int> (modeP->load()); }
     bool verrou() const noexcept { return verrouP->load() > 0.5f; }
@@ -91,6 +112,7 @@ public:
     float mutation() const noexcept { return mutationP->load() * 0.01f; }
     bool reverbAllumee() const noexcept { return revOnP->load() > 0.5f; }
     float reverbDuree() const noexcept { return revDureeP->load(); }
+    float chaos() const noexcept { return chaosP->load() * 0.01f; }
 
 private:
     std::atomic<float>* p (const char* id) const;
@@ -100,6 +122,7 @@ private:
         *compRatioP, *compAttP, *compRelP, *compGainP, *ottOnP, *ottMixP, *ottProfP, *satOnP, *satDriveP, *satMixP, *revOnP,
         *revDureeP, *revTailleP, *revMixP, *clipOnP, *limOnP, *limPlafondP, *sortieP, *sonsMaxP, *entreeP;
     std::atomic<float>*eqB1qP, *eqB2qP, *eqPbP, *eqPhP, *compGenouP, *ottTempsP, *ottEntreeP, *ottSortieP, *revPreP, *limSeuilP;
+    std::atomic<float>*genPitchP, *genSerreP, *genHaasP, *pitchOnP, *pitchModeP, *pitchFreqP, *pitchDemiP, *pitchMixP, *chaosP;
     std::atomic<float>*revLargP, *revAmortiP, *haasOnP, *haasRetP, *clipEntP, *clipSeuilP, *clipGenouP;
 };
 } // namespace pf

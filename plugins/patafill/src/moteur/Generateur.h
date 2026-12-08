@@ -36,6 +36,12 @@ void trierCoups (Fill& f) noexcept;
 void aleaAccents (Fill& f, int sigDen, std::uint32_t graine) noexcept;
 void aleaPitchs (Fill& f, std::uint32_t graine) noexcept;
 void aleaSerres (Fill& f, std::uint32_t graine) noexcept;
+void aleaHaas (Fill& f, std::uint32_t graine) noexcept;
+
+/** Index du coup qui occupe l'instant `tic` (sa case le couvre), -1 si le pas est libre. `sauf` : coup ignore. */
+int coupA (const Fill& f, int tic, int sauf = -1) noexcept;
+/** Premier pas libre de la grille du fill a partir de `depuis` (compris), -1 s'il n'y en a pas. */
+int pasLibre (const Fill& f, int depuis) noexcept;
 
 /** Remplace le son `ancien` par `nouveau` dans tous ses coups (valeurs aleatoires retirees pour le nouveau son). */
 void remplacerSon (Fill& f, int ancien, int nouveau, const InfoPool& pool) noexcept;

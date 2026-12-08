@@ -35,6 +35,8 @@ struct ReglagesSon
     Plage envD { 4000.0f, 0.0f };
     Plage envR { 60.0f, 0.0f };
     Plage volume { 0.0f, 0.0f };
+    Plage envS { 1.0f, 0.0f }; // niveau de maintien 0..1 (0 = forme pointue ; alea en fraction)
+    Plage haas { 0.0f, 0.0f }; // ms, -20..20 : < 0 la gauche est retardee, > 0 la droite (alea = ecart type)
 };
 
 // Bornes des reglages par son (interface, tirages, etat).
@@ -44,6 +46,7 @@ inline constexpr float pitchMax = 12.0f, largeurMax = 12.0f;
 inline constexpr float coupureMin = 20.0f, coupureMax = 20000.0f, coupureAleaMax = 4.0f;
 inline constexpr float envAMax = 200.0f, envDMin = 5.0f, envDMax = 4000.0f, envRMin = 2.0f, envRMax = 2000.0f;
 inline constexpr float volumeMin = -48.0f, volumeMax = 12.0f;
+inline constexpr float haasMax = 20.0f;
 } // namespace bornes
 
 //==============================================================================
@@ -85,10 +88,12 @@ struct Coup
     // Pitch (demi-tons) et tightness (-1..1) des repetitions 2 a 4 d'un ratchet ; la premiere suit les courbes du fill.
     float pitchRatchet[4] {};
     float serreRatchet[4] {};
+    float haasRatchet[4] {}; // ms
 
     // Tirages
     float pitch = 0.0f, coupeBas = 20.0f, coupeHaut = 20000.0f;
     float envA = 0.0f, envD = 4000.0f, envR = 60.0f, volumeDb = 0.0f;
+    float envS = 1.0f, haas = 0.0f;
 };
 
 struct Fill
@@ -105,6 +110,7 @@ struct Fill
     // Courbes par pas de grille (meme nombre de pas que les accents) : pitch en demi-tons, tightness -1..1.
     float pitchs[maxAccents] {};
     float serres[maxAccents] {};
+    float haass[maxAccents] {}; // Haas par pas, en ms (-20..20)
 
     int pasA (int tic) const noexcept
     {
@@ -116,6 +122,7 @@ struct Fill
     /** Pitch et tightness de la repetition k (0..3) du coup c. */
     float pitchDe (const Coup& c, int k) const noexcept { return k == 0 ? pitchs[pasA (c.tic)] : c.pitchRatchet[k & 3]; }
     float serreDe (const Coup& c, int k) const noexcept { return k == 0 ? serres[pasA (c.tic)] : c.serreRatchet[k & 3]; }
+    float haasDe (const Coup& c, int k) const noexcept { return k == 0 ? haass[pasA (c.tic)] : c.haasRatchet[k & 3]; }
 
     float accentA (int tic) const noexcept { return nbAccents <= 0 ? 1.0f : accents[pasA (tic)]; }
 };
@@ -134,6 +141,7 @@ struct ParamsGen
     float ratchetProb = 0.15f;
     int ratchetMax = 4;
     int sonsMax = maxSonsFill;
+    bool genPitch = false, genSerre = false, genHaas = false; // la generation tire aussi ces courbes
     int sigNum = 4, sigDen = 4;
 };
 } // namespace pf

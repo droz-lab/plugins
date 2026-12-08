@@ -43,6 +43,7 @@ juce::ValueTree fillEnArbre (const Fill& f)
     v.setProperty ("accents", acc.joinIntoString (","), nullptr);
     v.setProperty ("pitchs", liste (f.pitchs, f.nbAccents), nullptr);
     v.setProperty ("serres", liste (f.serres, f.nbAccents), nullptr);
+    v.setProperty ("haas", liste (f.haass, f.nbAccents), nullptr);
     for (int i = 0; i < f.nbCoups; ++i)
     {
         const auto& c = f.coups[i];
@@ -62,6 +63,9 @@ juce::ValueTree fillEnArbre (const Fill& f)
         t.setProperty ("vol", c.volumeDb, nullptr);
         t.setProperty ("pitch_r", liste (c.pitchRatchet, 4), nullptr);
         t.setProperty ("serre_r", liste (c.serreRatchet, 4), nullptr);
+        t.setProperty ("haas_r", liste (c.haasRatchet, 4), nullptr);
+        t.setProperty ("env_s", c.envS, nullptr);
+        t.setProperty ("haas", c.haas, nullptr);
         v.appendChild (t, nullptr);
     }
     return v;
@@ -84,6 +88,7 @@ bool fillDepuis (const juce::ValueTree& v, Fill& f, int nbSons)
             n.accents[n.nbAccents++] = fini (a.getFloatValue(), 1.0f, 0.0f, 1.0f);
     lireListe (v.getProperty ("pitchs"), n.pitchs, n.nbAccents, -12.0f, 12.0f);
     lireListe (v.getProperty ("serres"), n.serres, n.nbAccents, -1.0f, 1.0f);
+    lireListe (v.getProperty ("haas"), n.haass, n.nbAccents, -bornes::haasMax, bornes::haasMax);
     for (const auto& t : v)
     {
         if (! t.hasType ("COUP") || n.nbCoups >= maxCoups)
@@ -118,6 +123,9 @@ bool fillDepuis (const juce::ValueTree& v, Fill& f, int nbSons)
         c.volumeDb = fini (t.getProperty ("vol", 0.0f), 0.0f, -48.0f, 12.0f);
         lireListe (t.getProperty ("pitch_r"), c.pitchRatchet, 4, -12.0f, 12.0f);
         lireListe (t.getProperty ("serre_r"), c.serreRatchet, 4, -1.0f, 1.0f);
+        lireListe (t.getProperty ("haas_r"), c.haasRatchet, 4, -bornes::haasMax, bornes::haasMax);
+        c.envS = fini (t.getProperty ("env_s", 1.0f), 1.0f, 0.0f, 1.0f);
+        c.haas = fini (t.getProperty ("haas", 0.0f), 0.0f, -bornes::haasMax, bornes::haasMax);
         n.coups[n.nbCoups++] = c;
     }
     f = n;

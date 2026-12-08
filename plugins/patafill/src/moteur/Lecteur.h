@@ -28,6 +28,8 @@ struct Voix
     float gain = 1.0f;
     std::int64_t age = 0;
     int aEch = 0, dEch = 0, rEch = 1, retard = 0;
+    float maintien = 1.0f;      // niveau apres le decay (0 = forme pointue)
+    double decalG = 0.0, decalD = 0.0; // Haas : retard de chaque canal, en echantillons du fichier
     bool hp = false, lp = false;
     droz::FiltreSVF svfHp, svfLp;
     std::uint64_t ordre = 0;
@@ -66,10 +68,11 @@ private:
     {
         std::int64_t t = 0;
         int coup = 0;
-        float gain = 1.0f, pitch = 0.0f, serre = 0.0f;
+        float gain = 1.0f, pitch = 0.0f, serre = 0.0f, haas = 0.0f;
     };
 
-    void demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool, float pitchPlus = 0.0f, float serre = 0.0f) noexcept;
+    void demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool, float pitchPlus = 0.0f, float serre = 0.0f,
+                       float haasPlus = 0.0f) noexcept;
     void rendreVoix (Voix& v, float* g, float* d, int n) noexcept;
 
     double sr = 48000.0;

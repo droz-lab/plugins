@@ -55,6 +55,7 @@ void Lecteur::lancer (const Fill& f, const DonneesPool& pool, double bpm, float 
             e.gain = base * (k == 0 ? 1.0f : std::pow (0.88f, static_cast<float> (k)));
             e.pitch = fill.pitchDe (c, k);
             e.serre = fill.serreDe (c, k);
+            e.haas = fill.haasDe (c, k);
             evts[nbEvts++] = e;
         }
     }
@@ -86,10 +87,13 @@ void Lecteur::ecouter (int son, const DonneesPool& pool, int decalage) noexcept
     c.envD = r.envD.base;
     c.envR = r.envR.base;
     c.volumeDb = r.volume.base;
+    c.envS = r.envS.base;
+    c.haas = r.haas.base;
     demarrerVoix (c, dbEnGain (c.volumeDb) * 0.9f, decalage, pool);
 }
 
-void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool, float pitchPlus, float serre) noexcept
+void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool, float pitchPlus, float serre,
+                            float haasPlus) noexcept
 {
     if (c.son >= pool.info.nb)
         return;
@@ -151,6 +155,11 @@ void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const Donne
     v->aEch = std::max (8, static_cast<int> (c.envA * 0.001 * sr));
     v->dEch = std::max (1, static_cast<int> (c.envD * 0.001 * sr));
     v->rEch = std::max (8, static_cast<int> (c.envR * 0.001 * sr));
+    v->maintien = std::clamp (c.envS, 0.0f, 1.0f);
+    // Haas : un canal part plus tard (lecture decalee dans le fichier, aucune ligne a retard).
+    const double haas = std::clamp (static_cast<double> (c.haas + haasPlus), -20.0, 20.0) * 0.001 * sr * v->pas;
+    v->decalG = haas < 0.0 ? -haas : 0.0;
+    v->decalD = haas > 0.0 ? haas : 0.0;
     // Filtre : coupe-bas et coupe-haut 12 dB/oct (Butterworth), chacun saute quand il est grand ouvert.
     v->hp = c.coupeBas > 22.0f;
     v->lp = c.coupeHaut < 19500.0f;
@@ -167,13 +176,28 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
     for (; i < n; ++i)
     {
         // Enveloppe : attaque lineaire, maintien (decay), relache exponentielle qui finit a zero.
+        // Enveloppe : attaque lineaire, decay de 1 vers le niveau de maintien (exponentiel ; maintien a 1 = palier),
+        // relache exponentielle qui finit a zero. Haas : la relache attend le canal retarde.
         float env;
         if (v.age < v.aEch)
             env = static_cast<float> (v.age) / static_cast<float> (v.aEch);
         else if (v.age < v.aEch + v.dEch)
-            env = 1.0f;
+        {
+            if (v.maintien >= 0.999f)
+                env = 1.0f;
+            else
+            {
+                const float x = static_cast<float> (v.age - v.aEch) / static_cast<float> (v.dEch);
+                env = v.maintien + (1.0f - v.maintien) * std::exp (-4.6f * x) * (1.0f - x);
+            }
+        }
         else
         {
+            if (v.maintien <= 0.0f)
+            {
+                v.active = false;
+                return;
+            }
             const auto r = static_cast<float> (v.age - v.aEch - v.dEch);
             if (r >= static_cast<float> (v.rEch))
             {
@@ -181,7 +205,7 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
                 return;
             }
             const float x = r / static_cast<float> (v.rEch);
-            env = std::exp (-4.6f * x) * (1.0f - x);
+            env = v.maintien * std::exp (-4.6f * x) * (1.0f - x);
         }
 
         // Lecture interpolee (Hermite 4 points), bornee a la region.
@@ -195,24 +219,37 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
             const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
             return ((c3 * fr + c2) * fr + c1) * fr + x0;
         };
-        float sg = hermite (lit (v.g, ip - 1), lit (v.g, ip), lit (v.g, ip + 1), lit (v.g, ip + 2));
-        float sd = v.d == v.g ? sg : hermite (lit (v.d, ip - 1), lit (v.d, ip), lit (v.d, ip + 1), lit (v.d, ip + 2));
+        float sg, sd;
+        if (v.decalG <= 0.0 && v.decalD <= 0.0)
+        {
+            sg = hermite (lit (v.g, ip - 1), lit (v.g, ip), lit (v.g, ip + 1), lit (v.g, ip + 2));
+            sd = v.d == v.g ? sg : hermite (lit (v.d, ip - 1), lit (v.d, ip), lit (v.d, ip + 1), lit (v.d, ip + 2));
+        }
+        else
+        {
+            // Un canal lu plus tot dans le fichier (decale), interpolation lineaire suffisante (20 ms au plus).
+            auto litDecale = [&lit] (const float* s, double p) {
+                const auto k = static_cast<std::int64_t> (std::floor (p));
+                const auto t = static_cast<float> (p - static_cast<double> (k));
+                return lit (s, k) + t * (lit (s, k + 1) - lit (s, k));
+            };
+            sg = litDecale (v.g, v.pos - v.decalG);
+            sd = litDecale (v.d, v.pos - v.decalD);
+        }
 
         // Fondus : celui du son (entree), et en fin de region le plus long du son et de 3 ms (rien ne claque).
-        const double reste = v.fin - v.pos;
-        if (reste < v.fondu)
-        {
-            const float k = static_cast<float> (std::max (0.0, reste / v.fondu));
-            sg *= k;
-            sd *= k;
-        }
-        const double ecoule = v.pos - v.debut;
-        if (ecoule < v.fonduDebut)
-        {
-            const float k = static_cast<float> (std::max (0.0, ecoule / v.fonduDebut));
-            sg *= k;
-            sd *= k;
-        }
+        auto fondus = [&v] (double p) {
+            float k = 1.0f;
+            const double reste = v.fin - p;
+            if (reste < v.fondu)
+                k *= static_cast<float> (std::clamp (reste / v.fondu, 0.0, 1.0));
+            const double ecoule = p - v.debut;
+            if (ecoule < v.fonduDebut)
+                k *= static_cast<float> (std::clamp (ecoule / v.fonduDebut, 0.0, 1.0));
+            return k;
+        };
+        sg *= fondus (v.pos - v.decalG);
+        sd *= fondus (v.pos - v.decalD);
 
         if (v.hp)
         {
@@ -247,7 +284,7 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
 
         v.pos += v.pas;
         ++v.age;
-        if (v.pos >= v.fin)
+        if (v.pos >= v.fin + std::max (v.decalG, v.decalD))
         {
             v.active = false;
             return;
@@ -269,7 +306,7 @@ void Lecteur::process (float* g, float* d, int n, const DonneesPool& pool) noexc
             const auto& e = evts[prochain];
             const int decalage = static_cast<int> (std::max<std::int64_t> (0, e.t - horloge));
             const auto& c = fill.coups[e.coup];
-            demarrerVoix (c, e.gain, decalage, pool, e.pitch, e.serre);
+            demarrerVoix (c, e.gain, decalage, pool, e.pitch, e.serre, e.haas);
             ++prochain;
         }
         horloge += n;

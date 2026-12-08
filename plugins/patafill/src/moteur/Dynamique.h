@@ -242,6 +242,104 @@ private:
 };
 
 //==============================================================================
+/** Hauteur globale. Frequency shifter : transformee de Hilbert par deux chaines de passe-tout (Niemitalo),
+    puis modulation en quadrature. Pitch shifter : deux lectures d'une ligne a retard qui glissent,
+    fondu sin^2 sur une fenetre de 40 ms. A 0 Hz / 0 demi-ton le module laisse passer le signal sec. */
+class Hauteur
+{
+public:
+    void prepare (double sr)
+    {
+        fs = sr;
+        fenetre = static_cast<float> (0.040 * sr);
+        taille = static_cast<int> (std::ceil (fenetre * 2.0f)) + 8;
+        for (auto& t : tampon)
+            t.assign (static_cast<size_t> (taille), 0.0f);
+        reset();
+    }
+    void reset() noexcept
+    {
+        for (auto& t : tampon)
+            std::fill (t.begin(), t.end(), 0.0f);
+        for (auto& c : etat)
+            for (auto& e : c)
+                e = {};
+        for (auto& r : retard1)
+            r = 0.0f;
+        ecr = 0;
+        phaseOsc = 0.0;
+        phaseGrain = 0.0f;
+    }
+    /** mode 0 : decalage de frequence (hz) ; mode 1 : transposition (demi). Renvoie le signal traite (100 % mouille). */
+    void traite (float& g, float& d, int mode, float hz, float demi) noexcept
+    {
+        if (mode == 0)
+        {
+            phaseOsc += static_cast<double> (hz) / fs;
+            phaseOsc -= std::floor (phaseOsc);
+            const float c = static_cast<float> (std::cos (6.283185307179586 * phaseOsc));
+            const float s = static_cast<float> (std::sin (6.283185307179586 * phaseOsc));
+            g = decaler (0, g, c, s);
+            d = decaler (1, d, c, s);
+            return;
+        }
+        tampon[0][static_cast<size_t> (ecr)] = g;
+        tampon[1][static_cast<size_t> (ecr)] = d;
+        const float rapport = std::pow (2.0f, std::clamp (demi, -12.0f, 12.0f) / 12.0f);
+        phaseGrain += (1.0f - rapport) / fenetre;
+        phaseGrain -= std::floor (phaseGrain);
+        float p2 = phaseGrain + 0.5f;
+        p2 -= std::floor (p2);
+        const float w1 = std::sin (3.14159265f * phaseGrain), w2 = std::sin (3.14159265f * p2);
+        const float r1 = 2.0f + phaseGrain * fenetre, r2 = 2.0f + p2 * fenetre;
+        g = w1 * w1 * lire (0, r1) + w2 * w2 * lire (0, r2);
+        d = w1 * w1 * lire (1, r1) + w2 * w2 * lire (1, r2);
+        ecr = (ecr + 1) % taille;
+    }
+
+private:
+    struct Passe { float x1 = 0, x2 = 0, y1 = 0, y2 = 0; };
+    static constexpr float coefA[4] = { 0.6923878f, 0.9360654322959f, 0.9882295226860f, 0.9987488452737f };
+    static constexpr float coefB[4] = { 0.4021921162426f, 0.8561710882420f, 0.9722909545651f, 0.9952884791278f };
+
+    static float chaine (Passe* p, const float* a, float x) noexcept
+    {
+        for (int k = 0; k < 4; ++k)
+        {
+            const float a2 = a[k] * a[k];
+            const float y = a2 * (x + p[k].y2) - p[k].x2;
+            p[k].x2 = p[k].x1;
+            p[k].x1 = x;
+            p[k].y2 = p[k].y1;
+            p[k].y1 = y;
+            x = y;
+        }
+        return x;
+    }
+    float decaler (int c, float x, float co, float si) noexcept
+    {
+        const float re = retard1[c];
+        retard1[c] = chaine (etat[c], coefA, x);
+        const float im = chaine (etat[c] + 4, coefB, x);
+        return re * co + im * si;
+    }
+    float lire (int c, float r) const noexcept
+    {
+        const int i = static_cast<int> (r);
+        const float fr = r - static_cast<float> (i);
+        auto at = [&] (int k) { return tampon[c][static_cast<size_t> (((ecr - k) % taille + taille) % taille)]; };
+        return at (i) + fr * (at (i + 1) - at (i));
+    }
+
+    double fs = 48000.0, phaseOsc = 0.0;
+    float fenetre = 1920.0f, phaseGrain = 0.0f;
+    int taille = 8, ecr = 0;
+    std::vector<float> tampon[2];
+    Passe etat[2][8];
+    float retard1[2] {};
+};
+
+//==============================================================================
 /** Limiteur a anticipation : minimum glissant du gain voulu puis moyenne glissante de meme longueur
     (le gain est deja descendu quand la crete arrive), relache exponentielle, puis ecretage de securite. */
 class Limiteur

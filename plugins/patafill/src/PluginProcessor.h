@@ -64,8 +64,11 @@ public:
     void muter();
     /** Le pad densite / complexite a bouge : meme graine, nouvelle grille ; courbes gardees ; pas d'historique. */
     void regenererEnDirect();
-    /** Des du break : 0 = accents, 1 = pitch, 2 = tightness. */
+    /** Des du break : 0 = accents, 1 = pitch, 2 = tightness, 3 = Haas. */
     void aleaCourbe (int quelle);
+    /** Page Effets : Random (gaussien autour du depart, largeur = Chaos) et Reset (tout au depart, ordre compris). */
+    void effetsAuHasard();
+    void effetsAuDepart();
     /** Lanes : le son `ancien` est remplace par `nouveau` dans tout le fill. */
     void remplacerSon (int ancien, int nouveau);
     void ecouterFill();
@@ -106,8 +109,8 @@ public:
     juce::String dernierMessage;
 
     /** Ordre des modules de la chaine master (4 bits par place, voir pf::ordreDefaut). */
-    std::uint32_t ordreEffets() const { return ordre.load(); }
-    void definirOrdreEffets (std::uint32_t o)
+    pf::Ordre ordreEffets() const { return ordre.load(); }
+    void definirOrdreEffets (pf::Ordre o)
     {
         if (pf::ordreValide (o))
             ordre.store (o);
@@ -158,7 +161,7 @@ private:
     std::atomic<int> demandeSon { -1 };
     std::atomic<double> tic { -1.0 }, bpm { 120.0 };
     std::atomic<int> sigNum { 4 }, sigDen { 4 };
-    std::atomic<std::uint32_t> ordre { pf::ordreDefaut };
+    std::atomic<pf::Ordre> ordre { pf::ordreDefaut };
     double sampleRateCourant = 48000.0;
 
     // Fil des messages

@@ -1,5 +1,6 @@
 // Tests du moteur de Patafill (lances par ctest) : generation (meme seed = meme fill), decoupe des boucles,
 // rendu hors ligne, tags du kit d'usine, etat du pool. Usage : Patafill_tests [dossier-de-rendus]
+#include "Parametres.h"
 #include "Fichiers.h"
 #include "FillEtat.h"
 #include "PluginProcessor.h"
@@ -378,6 +379,44 @@ void testRendu (const juce::File& dossier)
              juce::String (juce::Decibels::gainToDecibels (crete), 2) + " dBFS");
     verifie (pareil, "deux rendus identiques au bit pres");
 
+    // Haas par coup : un seul coup, 10 ms -> la droite part 480 echantillons apres la gauche.
+    {
+        auto un = std::make_unique<pf::Fill>();
+        *un = *f;
+        un->nbCoups = 1;
+        un->coups[0].tic = 0;
+        un->coups[0].ratchet = 1;
+        un->coups[0].haas = 10.0f;
+        un->coups[0].envS = 1.0f;
+        pf::ReglagesMaster neutre;
+        neutre.tsOn = neutre.eqOn = neutre.compOn = neutre.ottOn = neutre.satOn = neutre.revOn = neutre.haasOn = neutre.clipOn = false;
+        neutre.limOn = false;
+        const auto h = pf::rendreFill (*un, *photo, neutre, o);
+        auto debut = [&] (int c) {
+            float crete = 0.0f;
+            for (int i = 0; i < h.getNumSamples(); ++i)
+                crete = std::max (crete, std::abs (h.getSample (c, i)));
+            for (int i = 0; i < h.getNumSamples(); ++i)
+                if (std::abs (h.getSample (c, i)) > 0.1f * crete)
+                    return i;
+            return -1;
+        };
+        const int ecart = debut (1) - debut (0);
+        verifie (std::abs (ecart - 480) <= 10, "Haas par coup : un canal en retard", juce::String (ecart) + " echantillons");
+        // Maintien a 0 : le son s'eteint plus tot qu'avec maintien a 1.
+        un->coups[0].haas = 0.0f;
+        const auto plein = pf::rendreFill (*un, *photo, neutre, o);
+        un->coups[0].envS = 0.0f;
+        const auto pointu = pf::rendreFill (*un, *photo, neutre, o);
+        double ep = 0.0, eq = 0.0;
+        for (int i = 0; i < std::min (plein.getNumSamples(), pointu.getNumSamples()); ++i)
+        {
+            ep += plein.getSample (0, i) * plein.getSample (0, i);
+            eq += pointu.getSample (0, i) * pointu.getSample (0, i);
+        }
+        verifie (eq < ep && eq > 0.0, "enveloppe : maintien 0 = forme pointue, plus courte");
+    }
+
     o.queue = false;
     const auto sec = pf::rendreFill (*f, *photo, m, o);
     const int attendu = static_cast<int> (std::ceil (f->tics * 48000.0 * 60.0 / 120.0 / pf::ticsParNoire));
@@ -600,6 +639,47 @@ void testCourbes()
         pire = std::max (pire, n);
     }
     verifie (pire <= 3, "sons max respecte", juce::String (pire) + " sons au plus");
+
+    // Un seul coup par pas, pasLibre et coupA.
+    bool unParPas = true;
+    for (std::uint32_t seed = 1; seed <= 30; ++seed)
+    {
+        pg = {};
+        pg.densite = 1.0f;
+        pg.complexite = 1.0f;
+        pf::generer (*a, pg, photo->info, seed);
+        for (int i = 0; i < a->nbCoups; ++i)
+            unParPas = unParPas && pf::coupA (*a, a->coups[i].tic, i) < 0;
+        pf::muter (*b, *a, 1.0f, pg, photo->info, seed + 7u);
+        for (int i = 0; i < b->nbCoups; ++i)
+            unParPas = unParPas && pf::coupA (*b, b->coups[i].tic, i) < 0;
+    }
+    verifie (unParPas, "un seul coup par pas (generation et mutation)");
+    pf::generer (*a, {}, photo->info, 3u);
+    const int libre = pf::pasLibre (*a, 0);
+    verifie (libre < 0 || pf::coupA (*a, libre) < 0, "pas libre vraiment libre");
+
+    // Options de generation : courbes tirees seulement si demandees, deterministes.
+    pg = {};
+    pf::generer (*a, pg, photo->info, 11u);
+    bool plates = true;
+    for (int i = 0; i < a->nbAccents; ++i)
+        plates = plates && a->pitchs[i] == 0.0f && a->serres[i] == 0.0f && a->haass[i] == 0.0f;
+    pg.genPitch = pg.genSerre = pg.genHaas = true;
+    pf::generer (*a, pg, photo->info, 11u);
+    pf::generer (*b, pg, photo->info, 11u);
+    bool tirees = false, haasBornes = true;
+    for (int i = 0; i < a->nbAccents; ++i)
+    {
+        tirees = tirees || a->haass[i] != 0.0f;
+        haasBornes = haasBornes && std::abs (a->haass[i]) <= pf::bornes::haasMax;
+    }
+    verifie (plates && tirees && haasBornes && std::memcmp (a->haass, b->haass, sizeof (a->haass)) == 0
+                 && std::memcmp (a->pitchs, b->pitchs, sizeof (a->pitchs)) == 0,
+             "options : courbes pitch, serre, Haas tirees a la generation");
+    a->haass[0] = -7.5f;
+    pf::fillDepuis (pf::fillEnArbre (*a), *b, photo->info.nb);
+    verifie (b->haass[0] == -7.5f, "courbe Haas retrouvee apres etat");
 }
 
 void testMaster()
@@ -639,7 +719,100 @@ void testMaster()
     verifie (picG == 24000 && std::abs (picD - 24480) <= 1, "Haas : retard d'un cote", juce::String (picD - picG) + " echantillons");
 
     // Ordre des modules.
-    verifie (pf::ordreValide (pf::ordreDefaut) && ! pf::ordreValide (0x00000000u) && pf::ordreValide (0x01234567u), "ordre des effets valide");
+    verifie (pf::ordreValide (pf::ordreDefaut) && ! pf::ordreValide (0x0ull) && pf::ordreValide (0x801234567ull)
+                 && ! pf::ordreValide (0x01234567ull) && pf::moduleA (pf::ordreDefaut, 0) == static_cast<int> (pf::Module::hauteur),
+             "ordre des effets valide (9 modules, hauteur en tete)");
+    verifie (pf::ordreDepuisEtat (0x01234567) == 0x012345678ull && pf::ordreDepuisEtat (0x76543210) == pf::ordreDefaut
+                 && pf::ordreDepuisEtat (0x11111111) == pf::ordreDefaut,
+             "ancien ordre a 8 modules converti");
+
+    // Random des effets : regles respectees, chaos 0 = rien ne bouge (hors valeurs fixes), deterministe.
+    {
+        bool regles = true;
+        for (std::uint32_t gr = 1; gr <= 200; ++gr)
+            for (const auto& t : pf::tirerEffets (1.0f, gr))
+            {
+                const juce::String id (t.id);
+                regles = regles && std::isfinite (t.valeur) && ! id.startsWith ("lim") && ! id.startsWith ("clip") && ! id.startsWith ("eq");
+                if (id == pf::ids::compSeuil) regles = regles && t.valeur >= -15.0f;
+                if (id == pf::ids::compRatio) regles = regles && t.valeur >= 1.0f && t.valeur <= 3.0f;
+                if (id == pf::ids::revMix) regles = regles && t.valeur <= 20.0f;
+                if (id == pf::ids::revTaille) regles = regles && t.valeur <= 50.0f;
+                if (id == pf::ids::revDuree) regles = regles && t.valeur <= 0.5f;
+                if (id == pf::ids::satMix) regles = regles && t.valeur == 50.0f;
+            }
+        const auto a1 = pf::tirerEffets (0.4f, 9u), a2 = pf::tirerEffets (0.4f, 9u);
+        bool memes = a1.size() == a2.size();
+        for (size_t i = 0; memes && i < a1.size(); ++i)
+            memes = a1[i].valeur == a2[i].valeur;
+        float pitch0 = 1.0f;
+        for (const auto& t : pf::tirerEffets (0.0f, 5u))
+            if (juce::String (t.id) == pf::ids::pitchFreq)
+                pitch0 = t.valeur;
+        verifie (regles && memes && pitch0 == 0.0f, "Random effets : regles, chaos 0 neutre, deterministe");
+    }
+    {
+        PluginProcessor pp;
+        pp.definirOrdreEffets (0x801234567ull);
+        pp.effetsAuHasard();
+        pp.effetsAuDepart();
+        bool depart = pp.ordreEffets() == pf::ordreDefaut;
+        for (const auto* id : pf::idsEffets())
+            if (auto* prm = pp.apvts.getParameter (id))
+                depart = depart && std::abs (prm->getValue() - prm->getDefaultValue()) < 1.0e-6f;
+        verifie (depart, "Reset effets : tout au depart, ordre compris");
+    }
+
+    // Hauteur : neutre a 0, decale la frequence sinon.
+    {
+        pf::Master ma;
+        ma.prepare (48000.0, 512);
+        pf::ReglagesMaster r;
+        r.tsOn = r.eqOn = r.compOn = r.ottOn = r.satOn = r.revOn = r.haasOn = r.clipOn = false;
+        r.limOn = false;
+        std::vector<float> g (48000), d (48000), g0;
+        for (int i = 0; i < 48000; ++i)
+            g[i] = d[i] = 0.3f * std::sin (6.2831853f * 1000.0f * static_cast<float> (i) / 48000.0f);
+        g0 = g;
+        auto passe = [&] (const pf::ReglagesMaster& rr) {
+            auto neuf = std::make_unique<pf::Master>(); // une chaine neuve par passe (etat identique)
+            neuf->prepare (48000.0, 512);
+            neuf->process (g.data(), d.data(), 48000, rr);
+        };
+        r.pitchOn = false;
+        passe (r);
+        const auto eteint = g;
+        g = g0; d = g0;
+        r.pitchOn = true;
+        passe (r);
+        float ecart = 0.0f;
+        for (int i = 0; i < 48000; ++i)
+            ecart = std::max (ecart, std::abs (g[(size_t) i] - eteint[(size_t) i]));
+        verifie (ecart < 1.0e-4f, "hauteur a 0 : signal inchange", juce::String (ecart, 6));
+        // Frequency shifter +200 Hz : passages par zero d'un sinus a 1200 Hz.
+        auto frequence = [&] {
+            int z = 0;
+            for (int i = 24000; i < 47999; ++i)
+                if ((g[(size_t) i] <= 0.0f) != (g[(size_t) i + 1] <= 0.0f))
+                    ++z;
+            return static_cast<float> (z) * 0.5f / (23999.0f / 48000.0f);
+        };
+        g = g0; d = g0;
+        r.pitchFreq = 200.0f;
+        passe (r);
+        const float f1 = frequence();
+        g = g0; d = g0;
+        r.pitchFreq = 0.0f;
+        r.pitchMode = 1;
+        r.pitchDemi = 12.0f;
+        ma.prepare (48000.0, 512);
+        ma.process (g.data(), d.data(), 48000, r); // premier passage : le mode change en douceur
+        g = g0; d = g0;
+        ma.process (g.data(), d.data(), 48000, r);
+        const float f2 = frequence();
+        verifie (std::abs (f1 - 1200.0f) < 15.0f && std::abs (f2 - 2000.0f) < 60.0f, "hauteur : frequency et pitch shifter",
+                 juce::String (f1, 0) + " Hz / " + juce::String (f2, 0) + " Hz");
+    }
 }
 
 int main (int argc, char** argv)

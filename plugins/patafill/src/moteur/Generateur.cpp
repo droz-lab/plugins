@@ -142,6 +142,9 @@ void tirerReglages (Coup& c, const ReglagesSon& r, std::uint32_t graine) noexcep
     c.envD = proportionnel (rng, r.envD, b::envDMin, b::envDMax);
     c.envR = proportionnel (rng, r.envR, b::envRMin, b::envRMax);
     c.volumeDb = uniformeAutour (rng, r.volume, b::volumeMin, b::volumeMax);
+    // Tires apres les autres : les fills d'avant ces reglages gardent leurs valeurs.
+    c.envS = std::clamp (r.envS.base + r.envS.alea * 0.5f * rng.bi(), 0.0f, 1.0f);
+    c.haas = std::clamp (r.haas.base + std::max (0.0f, r.haas.alea) * 0.5f * gauss (rng), -b::haasMax, b::haasMax);
 }
 
 void retirerSon (Fill& f, int son, const ReglagesSon& r) noexcept
@@ -336,7 +339,7 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
     droz::Rng rAccents;
     rAccents.seed (melange (seed, 0xACCEu));
     for (int i = 0; i < maxAccents; ++i)
-        f.pitchs[i] = f.serres[i] = 0.0f;
+        f.pitchs[i] = f.serres[i] = f.haass[i] = 0.0f;
     f.tics = ticsFill (p.longueur, p.sigNum, p.sigDen);
     f.nbCoups = 0;
     const bool mixte = p.grille == static_cast<int> (Grille::mixte);
@@ -521,6 +524,13 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
         tirerReglages (coup, pool.sons[coup.son].reglages, melange (f.seed ^ f.mutation, static_cast<std::uint32_t> (coup.tic * 131 + coup.son)));
     }
     remplirAccents (f, rAccents, ticsTps);
+    // Courbes tirees par la generation (options) : seme par la seed, comme le reste.
+    if (p.genPitch)
+        aleaPitchs (f, melange (seed, 0x61u));
+    if (p.genSerre)
+        aleaSerres (f, melange (seed, 0x62u));
+    if (p.genHaas)
+        aleaHaas (f, melange (seed, 0x63u));
 }
 
 void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const InfoPool& poolComplet, std::uint32_t graine) noexcept
@@ -608,10 +618,10 @@ void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const 
     }
 
     trierCoups (f);
-    // Doublons de position apres deplacement : on garde le premier.
+    // Un coup par pas : apres deplacement, un coup qui tombe dans la case du precedent est retire.
     n = 0;
     for (int i = 0; i < f.nbCoups; ++i)
-        if (n == 0 || f.coups[n - 1].tic != f.coups[i].tic || f.coups[n - 1].son != f.coups[i].son)
+        if (n == 0 || f.coups[i].tic >= f.coups[n - 1].tic + std::max<int> (1, f.coups[n - 1].duree))
             f.coups[n++] = f.coups[i];
     f.nbCoups = n;
 
@@ -697,6 +707,51 @@ void aleaSerres (Fill& f, std::uint32_t graine) noexcept
     }
 }
 
+void aleaHaas (Fill& f, std::uint32_t graine) noexcept
+{
+    droz::Rng rng;
+    rng.seed (melange (graine, 0x4A45u));
+    const int n = std::max (1, f.nbAccents);
+    const int forme = rng.range (4);
+    const float ampleur = 4.0f + 12.0f * rng.uni(); // ms
+    for (int i = 0; i < n; ++i)
+    {
+        float v = 0.0f;
+        switch (forme)
+        {
+            case 0: v = (i % 2 == 0) ? -ampleur : ampleur; break;                                  // ping-pong
+            case 1: v = ((i / 2) % 2 == 0) ? -ampleur : ampleur; break;                            // par paires
+            case 2: v = rng.uni() < 0.4f ? 0.0f : ampleur * static_cast<float> (rng.range (3) - 1); break; // marches au hasard
+            default: v = ampleur * (2.0f * static_cast<float> (i) / static_cast<float> (std::max (1, n - 1)) - 1.0f); break; // traversee
+        }
+        f.haass[i] = std::clamp (std::round (v), -bornes::haasMax, bornes::haasMax);
+    }
+    for (int i = 0; i < f.nbCoups; ++i)
+    {
+        auto& c = f.coups[i];
+        const float base = f.haass[f.pasA (c.tic)];
+        for (int k = 1; k < 4; ++k)
+            c.haasRatchet[k] = rng.uni() < 0.5f ? -base : base; // les repetitions sautent d'un cote a l'autre
+    }
+}
+
+int coupA (const Fill& f, int tic, int sauf) noexcept
+{
+    for (int i = 0; i < f.nbCoups; ++i)
+        if (i != sauf && tic >= f.coups[i].tic && tic < f.coups[i].tic + std::max<int> (1, f.coups[i].duree))
+            return i;
+    return -1;
+}
+
+int pasLibre (const Fill& f, int depuis) noexcept
+{
+    const int pas = std::max (1, f.caseTics);
+    for (int tic = std::max (0, depuis); tic + pas <= f.tics; tic += pas)
+        if (coupA (f, tic) < 0)
+            return tic;
+    return -1;
+}
+
 void remplacerSon (Fill& f, int ancien, int nouveau, const InfoPool& pool) noexcept
 {
     if (nouveau < 0 || nouveau >= pool.nb || ancien == nouveau)
@@ -720,6 +775,7 @@ void garderCourbes (Fill& f, const Fill& ancien) noexcept
         f.accents[i] = ancien.accents[i];
         f.pitchs[i] = ancien.pitchs[i];
         f.serres[i] = ancien.serres[i];
+        f.haass[i] = ancien.haass[i];
     }
     for (int i = 0; i < f.nbCoups; ++i)
         for (int j = 0; j < ancien.nbCoups; ++j)
@@ -729,6 +785,7 @@ void garderCourbes (Fill& f, const Fill& ancien) noexcept
                 {
                     f.coups[i].pitchRatchet[k] = ancien.coups[j].pitchRatchet[k];
                     f.coups[i].serreRatchet[k] = ancien.coups[j].serreRatchet[k];
+                    f.coups[i].haasRatchet[k] = ancien.coups[j].haasRatchet[k];
                 }
                 break;
             }

@@ -1,5 +1,7 @@
 #include "Parametres.h"
 
+#include <random>
+
 namespace pf
 {
 namespace
@@ -57,6 +59,9 @@ Layout creerParametres()
     pourcent (l, ids::veloSens, "Sensibilité vélocité", 100.0f);
     pourcent (l, ids::mutation, "Intensité mutation", 40.0f);
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::sonsMax, 1 }, u8 ("Sons max"), 2, maxSonsFill, maxSonsFill));
+    interrupteur (l, ids::genPitch, "Générer courbe pitch", false);
+    interrupteur (l, ids::genSerre, "Générer courbe serré", false);
+    interrupteur (l, ids::genHaas, "Générer courbe Haas", false);
 
     // Master
     reel (l, ids::entree, "Entrée", -24.0f, 24.0f, 0.0f, "dB");
@@ -107,7 +112,66 @@ Layout creerParametres()
     reel (l, ids::limPlafond, "Limiteur plafond", -12.0f, 0.0f, -0.3f, "dB");
     reel (l, ids::limSeuil, "Limiteur seuil", -24.0f, 0.0f, 0.0f, "dB");
     reel (l, ids::sortie, "Sortie", -24.0f, 12.0f, 0.0f, "dB");
+    interrupteur (l, ids::pitchOn, "Pitch on", true);
+    liste (l, ids::pitchMode, "Pitch mode", { "Frequency shifter", "Pitch shifter" }, 0);
+    reel (l, ids::pitchFreq, "Pitch décalage", -500.0f, 500.0f, 0.0f, "Hz");
+    reel (l, ids::pitchDemi, "Pitch demi-tons", -12.0f, 12.0f, 0.0f, "st");
+    pourcent (l, ids::pitchMix, "Pitch mix", 100.0f);
+    pourcent (l, ids::chaos, "Chaos", 40.0f);
     return l;
+}
+
+std::vector<TirageEffet> tirerEffets (float chaos, std::uint32_t graine)
+{
+    std::mt19937 rng (graine);
+    std::normal_distribution<float> n01 (0.0f, 1.0f);
+    const float c = std::clamp (chaos, 0.0f, 1.0f);
+    // Gaussienne autour de `base`, ecart type `largeur` * chaos, bornee.
+    auto g = [&] (float base, float largeur, float mini, float maxi) { return std::clamp (base + n01 (rng) * largeur * c, mini, maxi); };
+    auto demi = [&] (float largeur, float maxi) { return std::min (maxi, std::abs (n01 (rng)) * largeur * c); };
+    auto lg = [&] (float base, float octaves, float mini, float maxi) { return std::clamp (base * std::exp2 (n01 (rng) * octaves * c), mini, maxi); };
+
+    std::vector<TirageEffet> t;
+    // Pitch : large. Demi-tons entiers.
+    t.push_back ({ ids::pitchFreq, g (0.0f, 250.0f, -500.0f, 500.0f) });
+    t.push_back ({ ids::pitchDemi, std::round (g (0.0f, 7.0f, -12.0f, 12.0f)) });
+    // Transient : large.
+    t.push_back ({ ids::tsAttaque, g (0.0f, 70.0f, -100.0f, 100.0f) });
+    t.push_back ({ ids::tsMaintien, g (0.0f, 70.0f, -100.0f, 100.0f) });
+    // Compresseur : seuil jamais sous -15 dB, ratio 1..3, attaque, relache, un peu de genou.
+    t.push_back ({ ids::compSeuil, g (-6.0f, 6.0f, -15.0f, 0.0f) });
+    t.push_back ({ ids::compRatio, 1.0f + demi (1.5f, 2.0f) });
+    t.push_back ({ ids::compAttaque, lg (10.0f, 2.5f, 0.05f, 300.0f) });
+    t.push_back ({ ids::compRelache, lg (120.0f, 2.0f, 5.0f, 3000.0f) });
+    t.push_back ({ ids::compGenou, g (6.0f, 4.0f, 0.0f, 24.0f) });
+    // OTT : surtout le style et le temps, un peu d'amount.
+    t.push_back ({ ids::ottProfondeur, g (80.0f, 45.0f, 0.0f, 100.0f) });
+    t.push_back ({ ids::ottTemps, g (30.0f, 45.0f, 0.0f, 100.0f) });
+    t.push_back ({ ids::ottMix, demi (25.0f, 60.0f) });
+    // Saturation : drive libre, mix a 50 %.
+    t.push_back ({ ids::satDrive, demi (14.0f, 30.0f) });
+    t.push_back ({ ids::satMix, 50.0f });
+    // Reverb discrete.
+    t.push_back ({ ids::revMix, demi (12.0f, 20.0f) });
+    t.push_back ({ ids::revTaille, g (30.0f, 25.0f, 0.0f, 50.0f) });
+    t.push_back ({ ids::revDuree, g (0.35f, 0.2f, 0.2f, 0.5f) });
+    // Haas : un peu.
+    t.push_back ({ ids::haasRetard, g (0.0f, 4.0f, -20.0f, 20.0f) });
+    return t;
+}
+
+const std::vector<const char*>& idsEffets()
+{
+    static const std::vector<const char*> v {
+        ids::entree, ids::tsOn, ids::tsAttaque, ids::tsMaintien, ids::eqOn, ids::eqCoupeBas, ids::eqB1Freq, ids::eqB1Gain,
+        ids::eqB2Freq, ids::eqB2Gain, ids::eqCoupeHaut, ids::eqB1Q, ids::eqB2Q, ids::eqPenteBas, ids::eqPenteHaut, ids::compOn,
+        ids::compSeuil, ids::compRatio, ids::compAttaque, ids::compRelache, ids::compGain, ids::compGenou, ids::ottOn, ids::ottMix,
+        ids::ottProfondeur, ids::ottTemps, ids::ottEntree, ids::ottSortie, ids::satOn, ids::satDrive, ids::satMix, ids::revOn,
+        ids::revDuree, ids::revTaille, ids::revMix, ids::revPredelai, ids::revLargeur, ids::revAmorti, ids::haasOn, ids::haasRetard,
+        ids::clipOn, ids::clipEntree, ids::clipSeuil, ids::clipGenou, ids::limOn, ids::limPlafond, ids::limSeuil, ids::sortie,
+        ids::pitchOn, ids::pitchMode, ids::pitchFreq, ids::pitchDemi, ids::pitchMix
+    };
+    return v;
 }
 
 std::atomic<float>* LecteurParametres::p (const char* id) const
@@ -179,6 +243,15 @@ LecteurParametres::LecteurParametres (juce::AudioProcessorValueTreeState& s) : s
     revPreP = p (ids::revPredelai);
     limSeuilP = p (ids::limSeuil);
     sortieP = p (ids::sortie);
+    genPitchP = p (ids::genPitch);
+    genSerreP = p (ids::genSerre);
+    genHaasP = p (ids::genHaas);
+    pitchOnP = p (ids::pitchOn);
+    pitchModeP = p (ids::pitchMode);
+    pitchFreqP = p (ids::pitchFreq);
+    pitchDemiP = p (ids::pitchDemi);
+    pitchMixP = p (ids::pitchMix);
+    chaosP = p (ids::chaos);
 }
 
 ParamsGen LecteurParametres::generation() const noexcept
@@ -191,10 +264,13 @@ ParamsGen LecteurParametres::generation() const noexcept
     g.ratchetProb = ratchetP->load() * 0.01f;
     g.ratchetMax = 2 + static_cast<int> (ratchetMaxP->load());
     g.sonsMax = std::clamp (static_cast<int> (std::lround (sonsMaxP->load())), 2, maxSonsFill);
+    g.genPitch = genPitchP->load() > 0.5f;
+    g.genSerre = genSerreP->load() > 0.5f;
+    g.genHaas = genHaasP->load() > 0.5f;
     return g;
 }
 
-ReglagesMaster LecteurParametres::master (std::uint32_t ordre) const noexcept
+ReglagesMaster LecteurParametres::master (Ordre ordre) const noexcept
 {
     ReglagesMaster r;
     r.ordre = ordre;
@@ -246,6 +322,11 @@ ReglagesMaster LecteurParametres::master (std::uint32_t ordre) const noexcept
     r.revPredelai = revPreP->load();
     r.limSeuil = limSeuilP->load();
     r.sortieDb = sortieP->load();
+    r.pitchOn = pitchOnP->load() > 0.5f;
+    r.pitchMode = pitchModeP->load() > 0.5f ? 1 : 0;
+    r.pitchFreq = pitchFreqP->load();
+    r.pitchDemi = pitchDemiP->load();
+    r.pitchMix = pitchMixP->load() * 0.01f;
     return r;
 }
 } // namespace pf

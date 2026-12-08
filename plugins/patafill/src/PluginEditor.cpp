@@ -121,9 +121,9 @@ Contenu::Module& Contenu::module (const char* titre, const char* idMarche, juce:
                     if (pf::moduleA (o, i) == cible)
                         placeCible = i;
                 ordre.insert (ordre.begin() + placeCible, id);
-                std::uint32_t nouvel = 0;
+                pf::Ordre nouvel = 0;
                 for (int i = 0; i < pf::nbModules; ++i)
-                    nouvel |= static_cast<std::uint32_t> (ordre[static_cast<size_t> (i)]) << (4 * i);
+                    nouvel |= static_cast<pf::Ordre> (ordre[static_cast<size_t> (i)]) << (4 * i);
                 proc.definirOrdreEffets (nouvel);
                 placerModules();
             }
