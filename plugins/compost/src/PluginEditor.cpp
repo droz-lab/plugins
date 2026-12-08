@@ -974,19 +974,28 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         {
             grilleMessage.clear();
             grilleTexte.setText (grilleCycleVue, juce::dontSendNotification);
-            grilleTexte.giveAwayKeyboardFocus();
-            contenu.repaint (zoneGrilleMessage);
+            ouvrirGrille (false);
         };
         grilleTexte.onTextChange = [this]
         {
             if (grilleMessage.isNotEmpty())
             {
                 grilleMessage.clear();
-                contenu.repaint (zoneGrilleMessage);
+                montrerRefusGrille();
             }
         };
         ici.addChildComponent (grilleTexte);
-        libelles.push_back ({ utf8 ("Grille"), &grilleTexte, {} });
+        boutonGrille.setButtonText (utf8 ("Grille"));
+        boutonGrille.setTooltip (utf8 ("La grille du cycle en texte (i VI | III VII | iv | V) : l'ouvrir pour la lire, la copier ou "
+                                       "taper une autre grille. Entrée la pose, Échap la referme."));
+        boutonGrille.onClick = [this] { ouvrirGrille (! grilleOuverte); };
+        ici.addChildComponent (boutonGrille);
+        grilleRefus.setFont (droz::ui::body (12.0f));
+        grilleRefus.setColour (juce::Label::textColourId, c::text);
+        grilleRefus.setColour (juce::Label::backgroundColourId, c::panel);
+        grilleRefus.setMinimumHorizontalScale (0.8f);
+        grilleRefus.setJustificationType (juce::Justification::centredLeft);
+        ici.addChildComponent (grilleRefus);
     }
     ici.addChildComponent (selecteur.panneauCase());
     selecteur.surPanneau = [this] { placerPanneauCase(); };
@@ -1106,6 +1115,8 @@ void PluginEditor::ouvrirSelecteur (int indice)
     if (valeur (processor, "mode") != 0)
         return;
     cycle.ouverte = indice;
+    if (indice >= 0)
+        ouvrirBanque (false); // etape BA4 : le panneau de la case, plus large, passerait sous la banque
     selecteur.ouvrir (indice);
     contenu.repaint();
 }
@@ -1194,6 +1205,35 @@ bool PluginEditor::releverProgression()
 }
 
 // Etape BB ------------------------------------------------------------------------------------------------------------
+void PluginEditor::ouvrirGrille (bool ouvrir)
+{
+    grilleOuverte = ouvrir && valeur (processor, "mode") == 0;
+    if (! grilleOuverte)
+    {
+        grilleMessage.clear();
+        grilleTexte.giveAwayKeyboardFocus();
+    }
+    placer();
+    if (grilleOuverte)
+    {
+        ouvrirBanque (false); // la banque couvrirait le message d'un refus
+        grilleCycleVue.clear(); // relu du cycle joue a l'ouverture
+        releverGrille();
+        grilleTexte.grabKeyboardFocus(); // Echap et Entree vont au champ
+        grilleTexte.moveCaretToEnd();
+    }
+    montrerRefusGrille();
+    contenu.repaint();
+}
+
+void PluginEditor::montrerRefusGrille()
+{
+    grilleRefus.setText (grilleMessage.isNotEmpty() ? utf8 ("Grille refusée : ") + grilleMessage : juce::String(), juce::dontSendNotification);
+    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty());
+    // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat.
+    boutonGrille.setButtonText (grilleOuverte ? utf8 ("Fermer") : utf8 ("Grille"));
+}
+
 void PluginEditor::releverGrille()
 {
     if (! grilleTexte.isVisible())
@@ -1214,7 +1254,7 @@ void PluginEditor::poserGrilleTexte()
     {
         grilleMessage.clear();
         grilleTexte.giveAwayKeyboardFocus();
-        contenu.repaint (zoneGrilleMessage);
+        montrerRefusGrille();
         return;
     }
     juce::String erreur;
@@ -1231,7 +1271,7 @@ void PluginEditor::poserGrilleTexte()
         if (position > 0)
             grilleTexte.setCaretPosition (position - 1);
     }
-    contenu.repaint (zoneGrilleMessage);
+    montrerRefusGrille();
 }
 
 void PluginEditor::releverPresets()
@@ -2140,12 +2180,6 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.setFont (droz::ui::caps (12.0f));
         g.drawText ("PARTIES", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
     }
-    if (grilleMessage.isNotEmpty() && ! zoneGrilleMessage.isEmpty())
-    {
-        g.setColour (c::text);
-        g.setFont (droz::ui::body (12.0f));
-        g.drawFittedText (utf8 ("Grille refusée : ") + grilleMessage, zoneGrilleMessage, juce::Justification::centredLeft, 2, 0.8f);
-    }
     if (! zoneTextePresets.isEmpty() && presets.isVisible())
     {
         g.setColour (c::dim);
@@ -2672,18 +2706,27 @@ void PluginEditor::placer()
     {
         selecteur.setBounds (area.removeFromBottom (Selecteur::hauteur));
         area.removeFromBottom (m::gap);
-        // Etape BB : la grille texte, juste sous la partition, son intitule au-dessus ; le message a droite.
-        auto z = area.removeFromBottom (14 + m::row);
-        area.removeFromBottom (4); // l'intitule au-dessus du champ le separe deja de la partition
-        auto champ = z.withTrimmedTop (14).withWidth (juce::jmin (z.getWidth(), 640));
-        libelleDe (&grilleTexte) = champ.withY (z.getY()).withHeight (14);
-        grilleTexte.setBounds (champ);
-        zoneGrilleMessage = z.withTrimmedTop (14).withTrimmedLeft (champ.getWidth() + 12);
     }
     else
-        zoneGrilleMessage = {};
-    grilleTexte.setVisible (chef);
+        grilleOuverte = false;
     cycle.setBounds (area);
+    // Etape BA4 : le bouton "Grille" au coin haut gauche de la partition (colonne des noms, rangee des chiffrages) ; ouvert,
+    // le champ couvre la rangee des chiffrages, le message d'un refus a sa droite.
+    boutonGrille.setVisible (chef);
+    if (chef)
+    {
+        // En haut de la colonne des Clip (libre a la rangee des chiffrages) : le coin gauche porte deja "Annuler la note"
+        // et "Rendre les lignes" (Cycle).
+        boutonGrille.setBounds (area.getRight() - 64, area.getY() + 5, 58, 22);
+        const int x0 = area.getX() + juce::roundToInt (Cycle::largeurNoms);
+        const int x1 = boutonGrille.getX() - 8;
+        auto rangee = juce::Rectangle<int> (x0, area.getY() + 3, juce::jmax (0, x1 - x0), 26);
+        grilleTexte.setBounds (rangee.removeFromLeft (juce::jmin (rangee.getWidth(), 440)));
+        rangee.removeFromLeft (8);
+        grilleRefus.setBounds (rangee);
+    }
+    grilleTexte.setVisible (chef && grilleOuverte);
+    montrerRefusGrille();
     // Etape BA3 (PALIER-5.md 8, "Banque") : la banque flottante, a droite par-dessus la partition, sur toute sa hauteur :
     // le titre, les styles en pastilles (a la largeur de leur nom), puis la liste (recherche, fonctions, une ligne par
     // grille). La partition garde toute la largeur.

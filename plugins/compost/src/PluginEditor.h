@@ -212,7 +212,9 @@ class PanneauFlottant final : public juce::Component
 public:
     juce::String titre;
     std::vector<std::pair<juce::String, juce::Component*>> libelles; // intitule centre au-dessus de chaque controle
+    std::function<void (juce::Graphics&)> dessus; // etape BA4 : ce que son proprietaire y dessine (suggestions)
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics& g) override { if (dessus) dessus (g); }
 };
 
 /** Le cycle en partition d'orchestre (etape W, CHAINE-5.md ; retour 7 de Fx du 04/12) : une portee par role, empilees
@@ -361,8 +363,12 @@ public:
     static constexpr float largeurClip = 48.0f;
     // Etape BA2 : figures dessinees au dernier dessin (tests) : hampes, ligatures, crochets, points.
     int hampesDessinees = 0, ligaturesDessinees = 0, pointsDessines = 0;
-    static constexpr float largeurNoms = 176.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
+    int chevauchementsBatterie = 0; // etape BA4 : frappes d'une meme voix dont les tetes se touchent (tests : 0)
+    static constexpr float largeurNoms = 164.0f, // etape BA4 : 164 (176 avant), M et S de 18
+                            hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
+    static constexpr float interligneMaxi = 8.0f;  // etape BA4 : plafond de l'interligne (6 avant)
+    static constexpr float interligneSeule = 12.0f; // etape BA4 : plafond d'une voix seule (pupitre, voix seule du chef)
 
     /** Place les boutons des portees (haut-parleur, x, +) et les montre selon les portees posees, chef ou pupitre.
         Appele par la minuterie de l'editeur, au changement de taille, et par les tests. */
@@ -478,13 +484,15 @@ public:
     bool relever();
     bool suggestionsRecues() const noexcept { return recues; }
 
-    // Hauteur du bandeau, fixe : la rangee des suggestions, les intitules des deux groupes, puis deux rangees d'accords
-    // (dans la gamme, hors gamme). Etape BA3 : 110 (les intitules au-dessus, PALIER-5.md 8 "Palette d'accords").
-    static constexpr int hauteur = 110;
+    // Hauteur du bandeau, fixe. Etape BA4 (densite de la maquette) : une seule rangee, le titre a gauche, les intitules
+    // des deux groupes au-dessus de leurs accords (dans la gamme, hors gamme) ; les suggestions d'une case passent dans
+    // son panneau flottant, avec la duree, le motif et la saisie. 52 (110 avant).
+    static constexpr int hauteur = 52;
     // Etape BA3 (PALIER-5.md 8) : les reglages de la case ouverte (duree, motif, saisie, fermer) dans un panneau flottant
     // que l'editeur pose sous la case, par-dessus la partition : rien ne bouge dessous. Visible tant qu'une case est ouverte.
     PanneauFlottant& panneauCase() noexcept { return panneau; }
-    static constexpr int largeurPanneau = 12 + 176 + 8 + 168 + 8 + 96 + 8 + 24 + 12, hauteurPanneau = 8 + 14 + 24 + 10;
+    // Etape BA4 : trois rangees, les suggestions (cartes et filet de probabilite), les reglages de la case, son etat.
+    static constexpr int largeurPanneau = 12 + 8 * 84 - 4 + 12 /* suggestionsMax cartes */, hauteurPanneau = 8 + 14 + 26 + 8 + 14 + 24 + 4 + 16 + 8;
     int hauteurVoulue (int) const { return hauteur; }
 
     // Tests et capture : ce que montre le bandeau.
@@ -554,6 +562,10 @@ private:
 
     PanneauFlottant panneau; // etape BA3 : porte fermerBouton, saisie, dureeCase et motifCase
     juce::TextButton fermerBouton;
+    juce::TextButton autresEmprunts; // etape BA4 : "+N", les emprunts qui ne tiennent pas dans la rangee, en menu
+public:
+    juce::Button& boutonAutresEmprunts() noexcept { return autresEmprunts; } // tests
+private:
     juce::TextEditor saisie;
     // Etape Y (PALIER-4.md 4.6) : "Duree de cet accord" et "Motif de cet accord", pour la case ouverte.
     Crans dureeCase;      // etape AA : crans compacts (Cycle, 1/2, 1, 2, 4), la valeur = rang dans nomsDureesCase
@@ -565,6 +577,8 @@ public:
     juce::ComboBox& menuMotif() noexcept { return motifCase; }
 private:
 
+    void dessinerPanneau (juce::Graphics&);                    // etape BA4 : les suggestions dans le panneau de la case
+    void ecrireChoix (juce::Graphics&, const Choix&) const;    // le chiffrage d'un bouton, par-dessus
     juce::Rectangle<int> zoneEnTete, zoneDetail, zoneEmprunts;
     juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts, libelleSaisie;
 
@@ -704,7 +718,8 @@ public:
 
     // Etape BA1 (PALIER-5.md 8, "Macros") : potard, nom d'une ligne et valeur dessous, sur 8 colonnes ; replie, une ligne
     // fine (les valeurs seules). Ouvert par defaut.
-    static constexpr int hauteur = 76, hauteurRepliee = 30;
+    // Etape BA4 (densite de la maquette) : 56 (76 avant), le nom et la valeur a droite du potard.
+    static constexpr int hauteur = 56, hauteurRepliee = 30;
     int hauteurVoulue() const noexcept { return repliee ? hauteurRepliee : hauteur; }
     bool estRepliee() const noexcept { return repliee; }
     void replier (bool r);
@@ -876,6 +891,9 @@ public:
     juce::TextEditor& champGrille() noexcept { return grilleTexte; }
     juce::String messageGrille() const { return grilleMessage; }
     void suivreGrille() { releverGrille(); }
+    void ouvrirGrille (bool ouvrir); // etape BA4 : le bouton "Grille"
+    bool grilleEstOuverte() const noexcept { return grilleOuverte; }
+    juce::Button& boutonDeLaGrille() noexcept { return boutonGrille; }
     void nouvelleGraine();
 
     // Taille (etape R, retour 1) : la page est dessinee a largeurBase x hauteurBase puis mise a l'echelle ; les paliers
@@ -1034,7 +1052,12 @@ private:
     };
     juce::TextEditor grilleTexte;
     juce::String grilleCycleVue, grilleMessage;
-    juce::Rectangle<int> zoneGrilleMessage;
+    // Etape BA4 (densite de la maquette) : la grille ne prend plus de bande sous la partition ; le bouton "Grille", au
+    // coin de la partition, ouvre le champ par-dessus la rangee des chiffrages (Echap ou le bouton le referme).
+    juce::TextButton boutonGrille;
+    juce::Label grilleRefus;
+    bool grilleOuverte = false;
+    void montrerRefusGrille();
     void releverGrille();
     void poserGrilleTexte();
 
