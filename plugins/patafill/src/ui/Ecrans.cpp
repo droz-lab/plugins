@@ -560,7 +560,7 @@ void EcranOtt::dessiner (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
-EcranSat::EcranSat (juce::AudioProcessorValueTreeState& s) : Ecran (s, neon::braise)
+EcranSat::EcranSat (juce::AudioProcessorValueTreeState& s, Mesures& m) : Ecran (s, neon::braise), mesures (m)
 {
     Poignee d;
     d.y = lineaire (s.getParameter (ids::satDrive), "Drive");
@@ -568,42 +568,133 @@ EcranSat::EcranSat (juce::AudioProcessorValueTreeState& s) : Ecran (s, neon::bra
     ajouter (d);
     prendrePartout (true);
     setTooltip (u8 ("Saturation : la courbe de transfert (entrée en largeur, sortie en hauteur). Haut / bas n'importe où = "
-                    "drive ; molette = mix. Plus la courbe se couche, plus les crêtes sont arrondies."));
+                    "drive ; molette = mix. Le point montre le niveau qui entre ; à droite, niveaux d'entrée et de sortie."));
+}
+
+void EcranSat::rafraichir()
+{
+    // Cretes du bloc, avec une retombee douce pour que l'oeil suive.
+    entree = std::max (Mesures::prendre (mesures.satEntree, -100.0f), entree - 1.5f);
+    sortie = std::max (Mesures::prendre (mesures.satSortie, -100.0f), sortie - 1.5f);
+    repaint();
 }
 
 juce::Point<float> EcranSat::position (int, juce::Rectangle<float> p) const
 {
-    return { p.getX() + p.getWidth() * 0.86f, p.getBottom() - unite (poignees[0].y) * p.getHeight() };
+    const auto c = p.withTrimmedRight (34.0f);
+    return { c.getX() + c.getWidth() * 0.86f, p.getBottom() - unite (poignees[0].y) * p.getHeight() };
 }
 
-void EcranSat::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
+void EcranSat::dessiner (juce::Graphics& g, juce::Rectangle<float> zone)
 {
+    auto p = zone.withTrimmedRight (34.0f);
     grille (g, p, 2, 2);
+    const bool on = brut (ids::satOn) > 0.5f;
     const float drive = dbEnGain (brut (ids::satDrive));
     const float mix = brut (ids::satMix) * 0.01f;
     const float apres = std::pow (std::max (drive, 1.0f), -0.6f);
+    auto transfert = [&] (float x) { return x + mix * (std::tanh (x * drive) * apres - x); };
     g.setColour (c::dim.withAlpha (0.35f));
     g.drawLine (p.getX(), p.getBottom(), p.getRight(), p.getY(), 1.0f);
+    auto versEcran = [p] (float x, float y) {
+        return juce::Point<float> (p.getX() + (x + 1.0f) * 0.5f * p.getWidth(),
+                                   p.getCentreY() - juce::jlimit (-1.1f, 1.1f, y) * p.getHeight() * 0.48f);
+    };
     juce::Path courbe;
     for (int i = 0; i <= 80; ++i)
     {
         const float x = -1.0f + 2.0f * static_cast<float> (i) / 80.0f;
-        const float y = x + mix * (std::tanh (x * drive) * apres - x);
-        const float px = p.getX() + (x + 1.0f) * 0.5f * p.getWidth();
-        const float py = p.getCentreY() - juce::jlimit (-1.1f, 1.1f, y) * p.getHeight() * 0.48f;
+        const auto pt = versEcran (x, transfert (x));
         if (i == 0)
-            courbe.startNewSubPath (px, py);
+            courbe.startNewSubPath (pt);
         else
-            courbe.lineTo (px, py);
+            courbe.lineTo (pt);
     }
-    traitNeon (g, courbe, brut (ids::satOn) > 0.5f ? accent : c::dim, 1.8f, 0.6f);
+    traitNeon (g, courbe, on ? accent : c::dim, 1.8f, 0.6f);
+
+    // Niveau qui entre : un point qui glisse sur la courbe.
+    if (entree > -60.0f)
+    {
+        const float x = juce::jlimit (0.0f, 1.0f, dbEnGain (entree));
+        const auto pt = versEcran (x, transfert (x));
+        g.setColour (accent.withAlpha (0.25f));
+        g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (pt));
+        g.setColour (c::text);
+        g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (pt));
+    }
+
+    // Vu-metres entree / sortie (-48 .. 0 dB).
+    auto m = zone.removeFromRight (28.0f).reduced (2.0f, 2.0f);
+    for (int k = 0; k < 2; ++k)
+    {
+        auto b = (k == 0 ? m.removeFromLeft (m.getWidth() * 0.5f) : m).reduced (2.0f, 12.0f);
+        g.setColour (noir.withAlpha (0.6f));
+        g.fillRoundedRectangle (b, 2.0f);
+        const float db = k == 0 ? entree : sortie;
+        const float u = juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 48.0f);
+        g.setColour ((k == 0 ? c::text : accent).withAlpha (on ? 0.9f : 0.4f));
+        g.fillRoundedRectangle (b.withTop (b.getBottom() - u * b.getHeight()), 2.0f);
+        g.setColour (c::dim);
+        g.setFont (pf::look::caps (8.0f));
+        g.drawText (k == 0 ? "IN" : "OUT", b.withY (b.getBottom() + 1.0f).withHeight (11.0f).expanded (6.0f, 0.0f), juce::Justification::centred);
+    }
+}
+
+//==============================================================================
+EcranHaas::EcranHaas (juce::AudioProcessorValueTreeState& s) : Ecran (s, neon::phosphore)
+{
+    Poignee h;
+    h.x = lineaire (s.getParameter (ids::haasRetard), "Retard");
+    h.yFixe = 0.5f;
+    ajouter (h);
+    prendrePartout (true);
+    setTooltip (u8 ("Effet Haas : retarde un côté de quelques millisecondes pour ouvrir la stéréo. Gauche / droite = "
+                    "retard (à gauche du centre, la gauche est retardée ; à droite, la droite). Double-clic : 0 ms."));
+}
+
+juce::Point<float> EcranHaas::position (int, juce::Rectangle<float> p) const
+{
+    return { p.getX() + unite (poignees[0].x) * p.getWidth(), p.getCentreY() };
+}
+
+void EcranHaas::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
+{
+    grille (g, p, 4, 2);
+    const bool on = brut (ids::haasOn) > 0.5f;
+    const float r = brut (ids::haasRetard);
+    const float cx = p.getCentreX();
+    const float px = p.getWidth() * 0.5f / 20.0f; // pixels par ms
+    // Impulsion : une attaque nette, une queue courte.
+    auto impulsion = [&] (float x0, float yBase, float h) {
+        juce::Path q;
+        q.startNewSubPath (x0 - 30.0f, yBase);
+        q.lineTo (x0, yBase);
+        q.lineTo (x0, yBase - h);
+        for (int i = 1; i <= 20; ++i)
+        {
+            const float t = static_cast<float> (i) / 20.0f;
+            q.lineTo (x0 + t * 40.0f, yBase - h * std::exp (-4.0f * t));
+        }
+        return q;
+    };
+    const float h = p.getHeight() * 0.32f;
+    const float xg = cx + (r < 0.0f ? -r * px : 0.0f) - p.getWidth() * 0.12f;
+    const float xd = cx + (r > 0.0f ? r * px : 0.0f) - p.getWidth() * 0.12f;
+    traitNeon (g, impulsion (xg, p.getY() + p.getHeight() * 0.45f, h), on ? accent : c::dim, 1.5f, 0.6f);
+    traitNeon (g, impulsion (xd, p.getBottom() - 6.0f, h), on ? accent.withRotatedHue (0.08f) : c::dim, 1.5f, 0.6f);
+    g.setColour (c::dim);
+    g.setFont (pf::look::caps (9.0f));
+    g.drawText ("L", p.withHeight (16.0f).reduced (4.0f, 0.0f), juce::Justification::centredLeft);
+    g.drawText ("R", p.withTop (p.getBottom() - 16.0f).reduced (4.0f, 0.0f), juce::Justification::centredLeft);
+    g.drawText (juce::String (std::abs (r), 1) + " ms" + (r < -0.05f ? "  L" : (r > 0.05f ? "  R" : "")),
+                p.withHeight (16.0f).reduced (4.0f, 0.0f), juce::Justification::centredRight);
 }
 
 //==============================================================================
 EcranReverb::EcranReverb (juce::AudioProcessorValueTreeState& s) : Ecran (s, neon::brume)
 {
     Poignee h;
-    h.x = log (s.getParameter (ids::revDuree), 0.2f, 10.0f, u8 ("Durée"));
+    h.x = log (s.getParameter (ids::revDuree), 0.2f, 1.0f, u8 ("Durée"));
     h.y = lineaire (s.getParameter (ids::revTaille), "Taille");
     h.molette = lineaire (s.getParameter (ids::revPredelai), u8 ("Prédélai"));
     ajouter (h);
@@ -680,45 +771,20 @@ constexpr float clipBas = -30.0f, clipHaut = 6.0f; // echelle du clipper (dB)
 EcranClip::EcranClip (juce::AudioProcessorValueTreeState& s, Mesures& m) : Ecran (s, neon::corail), mesures (m)
 {
     Poignee seuil;
-    seuil.y.p = s.getParameter (ids::clipDrive);
-    seuil.y.nom = "Drive";
-    // La ligne de seuil est a -drive sur l'echelle de l'entree : la descendre pousse le drive.
-    seuil.y.versUnite = [] (float drive) { return (-drive - clipBas) / (clipHaut - clipBas); };
-    seuil.y.depuisUnite = [] (float u) { return -(clipBas + u * (clipHaut - clipBas)); };
+    seuil.y.p = s.getParameter (ids::clipSeuil);
+    seuil.y.nom = "Seuil";
+    seuil.y.versUnite = [] (float db) { return (db - clipBas) / (clipHaut - clipBas); };
+    seuil.y.depuisUnite = [] (float u) { return clipBas + u * (clipHaut - clipBas); };
+    seuil.molette = lineaire (s.getParameter (ids::clipGenou), "Genou");
     ajouter (seuil);
     histo.fill (-100.0f);
-    setTooltip (u8 ("Clipper : le niveau du fill face au seuil (ce qui dépasse, en rouge, est rogné). Descendre la ligne = "
-                    "plus de drive. SOFT / HARD en haut à droite : crêtes arrondies ou écrêtage net (la courbe à gauche le montre)."));
-}
-
-juce::Rectangle<float> EcranClip::zoneSoftHard() const
-{
-    return getLocalBounds().toFloat().reduced (8.0f).removeFromTop (18.0f).removeFromRight (96.0f);
-}
-
-void EcranClip::mouseDown (const juce::MouseEvent& e)
-{
-    const auto z = zoneSoftHard();
-    if (z.contains (e.position))
-    {
-        if (auto* p = etat.getParameter (ids::clipDur))
-        {
-            const bool dur = e.position.x > z.getCentreX();
-            p->beginChangeGesture();
-            p->setValueNotifyingHost (dur ? 1.0f : 0.0f);
-            p->endChangeGesture();
-        }
-        repaint();
-        return;
-    }
-    Ecran::mouseDown (e);
+    setTooltip (u8 ("Clipper : le niveau du fill (après l'entrée) face au seuil ; ce qui dépasse, en rouge, est rogné. "
+                    "Haut / bas = seuil ; molette = genou (0 % : écrêtage net, 100 % : très doux, la courbe à gauche le montre)."));
 }
 
 void EcranClip::rafraichir()
 {
-    // Niveau d'entree avant drive (la mesure est prise apres).
-    const float v = Mesures::prendre (mesures.clipEntree, -100.0f) - brut (ids::clipDrive);
-    histo[tete] = v;
+    histo[tete] = Mesures::prendre (mesures.clipEntree, -100.0f);
     tete = (tete + 1) % histo.size();
     repaint();
 }
@@ -731,21 +797,21 @@ juce::Point<float> EcranClip::position (int, juce::Rectangle<float> p) const
 
 void EcranClip::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
 {
-    const float dur = brut (ids::clipDur);
+    const float genou = brut (ids::clipGenou) * 0.01f;
     const bool on = brut (ids::clipOn) > 0.5f;
-    const float drive = brut (ids::clipDrive);
+    const float seuilDb = brut (ids::clipSeuil);
     auto yDe = [p] (float db) { return p.getBottom() - (juce::jlimit (clipBas, clipHaut, db) - clipBas) / (clipHaut - clipBas) * p.getHeight(); };
-    const float ySeuil = yDe (-drive);
+    const float ySeuil = yDe (seuilDb);
 
-    // Courbe de transfert, a gauche.
+    // Courbe de transfert, a gauche (en unites du seuil).
     auto t = p.withWidth (p.getWidth() * 0.3f).reduced (2.0f, 6.0f);
     t = t.withSizeKeepingCentre (std::min (t.getWidth(), t.getHeight()), std::min (t.getWidth(), t.getHeight()));
     grille (g, t, 2, 2);
     juce::Path courbe;
-    for (int i = 0; i <= 60; ++i)
+    for (int i = 0; i <= 80; ++i)
     {
-        const float x = -2.0f + 4.0f * static_cast<float> (i) / 60.0f;
-        const float y = Clipper::statique (x, dur);
+        const float x = -2.0f + 4.0f * static_cast<float> (i) / 80.0f;
+        const float y = Clipper::statique (x, genou);
         const float px = t.getX() + (x + 2.0f) / 4.0f * t.getWidth();
         const float py = t.getCentreY() - y / 2.0f * t.getHeight() * 0.5f * 1.9f;
         if (i == 0)
@@ -783,21 +849,10 @@ void EcranClip::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
     ligne.startNewSubPath (h.getX(), ySeuil);
     ligne.lineTo (h.getRight(), ySeuil);
     traitNeon (g, ligne, on ? accent : c::dim, 1.4f, 0.8f);
-
-    // SOFT | HARD.
-    const auto z = zoneSoftHard();
-    for (int k = 0; k < 2; ++k)
-    {
-        const auto cs = (k == 0 ? z.withWidth (z.getWidth() * 0.5f) : z.withTrimmedLeft (z.getWidth() * 0.5f)).reduced (1.0f, 0.0f);
-        const bool choisi = (dur > 0.5f) == (k == 1);
-        g.setColour (choisi ? accent : noir);
-        g.fillRoundedRectangle (cs, 3.0f);
-        g.setColour (choisi ? accent : c::line);
-        g.drawRoundedRectangle (cs, 3.0f, 1.0f);
-        g.setColour (choisi ? noir : c::dim);
-        g.setFont (pf::look::caps (8.5f));
-        g.drawText (k == 0 ? "SOFT" : "HARD", cs, juce::Justification::centred);
-    }
+    g.setColour (c::dim);
+    g.setFont (pf::look::caps (9.0f));
+    g.drawText ("GENOU " + juce::String (juce::roundToInt (genou * 100.0f)) + " %", h.withHeight (16.0f).reduced (4.0f, 0.0f),
+                juce::Justification::centredRight);
 }
 
 //==============================================================================

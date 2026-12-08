@@ -20,6 +20,7 @@ inline constexpr const char* mode = "mode";
 inline constexpr const char* verrou = "verrou";
 inline constexpr const char* veloSens = "velo_sens";
 inline constexpr const char* mutation = "mutation";
+inline constexpr const char* sonsMax = "sons_max";
 // Master
 inline constexpr const char* tsOn = "ts_on";
 inline constexpr const char* tsAttaque = "ts_attaque";
@@ -57,8 +58,14 @@ inline constexpr const char* revTaille = "rev_taille";
 inline constexpr const char* revMix = "rev_mix";
 inline constexpr const char* revPredelai = "rev_predelai";
 inline constexpr const char* clipOn = "clip_on";
-inline constexpr const char* clipDrive = "clip_drive";
-inline constexpr const char* clipDur = "clip_dur";
+inline constexpr const char* revLargeur = "rev_largeur";
+inline constexpr const char* revAmorti = "rev_amorti";
+inline constexpr const char* haasOn = "haas_on";
+inline constexpr const char* haasRetard = "haas_retard";
+inline constexpr const char* clipEntree = "clip_entree";
+inline constexpr const char* clipSeuil = "clip_seuil";
+inline constexpr const char* clipGenou = "clip_genou";
+inline constexpr const char* entree = "entree";
 inline constexpr const char* limOn = "lim_on";
 inline constexpr const char* limPlafond = "lim_plafond";
 inline constexpr const char* limSeuil = "lim_seuil";
@@ -75,7 +82,8 @@ class LecteurParametres
 public:
     explicit LecteurParametres (juce::AudioProcessorValueTreeState& apvts);
     ParamsGen generation() const noexcept;
-    ReglagesMaster master() const noexcept;
+    /** Reglages du master ; `ordre` vient de l'etat (pas un parametre). */
+    ReglagesMaster master (std::uint32_t ordre = ordreDefaut) const noexcept;
     float swing() const noexcept { return swingP->load() * 0.01f; }
     int mode() const noexcept { return static_cast<int> (modeP->load()); }
     bool verrou() const noexcept { return verrouP->load() > 0.5f; }
@@ -90,7 +98,8 @@ private:
     std::atomic<float>*densiteP, *complexiteP, *swingP, *grilleP, *longueurP, *ratchetP, *ratchetMaxP, *modeP, *verrouP, *veloP, *mutationP;
     std::atomic<float>*tsOnP, *tsAP, *tsMP, *eqOnP, *eqLcP, *eqB1fP, *eqB1gP, *eqB2fP, *eqB2gP, *eqHcP, *compOnP, *compSeuilP,
         *compRatioP, *compAttP, *compRelP, *compGainP, *ottOnP, *ottMixP, *ottProfP, *satOnP, *satDriveP, *satMixP, *revOnP,
-        *revDureeP, *revTailleP, *revMixP, *clipOnP, *clipDriveP, *limOnP, *limPlafondP, *sortieP;
-    std::atomic<float>*eqB1qP, *eqB2qP, *eqPbP, *eqPhP, *compGenouP, *ottTempsP, *ottEntreeP, *ottSortieP, *revPreP, *clipDurP, *limSeuilP;
+        *revDureeP, *revTailleP, *revMixP, *clipOnP, *limOnP, *limPlafondP, *sortieP, *sonsMaxP, *entreeP;
+    std::atomic<float>*eqB1qP, *eqB2qP, *eqPbP, *eqPhP, *compGenouP, *ottTempsP, *ottEntreeP, *ottSortieP, *revPreP, *limSeuilP;
+    std::atomic<float>*revLargP, *revAmortiP, *haasOnP, *haasRetP, *clipEntP, *clipSeuilP, *clipGenouP;
 };
 } // namespace pf

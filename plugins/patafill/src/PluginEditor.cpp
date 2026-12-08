@@ -85,10 +85,52 @@ void Contenu::liste (juce::Component& parent, juce::ComboBox& cb, const char* id
     parent.addAndMakeVisible (cb);
 }
 
-Contenu::Module& Contenu::module (const char* titre, const char* idMarche, juce::Colour teinte, std::unique_ptr<pf::ui::Ecran> ecran)
+Contenu::Module& Contenu::module (const char* titre, const char* idMarche, juce::Colour teinte, int largeurVoulue,
+                                  std::unique_ptr<pf::ui::Ecran> ecran)
 {
     auto mo = std::make_unique<Module>();
     mo->teinte = teinte;
+    mo->id = static_cast<int> (modules.size());
+    mo->largeur = largeurVoulue;
+    if (mo->id < pf::nbModules)
+    {
+        // Glisser la poignee : la place visee s'allume ; lacher : le module y passe.
+        const int id = mo->id;
+        mo->poignee = std::make_unique<PoigneeModule>();
+        mo->poignee->glisse = [this] (juce::Point<int> p) {
+            const int c = moduleSous (p);
+            if (c != cibleDeplacement)
+            {
+                cibleDeplacement = c;
+                pageEffets.repaint();
+            }
+        };
+        mo->poignee->lache = [this, id] (juce::Point<int> p) {
+            const int cible = moduleSous (p);
+            cibleDeplacement = -1;
+            if (cible >= 0 && cible < pf::nbModules && cible != id)
+            {
+                // Le module prend la place de la cible ; ceux d'entre les deux glissent d'un cran.
+                std::vector<int> ordre;
+                const auto o = proc.ordreEffets();
+                for (int i = 0; i < pf::nbModules; ++i)
+                    if (pf::moduleA (o, i) != id)
+                        ordre.push_back (pf::moduleA (o, i));
+                int placeCible = 0;
+                for (int i = 0; i < pf::nbModules; ++i)
+                    if (pf::moduleA (o, i) == cible)
+                        placeCible = i;
+                ordre.insert (ordre.begin() + placeCible, id);
+                std::uint32_t nouvel = 0;
+                for (int i = 0; i < pf::nbModules; ++i)
+                    nouvel |= static_cast<std::uint32_t> (ordre[static_cast<size_t> (i)]) << (4 * i);
+                proc.definirOrdreEffets (nouvel);
+                placerModules();
+            }
+            pageEffets.repaint();
+        };
+        pageEffets.addAndMakeVisible (*mo->poignee);
+    }
     mo->marche = std::make_unique<juce::ToggleButton> (u8 (titre));
     mo->marche->setTooltip (u8 ("Allume ou éteint ce module de la chaîne master (sans clic)."));
     mo->attache = std::make_unique<AttacheBouton> (proc.apvts, idMarche, *mo->marche);
@@ -209,27 +251,27 @@ Contenu::Contenu (PluginProcessor& p)
     for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &velocite, &mutation, &swing, &grille, &longueur, &ratchetMax })
         pageFill.addAndMakeVisible (comp);
 
-    // Effets, dans l'ordre du signal.
+    // Effets : un module par pf::Module (meme ordre), puis le limiteur.
     auto& ap = proc.apvts;
     {
-        auto& m = module ("Transient", pf::ids::tsOn, neon::violet, std::make_unique<pf::ui::EcranTransient> (ap));
+        auto& m = module ("Transient", pf::ids::tsOn, neon::violet, 200, std::make_unique<pf::ui::EcranTransient> (ap));
         arc (m, pf::ids::tsAttaque, "Attaque", "Renforce (+) ou adoucit (-) les attaques.", true);
         arc (m, pf::ids::tsMaintien, "Maintien", "Allonge (+) ou raccourcit (-) le corps des sons.", true);
     }
     {
-        auto& m = module ("EQ", pf::ids::eqOn, neon::givre, std::make_unique<pf::ui::EcranEq> (ap, proc.mesures, [this] { return proc.frequence(); }));
+        auto& m = module ("EQ", pf::ids::eqOn, neon::givre, 380, std::make_unique<pf::ui::EcranEq> (ap, proc.mesures, [this] { return proc.frequence(); }));
         arc (m, pf::ids::eqB1Q, "Q 1", "Largeur de la cloche 1 (aussi : molette sur son point).");
         arc (m, pf::ids::eqB2Q, "Q 2", "Largeur de la cloche 2 (aussi : molette sur son point).");
     }
     {
-        auto& m = module ("Compresseur", pf::ids::compOn, neon::ambre, std::make_unique<pf::ui::EcranComp> (ap, proc.mesures));
+        auto& m = module ("Compresseur", pf::ids::compOn, neon::ambre, 300, std::make_unique<pf::ui::EcranComp> (ap, proc.mesures));
         arc (m, pf::ids::compAttaque, "Attaque", "Temps d'attaque : lent = les transitoires passent.");
         arc (m, pf::ids::compRelache, u8 ("Relâche").toRawUTF8(), "Temps de relâchement.");
         arc (m, pf::ids::compGenou, "Genou", "Douceur du coude : 0 = net, 24 dB = très progressif.");
         arc (m, pf::ids::compGain, "Gain", "Gain de compensation.");
     }
     {
-        auto& m = module ("OTT", pf::ids::ottOn, neon::magenta, std::make_unique<pf::ui::EcranOtt> (ap, proc.mesures));
+        auto& m = module ("OTT", pf::ids::ottOn, neon::magenta, 300, std::make_unique<pf::ui::EcranOtt> (ap, proc.mesures));
         arc (m, pf::ids::ottMix, "Amount", "Dosage de la compression (en parallèle, en phase).");
         arc (m, pf::ids::ottProfondeur, "Style", "0 = compression multibande classique, douce. 100 % = façon OTT : tout est écrasé et les détails faibles remontent fort.");
         arc (m, pf::ids::ottTemps, "Time", "Vitesse : à gauche très rapide, à droite lent.");
@@ -237,25 +279,36 @@ Contenu::Contenu (PluginProcessor& p)
         arc (m, pf::ids::ottSortie, "Output", "Gain de sortie.", true);
     }
     {
-        auto& m = module ("Saturation", pf::ids::satOn, neon::braise, std::make_unique<pf::ui::EcranSat> (ap));
+        auto& m = module ("Saturation", pf::ids::satOn, neon::braise, 250, std::make_unique<pf::ui::EcranSat> (ap, proc.mesures));
         arc (m, pf::ids::satDrive, "Drive", "Quantité de saturation (tanh, anti-repliement par antidérivée).");
         arc (m, pf::ids::satMix, "Mix", "Dosage de la saturation.");
     }
     {
-        auto& m = module ("Reverb", pf::ids::revOn, neon::brume, std::make_unique<pf::ui::EcranReverb> (ap));
+        auto& m = module ("Reverb", pf::ids::revOn, neon::brume, 330, std::make_unique<pf::ui::EcranReverb> (ap));
         arc (m, pf::ids::revMix, "Mix", "Dosage de la reverb (celle de CCB Rack).");
         arc (m, pf::ids::revPredelai, u8 ("Prédélai").toRawUTF8(), "Temps avant que la reverb démarre : garde l'attaque nette.");
+        arc (m, pf::ids::revLargeur, "Largeur", "Largeur stéréo de la reverb : 0 = mono, 100 % = normale, 150 % = élargie.");
+        arc (m, pf::ids::revAmorti, "Amorti", "Amortissement des aigus de la queue : bas = sombre, haut = brillant.");
     }
     {
-        auto& m = module ("Clipper", pf::ids::clipOn, neon::corail, std::make_unique<pf::ui::EcranClip> (ap, proc.mesures));
-        arc (m, pf::ids::clipDrive, "Drive", "Pousse le signal dans le clipper (aussi : descendre la ligne de seuil).");
+        auto& m = module ("Haas", pf::ids::haasOn, neon::phosphore, 190, std::make_unique<pf::ui::EcranHaas> (ap));
+        arc (m, pf::ids::haasRetard, "Retard", "Retarde la gauche (-) ou la droite (+) de quelques millisecondes : la stéréo s'ouvre.", true);
     }
     {
-        auto& m = module ("Limiteur", pf::ids::limOn, neon::cyan, std::make_unique<pf::ui::EcranLimiteur> (ap, proc.mesures));
+        auto& m = module ("Clipper", pf::ids::clipOn, neon::corail, 300, std::make_unique<pf::ui::EcranClip> (ap, proc.mesures));
+        arc (m, pf::ids::clipEntree, u8 ("Entrée").toRawUTF8(), "Niveau qui entre dans le clipper : le pousser fait rogner plus (sans compensation).");
+        arc (m, pf::ids::clipSeuil, "Seuil", "Niveau où le clipper rogne (aussi : la ligne de l'écran).");
+        arc (m, pf::ids::clipGenou, "Genou", "0 % : écrêtage net. 100 % : arrondi très doux (aussi : molette sur l'écran).");
+    }
+    {
+        auto& m = module ("Limiteur", pf::ids::limOn, neon::cyan, 200, std::make_unique<pf::ui::EcranLimiteur> (ap, proc.mesures));
         arc (m, pf::ids::limPlafond, "Plafond", "Plafond du limiteur : rien ne le dépasse, ni 0 dBFS.");
     }
     fader = std::make_unique<pf::ui::FaderSortie> (ap, proc.mesures);
     pageEffets.addAndMakeVisible (*fader);
+    gainEntree = std::make_unique<pf::ui::Arc> (ap, pf::ids::entree, u8 ("Entrée"),
+                                                u8 ("Gain d'entrée de la chaîne master, avant tous les modules."), c::accent, true);
+    pageEffets.addAndMakeVisible (*gainEntree);
 
     pool.message = [this] (const juce::String& t) { montrer (t); };
     vueBreak.fillModifie = [this] { repaint (zBarre); };
@@ -385,8 +438,18 @@ void Contenu::dessinerEffets (juce::Graphics& g)
         g.fillRoundedRectangle (r, m::corner);
         g.setColour (mo.teinte.withAlpha (mo.marche->getToggleState() ? 0.7f : 0.25f));
         g.drawRoundedRectangle (r.reduced (0.5f), m::corner, 1.2f);
+        if (mo.id == cibleDeplacement)
+        {
+            g.setColour (c::jeu.withAlpha (0.18f));
+            g.fillRoundedRectangle (r, m::corner);
+            g.setColour (c::jeu);
+            g.drawRoundedRectangle (r.reduced (1.0f), m::corner, 2.0f);
+        }
         // Fleche vers le module suivant (meme rangee).
-        if (i + 1 < modules.size() && modules[i + 1]->zone.getY() == mo.zone.getY())
+        const bool suivant = std::any_of (modules.begin(), modules.end(), [&mo] (const auto& x) {
+            return x->zone.getY() == mo.zone.getY() && x->zone.getX() == mo.zone.getRight() + 16;
+        });
+        if (suivant)
         {
             const float x = r.getRight() + 2.0f, y = r.getY() + 20.0f;
             juce::Path f;
@@ -462,37 +525,79 @@ void Contenu::resized()
         ratchetMax.setBounds (bas);
     }
 
-    // Effets : deux rangees de quatre modules ; chacun = interrupteur, ecran, arcs.
+    placerModules();
+}
+
+int Contenu::moduleSous (juce::Point<int> p) const
+{
+    for (const auto& mo : modules)
+        if (mo->zone.contains (p))
+            return mo->id;
+    return -1;
+}
+
+void Contenu::placerModules()
+{
+    // Ordre du signal : les modules dans l'ordre choisi, puis le limiteur. Deux rangees : on remplit la premiere
+    // tant que ca tient, le reste va dans la seconde ; chaque rangee est etiree pour remplir la largeur.
+    std::vector<Module*> suite;
+    const auto o = proc.ordreEffets();
+    for (int i = 0; i < pf::nbModules; ++i)
+        suite.push_back (modules[static_cast<size_t> (pf::moduleA (o, i))].get());
+    suite.push_back (modules.back().get());
+
+    constexpr int fleche = 16;
+    const int largeurPage = zEffets.getWidth();
+    std::vector<std::vector<Module*>> rangees (1);
+    int somme = 0;
+    for (auto* mo : suite)
     {
-        const std::vector<std::vector<int>> rangees = { { 0, 1, 2, 3 }, { 4, 5, 6, 7 } };
-        const std::vector<std::vector<int>> largeurs = { { 200, 400, 300, 270 }, { 250, 300, 380, 240 } };
-        constexpr int fleche = 16;
-        const int hRangee = (zEffets.getHeight() - fleche) / 2;
-        for (size_t r = 0; r < rangees.size(); ++r)
+        const int besoin = mo->largeur + (rangees.back().empty() ? 0 : fleche);
+        if (rangees.size() == 1 && ! rangees.back().empty() && somme + besoin > largeurPage)
         {
-            int x = zEffets.getX();
-            const int y = zEffets.getY() + static_cast<int> (r) * (hRangee + fleche);
-            for (size_t k = 0; k < rangees[r].size(); ++k)
-            {
-                auto& mo = *modules[static_cast<size_t> (rangees[r][k])];
-                mo.zone = { x, y, largeurs[r][k], hRangee };
-                auto in = mo.zone.reduced (10);
-                mo.marche->setBounds (in.removeFromTop (22));
-                in.removeFromTop (6);
-                auto bas = in.removeFromBottom (78);
-                in.removeFromBottom (6);
-                mo.ecran->setBounds (in);
-                const int na = static_cast<int> (mo.arcs.size());
-                const int la = std::min (74, bas.getWidth() / std::max (1, na));
-                auto rangee = bas.withSizeKeepingCentre (la * na, bas.getHeight());
-                for (auto& a : mo.arcs)
-                    a->setBounds (rangee.removeFromLeft (la).withSizeKeepingCentre (la, 74));
-                x += largeurs[r][k] + fleche;
-            }
+            rangees.emplace_back();
+            somme = 0;
         }
-        zoneSortie = zFader;
-        fader->setBounds (zFader.reduced (14).withTrimmedTop (24));
+        somme += mo->largeur + (rangees.back().empty() ? 0 : fleche);
+        rangees.back().push_back (mo);
     }
+    const int hRangee = (zEffets.getHeight() - fleche) / 2;
+    for (size_t r = 0; r < rangees.size(); ++r)
+    {
+        const auto& rangee = rangees[r];
+        int voulu = 0;
+        for (auto* mo : rangee)
+            voulu += mo->largeur;
+        const int libre = largeurPage - fleche * static_cast<int> (rangee.size() - 1);
+        int x = zEffets.getX();
+        const int y = zEffets.getY() + static_cast<int> (r) * (hRangee + fleche);
+        for (size_t k = 0; k < rangee.size(); ++k)
+        {
+            auto& mo = *rangee[k];
+            const int l = k + 1 == rangee.size() ? zEffets.getRight() - x : mo.largeur * libre / std::max (1, voulu);
+            mo.zone = { x, y, l, hRangee };
+            auto in = mo.zone.reduced (10);
+            auto tete = in.removeFromTop (22);
+            if (mo.poignee != nullptr)
+                mo.poignee->setBounds (tete.removeFromRight (22));
+            mo.marche->setBounds (tete);
+            in.removeFromTop (6);
+            auto bas = in.removeFromBottom (78);
+            in.removeFromBottom (6);
+            mo.ecran->setBounds (in);
+            const int na = static_cast<int> (mo.arcs.size());
+            const int la = std::min (74, bas.getWidth() / std::max (1, na));
+            auto arcs = bas.withSizeKeepingCentre (la * na, bas.getHeight());
+            for (auto& a : mo.arcs)
+                a->setBounds (arcs.removeFromLeft (la).withSizeKeepingCentre (la, 74));
+            x += l + fleche;
+        }
+    }
+    zoneSortie = zFader;
+    auto colonne = zFader.reduced (14).withTrimmedTop (24);
+    gainEntree->setBounds (colonne.removeFromTop (84).withSizeKeepingCentre (74, 80));
+    colonne.removeFromTop (8);
+    fader->setBounds (colonne);
 }
 
 //==============================================================================

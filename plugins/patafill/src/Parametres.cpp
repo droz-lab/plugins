@@ -52,16 +52,18 @@ Layout creerParametres()
     liste (l, ids::longueur, "Longueur", { "1 temps", "2 temps", "1 mesure", "2 mesures" }, 2);
     pourcent (l, ids::ratchetProb, "Ratchets", 15.0f);
     liste (l, ids::ratchetMax, "Ratchets max", { "2", "3", "4" }, 2);
-    liste (l, ids::mode, "Mode", { u8 ("Nouveau fill à chaque note"), u8 ("Rejouer le fill courant") }, 0);
+    liste (l, ids::mode, "Mode", { u8 ("Nouveau fill à chaque note"), u8 ("Rejouer le fill courant") }, 1);
     interrupteur (l, ids::verrou, "Lock", false);
     pourcent (l, ids::veloSens, "Sensibilité vélocité", 100.0f);
     pourcent (l, ids::mutation, "Intensité mutation", 40.0f);
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::sonsMax, 1 }, u8 ("Sons max"), 2, maxSonsFill, maxSonsFill));
 
     // Master
-    interrupteur (l, ids::tsOn, "Transient on", false);
-    reel (l, ids::tsAttaque, "Transient attaque", -100.0f, 100.0f, 30.0f, "%");
+    reel (l, ids::entree, "Entrée", -24.0f, 24.0f, 0.0f, "dB");
+    interrupteur (l, ids::tsOn, "Transient on", true);
+    reel (l, ids::tsAttaque, "Transient attaque", -100.0f, 100.0f, 0.0f, "%");
     reel (l, ids::tsMaintien, "Transient maintien", -100.0f, 100.0f, 0.0f, "%");
-    interrupteur (l, ids::eqOn, "EQ on", false);
+    interrupteur (l, ids::eqOn, "EQ on", true);
     reel (l, ids::eqCoupeBas, "EQ coupe-bas", 20.0f, 20000.0f, 20.0f, "Hz", 632.0f);
     reel (l, ids::eqB1Freq, "EQ bande 1 fréquence", 20.0f, 20000.0f, 120.0f, "Hz", 632.0f);
     reel (l, ids::eqB1Gain, "EQ bande 1 gain", -15.0f, 15.0f, 0.0f, "dB");
@@ -72,30 +74,35 @@ Layout creerParametres()
     reel (l, ids::eqB2Q, "EQ bande 2 Q", 0.3f, 6.0f, 0.8f, "", 1.3f);
     liste (l, ids::eqPenteBas, "EQ pente coupe-bas", { "12 dB/oct", "24 dB/oct" }, 0);
     liste (l, ids::eqPenteHaut, "EQ pente coupe-haut", { "12 dB/oct", "24 dB/oct" }, 0);
-    interrupteur (l, ids::compOn, "Comp on", false);
+    interrupteur (l, ids::compOn, "Comp on", true);
     reel (l, ids::compSeuil, "Comp seuil", -60.0f, 0.0f, -18.0f, "dB");
-    reel (l, ids::compRatio, "Comp ratio", 1.0f, 30.0f, 4.0f, ":1", 4.0f);
+    reel (l, ids::compRatio, "Comp ratio", 1.0f, 30.0f, 1.0f, ":1", 4.0f);
     reel (l, ids::compAttaque, "Comp attaque", 0.05f, 300.0f, 10.0f, "ms", 10.0f);
     reel (l, ids::compRelache, "Comp relâche", 5.0f, 3000.0f, 120.0f, "ms", 150.0f);
     reel (l, ids::compGain, "Comp gain", 0.0f, 30.0f, 0.0f, "dB");
     reel (l, ids::compGenou, "Comp genou", 0.0f, 24.0f, 6.0f, "dB");
-    interrupteur (l, ids::ottOn, "OTT on", false);
-    pourcent (l, ids::ottMix, "OTT mix", 40.0f);
+    interrupteur (l, ids::ottOn, "OTT on", true);
+    pourcent (l, ids::ottMix, "OTT amount", 0.0f);
     pourcent (l, ids::ottProfondeur, "OTT style", 80.0f);
     pourcent (l, ids::ottTemps, "OTT temps", 30.0f);
     reel (l, ids::ottEntree, "OTT entrée", -24.0f, 24.0f, 0.0f, "dB");
     reel (l, ids::ottSortie, "OTT sortie", -24.0f, 24.0f, 0.0f, "dB");
-    interrupteur (l, ids::satOn, "Saturation on", false);
-    reel (l, ids::satDrive, "Saturation drive", 0.0f, 30.0f, 6.0f, "dB");
-    pourcent (l, ids::satMix, "Saturation mix", 100.0f);
-    interrupteur (l, ids::revOn, "Reverb on", false);
-    reel (l, ids::revDuree, "Reverb durée", 0.2f, 10.0f, 1.6f, "s", 2.0f);
+    interrupteur (l, ids::satOn, "Saturation on", true);
+    reel (l, ids::satDrive, "Saturation drive", 0.0f, 30.0f, 0.0f, "dB");
+    pourcent (l, ids::satMix, "Saturation mix", 50.0f);
+    interrupteur (l, ids::revOn, "Reverb on", true);
+    reel (l, ids::revDuree, "Reverb durée", 0.2f, 1.0f, 0.6f, "s");
     pourcent (l, ids::revTaille, "Reverb taille", 50.0f);
-    pourcent (l, ids::revMix, "Reverb mix", 20.0f);
+    pourcent (l, ids::revMix, "Reverb mix", 0.0f);
     reel (l, ids::revPredelai, "Reverb prédélai", 0.0f, 200.0f, 10.0f, "ms", 40.0f);
+    reel (l, ids::revLargeur, "Reverb largeur", 0.0f, 150.0f, 100.0f, "%");
+    reel (l, ids::revAmorti, "Reverb amorti", 1000.0f, 20000.0f, 6500.0f, "Hz", 5000.0f);
+    interrupteur (l, ids::haasOn, "Haas on", true);
+    reel (l, ids::haasRetard, "Haas retard", -20.0f, 20.0f, 0.0f, "ms");
     interrupteur (l, ids::clipOn, "Clipper on", true);
-    reel (l, ids::clipDrive, "Clipper drive", 0.0f, 18.0f, 0.0f, "dB");
-    liste (l, ids::clipDur, "Clipper courbe", { "Soft", "Hard" }, 0);
+    reel (l, ids::clipEntree, "Clipper entrée", 0.0f, 24.0f, 0.0f, "dB");
+    reel (l, ids::clipSeuil, "Clipper seuil", -24.0f, 0.0f, 0.0f, "dB");
+    pourcent (l, ids::clipGenou, "Clipper genou", 0.0f);
     interrupteur (l, ids::limOn, "Limiteur on", true);
     reel (l, ids::limPlafond, "Limiteur plafond", -12.0f, 0.0f, -0.3f, "dB");
     reel (l, ids::limSeuil, "Limiteur seuil", -24.0f, 0.0f, 0.0f, "dB");
@@ -150,7 +157,15 @@ LecteurParametres::LecteurParametres (juce::AudioProcessorValueTreeState& s) : s
     revTailleP = p (ids::revTaille);
     revMixP = p (ids::revMix);
     clipOnP = p (ids::clipOn);
-    clipDriveP = p (ids::clipDrive);
+    sonsMaxP = p (ids::sonsMax);
+    entreeP = p (ids::entree);
+    revLargP = p (ids::revLargeur);
+    revAmortiP = p (ids::revAmorti);
+    haasOnP = p (ids::haasOn);
+    haasRetP = p (ids::haasRetard);
+    clipEntP = p (ids::clipEntree);
+    clipSeuilP = p (ids::clipSeuil);
+    clipGenouP = p (ids::clipGenou);
     limOnP = p (ids::limOn);
     limPlafondP = p (ids::limPlafond);
     eqB1qP = p (ids::eqB1Q);
@@ -162,7 +177,6 @@ LecteurParametres::LecteurParametres (juce::AudioProcessorValueTreeState& s) : s
     ottEntreeP = p (ids::ottEntree);
     ottSortieP = p (ids::ottSortie);
     revPreP = p (ids::revPredelai);
-    clipDurP = p (ids::clipDur);
     limSeuilP = p (ids::limSeuil);
     sortieP = p (ids::sortie);
 }
@@ -176,12 +190,22 @@ ParamsGen LecteurParametres::generation() const noexcept
     g.longueur = static_cast<int> (longueurP->load());
     g.ratchetProb = ratchetP->load() * 0.01f;
     g.ratchetMax = 2 + static_cast<int> (ratchetMaxP->load());
+    g.sonsMax = std::clamp (static_cast<int> (std::lround (sonsMaxP->load())), 2, maxSonsFill);
     return g;
 }
 
-ReglagesMaster LecteurParametres::master() const noexcept
+ReglagesMaster LecteurParametres::master (std::uint32_t ordre) const noexcept
 {
     ReglagesMaster r;
+    r.ordre = ordre;
+    r.entreeDb = entreeP->load();
+    r.revLargeur = revLargP->load() * 0.01f;
+    r.revAmorti = revAmortiP->load();
+    r.haasOn = haasOnP->load() > 0.5f;
+    r.haasRetard = haasRetP->load();
+    r.clipEntree = clipEntP->load();
+    r.clipSeuil = clipSeuilP->load();
+    r.clipGenou = clipGenouP->load() * 0.01f;
     r.tsOn = tsOnP->load() > 0.5f;
     r.tsAttaque = tsAP->load() * 0.01f;
     r.tsMaintien = tsMP->load() * 0.01f;
@@ -209,7 +233,6 @@ ReglagesMaster LecteurParametres::master() const noexcept
     r.revTaille = revTailleP->load() * 0.01f;
     r.revMix = revMixP->load() * 0.01f;
     r.clipOn = clipOnP->load() > 0.5f;
-    r.clipDrive = clipDriveP->load();
     r.limOn = limOnP->load() > 0.5f;
     r.limPlafond = limPlafondP->load();
     r.eqB1Q = eqB1qP->load();
@@ -221,7 +244,6 @@ ReglagesMaster LecteurParametres::master() const noexcept
     r.ottEntree = ottEntreeP->load();
     r.ottSortie = ottSortieP->load();
     r.revPredelai = revPreP->load();
-    r.clipDur = clipDurP->load() > 0.5f;
     r.limSeuil = limSeuilP->load();
     r.sortieDb = sortieP->load();
     return r;

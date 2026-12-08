@@ -124,7 +124,21 @@ private:
 class EcranSat final : public Ecran
 {
 public:
-    explicit EcranSat (juce::AudioProcessorValueTreeState&);
+    EcranSat (juce::AudioProcessorValueTreeState&, Mesures&);
+    void rafraichir() override;
+protected:
+    void dessiner (juce::Graphics&, juce::Rectangle<float>) override;
+    juce::Point<float> position (int, juce::Rectangle<float>) const override;
+private:
+    Mesures& mesures;
+    float entree = -100.0f, sortie = -100.0f;
+};
+
+/** Effet Haas : deux impulsions (gauche en haut, droite en bas), l'une decalee du retard. */
+class EcranHaas final : public Ecran
+{
+public:
+    explicit EcranHaas (juce::AudioProcessorValueTreeState&);
 protected:
     void dessiner (juce::Graphics&, juce::Rectangle<float>) override;
     juce::Point<float> position (int, juce::Rectangle<float>) const override;
@@ -155,12 +169,10 @@ class EcranClip final : public Ecran
 public:
     EcranClip (juce::AudioProcessorValueTreeState&, Mesures&);
     void rafraichir() override;
-    void mouseDown (const juce::MouseEvent&) override;
 protected:
     void dessiner (juce::Graphics&, juce::Rectangle<float>) override;
     juce::Point<float> position (int, juce::Rectangle<float>) const override;
 private:
-    juce::Rectangle<float> zoneSoftHard() const;
     juce::Rectangle<float> zoneHisto (juce::Rectangle<float> p) const { return p.withTrimmedLeft (p.getWidth() * 0.34f); }
     Mesures& mesures;
     std::array<float, 64> histo {};

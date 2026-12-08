@@ -99,6 +99,14 @@ public:
 
     juce::String dernierMessage;
 
+    /** Ordre des modules de la chaine master (4 bits par place, voir pf::ordreDefaut). */
+    std::uint32_t ordreEffets() const { return ordre.load(); }
+    void definirOrdreEffets (std::uint32_t o)
+    {
+        if (pf::ordreValide (o))
+            ordre.store (o);
+    }
+
     /** Mesures de la chaine master (ecrans de la page Effets). */
     pf::Mesures mesures;
     double frequence() const { return sampleRateCourant; }
@@ -144,6 +152,7 @@ private:
     std::atomic<int> demandeSon { -1 };
     std::atomic<double> tic { -1.0 }, bpm { 120.0 };
     std::atomic<int> sigNum { 4 }, sigDen { 4 };
+    std::atomic<std::uint32_t> ordre { pf::ordreDefaut };
     double sampleRateCourant = 48000.0;
 
     // Fil des messages

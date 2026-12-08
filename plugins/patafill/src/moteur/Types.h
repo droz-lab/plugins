@@ -123,6 +123,7 @@ struct ParamsGen
     int longueur = 2; // 0 = 1 temps, 1 = 2 temps, 2 = 1 mesure, 3 = 2 mesures
     float ratchetProb = 0.15f;
     int ratchetMax = 4;
+    int sonsMax = maxSonsFill;
     int sigNum = 4, sigDen = 4;
 };
 } // namespace pf

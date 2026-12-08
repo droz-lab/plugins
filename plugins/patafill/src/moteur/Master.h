@@ -15,30 +15,55 @@
 #include <util/ScopeTap.h>
 
 #include <atomic>
+#include <cstdint>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
 namespace pf
 {
+/** Modules deplacables de la chaine (le gain d'entree reste en tete, la sortie et le limiteur a la fin). */
+enum class Module : std::uint8_t { transient = 0, eq, comp, ott, sat, reverb, haas, clipper };
+inline constexpr int nbModules = 8;
+
+/** Ordre de la chaine, 4 bits par module (nibble i = module a la place i). */
+inline constexpr std::uint32_t ordreDefaut = 0x76543210u;
+inline int moduleA (std::uint32_t ordre, int place) noexcept { return static_cast<int> ((ordre >> (4 * place)) & 0xFu); }
+/** Vrai si l'ordre contient chaque module une fois. */
+inline bool ordreValide (std::uint32_t ordre) noexcept
+{
+    int vu = 0;
+    for (int i = 0; i < nbModules; ++i)
+    {
+        const int m = moduleA (ordre, i);
+        if (m >= nbModules || (vu & (1 << m)) != 0)
+            return false;
+        vu |= 1 << m;
+    }
+    return true;
+}
+
 struct ReglagesMaster
 {
-    bool tsOn = false;
-    float tsAttaque = 0.3f, tsMaintien = 0.0f;
-    bool eqOn = false;
+    std::uint32_t ordre = ordreDefaut;
+    float entreeDb = 0.0f;
+    bool tsOn = true;
+    float tsAttaque = 0.0f, tsMaintien = 0.0f;
+    bool eqOn = true;
     float eqCoupeBas = 20.0f, eqB1Freq = 120.0f, eqB1Gain = 0.0f, eqB2Freq = 4000.0f, eqB2Gain = 0.0f, eqCoupeHaut = 20000.0f;
     float eqB1Q = 0.8f, eqB2Q = 0.8f;
     bool eqPenteBas = false, eqPenteHaut = false;
-    bool compOn = false;
-    float compSeuil = -18.0f, compRatio = 4.0f, compAttaque = 10.0f, compRelache = 120.0f, compGain = 0.0f, compGenou = 6.0f;
-    bool ottOn = false;
-    float ottMix = 0.4f, ottProfondeur = 0.8f, ottTemps = 0.3f, ottEntree = 0.0f, ottSortie = 0.0f;
-    bool satOn = false;
-    float satDrive = 6.0f, satMix = 1.0f;
-    bool revOn = false;
-    float revDuree = 1.6f, revTaille = 0.5f, revMix = 0.2f, revPredelai = 10.0f;
+    bool compOn = true;
+    float compSeuil = -18.0f, compRatio = 1.0f, compAttaque = 10.0f, compRelache = 120.0f, compGain = 0.0f, compGenou = 6.0f;
+    bool ottOn = true;
+    float ottMix = 0.0f, ottProfondeur = 0.8f, ottTemps = 0.3f, ottEntree = 0.0f, ottSortie = 0.0f;
+    bool satOn = true;
+    float satDrive = 0.0f, satMix = 0.5f;
+    bool revOn = true;
+    float revDuree = 0.6f, revTaille = 0.5f, revMix = 0.0f, revPredelai = 10.0f, revLargeur = 1.0f, revAmorti = 6500.0f;
+    bool haasOn = true;
+    float haasRetard = 0.0f;
     bool clipOn = true;
-    float clipDrive = 0.0f;
-    bool clipDur = false;
+    float clipEntree = 0.0f, clipSeuil = 0.0f, clipGenou = 0.0f;
     bool limOn = true;
     float limPlafond = -0.3f, limSeuil = 0.0f;
     float sortieDb = 0.0f;
@@ -48,6 +73,7 @@ struct ReglagesMaster
 struct Mesures
 {
     std::atomic<float> compEntree { -100.0f }, compReduction { 0.0f };
+    std::atomic<float> satEntree { -100.0f }, satSortie { -100.0f };
     std::atomic<float> clipEntree { -100.0f }, limEntree { -100.0f }, limReduction { 0.0f }, sortie { -100.0f };
     std::atomic<float> ottBandes[3] { { 0.0f }, { 0.0f }, { 0.0f } };
     ccb::ScopeTap spectre { 1 << 14 }; // signal apres l'EQ
@@ -90,6 +116,8 @@ private:
     double sr = 48000.0;
     int maxBloc = 512;
 
+    void module (int m, float* g, float* d, int n, const ReglagesMaster& r, juce::AudioBuffer<float>& vue) noexcept;
+
     TransientShaper shaper;
     ccb::EqProcessor eq { "eq_" };
     Compresseur comp;
@@ -97,9 +125,11 @@ private:
     Saturation sat;
     ccb::ReverbProcessor reverb;
     Clipper clipper;
+    Haas haas;
     Limiteur limiteur;
 
-    Lisse onTs, onComp, onSat, onClip, tsA, tsM, compGain, satDrive, satMix, clipDrive, clipDur, sortie, plafond, seuilLim;
+    Lisse onTs, onComp, onSat, onClip, onHaas, tsA, tsM, compGain, satDrive, satMix, clipEntree, clipSeuil, clipGenou, entree,
+        sortie, plafond, seuilLim;
     Mesures* mesures = nullptr;
 };
 } // namespace pf

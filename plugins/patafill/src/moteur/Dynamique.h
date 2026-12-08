@@ -3,6 +3,8 @@
 // limiteur a anticipation.
 #pragma once
 
+#include <droz/dsp.h>
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -138,63 +140,105 @@ private:
     float x1[2] {};
 };
 
-/** Clipper : soft (polynome x - x^3/3 sature a 2/3) ou hard (ecretage net), tous deux par antiderivee.
-    Sortie normalisee : plafond a 1 (0 dBFS). */
+//==============================================================================
+/** Clipper a genou reglable, seuil normalise a 1 : lineaire jusqu'a 1 - genou, puis arrondi parabolique qui
+    atteint 1 avec une pente nulle a 1 + genou. genou 0 = ecretage net, 1 = tres doux. Antiderivee (ADAA) :
+    moins de repliement qu'une courbe appliquee telle quelle. */
 class Clipper
 {
 public:
-    void reset() noexcept { x1[0] = x1[1] = h1[0] = h1[1] = 0.0f; }
+    void reset() noexcept { x1[0] = x1[1] = 0.0f; }
 
-    /** Courbe statique (affichage). dur : 0 = soft, 1 = hard. */
-    static float statique (float x, float dur) noexcept
+    /** Courbe statique (affichage et cas degeneres). */
+    static float statique (float x, float genou) noexcept
     {
-        const float s = 1.5f * f (x / 1.5f);
-        const float h = std::clamp (x, -1.0f, 1.0f);
-        return s + dur * (h - s);
+        const float k = std::clamp (genou, 0.0f, 1.0f);
+        const float u = std::abs (x), a = 1.0f - k;
+        float y;
+        if (u <= a)
+            y = u;
+        else if (u < 1.0f + k && k > 1.0e-4f)
+            y = u - (u - a) * (u - a) / (4.0f * k);
+        else
+            y = 1.0f;
+        return x < 0.0f ? -y : y;
     }
 
-    /** Ecretage net par antiderivee : F(x) = x^2 / 2 dans [-1, 1], |x| - 1/2 au-dela. */
-    float traiteDur (int canal, float x) noexcept
+    /** x deja divise par le seuil ; le resultat est a remultiplier par le seuil. */
+    float traite (int canal, float x, float genou) noexcept
     {
-        const float a = h1[canal];
-        h1[canal] = x;
-        const float dx = x - a;
-        if (std::abs (dx) < 1.0e-4f)
-            return std::clamp (0.5f * (x + a), -1.0f, 1.0f);
-        auto F = [] (double v) { const double av = std::abs (v); return av <= 1.0 ? v * v * 0.5 : av - 0.5; };
-        return std::clamp (static_cast<float> ((F (x) - F (a)) / static_cast<double> (dx)), -1.0f, 1.0f);
-    }
-
-    float traite (int canal, float entree) noexcept
-    {
-        const float x = entree / 1.5f;
         const float a = x1[canal];
         x1[canal] = x;
         const float dx = x - a;
-        float y;
         if (std::abs (dx) < 1.0e-4f)
-            y = f (0.5f * (x + a));
-        else
-            y = static_cast<float> ((F (x) - F (a)) / static_cast<double> (dx));
-        return 1.5f * y;
+            return statique (0.5f * (x + a), genou);
+        const double k = std::clamp (static_cast<double> (genou), 0.0, 1.0);
+        const double y = (F (x, k) - F (a, k)) / static_cast<double> (dx);
+        return std::clamp (static_cast<float> (y), -1.0f, 1.0f);
     }
 
 private:
-    float h1[2] {};
-    static float f (float x) noexcept
+    static double F (double x, double k) noexcept
     {
-        if (x >= 1.0f) return 2.0f / 3.0f;
-        if (x <= -1.0f) return -2.0f / 3.0f;
-        return x - x * x * x / 3.0f;
-    }
-    static double F (double x) noexcept
-    {
-        const double ax = std::abs (x);
-        if (ax <= 1.0)
-            return x * x / 2.0 - x * x * x * x / 12.0;
-        return 2.0 / 3.0 * ax - 0.25;
+        const double u = std::abs (x), a = 1.0 - k;
+        if (u <= a)
+            return u * u * 0.5;
+        if (k > 1.0e-4 && u <= 1.0 + k)
+            return u * u * 0.5 - (u - a) * (u - a) * (u - a) / (12.0 * k);
+        const double fin = k > 1.0e-4 ? (1.0 + k) * (1.0 + k) * 0.5 - 2.0 * k * k / 3.0 : 0.5;
+        return fin + (u - (1.0 + k));
     }
     float x1[2] {};
+};
+
+//==============================================================================
+/** Effet Haas : retarde un cote de quelques millisecondes (retard lisse, lecture interpolee). */
+class Haas
+{
+public:
+    void prepare (double sr)
+    {
+        fs = sr;
+        taille = static_cast<int> (std::ceil (0.021 * sr)) + 4;
+        tampon[0].assign (static_cast<size_t> (taille), 0.0f);
+        tampon[1].assign (static_cast<size_t> (taille), 0.0f);
+        rg.reset (sr, 40.0f);
+        rd.reset (sr, 40.0f);
+        reset();
+    }
+    void reset() noexcept
+    {
+        for (auto& t : tampon)
+            std::fill (t.begin(), t.end(), 0.0f);
+        ecr = 0;
+        rg.snap (0.0f);
+        rd.snap (0.0f);
+    }
+    /** retardMs < 0 : la gauche est retardee ; > 0 : la droite. */
+    void traite (float& g, float& d, float retardMs) noexcept
+    {
+        const float r = std::clamp (retardMs, -20.0f, 20.0f) * 0.001f * static_cast<float> (fs);
+        rg.setTarget (std::max (0.0f, -r));
+        rd.setTarget (std::max (0.0f, r));
+        tampon[0][static_cast<size_t> (ecr)] = g;
+        tampon[1][static_cast<size_t> (ecr)] = d;
+        g = lire (0, rg.next());
+        d = lire (1, rd.next());
+        ecr = (ecr + 1) % taille;
+    }
+
+private:
+    float lire (int c, float retard) const noexcept
+    {
+        const int i = static_cast<int> (retard);
+        const float fr = retard - static_cast<float> (i);
+        auto at = [&] (int k) { return tampon[c][static_cast<size_t> (((ecr - k) % taille + taille) % taille)]; };
+        return at (i) + fr * (at (i + 1) - at (i));
+    }
+    double fs = 48000.0;
+    int taille = 8, ecr = 0;
+    std::vector<float> tampon[2];
+    droz::Smoother rg, rd;
 };
 
 //==============================================================================

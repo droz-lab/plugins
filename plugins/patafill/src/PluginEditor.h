@@ -25,6 +25,36 @@ private:
     bool enCours = false;
 };
 
+/** Poignee de deplacement d'un module de la page Effets (trois traits, a droite du titre). */
+class PoigneeModule final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PoigneeModule()
+    {
+        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+        setTooltip (juce::String::fromUTF8 ("Glisser pour déplacer ce module dans la chaîne (le signal va de gauche à droite, "
+                                            "rangée du haut puis rangée du bas)."));
+    }
+    std::function<void (juce::Point<int>)> glisse, lache;
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (juce::Colours::white.withAlpha (isMouseOverOrDragging() ? 0.8f : 0.35f));
+        const auto r = getLocalBounds().toFloat().reduced (4.0f, 6.0f);
+        for (int i = 0; i < 3; ++i)
+            g.fillRect (r.getX(), r.getY() + static_cast<float> (i) * r.getHeight() * 0.5f - 0.5f, r.getWidth(), 1.2f);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (glisse)
+            glisse (e.getEventRelativeTo (getParentComponent()).getPosition());
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (lache && e.mouseWasDraggedSinceMouseDown())
+            lache (e.getEventRelativeTo (getParentComponent()).getPosition());
+    }
+};
+
 /** Une page de la fenetre (Pool, Fill, Effets) : transparente, elle dessine ses cadres par-dessus le ciel etoile. */
 class Page final : public juce::Component
 {
@@ -58,6 +88,9 @@ private:
     struct Module
     {
         juce::Colour teinte;
+        int id = 0;        // pf::Module (8 = limiteur, toujours le dernier)
+        int largeur = 240; // largeur souhaitee ; la rangee l'etire pour remplir la page
+        std::unique_ptr<PoigneeModule> poignee;
         std::unique_ptr<juce::ToggleButton> marche;
         std::unique_ptr<AttacheBouton> attache;
         std::unique_ptr<pf::ui::Ecran> ecran;
@@ -71,7 +104,9 @@ private:
     void montrerPage (int p);
     void dessinerFill (juce::Graphics& g);
     void dessinerEffets (juce::Graphics& g);
-    Module& module (const char* titre, const char* idMarche, juce::Colour teinte, std::unique_ptr<pf::ui::Ecran> ecran);
+    Module& module (const char* titre, const char* idMarche, juce::Colour teinte, int largeur, std::unique_ptr<pf::ui::Ecran> ecran);
+    void placerModules();
+    int moduleSous (juce::Point<int> p) const;
     pf::ui::Arc& arc (Module& m, const char* id, const char* nom, const char* aide, bool bipolaire = false);
     void majEtats();
     void montrer (const juce::String& m);
@@ -101,6 +136,8 @@ private:
 
     std::vector<std::unique_ptr<Module>> modules;
     std::unique_ptr<pf::ui::FaderSortie> fader;
+    std::unique_ptr<pf::ui::Arc> gainEntree;
+    int cibleDeplacement = -1;
     juce::Rectangle<int> zoneSortie;
 
     std::unique_ptr<juce::FileChooser> choix;

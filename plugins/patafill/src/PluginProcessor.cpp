@@ -164,7 +164,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
-    master.process (g, d, n, params.master());
+    master.process (g, d, n, params.master (ordre.load()));
     tic.store (lecteur.ticCourant());
 }
 
@@ -460,6 +460,7 @@ juce::ValueTree PluginProcessor::etatComplet (bool avecAudio)
     racine.setProperty ("largeur", editorWidth.load(), nullptr);
     racine.setProperty ("hauteur", editorHeight.load(), nullptr);
     racine.setProperty ("seed_suite", static_cast<juce::int64> (seedSuiteEtat.load()), nullptr);
+    racine.setProperty ("ordre_effets", static_cast<juce::int64> (ordre.load()), nullptr);
     racine.appendChild (apvts.copyState(), nullptr);
     {
         const juce::ScopedLock l (verrouModele);
@@ -498,6 +499,10 @@ void PluginProcessor::chargerEtat (const juce::ValueTree& racine, bool depuisPre
         seedSuiteDemandee = std::max<std::uint32_t> (1u, static_cast<std::uint32_t> (s));
     }
 
+    {
+        const auto o = static_cast<std::uint32_t> (static_cast<juce::int64> (racine.getProperty ("ordre_effets", static_cast<juce::int64> (pf::ordreDefaut))));
+        ordre.store (pf::ordreValide (o) ? o : pf::ordreDefaut);
+    }
     const auto etatParams = racine.getChildWithName (apvts.state.getType());
     if (etatParams.isValid())
         apvts.replaceState (etatParams);
@@ -566,7 +571,7 @@ juce::AudioBuffer<float> PluginProcessor::rendreFillCourant (bool queue, double&
     o.swing = params.swing();
     o.queue = queue;
     srOut = o.sr;
-    return pf::rendreFill (*f, *p, params.master(), o);
+    return pf::rendreFill (*f, *p, params.master (ordre.load()), o);
 }
 
 juce::File PluginProcessor::rendreFichier (bool queue)
