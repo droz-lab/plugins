@@ -403,11 +403,28 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.39 (etapes BA1 a BA3, BB, BC et BD de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
+Etat 0.1.40 (etapes BA1 a BA3, BB, BC, BD et BE de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
 bas, une seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la
 largeur (la banque et les reglages d'une case flottent par-dessus), la grille texte (chef), la palette d'accords (chef), le
 bandeau des voix et les reglages de la voix affichee.
 
+- Retouches faites dans Live (etape BE, 0.1.40 ; regles retouche-clip, retouche-ligne, retouche-accords) : un clip MIDI
+  (.mid) glisse sur la fenetre du chef (plugin ou application ; Ouvrir le prend aussi) est relu. Cadre orange au survol ;
+  le clip que la fenetre vient d'exporter par Clip n'est pas repris. Ses notes vont a leur role : nom de la piste lu mot
+  par mot ("Compost-Melodie-la-eolien-...", "Basse", "Voix 2"), sinon les canaux de la table des sorties (1 basse, 2
+  accords, 3 arpege, 4 melodie, 5 nappe, 6 contrechant, 10 batterie) si le clip en joue plusieurs, sinon les Accords.
+  Une ligne (basse, arpege, melodie, nappe, contrechant, batterie) joue les notes du premier tour du cycle telles
+  quelles (ni calees, ni eclaircies, ni nuancees ; 512 notes au plus par role) ; les roles composes apres elle (le
+  contrechant apres la melodie) et la critique se refont autour. Les accords : l'accord de chaque case du cycle est
+  reconnu (sons ponderes par leur duree, basse de la piste Basse si elle est dans le clip, sinon etat fondamental),
+  ecrit en chiffrage classique dans le mode et impose dans la case ; les sons de l'accord qui sonnent au debut de la
+  case deviennent des notes imposees (voix 1 a 3, les plus hautes), sinon la note haute seule, sinon aucune. Le message
+  dit ce qui a ete fait, dans la rangee des chiffrages ("Retouche : Melodie : 66 notes du clip"). Bouton "Annuler la
+  retouche" en haut a gauche de la partition (revient a la piece d'avant : lignes, cases, notes imposees) ; plus tard il
+  devient "Rendre les lignes" (les roles retouches rejouent les lignes composees). Une ligne ne vaut que pour un cycle de
+  la meme longueur (un autre la laisse dormir). Gardees dans l'etat et dans chaque emplacement. Pupitre : le message
+  renvoie au chef. Ligne de commande : `compost <recette.json> --retouche <clip.mid> [--role <role>]` ; recette : champ
+  `retouches`.
 - Application autonome (etape BC, 0.1.38) : `Compost` / `Compost.exe`, sans DAW. La meme fenetre, en chef seul (pas de
   Chef | Pupitre ni de bulle), et dessous une barre a la meme echelle : Transport (Lecture / Arret, barre d'espace ;
   l'arret revient au debut et coupe les notes), Position (mesure.temps), Tempo (30 a 300, defaut 120), Mesure (2/4,
@@ -420,8 +437,8 @@ bandeau des voix et les reglages de la voix affichee.
   grille texte (.txt, une barre ou un retour a la ligne par mesure, comme le champ Grille) ou une recette (.json, format
   du moteur, `savoir/FORMAT.md`). Enregistrer : un menu, Recette (.json : les reglages du chef, le cycle, le tempo et la
   mesure du transport ; la ligne de commande la lit) ou Grille texte (.txt : le cycle joue). Exporter MIDI (BC). Glisser
-  un .txt ou un .json sur la fenetre l'ouvre aussi (cadre orange pendant le survol) ; un .mid dit qu'il se relira a
-  l'etape BE. Les dialogues partent du dossier du dernier fichier. Une recette ouverte pose : tonique, mode, styles
+  un .txt ou un .json sur la fenetre l'ouvre aussi (cadre orange pendant le survol) ; un .mid est relu (etape BE,
+  ci-dessous). Les dialogues partent du dossier du dernier fichier. Une recette ouverte pose : tonique, mode, styles
   (poids ; l'etiquette seule a 100 %), sons, duree (demi-mesure ou non), rythme harmonique, motif, ornements, ternaire,
   groove, accents des accords, texture, energie (tension), graine, surprise, et le cycle de sa premiere section (accords
   imposes, "?" libre, ou "auto" et sa longueur) ; le transport prend son tempo et sa mesure. Ce que le chef ne porte pas
@@ -992,6 +1009,14 @@ canal, meme fichier a l'octet ; tous muets : refus et message) ; le transport in
 (silence a l'arret, Ecoute audible et bornee, position au tempo, changement de tempo et de mesure, arret sans note
 tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'application a 75, 100, 150 %.
 
+Etape BE (0.1.40, `etapeBE`, moteur `retouche` et `compost_moteur_retouche_mesures`, regle 21) : chaque ligne exportee
+par Clip puis relue redonne la meme ligne (basse, arpege, melodie, nappe, contrechant, batterie) ; les accords relus
+redonnent les memes chiffrages et les memes voix ; une melodie changee est jouee telle quelle et le contrechant change ;
+la retouche reste dans l'etat (une ligne illisible est oubliee) ; annuler revient a la piece d'avant ; clip abime,
+pupitre, clip que la fenetre vient d'exporter : refus nommes. Moteur, sur les recettes d'ecoute exportees puis relues :
+100 % des notes des lignes retrouvees et 100 % des pistes reexportees identiques, 98,5 % des accords reconnus (memes
+sons ; ornements d'accords : 75 %), 98,5 % des notes d'accords rejouees apres la retouche.
+
 Etape BD (0.1.39, `etapeBD`, regle 21) : grille .txt enregistree puis rouverte sur un autre chef (meme grille, memes
 cases ; une mesure par ligne en CRLF ; grille fausse refusee, chef inchange) ; recette .json enregistree (lue par le
 moteur, tempo et mesure du transport) puis rouverte (meme recette a l'octet, meme table composee) ; recette fausse et
@@ -1042,6 +1067,11 @@ DECISIONS.md).
 14. Recette ouverte dans l'application (BD) : SUPPOSE : a) seule la premiere section devient le cycle, le reste est nomme
    (actuel : le chef joue un cycle, la forme vit sur la ligne Parties) ; b) chaque section devient une partie de la forme
    (emplacements A, B, C...). A trancher avec l'etape BE.
+
+15. Retouches faites dans Live (BE) : SUPPOSE : a) relire un clip glisse sur la fenetre du chef (actuel) ; la capture
+   d'un tour sur l'entree MIDI d'un pupitre reste a faire ; b) les deux. Un clip sans nom de role ni canaux de la table
+   va aux Accords (SUPPOSE ; autre choix : le role de la portee seule). Une ligne retouchee joue telle quelle, sans
+   swing ni nuance de la courbe de tension (SUPPOSE : ce qu'on a joue dans Live fait foi).
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).

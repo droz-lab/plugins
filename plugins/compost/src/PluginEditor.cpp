@@ -2350,3 +2350,57 @@ void PluginEditor::placer()
     cycle.replacer(); // etape BA2 : les boutons Clip suivent les portees, meme si la partition n'a que bouge
     placerPanneauCase(); // etape BA3 : sous la case ouverte
 }
+
+// Etape BE (retouches faites dans Live) : un clip MIDI glisse sur la fenetre.
+bool PluginEditor::isInterestedInFileDrag (const juce::StringArray& fichiers)
+{
+    const auto exporte = processor.dernierClipEcrit(); // le clip que la fenetre vient de donner passe aussi au-dessus d'elle
+    for (const auto& f : fichiers)
+        if (juce::File (f).hasFileExtension ("mid;midi") && juce::File (f) != exporte)
+            return true;
+    return false;
+}
+
+void PluginEditor::fileDragEnter (const juce::StringArray&, int, int)
+{
+    survolClip = true;
+    repaint();
+}
+
+void PluginEditor::fileDragExit (const juce::StringArray&)
+{
+    survolClip = false;
+    repaint();
+}
+
+void PluginEditor::filesDropped (const juce::StringArray& fichiers, int, int)
+{
+    survolClip = false;
+    repaint();
+    for (const auto& f : fichiers)
+        if (juce::File (f).hasFileExtension ("mid;midi"))
+        {
+            deposerClip (juce::File (f));
+            return;
+        }
+}
+
+bool PluginEditor::deposerClip (const juce::File& f)
+{
+    // Un clip sans nom de role ni canaux de la table : les accords (le chef les porte ; SUPPOSE, FICHE.md).
+    juce::String message;
+    const bool ok = processor.retoucherClip (f, compost_plugin::partieAccords, message);
+    dernierMessageRetouche = message;
+    cycle.annoncer (message, ! ok);
+    cycle.actualiser();
+    return ok;
+}
+
+void PluginEditor::paintOverChildren (juce::Graphics& g)
+{
+    if (! survolClip)
+        return;
+    g.setColour (c::accent);
+    g.drawRect (getLocalBounds(), 3);
+}
+

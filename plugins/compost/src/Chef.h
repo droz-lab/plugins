@@ -134,6 +134,43 @@ struct ParCase
     }
 };
 
+// Etape BE (CHAINE-7.md ; regles retouche-clip, retouche-ligne) : les lignes retouchees dans Live. Un clip glisse sur la
+// fenetre donne a un role ligne les notes du clip, telles quelles ; les roles composes apres lui (le contrechant apres la
+// melodie) et la critique se refont autour. Dates en cases de la table depuis le debut du cycle ; "cases" : la longueur
+// du cycle (en cases de la table) quand elles ont ete posees. Elles ne valent que pour un cycle de cette longueur (un
+// autre cycle les laisse dormir, sans les effacer). Taille fixe : copiees avec les reglages, sans allocation.
+constexpr int notesRetoucheMax = 512;
+constexpr int rolesRetouche = 6; // basse, arpege, melodie, nappe, contrechant, batterie (rangs de partieDeRetouche)
+struct NoteRetouche
+{
+    float debut = 0.0f, fin = 0.0f;
+    std::uint8_t hauteur = 0;
+    std::uint8_t force = 85;
+    bool operator== (const NoteRetouche&) const = default;
+};
+struct LigneRetouche
+{
+    std::int16_t n = 0;
+    std::int16_t cases = 0;
+    std::array<NoteRetouche, notesRetoucheMax> notes {};
+    bool operator== (const LigneRetouche&) const = default;
+};
+struct Retouches
+{
+    std::array<LigneRetouche, rolesRetouche> lignes {};
+    bool operator== (const Retouches&) const = default;
+    bool vide() const noexcept
+    {
+        for (const auto& l : lignes)
+            if (l.n > 0)
+                return false;
+        return true;
+    }
+};
+// La partie (partieBasse...) d'un rang de retouche, et l'inverse (-1 : pas un role ligne, les accords par exemple).
+int partieDeRetouche (int rang) noexcept;
+int rangDeRetouche (int partie) noexcept;
+
 // Le rang (etape G, regle catalogue-rang) : le curseur "Commune -> Rare" en cent-milliemes de la masse du style (assez
 // fin pour retrouver une ligne rare de la liste : une part de 0,001 %).
 constexpr int rangEchelle = 100000;
@@ -290,6 +327,7 @@ struct Reglages
     int motif = 0;            // rang dans motifsDuPlugin (0 : plaque)
     int gateAccords = 100;    // etape Y : part de la duree de chaque frappe du motif d'accords, en centiemes (10 a 100)
     ParCase parCase;          // etape Y : duree et motif propres a chaque case du cycle
+    Retouches retouches;      // etape BE : lignes retouchees dans Live (vides : comme avant)
     bool fusion = false;    // texture : voix independantes ou fusion
     CasesSaisies cases {};  // case i du cycle : imposee (chiffrage) ou libre (vide) ; au-dela de "accords", gardees
     Choix choix;            // la progression choisie (accords), si elle vaut encore

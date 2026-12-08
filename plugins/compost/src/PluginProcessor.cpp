@@ -828,6 +828,7 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
         const juce::SpinLock::ScopedLockType v (verrouCases); // fil du chef ou de l'interface, jamais le fil audio
         r.cases = saisies;
         r.parCase = parCases;
+        r.retouches = retouches;
         r.choix = choisie;
     }
     return true;
@@ -962,6 +963,7 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int 
     r.partie = partie;
     r.cases = e.cases;
     r.parCase = e.parCase;
+    r.retouches = e.retouches; // etape BE
     return r;
 }
 static_assert (std::size (PluginProcessor::idsEmplacement) == PluginProcessor::nbReglagesEmplacement);
@@ -1035,6 +1037,7 @@ bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::St
             choisie.contexte = compost_plugin::contexteDe (r);
         }
     }
+    oublierAnnulationRetouche(); // etape BE : une case changee a la main ne s'efface pas en annulant une retouche
     erreur.clear();
     return true;
 }
@@ -1149,6 +1152,7 @@ bool PluginProcessor::imposerNote (int i, int voix, int hauteur, juce::String& e
         parCases.note = nouveau.note;
         parCases.noteSur = nouveau.noteSur;
     }
+    oublierAnnulationRetouche(); // etape BE
     erreur.clear();
     return true;
 }
@@ -1219,12 +1223,14 @@ PluginProcessor::Emplacement PluginProcessor::releve() const
     const juce::SpinLock::ScopedLockType v (verrouCases);
     e.cases = saisies;
     e.parCase = parCases;
+    e.retouches = retouches;
     e.choix = choisie;
     return e;
 }
 
 void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrouEmplacements libre
 {
+    oublierAnnulationRetouche(); // etape BE : pas d'annulation vers un autre emplacement
     for (int k = 0; k < nbReglagesEmplacement; ++k)
         if (auto* p = apvts.getParameter (idsEmplacement[k]))
         {
@@ -1239,6 +1245,7 @@ void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrou
     const juce::SpinLock::ScopedLockType v (verrouCases);
     saisies = e.cases;
     parCases = e.parCase;
+    retouches = e.retouches;
     historiqueNotes.clear(); // etape Z : on n'annule pas vers un autre emplacement
     choisie = e.choix; // apres les parametres : le choix de l'emplacement l'emporte sur ce que le chef a pu faire entre-temps
 }
@@ -3351,6 +3358,10 @@ juce::File PluginProcessor::ecrireClip (int role) const
     flux->setPosition (0);
     flux->truncate();
     fichier.writeTo (*flux);
+    {
+        const juce::ScopedLock v (verrouClip); // etape BE : relache sur la fenetre, ce clip ne se relit pas
+        clipEcrit = cible;
+    }
     flux->flush();
     return cible;
 }

@@ -11,6 +11,7 @@
 #include "compost/critique.h"
 #include "compost/recette.h"
 #include "compost/batterie.h"
+#include "compost/retouche.h" // etape BE
 
 #include <cstring>
 
@@ -7679,8 +7680,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.34.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.34.0 (etape BB)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.35.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.35.0 (etape BE)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -11560,7 +11561,7 @@ void etapeBD()
         verifier (d && avertissement.contains (juce::String::fromUTF8 ("durées")), "etape BD : recette d'un cycle a durees par case, avertissement",
                   avertissement + erreur);
 
-        // Refus : mode hors du plugin, champ inconnu, fichier .mid : rien ne change, le message le dit.
+        // Refus : mode hors du plugin, champ inconnu, clip .mid abime (etape BE : il se relit, celui-ci est illisible) : rien ne change.
         const auto avant = recette (q, 97.0, 3, 4);
         const auto f2 = dossier.getChildFile ("faux.json");
         f2.replaceWithText (juce::String (a).replace ("\"tempo\"", "\"tempox\""));
@@ -11568,8 +11569,8 @@ void etapeBD()
         const auto f3 = dossier.getChildFile ("clip.mid");
         f3.replaceWithText ("x");
         const auto o3 = ouvrir (q, f3);
-        verifier (! o2.ok && o2.message.contains ("tempox") && ! o3.ok && o3.message.contains ("BE") && recette (q, 97.0, 3, 4) == avant,
-                  "etape BD : recette fausse et clip MIDI refuses avec un message, chef inchange", o2.message + " / " + o3.message);
+        verifier (! o2.ok && o2.message.contains ("tempox") && ! o3.ok && o3.message.contains ("MIDI") && recette (q, 97.0, 3, 4) == avant,
+                  "etape BD : recette fausse et clip MIDI abime refuses avec un message, chef inchange", o2.message + " / " + o3.message);
 
         // Ce que le chef ne porte pas est nomme (deux sections, notes imposees).
         const auto f4 = dossier.getChildFile ("deux.json");
@@ -11652,6 +11653,263 @@ void etapeBD()
     dossier.deleteRecursively();
 }
 
+// Etape BE (CHAINE-7.md ; regles retouche-*) : un clip retouche dans Live, relu par le chef. Aller-retour (regle 21) :
+// chaque ligne exportee par Clip puis relue redonne la meme ligne ; les accords relus redonnent les memes cases et les
+// memes voix ; une melodie changee est jouee telle quelle et le contrechant se refait autour ; etat sauve et relu ;
+// annuler ; refus nommes (pupitre, fichier abime, le clip que la fenetre vient d'exporter).
+void etapeBE()
+{
+    using namespace compost_plugin;
+    const auto dossier = juce::File::createTempFile ("compost-be");
+    dossier.createDirectory();
+    const auto poser = [] (PluginProcessor& p, const char* id, float valeur)
+    {
+        if (auto* x = p.apvts.getParameter (id))
+            x->setValueNotifyingHost (x->convertTo0to1 (valeur));
+    };
+    // Une copie du clip, comme Live l'exporte (un autre fichier), eventuellement changee.
+    const auto copie = [&dossier] (const juce::File& f, const juce::String& nom, std::function<void (juce::MidiMessageSequence&)> changer = {})
+    {
+        juce::FileInputStream in (f);
+        juce::MidiFile m;
+        m.readFrom (in);
+        juce::MidiFile out;
+        out.setTicksPerQuarterNote (m.getTimeFormat());
+        for (int k = 0; k < m.getNumTracks(); ++k)
+        {
+            juce::MidiMessageSequence s (*m.getTrack (k));
+            if (changer)
+                changer (s);
+            out.addTrack (s);
+        }
+        const auto cible = dossier.getChildFile (nom);
+        cible.deleteFile();
+        juce::FileOutputStream o (cible);
+        out.writeTo (o);
+        o.flush();
+        return cible;
+    };
+    const auto notes = [] (const Table& t, int partie) { return notesDeLigne (t, partie, 4.0, 1); };
+    const auto memes = [] (const std::vector<compost::NoteRythmee>& a, const std::vector<compost::NoteRythmee>& b)
+    {
+        if (a.size() != b.size() || a.empty())
+            return false;
+        for (size_t k = 0; k < a.size(); ++k)
+            if (a[k].hauteur != b[k].hauteur || std::abs (a[k].debut - b[k].debut) > 2.0e-3 || std::abs (a[k].fin - b[k].fin) > 2.0e-3)
+                return false;
+        return true;
+    };
+
+    PluginProcessor p;
+    poser (p, "basse_jeu", 2.0f);     // une basse posee
+    poser (p, "melodie_densite", 3.0f); // croches
+    poser (p, "accords", 4.0f);
+    verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+    p.rafraichirTableAffichee();
+    const Table avant = p.tableAffichee();
+    juce::String m;
+
+    // 1. Aller-retour de chaque ligne : Clip, copie, relue : la meme ligne.
+    for (const auto& [role, nom] : { std::pair { PluginProcessor::roleBasse, "basse" }, std::pair { PluginProcessor::roleArpege, "arpege" },
+                                      std::pair { PluginProcessor::roleMelodie, "melodie" }, std::pair { PluginProcessor::roleNappe, "nappe" },
+                                      std::pair { PluginProcessor::roleContrechant, "contrechant" },
+                                      std::pair { PluginProcessor::roleBatterie, "batterie" } })
+    {
+        const auto f = p.ecrireClip (role);
+        const auto g = copie (f, juce::String ("live-") + nom + ".mid");
+        const bool ok = p.retoucherClip (g, PluginProcessor::roleAccords, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        verifier (ok && memes (notes (p.tableAffichee(), role), notes (avant, role)),
+                  (std::string ("etape BE : ") + nom + " exportee puis relue, meme ligne").c_str(), m);
+        p.oublierRetouches (-1);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+    }
+
+    // 2. Le clip que la fenetre vient d'exporter n'est pas repris ; un pupitre renvoie au chef ; un fichier abime est
+    //    refuse sans rien changer.
+    {
+        const auto f = p.ecrireClip (PluginProcessor::roleMelodie);
+        verifier (! p.retoucherClip (f, PluginProcessor::roleAccords, m) && p.retouchesCourantes().vide(), "etape BE : le clip exporte n'est pas relu", m);
+        const auto abime = dossier.getChildFile ("abime.mid");
+        abime.replaceWithText ("MThd pas un clip");
+        verifier (! p.retoucherClip (abime, PluginProcessor::roleAccords, m) && p.retouchesCourantes().vide() && m.isNotEmpty(),
+                  "etape BE : clip abime refuse, message", m);
+        PluginProcessor pupitre;
+        poser (pupitre, "mode", 1.0f);
+        verifier (! pupitre.retoucherClip (copie (f, "pupitre.mid"), PluginProcessor::roleMelodie, m) && m.contains ("chef"),
+                  "etape BE : un pupitre renvoie au chef", m);
+    }
+
+    // 3. Une melodie changee dans Live (une tierce plus haut sur la deuxieme moitie) : jouee telle quelle, le contrechant
+    //    se refait autour ; l'etat la garde ; annuler revient a la piece d'avant.
+    {
+        const auto f = p.ecrireClip (PluginProcessor::roleMelodie);
+        const double moitie = avant.cases * noiresParCase (avant, 4.0) / 2.0;
+        const auto g = copie (f, "melodie-changee.mid", [moitie] (juce::MidiMessageSequence& s) {
+            for (int i = 0; i < s.getNumEvents(); ++i)
+            {
+                auto& e = s.getEventPointer (i)->message;
+                if (e.isNoteOnOrOff() && e.getTimeStamp() >= moitie * 960.0 - 1.0)
+                    e.setNoteNumber (juce::jlimit (0, 127, e.getNoteNumber() + 3));
+            }
+        });
+        const bool ok = p.retoucherClip (g, PluginProcessor::roleAccords, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        const auto relu = compost::separerRoles (compost::lireClip ([&] { juce::MemoryBlock b; g.loadFileAsData (b);
+            return std::vector<std::uint8_t> (static_cast<const std::uint8_t*> (b.getData()), static_cast<const std::uint8_t*> (b.getData()) + b.getSize()); }()), "accords");
+        std::vector<compost::NoteRythmee> attendues;
+        if (relu.size() == 1)
+            for (const auto& x : relu[0].notes)
+                attendues.push_back ({ x.debut, x.fin, 0, x.hauteur, x.force });
+        const auto jouee = notes (p.tableAffichee(), PluginProcessor::roleMelodie);
+        verifier (ok && relu.size() == 1 && relu[0].role == "melodie" && memes (jouee, attendues) && ! memes (jouee, notes (avant, PluginProcessor::roleMelodie)),
+                  "etape BE : melodie changee dans Live, jouee telle quelle", m);
+        verifier (! memes (notes (p.tableAffichee(), PluginProcessor::roleContrechant), notes (avant, PluginProcessor::roleContrechant)),
+                  "etape BE : le contrechant se refait autour de la melodie retouchee");
+        verifier (m.contains (juce::String::fromUTF8 ("Mélodie")), "etape BE : le message nomme le role", m);
+        // Etat sauve et relu : la retouche reste.
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+        verifier (q.chef().attendre (20000), "etape BE : le chef compose");
+        q.rafraichirTableAffichee();
+        verifier (q.retouchesCourantes() == p.retouchesCourantes() && memes (notes (q.tableAffichee(), PluginProcessor::roleMelodie), jouee),
+                  "etape BE : retouche gardee dans l'etat");
+        // Un etat abime : la ligne illisible est oubliee, rien ne plante.
+        auto arbre = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize())));
+        arbre.getChildWithName ("CASES").setProperty ("rt2", "4|0 x 60 80;1 2", nullptr);
+        juce::MemoryBlock abime;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), abime);
+        PluginProcessor r;
+        r.setStateInformation (abime.getData(), static_cast<int> (abime.getSize()));
+        verifier (r.retouchesCourantes().vide(), "etape BE : ligne retouchee illisible dans l'etat : oubliee");
+        // Annuler.
+        verifier (p.peutAnnulerRetouche() && p.annulerRetouche() && p.retouchesCourantes().vide() && ! p.peutAnnulerRetouche(),
+                  "etape BE : annuler la retouche");
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        verifier (memes (notes (p.tableAffichee(), PluginProcessor::roleMelodie), notes (avant, PluginProcessor::roleMelodie)),
+                  "etape BE : apres annulation, la melodie d'avant");
+    }
+
+    // 4. Les accords : le clip Accords relu redonne les memes chiffrages (cases imposees) et les memes voix ; un accord
+    //    change dans Live est reconnu et la conduite se refait.
+    {
+        const auto f = p.ecrireClip (PluginProcessor::roleAccords);
+        const bool ok = p.retoucherClip (copie (f, "accords.mid"), PluginProcessor::roleMelodie, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        const auto& t = p.tableAffichee();
+        bool memesAccords = t.cases == avant.cases && t.cases > 0;
+        juce::String vu;
+        for (int k = 0; k < t.cases; ++k)
+        {
+            memesAccords = memesAccords && std::string (t.chiffrages[k]) == std::string (avant.chiffrages[k]);
+            for (int v = 1; v < voixTable; ++v)
+                memesAccords = memesAccords && t.hauteurs[k][v] == avant.hauteurs[k][v];
+            vu << avant.chiffrages[k] << "/" << t.chiffrages[k] << " ";
+        }
+        const auto cs = p.casesSaisies();
+        verifier (ok && memesAccords && cs[0][0] != 0 && m.contains (juce::String::fromUTF8 ("notes imposées")),
+                  "etape BE : accords exportes puis relus, memes accords et memes voix (cases imposees)", m + " / " + vu);
+        // Le premier accord change : toutes ses notes un ton plus haut (un autre accord du mode, ou d'emprunt).
+        const double npc = noiresParCase (avant, 4.0);
+        const int l0 = longueurDe (avant, 0);
+        const auto g = copie (f, "accords-changes.mid", [npc, l0] (juce::MidiMessageSequence& s) {
+            for (int i = 0; i < s.getNumEvents(); ++i)
+            {
+                auto& e = s.getEventPointer (i)->message;
+                if (e.isNoteOnOrOff() && e.getTimeStamp() < l0 * npc * 960.0 - 1.0)
+                    e.setNoteNumber (juce::jlimit (0, 127, e.getNoteNumber() + 2));
+            }
+        });
+        const bool ok2 = p.retoucherClip (g, PluginProcessor::roleMelodie, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        verifier (ok2 && std::string (p.tableAffichee().chiffrages[0]) != std::string (avant.chiffrages[0]),
+                  "etape BE : un accord change dans Live est reconnu", m + " : " + juce::String (avant.chiffrages[0]) + " -> " + juce::String (p.tableAffichee().chiffrages[0]));
+        verifier (p.annulerRetouche() && p.casesSaisies() == cs, "etape BE : annuler revient aux cases d'avant la derniere retouche");
+    }
+
+    // 5. L'editeur : glisser le clip sur la fenetre fait la meme chose, et le message s'affiche. Captures avant / apres a 75,
+    //    100 et 150 % (COMPOST_CAPTURE = dossier), chef et pupitre.
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const char* prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.suivreGrille();
+            e.cycleInterne().actualiser();
+            ecrire (c, (std::string (prefixe) + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png"))).c_str(),
+                    k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        if (e == nullptr)
+        {
+            verifier (false, "etape BE : editeur");
+            return;
+        }
+        e->adapter();
+        echelles (*e, *ed, "compost-be-chef-avant");
+        const auto f = p.ecrireClip (PluginProcessor::roleMelodie);
+        verifier (! e->isInterestedInFileDrag (juce::StringArray (f.getFullPathName())), "etape BE : la fenetre ignore le clip qu'elle exporte");
+        const auto g = copie (f, "glisse.mid");
+        verifier (e->isInterestedInFileDrag (juce::StringArray (g.getFullPathName())) && ! e->isInterestedInFileDrag (juce::StringArray ("x.wav")),
+                  "etape BE : la fenetre accepte un clip .mid");
+        e->fileDragEnter (juce::StringArray (g.getFullPathName()), 10, 10);
+        ecrire (*ed, "compost-be-survol.png", 1.0f);
+        e->fileDragExit (juce::StringArray (g.getFullPathName()));
+        verifier (e->deposerClip (g) && e->messageRetouche().startsWith ("Retouche") && ! p.retouchesCourantes().vide(),
+                  "etape BE : clip glisse sur la fenetre, relu", e->messageRetouche());
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        e->cycleInterne().actualiser();
+        verifier (e->cycleInterne().boutonRetouche().isVisible(), "etape BE : bouton Annuler la retouche visible");
+        echelles (*e, *ed, "compost-be-chef-apres");
+        if (e->cycleInterne().boutonRetouche().onClick) // triggerClick passe par la boucle de messages
+            e->cycleInterne().boutonRetouche().onClick();
+        verifier (p.retouchesCourantes().vide(), "etape BE : le bouton annule la retouche");
+        p.chef().attendre (20000);
+        p.editorBeingDeleted (ed.get());
+    }
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            echelles (*e, *edP, "compost-be-pupitre-avant");
+            const auto g = copie (p.ecrireClip (PluginProcessor::roleMelodie), "pupitre-glisse.mid");
+            verifier (! e->deposerClip (g) && e->messageRetouche().contains ("chef"), "etape BE : pupitre, le message renvoie au chef", e->messageRetouche());
+            echelles (*e, *edP, "compost-be-pupitre-apres");
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+    dossier.deleteRecursively();
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -11712,6 +11970,7 @@ int main()
     lancer ("etapeBB", etapeBB);
     lancer ("etapeBC", etapeBC);
     lancer ("etapeBD", etapeBD);
+    lancer ("etapeBE", etapeBE);
 
     {
         Banc b;

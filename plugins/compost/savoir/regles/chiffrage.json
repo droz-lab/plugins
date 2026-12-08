@@ -66,6 +66,39 @@
       },
       "signe": "claude",
       "test": "grille"
+    },
+    {
+      "id": "retouche-clip",
+      "titre": "Un clip MIDI redonne (format 0 ou 1, ticks par noire) se relit : notes en noires depuis le debut, un note-on de force 0 est une fin, une note sans fin se ferme a la fin de sa piste. Ses notes se rangent par role : nom de la piste d'abord (Basse, Accords, Voix n, Arpege, Melodie, Nappe, Contrechant, Batterie), sinon le canal de la table des sorties par roles si le clip joue sur plusieurs canaux, sinon le role choisi. Un fichier abime est refuse avec la piste fautive",
+      "niveau": "I",
+      "source": {
+        "ref": "question 3 de CHAINE-7.md (choix a, SUPPOSE faute de reponse) ; fichier MIDI standard 1.0 (MIDI Association, 1996) ; regles precises : proposition de Claude",
+        "licence": "CC BY 4.0"
+      },
+      "signe": "claude",
+      "test": "retouche"
+    },
+    {
+      "id": "retouche-ligne",
+      "titre": "Un role ligne retouche (basse, arpege, melodie, nappe, contrechant, batterie) joue les notes du clip telles quelles, en boucle sur la piece : ni composees, ni eclaircies, ni nuancees. Les roles composes apres lui (le contrechant apres la melodie) et la critique se refont autour",
+      "niveau": "I",
+      "source": {
+        "ref": "question 3 de CHAINE-7.md (choix a, SUPPOSE faute de reponse) ; fichier MIDI standard 1.0 (MIDI Association, 1996) ; regles precises : proposition de Claude",
+        "licence": "CC BY 4.0"
+      },
+      "signe": "claude",
+      "test": "retouche"
+    },
+    {
+      "id": "retouche-accords",
+      "titre": "Les accords d'un clip se reconnaissent case par case : chaque note pese la duree qu'elle sonne dans la case ; parmi toutes les qualites du systeme sur chaque nom naturel ou altere d'un cran, l'accord retenu a la meilleure note (duree des sons de l'accord, moins celle des sons etrangers, moins la moitie du poids moyen par son absent), qui contient la basse jouee ; a egalite fondamentale a la basse, puis accord du mode, puis moins de sons, puis moins d'alterations. Il s'ecrit en chiffrage classique dans le mode, renversement compris, et prend la case du cycle ; les notes de l'accord qui sonnent au debut de la case deviennent des notes imposees (voix-note-imposee), sinon la seule note haute, sinon aucune",
+      "niveau": "I",
+      "source": {
+        "ref": "question 3 de CHAINE-7.md (choix a, SUPPOSE faute de reponse) ; fichier MIDI standard 1.0 (MIDI Association, 1996) ; regles precises : proposition de Claude",
+        "licence": "CC BY 4.0"
+      },
+      "signe": "claude",
+      "test": "retouche"
     }
   ]
 }

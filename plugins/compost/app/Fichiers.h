@@ -12,7 +12,7 @@ enum class Genre
 {
     grille,  // .txt : la grille texte en degres (etape BB, regle grille-texte)
     recette, // .json : la recette du moteur (savoir/FORMAT.md, "La recette")
-    clip,    // .mid : relu a l'etape BE (retouches faites dans Live), pas encore
+    clip,    // .mid : un clip retouche dans Live, relu (etape BE, PluginProcessor::retoucherClip)
     inconnu
 };
 
@@ -111,7 +111,8 @@ inline Ouverture ouvrir (PluginProcessor& p, const juce::File& f)
     const auto genre = genreDe (f);
     if (genre == Genre::clip)
     {
-        o.message = juce::String::fromUTF8 ("Un clip MIDI ne s'ouvre pas encore : Compost le relira à l'étape BE (retouches faites dans Live).");
+        // Etape BE : ses notes vont a leur role (nom de piste, canaux ; sinon les accords) et la piece se refait autour.
+        o.ok = p.retoucherClip (f, compost_plugin::partieAccords, o.message);
         return o;
     }
     if (genre == Genre::inconnu)

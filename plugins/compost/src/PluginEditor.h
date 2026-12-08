@@ -262,6 +262,10 @@ public:
     const Prise& priseCourante() const noexcept { return prise; }
     juce::String messageNote;   // dernier refus (ou confirmation), montre sous les chiffrages
     juce::Button& boutonAnnuler() noexcept { return annuler; }
+    /** Etape BE : le bouton des retouches (annuler la derniere, ou rendre les lignes composees). */
+    juce::Button& boutonRetouche() noexcept { return retouche; }
+    /** Etape BE : un message dans la rangee des chiffrages (ce qu'une retouche a fait, ou son refus). */
+    void annoncer (const juce::String& texte, bool refus);
     /** Ce que fait le lacher d'une prise (tests) : impose la cible, ou rend le refus. */
     bool deposerNote (int k, int voix, int hauteur);
     int ouverte = -1;               // case dont le selecteur est ouvert (cadre clair), -1 : aucune
@@ -431,6 +435,7 @@ private:
     int seule = -1;
     juce::TextButton ajout;
     juce::TextButton annuler; // etape Z
+    juce::TextButton retouche; // etape BE
     Prise prise;
     double messageJusqua = 0.0;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> attachesMuets;
@@ -746,9 +751,21 @@ private:
     int ciblesVues = -1, pageVue = -1;
 };
 
-class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, public juce::FileDragAndDropTarget,
+                           private juce::Timer
 {
 public:
+    // Etape BE (retouches faites dans Live) : un clip MIDI (.mid) glisse sur la fenetre du chef est relu
+    // (PluginProcessor::retoucherClip) ; le message dit ce qui a ete fait. Le clip que l'editeur exporte n'est pas repris.
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override;
+    void fileDragExit (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray& fichiers, int, int) override;
+    /** Tests et application : relit un clip comme s'il etait glisse. Vrai s'il a change quelque chose. */
+    bool deposerClip (const juce::File&);
+    juce::String messageRetouche() const { return dernierMessageRetouche; }
+    void paintOverChildren (juce::Graphics&) override; // le cadre du survol d'un clip
+
     explicit PluginEditor (PluginProcessor&);
     ~PluginEditor() override;
 
@@ -990,6 +1007,8 @@ private:
     void poserGrilleTexte();
 
     Cycle cycle;
+    bool survolClip = false;            // etape BE : un clip survole la fenetre (cadre orange)
+    juce::String dernierMessageRetouche;
     Selecteur selecteur;
     ListeProgressions liste;
 

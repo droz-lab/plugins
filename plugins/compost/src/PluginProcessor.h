@@ -88,6 +88,26 @@ public:
         seul : l'en-tete n'affiche pas Chef | Pupitre. */
     bool autonome = false;
 
+    /** Etape BE (retouches faites dans Live ; regles retouche-*) : relit un clip MIDI redonne (glisse sur la fenetre du
+        chef) et retouche les roles qu'il contient. Une ligne (basse, arpege, melodie, nappe, contrechant, batterie) prend
+        les notes du clip, telles quelles, sur le cycle ; les accords sont reconnus case par case (cases imposees) et leurs
+        notes deviennent des notes imposees (etape Z) si la conduite les tient. Le role d'une piste se lit dans son nom
+        ("Compost-Melodie-...", "Basse"), sinon dans les canaux de la table des sorties, sinon "roleParDefaut". Vrai si
+        quelque chose a change ; "message" dit ce qui a ete fait ou pourquoi rien. Annulable (annulerRetouche). Fil de
+        message, chef seulement ; rien dans processBlock. */
+    bool retoucherClip (const std::vector<std::uint8_t>& octets, int roleParDefaut, juce::String& message);
+    bool retoucherClip (const juce::File& fichier, int roleParDefaut, juce::String& message);
+    /** Revient a l'etat d'avant la derniere retouche (lignes, cases, notes imposees). Faux s'il n'y a rien a annuler. */
+    bool annulerRetouche();
+    /** Rend au role (roleBasse...) sa ligne composee ; -1 : tous. */
+    void oublierRetouches (int role = -1);
+    compost_plugin::Retouches retouchesCourantes() const;
+    bool peutAnnulerRetouche() const;
+    /** Un geste a la main (case, note) apres une retouche : elle ne s'annule plus (l'annuler l'effacerait). */
+    void oublierAnnulationRetouche();
+    /** Le dernier clip que l'editeur a exporte par glisser : relache sur la fenetre, il n'est pas relu. */
+    juce::File dernierClipEcrit() const;
+
     //==============================================================================
     // Saisie accord par accord (palier 2, etape 4). Fil de l'interface (ou des tests), jamais le fil audio.
     /** Impose un chiffrage a la case i du cycle (0 a 7), ou la libere si "chiffrage" est vide. Faux, avec le message,
@@ -385,6 +405,7 @@ private:
         float valeurs[nbReglagesEmplacement] {}; // valeurs des parametres (pas normalisees), dans l'ordre d'idsEmplacement
         compost_plugin::CasesSaisies cases {};
         compost_plugin::ParCase parCase;         // etape Y : duree et motif par case
+        compost_plugin::Retouches retouches;     // etape BE : lignes retouchees
         compost_plugin::Choix choix;             // la progression choisie, pour ces reglages
     };
     // Contexte d'un emplacement ; "partie" : la partie de la forme qu'il joue (etape AE, rang dans compost::partiesConnues).
@@ -419,6 +440,19 @@ private:
     mutable juce::SpinLock verrouCases;
     compost_plugin::CasesSaisies saisies {};
     compost_plugin::ParCase parCases;      // etape Y : duree et motif de chaque case (fil de message et du chef)
+    compost_plugin::Retouches retouches;   // etape BE : lignes retouchees (fil de message et du chef, sous verrouCases)
+    // Etape BE : l'etat d'avant la derniere retouche (fil de message), pour l'annuler.
+    struct AvantRetouche
+    {
+        bool rempli = false;
+        compost_plugin::Retouches retouches;
+        compost_plugin::CasesSaisies saisies {};
+        compost_plugin::ParCase parCases;
+        compost_plugin::Choix choisie;
+    };
+    std::unique_ptr<AvantRetouche> avantRetouche;
+    mutable juce::CriticalSection verrouClip;
+    mutable juce::File clipEcrit; // etape BE : le dernier clip exporte par glisser
     // Etape Z : notes imposees d'avant chaque changement (fil de message seulement), 32 au plus.
     std::vector<compost_plugin::ParCase> historiqueNotes;
     compost_plugin::Choix choisie;
