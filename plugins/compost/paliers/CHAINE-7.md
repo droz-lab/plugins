@@ -105,3 +105,8 @@ prend la premiere etape sans PR fusionnee, BA1 a BH, avec verrou et garde d'ordr
 (trig_01BrQWnB8NYYnFRbzDvwQEku, toutes les heures a la 51e minute : il declenche la tache d'etape quand la premiere
 etape sans PR fusionnee n'a pas de branche ou plus de commit depuis 4 heures ; deux reprises = notification a Fx).
 Plus de veilleur de la chaine 6 a couper : il n'existait plus. A couper par Fx a la fin de la chaine (BH le rappelle).
+
+## Fin de chaine (08/12, etape BH)
+
+BH faite (0.1.43). Bilan des questions et suite : `CHAINE-8.md`. Taches "Compost chaine 7, etape" et "Compost chaine 7,
+veilleur" a couper par Fx.

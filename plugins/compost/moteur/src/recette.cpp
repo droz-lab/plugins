@@ -1,5 +1,6 @@
 // Lecture d'une recette et composition (paliers/PALIER-1.md, "La recette" ; regles recette-format et recette-cycle).
 #include "compost/recette.h"
+#include "compost/accordage.h"
 #include "compost/grille.h"
 
 #include "compost/batterie.h"
@@ -939,7 +940,18 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue e;
     if (! l.echoue() && l.objet (o, "", "export", e))
     {
-        l.champsConnus (e, "export.", { "pistes", "velocite", "sorties" });
+        l.champsConnus (e, "export.", { "pistes", "velocite", "sorties", "accordage" });
+        // Etape BH (regle accordage-micro) : un accordage du systeme du mode ; absent ou "tempere" : comme avant, a l'octet.
+        l.texte (e, "export.", "accordage", false, rec.accordage);
+        if (rec.accordage == "tempere")
+            rec.accordage.clear();
+        if (! rec.accordage.empty() && systeme != nullptr && accordageDe (*systeme, rec.accordage) == nullptr)
+        {
+            std::string connus;
+            for (const auto& a : systeme->accordages)
+                connus += ", \"" + a.id + "\"";
+            l.signaler ("export.accordage", "\"" + rec.accordage + "\" : attendu \"tempere\"" + connus);
+        }
         if (e.hasObjectMember ("sorties"))
         {
             const std::string so = e["sorties"].isString() ? std::string (e["sorties"].getString()) : std::string();
@@ -1627,5 +1639,21 @@ std::vector<Proposition> proposer (const Base& base, const Composition& c)
     // 3. Laisser : les avis sont des avertissements, un choix d'ecriture peut les vouloir.
     p.push_back ({ "laisser", "laisser tel quel", avant, avant });
     return p;
+}
+}
+
+namespace compost
+{
+std::vector<double> ecartsDeRecette (const Base& base, const Recette& r)
+{
+    if (r.accordage.empty())
+        return {};
+    const Mode* mode = base.mode (r.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    const Accordage* a = s != nullptr ? accordageDe (*s, r.accordage) : nullptr;
+    const auto tonique = s != nullptr ? s->lireNote (r.tonique) : std::nullopt;
+    if (a == nullptr || ! tonique)
+        return {};
+    return ecartsDuTon (*s, *a, mode, *tonique);
 }
 }

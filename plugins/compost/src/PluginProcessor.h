@@ -9,6 +9,7 @@
 #include "Macros.h"
 #include "Messages.h"
 #include "Osc.h"
+#include "Micro.h"
 #include "PortVirtuel.h"
 
 #include "compost/bend.h"
@@ -190,7 +191,9 @@ private:
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
     static const char* const proprietesInstance[];
-    static const char* const reglagesInstance[];
+public:
+    static const char* const reglagesInstance[]; // etape BH : lue par les tests (micro_sortie y est)
+private:
     bool poserEtatPreset (juce::ValueTree etat, juce::String& erreur);
 
 public:
@@ -397,6 +400,12 @@ public:
     // "hote:port" de "osc" : gardees dans l'etat ("osc_actif", "osc_adresse"), pas des parametres de l'hote (un reglage
     // de la machine, comme le port MIDI). Coupee par defaut.
     SortieOsc osc;
+    // Etape BH (palier 6, micro-tonalite) : la sortie accordee (MPE ou molette par canal), en fin de bloc. Publique pour
+    // l'interface (compteur des notes jouees au plus pres) et les tests.
+    SortieMicro micro;
+    bool microActif() const noexcept; // la table jouee a un accordage autre que le tempere
+    const float* ecartsJoues() const noexcept;
+    std::atomic<int> vuAccordage { 0 }; // l'accordage de la table jouee (fil audio -> interface)
     std::atomic<bool> oscActif { false };
 
     // Identifiant unique de l'instance dans le processus (Diffusion::nouvelIdentifiant).
@@ -694,6 +703,9 @@ private:
     // noires du cycle), le curseur de leur grille, la derniere valeur envoyee (-1 : rien depuis le centre annonce) et
     // l'etendue annoncee par le RPN 0 (-1 : pas encore). Temoin : le facteur de frequence de chaque canal.
     std::atomic<float>* pMelodieBend = nullptr;
+    std::atomic<float>* pAccordage = nullptr;   // etape BH : "accordage" (rang dans accordagesDuPlugin)
+    std::atomic<float>* pMicroSortie = nullptr; // etape BH : "micro_sortie" (SortieMicro::Mode)
+    juce::MidiBuffer tamponMicro;               // etape BH : reserve dans prepareToPlay, echange avec sortieMidi
     compost::Glissade glissades[compost_plugin::notesLigneMax] {};
     compost::ContexteBend contexteBend;
     double curseurBend = 0.0;

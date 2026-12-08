@@ -7683,8 +7683,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.35.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.35.0 (etape BE)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.36.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.36.0 (etape BH)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -10332,7 +10332,7 @@ void etapeAO()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 110 && idDe (99) == "nappe" && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+        const bool rangs = params.size() == 112 && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
                            && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
                            && idDe (109) == "contrechant_contraire";
         bool hors = true;
@@ -10624,7 +10624,7 @@ void etapeBA1()
         editeur->boutonPreferences().onClick();
         ok = ok && panneau.isVisible() && panneau.getY() >= editeur->boutonPreferences().getBottom()
              && panneau.getRight() == editeur->boutonPreferences().getRight() && editeur->boutonAssigner().getParentComponent() == &panneau
-             && panneau.getNumChildComponents() == 9 && editeur->bandeMacros().getBounds() == avant; // etape BA2 : + Partition ; etape BG : + OSC et son adresse
+             && panneau.getNumChildComponents() == 11 && editeur->bandeMacros().getBounds() == avant; // etape BA2 : + Partition ; etape BG : + OSC et son adresse ; etape BH : + Accordage et Sortie micro-tonale
         for (auto* x : panneau.getChildren())
             ok = ok && x->isVisible() && panneau.getLocalBounds().contains (x->getBounds());
         ecrire (*ed, "compost-ba1-preferences-100.png", 2.0f);
@@ -10715,7 +10715,7 @@ void etapeBA1()
             int visibles = 0;
             for (auto* x : e->panneauPreferences().getChildren())
                 visibles += x->isVisible() ? 1 : 0;
-            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 7; // etape BG : + OSC et son adresse
+            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 8; // etape BG : + OSC et son adresse ; etape BH : + Sortie micro-tonale
             e->ouvrirPreferences (false);
             for (const float k : { 0.75f, 1.0f, 1.5f })
             {
@@ -12667,6 +12667,265 @@ void etapeBG()
     }
 }
 
+/** Etape BH (chaine 7, palier 6 ; regle accordage-micro) : accordage, sortie MPE et molette par canal. */
+void etapeBH()
+{
+    using namespace compost_plugin;
+    // 1. Les deux reglages : en fin de liste, Tempere et MPE par defaut, sauves et relus ; la sortie est a l'instance.
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        auto* a = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("accordage"));
+        auto* m = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("micro_sortie"));
+        bool instance = false, sortieInstance = false;
+        for (int k = 0; PluginProcessor::reglagesInstance[k] != nullptr; ++k)
+        {
+            instance = instance || std::string (PluginProcessor::reglagesInstance[k]) == "accordage";
+            sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
+        }
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 2 && params[params.size() - 2] == a && params[params.size() - 1] == m
+                           && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
+        if (a != nullptr && m != nullptr)
+        {
+            a->setValueNotifyingHost (a->convertTo0to1 (3.0f));
+            m->setValueNotifyingHost (m->convertTo0to1 (1.0f));
+        }
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor r;
+        r.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        auto* ar = dynamic_cast<juce::AudioParameterChoice*> (r.apvts.getParameter ("accordage"));
+        auto* mr = dynamic_cast<juce::AudioParameterChoice*> (r.apvts.getParameter ("micro_sortie"));
+        verifier (forme && ! instance && sortieInstance && ar != nullptr && mr != nullptr && ar->getIndex() == 3 && mr->getIndex() == 1,
+                  "etape BH : accordage et micro_sortie en fin de liste, Tempere et MPE, sauves et relus ; la sortie reste a l'instance");
+    }
+
+    // 2. La table du chef porte l'accordage : la mineur (defaut) en juste, do = b3 = 6/5.
+    {
+        Reglages r;
+        r.accordage = 3;
+        std::string erreur;
+        const auto texte = recetteDe (compost_plugin::baseEmbarquee(), r, erreur);
+        Table t;
+        const bool ok = composerTable (compost_plugin::baseEmbarquee(), r, t, erreur);
+        verifier (texte.find ("\"accordage\": \"juste\"") != std::string::npos && ok && t.accordage == 3 && std::abs (t.ecarts[9]) < 0.01f
+                      && std::abs (t.ecarts[0] - 15.641f) < 0.01f && std::abs (t.ecarts[4] - 1.955f) < 0.01f,
+                  "etape BH : la recette et la table du chef portent l'accordage (la mineur juste : do +15,64, mi +1,96)", erreur);
+        r.accordage = 0;
+        Table t0;
+        composerTable (compost_plugin::baseEmbarquee(), r, t0, erreur);
+        bool zeros = t0.accordage == 0;
+        for (const float e : t0.ecarts)
+            zeros = zeros && e == 0.0f;
+        verifier (zeros && recetteDe (compost_plugin::baseEmbarquee(), r, erreur).find ("accordage") == std::string::npos, "etape BH : tempere, aucun ecart ni champ");
+    }
+
+    // Lecture : un chef qui joue tous les roles, sous un accordage, dans une sortie.
+    const auto jouer = [&] (int accordage, int sortie, std::initializer_list<const char*> muets, double secondes, int bloc = 512)
+    {
+        auto b = std::make_unique<Banc> (bloc);
+        b->quatreVoix = false;
+        b->regler ("sortie", 1.0f);
+        for (const char* id : muets)
+            b->regler (id, 1.0f);
+        b->regler ("accordage", static_cast<float> (accordage));
+        b->regler ("micro_sortie", static_cast<float> (sortie));
+        b->plugin->chef().attendre (20000);
+        b->secondes (secondes);
+        return b;
+    };
+    // La molette en vigueur sur un canal juste avant l'evenement de note de rang "rang".
+    const auto moletteAvant = [] (const Banc& b, int canal, size_t rang)
+    {
+        int v = -1;
+        for (const auto& w : b.molettes)
+            if (w.canal == canal && static_cast<size_t> (w.rang) <= rang)
+                v = w.valeur;
+        return v;
+    };
+
+    // 3. Tempere (defaut) : rien ne change, ni molette ni canal.
+    {
+        const auto b = jouer (0, 0, {}, 3.0);
+        bool canaux = true;
+        for (const auto& e : b->evenements)
+            canaux = canaux && (e.canal <= 6 || e.canal == 10);
+        verifier (b->molettes.empty() && canaux && ! b->plugin->micro.enMarche(), "etape BH : tempere, sortie d'avant (canaux des roles, aucune molette)");
+    }
+
+    // 4. Juste en MPE : annonce de la zone, une note par canal membre, molette de son ecart avant chaque note.
+    {
+        const long allocs0 = sonde::compte.load();
+        auto b = jouer (3, 0, {}, 8.0);
+        const long allocs = sonde::compte.load() - allocs0;
+        const auto t = b->plugin->tableVue();
+        bool annonce = false;
+        for (size_t i = 0; i + 2 < b->controles.size(); ++i)
+            annonce = annonce || (b->controles[i].canal == 1 && b->controles[i].numero == 101 && b->controles[i].valeur == 0 && b->controles[i + 1].numero == 100
+                                  && b->controles[i + 1].valeur == 6 && b->controles[i + 2].numero == 6 && b->controles[i + 2].valeur == 15);
+        int etendues = 0;
+        for (size_t i = 0; i + 2 < b->controles.size(); ++i)
+            etendues += b->controles[i].canal >= 2 && b->controles[i].numero == 100 && b->controles[i].valeur == 0 && b->controles[i + 1].numero == 6
+                                && b->controles[i + 1].valeur == 48 ? 1 : 0;
+        int notes = 0, justes = 0, batterie = 0, horsZone = 0, partagees = 0;
+        std::map<int, int> sonnent; // canal -> notes ouvertes
+        for (size_t i = 0; i < b->evenements.size(); ++i)
+        {
+            const auto& e = b->evenements[i];
+            if (e.canal == 10)
+            {
+                batterie += e.on ? 1 : 0;
+                continue;
+            }
+            if (! e.on)
+            {
+                --sonnent[e.canal];
+                continue;
+            }
+            ++notes;
+            horsZone += e.canal < 2 ? 1 : 0;
+            partagees += sonnent[e.canal] > 0 ? 1 : 0;
+            ++sonnent[e.canal];
+            const int attendu = compost::valeurBend (t.ecarts[e.hauteur % 12] / 100.0, 48);
+            justes += moletteAvant (*b, e.canal, i) == attendu ? 1 : 0;
+        }
+        verifier (t.accordage == 3 && annonce && etendues >= 14 && notes > 20 && justes == notes && horsZone == 0 && partagees == 0 && batterie > 0,
+                  "etape BH : juste en MPE, zone annoncee (RPN 6 = 15, RPN 0 = 48 sauf sur le 10), chaque note sur un canal membre libre avec la molette de son ecart, batterie sur 10",
+                  juce::String (notes) + " notes, " + juce::String (justes) + " justes, " + juce::String (horsZone) + " hors zone, " + juce::String (partagees) + " partagees");
+        verifier (allocs == 0, "etape BH : aucune allocation dans processBlock (MPE)", juce::String (allocs));
+        // L'hote rappelle prepareToPlay en lecture (taille de bloc) : ce qui sonnait accorde s'arrete quand meme.
+        b->plugin->prepareToPlay (48000.0, 512);
+        b->secondes (1.0);
+        // Arret : tout se relache, aucune note pendante sur un canal membre.
+        b->tete.lecture = false;
+        b->secondes (0.5);
+        verifier (b->tenues() == 0, "etape BH : a l'arret, aucune note pendante (MPE)", juce::String (b->tenues()));
+        // Retour au tempere : les molettes reviennent au centre, les notes reprennent le canal de leur role.
+        b->tete.lecture = true;
+        b->regler ("accordage", 0.0f);
+        b->plugin->chef().attendre (20000);
+        const auto avant = b->evenements.size();
+        b->secondes (4.0);
+        bool centre = false, roles = true;
+        for (const auto& w : b->molettes)
+            centre = centre || w.valeur == compost::centreBend;
+        for (size_t i = avant; i < b->evenements.size(); ++i)
+            roles = roles && (b->evenements[i].canal <= 6 || b->evenements[i].canal == 10 || ! b->evenements[i].on);
+        verifier (centre && roles && ! b->plugin->micro.enMarche(), "etape BH : retour au tempere, molettes au centre, canaux des roles");
+    }
+
+    // 5. Molette par canal : une ligne seule (melodie) est juste ; la glissade de la melodie se coupe.
+    {
+        auto b = jouer (2, 1, { "muet_basse", "muet_accords", "muet_arpege", "muet_batterie", "muet_nappe", "muet_contrechant" }, 0.1);
+        b->regler ("melodie_bend", 7.0f);
+        b->regler ("melodie_densite", 2.0f); // noires
+        b->plugin->chef().attendre (20000);
+        b->secondes (8.0);
+        const auto t = b->plugin->tableVue();
+        int notes = 0, justes = 0;
+        for (size_t i = 0; i < b->evenements.size(); ++i)
+        {
+            const auto& e = b->evenements[i];
+            if (! e.on)
+                continue;
+            ++notes;
+            justes += e.canal == PluginProcessor::roleMelodie + 1 && moletteAvant (*b, e.canal, i) == compost::valeurBend (t.ecarts[e.hauteur % 12] / 100.0, 2) ? 1 : 0;
+        }
+        std::set<int> valeurs;
+        for (int k = 0; k < 12; ++k)
+            valeurs.insert (compost::valeurBend (t.ecarts[k] / 100.0, 2));
+        valeurs.insert (compost::centreBend);
+        bool sansGlissade = true;
+        for (const auto& w : b->molettes)
+            sansGlissade = sansGlissade && valeurs.count (w.valeur) > 0;
+        verifier (t.accordage == 2 && notes > 8 && justes == notes && b->plugin->micro.approchees.load() == 0 && sansGlissade,
+                  "etape BH : 31 pas a la molette, melodie seule juste sur son canal, glissade coupee",
+                  juce::String (notes) + " notes, " + juce::String (justes) + " justes");
+    }
+    {
+        auto b = jouer (1, 1, { "muet_basse", "muet_arpege", "muet_batterie", "muet_melodie", "muet_nappe", "muet_contrechant" }, 8.0);
+        verifier (b->plugin->micro.approchees.load() > 0, "etape BH : accords a la molette, les notes tenues ensemble sont comptees (au plus pres)",
+                  juce::String (static_cast<int> (b->plugin->micro.approchees.load())));
+    }
+
+    // 6. Contournement en MPE : ce qui sonne s'arrete sur son canal membre.
+    {
+        auto b = jouer (1, 0, { "muet_batterie" }, 3.0);
+        juce::AudioBuffer<float> audio (2, 512);
+        b->midi.clear();
+        b->plugin->processBlockBypassed (audio, b->midi);
+        for (const auto meta : b->midi)
+        {
+            const auto m = meta.getMessage();
+            if (m.isNoteOff() || m.isNoteOn())
+                b->evenements.push_back ({ b->total, m.getChannel(), m.getNoteNumber(), m.isNoteOn() });
+        }
+        verifier (b->tenues() == 0, "etape BH : contournement en MPE, aucune note pendante", juce::String (b->tenues()));
+    }
+
+    // 7. L'editeur : Accordage (chef) et Sortie micro-tonale dans les Preferences ; captures (COMPOST_CAPTURE).
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const std::string& nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const std::string& prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.ouvrirPreferences (true);
+            ecrire (c, prefixe + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png")), k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (ed.get()))
+        {
+            e->adapter();
+            e->ouvrirPreferences (true);
+            const bool places = e->panneauPreferences().isParentOf (&e->menuAccordage()) && e->menuAccordage().isVisible()
+                                && e->menuMicroSortie().isVisible() && ! e->menuAccordage().getBounds().isEmpty()
+                                && e->menuAccordage().getBottom() <= e->panneauPreferences().getHeight();
+            verifier (places && e->menuAccordage().getSelectedId() == 1 && e->menuMicroSortie().getSelectedId() == 1
+                          && e->menuAccordage().getTooltip().isNotEmpty() && e->menuMicroSortie().getTooltip().isNotEmpty(),
+                      "etape BH : chef, Accordage et Sortie micro-tonale dans les Preferences (Tempere, MPE), avec leur aide");
+            echelles (*e, *ed, "compost-bh-chef-preferences");
+            e->menuAccordage().setSelectedId (4, juce::sendNotificationSync);
+            verifier (juce::roundToInt (p.apvts.getRawParameterValue ("accordage")->load()) == 3, "etape BH : le menu regle l'accordage");
+            p.editorBeingDeleted (ed.get());
+        }
+        else
+            verifier (false, "etape BH : editeur");
+    }
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            e->ouvrirPreferences (true);
+            verifier (! e->menuAccordage().isVisible() && e->menuMicroSortie().isVisible() && ! e->menuMicroSortie().getBounds().isEmpty(),
+                      "etape BH : pupitre, la sortie seule (l'accordage vient du chef)");
+            echelles (*e, *edP, "compost-bh-pupitre-preferences");
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -12730,6 +12989,7 @@ int main()
     lancer ("etapeBE", etapeBE);
     lancer ("etapeBF", etapeBF);
     lancer ("etapeBG", etapeBG);
+    lancer ("etapeBH", etapeBH);
 
     {
         Banc b;

@@ -240,6 +240,16 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
         poser ("accords_ornement", static_cast<float> (juce::jlimit (0, nbTypesOrnement - 1, static_cast<int> (rec.ornements.type))));
     poser ("accords_ornements", static_cast<float> (juce::jlimit (0.0, 1.0, rec.ornements.quantite)));
     poser ("ternaire", rec.ternaire ? 1.0f : 0.0f);
+    {
+        // Etape BH : l'accordage de la recette ("export.accordage") ; inconnu du plugin : Tempere, et il le dit.
+        int a = 0;
+        for (int k = 1; k < nbAccordages; ++k)
+            if (rec.accordage == accordagesDuPlugin[k])
+                a = k;
+        if (a == 0 && ! rec.accordage.empty())
+            infos.nonRepris.add (utf8 ("l'accordage « ") + utf8 (rec.accordage) + utf8 (" »"));
+        poser ("accordage", static_cast<float> (a));
+    }
     poser ("groove", static_cast<float> (juce::jlimit (0, nbGrooves - 1, static_cast<int> (rec.groove))));
     if (rec.roles.batterie) // les accents de la batterie n'existent qu'avec elle ; sinon le reglage du plugin reste
         poser ("accords_accents", rec.accentsAccords ? 1.0f : 0.0f);

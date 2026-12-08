@@ -80,6 +80,7 @@ Racine : `{ "format": 1, "systemes": [ ... ] }`. Exemple complet : `systemes/12-
 | `accords.qualites` | les qualites connues : `sons`, `casse` du chiffre romain, `marque` (avant la figure : `°`, `M`), `suffixe` (apres la figure : `sus4`), puis soit `pas` au-dessus de la fondamentale, soit `degres`. Pour une qualite a `degres` : `classique` (chiffrage classique de l'etat fondamental : `54`) et `retard` (`4-3`), facultatifs. `fixe` : vrai si la marque suffit en chiffrage classique (`ø7`, `°7`) |
 | `accords.figures` | une liste par nombre de sons : le chiffre de chaque renversement (`["5", "4"]` pour deux sons, `["", "6", "64"]` pour trois) |
 | `accords.alias` | ecritures acceptees en lecture : `["o", "°"]` |
+| `accordages` | facultatif (etape BH, regle `accordage-micro`) : les accordages du systeme, pour jouer hors du tempere (voir dessous) |
 
 Deux sortes de qualites. Avec `pas`, la qualite est empilee par le `saut` du systeme : ses sons portent un nom sur
 deux (tierce, quinte, septieme), et un accord de septieme prolonge sa triade. Avec `degres`, la qualite dit ses
@@ -92,6 +93,16 @@ Limites du format 1 : une alteration (b ou #) vaut un pas ; les `pas` d'une qual
 pas encore d'accord de neuvieme. Deux qualites ne peuvent ni s'ecrire pareil ni avoir les memes pas. Au chargement,
 le moteur ecrit puis relit chaque nom de note et chaque accord du systeme : une marque, une figure, un alias ou un
 nom qui rend la lecture ambigue fait refuser le fichier. Un fichier de plus de 32 niveaux d'imbrication est refuse.
+
+Accordages (etape BH). La musique se compose dans le systeme ; un accordage dit seulement a quelle hauteur sonne chaque
+note : l'ecart de son degre au-dessus de la tonique (le degre du mode quand le mode a cette classe, sinon celui de
+`degres`). Chaque accordage : `id` (`tempere` est reserve : pas d'accordage), `titre`, `degres` (l'orthographe par
+defaut : un degre par classe du systeme, chaque classe une fois, le 1 en tete), puis l'une des deux formes :
+- `rapports` : un rapport `"n/d"` par degre de `degres`, le premier `1/1`, croissants, sous la periode (juste intonation) ;
+- `division` (pas egaux par periode), `naturels` (pas des noms sans alteration, le premier 0, croissants, sous la
+  division) et `alteration` (pas d'un diese) : un degre ecrit vaut `naturels[nom] + alteration x alterations` (19 pas :
+  do# = 1, reb = 2).
+Un degre absent de `rapports` prend le rapport du degre de sa classe. La recette le choisit par `export.accordage`.
 
 ## Un fichier de modes
 
@@ -457,6 +468,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `voix.imposees` | non | Notes imposees (regle `voix-note-imposee`) : une liste de `{ "accord": 3, "voix": 2, "note": "mi4" }`, accord = rang dans la piece entiere a partir de 1, voix a partir de 1 (1 = la plus grave ; sans `voix` : une voix quelconque), note de do-1 a sol9. L'accord doit porter cette hauteur ; la conduite se refait autour. Impossible : erreur qui nomme le champ et la regle. Defaut : aucune |
 | `voix.elastiques` | non | `true` : voix elastiques, le nombre de voix suit les roles poses (trois voix d'accord sous la melodie, au-dessus de do3 avec une basse ; une basse qui ne suit pas le motif joue a part). Avec `nombre` auto, sans `tessitures` ni profil qui impose ses voix. Defaut `false` (regles `voix-elastiques`, `voix-basse-libre`) |
 | `export.pistes` | non | `une` (defaut : une piste Harmonie) ou `voix` (une piste par voix). Canal 1 partout |
+| `export.accordage` | non | etape BH : un accordage du systeme du mode (`19-tet`, `31-tet`, `juste`) ; absent ou `tempere` : l'export d'avant, a l'octet. Le fichier MIDI accorde chaque touche par deux messages MTS (F0 7F 7F 08 02) en tete de la carte de tempo, dans le ton de la recette (regle `accordage-micro`) |
 | `export.sorties` | non | avec des roles : `roles` (defaut : Basse 1, Accords 2, Arpege 3, Melodie 4, Nappe 5, Contrechant 6, Batterie 10), `un-canal` (une piste, canal 1), `voix-separees` (une piste et un canal par voix monophonique, le 10 saute) (regle `export-sorties`) |
 | `export.velocite` | non | de 1 a 127, defaut 80 |
 | `roles` | non | lignes posees sur les accords (palier 3, etape M ; `../moteur/include/compost/lignes.h`, regles de `regles/lignes.json`). Absent : les fichiers d'avant, a l'octet. Present : au moins `basse`, `arpege`, `melodie` (etape O), `batterie` (etape T), `nappe` (etape AN) ou `contrechant` (etape AO) |

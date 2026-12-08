@@ -1,4 +1,6 @@
 #include "compost/savoir.h"
+#include "compost/accordage.h"
+#include "compost/calcul.h"
 #include "compost/accords.h"
 #include "compost/version.h"
 
@@ -420,9 +422,109 @@ bool seRelit (const Systeme& s, std::string& exemple)
     return true;
 }
 
+// Etape BH (regle accordage-micro) : les accordages d'un systeme. Chacun : "id", "titre", "degres" (l'orthographe par
+// defaut, une classe chacun, toutes les classes, le 1 en tete), puis soit "rapports" ("6/5", un par degre, croissants,
+// le premier "1/1", tous sous le rapport de la periode), soit "division" (pas egaux par periode), "naturels" (pas des
+// noms sans alteration, le premier a 0, croissants) et "alteration" (pas d'un diese).
+bool lireAccordages (const Vue& v, const std::string& p, const Lecteur& l, Systeme& s)
+{
+    if (! v.isArray())
+    {
+        l.erreur (p, "attendu une liste d'accordages");
+        return false;
+    }
+    const double periodeCents = 1200.0 * logarithme2 (s.rapport);
+    for (uint32_t i = 0; i < v.size(); ++i)
+    {
+        const auto o = v[i];
+        const std::string pa = p + "[" + std::to_string (i) + "].";
+        if (! o.isObject())
+        {
+            l.erreur (p + "[" + std::to_string (i) + "]", "doit etre un objet");
+            return false;
+        }
+        l.champsConnus (o, pa, { "id", "titre", "degres", "rapports", "division", "naturels", "alteration" });
+        Accordage a;
+        a.id = l.texte (o, pa, "id", true);
+        a.titre = l.texte (o, pa, "titre", true);
+        if (a.id.empty() || a.titre.empty())
+            return false;
+        if (a.id == "tempere" || accordageDe (s, a.id) != nullptr)
+        {
+            l.erreur (pa + "id", "\"" + a.id + "\" : deja pris (\"tempere\" est reserve)");
+            return false;
+        }
+        if (! lireDegres (s, o, pa, "degres", true, l, a.degres))
+            return false;
+        std::set<int> classes;
+        for (const auto& d : a.degres)
+            classes.insert (s.classeRelative (d));
+        if (static_cast<int> (a.degres.size()) != s.periode || static_cast<int> (classes.size()) != s.periode || a.degres.front() != Degre {})
+        {
+            l.erreur (pa + "degres", "attendu un degre par classe du systeme (" + std::to_string (s.periode) + "), chaque classe une fois, le 1 en tete");
+            return false;
+        }
+        const bool parRapports = o.hasObjectMember ("rapports");
+        const bool parDivision = o.hasObjectMember ("division");
+        if (parRapports == parDivision)
+        {
+            l.erreur (pa + "rapports", "rapports ou division : l'un ou l'autre");
+            return false;
+        }
+        if (parRapports)
+        {
+            std::vector<std::string> rapports;
+            if (! l.textes (o, pa, "rapports", true, rapports))
+                return false;
+            bool bons = rapports.size() == a.degres.size();
+            for (size_t k = 0; bons && k < rapports.size(); ++k)
+            {
+                const auto barre = rapports[k].find ('/');
+                long long n = 0, d = 0;
+                bons = barre != std::string::npos && barre > 0 && barre + 1 < rapports[k].size()
+                       && rapports[k].find_first_not_of ("0123456789/") == std::string::npos;
+                if (bons)
+                {
+                    n = std::stoll (rapports[k].substr (0, barre));
+                    d = std::stoll (rapports[k].substr (barre + 1));
+                    bons = n > 0 && d > 0 && n < 1000000 && d < 1000000;
+                }
+                if (bons)
+                {
+                    const double c = periodeCents * logarithme2 (static_cast<double> (n) / static_cast<double> (d)) / logarithme2 (s.rapport);
+                    bons = c >= 0.0 && c < periodeCents && (k == 0 ? c == 0.0 : c > a.cents.back());
+                    a.cents.push_back (c);
+                }
+            }
+            if (! bons)
+            {
+                l.erreur (pa + "rapports", "attendu un rapport \"n/d\" par degre, le premier 1/1, croissants, sous la periode");
+                return false;
+            }
+        }
+        else
+        {
+            if (! l.entier (o, pa, "division", 1, periodeMax, a.division) || ! l.entier (o, pa, "alteration", 1, periodeMax, a.alteration)
+                || ! l.entiers (o, pa, "naturels", a.naturels))
+                return false;
+            bool bons = static_cast<int> (a.naturels.size()) == s.nominaux() && a.naturels.front() == 0;
+            for (size_t k = 1; bons && k < a.naturels.size(); ++k)
+                bons = a.naturels[k] > a.naturels[k - 1];
+            bons = bons && a.naturels.back() < a.division;
+            if (! bons)
+            {
+                l.erreur (pa + "naturels", "attendu un pas par nom sans alteration, le premier 0, croissants, sous la division");
+                return false;
+            }
+        }
+        s.accordages.push_back (std::move (a));
+    }
+    return true;
+}
+
 void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
 {
-    if (! lireRegle (o, ou, l, base.regles, { "periode", "rapport", "reference", "naturels", "noms", "accords" }))
+    if (! lireRegle (o, ou, l, base.regles, { "periode", "rapport", "reference", "naturels", "noms", "accords", "accordages" }))
         return;
     const std::string p = ou + ".";
     Systeme s;
@@ -650,6 +752,8 @@ void lireSysteme (const Vue& o, const std::string& ou, const Lecteur& l, Base& b
                                      "un alias rend la lecture ambigue");
         return;
     }
+    if (o.hasObjectMember ("accordages") && ! lireAccordages (o["accordages"], p + "accordages", l, s))
+        return;
     base.systemes.push_back (std::move (s));
 }
 

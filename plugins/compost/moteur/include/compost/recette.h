@@ -133,6 +133,9 @@ struct Recette
     int velocite = 80;
     Sorties sorties = Sorties::roles;  // export.sorties : sert quand des roles sont poses
     bool sortiesDonnees = false;       // le champ est ecrit dans la recette
+    // Etape BH (regle accordage-micro) : "export.accordage", un accordage du systeme (compost/accordage.h) ; vide : tempere.
+    // L'export MIDI accorde chaque touche par des messages MTS en tete de la carte de tempo. Vide : comme avant, a l'octet.
+    std::string accordage;
 
     // Voix elastiques (paliers/PALIER-4.md 8.1 ; regle voix-elastiques) : voix.elastiques. Faux : comme avant.
     bool voixElastiques = false;
@@ -235,6 +238,10 @@ const char* nomSorties (Sorties);
 // "accords" cases libres (toute la section si 0), les emprunts, le depart et la boucle, Surprise, graine et rang de la
 // section. Sert aussi au catalogue de la ligne de commande.
 Demande demandeDe (const Recette&, size_t i);
+
+// Etape BH (regle accordage-micro) : les ecarts en cents de chaque classe absolue dans le ton de la recette, selon son
+// accordage (compost::ecartsDuTon) ; vide pour le tempere ou si la recette ne se lit pas dans la base.
+std::vector<double> ecartsDeRecette (const Base&, const Recette&);
 
 // Fichier MIDI standard, format 1 (regle export-midi). Rien si la composition a echoue.
 std::vector<std::uint8_t> exporterMidi (const Base&, const Composition&);

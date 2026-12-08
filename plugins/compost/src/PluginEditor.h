@@ -834,6 +834,8 @@ public:
     juce::Slider& curseurOuverture() noexcept { return batterieOuverture; }
     // Etape AH (tests) : le groove et les accents.
     juce::ComboBox& menuGroove() noexcept { return groove; }
+    juce::ComboBox& menuAccordage() noexcept { return accordage; }     // etape BH (tests)
+    juce::ComboBox& menuMicroSortie() noexcept { return microSortie; } // etape BH (tests)
     Crans& cransAccentsAccords() noexcept { return accordsAccents; }
     Crans& cransAccentsMelodie() noexcept { return melodieAccents; }
     juce::ComboBox& menuCourbeCC (int role) noexcept { return ccCourbe[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
@@ -1122,6 +1124,8 @@ private:
     Crans ternaire;
     // Etape AH : le groove de toute la piste (bandeau superieur d'un chef) ; les accents des accords et de la melodie.
     juce::ComboBox groove;
+    // Etape BH : l'accordage (chef) et la sortie micro-tonale (chaque instance), dans les Preferences.
+    juce::ComboBox accordage, microSortie;
     Crans accordsAccents, melodieAccents;
     // Etape AK (regles messages-*) : pour chaque role ton (basse, accords, arpege, melodie), derriere "Plus" : la courbe
     // du message de controle, son numero, le ducking sur la grosse caisse.

@@ -149,6 +149,7 @@ const char* const PluginProcessor::proprietesInstance[] = { "largeur", "hauteur"
                                                             "morceau_replie", "filtre_style", "filtre_famille", "preset_nom",
                                                             "osc_actif", "osc_adresse", nullptr }; // etape BG : + l'OSC
 const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant",
+                                                          "micro_sortie", // etape BH : la sortie suit le synthe de la piste
                                                           "sortie", "temoin", "port_virtuel", nullptr };
 
 juce::String PluginProcessor::nomDeLaPortee (int portee)

@@ -94,6 +94,11 @@ constexpr int casesMax = 64;     // 16 avant l'etape Y : 8 accords, deux par mes
 constexpr int accordsMax = 8;    // longueur du cycle au plus
 constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
 constexpr int chiffrageMax = 32; // octets, zero final compris
+// Etape BH (palier 6, regle accordage-micro) : les accordages proposes, dans l'ordre du reglage "accordage" (0 : tempere,
+// aucun ecart ; les autres sont des accordages du systeme 12-tet de la base).
+constexpr const char* accordagesDuPlugin[] = { "", "19-tet", "31-tet", "juste" };
+constexpr int nbAccordages = 4;
+constexpr int classesAccordage = 12; // une table d'ecarts par classe de hauteur (le plugin joue le 12-tet)
 constexpr int fonctionMax = 8;   // etape BG : etiquette de fonction ("T", "S", "D", "Tx"), zero final compris
 
 // Une case du cycle saisie par le chef (palier 2, etape 4) : un chiffrage classique lu dans le mode ("V7"), ou vide
@@ -372,6 +377,7 @@ struct Reglages
     // piste en ternaire ; swing, force des fantomes et ouverture du charley de la batterie, en centiemes. Les valeurs par
     // defaut redonnent la table d'avant.
     bool ternaire = false;
+    int accordage = 0; // etape BH : rang dans accordagesDuPlugin (0 : tempere)
     int batterieSwing = 0;
     int batterieFantomes = fantomesDefaut;
     int batterieOuverture = 0;
@@ -521,6 +527,11 @@ struct Table
     // "D", "Tx" ; vide si aucune ou systeme sans fonctions) et sa tension sur la courbe de la piece, en centiemes (0 a
     // 100, calculee meme quand la tension ne pilote pas les velocites).
     char fonctions[casesMax][fonctionMax] {};
+    // Etape BH (regle accordage-micro) : l'accordage de la table et l'ecart de chaque classe de hauteur, en cents, dans
+    // le ton de la partie (compost::ecartsDuTon). accordage = 0 : tempere, tout a 0. Les pupitres le recoivent avec la
+    // table : tout l'ensemble joue le meme accordage, celui du chef.
+    int accordage = 0;
+    float ecarts[classesAccordage] {};
     std::uint8_t tension[casesMax] {};
     // Etape AF : ornements d'accords. Par case, les voix des accords que les frappes du motif ne jouent pas (bit v = voix
     // v : la voix du haut d'un accord ornemente) ; la ligne "ornements" les joue a leur place, ornement compris, avec les
