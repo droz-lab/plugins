@@ -17,6 +17,7 @@ namespace colours
 inline const juce::Colour background { 0xff060a1c }; // bleu nuit
 inline const juce::Colour fondBas { 0xff0b1738 };    // bas du degrade du fond
 inline const juce::Colour panel { 0xc80c1431 };      // cadres, un peu transparents sur les etoiles
+inline const juce::Colour panelOpaque { 0xff0a1230 }; // cadres poses par-dessus un autre (editeur de coupes)
 inline const juce::Colour line { 0xff243560 };       // filets, pistes, etat eteint
 inline const juce::Colour text { 0xffefe7cf };       // ivoire
 inline const juce::Colour dim { 0xff8d97bb };        // libelles, texte secondaire

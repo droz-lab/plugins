@@ -666,7 +666,7 @@ int VueOnde::coupeProche (float x) const
 void VueOnde::paint (juce::Graphics& g)
 {
     // Fond opaque : le tableau est dessous.
-    g.setColour (juce::Colour (0xff0a1230));
+    g.setColour (c::panelOpaque);
     g.fillRoundedRectangle (getLocalBounds().toFloat(), pf::look::metrics::corner);
     auto inner = pf::look::drawPanel (g, getLocalBounds(), index >= 0 ? u8 ("Coupes de la boucle · ") + nom : u8 ("Coupes de la boucle"));
     juce::ignoreUnused (inner);
