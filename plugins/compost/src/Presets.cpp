@@ -116,7 +116,17 @@ bool valeurUsine (juce::RangedAudioParameter& p, const char* id, const char* tex
 
 juce::String nomDeFichier (const juce::String& nom)
 {
-    return juce::File::createLegalFileName (nom.trim()).trim().substring (0, 80);
+    // Relecture : un point en tete cacherait le fichier (jamais liste) ; CON, NUL, COM1... sont des peripheriques sous
+    // Windows : un "_" devant.
+    auto f = juce::File::createLegalFileName (nom.trim()).trim().substring (0, 80);
+    while (f.startsWithChar ('.'))
+        f = f.substring (1).trim();
+    const auto base = f.upToFirstOccurrenceOf (".", false, false).toUpperCase();
+    static const juce::StringArray reserves { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
+                                              "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
+    if (reserves.contains (base))
+        f = "_" + f;
+    return f;
 }
 
 int porteeDe (const juce::String& t)
@@ -164,6 +174,19 @@ void PluginProcessor::nommerPresetCourant (const juce::String& nom)
 {
     const juce::ScopedLock v (verrouEmplacements);
     nomPresetCourant = nom.substring (0, 120);
+    idPresetCourant.clear(); // l'appelant le pose s'il le connait (rappel, sauvegarde)
+}
+
+void PluginProcessor::identifierPresetCourant (const juce::String& id)
+{
+    const juce::ScopedLock v (verrouEmplacements);
+    idPresetCourant = id;
+}
+
+juce::String PluginProcessor::identitePresetCourant() const
+{
+    const juce::ScopedLock v (verrouEmplacements);
+    return idPresetCourant;
 }
 
 juce::File PluginProcessor::dossierPresets() const
@@ -191,7 +214,8 @@ std::vector<PluginProcessor::Preset> PluginProcessor::presetsUtilisateur() const
     {
         if (f.getSize() > 4 * 1024 * 1024)
             continue; // pas un preset
-        const auto xml = juce::XmlDocument::parse (f);
+        juce::XmlDocument doc (f);
+        const auto xml = doc.getDocumentElement (true); // la racine seule (nom, portee) : le menu s'ouvre vite
         if (xml == nullptr || ! xml->hasTagName (racinePreset))
             continue; // illisible : pas dans la liste (le fichier reste)
         const int portee = porteeDe (xml->getStringAttribute ("portee"));
@@ -246,6 +270,9 @@ juce::String PluginProcessor::textePreset (const juce::String& nom, int portee, 
                 auto* e = racine.createNewChildElement ("PARAM");
                 e->setAttribute ("id", idsRoles[rangs[k]]);
                 e->setAttribute ("value", static_cast<double> (p->convertFrom0to1 (p->getValue())));
+                // Relecture : un choix ecrit aussi par son texte ; une liste reordonnee plus tard le retrouve.
+                if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (p))
+                    e->setAttribute ("texte", c->getCurrentChoiceName());
             }
     }
     else
@@ -334,8 +361,13 @@ bool PluginProcessor::appliquerPreset (const juce::String& texte, juce::String& 
                 continue;
             float v = p->convertFrom0to1 (p->getDefaultValue());
             if (const auto* e = xml->getChildByAttribute ("id", idsRoles[rangs[k]]))
+            {
                 if (const auto lu = static_cast<float> (e->getDoubleAttribute ("value", v)); std::isfinite (lu))
                     v = lu;
+                auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
+                if (const int t = c != nullptr && e->hasAttribute ("texte") ? c->choices.indexOf (e->getStringAttribute ("texte")) : -1; t >= 0)
+                    v = static_cast<float> (t); // le texte fait foi sur le rang
+            }
             const float norme = p->convertTo0to1 (v);
             if (std::abs (norme - p->getValue()) < 1.0e-6f)
                 continue;
@@ -377,9 +409,8 @@ bool PluginProcessor::sauverPreset (const juce::String& nom, int portee, bool re
         erreur = utf8 ("« ") + fichier + utf8 (" » existe déjà");
         return false;
     }
-    // Ecrit a cote puis remplace : un preset ne reste jamais a moitie ecrit.
-    if (! cible.getSiblingFile (cible.getFileName() + ".tmp").replaceWithText (texte, false, false, "\n")
-        || ! cible.getSiblingFile (cible.getFileName() + ".tmp").moveFileTo (cible))
+    // replaceWithText ecrit a cote puis remplace d'un coup : un preset ne reste jamais a moitie ecrit.
+    if (! cible.replaceWithText (texte, false, false, "\n"))
     {
         erreur = utf8 ("le preset ne s'écrit pas : ") + cible.getFullPathName();
         return false;
@@ -387,12 +418,14 @@ bool PluginProcessor::sauverPreset (const juce::String& nom, int portee, bool re
     if (ecrit != nullptr)
         *ecrit = cible;
     nommerPresetCourant (nom.trim());
+    identifierPresetCourant (cible.getFullPathName());
     erreur.clear();
     return true;
 }
 
 bool PluginProcessor::rappelerPreset (const Preset& p, juce::String& erreur)
 {
+    bool ok = false;
     if (p.usine)
     {
         const auto t = texteUsine (p.id);
@@ -401,14 +434,20 @@ bool PluginProcessor::rappelerPreset (const Preset& p, juce::String& erreur)
             erreur = utf8 ("preset d'usine inconnu : ") + p.id;
             return false;
         }
-        return appliquerPreset (t, erreur);
+        ok = appliquerPreset (t, erreur);
     }
-    if (! p.fichier.existsAsFile() || p.fichier.getSize() > 4 * 1024 * 1024)
+    else
     {
-        erreur = utf8 ("preset introuvable : ") + p.fichier.getFileName();
-        return false;
+        if (! p.fichier.existsAsFile() || p.fichier.getSize() > 4 * 1024 * 1024)
+        {
+            erreur = utf8 ("preset introuvable : ") + p.fichier.getFileName();
+            return false;
+        }
+        ok = appliquerPreset (p.fichier.loadFileAsString(), erreur);
     }
-    return appliquerPreset (p.fichier.loadFileAsString(), erreur);
+    if (ok)
+        identifierPresetCourant (p.usine ? p.id : p.fichier.getFullPathName());
+    return ok;
 }
 
 bool PluginProcessor::renommerPreset (const Preset& p, const juce::String& nouveau, juce::String& erreur)
@@ -437,16 +476,18 @@ bool PluginProcessor::renommerPreset (const Preset& p, const juce::String& nouve
         return false;
     }
     xml->setAttribute ("nom", nouveau.trim().substring (0, 120));
-    const auto tmp = cible.getSiblingFile (cible.getFileName() + ".tmp");
-    if (! tmp.replaceWithText (xml->toString(), false, false, "\n") || ! tmp.moveFileTo (cible))
+    if (! cible.replaceWithText (xml->toString(), false, false, "\n"))
     {
         erreur = utf8 ("le preset ne s'écrit pas : ") + cible.getFullPathName();
         return false;
     }
     if (cible != p.fichier)
         p.fichier.deleteFile();
-    if (presetCourant() == p.nom)
+    if (identitePresetCourant() == p.fichier.getFullPathName() || (identitePresetCourant().isEmpty() && presetCourant() == p.nom))
+    {
         nommerPresetCourant (nouveau.trim());
+        identifierPresetCourant (cible.getFullPathName());
+    }
     erreur.clear();
     return true;
 }
@@ -457,7 +498,8 @@ juce::String PluginProcessor::texteUsine (const juce::String& id) const
     if (it == usines().end())
         return {};
     // Les reglages d'une instance neuve : chaque reglage du morceau a son defaut (ceux de l'instance ne sont pas ecrits) ;
-    // les macros (pages, assignations) et les portees de l'etat courant sont gardees, les cases et les parties videes.
+    // toutes les portees posees, rien de muet (sauf ce que le style dit), comme une instance neuve ; les macros (pages,
+    // assignations) de l'etat courant sont gardees ; les cases, notes imposees, retouches et parties videes.
     juce::ValueTree etat (apvts.state.getType());
     etat.setProperty ("version_etat", stateVersion, nullptr);
     for (auto* parametre : getParameters())

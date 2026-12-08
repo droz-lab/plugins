@@ -179,9 +179,12 @@ public:
     // Le dernier preset rappele ou sauve (montre dans l'en-tete), garde dans l'etat ("preset_nom" ; une vue).
     juce::String presetCourant() const;
     void nommerPresetCourant (const juce::String& nom);
+    // L'identite du preset courant : id d'usine ou chemin du fichier (vide : inconnue, etat relu). Pas dans l'etat.
+    juce::String identitePresetCourant() const;
+    void identifierPresetCourant (const juce::String& id);
 
 private:
-    juce::String nomPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
+    juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
     static const char* const proprietesInstance[];

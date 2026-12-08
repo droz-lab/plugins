@@ -952,6 +952,7 @@ private:
     juce::String messagePreset;
     bool renommage = false, remplacerPreset = false;
     PluginProcessor::Preset presetARenommer;
+    std::vector<PluginProcessor::Preset> presetsDuMenu; // la liste montree par le dernier menu (ids 2000 + rang)
     int porteeRoleVue = -1; // le role montre dans la seconde case de porteePreset
     juce::String presetVu;
     void placerPanneauPreset();

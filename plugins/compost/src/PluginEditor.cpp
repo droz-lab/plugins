@@ -779,7 +779,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 fermeur.surClicBanque (e);
         };
         contenu.addMouseListener (&fermeur, true);
-        // Etape BF (CHAINE-7.md, presets) : le menu Preset dans l'en-tete, a gauche de Changements ; Sauver et Renommer
+        // Etape BF (CHAINE-7.md, presets) : le menu Preset dans l'en-tete, entre Joue et le titre ; Sauver et Renommer
         // dans un panneau flottant sous lui (le nom, la portee, Sauver ; un message si le nom existe deja).
         boutonPreset.setButtonText (utf8 ("Aucun"));
         boutonPreset.setTooltip (utf8 ("Presets : des jeux de réglages à rappeler dans un autre morceau ou à partager. Usine : un par "
@@ -1668,10 +1668,15 @@ juce::PopupMenu PluginEditor::menuPresets()
     const auto courant = processor.presetCourant();
     const auto usines = PluginProcessor::presetsUsine();
     for (size_t k = 0; k < usines.size(); ++k)
-        usine.addItem (1000 + static_cast<int> (k), usines[k].nom, chef, usines[k].nom == courant);
+        usine.addItem (1000 + static_cast<int> (k), usines[k].nom, chef,
+                       processor.identitePresetCourant().isNotEmpty() ? processor.identitePresetCourant() == usines[k].id : usines[k].nom == courant);
     menu.addSectionHeader (utf8 ("Usine"));
     menu.addSubMenu (utf8 ("Un par style"), usine, chef);
     const auto miens = processor.presetsUtilisateur();
+    presetsDuMenu = miens; // relecture : le choix vise la liste montree, meme si le dossier change pendant que le menu est ouvert
+    const auto identite = processor.identitePresetCourant();
+    const auto estCourant = [&] (const PluginProcessor::Preset& p)
+    { return identite.isNotEmpty() ? identite == (p.usine ? p.id : p.fichier.getFullPathName()) : p.nom == courant; };
     menu.addSectionHeader (utf8 ("Mes presets"));
     if (miens.empty())
         menu.addItem (-1, utf8 ("(aucun pour l'instant)"), false);
@@ -1681,11 +1686,11 @@ juce::PopupMenu PluginEditor::menuPresets()
         auto texte = p.nom;
         if (p.portee != PluginProcessor::presetTous)
             texte << " (" << PluginProcessor::nomDeLaPortee (p.portee) << ")";
-        menu.addItem (2000 + static_cast<int> (k), texte, chef || p.portee != PluginProcessor::presetTous, p.nom == courant);
+        menu.addItem (2000 + static_cast<int> (k), texte, chef || p.portee != PluginProcessor::presetTous, estCourant (p));
     }
     menu.addSeparator();
     menu.addItem (1, utf8 ("Sauver…"));
-    const bool renommable = std::any_of (miens.begin(), miens.end(), [&courant] (const auto& p) { return p.nom == courant; });
+    const bool renommable = std::any_of (miens.begin(), miens.end(), estCourant);
     menu.addItem (2, utf8 ("Renommer « ") + (courant.isNotEmpty() ? courant : utf8 ("…")) + utf8 (" »…"), renommable);
     menu.addItem (3, utf8 ("Ouvrir le dossier des presets"));
     return menu;
@@ -1712,15 +1717,21 @@ void PluginEditor::choisirDansMenuPresets (int id)
     }
     else if (id >= 2000)
     {
-        const auto miens = processor.presetsUtilisateur();
+        const auto& miens = presetsDuMenu;
         if (id - 2000 < static_cast<int> (miens.size()) && ! processor.rappelerPreset (miens[static_cast<size_t> (id - 2000)], erreur))
             messagePreset = erreur;
     }
     if (erreur.isNotEmpty())
     {
-        // Le refus se lit dans le panneau (Fermer le ferme), sous le menu.
+        // Le refus se lit dans le panneau (Fermer le ferme), sous le menu ; rien a sauver (Sauver cache : un Entree
+        // reflexe n'ecrit rien).
         renommage = false;
         ouvrirPanneauPreset (true, false);
+        validerPreset.setVisible (false);
+        nomPreset.setVisible (false);
+        porteePreset.setVisible (false);
+        panneauPreset.titre = utf8 ("Preset");
+        placerPanneauPreset();
         messagePreset = erreur;
         textePreset.texte = erreur;
         textePreset.repaint();
@@ -1745,11 +1756,14 @@ void PluginEditor::ouvrirPanneauPreset (bool ouvrir, bool renommer)
     textePreset.texte.clear();
     const bool chef = valeur (processor, "mode") == 0;
     const auto courant = processor.presetCourant();
+    validerPreset.setVisible (true);
+    nomPreset.setVisible (true);
     if (renommer)
     {
         presetARenommer = {};
+        const auto identite = processor.identitePresetCourant();
         for (const auto& p : processor.presetsUtilisateur())
-            if (p.nom == courant)
+            if (identite.isNotEmpty() ? identite == p.fichier.getFullPathName() : p.nom == courant)
                 presetARenommer = p;
         if (presetARenommer.fichier == juce::File())
         {
@@ -1777,8 +1791,11 @@ void PluginEditor::placerPanneauPreset()
 {
     constexpr int largeur = 300, marge = 12;
     int y = marge + 16 + 8 + 15;
-    nomPreset.setBounds (marge, y, largeur - 2 * marge, m::row);
-    y += m::row + 10;
+    if (nomPreset.isVisible())
+    {
+        nomPreset.setBounds (marge, y, largeur - 2 * marge, m::row);
+        y += m::row + 10;
+    }
     if (porteePreset.isVisible())
     {
         y += 15;
@@ -1798,6 +1815,8 @@ void PluginEditor::placerPanneauPreset()
 
 void PluginEditor::validerPanneauPreset()
 {
+    if (! validerPreset.isVisible())
+        return;
     juce::String erreur;
     const auto nom = nomPreset.getText().trim();
     bool ok = false;
@@ -2287,8 +2306,15 @@ void PluginEditor::placer()
             zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
             x += lMode + 18;
         }
-        poserEnTete (joue, { x, 0, 168, 0 });
+        poserEnTete (joue, { x, 0, 150, 0 }); // etape BF : 150 (168 avant) pour faire place au menu Preset
         zoneJoue = {};
+        // Etape BF : le menu Preset entre "Joue" et le titre (COMPOST, centre : il commence vers largeurBase / 2 - 37).
+        {
+            const int xPreset = x + 150 + 16;
+            const int finPreset = largeurBase / 2 - 37 - 12;
+            const int lPreset = juce::jlimit (80, juce::jmax (80, finPreset - xPreset), boutonPreset.largeurVoulue());
+            poserEnTete (boutonPreset, { xPreset, 0, lPreset, 0 });
+        }
 
         int d = largeurBase - m::margin;
         preferences.setBounds (d - 34, yControle, 34, m::row);
@@ -2308,13 +2334,11 @@ void PluginEditor::placer()
         redemarrage.compact = true;
         const int lChang = redemarrage.largeurCompacte();
         poserEnTete (redemarrage, { d - lChang, 0, lChang, 0 });
-        d -= lChang + m::gap;
-        // Etape BF : le menu Preset, a gauche de Changements (largeur du nom, bornee : un nom long finit par "...").
-        const int lPreset = juce::jlimit (96, 150, boutonPreset.largeurVoulue());
-        poserEnTete (boutonPreset, { d - lPreset, 0, lPreset, 0 });
         sortie.setVisible (false); // etape BA1 : dans le menu "Joue" ("Tous les roles")
     }
     placerPreferences();
+    if (panneauPreset.isVisible()) // etape BF : il suit le bouton (sa largeur suit le nom)
+        placerPanneauPreset();
 
     // Etape BA1 : le mode Assigner, un bandeau sous l'en-tete tant qu'il dure (la consigne et "Termine").
     if (modeAssigner)

@@ -12013,6 +12013,12 @@ void etapeBF()
                   "etape BF : un nom pris est refuse", m);
         verifier (p.sauverPreset ("Ma basse", PluginProcessor::roleBasse, true, m), "etape BF : remplacer", m);
         verifier (! p.sauverPreset ("  ", PluginProcessor::roleBasse, false, m) && m.isNotEmpty(), "etape BF : nom vide refuse", m);
+        verifier (p.sauverPreset (".cache", PluginProcessor::roleBasse, false, m) && dossier.getChildFile ("cache.compost").existsAsFile()
+                      && p.sauverPreset ("CON", PluginProcessor::roleBasse, false, m) && dossier.getChildFile ("_CON.compost").existsAsFile(),
+                  "etape BF : point de tete retire, nom reserve de Windows prefixe", m);
+        dossier.getChildFile ("cache.compost").deleteFile();
+        dossier.getChildFile ("_CON.compost").deleteFile();
+        verifier (dossier.findChildFiles (juce::File::findFiles, false, "*.tmp").isEmpty(), "etape BF : aucun fichier temporaire laisse");
         poser (p, "basse_jeu", 1.0f);
         poser (p, "basse_approche", 0.0f);
         poser (p, "tonique", 4.0f);

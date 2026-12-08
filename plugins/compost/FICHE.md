@@ -514,7 +514,7 @@ bandeau des voix et les reglages de la voix affichee.
   regle de 50 a 200 %, aucune case allumee entre deux paliers), "Ecoute" (casque et petit curseur, la valeur en bulle),
   puis la roue des Preferences. Lecture, tempo et pupitres vus ne sont plus dans l'en-tete (Live les montre ; le pied
   garde l'etat). Intitules en Hanken 11, centres au-dessus de leur controle ; tous les controles de 24 points.
-- Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, a gauche de Changements,
+- Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, entre "Joue" (150 points) et le titre,
   le menu "Preset" (bouton au nom du dernier preset rappele ou sauve, "Aucun" sinon ; le nom est garde avec le morceau).
   Le menu : "Usine" (sous-menu "Un par style" : Pop rock, Jazz, Blues, Latin et Bresil, Folk et country, Soul et funk,
   Classique, Electro, Hip-hop, Reggae, Metal, Punk, un par etiquette de style de la banque), "Mes presets" (les fichiers
@@ -774,7 +774,10 @@ bandeau des voix et les reglages de la voix affichee.
   absent = son defaut) ; un reglage inconnu (version d'apres) est ignore ; un fichier qui n'est pas un preset, ou d'une
   portee inconnue, est refuse sans rien changer (et n'apparait pas dans la liste) ; plus de 4 Mo : ignore. Tous les roles
   sur un pupitre : refuse, nomme (le morceau vit dans le chef). Ecriture a cote puis a la place (jamais a moitie ecrit) ;
-  nom vide ou deja pris : refus nomme. Rien dans processBlock ni sur le reseau.
+  nom vide ou deja pris : refus nomme ; point de tete retire, noms reserves de Windows (CON, NUL...) prefixes de "_".
+  Un preset de role ecrit chaque choix aussi par son texte (une liste reordonnee plus tard le retrouve). Rappeler "tous
+  les roles" passe par la lecture de l'etat : pas un geste pour l'hote (une automation armee peut l'enregistrer comme un
+  saut), l'annulation des retouches et des notes est effacee. Rien dans processBlock ni sur le reseau.
 - Composition impossible : pentatonique majeure ou mineure, triades, cycle impair (deux triades seulement, deux
   accords voisins doivent differer). La table d'avant reste ; sans table d'avant, rien a jouer (choix fait,
   `paliers/PALIER-2.md`).
