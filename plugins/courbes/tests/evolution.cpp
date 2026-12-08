@@ -344,6 +344,29 @@ int main()
       juce::File bidon = juce::File::createTempFile (".courbes"); bidon.replaceWithText ("pas du xml");
       verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 2, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
 
+    // v0.8 : modes d'evolution : chances, roles et zone de toutes les courbes ouvertes.
+    { Session s; s.p.appliquerModeEvolution (5); // Dialogue
+      bool roles = juce::roundToInt (s.p.valeur (0, "role")) == 0;
+      for (int t = 1; t < s.p.getNbCourbes(); ++t) roles = roles && juce::roundToInt (s.p.valeur (t, "role")) == 3 && s.p.valeur (t, "evolution") > 0.5f;
+      verifie (roles && std::abs (s.p.getEvo (0, true, evo::varier) - 55.0f) < 0.5f && std::abs (s.p.getEvo (3, false, evo::varier) - 55.0f) < 0.5f
+               && s.p.getEvo (0, true, evo::changer) < 0.5f, "mode Dialogue : la 1 libre, les autres repondent a la precedente, chances reglees partout");
+      s.p.appliquerModeEvolution (4);
+      verifie (juce::roundToInt (s.p.valeur (2, "zone")) == 2 && juce::roundToInt (s.p.valeur (2, "role")) == 0, "mode Fin vivante : dernier quart, roles remis a Libre");
+      juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor c; c.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (c.modeEvolution.load() == 4, "mode d'evolution garde avec le projet"); }
+
+    // v0.7.1 : un dossier VST3 ajoute a la main est fouille ; un paquet compte une fois (pas son binaire interne).
+    { auto racine = juce::File::createTempFile ("vst3"); racine.createDirectory();
+      auto paquet = racine.getChildFile ("Sous").getChildFile ("Essai Droz.vst3");
+      paquet.getChildFile ("Contents").getChildFile ("x86_64-win").createDirectory();
+      paquet.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("Essai Droz.vst3").replaceWithText ("x");
+      Hote::ajouterDossier (racine); PluginProcessor p; int vus = 0;
+      for (const auto& f : p.hote.paquetsDisponibles()) if (f.getFileNameWithoutExtension() == "Essai Droz") ++vus;
+      const bool liste = Hote::dossiersRecherche().contains (racine);
+      Hote::retirerDossier (racine.getFullPathName()); racine.deleteRecursively();
+      verifie (liste && vus == 1 && ! Hote::dossiersAjoutes().contains (racine.getFullPathName()),
+               "dossier VST3 ajoute : fouille, paquet vu une fois (" + juce::String (vus) + "), puis retire"); }
+
     // v0.5 : hebergement d'un vrai VST3 (chemin dans DROZ_VST3_ESSAI, ex. le plugin modele compile).
     if (const char* chemin = getenv ("DROZ_VST3_ESSAI"))
     { Session s; juce::String erreur; const bool charge = s.p.hote.chargerFichier (0, juce::File (juce::String::fromUTF8 (chemin)), erreur);

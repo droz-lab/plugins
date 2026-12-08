@@ -46,31 +46,84 @@ bool Hote::estCourbes (const juce::PluginDescription& d)
     return d.manufacturerName.containsIgnoreCase ("Droz") && d.name.containsIgnoreCase ("Courbes");
 }
 
+namespace
+{
+std::unique_ptr<juce::PropertiesFile> reglagesDroz (const char* application)
+{
+    juce::PropertiesFile::Options o;
+    o.applicationName = application;
+    o.filenameSuffix = ".settings";
+    o.folderName = "Droz";
+    o.osxLibrarySubFolder = "Application Support";
+    return std::make_unique<juce::PropertiesFile> (o);
+}
+} // namespace
+
+juce::StringArray Hote::dossiersAjoutes()
+{
+    return juce::StringArray::fromLines (reglagesDroz ("DrozCourbes")->getValue ("dossiers_vst3"));
+}
+
+void Hote::ajouterDossier (const juce::File& dossier)
+{
+    auto liste = dossiersAjoutes();
+    liste.addIfNotAlreadyThere (dossier.getFullPathName());
+    liste.removeEmptyStrings();
+    auto r = reglagesDroz ("DrozCourbes");
+    r->setValue ("dossiers_vst3", liste.joinIntoString ("\n"));
+    r->saveIfNeeded();
+}
+
+void Hote::retirerDossier (const juce::String& chemin)
+{
+    auto liste = dossiersAjoutes();
+    liste.removeString (chemin);
+    liste.removeEmptyStrings();
+    auto r = reglagesDroz ("DrozCourbes");
+    r->setValue ("dossiers_vst3", liste.joinIntoString ("\n"));
+    r->saveIfNeeded();
+}
+
+juce::Array<juce::File> Hote::dossiersRecherche()
+{
+    juce::Array<juce::File> dossiers;
+    const auto ajouter = [&dossiers] (const juce::String& chemin)
+    {
+        if (chemin.isNotEmpty() && juce::File::isAbsolutePath (chemin))
+            if (const juce::File d (chemin); d.isDirectory())
+                dossiers.addIfNotAlreadyThere (d);
+    };
+    juce::VST3PluginFormat vst3;
+    const auto parDefaut = vst3.getDefaultLocationsToSearch();
+    for (int i = 0; i < parDefaut.getNumPaths(); ++i)
+        ajouter (parDefaut[i].getFullPathName());
+    // Le dossier ou le Droz Software Center pose les plugins de Droz Lab (choisi par la personne).
+    ajouter (reglagesDroz ("DrozSoftwareCenter")->getValue ("dossierVst3"));
+   #if JUCE_WINDOWS
+    ajouter (juce::WindowsRegistry::getValue ("HKEY_LOCAL_MACHINE\\Software\\DrozLab\\DossierVST3"));
+   #endif
+    for (const auto& d : dossiersAjoutes())
+        ajouter (d);
+    return dossiers;
+}
+
 juce::Array<juce::File> Hote::paquetsDisponibles()
 {
     if (paquetsLus)
         return paquets;
     paquetsLus = true;
     paquets.clear();
-    for (auto* format : formats.getFormats())
-    {
-        if (format->getName() != "VST3")
-            continue;
-        const auto dossiers = format->getDefaultLocationsToSearch();
-        for (int i = 0; i < dossiers.getNumPaths(); ++i)
+    for (const auto& dossier : dossiersRecherche())
+        for (const auto& entree : juce::RangedDirectoryIterator (dossier, true, "*.vst3", juce::File::findFilesAndDirectories))
         {
-            const auto dossier = dossiers[i];
-            if (! dossier.isDirectory())
-                continue;
-            for (const auto& entree : juce::RangedDirectoryIterator (dossier, true, "*.vst3", juce::File::findFilesAndDirectories))
-            {
-                const auto f = entree.getFile();
-                if (f.getParentDirectory().hasFileExtension ("vst3") || f.getFileNameWithoutExtension().containsIgnoreCase ("Courbes"))
-                    continue; // dans un paquet, ou Courbes lui-meme
-                paquets.addIfNotAlreadyThere (f);
-            }
+            const auto f = entree.getFile();
+            bool dansUnPaquet = false; // le binaire range dans un paquet (Contents/x86_64-win/...) n'est pas un plugin de plus
+            for (auto d = f.getParentDirectory(); d != dossier && d != d.getParentDirectory(); d = d.getParentDirectory())
+                dansUnPaquet = dansUnPaquet || d.hasFileExtension ("vst3");
+            if (dansUnPaquet || f.getFileNameWithoutExtension().containsIgnoreCase ("Courbes"))
+                continue; // dans un paquet, ou Courbes lui-meme
+            paquets.addIfNotAlreadyThere (f);
         }
-    }
     struct ParNom
     {
         static int compareElements (const juce::File& a, const juce::File& b)

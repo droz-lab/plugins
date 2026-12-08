@@ -193,6 +193,10 @@ PluginProcessor::PluginProcessor()
     pSeedDepart = apvts.getRawParameterValue ("seed_depart");
     pMesures = apvts.getRawParameterValue ("evol_mesures");
     pPartie = apvts.getRawParameterValue ("partie");
+    pEco = apvts.getRawParameterValue ("eco_type");
+    pEcoCycle = apvts.getRawParameterValue ("eco_cycle");
+    pEcoVie = apvts.getRawParameterValue ("eco_vie");
+    courbes::ecosysteme::TableLotkaVolterra::get(); // calculee ici, pas dans le fil audio
     hote.onLatence = [this] (int l) { setLatencySamples (l); };
     midiEntree.ensureSize (8192);
     for (int t = 0; t < nombreOnglets; ++t)
@@ -352,6 +356,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     }
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "partie", 1 }, "Partie",
                                                               juce::StringArray { "Aucune", "A", "B", "C", "D" }, 0));
+
+    // v0.8 : ecosystemes (toutes les courbes ouvertes ensemble). Ajoutes en fin de liste.
+    {
+        juce::StringArray types;
+        for (int k = 0; k < courbes::ecosysteme::nombre; ++k)
+            types.add (juce::String::fromUTF8 (courbes::ecosysteme::nom (k)));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "eco_type", 1 }, juce::String::fromUTF8 ("Écosystème"), types, 0));
+        layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "eco_cycle", 1 }, juce::String::fromUTF8 ("Écosystème : cycle"), 2, 64, 16,
+                                                               juce::AudioParameterIntAttributes().withLabel ("gen.")));
+        layout.add (std::make_unique<Float> (juce::ParameterID { "eco_vie", 1 }, juce::String::fromUTF8 ("Écosystème : vie"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, Attr().withLabel ("%")));
+    }
     return layout;
 }
 
@@ -436,6 +452,10 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         v.sortie.reset (sr, lire (t, lissage));
         for (auto* s : { &v.decalage, &v.bas, &v.haut, &v.tilt })
             s->reset (sr, 20.0f);
+        v.energie.reset (sr, 80.0f);
+        v.decalageEco.reset (sr, 80.0f);
+        v.energie.snap (1.0f);
+        v.decalageEco.snap (0.0f);
         v.tilt.snap (lire (t, tilt) * 0.01f);
         v.decalage.snap (lire (t, phase) * 0.01f);
         v.bas.snap (lire (t, min) * 0.01f);
@@ -792,6 +812,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
     noiresParMesure.store (npm, std::memory_order_relaxed);
+    tempoAffiche.store (bpm, std::memory_order_relaxed);
     const int ongletEcoute = juce::jlimit (0, nombreOnglets - 1, ongletAffiche.load (std::memory_order_relaxed));
     ecoute.setTarget (pEcoute->load() > 0.5f ? 1.0f : 0.0f);
 
@@ -812,6 +833,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const double noiresParEchantillon = bpm / 60.0 / sr;
     const int nb = nbCourbes.load (std::memory_order_relaxed);
     tempsAffiche.store (tempsNoires, std::memory_order_relaxed);
+
+    // v0.8 : ecosysteme : energie et decalage de chaque courbe, fonction de la position (en tours).
+    const int typeEco = juce::roundToInt (pEco->load());
+    const double tours = tempsNoires / (juce::jmax (1.0e-3, dureeGeneration (0)) * juce::jmax (1.0f, pEcoCycle->load()));
 
     // v0.7 : nouvelle partie choisie (bouton ou automation) : ses courbes deviennent la seed et la courbe jouee.
     if (const int partie = juce::roundToInt (pPartie->load()); partie != partieAudio)
@@ -921,6 +946,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         v.bas.setTarget (lire (t, min) * 0.01f);
         v.haut.setTarget (lire (t, max) * 0.01f);
         v.tilt.setTarget (lire (t, tilt) * 0.01f);
+        {
+            const auto e = courbes::ecosysteme::etat (typeEco, tours, t, nb, pEcoVie->load() * 0.01f);
+            v.energie.setTarget (e.energie);
+            v.decalageEco.setTarget (e.decalage);
+            energieAffichee[static_cast<size_t> (t)].store (e.energie, std::memory_order_relaxed);
+        }
 
         const int numero = juce::jlimit (0, 127, juce::roundToInt (lire (t, cc)));
         const int canalMidi = juce::jlimit (1, 16, juce::roundToInt (lire (t, canal)));
@@ -981,7 +1012,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             v.derniereP = p;
 
-            phaseCourbe = courbes::swinguer (static_cast<float> (p - std::floor (p)), cases, swingOnglet);
+            const double pLue = p + static_cast<double> (v.decalageEco.next()); // synchronisation : lecture decalee
+            phaseCourbe = courbes::swinguer (static_cast<float> (pLue - std::floor (pLue)), cases, swingOnglet);
             float brut = v.jouee.valeur (phaseCourbe);
             if (v.fondu < 1.0)
             {
@@ -990,7 +1022,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 brut = v.ancienne.valeur (phaseCourbe) + (brut - v.ancienne.valeur (phaseCourbe)) * w;
                 v.fondu = juce::jmin (1.0, v.fondu + pasFondu);
             }
-            brut = courbes::tilter (brut, v.tilt.next());
+            brut = courbes::tilter (brut, v.tilt.next()) * v.energie.next();
             const float lo = v.bas.next(), hi = v.haut.next();
             v.sortie.setTarget (lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
@@ -1320,6 +1352,82 @@ void PluginProcessor::allerALaPartie (int p)
 int PluginProcessor::getPartie() const noexcept
 {
     return juce::roundToInt (pPartie->load()) - 1;
+}
+
+namespace
+{
+struct ModeEvolution
+{
+    const char* nom;
+    const char* aide;
+    float garder, revenir, varier, intensite;
+    int role;       // pour les courbes 2 et suivantes (la 1 reste Libre) ; -1 : Libre pour toutes
+    float couplage, grain;
+    int zone;       // 0 toute la courbe, 2 dernier quart
+};
+
+const ModeEvolution& modeEvolutionNumero (int m)
+{
+    // Roles : 0 Libre, 1 Unisson, 2 Suiveuse, 3 Reponse, 4 Contraire, 5 Canon, 6 Echo.
+    static const ModeEvolution modes[] = {
+        { "Stable", "Change rarement et peu : la courbe garde son caractère.", 80, 10, 10, 20, -1, 50, 50, 0 },
+        { "Évolutif", "Change souvent, par petites touches, et revient parfois en arrière.", 50, 15, 35, 45, -1, 50, 50, 0 },
+        { "Chaotique", "Change à chaque fois, beaucoup, jusqu'au détail.", 10, 5, 85, 85, -1, 50, 80, 0 },
+        { "Refrain", "Revient souvent à ses anciennes courbes et aux motifs épinglés, comme un refrain.", 35, 45, 20, 35, -1, 50, 40, 0 },
+        { "Fin vivante", "Le début reste fixe, seul le dernier quart varie à chaque génération.", 20, 10, 70, 50, -1, 50, 60, 2 },
+        { "Dialogue", "Chaque courbe répond à la précédente une demi-courbe plus tard : question, réponse.", 30, 15, 55, 45, 3, 60, 50, 0 },
+        { "Miroir", "Chaque courbe va à l'opposé de la précédente : quand l'une monte, l'autre descend.", 30, 15, 55, 45, 4, 90, 50, 0 },
+        { "Canon", "Chaque courbe rejoue ce que la précédente vient de jouer.", 30, 15, 55, 45, 5, 75, 50, 0 },
+        { "Meute", "Les courbes suivent la première de loin, chacune avec sa nuance.", 35, 15, 50, 40, 2, 50, 50, 0 },
+    };
+    return modes[juce::jlimit (0, static_cast<int> (std::size (modes)) - 1, m)];
+}
+constexpr int nombreModesEvolution = 9;
+} // namespace
+
+juce::StringArray PluginProcessor::nomsModesEvolution()
+{
+    juce::StringArray noms;
+    for (int m = 0; m < nombreModesEvolution; ++m)
+        noms.add (juce::String::fromUTF8 (modeEvolutionNumero (m).nom));
+    return noms;
+}
+
+juce::String PluginProcessor::aideModeEvolution (int m)
+{
+    return juce::String::fromUTF8 (modeEvolutionNumero (m).aide);
+}
+
+void PluginProcessor::appliquerModeEvolution (int m)
+{
+    if (m < 0 || m >= nombreModesEvolution)
+        return;
+    const auto& mode = modeEvolutionNumero (m);
+    const auto regler = [this] (const juce::String& pid, float v)
+    {
+        if (auto* q = apvts.getParameter (pid))
+            q->setValueNotifyingHost (q->convertTo0to1 (v));
+    };
+    const int nb = getNbCourbes();
+    for (int t = 0; t < nb; ++t)
+    {
+        // Les reglages communs et ceux propres a chaque courbe : le mode vaut que la courbe soit liee ou non.
+        for (const bool communs : { true, false })
+        {
+            setEvo (t, communs, evo::garder, mode.garder);
+            setEvo (t, communs, evo::revenir, mode.revenir);
+            setEvo (t, communs, evo::varier, mode.varier);
+            setEvo (t, communs, evo::changer, 0.0f); // la courbe reste dans sa famille
+            setEvo (t, communs, evo::intensite, mode.intensite);
+        }
+        regler (id (t, "evolution"), 1.0f);
+        regler (id (t, "role"), t == 0 || mode.role < 0 ? 0.0f : static_cast<float> (mode.role));
+        regler (id (t, "reference"), 0.0f); // la precedente
+        regler (id (t, "couplage"), mode.couplage);
+        regler (id (t, "grain"), mode.grain);
+        regler (id (t, "zone"), static_cast<float> (mode.zone));
+    }
+    modeEvolution = m;
 }
 
 void PluginProcessor::evolutionPourTous (bool allumee)
@@ -1745,6 +1853,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("insectes", insectes.load(), nullptr);
     state.setProperty ("panneau_evolution", panneauEvolution.load(), nullptr);
     state.setProperty ("nb_courbes", nbCourbes.load(), nullptr);
+    state.setProperty ("mode_evolution", modeEvolution.load(), nullptr);
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     {
         juce::String solos;
@@ -1911,6 +2020,7 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         state.setProperty ("nb_courbes", ouvertes, nullptr);
     }
     nbCourbes = juce::jlimit (1, nombreOnglets, static_cast<int> (state.getProperty ("nb_courbes", 1)));
+    modeEvolution = juce::jlimit (-1, 8, static_cast<int> (state.getProperty ("mode_evolution", -1)));
     if (! ensemble)
         iterationsVisibles = juce::jlimit (1, 8, static_cast<int> (state.getProperty ("iterations_visibles", 4)));
     if (! ensemble)
@@ -1940,8 +2050,8 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
     // leur courbe par defaut. Les parametres de l'onglet 1 ont garde leurs identifiants.
     if (! ensemble)
     {
-        editorWidth = juce::jlimit (1200, 2400, static_cast<int> (state.getProperty ("largeur", 1400)));
-        editorHeight = juce::jlimit (900, 1600, static_cast<int> (state.getProperty ("hauteur", 1000)));
+        editorWidth = juce::jlimit (840, 2800, static_cast<int> (state.getProperty ("largeur", 1400)));
+        editorHeight = juce::jlimit (600, 2000, static_cast<int> (state.getProperty ("hauteur", 1000)));
         aimant = static_cast<bool> (state.getProperty ("aimant", true));
         ongletAffiche = juce::jlimit (0, nombreOnglets - 1, static_cast<int> (state.getProperty ("onglet_affiche", 0)));
         insectes = static_cast<bool> (state.getProperty ("insectes", true));

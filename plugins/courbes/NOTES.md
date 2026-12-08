@@ -147,6 +147,28 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   - Appareils natifs de Bitwig (Tool...) : impossible directement depuis un VST3. Chemin : Sortie CC + modulateur
     « MIDI » de Bitwig sur l'appareil (son apprentissage accepte un CC venant d'un autre plugin). Pas vérifié en vrai.
 
+- v0.7.1 (2026-12-08) : Zomban ne trouvait pas tous ses VST3 (ceux de Droz Lab notamment) dans Courbes.
+  Courbes ne fouillait que les dossiers VST3 par défaut de JUCE ; le Software Center peut installer ailleurs.
+  Ajouté : dossier du Software Center (DrozSoftwareCenter.settings, clé dossierVst3, et registre
+  HKLM\Software\DrozLab\DossierVST3), dossiers ajoutés à la main (Droz/DrozCourbes.settings, clé dossiers_vst3),
+  « Chercher à nouveau ». Le binaire rangé dans un paquet n'est plus compté comme un plugin de plus.
+
+- v0.8.0 (2026-12-08) : retours de Zomban sur la 0.7 et choix 1A 2B 3A 4A (la 0.7.1 n'a pas été publiée seule).
+  - Éditeur : un 2e trait clair montre ce qui sort vraiment (décalage, tilt, min / max en pointillés, lissage à un pôle
+    calculé sur le cycle au tempo courant). La courbe dessinée reste éditable dessous.
+  - Annuler / Rétablir montés dans la barre du haut (ils valent pour tout Courbes).
+  - Bouton « ? » sur Mémoire et rôle (bulle d'explication) ; infobulles de Couplage et Grain détaillées.
+  - Modes d'évolution (9) à la place de Stable / Évolutif / Chaotique : chances + rôles + couplage + grain + zone pour
+    toutes les courbes ouvertes, évolution allumée, Changer à 0. `modeEvolution` gardé dans l'état (et les ensembles).
+  - Écosystèmes (`src/Ecosysteme.h`) : Proie-prédateur (orbite de Lotka-Volterra intégrée une fois en RK4 et tabulée,
+    paires proie / prédatrice décalées de 0,37 tour), Ronde (la tête tourne entre les courbes ouvertes, plateau puis
+    passage rapide), Synchronisation (décalage de lecture qui se resserre à l'unisson à mi-tour puis s'ouvre).
+    Position en tours = temps musical / (durée de génération de la courbe 1 x Cycle) : déterministe et juste après un saut.
+    Nouveaux paramètres en fin de liste : `eco_type`, `eco_cycle`, `eco_vie`. Lissés (80 ms).
+  - Fenêtre redimensionnable d'un bloc : mise en page faite pour au moins 1400 x 1000, puis échelle (`zoom`) sur chaque
+    enfant (sauf le coin de redimensionnement et la fenêtre d'infobulles) et sur le dessin du fond. 60 % à 200 %.
+
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
