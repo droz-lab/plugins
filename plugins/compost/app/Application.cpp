@@ -179,7 +179,7 @@ private:
         auto liste = ports;
         if (choisi.isNotEmpty() && ! liste.contains (choisi))
             liste.add (choisi);
-        if (liste != vus || actif != actifVu)
+        if (liste != vus || actif != actifVu || sortie.getNumItems() == 0)
         {
             vus = liste;
             actifVu = actif;
@@ -392,6 +392,7 @@ public:
             fenetre = std::make_unique<Fenetre> (contenu, [this] { systemRequestedQuit(); });
             fenetre->setVisible (true);
             capture = juce::File::getCurrentWorkingDirectory().getChildFile (valeurApres ("--capture"));
+            juce::Desktop::getInstance().getMainMouseSource().setScreenPosition ({ 0.0f, 0.0f }); // pas d'info-bulle sur l'image
             moteur->preparer (48000.0, 512); // sans carte son : le chef compose quand meme
             startTimer (2500);
             return;

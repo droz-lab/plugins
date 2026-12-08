@@ -1319,7 +1319,9 @@ juce::String PluginEditor::etat() const
     const bool chef = valeur (processor, "mode") == 0;
 
     juce::String texte;
-    if (chef)
+    if (processor.autonome) // etape BC : l'application est un chef seul
+        texte << "Application autonome";
+    else if (chef)
         texte << "Chef : " << juce::String (juce::jmax (0, instances - juce::jmax (1, chefs))) << " pupitre(s) vu(s)";
     else if (processor.vuChefPresent.load())
         texte << utf8 ("Pupitre : suit le chef");
@@ -1348,7 +1350,8 @@ juce::String PluginEditor::etat() const
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";
     else
-        texte << utf8 (" - à l'arrêt : lance la lecture du DAW");
+        texte << (processor.autonome ? utf8 (" - à l'arrêt : Lecture, en bas à gauche (ou la barre d'espace)")
+                                     : utf8 (" - à l'arrêt : lance la lecture du DAW"));
     return texte;
 }
 

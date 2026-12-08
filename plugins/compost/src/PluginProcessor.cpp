@@ -3378,7 +3378,15 @@ bool PluginProcessor::ecrireCycle (const juce::File& cible, double bpm, juce::St
     juce::MidiMessageSequence conduite;
     conduite.addEvent (juce::MidiMessage::textMetaEvent (3, "Compost"), 0.0);
     conduite.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60000000.0 / bpm)), 0.0);
-    conduite.addEvent (juce::MidiMessage::timeSignatureMetaEvent (num, den), 0.0);
+    {
+        // Signature ecrite a la main : timeSignatureMetaEvent de JUCE pose 1 horloge par clic et 96 triples croches par
+        // noire ; la norme attend 24 et 8 (ce qu'ecrivent les DAW).
+        int puissance = 0;
+        while ((1 << (puissance + 1)) <= den)
+            ++puissance;
+        const juce::uint8 octets[] = { 0xff, 0x58, 0x04, static_cast<juce::uint8> (num), static_cast<juce::uint8> (puissance), 24, 8 };
+        conduite.addEvent (juce::MidiMessage (octets, static_cast<int> (sizeof (octets))), 0.0);
+    }
     const double mesure = vuMesureNoires.load();
     const double fin = static_cast<double> (juce::roundToInt (table.cases * compost_plugin::noiresParCase (table, mesure) * ticksParNoire));
     conduite.addEvent (juce::MidiMessage::endOfTrack(), fin);

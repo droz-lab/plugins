@@ -3,9 +3,11 @@
 Responsable : fx
 
 
-> Chaine 7 au 08/12 : BA1, BA2, BA3 et BB (grille texte, 0.1.37, moteur 0.34.0) faites ; suite BC (application
-> autonome). Quoi essayer : taper une grille sous la partition du chef ("i VI | III VII | iv | V", Entree) ; en ligne de
-> commande `compost grille recettes/electro.json`. Le son ne change pas (memes fichiers MIDI, a l'octet).
+> Chaine 7 au 08/12 : BA1, BA2, BA3, BB (grille texte, 0.1.37) et BC (application autonome, 0.1.38) faites ; suite BD
+> (grille et recette ouvertes dans l'application). Quoi essayer : l'application Compost (dossier `Application` du build,
+> `Compost.exe` sous Windows) : Lecture, Tempo, Mesure, Sortie MIDI vers un synthe ou un bouclage, Carte son pour
+> l'Ecoute, Exporter MIDI (une piste par role). L'installeur Windows ne la pose pas encore (PR `commun:` a part). La
+> Release 0.1.37 n'est pas sortie (NOTES.md trop long) : la 0.1.38 la remplace.
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
@@ -96,6 +98,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail dans `JOURNAL-ETAPES-AA-AO.md`.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.38 (2026-12-08) : etape BC de la chaine 7 (application autonome : la fenetre du plugin, un chef seul, transport
+  interne, sortie MIDI vers un port, Ecoute sur la carte son, export du cycle en MIDI). Detail en fin de fichier.
 - v0.1.37 (2026-12-08) : etape BB de la chaine 7 (grille texte en degres : moteur 0.34.0, champ "grille" des recettes,
   `compost grille` et `--grille`, champ Grille sous la partition du chef). Detail en fin de fichier.
 - v0.1.36 (2026-12-08) : etape BA3 de la chaine 7 (lignes Morceau et Parties, banque et case en panneaux flottants,
@@ -365,4 +369,40 @@ Consigne : `paliers/CHAINE-7.md`, BB (question 2, option a, sans reponse de Fx :
   (corrige : rien n'est pose si le texte n'a pas change) ; texte tape non pose laisse affiche (retour au cycle a la perte
   du focus) ; retour a la ligne colle lu comme espace (filtre) ; erreur de recette nommee "progression" au lieu de
   "grille" (corrige). Notes dans FICHE.md : retards refuses en case, cases au-dela du cycle effacees, partie qui module.
+
+## Etape BC : application autonome (2026-12-08, 0.1.38)
+
+Consigne : `paliers/CHAINE-7.md`, BC (question 1, option a sans reponse de Fx : SUPPOSE, FICHE.md question 13 ;
+DECISIONS.md du 02/12 : "Compost en application autonome, choix a").
+
+- Pas le format Standalone de JUCE : il se regle par `DROZ_FORMATS`, commun a tous les plugins (PR `commun:`), et
+  compile alors le code du VST3 avec `JucePlugin_Build_Standalone`. A la place, une application JUCE a nous
+  (`app/Application.cpp`, cible `Compost_Application`, fichier `Compost` / `Compost.exe` / `Compost.app` dans
+  `<build>/Compost_artefacts/Application`), liee au meme code que le plugin comme `Compost_outil`. Elle ouvre la meme
+  fenetre (l'editeur) et ajoute dessous une barre de transport, a la meme echelle.
+- Chef seul : `PluginProcessor::autonome` (pose avant l'editeur) cache Chef | Pupitre et la bulle ; le pied dit
+  "Application autonome" et ou lancer la lecture. Le mode est remis a Chef a chaque lancement.
+- Transport interne (`app/Transport.h`, sans fenetre, teste) : `Transport` est la tete de lecture (lecture, tempo 30 a
+  300, mesure 2/4 a 12/8, position) ; `Moteur` fait tourner processBlock sur la carte son, tampons reserves a
+  l'ouverture, blocs decoupes si la carte en envoie un plus grand. Arret = retour au debut, notes coupees (le plugin
+  voit l'arret comme dans un DAW). Barre d'espace : lecture / arret.
+- Son interne : l'Ecoute (le temoin du plugin), sur la carte choisie par "Carte son" (selecteur de JUCE). Premier
+  lancement : Ecoute 80 % et "Tous les roles", sinon on n'entendrait rien.
+- Sortie MIDI : le port MIDI du plugin (etape J, `PortVirtuel` : file sans allocation, envoi sur un autre fil), choisi
+  dans la barre ("Sortie MIDI", Coupee par defaut) ; chaque role sur son canal.
+- Export : `ecrireCycle` (processeur) ecrit le cycle en MIDI de format 1 : piste 1 tempo, signature (ecrite a la main :
+  celle de JUCE pose 1 et 96 au lieu de 24 et 8), puis une piste par role pose et non muet qui joue, sur son canal ;
+  chaque piste est le clip du role (`sequenceDuRole`, extrait de `ecrireClip`, inchange). Ecrit a cote puis remplace.
+  Bouton "Exporter MIDI" (choix du fichier) et `Compost --exporter f.mid [--tempo n]` (sans fenetre).
+- Reglages gardes dans le fichier de l'utilisateur (`Droz/Compost.settings`) : etat du plugin, tempo, mesure, carte
+  son ; sauves a la fermeture et chaque minute. Rien en ligne (regle 23).
+- `Compost --capture f.png [--echelle e]` : l'image de la fenetre (captures de cette etape).
+- Le son ne change pas (le plugin compose et joue pareil) : pas de MP3 ni de mesure musicale.
+- Tests (regle 21) : `etapeBC` : export relu (tempo, 4/4, chaque piste = le clip du role a son canal, meme fichier a
+  l'octet), tous muets refuse ; transport (silence a l'arret, lecture sur 7 canaux, Ecoute audible et bornee, position
+  au tempo puis apres changement de tempo, signature 3/4 recue, arret sans note tenue) ; en-tete sans Chef | Pupitre.
+- NOTES.md depassait 125 000 caracteres : la Publication de la 0.1.37 a echoue (HTTP 422). Les etapes AA a AO sont
+  sorties dans `JOURNAL-ETAPES-AA-AO.md`.
+- Captures : `docs/captures-bc/` (application 75, 100, 150 %). Le plugin ne change pas a l'oeil (chef et pupitre :
+  `docs/captures-bb/`).
 

@@ -403,11 +403,19 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.37 (etapes BA1 a BA3 et BB de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
+Etat 0.1.38 (etapes BA1 a BA3, BB et BC de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
 bas, une seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la
 largeur (la banque et les reglages d'une case flottent par-dessus), la grille texte (chef), la palette d'accords (chef), le
 bandeau des voix et les reglages de la voix affichee.
 
+- Application autonome (etape BC, 0.1.38) : `Compost` / `Compost.exe`, sans DAW. La meme fenetre, en chef seul (pas de
+  Chef | Pupitre ni de bulle), et dessous une barre a la meme echelle : Transport (Lecture / Arret, barre d'espace ;
+  l'arret revient au debut et coupe les notes), Position (mesure.temps), Tempo (30 a 300, defaut 120), Mesure (2/4,
+  3/4, 4/4, 5/4, 6/8, 7/8, 12/8 ; defaut 4/4), Sortie MIDI (un port du systeme, chaque role sur son canal ; defaut
+  Coupee), Carte son (pour l'Ecoute, le son interne), Exporter MIDI (le cycle, une piste par role pose et non muet,
+  avec tempo et mesure). Premier lancement : Ecoute 80 % et "Tous les roles". Reglages, tempo, mesure et carte gardes
+  dans `Droz/Compost.settings` (dossier de l'utilisateur), rien en ligne. Ligne de commande : `--exporter f.mid
+  [--tempo n]`, `--capture f.png [--echelle e]`.
 - Grille texte (etape BB, 0.1.37, regle `grille-texte`) : un champ sous la partition, chef seulement, intitule "Grille"
   au-dessus. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
   mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
@@ -963,6 +971,11 @@ pupitre ; captures).
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
+Etape BC (0.1.38, `etapeBC`) : l'export du cycle se relit (tempo, mesure, chaque piste = le clip du role sur son
+canal, meme fichier a l'octet ; tous muets : refus et message) ; le transport interne fait jouer le chef sans hote
+(silence a l'arret, Ecoute audible et bornee, position au tempo, changement de tempo et de mesure, arret sans note
+tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'application a 75, 100, 150 %.
+
 ## Hors perimetre
 
 Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, styles hors ChoCo (Chordonomicon), nuances, batterie (palier 3), melodie, plusieurs sections, ecriture de clips dans le
@@ -997,6 +1010,11 @@ DECISIONS.md).
    (on la relit telle quelle sans rien imposer, mais on ne voit plus l'accord tire).
 12. Grille texte, une mesure de 3 ou 4 accords (BB) : SUPPOSE : a) refusee dans le plugin (la case la plus courte dure
    une demi-mesure) et dans une recette a deux cases par mesure (actuel) ; b) cases d'un temps (Duree 1/4, a ajouter).
+
+13. Application autonome (BC) : SUPPOSE : a) une application JUCE propre a Compost, la meme fenetre plus une barre de
+   transport, sans le format Standalone de JUCE (actuel : il demanderait de changer `DROZ_FORMATS` pour tous les
+   plugins) ; b) le format Standalone de JUCE (PR `commun:`, fenetre d'options de JUCE, pas de transport). Pose dans la
+   boucle.
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).
