@@ -6,13 +6,16 @@ namespace m = pf::look::metrics;
 
 namespace
 {
-// Zones de la fenetre a sa taille de base (1400 x 880), sur la grille de 4.
-const juce::Rectangle<int> zPool { 16, 56, 1368, 180 };
-const juce::Rectangle<int> zBarre { 16, 246, 1368, 28 };
-const juce::Rectangle<int> zGrille { 16, 284, 956, 228 };
-const juce::Rectangle<int> zGeneration { 16, 520, 956, 104 };
-const juce::Rectangle<int> zSon { 984, 284, 400, 340 };
-const juce::Rectangle<int> zMaster { 16, 632, 1368, 216 };
+// Zones de la fenetre a sa taille de base (1400 x 880). Barre d'outils commune aux deux pages, puis la page.
+const juce::Rectangle<int> zBarre { 16, 54, 1368, 28 };
+const juce::Rectangle<int> zPage { 0, 92, 1400, 756 };
+// Page Fill (coordonnees de la page).
+const juce::Rectangle<int> zGrille { 16, 0, 1010, 252 };
+const juce::Rectangle<int> zGeneration { 1038, 0, 346, 252 };
+const juce::Rectangle<int> zSons { 16, 264, 1368, 492 };
+// Page Effets.
+const juce::Rectangle<int> zMaster { 16, 34, 1148, 396 };
+const juce::Rectangle<int> zSortie { 1184, 34, 200, 396 };
 
 const char* nomsLongueur[] = { "1 temps", "2 temps", "1 mesure", "2 mesures" };
 } // namespace
@@ -70,24 +73,24 @@ void BoutonGlisser::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-pf::look::Knob& Contenu::potard (const char* id, const char* nom, const char* aide, const char* suffixe, bool petit)
+pf::look::Knob& Contenu::potard (juce::Component& parent, const char* id, const char* nom, const char* aide, const char* suffixe, bool petit)
 {
     potards.push_back (std::make_unique<pf::look::Knob> (u8 (nom), u8 (aide) + u8 (" Double-clic : valeur par défaut."), u8 (suffixe)));
     auto& k = *potards.back();
     if (petit)
         k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, pf::ui::petitLarge, 16);
     attaches.push_back (std::make_unique<Attache> (proc.apvts, id, k.slider));
-    addAndMakeVisible (k);
+    parent.addAndMakeVisible (k);
     return k;
 }
 
-void Contenu::liste (juce::ComboBox& cb, const char* id, const char* aide)
+void Contenu::liste (juce::Component& parent, juce::ComboBox& cb, const char* id, const char* aide)
 {
     if (auto* p = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (id)))
         cb.addItemList (p->choices, 1);
     cb.setTooltip (u8 (aide));
     attachesListes.push_back (std::make_unique<AttacheListe> (proc.apvts, id, cb));
-    addAndMakeVisible (cb);
+    parent.addAndMakeVisible (cb);
 }
 
 void Contenu::module (const char* titre, const char* idMarche, std::vector<pf::look::Knob*> ks)
@@ -97,16 +100,32 @@ void Contenu::module (const char* titre, const char* idMarche, std::vector<pf::l
     mo.marche = std::make_unique<juce::ToggleButton> (u8 (titre));
     mo.marche->setTooltip (u8 ("Allume ou éteint ce module de la chaîne master (sans clic)."));
     mo.attache = std::make_unique<AttacheBouton> (proc.apvts, idMarche, *mo.marche);
-    addAndMakeVisible (*mo.marche);
+    pageEffets.addAndMakeVisible (*mo.marche);
     mo.potards = std::move (ks);
     modules.push_back (std::move (mo));
 }
 
-Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p, selection), panneauSon (p, selection)
+Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p, selection)
 {
-    addAndMakeVisible (pool);
-    addAndMakeVisible (grille);
-    addAndMakeVisible (panneauSon);
+    addAndMakeVisible (pageFill);
+    addChildComponent (pageEffets);
+    pageFill.addAndMakeVisible (pool);
+    pageFill.addAndMakeVisible (grille);
+    pageFill.dessin = [this] (juce::Graphics& g) { dessinerFill (g); };
+    pageEffets.dessin = [this] (juce::Graphics& g) { dessinerEffets (g); };
+
+    // Onglets.
+    ongletFill.setTooltip (u8 ("Page Fill : grille du fill, génération et réglages de chaque son."));
+    ongletEffets.setTooltip (u8 ("Page Effets : la chaîne master, dans l'ordre du signal, et la sortie."));
+    for (auto* o : { &ongletFill, &ongletEffets })
+    {
+        o->setClickingTogglesState (true);
+        o->setRadioGroupId (1);
+        addAndMakeVisible (*o);
+    }
+    ongletFill.onClick = [this] { montrerPage (0); };
+    ongletEffets.onClick = [this] { montrerPage (1); };
+    ongletFill.setToggleState (true, juce::dontSendNotification);
 
     // Barre d'outils.
     generer.setTooltip (u8 ("Génère un nouveau fill (nouvelle seed) et le pré-écoute. Désactivé quand Lock est allumé."));
@@ -131,7 +150,7 @@ Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p
     annuler.onClick = [this] { proc.annuler(); };
     refaire.setTooltip (u8 ("Fill suivant dans l'historique."));
     refaire.onClick = [this] { proc.refaire(); };
-    liste (mode, pf::ids::mode, "Mode : chaque note génère un nouveau fill, ou chaque note rejoue le fill affiché.");
+    liste (*this, mode, pf::ids::mode, "Mode : chaque note génère un nouveau fill, ou chaque note rejoue le fill affiché.");
     queue.setToggleState (true, juce::dontSendNotification);
     queue.setTooltip (u8 ("Drag : garder la queue de reverb et la fin des sons, ou couper pile à la fin du fill."));
     queue.onClick = [this] { glisser.queue = queue.getToggleState(); };
@@ -166,46 +185,49 @@ Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p
 
     // Generation.
     generation = {
-        &potard (pf::ids::densite, "Densité", "Nombre de coups dans le fill : de quelques coups aérés à un roulement plein.", " %"),
-        &potard (pf::ids::complexite, "Complexité", "Variété des sons, syncopes, ghost notes et ratchets.", " %"),
-        &potard (pf::ids::swing, "Swing", "Recule les contretemps de la grille (rien en triolets).", " %"),
-        &potard (pf::ids::ratchetProb, "Ratchets", "Probabilité des coups doublés, triplés ou quadruplés sur un pas.", " %"),
-        &potard (pf::ids::veloSens, "Vélocité", "Sensibilité à la vélocité de la note MIDI (0 % : ignorée).", " %"),
-        &potard (pf::ids::mutation, "Mutation", "Intensité de Mutate : de légers changements à une variation franche.", " %"),
+        &potard (pageFill, pf::ids::densite, "Densité", "Nombre de coups dans le fill : de quelques coups aérés à un roulement plein.", " %", true),
+        &potard (pageFill, pf::ids::complexite, "Complexité", "Variété des sons, syncopes, ghost notes et ratchets.", " %", true),
+        &potard (pageFill, pf::ids::swing, "Swing", "Recule les contretemps de la grille (rien en triolets).", " %", true),
+        &potard (pageFill, pf::ids::ratchetProb, "Ratchets", "Probabilité des coups doublés, triplés ou quadruplés sur un pas.", " %", true),
+        &potard (pageFill, pf::ids::veloSens, "Vélocité", "Sensibilité à la vélocité de la note MIDI (0 % : ignorée).", " %", true),
+        &potard (pageFill, pf::ids::mutation, "Mutation", "Intensité de Mutate : de légers changements à une variation franche.", " %", true),
     };
-    liste (grilleChoix, pf::ids::grille, "Grille : la subdivision des coups. Mixte combine plusieurs subdivisions dans le même fill.");
-    liste (longueur, pf::ids::longueur, "Longueur du fill, en temps musicaux (suit la signature du projet).");
-    liste (ratchetMax, pf::ids::ratchetMax, "Nombre maximal de coups d'un ratchet.");
+    liste (pageFill, grilleChoix, pf::ids::grille, "Grille : la subdivision des coups. Mixte combine plusieurs subdivisions dans le même fill.");
+    liste (pageFill, longueur, pf::ids::longueur, "Longueur du fill, en temps musicaux (suit la signature du projet).");
+    liste (pageFill, ratchetMax, pf::ids::ratchetMax, "Nombre maximal de coups d'un ratchet.");
 
     // Master, dans l'ordre du signal.
-    module ("Transient", pf::ids::tsOn, { &potard (pf::ids::tsAttaque, "Attaque", "Renforce (+) ou adoucit (-) les attaques.", " %", true),
-                                          &potard (pf::ids::tsMaintien, "Maintien", "Allonge (+) ou raccourcit (-) le corps des sons.", " %", true) });
-    module ("EQ", pf::ids::eqOn, { &potard (pf::ids::eqCoupeBas, "Graves", "Coupe les graves sous cette fréquence (filtre coupe-bas de l'EQ, CCB Rack). 20 Hz : rien n'est coupé.", "", true),
-                                   &potard (pf::ids::eqB1Freq, "B1 fréq", "Fréquence de la première cloche.", "", true),
-                                   &potard (pf::ids::eqB1Gain, "B1 gain", "Gain de la première cloche.", " dB", true),
-                                   &potard (pf::ids::eqB2Freq, "B2 fréq", "Fréquence de la deuxième cloche.", "", true),
-                                   &potard (pf::ids::eqB2Gain, "B2 gain", "Gain de la deuxième cloche.", " dB", true),
-                                   &potard (pf::ids::eqCoupeHaut, "Aigus", "Coupe les aigus au-dessus de cette fréquence (filtre coupe-haut de l'EQ). 20 kHz : rien n'est coupé.", "", true) });
-    module ("Compresseur", pf::ids::compOn, { &potard (pf::ids::compSeuil, "Seuil", "Seuil du compresseur de bus.", " dB", true),
-                                              &potard (pf::ids::compRatio, "Ratio", "Taux de compression.", ":1", true),
-                                              &potard (pf::ids::compAttaque, "Attaque", "Temps d'attaque : lent = les transitoires passent.", " ms", true),
-                                              &potard (pf::ids::compRelache, "Relâche", "Temps de relâchement.", " ms", true),
-                                              &potard (pf::ids::compGain, "Gain", "Gain de compensation.", " dB", true) });
-    module ("OTT", pf::ids::ottOn, { &potard (pf::ids::ottMix, "Mix", "Dosage de l'OTT (multibande du CCB Rack), en parallèle.", " %", true),
-                                     &potard (pf::ids::ottProfondeur, "Force", "De la compression multibande classique à l'écrasement façon OTT.", " %", true) });
-    module ("Saturation", pf::ids::satOn, { &potard (pf::ids::satDrive, "Drive", "Quantité de saturation (tanh, anti-repliement par antidérivée).", " dB", true),
-                                            &potard (pf::ids::satMix, "Mix", "Dosage de la saturation.", " %", true) });
-    module ("Reverb", pf::ids::revOn, { &potard (pf::ids::revDuree, "Durée", "Durée de la reverb (CCB Rack).", " s", true),
-                                        &potard (pf::ids::revTaille, "Taille", "Taille de la pièce.", " %", true),
-                                        &potard (pf::ids::revMix, "Mix", "Dosage de la reverb.", " %", true) });
-    module ("Clipper", pf::ids::clipOn, { &potard (pf::ids::clipDrive, "Drive", "Soft clipper : arrondit les crêtes, plus fort avec le drive.", " dB", true) });
-    module ("Limiteur", pf::ids::limOn, { &potard (pf::ids::limPlafond, "Plafond", "Plafond du limiteur : rien ne le dépasse, ni 0 dBFS.", " dB", true) });
-    mixGlobal = &potard (pf::ids::mix, "Mix", "Mélange du son sec des samples et du son passé dans la chaîne master.", " %");
-    sortieGlobale = &potard (pf::ids::sortie, "Sortie", "Volume de sortie, avant le limiteur.", " dB");
+    module ("Transient", pf::ids::tsOn, { &potard (pageEffets, pf::ids::tsAttaque, "Attaque", "Renforce (+) ou adoucit (-) les attaques.", " %"),
+                                          &potard (pageEffets, pf::ids::tsMaintien, "Maintien", "Allonge (+) ou raccourcit (-) le corps des sons.", " %") });
+    module ("EQ", pf::ids::eqOn, { &potard (pageEffets, pf::ids::eqCoupeBas, "Graves", "Coupe les graves sous cette fréquence (filtre coupe-bas de l'EQ, CCB Rack). 20 Hz : rien n'est coupé.", ""),
+                                   &potard (pageEffets, pf::ids::eqB1Freq, "B1 fréq", "Fréquence de la première cloche.", ""),
+                                   &potard (pageEffets, pf::ids::eqB1Gain, "B1 gain", "Gain de la première cloche.", " dB"),
+                                   &potard (pageEffets, pf::ids::eqB2Freq, "B2 fréq", "Fréquence de la deuxième cloche.", ""),
+                                   &potard (pageEffets, pf::ids::eqB2Gain, "B2 gain", "Gain de la deuxième cloche.", " dB"),
+                                   &potard (pageEffets, pf::ids::eqCoupeHaut, "Aigus", "Coupe les aigus au-dessus de cette fréquence (filtre coupe-haut de l'EQ). 20 kHz : rien n'est coupé.", "") });
+    module ("Compresseur", pf::ids::compOn, { &potard (pageEffets, pf::ids::compSeuil, "Seuil", "Seuil du compresseur de bus.", " dB"),
+                                              &potard (pageEffets, pf::ids::compRatio, "Ratio", "Taux de compression.", ":1"),
+                                              &potard (pageEffets, pf::ids::compAttaque, "Attaque", "Temps d'attaque : lent = les transitoires passent.", " ms"),
+                                              &potard (pageEffets, pf::ids::compRelache, "Relâche", "Temps de relâchement.", " ms"),
+                                              &potard (pageEffets, pf::ids::compGain, "Gain", "Gain de compensation.", " dB") });
+    module ("OTT", pf::ids::ottOn, { &potard (pageEffets, pf::ids::ottMix, "Mix", "Dosage de l'OTT (multibande du CCB Rack), en parallèle.", " %"),
+                                     &potard (pageEffets, pf::ids::ottProfondeur, "Force", "De la compression multibande classique à l'écrasement façon OTT.", " %") });
+    module ("Saturation", pf::ids::satOn, { &potard (pageEffets, pf::ids::satDrive, "Drive", "Quantité de saturation (tanh, anti-repliement par antidérivée).", " dB"),
+                                            &potard (pageEffets, pf::ids::satMix, "Mix", "Dosage de la saturation.", " %") });
+    module ("Reverb", pf::ids::revOn, { &potard (pageEffets, pf::ids::revDuree, "Durée", "Durée de la reverb (CCB Rack).", " s"),
+                                        &potard (pageEffets, pf::ids::revTaille, "Taille", "Taille de la pièce.", " %"),
+                                        &potard (pageEffets, pf::ids::revMix, "Mix", "Dosage de la reverb.", " %") });
+    module ("Clipper", pf::ids::clipOn, { &potard (pageEffets, pf::ids::clipDrive, "Drive", "Soft clipper : arrondit les crêtes, plus fort avec le drive.", " dB") });
+    module ("Limiteur", pf::ids::limOn, { &potard (pageEffets, pf::ids::limPlafond, "Plafond", "Plafond du limiteur : rien ne le dépasse, ni 0 dBFS.", " dB") });
+    mixGlobal = &potard (pageEffets, pf::ids::mix, "Mix", "Mélange du son sec des samples et du son passé dans la chaîne master.", " %");
+    sortieGlobale = &potard (pageEffets, pf::ids::sortie, "Sortie", "Volume de sortie, avant le limiteur.", " dB");
 
     pool.message = [this] (const juce::String& t) { montrer (t); };
     grille.fillModifie = [this] { repaint (zBarre); };
-    selection.ecouteurs.push_back ([this] { grille.repaint(); });
+    selection.ecouteurs.push_back ([this] {
+        grille.repaint();
+        pool.montrerSon (selection.son);
+    });
 
     startTimerHz (20);
 }
@@ -236,7 +258,6 @@ void Contenu::timerCallback()
     {
         versionPool = proc.versionPool();
         pool.rafraichir();
-        panneauSon.rafraichir();
     }
     const auto& f = proc.fillCourant();
     if (nouveau || f.seed != seedAffichee)
@@ -283,9 +304,18 @@ void Contenu::paint (juce::Graphics& g)
     g.drawText (juce::String (proc.positionHistorique() + 1) + " / " + juce::String (proc.tailleHistorique()),
                 refaire.getBounds().withX (refaire.getRight() + 4).withWidth (52), juce::Justification::centredLeft);
 
-    // Generation.
-    auto gen = pf::look::drawPanel (g, zGeneration, u8 ("Génération"));
-    juce::ignoreUnused (gen);
+}
+
+void Contenu::montrerPage (int p)
+{
+    pageFill.setVisible (p == 0);
+    pageEffets.setVisible (p == 1);
+    repaint();
+}
+
+void Contenu::dessinerFill (juce::Graphics& g)
+{
+    pf::look::drawPanel (g, zGeneration, u8 ("Génération"));
     g.setColour (c::dim);
     g.setFont (pf::look::caps (9.0f));
     for (auto* cb : { &grilleChoix, &longueur, &ratchetMax })
@@ -293,21 +323,47 @@ void Contenu::paint (juce::Graphics& g)
         const juce::String t = cb == &grilleChoix ? "GRILLE" : cb == &longueur ? "LONGUEUR" : "RATCHETS MAX";
         g.drawText (t, cb->getBounds().translated (0, -16).withHeight (14), juce::Justification::centredLeft);
     }
+}
 
-    // Master.
-    for (const auto& mo : modules)
-        pf::look::drawPanel (g, mo.zone);
-    pf::look::drawPanel (g, zoneGlobal, "Sortie");
+void Contenu::dessinerEffets (juce::Graphics& g)
+{
+    g.setColour (c::accent.withAlpha (0.85f));
+    g.setFont (pf::look::caps (10.0f));
+    g.drawText (u8 ("CHAÎNE MASTER"), zMaster.withHeight (16).translated (0, -24), juce::Justification::centredLeft);
     g.setColour (c::dim);
-    g.setFont (pf::look::caps (9.0f));
-    g.drawText (u8 ("CHAÎNE MASTER  →  DANS L'ORDRE DU SIGNAL"), zMaster.withHeight (12).translated (0, -11), juce::Justification::centredRight);
+    g.setFont (pf::look::body (11.0f));
+    g.drawText (u8 ("Dans l'ordre du signal, de gauche à droite puis la rangée du bas. Chaque module s'allume ou s'éteint sans clic."),
+                zMaster.withHeight (16).translated (0, -24).withTrimmedLeft (120), juce::Justification::centredLeft);
+    for (size_t i = 0; i < modules.size(); ++i)
+    {
+        const auto& mo = modules[i];
+        pf::look::drawPanel (g, mo.zone);
+        // Fleche vers le module suivant (meme rangee).
+        if (i + 1 < modules.size() && modules[i + 1].zone.getY() == mo.zone.getY())
+        {
+            const float x = static_cast<float> (mo.zone.getRight()) + 2.0f, y = static_cast<float> (mo.zone.getCentreY());
+            juce::Path f;
+            f.addArrow ({ x, y, x + 12.0f, y }, 1.2f, 6.0f, 5.0f);
+            g.setColour (c::jeu.withAlpha (0.7f));
+            g.fillPath (f);
+        }
+    }
+    pf::look::drawPanel (g, zSortie, "Sortie");
+    // Une grande spirale sous la chaine : le ciel de Patafora.
+    const auto bas = juce::Rectangle<float> (0.0f, static_cast<float> (zMaster.getBottom() + 20), static_cast<float> (getWidth()), 300.0f);
+    pf::look::traitLumineux (g, pf::look::spirale (bas.getCentre().translated (0.0f, 40.0f), 520.0f, 110.0f, 6.0f), c::jeu.withAlpha (0.35f), 2.0f);
 }
 
 void Contenu::resized()
 {
-    pool.setBounds (zPool);
+    pageFill.setBounds (zPage);
+    pageEffets.setBounds (zPage);
+    pool.setBounds (zSons);
     grille.setBounds (zGrille);
-    panneauSon.setBounds (zSon);
+
+    // Onglets, dans l'en-tete a droite.
+    ongletEffets.setBounds (largeur - 16 - 60 - 84, 10, 84, 24);
+    ongletFill.setBounds (ongletEffets.getX() - 6 - 84, 10, 84, 24);
 
     // Barre d'outils.
     auto b = zBarre;
@@ -331,50 +387,57 @@ void Contenu::resized()
     b.removeFromRight (8);
     avecPool.setBounds (b.removeFromRight (120));
 
-    // Generation : six potards puis trois listes.
-    auto g = zGeneration.reduced (m::gap);
-    g.removeFromTop (14);
-    for (auto* k : generation)
-        k->setBounds (g.removeFromLeft (80).withHeight (std::min (g.getHeight(), 92)));
-    g.removeFromLeft (8);
-    for (auto* cb : { &grilleChoix, &longueur, &ratchetMax })
+    // Generation : deux rangees de trois potards, puis les trois listes.
     {
-        cb->setBounds (g.removeFromLeft (118).withTrimmedTop (30).withHeight (m::row));
-        g.removeFromLeft (10);
+        auto g = zGeneration.reduced (m::gap);
+        g.removeFromTop (18);
+        const int lk = g.getWidth() / 3;
+        for (int rangee = 0; rangee < 2; ++rangee)
+        {
+            auto r = g.removeFromTop (78);
+            for (int k = 0; k < 3; ++k)
+                generation[static_cast<size_t> (rangee * 3 + k)]->setBounds (r.removeFromLeft (lk).withSizeKeepingCentre (76, 78));
+        }
+        g.removeFromTop (22);
+        const int lc = (g.getWidth() - 2 * 8) / 3;
+        for (auto* cb : { &grilleChoix, &longueur, &ratchetMax })
+        {
+            cb->setBounds (g.removeFromLeft (lc).withHeight (m::row));
+            g.removeFromLeft (8);
+        }
     }
 
-    // Master : deux rangees de modules, et la sortie a droite.
-    zoneGlobal = zMaster.withTrimmedLeft (zMaster.getWidth() - 200);
+    // Effets : deux rangees de modules, potards en taille normale, la sortie a droite.
     {
-        auto gl = zoneGlobal.reduced (m::gap);
-        gl.removeFromTop (18);
-        mixGlobal->setBounds (gl.removeFromLeft (gl.getWidth() / 2).withSizeKeepingCentre (m::knobWidth, m::knobHeight));
+        auto gl = zSortie.reduced (m::gap);
+        gl.removeFromTop (30);
+        mixGlobal->setBounds (gl.removeFromTop (gl.getHeight() / 2).withSizeKeepingCentre (m::knobWidth, m::knobHeight));
         sortieGlobale->setBounds (gl.withSizeKeepingCentre (m::knobWidth, m::knobHeight));
     }
-    const int largeurRangees = zMaster.getWidth() - 200 - m::gap;
-    const int hRangee = (zMaster.getHeight() - 8) / 2;
+    const int hRangee = (zMaster.getHeight() - 20) / 2;
     const std::vector<std::vector<int>> rangees = { { 0, 1, 2 }, { 3, 4, 5, 6, 7 } };
+    constexpr int fleche = 20, lk = 78;
     for (size_t r = 0; r < rangees.size(); ++r)
     {
         int potardsRangee = 0;
         for (int i : rangees[r])
             potardsRangee += static_cast<int> (modules[static_cast<size_t> (i)].potards.size());
         const int n = static_cast<int> (rangees[r].size());
-        const int libre = largeurRangees - potardsRangee * pf::ui::petitLarge - n * 2 * m::gap - (n - 1) * m::gap;
+        const int libre = zMaster.getWidth() - potardsRangee * lk - n * 2 * m::gap - (n - 1) * fleche;
         const int bonus = std::max (0, libre / n);
         int x = zMaster.getX();
-        const int y = zMaster.getY() + static_cast<int> (r) * (hRangee + 8);
+        const int y = zMaster.getY() + static_cast<int> (r) * (hRangee + 20);
         for (int i : rangees[r])
         {
             auto& mo = modules[static_cast<size_t> (i)];
-            const int w = static_cast<int> (mo.potards.size()) * pf::ui::petitLarge + 2 * m::gap + bonus;
+            const int w = static_cast<int> (mo.potards.size()) * lk + 2 * m::gap + bonus;
             mo.zone = { x, y, w, hRangee };
-            auto in = mo.zone.reduced (m::gap, 8);
-            mo.marche->setBounds (in.removeFromTop (18));
+            auto in = mo.zone.reduced (m::gap, 12);
+            mo.marche->setBounds (in.removeFromTop (20));
             const int pl = in.getWidth() / std::max (1, static_cast<int> (mo.potards.size()));
             for (auto* k : mo.potards)
-                k->setBounds (in.removeFromLeft (pl).withSizeKeepingCentre (pf::ui::petitLarge, std::min (in.getHeight(), pf::ui::petitHaut)));
-            x += w + m::gap;
+                k->setBounds (in.removeFromLeft (pl).withSizeKeepingCentre (lk, std::min (in.getHeight(), m::knobHeight)));
+            x += w + fleche;
         }
     }
 }

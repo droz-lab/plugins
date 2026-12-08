@@ -31,19 +31,10 @@ Installe-le, relance Live.
 3. Dans un clip, pose une note (n'importe laquelle) là où le fill doit partir. Lance la lecture.
 4. Tourne **Densité** et **Complexité**, reclique Generate jusqu'à ce que ça te plaise, puis **Lock**.
 
-## 3. La fenêtre, de haut en bas
+## 3. La fenêtre
 
-**Pool** (en haut)
-- Glisse des WAV, AIFF, FLAC ou MP3 dans la liste (ou bouton Ajouter).
-- Chaque son est classé tout seul : Kick, Snare, Tom, Hat, Cymbale, Perc. La liste à droite du nom permet de corriger.
-- One-shot ou Boucle est détecté tout seul ; une boucle est découpée sur ses attaques, chaque tranche devient un son.
-- Clique un son : sa forme d'onde s'affiche à droite. Sur une boucle, tu peux :
-  - glisser une coupe pour la déplacer ;
-  - double-cliquer pour ajouter ou retirer une coupe ;
-  - régler la sensibilité puis cliquer Redécouper.
-- Le triangle fait écouter le son. Le curseur règle son poids (0 % = jamais tiré). « Exclu » le met de côté.
-- Le compteur montre la place prise : 64 sons et 60 secondes d'audio au plus (30 s par fichier).
-  Le pool est rangé dans le projet Live.
+Deux pages, au choix en haut à droite : **Fill** (le fill et les sons) et **Effets** (la chaîne master).
+La barre d'outils reste visible sur les deux pages.
 
 **Barre d'outils**
 - **Generate** : nouveau fill (nouvelle seed). **Écouter** : rejoue le fill.
@@ -60,25 +51,45 @@ Installe-le, relance Live.
     sous-dossier Patafill.
 - **Sauver / Charger** : presets `.patafill`. La case « Avec le pool » range aussi les sons.
 
-**Grille** (au milieu)
+### Page Fill
+
+**Grille** (en haut à gauche)
 - Une ligne par type de son. Clic dans une case vide : ajoute un coup.
-- Clic sur un coup : le choisit (ses réglages s'affichent à droite). Glisser vers le haut ou le bas : vélocité.
+- Clic sur un coup : le choisit (sa ligne s'éclaire dans le tableau des sons). Glisser vers le haut ou le bas : vélocité.
 - Double-clic : supprime le coup. Clic droit : changer de son, ratchet, écouter, retirer.
 - La ligne Accents en bas se redessine à la souris.
 
-**Génération** : Densité, Complexité, Swing, Ratchets (probabilité), Vélocité (0 % = la vélocité de la note
-est ignorée), Mutation, Grille, Longueur, Ratchets max.
+**Génération** (en haut à droite) : Densité, Complexité, Swing, Ratchets (probabilité), Vélocité (0 % = la
+vélocité de la note est ignorée), Mutation, Grille, Longueur, Ratchets max.
 
-**Son choisi** (à droite) : réglages du son sélectionné.
-- Chaque réglage a sa valeur de base et son « ± » : la plage tirée au hasard à chaque génération.
-- Les réglages : pitch (tirage en cloche, « Largeur » règle son étalement), filtre LP/HP/BP, transient shaper,
-  enveloppe A/D/R, enveloppe de pitch, volume.
+**Sons** (en bas) : une ligne par son, comme une boîte à rythmes. De gauche à droite :
+- le triangle fait écouter le son ; la miniature montre sa forme ; puis son nom ;
+- **Tag** (Kick, Snare, Tom, Hat, Cymbale, Perc, trouvé tout seul, modifiable) et **Type** (One-shot ou Boucle) ;
+- **Poids** : probabilité d'être tiré (0 % = jamais) ;
+- **Enveloppe** : la forme du volume. Glisse ses points (attaque, maintien, fin) ;
+- **Pitch**, **Filtre** (LP / HP / BP, coupure, résonance), **Transient** (attaque, corps),
+  **Env. de pitch** (quantité, durée), **Volume** ;
+- **Exclu** : le son reste mais n'est jamais tiré ; les ciseaux (boucles) ; **X** retire le son.
 
-**Chaîne master** (en bas), dans l'ordre du signal, chacun avec son interrupteur :
+Chaque réglage a une valeur de base **et une plage de hasard**, tirée à chaque génération :
+- glisser : la valeur ;
+- clic droit glissé (ou Alt + glisser) : la plage de hasard, dessinée en anneau autour du potard ;
+- double-clic : valeur par défaut ; Alt + double-clic : plus de hasard ;
+- survoler un potard affiche sa valeur.
+
+Ajouter des sons : glisse des WAV, AIFF, FLAC ou MP3 sur le tableau (ou bouton Ajouter). Une boucle est
+découpée sur ses attaques, chaque tranche devient une ligne. Les ciseaux (ou un clic sur sa miniature)
+ouvrent la boucle : glisser une coupe la déplace, double-clic en ajoute une, clic droit la retire,
+« Redécouper » recommence avec la sensibilité choisie. Le compteur montre la place prise : 64 sons et
+60 secondes d'audio au plus (30 s par fichier). Le pool est rangé dans le projet Live.
+
+### Page Effets
+
+La chaîne master, dans l'ordre du signal (les flèches le montrent), chaque module avec son interrupteur :
 1. Transient
-2. EQ
+2. EQ (Graves, deux cloches, Aigus)
 3. Compresseur
-4. OTT
+4. OTT (Mix, Force)
 5. Saturation
 6. Reverb
 7. Clipper
@@ -86,7 +97,7 @@ est ignorée), Mutation, Grille, Longueur, Ratchets max.
 
 Le plafond du limiteur ne dépasse jamais 0 dBFS. Mix (sec / traité) et Sortie à droite.
 
-Tous les réglages de Génération et du Master sont automatisables dans Live.
+Tous les réglages de Génération et des Effets sont automatisables dans Live.
 
 ## 4. Choix faits sans consigne (à valider)
 

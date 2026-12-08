@@ -20,6 +20,9 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   - Mac non compile.
 - 2026-12-08, suite : kit d'usine = 18 one-shots des boucles de yoy ; habillage Patafora ; decoupe et tags revus
   sur des boucles enregistrees.
+- 2026-12-08, suite : interface allegee a la demande de yoy. Page Effets pour toute la chaine master ; page Fill
+  avec un tableau des sons facon boite a rythmes (une ligne par son, reglages en colonnes), qui remplace le pool
+  et le panneau "Son choisi". Plage de hasard = clic droit glisse (ou Alt), en anneau autour du potard.
 
 ## Organisation du code
 
@@ -28,7 +31,8 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   - `Lecteur` (48 voix), `Master` + `Dynamique` (chaine), `Rendu` (hors ligne).
 - `src/Pool.*` : pool cote interface. Chaque changement publie une photo immuable (`DonneesPool`) sous SpinLock.
   Le fil audio garde l'ancienne photo tant que des voix la lisent ; elles sont liberees sur le fil message.
-- `src/ui/` : VuePool, VueGrille, PanneauSon. `PluginEditor` : contenu 1400x880 mis a l'echelle (ratio fixe).
+- `src/ui/` : VuePool (tableau des sons : MiniPotard base + hasard, VueEnveloppe, VueOnde pour les coupes), VueGrille.
+  `PluginEditor` : contenu 1400x880 mis a l'echelle (ratio fixe), deux pages (Fill, Effets) et la barre commune.
 
 ## Decisions et lecons
 

@@ -49,15 +49,19 @@ glisser en WAV dans l'arrangement.
 | mix | Mix | 0 a 100 % | 100 % | du son sec des samples au son passe dans la chaine master |
 | sortie | Sortie | -24 a +12 dB | 0 dB | volume de sortie, avant le limiteur |
 
-Autres pages (reglages automatisables aussi) :
+Disposition : deux pages. Fill = grille, Generation (densite, complexite, swing, ratchets, grille, longueur...)
+et tableau des sons ; Effets = chaine master, puis Mix et Sortie. La barre (Generate, Lock, DRAG...) reste sur les
+deux pages.
+
+Autres reglages (automatisables aussi) :
 
 - Generation : `mode` (nouveau fill a chaque note / rejouer le fill courant), `verrou` (Lock), `velo_sens`
   (sensibilite a la velocite), `ratchet_max` (2, 3 ou 4), `mutation` (intensite de Mutate).
-- Master : `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_b1_freq eq_b1_gain eq_b2_freq eq_b2_gain
+- Master (page Effets) : `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_b1_freq eq_b1_gain eq_b2_freq eq_b2_gain
   eq_coupe_haut`, `comp_on comp_seuil comp_ratio comp_attaque comp_relache comp_gain`, `ott_on ott_mix
   ott_profondeur`, `sat_on sat_drive sat_mix`, `rev_on rev_duree rev_taille rev_mix`, `clip_on clip_drive`,
   `lim_on lim_plafond`.
-- Par sample (dans l'etat, pas automatisables) : pitch, filtre (mode, coupure, resonance), transient shaper
+- Par sample (tableau des sons, page Fill ; dans l'etat, pas automatisables) : pitch, filtre (mode, coupure, resonance), transient shaper
   (attaque, maintien), enveloppe (attaque, decay, release), enveloppe de pitch (quantite, duree), volume ;
   chacun avec une valeur de base et une plage de random. Plus tag, poids, exclusion.
 

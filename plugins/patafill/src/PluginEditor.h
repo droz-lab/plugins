@@ -1,7 +1,6 @@
 #pragma once
 
 #include "PluginProcessor.h"
-#include "ui/PanneauSon.h"
 #include "ui/VueGrille.h"
 #include "ui/VuePool.h"
 
@@ -23,7 +22,21 @@ private:
     bool enCours = false;
 };
 
-/** Contenu de la fenetre, dessine a sa taille de base puis mis a l'echelle (ratio fixe). */
+/** Une page de la fenetre (Fill, Effets) : transparente, elle dessine ses cadres par-dessus le ciel etoile. */
+class Page final : public juce::Component
+{
+public:
+    Page() { setInterceptsMouseClicks (false, true); }
+    std::function<void (juce::Graphics&)> dessin;
+    void paint (juce::Graphics& g) override
+    {
+        if (dessin)
+            dessin (g);
+    }
+};
+
+/** Contenu de la fenetre, dessine a sa taille de base puis mis a l'echelle (ratio fixe).
+    En haut, deux onglets : Fill (grille, generation, sons) et Effets (chaine master). */
 class Contenu final : public juce::Component, private juce::Timer
 {
 public:
@@ -49,17 +62,21 @@ private:
     };
 
     void timerCallback() override;
-    pf::look::Knob& potard (const char* id, const char* nom, const char* aide, const char* suffixe = "", bool petit = false);
-    void liste (juce::ComboBox& cb, const char* id, const char* aide);
+    pf::look::Knob& potard (juce::Component& parent, const char* id, const char* nom, const char* aide, const char* suffixe = "", bool petit = false);
+    void liste (juce::Component& parent, juce::ComboBox& cb, const char* id, const char* aide);
+    void montrerPage (int p);
+    void dessinerFill (juce::Graphics& g);
+    void dessinerEffets (juce::Graphics& g);
     void module (const char* titre, const char* idMarche, std::vector<pf::look::Knob*> potards);
     void majEtats();
     void montrer (const juce::String& m);
 
     PluginProcessor& proc;
     pf::ui::Selection selection;
+    Page pageFill, pageEffets;
+    juce::TextButton ongletFill { "Fill" }, ongletEffets { "Effets" };
     pf::ui::VuePool pool;
     pf::ui::VueGrille grille;
-    pf::ui::PanneauSon panneauSon;
 
     juce::TextButton generer { "Generate" }, ecouter { pf::ui::u8 ("Écouter") }, muter { "Mutate" }, verrou { "Lock" };
     juce::TextButton annuler { "<" }, refaire { ">" }, sauver { "Sauver" }, charger { "Charger" };
@@ -76,7 +93,7 @@ private:
     pf::look::Knob* mixGlobal = nullptr;
     pf::look::Knob* sortieGlobale = nullptr;
     std::vector<Module> modules;
-    juce::Rectangle<int> zoneGeneration, zoneMaster, zoneGlobal;
+    juce::Rectangle<int> zoneGlobal;
 
     std::unique_ptr<juce::FileChooser> choix;
     juce::Image fond;
