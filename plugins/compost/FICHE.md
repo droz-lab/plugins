@@ -323,7 +323,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | contrechant_jeu | Contrechant : jeu (curseur et menu de la colonne Contrechant du bandeau des motifs) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (choix fait) |
 | contrechant_place | Place (crans, en facade du Contrechant) | Dessous, Dessus | Dessous | Etape AO (regle `contrechant-registre`). Dessous : vers une octave sous la melodie, en fond. Dessus : au-dessus d'elle (descant). Jamais de l'autre cote de la melodie a une attaque |
 | contrechant_contraire | Contraire (curseur, en facade du Contrechant) | 0 a 100 % | 60 % | Etape AO (regle `contrechant-mouvement`). Poids du mouvement contraire face a la melodie (quand elle monte, il descend). Mesure : 83 % de mouvements contraires a 60 % (34 % pour la voix haute des accords) |
-| accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.43, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
+| accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.44, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
 | micro_sortie | Sortie micro-tonale (Preferences, chef et pupitre) | MPE, Molette par canal | MPE | Etape BH. Sans effet en Tempere. MPE : une note par canal membre (2 a 16) et sa molette (+/-48). Molette par canal : canal du role, molette +/-2 ; juste pour une ligne, les notes tenues ensemble au plus pres. Propre a l'instance, jamais dans un preset. Dernier reglage |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | accords_ornement | Ornement (menu, derriere "Plus" des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
@@ -539,7 +539,7 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   "Preferences · v<version>" ; dedans, chacun avec son intitule au-dessus : Assigner (mode Assigner), Port MIDI,
   OSC (VJ, lumiere) et Adresse OSC (etape BG), Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste),
   puis Accordage (chef) et Sortie micro-tonale (etape BH). Un clic ailleurs dans la page le ferme.
-- Micro-tonalite (etape BH, 0.1.43 ; palier 6, regle `accordage-micro`) : "Accordage" (chef, toute la piste ; parametre
+- Micro-tonalite (etape BH, sortie 0.1.44 ; palier 6, regle `accordage-micro`) : "Accordage" (chef, toute la piste ; parametre
   `accordage`) = Tempere (defaut), 19 pas egaux, 31 pas egaux, Juste. La musique ne change pas (memes notes, memes
   accords) ; chaque note sonne a la hauteur que l'accordage donne a son degre au-dessus de la tonique de la partie (degre
   du mode, sinon 1 b2 2 b3 3 4 #4 5 b6 6 b7 7) : 19 pas (do# sous reb), 31 pas (proche du mesotonique), juste a 5
@@ -813,7 +813,7 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   verrou (tables fixes de 64 notes). MPE : 15 canaux membres ; une 16e note tenue vole le canal de la plus ancienne (note
   coupee) ; note-off retrouve par canal et hauteur d'origine. Changement d'accordage ou de sortie, contournement, retour
   au tempere : ce qui sonne accorde s'arrete sur son canal de sortie et les molettes reviennent au centre. Etat d'avant
-  0.1.43 : Tempere, MPE (rien ne change). Recette avec un accordage inconnu : refusee, le message nomme les connus.
+  0.1.44 : Tempere, MPE (rien ne change). Recette avec un accordage inconnu : refusee, le message nomme les connus.
 - OSC (etape BG) : rien dans processBlock que des copies de taille fixe dans une file sans verrou (4095 evenements) ; un
   fil a part fait les paquets et les envoie a leur date ; file pleine : evenement perdu et compte. Adresse injoignable ou
   logiciel ferme : UDP, rien ne casse ni n'attend (la resolution d'un nom se fait sur le fil d'envoi). Export hors temps
@@ -1099,7 +1099,7 @@ en dernier et aucune note restee allumee, puis plus rien ; rallumee en lecture :
 temps par mesure ; pupitre : ses notes seules ; export hors temps reel : rien ; etat garde, etat d'avant coupe, preset rappele sans effet ; fonction et tension de chaque case de la table
 (i = T, V = D) ; Preferences : menu, adresse, refus, Essai actif seulement allume, chef et pupitre.
 
-Etape BH (0.1.43, `etapeBH`, moteur `accordage` et `compost_moteur_accordage_mesures`) : accordages lus (et mal ecrits
+Etape BH (0.1.44, `etapeBH`, moteur `accordage` et `compost_moteur_accordage_mesures`) : accordages lus (et mal ecrits
 refuses : classe en double, rapports decroissants, `tempere` reserve, naturel hors division) ; ecarts par degre (5/4 =
 -13,69 cents, 19 pas : fa# 9 pas sous solb 10 pas) et par ton (orthographe du mode, tonique) ; MTS aller-retour a 0,007
 cent pres sur 128 touches ; export tempere identique a l'octet, export juste = deux messages MTS de plus, relus egaux aux
