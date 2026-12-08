@@ -92,3 +92,4 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
   publication est sautee et le menage retirait quand meme l'ancienne version. Corrige : pas de Mac a la sortie, pas de
   menage sans publication.
 - 2026-12-07, Fx, decide. Le README ne se refait plus : il est fixe et renvoie vers la page `dernier`. Plus de PR du robot (`robot/accueil`) ni de run en plus a chaque fusion. Les entrees ci-dessus sur le robot du README sont donc historiques ; la variable `ROBOT_CLIENT_ID` et le secret `ROBOT_CLE` ne servent plus.
+- 2026-12-08, Fx, decide. La grille des plugins revient sur le README (plus lisible que la page `dernier`). Cette fois sans PR : `centre.yml` pousse le README directement sur `main`, en `[skip ci]`, seulement s'il a change. Le pousseur (application du robot, sinon jeton du workflow) doit etre dans la liste de contournement de la regle de `main`.

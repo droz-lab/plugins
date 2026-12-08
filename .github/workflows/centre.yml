@@ -2,9 +2,13 @@ name: Centre
 
 # Refait tout ce qui dit ou en est l'atelier, sans que personne n'y touche :
 #   - catalogue.json sur la page fixe "dernier", lu par le Droz Software Center ;
-#   - le texte de la page "dernier" : tous les plugins, leurs versions, les essais et l'etat de chaque chantier.
+#   - le texte de la page "dernier" : tous les plugins, leurs versions, les essais et l'etat de chaque chantier ;
+#   - le README, page d'accueil du depot avec la grille des plugins (`python tools/droz.py accueil`).
 #
-# Le README est fixe et renvoie vers la page "dernier" : plus de PR du robot a chaque fusion (decision du 07/12/2026).
+# Le README est pousse directement sur main, sans PR (decision du 08/12/2026), et seulement s'il a change.
+# Commit en "[skip ci]" : ne relance ni Compilation ni Verdict. Pour que main protegee l'accepte, le pousseur doit
+# etre dans la liste de contournement (bypass) de la regle de main : l'application du robot si ROBOT_CLIENT_ID et
+# ROBOT_CLE existent, sinon le jeton du workflow. Refus : le run le dit dans son resume, sans echouer.
 
 on:
   push:
@@ -17,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write       # page "dernier"
+  contents: write       # page "dernier", README sur main
   pull-requests: read
   actions: read
   checks: read
@@ -28,15 +32,25 @@ concurrency:
 
 jobs:
   centre:
-    name: Catalogue et page de l'atelier
+    name: Catalogue, page de l'atelier et page d'accueil
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       DEPOT: ${{ github.repository }}
+      APPLI: ${{ vars.ROBOT_CLIENT_ID != '' && secrets.ROBOT_CLE != '' }}
     steps:
+      - name: Jeton de l'application du robot (si elle est installee)
+        id: appli
+        if: env.APPLI == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.ROBOT_CLIENT_ID }}
+          private-key: ${{ secrets.ROBOT_CLE }}
       - uses: actions/checkout@v4
         with:
           ref: main
+          # Le push du README part avec ce jeton.
+          token: ${{ steps.appli.outputs.token || github.token }}
       - name: Catalogue et page de l'atelier
         run: |
           # Les essais des chantiers (essais.yml) : absents tant qu'aucune branche n'a eu de Verdict vert.
@@ -69,3 +83,26 @@ jobs:
             gh release edit dernier --title "Droz Lab : l'atelier" --notes-file centre.md
           fi
           gh release upload dernier catalogue.json --clobber
+
+      - name: Page d'accueil (README), poussee sur main
+        run: |
+          dire() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          python3 tools/droz.py accueil --essais essais.json > accueil.md
+          if cmp -s accueil.md README.md; then
+            dire "Page d'accueil : a jour."
+            exit 0
+          fi
+          cp accueil.md README.md
+          git add README.md
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "accueil: grille des plugins a jour [skip ci]"
+          if sortie=$(git push --quiet origin HEAD:main 2>&1); then
+            dire "Page d'accueil : grille mise a jour sur main."
+          else
+            # main a bouge pendant le run : le prochain run (push, ou l'heure suivante) reprendra.
+            if echo "$sortie" | grep -qi "fetch first\|non-fast-forward"; then
+              dire "Page d'accueil : main a bouge pendant le run, le prochain run la refera."
+            else
+              dire "Page d'accueil : main refuse le push du robot. A faire une fois : Settings > Rules > regle de main > Bypass list, ajouter l'application du robot (ou le role qui pousse). Detail : $sortie"
+            fi
+          fi
