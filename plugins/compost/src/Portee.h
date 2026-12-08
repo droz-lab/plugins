@@ -183,4 +183,26 @@ float dessinerCleSeule (juce::Graphics&, float x, const Mise&, bool cleDeFa, int
 void dessinerNoteJouee (juce::Graphics&, float x, float xFin, const Mise&, const NoteJouee&, bool cleDeFa, juce::Colour);
 juce::Rectangle<float> boiteNoteJouee (float x, const Mise&, const NoteJouee&) noexcept; // pour le clic
 float largeurTeteJouee (float interligne) noexcept;
+
+//==============================================================================
+// Etape BA2 (PALIER-5.md 8, partition classique) : figures de notes (ronde, blanche, noire, croche, double croche,
+// pointees), hampes, crochets et ligatures (dessinees par la partition), chiffre de mesure. La place garde la date (les
+// notes restent a leur moment dans la case) ; la figure dit la duree, la plus proche (SUPPOSE : pas de liaisons ni de
+// silences graves ; au-dela de la ronde, une ronde).
+enum class Figure { ronde, blanche, noire, croche, doubleCroche };
+struct Valeur
+{
+    Figure figure = Figure::noire;
+    bool pointee = false;
+};
+Valeur valeurDe (float noires) noexcept;
+constexpr bool aHampe (Figure f) noexcept { return f != Figure::ronde; }
+constexpr int crochets (Figure f) noexcept { return f == Figure::croche ? 1 : (f == Figure::doubleCroche ? 2 : 0); }
+float largeurTeteFigure (Figure, float interligne) noexcept;
+float xHampe (float x, bool decalee, bool haut, float interligne) noexcept;
+// La tete de sa figure (vide pour ronde et blanche), lignes supplementaires, alteration et point.
+void dessinerTete (juce::Graphics&, float x, const Mise&, const NoteJouee&, bool cleDeFa, juce::Colour, Valeur);
+void dessinerCrochet (juce::Graphics&, float xHampe, float yBout, bool haut, bool doubleCroche, float interligne, juce::Colour);
+float largeurMesure (float interligne) noexcept;
+float dessinerMesure (juce::Graphics&, float x, const Mise&, bool cleDeFa, int haut, int bas, juce::Colour);
 } // namespace compost_plugin::portee

@@ -249,15 +249,43 @@ public:
     int cibleSous (const compost_plugin::Table&, const Geometrie&, int k, int hauteur, float y) const;
     // Etape AN : la Nappe juste sous les Accords (elle tient les memes accords).
     // Etape AO : le Contrechant juste sous la Melodie (il lui repond).
-    static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieAccords, compost_plugin::partieNappe, compost_plugin::partieBasse,
-                                                            compost_plugin::partieArpege, compost_plugin::partieMelodie,
-                                                            compost_plugin::partieContrechant, compost_plugin::partieBatterie };
-    static constexpr float largeurNoms = 150.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
+    // Etape BA2 (PALIER-5.md 8) : par registre, l'aigu en haut ; la batterie tout en bas. Le meme ordre pour les portees, le
+    // bandeau des voix et le menu "Joue".
+    static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieMelodie, compost_plugin::partieContrechant,
+                                                            compost_plugin::partieArpege, compost_plugin::partieAccords,
+                                                            compost_plugin::partieNappe, compost_plugin::partieBasse,
+                                                            compost_plugin::partieBatterie };
+    /** Etape BA2 : la couleur de chaque voix, la meme partout (portee, notes, nom, colonne de motif). Couleurs de pistes de
+        droz::ui (colours::track) ; sur papier, la meme teinte assombrie pour se lire sur le clair. */
+    static juce::Colour couleurVoix (int role, bool papier = false);
+    // Etape BA2 : l'encre de la partition selon le fond (Noir : celui de la page ; Papier : clair, encre sombre).
+    struct Encre
+    {
+        juce::Colour fond, trait, texte, faible;
+    };
+    static Encre encre (bool papier);
+    /** Etape BA2 (chef) : clic sur le nom d'une voix : elle seule, en grand, les autres repliees ; sur une autre : y passer ;
+        reclic : tout deplier. -1 : toutes ouvertes. Une vue, pas gardee. */
+    int voixSeule() const noexcept { return seule; }
+    void montrerSeule (int role);
+    /** Etape BA2 : S (solo) d'une voix : elle seule sonne (les autres voix posees passent en muet) ; reclic : toutes
+        rejouent. Allume quand elle est la seule voix posee non muette. */
+    bool estSolo (int role) const;
+    void basculerSolo (int role);
+    juce::Button& boutonSolo (int role) noexcept { return solos[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
+    // Etape BA2 : le bouton Clip de chaque voix, au bout de sa portee (l'editeur le place, il est a lui) : la zone dans le
+    // Cycle, vide si la voix n'a pas de portee.
+    std::function<void (int role, juce::Rectangle<int>)> placerClip;
+    static constexpr float largeurClip = 48.0f;
+    // Etape BA2 : figures dessinees au dernier dessin (tests) : hampes, ligatures, crochets, points.
+    int hampesDessinees = 0, ligaturesDessinees = 0, pointsDessines = 0;
+    static constexpr float largeurNoms = 176.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
 
     /** Place les boutons des portees (haut-parleur, x, +) et les montre selon les portees posees, chef ou pupitre.
         Appele par la minuterie de l'editeur, au changement de taille, et par les tests. */
     void actualiser();
+    void replacer() { porteesVues = -1; actualiser(); } // etape BA2 : refaire la place des boutons (la partition a bouge)
     juce::Button& boutonMuet (int role) noexcept { return muets[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
     juce::Button& boutonRetirer (int role) noexcept { return retraits[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
     juce::Button& boutonAjouter() noexcept { return ajout; }
@@ -292,6 +320,9 @@ private:
     juce::Rectangle<float> boite (int k, const Geometrie&) const; // colonne de la case k, sur toutes les portees
     void dessinerBatterie (juce::Graphics&, const compost_plugin::Table&, const Geometrie&, const Rangee&, int caseJouee, juce::Colour clair, float alpha);
     void dessinerRole (juce::Graphics&, const compost_plugin::Table&, const Geometrie&, const Rangee&, juce::Colour clair, float alpha, double positionCases);
+    // Etape BA2 : tetes, hampes, crochets et ligatures d'une ligne jouee.
+    void dessinerFigures (juce::Graphics&, const compost_plugin::Table&, const Geometrie&, const std::vector<compost_plugin::portee::NoteJouee>&,
+                          const compost_plugin::portee::Mise&, bool cleDeFa, juce::Colour clair, float alpha, double positionCases);
     int accordsDuCycle (const compost_plugin::Table&) const;
     bool chef() const;
     const juce::String& affiche (const compost_plugin::Table&, int k); // chiffrage de la case k, ecriture choisie
@@ -318,13 +349,14 @@ private:
     bool lignesPretes = false;
 
     std::array<BoutonSon, compost_plugin::nbRoles> muets;
-    std::array<juce::TextButton, compost_plugin::nbRoles> retraits;
+    std::array<juce::TextButton, compost_plugin::nbRoles> retraits, solos;
+    int seule = -1;
     juce::TextButton ajout;
     juce::TextButton annuler; // etape Z
     Prise prise;
     double messageJusqua = 0.0;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> attachesMuets;
-    int porteesVues = -1, modeVu = -1, afficheVu = -2;
+    int porteesVues = -1, modeVu = -1, afficheVu = -2, seuleVue = -2, muetsVus = -1;
     juce::Rectangle<int> boundsVus;
     std::uint32_t numeroPlace = 0;
 };
@@ -783,6 +815,10 @@ private:
     };
     Fermeur fermeur;
     juce::TextButton assignerMidi, assignerFini;
+    Crans fondPartition; // etape BA2 : Noir | Papier (vue, processor.partitionPapier)
+public:
+    Crans& cransFondPartition() noexcept { return fondPartition; }
+private:
     bool modeAssigner = false;
     int macroEnAttente = -1;   // la macro qui apprend
     int tailleVue = -2;

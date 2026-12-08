@@ -409,6 +409,22 @@ progressions). De haut en bas, une seule fenetre : bandeau superieur, bandeau de
 a gauche tonalite et mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le
 bandeau des motifs.
 
+- Partition classique (etape BA2, 0.1.35 ; `paliers/PALIER-5.md` section 8) : chaque note prend la figure de sa duree
+  (ronde, blanche, noire, croche, double croche, pointees ; jusqu'a une noire d'une attaque a la suivante, l'ecart entre
+  les deux, au-dela la duree qui sonne ; au-dela de la ronde, une ronde), hampes (en haut sous la ligne du milieu, une
+  hampe par attaque), crochets, ligatures des croches et doubles d'un meme temps ; cle de sol ou de fa, armure du mode,
+  chiffre de mesure de l'hote (4/4 sans hote) ; batterie : cle de batterie, une hampe par frappe, ligature par temps. La
+  place garde la date (les notes restent a leur moment). Fond Noir par defaut, Papier en option (Preferences,
+  "Partition" ; garde dans l'etat, `partition_papier`). Les notes de chaque voix restent dans sa rangee (decoupe).
+- Voix (etape BA2) : ordre par registre, l'aigu en haut (Melodie, Contrechant, Arpege, Accords, Nappe, Basse, puis
+  Batterie), le meme pour les portees, le bandeau des voix et le menu Joue. Une couleur par voix, la meme partout (point
+  et nom de la portee, notes, titre de sa colonne de motif) : Accords bleu ciel, Basse violet, Arpege turquoise, Melodie
+  jaune, Nappe vert, Contrechant lavande, Batterie rose (couleurs de pistes de droz::ui ; plus sombres sur papier).
+  Devant chaque nom : la croix qui retire la voix (chef) ; apres : M (muet, plein orange quand muet) et S (solo : elle
+  seule sonne, les autres voix posees passent en muet ; reclic : toutes rejouent). "+ Ajouter une voix" sous la derniere.
+  Le bouton Clip au bout de chaque portee (ouverte ou repliee), plus dans le bandeau des voix. Sur un chef, clic sur le
+  nom d'une voix (ou une voix repliee) : elle seule, en grand, les autres repliees ; une autre : y passer ; reclic : tout
+  deplier (vue, pas gardee). Interligne de 6 points au plus : les signes ne grandissent pas avec la place.
 - En-tete d'une ligne (etape BA1, 0.1.34 ; `paliers/PALIER-5.md` section 8, annotations de Fx) : le second bandeau
   disparait. Logo Droz a gauche et COMPOST au centre (charte, `drawHeader`, sans la version) ; a gauche du titre
   "Instance" (Chef | Pupitre en cases, avec une bulle blanche du nombre de pupitres relies au chef, chef comme pupitre)
@@ -904,13 +920,20 @@ Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
 
+- SUPPOSE (etape BA2) : pas de liaisons ni de silences graves (la place dit le silence) ; valeur ecrite = ecart jusqu'a
+  l'attaque suivante jusqu'a une noire, sinon duree qui sonne ; ligature par noire (en 6/8 aussi) ; Contrechant en lavande
+  ("sable" n'existe pas dans droz::ui : a ajouter par une PR `commun:` si Fx y tient) ; fond Papier = le clair de
+  droz::ui en fond et le fond de la page en encre (ecart a la charte "fond presque noir", demande de Fx : a verser a
+  droz::ui par une PR `commun:` si un autre plugin en veut ; sur papier, les boutons x, S et "+" gardent leur dessin
+  sombre) ; S passe par les muets (pas de nouveau reglage, suivi par les pupitres), et le relacher fait rejouer toutes
+  les voix posees, meme celles qui etaient muettes avant ; une seconde a hampe en bas garde sa tete decalee a droite.
+  Ordre du menu Joue par registre (fait ici avec les portees). Fond de partition : ici (pas en BA1).
 - SUPPOSE (etape BA1) : regle `assigner` : le controleur se relie aux macros dans l'hote (MIDI Map de Live sur Macro 1 a
   8), le plugin ne lit pas lui-meme les CC du controleur (option a ; b : apprentissage MIDI dans le plugin, qui lit les
   CC de son entree MIDI ; il faudrait que la piste recoive le controleur, ce que Live ne fait que piste armee ou en
   monitoring). Logo Droz et titre au centre gardes (charte `docs/HABILLAGE.md`) : "COMPOST a gauche" de la maquette
-  demande une evolution de `drawHeader` (PR `commun:` a proposer si Fx la veut). Fond de partition Noir | Papier : avec la
-  partition (BA2). Croches, Groove et Critique dans les Preferences (la maquette ne les placait pas). Ordre des roles du
-  menu Joue par registre : avec les portees (BA2). Repli des macros non garde dans l'etat.
+  demande une evolution de `drawHeader` (PR `commun:` a proposer si Fx la veut). Croches, Groove et Critique dans les
+  Preferences (la maquette ne les placait pas). Repli des macros non garde dans l'etat.
 
 - SUPPOSE (etape AO) : trois jeux (Notes longues, Complementaire, Reponse) ; Complementaire par defaut ; Reponse apres le
   premier temps d'une note de melodie d'au moins deux temps ; registre (Dessous : une octave sous la mediane de la melodie,

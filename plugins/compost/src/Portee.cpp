@@ -22,7 +22,13 @@ enum Glyphe
     doubleDiese,
     doubleBemol,
     noire, // tete noire (melodie, etape P)
-    nbGlyphes
+    blanche, // etape BA2 : figures de notes
+    crochetHaut,
+    crochetBas,
+    doubleCrochetHaut,
+    doubleCrochetBas,
+    chiffre0, // chiffres de la mesure (0 a 9, a la suite)
+    nbGlyphes = chiffre0 + 10
 };
 struct Boite
 {
@@ -39,6 +45,22 @@ constexpr Boite boites[nbGlyphes] = {
     { 0xE263, 0.0f, -0.548f, 1.100f, 0.552f }, // accidentalDoubleSharp
     { 0xE264, 0.0f, -0.704f, 1.484f, 1.812f }, // accidentalDoubleFlat
     { 0xE0A4, 0.0f, -0.532f, 1.300f, 0.528f }, // noteheadBlack (boite mesuree dans Leland.otf, fontTools, 2026-12-03)
+    // Etape BA2 : boites mesurees dans Leland.otf (fontTools, 2026-12-08), en interlignes.
+    { 0xE0A3, 0.0f, -0.532f, 1.300f, 0.528f }, // noteheadHalf
+    { 0xE240, 0.0f, -3.268f, 1.156f, 0.048f }, // flag8thUp, appui au bout de la hampe
+    { 0xE241, 0.0f, -0.048f, 1.236f, 3.268f }, // flag8thDown
+    { 0xE242, 0.0f, -3.280f, 1.116f, 0.048f }, // flag16thUp
+    { 0xE243, 0.0f, -0.104f, 1.236f, 3.212f }, // flag16thDown
+    { 0xE080, 0.060f, -1.016f, 1.556f, 1.020f }, // timeSig0
+    { 0xE081, 0.060f, -0.972f, 1.344f, 0.980f }, // timeSig1
+    { 0xE082, 0.060f, -0.972f, 1.508f, 0.980f }, // timeSig2
+    { 0xE083, 0.060f, -0.976f, 1.456f, 0.976f }, // timeSig3
+    { 0xE084, 0.056f, -0.992f, 1.768f, 0.996f }, // timeSig4
+    { 0xE085, 0.060f, -0.976f, 1.448f, 0.984f }, // timeSig5
+    { 0xE086, 0.060f, -0.976f, 1.548f, 0.980f }, // timeSig6
+    { 0xE087, 0.060f, -1.000f, 1.464f, 1.004f }, // timeSig7
+    { 0xE088, 0.060f, -0.992f, 1.572f, 0.984f }, // timeSig8
+    { 0xE089, 0.060f, -0.976f, 1.548f, 0.980f }, // timeSig9
 };
 
 // Chaque glyphe en chemin, a l'echelle d'un interligne, origine au point d'appui, y vers le bas. Fait une fois, au
@@ -746,4 +768,109 @@ void dessinerNoteJouee (juce::Graphics& g, float x, float xFin, const Mise& mise
         poser (g, quoi, x - 0.2f * s - largeurGlyphe (quoi) * s, y, s);
     }
 }
+
+//==============================================================================
+// Etape BA2 (PALIER-5.md 8, partition classique) : figures de notes, hampes, crochets, points, chiffre de mesure.
+Valeur valeurDe (float noires) noexcept
+{
+    // La figure la plus proche (en echelle logarithmique) de la duree ; au-dela de la ronde : la ronde (la place dit le
+    // reste, notation proportionnelle gardee pour les longues durees).
+    struct Choix { float noires; Figure figure; bool pointee; };
+    static constexpr Choix choix[] = { { 4.0f, Figure::ronde, false },   { 3.0f, Figure::blanche, true },
+                                       { 2.0f, Figure::blanche, false }, { 1.5f, Figure::noire, true },
+                                       { 1.0f, Figure::noire, false },   { 0.75f, Figure::croche, true },
+                                       { 0.5f, Figure::croche, false },  { 0.375f, Figure::doubleCroche, true },
+                                       { 0.25f, Figure::doubleCroche, false } };
+    if (noires >= 4.0f)
+        return { Figure::ronde, false };
+    const float d = std::log2 (std::max (1.0e-3f, noires));
+    const Choix* meilleur = &choix[0];
+    float ecart = 1.0e9f;
+    for (const auto& c : choix)
+        if (const float e = std::abs (std::log2 (c.noires) - d); e < ecart - 1.0e-4f)
+        {
+            ecart = e;
+            meilleur = &c;
+        }
+    return { meilleur->figure, meilleur->pointee };
+}
+
+float largeurTeteFigure (Figure f, float interligne) noexcept
+{
+    return (f == Figure::ronde ? largeurGlyphe (ronde) : largeurGlyphe (noire)) * interligne;
+}
+
+float xHampe (float x, bool decalee, bool haut, float interligne) noexcept
+{
+    // Hampe vers le haut : a droite de la tete ; vers le bas : a gauche (la tete decalee d'une seconde reste a droite).
+    const float l = largeurGlyphe (noire) * interligne;
+    const float xTete = x + (decalee ? l : 0.0f);
+    return haut ? xTete + l - 0.06f * interligne : xTete + 0.06f * interligne;
+}
+
+void dessinerTete (juce::Graphics& g, float x, const Mise& mise, const NoteJouee& n, bool cleDeFa, juce::Colour couleur, Valeur v)
+{
+    const float s = mise.interligne;
+    const auto quoi = v.figure == Figure::ronde ? ronde : (v.figure == Figure::blanche ? blanche : noire);
+    const float l = largeurGlyphe (noire) * s;
+    const float xTete = x + (n.decalee ? l : 0.0f);
+    const float y = mise.y (n.pas, false);
+    g.setColour (couleur);
+    const float lt = largeurGlyphe (quoi) * s;
+    const float l0 = xTete - 0.3f * s, l1 = xTete + lt + 0.3f * s;
+    const auto trait = [&] (int p) { g.fillRect (juce::Rectangle<float> (l0, mise.y (p, false) - 0.5f, l1 - l0, 1.2f)); };
+    const int basse = pasLigneBasse (cleDeFa), haute = pasLigneHaute (cleDeFa);
+    for (int p = basse - 2; p >= n.pas; p -= 2)
+        trait (p);
+    for (int p = haute + 2; p <= n.pas; p += 2)
+        trait (p);
+    poser (g, quoi, xTete, y, s);
+    if (v.pointee)
+    {
+        // Le point dans l'interligne : une note sur une ligne le porte dans l'interligne du dessus.
+        const float yPoint = (n.pas % 2 == 0) ? mise.y (n.pas + 1, false) : y;
+        const float r = 0.2f * s + 0.4f;
+        g.fillEllipse (xTete + lt + 0.45f * s - r, yPoint - r, 2.0f * r, 2.0f * r);
+    }
+    if (n.alterationVisible)
+    {
+        const auto a = glypheAlteration (n.alteration);
+        poser (g, a, x - 0.2f * s - largeurGlyphe (a) * s, y, s);
+    }
+}
+
+void dessinerCrochet (juce::Graphics& g, float xHampe, float yBout, bool haut, bool doubleCroche, float interligne, juce::Colour couleur)
+{
+    g.setColour (couleur);
+    const auto quoi = haut ? (doubleCroche ? doubleCrochetHaut : crochetHaut) : (doubleCroche ? doubleCrochetBas : crochetBas);
+    poser (g, quoi, xHampe - 0.06f * interligne, yBout, interligne);
+}
+
+float largeurMesure (float interligne) noexcept { return 2.4f * interligne; }
+
+float dessinerMesure (juce::Graphics& g, float x, const Mise& mise, bool cleDeFa, int haut, int bas, juce::Colour couleur)
+{
+    // Les deux chiffres empiles, centres sur la deuxieme et la quatrieme ligne en partant du haut.
+    const float s = mise.interligne;
+    g.setColour (couleur);
+    const int ligneHaute = pasLigneHaute (cleDeFa);
+    const auto poserNombre = [&] (int v, float yCentre)
+    {
+        const auto texte = juce::String (juce::jlimit (1, 99, v));
+        float l = 0.0f;
+        for (auto c : texte)
+            l += largeurGlyphe (static_cast<Glyphe> (chiffre0 + (c - '0'))) * s;
+        float xc = x + (largeurMesure (s) - l) * 0.5f;
+        for (auto c : texte)
+        {
+            const auto quoi = static_cast<Glyphe> (chiffre0 + (c - '0'));
+            poser (g, quoi, xc, yCentre, s);
+            xc += largeurGlyphe (quoi) * s;
+        }
+    };
+    poserNombre (haut, mise.y (ligneHaute - 2, false));
+    poserNombre (bas, mise.y (ligneHaute - 6, false));
+    return x + largeurMesure (s);
+}
 } // namespace compost_plugin::portee
+
