@@ -37,3 +37,4 @@ void essaisMessages (const std::filesystem::path& exemples, const std::filesyste
 void essaisContrechant (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // contrechant (etape AO)
 void essaisNappe (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // nappe (etape AN)
 void essaisBend (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // pitch bend de la melodie, lettres de la forme
+void essaisGrille (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // grille texte en degres (etape BB)

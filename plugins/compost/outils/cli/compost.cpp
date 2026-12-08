@@ -28,10 +28,17 @@
 //        compost formes [<profil>...] [--savoir <dossier>]
 // Les formes du morceau, de la plus courante a la plus rare (regle forme-classement), ou d'abord celles des styles
 // nommes (forme-filtre-style) : numero, nom, parties, emplacements, niveau et source.
+//        compost <recette.json> --grille "<grille>" [--section <rang>] [--sortie <dossier>] [--savoir <dossier>]
+// Etape BB (regle grille-texte) : la section (0 par defaut) prend cette grille texte comme cycle ("i VI | III VII",
+// savoir/FORMAT.md "La grille texte"), ses mesures deviennent celles de la grille ; puis comme sans --grille.
+//        compost grille <recette.json> [--moderne] [--savoir <dossier>]
+// La grille de chaque section, telle que la piece la joue (accords tires compris) : "A : i | VI | III | VII". Relue
+// par --grille ou le champ "grille" d'une section, elle redonne les memes accords. --moderne : chiffrage moderne.
 // Le serveur MCP (outils/mcp/) appelle ces commandes.
 #include "compost/critique.h"
 #include "compost/familles.h"
 #include "compost/formes.h"
+#include "compost/grille.h"
 #include "compost/navigateur.h"
 #include "compost/recette.h"
 #include "compost/version.h"
@@ -458,6 +465,8 @@ int main (int argc, char** argv)
     bool etiquettesDonnees = false;
     bool optionsCatalogue = false, sortieDonnee = false, optionsNavigateur = false; // --k et --section : catalogue seulement ; --sortie : jamais avec lui
     std::vector<std::string> mots;  // arguments de la commande
+    std::string grille;             // etape BB : --grille
+    bool grilleDonnee = false, moderne = false, sectionDonnee = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -478,8 +487,18 @@ int main (int argc, char** argv)
                 return 2;
             }
             (a == "--k" ? k : section) = v;
-            optionsCatalogue = true;
+            if (a == "--section")
+                sectionDonnee = true;
+            if (a == "--k")
+                optionsCatalogue = true;
         }
+        else if (a == "--grille" && i + 1 < argc)
+        {
+            grille = argv[++i];
+            grilleDonnee = true;
+        }
+        else if (a == "--moderne")
+            moderne = true;
         else if (a == "--filtre" && valeur)
         {
             filtre = argv[++i];
@@ -522,7 +541,7 @@ int main (int argc, char** argv)
             std::cerr << (commande == "regle" ? "identifiant vide" : "argument vide") << "\n";
             return 2;
         }
-        else if (commande.empty() && recette.empty() && (a == "regle" || a == "regles" || a == "catalogue" || a == "navigateur" || a == "formes" || a == "critique"))
+        else if (commande.empty() && recette.empty() && (a == "regle" || a == "regles" || a == "catalogue" || a == "navigateur" || a == "formes" || a == "critique" || a == "grille"))
             commande = a;
         else if (! commande.empty() && (mots.empty() || commande == "formes") && a[0] != '-')
             mots.push_back (a);
@@ -540,6 +559,14 @@ int main (int argc, char** argv)
         return 2;
     }
     const bool listeur = commande == "catalogue" || commande == "navigateur";
+    if (sectionDonnee && ! listeur && ! grilleDonnee)
+        optionsCatalogue = true;
+    if ((grilleDonnee && ! commande.empty()) || (moderne && commande != "grille"))
+    {
+        std::cerr << (grilleDonnee && ! commande.empty() ? "--grille : seulement avec compost <recette.json>"
+                                                         : "--moderne : seulement avec compost grille") << "\n";
+        return 2;
+    }
     if ((optionsCatalogue && ! listeur) || (sortieDonnee && listeur) || (optionsNavigateur && commande != "navigateur")
         || (commande == "navigateur" && (! filtre.empty() || ! filtreFamille.empty())))
     {
@@ -571,6 +598,13 @@ int main (int argc, char** argv)
     }
     if (commande == "critique")
         recette = mots[0];
+    if (commande == "grille" && mots.empty())
+    {
+        std::cerr << "usage : compost grille <recette.json> [--moderne] [--savoir <dossier>]\n";
+        return 2;
+    }
+    if (commande == "grille")
+        recette = mots[0];
     if (commande.empty() && recette.empty())
     {
         std::cerr << "usage : compost <recette.json> [--sortie <dossier>] [--savoir <dossier>]\n"
@@ -579,7 +613,9 @@ int main (int argc, char** argv)
                      "        compost catalogue <recette.json> [--k <nombre>] [--section <rang>] [--filtre <profil>] [--famille <famille>] [--savoir <dossier>]\n"
                      "        compost navigateur <recette.json> [--k <nombre>] [--section <rang>] [--rang <0 a 1>] [--id \"<identifiant>\"] [--etiquettes <profils|tous>] [--savoir <dossier>]\n"
                      "        compost formes [<profil>...] [--savoir <dossier>]\n"
-                     "        compost critique <recette.json> [--savoir <dossier>]\n";
+                     "        compost critique <recette.json> [--savoir <dossier>]\n"
+                     "        compost <recette.json> --grille \"<grille>\" [--section <rang>] [--sortie <dossier>] [--savoir <dossier>]\n"
+                     "        compost grille <recette.json> [--moderne] [--savoir <dossier>]\n";
         return 2;
     }
 
@@ -610,12 +646,18 @@ int main (int argc, char** argv)
     }
     std::ostringstream tampon;
     tampon << f.rdbuf();
-    const auto lu = compost::lireRecette (base, tampon.str());
+    auto lu = compost::lireRecette (base, tampon.str());
     if (! lu)
     {
         std::cerr << recette.string() << " : " << lu.erreur << "\n";
         return 1;
     }
+    if (grilleDonnee)
+        if (const auto e = compost::poserGrille (base, *lu.valeur, static_cast<size_t> (section), grille); ! e.empty())
+        {
+            std::cerr << recette.string() << " : " << e << "\n";
+            return 1;
+        }
     if (commande == "catalogue" || commande == "navigateur")
     {
         if (static_cast<size_t> (section) >= lu.valeur->sections.size())
@@ -636,6 +678,13 @@ int main (int argc, char** argv)
     }
     if (commande == "critique")
         return afficherCritique (base, c);
+    if (commande == "grille")
+    {
+        const auto g = compost::grillesDe (base, c, moderne);
+        for (size_t i = 0; i < g.size(); ++i)
+            std::cout << c.recette.sections[i].nom << " : " << g[i] << "\n";
+        return 0;
+    }
     const auto midi = compost::exporterMidi (base, c);
     const auto xml = compost::exporterMusicXml (base, c);
     if (midi.empty() || xml.empty())

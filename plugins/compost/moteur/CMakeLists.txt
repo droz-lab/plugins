@@ -58,6 +58,7 @@ add_library(compost_moteur STATIC
   src/critique.cpp
   src/messages.cpp
   src/bend.cpp
+  src/grille.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -83,6 +84,7 @@ add_library(compost_moteur STATIC
   include/compost/critique.h
   include/compost/messages.h
   include/compost/bend.h
+  include/compost/grille.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -133,6 +135,7 @@ add_executable(compost_moteur_tests
   tests/bend_tests.cpp
   tests/nappe_tests.cpp
   tests/contrechant_tests.cpp
+  tests/grille_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
