@@ -7,11 +7,13 @@ v0.6 (2026-12-07) : evolution par memoire et roles entre courbes (choix de Zomba
 les ecosystemes type Lotka-Volterra viendront plus tard).
 v0.7 (2026-12-08) : demandes de Zomban : tilt, variations sur la fin seulement, parties A a D, la courbe reste
 dans sa famille (bouton pour en changer), ALL MUTE / ALL SOLO / ALL EVOL, annuler partout, ensembles (presets complets).
+v0.8 (2026-12-08) : choix de Zomban : 1A (modes d'evolution sur toutes les courbes), 2B (un seul type de preset + modes),
+3A (apercu de la sortie en 2e trait), 4A (modes puis ecosystemes) ; premiers ecosystemes ; fenetre redimensionnable.
 -->
 
 ## Intention
 
-Faire bouger les réglages d'un synthé et de ses effets avec des courbes calées au tempo, sans passer par les CC : on charge le synthé (et ses effets) dans Courbes, on arme « Map », on touche un potard, et il devient une courbe. Une courbe au départ, un bouton + jusqu'à 8. Les courbes viennent de familles de formes (rampes, pompes, gates, organique, saccades, glissés acides...) et évoluent toutes seules d'une génération à l'autre en restant dans leur famille ; on change de famille seulement d'un clic. Chaque courbe se souvient de ses générations passées, même dessinées à la main : elle y revient comme à un refrain, et on peut épingler un motif qu'on aime. Les courbes s'écoutent entre elles : l'une suit l'autre, lui répond, va à l'opposé ou la rejoue en canon. On peut ne faire varier que la fin d'une courbe (le début reste fixe), la pencher vers le haut ou le bas (tilt), garder quatre parties A à D (couplet, refrain...) et y revenir d'un clic ou par automation, et partir d'ensembles tout prêts ou enregistrés. Pour la compo et le live, dans Bitwig d'abord, Ableton aussi.
+Faire bouger les réglages d'un synthé et de ses effets avec des courbes calées au tempo, sans passer par les CC : on charge le synthé (et ses effets) dans Courbes, on arme « Map », on touche un potard, et il devient une courbe. Une courbe au départ, un bouton + jusqu'à 8. Les courbes viennent de familles de formes (rampes, pompes, gates, organique, saccades, glissés acides...) et évoluent toutes seules d'une génération à l'autre en restant dans leur famille ; on change de famille seulement d'un clic. Chaque courbe se souvient de ses générations passées, même dessinées à la main : elle y revient comme à un refrain, et on peut épingler un motif qu'on aime. Les courbes s'écoutent entre elles : l'une suit l'autre, lui répond, va à l'opposé ou la rejoue en canon. On peut ne faire varier que la fin d'une courbe (le début reste fixe), la pencher vers le haut ou le bas (tilt), garder quatre parties A à D (couplet, refrain...) et y revenir d'un clic ou par automation, et partir d'ensembles tout prêts ou enregistrés. Des modes d'évolution (Dialogue, Miroir, Canon, Refrain...) règlent d'un coup toutes les courbes, et des écosystèmes inspirés du vivant (proie-prédateur, ronde, synchronisation) les font vivre ensemble. Pour la compo et le live, dans Bitwig d'abord, Ableton aussi.
 
 ## References d'ecoute
 
@@ -27,6 +29,8 @@ Faire bouger les réglages d'un synthé et de ses effets avec des courbes calée
 - La valeur est réévaluée tous les 32 échantillons ; la chaîne hébergée est traitée par tranches de 32 échantillons au plus, pour qu'elle reçoive la modulation sans escalier.
 - Évolution : toutes les N itérations ou toutes les N mesures, une nouvelle génération est tirée dans la même famille (garder, revenir, varier). « Autre famille » (ou la liste des familles) est le seul moyen de changer de famille : la mémoire, les motifs épinglés, « Revenir » et les rôles restent dans la famille en cours.
 - Varier (zone) : toute la courbe, ou seulement la dernière moitié, le dernier quart ou le dernier huitième. Le début reste celui de la courbe de départ, la fin change.
+- Écosystème (global) : à chaque instant, une énergie par courbe (son ampleur : 1 = toute la courbe, vers 0 = elle se retire vers le bas) et, en Synchronisation, un décalage de lecture. C'est une fonction de la position dans le morceau (Cycle = durée d'un tour en générations), donc la même à chaque lecture et à l'export. Vie = à quel point il agit. Énergie appliquée après le Tilt, avant Minimum / Maximum.
+- Modes d'évolution : un choix règle d'un coup, pour toutes les courbes ouvertes, les chances (garder, revenir, varier), l'évolution allumée, le rôle (la courbe 1 libre, les suivantes écoutent la précédente), le couplage, le grain et la zone.
 - Parties A à D : chaque partie garde les courbes jouées de toutes les courbes ouvertes. Le réglage « Partie » (automatisable) y ramène toutes les courbes d'un coup, au bloc suivant.
 - Mémoire : les 32 dernières générations de chaque courbe et jusqu'à 4 motifs épinglés. « Revenir » rejoue un souvenir (motif épinglé, ancienne génération ou courbe de départ). « Varier » sur une courbe dessinée ou retouchée à la main la déforme doucement (le Grain dit si on touche la forme d'ensemble ou le détail) au lieu de la remplacer par une courbe de sa famille.
 - Rôle : après son tirage, une courbe peut se rapprocher d'une courbe de référence selon son rôle (Unisson, Suiveuse, Réponse, Contraire, Canon, Écho), d'autant plus que le Couplage est haut.
@@ -35,7 +39,7 @@ Faire bouger les réglages d'un synthé et de ses effets avec des courbes calée
 
 ## Reglages en facade
 
-Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8_...`). Derrière : Mute, Solo, Grille, Ternaire, Décalage, Sortie CC (`o1_sortie_cc`), Numéro et canal de CC, Swing, Départ, Fondu, Cadenas, les réglages d'Évolution, et pour la mémoire et le rôle : Référence (`o1_reference`, la courbe écoutée : Précédente ou Courbe 1 à 8) et Grain (`o1_grain`, ce que « Varier » déforme sur une courbe dessinée : la forme d'ensemble ou le détail). En v0.7 : Tilt (`o1_tilt`, -100 à 100 %, 0 par défaut : la courbe passe plus de temps en haut ou en bas), Varier (`o1_zone` : Toute la courbe, Dernière moitié, Dernier quart, Dernier huitième ; seule la fin évolue) et Partie (`partie` : Aucune, A, B, C, D ; rappelle une partie enregistrée).
+Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8_...`). Derrière : Mute, Solo, Grille, Ternaire, Décalage, Sortie CC (`o1_sortie_cc`), Numéro et canal de CC, Swing, Départ, Fondu, Cadenas, les réglages d'Évolution, et pour la mémoire et le rôle : Référence (`o1_reference`, la courbe écoutée : Précédente ou Courbe 1 à 8) et Grain (`o1_grain`, ce que « Varier » déforme sur une courbe dessinée : la forme d'ensemble ou le détail). En v0.7 : Tilt (`o1_tilt`, -100 à 100 %, 0 par défaut : la courbe passe plus de temps en haut ou en bas), Varier (`o1_zone` : Toute la courbe, Dernière moitié, Dernier quart, Dernier huitième ; seule la fin évolue) et Partie (`partie` : Aucune, A, B, C, D ; rappelle une partie enregistrée). En v0.8 : Écosystème (`eco_type` : Aucun, Proie-prédateur, Ronde, Synchronisation), Cycle (`eco_cycle`, 2 à 64 générations par tour, 16) et Vie (`eco_vie`, 0 à 100 %, 50 %).
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -63,6 +67,8 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - Ensemble (preset de tout Courbes) : courbes, seeds, réglages, rôles, parties, motifs épinglés. La chaîne hébergée, les cibles Map, la Sortie CC, le numéro et le canal de CC ne bougent pas. Fichier illisible : message, rien ne change.
 - Annuler / Rétablir (Ctrl+Z, Ctrl+Maj+Z) : 60 pas, pour les courbes et tous les réglages, gardés quand on ferme la fenêtre (pas avec le projet). La chaîne hébergée n'est pas concernée. Une modification d'automation par le DAW compte aussi comme un pas.
 - VST3 installés hors du dossier standard : Courbes cherche aussi dans le dossier choisi dans le Droz Software Center et dans les dossiers ajoutés à la main (menu d'un emplacement > Dossiers de recherche), retenus pour tous les projets. « Chercher à nouveau » relit les dossiers après une installation. Les appareils natifs du DAW (Bitwig, Ableton) ne sont pas des VST3 : ils n'apparaissent jamais.
+- Écosystème avec une seule courbe ouverte : Ronde et Synchronisation ne font rien ; Proie-prédateur fait vivre la courbe 1 comme une proie. Changement d'écosystème ou de Vie pendant la lecture : l'énergie glisse en 80 ms, sans clic.
+- Fenêtre : redimensionnable de 840 x 600 à 2800 x 2000 ; tout grandit ou rapetisse d'un bloc (100 % = 1400 x 1000), la taille est gardée avec le projet.
 - Plugin hébergé chargé ou retiré pendant la lecture : la chaîne est échangée sans attendre côté audio ; au pire un bloc de silence.
 
 ## Qualite attendue
@@ -87,7 +93,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - AU, CLAP, VST2 dans la chaîne hébergée : VST3 seulement.
 - CC 14 bits.
 - Plusieurs réglages pilotés par une même courbe : une courbe = un réglage, comme Stride.
-- Écosystèmes (proie-prédateur, ronde, synchronisation, nuée...) : plus tard.
+- Autres écosystèmes (nuée, chaos doux, ressort, contagion, tension), phrases A A B A, apprentissage du geste : plus tard.
 - Piloter directement les appareils natifs de Bitwig (Tool, EQ+...) : impossible depuis un VST3. On allume « Sortie CC » et on utilise le modulateur MIDI de Bitwig sur l'appareil.
 - Glisser un plugin déjà ouvert dans le DAW : impossible en VST3 (chaque plugin est isolé). On glisse son fichier `.vst3` ou un preset `.vstpreset`.
 
@@ -101,4 +107,6 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - SUPPOSE : « Revenir » choisit un motif épinglé 6 fois sur 10 s'il y en a, sinon une ancienne génération (les récentes plus souvent) ou la courbe de départ.
 - SUPPOSE : une partie garde les courbes jouées (pas les réglages) ; un ensemble garde tout sauf ce qui branche Courbes au projet (chaîne, cibles, sortie CC).
 - SUPPOSE : 7 ensembles de départ Droz ; ceux de l'utilisateur sont des fichiers `.courbes` dans le dossier de données « Droz/Droz Courbes/Ensembles ».
+- SUPPOSE : l'énergie d'un écosystème joue sur l'ampleur (la courbe se retire vers le bas), pas sur la densité de mouvements.
+- SUPPOSE : en Proie-prédateur, les courbes 1, 3, 5, 7 sont des proies et 2, 4, 6, 8 leurs prédatrices, par paires.
 - Pas encore testé dans Bitwig ni Ableton : hébergement, Map, fenêtres des plugins hébergés.

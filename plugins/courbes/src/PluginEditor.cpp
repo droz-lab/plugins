@@ -430,6 +430,49 @@ juce::Path VueCourbe::chemin (const courbes::Courbe& c) const
     return trait;
 }
 
+void VueCourbe::setSortie (const Sortie& s)
+{
+    if (s == sortie)
+        return;
+    sortie = s;
+    repaint();
+}
+
+juce::Path VueCourbe::cheminSortie (const courbes::Courbe& c) const
+{
+    // Meme chaine que le fil audio : position + decalage -> courbe -> tilt -> min / max -> lissage (un pole).
+    constexpr int n = 600;
+    std::array<float, n> v {};
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = (static_cast<float> (i) + 0.5f) / static_cast<float> (n);
+        const float brut = courbes::tilter (c.valeur (x + sortie.decalage), sortie.tilt);
+        v[static_cast<size_t> (i)] = sortie.bas + (sortie.haut - sortie.bas) * brut;
+    }
+    if (sortie.lissage > 1.0e-5f)
+    {
+        const float a = std::exp (-1.0f / (sortie.lissage * static_cast<float> (n)));
+        float y = v[n - 1];
+        for (int tour = 0; tour < 3; ++tour) // le cycle boucle : quelques tours pour le regime etabli
+            for (int i = 0; i < n; ++i)
+            {
+                y = v[static_cast<size_t> (i)] + a * (y - v[static_cast<size_t> (i)]);
+                if (tour == 2)
+                    v[static_cast<size_t> (i)] = y;
+            }
+    }
+    juce::Path p;
+    for (int i = 0; i < n; ++i)
+    {
+        const auto e = versEcran ((static_cast<float> (i) + 0.5f) / static_cast<float> (n), v[static_cast<size_t> (i)]);
+        if (i == 0)
+            p.startNewSubPath (e);
+        else
+            p.lineTo (e);
+    }
+    return p;
+}
+
 void VueCourbe::paint (juce::Graphics& g)
 {
     const auto z = zone();
@@ -486,9 +529,30 @@ void VueCourbe::paint (juce::Graphics& g)
         g.strokePath (chemin (jouee), juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
+    const auto& lue = afficheJouee ? jouee : principale;
+
+    // v0.8 : la sortie reelle (decalee, penchee, bornee, lissee), en trait clair par-dessus la courbe dessinee.
+    const bool sortieNeutre = std::abs (sortie.decalage) < 1.0e-4f && sortie.bas < 1.0e-4f && sortie.haut > 0.9999f
+                              && std::abs (sortie.tilt) < 1.0e-4f && sortie.lissage < 2.0e-3f;
+    if (! sortieNeutre)
+    {
+        for (const float niveau : { sortie.bas, sortie.haut })
+        {
+            const float y = versEcran (0.0f, niveau).y;
+            g.setColour (palette::lecture.withAlpha (0.35f));
+            const float tirets[] = { 6.0f, 4.0f };
+            g.drawDashedLine ({ z.getX(), y, z.getRight(), y }, tirets, 2, 1.0f);
+        }
+        g.setColour (palette::lecture.withAlpha (0.95f));
+        g.strokePath (cheminSortie (lue), juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (palette::texteDoux);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (juce::String::fromUTF8 ("trait clair : ce qui sort (décalage, min / max, tilt, lissage)"),
+                    z.reduced (8.0f, 4.0f).removeFromBottom (14.0f), juce::Justification::bottomRight, false);
+    }
+
     // Tete de lecture de l'onglet principal.
     const float lecture = calques[static_cast<size_t> (actif)].lecture;
-    const auto& lue = afficheJouee ? jouee : principale;
     const auto tete = versEcran (lecture, lue.valeur (lecture));
     g.setColour (palette::accent.withAlpha (0.6f));
     g.drawVerticalLine (juce::roundToInt (tete.x), z.getY(), z.getBottom());
@@ -1073,8 +1137,23 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         reference.addItem ("Courbe " + juce::String (k + 1), k + 2);
     reference.setTooltip (T ("La courbe que celle-ci écoute pour son rôle. Précédente : celle juste avant."));
     addAndMakeVisible (reference);
-    preparerReglette (couplage, T ("Couplage"), T ("À quel point la courbe obéit à son rôle : bas = elle garde sa personnalité, haut = presque une copie transformée."), 46);
-    preparerReglette (grain, T ("Grain"), T ("Ce que Varier déforme sur une courbe dessinée à la main : bas = la forme d'ensemble, haut = le détail nerveux."), 46);
+    preparerReglette (couplage, T ("Couplage"), T ("À quel point la courbe obéit à son rôle. 0 % : elle garde sa forme. 50 % : moitié elle, moitié la courbe écoutée. 100 % : une copie transformée de la courbe écoutée (inversée en Contraire, décalée en Réponse...)."), 46);
+    preparerReglette (grain, T ("Grain"), T ("Pour une courbe dessinée à la main, ce que Varier déforme. Bas : les grandes bosses ondulent doucement. Haut : seuls les petits détails tremblent, la silhouette reste. Sans effet sur une courbe de famille."), 46);
+    preparerBouton (aideMemoire, "?", T ("Explications : rôle, écoute, varier, couplage, grain."), [this]
+                    {
+                        montrerAide (aideMemoire,
+                            T ("RÔLE : comment cette courbe réagit à la courbe qu'elle écoute, à chaque nouvelle génération.\n"
+                               "  Libre : elle n'écoute personne.  Unisson : elle la copie.  Suiveuse : elle la suit de loin, en plus petit.\n"
+                               "  Réponse : elle rejoue sa forme une demi-courbe plus tard (question / réponse).\n"
+                               "  Contraire : elle monte quand l'autre descend.  Canon : elle rejoue ce que l'autre vient de jouer.  Écho : pareil, adouci.\n\n"
+                               "ÉCOUTE : la courbe écoutée (Précédente = celle juste à gauche).\n\n"
+                               "COUPLAGE : à quel point elle obéit à son rôle.\n"
+                               "  0 % : elle garde sa forme.  50 % : moitié elle, moitié l'autre.  100 % : une copie transformée de l'autre.\n\n"
+                               "GRAIN : agit quand Varier touche une courbe dessinée à la main.\n"
+                               "  Bas : la forme d'ensemble ondule doucement (les grandes bosses bougent).\n"
+                               "  Haut : seuls les petits détails tremblent, la silhouette reste.\n\n"
+                               "VARIER : où l'évolution a le droit de changer la courbe. Dernier quart : le début reste fixe, seule la fin bouge."));
+                    });
     preparerBouton (epingler, T ("Épingler"), T ("Garde la courbe en cours comme motif : Revenir y reviendra, comme à un refrain (4 motifs au plus)."),
                     [this]
                     {
@@ -1443,9 +1522,56 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (vueProchaine);
     preparerNom (titreReglages, {});
     titreReglages.setColour (juce::Label::textColourId, palette::texte);
-    for (int i = 0; i < 3; ++i)
-        preparerBouton (styles[static_cast<size_t> (i)], T (courbes::styleEvolution (i).nom),
-                        T ("Règle toutes les chances d'un coup. Tu peux affiner ensuite."), [this, i] { appliquerStyle (i); });
+    preparerNom (nomEco, T ("Écosystème"));
+    nomEco.setColour (juce::Label::textColourId, palette::texte);
+    for (int k = 0; k < courbes::ecosysteme::nombre; ++k)
+        eco.addItem (T (courbes::ecosysteme::nom (k)), k + 1);
+    {
+        juce::String aideTypes = T ("Fait vivre toutes les courbes ouvertes ensemble : qui prend de l'ampleur, qui se retire, et quand.\n");
+        for (int k = 1; k < courbes::ecosysteme::nombre; ++k)
+            aideTypes << "\n" << T (courbes::ecosysteme::nom (k)) << " : " << T (courbes::ecosysteme::aide (k));
+        eco.setTooltip (aideTypes);
+    }
+    attacheEco = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.apvts, "eco_type", eco);
+    eco.onChange = [this]
+    {
+        aideEco.setText (T (courbes::ecosysteme::aide (eco.getSelectedId() - 1)), juce::dontSendNotification);
+    };
+    addAndMakeVisible (eco);
+    preparerNom (aideEco, T (courbes::ecosysteme::aide (juce::roundToInt (processor.apvts.getRawParameterValue ("eco_type")->load()))));
+    aideEco.setColour (juce::Label::textColourId, palette::texteDoux);
+    preparerReglette (ecoCycle, T ("Cycle"), T ("Durée d'un tour de l'écosystème, en générations (voir « Évolution : tous les »). Long = changements lents."), 40);
+    preparerReglette (ecoVie, T ("Vie"), T ("À quel point l'écosystème agit. 0 % : rien. 100 % : une courbe peut disparaître complètement quand elle se retire."), 30);
+    ecoCycle.attache = std::make_unique<AttacheSlider> (processor.apvts, "eco_cycle", ecoCycle.slider);
+    ecoVie.attache = std::make_unique<AttacheSlider> (processor.apvts, "eco_vie", ecoVie.slider);
+    ecoCycle.slider.setDoubleClickReturnValue (true, 16.0);
+    ecoVie.slider.setDoubleClickReturnValue (true, 50.0);
+
+    preparerNom (nomModes, T ("Mode"));
+    {
+        const auto noms = PluginProcessor::nomsModesEvolution();
+        juce::String aideModes = T ("Règle d'un coup toutes les courbes ouvertes : chances (garder, revenir, varier), mémoire et rôles. "
+                                    "Allume aussi leur évolution. Tu peux affiner ensuite.\n");
+        for (int m = 0; m < noms.size(); ++m)
+        {
+            modes.addItem (noms[m], m + 1);
+            aideModes << "\n" << noms[m] << " : " << PluginProcessor::aideModeEvolution (m);
+        }
+        modes.setTextWhenNothingSelected (T ("Choisir un mode d'évolution…"));
+        modes.setTooltip (aideModes);
+        modes.setSelectedId (processor.modeEvolution.load() + 1, juce::dontSendNotification);
+        modes.onChange = [this]
+        {
+            const int m = modes.getSelectedId() - 1;
+            if (m < 0)
+                return;
+            memoriser();
+            processor.appliquerModeEvolution (m);
+            majEvolution (true);
+            message (T ("Mode ") + modes.getText() + " : " + PluginProcessor::aideModeEvolution (m));
+        };
+        addAndMakeVisible (modes);
+    }
     preparerNom (nomCycles, {});
     rythme.addItemList ({ T ("Chaque itération"), T ("Toutes les N mesures") }, 1);
     rythme.setTooltip (T ("Quand l'évolution tire au sort. Chaque itération : à la fin de chaque cycle de la courbe, quelle que soit sa longueur. "
@@ -1538,7 +1664,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     setLookAndFeel (&style); // apres avoir ajoute les controles (docs/PIEGES.md)
     lierOnglet (processor.ongletAffiche.load());
     setResizable (true, true);
-    setResizeLimits (1200, 900, 2400, 1600);
+    setResizeLimits (840, 600, 2800, 2000); // v0.8 : de 60 % a 200 % (tout grandit ou rapetisse d'un bloc)
     setSize (width, height);
     ready = true;
     timerCallback(); // premier affichage complet, sans attendre le minuteur
@@ -1899,6 +2025,17 @@ void PluginEditor::reprendreCourbe()
     vue.setCourbe (onglet, processor.getCourbe (onglet));
     afficherReglages();
     majTitreMembre();
+}
+
+void PluginEditor::montrerAide (juce::Component& depuis, const juce::String& texte)
+{
+    auto etiquette = std::make_unique<juce::Label>();
+    etiquette->setText (texte, juce::dontSendNotification);
+    etiquette->setFont (droz::ui::body (13.0f));
+    etiquette->setJustificationType (juce::Justification::topLeft);
+    etiquette->setColour (juce::Label::textColourId, palette::texte);
+    etiquette->setSize (560, 330);
+    juce::CallOutBox::launchAsynchronously (std::move (etiquette), depuis.getScreenBounds(), nullptr);
 }
 
 void PluginEditor::majTous()
@@ -2303,6 +2440,16 @@ void PluginEditor::timerCallback()
     generations.lire();
     majTous();
     majParties(); // partie en cours (automation comprise), parties pleines, nom de l'ensemble
+    {
+        VueCourbe::Sortie so;
+        so.decalage = processor.valeur (onglet, "phase") * 0.01f;
+        so.bas = processor.valeur (onglet, "min") * 0.01f;
+        so.haut = processor.valeur (onglet, "max") * 0.01f;
+        so.tilt = processor.valeur (onglet, "tilt") * 0.01f;
+        const double cycleMs = processor.cycleNoires (onglet, processor.noiresParMesure.load()) * 60000.0 / juce::jmax (10.0, processor.tempoAffiche.load());
+        so.lissage = cycleMs > 0.0 ? static_cast<float> (processor.valeur (onglet, "lissage") / cycleMs) : 0.0f;
+        vue.setSortie (so);
+    }
     boutonAnnuler.setEnabled (processor.peutAnnuler());
     boutonRetablir.setEnabled (processor.peutRetablir());
     if (processor.getNbEpingles (onglet) != nbEpinglesConnu)
@@ -2310,7 +2457,7 @@ void PluginEditor::timerCallback()
     if (texteMessage.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > finMessage && ! processor.modeMap.load())
     {
         texteMessage.clear();
-        repaint (zonePied);
+        repaintLogique (zonePied);
     }
 
     // Courbe changee ailleurs (projet recharge, preset du DAW) : on la reprend.
@@ -2407,12 +2554,14 @@ void PluginEditor::timerCallback()
 void PluginEditor::paint (juce::Graphics& g)
 {
     g.fillAll (palette::fond);
-    droz::ui::drawHeader (g, getLocalBounds(), "Courbes", JucePlugin_VersionString);
+    g.addTransform (juce::AffineTransform::scale (zoom));
+    const juce::Rectangle<int> logique (0, 0, juce::roundToInt (static_cast<float> (getWidth()) / zoom), juce::roundToInt (static_cast<float> (getHeight()) / zoom));
+    droz::ui::drawHeader (g, logique, "Courbes", JucePlugin_VersionString);
     juce::String pied = texteMessage;
     if (pied.isEmpty())
         pied = T ("Glisser un point : déplacer  ·  Sur la ligne : courber  ·  Dans le vide : sélectionner  ·  Double-clic : ajouter / supprimer  ·  "
                   "Clic droit : forme  ·  Maj : sans aimant");
-    droz::ui::drawFooter (g, getLocalBounds(), pied);
+    droz::ui::drawFooter (g, logique, pied);
     if (! zoneChaine.isEmpty())
     {
         g.setColour (palette::texteDoux);
@@ -2427,7 +2576,7 @@ void PluginEditor::message (const juce::String& texte)
 {
     texteMessage = texte;
     finMessage = juce::Time::getMillisecondCounterHiRes() + 5000.0;
-    repaint (zonePied);
+    repaintLogique (zonePied);
 }
 
 void PluginEditor::majChaine()
@@ -2757,7 +2906,10 @@ void PluginEditor::resized()
     }
 
     namespace m = droz::ui::metrics;
-    auto area = getLocalBounds();
+    // Taille logique : au moins 1400 x 1000, le reste de la fenetre est une mise a l'echelle.
+    zoom = juce::jlimit (0.6f, 2.0f, juce::jmin (static_cast<float> (getWidth()) / 1400.0f, static_cast<float> (getHeight()) / 1000.0f));
+    const juce::Rectangle<int> logique (0, 0, juce::roundToInt (static_cast<float> (getWidth()) / zoom), juce::roundToInt (static_cast<float> (getHeight()) / zoom));
+    auto area = logique;
     area.removeFromTop (m::header);
     zonePied = area.removeFromBottom (m::footer);
     area.reduce (m::margin, 10);
@@ -2769,6 +2921,11 @@ void PluginEditor::resized()
         ligne.removeFromLeft (64);
         boutonPanneau.setBounds (ligne.removeFromRight (96).reduced (0, 2));
         ligne.removeFromRight (10);
+        // v0.8 : Annuler / Retablir en haut : ils valent pour tout Courbes, pas seulement la courbe.
+        boutonRetablir.setBounds (ligne.removeFromRight (36));
+        ligne.removeFromRight (4);
+        boutonAnnuler.setBounds (ligne.removeFromRight (36));
+        ligne.removeFromRight (12);
         for (auto* b : { &toutEvol, &toutSolo, &toutMute })
         {
             b->setBounds (ligne.removeFromRight (82).reduced (0, 2));
@@ -2823,24 +2980,35 @@ void PluginEditor::resized()
     area.removeFromTop (10);
 
     // Grand visuel des generations, sur toute la largeur.
-    zoneVisuel = area.removeFromTop (juce::jlimit (150, 260, area.getHeight() * 26 / 100));
-    generations.setBounds (zoneVisuel);
+    // v0.8 : ecosysteme et generations visibles, sur une ligne au-dessus du grand visuel.
     {
-        auto coin = zoneVisuel.reduced (8, 4).removeFromTop (22);
-        iterations.setBounds (coin.removeFromRight (56));
-        nomIterations.setBounds (coin.removeFromRight (140));
+        zoneEco = area.removeFromTop (26);
+        auto ligne = zoneEco;
+        nomEco.setBounds (ligne.removeFromLeft (84));
+        eco.setBounds (ligne.removeFromLeft (170).reduced (0, 1));
+        ligne.removeFromLeft (12);
+        placer (ecoCycle, ligne.removeFromLeft (190), true, 40);
+        ligne.removeFromLeft (12);
+        placer (ecoVie, ligne.removeFromLeft (180), true, 30);
+        ligne.removeFromLeft (12);
+        iterations.setBounds (ligne.removeFromRight (56).reduced (0, 1));
+        nomIterations.setBounds (ligne.removeFromRight (140));
         nomIterations.setJustificationType (juce::Justification::centredRight);
+        aideEco.setBounds (ligne);
     }
+    area.removeFromTop (6);
+    zoneVisuel = area.removeFromTop (juce::jlimit (140, 260, area.getHeight() * 21 / 100));
+    generations.setBounds (zoneVisuel);
     area.removeFromTop (10);
 
     // Panneau Evolution a droite (masquable).
     const bool panneau = processor.panneauEvolution.load();
     for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nomSuite, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                              &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
-                                                             &titreReglages, &styles[0], &styles[1], &styles[2], &rythme, &cycles, &nomCycles,
+                                                             &titreReglages, &modes, &nomModes, &rythme, &cycles, &nomCycles,
                                                              &mesuresEvo, &titreIssues, &cadenas, &seedDepart, &fondu.slider, &fondu.nom, &titreHistorique,
                                                              &titreMemoire, &nomRole, &role, &nomReference, &reference, &nomZone, &zone, &couplage.slider, &couplage.nom,
-                                                             &grain.slider, &grain.nom, &epingler, &oublierMemoire })
+                                                             &grain.slider, &grain.nom, &epingler, &oublierMemoire, &aideMemoire })
         c->setVisible (panneau);
     for (int i = 0; i < static_cast<int> (issues.size()); ++i)
         for (auto* c : std::initializer_list<juce::Component*> { &issues[static_cast<size_t> (i)].nom, &issues[static_cast<size_t> (i)].pourcent,
@@ -2907,11 +3075,8 @@ void PluginEditor::resized()
         e.removeFromTop (6);
         titreReglages.setBounds (e.removeFromTop (18));
         ligne = e.removeFromTop (26);
-        {
-            const int w = ligne.getWidth() / 3;
-            for (auto& st : styles)
-                st.setBounds (ligne.removeFromLeft (w).reduced (2, 0));
-        }
+        nomModes.setBounds (ligne.removeFromLeft (44));
+        modes.setBounds (ligne.reduced (2, 0));
         e.removeFromTop (6);
         ligne = e.removeFromTop (24);
         rythme.setBounds (ligne.removeFromLeft (150));
@@ -2933,7 +3098,11 @@ void PluginEditor::resized()
             l.slider.setBounds (ligne);
         }
         e.removeFromTop (12);
-        titreMemoire.setBounds (e.removeFromTop (18));
+        {
+            auto titre = e.removeFromTop (20);
+            aideMemoire.setBounds (titre.removeFromRight (24).reduced (0, 1));
+            titreMemoire.setBounds (titre);
+        }
         ligne = e.removeFromTop (24);
         nomRole.setBounds (ligne.removeFromLeft (40));
         role.setBounds (ligne.removeFromLeft (118));
@@ -2981,10 +3150,6 @@ void PluginEditor::resized()
     area.removeFromTop (6);
     {
         auto ligne = area.removeFromTop (28);
-        boutonAnnuler.setBounds (ligne.removeFromLeft (38));
-        ligne.removeFromLeft (4);
-        boutonRetablir.setBounds (ligne.removeFromLeft (38));
-        ligne.removeFromLeft (12);
         boutonCrayon.setBounds (ligne.removeFromLeft (74));
         ligne.removeFromLeft (12);
         for (auto* b : { &boutonInverser, &boutonRetourner })
@@ -3054,4 +3219,8 @@ void PluginEditor::resized()
     area.removeFromBottom (8);
     area.removeFromTop (6);
     vue.setBounds (area);
+    const auto echelle = juce::AffineTransform::scale (zoom);
+    for (auto* c : getChildren())
+        if (c != resizableCorner.get() && c != &infobulles)
+            c->setTransform (echelle);
 }

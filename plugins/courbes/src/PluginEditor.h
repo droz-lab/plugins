@@ -124,6 +124,14 @@ public:
     void setActif (int onglet);
     /** Courbe jouee par l'evolution sur l'onglet principal (dessinee par-dessus), sinon nullptr. */
     void setJouee (const courbes::Courbe* c);
+    /** v0.8 : ce que la courbe envoie vraiment (Decalage, Tilt, Minimum / Maximum, Lissage), dessine par-dessus. */
+    struct Sortie
+    {
+        float decalage = 0.0f, bas = 0.0f, haut = 1.0f, tilt = 0.0f;
+        float lissage = 0.0f; // constante de temps, en fraction du cycle
+        bool operator== (const Sortie&) const = default;
+    };
+    void setSortie (const Sortie& s);
     void setLecture (int onglet, float phase);
     void setGrille (double cases, double casesParTemps, double casesParMesure);
     void setAimant (bool a) noexcept { aimant = a; }
@@ -197,6 +205,8 @@ private:
     int actif = 0;
     courbes::Courbe jouee;
     bool afficheJouee = false;
+    Sortie sortie;
+    juce::Path cheminSortie (const courbes::Courbe&) const;
     double cases = 16.0, casesParTemps = 4.0, casesParMesure = 16.0;
     bool aimant = true, crayon = false, insectes = true;
     std::vector<juce::Point<float>> trace; // trait du crayon, en coordonnees courbe
@@ -367,7 +377,8 @@ private:
     juce::ComboBox role, reference;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheRole, attacheReference;
     Reglette couplage, grain;
-    juce::TextButton epingler, oublierMemoire;
+    juce::TextButton epingler, oublierMemoire, aideMemoire;
+    void montrerAide (juce::Component& depuis, const juce::String& texte);
     int nbEpinglesConnu = -1;
     void majEpingles();
 
@@ -420,7 +431,17 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheRythme;
     MiniVue vueJouee, vueProchaine;
     Reglette coherence;
-    std::array<juce::TextButton, 3> styles;
+    // v0.8 : ecosystemes (toutes les courbes ensemble).
+    juce::Label nomEco, aideEco;
+    juce::ComboBox eco;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheEco;
+    Reglette ecoCycle, ecoVie;
+    juce::Rectangle<int> zoneEco;
+    // v0.8 : la fenetre se redimensionne d'un bloc : tout est dessine a l'echelle `zoom` (1 = 1400 x 1000).
+    float zoom = 1.0f;
+    void repaintLogique (juce::Rectangle<int> r) { repaint (r.toFloat().transformedBy (juce::AffineTransform::scale (zoom)).getSmallestIntegerContainer()); }
+    juce::ComboBox modes; // v0.8 : modes d'evolution (remplacent Stable / Evolutif / Chaotique)
+    juce::Label nomModes;
     juce::Slider cycles { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };
     std::array<LigneEvo, 5> issues; // garder, revenir, varier, changer, intensite
     std::array<LigneEvo, courbes::nombreFamilles> poids;

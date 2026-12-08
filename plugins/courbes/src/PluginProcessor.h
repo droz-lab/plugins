@@ -5,6 +5,7 @@
 
 #include "Courbe.h"
 #include "Memoire.h"
+#include "Ecosysteme.h"
 #include "Hote.h"
 
 #include <array>
@@ -196,6 +197,11 @@ public:
     int getPartie() const noexcept;
     /** Avance chaque fois que le fil audio a applique une partie. */
     std::atomic<int> partiesAppliquees { 0 };
+    /** v0.8 : modes d'evolution : chances, memoire et roles de toutes les courbes ouvertes d'un coup. */
+    static juce::StringArray nomsModesEvolution();
+    static juce::String aideModeEvolution (int m);
+    void appliquerModeEvolution (int m);
+    std::atomic<int> modeEvolution { -1 }; // dernier mode choisi (affichage), garde avec le projet
     /** Allume ou eteint l'evolution de toutes les courbes ouvertes. */
     void evolutionPourTous (bool allumee);
 
@@ -248,6 +254,8 @@ public:
     std::array<std::atomic<float>, nombreOnglets> phaseAffichee {}, valeurAffichee {};
     std::array<std::atomic<int>, nombreOnglets> ccAffiche {};
     std::atomic<double> noiresParMesure { 4.0 };
+    std::atomic<double> tempoAffiche { 120.0 };
+    std::array<std::atomic<float>, nombreOnglets> energieAffichee {}; // v0.8 : energie de l'ecosysteme (0..1) // v0.8 : pour l'apercu du lissage dans l'editeur
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -279,6 +287,7 @@ private:
         int nbEpingles = 0, versionEpinglesAudio = 0;
         bool joueeDessinee = false, prochaineDessinee = false, baseDessinee = false; // v0.7 : voir Souvenir::dessinee
         droz::Smoother tilt;
+        droz::Smoother energie, decalageEco; // v0.8 : ecosysteme
         bool aPublier = true;
         double phaseLibre = 0.0, positionNote = 0.0;
         droz::Smoother sortie, decalage, bas, haut;
@@ -366,6 +375,7 @@ private:
     void partagerParties(); // sous verrouInterface
     int partieAudio = 0, partiesVuesInterface = 0;
     std::atomic<float>* pPartie = nullptr;
+    std::atomic<float>* pEco = nullptr, *pEcoCycle = nullptr, *pEcoVie = nullptr;
     void timerCallback() override; // remet l'interface a jour apres une partie appliquee par le fil audio
     static bool estDessinee (const courbes::Courbe&, int famille, const courbes::Reglage&) noexcept;
     /** Courbe de reference du role de `t` (-1 : aucune). */

@@ -3,7 +3,7 @@
   "cible": "DrozCourbes",
   "code": "Dro1",
   "type": "instrument",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "auteur": "Zomban",
   "description": "Courbes calees au tempo qui pilotent les reglages d'un synthe et de ses effets charges dedans (Map : toucher un reglage cree sa courbe), rangees par familles qui evoluent, avec sortie MIDI CC en option."
 }
