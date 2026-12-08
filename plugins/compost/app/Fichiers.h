@@ -37,13 +37,19 @@ struct Ouverture
     int tempo = 120, num = 4, den = 4;
 };
 
-/** Ecrit la grille du cycle joue ou la recette du chef (selon l'extension), a cote puis a la place du fichier. */
-inline bool enregistrer (PluginProcessor& p, const juce::File& cible, double tempo, int num, int den, juce::String& erreur)
+/** Ecrit la grille du cycle joue ou la recette du chef (selon l'extension), a cote puis a la place du fichier.
+    "avertissement" (facultatif) : ce que le fichier ne garde pas (une recette n'a ni les durees ni les motifs propres a
+    une case : la grille .txt garde les durees). */
+inline bool enregistrer (PluginProcessor& p, const juce::File& cible, double tempo, int num, int den, juce::String& erreur,
+                         juce::String* avertissement = nullptr)
 {
+    if (avertissement != nullptr)
+        avertissement->clear();
     juce::String texte;
     switch (genreDe (cible))
     {
         case Genre::grille:
+            p.rafraichirTableAffichee(); // la derniere table du chef (la minuterie de l'editeur la releve aussi)
             texte = p.grilleTexte();
             if (texte.isEmpty())
             {
@@ -56,6 +62,24 @@ inline bool enregistrer (PluginProcessor& p, const juce::File& cible, double tem
             texte = p.recetteTexte (tempo, num, den, erreur);
             if (texte.isEmpty())
                 return false;
+            if (avertissement != nullptr)
+            {
+                const auto par = p.parCasesCourantes();
+                const int n = juce::jlimit (0, compost_plugin::accordsMax, juce::roundToInt (p.apvts.getRawParameterValue ("accords")->load()));
+                bool durees = false, motifs = false;
+                for (int i = 0; i < n; ++i)
+                {
+                    durees = durees || par.duree[static_cast<size_t> (i)] != 0;
+                    motifs = motifs || par.motif[static_cast<size_t> (i)] != 0;
+                }
+                if (durees || motifs)
+                    *avertissement = juce::String::fromUTF8 ("Recette enregistrée, sans ")
+                                     + (durees && motifs ? juce::String::fromUTF8 ("les durées ni les motifs propres à certaines cases")
+                                        : durees         ? juce::String::fromUTF8 ("les durées propres à certaines cases")
+                                                         : juce::String::fromUTF8 ("les motifs propres à certaines cases"))
+                                     + juce::String::fromUTF8 (" : une recette ne les porte pas")
+                                     + (durees ? juce::String::fromUTF8 (" (la grille .txt garde les durées).") : juce::String ("."));
+            }
             break;
         case Genre::clip:
         case Genre::inconnu:

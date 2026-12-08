@@ -3,11 +3,10 @@
 Responsable : fx
 
 
-> Chaine 7 au 08/12 : BA1, BA2, BA3, BB (grille texte, 0.1.37) et BC (application autonome, 0.1.38) faites ; suite BD
-> (grille et recette ouvertes dans l'application). Quoi essayer : l'application Compost (dossier `Application` du build,
-> `Compost.exe` sous Windows) : Lecture, Tempo, Mesure, Sortie MIDI vers un synthe ou un bouclage, Carte son pour
-> l'Ecoute, Exporter MIDI (une piste par role). L'installeur Windows la propose (case cochee, PR `commun:` 204). La
-> Release 0.1.37 n'est pas sortie (NOTES.md trop long) : la 0.1.38 la remplace.
+> Chaine 7 au 08/12 : BA1, BA2, BA3, BB (grille texte, 0.1.37), BC (application autonome, 0.1.38) et BD (grille et
+> recette ouvertes et enregistrees dans l'application, 0.1.39) faites ; suite BE (retouches faites dans Live). Quoi
+> essayer : l'application Compost (`Compost.exe`, menu Demarrer > Droz) : Enregistrer > Recette (.json) puis Ouvrir, ou
+> glisser un .json / .txt sur la fenetre ; une grille "i VI | III VII" tapee dans un .txt devient le cycle.
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
@@ -98,6 +97,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail dans `JOURNAL-ETAPES-AA-AO.md`.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.39 (2026-12-08) : etape BD de la chaine 7 (ouvrir et enregistrer une grille .txt et une recette .json dans
+  l'application, glisser-deposer). Detail en fin de fichier.
 - v0.1.38 (2026-12-08) : etape BC de la chaine 7 (application autonome : la fenetre du plugin, un chef seul, transport
   interne, sortie MIDI vers un port, Ecoute sur la carte son, export du cycle en MIDI). Detail en fin de fichier.
 - v0.1.37 (2026-12-08) : etape BB de la chaine 7 (grille texte en degres : moteur 0.34.0, champ "grille" des recettes,
@@ -418,3 +419,23 @@ DECISIONS.md du 02/12 : "Compost en application autonome, choix a").
 - Installeur Windows : PR `commun:` 204, fusionnee (`tools/installeur.iss`, `compilation.yml`) : une case "Installer aussi
   l'application" (cochee par defaut) pose `Compost.exe` dans Program Files\Droz\Compost avec un raccourci dans le menu
   Demarrer ; l'essai de l'installeur verifie qu'elle est posee.
+
+## Etape BD : grille et recette dans l'application (2026-12-08, 0.1.39)
+
+Consigne : `paliers/CHAINE-7.md`, BD. Aucune note de Fx ni reponse dans la boucle a l'ouverture de l'etape.
+
+- `app/Fichiers.h` (sans fenetre, teste) : `ouvrir` et `enregistrer` selon l'extension (.txt grille, .json recette ; .mid :
+  message, relu a l'etape BE). Ecriture a cote puis a la place ; lecture limitee a 1 Mo, CRLF et ligne vide finale
+  toleres (une grille peut s'ecrire une mesure par ligne).
+- Processeur (`src/Recette.cpp`) : `recetteTexte` = `recetteDe` (la recette que le chef compose) dont l'application
+  remplace le tempo et la mesure par ceux de son transport (le plugin garde 120 et 4/4 : il compose sur la grille de
+  l'hote) ; `ouvrirRecette` lit la recette par le moteur (`lireRecette` : champ faux refuse et nomme), refuse un mode
+  hors de la liste du plugin ou un accord illisible sans rien changer, puis pose chaque reglage comme un geste et le
+  cycle de la premiere section (cases imposees, "?" libre, durees "comme la progression", progression choisie oubliee).
+  Ce que le chef ne porte pas est rendu dans une liste et affiche. Rien dans processBlock ni dans l'etat.
+- Barre de l'application : Ouvrir, Enregistrer (menu Recette / Grille), Exporter MIDI sous l'intitule "Fichier" ; Tempo
+  et Sortie MIDI un peu plus etroits pour leur faire place. Glisser-deposer sur toute la fenetre (cadre orange au
+  survol). `Compost --ouvrir f` ou `Compost f` (Ouvrir avec du systeme) ; avec `--capture`, l'image apres ouverture.
+- Le son ne change pas (rien de nouveau dans la composition) : pas de MP3 ; la recette rouverte redonne la meme table.
+- Question ajoutee (FICHE.md, 14) : une recette de plusieurs sections, premiere section seule (actuel) ou une partie de
+  la forme par section.

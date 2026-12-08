@@ -11473,10 +11473,12 @@ void etapeBD()
         p.chef().attendre (20000);
         const auto f = dossier.getChildFile ("grille.txt");
         ok = ok && enregistrer (p, f, 120.0, 4, 4, erreur);
+        p.rafraichirTableAffichee();
         const auto ecrite = p.grilleTexte();
         PluginProcessor q;
         const auto o = ouvrir (q, f);
         q.chef().attendre (20000);
+        q.rafraichirTableAffichee();
         verifier (ok && o.ok && ! o.transport && f.loadFileAsString() == ecrite + "\n" && q.grilleTexte() == ecrite
                       && q.casesSaisies() == p.casesSaisies() && recette (q) == recette (p),
                   "etape BD : grille .txt enregistree puis rouverte (meme grille, memes cases)",
@@ -11512,14 +11514,20 @@ void etapeBD()
         poser (p, "rythme_harmonique", 1.0f);
         poser (p, "texture", 1.0f);
         poser (p, "poids_jazz", 0.6f);
-        juce::String erreur;
-        int position = 0;
-        bool ok = p.appliquerGrille ("i IV | ? v | i | IV", erreur, position);
+        juce::String erreur, avertissement;
+        poser (p, "accords", 4.0f);
+        bool ok = p.saisirCase (0, "i", erreur) && p.saisirCase (1, "IV", erreur) && p.saisirCase (3, "v", erreur);
+        p.chef().attendre (20000);
+        // Une note imposee (etape Z) : elle passe par la recette.
+        p.rafraichirTableAffichee();
+        const int haut = p.tableAffichee().hauteurs[0][3];
+        ok = ok && p.imposerNote (0, 3, p.tableAffichee().hauteurs[0][1] + 12, erreur) && haut > 0;
         p.chef().attendre (20000);
         const auto f = dossier.getChildFile ("recette.json");
-        ok = ok && enregistrer (p, f, 97.0, 3, 4, erreur);
+        ok = ok && enregistrer (p, f, 97.0, 3, 4, erreur, &avertissement) && avertissement.isEmpty()
+             && f.loadFileAsString().contains ("imposees");
         // Le fichier est une recette du moteur : la ligne de commande la lit, tempo et mesure compris.
-        const auto lue = compost::lireRecette (baseEmbarquee(), f.loadFileAsString().toStdString());
+        const auto lue = compost::lireRecette (compost_plugin::baseEmbarquee(), f.loadFileAsString().toStdString());
         ok = ok && lue && lue.valeur->tempo == 97 && compost::numerateurMesure (*lue.valeur) == 3 && compost::denominateurMesure (*lue.valeur) == 4;
         PluginProcessor q;
         const auto o = ouvrir (q, f);
@@ -11529,11 +11537,28 @@ void etapeBD()
                   "etape BD : recette .json enregistree puis rouverte (memes reglages, tempo 97, 3/4, rien de perdu)",
                   erreur + o.message + "\n" + a + "\n" + b + juce::String (lue.erreur));
         // Le son : la meme recette donne la meme table (meme cycle, memes hauteurs).
+        p.rafraichirTableAffichee();
+        q.rafraichirTableAffichee();
         bool memeTable = p.tableAffichee().cases == q.tableAffichee().cases && p.tableAffichee().cases > 0;
         for (int i = 0; memeTable && i < p.tableAffichee().cases; ++i)
             for (int v = 0; v < compost_plugin::voixTable; ++v)
                 memeTable = memeTable && p.tableAffichee().hauteurs[i][v] == q.tableAffichee().hauteurs[i][v];
-        verifier (memeTable, "etape BD : recette rouverte, meme table composee (memes accords, memes hauteurs)");
+        juce::String vu;
+        for (const auto* t : { &p.tableAffichee(), &q.tableAffichee() })
+        {
+            vu << t->cases << " cases :";
+            for (int i = 0; i < t->cases; ++i)
+                vu << " " << t->chiffrages[i] << "(" << t->hauteurs[i][0] << "," << t->hauteurs[i][1] << "," << t->hauteurs[i][2] << "," << t->hauteurs[i][3] << ")";
+            vu << " / ";
+        }
+        verifier (memeTable, "etape BD : recette rouverte, meme table composee (memes accords, memes hauteurs)", vu);
+
+        // Durees propres a une case (grille) : la recette s'enregistre et dit ce qu'elle ne garde pas.
+        int position = 0;
+        const auto f5 = dossier.getChildFile ("durees.json");
+        const bool d = p.appliquerGrille ("i IV | ? v | i | IV", erreur, position) && enregistrer (p, f5, 120.0, 4, 4, erreur, &avertissement);
+        verifier (d && avertissement.contains (juce::String::fromUTF8 ("durées")), "etape BD : recette d'un cycle a durees par case, avertissement",
+                  avertissement + erreur);
 
         // Refus : mode hors du plugin, champ inconnu, fichier .mid : rien ne change, le message le dit.
         const auto avant = recette (q, 97.0, 3, 4);
@@ -11548,16 +11573,18 @@ void etapeBD()
 
         // Ce que le chef ne porte pas est nomme (deux sections, notes imposees).
         const auto f4 = dossier.getChildFile ("deux.json");
-        f4.replaceWithText (R"({ "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 140,
+        f4.replaceWithText (R"({ "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "tempo": 140, "graine": 3,
   "sections": [ { "nom": "A", "mesures": 4, "progression": [ "I", "vi", "IV", "V" ] },
                 { "nom": "B", "mesures": 4, "progression": [ "IV", "V", "I", "I" ] } ] })");
         PluginProcessor r;
         const auto o4 = ouvrir (r, f4);
         r.chef().attendre (20000);
         const auto cases = r.casesSaisies();
-        verifier (o4.ok && o4.tempo == 140 && o4.message.contains ("sections 2") && std::string (cases[0].data()) == "I"
+        verifier (o4.ok && o4.tempo == 140 && o4.message.contains ("section 2") && std::string (cases[0].data()) == "I"
                       && std::string (cases[3].data()) == "V" && juce::roundToInt (r.apvts.getRawParameterValue ("accords")->load()) == 4,
-                  "etape BD : recette de deux sections, la premiere devient le cycle, la seconde est nommee", o4.message);
+                  "etape BD : recette de deux sections, la premiere devient le cycle, la seconde est nommee",
+                  o4.message + " [" + juce::String (cases[0].data()) + " " + juce::String (cases[3].data()) + " "
+                      + juce::String (r.apvts.getRawParameterValue ("accords")->load()) + " " + juce::String (o4.tempo) + "]");
     }
 
     // Toutes les recettes d'ecoute : chacune s'ouvre (ou est refusee avec un message) ; une fois ouverte, la recette du

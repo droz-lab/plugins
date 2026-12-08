@@ -347,10 +347,15 @@ private:
                                 auto cible = f.getResult();
                                 if (! cible.hasFileExtension (ext))
                                     cible = cible.withFileExtension (ext);
-                                juce::String erreur;
+                                juce::String erreur, avertissement;
                                 if (enregistrer (moi->plugin, cible, moi->transport.tempoCourant(), moi->transport.numerateur(),
-                                                 moi->transport.denominateur(), erreur))
+                                                 moi->transport.denominateur(), erreur, &avertissement))
+                                {
                                     moi->dernier = cible;
+                                    if (avertissement.isNotEmpty())
+                                        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
+                                                                                utf8 ("Enregistrement"), avertissement);
+                                }
                                 else
                                     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
                                                                             utf8 ("Enregistrement"), erreur);

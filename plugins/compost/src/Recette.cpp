@@ -192,7 +192,7 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
     // Rythme harmonique (etape AD) : comme le style, un accord par case, ou accelere.
     if (rec.acceleration > 0.0)
         poser ("rythme_harmonique", 2.0f);
-    else if (rec.repetition == 0.0)
+    else if (std::abs (rec.repetition) < 1.0e-12)
         poser ("rythme_harmonique", 1.0f);
     else
     {
@@ -200,7 +200,7 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
         if (rec.repetition > 0.0)
             infos.nonRepris.add (utf8 ("la répétition ") + juce::String (rec.repetition, 2) + utf8 (" (comme le style)"));
     }
-    if (std::abs (rec.cadence - 1.0) > 1.0e-9 && rec.repetition != 0.0)
+    if (std::abs (rec.cadence - 1.0) > 1.0e-9 && std::abs (rec.repetition) > 1.0e-12)
         infos.nonRepris.add (utf8 ("la cadence ") + juce::String (rec.cadence, 2));
     if (rec.phrase > 0)
         infos.nonRepris.add (utf8 ("la phrase de ") + juce::String (rec.phrase) + utf8 (" cases"));
@@ -249,26 +249,68 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
 
     if (cyclePose)
     {
+        // Les notes imposees de la recette (etape Z) : sur les cases dont l'accord est ecrit ; une note repetee aux
+        // passages suivants du cycle est la meme. Une conduite doit exister, sinon elles sont nommees et laissees.
+        compost_plugin::ParCase par {};
+        int gardees = 0, laissees = 0;
+        {
+            Reglages avec = cible;
+            avec.accords = accords;
+            avec.cases = cases;
+            avec.choix = {};
+            avec.parCase = {};
+            for (const auto& n : rec.imposees)
+            {
+                const int i = n.accord % std::max (1, accords);
+                const bool connue = n.voix >= 0 && n.voix < voixTable && n.hauteur > 0 && n.hauteur < 128 && avec.imposee (i);
+                const auto cle = connue ? cleDeNote (avec, i) : std::string();
+                if (cle.empty() || cle.size() >= static_cast<size_t> (chiffrageMax))
+                {
+                    ++laissees;
+                    continue;
+                }
+                auto& h = par.note[static_cast<size_t> (i)][static_cast<size_t> (n.voix)];
+                if (n.accord >= accords && h == n.hauteur)
+                    continue; // la meme note au passage suivant du cycle
+                if (h != 0 && h != n.hauteur)
+                {
+                    ++laissees;
+                    continue;
+                }
+                h = static_cast<std::uint8_t> (n.hauteur);
+                saisir (par.noteSur[static_cast<size_t> (i)], cle);
+                ++gardees;
+            }
+            avec.parCase = par;
+            std::string e;
+            if (gardees > 0 && ! conduitePossible (base, avec, e))
+            {
+                laissees += gardees;
+                par = {};
+            }
+        }
+        if (laissees > 0)
+            infos.nonRepris.add (juce::String (laissees) + utf8 (" note(s) imposée(s) (case libre ou sans conduite possible)"));
         {
             const juce::SpinLock::ScopedLockType v (verrouCases);
             saisies = cases;
-            for (auto& d : parCases.duree)
-                d = 0; // comme la progression
+            parCases = par; // durees comme la progression, motif du role, notes de la recette
             choisie = {};
         }
         poser ("accords", static_cast<float> (accords));
     }
+    else if (! rec.imposees.empty())
+        infos.nonRepris.add (utf8 ("les notes imposées (") + juce::String (static_cast<int> (rec.imposees.size())) + ")");
 
     // Ce que le plugin ne porte pas : nomme.
     if (rec.sections.size() > 1)
-        infos.nonRepris.add (utf8 ("les sections 2 à ") + juce::String (static_cast<int> (rec.sections.size()))
+        infos.nonRepris.add ((rec.sections.size() == 2 ? utf8 ("la section 2")
+                                                        : utf8 ("les sections 2 à ") + juce::String (static_cast<int> (rec.sections.size())))
                              + utf8 (" (le chef joue un cycle : la forme se règle sur la ligne Parties)"));
     if (section != nullptr && section->module)
         infos.nonRepris.add (utf8 ("la modulation de la section (réglage Tonalité de la partie)"));
     if (section != nullptr && ! section->emprunts.empty())
         infos.nonRepris.add (utf8 ("les emprunts"));
-    if (! rec.imposees.empty())
-        infos.nonRepris.add (utf8 ("les notes imposées (") + juce::String (static_cast<int> (rec.imposees.size())) + ")");
     if (! rec.roles.aucun())
         infos.nonRepris.add (utf8 ("les réglages des rôles de la recette (ceux du plugin restent)"));
     if (rec.voix != 0 && rec.voix != voixTable)
