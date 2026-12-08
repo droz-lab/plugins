@@ -259,7 +259,11 @@ jobs:
             $info = Join-Path $vst.FullName "Contents\Resources\moduleinfo.json"
             if ((Test-Path $info) -and ((Get-Content $info -Raw) -match '"Version":\s*"([0-9.]+)"')) { $version = $Matches[1] }
             $fichier = ($nom -replace " ", "-") + "-Setup"
-            & $iscc /Qp "/DNom=$nom" "/DVersion=$version" "/DBuild=$build" "/DSource=$($vst.FullName)" "/DSortie=$sortie" "/DFichier=$fichier" tools\installeur.iss
+            $options = @("/DNom=$nom", "/DVersion=$version", "/DBuild=$build", "/DSource=$($vst.FullName)", "/DSortie=$sortie", "/DFichier=$fichier")
+            # Application autonome du plugin, s'il en a une (<Nom>.exe dans un dossier Application du build, ex. Compost).
+            $appli = Get-ChildItem build -Recurse -File -Filter "$nom.exe" | Where-Object { $_.Directory.Name -eq "Application" } | Select-Object -First 1
+            if ($appli) { $options += "/DAppli=$($appli.DirectoryName)"; Write-Host "$nom : application autonome jointe ($($appli.FullName))" }
+            & $iscc /Qp @options tools\installeur.iss
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
           Get-ChildItem dist
@@ -282,6 +286,12 @@ jobs:
             $marque = Join-Path $env:CommonProgramFiles "VST3\$($vst.Name)\Contents\Resources\droz.ini"
             if (-not (Test-Path $marque)) { Write-Host "absent apres installation : $marque (lu par le Droz Software Center)"; exit 1 }
             Write-Host "installe : $pose"
+            $nom = $vst.Name -replace "\.vst3$", ""
+            if (Get-ChildItem build -Recurse -File -Filter "$nom.exe" | Where-Object { $_.Directory.Name -eq "Application" }) {
+              $exe = Join-Path $env:ProgramFiles "Droz\$nom\$nom.exe"
+              if (-not (Test-Path $exe)) { Write-Host "absent apres installation : $exe (application autonome)"; exit 1 }
+              Write-Host "installe : $exe"
+            }
           }
 
       - uses: actions/upload-artifact@v4
