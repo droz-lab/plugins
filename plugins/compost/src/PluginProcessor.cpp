@@ -3411,6 +3411,7 @@ bool PluginProcessor::ecrireCycle (const juce::File& cible, double bpm, juce::St
         return false;
     }
 
+    cible.getParentDirectory().createDirectory();
     juce::TemporaryFile temporaire (cible); // ecrit a cote, puis remplace : un fichier ouvert ailleurs n'est pas abime
     {
         auto flux = temporaire.getFile().createOutputStream();

@@ -16,7 +16,6 @@
 
 #include <memory>
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 namespace compost_app
 {
@@ -87,6 +86,8 @@ public:
     ~Barre() override
     {
         stopTimer();
+        if (dialogue != nullptr)
+            delete dialogue.getComponent();
         setLookAndFeel (nullptr);
     }
 
@@ -99,6 +100,7 @@ public:
             mesure.setSelectedId (3, juce::sendNotificationSync);
     }
     void reglerTempo (double bpm) { tempo.setValue (bpm, juce::sendNotificationSync); }
+    bool exigeCarte = true; // capture : pas de carte, le bouton reste dessine comme d'habitude
 
     void basculer()
     {
@@ -166,6 +168,12 @@ private:
 
     void relever()
     {
+        const bool carteOuverte = audio.getCurrentAudioDevice() != nullptr || ! exigeCarte;
+        lecture.setEnabled (carteOuverte);
+        lecture.setTooltip (carteOuverte ? utf8 ("Lance ou arrête la lecture (barre d'espace). L'arrêt revient au début du morceau et coupe "
+                                                 "les notes. La sortie MIDI et l'Écoute suivent.")
+                                         : utf8 ("Aucune carte son ouverte : la lecture a besoin d'elle (elle donne le temps). "
+                                                 "Choisis-en une avec « Carte son ». L'export marche sans."));
         const bool joue = transport.enLecture();
         lecture.setToggleState (joue, juce::dontSendNotification);
         lecture.setButtonText (joue ? utf8 ("Arrêt") : utf8 ("Lecture"));
@@ -221,7 +229,7 @@ private:
         o.escapeKeyTriggersCloseButton = true;
         o.useNativeTitleBar = true;
         o.resizable = false;
-        o.launchAsync();
+        dialogue = o.launchAsync(); // ferme avec la barre : il parle a la carte son, detruite apres elle
     }
 
     void lancerExport()
@@ -265,6 +273,7 @@ private:
     bool actifVu = false;
     int tics = 0;
     std::unique_ptr<juce::FileChooser> choix;
+    juce::Component::SafePointer<juce::DialogWindow> dialogue;
 };
 
 //==============================================================================
@@ -389,6 +398,7 @@ public:
             const float e = args.contains ("--echelle") ? valeurApres ("--echelle").getFloatValue() : 1.0f;
             if (auto* ed = contenu->editeurCompost())
                 ed->choisirEchelle (e > 0.0f ? e : 1.0f);
+            contenu->laBarre().exigeCarte = false;
             fenetre = std::make_unique<Fenetre> (contenu, [this] { systemRequestedQuit(); });
             fenetre->setVisible (true);
             capture = juce::File::getCurrentWorkingDirectory().getChildFile (valeurApres ("--capture"));
@@ -496,6 +506,8 @@ private:
         exportTempo = bpm > 0.0 ? bpm : reglages->getDoubleValue ("tempo", Transport::tempoDefaut);
         transport.reglerMesure (reglages->getIntValue ("mesure_num", 4), reglages->getIntValue ("mesure_den", 4));
         moteur->preparer (48000.0, 512);
+        plugin->setNonRealtime (true); // rien vers le port MIDI pendant l'export
+        moteur->bloc (512); // la mesure arrive au plugin avant que le chef compose
         startTimer (50); // la boucle de messages tourne : le chef compose, la minuterie du plugin suit
     }
     // Quelques blocs a l'arret : la signature arrive au plugin, le chef compose sur son fil ; puis l'export.
@@ -503,12 +515,20 @@ private:
     {
         moteur->bloc (512);
         juce::String erreur;
-        const bool fait = plugin->tableVue().cases > 0 && plugin->ecrireCycle (exportVise, exportTempo, erreur);
+        // La table doit etre composee sur la mesure gardee (une table de l'etat d'avant le premier bloc est en 4/4).
+        plugin->rafraichirTableAffichee();
+        const bool memeMesure = std::abs (plugin->tableAffichee().mesureLignes - plugin->vuMesureNoires.load()) < 1.0e-9;
+        const bool fait = memeMesure && plugin->tableAffichee().cases > 0 && plugin->ecrireCycle (exportVise, exportTempo, erreur);
         if (! fait && ++essaisExport < 200)
             return;
         stopTimer();
         if (! fait)
-            std::fprintf (stderr, "Compost : export impossible. %s\n", erreur.toRawUTF8());
+        {
+            const auto message = "Compost : export impossible. " + erreur;
+            std::fprintf (stderr, "%s\n", message.toRawUTF8());
+            // Sous Windows l'application n'a pas de console : le message va aussi a cote du fichier vise.
+            exportVise.withFileExtension ("txt").replaceWithText (message);
+        }
         setApplicationReturnValue (fait ? 0 : 1);
         quit();
     }

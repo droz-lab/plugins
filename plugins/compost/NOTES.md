@@ -406,3 +406,13 @@ DECISIONS.md du 02/12 : "Compost en application autonome, choix a").
 - Captures : `docs/captures-bc/` (application 75, 100, 150 %). Le plugin ne change pas a l'oeil (chef et pupitre :
   `docs/captures-bb/`).
 
+- ctest : 21 sur 21 (Linux, local) ; pluginval niveau 5 : SUCCESS (Linux, local).
+- Relecture par un second agent : fenetre "Carte son" encore ouverte a la fermeture (plantage en sortie : elle parle a
+  la carte son deja detruite ; corrige, fermee avec la barre) ; `--exporter` pouvait sortir une table composee en 4/4
+  avant que la mesure gardee arrive (corrige : un bloc d'abord, export seulement si la table est sur la bonne mesure) ;
+  export sans envoi au port MIDI (non temps reel) ; message d'echec aussi dans un .txt (pas de console sous Windows) ;
+  dossier de l'export cree ; Lecture grisee sans carte son, avec l'explication. Reste a voir sur Mac : le plist par
+  defaut de CMake n'a pas `NSHighResolutionCapable` (affichage possiblement flou sur Retina).
+- Installeur Windows : PR `commun:` a part (`tools/installeur.iss`, `compilation.yml`) : une case "Installer aussi
+  l'application" (cochee par defaut) pose `Compost.exe` dans Program Files\Droz\Compost avec un raccourci dans le menu
+  Demarrer ; l'essai de l'installeur verifie qu'elle est posee.
