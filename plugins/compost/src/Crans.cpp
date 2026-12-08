@@ -31,6 +31,15 @@ juce::Rectangle<float> Crans::zoneOption (int i) const
     return { zone.getX() + l * static_cast<float> (i), zone.getY(), l, zone.getHeight() };
 }
 
+int Crans::largeurCompacte() const
+{
+    const auto police = droz::ui::body (12.0f);
+    float l = libelleCompact.isNotEmpty() ? juce::GlyphArrangement::getStringWidth (police, libelleCompact) + 8.0f : 0.0f;
+    for (const auto& o : options)
+        l += juce::GlyphArrangement::getStringWidth (police, o) + 16.0f; // 8 points de chaque cote dans sa case
+    return static_cast<int> (std::ceil (l)) + 2;
+}
+
 float Crans::xOption (int i) const
 {
     if (compact)
@@ -46,7 +55,7 @@ void Crans::paint (juce::Graphics& g)
     const float alpha = isEnabled() ? 1.0f : 0.35f;
     if (compact)
     {
-        // Une rangee d'options, la courante sur fond clair (les crans eux-memes) ; le libelle devant, en gris.
+        // Une rangee d'options (les crans eux-memes) ; le libelle devant, en gris.
         const auto police = droz::ui::body (12.0f);
         g.setFont (police);
         if (libelleCompact.isNotEmpty())
@@ -55,20 +64,30 @@ void Crans::paint (juce::Graphics& g)
             g.drawText (libelleCompact, getLocalBounds().toFloat().withWidth (juce::GlyphArrangement::getStringWidth (police, libelleCompact) + 4.0f),
                         juce::Justification::centredLeft, false);
         }
-        const int courante = choisie();
-        g.setColour (c::line.withMultipliedAlpha (alpha));
-        g.drawRoundedRectangle (zoneOption (0).getUnion (zoneOption (n - 1)).reduced (0.5f), 3.0f, 1.0f);
+        const int courante = sansChoix ? -1 : choisie();
+        // Etape BA1 (rendu de Chef | Pupitre de la maquette, PALIER-5.md 8) : des cases jointives dans un cadre fin ; la
+        // case choisie sur fond de filet, texte clair, souligne d'orange ; les autres sur le fond, texte gris.
+        const auto tout = zoneOption (0).getUnion (zoneOption (n - 1));
         for (int i = 0; i < n; ++i)
         {
             const auto z = zoneOption (i);
             if (i == courante)
             {
+                g.setColour (c::line.withMultipliedAlpha (alpha));
+                g.fillRect (z);
                 g.setColour (c::accent.withMultipliedAlpha (alpha));
-                g.fillRoundedRectangle (z.reduced (2.0f), 3.0f);
+                g.fillRect (z.withTop (z.getBottom() - 2.0f));
             }
-            g.setColour ((i == courante ? c::background : c::dim).withMultipliedAlpha (alpha));
+            else if (i > 0 && i - 1 != courante)
+            {
+                g.setColour (c::line.withMultipliedAlpha (alpha));
+                g.fillRect (juce::Rectangle<float> (z.getX(), z.getY(), 1.0f, z.getHeight()));
+            }
+            g.setColour ((i == courante ? c::text : c::dim).withMultipliedAlpha (alpha));
             g.drawText (options[i], z, juce::Justification::centred, false);
         }
+        g.setColour (c::line.withMultipliedAlpha (alpha));
+        g.drawRoundedRectangle (tout.reduced (0.5f), 3.0f, 1.0f);
         return;
     }
     // Un petit trait a chaque cran, de part et d'autre de la piste (le curseur la dessine par-dessus).
@@ -104,6 +123,21 @@ void Crans::mouseUp (const juce::MouseEvent& e)
     {
         const juce::Slider::ScopedDragNotification geste (curseur);
         curseur.setValue (curseur.getMinimum() + meilleure, juce::sendNotificationSync);
+    }
+    if (surChoix)
+        surChoix();
+    repaint();
+}
+
+void Crans::mouseDoubleClick (const juce::MouseEvent&)
+{
+    // Etape BA1 (relecture) : en cases, le curseur est cache et ne recoit plus le double-clic ; la regle "double-clic =
+    // valeur par defaut" passe par ici (la valeur de retour posee par l'attache du parametre).
+    if (! compact || ! isEnabled() || ! curseur.isDoubleClickReturnEnabled())
+        return;
+    {
+        const juce::Slider::ScopedDragNotification geste (curseur);
+        curseur.setValue (curseur.getDoubleClickReturnValue(), juce::sendNotificationSync);
     }
     if (surChoix)
         surChoix();

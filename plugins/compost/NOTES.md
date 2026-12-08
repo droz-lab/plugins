@@ -92,6 +92,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail en fin de fichier.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.34 (2026-12-08) : etape BA1 de la chaine 7 (en-tete d'une ligne, Preferences, macros, mode Assigner, curseurs a
+  cases, menus en colonnes). Detail en fin de fichier.
   Detail en fin de fichier.
 - v0.0.2 (2026-12-01) : le clip depose porte son nom (role et tonique) au lieu de "Track 0".
 - v0.0.3 (2026-12-02) : retouches apres l'ecoute du 0.1 (etape A de la chaine des retours, voir le journal).
@@ -1160,4 +1162,41 @@ note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 177 (AN) fusionnee
 - Limites et a decider : pas de messages de controle ni de partie MusicXML ; reglages communs a toutes les parties ; pas
   d'imitation de la melodie (reprise de son motif decale) ; en Complementaire sur une melodie en croches, il ne bouge
   qu'aux accords (voulu : il tient quand elle bouge) ; pas encore essaye dans Live (protocole ecrit).
+
+## Etape BA1 : en-tete d'une ligne, Preferences, macros, Assigner (2026-12-08, 0.1.34)
+
+Chaine 7, `paliers/CHAINE-7.md` ; fait foi : `paliers/PALIER-5.md` section 8 (annotations de Fx). AVANT TOUT : PR 196
+fusionnee ; fiche Regis "generateur-harmonique" : aucune note non lue ; boucle (lire_reponses depuis le 07/12) : rien ;
+commentaires de la maquette : tous deja repris dans la section 8. Pas de son change (pas de MP3 ni de mesure).
+
+- En-tete d'une ligne, le second bandeau disparait : Instance (Chef | Pupitre en cases, bulle du nombre de pupitres),
+  Joue (les roles puis "Tous les roles" = reglage `sortie`), au centre COMPOST (charte), a droite Changements (Direct |
+  Mesure | Cycle = `redemarrage`), Taille % (100 | 125 | 150 | 200 ; le coin regle le reste, aucune case allumee entre deux
+  paliers), Ecoute (casque, petit curseur, valeur en bulle), roue des Preferences. Intitules Hanken 11 centres au-dessus.
+- Preferences : panneau flottant sous la roue (Assigner, Port MIDI, Chiffrage, Critique ; Croches et Groove sur un chef),
+  version dans son titre ; un clic ailleurs le ferme (ecouteur de souris sur toute la page).
+- Curseurs a cases : `Crans` compact redessine (cases jointives, la choisie sur fond de filet, soulignee d'orange) ; un
+  curseur a crans dont les options tiennent dans sa place passe en cases (Duree, Sons, Conduite des voix, Energie...),
+  sinon il garde son curseur. Double-clic = defaut aussi en cases (relecture).
+- Menus : `LookCompost` (derive de droz::ui::LookAndFeel, sans dessin) ouvre un menu de plus de 10 choix en colonnes
+  (une par dizaine, 6 au plus). A verser a droz::ui si un autre plugin en a besoin.
+- Macros : 76 points, potard puis nom (12) et valeur (13) dessous, 8 colonnes ; repli en une ligne par "MACROS" ; de sans
+  texte, fleche de retour a la place d'"Annuler" (grisee a 35 % sans tirage) ; page Libre pour une instance neuve
+  (`Macros::pageLibre`) ; une macro a plusieurs reglages s'appelle "Premier +n".
+- Mode Assigner (cadre ici, regle `assigner` : SUPPOSE option a, FICHE.md Questions ouvertes) : le plugin donne a la
+  prochaine macro libre de la page Libre le prochain reglage touche, la macro prend son nom ; le controleur se relie a la
+  macro dans l'hote (MIDI Map de Live). Un reglage deja pilote par une autre macro de la page n'est plus repris par
+  l'apprentissage (relecture : sinon retoucher un reglage le doublait).
+- Tests : `etapeBA1` (8 verifications : colonnes des menus, en-tete d'une ligne, Joue et Tous les roles, Preferences,
+  macros, Assigner, Taille, pupitre) ; `etapeW` (Taille en cases) et `etapeXM` (page Libre d'une instance neuve, nom sous
+  le potard) adaptes. ctest : 21 sur 21 sans COMPOST_CAPTURE (comme le Verdict). pluginval niveau 5 : SUCCESS (Linux,
+  local). Deja present sur main, hors BA1 : avec COMPOST_CAPTURE seulement, "liste : fx-mineur-plus, 8 cases en quatre
+  sons, la jouee reperee" echoue (verifie sur la 0.1.33 : meme echec ; le bloc ne tourne qu'avec les captures).
+- Captures : `docs/captures-ba1/` (chef et pupitre a 75, 100, 150 %, Preferences ouvertes, Assigner, macros repliees ;
+  avant : captures de la 0.1.33 dans `docs/captures-ba1/avant/`), comparees a la maquette et a `docs/habillage.png`.
+- Relecture par un second agent : doublon d'apprentissage, double-clic en cases, fermeture des Preferences, bulle de
+  l'Ecoute dans la page, fleche grisee, repeints inutiles, bulle des pupitres figee : corriges.
+- Ecarts a la maquette, voulus : logo Droz a gauche et COMPOST au centre (charte : "COMPOST a gauche" demande une PR
+  `commun:` sur `drawHeader`) ; Croches, Groove et Critique dans les Preferences ; fond Noir | Papier et ordre des voix
+  par registre (menu Joue compris) viennent avec la partition (BA2) ; reglages des roles et bandeau des voix (BA3).
 

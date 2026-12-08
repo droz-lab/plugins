@@ -391,9 +391,9 @@ input::placeholder{color:#8E979F}
     <div style="display: grid; grid-template-columns: repeat({{ nbColonnes }}, minmax(0, 1fr)); gap: 12px">
       <sc-for list="{{ colonnes }}" as="c" hint-placeholder-count="5">
         <div style="{{ c.boite }}" onClick="{{ c.afficher }}">
-          <div style="display: flex; align-items: center; gap: 6px; height: 16px">
+          <div style="display: flex; align-items: center; gap: 6px; height: 16px; white-space: nowrap; min-width: 0">
             <span style="{{ c.titreStyle }}">{{ c.titre }}</span>
-            <span style="font-size: 12px; color: #8E979F">· {{ c.quoi }}</span>
+            <span style="font-size: 12px; color: #8E979F; white-space: nowrap; flex: 0 0 auto">· {{ c.quoi }}</span>
             <span style="flex: 1 1 0px"></span>
           </div>
           <button onClick="{{ c.next }}" onMouseEnter="{{ c.survol }}" aria-label="Motif suivant" style="height: 16px; background: transparent; border: 0; padding: 0; position: relative; display: block; width: 100%">
@@ -403,7 +403,7 @@ input::placeholder{color:#8E979F}
             <div style="{{ c.poignee }}"></div>
           </button>
           <div style="position: relative">
-          <button onClick="{{ c.menu.toggle }}" onMouseEnter="{{ c.survol }}" style="height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 13px; width: 100%; overflow: hidden; white-space: nowrap">{{ c.val }}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
+          <button onClick="{{ c.menu.toggle }}" onMouseEnter="{{ c.survol }}" style="height: 26px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 6px; background: #0E0F11; border: 1px solid #3A4047; border-radius: 3px; color: #ECEFF1; font-size: 12px; width: 100%; overflow: hidden; white-space: nowrap"><span style="overflow: hidden; text-overflow: ellipsis; min-width: 0">{{ c.val }}</span><svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style="flex: 0 0 8px"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#8E979F" stroke-width="1.5"></path></svg></button>
           <sc-if value="{{ c.menu.menuOuvert }}" hint-placeholder-val="{{ false }}">
             <div style="{{ c.menu.menuBoite }}" onClick="{{ c.menu.stop }}">
               <div style="{{ c.menu.menuGrille }}">
@@ -785,14 +785,16 @@ class Component extends DCLogic {
       return g;
     });
 
+    // Libelles courts dans les cases (le nom complet reste dans le menu et l'aide).
+    const court = function (nom) { return nom.replace("Fondamentale-quinte-octave", "Fond.-5te-8ve").replace("Fondamentale", "Fond.").replace("Arpege ", "Arp. ").replace(" en croches", ""); };
     const colRoles = chef ? ROLES : ROLES.filter(function (r) { return r.id === affiche; });
     const colonnes = colRoles.map(function (r) {
       const idx = s.motifs[r.id], n = r.liste.length, f = n > 1 ? idx / (n - 1) : 0;
       const estAffiche = r.id === affiche;
       return {
-        titre: r.nom, quoi: r.quoi, val: r.liste[idx],
+        titre: r.nom, quoi: r.quoi, val: court(r.liste[idx]),
         dot: dot(r.id === s.joue),
-        titreStyle: "font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 1px; color: " + r.couleur + "; " + (estAffiche ? "" : "opacity: 0.8"),
+        titreStyle: "font-family: 'Lexend Exa', sans-serif; font-size: 12px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: " + r.couleur + "; " + (estAffiche ? "" : "opacity: 0.8"),
         boite: "display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 6px 7px; margin: -6px -8px; border-radius: 3px; cursor: pointer; border-left: 3px solid " + r.couleur + "; " + (estAffiche ? "box-shadow: inset 0 0 0 1px " + r.couleur : ""),
         rempli: "position: absolute; left: 0px; top: 7px; height: 2px; background: " + r.couleur + "; width: " + (f * 100) + "%",
         crans: r.liste.map(function (x, i) { return { style: "position: absolute; top: 5px; width: 1px; height: 6px; background: " + (i <= idx ? r.couleur : "#3A4047") + "; left: " + (n > 1 ? i / (n - 1) * 100 : 0) + "%" }; }),

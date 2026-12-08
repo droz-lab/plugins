@@ -45,6 +45,7 @@ class Macros final : private juce::AudioProcessorParameter::Listener
 public:
     static constexpr int nb = 8;         // macros par page (et reglages de l'hote)
     static constexpr int nbPages = 4;    // Jeu, Rythme, Melodie, Libre (SUPPOSE : quatre pages fixes)
+    static constexpr int pageLibre = 3;  // etape BA1 : la page d'une instance neuve
     static constexpr int ciblesMax = 6;  // reglages par macro
     static constexpr juce::uint32 tenueHote = 2000; // ms : un reglage change par l'hote reste a l'hote
     static constexpr int historiqueMax = 16;       // tirages du de qu'on peut annuler

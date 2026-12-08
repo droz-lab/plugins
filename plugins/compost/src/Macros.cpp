@@ -78,6 +78,9 @@ Macros::Macros (juce::AudioProcessor& p) : processor (p)
     }
     for (int k = 0; k < nbPages; ++k)
         pages[static_cast<size_t> (k)] = pageParDefaut (k);
+    // Etape BA1 (PALIER-5.md 8, "Macros") : une instance neuve ouvre la page Libre (Macro 1 a 8, a assigner). Un etat
+    // relu garde sa page ; un etat d'avant XM (sans macros) reste sur Jeu (lire).
+    pageCourante = pageLibre;
     for (int k = 0; k < nb; ++k)
         recaler (k);
     publierPlan();
@@ -291,9 +294,19 @@ void Macros::suivre()
     if (const int i = appris.exchange (-1); i >= 0 && enApprentissage >= 0)
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (processor.getParameters()[i]))
         {
-            const int k = enApprentissage;
-            enApprentissage = -1;
-            assigner (k, r->getParameterID(), 0.0f, 1.0f, true); // deja la : sa plage est gardee
+            // Etape BA1 (relecture) : un reglage deja pilote par une autre macro de la page n'est pas repris (le mode
+            // Assigner fait apprendre les macros l'une apres l'autre : retoucher un reglage ne le double pas).
+            bool ailleurs = false;
+            for (int j = 0; j < nb; ++j)
+                if (j != enApprentissage)
+                    for (const auto& c : pages[static_cast<size_t> (pageCourante)].macros[static_cast<size_t> (j)].cibles)
+                        ailleurs = ailleurs || c.id == r->getParameterID();
+            if (! ailleurs)
+            {
+                const int k = enApprentissage;
+                enApprentissage = -1;
+                assigner (k, r->getParameterID(), 0.0f, 1.0f, true); // deja la : sa plage est gardee
+            }
         }
     for (int k = 0; k < nb; ++k)
     {
@@ -471,6 +484,9 @@ juce::String Macros::nomDe (int k) const
         return m.nom;
     if (m.cibles.size() == 1)
         return nomReglage (m.cibles.front().id);
+    // Etape BA1 (PALIER-5.md 8) : la macro prend le nom de ce qu'on lui assigne, meme a plusieurs reglages.
+    if (m.cibles.size() > 1)
+        return nomReglage (m.cibles.front().id) + " +" + juce::String (static_cast<int> (m.cibles.size()) - 1);
     return "Macro " + juce::String (k + 1);
 }
 

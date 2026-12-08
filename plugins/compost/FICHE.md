@@ -285,7 +285,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
-| mode | Mode | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
+| mode | Instance (en-tete, 0.1.34 ; "Mode" avant) | Chef, Pupitre | Chef | Chef : compose et impose. Pupitre : suit le chef |
 | partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max). Batterie, Nappe et Contrechant se jouent par leurs reglages `batterie`, `nappe` et `contrechant` (hors de `partie`) |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
@@ -346,7 +346,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | poids_metal | Poids metal | 0 a 100 % | 0 % | Part du metal (Chordonomicon : 4 328 grilles), comme poids_electro |
 | poids_punk | Poids punk | 0 a 100 % | 0 % | Part du punk (Chordonomicon : 7 587 grilles), comme poids_electro |
 | texture | Conduite des voix (Texture avant 0.1.6) | Classique, En bloc | Classique | Curseur a crans. Classique (ex-"voix independantes") : les voix s'entendent separees, quintes et octaves paralleles, unissons et directes evites, au moins 4 voix en automatique. En bloc (ex-"voix en fusion") : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords, une voix par son de l'accord. Identifiant et valeurs inchanges |
-| sortie | Sortie | Son role, Tous les roles | Son role | Tous les roles (0.1.19, etape AA, question 9 du 05/12 : a, Fx ; "Les quatre voix" avant) : chaque role pose et non muet sur son canal, ensemble (basse 1, accords 2, arpege 3, melodie 4, batterie 10), pour une seule piste qui joue tout. Avant la 0.1.19 : seulement basse et accords. Une piste Batterie joue seule |
+| sortie | "Tous les roles" dans le menu Joue (0.1.34 ; "Sortie" avant) | Son role, Tous les roles | Son role | Tous les roles (0.1.19, etape AA, question 9 du 05/12 : a, Fx ; "Les quatre voix" avant) : chaque role pose et non muet sur son canal, ensemble (basse 1, accords 2, arpege 3, melodie 4, batterie 10), pour une seule piste qui joue tout. Avant la 0.1.19 : seulement basse et accords. Une piste Batterie joue seule |
 | basse_jeu | Basse : jeu | Suivre le motif, Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante, puis (0.1.16) Croches, Contretemps, Pedale, Fondamentale-quinte-octave, Arpege 1-3-5, Poussee, Reggae, Tumbao, Funk, Shuffle, puis (0.1.25) Roulante, Psytrance, Pointee, Galop, Slap, Dub, Drum and bass, Hip-hop, Bossa, Afrobeat | Suivre le motif | Suivre le motif : la basse du 0.1 (voix grave realisee, jouee avec le motif d'accords, a son octave). Les autres : une ligne du moteur (regles `basse-jeu`, `basse-jeu-dessins`), dans le registre mi1 a sol3, cible sur la voix grave de l'accord au premier temps (regle `basse-cible`) : tenue, la note a chaque temps, basse alternee, octaves en croches, walking bass (chemin et approche) ; depuis 0.1.16, dix jeux de plus au bout de la liste (les valeurs d'avant ne changent pas) : un dessin d'une mesure de 4 temps repete sur la case ; depuis 0.1.25 (etape AG, question 7 de Fx), dix de plus au bout (roulante et psytrance en doubles croches autour du kick, croches pointees, galop metal, slap, dub, drum and bass, hip-hop, bossa, afrobeat ; sources et SUPPOSE dans la regle `basse-jeu-dessins`). Menu par familles, curseur du plus simple au plus dense. Range dans les emplacements |
 | basse_approche | Basse : approche | Selon le jeu, Aucune, Diatonique, Par la quinte, Chromatique, Corpus jazz | Selon le jeu | La note juste avant l'accord suivant (regle `basse-approche`) ; selon le jeu : diatonique en marchante, aucune sinon ; corpus jazz : poids de FiloBass (`basse-approche-corpus`). Range dans les emplacements |
 | arpege_ordre | Arpege : ordre | Montant, Descendant, Montant-descendant, Montant-descendant repete, Convergent, Divergent, Pivot grave, Pivot aigu, Alberti, Melange | Montant | L'ordre des notes de l'accord (sans la voix grave), par indices du grave a l'aigu (regles `arpege-ordre`, `arpege-alberti`) ; melange seme par la graine. Range dans les emplacements |
@@ -373,7 +373,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | batterie_fantomes | Fantomes (curseur, derriere "Plus" de la Batterie) | 0 a 100 % | 35 % | Etape AG. Force des notes fantomes du patron, en part de la force d'une frappe : 35 % = 30, celle du patron (le son d'avant) ; 0 % : elles se taisent ; 100 % : aussi fortes qu'une frappe (regle `batterie-fantomes`). Apres la basse calee sur le kick (un kick fantome ne compte jamais) et avant la courbe de tension. Range, suivi. 79e reglage |
 | batterie_ouverture | Charley ouvert (curseur, derriere "Plus" de la Batterie) | 0 a 100 % | 0 % | Etape AG. Sur les contretemps de croche, le charley ferme devient ouvert : 25 % le "et" du 4, 50 % et du 2, 75 % et du 3, 100 % tous (regle `batterie-ouverture`, ordre SUPPOSE) ; un contretemps sans charley n'en gagne pas, jamais deux ouverts ensemble. Range, suivi. 80e reglage |
 | temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 0 % (question 8 du 05/12 : b, Fx) | Niveau du petit son interne, pour entendre sans synthe, batterie comprise (0.1.11) ; une pre-ecoute, marquee d'un casque dans le bandeau superieur. |
-| redemarrage | Redemarrage | Instantane, Mesure, Cycle | Instantane | Quand un changement du chef s'entend : tout de suite (notes en cours coupees proprement), au debut de la mesure suivante, ou au retour du cycle. Un etat d'avant la 0.1.11 prend Mesure. Suivi par les pupitres. Depuis 0.1.11 |
+| redemarrage | Changements (en-tete, 0.1.34 ; "Redemarrage" avant) | Instantane, Mesure, Cycle (ecrits Direct, Mesure, Cycle) | Instantane | Quand un changement du chef s'entend : tout de suite (notes en cours coupees proprement), au debut de la mesure suivante, ou au retour du cycle. Un etat d'avant la 0.1.11 prend Mesure. Suivi par les pupitres. Depuis 0.1.11 |
 | muet_basse | Muet basse | Joue, Muet | Joue | La basse se tait sur toutes les pistes ; haut-parleur de sa portee ; automatisable, mappable en pad. Depuis 0.1.11 |
 | muet_accords | Muet accords | Joue, Muet | Joue | Les accords se taisent. Depuis 0.1.11 |
 | muet_arpege | Muet arpege | Joue, Muet | Joue | L'arpege se tait. Depuis 0.1.11 |
@@ -409,6 +409,28 @@ progressions). De haut en bas, une seule fenetre : bandeau superieur, bandeau de
 a gauche tonalite et mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le
 bandeau des motifs.
 
+- En-tete d'une ligne (etape BA1, 0.1.34 ; `paliers/PALIER-5.md` section 8, annotations de Fx) : le second bandeau
+  disparait. Logo Droz a gauche et COMPOST au centre (charte, `drawHeader`, sans la version) ; a gauche du titre
+  "Instance" (Chef | Pupitre en cases, avec une bulle blanche du nombre de pupitres relies au chef, chef comme pupitre)
+  et "Joue" (menu : les roles, puis "Tous les roles", qui est le reglage `sortie` : plus de controle Sortie a part) ; a
+  droite "Changements" (Direct | Mesure | Cycle, le reglage `redemarrage`), "Taille %" (100 | 125 | 150 | 200 ; le coin
+  regle de 50 a 200 %, aucune case allumee entre deux paliers), "Ecoute" (casque et petit curseur, la valeur en bulle),
+  puis la roue des Preferences. Lecture, tempo et pupitres vus ne sont plus dans l'en-tete (Live les montre ; le pied
+  garde l'etat). Intitules en Hanken 11, centres au-dessus de leur controle ; tous les controles de 24 points.
+- Preferences (etape BA1) : la roue ouvre un panneau flottant sous elle, par-dessus la page (rien ne bouge) ; titre
+  "Preferences · v<version>" ; dedans, chacun avec son intitule au-dessus : Assigner (mode Assigner), Port MIDI,
+  Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste). Un clic ailleurs dans la page le ferme.
+- Mode Assigner (etape BA1 ; point 15 des retours sur la 0.1.5 ; regle `assigner`, Questions ouvertes) : un bandeau sous
+  l'en-tete, "ASSIGNER" en orange et la consigne ("1. Clique un reglage : il va a la Macro n, qui prend son nom. 2. Dans
+  Live, MIDI Map (Ctrl+M) : clique Macro n du plugin, tourne un potard ou frappe un pad."), "Termine" a droite. Les
+  macros passent sur la page Libre ; la premiere macro libre apprend (le prochain geste sur un reglage lui va, sur toute
+  sa plage), puis la suivante ; plus de macro libre : la consigne le dit. Le controleur se relie a la macro dans l'hote
+  (les reglages `macro_1` a `macro_8` sont stables), pas dans le plugin.
+- Curseurs a cases (etape BA1) : un curseur a crans dont les options tiennent cote a cote dans sa place devient une
+  rangee de cases jointives (la choisie sur fond de filet, texte clair, soulignee d'orange) ; sinon il garde son curseur
+  et ses options dessous (reglages des roles trop etroits, repris en BA3). Les intitules sont centres au-dessus partout.
+- Menus (etape BA1) : un menu de plus de 10 choix s'ouvre en colonnes (une par dizaine, 6 au plus, remplies colonne par
+  colonne : motifs, jeux de basse, rythmes, modes, formes) ; chaque menu garde sa fleche (droz::ui).
 - Contrechant (etape AO, 0.1.33) : sa portee juste sous celle de la Melodie (retiree par "x", remise par "+ Ajouter un
   role") ; sa colonne dans le bandeau des motifs (Contrechant : jeu, curseur et menu, et son Clip) ; ses reglages en
   facade : Place, Contraire ; ses voyants du critique sur sa portee. "Contrechant" dans le menu "joue" de l'en-tete. Les
@@ -441,17 +463,18 @@ bandeau des motifs.
   (68 avant), lignes a 10 points d'ecart au plus serre.
 - Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 880 (780 avant 0.1.13 : la forme, la
   tonalite et la banque prennent leur place sans tasser la partition) et mise a l'echelle de la fenetre,
-  rapport fixe. Petit menu Taille dans le bandeau superieur : 50, 75, 100, 125, 150, 200 % ; coin en bas a droite entre
-  50 % et 200 % (le menu ecrit alors la taille, "83 %"). Taille gardee dans l'etat ; une taille gardee par les 0.1.6 a 0.1.12 (1100 x 780)
+  rapport fixe. Taille dans l'en-tete (0.1.34) : cases 100, 125, 150, 200 % ; coin en bas a droite entre 50 % et 200 %
+  (aucune case allumee entre deux paliers). Taille gardee dans l'etat ; une taille gardee par les 0.1.6 a 0.1.12 (1100 x 780)
   garde son echelle ; une taille d'avant 0.1.6 (autre rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes en capitales 11, noms des notes
   13, noms des portees 15, chiffrages 17 ; le pied et les boutons viennent de droz::ui, 10 et 11 ; depuis 0.1.20 : libelles en Hanken 12, titres en capitales 12).
-- En-tete Droz, et a droite du titre le menu "joue" (role joue par la piste, 0.1.20). Bandeau superieur, le meme sur un chef et un pupitre : Mode (Chef, Pupitre), Sortie (Son role, Tous les roles),
-  Chiffrage (Classique, Moderne), Port MIDI, Redemarrage (Instantane, Mesure, Cycle), Ecoute avec un casque (volume du
-  son interne), Taille, et l'etat en deux lignes (lecture et tempo ; pupitres vus, ou "Suit le chef"). Un filet dessous.
-- Bandeau des macros (0.1.14, retour 3 du 04/12 ; `src/Macros.h`), sur un chef comme sur un pupitre, 52 points de haut :
-  "Macros" et le menu des pages (Jeu, Rythme, Melodie, Libre ; dernier article : "Retablir la page ..."), huit petits
-  potards (`macro_1` a `macro_8`) avec le nom et la valeur de ce qu'ils pilotent ("Accords 4" ; "x2" si deux reglages ;
-  "libre" sans reglage ; nom en orange pendant l'apprentissage), le de (tire les macros assignees) et "Annuler". Clic sur
+- Bandeau des macros (0.1.14, retour 3 du 04/12 ; `src/Macros.h` ; etape BA1, 0.1.34), sur un chef comme sur un
+  pupitre, 76 points de haut, ouvert par defaut : a gauche "MACROS" avec sa fleche (clic : replie en une ligne de 30
+  points, "nom valeur" de chaque macro ; reclic : deplie ; vue non gardee dans l'etat) et le menu des pages (Jeu, Rythme,
+  Melodie, Libre ; dernier article : "Retablir la page ..."), puis huit potards (`macro_1` a `macro_8`) sur 8 colonnes
+  egales, chacun avec dessous le nom d'une ligne (12, gris ; la macro prend le nom de ce qu'on lui assigne, "Nom +1" a
+  deux reglages ; "Macro n" sans reglage ; orange pendant l'apprentissage) et la valeur (13, clair ; rien sans reglage),
+  a droite le de (sans texte) et la fleche de retour (annule le dernier tirage). Une instance neuve ouvre la page Libre
+  (0.1.34 ; un etat relu garde sa page, un etat d'avant XM reste sur Jeu). Clic sur
   le nom d'une macro : son detail a la place des potards, "Macro 8 / Mouvement", "Assigner" (allume : le prochain
   controle touche sur la page s'ajoute, sur toute sa plage), "Fini", et une colonne par reglage (6 au plus) : son nom
   ("(hote)" quand l'hote le tient), "x" pour le retirer, curseurs Min et Max (double-clic : 0 et 100 %). Pages par
@@ -880,6 +903,14 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+- SUPPOSE (etape BA1) : regle `assigner` : le controleur se relie aux macros dans l'hote (MIDI Map de Live sur Macro 1 a
+  8), le plugin ne lit pas lui-meme les CC du controleur (option a ; b : apprentissage MIDI dans le plugin, qui lit les
+  CC de son entree MIDI ; il faudrait que la piste recoive le controleur, ce que Live ne fait que piste armee ou en
+  monitoring). Logo Droz et titre au centre gardes (charte `docs/HABILLAGE.md`) : "COMPOST a gauche" de la maquette
+  demande une evolution de `drawHeader` (PR `commun:` a proposer si Fx la veut). Fond de partition Noir | Papier : avec la
+  partition (BA2). Croches, Groove et Critique dans les Preferences (la maquette ne les placait pas). Ordre des roles du
+  menu Joue par registre : avec les portees (BA2). Repli des macros non garde dans l'etat.
 
 - SUPPOSE (etape AO) : trois jeux (Notes longues, Complementaire, Reponse) ; Complementaire par defaut ; Reponse apres le
   premier temps d'une note de melodie d'au moins deux temps ; registre (Dessous : une octave sous la mediane de la melodie,
