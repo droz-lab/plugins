@@ -55,6 +55,17 @@
       },
       "signe": "fx",
       "test": "accords"
+    },
+    {
+      "id": "grille-texte",
+      "titre": "Grille texte en degres : une barre | (ou un retour a la ligne) separe les mesures, les accords d'une mesure se partagent sa duree a parts egales ; . tient l'accord d'avant, % repete la mesure d'avant (une mesure d'un seul accord : il est tenu), ? laisse une case libre ; sans aucune barre, un accord par mesure. Chiffrage classique ou moderne (l'ecriture choisie d'abord, l'autre en repli), emprunts V/V, renversements, retards. Une erreur nomme le caractere, la mesure et ce qui etait attendu. Ecrire puis relire redonne la meme grille, et une recette dont une section porte \"grille\" compose comme la meme section en \"progression\"",
+      "niveau": "I",
+      "source": {
+        "ref": "decision de Fx du 2026-12-02 (la grille en degres a nous, pas ABC) et question 2 de CHAINE-7.md (choix a) ; signes . et % de la grille d'accords des musiciens de jazz et de variete ; syntaxe precise : proposition de Claude",
+        "licence": "CC BY 4.0"
+      },
+      "signe": "claude",
+      "test": "grille"
     }
   ]
 }

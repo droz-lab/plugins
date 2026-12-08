@@ -1,5 +1,6 @@
 // Lecture d'une recette et composition (paliers/PALIER-1.md, "La recette" ; regles recette-format et recette-cycle).
 #include "compost/recette.h"
+#include "compost/grille.h"
 
 #include "compost/batterie.h"
 #include "compost/tension.h"
@@ -694,7 +695,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             }
             const Vue s = ss[i];
             SectionRecette sec;
-            l.champsConnus (s, ou, { "nom", "mesures", "progression", "accords", "surprise", "emprunts", "partie", "energie", "modulation" });
+            l.champsConnus (s, ou, { "nom", "mesures", "progression", "grille", "accords", "surprise", "emprunts", "partie", "energie", "modulation" });
             sec.nom = std::string (1, static_cast<char> ('A' + static_cast<int> (i % 26)));
             l.texte (s, ou, "nom", false, sec.nom);
             // Etape AE (regle forme-profil) : la partie (absente : le nom s'il en est une) et son energie.
@@ -714,7 +715,37 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
                 }
                 l.taux (s, ou, "energie", 0.0, 1.0, false, sec.energie);
             }
-            l.entier (s, ou, "mesures", true, 1, mesuresMax, sec.mesures);
+            // Etape BB (regle grille-texte) : "grille", la progression ecrite en texte ("i VI | III VII"), a la place de
+            // "progression". Elle donne le cycle, accords_par_mesure cases par mesure (un accord tenu y est repete), et
+            // "mesures" par defaut (le nombre de mesures de la grille).
+            int mesuresGrille = 0;
+            if (s.hasObjectMember ("grille"))
+            {
+                std::string texte;
+                l.texte (s, ou, "grille", true, texte);
+                if (! l.echoue() && (s.hasObjectMember ("progression") || s.hasObjectMember ("accords")))
+                    l.signaler (ou + "grille", "\"grille\" remplace \"progression\" et \"accords\" : un seul des deux");
+                if (! l.echoue() && (systeme == nullptr || mode == nullptr))
+                    l.signaler (ou + "grille", "le mode doit etre connu pour lire la grille");
+                if (! l.echoue())
+                {
+                    const auto g = lireGrille (*systeme, mode->degres, texte);
+                    if (! g)
+                        l.signaler (ou + "grille", g.erreur);
+                    else if (const auto p = progressionDeGrille (*g.valeur, rec.accordsParMesure); ! p)
+                        l.signaler (ou + "grille", p.erreur + " (harmonie.accords_par_mesure = " + std::to_string (rec.accordsParMesure) + ")");
+                    else
+                    {
+                        sec.progression = *p.valeur;
+                        mesuresGrille = static_cast<int> (g.valeur->mesures.size());
+                    }
+                }
+                if (l.echoue())
+                    break;
+            }
+            l.entier (s, ou, "mesures", mesuresGrille == 0, 1, mesuresMax, sec.mesures);
+            if (mesuresGrille > 0 && ! s.hasObjectMember ("mesures"))
+                sec.mesures = mesuresGrille;
             l.entier (s, ou, "accords", false, 1, accordsMax, sec.accords);
             l.surprise (s, ou, sec.surprise);
             l.textes (s, ou, "emprunts", sec.emprunts);
@@ -745,7 +776,7 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
             const int cycle = ! sec.progression.empty() ? static_cast<int> (sec.progression.size())
                                                          : (sec.accords > 0 ? sec.accords : cases);
             if (cases % cycle != 0)
-                l.signaler (ou + (sec.progression.empty() ? "accords" : "progression"),
+                l.signaler (ou + (mesuresGrille > 0 ? "grille" : sec.progression.empty() ? "accords" : "progression"),
                             "le cycle de " + std::to_string (cycle) + " accords ne remplit pas les " + std::to_string (cases)
                                 + " cases de la section (" + std::to_string (sec.mesures) + " mesures x "
                                 + std::to_string (rec.accordsParMesure) + ") : il doit en etre un diviseur");
@@ -1131,6 +1162,57 @@ bool voixElastiques (const Base& base, const Recette& rec, DemandeVoix& dv, Comp
     }
     return true;
 }
+}
+
+std::string poserGrille (const Base& base, Recette& r, size_t section, std::string_view texte)
+{
+    if (section >= r.sections.size())
+        return "section " + std::to_string (section) + " : la recette en a " + std::to_string (r.sections.size());
+    const Mode* mode = base.mode (r.mode);
+    const Systeme* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (systeme == nullptr)
+        return "\"" + r.mode + "\" n'est pas un mode de la base";
+    auto& sec = r.sections[section];
+    if (sec.module)
+        return "la section " + sec.nom + " module : ecrire sa grille dans la recette (\"grille\")";
+    const auto g = lireGrille (*systeme, mode->degres, texte);
+    if (! g)
+        return "grille : " + g.erreur;
+    const auto p = progressionDeGrille (*g.valeur, r.accordsParMesure);
+    if (! p)
+        return "grille : " + p.erreur + " (harmonie.accords_par_mesure = " + std::to_string (r.accordsParMesure) + ")";
+    // La section garde ses mesures quand le cycle les remplit (il s'y repete), sinon prend celles de la grille.
+    const int cases = sec.mesures * r.accordsParMesure;
+    const int cycle = static_cast<int> (p.valeur->size());
+    if (cycle == 0 || cases <= 0 || cases % cycle != 0)
+        sec.mesures = static_cast<int> (g.valeur->mesures.size());
+    int total = 0;
+    for (const auto& x : r.sections)
+        total += (&x == &sec ? sec.mesures : x.mesures) * r.accordsParMesure;
+    if (total > accordsMax)
+        return "grille : plus de " + std::to_string (accordsMax) + " accords dans la piece";
+    sec.progression = *p.valeur;
+    sec.accords = 0;
+    return {};
+}
+
+std::vector<std::string> grillesDe (const Base& base, const Composition& c, bool moderne)
+{
+    std::vector<std::string> g;
+    const Mode* mode = base.mode (c.recette.mode);
+    const Systeme* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (! c || systeme == nullptr)
+        return g;
+    for (size_t s = 0; s < c.recette.sections.size(); ++s)
+    {
+        std::vector<std::string> accords;
+        for (size_t i = 0; i < c.chiffrages.size() && i < c.sectionDe.size(); ++i)
+            if (c.sectionDe[i] == static_cast<int> (s))
+                accords.push_back (c.chiffrages[i]);
+        g.push_back (ecrireGrille (*systeme, mode->degres, grilleDeProgression (accords, c.recette.accordsParMesure),
+                                   moderne ? Notation::moderne : Notation::classique));
+    }
+    return g;
 }
 
 Composition composer (const Base& base, const Recette& lue)

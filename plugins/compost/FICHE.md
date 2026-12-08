@@ -403,10 +403,27 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.36 (etapes BA1 a BA3 de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en bas, une
-seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la largeur (la
-banque et les reglages d'une case flottent par-dessus), la palette d'accords (chef), le bandeau des voix et les reglages
-de la voix affichee.
+Etat 0.1.37 (etapes BA1 a BA3 et BB de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
+bas, une seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la
+largeur (la banque et les reglages d'une case flottent par-dessus), la grille texte (chef), la palette d'accords (chef), le
+bandeau des voix et les reglages de la voix affichee.
+
+- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : un champ sous la partition, chef seulement, intitule "Grille"
+  au-dessus. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
+  mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
+  changement (case, de, banque, duree) tant qu'on n'y tape pas. Entree : la grille devient le cycle (2 a 8 accords,
+  chacun de 1/2, 1, 2 ou 4 mesures ; "." tient l'accord d'avant, "%" repete la mesure, "?" laisse la case libre ; chaque
+  accord ecrit devient une case imposee, sa duree "comme la progression" quand c'est celle du reglage Duree, sinon la
+  sienne ; le reglage Accords prend leur nombre). Refusee : rien ne change, le curseur va au caractere fautif et le
+  message ("Grille refusee : caractere 5 (mesure 2) : ...") s'ecrit a droite du champ. Echap : revenir au cycle joue.
+  Ecriture classique ou moderne lue toutes deux (celle du reglage d'abord). Pas un reglage : rien dans l'etat (les cases
+  et durees qu'elle pose y sont deja). Entree sur la grille telle qu'elle joue ne pose rien (les cases libres le
+  restent) ; quitter le champ sans Entree le ramene au cycle joue (sauf apres un refus) ; un retour a la ligne colle
+  devient une barre. Limites : les retards ("V4-3") ne se posent pas en case (refuses avec le message, la recette et la
+  ligne de commande les lisent) ; poser une grille efface les cases gardees au-dela du nouveau cycle ; un cycle d'un
+  nombre impair de demi-mesures s'affiche avec sa derniere mesure completee par l'accord d'avant (le poser l'allonge
+  d'une demi-mesure) ; dans une partie qui module, la grille montre et pose les accords de passage, lus dans le mode de
+  la partie.
 
 - Ligne MORCEAU (etape BA3, 0.1.36) : titre a gauche avec une fleche ; un clic le replie en une ligne (resume : tonalite,
   grille, forme, partie jouee ; garde dans l'etat, `morceau_replie`, absent = deplie). Deplie : Tonalite (tonique et mode
@@ -934,6 +951,16 @@ ducking a chaque kick et retour, memes messages en blocs de 512 et de 97, au plu
 glisse, batterie muette, Vague de 0 a 127, Tous les roles par canal, l'Ecoute suit le CC 11 ; bouton Regler de chaque
 role ton, pupitre ; active en lecture sans rafale ; changement de numero). Essai dans Live : `ESSAI-LIVE.md`, section "Etape AK".
 
+Etape BB (0.1.37, moteur 0.34.0) : moteur (`compost_moteur`, test "grille" : barres, retours a la ligne, sans barre ;
+"." et "%" (tenu, rejoue) ; V7/V, V65, V4-3, o ; moderne et repli ; erreurs nommees (caractere en UTF-8, mesure, attendu) ;
+ecriture au plus court, "%", une seule mesure ; ecrire puis relire, dans les deux ecritures ; recette avec "grille" = meme
+MIDI qu'en "progression", mesures donnees, refus ; aller-retour sur toutes les recettes du depot et d'ecoute : la grille
+de chaque section relue redonne ses accords, et chaque section ecrite en "progression" posee en grille redonne le meme
+MIDI, a l'octet) ; ligne de commande (`compost grille`, `--grille`) ; plugin (`etapeBB` : grille -> cycle (nombre,
+durees, "?" libre), refus nommes, moderne ; grille posee puis relue du cycle joue a l'identique ; une case changee la
+reecrit ; refus sans rien changer ; le reglage Chiffrage ; champ sous la partition, Entree, message, Echap ; rien sur un
+pupitre ; captures).
+
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
 ## Hors perimetre
@@ -965,6 +992,11 @@ DECISIONS.md).
 
 10. Styles de la banque sur une instance neuve (BA3 ; annotation "tous allumes par defaut") : a) Pop rock seul allume
    (actuel : le son d'une instance neuve ne change pas) ; b) tous allumes (le dé et le classement melangent les douze).
+11. Grille texte et cases libres (BB) : SUPPOSE : a) la grille montre les accords joues, tires compris, et la poser
+   impose chaque accord ecrit (actuel ; "?" pour garder une case libre) ; b) la grille montre "?" pour les cases libres
+   (on la relit telle quelle sans rien imposer, mais on ne voit plus l'accord tire).
+12. Grille texte, une mesure de 3 ou 4 accords (BB) : SUPPOSE : a) refusee dans le plugin (la case la plus courte dure
+   une demi-mesure) et dans une recette a deux cases par mesure (actuel) ; b) cases d'un temps (Duree 1/4, a ajouter).
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).

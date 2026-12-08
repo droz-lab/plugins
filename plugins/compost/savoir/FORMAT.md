@@ -371,6 +371,28 @@ En memoire et dans les tables, un accord ne depend d'aucun mode : fondamentale c
 explicite. Cette ecriture de reference (`bVII`, `IM7`, `iM7`, `I+M7` ; `7` = septieme mineure) sert aux tables de
 corpus, aux tests et a l'oracle, pas a la saisie. Regle `chiffrage-reference`.
 
+## La grille texte
+
+Etape BB (regle `grille-texte`, `../moteur/include/compost/grille.h`) : la progression comme on la note a la main, en
+degres. La meme ecriture partout : champ `grille` d'une section de recette, `compost <recette.json> --grille "..."`,
+`compost grille <recette.json>` (la grille de chaque section, telle que la piece la joue), champ Grille du plugin (chef).
+
+- `|` ou un retour a la ligne separe les mesures ; les accords d'une mesure se la partagent a parts egales
+  (`i VI | iv V` : deux mesures de deux accords). Barres en tete et en fin permises. Sans aucune barre, un accord par
+  mesure (`i VI III VII` = quatre mesures).
+- Les accords en chiffrage classique, lu dans le mode (`VII` = sol majeur en la mineur), ou moderne (`bVII`) : la
+  lecture essaie l'ecriture demandee (classique par defaut ; le plugin suit son reglage Chiffrage), puis l'autre.
+  Emprunts `V/V`, renversements `V65`, retards `V4-3`, ecritures `o` et `/o` : comme le chiffrage ci-dessus.
+- `.` tient l'accord d'avant (`iv .` = iv sur toute la mesure, comme `iv`) ; `%` repete la mesure d'avant, seul dans
+  sa mesure : apres une mesure d'un seul accord, cet accord est tenu (`i | %` = i sur deux mesures), sinon la mesure est
+  rejouee (`i V | %` = `i V | i V`) ; `?` laisse la case libre (le moteur la tire).
+- Une erreur nomme le caractere (depuis 1), la mesure et ce qui etait attendu : `caractere 5 (mesure 2) : "Vx" :
+  attendu un accord en degres (...)`.
+- L'ecriture du moteur : mesures separees par ` | `, le moins d'accords qui disent chaque mesure, `%` pour une mesure
+  tenue ou rejouee ; une seule mesure de plusieurs accords finit par ` |`. Ecrire puis relire redonne la meme grille.
+- Durees : en recette, `harmonie.accords_par_mesure` cases par mesure ; dans le plugin, des demi-mesures (un accord de
+  1/2, 1, 2 ou 4 mesures, 2 a 8 accords).
+
 ## La recette
 
 Une recette n'est pas un fichier de la base : c'est ce qu'on demande au moteur (`../moteur/include/compost/recette.h`,
@@ -418,8 +440,9 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `harmonie.ornements` | non | objet `{ "type": ..., "quantite": ... }` (etape AF, regle `accords-ornements`) : `type` parmi `"appoggiature"`, `"ajoutee"`, `"anticipation"`, `"melange"` (defaut appoggiature), `quantite` de 0 a 1, chance qu'un accord porte un ornement (defaut 0 : aucun, l'export d'avant). Poses par l'export MIDI sur la voix du haut des accords |
 | `tension` | non | `true` : courbe de tension et forme qui pilote la musique (etape AE ; regles `tension-harmonique`, `tension-courbe`, `tension-roles`, `forme-profil`). Une valeur de 0 a 1 par case (energie de la partie, tension harmonique de Lerdahl, arche de la phrase, pente de la partie) : les velocites de tous les roles la suivent ; la cadence de fin de phrase prend le facteur de la partie ; une piece d'une seule partie regle aussi registre et densite de la melodie, ouverture de l'arpege, densite de la batterie et de l'arpege. Defaut `false` : les fichiers d'avant, a l'octet |
 | `sections[].nom` | non | defaut : A, B, C... |
-| `sections[].mesures` | oui | de 1 a 256, et 256 accords au plus par section (mesures x accords par mesure) et dans la piece |
+| `sections[].mesures` | oui (sauf avec `grille`) | de 1 a 256, et 256 accords au plus par section (mesures x accords par mesure) et dans la piece. Avec `grille` : defaut, le nombre de mesures de la grille ; donne, la grille s'y repete (elle doit en remplir les cases) |
 | `sections[].progression` | non | `"auto"` (defaut) ou une liste de chiffrages classiques, `"?"` pour une case libre |
+| `sections[].grille` | non | etape BB (regle `grille-texte`) : la progression ecrite en grille texte (ci-dessous), `"i VI \| III VII \| iv \| V"`, a la place de `progression` et `accords`. Elle donne le cycle, `harmonie.accords_par_mesure` cases par mesure (un accord tenu sur deux cases y est repete) ; une mesure de plus d'accords que de cases est refusee. Meme section en `progression` : meme fichier, a l'octet |
 | `sections[].accords` | non | avec `"auto"` seulement : longueur du cycle, 256 au plus. Defaut : toute la section. Un long cycle libre peut etre refuse (trop de combinaisons) : le message le dit |
 | `sections[].surprise` | non | de 0 a 1, defaut 0,5 |
 | `sections[].emprunts` | non | accords permis en plus de ceux du mode |

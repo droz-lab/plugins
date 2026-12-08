@@ -855,6 +855,10 @@ public:
     juce::Component& contenuInterne() noexcept { return contenu; } // tous les controles sont dedans (tests)
     juce::Button& boutonDe() noexcept { return de; }
     Cycle& cycleInterne() noexcept { return cycle; }
+    // Etape BB (tests) : le champ de la grille texte, le message d'une grille refusee, le suivi du cycle joue.
+    juce::TextEditor& champGrille() noexcept { return grilleTexte; }
+    juce::String messageGrille() const { return grilleMessage; }
+    void suivreGrille() { releverGrille(); }
     void nouvelleGraine();
 
     // Taille (etape R, retour 1) : la page est dessinee a largeurBase x hauteurBase puis mise a l'echelle ; les paliers
@@ -968,6 +972,22 @@ private:
     bool enAvant = false; // le panneau de la case a ete passe devant a son ouverture
     void choisirPreset();
     juce::Rectangle<int> zoneMorceau, zoneParties, zoneResume, zoneTextePresets, cadrePupitre;
+
+    // Etape BB (CHAINE-7.md) : la grille texte sous la partition (chef). Elle suit le cycle joue tant qu'on n'y tape pas ;
+    // Entree la pose (cases, durees, nombre d'accords), Echap revient au cycle. Le message d'une grille refusee a droite.
+    struct FiltreGrille : juce::TextEditor::InputFilter
+    {
+        juce::String filterNewText (juce::TextEditor&, const juce::String& t) override
+        {
+            return t.replace ("\r\n", " | ").replace ("\n", " | ").replace ("\r", " | ")
+                    .replace (juce::String::charToString (0x00A0), " ");
+        }
+    };
+    juce::TextEditor grilleTexte;
+    juce::String grilleCycleVue, grilleMessage;
+    juce::Rectangle<int> zoneGrilleMessage;
+    void releverGrille();
+    void poserGrilleTexte();
 
     Cycle cycle;
     Selecteur selecteur;

@@ -204,6 +204,13 @@ struct Composition
 
 Composition composer (const Base&, const Recette&);
 
+// Etape BB (regle grille-texte) : la section "section" de la recette prend la grille "texte" (compost/grille.h) comme
+// cycle ; elle garde ses mesures si le cycle les remplit (il s'y repete), sinon prend celles de la grille. Rend le
+// message d'erreur (vide : fait). Refuse une section qui module (ses cases de passage se calculent a la lecture).
+std::string poserGrille (const Base&, Recette&, size_t section, std::string_view texte);
+// La grille de chaque section d'une composition (les accords joues, tires compris), dans l'ordre des sections.
+std::vector<std::string> grillesDe (const Base&, const Composition&, bool moderne = false);
+
 // Rang de la premiere voix de la realisation qui joue dans les accords : 1 quand une basse posee prend la voix grave
 // (comme avant), 0 sinon (pas de basse, ou basse libre).
 int premiereVoixAccords (const Composition&);
