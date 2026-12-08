@@ -1145,12 +1145,17 @@ private:
     };
     DoubleClicOsc doubleClicOsc;
     juce::TextEditor adresseOsc;
-    void releverOsc();
     void poserAdresseOsc();
 public:
+    void releverOsc(); // minuterie (et tests) : le menu, l'adresse et Essai suivent le processeur
     juce::ComboBox& menuOsc() noexcept { return ligneOsc.marche; }       // tests
     juce::Button& boutonEssaiOsc() noexcept { return ligneOsc.essai; }  // tests
     juce::TextEditor& champAdresseOsc() noexcept { return adresseOsc; } // tests
+    bool ligneOscVisible() const noexcept // tests : la ligne et l'adresse ont une place dans le panneau
+    {
+        return ligneOsc.isVisible() && adresseOsc.isVisible() && ! ligneOsc.getBounds().isEmpty() && ! adresseOsc.getBounds().isEmpty()
+               && ligneOsc.marche.getWidth() > 60;
+    }
 private:
     juce::StringArray portsVus, portsPresents;
     static constexpr int idSansPort = 1000; // allume (automation) sans port choisi

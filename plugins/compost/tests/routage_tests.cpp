@@ -12415,6 +12415,8 @@ void etapeBG()
             else
                 ++illisibles;
         }
+        std::printf ("  MESURE etape BG : 4 s a 140 BPM, tous les roles : %d messages (%d temps, %d accords, %d notes, %d transports), %u perdus\n",
+                     static_cast<int> (recus.size()), positions, accords, notes, transports, b.plugin->osc.perdus());
         // 4 s a 140 BPM : 9,33 noires, donc 10 temps annonces (le premier au depart).
         verifier (illisibles == 0 && transports == 2 && premierTransport == 1 && dernierTransport == 0,
                   "etape BG : depart et arret recus, tout se lit",
@@ -12501,6 +12503,78 @@ void etapeBG()
                 toutes = toutes && f == "D";
         }
         verifier (toutes && tension, "etape BG : fonction et tension de chaque case de la table");
+    }
+
+    // 7. L'editeur : Preferences, ligne OSC (Coupe / Allume, Essai) et adresse ; captures (COMPOST_CAPTURE).
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const std::string& nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const std::string& prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.ouvrirPreferences (true);
+            ecrire (c, prefixe + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png")), k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        if (e == nullptr)
+        {
+            verifier (false, "etape BG : editeur");
+            return;
+        }
+        e->adapter();
+        e->ouvrirPreferences (true);
+        verifier (e->panneauPreferences().isParentOf (&e->menuOsc()) && e->panneauPreferences().isVisible() && e->ligneOscVisible()
+                      && e->menuOsc().getSelectedId() == 1 && e->champAdresseOsc().getText() == "127.0.0.1:9000" && ! e->boutonEssaiOsc().isEnabled(),
+                  "etape BG : Preferences, OSC coupe et son adresse");
+        echelles (*e, *ed, "compost-bg-chef-preferences");
+        e->menuOsc().setSelectedId (2, juce::sendNotificationSync);
+        e->champAdresseOsc().setText ("192.168.1.20:7000", juce::dontSendNotification);
+        if (e->champAdresseOsc().onReturnKey)
+            e->champAdresseOsc().onReturnKey();
+        e->releverOsc();
+        verifier (p.oscActif.load() && p.osc.adresse() == "192.168.1.20:7000" && e->boutonEssaiOsc().isEnabled(),
+                  "etape BG : Allume et adresse depuis les Preferences", p.osc.adresse());
+        e->champAdresseOsc().setText ("rien", juce::dontSendNotification);
+        if (e->champAdresseOsc().onReturnKey)
+            e->champAdresseOsc().onReturnKey();
+        verifier (p.osc.adresse() == "192.168.1.20:7000" && e->champAdresseOsc().getText() == "192.168.1.20:7000",
+                  "etape BG : adresse illisible refusee, l'ancienne revient");
+        ecrire (*ed, "compost-bg-chef-allume-100.png", 2.0f);
+        e->menuOsc().setSelectedId (1, juce::sendNotificationSync);
+        verifier (! p.oscActif.load(), "etape BG : Coupe depuis les Preferences");
+        p.editorBeingDeleted (ed.get());
+    }
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (compost_plugin::partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            e->ouvrirPreferences (true);
+            verifier (e->panneauPreferences().isVisible() && e->panneauPreferences().isParentOf (&e->champAdresseOsc()) && e->ligneOscVisible(), "etape BG : pupitre, OSC dans les Preferences");
+            echelles (*e, *edP, "compost-bg-pupitre-preferences");
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
     }
 }
 

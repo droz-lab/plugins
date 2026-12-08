@@ -728,11 +728,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         {
             processor.oscActif = ligneOsc.marche.getSelectedId() == 2;
             processor.osc.suivre (processor.oscActif.load());
+            ligneOsc.essai.setEnabled (processor.oscActif.load());
         };
         ligneOsc.essai.setButtonText (utf8 ("Essai"));
         ligneOsc.essai.setTooltip (utf8 ("Envoie tout de suite le message /compost/essai (texte \"Compost\") à l'adresse ci-dessous, "
                                          "pour vérifier que le logiciel d'en face le reçoit. La sortie doit être Allumée."));
         ligneOsc.essai.onClick = [this] { processor.osc.essai(); };
+        ligneOsc.essai.setEnabled (processor.oscActif.load());
         ici.addAndMakeVisible (ligneOsc);
         libelles.push_back ({ utf8 ("OSC (VJ, lumière)"), &ligneOsc, {} });
 
@@ -764,7 +766,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // droite de l'en-tete) : un panneau flottant, sur la page, qui ne pousse rien. Le mode Assigner en tete.
     {
         preferences.setShape (roue(), false, true, false);
-        preferences.setTooltip (utf8 ("Préférences, réglées une fois : le mode Assigner (macros et contrôleur), le port MIDI, le "
+        preferences.setTooltip (utf8 ("Préférences, réglées une fois : le mode Assigner (macros et contrôleur), le port MIDI, l'OSC, le "
                                       "chiffrage, la critique ; sur un chef, les croches et le groove de toute la piste."));
         preferences.onClick = [this] { ouvrirPreferences (! panneauPrefs.isVisible()); };
         ici.addAndMakeVisible (preferences);
@@ -1697,7 +1699,8 @@ void PluginEditor::releverOsc()
 
 void PluginEditor::placerPreferences()
 {
-    // Le panneau sous la roue, cale a droite ; une colonne : Assigner, Port MIDI, Chiffrage, Critique, puis Croches et
+    // Le panneau sous la roue, cale a droite ; une colonne : Assigner, Port MIDI, OSC et son adresse (etape BG), Chiffrage,
+    // Critique, puis Croches et
     // Groove (chef seulement : toute la piste).
     const bool chef = valeur (processor, "mode") == 0;
     ternaire.setVisible (chef);

@@ -532,7 +532,20 @@ bandeau des voix et les reglages de la voix affichee.
   densite propres au style (Questions ouvertes, 16), cases libres, forme Boucle ; macros de l'instance gardees.
 - Preferences (etape BA1) : la roue ouvre un panneau flottant sous elle, par-dessus la page (rien ne bouge) ; titre
   "Preferences · v<version>" ; dedans, chacun avec son intitule au-dessus : Assigner (mode Assigner), Port MIDI,
-  Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste). Un clic ailleurs dans la page le ferme.
+  OSC (VJ, lumiere) et Adresse OSC (etape BG), Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste).
+  Un clic ailleurs dans la page le ferme.
+- Sortie OSC vers VJ et lumiere (etape BG, 0.1.42 ; palier 6, `paliers/CHAINE-7.md`) : dans les Preferences, "OSC (VJ,
+  lumiere)" = menu Coupe / Allume (defaut Coupe) et bouton "Essai" (actif quand c'est allume : envoie `/compost/essai`
+  "Compost") ; dessous, "Adresse OSC (hote:port)", champ de texte (defaut `127.0.0.1:9000` ; Entree ou sortie du champ :
+  validee, une adresse illisible est refusee et l'ancienne revient ; Echap : l'ancienne ; double-clic : le defaut). Allume,
+  la ligne d'etat dit "OSC vers <adresse>". Propre a l'instance, garde dans son etat (`osc_actif`, `osc_adresse`, pas des
+  parametres de l'hote), jamais dans un preset. Messages OSC 1.0 en UDP, un paquet par message (`docs/OSC.md`) :
+  `/compost/transport i` (1 depart, 0 arret), `/compost/position iif` (mesure, temps, BPM ; a chaque temps, unite du
+  denominateur, mesures depuis le debut du morceau de l'hote), `/compost/accord ssfi` (chiffrage, fonction T S D Tx ou
+  vide, tension 0 a 1, case du cycle ; a chaque accord qui commence), `/compost/<role>/note ii` (hauteur, velocite, 0 =
+  fin ; roles basse, accords, arpege, melodie, nappe, contrechant, batterie, par le canal de sortie). Fonction : theorie
+  du style, sinon Quinn ; tension : la courbe de la piece (meme sans le reglage Tension). Recepteur de test :
+  `outils/osc/recepteur.py`.
 - Mode Assigner (etape BA1 ; point 15 des retours sur la 0.1.5 ; regle `assigner`, Questions ouvertes) : un bandeau sous
   l'en-tete, "ASSIGNER" en orange et la consigne ("1. Clique un reglage : il va a la Macro n, qui prend son nom. 2. Dans
   Live, MIDI Map (Ctrl+M) : clique Macro n du plugin, tourne un potard ou frappe un pad."), "Termine" a droite. Les
@@ -770,6 +783,11 @@ bandeau des voix et les reglages de la voix affichee.
 - Reglage tourne vite ou automatise : une composition a la fois, la derniere demande gagne ; les reglages sont lus
   deux fois a 5 ms d'ecart avant de composer (un preset qui change tout ne donne pas un melange). Jamais de calcul
   sur le fil audio. Pire composition mesuree : environ 300 ms (8 accords, quatre sons).
+- OSC (etape BG) : rien dans processBlock que des copies de taille fixe dans une file sans verrou (4095 evenements) ; un
+  fil a part fait les paquets et les envoie a leur date ; file pleine : evenement perdu et compte. Adresse injoignable ou
+  logiciel ferme : UDP, rien ne casse ni n'attend (la resolution d'un nom se fait sur le fil d'envoi). Export hors temps
+  reel : aucun envoi. Etat d'avant 0.1.42 : coupe, adresse par defaut. Saut, boucle : le temps en cours repart au debut
+  du bloc. Pas de compensation de latence (comme le port MIDI).
 - Preset (etape BF) : un preset d'une version d'avant se relit par la lecture tolerante de l'etat (conversions, reglage
   absent = son defaut) ; un reglage inconnu (version d'apres) est ignore ; un fichier qui n'est pas un preset, ou d'une
   portee inconnue, est refuse sans rien changer (et n'apparait pas dans la liste) ; plus de 4 Mo : ignore. Tous les roles
@@ -1033,6 +1051,13 @@ canal, meme fichier a l'octet ; tous muets : refus et message) ; le transport in
 (silence a l'arret, Ecoute audible et bornee, position au tempo, changement de tempo et de mesure, arret sans note
 tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'application a 75, 100, 150 %.
 
+Etape BG (0.1.42, `etapeBG`) : coupe par defaut, adresse lue (et fausses refusees) ; paquets OSC 1.0 relus octet par
+octet ; un recepteur de test (prise UDP locale) pendant 4 s a 140 BPM en Tous les roles : depart puis arret, 10 temps
+qui se suivent avec le tempo, accords avec chiffrage, fonction et tension, autant de notes OSC que de notes MIDI (basse,
+accords, melodie, batterie), rien de perdu, aucune allocation dans processBlock ; Essai recu ; coupe ou export hors temps
+reel : rien ; etat garde, etat d'avant coupe, preset rappele sans effet ; fonction et tension de chaque case de la table
+(i = T, V = D) ; Preferences : menu, adresse, refus, Essai actif seulement allume, chef et pupitre.
+
 Etape BF (0.1.41, `etapeBF`, regle 21) : douze presets d'usine aux identifiants stables, chaque reglage nomme se lit ;
 preset de tous les roles sauve, reglages et cases changes, rappele : memes reglages, memes cases, meme table ; le fichier
 ne garde ni Chef/Pupitre, ni la sortie, ni la taille, et le rappel ne les change pas ; texte sauve, relu, resauve :
@@ -1112,6 +1137,10 @@ DECISIONS.md).
    curseur de la ligne Morceau (un cran par progression, annotation de Fx) : SUPPOSE : a) l'en-tete dit "Preset" (les
    jeux de reglages), le curseur garde "Presets" ; b) le curseur devient "Grilles". Les presets d'usine sont dans un
    sous-menu (12 articles) ; un preset ne s'efface pas depuis le menu (le dossier s'ouvre : on y jette le fichier).
+
+17. OSC (BG) : SUPPOSE : a) adresses `/compost/...` en francais sans accent, un paquet par message, mesures comptees
+   depuis le debut du morceau de l'hote, sans compensation de latence ; b) un prefixe reglable par instance (deux Compost
+   vers le meme logiciel) et des bundles dates. Pas de reception OSC (piloter Compost depuis le VJ) : a demander si utile.
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).
