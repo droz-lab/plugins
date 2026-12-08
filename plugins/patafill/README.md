@@ -26,7 +26,7 @@ Installe-le, relance Live.
 
 ## 2. Premier fill en une minute
 
-1. Glisse Patafill sur une piste MIDI. Le pool contient déjà le kit d'usine : 24 sons de yoy (tirés de ses boucles ou enregistrés un par un).
+1. Glisse Patafill sur une piste MIDI. Le pool contient déjà le kit d'usine : 34 sons de yoy (tirés de ses boucles et glitch fills, ou enregistrés un par un).
 2. Clique **Generate** : un fill apparaît dans le break et tu l'entends (prévisualisation).
 3. Dans un clip, pose une note (n'importe laquelle) là où le fill doit partir. Lance la lecture.
 4. Tourne **Densité** et **Complexité**, reclique Generate jusqu'à ce que ça te plaise, puis **Lock**.
@@ -51,14 +51,14 @@ Trois pages, au choix en haut à droite : **Pool** (tous tes sons), **Fill** (le
 
 Une carte par son, avec sa vraie forme d'onde :
 - clic sur la forme d'onde (ou le triangle) : écouter ; **X** : supprimer ;
-- **Tag** (Kick, Snare, Tom, Hat, Cymbale, Perc, trouvé tout seul, modifiable) et **Type** (One-shot ou Boucle) ;
+- **Tag** (Kick, Snare, Tom, Hat, Cymbale, Perc, trouvé tout seul, modifiable ; Glitch se choisit à la main et sort surtout quand la complexité monte) et **Type** (One-shot ou Boucle) ;
 - **Poids** : la barre se glisse, probabilité d'être tiré (0 % = jamais) ; **Exclu** : jamais tiré ;
 - boucle : les ciseaux (ou double-clic sur sa forme d'onde) ouvrent l'éditeur de coupes : glisser une coupe la
   déplace, double-clic en ajoute une, clic droit la retire, « Redécouper » recommence.
 - pastille cyan : le son joue dans le fill en cours.
 
 Ajouter des sons : glisse des WAV, AIFF, FLAC ou MP3 n'importe où sur la page (ou **Ajouter**). Une boucle est
-découpée sur ses attaques. **Vider** retire tout, **Kit usine** remet les 24 sons d'origine. Limites : 64 sons et
+découpée sur ses attaques. **Vider** retire tout, **Kit usine** remet les 34 sons d'origine. Limites : 64 sons et
 60 secondes d'audio (30 s par fichier). Le pool est rangé dans le projet Live.
 
 ### Page Fill
@@ -121,7 +121,7 @@ Tous les réglages de Génération et des Effets sont automatisables dans Live.
   commun : l'outil du dépôt la signale, elle devra être admise par l'équipe avant la version 1.0.0.
 - **Limites du pool** : 64 sons, 60 s d'audio en tout, 30 s par fichier. Audio rangé en FLAC 24 bits dans l'état
   (environ moitié moins lourd qu'un WAV).
-- **Kit usine** : 24 one-shots de yoy : 6 enregistrés un par un (3 toms, kick, snare, hat) et 18 extraits des 5 boucles de yoy (faites maison), choisis parmi les tranches de la
+- **Kit usine** : 34 one-shots de yoy : 6 enregistrés un par un (3 toms, kick, snare, hat), 10 glitchs tirés de ses glitch fills et 18 extraits des 5 boucles de yoy (faites maison), choisis parmi les tranches de la
   découpe automatique : 3 kicks, 4 snares, 5 toms, 2 hats, 2 cymbales, 2 percs. Début et fin adoucis, crête à
   −1 dBFS, rangés en FLAC dans `kit/` (liste et origine : `kit/LISEZMOI.md`). Les sons du kit ne comptent pas dans
   la limite de 60 s. Les tranches sont courtes (0,1 à 0,3 s) car les boucles sont denses : un coup est coupé par le

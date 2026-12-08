@@ -7,11 +7,11 @@ namespace pf
 {
 //==============================================================================
 // Tags : le role d'un son dans le fill.
-enum class Tag : std::uint8_t { kick = 0, snare, tom, hat, cymbale, perc };
-inline constexpr int nbTags = 6;
+enum class Tag : std::uint8_t { kick = 0, snare, tom, hat, cymbale, perc, glitch };
+inline constexpr int nbTags = 7;
 inline const char* nomTag (Tag t) noexcept
 {
-    static const char* noms[nbTags] = { "Kick", "Snare", "Tom", "Hat", "Cymbale", "Perc" };
+    static const char* noms[nbTags] = { "Kick", "Snare", "Tom", "Hat", "Cymbale", "Perc", "Glitch" };
     return noms[static_cast<int> (t) % nbTags];
 }
 

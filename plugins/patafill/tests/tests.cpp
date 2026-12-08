@@ -92,6 +92,30 @@ void testGeneration()
     verifie (haut > 2 * bas, "densite : plus de coups quand elle monte", juce::String (bas / 50.0, 1) + " -> " + juce::String (haut / 50.0, 1) + " coups");
     verifie (bas / 50 <= 5, "densite basse : fill aere (1 mesure, 1/16)", juce::String (bas / 50.0, 1) + " coups en moyenne");
 
+    // Glitch : jamais a complexite nulle, present dans une partie des fills quand elle est au maximum.
+    {
+        auto glitchs = [&] (float cx) {
+            int n = 0;
+            pf::ParamsGen q;
+            q.complexite = cx;
+            q.densite = 0.8f;
+            for (std::uint32_t seed = 1; seed <= 100; ++seed)
+            {
+                pf::generer (*a, q, photo->info, seed);
+                for (int i = 0; i < a->nbCoups; ++i)
+                    if (photo->info.sons[a->coups[i].son].tag == pf::Tag::glitch)
+                    {
+                        ++n;
+                        break;
+                    }
+            }
+            return n;
+        };
+        const int zero = glitchs (0.0f), plein = glitchs (1.0f);
+        verifie (zero == 0 && plein >= 20 && plein <= 95, "glitch : absent sans complexite, frequent au maximum",
+                 juce::String (zero) + " / 100 puis " + juce::String (plein) + " / 100 fills");
+    }
+
     // Kit du fill : au plus 8 sons differents (une lane par son), meme apres mutation.
     int maxDistincts = 0;
     pg.densite = 1.0f;
@@ -284,7 +308,7 @@ void testTags()
     // retrouve la plupart des tags choisis a l'oreille.
     pf::Pool pool;
     pool.ajouterUsine();
-    int lus = 0;
+    int lus = 0, classables = 0;
     bons = 0;
     detail.clear();
     for (int i = 0; i < pool.nb(); ++i)
@@ -294,6 +318,9 @@ void testTags()
         if (src == nullptr || src->audio == nullptr || src->audio->getNumSamples() < 1000)
             continue;
         ++lus;
+        if (s.tag == pf::Tag::glitch)
+            continue; // categorie choisie a la main : l'analyse ne la propose jamais
+        ++classables;
         const auto& a = *src->audio;
         std::vector<float> m (static_cast<size_t> (a.getNumSamples()), 0.0f);
         for (int ch = 0; ch < a.getNumChannels(); ++ch)
@@ -305,8 +332,8 @@ void testTags()
             detail << s.nom << "=" << pf::nomTag (t) << " ";
     }
     verifie (pool.nb() == pf::nbSonsUsine && lus == pf::nbSonsUsine, "kit d'usine lu en entier", juce::String (lus) + " / " + juce::String (pf::nbSonsUsine) + " sons");
-    verifie (bons * 10 >= lus * 7, "tags du kit d'usine retrouves (70 % au moins)",
-             juce::String (bons) + " / " + juce::String (lus) + (detail.isEmpty() ? juce::String() : " ; ecarts : " + detail));
+    verifie (bons * 10 >= classables * 7, "tags du kit d'usine retrouves (70 % au moins)",
+             juce::String (bons) + " / " + juce::String (classables) + (detail.isEmpty() ? juce::String() : " ; ecarts : " + detail));
 }
 
 //==============================================================================

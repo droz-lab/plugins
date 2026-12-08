@@ -209,12 +209,13 @@ Tag repli (Tag t, const bool dispo[nbTags]) noexcept
 {
     // Si le pool n'a pas ce tag : le son le plus proche dans le role.
     static const Tag ordre[nbTags][nbTags] = {
-        { Tag::kick, Tag::tom, Tag::perc, Tag::snare, Tag::hat, Tag::cymbale },
-        { Tag::snare, Tag::perc, Tag::tom, Tag::hat, Tag::kick, Tag::cymbale },
-        { Tag::tom, Tag::snare, Tag::perc, Tag::kick, Tag::hat, Tag::cymbale },
-        { Tag::hat, Tag::perc, Tag::cymbale, Tag::snare, Tag::tom, Tag::kick },
-        { Tag::cymbale, Tag::hat, Tag::perc, Tag::snare, Tag::tom, Tag::kick },
-        { Tag::perc, Tag::hat, Tag::snare, Tag::tom, Tag::kick, Tag::cymbale },
+        { Tag::kick, Tag::tom, Tag::perc, Tag::snare, Tag::hat, Tag::cymbale, Tag::glitch },
+        { Tag::snare, Tag::perc, Tag::tom, Tag::hat, Tag::kick, Tag::cymbale, Tag::glitch },
+        { Tag::tom, Tag::snare, Tag::perc, Tag::kick, Tag::hat, Tag::cymbale, Tag::glitch },
+        { Tag::hat, Tag::perc, Tag::cymbale, Tag::snare, Tag::tom, Tag::kick, Tag::glitch },
+        { Tag::cymbale, Tag::hat, Tag::perc, Tag::snare, Tag::tom, Tag::kick, Tag::glitch },
+        { Tag::perc, Tag::hat, Tag::glitch, Tag::snare, Tag::tom, Tag::kick, Tag::cymbale },
+        { Tag::glitch, Tag::perc, Tag::hat, Tag::snare, Tag::tom, Tag::kick, Tag::cymbale },
     };
     for (auto c : ordre[static_cast<int> (t)])
         if (dispo[static_cast<int> (c)])
@@ -223,8 +224,9 @@ Tag repli (Tag t, const bool dispo[nbTags]) noexcept
 }
 
 /** Kit du fill : au plus maxSonsFill sons tirables, un par role d'abord, puis surtout toms et caisses.
+    Un son glitch entre dans le kit d'autant plus souvent que la complexite est haute.
     `deja` (peut etre nul) : sons gardes d'office (ceux d'un fill qu'on mute). */
-void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja) noexcept
+void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja, float complexite) noexcept
 {
     int nb = 0;
     for (int i = 0; i < p.nb; ++i)
@@ -274,6 +276,8 @@ void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja) noexcept
     for (auto t : roles)
         if (! aDeja (t))
             prendre (t);
+    if (rng.uni() < complexite && ! aDeja (Tag::glitch))
+        prendre (Tag::glitch);
     static const Tag suite[] = { Tag::tom, Tag::snare, Tag::tom, Tag::kick, Tag::perc, Tag::hat, Tag::tom, Tag::snare };
     for (int tour = 0; tour < 3 && pris < maxSonsFill; ++tour)
         for (auto t : suite)
@@ -313,7 +317,7 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
     {
         droz::Rng rk;
         rk.seed (melange (seed, 0x8Bu));
-        restreindre (pool, rk, nullptr);
+        restreindre (pool, rk, nullptr, std::clamp (p.complexite, 0.0f, 1.0f));
     }
 
     const float densite = std::clamp (p.densite, 0.0f, 1.0f);
@@ -415,6 +419,8 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
         w[static_cast<int> (Tag::hat)] = (1.0f - t) * (c.force < 0.6f ? 0.7f : 0.25f);
         w[static_cast<int> (Tag::perc)] = 0.08f + 0.35f * complexite * (c.force < 0.6f ? 1.0f : 0.4f);
         w[static_cast<int> (Tag::cymbale)] = (i == premier && c.force >= 0.8f) ? 0.35f : 0.0f;
+        // Glitch : rare et plutot hors des temps forts ; il monte vite avec la complexite.
+        w[static_cast<int> (Tag::glitch)] = 0.6f * complexite * complexite * (c.force < 0.8f ? 1.0f : 0.3f);
 
         for (int k = 0; k < nbTags; ++k)
             if (! dispo[k])
@@ -512,7 +518,7 @@ void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const 
                 deja[in.coups[i].son] = true;
         droz::Rng rk;
         rk.seed (melange (in.seed ^ graine, 0x8Bu));
-        restreindre (pool, rk, deja);
+        restreindre (pool, rk, deja, std::clamp (p.complexite, 0.0f, 1.0f));
     }
     f = in;
     f.mutation = graine ? graine : 1u;

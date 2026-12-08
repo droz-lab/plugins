@@ -38,6 +38,16 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_cymbale_2", "Crash final", Tag::cymbale }, // Drum_Fill_12, tranche 13
     { "kit_perc_1", "Perc 1", Tag::perc }, // Drum_Fill_Tight (1), tranche 1
     { "kit_perc_2", "Perc 2", Tag::perc }, // Drum_Fill_Tight (1), tranche 7
+    { "kit_glitch_1", "Glitch 1", Tag::glitch }, // Glitch_Fill_63, tranche 0
+    { "kit_glitch_2", "Glitch 2", Tag::glitch }, // Glitch_Fill_49, tranche 4
+    { "kit_glitch_3", "Glitch 3", Tag::glitch }, // Glitch_Fill_49, tranche 6
+    { "kit_glitch_4", "Glitch 4", Tag::glitch }, // Glitch_Fill_49, tranche 17
+    { "kit_glitch_5", "Glitch 5", Tag::glitch }, // Glitch_Fill_49, tranche 18
+    { "kit_glitch_6", "Glitch 6", Tag::glitch }, // Glitch_Fill_40, tranche 3
+    { "kit_glitch_7", "Glitch 7", Tag::glitch }, // Glitch_Fill_40, tranche 15
+    { "kit_glitch_8", "Glitch 8", Tag::glitch }, // Glitch_Fill_40, tranche 10
+    { "kit_glitch_9", "Glitch 9", Tag::glitch }, // Glitch_Fill_32, tranche 6
+    { "kit_glitch_10", "Glitch 10", Tag::glitch }, // Glitch_Fill_32, tranche 8
 };
 
 const Tag tagsSynth[nbSonsSynth] = { Tag::kick, Tag::snare, Tag::tom, Tag::tom, Tag::hat, Tag::cymbale, Tag::perc };

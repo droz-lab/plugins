@@ -33,6 +33,7 @@ ReglagesSon reglagesDeDepart (Tag t)
         case Tag::snare: r.pitch.alea = 0.4f; break;
         case Tag::tom: r.pitch.alea = 0.3f; break;
         case Tag::kick:
+        case Tag::glitch: r.pitch.alea = 0.5f; break;
         case Tag::cymbale:
         case Tag::perc: break;
     }

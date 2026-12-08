@@ -1,7 +1,7 @@
 # Kit d'usine de Patafill
 
-One-shots tires de cinq boucles de batterie de yoy, faites maison, plus six one-shots enregistres par yoy (yoy en a
-les droits et les donne au projet). Chaque son : tranche de la boucle a la decoupe par defaut de Patafill (sensibilite 0,5), fin coupee 60 dB sous
+One-shots tires de cinq boucles de batterie de yoy, faites maison, plus des one-shots et des fills faits par
+yoy (yoy en a les droits et les donne au projet). Chaque son : tranche de la boucle a la decoupe par defaut de Patafill (sensibilite 0,5), fin coupee 60 dB sous
 la crete, fondus de 0,7 ms au debut et 4 ms a la fin, crete a -1 dBFS. FLAC 24 bits, frequence d'origine.
 Compiles dans le plugin (`plugin.cmake`, `juce_add_binary_data`). L'identifiant (nom du fichier) est garde dans
 l'etat des projets : ne pas renommer un fichier apres une sortie, en ajouter un nouveau.
@@ -38,3 +38,19 @@ ci-dessus, 44,1 kHz.
 | kit_tom_7.flac | Tom 7 | tom | Tom_Reel_A2 (~77 Hz) | 0.75 s |
 | kit_tom_8.flac | Tom 8 | tom | Tom_Reel_A3 (~65 Hz) | 0.748 s |
 | kit_hat_3.flac | Hat 3 | hat | Hat_reel | 0.277 s |
+
+Glitch (2026-12-08) : tranches des glitch fills de yoy a la decoupe par defaut de Patafill, memes traitements que
+les tranches des boucles ci-dessus. Categorie choisie a la main (l'analyse ne propose jamais "glitch").
+
+| Fichier | Nom | Tag | Fill d'origine | Tranche | Duree |
+|---|---|---|---|---|---|
+| kit_glitch_1.flac | Glitch 1 | glitch | Glitch_Fill_63 | 0 | 0.316 s |
+| kit_glitch_2.flac | Glitch 2 | glitch | Glitch_Fill_49 | 4 | 0.103 s |
+| kit_glitch_3.flac | Glitch 3 | glitch | Glitch_Fill_49 | 6 | 0.155 s |
+| kit_glitch_4.flac | Glitch 4 | glitch | Glitch_Fill_49 | 17 | 0.115 s |
+| kit_glitch_5.flac | Glitch 5 | glitch | Glitch_Fill_49 | 18 | 0.185 s |
+| kit_glitch_6.flac | Glitch 6 | glitch | Glitch_Fill_40 | 3 | 0.102 s |
+| kit_glitch_7.flac | Glitch 7 | glitch | Glitch_Fill_40 | 15 | 0.096 s |
+| kit_glitch_8.flac | Glitch 8 | glitch | Glitch_Fill_40 | 10 | 0.162 s |
+| kit_glitch_9.flac | Glitch 9 | glitch | Glitch_Fill_32 | 6 | 0.225 s |
+| kit_glitch_10.flac | Glitch 10 | glitch | Glitch_Fill_32 | 8 | 0.140 s |
