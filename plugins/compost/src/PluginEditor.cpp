@@ -807,10 +807,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         auto& clip = clipDuRole (role);
         clip.setVisible (! zone.isEmpty());
         if (! zone.isEmpty())
-        {
-            clip.setBounds (zone + cycle.getPosition());
-            clip.toFront (false); // par-dessus la partition
-        }
+            clip.setBounds (zone + cycle.getPosition()); // ajoutes apres la partition : deja par-dessus
     };
 
     // Le selecteur d'accords : un bandeau sous la partition, toujours la sur un chef (etape WB). Sans case choisie, la
@@ -1308,6 +1305,7 @@ void PluginEditor::ouvrirPreferences (bool ouvrir)
         return;
     if (ouvrir)
     {
+        fondPartition.curseur.setValue (processor.partitionPapier.load() ? 1.0 : 0.0, juce::dontSendNotification); // etat relu entre-temps
         placerPreferences();
         panneauPrefs.toFront (false);
     }

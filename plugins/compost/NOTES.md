@@ -92,6 +92,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail en fin de fichier.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.35 (2026-12-08) : etape BA2 de la chaine 7 (partition classique, voix par registre et en couleur, voix seule, M S,
+  Clip au bout de la portee, fond Noir ou Papier). Detail en fin de fichier.
 - v0.1.34 (2026-12-08) : etape BA1 de la chaine 7 (en-tete d'une ligne, Preferences, macros, mode Assigner, curseurs a
   cases, menus en colonnes). Detail en fin de fichier.
   Detail en fin de fichier.
@@ -1199,4 +1201,32 @@ commentaires de la maquette : tous deja repris dans la section 8. Pas de son cha
 - Ecarts a la maquette, voulus : logo Droz a gauche et COMPOST au centre (charte : "COMPOST a gauche" demande une PR
   `commun:` sur `drawHeader`) ; Croches, Groove et Critique dans les Preferences ; fond Noir | Papier et ordre des voix
   par registre (menu Joue compris) viennent avec la partition (BA2) ; reglages des roles et bandeau des voix (BA3).
+
+## Etape BA2 : partition classique, voix en couleur (2026-12-08, 0.1.35)
+
+Chaine 7, enchainee par Fx dans la conversation DROZ LAB apres la fusion de BA1 (« enchaine une fois que c'est passe »),
+dans la meme session. Fait foi : `paliers/PALIER-5.md` section 8 (copie de la maquette rafraichie a BA1). AVANT TOUT :
+rien de neuf (boucle, notes Regis). Pas de son change (pas de MP3 ni de mesure).
+
+- Figures (Portee.h, `valeurDe`, `dessinerTete`, `dessinerCrochet`, `dessinerMesure` ; glyphes SMuFL de Leland mesures
+  au fontTools : tete blanche, crochets, chiffres de mesure) ; hampes et ligatures dans `Cycle::dessinerFigures` ;
+  batterie : cle, hampes, ligatures par temps. Chiffre de mesure : la signature de l'hote (`vuSignature`).
+- Voix : `Cycle::ordre` par registre ; `Cycle::couleurVoix` ; croix, M (BoutonSon redessine en "M"), S
+  (`basculerSolo`, par les muets) ; Clip au bout (`Cycle::placerClip`, l'editeur place ses boutons) ; voix seule
+  (`montrerSeule`, chef) ; decoupe par rangee (les notes restent dans leur portee, hampes bornees).
+- Fond Noir | Papier : `processor.partitionPapier` (etat `partition_papier`, absent = Noir), "Partition" dans les
+  Preferences ; `Cycle::encre`.
+- Tests : `etapeBA2` (8 verifications : figures, ordre et couleurs, etat du papier, portees et boutons, voix seule, solo,
+  papier, pupitre) ; `etapeW` (clic sur le nom = voix seule puis reclic ; la piste passe a la premiere voix qui reste,
+  par registre : Melodie) et `etapeBA1` (7 controles dans les Preferences) adaptes. ctest : 21 sur 21 sans
+  COMPOST_CAPTURE (avec : l'echec connu de la liste fx-mineur-plus, deja sur la 0.1.33). pluginval niveau 5 : SUCCESS (Linux, local).
+- Captures : `docs/captures-ba2/` (chef 75, 100, 150 %, voix seule, solo de la basse, papier ; pupitre 75, 100, 150 %).
+- Relecture par un second agent : texte de la batterie et "Rien a jouer" coupes par la decoupe, hampes hors de la
+  rangee, Clip passes devant les Preferences, retrait d'une voix en solo (tout muet), chiffre de mesure en /8, Noir |
+  Papier pas resynchronise, aide de la partition : corriges. Ecarts notes en SUPPOSE (FICHE.md) : papier et charte,
+  Contrechant lavande, seconde a hampe en bas.
+- Test des 5 taches (PALIER-5.md section 8) : pas fait, personne de disponible cette nuit. Reste a faire avant BA3 si
+  possible (Fx ou une personne qui compose sans DAW, sur la maquette).
+- Interligne : 6 au plus (au lieu de 8) : sur un chef avec sept voix rien ne change (2,4 a 4) ; une voix seule ou un
+  pupitre gardent des signes de taille normale, la place restante en marge.
 

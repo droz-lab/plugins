@@ -410,6 +410,8 @@ void Cycle::retirer (int role)
     const int posees = processor.porteesAffichees();
     if (! chef() || (posees & ~(1 << role)) == 0)
         return;
+    if (estSolo (role))
+        basculerSolo (role); // etape BA2 (relecture) : retirer la voix en solo rend la parole aux autres
     processor.poserPortee (role, false);
     if (processor.roleDeLaPiste() == role)
         for (const int autre : ordre)
@@ -495,9 +497,10 @@ juce::String Cycle::aideDeCase (int k)
 {
     const auto& table = processor.tableAffichee();
     if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
-        return utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle (un trait = la durée de la note). Clic sur "
-                     "une portée ou son nom : ses réglages s'affichent en bas (le rôle joué ne change pas : il se choisit en "
-                     "haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule.");
+        return utf8 ("La partition : une portée par voix, ce que chacune joue sur le cycle (figures de notes). Clic sur une portée : "
+                     "ses réglages s'affichent en bas (le rôle joué se choisit en haut, « Joue »). Sur un chef, clic sur le nom "
+                     "d'une voix : elle seule, en grand ; reclic : tout déplier. Clic sur une case : l'entendre et choisir son "
+                     "accord ; clic sur une note : l'entendre seule.");
     juce::String t;
     t << utf8 ("Case ") << juce::String (compost_plugin::caseDuCycle (table, k) + 1) << " : " << affiche (table, k);
     if (table.orthographiee)
@@ -894,7 +897,7 @@ void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& ta
     {
         g.setColour (ink.faible.withMultipliedAlpha (alpha));
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (utf8 (table.infoBatterie), juce::Rectangle<float> (geo.xCases, y0 - ecart - 16.0f, geo.zone.getRight() - geo.xCases - 4.0f, 14.0f),
+        g.drawText (utf8 (table.infoBatterie), juce::Rectangle<float> (geo.xCases, juce::jmax (rangee.zone.getY(), y0 - ecart - 16.0f), geo.zone.getRight() - geo.xCases - 4.0f, 14.0f), // BA2 : dans la rangee
                     juce::Justification::centredRight, true);
     }
     // Barres de mesure : a chaque fin de mesure du cycle.
@@ -1029,6 +1032,9 @@ void Cycle::dessinerFigures (juce::Graphics& g, const compost_plugin::Table& tab
         }
     const auto couleur = clair.withMultipliedAlpha (alpha);
     g.setColour (couleur);
+    // Les hampes et ligatures restent dans la rangee (la decoupe de la portee) : une hampe trop longue se raccourcit.
+    const auto rangeeVisible = g.getClipBounds().toFloat();
+    const auto borner = [&] (float y) { return juce::jlimit (rangeeVisible.getY() + 2.0f, rangeeVisible.getBottom() - 2.0f, y); };
     const float longueur = 3.5f * s, epaisseurHampe = juce::jmax (1.0f, 0.12f * s), epaisseurLigature = juce::jmax (2.0f, 0.5f * s);
     const auto temps = [&] (float debut) { return static_cast<int> (std::floor (debut * noiresCase + 1.0e-3)); };
     for (size_t k = 0; k < attaques.size();)
@@ -1050,7 +1056,7 @@ void Cycle::dessinerFigures (juce::Graphics& g, const compost_plugin::Table& tab
             const float xh = pt::xHampe (a.x, false, a.haut, s);
             const float yLoin = mise.y (a.haut ? a.pasMin : a.pasMax, false);
             const float yPres = mise.y (a.haut ? a.pasMax : a.pasMin, false);
-            const float yBout = a.haut ? yPres - longueur : yPres + longueur;
+            const float yBout = borner (a.haut ? yPres - longueur : yPres + longueur);
             g.fillRect (juce::Rectangle<float> (xh - epaisseurHampe * 0.5f, juce::jmin (yLoin, yBout), epaisseurHampe, std::abs (yBout - yLoin)));
             ++hampesDessinees;
             if (const int c = pt::crochets (a.v.figure); c > 0)
@@ -1069,6 +1075,7 @@ void Cycle::dessinerFigures (juce::Graphics& g, const compost_plugin::Table& tab
             const float yPres = mise.y (haut ? attaques[j].pasMax : attaques[j].pasMin, false);
             yLigature = haut ? juce::jmin (yLigature, yPres - longueur) : juce::jmax (yLigature, yPres + longueur);
         }
+        yLigature = haut ? juce::jmax (yLigature, rangeeVisible.getY() + 2.0f) : juce::jmin (yLigature, rangeeVisible.getBottom() - 2.0f - epaisseurLigature);
         std::vector<float> xs;
         for (size_t j = k; j < fin; ++j)
         {
@@ -1122,9 +1129,11 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
     {
         // Etape BA2 : cle, armure du mode, puis le chiffre de mesure (temps de la mesure de l'hote sur 4 ; SUPPOSE).
         const float x = pt::dessinerCleSeule (g, geo.xPortees, mise, rangee.cleDeFa, quintes, ink.faible.withMultipliedAlpha (alpha));
-        const int temps = juce::jlimit (1, 16, juce::roundToInt (processor.vuMesureNoires.load()));
-        pt::dessinerMesure (g, juce::jmax (x, geo.xCases - pt::largeurMesure (geo.interligne)), mise, rangee.cleDeFa, temps, 4,
-                            ink.faible.withMultipliedAlpha (alpha));
+        // La signature de l'hote (6/8, 7/8 compris) ; sans hote : 4/4.
+        const int sig = processor.vuSignature.load();
+        const int num = sig >> 8, den = sig & 0xff;
+        pt::dessinerMesure (g, juce::jmax (x, geo.xCases - pt::largeurMesure (geo.interligne)), mise, rangee.cleDeFa,
+                            num >= 1 && den >= 1 ? num : 4, num >= 1 && den >= 1 ? den : 4, ink.faible.withMultipliedAlpha (alpha));
     }
     const int parMesure = juce::jmax (1, table.accordsParMesure);
     for (int k = 0; k < table.cases; ++k)
@@ -1139,7 +1148,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
             texte = utf8 ("Pas de mélodie pour cette progression (voir le pied de la fenêtre).");
         g.setColour (ink.faible.withMultipliedAlpha (alpha));
         g.setFont (droz::ui::body (13.0f));
-        g.drawText (texte, juce::Rectangle<float> (geo.xCases, mise.y (pt::pasLigneHaute (rangee.cleDeFa), false) - 20.0f, geo.zone.getRight() - geo.xCases, 16.0f),
+        g.drawText (texte, juce::Rectangle<float> (geo.xCases, rangee.zone.getCentreY() - 8.0f, geo.zone.getRight() - geo.xCases, 16.0f), // dans la rangee (BA2)
                     juce::Justification::centred, false);
         return;
     }

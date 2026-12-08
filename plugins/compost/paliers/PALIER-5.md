@@ -286,6 +286,8 @@ arretee.
 4. Change la forme du morceau en couplet-refrain avec pont, et passe au refrain.
 5. Mets la basse en jeu "Marchante" et regarde sa partition seule, en grand.
 Fin : "Qu'est-ce qui t'a surpris ?" et "Quel mot n'etait pas clair ?". Resultats a recopier ici.
+Etat au 08/12 (BA2) : pas encore fait, personne de disponible pendant la chaine de nuit ; BA2 est passee sans lui
+(regle de CHAINE-7.md : "sinon noter qu'il reste a faire").
 
 ## 7. References (lues le 05/12/2026)
 
