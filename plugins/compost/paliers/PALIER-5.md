@@ -261,6 +261,10 @@ Palette d'accords
 
 Bandeau des voix et reglages
 - Sept colonnes (Nappe et Contrechant compris), curseurs de motif crantes (un cran par choix) dans la couleur de la voix.
+- Les sept cases de motif a la meme largeur (texte 12, flèche toujours visible) : noms longs abreges ("Fond.-quinte",
+  "Fond.-5te-8ve", "Arp. montant"), sinon termines par "..." ; le nom complet dans le menu et l'aide. Titre de colonne et
+  "· jeu / densite / ordre / motif / rythme" sur la meme ligne, le nom de la voix abrege par "..." s'il manque de place
+  (commentaires de Fx du 07/12 vers 23 h 45, maquette mise a jour ; copie du depot rafraichie le 08/12 a l'etape BA1).
 - RÉGLAGES suit la voix affichee (choix confirme par Fx apres discussion) ; repliable ; "Plus (n)" ouvre les reglages
   avances.
 
