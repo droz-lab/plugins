@@ -64,7 +64,7 @@ target_link_libraries(${cible} PRIVATE ${cible}_notation)
 # changer DROZ_FORMATS pour tous les plugins, et ajoute JucePlugin_Build_Standalone au code du VST3) : une application
 # JUCE a nous, liee au meme code que le plugin (comme <cible>_outil), qui ouvre la meme fenetre et y ajoute le transport.
 # Produit "Compost" (Compost.exe, Compost.app) dans <build>/Compost_artefacts/Application.
-add_executable(${cible}_Application WIN32 MACOSX_BUNDLE "${dir}/app/Application.cpp" "${dir}/app/Transport.h")
+add_executable(${cible}_Application WIN32 MACOSX_BUNDLE "${dir}/app/Application.cpp" "${dir}/app/Transport.h" "${dir}/app/Fichiers.h")
 target_link_libraries(${cible}_Application PRIVATE ${cible} droz::dsp droz::ui compost::moteur)
 target_compile_definitions(${cible}_Application PRIVATE $<TARGET_PROPERTY:${cible},COMPILE_DEFINITIONS>)
 target_include_directories(${cible}_Application PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES> "${dir}/app")

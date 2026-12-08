@@ -403,7 +403,7 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.38 (etapes BA1 a BA3, BB et BC de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
+Etat 0.1.39 (etapes BA1 a BA3, BB, BC et BD de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
 bas, une seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la
 largeur (la banque et les reglages d'une case flottent par-dessus), la grille texte (chef), la palette d'accords (chef), le
 bandeau des voix et les reglages de la voix affichee.
@@ -415,7 +415,23 @@ bandeau des voix et les reglages de la voix affichee.
   Coupee), Carte son (pour l'Ecoute, le son interne), Exporter MIDI (le cycle, une piste par role pose et non muet,
   avec tempo et mesure). Premier lancement : Ecoute 80 % et "Tous les roles". Reglages, tempo, mesure et carte gardes
   dans `Droz/Compost.settings` (dossier de l'utilisateur), rien en ligne. Ligne de commande : `--exporter f.mid
-  [--tempo n]`, `--capture f.png [--echelle e]`.
+  [--tempo n]`, `--capture f.png [--echelle e]`, `[--ouvrir] f.json | f.txt`.
+- Fichiers de l'application (etape BD, 0.1.39) : intitule "Fichier" a droite de la barre, trois boutons. Ouvrir : une
+  grille texte (.txt, une barre ou un retour a la ligne par mesure, comme le champ Grille) ou une recette (.json, format
+  du moteur, `savoir/FORMAT.md`). Enregistrer : un menu, Recette (.json : les reglages du chef, le cycle, le tempo et la
+  mesure du transport ; la ligne de commande la lit) ou Grille texte (.txt : le cycle joue). Exporter MIDI (BC). Glisser
+  un .txt ou un .json sur la fenetre l'ouvre aussi (cadre orange pendant le survol) ; un .mid dit qu'il se relira a
+  l'etape BE. Les dialogues partent du dossier du dernier fichier. Une recette ouverte pose : tonique, mode, styles
+  (poids ; l'etiquette seule a 100 %), sons, duree (demi-mesure ou non), rythme harmonique, motif, ornements, ternaire,
+  groove, accents des accords, texture, energie (tension), graine, surprise, et le cycle de sa premiere section (accords
+  imposes, "?" libre, ou "auto" et sa longueur) ; le transport prend son tempo et sa mesure. Ce que le chef ne porte pas
+  (sections 2 et plus, modulation, emprunts, notes imposees, reglages des roles, partie de la forme, cadence, phrase,
+  voix elastiques, autre nombre de voix, tempo hors de 30 a 300, mesure hors de la liste) est nomme dans un message, le
+  reste s'applique ; une partie dont la Tonalite n'etait pas "Reglee" y revient (la recette donne le ton). Ses notes
+  imposees reviennent sur les cases dont l'accord est ecrit. Refus (fichier illisible, champ faux, mode hors de la liste
+  du plugin, accord illisible, cycle hors de 2 a 8) : rien ne change, le message nomme le champ ou le caractere.
+  Enregistrer une recette : les durees et motifs propres a une case n'y sont pas (message ; la grille .txt garde les
+  durees) ; une recette qui ne se relirait pas (2 accords par mesure en 3/4, ternaire en 6/8) n'est pas ecrite.
 - Grille texte (etape BB, 0.1.37, regle `grille-texte`) : un champ sous la partition, chef seulement, intitule "Grille"
   au-dessus. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
   mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
@@ -976,6 +992,14 @@ canal, meme fichier a l'octet ; tous muets : refus et message) ; le transport in
 (silence a l'arret, Ecoute audible et bornee, position au tempo, changement de tempo et de mesure, arret sans note
 tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'application a 75, 100, 150 %.
 
+Etape BD (0.1.39, `etapeBD`, regle 21) : grille .txt enregistree puis rouverte sur un autre chef (meme grille, memes
+cases ; une mesure par ligne en CRLF ; grille fausse refusee, chef inchange) ; recette .json enregistree (lue par le
+moteur, tempo et mesure du transport) puis rouverte (meme recette a l'octet, meme table composee) ; recette fausse et
+clip .mid refuses avec un message ; recette de deux sections : la premiere devient le cycle, la seconde est nommee ;
+note imposee rendue ; recette illisible en 3/4 non ecrite ; cycle de 9 refuse ; accents des accords gardes ;
+toutes les recettes d'ecoute s'ouvrent (ou sont refusees avec un message) et la recette du chef est stable a
+l'aller-retour.
+
 ## Hors perimetre
 
 Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, styles hors ChoCo (Chordonomicon), nuances, batterie (palier 3), melodie, plusieurs sections, ecriture de clips dans le
@@ -1015,6 +1039,9 @@ DECISIONS.md).
    transport, sans le format Standalone de JUCE (actuel : il demanderait de changer `DROZ_FORMATS` pour tous les
    plugins) ; b) le format Standalone de JUCE (PR `commun:`, fenetre d'options de JUCE, pas de transport). Pose dans la
    boucle.
+14. Recette ouverte dans l'application (BD) : SUPPOSE : a) seule la premiere section devient le cycle, le reste est nomme
+   (actuel : le chef joue un cycle, la forme vit sur la ligne Parties) ; b) chaque section devient une partie de la forme
+   (emplacements A, B, C...). A trancher avec l'etape BE.
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).
