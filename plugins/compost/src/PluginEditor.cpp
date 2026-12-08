@@ -174,8 +174,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         for (int k = 0; k < nbPaliersCases; ++k)
             taille.options.add (juce::String (juce::roundToInt (paliers[premierPalierCase + k] * 100.0f)));
         taille.curseur.setRange (0.0, nbPaliersCases - 1, 1.0);
+        taille.curseur.setDoubleClickReturnValue (true, 0.0); // double-clic : 100 %
         taille.setTooltip (utf8 ("Taille de la fenêtre en % : 100, 125, 150 ou 200. Le coin en bas à droite règle entre les paliers, "
-                                 "de 50 à 200 % ; la taille est gardée avec le morceau. Défaut : 100 %."));
+                                 "de 50 à 200 % ; la taille est gardée avec le morceau. Double-clic : 100 %."));
         taille.surChoix = [this] { choisirEchelle (paliers[premierPalierCase + taille.choisie()]); };
         ici.addAndMakeVisible (taille);
         libelles.push_back ({ utf8 ("Taille %"), &taille, {} });
@@ -376,7 +377,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
              "pas une sortie : le vrai son vient du MIDI, vers les instruments du DAW. Son volume ; double-clic : 0 (muet).", 44);
     ecoute.setTextValueSuffix (" %");
     ecoute.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0); // etape BA1 : un petit curseur dans l'en-tete (la valeur dans l'aide)
-    ecoute.setPopupDisplayEnabled (true, true, nullptr);
+    ecoute.setPopupDisplayEnabled (true, true, &contenu);
     // Roles (etape N, paliers/PALIER-3.md) : basse et arpege lies aux accords, calcules par le chef.
     {
         // Etape YB : le menu par familles (ordreDesJeuxBasse) ; les valeurs du reglage restent dans leur ordre (id = rang + 1).
@@ -743,6 +744,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         assignerFini.setTooltip (utf8 ("Fin du mode Assigner."));
         assignerFini.onClick = [this] { assigner (false); };
         ici.addChildComponent (assignerFini);
+        fermeur.surClic = [this] (const juce::MouseEvent& e)
+        {
+            auto* x = e.eventComponent;
+            if (panneauPrefs.isVisible() && x != &panneauPrefs && x != &preferences && ! panneauPrefs.isParentOf (x))
+                ouvrirPreferences (false);
+        };
+        contenu.addMouseListener (&fermeur, true);
         macros.surRepli = [this]
         {
             placer();
@@ -823,6 +831,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 PluginEditor::~PluginEditor()
 {
     stopTimer();
+    contenu.removeMouseListener (&fermeur);
     // Les curseurs de motif des accords et de la batterie parlent a des attaches detruites avant eux : un curseur
     // detruit en plein glisser appelle encore onDragEnd.
     for (auto& g : glisses)
@@ -1138,6 +1147,11 @@ void PluginEditor::timerCallback()
     const int courant = processor.emplacementCourant();
     parties.actualiser();
     suivreAssigner(); // etape BA1 : la macro suivante apprend
+    if (const int n = nombrePupitres(); n != pupitresVus)
+    {
+        pupitresVus = n;
+        contenu.repaint (zoneBulle.expanded (8));
+    }
     macros.actualiser();
     releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
@@ -1201,9 +1215,10 @@ void PluginEditor::releverTaille()
     const bool sans = palier < 0;
     if (! sans && taille.choisie() != palier)
         taille.curseur.setValue (palier, juce::dontSendNotification);
-    if (sans != taille.sansChoix || ! sans)
+    if (sans != taille.sansChoix || palier != tailleVue)
     {
         taille.sansChoix = sans;
+        tailleVue = palier;
         taille.repaint();
     }
 }
@@ -1223,6 +1238,13 @@ void PluginEditor::PanneauPrefs::paint (juce::Graphics& g)
     for (const auto& l : libelles)
         if (l.second->isVisible())
             g.drawText (l.first, l.second->getBounds().withY (l.second->getY() - 15).withHeight (14), juce::Justification::centred, true);
+}
+
+int PluginEditor::nombrePupitres() const
+{
+    // Les instances du processus moins les chefs (sans chef : toutes sont des pupitres).
+    const auto& commun = partage();
+    return juce::jmax (0, commun.instances.load() - commun.chefs.load());
 }
 
 void PluginEditor::placerPreferences()
@@ -1305,6 +1327,7 @@ void PluginEditor::suivreAssigner()
         return;
     }
     // La macro qui vient d'apprendre devient la derniere assignee ; la suivante libre apprend.
+    const int avant = derniereAssignee;
     if (macroEnAttente >= 0 && ! m.macro (macroEnAttente).cibles.empty())
         derniereAssignee = macroEnAttente;
     macroEnAttente = -1;
@@ -1314,7 +1337,8 @@ void PluginEditor::suivreAssigner()
             libre = k;
     if (libre < 0)
     {
-        contenu.repaint();
+        if (derniereAssignee != avant || macroEnAttente != -1)
+            contenu.repaint(); // une fois : la consigne dit que tout est pris
         return; // plus de macro libre : la consigne le dit, "Termine" ferme
     }
     m.apprendre (libre);
@@ -1400,9 +1424,7 @@ void PluginEditor::peindre (juce::Graphics& g)
 
     // Etape BA1 : la bulle du nombre de pupitres, en haut a droite de "Pupitre" (chef comme pupitre ; PALIER-5.md 8).
     {
-        const auto& commun = partage();
-        const int pupitres = juce::jmax (0, commun.instances.load() - juce::jmax (1, commun.chefs.load()));
-        const auto texte = juce::String (pupitres);
+        const auto texte = juce::String (nombrePupitres());
         const auto police = droz::ui::body (11.0f);
         const float l = juce::jmax (16.0f, juce::GlyphArrangement::getStringWidth (police, texte) + 8.0f);
         const auto bulle = juce::Rectangle<float> (static_cast<float> (zoneBulle.getRight()) - l, static_cast<float> (zoneBulle.getY()), l, 16.0f);
@@ -1594,7 +1616,7 @@ void PluginEditor::placer()
         mode.compact = true;
         const int lMode = mode.largeurCompacte();
         poserEnTete (mode, { x, 0, lMode, 0 });
-        zoneBulle = { x + lMode - 9, yControle - 8, 18, 16 };
+        zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
         x += lMode + 18;
         poserEnTete (joue, { x, 0, 168, 0 });
         zoneJoue = {};

@@ -28,6 +28,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override; // etape BA1 : en cases aussi, la valeur par defaut
     void setTooltip (const juce::String& t) override // aussi sur les options ecrites sous le curseur
     {
         juce::SettableTooltipClient::setTooltip (t);
@@ -774,13 +775,23 @@ private:
         void paint (juce::Graphics&) override;
     };
     PanneauPrefs panneauPrefs;
+    // Un clic n'importe ou dans la page, hors du panneau et de la roue, ferme les Preferences (relecture de BA1).
+    struct Fermeur final : juce::MouseListener
+    {
+        std::function<void (const juce::MouseEvent&)> surClic;
+        void mouseDown (const juce::MouseEvent& e) override { if (surClic) surClic (e); }
+    };
+    Fermeur fermeur;
     juce::TextButton assignerMidi, assignerFini;
     bool modeAssigner = false;
     int macroEnAttente = -1;   // la macro qui apprend
+    int tailleVue = -2;
+    int pupitresVus = -1;      // la bulle de "Pupitre" : repeinte quand le nombre change        // palier montre par les cases de Taille
     int derniereAssignee = -1; // la derniere macro qui a pris un reglage (consigne du bandeau)
     juce::Rectangle<int> zoneAssigner, zoneBulle;
     void suivreAssigner(); // minuterie : la macro suivante apprend
     void placerPreferences();
+    int nombrePupitres() const;
     juce::ComboBox tonique, gamme;
     // Etiquettes de style de la banque (etape X, retour 4 de Fx sur la 0.1.5 et 6 sur la 0.1.10 ; PALIER-4.md 4.4) :
     // une par style pesable, dans l'ordre de stylesPeses ; allumee = son poids n'est pas nul. Elles ne sont que les

@@ -128,3 +128,18 @@ void Crans::mouseUp (const juce::MouseEvent& e)
         surChoix();
     repaint();
 }
+
+void Crans::mouseDoubleClick (const juce::MouseEvent&)
+{
+    // Etape BA1 (relecture) : en cases, le curseur est cache et ne recoit plus le double-clic ; la regle "double-clic =
+    // valeur par defaut" passe par ici (la valeur de retour posee par l'attache du parametre).
+    if (! compact || ! isEnabled() || ! curseur.isDoubleClickReturnEnabled())
+        return;
+    {
+        const juce::Slider::ScopedDragNotification geste (curseur);
+        curseur.setValue (curseur.getDoubleClickReturnValue(), juce::sendNotificationSync);
+    }
+    if (surChoix)
+        surChoix();
+    repaint();
+}

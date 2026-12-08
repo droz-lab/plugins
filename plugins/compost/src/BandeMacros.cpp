@@ -330,6 +330,7 @@ void BandeMacros::actualiser()
     if (macros.page() != pageVue)
         remplirPages();
     annuler.setEnabled (macros.peutAnnuler());
+    annuler.setAlpha (macros.peutAnnuler() ? 1.0f : 0.35f); // etape BA1 : une forme ne se grise pas seule (charte : 35 %)
     assigner.setToggleState (detail >= 0 && macros.apprentissage() == detail, juce::dontSendNotification);
     juce::String etat;
     etat << macros.page() << "/" << macros.apprentissage() << "/" << detail << "/" << (int) macros.peutAnnuler();

@@ -294,9 +294,19 @@ void Macros::suivre()
     if (const int i = appris.exchange (-1); i >= 0 && enApprentissage >= 0)
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (processor.getParameters()[i]))
         {
-            const int k = enApprentissage;
-            enApprentissage = -1;
-            assigner (k, r->getParameterID(), 0.0f, 1.0f, true); // deja la : sa plage est gardee
+            // Etape BA1 (relecture) : un reglage deja pilote par une autre macro de la page n'est pas repris (le mode
+            // Assigner fait apprendre les macros l'une apres l'autre : retoucher un reglage ne le double pas).
+            bool ailleurs = false;
+            for (int j = 0; j < nb; ++j)
+                if (j != enApprentissage)
+                    for (const auto& c : pages[static_cast<size_t> (pageCourante)].macros[static_cast<size_t> (j)].cibles)
+                        ailleurs = ailleurs || c.id == r->getParameterID();
+            if (! ailleurs)
+            {
+                const int k = enApprentissage;
+                enApprentissage = -1;
+                assigner (k, r->getParameterID(), 0.0f, 1.0f, true); // deja la : sa plage est gardee
+            }
         }
     for (int k = 0; k < nb; ++k)
     {

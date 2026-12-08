@@ -2424,22 +2424,26 @@ void retours005()
         juce::Component* cycle = nullptr;
         Crans* menuChiffrage = nullptr;
         if (editeur != nullptr)
+        {
             for (auto* enfant : editeur->contenuInterne().getChildren())
-            {
                 if (dynamic_cast<Cycle*> (enfant) != nullptr)
                     cycle = enfant;
+            // Etape BA1 : le Chiffrage est dans les Preferences (la roue de l'en-tete), plus au-dessus du cycle.
+            for (auto* enfant : editeur->panneauPreferences().getChildren())
                 if (auto* x = dynamic_cast<Crans*> (enfant); x != nullptr && x->getTooltip().startsWith ("Classique : lu"))
                     menuChiffrage = x;
-            }
-        bool place = cycle != nullptr && menuChiffrage != nullptr && menuChiffrage->getBottom() <= cycle->getY()
-                     && menuChiffrage->isVisible();
-        if (editeur != nullptr)
+        }
+        bool place = cycle != nullptr && menuChiffrage != nullptr && ! editeur->panneauPreferences().isVisible();
+        if (editeur != nullptr && menuChiffrage != nullptr)
         {
             editeur->ouvrirSelecteur (1);
-            place = place && menuChiffrage->isVisible() && menuChiffrage->getBottom() <= cycle->getY();
+            editeur->ouvrirPreferences (true);
+            place = place && menuChiffrage->isVisible() && editeur->panneauPreferences().getBounds().contains (
+                                 menuChiffrage->getBounds() + editeur->panneauPreferences().getPosition());
+            editeur->ouvrirPreferences (false);
             editeur->selecteurOuvert().fermer();
         }
-        verifier (place, "interface : Chiffrage au-dessus du cycle, visible selecteur ouvert ou ferme");
+        verifier (place, "interface : Chiffrage dans les Preferences (etape BA1), visible selecteur ouvert ou ferme");
         p.editorBeingDeleted (ed.get());
     }
 }
@@ -6495,7 +6499,7 @@ void etapeXM()
         int poses = 0;
         for (const auto* id : six)
             poses += m.assigner (1, id) ? 1 : 0;
-        ok = ok && poses == Macros::ciblesMax && m.nomDe (1) == "Macro 2";
+        ok = ok && poses == Macros::ciblesMax && m.nomDe (1) == m.nomReglage ("accords") + " +5"; // etape BA1 : le nom du premier
         verifier (ok, "etape XM : assignation : plage min / max, sens inverse, plusieurs reglages par macro (6 au plus), retrait");
 
         // Apprentissage : "Assigner", puis un geste sur un controle : son reglage va a la macro.
