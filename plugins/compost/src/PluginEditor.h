@@ -942,8 +942,39 @@ private:
     Fermeur fermeur;
     juce::TextButton assignerMidi, assignerFini;
     Crans fondPartition; // etape BA2 : Noir | Papier (vue, processor.partitionPapier)
+    // Etape BF (CHAINE-7.md, presets) : le menu Preset de l'en-tete (usine, les presets de l'utilisateur, Sauver, Renommer,
+    // le dossier) et le panneau flottant Sauver / Renommer (nom, portee : tous les roles ou le role affiche ; message).
+    BoutonMenu boutonPreset;
+    PanneauFlottant panneauPreset;
+    juce::TextEditor nomPreset;
+    Crans porteePreset;
+    juce::TextButton validerPreset, fermerPreset;
+    juce::String messagePreset;
+    bool renommage = false, remplacerPreset = false;
+    PluginProcessor::Preset presetARenommer;
+    int porteeRoleVue = -1; // le role montre dans la seconde case de porteePreset
+    juce::String presetVu;
+    void placerPanneauPreset();
+    struct MessagePreset final : juce::Component
+    {
+        juce::String texte;
+        void paint (juce::Graphics&) override;
+    };
+    MessagePreset textePreset;
 public:
     Crans& cransFondPartition() noexcept { return fondPartition; }
+    // Etape BF : pour les tests et les captures.
+    BoutonMenu& boutonPresets() noexcept { return boutonPreset; }
+    juce::Component& panneauPresets() noexcept { return panneauPreset; }
+    juce::TextEditor& champNomPreset() noexcept { return nomPreset; }
+    Crans& cransPorteePreset() noexcept { return porteePreset; }
+    juce::TextButton& boutonValiderPreset() noexcept { return validerPreset; }
+    juce::String messagePresetVu() const { return messagePreset; }
+    juce::PopupMenu menuPresets(); // le menu tel qu'il s'ouvre (ids : 1000 + usine, 2000 + utilisateur, 1 a 3 actions)
+    void choisirDansMenuPresets (int id);
+    void ouvrirPanneauPreset (bool ouvrir, bool renommer = false);
+    void validerPanneauPreset();
+    void suivrePreset(); // minuterie : le nom du preset courant sur le bouton
 private:
     bool modeAssigner = false;
     int macroEnAttente = -1;   // la macro qui apprend

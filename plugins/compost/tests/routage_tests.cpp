@@ -11910,6 +11910,304 @@ void etapeBE()
     dossier.deleteRecursively();
 }
 
+// Etape BF (CHAINE-7.md, palier 6, question 4 a) : les presets. Sauver, rappeler, renommer (tous les roles ou un role),
+// presets d'usine par style, identifiants stables, lecture tolerante d'un preset d'avant ; editeur et captures.
+bool presetsUsineValides (PluginProcessor&, juce::String&);
+void etapeBF()
+{
+    using namespace compost_plugin;
+    const auto dossier = juce::File::createTempFile ("compost-bf");
+    dossier.createDirectory();
+    const auto poser = [] (PluginProcessor& p, const char* id, float valeur)
+    {
+        if (auto* x = p.apvts.getParameter (id))
+            x->setValueNotifyingHost (x->convertTo0to1 (valeur));
+    };
+    const auto lire = [] (PluginProcessor& p, const char* id)
+    {
+        auto* x = p.apvts.getParameter (id);
+        return x != nullptr ? x->convertFrom0to1 (x->getValue()) : -1.0f;
+    };
+    const auto table = [] (PluginProcessor& p)
+    {
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        return p.tableAffichee();
+    };
+    const auto memesAccords = [] (const Table& a, const Table& b)
+    {
+        if (a.cases != b.cases || a.cases <= 0)
+            return false;
+        for (int i = 0; i < a.cases; ++i)
+            if (std::string (a.chiffrages[i]) != std::string (b.chiffrages[i]))
+                return false;
+        return true;
+    };
+    juce::String m;
+
+    // 1. Usine : douze presets, un par etiquette de style, identifiants stables a vie ; chaque reglage nomme se lit.
+    {
+        const auto u = PluginProcessor::presetsUsine();
+        const char* attendus[] = { "usine-pop-rock", "usine-jazz", "usine-blues", "usine-latin", "usine-folk", "usine-soul-funk",
+                                   "usine-classique", "usine-electro", "usine-hip-hop", "usine-reggae", "usine-metal", "usine-punk" };
+        bool ok = u.size() == std::size (attendus) && static_cast<int> (u.size()) == nbStylesPeses;
+        for (size_t k = 0; ok && k < u.size(); ++k)
+            ok = u[k].id == attendus[k] && u[k].usine && u[k].portee == PluginProcessor::presetTous;
+        verifier (ok, "etape BF : douze presets d'usine, identifiants stables");
+        PluginProcessor p;
+        verifier (presetsUsineValides (p, m), "etape BF : chaque reglage d'usine se lit", m);
+    }
+
+    // 2. Tous les roles : sauve, change, rappele : memes reglages, memes cases, meme table ; ce qui tient a l'instance
+    //    (sortie, taille) n'est ni ecrit ni change.
+    {
+        PluginProcessor p;
+        p.choisirDossierPresets (dossier);
+        poser (p, "tonique", 2.0f);
+        poser (p, "motif", 12.0f);
+        poser (p, "basse_jeu", 5.0f);
+        poser (p, "poids_jazz", 0.6f);
+        verifier (p.saisirCase (1, "VI", m, false), "etape BF : une case imposee", m);
+        const auto avant = table (p);
+        const auto cases = p.casesSaisies();
+        juce::File f;
+        verifier (p.sauverPreset (juce::String::fromUTF8 ("Mon morceau é"), PluginProcessor::presetTous, false, m, &f) && f.existsAsFile(),
+                  "etape BF : preset de tous les roles sauve", m);
+        const auto texte = f.loadFileAsString();
+        verifier (texte.contains ("COMPOST_PRESET") && texte.contains ("portee=\"tous\"") && ! texte.contains ("id=\"mode\"")
+                      && ! texte.contains ("id=\"sortie\"") && ! texte.contains ("largeur="),
+                  "etape BF : le fichier ne garde rien de l'instance");
+        verifier (p.presetCourant() == juce::String::fromUTF8 ("Mon morceau é"), "etape BF : le preset sauve devient le courant");
+        poser (p, "tonique", 7.0f);
+        poser (p, "motif", 0.0f);
+        poser (p, "basse_jeu", 0.0f);
+        poser (p, "sortie", 1.0f);
+        p.saisirCase (1, "", m, false);
+        p.editorWidth = 1375;
+        table (p);
+        const auto liste = p.presetsUtilisateur();
+        verifier (liste.size() == 1 && liste[0].nom == juce::String::fromUTF8 ("Mon morceau é") && liste[0].portee == PluginProcessor::presetTous,
+                  "etape BF : le preset dans la liste", juce::String (static_cast<int> (liste.size())));
+        verifier (! liste.empty() && p.rappelerPreset (liste[0], m), "etape BF : preset rappele", m);
+        const auto apres = table (p);
+        verifier (lire (p, "tonique") == 2.0f && lire (p, "motif") == 12.0f && lire (p, "basse_jeu") == 5.0f
+                      && std::abs (lire (p, "poids_jazz") - 0.6f) < 0.006f && p.casesSaisies() == cases,
+                  "etape BF : reglages et cases revenus");
+        verifier (memesAccords (avant, apres), "etape BF : meme table apres le rappel");
+        verifier (lire (p, "sortie") == 1.0f && p.editorWidth.load() == 1375, "etape BF : sortie et taille de l'instance gardees");
+        // Aller-retour du texte (regle 21) : sauve, relu, resauve : le meme texte (hors nom).
+        const auto t1 = p.textePreset ("x", PluginProcessor::presetTous, m);
+        verifier (p.appliquerPreset (t1, m), "etape BF : texte relu", m);
+        table (p);
+        verifier (p.textePreset ("x", PluginProcessor::presetTous, m) == t1, "etape BF : aller-retour du texte, identique");
+    }
+
+    // 3. Un role : seuls ses reglages ; le reste du morceau ne bouge pas. Remplacer, renommer, refus nommes.
+    {
+        PluginProcessor p;
+        p.choisirDossierPresets (dossier);
+        poser (p, "basse_jeu", 5.0f); // Marchante
+        poser (p, "basse_approche", 5.0f);
+        verifier (p.sauverPreset ("Ma basse", PluginProcessor::roleBasse, false, m), "etape BF : preset de la basse sauve", m);
+        verifier (! p.sauverPreset ("Ma basse", PluginProcessor::roleBasse, false, m) && m.contains (juce::String::fromUTF8 ("existe déjà")),
+                  "etape BF : un nom pris est refuse", m);
+        verifier (p.sauverPreset ("Ma basse", PluginProcessor::roleBasse, true, m), "etape BF : remplacer", m);
+        verifier (! p.sauverPreset ("  ", PluginProcessor::roleBasse, false, m) && m.isNotEmpty(), "etape BF : nom vide refuse", m);
+        poser (p, "basse_jeu", 1.0f);
+        poser (p, "basse_approche", 0.0f);
+        poser (p, "tonique", 4.0f);
+        PluginProcessor::Preset basse;
+        for (const auto& x : p.presetsUtilisateur())
+            if (x.nom == "Ma basse")
+                basse = x;
+        verifier (basse.portee == PluginProcessor::roleBasse && p.rappelerPreset (basse, m) && lire (p, "basse_jeu") == 5.0f
+                      && lire (p, "basse_approche") == 5.0f && lire (p, "tonique") == 4.0f,
+                  "etape BF : rappel de la basse seule (tonique gardee)", m);
+        verifier (p.renommerPreset (basse, "Basse marchante", m) && ! basse.fichier.exists()
+                      && dossier.getChildFile ("Basse marchante.compost").existsAsFile() && p.presetCourant() == "Basse marchante",
+                  "etape BF : renommer (fichier et nom courant)", m);
+        PluginProcessor::Preset tous;
+        for (const auto& x : p.presetsUtilisateur())
+            if (x.portee == PluginProcessor::presetTous)
+                tous = x;
+        verifier (! p.renommerPreset (tous, "Basse marchante", m) && m.contains (juce::String::fromUTF8 ("existe déjà")), "etape BF : renommer vers un nom pris, refus", m);
+        verifier (! p.renommerPreset (PluginProcessor::presetsUsine()[0], "x", m), "etape BF : un preset d'usine ne se renomme pas", m);
+        // Un pupitre : sauve et rappelle un role, pas tous les roles.
+        PluginProcessor pupitre;
+        pupitre.choisirDossierPresets (dossier);
+        poser (pupitre, "mode", 1.0f);
+        verifier (! pupitre.sauverPreset ("Pupitre", PluginProcessor::presetTous, false, m) && m.contains ("chef"), "etape BF : pupitre, tous les roles refuse", m);
+        verifier (! pupitre.rappelerPreset (tous, m) && m.contains ("chef"), "etape BF : pupitre, rappel de tous les roles refuse", m);
+        verifier (pupitre.rappelerPreset ({ "Basse marchante", "Basse marchante", PluginProcessor::roleBasse, false,
+                                            dossier.getChildFile ("Basse marchante.compost") }, m)
+                      && lire (pupitre, "basse_jeu") == 5.0f,
+                  "etape BF : pupitre, rappel d'un role (renvoye au chef comme un geste)", m);
+    }
+
+    // 4. Lecture tolerante : un preset d'avant (etat 8 : densite de melodie avant Rondes, reglages absents) se relit et se
+    //    convertit ; un reglage inconnu est ignore ; un texte qui n'est pas un preset est refuse sans rien changer.
+    {
+        PluginProcessor p;
+        poser (p, "melodie_ambitus", 20.0f);
+        const juce::String ancien = "<?xml version=\"1.0\"?><COMPOST_PRESET version_preset=\"1\" nom=\"Ancien\" portee=\"tous\">"
+                                    "<ETAT version_etat=\"8\"><PARAM id=\"tonique\" value=\"5\"/><PARAM id=\"melodie_densite\" value=\"2\"/>"
+                                    "<PARAM id=\"reglage_futur\" value=\"3\"/></ETAT></COMPOST_PRESET>";
+        const bool okAncien = p.appliquerPreset (ancien, m);
+        verifier (okAncien && lire (p, "tonique") == 5.0f && lire (p, "melodie_densite") == 3.0f, "etape BF : preset d'un etat 8 converti", m);
+        auto* amb = p.apvts.getParameter ("melodie_ambitus");
+        verifier (amb != nullptr && std::abs (amb->getValue() - amb->getDefaultValue()) < 1.0e-4f, "etape BF : reglage absent du preset, son defaut");
+        const juce::String role = "<COMPOST_PRESET version_preset=\"2\" nom=\"Futur\" portee=\"melodie\"><PARAM id=\"melodie_densite\" value=\"0\"/>"
+                                  "<PARAM id=\"melodie_inconnu\" value=\"9\"/></COMPOST_PRESET>";
+        verifier (p.appliquerPreset (role, m) && lire (p, "melodie_densite") == 0.0f && lire (p, "tonique") == 5.0f,
+                  "etape BF : preset de role d'une version d'apres, reglage inconnu ignore", m);
+        verifier (! p.appliquerPreset ("pas un preset", m) && ! p.appliquerPreset ("<COMPOST_PRESET portee=\"orgue\"/>", m)
+                      && ! p.appliquerPreset ("<COMPOST_PRESET portee=\"tous\"/>", m) && lire (p, "tonique") == 5.0f,
+                  "etape BF : textes faux refuses, rien ne change", m);
+        // Le nom du preset courant est garde avec le morceau.
+        juce::MemoryBlock b;
+        p.getStateInformation (b);
+        PluginProcessor q;
+        q.setStateInformation (b.getData(), static_cast<int> (b.getSize()));
+        verifier (q.presetCourant() == "Futur", "etape BF : le preset courant garde dans l'etat", q.presetCourant());
+    }
+
+    // 5. Usine : chaque preset pose son style seul et ses reglages ; mesures (la piece change, critique) ; MP3 si capture.
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    {
+        PluginProcessor p;
+        const auto defaut = table (p);
+        const auto remarques = [] (const Table& t) { return t.nbRemarques + t.remarquesEnTrop; };
+        if (capture.isNotEmpty())
+        {
+            juce::String e;
+            p.ecrireCycle (juce::File (capture).getChildFile ("bf-00-defaut.mid"), 110.0, e);
+        }
+        std::printf ("  MESURE etape BF : defaut %s, %d remarques\n", p.grilleTexte().toRawUTF8(), remarques (defaut));
+        int differentes = 0, styleSeul = 0, n = 0;
+        for (const auto& u : PluginProcessor::presetsUsine())
+        {
+            ++n;
+            const bool ok = p.rappelerPreset (u, m);
+            const auto t = table (p);
+            bool seul = ok;
+            for (int k = 0; k < nbStylesPeses; ++k)
+            {
+                const float w = lire (p, idsPoids[k]);
+                seul = seul && (w > 0.5f) == (stylesPeses[k] == std::string (stylesPeses[n - 1]));
+            }
+            styleSeul += seul ? 1 : 0;
+            const bool autre = ! memesAccords (t, defaut) || lire (p, "motif") != 0.0f;
+            differentes += autre ? 1 : 0;
+            std::printf ("  MESURE etape BF : %-18s %s %s | %s | %d remarques\n", u.nom.toRawUTF8(),
+                         PluginProcessor::nomsDesNotes()[juce::roundToInt (lire (p, "tonique"))].toRawUTF8(),
+                         PluginProcessor::nomsDesModes()[juce::roundToInt (lire (p, "gamme"))].toRawUTF8(), p.grilleTexte().toRawUTF8(),
+                         remarques (t));
+            verifier (ok && p.presetCourant() == u.nom, (std::string ("etape BF : usine ") + u.id.toStdString()).c_str(), m);
+            if (capture.isNotEmpty())
+            {
+                juce::String e;
+                p.ecrireCycle (juce::File (capture).getChildFile (juce::String ("bf-") + juce::String (n).paddedLeft ('0', 2) + "-"
+                                                                  + u.id.fromFirstOccurrenceOf ("usine-", false, false) + ".mid"),
+                               110.0, e);
+            }
+        }
+        verifier (styleSeul == n, "etape BF : chaque preset d'usine allume son style seul", juce::String (styleSeul) + " / " + juce::String (n));
+        verifier (differentes == n, "etape BF : chaque preset d'usine change la piece", juce::String (differentes) + " / " + juce::String (n));
+        std::printf ("  MESURE etape BF : %d / %d presets d'usine changent la piece, %d / %d n'allument que leur style\n", differentes, n, styleSeul, n);
+    }
+
+    // 6. L'editeur : le menu (usine, les miens, Sauver, Renommer, dossier), le panneau Sauver ; captures (COMPOST_CAPTURE).
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const char* prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.suivreGrille();
+            e.cycleInterne().actualiser();
+            ecrire (c, (std::string (prefixe) + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png"))).c_str(),
+                    k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        PluginProcessor p;
+        p.choisirDossierPresets (dossier);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        if (e == nullptr)
+        {
+            verifier (false, "etape BF : editeur");
+            return;
+        }
+        e->adapter();
+        e->suivrePreset();
+        verifier (e->boutonPresets().isVisible() && e->boutonPresets().getButtonText() == "Aucun", "etape BF : menu Preset dans l'en-tete");
+        auto menu = e->menuPresets();
+        int articles = 0;
+        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+            articles += it.getItem().itemID != 0 ? 1 : 0;
+        verifier (articles >= 12 + 3, "etape BF : le menu liste l'usine, les miens et les actions", juce::String (articles));
+        e->choisirDansMenuPresets (1000 + 1); // Jazz
+        table (p);
+        e->suivrePreset();
+        verifier (p.presetCourant() == "Jazz" && e->boutonPresets().getButtonText() == "Jazz" && lire (p, "poids_jazz") > 0.5f,
+                  "etape BF : le menu rappelle un preset d'usine", e->boutonPresets().getButtonText());
+        echelles (*e, *ed, "compost-bf-chef");
+        e->choisirDansMenuPresets (1); // Sauver...
+        verifier (e->panneauPresets().isVisible() && e->champNomPreset().getText() == "Jazz", "etape BF : Sauver ouvre le panneau, nom propose");
+        e->champNomPreset().setText ("Jazz du soir", juce::sendNotification);
+        e->cransPorteePreset().curseur.setValue (0.0, juce::dontSendNotification);
+        ecrire (*ed, "compost-bf-chef-sauver-100.png", 2.0f);
+        e->validerPanneauPreset();
+        verifier (! e->panneauPresets().isVisible() && dossier.getChildFile ("Jazz du soir.compost").existsAsFile(),
+                  "etape BF : Sauver ecrit le fichier et ferme", e->messagePresetVu());
+        e->choisirDansMenuPresets (1);
+        e->champNomPreset().setText ("Jazz du soir", juce::sendNotification);
+        e->validerPanneauPreset();
+        verifier (e->panneauPresets().isVisible() && e->messagePresetVu().contains ("Remplacer") && e->boutonValiderPreset().getButtonText() == "Remplacer",
+                  "etape BF : nom pris, le bouton propose Remplacer", e->messagePresetVu());
+        ecrire (*ed, "compost-bf-chef-remplacer-100.png", 2.0f);
+        e->validerPanneauPreset();
+        verifier (! e->panneauPresets().isVisible(), "etape BF : second clic, remplace");
+        e->choisirDansMenuPresets (2); // Renommer
+        e->champNomPreset().setText ("Jazz de nuit", juce::sendNotification);
+        e->validerPanneauPreset();
+        verifier (dossier.getChildFile ("Jazz de nuit.compost").existsAsFile() && ! dossier.getChildFile ("Jazz du soir.compost").exists(),
+                  "etape BF : Renommer depuis le menu");
+        p.editorBeingDeleted (ed.get());
+    }
+    {
+        Banc pupitre;
+        pupitre.plugin->choisirDossierPresets (dossier);
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            echelles (*e, *edP, "compost-bf-pupitre");
+            e->choisirDansMenuPresets (1);
+            verifier (e->panneauPresets().isVisible() && ! e->cransPorteePreset().isEnabled() && e->cransPorteePreset().choisie() == 1,
+                      "etape BF : pupitre, Sauver garde le role seul");
+            ecrire (*edP, "compost-bf-pupitre-sauver-100.png", 2.0f);
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+    dossier.deleteRecursively();
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -11971,6 +12269,7 @@ int main()
     lancer ("etapeBC", etapeBC);
     lancer ("etapeBD", etapeBD);
     lancer ("etapeBE", etapeBE);
+    lancer ("etapeBF", etapeBF);
 
     {
         Banc b;
