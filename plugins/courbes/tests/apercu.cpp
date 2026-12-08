@@ -36,7 +36,7 @@ int main (int argc, char** argv)
     regle (PluginProcessor::id (2, "tilt"), 45);
     regle (PluginProcessor::id (2, "zone"), 2);
     // v0.8 : la sortie de la courbe 1 (bornee, penchee, lissee) dessinee par-dessus.
-    regle ("eco_type", 4); regle ("eco_cycle", 2); regle ("eco_vie", 70); regle ("eco_densite", 60); // v1.0 : nuee
+    regle ("eco_type", getenv ("ECO") ? atoi (getenv ("ECO")) : 4); regle ("eco_cycle", getenv ("CYCLE") ? (float) atof (getenv ("CYCLE")) : 2.0f); regle ("eco_vie", 70); regle ("eco_densite", 60); // v1.0 : nuee
     // v1.0 : APERCU=tuto ou APERCU=reglages pour voir les panneaux ; sinon l'interface seule.
     const juce::String panneau (getenv ("APERCU") != nullptr ? getenv ("APERCU") : "");
     preferences::ecrire ("tuto_vu", panneau != "tuto");
@@ -58,6 +58,10 @@ int main (int argc, char** argv)
     ed->rafraichir();
     if (panneau == "reglages") ed->ouvrirPanneau (true);
     const float echelle = argc > 2 ? juce::String (argv[2]).getFloatValue() : 1.0f;
+    if (getenv ("BENCH") != nullptr)
+    { const double t0 = juce::Time::getMillisecondCounterHiRes();
+      for (int k = 0; k < 20; ++k) { m.clear(); p.processBlock (b, m); daw.ppq += 512.0 / 48000.0 * daw.bpm / 60.0; ed->rafraichir(); ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f); }
+      std::printf ("dessin : %.1f ms par image\n", (juce::Time::getMillisecondCounterHiRes() - t0) / 20.0); }
     const auto image = ed->createComponentSnapshot (ed->getLocalBounds(), true, echelle);
     juce::File f (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1])); f.deleteFile();
     juce::FileOutputStream flux (f);
