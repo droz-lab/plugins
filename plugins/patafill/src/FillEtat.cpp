@@ -86,10 +86,10 @@ bool fillDepuis (const juce::ValueTree& v, Fill& f, int nbSons)
         else
         {
             // Ancien format : filtre a mode.
-            const float f = fini (t.getProperty ("coupure", 20000.0f), 20000.0f, 20.0f, 20000.0f);
+            const float fc = fini (t.getProperty ("coupure", 20000.0f), 20000.0f, 20.0f, 20000.0f);
             const int mode = std::clamp (static_cast<int> (t.getProperty ("filtre", 0)), 0, 2);
-            c.coupeBas = mode == 1 ? f : (mode == 2 ? std::max (20.0f, f * 0.5f) : 20.0f);
-            c.coupeHaut = mode == 0 ? f : (mode == 2 ? std::min (20000.0f, f * 2.0f) : 20000.0f);
+            c.coupeBas = mode == 1 ? fc : (mode == 2 ? std::max (20.0f, fc * 0.5f) : 20.0f);
+            c.coupeHaut = mode == 0 ? fc : (mode == 2 ? std::min (20000.0f, fc * 2.0f) : 20000.0f);
         }
         c.envA = fini (t.getProperty ("env_a", 0.0f), 0.0f, 0.0f, 200.0f);
         c.envD = fini (t.getProperty ("env_d", 4000.0f), 4000.0f, 5.0f, 4000.0f);

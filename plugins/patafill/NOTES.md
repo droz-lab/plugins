@@ -30,6 +30,8 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   (comp, EQ avec spectre, OTT, sat, reverb, clipper soft/hard, limiteur en vue-metre, fader de sortie). Mix retire.
   Tests communs : 0 echec, 0 alerte ; `Patafill_tests` : 0 echec.
 
+- 2026-12-08, suite : 6 one-shots enregistres par yoy ajoutes au kit d'usine (3 toms, kick, snare, hat) : 24 sons.
+
 ## Organisation du code
 
 - `src/moteur/` : sans interface, testable.
@@ -77,8 +79,8 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
     gain d'entree ; reverb 1 s max + largeur, amortissement ; clipper = drive (entree) + seuil + knee (plus de
     SOFT / HARD) ; niveau dans l'ecran de la saturation ; module Haas (retard G ou D en ms) ; modules deplacables
     (ordre actuel par defaut).
-  - Kit d'usine : navigateur par categories (Kick, Snare, Tom, Perc, Little Perc...), sons de toms a recevoir de
-    yoy ; sons d'usine ranges par nom dans l'etat (hors des 60 s). Basses : plus tard, a decider.
+  - Kit d'usine : navigateur par categories (Kick, Snare, Tom, Perc, Little Perc...) ; sons d'usine ranges par
+    nom dans l'etat (hors des 60 s). Basses : plus tard, a decider.
 
 - Ecoute de yoy : cout du rendu du break en fond sur un gros projet (rendu complet a chaque reglage, apres 100 ms).
 - Ecoute de yoy sur ses propres samples : regler les seuils de tags si besoin.

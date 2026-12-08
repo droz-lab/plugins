@@ -85,8 +85,8 @@ Autres reglages (automatisables aussi) :
 - Automation rapide d'un reglage : les reglages de generation servent au fill suivant ; ceux du master sont lisses.
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : les samples sont reechantillonnes a la lecture. Sortie
   stereo seulement.
-- Pool a l'ouverture : kit d'usine de 18 one-shots tires des boucles de yoy (3 kicks, 4 snares, 5 toms, 2 hats,
-  2 cymbales, 2 percs), compiles dans le plugin (`kit/`).
+- Pool a l'ouverture : kit d'usine de 24 one-shots de yoy, tires de ses boucles ou enregistres un par un
+  (4 kicks, 5 snares, 8 toms, 3 hats, 2 cymbales, 2 percs), compiles dans le plugin (`kit/`).
   Tous les samples exclus : silence, rien ne plante.
 - Note relachee : le fill continue (one-shot). Nouvelle note : les voix en cours finissent, le fill repart.
 

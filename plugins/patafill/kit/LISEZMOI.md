@@ -1,7 +1,7 @@
 # Kit d'usine de Patafill
 
-One-shots tires de cinq boucles de batterie de yoy, faites maison (yoy en a les droits et les donne au projet).
-Chaque son : tranche de la boucle a la decoupe par defaut de Patafill (sensibilite 0,5), fin coupee 60 dB sous
+One-shots tires de cinq boucles de batterie de yoy, faites maison, plus six one-shots enregistres par yoy (yoy en a
+les droits et les donne au projet). Chaque son : tranche de la boucle a la decoupe par defaut de Patafill (sensibilite 0,5), fin coupee 60 dB sous
 la crete, fondus de 0,7 ms au debut et 4 ms a la fin, crete a -1 dBFS. FLAC 24 bits, frequence d'origine.
 Compiles dans le plugin (`plugin.cmake`, `juce_add_binary_data`). L'identifiant (nom du fichier) est garde dans
 l'etat des projets : ne pas renommer un fichier apres une sortie, en ajouter un nouveau.
@@ -26,3 +26,15 @@ l'etat des projets : ne pas renommer un fichier apres une sortie, en ajouter un 
 | kit_cymbale_2.flac | Crash final | cymbale | Drum_Fill_12 | 13 | 1.148 s |
 | kit_perc_1.flac | Perc 1 | perc | Drum_Fill_Tight (1) | 1 | 0.125 s |
 | kit_perc_2.flac | Perc 2 | perc | Drum_Fill_Tight (1) | 7 | 0.125 s |
+
+One-shots enregistres par yoy (2026-12-08) : debut cale sur l'attaque, meme fin, memes fondus et meme crete que
+ci-dessus, 44,1 kHz.
+
+| Fichier | Nom | Tag | Fichier d'origine | Duree |
+|---|---|---|---|---|
+| kit_kick_4.flac | Kick 4 | kick | Kick_Reel_A1 | 0.317 s |
+| kit_snare_5.flac | Snare 5 | snare | Snare_reel_A1 | 0.3 s |
+| kit_tom_6.flac | Tom 6 | tom | Tom_Reel_A1 (~89 Hz) | 0.599 s |
+| kit_tom_7.flac | Tom 7 | tom | Tom_Reel_A2 (~77 Hz) | 0.75 s |
+| kit_tom_8.flac | Tom 8 | tom | Tom_Reel_A3 (~65 Hz) | 0.748 s |
+| kit_hat_3.flac | Hat 3 | hat | Hat_reel | 0.277 s |

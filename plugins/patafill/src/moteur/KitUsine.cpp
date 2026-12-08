@@ -17,17 +17,23 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_kick_1", "Kick 1", Tag::kick }, // Heavy_Rock_Fill_L-4_02, tranche 17
     { "kit_kick_2", "Kick 2", Tag::kick }, // Heavy_Rock_Fill_L-4_02, tranche 11
     { "kit_kick_3", "Kick 3", Tag::kick }, // Drum_Fill_12, tranche 3
+    { "kit_kick_4", "Kick 4", Tag::kick }, // one-shot enregistre par yoy (Kick_Reel_A1)
     { "kit_snare_1", "Snare 1", Tag::snare }, // Heavy_Rock_Fill_L-4_01, tranche 1
     { "kit_snare_2", "Snare 2", Tag::snare }, // Heavy_Rock_Fill_L-4_02, tranche 18
     { "kit_snare_3", "Snare 3", Tag::snare }, // Drum_Fill_12, tranche 8
     { "kit_snare_4", "Snare 4", Tag::snare }, // Heavy_Rock_Fill_L-4_01, tranche 9
+    { "kit_snare_5", "Snare 5", Tag::snare }, // one-shot enregistre par yoy (Snare_reel_A1)
     { "kit_tom_1", "Tom 1", Tag::tom }, // Drum_Fill_Tight (2), tranche 7
     { "kit_tom_2", "Tom 2", Tag::tom }, // Drum_Fill_Tight (2), tranche 1
     { "kit_tom_3", "Tom 3", Tag::tom }, // Heavy_Rock_Fill_L-4_02, tranche 14
     { "kit_tom_4", "Tom 4", Tag::tom }, // Heavy_Rock_Fill_L-4_01, tranche 12
     { "kit_tom_5", "Tom 5", Tag::tom }, // Heavy_Rock_Fill_L-4_01, tranche 13
+    { "kit_tom_6", "Tom 6", Tag::tom }, // one-shot enregistre par yoy (Tom_Reel_A1, ~89 Hz, le plus aigu)
+    { "kit_tom_7", "Tom 7", Tag::tom }, // one-shot enregistre par yoy (Tom_Reel_A2, ~77 Hz)
+    { "kit_tom_8", "Tom 8", Tag::tom }, // one-shot enregistre par yoy (Tom_Reel_A3, ~65 Hz, le plus grave)
     { "kit_hat_1", "Hat 1", Tag::hat }, // Drum_Fill_Tight (2), tranche 8
     { "kit_hat_2", "Hat 2", Tag::hat }, // Drum_Fill_Tight (1), tranche 3
+    { "kit_hat_3", "Hat 3", Tag::hat }, // one-shot enregistre par yoy (Hat_reel)
     { "kit_cymbale_1", "Cymbale", Tag::cymbale }, // Drum_Fill_Tight (1), tranche 0
     { "kit_cymbale_2", "Crash final", Tag::cymbale }, // Drum_Fill_12, tranche 13
     { "kit_perc_1", "Perc 1", Tag::perc }, // Drum_Fill_Tight (1), tranche 1

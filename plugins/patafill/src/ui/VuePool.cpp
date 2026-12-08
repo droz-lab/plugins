@@ -520,7 +520,7 @@ VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), o
         selection.son = -1;
         selection.prevenir();
     };
-    usine.setTooltip (u8 ("Remettre le kit d'usine (18 sons) dans le pool."));
+    usine.setTooltip (u8 ("Remettre le kit d'usine (24 sons) dans le pool."));
     usine.onClick = [this] { proc.ajouterKitUsine(); };
     addAndMakeVisible (ajouter);
     addAndMakeVisible (vider);
