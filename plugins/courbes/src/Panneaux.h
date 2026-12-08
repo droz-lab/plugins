@@ -44,7 +44,7 @@ private:
     Icone icone;
 };
 
-/** Bouton Map : cadre et texte orange quand il est eteint, plein orange quand il attend un reglage. */
+/** Bouton Map : plein orange, bien visible ; clair quand il attend un reglage. */
 class BoutonMap final : public juce::TextButton
 {
 public:
@@ -52,11 +52,10 @@ public:
     {
         const auto r = getLocalBounds().toFloat().reduced (0.75f);
         const bool on = getToggleState() || appui;
-        g.setColour (on ? droz::ui::colours::accent : droz::ui::colours::panel);
+        // Plein orange au repos (maquette) ; en ecoute il passe en clair et clignote (voir l'editeur).
+        g.setColour (on ? droz::ui::colours::text : droz::ui::colours::accent.withMultipliedBrightness (survol ? 1.1f : 1.0f));
         g.fillRoundedRectangle (r, droz::ui::metrics::corner);
-        g.setColour (droz::ui::colours::accent.withAlpha (survol || on ? 1.0f : 0.8f));
-        g.drawRoundedRectangle (r, droz::ui::metrics::corner, 1.5f);
-        g.setColour (on ? droz::ui::colours::background : droz::ui::colours::accent);
+        g.setColour (droz::ui::colours::background);
         g.setFont (droz::ui::caps (11.0f));
         g.drawText (getButtonText().toUpperCase(), getLocalBounds(), juce::Justification::centred, false);
     }

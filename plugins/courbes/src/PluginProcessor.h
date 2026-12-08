@@ -86,7 +86,7 @@ public:
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
     std::atomic<bool> insectes { true }, panneauEvolution { true };
-    std::atomic<int> tiroirs { 0b0101 }; // v1.0 : tiroirs ouverts (Forme, Sortie, Evolution, Memoire), gardes avec le projet
+    std::atomic<int> tiroirs { 0b00100 }; // v1.0 : tiroirs ouverts (Forme, Sortie, Evolution, Memoire, Parties), gardes avec le projet
 
     //== Durees ===================================================================================
     static const std::vector<Duree>& longueurs();

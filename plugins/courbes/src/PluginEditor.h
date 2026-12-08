@@ -472,8 +472,8 @@ private:
     Reglette ecoCycle, ecoVie;
     juce::Rectangle<int> zoneEco;
     // v1.0 : tiroirs repliables (tous les reglages restent la, on n'ouvre que ce qui sert).
-    enum class Tiroir : int { forme = 0, sortie, evolution, memoire };
-    static constexpr int nombreTiroirs = 4;
+    enum class Tiroir : int { forme = 0, sortie, evolution, memoire, parties };
+    static constexpr int nombreTiroirs = 5;
     bool tiroirOuvert (Tiroir i) const noexcept { return (processor.tiroirs.load() >> static_cast<int> (i)) & 1; }
     void ouvrirTiroir (Tiroir i, bool ouvert = true);
     std::array<juce::TextButton, nombreTiroirs> boutonsTiroirs;

@@ -180,7 +180,7 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   - Export MIDI hors temps reel (copie du processeur + AudioPlayHead maison, 960 ticks / noire), bouton a glisser ;
     "Sorties automatisables" ecrit `sortie_1..8` (setValueNotifyingHost depuis le fil audio, seulement en lecture
     et si la valeur bouge de plus de 1/512).
-  - Interface : tiroirs (bit masque `tiroirs` garde avec le projet, pas dans les ensembles), Map orange qui clignote,
+  - Interface (maquette "Interface V1", une colonne, plus de panneau a droite) : 5 tiroirs en bas, un ouvert a la fois (bit masque `tiroirs` garde avec le projet, pas dans les ensembles ; Parties A-D et ALL MUTE/SOLO/EVOL dans le 5e), Map orange qui clignote,
     double-clic sur un emplacement = fenetre du plugin, E et famille sur chaque onglet, nombre de pas (gates, arpeges,
     sequences), plus de bouton "Toutes les courbes", specimens (8 insectes horizontaux) sur le grand visuel, trait
     plus epais quand l'energie monte. Cle a molette (9 reglages du poste, Preferences.h, fichier
