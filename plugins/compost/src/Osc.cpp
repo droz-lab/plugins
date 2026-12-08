@@ -1,5 +1,22 @@
+#if defined (_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <winsock2.h>
+ #include <ws2tcpip.h>
+#else
+ #include <netdb.h>
+ #include <netinet/in.h>
+ #include <arpa/inet.h>
+ #include <sys/socket.h>
+#endif
+
 #include "Osc.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace
@@ -68,8 +85,11 @@ const char* SortieOsc::nomDuCanal (int canal) noexcept
     }
 }
 
-void SortieOsc::pousser (const Evenement& e) noexcept
+void SortieOsc::pousser (const Evenement& lu) noexcept
 {
+    Evenement e = lu;
+    e.date = std::max (e.date, plancher);
+    dateMax = std::max (dateMax, e.date);
     if (fifo.getFreeSpace() < 1)
     {
         nbPerdus.fetch_add (1, std::memory_order_relaxed);
@@ -154,6 +174,8 @@ bool SortieOsc::lireAdresse (const juce::String& texte, juce::String& h, int& p)
     if (deuxPoints <= 0 || deuxPoints == t.length() - 1)
         return false;
     const auto nom = t.substring (0, deuxPoints);
+    if (nom.containsChar (':') || nom.containsChar ('[')) // IPv6 : la prise est en IPv4
+        return false;
     const auto numero = t.substring (deuxPoints + 1);
     if (! numero.containsOnly ("0123456789") || numero.length() > 5 || nom.length() > 253)
         return false;
@@ -240,31 +262,122 @@ int SortieOsc::encoder (const Evenement& e, char* tampon, int taille) noexcept
     return q.ok ? q.n : 0;
 }
 
+juce::String SortieOsc::resoudreIPv4 (const juce::String& h)
+{
+    if (h.equalsIgnoreCase ("localhost"))
+        return "127.0.0.1";
+    addrinfo indices {};
+    indices.ai_family = AF_INET;
+    indices.ai_socktype = SOCK_DGRAM;
+    addrinfo* trouve = nullptr;
+    if (getaddrinfo (h.toRawUTF8(), nullptr, &indices, &trouve) != 0 || trouve == nullptr)
+        return {};
+    juce::String r;
+    for (auto* a = trouve; a != nullptr && r.isEmpty(); a = a->ai_next)
+        if (a->ai_family == AF_INET && a->ai_addr != nullptr)
+        {
+            const auto* v4 = reinterpret_cast<const sockaddr_in*> (a->ai_addr);
+            const auto* o = reinterpret_cast<const unsigned char*> (&v4->sin_addr);
+            r << static_cast<int> (o[0]) << "." << static_cast<int> (o[1]) << "." << static_cast<int> (o[2]) << "." << static_cast<int> (o[3]);
+        }
+    freeaddrinfo (trouve);
+    return r;
+}
+
 void SortieOsc::run()
 {
     char tampon[256];
-    juce::String hoteVu;
     int portVu = 0;
+    bool envoiRefuse = false;
     while (! threadShouldExit())
     {
         const bool actifVoulu = voulu.load (std::memory_order_relaxed);
         if (actifVoulu && prise == nullptr)
             prise = std::make_unique<juce::DatagramSocket> (false);
-        else if (! actifVoulu && prise != nullptr)
-            prise.reset();
+
+        // L'adresse : resolue en IPv4 quand elle change, et toutes les 2 s tant qu'elle ne se trouve pas (jamais a
+        // chaque paquet : le DNS peut attendre).
+        juce::String hoteVu;
         {
             const juce::ScopedLock l (verrouAdresse);
             hoteVu = hote;
             portVu = port;
         }
-        etatVu = static_cast<int> (! actifVoulu ? Etat::coupe : (prise != nullptr && prise->getRawSocketHandle() >= 0 ? Etat::ouvert : Etat::adresseFausse));
+        if (actifVoulu && (hoteVu != hoteResolu || (ipResolue.isEmpty() && maintenant() >= prochaineResolution)))
+        {
+            hoteResolu = hoteVu;
+            ipResolue = resoudreIPv4 (hoteVu);
+            prochaineResolution = maintenant() + 2000.0;
+            envoiRefuse = false;
+        }
 
         const auto envoyer = [&] (const Evenement& e)
         {
+            if (e.type == Type::note && e.a >= 1 && e.a <= 16)
+            {
+                auto& mot = allumees[e.a - 1][(e.b >> 6) & 1];
+                const auto bit = std::uint64_t { 1 } << (e.b & 63);
+                mot = e.c > 0 ? (mot | bit) : (mot & ~bit);
+            }
+            if (e.type == Type::transport)
+                lectureAnnoncee = e.a != 0;
             const int n = encoder (e, tampon, static_cast<int> (sizeof tampon));
-            if (n > 0 && prise != nullptr && prise->write (hoteVu, portVu, tampon, n) == n)
+            if (n <= 0 || prise == nullptr || ipResolue.isEmpty())
+                return;
+            if (prise->write (ipResolue, portVu, tampon, n) == n)
+            {
                 nbEnvoyes.fetch_add (1, std::memory_order_relaxed);
+                envoiRefuse = false;
+            }
+            else
+                envoiRefuse = true;
         };
+
+        // La file vers l'attente, puis l'attente par date croissante (tri stable : a date egale, l'ordre du fil audio).
+        bool nouveaux = false;
+        while (fifo.getNumReady() > 0)
+        {
+            int debut1 = 0, taille1 = 0, debut2 = 0, taille2 = 0;
+            fifo.prepareToRead (1, debut1, taille1, debut2, taille2);
+            if ((actifVoulu || actifAvant) && nbAttente < capacite)
+            {
+                attente[nbAttente++] = file[taille1 > 0 ? debut1 : debut2];
+                nouveaux = true;
+            }
+            else if (actifVoulu || actifAvant)
+                nbPerdus.fetch_add (1, std::memory_order_relaxed);
+            fifo.finishedRead (1);
+        }
+        if (nouveaux)
+            std::stable_sort (attente, attente + nbAttente, [] (const Evenement& a, const Evenement& b) { return a.date < b.date; });
+
+        // Coupee : ce qui attend part tout de suite, puis la fin des notes encore allumees et l'arret, une fois.
+        if (actifAvant && ! actifVoulu)
+        {
+            for (int i = 0; i < nbAttente; ++i)
+                envoyer (attente[i]);
+            for (int c = 0; c < 16; ++c)
+                for (int h = 0; h < 128; ++h)
+                    if ((allumees[c][h >> 6] >> (h & 63)) & 1)
+                    {
+                        Evenement e;
+                        e.type = Type::note;
+                        e.a = static_cast<std::int16_t> (c + 1);
+                        e.b = static_cast<std::int16_t> (h);
+                        envoyer (e);
+                    }
+            if (lectureAnnoncee)
+            {
+                Evenement e;
+                e.type = Type::transport;
+                envoyer (e);
+            }
+            nbAttente = 0;
+        }
+        actifAvant = actifVoulu;
+        if (! actifVoulu && prise != nullptr)
+            prise.reset();
+        etatVu = static_cast<int> (! actifVoulu ? Etat::coupe : (ipResolue.isEmpty() || envoiRefuse ? Etat::adresseFausse : Etat::ouvert));
 
         if (essaiDemande.exchange (false) && actifVoulu)
         {
@@ -273,23 +386,21 @@ void SortieOsc::run()
             envoyer (e);
         }
 
-        // Les evenements dus partent a leur date (a une milliseconde pres) ; un evenement trop vieux (le fil n'avait pas
-        // demarre) part quand meme : une lumiere en retard vaut mieux qu'une lumiere qui reste allumee.
+        // Les evenements dus partent (a une milliseconde pres) ; un evenement trop vieux part quand meme : une lumiere en
+        // retard vaut mieux qu'une lumiere qui reste allumee.
         const double t = maintenant();
-        while (fifo.getNumReady() > 0)
+        int envoyes = 0;
+        while (envoyes < nbAttente && ! (attente[envoyes].date > t + 0.5 && attente[envoyes].date < t + 1000.0))
+            envoyer (attente[envoyes++]);
+        if (envoyes > 0)
         {
-            int debut1 = 0, taille1 = 0, debut2 = 0, taille2 = 0;
-            fifo.prepareToRead (1, debut1, taille1, debut2, taille2);
-            const auto& e = file[taille1 > 0 ? debut1 : debut2];
-            if (e.date > t + 0.5 && e.date < t + 1000.0)
-                break; // pas encore
-            if (actifVoulu)
-                envoyer (e);
-            fifo.finishedRead (1);
+            std::move (attente + envoyes, attente + nbAttente, attente);
+            nbAttente -= envoyes;
         }
 
+        // Au repos : jusqu'a suivre() ; allume sans rien a envoyer : 2 ms ; sinon jusqu'a l'evenement suivant (1 ms au plus).
         const bool repos = ! actifVoulu && fifo.getNumReady() == 0;
-        wait (repos ? 200 : 1);
+        wait (repos ? 200 : (nbAttente == 0 ? 2 : 1));
     }
     prise.reset();
 }

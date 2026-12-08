@@ -1463,7 +1463,13 @@ juce::String PluginEditor::etat() const
         case PortVirtuel::Etat::coupe: break;
     }
     if (processor.oscActif.load()) // etape BG
+    {
         texte << utf8 (" - OSC vers ") << processor.osc.adresse();
+        if (processor.osc.etat() == SortieOsc::Etat::adresseFausse)
+            texte << utf8 (" : adresse INTROUVABLE ou envoi refusé");
+        if (const auto perdus = processor.osc.perdus(); perdus > 0)
+            texte << " (" << juce::String (static_cast<int> (perdus)) << utf8 (" messages perdus)");
+    }
 
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";

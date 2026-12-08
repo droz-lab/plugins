@@ -45,6 +45,9 @@ public:
     void pousserAccord (int echantillon, double frequence, int kase, const char* chiffrage, const char* fonction, float tension,
                         bool actif) noexcept;
     void pousserTransport (bool lecture, bool actif) noexcept;
+    // Au debut de chaque bloc (fil audio) : les dates de ce bloc ne passent pas avant celles du bloc d'avant (un hote qui
+    // calcule ses blocs plus vite que le temps reel, un export : l'ordre reste celui de la musique).
+    void debutBloc() noexcept { plancher = dateMax; }
 
     // Fil de message. "adresse" : "hote:port" (127.0.0.1:9000 par defaut). Rend faux si elle ne se lit pas (rien ne change).
     bool choisir (const juce::String& adresse);
@@ -54,7 +57,7 @@ public:
     // Bouton Essai : un message /compost/essai part tout de suite (meme a l'arret), si la sortie est allumee.
     void essai() noexcept { essaiDemande.store (true); notify(); }
 
-    enum class Etat { coupe, adresseFausse, ouvert };
+    enum class Etat { coupe, adresseFausse, ouvert }; // adresseFausse : nom introuvable, ou envoi refuse par le systeme
     Etat etat() const noexcept { return static_cast<Etat> (etatVu.load()); }
     std::uint32_t envoyes() const noexcept { return nbEnvoyes.load(); }
     std::uint32_t perdus() const noexcept { return nbPerdus.load(); }
@@ -62,6 +65,9 @@ public:
 
     // Lecture "hote:port" (hote non vide, port 1 a 65535 ; espaces ignores). Fil de message.
     static bool lireAdresse (const juce::String& texte, juce::String& hote, int& port);
+    // L'adresse IPv4 d'un hote ("192.168.1.20", "localhost", un nom) : la prise JUCE est en IPv4, un nom resolu en IPv6
+    // d'abord (localhost sur Mac et Windows) ne recevrait rien. Vide si introuvable. Fil d'envoi (peut attendre le DNS).
+    static juce::String resoudreIPv4 (const juce::String& hote);
     // Le paquet OSC d'un evenement (OSC 1.0 : adresse, etiquette de types, arguments en gros-boutiste, tout aligne sur 4
     // octets). Rend sa taille, 0 si le tampon est trop petit. Fil d'envoi et tests.
     static int encoder (const Evenement&, char* tampon, int taille) noexcept;
@@ -73,10 +79,11 @@ private:
     void run() override;
     void pousser (const Evenement&) noexcept;
 
-    static constexpr int capacite = 4096;
+    static constexpr int capacite = 2048; // file et attente : 2047 evenements au plus (environ 130 Ko chacune)
     juce::AbstractFifo fifo { capacite };
     Evenement file[capacite];
 
+    double plancher = 0.0, dateMax = 0.0; // fil audio seulement
     std::atomic<bool> voulu { false };
     std::atomic<bool> essaiDemande { false };
     std::atomic<int> etatVu { 0 };
@@ -87,6 +94,15 @@ private:
     int port = 9000;
 
     std::unique_ptr<juce::DatagramSocket> prise; // fil d'envoi seulement
+    // Fil d'envoi seulement. Les evenements sortis de la file attendent ici, envoyes par date croissante (dans un bloc,
+    // le fil audio les pousse par sorte : accords, temps, notes). Notes allumees envoyees (canal, hauteur) et lecture
+    // annoncee : a la coupure, leur fin part (une lumiere ne reste pas allumee).
+    Evenement attente[capacite];
+    int nbAttente = 0;
+    std::uint64_t allumees[16][2] {};
+    bool lectureAnnoncee = false, actifAvant = false;
+    juce::String ipResolue, hoteResolu;
+    double prochaineResolution = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SortieOsc)
 };

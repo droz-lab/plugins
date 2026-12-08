@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <random>
 #include <set>
@@ -10621,7 +10622,7 @@ void etapeBA1()
         editeur->boutonPreferences().onClick();
         ok = ok && panneau.isVisible() && panneau.getY() >= editeur->boutonPreferences().getBottom()
              && panneau.getRight() == editeur->boutonPreferences().getRight() && editeur->boutonAssigner().getParentComponent() == &panneau
-             && panneau.getNumChildComponents() == 7 && editeur->bandeMacros().getBounds() == avant; // etape BA2 : + Partition
+             && panneau.getNumChildComponents() == 9 && editeur->bandeMacros().getBounds() == avant; // etape BA2 : + Partition ; etape BG : + OSC et son adresse
         for (auto* x : panneau.getChildren())
             ok = ok && x->isVisible() && panneau.getLocalBounds().contains (x->getBounds());
         ecrire (*ed, "compost-ba1-preferences-100.png", 2.0f);
@@ -10712,7 +10713,7 @@ void etapeBA1()
             int visibles = 0;
             for (auto* x : e->panneauPreferences().getChildren())
                 visibles += x->isVisible() ? 1 : 0;
-            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 5;
+            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 7; // etape BG : + OSC et son adresse
             e->ouvrirPreferences (false);
             for (const float k : { 0.75f, 1.0f, 1.5f })
             {
@@ -12438,12 +12439,84 @@ void etapeBG()
         verifier (essai.size() == 1 && essai[0].adresse == "/compost/essai" && essai[0].chaines == std::vector<std::string> { "Compost" },
                   "etape BG : bouton Essai");
 
-        // Recoupe : plus rien ne part.
-        b.plugin->oscActif = false;
-        b.plugin->osc.suivre (false);
+        // Coupee en pleine lecture : l'arret et la fin de chaque note allumee partent une fois, puis plus rien.
         b.tete.lecture = true;
         b.secondes (1.0);
+        juce::Thread::sleep (100);
+        b.plugin->oscActif = false;
+        b.plugin->osc.suivre (false);
+        b.secondes (0.2);
+        const auto avantCoupe = recevoir (prise, 1000);
+        std::map<std::string, int> tenues;
+        for (const auto& m : avantCoupe)
+            if (m.entiers.size() == 2 && m.adresse.size() > 5 && m.adresse.substr (m.adresse.size() - 5) == "/note")
+                tenues[m.adresse + "/" + std::to_string (m.entiers[0])] = m.entiers[1] > 0 ? 1 : 0; // allumee ou eteinte, la derniere fois
+        bool equilibre = true;
+        for (const auto& [cle, n] : tenues)
+            equilibre = equilibre && n == 0;
+        verifier (! avantCoupe.empty() && avantCoupe.back().adresse == "/compost/transport" && avantCoupe.back().entiers == std::vector<int> { 0 } && equilibre,
+                  "etape BG : coupee en lecture, l'arret et la fin des notes partent", juce::String (static_cast<int> (avantCoupe.size())) + " recus");
+        b.secondes (1.0);
         verifier (recevoir (prise, 500).empty(), "etape BG : coupe, plus rien ne part");
+
+        // Rallumee en pleine lecture : le depart, puis l'accord en cours, sans attendre l'accord suivant.
+        b.plugin->oscActif = true;
+        b.plugin->osc.suivre (true);
+        b.secondes (0.3);
+        const auto rallume = recevoir (prise, 1000);
+        verifier (rallume.size() >= 3 && rallume[0].adresse == "/compost/transport" && rallume[0].entiers == std::vector<int> { 1 }
+                      && std::any_of (rallume.begin(), rallume.end(), [] (const Message& m) { return m.adresse == "/compost/accord"; }),
+                  "etape BG : rallumee en lecture, depart et accord en cours");
+        b.plugin->oscActif = false;
+        b.plugin->osc.suivre (false);
+        b.secondes (0.2);
+        recevoir (prise, 500);
+    }
+
+    // 3 bis. Mesure a 3/4 : temps 1 a 3. Pupitre : ses notes seulement (transport, temps et accords viennent du chef).
+    {
+        Banc chef;
+        chef.tete.numerateur = 3;
+        chef.plugin->chef().attendre (20000);
+        chef.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort()));
+        chef.plugin->oscActif = true;
+        chef.plugin->osc.suivre (true);
+        chef.secondes (3.0);
+        chef.plugin->oscActif = false;
+        chef.plugin->osc.suivre (false);
+        int positions = 0, tempsMax = 0;
+        bool suite = true;
+        int ta = 0, ma = 0;
+        for (const auto& m : recevoir (prise, 1000))
+            if (m.adresse == "/compost/position")
+            {
+                const int mesure = m.entiers[0], t = m.entiers[1];
+                suite = suite && (positions == 0 ? (mesure == 1 && t == 1) : ((t == ta + 1 && mesure == ma) || (t == 1 && ta == 3 && mesure == ma + 1)));
+                tempsMax = std::max (tempsMax, t);
+                ta = t;
+                ma = mesure;
+                ++positions;
+            }
+        verifier (positions == 8 && suite && tempsMax == 3, "etape BG : 3/4, trois temps par mesure", juce::String (positions) + " temps");
+
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (compost_plugin::partieMelodie));
+        pupitre.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort()));
+        pupitre.plugin->oscActif = true;
+        pupitre.plugin->osc.suivre (true);
+        chef.tete.numerateur = 4;
+        chef.secondes (0.5);
+        pupitre.secondes (4.0);
+        pupitre.tete.lecture = false;
+        pupitre.secondes (0.1);
+        pupitre.plugin->oscActif = false;
+        pupitre.plugin->osc.suivre (false);
+        int notes = 0, autres = 0;
+        for (const auto& m : recevoir (prise, 1000))
+            (m.adresse == "/compost/melodie/note" ? notes : autres)++;
+        verifier (notes > 0 && notes == static_cast<int> (pupitre.evenements.size()) && autres == 0, "etape BG : pupitre, ses notes seules",
+                  juce::String (notes) + " notes, " + juce::String (autres) + " autres, " + juce::String (static_cast<int> (pupitre.evenements.size())) + " MIDI");
     }
 
     // 4. Export hors temps reel : rien ne part.

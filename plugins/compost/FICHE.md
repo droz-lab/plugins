@@ -543,7 +543,8 @@ bandeau des voix et les reglages de la voix affichee.
   `/compost/transport i` (1 depart, 0 arret), `/compost/position iif` (mesure, temps, BPM ; a chaque temps, unite du
   denominateur, mesures depuis le debut du morceau de l'hote), `/compost/accord ssfi` (chiffrage, fonction T S D Tx ou
   vide, tension 0 a 1, case du cycle ; a chaque accord qui commence), `/compost/<role>/note ii` (hauteur, velocite, 0 =
-  fin ; roles basse, accords, arpege, melodie, nappe, contrechant, batterie, par le canal de sortie). Fonction : theorie
+  fin ; roles basse, accords, arpege, melodie, nappe, contrechant, batterie, par le canal de sortie). Transport, temps et
+  accords : le chef seul ; les notes : chaque instance, ce qu'elle joue. Fonction : theorie
   du style, sinon Quinn ; tension : la courbe de la piece (meme sans le reglage Tension). Recepteur de test :
   `outils/osc/recepteur.py`.
 - Mode Assigner (etape BA1 ; point 15 des retours sur la 0.1.5 ; regle `assigner`, Questions ouvertes) : un bandeau sous
@@ -787,7 +788,11 @@ bandeau des voix et les reglages de la voix affichee.
   fil a part fait les paquets et les envoie a leur date ; file pleine : evenement perdu et compte. Adresse injoignable ou
   logiciel ferme : UDP, rien ne casse ni n'attend (la resolution d'un nom se fait sur le fil d'envoi). Export hors temps
   reel : aucun envoi. Etat d'avant 0.1.42 : coupe, adresse par defaut. Saut, boucle : le temps en cours repart au debut
-  du bloc. Pas de compensation de latence (comme le port MIDI).
+  du bloc ; mesure et temps depuis le debut de la derniere mesure de l'hote s'il le donne. Messages envoyes par date
+  croissante (dates d'un bloc jamais avant celles du bloc d'avant). Coupee en lecture : fin des notes allumees et arret
+  partent ; allumee en lecture : depart puis accord en cours ; reprise sur place : l'accord n'est pas redit. Adresse en
+  IPv4 (nom resolu au changement, puis toutes les 2 s s'il manque ; IPv6 refusee) ; introuvable : la ligne d'etat le
+  dit. Pas de compensation de latence (comme le port MIDI).
 - Preset (etape BF) : un preset d'une version d'avant se relit par la lecture tolerante de l'etat (conversions, reglage
   absent = son defaut) ; un reglage inconnu (version d'apres) est ignore ; un fichier qui n'est pas un preset, ou d'une
   portee inconnue, est refuse sans rien changer (et n'apparait pas dans la liste) ; plus de 4 Mo : ignore. Tous les roles
@@ -1054,8 +1059,9 @@ tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'appli
 Etape BG (0.1.42, `etapeBG`) : coupe par defaut, adresse lue (et fausses refusees) ; paquets OSC 1.0 relus octet par
 octet ; un recepteur de test (prise UDP locale) pendant 4 s a 140 BPM en Tous les roles : depart puis arret, 10 temps
 qui se suivent avec le tempo, accords avec chiffrage, fonction et tension, autant de notes OSC que de notes MIDI (basse,
-accords, melodie, batterie), rien de perdu, aucune allocation dans processBlock ; Essai recu ; coupe ou export hors temps
-reel : rien ; etat garde, etat d'avant coupe, preset rappele sans effet ; fonction et tension de chaque case de la table
+accords, melodie, batterie), rien de perdu, aucune allocation dans processBlock ; Essai recu ; coupee en lecture : l'arret
+en dernier et aucune note restee allumee, puis plus rien ; rallumee en lecture : depart et accord en cours ; 3/4 : trois
+temps par mesure ; pupitre : ses notes seules ; export hors temps reel : rien ; etat garde, etat d'avant coupe, preset rappele sans effet ; fonction et tension de chaque case de la table
 (i = T, V = D) ; Preferences : menu, adresse, refus, Essai actif seulement allume, chef et pupitre.
 
 Etape BF (0.1.41, `etapeBF`, regle 21) : douze presets d'usine aux identifiants stables, chaque reglage nomme se lit ;

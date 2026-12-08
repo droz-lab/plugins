@@ -15,6 +15,7 @@
 #include "compost/formes.h"
 
 #include <atomic>
+#include <limits>
 #include <cstdint>
 
 /** Etat commun aux instances chargees dans le meme processus (verifie dans Live 12.4.16, Windows) : les chefs s'y
@@ -826,8 +827,21 @@ private:
     // le debut du morceau ; -1 : se recaler sur la position recue).
     bool oscLecture = false;
     std::int64_t oscProchainTemps = -1;
+    bool oscRecaler = true;
+    // Le debut de la derniere mesure et son numero, quand l'hote les donne (une signature qui change, un morceau qui ne
+    // commence pas au ppq 0) ; sinon les mesures se comptent depuis le ppq 0 avec la signature du moment.
+    bool oscBarreConnue = false;
+    double oscBarreDebut = 0.0;
+    std::int64_t oscBarre = 0;
+    // Le dernier accord annonce (debut de l'accord en cases, numero de table) : une reprise sur place ne le redit pas.
+    std::int64_t oscAccordDebut = std::numeric_limits<std::int64_t>::min();
+    std::uint32_t oscAccordTable = 0;
     bool oscEnvoie() const noexcept { return oscActif.load (std::memory_order_relaxed) && ! isNonRealtime(); }
+    // Transport, temps et accords : le chef seul (des pupitres allumes vers le meme logiciel ne les doublent pas) ; les
+    // notes : toute instance, ce qu'elle joue.
+    bool oscCommun() const noexcept { return oscEnvoie() && pMode != nullptr && pMode->load (std::memory_order_relaxed) < 0.5f; }
     void oscTemps (double ppq, double ppqParEchantillon, int numSamples, double bpm) noexcept;
+    void oscAccord (int echantillon, bool force) noexcept;
     // Etape X : debut de la grille des cases, en noires (0 : le debut du morceau). Une partie enchainee la pose a son
     // entree pour commencer a sa premiere case ; un depart ou un saut la remet a 0.
     double origine = 0.0;

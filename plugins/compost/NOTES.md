@@ -3,12 +3,11 @@
 Responsable : fx
 
 
-> Chaine 7 au 08/12 : BA1 a BE faites, puis BF (presets, 0.1.41) ; suite BG (OSC vers VJ et lumiere). Quoi essayer :
-> menu "Preset" de l'en-tete (entre Joue et le titre) : Usine > Un par style (12), puis Sauver... (tous les roles ou le
-> role affiche), Renommer, Ouvrir le dossier (Documents/Droz/Compost/Presets ; partager = copier le fichier .compost).
-> Ecouter : `recettes/ecoute/mp3/bf-presets-usine.mp3` (reglages par defaut, puis les 12 presets d'usine dans l'ordre :
-> Pop rock, Jazz, Blues, Latin, Folk, Soul funk, Classique, Electro, Hip-hop, Reggae, Metal, Punk). A trancher : FICHE.md
-> question 16 (presets d'usine a reprendre a l'oreille, mot "Preset" en double avec le curseur de la ligne Morceau).
+> Chaine 7 au 08/12 : BA1 a BF faites, puis BG (sortie OSC vers VJ et lumiere, 0.1.42) ; suite BH (micro-tonalite), la
+> derniere. Quoi essayer : Preferences (roue) > "OSC (VJ, lumiere)" = Allume, adresse 127.0.0.1:9000, bouton Essai ; sur
+> la machine, `python3 plugins/compost/outils/osc/recepteur.py 9000` affiche ce qui arrive (ou Resolume, TouchDesigner,
+> QLC+ sur le port 9000). Adresses : `docs/OSC.md`. A trancher : FICHE.md questions 16 (presets d'usine) et 17 (OSC :
+> prefixe par instance, bundles, reception).
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
@@ -49,7 +48,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) ; role Nappe (AN, 0.1.32) ; role Contrechant (AO, 0.1.33), fin de la chaine 6 |
-| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | commence : presets (BF, 0.1.41) |
+| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | commence : presets (BF, 0.1.41), sortie OSC (BG, 0.1.42) |
 
 ## Etat
 
@@ -101,6 +100,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
 - v0.1.41 (2026-12-08) : etape BF de la chaine 7 (presets : sauver, rappeler, renommer, tous les roles ou un role,
   12 presets d'usine par style). Detail en fin de fichier.
+- v0.1.42 (2026-12-08) : etape BG de la chaine 7 (sortie OSC vers VJ et lumiere : transport, temps, accords avec
+  fonction et tension, notes par role ; Preferences ; `docs/OSC.md`). Detail en fin de fichier.
 - v0.1.40 (2026-12-08) : etape BE de la chaine 7 (retouches faites dans Live : clip MIDI relu, lignes retouchees,
   accords reconnus, moteur 0.35.0). Detail en fin de fichier.
 - v0.1.39 (2026-12-08) : etape BD de la chaine 7 (ouvrir et enregistrer une grille .txt et une recette .json dans
@@ -563,3 +564,38 @@ Consigne : `paliers/CHAINE-7.md`, BF (palier 6, question 4 a). Aucune note de Fx
   le nom courant (court) ; rappel "tous" qui n'est pas un geste pour l'hote (note dans FICHE.md) ; un fichier renomme
   dehors donne "seul un preset de l'utilisateur se renomme".
 - Pas fait : effacer un preset depuis le menu (le dossier s'ouvre) ; ouvrir un .compost glisse sur la fenetre.
+
+## Etape BG : sortie OSC vers VJ et lumiere (2026-12-08, 0.1.42)
+
+Consigne : `paliers/CHAINE-7.md`, BG (palier 6). Aucune note de Fx ni reponse dans la boucle a l'ouverture.
+
+- `src/Osc.h`, `src/Osc.cpp` (SortieOsc) : sur le modele du port MIDI virtuel. Le fil audio copie des evenements de taille
+  fixe (transport, temps, accord, note) dans une AbstractFifo ; un fil "Compost OSC" les range par date, fait les paquets
+  OSC 1.0 a la main (pas de module juce_osc : rien a changer au CMake commun) et les envoie par juce::DatagramSocket.
+  Adresse "hote:port", resolue en IPv4 par getaddrinfo sur le fil d'envoi (la prise JUCE est IPv4 ; localhost en IPv6
+  d'abord sur Mac et Windows ne recevrait rien). Coupee en lecture : ce qui attend part, puis fin des notes allumees et
+  transport 0. Dates d'un bloc jamais avant celles du bloc d'avant (debutBloc).
+- Processeur : transport au depart et a l'arret, temps dans oscTemps (debut de mesure de l'hote si donne), accord dans
+  entrerCase (une fois par accord ; redit apres un saut, et a l'allumage en lecture), notes depuis sortieMidi (canal ->
+  role). Transport, temps, accords : chef seul ; notes : chaque instance. Rien hors temps reel.
+- Table : `fonctions[case]` (theorie du style, sinon Quinn) et `tension[case]` (courbe de la piece, en centiemes,
+  calculee meme sans le reglage Tension ; la nuance des velocites ne change pas : le son est identique, pas de MP3).
+- Etat : `osc_actif`, `osc_adresse` (proprietes de l'instance, exclues des presets). Pas de nouveau parametre d'hote.
+- Editeur : deux lignes dans les Preferences (OSC Coupe / Allume + Essai ; Adresse OSC), etat dans la ligne du bas.
+- `docs/OSC.md` (adresses, branchements), `outils/osc/recepteur.py` (recepteur de test, Python seul, essaye).
+- Mesures (`etapeBG`) : 4 s a 140 BPM, chef en Tous les roles : 189 messages (10 temps, 3 accords, 174 notes = les 174
+  notes MIDI, 2 transports), 0 perdu, 0 allocation dans processBlock ; paquet accord : 40 octets.
+- Tests : `etapeBG` (voir FICHE.md, "Comment on verifie") ; etapeBA1 compte 2 controles de plus dans les Preferences.
+  ctest vert, pluginval niveau 5 vert (Linux).
+- Captures : `docs/captures-bg/` (Preferences ouvertes, chef et pupitre a 75, 100, 150 % ; chef allume). Avant :
+  `docs/captures-ba1/compost-ba1-preferences-100.png` (meme panneau sans OSC) et `docs/captures-bf/`. La maquette n'a pas
+  d'OSC : deux lignes de plus dans le panneau, a la charte (intitule au-dessus, menu droz::ui, bouton Essai, champ comme
+  la Grille) ; rien d'autre ne bouge.
+- Relecture par un second agent (8 points). Corriges : localhost et noms en IPv6 (resolution IPv4 a nous, refaite toutes
+  les 2 s si introuvable, pas a chaque paquet) ; envoi dans le desordre dans un bloc (tri par date) ; mesures fausses
+  si la signature change (debut de mesure de l'hote) ; etat "ouvert" meme sans envoi (introuvable affiche, perdus
+  affiches) ; coupure en lecture qui laissait des notes allumees, allumage en lecture sans depart ni accord ; accord
+  redit a chaque reprise sur place ; instances qui doublaient transport, temps et accords (chef seul) ; fil reveille
+  1000 fois par seconde a vide (2 ms). Laisses : prefixe par instance et bundles dates (question 17) ; dates prises a
+  l'heure du calcul du bloc (un hote qui calcule en avance envoie un peu tot) ; minuterie de Windows (1 a 2 ms de jeu).
+- Pas fait : reception OSC (piloter Compost depuis le VJ) ; essai avec un vrai logiciel de VJ (a faire par Fx).
