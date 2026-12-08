@@ -146,7 +146,8 @@ const char* const PluginProcessor::idsPortees[compost_plugin::nbRoles] = { "bass
 // Ce qui tient a l'instance (la piste, la fenetre, l'hote), pas au morceau : gardes tels quels au rappel d'un preset
 // "tous", jamais ecrits dedans.
 const char* const PluginProcessor::proprietesInstance[] = { "largeur", "hauteur", "port_nom", "plus_ouverts", "partition_papier",
-                                                            "morceau_replie", "filtre_style", "filtre_famille", "preset_nom", nullptr };
+                                                            "morceau_replie", "filtre_style", "filtre_famille", "preset_nom",
+                                                            "osc_actif", "osc_adresse", nullptr }; // etape BG : + l'OSC
 const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant",
                                                           "sortie", "temoin", "port_virtuel", nullptr };
 

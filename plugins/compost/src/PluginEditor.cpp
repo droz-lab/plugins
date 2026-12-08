@@ -714,6 +714,52 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     libelles.push_back ({ utf8 ("Port MIDI"), &port, {} });
     releverPorts (true);
 
+    // Etape BG (CHAINE-7.md, palier 6) : la sortie OSC vers VJ et lumiere, propre a l'instance.
+    {
+        auto& marche = ligneOsc.marche;
+        marche.addItem (utf8 ("Coupé"), 1);
+        marche.addItem (utf8 ("Allumé"), 2);
+        marche.setSelectedId (processor.oscActif.load() ? 2 : 1, juce::dontSendNotification);
+        marche.setTooltip (utf8 ("Envoie ce que joue cette instance en messages OSC (UDP) à un logiciel de VJ ou de lumière "
+                                 "(Resolume, TouchDesigner, QLC+, MadMapper...) : départ et arrêt, chaque temps (mesure, temps, "
+                                 "tempo), chaque accord (chiffrage, fonction T S D, tension), chaque note par rôle. Adresses : "
+                                 "/compost/position, /compost/accord, /compost/<rôle>/note (docs/OSC.md). Défaut : Coupé."));
+        marche.onChange = [this]
+        {
+            processor.oscActif = ligneOsc.marche.getSelectedId() == 2;
+            processor.osc.suivre (processor.oscActif.load());
+        };
+        ligneOsc.essai.setButtonText (utf8 ("Essai"));
+        ligneOsc.essai.setTooltip (utf8 ("Envoie tout de suite le message /compost/essai (texte \"Compost\") à l'adresse ci-dessous, "
+                                         "pour vérifier que le logiciel d'en face le reçoit. La sortie doit être Allumée."));
+        ligneOsc.essai.onClick = [this] { processor.osc.essai(); };
+        ici.addAndMakeVisible (ligneOsc);
+        libelles.push_back ({ utf8 ("OSC (VJ, lumière)"), &ligneOsc, {} });
+
+        adresseOsc.setTooltip (utf8 ("Où partent les messages OSC : hôte:port (adresse IP ou nom de la machine, deux-points, port UDP "
+                                     "de 1 à 65535). 127.0.0.1 : cette machine. Entrée pour valider ; une adresse illisible est refusée "
+                                     "et l'ancienne revient. Double-clic : 127.0.0.1:9000."));
+        adresseOsc.setFont (droz::ui::body (14.0f));
+        adresseOsc.setColour (juce::TextEditor::backgroundColourId, c::panel);
+        adresseOsc.setColour (juce::TextEditor::outlineColourId, c::line);
+        adresseOsc.setColour (juce::TextEditor::focusedOutlineColourId, c::dim);
+        adresseOsc.setColour (juce::TextEditor::textColourId, c::text);
+        adresseOsc.setIndents (6, 4);
+        adresseOsc.setInputRestrictions (300);
+        adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
+        adresseOsc.onReturnKey = [this] { poserAdresseOsc(); };
+        adresseOsc.onFocusLost = [this] { poserAdresseOsc(); };
+        adresseOsc.onEscapeKey = [this] { adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification); };
+        adresseOsc.addMouseListener (&doubleClicOsc, false);
+        doubleClicOsc.surDoubleClic = [this]
+        {
+            adresseOsc.setText (SortieOsc::adresseDefaut, juce::dontSendNotification);
+            poserAdresseOsc();
+        };
+        ici.addAndMakeVisible (adresseOsc);
+        libelles.push_back ({ utf8 ("Adresse OSC (hôte:port)"), &adresseOsc, {} });
+    }
+
     // Etape BA1 (PALIER-5.md 8, en-tete) : les reglages qu'on regle une fois passent dans les Preferences (la roue, tout a
     // droite de l'en-tete) : un panneau flottant, sur la page, qui ne pousse rien. Le mode Assigner en tete.
     {
@@ -734,7 +780,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         };
         panneauPrefs.addAndMakeVisible (assignerMidi);
         panneauPrefs.libelles.push_back ({ utf8 ("Macros et contrôleur"), &assignerMidi });
-        for (auto* x : std::initializer_list<juce::Component*> { &port, &chiffrage, &critique, &ternaire, &groove })
+        for (auto* x : std::initializer_list<juce::Component*> { &port, &ligneOsc, &adresseOsc, &chiffrage, &critique, &ternaire, &groove })
         {
             juce::String texte;
             for (auto it = libelles.begin(); it != libelles.end(); ++it)
@@ -1414,6 +1460,9 @@ juce::String PluginEditor::etat() const
         case PortVirtuel::Etat::sansPort: texte << utf8 (" - port MIDI : aucun choisi"); break;
         case PortVirtuel::Etat::coupe: break;
     }
+    if (processor.oscActif.load()) // etape BG
+        texte << utf8 (" - OSC vers ") << processor.osc.adresse();
+
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";
     else
@@ -1547,6 +1596,7 @@ void PluginEditor::timerCallback()
     if (forme.getSelectedId() != valeur (processor, "forme") + 1)
         forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
     releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
+    releverOsc(); // etape BG : etat relu, preset, autre instance de la meme fenetre
 
     // Selecteur ouvert : si la gamme, les sons, la longueur du cycle, la tonique ou l'emplacement changent (geste,
     // automation, preset), ce qu'il propose ne vaut plus : on le rouvre sur la meme case si elle est encore dans le
@@ -1626,6 +1676,23 @@ int PluginEditor::nombrePupitres() const
     // Les instances du processus moins les chefs (sans chef : toutes sont des pupitres).
     const auto& commun = partage();
     return juce::jmax (0, commun.instances.load() - commun.chefs.load());
+}
+
+void PluginEditor::poserAdresseOsc()
+{
+    // Etape BG : une adresse lisible est prise (le fil d'envoi la lit au message suivant) ; sinon l'ancienne revient.
+    processor.osc.choisir (adresseOsc.getText());
+    adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
+}
+
+void PluginEditor::releverOsc()
+{
+    const int voulu = processor.oscActif.load() ? 2 : 1;
+    if (ligneOsc.marche.getSelectedId() != voulu)
+        ligneOsc.marche.setSelectedId (voulu, juce::dontSendNotification);
+    if (! adresseOsc.hasKeyboardFocus (true) && adresseOsc.getText() != processor.osc.adresse())
+        adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
+    ligneOsc.essai.setEnabled (processor.oscActif.load());
 }
 
 void PluginEditor::placerPreferences()

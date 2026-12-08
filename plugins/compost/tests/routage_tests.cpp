@@ -12214,6 +12214,296 @@ void etapeBF()
     dossier.deleteRecursively();
 }
 
+
+// Etape BG (CHAINE-7.md, palier 6) : sortie OSC vers VJ et lumiere. Coupee par defaut ; paquets OSC 1.0 ; un recepteur de
+// test (une prise UDP locale) recoit le depart, chaque temps, chaque accord (chiffrage, fonction, tension) et chaque note
+// par role, autant de notes que le MIDI ; aucune allocation dans processBlock ; etat garde, preset sans effet.
+namespace osc_test
+{
+struct Message
+{
+    std::string adresse, types;
+    std::vector<int> entiers;
+    std::vector<float> reels;
+    std::vector<std::string> chaines;
+};
+bool lireChaine (const char* d, int n, int& i, std::string& s)
+{
+    s.clear();
+    while (i < n && d[i] != 0)
+        s += d[i++];
+    if (i >= n)
+        return false;
+    i = (i + 4) & ~3;
+    return i <= n;
+}
+std::int32_t lireEntier (const unsigned char* d) { return static_cast<std::int32_t> ((std::uint32_t (d[0]) << 24) | (std::uint32_t (d[1]) << 16) | (std::uint32_t (d[2]) << 8) | d[3]); }
+bool lire (const char* d, int n, Message& m)
+{
+    int i = 0;
+    if (! lireChaine (d, n, i, m.adresse) || ! lireChaine (d, n, i, m.types) || m.types.empty() || m.types[0] != ',')
+        return false;
+    for (size_t k = 1; k < m.types.size(); ++k)
+    {
+        const char t = m.types[k];
+        if (t == 'i' || t == 'f')
+        {
+            if (i + 4 > n)
+                return false;
+            const auto v = lireEntier (reinterpret_cast<const unsigned char*> (d + i));
+            i += 4;
+            if (t == 'i')
+                m.entiers.push_back (v);
+            else
+            {
+                float f;
+                std::memcpy (&f, &v, 4);
+                m.reels.push_back (f);
+            }
+        }
+        else if (t == 's')
+        {
+            std::string c;
+            if (! lireChaine (d, n, i, c))
+                return false;
+            m.chaines.push_back (c);
+        }
+        else
+            return false;
+    }
+    return i == n && (i & 3) == 0;
+}
+std::vector<Message> recevoir (juce::DatagramSocket& prise, int attente)
+{
+    std::vector<Message> r;
+    char tampon[1024];
+    while (prise.waitUntilReady (true, attente) == 1)
+    {
+        const int n = prise.read (tampon, sizeof tampon, false);
+        if (n <= 0)
+            break;
+        Message m;
+        if (lire (tampon, n, m))
+            r.push_back (m);
+        else
+            r.push_back ({ "?illisible", "", {}, {}, {} });
+        attente = 300;
+    }
+    return r;
+}
+} // namespace osc_test
+
+void etapeBG()
+{
+    using namespace osc_test;
+
+    // 1. Coupee par defaut, adresse 127.0.0.1:9000 ; lecture de l'adresse.
+    {
+        PluginProcessor p;
+        verifier (! p.oscActif.load() && p.osc.adresse() == "127.0.0.1:9000" && p.osc.etat() == SortieOsc::Etat::coupe,
+                  "etape BG : OSC coupe par defaut, 127.0.0.1:9000");
+        juce::String h;
+        int port = 0;
+        const bool bons = SortieOsc::lireAdresse ("192.168.1.20:8000", h, port) && h == "192.168.1.20" && port == 8000
+                          && SortieOsc::lireAdresse (" regie.local : 7000 ", h, port) && h == "regie.local" && port == 7000;
+        const bool refuses = ! SortieOsc::lireAdresse ("127.0.0.1", h, port) && ! SortieOsc::lireAdresse (":9000", h, port)
+                             && ! SortieOsc::lireAdresse ("hote:0", h, port) && ! SortieOsc::lireAdresse ("hote:70000", h, port)
+                             && ! SortieOsc::lireAdresse ("hote:9a", h, port) && ! SortieOsc::lireAdresse ("", h, port);
+        verifier (bons && refuses, "etape BG : adresse hote:port lue, les fausses refusees");
+        verifier (! p.osc.choisir ("pas une adresse") && p.osc.adresse() == "127.0.0.1:9000", "etape BG : adresse fausse, l'ancienne reste");
+    }
+
+    // 2. Paquets OSC 1.0 (alignes sur 4 octets, gros-boutiste), relus par le lecteur du recepteur.
+    {
+        SortieOsc::Evenement e;
+        e.type = SortieOsc::Type::accord;
+        e.a = 3;
+        e.f = 0.25f;
+        std::strcpy (e.texte, "V7");
+        std::strcpy (e.fonction, "D");
+        char t[256];
+        const int n = SortieOsc::encoder (e, t, sizeof t);
+        Message m;
+        const bool accord = n > 0 && lire (t, n, m) && m.adresse == "/compost/accord" && m.types == ",ssfi" && m.chaines.size() == 2
+                            && m.chaines[0] == "V7" && m.chaines[1] == "D" && m.reels.size() == 1 && m.reels[0] == 0.25f && m.entiers == std::vector<int> { 3 };
+        // "/compost/accord" : 15 octets + zero = 16 ; ",ssfi" : 8 ; "V7" : 4 ; "D" : 4 ; f : 4 ; i : 4.
+        verifier (accord && n == 40, "etape BG : paquet /compost/accord", juce::String (n));
+        SortieOsc::Evenement note;
+        note.type = SortieOsc::Type::note;
+        note.a = 10;
+        note.b = 36;
+        note.c = 100;
+        Message mn;
+        const int nn = SortieOsc::encoder (note, t, sizeof t);
+        verifier (nn > 0 && lire (t, nn, mn) && mn.adresse == "/compost/batterie/note" && mn.entiers == std::vector<int> { 36, 100 },
+                  "etape BG : note de batterie, canal 10");
+        note.a = 7; // canal sans role : rien
+        verifier (SortieOsc::encoder (note, t, sizeof t) == 0 && SortieOsc::encoder (e, t, 20) == 0,
+                  "etape BG : canal sans role ou tampon trop petit, aucun paquet");
+    }
+
+    // 3. Un recepteur de test : tous les roles, 4 s de lecture a 140 BPM.
+    juce::DatagramSocket prise (false);
+    const bool lie = prise.bindToPort (0, "127.0.0.1");
+    verifier (lie && prise.getBoundPort() > 0, "etape BG : recepteur de test sur une prise locale");
+    if (! lie)
+        return;
+    {
+        Banc b;
+        b.quatreVoix = false;
+        b.regler ("sortie", 1.0f);
+        for (const char* m : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe", "muet_contrechant" })
+            b.regler (m, 0.0f);
+        b.plugin->chef().attendre (20000);
+        verifier (b.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort())), "etape BG : adresse du recepteur");
+        b.plugin->oscActif = true;
+        b.plugin->osc.suivre (true);
+        b.tete.lecture = false;
+        b.secondes (0.1);
+        b.tete.lecture = true;
+        const long avant = sonde::compte.load();
+        b.secondes (4.0);
+        const long n = sonde::compte.load() - avant;
+       #if COMPOST_SONDE
+        verifier (n == 0, "etape BG : aucune allocation dans processBlock, OSC allume", juce::String (n) + " allocation(s)");
+       #else
+        juce::ignoreUnused (n);
+       #endif
+        b.tete.lecture = false;
+        b.secondes (0.1);
+        const auto recus = recevoir (prise, 3000);
+
+        int transports = 0, premierTransport = -1, dernierTransport = -1, positions = 0, accords = 0, notes = 0, illisibles = 0;
+        bool positionsSuivies = true, accordsBons = true, fonctionVue = false, tensionVue = false;
+        int mesureAvant = 0, tempsAvant = 0;
+        std::set<std::string> roles;
+        const std::set<std::string> fonctions { "", "T", "S", "D", "Tx" };
+        for (const auto& m : recus)
+        {
+            if (m.adresse == "?illisible")
+                ++illisibles;
+            else if (m.adresse == "/compost/transport" && m.entiers.size() == 1)
+            {
+                if (transports++ == 0)
+                    premierTransport = m.entiers[0];
+                dernierTransport = m.entiers[0];
+            }
+            else if (m.adresse == "/compost/position" && m.entiers.size() == 2 && m.reels.size() == 1)
+            {
+                const int mesure = m.entiers[0], temps = m.entiers[1];
+                const bool suit = positions == 0 ? (mesure == 1 && temps == 1)
+                                                 : (temps == tempsAvant + 1 && mesure == mesureAvant) || (temps == 1 && tempsAvant == 4 && mesure == mesureAvant + 1);
+                positionsSuivies = positionsSuivies && suit && std::abs (m.reels[0] - 140.0f) < 0.01f;
+                mesureAvant = mesure;
+                tempsAvant = temps;
+                ++positions;
+            }
+            else if (m.adresse == "/compost/accord" && m.chaines.size() == 2 && m.reels.size() == 1 && m.entiers.size() == 1)
+            {
+                accordsBons = accordsBons && ! m.chaines[0].empty() && fonctions.count (m.chaines[1]) == 1 && m.reels[0] >= 0.0f
+                              && m.reels[0] <= 1.0f && m.entiers[0] >= 1;
+                fonctionVue = fonctionVue || ! m.chaines[1].empty();
+                tensionVue = tensionVue || m.reels[0] > 0.0f;
+                ++accords;
+            }
+            else if (m.adresse.rfind ("/compost/", 0) == 0 && m.adresse.size() > 14 && m.adresse.substr (m.adresse.size() - 5) == "/note"
+                     && m.entiers.size() == 2)
+            {
+                roles.insert (m.adresse.substr (9, m.adresse.size() - 14));
+                ++notes;
+            }
+            else
+                ++illisibles;
+        }
+        // 4 s a 140 BPM : 9,33 noires, donc 10 temps annonces (le premier au depart).
+        verifier (illisibles == 0 && transports == 2 && premierTransport == 1 && dernierTransport == 0,
+                  "etape BG : depart et arret recus, tout se lit",
+                  juce::String (recus.size()) + " recus, " + juce::String (illisibles) + " illisibles, " + juce::String (transports) + " transports");
+        verifier (positions == 10 && positionsSuivies, "etape BG : chaque temps, mesure et temps qui se suivent, tempo",
+                  juce::String (positions) + " temps");
+        verifier (accords >= 2 && accordsBons && fonctionVue && tensionVue, "etape BG : accords avec chiffrage, fonction, tension",
+                  juce::String (accords) + " accords");
+        verifier (notes == static_cast<int> (b.evenements.size()) && roles.count ("basse") == 1 && roles.count ("accords") == 1
+                      && roles.count ("melodie") == 1 && roles.count ("batterie") == 1,
+                  "etape BG : autant de notes OSC que de notes MIDI, par role",
+                  juce::String (notes) + " / " + juce::String (static_cast<int> (b.evenements.size())));
+        verifier (b.plugin->osc.envoyes() == static_cast<std::uint32_t> (recus.size()) && b.plugin->osc.perdus() == 0,
+                  "etape BG : rien de perdu", juce::String (b.plugin->osc.envoyes()) + " envoyes");
+
+        // Essai : un message /compost/essai, meme a l'arret.
+        b.plugin->osc.essai();
+        const auto essai = recevoir (prise, 3000);
+        verifier (essai.size() == 1 && essai[0].adresse == "/compost/essai" && essai[0].chaines == std::vector<std::string> { "Compost" },
+                  "etape BG : bouton Essai");
+
+        // Recoupe : plus rien ne part.
+        b.plugin->oscActif = false;
+        b.plugin->osc.suivre (false);
+        b.tete.lecture = true;
+        b.secondes (1.0);
+        verifier (recevoir (prise, 500).empty(), "etape BG : coupe, plus rien ne part");
+    }
+
+    // 4. Export hors temps reel : rien ne part.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort()));
+        b.plugin->oscActif = true;
+        b.plugin->osc.suivre (true);
+        b.plugin->setNonRealtime (true);
+        b.secondes (1.0);
+        verifier (recevoir (prise, 500).empty(), "etape BG : export hors temps reel, aucun envoi");
+    }
+
+    // 5. Etat : garde l'OSC ; un etat d'avant (sans osc_*) le laisse coupe ; un preset rappele n'y touche pas.
+    {
+        PluginProcessor a;
+        a.oscActif = true;
+        a.osc.choisir ("10.0.0.5:7001");
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (b.oscActif.load() && b.osc.adresse() == "10.0.0.5:7001", "etape BG : OSC garde dans l'etat");
+
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->removeAttribute ("osc_actif");
+        xml->setAttribute ("osc_adresse", "illisible");
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        PluginProcessor c;
+        c.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+        verifier (! c.oscActif.load() && c.osc.adresse() == "127.0.0.1:9000", "etape BG : etat d'avant ou adresse illisible, OSC coupe par defaut");
+
+        juce::String m;
+        const auto usine = PluginProcessor::presetsUsine();
+        verifier (! usine.empty() && b.rappelerPreset (usine[1], m) && b.oscActif.load() && b.osc.adresse() == "10.0.0.5:7001",
+                  "etape BG : un preset rappele garde l'OSC de l'instance", m);
+    }
+
+    // 6. Fonctions de la table : la tonique est T, une dominante D (theorie de Quinn ou celle du style).
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        const auto t = p.tableAffichee();
+        bool toutes = t.cases > 0, tension = false;
+        for (int k = 0; k < t.cases; ++k)
+        {
+            const std::string f (t.fonctions[k]);
+            toutes = toutes && (f == "T" || f == "S" || f == "D" || f == "Tx" || f.empty());
+            tension = tension || t.tension[k] > 0;
+            const std::string ch (t.chiffrages[k]);
+            if (ch == "i" || ch == "I")
+                toutes = toutes && f == "T";
+            if (ch == "V" || ch == "V7")
+                toutes = toutes && f == "D";
+        }
+        verifier (toutes && tension, "etape BG : fonction et tension de chaque case de la table");
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -12276,6 +12566,7 @@ int main()
     lancer ("etapeBD", etapeBD);
     lancer ("etapeBE", etapeBE);
     lancer ("etapeBF", etapeBF);
+    lancer ("etapeBG", etapeBG);
 
     {
         Banc b;

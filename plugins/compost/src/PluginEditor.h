@@ -1122,6 +1122,36 @@ private:
         }
     };
     MenuPorts port;
+    // Etape BG (OSC vers VJ et lumiere) : une ligne des Preferences, "Coupe / Allume" et le bouton Essai ; l'adresse
+    // "hote:port" dessous. Gardes dans l'etat de l'instance (osc_actif, osc_adresse), jamais dans un preset.
+    struct LigneOsc final : juce::Component
+    {
+        juce::ComboBox marche;
+        juce::TextButton essai;
+        LigneOsc() { addAndMakeVisible (marche); addAndMakeVisible (essai); }
+        void resized() override
+        {
+            auto r = getLocalBounds();
+            essai.setBounds (r.removeFromRight (64));
+            r.removeFromRight (8);
+            marche.setBounds (r);
+        }
+    };
+    LigneOsc ligneOsc;
+    struct DoubleClicOsc final : juce::MouseListener // double-clic sur l'adresse : celle par defaut
+    {
+        std::function<void()> surDoubleClic;
+        void mouseDoubleClick (const juce::MouseEvent&) override { if (surDoubleClic) surDoubleClic(); }
+    };
+    DoubleClicOsc doubleClicOsc;
+    juce::TextEditor adresseOsc;
+    void releverOsc();
+    void poserAdresseOsc();
+public:
+    juce::ComboBox& menuOsc() noexcept { return ligneOsc.marche; }       // tests
+    juce::Button& boutonEssaiOsc() noexcept { return ligneOsc.essai; }  // tests
+    juce::TextEditor& champAdresseOsc() noexcept { return adresseOsc; } // tests
+private:
     juce::StringArray portsVus, portsPresents;
     static constexpr int idSansPort = 1000; // allume (automation) sans port choisi
     void releverPorts (bool relire);

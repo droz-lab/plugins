@@ -2422,6 +2422,12 @@ void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantil
     double debut = 0.0, fin = 0.0;
     bornesAccord (indice, debut, fin);
     const bool dansLaSuite = continuer && compost_plugin::suiteDe (tableJouee, vuCase) > 0;
+    if (! dansLaSuite && oscEnvoie()) // etape BG : un accord commence (ou la lecture entre dans un accord) : il part en OSC
+    {
+        const int k = vuCase;
+        osc.pousserAccord (echantillon, frequence, compost_plugin::caseDuCycle (tableJouee, k) + 1, tableJouee.chiffrages[k],
+                           tableJouee.fonctions[k], tableJouee.tension[k] / 100.0f, true);
+    }
     const auto m = compost_plugin::motifDeCase (tableJouee, vuCase);
     if (m.basseTenue && ! dansLaSuite)
         attaques[n++] = { 1u, fin, compost::forceAttaque, true };
@@ -2725,6 +2731,11 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime());
+    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : les fins de notes partent aussi en OSC
+    if (oscLecture)
+        osc.pousserTransport (false, oscEnvoie());
+    oscLecture = false;
+    oscProchainTemps = -1;
 }
 
 void PluginProcessor::releverEntrees (const juce::MidiBuffer& midi) noexcept
@@ -2898,10 +2909,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         etendueAnnoncee = -1; // et l'etendue se redit au depart suivant
         toutCouper (0); // rien si rien ne sonne ; sinon les note-off (arret, ou prepareToPlay rappele)
         enLecture = false;
+        if (oscLecture) // etape BG : l'arret part en OSC
+            osc.pousserTransport (false, oscEnvoie());
+        oscLecture = false;
+        oscProchainTemps = -1;
     }
     else
     {
         const double ppqParEchantillon = bpm / (60.0 * frequence);
+        if (! oscLecture) // etape BG : le depart part en OSC, avant le premier accord et le premier temps
+        {
+            osc.pousserTransport (true, oscEnvoie());
+            oscLecture = true;
+            oscProchainTemps = -1;
+        }
 
         // Premier echantillon a la date ou juste apres. Un evenement qui tombe apres le bloc attend le suivant :
         // la date absolue ne depend donc pas de la taille de bloc.
@@ -3064,6 +3085,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 finir (date, ech);
         }
 
+        oscTemps (ppq, ppqParEchantillon, numSamples, bpm); // etape BG
         ppqAttendu = ppq + numSamples * ppqParEchantillon;
         vuPpq = ppq;
         vuBpm = bpm;
@@ -3091,6 +3113,44 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime()); // copie sans verrou ; l'envoi est sur un autre fil
+    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : de meme pour l'OSC
+}
+
+void PluginProcessor::oscTemps (double ppq, double ppqParEchantillon, int numSamples, double bpm) noexcept
+{
+    // Etape BG : chaque temps du bloc (unite du denominateur de la mesure : la noire en 4/4, la croche en 6/8) part en
+    // OSC, avec sa mesure et son rang dans la mesure, comptes depuis le debut du morceau de l'hote. Un saut, une boucle ou
+    // un depart : on se recale et le temps en cours part au debut du bloc.
+    if (! oscEnvoie())
+    {
+        oscProchainTemps = -1;
+        return;
+    }
+    const double temps = 4.0 / juce::jlimit (1, 64, mesureDen);
+    const int parMesure = juce::jlimit (1, 64, mesureNum);
+    const auto annoncer = [&] (std::int64_t k, int echantillon)
+    {
+        if (k < 0)
+            return;
+        osc.pousserPosition (echantillon, frequence, static_cast<int> (juce::jmin<std::int64_t> (k / parMesure + 1, 32767)),
+                             static_cast<int> (k % parMesure) + 1, bpm, true);
+    };
+    const double attendu = static_cast<double> (oscProchainTemps) * temps;
+    if (oscProchainTemps < 0 || attendu < ppq - 1.0e-6 || attendu - ppq > temps + 1.0e-6)
+    {
+        const auto k = static_cast<std::int64_t> (std::floor (ppq / temps + 1.0e-9));
+        annoncer (k, 0);
+        oscProchainTemps = k + 1;
+    }
+    const double fin = ppq + numSamples * ppqParEchantillon;
+    for (int garde = 0; garde < 256; ++garde)
+    {
+        const double date = static_cast<double> (oscProchainTemps) * temps;
+        if (date >= fin - 1.0e-9)
+            break;
+        annoncer (oscProchainTemps, juce::jlimit (0, numSamples - 1, static_cast<int> (std::ceil ((date - ppq) / ppqParEchantillon - 1.0e-6))));
+        ++oscProchainTemps;
+    }
 }
 
 bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plugin::Table& b) const noexcept

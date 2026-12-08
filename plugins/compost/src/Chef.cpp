@@ -1944,6 +1944,34 @@ void grooverDatesTable (Table& t, const Reglages& r) noexcept
         datesFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, g);
 }
 
+// Etape BG (OSC) : la fonction de chaque accord de la table, par la theorie de fonctions du style (son profil), sinon par
+// celle de Quinn (savoir/fonctions/quinn.json). Plusieurs etiquettes a egalite : la premiere. Systeme du mode sans
+// theorie (pas douze pas) : rien.
+static void ecrireFonctions (const compost::Base& base, const compost::Composition& c, Table& t)
+{
+    for (auto& f : t.fonctions)
+        f[0] = 0;
+    const auto* mode = base.mode (c.recette.mode);
+    const auto* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr)
+        return;
+    const auto* profil = c.recette.style.empty() ? nullptr : base.profil (c.recette.style);
+    const compost::Fonction* fonction = profil != nullptr && ! profil->fonction.empty() ? base.fonction (profil->fonction) : nullptr;
+    if (fonction == nullptr)
+        fonction = base.fonction ("fonction-quinn");
+    if (fonction == nullptr || fonction->systeme != s->id)
+        return;
+    const int n = std::min ({ t.cases, casesMax, static_cast<int> (c.accords.size()) });
+    for (int k = 0; k < n; ++k)
+    {
+        const auto etiquettes = compost::etiquettesDe (*fonction, compost::degresAccord (*s, c.accords[static_cast<size_t> (k)]));
+        if (etiquettes.empty())
+            continue;
+        const auto& e = etiquettes.front();
+        std::memcpy (t.fonctions[k], e.data(), std::min (e.size(), static_cast<size_t> (fonctionMax - 1)));
+    }
+}
+
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
 {
     auto composee = composerRecette (base, r, erreur);
@@ -1988,16 +2016,22 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     // Une ligne refusee (trop de notes, moteur qui refuse) se tait et le dit ; les accords sont publies quand meme.
     // Etape AE : la courbe de tension, calculee sur la composition d'origine (ses phrases), lue par case de la table.
     std::vector<double> courbe;
-    if (composee.recette.tension)
     {
+        // Etape BG : la courbe est lue aussi sans "tension" (l'OSC envoie la tension de chaque accord) ; elle ne pilote les
+        // velocites (nuance) que si la recette le demande.
         const auto co = compost::courbeTension (base, composee, {});
         for (int k = 0; k < t.cases && ! co.empty(); ++k)
         {
             const int i = std::clamp (d.decoupee ? d.caseDe[static_cast<size_t> (k)] : k, 0, static_cast<int> (co.size()) - 1);
+            const double v = std::clamp (co[static_cast<size_t> (i)], 0.0, 1.0);
+            t.tension[k] = static_cast<std::uint8_t> (std::lround (100.0 * v));
+            if (! composee.recette.tension)
+                continue;
             courbe.push_back (co[static_cast<size_t> (i)]);
             t.nuance[k] = static_cast<std::uint8_t> (std::clamp (static_cast<int> (std::lround (100.0 * compost::nuance (courbe.back()))), 1, 255));
         }
     }
+    ecrireFonctions (base, composition, t);
     // Etape AJ (regle critique-piece) : les verdicts de la conduite des voix, a la premiere case de leur accord.
     // Decoupee : a la premiere case de l'accord, a chaque tour (un cycle de demi-mesures impair se joue deux fois).
     for (const auto& v : composee.realisation.verdicts)

@@ -94,6 +94,7 @@ constexpr int casesMax = 64;     // 16 avant l'etape Y : 8 accords, deux par mes
 constexpr int accordsMax = 8;    // longueur du cycle au plus
 constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
 constexpr int chiffrageMax = 32; // octets, zero final compris
+constexpr int fonctionMax = 8;   // etape BG : etiquette de fonction ("T", "S", "D", "Tx"), zero final compris
 
 // Une case du cycle saisie par le chef (palier 2, etape 4) : un chiffrage classique lu dans le mode ("V7"), ou vide
 // pour une case libre, tiree par la graine. Taille fixe : les reglages restent de simples valeurs.
@@ -516,6 +517,11 @@ struct Table
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
     // Etape AE : velocite des accords de chaque case, en centiemes de la velocite du role (la courbe de tension) ; 0 : 100.
     std::uint8_t nuance[casesMax] {};
+    // Etape BG (OSC) : par case, la fonction de l'accord (theorie de fonctions du style, sinon celle de Quinn : "T", "S",
+    // "D", "Tx" ; vide si aucune ou systeme sans fonctions) et sa tension sur la courbe de la piece, en centiemes (0 a
+    // 100, calculee meme quand la tension ne pilote pas les velocites).
+    char fonctions[casesMax][fonctionMax] {};
+    std::uint8_t tension[casesMax] {};
     // Etape AF : ornements d'accords. Par case, les voix des accords que les frappes du motif ne jouent pas (bit v = voix
     // v : la voix du haut d'un accord ornemente) ; la ligne "ornements" les joue a leur place, ornement compris, avec les
     // notes ajoutees. Dates en cases comme les autres lignes, force du motif (la nuance de la case s'y applique a la
