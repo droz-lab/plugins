@@ -10682,7 +10682,14 @@ void etapeBA1()
     p.editorBeingDeleted (ed.get());
     ed.reset();
 
-    // Le pupitre : le meme en-tete (sans Croches ni Groove dans ses Preferences).
+    // Le pupitre : le meme en-tete (sans Croches ni Groove dans ses Preferences). Quelques blocs : il voit le chef.
+    for (int i = 0; i < 20; ++i)
+    {
+        chef->bloc();
+        pupitre.bloc();
+        p.synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+    }
     {
         std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
         auto* e = dynamic_cast<PluginEditor*> (edP.get());

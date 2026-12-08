@@ -1189,7 +1189,9 @@ commentaires de la maquette : tous deja repris dans la section 8. Pas de son cha
   l'apprentissage (relecture : sinon retoucher un reglage le doublait).
 - Tests : `etapeBA1` (8 verifications : colonnes des menus, en-tete d'une ligne, Joue et Tous les roles, Preferences,
   macros, Assigner, Taille, pupitre) ; `etapeW` (Taille en cases) et `etapeXM` (page Libre d'une instance neuve, nom sous
-  le potard) adaptes. ctest : voir la PR. pluginval niveau 5 : voir la PR.
+  le potard) adaptes. ctest : 21 sur 21 sans COMPOST_CAPTURE (comme le Verdict). pluginval niveau 5 : SUCCESS (Linux,
+  local). Deja present sur main, hors BA1 : avec COMPOST_CAPTURE seulement, "liste : fx-mineur-plus, 8 cases en quatre
+  sons, la jouee reperee" echoue (verifie sur la 0.1.33 : meme echec ; le bloc ne tourne qu'avec les captures).
 - Captures : `docs/captures-ba1/` (chef et pupitre a 75, 100, 150 %, Preferences ouvertes, Assigner, macros repliees ;
   avant : captures de la 0.1.33 dans `docs/captures-ba1/avant/`), comparees a la maquette et a `docs/habillage.png`.
 - Relecture par un second agent : doublon d'apprentissage, double-clic en cases, fermeture des Preferences, bulle de
