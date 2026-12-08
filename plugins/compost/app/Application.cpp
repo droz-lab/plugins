@@ -84,7 +84,8 @@ public:
 
         // Etape BD : grille texte et recette, ouvertes et enregistrees (aussi par glisser-deposer sur la fenetre).
         ouvrirB.setTooltip (utf8 ("Ouvre une grille texte (.txt, « i VI | III VII ») ou une recette (.json) : elle devient le "
-                                  "cycle et les réglages du chef. On peut aussi glisser le fichier sur la fenêtre."));
+                                  "cycle et les réglages du chef. Un clip MIDI (.mid) retouché dans Live : ses notes reprennent "
+                                  "leur rôle et le reste se refait autour. On peut aussi glisser le fichier sur la fenêtre."));
         ouvrirB.onClick = [this] { lancerOuverture(); };
         addAndMakeVisible (ouvrirB);
         enregistrerB.setTooltip (utf8 ("Enregistre la grille du cycle joué (.txt) ou la recette du chef (.json, avec le tempo "
@@ -315,7 +316,7 @@ private:
 
     void lancerOuverture()
     {
-        choix = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une grille ou une recette"), dossierDepart(), "*.txt;*.json");
+        choix = std::make_unique<juce::FileChooser> (utf8 ("Ouvrir une grille, une recette ou un clip"), dossierDepart(), "*.txt;*.json;*.mid;*.midi");
         juce::Component::SafePointer<Barre> moi (this);
         choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                             [moi] (const juce::FileChooser& f)

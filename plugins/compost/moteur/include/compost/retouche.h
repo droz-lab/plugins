@@ -57,8 +57,8 @@ inline Clip lireClip (const std::vector<std::uint8_t>& o) { return lireClip (o.d
 const std::vector<std::string>& rolesRetouchables();
 bool roleRetouchable (std::string_view role);
 
-// Le role d'un nom de piste ("Basse", "Melodie", "Voix 2" et "Accords 1" : accords, "Nappe 3" : nappe ; accents et casse
-// ignores). Vide si le nom ne dit rien.
+// Le role d'un nom de piste, lu mot par mot ("Basse", "Compost-Melodie-la-eolien-i-VI" : melodie, "Voix 2" et
+// "Accords 1" : accords, "Nappe 3" : nappe ; accents et casse ignores, quelques noms anglais). Vide si le nom ne dit rien.
 std::string roleDePiste (std::string_view nom);
 
 // Les notes du clip rangees par role (regle retouche-clip) : par le nom de la piste d'abord ; sinon, si le clip joue sur

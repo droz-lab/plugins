@@ -156,7 +156,8 @@ void essaisRetouche (const std::filesystem::path&, const std::filesystem::path& 
     // 2. Rangement par role : noms de piste de Compost, canaux de la table, role choisi.
     {
         verifier (roleDePiste ("Basse") == "basse" && roleDePiste ("Voix 3") == "accords" && roleDePiste ("Accords 1") == "accords"
-                      && roleDePiste ("M\xC3\xA9lodie") == "melodie" && roleDePiste ("Nappe 2") == "nappe" && roleDePiste ("1-MIDI").empty(),
+                      && roleDePiste ("M\xC3\xA9lodie") == "melodie" && roleDePiste ("Nappe 2") == "nappe" && roleDePiste ("1-MIDI").empty()
+                      && roleDePiste ("Compost-Melodie-la-eolien-i-VI-III-VII") == "melodie" && roleDePiste ("Harmonie") == "accords",
                   "retouche : roles des noms de piste");
         Clip c;
         c.pistes = { "1-MIDI" };

@@ -164,6 +164,28 @@ Cycle::Cycle (PluginProcessor& p) : processor (p)
         repaint();
     };
     addChildComponent (annuler);
+    // Etape BE : apres une retouche, l'annuler ; plus tard, rendre aux roles retouches leurs lignes composees.
+    retouche.setButtonText (utf8 ("Annuler la retouche"));
+    retouche.onClick = [this]
+    {
+        if (processor.annulerRetouche())
+            annoncer (utf8 ("Retouche annulée : la pièce d'avant revient."), false);
+        else if (! processor.retouchesCourantes().vide())
+        {
+            processor.oublierRetouches (-1);
+            annoncer (utf8 ("Lignes rendues : Compost les compose de nouveau."), false);
+        }
+        actualiser();
+        repaint();
+    };
+    addChildComponent (retouche);
+}
+
+void Cycle::annoncer (const juce::String& texte, bool refus)
+{
+    messageNote = refus ? utf8 ("Impossible : ") + texte : texte;
+    messageJusqua = juce::Time::getMillisecondCounterHiRes() + (refus ? 9000.0 : 7000.0);
+    repaint();
 }
 
 Cycle::~Cycle() = default;
@@ -469,6 +491,20 @@ void Cycle::actualiser()
             annuler.setVisible (montrer);
         const auto zone = getLocalBounds().toFloat().reduced (1.0f).reduced (static_cast<float> (m::gap), static_cast<float> (m::gap) * 0.5f);
         annuler.setBounds (juce::roundToInt (zone.getX()), juce::roundToInt (zone.getY()) + 4, 132, 22);
+        // Etape BE : le bouton des retouches, a cote (ou a la place) d'Annuler la note.
+        const bool annulable = processor.peutAnnulerRetouche();
+        const bool retouchees = ! processor.retouchesCourantes().vide();
+        const bool voir = mode == 0 && (annulable || retouchees);
+        if (voir != retouche.isVisible())
+            retouche.setVisible (voir);
+        const auto texte = annulable ? utf8 ("Annuler la retouche") : utf8 ("Rendre les lignes");
+        if (retouche.getButtonText() != texte)
+        {
+            retouche.setButtonText (texte);
+            retouche.setTooltip (annulable ? utf8 ("Revient à la pièce d'avant le dernier clip relu (lignes, accords, notes imposées).")
+                                           : utf8 ("Les rôles retouchés dans Live rejouent les lignes que Compost compose."));
+        }
+        retouche.setBounds (juce::roundToInt (zone.getX()) + (montrer ? 136 : 0), juce::roundToInt (zone.getY()) + 4, 148, 22);
     }
     const int affiche = processor.roleAfficheVu(); // etape AB2 : sur un pupitre, la portee ouverte deplace les autres
     int muetsMasque = 0;

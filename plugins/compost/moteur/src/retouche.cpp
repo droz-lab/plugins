@@ -286,24 +286,41 @@ bool roleRetouchable (std::string_view role)
 
 std::string roleDePiste (std::string_view nom)
 {
-    auto t = minuscules (nom);
-    while (! t.empty() && (t.back() == ' ' || (t.back() >= '0' && t.back() <= '9')))
-        t.pop_back();
-    while (! t.empty() && t.front() == ' ')
-        t.erase (t.begin());
-    if (t == "voix" || t == "accord" || t == "harmonie" || t == "chords")
-        return "accords";
-    if (t == "melody" || t == "lead")
-        return "melodie";
-    if (t == "bass")
-        return "basse";
-    if (t == "drums" || t == "drum")
-        return "batterie";
-    if (t == "pad")
-        return "nappe";
-    if (t == "arp" || t == "arpeggio")
-        return "arpege";
-    return roleRetouchable (t) ? t : std::string();
+    // Le nom se lit mot par mot (separateurs : tout ce qui n'est ni lettre ni chiffre ; chiffres de fin ignores) : le
+    // premier mot qui nomme un role l'emporte ("Compost-Melodie-la-eolien-i-VI", "Voix 3", "Bass 2").
+    const auto t = minuscules (nom);
+    const auto roleDuMot = [] (std::string m) -> std::string {
+        while (! m.empty() && m.back() >= '0' && m.back() <= '9')
+            m.pop_back();
+        if (m == "voix" || m == "accord" || m == "harmonie" || m == "chords" || m == "chord")
+            return "accords";
+        if (m == "melody" || m == "lead")
+            return "melodie";
+        if (m == "bass")
+            return "basse";
+        if (m == "drums" || m == "drum")
+            return "batterie";
+        if (m == "pad")
+            return "nappe";
+        if (m == "arp" || m == "arpeggio")
+            return "arpege";
+        return roleRetouchable (m) ? m : std::string();
+    };
+    std::string mot;
+    for (size_t k = 0; k <= t.size(); ++k)
+    {
+        const char c = k < t.size() ? t[k] : ' ';
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+        {
+            mot += c;
+            continue;
+        }
+        if (! mot.empty())
+            if (auto r = roleDuMot (mot); ! r.empty())
+                return r;
+        mot.clear();
+    }
+    return {};
 }
 
 std::vector<NotesDuRole> separerRoles (const Clip& clip, std::string_view parDefaut)
