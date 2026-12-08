@@ -31,6 +31,19 @@ std::uint32_t seedSuivante (std::uint32_t seed) noexcept;
 /** Trie les coups par position (insertion, stable). */
 void trierCoups (Fill& f) noexcept;
 
+/** Les des des courbes du break : tirent au hasard (seme par `graine`) la courbe d'accents, de pitch ou de
+    tightness, repetitions des ratchets comprises. */
+void aleaAccents (Fill& f, int sigDen, std::uint32_t graine) noexcept;
+void aleaPitchs (Fill& f, std::uint32_t graine) noexcept;
+void aleaSerres (Fill& f, std::uint32_t graine) noexcept;
+
+/** Remplace le son `ancien` par `nouveau` dans tous ses coups (valeurs aleatoires retirees pour le nouveau son). */
+void remplacerSon (Fill& f, int ancien, int nouveau, const InfoPool& pool) noexcept;
+
+/** Garde les courbes (accents, pitch, tightness) et les valeurs des ratchets de `ancien` dans `f` quand la grille
+    n'a pas change (regeneration en direct depuis le pad). */
+void garderCourbes (Fill& f, const Fill& ancien) noexcept;
+
 /** Un son tirable pour ce tag, tire selon les poids (-1 si aucun). `u` dans [0, 1). */
 int choisirSon (const InfoPool& pool, Tag tag, float u) noexcept;
 } // namespace pf

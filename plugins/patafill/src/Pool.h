@@ -33,8 +33,9 @@ struct Son
     Genre genre = Genre::oneShot;
     int debut = 0, fin = 0; // region dans la source
     Tag tag = Tag::perc;
-    float poids = 1.0f;
+    float poids = 0.5f; // 0..1 ; 50 % par defaut : on peut monter un son prefere sans baisser les autres
     bool exclu = false;
+    float fonduDebut = 0.0f, fonduFin = 0.0f; // ms
     float hauteur = 0.0f;
     ReglagesSon reglages;
     // Boucles : sensibilite de la decoupe et points de coupe (relatifs a `debut`).

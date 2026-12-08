@@ -53,6 +53,8 @@ void Lecteur::lancer (const Fill& f, const DonneesPool& pool, double bpm, float 
             e.t = static_cast<std::int64_t> (std::llround (tic * echParTic));
             e.coup = i;
             e.gain = base * (k == 0 ? 1.0f : std::pow (0.88f, static_cast<float> (k)));
+            e.pitch = fill.pitchDe (c, k);
+            e.serre = fill.serreDe (c, k);
             evts[nbEvts++] = e;
         }
     }
@@ -87,7 +89,7 @@ void Lecteur::ecouter (int son, const DonneesPool& pool, int decalage) noexcept
     demarrerVoix (c, dbEnGain (c.volumeDb) * 0.9f, decalage, pool);
 }
 
-void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool) noexcept
+void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool, float pitchPlus, float serre) noexcept
 {
     if (c.son >= pool.info.nb)
         return;
@@ -114,8 +116,35 @@ void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const Donne
     v->debut = a.debut;
     v->fin = a.fin;
     v->pos = a.debut;
-    v->pas = std::exp2 (static_cast<double> (c.pitch) / 12.0) * a.sr / sr;
-    v->fondu = std::max (1.0, 0.003 * a.sr);
+    v->pas = std::exp2 (static_cast<double> (std::clamp (c.pitch + pitchPlus, -36.0f, 36.0f)) / 12.0) * a.sr / sr;
+    v->fondu = std::max ({ 1.0, 0.003 * a.sr, static_cast<double> (a.fonduFin) });
+    v->fonduDebut = static_cast<double> (std::max (0, a.fonduDebut));
+
+    // Tightness du pas : positif = attaque plus forte (+6 dB au plus) et queue plus courte ; negatif = attaque
+    // adoucie et queue remontee (+8 dB au plus). Courbes douces : rien ne claque.
+    const float s = std::clamp (serre, -1.0f, 1.0f);
+    v->serre = std::abs (s) > 1.0e-3f;
+    const auto fs = static_cast<float> (sr);
+    if (s > 0.0f)
+    {
+        v->tsA = 1.0f * s;
+        v->cA = std::exp (-1.0f / (0.006f * fs));
+        v->tsMaintien = static_cast<int> (0.004f * fs);
+        const float k = 45.0f * std::pow (s, 1.5f); // 1/s
+        v->cS = std::exp (-k / fs);
+        v->tsS = 0.0f;
+    }
+    else
+    {
+        v->tsA = 0.6f * s;
+        v->cA = std::exp (-1.0f / (0.015f * fs));
+        v->tsMaintien = 0;
+        v->tsS = -1.5f * s;
+        v->cS = std::exp (-1.0f / (0.03f * fs));
+    }
+    v->eA = 1.0f;
+    v->eS = 1.0f;
+    v->sus = 1.0f;
     v->gain = gain;
     v->age = 0;
     v->retard = std::max (0, decalage);
@@ -169,11 +198,18 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
         float sg = hermite (lit (v.g, ip - 1), lit (v.g, ip), lit (v.g, ip + 1), lit (v.g, ip + 2));
         float sd = v.d == v.g ? sg : hermite (lit (v.d, ip - 1), lit (v.d, ip), lit (v.d, ip + 1), lit (v.d, ip + 2));
 
-        // Fondu de fin de region (3 ms) : une tranche coupee ne claque pas.
+        // Fondus : celui du son (entree), et en fin de region le plus long du son et de 3 ms (rien ne claque).
         const double reste = v.fin - v.pos;
         if (reste < v.fondu)
         {
             const float k = static_cast<float> (std::max (0.0, reste / v.fondu));
+            sg *= k;
+            sd *= k;
+        }
+        const double ecoule = v.pos - v.debut;
+        if (ecoule < v.fonduDebut)
+        {
+            const float k = static_cast<float> (std::max (0.0, ecoule / v.fonduDebut));
             sg *= k;
             sd *= k;
         }
@@ -189,7 +225,23 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
             sd = v.svfLp.passeBas (1, sd);
         }
 
-        const float a = env * v.gain;
+        float ts = 1.0f;
+        if (v.serre)
+        {
+            if (v.tsS > 0.0f)
+            {
+                ts = (1.0f + v.tsA * v.eA) * (1.0f + v.tsS * (1.0f - v.eS));
+                v.eS *= v.cS;
+            }
+            else
+            {
+                ts = (1.0f + v.tsA * v.eA) * v.sus;
+                if (v.age >= v.tsMaintien)
+                    v.sus *= v.cS;
+            }
+            v.eA *= v.cA;
+        }
+        const float a = env * v.gain * ts;
         g[i] += sg * a;
         d[i] += sd * a;
 
@@ -217,7 +269,7 @@ void Lecteur::process (float* g, float* d, int n, const DonneesPool& pool) noexc
             const auto& e = evts[prochain];
             const int decalage = static_cast<int> (std::max<std::int64_t> (0, e.t - horloge));
             const auto& c = fill.coups[e.coup];
-            demarrerVoix (c, e.gain, decalage, pool);
+            demarrerVoix (c, e.gain, decalage, pool, e.pitch, e.serre);
             ++prochain;
         }
         horloge += n;

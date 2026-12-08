@@ -120,7 +120,7 @@ private:
 namespace defs
 {
 using H = MiniPotard::Hasard;
-inline const MiniPotard::Def poids { "Poids", "Poids : probabilité d'être tiré à la génération (0 % = jamais).", 0, 100, 100, 0, "%", 0, H::aucun, 0, 0, 0.01f };
+inline const MiniPotard::Def poids { "Poids", "Poids : probabilité d'être tiré à la génération (0 % = jamais).", 0, 100, 50, 0, "%", 0, H::aucun, 0, 0, 0.01f };
 inline const MiniPotard::Def pitch { "Pitch", "Hauteur en demi-tons. Hasard : largeur de la cloche (tirage gaussien, le plus souvent près de la base).", -12, 12, 0, 0, "st", 1, H::absolu, 12, 1 };
 inline const MiniPotard::Def volume { "Volume", "Volume du son.", -48, 12, 0, 0, "dB", 1, H::absolu, 24, 1 };
 } // namespace defs

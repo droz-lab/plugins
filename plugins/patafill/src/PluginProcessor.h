@@ -62,6 +62,12 @@ public:
     void generer (std::uint32_t seed, bool ecouter);
     void genererAuHasard (bool ecouter);
     void muter();
+    /** Le pad densite / complexite a bouge : meme graine, nouvelle grille ; courbes gardees ; pas d'historique. */
+    void regenererEnDirect();
+    /** Des du break : 0 = accents, 1 = pitch, 2 = tightness. */
+    void aleaCourbe (int quelle);
+    /** Lanes : le son `ancien` est remplace par `nouveau` dans tout le fill. */
+    void remplacerSon (int ancien, int nouveau);
     void ecouterFill();
     void ecouterSon (int index);
 

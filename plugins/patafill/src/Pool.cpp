@@ -399,6 +399,9 @@ std::shared_ptr<DonneesPool> Pool::photo() const
             a.debut = std::clamp (s.debut, 0, src->audio->getNumSamples());
             a.fin = std::clamp (s.fin, a.debut, src->audio->getNumSamples());
             a.sr = src->sr;
+            const int moitie = (a.fin - a.debut) / 2;
+            a.fonduDebut = std::clamp (static_cast<int> (s.fonduDebut * 0.001 * src->sr), 0, moitie);
+            a.fonduFin = std::clamp (static_cast<int> (s.fonduFin * 0.001 * src->sr), 0, moitie);
             if (std::find (p->tampons.begin(), p->tampons.end(), src->audio) == p->tampons.end())
                 p->tampons.push_back (src->audio);
         }
@@ -494,6 +497,8 @@ juce::ValueTree Pool::enregistrer (bool avecAudio) const
         t.setProperty ("tag", static_cast<int> (s.tag), nullptr);
         t.setProperty ("poids", s.poids, nullptr);
         t.setProperty ("exclu", s.exclu, nullptr);
+        t.setProperty ("fondu_debut", s.fonduDebut, nullptr);
+        t.setProperty ("fondu_fin", s.fonduFin, nullptr);
         t.setProperty ("hauteur", s.hauteur, nullptr);
         t.setProperty ("sensibilite", s.sensibilite, nullptr);
         if (! s.coupes.empty())
@@ -555,8 +560,10 @@ void Pool::charger (const juce::ValueTree& v, Remap& remap)
         s.debut = std::clamp (static_cast<int> (t.getProperty ("debut", 0)), 0, longueur);
         s.fin = std::clamp (static_cast<int> (t.getProperty ("fin", longueur)), s.debut, longueur);
         s.tag = static_cast<Tag> (std::clamp (static_cast<int> (t.getProperty ("tag", 5)), 0, nbTags - 1));
-        s.poids = std::clamp (static_cast<float> (t.getProperty ("poids", 1.0f)), 0.0f, 1.0f);
+        s.poids = std::clamp (static_cast<float> (t.getProperty ("poids", 0.5f)), 0.0f, 1.0f);
         s.exclu = static_cast<bool> (t.getProperty ("exclu", false));
+        s.fonduDebut = std::clamp (static_cast<float> (t.getProperty ("fondu_debut", 0.0f)), 0.0f, 2000.0f);
+        s.fonduFin = std::clamp (static_cast<float> (t.getProperty ("fondu_fin", 0.0f)), 0.0f, 2000.0f);
         s.hauteur = static_cast<float> (t.getProperty ("hauteur", 0.0f));
         s.sensibilite = std::clamp (static_cast<float> (t.getProperty ("sensibilite", 0.5f)), 0.0f, 1.0f);
         s.coupes = coupesDepuis (t.getProperty ("coupes").toString());
@@ -584,6 +591,8 @@ void Pool::appliquerReglagesParNom (const juce::ValueTree& v)
                     s.reglages = reglagesDepuis (r);
                 s.poids = std::clamp (static_cast<float> (t.getProperty ("poids", s.poids)), 0.0f, 1.0f);
                 s.exclu = static_cast<bool> (t.getProperty ("exclu", s.exclu));
+                s.fonduDebut = std::clamp (static_cast<float> (t.getProperty ("fondu_debut", s.fonduDebut)), 0.0f, 2000.0f);
+                s.fonduFin = std::clamp (static_cast<float> (t.getProperty ("fondu_fin", s.fonduFin)), 0.0f, 2000.0f);
                 s.tag = static_cast<Tag> (std::clamp (static_cast<int> (t.getProperty ("tag", static_cast<int> (s.tag))), 0, nbTags - 1));
             }
     }

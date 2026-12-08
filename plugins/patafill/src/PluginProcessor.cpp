@@ -294,6 +294,59 @@ void PluginProcessor::muter()
     demandeEcoute = true;
 }
 
+void PluginProcessor::regenererEnDirect()
+{
+    if (params.verrou())
+        return;
+    std::shared_ptr<const pf::DonneesPool> p;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        p = photoPubliee;
+    }
+    auto ancien = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *ancien = courant;
+    }
+    auto f = std::make_unique<pf::Fill>();
+    pf::generer (*f, paramsGenMessage(), p->info, ancien->seed);
+    pf::garderCourbes (*f, *ancien);
+    definirFill (*f, false);
+}
+
+void PluginProcessor::aleaCourbe (int quelle)
+{
+    auto f = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *f = courant;
+    }
+    const auto graine = static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (0x7fffffff));
+    if (quelle == 0)
+        pf::aleaAccents (*f, sigDen.load(), graine);
+    else if (quelle == 1)
+        pf::aleaPitchs (*f, graine);
+    else
+        pf::aleaSerres (*f, graine);
+    definirFill (*f, true);
+}
+
+void PluginProcessor::remplacerSon (int ancien, int nouveau)
+{
+    std::shared_ptr<const pf::DonneesPool> p;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        p = photoPubliee;
+    }
+    auto f = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *f = courant;
+    }
+    pf::remplacerSon (*f, ancien, nouveau, p->info);
+    definirFill (*f, true);
+}
+
 void PluginProcessor::ecouterFill() { demandeEcoute = true; }
 void PluginProcessor::ecouterSon (int index) { demandeSon = index; }
 

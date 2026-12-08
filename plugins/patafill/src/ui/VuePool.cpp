@@ -75,7 +75,7 @@ public:
     }
     void mouseDoubleClick (const juce::MouseEvent&) override
     {
-        valeur = 1.0f;
+        valeur = 0.5f;
         if (change)
             change (valeur);
         repaint();

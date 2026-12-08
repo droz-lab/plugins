@@ -82,6 +82,9 @@ struct Coup
     std::uint8_t ratchet = 1; // 1 a 4 coups sur la case
     std::uint8_t fantome = 0; // ghost note
     float velocite = 0.8f;  // 0..1, avant la courbe d'accents
+    // Pitch (demi-tons) et tightness (-1..1) des repetitions 2 a 4 d'un ratchet ; la premiere suit les courbes du fill.
+    float pitchRatchet[4] {};
+    float serreRatchet[4] {};
 
     // Tirages
     float pitch = 0.0f, coupeBas = 20.0f, coupeHaut = 20000.0f;
@@ -99,15 +102,22 @@ struct Fill
     Coup coups[maxCoups];
     int nbAccents = 0;
     float accents[maxAccents] {};
+    // Courbes par pas de grille (meme nombre de pas que les accents) : pitch en demi-tons, tightness -1..1.
+    float pitchs[maxAccents] {};
+    float serres[maxAccents] {};
 
-    float accentA (int tic) const noexcept
+    int pasA (int tic) const noexcept
     {
         if (nbAccents <= 0 || caseTics <= 0)
-            return 1.0f;
-        int i = tic / caseTics;
-        i = i < 0 ? 0 : (i >= nbAccents ? nbAccents - 1 : i);
-        return accents[i];
+            return 0;
+        const int i = tic / caseTics;
+        return i < 0 ? 0 : (i >= nbAccents ? nbAccents - 1 : i);
     }
+    /** Pitch et tightness de la repetition k (0..3) du coup c. */
+    float pitchDe (const Coup& c, int k) const noexcept { return k == 0 ? pitchs[pasA (c.tic)] : c.pitchRatchet[k & 3]; }
+    float serreDe (const Coup& c, int k) const noexcept { return k == 0 ? serres[pasA (c.tic)] : c.serreRatchet[k & 3]; }
+
+    float accentA (int tic) const noexcept { return nbAccents <= 0 ? 1.0f : accents[pasA (tic)]; }
 };
 
 //==============================================================================

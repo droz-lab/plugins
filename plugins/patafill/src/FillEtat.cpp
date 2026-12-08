@@ -12,6 +12,21 @@ float fini (const juce::var& v, float defaut, float mini, float maxi)
     const float x = static_cast<float> (static_cast<double> (v));
     return std::isfinite (x) ? std::clamp (x, mini, maxi) : defaut;
 }
+
+juce::String liste (const float* x, int n)
+{
+    juce::StringArray a;
+    for (int i = 0; i < n; ++i)
+        a.add (juce::String (static_cast<double> (x[i]), 6));
+    return a.joinIntoString (",");
+}
+
+void lireListe (const juce::var& v, float* x, int n, float mini, float maxi)
+{
+    const auto a = juce::StringArray::fromTokens (v.toString(), ",", "");
+    for (int i = 0; i < n && i < a.size(); ++i)
+        x[i] = fini (a[i].getFloatValue(), 0.0f, mini, maxi);
+}
 } // namespace
 
 juce::ValueTree fillEnArbre (const Fill& f)
@@ -26,6 +41,8 @@ juce::ValueTree fillEnArbre (const Fill& f)
     for (int i = 0; i < f.nbAccents; ++i)
         acc.add (juce::String (static_cast<double> (f.accents[i]), 9));
     v.setProperty ("accents", acc.joinIntoString (","), nullptr);
+    v.setProperty ("pitchs", liste (f.pitchs, f.nbAccents), nullptr);
+    v.setProperty ("serres", liste (f.serres, f.nbAccents), nullptr);
     for (int i = 0; i < f.nbCoups; ++i)
     {
         const auto& c = f.coups[i];
@@ -43,6 +60,8 @@ juce::ValueTree fillEnArbre (const Fill& f)
         t.setProperty ("env_d", c.envD, nullptr);
         t.setProperty ("env_r", c.envR, nullptr);
         t.setProperty ("vol", c.volumeDb, nullptr);
+        t.setProperty ("pitch_r", liste (c.pitchRatchet, 4), nullptr);
+        t.setProperty ("serre_r", liste (c.serreRatchet, 4), nullptr);
         v.appendChild (t, nullptr);
     }
     return v;
@@ -63,6 +82,8 @@ bool fillDepuis (const juce::ValueTree& v, Fill& f, int nbSons)
     for (const auto& a : acc)
         if (a.isNotEmpty() && n.nbAccents < maxAccents)
             n.accents[n.nbAccents++] = fini (a.getFloatValue(), 1.0f, 0.0f, 1.0f);
+    lireListe (v.getProperty ("pitchs"), n.pitchs, n.nbAccents, -12.0f, 12.0f);
+    lireListe (v.getProperty ("serres"), n.serres, n.nbAccents, -1.0f, 1.0f);
     for (const auto& t : v)
     {
         if (! t.hasType ("COUP") || n.nbCoups >= maxCoups)
@@ -95,6 +116,8 @@ bool fillDepuis (const juce::ValueTree& v, Fill& f, int nbSons)
         c.envD = fini (t.getProperty ("env_d", 4000.0f), 4000.0f, 5.0f, 4000.0f);
         c.envR = fini (t.getProperty ("env_r", 60.0f), 60.0f, 2.0f, 2000.0f);
         c.volumeDb = fini (t.getProperty ("vol", 0.0f), 0.0f, -48.0f, 12.0f);
+        lireListe (t.getProperty ("pitch_r"), c.pitchRatchet, 4, -12.0f, 12.0f);
+        lireListe (t.getProperty ("serre_r"), c.serreRatchet, 4, -1.0f, 1.0f);
         n.coups[n.nbCoups++] = c;
     }
     f = n;

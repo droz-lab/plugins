@@ -16,7 +16,8 @@ struct DonneesPool
     {
         const float* g = nullptr;
         const float* d = nullptr;
-        int debut = 0, fin = 0; // region jouee, en echantillons du fichier
+        int debut = 0, fin = 0;        // region jouee, en echantillons du fichier
+        int fonduDebut = 0, fonduFin = 0; // fondus d'entree et de sortie, en echantillons du fichier
         double sr = 48000.0;
     };
 

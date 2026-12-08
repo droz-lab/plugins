@@ -19,7 +19,12 @@ struct Voix
     const float* g = nullptr;
     const float* d = nullptr;
     double pos = 0.0, debut = 0.0, fin = 0.0, pas = 1.0;
-    double fondu = 1.0; // longueur du fondu de fin, en echantillons du fichier
+    double fondu = 1.0;      // longueur du fondu de fin, en echantillons du fichier
+    double fonduDebut = 0.0; // fondu d'entree (0 = aucun)
+    // Tightness : bosse d'attaque (tsA * eA) puis queue raccourcie (sus decroit) ou remontee (1 + tsS * (1 - eS)).
+    float tsA = 0.0f, eA = 0.0f, cA = 1.0f, tsS = 0.0f, eS = 1.0f, cS = 1.0f, sus = 1.0f;
+    int tsMaintien = 0;
+    bool serre = false;
     float gain = 1.0f;
     std::int64_t age = 0;
     int aEch = 0, dEch = 0, rEch = 1, retard = 0;
@@ -61,10 +66,10 @@ private:
     {
         std::int64_t t = 0;
         int coup = 0;
-        float gain = 1.0f;
+        float gain = 1.0f, pitch = 0.0f, serre = 0.0f;
     };
 
-    void demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool) noexcept;
+    void demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool, float pitchPlus = 0.0f, float serre = 0.0f) noexcept;
     void rendreVoix (Voix& v, float* g, float* d, int n) noexcept;
 
     double sr = 48000.0;

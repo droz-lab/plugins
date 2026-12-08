@@ -196,8 +196,8 @@ int sonPourCoup (const InfoPool& pool, Tag tag, float progression, droz::Rng& rn
             // Un batteur descend ses toms : la progression choisit le tom, la complexite brouille un peu l'ordre.
             float pos = progression * static_cast<float> (n) + complexite * 0.9f * rng.bi();
             const int k = std::clamp (static_cast<int> (pos), 0, n - 1);
-            // Poids : un tom de poids nul n'est pas tirable ; un poids faible le rend plus rare.
-            if (rng.uni() < pool.sons[toms[k]].poids + 0.05f)
+            // Poids : un tom de poids nul n'est pas tirable ; 50 % (le defaut) = toujours pris a sa place, moins = plus rare.
+            if (rng.uni() < 2.0f * pool.sons[toms[k]].poids + 0.05f)
                 return toms[k];
             return choisirSon (pool, Tag::tom, rng.uni());
         }
@@ -226,25 +226,26 @@ Tag repli (Tag t, const bool dispo[nbTags]) noexcept
 /** Kit du fill : au plus maxSonsFill sons tirables, un par role d'abord, puis surtout toms et caisses.
     Un son glitch entre dans le kit d'autant plus souvent que la complexite est haute.
     `deja` (peut etre nul) : sons gardes d'office (ceux d'un fill qu'on mute). */
-void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja, float complexite) noexcept
+void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja, float complexite, int limite) noexcept
 {
+    limite = std::clamp (limite, 1, maxSonsFill);
     int nb = 0;
     for (int i = 0; i < p.nb; ++i)
         nb += p.sons[i].tirable ? 1 : 0;
-    if (nb <= maxSonsFill)
+    if (nb <= limite)
         return;
     bool garde[maxSons] {};
     int pris = 0;
     if (deja != nullptr)
-        for (int i = 0; i < p.nb && pris < maxSonsFill; ++i)
+        for (int i = 0; i < p.nb && pris < limite; ++i)
             if (deja[i] && p.sons[i].tirable)
             {
                 garde[i] = true;
                 ++pris;
             }
     // Tirage parmi les sons pas encore pris d'un tag (selon les poids).
-    auto prendre = [&p, &garde, &pris, &rng] (Tag t) {
-        if (pris >= maxSonsFill)
+    auto prendre = [&p, &garde, &pris, limite] (Tag t, droz::Rng& r) {
+        if (pris >= limite)
             return;
         InfoPool& q = p;
         float total = 0.0f;
@@ -253,7 +254,7 @@ void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja, float complexit
                 total += q.sons[i].poids;
         if (total <= 0.0f)
             return;
-        float x = rng.uni() * total;
+        float x = r.uni() * total;
         for (int i = 0; i < q.nb; ++i)
             if (q.sons[i].tirable && ! garde[i] && q.sons[i].tag == t)
             {
@@ -273,15 +274,19 @@ void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja, float complexit
         return false;
     };
     static const Tag roles[] = { Tag::snare, Tag::kick, Tag::tom, Tag::hat, Tag::cymbale, Tag::perc };
+    // Le glitch a son propre tirage : qu'il entre ou non ne change pas les autres sons du kit.
+    droz::Rng rGlitch;
+    rGlitch.seed (static_cast<std::uint32_t> (rng.uni() * 4.0e9f) + 77u);
+    const float uGlitch = rGlitch.uni();
     for (auto t : roles)
         if (! aDeja (t))
-            prendre (t);
-    if (rng.uni() < complexite && ! aDeja (Tag::glitch))
-        prendre (Tag::glitch);
+            prendre (t, rng);
+    if (uGlitch < complexite && ! aDeja (Tag::glitch))
+        prendre (Tag::glitch, rGlitch);
     static const Tag suite[] = { Tag::tom, Tag::snare, Tag::tom, Tag::kick, Tag::perc, Tag::hat, Tag::tom, Tag::snare };
-    for (int tour = 0; tour < 3 && pris < maxSonsFill; ++tour)
+    for (int tour = 0; tour < 3 && pris < limite; ++tour)
         for (auto t : suite)
-            prendre (t);
+            prendre (t, rng);
     for (int i = 0; i < p.nb; ++i)
         if (! garde[i])
             p.sons[i].tirable = false;
@@ -317,7 +322,7 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
     {
         droz::Rng rk;
         rk.seed (melange (seed, 0x8Bu));
-        restreindre (pool, rk, nullptr, std::clamp (p.complexite, 0.0f, 1.0f));
+        restreindre (pool, rk, nullptr, std::clamp (p.complexite, 0.0f, 1.0f), p.sonsMax);
     }
 
     const float densite = std::clamp (p.densite, 0.0f, 1.0f);
@@ -327,6 +332,11 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
 
     f.seed = seed;
     f.mutation = 0;
+    // Accents : leur propre tirage (ils ne bougent pas quand la densite ou la complexite change).
+    droz::Rng rAccents;
+    rAccents.seed (melange (seed, 0xACCEu));
+    for (int i = 0; i < maxAccents; ++i)
+        f.pitchs[i] = f.serres[i] = 0.0f;
     f.tics = ticsFill (p.longueur, p.sigNum, p.sigDen);
     f.nbCoups = 0;
     const bool mixte = p.grille == static_cast<int> (Grille::mixte);
@@ -397,7 +407,7 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
         rien = rien && ! d;
     if (rien)
     {
-        remplirAccents (f, rng, ticsTps);
+        remplirAccents (f, rAccents, ticsTps);
         return; // pool vide ou tout exclu : fill vide, silence
     }
 
@@ -411,6 +421,9 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
         const auto& c = cases[i];
         if (! c.prise)
             continue;
+        // Tirages propres a la case : changer la densite ajoute ou retire des coups sans changer les autres.
+        droz::Rng rc;
+        rc.seed (melange (seed, 0x3000u + static_cast<std::uint32_t> (c.tic)));
         const float t = static_cast<float> (c.tic) / static_cast<float> (f.tics);
         float w[nbTags] {};
         w[static_cast<int> (Tag::kick)] = c.force >= 0.8f ? 1.1f : 0.08f + 0.2f * complexite * (c.force < 0.5f ? 1.0f : 0.3f);
@@ -428,10 +441,10 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
 
         int tag = -1;
         // Peu complexe : on garde le meme son par blocs (roulement de caisse, puis toms).
-        if (tagPrecedent >= 0 && dispo[tagPrecedent] && rng.uni() < 0.7f * (1.0f - complexite) && tagPrecedent != static_cast<int> (Tag::cymbale)
+        if (tagPrecedent >= 0 && dispo[tagPrecedent] && rc.uni() < 0.7f * (1.0f - complexite) && tagPrecedent != static_cast<int> (Tag::cymbale)
             && ! (tagPrecedent == static_cast<int> (Tag::kick) && c.force < 0.8f))
             tag = tagPrecedent;
-        if (i == premier && c.force >= 0.8f && dispo[static_cast<int> (Tag::kick)] && rng.uni() < 0.6f)
+        if (i == premier && c.force >= 0.8f && dispo[static_cast<int> (Tag::kick)] && rc.uni() < 0.6f)
             tag = static_cast<int> (Tag::kick);
 
         if (tag < 0)
@@ -443,14 +456,14 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
                 tag = static_cast<int> (repli (Tag::snare, dispo));
             else
             {
-                float x = rng.uni() * total;
+                float x = rc.uni() * total;
                 tag = nbTags - 1;
                 for (int k = 0; k < nbTags; ++k)
                     if ((x -= w[k]) < 0.0f && w[k] > 0.0f) { tag = k; break; }
             }
         }
         tag = static_cast<int> (repli (static_cast<Tag> (tag), dispo));
-        const int son = sonPourCoup (pool, static_cast<Tag> (tag), t, rng, complexite);
+        const int son = sonPourCoup (pool, static_cast<Tag> (tag), t, rc, complexite);
         if (son < 0)
             continue;
         tagPrecedent = tag;
@@ -463,18 +476,18 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
         if (tag == static_cast<int> (Tag::hat) || tag == static_cast<int> (Tag::perc))
             coup.velocite *= 0.8f; // remplissage leger
         // Ghost notes : caisse claire tres douce sur les temps faibles, plus nombreuses avec la complexite.
-        if (tag == static_cast<int> (Tag::snare) && c.force < 0.5f && rng.uni() < 0.55f * complexite)
+        if (tag == static_cast<int> (Tag::snare) && c.force < 0.5f && rc.uni() < 0.55f * complexite)
         {
-            coup.velocite = 0.25f + 0.1f * rng.uni();
+            coup.velocite = 0.25f + 0.1f * rc.uni();
             coup.fantome = 1;
         }
         // Ratchets : plus probables avec la complexite, surtout sur caisse, charleston et toms.
         const float pr = std::clamp (p.ratchetProb, 0.0f, 1.0f) * (0.4f + 0.6f * complexite)
                          * (tag == static_cast<int> (Tag::kick) || tag == static_cast<int> (Tag::cymbale) ? 0.3f : 1.0f);
-        if (rng.uni() < pr)
+        if (rc.uni() < pr)
         {
             const int maxi = std::clamp (p.ratchetMax, 2, 4);
-            coup.ratchet = static_cast<std::uint8_t> (2 + std::min (maxi - 2, static_cast<int> (rng.uni() * (0.6f + complexite) * static_cast<float> (maxi - 1))));
+            coup.ratchet = static_cast<std::uint8_t> (2 + std::min (maxi - 2, static_cast<int> (rc.uni() * (0.6f + complexite) * static_cast<float> (maxi - 1))));
         }
         f.coups[f.nbCoups++] = coup;
     }
@@ -487,13 +500,15 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
             const auto& c = cases[i];
             if (c.prise || c.force >= 0.5f)
                 continue;
-            if (rng.uni() < 0.22f * complexite * (0.3f + densite))
+            droz::Rng rc;
+            rc.seed (melange (seed, 0x5000u + static_cast<std::uint32_t> (c.tic)));
+            if (rc.uni() < 0.22f * complexite * (0.3f + densite))
             {
                 Coup coup;
                 coup.tic = static_cast<std::int16_t> (c.tic);
                 coup.duree = static_cast<std::int16_t> (c.duree);
-                coup.son = static_cast<std::uint8_t> (choisirSon (pool, Tag::snare, rng.uni()));
-                coup.velocite = 0.2f + 0.12f * rng.uni();
+                coup.son = static_cast<std::uint8_t> (choisirSon (pool, Tag::snare, rc.uni()));
+                coup.velocite = 0.2f + 0.12f * rc.uni();
                 coup.fantome = 1;
                 f.coups[f.nbCoups++] = coup;
             }
@@ -505,7 +520,7 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
         auto& coup = f.coups[i];
         tirerReglages (coup, pool.sons[coup.son].reglages, melange (f.seed ^ f.mutation, static_cast<std::uint32_t> (coup.tic * 131 + coup.son)));
     }
-    remplirAccents (f, rng, ticsTps);
+    remplirAccents (f, rAccents, ticsTps);
 }
 
 void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const InfoPool& poolComplet, std::uint32_t graine) noexcept
@@ -518,7 +533,7 @@ void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const 
                 deja[in.coups[i].son] = true;
         droz::Rng rk;
         rk.seed (melange (in.seed ^ graine, 0x8Bu));
-        restreindre (pool, rk, deja, std::clamp (p.complexite, 0.0f, 1.0f));
+        restreindre (pool, rk, deja, std::clamp (p.complexite, 0.0f, 1.0f), p.sonsMax);
     }
     f = in;
     f.mutation = graine ? graine : 1u;
@@ -608,5 +623,114 @@ void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const 
     }
     for (int i = 0; i < f.nbAccents; ++i)
         f.accents[i] = std::clamp (f.accents[i] + 0.15f * k * rng.bi(), 0.05f, 1.0f);
+}
+
+void aleaAccents (Fill& f, int sigDen, std::uint32_t graine) noexcept
+{
+    droz::Rng rng;
+    rng.seed (melange (graine, 0xACC2u));
+    remplirAccents (f, rng, ticsTemps (sigDen));
+    const float bruit = 0.1f + 0.25f * rng.uni();
+    for (int i = 0; i < f.nbAccents; ++i)
+        f.accents[i] = std::clamp (f.accents[i] + bruit * rng.bi(), 0.05f, 1.0f);
+}
+
+void aleaPitchs (Fill& f, std::uint32_t graine) noexcept
+{
+    droz::Rng rng;
+    rng.seed (melange (graine, 0x917Cu));
+    const int n = std::max (1, f.nbAccents);
+    const int forme = rng.range (5);
+    const float ampleur = 2.0f + std::floor (rng.uni() * 4.0f); // 2 a 5 demi-tons, parfois plus
+    const float extreme = rng.uni() < 0.15f ? 12.0f : ampleur;
+    float marche = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float t = n > 1 ? static_cast<float> (i) / static_cast<float> (n - 1) : 1.0f;
+        float v = 0.0f;
+        switch (forme)
+        {
+            case 0: v = ampleur * (1.0f - 2.0f * t); break;                          // descente (toms qui tombent)
+            case 1: v = -ampleur * 0.5f + ampleur * 1.5f * t; break;                 // montee
+            case 2: marche += static_cast<float> (rng.range (3) - 1); v = marche; break; // marche au hasard
+            case 3: v = (i % 2 == 0) ? 0.0f : (rng.uni() < 0.5f ? extreme : -ampleur); break; // un pas sur deux
+            default: v = rng.uni() < 0.35f ? std::round (rng.bi() * ampleur) : 0.0f; break; // quelques accidents
+        }
+        f.pitchs[i] = std::clamp (std::round (v), -12.0f, 12.0f);
+    }
+    // Ratchets : la repetition continue la pente du pas.
+    for (int i = 0; i < f.nbCoups; ++i)
+    {
+        auto& c = f.coups[i];
+        const float base = f.pitchs[f.pasA (c.tic)];
+        const float pente = static_cast<float> (rng.range (3) - 1) * (rng.uni() < 0.5f ? 1.0f : 2.0f);
+        for (int k = 1; k < 4; ++k)
+            c.pitchRatchet[k] = std::clamp (base + pente * static_cast<float> (k), -12.0f, 12.0f);
+    }
+}
+
+void aleaSerres (Fill& f, std::uint32_t graine) noexcept
+{
+    droz::Rng rng;
+    rng.seed (melange (graine, 0x5E44u));
+    const int n = std::max (1, f.nbAccents);
+    const int forme = rng.range (4);
+    for (int i = 0; i < n; ++i)
+    {
+        const float t = n > 1 ? static_cast<float> (i) / static_cast<float> (n - 1) : 1.0f;
+        float v = 0.0f;
+        switch (forme)
+        {
+            case 0: v = -0.4f + 1.2f * t; break;                       // de plus en plus serre
+            case 1: v = (i % 2 == 0) ? 0.5f : -0.4f; break;            // serre sur les pas pairs, ouvert ailleurs
+            case 2: v = 0.7f * rng.bi(); break;                        // au hasard
+            default: v = 0.6f - 1.0f * t; break;                       // se relache vers la fin
+        }
+        f.serres[i] = std::clamp (v + 0.1f * rng.bi(), -1.0f, 1.0f);
+    }
+    for (int i = 0; i < f.nbCoups; ++i)
+    {
+        auto& c = f.coups[i];
+        const float base = f.serres[f.pasA (c.tic)];
+        for (int k = 1; k < 4; ++k)
+            c.serreRatchet[k] = std::clamp (base + 0.25f * rng.bi(), -1.0f, 1.0f);
+    }
+}
+
+void remplacerSon (Fill& f, int ancien, int nouveau, const InfoPool& pool) noexcept
+{
+    if (nouveau < 0 || nouveau >= pool.nb || ancien == nouveau)
+        return;
+    for (int i = 0; i < f.nbCoups; ++i)
+    {
+        auto& c = f.coups[i];
+        if (c.son != ancien)
+            continue;
+        c.son = static_cast<std::uint8_t> (nouveau);
+        tirerReglages (c, pool.sons[nouveau].reglages, melange (f.seed ^ f.mutation, static_cast<std::uint32_t> (c.tic * 131 + nouveau)));
+    }
+}
+
+void garderCourbes (Fill& f, const Fill& ancien) noexcept
+{
+    if (f.nbAccents != ancien.nbAccents || f.caseTics != ancien.caseTics)
+        return;
+    for (int i = 0; i < f.nbAccents; ++i)
+    {
+        f.accents[i] = ancien.accents[i];
+        f.pitchs[i] = ancien.pitchs[i];
+        f.serres[i] = ancien.serres[i];
+    }
+    for (int i = 0; i < f.nbCoups; ++i)
+        for (int j = 0; j < ancien.nbCoups; ++j)
+            if (ancien.coups[j].tic == f.coups[i].tic)
+            {
+                for (int k = 0; k < 4; ++k)
+                {
+                    f.coups[i].pitchRatchet[k] = ancien.coups[j].pitchRatchet[k];
+                    f.coups[i].serreRatchet[k] = ancien.coups[j].serreRatchet[k];
+                }
+                break;
+            }
 }
 } // namespace pf

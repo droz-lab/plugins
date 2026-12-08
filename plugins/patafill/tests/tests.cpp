@@ -5,7 +5,9 @@
 #include "PluginProcessor.h"
 #include "Pool.h"
 #include "moteur/Analyse.h"
+#include "moteur/Dynamique.h"
 #include "moteur/Generateur.h"
+#include "moteur/Master.h"
 #include "moteur/KitUsine.h"
 #include "moteur/Rendu.h"
 
@@ -391,7 +393,13 @@ void testRendu (const juce::File& dossier)
     for (int i = 0; i < n.getNumSamples() && premier < 0; ++i)
         if (std::abs (n.getSample (0, i)) > 1.0e-4f)
             premier = i;
-    verifie (premier >= 0 && premier < 48, "le premier coup tombe au debut du rendu", juce::String (premier) + " echantillons");
+    // Le son lui-meme peut commencer par quelques echantillons tres faibles : on compare a son propre depart.
+    const auto& au = photo->audio[f->coups[0].son];
+    int propre = 0;
+    while (au.debut + propre < au.fin && std::abs (au.g[au.debut + propre]) * 0.05f <= 1.0e-4f)
+        ++propre;
+    verifie (premier >= 0 && premier < propre + 48, "le premier coup tombe au debut du rendu",
+             juce::String (premier) + " echantillons (son : " + juce::String (propre) + ")");
 
     if (dossier.getFullPathName().isNotEmpty())
     {
@@ -482,6 +490,149 @@ void testEtat()
 }
 } // namespace
 
+//==============================================================================
+void testCourbes()
+{
+    std::printf ("Courbes, pad en direct, des\n");
+    pf::Pool pool;
+    const auto photo = poolUsine (pool);
+    auto a = std::make_unique<pf::Fill>();
+    auto b = std::make_unique<pf::Fill>();
+    pf::ParamsGen pg;
+
+    // Densite en direct : les coups d'une densite basse restent a densite haute (meme graine).
+    int gardes = 0, total = 0;
+    for (std::uint32_t seed = 1; seed <= 40; ++seed)
+    {
+        pg.densite = 0.35f;
+        pf::generer (*a, pg, photo->info, seed);
+        pg.densite = 0.75f;
+        pf::generer (*b, pg, photo->info, seed);
+        for (int i = 0; i < a->nbCoups; ++i)
+        {
+            ++total;
+            for (int j = 0; j < b->nbCoups; ++j)
+                if (b->coups[j].tic == a->coups[i].tic)
+                {
+                    ++gardes;
+                    break;
+                }
+        }
+    }
+    const float part = total > 0 ? static_cast<float> (gardes) / static_cast<float> (total) : 0.0f;
+    verifie (part > 0.8f, "pad : les coups restent quand la densite monte", juce::String (part * 100.0f, 1) + " %");
+
+    // Des : deterministes, dans les bornes, et les courbes survivent a l'etat.
+    pg = {};
+    pf::generer (*a, pg, photo->info, 99u);
+    verifie (a->pitchs[0] == 0.0f && a->serres[0] == 0.0f, "courbes pitch et tightness plates par defaut");
+    pf::aleaPitchs (*a, 5u);
+    pf::aleaSerres (*a, 5u);
+    pf::aleaAccents (*a, 4, 5u);
+    *b = *a;
+    pf::generer (*b, pg, photo->info, 99u);
+    pf::aleaPitchs (*b, 5u);
+    pf::aleaSerres (*b, 5u);
+    pf::aleaAccents (*b, 4, 5u);
+    bool bornes = true, entiers = true, varie = false;
+    for (int i = 0; i < a->nbAccents; ++i)
+    {
+        bornes = bornes && std::abs (a->pitchs[i]) <= 12.0f && std::abs (a->serres[i]) <= 1.0f && a->accents[i] > 0.0f && a->accents[i] <= 1.0f;
+        entiers = entiers && a->pitchs[i] == std::round (a->pitchs[i]);
+        varie = varie || a->pitchs[i] != 0.0f;
+    }
+    verifie (bornes && entiers && varie, "des : courbes dans les bornes, pitch en demi-tons");
+    verifie (std::memcmp (a->pitchs, b->pitchs, sizeof (a->pitchs)) == 0 && std::memcmp (a->serres, b->serres, sizeof (a->serres)) == 0
+                 && memesCoups (*a, *b),
+             "des : meme graine = memes courbes");
+
+    a->coups[0].pitchRatchet[2] = 7.0f;
+    a->coups[0].serreRatchet[1] = -0.5f;
+    pf::fillDepuis (pf::fillEnArbre (*a), *b, photo->info.nb);
+    bool memes = a->nbAccents == b->nbAccents && b->coups[0].pitchRatchet[2] == 7.0f && b->coups[0].serreRatchet[1] == -0.5f;
+    for (int i = 0; i < a->nbAccents; ++i)
+        memes = memes && a->pitchs[i] == b->pitchs[i] && std::abs (a->serres[i] - b->serres[i]) < 1.0e-5f;
+    verifie (memes, "courbes et ratchets retrouves apres etat");
+
+    // Pad en direct : meme grille = courbes gardees.
+    pg.densite = 0.9f;
+    pf::generer (*b, pg, photo->info, a->seed);
+    pf::garderCourbes (*b, *a);
+    verifie (b->nbAccents == a->nbAccents && std::memcmp (a->pitchs, b->pitchs, sizeof (a->pitchs)) == 0
+                 && std::memcmp (a->accents, b->accents, sizeof (float) * static_cast<size_t> (a->nbAccents)) == 0,
+             "pad : courbes gardees");
+
+    // Remplacer un son : tous ses coups changent, les autres non.
+    const int ancien = a->coups[0].son;
+    int nouveau = (ancien + 1) % photo->info.nb;
+    *b = *a;
+    pf::remplacerSon (*b, ancien, nouveau, photo->info);
+    bool ok = true;
+    for (int i = 0; i < a->nbCoups; ++i)
+        ok = ok && b->coups[i].son == (a->coups[i].son == ancien ? nouveau : a->coups[i].son);
+    verifie (ok, "lanes : remplacer un son");
+
+    // Sons max.
+    pg = {};
+    pg.complexite = 1.0f;
+    pg.sonsMax = 3;
+    int pire = 0;
+    for (std::uint32_t seed = 1; seed <= 30; ++seed)
+    {
+        pf::generer (*a, pg, photo->info, seed);
+        bool vu[pf::maxSons] {};
+        int n = 0;
+        for (int i = 0; i < a->nbCoups; ++i)
+            if (! vu[a->coups[i].son])
+            {
+                vu[a->coups[i].son] = true;
+                ++n;
+            }
+        pire = std::max (pire, n);
+    }
+    verifie (pire <= 3, "sons max respecte", juce::String (pire) + " sons au plus");
+}
+
+void testMaster()
+{
+    std::printf ("Chaine master\n");
+    // Clipper : courbe continue, plafonnee, genou neutre a 0.
+    float saut = 0.0f, crete = 0.0f;
+    for (float k : { 0.0f, 0.3f, 1.0f })
+    {
+        float avant = 0.0f;
+        for (int i = 0; i <= 4000; ++i)
+        {
+            const float x = static_cast<float> (i) / 1000.0f;
+            const float y = pf::Clipper::statique (x, k);
+            if (i > 0)
+                saut = std::max (saut, std::abs (y - avant));
+            avant = y;
+            crete = std::max (crete, y);
+        }
+    }
+    verifie (saut < 0.0011f && crete <= 1.0f, "clipper : courbe continue et plafonnee");
+    verifie (pf::Clipper::statique (0.5f, 0.0f) == 0.5f && pf::Clipper::statique (2.0f, 0.0f) == 1.0f, "clipper : genou 0 = dur");
+
+    // Haas : +10 ms retarde la droite de 480 echantillons a 48 kHz.
+    pf::Haas h;
+    h.prepare (48000.0);
+    const int n = 48000;
+    int picG = -1, picD = -1;
+    float mg = 0.0f, md = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        float g = i == 24000 ? 1.0f : 0.0f, d = g;
+        h.traite (g, d, 10.0f);
+        if (g > mg) { mg = g; picG = i; }
+        if (d > md) { md = d; picD = i; }
+    }
+    verifie (picG == 24000 && std::abs (picD - 24480) <= 1, "Haas : retard d'un cote", juce::String (picD - picG) + " echantillons");
+
+    // Ordre des modules.
+    verifie (pf::ordreValide (pf::ordreDefaut) && ! pf::ordreValide (0x00000000u) && pf::ordreValide (0x01234567u), "ordre des effets valide");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -491,6 +642,8 @@ int main (int argc, char** argv)
     testTags();
     testRendu (argc > 1 ? juce::File (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1])) : juce::File());
     testEtat();
+    testCourbes();
+    testMaster();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }
