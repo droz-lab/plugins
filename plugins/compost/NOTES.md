@@ -3,12 +3,12 @@
 Responsable : fx
 
 
-> Chaine 7 au 08/12 : BA1, BA2, BA3, BB (grille texte, 0.1.37), BC (application autonome, 0.1.38), BD (grille et
-> recette dans l'application, 0.1.39) et BE (retouches faites dans Live, 0.1.40, moteur 0.35.0) faites ; suite BF
-> (presets). Quoi essayer dans Live : tirer le clip Melodie (bouton Clip), y changer des notes, puis glisser le clip de
-> Live sur la fenetre du chef : la melodie joue tes notes, le contrechant se refait autour ("Annuler la retouche" pour
-> revenir). Meme chose avec le clip Accords : change un accord, il est reconnu. Ecouter :
-> `recettes/ecoute/mp3/be-retouche-melodie.mp3` et `be-retouche-accords.mp3` (avant, puis apres).
+> Chaine 7 au 08/12 : BA1 a BE faites, puis BF (presets, 0.1.41) ; suite BG (OSC vers VJ et lumiere). Quoi essayer :
+> menu "Preset" de l'en-tete (entre Joue et le titre) : Usine > Un par style (12), puis Sauver... (tous les roles ou le
+> role affiche), Renommer, Ouvrir le dossier (Documents/Droz/Compost/Presets ; partager = copier le fichier .compost).
+> Ecouter : `recettes/ecoute/mp3/bf-presets-usine.mp3` (reglages par defaut, puis les 12 presets d'usine dans l'ordre :
+> Pop rock, Jazz, Blues, Latin, Folk, Soul funk, Classique, Electro, Hip-hop, Reggae, Metal, Punk). A trancher : FICHE.md
+> question 16 (presets d'usine a reprendre a l'oreille, mot "Preset" en double avec le curseur de la ligne Morceau).
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
@@ -49,7 +49,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) ; role Nappe (AN, 0.1.32) ; role Contrechant (AO, 0.1.33), fin de la chaine 6 |
-| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
+| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | commence : presets (BF, 0.1.41) |
 
 ## Etat
 
@@ -99,6 +99,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail dans `JOURNAL-ETAPES-AA-AO.md`.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.41 (2026-12-08) : etape BF de la chaine 7 (presets : sauver, rappeler, renommer, tous les roles ou un role,
+  12 presets d'usine par style). Detail en fin de fichier.
 - v0.1.40 (2026-12-08) : etape BE de la chaine 7 (retouches faites dans Live : clip MIDI relu, lignes retouchees,
   accords reconnus, moteur 0.35.0). Detail en fin de fichier.
 - v0.1.39 (2026-12-08) : etape BD de la chaine 7 (ouvrir et enregistrer une grille .txt et une recette .json dans
@@ -518,3 +520,46 @@ Fx ni reponse dans la boucle a l'ouverture de l'etape.
   role a part) ; les reglages passent a 38 Ko (retouches de taille fixe ; a surveiller sur Mac, pile du fil du chef) ; un
   clip reecrit au meme chemin que le dernier exporte est ignore ; le moteur, lui, pose encore swing et groove de la
   recette a l'export d'une ligne retouchee (la ligne de commande ; le test l'evite).
+
+## Etape BF : presets (2026-12-08, 0.1.41)
+
+Consigne : `paliers/CHAINE-7.md`, BF (palier 6, question 4 a). Aucune note de Fx ni reponse dans la boucle a l'ouverture.
+
+- Processeur (`src/Presets.cpp`) : fichier `<nom>.compost` (XML `COMPOST_PRESET`, version_preset 1, nom, portee, version
+  du plugin) dans Documents/Droz/Compost/Presets. Portee "tous" : l'etat du chef (getStateInformation) sans ce qui tient a
+  l'instance (reglages mode, role, partie, batterie, nappe, contrechant, sortie, temoin, port_virtuel ; proprietes
+  taille, port, vues, filtres, preset_nom) ; rappel = cet etat + l'instance courante, passe par setStateInformation (la
+  lecture tolerante et les conversions d'etat valent pour un preset d'avant ; chef seulement). Portee d'un role : ses
+  reglages (`reglagesDuRole`), chaque choix ecrit aussi par son texte (une liste reordonnee le retrouve), rappeles comme
+  des gestes (un pupitre les renvoie au chef). Usine : 12 presets (`usine-pop-rock` ... `usine-punk`, identifiants
+  stables), fabriques a la volee : reglages d'une instance neuve, style seul a 100 %, tonalite, mode, duree (1 mesure ; 2
+  pour electro, hip-hop, reggae, metal), sons, motif, jeu de basse, patron, densite, groove propres au style ; cases,
+  parties et retouches videes, macros de l'instance gardees. Nom et identite du preset courant (le nom est garde dans
+  l'etat, "preset_nom"). Ecriture par replaceWithText (a cote puis a la place). Rien dans processBlock ni sur le reseau.
+- Editeur : bouton-menu "Preset" dans l'en-tete entre Joue (150 au lieu de 168) et le titre ; menu Usine (sous-menu),
+  Mes presets, Sauver..., Renommer << nom >>..., Ouvrir le dossier ; panneau flottant Nom / Garde (Tous les roles | role
+  affiche ; pupitre : role seul) / Sauver (Remplacer au second clic si le nom existe) / Fermer ; un refus de rappel
+  s'affiche dans le panneau sans bouton Sauver. L'application autonome a le meme menu.
+- Mesures (`etapeBF`) : AVANT, pas de preset (0 sur 12) ; APRES : 12 / 12 presets d'usine changent la piece et
+  n'allument que leur style ; aller-retour sauver -> rappeler : memes reglages, memes cases, meme table, texte identique.
+  Grilles composees et remarques du critique (defaut : i | i | i | iv en 4 mesures, 0) : Pop rock Do I V V IV (1), Jazz
+  Fa I IV I V7 (2), Blues La mixolydien I7 IV I7 IV (4), Latin Re eolien i v iv v (1), Folk Sol I V I V (0), Soul funk
+  Mi dorien i v i v (1), Classique Re mineur harmonique i V i V (0), Electro La i VI (0), Hip-hop Fa i7 VI7 (2), Reggae Sol
+  i VI (0), Metal Mi phrygien i iv (2), Punk Mi I IV I IV (0). Grilles de 2 ou 4 accords, souvent i V i V : c'est la
+  progression la plus commune du style (rang 50 %) ; le curseur Presets de la ligne Morceau en donne d'autres.
+- Son : `recettes/ecoute/mp3/bf-presets-usine.mp3` (cycle par defaut puis les 12, 110 BPM, `rendre_mp3.py`) ; MIDI :
+  `recettes/ecoute/bf-presets/`.
+- Tests (`etapeBF`, regle 21) : voir FICHE.md, "Comment on verifie". pluginval niveau 5 : vert (Linux). ctest : vert.
+- Captures : `docs/captures-bf/` (chef au preset Jazz 75, 100, 150 % ; panneau Sauver ; nom pris -> Remplacer ; pupitre
+  75, 100, 150 % et son panneau). Avant : `docs/captures-be/` (chef-apres, pupitre-apres). A cote de la maquette : elle
+  n'a pas de menu Preset ; il suit la charte de l'en-tete (intitule au-dessus, bouton a fleche de droz::ui, 24 points) ;
+  "Joue" perd 18 points, rien d'autre ne bouge.
+- Relecture par un second agent (13 points). Corriges : ecriture .tmp maison (perte possible) remplacee par
+  replaceWithText ; menu asynchrone qui relisait le dossier au clic (mauvais preset si le dossier change) : la liste
+  montree fait foi ; preset de role sans protection contre une liste reordonnee (texte des choix ecrit) ; commentaire
+  contraire au code (usine : toutes les portees, comme une instance neuve) ; homonymes usine / utilisateur (identite du
+  courant : id ou chemin) ; point de tete et noms reserves de Windows ; menu lent (racine seule lue) ; refus de rappel
+  qui ouvrait un panneau Sauver ; panneau qui ne suivait pas le bouton. Laisses : verrou pris par la minuterie pour lire
+  le nom courant (court) ; rappel "tous" qui n'est pas un geste pour l'hote (note dans FICHE.md) ; un fichier renomme
+  dehors donne "seul un preset de l'utilisateur se renomme".
+- Pas fait : effacer un preset depuis le menu (le dossier s'ouvre) ; ouvrir un .compost glisse sur la fenetre.

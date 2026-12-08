@@ -128,6 +128,10 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("partition_papier", partitionPapier.load(), nullptr); // etape BA2 : fond de la partition
     state.setProperty ("morceau_replie", morceauReplie.load(), nullptr); // etape BA3 : ligne Morceau repliee
     state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
+    if (nomPresetCourant.isNotEmpty()) // etape BF : le dernier preset rappele ou sauve (une vue ; sous verrouEmplacements)
+        state.setProperty ("preset_nom", nomPresetCourant, nullptr);
+    else
+        state.removeProperty ("preset_nom", nullptr);
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
         state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
@@ -269,6 +273,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
     // Absent avant 0.0.13 : aucun port (l'option reste coupee par son parametre, absent aussi).
     portVirtuel.choisir (state.getProperty ("port_nom", {}).toString().substring (0, 200));
+    nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));

@@ -514,6 +514,22 @@ bandeau des voix et les reglages de la voix affichee.
   regle de 50 a 200 %, aucune case allumee entre deux paliers), "Ecoute" (casque et petit curseur, la valeur en bulle),
   puis la roue des Preferences. Lecture, tempo et pupitres vus ne sont plus dans l'en-tete (Live les montre ; le pied
   garde l'etat). Intitules en Hanken 11, centres au-dessus de leur controle ; tous les controles de 24 points.
+- Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, entre "Joue" (150 points) et le titre,
+  le menu "Preset" (bouton au nom du dernier preset rappele ou sauve, "Aucun" sinon ; le nom est garde avec le morceau).
+  Le menu : "Usine" (sous-menu "Un par style" : Pop rock, Jazz, Blues, Latin et Bresil, Folk et country, Soul et funk,
+  Classique, Electro, Hip-hop, Reggae, Metal, Punk, un par etiquette de style de la banque), "Mes presets" (les fichiers
+  du dossier, tries par nom ; la portee entre parentheses si c'est un role), puis "Sauver...", "Renommer << nom >>..."
+  (preset de l'utilisateur courant seulement) et "Ouvrir le dossier des presets". Sauver et Renommer ouvrent un panneau
+  flottant sous le bouton : Nom (Entree : valider, Echap : fermer), "Garde" (Tous les roles | le role affiche ; un
+  pupitre : le role seul), Sauver (ou Renommer) et Fermer, et le message d'un refus. Un nom qui existe : le bouton devient
+  "Remplacer", un second clic ecrase. Preset "tous les roles" : le morceau entier (reglages, cases, notes imposees et
+  retouches, parties et emplacements, macros), sans ce qui tient a l'instance (Chef ou Pupitre, role joue, Tous les roles,
+  Ecoute, port MIDI, taille, vues). Preset d'un role : ses reglages (ceux que montre son pupitre), poses comme des gestes
+  (un pupitre les renvoie au chef ; tonalite, cases et autres roles ne bougent pas). Fichiers : `<nom>.compost` (XML,
+  `COMPOST_PRESET` version_preset 1, nom, portee "tous" ou "basse"... "contrechant", version du plugin) dans
+  Documents/Droz/Compost/Presets ; partager = copier le fichier dans ce dossier. Preset d'usine : les reglages d'une
+  instance neuve, le style seul allume (100 %, les autres 0), tonalite, motif, jeu de basse, patron de batterie et
+  densite propres au style (Questions ouvertes, 16), cases libres, forme Boucle ; macros de l'instance gardees.
 - Preferences (etape BA1) : la roue ouvre un panneau flottant sous elle, par-dessus la page (rien ne bouge) ; titre
   "Preferences · v<version>" ; dedans, chacun avec son intitule au-dessus : Assigner (mode Assigner), Port MIDI,
   Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste). Un clic ailleurs dans la page le ferme.
@@ -754,6 +770,14 @@ bandeau des voix et les reglages de la voix affichee.
 - Reglage tourne vite ou automatise : une composition a la fois, la derniere demande gagne ; les reglages sont lus
   deux fois a 5 ms d'ecart avant de composer (un preset qui change tout ne donne pas un melange). Jamais de calcul
   sur le fil audio. Pire composition mesuree : environ 300 ms (8 accords, quatre sons).
+- Preset (etape BF) : un preset d'une version d'avant se relit par la lecture tolerante de l'etat (conversions, reglage
+  absent = son defaut) ; un reglage inconnu (version d'apres) est ignore ; un fichier qui n'est pas un preset, ou d'une
+  portee inconnue, est refuse sans rien changer (et n'apparait pas dans la liste) ; plus de 4 Mo : ignore. Tous les roles
+  sur un pupitre : refuse, nomme (le morceau vit dans le chef). Ecriture a cote puis a la place (jamais a moitie ecrit) ;
+  nom vide ou deja pris : refus nomme ; point de tete retire, noms reserves de Windows (CON, NUL...) prefixes de "_".
+  Un preset de role ecrit chaque choix aussi par son texte (une liste reordonnee plus tard le retrouve). Rappeler "tous
+  les roles" passe par la lecture de l'etat : pas un geste pour l'hote (une automation armee peut l'enregistrer comme un
+  saut), l'annulation des retouches et des notes est effacee. Rien dans processBlock ni sur le reseau.
 - Composition impossible : pentatonique majeure ou mineure, triades, cycle impair (deux triades seulement, deux
   accords voisins doivent differer). La table d'avant reste ; sans table d'avant, rien a jouer (choix fait,
   `paliers/PALIER-2.md`).
@@ -1009,6 +1033,16 @@ canal, meme fichier a l'octet ; tous muets : refus et message) ; le transport in
 (silence a l'arret, Ecoute audible et bornee, position au tempo, changement de tempo et de mesure, arret sans note
 tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'application a 75, 100, 150 %.
 
+Etape BF (0.1.41, `etapeBF`, regle 21) : douze presets d'usine aux identifiants stables, chaque reglage nomme se lit ;
+preset de tous les roles sauve, reglages et cases changes, rappele : memes reglages, memes cases, meme table ; le fichier
+ne garde ni Chef/Pupitre, ni la sortie, ni la taille, et le rappel ne les change pas ; texte sauve, relu, resauve :
+identique ; preset de la basse : seuls ses reglages reviennent ; nom pris (refus, puis Remplacer), nom vide, renommer
+(fichier et nom courant), renommer vers un nom pris, preset d'usine non renommable ; pupitre : tous les roles refuse,
+un role rappele ; preset d'un etat 8 converti, reglage absent a son defaut, reglage inconnu ignore, textes faux refuses
+sans rien changer ; nom du preset courant garde dans l'etat ; chaque preset d'usine n'allume que son style et change la
+piece ; editeur : menu (usine, les miens, actions), rappel par le menu, panneau Sauver (nom propose, Remplacer, ferme
+apres ecriture), Renommer, pupitre limite a son role.
+
 Etape BE (0.1.40, `etapeBE`, moteur `retouche` et `compost_moteur_retouche_mesures`, regle 21) : chaque ligne exportee
 par Clip puis relue redonne la meme ligne (basse, arpege, melodie, nappe, contrechant, batterie) ; les accords relus
 redonnent les memes chiffrages et les memes voix ; une melodie changee est jouee telle quelle et le contrechant change ;
@@ -1072,6 +1106,12 @@ DECISIONS.md).
    d'un tour sur l'entree MIDI d'un pupitre reste a faire ; b) les deux. Un clip sans nom de role ni canaux de la table
    va aux Accords (SUPPOSE ; autre choix : le role de la portee seule). Une ligne retouchee joue telle quelle, sans
    swing ni nuance de la courbe de tension (SUPPOSE : ce qu'on a joue dans Live fait foi).
+
+16. Presets (BF) : SUPPOSE : a) les douze presets d'usine tels qu'ecrits (tonalite, mode, motif, jeu de basse, patron et
+   densite par style, `src/Presets.cpp`), a reprendre a l'oreille ; b) Fx donne les siens. Le mot "Preset" sert deja au
+   curseur de la ligne Morceau (un cran par progression, annotation de Fx) : SUPPOSE : a) l'en-tete dit "Preset" (les
+   jeux de reglages), le curseur garde "Presets" ; b) le curseur devient "Grilles". Les presets d'usine sont dans un
+   sous-menu (12 articles) ; un preset ne s'efface pas depuis le menu (le dossier s'ouvre : on y jette le fichier).
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).

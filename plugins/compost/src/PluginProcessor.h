@@ -138,6 +138,60 @@ public:
     };
     juce::String recetteTexte (double tempo, int num, int den, juce::String& erreur) const;
     bool ouvrirRecette (const juce::String& json, juce::String& erreur, RecetteOuverte& infos);
+
+    /** Etape BF (CHAINE-7.md, palier 6 ; regle presets dans FICHE.md) : les presets, des jeux de reglages sauves dans un
+        fichier (.compost, XML) du dossier de l'utilisateur, a rappeler dans un autre morceau ou a partager. Portee "tous
+        les roles" (presetTous) : l'etat entier du chef (reglages, cases, parties, macros) sauf ce qui tient a l'instance
+        (Chef ou Pupitre, role joue, sortie, port, taille, vues) ; rappele par la lecture tolerante de l'etat (un preset
+        d'une version d'avant se relit comme un Set d'avant). Portee d'un role (partieBasse... partieContrechant) : les
+        reglages de ce role (reglagesDuRole), rappeles comme des gestes (un pupitre les renvoie au chef). Presets d'usine :
+        un par etiquette de style de la banque, identifiants stables "usine-<style>". Rien dans processBlock, pas de
+        reseau. Fil de message. */
+    static constexpr int presetTous = -1;
+    static constexpr int versionPreset = 1;
+    struct Preset
+    {
+        juce::String id;    // "usine-jazz" ou le nom du fichier (sans extension)
+        juce::String nom;   // le nom montre
+        int portee = presetTous;
+        bool usine = false;
+        juce::File fichier; // vide pour un preset d'usine
+    };
+    static const char* const idsPortees[compost_plugin::nbRoles]; // "basse"... "contrechant" (dans l'ordre des parties)
+    static juce::String nomDeLaPortee (int portee);               // "Tous les rôles", "Basse"...
+    juce::File dossierPresets() const;
+    void choisirDossierPresets (const juce::File& dossier) { dossierPresetsChoisi = dossier; } // tests
+    static std::vector<Preset> presetsUsine();
+    std::vector<Preset> presetsUtilisateur() const; // tries par nom
+    /** Le preset en texte (XML), "portee" : presetTous ou un role. Vide, avec le message, si rien ne s'ecrit (tous les
+        roles sur un pupitre). */
+    juce::String textePreset (const juce::String& nom, int portee, juce::String& erreur) const;
+    /** Pose un preset lu (texte XML). Faux, avec le message, sans rien changer s'il ne se lit pas ou ne va pas ici (tous
+        les roles sur un pupitre). "portee" rend la portee lue. */
+    bool appliquerPreset (const juce::String& texte, juce::String& erreur, int* portee = nullptr);
+    /** Sauve dans le dossier ; "remplacer" : un fichier du meme nom est ecrase (sinon refus nomme). "ecrit" : le fichier. */
+    bool sauverPreset (const juce::String& nom, int portee, bool remplacer, juce::String& erreur, juce::File* ecrit = nullptr);
+    bool rappelerPreset (const Preset& p, juce::String& erreur);
+    bool renommerPreset (const Preset& p, const juce::String& nouveau, juce::String& erreur);
+    /** Le texte d'un preset d'usine (meme format qu'un fichier) : les reglages d'une instance neuve, le style seul allume
+        et les reglages propres au style ; cases libres, Boucle. Vide si l'identifiant est inconnu. */
+    juce::String texteUsine (const juce::String& id) const;
+    // Le dernier preset rappele ou sauve (montre dans l'en-tete), garde dans l'etat ("preset_nom" ; une vue).
+    juce::String presetCourant() const;
+    void nommerPresetCourant (const juce::String& nom);
+    // L'identite du preset courant : id d'usine ou chemin du fichier (vide : inconnue, etat relu). Pas dans l'etat.
+    juce::String identitePresetCourant() const;
+    void identifierPresetCourant (const juce::String& id);
+
+private:
+    juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
+    juce::File dossierPresetsChoisi;
+    // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
+    static const char* const proprietesInstance[];
+    static const char* const reglagesInstance[];
+    bool poserEtatPreset (juce::ValueTree etat, juce::String& erreur);
+
+public:
     /** Etape Z (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : impose la hauteur MIDI "hauteur" a la voix "voix" (1 a 3 : les
         voix des accords) de la case i du cycle, sur l'accord que la case joue. Verifie d'abord qu'une conduite existe
         (regle voix-note-imposee) : faux, avec le message, sinon (rien ne change). Le chef recompose autour. Chef
