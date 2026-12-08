@@ -5342,10 +5342,14 @@ void etapeW()
             editeur->adapter();
             dessiner (*ed);
             const auto t = p.tableVue();
-            // Bandeau : redemarrage a trois crans, taille en menu de 50 a 200 %, ecoute, plus de curseur Role.
+            // En-tete (etape BA1) : Changements a trois cases, Taille en cases 100 a 200 % (100 allume), ecoute, tout dans
+            // l'en-tete d'une ligne.
+            const auto& tc = editeur->cransTaille();
             const bool bandeau = editeur->cransRedemarrage().options.size() == 3 && editeur->cransRedemarrage().isVisible()
-                                 && editeur->menuTaille().getNumItems() == PluginEditor::nbPaliers && editeur->menuTaille().getItemText (0) == "50 %"
-                                 && editeur->menuTaille().getText() == "100 %" && editeur->curseurEcoute().isVisible();
+                                 && tc.options.size() == PluginEditor::nbPaliersCases && tc.options[0] == "100" && tc.options[3] == "200"
+                                 && tc.choisie() == 0 && ! tc.sansChoix && tc.isVisible() && editeur->curseurEcoute().isVisible()
+                                 && editeur->cransRedemarrage().getBottom() <= droz::ui::metrics::header && tc.getBottom() <= droz::ui::metrics::header
+                                 && editeur->curseurEcoute().getBottom() <= droz::ui::metrics::header;
             // Cinq portees, chacune avec ses notes ; les boutons dans leur rangee.
             bool portees = cycle.porteesDessinees == nbRoles && cycle.batterieDessinee == t.nbBatterie;
             for (const int r : { partieAccords, partieBasse, partieArpege, partieMelodie })
@@ -5432,10 +5436,11 @@ void etapeW()
             cycle.ajouter (partieAccords);
             p.choisirRole (partieAccords);
             p.synchroniserPartie();
-            // Taille : 50 % par le menu, la page reste dessinee a la taille de base ; 150 % pour la capture.
-            editeur->menuTaille().setSelectedId (1, juce::sendNotificationSync);
+            // Taille : 50 % (au coin : aucune case allumee), la page reste dessinee a la taille de base ; 150 % pour la capture.
+            editeur->choisirEchelle (0.5f);
+            editeur->releverTaille();
             const bool petite = ed->getWidth() == PluginEditor::largeurMin && ed->getHeight() == PluginEditor::hauteurMin
-                                && editeur->contenuInterne().getWidth() == PluginEditor::largeurBase;
+                                && editeur->contenuInterne().getWidth() == PluginEditor::largeurBase && editeur->cransTaille().sansChoix;
             editeur->choisirEchelle (1.5f);
             editeur->adapter();
             ecrire (*ed, "compost-w-chef-150.png", 1.0f);
@@ -6449,15 +6454,17 @@ void etapeXM()
     const auto hote = [] (PluginProcessor& p, const char* id, float normalisee) { p.apvts.getParameter (id)->setValueNotifyingHost (normalisee); };
     const auto proche = [] (float a, float b) { return std::abs (a - b) < 0.011f; };
 
-    // Instance neuve : 65 reglages, les macros aux rangs 57 a 64 ; page Jeu, macro 1 = Commune -> Rare, posee sur lui.
+    // Instance neuve : 65 reglages, les macros aux rangs 57 a 64 ; page Libre (etape BA1), la page Jeu garde macro 1 = Commune -> Rare.
     {
         PluginProcessor p;
         auto& m = p.lesMacros();
         bool ok = p.getParameters().size() >= 65 && idDe (p, 56) == "enchainer"; // etape Y : + accords_gate (66)
         for (int k = 0; k < Macros::nb; ++k)
             ok = ok && idDe (p, 57 + k) == Macros::ids[k];
-        ok = ok && m.page() == 0 && m.pageVue (0).nom == "Jeu" && m.pageVue (2).nom == juce::String::fromUTF8 ("Mélodie")
-             && m.macro (0).cibles.size() == 1 && m.macro (0).cibles[0].id == "rang" && proche (norme (p, "macro_1"), norme (p, "rang"))
+        ok = ok && m.page() == Macros::pageLibre && m.pageVue (0).nom == "Jeu" && m.pageVue (2).nom == juce::String::fromUTF8 ("Mélodie")
+             && m.macro (0).cibles.empty() && m.nomDe (0) == "Macro 1" && m.pageVue (3).nom == "Libre";
+        m.choisirPage (0);
+        ok = ok && m.macro (0).cibles.size() == 1 && m.macro (0).cibles[0].id == "rang" && proche (norme (p, "macro_1"), norme (p, "rang"))
              && m.pageVue (2).macros[7].cibles.size() == 2 && m.pageVue (3).macros[0].cibles.empty();
         verifier (ok, "etape XM : instance neuve : macro_1 a macro_8 declares apres tous les autres, pages Jeu, Rythme, Melodie, Libre, macros posees sur leurs reglages");
     }
@@ -6659,7 +6666,7 @@ void etapeXM()
             // Le detail : on clique le nom de la macro 8 (page Melodie : Mouvement, deux reglages).
             p.lesMacros().choisirPage (2);
             bande.actualiser();
-            const auto nom = bande.getLocalBounds().withLeft (bande.potard (7).getRight() + 6).withRight (bande.boutonDe().getX() - 12).getCentre();
+            const auto nom = bande.potard (7).getBounds().getCentre().translated (0, 30); // etape BA1 : le nom sous le potard
             const int sous = bande.macroSous (nom);
             bande.ouvrir (sous);
             bande.actualiser();
@@ -10505,6 +10512,202 @@ void etapeAO()
     }
 }
 
+//==============================================================================
+// Etape BA1 (CHAINE-7.md ; PALIER-5.md 8, annotations de Fx) : en-tete d'une ligne (Chef | Pupitre et sa bulle, Joue avec
+// "Tous les roles", Changements, Taille, Ecoute, Preferences), intitules centres au-dessus, curseurs a cases, menus en
+// colonnes au-dela de 10 choix, macros (page Libre, noms sous les potards, repli, fleche de retour), mode Assigner.
+void etapeBA1()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto norme = [] (PluginProcessor& p, const char* id) { return p.apvts.getParameter (id)->getValue(); };
+
+    // Menus : une seule colonne jusqu'a 10 choix, puis une colonne par dizaine (6 au plus).
+    verifier (LookCompost::colonnesPour (7) == 1 && LookCompost::colonnesPour (10) == 1 && LookCompost::colonnesPour (11) == 2
+                  && LookCompost::colonnesPour (39) == 4 && LookCompost::colonnesPour (200) == 6,
+              "etape BA1 : menus en colonnes au-dela de 10 choix");
+
+    auto chef = std::make_unique<Banc>();
+    auto& p = *chef->plugin;
+    p.chef().attendre (20000);
+    Banc pupitre;
+    pupitre.regler ("mode", 1.0f);
+    pupitre.regler ("partie", static_cast<float> (partieMelodie));
+    for (int i = 0; i < 3; ++i)
+    {
+        p.synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape BA1 : editeur");
+        return;
+    }
+    editeur->adapter();
+    auto& liste = editeur->listeProgressions();
+    const auto fin = juce::Time::getMillisecondCounter() + 30000;
+    while (juce::Time::getMillisecondCounter() < fin && ! (liste.relever() && liste.nbLignes() > 0))
+        juce::Thread::sleep (10);
+    const int haut = droz::ui::metrics::header;
+
+    // En-tete d'une ligne : tout tient dans les 44 points de l'en-tete, a la meme hauteur ; Chef | Pupitre et Changements
+    // en cases ; la roue a droite ; rien d'autre au-dessus des macros (plus de second bandeau).
+    {
+        auto& mode = editeur->cransMode();
+        auto& ch = editeur->cransRedemarrage();
+        auto& ta = editeur->cransTaille();
+        juce::Component* enTete[] = { &mode, &editeur->menuJoue(), &ch, &ta, &editeur->curseurEcoute(), &editeur->boutonPreferences() };
+        bool ok = mode.compact && ch.compact && ta.compact && ch.options[0] == "Direct" && mode.options.size() == 2;
+        for (auto* x : enTete)
+            ok = ok && x->isVisible() && x->getBottom() <= haut && x->getHeight() == droz::ui::metrics::row && x->getY() == enTete[0]->getY();
+        ok = ok && mode.getRight() < editeur->menuJoue().getX() && editeur->menuJoue().getRight() < PluginEditor::largeurBase / 2 - 50
+             && ch.getX() > PluginEditor::largeurBase / 2 + 50 && ch.getRight() < ta.getX() && ta.getRight() < editeur->curseurEcoute().getX()
+             && editeur->curseurEcoute().getRight() < editeur->boutonPreferences().getX()
+             && editeur->bandeMacros().getY() < haut + 2 * droz::ui::metrics::margin && editeur->bandeMacros().getHeight() == BandeMacros::hauteur;
+        // Les options tiennent dans leurs cases (aucune coupee).
+        ok = ok && mode.getWidth() >= mode.largeurCompacte() && ch.getWidth() >= ch.largeurCompacte() && ta.getWidth() >= ta.largeurCompacte();
+        verifier (ok, "etape BA1 : en-tete d'une ligne (Instance, Joue ; Changements, Taille, Ecoute, Preferences), meme hauteur, cases entieres");
+    }
+
+    // Joue : les roles, puis "Tous les roles" (reglage sortie) ; choisir un role remet sortie a "son role".
+    {
+        auto& joue = editeur->menuJoue();
+        bool ok = joue.getItemText (joue.getNumItems() - 1) == juce::String::fromUTF8 ("Tous les rôles")
+                  && joue.indexOfItemId (PluginEditor::idTousLesRoles) == joue.getNumItems() - 1;
+        joue.setSelectedId (PluginEditor::idTousLesRoles, juce::sendNotificationSync);
+        ok = ok && norme (p, "sortie") > 0.5f;
+        editeur->releverJoue();
+        ok = ok && joue.getSelectedId() == PluginEditor::idTousLesRoles;
+        joue.setSelectedId (partieBasse + 1, juce::sendNotificationSync);
+        ok = ok && norme (p, "sortie") < 0.5f && p.roleDeLaPiste() == partieBasse;
+        joue.setSelectedId (partieAccords + 1, juce::sendNotificationSync);
+        ok = ok && p.roleDeLaPiste() == partieAccords;
+        verifier (ok, "etape BA1 : menu Joue avec Tous les roles (le reglage sortie), un role le remet a son role");
+    }
+
+    // Preferences : la roue ouvre un panneau flottant sous elle (Assigner, Port MIDI, Chiffrage, Critique, Croches,
+    // Groove), par-dessus la page ; un clic ailleurs le ferme. Rien ne bouge en dessous.
+    {
+        auto& panneau = editeur->panneauPreferences();
+        const auto avant = editeur->bandeMacros().getBounds();
+        bool ok = ! panneau.isVisible();
+        editeur->boutonPreferences().onClick();
+        ok = ok && panneau.isVisible() && panneau.getY() >= editeur->boutonPreferences().getBottom()
+             && panneau.getRight() == editeur->boutonPreferences().getRight() && editeur->boutonAssigner().getParentComponent() == &panneau
+             && panneau.getNumChildComponents() == 6 && editeur->bandeMacros().getBounds() == avant;
+        for (auto* x : panneau.getChildren())
+            ok = ok && x->isVisible() && panneau.getLocalBounds().contains (x->getBounds());
+        ecrire (*ed, "compost-ba1-preferences-100.png", 2.0f);
+        editeur->ouvrirPreferences (false);
+        ok = ok && ! panneau.isVisible();
+        verifier (ok, "etape BA1 : Preferences en panneau flottant (6 controles), sans rien pousser");
+    }
+
+    // Macros : une instance neuve est sur la page Libre ; 8 potards, "Macro 1" a "Macro 8" ; replier / deplier.
+    {
+        auto& bande = editeur->bandeMacros();
+        auto& m = p.lesMacros();
+        m.choisirPage (Macros::pageLibre);
+        bande.actualiser();
+        bool ok = m.nomDe (0) == "Macro 1" && bande.potard (7).isVisible() && bande.boutonAnnuler().isVisible()
+                  && bande.boutonAnnuler().getX() > bande.boutonDe().getRight() && bande.potard (7).getRight() < bande.boutonDe().getX();
+        const auto sous = bande.macroSous (bande.potard (2).getBounds().getCentre().translated (0, 30));
+        ok = ok && sous == 2;
+        bande.replier (true);
+        editeur->adapter();
+        ok = ok && bande.getHeight() == BandeMacros::hauteurRepliee && ! bande.potard (0).isVisible();
+        ecrire (*ed, "compost-ba1-macros-repliees.png", 2.0f);
+        bande.replier (false);
+        editeur->adapter();
+        ok = ok && bande.getHeight() == BandeMacros::hauteur && bande.potard (0).isVisible();
+        verifier (ok, "etape BA1 : macros (page Libre, Macro 1 a 8, nom sous le potard, fleche de retour, repli)");
+    }
+
+    // Mode Assigner : page Libre, la Macro 1 apprend ; un geste sur un reglage la lui donne (elle prend son nom), la
+    // Macro 2 apprend ensuite ; Termine arrete.
+    {
+        auto& m = p.lesMacros();
+        m.choisirPage (0);
+        editeur->assigner (true);
+        bool ok = editeur->assignerActif() && m.page() == Macros::pageLibre && m.apprentissage() == 0
+                  && editeur->bandeMacros().getY() > haut + droz::ui::metrics::margin + 20;
+        ecrire (*ed, "compost-ba1-assigner.png", 2.0f);
+        auto* x = p.apvts.getParameter ("arpege_gate");
+        x->beginChangeGesture();
+        x->setValueNotifyingHost (x->getValue());
+        x->endChangeGesture();
+        m.suivre();
+        editeur->suivreAssignerPourTests();
+        ok = ok && m.macro (0).cibles.size() == 1 && m.nomDe (0) == x->getName (64) && m.apprentissage() == 1
+             && editeur->texteAssigner().contains ("Macro 2");
+        editeur->assigner (false);
+        ok = ok && ! editeur->assignerActif() && m.apprentissage() < 0;
+        m.retirer (0, 0);
+        verifier (ok, "etape BA1 : mode Assigner (page Libre, la macro libre apprend et prend le nom du reglage, Termine)");
+    }
+
+    // Captures du chef a 75, 100 et 150 % ; Taille : la case du palier allumee, aucune a 75 % (au coin).
+    {
+        editeur->choisirEchelle (0.75f);
+        editeur->releverTaille();
+        bool ok = editeur->cransTaille().sansChoix;
+        ecrire (*ed, "compost-ba1-chef-75.png", 1.0f);
+        editeur->choisirEchelle (1.0f);
+        editeur->releverTaille();
+        ok = ok && ! editeur->cransTaille().sansChoix && editeur->cransTaille().choisie() == 0;
+        ecrire (*ed, "compost-ba1-chef-100.png", 2.0f);
+        editeur->choisirEchelle (1.5f);
+        editeur->releverTaille();
+        ok = ok && editeur->cransTaille().choisie() == 2;
+        ecrire (*ed, "compost-ba1-chef-150.png", 1.0f);
+        editeur->choisirEchelle (1.0f);
+        verifier (ok, "etape BA1 : Taille en cases (100 a 200 %), aucune allumee entre deux paliers");
+    }
+    p.editorBeingDeleted (ed.get());
+    ed.reset();
+
+    // Le pupitre : le meme en-tete (sans Croches ni Groove dans ses Preferences).
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (edP.get());
+        bool ok = e != nullptr;
+        if (e != nullptr)
+        {
+            e->adapter();
+            e->ouvrirPreferences (true);
+            int visibles = 0;
+            for (auto* x : e->panneauPreferences().getChildren())
+                visibles += x->isVisible() ? 1 : 0;
+            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 4;
+            e->ouvrirPreferences (false);
+            for (const float k : { 0.75f, 1.0f, 1.5f })
+            {
+                e->choisirEchelle (k);
+                e->adapter();
+                ecrire (*edP, k < 0.8f ? "compost-ba1-pupitre-75.png" : (k < 1.2f ? "compost-ba1-pupitre-100.png" : "compost-ba1-pupitre-150.png"),
+                        k < 1.2f && k > 0.8f ? 2.0f : 1.0f);
+            }
+            e->choisirEchelle (1.0f);
+        }
+        verifier (ok, "etape BA1 : pupitre, meme en-tete, Preferences sans Croches ni Groove");
+        pupitre.plugin->editorBeingDeleted (edP.get());
+        edP.reset();
+    }
+}
+
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -10559,6 +10762,7 @@ int main()
     lancer ("etapeAM", etapeAM);
     lancer ("etapeAN", etapeAN);
     lancer ("etapeAO", etapeAO);
+    lancer ("etapeBA1", etapeBA1);
 
     {
         Banc b;

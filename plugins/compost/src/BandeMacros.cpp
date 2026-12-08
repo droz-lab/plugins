@@ -40,16 +40,17 @@ BandeMacros::BandeMacros (PluginProcessor& p) : processor (p), macros (p.lesMacr
     }
 
     de.setShape (faceDeDe(), false, true, false);
-    de.setTooltip (utf8 ("Hasard : tire les valeurs des macros qui ont des réglages (tirage semé : le même numéro de tirage "
-                         "donne les mêmes valeurs). Annuler revient en arrière."));
+    de.setTooltip (utf8 ("Dé des macros : tire les valeurs des macros qui ont des réglages (tirage semé : le même numéro de "
+                         "tirage donne les mêmes valeurs). La flèche à côté revient en arrière."));
     de.onClick = [this]
     {
         macros.tirer();
         actualiser();
     };
     addAndMakeVisible (de);
-    annuler.setButtonText ("Annuler");
-    annuler.setTooltip (utf8 ("Remet les macros et leurs réglages d'avant le dernier tirage du dé (16 tirages au plus)."));
+    annuler.setShape (flecheRetour(), false, true, false);
+    annuler.setTooltip (utf8 ("Annuler le dernier tirage du dé : les macros et leurs réglages reviennent à leurs valeurs d'avant "
+                              "(16 tirages au plus)."));
     annuler.onClick = [this]
     {
         macros.annuler();
@@ -139,20 +140,66 @@ void BandeMacros::ouvrir (int k)
 
 void BandeMacros::resized() { placer(); }
 
+void BandeMacros::replier (bool r)
+{
+    if (r == repliee)
+        return;
+    repliee = r;
+    if (repliee)
+        ouvrir (-1);
+    placer();
+    repaint();
+    if (surRepli)
+        surRepli();
+}
+
 void BandeMacros::placer()
 {
+    // Etape BA1 (PALIER-5.md 8, maquette) : a gauche le titre (fleche, MACROS) et le menu des pages ; au milieu les 8
+    // macros sur 8 colonnes egales (potard, nom d'une ligne, valeur) ; a droite le de et la fleche de retour. Replie : une
+    // ligne fine, le titre et la page, puis "nom valeur" de chaque macro.
     auto zone = getLocalBounds();
-    auto gauche = zone.removeFromLeft (120);
+    auto gauche = zone.removeFromLeft (132);
     zone.removeFromLeft (m::gap);
-    zoneTitre = gauche.removeFromTop (14);
-    pages.setBounds (gauche.removeFromTop (m::row + 4).withTrimmedTop (4));
-    auto droite = zone.removeFromRight (106);
+    if (repliee)
+    {
+        zoneRepli = zoneTitre = gauche;
+        for (juce::Component* x : { static_cast<juce::Component*> (&pages), static_cast<juce::Component*> (&de),
+                                    static_cast<juce::Component*> (&annuler), static_cast<juce::Component*> (&assigner),
+                                    static_cast<juce::Component*> (&fini) })
+            x->setVisible (false);
+        const int l = zone.getWidth() / compost_plugin::Macros::nb;
+        for (int k = 0; k < compost_plugin::Macros::nb; ++k)
+        {
+            cellules[static_cast<size_t> (k)] = { zone.getX() + k * l, zone.getY(), l - 6, zone.getHeight() };
+            potards[static_cast<size_t> (k)].setVisible (false);
+        }
+        for (int i = 0; i < compost_plugin::Macros::ciblesMax; ++i)
+        {
+            mins[static_cast<size_t> (i)].setVisible (false);
+            maxs[static_cast<size_t> (i)].setVisible (false);
+            retraits[static_cast<size_t> (i)].setVisible (false);
+            colonnes[static_cast<size_t> (i)] = {};
+        }
+        zoneEntete = {};
+        return;
+    }
+    {
+        auto bloc = gauche.withSizeKeepingCentre (gauche.getWidth(), 14 + 6 + m::row);
+        zoneTitre = zoneRepli = bloc.removeFromTop (14);
+        bloc.removeFromTop (6);
+        pages.setBounds (bloc.removeFromTop (m::row));
+        pages.setVisible (true);
+    }
+    auto droite = zone.removeFromRight (132);
     zone.removeFromRight (m::gap);
     {
-        auto bas = droite.withTrimmedTop (18).removeFromTop (m::row);
-        de.setBounds (bas.removeFromLeft (m::row).reduced (1));
-        bas.removeFromLeft (6);
-        annuler.setBounds (bas);
+        auto bas = droite.withSizeKeepingCentre (droite.getWidth(), m::row).removeFromRight (2 * 30 + 8);
+        de.setBounds (bas.removeFromLeft (30).reduced (4, 2));
+        bas.removeFromLeft (8);
+        annuler.setBounds (bas.removeFromLeft (30).reduced (6, 3));
+        de.setVisible (true);
+        annuler.setVisible (true);
     }
 
     const bool enDetail = detail >= 0;
@@ -162,12 +209,12 @@ void BandeMacros::placer()
     fini.setVisible (enDetail);
     if (! enDetail)
     {
-        const int l = zone.getWidth() / compost_plugin::Macros::nb;
+        const int l = (zone.getWidth() + m::gap) / compost_plugin::Macros::nb;
         for (int k = 0; k < compost_plugin::Macros::nb; ++k)
         {
-            auto cellule = juce::Rectangle<int> (zone.getX() + k * l, zone.getY(), l - 6, zone.getHeight());
+            auto cellule = juce::Rectangle<int> (zone.getX() + k * l, zone.getY(), l - m::gap, zone.getHeight());
             cellules[static_cast<size_t> (k)] = cellule;
-            potards[static_cast<size_t> (k)].setBounds (cellule.removeFromLeft (42).withSizeKeepingCentre (42, 42));
+            potards[static_cast<size_t> (k)].setBounds (cellule.removeFromTop (40).withSizeKeepingCentre (34, 34).translated (0, 3));
         }
         for (int i = 0; i < compost_plugin::Macros::ciblesMax; ++i)
         {
@@ -181,6 +228,7 @@ void BandeMacros::placer()
     }
 
     // Le detail d'une macro : son nom et ses boutons, puis une colonne par reglage.
+    zone = zone.withSizeKeepingCentre (zone.getWidth(), 52);
     zoneEntete = zone.removeFromLeft (170);
     zone.removeFromLeft (m::gap);
     {
@@ -224,7 +272,7 @@ juce::Rectangle<int> BandeMacros::zoneNom (int k) const
 {
     if (detail >= 0 || k < 0 || k >= compost_plugin::Macros::nb)
         return {};
-    return cellules[static_cast<size_t> (k)].withTrimmedLeft (46);
+    return repliee ? cellules[static_cast<size_t> (k)] : cellules[static_cast<size_t> (k)].withTrimmedTop (40);
 }
 
 int BandeMacros::macroSous (juce::Point<int> p) const
@@ -237,14 +285,21 @@ int BandeMacros::macroSous (juce::Point<int> p) const
 
 void BandeMacros::mouseUp (const juce::MouseEvent& e)
 {
+    if (zoneRepli.contains (e.getPosition()) && ! e.mouseWasDraggedSinceMouseDown())
+    {
+        replier (! repliee);
+        return;
+    }
+    if (repliee)
+        return;
     if (const int k = macroSous (e.getPosition()); k >= 0 && ! e.mouseWasDraggedSinceMouseDown())
         ouvrir (k);
 }
 
 void BandeMacros::mouseMove (const juce::MouseEvent& e)
 {
-    const int k = macroSous (e.getPosition());
-    setMouseCursor (k >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    const int k = repliee ? -1 : macroSous (e.getPosition());
+    setMouseCursor (k >= 0 || zoneRepli.contains (e.getPosition()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
     if (k != survolee)
     {
         survolee = k;
@@ -254,6 +309,8 @@ void BandeMacros::mouseMove (const juce::MouseEvent& e)
 
 juce::String BandeMacros::getTooltip()
 {
+    if (zoneRepli.contains (getMouseXYRelative()))
+        return repliee ? utf8 ("Déplier les macros.") : utf8 ("Replier les macros en une ligne (leurs valeurs restent écrites).");
     const int k = macroSous (getMouseXYRelative());
     if (k < 0)
         return {};
@@ -297,9 +354,44 @@ void BandeMacros::actualiser()
 
 void BandeMacros::paint (juce::Graphics& g)
 {
-    g.setColour (c::dim);
-    g.setFont (droz::ui::caps (12.0f));
-    g.drawText ("MACROS", zoneTitre, juce::Justification::centredLeft);
+    // Le titre et sa fleche (bas : ouvert, droite : replie) ; replie, la page suit.
+    {
+        const auto t = zoneTitre.toFloat();
+        juce::Path fleche;
+        const float cx = t.getX() + 5.0f, cy = t.getCentreY();
+        if (repliee)
+        {
+            fleche.startNewSubPath (cx - 1.5f, cy - 3.0f);
+            fleche.lineTo (cx + 1.5f, cy);
+            fleche.lineTo (cx - 1.5f, cy + 3.0f);
+        }
+        else
+        {
+            fleche.startNewSubPath (cx - 3.0f, cy - 1.5f);
+            fleche.lineTo (cx, cy + 1.5f);
+            fleche.lineTo (cx + 3.0f, cy - 1.5f);
+        }
+        g.setColour (c::dim);
+        g.strokePath (fleche, juce::PathStrokeType (1.5f));
+        g.setFont (droz::ui::caps (12.0f));
+        g.drawText (repliee ? droz::ui::upper (utf8 ("Macros · ") + macros.pageVue (macros.page()).nom) : juce::String ("MACROS"),
+                    zoneTitre.withTrimmedLeft (16), juce::Justification::centredLeft, true);
+    }
+    if (repliee)
+    {
+        for (int k = 0; k < compost_plugin::Macros::nb; ++k)
+        {
+            const auto z = cellules[static_cast<size_t> (k)];
+            juce::AttributedString t;
+            t.append (macros.nomDe (k) + " ", droz::ui::body (12.0f), c::dim);
+            if (! macros.macro (k).cibles.empty())
+                t.append (macros.texteValeur (k), droz::ui::body (12.0f), c::text);
+            t.setJustification (juce::Justification::centredLeft);
+            t.setWordWrap (juce::AttributedString::none);
+            t.draw (g, z.toFloat());
+        }
+        return;
+    }
     if (detail < 0)
     {
         for (int k = 0; k < compost_plugin::Macros::nb; ++k)
@@ -308,21 +400,19 @@ void BandeMacros::paint (juce::Graphics& g)
             const auto& mac = macros.macro (k);
             const bool vide = mac.cibles.empty();
             const bool apprend = macros.apprentissage() == k;
-            // Etape AA : 12 points (PALIER-4.md 4.11) en bas de casse, sur deux lignes : les noms longs ("Conduite des
-            // voix", "Accords : notes communes") ne se coupent pas au milieu d'un mot.
+            // Etape BA1 : sous le potard, le nom d'une ligne (12, gris ; la macro prend le nom de ce qu'on lui assigne) et la
+            // valeur (13, clair) ; une macro libre n'ecrit rien dessous.
             g.setFont (droz::ui::body (12.0f));
             g.setColour (apprend ? c::accent : (survolee == k ? c::text : c::dim));
-            g.drawFittedText (macros.nomDe (k), z.withHeight (30), juce::Justification::topLeft, 2, 1.0f);
-            g.setFont (droz::ui::body (12.0f));
-            g.setColour (vide ? c::dim : c::text);
-            const auto texte = vide ? utf8 ("libre") : macros.texteValeur (k);
-            g.drawFittedText (texte, z.withTrimmedTop (32).withHeight (18), juce::Justification::centredLeft, 1, 0.9f);
-            if (mac.cibles.size() > 1)
+            g.drawFittedText (macros.nomDe (k), z.withHeight (16), juce::Justification::centred, 1, 0.85f);
+            if (! vide)
             {
-                g.setColour (c::dim);
-                g.setFont (droz::ui::body (12.0f));
-                g.drawText ("x" + juce::String (static_cast<int> (mac.cibles.size())), z.withTrimmedTop (32).withHeight (18),
-                            juce::Justification::centredRight);
+                g.setFont (droz::ui::body (13.0f));
+                g.setColour (c::text);
+                auto texte = macros.texteValeur (k);
+                if (mac.cibles.size() > 1)
+                    texte << "  x" << static_cast<int> (mac.cibles.size());
+                g.drawFittedText (texte, z.withTrimmedTop (16).withHeight (17), juce::Justification::centred, 1, 0.85f);
             }
         }
         return;

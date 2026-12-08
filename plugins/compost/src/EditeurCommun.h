@@ -87,6 +87,39 @@ inline juce::Path faceDeDe()
     return p;
 }
 
+// Etape BA1 : la fleche de retour (annuler le dernier tirage du de) et la roue des Preferences, en traits (ShapeButton).
+inline juce::Path flecheRetour()
+{
+    juce::Path p;
+    p.startNewSubPath (6.0f, 2.0f);
+    p.lineTo (2.0f, 6.0f);
+    p.lineTo (6.0f, 10.0f);
+    p.startNewSubPath (2.5f, 6.0f);
+    p.lineTo (12.0f, 6.0f);
+    p.addCentredArc (12.0f, 11.0f, 5.0f, 5.0f, 0.0f, 0.0f, juce::MathConstants<float>::pi, false);
+    p.lineTo (7.0f, 16.0f);
+    juce::Path trait;
+    juce::PathStrokeType (1.6f).createStrokedPath (trait, p);
+    return trait;
+}
+
+inline juce::Path roue()
+{
+    juce::Path p;
+    p.addEllipse (5.4f, 5.4f, 5.2f, 5.2f);
+    for (int k = 0; k < 8; ++k)
+    {
+        const float a = static_cast<float> (k) * juce::MathConstants<float>::pi / 4.0f;
+        p.startNewSubPath (8.0f + 4.2f * std::cos (a), 8.0f + 4.2f * std::sin (a));
+        p.lineTo (8.0f + 6.6f * std::cos (a), 8.0f + 6.6f * std::sin (a));
+    }
+    juce::Path trait;
+    juce::PathStrokeType (1.4f).createStrokedPath (trait, p);
+    trait.addRectangle (0.0f, 0.0f, 0.01f, 0.01f); // garde la boite 0..16 (la forme est mise a l'echelle de son bouton)
+    trait.addRectangle (15.99f, 15.99f, 0.01f, 0.01f);
+    return trait;
+}
+
 // Part du style en pourcentage, virgule decimale : "3,1 %", "0,04 %", "< 0,01 %".
 inline juce::String partTexte (double p)
 {

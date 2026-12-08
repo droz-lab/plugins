@@ -40,6 +40,9 @@ public:
     // cote a cote, la courante sur fond clair ; un libelle facultatif devant. Le curseur reste dessous, cache, pour la valeur.
     bool compact = false;
     juce::String libelleCompact;
+    bool sansChoix = false; // etape BA1 : aucune option allumee (Taille reglee au coin, entre deux paliers)
+    /** Etape BA1 (PALIER-5.md 8, "curseurs a cases") : la largeur qu'il faut pour ecrire toutes les options cote a cote. */
+    int largeurCompacte() const;
     std::function<void()> surChoix; // apres un clic sur une option (geste de l'utilisateur)
     juce::Rectangle<float> zoneOption (int i) const; // compact : la case de l'option i
     int choisie() const { return juce::roundToInt (curseur.getValue() - curseur.getMinimum()); }
@@ -48,6 +51,21 @@ public:
 
 private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Crans)
+};
+
+/** Etape BA1 (PALIER-5.md 8, "Menus") : l'habillage droz::ui, et un menu de plus de 10 choix s'ouvre en colonnes
+    (remplies colonne par colonne, 10 lignes environ chacune) au lieu d'une longue liste. Aucun dessin ici : seulement la
+    disposition du menu (a verser a droz::ui par une PR `commun:` si un autre plugin en a besoin). */
+class LookCompost final : public droz::ui::LookAndFeel
+{
+public:
+    static int colonnesPour (int articles) noexcept { return articles <= 10 ? 1 : juce::jmin (6, (articles + 9) / 10); }
+    juce::PopupMenu::Options getOptionsForComboBoxPopupMenu (juce::ComboBox& box, juce::Label& label) override
+    {
+        auto options = droz::ui::LookAndFeel::getOptionsForComboBoxPopupMenu (box, label);
+        const int n = colonnesPour (box.getNumItems());
+        return n > 1 ? options.withMinimumNumColumns (n).withMaximumNumColumns (n) : options;
+    }
 };
 
 /** Le contenu de la fenetre, dessine a la taille de base et mis a l'echelle par l'editeur (retour 1 de Fx). */
@@ -556,7 +574,13 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     juce::String getTooltip() override;
 
-    static constexpr int hauteur = 52;
+    // Etape BA1 (PALIER-5.md 8, "Macros") : potard, nom d'une ligne et valeur dessous, sur 8 colonnes ; replie, une ligne
+    // fine (les valeurs seules). Ouvert par defaut.
+    static constexpr int hauteur = 76, hauteurRepliee = 30;
+    int hauteurVoulue() const noexcept { return repliee ? hauteurRepliee : hauteur; }
+    bool estRepliee() const noexcept { return repliee; }
+    void replier (bool r);
+    std::function<void()> surRepli; // l'editeur refait sa mise en page
     void ouvrir (int macro); // -1 : les potards
     int ouverte() const noexcept { return detail; }
     void actualiser();       // minuterie de l'editeur : textes, page, detail apres un apprentissage
@@ -583,7 +607,11 @@ private:
     std::array<juce::Slider, compost_plugin::Macros::nb> potards;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> attaches;
     juce::ShapeButton de { "de macros", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent };
-    juce::TextButton annuler, assigner, fini;
+    // Etape BA1 : "Annuler" devient une fleche de retour a cote du de (annule le dernier tirage).
+    juce::ShapeButton annuler { "annuler le tirage", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent };
+    juce::TextButton assigner, fini;
+    bool repliee = false;
+    juce::Rectangle<int> zoneRepli; // "MACROS" et sa fleche : clic = replier / deplier
     std::array<juce::Slider, compost_plugin::Macros::ciblesMax> mins, maxs;
     std::array<juce::TextButton, compost_plugin::Macros::ciblesMax> retraits;
     std::array<juce::Rectangle<int>, compost_plugin::Macros::nb> cellules {};
@@ -623,7 +651,18 @@ public:
     juce::String phraseConduite() const; // la phrase sous "Conduite des voix" (retour 11 du 04/12)
     void poserAccord (int indice, const juce::String& chiffrage); // un accord glisse sur une case : garde, case choisie
     Crans& cransRedemarrage() noexcept { return redemarrage; }
-    juce::ComboBox& menuTaille() noexcept { return taille; }
+    Crans& cransTaille() noexcept { return taille; } // etape BA1 : 100 | 125 | 150 | 200 en cases (le coin regle le reste)
+    Crans& cransMode() noexcept { return mode; }
+    // Etape BA1 : les Preferences (roue de l'en-tete) et le mode Assigner (PALIER-5.md 8).
+    juce::Button& boutonPreferences() noexcept { return preferences; }
+    juce::Component& panneauPreferences() noexcept { return panneauPrefs; }
+    void ouvrirPreferences (bool ouvrir);
+    juce::Button& boutonAssigner() noexcept { return assignerMidi; }
+    void assigner (bool actif); // le mode Assigner : page Libre, chaque reglage clique va a la prochaine macro libre
+    bool assignerActif() const noexcept { return modeAssigner; }
+    juce::String texteAssigner() const; // la consigne du bandeau
+    void suivreAssignerPourTests() { suivreAssigner(); } // la minuterie ne tourne pas dans les tests
+    static constexpr int idTousLesRoles = 100; // menu "Joue" : le dernier article, "Tous les roles" (reglage sortie)
     juce::Slider& curseurEcoute() noexcept { return ecoute; }
     ListeProgressions& listeProgressions() noexcept { return liste; }
     // Etape X : forme du morceau, etiquettes de style de la banque.
@@ -691,6 +730,7 @@ public:
     static constexpr int largeurMin = 550, hauteurMin = 440; // echelleMin
     static constexpr int nbPaliers = 6;
     static constexpr float paliers[nbPaliers] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
+    static constexpr int premierPalierCase = 2, nbPaliersCases = 4; // etape BA1 : les cases 100, 125, 150, 200 %
     float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
     void choisirEchelle (float e);
     void releverTaille(); // le menu Taille montre le palier courant, ou la taille reglee au coin
@@ -710,7 +750,7 @@ private:
     PluginProcessor& processor;
     bool ready = false; // vrai une fois la taille gardee restauree
 
-    droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
+    LookCompost look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
     Contenu contenu;
 
     // Bandeau superieur (etape W, retours 1 et 2 du 04/12) : les reglages essentiels de l'instance, discrets : Chef ou
@@ -722,8 +762,25 @@ private:
     int joueVu = -1, porteesJoueVues = -1;
     // Etape AB2 (PALIER-5.md 3.2) : "Plus" ouvre les reglages avances du role affiche, sur une rangee sous les autres.
     juce::TextButton plus;
-    juce::ComboBox taille;
+    Crans taille; // etape BA1 : en cases, 100 a 200 % ; le coin regle entre les paliers (50 a 200 %)
     juce::Rectangle<int> zoneEtat, zoneCasque;
+    // Etape BA1 : en-tete d'une ligne. La roue des Preferences (Port MIDI, Chiffrage, Critique, Croches, Groove, le mode
+    // Assigner), un panneau flottant ; la bulle du nombre de pupitres sur "Pupitre".
+    juce::ShapeButton preferences { "preferences", droz::ui::colours::dim, droz::ui::colours::text, droz::ui::colours::text };
+    struct PanneauPrefs final : juce::Component
+    {
+        std::vector<std::pair<juce::String, juce::Component*>> libelles; // intitule au-dessus de chaque controle
+        juce::String titre;
+        void paint (juce::Graphics&) override;
+    };
+    PanneauPrefs panneauPrefs;
+    juce::TextButton assignerMidi, assignerFini;
+    bool modeAssigner = false;
+    int macroEnAttente = -1;   // la macro qui apprend
+    int derniereAssignee = -1; // la derniere macro qui a pris un reglage (consigne du bandeau)
+    juce::Rectangle<int> zoneAssigner, zoneBulle;
+    void suivreAssigner(); // minuterie : la macro suivante apprend
+    void placerPreferences();
     juce::ComboBox tonique, gamme;
     // Etiquettes de style de la banque (etape X, retour 4 de Fx sur la 0.1.5 et 6 sur la 0.1.10 ; PALIER-4.md 4.4) :
     // une par style pesable, dans l'ordre de stylesPeses ; allumee = son poids n'est pas nul. Elles ne sont que les

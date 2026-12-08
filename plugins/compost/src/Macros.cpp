@@ -78,6 +78,9 @@ Macros::Macros (juce::AudioProcessor& p) : processor (p)
     }
     for (int k = 0; k < nbPages; ++k)
         pages[static_cast<size_t> (k)] = pageParDefaut (k);
+    // Etape BA1 (PALIER-5.md 8, "Macros") : une instance neuve ouvre la page Libre (Macro 1 a 8, a assigner). Un etat
+    // relu garde sa page ; un etat d'avant XM (sans macros) reste sur Jeu (lire).
+    pageCourante = pageLibre;
     for (int k = 0; k < nb; ++k)
         recaler (k);
     publierPlan();
@@ -471,6 +474,9 @@ juce::String Macros::nomDe (int k) const
         return m.nom;
     if (m.cibles.size() == 1)
         return nomReglage (m.cibles.front().id);
+    // Etape BA1 (PALIER-5.md 8) : la macro prend le nom de ce qu'on lui assigne, meme a plusieurs reglages.
+    if (m.cibles.size() > 1)
+        return nomReglage (m.cibles.front().id) + " +" + juce::String (static_cast<int> (m.cibles.size()) - 1);
     return "Macro " + juce::String (k + 1);
 }
 
