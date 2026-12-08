@@ -2512,6 +2512,23 @@ void PluginEditor::menuEmplacement (int e)
         liste.addItem (-1, T ("Aucun plugin VST3 trouvé dans les dossiers habituels"), false);
     liste.addSeparator();
     liste.addItem (2, T ("Parcourir…"));
+    // v0.7.1 : les dossiers ou Courbes cherche, et ceux qu'on ajoute (VST3 installes ailleurs).
+    juce::PopupMenu dossiers;
+    const auto cherches = Hote::dossiersRecherche();
+    const auto ajoutes = Hote::dossiersAjoutes();
+    for (const auto& d : cherches)
+        dossiers.addItem (-1, d.getFullPathName(), false);
+    dossiers.addSeparator();
+    dossiers.addItem (4, T ("Ajouter un dossier VST3…"));
+    if (! ajoutes.isEmpty())
+    {
+        juce::PopupMenu retirer;
+        for (int i = 0; i < ajoutes.size(); ++i)
+            retirer.addItem (1000 + i, ajoutes[i]);
+        dossiers.addSubMenu (T ("Ne plus chercher dans"), retirer);
+    }
+    liste.addSubMenu (T ("Dossiers de recherche"), dossiers);
+    liste.addItem (5, T ("Chercher à nouveau (plugin installé depuis)"));
     const bool occupe = processor.hote.occupe (e) || processor.hote.manquant (e);
     if (processor.hote.occupe (e))
         menu.addItem (1, T ("Ouvrir la fenêtre"));
@@ -2522,9 +2539,36 @@ void PluginEditor::menuEmplacement (int e)
     }
     else
         menu = liste;
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (emplacements[static_cast<size_t> (e)]), [this, e, paquets] (int choix)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (emplacements[static_cast<size_t> (e)]), [this, e, paquets, ajoutes] (int choix)
                         {
-                            if (choix == 1)
+                            if (choix == 5)
+                            {
+                                processor.hote.relireDossiers();
+                                message (juce::String (processor.hote.paquetsDisponibles().size()) + T (" plugins VST3 trouvés."));
+                                menuEmplacement (e);
+                            }
+                            else if (choix >= 1000 && choix - 1000 < ajoutes.size())
+                            {
+                                Hote::retirerDossier (ajoutes[choix - 1000]);
+                                processor.hote.relireDossiers();
+                            }
+                            else if (choix == 4)
+                            {
+                                choixFichier = std::make_unique<juce::FileChooser> (T ("Dossier où sont tes VST3"), juce::File());
+                                choixFichier->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                                                           [this, e] (const juce::FileChooser& fc)
+                                                           {
+                                                               const auto d = fc.getResult();
+                                                               if (! d.isDirectory())
+                                                                   return;
+                                                               Hote::ajouterDossier (d);
+                                                               processor.hote.relireDossiers();
+                                                               message (juce::String (processor.hote.paquetsDisponibles().size())
+                                                                        + T (" plugins VST3 trouvés. Ce dossier est retenu pour la suite."));
+                                                               menuEmplacement (e);
+                                                           });
+                            }
+                            else if (choix == 1)
                                 processor.hote.ouvrirFenetre (e);
                             else if (choix == 3)
                             {

@@ -62,6 +62,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - Partie vide choisie (automation, bouton) : rien ne change. Partie enregistrée avec moins de courbes ouvertes qu'aujourd'hui : les courbes en plus continuent leur route.
 - Ensemble (preset de tout Courbes) : courbes, seeds, réglages, rôles, parties, motifs épinglés. La chaîne hébergée, les cibles Map, la Sortie CC, le numéro et le canal de CC ne bougent pas. Fichier illisible : message, rien ne change.
 - Annuler / Rétablir (Ctrl+Z, Ctrl+Maj+Z) : 60 pas, pour les courbes et tous les réglages, gardés quand on ferme la fenêtre (pas avec le projet). La chaîne hébergée n'est pas concernée. Une modification d'automation par le DAW compte aussi comme un pas.
+- VST3 installés hors du dossier standard : Courbes cherche aussi dans le dossier choisi dans le Droz Software Center et dans les dossiers ajoutés à la main (menu d'un emplacement > Dossiers de recherche), retenus pour tous les projets. « Chercher à nouveau » relit les dossiers après une installation. Les appareils natifs du DAW (Bitwig, Ableton) ne sont pas des VST3 : ils n'apparaissent jamais.
 - Plugin hébergé chargé ou retiré pendant la lecture : la chaîne est échangée sans attendre côté audio ; au pire un bloc de silence.
 
 ## Qualite attendue

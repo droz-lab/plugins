@@ -147,6 +147,12 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   - Appareils natifs de Bitwig (Tool...) : impossible directement depuis un VST3. Chemin : Sortie CC + modulateur
     « MIDI » de Bitwig sur l'appareil (son apprentissage accepte un CC venant d'un autre plugin). Pas vérifié en vrai.
 
+- v0.7.1 (2026-12-08) : Zomban ne trouvait pas tous ses VST3 (ceux de Droz Lab notamment) dans Courbes.
+  Courbes ne fouillait que les dossiers VST3 par défaut de JUCE ; le Software Center peut installer ailleurs.
+  Ajouté : dossier du Software Center (DrozSoftwareCenter.settings, clé dossierVst3, et registre
+  HKLM\Software\DrozLab\DossierVST3), dossiers ajoutés à la main (Droz/DrozCourbes.settings, clé dossiers_vst3),
+  « Chercher à nouveau ». Le binaire rangé dans un paquet n'est plus compté comme un plugin de plus.
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.

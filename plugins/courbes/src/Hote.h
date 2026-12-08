@@ -28,6 +28,13 @@ public:
     //== Fil de l'interface ======================================================================
     /** Les paquets .vst3 des dossiers habituels du systeme (sans Courbes lui-meme). */
     juce::Array<juce::File> paquetsDisponibles();
+    /** v0.7.1 : ou chercher : dossiers VST3 du systeme, celui du Droz Software Center, ceux ajoutes a la main. */
+    static juce::Array<juce::File> dossiersRecherche();
+    static juce::StringArray dossiersAjoutes();
+    static void ajouterDossier (const juce::File& dossier);
+    static void retirerDossier (const juce::String& chemin);
+    /** Relit les dossiers au prochain appel de paquetsDisponibles(). */
+    void relireDossiers() noexcept { paquetsLus = false; }
     /** Charge le premier plugin du paquet dans l'emplacement `e`. Faux (et `erreur` remplie) si impossible. */
     bool chargerFichier (int e, const juce::File& paquet, juce::String& erreur);
     bool chargerDescription (int e, const juce::PluginDescription&, const juce::MemoryBlock* etat, juce::String& erreur);
