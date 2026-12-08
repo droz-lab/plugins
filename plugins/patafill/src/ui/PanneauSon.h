@@ -30,7 +30,7 @@ private:
     PluginProcessor& proc;
     Selection& selection;
     std::vector<Champ> champs;
-    std::vector<std::unique_ptr<droz::ui::Knob>> potards;
+    std::vector<std::unique_ptr<pf::look::Knob>> potards;
     juce::ComboBox filtre;
     juce::TextButton ecouter { u8 ("Écouter") };
     bool miseAJour = false;

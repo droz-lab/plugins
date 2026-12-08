@@ -1,4 +1,6 @@
-// Kit d'usine : sons de batterie synthetises (aucun sample sous droits), pour que le plugin joue des son ouverture.
+// Kit d'usine : one-shots tires des boucles de yoy (faites maison, droits cedes au projet), ranges en FLAC dans
+// kit/ et compiles dans le plugin. L'audio se lit cote Pool (JUCE) ; ici, seulement la liste.
+// Sons synthetises : servent aux tests (positions et tags connus d'avance), plus au kit.
 #pragma once
 
 #include "Types.h"
@@ -14,10 +16,13 @@ struct SonUsine
     Tag tag;
 };
 
-inline constexpr int nbSonsUsine = 7;
+inline constexpr int nbSonsUsine = 18;
 const SonUsine& sonUsine (int index) noexcept;
 int indexUsine (const char* id) noexcept; // -1 si inconnu
 
-/** Synthese deterministe d'un son du kit, mono, a 48 kHz. */
-std::vector<float> synthetiserUsine (int index, double sr = 48000.0);
+/** Sons synthetises pour les tests : grosse caisse, caisse claire, tom haut, tom bas, charleston, cymbale, rim. */
+inline constexpr int nbSonsSynth = 7;
+Tag tagSynth (int index) noexcept;
+/** Synthese deterministe d'un son de test, mono. */
+std::vector<float> synthetiserSon (int index, double sr = 48000.0);
 } // namespace pf

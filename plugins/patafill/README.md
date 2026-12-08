@@ -26,7 +26,7 @@ Installe-le, relance Live.
 
 ## 2. Premier fill en une minute
 
-1. Glisse Patafill sur une piste MIDI. Le pool contient déjà un petit kit synthétisé (« Kit usine »).
+1. Glisse Patafill sur une piste MIDI. Le pool contient déjà le kit d'usine : 18 sons tirés des boucles de yoy.
 2. Clique **Generate** : un fill apparaît dans la grille et tu l'entends (prévisualisation).
 3. Dans un clip, pose une note (n'importe laquelle) là où le fill doit partir. Lance la lecture.
 4. Tourne **Densité** et **Complexité**, reclique Generate jusqu'à ce que ça te plaise, puis **Lock**.
@@ -90,13 +90,17 @@ Tous les réglages de Génération et du Master sont automatisables dans Live.
 
 ## 4. Choix faits sans consigne (à valider)
 
-- **Look** : la règle du dépôt impose l'habillage Droz commun (`droz::ui`). L'image « Pataphora » (fond bleu
-  étoilé, lettres or, spirale cyan) n'est donc pas appliquée ici. Elle peut devenir un thème de l'habillage commun,
-  à proposer dans une PR `commun:`.
+- **Look « Patafora »** (demandé par yoy) : fond bleu nuit étoilé, titre en lettres or creuses (police Cinzel
+  Decorative), textes en Federo, spirale cyan. Les deux polices sont libres (SIL OFL, dans `polices/`). Le cyan
+  marque ce qui joue (tête de lecture, coup joué), l'or ce qu'on règle. C'est une exception à l'habillage Droz
+  commun : l'outil du dépôt la signale, elle devra être admise par l'équipe avant la version 1.0.0.
 - **Limites du pool** : 64 sons, 60 s d'audio en tout, 30 s par fichier. Audio rangé en FLAC 24 bits dans l'état
   (environ moitié moins lourd qu'un WAV).
-- **Kit usine** : 7 sons synthétisés dans le plugin (aucun sample sous droits), pour que le plugin sonne dès
-  l'ouverture.
+- **Kit usine** : 18 one-shots extraits des 5 boucles de yoy (faites maison), choisis parmi les tranches de la
+  découpe automatique : 3 kicks, 4 snares, 5 toms, 2 hats, 2 cymbales, 2 percs. Début et fin adoucis, crête à
+  −1 dBFS, rangés en FLAC dans `kit/` (liste et origine : `kit/LISEZMOI.md`). Les sons du kit ne comptent pas dans
+  la limite de 60 s. Les tranches sont courtes (0,1 à 0,3 s) car les boucles sont denses : un coup est coupé par le
+  suivant.
 - **EQ, OTT et reverb** : ce sont les modules de CCB Rack (`plugins/CCB/ccb-rack/shared`), compilés tels quels,
   pas copiés.
 - **Saturation et clipper** : courbes douces avec anti-repliement (ADAA), pour éviter les aigus métalliques.

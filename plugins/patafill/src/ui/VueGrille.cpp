@@ -4,7 +4,7 @@
 
 namespace pf::ui
 {
-namespace c = droz::ui::colours;
+namespace c = pf::look::colours;
 
 VueGrille::VueGrille (PluginProcessor& p, Selection& s) : proc (p), selection (s)
 {
@@ -77,8 +77,8 @@ void VueGrille::draw (juce::Graphics& g, juce::Rectangle<float>, double)
         g.setColour (couleurTag (static_cast<Tag> (t)));
         g.fillEllipse (ligne.withWidth (8.0f).withSizeKeepingCentre (6.0f, 6.0f).translated (4.0f, 0.0f));
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (9.0f));
-        g.drawText (droz::ui::upper (u8 (nomTag (static_cast<Tag> (t)))), ligne.withTrimmedLeft (16.0f), juce::Justification::centredLeft);
+        g.setFont (pf::look::caps (9.0f));
+        g.drawText (pf::look::upper (u8 (nomTag (static_cast<Tag> (t)))), ligne.withTrimmedLeft (16.0f), juce::Justification::centredLeft);
         if (t > 0)
         {
             g.setColour (c::line.withAlpha (0.5f));
@@ -86,7 +86,7 @@ void VueGrille::draw (juce::Graphics& g, juce::Rectangle<float>, double)
         }
     }
     g.setColour (c::dim);
-    g.setFont (droz::ui::caps (9.0f));
+    g.setFont (pf::look::caps (9.0f));
     g.drawText ("ACCENTS", za.withX (za.getX() - largeurEtiquettes).withWidth (largeurEtiquettes).withTrimmedLeft (16.0f), juce::Justification::centredLeft);
 
     // Cases, temps, mesures.
@@ -99,7 +99,7 @@ void VueGrille::draw (juce::Graphics& g, juce::Rectangle<float>, double)
             g.fillRect (juce::Rectangle<float> (x - (m ? 1.0f : 0.5f), z.getY(), m ? 2.0f : 1.0f, za.getBottom() - z.getY()));
         }
 
-    // Coups : blancs (opacite = velocite x accent), orange quand ils jouent.
+    // Coups : couleur de leur tag (opacite = velocite x accent), cyan lumineux quand ils jouent.
     const double tete = proc.ticLecture();
     for (int i = 0; i < f.nbCoups; ++i)
     {
@@ -111,7 +111,12 @@ void VueGrille::draw (juce::Graphics& g, juce::Rectangle<float>, double)
         if (coup.fantome)
             r = r.withSizeKeepingCentre (r.getWidth(), r.getHeight() * 0.55f);
         const bool joue = tete >= coup.tic && tete < coup.tic + coup.duree;
-        const auto couleur = joue ? c::accent : c::text.withAlpha (0.25f + 0.75f * v);
+        const auto couleur = joue ? c::jeu : couleurTag (static_cast<Tag> (std::max (0, ligneDe (f, i)))).withAlpha (0.3f + 0.7f * v);
+        if (joue)
+        {
+            g.setColour (c::jeu.withAlpha (0.25f));
+            g.fillRoundedRectangle (r.expanded (3.0f), 4.0f);
+        }
         const int n = std::max (1, static_cast<int> (coup.ratchet));
         const float largeur = r.getWidth() / static_cast<float> (n);
         g.setColour (couleur);
@@ -148,8 +153,7 @@ void VueGrille::draw (juce::Graphics& g, juce::Rectangle<float>, double)
             else
                 p.lineTo (x, y);
         }
-        g.setColour (c::text);
-        g.strokePath (p, juce::PathStrokeType (droz::ui::metrics::stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        pf::look::traitLumineux (g, p, c::accent, 1.6f);
     }
 
     // Tete de lecture.
@@ -158,7 +162,9 @@ void VueGrille::draw (juce::Graphics& g, juce::Rectangle<float>, double)
         const float x = z.getX() + z.getWidth() * static_cast<float> (tete / f.tics);
         if (x <= z.getRight())
         {
-            g.setColour (c::accent);
+            g.setColour (c::jeu.withAlpha (0.18f));
+            g.fillRect (juce::Rectangle<float> (x - 4.0f, z.getY(), 8.0f, za.getBottom() - z.getY()));
+            g.setColour (c::jeu);
             g.fillRect (juce::Rectangle<float> (x - 1.0f, z.getY(), 2.0f, za.getBottom() - z.getY()));
         }
     }
@@ -166,13 +172,13 @@ void VueGrille::draw (juce::Graphics& g, juce::Rectangle<float>, double)
     if (f.nbCoups == 0)
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (13.0f));
+        g.setFont (pf::look::body (13.0f));
         g.drawText (u8 ("Fill vide : ajoute des sons au pool, puis Generate (ou une note MIDI)."), z, juce::Justification::centred);
     }
     if (! editable())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (9.0f));
+        g.setFont (pf::look::caps (9.0f));
         g.drawText (u8 ("FIGÉ (LOCK)"), z.withHeight (14.0f), juce::Justification::centredRight);
     }
 }

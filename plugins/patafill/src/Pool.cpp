@@ -4,6 +4,8 @@
 #include "moteur/Analyse.h"
 #include "moteur/KitUsine.h"
 
+#include <PatafillDonnees.h>
+
 #include <algorithm>
 
 namespace pf
@@ -57,6 +59,18 @@ bool decoderFlac (const juce::MemoryBlock& bloc, juce::AudioBuffer<float>& out, 
     r->read (&out, 0, static_cast<int> (r->lengthInSamples), 0, true, canaux > 1);
     sr = r->sampleRate;
     return true;
+}
+
+/** Audio d'un son du kit d'usine, depuis les ressources compilees (kit/<id>.flac). */
+bool lireUsine (int index, juce::AudioBuffer<float>& out, double& sr)
+{
+    int taille = 0;
+    const juce::String nom = juce::String (sonUsine (index).id) + "_flac";
+    const char* donnees = PatafillDonnees::getNamedResource (nom.toRawUTF8(), taille);
+    if (donnees == nullptr || taille <= 0)
+        return false;
+    juce::MemoryBlock bloc (donnees, static_cast<size_t> (taille));
+    return decoderFlac (bloc, out, sr) && out.getNumChannels() > 0;
 }
 
 juce::String coupesEnTexte (const std::vector<int>& c)
@@ -222,21 +236,20 @@ void Pool::ajouterUsine()
         const auto& u = sonUsine (i);
         if (source (u.id) != nullptr || nb() >= maxNbSons)
             continue; // deja la (bouton "Kit usine" appuye deux fois) ou pool plein
-        const auto v = synthetiserUsine (i, 48000.0);
         Source src;
         src.id = u.id;
         src.nom = juce::String::fromUTF8 (u.nom);
-        src.sr = 48000.0;
         src.usine = i;
-        src.audio = std::make_shared<juce::AudioBuffer<float>> (1, static_cast<int> (v.size()));
-        src.audio->copyFrom (0, 0, v.data(), static_cast<int> (v.size()));
+        src.audio = std::make_shared<juce::AudioBuffer<float>>();
+        if (! lireUsine (i, *src.audio, src.sr))
+            continue; // ressource absente : ne devrait pas arriver, le kit est compile dans le plugin
         sources.push_back (src);
 
         Son s;
         s.uid = nouvelUid();
         s.nom = src.nom;
         s.source = src.id;
-        s.fin = static_cast<int> (v.size());
+        s.fin = src.audio->getNumSamples();
         analyserSon (s);
         s.tag = u.tag; // le kit d'usine connait ses tags
         s.reglages = reglagesDeDepart (s.tag);
@@ -493,13 +506,11 @@ void Pool::charger (const juce::ValueTree& v, Remap& remap)
         s.usine = static_cast<int> (t.getProperty ("usine", -1));
         if (s.id.isEmpty())
             continue;
-        if (s.usine >= 0 && s.usine < nbSonsUsine)
-        {
-            const auto audio = synthetiserUsine (s.usine, 48000.0);
-            s.sr = 48000.0;
-            s.audio = std::make_shared<juce::AudioBuffer<float>> (1, static_cast<int> (audio.size()));
-            s.audio->copyFrom (0, 0, audio.data(), static_cast<int> (audio.size()));
-        }
+        // Son d'usine : retrouve par son identifiant (stable), relu depuis le kit compile dans le plugin.
+        s.usine = s.usine >= 0 ? indexUsine (s.id.toRawUTF8()) : -1;
+        auto lu = std::make_shared<juce::AudioBuffer<float>>();
+        if (s.usine >= 0 && lireUsine (s.usine, *lu, s.sr))
+            s.audio = lu;
         else
         {
             s.usine = -1;

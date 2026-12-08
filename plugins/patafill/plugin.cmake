@@ -10,6 +10,14 @@ target_sources(${cible} PRIVATE
   "${patafill_ccb}/dsp/reverb/HallEngine.cpp")
 target_include_directories(${cible} PRIVATE "${patafill_ccb}")
 
+# Donnees compilees dans le plugin : kit d'usine (one-shots tires des boucles de yoy, kit/LISEZMOI.md) et
+# polices de l'habillage Patafora (SIL OFL, polices/).
+file(GLOB patafill_kit CONFIGURE_DEPENDS "${dir}/kit/*.flac")
+juce_add_binary_data(patafill_donnees NAMESPACE PatafillDonnees HEADER_NAME PatafillDonnees.h
+  SOURCES ${patafill_kit} "${dir}/polices/CinzelDecorative-Regular.ttf" "${dir}/polices/Federo-Regular.ttf")
+set_target_properties(patafill_donnees PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
+target_link_libraries(${cible} PRIVATE patafill_donnees)
+
 # Lecture des MP3 dans le pool (decodeur JUCE), en plus de WAV, AIFF et FLAC.
 target_compile_definitions(${cible} PUBLIC JUCE_USE_MP3AUDIOFORMAT=1)
 

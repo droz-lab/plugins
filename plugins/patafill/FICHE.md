@@ -71,7 +71,8 @@ Autres pages (reglages automatisables aussi) :
 - Automation rapide d'un reglage : les reglages de generation servent au fill suivant ; ceux du master sont lisses.
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : les samples sont reechantillonnes a la lecture. Sortie
   stereo seulement.
-- Pool vide : kit d'usine synthetise (grosse caisse, caisse claire, deux toms, charleston, cymbale, percussion).
+- Pool a l'ouverture : kit d'usine de 18 one-shots tires des boucles de yoy (3 kicks, 4 snares, 5 toms, 2 hats,
+  2 cymbales, 2 percs), compiles dans le plugin (`kit/`).
   Tous les samples exclus : silence, rien ne plante.
 - Note relachee : le fill continue (one-shot). Nouvelle note : les voix en cours finissent, le fill repart.
 
@@ -86,7 +87,8 @@ Autres pages (reglages automatisables aussi) :
 ## Comment on verifie
 
 - Tests automatiques (`patafill_tests`) : meme seed = meme fill, decoupe sur une boucle synthetique (coupes au bon
-  endroit), rendu hors ligne (fini, non vide, sous 0 dBFS, meme rendu deux fois), tags du kit d'usine.
+  endroit), rendu hors ligne (fini, non vide, sous 0 dBFS, meme rendu deux fois), tags des sons synthetises de test,
+  kit d'usine lu en entier et tags retrouves a 70 % au moins.
 - Ecoute : rendus WAV du kit d'usine, sec (master eteint) et traite, a densite 30 et 80 %, complexite 20 et 80 %.
   Ecouter : la grosse caisse tombe sur les temps, les toms descendent, a densite basse le fill respire.
 - Dans Live : une note par mesure sur 8 mesures, en mode "nouveau fill" puis "rejouer", Lock, Drag vers l'arrangement.
@@ -101,8 +103,9 @@ Autres pages (reglages automatisables aussi) :
 ## Questions ouvertes
 
 - SUPPOSE : prenom du responsable = yoy (suite CCB, Ableton sous Windows).
-- SUPPOSE : habillage Droz (`droz::ui`) et non la DA Pataphora, comme l'impose CLAUDE.md ; la DA Pataphora est
-  proposee a part comme evolution de l'habillage commun.
+- DECIDE (yoy, 2026-12-08) : habillage Patafora (fond bleu nuit etoile, titre or Cinzel Decorative, Federo, spirale
+  cyan), exception a `droz::ui` assumee. Le Verdict le signale en alerte ; a regler avant la 1.0.0 (exception admise
+  dans la regle commune, ou theme commun).
 - SUPPOSE : limite du pool = 64 sons et 60 s d'audio au total, 30 s par fichier (l'etat du projet reste sous ~15 Mo).
 - SUPPOSE : decay de l'enveloppe = duree avant la chute (release), pas une pente vers un sustain.
 - SUPPOSE : le swing s'applique a la lecture (automatisable), pas a la generation ; rien en triolet.

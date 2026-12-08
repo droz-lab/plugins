@@ -12,15 +12,29 @@ namespace
 {
 constexpr double deuxPi = 6.283185307179586;
 
+// Origine : boucle de yoy, numero de tranche a la decoupe par defaut (sensibilite 0,5).
 const SonUsine sons[nbSonsUsine] = {
-    { "usine_kick", "Kick usine", Tag::kick },
-    { "usine_snare", "Snare usine", Tag::snare },
-    { "usine_tom_haut", "Tom haut usine", Tag::tom },
-    { "usine_tom_bas", "Tom bas usine", Tag::tom },
-    { "usine_hat", "Hat usine", Tag::hat },
-    { "usine_cymbale", "Cymbale usine", Tag::cymbale },
-    { "usine_rim", "Rim usine", Tag::perc },
+    { "kit_kick_1", "Kick 1", Tag::kick }, // Heavy_Rock_Fill_L-4_02, tranche 17
+    { "kit_kick_2", "Kick 2", Tag::kick }, // Heavy_Rock_Fill_L-4_02, tranche 11
+    { "kit_kick_3", "Kick 3", Tag::kick }, // Drum_Fill_12, tranche 3
+    { "kit_snare_1", "Snare 1", Tag::snare }, // Heavy_Rock_Fill_L-4_01, tranche 1
+    { "kit_snare_2", "Snare 2", Tag::snare }, // Heavy_Rock_Fill_L-4_02, tranche 18
+    { "kit_snare_3", "Snare 3", Tag::snare }, // Drum_Fill_12, tranche 8
+    { "kit_snare_4", "Snare 4", Tag::snare }, // Heavy_Rock_Fill_L-4_01, tranche 9
+    { "kit_tom_1", "Tom 1", Tag::tom }, // Drum_Fill_Tight (2), tranche 7
+    { "kit_tom_2", "Tom 2", Tag::tom }, // Drum_Fill_Tight (2), tranche 1
+    { "kit_tom_3", "Tom 3", Tag::tom }, // Heavy_Rock_Fill_L-4_02, tranche 14
+    { "kit_tom_4", "Tom 4", Tag::tom }, // Heavy_Rock_Fill_L-4_01, tranche 12
+    { "kit_tom_5", "Tom 5", Tag::tom }, // Heavy_Rock_Fill_L-4_01, tranche 13
+    { "kit_hat_1", "Hat 1", Tag::hat }, // Drum_Fill_Tight (2), tranche 8
+    { "kit_hat_2", "Hat 2", Tag::hat }, // Drum_Fill_Tight (1), tranche 3
+    { "kit_cymbale_1", "Cymbale", Tag::cymbale }, // Drum_Fill_Tight (1), tranche 0
+    { "kit_cymbale_2", "Crash final", Tag::cymbale }, // Drum_Fill_12, tranche 13
+    { "kit_perc_1", "Perc 1", Tag::perc }, // Drum_Fill_Tight (1), tranche 1
+    { "kit_perc_2", "Perc 2", Tag::perc }, // Drum_Fill_Tight (1), tranche 7
 };
+
+const Tag tagsSynth[nbSonsSynth] = { Tag::kick, Tag::snare, Tag::tom, Tag::tom, Tag::hat, Tag::cymbale, Tag::perc };
 
 /** Sinus dont la frequence glisse de f0 a f1 (temps `glisse` en s), enveloppe exponentielle. */
 void tonal (std::vector<float>& out, double sr, double f0, double f1, double glisse, double decay, float gain)
@@ -78,7 +92,12 @@ int indexUsine (const char* id) noexcept
     return -1;
 }
 
-std::vector<float> synthetiserUsine (int index, double sr)
+Tag tagSynth (int index) noexcept
+{
+    return tagsSynth[(index % nbSonsSynth + nbSonsSynth) % nbSonsSynth];
+}
+
+std::vector<float> synthetiserSon (int index, double sr)
 {
     auto duree = [sr] (double s) { return std::vector<float> (static_cast<size_t> (s * sr), 0.0f); };
     std::vector<float> v;

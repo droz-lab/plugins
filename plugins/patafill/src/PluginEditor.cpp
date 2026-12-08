@@ -1,8 +1,8 @@
 #include "PluginEditor.h"
 
 using pf::ui::u8;
-namespace c = droz::ui::colours;
-namespace m = droz::ui::metrics;
+namespace c = pf::look::colours;
+namespace m = pf::look::metrics;
 
 namespace
 {
@@ -30,10 +30,10 @@ void BoutonGlisser::paint (juce::Graphics& g)
     const auto r = getLocalBounds().toFloat().reduced (0.5f);
     g.setColour (enCours ? c::accent : c::panel);
     g.fillRoundedRectangle (r, m::corner);
-    g.setColour (enCours ? c::accent : c::dim);
-    g.drawRoundedRectangle (r, m::corner, 1.0f);
-    g.setColour (enCours ? c::background : c::text);
-    g.setFont (droz::ui::caps (10.0f));
+    g.setColour (c::accent);
+    g.drawRoundedRectangle (r, m::corner, enCours ? 1.0f : 1.4f);
+    g.setColour (enCours ? c::background : c::accent);
+    g.setFont (pf::look::caps (10.0f));
     g.drawText ("DRAG", getLocalBounds(), juce::Justification::centred);
 }
 
@@ -70,9 +70,9 @@ void BoutonGlisser::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-droz::ui::Knob& Contenu::potard (const char* id, const char* nom, const char* aide, const char* suffixe, bool petit)
+pf::look::Knob& Contenu::potard (const char* id, const char* nom, const char* aide, const char* suffixe, bool petit)
 {
-    potards.push_back (std::make_unique<droz::ui::Knob> (u8 (nom), u8 (aide) + u8 (" Double-clic : valeur par défaut."), u8 (suffixe)));
+    potards.push_back (std::make_unique<pf::look::Knob> (u8 (nom), u8 (aide) + u8 (" Double-clic : valeur par défaut."), u8 (suffixe)));
     auto& k = *potards.back();
     if (petit)
         k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, pf::ui::petitLarge, 16);
@@ -90,7 +90,7 @@ void Contenu::liste (juce::ComboBox& cb, const char* id, const char* aide)
     addAndMakeVisible (cb);
 }
 
-void Contenu::module (const char* titre, const char* idMarche, std::vector<droz::ui::Knob*> ks)
+void Contenu::module (const char* titre, const char* idMarche, std::vector<pf::look::Knob*> ks)
 {
     Module mo;
     mo.titre = u8 (titre);
@@ -120,7 +120,7 @@ Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p
     attacheVerrou = std::make_unique<AttacheBouton> (proc.apvts, pf::ids::verrou, verrou);
     seed.setInputRestrictions (6, "0123456789");
     seed.setJustification (juce::Justification::centred);
-    seed.setFont (droz::ui::body (13.0f));
+    seed.setFont (pf::look::body (13.0f));
     seed.setTooltip (u8 ("Seed du fill. Tape un nombre puis Entrée pour retrouver ce fill (mêmes réglages, même pool)."));
     seed.onReturnKey = [this] {
         if (seed.getText().isNotEmpty())
@@ -180,19 +180,19 @@ Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p
     // Master, dans l'ordre du signal.
     module ("Transient", pf::ids::tsOn, { &potard (pf::ids::tsAttaque, "Attaque", "Renforce (+) ou adoucit (-) les attaques.", " %", true),
                                           &potard (pf::ids::tsMaintien, "Maintien", "Allonge (+) ou raccourcit (-) le corps des sons.", " %", true) });
-    module ("EQ", pf::ids::eqOn, { &potard (pf::ids::eqCoupeBas, "Coupe-bas", "Filtre coupe-bas de l'EQ (CCB Rack). 20 Hz : coupé.", "", true),
+    module ("EQ", pf::ids::eqOn, { &potard (pf::ids::eqCoupeBas, "Graves", "Coupe les graves sous cette fréquence (filtre coupe-bas de l'EQ, CCB Rack). 20 Hz : rien n'est coupé.", "", true),
                                    &potard (pf::ids::eqB1Freq, "B1 fréq", "Fréquence de la première cloche.", "", true),
                                    &potard (pf::ids::eqB1Gain, "B1 gain", "Gain de la première cloche.", " dB", true),
                                    &potard (pf::ids::eqB2Freq, "B2 fréq", "Fréquence de la deuxième cloche.", "", true),
                                    &potard (pf::ids::eqB2Gain, "B2 gain", "Gain de la deuxième cloche.", " dB", true),
-                                   &potard (pf::ids::eqCoupeHaut, "Coupe-haut", "Filtre coupe-haut de l'EQ. 20 kHz : coupé.", "", true) });
+                                   &potard (pf::ids::eqCoupeHaut, "Aigus", "Coupe les aigus au-dessus de cette fréquence (filtre coupe-haut de l'EQ). 20 kHz : rien n'est coupé.", "", true) });
     module ("Compresseur", pf::ids::compOn, { &potard (pf::ids::compSeuil, "Seuil", "Seuil du compresseur de bus.", " dB", true),
                                               &potard (pf::ids::compRatio, "Ratio", "Taux de compression.", ":1", true),
                                               &potard (pf::ids::compAttaque, "Attaque", "Temps d'attaque : lent = les transitoires passent.", " ms", true),
                                               &potard (pf::ids::compRelache, "Relâche", "Temps de relâchement.", " ms", true),
                                               &potard (pf::ids::compGain, "Gain", "Gain de compensation.", " dB", true) });
     module ("OTT", pf::ids::ottOn, { &potard (pf::ids::ottMix, "Mix", "Dosage de l'OTT (multibande du CCB Rack), en parallèle.", " %", true),
-                                     &potard (pf::ids::ottProfondeur, "Profondeur", "De la compression multibande classique à l'écrasement façon OTT.", " %", true) });
+                                     &potard (pf::ids::ottProfondeur, "Force", "De la compression multibande classique à l'écrasement façon OTT.", " %", true) });
     module ("Saturation", pf::ids::satOn, { &potard (pf::ids::satDrive, "Drive", "Quantité de saturation (tanh, anti-repliement par antidérivée).", " dB", true),
                                             &potard (pf::ids::satMix, "Mix", "Dosage de la saturation.", " %", true) });
     module ("Reverb", pf::ids::revOn, { &potard (pf::ids::revDuree, "Durée", "Durée de la reverb (CCB Rack).", " s", true),
@@ -254,8 +254,16 @@ void Contenu::timerCallback()
 
 void Contenu::paint (juce::Graphics& g)
 {
-    g.fillAll (c::background);
-    auto zone = droz::ui::drawHeader (g, getLocalBounds(), "Patafill", JucePlugin_VersionString);
+    // Fond etoile : dessine une fois (taille de base), recopie a chaque image.
+    if (! fond.isValid())
+    {
+        fond = juce::Image (juce::Image::RGB, largeur * 2, hauteur * 2, false);
+        juce::Graphics gf (fond);
+        gf.addTransform (juce::AffineTransform::scale (2.0f));
+        pf::look::drawFond (gf, { 0, 0, largeur, hauteur });
+    }
+    g.drawImage (fond, getLocalBounds().toFloat());
+    auto zone = pf::look::drawHeader (g, getLocalBounds(), "Patafill", JucePlugin_VersionString);
 
     // Pied : tempo, signature, fill, message.
     const auto& f = proc.fillCourant();
@@ -265,21 +273,21 @@ void Contenu::paint (juce::Graphics& g)
                         + u8 (" coups, seed ") + juce::String (static_cast<int> (f.seed)) + (f.mutation != 0 ? u8 (" (mutée)") : juce::String());
     if (message.isNotEmpty())
         pied << u8 ("  ·  ") << message;
-    droz::ui::drawFooter (g, zone, pied);
+    pf::look::drawFooter (g, zone, pied);
 
     // Libelles de la barre.
     g.setColour (c::dim);
-    g.setFont (droz::ui::caps (9.0f));
+    g.setFont (pf::look::caps (9.0f));
     g.drawText ("SEED", seed.getBounds().withX (seed.getX() - 40).withWidth (36), juce::Justification::centredRight);
-    g.setFont (droz::ui::body (11.0f));
+    g.setFont (pf::look::body (11.0f));
     g.drawText (juce::String (proc.positionHistorique() + 1) + " / " + juce::String (proc.tailleHistorique()),
                 refaire.getBounds().withX (refaire.getRight() + 4).withWidth (52), juce::Justification::centredLeft);
 
     // Generation.
-    auto gen = droz::ui::drawPanel (g, zGeneration, u8 ("Génération"));
+    auto gen = pf::look::drawPanel (g, zGeneration, u8 ("Génération"));
     juce::ignoreUnused (gen);
     g.setColour (c::dim);
-    g.setFont (droz::ui::caps (9.0f));
+    g.setFont (pf::look::caps (9.0f));
     for (auto* cb : { &grilleChoix, &longueur, &ratchetMax })
     {
         const juce::String t = cb == &grilleChoix ? "GRILLE" : cb == &longueur ? "LONGUEUR" : "RATCHETS MAX";
@@ -288,10 +296,10 @@ void Contenu::paint (juce::Graphics& g)
 
     // Master.
     for (const auto& mo : modules)
-        droz::ui::drawPanel (g, mo.zone);
-    droz::ui::drawPanel (g, zoneGlobal, "Sortie");
+        pf::look::drawPanel (g, mo.zone);
+    pf::look::drawPanel (g, zoneGlobal, "Sortie");
     g.setColour (c::dim);
-    g.setFont (droz::ui::caps (9.0f));
+    g.setFont (pf::look::caps (9.0f));
     g.drawText (u8 ("CHAÎNE MASTER  →  DANS L'ORDRE DU SIGNAL"), zMaster.withHeight (12).translated (0, -11), juce::Justification::centredRight);
 }
 
@@ -405,7 +413,7 @@ void PluginEditor::resized()
         processor.editorHeight = getHeight();
     }
     // Ratio fixe : le contenu garde sa taille de base et se met a l'echelle, centre (docs/PIEGES.md).
-    const float s = droz::ui::scaleFor (getLocalBounds(), Contenu::largeur, Contenu::hauteur);
+    const float s = pf::look::scaleFor (getLocalBounds(), Contenu::largeur, Contenu::hauteur);
     contenu.setBounds (0, 0, Contenu::largeur, Contenu::hauteur);
     const float dx = (static_cast<float> (getWidth()) - Contenu::largeur * s) * 0.5f;
     const float dy = (static_cast<float> (getHeight()) - Contenu::hauteur * s) * 0.5f;

@@ -5,7 +5,7 @@
 #include "ui/VueGrille.h"
 #include "ui/VuePool.h"
 
-#include <droz/ui.h>
+#include "ui/Patafora.h"
 
 /** Bouton a glisser dans l'arrangement : rend le fill en WAV puis lance le glisser-deposer du fichier. */
 class BoutonGlisser final : public juce::Component, public juce::SettableTooltipClient
@@ -44,14 +44,14 @@ private:
         juce::String titre;
         std::unique_ptr<juce::ToggleButton> marche;
         std::unique_ptr<AttacheBouton> attache;
-        std::vector<droz::ui::Knob*> potards;
+        std::vector<pf::look::Knob*> potards;
         juce::Rectangle<int> zone;
     };
 
     void timerCallback() override;
-    droz::ui::Knob& potard (const char* id, const char* nom, const char* aide, const char* suffixe = "", bool petit = false);
+    pf::look::Knob& potard (const char* id, const char* nom, const char* aide, const char* suffixe = "", bool petit = false);
     void liste (juce::ComboBox& cb, const char* id, const char* aide);
-    void module (const char* titre, const char* idMarche, std::vector<droz::ui::Knob*> potards);
+    void module (const char* titre, const char* idMarche, std::vector<pf::look::Knob*> potards);
     void majEtats();
     void montrer (const juce::String& m);
 
@@ -70,15 +70,16 @@ private:
     std::unique_ptr<AttacheBouton> attacheVerrou;
     std::vector<std::unique_ptr<AttacheListe>> attachesListes;
 
-    std::vector<std::unique_ptr<droz::ui::Knob>> potards;
+    std::vector<std::unique_ptr<pf::look::Knob>> potards;
     std::vector<std::unique_ptr<Attache>> attaches;
-    std::vector<droz::ui::Knob*> generation;
-    droz::ui::Knob* mixGlobal = nullptr;
-    droz::ui::Knob* sortieGlobale = nullptr;
+    std::vector<pf::look::Knob*> generation;
+    pf::look::Knob* mixGlobal = nullptr;
+    pf::look::Knob* sortieGlobale = nullptr;
     std::vector<Module> modules;
     juce::Rectangle<int> zoneGeneration, zoneMaster, zoneGlobal;
 
     std::unique_ptr<juce::FileChooser> choix;
+    juce::Image fond;
     juce::String message;
     int messageAge = 0;
     int versionPool = -1;
@@ -99,7 +100,7 @@ public:
 private:
     PluginProcessor& processor;
     bool ready = false;
-    droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
+    pf::look::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
     Contenu contenu { processor };
     juce::TooltipWindow tooltips { this };
 

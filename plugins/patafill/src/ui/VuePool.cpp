@@ -2,7 +2,7 @@
 
 namespace pf::ui
 {
-namespace c = droz::ui::colours;
+namespace c = pf::look::colours;
 
 //==============================================================================
 /** Une ligne du pool : ecoute, pastille et nom, tag, genre, poids, exclusion, suppression. */
@@ -77,7 +77,7 @@ public:
         const bool choisi = selection.son == index;
         auto r = getLocalBounds();
         g.setColour (choisi ? c::line : c::panel);
-        g.fillRoundedRectangle (r.toFloat().reduced (0.5f), droz::ui::metrics::corner);
+        g.fillRoundedRectangle (r.toFloat().reduced (0.5f), pf::look::metrics::corner);
         auto jeu = r.removeFromLeft (22).toFloat().withSizeKeepingCentre (9.0f, 10.0f);
         juce::Path tri;
         tri.addTriangle (jeu.getX(), jeu.getY(), jeu.getX(), jeu.getBottom(), jeu.getRight(), jeu.getCentreY());
@@ -87,7 +87,7 @@ public:
         g.setColour (couleurTag (tagSon));
         g.fillEllipse (pastille);
         g.setColour (genreSon == static_cast<int> (Genre::boucle) ? c::dim : c::text);
-        g.setFont (droz::ui::body (13.0f));
+        g.setFont (pf::look::body (13.0f));
         const juce::String prefixe = genreSon == static_cast<int> (Genre::tranche) ? u8 ("  · ") : juce::String();
         g.drawText (prefixe + nom, r.removeFromLeft (largeurNom).reduced (4, 0), juce::Justification::centredLeft, true);
     }
@@ -149,7 +149,7 @@ VueOnde::VueOnde (PluginProcessor& p, Selection& s) : proc (p), selection (s)
 
 juce::Rectangle<int> VueOnde::zoneOnde() const
 {
-    auto r = getLocalBounds().reduced (droz::ui::metrics::gap);
+    auto r = getLocalBounds().reduced (pf::look::metrics::gap);
     r.removeFromTop (18);
     r.removeFromBottom (32);
     return r;
@@ -229,13 +229,13 @@ int VueOnde::coupeProche (float x) const
 
 void VueOnde::paint (juce::Graphics& g)
 {
-    auto inner = droz::ui::drawPanel (g, getLocalBounds(), index >= 0 ? u8 ("Forme d'onde · ") + nom : u8 ("Forme d'onde"));
+    auto inner = pf::look::drawPanel (g, getLocalBounds(), index >= 0 ? u8 ("Forme d'onde · ") + nom : u8 ("Forme d'onde"));
     juce::ignoreUnused (inner);
     const auto z = zoneOnde();
     if (index < 0 || mini.empty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (13.0f));
+        g.setFont (pf::look::body (13.0f));
         g.drawText (u8 ("Choisis un son du pool pour voir sa forme d'onde."), z, juce::Justification::centred);
         return;
     }
@@ -253,28 +253,28 @@ void VueOnde::paint (juce::Graphics& g)
             const float x = xDe (coupes[k]);
             g.setColour (static_cast<int> (k) == glisse ? c::accent : c::dim);
             g.fillRect (juce::Rectangle<float> (x - 1.0f, static_cast<float> (z.getY()), 2.0f, static_cast<float> (z.getHeight())));
-            g.setFont (droz::ui::body (11.0f));
+            g.setFont (pf::look::body (11.0f));
             g.drawText (juce::String (static_cast<int> (k) + 1), juce::Rectangle<float> (x + 3.0f, static_cast<float> (z.getY()), 24.0f, 12.0f),
                         juce::Justification::centredLeft);
         }
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (11.0f));
-        g.drawText (u8 ("Sensibilité"), getLocalBounds().reduced (droz::ui::metrics::gap).removeFromBottom (24).removeFromLeft (70),
+        g.setFont (pf::look::body (11.0f));
+        g.drawText (u8 ("Sensibilité"), getLocalBounds().reduced (pf::look::metrics::gap).removeFromBottom (24).removeFromLeft (70),
                     juce::Justification::centredLeft);
     }
     else
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (11.0f));
+        g.setFont (pf::look::body (11.0f));
         const juce::String t = genre == static_cast<int> (Genre::tranche) ? u8 ("Tranche d'une boucle : ses coupes se règlent sur la boucle.")
                                                                           : u8 ("One-shot : joué en entier. Passe-le en boucle pour le découper.");
-        g.drawText (t, getLocalBounds().reduced (droz::ui::metrics::gap).removeFromBottom (24), juce::Justification::centredLeft);
+        g.drawText (t, getLocalBounds().reduced (pf::look::metrics::gap).removeFromBottom (24), juce::Justification::centredLeft);
     }
 }
 
 void VueOnde::resized()
 {
-    auto bas = getLocalBounds().reduced (droz::ui::metrics::gap).removeFromBottom (24);
+    auto bas = getLocalBounds().reduced (pf::look::metrics::gap).removeFromBottom (24);
     bas.removeFromLeft (74);
     redecouper.setBounds (bas.removeFromRight (110));
     bas.removeFromRight (10);
@@ -399,22 +399,22 @@ void VuePool::rafraichir()
 void VuePool::paint (juce::Graphics& g)
 {
     auto gauche = getLocalBounds().withWidth (getWidth() * 55 / 100);
-    droz::ui::drawPanel (g, gauche, "Pool");
+    pf::look::drawPanel (g, gauche, "Pool");
     const auto& pool = proc.pool();
     g.setColour (c::dim);
-    g.setFont (droz::ui::body (11.0f));
+    g.setFont (pf::look::body (11.0f));
     const auto info = juce::String (pool.nb()) + " / 64 sons  ·  " + juce::String (pool.secondesTotal(), 1).replace (".", ",")
                       + " / 60 s  " + u8 ("·  glisse des WAV, AIFF, FLAC, MP3 ici");
-    g.drawText (info, gauche.reduced (droz::ui::metrics::gap).removeFromTop (14).withTrimmedLeft (44), juce::Justification::centredLeft);
+    g.drawText (info, gauche.reduced (pf::look::metrics::gap).removeFromTop (14).withTrimmedLeft (44), juce::Justification::centredLeft);
     if (pool.nb() == 0)
     {
-        g.setFont (droz::ui::body (13.0f));
+        g.setFont (pf::look::body (13.0f));
         g.drawText (u8 ("Pool vide : glisse des sons ici, ou remets le kit d'usine."), defilement.getBounds(), juce::Justification::centred);
     }
     if (survol)
     {
         g.setColour (c::accent);
-        g.drawRoundedRectangle (gauche.toFloat().reduced (1.0f), droz::ui::metrics::corner, droz::ui::metrics::stroke);
+        g.drawRoundedRectangle (gauche.toFloat().reduced (1.0f), pf::look::metrics::corner, pf::look::metrics::stroke);
     }
 }
 
@@ -422,9 +422,9 @@ void VuePool::resized()
 {
     auto r = getLocalBounds();
     auto gauche = r.removeFromLeft (getWidth() * 55 / 100);
-    r.removeFromLeft (droz::ui::metrics::gap);
+    r.removeFromLeft (pf::look::metrics::gap);
     onde.setBounds (r);
-    auto inner = gauche.reduced (droz::ui::metrics::gap);
+    auto inner = gauche.reduced (pf::look::metrics::gap);
     auto haut = inner.removeFromTop (18);
     usine.setBounds (haut.removeFromRight (84).withHeight (18));
     haut.removeFromRight (6);

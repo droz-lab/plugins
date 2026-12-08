@@ -178,7 +178,7 @@ void testDecoupe()
     boucle.clear();
     for (int k = 0; k < 8; ++k)
     {
-        const auto v = pf::synthetiserUsine (sons[k], sr);
+        const auto v = pf::synthetiserSon (sons[k], sr);
         for (size_t i = 0; i < v.size() && positions[k] + static_cast<int> (i) < 96000; ++i)
             boucle.addSample (0, positions[k] + static_cast<int> (i), v[i] * 0.8f);
     }
@@ -201,7 +201,10 @@ void testDecoupe()
             ecartMax = std::max (ecartMax, static_cast<float> (meilleur) * 1000.0f / static_cast<float> (sr));
         }
     }
-    verifie (trouves == 7, "coupes sur les transitoires (a 5 ms pres)", juce::String (trouves) + " / 7, ecart max " + juce::String (ecartMax, 2) + " ms");
+    juce::String liste;
+    for (int c : coupes)
+        liste << " " << c;
+    verifie (trouves == 7, "coupes sur les transitoires (a 5 ms pres)", juce::String (trouves) + " / 7, ecart max " + juce::String (ecartMax, 2) + " ms" + (trouves == 7 ? juce::String() : " :" + liste));
     verifie (static_cast<int> (coupes.size()) <= 10, "pas de coupes en trop (sensibilite moyenne)", juce::String (static_cast<int> (coupes.size())) + " coupes");
 
     const auto peu = pf::detecterTransitoires (boucle.getReadPointer (0), 96000, sr, 0.0f);
@@ -228,7 +231,7 @@ void testDecoupe()
     verifie (! photo->info.sons[0].tirable && photo->info.sons[1].tirable, "la boucle entiere n'est pas tiree, ses tranches oui");
 
     // Un one-shot n'est pas pris pour une boucle.
-    const auto kick = pf::synthetiserUsine (0, sr);
+    const auto kick = pf::synthetiserSon (0, sr);
     juce::AudioBuffer<float> k (1, static_cast<int> (kick.size()));
     k.copyFrom (0, 0, kick.data(), static_cast<int> (kick.size()));
     pf::Pool p2;
@@ -239,19 +242,46 @@ void testDecoupe()
 //==============================================================================
 void testTags()
 {
-    std::printf ("Tags automatiques (kit d'usine)\n");
-    const pf::Tag attendus[pf::nbSonsUsine] = { pf::Tag::kick, pf::Tag::snare, pf::Tag::tom, pf::Tag::tom, pf::Tag::hat, pf::Tag::cymbale, pf::Tag::perc };
+    std::printf ("Tags automatiques\n");
     int bons = 0;
     juce::String detail;
-    for (int i = 0; i < pf::nbSonsUsine; ++i)
+    for (int i = 0; i < pf::nbSonsSynth; ++i)
     {
-        const auto v = pf::synthetiserUsine (i, 48000.0);
+        const auto v = pf::synthetiserSon (i, 48000.0);
         const auto c = pf::analyser (v.data(), static_cast<int> (v.size()), 48000.0);
         const auto t = pf::classer (c);
-        bons += t == attendus[i] ? 1 : 0;
-        detail << pf::nomTag (t) << (t == attendus[i] ? "" : "(!)") << " ";
+        bons += t == pf::tagSynth (i) ? 1 : 0;
+        detail << pf::nomTag (t) << (t == pf::tagSynth (i) ? "" : "(!)") << " ";
     }
-    verifie (bons >= 6, "tags du kit d'usine", detail);
+    verifie (bons >= 6, "tags des sons synthetises", detail);
+
+    // Kit d'usine (sons enregistres, tires des boucles de yoy) : tous lus, et le classement automatique
+    // retrouve la plupart des tags choisis a l'oreille.
+    pf::Pool pool;
+    pool.ajouterUsine();
+    int lus = 0;
+    bons = 0;
+    detail.clear();
+    for (int i = 0; i < pool.nb(); ++i)
+    {
+        const auto& s = pool.son (i);
+        const auto* src = pool.source (s.source);
+        if (src == nullptr || src->audio == nullptr || src->audio->getNumSamples() < 1000)
+            continue;
+        ++lus;
+        const auto& a = *src->audio;
+        std::vector<float> m (static_cast<size_t> (a.getNumSamples()), 0.0f);
+        for (int ch = 0; ch < a.getNumChannels(); ++ch)
+            for (int j = 0; j < a.getNumSamples(); ++j)
+                m[static_cast<size_t> (j)] += a.getSample (ch, j) / static_cast<float> (a.getNumChannels());
+        const auto t = pf::classer (pf::analyser (m.data(), static_cast<int> (m.size()), src->sr));
+        bons += t == s.tag ? 1 : 0;
+        if (t != s.tag)
+            detail << s.nom << "=" << pf::nomTag (t) << " ";
+    }
+    verifie (pool.nb() == pf::nbSonsUsine && lus == pf::nbSonsUsine, "kit d'usine lu en entier", juce::String (lus) + " / " + juce::String (pf::nbSonsUsine) + " sons");
+    verifie (bons * 10 >= lus * 7, "tags du kit d'usine retrouves (70 % au moins)",
+             juce::String (bons) + " / " + juce::String (lus) + (detail.isEmpty() ? juce::String() : " ; ecarts : " + detail));
 }
 
 //==============================================================================

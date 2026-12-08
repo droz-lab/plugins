@@ -7,7 +7,7 @@
 
 namespace pf::ui
 {
-class VueGrille final : public droz::ui::Visual, public juce::SettableTooltipClient
+class VueGrille final : public pf::look::Visual, public juce::SettableTooltipClient
 {
 public:
     VueGrille (PluginProcessor& p, Selection& s);

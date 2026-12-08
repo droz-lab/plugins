@@ -211,7 +211,7 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
 
         // Avance : pitch de base et enveloppe de pitch.
         double pas = v.pas;
-        if (v.pitchEnv != 0.0f)
+        if (std::abs (v.pitchEnv) > 0.0f)
         {
             pas *= std::exp2 (static_cast<double> (v.pitchEnv) / 12.0);
             v.pitchEnv *= v.pitchCoef;

@@ -2,7 +2,7 @@
 
 namespace pf::ui
 {
-namespace c = droz::ui::colours;
+namespace c = pf::look::colours;
 
 PanneauSon::PanneauSon (PluginProcessor& p, Selection& s) : proc (p), selection (s)
 {
@@ -11,7 +11,7 @@ PanneauSon::PanneauSon (PluginProcessor& p, Selection& s) : proc (p), selection 
         { "Pitch", "Hauteur de base du son, en demi-tons (-12 à +12).", -12, 12, 0.01, 0, 0, " st", 1.0f, [] (ReglagesSon& r) -> float& { return r.pitch.base; } },
         { "Largeur", "Étalement du pitch : tirage en gaussienne centrée sur la base. Le plus souvent près du centre ; plus c'est large, plus il s'en écarte.", 0, 12, 0.01, 0, 0, " st", 1.0f, [] (ReglagesSon& r) -> float& { return r.pitch.alea; } },
         { "Coupure", "Fréquence de coupure du filtre.", 20, 20000, 1, 20000, 1000, " Hz", 1.0f, [] (ReglagesSon& r) -> float& { return r.coupure.base; } },
-        { "± Coupure", "Random de la coupure, en octaves autour de la base.", 0, 4, 0.01, 0, 0, " oct", 1.0f, [] (ReglagesSon& r) -> float& { return r.coupure.alea; } },
+        { "± Coup.", "Random de la coupure, en octaves autour de la base.", 0, 4, 0.01, 0, 0, " oct", 1.0f, [] (ReglagesSon& r) -> float& { return r.coupure.alea; } },
         { "Réso", "Résonance du filtre (Q).", 0.5, 10, 0.01, 0.7, 2, "", 1.0f, [] (ReglagesSon& r) -> float& { return r.reso.base; } },
         { "± Réso", "Random de la résonance.", 0, 10, 0.01, 0, 0, "", 1.0f, [] (ReglagesSon& r) -> float& { return r.reso.alea; } },
         { "Attaque", "Transient shaper : renforce (+) ou adoucit (-) l'attaque du son.", -100, 100, 1, 0, 0, " %", 0.01f, [] (ReglagesSon& r) -> float& { return r.tsAttaque.base; } },
@@ -34,7 +34,7 @@ PanneauSon::PanneauSon (PluginProcessor& p, Selection& s) : proc (p), selection 
     for (size_t k = 0; k < champs.size(); ++k)
     {
         const auto& ch = champs[k];
-        auto kn = std::make_unique<droz::ui::Knob> (u8 (ch.nom), u8 (ch.aide) + u8 (" Double-clic : valeur par défaut."));
+        auto kn = std::make_unique<pf::look::Knob> (u8 (ch.nom), u8 (ch.aide) + u8 (" Double-clic : valeur par défaut."));
         reglerPotard (*kn, ch.mini, ch.maxi, ch.pas, ch.defaut, u8 (ch.suffixe), ch.centre);
         kn->slider.onValueChange = [this, k] { ecrire (k); };
         addAndMakeVisible (*kn);
@@ -104,11 +104,11 @@ void PanneauSon::paint (juce::Graphics& g)
     juce::String titre = u8 ("Son choisi");
     if (selection.son >= 0 && selection.son < proc.pool().nb())
         titre = proc.pool().son (selection.son).nom + u8 ("  ·  ") + u8 (nomTag (proc.pool().son (selection.son).tag));
-    droz::ui::drawPanel (g, getLocalBounds(), titre);
+    pf::look::drawPanel (g, getLocalBounds(), titre);
     if (selection.son < 0)
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (11.0f));
+        g.setFont (pf::look::body (11.0f));
         g.drawText (u8 ("Clique un son du pool ou un coup de la grille."), getLocalBounds().reduced (12).removeFromTop (14).withTrimmedLeft (120),
                     juce::Justification::centredRight);
     }
@@ -116,7 +116,7 @@ void PanneauSon::paint (juce::Graphics& g)
 
 void PanneauSon::resized()
 {
-    auto r = getLocalBounds().reduced (droz::ui::metrics::gap);
+    auto r = getLocalBounds().reduced (pf::look::metrics::gap);
     r.removeFromTop (18);
     const int colonnes = 6;
     const int l = r.getWidth() / colonnes;
@@ -128,8 +128,8 @@ void PanneauSon::resized()
     }
     // Derniere ligne : deux cases libres pour le mode du filtre et l'ecoute.
     auto fin = juce::Rectangle<int> (r.getX() + 4 * l, r.getY() + 3 * h, 2 * l, h).reduced (4, 8);
-    filtre.setBounds (fin.removeFromTop (droz::ui::metrics::row));
+    filtre.setBounds (fin.removeFromTop (pf::look::metrics::row));
     fin.removeFromTop (8);
-    ecouter.setBounds (fin.removeFromTop (droz::ui::metrics::row));
+    ecouter.setBounds (fin.removeFromTop (pf::look::metrics::row));
 }
 } // namespace pf::ui

@@ -1,9 +1,9 @@
-// Petites briques d'interface communes aux vues de Patafill. Tout passe par droz::ui (docs/HABILLAGE.md).
+// Petites briques d'interface communes aux vues de Patafill. Habillage : ui/Patafora.h (exception voulue par yoy).
 #pragma once
 
 #include "../moteur/Types.h"
 
-#include <droz/ui.h>
+#include "Patafora.h"
 
 #include <functional>
 
@@ -11,8 +11,8 @@ namespace pf::ui
 {
 inline juce::String u8 (const char* s) { return juce::String::fromUTF8 (s); }
 
-/** Pastille de tag : couleurs de pistes de droz::ui (la 0, l'orange, reste reservee a ce qui joue). */
-inline juce::Colour couleurTag (Tag t) { return droz::ui::colours::track (static_cast<int> (t) + 1); }
+/** Pastille de tag : une couleur de piste Patafora par tag. */
+inline juce::Colour couleurTag (Tag t) { return pf::look::colours::track (static_cast<int> (t)); }
 
 /** Selection partagee entre le pool, la forme d'onde, la grille et le panneau du son. */
 struct Selection
@@ -35,10 +35,10 @@ struct Selection
     }
 };
 
-/** Potard compact (libelle, valeur, info-bulle) : le droz::ui::Knob a une taille reduite. */
+/** Potard compact (libelle, valeur, info-bulle) : le pf::look::Knob a une taille reduite. */
 inline constexpr int petitLarge = 58, petitHaut = 74;
 
-inline void reglerPotard (droz::ui::Knob& k, double mini, double maxi, double pas, double defaut, const juce::String& suffixe, double centre = 0.0)
+inline void reglerPotard (pf::look::Knob& k, double mini, double maxi, double pas, double defaut, const juce::String& suffixe, double centre = 0.0)
 {
     k.slider.setRange (mini, maxi, pas);
     if (centre > 0.0)
