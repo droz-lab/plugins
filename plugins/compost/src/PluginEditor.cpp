@@ -1795,6 +1795,7 @@ void PluginEditor::peindre (juce::Graphics& g)
     }
 
     // Etape BA1 : la bulle du nombre de pupitres, en haut a droite de "Pupitre" (chef comme pupitre ; PALIER-5.md 8).
+    if (! zoneBulle.isEmpty()) // etape BC : pas de bulle dans l'application autonome
     {
         const auto texte = juce::String (nombrePupitres());
         const auto police = droz::ui::body (11.0f);
@@ -2005,11 +2006,23 @@ void PluginEditor::placer()
         const auto image = droz::ui::logo();
         const int largeurLogo = image.isValid() ? juce::roundToInt (12.0f * static_cast<float> (image.getWidth()) / static_cast<float> (image.getHeight())) : 0;
         int x = m::margin + largeurLogo + 20;
-        mode.compact = true;
-        const int lMode = mode.largeurCompacte();
-        poserEnTete (mode, { x, 0, lMode, 0 });
-        zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
-        x += lMode + 18;
+        if (processor.autonome)
+        {
+            // Etape BC : l'application autonome est un chef seul, sans pupitre ni bulle.
+            mode.setVisible (false);
+            zoneBulle = {};
+            for (auto& l : libelles)
+                if (l.controle == &mode)
+                    l.zone = {};
+        }
+        else
+        {
+            mode.compact = true;
+            const int lMode = mode.largeurCompacte();
+            poserEnTete (mode, { x, 0, lMode, 0 });
+            zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
+            x += lMode + 18;
+        }
         poserEnTete (joue, { x, 0, 168, 0 });
         zoneJoue = {};
 

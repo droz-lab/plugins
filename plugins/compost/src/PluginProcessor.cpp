@@ -3237,12 +3237,11 @@ juce::String PluginProcessor::nomDuClip (const compost_plugin::Table& table, int
     return nom;
 }
 
-juce::File PluginProcessor::ecrireClip (int role) const
+juce::MidiMessageSequence PluginProcessor::sequenceDuRole (const compost_plugin::Table& table, int role, int canal, bool& notes) const
 {
-    const auto table = tableVue();
-    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
-        return {};
+    notes = false;
     role = juce::jlimit (0, compost_plugin::nbRoles - 1, role);
+    canal = juce::jlimit (1, 16, canal);
     constexpr int ticksParNoire = 960;
     const double mesure = vuMesureNoires.load();
     const double parCase = compost_plugin::noiresParCase (table, mesure);
@@ -3259,7 +3258,6 @@ juce::File PluginProcessor::ecrireClip (int role) const
     const bool ligne = role == roleArpege || role == roleMelodie || role == roleBatterie || role == roleNappe // etape AN
                        || role == roleContrechant // etape AO
                        || (role == roleBasse && table.nbBasse > 0);
-    const int canal = role == roleBatterie ? compost_plugin::canalBatterie : 1; // batterie : canal 10 (regle batterie-gm)
     const auto tick = [] (double noires) { return static_cast<double> (juce::roundToInt (noires * ticksParNoire)); };
 
     juce::MidiMessageSequence sequence, attaques;
@@ -3291,6 +3289,7 @@ juce::File PluginProcessor::ecrireClip (int role) const
         // Etape AM : a la meme date, les fins de notes, puis la molette, puis les attaques (MidiMessageSequence range un
         // ajout apres ceux de meme date) : les attaques attendent la molette.
         attaques.addEvent (juce::MidiMessage::noteOn (canal, h, static_cast<juce::uint8> (velocite)), tick (n.debut));
+        notes = true;
         sequence.addEvent (juce::MidiMessage::noteOff (canal, h), tick (n.fin));
     }
     // Etape AM (regle melodie-bend) : la molette de la melodie, comme a la lecture : le RPN 0 au debut, puis chaque glissade
@@ -3321,6 +3320,20 @@ juce::File PluginProcessor::ecrireClip (int role) const
         sequence.addEvent (attaques.getEventPointer (i)->message);
     sequence.updateMatchedPairs();
     sequence.addEvent (juce::MidiMessage::endOfTrack(), tick (table.cases * parCase)); // le cycle pile
+    return sequence;
+}
+
+juce::File PluginProcessor::ecrireClip (int role) const
+{
+    const auto table = tableVue();
+    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
+        return {};
+    role = juce::jlimit (0, compost_plugin::nbRoles - 1, role);
+    constexpr int ticksParNoire = 960;
+    const auto nom = nomDuClip (table, role);
+    const int canal = role == roleBatterie ? compost_plugin::canalBatterie : 1; // batterie : canal 10 (regle batterie-gm)
+    bool notes = false;
+    const auto sequence = sequenceDuRole (table, role, canal, notes);
 
     juce::MidiFile fichier;
     fichier.setTicksPerQuarterNote (ticksParNoire);
@@ -3340,6 +3353,72 @@ juce::File PluginProcessor::ecrireClip (int role) const
     fichier.writeTo (*flux);
     flux->flush();
     return cible;
+}
+
+bool PluginProcessor::ecrireCycle (const juce::File& cible, double bpm, juce::String& erreur) const
+{
+    // Etape BC (CHAINE-7.md ; regle application-export) : le cycle entier, un fichier MIDI de format 1. Piste 1 : tempo,
+    // signature et nom du morceau ; puis une piste par role pose et non muet qui joue au moins une note, sur son canal
+    // (basse 1, accords 2, arpege 3, melodie 4, nappe 5, contrechant 6, batterie 10), dans l'ordre des roles. Chaque
+    // piste est le clip du role (ecrireClip) a son canal pres. Fil de message.
+    const auto table = tableVue();
+    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
+    {
+        erreur = juce::String::fromUTF8 ("Rien à exporter : le chef n'a pas encore composé.");
+        return false;
+    }
+    constexpr int ticksParNoire = 960;
+    const int signature = vuSignature.load();
+    const int num = juce::jlimit (1, 64, signature >> 8), den = juce::jlimit (1, 64, signature & 0xff);
+    if (! (bpm > 1.0 && bpm < 1000.0))
+        bpm = 120.0;
+
+    juce::MidiFile fichier;
+    fichier.setTicksPerQuarterNote (ticksParNoire);
+    juce::MidiMessageSequence conduite;
+    conduite.addEvent (juce::MidiMessage::textMetaEvent (3, "Compost"), 0.0);
+    conduite.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60000000.0 / bpm)), 0.0);
+    conduite.addEvent (juce::MidiMessage::timeSignatureMetaEvent (num, den), 0.0);
+    const double mesure = vuMesureNoires.load();
+    const double fin = static_cast<double> (juce::roundToInt (table.cases * compost_plugin::noiresParCase (table, mesure) * ticksParNoire));
+    conduite.addEvent (juce::MidiMessage::endOfTrack(), fin);
+    fichier.addTrack (conduite);
+
+    const int posees = porteesVues();
+    int pistes = 0;
+    for (int role = 0; role < compost_plugin::nbRoles; ++role)
+    {
+        if ((posees & (1 << role)) == 0 || muet (role))
+            continue;
+        bool notes = false;
+        const auto sequence = sequenceDuRole (table, role, canalDeLigne (role), notes);
+        if (! notes)
+            continue;
+        fichier.addTrack (sequence);
+        ++pistes;
+    }
+    if (pistes == 0)
+    {
+        erreur = juce::String::fromUTF8 ("Rien à exporter : aucun rôle ne joue (tous muets ou retirés).");
+        return false;
+    }
+
+    juce::TemporaryFile temporaire (cible); // ecrit a cote, puis remplace : un fichier ouvert ailleurs n'est pas abime
+    {
+        auto flux = temporaire.getFile().createOutputStream();
+        if (flux == nullptr || flux->failedToOpen() || ! fichier.writeTo (*flux, 1))
+        {
+            erreur = juce::String::fromUTF8 ("Impossible d'écrire ") + cible.getFullPathName();
+            return false;
+        }
+        flux->flush();
+    }
+    if (! temporaire.overwriteTargetFileWithTemporary())
+    {
+        erreur = juce::String::fromUTF8 ("Impossible de remplacer ") + cible.getFullPathName();
+        return false;
+    }
+    return true;
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()

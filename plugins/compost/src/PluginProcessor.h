@@ -78,6 +78,15 @@ public:
         n'est la (pupitre sans chef, chef qui n'a encore rien compose). */
     juce::File ecrireClip (int role) const;
     static juce::String nomDuClip (const compost_plugin::Table&, int role); // ASCII, sans extension
+    /** Le clip d'un role sur le canal "canal" (1 a 16) : nom de piste, messages, notes, fin du cycle. "notes" : vrai si
+        le role joue au moins une note. Fil de message. */
+    juce::MidiMessageSequence sequenceDuRole (const compost_plugin::Table&, int role, int canal, bool& notes) const;
+    /** Etape BC (application autonome) : exporte le cycle, tous les roles poses et non muets, chacun sur sa piste et son
+        canal, avec le tempo "bpm" et la signature courante (format 1). Faux, avec le message, si rien ne s'ecrit. */
+    bool ecrireCycle (const juce::File& cible, double bpm, juce::String& erreur) const;
+    /** Etape BC : l'instance tourne dans l'application autonome (pose par l'application avant createEditor). Un chef
+        seul : l'en-tete n'affiche pas Chef | Pupitre. */
+    bool autonome = false;
 
     //==============================================================================
     // Saisie accord par accord (palier 2, etape 4). Fil de l'interface (ou des tests), jamais le fil audio.
