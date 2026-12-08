@@ -4,6 +4,7 @@
 #include <droz/dsp.h>
 
 #include "Courbe.h"
+#include "Memoire.h"
 #include "Hote.h"
 
 #include <array>
@@ -41,7 +42,7 @@ enum : int
 /** Droz Courbes : 8 courbes en boucle (onglets), calees sur le tempo, chacune envoyee sur son CC.
     Instrument (pour qu'Ableton et Bitwig laissent router sa sortie MIDI) ; il ne fait du son
     que si "Ecoute" est allume : un son test module par la courbe de l'onglet affiche. */
-class PluginProcessor final : public juce::AudioProcessor
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PluginProcessor();
@@ -178,6 +179,54 @@ public:
     /** Change la courbe `t` de famille (une autre, au hasard) : l'evolution reste ensuite dans la nouvelle famille. */
     void changerDeFamille (int t, uint32_t graine);
 
+    //== v0.6 : memoire et roles ================================================================
+    /** Epingle la courbe que joue `t` : "Revenir" y reviendra. Au-dela de 4, le plus ancien motif part. */
+    void epingler (int t);
+    int getNbEpingles (int t) const;
+    /** Vide la memoire et les motifs epingles de `t`. */
+    void oublier (int t);
+    //== v0.7 : parties (instantanes de toutes les courbes) ======================================
+    static constexpr int nombreParties = 4;
+    /** Garde les courbes jouees en ce moment dans la partie `p` (0 a 3 : A a D), et la choisit. */
+    void enregistrerPartie (int p);
+    void effacerPartie (int p);
+    bool partieValide (int p) const;
+    /** Passe a la partie `p` (0 a 3) : reglage "partie" automatisable. -1 : aucune. */
+    void allerALaPartie (int p);
+    int getPartie() const noexcept;
+    /** Avance chaque fois que le fil audio a applique une partie. */
+    std::atomic<int> partiesAppliquees { 0 };
+    /** Allume ou eteint l'evolution de toutes les courbes ouvertes. */
+    void evolutionPourTous (bool allumee);
+
+    //== v0.7 : ensembles (presets de tout Courbes) et annuler ====================================
+    /** Etat complet ; `ensemble` : sans la chaine hebergee, les cibles ni la fenetre. */
+    juce::ValueTree ecrireEtat (bool ensemble);
+    /** Charge un ensemble : courbes et reglages, en gardant la chaine, les cibles et la sortie CC. */
+    void chargerEnsemble (const juce::ValueTree& ensemble, const juce::String& nom);
+    static juce::File dossierEnsembles();
+    juce::Array<juce::File> listeEnsembles() const;
+    bool enregistrerEnsemble (const juce::String& nom);
+    bool ouvrirEnsemble (const juce::File&);
+    static juce::StringArray nomsEnsemblesUsine();
+    void chargerEnsembleUsine (int i);
+    juce::String getNomEnsemble() const { const juce::ScopedLock sl (verrouInterface); return nomEnsemble; }
+
+    /** Annuler / retablir : instantanes de l'ensemble pris quand quelque chose change (60 pas). */
+    bool annuler();
+    bool retablir();
+    bool peutAnnuler() const noexcept { return ! annulations.empty(); }
+    bool peutRetablir() const noexcept { return ! retablissements.empty(); }
+    /** Prend un instantane tout de suite si l'etat a change (avant une action, et toutes les 0,4 s). */
+    void noterPourAnnuler();
+
+    /** Courbe que `t` ecoute pour son role (-1 : aucune, ou role Libre). */
+    int referenceAffichee (int t) const noexcept
+    {
+        t = juce::jlimit (0, nombreOnglets - 1, t);
+        return juce::roundToInt (lire (t, role)) == 0 ? -1 : referenceDe (t, getNbCourbes());
+    }
+
     //== Grand visuel ===========================================================================
     /** Valeurs jouees, poussees par le fil audio tous les 32 echantillons pendant la lecture. */
     struct Trace
@@ -202,6 +251,12 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    void suivrePartie (int p);
+    void lireEtat (juce::ValueTree state, bool annulation = false, bool garderRoutage = false);
+    std::vector<juce::String> annulations, retablissements;
+    juce::String dernierInstantane, nomEnsemble;
+    juce::ValueTree etatInitial;
+    int tictac = 0;
 
     struct Voix
     {
@@ -219,6 +274,11 @@ private:
         std::array<int, Lecture::tailleHistorique> famillesHistorique {};
         std::array<courbes::Reglage, Lecture::tailleHistorique> reglagesHistorique {};
         int nbHistorique = 0;
+        courbes::Memoire memoire;
+        std::array<courbes::Souvenir, courbes::maxEpingles> epingles {};
+        int nbEpingles = 0, versionEpinglesAudio = 0;
+        bool joueeDessinee = false, prochaineDessinee = false, baseDessinee = false; // v0.7 : voir Souvenir::dessinee
+        droz::Smoother tilt;
         bool aPublier = true;
         double phaseLibre = 0.0, positionNote = 0.0;
         droz::Smoother sortie, decalage, bas, haut;
@@ -238,7 +298,8 @@ private:
 public:
     /** Parametres de chaque onglet, dans l'ordre de nomsParametresOnglet(). */
     enum Champ : int { mute = 0, solo, longueur, ternaire, grille, grilleTernaire, phase, cc, canal, min, max, lissage,
-                       swing, depart, evolution, lie, coherence, fondu, verrou, sortieCc, nombreChamps };
+                       swing, depart, evolution, lie, coherence, fondu, verrou, sortieCc, role, reference, couplage, grain,
+                       tilt, zone, nombreChamps };
     /** L'onglet envoie-t-il son CC (mute / solo, comme sur une table de mixage) ? */
     bool envoie (int onglet) const noexcept;
     static const char* nomParametreOnglet (int champ);
@@ -287,6 +348,28 @@ private:
     };
     std::array<FileTrace, nombreOnglets> traces;
     void pousserTrace (int t, double temps, float v) noexcept;
+
+    // Motifs epingles : copie de l'interface (sous verrouInterface), copie partagee sous SpinLock.
+    std::array<std::array<courbes::Souvenir, courbes::maxEpingles>, nombreOnglets> epinglesInterface {}, epinglesPartagees {};
+    std::array<int, nombreOnglets> nbEpinglesInterface {}, nbEpinglesPartagees {};
+    std::array<std::atomic<int>, nombreOnglets> versionEpingles {};
+    std::array<std::atomic<bool>, nombreOnglets> oublierDemande {};
+    void partagerEpingles (int t); // sous verrouInterface
+
+    struct Partie
+    {
+        std::array<courbes::Souvenir, nombreOnglets> courbes {};
+        bool valide = false;
+    };
+    std::array<Partie, nombreParties> partiesInterface {}, partiesPartagees {}; // interface : sous verrouInterface
+    std::atomic<int> versionParties { 0 };
+    void partagerParties(); // sous verrouInterface
+    int partieAudio = 0, partiesVuesInterface = 0;
+    std::atomic<float>* pPartie = nullptr;
+    void timerCallback() override; // remet l'interface a jour apres une partie appliquee par le fil audio
+    static bool estDessinee (const courbes::Courbe&, int famille, const courbes::Reglage&) noexcept;
+    /** Courbe de reference du role de `t` (-1 : aucune). */
+    int referenceDe (int t, int nb) const noexcept;
     void reglerParDefaut (int t);
 
     std::atomic<float>* pEcoute = nullptr;

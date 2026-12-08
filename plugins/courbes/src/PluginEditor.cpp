@@ -37,6 +37,18 @@ void BoutonOnglet::setInfos (bool a, int c, bool e, bool v, float val, const juc
 
 BoutonFleche::BoutonFleche (bool versLaDroite) : juce::Button (versLaDroite ? "Retablir" : "Annuler"), droite (versLaDroite) {}
 
+void BoutonTous::paintButton (juce::Graphics& g, bool survol, bool appui)
+{
+    juce::TextButton::paintButton (g, survol, appui);
+    if (! barre)
+        return;
+    const auto police = getLookAndFeel().getTextButtonFont (*this, getHeight());
+    const float w = juce::GlyphArrangement::getStringWidth (police, getButtonText());
+    const auto c = getLocalBounds().toFloat().getCentre();
+    g.setColour (findColour (getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId));
+    g.drawLine (c.x - w * 0.5f - 3.0f, c.y, c.x + w * 0.5f + 3.0f, c.y, 1.5f);
+}
+
 void BoutonFleche::paintButton (juce::Graphics& g, bool survol, bool appui)
 {
     auto r = getLocalBounds().toFloat().reduced (0.5f);
@@ -1023,13 +1035,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                             lierOnglet (juce::jmin (onglet, processor.getNbCourbes() - 1));
                         });
     }
-    preparerBouton (autreFamille, T ("Autre famille"), T ("Change cette courbe de famille, au hasard. L'évolution reste ensuite dans la nouvelle famille."),
+    preparerBouton (autreFamille, T ("Autre famille"), T ("Le seul bouton qui change la courbe de famille (au hasard). Ensuite l'évolution, la mémoire, "
+                                                         "Revenir et les rôles restent dans la nouvelle famille. Pour en choisir une précise : la liste à gauche."),
                     [this]
                     {
                         memoriser();
                         processor.changerDeFamille (onglet, static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30)) + 1u);
                         reprendreCourbe();
                         majEvolution (true);
+                        message (T ("Nouvelle famille : ") + T (courbes::nomFamille (processor.getFamille (onglet)))
+                                 + T (". L'évolution reste maintenant dans cette famille."));
                     });
     preparerBascule (sortieCc, "Sortie CC", T ("Allumé : la courbe envoie aussi son CC MIDI (pour piloter un appareil hors de Courbes)."));
     addAndMakeVisible (generations);
@@ -1043,7 +1058,39 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     iterations.onChange = [this] { processor.iterationsVisibles = juce::jlimit (1, 8, iterations.getSelectedId()); };
     addAndMakeVisible (iterations);
 
-    preparerBascule (boutonPanneau, T ("Évolution"), T ("Afficher ou masquer le panneau Évolution."));
+    // v0.6 : memoire et role.
+    preparerNom (titreMemoire, T ("Mémoire et rôle"));
+    preparerNom (nomRole, T ("Rôle"));
+    preparerNom (nomReference, T ("Écoute"));
+    for (int r = 0; r < static_cast<int> (courbes::Role::nombre); ++r)
+        role.addItem (T (courbes::nomRole (r)), r + 1);
+    role.setTooltip (T ("Comment cette courbe écoute sa référence à chaque génération.\n"
+                        "Unisson : elle la suit. Suiveuse : elle la suit de loin, plus petite. Réponse : elle la rejoue une demi-courbe plus tard.\n"
+                        "Contraire : elle va à l'opposé. Canon : elle rejoue ce que l'autre vient de jouer. Écho : la même, adoucie et plus faible."));
+    addAndMakeVisible (role);
+    reference.addItem (T ("Précédente"), 1);
+    for (int k = 0; k < nombreOnglets; ++k)
+        reference.addItem ("Courbe " + juce::String (k + 1), k + 2);
+    reference.setTooltip (T ("La courbe que celle-ci écoute pour son rôle. Précédente : celle juste avant."));
+    addAndMakeVisible (reference);
+    preparerReglette (couplage, T ("Couplage"), T ("À quel point la courbe obéit à son rôle : bas = elle garde sa personnalité, haut = presque une copie transformée."), 46);
+    preparerReglette (grain, T ("Grain"), T ("Ce que Varier déforme sur une courbe dessinée à la main : bas = la forme d'ensemble, haut = le détail nerveux."), 46);
+    preparerBouton (epingler, T ("Épingler"), T ("Garde la courbe en cours comme motif : Revenir y reviendra, comme à un refrain (4 motifs au plus)."),
+                    [this]
+                    {
+                        processor.epingler (onglet);
+                        majEpingles();
+                        message (T ("Motif épinglé. Monte Revenir pour l'entendre revenir."));
+                    });
+    preparerBouton (oublierMemoire, T ("Oublier"), T ("Vide la mémoire de la courbe : ses générations passées et ses motifs épinglés."),
+                    [this]
+                    {
+                        processor.oublier (onglet);
+                        majEpingles();
+                        message (T ("Mémoire vidée : Revenir ramène à la seed."));
+                    });
+
+    preparerBascule (boutonPanneau, T ("Panneau"), T ("Afficher ou masquer le panneau des réglages d'évolution (il n'allume ni n'éteint l'évolution : c'est ALL ÉVOL)."));
     boutonPanneau.setToggleState (processor.panneauEvolution.load(), juce::dontSendNotification);
     boutonPanneau.onClick = [this]
     {
@@ -1095,7 +1142,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     }
 
     // Outils.
-    boutonAnnuler.setTooltip (T ("Annuler la dernière modification (Ctrl+Z)."));
+    boutonAnnuler.setTooltip (T ("Annuler la dernière modification (Ctrl+Z) : courbes, réglages, parties, ensembles. La chaîne de plugins n'est pas concernée."));
     boutonAnnuler.onClick = [this] { annuler(); };
     addAndMakeVisible (boutonAnnuler);
     boutonRetablir.setTooltip (T ("Refaire ce qui a été annulé (Ctrl+Maj+Z)."));
@@ -1146,18 +1193,66 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         };
         juce::ignoreUnused (v, so, mu);
     }
-    preparerBouton (toutDemute, T ("Dé-mute"), T ("Enlève tous les mutes."), [this]
-                    {
-                        for (int t = 0; t < nombreOnglets; ++t)
-                            if (auto* q = processor.param (t, "mute"))
-                                q->setValueNotifyingHost (0.0f);
-                    });
-    preparerBouton (toutDesolo, T ("Dé-solo"), T ("Enlève tous les solos."), [this]
-                    {
-                        for (int t = 0; t < nombreOnglets; ++t)
-                            if (auto* q = processor.param (t, "solo"))
-                                q->setValueNotifyingHost (0.0f);
-                    });
+    // v0.7 : ALL MUTE / ALL SOLO / ALL ÉVOL. Barré = pas toutes les courbes ; un clic met tout dans un sens ou dans l'autre.
+    const auto tous = [this] (BoutonTous& b, const char* base, const juce::String& texte, const juce::String& aideTexte)
+    {
+        preparerBouton (b, texte, aideTexte, [this, base]
+                        {
+                            const int nb = processor.getNbCourbes();
+                            bool partout = true;
+                            for (int t = 0; t < nb; ++t)
+                                partout = partout && processor.valeur (t, base) > 0.5f;
+                            if (juce::String (base) == "evolution")
+                                processor.evolutionPourTous (! partout);
+                            else
+                                for (int t = 0; t < (partout ? nombreOnglets : nb); ++t)
+                                    if (auto* q = processor.param (t, base))
+                                        q->setValueNotifyingHost (partout ? 0.0f : 1.0f);
+                            majTous();
+                        });
+    };
+    tous (toutMute, "mute", "ALL MUTE", T ("Barré : toutes les courbes ne sont pas mutées. Un clic les mute toutes ; s'il n'est pas barré, un clic les démute toutes."));
+    tous (toutSolo, "solo", "ALL SOLO", T ("Barré : toutes les courbes ne sont pas en solo. Un clic les met toutes en solo ; s'il n'est pas barré, un clic enlève tous les solos."));
+    tous (toutEvol, "evolution", T ("ALL ÉVOL"), T ("Barré : l'évolution n'est pas allumée sur toutes les courbes. Un clic l'allume partout ; s'il n'est pas barré, un clic l'éteint partout."));
+
+    // v0.7 : parties A a D.
+    for (int p = 0; p < PluginProcessor::nombreParties; ++p)
+    {
+        auto& b = boutonsParties[static_cast<size_t> (p)];
+        b.setButtonText (juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p)));
+        b.setTooltip (T ("Partie ") + b.getButtonText()
+                      + T (" : un instantané de toutes les courbes, pour un couplet ou un refrain. Vide (pâle) : un clic y garde les courbes jouées maintenant. "
+                           "Pleine : un clic y revient (automatisable : réglage Partie). Clic droit : réenregistrer ou effacer."));
+        b.setClickingTogglesState (false);
+        b.onClick = [this, p]
+        {
+            if (processor.partieValide (p))
+            {
+                processor.allerALaPartie (p);
+                message (T ("Partie ") + juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p)));
+            }
+            else
+            {
+                processor.enregistrerPartie (p);
+                message (T ("Partie ") + juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p))
+                         + T (" enregistrée : les courbes jouées maintenant. Clic sur une autre lettre pour la partie suivante."));
+            }
+            majParties();
+        };
+        b.onMenu = [this, p] { menuPartie (p); };
+        addAndMakeVisible (b);
+    }
+    preparerBouton (boutonEnsembles, T ("Ensembles"), T ("Presets de tout Courbes : les courbes, leurs réglages, rôles et parties. "
+                                                         "La chaîne de plugins, les cibles et la sortie CC ne bougent pas."),
+                    [this] { menuEnsembles(); });
+
+    // v0.7 : tilt et variations sur la fin.
+    preparerReglette (tilt, T ("Tilt"), T ("Penche la courbe : vers + elle passe plus de temps en haut, vers - plus de temps en bas. 0 : telle quelle."), 40);
+    preparerNom (nomZone, T ("Varier"));
+    zone.addItemList ({ T ("Toute la courbe"), T ("Dernière moitié"), T ("Dernier quart"), T ("Dernier huitième") }, 1);
+    zone.setTooltip (T ("Où l'évolution a le droit de changer la courbe. Dernier quart : les 3/4 du début restent fixes, seule la fin varie."));
+    addAndMakeVisible (zone);
+
     preparerBascule (boutonMulti, T ("Toutes les courbes"), T ("Affiche toutes les courbes allumées en même temps. Leurs points se sélectionnent et se déplacent ensemble."));
     boutonMulti.onClick = [this]
     {
@@ -1541,6 +1636,16 @@ void PluginEditor::lierOnglet (int t)
     attacher (maximum, "max");
     attacher (lissage, "lissage");
     attacher (coherence, "coherence");
+    attacher (couplage, "couplage");
+    attacher (grain, "grain");
+    attacher (tilt, "tilt");
+    attacheZone.reset();
+    attacheZone = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.apvts, id ("zone"), zone);
+    attacheRole.reset();
+    attacheRole = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.apvts, id ("role"), role);
+    attacheReference.reset();
+    attacheReference = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.apvts, id ("reference"), reference);
+    majEpingles();
 
     versionConnue = -1;
     versionLectureConnue = -1;
@@ -1576,51 +1681,10 @@ PluginEditor::Etat PluginEditor::etatOnglet (int t) const
     return e;
 }
 
-PluginEditor::Instantane PluginEditor::instantane() const
-{
-    Instantane i;
-    for (int t = 0; t < nombreOnglets; ++t)
-        i[static_cast<size_t> (t)] = etatOnglet (t);
-    return i;
-}
-
 void PluginEditor::memoriser()
 {
-    historique.push_back (instantane());
-    if (historique.size() > maxHistorique)
-        historique.erase (historique.begin());
-    futur.clear();
-}
-
-void PluginEditor::restaurer (const Instantane& i)
-{
-    const auto pareilles = [] (const courbes::Courbe& a, const courbes::Courbe& b)
-    {
-        if (a.taille() != b.taille())
-            return false;
-        for (int k = 0; k < a.taille(); ++k)
-        {
-            const auto &p = a.point (k), &q = b.point (k);
-            if (std::abs (p.x - q.x) > 1.0e-7f || std::abs (p.y - q.y) > 1.0e-7f || std::abs (p.tension - q.tension) > 1.0e-7f || p.type != q.type)
-                return false;
-        }
-        return true;
-    };
-    for (int t = 0; t < nombreOnglets; ++t)
-    {
-        const auto& e = i[static_cast<size_t> (t)];
-        if (t == onglet)
-        {
-            appliquer (e, false);
-            continue;
-        }
-        if (! pareilles (e.courbe, processor.getCourbe (t)) || e.famille != processor.getFamille (t))
-        {
-            processor.setCourbe (t, e.courbe, e.famille, e.membre, e.reglage);
-            vue.setCourbe (t, e.courbe);
-            versionsCalques[static_cast<size_t> (t)] = processor.getVersionCourbe (t);
-        }
-    }
+    // v0.7 : l'annulation vit dans le processeur (tout l'ensemble, et elle survit a la fermeture de la fenetre).
+    processor.noterPourAnnuler();
 }
 
 void PluginEditor::appliquer (const Etat& e, bool memoriserAvant)
@@ -1640,24 +1704,23 @@ void PluginEditor::appliquer (const Etat& e, bool memoriserAvant)
 
 void PluginEditor::annuler()
 {
-    if (historique.empty())
-        return;
-    futur.push_back (instantane());
-    const auto i = historique.back();
-    historique.pop_back();
-    restaurer (i);
-    majTitreMembre();
+    if (processor.annuler())
+        apresAnnulation (T ("Annulé"));
 }
 
 void PluginEditor::retablir()
 {
-    if (futur.empty())
-        return;
-    historique.push_back (instantane());
-    const auto i = futur.back();
-    futur.pop_back();
-    restaurer (i);
-    majTitreMembre();
+    if (processor.retablir())
+        apresAnnulation (T ("Rétabli"));
+}
+
+void PluginEditor::apresAnnulation (const juce::String& quoi)
+{
+    reprendreCourbe();
+    majCalques();
+    resized();
+    repaint();
+    message (quoi);
 }
 
 void PluginEditor::majCalques()
@@ -1838,6 +1901,129 @@ void PluginEditor::reprendreCourbe()
     majTitreMembre();
 }
 
+void PluginEditor::majTous()
+{
+    const int nb = processor.getNbCourbes();
+    bool mute = true, solo = true, evol = true;
+    for (int t = 0; t < nb; ++t)
+    {
+        mute = mute && processor.valeur (t, "mute") > 0.5f;
+        solo = solo && processor.valeur (t, "solo") > 0.5f;
+        evol = evol && processor.valeur (t, "evolution") > 0.5f;
+    }
+    toutMute.setBarre (! mute);
+    toutSolo.setBarre (! solo);
+    toutEvol.setBarre (! evol);
+}
+
+void PluginEditor::majParties()
+{
+    const int actuelle = processor.getPartie();
+    for (int p = 0; p < PluginProcessor::nombreParties; ++p)
+    {
+        auto& b = boutonsParties[static_cast<size_t> (p)];
+        b.setToggleState (p == actuelle, juce::dontSendNotification);
+        b.setAlpha (processor.partieValide (p) ? 1.0f : 0.45f);
+    }
+    const auto nom = processor.getNomEnsemble();
+    boutonEnsembles.setButtonText (nom.isEmpty() ? T ("Ensembles") : nom);
+}
+
+void PluginEditor::menuPartie (int p)
+{
+    const auto lettre = juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p));
+    juce::PopupMenu m;
+    m.addSectionHeader (T ("Partie ") + lettre);
+    m.addItem (1, T ("Y aller"), processor.partieValide (p));
+    m.addItem (2, T ("Y garder les courbes jouées maintenant"));
+    m.addItem (3, T ("Effacer"), processor.partieValide (p));
+    juce::Component::SafePointer<PluginEditor> moi (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boutonsParties[static_cast<size_t> (p)]), [moi, p, lettre] (int choix)
+    {
+        if (moi == nullptr || choix == 0)
+            return;
+        if (choix == 1)
+            moi->processor.allerALaPartie (p);
+        else if (choix == 2)
+        {
+            moi->processor.enregistrerPartie (p);
+            moi->message (T ("Partie ") + lettre + T (" enregistrée."));
+        }
+        else
+        {
+            moi->processor.effacerPartie (p);
+            moi->message (T ("Partie ") + lettre + T (" effacée."));
+        }
+        moi->majParties();
+    });
+}
+
+void PluginEditor::menuEnsembles()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader (T ("Points de départ Droz"));
+    const auto usine = PluginProcessor::nomsEnsemblesUsine();
+    for (int i = 0; i < usine.size(); ++i)
+        m.addItem (1 + i, usine[i]);
+    const auto fichiers = processor.listeEnsembles();
+    m.addSectionHeader (T ("Mes ensembles"));
+    if (fichiers.isEmpty())
+        m.addItem (-1, T ("(aucun pour l'instant)"), false);
+    for (int i = 0; i < fichiers.size(); ++i)
+        m.addItem (100 + i, fichiers[i].getFileNameWithoutExtension());
+    m.addSeparator();
+    m.addItem (1000, T ("Enregistrer l'ensemble..."));
+    m.addItem (1001, T ("Ouvrir le dossier des ensembles"));
+    juce::Component::SafePointer<PluginEditor> moi (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boutonEnsembles), [moi, usine, fichiers] (int choix)
+    {
+        if (moi == nullptr || choix <= 0)
+            return;
+        auto& proc = moi->processor;
+        if (choix == 1001)
+        {
+            PluginProcessor::dossierEnsembles().createDirectory();
+            PluginProcessor::dossierEnsembles().startAsProcess();
+            return;
+        }
+        if (choix == 1000)
+        {
+            auto* fenetre = new juce::AlertWindow (T ("Enregistrer l'ensemble"), T ("Nom de l'ensemble :"), juce::MessageBoxIconType::NoIcon, moi);
+            fenetre->setLookAndFeel (&moi->style);
+            const auto actuel = proc.getNomEnsemble();
+            fenetre->addTextEditor ("nom", actuel.isNotEmpty() ? actuel : T ("Ensemble ") + juce::String (fichiers.size() + 1));
+            fenetre->addButton (T ("Enregistrer"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+            fenetre->addButton (T ("Annuler"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            fenetre->enterModalState (true, juce::ModalCallbackFunction::create ([moi, fenetre] (int r)
+            {
+                if (moi == nullptr || r != 1)
+                    return;
+                const auto nom = fenetre->getTextEditorContents ("nom").trim();
+                if (nom.isEmpty())
+                    return;
+                if (moi->processor.enregistrerEnsemble (nom))
+                    moi->message (T ("Ensemble enregistré : ") + nom);
+                else
+                    moi->message (T ("Impossible d'enregistrer l'ensemble (dossier en lecture seule ?)."));
+                moi->majParties();
+            }), true);
+            return;
+        }
+        if (choix >= 100)
+        {
+            if (! proc.ouvrirEnsemble (fichiers[choix - 100]))
+            {
+                moi->message (T ("Ensemble illisible : rien n'a changé."));
+                return;
+            }
+        }
+        else
+            proc.chargerEnsembleUsine (choix - 1);
+        moi->apresAnnulation (T ("Ensemble : ") + proc.getNomEnsemble() + T (". Ctrl+Z pour revenir en arrière."));
+        moi->majParties();
+    });
+}
+
 void PluginEditor::majTitreMembre()
 {
     juce::String t;
@@ -1848,8 +2034,8 @@ void PluginEditor::majTitreMembre()
     if (modifiee)
         t << T ("  ·  modifiée");
     nomMembre.setText (t, juce::dontSendNotification);
-    boutonAnnuler.setEnabled (! historique.empty());
-    boutonRetablir.setEnabled (! futur.empty());
+    boutonAnnuler.setEnabled (processor.peutAnnuler());
+    boutonRetablir.setEnabled (processor.peutRetablir());
     boutonColler.setEnabled (pressePapier != nullptr);
 }
 
@@ -2115,6 +2301,12 @@ void PluginEditor::timerCallback()
         }
     }
     generations.lire();
+    majTous();
+    majParties(); // partie en cours (automation comprise), parties pleines, nom de l'ensemble
+    boutonAnnuler.setEnabled (processor.peutAnnuler());
+    boutonRetablir.setEnabled (processor.peutRetablir());
+    if (processor.getNbEpingles (onglet) != nbEpinglesConnu)
+        majEpingles();
     if (texteMessage.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > finMessage && ! processor.modeMap.load())
     {
         texteMessage.clear();
@@ -2251,6 +2443,48 @@ void PluginEditor::majChaine()
         else
             b.setButtonText (juce::String (e + 1) + (e == 0 ? T ("  + Instrument") : T ("  + Effet")));
         b.setAlpha (processor.hote.manquant (e) ? 0.5f : 1.0f);
+    }
+}
+
+void PluginEditor::majEpingles()
+{
+    nbEpinglesConnu = processor.getNbEpingles (onglet);
+    epingler.setButtonText (nbEpinglesConnu > 0 ? T ("Épingler") + " (" + juce::String (nbEpinglesConnu) + ")" : T ("Épingler"));
+}
+
+bool PluginEditor::isInterestedInFileDrag (const juce::StringArray& fichiers)
+{
+    for (const auto& f : fichiers)
+        if (f.endsWithIgnoreCase (".vst3") || f.endsWithIgnoreCase (".vstpreset"))
+            return true;
+    return false;
+}
+
+void PluginEditor::filesDropped (const juce::StringArray& fichiers, int, int)
+{
+    for (const auto& chemin : fichiers)
+    {
+        const juce::File f (chemin);
+        if (f.hasFileExtension ("vstpreset"))
+        {
+            juce::String texte;
+            const int e = processor.hote.chargerPreset (f, texte);
+            if (e >= 0)
+            {
+                processor.hote.ouvrirFenetre (e);
+                texte << T (" Allume Map et touche un de ses réglages pour en faire une courbe.");
+            }
+            message (texte);
+            majChaine();
+        }
+        else if (f.hasFileExtension ("vst3"))
+        {
+            const int e = processor.hote.premierLibre();
+            if (e < 0)
+                message (T ("La chaîne est pleine : retire un plugin avant d'en glisser un autre."));
+            else
+                chargerDans (e, f);
+        }
     }
 }
 
@@ -2409,9 +2643,20 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
                     p.lineTo (e);
                 commence = true;
             }
-            g.setColour (palette::onglet (t).withAlpha (t == t0 ? 1.0f : 0.4f));
-            g.strokePath (p, juce::PathStrokeType (t == t0 ? droz::ui::metrics::stroke : 1.2f));
+            const bool ecoutee = t == processor.referenceAffichee (t0);
+            g.setColour (palette::onglet (t).withAlpha (t == t0 ? 1.0f : (ecoutee ? 0.85f : 0.4f)));
+            g.strokePath (p, juce::PathStrokeType (t == t0 ? droz::ui::metrics::stroke : (ecoutee ? 1.8f : 1.2f)));
         }
+
+    // v0.6 : la courbe ecoutee (role) est plus marquee, et nommee dans sa couleur.
+    if (const int ref = processor.referenceAffichee (t0); ref >= 0)
+    {
+        const int r = juce::roundToInt (processor.valeur (t0, "role"));
+        g.setFont (droz::ui::caps (9.0f));
+        g.setColour (palette::onglet (ref));
+        g.drawText (juce::String::fromUTF8 (courbes::nomRoleCapitales (r)) + juce::String::fromUTF8 (" DE LA COURBE ") + juce::String (ref + 1),
+                    juce::Rectangle<float> (zone.getX() + 14.0f, zone.getBottom() - 16.0f, 260.0f, 12.0f), juce::Justification::centredLeft);
+    }
 
     // Devant la tete de lecture : la suite prevue de la courbe en cours, en pointilles.
     PluginProcessor::Lecture l;
@@ -2479,11 +2724,13 @@ void PluginEditor::resized()
         auto ligne = zoneChaine;
         ligne.removeFromLeft (64);
         boutonPanneau.setBounds (ligne.removeFromRight (96).reduced (0, 2));
-        ligne.removeFromRight (6);
-        toutDesolo.setBounds (ligne.removeFromRight (80).reduced (0, 2));
-        ligne.removeFromRight (4);
-        toutDemute.setBounds (ligne.removeFromRight (80).reduced (0, 2));
-        ligne.removeFromRight (16);
+        ligne.removeFromRight (10);
+        for (auto* b : { &toutEvol, &toutSolo, &toutMute })
+        {
+            b->setBounds (ligne.removeFromRight (82).reduced (0, 2));
+            ligne.removeFromRight (4);
+        }
+        ligne.removeFromRight (12);
         const int w = juce::jmin (220, (ligne.getWidth() - 90) / Hote::maxPlugins);
         for (auto& b : emplacements)
         {
@@ -2499,7 +2746,7 @@ void PluginEditor::resized()
     {
         auto barre = area.removeFromTop (52);
         const int nb = processor.getNbCourbes();
-        const int w = juce::jmin (230, (barre.getWidth() - 52) / juce::jmax (4, nb));
+        const int w = juce::jmin (230, (barre.getWidth() - 52 - 302) / juce::jmax (4, nb));
         for (int t = 0; t < nombreOnglets; ++t)
         {
             const bool ouverte = t < nb;
@@ -2520,6 +2767,12 @@ void PluginEditor::resized()
             boutonsFermer[static_cast<size_t> (t)].setBounds (colonnes);
             boutonsFermer[static_cast<size_t> (t)].toFront (false); // au-dessus de la carte, creee apres lui
         }
+        // Parties et ensembles a droite.
+        auto droite = barre.removeFromRight (4 * 40 + 130 + 12);
+        boutonEnsembles.setBounds (droite.removeFromRight (130).reduced (0, 10));
+        droite.removeFromRight (12);
+        for (int p = PluginProcessor::nombreParties; --p >= 0;)
+            boutonsParties[static_cast<size_t> (p)].setBounds (droite.removeFromRight (40).reduced (3, 6));
         boutonAjouter.setVisible (nb < nombreOnglets);
         boutonAjouter.setBounds (barre.removeFromLeft (44).reduced (0, 8));
     }
@@ -2541,7 +2794,9 @@ void PluginEditor::resized()
     for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nomSuite, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                              &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
                                                              &titreReglages, &styles[0], &styles[1], &styles[2], &rythme, &cycles, &nomCycles,
-                                                             &mesuresEvo, &titreIssues, &cadenas, &seedDepart, &fondu.slider, &fondu.nom, &titreHistorique })
+                                                             &mesuresEvo, &titreIssues, &cadenas, &seedDepart, &fondu.slider, &fondu.nom, &titreHistorique,
+                                                             &titreMemoire, &nomRole, &role, &nomReference, &reference, &nomZone, &zone, &couplage.slider, &couplage.nom,
+                                                             &grain.slider, &grain.nom, &epingler, &oublierMemoire })
         c->setVisible (panneau);
     for (int i = 0; i < static_cast<int> (issues.size()); ++i)
         for (auto* c : std::initializer_list<juce::Component*> { &issues[static_cast<size_t> (i)].nom, &issues[static_cast<size_t> (i)].pourcent,
@@ -2633,6 +2888,26 @@ void PluginEditor::resized()
             l.pourcent.setBounds (ligne.removeFromRight (46));
             l.slider.setBounds (ligne);
         }
+        e.removeFromTop (12);
+        titreMemoire.setBounds (e.removeFromTop (18));
+        ligne = e.removeFromTop (24);
+        nomRole.setBounds (ligne.removeFromLeft (40));
+        role.setBounds (ligne.removeFromLeft (118));
+        ligne.removeFromLeft (6);
+        nomReference.setBounds (ligne.removeFromLeft (48));
+        reference.setBounds (ligne);
+        e.removeFromTop (4);
+        ligne = e.removeFromTop (24);
+        nomZone.setBounds (ligne.removeFromLeft (52));
+        zone.setBounds (ligne);
+        e.removeFromTop (4);
+        placer (couplage, e.removeFromTop (22), true, 72);
+        placer (grain, e.removeFromTop (22), true, 72);
+        e.removeFromTop (4);
+        ligne = e.removeFromTop (26);
+        epingler.setBounds (ligne.removeFromLeft (ligne.getWidth() / 2 - 3));
+        ligne.removeFromLeft (6);
+        oublierMemoire.setBounds (ligne);
     }
 
     // En-tete : familles et formes.
@@ -2710,8 +2985,8 @@ void PluginEditor::resized()
     bas.removeFromTop (10);
     {
         auto ligne = bas.removeFromTop (40);
-        const int w = ligne.getWidth() / 4;
-        for (auto* r : { &decalage, &minimum, &maximum, &lissage })
+        const int w = ligne.getWidth() / 5;
+        for (auto* r : { &decalage, &minimum, &maximum, &tilt, &lissage })
             placer (*r, ligne.removeFromLeft (w).withTrimmedRight (16), false, 0);
     }
     bas.removeFromTop (14);

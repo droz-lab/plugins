@@ -52,6 +52,43 @@ private:
     bool droite;
 };
 
+/** Bouton "ALL ..." : le texte est barre quand ce n'est pas le cas pour toutes les courbes. */
+class BoutonTous final : public juce::TextButton
+{
+public:
+    void setBarre (bool b)
+    {
+        if (b != barre)
+        {
+            barre = b;
+            repaint();
+        }
+    }
+    void paintButton (juce::Graphics&, bool survol, bool appui) override;
+
+private:
+    bool barre = true;
+};
+
+/** Bouton de partie (A a D) : clic = enregistrer ou rappeler, clic droit = menu. */
+class BoutonPartie final : public juce::TextButton
+{
+public:
+    std::function<void()> onMenu;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onMenu != nullptr)
+            onMenu();
+        else
+            juce::TextButton::mouseDown (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::TextButton::mouseUp (e);
+    }
+};
+
 /** Petite vue d'une courbe, sans edition (courbe jouee, prochaine courbe). */
 class MiniVue final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -194,7 +231,7 @@ private:
     double dernierTemps = -1.0;
 };
 
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor&);
@@ -205,6 +242,10 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
     void rafraichir() { timerCallback(); }
+
+    // v0.6 : glisser un .vst3 ou un .vstpreset sur Courbes.
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
+    void filesDropped (const juce::StringArray& fichiers, int x, int y) override;
 
 private:
     /** Un slider horizontal avec son nom (au-dessus ou a gauche). */
@@ -244,11 +285,10 @@ private:
     Etat etatActuel() const;
     void appliquer (const Etat&, bool memoriserAvant);
     Etat etatOnglet (int t) const;
-    Instantane instantane() const;
-    void restaurer (const Instantane&);
     void majCalques();
     void memoriser();
     void annuler();
+    void apresAnnulation (const juce::String& quoi);
     void retablir();
     void choisirMembre (int famille, int membre);
     void generer (bool toutAuHasard);
@@ -293,7 +333,10 @@ private:
     // Outils.
     BoutonFleche boutonAnnuler { false }, boutonRetablir { true };
     juce::TextButton boutonCrayon, boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
-        boutonCopier, boutonColler, boutonMulti, toutDemute, toutDesolo;
+        boutonCopier, boutonColler, boutonMulti;
+    // v0.7 : tout muter, tout en solo, toute l'evolution (barres quand ce n'est pas le cas partout).
+    BoutonTous toutMute, toutSolo, toutEvol;
+    void majTous();
     // Dans chaque onglet : Visible, Solo, Mute.
     std::array<juce::TextButton, nombreOnglets> boutonsVisible, boutonsSolo, boutonsMute;
     std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute;
@@ -318,6 +361,27 @@ private:
     juce::String texteMessage;
     double finMessage = 0.0;
     juce::Rectangle<int> zoneChaine, zoneVisuel, zonePied;
+
+    // v0.6 : memoire et role de la courbe affichee.
+    juce::Label titreMemoire, nomRole, nomReference;
+    juce::ComboBox role, reference;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheRole, attacheReference;
+    Reglette couplage, grain;
+    juce::TextButton epingler, oublierMemoire;
+    int nbEpinglesConnu = -1;
+    void majEpingles();
+
+    // v0.7 : parties A a D, ensembles, tilt, variations sur la fin.
+    std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties;
+    juce::TextButton boutonEnsembles;
+    void majParties();
+    void menuPartie (int p);
+    void menuEnsembles();
+    int partiesConnues = -1;
+    Reglette tilt;
+    juce::Label nomZone;
+    juce::ComboBox zone;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheZone;
 
     // Temps.
     juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
@@ -370,7 +434,6 @@ private:
     courbes::Reglage reglage;
     bool modifiee = false, majEnCours = false;
     int versionConnue = -1, versionLectureConnue = -1;
-    std::vector<Instantane> historique, futur;
     std::array<int, nombreOnglets> versionsCalques {};
     bool multi = false;
     static std::unique_ptr<Etat> pressePapier;

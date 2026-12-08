@@ -103,10 +103,54 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
     modèle compilé (`DROZ_VST3_ESSAI=<chemin .vst3>`). `tests/apercu.cpp` : capture de démonstration.
   - Pas encore essayé dans un DAW : à faire par Zomban (Bitwig puis Ableton, Windows).
 
+- v0.6.0 (2026-12-07) : mémoire et rôles. Choix de Zomban sur la proposition « évolution intelligente »
+  (Claude Doc) : mémoire et rôles d'abord, écosystèmes (Lotka-Volterra, ronde, synchronisation...) en 0.7.
+  - `src/Memoire.h` (C++ pur, sans allocation) : mutation douce par champ de cosinus (`muter`, le Grain choisit les
+    harmoniques), `melanger` (points des deux courbes, valeurs mélangées), rôles (`appliquerRole`), mémoire des 32
+    dernières générations, `souvenir` pour « Revenir ».
+  - « Varier » sur une courbe dessinée ou retouchée (elle n'est plus ce que sa famille donne) la déforme en gardant
+    ses points au lieu de tirer une courbe de sa famille. « Revenir » rejoue un motif épinglé, une ancienne
+    génération ou la seed.
+  - Rôles : Libre, Unisson, Suiveuse, Réponse, Contraire, Canon, Écho ; une référence par courbe (Précédente ou
+    Courbe 1 à 8), Couplage 0 à 100 %. Le grand visuel marque la courbe écoutée et l'écrit dans sa couleur.
+  - Motifs épinglés (4 au plus) gardés dans l'état (enfants "EPINGLE", version_etat 5) ; la mémoire des 32
+    générations ne l'est pas (elle se refait en jouant). « Oublier » vide les deux.
+  - Glisser un `.vst3` ou un `.vstpreset` sur la fenêtre : le plugin se charge dans le premier emplacement libre ;
+    un preset est appliqué au plugin déjà chargé qui le reconnaît, sinon son plugin est cherché dans les dossiers
+    VST3 habituels (identifiant lu dans l'en-tête du preset, même hachage que JUCE). Glisser un plugin déjà ouvert
+    dans le DAW est impossible en VST3. Pas vérifié : quels DAW savent enregistrer un `.vstpreset`.
+  - Nouveaux paramètres en fin de liste : `oN_role`, `oN_reference`, `oN_couplage`, `oN_grain`.
+  - Vérifié : tests communs (même alerte temps réel qu'en 0.5), pluginval 5 et 10 (Linux), `tests/evolution.cpp`
+    698 vérifications (dont dessin qui varie, épingle, rôle Contraire, preset réel du plugin modèle).
+
+- v0.7.0 (2026-12-08) : demandes de Zomban (tilt, parties, fin seule, famille, ALL, undo, ensembles, Bitwig).
+  - Changements de famille « surprise » en 0.6 : l'évolution ne changeait jamais de famille, mais « Revenir » pouvait
+    rejouer un souvenir ou un motif d'avant « Autre famille », un rôle à fort couplage copiait une courbe d'une autre
+    famille, et une courbe mélangée par un rôle était vue comme « dessinée » puis dérivait. Corrigé : souvenirs et
+    motifs marqués de leur famille (`Souvenir`), mémoire vidée quand la famille change, drapeau « dessinée » explicite.
+    Seuls « Autre famille » et la liste des familles changent de famille.
+  - Tilt (`oN_tilt`, lissé) : appliqué à la valeur de la courbe avant Minimum / Maximum ; 0 et 1 restent en place.
+  - Varier (`oN_zone`) : `varierSurLaFin` garde exactement le début de la seed (segments coupés recalculés : une
+    tension coupée = tension x fraction gardée, un « S » échantillonné) et ne garde que la fin de la courbe tirée.
+  - Parties A à D (`partie`, automatisable) : instantané des courbes jouées ; appliqué par le fil audio au bloc
+    suivant (copie sous TryLock), l'interface suit (courbe et seed de chaque courbe). Gardées dans l'état (enfants
+    "PARTIE", version_etat 6). Boutons A B C D : vide = enregistrer, pleine = y aller, clic droit = menu.
+  - ALL MUTE / ALL SOLO / ALL ÉVOL remplacent Dé-mute / Dé-solo : barrés quand ce n'est pas le cas partout. Le
+    bouton du panneau s'appelle « Panneau » (il ne fait qu'afficher les réglages d'évolution).
+  - Annuler / Rétablir déplacés dans le processeur : instantané de l'« ensemble » (état sans chaîne ni fenêtre)
+    toutes les 0,4 s quand quelque chose a changé, jamais pendant un geste à la souris ; 60 pas ; survit à la
+    fermeture de la fenêtre. Une courbe identique n'est pas rechargée en annulant (son évolution continue).
+  - Ensembles : 7 points de départ Droz (construits en code) + fichiers `.courbes` (XML de l'état sans chaîne) dans
+    `Droz/Droz Courbes/Ensembles`. Charger garde la chaîne, les cibles, la Sortie CC, le numéro et le canal de CC.
+  - Ordre corrigé dans processBlock : la seed est lue avant la courbe (sinon la première génération après un
+    changement des deux partait de l'ancienne seed).
+  - Appareils natifs de Bitwig (Tool...) : impossible directement depuis un VST3. Chemin : Sortie CC + modulateur
+    « MIDI » de Bitwig sur l'appareil (son apprentissage accepte un CC venant d'un autre plugin). Pas vérifié en vrai.
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
-- Outils entre courbes vus dans Stride : miroir d'une courbe, variantes tirées de la courbe affichée, mélange.
+- Plus tard : écosystèmes (proie-prédateur, ronde, synchronisation), réglages Cycle et Vie. Voir la proposition.
 - Courbe qui pilote plusieurs réglages (aujourd'hui une courbe = un réglage).
 
 - Tester dans Bitwig et Ableton le routage du CC (voir "Utilisation" ci-dessous) et noter ce qui marche.
