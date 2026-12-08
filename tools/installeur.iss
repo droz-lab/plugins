@@ -4,6 +4,8 @@
 ; Le dossier choisi est retenu pour tous les plugins Droz et toutes les versions. Reinstaller remplace l'ancienne version.
 ; Le Droz Software Center (apps/centre) lance ce meme installeur en silencieux avec /DIR=<dossier VST3>,
 ; et lit la version posee dans <Nom>.vst3\Contents\Resources\droz.ini.
+; Facultatif, /DAppli=<dossier> : le plugin a aussi une application autonome (<Nom>.exe dans ce dossier, ex. Compost).
+; Une case cochee par defaut la pose dans Program Files\Droz\<Nom>, avec un raccourci dans le menu Demarrer.
 
 #ifndef Nom
   #define Nom "Plugin"
@@ -57,12 +59,23 @@ fr.SelectDirDesc=Dans quel dossier VST3 installer {#Nom} ?
 fr.SelectDirLabel3=Le plugin sera pose dans ce dossier. Garde celui qui est propose, sauf si ton DAW lit ses VST3 ailleurs.
 fr.SelectDirBrowseLabel=Clique sur Suivant pour installer. Parcourir : choisir un autre dossier, il sera retenu pour les prochains plugins Droz.
 
+#ifdef Appli
+[Tasks]
+Name: "appli"; Description: "Installer aussi l'application {#Nom} (sans DAW)"
+
+[Icons]
+Name: "{commonprograms}\Droz\{#Nom}"; Filename: "{commonpf64}\Droz\{#Nom}\{#Nom}.exe"; Tasks: appli
+#endif
+
 [Registry]
 ; Dossier retenu pour les prochains installeurs Droz.
 Root: HKLM; Subkey: "Software\DrozLab"; ValueType: string; ValueName: "DossierVST3"; ValueData: "{app}"
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}\{#Nom}.vst3"; Flags: recursesubdirs createallsubdirs ignoreversion
+#ifdef Appli
+Source: "{#Appli}\*"; DestDir: "{commonpf64}\Droz\{#Nom}"; Tasks: appli; Flags: recursesubdirs createallsubdirs ignoreversion
+#endif
 
 [INI]
 ; Ce qui est installe, lu par le Droz Software Center : version, et build (commit) pour distinguer deux essais.
