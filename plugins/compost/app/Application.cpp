@@ -179,11 +179,23 @@ public:
         mesure. Un refus ou ce qui n'a pas ete repris s'affiche. Vrai si le fichier a ete applique. */
     bool ouvrirFichier (const juce::File& f, bool afficher = true)
     {
-        const auto o = ouvrir (plugin, f);
+        auto o = ouvrir (plugin, f);
         if (o.ok && o.transport)
         {
+            juce::StringArray pas;
+            if (o.tempo < Transport::tempoMin || o.tempo > Transport::tempoMax)
+                pas.add (utf8 ("le tempo ") + juce::String (o.tempo) + utf8 (" (borné à 30-300)"));
             reglerTempo (juce::jlimit (Transport::tempoMin, Transport::tempoMax, static_cast<double> (o.tempo)));
-            reglerMesure (o.num, o.den);
+            bool connue = false;
+            for (const auto& mm : mesures)
+                connue = connue || (mm[0] == o.num && mm[1] == o.den);
+            if (connue)
+                reglerMesure (o.num, o.den);
+            else
+                pas.add (utf8 ("la mesure ") + juce::String (o.num) + "/" + juce::String (o.den) + utf8 (" (absente de la liste)"));
+            if (! pas.isEmpty())
+                o.message = (o.message.isEmpty() ? utf8 ("Recette ouverte. Pas repris : ") : o.message.dropLastCharacters (1) + " ; ")
+                            + pas.joinIntoString (" ; ") + ".";
         }
         if (o.ok)
             dernier = f;
@@ -346,7 +358,17 @@ private:
                                     return;
                                 auto cible = f.getResult();
                                 if (! cible.hasFileExtension (ext))
+                                {
                                     cible = cible.withFileExtension (ext);
+                                    if (cible.exists()) // le dialogue n'a pas pu demander pour ce nom-la
+                                    {
+                                        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, utf8 ("Enregistrement"),
+                                                                                utf8 ("« ") + cible.getFileName()
+                                                                                    + utf8 (" » existe déjà : rien n'est écrasé. Choisis-le dans la liste ou "
+                                                                                            "donne un autre nom."));
+                                        return;
+                                    }
+                                }
                                 juce::String erreur, avertissement;
                                 if (enregistrer (moi->plugin, cible, moi->transport.tempoCourant(), moi->transport.numerateur(),
                                                  moi->transport.denominateur(), erreur, &avertissement))
@@ -415,8 +437,8 @@ public:
     // Etape BD : une grille (.txt) ou une recette (.json) glissee sur la fenetre s'ouvre (un clip .mid : message).
     bool isInterestedInFileDrag (const juce::StringArray& fichiers) override
     {
-        for (const auto& f : fichiers)
-            if (genreDe (juce::File (f)) != Genre::inconnu)
+        for (const auto& f : fichiers) // pas les .mid : le clip que l'editeur exporte par glisser passe aussi par ici
+            if (const auto g = genreDe (juce::File (f)); g == Genre::grille || g == Genre::recette)
                 return true;
         return false;
     }
@@ -427,7 +449,7 @@ public:
         survol = false;
         repaint();
         for (const auto& f : fichiers)
-            if (genreDe (juce::File (f)) != Genre::inconnu)
+            if (const auto g = genreDe (juce::File (f)); g == Genre::grille || g == Genre::recette)
             {
                 barre.ouvrirFichier (juce::File (f));
                 return;
@@ -587,7 +609,15 @@ public:
     }
 
     void systemRequestedQuit() override { quit(); }
-    void anotherInstanceStarted (const juce::String&) override {}
+    // Mac : "Ouvrir avec", double-clic ou depot sur l'icone arrivent ici (etape BD).
+    void anotherInstanceStarted (const juce::String& ligne) override
+    {
+        const auto f = juce::File::getCurrentWorkingDirectory().getChildFile (ligne.unquoted().trim());
+        const auto g = genreDe (f);
+        if (fenetre != nullptr && (g == Genre::grille || g == Genre::recette) && f.existsAsFile())
+            if (auto* contenu = dynamic_cast<Contenu*> (fenetre->getContentComponent()))
+                contenu->laBarre().ouvrirFichier (f);
+    }
 
 private:
     void timerCallback() override

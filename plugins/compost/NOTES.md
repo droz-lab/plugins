@@ -436,6 +436,26 @@ Consigne : `paliers/CHAINE-7.md`, BD. Aucune note de Fx ni reponse dans la boucl
 - Barre de l'application : Ouvrir, Enregistrer (menu Recette / Grille), Exporter MIDI sous l'intitule "Fichier" ; Tempo
   et Sortie MIDI un peu plus etroits pour leur faire place. Glisser-deposer sur toute la fenetre (cadre orange au
   survol). `Compost --ouvrir f` ou `Compost f` (Ouvrir avec du systeme) ; avec `--capture`, l'image apres ouverture.
+- Notes imposees (etape Z) : la recette les porte (`voix.imposees`) ; a l'ouverture elles reviennent sur les cases dont
+  l'accord est ecrit (voix 1 a 3, premiere section), si une conduite existe ; sinon elles sont nommees.
+- Limite : une recette ne porte ni les durees ni les motifs propres a une case (la ligne de commande ne les connait pas) :
+  l'enregistrement le dit ; la grille .txt garde les durees. Une recette qui ne se relirait pas (2 accords par mesure en
+  3/4, ternaire en 6/8) n'est pas ecrite : le message du moteur s'affiche.
 - Le son ne change pas (rien de nouveau dans la composition) : pas de MP3 ; la recette rouverte redonne la meme table.
+- Tests (`etapeBD`, regle 21) : grille .txt aller-retour (et une mesure par ligne en CRLF, refus nomme) ; recette .json
+  aller-retour avec note imposee, tempo 97 et 3/4 (meme recette a l'octet, meme table) ; avertissement des durees par
+  case ; recette fausse et .mid refuses ; deux sections ; 3/4 + demi-mesure non ecrite, cycle de 9 refuse, accents gardes ;
+  les 151 recettes d'ecoute ouvertes, recette du chef stable a l'aller-retour.
+- Captures : `docs/captures-bd/` (application 75, 100, 150 %, et apres ouverture d'une recette re dorien 3/4 a 96, deux
+  sections). Avant : `docs/captures-bc/`. Le plugin (chef et pupitre) ne change pas a l'oeil : `docs/captures-bb/`.
+  Maquette : la barre de l'application n'y figure pas ; elle suit la charte (intitules au-dessus, boutons droz::ui).
+- Relecture par un second agent (13 points) : partie qui module (tonalite ignoree : elle revient a Reglee, nomme) ;
+  recette ecrite mais illisible (3/4 + demi-mesure : relue avant d'ecrire) ; accents des accords remis a 0 (gardes sans
+  batterie dans la recette) ; cycle hors de 2 a 8 qui changeait quand meme ton et mode (refus, rien ne change) ; notes
+  imposees de la section 2, de la basse, conduite verifiee sur les anciens reglages (corrige) ; pas de garde pendant la
+  pose (enApplication, Accords avant les cases) ; ecrasement silencieux quand l'extension est ajoutee (refus) ; Mac :
+  "Ouvrir avec" par anotherInstanceStarted ; tempo et mesure non repris nommes ; type d'ornement garde a quantite 0 ;
+  .mid de l'editeur glisse sur la fenetre (ignore) ; grille sur un pupitre (message) ; attentes du chef verifiees. Reste :
+  la grille enregistree juste apres un changement peut etre celle de la table d'avant (le chef recompose en quelques ms).
 - Question ajoutee (FICHE.md, 14) : une recette de plusieurs sections, premiere section seule (actuel) ou une partie de
   la forme par section.

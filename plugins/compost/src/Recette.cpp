@@ -46,6 +46,12 @@ juce::String PluginProcessor::recetteTexte (double tempo, int num, int den, juce
         texte.replace (t, std::strlen (ligneTempo), "  \"tempo\": " + std::to_string (bpm) + ",\n");
     if (const auto m = texte.find (ligneMesure); m != std::string::npos)
         texte.replace (m, std::strlen (ligneMesure), "  \"mesure\": \"" + std::to_string (num) + "/" + std::to_string (den) + "\",\n");
+    // Ce qu'on ecrit doit se relire (Compost, ligne de commande) : 2 accords par mesure en 3/4, ternaire en 6/8... refuses.
+    if (const auto relue = compost::lireRecette (compost_plugin::baseEmbarquee(), texte); ! relue)
+    {
+        erreur = utf8 ("cette recette en ") + juce::String (num) + "/" + juce::String (den) + utf8 (" ne se relirait pas : ") + utf8 (relue.erreur);
+        return {};
+    }
     erreur.clear();
     return utf8 (texte);
 }
@@ -88,6 +94,7 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
     Reglages cible = courants;
     cible.tonique = classe;
     cible.gamme = gamme;
+    cible.tonalite = tonaliteReglee; // la partie prend le ton de la recette (posee plus bas, et nommee)
     CasesSaisies cases {};
     int accords = courants.accords;
     bool cyclePose = false;
@@ -105,7 +112,9 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
                     if (ch == "?")
                         continue;
                     std::string e;
-                    if (ch.size() >= static_cast<size_t> (chiffrageMax) || ! chiffrageLisible (base, cible, ch, e))
+                    if (ch.size() >= static_cast<size_t> (chiffrageMax))
+                        e = "chiffrage trop long";
+                    if (! e.empty() || ! chiffrageLisible (base, cible, ch, e))
                     {
                         erreur = utf8 ("accord ") + juce::String (i + 1) + utf8 (" (« ") + utf8 (ch) + utf8 (" ») : ") + utf8 (e);
                         return false;
@@ -116,7 +125,10 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
                 cyclePose = true;
             }
             else
-                infos.nonRepris.add (utf8 ("la progression de ") + juce::String (n) + utf8 (" accords (le cycle en a de 2 à 8)"));
+            {
+                erreur = utf8 ("la progression a ") + juce::String (n) + utf8 (" accords, le cycle en a de 2 à 8 : rien n'est changé");
+                return false;
+            }
         }
         else
         {
@@ -127,7 +139,10 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
                 cyclePose = true;
             }
             else
-                infos.nonRepris.add (utf8 ("un cycle libre de ") + juce::String (n) + utf8 (" accords (2 à 8)"));
+            {
+                erreur = utf8 ("cycle libre de ") + juce::String (n) + utf8 (" accords, le cycle en a de 2 à 8 : rien n'est changé");
+                return false;
+            }
         }
     }
 
@@ -145,6 +160,12 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
             }
         }
     };
+    enApplication = true; // le chef ne retient aucun choix sur un etat a moitie pose
+    if (courants.tonalite != tonaliteReglee && ! partiePrincipale())
+    {
+        poser ("tonalite_partie", static_cast<float> (tonaliteReglee));
+        infos.nonRepris.add (utf8 ("la tonalité de la partie (elle revient à Réglée : la recette donne son ton)"));
+    }
     poser ("tonique", static_cast<float> (classe));
     poser ("gamme", static_cast<float> (gamme));
     poser ("sons", rec.sons == 4 ? 1.0f : 0.0f);
@@ -215,11 +236,13 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
         else
             infos.nonRepris.add (utf8 ("le motif « ") + utf8 (rec.motif) + utf8 (" »"));
     }
-    poser ("accords_ornement", static_cast<float> (juce::jlimit (0, nbTypesOrnement - 1, static_cast<int> (rec.ornements.type))));
+    if (rec.ornements.quantite > 0.0)
+        poser ("accords_ornement", static_cast<float> (juce::jlimit (0, nbTypesOrnement - 1, static_cast<int> (rec.ornements.type))));
     poser ("accords_ornements", static_cast<float> (juce::jlimit (0.0, 1.0, rec.ornements.quantite)));
     poser ("ternaire", rec.ternaire ? 1.0f : 0.0f);
     poser ("groove", static_cast<float> (juce::jlimit (0, nbGrooves - 1, static_cast<int> (rec.groove))));
-    poser ("accords_accents", rec.accentsAccords ? 1.0f : 0.0f);
+    if (rec.roles.batterie) // les accents de la batterie n'existent qu'avec elle ; sinon le reglage du plugin reste
+        poser ("accords_accents", rec.accentsAccords ? 1.0f : 0.0f);
     poser ("texture", rec.ecriture.texture == compost::Texture::fusion ? 1.0f : 0.0f);
 
     // Tension (etape AE) : l'energie de la section (Auto : celle du profil) ; sans tension : Sans.
@@ -251,18 +274,21 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
     {
         // Les notes imposees de la recette (etape Z) : sur les cases dont l'accord est ecrit ; une note repetee aux
         // passages suivants du cycle est la meme. Une conduite doit exister, sinon elles sont nommees et laissees.
+        poser ("accords", static_cast<float> (accords)); // avant les cases : le chef ne voit jamais un cycle a moitie
         compost_plugin::ParCase par {};
         int gardees = 0, laissees = 0;
         {
-            Reglages avec = cible;
+            // Les reglages tels qu'ils viennent d'etre poses (sons, styles, ton de la partie...), avec le nouveau cycle.
+            Reglages avec = reglagesParametres();
             avec.accords = accords;
             avec.cases = cases;
             avec.choix = {};
             avec.parCase = {};
+            const int casesSection = section->mesures * rec.accordsParMesure; // les notes des sections suivantes : laissees
             for (const auto& n : rec.imposees)
             {
                 const int i = n.accord % std::max (1, accords);
-                const bool connue = n.voix >= 0 && n.voix < voixTable && n.hauteur > 0 && n.hauteur < 128 && avec.imposee (i);
+                const bool connue = n.accord < casesSection && n.voix >= 1 && n.voix < voixTable && n.hauteur > 0 && n.hauteur < 128 && avec.imposee (i);
                 const auto cle = connue ? cleDeNote (avec, i) : std::string();
                 if (cle.empty() || cle.size() >= static_cast<size_t> (chiffrageMax))
                 {
@@ -297,7 +323,6 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
             parCases = par; // durees comme la progression, motif du role, notes de la recette
             choisie = {};
         }
-        poser ("accords", static_cast<float> (accords));
     }
     else if (! rec.imposees.empty())
         infos.nonRepris.add (utf8 ("les notes imposées (") + juce::String (static_cast<int> (rec.imposees.size())) + ")");
@@ -318,6 +343,7 @@ bool PluginProcessor::ouvrirRecette (const juce::String& json, juce::String& err
     if (rec.voixElastiques)
         infos.nonRepris.add (utf8 ("les voix élastiques"));
 
+    enApplication = false;
     infos.tempo = rec.tempo;
     infos.num = compost::numerateurMesure (rec);
     infos.den = compost::denominateurMesure (rec);

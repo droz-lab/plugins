@@ -11470,14 +11470,14 @@ void etapeBD()
         juce::String erreur;
         int position = 0;
         bool ok = p.appliquerGrille ("i VI | III VII | iv . | V", erreur, position);
-        p.chef().attendre (20000);
+        verifier (p.chef().attendre (20000), "etape BD : le chef compose");
         const auto f = dossier.getChildFile ("grille.txt");
         ok = ok && enregistrer (p, f, 120.0, 4, 4, erreur);
         p.rafraichirTableAffichee();
         const auto ecrite = p.grilleTexte();
         PluginProcessor q;
         const auto o = ouvrir (q, f);
-        q.chef().attendre (20000);
+        verifier (q.chef().attendre (20000), "etape BD : le chef compose");
         q.rafraichirTableAffichee();
         verifier (ok && o.ok && ! o.transport && f.loadFileAsString() == ecrite + "\n" && q.grilleTexte() == ecrite
                       && q.casesSaisies() == p.casesSaisies() && recette (q) == recette (p),
@@ -11488,7 +11488,7 @@ void etapeBD()
         g2.replaceWithText ("i VI\r\nIII VII\r\niv .\r\nV\r\n\r\n");
         PluginProcessor r;
         const auto o2 = ouvrir (r, g2);
-        r.chef().attendre (20000);
+        verifier (r.chef().attendre (20000), "etape BD : le chef compose");
         verifier (o2.ok && r.casesSaisies() == p.casesSaisies(), "etape BD : grille ecrite une mesure par ligne (CRLF)", o2.message);
         // Refus : rien ne change, le caractere fautif est nomme.
         const auto avant = recette (r);
@@ -11517,12 +11517,12 @@ void etapeBD()
         juce::String erreur, avertissement;
         poser (p, "accords", 4.0f);
         bool ok = p.saisirCase (0, "i", erreur) && p.saisirCase (1, "IV", erreur) && p.saisirCase (3, "v", erreur);
-        p.chef().attendre (20000);
+        verifier (p.chef().attendre (20000), "etape BD : le chef compose");
         // Une note imposee (etape Z) : elle passe par la recette.
         p.rafraichirTableAffichee();
         const int haut = p.tableAffichee().hauteurs[0][3];
         ok = ok && p.imposerNote (0, 3, p.tableAffichee().hauteurs[0][1] + 12, erreur) && haut > 0;
-        p.chef().attendre (20000);
+        verifier (p.chef().attendre (20000), "etape BD : le chef compose");
         const auto f = dossier.getChildFile ("recette.json");
         ok = ok && enregistrer (p, f, 97.0, 3, 4, erreur, &avertissement) && avertissement.isEmpty()
              && f.loadFileAsString().contains ("imposees");
@@ -11531,7 +11531,7 @@ void etapeBD()
         ok = ok && lue && lue.valeur->tempo == 97 && compost::numerateurMesure (*lue.valeur) == 3 && compost::denominateurMesure (*lue.valeur) == 4;
         PluginProcessor q;
         const auto o = ouvrir (q, f);
-        q.chef().attendre (20000);
+        verifier (q.chef().attendre (20000), "etape BD : le chef compose");
         const auto a = recette (p, 97.0, 3, 4), b = recette (q, 97.0, 3, 4);
         verifier (ok && o.ok && o.message.isEmpty() && o.transport && o.tempo == 97 && o.num == 3 && o.den == 4 && a == b && a.isNotEmpty(),
                   "etape BD : recette .json enregistree puis rouverte (memes reglages, tempo 97, 3/4, rien de perdu)",
@@ -11578,13 +11578,37 @@ void etapeBD()
                 { "nom": "B", "mesures": 4, "progression": [ "IV", "V", "I", "I" ] } ] })");
         PluginProcessor r;
         const auto o4 = ouvrir (r, f4);
-        r.chef().attendre (20000);
+        verifier (r.chef().attendre (20000), "etape BD : le chef compose");
         const auto cases = r.casesSaisies();
         verifier (o4.ok && o4.tempo == 140 && o4.message.contains ("section 2") && std::string (cases[0].data()) == "I"
                       && std::string (cases[3].data()) == "V" && juce::roundToInt (r.apvts.getRawParameterValue ("accords")->load()) == 4,
                   "etape BD : recette de deux sections, la premiere devient le cycle, la seconde est nommee",
                   o4.message + " [" + juce::String (cases[0].data()) + " " + juce::String (cases[3].data()) + " "
                       + juce::String (r.apvts.getRawParameterValue ("accords")->load()) + " " + juce::String (o4.tempo) + "]");
+    }
+
+    // Relecture : une recette qui ne se relirait pas n'est pas ecrite ; un cycle hors de 2 a 8 est refuse sans rien changer ;
+    // les accents des accords (pas dans une recette sans batterie) restent.
+    {
+        PluginProcessor p;
+        poser (p, "duree_accord", 0.0f); // deux accords par mesure
+        poser (p, "accords_accents", 1.0f);
+        p.chef().attendre (20000);
+        juce::String erreur;
+        const auto f = dossier.getChildFile ("trois.json");
+        const bool refusee = ! enregistrer (p, f, 120.0, 3, 4, erreur) && ! f.exists() && erreur.contains ("3/4");
+        const auto f2 = dossier.getChildFile ("quatre.json");
+        const bool ecrite = enregistrer (p, f2, 120.0, 4, 4, erreur);
+        const auto avant = recette (p);
+        const auto f3 = dossier.getChildFile ("neuf.json");
+        f3.replaceWithText (R"({ "recette": 1, "tonique": "do", "mode": "ionien", "style": "rock-pop-folk", "graine": 1, "tempo": 120,
+  "sections": [ { "nom": "A", "mesures": 9, "progression": [ "I", "ii", "iii", "IV", "V", "vi", "I", "IV", "V" ] } ] })");
+        const auto o3 = ouvrir (p, f3);
+        const auto o2 = ouvrir (p, f2);
+        verifier (refusee && ecrite && ! o3.ok && o3.message.contains ("9") && o2.ok && recette (p) == avant
+                      && juce::roundToInt (p.apvts.getRawParameterValue ("accords_accents")->load()) == 1,
+                  "etape BD : recette illisible en 3/4 non ecrite, cycle de 9 refuse, accents des accords gardes",
+                  erreur + " / " + o3.message + " / " + o2.message);
     }
 
     // Toutes les recettes d'ecoute : chacune s'ouvre (ou est refusee avec un message) ; une fois ouverte, la recette du
@@ -11605,7 +11629,7 @@ void etapeBD()
                 continue;
             }
             ++ouvertes;
-            p.chef().attendre (20000);
+            verifier (p.chef().attendre (20000), "etape BD : le chef compose");
             const auto copie = dossier.getChildFile ("copie.json");
             juce::String erreur;
             if (! enregistrer (p, copie, o.tempo, o.num, o.den, erreur))
@@ -11615,7 +11639,7 @@ void etapeBD()
             }
             PluginProcessor q;
             const auto o2 = ouvrir (q, copie);
-            q.chef().attendre (20000);
+            verifier (q.chef().attendre (20000), "etape BD : le chef compose");
             if (o2.ok && o2.message.isEmpty() && recette (q, o.tempo, o.num, o.den) == copie.loadFileAsString())
                 ++stables;
             else

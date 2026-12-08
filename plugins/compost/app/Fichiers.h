@@ -49,6 +49,11 @@ inline bool enregistrer (PluginProcessor& p, const juce::File& cible, double tem
     switch (genreDe (cible))
     {
         case Genre::grille:
+            if (juce::roundToInt (p.apvts.getRawParameterValue ("mode")->load()) != 0)
+            {
+                erreur = juce::String::fromUTF8 ("la grille s'enregistre depuis le chef");
+                return false;
+            }
             p.rafraichirTableAffichee(); // la derniere table du chef (la minuterie de l'editeur la releve aussi)
             texte = p.grilleTexte();
             if (texte.isEmpty())
