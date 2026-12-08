@@ -58,7 +58,7 @@ juce::Rectangle<int> BandeParties::zoneCase (int i) const
 
 float BandeParties::largeurNaturelle (int i) const
 {
-    return juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), nomCase (i)) + 22.0f;
+    return juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), nomCase (i)) + 18.0f;
 }
 
 int BandeParties::largeurVoulue() const

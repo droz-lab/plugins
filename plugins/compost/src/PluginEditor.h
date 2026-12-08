@@ -840,6 +840,7 @@ public:
     juce::Slider& curseurPresets() noexcept { return presets; }
     juce::String textePresets() const; // "5 / 294"
     void releverPresets();
+    bool releverProgression(); // vrai si la grille du bouton a change
     juce::Component& panneauBanque() noexcept { return banque; }
     void ouvrirBanque (bool ouvrir);
     bool banqueOuverte() const noexcept { return banque.isVisible(); }

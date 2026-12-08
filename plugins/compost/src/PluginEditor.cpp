@@ -1032,6 +1032,16 @@ juce::String PluginEditor::textePresets() const
     return (jouee >= 0 ? juce::String (jouee + 1) : utf8 ("rare")) + " / " + juce::String (n);
 }
 
+bool PluginEditor::releverProgression()
+{
+    const auto grille = cycle.grilleAffichee();
+    if (grille == grilleVue && progression.getButtonText().isNotEmpty())
+        return false;
+    grilleVue = grille;
+    progression.setButtonText (grille.isNotEmpty() ? grille : utf8 ("…"));
+    return true;
+}
+
 void PluginEditor::releverPresets()
 {
     // Le curseur suit la banque (une progression par cran) et la ligne jouee ; rien pendant que l'utilisateur le tient.
@@ -1299,6 +1309,7 @@ void PluginEditor::adapter()
     else if (dernierMode == 0 && selecteur.indice() < 0)
         selecteur.ouvrir (-1); // la palette, pour les reglages de ce chef
     releverTonalite(); // etape AI : le libelle dit le ton de la partie des l'ouverture
+    releverProgression(); // etape BA3 : la grille sur le bouton Progression (il prend sa largeur)
     placer();
     cycle.actualiser();
     contenu.repaint();
@@ -1350,10 +1361,8 @@ void PluginEditor::timerCallback()
     releverFormes();
     // Etape BA3 : le bouton Progression dit la grille jouee (il prend sa largeur), les Presets suivent la banque, le resume
     // du morceau replie suit tout.
-    if (const auto grille = cycle.grilleAffichee(); grille != grilleVue)
+    if (releverProgression())
     {
-        grilleVue = grille;
-        progression.setButtonText (grille.isNotEmpty() ? grille : utf8 ("…"));
         placer();
         contenu.repaint();
     }
@@ -1734,7 +1743,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         auto z = zoneTitrePupitre;
         g.setColour (c::dim);
         g.setFont (droz::ui::caps (12.0f));
-        g.drawText ("PUPITRE", z.removeFromLeft (96).withTrimmedLeft (18), juce::Justification::centredLeft, false);
+        g.drawText ("PUPITRE", z.removeFromLeft (88).withTrimmedLeft (18), juce::Justification::centredLeft, false);
         z.removeFromLeft (m::gap);
         const auto police = droz::ui::body (14.0f);
         g.setFont (police);
@@ -1942,7 +1951,7 @@ void PluginEditor::placer()
     // Etape BA3 (PALIER-5.md 8, "Morceau et parties") : sous les macros, la ligne MORCEAU (repliable : un clic sur son
     // titre) puis la ligne PARTIES ; les titres dans une colonne a gauche, chaque intitule au-dessus de son controle.
     const int hL = 14 + m::row; // une rangee : libelle, menu ou bouton
-    constexpr int lTitre = 96;
+    constexpr int lTitre = 88;
     zoneMorceau = zoneParties = zoneResume = zoneTextePresets = {};
     if (chef && ! deplie)
     {
@@ -2003,7 +2012,7 @@ void PluginEditor::placer()
         parts.removeFromLeft (m::gap);
         const int lForme = juce::jlimit (120, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), forme.getText())) + 44);
         colonne (parts, lForme, &forme);
-        auto droite = parts.removeFromRight (96);
+        auto droite = parts.removeFromRight (90);
         parts.removeFromRight (m::gap);
         enchainer.setBounds (droite.withTrimmedTop (14).withHeight (m::row));
         // Etape AE : l'energie de la partie, en cases, entre les parties et Enchainer.
