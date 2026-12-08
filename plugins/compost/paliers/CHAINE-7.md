@@ -92,6 +92,12 @@ quand le son change, FICHE.md et NOTES.md dans la meme PR, version au patch suiv
   FIN DE CHAINE : bilan des questions, CHAINE-8.md, fiche Regis, notification a Fx (trois lignes, dont : couper le
   veilleur).
 
+## Ajout du 08/12 (Fx, conversation, apres BA1)
+
+- Tri des SUPPOSE de FICHE.md (60 occurrences) juste apres BA2, en PR a part (fx/compost-tri-suppose) : rayer ceux deja
+  tranches (DECISIONS.md, etapes suivantes), ranger les reglages fins sans enjeu dans "Choix faits", envoyer les vrais
+  choix musicaux a Fx en questions a choix dans sa boucle (poser_question). Reponse de Fx : a (apres BA2).
+
 ## Taches planifiees de la chaine 7 (creees le 08/12 vers 0 h 50 depuis la conversation DROZ LAB)
 
 Deux taches, en approbation automatique : "Compost chaine 7, etape" (trig_01459FzXLAdNEHFi1AFvZh61, sans heure : elle

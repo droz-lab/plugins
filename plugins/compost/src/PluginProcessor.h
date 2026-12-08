@@ -201,6 +201,8 @@ public:
     // ouvert pour le role r. Garde dans l'etat ("plus_ouverts", lu avec 0 par defaut : tout replie), pas un parametre de
     // l'hote (une vue). Fil de message.
     std::atomic<int> plusOuverts { 0 };
+    // Etape BA2 (PALIER-5.md 8, Preferences) : fond de la partition, Noir (defaut) ou Papier. Une vue, gardee dans l'etat.
+    std::atomic<bool> partitionPapier { false };
     bool plusOuvert (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && (plusOuverts.load() & (1 << role)) != 0; }
     void ouvrirPlus (int role, bool ouvert) noexcept
     {

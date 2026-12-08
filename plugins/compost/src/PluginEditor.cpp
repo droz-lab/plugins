@@ -738,6 +738,20 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             panneauPrefs.addAndMakeVisible (*x);
             panneauPrefs.libelles.push_back ({ texte, x });
         }
+        // Etape BA2 : le fond de la partition, Noir ou Papier (une vue de l'instance, gardee dans l'etat).
+        fondPartition.options = { utf8 ("Noir"), utf8 ("Papier") };
+        fondPartition.curseur.setRange (0.0, 1.0, 1.0);
+        fondPartition.curseur.setValue (processor.partitionPapier.load() ? 1.0 : 0.0, juce::dontSendNotification);
+        fondPartition.curseur.setDoubleClickReturnValue (true, 0.0);
+        fondPartition.setTooltip (utf8 ("Fond de la partition : Noir (comme la page) ou Papier (clair, encre sombre). Affichage seulement. "
+                                        "Double-clic : Noir."));
+        fondPartition.surChoix = [this]
+        {
+            processor.partitionPapier = fondPartition.choisie() == 1;
+            cycle.repaint();
+        };
+        panneauPrefs.addAndMakeVisible (fondPartition);
+        panneauPrefs.libelles.push_back ({ utf8 ("Partition"), &fondPartition });
         panneauPrefs.titre = utf8 ("Préférences · v") + JucePlugin_VersionString;
         ici.addChildComponent (panneauPrefs);
         assignerFini.setButtonText (utf8 ("Terminé"));
@@ -786,6 +800,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     preparerClip (clipBatterie, PluginProcessor::roleBatterie, "Clip",
                   "À tirer vers une piste MIDI du DAW (un Drum Rack) : dépose le cycle de la batterie en clip, notes General MIDI "
                   "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
+
+    // Etape BA2 (PALIER-5.md 8) : le Clip de chaque voix au bout de sa portee, ouverte ou repliee.
+    cycle.placerClip = [this] (int role, juce::Rectangle<int> zone)
+    {
+        auto& clip = clipDuRole (role);
+        clip.setVisible (! zone.isEmpty());
+        if (! zone.isEmpty())
+        {
+            clip.setBounds (zone + cycle.getPosition());
+            clip.toFront (false); // par-dessus la partition
+        }
+    };
 
     // Le selecteur d'accords : un bandeau sous la partition, toujours la sur un chef (etape WB). Sans case choisie, la
     // palette du mode et des emprunts ; un accord glisse sur une case la pose.
@@ -1403,7 +1429,8 @@ void PluginEditor::peindre (juce::Graphics& g)
                 g.setColour (c::accent);
                 g.fillRect (z.withWidth (3));
             }
-            g.setColour (r == partie ? c::text : c::dim); // en clair : le role affiche
+            // Etape BA2 : le titre dans la couleur de la voix (la meme que sa portee), plus pale si elle n'est pas affichee.
+            g.setColour (Cycle::couleurVoix (r).withMultipliedAlpha (r == partie ? 1.0f : 0.75f));
             g.drawText (droz::ui::upper (utf8 (titres[r])), z.withTrimmedLeft (9), juce::Justification::centredLeft);
         }
         if (! zoneTitreRole.isEmpty()) // etape AB2 : le nom du role affiche au-dessus de "Plus"
@@ -1570,12 +1597,11 @@ void PluginEditor::placer()
     juce::Component* cadreTout[] = { &motif, &texture, &communes, &communesBasse, &basseJeu, &basseApproche, &arpegeOrdre,
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme, &melodiePassage,
-                                     &melodieSilences, &melodieLiees, &melodieGlide, &clipBasse, &clipAccords, &clipArpege,
-                                     &clipMelodie, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
+                                     &melodieSilences, &melodieLiees, &melodieGlide, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
-                                     &accordsAccents, &melodieAccents, &groove, &clipBatterie,
-                                     &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace, &clipNappe, // etape AN
-                                     &contrechantJeu, &contrechantPlace, &contrechantContraire, &clipContrechant }; // etape AO
+                                     &accordsAccents, &melodieAccents, &groove,
+                                     &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace, // etape AN
+                                     &contrechantJeu, &contrechantPlace, &contrechantContraire }; // etape AO ; etape BA2 : les Clip suivent les portees
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     boutonCC.setVisible (false);
@@ -1725,10 +1751,7 @@ void PluginEditor::placer()
     const auto colonneMotif = [&] (juce::Rectangle<int> col, int role)
     {
         auto nom = col.removeFromTop (hNom);
-        auto& clip = clipDuRole (role);
-        clip.setBounds (nom.removeFromRight (44));
-        clip.setVisible (true);
-        nom.removeFromRight (6);
+        // Etape BA2 (PALIER-5.md 8) : le bouton Clip n'est plus ici, il est au bout de la portee (Cycle::placerClip).
         zonesRoles[static_cast<size_t> (role)] = nom;
         col.removeFromTop (2);
         auto& g = glisses[static_cast<size_t> (role)];
@@ -1892,4 +1915,5 @@ void PluginEditor::placer()
     }
 
     cycle.setBounds (area);
+    cycle.replacer(); // etape BA2 : les boutons Clip suivent les portees, meme si la partition n'a que bouge
 }
