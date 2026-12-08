@@ -706,9 +706,10 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     }
     dernierBend = -1; // etape AM : la molette se redit au bloc suivant (le temoin repart du centre)
 
-    sortieMidi.ensureSize (16384);
-    tamponMicro.ensureSize (32768); // etape BH : la sortie accordee (annonce MPE et molettes en plus des notes)
-    micro.oublier();
+    // Etape BH : les deux tampons s'echangent a chaque bloc (sortie accordee) : meme reserve. La sortie micro n'est pas
+    // oubliee ici : comme les notes ci-dessous, ce qu'elle a accorde s'arrete au bloc suivant sur son canal de sortie.
+    sortieMidi.ensureSize (32768);
+    tamponMicro.ensureSize (32768);
     sortieMidi.clear();
     // Les notes tenues ne sont pas oubliees : l'hote peut rappeler prepareToPlay en lecture (frequence, taille de
     // bloc), leurs note-off partent au bloc suivant (lecture reprise ou arret).

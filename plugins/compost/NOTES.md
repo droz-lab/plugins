@@ -3,11 +3,26 @@
 Responsable : fx
 
 
-> Chaine 7 au 08/12 : BA1 a BF faites, puis BG (sortie OSC vers VJ et lumiere, 0.1.42) ; suite BH (micro-tonalite), la
-> derniere. Quoi essayer : Preferences (roue) > "OSC (VJ, lumiere)" = Allume, adresse 127.0.0.1:9000, bouton Essai ; sur
-> la machine, `python3 plugins/compost/outils/osc/recepteur.py 9000` affiche ce qui arrive (ou Resolume, TouchDesigner,
-> QLC+ sur le port 9000). Adresses : `docs/OSC.md`. A trancher : FICHE.md questions 16 (presets d'usine) et 17 (OSC :
-> prefixe par instance, bundles, reception).
+> Fin de la chaine 7 (08/12, Compost 0.1.43, moteur 0.36.0) : BA1 a BA3 (interface epuree), BB (grille texte), BC et
+> BD (application autonome), BE (retouches faites dans Live), BF (presets), BG (OSC), BH (micro-tonalite). Suite :
+> `paliers/CHAINE-8.md` (5 questions pour Fx, a lancer depuis la conversation DROZ LAB ; couper les deux taches de la
+> chaine 7). Quoi essayer : Preferences (roue) > Accordage = Juste (ou 19 / 31 pas), Sortie micro-tonale = MPE, sur un
+> synthe en mode MPE (Wavetable, Drift, Vital, Surge XT) ; une ligne seule peut passer en Molette par canal. Ecoute :
+> `recettes/ecoute/mp3/bh-accordages.mp3` (meme boucle tempere, 19 pas, 31 pas, juste). Essai : `ESSAI-LIVE.md`, etape
+> BH. A trancher : FICHE.md questions 16 a 18.
+>
+> Etape BH faite (08/12, 0.1.43, moteur 0.36.0 ; regle `accordage-micro`) : trois accordages du systeme 12-tet dans la
+> base (`savoir/systemes/12-tet.json`, champ `accordages`) : 19 et 31 pas egaux (diese = 1 ou 2 pas : do# sous reb) et
+> juste a 5 limites sur la tonique (gamme asymetrique). L'ecart d'une note se lit sur son degre au-dessus de la tonique
+> de la partie (degre du mode, sinon l'orthographe par defaut). Moteur : `compost/accordage.h`, `export.accordage`,
+> `--accordage`, messages MTS en tete du MIDI (aller-retour teste) ; `rendre_mp3.py` les lit. Plugin : reglages
+> `accordage` (chef, suivi par les pupitres avec la table) et `micro_sortie` (instance : MPE ou molette par canal), dans
+> les Preferences ; sortie accordee en fin de bloc (`src/Micro.cpp`), sans allocation ; la glissade de la melodie se
+> coupe sous un accordage, la ligne d'etat le dit et compte les notes "au plus pres" a la molette. Mesure (151 recettes,
+> ecart moyen au pur des tierces majeures / mineures / quintes) : tempere 13,7 / 15,6 / 2,0 cents ; juste 0,2 / 3,0 /
+> 3,6 ; 31 pas 1,0 / 6,0 / 5,2 ; 19 pas 7,6 / 0,2 / 7,2. Essaye et laisse : composer en 19 ou 31 pas (le format 1 de la
+> base veut une alteration d'un pas : 31 pas en demande 2) ; juste adaptative ; clip glisse accorde (Live ignore le MTS
+> d'un clip) : question 18.
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
@@ -48,7 +63,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) ; role Nappe (AN, 0.1.32) ; role Contrechant (AO, 0.1.33), fin de la chaine 6 |
-| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | commence : presets (BF, 0.1.41), sortie OSC (BG, 0.1.42) |
+| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | fait : presets (BF, 0.1.41), sortie OSC (BG, 0.1.42), micro-tonalite (BH, 0.1.43, fin de la chaine 7) ; reste : vrais systemes a 19 ou 31 pas (CHAINE-8.md) |
 
 ## Etat
 

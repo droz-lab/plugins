@@ -545,7 +545,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     menu (microSortie, "micro_sortie", "Sortie micro-tonale",
           "Comment cette instance envoie les notes accordées (sans effet en Tempéré). MPE : chaque note sur son propre canal "
           "(2 à 16) avec sa molette (±48 demi-tons, annoncée par RPN) ; le synthé doit être en mode MPE (Vital, Surge XT, "
-          "Pigments, Live : MPE dans les réglages de la piste). Molette par canal : la note garde le canal de son rôle, la "
+          "Pigments, Live : MPE dans les réglages de la piste) ; les CC et programmes des rôles passent sur le canal 1 (maître), "
+          "la batterie reste sur le 10. Molette par canal : la note garde le canal de son rôle, la "
           "molette du canal (±2) prend son écart ; juste pour une ligne (basse, mélodie, contrechant), les notes tenues "
           "ensemble jouent au plus près (le bandeau d'état le compte). Défaut : MPE.");
     crans (accordsAccents, "accords_accents", "Accents",

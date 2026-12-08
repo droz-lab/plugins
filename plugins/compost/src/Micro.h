@@ -42,6 +42,7 @@ private:
     struct Note
     {
         bool sonne = false;
+        bool coupee = false; // coupee par ici (note volee, lacher) : son vrai note-off, quand il viendra, est avale
         int source = 0, hauteur = 0, sortie = 0;
         std::uint32_t age = 0;
     };

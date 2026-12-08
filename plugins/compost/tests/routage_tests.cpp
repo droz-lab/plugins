@@ -12777,6 +12777,9 @@ void etapeBH()
                   "etape BH : juste en MPE, zone annoncee (RPN 6 = 15, RPN 0 = 48), chaque note sur un canal membre libre avec la molette de son ecart, batterie sur 10",
                   juce::String (notes) + " notes, " + juce::String (justes) + " justes, " + juce::String (horsZone) + " hors zone, " + juce::String (partagees) + " partagees");
         verifier (allocs == 0, "etape BH : aucune allocation dans processBlock (MPE)", juce::String (allocs));
+        // L'hote rappelle prepareToPlay en lecture (taille de bloc) : ce qui sonnait accorde s'arrete quand meme.
+        b->plugin->prepareToPlay (48000.0, 512);
+        b->secondes (1.0);
         // Arret : tout se relache, aucune note pendante sur un canal membre.
         b->tete.lecture = false;
         b->secondes (0.5);

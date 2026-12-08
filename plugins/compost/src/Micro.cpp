@@ -51,7 +51,8 @@ void SortieMicro::annoncer (juce::MidiBuffer& sortie, int echantillon) noexcept
     {
         rpn (sortie, echantillon, canalMaitre, 6, 15); // MCM : zone basse, 15 canaux membres
         for (int c = 2; c <= 16; ++c)
-            rpn (sortie, echantillon, c, 0, etendueMpe);
+            if (c != canalBatterie) // la batterie garde le canal 10 et ne prend jamais de note accordee
+                rpn (sortie, echantillon, c, 0, etendueMpe);
     }
     else
         for (int c = 1; c <= 16; ++c)
@@ -89,6 +90,7 @@ int SortieMicro::canalMembre (juce::MidiBuffer& sortie, int echantillon) noexcep
         return 2;
     ecrire (sortie, echantillon, static_cast<std::uint8_t> (0x80 | (vieille->sortie - 1)), static_cast<std::uint8_t> (vieille->hauteur), 0);
     vieille->sonne = false;
+    vieille->coupee = true;
     usage[vieille->sortie] = ++horloge;
     return vieille->sortie;
 }
@@ -100,6 +102,7 @@ void SortieMicro::lacher (juce::MidiBuffer& sortie, int echantillon) noexcept
         {
             ecrire (sortie, echantillon, static_cast<std::uint8_t> (0x80 | (n.sortie - 1)), static_cast<std::uint8_t> (n.hauteur), 0);
             n.sonne = false;
+            n.coupee = true;
         }
     for (int c = 1; c <= 16; ++c)
         if (bend[c] >= 0 && bend[c] != compost::centreBend)
@@ -118,6 +121,8 @@ void SortieMicro::traiter (const juce::MidiBuffer& entree, juce::MidiBuffer& sor
             annonce = false;
         }
         sortie.addEvents (entree, 0, -1, 0);
+        for (auto& n : notes) // de retour sur le canal de son role : un note-off en trop y est sans effet
+            n.coupee = false;
         return;
     }
     if (annonce && mode != modeCourant)
@@ -157,8 +162,16 @@ void SortieMicro::traiter (const juce::MidiBuffer& entree, juce::MidiBuffer& sor
                     trouvee = &n;
             if (trouvee == nullptr)
             {
-                // Une fin sans debut connu (note d'avant la mise en marche) : sur son canal, et en MPE aussi sur le maitre.
-                sortie.addEvent (meta.data, meta.numBytes, e);
+                // Deja coupee par ici (volee, ou lachee a un changement de sortie) : le note-off est avale (sur un canal
+                // membre, il couperait une autre note). Sinon une note d'avant la mise en marche : sur son canal.
+                Note* coupee = nullptr;
+                for (auto& n : notes)
+                    if (n.coupee && n.source == canal && n.hauteur == d1 && (coupee == nullptr || n.age < coupee->age))
+                        coupee = &n;
+                if (coupee != nullptr)
+                    coupee->coupee = false;
+                else
+                    sortie.addEvent (meta.data, meta.numBytes, e);
                 continue;
             }
             ecrire (sortie, e, static_cast<std::uint8_t> (0x80 | (trouvee->sortie - 1)), static_cast<std::uint8_t> (d1), static_cast<std::uint8_t> (d2));
@@ -182,14 +195,17 @@ void SortieMicro::traiter (const juce::MidiBuffer& entree, juce::MidiBuffer& sor
                 approchees.fetch_add (1, std::memory_order_relaxed);
             Note* place = nullptr;
             for (auto& n : notes)
-                if (! n.sonne)
+                if (! n.sonne && ! n.coupee)
                 {
                     place = &n;
                     break;
                 }
+            for (auto& n : notes) // toutes prises : la plus vieille coupee dont le note-off n'est pas venu
+                if (place == nullptr && ! n.sonne)
+                    place = &n;
             if (place == nullptr)
                 continue; // table pleine (64 notes) : la note n'est pas jouee plutot que sans note-off
-            *place = { true, canal, d1, sortieCanal, ++horloge };
+            *place = { true, false, canal, d1, sortieCanal, ++horloge };
             ecrire (sortie, e, static_cast<std::uint8_t> (0x90 | (sortieCanal - 1)), static_cast<std::uint8_t> (d1), static_cast<std::uint8_t> (d2));
             continue;
         }
