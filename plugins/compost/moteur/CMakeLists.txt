@@ -58,6 +58,7 @@ add_library(compost_moteur STATIC
   src/critique.cpp
   src/messages.cpp
   src/bend.cpp
+  src/accordage.cpp
   src/grille.cpp
   src/retouche.cpp
   include/compost/savoir.h
@@ -135,6 +136,7 @@ add_executable(compost_moteur_tests
   tests/critique_tests.cpp
   tests/messages_tests.cpp
   tests/bend_tests.cpp
+  tests/accordage_tests.cpp
   tests/nappe_tests.cpp
   tests/contrechant_tests.cpp
   tests/grille_tests.cpp

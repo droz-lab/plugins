@@ -39,6 +39,25 @@ struct Qualite
     bool fixe = false;      // chiffrage classique : la marque suffit a la designer (ø7, °7), quel que soit le mode
 };
 
+// Etape BH (palier 6, regle accordage-micro) : un accordage d'un systeme, pour jouer ses notes hors du tempere. Les
+// notes restent celles du systeme (memes noms, memes accords) ; chacune sonne a la hauteur que l'accordage donne a son
+// degre au-dessus de la tonique. Deux sortes :
+// - par division (19 ou 31 pas egaux) : un degre ecrit vaut naturels[nom] + alteration x pas de l'alteration, ce qui
+//   distingue do# et reb (le diese et le bemol ne tombent pas sur le meme pas) ;
+// - par rapports (juste intonation) : un rapport par degre de "degres".
+// "degres" donne l'orthographe d'une classe que le mode ne nomme pas (emprunt, accord de dominante secondaire) : un degre
+// par classe du systeme, chaque classe une fois.
+struct Accordage
+{
+    std::string id;
+    std::string titre;
+    std::vector<Degre> degres;  // periode entrees, une par classe, le 1 en tete
+    std::vector<double> cents;  // par rapports : cents de chaque degre au-dessus de la tonique (meme rang que degres)
+    int division = 0;           // par division : pas egaux par periode (0 : par rapports)
+    std::vector<int> naturels;  // par division : pas des noms sans alteration (autant que de noms), le premier a 0
+    int alteration = 0;         // par division : pas d'un diese
+};
+
 struct Systeme
 {
     std::string id;
@@ -54,6 +73,7 @@ struct Systeme
     std::vector<Qualite> qualites;
     std::vector<std::vector<std::string>> figures; // la liste a n entrees chiffre les accords de n sons, par renversement
     std::vector<std::pair<std::string, std::string>> alias; // ecritures acceptees en lecture : "o" pour "°"
+    std::vector<Accordage> accordages; // etape BH : facultatifs ; aucun = le systeme ne se joue que tempere
 
     int nominaux() const { return static_cast<int> (naturels.size()); }
     int classe (int pas) const;           // pas ramene dans [0, periode)
