@@ -58,18 +58,41 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
     panneau.libelles = { { utf8 ("Durée de cet accord"), &dureeCase }, { utf8 ("Motif de cet accord"), &motifCase },
                          { utf8 ("Ou taper"), &saisie } };
     {
-        // Une rangee : intitules au-dessus (12 points), puis les controles a la meme hauteur ; "x" au bout.
+        // Etape BA4 : sous les suggestions (rangee du haut, placee par resized), une rangee : intitules au-dessus
+        // (12 points), puis les controles a la meme hauteur ; "x" au bout ; dessous, l'etat de la case.
         auto z = juce::Rectangle<int> (0, 0, largeurPanneau, hauteurPanneau).reduced (12, 8);
-        z.removeFromTop (14);
+        z.removeFromTop (14 + 26 + 8 + 14);
         auto r = z.removeFromTop (m::row);
         dureeCase.setBounds (r.removeFromLeft (176));
         r.removeFromLeft (8);
         motifCase.setBounds (r.removeFromLeft (168));
         r.removeFromLeft (8);
         saisie.setBounds (r.removeFromLeft (96));
-        r.removeFromLeft (8);
-        fermerBouton.setBounds (r.removeFromLeft (24));
+        fermerBouton.setBounds (r.removeFromRight (24));
     }
+    panneau.dessus = [this] (juce::Graphics& g) { dessinerPanneau (g); };
+    autresEmprunts.setTooltip (utf8 ("Les autres emprunts, qui ne tiennent pas dans la rangée : un choix fait entendre l'accord "
+                                     "(et l'essaie sur la case ouverte, comme un clic sur un bouton)."));
+    autresEmprunts.setWantsKeyboardFocus (false);
+    autresEmprunts.setMouseClickGrabsKeyboardFocus (false);
+    autresEmprunts.onClick = [this]
+    {
+        juce::PopupMenu menu;
+        std::vector<juce::String> caches;
+        for (const auto& x : ailleurs)
+            if (! x.bouton->isVisible())
+            {
+                caches.push_back (x.chiffrage);
+                menu.addItem (static_cast<int> (caches.size()), x.affiche, x.bouton->isEnabled(), x.bouton->getToggleState());
+            }
+        juce::Component::SafePointer<Selecteur> moi (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&autresEmprunts), [moi, caches] (int r)
+        {
+            if (moi != nullptr && r > 0 && r <= static_cast<int> (caches.size()))
+                moi->cliquer (caches[static_cast<size_t> (r - 1)]);
+        });
+    };
+    addChildComponent (autresEmprunts);
     panneau.setSize (largeurPanneau, hauteurPanneau);
     panneau.setVisible (false);
 }
@@ -169,6 +192,7 @@ void Selecteur::dire (const juce::String& texte)
 {
     message = texte;
     repaint();
+    panneau.repaint();
 }
 
 void Selecteur::timerCallback()
@@ -179,6 +203,7 @@ void Selecteur::timerCallback()
     {
         annonce = true;
         repaint();
+        panneau.repaint();
     }
 }
 
@@ -236,6 +261,7 @@ void Selecteur::preselectionner (const juce::String& chiffrage)
     preselection = chiffrage;
     message.clear();
     repaint();
+    panneau.repaint();
 }
 
 void Selecteur::glisser (const juce::String& chiffrage, juce::Component& source)
@@ -283,6 +309,7 @@ void Selecteur::choisir (const juce::String& chiffrage, bool tape, bool peutLibe
             actuel = utf8 (r.chiffrage (caseOuverte)); // le classique range, meme si on a tape du moderne
         }
         repaint();
+        panneau.repaint();
         juce::Component::SafePointer<Selecteur> moi (this);
         const int i = caseOuverte;
         juce::MessageManager::callAsync ([moi, i]
@@ -294,6 +321,7 @@ void Selecteur::choisir (const juce::String& chiffrage, bool tape, bool peutLibe
     }
     message = erreur;
     repaint();
+    panneau.repaint();
 }
 
 juce::String Selecteur::afficher (const juce::String& classique) const
@@ -316,10 +344,15 @@ Selecteur::Choix& Selecteur::ajouter (std::vector<Choix>& liste, const juce::Str
     // Un seul geste (etape R) : clic = entendre et essayer, reclic = garder, clic sur l'accord garde = liberer. Un
     // double-clic est donc un essai puis un "garder". Le bouton ne prend pas le focus clavier : Entree reste au selecteur.
     choix.bouton->setWantsKeyboardFocus (false);
+    choix.bouton->setMouseClickGrabsKeyboardFocus (false); // etape BA4 : Echap et Entree restent au selecteur, meme depuis le panneau
     choix.bouton->onClick = [this, chiffrage] { cliquer (chiffrage); };
     auto* source = choix.bouton.get();
     choix.bouton->tirer = [this, chiffrage, source] { glisser (chiffrage, *source); };
-    addAndMakeVisible (*choix.bouton);
+    // Etape BA4 : les suggestions vivent dans le panneau de la case, la palette dans le bandeau.
+    if (&liste == &enTete)
+        panneau.addAndMakeVisible (*choix.bouton);
+    else
+        addAndMakeVisible (*choix.bouton);
     liste.push_back (std::move (choix));
     return liste.back();
 }
@@ -449,12 +482,13 @@ void Selecteur::reconstruire()
 
     resized();
     repaint();
+    panneau.repaint();
 }
 
 namespace
 {
-constexpr int libelleSelecteur = 150; // etape BA3 : "Palette d'accords"    // colonne des libelles, a gauche des rangees
-constexpr int largeurCarte = 80, largeurMode = 50, largeurEmprunt = 60, hauteurCartes = 30;
+constexpr int libelleSelecteur = 108; // etape BA4 : "Palette / d'accords", sur deux lignes, a gauche de l'unique rangee
+constexpr int largeurCarte = 80, largeurMode = 42, largeurEmprunt = 48;
 } // namespace
 
 void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int> premiere, juce::Rectangle<int> seconde, int largeur)
@@ -477,42 +511,47 @@ void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int> premiere
 
 void Selecteur::resized()
 {
+    // Etape BA4 (densite de la maquette) : une seule rangee. A gauche le titre ; puis les accords de la gamme et les
+    // emprunts cote a cote, chaque groupe sous son intitule. Ce qui ne tient pas est cache (reste la saisie de la case).
     auto zone = getLocalBounds().reduced (m::gap, 6);
+    libelleEnTete = zone.removeFromLeft (libelleSelecteur);
+    zone.removeFromLeft (8);
+    auto intitules = zone.removeFromTop (14);
+    auto rangee = zone.removeFromTop (26);
+    const int lMode = 7 * (largeurMode + 4) - 4;
+    libelleMode = intitules.removeFromLeft (lMode);
+    placer (mode, rangee.removeFromLeft (lMode + 4), {}, largeurMode);
+    intitules.removeFromLeft (m::gap + 4);
+    rangee.removeFromLeft (m::gap);
+    libelleEmprunts = intitules;
+    libelleSaisie = {};
+    zoneEmprunts = rangee;
+    // Etape BA4 : ce qui ne tient pas passe dans le menu "+N" au bout de la rangee (16 emprunts au plus).
+    const int tiennent = (rangee.getWidth() + 4) / (largeurEmprunt + 4);
+    const bool debordent = static_cast<int> (ailleurs.size()) > tiennent;
+    auto place = rangee;
+    if (debordent)
+        autresEmprunts.setBounds (place.removeFromRight (44));
+    placer (ailleurs, place, {}, largeurEmprunt);
+    int caches = 0;
+    for (const auto& x : ailleurs)
+        caches += x.bouton->isVisible() ? 0 : 1;
+    autresEmprunts.setButtonText ("+" + juce::String (caches));
+    autresEmprunts.setVisible (caches > 0);
 
-    // Premiere rangee : la case (ou "Palette d'accords") et ses suggestions, une carte chacune (chiffrage et pourcentage,
-    // un filet de probabilite dessous), toujours aux memes places ; a droite, l'etat de la case.
-    auto haut = zone.removeFromTop (hauteurCartes);
-    libelleEnTete = haut.removeFromLeft (libelleSelecteur);
-    zoneEnTete = haut.removeFromLeft (suggestionsMax * (largeurCarte + 4) - 4);
-    haut.removeFromLeft (m::gap);
-    zoneDetail = haut;
+    // Le panneau de la case : la rangee des suggestions, une carte chacune (chiffrage et pourcentage, un filet de
+    // probabilite dessous), toujours aux memes places ; l'etat de la case tout en bas.
+    auto p = juce::Rectangle<int> (0, 0, largeurPanneau, hauteurPanneau).reduced (12, 8);
+    zoneEnTete = p.withTrimmedTop (14).withHeight (26);
     {
-        auto cartes = zoneEnTete.withHeight (m::row);
+        auto cartes = zoneEnTete;
         for (auto& choix : enTete)
         {
             choix.bouton->setBounds (cartes.removeFromLeft (largeurCarte));
             cartes.removeFromLeft (4);
         }
     }
-    zone.removeFromTop (2);
-
-    // Etape BA3 (PALIER-5.md 8, "Palette d'accords") : l'intitule de chaque groupe au-dessus de lui ("Dans la gamme",
-    // "Hors gamme"), puis deux rangees : les accords de la gamme sur la premiere, les emprunts sur les deux.
-    auto intitules = zone.removeFromTop (14);
-    auto milieu = zone.removeFromTop (m::row);
-    zone.removeFromTop (4);
-    auto bas = zone.removeFromTop (m::row);
-    const int lMode = 7 * (largeurMode + 4) - 4;
-    libelleMode = intitules.removeFromLeft (lMode);
-    placer (mode, milieu.removeFromLeft (lMode + 4), {}, largeurMode);
-    bas.removeFromLeft (lMode + 4);
-    intitules.removeFromLeft (m::gap + 4);
-    milieu.removeFromLeft (m::gap);
-    bas.removeFromLeft (m::gap);
-    libelleEmprunts = intitules;
-    libelleSaisie = {};
-    zoneEmprunts = milieu;
-    placer (ailleurs, milieu, bas, largeurEmprunt);
+    zoneDetail = p.withTrimmedTop (p.getHeight() - 16);
 }
 
 juce::String Selecteur::detail() const
@@ -544,18 +583,13 @@ void Selecteur::paint (juce::Graphics& g)
     g.setColour (c::line);
     g.drawRoundedRectangle (fond.reduced (0.5f), m::corner, 1.0f);
 
-    const bool palette = caseOuverte < 0;
-    const auto libelle = [&g] (juce::Rectangle<int> zone, const juce::String& texte, juce::Colour couleur)
-    {
-        g.setColour (couleur);
-        g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
-        g.drawText (droz::ui::upper (texte), zone, juce::Justification::centredLeft);
-    };
-    // Le titre de la premiere rangee : la case choisie, et dessous ce que montrent ses cartes.
-    libelle (libelleEnTete.withHeight (15), palette ? utf8 ("Palette d'accords") : utf8 ("Case ") + juce::String (caseOuverte + 1), c::text);
-    g.setColour (c::dim);
-    g.setFont (droz::ui::body (12.0f));
-    g.drawText (palette ? utf8 ("à glisser sur une case") : utf8 ("suggestions"), libelleEnTete.withTrimmedTop (15), juce::Justification::centredLeft);
+    // Le titre, sur deux lignes a gauche de la rangee (etape BA4).
+    g.setColour (c::text);
+    g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
+    g.drawText (droz::ui::upper (utf8 ("Palette")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withHeight (16),
+                juce::Justification::centredLeft);
+    g.drawText (droz::ui::upper (utf8 ("d'accords")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withTrimmedTop (16),
+                juce::Justification::centredLeft);
     // Etape BA3 (PALIER-5.md 8) : "Dans la gamme · La eolien" et "Hors gamme · dominantes secondaires et emprunts", en texte
     // de 12 (le nom du groupe en clair, la precision en gris).
     const auto intitule = [&g] (juce::Rectangle<int> zone, const juce::String& nom, const juce::String& suite)
@@ -574,28 +608,29 @@ void Selecteur::paint (juce::Graphics& g)
         const auto ton = (t >= 0 && t < noms.size() ? noms[t] : juce::String()) + " "
                          + (gm >= 0 && gm < compost_plugin::nbModes ? PluginProcessor::nomsDesModes()[gm].toLowerCase() : juce::String());
         intitule (libelleMode, utf8 ("Dans la gamme"), ton.trim());
-        intitule (libelleEmprunts, utf8 ("Hors gamme"), utf8 ("dominantes secondaires et emprunts"));
+        // Le message d'un glisser refuse (sans case ouverte) prend la place de la precision des emprunts.
+        intitule (libelleEmprunts, utf8 ("Hors gamme"), message.isNotEmpty() && caseOuverte < 0 ? message : utf8 ("dominantes secondaires et emprunts · à glisser sur une case"));
     }
+    if (ailleurs.empty())
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawText (utf8 ("Aucun emprunt pour cette gamme."), zoneEmprunts, juce::Justification::centredLeft);
+    }
+}
 
+void Selecteur::dessinerPanneau (juce::Graphics& g)
+{
+    // Etape BA4 : dans le panneau de la case, le titre des suggestions, leurs filets, puis l'etat de la case en bas.
     g.setColour (c::dim);
+    g.setFont (droz::ui::caps (12.0f));
+    g.drawText (droz::ui::upper (utf8 ("Case ") + juce::String (caseOuverte + 1) + utf8 (" · suggestions")),
+                zoneEnTete.withY (zoneEnTete.getY() - 15).withHeight (14), juce::Justification::centredLeft);
     g.setFont (droz::ui::body (13.0f));
-    if (palette)
-        g.drawFittedText (utf8 ("Cliquer une case de la partition : les accords les plus probables à cet endroit s'affichent ici. "
-                                "Glisser un accord du mode ou un emprunt sur une case le pose ; un clic le fait entendre."),
-                          zoneEnTete.withRight (zoneDetail.getRight()), juce::Justification::centredLeft, 2);
-    else if (enTete.empty() && ! recues && annonce)
-        g.drawText (utf8 ("Le moteur classe les accords de cette case..."), zoneEnTete.withHeight (m::row), juce::Justification::centredLeft);
+    if (enTete.empty() && ! recues && annonce)
+        g.drawText (utf8 ("Le moteur classe les accords de cette case..."), zoneEnTete, juce::Justification::centredLeft);
     else if (recues && ! suggestions.erreur.empty())
         g.drawFittedText (utf8 ("Pas de suggestion : ") + utf8 (suggestions.erreur), zoneEnTete, juce::Justification::centredLeft, 2);
-
-    // A droite des cartes : l'etat de la case, ou le message d'une saisie refusee.
-    if (! palette || message.isNotEmpty())
-    {
-        g.setColour (message.isNotEmpty() ? c::text : c::dim);
-        g.setFont (droz::ui::body (12.0f));
-        g.drawFittedText (detail(), palette ? zoneDetail.withLeft (zoneEnTete.getX()) : zoneDetail, juce::Justification::centredLeft, 2, 0.8f);
-    }
-
     const float attenue = enAttente ? 0.35f : 1.0f;
     for (const auto& choix : enTete)
     {
@@ -607,43 +642,43 @@ void Selecteur::paint (juce::Graphics& g)
         g.setColour (c::accent.withMultipliedAlpha (attenue));
         g.fillRect (piste.withWidth (piste.getWidth() * (float) juce::jlimit (0.0, 1.0, choix.probabilite)));
     }
-    if (ailleurs.empty())
+    g.setColour (message.isNotEmpty() ? c::text : c::dim);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawFittedText (detail(), zoneDetail, juce::Justification::centredLeft, 1, 0.8f);
+    for (const auto& choix : enTete)
+        if (choix.bouton->isVisible())
+            ecrireChoix (g, choix);
+}
+
+void Selecteur::ecrireChoix (juce::Graphics& g, const Choix& choix) const
+{
+    // Le chiffrage de chaque bouton, en gardant sa casse ; le bouton allume (case fixee ici) est plein orange. Une
+    // carte de suggestion porte aussi son pourcentage, a droite.
+    const auto& b = *choix.bouton;
+    const float alpha = b.isEnabled() ? 1.0f : 0.35f;
+    auto zone = b.getBounds().reduced (4, 0);
+    if (choix.probabilite >= 0.0)
     {
-        g.setColour (c::dim);
-        g.setFont (droz::ui::body (13.0f));
-        g.drawText (utf8 ("Aucun emprunt pour cette gamme."), zoneEmprunts, juce::Justification::centredLeft);
+        g.setColour ((b.getToggleState() ? c::background : c::dim).withMultipliedAlpha (alpha));
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (pourcent (choix.probabilite), zone.removeFromRight (32), juce::Justification::centredRight);
+    }
+    g.setColour ((b.getToggleState() ? c::background : c::text).withMultipliedAlpha (alpha));
+    g.setFont (droz::ui::body (14.0f));
+    g.drawFittedText (choix.affiche, zone, juce::Justification::centred, 1);
+    if (preselection.isNotEmpty() && choix.chiffrage == preselection && ! b.getToggleState() && b.isEnabled())
+    {
+        g.setColour (c::text);
+        g.drawRoundedRectangle (b.getBounds().toFloat().reduced (0.5f), m::corner, m::stroke);
     }
 }
 
 void Selecteur::paintOverChildren (juce::Graphics& g)
 {
-    // Le chiffrage de chaque bouton, en gardant sa casse ; le bouton allume (case fixee ici) est plein orange. Une
-    // carte de suggestion porte aussi son pourcentage, a droite.
-    const auto ecrire = [&g, this] (const Choix& choix)
-    {
-        const auto& b = *choix.bouton;
-        const float alpha = b.isEnabled() ? 1.0f : 0.35f;
-        auto zone = b.getBounds().reduced (4, 0);
-        if (choix.probabilite >= 0.0)
-        {
-            g.setColour ((b.getToggleState() ? c::background : c::dim).withMultipliedAlpha (alpha));
-            g.setFont (droz::ui::body (12.0f));
-            g.drawText (pourcent (choix.probabilite), zone.removeFromRight (32), juce::Justification::centredRight);
-        }
-        g.setColour ((b.getToggleState() ? c::background : c::text).withMultipliedAlpha (alpha));
-        g.setFont (droz::ui::body (14.0f));
-        g.drawFittedText (choix.affiche, zone, juce::Justification::centred, 1);
-        if (preselection.isNotEmpty() && choix.chiffrage == preselection && ! b.getToggleState() && b.isEnabled())
-        {
-            g.setColour (c::text);
-            g.drawRoundedRectangle (b.getBounds().toFloat().reduced (0.5f), m::corner, m::stroke);
-        }
-    };
-
-    for (const auto* liste : { &enTete, &mode, &ailleurs })
+    for (const auto* liste : { &mode, &ailleurs })
         for (const auto& choix : *liste)
             if (choix.bouton->isVisible())
-                ecrire (choix);
+                ecrireChoix (g, choix);
 }
 
 bool Selecteur::keyPressed (const juce::KeyPress& k)

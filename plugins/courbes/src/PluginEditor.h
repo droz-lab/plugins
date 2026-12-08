@@ -1,6 +1,8 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Specimens.h"
+#include "Panneaux.h"
 
 #include <droz/ui.h>
 
@@ -29,7 +31,8 @@ class BoutonOnglet final : public juce::Button
 {
 public:
     explicit BoutonOnglet (int index);
-    void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc);
+    void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc,
+                   const juce::String& famille);
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
 
 private:
@@ -37,7 +40,7 @@ private:
     bool actif = false, evolution = false, visible = true;
     float valeur = -1.0f; // derniere valeur envoyee (0..1), -1 : rien
     int cc = 0;
-    juce::String cible;
+    juce::String cible, famille;
     bool sortieCc = false;
 };
 
@@ -50,6 +53,71 @@ public:
 
 private:
     bool droite;
+};
+
+/** Bouton "ALL ..." : le texte est barre quand ce n'est pas le cas pour toutes les courbes. */
+class BoutonTous final : public juce::TextButton
+{
+public:
+    void setBarre (bool b)
+    {
+        if (b != barre)
+        {
+            barre = b;
+            repaint();
+        }
+    }
+    void paintButton (juce::Graphics&, bool survol, bool appui) override;
+
+private:
+    bool barre = true;
+};
+
+/** Bouton de partie (A a D) : clic = enregistrer ou rappeler, clic droit = menu. */
+class BoutonPartie final : public juce::TextButton
+{
+public:
+    std::function<void()> onMenu;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onMenu != nullptr)
+            onMenu();
+        else
+            juce::TextButton::mouseDown (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::TextButton::mouseUp (e);
+    }
+};
+
+/** v1.0 : Export MIDI : un clic ecrit le clip dans le dossier Exports, un glisser le depose sur une piste du DAW. */
+class BoutonExport final : public juce::TextButton
+{
+public:
+    std::function<juce::StringArray()> fichiers; // rend le clip et renvoie ses fichiers
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (glisse || e.getDistanceFromDragStart() < 8 || fichiers == nullptr)
+            return;
+        glisse = true;
+        const auto liste = fichiers();
+        if (! liste.isEmpty())
+            juce::DragAndDropContainer::performExternalDragDropOfFiles (liste, false, this);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        const bool etaitGlisse = glisse;
+        glisse = false;
+        if (! etaitGlisse)
+            juce::TextButton::mouseUp (e);
+        else
+            setState (juce::Button::buttonNormal);
+    }
+
+private:
+    bool glisse = false;
 };
 
 /** Petite vue d'une courbe, sans edition (courbe jouee, prochaine courbe). */
@@ -87,6 +155,14 @@ public:
     void setActif (int onglet);
     /** Courbe jouee par l'evolution sur l'onglet principal (dessinee par-dessus), sinon nullptr. */
     void setJouee (const courbes::Courbe* c);
+    /** v0.8 : ce que la courbe envoie vraiment (Decalage, Tilt, Minimum / Maximum, Lissage), dessine par-dessus. */
+    struct Sortie
+    {
+        float decalage = 0.0f, bas = 0.0f, haut = 1.0f, tilt = 0.0f;
+        float lissage = 0.0f; // constante de temps, en fraction du cycle
+        bool operator== (const Sortie&) const = default;
+    };
+    void setSortie (const Sortie& s);
     void setLecture (int onglet, float phase);
     void setGrille (double cases, double casesParTemps, double casesParMesure);
     void setAimant (bool a) noexcept { aimant = a; }
@@ -160,6 +236,8 @@ private:
     int actif = 0;
     courbes::Courbe jouee;
     bool afficheJouee = false;
+    Sortie sortie;
+    juce::Path cheminSortie (const courbes::Courbe&) const;
     double cases = 16.0, casesParTemps = 4.0, casesParMesure = 16.0;
     bool aimant = true, crayon = false, insectes = true;
     std::vector<juce::Point<float>> trace; // trait du crayon, en coordonnees courbe
@@ -182,6 +260,7 @@ class VueGenerations final : public droz::ui::Visual, public juce::SettableToolt
 public:
     explicit VueGenerations (PluginProcessor&);
     void setActif (int t) noexcept { actif = t; }
+    bool specimensVisibles = true; // v1.0 : reglage "Specimens"
     void draw (juce::Graphics&, juce::Rectangle<float> zone, double secondes) override;
     /** Recupere les valeurs jouees depuis le fil audio (appele par le minuteur de l'editeur). */
     void lire();
@@ -194,7 +273,7 @@ private:
     double dernierTemps = -1.0;
 };
 
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor&);
@@ -205,6 +284,11 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
     void rafraichir() { timerCallback(); }
+    void ouvrirPanneau (bool reglages) { reglages ? ouvrirReglages() : lancerTuto(); } // apercu (tests)
+
+    // v0.6 : glisser un .vst3 ou un .vstpreset sur Courbes.
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
+    void filesDropped (const juce::StringArray& fichiers, int x, int y) override;
 
 private:
     /** Un slider horizontal avec son nom (au-dessus ou a gauche). */
@@ -244,11 +328,10 @@ private:
     Etat etatActuel() const;
     void appliquer (const Etat&, bool memoriserAvant);
     Etat etatOnglet (int t) const;
-    Instantane instantane() const;
-    void restaurer (const Instantane&);
     void majCalques();
     void memoriser();
     void annuler();
+    void apresAnnulation (const juce::String& quoi);
     void retablir();
     void choisirMembre (int famille, int membre);
     void generer (bool toutAuHasard);
@@ -293,10 +376,13 @@ private:
     // Outils.
     BoutonFleche boutonAnnuler { false }, boutonRetablir { true };
     juce::TextButton boutonCrayon, boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
-        boutonCopier, boutonColler, boutonMulti, toutDemute, toutDesolo;
+        boutonCopier, boutonColler;
+    // v0.7 : tout muter, tout en solo, toute l'evolution (barres quand ce n'est pas le cas partout).
+    BoutonTous toutMute, toutSolo, toutEvol;
+    void majTous();
     // Dans chaque onglet : Visible, Solo, Mute.
     std::array<juce::TextButton, nombreOnglets> boutonsVisible, boutonsSolo, boutonsMute;
-    std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute;
+    std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute, attachesEvolutionOnglet;
 
     VueCourbe vue;
     juce::Label aide;
@@ -306,8 +392,9 @@ private:
     void chargerDans (int e, const juce::File& paquet);
     void majChaine();
     void message (const juce::String& texte);
-    std::array<juce::TextButton, Hote::maxPlugins> emplacements;
-    juce::TextButton boutonMap, boutonAjouter, autreFamille, sortieCc;
+    std::array<panneaux::BoutonEmplacement, Hote::maxPlugins> emplacements;
+    panneaux::BoutonMap boutonMap;
+    juce::TextButton boutonAjouter, autreFamille, sortieCc;
     std::array<juce::TextButton, nombreOnglets> boutonsFermer;
     std::unique_ptr<AttacheBouton> attacheSortieCc;
     VueGenerations generations { processor };
@@ -318,6 +405,28 @@ private:
     juce::String texteMessage;
     double finMessage = 0.0;
     juce::Rectangle<int> zoneChaine, zoneVisuel, zonePied;
+
+    // v0.6 : memoire et role de la courbe affichee.
+    juce::Label titreMemoire, nomRole, nomReference;
+    juce::ComboBox role, reference;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheRole, attacheReference;
+    Reglette couplage, grain;
+    juce::TextButton epingler, oublierMemoire, aideMemoire;
+    void montrerAide (juce::Component& depuis, const juce::String& texte);
+    int nbEpinglesConnu = -1;
+    void majEpingles();
+
+    // v0.7 : parties A a D, ensembles, tilt, variations sur la fin.
+    std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties;
+    juce::TextButton boutonEnsembles;
+    void majParties();
+    void menuPartie (int p);
+    void menuEnsembles();
+    int partiesConnues = -1;
+    Reglette tilt;
+    juce::Label nomZone;
+    juce::ComboBox zone;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheZone;
 
     // Temps.
     juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
@@ -356,7 +465,42 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheRythme;
     MiniVue vueJouee, vueProchaine;
     Reglette coherence;
-    std::array<juce::TextButton, 3> styles;
+    // v0.8 : ecosystemes (toutes les courbes ensemble).
+    juce::Label nomEco, aideEco;
+    juce::ComboBox eco;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheEco;
+    Reglette ecoCycle, ecoVie;
+    juce::Rectangle<int> zoneEco;
+    // v1.0 : tiroirs repliables (tous les reglages restent la, on n'ouvre que ce qui sert).
+    enum class Tiroir : int { forme = 0, sortie, evolution, memoire, parties };
+    static constexpr int nombreTiroirs = 5;
+    bool tiroirOuvert (Tiroir i) const noexcept { return (processor.tiroirs.load() >> static_cast<int> (i)) & 1; }
+    void ouvrirTiroir (Tiroir i, bool ouvert = true);
+    std::array<juce::TextButton, nombreTiroirs> boutonsTiroirs;
+    void majTiroirs();
+    BoutonExport boutonExporter;
+    juce::TextButton sortiesAuto, boutonEcoAide;
+    Reglette ecoDensite;
+    juce::Label nomPas;
+    // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.
+    panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
+    std::unique_ptr<panneaux::Reglages> panneauReglages;
+    std::unique_ptr<panneaux::Tuto> tuto;
+    void ouvrirReglages();
+    void lancerTuto();
+    void suivreTuto();
+    void appliquerPreferences (bool taille);
+    juce::Rectangle<int> zoneTuto (int etape) const;
+    juce::Rectangle<int> zoneLogique;
+    int tutoVersionCourbe = -1;
+    float tutoPhase = -1.0f;
+    void exporterClic();
+    juce::StringArray exporterFichiers();
+    // v0.8 : la fenetre se redimensionne d'un bloc : tout est dessine a l'echelle `zoom` (1 = 1400 x 1000).
+    float zoom = 1.0f;
+    void repaintLogique (juce::Rectangle<int> r) { repaint (r.toFloat().transformedBy (juce::AffineTransform::scale (zoom)).getSmallestIntegerContainer()); }
+    juce::ComboBox modes; // v0.8 : modes d'evolution (remplacent Stable / Evolutif / Chaotique)
+    juce::Label nomModes;
     juce::Slider cycles { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };
     std::array<LigneEvo, 5> issues; // garder, revenir, varier, changer, intensite
     std::array<LigneEvo, courbes::nombreFamilles> poids;
@@ -370,7 +514,6 @@ private:
     courbes::Reglage reglage;
     bool modifiee = false, majEnCours = false;
     int versionConnue = -1, versionLectureConnue = -1;
-    std::vector<Instantane> historique, futur;
     std::array<int, nombreOnglets> versionsCalques {};
     bool multi = false;
     static std::unique_ptr<Etat> pressePapier;

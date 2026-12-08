@@ -3,10 +3,36 @@
 Responsable : fx
 
 
-> Chaine 7 au 08/12 : BA1, BA2, BA3, BB (grille texte, 0.1.37), BC (application autonome, 0.1.38) et BD (grille et
-> recette ouvertes et enregistrees dans l'application, 0.1.39) faites ; suite BE (retouches faites dans Live). Quoi
-> essayer : l'application Compost (`Compost.exe`, menu Demarrer > Droz) : Enregistrer > Recette (.json) puis Ouvrir, ou
-> glisser un .json / .txt sur la fenetre ; une grille "i VI | III VII" tapee dans un .txt devient le cycle.
+> 0.1.44 (08/12) : rien de neuf, la sortie de BA4 et BH ensemble. BA4 (PR 213, autre session) et BH (PR 212) sont
+> parties toutes les deux en 0.1.43 a un quart d'heure d'ecart : la sortie 0.1.43 compile BA4 seule, sans la
+> micro-tonalite. Les deux reunies passent tous les tests (Compost_routage_tests, Linux, 0 echec). Lecon dans
+> docs/PIEGES.md n'est pas ajoutee ici (fichier commun) : deux sessions sur le meme plugin doivent se verifier la version
+> de main juste avant la PR.
+>
+> Fin de la chaine 7 (08/12, Compost 0.1.43, moteur 0.36.0) : BA1 a BA3 (interface epuree), BB (grille texte), BC et
+> BD (application autonome), BE (retouches faites dans Live), BF (presets), BG (OSC), BH (micro-tonalite). Suite :
+> `paliers/CHAINE-8.md` (5 questions pour Fx, a lancer depuis la conversation DROZ LAB ; couper les deux taches de la
+> chaine 7). Quoi essayer : Preferences (roue) > Accordage = Juste (ou 19 / 31 pas), Sortie micro-tonale = MPE, sur un
+> synthe en mode MPE (Wavetable, Drift, Vital, Surge XT) ; une ligne seule peut passer en Molette par canal. Ecoute :
+> `recettes/ecoute/mp3/bh-accordages.mp3` (meme boucle tempere, 19 pas, 31 pas, juste). Essai : `ESSAI-LIVE.md`, etape
+> BH. A trancher : FICHE.md questions 16 a 18.
+>
+> Etape BH faite (08/12, 0.1.43, moteur 0.36.0 ; regle `accordage-micro`) : trois accordages du systeme 12-tet dans la
+> base (`savoir/systemes/12-tet.json`, champ `accordages`) : 19 et 31 pas egaux (diese = 1 ou 2 pas : do# sous reb) et
+> juste a 5 limites sur la tonique (gamme asymetrique). L'ecart d'une note se lit sur son degre au-dessus de la tonique
+> de la partie (degre du mode, sinon l'orthographe par defaut). Moteur : `compost/accordage.h`, `export.accordage`,
+> `--accordage`, messages MTS en tete du MIDI (aller-retour teste) ; `rendre_mp3.py` les lit. Plugin : reglages
+> `accordage` (chef, suivi par les pupitres avec la table) et `micro_sortie` (instance : MPE ou molette par canal), dans
+> les Preferences ; sortie accordee en fin de bloc (`src/Micro.cpp`), sans allocation ; la glissade de la melodie se
+> coupe sous un accordage, la ligne d'etat le dit et compte les notes "au plus pres" a la molette. Mesure (151 recettes,
+> ecart moyen au pur des tierces majeures / mineures / quintes) : tempere 13,7 / 15,6 / 2,0 cents ; juste 0,2 / 3,0 /
+> 3,6 ; 31 pas 1,0 / 6,0 / 5,2 ; 19 pas 7,6 / 0,2 / 7,2. Essaye et laisse : composer en 19 ou 31 pas (le format 1 de la
+> base veut une alteration d'un pas : 31 pas en demande 2) ; juste adaptative ; clip glisse accorde (Live ignore le MTS
+> d'un clip) : question 18. Captures : avant `docs/captures-bg/` (Preferences de la 0.1.42), apres `docs/captures-bh/`
+> (chef et pupitre a 75, 100, 150 % : Accordage et Sortie micro-tonale sous Groove, dans le panneau de la maquette ;
+> pupitre : la sortie seule). Relecture par un second agent : prepareToPlay ne vide plus la table des notes accordees,
+> tampons de meme reserve, note-off d'une note deja coupee avale, canal 10 hors de l'annonce MPE ; appliques.
+> pluginval niveau 5 : vert en local (Linux).
 >
 > Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
 > AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
@@ -47,7 +73,7 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 | 3. Basse, arpeges, melodie | lies aux accords (`paliers/PALIER-3.md`) | fait le 2026-12-03 (etapes L a P, 0.1.2 a 0.1.5) ; suite en chaines 4 et 5 |
 | 4. Forme et espace | gabarits de forme, modulation, tension, vues (`paliers/PALIER-4.md`) | en cours : batterie, partition d'orchestre, formes et parties, macros, duree par case, edition des notes, melodie phrasee (chaines 4 et 5, 0.1.6 a 0.1.18) ; correctifs de l'audit (AA, 0.1.19) ; courbe de tension et forme qui pilote la musique (AE, 0.1.23) ; ornements d'accords (AF, 0.1.24) ; ternaire, swing, reglages de la batterie, jeux de basse (AG, 0.1.25) ; grooves et accents (AH, 0.1.26) ; modulation (AI, 0.1.27) |
 | 5. Critique et assistant | profils par traite, citations, serveur MCP complet | commence : critique visible dans le plugin et outil MCP critiquer_composition (AJ, 0.1.28) ; messages de controle et ducking MIDI (AK, 0.1.29) ; batterie hors 4/4 (AL, 0.1.30) ; pitch bend de la melodie et lettres de la forme (AM, 0.1.31) ; role Nappe (AN, 0.1.32) ; role Contrechant (AO, 0.1.33), fin de la chaine 6 |
-| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | - |
+| 6. Finitions | presets, OSC vers VJ et lumiere, micro-tonalite, autres systemes | fait : presets (BF, 0.1.41), sortie OSC (BG, 0.1.42), micro-tonalite (BH, 0.1.43, fin de la chaine 7) ; reste : vrais systemes a 19 ou 31 pas (CHAINE-8.md) |
 
 ## Etat
 
@@ -97,6 +123,14 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail dans `JOURNAL-ETAPES-AA-AO.md`.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.41 (2026-12-08) : etape BF de la chaine 7 (presets : sauver, rappeler, renommer, tous les roles ou un role,
+  12 presets d'usine par style). Detail en fin de fichier.
+- v0.1.43 (2026-12-08) : etape BA4 (retour de Fx du 08/12 : plus dense, lisible de loin, sans chevauchement ; batterie
+  en notation standard). Detail en fin de fichier.
+- v0.1.42 (2026-12-08) : etape BG de la chaine 7 (sortie OSC vers VJ et lumiere : transport, temps, accords avec
+  fonction et tension, notes par role ; Preferences ; `docs/OSC.md`). Detail en fin de fichier.
+- v0.1.40 (2026-12-08) : etape BE de la chaine 7 (retouches faites dans Live : clip MIDI relu, lignes retouchees,
+  accords reconnus, moteur 0.35.0). Detail en fin de fichier.
 - v0.1.39 (2026-12-08) : etape BD de la chaine 7 (ouvrir et enregistrer une grille .txt et une recette .json dans
   l'application, glisser-deposer). Detail en fin de fichier.
 - v0.1.38 (2026-12-08) : etape BC de la chaine 7 (application autonome : la fenetre du plugin, un chef seul, transport
@@ -459,3 +493,175 @@ Consigne : `paliers/CHAINE-7.md`, BD. Aucune note de Fx ni reponse dans la boucl
   la grille enregistree juste apres un changement peut etre celle de la table d'avant (le chef recompose en quelques ms).
 - Question ajoutee (FICHE.md, 14) : une recette de plusieurs sections, premiere section seule (actuel) ou une partie de
   la forme par section.
+
+## Etape BE : retouches faites dans Live (2026-12-08, 0.1.40, moteur 0.35.0)
+
+Consigne : `paliers/CHAINE-7.md`, BE (question 3, option a sans reponse : SUPPOSE, FICHE.md question 15). Aucune note de
+Fx ni reponse dans la boucle a l'ouverture de l'etape.
+
+- Moteur (`compost/retouche.h`, regles retouche-clip, retouche-ligne, retouche-accords dans `savoir/regles/chiffrage.json`) :
+  `lireClip` (fichier MIDI format 0 ou 1, statut courant, note-on de force 0, note sans fin fermee en fin de piste ;
+  abime, format 2, SMPTE : refus nomme) ; `separerRoles` (nom de piste lu mot par mot, sinon canaux de la table des
+  sorties, sinon le role choisi) ; `reconnaitreAccord(s)` (toutes les qualites du systeme sur chaque nom naturel ou
+  altere d'un cran ; note = duree des sons de l'accord - sons etrangers - moitie du poids moyen par son absent ; la basse
+  jouee doit en faire partie ; a egalite fondamentale a la basse, accord du mode, moins de sons, moins d'alterations
+  ecrites ; basse d'une ligne a part : sa note du debut de case seule ; basse absente : etat fondamental) ;
+  `retoucherLigne`, `retoucherAccords` (cycle de la section, notes imposees par voix depuis le haut, repli note haute puis
+  aucune) ; champ `retouches` des recettes (le role est pose, sa ligne n'est ni composee ni eclaircie ni nuancee) ;
+  `compost <recette> --retouche clip.mid [--role r]`. La force relue est ramenee a celle de la recette (l'export joue
+  velocite x force / 85) : la piste reexportee est identique a l'octet.
+- Plugin : `Retouches` dans les reglages (6 roles x 512 notes, en cases de la table, longueur du cycle gardee) ; le chef
+  les pose a la place des lignes composees (`ligneRetouchee`, Chef.cpp), avant les roles qui en dependent.
+  `PluginProcessor::retoucherClip` (src/Retouche.cpp, fil de message) : lignes, puis accords reconnus case par case
+  (cases imposees, progression choisie oubliee) et notes imposees verifiees par `conduitePossible` avant d'ecrire.
+  `annulerRetouche` (un niveau), `oublierRetouches`. Etat : `rt0` a `rt5` dans CASES et dans chaque emplacement, lecture
+  tolerante (ligne illisible oubliee), pas de nouvelle version d'etat (absent = aucune). Editeur : glisser un .mid (cadre
+  orange), message dans la rangee des chiffrages, bouton "Annuler la retouche" / "Rendre les lignes". Application :
+  glisser ou Ouvrir un .mid. Rien dans processBlock.
+- Pas fait (reste de la consigne, a reprendre) : la capture d'un tour sur l'entree MIDI d'un pupitre (la consigne dit
+  "ou" ; le glisser couvre l'usage dans Live). Une ligne retouchee n'a pas de critique propre (la melodie retouchee est
+  critiquee contre les accords).
+- Mesures (`compost_moteur_retouche_mesures`, 138 recettes d'ecoute droites, exportees puis relues ; AVANT : aucun clip
+  relu, 0 %) : lignes 100 % des notes retrouvees, pistes reexportees 100 % identiques ; accords reconnus 98,5 % (memes
+  sons), 98,0 % (meme chiffrage) ; ornements d'accords 75 % (notes ajoutees, appoggiatures : un autre accord a l'oreille
+  aussi) ; notes d'accords rejouees apres la retouche 98,5 % ; retouches d'accords abouties 100 %.
+- Son : `recettes/ecoute/mp3/be-retouche-melodie.mp3` (ao-contrechant/03, avant puis apres : mesures 5 a 8 de la melodie
+  une tierce plus haut dans Live ; 8 notes changent, le contrechant en refait 4) et `be-retouche-accords.mp3` (mesure 7 :
+  re fa la devient mi sol si ; reconnu v, la conduite et la basse suivent). Clips : `recettes/ecoute/be-retouches/`.
+- Tests (`etapeBE`, regle 21) : aller-retour Clip -> copie -> relu pour les six lignes (meme ligne) et les accords (memes
+  chiffrages, memes voix) ; melodie changee jouee telle quelle, contrechant change ; etat sauve et relu, ligne abimee
+  oubliee ; annuler ; accord change reconnu ; refus (clip exporte par la fenetre, fichier abime, pupitre) ; editeur
+  (survol, depot, message, bouton). Moteur : test "retouche" (fichier ecrit a la main, roles, reconnaissance, champ
+  `retouches`, refus nommes, aller-retour sur toutes les recettes d'ecoute). pluginval niveau 5 : vert.
+- Captures : `docs/captures-be/` (chef avant / apres a 75, 100, 150 %, survol ; pupitre avant / apres). Avant :
+  `docs/captures-bb/`. A cote de la maquette : le bouton prend la place d'"Annuler la note" (meme rangee), rien d'autre ne
+  bouge ; le pupitre ne change pas.
+
+- Relecture par un second agent (15 points) : corriges : swing et groove poses deux fois sur une ligne relue (le chef ne
+  les pose plus sur une ligne retouchee) ; velocite qui montait a chaque aller-retour (force ramenee a la velocite du
+  role) ; passage du cycle qui joue un autre accord (le premier fait foi, ses notes ne s'imposent pas, c'est dit) ;
+  recette a la main qui ferait des millions de notes (boucle d'au moins une noire, 65 536 notes au plus) ; notes
+  ouvertes d'un fichier hostile comptees ; ligne de commande : accords retouches sur la piece deja recomposee avec les
+  lignes, clip plus court que la piece qui boucle ; borne de voix ; annulation effacee par un geste a la main (case,
+  note) et liberation de memoire hors du verrou. Laisses (notes ici) : la recette enregistree (BD) ne porte pas les
+  retouches ; dans le plugin, un clip Accords sans piste Basse s'ecrit a l'etat fondamental (la basse est toujours un
+  role a part) ; les reglages passent a 38 Ko (retouches de taille fixe ; a surveiller sur Mac, pile du fil du chef) ; un
+  clip reecrit au meme chemin que le dernier exporte est ignore ; le moteur, lui, pose encore swing et groove de la
+  recette a l'export d'une ligne retouchee (la ligne de commande ; le test l'evite).
+
+## Etape BF : presets (2026-12-08, 0.1.41)
+
+Consigne : `paliers/CHAINE-7.md`, BF (palier 6, question 4 a). Aucune note de Fx ni reponse dans la boucle a l'ouverture.
+
+- Processeur (`src/Presets.cpp`) : fichier `<nom>.compost` (XML `COMPOST_PRESET`, version_preset 1, nom, portee, version
+  du plugin) dans Documents/Droz/Compost/Presets. Portee "tous" : l'etat du chef (getStateInformation) sans ce qui tient a
+  l'instance (reglages mode, role, partie, batterie, nappe, contrechant, sortie, temoin, port_virtuel ; proprietes
+  taille, port, vues, filtres, preset_nom) ; rappel = cet etat + l'instance courante, passe par setStateInformation (la
+  lecture tolerante et les conversions d'etat valent pour un preset d'avant ; chef seulement). Portee d'un role : ses
+  reglages (`reglagesDuRole`), chaque choix ecrit aussi par son texte (une liste reordonnee le retrouve), rappeles comme
+  des gestes (un pupitre les renvoie au chef). Usine : 12 presets (`usine-pop-rock` ... `usine-punk`, identifiants
+  stables), fabriques a la volee : reglages d'une instance neuve, style seul a 100 %, tonalite, mode, duree (1 mesure ; 2
+  pour electro, hip-hop, reggae, metal), sons, motif, jeu de basse, patron, densite, groove propres au style ; cases,
+  parties et retouches videes, macros de l'instance gardees. Nom et identite du preset courant (le nom est garde dans
+  l'etat, "preset_nom"). Ecriture par replaceWithText (a cote puis a la place). Rien dans processBlock ni sur le reseau.
+- Editeur : bouton-menu "Preset" dans l'en-tete entre Joue (150 au lieu de 168) et le titre ; menu Usine (sous-menu),
+  Mes presets, Sauver..., Renommer << nom >>..., Ouvrir le dossier ; panneau flottant Nom / Garde (Tous les roles | role
+  affiche ; pupitre : role seul) / Sauver (Remplacer au second clic si le nom existe) / Fermer ; un refus de rappel
+  s'affiche dans le panneau sans bouton Sauver. L'application autonome a le meme menu.
+- Mesures (`etapeBF`) : AVANT, pas de preset (0 sur 12) ; APRES : 12 / 12 presets d'usine changent la piece et
+  n'allument que leur style ; aller-retour sauver -> rappeler : memes reglages, memes cases, meme table, texte identique.
+  Grilles composees et remarques du critique (defaut : i | i | i | iv en 4 mesures, 0) : Pop rock Do I V V IV (1), Jazz
+  Fa I IV I V7 (2), Blues La mixolydien I7 IV I7 IV (4), Latin Re eolien i v iv v (1), Folk Sol I V I V (0), Soul funk
+  Mi dorien i v i v (1), Classique Re mineur harmonique i V i V (0), Electro La i VI (0), Hip-hop Fa i7 VI7 (2), Reggae Sol
+  i VI (0), Metal Mi phrygien i iv (2), Punk Mi I IV I IV (0). Grilles de 2 ou 4 accords, souvent i V i V : c'est la
+  progression la plus commune du style (rang 50 %) ; le curseur Presets de la ligne Morceau en donne d'autres.
+- Son : `recettes/ecoute/mp3/bf-presets-usine.mp3` (cycle par defaut puis les 12, 110 BPM, `rendre_mp3.py`) ; MIDI :
+  `recettes/ecoute/bf-presets/`.
+- Tests (`etapeBF`, regle 21) : voir FICHE.md, "Comment on verifie". pluginval niveau 5 : vert (Linux). ctest : vert.
+- Captures : `docs/captures-bf/` (chef au preset Jazz 75, 100, 150 % ; panneau Sauver ; nom pris -> Remplacer ; pupitre
+  75, 100, 150 % et son panneau). Avant : `docs/captures-be/` (chef-apres, pupitre-apres). A cote de la maquette : elle
+  n'a pas de menu Preset ; il suit la charte de l'en-tete (intitule au-dessus, bouton a fleche de droz::ui, 24 points) ;
+  "Joue" perd 18 points, rien d'autre ne bouge.
+- Relecture par un second agent (13 points). Corriges : ecriture .tmp maison (perte possible) remplacee par
+  replaceWithText ; menu asynchrone qui relisait le dossier au clic (mauvais preset si le dossier change) : la liste
+  montree fait foi ; preset de role sans protection contre une liste reordonnee (texte des choix ecrit) ; commentaire
+  contraire au code (usine : toutes les portees, comme une instance neuve) ; homonymes usine / utilisateur (identite du
+  courant : id ou chemin) ; point de tete et noms reserves de Windows ; menu lent (racine seule lue) ; refus de rappel
+  qui ouvrait un panneau Sauver ; panneau qui ne suivait pas le bouton. Laisses : verrou pris par la minuterie pour lire
+  le nom courant (court) ; rappel "tous" qui n'est pas un geste pour l'hote (note dans FICHE.md) ; un fichier renomme
+  dehors donne "seul un preset de l'utilisateur se renomme".
+- Pas fait : effacer un preset depuis le menu (le dossier s'ouvre) ; ouvrir un .compost glisse sur la fenetre.
+
+## Etape BG : sortie OSC vers VJ et lumiere (2026-12-08, 0.1.42)
+
+Consigne : `paliers/CHAINE-7.md`, BG (palier 6). Aucune note de Fx ni reponse dans la boucle a l'ouverture.
+
+- `src/Osc.h`, `src/Osc.cpp` (SortieOsc) : sur le modele du port MIDI virtuel. Le fil audio copie des evenements de taille
+  fixe (transport, temps, accord, note) dans une AbstractFifo ; un fil "Compost OSC" les range par date, fait les paquets
+  OSC 1.0 a la main (pas de module juce_osc : rien a changer au CMake commun) et les envoie par juce::DatagramSocket.
+  Adresse "hote:port", resolue en IPv4 par getaddrinfo sur le fil d'envoi (la prise JUCE est IPv4 ; localhost en IPv6
+  d'abord sur Mac et Windows ne recevrait rien). Coupee en lecture : ce qui attend part, puis fin des notes allumees et
+  transport 0. Dates d'un bloc jamais avant celles du bloc d'avant (debutBloc).
+- Processeur : transport au depart et a l'arret, temps dans oscTemps (debut de mesure de l'hote si donne), accord dans
+  entrerCase (une fois par accord ; redit apres un saut, et a l'allumage en lecture), notes depuis sortieMidi (canal ->
+  role). Transport, temps, accords : chef seul ; notes : chaque instance. Rien hors temps reel.
+- Table : `fonctions[case]` (theorie du style, sinon Quinn) et `tension[case]` (courbe de la piece, en centiemes,
+  calculee meme sans le reglage Tension ; la nuance des velocites ne change pas : le son est identique, pas de MP3).
+- Etat : `osc_actif`, `osc_adresse` (proprietes de l'instance, exclues des presets). Pas de nouveau parametre d'hote.
+- Editeur : deux lignes dans les Preferences (OSC Coupe / Allume + Essai ; Adresse OSC), etat dans la ligne du bas.
+- `docs/OSC.md` (adresses, branchements), `outils/osc/recepteur.py` (recepteur de test, Python seul, essaye).
+- Mesures (`etapeBG`) : 4 s a 140 BPM, chef en Tous les roles : 189 messages (10 temps, 3 accords, 174 notes = les 174
+  notes MIDI, 2 transports), 0 perdu, 0 allocation dans processBlock ; paquet accord : 40 octets.
+- Tests : `etapeBG` (voir FICHE.md, "Comment on verifie") ; etapeBA1 compte 2 controles de plus dans les Preferences.
+  ctest vert, pluginval niveau 5 vert (Linux).
+- Captures : `docs/captures-bg/` (Preferences ouvertes, chef et pupitre a 75, 100, 150 % ; chef allume). Avant :
+  `docs/captures-ba1/compost-ba1-preferences-100.png` (meme panneau sans OSC) et `docs/captures-bf/`. La maquette n'a pas
+  d'OSC : deux lignes de plus dans le panneau, a la charte (intitule au-dessus, menu droz::ui, bouton Essai, champ comme
+  la Grille) ; rien d'autre ne bouge.
+- Relecture par un second agent (8 points). Corriges : localhost et noms en IPv6 (resolution IPv4 a nous, refaite toutes
+  les 2 s si introuvable, pas a chaque paquet) ; envoi dans le desordre dans un bloc (tri par date) ; mesures fausses
+  si la signature change (debut de mesure de l'hote) ; etat "ouvert" meme sans envoi (introuvable affiche, perdus
+  affiches) ; coupure en lecture qui laissait des notes allumees, allumage en lecture sans depart ni accord ; accord
+  redit a chaque reprise sur place ; instances qui doublaient transport, temps et accords (chef seul) ; fil reveille
+  1000 fois par seconde a vide (2 ms). Laisses : prefixe par instance et bundles dates (question 17) ; dates prises a
+  l'heure du calcul du bloc (un hote qui calcule en avance envoie un peu tot) ; minuterie de Windows (1 a 2 ms de jeu).
+- Pas fait : reception OSC (piloter Compost depuis le VJ) ; essai avec un vrai logiciel de VJ (a faire par Fx).
+
+## Etape BA4 : densite de la maquette, batterie en notation standard (2026-12-08, 0.1.43)
+
+Retour de Fx du 08/12 (conversation DROZ LAB, capture du plugin apres la chaine 7 contre la maquette epuree) : elements
+plus petits et trop de vide ; notes de batterie qui se chevauchent ; un bandeau texte entre la partition et la palette (la
+grille BB). Objectif donne : interface compacte et bien equilibree, lisible de loin, sans chevauchement. Consigne :
+`claude/compost-ba4-consigne.md` du projet DROZ LAB. Faite hors chaine, pendant BH (branche a part, sans toucher au moteur).
+
+- Budget vertical a 100 % sur un chef (base 1100 x 880) : macros 76 -> 56 (nom et valeur a droite du potard) ; palette
+  110 -> 52 (une rangee : titre, 7 accords du mode, emprunts ; ceux qui ne tiennent pas dans "+N", un menu) ; grille 42 ->
+  0 (bouton "Grille" en haut de la colonne des Clip, champ par-dessus la rangee des chiffrages, refus a droite, Echap ou
+  "Fermer" la referme, la banque se ferme). Les suggestions d'une case passent dans son panneau flottant (cartes, filet,
+  etat de la case), au-dessus de la duree, du motif et de la saisie ; ouvrir une case ferme la banque.
+- Partition : 282 -> 402 points ; plafond d'interligne 6 -> 8 (12 pour une voix seule ou un pupitre) ; colonne des noms
+  176 -> 164 (x, M, S de 20 plus pres du nom).
+- Batterie (EditeurCommun.h, `pasDePercussion`) : une portee de cinq lignes, chaque instrument a sa place (Weinberg, PAS
+  1994 : kick 1er interligne, caisse 3e, toms selon leur hauteur, ride sur la ligne du haut, charley au-dessus, crash sur
+  la ligne supplementaire, charley au pied dessous) ; mains hampes en haut, pieds hampes en bas, ligatures par temps et par
+  voix ; secondes d'une meme hampe decalees en alternance ; tetes reduites pour ne jamais se toucher (rayon au plus
+  0,4 x l'ecart entre deux frappes voisines, 2,2 au moins) ; interligne de la batterie 8 (84 points de rangee au moins).
+  L'info "Mesure 7/8 : joue ..." passe sous le nom de la voix.
+- Mesure (`etapeBA2`, imprimee) : partition 402 points, interligne 4,0 (sept voix), case 200 points, batterie 8,0 ;
+  0 chevauchement de tetes de batterie (48 frappes, boites reelles comptees, decalages compris).
+- Tests : etapeBB (grille fermee par defaut, bouton au coin, champ sur les chiffrages, Echap la referme), etapeBA3
+  (palette 52, suggestions dans le panneau), etapeBA1 et XM (nom a droite du potard), interface (un emprunt cache reste
+  joignable par "+N"), etapeBA2 (batterie sans chevauchement, plafond de la voix seule).
+- Relecture par un second agent. Corriges : bouton Grille qui couvrait "Annuler la note" (deplace en haut des Clip) ;
+  focus perdu au clic sur une suggestion (Echap et Entree) ; hampes des pieds et crash hors de la rangee ; places des
+  cymbales decalees d'un cran ; compteur de chevauchement trop indulgent ; emprunts caches sans acces (menu "+N") ;
+  panneau et message de refus sous la banque ; focus du champ a l'ouverture ; noms de macros serres ; tete fantome
+  detachee de sa hampe ; secondes en serie ; texte de mesure sur les cymbales ; code mort (ligneDePercussion).
+- Limites : en batterie x4 (triples croches sur une case courte), les tetes tombent au plancher (2,2) et peuvent se
+  toucher ; une seule ligature par groupe (pas de double barre pour les doubles croches), comme avant ; grille ouverte,
+  les chiffrages des premieres cases ne s'ouvrent plus au clic (la refermer).
+- Captures : `docs/captures-ba4/` (chef 75, 100, 150 % ; pupitre ; case ouverte ; grille refusee ; voix seule). Avant :
+  `docs/captures-bg/`, capture de Fx dans la conversation.
+- Test qui echoue en local seulement (deja avant ce changement, sans lien avec l'interface) : "liste : fx-mineur-plus ...
+  la jouee reperee" (attente de 20 s sous xvfb) ; a surveiller sur Actions.
+

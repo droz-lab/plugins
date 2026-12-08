@@ -1,4 +1,5 @@
 #include "Chef.h"
+#include "compost/accordage.h"
 #include "Savoir.h"
 
 #include "compost/accords.h"
@@ -834,6 +835,8 @@ std::string recetteDe (const compost::Base& base, const Reglages& r, std::string
                 imposees += std::string (imposees.empty() ? "" : ", ") + "{ \"accord\": " + std::to_string (fois * r.accords + n.indice + 1)
                             + ", \"voix\": " + std::to_string (n.voix + 1) + ", \"note\": " + chaineJson (compost::ecrireHauteur (*systeme, n.hauteur)) + " }";
     }
+    if (r.accordage > 0 && r.accordage < nbAccordages) // etape BH : l'accordage, que l'export MIDI pose en MTS
+        j += std::string ("  \"export\": { \"accordage\": \"") + accordagesDuPlugin[r.accordage] + "\" },\n";
     j += std::string ("  \"voix\": { \"nombre\": 4, \"texture\": \"") + (r.fusion ? "fusion" : "independantes") + "\""
          + (imposees.empty() ? std::string() : ", \"imposees\": [" + imposees + "]") + " }\n";
     j += "}\n";
@@ -1050,6 +1053,46 @@ std::optional<compost::ProfilPartie> profilDe (const compost::Composition& c)
 }
 } // namespace
 
+int partieDeRetouche (int rang) noexcept
+{
+    constexpr int parties[rolesRetouche] { partieBasse, partieArpege, partieMelodie, partieNappe, partieContrechant, partieBatterie };
+    return rang >= 0 && rang < rolesRetouche ? parties[rang] : -1;
+}
+
+int rangDeRetouche (int partie) noexcept
+{
+    for (int k = 0; k < rolesRetouche; ++k)
+        if (partieDeRetouche (k) == partie)
+            return k;
+    return -1;
+}
+
+// Etape BE (regle retouche-ligne) : la ligne retouchee de la partie "partie", si elle vaut pour ce cycle ("cases" cases de
+// la table), en noires de la grille de la ligne ("noiresCase" par case). Faux sans retouche : la ligne se compose.
+static bool ligneRetouchee (const Reglages& r, int partie, int cases, double noiresCase, compost::LigneRole& l)
+{
+    const int k = rangDeRetouche (partie);
+    if (k < 0 || cases <= 0 || ! (noiresCase > 0.0))
+        return false;
+    const auto& x = r.retouches.lignes[static_cast<size_t> (k)];
+    const int n = std::clamp (static_cast<int> (x.n), 0, notesRetoucheMax);
+    if (n == 0 || x.cases != cases)
+        return false;
+    l = {};
+    for (int i = 0; i < n; ++i)
+    {
+        const auto& note = x.notes[static_cast<size_t> (i)];
+        const double d = std::clamp (static_cast<double> (note.debut), 0.0, static_cast<double> (cases));
+        const double f = std::clamp (static_cast<double> (note.fin), d, static_cast<double> (cases));
+        if (f - d < 1.0e-6 || note.hauteur > 127)
+            continue;
+        l.notes.push_back ({ d * noiresCase, f * noiresCase, 0, note.hauteur, std::clamp (static_cast<int> (note.force), 1, 127) });
+        l.raisons.push_back ("retouche : note du clip");
+    }
+    l.remarques.push_back ("retouche : " + std::to_string (l.notes.size()) + " notes du clip, jouees telles quelles");
+    return true;
+}
+
 bool ecrireMelodie (const compost::Base& base, const compost::Composition& composition, const Reglages& r, const compost::LigneRole& basse,
                     double noiresCaseBasse, Table& t, std::string& erreur, const std::vector<double>& courbe,
                     const compost::LigneRole& batterie, std::string& alerteContrechant)
@@ -1121,10 +1164,15 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
         rm.elevation = std::max (0, profil->registre);
         rm.densite = compost::densiteSelon (rm.densite, profil->densite);
     }
-    auto ligne = compost::composerMelodie (base, c, rm);
+    // Etape BE : une melodie retouchee joue les notes du clip, telles quelles (ni calee ni nuancee) ; la critique et le
+    // contrechant se refont autour d'elle.
+    compost::LigneRole ligne;
+    const bool melodieRetouchee = ligneRetouchee (r, partieMelodie, t.cases, noiresCase, ligne);
+    if (! melodieRetouchee)
+        ligne = compost::composerMelodie (base, c, rm);
     // Etape AH (regles accents-grille-commune, melodie-caisse-claire) : la melodie sur les accents de la batterie ou les
     // attaques des accords (frappes de la table), en evitant la caisse claire en backbeat. Libre : comme avant.
-    if (ligne && r.melodieAccents > 0 && r.melodieAccents < nbAccentsMelodie)
+    if (ligne && ! melodieRetouchee && r.melodieAccents > 0 && r.melodieAccents < nbAccentsMelodie)
     {
         // La batterie et la basse ont une case de "noiresCaseBasse" noires ; la melodie, de "noiresCase".
         const double echelle = noiresCaseBasse > 0.0 ? noiresCase / noiresCaseBasse : 1.0;
@@ -1163,7 +1211,10 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     // Etape AO (regles contrechant-*) : le contrechant repond a la melodie jouee (sur la meme grille), critique contre
     // elle et contre la basse ; nuance par la courbe de tension comme elle.
     compost::LigneRole contrechant;
-    if (ligne)
+    if (ligneRetouchee (r, partieContrechant, t.cases, noiresCase, contrechant)) // etape BE : le contrechant du clip, tel quel
+    {
+    }
+    else if (ligne)
     {
         compost::ReglagesContrechant rc;
         rc.jeu = static_cast<compost::JeuContrechant> (std::clamp (r.contrechantJeu, 0, nbJeuxContrechant - 1));
@@ -1177,7 +1228,8 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
             compost::nuancerLigne (contrechant, courbe, noiresCase);
         }
     }
-    compost::nuancerLigne (ligne, courbe, noiresCase);
+    if (! melodieRetouchee)
+        compost::nuancerLigne (ligne, courbe, noiresCase);
     if (! copierLigne (ligne, noiresCase, t.melodie, t.nbMelodie, "melodie", erreur))
         return false;
     // La melodie joue ; un contrechant refuse le dit dans l'alerte de la table (comme la nappe), sans faire echouer la melodie.
@@ -1329,16 +1381,19 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     t.infoBatterie[0] = 0;
     compost::LigneRole batterie;
     std::string eb, ib;
-    bool batterieOk = composerBatterie (base, composition, r, batterie, eb, ib);
+    const bool batterieRetouchee = ligneRetouchee (r, partieBatterie, t.cases, noiresCase, batterie); // etape BE
+    bool batterieOk = batterieRetouchee || composerBatterie (base, composition, r, batterie, eb, ib);
     if (batterieOk && ! ib.empty())
     {
         ib.resize (std::min (ib.size(), sizeof (t.infoBatterie) - 1));
         std::memcpy (t.infoBatterie, ib.data(), ib.size());
         t.infoBatterie[ib.size()] = 0;
     }
-    if (batterieOk && profil) // etape AE : la densite de la partie
+    if (batterieOk && profil && ! batterieRetouchee) // etape AE : la densite de la partie
         compost::eclaircirBatterie (batterie, profil->densite);
-    if (batterieOk)
+    if (batterieRetouchee) // etape BE : telle quelle, ni reglee ni nuancee
+        batterieOk = copierLigne (batterie, noiresCase, t.batterie, t.nbBatterie, "batterie", eb);
+    else if (batterieOk)
     {
         auto jouee = batterie; // la courbe sur une copie : basseSurKick lit les forces du patron (fantomes a 30)
         // Etape AG : force des fantomes et ouverture du charley, apres l'eclaircie et avant la courbe (comme le moteur).
@@ -1381,7 +1436,15 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         t.alerteBatterie[eb.size()] = 0;
     }
     compost::LigneRole basse; // la ligne posee (dates en noires de "c"), pour juger la melodie contre la basse jouee
-    if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
+    if (ligneRetouchee (r, partieBasse, t.cases, noiresCase, basse)) // etape BE : la basse du clip, telle quelle
+    {
+        if (std::string eB; ! copierLigne (basse, noiresCase, t.basse, t.nbBasse, "basse", eB))
+        {
+            erreur += (erreur.empty() ? "" : " ; ") + eB;
+            basse = {};
+        }
+    }
+    else if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
     {
         compost::ReglagesBasse rb;
         rb.jeu = static_cast<compost::JeuBasse> (r.basseJeu); // 1 a 15 : tenue a shuffle (le 0 du moteur, "motif", n'est pas propose)
@@ -1424,10 +1487,14 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     if (profil)
         ra.octaves = compost::octavesSelon (ra.octaves, profil->energie); // etape AE : l'arpege s'ouvre
     std::string e2;
-    auto arpege = compost::arpeger (base, c, ra, true);
-    if (arpege && profil)
-        compost::eclaircirArpege (arpege, profil->densite);
-    compost::nuancerLigne (arpege, courbe, noiresCase);
+    compost::LigneRole arpege;
+    if (! ligneRetouchee (r, partieArpege, t.cases, noiresCase, arpege)) // etape BE : l'arpege du clip, tel quel
+    {
+        arpege = compost::arpeger (base, c, ra, true);
+        if (arpege && profil)
+            compost::eclaircirArpege (arpege, profil->densite);
+        compost::nuancerLigne (arpege, courbe, noiresCase);
+    }
     if (! copierLigne (arpege, noiresCase, t.arpege, t.nbArpege, "arpege", e2))
         erreur += (erreur.empty() ? "" : " ; ") + e2;
     std::string e3;
@@ -1446,9 +1513,13 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     if (t.decoupee) // etape Y : un accord de plusieurs cases ne se reattaque pas a chaque case
         for (int k = 0; k < t.cases; ++k)
             rn.suite.push_back (suiteDe (t, k) > 0 ? 1 : 0);
-    auto nappe = compost::composerNappe (base, c, rn);
-    if (nappe)
-        compost::nuancerLigne (nappe, courbe, noiresCase);
+    compost::LigneRole nappe;
+    if (! ligneRetouchee (r, partieNappe, t.cases, noiresCase, nappe)) // etape BE : la nappe du clip, telle quelle
+    {
+        nappe = compost::composerNappe (base, c, rn);
+        if (nappe)
+            compost::nuancerLigne (nappe, courbe, noiresCase);
+    }
     if (std::string e4; ! copierLigne (nappe, noiresCase, t.nappe, t.nbNappe, "nappe", e4))
         erreur += (erreur.empty() ? "" : " ; ") + e4;
     return erreur.empty();
@@ -1702,6 +1773,13 @@ void swinguerFrappes (FrappeTable* frappes, int n, double noiresMotif, double sw
 }
 } // namespace
 
+// Etape BE : la ligne de cette partie est-elle retouchee pour ce cycle (jouee telle quelle : ni swing ni groove) ?
+static bool retouchee (const Reglages& r, int partie, int cases) noexcept
+{
+    const int k = rangDeRetouche (partie);
+    return k >= 0 && r.retouches.lignes[static_cast<size_t> (k)].n > 0 && r.retouches.lignes[static_cast<size_t> (k)].cases == cases;
+}
+
 void appliquerTernaire (Table& t, const Reglages& r) noexcept
 {
     const double ternaire = r.ternaire ? 1.0 : 0.0;
@@ -1716,13 +1794,19 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
     const double mesure = t.mesureLignes > 0.0 ? t.mesureLignes : 4.0;
     const int temps = std::clamp (tempsGrilleHote (mesure, t.mesureNum, t.mesureDen) * std::clamp (t.mesuresParAccord, 1, 4), 1, 32);
     const double noiresCase = static_cast<double> (temps) / std::max (1, t.accordsParMesure);
-    swinguerLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), noiresCase, batterie);
-    swinguerLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), noiresCase, basse);
-    swinguerLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), noiresCase, ternaire);
-    swinguerLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), noiresCase, ternaire);
+    if (! retouchee (r, partieBatterie, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), noiresCase, batterie);
+    if (! retouchee (r, partieBasse, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), noiresCase, basse);
+    if (! retouchee (r, partieArpege, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), noiresCase, ternaire);
+    if (! retouchee (r, partieMelodie, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), noiresCase, ternaire);
     swinguerLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), noiresCase, ternaire);
-    swinguerLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), noiresCase, ternaire); // etape AN
-    swinguerLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), noiresCase, ternaire); // etape AO
+    if (! retouchee (r, partieNappe, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), noiresCase, ternaire); // etape AN
+    if (! retouchee (r, partieContrechant, t.cases)) // etape BE : jouee telle quelle
+        swinguerLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), noiresCase, ternaire); // etape AO
     // Les motifs d'accords (et la basse du 0.1 qui suit le motif) : en ternaire seulement.
     swinguerFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, ternaire);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1819,13 +1903,19 @@ void grooverForcesTable (Table& t, const Reglages& r) noexcept
     if (g == compost::Groove::aucun)
         return;
     const double nc = noiresCaseTable (t);
-    forcesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
-    forcesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
-    forcesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
-    forcesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieBatterie, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
+    if (! retouchee (r, partieBasse, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieArpege, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieMelodie, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     forcesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
-    forcesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
-    forcesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
+    if (! retouchee (r, partieNappe, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
+    if (! retouchee (r, partieContrechant, t.cases)) // etape BE : jouee telle quelle
+        forcesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
     // Un motif qui dure l'accord (noiresMotif 0) : ses frappes lues sur la case.
     forcesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif > 1.0e-3 ? t.noiresMotif : nc, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
@@ -1839,16 +1929,71 @@ void grooverDatesTable (Table& t, const Reglages& r) noexcept
     if (g == compost::Groove::aucun)
         return;
     const double nc = noiresCaseTable (t);
-    datesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
-    datesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
-    datesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
-    datesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieBatterie, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.batterie, std::clamp (t.nbBatterie, 0, notesBatterieMax), nc, g);
+    if (! retouchee (r, partieBasse, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.basse, std::clamp (t.nbBasse, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieArpege, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.arpege, std::clamp (t.nbArpege, 0, notesLigneMax), nc, g);
+    if (! retouchee (r, partieMelodie, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.melodie, std::clamp (t.nbMelodie, 0, notesLigneMax), nc, g);
     datesLigne (t.ornements, std::clamp (t.nbOrnements, 0, notesLigneMax), nc, g);
-    datesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
-    datesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
+    if (! retouchee (r, partieNappe, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.nappe, std::clamp (t.nbNappe, 0, notesLigneMax), nc, g); // etape AN
+    if (! retouchee (r, partieContrechant, t.cases)) // etape BE : jouee telle quelle
+        datesLigne (t.contrechant, std::clamp (t.nbContrechant, 0, notesContrechantMax), nc, g); // etape AO
     datesFrappes (t.frappes, std::clamp (t.nbFrappes, 0, frappesMax), t.noiresMotif, g);
     for (int j = 0; j < std::clamp (t.nbAutres, 0, accordsMax); ++j)
         datesFrappes (t.autres[j].frappes, std::clamp (t.autres[j].nbFrappes, 0, frappesMax), t.autres[j].noiresMotif, g);
+}
+
+// Etape BG (OSC) : la fonction de chaque accord de la table, par la theorie de fonctions du style (son profil), sinon par
+// celle de Quinn (savoir/fonctions/quinn.json). Plusieurs etiquettes a egalite : la premiere. Systeme du mode sans
+// theorie (pas douze pas) : rien.
+static void ecrireFonctions (const compost::Base& base, const compost::Composition& c, Table& t)
+{
+    for (auto& f : t.fonctions)
+        f[0] = 0;
+    const auto* mode = base.mode (c.recette.mode);
+    const auto* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    if (s == nullptr)
+        return;
+    const auto* profil = c.recette.style.empty() ? nullptr : base.profil (c.recette.style);
+    const compost::Fonction* fonction = profil != nullptr && ! profil->fonction.empty() ? base.fonction (profil->fonction) : nullptr;
+    if (fonction == nullptr)
+        fonction = base.fonction ("fonction-quinn");
+    if (fonction == nullptr || fonction->systeme != s->id)
+        return;
+    const int n = std::min ({ t.cases, casesMax, static_cast<int> (c.accords.size()) });
+    for (int k = 0; k < n; ++k)
+    {
+        const auto etiquettes = compost::etiquettesDe (*fonction, compost::degresAccord (*s, c.accords[static_cast<size_t> (k)]));
+        if (etiquettes.empty())
+            continue;
+        const auto& e = etiquettes.front();
+        std::memcpy (t.fonctions[k], e.data(), std::min (e.size(), static_cast<size_t> (fonctionMax - 1)));
+    }
+}
+
+// Etape BH (regle accordage-micro) : l'ecart de chaque classe dans le ton de la table (tonique et mode des reglages,
+// ceux de la partie), selon l'accordage choisi. Tempere, ou ton illisible : tout a 0.
+void accorderTable (const compost::Base& base, const Reglages& r, Table& t)
+{
+    t.accordage = 0;
+    for (auto& e : t.ecarts)
+        e = 0.0f;
+    if (r.accordage <= 0 || r.accordage >= nbAccordages || r.gamme < 0 || r.gamme >= nbModes)
+        return;
+    const auto* mode = base.mode (modesDuPlugin[r.gamme]);
+    const auto* systeme = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    const auto* a = systeme != nullptr ? compost::accordageDe (*systeme, accordagesDuPlugin[r.accordage]) : nullptr;
+    const auto tonique = a != nullptr ? compost::toniqueSimple (*systeme, *mode, ((r.tonique % 12) + 12) % 12) : std::nullopt;
+    if (! tonique || systeme->periode != classesAccordage)
+        return;
+    const auto e = compost::ecartsDuTon (*systeme, *a, mode, *tonique);
+    for (int k = 0; k < classesAccordage && k < static_cast<int> (e.size()); ++k)
+        t.ecarts[k] = static_cast<float> (e[static_cast<size_t> (k)]);
+    t.accordage = r.accordage;
 }
 
 bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std::string& erreur)
@@ -1895,16 +2040,22 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     // Une ligne refusee (trop de notes, moteur qui refuse) se tait et le dit ; les accords sont publies quand meme.
     // Etape AE : la courbe de tension, calculee sur la composition d'origine (ses phrases), lue par case de la table.
     std::vector<double> courbe;
-    if (composee.recette.tension)
     {
+        // Etape BG : la courbe est lue aussi sans "tension" (l'OSC envoie la tension de chaque accord) ; elle ne pilote les
+        // velocites (nuance) que si la recette le demande.
         const auto co = compost::courbeTension (base, composee, {});
         for (int k = 0; k < t.cases && ! co.empty(); ++k)
         {
             const int i = std::clamp (d.decoupee ? d.caseDe[static_cast<size_t> (k)] : k, 0, static_cast<int> (co.size()) - 1);
+            const double v = std::clamp (co[static_cast<size_t> (i)], 0.0, 1.0);
+            t.tension[k] = static_cast<std::uint8_t> (std::lround (100.0 * v));
+            if (! composee.recette.tension)
+                continue;
             courbe.push_back (co[static_cast<size_t> (i)]);
             t.nuance[k] = static_cast<std::uint8_t> (std::clamp (static_cast<int> (std::lround (100.0 * compost::nuance (courbe.back()))), 1, 255));
         }
     }
+    ecrireFonctions (base, composition, t);
     // Etape AJ (regle critique-piece) : les verdicts de la conduite des voix, a la premiere case de leur accord.
     // Decoupee : a la premiere case de l'accord, a chaque tour (un cycle de demi-mesures impair se joue deux fois).
     for (const auto& v : composee.realisation.verdicts)
@@ -1975,6 +2126,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     t.tonique = r.tonique;
     t.gamme = r.gamme;
     t.accords = r.accords;
+    accorderTable (base, r, t); // etape BH
     return true;
 }
 

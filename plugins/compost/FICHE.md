@@ -323,6 +323,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | contrechant_jeu | Contrechant : jeu (curseur et menu de la colonne Contrechant du bandeau des motifs) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (choix fait) |
 | contrechant_place | Place (crans, en facade du Contrechant) | Dessous, Dessus | Dessous | Etape AO (regle `contrechant-registre`). Dessous : vers une octave sous la melodie, en fond. Dessus : au-dessus d'elle (descant). Jamais de l'autre cote de la melodie a une attaque |
 | contrechant_contraire | Contraire (curseur, en facade du Contrechant) | 0 a 100 % | 60 % | Etape AO (regle `contrechant-mouvement`). Poids du mouvement contraire face a la melodie (quand elle monte, il descend). Mesure : 83 % de mouvements contraires a 60 % (34 % pour la voix haute des accords) |
+| accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.44, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
+| micro_sortie | Sortie micro-tonale (Preferences, chef et pupitre) | MPE, Molette par canal | MPE | Etape BH. Sans effet en Tempere. MPE : une note par canal membre (2 a 16) et sa molette (+/-48). Molette par canal : canal du role, molette +/-2 ; juste pour une ligne, les notes tenues ensemble au plus pres. Propre a l'instance, jamais dans un preset. Dernier reglage |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
 | accords_ornement | Ornement (menu, derriere "Plus" des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
 | accords_ornements | Quantite (curseur, a cote du menu Ornement) | 0 a 100 % | 0 % | Etape AF (0.1.24). Chance qu'un accord porte un ornement, tiree par accord avec la graine (memes reglages, memes ornements ; plus de quantite garde ceux d'avant et en ajoute). 0 % : aucun, le son d'avant (un etat d'avant le prend). Range dans les emplacements, suivi par les pupitres. 76e reglage. Nom vu par l'hote : "Accords : ornements" |
@@ -403,11 +405,30 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.39 (etapes BA1 a BA3, BB, BC et BD de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
-bas, une seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la
-largeur (la banque et les reglages d'une case flottent par-dessus), la grille texte (chef), la palette d'accords (chef), le
-bandeau des voix et les reglages de la voix affichee.
+Etat 0.1.43 (etapes BA1 a BA4, BB, BC, BD et BE de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
+bas, une seule fenetre : en-tete d'une ligne, macros (56 points), ligne Morceau et ligne Parties (chef), la partition sur
+toute la largeur (la banque, la grille texte et les reglages d'une case flottent par-dessus), la palette d'accords (chef,
+une rangee), le bandeau des voix et les reglages de la voix affichee. Etape BA4 (retour de Fx du 08/12 : plus dense,
+lisible de loin, sans chevauchement) : la partition a environ 400 points a 100 % sur un chef (280 avant), interligne
+jusqu'a 8 (12 pour une voix seule ou un pupitre).
 
+- Retouches faites dans Live (etape BE, 0.1.40 ; regles retouche-clip, retouche-ligne, retouche-accords) : un clip MIDI
+  (.mid) glisse sur la fenetre du chef (plugin ou application ; Ouvrir le prend aussi) est relu. Cadre orange au survol ;
+  le clip que la fenetre vient d'exporter par Clip n'est pas repris. Ses notes vont a leur role : nom de la piste lu mot
+  par mot ("Compost-Melodie-la-eolien-...", "Basse", "Voix 2"), sinon les canaux de la table des sorties (1 basse, 2
+  accords, 3 arpege, 4 melodie, 5 nappe, 6 contrechant, 10 batterie) si le clip en joue plusieurs, sinon les Accords.
+  Une ligne (basse, arpege, melodie, nappe, contrechant, batterie) joue les notes du premier tour du cycle telles
+  quelles (ni calees, ni eclaircies, ni nuancees ; 512 notes au plus par role) ; les roles composes apres elle (le
+  contrechant apres la melodie) et la critique se refont autour. Les accords : l'accord de chaque case du cycle est
+  reconnu (sons ponderes par leur duree, basse de la piste Basse si elle est dans le clip, sinon etat fondamental),
+  ecrit en chiffrage classique dans le mode et impose dans la case ; les sons de l'accord qui sonnent au debut de la
+  case deviennent des notes imposees (voix 1 a 3, les plus hautes), sinon la note haute seule, sinon aucune. Le message
+  dit ce qui a ete fait, dans la rangee des chiffrages ("Retouche : Melodie : 66 notes du clip"). Bouton "Annuler la
+  retouche" en haut a gauche de la partition (revient a la piece d'avant : lignes, cases, notes imposees) ; plus tard il
+  devient "Rendre les lignes" (les roles retouches rejouent les lignes composees). Une ligne ne vaut que pour un cycle de
+  la meme longueur (un autre la laisse dormir). Gardees dans l'etat et dans chaque emplacement. Pupitre : le message
+  renvoie au chef. Ligne de commande : `compost <recette.json> --retouche <clip.mid> [--role <role>]` ; recette : champ
+  `retouches`.
 - Application autonome (etape BC, 0.1.38) : `Compost` / `Compost.exe`, sans DAW. La meme fenetre, en chef seul (pas de
   Chef | Pupitre ni de bulle), et dessous une barre a la meme echelle : Transport (Lecture / Arret, barre d'espace ;
   l'arret revient au debut et coupe les notes), Position (mesure.temps), Tempo (30 a 300, defaut 120), Mesure (2/4,
@@ -420,8 +441,8 @@ bandeau des voix et les reglages de la voix affichee.
   grille texte (.txt, une barre ou un retour a la ligne par mesure, comme le champ Grille) ou une recette (.json, format
   du moteur, `savoir/FORMAT.md`). Enregistrer : un menu, Recette (.json : les reglages du chef, le cycle, le tempo et la
   mesure du transport ; la ligne de commande la lit) ou Grille texte (.txt : le cycle joue). Exporter MIDI (BC). Glisser
-  un .txt ou un .json sur la fenetre l'ouvre aussi (cadre orange pendant le survol) ; un .mid dit qu'il se relira a
-  l'etape BE. Les dialogues partent du dossier du dernier fichier. Une recette ouverte pose : tonique, mode, styles
+  un .txt ou un .json sur la fenetre l'ouvre aussi (cadre orange pendant le survol) ; un .mid est relu (etape BE,
+  ci-dessous). Les dialogues partent du dossier du dernier fichier. Une recette ouverte pose : tonique, mode, styles
   (poids ; l'etiquette seule a 100 %), sons, duree (demi-mesure ou non), rythme harmonique, motif, ornements, ternaire,
   groove, accents des accords, texture, energie (tension), graine, surprise, et le cycle de sa premiere section (accords
   imposes, "?" libre, ou "auto" et sa longueur) ; le transport prend son tempo et sa mesure. Ce que le chef ne porte pas
@@ -432,8 +453,9 @@ bandeau des voix et les reglages de la voix affichee.
   du plugin, accord illisible, cycle hors de 2 a 8) : rien ne change, le message nomme le champ ou le caractere.
   Enregistrer une recette : les durees et motifs propres a une case n'y sont pas (message ; la grille .txt garde les
   durees) ; une recette qui ne se relirait pas (2 accords par mesure en 3/4, ternaire en 6/8) n'est pas ecrite.
-- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : un champ sous la partition, chef seulement, intitule "Grille"
-  au-dessus. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
+- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : chef seulement. Etape BA4 : le bouton "Grille" au coin haut
+  gauche de la partition ouvre le champ par-dessus la rangee des chiffrages (le bouton devient "Fermer", Echap le
+  referme aussi) ; un refus s'ecrit a droite du champ. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
   mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
   changement (case, de, banque, duree) tant qu'on n'y tape pas. Entree : la grille devient le cycle (2 a 8 accords,
   chacun de 1/2, 1, 2 ou 4 mesures ; "." tient l'accord d'avant, "%" repete la mesure, "?" laisse la case libre ; chaque
@@ -497,9 +519,52 @@ bandeau des voix et les reglages de la voix affichee.
   regle de 50 a 200 %, aucune case allumee entre deux paliers), "Ecoute" (casque et petit curseur, la valeur en bulle),
   puis la roue des Preferences. Lecture, tempo et pupitres vus ne sont plus dans l'en-tete (Live les montre ; le pied
   garde l'etat). Intitules en Hanken 11, centres au-dessus de leur controle ; tous les controles de 24 points.
+- Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, entre "Joue" (150 points) et le titre,
+  le menu "Preset" (bouton au nom du dernier preset rappele ou sauve, "Aucun" sinon ; le nom est garde avec le morceau).
+  Le menu : "Usine" (sous-menu "Un par style" : Pop rock, Jazz, Blues, Latin et Bresil, Folk et country, Soul et funk,
+  Classique, Electro, Hip-hop, Reggae, Metal, Punk, un par etiquette de style de la banque), "Mes presets" (les fichiers
+  du dossier, tries par nom ; la portee entre parentheses si c'est un role), puis "Sauver...", "Renommer << nom >>..."
+  (preset de l'utilisateur courant seulement) et "Ouvrir le dossier des presets". Sauver et Renommer ouvrent un panneau
+  flottant sous le bouton : Nom (Entree : valider, Echap : fermer), "Garde" (Tous les roles | le role affiche ; un
+  pupitre : le role seul), Sauver (ou Renommer) et Fermer, et le message d'un refus. Un nom qui existe : le bouton devient
+  "Remplacer", un second clic ecrase. Preset "tous les roles" : le morceau entier (reglages, cases, notes imposees et
+  retouches, parties et emplacements, macros), sans ce qui tient a l'instance (Chef ou Pupitre, role joue, Tous les roles,
+  Ecoute, port MIDI, taille, vues). Preset d'un role : ses reglages (ceux que montre son pupitre), poses comme des gestes
+  (un pupitre les renvoie au chef ; tonalite, cases et autres roles ne bougent pas). Fichiers : `<nom>.compost` (XML,
+  `COMPOST_PRESET` version_preset 1, nom, portee "tous" ou "basse"... "contrechant", version du plugin) dans
+  Documents/Droz/Compost/Presets ; partager = copier le fichier dans ce dossier. Preset d'usine : les reglages d'une
+  instance neuve, le style seul allume (100 %, les autres 0), tonalite, motif, jeu de basse, patron de batterie et
+  densite propres au style (Questions ouvertes, 16), cases libres, forme Boucle ; macros de l'instance gardees.
 - Preferences (etape BA1) : la roue ouvre un panneau flottant sous elle, par-dessus la page (rien ne bouge) ; titre
   "Preferences · v<version>" ; dedans, chacun avec son intitule au-dessus : Assigner (mode Assigner), Port MIDI,
-  Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste). Un clic ailleurs dans la page le ferme.
+  OSC (VJ, lumiere) et Adresse OSC (etape BG), Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste),
+  puis Accordage (chef) et Sortie micro-tonale (etape BH). Un clic ailleurs dans la page le ferme.
+- Micro-tonalite (etape BH, sortie 0.1.44 ; palier 6, regle `accordage-micro`) : "Accordage" (chef, toute la piste ; parametre
+  `accordage`) = Tempere (defaut), 19 pas egaux, 31 pas egaux, Juste. La musique ne change pas (memes notes, memes
+  accords) ; chaque note sonne a la hauteur que l'accordage donne a son degre au-dessus de la tonique de la partie (degre
+  du mode, sinon 1 b2 2 b3 3 4 #4 5 b6 6 b7 7) : 19 pas (do# sous reb), 31 pas (proche du mesotonique), juste a 5
+  limites (tierces 5/4 et 6/5 ; la quinte du ii est courte de 22 cents). Les pupitres suivent le chef (l'accordage et
+  la table des ecarts voyagent avec la table). "Sortie micro-tonale" (chaque instance ; parametre `micro_sortie`, jamais
+  dans un preset) = MPE (defaut : une note par canal membre 2 a 16, molette +/-48 avant le note-on, zone basse annoncee
+  par RPN 6 = 15 et RPN 0 = 48 ; CC et programme sur le canal maitre 1 ; batterie inchangee sur 10) ou Molette par canal
+  (la note garde le canal de son role, la molette +/-2 du canal prend son ecart ; juste pour une ligne, des notes tenues
+  ensemble jouent au plus pres et la ligne d'etat les compte). Sous un accordage, la glissade de la melodie (AM) se coupe
+  et la ligne d'etat le dit ("accordage juste en MPE ; glissade de la melodie coupee"). L'Ecoute joue accorde. Export
+  du moteur : `export.accordage` de la recette, `--accordage` de la ligne de commande, messages MTS en tete du fichier
+  MIDI. Le clip glisse reste tempere (Questions ouvertes, 18).
+- Sortie OSC vers VJ et lumiere (etape BG, 0.1.42 ; palier 6, `paliers/CHAINE-7.md`) : dans les Preferences, "OSC (VJ,
+  lumiere)" = menu Coupe / Allume (defaut Coupe) et bouton "Essai" (actif quand c'est allume : envoie `/compost/essai`
+  "Compost") ; dessous, "Adresse OSC (hote:port)", champ de texte (defaut `127.0.0.1:9000` ; Entree ou sortie du champ :
+  validee, une adresse illisible est refusee et l'ancienne revient ; Echap : l'ancienne ; double-clic : le defaut). Allume,
+  la ligne d'etat dit "OSC vers <adresse>". Propre a l'instance, garde dans son etat (`osc_actif`, `osc_adresse`, pas des
+  parametres de l'hote), jamais dans un preset. Messages OSC 1.0 en UDP, un paquet par message (`docs/OSC.md`) :
+  `/compost/transport i` (1 depart, 0 arret), `/compost/position iif` (mesure, temps, BPM ; a chaque temps, unite du
+  denominateur, mesures depuis le debut du morceau de l'hote), `/compost/accord ssfi` (chiffrage, fonction T S D Tx ou
+  vide, tension 0 a 1, case du cycle ; a chaque accord qui commence), `/compost/<role>/note ii` (hauteur, velocite, 0 =
+  fin ; roles basse, accords, arpege, melodie, nappe, contrechant, batterie, par le canal de sortie). Transport, temps et
+  accords : le chef seul ; les notes : chaque instance, ce qu'elle joue. Fonction : theorie
+  du style, sinon Quinn ; tension : la courbe de la piece (meme sans le reglage Tension). Recepteur de test :
+  `outils/osc/recepteur.py`.
 - Mode Assigner (etape BA1 ; point 15 des retours sur la 0.1.5 ; regle `assigner`, Questions ouvertes) : un bandeau sous
   l'en-tete, "ASSIGNER" en orange et la consigne ("1. Clique un reglage : il va a la Macro n, qui prend son nom. 2. Dans
   Live, MIDI Map (Ctrl+M) : clique Macro n du plugin, tourne un potard ou frappe un pad."), "Termine" a droite. Les
@@ -580,8 +645,11 @@ bandeau des voix et les reglages de la voix affichee.
   note a sa date, avec la figure de sa duree depuis 0.1.35 (notation proportionnelle de 0.1.11 a 0.1.34).
   Accords : les trois voix du haut jouees avec le motif (plaque : une attaque par case ; un motif rythme : chaque
   frappe). Basse : la ligne du jeu de basse, ou la voix grave avec le motif. Arpege, Melodie : leur ligne. Batterie :
-  portee de percussion a cinq lignes (Cymb., Charl., Toms, Caisse, Kick ; croix pour cymbales et charley, rond pour le
-  charley ouvert, tete pleine pour les peaux, fantome plus petit). Cle de sol ou de fa selon le registre du role,
+  portee de batterie en notation standard (etape BA4, comme la maquette) : cinq lignes, chaque instrument a sa place
+  d'usage (kick au 1er interligne, caisse claire au 3e, toms selon leur hauteur, ride, charley et crash au-dessus, charley
+  au pied sous la portee), mains hampes en haut, pieds hampes en bas, ligatures par temps et par voix ; croix pour
+  cymbales et charley, rond pour le charley ouvert, tete pleine pour les peaux, fantome plus petit ; les tetes se
+  reduisent pour ne jamais se toucher (au plus fin : 2,2 points de rayon). Cle de sol ou de fa selon le registre du role,
   armature, alterations par mesure, lignes supplementaires, barres de mesure. Les portees se partagent la hauteur selon
   les notes les plus hautes et les plus basses de chacune, au meme interligne. Une portee peu dense (une attaque par
   case au plus) ecrit le nom de ses notes au-dessus (octaves a la francaise, La3 = 440 Hz).
@@ -630,6 +698,10 @@ bandeau des voix et les reglages de la voix affichee.
   comme pupitre) fait entendre son accord. Une seconde, sur la sortie MIDI et dans l'Ecoute, a l'arret comme en
   lecture, memes voix, canaux et velocites que la lecture ; une note deja jouee par la lecture n'est ni rejouee ni
   coupee ; un nouveau clic arrete l'ecoute precedente.
+- Palette d'accords (etape BA4) : une rangee de 52 points sous la partition : "Palette d'accords" a gauche, les 7
+  accords du mode puis les emprunts, chacun sous son intitule. Les suggestions d'une case (8 cartes au plus, chiffrage,
+  pourcentage, filet) et son etat passent dans le panneau flottant de la case, au-dessus de la duree, du motif et de la
+  saisie. Ce qui suit decrit l'etat d'avant pour le reste (gestes, glisser, essayer, garder) :
 - Selecteur d'accords (0.1.12, retour 8 du 04/12) : un bandeau sous la partition et la liste, toujours la sur un chef,
   a hauteur fixe (102 points : rien ne saute quand on choisit une case). Trois rangees. La premiere : "Case n" et ses
   suggestions (8 cartes au plus, chiffrage, pourcentage et filet de probabilite), puis l'etat de la case ("Libre : VII.
@@ -737,6 +809,28 @@ bandeau des voix et les reglages de la voix affichee.
 - Reglage tourne vite ou automatise : une composition a la fois, la derniere demande gagne ; les reglages sont lus
   deux fois a 5 ms d'ecart avant de composer (un preset qui change tout ne donne pas un melange). Jamais de calcul
   sur le fil audio. Pire composition mesuree : environ 300 ms (8 accords, quatre sons).
+- Micro-tonalite (etape BH) : la sortie accordee se fait en fin de bloc, dans un tampon reserve, sans allocation ni
+  verrou (tables fixes de 64 notes). MPE : 15 canaux membres ; une 16e note tenue vole le canal de la plus ancienne (note
+  coupee) ; note-off retrouve par canal et hauteur d'origine. Changement d'accordage ou de sortie, contournement, retour
+  au tempere : ce qui sonne accorde s'arrete sur son canal de sortie et les molettes reviennent au centre. Etat d'avant
+  0.1.44 : Tempere, MPE (rien ne change). Recette avec un accordage inconnu : refusee, le message nomme les connus.
+- OSC (etape BG) : rien dans processBlock que des copies de taille fixe dans une file sans verrou (4095 evenements) ; un
+  fil a part fait les paquets et les envoie a leur date ; file pleine : evenement perdu et compte. Adresse injoignable ou
+  logiciel ferme : UDP, rien ne casse ni n'attend (la resolution d'un nom se fait sur le fil d'envoi). Export hors temps
+  reel : aucun envoi. Etat d'avant 0.1.42 : coupe, adresse par defaut. Saut, boucle : le temps en cours repart au debut
+  du bloc ; mesure et temps depuis le debut de la derniere mesure de l'hote s'il le donne. Messages envoyes par date
+  croissante (dates d'un bloc jamais avant celles du bloc d'avant). Coupee en lecture : fin des notes allumees et arret
+  partent ; allumee en lecture : depart puis accord en cours ; reprise sur place : l'accord n'est pas redit. Adresse en
+  IPv4 (nom resolu au changement, puis toutes les 2 s s'il manque ; IPv6 refusee) ; introuvable : la ligne d'etat le
+  dit. Pas de compensation de latence (comme le port MIDI).
+- Preset (etape BF) : un preset d'une version d'avant se relit par la lecture tolerante de l'etat (conversions, reglage
+  absent = son defaut) ; un reglage inconnu (version d'apres) est ignore ; un fichier qui n'est pas un preset, ou d'une
+  portee inconnue, est refuse sans rien changer (et n'apparait pas dans la liste) ; plus de 4 Mo : ignore. Tous les roles
+  sur un pupitre : refuse, nomme (le morceau vit dans le chef). Ecriture a cote puis a la place (jamais a moitie ecrit) ;
+  nom vide ou deja pris : refus nomme ; point de tete retire, noms reserves de Windows (CON, NUL...) prefixes de "_".
+  Un preset de role ecrit chaque choix aussi par son texte (une liste reordonnee plus tard le retrouve). Rappeler "tous
+  les roles" passe par la lecture de l'etat : pas un geste pour l'hote (une automation armee peut l'enregistrer comme un
+  saut), l'annulation des retouches et des notes est effacee. Rien dans processBlock ni sur le reseau.
 - Composition impossible : pentatonique majeure ou mineure, triades, cycle impair (deux triades seulement, deux
   accords voisins doivent differer). La table d'avant reste ; sans table d'avant, rien a jouer (choix fait,
   `paliers/PALIER-2.md`).
@@ -992,6 +1086,49 @@ canal, meme fichier a l'octet ; tous muets : refus et message) ; le transport in
 (silence a l'arret, Ecoute audible et bornee, position au tempo, changement de tempo et de mesure, arret sans note
 tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'application a 75, 100, 150 %.
 
+Etape BA4 (0.1.43, `etapeBB`, `etapeBA2`, `etapeBA3`, `etapeBA1`) : grille fermee par defaut, son bouton au coin de la
+partition, champ sur la rangee des chiffrages, Echap la referme ; palette d'une rangee (52), suggestions dans le panneau
+de la case ; macros de 56, nom a droite du potard ; batterie en notation standard sans tete qui en touche une autre
+(compteur `chevauchementsBatterie` a 0) ; mesure imprimee (hauteur de la partition, interligne, largeur d'une case).
+
+Etape BG (0.1.42, `etapeBG`) : coupe par defaut, adresse lue (et fausses refusees) ; paquets OSC 1.0 relus octet par
+octet ; un recepteur de test (prise UDP locale) pendant 4 s a 140 BPM en Tous les roles : depart puis arret, 10 temps
+qui se suivent avec le tempo, accords avec chiffrage, fonction et tension, autant de notes OSC que de notes MIDI (basse,
+accords, melodie, batterie), rien de perdu, aucune allocation dans processBlock ; Essai recu ; coupee en lecture : l'arret
+en dernier et aucune note restee allumee, puis plus rien ; rallumee en lecture : depart et accord en cours ; 3/4 : trois
+temps par mesure ; pupitre : ses notes seules ; export hors temps reel : rien ; etat garde, etat d'avant coupe, preset rappele sans effet ; fonction et tension de chaque case de la table
+(i = T, V = D) ; Preferences : menu, adresse, refus, Essai actif seulement allume, chef et pupitre.
+
+Etape BH (0.1.44, `etapeBH`, moteur `accordage` et `compost_moteur_accordage_mesures`) : accordages lus (et mal ecrits
+refuses : classe en double, rapports decroissants, `tempere` reserve, naturel hors division) ; ecarts par degre (5/4 =
+-13,69 cents, 19 pas : fa# 9 pas sous solb 10 pas) et par ton (orthographe du mode, tonique) ; MTS aller-retour a 0,007
+cent pres sur 128 touches ; export tempere identique a l'octet, export juste = deux messages MTS de plus, relus egaux aux
+ecarts. Plugin : reglages en fin de liste, sauves et relus, la sortie a l'instance ; table du chef accordee (la mineur
+juste : do +15,64) ; tempere = sortie d'avant ; MPE : zone annoncee, chaque note sur un canal membre libre avec la molette
+de son ecart, batterie sur 10, aucune allocation, rien de pendant a l'arret, au contournement ni au retour au tempere ;
+molette par canal : melodie seule juste, glissade coupee, accords comptes "au plus pres" ; Preferences chef et pupitre.
+Mesure (151 recettes d'ecoute, ecart moyen au pur des tierces majeures / mineures / quintes des accords) : tempere 13,7 /
+15,6 / 2,0 cents ; 19 pas 7,6 / 0,2 / 7,2 ; 31 pas 1,0 / 6,0 / 5,2 ; juste 0,2 / 3,0 / 3,6 (16,6 % des quintes a plus de
+10 cents : le ii). Ecoute : `recettes/ecoute/mp3/bh-accordages.mp3`.
+
+Etape BF (0.1.41, `etapeBF`, regle 21) : douze presets d'usine aux identifiants stables, chaque reglage nomme se lit ;
+preset de tous les roles sauve, reglages et cases changes, rappele : memes reglages, memes cases, meme table ; le fichier
+ne garde ni Chef/Pupitre, ni la sortie, ni la taille, et le rappel ne les change pas ; texte sauve, relu, resauve :
+identique ; preset de la basse : seuls ses reglages reviennent ; nom pris (refus, puis Remplacer), nom vide, renommer
+(fichier et nom courant), renommer vers un nom pris, preset d'usine non renommable ; pupitre : tous les roles refuse,
+un role rappele ; preset d'un etat 8 converti, reglage absent a son defaut, reglage inconnu ignore, textes faux refuses
+sans rien changer ; nom du preset courant garde dans l'etat ; chaque preset d'usine n'allume que son style et change la
+piece ; editeur : menu (usine, les miens, actions), rappel par le menu, panneau Sauver (nom propose, Remplacer, ferme
+apres ecriture), Renommer, pupitre limite a son role.
+
+Etape BE (0.1.40, `etapeBE`, moteur `retouche` et `compost_moteur_retouche_mesures`, regle 21) : chaque ligne exportee
+par Clip puis relue redonne la meme ligne (basse, arpege, melodie, nappe, contrechant, batterie) ; les accords relus
+redonnent les memes chiffrages et les memes voix ; une melodie changee est jouee telle quelle et le contrechant change ;
+la retouche reste dans l'etat (une ligne illisible est oubliee) ; annuler revient a la piece d'avant ; clip abime,
+pupitre, clip que la fenetre vient d'exporter : refus nommes. Moteur, sur les recettes d'ecoute exportees puis relues :
+100 % des notes des lignes retrouvees et 100 % des pistes reexportees identiques, 98,5 % des accords reconnus (memes
+sons ; ornements d'accords : 75 %), 98,5 % des notes d'accords rejouees apres la retouche.
+
 Etape BD (0.1.39, `etapeBD`, regle 21) : grille .txt enregistree puis rouverte sur un autre chef (meme grille, memes
 cases ; une mesure par ligne en CRLF ; grille fausse refusee, chef inchange) ; recette .json enregistree (lue par le
 moteur, tempo et mesure du transport) puis rouverte (meme recette a l'octet, meme table composee) ; recette fausse et
@@ -1042,6 +1179,28 @@ DECISIONS.md).
 14. Recette ouverte dans l'application (BD) : SUPPOSE : a) seule la premiere section devient le cycle, le reste est nomme
    (actuel : le chef joue un cycle, la forme vit sur la ligne Parties) ; b) chaque section devient une partie de la forme
    (emplacements A, B, C...). A trancher avec l'etape BE.
+
+15. Retouches faites dans Live (BE) : SUPPOSE : a) relire un clip glisse sur la fenetre du chef (actuel) ; la capture
+   d'un tour sur l'entree MIDI d'un pupitre reste a faire ; b) les deux. Un clip sans nom de role ni canaux de la table
+   va aux Accords (SUPPOSE ; autre choix : le role de la portee seule). Une ligne retouchee joue telle quelle, sans
+   swing ni nuance de la courbe de tension (SUPPOSE : ce qu'on a joue dans Live fait foi).
+
+16. Presets (BF) : SUPPOSE : a) les douze presets d'usine tels qu'ecrits (tonalite, mode, motif, jeu de basse, patron et
+   densite par style, `src/Presets.cpp`), a reprendre a l'oreille ; b) Fx donne les siens. Le mot "Preset" sert deja au
+   curseur de la ligne Morceau (un cran par progression, annotation de Fx) : SUPPOSE : a) l'en-tete dit "Preset" (les
+   jeux de reglages), le curseur garde "Presets" ; b) le curseur devient "Grilles". Les presets d'usine sont dans un
+   sous-menu (12 articles) ; un preset ne s'efface pas depuis le menu (le dossier s'ouvre : on y jette le fichier).
+
+17. OSC (BG) : SUPPOSE : a) adresses `/compost/...` en francais sans accent, un paquet par message, mesures comptees
+   depuis le debut du morceau de l'hote, sans compensation de latence ; b) un prefixe reglable par instance (deux Compost
+   vers le meme logiciel) et des bundles dates. Pas de reception OSC (piloter Compost depuis le VJ) : a demander si utile.
+
+18. Micro-tonalite (BH) : SUPPOSE : a) accordage par degre sur la tonique de la partie, trois accordages (19, 31 pas,
+   juste a 5 limites, gamme asymetrique), sortie MPE par defaut, clip glisse tempere ; b) aussi une juste intonation
+   "adaptative" (chaque accord juste sur sa fondamentale : plus de quinte courte au ii, mais des notes communes qui
+   bougent), des accordages de la base de Fx (fichiers Scala), ou le clip avec ses molettes MPE. Composer vraiment en
+   19 ou 31 pas (tierces neutres, septiemes naturelles) demande un systeme a lui (format 2 : une alteration de 2 pas) :
+   chaine 8 si Fx le veut.
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).

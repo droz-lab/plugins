@@ -13,8 +13,10 @@ namespace compost
 // du nouveau ton, retour au ton principal), 0.28.0 etape AJ (critique d'une piece entiere), 0.29.0 etape AK (messages de
 // controle : courbes par role, ducking sur la grosse caisse), 0.30.0 etape AL (batterie hors 4/4 : 3/4, 5/4, 6/8, 7/8, 12/8,
 // export a la duree reelle de la mesure), 0.31.0 etape AM (pitch bend de la melodie, reperes de la forme de la phrase), 0.32.0 etape AN (nappe), 0.33.0 etape AO (contrechant),
-// 0.34.0 etape BB (grille texte en degres : champ "grille" des sections, compost grille, --grille).
-inline constexpr const char* versionMoteur = "0.34.0";
+// 0.34.0 etape BB (grille texte en degres : champ "grille" des sections, compost grille, --grille), 0.35.0 etape BE
+// (retouches faites dans Live : clip MIDI relu, lignes retouchees, accords reconnus, champ "retouches", --retouche),
+// 0.36.0 etape BH (accordages du systeme : 19 et 31 pas, juste ; "export.accordage", MTS a l'export, --accordage).
+inline constexpr const char* versionMoteur = "0.36.0";
 
 // Format des fichiers de la base de connaissances (savoir/FORMAT.md).
 // Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.

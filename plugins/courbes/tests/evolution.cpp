@@ -21,6 +21,15 @@ bool pareilles (const courbes::Courbe& a, const courbes::Courbe& b)
     return true;
 }
 
+// Meme courbe a la precision de l'etat sauve (5 decimales).
+static bool proches (const courbes::Courbe& a, const courbes::Courbe& b)
+{
+    if (a.taille() != b.taille()) return false;
+    for (int i = 0; i < a.taille(); ++i)
+        if (std::abs (a.point (i).x - b.point (i).x) > 1e-4f || std::abs (a.point (i).y - b.point (i).y) > 1e-4f || std::abs (a.point (i).tension - b.point (i).tension) > 1e-3f) return false;
+    return true;
+}
+
 struct Session
 {
     PluginProcessor p; Daw daw; std::minstd_rand rng { 7 };
@@ -210,6 +219,205 @@ int main()
       juce::AudioBuffer<float> b (2, 256); for (int k = 0; k < 6; ++k) { juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 10); s.p.processBlock (b, m); s.daw.ppq += 256.0 / 48000.0 * 2.0; s.suivre(); s.jouer (0.3); }
       verifie (s.changements[0] - avant >= 5, "depart Note : chaque note fait evoluer la courbe (" + juce::String (s.changements[0] - avant) + ")"); }
 
+    // v0.6 : memoire et roles (fonctions pures).
+    { courbes::Courbe a; a.ajouter (0.0f, 0.2f); a.ajouter (0.3f, 0.9f); a.ajouter (0.6f, 0.4f); a.ajouter (0.8f, 0.7f);
+      courbes::Courbe m1 = a, m2 = a; courbes::Hasard h1 (5), h2 (5); courbes::muter (m1, 0.5f, 0.3f, h1); courbes::muter (m2, 0.5f, 0.3f, h2);
+      verifie (pareilles (m1, m2) && ! pareilles (m1, a) && m1.taille() == a.taille(), "muter : deterministe, change la courbe, garde ses points");
+      bool dansPlage = true; for (int i = 0; i < m1.taille(); ++i) dansPlage = dansPlage && m1.point (i).y >= 0.0f && m1.point (i).y <= 1.0f;
+      verifie (dansPlage, "muter : valeurs dans [0, 1]");
+      courbes::Courbe b; courbes::generer (3, courbes::membre (3, 2), b);
+      courbes::Courbe r0 = a, r1 = a; courbes::appliquerRole (r0, courbes::Role::unisson, b, b, 0.0f); courbes::appliquerRole (r1, courbes::Role::contraire, b, b, 1.0f);
+      float ecart = 0.0f; for (int i = 0; i < 32; ++i) { const float x = (i + 0.25f) / 32.0f; ecart = std::max (ecart, std::abs (r1.valeur (x) - (1.0f - b.valeur (x)))); }
+      verifie (pareilles (r0, a) && ecart < 0.02f, "role : couplage 0 ne change rien, Contraire a 100 % = la reference inversee (" + juce::String (ecart, 3) + ")");
+      courbes::Courbe rep = a; courbes::appliquerRole (rep, courbes::Role::reponse, a, a, 1.0f);
+      float e2 = 0.0f; for (int i = 0; i < 32; ++i) { const float x = (i + 0.25f) / 32.0f; e2 = std::max (e2, std::abs (rep.valeur (x) - a.valeur (x + 0.5f))); }
+      verifie (e2 < 0.02f, "role : Reponse a 100 % = la reference une demi-courbe plus tard (" + juce::String (e2, 3) + ")");
+      courbes::Courbe mel; courbes::melanger (a, b, 0.5f, mel); float e3 = 0.0f;
+      for (int i = 0; i < mel.taille(); ++i) { const float x = mel.point (i).x; e3 = std::max (e3, std::abs (mel.point (i).y - 0.5f * (a.valeur (x) + b.valeur (x)))); }
+      verifie (e3 < 1e-4f && mel.taille() >= a.taille(), "melanger : moitie-moitie aux points des deux courbes");
+      courbes::Memoire mem; for (int k = 0; k < 40; ++k) { courbes::Courbe c; c.ajouter (0.0f, k / 40.0f); c.ajouter (0.5f, 0.5f); mem.ajouter (c, 0, courbes::membre (0, 0), false); }
+      verifie (mem.nb == courbes::tailleMemoire && std::abs (mem.il_y_a (0).courbe.point (0).y - 39 / 40.0f) < 1e-5f && std::abs (mem.il_y_a (5).courbe.point (0).y - 34 / 40.0f) < 1e-5f,
+               "memoire : 32 dernieres generations, la plus recente en tete"); }
+    // v0.6 : une courbe dessinee a la main varie sans devenir une courbe de sa famille.
+    { Session s; configurer (s, 0, true, 1, 0, 6);
+      courbes::Courbe d; d.ajouter (0.0f, 0.1f); d.ajouter (0.13f, 0.8f, 0.4f); d.ajouter (0.41f, 0.3f); d.ajouter (0.55f, 0.95f, -0.3f); d.ajouter (0.77f, 0.5f);
+      s.p.setCourbe (0, d, 0, 0, courbes::membre (0, 0)); s.jouer (0.2);
+      int gardeSesPoints = 0, generations = 0; courbes::Courbe avant = s.jouee[0];
+      for (int k = 0; k < 40; ++k) { s.jouer (0.25); if (! pareilles (s.jouee[0], avant)) { ++generations; if (s.jouee[0].taille() == d.taille()) ++gardeSesPoints; avant = s.jouee[0]; } }
+      verifie (generations >= 3 && gardeSesPoints == generations, "dessin : varie (" + juce::String (generations) + " generations) en gardant ses points (" + juce::String (gardeSesPoints) + ")"); }
+    // v0.6 : un motif epingle revient avec "Revenir", et il est garde avec le projet.
+    { Session s; configurer (s, 0, true, 1, 0, 6);
+      courbes::Courbe x; x.ajouter (0.0f, 0.9f); x.ajouter (0.25f, 0.05f); x.ajouter (0.5f, 0.9f); x.ajouter (0.75f, 0.05f);
+      s.p.setCourbe (0, x, 0, 0, courbes::membre (0, 0)); s.jouer (0.1); s.p.epingler (0);
+      courbes::Courbe autre; courbes::generer (0, courbes::membre (0, 3), autre); s.p.setCourbe (0, autre, 0, 3, courbes::membre (0, 3)); // meme famille (v0.7)
+      s.regle ("p_varier", 0); s.regle ("p_revenir", 100);
+      int retours = 0; courbes::Courbe avant = s.jouee[0];
+      for (int k = 0; k < 60; ++k) { s.jouer (0.25); if (! pareilles (s.jouee[0], avant)) { if (pareilles (s.jouee[0], x)) ++retours; avant = s.jouee[0]; } }
+      verifie (s.p.getNbEpingles (0) == 1 && retours >= 2, "epingle : Revenir rejoue le motif epingle (" + juce::String (retours) + " fois)");
+      juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (b.getNbEpingles (0) == 1, "epingle : garde avec le projet");
+      s.p.oublier (0); verifie (s.p.getNbEpingles (0) == 0, "oublier : plus de motif epingle"); }
+    // v0.6 : role Contraire a 100 % : la courbe 2 joue l'inverse de la courbe 1, generation apres generation.
+    { Session s; configurer (s, 0, true, 1, 0, 6); configurer (s, 1, true, 1, 0, 6);
+      s.regleO (1, "role", (float) courbes::Role::contraire); s.regleO (1, "reference", 0); s.regleO (1, "couplage", 100);
+      int bonnes = 0, vues = 0; courbes::Courbe avant = s.jouee[0];
+      for (int k = 0; k < 40; ++k)
+      { s.jouer (0.25); if (pareilles (s.jouee[0], avant)) continue; avant = s.jouee[0]; ++vues;
+        float e = 0.0f; for (int i = 0; i < 32; ++i) { const float xx = (i + 0.25f) / 32.0f; e = std::max (e, std::abs (s.jouee[1].valeur (xx) - (1.0f - s.jouee[0].valeur (xx)))); }
+        if (e < 0.03f) ++bonnes; }
+      verifie (vues >= 3 && bonnes >= vues - 1, "role Contraire : la courbe 2 suit l'inverse de la 1 (" + juce::String (bonnes) + "/" + juce::String (vues) + ")");
+      s.regleO (1, "reference", 2); // elle-meme : se comporte comme Libre
+      verifie (true, "role sur elle-meme accepte"); s.jouer (2.0); }
+
+    // v0.7 : tilt et variations sur la fin (fonctions pures).
+    { bool ok = true; for (float y : { 0.0f, 0.2f, 0.5f, 0.8f, 1.0f }) ok = ok && std::abs (courbes::tilter (y, 0.0f) - y) < 1e-6f;
+      verifie (ok && courbes::tilter (0.5f, 1.0f) > 0.85f && courbes::tilter (0.5f, -1.0f) < 0.15f
+               && std::abs (courbes::tilter (0.0f, 0.7f)) < 1e-6f && std::abs (courbes::tilter (1.0f, -0.7f) - 1.0f) < 1e-6f,
+               "tilt : 0 ne change rien, + monte, - descend, 0 et 1 restent en place");
+      courbes::Courbe a, b; courbes::generer (1, courbes::membre (1, 0), a); courbes::generer (13, courbes::membre (13, 2), b);
+      courbes::Courbe c = b; courbes::varierSurLaFin (a, c, 0.75f);
+      float debut = 0.0f, fin = 0.0f; for (int i = 0; i < 64; ++i) { const float x = i / 64.0f * 0.74f; debut = std::max (debut, std::abs (c.valeur (x) - a.valeur (x))); }
+      if (getenv ("TRACE_ZONE")) for (int i = 0; i < 64; ++i) { const float x = i / 64.0f * 0.74f; if (std::abs (c.valeur (x) - a.valeur (x)) > 1e-4f) std::printf ("x %.3f : %.5f vs %.5f\n", x, c.valeur (x), a.valeur (x)); }
+      for (int i = 0; i < 32; ++i) { const float x = 0.76f + i / 32.0f * 0.23f; fin = std::max (fin, std::abs (c.valeur (x) - b.valeur (x))); }
+      verifie (debut < 1e-3f && fin < 1e-4f, "fin seule : les 3/4 du debut fixes, la fin varie (" + juce::String (debut, 5) + ", " + juce::String (fin, 5) + ")"); }
+    // v0.7 : "Dernier quart" en lecture : le debut de la courbe jouee ne bouge jamais.
+    { Session s; configurer (s, 0, true, 1, 0, 6); s.regleO (0, "zone", 2); s.regle ("p_varier", 100);
+      courbes::Courbe base; courbes::generer (12, courbes::membre (12, 1), base); s.p.setCourbe (0, base, 12, 1, courbes::membre (12, 1));
+      s.p.setSeed (0, { base, 12, courbes::membre (12, 1), {} }); s.jouer (0.2);
+      int generations = 0, finChangee = 0; float pire = 0.0f; courbes::Courbe avant = s.jouee[0];
+      if (getenv ("TRACE_ZONE")) std::printf ("seed(0.1) %.3f base %.3f\n", s.p.getSeed (0).courbe.valeur (0.1f), base.valeur (0.1f));
+      for (int k = 0; k < 40; ++k) { s.jouer (0.25); if (pareilles (s.jouee[0], avant)) continue; avant = s.jouee[0]; ++generations;
+        if (getenv ("TRACE_ZONE")) { std::printf ("gen %d :", generations); for (int i = 0; i < 8; ++i) std::printf (" %.3f/%.3f", s.jouee[0].valeur (i / 8.0f), base.valeur (i / 8.0f)); std::printf ("\n"); }
+        for (int i = 0; i < 48; ++i) { const float x = i / 48.0f * 0.73f; pire = std::max (pire, std::abs (s.jouee[0].valeur (x) - base.valeur (x))); }
+        float f = 0.0f; for (int i = 0; i < 16; ++i) { const float x = 0.8f + i / 16.0f * 0.19f; f = std::max (f, std::abs (s.jouee[0].valeur (x) - base.valeur (x))); } if (f > 1e-3f) ++finChangee; }
+      verifie (generations >= 3 && pire < 1e-3f && finChangee >= 1, "Dernier quart : " + juce::String (generations) + " generations, debut fixe (ecart " + juce::String (pire, 4) + "), fin qui bouge " + juce::String (finChangee) + " fois"); }
+    // v0.7 : la courbe reste dans sa famille, meme avec Revenir, la memoire et un motif epingle d'une autre famille.
+    { Session s; configurer (s, 0, true, 1, 0, 6); s.regle ("p_varier", 50); s.regle ("p_revenir", 50);
+      s.jouer (3.0); s.p.epingler (0); // motif dans l'ancienne famille
+      s.p.changerDeFamille (0, 99); const int f = s.p.getFamille (0); s.jouer (0.2);
+      int dehors = 0, vues = 0; courbes::Courbe avant = s.jouee[0];
+      for (int k = 0; k < 60; ++k) { s.jouer (0.25); PluginProcessor::Lecture l; s.p.getLecture (0, l); if (pareilles (l.jouee, avant)) continue; avant = l.jouee; ++vues; if (l.familleJouee != f) ++dehors; }
+      verifie (vues >= 5 && dehors == 0, "famille : apres Autre famille, " + juce::String (vues) + " generations toutes dans " + juce::String (courbes::nomFamille (f)) + " (" + juce::String (dehors) + " dehors)"); }
+    // v0.7 : parties A et B, rappel par le reglage Partie, gardees avec le projet.
+    { Session s; s.regleO (0, "evolution", 0); s.regleO (0, "lissage", 0);
+      courbes::Courbe a, b; courbes::generer (1, courbes::membre (1, 0), a); courbes::generer (7, courbes::membre (7, 2), b);
+      s.p.setCourbe (0, a, 1, 0, courbes::membre (1, 0)); s.jouer (0.1); s.p.enregistrerPartie (0);
+      s.p.setCourbe (0, b, 7, 2, courbes::membre (7, 2)); s.jouer (0.1); s.p.enregistrerPartie (1); s.jouer (0.1);
+      verifie (pareilles (s.jouee[0], b) && s.p.getPartie() == 1, "partie B enregistree et choisie");
+      s.p.allerALaPartie (0); s.jouer (0.1);
+      if (getenv ("TRACE_ZONE")) std::printf ("partie %d, jouee(0.3) %.3f a %.3f b %.3f, famille %d, valide %d\n", s.p.getPartie(), s.jouee[0].valeur (0.3f), a.valeur (0.3f), b.valeur (0.3f), s.p.getFamille (0), (int) s.p.partieValide (0));
+      verifie (pareilles (s.jouee[0], a) && s.p.getFamille (0) == 1, "partie A rappelee : la courbe A rejoue, dans sa famille");
+      verifie (s.p.partieValide (0) && s.p.partieValide (1) && ! s.p.partieValide (2), "parties : A et B pleines, C vide");
+      juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor c; c.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (c.partieValide (0) && c.partieValide (1) && ! c.partieValide (2) && c.getPartie() == 0, "parties gardees avec le projet");
+      s.p.effacerPartie (1); verifie (! s.p.partieValide (1), "partie effacee"); }
+    // v0.7 : ALL EVOL.
+    { Session s; s.p.evolutionPourTous (true); bool tous = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) tous = tous && s.p.valeur (t, "evolution") > 0.5f;
+      s.p.evolutionPourTous (false); bool aucun = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) aucun = aucun && s.p.valeur (t, "evolution") < 0.5f;
+      verifie (tous && aucun, "ALL EVOL : allume puis eteint l'evolution de toutes les courbes"); }
+    // v0.7 : annuler / retablir (courbes et reglages), sans faux pas pendant l'evolution.
+    { Session s; configurer (s, 0, true, 1, 0, 6); s.p.noterPourAnnuler(); s.jouer (3.0); s.p.noterPourAnnuler();
+      verifie (! s.p.peutAnnuler(), "annuler : l'evolution seule ne cree pas de pas a annuler");
+      const auto a = s.p.getCourbe (0); courbes::Courbe b; courbes::generer (6, courbes::membre (6, 1), b);
+      s.p.setCourbe (0, b, 6, 1, courbes::membre (6, 1)); s.p.noterPourAnnuler(); s.regleO (0, "tilt", 50); s.p.noterPourAnnuler();
+      const bool u1 = s.p.annuler() && std::abs (s.p.valeur (0, "tilt")) < 0.01f && proches (s.p.getCourbe (0), b);
+      const bool u2 = s.p.annuler() && proches (s.p.getCourbe (0), a);
+      const bool r1 = s.p.retablir() && proches (s.p.getCourbe (0), b) && s.p.getFamille (0) == 6;
+      if (getenv ("TRACE_ZONE")) std::printf ("annuler %d %d %d %d\n", (int) u1, (int) u2, (int) r1, (int) s.p.peutRetablir());
+      verifie (u1 && u2 && r1 && s.p.peutRetablir(), "annuler : tilt puis courbe annules dans l'ordre, retablir les refait"); }
+    // v0.7 : ensembles (points de depart et fichiers) : courbes et reglages, sans toucher a la sortie CC.
+    { Session s; s.regleO (1, "cc", 77);
+      s.p.chargerEnsembleUsine (1);
+      verifie (s.p.getNbCourbes() == 2 && juce::roundToInt (s.p.valeur (1, "role")) == 3 && s.p.valeur (0, "evolution") > 0.5f,
+               "ensemble Droz : " + s.p.getNomEnsemble() + " charge (2 courbes, la 2 en Reponse)");
+      verifie (s.p.valeur (0, "sortie_cc") > 0.5f && juce::roundToInt (s.p.valeur (1, "cc")) == 77, "ensemble : sortie CC et numero de CC gardes");
+      verifie (s.p.annuler() && s.p.getNbCourbes() == 8, "ensemble : Ctrl+Z revient a l'etat d'avant");
+      const auto nom = juce::String ("essai test ") + juce::String (juce::Time::currentTimeMillis());
+      s.p.chargerEnsembleUsine (5); const auto attendu = s.p.getCourbe (1);
+      verifie (s.p.enregistrerEnsemble (nom), "ensemble enregistre dans " + PluginProcessor::dossierEnsembles().getFullPathName());
+      const auto fichier = PluginProcessor::dossierEnsembles().getChildFile (nom + ".courbes");
+      bool liste = false; for (const auto& f : s.p.listeEnsembles()) liste = liste || f == fichier;
+      PluginProcessor c; const bool ouvert = c.ouvrirEnsemble (fichier);
+      if (getenv ("TRACE_ZONE")) std::printf ("ensemble %d %d %d %d %.1f\n", (int) liste, (int) ouvert, c.getNbCourbes(), (int) pareilles (c.getCourbe (1), attendu), c.valeur (0, "tilt"));
+      verifie (liste && ouvert && c.getNbCourbes() == 2 && proches (c.getCourbe (1), attendu) && c.valeur (0, "tilt") > 50.0f, "ensemble relu depuis son fichier");
+      fichier.deleteFile();
+      juce::File bidon = juce::File::createTempFile (".courbes"); bidon.replaceWithText ("pas du xml");
+      verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 2, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
+
+    // v0.8 : modes d'evolution : chances, roles et zone de toutes les courbes ouvertes.
+    { Session s; s.p.appliquerModeEvolution (5); // Dialogue
+      bool roles = juce::roundToInt (s.p.valeur (0, "role")) == 0;
+      for (int t = 1; t < s.p.getNbCourbes(); ++t) roles = roles && juce::roundToInt (s.p.valeur (t, "role")) == 3 && s.p.valeur (t, "evolution") > 0.5f;
+      verifie (roles && std::abs (s.p.getEvo (0, true, evo::varier) - 55.0f) < 0.5f && std::abs (s.p.getEvo (3, false, evo::varier) - 55.0f) < 0.5f
+               && s.p.getEvo (0, true, evo::changer) < 0.5f, "mode Dialogue : la 1 libre, les autres repondent a la precedente, chances reglees partout");
+      s.p.appliquerModeEvolution (4);
+      verifie (juce::roundToInt (s.p.valeur (2, "zone")) == 2 && juce::roundToInt (s.p.valeur (2, "role")) == 0, "mode Fin vivante : dernier quart, roles remis a Libre");
+      juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor c; c.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (c.modeEvolution.load() == 4, "mode d'evolution garde avec le projet"); }
+
+    // v1.0 : ecosystemes : toutes les familles donnent des valeurs finies, dans 0..1, quel que soit le nombre de courbes.
+    { bool ok = true; juce::String pire;
+      for (int k = 1; k < courbes::ecosysteme::nombre; ++k)
+          for (int nb = 1; nb <= 8; ++nb)
+              for (int t = 0; t < nb; ++t)
+                  for (double tours = 0.0; tours < 70.0; tours += 0.137)
+                      for (float vie : { 0.0f, 0.5f, 1.0f })
+                      { const auto e = courbes::ecosysteme::etat (k, tours, t, nb, vie);
+                        const bool bon = std::isfinite (e.energie) && std::isfinite (e.decalage) && e.energie >= 0.0f && e.energie <= 1.0f && std::abs (e.decalage) <= 1.0f;
+                        if (! bon && ok) pire = courbes::ecosysteme::nom (k);
+                        ok = ok && bon; }
+      verifie (ok, "ecosystemes : energie dans 0..1 et decalage fini pour les " + juce::String (courbes::ecosysteme::nombre - 1) + " ecosystemes " + pire);
+      bool fiches = true; for (int k = 1; k < courbes::ecosysteme::nombre; ++k) fiches = fiches && juce::String::fromUTF8 (courbes::ecosysteme::fiche (k)).length() > 200;
+      verifie (fiches, "ecosystemes : chaque ecosysteme a sa fiche detaillee"); }
+
+    // v1.0 : l'ecosysteme ne touche que les courbes dont l'evolution est allumee.
+    { Session s; courbes::Courbe plate; plate.ajouter (0.0f, 1.0f, 0.0f, courbes::Segment::marche); plate.ajouter (1.0f, 1.0f, 0.0f, courbes::Segment::marche);
+      for (int t = 0; t < 2; ++t) { s.p.setCourbe (t, plate, 0, -1, courbes::Reglage {}); s.regleO (t, "mute", 0); s.regleO (t, "lissage", 0); s.regleO (t, "longueur", 10); }
+      s.regle ("p_garder", 100); s.regle ("p_revenir", 0); s.regle ("p_varier", 0); s.regle ("p_changer", 0);
+      s.regleO (0, "evolution", 1); s.regleO (1, "evolution", 0);
+      s.regle ("eco_type", 1); s.regle ("eco_vie", 100); s.regle ("eco_cycle", 1); s.regle ("eco_densite", 0);
+      s.cc[0].clear(); s.cc[1].clear(); s.jouer (24.0);
+      const auto mini = [] (const std::vector<int>& v) { int m = 127; for (int x : v) m = std::min (m, x); return m; };
+      verifie (! s.cc[0].empty() && mini (s.cc[0]) < 100, "ecosysteme : la courbe avec E bouge (CC mini " + juce::String (mini (s.cc[0])) + ")");
+      verifie (! s.cc[1].empty() && mini (s.cc[1]) == 127, "ecosysteme : la courbe sans E reste intacte (CC mini " + juce::String (mini (s.cc[1])) + ")"); }
+
+    // v1.0 : cycle d'ecosysteme jusqu'a 1 generation ; mode Chaotique : garder 0 %.
+    { PluginProcessor p; auto* q = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter ("eco_cycle"));
+      verifie (q != nullptr && q->getNormalisableRange().start <= 1.0f, "ecosysteme : le cycle descend a 1 generation");
+      const int chaos = PluginProcessor::nomsModesEvolution().indexOf ("Chaotique");
+      p.appliquerModeEvolution (chaos);
+      verifie (chaos >= 0 && p.getEvo (0, true, evo::garder) < 0.5f, "mode Chaotique : 0 % de chances de garder"); }
+
+    // v1.0 : export MIDI (rendu hors temps reel) et sorties automatisables.
+    { Session s; courbes::Courbe rampe; rampe.ajouter (0.0f, 0.0f); rampe.ajouter (1.0f, 1.0f);
+      s.p.setCourbe (0, rampe, 0, -1, courbes::Reglage {}); s.regleO (0, "lissage", 0); s.regleO (0, "longueur", 10);
+      auto dossier = juce::File::createTempFile ("export"); dossier.createDirectory();
+      const auto un = s.p.exporterMidi (dossier, 2, false);
+      int nbCc = 0, mini = 127, maxi = 0;
+      if (un.size() == 1)
+      { juce::FileInputStream in (un.getFirst()); juce::MidiFile mf; if (mf.readFrom (in)) for (int k = 0; k < mf.getNumTracks(); ++k) for (auto* ev : *mf.getTrack (k))
+          if (ev->message.isController() && ev->message.getControllerNumber() == juce::roundToInt (s.p.valeur (0, "cc"))) { ++nbCc; mini = std::min (mini, ev->message.getControllerValue()); maxi = std::max (maxi, ev->message.getControllerValue()); } }
+      verifie (un.size() == 1 && nbCc > 50 && mini < 10 && maxi > 117, "export MIDI : un clip, la rampe de la courbe 1 en CC (" + juce::String (nbCc) + " CC, " + juce::String (mini) + " a " + juce::String (maxi) + ")");
+      s.regleO (1, "mute", 0);
+      const auto parCourbe = s.p.exporterMidi (dossier, 1, true);
+      verifie (parCourbe.size() == 2, "export MIDI : un clip par courbe qui joue (" + juce::String (parCourbe.size()) + ")");
+      dossier.deleteRecursively();
+      s.p.sortiesAutomatisables = true; auto* sortie = s.p.apvts.getParameter ("sortie_1");
+      float a = 1.0f, b = 0.0f; for (int k = 0; k < 40; ++k) { s.jouer (0.05); a = std::min (a, sortie->getValue()); b = std::max (b, sortie->getValue()); }
+      verifie (b - a > 0.7f, "sorties automatisables : Sortie 1 suit la courbe 1 (" + juce::String (a, 2) + " a " + juce::String (b, 2) + ")"); }
+
+    // v0.7.1 : un dossier VST3 ajoute a la main est fouille ; un paquet compte une fois (pas son binaire interne).
+    { auto racine = juce::File::createTempFile ("vst3"); racine.createDirectory();
+      auto paquet = racine.getChildFile ("Sous").getChildFile ("Essai Droz.vst3");
+      paquet.getChildFile ("Contents").getChildFile ("x86_64-win").createDirectory();
+      paquet.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("Essai Droz.vst3").replaceWithText ("x");
+      Hote::ajouterDossier (racine); PluginProcessor p; int vus = 0;
+      for (const auto& f : p.hote.paquetsDisponibles()) if (f.getFileNameWithoutExtension() == "Essai Droz") ++vus;
+      const bool liste = Hote::dossiersRecherche().contains (racine);
+      Hote::retirerDossier (racine.getFullPathName()); racine.deleteRecursively();
+      verifie (liste && vus == 1 && ! Hote::dossiersAjoutes().contains (racine.getFullPathName()),
+               "dossier VST3 ajoute : fouille, paquet vu une fois (" + juce::String (vus) + "), puis retire"); }
+
     // v0.5 : hebergement d'un vrai VST3 (chemin dans DROZ_VST3_ESSAI, ex. le plugin modele compile).
     if (const char* chemin = getenv ("DROZ_VST3_ESSAI"))
     { Session s; juce::String erreur; const bool charge = s.p.hote.chargerFichier (0, juce::File (juce::String::fromUTF8 (chemin)), erreur);
@@ -230,6 +438,20 @@ int main()
         // Etat : la chaine et la cible reviennent avec le projet.
         juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
         verifie (b.hote.occupe (0) && b.getCible (0).valide() && b.hote.nom (0) == s.p.hote.nom (0), "hote : chaine et cible retrouvees avec le projet");
+        // v0.6 : un preset .vstpreset glisse sur Courbes charge son plugin avec ses reglages.
+        { auto* client = inst->getVST3Client(); q->setValueNotifyingHost (0.123f);
+          const auto preset = client != nullptr ? client->getPreset() : juce::MemoryBlock();
+          int idLu = 0; verifie (Hote::idDuPreset (preset, idLu) && idLu == inst->getPluginDescription().uniqueId, "preset : identifiant du plugin lu dans l'en-tete");
+          auto fichier = juce::File::createTempFile (".vstpreset"); fichier.replaceWithData (preset.getData(), preset.getSize());
+          PluginProcessor c; juce::String texte; const int e = c.hote.chargerPreset (fichier, texte);
+          // Le plugin modele n'est pas dans les dossiers VST3 habituels : on le charge d'abord, le preset s'applique a lui.
+          if (e < 0) { juce::String err; c.hote.chargerFichier (1, juce::File (juce::String::fromUTF8 (chemin)), err); }
+          const int e2 = c.hote.chargerPreset (fichier, texte);
+          auto* i2 = c.hote.instance (e2 >= 0 ? e2 : 1);
+          verifie (e2 == 1 && i2 != nullptr && std::abs (i2->getParameters()[0]->getValue() - 0.123f) < 0.01f, "preset : applique au plugin de la chaine (" + texte + ")");
+          fichier.deleteFile(); }
+        s.p.chargerEnsembleUsine (2);
+        verifie (s.p.hote.occupe (0) && s.p.getCible (0).valide(), "ensemble : la chaine et les cibles restent en place");
         s.p.hote.retirer (0); s.p.oublierCibles (0); verifie (! s.p.hote.occupe (0) && ! s.p.getCible (0).valide(), "hote : retirer le plugin oublie ses cibles"); } }
     else
         std::printf ("(hebergement non teste : DROZ_VST3_ESSAI=<chemin d'un .vst3> pour l'essayer)\n");

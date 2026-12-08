@@ -534,6 +534,21 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "détend sans sonner swing, 66 % = triolet). En arrière / En avant : les temps 2 et 4 un peu après ou avant "
           "(laid-back, pushed). Accents : la force suit les temps (le 1 plus fort, les doubles croches plus douces). En "
           "Croches ternaires, le swing MPC n'ajoute rien. Défaut : Aucun.");
+    // Etape BH (palier 6, regle accordage-micro) : l'accordage du morceau (chef) et la sortie micro-tonale (chaque instance).
+    menu (accordage, "accordage", "Accordage",
+          "Accordage de toute la piste : la musique reste la même (mêmes notes, mêmes accords), chaque note sonne à la hauteur "
+          "que l'accordage donne à son degré dans le ton de la partie. 19 pas égaux : do# plus bas que réb, tierces mineures "
+          "presque pures. 31 pas égaux : proche du mésotonique, tierces majeures presque pures. Juste : tierces 5/4 et 6/5, "
+          "quintes 3/2 sur la tonique (la quinte du ii est courte de 22 cents). Les pupitres suivent le chef. La glissade de "
+          "la mélodie se coupe tant qu'un accordage est choisi. Il faut un synthé MPE, ou la molette par canal (voir dessous). "
+          "Défaut : Tempéré.");
+    menu (microSortie, "micro_sortie", "Sortie micro-tonale",
+          "Comment cette instance envoie les notes accordées (sans effet en Tempéré). MPE : chaque note sur son propre canal "
+          "(2 à 16) avec sa molette (±48 demi-tons, annoncée par RPN) ; le synthé doit être en mode MPE (Vital, Surge XT, "
+          "Pigments, Live : MPE dans les réglages de la piste) ; les CC et programmes des rôles passent sur le canal 1 (maître), "
+          "la batterie reste sur le 10. Molette par canal : la note garde le canal de son rôle, la "
+          "molette du canal (±2) prend son écart ; juste pour une ligne (basse, mélodie, contrechant), les notes tenues "
+          "ensemble jouent au plus près (le bandeau d'état le compte). Défaut : MPE.");
     crans (accordsAccents, "accords_accents", "Accents",
            "Rythme des accords. Motif : le motif choisi. Batterie : les accords frappent sur les accents de la batterie (kick "
            "et caisse claire de la première mesure du patron, sans les notes fantômes), pour que tout le groupe tape ensemble. "
@@ -714,11 +729,59 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     libelles.push_back ({ utf8 ("Port MIDI"), &port, {} });
     releverPorts (true);
 
+    // Etape BG (CHAINE-7.md, palier 6) : la sortie OSC vers VJ et lumiere, propre a l'instance.
+    {
+        auto& marche = ligneOsc.marche;
+        marche.addItem (utf8 ("Coupé"), 1);
+        marche.addItem (utf8 ("Allumé"), 2);
+        marche.setSelectedId (processor.oscActif.load() ? 2 : 1, juce::dontSendNotification);
+        marche.setTooltip (utf8 ("Envoie ce que joue cette instance en messages OSC (UDP) à un logiciel de VJ ou de lumière "
+                                 "(Resolume, TouchDesigner, QLC+, MadMapper...) : départ et arrêt, chaque temps (mesure, temps, "
+                                 "tempo), chaque accord (chiffrage, fonction T S D, tension), chaque note par rôle. Adresses : "
+                                 "/compost/position, /compost/accord, /compost/<rôle>/note (docs/OSC.md). Défaut : Coupé."));
+        marche.onChange = [this]
+        {
+            processor.oscActif = ligneOsc.marche.getSelectedId() == 2;
+            processor.osc.suivre (processor.oscActif.load());
+            ligneOsc.essai.setEnabled (processor.oscActif.load());
+        };
+        ligneOsc.essai.setButtonText (utf8 ("Essai"));
+        ligneOsc.essai.setTooltip (utf8 ("Envoie tout de suite le message /compost/essai (texte \"Compost\") à l'adresse ci-dessous, "
+                                         "pour vérifier que le logiciel d'en face le reçoit. La sortie doit être Allumée."));
+        ligneOsc.essai.onClick = [this] { processor.osc.essai(); };
+        ligneOsc.essai.setEnabled (processor.oscActif.load());
+        ici.addAndMakeVisible (ligneOsc);
+        libelles.push_back ({ utf8 ("OSC (VJ, lumière)"), &ligneOsc, {} });
+
+        adresseOsc.setTooltip (utf8 ("Où partent les messages OSC : hôte:port (adresse IP ou nom de la machine, deux-points, port UDP "
+                                     "de 1 à 65535). 127.0.0.1 : cette machine. Entrée pour valider ; une adresse illisible est refusée "
+                                     "et l'ancienne revient. Double-clic : 127.0.0.1:9000."));
+        adresseOsc.setFont (droz::ui::body (14.0f));
+        adresseOsc.setColour (juce::TextEditor::backgroundColourId, c::panel);
+        adresseOsc.setColour (juce::TextEditor::outlineColourId, c::line);
+        adresseOsc.setColour (juce::TextEditor::focusedOutlineColourId, c::dim);
+        adresseOsc.setColour (juce::TextEditor::textColourId, c::text);
+        adresseOsc.setIndents (6, 4);
+        adresseOsc.setInputRestrictions (300);
+        adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
+        adresseOsc.onReturnKey = [this] { poserAdresseOsc(); };
+        adresseOsc.onFocusLost = [this] { poserAdresseOsc(); };
+        adresseOsc.onEscapeKey = [this] { adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification); };
+        adresseOsc.addMouseListener (&doubleClicOsc, false);
+        doubleClicOsc.surDoubleClic = [this]
+        {
+            adresseOsc.setText (SortieOsc::adresseDefaut, juce::dontSendNotification);
+            poserAdresseOsc();
+        };
+        ici.addAndMakeVisible (adresseOsc);
+        libelles.push_back ({ utf8 ("Adresse OSC (hôte:port)"), &adresseOsc, {} });
+    }
+
     // Etape BA1 (PALIER-5.md 8, en-tete) : les reglages qu'on regle une fois passent dans les Preferences (la roue, tout a
     // droite de l'en-tete) : un panneau flottant, sur la page, qui ne pousse rien. Le mode Assigner en tete.
     {
         preferences.setShape (roue(), false, true, false);
-        preferences.setTooltip (utf8 ("Préférences, réglées une fois : le mode Assigner (macros et contrôleur), le port MIDI, le "
+        preferences.setTooltip (utf8 ("Préférences, réglées une fois : le mode Assigner (macros et contrôleur), le port MIDI, l'OSC, le "
                                       "chiffrage, la critique ; sur un chef, les croches et le groove de toute la piste."));
         preferences.onClick = [this] { ouvrirPreferences (! panneauPrefs.isVisible()); };
         ici.addAndMakeVisible (preferences);
@@ -734,7 +797,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         };
         panneauPrefs.addAndMakeVisible (assignerMidi);
         panneauPrefs.libelles.push_back ({ utf8 ("Macros et contrôleur"), &assignerMidi });
-        for (auto* x : std::initializer_list<juce::Component*> { &port, &chiffrage, &critique, &ternaire, &groove })
+        for (auto* x : std::initializer_list<juce::Component*> { &port, &ligneOsc, &adresseOsc, &chiffrage, &critique, &ternaire, &groove,
+                                                                 &accordage, &microSortie }) // etape BH
         {
             juce::String texte;
             for (auto it = libelles.begin(); it != libelles.end(); ++it)
@@ -772,10 +836,77 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             auto* x = e.eventComponent;
             if (panneauPrefs.isVisible() && x != &panneauPrefs && x != &preferences && ! panneauPrefs.isParentOf (x))
                 ouvrirPreferences (false);
+            // Etape BF : de meme pour le panneau Sauver / Renommer un preset.
+            if (panneauPreset.isVisible() && x != &panneauPreset && x != &boutonPreset && ! panneauPreset.isParentOf (x))
+                ouvrirPanneauPreset (false);
             if (fermeur.surClicBanque)
                 fermeur.surClicBanque (e);
         };
         contenu.addMouseListener (&fermeur, true);
+        // Etape BF (CHAINE-7.md, presets) : le menu Preset dans l'en-tete, entre Joue et le titre ; Sauver et Renommer
+        // dans un panneau flottant sous lui (le nom, la portee, Sauver ; un message si le nom existe deja).
+        boutonPreset.setButtonText (utf8 ("Aucun"));
+        boutonPreset.setTooltip (utf8 ("Presets : des jeux de réglages à rappeler dans un autre morceau ou à partager. Usine : un par "
+                                       "style de la banque. Les tiens : un fichier .compost dans Documents/Droz/Compost/Presets (copie-le "
+                                       "pour le partager). Un preset garde tous les rôles (le morceau entier : réglages, cases, parties, "
+                                       "macros) ou un seul rôle. Sauver, Renommer et le dossier sont dans ce menu."));
+        boutonPreset.onClick = [this]
+        {
+            auto menu = menuPresets();
+            menu.setLookAndFeel (&getLookAndFeel());
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boutonPreset),
+                                [garde = juce::Component::SafePointer<PluginEditor> (this)] (int id)
+                                {
+                                    if (garde != nullptr && id > 0)
+                                        garde->choisirDansMenuPresets (id);
+                                });
+        };
+        ici.addAndMakeVisible (boutonPreset);
+        libelles.push_back ({ utf8 ("Preset"), &boutonPreset, {} });
+        nomPreset.setFont (droz::ui::body (14.0f));
+        nomPreset.setColour (juce::TextEditor::backgroundColourId, c::background);
+        nomPreset.setColour (juce::TextEditor::outlineColourId, c::line);
+        nomPreset.setColour (juce::TextEditor::focusedOutlineColourId, c::dim);
+        nomPreset.setColour (juce::TextEditor::textColourId, c::text);
+        nomPreset.setIndents (6, 4);
+        nomPreset.setTextToShowWhenEmpty (utf8 ("Nom du preset"), c::dim);
+        nomPreset.setInputRestrictions (60);
+        nomPreset.setTooltip (utf8 ("Le nom du preset (et de son fichier). Entrée : sauver. Échap : fermer."));
+        nomPreset.onReturnKey = [this] { validerPanneauPreset(); };
+        nomPreset.onEscapeKey = [this] { ouvrirPanneauPreset (false); };
+        nomPreset.onTextChange = [this]
+        {
+            remplacerPreset = false;
+            if (messagePreset.isNotEmpty())
+            {
+                messagePreset.clear();
+                textePreset.texte.clear();
+                textePreset.repaint();
+                validerPreset.setButtonText (renommage ? utf8 ("Renommer") : utf8 ("Sauver"));
+            }
+        };
+        panneauPreset.addAndMakeVisible (nomPreset);
+        panneauPreset.libelles.push_back ({ utf8 ("Nom"), &nomPreset });
+        porteePreset.options = { utf8 ("Tous les rôles"), utf8 ("Accords") };
+        porteePreset.curseur.setRange (0.0, 1.0, 1.0);
+        porteePreset.curseur.setValue (0.0, juce::dontSendNotification);
+        porteePreset.curseur.setDoubleClickReturnValue (true, 0.0);
+        porteePreset.setTooltip (utf8 ("Ce que garde le preset. Tous les rôles : le morceau entier (réglages, cases, parties, macros ; "
+                                       "pas la piste ni la fenêtre). Le rôle affiché : ses réglages seulement, à rappeler sur n'importe "
+                                       "quel morceau. Double-clic : Tous les rôles."));
+        panneauPreset.addAndMakeVisible (porteePreset);
+        panneauPreset.libelles.push_back ({ utf8 ("Garde"), &porteePreset });
+        validerPreset.setButtonText (utf8 ("Sauver"));
+        validerPreset.setTooltip (utf8 ("Écrit le preset dans ton dossier. Un nom qui existe déjà : un second clic le remplace."));
+        validerPreset.onClick = [this] { validerPanneauPreset(); };
+        panneauPreset.addAndMakeVisible (validerPreset);
+        fermerPreset.setButtonText (utf8 ("Fermer"));
+        fermerPreset.setTooltip (utf8 ("Ferme sans rien écrire."));
+        fermerPreset.onClick = [this] { ouvrirPanneauPreset (false); };
+        panneauPreset.addAndMakeVisible (fermerPreset);
+        textePreset.setInterceptsMouseClicks (false, false);
+        panneauPreset.addAndMakeVisible (textePreset);
+        ici.addChildComponent (panneauPreset);
         macros.surRepli = [this]
         {
             placer();
@@ -859,19 +990,28 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         {
             grilleMessage.clear();
             grilleTexte.setText (grilleCycleVue, juce::dontSendNotification);
-            grilleTexte.giveAwayKeyboardFocus();
-            contenu.repaint (zoneGrilleMessage);
+            ouvrirGrille (false);
         };
         grilleTexte.onTextChange = [this]
         {
             if (grilleMessage.isNotEmpty())
             {
                 grilleMessage.clear();
-                contenu.repaint (zoneGrilleMessage);
+                montrerRefusGrille();
             }
         };
         ici.addChildComponent (grilleTexte);
-        libelles.push_back ({ utf8 ("Grille"), &grilleTexte, {} });
+        boutonGrille.setButtonText (utf8 ("Grille"));
+        boutonGrille.setTooltip (utf8 ("La grille du cycle en texte (i VI | III VII | iv | V) : l'ouvrir pour la lire, la copier ou "
+                                       "taper une autre grille. Entrée la pose, Échap la referme."));
+        boutonGrille.onClick = [this] { ouvrirGrille (! grilleOuverte); };
+        ici.addChildComponent (boutonGrille);
+        grilleRefus.setFont (droz::ui::body (12.0f));
+        grilleRefus.setColour (juce::Label::textColourId, c::text);
+        grilleRefus.setColour (juce::Label::backgroundColourId, c::panel);
+        grilleRefus.setMinimumHorizontalScale (0.8f);
+        grilleRefus.setJustificationType (juce::Justification::centredLeft);
+        ici.addChildComponent (grilleRefus);
     }
     ici.addChildComponent (selecteur.panneauCase());
     selecteur.surPanneau = [this] { placerPanneauCase(); };
@@ -991,6 +1131,8 @@ void PluginEditor::ouvrirSelecteur (int indice)
     if (valeur (processor, "mode") != 0)
         return;
     cycle.ouverte = indice;
+    if (indice >= 0)
+        ouvrirBanque (false); // etape BA4 : le panneau de la case, plus large, passerait sous la banque
     selecteur.ouvrir (indice);
     contenu.repaint();
 }
@@ -1079,6 +1221,35 @@ bool PluginEditor::releverProgression()
 }
 
 // Etape BB ------------------------------------------------------------------------------------------------------------
+void PluginEditor::ouvrirGrille (bool ouvrir)
+{
+    grilleOuverte = ouvrir && valeur (processor, "mode") == 0;
+    if (! grilleOuverte)
+    {
+        grilleMessage.clear();
+        grilleTexte.giveAwayKeyboardFocus();
+    }
+    placer();
+    if (grilleOuverte)
+    {
+        ouvrirBanque (false); // la banque couvrirait le message d'un refus
+        grilleCycleVue.clear(); // relu du cycle joue a l'ouverture
+        releverGrille();
+        grilleTexte.grabKeyboardFocus(); // Echap et Entree vont au champ
+        grilleTexte.moveCaretToEnd();
+    }
+    montrerRefusGrille();
+    contenu.repaint();
+}
+
+void PluginEditor::montrerRefusGrille()
+{
+    grilleRefus.setText (grilleMessage.isNotEmpty() ? utf8 ("Grille refusée : ") + grilleMessage : juce::String(), juce::dontSendNotification);
+    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty());
+    // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat.
+    boutonGrille.setButtonText (grilleOuverte ? utf8 ("Fermer") : utf8 ("Grille"));
+}
+
 void PluginEditor::releverGrille()
 {
     if (! grilleTexte.isVisible())
@@ -1099,7 +1270,7 @@ void PluginEditor::poserGrilleTexte()
     {
         grilleMessage.clear();
         grilleTexte.giveAwayKeyboardFocus();
-        contenu.repaint (zoneGrilleMessage);
+        montrerRefusGrille();
         return;
     }
     juce::String erreur;
@@ -1116,7 +1287,7 @@ void PluginEditor::poserGrilleTexte()
         if (position > 0)
             grilleTexte.setCaretPosition (position - 1);
     }
-    contenu.repaint (zoneGrilleMessage);
+    montrerRefusGrille();
 }
 
 void PluginEditor::releverPresets()
@@ -1347,6 +1518,26 @@ juce::String PluginEditor::etat() const
         case PortVirtuel::Etat::sansPort: texte << utf8 (" - port MIDI : aucun choisi"); break;
         case PortVirtuel::Etat::coupe: break;
     }
+    if (processor.oscActif.load()) // etape BG
+    {
+        texte << utf8 (" - OSC vers ") << processor.osc.adresse();
+        if (processor.osc.etat() == SortieOsc::Etat::adresseFausse)
+            texte << utf8 (" : adresse INTROUVABLE ou envoi refusé");
+        if (const auto perdus = processor.osc.perdus(); perdus > 0)
+            texte << " (" << juce::String (static_cast<int> (perdus)) << utf8 (" messages perdus)");
+    }
+
+    // Etape BH : l'accordage joue, la sortie, et ce qu'elle ne sait pas faire (notes au plus pres, glissade coupee).
+    if (processor.micro.enMarche())
+    {
+        static const char* const noms[] = { "", "19 pas", "31 pas", "juste" };
+        const int a = juce::jlimit (0, compost_plugin::nbAccordages - 1, processor.vuAccordage.load());
+        texte << utf8 (" - accordage ") << utf8 (noms[a]) << (processor.micro.modeEnCours() == SortieMicro::mpe ? utf8 (" en MPE") : utf8 (" à la molette"));
+        if (const auto n = processor.micro.approchees.load(); n > 0 && processor.micro.modeEnCours() == SortieMicro::molette)
+            texte << " (" << juce::String (static_cast<int> (n)) << utf8 (" notes tenues ensemble au plus près : MPE pour les accords)");
+        if (valeur (processor, "melodie_bend") > 0)
+            texte << utf8 (" ; glissade de la mélodie coupée");
+    }
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";
     else
@@ -1445,6 +1636,7 @@ void PluginEditor::timerCallback()
     const int courant = processor.emplacementCourant();
     parties.actualiser();
     suivreAssigner(); // etape BA1 : la macro suivante apprend
+    suivrePreset();   // etape BF : le nom du preset courant (rappel par l'hote, etat relu)
     if (const int n = nombrePupitres(); n != pupitresVus)
     {
         pupitresVus = n;
@@ -1479,6 +1671,7 @@ void PluginEditor::timerCallback()
     if (forme.getSelectedId() != valeur (processor, "forme") + 1)
         forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
     releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
+    releverOsc(); // etape BG : etat relu, preset, autre instance de la meme fenetre
 
     // Selecteur ouvert : si la gamme, les sons, la longueur du cycle, la tonique ou l'emplacement changent (geste,
     // automation, preset), ce qu'il propose ne vaut plus : on le rouvre sur la meme case si elle est encore dans le
@@ -1560,13 +1753,33 @@ int PluginEditor::nombrePupitres() const
     return juce::jmax (0, commun.instances.load() - commun.chefs.load());
 }
 
+void PluginEditor::poserAdresseOsc()
+{
+    // Etape BG : une adresse lisible est prise (le fil d'envoi la lit au message suivant) ; sinon l'ancienne revient.
+    processor.osc.choisir (adresseOsc.getText());
+    adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
+}
+
+void PluginEditor::releverOsc()
+{
+    const int voulu = processor.oscActif.load() ? 2 : 1;
+    if (ligneOsc.marche.getSelectedId() != voulu)
+        ligneOsc.marche.setSelectedId (voulu, juce::dontSendNotification);
+    if (! adresseOsc.hasKeyboardFocus (true) && adresseOsc.getText() != processor.osc.adresse())
+        adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
+    ligneOsc.essai.setEnabled (processor.oscActif.load());
+}
+
 void PluginEditor::placerPreferences()
 {
-    // Le panneau sous la roue, cale a droite ; une colonne : Assigner, Port MIDI, Chiffrage, Critique, puis Croches et
+    // Le panneau sous la roue, cale a droite ; une colonne : Assigner, Port MIDI, OSC et son adresse (etape BG), Chiffrage,
+    // Critique, puis Croches et
     // Groove (chef seulement : toute la piste).
     const bool chef = valeur (processor, "mode") == 0;
     ternaire.setVisible (chef);
     groove.setVisible (chef);
+    accordage.setVisible (chef); // etape BH : l'accordage vient du chef ; la sortie est a chaque instance
+    microSortie.setVisible (true);
     constexpr int largeur = 260, marge = 12;
     int y = marge + 16 + 8;
     for (auto& l : panneauPrefs.libelles)
@@ -1587,6 +1800,218 @@ void PluginEditor::placerPreferences()
         y += h + 10;
     }
     panneauPrefs.setBounds (preferences.getRight() - largeur, preferences.getBottom() + 6, largeur, y + 2);
+}
+
+// Etape BF (CHAINE-7.md, presets) -------------------------------------------------------------------------------------
+
+juce::PopupMenu PluginEditor::menuPresets()
+{
+    // Usine (un sous-menu, un preset par style), puis les presets de l'utilisateur (leur portee entre parentheses quand
+    // ce n'est pas tous les roles), puis Sauver, Renommer le courant, Ouvrir le dossier.
+    const bool chef = valeur (processor, "mode") == 0;
+    juce::PopupMenu menu, usine;
+    const auto courant = processor.presetCourant();
+    const auto usines = PluginProcessor::presetsUsine();
+    for (size_t k = 0; k < usines.size(); ++k)
+        usine.addItem (1000 + static_cast<int> (k), usines[k].nom, chef,
+                       processor.identitePresetCourant().isNotEmpty() ? processor.identitePresetCourant() == usines[k].id : usines[k].nom == courant);
+    menu.addSectionHeader (utf8 ("Usine"));
+    menu.addSubMenu (utf8 ("Un par style"), usine, chef);
+    const auto miens = processor.presetsUtilisateur();
+    presetsDuMenu = miens; // relecture : le choix vise la liste montree, meme si le dossier change pendant que le menu est ouvert
+    const auto identite = processor.identitePresetCourant();
+    const auto estCourant = [&] (const PluginProcessor::Preset& p)
+    { return identite.isNotEmpty() ? identite == (p.usine ? p.id : p.fichier.getFullPathName()) : p.nom == courant; };
+    menu.addSectionHeader (utf8 ("Mes presets"));
+    if (miens.empty())
+        menu.addItem (-1, utf8 ("(aucun pour l'instant)"), false);
+    for (size_t k = 0; k < miens.size() && k < 500; ++k)
+    {
+        const auto& p = miens[k];
+        auto texte = p.nom;
+        if (p.portee != PluginProcessor::presetTous)
+            texte << " (" << PluginProcessor::nomDeLaPortee (p.portee) << ")";
+        menu.addItem (2000 + static_cast<int> (k), texte, chef || p.portee != PluginProcessor::presetTous, estCourant (p));
+    }
+    menu.addSeparator();
+    menu.addItem (1, utf8 ("Sauver…"));
+    const bool renommable = std::any_of (miens.begin(), miens.end(), estCourant);
+    menu.addItem (2, utf8 ("Renommer « ") + (courant.isNotEmpty() ? courant : utf8 ("…")) + utf8 (" »…"), renommable);
+    menu.addItem (3, utf8 ("Ouvrir le dossier des presets"));
+    return menu;
+}
+
+void PluginEditor::choisirDansMenuPresets (int id)
+{
+    juce::String erreur;
+    if (id == 1)
+        ouvrirPanneauPreset (true, false);
+    else if (id == 2)
+        ouvrirPanneauPreset (true, true);
+    else if (id == 3)
+    {
+        const auto dossier = processor.dossierPresets();
+        dossier.createDirectory();
+        dossier.startAsProcess(); // le gestionnaire de fichiers du systeme
+    }
+    else if (id >= 1000 && id < 2000)
+    {
+        const auto usines = PluginProcessor::presetsUsine();
+        if (id - 1000 < static_cast<int> (usines.size()) && ! processor.rappelerPreset (usines[static_cast<size_t> (id - 1000)], erreur))
+            messagePreset = erreur;
+    }
+    else if (id >= 2000)
+    {
+        const auto& miens = presetsDuMenu;
+        if (id - 2000 < static_cast<int> (miens.size()) && ! processor.rappelerPreset (miens[static_cast<size_t> (id - 2000)], erreur))
+            messagePreset = erreur;
+    }
+    if (erreur.isNotEmpty())
+    {
+        // Le refus se lit dans le panneau (Fermer le ferme), sous le menu ; rien a sauver (Sauver cache : un Entree
+        // reflexe n'ecrit rien).
+        renommage = false;
+        ouvrirPanneauPreset (true, false);
+        validerPreset.setVisible (false);
+        nomPreset.setVisible (false);
+        porteePreset.setVisible (false);
+        panneauPreset.titre = utf8 ("Preset");
+        placerPanneauPreset();
+        messagePreset = erreur;
+        textePreset.texte = erreur;
+        textePreset.repaint();
+    }
+    suivrePreset();
+    adapter();
+}
+
+void PluginEditor::ouvrirPanneauPreset (bool ouvrir, bool renommer)
+{
+    if (! ouvrir)
+    {
+        panneauPreset.setVisible (false);
+        nomPreset.giveAwayKeyboardFocus();
+        return;
+    }
+    ouvrirPreferences (false);
+    ouvrirBanque (false);
+    renommage = renommer;
+    remplacerPreset = false;
+    messagePreset.clear();
+    textePreset.texte.clear();
+    const bool chef = valeur (processor, "mode") == 0;
+    const auto courant = processor.presetCourant();
+    validerPreset.setVisible (true);
+    nomPreset.setVisible (true);
+    if (renommer)
+    {
+        presetARenommer = {};
+        const auto identite = processor.identitePresetCourant();
+        for (const auto& p : processor.presetsUtilisateur())
+            if (identite.isNotEmpty() ? identite == p.fichier.getFullPathName() : p.nom == courant)
+                presetARenommer = p;
+        if (presetARenommer.fichier == juce::File())
+        {
+            panneauPreset.setVisible (false);
+            return;
+        }
+    }
+    panneauPreset.titre = renommer ? utf8 ("Renommer le preset") : utf8 ("Sauver un preset");
+    nomPreset.setText (renommer ? presetARenommer.nom : (courant.isNotEmpty() ? courant : juce::String()), juce::dontSendNotification);
+    porteeRoleVue = processor.roleAfficheVu();
+    porteePreset.options = { utf8 ("Tous les rôles"), PluginProcessor::nomDeLaPortee (porteeRoleVue) };
+    porteePreset.curseur.setValue (chef ? 0.0 : 1.0, juce::dontSendNotification);
+    porteePreset.setEnabled (chef); // un pupitre ne sauve que son role (le morceau vit dans le chef)
+    porteePreset.setVisible (! renommer);
+    validerPreset.setButtonText (renommer ? utf8 ("Renommer") : utf8 ("Sauver"));
+    placerPanneauPreset();
+    panneauPreset.setVisible (true);
+    panneauPreset.toFront (false);
+    nomPreset.selectAll();
+    if (isShowing())
+        nomPreset.grabKeyboardFocus();
+}
+
+void PluginEditor::placerPanneauPreset()
+{
+    constexpr int largeur = 300, marge = 12;
+    int y = marge + 16 + 8 + 15;
+    if (nomPreset.isVisible())
+    {
+        nomPreset.setBounds (marge, y, largeur - 2 * marge, m::row);
+        y += m::row + 10;
+    }
+    if (porteePreset.isVisible())
+    {
+        y += 15;
+        porteePreset.compact = true;
+        const int l = juce::jmin (largeur - 2 * marge, porteePreset.largeurCompacte());
+        porteePreset.setBounds ((largeur - l) / 2, y, l, m::row);
+        y += m::row + 10;
+    }
+    textePreset.setBounds (marge, y, largeur - 2 * marge, 30);
+    y += 30 + 4;
+    fermerPreset.setBounds (largeur - marge - 84, y, 84, m::row);
+    validerPreset.setBounds (fermerPreset.getX() - m::gap - 96, y, 96, m::row);
+    y += m::row + marge;
+    const int x = juce::jlimit (4, largeurBase - largeur - 4, boutonPreset.getX() + boutonPreset.getWidth() / 2 - largeur / 2);
+    panneauPreset.setBounds (x, boutonPreset.getBottom() + 6, largeur, y);
+}
+
+void PluginEditor::validerPanneauPreset()
+{
+    if (! validerPreset.isVisible())
+        return;
+    juce::String erreur;
+    const auto nom = nomPreset.getText().trim();
+    bool ok = false;
+    if (renommage)
+        ok = processor.renommerPreset (presetARenommer, nom, erreur);
+    else
+    {
+        const int portee = porteePreset.choisie() == 0 ? PluginProcessor::presetTous : porteeRoleVue;
+        ok = processor.sauverPreset (nom, portee, remplacerPreset, erreur);
+        if (! ok && erreur.contains (utf8 ("existe déjà")))
+        {
+            // Un second clic remplace (le bouton le dit).
+            remplacerPreset = true;
+            erreur << utf8 (" : « Remplacer » l'écrase.");
+            validerPreset.setButtonText (utf8 ("Remplacer"));
+        }
+    }
+    if (ok)
+    {
+        ouvrirPanneauPreset (false);
+        suivrePreset();
+        return;
+    }
+    messagePreset = erreur;
+    textePreset.texte = erreur;
+    textePreset.repaint();
+}
+
+void PluginEditor::suivrePreset()
+{
+    const auto nom = processor.presetCourant();
+    const auto texte = nom.isNotEmpty() ? nom : utf8 ("Aucun");
+    if (texte == presetVu)
+        return;
+    presetVu = texte;
+    boutonPreset.setButtonText (texte);
+    boutonPreset.setTooltip (boutonPreset.getTooltip().upToFirstOccurrenceOf (utf8 ("\n\nCourant"), false, false)
+                             + (nom.isNotEmpty() ? utf8 ("\n\nCourant : ") + nom : juce::String()));
+    if (ready)
+    {
+        placer(); // la largeur du bouton suit le nom
+        contenu.repaint();
+    }
+}
+
+void PluginEditor::MessagePreset::paint (juce::Graphics& g)
+{
+    g.setColour (droz::ui::colours::text);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawFittedText (texte, getLocalBounds(), juce::Justification::centredLeft, 2, 1.0f);
 }
 
 void PluginEditor::ouvrirPreferences (bool ouvrir)
@@ -1783,12 +2208,6 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.setColour (c::dim);
         g.setFont (droz::ui::caps (12.0f));
         g.drawText ("PARTIES", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
-    }
-    if (grilleMessage.isNotEmpty() && ! zoneGrilleMessage.isEmpty())
-    {
-        g.setColour (c::text);
-        g.setFont (droz::ui::body (12.0f));
-        g.drawFittedText (utf8 ("Grille refusée : ") + grilleMessage, zoneGrilleMessage, juce::Justification::centredLeft, 2, 0.8f);
     }
     if (! zoneTextePresets.isEmpty() && presets.isVisible())
     {
@@ -2026,8 +2445,15 @@ void PluginEditor::placer()
             zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
             x += lMode + 18;
         }
-        poserEnTete (joue, { x, 0, 168, 0 });
+        poserEnTete (joue, { x, 0, 150, 0 }); // etape BF : 150 (168 avant) pour faire place au menu Preset
         zoneJoue = {};
+        // Etape BF : le menu Preset entre "Joue" et le titre (COMPOST, centre : il commence vers largeurBase / 2 - 37).
+        {
+            const int xPreset = x + 150 + 16;
+            const int finPreset = largeurBase / 2 - 37 - 12;
+            const int lPreset = juce::jlimit (80, juce::jmax (80, finPreset - xPreset), boutonPreset.largeurVoulue());
+            poserEnTete (boutonPreset, { xPreset, 0, lPreset, 0 });
+        }
 
         int d = largeurBase - m::margin;
         preferences.setBounds (d - 34, yControle, 34, m::row);
@@ -2050,6 +2476,8 @@ void PluginEditor::placer()
         sortie.setVisible (false); // etape BA1 : dans le menu "Joue" ("Tous les roles")
     }
     placerPreferences();
+    if (panneauPreset.isVisible()) // etape BF : il suit le bouton (sa largeur suit le nom)
+        placerPanneauPreset();
 
     // Etape BA1 : le mode Assigner, un bandeau sous l'en-tete tant qu'il dure (la consigne et "Termine").
     if (modeAssigner)
@@ -2307,18 +2735,27 @@ void PluginEditor::placer()
     {
         selecteur.setBounds (area.removeFromBottom (Selecteur::hauteur));
         area.removeFromBottom (m::gap);
-        // Etape BB : la grille texte, juste sous la partition, son intitule au-dessus ; le message a droite.
-        auto z = area.removeFromBottom (14 + m::row);
-        area.removeFromBottom (4); // l'intitule au-dessus du champ le separe deja de la partition
-        auto champ = z.withTrimmedTop (14).withWidth (juce::jmin (z.getWidth(), 640));
-        libelleDe (&grilleTexte) = champ.withY (z.getY()).withHeight (14);
-        grilleTexte.setBounds (champ);
-        zoneGrilleMessage = z.withTrimmedTop (14).withTrimmedLeft (champ.getWidth() + 12);
     }
     else
-        zoneGrilleMessage = {};
-    grilleTexte.setVisible (chef);
+        grilleOuverte = false;
     cycle.setBounds (area);
+    // Etape BA4 : le bouton "Grille" au coin haut gauche de la partition (colonne des noms, rangee des chiffrages) ; ouvert,
+    // le champ couvre la rangee des chiffrages, le message d'un refus a sa droite.
+    boutonGrille.setVisible (chef);
+    if (chef)
+    {
+        // En haut de la colonne des Clip (libre a la rangee des chiffrages) : le coin gauche porte deja "Annuler la note"
+        // et "Rendre les lignes" (Cycle).
+        boutonGrille.setBounds (area.getRight() - 64, area.getY() + 5, 58, 22);
+        const int x0 = area.getX() + juce::roundToInt (Cycle::largeurNoms);
+        const int x1 = boutonGrille.getX() - 8;
+        auto rangee = juce::Rectangle<int> (x0, area.getY() + 3, juce::jmax (0, x1 - x0), 26);
+        grilleTexte.setBounds (rangee.removeFromLeft (juce::jmin (rangee.getWidth(), 440)));
+        rangee.removeFromLeft (8);
+        grilleRefus.setBounds (rangee);
+    }
+    grilleTexte.setVisible (chef && grilleOuverte);
+    montrerRefusGrille();
     // Etape BA3 (PALIER-5.md 8, "Banque") : la banque flottante, a droite par-dessus la partition, sur toute sa hauteur :
     // le titre, les styles en pastilles (a la largeur de leur nom), puis la liste (recherche, fonctions, une ligne par
     // grille). La partition garde toute la largeur.
@@ -2350,3 +2787,57 @@ void PluginEditor::placer()
     cycle.replacer(); // etape BA2 : les boutons Clip suivent les portees, meme si la partition n'a que bouge
     placerPanneauCase(); // etape BA3 : sous la case ouverte
 }
+
+// Etape BE (retouches faites dans Live) : un clip MIDI glisse sur la fenetre.
+bool PluginEditor::isInterestedInFileDrag (const juce::StringArray& fichiers)
+{
+    const auto exporte = processor.dernierClipEcrit(); // le clip que la fenetre vient de donner passe aussi au-dessus d'elle
+    for (const auto& f : fichiers)
+        if (juce::File (f).hasFileExtension ("mid;midi") && juce::File (f) != exporte)
+            return true;
+    return false;
+}
+
+void PluginEditor::fileDragEnter (const juce::StringArray&, int, int)
+{
+    survolClip = true;
+    repaint();
+}
+
+void PluginEditor::fileDragExit (const juce::StringArray&)
+{
+    survolClip = false;
+    repaint();
+}
+
+void PluginEditor::filesDropped (const juce::StringArray& fichiers, int, int)
+{
+    survolClip = false;
+    repaint();
+    for (const auto& f : fichiers)
+        if (juce::File (f).hasFileExtension ("mid;midi"))
+        {
+            deposerClip (juce::File (f));
+            return;
+        }
+}
+
+bool PluginEditor::deposerClip (const juce::File& f)
+{
+    // Un clip sans nom de role ni canaux de la table : les accords (le chef les porte ; SUPPOSE, FICHE.md).
+    juce::String message;
+    const bool ok = processor.retoucherClip (f, compost_plugin::partieAccords, message);
+    dernierMessageRetouche = message;
+    cycle.annoncer (message, ! ok);
+    cycle.actualiser();
+    return ok;
+}
+
+void PluginEditor::paintOverChildren (juce::Graphics& g)
+{
+    if (! survolClip)
+        return;
+    g.setColour (c::accent);
+    g.drawRect (getLocalBounds(), 3);
+}
+

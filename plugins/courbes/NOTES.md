@@ -1,4 +1,4 @@
-# Droz Courbes
+# Droz Biocycles (ex Droz Courbes)
 
 Responsable : Zomban (Bitwig, doit aussi marcher dans Ableton ; Windows seulement sauf demande).
 
@@ -103,10 +103,94 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
     modèle compilé (`DROZ_VST3_ESSAI=<chemin .vst3>`). `tests/apercu.cpp` : capture de démonstration.
   - Pas encore essayé dans un DAW : à faire par Zomban (Bitwig puis Ableton, Windows).
 
+- v0.6.0 (2026-12-07) : mémoire et rôles. Choix de Zomban sur la proposition « évolution intelligente »
+  (Claude Doc) : mémoire et rôles d'abord, écosystèmes (Lotka-Volterra, ronde, synchronisation...) en 0.7.
+  - `src/Memoire.h` (C++ pur, sans allocation) : mutation douce par champ de cosinus (`muter`, le Grain choisit les
+    harmoniques), `melanger` (points des deux courbes, valeurs mélangées), rôles (`appliquerRole`), mémoire des 32
+    dernières générations, `souvenir` pour « Revenir ».
+  - « Varier » sur une courbe dessinée ou retouchée (elle n'est plus ce que sa famille donne) la déforme en gardant
+    ses points au lieu de tirer une courbe de sa famille. « Revenir » rejoue un motif épinglé, une ancienne
+    génération ou la seed.
+  - Rôles : Libre, Unisson, Suiveuse, Réponse, Contraire, Canon, Écho ; une référence par courbe (Précédente ou
+    Courbe 1 à 8), Couplage 0 à 100 %. Le grand visuel marque la courbe écoutée et l'écrit dans sa couleur.
+  - Motifs épinglés (4 au plus) gardés dans l'état (enfants "EPINGLE", version_etat 5) ; la mémoire des 32
+    générations ne l'est pas (elle se refait en jouant). « Oublier » vide les deux.
+  - Glisser un `.vst3` ou un `.vstpreset` sur la fenêtre : le plugin se charge dans le premier emplacement libre ;
+    un preset est appliqué au plugin déjà chargé qui le reconnaît, sinon son plugin est cherché dans les dossiers
+    VST3 habituels (identifiant lu dans l'en-tête du preset, même hachage que JUCE). Glisser un plugin déjà ouvert
+    dans le DAW est impossible en VST3. Pas vérifié : quels DAW savent enregistrer un `.vstpreset`.
+  - Nouveaux paramètres en fin de liste : `oN_role`, `oN_reference`, `oN_couplage`, `oN_grain`.
+  - Vérifié : tests communs (même alerte temps réel qu'en 0.5), pluginval 5 et 10 (Linux), `tests/evolution.cpp`
+    698 vérifications (dont dessin qui varie, épingle, rôle Contraire, preset réel du plugin modèle).
+
+- v0.7.0 (2026-12-08) : demandes de Zomban (tilt, parties, fin seule, famille, ALL, undo, ensembles, Bitwig).
+  - Changements de famille « surprise » en 0.6 : l'évolution ne changeait jamais de famille, mais « Revenir » pouvait
+    rejouer un souvenir ou un motif d'avant « Autre famille », un rôle à fort couplage copiait une courbe d'une autre
+    famille, et une courbe mélangée par un rôle était vue comme « dessinée » puis dérivait. Corrigé : souvenirs et
+    motifs marqués de leur famille (`Souvenir`), mémoire vidée quand la famille change, drapeau « dessinée » explicite.
+    Seuls « Autre famille » et la liste des familles changent de famille.
+  - Tilt (`oN_tilt`, lissé) : appliqué à la valeur de la courbe avant Minimum / Maximum ; 0 et 1 restent en place.
+  - Varier (`oN_zone`) : `varierSurLaFin` garde exactement le début de la seed (segments coupés recalculés : une
+    tension coupée = tension x fraction gardée, un « S » échantillonné) et ne garde que la fin de la courbe tirée.
+  - Parties A à D (`partie`, automatisable) : instantané des courbes jouées ; appliqué par le fil audio au bloc
+    suivant (copie sous TryLock), l'interface suit (courbe et seed de chaque courbe). Gardées dans l'état (enfants
+    "PARTIE", version_etat 6). Boutons A B C D : vide = enregistrer, pleine = y aller, clic droit = menu.
+  - ALL MUTE / ALL SOLO / ALL ÉVOL remplacent Dé-mute / Dé-solo : barrés quand ce n'est pas le cas partout. Le
+    bouton du panneau s'appelle « Panneau » (il ne fait qu'afficher les réglages d'évolution).
+  - Annuler / Rétablir déplacés dans le processeur : instantané de l'« ensemble » (état sans chaîne ni fenêtre)
+    toutes les 0,4 s quand quelque chose a changé, jamais pendant un geste à la souris ; 60 pas ; survit à la
+    fermeture de la fenêtre. Une courbe identique n'est pas rechargée en annulant (son évolution continue).
+  - Ensembles : 7 points de départ Droz (construits en code) + fichiers `.courbes` (XML de l'état sans chaîne) dans
+    `Droz/Droz Courbes/Ensembles`. Charger garde la chaîne, les cibles, la Sortie CC, le numéro et le canal de CC.
+  - Ordre corrigé dans processBlock : la seed est lue avant la courbe (sinon la première génération après un
+    changement des deux partait de l'ancienne seed).
+  - Appareils natifs de Bitwig (Tool...) : impossible directement depuis un VST3. Chemin : Sortie CC + modulateur
+    « MIDI » de Bitwig sur l'appareil (son apprentissage accepte un CC venant d'un autre plugin). Pas vérifié en vrai.
+
+- v0.7.1 (2026-12-08) : Zomban ne trouvait pas tous ses VST3 (ceux de Droz Lab notamment) dans Courbes.
+  Courbes ne fouillait que les dossiers VST3 par défaut de JUCE ; le Software Center peut installer ailleurs.
+  Ajouté : dossier du Software Center (DrozSoftwareCenter.settings, clé dossierVst3, et registre
+  HKLM\Software\DrozLab\DossierVST3), dossiers ajoutés à la main (Droz/DrozCourbes.settings, clé dossiers_vst3),
+  « Chercher à nouveau ». Le binaire rangé dans un paquet n'est plus compté comme un plugin de plus.
+
+- v0.8.0 (2026-12-08) : retours de Zomban sur la 0.7 et choix 1A 2B 3A 4A (la 0.7.1 n'a pas été publiée seule).
+  - Éditeur : un 2e trait clair montre ce qui sort vraiment (décalage, tilt, min / max en pointillés, lissage à un pôle
+    calculé sur le cycle au tempo courant). La courbe dessinée reste éditable dessous.
+  - Annuler / Rétablir montés dans la barre du haut (ils valent pour tout Courbes).
+  - Bouton « ? » sur Mémoire et rôle (bulle d'explication) ; infobulles de Couplage et Grain détaillées.
+  - Modes d'évolution (9) à la place de Stable / Évolutif / Chaotique : chances + rôles + couplage + grain + zone pour
+    toutes les courbes ouvertes, évolution allumée, Changer à 0. `modeEvolution` gardé dans l'état (et les ensembles).
+  - Écosystèmes (`src/Ecosysteme.h`) : Proie-prédateur (orbite de Lotka-Volterra intégrée une fois en RK4 et tabulée,
+    paires proie / prédatrice décalées de 0,37 tour), Ronde (la tête tourne entre les courbes ouvertes, plateau puis
+    passage rapide), Synchronisation (décalage de lecture qui se resserre à l'unisson à mi-tour puis s'ouvre).
+    Position en tours = temps musical / (durée de génération de la courbe 1 x Cycle) : déterministe et juste après un saut.
+    Nouveaux paramètres en fin de liste : `eco_type`, `eco_cycle`, `eco_vie`. Lissés (80 ms).
+  - Fenêtre redimensionnable d'un bloc : mise en page faite pour au moins 1400 x 1000, puis échelle (`zoom`) sur chaque
+    enfant (sauf le coin de redimensionnement et la fenêtre d'infobulles) et sur le dessin du fond. 60 % à 200 %.
+
+
+- v0.9.0 (2026-12-08) : la "V1" de Zomban (retours sur la 0.8, faits d'un coup) et nouveau nom **Droz Biocycles**.
+  - Nom : "Droz Biocycles" dans plugin.json et l'en-tete. Code Dro1, cible DrozCourbes et dossier `plugins/courbes`
+    inchanges : les projets rouvrent tels quels. Risque : l'ancien "Droz Courbes.vst3" reste installe a cote (meme
+    identifiant) : le supprimer. L'hote ignore aussi "Biocycles" dans sa liste (pas de Biocycles dans Biocycles).
+  - Ecosystemes : Nuee, Chaos doux (table de Lorenz precalculee), Ressort, Contagion, Tension ; fiche detaillee pour
+    chacun (bouton "?", noms des chercheurs) ; n'agissent que sur les courbes avec E ; Cycle de 1 a 64 generations ;
+    Densite (`eco_densite`, paliers quand une courbe se retire).
+  - Evolution "Chaque iteration" par defaut (demande Zomban) ; mode Chaotique : garder 0 %.
+  - Export MIDI hors temps reel (copie du processeur + AudioPlayHead maison, 960 ticks / noire), bouton a glisser ;
+    "Sorties automatisables" ecrit `sortie_1..8` (setValueNotifyingHost depuis le fil audio, seulement en lecture
+    et si la valeur bouge de plus de 1/512).
+  - Interface (maquette "Interface V1", une colonne, plus de panneau a droite) : 5 tiroirs en bas, un ouvert a la fois (bit masque `tiroirs` garde avec le projet, pas dans les ensembles ; Parties A-D et ALL MUTE/SOLO/EVOL dans le 5e), Map orange qui clignote,
+    double-clic sur un emplacement = fenetre du plugin, E et famille sur chaque onglet, nombre de pas (gates, arpeges,
+    sequences), plus de bouton "Toutes les courbes", specimens (8 insectes horizontaux) sur le grand visuel, trait
+    plus epais quand l'energie monte. Cle a molette (9 reglages du poste, Preferences.h, fichier
+    "Droz/DrozCourbes.settings") et tuto de premier lancement (Panneaux.h).
+  - Verifie : tests/evolution 720/720, ctest, pluginval 10 (sans tests d'interface), captures. Pas encore dans un DAW.
+  - Pourquoi 0.9 et pas 1.0 : 1.0.0 = palier pro (liste de docs/METHODE.md + essais Bitwig/Ableton par Zomban).
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
-- Outils entre courbes vus dans Stride : miroir d'une courbe, variantes tirées de la courbe affichée, mélange.
 - Courbe qui pilote plusieurs réglages (aujourd'hui une courbe = un réglage).
 
 - Tester dans Bitwig et Ableton le routage du CC (voir "Utilisation" ci-dessous) et noter ce qui marche.

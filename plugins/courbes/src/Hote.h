@@ -28,10 +28,24 @@ public:
     //== Fil de l'interface ======================================================================
     /** Les paquets .vst3 des dossiers habituels du systeme (sans Courbes lui-meme). */
     juce::Array<juce::File> paquetsDisponibles();
+    /** v0.7.1 : ou chercher : dossiers VST3 du systeme, celui du Droz Software Center, ceux ajoutes a la main. */
+    static juce::Array<juce::File> dossiersRecherche();
+    static juce::StringArray dossiersAjoutes();
+    static void ajouterDossier (const juce::File& dossier);
+    static void retirerDossier (const juce::String& chemin);
+    /** Relit les dossiers au prochain appel de paquetsDisponibles(). */
+    void relireDossiers() noexcept { paquetsLus = false; }
     /** Charge le premier plugin du paquet dans l'emplacement `e`. Faux (et `erreur` remplie) si impossible. */
     bool chargerFichier (int e, const juce::File& paquet, juce::String& erreur);
     bool chargerDescription (int e, const juce::PluginDescription&, const juce::MemoryBlock* etat, juce::String& erreur);
     void retirer (int e);
+    /** Premier emplacement vide de la chaine, ou -1 si elle est pleine. */
+    int premierLibre() const noexcept;
+    /** Preset VST3 (.vstpreset) : l'applique au plugin de la chaine qui le reconnait, sinon charge ce plugin dans
+        le premier emplacement libre puis l'applique. Renvoie l'emplacement, ou -1 (et `message` dit pourquoi). */
+    int chargerPreset (const juce::File& preset, juce::String& message);
+    /** Identifiant JUCE (PluginDescription::uniqueId) du plugin d'un preset VST3, lu dans son en-tete. */
+    static bool idDuPreset (const juce::MemoryBlock& donnees, int& uniqueId) noexcept;
     bool occupe (int e) const noexcept;
     bool manquant (int e) const noexcept; // decrit dans le projet mais introuvable sur cette machine
     juce::String nom (int e) const;

@@ -191,6 +191,8 @@ PluginProcessor::PluginProcessor()
     pMelodieLiees = apvts.getRawParameterValue ("melodie_liees");
     pMelodieGlide = apvts.getRawParameterValue ("melodie_glide");
     pMelodieBend = apvts.getRawParameterValue ("melodie_bend"); // etape AM
+    pAccordage = apvts.getRawParameterValue ("accordage");      // etape BH
+    pMicroSortie = apvts.getRawParameterValue ("micro_sortie"); // etape BH
     pBatterie = apvts.getRawParameterValue ("batterie");
     pNappe = apvts.getRawParameterValue ("nappe"); // etape AN
     pNappeVoix = apvts.getRawParameterValue ("nappe_voix");
@@ -662,6 +664,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterInt> (
         juce::ParameterID { "contrechant_contraire", 1 }, "Contrechant : contraire", 0, 100, compost_plugin::contraireContrechantDefaut,
         juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return juce::String (v) + " %"; })));
+    // Etape BH, en fin de liste (regle accordage-micro) : l'accordage du morceau (suivi par les pupitres avec la table du
+    // chef) et la sortie micro-tonale de l'instance (MPE ou molette par canal ; pas dans les presets). Defaut : Tempere,
+    // MPE (sans effet tant que l'accordage est Tempere : rien ne change pour un Set d'avant).
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "accordage", 1 }, "Accordage",
+        juce::StringArray { juce::String::fromUTF8 ("Tempéré"), juce::String::fromUTF8 ("19 pas égaux"),
+                            juce::String::fromUTF8 ("31 pas égaux"), "Juste" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "micro_sortie", 1 }, juce::String::fromUTF8 ("Sortie micro-tonale"),
+        juce::StringArray { "MPE", "Molette par canal" }, 0));
 
     return layout;
 }
@@ -694,7 +706,10 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     }
     dernierBend = -1; // etape AM : la molette se redit au bloc suivant (le temoin repart du centre)
 
-    sortieMidi.ensureSize (16384);
+    // Etape BH : les deux tampons s'echangent a chaque bloc (sortie accordee) : meme reserve. La sortie micro n'est pas
+    // oubliee ici : comme les notes ci-dessous, ce qu'elle a accorde s'arrete au bloc suivant sur son canal de sortie.
+    sortieMidi.ensureSize (32768);
+    tamponMicro.ensureSize (32768);
     sortieMidi.clear();
     // Les notes tenues ne sont pas oubliees : l'hote peut rappeler prepareToPlay en lecture (frequence, taille de
     // bloc), leurs note-off partent au bloc suivant (lecture reprise ou arret).
@@ -782,6 +797,7 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.batterieRemplissage = choix (pBatterieRemplissage, compost_plugin::nbRemplissages - 1);
     r.batterieVitesse = choix (pBatterieVitesse, compost_plugin::nbVitessesBatterie - 1);
     r.ternaire = choix (pTernaire, 1) == 1; // etape AG
+    r.accordage = choix (pAccordage, compost_plugin::nbAccordages - 1); // etape BH
     r.batterieSwing = juce::jlimit (0, 100, juce::roundToInt (pBatterieSwing->load() * 100.0f));
     r.batterieFantomes = juce::jlimit (0, 100, juce::roundToInt (pBatterieFantomes->load() * 100.0f));
     r.batterieOuverture = juce::jlimit (0, 100, juce::roundToInt (pBatterieOuverture->load() * 100.0f));
@@ -828,6 +844,7 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
         const juce::SpinLock::ScopedLockType v (verrouCases); // fil du chef ou de l'interface, jamais le fil audio
         r.cases = saisies;
         r.parCase = parCases;
+        r.retouches = retouches;
         r.choix = choisie;
     }
     return true;
@@ -962,6 +979,7 @@ compost_plugin::Reglages PluginProcessor::reglagesDe (const Emplacement& e, int 
     r.partie = partie;
     r.cases = e.cases;
     r.parCase = e.parCase;
+    r.retouches = e.retouches; // etape BE
     return r;
 }
 static_assert (std::size (PluginProcessor::idsEmplacement) == PluginProcessor::nbReglagesEmplacement);
@@ -1035,6 +1053,7 @@ bool PluginProcessor::saisirCase (int i, const juce::String& chiffrage, juce::St
             choisie.contexte = compost_plugin::contexteDe (r);
         }
     }
+    oublierAnnulationRetouche(); // etape BE : une case changee a la main ne s'efface pas en annulant une retouche
     erreur.clear();
     return true;
 }
@@ -1149,6 +1168,7 @@ bool PluginProcessor::imposerNote (int i, int voix, int hauteur, juce::String& e
         parCases.note = nouveau.note;
         parCases.noteSur = nouveau.noteSur;
     }
+    oublierAnnulationRetouche(); // etape BE
     erreur.clear();
     return true;
 }
@@ -1219,12 +1239,14 @@ PluginProcessor::Emplacement PluginProcessor::releve() const
     const juce::SpinLock::ScopedLockType v (verrouCases);
     e.cases = saisies;
     e.parCase = parCases;
+    e.retouches = retouches;
     e.choix = choisie;
     return e;
 }
 
 void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrouEmplacements libre
 {
+    oublierAnnulationRetouche(); // etape BE : pas d'annulation vers un autre emplacement
     for (int k = 0; k < nbReglagesEmplacement; ++k)
         if (auto* p = apvts.getParameter (idsEmplacement[k]))
         {
@@ -1239,6 +1261,7 @@ void PluginProcessor::appliquer (const Emplacement& e) // fil de message, verrou
     const juce::SpinLock::ScopedLockType v (verrouCases);
     saisies = e.cases;
     parCases = e.parCase;
+    retouches = e.retouches;
     historiqueNotes.clear(); // etape Z : on n'annule pas vers un autre emplacement
     choisie = e.choix; // apres les parametres : le choix de l'emplacement l'emporte sur ce que le chef a pu faire entre-temps
 }
@@ -1951,9 +1974,21 @@ int PluginProcessor::etendueBend() const noexcept
     return k <= 0 ? 0 : compost::etenduesBend[k - 1];
 }
 
+bool PluginProcessor::microActif() const noexcept
+{
+    return tableJouee.accordage > 0 || (tableJouee.cases <= 0 && tableRecue.accordage > 0);
+}
+
+const float* PluginProcessor::ecartsJoues() const noexcept
+{
+    return tableJouee.cases > 0 ? tableJouee.ecarts : tableRecue.ecarts;
+}
+
 bool PluginProcessor::melodieEnvoieBend() const noexcept
 {
-    return etendueBend() > 0 && ! muetAudio (roleMelodie) && (joueTout || roleJoue == roleMelodie);
+    // Etape BH : sous un accordage, la molette est a l'accordage (MPE : celle de chaque note ; molette par canal : celle
+    // du canal) ; la glissade de la melodie ne sait pas encore s'y ajouter, elle se coupe (l'interface le dit).
+    return ! microActif() && etendueBend() > 0 && ! muetAudio (roleMelodie) && (joueTout || roleJoue == roleMelodie);
 }
 
 void PluginProcessor::remplirBend() noexcept
@@ -2415,6 +2450,8 @@ void PluginProcessor::entrerCase (std::int64_t indice, double date, int echantil
     double debut = 0.0, fin = 0.0;
     bornesAccord (indice, debut, fin);
     const bool dansLaSuite = continuer && compost_plugin::suiteDe (tableJouee, vuCase) > 0;
+    if (! dansLaSuite) // etape BG : un accord commence (ou la lecture entre dans un accord) : il part en OSC, une fois
+        oscAccord (echantillon, false);
     const auto m = compost_plugin::motifDeCase (tableJouee, vuCase);
     if (m.basseTenue && ! dansLaSuite)
         attaques[n++] = { 1u, fin, compost::forceAttaque, true };
@@ -2620,9 +2657,9 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
                 voixOff (m.getChannel(), m.getNoteNumber());
             else if (m.isController() && (m.getControllerNumber() == 7 || m.getControllerNumber() == 11))
                 gainCible[juce::jlimit (1, 16, m.getChannel()) - 1] = static_cast<float> (m.getControllerValue()) / 127.0f; // etape AK
-            else if (m.isPitchWheel()) // etape AM : la molette, a l'etendue reglee (2 si eteinte)
+            else if (m.isPitchWheel()) // etape AM : la molette, a l'etendue reglee (2 si eteinte) ; etape BH : celle de l'accordage
             {
-                const int e = etendueBend() > 0 ? etendueBend() : compost::etendueBendDefaut;
+                const int e = micro.enMarche() ? micro.etendue() : etendueBend() > 0 ? etendueBend() : compost::etendueBendDefaut;
                 const double demiTons = static_cast<double> (m.getPitchWheelValue() - compost::centreBend) / compost::centreBend * e;
                 facteurCanal[juce::jlimit (1, 16, m.getChannel()) - 1] = std::pow (2.0, demiTons / 12.0);
             }
@@ -2697,6 +2734,7 @@ void PluginProcessor::rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept
 void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    osc.debutBloc(); // etape BG
     buffer.clear();
     sortieMidi.clear();
     relacherMessages (0); // etape AM : contournement, les CC reviennent a 127
@@ -2715,9 +2753,18 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     vuLecture = false;
     notesEntrantes[0] = 0;
     notesEntrantes[1] = 0;
+    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : les fins de notes partent aussi en OSC
+    // Etape BH : contournement, ce qui sonne accorde s'arrete sur son canal de sortie, les molettes reviennent au centre.
+    micro.traiter (sortieMidi, tamponMicro, ecartsJoues(), false, choix (pMicroSortie, 1));
+    sortieMidi.swapWith (tamponMicro);
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime());
+    if (oscLecture)
+        osc.pousserTransport (false, oscCommun());
+    oscLecture = false;
+    oscRecaler = true;
+    oscAccordDebut = std::numeric_limits<std::int64_t>::min();
 }
 
 void PluginProcessor::releverEntrees (const juce::MidiBuffer& midi) noexcept
@@ -2745,6 +2792,7 @@ void PluginProcessor::releverEntrees (const juce::MidiBuffer& midi) noexcept
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    osc.debutBloc(); // etape BG : les dates OSC de ce bloc suivent celles du bloc d'avant
     buffer.clear();
     sortieMidi.clear(); // le MIDI entrant n'est pas renvoye : la portee le montre seulement (etape R)
     // Etape AA : en rendu hors temps reel (export), la minuterie qui applique les macros ne suit pas le temps du morceau ;
@@ -2866,6 +2914,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 ppq = *p;
                 bpm = *b;
             }
+            // Etape BG : le debut de la derniere mesure et son numero (OSC : mesure et temps justes si la signature change)
+            const auto barre = position->getPpqPositionOfLastBarStart();
+            const auto numeroBarre = position->getBarCount();
+            oscBarreConnue = barre.hasValue() && numeroBarre.hasValue() && std::isfinite (*barre);
+            if (oscBarreConnue)
+            {
+                oscBarreDebut = *barre;
+                oscBarre = *numeroBarre;
+            }
             if (const auto sig = position->getTimeSignature())
                 if (sig->numerator >= 1 && sig->numerator <= 64 && sig->denominator >= 1 && sig->denominator <= 64)
                 {
@@ -2891,10 +2948,27 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         etendueAnnoncee = -1; // et l'etendue se redit au depart suivant
         toutCouper (0); // rien si rien ne sonne ; sinon les note-off (arret, ou prepareToPlay rappele)
         enLecture = false;
+        if (oscLecture) // etape BG : l'arret part en OSC
+            osc.pousserTransport (false, oscCommun());
+        oscLecture = false;
+        oscRecaler = true;
+        oscAccordDebut = std::numeric_limits<std::int64_t>::min();
     }
     else
     {
         const double ppqParEchantillon = bpm / (60.0 * frequence);
+        // Etape BG : le depart part en OSC, avant le premier accord et le premier temps. Allumee en pleine lecture : le
+        // depart, puis l'accord en cours (plus bas). Coupee : le fil d'envoi dit lui-meme l'arret et la fin des notes.
+        const bool oscAllumee = oscCommun() && ! oscLecture;
+        if (oscAllumee)
+        {
+            osc.pousserTransport (true, true);
+            oscLecture = true;
+            oscRecaler = true;
+            oscAccordDebut = std::numeric_limits<std::int64_t>::min();
+        }
+        else if (oscLecture && ! oscCommun())
+            oscLecture = false;
 
         // Premier echantillon a la date ou juste apres. Un evenement qui tombe apres le bloc attend le suivant :
         // la date absolue ne depend donc pas de la taille de bloc.
@@ -2924,7 +2998,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             // Depart ou saut : la grille repart du debut du morceau (etape X : l'origine d'une partie enchainee est
             // oubliee) ; un changement sur place la garde.
             if (! enLecture || std::abs (ppq - ppqAttendu) > tolerancePpq)
+            {
                 origine = 0.0;
+                oscAccordDebut = std::numeric_limits<std::int64_t>::min(); // etape BG : apres un saut, l'accord se redit
+            }
             toutCouper (0);
             adopter();
             entrerCase (static_cast<std::int64_t> (std::floor ((ppq - origine) / longueurCase + epsilonNoires)), ppq, 0);
@@ -3057,6 +3134,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 finir (date, ech);
         }
 
+        if (oscAllumee)
+            oscAccord (0, false); // etape BG : l'accord en cours, s'il n'est pas deja parti dans ce bloc
+        oscTemps (ppq, ppqParEchantillon, numSamples, bpm); // etape BG
         ppqAttendu = ppq + numSamples * ppqParEchantillon;
         vuPpq = ppq;
         vuBpm = bpm;
@@ -3080,10 +3160,87 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
+    osc.pousserNotes (sortieMidi, frequence, oscEnvoie()); // etape BG : de meme pour l'OSC (avant l'accordage : canaux des roles)
+    // Etape BH : l'accordage, en dernier (le temoin, l'hote et le port recoivent les notes accordees).
+    micro.traiter (sortieMidi, tamponMicro, ecartsJoues(), microActif(), choix (pMicroSortie, 1));
+    sortieMidi.swapWith (tamponMicro);
+    vuAccordage.store (microActif() ? (tableJouee.cases > 0 ? tableJouee.accordage : tableRecue.accordage) : 0, std::memory_order_relaxed);
     rendreTemoin (buffer);
     midi.clear();
     midi.addEvents (sortieMidi, 0, -1, 0);
     portVirtuel.pousser (sortieMidi, frequence, pPort->load() > 0.5f && ! isNonRealtime()); // copie sans verrou ; l'envoi est sur un autre fil
+}
+
+void PluginProcessor::oscTemps (double ppq, double ppqParEchantillon, int numSamples, double bpm) noexcept
+{
+    // Etape BG : chaque temps du bloc (unite du denominateur de la mesure : la noire en 4/4, la croche en 6/8) part en
+    // OSC, avec sa mesure et son rang dans la mesure : depuis le debut de la derniere mesure de l'hote s'il le donne, sinon
+    // depuis le ppq 0. Un saut, une boucle ou un depart : on se recale et le temps en cours part au debut du bloc.
+    if (! oscCommun())
+    {
+        oscRecaler = true;
+        return;
+    }
+    const double temps = 4.0 / juce::jlimit (1, 64, mesureDen);
+    const int parMesure = juce::jlimit (1, 64, mesureNum);
+    const double mesure = temps * parMesure;
+    const auto annoncer = [&] (std::int64_t k, int echantillon)
+    {
+        const double date = static_cast<double> (k) * temps;
+        std::int64_t m = 0;
+        int t = 0;
+        if (oscBarreConnue && date >= oscBarreDebut - mesure)
+        {
+            const double rel = date - oscBarreDebut;
+            const auto dm = static_cast<std::int64_t> (std::floor (rel / mesure + 1.0e-9));
+            m = oscBarre + dm + 1;
+            t = static_cast<int> (std::floor ((rel - static_cast<double> (dm) * mesure) / temps + 1.0e-9)) + 1;
+        }
+        else
+        {
+            if (k < 0)
+                return;
+            m = k / parMesure + 1;
+            t = static_cast<int> (k % parMesure) + 1;
+        }
+        if (m < 1)
+            return;
+        osc.pousserPosition (echantillon, frequence, static_cast<int> (juce::jmin<std::int64_t> (m, 32767)), juce::jlimit (1, parMesure, t), bpm, true);
+    };
+    const double attendu = static_cast<double> (oscProchainTemps) * temps;
+    if (oscRecaler || attendu < ppq - 1.0e-6 || attendu - ppq > temps + 1.0e-6)
+    {
+        const auto k = static_cast<std::int64_t> (std::floor (ppq / temps + 1.0e-9));
+        annoncer (k, 0);
+        oscProchainTemps = k + 1;
+        oscRecaler = false;
+    }
+    const double fin = ppq + numSamples * ppqParEchantillon;
+    for (int garde = 0; garde < 256; ++garde)
+    {
+        const double date = static_cast<double> (oscProchainTemps) * temps;
+        if (date >= fin - 1.0e-9)
+            break;
+        annoncer (oscProchainTemps, juce::jlimit (0, numSamples - 1, static_cast<int> (std::ceil ((date - ppq) / ppqParEchantillon - 1.0e-6))));
+        ++oscProchainTemps;
+    }
+}
+
+void PluginProcessor::oscAccord (int echantillon, bool force) noexcept
+{
+    // Etape BG : l'accord de la case jouee part en OSC, une fois par accord (debut de l'accord en cases et numero de table) :
+    // une reprise sur place (muet, role, sortie) ne le redit pas ; "force" : entree dans un accord apres un depart ou un saut.
+    const int cases = tableJouee.cases;
+    if (! oscCommun() || caseCourante < 0 || cases <= 0 || cases > compost_plugin::casesMax)
+        return;
+    const int k = static_cast<int> (((caseCourante % cases) + cases) % cases);
+    const std::int64_t debut = caseCourante - compost_plugin::suiteDe (tableJouee, k);
+    if (! force && debut == oscAccordDebut && tableJouee.numero == oscAccordTable)
+        return;
+    oscAccordDebut = debut;
+    oscAccordTable = tableJouee.numero;
+    osc.pousserAccord (echantillon, frequence, compost_plugin::caseDuCycle (tableJouee, k) + 1, tableJouee.chiffrages[k],
+                       tableJouee.fonctions[k], tableJouee.tension[k] / 100.0f, true);
 }
 
 bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plugin::Table& b) const noexcept
@@ -3351,6 +3508,10 @@ juce::File PluginProcessor::ecrireClip (int role) const
     flux->setPosition (0);
     flux->truncate();
     fichier.writeTo (*flux);
+    {
+        const juce::ScopedLock v (verrouClip); // etape BE : relache sur la fenetre, ce clip ne se relit pas
+        clipEcrit = cible;
+    }
     flux->flush();
     return cible;
 }

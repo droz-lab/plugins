@@ -212,7 +212,9 @@ class PanneauFlottant final : public juce::Component
 public:
     juce::String titre;
     std::vector<std::pair<juce::String, juce::Component*>> libelles; // intitule centre au-dessus de chaque controle
+    std::function<void (juce::Graphics&)> dessus; // etape BA4 : ce que son proprietaire y dessine (suggestions)
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics& g) override { if (dessus) dessus (g); }
 };
 
 /** Le cycle en partition d'orchestre (etape W, CHAINE-5.md ; retour 7 de Fx du 04/12) : une portee par role, empilees
@@ -262,6 +264,10 @@ public:
     const Prise& priseCourante() const noexcept { return prise; }
     juce::String messageNote;   // dernier refus (ou confirmation), montre sous les chiffrages
     juce::Button& boutonAnnuler() noexcept { return annuler; }
+    /** Etape BE : le bouton des retouches (annuler la derniere, ou rendre les lignes composees). */
+    juce::Button& boutonRetouche() noexcept { return retouche; }
+    /** Etape BE : un message dans la rangee des chiffrages (ce qu'une retouche a fait, ou son refus). */
+    void annoncer (const juce::String& texte, bool refus);
     /** Ce que fait le lacher d'une prise (tests) : impose la cible, ou rend le refus. */
     bool deposerNote (int k, int voix, int hauteur);
     int ouverte = -1;               // case dont le selecteur est ouvert (cadre clair), -1 : aucune
@@ -357,8 +363,12 @@ public:
     static constexpr float largeurClip = 48.0f;
     // Etape BA2 : figures dessinees au dernier dessin (tests) : hampes, ligatures, crochets, points.
     int hampesDessinees = 0, ligaturesDessinees = 0, pointsDessines = 0;
-    static constexpr float largeurNoms = 176.0f, hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
+    int chevauchementsBatterie = 0; // etape BA4 : frappes d'une meme voix dont les tetes se touchent (tests : 0)
+    static constexpr float largeurNoms = 164.0f, // etape BA4 : 164 (176 avant), M et S de 18
+                            hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
+    static constexpr float interligneMaxi = 8.0f;  // etape BA4 : plafond de l'interligne (6 avant)
+    static constexpr float interligneSeule = 12.0f; // etape BA4 : plafond d'une voix seule (pupitre, voix seule du chef)
 
     /** Place les boutons des portees (haut-parleur, x, +) et les montre selon les portees posees, chef ou pupitre.
         Appele par la minuterie de l'editeur, au changement de taille, et par les tests. */
@@ -431,6 +441,7 @@ private:
     int seule = -1;
     juce::TextButton ajout;
     juce::TextButton annuler; // etape Z
+    juce::TextButton retouche; // etape BE
     Prise prise;
     double messageJusqua = 0.0;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> attachesMuets;
@@ -473,13 +484,15 @@ public:
     bool relever();
     bool suggestionsRecues() const noexcept { return recues; }
 
-    // Hauteur du bandeau, fixe : la rangee des suggestions, les intitules des deux groupes, puis deux rangees d'accords
-    // (dans la gamme, hors gamme). Etape BA3 : 110 (les intitules au-dessus, PALIER-5.md 8 "Palette d'accords").
-    static constexpr int hauteur = 110;
+    // Hauteur du bandeau, fixe. Etape BA4 (densite de la maquette) : une seule rangee, le titre a gauche, les intitules
+    // des deux groupes au-dessus de leurs accords (dans la gamme, hors gamme) ; les suggestions d'une case passent dans
+    // son panneau flottant, avec la duree, le motif et la saisie. 52 (110 avant).
+    static constexpr int hauteur = 52;
     // Etape BA3 (PALIER-5.md 8) : les reglages de la case ouverte (duree, motif, saisie, fermer) dans un panneau flottant
     // que l'editeur pose sous la case, par-dessus la partition : rien ne bouge dessous. Visible tant qu'une case est ouverte.
     PanneauFlottant& panneauCase() noexcept { return panneau; }
-    static constexpr int largeurPanneau = 12 + 176 + 8 + 168 + 8 + 96 + 8 + 24 + 12, hauteurPanneau = 8 + 14 + 24 + 10;
+    // Etape BA4 : trois rangees, les suggestions (cartes et filet de probabilite), les reglages de la case, son etat.
+    static constexpr int largeurPanneau = 12 + 8 * 84 - 4 + 12 /* suggestionsMax cartes */, hauteurPanneau = 8 + 14 + 26 + 8 + 14 + 24 + 4 + 16 + 8;
     int hauteurVoulue (int) const { return hauteur; }
 
     // Tests et capture : ce que montre le bandeau.
@@ -549,6 +562,10 @@ private:
 
     PanneauFlottant panneau; // etape BA3 : porte fermerBouton, saisie, dureeCase et motifCase
     juce::TextButton fermerBouton;
+    juce::TextButton autresEmprunts; // etape BA4 : "+N", les emprunts qui ne tiennent pas dans la rangee, en menu
+public:
+    juce::Button& boutonAutresEmprunts() noexcept { return autresEmprunts; } // tests
+private:
     juce::TextEditor saisie;
     // Etape Y (PALIER-4.md 4.6) : "Duree de cet accord" et "Motif de cet accord", pour la case ouverte.
     Crans dureeCase;      // etape AA : crans compacts (Cycle, 1/2, 1, 2, 4), la valeur = rang dans nomsDureesCase
@@ -560,6 +577,8 @@ public:
     juce::ComboBox& menuMotif() noexcept { return motifCase; }
 private:
 
+    void dessinerPanneau (juce::Graphics&);                    // etape BA4 : les suggestions dans le panneau de la case
+    void ecrireChoix (juce::Graphics&, const Choix&) const;    // le chiffrage d'un bouton, par-dessus
     juce::Rectangle<int> zoneEnTete, zoneDetail, zoneEmprunts;
     juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts, libelleSaisie;
 
@@ -699,7 +718,8 @@ public:
 
     // Etape BA1 (PALIER-5.md 8, "Macros") : potard, nom d'une ligne et valeur dessous, sur 8 colonnes ; replie, une ligne
     // fine (les valeurs seules). Ouvert par defaut.
-    static constexpr int hauteur = 76, hauteurRepliee = 30;
+    // Etape BA4 (densite de la maquette) : 56 (76 avant), le nom et la valeur a droite du potard.
+    static constexpr int hauteur = 56, hauteurRepliee = 30;
     int hauteurVoulue() const noexcept { return repliee ? hauteurRepliee : hauteur; }
     bool estRepliee() const noexcept { return repliee; }
     void replier (bool r);
@@ -746,9 +766,21 @@ private:
     int ciblesVues = -1, pageVue = -1;
 };
 
-class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, public juce::FileDragAndDropTarget,
+                           private juce::Timer
 {
 public:
+    // Etape BE (retouches faites dans Live) : un clip MIDI (.mid) glisse sur la fenetre du chef est relu
+    // (PluginProcessor::retoucherClip) ; le message dit ce qui a ete fait. Le clip que l'editeur exporte n'est pas repris.
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override;
+    void fileDragExit (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray& fichiers, int, int) override;
+    /** Tests et application : relit un clip comme s'il etait glisse. Vrai s'il a change quelque chose. */
+    bool deposerClip (const juce::File&);
+    juce::String messageRetouche() const { return dernierMessageRetouche; }
+    void paintOverChildren (juce::Graphics&) override; // le cadre du survol d'un clip
+
     explicit PluginEditor (PluginProcessor&);
     ~PluginEditor() override;
 
@@ -802,6 +834,8 @@ public:
     juce::Slider& curseurOuverture() noexcept { return batterieOuverture; }
     // Etape AH (tests) : le groove et les accents.
     juce::ComboBox& menuGroove() noexcept { return groove; }
+    juce::ComboBox& menuAccordage() noexcept { return accordage; }     // etape BH (tests)
+    juce::ComboBox& menuMicroSortie() noexcept { return microSortie; } // etape BH (tests)
     Crans& cransAccentsAccords() noexcept { return accordsAccents; }
     Crans& cransAccentsMelodie() noexcept { return melodieAccents; }
     juce::ComboBox& menuCourbeCC (int role) noexcept { return ccCourbe[static_cast<size_t> (juce::jlimit (0, compost_plugin::rolesMessages - 1, role))]; }
@@ -859,6 +893,9 @@ public:
     juce::TextEditor& champGrille() noexcept { return grilleTexte; }
     juce::String messageGrille() const { return grilleMessage; }
     void suivreGrille() { releverGrille(); }
+    void ouvrirGrille (bool ouvrir); // etape BA4 : le bouton "Grille"
+    bool grilleEstOuverte() const noexcept { return grilleOuverte; }
+    juce::Button& boutonDeLaGrille() noexcept { return boutonGrille; }
     void nouvelleGraine();
 
     // Taille (etape R, retour 1) : la page est dessinee a largeurBase x hauteurBase puis mise a l'echelle ; les paliers
@@ -925,8 +962,40 @@ private:
     Fermeur fermeur;
     juce::TextButton assignerMidi, assignerFini;
     Crans fondPartition; // etape BA2 : Noir | Papier (vue, processor.partitionPapier)
+    // Etape BF (CHAINE-7.md, presets) : le menu Preset de l'en-tete (usine, les presets de l'utilisateur, Sauver, Renommer,
+    // le dossier) et le panneau flottant Sauver / Renommer (nom, portee : tous les roles ou le role affiche ; message).
+    BoutonMenu boutonPreset;
+    PanneauFlottant panneauPreset;
+    juce::TextEditor nomPreset;
+    Crans porteePreset;
+    juce::TextButton validerPreset, fermerPreset;
+    juce::String messagePreset;
+    bool renommage = false, remplacerPreset = false;
+    PluginProcessor::Preset presetARenommer;
+    std::vector<PluginProcessor::Preset> presetsDuMenu; // la liste montree par le dernier menu (ids 2000 + rang)
+    int porteeRoleVue = -1; // le role montre dans la seconde case de porteePreset
+    juce::String presetVu;
+    void placerPanneauPreset();
+    struct MessagePreset final : juce::Component
+    {
+        juce::String texte;
+        void paint (juce::Graphics&) override;
+    };
+    MessagePreset textePreset;
 public:
     Crans& cransFondPartition() noexcept { return fondPartition; }
+    // Etape BF : pour les tests et les captures.
+    BoutonMenu& boutonPresets() noexcept { return boutonPreset; }
+    juce::Component& panneauPresets() noexcept { return panneauPreset; }
+    juce::TextEditor& champNomPreset() noexcept { return nomPreset; }
+    Crans& cransPorteePreset() noexcept { return porteePreset; }
+    juce::TextButton& boutonValiderPreset() noexcept { return validerPreset; }
+    juce::String messagePresetVu() const { return messagePreset; }
+    juce::PopupMenu menuPresets(); // le menu tel qu'il s'ouvre (ids : 1000 + usine, 2000 + utilisateur, 1 a 3 actions)
+    void choisirDansMenuPresets (int id);
+    void ouvrirPanneauPreset (bool ouvrir, bool renommer = false);
+    void validerPanneauPreset();
+    void suivrePreset(); // minuterie : le nom du preset courant sur le bouton
 private:
     bool modeAssigner = false;
     int macroEnAttente = -1;   // la macro qui apprend
@@ -985,11 +1054,18 @@ private:
     };
     juce::TextEditor grilleTexte;
     juce::String grilleCycleVue, grilleMessage;
-    juce::Rectangle<int> zoneGrilleMessage;
+    // Etape BA4 (densite de la maquette) : la grille ne prend plus de bande sous la partition ; le bouton "Grille", au
+    // coin de la partition, ouvre le champ par-dessus la rangee des chiffrages (Echap ou le bouton le referme).
+    juce::TextButton boutonGrille;
+    juce::Label grilleRefus;
+    bool grilleOuverte = false;
+    void montrerRefusGrille();
     void releverGrille();
     void poserGrilleTexte();
 
     Cycle cycle;
+    bool survolClip = false;            // etape BE : un clip survole la fenetre (cadre orange)
+    juce::String dernierMessageRetouche;
     Selecteur selecteur;
     ListeProgressions liste;
 
@@ -1048,6 +1124,8 @@ private:
     Crans ternaire;
     // Etape AH : le groove de toute la piste (bandeau superieur d'un chef) ; les accents des accords et de la melodie.
     juce::ComboBox groove;
+    // Etape BH : l'accordage (chef) et la sortie micro-tonale (chaque instance), dans les Preferences.
+    juce::ComboBox accordage, microSortie;
     Crans accordsAccents, melodieAccents;
     // Etape AK (regles messages-*) : pour chaque role ton (basse, accords, arpege, melodie), derriere "Plus" : la courbe
     // du message de controle, son numero, le ducking sur la grosse caisse.
@@ -1071,6 +1149,41 @@ private:
         }
     };
     MenuPorts port;
+    // Etape BG (OSC vers VJ et lumiere) : une ligne des Preferences, "Coupe / Allume" et le bouton Essai ; l'adresse
+    // "hote:port" dessous. Gardes dans l'etat de l'instance (osc_actif, osc_adresse), jamais dans un preset.
+    struct LigneOsc final : juce::Component
+    {
+        juce::ComboBox marche;
+        juce::TextButton essai;
+        LigneOsc() { addAndMakeVisible (marche); addAndMakeVisible (essai); }
+        void resized() override
+        {
+            auto r = getLocalBounds();
+            essai.setBounds (r.removeFromRight (64));
+            r.removeFromRight (8);
+            marche.setBounds (r);
+        }
+    };
+    LigneOsc ligneOsc;
+    struct DoubleClicOsc final : juce::MouseListener // double-clic sur l'adresse : celle par defaut
+    {
+        std::function<void()> surDoubleClic;
+        void mouseDoubleClick (const juce::MouseEvent&) override { if (surDoubleClic) surDoubleClic(); }
+    };
+    DoubleClicOsc doubleClicOsc;
+    juce::TextEditor adresseOsc;
+    void poserAdresseOsc();
+public:
+    void releverOsc(); // minuterie (et tests) : le menu, l'adresse et Essai suivent le processeur
+    juce::ComboBox& menuOsc() noexcept { return ligneOsc.marche; }       // tests
+    juce::Button& boutonEssaiOsc() noexcept { return ligneOsc.essai; }  // tests
+    juce::TextEditor& champAdresseOsc() noexcept { return adresseOsc; } // tests
+    bool ligneOscVisible() const noexcept // tests : la ligne et l'adresse ont une place dans le panneau
+    {
+        return ligneOsc.isVisible() && adresseOsc.isVisible() && ! ligneOsc.getBounds().isEmpty() && ! adresseOsc.getBounds().isEmpty()
+               && ligneOsc.marche.getWidth() > 60;
+    }
+private:
     juce::StringArray portsVus, portsPresents;
     static constexpr int idSansPort = 1000; // allume (automation) sans port choisi
     void releverPorts (bool relire);

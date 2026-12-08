@@ -14,6 +14,18 @@
       "niveau": "P",
       "source": { "ref": "Temperley et Tan 2013, Music Perception (ordre des modes) ; voir recherche/passe2-C, 2.7", "licence": "fait mathematique, aucun texte repris" },
       "test": "gammes"
+    },
+    {
+      "id": "accordage-micro",
+      "titre": "Accordages du systeme (etape BH, palier 6) : la musique se compose dans les douze pas et les sept noms, puis chaque note sonne a la hauteur que l'accordage donne a son degre au-dessus de la tonique de la partie (le degre du mode quand le mode a cette classe, sinon l'orthographe par defaut : 1 b2 2 b3 3 4 #4 5 b6 6 b7 7). 19 pas (diese = 1 pas, ton = 3), 31 pas (diese = 2 pas, ton = 5, proche du mesotonique au quart de comma), juste intonation a 5 limites sur la tonique (gamme asymetrique : 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8 ; quinte du ii courte d'un comma, 40/27). Sortie : MTS (accordage par touche, F0 7F 7F 08 02) dans le fichier MIDI ; MPE (une note par canal membre, molette a +/-48 demi-tons, zone basse annoncee par le RPN 6) ou molette par canal (lignes) dans le plugin. Choix des trois accordages et de l'orthographe par defaut : SUPPOSE",
+      "niveau": "C",
+      "signe": "Claude, etape BH de paliers/CHAINE-7.md",
+      "source": {
+        "ref": "Wikipedia, 31 equal temperament (tierce majeure 10 pas = 387,10 cents, quinte 18 pas = 696,77, diese 2 pas, ton 5 pas, proche du mesotonique au quart de comma), lu le 2026-12-08 ; Wikipedia, Five-limit tuning (gamme asymetrique sur do et ses rapports, quinte re-la 40/27), lu le 2026-12-08 ; MMA/AMEI RP-053 MIDI Polyphonic Expression 1.0 (RPN 6 sur le canal maitre, molette des canaux membres a +/-48 par defaut, RPN 0 par canal membre, une note par canal libre, donnees de zone sur le canal maitre), lu le 2026-12-08 ; Wikipedia, MIDI tuning standard (mot de frequence : demi-ton tempere puis 14 bits de fraction de 100 cents), lu le 2026-12-08 ; 19 pas : arithmetique des pas (ton 3, demi-ton diatonique 2, chromatique 1)",
+        "url": "https://midimpe.neocities.org/rp53spec.pdf",
+        "licence": "faits et normes, aucun texte repris"
+      },
+      "test": "accordage"
     }
   ]
 }

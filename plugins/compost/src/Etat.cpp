@@ -58,9 +58,34 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             }
         }
     };
+    // Etape BE : les lignes retouchees, "rt0" a "rt5" (rang de retouche) : "cases|debut fin hauteur force;..." (dates en
+    // cases de la table). Absentes : aucune.
+    const auto ecrireRetouches = [] (juce::ValueTree& arbre, const compost_plugin::Retouches& rt)
+    {
+        for (int k = 0; k < compost_plugin::rolesRetouche; ++k)
+        {
+            const auto& l = rt.lignes[static_cast<size_t> (k)];
+            const auto nom = "rt" + juce::String (k);
+            if (l.n <= 0)
+            {
+                arbre.removeProperty (nom, nullptr);
+                continue;
+            }
+            juce::String t;
+            t << static_cast<int> (l.cases) << "|";
+            for (int i = 0; i < juce::jlimit (0, compost_plugin::notesRetoucheMax, static_cast<int> (l.n)); ++i)
+            {
+                const auto& n = l.notes[static_cast<size_t> (i)];
+                t << (i > 0 ? ";" : "") << juce::String (n.debut, 5) << " " << juce::String (n.fin, 5) << " "
+                  << static_cast<int> (n.hauteur) << " " << static_cast<int> (n.force);
+            }
+            arbre.setProperty (nom, t, nullptr);
+        }
+    };
     juce::ValueTree casesArbre ("CASES");
     ecrireCases (casesArbre, casesSaisies());
     ecrireParCase (casesArbre, parCasesCourantes());
+    ecrireRetouches (casesArbre, retouchesCourantes());
     state.appendChild (casesArbre, nullptr);
     {
         juce::ValueTree choixArbre ("CHOIX");
@@ -84,6 +109,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
                     e.setProperty (idsEmplacement[r], emplacements[k].valeurs[r], nullptr);
                 ecrireCases (e, emplacements[k].cases);
                 ecrireParCase (e, emplacements[k].parCase);
+                ecrireRetouches (e, emplacements[k].retouches);
                 int tp = -1, gp = -1, kp = 0; // etape AI : le ton principal des emplacements
                 if (! principalRange (juce::roundToInt (pForme->load()), tp, gp, &kp))
                     tp = gp = -1;
@@ -102,6 +128,12 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("partition_papier", partitionPapier.load(), nullptr); // etape BA2 : fond de la partition
     state.setProperty ("morceau_replie", morceauReplie.load(), nullptr); // etape BA3 : ligne Morceau repliee
     state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
+    state.setProperty ("osc_actif", oscActif.load(), nullptr);      // etape BG : la sortie OSC (coupee par defaut)
+    state.setProperty ("osc_adresse", osc.adresse(), nullptr);      // et son adresse "hote:port"
+    if (nomPresetCourant.isNotEmpty()) // etape BF : le dernier preset rappele ou sauve (une vue ; sous verrouEmplacements)
+        state.setProperty ("preset_nom", nomPresetCourant, nullptr);
+    else
+        state.removeProperty ("preset_nom", nullptr);
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
         state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
@@ -243,6 +275,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
     // Absent avant 0.0.13 : aucun port (l'option reste coupee par son parametre, absent aussi).
     portVirtuel.choisir (state.getProperty ("port_nom", {}).toString().substring (0, 200));
+    // Etape BG : absents avant 0.1.42 : OSC coupe, adresse par defaut. Une adresse illisible garde celle par defaut.
+    oscActif = static_cast<bool> (state.getProperty ("osc_actif", false));
+    if (! osc.choisir (state.getProperty ("osc_adresse", SortieOsc::adresseDefaut).toString().substring (0, 300)))
+        osc.choisir (SortieOsc::adresseDefaut);
+    nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));
@@ -350,8 +387,50 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (const auto f = state.getChildWithProperty ("id", "forme"); f.isValid())
         if (const auto v = static_cast<double> (f.getProperty ("value", 0)); std::isfinite (v))
             formeLue = juce::roundToInt (v);
+    // Etape BE : les lignes retouchees ; une ligne illisible (format, bornes) est oubliee, les autres restent.
+    const auto lireRetouches = [] (const juce::ValueTree& arbre)
+    {
+        compost_plugin::Retouches rt;
+        for (int k = 0; k < compost_plugin::rolesRetouche; ++k)
+        {
+            const auto texte = arbre.getProperty ("rt" + juce::String (k)).toString();
+            const int barre = texte.indexOfChar ('|');
+            if (barre <= 0)
+                continue;
+            auto& l = rt.lignes[static_cast<size_t> (k)];
+            const int cases = texte.substring (0, barre).getIntValue();
+            const auto notes = juce::StringArray::fromTokens (texte.substring (barre + 1), ";", "");
+            bool ok = cases > 0 && cases <= compost_plugin::casesMax && notes.size() > 0 && notes.size() <= compost_plugin::notesRetoucheMax;
+            for (int i = 0; ok && i < notes.size(); ++i)
+            {
+                const auto v = juce::StringArray::fromTokens (notes[i], " ", "");
+                if (v.size() != 4)
+                {
+                    ok = false;
+                    break;
+                }
+                const double d = v[0].getDoubleValue(), f = v[1].getDoubleValue();
+                const int h = v[2].getIntValue(), fo = v[3].getIntValue();
+                ok = std::isfinite (d) && std::isfinite (f) && d >= 0.0 && f > d && f <= cases + 1.0e-3 && h >= 0 && h <= 127 && fo >= 1 && fo <= 127;
+                auto& n = l.notes[static_cast<size_t> (i)];
+                n.debut = static_cast<float> (d);
+                n.fin = static_cast<float> (f);
+                n.hauteur = static_cast<std::uint8_t> (juce::jlimit (0, 127, h));
+                n.force = static_cast<std::uint8_t> (juce::jlimit (1, 127, fo));
+            }
+            if (ok)
+            {
+                l.n = static_cast<std::int16_t> (notes.size());
+                l.cases = static_cast<std::int16_t> (cases);
+            }
+            else
+                l = {};
+        }
+        return rt;
+    };
     const auto lues = lireCases (casesArbre); // arbre absent : toutes libres
     const auto parCasesLues = lireParCase (casesArbre);
+    const auto retouchesLues = lireRetouches (casesArbre);
     state.removeChild (casesArbre, nullptr);
     state.removeChild (choixArbre, nullptr);
     state.removeChild (tous, nullptr);
@@ -391,6 +470,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 }
                 emplacements[k].cases = lireCases (e);
                 emplacements[k].parCase = lireParCase (e);
+                emplacements[k].retouches = lireRetouches (e);
             }
             // Etape AI : les choix se lisent une fois tous les emplacements en place (le ton principal en vient).
             int tp = -1, gp = -1, kp = 0;
@@ -413,9 +493,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         const juce::SpinLock::ScopedLockType vc (verrouCases);
         saisies = lues;
         parCases = parCasesLues;
+        retouches = retouchesLues;
         historiqueNotes.clear();
         choisie = {};
     }
+    oublierAnnulationRetouche(); // etape BE : pas d'annulation vers un etat d'avant le chargement
     apvts.replaceState (state);
     // Etape XM : les pages et assignations relues ; les macros relues ne s'appliquent pas (le Set sonne pareil), un
     // etat d'avant XM pose ses macros sur les reglages de la page Jeu.

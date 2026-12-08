@@ -1,5 +1,6 @@
 // Lecture d'une recette et composition (paliers/PALIER-1.md, "La recette" ; regles recette-format et recette-cycle).
 #include "compost/recette.h"
+#include "compost/accordage.h"
 #include "compost/grille.h"
 
 #include "compost/batterie.h"
@@ -529,7 +530,8 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Recette rec;
     const Vue o = racine;
     l.champsConnus (o, "", { "recette", "titre", "tonique", "mode", "style", "styles", "tempo", "graine", "mesure", "harmonie",
-                             "sections", "voix", "export", "roles", "tension", "ternaire", "groove", "messages" });
+                             "sections", "voix", "export", "roles", "tension", "ternaire", "groove", "messages",
+                             "retouches" });
     l.booleen (o, "", "tension", rec.tension); // etape AE
     l.booleen (o, "", "ternaire", rec.ternaire); // etape AG (regle rythme-ternaire)
     if (o.hasObjectMember ("groove")) // etape AH (regle groove-gabarits)
@@ -938,7 +940,18 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
     Vue e;
     if (! l.echoue() && l.objet (o, "", "export", e))
     {
-        l.champsConnus (e, "export.", { "pistes", "velocite", "sorties" });
+        l.champsConnus (e, "export.", { "pistes", "velocite", "sorties", "accordage" });
+        // Etape BH (regle accordage-micro) : un accordage du systeme du mode ; absent ou "tempere" : comme avant, a l'octet.
+        l.texte (e, "export.", "accordage", false, rec.accordage);
+        if (rec.accordage == "tempere")
+            rec.accordage.clear();
+        if (! rec.accordage.empty() && systeme != nullptr && accordageDe (*systeme, rec.accordage) == nullptr)
+        {
+            std::string connus;
+            for (const auto& a : systeme->accordages)
+                connus += ", \"" + a.id + "\"";
+            l.signaler ("export.accordage", "\"" + rec.accordage + "\" : attendu \"tempere\"" + connus);
+        }
         if (e.hasObjectMember ("sorties"))
         {
             const std::string so = e["sorties"].isString() ? std::string (e["sorties"].getString()) : std::string();
@@ -997,6 +1010,80 @@ Lu<Recette> lireRecette (const Base& base, std::string_view json)
                 l.signaler (ou + "ducking", "demande une batterie (roles.batterie) : le ducking suit sa grosse caisse");
             if (! l.echoue() && m.actif() && (rec.roles.aucun() || rec.sorties != Sorties::roles))
                 l.signaler (std::string ("messages.") + rolesMessages[i], "s'ecrit sur la piste du role : section \"roles\" et export.sorties \"roles\"");
+        }
+    }
+    // Etape BE (regle retouche-ligne) : "retouches": [{ "role", "longueur", "notes": [[debut, fin, hauteur, force], ...] }],
+    // dates en noires de la grille de composition, hauteur MIDI de 0 a 127, force de 1 a 127. Le role est pose.
+    if (! l.echoue() && o.hasObjectMember ("retouches"))
+    {
+        const auto t = o["retouches"];
+        if (! t.isArray() || t.size() > 6)
+            l.signaler ("retouches", "attendu une liste (6 au plus) de { \"role\", \"longueur\", \"notes\" }");
+        for (uint32_t i = 0; ! l.echoue() && t.isArray() && i < t.size(); ++i)
+        {
+            const std::string ou = "retouches[" + std::to_string (i) + "].";
+            if (! t[i].isObject())
+            {
+                l.signaler ("retouches[" + std::to_string (i) + "]", "doit etre un objet");
+                break;
+            }
+            l.champsConnus (t[i], ou, { "role", "longueur", "notes" });
+            Retouche x;
+            l.texte (t[i], ou, "role", true, x.role);
+            if (! l.echoue() && (! roleRetouchable (x.role) || x.role == "accords"))
+                l.signaler (ou + "role", "attendu basse, arpege, melodie, nappe, contrechant ou batterie");
+            for (const auto& autre : rec.retouches)
+                if (! l.echoue() && autre.role == x.role)
+                    l.signaler (ou + "role", "\"" + x.role + "\" deja retouche");
+            if (! l.echoue() && t[i].hasObjectMember ("longueur"))
+            {
+                const auto lon = t[i]["longueur"];
+                if (! lon.isInt() && ! lon.isFloat())
+                    l.signaler (ou + "longueur", "attendu un nombre de noires, de 0 a 4096");
+                else
+                {
+                    x.longueur = lon.getWithDefault<double> (-1.0);
+                    if (! (x.longueur >= 0.0 && x.longueur <= 4096.0))
+                        l.signaler (ou + "longueur", "attendu un nombre de noires, de 0 a 4096");
+                }
+            }
+            const auto n = t[i]["notes"];
+            if (! l.echoue() && (! t[i].hasObjectMember ("notes") || ! n.isArray() || n.size() == 0 || n.size() > 4096))
+                l.signaler (ou + "notes", "attendu une liste (1 a 4096) de [debut, fin, hauteur, force]");
+            for (uint32_t k = 0; ! l.echoue() && k < n.size(); ++k)
+            {
+                const auto en = n[k];
+                const auto nombre = [&en] (uint32_t j, double& val) {
+                    if (j >= en.size() || (! en[j].isInt() && ! en[j].isFloat()))
+                        return false;
+                    val = en[j].getWithDefault<double> (-1.0);
+                    return std::isfinite (val);
+                };
+                double d = 0, f = 0, ht = 0, fo = 0;
+                if (! en.isArray() || en.size() != 4 || ! nombre (0, d) || ! nombre (1, f) || ! nombre (2, ht) || ! nombre (3, fo)
+                    || d < 0.0 || f <= d || f > 4096.0 || (x.longueur > 0.0 && d >= x.longueur) || ht < 0 || ht > 127 || ht != std::floor (ht)
+                    || fo < 1 || fo > 127 || fo != std::floor (fo))
+                {
+                    l.signaler (ou + "notes[" + std::to_string (k) + "]",
+                                "attendu [debut, fin, hauteur, force] : 0 <= debut < fin <= 4096 (debut dans la longueur), hauteur 0 a 127, force 1 a 127");
+                    break;
+                }
+                NoteRythmee nr;
+                nr.debut = d;
+                nr.fin = f;
+                nr.hauteur = static_cast<int> (ht);
+                nr.force = static_cast<int> (fo);
+                x.notes.push_back (nr);
+            }
+            if (l.echoue())
+                break;
+            if (x.role == "basse") rec.roles.basse = true;
+            else if (x.role == "arpege") rec.roles.arpege = true;
+            else if (x.role == "melodie") rec.roles.melodie = true;
+            else if (x.role == "nappe") rec.roles.nappe = true;
+            else if (x.role == "contrechant") rec.roles.contrechant = true;
+            else rec.roles.batterie = true;
+            rec.retouches.push_back (std::move (x));
         }
     }
     // Etape AH : les accents de la batterie demandent une batterie.
@@ -1295,7 +1382,24 @@ Composition composer (const Base& base, const Recette& lue)
         return c;
     }
     // Les lignes des roles (paliers/PALIER-3.md, etape M) : elles ne changent rien a ce qui precede.
-    if (rec.roles.batterie)
+    // Etape BE (regle retouche-ligne) : un role retouche joue les notes du clip, telles quelles (ni composees, ni
+    // eclaircies, ni nuancees) ; les roles d'apres et la critique se refont autour.
+    const double longueurPiece = static_cast<double> (c.accords.size()) * rec.temps / std::max (1, rec.accordsParMesure);
+    const auto retouche = [&rec] (std::string_view role) {
+        return std::any_of (rec.retouches.begin(), rec.retouches.end(), [role] (const Retouche& x) { return x.role == role; });
+    };
+    const auto poser = [&] (std::string_view role, LigneRole& l) {
+        l = {};
+        appliquerRetouche (rec, role, longueurPiece, l.notes, l.raisons);
+        l.remarques.push_back ("retouche : " + std::to_string (l.notes.size()) + " notes du clip, jouees telles quelles");
+    };
+    if (rec.roles.batterie && retouche ("batterie"))
+    {
+        poser ("batterie", c.batterie);
+        if (rec.accentsAccords)
+            c.motifAccents = motifDesAccents (c.batterie, static_cast<double> (rec.temps));
+    }
+    else if (rec.roles.batterie)
     {
         c.batterie = jouerBatterie (base, c, rec.roles.reglagesBatterie);
         if (! c.batterie)
@@ -1306,7 +1410,9 @@ Composition composer (const Base& base, const Recette& lue)
         if (rec.accentsAccords) // etape AH : sur le patron tel quel
             c.motifAccents = motifDesAccents (c.batterie, static_cast<double> (rec.temps));
     }
-    if (rec.roles.basse)
+    if (rec.roles.basse && retouche ("basse"))
+        poser ("basse", c.basse);
+    else if (rec.roles.basse)
     {
         c.basse = ligneDeBasse (base, c, rec.roles.reglagesBasse);
         if (! c.basse)
@@ -1318,7 +1424,9 @@ Composition composer (const Base& base, const Recette& lue)
         if (rec.roles.batterie)
             c.basse = basseSurKick (c, c.basse, c.batterie, basseKickDe (base, rec.roles));
     }
-    if (rec.roles.arpege)
+    if (rec.roles.arpege && retouche ("arpege"))
+        poser ("arpege", c.arpege);
+    else if (rec.roles.arpege)
     {
         c.arpege = arpeger (base, c, rec.roles.reglagesArpege, rec.roles.basse && ! c.basseLibre);
         if (! c.arpege)
@@ -1327,7 +1435,12 @@ Composition composer (const Base& base, const Recette& lue)
             return c;
         }
     }
-    if (rec.roles.melodie)
+    if (rec.roles.melodie && retouche ("melodie"))
+    {
+        poser ("melodie", c.melodie);
+        c.avis = critiquerMelodieAccords (base, c);
+    }
+    else if (rec.roles.melodie)
     {
         c.melodie = composerMelodie (base, c, rec.roles.reglagesMelodie);
         if (! c.melodie)
@@ -1353,7 +1466,9 @@ Composition composer (const Base& base, const Recette& lue)
         }
         c.avis = critiquerMelodieAccords (base, c);
     }
-    if (rec.roles.nappe) // etape AN
+    if (rec.roles.nappe && retouche ("nappe"))
+        poser ("nappe", c.nappe);
+    else if (rec.roles.nappe) // etape AN
     {
         c.nappe = composerNappe (base, c, rec.roles.reglagesNappe);
         if (! c.nappe)
@@ -1362,7 +1477,9 @@ Composition composer (const Base& base, const Recette& lue)
             return c;
         }
     }
-    if (rec.roles.contrechant) // etape AO : apres la melodie calee (il lui repond)
+    if (rec.roles.contrechant && retouche ("contrechant"))
+        poser ("contrechant", c.contrechant);
+    else if (rec.roles.contrechant) // etape AO : apres la melodie calee (il lui repond)
     {
         c.contrechant = composerContrechant (base, c, rec.roles.reglagesContrechant);
         if (! c.contrechant)
@@ -1372,7 +1489,7 @@ Composition composer (const Base& base, const Recette& lue)
         }
     }
     // Etape AG : les reglages de jeu de la batterie (sans courbe de tension ; avec, ils se posent dans le bloc suivant).
-    if (rec.roles.batterie && ! rec.tension)
+    if (rec.roles.batterie && ! rec.tension && ! retouche ("batterie"))
         reglerBatterie (c.batterie, rec.roles.reglagesBatterie, std::abs (facteurMesure (rec) - 1.0) < 1.0e-9 ? static_cast<double> (rec.temps) : 0.0);
     // Etape AE : la courbe de tension, lue par tous les roles (velocites ; densite de la partie pour la batterie et
     // l'arpege). Les accords la lisent a l'export (velocite de chaque case).
@@ -1385,17 +1502,22 @@ Composition composer (const Base& base, const Recette& lue)
         {
             const double fin = debut + sec.mesures * rec.accordsParMesure * parCase;
             const auto profil = profilSelon (sec.partie, sec.energie);
-            eclaircirBatterie (c.batterie, profil.densite, debut, fin);
-            eclaircirArpege (c.arpege, profil.densite, debut, fin);
+            if (! retouche ("batterie"))
+                eclaircirBatterie (c.batterie, profil.densite, debut, fin);
+            if (! retouche ("arpege"))
+                eclaircirArpege (c.arpege, profil.densite, debut, fin);
             debut = fin;
         }
-        if (rec.roles.batterie)
+        if (rec.roles.batterie && ! retouche ("batterie"))
             reglerBatterie (c.batterie, rec.roles.reglagesBatterie, std::abs (facteurMesure (rec) - 1.0) < 1.0e-9 ? static_cast<double> (rec.temps) : 0.0); // etape AG : apres l'eclaircie (fantomes du patron), avant la nuance
         if (! memePartie (rec))
             c.realisation.remarques.push_back ("tension : plusieurs parties, registre et densite de la melodie gardes pour toute "
                                                "la piece (une partie seule les regle selon son profil)");
-        for (auto* l : { &c.basse, &c.arpege, &c.melodie, &c.batterie, &c.nappe, &c.contrechant })
-            nuancerLigne (*l, c.tension, parCase);
+        const std::pair<LigneRole*, const char*> lignes[] { { &c.basse, "basse" }, { &c.arpege, "arpege" }, { &c.melodie, "melodie" },
+                                                            { &c.batterie, "batterie" }, { &c.nappe, "nappe" }, { &c.contrechant, "contrechant" } };
+        for (const auto& [l, role] : lignes)
+            if (! retouche (role))
+                nuancerLigne (*l, c.tension, parCase);
     }
     if (rec.sorties == Sorties::voixSeparees && ! rec.roles.aucun() && tableSorties (c).empty())
         c.erreur = "champ \"export.sorties\" : voix separees : " + std::to_string (c.realisation.voix - premiereVoixAccords (c))
@@ -1517,5 +1639,21 @@ std::vector<Proposition> proposer (const Base& base, const Composition& c)
     // 3. Laisser : les avis sont des avertissements, un choix d'ecriture peut les vouloir.
     p.push_back ({ "laisser", "laisser tel quel", avant, avant });
     return p;
+}
+}
+
+namespace compost
+{
+std::vector<double> ecartsDeRecette (const Base& base, const Recette& r)
+{
+    if (r.accordage.empty())
+        return {};
+    const Mode* mode = base.mode (r.mode);
+    const Systeme* s = mode != nullptr ? base.systeme (mode->systeme) : nullptr;
+    const Accordage* a = s != nullptr ? accordageDe (*s, r.accordage) : nullptr;
+    const auto tonique = s != nullptr ? s->lireNote (r.tonique) : std::nullopt;
+    if (a == nullptr || ! tonique)
+        return {};
+    return ecartsDuTon (*s, *a, mode, *tonique);
 }
 }

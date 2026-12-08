@@ -13,6 +13,7 @@
   python tools/droz.py fiche-params <dossier> <params.txt>   les reglages de la fiche existent dans le plugin
   python tools/droz.py liste               tableau des plugins
   python tools/droz.py centre [--essais essais.json]      ecrit la page de l'atelier (plugins, chantiers, guide)
+  python tools/droz.py accueil [--essais essais.json]     ecrit le README : le Software Center puis la grille des plugins
   python tools/droz.py attendus [--essais essais.json]    fichiers qui ont leur place sur la page "dernier" (menage)
   python tools/droz.py catalogue [--essais essais.json]   ecrit catalogue.json, lu par le Droz Software Center
   python tools/droz.py essais <commit> <branche> <dossier> <essais.json>   range les installeurs d'essai d'un run vert
@@ -550,16 +551,42 @@ def message_a_coller() -> str:
     return m.group(1).strip() if m else ""
 
 
+def _cle_version(v: str) -> tuple:
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def version_sortie(prefixe: str, voulue: str, etiquettes: set[str] | None) -> str:
+    """La version dont l'installeur est vraiment sur la page "dernier".
+    La version de main n'y est qu'une fois sa Release <prefixe>-v<version> creee par sortie.yml. Entre la fusion et
+    la fin de la compilation (10 a 20 min), la page garde l'installeur de la version d'avant : l'annoncer ferait
+    tourner l'installeur pour rien, et le Droz Software Center dirait "Version posee : X, attendue : Y" (08/12/2026).
+    Sans acces a GitHub : la version de main."""
+    if etiquettes is None or f"{prefixe}-v{voulue}" in etiquettes:
+        return voulue
+    sorties = [t[len(prefixe) + 2:] for t in etiquettes if re.fullmatch(re.escape(prefixe) + r"-v\d+\.\d+\.\d+", t)]
+    return max(sorties, key=_cle_version) if sorties else voulue
+
+
+def etiquettes_sorties() -> set[str] | None:
+    """Etiquettes des Releases publiees (une par plugin, plus centre-v<version>). None sans acces a GitHub."""
+    releases = _api("repos/droz-lab/plugins/releases?per_page=100")
+    if not isinstance(releases, list):
+        return None
+    return {str(r.get("tag_name")) for r in releases if not r.get("draft")}
+
+
 def publies() -> list[tuple[str, dict]]:
-    """Plugins de main dont l'installeur est sur la page "dernier". Sans acces a GitHub : tous ceux de main."""
+    """Plugins de main dont l'installeur est sur la page "dernier", avec la version de cet installeur (voir
+    version_sortie). Sans acces a GitHub : tous ceux de main, a leur version de main."""
     page = _api("repos/droz-lab/plugins/releases/tags/dernier")
     poses = {f.get("name") for f in page.get("assets", [])} if isinstance(page, dict) and "assets" in page else None
+    etiquettes = etiquettes_sorties()
     out = []
     for dossier, m in metas().items():
         if dossier.startswith("_"):
             continue
         if poses is None or str(m.get("nom")).replace(" ", "-") + "-Setup.exe" in poses:
-            out.append((dossier, m))
+            out.append((dossier, {**m, "version": version_sortie(dossier, str(m.get("version")), etiquettes)}))
     return out
 
 
@@ -590,10 +617,11 @@ def cmd_catalogue(a) -> int:
             "page": f"{DEPOT}/tree/{e.get('branche')}/{e.get('chemin') or 'plugins/' + dossier}",
         })
     centre = meta_centre()
+    version_centre = version_sortie("centre", str(centre.get("version", "")), etiquettes_sorties()) if centre else ""
     catalogue = {
         "format": 1,
         "genere": datetime.datetime.now(datetime.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
-        "centre": {"version": str(centre.get("version", "")), "installeur": f"{DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE}",
+        "centre": {"version": version_centre, "installeur": f"{DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE}",
                    "page": f"{DEPOT}/releases/tag/dernier"},
         "plugins": plugins,
         "atelier": {
@@ -686,7 +714,46 @@ def cmd_centre(a) -> int:
 
 def cmd_vitrine(_) -> int:
     # Commande gardee pour les branches et les habitudes d'avant : elle ne casse rien.
-    print("Plus rien a faire : le catalogue et la page de l'atelier se refont tout seuls a chaque fusion.")
+    print("Plus rien a faire : la page d'accueil (README), le catalogue et la page de l'atelier se refont tout seuls a chaque fusion.")
+    return 0
+
+
+def cmd_accueil(a) -> int:
+    """Le README, page d'accueil du depot : le Droz Software Center, puis un seul tableau compact de tous les
+    plugins, publies et en chantier. Ecrit sur la sortie standard. `centre.yml` le pousse tout seul sur main,
+    sans PR (decision du 08/12/2026) : ne pas le modifier a la main. Rien de ce qui bouge a chaque push n'y
+    figure (ni build, ni etat du Verdict), pour que la page ne change que quand un plugin change."""
+    essais = essais_en_cours(a.essais)
+    out = ["<!-- Page ecrite par `python tools/droz.py accueil` et poussee toute seule sur main (centre.yml). Ne pas modifier a la main. -->",
+           # Page compacte (demande de Fx, 30/11) : un seul paragraphe avant le tableau et un seul apres, les
+           # lignes separees par <br>. Les lignes vides autour du tableau restent : sans elles GitHub ne le
+           # reconnait plus.
+           "# DROZ LAB",
+           "Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>",
+           f"**[Telecharger le Droz Software Center]({DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE})** (Windows) : "
+           "installe et met a jour tous les plugins d'un clic.", "",
+           "| Plugin | Version | Par | Ce que ca fait | Installer |", "|---|---|---|---|---|"]
+    vide = len(out)
+    for dossier, m in metas().items():
+        if dossier.startswith("_"):
+            continue
+        page = "FICHE.md" if (chemin(dossier) / "FICHE.md").exists() else "NOTES.md"
+        out.append(f"| **[{m.get('nom')}]({rel(dossier)}/{page})** | {m.get('version')} | {_qui(m)} | {_quoi(m)} | "
+                   f"[Windows]({lien_installeur(str(m.get('nom')))}) |")
+    for dossier, (branche, m) in sorted(plugins_en_chantier().items(), key=lambda x: str(x[1][1].get("nom")).lower()):
+        e = essais.get(dossier)
+        installer = f"[Windows]({lien_essai(e['fichier'])})" if e else "bientot"
+        out.append(f"| **[{m.get('nom')}]({DEPOT}/tree/{branche}/{m['_chemin']})** | {(e or m).get('version')} essai | {_qui(m)} | "
+                   f"{_quoi(m)} | {installer} |")
+    if len(out) == vide:
+        out.append("| - | - | - | aucun plugin pour l'instant | - |")
+    out += ["",
+            "Windows signale un editeur inconnu : \"Informations complementaires\" puis \"Executer quand meme\".<br>",
+            f"[Participer](docs/ATELIER.md) · [Ou en est l'atelier]({DEPOT}/releases/tag/dernier) · "
+            f"[Proposer une idee]({DEPOT}/issues/new?template=idee-de-plugin.yml) · [Signaler un souci]({DEPOT}/issues/new?template=souci.yml) · "
+            f"[Mac, Linux, zips]({DEPOT}/releases)", "",
+            "<sub>Signature : SignPath.io, certificat SignPath Foundation ([Code signing policy](docs/SIGNATURE.md)).</sub>"]
+    print("\n".join(out))
     return 0
 
 
@@ -929,7 +996,7 @@ def main() -> int:
     ce = sub.add_parser("centre")
     ce.add_argument("--essais", default="")
     ce.set_defaults(f=cmd_centre)
-    for nom, fonction in (("attendus", cmd_attendus),):
+    for nom, fonction in (("accueil", cmd_accueil), ("attendus", cmd_attendus)):
         sp = sub.add_parser(nom)
         sp.add_argument("--essais", default="")
         sp.set_defaults(f=fonction)

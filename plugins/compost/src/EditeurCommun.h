@@ -21,22 +21,31 @@ inline int valeur (const PluginProcessor& p, const char* id)
 
 inline constexpr int suggestionsMax = 8; // en tete du selecteur
 
-// Portee de percussion (etape V, PALIER-4.md 4.2 et 7.2) : cinq lignes, de haut en bas cymbales (crash, ride),
-// charley (ferme, ouvert, au pied), toms, caisse claire (et cercle, clap), kick. Une tete par frappe a sa date dans sa
-// case : en croix pour les cymbales et le charley (un rond pour le charley ouvert), pleine pour les peaux ; une note
-// fantome plus petite et grise. Rang de ligne -1 : instrument inconnu (pas dessine).
-inline int ligneDePercussion (int note) noexcept
+// Etape BA4 (notation standard de la batterie, comme la maquette) : une seule portee de cinq lignes, chaque instrument a
+// sa place d'usage (en pas : 0 = ligne du bas, 1 = premier interligne... 8 = ligne du haut). Pieds (kick, charley au
+// pied) hampes en bas ; mains hampes en haut. Tetes en croix pour les cymbales et le charley. Sans place : pas dessine.
+// Source des places : Weinberg, "Guidelines for Drumset Notation", Percussive Notes 1994 (repris par la plupart des
+// methodes) ; les toms suivent leur hauteur.
+inline constexpr int pasInconnu = -100;
+inline int pasDePercussion (int note) noexcept
 {
     switch (note)
     {
-        case 49: case 57: case 51: case 59: return 0;
-        case 42: case 44: case 46: return 1;
-        case 41: case 43: case 45: case 47: case 48: case 50: return 2;
-        case 37: case 38: case 39: case 40: return 3;
-        case 35: case 36: return 4;
-        default: return -1;
+        case 49: case 57: return 10;           // crash : sur la ligne supplementaire au-dessus
+        case 42: case 46: return 9;            // charley ferme, ouvert : interligne au-dessus de la ligne du haut
+        case 51: case 59: return 8;            // ride : sur la ligne du haut
+        case 50: return 7;                     // tom aigu
+        case 48: case 47: return 6;            // toms medium
+        case 37: case 38: case 39: case 40: return 5; // caisse claire, cercle, clap
+        case 45: return 4;                     // tom grave
+        case 41: case 43: return 3;            // tom basse
+        case 35: case 36: return 1;            // kick
+        case 44: return -1;                    // charley au pied
+        default: return pasInconnu;
     }
 }
+inline bool auPied (int note) noexcept { return note == 35 || note == 36 || note == 44; }
+inline bool teteEnCroix (int note) noexcept { return note == 42 || note == 44 || note == 49 || note == 57 || note == 51 || note == 59; }
 
 inline const char* nomDuRole (int partie)
 {

@@ -38,7 +38,15 @@
           { "sons": 3, "casse": "majuscule", "marque": "", "suffixe": "sus2", "degres": "2 5" },
           { "sons": 4, "casse": "majuscule", "marque": "", "suffixe": "sus4", "degres": "4 5 b7", "classique": "74" }
         ]
-      }
+      },
+      "accordages": [
+        { "id": "19-tet", "titre": "19 pas egaux : un diese vaut 1 pas, un ton 3 (do# sous reb) ; tierces majeures a -7 cents du pur, mineures a 0,2 cent, quintes 7 cents courtes",
+          "degres": "1 b2 2 b3 3 4 #4 5 b6 6 b7 7", "division": 19, "naturels": [0, 3, 6, 8, 11, 14, 17], "alteration": 1 },
+        { "id": "31-tet", "titre": "31 pas egaux : un diese vaut 2 pas, un ton 5 (do# sous reb) ; proche du mesotonique au quart de comma, tierces majeures a 0,8 cent du pur, quintes 5 cents courtes",
+          "degres": "1 b2 2 b3 3 4 #4 5 b6 6 b7 7", "division": 31, "naturels": [0, 5, 10, 13, 18, 23, 28], "alteration": 2 },
+        { "id": "juste", "titre": "Juste intonation a 5 limites sur la tonique : tierces 5/4 et 6/5, quintes 3/2 ; la quinte du ii est courte d'un comma syntonique (22 cents)",
+          "degres": "1 b2 2 b3 3 4 #4 5 b6 6 b7 7", "rapports": ["1/1", "16/15", "9/8", "6/5", "5/4", "4/3", "45/32", "3/2", "8/5", "5/3", "9/5", "15/8"] }
+      ]
     }
   ]
 }

@@ -1,5 +1,6 @@
 // Exports d'une composition : MIDI, MusicXML, rapport (paliers/PALIER-1.md, module 11 ; regles export-*).
 #include "compost/recette.h"
+#include "compost/accordage.h"
 
 #include "compost/batterie.h"
 #include "compost/ternaire.h"
@@ -475,6 +476,19 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
     const auto us = static_cast<std::uint32_t> (60000000 / r.tempo); // tempo entier de 20 a 400 : exact a la microseconde pres
     tempo.push_back ({ 0, 0, 2, 0, meta (0x51, { static_cast<std::uint8_t> (us >> 16), static_cast<std::uint8_t> (us >> 8),
                                                  static_cast<std::uint8_t> (us) }) });
+    // Etape BH (regle accordage-micro) : un accordage autre que le tempere accorde chaque touche (MTS, deux messages
+    // systeme exclusif de 64 touches) a la date 0, apres le tempo. Sans accordage : rien, l'export d'avant a l'octet.
+    {
+        int rang = 3;
+        for (const auto& m : messagesMts (ecartsDeRecette (base, r)))
+        {
+            std::vector<std::uint8_t> ev { 0xF0 };
+            const auto l = quantiteVariable (static_cast<std::uint32_t> (m.size() - 1)); // F7 compris, F0 non
+            ev.insert (ev.end(), l.begin(), l.end());
+            ev.insert (ev.end(), m.begin() + 1, m.end());
+            tempo.push_back ({ 0, 0, rang++, 0, ev });
+        }
+    }
     ecrirePiste (o, tempo, fin);
 
     // Une piste de notes. Sans "roles" : canal 1 partout (en format 1, les pistes separent deja les voix ; le canal 10
@@ -1174,6 +1188,8 @@ std::string rapport (const Base& base, const Composition& c)
     t += "Recette : " + r.titre + " ; " + r.tonique + " " + r.mode + ", style " + r.style + ", tempo "
          + std::to_string (r.tempo) + ", mesure " + nomMesure (numerateurMesure (r), denominateurMesure (r))
          + (r.mesureNum > 0 ? " (grille de " + std::to_string (r.temps) + " temps)" : std::string()) + ", graine " + std::to_string (r.graine) + "\n";
+    if (! r.accordage.empty()) // etape BH : absent en tempere (le rapport d'avant, a l'octet)
+        t += "Accordage : " + r.accordage + " (messages MTS en tete du fichier MIDI)\n";
     if (! r.styles.empty())
     {
         t += "Styles peses :";

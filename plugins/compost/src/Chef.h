@@ -94,6 +94,12 @@ constexpr int casesMax = 64;     // 16 avant l'etape Y : 8 accords, deux par mes
 constexpr int accordsMax = 8;    // longueur du cycle au plus
 constexpr int voixTable = 4;     // quatre voix realisees : la basse, puis les trois voix des accords
 constexpr int chiffrageMax = 32; // octets, zero final compris
+// Etape BH (palier 6, regle accordage-micro) : les accordages proposes, dans l'ordre du reglage "accordage" (0 : tempere,
+// aucun ecart ; les autres sont des accordages du systeme 12-tet de la base).
+constexpr const char* accordagesDuPlugin[] = { "", "19-tet", "31-tet", "juste" };
+constexpr int nbAccordages = 4;
+constexpr int classesAccordage = 12; // une table d'ecarts par classe de hauteur (le plugin joue le 12-tet)
+constexpr int fonctionMax = 8;   // etape BG : etiquette de fonction ("T", "S", "D", "Tx"), zero final compris
 
 // Une case du cycle saisie par le chef (palier 2, etape 4) : un chiffrage classique lu dans le mode ("V7"), ou vide
 // pour une case libre, tiree par la graine. Taille fixe : les reglages restent de simples valeurs.
@@ -133,6 +139,43 @@ struct ParCase
         return i >= 0 && i < accordsMax && (duree[static_cast<size_t> (i)] != 0 || motif[static_cast<size_t> (i)] != 0);
     }
 };
+
+// Etape BE (CHAINE-7.md ; regles retouche-clip, retouche-ligne) : les lignes retouchees dans Live. Un clip glisse sur la
+// fenetre donne a un role ligne les notes du clip, telles quelles ; les roles composes apres lui (le contrechant apres la
+// melodie) et la critique se refont autour. Dates en cases de la table depuis le debut du cycle ; "cases" : la longueur
+// du cycle (en cases de la table) quand elles ont ete posees. Elles ne valent que pour un cycle de cette longueur (un
+// autre cycle les laisse dormir, sans les effacer). Taille fixe : copiees avec les reglages, sans allocation.
+constexpr int notesRetoucheMax = 512;
+constexpr int rolesRetouche = 6; // basse, arpege, melodie, nappe, contrechant, batterie (rangs de partieDeRetouche)
+struct NoteRetouche
+{
+    float debut = 0.0f, fin = 0.0f;
+    std::uint8_t hauteur = 0;
+    std::uint8_t force = 85;
+    bool operator== (const NoteRetouche&) const = default;
+};
+struct LigneRetouche
+{
+    std::int16_t n = 0;
+    std::int16_t cases = 0;
+    std::array<NoteRetouche, notesRetoucheMax> notes {};
+    bool operator== (const LigneRetouche&) const = default;
+};
+struct Retouches
+{
+    std::array<LigneRetouche, rolesRetouche> lignes {};
+    bool operator== (const Retouches&) const = default;
+    bool vide() const noexcept
+    {
+        for (const auto& l : lignes)
+            if (l.n > 0)
+                return false;
+        return true;
+    }
+};
+// La partie (partieBasse...) d'un rang de retouche, et l'inverse (-1 : pas un role ligne, les accords par exemple).
+int partieDeRetouche (int rang) noexcept;
+int rangDeRetouche (int partie) noexcept;
 
 // Le rang (etape G, regle catalogue-rang) : le curseur "Commune -> Rare" en cent-milliemes de la masse du style (assez
 // fin pour retrouver une ligne rare de la liste : une part de 0,001 %).
@@ -290,6 +333,7 @@ struct Reglages
     int motif = 0;            // rang dans motifsDuPlugin (0 : plaque)
     int gateAccords = 100;    // etape Y : part de la duree de chaque frappe du motif d'accords, en centiemes (10 a 100)
     ParCase parCase;          // etape Y : duree et motif propres a chaque case du cycle
+    Retouches retouches;      // etape BE : lignes retouchees dans Live (vides : comme avant)
     bool fusion = false;    // texture : voix independantes ou fusion
     CasesSaisies cases {};  // case i du cycle : imposee (chiffrage) ou libre (vide) ; au-dela de "accords", gardees
     Choix choix;            // la progression choisie (accords), si elle vaut encore
@@ -333,6 +377,7 @@ struct Reglages
     // piste en ternaire ; swing, force des fantomes et ouverture du charley de la batterie, en centiemes. Les valeurs par
     // defaut redonnent la table d'avant.
     bool ternaire = false;
+    int accordage = 0; // etape BH : rang dans accordagesDuPlugin (0 : tempere)
     int batterieSwing = 0;
     int batterieFantomes = fantomesDefaut;
     int batterieOuverture = 0;
@@ -478,6 +523,16 @@ struct Table
     int hauteurs[casesMax][voixTable] {};   // MIDI, de la basse vers le haut
     // Etape AE : velocite des accords de chaque case, en centiemes de la velocite du role (la courbe de tension) ; 0 : 100.
     std::uint8_t nuance[casesMax] {};
+    // Etape BG (OSC) : par case, la fonction de l'accord (theorie de fonctions du style, sinon celle de Quinn : "T", "S",
+    // "D", "Tx" ; vide si aucune ou systeme sans fonctions) et sa tension sur la courbe de la piece, en centiemes (0 a
+    // 100, calculee meme quand la tension ne pilote pas les velocites).
+    char fonctions[casesMax][fonctionMax] {};
+    // Etape BH (regle accordage-micro) : l'accordage de la table et l'ecart de chaque classe de hauteur, en cents, dans
+    // le ton de la partie (compost::ecartsDuTon). accordage = 0 : tempere, tout a 0. Les pupitres le recoivent avec la
+    // table : tout l'ensemble joue le meme accordage, celui du chef.
+    int accordage = 0;
+    float ecarts[classesAccordage] {};
+    std::uint8_t tension[casesMax] {};
     // Etape AF : ornements d'accords. Par case, les voix des accords que les frappes du motif ne jouent pas (bit v = voix
     // v : la voix du haut d'un accord ornemente) ; la ligne "ornements" les joue a leur place, ornement compris, avec les
     // notes ajoutees. Dates en cases comme les autres lignes, force du motif (la nuance de la case s'y applique a la

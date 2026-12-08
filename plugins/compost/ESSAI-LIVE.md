@@ -256,3 +256,16 @@ son canal, et que le device Max le choisit.
 
 Noter : le jeu qui sonne le mieux, la place (dessous, dessus), s'il gene la melodie, un reglage qui manque (densite,
 registre en octaves, imitation de la melodie, contrechant propre a chaque partie de la forme ?).
+
+## Etape BH : micro-tonalite (0.1.43, a faire dans le Set de test)
+
+Un synthe MPE sur la piste qui recoit le chef (Live : Wavetable ou Drift, "MPE" allume dans le menu de l'appareil ; ou
+Vital, Surge XT). Compost en Chef, Sortie "Tous les roles" ou "Son role" (Accords), Ecoute a 0.
+1. Preferences (roue) > Accordage = Juste, Sortie micro-tonale = MPE. Lecture.
+   - [ ] Les accords tenus sonnent plus "calmes" (moins de battements) qu'en Tempere ? Le ii est-il plus dur ?
+   - [ ] Aucune note pendue a l'arret, au saut de boucle, en repassant en Tempere ?
+2. Accordage = 19 pas, puis 31 pas : comparer avec Tempere sur la meme boucle.
+3. Une piste Basse (pupitre) sur un synthe mono sans MPE : Sortie micro-tonale = Molette par canal.
+   - [ ] La basse est-elle juste ? (Un synthe dont la molette n'est pas a +/-2 : le regler a 2.)
+4. A noter : quel accordage garder pour un live, et si un clip glisse devrait garder l'accordage.
+Ecoute sans Live : `recettes/ecoute/mp3/bh-accordages.mp3` (la meme boucle tempere, 19 pas, 31 pas, juste).

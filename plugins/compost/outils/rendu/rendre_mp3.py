@@ -12,6 +12,8 @@
 # desaccordees ; elle ne prend plus le timbre des accords.
 # Etape AO : le contrechant (canal 6) a un timbre de cor doux : harmoniques impaires, attaque moyenne (40 ms), tenu,
 # sous la melodie pour qu'on distingue les deux lignes.
+# Etape BH : les messages MTS d'accordage de notes (F0 7F <dev> 08 02, ecrits par l'export avec "export.accordage" ou
+# --accordage) donnent a chaque touche sa hauteur exacte ; sans MTS, le tempere comme avant.
 import subprocess, sys, tempfile, wave
 import mido, numpy as np
 
@@ -100,6 +102,7 @@ def rendre(chemin, tours=1):
     ouvertes, notes, t = {}, [], 0.0
     gains = {}  # etape AK : canal -> [(date, gain)] des CC 7 et 11
     molettes, etendues, rpn = {}, {}, {}  # etape AM : canal -> [(date, valeur)] ; etendue ; RPN choisi (101, 100)
+    accord = {}  # etape BH : touche -> hauteur MIDI exacte (MTS)
     for msg in m:  # temps en secondes (tempo du fichier)
         t += msg.time
         if msg.type == 'control_change' and msg.control in (7, 11):
@@ -108,6 +111,12 @@ def rendre(chemin, tours=1):
             rpn.setdefault(msg.channel, [127, 127])[0 if msg.control == 101 else 1] = msg.value
         if msg.type == 'control_change' and msg.control == 6 and rpn.get(msg.channel) == [0, 0]:
             etendues[msg.channel + 1] = max(1, msg.value)
+        if msg.type == 'sysex' and len(msg.data) >= 6 and msg.data[0] == 0x7F and msg.data[2] == 0x08 and msg.data[3] == 0x02:
+            octets = msg.data[6:]
+            for i in range(0, min(len(octets), 4 * msg.data[5]) - 3, 4):
+                k, xx, yy, zz = octets[i:i + 4]
+                if (xx, yy, zz) != (127, 127, 127):
+                    accord[k] = xx + ((yy << 7) | zz) / 16384.0
         if msg.type == 'pitchwheel':
             molettes.setdefault(msg.channel + 1, []).append((t, msg.pitch))  # mido : -8192 a 8191
         if msg.type == 'note_on' and msg.velocity > 0:
@@ -134,7 +143,7 @@ def rendre(chemin, tours=1):
     pistes = {}  # un tampon par canal : le gain des CC s'y applique
     for d, f, c, h, v in notes:
         fac = facteurs[c][int(d * SR):] if c in facteurs else None
-        x = frappe(h, v) if c == 10 else note(440.0 * 2 ** ((h - 69) / 12), f - d + 0.02, c, v, fac)
+        x = frappe(h, v) if c == 10 else note(440.0 * 2 ** ((accord.get(h, h) - 69) / 12), f - d + 0.02, c, v, fac)
         i = int(d * SR)
         b = pistes.setdefault(c, np.zeros(n))
         b[i:i + len(x)] += x[:max(0, n - i)]

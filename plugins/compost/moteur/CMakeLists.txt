@@ -58,7 +58,9 @@ add_library(compost_moteur STATIC
   src/critique.cpp
   src/messages.cpp
   src/bend.cpp
+  src/accordage.cpp
   src/grille.cpp
+  src/retouche.cpp
   include/compost/savoir.h
   include/compost/hauteurs.h
   include/compost/gammes.h
@@ -85,6 +87,7 @@ add_library(compost_moteur STATIC
   include/compost/messages.h
   include/compost/bend.h
   include/compost/grille.h
+  include/compost/retouche.h
   include/compost/version.h)
 add_library(compost::moteur ALIAS compost_moteur)
 target_include_directories(compost_moteur PUBLIC include)
@@ -133,9 +136,11 @@ add_executable(compost_moteur_tests
   tests/critique_tests.cpp
   tests/messages_tests.cpp
   tests/bend_tests.cpp
+  tests/accordage_tests.cpp
   tests/nappe_tests.cpp
   tests/contrechant_tests.cpp
   tests/grille_tests.cpp
+  tests/retouche_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -262,3 +267,17 @@ add_executable(compost_moteur_contrechant_mesures tests/contrechant_mesures.cpp)
 target_link_libraries(compost_moteur_contrechant_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_contrechant_mesures
   COMMAND compost_moteur_contrechant_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures des accordages (chaine 7, etape BH ; regle 17) : ecart au pur des tierces et quintes des accords, par accordage.
+add_executable(compost_moteur_accordage_mesures tests/accordage_mesures.cpp)
+target_link_libraries(compost_moteur_accordage_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_accordage_mesures
+  COMMAND compost_moteur_accordage_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+set_target_properties(compost_moteur_accordage_mesures PROPERTIES FOLDER "plugins/compost")
+
+# Mesures des retouches faites dans Live (chaine 7, etape BE ; regle 17) : clips relus, accords reconnus, notes retrouvees.
+add_executable(compost_moteur_retouche_mesures tests/retouche_mesures.cpp)
+target_link_libraries(compost_moteur_retouche_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_retouche_mesures
+  COMMAND compost_moteur_retouche_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+set_target_properties(compost_moteur_retouche_mesures PROPERTIES FOLDER "plugins/compost")

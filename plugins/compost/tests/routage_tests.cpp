@@ -11,6 +11,7 @@
 #include "compost/critique.h"
 #include "compost/recette.h"
 #include "compost/batterie.h"
+#include "compost/retouche.h" // etape BE
 
 #include <cstring>
 
@@ -23,6 +24,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <random>
 #include <set>
@@ -2617,9 +2619,11 @@ void retoursB()
                 const auto fin = juce::Time::getMillisecondCounter() + 20000;
                 while (! sel.relever() && juce::Time::getMillisecondCounter() < fin)
                     juce::Thread::sleep (10);
+                // Etape BA4 : un emprunt qui ne tient pas dans la rangee reste joignable par le menu "+N".
                 bool tout = true;
+                auto& autres = sel.boutonAutresEmprunts();
                 for (auto* enfant : sel.getChildren())
-                    tout = tout && enfant->isVisible();
+                    tout = tout && (enfant->isVisible() || enfant == &autres || autres.isVisible());
                 const bool separes = cycle != nullptr && ! cycle->getBounds().intersects (sel.getBounds())
                                      && editeur->contenuInterne().getLocalBounds().contains (sel.getBounds()) && cycle->getHeight() >= 200;
                 // Etape WB : le selecteur est un bandeau sous la partition, le cadre du bas reste (plus de double fenetre).
@@ -6680,7 +6684,7 @@ void etapeXM()
             // Le detail : on clique le nom de la macro 8 (page Melodie : Mouvement, deux reglages).
             p.lesMacros().choisirPage (2);
             bande.actualiser();
-            const auto nom = bande.potard (7).getBounds().getCentre().translated (0, 30); // etape BA1 : le nom sous le potard
+            const auto nom = bande.potard (7).getBounds().getCentre().translated (36, 0); // etape BA4 : le nom a droite du potard
             const int sous = bande.macroSous (nom);
             bande.ouvrir (sous);
             bande.actualiser();
@@ -7679,8 +7683,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.34.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.34.0 (etape BB)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.36.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.36.0 (etape BH)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -10328,7 +10332,7 @@ void etapeAO()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 110 && idDe (99) == "nappe" && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+        const bool rangs = params.size() == 112 && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
                            && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
                            && idDe (109) == "contrechant_contraire";
         bool hors = true;
@@ -10620,7 +10624,7 @@ void etapeBA1()
         editeur->boutonPreferences().onClick();
         ok = ok && panneau.isVisible() && panneau.getY() >= editeur->boutonPreferences().getBottom()
              && panneau.getRight() == editeur->boutonPreferences().getRight() && editeur->boutonAssigner().getParentComponent() == &panneau
-             && panneau.getNumChildComponents() == 7 && editeur->bandeMacros().getBounds() == avant; // etape BA2 : + Partition
+             && panneau.getNumChildComponents() == 11 && editeur->bandeMacros().getBounds() == avant; // etape BA2 : + Partition ; etape BG : + OSC et son adresse ; etape BH : + Accordage et Sortie micro-tonale
         for (auto* x : panneau.getChildren())
             ok = ok && x->isVisible() && panneau.getLocalBounds().contains (x->getBounds());
         ecrire (*ed, "compost-ba1-preferences-100.png", 2.0f);
@@ -10637,7 +10641,7 @@ void etapeBA1()
         bande.actualiser();
         bool ok = m.nomDe (0) == "Macro 1" && bande.potard (7).isVisible() && bande.boutonAnnuler().isVisible()
                   && bande.boutonAnnuler().getX() > bande.boutonDe().getRight() && bande.potard (7).getRight() < bande.boutonDe().getX();
-        const auto sous = bande.macroSous (bande.potard (2).getBounds().getCentre().translated (0, 30));
+        const auto sous = bande.macroSous (bande.potard (2).getBounds().getCentre().translated (36, 0)); // etape BA4 : a droite
         ok = ok && sous == 2;
         bande.replier (true);
         editeur->adapter();
@@ -10711,7 +10715,7 @@ void etapeBA1()
             int visibles = 0;
             for (auto* x : e->panneauPreferences().getChildren())
                 visibles += x->isVisible() ? 1 : 0;
-            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 5;
+            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 8; // etape BG : + OSC et son adresse ; etape BH : + Sortie micro-tonale
             e->ouvrirPreferences (false);
             for (const float k : { 0.75f, 1.0f, 1.5f })
             {
@@ -10840,10 +10844,17 @@ void etapeBA2()
         verifier (ok, "etape BA2 : sept portees par registre, hampes et ligatures, x M S autour du nom, Clip au bout, notes dans leur portee",
                   juce::String (cycle.hampesDessinees) + " hampes, " + juce::String (cycle.ligaturesDessinees) + " ligatures");
         ecrire (*ed, "compost-ba2-chef-100.png", 2.0f);
+        // Etape BA4 : batterie en notation standard, aucune tete qui en touche une autre ; mesures de la partition.
+        const auto* rb = geo.rangeeDe (partieBatterie);
+        verifier (rb != nullptr && cycle.batterieDessinee > 0 && cycle.chevauchementsBatterie == 0 && rb->ecart >= 6.0f,
+                  "etape BA4 : batterie en notation standard, sans chevauchement",
+                  juce::String (cycle.batterieDessinee) + " frappes, " + juce::String (cycle.chevauchementsBatterie) + " chevauchements");
+        std::printf ("  MESURE etape BA4 : partition %d px, interligne %.2f, case %.0f px, batterie %.1f\n", cycle.getHeight(),
+                     static_cast<double> (geo.interligne), static_cast<double> (geo.largeurCase), rb != nullptr ? static_cast<double> (rb->ecart) : 0.0);
     }
 
     // Voix seule en grand (chef) : clic sur le nom ; une autre : y passer ; reclic : tout deplier. La taille des signes ne
-    // change pas au-dela de 6 points d'interligne.
+    // change pas au-dela de Cycle::interligneSeule points d'interligne (12, etape BA4).
     {
         const auto nomDe = [&] (int role)
         {
@@ -10860,7 +10871,7 @@ void etapeBA2()
         dessiner (*ed);
         auto geo = cycle.geometrie (t);
         bool ok = cycle.voixSeule() == partieMelodie && cycle.porteesDessinees == 1 && cycle.porteesRepliees == nbRoles - 1
-                  && geo.interligne <= 6.0f && p.roleAfficheVu() == partieMelodie;
+                  && geo.interligne <= Cycle::interligneSeule && p.roleAfficheVu() == partieMelodie;
         ecrire (*ed, "compost-ba2-chef-melodie-seule.png", 2.0f);
         cliquer (nomDe (partieBasse));
         dessiner (*ed);
@@ -11059,7 +11070,8 @@ void etapeBA3()
         bool ok = panneau.isVisible() && ! chiffrage.isEmpty() && panneau.getY() >= chiffrage.getBottom() && panneau.getY() <= chiffrage.getBottom() + 4
                   && zone (cycle).contains (panneau.getBoundsInParent()) && zone (cycle) == avant && zone (editeur->selecteurOuvert()) == sel
                   && editeur->selecteurOuvert().menuDuree().isVisible() && panneau.isParentOf (&editeur->selecteurOuvert().menuDuree())
-                  && editeur->selecteurOuvert().nbDuMode() == 7 && Selecteur::hauteur == 110;
+                  && editeur->selecteurOuvert().nbDuMode() == 7 && Selecteur::hauteur == 52
+                  && panneau.isParentOf (editeur->selecteurOuvert().boutonSuggestion (0)) == (editeur->selecteurOuvert().nbSuggestions() > 0); // etape BA4
         dessiner (*ed);
         ecrire (*ed, "compost-ba3-case.png", 2.0f);
         editeur->selecteurOuvert().fermer();
@@ -11221,12 +11233,16 @@ void etapeBB()
         return;
     }
     editeur->adapter();
-    editeur->suivreGrille();
     auto& champ = editeur->champGrille();
     const auto partition = editeur->cycleInterne().getBoundsInParent();
-    verifier (champ.isVisible() && champ.getY() > partition.getBottom() && champ.getY() - partition.getBottom() < 40
+    // Etape BA4 : ferme par defaut (aucune bande sous la partition) ; le bouton "Grille" l'ouvre sur la rangee des chiffrages.
+    verifier (! champ.isVisible() && editeur->boutonDeLaGrille().isVisible() && partition.contains (editeur->boutonDeLaGrille().getBounds()),
+              "etape BA4 : grille fermee par defaut, son bouton au coin de la partition");
+    editeur->boutonDeLaGrille().onClick();
+    editeur->suivreGrille();
+    verifier (champ.isVisible() && partition.contains (champ.getBounds()) && champ.getY() - partition.getY() < 12
                   && champ.getText() == p.grilleTexte(),
-              "etape BB : champ de la grille sous la partition, rempli par le cycle", champ.getBounds().toString() + " " + champ.getText());
+              "etape BB : champ de la grille sur la rangee des chiffrages, rempli par le cycle", champ.getBounds().toString() + " " + champ.getText());
     ecrire (*ed, "compost-bb-chef-100.png", 2.0f);
     {
         // Entree sur la grille telle qu'elle joue : rien n'est pose (une case libre le reste).
@@ -11256,7 +11272,9 @@ void etapeBB()
               editeur->messageGrille());
     ecrire (*ed, "compost-bb-refus.png", 2.0f);
     champ.onEscapeKey();
-    verifier (editeur->messageGrille().isEmpty() && champ.getText() == p.grilleTexte(), "etape BB : Echap revient au cycle joue");
+    verifier (editeur->messageGrille().isEmpty() && champ.getText() == p.grilleTexte() && ! editeur->grilleEstOuverte(),
+              "etape BB : Echap revient au cycle joue (et referme la grille, etape BA4)", champ.getText() + " / " + p.grilleTexte());
+    editeur->ouvrirGrille (true);
     for (const float k : { 0.75f, 1.5f })
     {
         editeur->choisirEchelle (k);
@@ -11274,7 +11292,7 @@ void etapeBB()
     if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
     {
         e->adapter();
-        verifier (! e->champGrille().isVisible(), "etape BB : pas de grille sur un pupitre");
+        verifier (! e->champGrille().isVisible() && ! e->boutonDeLaGrille().isVisible(), "etape BB : pas de grille sur un pupitre");
         for (const float k : { 0.75f, 1.0f, 1.5f })
         {
             e->choisirEchelle (k);
@@ -11560,7 +11578,7 @@ void etapeBD()
         verifier (d && avertissement.contains (juce::String::fromUTF8 ("durées")), "etape BD : recette d'un cycle a durees par case, avertissement",
                   avertissement + erreur);
 
-        // Refus : mode hors du plugin, champ inconnu, fichier .mid : rien ne change, le message le dit.
+        // Refus : mode hors du plugin, champ inconnu, clip .mid abime (etape BE : il se relit, celui-ci est illisible) : rien ne change.
         const auto avant = recette (q, 97.0, 3, 4);
         const auto f2 = dossier.getChildFile ("faux.json");
         f2.replaceWithText (juce::String (a).replace ("\"tempo\"", "\"tempox\""));
@@ -11568,8 +11586,8 @@ void etapeBD()
         const auto f3 = dossier.getChildFile ("clip.mid");
         f3.replaceWithText ("x");
         const auto o3 = ouvrir (q, f3);
-        verifier (! o2.ok && o2.message.contains ("tempox") && ! o3.ok && o3.message.contains ("BE") && recette (q, 97.0, 3, 4) == avant,
-                  "etape BD : recette fausse et clip MIDI refuses avec un message, chef inchange", o2.message + " / " + o3.message);
+        verifier (! o2.ok && o2.message.contains ("tempox") && ! o3.ok && o3.message.contains ("MIDI") && recette (q, 97.0, 3, 4) == avant,
+                  "etape BD : recette fausse et clip MIDI abime refuses avec un message, chef inchange", o2.message + " / " + o3.message);
 
         // Ce que le chef ne porte pas est nomme (deux sections, notes imposees).
         const auto f4 = dossier.getChildFile ("deux.json");
@@ -11652,6 +11670,1262 @@ void etapeBD()
     dossier.deleteRecursively();
 }
 
+// Etape BE (CHAINE-7.md ; regles retouche-*) : un clip retouche dans Live, relu par le chef. Aller-retour (regle 21) :
+// chaque ligne exportee par Clip puis relue redonne la meme ligne ; les accords relus redonnent les memes cases et les
+// memes voix ; une melodie changee est jouee telle quelle et le contrechant se refait autour ; etat sauve et relu ;
+// annuler ; refus nommes (pupitre, fichier abime, le clip que la fenetre vient d'exporter).
+void etapeBE()
+{
+    using namespace compost_plugin;
+    const auto dossier = juce::File::createTempFile ("compost-be");
+    dossier.createDirectory();
+    const auto poser = [] (PluginProcessor& p, const char* id, float valeur)
+    {
+        if (auto* x = p.apvts.getParameter (id))
+            x->setValueNotifyingHost (x->convertTo0to1 (valeur));
+    };
+    // Une copie du clip, comme Live l'exporte (un autre fichier), eventuellement changee.
+    const auto copie = [&dossier] (const juce::File& f, const juce::String& nom, std::function<void (juce::MidiMessageSequence&)> changer = {})
+    {
+        juce::FileInputStream in (f);
+        juce::MidiFile m;
+        m.readFrom (in);
+        juce::MidiFile out;
+        out.setTicksPerQuarterNote (m.getTimeFormat());
+        for (int k = 0; k < m.getNumTracks(); ++k)
+        {
+            juce::MidiMessageSequence s (*m.getTrack (k));
+            if (changer)
+                changer (s);
+            out.addTrack (s);
+        }
+        const auto cible = dossier.getChildFile (nom);
+        cible.deleteFile();
+        juce::FileOutputStream o (cible);
+        out.writeTo (o);
+        o.flush();
+        return cible;
+    };
+    const auto notes = [] (const Table& t, int partie) { return notesDeLigne (t, partie, 4.0, 1); };
+    const auto memes = [] (const std::vector<compost::NoteRythmee>& a, const std::vector<compost::NoteRythmee>& b)
+    {
+        if (a.size() != b.size() || a.empty())
+            return false;
+        for (size_t k = 0; k < a.size(); ++k)
+            if (a[k].hauteur != b[k].hauteur || std::abs (a[k].debut - b[k].debut) > 2.0e-3 || std::abs (a[k].fin - b[k].fin) > 2.0e-3)
+                return false;
+        return true;
+    };
+
+    PluginProcessor p;
+    poser (p, "basse_jeu", 2.0f);     // une basse posee
+    poser (p, "melodie_densite", 3.0f); // croches
+    poser (p, "accords", 4.0f);
+    verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+    p.rafraichirTableAffichee();
+    const Table avant = p.tableAffichee();
+    juce::String m;
+
+    // 1. Aller-retour de chaque ligne : Clip, copie, relue : la meme ligne.
+    for (const auto& [role, nom] : { std::pair { PluginProcessor::roleBasse, "basse" }, std::pair { PluginProcessor::roleArpege, "arpege" },
+                                      std::pair { PluginProcessor::roleMelodie, "melodie" }, std::pair { PluginProcessor::roleNappe, "nappe" },
+                                      std::pair { PluginProcessor::roleContrechant, "contrechant" },
+                                      std::pair { PluginProcessor::roleBatterie, "batterie" } })
+    {
+        const auto f = p.ecrireClip (role);
+        const auto g = copie (f, juce::String ("live-") + nom + ".mid");
+        const bool ok = p.retoucherClip (g, PluginProcessor::roleAccords, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        verifier (ok && memes (notes (p.tableAffichee(), role), notes (avant, role)),
+                  (std::string ("etape BE : ") + nom + " exportee puis relue, meme ligne").c_str(), m);
+        p.oublierRetouches (-1);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+    }
+
+    // 2. Le clip que la fenetre vient d'exporter n'est pas repris ; un pupitre renvoie au chef ; un fichier abime est
+    //    refuse sans rien changer.
+    {
+        const auto f = p.ecrireClip (PluginProcessor::roleMelodie);
+        verifier (! p.retoucherClip (f, PluginProcessor::roleAccords, m) && p.retouchesCourantes().vide(), "etape BE : le clip exporte n'est pas relu", m);
+        const auto abime = dossier.getChildFile ("abime.mid");
+        abime.replaceWithText ("MThd pas un clip");
+        verifier (! p.retoucherClip (abime, PluginProcessor::roleAccords, m) && p.retouchesCourantes().vide() && m.isNotEmpty(),
+                  "etape BE : clip abime refuse, message", m);
+        PluginProcessor pupitre;
+        poser (pupitre, "mode", 1.0f);
+        verifier (! pupitre.retoucherClip (copie (f, "pupitre.mid"), PluginProcessor::roleMelodie, m) && m.contains ("chef"),
+                  "etape BE : un pupitre renvoie au chef", m);
+    }
+
+    // 3. Une melodie changee dans Live (une tierce plus haut sur la deuxieme moitie) : jouee telle quelle, le contrechant
+    //    se refait autour ; l'etat la garde ; annuler revient a la piece d'avant.
+    {
+        const auto f = p.ecrireClip (PluginProcessor::roleMelodie);
+        const double moitie = avant.cases * noiresParCase (avant, 4.0) / 2.0;
+        const auto g = copie (f, "melodie-changee.mid", [moitie] (juce::MidiMessageSequence& s) {
+            for (int i = 0; i < s.getNumEvents(); ++i)
+            {
+                auto& e = s.getEventPointer (i)->message;
+                if (e.isNoteOnOrOff() && e.getTimeStamp() >= moitie * 960.0 - 1.0)
+                    e.setNoteNumber (juce::jlimit (0, 127, e.getNoteNumber() + 3));
+            }
+        });
+        const bool ok = p.retoucherClip (g, PluginProcessor::roleAccords, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        const auto relu = compost::separerRoles (compost::lireClip ([&] { juce::MemoryBlock b; g.loadFileAsData (b);
+            return std::vector<std::uint8_t> (static_cast<const std::uint8_t*> (b.getData()), static_cast<const std::uint8_t*> (b.getData()) + b.getSize()); }()), "accords");
+        std::vector<compost::NoteRythmee> attendues;
+        if (relu.size() == 1)
+            for (const auto& x : relu[0].notes)
+                attendues.push_back ({ x.debut, x.fin, 0, x.hauteur, x.force });
+        const auto jouee = notes (p.tableAffichee(), PluginProcessor::roleMelodie);
+        verifier (ok && relu.size() == 1 && relu[0].role == "melodie" && memes (jouee, attendues) && ! memes (jouee, notes (avant, PluginProcessor::roleMelodie)),
+                  "etape BE : melodie changee dans Live, jouee telle quelle", m);
+        verifier (! memes (notes (p.tableAffichee(), PluginProcessor::roleContrechant), notes (avant, PluginProcessor::roleContrechant)),
+                  "etape BE : le contrechant se refait autour de la melodie retouchee");
+        verifier (m.contains (juce::String::fromUTF8 ("Mélodie")), "etape BE : le message nomme le role", m);
+        // Etat sauve et relu : la retouche reste.
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+        verifier (q.chef().attendre (20000), "etape BE : le chef compose");
+        q.rafraichirTableAffichee();
+        verifier (q.retouchesCourantes() == p.retouchesCourantes() && memes (notes (q.tableAffichee(), PluginProcessor::roleMelodie), jouee),
+                  "etape BE : retouche gardee dans l'etat");
+        // Un etat abime : la ligne illisible est oubliee, rien ne plante.
+        auto arbre = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize())));
+        arbre.getChildWithName ("CASES").setProperty ("rt2", "4|0 x 60 80;1 2", nullptr);
+        juce::MemoryBlock abime;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), abime);
+        PluginProcessor r;
+        r.setStateInformation (abime.getData(), static_cast<int> (abime.getSize()));
+        verifier (r.retouchesCourantes().vide(), "etape BE : ligne retouchee illisible dans l'etat : oubliee");
+        // Annuler.
+        verifier (p.peutAnnulerRetouche() && p.annulerRetouche() && p.retouchesCourantes().vide() && ! p.peutAnnulerRetouche(),
+                  "etape BE : annuler la retouche");
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        verifier (memes (notes (p.tableAffichee(), PluginProcessor::roleMelodie), notes (avant, PluginProcessor::roleMelodie)),
+                  "etape BE : apres annulation, la melodie d'avant");
+    }
+
+    // 4. Les accords : le clip Accords relu redonne les memes chiffrages (cases imposees) et les memes voix ; un accord
+    //    change dans Live est reconnu et la conduite se refait.
+    {
+        const auto f = p.ecrireClip (PluginProcessor::roleAccords);
+        const bool ok = p.retoucherClip (copie (f, "accords.mid"), PluginProcessor::roleMelodie, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        const auto& t = p.tableAffichee();
+        bool memesAccords = t.cases == avant.cases && t.cases > 0;
+        juce::String vu;
+        for (int k = 0; k < t.cases; ++k)
+        {
+            memesAccords = memesAccords && std::string (t.chiffrages[k]) == std::string (avant.chiffrages[k]);
+            for (int v = 1; v < voixTable; ++v)
+                memesAccords = memesAccords && t.hauteurs[k][v] == avant.hauteurs[k][v];
+            vu << avant.chiffrages[k] << "/" << t.chiffrages[k] << " ";
+        }
+        const auto cs = p.casesSaisies();
+        verifier (ok && memesAccords && cs[0][0] != 0 && m.contains (juce::String::fromUTF8 ("notes imposées")),
+                  "etape BE : accords exportes puis relus, memes accords et memes voix (cases imposees)", m + " / " + vu);
+        // Le premier accord change : toutes ses notes un ton plus haut (un autre accord du mode, ou d'emprunt).
+        const double npc = noiresParCase (avant, 4.0);
+        const int l0 = longueurDe (avant, 0);
+        const auto g = copie (f, "accords-changes.mid", [npc, l0] (juce::MidiMessageSequence& s) {
+            for (int i = 0; i < s.getNumEvents(); ++i)
+            {
+                auto& e = s.getEventPointer (i)->message;
+                if (e.isNoteOnOrOff() && e.getTimeStamp() < l0 * npc * 960.0 - 1.0)
+                    e.setNoteNumber (juce::jlimit (0, 127, e.getNoteNumber() + 2));
+            }
+        });
+        const bool ok2 = p.retoucherClip (g, PluginProcessor::roleMelodie, m);
+        verifier (p.chef().attendre (20000), "etape BE : le chef compose");
+        p.rafraichirTableAffichee();
+        verifier (ok2 && std::string (p.tableAffichee().chiffrages[0]) != std::string (avant.chiffrages[0]),
+                  "etape BE : un accord change dans Live est reconnu", m + " : " + juce::String (avant.chiffrages[0]) + " -> " + juce::String (p.tableAffichee().chiffrages[0]));
+        verifier (p.annulerRetouche() && p.casesSaisies() == cs, "etape BE : annuler revient aux cases d'avant la derniere retouche");
+    }
+
+    // 5. L'editeur : glisser le clip sur la fenetre fait la meme chose, et le message s'affiche. Captures avant / apres a 75,
+    //    100 et 150 % (COMPOST_CAPTURE = dossier), chef et pupitre.
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const char* prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.suivreGrille();
+            e.cycleInterne().actualiser();
+            ecrire (c, (std::string (prefixe) + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png"))).c_str(),
+                    k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        if (e == nullptr)
+        {
+            verifier (false, "etape BE : editeur");
+            return;
+        }
+        e->adapter();
+        echelles (*e, *ed, "compost-be-chef-avant");
+        const auto f = p.ecrireClip (PluginProcessor::roleMelodie);
+        verifier (! e->isInterestedInFileDrag (juce::StringArray (f.getFullPathName())), "etape BE : la fenetre ignore le clip qu'elle exporte");
+        const auto g = copie (f, "glisse.mid");
+        verifier (e->isInterestedInFileDrag (juce::StringArray (g.getFullPathName())) && ! e->isInterestedInFileDrag (juce::StringArray ("x.wav")),
+                  "etape BE : la fenetre accepte un clip .mid");
+        e->fileDragEnter (juce::StringArray (g.getFullPathName()), 10, 10);
+        ecrire (*ed, "compost-be-survol.png", 1.0f);
+        e->fileDragExit (juce::StringArray (g.getFullPathName()));
+        verifier (e->deposerClip (g) && e->messageRetouche().startsWith ("Retouche") && ! p.retouchesCourantes().vide(),
+                  "etape BE : clip glisse sur la fenetre, relu", e->messageRetouche());
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        e->cycleInterne().actualiser();
+        verifier (e->cycleInterne().boutonRetouche().isVisible(), "etape BE : bouton Annuler la retouche visible");
+        echelles (*e, *ed, "compost-be-chef-apres");
+        if (e->cycleInterne().boutonRetouche().onClick) // triggerClick passe par la boucle de messages
+            e->cycleInterne().boutonRetouche().onClick();
+        verifier (p.retouchesCourantes().vide(), "etape BE : le bouton annule la retouche");
+        p.chef().attendre (20000);
+        p.editorBeingDeleted (ed.get());
+    }
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            echelles (*e, *edP, "compost-be-pupitre-avant");
+            const auto g = copie (p.ecrireClip (PluginProcessor::roleMelodie), "pupitre-glisse.mid");
+            verifier (! e->deposerClip (g) && e->messageRetouche().contains ("chef"), "etape BE : pupitre, le message renvoie au chef", e->messageRetouche());
+            echelles (*e, *edP, "compost-be-pupitre-apres");
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+    dossier.deleteRecursively();
+}
+
+// Etape BF (CHAINE-7.md, palier 6, question 4 a) : les presets. Sauver, rappeler, renommer (tous les roles ou un role),
+// presets d'usine par style, identifiants stables, lecture tolerante d'un preset d'avant ; editeur et captures.
+bool presetsUsineValides (PluginProcessor&, juce::String&);
+void etapeBF()
+{
+    using namespace compost_plugin;
+    const auto dossier = juce::File::createTempFile ("compost-bf");
+    dossier.createDirectory();
+    const auto poser = [] (PluginProcessor& p, const char* id, float valeur)
+    {
+        if (auto* x = p.apvts.getParameter (id))
+            x->setValueNotifyingHost (x->convertTo0to1 (valeur));
+    };
+    const auto lire = [] (PluginProcessor& p, const char* id)
+    {
+        auto* x = p.apvts.getParameter (id);
+        return x != nullptr ? x->convertFrom0to1 (x->getValue()) : -1.0f;
+    };
+    const auto table = [] (PluginProcessor& p)
+    {
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        return p.tableAffichee();
+    };
+    const auto memesAccords = [] (const Table& a, const Table& b)
+    {
+        if (a.cases != b.cases || a.cases <= 0)
+            return false;
+        for (int i = 0; i < a.cases; ++i)
+            if (std::string (a.chiffrages[i]) != std::string (b.chiffrages[i]))
+                return false;
+        return true;
+    };
+    juce::String m;
+
+    // 1. Usine : douze presets, un par etiquette de style, identifiants stables a vie ; chaque reglage nomme se lit.
+    {
+        const auto u = PluginProcessor::presetsUsine();
+        const char* attendus[] = { "usine-pop-rock", "usine-jazz", "usine-blues", "usine-latin", "usine-folk", "usine-soul-funk",
+                                   "usine-classique", "usine-electro", "usine-hip-hop", "usine-reggae", "usine-metal", "usine-punk" };
+        bool ok = u.size() == std::size (attendus) && static_cast<int> (u.size()) == nbStylesPeses;
+        for (size_t k = 0; ok && k < u.size(); ++k)
+            ok = u[k].id == attendus[k] && u[k].usine && u[k].portee == PluginProcessor::presetTous;
+        verifier (ok, "etape BF : douze presets d'usine, identifiants stables");
+        PluginProcessor p;
+        verifier (presetsUsineValides (p, m), "etape BF : chaque reglage d'usine se lit", m);
+    }
+
+    // 2. Tous les roles : sauve, change, rappele : memes reglages, memes cases, meme table ; ce qui tient a l'instance
+    //    (sortie, taille) n'est ni ecrit ni change.
+    {
+        PluginProcessor p;
+        p.choisirDossierPresets (dossier);
+        poser (p, "tonique", 2.0f);
+        poser (p, "motif", 12.0f);
+        poser (p, "basse_jeu", 5.0f);
+        poser (p, "poids_jazz", 0.6f);
+        verifier (p.saisirCase (1, "VI", m, false), "etape BF : une case imposee", m);
+        const auto avant = table (p);
+        const auto cases = p.casesSaisies();
+        juce::File f;
+        verifier (p.sauverPreset (juce::String::fromUTF8 ("Mon morceau é"), PluginProcessor::presetTous, false, m, &f) && f.existsAsFile(),
+                  "etape BF : preset de tous les roles sauve", m);
+        const auto texte = f.loadFileAsString();
+        verifier (texte.contains ("COMPOST_PRESET") && texte.contains ("portee=\"tous\"") && ! texte.contains ("id=\"mode\"")
+                      && ! texte.contains ("id=\"sortie\"") && ! texte.contains ("largeur="),
+                  "etape BF : le fichier ne garde rien de l'instance");
+        verifier (p.presetCourant() == juce::String::fromUTF8 ("Mon morceau é"), "etape BF : le preset sauve devient le courant");
+        poser (p, "tonique", 7.0f);
+        poser (p, "motif", 0.0f);
+        poser (p, "basse_jeu", 0.0f);
+        poser (p, "sortie", 1.0f);
+        p.saisirCase (1, "", m, false);
+        p.editorWidth = 1375;
+        table (p);
+        const auto liste = p.presetsUtilisateur();
+        verifier (liste.size() == 1 && liste[0].nom == juce::String::fromUTF8 ("Mon morceau é") && liste[0].portee == PluginProcessor::presetTous,
+                  "etape BF : le preset dans la liste", juce::String (static_cast<int> (liste.size())));
+        verifier (! liste.empty() && p.rappelerPreset (liste[0], m), "etape BF : preset rappele", m);
+        const auto apres = table (p);
+        verifier (lire (p, "tonique") == 2.0f && lire (p, "motif") == 12.0f && lire (p, "basse_jeu") == 5.0f
+                      && std::abs (lire (p, "poids_jazz") - 0.6f) < 0.006f && p.casesSaisies() == cases,
+                  "etape BF : reglages et cases revenus");
+        verifier (memesAccords (avant, apres), "etape BF : meme table apres le rappel");
+        verifier (lire (p, "sortie") == 1.0f && p.editorWidth.load() == 1375, "etape BF : sortie et taille de l'instance gardees");
+        // Aller-retour du texte (regle 21) : sauve, relu, resauve : le meme texte (hors nom).
+        const auto t1 = p.textePreset ("x", PluginProcessor::presetTous, m);
+        verifier (p.appliquerPreset (t1, m), "etape BF : texte relu", m);
+        table (p);
+        verifier (p.textePreset ("x", PluginProcessor::presetTous, m) == t1, "etape BF : aller-retour du texte, identique");
+    }
+
+    // 3. Un role : seuls ses reglages ; le reste du morceau ne bouge pas. Remplacer, renommer, refus nommes.
+    {
+        PluginProcessor p;
+        p.choisirDossierPresets (dossier);
+        poser (p, "basse_jeu", 5.0f); // Marchante
+        poser (p, "basse_approche", 5.0f);
+        verifier (p.sauverPreset ("Ma basse", PluginProcessor::roleBasse, false, m), "etape BF : preset de la basse sauve", m);
+        verifier (! p.sauverPreset ("Ma basse", PluginProcessor::roleBasse, false, m) && m.contains (juce::String::fromUTF8 ("existe déjà")),
+                  "etape BF : un nom pris est refuse", m);
+        verifier (p.sauverPreset ("Ma basse", PluginProcessor::roleBasse, true, m), "etape BF : remplacer", m);
+        verifier (! p.sauverPreset ("  ", PluginProcessor::roleBasse, false, m) && m.isNotEmpty(), "etape BF : nom vide refuse", m);
+        verifier (p.sauverPreset (".cache", PluginProcessor::roleBasse, false, m) && dossier.getChildFile ("cache.compost").existsAsFile()
+                      && p.sauverPreset ("CON", PluginProcessor::roleBasse, false, m) && dossier.getChildFile ("_CON.compost").existsAsFile(),
+                  "etape BF : point de tete retire, nom reserve de Windows prefixe", m);
+        dossier.getChildFile ("cache.compost").deleteFile();
+        dossier.getChildFile ("_CON.compost").deleteFile();
+        verifier (dossier.findChildFiles (juce::File::findFiles, false, "*.tmp").isEmpty(), "etape BF : aucun fichier temporaire laisse");
+        poser (p, "basse_jeu", 1.0f);
+        poser (p, "basse_approche", 0.0f);
+        poser (p, "tonique", 4.0f);
+        PluginProcessor::Preset basse;
+        for (const auto& x : p.presetsUtilisateur())
+            if (x.nom == "Ma basse")
+                basse = x;
+        verifier (basse.portee == PluginProcessor::roleBasse && p.rappelerPreset (basse, m) && lire (p, "basse_jeu") == 5.0f
+                      && lire (p, "basse_approche") == 5.0f && lire (p, "tonique") == 4.0f,
+                  "etape BF : rappel de la basse seule (tonique gardee)", m);
+        verifier (p.renommerPreset (basse, "Basse marchante", m) && ! basse.fichier.exists()
+                      && dossier.getChildFile ("Basse marchante.compost").existsAsFile() && p.presetCourant() == "Basse marchante",
+                  "etape BF : renommer (fichier et nom courant)", m);
+        PluginProcessor::Preset tous;
+        for (const auto& x : p.presetsUtilisateur())
+            if (x.portee == PluginProcessor::presetTous)
+                tous = x;
+        verifier (! p.renommerPreset (tous, "Basse marchante", m) && m.contains (juce::String::fromUTF8 ("existe déjà")), "etape BF : renommer vers un nom pris, refus", m);
+        verifier (! p.renommerPreset (PluginProcessor::presetsUsine()[0], "x", m), "etape BF : un preset d'usine ne se renomme pas", m);
+        // Un pupitre : sauve et rappelle un role, pas tous les roles.
+        PluginProcessor pupitre;
+        pupitre.choisirDossierPresets (dossier);
+        poser (pupitre, "mode", 1.0f);
+        verifier (! pupitre.sauverPreset ("Pupitre", PluginProcessor::presetTous, false, m) && m.contains ("chef"), "etape BF : pupitre, tous les roles refuse", m);
+        verifier (! pupitre.rappelerPreset (tous, m) && m.contains ("chef"), "etape BF : pupitre, rappel de tous les roles refuse", m);
+        verifier (pupitre.rappelerPreset ({ "Basse marchante", "Basse marchante", PluginProcessor::roleBasse, false,
+                                            dossier.getChildFile ("Basse marchante.compost") }, m)
+                      && lire (pupitre, "basse_jeu") == 5.0f,
+                  "etape BF : pupitre, rappel d'un role (renvoye au chef comme un geste)", m);
+    }
+
+    // 4. Lecture tolerante : un preset d'avant (etat 8 : densite de melodie avant Rondes, reglages absents) se relit et se
+    //    convertit ; un reglage inconnu est ignore ; un texte qui n'est pas un preset est refuse sans rien changer.
+    {
+        PluginProcessor p;
+        poser (p, "melodie_ambitus", 20.0f);
+        const juce::String ancien = "<?xml version=\"1.0\"?><COMPOST_PRESET version_preset=\"1\" nom=\"Ancien\" portee=\"tous\">"
+                                    "<ETAT version_etat=\"8\"><PARAM id=\"tonique\" value=\"5\"/><PARAM id=\"melodie_densite\" value=\"2\"/>"
+                                    "<PARAM id=\"reglage_futur\" value=\"3\"/></ETAT></COMPOST_PRESET>";
+        const bool okAncien = p.appliquerPreset (ancien, m);
+        verifier (okAncien && lire (p, "tonique") == 5.0f && lire (p, "melodie_densite") == 3.0f, "etape BF : preset d'un etat 8 converti", m);
+        auto* amb = p.apvts.getParameter ("melodie_ambitus");
+        verifier (amb != nullptr && std::abs (amb->getValue() - amb->getDefaultValue()) < 1.0e-4f, "etape BF : reglage absent du preset, son defaut");
+        const juce::String role = "<COMPOST_PRESET version_preset=\"2\" nom=\"Futur\" portee=\"melodie\"><PARAM id=\"melodie_densite\" value=\"0\"/>"
+                                  "<PARAM id=\"melodie_inconnu\" value=\"9\"/></COMPOST_PRESET>";
+        verifier (p.appliquerPreset (role, m) && lire (p, "melodie_densite") == 0.0f && lire (p, "tonique") == 5.0f,
+                  "etape BF : preset de role d'une version d'apres, reglage inconnu ignore", m);
+        verifier (! p.appliquerPreset ("pas un preset", m) && ! p.appliquerPreset ("<COMPOST_PRESET portee=\"orgue\"/>", m)
+                      && ! p.appliquerPreset ("<COMPOST_PRESET portee=\"tous\"/>", m) && lire (p, "tonique") == 5.0f,
+                  "etape BF : textes faux refuses, rien ne change", m);
+        // Le nom du preset courant est garde avec le morceau.
+        juce::MemoryBlock b;
+        p.getStateInformation (b);
+        PluginProcessor q;
+        q.setStateInformation (b.getData(), static_cast<int> (b.getSize()));
+        verifier (q.presetCourant() == "Futur", "etape BF : le preset courant garde dans l'etat", q.presetCourant());
+    }
+
+    // 5. Usine : chaque preset pose son style seul et ses reglages ; mesures (la piece change, critique) ; MP3 si capture.
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    {
+        PluginProcessor p;
+        const auto defaut = table (p);
+        const auto remarques = [] (const Table& t) { return t.nbRemarques + t.remarquesEnTrop; };
+        if (capture.isNotEmpty())
+        {
+            juce::String e;
+            p.ecrireCycle (juce::File (capture).getChildFile ("bf-00-defaut.mid"), 110.0, e);
+        }
+        std::printf ("  MESURE etape BF : defaut %s, %d remarques\n", p.grilleTexte().toRawUTF8(), remarques (defaut));
+        int differentes = 0, styleSeul = 0, n = 0;
+        for (const auto& u : PluginProcessor::presetsUsine())
+        {
+            ++n;
+            const bool ok = p.rappelerPreset (u, m);
+            const auto t = table (p);
+            bool seul = ok;
+            for (int k = 0; k < nbStylesPeses; ++k)
+            {
+                const float w = lire (p, idsPoids[k]);
+                seul = seul && (w > 0.5f) == (stylesPeses[k] == std::string (stylesPeses[n - 1]));
+            }
+            styleSeul += seul ? 1 : 0;
+            const bool autre = ! memesAccords (t, defaut) || lire (p, "motif") != 0.0f;
+            differentes += autre ? 1 : 0;
+            std::printf ("  MESURE etape BF : %-18s %s %s | %s | %d remarques\n", u.nom.toRawUTF8(),
+                         PluginProcessor::nomsDesNotes()[juce::roundToInt (lire (p, "tonique"))].toRawUTF8(),
+                         PluginProcessor::nomsDesModes()[juce::roundToInt (lire (p, "gamme"))].toRawUTF8(), p.grilleTexte().toRawUTF8(),
+                         remarques (t));
+            verifier (ok && p.presetCourant() == u.nom, (std::string ("etape BF : usine ") + u.id.toStdString()).c_str(), m);
+            if (capture.isNotEmpty())
+            {
+                juce::String e;
+                p.ecrireCycle (juce::File (capture).getChildFile (juce::String ("bf-") + juce::String (n).paddedLeft ('0', 2) + "-"
+                                                                  + u.id.fromFirstOccurrenceOf ("usine-", false, false) + ".mid"),
+                               110.0, e);
+            }
+        }
+        verifier (styleSeul == n, "etape BF : chaque preset d'usine allume son style seul", juce::String (styleSeul) + " / " + juce::String (n));
+        verifier (differentes == n, "etape BF : chaque preset d'usine change la piece", juce::String (differentes) + " / " + juce::String (n));
+        std::printf ("  MESURE etape BF : %d / %d presets d'usine changent la piece, %d / %d n'allument que leur style\n", differentes, n, styleSeul, n);
+    }
+
+    // 6. L'editeur : le menu (usine, les miens, Sauver, Renommer, dossier), le panneau Sauver ; captures (COMPOST_CAPTURE).
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const char* prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.suivreGrille();
+            e.cycleInterne().actualiser();
+            ecrire (c, (std::string (prefixe) + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png"))).c_str(),
+                    k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        PluginProcessor p;
+        p.choisirDossierPresets (dossier);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        if (e == nullptr)
+        {
+            verifier (false, "etape BF : editeur");
+            return;
+        }
+        e->adapter();
+        e->suivrePreset();
+        verifier (e->boutonPresets().isVisible() && e->boutonPresets().getButtonText() == "Aucun", "etape BF : menu Preset dans l'en-tete");
+        auto menu = e->menuPresets();
+        int articles = 0;
+        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+            articles += it.getItem().itemID != 0 ? 1 : 0;
+        verifier (articles >= 12 + 3, "etape BF : le menu liste l'usine, les miens et les actions", juce::String (articles));
+        e->choisirDansMenuPresets (1000 + 1); // Jazz
+        table (p);
+        e->suivrePreset();
+        verifier (p.presetCourant() == "Jazz" && e->boutonPresets().getButtonText() == "Jazz" && lire (p, "poids_jazz") > 0.5f,
+                  "etape BF : le menu rappelle un preset d'usine", e->boutonPresets().getButtonText());
+        echelles (*e, *ed, "compost-bf-chef");
+        e->choisirDansMenuPresets (1); // Sauver...
+        verifier (e->panneauPresets().isVisible() && e->champNomPreset().getText() == "Jazz", "etape BF : Sauver ouvre le panneau, nom propose");
+        e->champNomPreset().setText ("Jazz du soir", juce::sendNotification);
+        e->cransPorteePreset().curseur.setValue (0.0, juce::dontSendNotification);
+        ecrire (*ed, "compost-bf-chef-sauver-100.png", 2.0f);
+        e->validerPanneauPreset();
+        verifier (! e->panneauPresets().isVisible() && dossier.getChildFile ("Jazz du soir.compost").existsAsFile(),
+                  "etape BF : Sauver ecrit le fichier et ferme", e->messagePresetVu());
+        e->choisirDansMenuPresets (1);
+        e->champNomPreset().setText ("Jazz du soir", juce::sendNotification);
+        e->validerPanneauPreset();
+        verifier (e->panneauPresets().isVisible() && e->messagePresetVu().contains ("Remplacer") && e->boutonValiderPreset().getButtonText() == "Remplacer",
+                  "etape BF : nom pris, le bouton propose Remplacer", e->messagePresetVu());
+        ecrire (*ed, "compost-bf-chef-remplacer-100.png", 2.0f);
+        e->validerPanneauPreset();
+        verifier (! e->panneauPresets().isVisible(), "etape BF : second clic, remplace");
+        e->choisirDansMenuPresets (2); // Renommer
+        e->champNomPreset().setText ("Jazz de nuit", juce::sendNotification);
+        e->validerPanneauPreset();
+        verifier (dossier.getChildFile ("Jazz de nuit.compost").existsAsFile() && ! dossier.getChildFile ("Jazz du soir.compost").exists(),
+                  "etape BF : Renommer depuis le menu");
+        p.editorBeingDeleted (ed.get());
+    }
+    {
+        Banc pupitre;
+        pupitre.plugin->choisirDossierPresets (dossier);
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            echelles (*e, *edP, "compost-bf-pupitre");
+            e->choisirDansMenuPresets (1);
+            verifier (e->panneauPresets().isVisible() && ! e->cransPorteePreset().isEnabled() && e->cransPorteePreset().choisie() == 1,
+                      "etape BF : pupitre, Sauver garde le role seul");
+            ecrire (*edP, "compost-bf-pupitre-sauver-100.png", 2.0f);
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+    dossier.deleteRecursively();
+}
+
+
+// Etape BG (CHAINE-7.md, palier 6) : sortie OSC vers VJ et lumiere. Coupee par defaut ; paquets OSC 1.0 ; un recepteur de
+// test (une prise UDP locale) recoit le depart, chaque temps, chaque accord (chiffrage, fonction, tension) et chaque note
+// par role, autant de notes que le MIDI ; aucune allocation dans processBlock ; etat garde, preset sans effet.
+namespace osc_test
+{
+struct Message
+{
+    std::string adresse, types;
+    std::vector<int> entiers;
+    std::vector<float> reels;
+    std::vector<std::string> chaines;
+};
+bool lireChaine (const char* d, int n, int& i, std::string& s)
+{
+    s.clear();
+    while (i < n && d[i] != 0)
+        s += d[i++];
+    if (i >= n)
+        return false;
+    i = (i + 4) & ~3;
+    return i <= n;
+}
+std::int32_t lireEntier (const unsigned char* d) { return static_cast<std::int32_t> ((std::uint32_t (d[0]) << 24) | (std::uint32_t (d[1]) << 16) | (std::uint32_t (d[2]) << 8) | d[3]); }
+bool lire (const char* d, int n, Message& m)
+{
+    int i = 0;
+    if (! lireChaine (d, n, i, m.adresse) || ! lireChaine (d, n, i, m.types) || m.types.empty() || m.types[0] != ',')
+        return false;
+    for (size_t k = 1; k < m.types.size(); ++k)
+    {
+        const char t = m.types[k];
+        if (t == 'i' || t == 'f')
+        {
+            if (i + 4 > n)
+                return false;
+            const auto v = lireEntier (reinterpret_cast<const unsigned char*> (d + i));
+            i += 4;
+            if (t == 'i')
+                m.entiers.push_back (v);
+            else
+            {
+                float f;
+                std::memcpy (&f, &v, 4);
+                m.reels.push_back (f);
+            }
+        }
+        else if (t == 's')
+        {
+            std::string c;
+            if (! lireChaine (d, n, i, c))
+                return false;
+            m.chaines.push_back (c);
+        }
+        else
+            return false;
+    }
+    return i == n && (i & 3) == 0;
+}
+std::vector<Message> recevoir (juce::DatagramSocket& prise, int attente)
+{
+    std::vector<Message> r;
+    char tampon[1024];
+    while (prise.waitUntilReady (true, attente) == 1)
+    {
+        const int n = prise.read (tampon, sizeof tampon, false);
+        if (n <= 0)
+            break;
+        Message m;
+        if (lire (tampon, n, m))
+            r.push_back (m);
+        else
+            r.push_back ({ "?illisible", "", {}, {}, {} });
+        attente = 300;
+    }
+    return r;
+}
+} // namespace osc_test
+
+void etapeBG()
+{
+    using namespace osc_test;
+
+    // 1. Coupee par defaut, adresse 127.0.0.1:9000 ; lecture de l'adresse.
+    {
+        PluginProcessor p;
+        verifier (! p.oscActif.load() && p.osc.adresse() == "127.0.0.1:9000" && p.osc.etat() == SortieOsc::Etat::coupe,
+                  "etape BG : OSC coupe par defaut, 127.0.0.1:9000");
+        juce::String h;
+        int port = 0;
+        const bool bons = SortieOsc::lireAdresse ("192.168.1.20:8000", h, port) && h == "192.168.1.20" && port == 8000
+                          && SortieOsc::lireAdresse (" regie.local : 7000 ", h, port) && h == "regie.local" && port == 7000;
+        const bool refuses = ! SortieOsc::lireAdresse ("127.0.0.1", h, port) && ! SortieOsc::lireAdresse (":9000", h, port)
+                             && ! SortieOsc::lireAdresse ("hote:0", h, port) && ! SortieOsc::lireAdresse ("hote:70000", h, port)
+                             && ! SortieOsc::lireAdresse ("hote:9a", h, port) && ! SortieOsc::lireAdresse ("", h, port);
+        verifier (bons && refuses, "etape BG : adresse hote:port lue, les fausses refusees");
+        verifier (! p.osc.choisir ("pas une adresse") && p.osc.adresse() == "127.0.0.1:9000", "etape BG : adresse fausse, l'ancienne reste");
+    }
+
+    // 2. Paquets OSC 1.0 (alignes sur 4 octets, gros-boutiste), relus par le lecteur du recepteur.
+    {
+        SortieOsc::Evenement e;
+        e.type = SortieOsc::Type::accord;
+        e.a = 3;
+        e.f = 0.25f;
+        std::strcpy (e.texte, "V7");
+        std::strcpy (e.fonction, "D");
+        char t[256];
+        const int n = SortieOsc::encoder (e, t, sizeof t);
+        Message m;
+        const bool accord = n > 0 && lire (t, n, m) && m.adresse == "/compost/accord" && m.types == ",ssfi" && m.chaines.size() == 2
+                            && m.chaines[0] == "V7" && m.chaines[1] == "D" && m.reels.size() == 1 && m.reels[0] == 0.25f && m.entiers == std::vector<int> { 3 };
+        // "/compost/accord" : 15 octets + zero = 16 ; ",ssfi" : 8 ; "V7" : 4 ; "D" : 4 ; f : 4 ; i : 4.
+        verifier (accord && n == 40, "etape BG : paquet /compost/accord", juce::String (n));
+        SortieOsc::Evenement note;
+        note.type = SortieOsc::Type::note;
+        note.a = 10;
+        note.b = 36;
+        note.c = 100;
+        Message mn;
+        const int nn = SortieOsc::encoder (note, t, sizeof t);
+        verifier (nn > 0 && lire (t, nn, mn) && mn.adresse == "/compost/batterie/note" && mn.entiers == std::vector<int> { 36, 100 },
+                  "etape BG : note de batterie, canal 10");
+        note.a = 7; // canal sans role : rien
+        verifier (SortieOsc::encoder (note, t, sizeof t) == 0 && SortieOsc::encoder (e, t, 20) == 0,
+                  "etape BG : canal sans role ou tampon trop petit, aucun paquet");
+    }
+
+    // 3. Un recepteur de test : tous les roles, 4 s de lecture a 140 BPM.
+    juce::DatagramSocket prise (false);
+    const bool lie = prise.bindToPort (0, "127.0.0.1");
+    verifier (lie && prise.getBoundPort() > 0, "etape BG : recepteur de test sur une prise locale");
+    if (! lie)
+        return;
+    {
+        Banc b;
+        b.quatreVoix = false;
+        b.regler ("sortie", 1.0f);
+        for (const char* m : { "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe", "muet_contrechant" })
+            b.regler (m, 0.0f);
+        b.plugin->chef().attendre (20000);
+        verifier (b.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort())), "etape BG : adresse du recepteur");
+        b.plugin->oscActif = true;
+        b.plugin->osc.suivre (true);
+        b.tete.lecture = false;
+        b.secondes (0.1);
+        b.tete.lecture = true;
+        const long avant = sonde::compte.load();
+        b.secondes (4.0);
+        const long n = sonde::compte.load() - avant;
+       #if COMPOST_SONDE
+        verifier (n == 0, "etape BG : aucune allocation dans processBlock, OSC allume", juce::String (n) + " allocation(s)");
+       #else
+        juce::ignoreUnused (n);
+       #endif
+        b.tete.lecture = false;
+        b.secondes (0.1);
+        const auto recus = recevoir (prise, 3000);
+
+        int transports = 0, premierTransport = -1, dernierTransport = -1, positions = 0, accords = 0, notes = 0, illisibles = 0;
+        bool positionsSuivies = true, accordsBons = true, fonctionVue = false, tensionVue = false;
+        int mesureAvant = 0, tempsAvant = 0;
+        std::set<std::string> roles;
+        const std::set<std::string> fonctions { "", "T", "S", "D", "Tx" };
+        for (const auto& m : recus)
+        {
+            if (m.adresse == "?illisible")
+                ++illisibles;
+            else if (m.adresse == "/compost/transport" && m.entiers.size() == 1)
+            {
+                if (transports++ == 0)
+                    premierTransport = m.entiers[0];
+                dernierTransport = m.entiers[0];
+            }
+            else if (m.adresse == "/compost/position" && m.entiers.size() == 2 && m.reels.size() == 1)
+            {
+                const int mesure = m.entiers[0], temps = m.entiers[1];
+                const bool suit = positions == 0 ? (mesure == 1 && temps == 1)
+                                                 : (temps == tempsAvant + 1 && mesure == mesureAvant) || (temps == 1 && tempsAvant == 4 && mesure == mesureAvant + 1);
+                positionsSuivies = positionsSuivies && suit && std::abs (m.reels[0] - 140.0f) < 0.01f;
+                mesureAvant = mesure;
+                tempsAvant = temps;
+                ++positions;
+            }
+            else if (m.adresse == "/compost/accord" && m.chaines.size() == 2 && m.reels.size() == 1 && m.entiers.size() == 1)
+            {
+                accordsBons = accordsBons && ! m.chaines[0].empty() && fonctions.count (m.chaines[1]) == 1 && m.reels[0] >= 0.0f
+                              && m.reels[0] <= 1.0f && m.entiers[0] >= 1;
+                fonctionVue = fonctionVue || ! m.chaines[1].empty();
+                tensionVue = tensionVue || m.reels[0] > 0.0f;
+                ++accords;
+            }
+            else if (m.adresse.rfind ("/compost/", 0) == 0 && m.adresse.size() > 14 && m.adresse.substr (m.adresse.size() - 5) == "/note"
+                     && m.entiers.size() == 2)
+            {
+                roles.insert (m.adresse.substr (9, m.adresse.size() - 14));
+                ++notes;
+            }
+            else
+                ++illisibles;
+        }
+        std::printf ("  MESURE etape BG : 4 s a 140 BPM, tous les roles : %d messages (%d temps, %d accords, %d notes, %d transports), %u perdus\n",
+                     static_cast<int> (recus.size()), positions, accords, notes, transports, b.plugin->osc.perdus());
+        // 4 s a 140 BPM : 9,33 noires, donc 10 temps annonces (le premier au depart).
+        verifier (illisibles == 0 && transports == 2 && premierTransport == 1 && dernierTransport == 0,
+                  "etape BG : depart et arret recus, tout se lit",
+                  juce::String (recus.size()) + " recus, " + juce::String (illisibles) + " illisibles, " + juce::String (transports) + " transports");
+        verifier (positions == 10 && positionsSuivies, "etape BG : chaque temps, mesure et temps qui se suivent, tempo",
+                  juce::String (positions) + " temps");
+        verifier (accords >= 2 && accordsBons && fonctionVue && tensionVue, "etape BG : accords avec chiffrage, fonction, tension",
+                  juce::String (accords) + " accords");
+        verifier (notes == static_cast<int> (b.evenements.size()) && roles.count ("basse") == 1 && roles.count ("accords") == 1
+                      && roles.count ("melodie") == 1 && roles.count ("batterie") == 1,
+                  "etape BG : autant de notes OSC que de notes MIDI, par role",
+                  juce::String (notes) + " / " + juce::String (static_cast<int> (b.evenements.size())));
+        verifier (b.plugin->osc.envoyes() == static_cast<std::uint32_t> (recus.size()) && b.plugin->osc.perdus() == 0,
+                  "etape BG : rien de perdu", juce::String (b.plugin->osc.envoyes()) + " envoyes");
+
+        // Essai : un message /compost/essai, meme a l'arret.
+        b.plugin->osc.essai();
+        const auto essai = recevoir (prise, 3000);
+        verifier (essai.size() == 1 && essai[0].adresse == "/compost/essai" && essai[0].chaines == std::vector<std::string> { "Compost" },
+                  "etape BG : bouton Essai");
+
+        // Coupee en pleine lecture : l'arret et la fin de chaque note allumee partent une fois, puis plus rien.
+        b.tete.lecture = true;
+        b.secondes (1.0);
+        juce::Thread::sleep (100);
+        b.plugin->oscActif = false;
+        b.plugin->osc.suivre (false);
+        b.secondes (0.2);
+        const auto avantCoupe = recevoir (prise, 1000);
+        std::map<std::string, int> tenues;
+        for (const auto& m : avantCoupe)
+            if (m.entiers.size() == 2 && m.adresse.size() > 5 && m.adresse.substr (m.adresse.size() - 5) == "/note")
+                tenues[m.adresse + "/" + std::to_string (m.entiers[0])] = m.entiers[1] > 0 ? 1 : 0; // allumee ou eteinte, la derniere fois
+        bool equilibre = true;
+        for (const auto& [cle, n] : tenues)
+            equilibre = equilibre && n == 0;
+        verifier (! avantCoupe.empty() && avantCoupe.back().adresse == "/compost/transport" && avantCoupe.back().entiers == std::vector<int> { 0 } && equilibre,
+                  "etape BG : coupee en lecture, l'arret et la fin des notes partent", juce::String (static_cast<int> (avantCoupe.size())) + " recus");
+        b.secondes (1.0);
+        verifier (recevoir (prise, 500).empty(), "etape BG : coupe, plus rien ne part");
+
+        // Rallumee en pleine lecture : le depart, puis l'accord en cours, sans attendre l'accord suivant.
+        b.plugin->oscActif = true;
+        b.plugin->osc.suivre (true);
+        b.secondes (0.3);
+        const auto rallume = recevoir (prise, 1000);
+        verifier (rallume.size() >= 3 && rallume[0].adresse == "/compost/transport" && rallume[0].entiers == std::vector<int> { 1 }
+                      && std::any_of (rallume.begin(), rallume.end(), [] (const Message& m) { return m.adresse == "/compost/accord"; }),
+                  "etape BG : rallumee en lecture, depart et accord en cours");
+        b.plugin->oscActif = false;
+        b.plugin->osc.suivre (false);
+        b.secondes (0.2);
+        recevoir (prise, 500);
+    }
+
+    // 3 bis. Mesure a 3/4 : temps 1 a 3. Pupitre : ses notes seulement (transport, temps et accords viennent du chef).
+    {
+        Banc chef;
+        chef.tete.numerateur = 3;
+        chef.plugin->chef().attendre (20000);
+        chef.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort()));
+        chef.plugin->oscActif = true;
+        chef.plugin->osc.suivre (true);
+        chef.secondes (3.0);
+        chef.plugin->oscActif = false;
+        chef.plugin->osc.suivre (false);
+        int positions = 0, tempsMax = 0;
+        bool suite = true;
+        int ta = 0, ma = 0;
+        for (const auto& m : recevoir (prise, 1000))
+            if (m.adresse == "/compost/position")
+            {
+                const int mesure = m.entiers[0], t = m.entiers[1];
+                suite = suite && (positions == 0 ? (mesure == 1 && t == 1) : ((t == ta + 1 && mesure == ma) || (t == 1 && ta == 3 && mesure == ma + 1)));
+                tempsMax = std::max (tempsMax, t);
+                ta = t;
+                ma = mesure;
+                ++positions;
+            }
+        verifier (positions == 8 && suite && tempsMax == 3, "etape BG : 3/4, trois temps par mesure", juce::String (positions) + " temps");
+
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (compost_plugin::partieMelodie));
+        pupitre.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort()));
+        pupitre.plugin->oscActif = true;
+        pupitre.plugin->osc.suivre (true);
+        chef.tete.numerateur = 4;
+        chef.secondes (0.5);
+        pupitre.secondes (4.0);
+        pupitre.tete.lecture = false;
+        pupitre.secondes (0.1);
+        pupitre.plugin->oscActif = false;
+        pupitre.plugin->osc.suivre (false);
+        int notes = 0, autres = 0;
+        for (const auto& m : recevoir (prise, 1000))
+            (m.adresse == "/compost/melodie/note" ? notes : autres)++;
+        verifier (notes > 0 && notes == static_cast<int> (pupitre.evenements.size()) && autres == 0, "etape BG : pupitre, ses notes seules",
+                  juce::String (notes) + " notes, " + juce::String (autres) + " autres, " + juce::String (static_cast<int> (pupitre.evenements.size())) + " MIDI");
+    }
+
+    // 4. Export hors temps reel : rien ne part.
+    {
+        Banc b;
+        b.plugin->chef().attendre (20000);
+        b.plugin->osc.choisir ("127.0.0.1:" + juce::String (prise.getBoundPort()));
+        b.plugin->oscActif = true;
+        b.plugin->osc.suivre (true);
+        b.plugin->setNonRealtime (true);
+        b.secondes (1.0);
+        verifier (recevoir (prise, 500).empty(), "etape BG : export hors temps reel, aucun envoi");
+    }
+
+    // 5. Etat : garde l'OSC ; un etat d'avant (sans osc_*) le laisse coupe ; un preset rappele n'y touche pas.
+    {
+        PluginProcessor a;
+        a.oscActif = true;
+        a.osc.choisir ("10.0.0.5:7001");
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        verifier (b.oscActif.load() && b.osc.adresse() == "10.0.0.5:7001", "etape BG : OSC garde dans l'etat");
+
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->removeAttribute ("osc_actif");
+        xml->setAttribute ("osc_adresse", "illisible");
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        PluginProcessor c;
+        c.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+        verifier (! c.oscActif.load() && c.osc.adresse() == "127.0.0.1:9000", "etape BG : etat d'avant ou adresse illisible, OSC coupe par defaut");
+
+        juce::String m;
+        const auto usine = PluginProcessor::presetsUsine();
+        verifier (! usine.empty() && b.rappelerPreset (usine[1], m) && b.oscActif.load() && b.osc.adresse() == "10.0.0.5:7001",
+                  "etape BG : un preset rappele garde l'OSC de l'instance", m);
+    }
+
+    // 6. Fonctions de la table : la tonique est T, une dominante D (theorie de Quinn ou celle du style).
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        const auto t = p.tableAffichee();
+        bool toutes = t.cases > 0, tension = false;
+        for (int k = 0; k < t.cases; ++k)
+        {
+            const std::string f (t.fonctions[k]);
+            toutes = toutes && (f == "T" || f == "S" || f == "D" || f == "Tx" || f.empty());
+            tension = tension || t.tension[k] > 0;
+            const std::string ch (t.chiffrages[k]);
+            if (ch == "i" || ch == "I")
+                toutes = toutes && f == "T";
+            if (ch == "V" || ch == "V7")
+                toutes = toutes && f == "D";
+        }
+        verifier (toutes && tension, "etape BG : fonction et tension de chaque case de la table");
+    }
+
+    // 7. L'editeur : Preferences, ligne OSC (Coupe / Allume, Essai) et adresse ; captures (COMPOST_CAPTURE).
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const std::string& nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const std::string& prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.ouvrirPreferences (true);
+            ecrire (c, prefixe + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png")), k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        if (e == nullptr)
+        {
+            verifier (false, "etape BG : editeur");
+            return;
+        }
+        e->adapter();
+        e->ouvrirPreferences (true);
+        verifier (e->panneauPreferences().isParentOf (&e->menuOsc()) && e->panneauPreferences().isVisible() && e->ligneOscVisible()
+                      && e->menuOsc().getSelectedId() == 1 && e->champAdresseOsc().getText() == "127.0.0.1:9000" && ! e->boutonEssaiOsc().isEnabled(),
+                  "etape BG : Preferences, OSC coupe et son adresse");
+        echelles (*e, *ed, "compost-bg-chef-preferences");
+        e->menuOsc().setSelectedId (2, juce::sendNotificationSync);
+        e->champAdresseOsc().setText ("192.168.1.20:7000", juce::dontSendNotification);
+        if (e->champAdresseOsc().onReturnKey)
+            e->champAdresseOsc().onReturnKey();
+        e->releverOsc();
+        verifier (p.oscActif.load() && p.osc.adresse() == "192.168.1.20:7000" && e->boutonEssaiOsc().isEnabled(),
+                  "etape BG : Allume et adresse depuis les Preferences", p.osc.adresse());
+        e->champAdresseOsc().setText ("rien", juce::dontSendNotification);
+        if (e->champAdresseOsc().onReturnKey)
+            e->champAdresseOsc().onReturnKey();
+        verifier (p.osc.adresse() == "192.168.1.20:7000" && e->champAdresseOsc().getText() == "192.168.1.20:7000",
+                  "etape BG : adresse illisible refusee, l'ancienne revient");
+        ecrire (*ed, "compost-bg-chef-allume-100.png", 2.0f);
+        e->menuOsc().setSelectedId (1, juce::sendNotificationSync);
+        verifier (! p.oscActif.load(), "etape BG : Coupe depuis les Preferences");
+        p.editorBeingDeleted (ed.get());
+    }
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (compost_plugin::partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            e->ouvrirPreferences (true);
+            verifier (e->panneauPreferences().isVisible() && e->panneauPreferences().isParentOf (&e->champAdresseOsc()) && e->ligneOscVisible(), "etape BG : pupitre, OSC dans les Preferences");
+            echelles (*e, *edP, "compost-bg-pupitre-preferences");
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+}
+
+/** Etape BH (chaine 7, palier 6 ; regle accordage-micro) : accordage, sortie MPE et molette par canal. */
+void etapeBH()
+{
+    using namespace compost_plugin;
+    // 1. Les deux reglages : en fin de liste, Tempere et MPE par defaut, sauves et relus ; la sortie est a l'instance.
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        auto* a = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("accordage"));
+        auto* m = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("micro_sortie"));
+        bool instance = false, sortieInstance = false;
+        for (int k = 0; PluginProcessor::reglagesInstance[k] != nullptr; ++k)
+        {
+            instance = instance || std::string (PluginProcessor::reglagesInstance[k]) == "accordage";
+            sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
+        }
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 2 && params[params.size() - 2] == a && params[params.size() - 1] == m
+                           && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
+        if (a != nullptr && m != nullptr)
+        {
+            a->setValueNotifyingHost (a->convertTo0to1 (3.0f));
+            m->setValueNotifyingHost (m->convertTo0to1 (1.0f));
+        }
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor r;
+        r.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        auto* ar = dynamic_cast<juce::AudioParameterChoice*> (r.apvts.getParameter ("accordage"));
+        auto* mr = dynamic_cast<juce::AudioParameterChoice*> (r.apvts.getParameter ("micro_sortie"));
+        verifier (forme && ! instance && sortieInstance && ar != nullptr && mr != nullptr && ar->getIndex() == 3 && mr->getIndex() == 1,
+                  "etape BH : accordage et micro_sortie en fin de liste, Tempere et MPE, sauves et relus ; la sortie reste a l'instance");
+    }
+
+    // 2. La table du chef porte l'accordage : la mineur (defaut) en juste, do = b3 = 6/5.
+    {
+        Reglages r;
+        r.accordage = 3;
+        std::string erreur;
+        const auto texte = recetteDe (compost_plugin::baseEmbarquee(), r, erreur);
+        Table t;
+        const bool ok = composerTable (compost_plugin::baseEmbarquee(), r, t, erreur);
+        verifier (texte.find ("\"accordage\": \"juste\"") != std::string::npos && ok && t.accordage == 3 && std::abs (t.ecarts[9]) < 0.01f
+                      && std::abs (t.ecarts[0] - 15.641f) < 0.01f && std::abs (t.ecarts[4] - 1.955f) < 0.01f,
+                  "etape BH : la recette et la table du chef portent l'accordage (la mineur juste : do +15,64, mi +1,96)", erreur);
+        r.accordage = 0;
+        Table t0;
+        composerTable (compost_plugin::baseEmbarquee(), r, t0, erreur);
+        bool zeros = t0.accordage == 0;
+        for (const float e : t0.ecarts)
+            zeros = zeros && e == 0.0f;
+        verifier (zeros && recetteDe (compost_plugin::baseEmbarquee(), r, erreur).find ("accordage") == std::string::npos, "etape BH : tempere, aucun ecart ni champ");
+    }
+
+    // Lecture : un chef qui joue tous les roles, sous un accordage, dans une sortie.
+    const auto jouer = [&] (int accordage, int sortie, std::initializer_list<const char*> muets, double secondes, int bloc = 512)
+    {
+        auto b = std::make_unique<Banc> (bloc);
+        b->quatreVoix = false;
+        b->regler ("sortie", 1.0f);
+        for (const char* id : muets)
+            b->regler (id, 1.0f);
+        b->regler ("accordage", static_cast<float> (accordage));
+        b->regler ("micro_sortie", static_cast<float> (sortie));
+        b->plugin->chef().attendre (20000);
+        b->secondes (secondes);
+        return b;
+    };
+    // La molette en vigueur sur un canal juste avant l'evenement de note de rang "rang".
+    const auto moletteAvant = [] (const Banc& b, int canal, size_t rang)
+    {
+        int v = -1;
+        for (const auto& w : b.molettes)
+            if (w.canal == canal && static_cast<size_t> (w.rang) <= rang)
+                v = w.valeur;
+        return v;
+    };
+
+    // 3. Tempere (defaut) : rien ne change, ni molette ni canal.
+    {
+        const auto b = jouer (0, 0, {}, 3.0);
+        bool canaux = true;
+        for (const auto& e : b->evenements)
+            canaux = canaux && (e.canal <= 6 || e.canal == 10);
+        verifier (b->molettes.empty() && canaux && ! b->plugin->micro.enMarche(), "etape BH : tempere, sortie d'avant (canaux des roles, aucune molette)");
+    }
+
+    // 4. Juste en MPE : annonce de la zone, une note par canal membre, molette de son ecart avant chaque note.
+    {
+        const long allocs0 = sonde::compte.load();
+        auto b = jouer (3, 0, {}, 8.0);
+        const long allocs = sonde::compte.load() - allocs0;
+        const auto t = b->plugin->tableVue();
+        bool annonce = false;
+        for (size_t i = 0; i + 2 < b->controles.size(); ++i)
+            annonce = annonce || (b->controles[i].canal == 1 && b->controles[i].numero == 101 && b->controles[i].valeur == 0 && b->controles[i + 1].numero == 100
+                                  && b->controles[i + 1].valeur == 6 && b->controles[i + 2].numero == 6 && b->controles[i + 2].valeur == 15);
+        int etendues = 0;
+        for (size_t i = 0; i + 2 < b->controles.size(); ++i)
+            etendues += b->controles[i].canal >= 2 && b->controles[i].numero == 100 && b->controles[i].valeur == 0 && b->controles[i + 1].numero == 6
+                                && b->controles[i + 1].valeur == 48 ? 1 : 0;
+        int notes = 0, justes = 0, batterie = 0, horsZone = 0, partagees = 0;
+        std::map<int, int> sonnent; // canal -> notes ouvertes
+        for (size_t i = 0; i < b->evenements.size(); ++i)
+        {
+            const auto& e = b->evenements[i];
+            if (e.canal == 10)
+            {
+                batterie += e.on ? 1 : 0;
+                continue;
+            }
+            if (! e.on)
+            {
+                --sonnent[e.canal];
+                continue;
+            }
+            ++notes;
+            horsZone += e.canal < 2 ? 1 : 0;
+            partagees += sonnent[e.canal] > 0 ? 1 : 0;
+            ++sonnent[e.canal];
+            const int attendu = compost::valeurBend (t.ecarts[e.hauteur % 12] / 100.0, 48);
+            justes += moletteAvant (*b, e.canal, i) == attendu ? 1 : 0;
+        }
+        verifier (t.accordage == 3 && annonce && etendues >= 14 && notes > 20 && justes == notes && horsZone == 0 && partagees == 0 && batterie > 0,
+                  "etape BH : juste en MPE, zone annoncee (RPN 6 = 15, RPN 0 = 48 sauf sur le 10), chaque note sur un canal membre libre avec la molette de son ecart, batterie sur 10",
+                  juce::String (notes) + " notes, " + juce::String (justes) + " justes, " + juce::String (horsZone) + " hors zone, " + juce::String (partagees) + " partagees");
+        verifier (allocs == 0, "etape BH : aucune allocation dans processBlock (MPE)", juce::String (allocs));
+        // L'hote rappelle prepareToPlay en lecture (taille de bloc) : ce qui sonnait accorde s'arrete quand meme.
+        b->plugin->prepareToPlay (48000.0, 512);
+        b->secondes (1.0);
+        // Arret : tout se relache, aucune note pendante sur un canal membre.
+        b->tete.lecture = false;
+        b->secondes (0.5);
+        verifier (b->tenues() == 0, "etape BH : a l'arret, aucune note pendante (MPE)", juce::String (b->tenues()));
+        // Retour au tempere : les molettes reviennent au centre, les notes reprennent le canal de leur role.
+        b->tete.lecture = true;
+        b->regler ("accordage", 0.0f);
+        b->plugin->chef().attendre (20000);
+        const auto avant = b->evenements.size();
+        b->secondes (4.0);
+        bool centre = false, roles = true;
+        for (const auto& w : b->molettes)
+            centre = centre || w.valeur == compost::centreBend;
+        for (size_t i = avant; i < b->evenements.size(); ++i)
+            roles = roles && (b->evenements[i].canal <= 6 || b->evenements[i].canal == 10 || ! b->evenements[i].on);
+        verifier (centre && roles && ! b->plugin->micro.enMarche(), "etape BH : retour au tempere, molettes au centre, canaux des roles");
+    }
+
+    // 5. Molette par canal : une ligne seule (melodie) est juste ; la glissade de la melodie se coupe.
+    {
+        auto b = jouer (2, 1, { "muet_basse", "muet_accords", "muet_arpege", "muet_batterie", "muet_nappe", "muet_contrechant" }, 0.1);
+        b->regler ("melodie_bend", 7.0f);
+        b->regler ("melodie_densite", 2.0f); // noires
+        b->plugin->chef().attendre (20000);
+        b->secondes (8.0);
+        const auto t = b->plugin->tableVue();
+        int notes = 0, justes = 0;
+        for (size_t i = 0; i < b->evenements.size(); ++i)
+        {
+            const auto& e = b->evenements[i];
+            if (! e.on)
+                continue;
+            ++notes;
+            justes += e.canal == PluginProcessor::roleMelodie + 1 && moletteAvant (*b, e.canal, i) == compost::valeurBend (t.ecarts[e.hauteur % 12] / 100.0, 2) ? 1 : 0;
+        }
+        std::set<int> valeurs;
+        for (int k = 0; k < 12; ++k)
+            valeurs.insert (compost::valeurBend (t.ecarts[k] / 100.0, 2));
+        valeurs.insert (compost::centreBend);
+        bool sansGlissade = true;
+        for (const auto& w : b->molettes)
+            sansGlissade = sansGlissade && valeurs.count (w.valeur) > 0;
+        verifier (t.accordage == 2 && notes > 8 && justes == notes && b->plugin->micro.approchees.load() == 0 && sansGlissade,
+                  "etape BH : 31 pas a la molette, melodie seule juste sur son canal, glissade coupee",
+                  juce::String (notes) + " notes, " + juce::String (justes) + " justes");
+    }
+    {
+        auto b = jouer (1, 1, { "muet_basse", "muet_arpege", "muet_batterie", "muet_melodie", "muet_nappe", "muet_contrechant" }, 8.0);
+        verifier (b->plugin->micro.approchees.load() > 0, "etape BH : accords a la molette, les notes tenues ensemble sont comptees (au plus pres)",
+                  juce::String (static_cast<int> (b->plugin->micro.approchees.load())));
+    }
+
+    // 6. Contournement en MPE : ce qui sonne s'arrete sur son canal membre.
+    {
+        auto b = jouer (1, 0, { "muet_batterie" }, 3.0);
+        juce::AudioBuffer<float> audio (2, 512);
+        b->midi.clear();
+        b->plugin->processBlockBypassed (audio, b->midi);
+        for (const auto meta : b->midi)
+        {
+            const auto m = meta.getMessage();
+            if (m.isNoteOff() || m.isNoteOn())
+                b->evenements.push_back ({ b->total, m.getChannel(), m.getNoteNumber(), m.isNoteOn() });
+        }
+        verifier (b->tenues() == 0, "etape BH : contournement en MPE, aucune note pendante", juce::String (b->tenues()));
+    }
+
+    // 7. L'editeur : Accordage (chef) et Sortie micro-tonale dans les Preferences ; captures (COMPOST_CAPTURE).
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const std::string& nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const std::string& prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.ouvrirPreferences (true);
+            ecrire (c, prefixe + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png")), k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        PluginProcessor p;
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (ed.get()))
+        {
+            e->adapter();
+            e->ouvrirPreferences (true);
+            const bool places = e->panneauPreferences().isParentOf (&e->menuAccordage()) && e->menuAccordage().isVisible()
+                                && e->menuMicroSortie().isVisible() && ! e->menuAccordage().getBounds().isEmpty()
+                                && e->menuAccordage().getBottom() <= e->panneauPreferences().getHeight();
+            verifier (places && e->menuAccordage().getSelectedId() == 1 && e->menuMicroSortie().getSelectedId() == 1
+                          && e->menuAccordage().getTooltip().isNotEmpty() && e->menuMicroSortie().getTooltip().isNotEmpty(),
+                      "etape BH : chef, Accordage et Sortie micro-tonale dans les Preferences (Tempere, MPE), avec leur aide");
+            echelles (*e, *ed, "compost-bh-chef-preferences");
+            e->menuAccordage().setSelectedId (4, juce::sendNotificationSync);
+            verifier (juce::roundToInt (p.apvts.getRawParameterValue ("accordage")->load()) == 3, "etape BH : le menu regle l'accordage");
+            p.editorBeingDeleted (ed.get());
+        }
+        else
+            verifier (false, "etape BH : editeur");
+    }
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            e->ouvrirPreferences (true);
+            verifier (! e->menuAccordage().isVisible() && e->menuMicroSortie().isVisible() && ! e->menuMicroSortie().getBounds().isEmpty(),
+                      "etape BH : pupitre, la sortie seule (l'accordage vient du chef)");
+            echelles (*e, *edP, "compost-bh-pupitre-preferences");
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -11712,6 +12986,10 @@ int main()
     lancer ("etapeBB", etapeBB);
     lancer ("etapeBC", etapeBC);
     lancer ("etapeBD", etapeBD);
+    lancer ("etapeBE", etapeBE);
+    lancer ("etapeBF", etapeBF);
+    lancer ("etapeBG", etapeBG);
+    lancer ("etapeBH", etapeBH);
 
     {
         Banc b;

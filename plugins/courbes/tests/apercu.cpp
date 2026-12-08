@@ -12,7 +12,7 @@ struct Daw : juce::AudioPlayHead
 
 int main (int argc, char** argv)
 {
-    if (argc < 2) { std::printf ("usage : apercu <image.png> [echelle]\n"); return 2; }
+    if (argc < 2) { std::printf ("usage : apercu <image.png> [echelle] [largeur hauteur]\n"); return 2; }
     juce::ScopedJuceInitialiser_GUI gui;
     PluginProcessor p; Daw daw; p.setPlayHead (&daw); p.prepareToPlay (48000, 512);
     const auto regle = [&p] (const juce::String& id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
@@ -27,15 +27,35 @@ int main (int argc, char** argv)
         regle (PluginProcessor::id (t, "longueur"), t == 0 ? 12.0f : t == 1 ? 6.0f : 10.0f);
     }
     regle ("evol_mesures", 3); // 2 mesures
+    // v0.6 : la courbe 1 repond a la courbe 2 (couplage 70 %), un motif epingle.
+    regle (PluginProcessor::id (0, "role"), (float) courbes::Role::reponse);
+    regle (PluginProcessor::id (0, "reference"), 2);
+    regle (PluginProcessor::id (0, "couplage"), 70);
+    p.epingler (0);
+    // v0.7 : tilt vers le haut et variations sur le dernier quart pour la courbe 3, ALL SOLO non (barre).
+    regle (PluginProcessor::id (2, "tilt"), 45);
+    regle (PluginProcessor::id (2, "zone"), 2);
+    // v0.8 : la sortie de la courbe 1 (bornee, penchee, lissee) dessinee par-dessus.
+    regle ("eco_type", 4); regle ("eco_cycle", 2); regle ("eco_vie", 70); regle ("eco_densite", 60); // v1.0 : nuee
+    // v1.0 : APERCU=tuto ou APERCU=reglages pour voir les panneaux ; sinon l'interface seule.
+    const juce::String panneau (getenv ("APERCU") != nullptr ? getenv ("APERCU") : "");
+    preferences::ecrire ("tuto_vu", panneau != "tuto");
+    if (panneau == "forme") p.tiroirs = 1;
+    if (panneau == "tous") p.tiroirs = 31;
+    regle (PluginProcessor::id (0, "min"), 15); regle (PluginProcessor::id (0, "max"), 85);
+    regle (PluginProcessor::id (0, "tilt"), 50); regle (PluginProcessor::id (0, "lissage"), 60);
     juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
     auto* ed = dynamic_cast<PluginEditor*> (p.createEditorAndMakeActive());
-    ed->setSize (1400, 1000);
+    ed->setSize (argc > 4 ? juce::String (argv[3]).getIntValue() : 1400, argc > 4 ? juce::String (argv[4]).getIntValue() : 1000);
     for (int bloc = 0; bloc < 48000 * 21 / 512; ++bloc)
     {
         m.clear(); p.processBlock (b, m); daw.ppq += 512.0 / 48000.0 * daw.bpm / 60.0;
         if (bloc % 8 == 0) ed->rafraichir();
+        if (bloc == 48000 * 6 / 512) p.enregistrerPartie (0); // partie A au bout de 6 s, B au bout de 14 s
+        if (bloc == 48000 * 14 / 512) p.enregistrerPartie (1);
     }
     ed->rafraichir();
+    if (panneau == "reglages") ed->ouvrirPanneau (true);
     const float echelle = argc > 2 ? juce::String (argv[2]).getFloatValue() : 1.0f;
     const auto image = ed->createComponentSnapshot (ed->getLocalBounds(), true, echelle);
     juce::File f (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1])); f.deleteFile();

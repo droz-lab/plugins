@@ -8,12 +8,15 @@
 #include "Chef.h"
 #include "Macros.h"
 #include "Messages.h"
+#include "Osc.h"
+#include "Micro.h"
 #include "PortVirtuel.h"
 
 #include "compost/bend.h"
 #include "compost/formes.h"
 
 #include <atomic>
+#include <limits>
 #include <cstdint>
 
 /** Etat commun aux instances chargees dans le meme processus (verifie dans Live 12.4.16, Windows) : les chefs s'y
@@ -88,6 +91,26 @@ public:
         seul : l'en-tete n'affiche pas Chef | Pupitre. */
     bool autonome = false;
 
+    /** Etape BE (retouches faites dans Live ; regles retouche-*) : relit un clip MIDI redonne (glisse sur la fenetre du
+        chef) et retouche les roles qu'il contient. Une ligne (basse, arpege, melodie, nappe, contrechant, batterie) prend
+        les notes du clip, telles quelles, sur le cycle ; les accords sont reconnus case par case (cases imposees) et leurs
+        notes deviennent des notes imposees (etape Z) si la conduite les tient. Le role d'une piste se lit dans son nom
+        ("Compost-Melodie-...", "Basse"), sinon dans les canaux de la table des sorties, sinon "roleParDefaut". Vrai si
+        quelque chose a change ; "message" dit ce qui a ete fait ou pourquoi rien. Annulable (annulerRetouche). Fil de
+        message, chef seulement ; rien dans processBlock. */
+    bool retoucherClip (const std::vector<std::uint8_t>& octets, int roleParDefaut, juce::String& message);
+    bool retoucherClip (const juce::File& fichier, int roleParDefaut, juce::String& message);
+    /** Revient a l'etat d'avant la derniere retouche (lignes, cases, notes imposees). Faux s'il n'y a rien a annuler. */
+    bool annulerRetouche();
+    /** Rend au role (roleBasse...) sa ligne composee ; -1 : tous. */
+    void oublierRetouches (int role = -1);
+    compost_plugin::Retouches retouchesCourantes() const;
+    bool peutAnnulerRetouche() const;
+    /** Un geste a la main (case, note) apres une retouche : elle ne s'annule plus (l'annuler l'effacerait). */
+    void oublierAnnulationRetouche();
+    /** Le dernier clip que l'editeur a exporte par glisser : relache sur la fenetre, il n'est pas relu. */
+    juce::File dernierClipEcrit() const;
+
     //==============================================================================
     // Saisie accord par accord (palier 2, etape 4). Fil de l'interface (ou des tests), jamais le fil audio.
     /** Impose un chiffrage a la case i du cycle (0 a 7), ou la libere si "chiffrage" est vide. Faux, avec le message,
@@ -118,6 +141,62 @@ public:
     };
     juce::String recetteTexte (double tempo, int num, int den, juce::String& erreur) const;
     bool ouvrirRecette (const juce::String& json, juce::String& erreur, RecetteOuverte& infos);
+
+    /** Etape BF (CHAINE-7.md, palier 6 ; regle presets dans FICHE.md) : les presets, des jeux de reglages sauves dans un
+        fichier (.compost, XML) du dossier de l'utilisateur, a rappeler dans un autre morceau ou a partager. Portee "tous
+        les roles" (presetTous) : l'etat entier du chef (reglages, cases, parties, macros) sauf ce qui tient a l'instance
+        (Chef ou Pupitre, role joue, sortie, port, taille, vues) ; rappele par la lecture tolerante de l'etat (un preset
+        d'une version d'avant se relit comme un Set d'avant). Portee d'un role (partieBasse... partieContrechant) : les
+        reglages de ce role (reglagesDuRole), rappeles comme des gestes (un pupitre les renvoie au chef). Presets d'usine :
+        un par etiquette de style de la banque, identifiants stables "usine-<style>". Rien dans processBlock, pas de
+        reseau. Fil de message. */
+    static constexpr int presetTous = -1;
+    static constexpr int versionPreset = 1;
+    struct Preset
+    {
+        juce::String id;    // "usine-jazz" ou le nom du fichier (sans extension)
+        juce::String nom;   // le nom montre
+        int portee = presetTous;
+        bool usine = false;
+        juce::File fichier; // vide pour un preset d'usine
+    };
+    static const char* const idsPortees[compost_plugin::nbRoles]; // "basse"... "contrechant" (dans l'ordre des parties)
+    static juce::String nomDeLaPortee (int portee);               // "Tous les rôles", "Basse"...
+    juce::File dossierPresets() const;
+    void choisirDossierPresets (const juce::File& dossier) { dossierPresetsChoisi = dossier; } // tests
+    static std::vector<Preset> presetsUsine();
+    std::vector<Preset> presetsUtilisateur() const; // tries par nom
+    /** Le preset en texte (XML), "portee" : presetTous ou un role. Vide, avec le message, si rien ne s'ecrit (tous les
+        roles sur un pupitre). */
+    juce::String textePreset (const juce::String& nom, int portee, juce::String& erreur) const;
+    /** Pose un preset lu (texte XML). Faux, avec le message, sans rien changer s'il ne se lit pas ou ne va pas ici (tous
+        les roles sur un pupitre). "portee" rend la portee lue. */
+    bool appliquerPreset (const juce::String& texte, juce::String& erreur, int* portee = nullptr);
+    /** Sauve dans le dossier ; "remplacer" : un fichier du meme nom est ecrase (sinon refus nomme). "ecrit" : le fichier. */
+    bool sauverPreset (const juce::String& nom, int portee, bool remplacer, juce::String& erreur, juce::File* ecrit = nullptr);
+    bool rappelerPreset (const Preset& p, juce::String& erreur);
+    bool renommerPreset (const Preset& p, const juce::String& nouveau, juce::String& erreur);
+    /** Le texte d'un preset d'usine (meme format qu'un fichier) : les reglages d'une instance neuve, le style seul allume
+        et les reglages propres au style ; cases libres, Boucle. Vide si l'identifiant est inconnu. */
+    juce::String texteUsine (const juce::String& id) const;
+    // Le dernier preset rappele ou sauve (montre dans l'en-tete), garde dans l'etat ("preset_nom" ; une vue).
+    juce::String presetCourant() const;
+    void nommerPresetCourant (const juce::String& nom);
+    // L'identite du preset courant : id d'usine ou chemin du fichier (vide : inconnue, etat relu). Pas dans l'etat.
+    juce::String identitePresetCourant() const;
+    void identifierPresetCourant (const juce::String& id);
+
+private:
+    juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
+    juce::File dossierPresetsChoisi;
+    // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
+    static const char* const proprietesInstance[];
+public:
+    static const char* const reglagesInstance[]; // etape BH : lue par les tests (micro_sortie y est)
+private:
+    bool poserEtatPreset (juce::ValueTree etat, juce::String& erreur);
+
+public:
     /** Etape Z (CHAINE-5.md ; PALIER-4.md 4.7 volet 3) : impose la hauteur MIDI "hauteur" a la voix "voix" (1 a 3 : les
         voix des accords) de la case i du cycle, sur l'accord que la case joue. Verifie d'abord qu'une conduite existe
         (regle voix-note-imposee) : faux, avec le message, sinon (rien ne change). Le chef recompose autour. Chef
@@ -317,6 +396,18 @@ public:
     // dans l'etat, "port_nom" : pas un parametre de l'hote). Fil de message pour choisir et lire l'etat.
     PortVirtuel portVirtuel;
 
+    // Etape BG (CHAINE-7.md, palier 6) : sortie OSC vers VJ et lumiere (Osc.h). Allumee par "oscActif" et l'adresse
+    // "hote:port" de "osc" : gardees dans l'etat ("osc_actif", "osc_adresse"), pas des parametres de l'hote (un reglage
+    // de la machine, comme le port MIDI). Coupee par defaut.
+    SortieOsc osc;
+    // Etape BH (palier 6, micro-tonalite) : la sortie accordee (MPE ou molette par canal), en fin de bloc. Publique pour
+    // l'interface (compteur des notes jouees au plus pres) et les tests.
+    SortieMicro micro;
+    bool microActif() const noexcept; // la table jouee a un accordage autre que le tempere
+    const float* ecartsJoues() const noexcept;
+    std::atomic<int> vuAccordage { 0 }; // l'accordage de la table jouee (fil audio -> interface)
+    std::atomic<bool> oscActif { false };
+
     // Identifiant unique de l'instance dans le processus (Diffusion::nouvelIdentifiant).
     const std::uint64_t identifiant;
 
@@ -377,6 +468,7 @@ private:
             synchroniserRoles();
         }
         portVirtuel.suivre (pPort->load() > 0.5f);
+        osc.suivre (oscActif.load());
     }
 
     struct Emplacement
@@ -385,6 +477,7 @@ private:
         float valeurs[nbReglagesEmplacement] {}; // valeurs des parametres (pas normalisees), dans l'ordre d'idsEmplacement
         compost_plugin::CasesSaisies cases {};
         compost_plugin::ParCase parCase;         // etape Y : duree et motif par case
+        compost_plugin::Retouches retouches;     // etape BE : lignes retouchees
         compost_plugin::Choix choix;             // la progression choisie, pour ces reglages
     };
     // Contexte d'un emplacement ; "partie" : la partie de la forme qu'il joue (etape AE, rang dans compost::partiesConnues).
@@ -419,6 +512,19 @@ private:
     mutable juce::SpinLock verrouCases;
     compost_plugin::CasesSaisies saisies {};
     compost_plugin::ParCase parCases;      // etape Y : duree et motif de chaque case (fil de message et du chef)
+    compost_plugin::Retouches retouches;   // etape BE : lignes retouchees (fil de message et du chef, sous verrouCases)
+    // Etape BE : l'etat d'avant la derniere retouche (fil de message), pour l'annuler.
+    struct AvantRetouche
+    {
+        bool rempli = false;
+        compost_plugin::Retouches retouches;
+        compost_plugin::CasesSaisies saisies {};
+        compost_plugin::ParCase parCases;
+        compost_plugin::Choix choisie;
+    };
+    std::unique_ptr<AvantRetouche> avantRetouche;
+    mutable juce::CriticalSection verrouClip;
+    mutable juce::File clipEcrit; // etape BE : le dernier clip exporte par glisser
     // Etape Z : notes imposees d'avant chaque changement (fil de message seulement), 32 au plus.
     std::vector<compost_plugin::ParCase> historiqueNotes;
     compost_plugin::Choix choisie;
@@ -597,6 +703,9 @@ private:
     // noires du cycle), le curseur de leur grille, la derniere valeur envoyee (-1 : rien depuis le centre annonce) et
     // l'etendue annoncee par le RPN 0 (-1 : pas encore). Temoin : le facteur de frequence de chaque canal.
     std::atomic<float>* pMelodieBend = nullptr;
+    std::atomic<float>* pAccordage = nullptr;   // etape BH : "accordage" (rang dans accordagesDuPlugin)
+    std::atomic<float>* pMicroSortie = nullptr; // etape BH : "micro_sortie" (SortieMicro::Mode)
+    juce::MidiBuffer tamponMicro;               // etape BH : reserve dans prepareToPlay, echange avec sortieMidi
     compost::Glissade glissades[compost_plugin::notesLigneMax] {};
     compost::ContexteBend contexteBend;
     double curseurBend = 0.0;
@@ -726,6 +835,25 @@ private:
     int mesureNum = 4, mesureDen = 4; // etape AL : sa signature
     double longueurCase = 4.0;     // en noires, celle de la table jouee
     std::int64_t caseCourante = 0;
+    // Etape BG (OSC) : la lecture vue par la sortie OSC (transport) et le prochain temps a annoncer (rang du temps depuis
+    // le debut du morceau ; -1 : se recaler sur la position recue).
+    bool oscLecture = false;
+    std::int64_t oscProchainTemps = -1;
+    bool oscRecaler = true;
+    // Le debut de la derniere mesure et son numero, quand l'hote les donne (une signature qui change, un morceau qui ne
+    // commence pas au ppq 0) ; sinon les mesures se comptent depuis le ppq 0 avec la signature du moment.
+    bool oscBarreConnue = false;
+    double oscBarreDebut = 0.0;
+    std::int64_t oscBarre = 0;
+    // Le dernier accord annonce (debut de l'accord en cases, numero de table) : une reprise sur place ne le redit pas.
+    std::int64_t oscAccordDebut = std::numeric_limits<std::int64_t>::min();
+    std::uint32_t oscAccordTable = 0;
+    bool oscEnvoie() const noexcept { return oscActif.load (std::memory_order_relaxed) && ! isNonRealtime(); }
+    // Transport, temps et accords : le chef seul (des pupitres allumes vers le meme logiciel ne les doublent pas) ; les
+    // notes : toute instance, ce qu'elle joue.
+    bool oscCommun() const noexcept { return oscEnvoie() && pMode != nullptr && pMode->load (std::memory_order_relaxed) < 0.5f; }
+    void oscTemps (double ppq, double ppqParEchantillon, int numSamples, double bpm) noexcept;
+    void oscAccord (int echantillon, bool force) noexcept;
     // Etape X : debut de la grille des cases, en noires (0 : le debut du morceau). Une partie enchainee la pose a son
     // entree pour commencer a sa premiere case ; un depart ou un saut la remet a 0.
     double origine = 0.0;
