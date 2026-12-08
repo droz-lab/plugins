@@ -5379,8 +5379,11 @@ void etapeW()
             editeur->adapter();
             doubleCliquer (cycle, nomDe (partieArpege));
             p.synchroniserPartie();
-            const bool affiche = p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords && editeur->menuVitesse().isVisible()
-                                 && editeur->menuJoue().getSelectedId() == partieAccords + 1;
+            // Etape BA2 : sur un chef, ce clic sur le nom montre aussi la voix seule, en grand ; un reclic deplie tout.
+            const bool seule = cycle.voixSeule() == partieArpege;
+            cliquer (cycle, nomDe (partieArpege));
+            const bool affiche = seule && cycle.voixSeule() < 0 && p.roleAfficheVu() == partieArpege && p.roleDeLaPiste() == partieAccords
+                                 && editeur->menuVitesse().isVisible() && editeur->menuJoue().getSelectedId() == partieAccords + 1;
             editeur->menuJoue().setSelectedId (partieArpege + 1, juce::sendNotificationSync);
             p.synchroniserPartie();
             editeur->adapter();
@@ -5434,7 +5437,7 @@ void etapeW()
                 cycle.ajouter (r);
             cycle.retirer (partieAccords);
             p.synchroniserPartie();
-            const bool passe = p.roleDeLaPiste() == partieBasse;
+            const bool passe = p.roleDeLaPiste() == partieMelodie; // etape BA2 : la premiere qui reste, par registre
             cycle.ajouter (partieNappe);
             cycle.ajouter (partieContrechant);
             cycle.ajouter (partieAccords);
@@ -10610,13 +10613,13 @@ void etapeBA1()
         editeur->boutonPreferences().onClick();
         ok = ok && panneau.isVisible() && panneau.getY() >= editeur->boutonPreferences().getBottom()
              && panneau.getRight() == editeur->boutonPreferences().getRight() && editeur->boutonAssigner().getParentComponent() == &panneau
-             && panneau.getNumChildComponents() == 6 && editeur->bandeMacros().getBounds() == avant;
+             && panneau.getNumChildComponents() == 7 && editeur->bandeMacros().getBounds() == avant; // etape BA2 : + Partition
         for (auto* x : panneau.getChildren())
             ok = ok && x->isVisible() && panneau.getLocalBounds().contains (x->getBounds());
         ecrire (*ed, "compost-ba1-preferences-100.png", 2.0f);
         editeur->ouvrirPreferences (false);
         ok = ok && ! panneau.isVisible();
-        verifier (ok, "etape BA1 : Preferences en panneau flottant (6 controles), sans rien pousser");
+        verifier (ok, "etape BA1 : Preferences en panneau flottant (7 controles avec Partition, BA2), sans rien pousser");
     }
 
     // Macros : une instance neuve est sur la page Libre ; 8 potards, "Macro 1" a "Macro 8" ; replier / deplier.
@@ -10701,7 +10704,7 @@ void etapeBA1()
             int visibles = 0;
             for (auto* x : e->panneauPreferences().getChildren())
                 visibles += x->isVisible() ? 1 : 0;
-            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 4;
+            ok = e->cransMode().isVisible() && e->cransMode().choisie() == 1 && e->cransRedemarrage().getBottom() <= haut && visibles == 5;
             e->ouvrirPreferences (false);
             for (const float k : { 0.75f, 1.0f, 1.5f })
             {
@@ -10713,6 +10716,213 @@ void etapeBA1()
             e->choisirEchelle (1.0f);
         }
         verifier (ok, "etape BA1 : pupitre, meme en-tete, Preferences sans Croches ni Groove");
+        pupitre.plugin->editorBeingDeleted (edP.get());
+        edP.reset();
+    }
+}
+
+
+//==============================================================================
+// Etape BA2 (CHAINE-7.md ; PALIER-5.md 8) : partition classique (figures, hampes, ligatures, cle, armure, chiffre de
+// mesure), voix par registre et en couleur, voix seule en grand, M / S, croix a gauche, Clip au bout de la portee, fond
+// Noir ou Papier.
+void etapeBA2()
+{
+    using namespace compost_plugin;
+    namespace pt = compost_plugin::portee;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto dessiner = [] (juce::Component& c) { juce::ignoreUnused (c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f)); };
+
+    // Les figures : la plus proche de la duree, pointees comprises.
+    {
+        const auto v = [] (float n) { return pt::valeurDe (n); };
+        const bool ok = v (4.0f).figure == pt::Figure::ronde && v (8.0f).figure == pt::Figure::ronde && v (2.0f).figure == pt::Figure::blanche
+                        && v (3.0f).figure == pt::Figure::blanche && v (3.0f).pointee && v (1.0f).figure == pt::Figure::noire && ! v (1.0f).pointee
+                        && v (1.5f).pointee && v (0.5f).figure == pt::Figure::croche && v (0.25f).figure == pt::Figure::doubleCroche
+                        && v (0.1f).figure == pt::Figure::doubleCroche && pt::crochets (pt::Figure::croche) == 1 && ! pt::aHampe (pt::Figure::ronde);
+        verifier (ok, "etape BA2 : figures de notes (ronde a double croche, pointees)");
+    }
+
+    // L'ordre par registre et les couleurs (une par voix, jamais l'orange).
+    {
+        bool ok = Cycle::ordre[0] == partieMelodie && Cycle::ordre[1] == partieContrechant && Cycle::ordre[2] == partieArpege
+                  && Cycle::ordre[3] == partieAccords && Cycle::ordre[4] == partieNappe && Cycle::ordre[5] == partieBasse
+                  && Cycle::ordre[6] == partieBatterie;
+        for (int a = 0; a < nbRoles; ++a)
+        {
+            ok = ok && Cycle::couleurVoix (a) != droz::ui::colours::accent;
+            for (int b = a + 1; b < nbRoles; ++b)
+                ok = ok && Cycle::couleurVoix (a) != Cycle::couleurVoix (b);
+        }
+        verifier (ok, "etape BA2 : voix par registre (melodie en haut, batterie en bas), sept couleurs distinctes, sans orange");
+    }
+
+    // Fond Papier : garde dans l'etat, absent = Noir.
+    {
+        PluginProcessor a;
+        a.partitionPapier = true;
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        PluginProcessor c;
+        verifier (b.partitionPapier.load() && ! c.partitionPapier.load(), "etape BA2 : fond Papier garde dans l'etat, Noir par defaut");
+    }
+
+    auto chef = std::make_unique<Banc>();
+    auto& p = *chef->plugin;
+    p.chef().attendre (20000);
+    Banc pupitre;
+    pupitre.regler ("mode", 1.0f);
+    pupitre.regler ("partie", static_cast<float> (partieBasse));
+    for (int i = 0; i < 20; ++i)
+    {
+        chef->bloc();
+        pupitre.bloc();
+        p.synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape BA2 : editeur");
+        return;
+    }
+    editeur->adapter();
+    auto& cycle = editeur->cycleInterne();
+    dessiner (*ed);
+    const auto t = p.tableVue();
+
+    // La partition : les sept voix, figures avec hampes et ligatures ; la croix a gauche du nom, M et S a droite, le Clip au
+    // bout de chaque portee ; aucune tete de note hors de sa portee.
+    {
+        auto geo = cycle.geometrie (t);
+        bool ok = geo.n == nbRoles && cycle.porteesDessinees == nbRoles && cycle.hampesDessinees > 0 && cycle.ligaturesDessinees > 0;
+        for (int i = 0; i < geo.n; ++i)
+        {
+            const auto& r = geo.rangees[static_cast<size_t> (i)];
+            const auto x = cycle.boutonRetirer (r.role).getBounds();
+            const auto m = cycle.boutonMuet (r.role).getBounds();
+            const auto s = cycle.boutonSolo (r.role).getBounds();
+            const auto clip = editeur->clipDuRole (r.role).getBounds() - cycle.getPosition();
+            const bool place = r.role == Cycle::ordre[i] && x.getRight() < m.getX() && m.getRight() < s.getX() && s.getRight() <= geo.xPortees;
+            const bool auBout = editeur->clipDuRole (r.role).isVisible() && clip.getX() >= geo.zone.getRight()
+                                && clip.getCentreY() >= r.zone.getY() && clip.getCentreY() <= r.zone.getBottom(); // dans la rangee, a droite des portees
+            if (! place || ! auBout)
+                std::printf ("    BA2 %d place %d clip %d (%s / zone %.0f)\n", r.role, (int) place, (int) auBout, clip.toString().toRawUTF8(), geo.zone.getRight());
+            ok = ok && place && auBout;
+        }
+        for (const int role : { partieMelodie, partieAccords, partieBasse, partieArpege })
+        {
+            const auto* r = geo.rangeeDe (role);
+            const auto mise = pt::miseSeule (geo.interligne, r->yDoCentral);
+            for (const auto& n : cycle.ligne (role, t).notes)
+                ok = ok && r->zone.contains (pt::boiteNoteJouee (geo.xCases, mise, n).getCentre().withX (r->zone.getCentreX()));
+        }
+        verifier (ok, "etape BA2 : sept portees par registre, hampes et ligatures, x M S autour du nom, Clip au bout, notes dans leur portee",
+                  juce::String (cycle.hampesDessinees) + " hampes, " + juce::String (cycle.ligaturesDessinees) + " ligatures");
+        ecrire (*ed, "compost-ba2-chef-100.png", 2.0f);
+    }
+
+    // Voix seule en grand (chef) : clic sur le nom ; une autre : y passer ; reclic : tout deplier. La taille des signes ne
+    // change pas au-dela de 6 points d'interligne.
+    {
+        const auto nomDe = [&] (int role)
+        {
+            const auto* r = cycle.geometrie (p.tableVue()).rangeeDe (role);
+            return juce::Point<float> (r->zone.getX() + 60.0f, r->zone.getCentreY());
+        };
+        const auto cliquer = [&] (juce::Point<float> point)
+        {
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), point, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                      &cycle, &cycle, juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 1, false);
+            cycle.mouseUp (e);
+        };
+        cliquer (nomDe (partieMelodie));
+        dessiner (*ed);
+        auto geo = cycle.geometrie (t);
+        bool ok = cycle.voixSeule() == partieMelodie && cycle.porteesDessinees == 1 && cycle.porteesRepliees == nbRoles - 1
+                  && geo.interligne <= 6.0f && p.roleAfficheVu() == partieMelodie;
+        ecrire (*ed, "compost-ba2-chef-melodie-seule.png", 2.0f);
+        cliquer (nomDe (partieBasse));
+        dessiner (*ed);
+        ok = ok && cycle.voixSeule() == partieBasse && cycle.porteesDessinees == 1;
+        cliquer (nomDe (partieBasse));
+        dessiner (*ed);
+        ok = ok && cycle.voixSeule() < 0 && cycle.porteesDessinees == nbRoles;
+        verifier (ok, "etape BA2 : voix seule en grand (clic sur son nom), passer a une autre, reclic : tout deplier");
+    }
+
+    // S : la voix seule sonne (les autres posees en muet) ; reclic : toutes rejouent.
+    {
+        cycle.boutonSolo (partieBasse).onClick();
+        bool ok = cycle.estSolo (partieBasse) && p.muet (partieAccords) && p.muet (partieMelodie) && ! p.muet (partieBasse);
+        cycle.actualiser();
+        ok = ok && cycle.boutonSolo (partieBasse).getToggleState();
+        dessiner (*ed);
+        ecrire (*ed, "compost-ba2-solo-basse.png", 2.0f);
+        cycle.boutonSolo (partieBasse).onClick();
+        for (int r = 0; r < nbRoles; ++r)
+            ok = ok && ! p.muet (r);
+        ok = ok && ! cycle.estSolo (partieBasse);
+        verifier (ok, "etape BA2 : S (solo) par les muets, reclic : toutes rejouent");
+    }
+
+    // Fond Papier depuis les Preferences ; captures du chef a 75, 100 et 150 %.
+    {
+        auto& fond = editeur->cransFondPartition();
+        fond.curseur.setValue (1.0, juce::dontSendNotification);
+        fond.surChoix();
+        bool ok = p.partitionPapier.load();
+        dessiner (*ed);
+        ecrire (*ed, "compost-ba2-chef-papier-100.png", 2.0f);
+        fond.curseur.setValue (0.0, juce::dontSendNotification);
+        fond.surChoix();
+        ok = ok && ! p.partitionPapier.load();
+        for (const float k : { 0.75f, 1.5f })
+        {
+            editeur->choisirEchelle (k);
+            editeur->adapter();
+            ecrire (*ed, k < 1.0f ? "compost-ba2-chef-75.png" : "compost-ba2-chef-150.png", 1.0f);
+        }
+        editeur->choisirEchelle (1.0f);
+        verifier (ok, "etape BA2 : fond de partition Noir | Papier dans les Preferences");
+    }
+    p.editorBeingDeleted (ed.get());
+    ed.reset();
+
+    // Le pupitre : sa portee ouverte, en couleur, les autres repliees avec leur Clip.
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (edP.get());
+        bool ok = e != nullptr;
+        if (e != nullptr)
+        {
+            e->adapter();
+            dessiner (*edP);
+            auto& c = e->cycleInterne();
+            ok = c.porteesDessinees == 1 && c.porteesRepliees >= 1 && e->clipDuRole (partieBasse).isVisible();
+            for (const float k : { 0.75f, 1.0f, 1.5f })
+            {
+                e->choisirEchelle (k);
+                e->adapter();
+                ecrire (*edP, k < 0.8f ? "compost-ba2-pupitre-75.png" : (k < 1.2f ? "compost-ba2-pupitre-100.png" : "compost-ba2-pupitre-150.png"),
+                        k < 1.2f && k > 0.8f ? 2.0f : 1.0f);
+            }
+            e->choisirEchelle (1.0f);
+        }
+        verifier (ok, "etape BA2 : pupitre, sa portee ouverte, les autres repliees, Clip au bout");
         pupitre.plugin->editorBeingDeleted (edP.get());
         edP.reset();
     }
@@ -10774,6 +10984,7 @@ int main()
     lancer ("etapeAN", etapeAN);
     lancer ("etapeAO", etapeAO);
     lancer ("etapeBA1", etapeBA1);
+    lancer ("etapeBA2", etapeBA2);
 
     {
         Banc b;

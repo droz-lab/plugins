@@ -1003,10 +1003,19 @@ void Cycle::dessinerFigures (juce::Graphics& g, const compost_plugin::Table& tab
             ++i;
         }
         a.i1 = i;
-        a.v = pt::valeurDe (static_cast<float> (a.duree * noiresCase));
         a.x = xNote (geo, a.debut);
         a.haut = (a.pasMin + a.pasMax) < 2 * milieu;
         attaques.push_back (a);
+    }
+    // La valeur ecrite : jusqu'a une noire d'une attaque a la suivante, l'ecart entre les deux (un arpege a gate court reste
+    // en noires ou en croches, la grille se lit) ; au-dela, la duree qui sonne (une note longue suivie d'un silence).
+    for (size_t k = 0; k < attaques.size(); ++k)
+    {
+        auto& a = attaques[k];
+        if (k + 1 < attaques.size())
+            if (const float ecart = attaques[k + 1].debut - a.debut; ecart > 1.0e-4f && ecart * noiresCase <= 1.0 + 1.0e-3)
+                a.duree = ecart;
+        a.v = pt::valeurDe (static_cast<float> (a.duree * noiresCase));
     }
     // Les tetes (la note qui sonne en orange).
     for (const auto& a : attaques)
