@@ -195,7 +195,7 @@ juce::String Pool::ajouterAudio (const juce::String& nom, const juce::AudioBuffe
     const auto avant = uids();
     remap = remapDepuis (avant);
     if (nb() >= maxNbSons)
-        return juce::String::fromUTF8 ("pool plein : 64 sons au plus");
+        return juce::String::fromUTF8 ("pool plein : 128 sons au plus");
     const double secondes = audio.getNumSamples() / sr;
     if (secondesTotal() + secondes > maxSecondesTotal)
         return nom + juce::String::fromUTF8 (" : le pool depasserait 60 s d'audio");

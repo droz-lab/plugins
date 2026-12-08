@@ -47,7 +47,7 @@ class Pool
 {
 public:
     static constexpr int maxNbSons = maxSons;
-    static constexpr double maxSecondesTotal = 60.0;
+    static constexpr double maxSecondesTotal = 120.0;
     static constexpr double maxSecondesFichier = 30.0;
 
     Pool();

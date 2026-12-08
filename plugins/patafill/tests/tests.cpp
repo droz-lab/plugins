@@ -317,7 +317,7 @@ void testTags()
     {
         const auto& s = pool.son (i);
         const auto* src = pool.source (s.source);
-        if (src == nullptr || src->audio == nullptr || src->audio->getNumSamples() < 1000)
+        if (src == nullptr || src->audio == nullptr || src->audio->getNumSamples() < 500)
             continue;
         ++lus;
         if (s.tag == pf::Tag::glitch)

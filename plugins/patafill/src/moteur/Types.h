@@ -48,7 +48,7 @@ inline constexpr float volumeMin = -48.0f, volumeMax = 12.0f;
 
 //==============================================================================
 // Pool vu par le generateur : seulement ce qui sert a choisir les sons.
-inline constexpr int maxSons = 64;
+inline constexpr int maxSons = 128;
 inline constexpr int maxSonsFill = 8; // sons differents dans un fill genere (lisible : une lane par son)
 
 struct InfoSon

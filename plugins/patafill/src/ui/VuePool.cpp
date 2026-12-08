@@ -741,8 +741,8 @@ void VuePool::paint (juce::Graphics& g)
     const auto& pool = proc.pool();
     g.setColour (c::dim);
     g.setFont (pf::look::body (11.0f));
-    const auto info = juce::String (pool.nb()) + " / 64 sons  ·  " + juce::String (pool.secondesTotal(), 1).replace (".", ",")
-                      + " / 60 s  " + u8 ("·  glisse des WAV, AIFF, FLAC, MP3 n'importe où sur la page  ·  pastille cyan : son joué par le fill");
+    const auto info = juce::String (pool.nb()) + " / 128 sons  ·  " + juce::String (pool.secondesTotal(), 1).replace (".", ",")
+                      + " / 120 s  " + u8 ("·  glisse des WAV, AIFF, FLAC, MP3 n'importe où sur la page  ·  pastille cyan : son joué par le fill");
     g.drawText (info, getLocalBounds().reduced (pf::look::metrics::gap).removeFromTop (14).withTrimmedLeft (56), juce::Justification::centredLeft);
     if (pool.nb() == 0)
     {

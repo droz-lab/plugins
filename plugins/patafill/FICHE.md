@@ -30,19 +30,23 @@ glisser en WAV dans l'arrangement.
   coup selon son tag -> sample tire selon son poids -> tirages des reglages du sample (pitch en gaussienne,
   le reste uniforme dans sa plage) -> courbe d'accents.
 - Lecture : 48 voix, chaque coup = sample (bords et fondus du son, pitch du son + courbe de pitch du fill,
-  interpolation cubique) -> coupe-bas puis coupe-haut (SVF 12 dB/oct) -> enveloppe A / D / R -> tightness du pas
-  (transient shaping par coup) -> volume x accent x velocite de la note. Un coup a ratchets a une valeur de pitch et
-  de tightness par repetition.
-- Trois courbes par pas de grille sur le break : accents (0 a 100 %), pitch (-12 a +12 demi-tons, plus fine autour
-  de 0), tightness (-100 a +100 %, 0 = neutre). Pitch et tightness sont plates a 0 au depart ; un de par courbe la
-  tire au hasard (seme).
+  interpolation cubique) -> coupe-bas puis coupe-haut (SVF 12 dB/oct) -> enveloppe A / D / R avec niveau de
+  maintien (0 = forme pointue) -> tightness du pas (transient shaping par coup) -> Haas du coup (un canal retarde
+  de 0 a 20 ms : Haas du son + courbe de Haas du pas) -> volume x accent x velocite de la note. Un coup a ratchets a
+  une valeur de pitch, de tightness et de Haas par repetition.
+- Quatre courbes par pas de grille sur le break : accents (0 a 100 %), pitch (-12 a +12 demi-tons, plus fine autour
+  de 0), tightness (haut = coups epais, bas = coups serres, milieu = neutre), Haas (en marches, -20 a +20 ms :
+  en haut la droite est retardee, en bas la gauche). Pitch, tightness et Haas sont plates a 0 au depart ; un de par
+  courbe la tire au hasard (seme) ; trois options de Generation laissent la generation les tirer elle-meme.
+- Un coup par pas au plus : ni la generation ni l'edition ne posent deux coups au meme instant.
 - Le pad densite / complexite agit tout de suite sur le break : le fill est regenere avec la meme seed, chaque case
   garde ses propres tirages, donc monter la densite ajoute des coups sans changer ceux qui sont deja la. Les courbes
   retouchees a la main sont gardees.
 - Chaine master : gain d'entree -> modules dans l'ordre choisi (deplacables a la souris, ordre de depart
   ci-dessous), chacun eteignable -> volume de sortie -> limiteur. Ordre de depart : transient shaper -> EQ 4 bandes (CCB Rack) -> compresseur
   de bus (genou, sans limites VCA) -> OTT (multibande CCB Rack, memes reglages) -> saturation -> reverb (CCB Rack,
-  pre-delai, largeur, amortissement) -> effet Haas (retard gauche ou droite) -> clipper (entree, seuil, genou de
+  pre-delai, largeur, amortissement) -> pitch global (frequency shifter par defaut, pitch shifter en option ; neutre
+  a 0) -> effet Haas (retard gauche ou droite) -> clipper (entree, seuil, genou de
   hard a soft, ADAA) -> volume de sortie -> limiteur (seuil = gain avant, plafond) -> securite (aucune valeur non finie, rien au-dessus de 0 dBFS).
 - Sortie stereo. Latence annoncee : celle du limiteur (1,5 ms d'anticipation), toujours la meme.
 - Cale au tempo et a la signature de l'hote, lus a chaque bloc. Le fill garde le tempo du moment ou il part.
@@ -60,9 +64,17 @@ glisser en WAV dans l'arrangement.
 | sons_max | Sons max | 2 a 8 | 8 | combien de sons differents un fill peut prendre dans le pool |
 | sortie | Sortie | -24 a +12 dB | 0 dB | volume de sortie, avant le limiteur |
 
-Disposition : trois pages, la barre (Generate, Lock, seed...) reste sur toutes.
+Disposition : trois pages, dans l'ordre Fill, Pool, Effets ; la barre (Generate, Lock, seed...) reste sur toutes.
+Fenetre redimensionnable en gardant ses proportions. En-tete : spirale et logo Droz (charte, sans l'orange), titre
+PATAFILL. Polices : Cinzel Decorative pour le titre, Federo pour les grands boutons et titres de panneaux, polices
+de la charte Droz (Lexend Exa, Hanken Grotesk) pour tout le reste. GENERATE est le bouton star (halo or qui respire).
+Animations (interrupteur dans l'en-tete, allumees par defaut) : confettis aux couleurs des lanes a chaque coup,
+lances depuis le titre (plus pour un accent, presque rien pour une ghost note) ; au clic sur GENERATE, onde de choc,
+poussiere d'or et balayage lumineux du nouveau break ; sur le break, la pastille jouee fait un « pop » et l'onde
+s'allume derriere la tete de lecture.
 
-- Pool : une carte par son (forme d'onde reelle, ecoute au clic, tag, type, poids en barre, Exclu, supprimer,
+- Pool : en haut, une case par type de son (afficher / masquer les kicks, snares...) et l'explorateur du kit
+  d'usine (ecouter et rajouter un son d'usine, par categorie). Une carte par son (forme d'onde reelle, ecoute au clic, tag, type, poids en barre, Exclu, supprimer,
   editeur de coupes pour les boucles). Pastille cyan = son joue par le fill courant. Sur la forme d'onde : glisser
   le bord gauche ou droit recadre le son, glisser les petites poignees du haut regle les fondus d'entree et de
   sortie. Poids par defaut 50 % : monter un son prefere au-dessus sans baisser les autres.
@@ -70,29 +82,42 @@ Disposition : trois pages, la barre (Generate, Lock, seed...) reste sur toutes.
   BOUNCE . DRAG dedans ; panneau Generation (pad XY densite/complexite, arcs ratchets / velocite / mutation, rail
   du swing, segments grille / longueur / ratchet max) ; lanes des sons du fill seulement (8 au plus).
   Edition du break a la main : glisser un coup = le deplacer (cale sur la grille), le lacher sur un autre = les
-  intervertir, Ctrl + glisser = le copier, glisser vertical ou Alt = velocite, Shift+clic = ratchet +1, Ctrl+clic
-  = ratchet -1, double-clic = retirer / ajouter, clic droit = menu (son, ratchet, ghost, ecouter, retirer).
-  Sous la forme d'onde : courbes accents, pitch et tightness, chacune avec son de.
-  Lanes : fleches gauche / droite = autre son du meme tag, de = autre son au hasard dans le pool ; glisser une
-  lane (sa pastille de couleur) dans le break pose un coup de ce son.
+  intervertir, Ctrl + glisser = le copier (Ctrl peut etre presse en cours de geste, un « + » s'affiche),
+  Ctrl + D = copier le coup choisi sur le pas libre suivant, glisser vers le haut / le bas = nombre de ratchets
+  (1 a 4), Alt + glisser = velocite, Shift+clic = ratchet +1, double-clic = retirer / ajouter, clic droit = menu
+  (son, ratchet, ghost, ecouter, retirer). Un pas deja occupe refuse un coup.
+  Sous la forme d'onde : courbes accents, pitch, tightness et Haas, chacune avec son de.
+  Lanes : fleches gauche / droite = autre son du meme tag, de = autre son du pool qui n'est pas deja dans le fill ;
+  glisser une lane (sa pastille de couleur) dans le break pose un coup de ce son ; sous les lanes, un « + » par
+  categorie (kick, snare, tom, hat, perc...) ajoute au fill un son de ce type, pose sur le premier pas libre.
 - Effets : un ecran graphique par module (poignees a glisser, molette = 3e reglage, double-clic = defaut), facon
-  CCB Rack ; on deplace un module en glissant sa poignee (a droite de son titre). A droite, gain d'entree puis fader de sortie vertical
+  CCB Rack ; on deplace un module en glissant sa poignee (a droite de son titre) : le module suit la souris.
+  Boutons Random et Reset et potard Chaos en haut de la colonne de sortie. A droite, gain d'entree puis fader de sortie vertical
   avec le niveau dedans. Saturation : niveau d'entree et de sortie dans son ecran.
 
 Autres reglages (automatisables aussi) :
 
 - Generation : `mode` (rejouer le fill courant, par defaut / nouveau fill a chaque note), `verrou` (Lock), `velo_sens`
-  (sensibilite a la velocite), `ratchet_max` (2, 3 ou 4), `mutation` (intensite de Mutate).
+  (sensibilite a la velocite), `ratchet_max` (2, 3 ou 4), `mutation` (intensite de Mutate), `gen_pitch`
+  `gen_serre` `gen_haas` (la generation tire aussi la courbe de pitch / tightness / Haas ; eteints par defaut).
 - Master (page Effets) : `entree` (gain avant toute la chaine, -24 a +24 dB, 0 dB), `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_pente_bas eq_b1_freq eq_b1_gain
   eq_b1_q eq_b2_freq eq_b2_gain eq_b2_q eq_coupe_haut eq_pente_haut`, `comp_on comp_seuil comp_ratio comp_attaque
   comp_relache comp_gain comp_genou`, `ott_on ott_mix ott_profondeur ott_temps ott_entree ott_sortie`,
   `sat_on sat_drive sat_mix`, `rev_on rev_duree rev_taille rev_mix rev_predelai rev_largeur rev_amorti`,
-  `haas_on haas_retard`, `clip_on clip_entree clip_seuil clip_genou`, `lim_on lim_seuil lim_plafond`. Tous les
+  `haas_on haas_retard`, `pitch_on pitch_mode pitch_freq pitch_demi pitch_mix` (decalage en Hz pour le frequency
+  shifter, -500 a +500 ; en demi-tons pour le pitch shifter, -12 a +12 ; mix 100 %), `chaos` (0 a 100 %, 40 %),
+  `clip_on clip_entree clip_seuil clip_genou`, `lim_on lim_seuil lim_plafond`. Tous les
   modules sont allumes au depart mais neutres : reverb mix 0, saturation drive 0 dB et mix 50 %, compresseur ratio
   1:1, OTT amount 0, Haas 0 ms, clipper seuil 0 dB. Reverb : 0,2 a 1 s (inutile au-dela pour un fill). Le Mix global
   et le choix soft / hard du clipper sont retires (le genou le remplace). Ordre des modules : dans l'etat.
-- Par sample (lanes, page Fill ; dans l'etat, pas automatisables) : pitch, filtre graphique (coupe-bas,
-  coupe-haut), enveloppe (attaque, decay, release), volume ; chacun avec une valeur de base et une plage de random
+  Random : tire les effets autour de leur etat initial (gaussienne dont la largeur suit Chaos), sans jamais toucher
+  au limiteur, au clipper ni a l'EQ. Transient et pitch : large. Haas : un peu. Reverb : mix 20 % au plus, taille
+  50 % au plus, duree 0,5 s au plus. Saturation : drive libre, mix 50 %. OTT : surtout style et time, un peu
+  d'amount. Compresseur : seuil jamais sous -15 dB, attaque, relache, un peu de genou. Reset : toute la page Effets
+  revient a l'etat initial (ordre des modules compris).
+- Par sample (lanes, page Fill ; dans l'etat, pas automatisables) : pitch, Haas (-20 a +20 ms : envoie le son
+  d'un cote), filtre graphique (coupe-bas, coupe-haut), enveloppe (attaque, decay, niveau de maintien, release),
+  volume ; chacun avec une valeur de base et une plage de random
   (clic droit glisse ou Alt). Plus tag, poids, exclusion. Plus de transient shaper ni d'enveloppe de pitch par son.
 
 ## Cas limites
@@ -105,9 +130,9 @@ Autres reglages (automatisables aussi) :
 - Automation rapide d'un reglage : les reglages de generation servent au fill suivant ; ceux du master sont lisses.
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : les samples sont reechantillonnes a la lecture. Sortie
   stereo seulement.
-- Pool a l'ouverture : kit d'usine de 40 one-shots de yoy, tires de ses boucles et glitch fills ou faits un par un
-  (4 kicks, 11 snares dont 6 industrielles, 8 toms, 3 hats, 2 cymbales, 2 percs, 10 glitch), 12 s d'audio,
-  compiles dans le plugin (`kit/`). Il prend 40 des 64 places du pool.
+- Pool a l'ouverture : kit d'usine de one-shots de yoy (sa propre banque : kicks, snares dont 6 industrielles
+  raccourcies, toms, hats, cymbales, percs, glitch), compiles dans le plugin (`kit/`, detail dans kit/LISEZMOI.md).
+  Le pool accepte 128 sons et 120 s d'audio (30 s par fichier) ; le kit y tient en entier.
 - Tag Glitch (choisi a la main, jamais propose par l'analyse) : absent des fills a complexite 0, de plus en plus
   present quand elle monte.
   Tous les samples exclus : silence, rien ne plante.
@@ -145,12 +170,26 @@ Autres reglages (automatisables aussi) :
 - DECIDE (yoy, 2026-12-08) : habillage Patafora (fond bleu nuit etoile, titre or Cinzel Decorative, Federo, spirale
   cyan), exception a `droz::ui` assumee. Le Verdict le signale en alerte ; a regler avant la 1.0.0 (exception admise
   dans la regle commune, ou theme commun).
-- SUPPOSE : limite du pool = 64 sons et 60 s d'audio au total, 30 s par fichier (l'etat du projet reste sous ~15 Mo).
+- DECIDE (yoy, 2026-12-08) : pool a 128 sons et 120 s d'audio au total, 30 s par fichier ; a redescendre si l'etat
+  du projet devient trop lourd.
 - SUPPOSE : decay de l'enveloppe = duree avant la chute (release), pas une pente vers un sustain.
 - SUPPOSE : le swing s'applique a la lecture (automatisable), pas a la generation ; rien en triolet.
 - SUPPOSE : 8 sons au plus par fill (demande yoy : "pas plus de 6 ou 8").
-- SUPPOSE : raccourcis de ratchet = Shift+clic (+1) et Ctrl/Cmd+clic sans glisser (-1), de 1 a 4 en boucle ;
-  Ctrl/Cmd+glisser copie le coup.
+- DECIDE (yoy) : ratchets = Shift+clic (+1, de 1 a 4 en boucle) ou glisser le coup vers le haut / le bas (un cran
+  tous les 24 pixels environ) ; velocite = Alt + glisser ; Ctrl/Cmd+glisser copie, Ctrl + D copie a cote.
+- SUPPOSE : Ctrl + D pose la copie sur le premier pas libre apres le coup (rien s'il n'y en a pas).
+- SUPPOSE : le « + » des lanes : choisir une categorie tire un son de ce type (selon les poids) qui n'est pas deja
+  dans le fill ; un sous-menu permet aussi de choisir le son par son nom. Le coup se pose sur le premier pas libre.
+  Rien si le fill a deja Sons max sons.
+- SUPPOSE : Haas par coup = un canal du coup demarre plus tard (aucune ligne a retard) ; Haas du son et du pas
+  s'additionnent, bornes a 20 ms.
+- SUPPOSE : tightness inversee a l'affichage seulement (haut = epais) : les fills deja enregistres sonnent pareil.
+- SUPPOSE : module pitch place en premier dans l'ordre de depart ; neutre a 0 (le signal passe sans traitement).
+  Pitch shifter : deux tetes de lecture croisees sur une ligne a retard (fenetre 40 ms), il etale un peu les
+  attaques, d'ou le frequency shifter par defaut.
+- SUPPOSE : Random touche aussi un peu le ratio du compresseur (1:1 a 3:1), sinon attaque, relache et genou
+  n'auraient aucun effet ; avec le seuil au-dessus de -15 dB, ca reste doux.
+- SUPPOSE : interrupteur Animations garde dans l'etat du plugin (pas un parametre automatisable).
 - SUPPOSE : le pad (et Sons max) regenere depuis la seed du fill : un fill mute ou edite a la main repart de sa
   seed ; les courbes sont gardees si la grille n'a pas change. Pas d'entree d'historique par mouvement.
 - SUPPOSE : bords a glisser seulement pour un one-shot (une tranche se regle dans l'editeur de coupes de sa
