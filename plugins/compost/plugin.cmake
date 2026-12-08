@@ -59,3 +59,24 @@ juce_add_binary_data(${cible}_notation NAMESPACE CompostNotation HEADER_NAME Com
   SOURCES "${dir}/notation/Leland.otf")
 set_target_properties(${cible}_notation PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
 target_link_libraries(${cible} PRIVATE ${cible}_notation)
+
+# Etape BC (CHAINE-7.md, question 1 a) : l'application autonome. Pas le format Standalone de JUCE (il demanderait de
+# changer DROZ_FORMATS pour tous les plugins, et ajoute JucePlugin_Build_Standalone au code du VST3) : une application
+# JUCE a nous, liee au meme code que le plugin (comme <cible>_outil), qui ouvre la meme fenetre et y ajoute le transport.
+# Produit "Compost" (Compost.exe, Compost.app) dans <build>/Compost_artefacts/Application.
+add_executable(${cible}_Application WIN32 MACOSX_BUNDLE "${dir}/app/Application.cpp" "${dir}/app/Transport.h")
+target_link_libraries(${cible}_Application PRIVATE ${cible} droz::dsp droz::ui compost::moteur)
+target_compile_definitions(${cible}_Application PRIVATE $<TARGET_PROPERTY:${cible},COMPILE_DEFINITIONS>)
+target_include_directories(${cible}_Application PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES> "${dir}/app")
+set_target_properties(${cible}_Application PROPERTIES
+  OUTPUT_NAME "Compost"
+  FOLDER "plugins/${dossier}"
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${cible}_artefacts/Application"
+  MACOSX_BUNDLE_BUNDLE_NAME "Compost"
+  MACOSX_BUNDLE_GUI_IDENTIFIER "com.droz.compost"
+  MACOSX_BUNDLE_SHORT_VERSION_STRING "${version}"
+  MACOSX_BUNDLE_BUNDLE_VERSION "${version}")
+if(MSVC)
+  target_link_options(${cible}_Application PRIVATE "/STACK:8388608") # la Table du chef sur la pile, comme les tests
+endif()
+target_include_directories(${cible}_routage_tests PRIVATE "${dir}/app") # tests du transport (Transport.h)

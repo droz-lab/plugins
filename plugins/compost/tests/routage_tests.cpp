@@ -5,6 +5,7 @@
 #include "compost/navigateur.h"
 #include "PluginProcessor.h"
 #include "Savoir.h"
+#include "Transport.h" // etape BC : le transport de l'application autonome
 
 #include "compost/critique.h"
 #include "compost/recette.h"
@@ -11286,6 +11287,166 @@ void etapeBB()
     edP.reset();
 }
 
+// Etape BC (CHAINE-7.md ; regle 21 : un format de sortie ajoute = un test d'aller-retour) : l'application autonome.
+// L'export du cycle (tous les roles) se relit et chaque piste est le clip du role, sur son canal ; le transport interne
+// fait jouer le plugin sans hote (lecture, tempo, mesure, arret propre) ; l'en-tete n'affiche pas Chef | Pupitre.
+void etapeBC()
+{
+    // Note d'un fichier relu : date en ticks, hauteur, velocite (0 : fin), canal.
+    struct NoteLue
+    {
+        double date;
+        int hauteur, velocite, canal;
+        bool operator== (const NoteLue&) const = default;
+    };
+    const auto notesDe = [] (const juce::MidiMessageSequence& seq, int canalForce)
+    {
+        std::vector<NoteLue> v;
+        for (const auto* e : seq)
+            if (e->message.isNoteOnOrOff())
+                v.push_back ({ e->message.getTimeStamp(), e->message.getNoteNumber(),
+                               e->message.isNoteOn() ? static_cast<int> (e->message.getVelocity()) : 0,
+                               canalForce > 0 ? canalForce : e->message.getChannel() });
+        return v;
+    };
+    const auto lire = [] (const juce::File& f, juce::MidiFile& lu)
+    {
+        juce::FileInputStream flux (f);
+        return flux.openedOk() && lu.readFrom (flux);
+    };
+    static constexpr int canaux[compost_plugin::nbRoles] = { 1, 2, 3, 4, 10, 5, 6 };
+
+    // Aller-retour de l'export : tempo, signature, une piste par role qui joue, chaque piste = le clip du role.
+    {
+        PluginProcessor p;
+        if (auto* x = p.apvts.getParameter ("sortie"))
+            x->setValueNotifyingHost (1.0f);
+        p.chef().attendre (20000);
+        const auto dossier = juce::File::createTempFile ("compost-bc");
+        dossier.createDirectory();
+        const auto cible = dossier.getChildFile ("cycle.mid");
+        juce::String erreur;
+        const bool ecrit = p.ecrireCycle (cible, 100.0, erreur);
+        juce::MidiFile lu;
+        bool ok = ecrit && lire (cible, lu) && lu.getTimeFormat() == 960;
+        // Piste 1 : tempo 100 (600 000 microsecondes la noire) et 4/4.
+        bool tempo = false, signature = false;
+        if (ok)
+            for (const auto* e : *lu.getTrack (0))
+            {
+                tempo = tempo || (e->message.isTempoMetaEvent() && std::abs (e->message.getTempoSecondsPerQuarterNote() - 0.6) < 1.0e-6);
+                int n = 0, d = 0;
+                if (e->message.isTimeSignatureMetaEvent())
+                {
+                    e->message.getTimeSignatureInfo (n, d);
+                    signature = n == 4 && d == 4;
+                }
+            }
+        int pistes = 1, rolesQuiJouent = 0;
+        juce::String detail;
+        for (int role = 0; ok && role < compost_plugin::nbRoles; ++role)
+        {
+            const auto clip = p.ecrireClip (role);
+            juce::MidiFile lc;
+            const bool clipLu = lire (clip, lc) && lc.getNumTracks() == 1;
+            clip.deleteFile();
+            auto attendues = clipLu ? notesDe (*lc.getTrack (0), canaux[role]) : std::vector<NoteLue> {};
+            if (attendues.empty() || p.muet (role) || (p.porteesVues() & (1 << role)) == 0)
+                continue;
+            ++rolesQuiJouent;
+            const auto* piste = pistes < lu.getNumTracks() ? lu.getTrack (pistes) : nullptr;
+            const auto relues = piste != nullptr ? notesDe (*piste, 0) : std::vector<NoteLue> {};
+            if (relues != attendues)
+            {
+                ok = false;
+                detail << "role " << role << " : " << (int) relues.size() << " notes relues, " << (int) attendues.size() << " attendues ";
+            }
+            ++pistes;
+        }
+        ok = ok && lu.getNumTracks() == pistes && rolesQuiJouent >= 4;
+        // Meme table, meme fichier, a l'octet.
+        const auto seconde = dossier.getChildFile ("cycle2.mid");
+        juce::MemoryBlock a, b;
+        const bool pareil = p.ecrireCycle (seconde, 100.0, erreur) && cible.loadFileAsData (a) && seconde.loadFileAsData (b) && a == b;
+        verifier (ok && tempo && signature && pareil, "application : l'export du cycle se relit, une piste par role = son clip sur son canal",
+                  detail + juce::String (rolesQuiJouent) + " roles, " + erreur);
+
+        // Tous les roles muets : rien a exporter, un message, aucun fichier.
+        for (const char* id : { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie", "muet_batterie", "muet_nappe", "muet_contrechant" })
+            if (auto* x = p.apvts.getParameter (id))
+                x->setValueNotifyingHost (1.0f);
+        const auto vide = dossier.getChildFile ("vide.mid");
+        juce::String message;
+        verifier (! p.ecrireCycle (vide, 120.0, message) && ! vide.exists() && message.isNotEmpty(),
+                  "application : tous les roles muets, export refuse avec un message", message);
+        dossier.deleteRecursively();
+    }
+
+    // Le transport interne : lecture, tempo, mesure, arret ; l'Ecoute sonne, la sortie MIDI part, rien ne reste tenu.
+    {
+        PluginProcessor p;
+        p.autonome = true;
+        if (auto* x = p.apvts.getParameter ("sortie"))
+            x->setValueNotifyingHost (1.0f);
+        if (auto* x = p.apvts.getParameter ("temoin"))
+            x->setValueNotifyingHost (x->convertTo0to1 (80.0f));
+        compost_app::Transport t;
+        compost_app::Moteur moteur (p, t);
+        moteur.preparer (48000.0, 512);
+        p.chef().attendre (20000);
+        int ons = 0, offs = 0;
+        float crete = 0.0f;
+        std::set<int> canauxVus;
+        const auto tourner = [&] (double secondes)
+        {
+            const int n = static_cast<int> (secondes * 48000.0 / 512.0);
+            for (int k = 0; k < n; ++k)
+            {
+                moteur.bloc (512);
+                for (const auto meta : moteur.dernierMidi())
+                {
+                    const auto m = meta.getMessage();
+                    if (m.isNoteOn())
+                    {
+                        ++ons;
+                        canauxVus.insert (m.getChannel());
+                    }
+                    else if (m.isNoteOff())
+                        ++offs;
+                }
+                crete = std::max (crete, moteur.dernierSon().getMagnitude (0, 512));
+            }
+        };
+        tourner (0.5);
+        const bool silenceArret = ons == 0 && ! t.enLecture();
+        t.lancer();
+        tourner (4.0);
+        const double apres4s = t.positionNoires(); // 120 a la noire : 8 noires
+        t.reglerTempo (60.0);
+        tourner (2.0); // 60 : 2 noires de plus
+        const double apres6s = t.positionNoires();
+        t.reglerMesure (3, 4);
+        tourner (1.0);
+        const bool signature = p.vuSignature.load() == ((3 << 8) | 4);
+        t.arreter();
+        tourner (0.5);
+        const bool joue = ons > 10 && canauxVus.size() >= 3 && crete > 0.01f && crete <= 1.0f;
+        const bool positions = std::abs (apres4s - 8.0) < 0.1 && std::abs (apres6s - 10.0) < 0.1 && t.positionNoires() == 0.0;
+        verifier (silenceArret && joue && positions && signature && ons == offs && ! t.enLecture(),
+                  "application : le transport interne fait jouer le chef (tempo, mesure, arret sans note tenue)",
+                  juce::String (ons) + " on, " + juce::String (offs) + " off, " + juce::String ((int) canauxVus.size()) + " canaux, crete "
+                      + juce::String (crete, 3) + ", " + juce::String (apres4s, 2) + " puis " + juce::String (apres6s, 2) + " noires");
+
+        // L'en-tete de l'application : pas de Chef | Pupitre.
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        verifier (editeur != nullptr && ! editeur->cransMode().isVisible() && editeur->menuJoue().isVisible(),
+                  "application : l'en-tete n'a pas Chef | Pupitre");
+        p.editorBeingDeleted (ed.get());
+        ed.reset();
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -11344,6 +11505,7 @@ int main()
     lancer ("etapeBA2", etapeBA2);
     lancer ("etapeBA3", etapeBA3);
     lancer ("etapeBB", etapeBB);
+    lancer ("etapeBC", etapeBC);
 
     {
         Banc b;

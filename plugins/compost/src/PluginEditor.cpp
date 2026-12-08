@@ -1319,7 +1319,9 @@ juce::String PluginEditor::etat() const
     const bool chef = valeur (processor, "mode") == 0;
 
     juce::String texte;
-    if (chef)
+    if (processor.autonome) // etape BC : l'application est un chef seul
+        texte << "Application autonome";
+    else if (chef)
         texte << "Chef : " << juce::String (juce::jmax (0, instances - juce::jmax (1, chefs))) << " pupitre(s) vu(s)";
     else if (processor.vuChefPresent.load())
         texte << utf8 ("Pupitre : suit le chef");
@@ -1348,7 +1350,8 @@ juce::String PluginEditor::etat() const
     if (processor.vuLecture.load())
         texte << " - " << juce::String (processor.vuBpm.load(), 1) << " BPM";
     else
-        texte << utf8 (" - à l'arrêt : lance la lecture du DAW");
+        texte << (processor.autonome ? utf8 (" - à l'arrêt : Lecture, en bas à gauche (ou la barre d'espace)")
+                                     : utf8 (" - à l'arrêt : lance la lecture du DAW"));
     return texte;
 }
 
@@ -1795,6 +1798,7 @@ void PluginEditor::peindre (juce::Graphics& g)
     }
 
     // Etape BA1 : la bulle du nombre de pupitres, en haut a droite de "Pupitre" (chef comme pupitre ; PALIER-5.md 8).
+    if (! zoneBulle.isEmpty()) // etape BC : pas de bulle dans l'application autonome
     {
         const auto texte = juce::String (nombrePupitres());
         const auto police = droz::ui::body (11.0f);
@@ -2005,11 +2009,23 @@ void PluginEditor::placer()
         const auto image = droz::ui::logo();
         const int largeurLogo = image.isValid() ? juce::roundToInt (12.0f * static_cast<float> (image.getWidth()) / static_cast<float> (image.getHeight())) : 0;
         int x = m::margin + largeurLogo + 20;
-        mode.compact = true;
-        const int lMode = mode.largeurCompacte();
-        poserEnTete (mode, { x, 0, lMode, 0 });
-        zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
-        x += lMode + 18;
+        if (processor.autonome)
+        {
+            // Etape BC : l'application autonome est un chef seul, sans pupitre ni bulle.
+            mode.setVisible (false);
+            zoneBulle = {};
+            for (auto& l : libelles)
+                if (l.controle == &mode)
+                    l.zone = {};
+        }
+        else
+        {
+            mode.compact = true;
+            const int lMode = mode.largeurCompacte();
+            poserEnTete (mode, { x, 0, lMode, 0 });
+            zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
+            x += lMode + 18;
+        }
         poserEnTete (joue, { x, 0, 168, 0 });
         zoneJoue = {};
 
