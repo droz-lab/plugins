@@ -477,7 +477,7 @@ void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int> premiere
 
 void Selecteur::resized()
 {
-    auto zone = getLocalBounds().reduced (m::gap, 8);
+    auto zone = getLocalBounds().reduced (m::gap, 6);
 
     // Premiere rangee : la case (ou "Palette d'accords") et ses suggestions, une carte chacune (chiffrage et pourcentage,
     // un filet de probabilite dessous), toujours aux memes places ; a droite, l'etat de la case.
@@ -494,7 +494,7 @@ void Selecteur::resized()
             cartes.removeFromLeft (4);
         }
     }
-    zone.removeFromTop (4);
+    zone.removeFromTop (2);
 
     // Etape BA3 (PALIER-5.md 8, "Palette d'accords") : l'intitule de chaque groupe au-dessus de lui ("Dans la gamme",
     // "Hors gamme"), puis deux rangees : les accords de la gamme sur la premiere, les emprunts sur les deux.

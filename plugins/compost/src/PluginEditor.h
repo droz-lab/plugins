@@ -474,8 +474,8 @@ public:
     bool suggestionsRecues() const noexcept { return recues; }
 
     // Hauteur du bandeau, fixe : la rangee des suggestions, les intitules des deux groupes, puis deux rangees d'accords
-    // (dans la gamme, hors gamme). Etape BA3 : 116 (les intitules au-dessus, PALIER-5.md 8 "Palette d'accords").
-    static constexpr int hauteur = 116;
+    // (dans la gamme, hors gamme). Etape BA3 : 110 (les intitules au-dessus, PALIER-5.md 8 "Palette d'accords").
+    static constexpr int hauteur = 110;
     // Etape BA3 (PALIER-5.md 8) : les reglages de la case ouverte (duree, motif, saisie, fermer) dans un panneau flottant
     // que l'editeur pose sous la case, par-dessus la partition : rien ne bouge dessous. Visible tant qu'une case est ouverte.
     PanneauFlottant& panneauCase() noexcept { return panneau; }
@@ -965,6 +965,7 @@ private:
     juce::Slider presets { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     juce::String grilleVue, presetsVus, resumeVu;
     bool presetsDeLUtilisateur = false;
+    bool enAvant = false; // le panneau de la case a ete passe devant a son ouverture
     void choisirPreset();
     juce::Rectangle<int> zoneMorceau, zoneParties, zoneResume, zoneTextePresets, cadrePupitre;
 

@@ -175,7 +175,7 @@ void PanneauFlottant::paint (juce::Graphics& g)
 {
     const auto zone = getLocalBounds().toFloat();
     // L'ombre (deux filets sombres) puis le panneau et son filet : il passe au-dessus de la partition.
-    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.setColour (c::background.withAlpha (0.6f));
     g.fillRoundedRectangle (zone, m::corner);
     const auto dedans = zone.reduced (2.0f);
     g.setColour (c::panel);

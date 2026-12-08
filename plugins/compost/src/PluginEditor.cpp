@@ -844,18 +844,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         presets.setSliderSnapsToMousePosition (true);
         presets.setTooltip (utf8 ("Presets : un cran par progression de la banque, de la plus courante (à gauche) à la plus rare. "
                                   "Glisser ou cliquer en choisit une (comme recliquer sa ligne dans la banque) ; le dé en tire une "
-                                  "voisine. L'hôte garde le réglage « Commune → Rare »."));
-        presets.onDragStart = [this]
-        {
-            presetsDeLUtilisateur = true;
-            if (valeur (processor, "graine") != 0) // viser une progression : la graine revient a 0 (comme Commune -> Rare)
-                if (auto* param = processor.apvts.getParameter ("graine"))
-                {
-                    param->beginChangeGesture();
-                    param->setValueNotifyingHost (0.0f);
-                    param->endChangeGesture();
-                }
-        };
+                                  "voisine. L'hôte garde le réglage « Commune → Rare ». Double-clic : la plus courante."));
+        presets.setDoubleClickReturnValue (true, 1.0); // double-clic : la plus courante
+        presets.onDragStart = [this] { presetsDeLUtilisateur = true; };
         presets.onDragEnd = [this]
         {
             presetsDeLUtilisateur = false;
@@ -1038,8 +1029,11 @@ bool PluginEditor::releverProgression()
     if (grille == grilleVue && progression.getButtonText().isNotEmpty())
         return false;
     grilleVue = grille;
+    const int avant = progression.largeurVoulue();
     progression.setButtonText (grille.isNotEmpty() ? grille : utf8 ("…"));
-    return true;
+    progression.repaint();
+    // Le bouton prend la largeur de sa grille (120 a 260) : la ligne ne se replace que si cette largeur change.
+    return juce::jlimit (120, 260, avant) != juce::jlimit (120, 260, progression.largeurVoulue());
 }
 
 void PluginEditor::releverPresets()
@@ -1070,7 +1064,17 @@ void PluginEditor::choisirPreset()
 {
     const int k = juce::roundToInt (presets.getValue()) - 1;
     if (k >= 0 && k < liste.nbLignes() && k != liste.ligneJouee())
+    {
+        // Viser une progression (clic, glisser, molette, clavier) : la graine revient a 0, comme Commune -> Rare.
+        if (valeur (processor, "graine") != 0)
+            if (auto* param = processor.apvts.getParameter ("graine"))
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (0.0f);
+                param->endChangeGesture();
+            }
         liste.choisir (k);
+    }
     releverPresets();
 }
 
@@ -1087,7 +1091,11 @@ void PluginEditor::ouvrirBanque (bool ouvrir)
     }
     banque.setVisible (ouvrir);
     if (ouvrir)
+    {
         banque.toFront (false);
+        if (panneauPrefs.isVisible())
+            panneauPrefs.toFront (false);
+    }
     contenu.repaint();
 }
 
@@ -1121,6 +1129,7 @@ void PluginEditor::placerPanneauCase()
     if (i < 0 || valeur (processor, "mode") != 0)
     {
         panneau.setVisible (false);
+        enAvant = false;
         return;
     }
     auto zone = cycle.zoneChiffrageDe (i);
@@ -1130,10 +1139,17 @@ void PluginEditor::placerPanneauCase()
     const auto partition = cycle.getBounds();
     const int x = juce::jlimit (partition.getX(), juce::jmax (partition.getX(), partition.getRight() - panneau.getWidth()), zone.getX());
     panneau.setTopLeftPosition (x, zone.getBottom() + 2);
-    panneau.setVisible (true);
-    panneau.toFront (false);
-    if (banque.isVisible())
-        banque.toFront (false);
+    if (! panneau.isVisible() || ! enAvant)
+    {
+        // Par-dessus la partition (une fois, a l'ouverture) ; la banque et les Preferences restent au-dessus de lui.
+        panneau.setVisible (true);
+        panneau.toFront (false);
+        if (banque.isVisible())
+            banque.toFront (false);
+        if (panneauPrefs.isVisible())
+            panneauPrefs.toFront (false);
+        enAvant = true;
+    }
 }
 
 void PluginEditor::basculerStyle (int k)
@@ -1990,8 +2006,10 @@ void PluginEditor::placer()
         }
         // Progression : la grille en cours (ouvre la banque), les Presets en crans "n / N", le de.
         {
-            const int lProg = juce::jlimit (120, 260, progression.largeurVoulue());
-            auto z = ligne.removeFromLeft (lProg + 8 + 96 + 6 + 60 + 6 + m::row);
+            // La place qui reste borne le bouton (son texte finit alors par "...") : Presets, son texte et le de restent.
+            constexpr int fixe = 8 + 96 + 6 + 60 + 6 + m::row;
+            const int lProg = juce::jmax (0, juce::jmin (ligne.getWidth() - fixe, juce::jlimit (120, 260, progression.largeurVoulue())));
+            auto z = ligne.removeFromLeft (lProg + fixe);
             libelleDe (&progression) = z.withHeight (14).withWidth (lProg);
             z.removeFromTop (14);
             auto r = z.removeFromTop (m::row);
@@ -2005,7 +2023,7 @@ void PluginEditor::placer()
             r.removeFromLeft (6);
             de.setBounds (r.removeFromLeft (m::row).reduced (1));
         }
-        area.removeFromTop (m::gap);
+        area.removeFromTop (m::gap - 4);
 
         auto parts = area.removeFromTop (hL);
         zoneParties = parts.removeFromLeft (lTitre).withTrimmedTop (14);

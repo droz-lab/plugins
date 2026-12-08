@@ -5366,6 +5366,9 @@ void etapeW()
                 const auto& r = geo.rangees[static_cast<size_t> (i)];
                 const bool b = r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible() && cycle.boutonRetirer (r.role).isVisible()
                           && r.zone.toNearestInt().contains (cycle.boutonMuet (r.role).getBounds()) && r.zone.getHeight() > 22.0f; // etape AN : six portees (30 avant)
+                if (! b)
+                    std::printf ("    W rangee %d : role %d, hauteur %.1f, muet %s dans %s\n", i, r.role, r.zone.getHeight(),
+                                 cycle.boutonMuet (r.role).getBounds().toString().toRawUTF8(), r.zone.toNearestInt().toString().toRawUTF8());
                 boutons = boutons && b;
             }
             boutons = boutons && ! cycle.boutonAjouter().isVisible();
@@ -6255,9 +6258,11 @@ void etapeX()
             const auto zone = [&] (juce::Component& c) { return c.getBoundsInParent(); };
             const auto banque = editeur->cadreDeLaBanque();
             auto& cycle = editeur->cycleInterne();
-            const bool place = zone (editeur->menuForme()).getBottom() < zone (editeur->menuTonique()).getY()
+            // Etape BA3 (PALIER-5.md 8) : la Tonalite sur la ligne Morceau, au-dessus de la Forme (ligne Parties) ; la banque
+            // flotte par-dessus la partition (elle ne la pousse plus), au-dessus du selecteur.
+            const bool place = zone (editeur->menuTonique()).getBottom() < zone (editeur->menuForme()).getY()
                                && zone (editeur->menuTonique()).getY() == zone (editeur->menuGamme()).getY()
-                               && zone (editeur->menuGamme()).getBottom() < zone (cycle).getY() && zone (cycle).getRight() < banque.getX()
+                               && zone (editeur->menuForme()).getBottom() < zone (cycle).getY() && zone (cycle).contains (banque)
                                && zone (editeur->menuForme()).getBottom() < banque.getY() && banque.getBottom() < zone (editeur->selecteurOuvert()).getY()
                                && zone (bande).getRight() < zone (editeur->boutonEnchainer()).getX() && zone (cycle).getHeight() >= 280 // 300 avant l'etape XM (le bandeau des macros prend 64 points)
                                && zone (liste).getHeight() >= 180 && editeur->montre (bande) && editeur->montre (editeur->etiquetteStyle (11));
@@ -11052,7 +11057,7 @@ void etapeBA3()
         bool ok = panneau.isVisible() && ! chiffrage.isEmpty() && panneau.getY() >= chiffrage.getBottom() && panneau.getY() <= chiffrage.getBottom() + 4
                   && zone (cycle).contains (panneau.getBoundsInParent()) && zone (cycle) == avant && zone (editeur->selecteurOuvert()) == sel
                   && editeur->selecteurOuvert().menuDuree().isVisible() && panneau.isParentOf (&editeur->selecteurOuvert().menuDuree())
-                  && editeur->selecteurOuvert().nbDuMode() == 7 && Selecteur::hauteur == 116;
+                  && editeur->selecteurOuvert().nbDuMode() == 7 && Selecteur::hauteur == 110;
         dessiner (*ed);
         ecrire (*ed, "compost-ba3-case.png", 2.0f);
         editeur->selecteurOuvert().fermer();
