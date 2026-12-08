@@ -32,7 +32,7 @@ Cree-le avec tools/droz.py, ouvre une PR, et dis-moi quoi ecouter.
 Une phrase suffit aussi ("fais-moi un gate rythmique qui respire") : l'assistant doit alors remplir la fiche du plugin (`FICHE.md`) lui-meme, te poser trois questions au plus, et te la resumer avant de coder. C'est la [methode](METHODE.md), et le controle Verdict refuse un plugin sans fiche.
 
 3. L'assistant cree `plugins/<dossier>/`, pousse une branche et ouvre une PR. GitHub compile pour Windows (et Linux pour les tests). La version Mac se compile a la demande (Actions > Compilation > Run workflow, case "mac") et a chaque publication.
-4. Recupere le plugin : des que le controle Verdict de ta branche est vert, il apparait "a l'essai" dans le Droz Software Center, chez toi comme chez les autres. Rien a faire de ton cote. Mac : onglet **Actions** > le dernier run > **Artifacts** > `plugins-Mac`. L'artifact `apercu` contient la capture de l'interface et les rendus WAV.
+4. Recupere le plugin : des que le controle Verdict de ta branche est vert, il apparait "a l'essai" dans le Droz Software Center, chez toi comme chez les autres. Rien a faire de ton cote. Mac : onglet **Actions** > le dernier run > **Artifacts** > `<Nom>-Mac` (le `.vst3` seul ; `plugins-Mac` si plusieurs plugins ont ete compiles ensemble). L'artifact `apercu` contient la capture de l'interface et les rendus WAV.
 
 ## Essayer le plugin d'un autre
 
