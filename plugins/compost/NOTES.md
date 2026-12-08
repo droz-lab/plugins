@@ -92,6 +92,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.30 a v0.1.32 (2026-12-05 et 06) : etapes AL (batterie hors 4/4), AM (pitch bend, lettres de la forme), AN (role
   Nappe, moteur 0.32.0). Detail en fin de fichier.
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
+- v0.1.36 (2026-12-08) : etape BA3 de la chaine 7 (lignes Morceau et Parties, banque et case en panneaux flottants,
+  Presets "n / N", palette toujours depliee, voix crantees en couleur, pupitre aligne). Detail en fin de fichier.
 - v0.1.35 (2026-12-08) : etape BA2 de la chaine 7 (partition classique, voix par registre et en couleur, voix seule, M S,
   Clip au bout de la portee, fond Noir ou Papier). Detail en fin de fichier.
 - v0.1.34 (2026-12-08) : etape BA1 de la chaine 7 (en-tete d'une ligne, Preferences, macros, mode Assigner, curseurs a
@@ -1241,4 +1243,41 @@ proportionnelle et ordre des portees (BA2), clic dans une case qui change le rol
 1100 x 880 et partition qui cede 64 points (XM), "Les quatre voix" (AA), melodie reglee sur le chef seulement et son
 registre (chaine 4, AC), questions 24 a 27 de PALIER-4.md (tranchees le 05/12, 6 b). Dans le corps de la fiche, les
 mentions restantes deviennent "choix fait". Une reponse de Fx se recopie dans DECISIONS.md et met la fiche a jour.
+
+## Etape BA3 : lignes Morceau et Parties, panneaux flottants (2026-12-08, 0.1.36)
+
+Chaine 7, lancee par le veilleur (tache "Compost chaine 7, etape"). Fait foi : `paliers/PALIER-5.md` section 8 et la
+maquette (copie dans `docs/maquette-epuree/`). AVANT TOUT : boucle (lire_reponses depuis le 08/12) : rien ; fiche Regis
+"generateur-harmonique" : aucune note non lue ; "droz-lab" : notes de Claude seulement (sans lien avec Compost). Pas de
+son change (pas de MP3 ni de mesure). Test des 5 taches : toujours pas fait (personne de disponible la nuit).
+
+- Ligne MORCEAU (repliable, `morceau_replie` dans l'etat) : Tonalite (tonique et mode), Progression (`BoutonMenu`, la
+  grille jouee, `Cycle::grilleAffichee`), Presets (curseur, un cran par ligne de la banque, "n / N" ; `choisirPreset` =
+  `ListeProgressions::choisir`, graine a 0), de ; a droite ton de la partie et Passage. Le curseur `rang` n'est plus en
+  facade (reglage de l'hote garde, pose par Presets). Replie : resume (tonalite, grille, forme, partie).
+- Ligne PARTIES : titre, Forme, cases a la largeur de leur nom (`BandeParties::largeurNaturelle`, texte 13, prorata et 11
+  si trop longues), Energie, Enchainer. Pour tenir les 8 "Partie n" : colonne des titres 88, marge des cases 18.
+- Banque flottante (`PanneauFlottant`, enfant du contenu ajoute apres la partition) : 380 points a droite de la partition,
+  toute sa hauteur ; ouverte par Progression, fermee par un clic ailleurs (`Fermeur::surClicBanque`) ou par Progression ;
+  pastilles (`Pastille`) a la largeur de leur nom, eteinte barree ; liste d'une ligne (24 points) : n, grille, fonctions,
+  Part et sa barre (relative a la plus courante, `partMax`) ; "Fonctions : toutes".
+- Case flottante : `Selecteur::panneauCase` (duree, motif, saisie, x), pose par `placerPanneauCase` sous
+  `Cycle::zoneChiffrageDe` ; passe devant une seule fois a l'ouverture (les Preferences restent au-dessus).
+- Palette : 110 points (intitules au-dessus des groupes : "Dans la gamme · La eolien", "Hors gamme · dominantes
+  secondaires et emprunts" ; colonne du titre 150, "PALETTE D'ACCORDS").
+- Bandeau des voix : `LookCompost::drawLinearSlider` (propriete "voix" : couleur ARGB ; un trait par cran, 64 au plus),
+  menus "abrege" (texte 12, "..." au lieu d'ecraser) ; titre "NOM · jeu" (nom ellipse d'abord).
+- Pupitre : cadre de 2 points dans la couleur de sa voix, ligne "Pupitre de <voix> · suit le chef · <tonalite>".
+- Tests : `etapeBA3` (8 verifications : etat du repli, deux lignes et partition pleine largeur, Presets, banque flottante,
+  case flottante, voix crantees, repli au clic, pupitre) ; `etapeX` adapte (la Tonalite au-dessus de la Forme, la banque
+  flotte dans la partition : l'ancienne attente "banque a droite de la partition" est remplacee). Routage complet : 0
+  echec ; ctest : 20 sur 20 ; pluginval niveau 5 : SUCCESS (Linux, local).
+- Captures : `docs/captures-ba3/` (chef 75, 100, 150 %, banque ouverte, case ouverte, morceau replie ; pupitre 75, 100,
+  150 %). Avant : `docs/captures-ba2/` (meme 0.1.35). Comparees a la maquette : memes zones et ordre ; ecarts voulus :
+  logo et COMPOST au centre (question 9), ton de la partie et Passage gardes sur la ligne Morceau (absents de la maquette,
+  reglages de l'etape AI), Energie sur la ligne Parties.
+- Relecture par un second agent : etapeX casse (adapte), place de la ligne Morceau non bornee (bouton Progression borne
+  par la place restante), panneaux repasses devant les Preferences a chaque placement, placer() a chaque changement de
+  grille (seulement si la largeur du bouton change), double-clic et graine de Presets, ombre hors droz::ui : corriges.
+- Question posee (FICHE.md, 10) : styles allumes sur une instance neuve (Pop rock seul garde : le son ne change pas).
 

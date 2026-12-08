@@ -67,6 +67,48 @@ public:
         const int n = colonnesPour (box.getNumItems());
         return n > 1 ? options.withMinimumNumColumns (n).withMaximumNumColumns (n) : options;
     }
+    // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un menu marque "abrege" ecrit sa valeur en 12 et la termine par "..."
+    // si elle ne tient pas (jamais ecrasee) ; la fleche reste visible. Le nom complet est dans le menu et l'aide.
+    juce::Font getComboBoxFont (juce::ComboBox& box) override
+    {
+        return box.getProperties().contains ("abrege") ? droz::ui::body (12.0f) : droz::ui::LookAndFeel::getComboBoxFont (box);
+    }
+    // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un curseur de motif marque "voix" (sa couleur, en ARGB) est cranté :
+    // un petit trait par choix sous la piste, la part parcourue et la poignee dans la couleur de la voix (plus d'orange :
+    // il est reserve a ce qui joue). Les autres curseurs gardent le dessin de droz::ui.
+    void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos, float minSliderPos,
+                           float maxSliderPos, juce::Slider::SliderStyle style, juce::Slider& slider) override
+    {
+        const auto* v = slider.getProperties().getVarPointer ("voix");
+        if (v == nullptr || style != juce::Slider::LinearHorizontal)
+        {
+            droz::ui::LookAndFeel::drawLinearSlider (g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style, slider);
+            return;
+        }
+        namespace co = droz::ui::colours;
+        const auto couleur = juce::Colour (static_cast<juce::uint32> (static_cast<juce::int64> (*v)));
+        const float alpha = slider.isEnabled() ? 1.0f : 0.35f;
+        const auto area = juce::Rectangle<int> (x, y, width, height).toFloat();
+        const float cy = area.getCentreY(), demi = droz::ui::metrics::stroke * 0.5f;
+        g.setColour (co::line);
+        g.fillRect (juce::Rectangle<float> (area.getX(), cy - demi, area.getWidth(), droz::ui::metrics::stroke));
+        const int crans = juce::roundToInt ((slider.getMaximum() - slider.getMinimum()) / juce::jmax (1.0e-9, slider.getInterval())) + 1;
+        if (crans >= 2 && crans <= 64)
+            for (int k = 0; k < crans; ++k)
+            {
+                const float cx = area.getX() + area.getWidth() * static_cast<float> (k) / static_cast<float> (crans - 1);
+                g.fillRect (juce::Rectangle<float> (cx - 0.5f, cy + 3.0f, 1.0f, 4.0f));
+            }
+        g.setColour (couleur.withMultipliedAlpha (alpha));
+        g.fillRect (juce::Rectangle<float> (area.getX(), cy - demi, sliderPos - area.getX(), droz::ui::metrics::stroke));
+        g.fillRect (juce::Rectangle<float> (sliderPos - demi, cy - 7.0f, droz::ui::metrics::stroke, 14.0f));
+    }
+    void positionComboBoxText (juce::ComboBox& box, juce::Label& label) override
+    {
+        droz::ui::LookAndFeel::positionComboBoxText (box, label);
+        if (box.getProperties().contains ("abrege"))
+            label.setMinimumHorizontalScale (1.0f);
+    }
 };
 
 /** Le contenu de la fenetre, dessine a la taille de base et mis a l'echelle par l'editeur (retour 1 de Fx). */
@@ -141,6 +183,38 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BoutonSon)
 };
 
+/** Etape BA3 (PALIER-5.md 8, "Banque") : une etiquette de style en petite pastille. Allumee : texte clair sur fond de
+    panneau ; eteinte : texte gris, barre. Jamais d'orange (reserve a ce qui joue). Couleurs et polices de droz::ui. */
+class Pastille final : public juce::Button
+{
+public:
+    Pastille() : juce::Button ("style") {}
+    void paintButton (juce::Graphics&, bool survole, bool enfonce) override;
+    int largeurVoulue() const; // la largeur du texte, plus la marge
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Pastille)
+};
+
+/** Etape BA3 (PALIER-5.md 8, "Menus") : un bouton qui ouvre quelque chose (la banque) porte une petite fleche vers le bas,
+    a droite ; son texte, a gauche, n'est jamais coupe (le bouton prend sa largeur, largeurVoulue). */
+class BoutonMenu final : public juce::TextButton
+{
+public:
+    void paintButton (juce::Graphics&, bool survole, bool enfonce) override;
+    int largeurVoulue() const;
+};
+
+/** Etape BA3 : un panneau flottant (banque de progressions, reglages d'une case) : fond de panneau, filet et ombre ; il
+    passe par-dessus la partition sans rien deplacer. Son titre facultatif en capitales, en haut a gauche. */
+class PanneauFlottant final : public juce::Component
+{
+public:
+    juce::String titre;
+    std::vector<std::pair<juce::String, juce::Component*>> libelles; // intitule centre au-dessus de chaque controle
+    void paint (juce::Graphics&) override;
+};
+
 /** Le cycle en partition d'orchestre (etape W, CHAINE-5.md ; retour 7 de Fx du 04/12) : une portee par role, empilees
     (Accords, Basse, Arpege, Melodie, Batterie en portee de percussion). Chaque portee montre ce que le role joue
     vraiment sur le cycle (Portee.h, ligneJouee) : les notes a leur date, un trait pour leur duree. Le chiffrage est
@@ -207,6 +281,10 @@ public:
 
     /** Indice dans le cycle de la case sous "position" (coordonnees du composant), -1 si aucune. */
     int caseSous (juce::Point<float> position) const;
+    // Etape BA3 : la grille jouee en une ligne ("i VI III VII", ecriture choisie) et la zone du chiffrage de la case i du
+    // cycle (coordonnees du cycle ; vide si elle n'est pas montree) : le panneau de la case se pose dessous.
+    juce::String grilleAffichee();
+    juce::Rectangle<int> zoneChiffrageDe (int indice);
     /** Le role dont la portee (ou le nom) est sous "position", -1 si aucun. */
     int roleSous (juce::Point<float> position) const;
 
@@ -382,6 +460,7 @@ public:
     void fermer();            // lache la case : la palette reste
     int indice() const noexcept { return caseOuverte; }
     std::function<void()> surFermeture;
+    std::function<void()> surPanneau; // etape BA3 : la case a change, le panneau flottant se replace
     void dire (const juce::String& texte); // un message a la place de l'etat de la case (depot refuse)
 
     void paint (juce::Graphics&) override;
@@ -394,8 +473,13 @@ public:
     bool relever();
     bool suggestionsRecues() const noexcept { return recues; }
 
-    // Hauteur du bandeau, fixe : trois rangees (suggestions, mode et debut des emprunts, suite des emprunts).
-    static constexpr int hauteur = 102;
+    // Hauteur du bandeau, fixe : la rangee des suggestions, les intitules des deux groupes, puis deux rangees d'accords
+    // (dans la gamme, hors gamme). Etape BA3 : 110 (les intitules au-dessus, PALIER-5.md 8 "Palette d'accords").
+    static constexpr int hauteur = 110;
+    // Etape BA3 (PALIER-5.md 8) : les reglages de la case ouverte (duree, motif, saisie, fermer) dans un panneau flottant
+    // que l'editeur pose sous la case, par-dessus la partition : rien ne bouge dessous. Visible tant qu'une case est ouverte.
+    PanneauFlottant& panneauCase() noexcept { return panneau; }
+    static constexpr int largeurPanneau = 12 + 176 + 8 + 168 + 8 + 96 + 8 + 24 + 12, hauteurPanneau = 8 + 14 + 24 + 10;
     int hauteurVoulue (int) const { return hauteur; }
 
     // Tests et capture : ce que montre le bandeau.
@@ -463,6 +547,7 @@ private:
     juce::String afficher (const juce::String& classique) const; // ecriture choisie (reglage "chiffrage")
     int modeAffiche = -1; // ecriture des boutons en place (reglage "chiffrage") : refaits quand elle change
 
+    PanneauFlottant panneau; // etape BA3 : porte fermerBouton, saisie, dureeCase et motifCase
     juce::TextButton fermerBouton;
     juce::TextEditor saisie;
     // Etape Y (PALIER-4.md 4.6) : "Duree de cet accord" et "Motif de cet accord", pour la case ouverte.
@@ -503,6 +588,8 @@ public:
     juce::String nomCase (int i) const;       // "Couplet", "Partie 3"
     int emplacementDe (int i) const;          // 0 a 7
     juce::Rectangle<int> zoneCase (int i) const;
+    float largeurNaturelle (int i) const;     // etape BA3 : la largeur de son nom
+    int largeurVoulue() const;                // etape BA3 : toutes les cases a la largeur de leur nom
     int caseSous (juce::Point<int>) const;    // -1 : aucune
     int caseJouee() const;                    // la partie jouee (pleine), -1 : aucune
     bool actualiser();                        // repeint si ce qu'elle montre a change (minuterie de l'editeur) ; vrai si change
@@ -546,7 +633,7 @@ public:
     bool choisir (int ligne);                       // reclic sur la ligne a l'essai, Entree
     void cliquer (int ligne);                       // le geste unique (etape R)
 
-    static constexpr int hauteurLigne = 36; // deux lignes : les accords, puis leurs familles de fonctions en petit
+    static constexpr int hauteurLigne = 24; // etape BA3 : une ligne par grille (n, grille, fonctions, part)
 
 private:
     int getNumRows() override { return nbMontrees(); }
@@ -586,7 +673,10 @@ private:
     juce::StringArray cherches; // les accords tapes, separes
     std::vector<juce::StringArray> accordsAffiches, accordsClassiques; // par ligne : ses accords, ecriture choisie et classique
     juce::ComboBox filtreFam; // filtre par famille (regle famille-filtre) : 1 = toutes, k + 2 = compost::familles()[k]
-    juce::Rectangle<int> zoneInfo, zoneAide;
+    juce::Rectangle<int> zoneInfo, zoneAide, zoneEntete;
+    double partMax = 0.0; // etape BA3 : la part de la plus courante (barres relatives)
+    struct Colonnes { juce::Rectangle<int> n, grille, familles, barre, part; };
+    static Colonnes colonnes (int largeur);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ListeProgressions)
 };
@@ -744,6 +834,21 @@ public:
     juce::ComboBox& menuTonique() noexcept { return tonique; }
     juce::ComboBox& menuGamme() noexcept { return gamme; }
     juce::Rectangle<int> cadreDeLaBanque() const noexcept { return cadreListe; }
+    // Etape BA3 (PALIER-5.md 8) : ligne Morceau (Tonalite, Progression, Presets, de ; repliable) et ligne Parties (Forme a
+    // gauche, cases a la largeur de leur nom, Energie, Enchainer) ; la banque en panneau flottant, ouverte par Progression.
+    juce::Button& boutonProgression() noexcept { return progression; }
+    juce::Slider& curseurPresets() noexcept { return presets; }
+    juce::String textePresets() const; // "5 / 294"
+    void releverPresets();
+    bool releverProgression(); // vrai si la grille du bouton a change
+    juce::Component& panneauBanque() noexcept { return banque; }
+    void ouvrirBanque (bool ouvrir);
+    bool banqueOuverte() const noexcept { return banque.isVisible(); }
+    void replierMorceau (bool replie);
+    bool morceauReplie() const noexcept { return processor.morceauReplie.load(); }
+    juce::Rectangle<int> zoneDuMorceau() const noexcept { return zoneMorceau; } // le titre MORCEAU (clic : replier)
+    juce::String resumeMorceau() const;
+    void placerPanneauCase(); // le panneau de la case ouverte, sous son chiffrage
     void basculerStyle (int k); // clic sur une etiquette : 100 % <-> 0 % (aucune allumee = tous les styles)
     void releverFormes();       // le menu des formes, classe selon les styles allumes
     juce::Slider& curseurRang() noexcept { return rang; }
@@ -810,7 +915,7 @@ private:
     // Un clic n'importe ou dans la page, hors du panneau et de la roue, ferme les Preferences (relecture de BA1).
     struct Fermeur final : juce::MouseListener
     {
-        std::function<void (const juce::MouseEvent&)> surClic;
+        std::function<void (const juce::MouseEvent&)> surClic, surClicBanque; // etape BA3 : la banque flottante aussi
         void mouseDown (const juce::MouseEvent& e) override { if (surClic) surClic (e); }
     };
     Fermeur fermeur;
@@ -832,7 +937,7 @@ private:
     // Etiquettes de style de la banque (etape X, retour 4 de Fx sur la 0.1.5 et 6 sur la 0.1.10 ; PALIER-4.md 4.4) :
     // une par style pesable, dans l'ordre de stylesPeses ; allumee = son poids n'est pas nul. Elles ne sont que les
     // reglages "poids_..." (remplacent "Style" et "Un peu de") ; relues a chaque tic (automation, emplacement).
-    std::array<juce::TextButton, compost_plugin::nbStylesPeses> etiquettes;
+    std::array<Pastille, compost_plugin::nbStylesPeses> etiquettes; // etape BA3 : pastilles (eteinte = barree)
 public:
     void releverStyles(); // aussi pour les tests et la capture (sans boucle de messages, la minuterie ne tourne pas)
 private:
@@ -853,6 +958,16 @@ private:
     juce::Slider rang { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // Commune -> Rare (remplace Surprise)
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
     juce::ShapeButton de { "de", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent }; // ex-"Nouvelle" (retour 5)
+    // Etape BA3 : la banque flottante, le bouton de la grille en cours, le curseur des presets (un cran par progression de
+    // la banque : choisir le cran n choisit la n-ieme ; le reglage "rang" de l'hote reste, cache), les zones des titres.
+    PanneauFlottant banque;
+    BoutonMenu progression;
+    juce::Slider presets { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    juce::String grilleVue, presetsVus, resumeVu;
+    bool presetsDeLUtilisateur = false;
+    bool enAvant = false; // le panneau de la case a ete passe devant a son ouverture
+    void choisirPreset();
+    juce::Rectangle<int> zoneMorceau, zoneParties, zoneResume, zoneTextePresets, cadrePupitre;
 
     Cycle cycle;
     Selecteur selecteur;

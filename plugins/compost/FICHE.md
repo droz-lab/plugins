@@ -289,7 +289,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max). Batterie, Nappe et Contrechant se jouent par leurs reglages `batterie`, `nappe` et `contrechant` (hors de `partie`) |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
-| rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10) |
+| rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10). Depuis 0.1.36 sans curseur en facade : le curseur Presets de la ligne Morceau le pose (un cran par progression) |
 | emplacement | Emplacement (la partie jouee) | 1 a 8 | 1 | La partie jouee de la forme : chaque partie est un emplacement (sa progression, ses reglages du chef, ses cases saisies) ; deux parties de meme nom partagent le leur. Choisie par un clic sur la bande des parties ou par pad (automatisable et mappable dans Live). Forme Boucle : les 8 emplacements, comme avant 0.1.13 |
 | forme | Forme du morceau | numeros 0 a 31 (les 11 formes de `savoir/formes/formes.json`) | 0, Boucle | Les parties du morceau dans l'ordre (Intro, Couplet, Refrain...), qui nomment les emplacements. Le numero est celui de la forme dans la base, pas un rang de menu : une forme ajoutee ne decale rien. Menu classe de la plus courante a la plus rare, celles des styles allumes d'abord. Choisir une forme fait jouer sa premiere partie ; les emplacements gardent leur contenu. Un etat d'avant 0.1.13 : Boucle. Depuis 0.1.13 (56e reglage) |
 | enchainer | Enchainer les parties | Eteint, Allume | Eteint | Allume, chef en lecture : chaque partie joue un tour de son cycle depuis sa premiere case, puis la suivante prend la main au retour du cycle (quel que soit le Redemarrage) ; a la fin de la forme, on repart du debut. Eteint : la partie se choisit a la main ou par pad (decision du 04/12, question 5). Depuis 0.1.13 (57e reglage) |
@@ -403,11 +403,34 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.14 (etapes W, WB, X et XM de `paliers/CHAINE-5.md` : bandeau superieur, bandeau des macros, partition
-d'orchestre, selecteur d'accords en bandeau, bandeau des motifs, forme du morceau, tonalite et mode, banque de
-progressions). De haut en bas, une seule fenetre : bandeau superieur, bandeau des macros, forme du morceau (chef), puis
-a gauche tonalite et mode et la partition, a droite la banque de progressions, puis le selecteur d'accords (chef), le
-bandeau des motifs.
+Etat 0.1.36 (etapes BA1 a BA3 de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en bas, une
+seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la largeur (la
+banque et les reglages d'une case flottent par-dessus), la palette d'accords (chef), le bandeau des voix et les reglages
+de la voix affichee.
+
+- Ligne MORCEAU (etape BA3, 0.1.36) : titre a gauche avec une fleche ; un clic le replie en une ligne (resume : tonalite,
+  grille, forme, partie jouee ; garde dans l'etat, `morceau_replie`, absent = deplie). Deplie : Tonalite (tonique et mode
+  sous un seul intitule), Progression (bouton a la largeur de la grille jouee, fleche vers le bas : ouvre la banque),
+  Presets (curseur, un cran par progression de la banque, "n / N" a cote ; choisir le cran n joue la n-ieme ligne, comme
+  la recliquer ; remet la graine a 0 ; double-clic : la plus courante ; le reglage `rang` de l'hote reste, sans curseur),
+  le de ; a droite, la tonalite de la partie et son Passage (etape AI). Chaque intitule au-dessus de son controle.
+- Ligne PARTIES (BA3) : titre a gauche, la Forme juste a gauche des cases de parties, chaque case a la largeur de son nom
+  (texte de 13 ; si toutes ne tiennent pas, elles se partagent la place au prorata et passent en 11), Energie de cette
+  partie en cases, Enchainer a droite.
+- Banque en panneau flottant (BA3) : a droite par-dessus la partition, sur toute sa hauteur, ouverte par Progression, un
+  clic ailleurs la ferme (la partition ne bouge pas). Styles en pastilles a la largeur de leur nom (allumee : claire ;
+  eteinte : grise et barree ; jamais d'orange), recherche, "Fonctions : toutes" (ex "Toutes les familles"), liste d'une
+  ligne par grille : n, grille, fonctions, Part avec une barre relative a la plus courante.
+- Reglages d'une case en panneau flottant (BA3) : sous le chiffrage de la case ouverte, par-dessus la partition (Duree de
+  cet accord, Motif de cet accord, Ou taper, x) ; rien ne bouge dessous ; ferme avec la case.
+- Palette d'accords toujours depliee (BA3) : "PALETTE D'ACCORDS" (ou "Case n" et ses suggestions), puis "Dans la gamme ·
+  <tonique> <mode>" et "Hors gamme · dominantes secondaires et emprunts", chacun au-dessus de ses accords.
+- Bandeau des voix (BA3) : titre "NOM · jeu" sur une ligne (le nom de la voix finit par "..." s'il manque de place) ;
+  curseurs de motif crantes (un trait par choix) dans la couleur de la voix ; les sept menus a la meme largeur, valeur en
+  12, terminee par "..." si elle ne tient pas (nom complet dans le menu et l'aide).
+- Pupitre (BA3) : le cadre de la fenetre dans la couleur de sa voix ; "PUPITRE" puis "Pupitre de <voix> · suit le chef ·
+  <tonalite>" (la voix dans sa couleur) a la place des lignes Morceau et Parties ; sa portee ouverte, sa colonne de motif
+  et ses reglages ; ni banque ni palette.
 
 - Partition classique (etape BA2, 0.1.35 ; `paliers/PALIER-5.md` section 8) : chaque note prend la figure de sa duree
   (ronde, blanche, noire, croche, double croche, pointees ; jusqu'a une noire d'une attaque a la suivante, l'ecart entre
@@ -544,7 +567,7 @@ bandeau des motifs.
   chiffrage, notes communes, octaves et redemarrage de l'arpege) : toutes les options ecrites
   sous le curseur, la courante en clair, un clic sur une option la choisit, double-clic = defaut. Au-dela (accords,
   motif, gamme, jeux de basse, ordre et vitesse d'arpege, ambitus, phrase) : menus.
-- A droite (chef seulement), de la forme jusqu'au selecteur : la banque "Progressions" (0.1.13, retours 4 et 5 du 03/12,
+- (Avant BA3 ; depuis 0.1.36 : banque flottante, Presets sur la ligne Morceau, voir plus haut.) A droite (chef seulement), de la forme jusqu'au selecteur : la banque "Progressions" (0.1.13, retours 4 et 5 du 03/12,
   6 du 04/12). En haut, les 12 etiquettes de style (Pop rock, Jazz, Blues, Latin, Folk, Soul funk, Classique, Electro,
   Hip-hop, Reggae, Metal, Punk) : chacune est un poids `poids_...` (allumee = 100 %, un clic l'eteint, 0 %) ; plusieurs
   se melangent a parts egales ; aucune = tous les styles. Elles remplacent "Style" et "Un peu de" et classent la liste ;
@@ -940,6 +963,9 @@ DECISIONS.md).
 9. Titre de l'en-tete (BA1) : a) logo et COMPOST au centre (charte, `drawHeader` ; actuel) ; b) COMPOST a gauche comme la
    maquette (evolution de `drawHeader`, PR `commun:`).
 
+10. Styles de la banque sur une instance neuve (BA3 ; annotation "tous allumes par defaut") : a) Pop rock seul allume
+   (actuel : le son d'une instance neuve ne change pas) ; b) tous allumes (le dé et le classement melangent les douze).
+
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).
 
@@ -949,6 +975,9 @@ aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" 
   l'attaque suivante jusqu'a une noire, sinon la duree qui sonne ; ligature par noire (en 6/8 aussi) ; une seconde a
   hampe en bas garde sa tete decalee a droite ; sur papier, les boutons x, S et "+" gardent leur dessin sombre ; S passe
   par les muets (pas de nouveau reglage, suivi par les pupitres).
+- Panneaux (BA3) : noms longs des menus de voix termines par "..." sans table d'abreviations ("Fond.-quinte") ; Presets
+  indexe toute la banque (pas les lignes filtrees) ; la banque ne se garde pas ouverte dans l'etat ; la palette garde sa
+  seconde rangee (emprunts) meme vide.
 - En-tete (BA1) : Croches, Groove et Critique dans les Preferences ; repli des macros non garde dans l'etat.
 - Contrechant (AO) : trois jeux, Complementaire par defaut ; Reponse apres le premier temps d'une note de melodie d'au
   moins deux temps ; Dessous une octave sous la mediane de la melodie, Dessus une quinte au-dessus (18 demi-tons) ;

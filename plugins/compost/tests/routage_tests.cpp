@@ -5366,6 +5366,9 @@ void etapeW()
                 const auto& r = geo.rangees[static_cast<size_t> (i)];
                 const bool b = r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible() && cycle.boutonRetirer (r.role).isVisible()
                           && r.zone.toNearestInt().contains (cycle.boutonMuet (r.role).getBounds()) && r.zone.getHeight() > 22.0f; // etape AN : six portees (30 avant)
+                if (! b)
+                    std::printf ("    W rangee %d : role %d, hauteur %.1f, muet %s dans %s\n", i, r.role, r.zone.getHeight(),
+                                 cycle.boutonMuet (r.role).getBounds().toString().toRawUTF8(), r.zone.toNearestInt().toString().toRawUTF8());
                 boutons = boutons && b;
             }
             boutons = boutons && ! cycle.boutonAjouter().isVisible();
@@ -6255,9 +6258,11 @@ void etapeX()
             const auto zone = [&] (juce::Component& c) { return c.getBoundsInParent(); };
             const auto banque = editeur->cadreDeLaBanque();
             auto& cycle = editeur->cycleInterne();
-            const bool place = zone (editeur->menuForme()).getBottom() < zone (editeur->menuTonique()).getY()
+            // Etape BA3 (PALIER-5.md 8) : la Tonalite sur la ligne Morceau, au-dessus de la Forme (ligne Parties) ; la banque
+            // flotte par-dessus la partition (elle ne la pousse plus), au-dessus du selecteur.
+            const bool place = zone (editeur->menuTonique()).getBottom() < zone (editeur->menuForme()).getY()
                                && zone (editeur->menuTonique()).getY() == zone (editeur->menuGamme()).getY()
-                               && zone (editeur->menuGamme()).getBottom() < zone (cycle).getY() && zone (cycle).getRight() < banque.getX()
+                               && zone (editeur->menuForme()).getBottom() < zone (cycle).getY() && zone (cycle).contains (banque)
                                && zone (editeur->menuForme()).getBottom() < banque.getY() && banque.getBottom() < zone (editeur->selecteurOuvert()).getY()
                                && zone (bande).getRight() < zone (editeur->boutonEnchainer()).getX() && zone (cycle).getHeight() >= 280 // 300 avant l'etape XM (le bandeau des macros prend 64 points)
                                && zone (liste).getHeight() >= 180 && editeur->montre (bande) && editeur->montre (editeur->etiquetteStyle (11));
@@ -10929,6 +10934,204 @@ void etapeBA2()
 }
 
 
+void etapeBA3()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto dessiner = [] (juce::Component& c) { juce::ignoreUnused (c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f)); };
+
+    // Ligne Morceau repliee : gardee dans l'etat, absente = depliee.
+    {
+        PluginProcessor a;
+        a.morceauReplie = true;
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        PluginProcessor c;
+        verifier (b.morceauReplie.load() && ! c.morceauReplie.load(), "etape BA3 : ligne Morceau repliee gardee dans l'etat, depliee par defaut");
+    }
+
+    auto chef = std::make_unique<Banc>();
+    auto& p = *chef->plugin;
+    p.chef().attendre (20000);
+    Banc pupitre;
+    pupitre.regler ("mode", 1.0f);
+    pupitre.regler ("partie", static_cast<float> (partieBasse));
+    for (int i = 0; i < 20; ++i)
+    {
+        chef->bloc();
+        pupitre.bloc();
+        p.synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape BA3 : editeur");
+        return;
+    }
+    auto& liste = editeur->listeProgressions();
+    const auto fin = juce::Time::getMillisecondCounter() + 20000;
+    while (! liste.relever() && juce::Time::getMillisecondCounter() < fin)
+        juce::Thread::sleep (10);
+    editeur->adapter();
+    editeur->releverPresets();
+    auto& cycle = editeur->cycleInterne();
+    dessiner (*ed);
+    const auto zone = [] (juce::Component& c) { return c.getBoundsInParent(); };
+
+    // Ligne Morceau puis ligne Parties, intitules au-dessus ; la partition sur toute la largeur, la banque fermee.
+    {
+        const auto ton = zone (editeur->menuTonique()), mode = zone (editeur->menuGamme()), prog = zone (editeur->boutonProgression()),
+                   pre = zone (editeur->curseurPresets()), de = zone (editeur->boutonDe()), forme = zone (editeur->menuForme()),
+                   parts = zone (editeur->bandeParties()), ench = zone (editeur->boutonEnchainer());
+        bool ok = ton.getY() == mode.getY() && ton.getY() == prog.getY() && ton.getY() == pre.getY() && ton.getRight() < mode.getX()
+                  && mode.getRight() < prog.getX() && prog.getRight() < pre.getX() && pre.getRight() < de.getX()
+                  && ton.getBottom() < forme.getY() && forme.getY() == parts.getY() && forme.getRight() < parts.getX()
+                  && parts.getRight() < ench.getX() && forme.getBottom() < zone (cycle).getY()
+                  && editeur->bandeParties().largeurVoulue() <= parts.getWidth()
+                  && zone (cycle).getWidth() >= 1000 && ! editeur->banqueOuverte()
+                  && editeur->boutonProgression().getButtonText().isNotEmpty() && ! editeur->curseurRang().isVisible();
+        for (int i = 0; i < editeur->bandeParties().nbCases(); ++i) // chaque case a au moins la largeur de son nom
+            ok = ok && editeur->bandeParties().zoneCase (i).getWidth() + 1 >= juce::roundToInt (editeur->bandeParties().largeurNaturelle (i));
+        verifier (ok, "etape BA3 : ligne Morceau (tonalite, progression, presets, de) puis ligne Parties (forme a gauche, cases entieres, Enchainer), partition pleine largeur",
+                  prog.toString() + " / " + parts.toString() + " / " + zone (cycle).toString());
+        ecrire (*ed, "compost-ba3-chef-100.png", 2.0f);
+    }
+
+    // Presets : un cran par progression de la banque ; choisir le cran 3 joue la 3e ligne.
+    {
+        auto& pre = editeur->curseurPresets();
+        bool ok = juce::roundToInt (pre.getMaximum()) == liste.nbLignes() && liste.nbLignes() > 10 && editeur->textePresets().contains (" / ");
+        pre.setValue (3.0, juce::sendNotificationSync);
+        for (int i = 0; i < 40; ++i)
+        {
+            chef->bloc();
+            p.chef().attendre (20000);
+            liste.relever();
+            if (liste.ligneJouee() == 2)
+                break;
+        }
+        editeur->releverPresets();
+        ok = ok && liste.ligneJouee() == 2 && editeur->textePresets().startsWith ("3 / ");
+        verifier (ok, "etape BA3 : Presets en crans, un par progression de la banque (\"n / N\")", editeur->textePresets());
+    }
+
+    // La banque en panneau flottant : ouverte par Progression, par-dessus la partition, styles en pastilles, liste d'une
+    // ligne par grille ; fermee, la partition n'a pas bouge.
+    {
+        const auto avant = zone (cycle);
+        editeur->boutonProgression().onClick();
+        const auto banque = zone (editeur->panneauBanque());
+        bool ok = editeur->banqueOuverte() && zone (cycle).contains (banque) && zone (cycle) == avant
+                  && liste.getHeight() >= 180 && ListeProgressions::hauteurLigne == 24
+                  && editeur->listeProgressions().menuFamille().getItemText (0).startsWith ("Fonctions");
+        for (int k = 0; k < nbStylesPeses; ++k)
+            ok = ok && editeur->etiquetteStyle (k).getBounds().getRight() <= editeur->panneauBanque().getWidth()
+                 && editeur->etiquetteStyle (k).getWidth() >= static_cast<Pastille&> (editeur->etiquetteStyle (k)).largeurVoulue();
+        dessiner (*ed);
+        ecrire (*ed, "compost-ba3-banque.png", 2.0f);
+        editeur->boutonProgression().onClick();
+        ok = ok && ! editeur->banqueOuverte();
+        verifier (ok, "etape BA3 : banque flottante (Progression l'ouvre et la ferme), pastilles de style, liste compacte", banque.toString());
+    }
+
+    // La case en panneau flottant, sous son chiffrage ; rien ne bouge ; fermer la cache. La palette toujours la.
+    {
+        const auto avant = zone (cycle), sel = zone (editeur->selecteurOuvert());
+        editeur->ouvrirSelecteur (1);
+        auto& panneau = editeur->selecteurOuvert().panneauCase();
+        const auto chiffrage = cycle.zoneChiffrageDe (1) + cycle.getPosition();
+        bool ok = panneau.isVisible() && ! chiffrage.isEmpty() && panneau.getY() >= chiffrage.getBottom() && panneau.getY() <= chiffrage.getBottom() + 4
+                  && zone (cycle).contains (panneau.getBoundsInParent()) && zone (cycle) == avant && zone (editeur->selecteurOuvert()) == sel
+                  && editeur->selecteurOuvert().menuDuree().isVisible() && panneau.isParentOf (&editeur->selecteurOuvert().menuDuree())
+                  && editeur->selecteurOuvert().nbDuMode() == 7 && Selecteur::hauteur == 110;
+        dessiner (*ed);
+        ecrire (*ed, "compost-ba3-case.png", 2.0f);
+        editeur->selecteurOuvert().fermer();
+        ok = ok && ! panneau.isVisible() && editeur->selecteurOuvert().isVisible();
+        verifier (ok, "etape BA3 : reglages de la case en panneau flottant sous elle, palette toujours la", panneau.getBounds().toString());
+    }
+
+    // Bandeau des voix : curseurs crantes dans la couleur de la voix, menus abreges, tous a la meme largeur.
+    {
+        bool ok = true;
+        const int largeur = editeur->menuDuRole (Cycle::ordre[0]).getWidth();
+        for (const int r : Cycle::ordre)
+        {
+            ok = ok && editeur->glisseDuRole (r).getProperties().contains ("voix") && editeur->menuDuRole (r).getProperties().contains ("abrege")
+                 && editeur->menuDuRole (r).getWidth() == largeur && editeur->glisseDuRole (r).isVisible();
+            ok = ok && juce::Colour (static_cast<juce::uint32> (static_cast<juce::int64> (editeur->glisseDuRole (r).getProperties()["voix"]))) == Cycle::couleurVoix (r);
+        }
+        verifier (ok, "etape BA3 : sept curseurs de motif crantes dans la couleur de leur voix, menus de meme largeur");
+    }
+
+    // Morceau replie : une ligne (le resume), la partition grandit ; deplie : tout revient.
+    {
+        const int avant = zone (cycle).getHeight();
+        const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), editeur->zoneDuMorceau().getCentre().toFloat(), juce::ModifierKeys(),
+                                  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &editeur->contenuInterne(), &editeur->contenuInterne(), juce::Time::getCurrentTime(),
+                                  editeur->zoneDuMorceau().getCentre().toFloat(), juce::Time::getCurrentTime(), 1, false);
+        editeur->contenuInterne().mouseUp (e);
+        bool ok = editeur->morceauReplie() && ! editeur->menuTonique().isVisible() && ! editeur->menuForme().isVisible()
+                  && zone (cycle).getHeight() > avant + 40 && editeur->resumeMorceau().isNotEmpty();
+        dessiner (*ed);
+        ecrire (*ed, "compost-ba3-morceau-replie.png", 2.0f);
+        editeur->replierMorceau (false);
+        ok = ok && ! editeur->morceauReplie() && editeur->menuTonique().isVisible() && zone (cycle).getHeight() == avant;
+        verifier (ok, "etape BA3 : MORCEAU se replie en une ligne (resume) et se deplie", editeur->resumeMorceau());
+    }
+
+    for (const float k : { 0.75f, 1.5f })
+    {
+        editeur->choisirEchelle (k);
+        editeur->adapter();
+        ecrire (*ed, k < 1.0f ? "compost-ba3-chef-75.png" : "compost-ba3-chef-150.png", 1.0f);
+    }
+    editeur->choisirEchelle (1.0f);
+    p.editorBeingDeleted (ed.get());
+    ed.reset();
+
+    // Le pupitre : ni Morceau, ni Parties, ni banque ; sa ligne "Pupitre de ...", sa colonne de motif et ses reglages.
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (edP.get());
+        bool ok = e != nullptr;
+        if (e != nullptr)
+        {
+            e->adapter();
+            dessiner (*edP);
+            ok = ! e->boutonProgression().isVisible() && ! e->menuForme().isVisible() && ! e->banqueOuverte()
+                 && ! e->selecteurOuvert().isVisible() && e->glisseDuRole (partieBasse).isVisible()
+                 && e->zoneDuMorceau().isEmpty();
+            for (const float k : { 0.75f, 1.0f, 1.5f })
+            {
+                e->choisirEchelle (k);
+                e->adapter();
+                ecrire (*edP, k < 0.8f ? "compost-ba3-pupitre-75.png" : (k < 1.2f ? "compost-ba3-pupitre-100.png" : "compost-ba3-pupitre-150.png"),
+                        k < 1.2f && k > 0.8f ? 2.0f : 1.0f);
+            }
+            e->choisirEchelle (1.0f);
+        }
+        verifier (ok, "etape BA3 : pupitre aligne (ni morceau, ni parties, ni banque ; sa colonne de motif)");
+        pupitre.plugin->editorBeingDeleted (edP.get());
+        edP.reset();
+    }
+}
+
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -10985,6 +11188,7 @@ int main()
     lancer ("etapeAO", etapeAO);
     lancer ("etapeBA1", etapeBA1);
     lancer ("etapeBA2", etapeBA2);
+    lancer ("etapeBA3", etapeBA3);
 
     {
         Banc b;

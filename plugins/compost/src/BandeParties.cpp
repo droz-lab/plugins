@@ -38,9 +38,36 @@ juce::Rectangle<int> BandeParties::zoneCase (int i) const
     const int n = nbCases();
     if (n <= 0 || i < 0 || i >= n)
         return {};
+    // Etape BA3 (PALIER-5.md 8, "Parties") : chaque case a la largeur de son nom (aucune troncature) ; si toutes ne tiennent
+    // pas, elles se partagent la place au prorata de leur nom.
     constexpr int ecart = 4;
-    const int l = (getWidth() - (n - 1) * ecart) / n;
-    return { i * (l + ecart), 0, l, getHeight() };
+    float total = 0.0f, x = 0.0f, avant = 0.0f;
+    for (int k = 0; k < n; ++k)
+    {
+        const float l = largeurNaturelle (k);
+        if (k < i)
+            avant += l;
+        total += l;
+    }
+    const float place = static_cast<float> (getWidth() - (n - 1) * ecart);
+    const float f = total > place && total > 0.0f ? place / total : 1.0f;
+    x = avant * f + static_cast<float> (i * ecart);
+    const int gauche = juce::roundToInt (x);
+    return { gauche, 0, juce::roundToInt (x + largeurNaturelle (i) * f) - gauche, getHeight() };
+}
+
+float BandeParties::largeurNaturelle (int i) const
+{
+    return juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), nomCase (i)) + 18.0f;
+}
+
+int BandeParties::largeurVoulue() const
+{
+    const int n = nbCases();
+    float total = 0.0f;
+    for (int k = 0; k < n; ++k)
+        total += largeurNaturelle (k);
+    return juce::roundToInt (total) + juce::jmax (0, n - 1) * 4;
 }
 
 int BandeParties::caseSous (juce::Point<int> p) const
@@ -97,11 +124,11 @@ void BandeParties::paint (juce::Graphics& g)
             g.setColour (soeur ? c::accent : (i == survolee ? c::dim : c::line));
             g.drawRoundedRectangle (zone, m::corner, soeur ? 1.5f : 1.0f);
         }
-        // Le nom en capitales de droz::ui ; trop large : un corps plus petit, puis coupe.
-        const auto texte = droz::ui::upper (nomCase (i));
-        auto police = droz::ui::caps (10.0f);
+        // Etape BA3 : le nom en texte de 13 (comme la maquette) ; trop large (cases serrees) : 11.
+        const auto texte = nomCase (i);
+        auto police = droz::ui::body (13.0f);
         if (juce::GlyphArrangement::getStringWidth (police, texte) > zone.getWidth() - 6.0f)
-            police = droz::ui::caps (8.5f);
+            police = droz::ui::body (11.0f);
         g.setFont (police);
         g.setColour (pleine ? c::background : (soeur ? c::text : c::dim));
         g.drawText (texte, zoneCase (i).reduced (3, 0), juce::Justification::centred, true);

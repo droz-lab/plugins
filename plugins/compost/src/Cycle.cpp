@@ -372,6 +372,38 @@ int Cycle::caseSous (juce::Point<float> position) const
     return -1;
 }
 
+juce::String Cycle::grilleAffichee()
+{
+    const auto& table = processor.tableAffichee();
+    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
+        return {};
+    juce::StringArray accords;
+    std::array<bool, compost_plugin::casesMax> vus {};
+    for (int k = 0; k < table.cases; ++k)
+    {
+        if (table.decoupee && table.suite[k] != 0)
+            continue;
+        const int i = compost_plugin::caseDuCycle (table, k);
+        if (i < 0 || i >= compost_plugin::casesMax || vus[static_cast<size_t> (i)])
+            continue;
+        vus[static_cast<size_t> (i)] = true;
+        accords.add (affiche (table, k));
+    }
+    return accords.joinIntoString (" ");
+}
+
+juce::Rectangle<int> Cycle::zoneChiffrageDe (int indice)
+{
+    const auto& table = processor.tableAffichee();
+    if (indice < 0 || table.cases <= 0 || table.cases > compost_plugin::casesMax || getWidth() <= 0)
+        return {};
+    const auto g = geometrie (table);
+    for (int k = 0; k < table.cases; ++k)
+        if (compost_plugin::caseDuCycle (table, k) == indice)
+            return boite (k, g).withHeight (hauteurChiffrages).getSmallestIntegerContainer();
+    return {};
+}
+
 int Cycle::roleSous (juce::Point<float> position) const
 {
     const auto& table = processor.tableAffichee();

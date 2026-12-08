@@ -27,6 +27,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         for (int r = 0; r < compost_plugin::nbRoles; ++r)
             if (zonesRoles[static_cast<size_t> (r)].contains (position))
                 processor.afficherRole (r);
+        if (zoneMorceau.contains (position) && valeur (processor, "mode") == 0) // etape BA3 : MORCEAU replie ou deplie
+            replierMorceau (! processor.morceauReplie.load());
     };
     // Etape AB2 : plus de double-clic sur le nom d'un role (il changeait le role joue) : seul le menu "joue" le change.
 
@@ -36,6 +38,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             if (zonesRoles[static_cast<size_t> (r)].contains (position))
                 return utf8 ("Clic : les réglages de ") + utf8 (nomDuRole (r)) + utf8 (" s'affichent dessous. Le rôle joué par cette piste "
                              "(marque orange) se choisit en haut, « joue ».");
+        if (zoneMorceau.contains (position) && valeur (processor, "mode") == 0)
+            return processor.morceauReplie.load() ? utf8 ("Clic : déplie le morceau (tonalité, progression, forme et parties).")
+                                                  : utf8 ("Clic : replie le morceau en une ligne (la partition gagne la place).");
         return juce::String();
     };
 
@@ -181,7 +186,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         ici.addAndMakeVisible (taille);
         libelles.push_back ({ utf8 ("Taille %"), &taille, {} });
     }
-    menu (tonique, "tonique", "Tonique", "Transpose la progression. Défaut : La.");
+    menu (tonique, "tonique", "Tonalité", "Tonique de la progression (avec le mode, à côté) : transpose tout. Défaut : La."); // etape BA3 : un intitule pour les deux
     {
         // Gamme : modes diatoniques du plus sombre au plus lumineux, puis les autres par familles, chacune dans le meme
         // sens (etape R, retour 3), sous un intitule chacune.
@@ -222,7 +227,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                               "restent dans la liste. Chaque style est un réglage automatisable (Poids ")
                       + nomStyle (k).toLowerCase() + utf8 (", de 0 à 100 %). Défaut : Pop rock seul."));
         b.onClick = [this, k] { basculerStyle (k); };
-        ici.addAndMakeVisible (b);
+        banque.addAndMakeVisible (b); // etape BA3 : dans la banque flottante
     }
     releverStyles();
     curseur (rang, "rang", "Commune → Rare",
@@ -269,10 +274,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     releverFormes();
     attacheForme->sendInitialUpdate();
     ici.addAndMakeVisible (forme);
-    libelles.push_back ({ utf8 ("Forme du morceau"), &forme, {} });
+    libelles.push_back ({ utf8 ("Forme"), &forme, {} }); // etape BA3 : a gauche des parties
     ici.addAndMakeVisible (parties);
     ici.addAndMakeVisible (macros); // etape XM
-    libelles.push_back ({ utf8 ("Parties : clic, la partie jouée (un pad par partie)"), &parties, {} });
+    parties.setTitle (utf8 ("Parties : clic, la partie jouée (un pad par partie)")); // etape BA3 : le titre PARTIES a gauche
     enchainer.setButtonText (utf8 ("Enchaîner"));
     enchainer.setTooltip (utf8 ("Allumé : en lecture, les parties de la forme s'enchaînent seules, chacune joue un tour de son cycle "
                                 "puis la suivante prend la main (au retour du cycle). Éteint : la partie jouée se choisit à la main "
@@ -302,7 +307,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
           "même retour. Directe : rien de préparé, pas de retour. Les cases de passage remplacent ce que le cycle avait à "
           "leur place. Défaut : Pivot.");
 
-    ici.addAndMakeVisible (liste);
+    banque.addAndMakeVisible (liste); // etape BA3 : la banque flottante (ajoutee au contenu apres la partition)
+    banque.titre = utf8 ("Progressions");
     ici.addAndMakeVisible (cycle);
     cycle.setTooltip (utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle. Clic sur une portée ou son nom : ses réglages s'affichent en bas (le rôle joué ne change pas : il se choisit en haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
     cycle.clic = [this] (int i) { ouvrirSelecteur (i); };
@@ -630,6 +636,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         g.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
         g.setSliderSnapsToMousePosition (true);
         g.setTooltip (utf8 (aide));
+        // Etape BA3 : cranté, dans la couleur de la voix (LookCompost::drawLinearSlider) ; son menu abrege par "...".
+        g.getProperties().set ("voix", static_cast<juce::int64> (Cycle::couleurVoix (role).getARGB()));
+        menuDuRole (role).getProperties().set ("abrege", true);
         ici.addAndMakeVisible (g);
     };
     const auto glisseParEchelle = [&] (int role, const char* id, const std::vector<int>& echelle,
@@ -763,6 +772,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             auto* x = e.eventComponent;
             if (panneauPrefs.isVisible() && x != &panneauPrefs && x != &preferences && ! panneauPrefs.isParentOf (x))
                 ouvrirPreferences (false);
+            if (fermeur.surClicBanque)
+                fermeur.surClicBanque (e);
         };
         contenu.addMouseListener (&fermeur, true);
         macros.surRepli = [this]
@@ -818,6 +829,44 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         cycle.ouverte = -1;
         contenu.repaint();
     };
+    // Etape BA3 (PALIER-5.md 8) : les panneaux flottants passent par-dessus la partition (ajoutes apres elle) : les
+    // reglages de la case ouverte, sous son chiffrage ; la banque de progressions, ouverte par le bouton Progression.
+    ici.addChildComponent (selecteur.panneauCase());
+    selecteur.surPanneau = [this] { placerPanneauCase(); };
+    ici.addChildComponent (banque);
+    {
+        progression.setTooltip (utf8 ("La progression jouée. Clic : ouvre la banque des progressions (styles, recherche, fonctions, "
+                                      "liste) par-dessus la partition ; un clic ailleurs la ferme."));
+        progression.onClick = [this] { ouvrirBanque (! banque.isVisible()); };
+        ici.addAndMakeVisible (progression);
+        libelles.push_back ({ utf8 ("Progression"), &progression, {} });
+        presets.setRange (1.0, 2.0, 1.0);
+        presets.setSliderSnapsToMousePosition (true);
+        presets.setTooltip (utf8 ("Presets : un cran par progression de la banque, de la plus courante (à gauche) à la plus rare. "
+                                  "Glisser ou cliquer en choisit une (comme recliquer sa ligne dans la banque) ; le dé en tire une "
+                                  "voisine. L'hôte garde le réglage « Commune → Rare ». Double-clic : la plus courante."));
+        presets.setDoubleClickReturnValue (true, 1.0); // double-clic : la plus courante
+        presets.onDragStart = [this] { presetsDeLUtilisateur = true; };
+        presets.onDragEnd = [this]
+        {
+            presetsDeLUtilisateur = false;
+            choisirPreset();
+        };
+        presets.onValueChange = [this]
+        {
+            if (! presetsDeLUtilisateur)
+                choisirPreset();
+            contenu.repaint (zoneTextePresets);
+        };
+        ici.addAndMakeVisible (presets);
+        libelles.push_back ({ utf8 ("Presets"), &presets, {} });
+        fermeur.surClicBanque = [this] (const juce::MouseEvent& e)
+        {
+            auto* x = e.eventComponent;
+            if (banque.isVisible() && x != &banque && x != &progression && ! banque.isParentOf (x))
+                ouvrirBanque (false);
+        };
+    }
     selecteur.ouvrir (-1);
     cycle.depot = [this] (int indice, const juce::String& chiffrage)
     {
@@ -962,6 +1011,145 @@ void PluginEditor::nouvelleGraine()
     param->beginChangeGesture();
     param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (suivante)));
     param->endChangeGesture();
+}
+
+// Etape BA3 (PALIER-5.md 8) ----------------------------------------------------------------------------------------
+juce::String PluginEditor::textePresets() const
+{
+    const int n = liste.nbLignes();
+    if (n <= 0)
+        return utf8 ("– / –");
+    const int jouee = liste.ligneJouee();
+    return (jouee >= 0 ? juce::String (jouee + 1) : utf8 ("rare")) + " / " + juce::String (n);
+}
+
+bool PluginEditor::releverProgression()
+{
+    const auto grille = cycle.grilleAffichee();
+    if (grille == grilleVue && progression.getButtonText().isNotEmpty())
+        return false;
+    grilleVue = grille;
+    const int avant = progression.largeurVoulue();
+    progression.setButtonText (grille.isNotEmpty() ? grille : utf8 ("…"));
+    progression.repaint();
+    // Le bouton prend la largeur de sa grille (120 a 260) : la ligne ne se replace que si cette largeur change.
+    return juce::jlimit (120, 260, avant) != juce::jlimit (120, 260, progression.largeurVoulue());
+}
+
+void PluginEditor::releverPresets()
+{
+    // Le curseur suit la banque (une progression par cran) et la ligne jouee ; rien pendant que l'utilisateur le tient.
+    if (presetsDeLUtilisateur || presets.isMouseButtonDown())
+        return;
+    const int n = liste.nbLignes();
+    const int jouee = liste.ligneJouee();
+    presets.setEnabled (n > 1);
+    if (n > 1 && presets.getMaximum() != static_cast<double> (n))
+        presets.setRange (1.0, static_cast<double> (n), 1.0);
+    if (n > 1)
+    {
+        presetsDeLUtilisateur = true; // ce n'est pas un geste : pas de choix
+        presets.setValue (jouee >= 0 ? static_cast<double> (jouee + 1) : static_cast<double> (n), juce::dontSendNotification);
+        presetsDeLUtilisateur = false;
+    }
+    const auto texte = textePresets();
+    if (texte != presetsVus)
+    {
+        presetsVus = texte;
+        contenu.repaint (zoneTextePresets);
+    }
+}
+
+void PluginEditor::choisirPreset()
+{
+    const int k = juce::roundToInt (presets.getValue()) - 1;
+    if (k >= 0 && k < liste.nbLignes() && k != liste.ligneJouee())
+    {
+        // Viser une progression (clic, glisser, molette, clavier) : la graine revient a 0, comme Commune -> Rare.
+        if (valeur (processor, "graine") != 0)
+            if (auto* param = processor.apvts.getParameter ("graine"))
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (0.0f);
+                param->endChangeGesture();
+            }
+        liste.choisir (k);
+    }
+    releverPresets();
+}
+
+void PluginEditor::ouvrirBanque (bool ouvrir)
+{
+    if (ouvrir && valeur (processor, "mode") != 0)
+        ouvrir = false;
+    if (ouvrir == banque.isVisible())
+        return;
+    if (ouvrir)
+    {
+        ouvrirPreferences (false);
+        liste.relever();
+    }
+    banque.setVisible (ouvrir);
+    if (ouvrir)
+    {
+        banque.toFront (false);
+        if (panneauPrefs.isVisible())
+            panneauPrefs.toFront (false);
+    }
+    contenu.repaint();
+}
+
+void PluginEditor::replierMorceau (bool replie)
+{
+    processor.morceauReplie = replie;
+    if (replie)
+        ouvrirBanque (false);
+    placer();
+    contenu.repaint();
+}
+
+juce::String PluginEditor::resumeMorceau() const
+{
+    // Ligne Morceau repliee : la tonalite, la progression, la forme et la partie jouee, en une phrase.
+    juce::String t;
+    t << tonique.getText() << " " << gamme.getText().toLowerCase();
+    if (grilleVue.isNotEmpty())
+        t << utf8 ("  ·  ") << grilleVue;
+    t << utf8 ("  ·  ") << forme.getText();
+    if (const int j = parties.caseJouee(); j >= 0)
+        t << utf8 ("  ·  ") << parties.nomCase (j);
+    return t;
+}
+
+void PluginEditor::placerPanneauCase()
+{
+    // Sous le chiffrage de la case ouverte, aligne sur elle, sans sortir de la partition (rien ne bouge dessous).
+    auto& panneau = selecteur.panneauCase();
+    const int i = selecteur.indice();
+    if (i < 0 || valeur (processor, "mode") != 0)
+    {
+        panneau.setVisible (false);
+        enAvant = false;
+        return;
+    }
+    auto zone = cycle.zoneChiffrageDe (i);
+    if (zone.isEmpty())
+        zone = { 0, 0, cycle.getWidth(), 30 };
+    zone += cycle.getPosition();
+    const auto partition = cycle.getBounds();
+    const int x = juce::jlimit (partition.getX(), juce::jmax (partition.getX(), partition.getRight() - panneau.getWidth()), zone.getX());
+    panneau.setTopLeftPosition (x, zone.getBottom() + 2);
+    if (! panneau.isVisible() || ! enAvant)
+    {
+        // Par-dessus la partition (une fois, a l'ouverture) ; la banque et les Preferences restent au-dessus de lui.
+        panneau.setVisible (true);
+        panneau.toFront (false);
+        if (banque.isVisible())
+            banque.toFront (false);
+        if (panneauPrefs.isVisible())
+            panneauPrefs.toFront (false);
+        enAvant = true;
+    }
 }
 
 void PluginEditor::basculerStyle (int k)
@@ -1137,6 +1325,7 @@ void PluginEditor::adapter()
     else if (dernierMode == 0 && selecteur.indice() < 0)
         selecteur.ouvrir (-1); // la palette, pour les reglages de ce chef
     releverTonalite(); // etape AI : le libelle dit le ton de la partie des l'ouverture
+    releverProgression(); // etape BA3 : la grille sur le bouton Progression (il prend sa largeur)
     placer();
     cycle.actualiser();
     contenu.repaint();
@@ -1186,6 +1375,20 @@ void PluginEditor::timerCallback()
     releverTonalite();
     releverStyles();
     releverFormes();
+    // Etape BA3 : le bouton Progression dit la grille jouee (il prend sa largeur), les Presets suivent la banque, le resume
+    // du morceau replie suit tout.
+    if (releverProgression())
+    {
+        placer();
+        contenu.repaint();
+    }
+    releverPresets();
+    if (processor.morceauReplie.load())
+        if (const auto r = resumeMorceau(); r != resumeVu)
+        {
+            resumeVu = r;
+            contenu.repaint (zoneResume);
+        }
     if (forme.getSelectedId() != valeur (processor, "forme") + 1)
         forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
     releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
@@ -1428,8 +1631,21 @@ void PluginEditor::peindre (juce::Graphics& g)
                 g.fillRect (z.withWidth (3));
             }
             // Etape BA2 : le titre dans la couleur de la voix (la meme que sa portee), plus pale si elle n'est pas affichee.
+            // Etape BA3 (PALIER-5.md 8) : "NOM · jeu" sur une ligne ; s'il manque de place, le nom de la voix finit par "...",
+            // jamais ce qu'on regle.
+            const auto titre = utf8 (titres[r]);
+            const auto nom = droz::ui::upper (titre.upToFirstOccurrenceOf (" : ", false, false));
+            const auto suite = utf8 (" · ") + titre.fromFirstOccurrenceOf (" : ", false, false);
+            auto zt = z.withTrimmedLeft (9);
+            const auto policeSuite = droz::ui::body (12.0f);
+            const int lSuite = juce::roundToInt (juce::GlyphArrangement::getStringWidth (policeSuite, suite)) + 2;
+            const int lNom = juce::jmin (zt.getWidth() - lSuite, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::caps (12.0f), nom)) + 2);
+            g.setFont (droz::ui::caps (12.0f));
             g.setColour (Cycle::couleurVoix (r).withMultipliedAlpha (r == partie ? 1.0f : 0.75f));
-            g.drawText (droz::ui::upper (utf8 (titres[r])), z.withTrimmedLeft (9), juce::Justification::centredLeft);
+            g.drawText (nom, zt.removeFromLeft (juce::jmax (0, lNom)), juce::Justification::centredLeft, true);
+            g.setFont (policeSuite);
+            g.setColour (c::dim);
+            g.drawText (suite, zt, juce::Justification::centredLeft, false);
         }
         if (! zoneTitreRole.isEmpty()) // etape AB2 : le nom du role affiche au-dessus de "Plus"
         {
@@ -1444,8 +1660,49 @@ void PluginEditor::peindre (juce::Graphics& g)
             g.drawFittedText (phraseConduite(), zonePhrase, juce::Justification::centredLeft, 3);
         }
     }
-    if (liste.isVisible())
-        droz::ui::drawPanel (g, cadreListe, utf8 ("Progressions"));
+    // Etape BA3 (PALIER-5.md 8) : les titres MORCEAU (fleche : replier, deplier) et PARTIES dans leur colonne ; replie, le
+    // resume du morceau sur la meme ligne ; le texte des Presets ("n / N") a droite de son curseur.
+    if (! zoneMorceau.isEmpty())
+    {
+        const bool replie = processor.morceauReplie.load();
+        auto z = zoneMorceau.withHeight (m::row);
+        const auto f = z.removeFromLeft (14).toFloat().withSizeKeepingCentre (8.0f, 8.0f);
+        juce::Path fleche;
+        if (replie)
+        {
+            fleche.startNewSubPath (f.getX() + 2.0f, f.getY());
+            fleche.lineTo (f.getRight() - 1.0f, f.getCentreY());
+            fleche.lineTo (f.getX() + 2.0f, f.getBottom());
+        }
+        else
+        {
+            fleche.startNewSubPath (f.getX(), f.getY() + 2.0f);
+            fleche.lineTo (f.getCentreX(), f.getBottom() - 1.0f);
+            fleche.lineTo (f.getRight(), f.getY() + 2.0f);
+        }
+        g.setColour (c::dim);
+        g.strokePath (fleche, juce::PathStrokeType (1.5f));
+        g.setFont (droz::ui::caps (12.0f));
+        g.drawText ("MORCEAU", z.withTrimmedLeft (4), juce::Justification::centredLeft, false);
+        if (! zoneResume.isEmpty())
+        {
+            g.setColour (c::text);
+            g.setFont (droz::ui::body (13.0f));
+            g.drawText (resumeMorceau(), zoneResume, juce::Justification::centredLeft, true);
+        }
+    }
+    if (! zoneParties.isEmpty())
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::caps (12.0f));
+        g.drawText ("PARTIES", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
+    }
+    if (! zoneTextePresets.isEmpty() && presets.isVisible())
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (textePresets(), zoneTextePresets, juce::Justification::centredLeft, true);
+    }
 
     // Etape BA1 : la bulle du nombre de pupitres, en haut a droite de "Pupitre" (chef comme pupitre ; PALIER-5.md 8).
     {
@@ -1491,26 +1748,40 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.fillRoundedRectangle (cx + 3.5f, cy, 3.5f, 6.0f, 1.0f);
     }
 
-    // Pupitre : ce qu'il suit, en lecture (retour 2 : un pupitre dit qui il suit et la tonalite).
+    // Etape BA3 (PALIER-5.md 8, "Pupitre") : "PUPITRE", puis "Pupitre de <voix> · suit le chef", la voix dans sa couleur ;
+    // le cadre de la fenetre dans la couleur de la voix jouee.
     if (! chef)
     {
+        const int joueParLaPiste = processor.roleDeLaPiste();
+        const auto couleur = Cycle::couleurVoix (joueParLaPiste);
+        g.setColour (couleur);
+        g.drawRect (juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), 2);
+        auto z = zoneTitrePupitre;
+        g.setColour (c::dim);
+        g.setFont (droz::ui::caps (12.0f));
+        g.drawText ("PUPITRE", z.removeFromLeft (88).withTrimmedLeft (18), juce::Justification::centredLeft, false);
+        z.removeFromLeft (m::gap);
+        const auto police = droz::ui::body (14.0f);
+        g.setFont (police);
+        const auto morceau = [&] (const juce::String& t, juce::Colour col)
+        {
+            const int l = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, t)) + 1;
+            g.setColour (col);
+            g.drawText (t, z.removeFromLeft (juce::jmin (l, z.getWidth())), juce::Justification::centredLeft, false);
+        };
         const auto& t = processor.tableAffichee();
-        juce::String texte = utf8 ("Pupitre de ") + utf8 (nomDuRole (partie));
+        morceau (utf8 ("Pupitre de "), c::dim);
+        morceau (utf8 (nomDePortee (joueParLaPiste)), couleur);
         if (processor.vuChefPresent.load() && t.cases > 0)
         {
-            texte << utf8 (" : suit le chef.");
+            juce::String suite = utf8 (" · suit le chef");
             if (t.tonique >= 0 && t.gamme >= 0 && t.gamme < compost_plugin::nbModes)
-                texte << utf8 (" Tonalité : ") << PluginProcessor::nomsDesNotes()[t.tonique] << " "
-                      << PluginProcessor::nomsDesModes()[t.gamme].toLowerCase() << ".";
-            texte << utf8 (" Clic sur une portée : elle s'ouvre avec ses réglages ; ce qu'on règle ici s'écrit dans le chef.");
+                suite << utf8 (" · ") << PluginProcessor::nomsDesNotes()[t.tonique] << " " << PluginProcessor::nomsDesModes()[t.gamme].toLowerCase();
+            morceau (suite, c::dim);
         }
         else
-            texte << utf8 (" : aucun chef vu dans ce processus, il se tait.");
-        g.setColour (c::text);
-        g.setFont (droz::ui::body (15.0f));
-        g.drawFittedText (texte, zoneTitrePupitre, juce::Justification::centredLeft, 1);
+            morceau (utf8 (" · aucun chef vu dans ce processus, il se tait"), c::dim);
     }
-
     // Etape AB2 (PALIER-5.md 3.3, question 7 a) : les libelles en minuscules, police de texte 12, gris ; les capitales
     // restent aux titres de zone.
     // Etape BA1 (PALIER-5.md 8) : l'intitule de chaque choix centre AU-DESSUS de son controle, jamais a gauche ; 11 points
@@ -1586,11 +1857,18 @@ void PluginEditor::placer()
     // Ce que montre la page : la forme, la tonalite et la banque de progressions sur un chef seulement ; le cadre du bas
     // montre les reglages du role choisi. La graine n'est plus en facade (le de la tire ; elle reste un parametre de
     // l'hote).
-    juce::Component* duChef[] = { &tonique, &gamme, &rang, &de, &liste, &forme, &parties, &enchainer, &energie, &tonalite, &passage };
+    // Etape BA3 : la ligne Morceau (tonalite, progression, presets, de, ton et passage de la partie) et la ligne Parties
+    // (forme, parties, energie, Enchainer) sur un chef deplie ; la banque, flottante, dans son panneau.
+    const bool deplie = chef && ! processor.morceauReplie.load();
+    juce::Component* duChef[] = { &tonique, &gamme, &de, &forme, &parties, &enchainer, &energie, &tonalite, &passage, &progression, &presets };
     for (auto* x : duChef)
-        x->setVisible (chef);
+        x->setVisible (deplie);
+    liste.setVisible (chef);
     for (auto& b : etiquettes)
         b.setVisible (chef);
+    if (! chef)
+        banque.setVisible (false);
+    rang.setVisible (false); // etape BA3 : remplace par Presets (le reglage reste pour l'hote)
     graine.setVisible (false);
     juce::Component* cadreTout[] = { &motif, &texture, &communes, &communesBasse, &basseJeu, &basseApproche, &arpegeOrdre,
                                      &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
@@ -1686,60 +1964,87 @@ void PluginEditor::placer()
     macros.setBounds (area.removeFromTop (macros.hauteurVoulue()));
     area.removeFromTop (m::gap);
 
-    // Sous le bandeau (chef, etape X) : la forme du morceau (menu, bande des parties, Enchainer) ; un pupitre dit ce
-    // qu'il suit.
+    // Etape BA3 (PALIER-5.md 8, "Morceau et parties") : sous les macros, la ligne MORCEAU (repliable : un clic sur son
+    // titre) puis la ligne PARTIES ; les titres dans une colonne a gauche, chaque intitule au-dessus de son controle.
     const int hL = 14 + m::row; // une rangee : libelle, menu ou bouton
-    if (chef)
+    constexpr int lTitre = 88;
+    zoneMorceau = zoneParties = zoneResume = zoneTextePresets = {};
+    if (chef && ! deplie)
+    {
+        auto ligne = area.removeFromTop (m::row);
+        zoneMorceau = ligne.removeFromLeft (lTitre);
+        zoneResume = ligne.withTrimmedLeft (m::gap);
+        zoneTitrePupitre = {};
+    }
+    else if (chef)
     {
         auto ligne = area.removeFromTop (hL);
-        colonne (ligne, 210, &forme);
-        auto droite = ligne.removeFromRight (104);
-        ligne.removeFromRight (m::gap);
-        enchainer.setBounds (droite.removeFromBottom (m::row));
-        // Etape AE : l'energie de la partie, entre la bande des parties et Enchainer (crans sur une rangee).
-        auto zoneEnergie = ligne.removeFromRight (juce::jmin (300, ligne.getWidth() / 3));
-        ligne.removeFromRight (m::gap);
+        zoneMorceau = ligne.removeFromLeft (lTitre).withTrimmedTop (14);
+        ligne.removeFromLeft (m::gap);
+        // A droite : le ton de la partie et son passage (etape AI).
+        {
+            auto droite = ligne.removeFromRight (juce::jmin (300, ligne.getWidth() / 3));
+            auto zP = droite.removeFromRight (110);
+            droite.removeFromRight (m::gap);
+            libelleDe (&tonalite) = droite.removeFromTop (14).expanded (16, 0);
+            tonalite.setBounds (droite.removeFromTop (m::row));
+            libelleDe (&passage) = zP.removeFromTop (14);
+            passage.setBounds (zP.removeFromTop (m::row));
+            ligne.removeFromRight (m::gap);
+        }
+        // Tonalite : la tonique et le mode cote a cote sous un seul intitule.
+        {
+            const int lGamme = juce::jlimit (150, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), gamme.getText())) + 44);
+            auto z = ligne.removeFromLeft (64 + 6 + lGamme);
+            ligne.removeFromLeft (m::gap + 4);
+            libelleDe (&tonique) = z.removeFromTop (14);
+            libelleDe (&gamme) = {};
+            auto r = z.removeFromTop (m::row);
+            tonique.setBounds (r.removeFromLeft (64));
+            r.removeFromLeft (6);
+            gamme.setBounds (r);
+        }
+        // Progression : la grille en cours (ouvre la banque), les Presets en crans "n / N", le de.
+        {
+            // La place qui reste borne le bouton (son texte finit alors par "...") : Presets, son texte et le de restent.
+            constexpr int fixe = 8 + 96 + 6 + 60 + 6 + m::row;
+            const int lProg = juce::jmax (0, juce::jmin (ligne.getWidth() - fixe, juce::jlimit (120, 260, progression.largeurVoulue())));
+            auto z = ligne.removeFromLeft (lProg + fixe);
+            libelleDe (&progression) = z.withHeight (14).withWidth (lProg);
+            z.removeFromTop (14);
+            auto r = z.removeFromTop (m::row);
+            progression.setBounds (r.removeFromLeft (lProg));
+            r.removeFromLeft (8);
+            auto zp = r.removeFromLeft (96);
+            presets.setBounds (zp);
+            libelleDe (&presets) = zp.withY (zp.getY() - 14).withHeight (14).expanded (20, 0).withWidth (96 + 40);
+            r.removeFromLeft (6);
+            zoneTextePresets = r.removeFromLeft (60);
+            r.removeFromLeft (6);
+            de.setBounds (r.removeFromLeft (m::row).reduced (1));
+        }
+        area.removeFromTop (m::gap - 4);
+
+        auto parts = area.removeFromTop (hL);
+        zoneParties = parts.removeFromLeft (lTitre).withTrimmedTop (14);
+        parts.removeFromLeft (m::gap);
+        const int lForme = juce::jlimit (120, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), forme.getText())) + 44);
+        colonne (parts, lForme, &forme);
+        auto droite = parts.removeFromRight (90);
+        parts.removeFromRight (m::gap);
+        enchainer.setBounds (droite.withTrimmedTop (14).withHeight (m::row));
+        // Etape AE : l'energie de la partie, en cases, entre les parties et Enchainer.
+        energie.compact = true;
+        auto zoneEnergie = parts.removeFromRight (juce::jmin (energie.largeurCompacte(), parts.getWidth() / 2));
+        parts.removeFromRight (m::gap);
         libelleDe (&energie) = zoneEnergie.removeFromTop (14);
-        energie.setBounds (zoneEnergie.removeFromBottom (m::row));
-        energie.setVisible (true);
-        colonne (ligne, ligne.getWidth(), &parties);
+        energie.setBounds (zoneEnergie.removeFromTop (m::row));
+        parties.setBounds (parts.withTrimmedTop (14).withHeight (m::row).withWidth (juce::jmin (parts.getWidth(), parties.largeurVoulue())));
         zoneTitrePupitre = {};
     }
     else
         zoneTitrePupitre = area.removeFromTop (m::row + 4);
     area.removeFromTop (m::gap);
-
-    // La banque de progressions a droite, de la forme jusqu'au selecteur (chef seulement), 360 points : les etiquettes de
-    // style (3 rangees de 4), la liste (recherche et famille au-dessus), puis la position Commune -> Rare et le de.
-    const auto placerListe = [this, chef, &libelleDe] (juce::Rectangle<int>& zone)
-    {
-        if (! chef)
-        {
-            cadreListe = {};
-            zoneRang = {};
-            return;
-        }
-        cadreListe = zone.removeFromRight (360);
-        zone.removeFromRight (m::gap);
-        auto dedans = cadreListe.reduced (m::gap / 2 + 2).withTrimmedTop (18); // sous le titre du cadre (drawPanel)
-        constexpr int colonnes = 4, hEtiquette = 20, ecart = 4;
-        const int l = (dedans.getWidth() - (colonnes - 1) * ecart) / colonnes;
-        for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-        {
-            const int x = dedans.getX() + (k % colonnes) * (l + ecart), y = dedans.getY() + (k / colonnes) * (hEtiquette + ecart);
-            etiquettes[static_cast<size_t> (k)].setBounds (x, y, l, hEtiquette);
-        }
-        const int rangees = (compost_plugin::nbStylesPeses + colonnes - 1) / colonnes;
-        dedans.removeFromTop (rangees * (hEtiquette + ecart) + 4);
-        auto bas = dedans.removeFromBottom (14 + m::row);
-        zoneRang = bas.removeFromTop (14);
-        libelleDe (&rang) = zoneRang;
-        de.setBounds (bas.removeFromRight (m::row).reduced (1));
-        bas.removeFromRight (8);
-        rang.setBounds (bas);
-        dedans.removeFromBottom (6);
-        liste.setBounds (dedans);
-    };
 
     // Le bandeau du bas, reserve aux motifs (etape WB, retours 9 et 10 de Fx du 04/12). Une colonne par role, dans
     // l'ordre des portees : son nom et son clip a tirer, son curseur de motif, le menu qui dit le motif. Chef : les cinq
@@ -1897,21 +2202,35 @@ void PluginEditor::placer()
         selecteur.setBounds (area.removeFromBottom (Selecteur::hauteur));
         area.removeFromBottom (m::gap);
     }
-    // La banque, au-dessus du selecteur ; a sa gauche la tonalite puis la partition.
-    placerListe (area);
-
-    // A gauche de la banque : tonalite et mode sur leur ligne (chef), puis la partition.
+    cycle.setBounds (area);
+    // Etape BA3 (PALIER-5.md 8, "Banque") : la banque flottante, a droite par-dessus la partition, sur toute sa hauteur :
+    // le titre, les styles en pastilles (a la largeur de leur nom), puis la liste (recherche, fonctions, une ligne par
+    // grille). La partition garde toute la largeur.
     if (chef)
     {
-        auto ligne = area.removeFromTop (hL);
-        colonne (ligne, 80, &tonique);
-        colonne (ligne, 200, &gamme);
-        // Etape AI : la tonalite de la partie et son passage, a la suite (regle 18 : la place la plus simple).
-        colonne (ligne, 200, &tonalite);
-        colonne (ligne, juce::jmax (0, juce::jmin (150, ligne.getWidth())), &passage);
-        area.removeFromTop (m::gap);
+        banque.setBounds (area.withTrimmedLeft (juce::jmax (0, area.getWidth() - 380)));
+        cadreListe = banque.getBounds();
+        auto dedans = banque.getLocalBounds().reduced (14, 10);
+        dedans.removeFromTop (20);
+        int x = dedans.getX(), y = dedans.getY();
+        constexpr int hPastille = 20, ecart = 4;
+        for (auto& b : etiquettes)
+        {
+            const int l = b.largeurVoulue();
+            if (x + l > dedans.getRight() && x > dedans.getX())
+            {
+                x = dedans.getX();
+                y += hPastille + ecart;
+            }
+            b.setBounds (x, y, l, hPastille);
+            x += l + ecart;
+        }
+        dedans.setTop (y + hPastille + 8);
+        liste.setBounds (dedans);
     }
+    else
+        cadreListe = {};
 
-    cycle.setBounds (area);
     cycle.replacer(); // etape BA2 : les boutons Clip suivent les portees, meme si la partition n'a que bouge
+    placerPanneauCase(); // etape BA3 : sous la case ouverte
 }
