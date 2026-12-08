@@ -3,6 +3,10 @@
 Responsable : fx
 
 
+> Set de test (08/12, soir) : remonte sur Backup via AbletonMCP, sept roles (chef Accords, six pupitres), sons de la
+> Core Library ; `ESSAI-LIVE.md` refait pour la 0.1.44 (installer, Set, essai de la chaine 7, puis AK a BH). Serveur
+> MCP `compost` branche sur Backup.
+>
 > 0.1.44 (08/12) : rien de neuf, la sortie de BA4 et BH ensemble. BA4 (PR 213, autre session) et BH (PR 212) sont
 > parties toutes les deux en 0.1.43 a un quart d'heure d'ecart : la sortie 0.1.43 compile BA4 seule, sans la
 > micro-tonalite. Les deux reunies passent tous les tests (Compost_routage_tests, Linux, 0 echec). Lecon dans
