@@ -1312,7 +1312,9 @@ Consigne : `paliers/CHAINE-7.md`, BB (question 2, option a, sans reponse de Fx :
   "progression" posee en grille redonne le meme fichier MIDI, a l'octet. Le son ne change pas : pas de MP3 (rien a
   entendre de different).
 - Tests : moteur, test "grille" ; plugin, `etapeBB` (grille -> cycle, refus, moderne, aller-retour avec le cycle joue,
-  case changee, refus sans effet, Chiffrage, champ, Entree, message, Echap, Entree sans changement, pupitre).
+  case changee, refus sans effet, Chiffrage, champ, Entree, message, Echap, Entree sans changement, pupitre) ; `etapeAA`
+  attend le moteur 0.34.0 ; la partition garde ses 280 points en 100 % (`etapeX`) : 4 points seulement entre elle et
+  l'intitule de la grille. ctest : 20 sur 20 ; pluginval niveau 5 : SUCCESS (Linux, local).
 - Captures : `docs/captures-bb/` (chef 75, 100, 150 %, refus ; pupitre 75, 100, 150 %). Avant : `docs/captures-ba3/`.
   Maquette : la grille texte n'y figure pas (fonction de BB) ; elle prend une rangee entre partition et palette, le reste
   ne bouge pas ; le pupitre est inchange.

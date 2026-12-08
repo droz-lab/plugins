@@ -2293,7 +2293,7 @@ void PluginEditor::placer()
         area.removeFromBottom (m::gap);
         // Etape BB : la grille texte, juste sous la partition, son intitule au-dessus ; le message a droite.
         auto z = area.removeFromBottom (14 + m::row);
-        area.removeFromBottom (m::gap);
+        area.removeFromBottom (4); // l'intitule au-dessus du champ le separe deja de la partition
         auto champ = z.withTrimmedTop (14).withWidth (juce::jmin (z.getWidth(), 640));
         libelleDe (&grilleTexte) = champ.withY (z.getY()).withHeight (14);
         grilleTexte.setBounds (champ);
