@@ -7,6 +7,11 @@
 #include <cmath>
 #include <cstring>
 
+namespace
+{
+constexpr int largeurPotard = 34; // etape BA4 : le potard a gauche de sa cellule
+} // namespace
+
 //==============================================================================
 // Bandeau des macros (etape XM).
 BandeMacros::BandeMacros (PluginProcessor& p) : processor (p), macros (p.lesMacros())
@@ -214,7 +219,8 @@ void BandeMacros::placer()
         {
             auto cellule = juce::Rectangle<int> (zone.getX() + k * l, zone.getY(), l - m::gap, zone.getHeight());
             cellules[static_cast<size_t> (k)] = cellule;
-            potards[static_cast<size_t> (k)].setBounds (cellule.removeFromTop (40).withSizeKeepingCentre (34, 34).translated (0, 3));
+            // Etape BA4 : le potard a gauche de sa cellule, le nom et la valeur a sa droite (une bande de 56).
+            potards[static_cast<size_t> (k)].setBounds (cellule.removeFromLeft (largeurPotard).withSizeKeepingCentre (34, 34));
         }
         for (int i = 0; i < compost_plugin::Macros::ciblesMax; ++i)
         {
@@ -272,7 +278,7 @@ juce::Rectangle<int> BandeMacros::zoneNom (int k) const
 {
     if (detail >= 0 || k < 0 || k >= compost_plugin::Macros::nb)
         return {};
-    return repliee ? cellules[static_cast<size_t> (k)] : cellules[static_cast<size_t> (k)].withTrimmedTop (40);
+    return repliee ? cellules[static_cast<size_t> (k)] : cellules[static_cast<size_t> (k)].withTrimmedLeft (largeurPotard + 2);
 }
 
 int BandeMacros::macroSous (juce::Point<int> p) const
@@ -405,7 +411,8 @@ void BandeMacros::paint (juce::Graphics& g)
             // valeur (13, clair) ; une macro libre n'ecrit rien dessous.
             g.setFont (droz::ui::body (12.0f));
             g.setColour (apprend ? c::accent : (survolee == k ? c::text : c::dim));
-            g.drawFittedText (macros.nomDe (k), z.withHeight (16), juce::Justification::centred, 1, 0.85f);
+            const auto texteZ = z.withSizeKeepingCentre (z.getWidth(), 33);
+            g.drawFittedText (macros.nomDe (k), texteZ.withHeight (16), juce::Justification::centredLeft, 1, 0.8f);
             if (! vide)
             {
                 g.setFont (droz::ui::body (13.0f));
@@ -413,7 +420,7 @@ void BandeMacros::paint (juce::Graphics& g)
                 auto texte = macros.texteValeur (k);
                 if (mac.cibles.size() > 1)
                     texte << "  x" << static_cast<int> (mac.cibles.size());
-                g.drawFittedText (texte, z.withTrimmedTop (16).withHeight (17), juce::Justification::centred, 1, 0.85f);
+                g.drawFittedText (texte, texteZ.withTrimmedTop (16).withHeight (17), juce::Justification::centredLeft, 1, 0.8f);
             }
         }
         return;

@@ -2619,9 +2619,11 @@ void retoursB()
                 const auto fin = juce::Time::getMillisecondCounter() + 20000;
                 while (! sel.relever() && juce::Time::getMillisecondCounter() < fin)
                     juce::Thread::sleep (10);
+                // Etape BA4 : un emprunt qui ne tient pas dans la rangee reste joignable par le menu "+N".
                 bool tout = true;
+                auto& autres = sel.boutonAutresEmprunts();
                 for (auto* enfant : sel.getChildren())
-                    tout = tout && enfant->isVisible();
+                    tout = tout && (enfant->isVisible() || enfant == &autres || autres.isVisible());
                 const bool separes = cycle != nullptr && ! cycle->getBounds().intersects (sel.getBounds())
                                      && editeur->contenuInterne().getLocalBounds().contains (sel.getBounds()) && cycle->getHeight() >= 200;
                 // Etape WB : le selecteur est un bandeau sous la partition, le cadre du bas reste (plus de double fenetre).
@@ -6682,7 +6684,7 @@ void etapeXM()
             // Le detail : on clique le nom de la macro 8 (page Melodie : Mouvement, deux reglages).
             p.lesMacros().choisirPage (2);
             bande.actualiser();
-            const auto nom = bande.potard (7).getBounds().getCentre().translated (0, 30); // etape BA1 : le nom sous le potard
+            const auto nom = bande.potard (7).getBounds().getCentre().translated (36, 0); // etape BA4 : le nom a droite du potard
             const int sous = bande.macroSous (nom);
             bande.ouvrir (sous);
             bande.actualiser();
@@ -10639,7 +10641,7 @@ void etapeBA1()
         bande.actualiser();
         bool ok = m.nomDe (0) == "Macro 1" && bande.potard (7).isVisible() && bande.boutonAnnuler().isVisible()
                   && bande.boutonAnnuler().getX() > bande.boutonDe().getRight() && bande.potard (7).getRight() < bande.boutonDe().getX();
-        const auto sous = bande.macroSous (bande.potard (2).getBounds().getCentre().translated (0, 30));
+        const auto sous = bande.macroSous (bande.potard (2).getBounds().getCentre().translated (36, 0)); // etape BA4 : a droite
         ok = ok && sous == 2;
         bande.replier (true);
         editeur->adapter();
@@ -10842,10 +10844,17 @@ void etapeBA2()
         verifier (ok, "etape BA2 : sept portees par registre, hampes et ligatures, x M S autour du nom, Clip au bout, notes dans leur portee",
                   juce::String (cycle.hampesDessinees) + " hampes, " + juce::String (cycle.ligaturesDessinees) + " ligatures");
         ecrire (*ed, "compost-ba2-chef-100.png", 2.0f);
+        // Etape BA4 : batterie en notation standard, aucune tete qui en touche une autre ; mesures de la partition.
+        const auto* rb = geo.rangeeDe (partieBatterie);
+        verifier (rb != nullptr && cycle.batterieDessinee > 0 && cycle.chevauchementsBatterie == 0 && rb->ecart >= 6.0f,
+                  "etape BA4 : batterie en notation standard, sans chevauchement",
+                  juce::String (cycle.batterieDessinee) + " frappes, " + juce::String (cycle.chevauchementsBatterie) + " chevauchements");
+        std::printf ("  MESURE etape BA4 : partition %d px, interligne %.2f, case %.0f px, batterie %.1f\n", cycle.getHeight(),
+                     static_cast<double> (geo.interligne), static_cast<double> (geo.largeurCase), rb != nullptr ? static_cast<double> (rb->ecart) : 0.0);
     }
 
     // Voix seule en grand (chef) : clic sur le nom ; une autre : y passer ; reclic : tout deplier. La taille des signes ne
-    // change pas au-dela de 6 points d'interligne.
+    // change pas au-dela de Cycle::interligneSeule points d'interligne (12, etape BA4).
     {
         const auto nomDe = [&] (int role)
         {
@@ -10862,7 +10871,7 @@ void etapeBA2()
         dessiner (*ed);
         auto geo = cycle.geometrie (t);
         bool ok = cycle.voixSeule() == partieMelodie && cycle.porteesDessinees == 1 && cycle.porteesRepliees == nbRoles - 1
-                  && geo.interligne <= 6.0f && p.roleAfficheVu() == partieMelodie;
+                  && geo.interligne <= Cycle::interligneSeule && p.roleAfficheVu() == partieMelodie;
         ecrire (*ed, "compost-ba2-chef-melodie-seule.png", 2.0f);
         cliquer (nomDe (partieBasse));
         dessiner (*ed);
@@ -11061,7 +11070,8 @@ void etapeBA3()
         bool ok = panneau.isVisible() && ! chiffrage.isEmpty() && panneau.getY() >= chiffrage.getBottom() && panneau.getY() <= chiffrage.getBottom() + 4
                   && zone (cycle).contains (panneau.getBoundsInParent()) && zone (cycle) == avant && zone (editeur->selecteurOuvert()) == sel
                   && editeur->selecteurOuvert().menuDuree().isVisible() && panneau.isParentOf (&editeur->selecteurOuvert().menuDuree())
-                  && editeur->selecteurOuvert().nbDuMode() == 7 && Selecteur::hauteur == 110;
+                  && editeur->selecteurOuvert().nbDuMode() == 7 && Selecteur::hauteur == 52
+                  && panneau.isParentOf (editeur->selecteurOuvert().boutonSuggestion (0)) == (editeur->selecteurOuvert().nbSuggestions() > 0); // etape BA4
         dessiner (*ed);
         ecrire (*ed, "compost-ba3-case.png", 2.0f);
         editeur->selecteurOuvert().fermer();
@@ -11223,12 +11233,16 @@ void etapeBB()
         return;
     }
     editeur->adapter();
-    editeur->suivreGrille();
     auto& champ = editeur->champGrille();
     const auto partition = editeur->cycleInterne().getBoundsInParent();
-    verifier (champ.isVisible() && champ.getY() > partition.getBottom() && champ.getY() - partition.getBottom() < 40
+    // Etape BA4 : ferme par defaut (aucune bande sous la partition) ; le bouton "Grille" l'ouvre sur la rangee des chiffrages.
+    verifier (! champ.isVisible() && editeur->boutonDeLaGrille().isVisible() && partition.contains (editeur->boutonDeLaGrille().getBounds()),
+              "etape BA4 : grille fermee par defaut, son bouton au coin de la partition");
+    editeur->boutonDeLaGrille().onClick();
+    editeur->suivreGrille();
+    verifier (champ.isVisible() && partition.contains (champ.getBounds()) && champ.getY() - partition.getY() < 12
                   && champ.getText() == p.grilleTexte(),
-              "etape BB : champ de la grille sous la partition, rempli par le cycle", champ.getBounds().toString() + " " + champ.getText());
+              "etape BB : champ de la grille sur la rangee des chiffrages, rempli par le cycle", champ.getBounds().toString() + " " + champ.getText());
     ecrire (*ed, "compost-bb-chef-100.png", 2.0f);
     {
         // Entree sur la grille telle qu'elle joue : rien n'est pose (une case libre le reste).
@@ -11258,7 +11272,9 @@ void etapeBB()
               editeur->messageGrille());
     ecrire (*ed, "compost-bb-refus.png", 2.0f);
     champ.onEscapeKey();
-    verifier (editeur->messageGrille().isEmpty() && champ.getText() == p.grilleTexte(), "etape BB : Echap revient au cycle joue");
+    verifier (editeur->messageGrille().isEmpty() && champ.getText() == p.grilleTexte() && ! editeur->grilleEstOuverte(),
+              "etape BB : Echap revient au cycle joue (et referme la grille, etape BA4)", champ.getText() + " / " + p.grilleTexte());
+    editeur->ouvrirGrille (true);
     for (const float k : { 0.75f, 1.5f })
     {
         editeur->choisirEchelle (k);
@@ -11276,7 +11292,7 @@ void etapeBB()
     if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
     {
         e->adapter();
-        verifier (! e->champGrille().isVisible(), "etape BB : pas de grille sur un pupitre");
+        verifier (! e->champGrille().isVisible() && ! e->boutonDeLaGrille().isVisible(), "etape BB : pas de grille sur un pupitre");
         for (const float k : { 0.75f, 1.0f, 1.5f })
         {
             e->choisirEchelle (k);

@@ -403,10 +403,12 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.40 (etapes BA1 a BA3, BB, BC, BD et BE de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
-bas, une seule fenetre : en-tete d'une ligne, macros, ligne Morceau et ligne Parties (chef), la partition sur toute la
-largeur (la banque et les reglages d'une case flottent par-dessus), la grille texte (chef), la palette d'accords (chef), le
-bandeau des voix et les reglages de la voix affichee.
+Etat 0.1.43 (etapes BA1 a BA4, BB, BC, BD et BE de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
+bas, une seule fenetre : en-tete d'une ligne, macros (56 points), ligne Morceau et ligne Parties (chef), la partition sur
+toute la largeur (la banque, la grille texte et les reglages d'une case flottent par-dessus), la palette d'accords (chef,
+une rangee), le bandeau des voix et les reglages de la voix affichee. Etape BA4 (retour de Fx du 08/12 : plus dense,
+lisible de loin, sans chevauchement) : la partition a environ 400 points a 100 % sur un chef (280 avant), interligne
+jusqu'a 8 (12 pour une voix seule ou un pupitre).
 
 - Retouches faites dans Live (etape BE, 0.1.40 ; regles retouche-clip, retouche-ligne, retouche-accords) : un clip MIDI
   (.mid) glisse sur la fenetre du chef (plugin ou application ; Ouvrir le prend aussi) est relu. Cadre orange au survol ;
@@ -449,8 +451,9 @@ bandeau des voix et les reglages de la voix affichee.
   du plugin, accord illisible, cycle hors de 2 a 8) : rien ne change, le message nomme le champ ou le caractere.
   Enregistrer une recette : les durees et motifs propres a une case n'y sont pas (message ; la grille .txt garde les
   durees) ; une recette qui ne se relirait pas (2 accords par mesure en 3/4, ternaire en 6/8) n'est pas ecrite.
-- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : un champ sous la partition, chef seulement, intitule "Grille"
-  au-dessus. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
+- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : chef seulement. Etape BA4 : le bouton "Grille" au coin haut
+  gauche de la partition ouvre le champ par-dessus la rangee des chiffrages (le bouton devient "Fermer", Echap le
+  referme aussi) ; un refus s'ecrit a droite du champ. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
   mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
   changement (case, de, banque, duree) tant qu'on n'y tape pas. Entree : la grille devient le cycle (2 a 8 accords,
   chacun de 1/2, 1, 2 ou 4 mesures ; "." tient l'accord d'avant, "%" repete la mesure, "?" laisse la case libre ; chaque
@@ -627,8 +630,11 @@ bandeau des voix et les reglages de la voix affichee.
   note a sa date, avec la figure de sa duree depuis 0.1.35 (notation proportionnelle de 0.1.11 a 0.1.34).
   Accords : les trois voix du haut jouees avec le motif (plaque : une attaque par case ; un motif rythme : chaque
   frappe). Basse : la ligne du jeu de basse, ou la voix grave avec le motif. Arpege, Melodie : leur ligne. Batterie :
-  portee de percussion a cinq lignes (Cymb., Charl., Toms, Caisse, Kick ; croix pour cymbales et charley, rond pour le
-  charley ouvert, tete pleine pour les peaux, fantome plus petit). Cle de sol ou de fa selon le registre du role,
+  portee de batterie en notation standard (etape BA4, comme la maquette) : cinq lignes, chaque instrument a sa place
+  d'usage (kick au 1er interligne, caisse claire au 3e, toms selon leur hauteur, ride, charley et crash au-dessus, charley
+  au pied sous la portee), mains hampes en haut, pieds hampes en bas, ligatures par temps et par voix ; croix pour
+  cymbales et charley, rond pour le charley ouvert, tete pleine pour les peaux, fantome plus petit ; les tetes se
+  reduisent pour ne jamais se toucher (au plus fin : 2,2 points de rayon). Cle de sol ou de fa selon le registre du role,
   armature, alterations par mesure, lignes supplementaires, barres de mesure. Les portees se partagent la hauteur selon
   les notes les plus hautes et les plus basses de chacune, au meme interligne. Une portee peu dense (une attaque par
   case au plus) ecrit le nom de ses notes au-dessus (octaves a la francaise, La3 = 440 Hz).
@@ -677,6 +683,10 @@ bandeau des voix et les reglages de la voix affichee.
   comme pupitre) fait entendre son accord. Une seconde, sur la sortie MIDI et dans l'Ecoute, a l'arret comme en
   lecture, memes voix, canaux et velocites que la lecture ; une note deja jouee par la lecture n'est ni rejouee ni
   coupee ; un nouveau clic arrete l'ecoute precedente.
+- Palette d'accords (etape BA4) : une rangee de 52 points sous la partition : "Palette d'accords" a gauche, les 7
+  accords du mode puis les emprunts, chacun sous son intitule. Les suggestions d'une case (8 cartes au plus, chiffrage,
+  pourcentage, filet) et son etat passent dans le panneau flottant de la case, au-dessus de la duree, du motif et de la
+  saisie. Ce qui suit decrit l'etat d'avant pour le reste (gestes, glisser, essayer, garder) :
 - Selecteur d'accords (0.1.12, retour 8 du 04/12) : un bandeau sous la partition et la liste, toujours la sur un chef,
   a hauteur fixe (102 points : rien ne saute quand on choisit une case). Trois rangees. La premiere : "Case n" et ses
   suggestions (8 cartes au plus, chiffrage, pourcentage et filet de probabilite), puis l'etat de la case ("Libre : VII.
@@ -1055,6 +1065,11 @@ Etape BC (0.1.38, `etapeBC`) : l'export du cycle se relit (tempo, mesure, chaque
 canal, meme fichier a l'octet ; tous muets : refus et message) ; le transport interne fait jouer le chef sans hote
 (silence a l'arret, Ecoute audible et bornee, position au tempo, changement de tempo et de mesure, arret sans note
 tenue) ; l'en-tete de l'application n'a pas Chef | Pupitre ; captures de l'application a 75, 100, 150 %.
+
+Etape BA4 (0.1.43, `etapeBB`, `etapeBA2`, `etapeBA3`, `etapeBA1`) : grille fermee par defaut, son bouton au coin de la
+partition, champ sur la rangee des chiffrages, Echap la referme ; palette d'une rangee (52), suggestions dans le panneau
+de la case ; macros de 56, nom a droite du potard ; batterie en notation standard sans tete qui en touche une autre
+(compteur `chevauchementsBatterie` a 0) ; mesure imprimee (hauteur de la partition, interligne, largeur d'une case).
 
 Etape BG (0.1.42, `etapeBG`) : coupe par defaut, adresse lue (et fausses refusees) ; paquets OSC 1.0 relus octet par
 octet ; un recepteur de test (prise UDP locale) pendant 4 s a 140 BPM en Tous les roles : depart puis arret, 10 temps

@@ -100,6 +100,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
 - v0.1.41 (2026-12-08) : etape BF de la chaine 7 (presets : sauver, rappeler, renommer, tous les roles ou un role,
   12 presets d'usine par style). Detail en fin de fichier.
+- v0.1.43 (2026-12-08) : etape BA4 (retour de Fx du 08/12 : plus dense, lisible de loin, sans chevauchement ; batterie
+  en notation standard). Detail en fin de fichier.
 - v0.1.42 (2026-12-08) : etape BG de la chaine 7 (sortie OSC vers VJ et lumiere : transport, temps, accords avec
   fonction et tension, notes par role ; Preferences ; `docs/OSC.md`). Detail en fin de fichier.
 - v0.1.40 (2026-12-08) : etape BE de la chaine 7 (retouches faites dans Live : clip MIDI relu, lignes retouchees,
@@ -599,3 +601,42 @@ Consigne : `paliers/CHAINE-7.md`, BG (palier 6). Aucune note de Fx ni reponse da
   1000 fois par seconde a vide (2 ms). Laisses : prefixe par instance et bundles dates (question 17) ; dates prises a
   l'heure du calcul du bloc (un hote qui calcule en avance envoie un peu tot) ; minuterie de Windows (1 a 2 ms de jeu).
 - Pas fait : reception OSC (piloter Compost depuis le VJ) ; essai avec un vrai logiciel de VJ (a faire par Fx).
+
+## Etape BA4 : densite de la maquette, batterie en notation standard (2026-12-08, 0.1.43)
+
+Retour de Fx du 08/12 (conversation DROZ LAB, capture du plugin apres la chaine 7 contre la maquette epuree) : elements
+plus petits et trop de vide ; notes de batterie qui se chevauchent ; un bandeau texte entre la partition et la palette (la
+grille BB). Objectif donne : interface compacte et bien equilibree, lisible de loin, sans chevauchement. Consigne :
+`claude/compost-ba4-consigne.md` du projet DROZ LAB. Faite hors chaine, pendant BH (branche a part, sans toucher au moteur).
+
+- Budget vertical a 100 % sur un chef (base 1100 x 880) : macros 76 -> 56 (nom et valeur a droite du potard) ; palette
+  110 -> 52 (une rangee : titre, 7 accords du mode, emprunts ; ceux qui ne tiennent pas dans "+N", un menu) ; grille 42 ->
+  0 (bouton "Grille" en haut de la colonne des Clip, champ par-dessus la rangee des chiffrages, refus a droite, Echap ou
+  "Fermer" la referme, la banque se ferme). Les suggestions d'une case passent dans son panneau flottant (cartes, filet,
+  etat de la case), au-dessus de la duree, du motif et de la saisie ; ouvrir une case ferme la banque.
+- Partition : 282 -> 402 points ; plafond d'interligne 6 -> 8 (12 pour une voix seule ou un pupitre) ; colonne des noms
+  176 -> 164 (x, M, S de 20 plus pres du nom).
+- Batterie (EditeurCommun.h, `pasDePercussion`) : une portee de cinq lignes, chaque instrument a sa place (Weinberg, PAS
+  1994 : kick 1er interligne, caisse 3e, toms selon leur hauteur, ride sur la ligne du haut, charley au-dessus, crash sur
+  la ligne supplementaire, charley au pied dessous) ; mains hampes en haut, pieds hampes en bas, ligatures par temps et par
+  voix ; secondes d'une meme hampe decalees en alternance ; tetes reduites pour ne jamais se toucher (rayon au plus
+  0,4 x l'ecart entre deux frappes voisines, 2,2 au moins) ; interligne de la batterie 8 (84 points de rangee au moins).
+  L'info "Mesure 7/8 : joue ..." passe sous le nom de la voix.
+- Mesure (`etapeBA2`, imprimee) : partition 402 points, interligne 4,0 (sept voix), case 200 points, batterie 8,0 ;
+  0 chevauchement de tetes de batterie (48 frappes, boites reelles comptees, decalages compris).
+- Tests : etapeBB (grille fermee par defaut, bouton au coin, champ sur les chiffrages, Echap la referme), etapeBA3
+  (palette 52, suggestions dans le panneau), etapeBA1 et XM (nom a droite du potard), interface (un emprunt cache reste
+  joignable par "+N"), etapeBA2 (batterie sans chevauchement, plafond de la voix seule).
+- Relecture par un second agent. Corriges : bouton Grille qui couvrait "Annuler la note" (deplace en haut des Clip) ;
+  focus perdu au clic sur une suggestion (Echap et Entree) ; hampes des pieds et crash hors de la rangee ; places des
+  cymbales decalees d'un cran ; compteur de chevauchement trop indulgent ; emprunts caches sans acces (menu "+N") ;
+  panneau et message de refus sous la banque ; focus du champ a l'ouverture ; noms de macros serres ; tete fantome
+  detachee de sa hampe ; secondes en serie ; texte de mesure sur les cymbales ; code mort (ligneDePercussion).
+- Limites : en batterie x4 (triples croches sur une case courte), les tetes tombent au plancher (2,2) et peuvent se
+  toucher ; une seule ligature par groupe (pas de double barre pour les doubles croches), comme avant ; grille ouverte,
+  les chiffrages des premieres cases ne s'ouvrent plus au clic (la refermer).
+- Captures : `docs/captures-ba4/` (chef 75, 100, 150 % ; pupitre ; case ouverte ; grille refusee ; voix seule). Avant :
+  `docs/captures-bg/`, capture de Fx dans la conversation.
+- Test qui echoue en local seulement (deja avant ce changement, sans lien avec l'interface) : "liste : fx-mineur-plus ...
+  la jouee reperee" (attente de 20 s sous xvfb) ; a surveiller sur Actions.
+
