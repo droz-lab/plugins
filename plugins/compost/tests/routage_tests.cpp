@@ -11561,7 +11561,7 @@ void etapeBD()
         verifier (d && avertissement.contains (juce::String::fromUTF8 ("durées")), "etape BD : recette d'un cycle a durees par case, avertissement",
                   avertissement + erreur);
 
-        // Refus : mode hors du plugin, champ inconnu, fichier .mid : rien ne change, le message le dit.
+        // Refus : mode hors du plugin, champ inconnu, clip .mid abime (etape BE : il se relit, celui-ci est illisible) : rien ne change.
         const auto avant = recette (q, 97.0, 3, 4);
         const auto f2 = dossier.getChildFile ("faux.json");
         f2.replaceWithText (juce::String (a).replace ("\"tempo\"", "\"tempox\""));
@@ -11569,8 +11569,8 @@ void etapeBD()
         const auto f3 = dossier.getChildFile ("clip.mid");
         f3.replaceWithText ("x");
         const auto o3 = ouvrir (q, f3);
-        verifier (! o2.ok && o2.message.contains ("tempox") && ! o3.ok && o3.message.contains ("BE") && recette (q, 97.0, 3, 4) == avant,
-                  "etape BD : recette fausse et clip MIDI refuses avec un message, chef inchange", o2.message + " / " + o3.message);
+        verifier (! o2.ok && o2.message.contains ("tempox") && ! o3.ok && o3.message.contains ("MIDI") && recette (q, 97.0, 3, 4) == avant,
+                  "etape BD : recette fausse et clip MIDI abime refuses avec un message, chef inchange", o2.message + " / " + o3.message);
 
         // Ce que le chef ne porte pas est nomme (deux sections, notes imposees).
         const auto f4 = dossier.getChildFile ("deux.json");
@@ -11834,22 +11834,78 @@ void etapeBE()
         verifier (p.annulerRetouche() && p.casesSaisies() == cs, "etape BE : annuler revient aux cases d'avant la derniere retouche");
     }
 
-    // 5. L'editeur : glisser le clip sur la fenetre fait la meme chose, et le message s'affiche.
+    // 5. L'editeur : glisser le clip sur la fenetre fait la meme chose, et le message s'affiche. Captures avant / apres a 75,
+    //    100 et 150 % (COMPOST_CAPTURE = dossier), chef et pupitre.
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
     {
-        PluginEditor e (p);
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto echelles = [&] (PluginEditor& e, juce::Component& c, const char* prefixe)
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e.choisirEchelle (k);
+            e.adapter();
+            e.suivreGrille();
+            e.cycleInterne().actualiser();
+            ecrire (c, (std::string (prefixe) + (k < 0.8f ? "-75.png" : (k < 1.2f ? "-100.png" : "-150.png"))).c_str(),
+                    k > 0.8f && k < 1.2f ? 2.0f : 1.0f);
+        }
+        e.choisirEchelle (1.0f);
+        e.adapter();
+    };
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        if (e == nullptr)
+        {
+            verifier (false, "etape BE : editeur");
+            return;
+        }
+        e->adapter();
+        echelles (*e, *ed, "compost-be-chef-avant");
         const auto f = p.ecrireClip (PluginProcessor::roleMelodie);
-        verifier (! e.isInterestedInFileDrag (juce::StringArray (f.getFullPathName())), "etape BE : la fenetre ignore le clip qu'elle exporte");
+        verifier (! e->isInterestedInFileDrag (juce::StringArray (f.getFullPathName())), "etape BE : la fenetre ignore le clip qu'elle exporte");
         const auto g = copie (f, "glisse.mid");
-        verifier (e.isInterestedInFileDrag (juce::StringArray (g.getFullPathName())) && ! e.isInterestedInFileDrag (juce::StringArray ("x.wav")),
+        verifier (e->isInterestedInFileDrag (juce::StringArray (g.getFullPathName())) && ! e->isInterestedInFileDrag (juce::StringArray ("x.wav")),
                   "etape BE : la fenetre accepte un clip .mid");
-        verifier (e.deposerClip (g) && e.messageRetouche().startsWith ("Retouche") && ! p.retouchesCourantes().vide(),
-                  "etape BE : clip glisse sur la fenetre, relu", e.messageRetouche());
-        e.cycleInterne().actualiser();
-        verifier (e.cycleInterne().boutonRetouche().isVisible(), "etape BE : bouton Annuler la retouche visible");
-        if (e.cycleInterne().boutonRetouche().onClick) // triggerClick passe par la boucle de messages
-            e.cycleInterne().boutonRetouche().onClick();
+        e->fileDragEnter (juce::StringArray (g.getFullPathName()), 10, 10);
+        ecrire (*ed, "compost-be-survol.png", 1.0f);
+        e->fileDragExit (juce::StringArray (g.getFullPathName()));
+        verifier (e->deposerClip (g) && e->messageRetouche().startsWith ("Retouche") && ! p.retouchesCourantes().vide(),
+                  "etape BE : clip glisse sur la fenetre, relu", e->messageRetouche());
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        e->cycleInterne().actualiser();
+        verifier (e->cycleInterne().boutonRetouche().isVisible(), "etape BE : bouton Annuler la retouche visible");
+        echelles (*e, *ed, "compost-be-chef-apres");
+        if (e->cycleInterne().boutonRetouche().onClick) // triggerClick passe par la boucle de messages
+            e->cycleInterne().boutonRetouche().onClick();
         verifier (p.retouchesCourantes().vide(), "etape BE : le bouton annule la retouche");
         p.chef().attendre (20000);
+        p.editorBeingDeleted (ed.get());
+    }
+    {
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.regler ("partie", static_cast<float> (partieMelodie));
+        std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+        {
+            e->adapter();
+            echelles (*e, *edP, "compost-be-pupitre-avant");
+            const auto g = copie (p.ecrireClip (PluginProcessor::roleMelodie), "pupitre-glisse.mid");
+            verifier (! e->deposerClip (g) && e->messageRetouche().contains ("chef"), "etape BE : pupitre, le message renvoie au chef", e->messageRetouche());
+            echelles (*e, *edP, "compost-be-pupitre-apres");
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
     }
     dossier.deleteRecursively();
 }
