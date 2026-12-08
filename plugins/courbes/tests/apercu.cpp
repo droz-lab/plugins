@@ -32,6 +32,9 @@ int main (int argc, char** argv)
     regle (PluginProcessor::id (0, "reference"), 2);
     regle (PluginProcessor::id (0, "couplage"), 70);
     p.epingler (0);
+    // v0.7 : tilt vers le haut et variations sur le dernier quart pour la courbe 3, ALL SOLO non (barre).
+    regle (PluginProcessor::id (2, "tilt"), 45);
+    regle (PluginProcessor::id (2, "zone"), 2);
     juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
     auto* ed = dynamic_cast<PluginEditor*> (p.createEditorAndMakeActive());
     ed->setSize (1400, 1000);
@@ -39,6 +42,8 @@ int main (int argc, char** argv)
     {
         m.clear(); p.processBlock (b, m); daw.ppq += 512.0 / 48000.0 * daw.bpm / 60.0;
         if (bloc % 8 == 0) ed->rafraichir();
+        if (bloc == 48000 * 6 / 512) p.enregistrerPartie (0); // partie A au bout de 6 s, B au bout de 14 s
+        if (bloc == 48000 * 14 / 512) p.enregistrerPartie (1);
     }
     ed->rafraichir();
     const float echelle = argc > 2 ? juce::String (argv[2]).getFloatValue() : 1.0f;

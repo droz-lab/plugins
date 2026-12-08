@@ -174,43 +174,139 @@ inline void appliquerRole (Courbe& c, Role r, const Courbe& reference, const Cou
     c = m;
 }
 
-/** Les generations passees d'une courbe, la plus recente en tete, et ses motifs epingles. */
+/** Une courbe gardee en memoire, avec sa famille (pour rester dans la famille) et ce qui permet de la refaire. */
+struct Souvenir
+{
+    Courbe courbe;
+    int famille = -1;
+    Reglage reglage;
+    bool dessinee = false; // dessinee ou retouchee a la main : "Varier" la deforme au lieu de la refaire
+};
+
+/** Les generations passees d'une courbe, la plus recente en tete. */
 struct Memoire
 {
-    std::array<Courbe, tailleMemoire> passees {};
+    std::array<Souvenir, tailleMemoire> passees {};
     int nb = 0, tete = 0; // tete : prochaine case a ecrire
 
     void vider() noexcept { nb = tete = 0; }
 
-    void ajouter (const Courbe& c) noexcept
+    void ajouter (const Courbe& c, int famille, const Reglage& r, bool dessinee) noexcept
     {
         if (c.taille() == 0)
             return;
-        passees[static_cast<size_t> (tete)] = c;
+        auto& s = passees[static_cast<size_t> (tete)];
+        s.courbe = c;
+        s.famille = famille;
+        s.reglage = r;
+        s.dessinee = dessinee;
         tete = (tete + 1) % tailleMemoire;
         nb = std::min (tailleMemoire, nb + 1);
     }
 
     /** La generation d'il y a `age` changements (0 = la derniere ajoutee). */
-    const Courbe& il_y_a (int age) const noexcept
+    const Souvenir& il_y_a (int age) const noexcept
     {
         age = std::clamp (age, 0, std::max (0, nb - 1));
         return passees[static_cast<size_t> ((tete - 1 - age + 2 * tailleMemoire) % tailleMemoire)];
     }
 };
 
-/** Ce que "Revenir" rejoue : un motif epingle (6 fois sur 10 s'il y en a), sinon une ancienne generation (les
-    recentes plus souvent, jamais la derniere, qui joue deja), sinon la courbe de depart. */
-inline const Courbe& souvenir (const Memoire& m, const std::array<Courbe, maxEpingles>& epingles, int nbEpingles,
-                               const Courbe& depart, Hasard& h) noexcept
+/** Ce que "Revenir" rejoue, toujours dans la famille `famille` : un motif epingle de cette famille (6 fois sur 10
+    s'il y en a), sinon une ancienne generation de cette famille (les recentes plus souvent, jamais la derniere, qui
+    joue deja), sinon la courbe de depart. */
+inline const Souvenir& souvenir (const Memoire& m, const std::array<Souvenir, maxEpingles>& epingles, int nbEpingles,
+                                 const Souvenir& depart, int famille, Hasard& h) noexcept
 {
-    if (nbEpingles > 0 && h.suivant() < 0.6f)
-        return epingles[static_cast<size_t> (choix (h.suivant(), std::min (nbEpingles, maxEpingles)))];
-    if (m.nb > 2 && h.suivant() < 0.5f)
+    std::array<int, maxEpingles> pins {};
+    int nbPins = 0;
+    for (int i = 0; i < std::min (nbEpingles, maxEpingles); ++i)
+        if (epingles[static_cast<size_t> (i)].famille == famille)
+            pins[static_cast<size_t> (nbPins++)] = i;
+    if (nbPins > 0 && h.suivant() < 0.6f)
+        return epingles[static_cast<size_t> (pins[static_cast<size_t> (choix (h.suivant(), nbPins))])];
+    std::array<int, tailleMemoire> ages {};
+    int nbAges = 0;
+    for (int age = 1; age < m.nb; ++age)
+        if (m.il_y_a (age).famille == famille)
+            ages[static_cast<size_t> (nbAges++)] = age;
+    if (nbAges > 1 && h.suivant() < 0.5f)
     {
         const float u = h.suivant();
-        return m.il_y_a (1 + static_cast<int> (u * u * static_cast<float> (m.nb - 1)));
+        return m.il_y_a (ages[static_cast<size_t> (std::min (nbAges - 1, static_cast<int> (u * u * static_cast<float> (nbAges))))]);
     }
     return depart;
+}
+
+/** Variations seulement sur la fin : la courbe garde `fixe` jusqu'a `debut` (fraction du cycle), puis joue `c`. */
+inline void varierSurLaFin (const Courbe& fixe, Courbe& c, float debut) noexcept
+{
+    if (debut <= 0.001f || fixe.taille() == 0 || c.taille() == 0)
+        return;
+    debut = borne (debut, 0.05f, 0.99f);
+    const float coupe = debut - 1.0e-4f;
+    const int n = fixe.taille();
+    Courbe r;
+    // Un segment coupe garde exactement sa forme : une courbe exponentielle coupee reste une courbe de meme famille
+    // (tension x fraction gardee) ; une marche reste une marche ; un "S" est echantillonne finement.
+    const auto echantillonner = [&] (float x0, float x1)
+    {
+        constexpr int pas = 24;
+        for (int k = 0; k < pas && r.taille() < maxPoints / 2; ++k)
+        {
+            const float x = x0 + (x1 - x0) * static_cast<float> (k) / static_cast<float> (pas);
+            r.ajouter (x, fixe.valeur (x));
+        }
+    };
+    const auto ajouterCoupe = [&] (const Point& p, float x, float fraction, float x1)
+    {
+        if (p.type == Segment::s)
+            echantillonner (x, x1);
+        else
+            r.ajouter (x, fixe.valeur (x), p.type == Segment::courbe ? p.tension * fraction : p.tension, p.type);
+    };
+    // Debut du cycle : le segment qui boucle (du dernier point au premier) est coupe en 0.
+    const auto& premier = fixe.point (0);
+    if (premier.x > 1.0e-5f)
+    {
+        const auto& dernier = fixe.point (n - 1);
+        const float ax = dernier.x - 1.0f, longueur = premier.x - ax;
+        ajouterCoupe (dernier, 0.0f, longueur > 1.0e-6f ? (premier.x - 0.0f) / longueur : 1.0f, std::min (premier.x, coupe));
+    }
+    for (int i = 0; i < n && r.taille() < maxPoints / 2; ++i)
+    {
+        const auto& p = fixe.point (i);
+        if (p.x >= coupe)
+            break;
+        const float suivant = i + 1 < n ? fixe.point (i + 1).x : fixe.point (0).x + 1.0f;
+        if (suivant <= coupe)
+            r.ajouter (p.x, p.y, p.tension, p.type);
+        else
+        {
+            const float longueur = suivant - p.x;
+            if (p.type == Segment::s)
+                echantillonner (p.x, coupe);
+            else
+                r.ajouter (p.x, p.y, p.type == Segment::courbe && longueur > 1.0e-6f ? p.tension * (coupe - p.x) / longueur : p.tension, p.type);
+        }
+    }
+    // La partie fixe finit sur sa propre valeur, puis saute a la partie variee.
+    r.ajouter (coupe, fixe.valeur (coupe), 0.0f, Segment::marche);
+    r.ajouter (debut, c.valeur (debut));
+    for (int i = 0; i < c.taille() && r.taille() < maxPoints; ++i)
+        if (c.point (i).x > debut + 1.0e-4f)
+            r.ajouter (c.point (i).x, c.point (i).y, c.point (i).tension, c.point (i).type);
+    r.trier();
+    c = r;
+}
+
+/** Tilt : -1 = plus souvent en bas, 0 = rien, 1 = plus souvent en haut. Continu, garde 0 et 1. */
+inline float tilter (float y, float tilt) noexcept
+{
+    y = borne (y, 0.0f, 1.0f);
+    if (std::abs (tilt) < 1.0e-4f)
+        return y;
+    const float k = 1.0f + 3.0f * std::abs (tilt);
+    return tilt > 0.0f ? 1.0f - std::pow (1.0f - y, k) : std::pow (y, k);
 }
 } // namespace courbes
