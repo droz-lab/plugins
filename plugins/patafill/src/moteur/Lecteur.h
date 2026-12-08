@@ -23,12 +23,8 @@ struct Voix
     float gain = 1.0f;
     std::int64_t age = 0;
     int aEch = 0, dEch = 0, rEch = 1, retard = 0;
-    float pitchEnv = 0.0f, pitchCoef = 1.0f;
-    int filtreMode = 0;
-    bool filtre = false, shaper = false;
-    float tsA = 0.0f, tsM = 0.0f;
-    droz::FiltreSVF svf;
-    TransientShaper ts;
+    bool hp = false, lp = false;
+    droz::FiltreSVF svfHp, svfLp;
     std::uint64_t ordre = 0;
 };
 

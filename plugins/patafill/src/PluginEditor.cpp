@@ -6,25 +6,28 @@ namespace m = pf::look::metrics;
 
 namespace
 {
-// Zones de la fenetre a sa taille de base (1400 x 880). Barre d'outils commune aux deux pages, puis la page.
+// Zones de la fenetre a sa taille de base (1400 x 880). Barre d'outils commune aux pages, puis la page.
 const juce::Rectangle<int> zBarre { 16, 54, 1368, 28 };
 const juce::Rectangle<int> zPage { 0, 92, 1400, 756 };
 // Page Fill (coordonnees de la page).
-const juce::Rectangle<int> zGrille { 16, 0, 1010, 252 };
-const juce::Rectangle<int> zGeneration { 1038, 0, 346, 252 };
-const juce::Rectangle<int> zSons { 16, 264, 1368, 492 };
-// Page Effets.
-const juce::Rectangle<int> zMaster { 16, 34, 1148, 396 };
-const juce::Rectangle<int> zSortie { 1184, 34, 200, 396 };
+const juce::Rectangle<int> zBreak { 16, 0, 1030, 312 };
+const juce::Rectangle<int> zGeneration { 1058, 0, 326, 312 };
+const juce::Rectangle<int> zLanes { 16, 324, 1368, 432 };
+// Page Pool.
+const juce::Rectangle<int> zPool { 16, 0, 1368, 756 };
+// Page Effets : deux rangees de modules, la sortie a droite.
+const juce::Rectangle<int> zEffets { 16, 0, 1218, 756 };
+const juce::Rectangle<int> zFader { 1250, 0, 134, 756 };
 
 const char* nomsLongueur[] = { "1 temps", "2 temps", "1 mesure", "2 mesures" };
+namespace neon = pf::ui::neon;
 } // namespace
 
 //==============================================================================
 BoutonGlisser::BoutonGlisser (PluginProcessor& p) : proc (p)
 {
-    setTooltip (u8 ("Glisse ce bouton dans l'arrangement de Live : le fill courant est rendu en WAV (au tempo du projet, "
-                    "chaîne master comprise) puis déposé. Un simple clic rend le fichier sans le glisser."));
+    setTooltip (u8 ("Bounce : glisse ce bouton dans l'arrangement de Live. Le break est rendu en WAV (au tempo du projet, "
+                    "chaîne master comprise : ce qu'on voit sur l'onde) puis déposé. Un simple clic rend le fichier sans le glisser."));
     setMouseCursor (juce::MouseCursor::DraggingHandCursor);
 }
 
@@ -37,7 +40,7 @@ void BoutonGlisser::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r, m::corner, enCours ? 1.0f : 1.4f);
     g.setColour (enCours ? c::background : c::accent);
     g.setFont (pf::look::caps (10.0f));
-    g.drawText ("DRAG", getLocalBounds(), juce::Justification::centred);
+    g.drawText (u8 ("BOUNCE · DRAG"), getLocalBounds(), juce::Justification::centred);
 }
 
 void BoutonGlisser::mouseDrag (const juce::MouseEvent& e)
@@ -73,17 +76,6 @@ void BoutonGlisser::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-pf::look::Knob& Contenu::potard (juce::Component& parent, const char* id, const char* nom, const char* aide, const char* suffixe, bool petit)
-{
-    potards.push_back (std::make_unique<pf::look::Knob> (u8 (nom), u8 (aide) + u8 (" Double-clic : valeur par défaut."), u8 (suffixe)));
-    auto& k = *potards.back();
-    if (petit)
-        k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, pf::ui::petitLarge, 16);
-    attaches.push_back (std::make_unique<Attache> (proc.apvts, id, k.slider));
-    parent.addAndMakeVisible (k);
-    return k;
-}
-
 void Contenu::liste (juce::Component& parent, juce::ComboBox& cb, const char* id, const char* aide)
 {
     if (auto* p = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (id)))
@@ -93,38 +85,62 @@ void Contenu::liste (juce::Component& parent, juce::ComboBox& cb, const char* id
     parent.addAndMakeVisible (cb);
 }
 
-void Contenu::module (const char* titre, const char* idMarche, std::vector<pf::look::Knob*> ks)
+Contenu::Module& Contenu::module (const char* titre, const char* idMarche, juce::Colour teinte, std::unique_ptr<pf::ui::Ecran> ecran)
 {
-    Module mo;
-    mo.titre = u8 (titre);
-    mo.marche = std::make_unique<juce::ToggleButton> (u8 (titre));
-    mo.marche->setTooltip (u8 ("Allume ou éteint ce module de la chaîne master (sans clic)."));
-    mo.attache = std::make_unique<AttacheBouton> (proc.apvts, idMarche, *mo.marche);
-    pageEffets.addAndMakeVisible (*mo.marche);
-    mo.potards = std::move (ks);
+    auto mo = std::make_unique<Module>();
+    mo->teinte = teinte;
+    mo->marche = std::make_unique<juce::ToggleButton> (u8 (titre));
+    mo->marche->setTooltip (u8 ("Allume ou éteint ce module de la chaîne master (sans clic)."));
+    mo->attache = std::make_unique<AttacheBouton> (proc.apvts, idMarche, *mo->marche);
+    pageEffets.addAndMakeVisible (*mo->marche);
+    mo->ecran = std::move (ecran);
+    pageEffets.addAndMakeVisible (*mo->ecran);
     modules.push_back (std::move (mo));
+    return *modules.back();
 }
 
-Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p, selection)
+pf::ui::Arc& Contenu::arc (Module& mo, const char* id, const char* nom, const char* aide, bool bipolaire)
+{
+    mo.arcs.push_back (std::make_unique<pf::ui::Arc> (proc.apvts, id, u8 (nom), u8 (aide), mo.teinte, bipolaire));
+    pageEffets.addAndMakeVisible (*mo.arcs.back());
+    return *mo.arcs.back();
+}
+
+Contenu::Contenu (PluginProcessor& p)
+    : proc (p), pool (p, selection), vueBreak (p, selection), lanes (p, selection),
+      pad (p.apvts, pf::ids::densite, pf::ids::complexite, u8 ("Densité"), u8 ("Complexité"), c::accent),
+      ratchets (p.apvts, pf::ids::ratchetProb, "Ratchets", u8 ("Probabilité des coups doublés, triplés ou quadruplés sur un pas."), pf::look::colours::track (1)),
+      velocite (p.apvts, pf::ids::veloSens, u8 ("Vélocité"), u8 ("Sensibilité à la vélocité de la note MIDI (0 % : ignorée)."), pf::look::colours::track (4)),
+      mutation (p.apvts, pf::ids::mutation, "Mutation", u8 ("Intensité de Mutate : de légers changements à une variation franche."), pf::look::colours::track (6)),
+      swing (p.apvts, pf::ids::swing, "Swing", u8 ("Recule les contretemps de la grille (rien en triolets). Se voit et s'entend sur le break."), c::jeu),
+      grille (p.apvts, pf::ids::grille, "Grille", u8 ("La subdivision des coups. Mix : plusieurs subdivisions dans le même fill."), pf::look::colours::track (3),
+              { "1/8", "1/16", "1/32", "1/8T", "1/16T", "Mix" }),
+      longueur (p.apvts, pf::ids::longueur, "Longueur", u8 ("Longueur du fill, en temps musicaux (suit la signature du projet)."), pf::look::colours::track (5),
+                { "1 t", "2 t", "1 m", "2 m" }),
+      ratchetMax (p.apvts, pf::ids::ratchetMax, "Ratchet max", u8 ("Nombre maximal de coups d'un ratchet."), pf::look::colours::track (1))
 {
     addAndMakeVisible (pageFill);
+    addChildComponent (pagePool);
     addChildComponent (pageEffets);
-    pageFill.addAndMakeVisible (pool);
-    pageFill.addAndMakeVisible (grille);
+    pagePool.addAndMakeVisible (pool);
+    pageFill.addAndMakeVisible (vueBreak);
+    pageFill.addAndMakeVisible (lanes);
     pageFill.dessin = [this] (juce::Graphics& g) { dessinerFill (g); };
     pageEffets.dessin = [this] (juce::Graphics& g) { dessinerEffets (g); };
 
     // Onglets.
-    ongletFill.setTooltip (u8 ("Page Fill : grille du fill, génération et réglages de chaque son."));
+    ongletPool.setTooltip (u8 ("Page Pool : tous les sons, leur forme d'onde, tag, type, poids, coupes des boucles."));
+    ongletFill.setTooltip (u8 ("Page Fill : le break (forme d'onde éditable), la génération et les sons du fill."));
     ongletEffets.setTooltip (u8 ("Page Effets : la chaîne master, dans l'ordre du signal, et la sortie."));
-    for (auto* o : { &ongletFill, &ongletEffets })
+    int n = 0;
+    for (auto* o : { &ongletPool, &ongletFill, &ongletEffets })
     {
         o->setClickingTogglesState (true);
         o->setRadioGroupId (1);
         addAndMakeVisible (*o);
+        o->onClick = [this, n] { montrerPage (n); };
+        ++n;
     }
-    ongletFill.onClick = [this] { montrerPage (0); };
-    ongletEffets.onClick = [this] { montrerPage (1); };
     ongletFill.setToggleState (true, juce::dontSendNotification);
 
     // Barre d'outils.
@@ -152,7 +168,7 @@ Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p
     refaire.onClick = [this] { proc.refaire(); };
     liste (*this, mode, pf::ids::mode, "Mode : chaque note génère un nouveau fill, ou chaque note rejoue le fill affiché.");
     queue.setToggleState (true, juce::dontSendNotification);
-    queue.setTooltip (u8 ("Drag : garder la queue de reverb et la fin des sons, ou couper pile à la fin du fill."));
+    queue.setTooltip (u8 ("Bounce : garder la queue de reverb et la fin des sons, ou couper pile à la fin du fill."));
     queue.onClick = [this] { glisser.queue = queue.getToggleState(); };
     glisser.message = [this] (const juce::String& t) { montrer (t); };
     avecPool.setTooltip (u8 ("Inclure le pool (audio compris) dans le preset. Sinon : réglages seulement, appliqués aux sons de même nom."));
@@ -180,56 +196,71 @@ Contenu::Contenu (PluginProcessor& p) : proc (p), pool (p, selection), grille (p
             versionPool = -1;
         });
     };
-    for (auto* comp : std::initializer_list<juce::Component*> { &generer, &ecouter, &muter, &verrou, &seed, &annuler, &refaire, &glisser, &queue, &avecPool, &sauver, &charger })
+    for (auto* comp : std::initializer_list<juce::Component*> { &generer, &ecouter, &muter, &verrou, &seed, &annuler, &refaire, &avecPool, &sauver, &charger })
         addAndMakeVisible (comp);
+    // Bounce, dans le cadre du break.
+    pageFill.addAndMakeVisible (glisser);
+    pageFill.addAndMakeVisible (queue);
 
     // Generation.
-    generation = {
-        &potard (pageFill, pf::ids::densite, "Densité", "Nombre de coups dans le fill : de quelques coups aérés à un roulement plein.", " %", true),
-        &potard (pageFill, pf::ids::complexite, "Complexité", "Variété des sons, syncopes, ghost notes et ratchets.", " %", true),
-        &potard (pageFill, pf::ids::swing, "Swing", "Recule les contretemps de la grille (rien en triolets).", " %", true),
-        &potard (pageFill, pf::ids::ratchetProb, "Ratchets", "Probabilité des coups doublés, triplés ou quadruplés sur un pas.", " %", true),
-        &potard (pageFill, pf::ids::veloSens, "Vélocité", "Sensibilité à la vélocité de la note MIDI (0 % : ignorée).", " %", true),
-        &potard (pageFill, pf::ids::mutation, "Mutation", "Intensité de Mutate : de légers changements à une variation franche.", " %", true),
-    };
-    liste (pageFill, grilleChoix, pf::ids::grille, "Grille : la subdivision des coups. Mixte combine plusieurs subdivisions dans le même fill.");
-    liste (pageFill, longueur, pf::ids::longueur, "Longueur du fill, en temps musicaux (suit la signature du projet).");
-    liste (pageFill, ratchetMax, pf::ids::ratchetMax, "Nombre maximal de coups d'un ratchet.");
+    pad.setTooltip (u8 ("Densité (gauche / droite) : de quelques coups aérés à un roulement plein.\n"
+                        "Complexité (bas / haut) : variété des sons, syncopes, ghost notes, ratchets.\n"
+                        "Attrape le point n'importe où. Double-clic : valeurs par défaut."));
+    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &velocite, &mutation, &swing, &grille, &longueur, &ratchetMax })
+        pageFill.addAndMakeVisible (comp);
 
-    // Master, dans l'ordre du signal.
-    module ("Transient", pf::ids::tsOn, { &potard (pageEffets, pf::ids::tsAttaque, "Attaque", "Renforce (+) ou adoucit (-) les attaques.", " %"),
-                                          &potard (pageEffets, pf::ids::tsMaintien, "Maintien", "Allonge (+) ou raccourcit (-) le corps des sons.", " %") });
-    module ("EQ", pf::ids::eqOn, { &potard (pageEffets, pf::ids::eqCoupeBas, "Graves", "Coupe les graves sous cette fréquence (filtre coupe-bas de l'EQ, CCB Rack). 20 Hz : rien n'est coupé.", ""),
-                                   &potard (pageEffets, pf::ids::eqB1Freq, "B1 fréq", "Fréquence de la première cloche.", ""),
-                                   &potard (pageEffets, pf::ids::eqB1Gain, "B1 gain", "Gain de la première cloche.", " dB"),
-                                   &potard (pageEffets, pf::ids::eqB2Freq, "B2 fréq", "Fréquence de la deuxième cloche.", ""),
-                                   &potard (pageEffets, pf::ids::eqB2Gain, "B2 gain", "Gain de la deuxième cloche.", " dB"),
-                                   &potard (pageEffets, pf::ids::eqCoupeHaut, "Aigus", "Coupe les aigus au-dessus de cette fréquence (filtre coupe-haut de l'EQ). 20 kHz : rien n'est coupé.", "") });
-    module ("Compresseur", pf::ids::compOn, { &potard (pageEffets, pf::ids::compSeuil, "Seuil", "Seuil du compresseur de bus.", " dB"),
-                                              &potard (pageEffets, pf::ids::compRatio, "Ratio", "Taux de compression.", ":1"),
-                                              &potard (pageEffets, pf::ids::compAttaque, "Attaque", "Temps d'attaque : lent = les transitoires passent.", " ms"),
-                                              &potard (pageEffets, pf::ids::compRelache, "Relâche", "Temps de relâchement.", " ms"),
-                                              &potard (pageEffets, pf::ids::compGain, "Gain", "Gain de compensation.", " dB") });
-    module ("OTT", pf::ids::ottOn, { &potard (pageEffets, pf::ids::ottMix, "Mix", "Dosage de l'OTT (multibande du CCB Rack), en parallèle.", " %"),
-                                     &potard (pageEffets, pf::ids::ottProfondeur, "Force", "De la compression multibande classique à l'écrasement façon OTT.", " %") });
-    module ("Saturation", pf::ids::satOn, { &potard (pageEffets, pf::ids::satDrive, "Drive", "Quantité de saturation (tanh, anti-repliement par antidérivée).", " dB"),
-                                            &potard (pageEffets, pf::ids::satMix, "Mix", "Dosage de la saturation.", " %") });
-    module ("Reverb", pf::ids::revOn, { &potard (pageEffets, pf::ids::revDuree, "Durée", "Durée de la reverb (CCB Rack).", " s"),
-                                        &potard (pageEffets, pf::ids::revTaille, "Taille", "Taille de la pièce.", " %"),
-                                        &potard (pageEffets, pf::ids::revMix, "Mix", "Dosage de la reverb.", " %") });
-    module ("Clipper", pf::ids::clipOn, { &potard (pageEffets, pf::ids::clipDrive, "Drive", "Soft clipper : arrondit les crêtes, plus fort avec le drive.", " dB") });
-    module ("Limiteur", pf::ids::limOn, { &potard (pageEffets, pf::ids::limPlafond, "Plafond", "Plafond du limiteur : rien ne le dépasse, ni 0 dBFS.", " dB") });
-    mixGlobal = &potard (pageEffets, pf::ids::mix, "Mix", "Mélange du son sec des samples et du son passé dans la chaîne master.", " %");
-    sortieGlobale = &potard (pageEffets, pf::ids::sortie, "Sortie", "Volume de sortie, avant le limiteur.", " dB");
+    // Effets, dans l'ordre du signal.
+    auto& ap = proc.apvts;
+    {
+        auto& m = module ("Transient", pf::ids::tsOn, neon::violet, std::make_unique<pf::ui::EcranTransient> (ap));
+        arc (m, pf::ids::tsAttaque, "Attaque", "Renforce (+) ou adoucit (-) les attaques.", true);
+        arc (m, pf::ids::tsMaintien, "Maintien", "Allonge (+) ou raccourcit (-) le corps des sons.", true);
+    }
+    {
+        auto& m = module ("EQ", pf::ids::eqOn, neon::givre, std::make_unique<pf::ui::EcranEq> (ap, proc.mesures, [this] { return proc.frequence(); }));
+        arc (m, pf::ids::eqB1Q, "Q 1", "Largeur de la cloche 1 (aussi : molette sur son point).");
+        arc (m, pf::ids::eqB2Q, "Q 2", "Largeur de la cloche 2 (aussi : molette sur son point).");
+    }
+    {
+        auto& m = module ("Compresseur", pf::ids::compOn, neon::ambre, std::make_unique<pf::ui::EcranComp> (ap, proc.mesures));
+        arc (m, pf::ids::compAttaque, "Attaque", "Temps d'attaque : lent = les transitoires passent.");
+        arc (m, pf::ids::compRelache, u8 ("Relâche").toRawUTF8(), "Temps de relâchement.");
+        arc (m, pf::ids::compGenou, "Genou", "Douceur du coude : 0 = net, 24 dB = très progressif.");
+        arc (m, pf::ids::compGain, "Gain", "Gain de compensation.");
+    }
+    {
+        auto& m = module ("OTT", pf::ids::ottOn, neon::magenta, std::make_unique<pf::ui::EcranOtt> (ap, proc.mesures));
+        arc (m, pf::ids::ottMix, "Amount", "Dosage de la compression (en parallèle, en phase).");
+        arc (m, pf::ids::ottProfondeur, "Style", "0 = compression multibande classique, douce. 100 % = façon OTT : tout est écrasé et les détails faibles remontent fort.");
+        arc (m, pf::ids::ottTemps, "Time", "Vitesse : à gauche très rapide, à droite lent.");
+        arc (m, pf::ids::ottEntree, "Input", "Gain d'entrée : pousse le compresseur.", true);
+        arc (m, pf::ids::ottSortie, "Output", "Gain de sortie.", true);
+    }
+    {
+        auto& m = module ("Saturation", pf::ids::satOn, neon::braise, std::make_unique<pf::ui::EcranSat> (ap));
+        arc (m, pf::ids::satDrive, "Drive", "Quantité de saturation (tanh, anti-repliement par antidérivée).");
+        arc (m, pf::ids::satMix, "Mix", "Dosage de la saturation.");
+    }
+    {
+        auto& m = module ("Reverb", pf::ids::revOn, neon::brume, std::make_unique<pf::ui::EcranReverb> (ap));
+        arc (m, pf::ids::revMix, "Mix", "Dosage de la reverb (celle de CCB Rack).");
+        arc (m, pf::ids::revPredelai, u8 ("Prédélai").toRawUTF8(), "Temps avant que la reverb démarre : garde l'attaque nette.");
+    }
+    {
+        auto& m = module ("Clipper", pf::ids::clipOn, neon::corail, std::make_unique<pf::ui::EcranClip> (ap, proc.mesures));
+        arc (m, pf::ids::clipDrive, "Drive", "Pousse le signal dans le clipper (aussi : descendre la ligne de seuil).");
+    }
+    {
+        auto& m = module ("Limiteur", pf::ids::limOn, neon::cyan, std::make_unique<pf::ui::EcranLimiteur> (ap, proc.mesures));
+        arc (m, pf::ids::limPlafond, "Plafond", "Plafond du limiteur : rien ne le dépasse, ni 0 dBFS.");
+    }
+    fader = std::make_unique<pf::ui::FaderSortie> (ap, proc.mesures);
+    pageEffets.addAndMakeVisible (*fader);
 
     pool.message = [this] (const juce::String& t) { montrer (t); };
-    grille.fillModifie = [this] { repaint (zBarre); };
-    selection.ecouteurs.push_back ([this] {
-        grille.repaint();
-        pool.montrerSon (selection.son);
-    });
+    vueBreak.fillModifie = [this] { repaint (zBarre); };
 
-    startTimerHz (20);
+    startTimerHz (30);
 }
 
 Contenu::~Contenu() { stopTimer(); }
@@ -254,12 +285,35 @@ void Contenu::majEtats()
 void Contenu::timerCallback()
 {
     const bool nouveau = proc.recevoirDuFilAudio();
-    if (proc.versionPool() != versionPool)
+    const bool poolChange = proc.versionPool() != versionPool;
+    if (poolChange)
     {
         versionPool = proc.versionPool();
         pool.rafraichir();
     }
     const auto& f = proc.fillCourant();
+    // Signature des coups : les lanes et le pool suivent les sons du fill.
+    std::uint64_t sig = static_cast<std::uint64_t> (f.nbCoups) * 1000003u + f.seed;
+    for (int i = 0; i < f.nbCoups; ++i)
+        sig = sig * 1099511628211u + static_cast<std::uint64_t> (f.coups[i].son * 4096 + f.coups[i].tic);
+    if (sig != signatureFill || poolChange)
+    {
+        signatureFill = sig;
+        const auto sons = pf::ui::lanesDuFill (f, proc.pool().nb(), [this] (int i) { return proc.pool().son (i).tag; });
+        vueBreak.lanes = sons;
+        lanes.definirLanes (sons);
+        std::vector<bool> dans (static_cast<size_t> (proc.pool().nb()), false);
+        for (int s : sons)
+            dans[static_cast<size_t> (s)] = true;
+        pool.marquerFill (dans);
+    }
+    vueBreak.surveiller (versionPool);
+    if (pageEffets.isVisible())
+    {
+        for (auto& mo : modules)
+            mo->ecran->rafraichir();
+        fader->rafraichir();
+    }
     if (nouveau || f.seed != seedAffichee)
     {
         seedAffichee = f.seed;
@@ -267,10 +321,13 @@ void Contenu::timerCallback()
             seed.setText (juce::String (static_cast<int> (f.seed)), false);
     }
     majEtats();
-    if (++messageAge == 120) // 6 s
+    if (++messageAge == 180) // 6 s
         message.clear();
-    repaint (zBarre.withTrimmedLeft (380).withWidth (220)); // seed et historique
-    repaint (getLocalBounds().removeFromBottom (m::footer));
+    if (messageAge % 3 == 0)
+    {
+        repaint (zBarre.withTrimmedLeft (380).withWidth (220)); // seed et historique
+        repaint (getLocalBounds().removeFromBottom (m::footer));
+    }
 }
 
 void Contenu::paint (juce::Graphics& g)
@@ -303,67 +360,65 @@ void Contenu::paint (juce::Graphics& g)
     g.setFont (pf::look::body (11.0f));
     g.drawText (juce::String (proc.positionHistorique() + 1) + " / " + juce::String (proc.tailleHistorique()),
                 refaire.getBounds().withX (refaire.getRight() + 4).withWidth (52), juce::Justification::centredLeft);
-
 }
 
 void Contenu::montrerPage (int p)
 {
-    pageFill.setVisible (p == 0);
-    pageEffets.setVisible (p == 1);
+    pagePool.setVisible (p == 0);
+    pageFill.setVisible (p == 1);
+    pageEffets.setVisible (p == 2);
     repaint();
 }
 
 void Contenu::dessinerFill (juce::Graphics& g)
 {
     pf::look::drawPanel (g, zGeneration, u8 ("Génération"));
-    g.setColour (c::dim);
-    g.setFont (pf::look::caps (9.0f));
-    for (auto* cb : { &grilleChoix, &longueur, &ratchetMax })
-    {
-        const juce::String t = cb == &grilleChoix ? "GRILLE" : cb == &longueur ? "LONGUEUR" : "RATCHETS MAX";
-        g.drawText (t, cb->getBounds().translated (0, -16).withHeight (14), juce::Justification::centredLeft);
-    }
 }
 
 void Contenu::dessinerEffets (juce::Graphics& g)
 {
-    g.setColour (c::accent.withAlpha (0.85f));
-    g.setFont (pf::look::caps (10.0f));
-    g.drawText (u8 ("CHAÎNE MASTER"), zMaster.withHeight (16).translated (0, -24), juce::Justification::centredLeft);
-    g.setColour (c::dim);
-    g.setFont (pf::look::body (11.0f));
-    g.drawText (u8 ("Dans l'ordre du signal, de gauche à droite puis la rangée du bas. Chaque module s'allume ou s'éteint sans clic."),
-                zMaster.withHeight (16).translated (0, -24).withTrimmedLeft (120), juce::Justification::centredLeft);
     for (size_t i = 0; i < modules.size(); ++i)
     {
-        const auto& mo = modules[i];
-        pf::look::drawPanel (g, mo.zone);
+        const auto& mo = *modules[i];
+        const auto r = mo.zone.toFloat();
+        g.setColour (c::panel);
+        g.fillRoundedRectangle (r, m::corner);
+        g.setColour (mo.teinte.withAlpha (mo.marche->getToggleState() ? 0.7f : 0.25f));
+        g.drawRoundedRectangle (r.reduced (0.5f), m::corner, 1.2f);
         // Fleche vers le module suivant (meme rangee).
-        if (i + 1 < modules.size() && modules[i + 1].zone.getY() == mo.zone.getY())
+        if (i + 1 < modules.size() && modules[i + 1]->zone.getY() == mo.zone.getY())
         {
-            const float x = static_cast<float> (mo.zone.getRight()) + 2.0f, y = static_cast<float> (mo.zone.getCentreY());
+            const float x = r.getRight() + 2.0f, y = r.getY() + 20.0f;
             juce::Path f;
             f.addArrow ({ x, y, x + 12.0f, y }, 1.2f, 6.0f, 5.0f);
             g.setColour (c::jeu.withAlpha (0.7f));
             g.fillPath (f);
         }
     }
-    pf::look::drawPanel (g, zSortie, "Sortie");
-    // Une grande spirale sous la chaine : le ciel de Patafora.
-    const auto bas = juce::Rectangle<float> (0.0f, static_cast<float> (zMaster.getBottom() + 20), static_cast<float> (getWidth()), 300.0f);
-    pf::look::traitLumineux (g, pf::look::spirale (bas.getCentre().translated (0.0f, 40.0f), 520.0f, 110.0f, 6.0f), c::jeu.withAlpha (0.35f), 2.0f);
+    const auto r = zoneSortie.toFloat();
+    g.setColour (c::panel);
+    g.fillRoundedRectangle (r, m::corner);
+    g.setColour (c::accent.withAlpha (0.5f));
+    g.drawRoundedRectangle (r.reduced (0.5f), m::corner, 1.2f);
+    g.setColour (c::accent);
+    g.setFont (pf::look::caps (11.0f));
+    g.drawText ("SORTIE", zoneSortie.withHeight (30), juce::Justification::centred);
 }
 
 void Contenu::resized()
 {
-    pageFill.setBounds (zPage);
-    pageEffets.setBounds (zPage);
-    pool.setBounds (zSons);
-    grille.setBounds (zGrille);
+    for (auto* pg : { &pagePool, &pageFill, &pageEffets })
+        pg->setBounds (zPage);
+    pool.setBounds (zPool);
+    vueBreak.setBounds (zBreak);
+    lanes.setBounds (zLanes);
+    glisser.setBounds (zBreak.getRight() - 12 - 92, zBreak.getY() + 6, 92, 20);
+    queue.setBounds (glisser.getX() - 8 - 70, zBreak.getY() + 6, 70, 20);
 
     // Onglets, dans l'en-tete a droite.
-    ongletEffets.setBounds (largeur - 16 - 60 - 84, 10, 84, 24);
-    ongletFill.setBounds (ongletEffets.getX() - 6 - 84, 10, 84, 24);
+    ongletEffets.setBounds (largeur - 16 - 60 - 80, 10, 80, 24);
+    ongletFill.setBounds (ongletEffets.getX() - 6 - 80, 10, 80, 24);
+    ongletPool.setBounds (ongletFill.getX() - 6 - 80, 10, 80, 24);
 
     // Barre d'outils.
     auto b = zBarre;
@@ -379,66 +434,64 @@ void Contenu::resized()
     place (annuler, 28, 4);
     place (refaire, 28, 64);
     place (mode, 224);
-    place (glisser, 84);
-    place (queue, 76);
     charger.setBounds (b.removeFromRight (80));
     b.removeFromRight (8);
     sauver.setBounds (b.removeFromRight (80));
     b.removeFromRight (8);
     avecPool.setBounds (b.removeFromRight (120));
 
-    // Generation : deux rangees de trois potards, puis les trois listes.
+    // Generation : pad XY a gauche, trois arcs de tailles et couleurs differentes a droite, rail du swing, segments.
     {
         auto g = zGeneration.reduced (m::gap);
         g.removeFromTop (18);
-        const int lk = g.getWidth() / 3;
-        for (int rangee = 0; rangee < 2; ++rangee)
-        {
-            auto r = g.removeFromTop (78);
-            for (int k = 0; k < 3; ++k)
-                generation[static_cast<size_t> (rangee * 3 + k)]->setBounds (r.removeFromLeft (lk).withSizeKeepingCentre (76, 78));
-        }
-        g.removeFromTop (22);
-        const int lc = (g.getWidth() - 2 * 8) / 3;
-        for (auto* cb : { &grilleChoix, &longueur, &ratchetMax })
-        {
-            cb->setBounds (g.removeFromLeft (lc).withHeight (m::row));
-            g.removeFromLeft (8);
-        }
+        auto haut = g.removeFromTop (150);
+        pad.setBounds (haut.removeFromLeft (180));
+        haut.removeFromLeft (6);
+        ratchets.setBounds (haut.removeFromTop (74).withSizeKeepingCentre (74, 74));
+        auto petits = haut.withTrimmedTop (8);
+        velocite.setBounds (petits.removeFromLeft (petits.getWidth() / 2).withSizeKeepingCentre (54, 60));
+        mutation.setBounds (petits.withSizeKeepingCentre (54, 60));
+        g.removeFromTop (2);
+        swing.setBounds (g.removeFromTop (24));
+        g.removeFromTop (2);
+        grille.setBounds (g.removeFromTop (36));
+        g.removeFromTop (2);
+        auto bas = g.removeFromTop (36);
+        longueur.setBounds (bas.removeFromLeft (bas.getWidth() * 3 / 5));
+        bas.removeFromLeft (10);
+        ratchetMax.setBounds (bas);
     }
 
-    // Effets : deux rangees de modules, potards en taille normale, la sortie a droite.
+    // Effets : deux rangees de quatre modules ; chacun = interrupteur, ecran, arcs.
     {
-        auto gl = zSortie.reduced (m::gap);
-        gl.removeFromTop (30);
-        mixGlobal->setBounds (gl.removeFromTop (gl.getHeight() / 2).withSizeKeepingCentre (m::knobWidth, m::knobHeight));
-        sortieGlobale->setBounds (gl.withSizeKeepingCentre (m::knobWidth, m::knobHeight));
-    }
-    const int hRangee = (zMaster.getHeight() - 20) / 2;
-    const std::vector<std::vector<int>> rangees = { { 0, 1, 2 }, { 3, 4, 5, 6, 7 } };
-    constexpr int fleche = 20, lk = 78;
-    for (size_t r = 0; r < rangees.size(); ++r)
-    {
-        int potardsRangee = 0;
-        for (int i : rangees[r])
-            potardsRangee += static_cast<int> (modules[static_cast<size_t> (i)].potards.size());
-        const int n = static_cast<int> (rangees[r].size());
-        const int libre = zMaster.getWidth() - potardsRangee * lk - n * 2 * m::gap - (n - 1) * fleche;
-        const int bonus = std::max (0, libre / n);
-        int x = zMaster.getX();
-        const int y = zMaster.getY() + static_cast<int> (r) * (hRangee + 20);
-        for (int i : rangees[r])
+        const std::vector<std::vector<int>> rangees = { { 0, 1, 2, 3 }, { 4, 5, 6, 7 } };
+        const std::vector<std::vector<int>> largeurs = { { 200, 400, 300, 270 }, { 250, 300, 380, 240 } };
+        constexpr int fleche = 16;
+        const int hRangee = (zEffets.getHeight() - fleche) / 2;
+        for (size_t r = 0; r < rangees.size(); ++r)
         {
-            auto& mo = modules[static_cast<size_t> (i)];
-            const int w = static_cast<int> (mo.potards.size()) * lk + 2 * m::gap + bonus;
-            mo.zone = { x, y, w, hRangee };
-            auto in = mo.zone.reduced (m::gap, 12);
-            mo.marche->setBounds (in.removeFromTop (20));
-            const int pl = in.getWidth() / std::max (1, static_cast<int> (mo.potards.size()));
-            for (auto* k : mo.potards)
-                k->setBounds (in.removeFromLeft (pl).withSizeKeepingCentre (lk, std::min (in.getHeight(), m::knobHeight)));
-            x += w + fleche;
+            int x = zEffets.getX();
+            const int y = zEffets.getY() + static_cast<int> (r) * (hRangee + fleche);
+            for (size_t k = 0; k < rangees[r].size(); ++k)
+            {
+                auto& mo = *modules[static_cast<size_t> (rangees[r][k])];
+                mo.zone = { x, y, largeurs[r][k], hRangee };
+                auto in = mo.zone.reduced (10);
+                mo.marche->setBounds (in.removeFromTop (22));
+                in.removeFromTop (6);
+                auto bas = in.removeFromBottom (78);
+                in.removeFromBottom (6);
+                mo.ecran->setBounds (in);
+                const int na = static_cast<int> (mo.arcs.size());
+                const int la = std::min (74, bas.getWidth() / std::max (1, na));
+                auto rangee = bas.withSizeKeepingCentre (la * na, bas.getHeight());
+                for (auto& a : mo.arcs)
+                    a->setBounds (rangee.removeFromLeft (la).withSizeKeepingCentre (la, 74));
+                x += largeurs[r][k] + fleche;
+            }
         }
+        zoneSortie = zFader;
+        fader->setBounds (zFader.reduced (14).withTrimmedTop (24));
     }
 }
 

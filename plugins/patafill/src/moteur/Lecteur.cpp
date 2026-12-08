@@ -8,8 +8,6 @@ namespace pf
 void Lecteur::prepare (double sampleRate) noexcept
 {
     sr = sampleRate > 0.0 ? sampleRate : 48000.0;
-    for (auto& v : voix)
-        v.ts.prepare (sr);
     reset();
 }
 
@@ -80,16 +78,11 @@ void Lecteur::ecouter (int son, const DonneesPool& pool, int decalage) noexcept
     Coup c;
     c.son = static_cast<std::uint8_t> (son);
     c.pitch = r.pitch.base;
-    c.filtreMode = static_cast<std::uint8_t> (r.filtreMode);
-    c.coupure = r.coupure.base;
-    c.reso = r.reso.base;
-    c.tsA = r.tsAttaque.base;
-    c.tsM = r.tsMaintien.base;
+    c.coupeBas = r.coupeBas.base;
+    c.coupeHaut = r.coupeHaut.base;
     c.envA = r.envA.base;
     c.envD = r.envD.base;
     c.envR = r.envR.base;
-    c.pitchEnv = r.pitchEnv.base;
-    c.pitchEnvDuree = r.pitchEnvDuree.base;
     c.volumeDb = r.volume.base;
     demarrerVoix (c, dbEnGain (c.volumeDb) * 0.9f, decalage, pool);
 }
@@ -129,17 +122,13 @@ void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const Donne
     v->aEch = std::max (8, static_cast<int> (c.envA * 0.001 * sr));
     v->dEch = std::max (1, static_cast<int> (c.envD * 0.001 * sr));
     v->rEch = std::max (8, static_cast<int> (c.envR * 0.001 * sr));
-    v->pitchEnv = c.pitchEnv;
-    // L'enveloppe de pitch retombe a ~1 % de sa valeur au bout de sa duree.
-    v->pitchCoef = static_cast<float> (std::exp (-4.6 / std::max (1.0, c.pitchEnvDuree * 0.001 * sr)));
-    v->filtreMode = c.filtreMode;
-    v->filtre = ! ((c.filtreMode == 0 && c.coupure >= 19500.0f) || (c.filtreMode == 1 && c.coupure <= 22.0f));
-    v->svf.reset();
-    v->svf.regle (sr, c.coupure, c.reso);
-    v->shaper = std::abs (c.tsA) > 1.0e-3f || std::abs (c.tsM) > 1.0e-3f;
-    v->tsA = c.tsA;
-    v->tsM = c.tsM;
-    v->ts.reset();
+    // Filtre : coupe-bas et coupe-haut 12 dB/oct (Butterworth), chacun saute quand il est grand ouvert.
+    v->hp = c.coupeBas > 22.0f;
+    v->lp = c.coupeHaut < 19500.0f;
+    v->svfHp.reset();
+    v->svfLp.reset();
+    v->svfHp.regle (sr, c.coupeBas, 0.7071f);
+    v->svfLp.regle (sr, c.coupeHaut, 0.7071f);
 }
 
 void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
@@ -189,36 +178,22 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
             sd *= k;
         }
 
-        if (v.filtre)
+        if (v.hp)
         {
-            switch (v.filtreMode)
-            {
-                case 1: sg = v.svf.passeHaut (0, sg); sd = v.svf.passeHaut (1, sd); break;
-                case 2: sg = v.svf.passeBande (0, sg); sd = v.svf.passeBande (1, sd); break;
-                default: sg = v.svf.passeBas (0, sg); sd = v.svf.passeBas (1, sd); break;
-            }
+            sg = v.svfHp.passeHaut (0, sg);
+            sd = v.svfHp.passeHaut (1, sd);
         }
-        if (v.shaper)
+        if (v.lp)
         {
-            const float k = v.ts.gain (std::max (std::abs (sg), std::abs (sd)), v.tsA, v.tsM);
-            sg *= k;
-            sd *= k;
+            sg = v.svfLp.passeBas (0, sg);
+            sd = v.svfLp.passeBas (1, sd);
         }
 
         const float a = env * v.gain;
         g[i] += sg * a;
         d[i] += sd * a;
 
-        // Avance : pitch de base et enveloppe de pitch.
-        double pas = v.pas;
-        if (std::abs (v.pitchEnv) > 0.0f)
-        {
-            pas *= std::exp2 (static_cast<double> (v.pitchEnv) / 12.0);
-            v.pitchEnv *= v.pitchCoef;
-            if (std::abs (v.pitchEnv) < 1.0e-3f)
-                v.pitchEnv = 0.0f;
-        }
-        v.pos += pas;
+        v.pos += v.pas;
         ++v.age;
         if (v.pos >= v.fin)
         {
@@ -226,8 +201,8 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
             return;
         }
     }
-    if (v.filtre)
-        v.svf.assainir();
+    v.svfHp.assainir();
+    v.svfLp.assainir();
 }
 
 void Lecteur::process (float* g, float* d, int n, const DonneesPool& pool) noexcept

@@ -1,13 +1,15 @@
 # Reglages propres a Patafill (inclus par cmake/DrozPlugin.cmake, variables cible / dir / dossier).
 
-# Modules DSP du CCB Rack reutilises tels quels pour la chaine master : EQ 4 bandes, multibande facon OTT, reverb.
+# Modules DSP du CCB Rack reutilises tels quels pour la chaine master : EQ 4 bandes, multibande facon OTT, reverb ;
+# et son analyseur de spectre (ecran de l'EQ).
 # Compiles depuis plugins/CCB/ccb-rack/shared (aucune copie) : une correction la-bas profite a Patafill.
 set(patafill_ccb "${CMAKE_SOURCE_DIR}/plugins/CCB/ccb-rack/shared")
 target_sources(${cible} PRIVATE
   "${patafill_ccb}/dsp/EqProcessor.cpp"
   "${patafill_ccb}/dsp/MultibandProcessor.cpp"
   "${patafill_ccb}/dsp/ReverbProcessor.cpp"
-  "${patafill_ccb}/dsp/reverb/HallEngine.cpp")
+  "${patafill_ccb}/dsp/reverb/HallEngine.cpp"
+  "${patafill_ccb}/ui/rack/RackSpectrum.cpp")
 target_include_directories(${cible} PRIVATE "${patafill_ccb}")
 
 # Donnees compilees dans le plugin : kit d'usine (one-shots tires des boucles de yoy, kit/LISEZMOI.md) et

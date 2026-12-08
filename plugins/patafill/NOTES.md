@@ -23,6 +23,12 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
 - 2026-12-08, suite : interface allegee a la demande de yoy. Page Effets pour toute la chaine master ; page Fill
   avec un tableau des sons facon boite a rythmes (une ligne par son, reglages en colonnes), qui remplace le pool
   et le panneau "Son choisi". Plage de hasard = clic droit glisse (ou Alt), en anneau autour du potard.
+- 2026-12-08, refonte graphique (demande yoy) : trois pages Pool / Fill / Effets. Break en forme d'onde rendue
+  (fil a part, chaine master comprise) et editable a la souris (deplacer, intervertir, ratchets Shift/Ctrl+clic).
+  Lanes = sons du fill seulement, 8 au plus (le generateur se limite a 8 sons). Par son : filtre graphique
+  coupe-bas / coupe-haut, plus de transient shaper ni d'enveloppe de pitch. Effets en ecrans facon CCB Rack
+  (comp, EQ avec spectre, OTT, sat, reverb, clipper soft/hard, limiteur en vue-metre, fader de sortie). Mix retire.
+  Tests communs : 0 echec, 0 alerte ; `Patafill_tests` : 0 echec.
 
 ## Organisation du code
 
@@ -31,8 +37,10 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   - `Lecteur` (48 voix), `Master` + `Dynamique` (chaine), `Rendu` (hors ligne).
 - `src/Pool.*` : pool cote interface. Chaque changement publie une photo immuable (`DonneesPool`) sous SpinLock.
   Le fil audio garde l'ancienne photo tant que des voix la lisent ; elles sont liberees sur le fil message.
-- `src/ui/` : VuePool (tableau des sons : MiniPotard base + hasard, VueEnveloppe, VueOnde pour les coupes), VueGrille.
-  `PluginEditor` : contenu 1400x880 mis a l'echelle (ratio fixe), deux pages (Fill, Effets) et la barre commune.
+- `src/ui/` : `VuePool` (cartes du pool, VueOnde pour les coupes), `VueBreak` (break en forme d'onde, rendu dans un
+  fil a part, edition a la souris), `VueLanes` (sons du fill), `Controles` (MiniPotard, VueEnveloppe, FiltreMini),
+  `Widgets` (Arc, Rail, PadXY, Segments), `Ecrans` (ecrans des modules, portes du RackScreen du CCB Rack).
+  `PluginEditor` : contenu 1400x880 mis a l'echelle (ratio fixe), trois pages et la barre commune.
 
 ## Decisions et lecons
 
@@ -50,9 +58,13 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   Montee mesuree sur 12 ms dans trois bandes (tout, aigus, graves), seuil sur la mediane locale, niveau pris sur
   les 16 ms apres la detection. Tags : grosse caisse avec clic (graves > 85 %), caisse claire acoustique (corps
   120-300 Hz + claquement), tom court (graves > 60 %).
+- Anciens etats : filtre multimode converti (passe-bas -> coupe-haut, passe-haut -> coupe-bas, passe-bande ->
+  les deux a une octave de part et d'autre).
+- Spectre de l'EQ : `ccb::ScopeTap` (FIFO sans verrou) rempli dans le fil audio, `RackSpectrum` du CCB.
 
 ## A faire / idees
 
+- Ecoute de yoy : cout du rendu du break en fond sur un gros projet (rendu complet a chaque reglage, apres 100 ms).
 - Ecoute de yoy sur ses propres samples : regler les seuils de tags si besoin.
 - Avant 1.0.0 : faire admettre l'exception d'habillage (PR `commun:`), ou faire de Patafora un theme commun.
 - Ecoute du kit par yoy : remplacer les tranches qui sonnent mal (le choix n'a pas ete fait a l'oreille).

@@ -416,16 +416,11 @@ juce::ValueTree Pool::reglagesEnArbre (const ReglagesSon& r)
         v.setProperty (juce::String (id) + "_a", p.alea, nullptr);
     };
     plage ("pitch", r.pitch);
-    v.setProperty ("filtre", r.filtreMode, nullptr);
-    plage ("coupure", r.coupure);
-    plage ("reso", r.reso);
-    plage ("ts_a", r.tsAttaque);
-    plage ("ts_m", r.tsMaintien);
+    plage ("coupe_bas", r.coupeBas);
+    plage ("coupe_haut", r.coupeHaut);
     plage ("env_a", r.envA);
     plage ("env_d", r.envD);
     plage ("env_r", r.envR);
-    plage ("penv", r.pitchEnv);
-    plage ("penv_d", r.pitchEnvDuree);
     plage ("volume", r.volume);
     return v;
 }
@@ -441,16 +436,32 @@ ReglagesSon Pool::reglagesDepuis (const juce::ValueTree& v)
         if (! std::isfinite (p.alea)) p.alea = 0.0f;
     };
     plage ("pitch", r.pitch, -b::pitchMax, b::pitchMax, b::largeurMax);
-    r.filtreMode = std::clamp (static_cast<int> (v.getProperty ("filtre", 0)), 0, 2);
-    plage ("coupure", r.coupure, b::coupureMin, b::coupureMax, b::coupureAleaMax);
-    plage ("reso", r.reso, b::resoMin, b::resoMax, b::resoMax);
-    plage ("ts_a", r.tsAttaque, -1.0f, 1.0f, 2.0f);
-    plage ("ts_m", r.tsMaintien, -1.0f, 1.0f, 2.0f);
+    if (v.hasProperty ("coupe_bas") || ! v.hasProperty ("coupure"))
+    {
+        plage ("coupe_bas", r.coupeBas, b::coupureMin, b::coupureMax, b::coupureAleaMax);
+        plage ("coupe_haut", r.coupeHaut, b::coupureMin, b::coupureMax, b::coupureAleaMax);
+    }
+    else
+    {
+        // Ancien format (filtre a mode : passe-bas, passe-haut, passe-bande) : converti en coupe-bas / coupe-haut.
+        Plage c { 20000.0f, 0.0f };
+        plage ("coupure", c, b::coupureMin, b::coupureMax, b::coupureAleaMax);
+        const int mode = std::clamp (static_cast<int> (v.getProperty ("filtre", 0)), 0, 2);
+        if (mode == 0)
+            r.coupeHaut = c;
+        else if (mode == 1)
+            r.coupeBas = c;
+        else
+        {
+            r.coupeBas = { std::max (b::coupureMin, c.base * 0.5f), c.alea };
+            r.coupeHaut = { std::min (b::coupureMax, c.base * 2.0f), c.alea };
+        }
+    }
+    if (r.coupeHaut.base < r.coupeBas.base)
+        std::swap (r.coupeHaut.base, r.coupeBas.base);
     plage ("env_a", r.envA, 0.0f, b::envAMax, 1.0f);
     plage ("env_d", r.envD, b::envDMin, b::envDMax, 1.0f);
     plage ("env_r", r.envR, b::envRMin, b::envRMax, 1.0f);
-    plage ("penv", r.pitchEnv, -b::pitchEnvMax, b::pitchEnvMax, b::pitchEnvMax);
-    plage ("penv_d", r.pitchEnvDuree, b::pitchEnvDureeMin, b::pitchEnvDureeMax, 1.0f);
     plage ("volume", r.volume, b::volumeMin, b::volumeMax, 24.0f);
     return r;
 }

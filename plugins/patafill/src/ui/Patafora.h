@@ -35,8 +35,9 @@ inline juce::Colour track (int index)
         juce::Colour (0xffc7b3ff), // lavande
         juce::Colour (0xff9fb8ff), // bleu pale
         juce::Colour (0xfff29bbd), // rose
+        juce::Colour (0xffb9dc6e), // vert anis
     };
-    constexpr int n = 7;
+    constexpr int n = 8;
     return pistes[((index % n) + n) % n];
 }
 } // namespace colours

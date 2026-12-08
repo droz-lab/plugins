@@ -6,323 +6,91 @@ namespace c = pf::look::colours;
 
 namespace
 {
-using H = MiniPotard::Hasard;
-
-// Reglages d'une ligne, en unites affichees (rangees dans le son x echelle).
-const MiniPotard::Def defPoids { "Poids", "Poids : probabilité d'être tiré à la génération (0 % = jamais).", 0, 100, 100, 0, "%", 0, H::aucun, 0, 0, 0.01f };
-const MiniPotard::Def defPitch { "Pitch", "Hauteur en demi-tons. Hasard : largeur de la cloche (tirage gaussien, le plus souvent près de la base).", -12, 12, 0, 0, "st", 1, H::absolu, 12, 1 };
-const MiniPotard::Def defCoupure { "Coupure", "Fréquence de coupure du filtre. Hasard : en octaves autour de la base.", 20, 20000, 20000, 1000, "Hz", 0, H::octaves, 4, 1 };
-const MiniPotard::Def defReso { "Réso", "Résonance du filtre.", 0.5f, 10, 0.7f, 2, "", 2, H::absolu, 10, 1 };
-const MiniPotard::Def defAttaque { "Attaque", "Transient shaper : renforce (+) ou adoucit (-) l'attaque du son.", -100, 100, 0, 0, "%", 0, H::absolu, 200, 1, 0.01f };
-const MiniPotard::Def defCorps { "Corps", "Transient shaper : allonge (+) ou raccourcit (-) le corps du son.", -100, 100, 0, 0, "%", 0, H::absolu, 200, 1, 0.01f };
-const MiniPotard::Def defPEnv { "Quantité", "Enveloppe de pitch : le son part plus haut (+) ou plus bas (-) puis revient. Ex. tom qui chute : +7 st.", -24, 24, 0, 0, "st", 1, H::absolu, 24, 1 };
-const MiniPotard::Def defPDuree { "Durée", "Durée de l'enveloppe de pitch. Hasard : en proportion de la base.", 5, 1000, 80, 100, "ms", 0, H::proportion, 1, 1 };
-const MiniPotard::Def defVolume { "Volume", "Volume du son.", -48, 12, 0, 0, "dB", 1, H::absolu, 24, 1 };
-
-const juce::String legende = juce::String::fromUTF8 ("Glisser : valeur  ·  clic droit glissé (ou Alt) : hasard  ·  double-clic : défaut");
-
-juce::String nombre (float v, int decimales)
+/** Forme d'onde d'une region : min / max par colonne de pixels (melange des canaux). */
+void calculerMinMax (const juce::AudioBuffer<float>& a, int debut, int fin, int n, std::vector<float>& mi, std::vector<float>& ma)
 {
-    return juce::String (v, decimales).replace (".", ",");
+    mi.assign (static_cast<size_t> (std::max (1, n)), 0.0f);
+    ma.assign (mi.size(), 0.0f);
+    fin = std::min (fin, a.getNumSamples());
+    if (fin <= debut || n <= 0)
+        return;
+    float crete = 1.0e-6f;
+    for (int x = 0; x < n; ++x)
+    {
+        const int d = debut + static_cast<int> (static_cast<juce::int64> (fin - debut) * x / n);
+        const int f = std::max (d + 1, debut + static_cast<int> (static_cast<juce::int64> (fin - debut) * (x + 1) / n));
+        float lo = 0.0f, hi = 0.0f;
+        for (int i = d; i < std::min (f, fin); ++i)
+        {
+            float v = 0.0f;
+            for (int ch = 0; ch < a.getNumChannels(); ++ch)
+                v += a.getSample (ch, i);
+            v /= static_cast<float> (std::max (1, a.getNumChannels()));
+            lo = std::min (lo, v);
+            hi = std::max (hi, v);
+        }
+        mi[static_cast<size_t> (x)] = lo;
+        ma[static_cast<size_t> (x)] = hi;
+        crete = std::max ({ crete, -lo, hi });
+    }
+    for (size_t x = 0; x < mi.size(); ++x)
+    {
+        mi[x] /= crete;
+        ma[x] /= crete;
+    }
 }
+
+/** Poids d'un son : barre horizontale a tirer (0 % = jamais tire). */
+class BarrePoids final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    BarrePoids()
+    {
+        setTooltip (u8 ("Poids : probabilité d'être tiré à la génération. Glisser de gauche à droite (0 % = jamais). Double-clic : 100 %."));
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+    }
+    float valeur = 1.0f;
+    juce::Colour teinte { c::accent };
+    std::function<void (float)> change;
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (0.5f, 3.0f);
+        g.setColour (c::line.withAlpha (0.6f));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (teinte.withAlpha (0.75f));
+        g.fillRoundedRectangle (r.withWidth (std::max (2.0f, r.getWidth() * valeur)), 3.0f);
+        g.setColour (c::text);
+        g.setFont (pf::look::caps (8.0f));
+        g.drawText ("POIDS " + juce::String (juce::roundToInt (valeur * 100.0f)) + " %", r.reduced (5.0f, 0.0f), juce::Justification::centredLeft);
+    }
+    void mouseDown (const juce::MouseEvent& e) override { mouseDrag (e); }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        valeur = juce::jlimit (0.0f, 1.0f, e.position.x / static_cast<float> (std::max (1, getWidth())));
+        valeur = std::round (valeur * 20.0f) / 20.0f;
+        if (change)
+            change (valeur);
+        repaint();
+    }
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        valeur = 1.0f;
+        if (change)
+            change (valeur);
+        repaint();
+    }
+};
 } // namespace
 
 //==============================================================================
-MiniPotard::MiniPotard (const Def& d) : def (d), plage (d.mini, d.maxi)
-{
-    if (d.centre > 0.0f)
-        plage.setSkewForCentre (d.centre);
-    base = d.defaut;
-    juce::String aide = u8 (d.aide) + u8 ("\nGlisser : valeur. Double-clic : ") + texte (d, d.defaut) + ".";
-    if (d.hasard != Hasard::aucun)
-        aide << u8 ("\nClic droit glissé (ou Alt + glisser) : plage de hasard, tirée à chaque génération. Alt + double-clic : sans hasard.");
-    setTooltip (aide);
-    setRepaintsOnMouseActivity (true);
-}
-
-juce::String MiniPotard::texte (const Def& d, float v)
-{
-    const juce::String u = u8 (d.unite);
-    if (u == "Hz" && std::abs (v) >= 1000.0f)
-        return nombre (v / 1000.0f, 1) + " kHz";
-    if (u == "ms" && std::abs (v) >= 1000.0f)
-        return nombre (v / 1000.0f, 2) + " s";
-    juce::String t = nombre (v, d.decimales);
-    if ((u == "st" || u == "dB" || u == "%") && d.mini < 0.0f && v > 0.0f)
-        t = "+" + t;
-    return u.isEmpty() ? t : t + " " + u;
-}
-
-void MiniPotard::definir (float b, float h)
-{
-    if (enCours())
-        return; // la souris a la main : on n'ecrase pas ce qu'elle regle
-    if (std::abs (b - base) < 1.0e-6f && std::abs (h - hasard) < 1.0e-6f)
-        return;
-    base = b;
-    hasard = h;
-    repaint();
-}
-
-void MiniPotard::bornesHasard (float& lo, float& hi) const
-{
-    lo = hi = base;
-    switch (def.hasard)
-    {
-        case Hasard::absolu: lo = base - hasard * def.hasardFacteur; hi = base + hasard * def.hasardFacteur; break;
-        case Hasard::octaves: lo = base * std::exp2 (-hasard); hi = base * std::exp2 (hasard); break;
-        case Hasard::proportion: lo = base * (1.0f - hasard); hi = base * (1.0f + hasard); break;
-        case Hasard::aucun: break;
-    }
-}
-
-void MiniPotard::paint (juce::Graphics& g)
-{
-    const auto r = getLocalBounds().toFloat();
-    const float d = std::min (r.getWidth(), r.getHeight() - 9.0f) - 2.0f;
-    const auto zone = juce::Rectangle<float> (d, d).withCentre ({ r.getCentreX(), r.getY() + 2.0f + d * 0.5f });
-    const auto ctr = zone.getCentre();
-    const float rayon = d * 0.5f - 3.0f;
-    const float debut = -2.4f, fin = 2.4f;
-    auto angle = [&] (float n) { return debut + n * (fin - debut); };
-    const float a = angle (norm (base));
-
-    // Plage de hasard : anneau exterieur, translucide.
-    if (hasard > 0.0f && def.hasard != Hasard::aucun)
-    {
-        float lo, hi;
-        bornesHasard (lo, hi);
-        juce::Path anneau;
-        anneau.addCentredArc (ctr.x, ctr.y, rayon + 3.5f, rayon + 3.5f, 0.0f, angle (norm (lo)), angle (norm (hi)), true);
-        g.setColour (teinte.withAlpha (0.45f));
-        g.strokePath (anneau, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
-    }
-    juce::Path piste;
-    piste.addCentredArc (ctr.x, ctr.y, rayon, rayon, 0.0f, debut, fin, true);
-    g.setColour (c::line);
-    g.strokePath (piste, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    // Arc de valeur depuis le neutre (0 pour les reglages bipolaires, le minimum sinon).
-    const float neutre = def.mini < 0.0f && def.maxi > 0.0f ? norm (0.0f) : 0.0f;
-    juce::Path valeur;
-    valeur.addCentredArc (ctr.x, ctr.y, rayon, rayon, 0.0f, angle (std::min (neutre, norm (base))), angle (std::max (neutre, norm (base))), true);
-    g.setColour (teinte);
-    g.strokePath (valeur, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    const juce::Point<float> bout (ctr.x + (rayon - 1.0f) * std::sin (a), ctr.y - (rayon - 1.0f) * std::cos (a));
-    g.setColour (c::text);
-    g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (bout));
-
-    // Libelle, ou valeur au survol et pendant le reglage.
-    const auto bas = r.withTop (r.getBottom() - 10.0f);
-    if (isMouseOverOrDragging())
-    {
-        g.setColour (glisse == Mode::hasard ? teinte : c::text);
-        g.setFont (pf::look::body (9.5f));
-        juce::String t = glisse == Mode::hasard ? u8 ("± ") + nombre (hasard, def.hasard == Hasard::octaves ? 2 : def.decimales) : texte (def, base);
-        g.drawText (t, bas.expanded (6.0f, 0.0f), juce::Justification::centred, false);
-    }
-    // Sinon rien : le libelle est dans l'en-tete du tableau (moins charge).
-}
-
-void MiniPotard::mouseDown (const juce::MouseEvent& e)
-{
-    const bool h = (e.mods.isPopupMenu() || e.mods.isAltDown()) && def.hasard != Hasard::aucun;
-    glisse = h ? Mode::hasard : Mode::base;
-    normDepart = norm (base);
-    hasardDepart = hasard;
-    repaint();
-}
-
-void MiniPotard::mouseDrag (const juce::MouseEvent& e)
-{
-    const float dy = static_cast<float> (-e.getDistanceFromDragStartY());
-    const float finesse = e.mods.isShiftDown() ? 0.2f : 1.0f;
-    if (glisse == Mode::base)
-        base = plage.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, normDepart + dy / 160.0f * finesse));
-    else if (glisse == Mode::hasard)
-        hasard = juce::jlimit (0.0f, def.hasardMax, hasardDepart + dy / 160.0f * def.hasardMax * finesse);
-    else
-        return;
-    if (plage.interval > 0.0f)
-        base = plage.snapToLegalValue (base);
-    if (change)
-        change (base, hasard);
-    repaint();
-}
-
-void MiniPotard::mouseUp (const juce::MouseEvent&)
-{
-    glisse = Mode::rien;
-    repaint();
-}
-
-void MiniPotard::mouseDoubleClick (const juce::MouseEvent& e)
-{
-    if (e.mods.isAltDown() || e.mods.isPopupMenu())
-        hasard = 0.0f;
-    else
-        base = def.defaut;
-    glisse = Mode::rien;
-    if (change)
-        change (base, hasard);
-    repaint();
-}
-
-//==============================================================================
-VueEnveloppe::VueEnveloppe()
-{
-    plages[0] = { 0.0f, bornes::envAMax };
-    plages[0].setSkewForCentre (20.0f);
-    plages[1] = { bornes::envDMin, bornes::envDMax };
-    plages[1].setSkewForCentre (300.0f);
-    plages[2] = { bornes::envRMin, bornes::envRMax };
-    plages[2].setSkewForCentre (150.0f);
-    majAide();
-}
-
-void VueEnveloppe::definir (const ReglagesSon& r)
-{
-    if (enCours())
-        return;
-    const float b[3] = { r.envA.base, r.envD.base, r.envR.base };
-    const float h[3] = { r.envA.alea, r.envD.alea, r.envR.alea };
-    bool pareil = true;
-    for (int i = 0; i < 3; ++i)
-        pareil = pareil && std::abs (b[i] - bases[i]) < 1.0e-6f && std::abs (h[i] - hasards[i]) < 1.0e-6f;
-    if (pareil)
-        return;
-    for (int i = 0; i < 3; ++i)
-    {
-        bases[i] = b[i];
-        hasards[i] = h[i];
-    }
-    majAide();
-    repaint();
-}
-
-void VueEnveloppe::majAide()
-{
-    auto ms = [] (float v) { return v >= 1000.0f ? nombre (v / 1000.0f, 2) + " s" : nombre (v, v < 10.0f ? 1 : 0) + " ms"; };
-    juce::String t = u8 ("Enveloppe de volume. Attaque ") + ms (bases[0]) + u8 (", decay ") + ms (bases[1])
-                     + (bases[1] >= bornes::envDMax ? u8 (" (son entier)") : juce::String()) + u8 (", release ") + ms (bases[2]) + ".";
-    t << u8 ("\nGlisser un point : le déplacer. Clic droit glissé (ou Alt) : sa plage de hasard. Double-clic : valeurs par défaut.");
-    setTooltip (t);
-}
-
-float VueEnveloppe::xDe (int p, float v) const
-{
-    // Trois zones : attaque (20 %), decay (40 %), release (40 %).
-    const float w = static_cast<float> (getWidth()) - 8.0f;
-    const float departs[3] = { 0.0f, 0.2f, 0.6f }, largeurs[3] = { 0.2f, 0.4f, 0.4f };
-    return 4.0f + w * (departs[p] + largeurs[p] * plages[p].convertTo0to1 (juce::jlimit (plages[p].start, plages[p].end, v)));
-}
-
-void VueEnveloppe::paint (juce::Graphics& g)
-{
-    const auto r = getLocalBounds().toFloat().reduced (0.0f, 4.0f);
-    const float haut = r.getY() + 2.0f, bas = r.getBottom() - 2.0f;
-    const float xA = xDe (0, bases[0]), xD = xDe (1, bases[1]), xR = xDe (2, bases[2]);
-
-    // Plages de hasard : bandes verticales autour des points.
-    auto bande = [&] (int p, float lo, float hi) {
-        const float x0 = xDe (p, lo), x1 = xDe (p, hi);
-        if (x1 - x0 > 1.0f)
-        {
-            g.setColour (teinte.withAlpha (0.18f));
-            g.fillRect (juce::Rectangle<float> (x0, haut, x1 - x0, bas - haut));
-        }
-    };
-    bande (0, bases[0] - hasards[0] * bornes::envAMax * 0.5f, bases[0] + hasards[0] * bornes::envAMax * 0.5f);
-    bande (1, bases[1] * (1.0f - hasards[1]), bases[1] * (1.0f + hasards[1]));
-    bande (2, bases[2] * (1.0f - hasards[2]), bases[2] * (1.0f + hasards[2]));
-
-    juce::Path p;
-    p.startNewSubPath (4.0f, bas);
-    p.lineTo (xA, haut);
-    p.lineTo (std::max (xA, xD), haut);
-    const float x0 = std::max (xA, xD);
-    for (int i = 1; i <= 16; ++i)
-    {
-        const float t = static_cast<float> (i) / 16.0f;
-        p.lineTo (x0 + (xR - x0) * t, haut + (bas - haut) * (1.0f - std::pow (1.0f - t, 3.0f)));
-    }
-    juce::Path plein (p);
-    plein.lineTo (xR, bas);
-    plein.closeSubPath();
-    g.setColour (teinte.withAlpha (0.10f));
-    g.fillPath (plein);
-    g.setColour (teinte);
-    g.strokePath (p, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    if (isMouseOverOrDragging())
-    {
-        const float xs[3] = { xA, x0, xR }, ys[3] = { haut, haut, bas };
-        for (int i = 0; i < 3; ++i)
-        {
-            g.setColour (i == point ? c::text : teinte);
-            g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ xs[i], ys[i] }));
-        }
-    }
-}
-
-void VueEnveloppe::mouseDown (const juce::MouseEvent& e)
-{
-    const float x = static_cast<float> (e.x);
-    const float xs[3] = { xDe (0, bases[0]), std::max (xDe (0, bases[0]), xDe (1, bases[1])), xDe (2, bases[2]) };
-    point = 0;
-    for (int i = 1; i < 3; ++i)
-        if (std::abs (xs[i] - x) <= std::abs (xs[point] - x))
-            point = i;
-    modeHasard = e.mods.isPopupMenu() || e.mods.isAltDown();
-    departBase = plages[point].convertTo0to1 (juce::jlimit (plages[point].start, plages[point].end, bases[point]));
-    departHasard = hasards[point];
-    repaint();
-}
-
-void VueEnveloppe::mouseDrag (const juce::MouseEvent& e)
-{
-    if (point < 0)
-        return;
-    const float largeurs[3] = { 0.2f, 0.4f, 0.4f };
-    const float zone = std::max (10.0f, (static_cast<float> (getWidth()) - 8.0f) * largeurs[point]);
-    const float dx = static_cast<float> (e.getDistanceFromDragStartX()) - static_cast<float> (e.getDistanceFromDragStartY());
-    if (modeHasard)
-        hasards[point] = juce::jlimit (0.0f, 1.0f, departHasard + dx / 120.0f);
-    else
-        bases[point] = plages[point].convertFrom0to1 (juce::jlimit (0.0f, 1.0f, departBase + dx / zone));
-    if (change)
-        change (point, bases[point], hasards[point]);
-    majAide();
-    repaint();
-}
-
-void VueEnveloppe::mouseUp (const juce::MouseEvent&)
-{
-    point = -1;
-    repaint();
-}
-
-void VueEnveloppe::mouseDoubleClick (const juce::MouseEvent& e)
-{
-    const float defauts[3] = { 0.0f, bornes::envDMax, 60.0f };
-    point = -1;
-    for (int i = 0; i < 3; ++i)
-    {
-        if (e.mods.isAltDown() || e.mods.isPopupMenu())
-            hasards[i] = 0.0f;
-        else
-            bases[i] = defauts[i];
-        if (change)
-            change (i, bases[i], hasards[i]);
-    }
-    majAide();
-    repaint();
-}
-
-//==============================================================================
-/** Une ligne du tableau : ecoute, nom et forme d'onde, tag, type, poids, enveloppe, reglages, exclusion. */
-class LigneSon final : public juce::Component, public juce::SettableTooltipClient
+/** Une carte du pool : nom, tag, forme d'onde (clic = ecoute), type, poids, exclusion, coupes, retrait. */
+class CarteSon final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    LigneSon (PluginProcessor& p, Selection& s, VuePool& v, int i) : proc (p), selection (s), vue (v), index (i)
+    const int index;
+
+    CarteSon (PluginProcessor& p, Selection& s, VuePool& v, int i) : index (i), proc (p), selection (s), vue (v)
     {
         for (int t = 0; t < nbTags; ++t)
             tag.addItem (u8 (nomTag (static_cast<Tag> (t))), t + 1);
@@ -342,23 +110,12 @@ public:
             if (g == 1 || g == 2)
                 proc.changerGenre (index, g == 2 ? Genre::boucle : Genre::oneShot);
         };
-        mode.setTooltip (u8 ("Mode du filtre : LP passe-bas, HP passe-haut, BP passe-bande. Clic : mode suivant."));
-        mode.onClick = [this] {
-            const int m = (proc.pool().son (index).reglages.filtreMode + 1) % 3;
-            proc.modifierSon (index, [m] (Son& x) {
-                x.reglages.filtreMode = m;
-                // Passer en passe-haut avec la coupure tout en haut couperait tout : on la ramene en bas.
-                if (m == 1 && x.reglages.coupure.base > 10000.0f)
-                    x.reglages.coupure.base = 20.0f;
-                if (m != 1 && x.reglages.coupure.base < 25.0f)
-                    x.reglages.coupure.base = m == 2 ? 1000.0f : 20000.0f;
-            }, true);
-        };
-        exclu.setTooltip (u8 ("Exclu : reste dans le pool mais n'est jamais tiré."));
+        exclu.setTooltip (u8 ("Exclu : le son reste dans le pool mais n'est jamais tiré."));
         exclu.onClick = [this] {
             const bool e = exclu.getToggleState();
             proc.modifierSon (index, [e] (Son& x) { x.exclu = e; }, false);
         };
+        poids.change = [this] (float nv) { proc.modifierSon (index, [nv] (Son& x) { x.poids = nv; }, false); };
         {
             // Icone ciseaux : deux anneaux et deux lames croisees.
             juce::Path icone;
@@ -379,41 +136,9 @@ public:
             selection.son = -1;
             selection.prevenir();
         };
-
-        // Reglages : potards a deux valeurs (base, hasard), relies au son par un accesseur.
-        auto relier = [this] (const MiniPotard::Def& d, Plage& (*acces) (ReglagesSon&), bool retirer = true) {
-            auto k = std::make_unique<MiniPotard> (d);
-            const float e = d.echelle;
-            k->change = [this, acces, e, retirer] (float b, float h) {
-                proc.modifierSon (index, [acces, e, b, h] (Son& x) {
-                    acces (x.reglages).base = b * e;
-                    acces (x.reglages).alea = h * e;
-                }, retirer);
-            };
-            addAndMakeVisible (*k);
-            potards.push_back ({ std::move (k), acces, e });
-        };
-        poids = std::make_unique<MiniPotard> (defPoids);
-        poids->change = [this] (float b, float) { proc.modifierSon (index, [b] (Son& x) { x.poids = b * 0.01f; }, false); };
-        addAndMakeVisible (*poids);
-        relier (defPitch, [] (ReglagesSon& r) -> Plage& { return r.pitch; });
-        relier (defCoupure, [] (ReglagesSon& r) -> Plage& { return r.coupure; });
-        relier (defReso, [] (ReglagesSon& r) -> Plage& { return r.reso; });
-        relier (defAttaque, [] (ReglagesSon& r) -> Plage& { return r.tsAttaque; });
-        relier (defCorps, [] (ReglagesSon& r) -> Plage& { return r.tsMaintien; });
-        relier (defPEnv, [] (ReglagesSon& r) -> Plage& { return r.pitchEnv; });
-        relier (defPDuree, [] (ReglagesSon& r) -> Plage& { return r.pitchEnvDuree; });
-        relier (defVolume, [] (ReglagesSon& r) -> Plage& { return r.volume; });
-        enveloppe.change = [this] (int pt, float b, float h) {
-            proc.modifierSon (index, [pt, b, h] (Son& x) {
-                Plage& pl = pt == 0 ? x.reglages.envA : (pt == 1 ? x.reglages.envD : x.reglages.envR);
-                pl.base = b;
-                pl.alea = h;
-            }, true);
-        };
-        for (auto* comp : std::initializer_list<juce::Component*> { &tag, &genre, &mode, &exclu, &ciseaux, &suppr, &enveloppe })
+        for (auto* comp : std::initializer_list<juce::Component*> { &tag, &genre, &exclu, &poids, &ciseaux, &suppr })
             addAndMakeVisible (comp);
-        setTooltip (u8 ("Clic : choisir ce son. Clic sur le triangle : pré-écoute."));
+        setTooltip (u8 ("Clic sur la forme d'onde : écouter le son."));
         mettreAJour();
     }
 
@@ -423,25 +148,16 @@ public:
         nom = s.nom;
         genreSon = static_cast<int> (s.genre);
         tagSon = s.tag;
-        const auto teinte = couleurTag (s.tag);
         tag.setSelectedId (static_cast<int> (s.tag) + 1, juce::dontSendNotification);
         genre.setSelectedId (static_cast<int> (s.genre) + 1, juce::dontSendNotification);
         genre.setEnabled (s.genre != Genre::tranche);
         exclu.setToggleState (s.exclu, juce::dontSendNotification);
         ciseaux.setVisible (s.genre == Genre::boucle);
-        const char* modes[] = { "LP", "HP", "BP" };
-        mode.setButtonText (modes[std::clamp (s.reglages.filtreMode, 0, 2)]);
-        poids->definir (s.poids * 100.0f, 0.0f);
-        poids->couleur (teinte);
-        auto r = s.reglages;
-        for (auto& p : potards)
-        {
-            p.potard->definir (p.acces (r).base / p.echelle, p.acces (r).alea / p.echelle);
-            p.potard->couleur (teinte);
-        }
-        enveloppe.definir (s.reglages);
-        enveloppe.couleur (teinte);
-        calculerOnde (s);
+        poids.valeur = s.poids;
+        poids.teinte = couleurTag (s.tag);
+        poids.repaint();
+        exclus = s.exclu;
+        calculer();
         repaint();
     }
 
@@ -450,118 +166,124 @@ public:
         const bool choisi = selection.son == index;
         const auto teinte = couleurTag (tagSon);
         const auto r = getLocalBounds().toFloat().reduced (0.5f);
-        g.setColour (choisi ? c::line.withAlpha (0.9f) : teinte.withAlpha (0.05f));
+        g.setColour (c::panel);
         g.fillRoundedRectangle (r, pf::look::metrics::corner);
-        g.setColour (teinte.withAlpha (choisi ? 0.9f : 0.5f));
-        g.fillRoundedRectangle (r.withWidth (3.0f), 1.5f);
-        const auto col = VuePool::colonnes (getWidth());
-        auto zone = [&] (int i) { return juce::Rectangle<int> (col.c[i].getStart(), 0, col.c[i].getLength(), getHeight()); };
+        g.setColour (choisi ? c::accent : teinte.withAlpha (0.35f));
+        g.drawRoundedRectangle (r, pf::look::metrics::corner, choisi ? 1.6f : 1.0f);
 
-        // Ecoute.
-        auto jeu = zone (0).toFloat().withSizeKeepingCentre (9.0f, 10.0f);
+        // En-tete : triangle d'ecoute, nom, pastille "dans le fill".
+        auto jeu = juce::Rectangle<float> (10.0f, 9.0f, 8.0f, 10.0f);
         juce::Path tri;
         tri.addTriangle (jeu.getX(), jeu.getY(), jeu.getX(), jeu.getBottom(), jeu.getRight(), jeu.getCentreY());
         g.setColour (teinte);
         g.fillPath (tri);
-        // Nom.
-        g.setColour (genreSon == static_cast<int> (Genre::boucle) ? c::dim : c::text);
+        g.setColour (exclus ? c::dim : c::text);
         g.setFont (pf::look::body (13.0f));
         const juce::String prefixe = genreSon == static_cast<int> (Genre::tranche) ? u8 ("· ") : juce::String();
-        g.drawText (prefixe + nom, zone (2).withTrimmedLeft (4), juce::Justification::centredLeft, true);
-        // Forme d'onde, en barres verticales comme une miniature de sample.
-        const auto zo = zone (1).toFloat().reduced (0.0f, 6.0f);
-        const float milieu = zo.getCentreY();
-        g.setColour (teinte.withAlpha (0.85f));
-        for (size_t x = 0; x < onde.size(); ++x)
+        g.drawText (prefixe + nom, juce::Rectangle<int> (24, 4, tag.getX() - 42, 20), juce::Justification::centredLeft, true);
+        if (dansFill)
         {
-            const float h = std::max (1.0f, onde[x] * zo.getHeight() * 0.5f);
-            g.fillRect (juce::Rectangle<float> (zo.getX() + static_cast<float> (x) * 2.0f, milieu - h, 1.0f, 2.0f * h));
+            g.setColour (c::jeu);
+            g.fillEllipse (static_cast<float> (tag.getX()) - 13.0f, 11.0f, 7.0f, 7.0f);
         }
+
+        // Forme d'onde : min / max, dans la couleur du tag.
+        const auto zo = zoneOnde().toFloat();
+        g.setColour (c::background.withAlpha (0.55f));
+        g.fillRoundedRectangle (zo, 4.0f);
+        const float milieu = zo.getCentreY(), demi = zo.getHeight() * 0.46f;
+        juce::Path forme;
+        const auto n = mi.size();
+        for (size_t x = 0; x < n; ++x)
+            forme.addRectangle (zo.getX() + static_cast<float> (x), milieu - ma[x] * demi, 1.0f, std::max (1.0f, (ma[x] - mi[x]) * demi));
+        g.setColour (teinte.withAlpha (exclus ? 0.3f : 0.9f));
+        g.fillPath (forme);
+        // Coupes d'une boucle.
+        g.setColour (c::text.withAlpha (0.55f));
+        for (float x : coupesX)
+            g.fillRect (zo.getX() + x, zo.getY() + 2.0f, 1.0f, zo.getHeight() - 4.0f);
+        g.setColour (c::dim);
+        g.setFont (pf::look::body (9.5f));
+        g.drawText (juce::String (duree, 2).replace (".", ",") + " s", zo.reduced (4.0f, 2.0f), juce::Justification::bottomRight);
     }
 
     void resized() override
     {
-        const auto col = VuePool::colonnes (getWidth());
-        auto place = [&] (juce::Component& comp, int i, int h) {
-            comp.setBounds (juce::Rectangle<int> (col.c[i].getStart(), 0, col.c[i].getLength(), getHeight()).withSizeKeepingCentre (col.c[i].getLength(), h));
-        };
-        place (tag, 3, 22);
-        place (genre, 4, 22);
-        place (*poids, 5, getHeight() - 2);
-        place (enveloppe, 6, getHeight());
-        const int ids[] = { 7, 9, 10, 11, 12, 13, 14, 15 };
-        for (size_t k = 0; k < potards.size(); ++k)
-            place (*potards[k].potard, ids[k], getHeight() - 2);
-        place (mode, 8, 18);
-        place (exclu, 16, 18);
-        place (ciseaux, 17, 18);
-        place (suppr, 18, 18);
-        calculerOnde (proc.pool().son (index));
+        auto r = getLocalBounds().reduced (6, 4);
+        auto haut = r.removeFromTop (20);
+        suppr.setBounds (haut.removeFromRight (20));
+        haut.removeFromRight (18);
+        tag.setBounds (haut.removeFromRight (84).withSizeKeepingCentre (84, 20));
+        auto bas = r.removeFromBottom (20);
+        genre.setBounds (bas.removeFromLeft (92));
+        bas.removeFromLeft (6);
+        exclu.setBounds (bas.removeFromRight (60));
+        bas.removeFromRight (6);
+        poids.setBounds (bas);
+        ciseaux.setBounds (zoneOnde().removeFromTop (20).removeFromRight (22).reduced (3));
+        calculer();
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
         selection.choisirSon (index);
         repaint();
-        const auto col = VuePool::colonnes (getWidth());
-        if (col.c[0].contains (e.x))
+        if (zoneOnde().contains (e.getPosition()) || e.y < 24)
             proc.ecouterSon (index);
-        else if (col.c[1].contains (e.x) && genreSon == static_cast<int> (Genre::boucle))
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (zoneOnde().contains (e.getPosition()) && genreSon == static_cast<int> (Genre::boucle))
             vue.ouvrirOnde (index);
     }
 
-private:
-    /** Miniature : une barre (crete) tous les 2 pixels. */
-    void calculerOnde (const Son& s)
+    void marquer (bool f)
     {
-        const auto col = VuePool::colonnes (getWidth());
-        const int n = std::max (1, col.c[1].getLength() / 2);
-        onde.assign (static_cast<size_t> (n), 0.0f);
-        const auto* src = proc.pool().source (s.source);
-        if (src == nullptr || src->audio == nullptr || s.fin <= s.debut)
-            return;
-        const auto& a = *src->audio;
-        float crete = 1.0e-6f;
-        for (int x = 0; x < n; ++x)
+        if (f != dansFill)
         {
-            const int d = s.debut + static_cast<int> (static_cast<juce::int64> (s.fin - s.debut) * x / n);
-            const int f = std::min (a.getNumSamples(), s.debut + static_cast<int> (static_cast<juce::int64> (s.fin - s.debut) * (x + 1) / n));
-            float m = 0.0f;
-            for (int i = d; i < f; ++i)
-                for (int ch = 0; ch < a.getNumChannels(); ++ch)
-                    m = std::max (m, std::abs (a.getSample (ch, i)));
-            onde[static_cast<size_t> (x)] = m;
-            crete = std::max (crete, m);
+            dansFill = f;
+            repaint();
         }
-        for (auto& v : onde)
-            v /= crete;
+    }
+
+private:
+    juce::Rectangle<int> zoneOnde() const { return getLocalBounds().reduced (6, 0).withTrimmedTop (28).withTrimmedBottom (30); }
+
+    void calculer()
+    {
+        const auto& s = proc.pool().son (index);
+        const auto* src = proc.pool().source (s.source);
+        const int n = std::max (1, zoneOnde().getWidth());
+        coupesX.clear();
+        duree = 0.0;
+        if (src == nullptr || src->audio == nullptr)
+        {
+            mi.assign (static_cast<size_t> (n), 0.0f);
+            ma = mi;
+            return;
+        }
+        calculerMinMax (*src->audio, s.debut, s.fin, n, mi, ma);
+        duree = static_cast<double> (s.fin - s.debut) / std::max (1.0, src->sr);
+        if (s.genre == Genre::boucle && s.fin > s.debut)
+            for (int cp : s.coupes)
+                coupesX.push_back (static_cast<float> (static_cast<double> (cp) / (s.fin - s.debut) * n));
     }
 
     PluginProcessor& proc;
     Selection& selection;
     VuePool& vue;
-
-public:
-    const int index;
-
-private:
     juce::String nom;
     int genreSon = 0;
     Tag tagSon = Tag::perc;
-    std::vector<float> onde;
+    bool exclus = false, dansFill = false;
+    double duree = 0.0;
+    std::vector<float> mi, ma, coupesX;
     juce::ComboBox tag, genre;
-    juce::TextButton mode { "LP" }, suppr { "X" };
+    juce::ToggleButton exclu { "Exclu" };
+    BarrePoids poids;
+    juce::TextButton suppr { "X" };
     juce::ShapeButton ciseaux { "coupes", c::dim, c::accent, c::text };
-    juce::ToggleButton exclu;
-    std::unique_ptr<MiniPotard> poids;
-    struct Relie
-    {
-        std::unique_ptr<MiniPotard> potard;
-        Plage& (*acces) (ReglagesSon&);
-        float echelle;
-    };
-    std::vector<Relie> potards;
-    VueEnveloppe enveloppe;
 };
 
 //==============================================================================
@@ -771,30 +493,6 @@ void VueOnde::mouseDoubleClick (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-VuePool::Colonnes VuePool::colonnes (int largeur)
-{
-    // 0 ecoute, 1 onde, 2 nom, 3 tag, 4 type, 5 poids, 6 enveloppe, 7 pitch, 8 mode, 9 coupure, 10 reso,
-    // 11 attaque, 12 corps, 13 quantite, 14 duree, 15 volume, 16 exclu, 17 coupes, 18 retirer.
-    static constexpr int fixes[19] = { 22, 64, 0, 78, 84, 46, 124, 46, 28, 46, 46, 46, 46, 46, 46, 46, 22, 22, 22 };
-    static constexpr bool groupe[19] = { false, false, false, true, false, true, true, true, true, false, false, true, false, true, false, true, true, false, false };
-    constexpr int ecart = 6, ecartGroupe = 18;
-    int somme = 8;
-    for (int i = 0; i < 19; ++i)
-        somme += fixes[i] + (i > 0 ? (groupe[i] ? ecartGroupe : ecart) : 0);
-    const int nomLarge = std::max (90, largeur - somme - 4);
-    Colonnes col;
-    int x = 8;
-    for (int i = 0; i < 19; ++i)
-    {
-        if (i > 0)
-            x += groupe[i] ? ecartGroupe : ecart;
-        const int w = i == 2 ? nomLarge : fixes[i];
-        col.c[i] = { x, x + w };
-        x += w;
-    }
-    return col;
-}
-
 VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), onde (p, s)
 {
     defilement.setViewedComponent (&liste, false);
@@ -803,7 +501,7 @@ VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), o
     addAndMakeVisible (defilement);
     addChildComponent (onde);
     onde.fermer.onClick = [this] { onde.setVisible (false); };
-    ajouter.setTooltip (u8 ("Ajouter des fichiers WAV, AIFF, FLAC ou MP3 (ou les glisser sur le tableau)."));
+    ajouter.setTooltip (u8 ("Ajouter des fichiers WAV, AIFF, FLAC ou MP3 (ou les glisser sur la page)."));
     ajouter.onClick = [this] {
         choix = std::make_unique<juce::FileChooser> (u8 ("Ajouter des sons"), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3");
         choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
@@ -828,7 +526,7 @@ VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), o
     addAndMakeVisible (vider);
     addAndMakeVisible (usine);
     selection.ecouteurs.push_back ([this] {
-        for (auto& l : lignes)
+        for (auto& l : cartes)
             l->repaint();
         onde.rafraichir();
     });
@@ -839,21 +537,20 @@ VuePool::~VuePool() = default;
 
 void VuePool::reconstruire()
 {
-    lignes.clear();
+    cartes.clear();
     for (int i = 0; i < proc.pool().nb(); ++i)
     {
-        lignes.push_back (std::make_unique<LigneSon> (proc, selection, *this, i));
-        liste.addAndMakeVisible (*lignes.back());
+        cartes.push_back (std::make_unique<CarteSon> (proc, selection, *this, i));
+        liste.addAndMakeVisible (*cartes.back());
     }
-    liste.sendLookAndFeelChange(); // les zones de texte des nouvelles lignes reprennent l'habillage (docs/PIEGES.md)
+    liste.sendLookAndFeelChange(); // les zones de texte des nouvelles cartes reprennent l'habillage (docs/PIEGES.md)
     resized();
 }
 
 void VuePool::rafraichir()
 {
-    const bool memeForme = static_cast<int> (lignes.size()) == proc.pool().nb();
-    if (memeForme)
-        for (auto& l : lignes)
+    if (static_cast<int> (cartes.size()) == proc.pool().nb())
+        for (auto& l : cartes)
             l->mettreAJour();
     else
         reconstruire();
@@ -866,6 +563,12 @@ void VuePool::rafraichir()
     repaint();
 }
 
+void VuePool::marquerFill (const std::vector<bool>& dansFill)
+{
+    for (auto& l : cartes)
+        l->marquer (l->index < static_cast<int> (dansFill.size()) && dansFill[static_cast<size_t> (l->index)]);
+}
+
 void VuePool::ouvrirOnde (int index)
 {
     selection.choisirSon (index);
@@ -876,9 +579,9 @@ void VuePool::ouvrirOnde (int index)
 
 void VuePool::montrerSon (int index)
 {
-    if (index < 0 || index >= static_cast<int> (lignes.size()))
+    if (index < 0 || index >= static_cast<int> (cartes.size()))
         return;
-    const auto r = lignes[static_cast<size_t> (index)]->getBounds();
+    const auto r = cartes[static_cast<size_t> (index)]->getBounds();
     const int y = defilement.getViewPositionY(), h = defilement.getViewHeight();
     if (r.getY() < y)
         defilement.setViewPosition (0, r.getY());
@@ -888,50 +591,13 @@ void VuePool::montrerSon (int index)
 
 void VuePool::paint (juce::Graphics& g)
 {
-    auto inner = pf::look::drawPanel (g, getLocalBounds(), "Sons");
+    pf::look::drawPanel (g, getLocalBounds(), "Pool");
     const auto& pool = proc.pool();
     g.setColour (c::dim);
     g.setFont (pf::look::body (11.0f));
     const auto info = juce::String (pool.nb()) + " / 64 sons  ·  " + juce::String (pool.secondesTotal(), 1).replace (".", ",")
-                      + " / 60 s  " + u8 ("·  glisse des WAV, AIFF, FLAC, MP3 sur le tableau");
-    g.drawText (info, getLocalBounds().reduced (pf::look::metrics::gap).removeFromTop (14).withTrimmedLeft (52), juce::Justification::centredLeft);
-    g.drawText (legende, getLocalBounds().reduced (pf::look::metrics::gap).removeFromTop (14).withTrimmedRight (250),
-                juce::Justification::centredRight);
-
-    // En-tete des colonnes, sur les groupes de reglages.
-    const auto col = colonnes (liste.getWidth());
-    const int x0 = defilement.getX(), y = defilement.getY() - 28;
-    auto titre = [&] (int de, int a, const char* t) {
-        auto zone = juce::Rectangle<int> (x0 + col.c[de].getStart(), y, col.c[a].getEnd() - col.c[de].getStart(), 12);
-        if (a == de)
-            zone = zone.expanded (14, 0);
-        g.setColour (c::accent.withAlpha (0.75f));
-        g.setFont (pf::look::caps (8.0f));
-        g.drawText (pf::look::upper (u8 (t)), zone, de == 1 ? juce::Justification::centredLeft : juce::Justification::centred, false);
-        if (a > de)
-        {
-            g.setColour (c::line);
-            g.fillRect (zone.getX(), zone.getBottom() + 1, zone.getWidth(), 1);
-        }
-    };
-    titre (1, 2, "Son");
-    titre (3, 3, "Tag");
-    titre (4, 4, "Type");
-    titre (5, 5, "Poids");
-    titre (6, 6, "Enveloppe");
-    titre (7, 7, "Pitch");
-    titre (8, 10, "Filtre");
-    titre (11, 12, "Transient");
-    titre (13, 14, "Env. de pitch");
-    titre (15, 15, "Volume");
-    titre (16, 16, "Exclu");
-    // Sous-titres des colonnes groupees.
-    g.setColour (c::dim);
-    g.setFont (pf::look::caps (7.5f));
-    const std::pair<int, const char*> sous[] = { { 8, "Mode" }, { 9, "Coupure" }, { 10, "Réso" }, { 11, "Attaque" }, { 12, "Corps" }, { 13, "Quantité" }, { 14, "Durée" } };
-    for (const auto& [k, t] : sous)
-        g.drawText (pf::look::upper (u8 (t)), juce::Rectangle<int> (x0 + col.c[k].getStart() - 8, y + 15, col.c[k].getLength() + 16, 10), juce::Justification::centred, false);
-    juce::ignoreUnused (inner);
+                      + " / 60 s  " + u8 ("·  glisse des WAV, AIFF, FLAC, MP3 n'importe où sur la page  ·  pastille cyan : son joué par le fill");
+    g.drawText (info, getLocalBounds().reduced (pf::look::metrics::gap).removeFromTop (14).withTrimmedLeft (56), juce::Justification::centredLeft);
     if (pool.nb() == 0)
     {
         g.setColour (c::dim);
@@ -954,14 +620,19 @@ void VuePool::resized()
     vider.setBounds (haut.removeFromRight (60).withHeight (18));
     haut.removeFromRight (6);
     ajouter.setBounds (haut.removeFromRight (76).withHeight (18));
-    inner.removeFromTop (32); // en-tete des colonnes
+    inner.removeFromTop (10);
     defilement.setBounds (inner);
     onde.setBounds (getLocalBounds().reduced (4).withTrimmedTop (22));
-    const int hLigne = 40;
-    const int largeur = inner.getWidth() - 8;
-    liste.setSize (largeur, std::max (inner.getHeight(), hLigne * static_cast<int> (lignes.size())));
-    for (size_t i = 0; i < lignes.size(); ++i)
-        lignes[i]->setBounds (0, static_cast<int> (i) * hLigne, largeur, hLigne - 3);
+    constexpr int colonnes = 4, ecart = 10, hCarte = 150;
+    const int largeur = inner.getWidth() - 10;
+    const int lc = (largeur - (colonnes - 1) * ecart) / colonnes;
+    const int rangees = (static_cast<int> (cartes.size()) + colonnes - 1) / colonnes;
+    liste.setSize (largeur, std::max (inner.getHeight(), rangees * (hCarte + ecart)));
+    for (size_t i = 0; i < cartes.size(); ++i)
+    {
+        const int k = static_cast<int> (i);
+        cartes[i]->setBounds ((k % colonnes) * (lc + ecart), (k / colonnes) * (hCarte + ecart), lc, hCarte);
+    }
 }
 
 bool VuePool::isInterestedInFileDrag (const juce::StringArray& files)

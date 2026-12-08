@@ -26,13 +26,14 @@ glisser en WAV dans l'arrangement.
 - Entree : MIDI seulement (n'importe quelle note, a l'echantillon pres). Pas d'entree audio.
 - Generation (hors fil audio, ou dans le fil audio sans allocation en mode "nouveau fill a chaque note") :
   seed -> cellules de la grille ponderees (temps forts, progression vers la fin, complexite) -> role de chaque
+  sons retenus pour ce fill (8 au plus : un par role, puis des extras selon les poids) -> role de chaque
   coup selon son tag -> sample tire selon son poids -> tirages des reglages du sample (pitch en gaussienne,
   le reste uniforme dans sa plage) -> courbe d'accents.
-- Lecture : 48 voix, chaque coup = sample (pitch + enveloppe de pitch, interpolation cubique) -> filtre
-  multimode (SVF) -> transient shaper -> enveloppe A / D / R -> volume x accent x velocite de la note.
+- Lecture : 48 voix, chaque coup = sample (pitch, interpolation cubique) -> coupe-bas puis coupe-haut (SVF 12 dB/oct)
+  -> enveloppe A / D / R -> volume x accent x velocite de la note.
 - Chaine master, ordre fixe, chaque module eteignable : transient shaper -> EQ 4 bandes (CCB Rack) -> compresseur
-  de bus -> OTT (multibande CCB Rack) -> saturation -> reverb (CCB Rack) -> soft clipper -> melange sec/traite
-  -> volume de sortie -> limiteur (plafond reglable) -> securite (aucune valeur non finie, rien au-dessus de 0 dBFS).
+  de bus (genou, sans limites VCA) -> OTT (multibande CCB Rack, memes reglages) -> saturation -> reverb (CCB Rack,
+  pre-delai) -> clipper soft ou hard (ADAA) -> volume de sortie -> limiteur (seuil = gain avant, plafond) -> securite (aucune valeur non finie, rien au-dessus de 0 dBFS).
 - Sortie stereo. Latence annoncee : celle du limiteur (1,5 ms d'anticipation), toujours la meme.
 - Cale au tempo et a la signature de l'hote, lus a chaque bloc. Le fill garde le tempo du moment ou il part.
 
@@ -46,24 +47,33 @@ glisser en WAV dans l'arrangement.
 | grille | Grille | 1/8, 1/16, 1/32, 1/8T, 1/16T, mixte | 1/16 | la subdivision des coups ; mixte melange plusieurs subdivisions dans un fill |
 | longueur | Longueur | 1 temps, 2 temps, 1 mesure, 2 mesures | 1 mesure | la duree du fill |
 | ratchet_prob | Ratchets | 0 a 100 % | 15 % | des coups doubles, triples ou quadruples tres serres apparaissent |
-| mix | Mix | 0 a 100 % | 100 % | du son sec des samples au son passe dans la chaine master |
 | sortie | Sortie | -24 a +12 dB | 0 dB | volume de sortie, avant le limiteur |
 
-Disposition : deux pages. Fill = grille, Generation (densite, complexite, swing, ratchets, grille, longueur...)
-et tableau des sons ; Effets = chaine master, puis Mix et Sortie. La barre (Generate, Lock, DRAG...) reste sur les
-deux pages.
+Disposition : trois pages, la barre (Generate, Lock, seed...) reste sur toutes.
+
+- Pool : une carte par son (forme d'onde reelle, ecoute au clic, tag, type, poids en barre, Exclu, supprimer,
+  editeur de coupes pour les boucles). Pastille cyan = son joue par le fill courant.
+- Fill : le break en forme d'onde (rendu reel, chaine master comprise, mis a jour a chaque reglage), bouton
+  BOUNCE . DRAG dedans ; panneau Generation (pad XY densite/complexite, arcs ratchets / velocite / mutation, rail
+  du swing, segments grille / longueur / ratchet max) ; lanes des sons du fill seulement (8 au plus).
+  Edition du break a la main : glisser un coup = le deplacer (cale sur la grille), le lacher sur un autre = les
+  intervertir, glisser vertical ou Alt = velocite, Shift+clic = ratchet +1, Ctrl+clic = ratchet -1, double-clic
+  = retirer / ajouter, clic droit = menu (son, ratchet, ghost, ecouter, retirer).
+- Effets : un ecran graphique par module (poignees a glisser, molette = 3e reglage, double-clic = defaut), facon
+  CCB Rack ; a droite, fader de sortie vertical avec le niveau dedans.
 
 Autres reglages (automatisables aussi) :
 
 - Generation : `mode` (nouveau fill a chaque note / rejouer le fill courant), `verrou` (Lock), `velo_sens`
   (sensibilite a la velocite), `ratchet_max` (2, 3 ou 4), `mutation` (intensite de Mutate).
-- Master (page Effets) : `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_b1_freq eq_b1_gain eq_b2_freq eq_b2_gain
-  eq_coupe_haut`, `comp_on comp_seuil comp_ratio comp_attaque comp_relache comp_gain`, `ott_on ott_mix
-  ott_profondeur`, `sat_on sat_drive sat_mix`, `rev_on rev_duree rev_taille rev_mix`, `clip_on clip_drive`,
-  `lim_on lim_plafond`.
-- Par sample (tableau des sons, page Fill ; dans l'etat, pas automatisables) : pitch, filtre (mode, coupure, resonance), transient shaper
-  (attaque, maintien), enveloppe (attaque, decay, release), enveloppe de pitch (quantite, duree), volume ;
-  chacun avec une valeur de base et une plage de random. Plus tag, poids, exclusion.
+- Master (page Effets) : `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_pente_bas eq_b1_freq eq_b1_gain
+  eq_b1_q eq_b2_freq eq_b2_gain eq_b2_q eq_coupe_haut eq_pente_haut`, `comp_on comp_seuil comp_ratio comp_attaque
+  comp_relache comp_gain comp_genou`, `ott_on ott_mix ott_profondeur ott_temps ott_entree ott_sortie`,
+  `sat_on sat_drive sat_mix`, `rev_on rev_duree rev_taille rev_mix rev_predelai`, `clip_on clip_drive clip_dur`,
+  `lim_on lim_seuil lim_plafond`. Le Mix global est retire.
+- Par sample (lanes, page Fill ; dans l'etat, pas automatisables) : pitch, filtre graphique (coupe-bas,
+  coupe-haut), enveloppe (attaque, decay, release), volume ; chacun avec une valeur de base et une plage de random
+  (clic droit glisse ou Alt). Plus tag, poids, exclusion. Plus de transient shaper ni d'enveloppe de pitch par son.
 
 ## Cas limites
 
@@ -85,8 +95,8 @@ Autres reglages (automatisables aussi) :
 - Repliement : saturation et soft clipper par antiderivee (ADAA), pas de surechantillonnage en 0.x.
 - Charge : sous 10 % d'un coeur a 48 kHz avec 48 voix, generation comprise.
 - Latence : 1,5 ms (anticipation du limiteur), annoncee.
-- Neutre : modules du master eteints et mix a 0 % : les samples sortent tels quels (au volume pres).
-- Rendu deterministe : meme seed, memes reglages = meme fill, au bit pres. L'export (Drag) sonne comme l'ecoute.
+- Neutre : modules du master eteints : les samples sortent tels quels (au volume pres).
+- Rendu deterministe : meme seed, memes reglages = meme fill, au bit pres. L'export (BOUNCE . DRAG) sonne comme l'ecoute.
 
 ## Comment on verifie
 
@@ -95,7 +105,8 @@ Autres reglages (automatisables aussi) :
   kit d'usine lu en entier et tags retrouves a 70 % au moins.
 - Ecoute : rendus WAV du kit d'usine, sec (master eteint) et traite, a densite 30 et 80 %, complexite 20 et 80 %.
   Ecouter : la grosse caisse tombe sur les temps, les toms descendent, a densite basse le fill respire.
-- Dans Live : une note par mesure sur 8 mesures, en mode "nouveau fill" puis "rejouer", Lock, Drag vers l'arrangement.
+- Dans Live : une note par mesure sur 8 mesures, en mode "nouveau fill" puis "rejouer", Lock, BOUNCE . DRAG vers
+  l'arrangement, edition du break a la souris.
 
 ## Hors perimetre
 
@@ -113,4 +124,6 @@ Autres reglages (automatisables aussi) :
 - SUPPOSE : limite du pool = 64 sons et 60 s d'audio au total, 30 s par fichier (l'etat du projet reste sous ~15 Mo).
 - SUPPOSE : decay de l'enveloppe = duree avant la chute (release), pas une pente vers un sustain.
 - SUPPOSE : le swing s'applique a la lecture (automatisable), pas a la generation ; rien en triolet.
+- SUPPOSE : 8 sons au plus par fill (demande yoy : "pas plus de 6 ou 8").
+- SUPPOSE : raccourcis de ratchet = Shift+clic (+1) et Ctrl/Cmd+clic (-1), de 1 a 4 en boucle.
 - SUPPOSE : la seed tapee retrouve le fill genere ; une mutation garde sa propre seed derivee.

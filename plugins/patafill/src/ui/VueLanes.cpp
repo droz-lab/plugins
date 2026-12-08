@@ -1,0 +1,285 @@
+#include "VueLanes.h"
+
+namespace pf::ui
+{
+namespace c = pf::look::colours;
+
+namespace
+{
+constexpr int hLane = 46;
+const juce::String legende = juce::String::fromUTF8 ("glisser : valeur  ·  clic droit glissé (ou Alt) : hasard  ·  double-clic : défaut");
+} // namespace
+
+//==============================================================================
+/** Une lane : couleur, ecoute, nom et tag, forme d'onde, poids, enveloppe, filtre, pitch, volume, nombre de coups. */
+class LaneSon final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    const int index, lane;
+
+    LaneSon (PluginProcessor& p, Selection& s, int son, int l) : index (son), lane (l), proc (p), selection (s)
+    {
+        auto relier = [this] (const MiniPotard::Def& d, Plage& (*acces) (ReglagesSon&)) {
+            auto k = std::make_unique<MiniPotard> (d);
+            const float e = d.echelle;
+            k->change = [this, acces, e] (float b, float h) {
+                proc.modifierSon (index, [acces, e, b, h] (Son& x) {
+                    acces (x.reglages).base = b * e;
+                    acces (x.reglages).alea = h * e;
+                }, true);
+            };
+            addAndMakeVisible (*k);
+            potards.push_back ({ std::move (k), acces, e });
+        };
+        poids = std::make_unique<MiniPotard> (defs::poids);
+        poids->change = [this] (float b, float) { proc.modifierSon (index, [b] (Son& x) { x.poids = b * 0.01f; }, false); };
+        addAndMakeVisible (*poids);
+        relier (defs::pitch, [] (ReglagesSon& r) -> Plage& { return r.pitch; });
+        relier (defs::volume, [] (ReglagesSon& r) -> Plage& { return r.volume; });
+        enveloppe.change = [this] (int pt, float b, float h) {
+            proc.modifierSon (index, [pt, b, h] (Son& x) {
+                Plage& pl = pt == 0 ? x.reglages.envA : (pt == 1 ? x.reglages.envD : x.reglages.envR);
+                pl.base = b;
+                pl.alea = h;
+            }, true);
+        };
+        filtre.change = [this] (int n, float b, float h) {
+            proc.modifierSon (index, [n, b, h] (Son& x) {
+                Plage& pl = n == 0 ? x.reglages.coupeBas : x.reglages.coupeHaut;
+                pl.base = b;
+                pl.alea = h;
+            }, true);
+        };
+        addAndMakeVisible (enveloppe);
+        addAndMakeVisible (filtre);
+        setTooltip (u8 ("Clic : choisir ce son (double-clic sur le break pour en ajouter un coup). Clic sur le triangle : l'écouter."));
+        mettreAJour();
+    }
+
+    void mettreAJour()
+    {
+        if (index >= proc.pool().nb())
+            return;
+        const auto& s = proc.pool().son (index);
+        nom = s.nom;
+        tag = s.tag;
+        const auto teinte = couleurLane (lane);
+        poids->definir (s.poids * 100.0f, 0.0f);
+        poids->couleur (teinte);
+        auto r = s.reglages;
+        for (auto& p : potards)
+        {
+            p.potard->definir (p.acces (r).base / p.echelle, p.acces (r).alea / p.echelle);
+            p.potard->couleur (teinte);
+        }
+        enveloppe.definir (s.reglages);
+        enveloppe.couleur (teinte);
+        filtre.definir (s.reglages.coupeBas, s.reglages.coupeHaut);
+        filtre.couleur (teinte);
+        nbCoups = 0;
+        const auto& f = proc.fillCourant();
+        for (int i = 0; i < f.nbCoups; ++i)
+            nbCoups += f.coups[i].son == index ? 1 : 0;
+        calculerOnde();
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const bool choisi = selection.son == index;
+        const auto teinte = couleurLane (lane);
+        const auto r = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (choisi ? c::line.withAlpha (0.9f) : teinte.withAlpha (0.06f));
+        g.fillRoundedRectangle (r, pf::look::metrics::corner);
+        g.setColour (teinte);
+        g.fillRoundedRectangle (r.withWidth (4.0f), 2.0f);
+        const auto col = VueLanes::colonnes (getWidth());
+        auto zone = [&] (int i) { return juce::Rectangle<int> (col.c[i].getStart(), 0, col.c[i].getLength(), getHeight()); };
+
+        auto jeu = zone (0).toFloat().withSizeKeepingCentre (9.0f, 11.0f);
+        juce::Path tri;
+        tri.addTriangle (jeu.getX(), jeu.getY(), jeu.getX(), jeu.getBottom(), jeu.getRight(), jeu.getCentreY());
+        g.setColour (teinte);
+        g.fillPath (tri);
+        auto zn = zone (1).reduced (0, 7);
+        g.setColour (c::text);
+        g.setFont (pf::look::body (13.5f));
+        g.drawText (nom, zn.removeFromTop (zn.getHeight() / 2 + 2), juce::Justification::centredLeft, true);
+        g.setColour (c::dim);
+        g.setFont (pf::look::caps (8.5f));
+        g.drawText (pf::look::upper (u8 (nomTag (tag))) + u8 ("  ·  ") + juce::String (nbCoups) + (nbCoups > 1 ? " COUPS" : " COUP"), zn,
+                    juce::Justification::centredLeft, true);
+
+        const auto zo = zone (2).toFloat().reduced (0.0f, 6.0f);
+        g.setColour (c::background.withAlpha (0.5f));
+        g.fillRoundedRectangle (zo, 3.0f);
+        const float milieu = zo.getCentreY();
+        g.setColour (teinte.withAlpha (0.85f));
+        for (size_t x = 0; x < onde.size(); ++x)
+        {
+            const float h = std::max (0.5f, onde[x] * zo.getHeight() * 0.45f);
+            g.fillRect (juce::Rectangle<float> (zo.getX() + static_cast<float> (x), milieu - h, 1.0f, 2.0f * h));
+        }
+    }
+
+    void resized() override
+    {
+        const auto col = VueLanes::colonnes (getWidth());
+        auto place = [&] (juce::Component& comp, int i, int h) {
+            comp.setBounds (juce::Rectangle<int> (col.c[i].getStart(), 0, col.c[i].getLength(), getHeight()).withSizeKeepingCentre (col.c[i].getLength(), h));
+        };
+        place (*poids, 3, getHeight() - 2);
+        place (enveloppe, 4, getHeight() - 4);
+        place (filtre, 5, getHeight() - 8);
+        place (*potards[0].potard, 6, getHeight() - 2);
+        place (*potards[1].potard, 7, getHeight() - 2);
+        calculerOnde();
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        selection.choisirSon (index);
+        selection.prevenir();
+        const auto col = VueLanes::colonnes (getWidth());
+        if (col.c[0].contains (e.x) || col.c[2].contains (e.x))
+            proc.ecouterSon (index);
+    }
+
+private:
+    void calculerOnde()
+    {
+        const auto col = VueLanes::colonnes (getWidth());
+        const int n = std::max (1, col.c[2].getLength());
+        onde.assign (static_cast<size_t> (n), 0.0f);
+        if (index >= proc.pool().nb())
+            return;
+        const auto& s = proc.pool().son (index);
+        const auto* src = proc.pool().source (s.source);
+        if (src == nullptr || src->audio == nullptr || s.fin <= s.debut)
+            return;
+        const auto& a = *src->audio;
+        float crete = 1.0e-6f;
+        for (int x = 0; x < n; ++x)
+        {
+            const int d = s.debut + static_cast<int> (static_cast<juce::int64> (s.fin - s.debut) * x / n);
+            const int f = std::min (a.getNumSamples(), s.debut + static_cast<int> (static_cast<juce::int64> (s.fin - s.debut) * (x + 1) / n));
+            float m = 0.0f;
+            for (int i = d; i < f; ++i)
+                for (int ch = 0; ch < a.getNumChannels(); ++ch)
+                    m = std::max (m, std::abs (a.getSample (ch, i)));
+            onde[static_cast<size_t> (x)] = m;
+            crete = std::max (crete, m);
+        }
+        for (auto& v : onde)
+            v /= crete;
+    }
+
+    PluginProcessor& proc;
+    Selection& selection;
+    juce::String nom;
+    Tag tag = Tag::perc;
+    int nbCoups = 0;
+    std::vector<float> onde;
+    std::unique_ptr<MiniPotard> poids;
+    struct Relie
+    {
+        std::unique_ptr<MiniPotard> potard;
+        Plage& (*acces) (ReglagesSon&);
+        float echelle;
+    };
+    std::vector<Relie> potards;
+    VueEnveloppe enveloppe;
+    FiltreMini filtre;
+};
+
+//==============================================================================
+VueLanes::Colonnes VueLanes::colonnes (int largeur)
+{
+    // 0 ecoute, 1 nom, 2 onde, 3 poids, 4 enveloppe, 5 filtre, 6 pitch, 7 volume.
+    static constexpr int fixes[8] = { 24, 0, 150, 50, 300, 360, 50, 50 };
+    constexpr int ecart = 18;
+    int somme = 12;
+    for (int i = 0; i < 8; ++i)
+        somme += fixes[i] + (i > 0 ? ecart : 0);
+    const int nomLarge = std::max (120, largeur - somme - 8);
+    Colonnes col;
+    int x = 12;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (i > 0)
+            x += ecart;
+        const int w = i == 1 ? nomLarge : fixes[i];
+        col.c[i] = { x, x + w };
+        x += w;
+    }
+    return col;
+}
+
+VueLanes::VueLanes (PluginProcessor& p, Selection& s) : proc (p), selection (s)
+{
+    selection.ecouteurs.push_back ([this] {
+        for (auto& l : lanes)
+            l->repaint();
+    });
+}
+
+VueLanes::~VueLanes() = default;
+
+void VueLanes::definirLanes (const std::vector<int>& s)
+{
+    if (s == sons)
+    {
+        rafraichir();
+        return;
+    }
+    sons = s;
+    lanes.clear();
+    for (size_t k = 0; k < sons.size() && k < static_cast<size_t> (maxLanes); ++k)
+    {
+        lanes.push_back (std::make_unique<LaneSon> (proc, selection, sons[k], static_cast<int> (k)));
+        addAndMakeVisible (*lanes.back());
+    }
+    resized();
+    repaint();
+}
+
+void VueLanes::rafraichir()
+{
+    for (auto& l : lanes)
+        l->mettreAJour();
+}
+
+void VueLanes::paint (juce::Graphics& g)
+{
+    pf::look::drawPanel (g, getLocalBounds(), "Sons du fill");
+    g.setColour (c::dim);
+    g.setFont (pf::look::body (11.0f));
+    g.drawText (juce::String (static_cast<int> (lanes.size())) + u8 (" / 8 sons  ·  ") + legende,
+                getLocalBounds().reduced (pf::look::metrics::gap).removeFromTop (14).withTrimmedLeft (130), juce::Justification::centredLeft);
+    const auto col = colonnes (getWidth() - 2 * pf::look::metrics::gap);
+    const int x0 = pf::look::metrics::gap, y = pf::look::metrics::gap + 18;
+    g.setColour (c::accent.withAlpha (0.75f));
+    g.setFont (pf::look::caps (8.5f));
+    const std::pair<int, const char*> titres[] = { { 1, "Son" }, { 2, "Forme" }, { 3, "Poids" }, { 4, "Enveloppe  (A · D · R)" }, { 5, "Filtre  (coupe-bas · coupe-haut)" }, { 6, "Pitch" }, { 7, "Volume" } };
+    for (const auto& [k, t] : titres)
+        g.drawText (pf::look::upper (u8 (t)), juce::Rectangle<int> (x0 + col.c[k].getStart() - (k >= 6 || k == 3 ? 10 : 0), y, col.c[k].getLength() + (k >= 6 || k == 3 ? 20 : 0), 12),
+                    k >= 3 && k != 4 && k != 5 ? juce::Justification::centred : juce::Justification::centredLeft, false);
+    if (lanes.empty())
+    {
+        g.setColour (c::dim);
+        g.setFont (pf::look::body (13.0f));
+        g.drawText (u8 ("Pas encore de fill : Generate. Les sons du pool sont sur la page Pool."), getLocalBounds().withTrimmedTop (40), juce::Justification::centred);
+    }
+}
+
+void VueLanes::resized()
+{
+    auto inner = getLocalBounds().reduced (pf::look::metrics::gap);
+    inner.removeFromTop (36);
+    for (auto& l : lanes)
+    {
+        l->setBounds (inner.removeFromTop (hLane - 3));
+        inner.removeFromTop (3);
+    }
+}
+} // namespace pf::ui

@@ -5,7 +5,9 @@
 
 #include "Patafora.h"
 
+#include <algorithm>
 #include <functional>
+#include <vector>
 
 namespace pf::ui
 {
@@ -34,6 +36,27 @@ struct Selection
             e();
     }
 };
+
+/** Sons joues par un fill (une lane par son), ranges par tag puis par ordre du pool. Au plus maxLanes. */
+inline constexpr int maxLanes = 8;
+inline std::vector<int> lanesDuFill (const Fill& f, int nbSons, const std::function<Tag (int)>& tagDe)
+{
+    std::vector<int> l;
+    for (int i = 0; i < f.nbCoups; ++i)
+    {
+        const int s = f.coups[i].son;
+        if (s < nbSons && std::find (l.begin(), l.end(), s) == l.end())
+            l.push_back (s);
+    }
+    std::stable_sort (l.begin(), l.end(), [&tagDe] (int a, int b) {
+        const int ta = static_cast<int> (tagDe (a)), tb = static_cast<int> (tagDe (b));
+        return ta != tb ? ta < tb : a < b;
+    });
+    return l;
+}
+
+/** Couleur d'une lane : une couleur Patafora par lane (deux caisses claires ne se confondent pas). */
+inline juce::Colour couleurLane (int lane) { return pf::look::colours::track (lane); }
 
 /** Potard compact (libelle, valeur, info-bulle) : le pf::look::Knob a une taille reduite. */
 inline constexpr int petitLarge = 58, petitHaut = 74;

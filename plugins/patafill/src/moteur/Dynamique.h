@@ -60,16 +60,32 @@ private:
 };
 
 //==============================================================================
-/** Compresseur de bus, stereo lie, genou doux de 6 dB. */
+/** Compresseur de bus, stereo lie, genou doux reglable. Sans bornes de style "VCA" : seuil, ratio et temps
+    vont la ou on veut (du collage doux a l'ecrasement). */
 class Compresseur
 {
 public:
     void prepare (double sr) noexcept { fs = sr; reset(); }
     void reset() noexcept { env = 0.0f; reduction = 0.0f; }
 
-    void regle (float seuilDb, float ratio, float attaqueMs, float relacheMs) noexcept
+    /** Courbe statique : reduction de gain (dB, positive) pour un niveau d'entree (dB). Sert aussi a l'affichage. */
+    static float reductionStatique (float db, float seuilDb, float ratio, float genouDb) noexcept
+    {
+        const float p = 1.0f - 1.0f / std::max (1.0f, ratio);
+        const float d = db - seuilDb;
+        const float k = std::max (0.0f, genouDb);
+        if (d > k * 0.5f)
+            return d * p;
+        if (k > 0.0f && d > -k * 0.5f)
+            return p * (d + k * 0.5f) * (d + k * 0.5f) / (2.0f * k);
+        return 0.0f;
+    }
+
+    void regle (float seuilDb, float ratio, float attaqueMs, float relacheMs, float genouDb = 6.0f) noexcept
     {
         seuil = seuilDb;
+        ratioC = ratio;
+        genouC = genouDb;
         pente = 1.0f - 1.0f / std::max (1.0f, ratio);
         aAtt = coefTemps (fs, std::max (0.05f, attaqueMs));
         aRel = coefTemps (fs, std::max (5.0f, relacheMs));
@@ -80,23 +96,18 @@ public:
     float gain (float niveau) noexcept
     {
         env = niveau > env ? niveau : niveau + aDet * (env - niveau);
-        const float db = gainEnDb (env);
-        const float genou = 6.0f;
-        float voulu = 0.0f;
-        const float d = db - seuil;
-        if (d > genou * 0.5f)
-            voulu = d * pente;
-        else if (d > -genou * 0.5f)
-            voulu = pente * (d + genou * 0.5f) * (d + genou * 0.5f) / (2.0f * genou);
+        const float voulu = reductionStatique (gainEnDb (env), seuil, ratioC, genouC);
         const float c = voulu > reduction ? aAtt : aRel;
         reduction = voulu + c * (reduction - voulu);
         return dbEnGain (-reduction);
     }
 
     float reductionDb() const noexcept { return reduction; }
+    float niveauDb() const noexcept { return gainEnDb (env); }
 
 private:
     double fs = 48000.0;
+    float ratioC = 2.0f, genouC = 6.0f;
     float seuil = -12.0f, pente = 0.5f, aAtt = 0.0f, aRel = 0.0f, aDet = 0.0f;
     float env = 0.0f, reduction = 0.0f;
 };
@@ -127,11 +138,32 @@ private:
     float x1[2] {};
 };
 
-/** Soft clipper : polynome x - x^3/3 sature a 2/3, par antiderivee. Sortie normalisee : plafond a 1 (0 dBFS). */
+/** Clipper : soft (polynome x - x^3/3 sature a 2/3) ou hard (ecretage net), tous deux par antiderivee.
+    Sortie normalisee : plafond a 1 (0 dBFS). */
 class Clipper
 {
 public:
-    void reset() noexcept { x1[0] = x1[1] = 0.0f; }
+    void reset() noexcept { x1[0] = x1[1] = h1[0] = h1[1] = 0.0f; }
+
+    /** Courbe statique (affichage). dur : 0 = soft, 1 = hard. */
+    static float statique (float x, float dur) noexcept
+    {
+        const float s = 1.5f * f (x / 1.5f);
+        const float h = std::clamp (x, -1.0f, 1.0f);
+        return s + dur * (h - s);
+    }
+
+    /** Ecretage net par antiderivee : F(x) = x^2 / 2 dans [-1, 1], |x| - 1/2 au-dela. */
+    float traiteDur (int canal, float x) noexcept
+    {
+        const float a = h1[canal];
+        h1[canal] = x;
+        const float dx = x - a;
+        if (std::abs (dx) < 1.0e-4f)
+            return std::clamp (0.5f * (x + a), -1.0f, 1.0f);
+        auto F = [] (double v) { const double av = std::abs (v); return av <= 1.0 ? v * v * 0.5 : av - 0.5; };
+        return std::clamp (static_cast<float> ((F (x) - F (a)) / static_cast<double> (dx)), -1.0f, 1.0f);
+    }
 
     float traite (int canal, float entree) noexcept
     {
@@ -148,6 +180,7 @@ public:
     }
 
 private:
+    float h1[2] {};
     static float f (float x) noexcept
     {
         if (x >= 1.0f) return 2.0f / 3.0f;

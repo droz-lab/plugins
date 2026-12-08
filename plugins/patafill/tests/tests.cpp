@@ -34,7 +34,7 @@ bool memesCoups (const pf::Fill& a, const pf::Fill& b)
         const auto& x = a.coups[i];
         const auto& y = b.coups[i];
         if (x.tic != y.tic || x.son != y.son || x.ratchet != y.ratchet || ! egal (x.velocite, y.velocite) || ! egal (x.pitch, y.pitch)
-            || ! egal (x.coupure, y.coupure) || ! egal (x.volumeDb, y.volumeDb) || ! egal (x.envD, y.envD))
+            || ! egal (x.coupeHaut, y.coupeHaut) || ! egal (x.coupeBas, y.coupeBas) || ! egal (x.volumeDb, y.volumeDb) || ! egal (x.envD, y.envD))
             return false;
     }
     return std::memcmp (a.accents, b.accents, sizeof (float) * static_cast<size_t> (a.nbAccents)) == 0;
@@ -91,6 +91,31 @@ void testGeneration()
     }
     verifie (haut > 2 * bas, "densite : plus de coups quand elle monte", juce::String (bas / 50.0, 1) + " -> " + juce::String (haut / 50.0, 1) + " coups");
     verifie (bas / 50 <= 5, "densite basse : fill aere (1 mesure, 1/16)", juce::String (bas / 50.0, 1) + " coups en moyenne");
+
+    // Kit du fill : au plus 8 sons differents (une lane par son), meme apres mutation.
+    int maxDistincts = 0;
+    pg.densite = 1.0f;
+    pg.complexite = 1.0f;
+    pg.longueur = 3;
+    for (std::uint32_t seed = 1; seed <= 100; ++seed)
+    {
+        pf::generer (*a, pg, photo->info, seed);
+        pf::muter (*b, *a, 1.0f, pg, photo->info, seed * 7u);
+        for (const auto* f : { a.get(), b.get() })
+        {
+            bool vu[pf::maxSons] {};
+            int n = 0;
+            for (int i = 0; i < f->nbCoups; ++i)
+                if (! vu[f->coups[i].son])
+                {
+                    vu[f->coups[i].son] = true;
+                    ++n;
+                }
+            maxDistincts = std::max (maxDistincts, n);
+        }
+    }
+    verifie (maxDistincts <= pf::maxSonsFill && maxDistincts >= 5, "au plus 8 sons par fill", juce::String (maxDistincts) + " sons au plus");
+    pg = {};
 
     // Logique de batteur : la grosse caisse tombe surtout sur les temps.
     int kicks = 0, kicksTemps = 0, ratchets = 0, fantomes = 0;
@@ -334,7 +359,6 @@ void testRendu (const juce::File& dossier)
     // Premier coup sur le premier echantillon (latence du limiteur retiree).
     pf::ReglagesMaster neutre;
     neutre.clipOn = false;
-    neutre.mix = 0.0f;
     const auto n = pf::rendreFill (*f, *photo, neutre, o);
     int premier = -1;
     for (int i = 0; i < n.getNumSamples() && premier < 0; ++i)

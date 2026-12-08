@@ -1,6 +1,7 @@
 // Chaine master de Patafill, ordre fixe :
 // transient shaper -> EQ 4 bandes (CCB Rack) -> compresseur de bus -> OTT (multibande CCB Rack) -> saturation
-// -> reverb (CCB Rack) -> soft clipper -> melange sec / traite -> volume de sortie -> limiteur -> securite.
+// -> reverb (CCB Rack) -> clipper (soft / hard) -> volume de sortie -> limiteur (seuil, plafond) -> securite.
+// Mesures pour l'interface (niveaux, reductions, spectre apres l'EQ) : atomiques et file sans verrou.
 // Les reglages continus sont lisses ; chaque module s'allume et s'eteint par un fondu.
 #pragma once
 
@@ -11,6 +12,9 @@
 #include <dsp/ReverbProcessor.h>
 
 #include <droz/dsp.h>
+#include <util/ScopeTap.h>
+
+#include <atomic>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -22,20 +26,41 @@ struct ReglagesMaster
     float tsAttaque = 0.3f, tsMaintien = 0.0f;
     bool eqOn = false;
     float eqCoupeBas = 20.0f, eqB1Freq = 120.0f, eqB1Gain = 0.0f, eqB2Freq = 4000.0f, eqB2Gain = 0.0f, eqCoupeHaut = 20000.0f;
+    float eqB1Q = 0.8f, eqB2Q = 0.8f;
+    bool eqPenteBas = false, eqPenteHaut = false;
     bool compOn = false;
-    float compSeuil = -18.0f, compRatio = 4.0f, compAttaque = 10.0f, compRelache = 120.0f, compGain = 0.0f;
+    float compSeuil = -18.0f, compRatio = 4.0f, compAttaque = 10.0f, compRelache = 120.0f, compGain = 0.0f, compGenou = 6.0f;
     bool ottOn = false;
-    float ottMix = 0.4f, ottProfondeur = 0.8f;
+    float ottMix = 0.4f, ottProfondeur = 0.8f, ottTemps = 0.3f, ottEntree = 0.0f, ottSortie = 0.0f;
     bool satOn = false;
     float satDrive = 6.0f, satMix = 1.0f;
     bool revOn = false;
-    float revDuree = 1.6f, revTaille = 0.5f, revMix = 0.2f;
+    float revDuree = 1.6f, revTaille = 0.5f, revMix = 0.2f, revPredelai = 10.0f;
     bool clipOn = true;
     float clipDrive = 0.0f;
+    bool clipDur = false;
     bool limOn = true;
-    float limPlafond = -0.3f;
-    float mix = 1.0f;
+    float limPlafond = -0.3f, limSeuil = 0.0f;
     float sortieDb = 0.0f;
+};
+
+/** Mesures publiees par le fil audio pour les ecrans des effets (cretes en dB, maintenues jusqu'a la lecture). */
+struct Mesures
+{
+    std::atomic<float> compEntree { -100.0f }, compReduction { 0.0f };
+    std::atomic<float> clipEntree { -100.0f }, limEntree { -100.0f }, limReduction { 0.0f }, sortie { -100.0f };
+    std::atomic<float> ottBandes[3] { { 0.0f }, { 0.0f }, { 0.0f } };
+    ccb::ScopeTap spectre { 1 << 14 }; // signal apres l'EQ
+
+    /** Lit une crete et la remet au plancher (l'interface lit ~30 fois par seconde). */
+    static float prendre (std::atomic<float>& a, float plancher) noexcept { return a.exchange (plancher); }
+    static void garder (std::atomic<float>& a, float v) noexcept
+    {
+        float x = a.load (std::memory_order_relaxed);
+        while (v > x && ! a.compare_exchange_weak (x, v, std::memory_order_relaxed))
+        {
+        }
+    }
 };
 
 class Master
@@ -47,6 +72,8 @@ public:
     void reset();
     /** Traite g et d (n echantillons) en place. */
     void process (float* g, float* d, int n, const ReglagesMaster& r) noexcept;
+    /** Mesures pour l'interface (nul : pas de mesure, rendu hors ligne). */
+    void mesurer (Mesures* m) noexcept { mesures = m; }
     int latence() const noexcept { return limiteur.latence(); }
 
     float reductionComp() const noexcept { return comp.reductionDb(); }
@@ -62,7 +89,6 @@ private:
 
     double sr = 48000.0;
     int maxBloc = 512;
-    juce::AudioBuffer<float> sec, travail;
 
     TransientShaper shaper;
     ccb::EqProcessor eq { "eq_" };
@@ -73,6 +99,7 @@ private:
     Clipper clipper;
     Limiteur limiteur;
 
-    Lisse onTs, onComp, onSat, onClip, tsA, tsM, compGain, satDrive, satMix, clipDrive, mix, sortie, plafond;
+    Lisse onTs, onComp, onSat, onClip, tsA, tsM, compGain, satDrive, satMix, clipDrive, clipDur, sortie, plafond, seuilLim;
+    Mesures* mesures = nullptr;
 };
 } // namespace pf

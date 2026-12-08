@@ -1,7 +1,7 @@
 # Patafill
 
 Générateur de fills de batterie (VST3, instrument). Une note MIDI lance un fill calé sur le tempo de Live,
-joué à partir des sons que tu glisses dans le plugin, puis passé dans une chaîne master. Le bouton DRAG
+joué à partir des sons que tu glisses dans le plugin, puis passé dans une chaîne master. Le bouton BOUNCE · DRAG
 sort le fill en fichier WAV à glisser dans l'arrangement.
 
 ## 1. L'installer
@@ -27,75 +27,89 @@ Installe-le, relance Live.
 ## 2. Premier fill en une minute
 
 1. Glisse Patafill sur une piste MIDI. Le pool contient déjà le kit d'usine : 18 sons tirés des boucles de yoy.
-2. Clique **Generate** : un fill apparaît dans la grille et tu l'entends (prévisualisation).
+2. Clique **Generate** : un fill apparaît dans le break et tu l'entends (prévisualisation).
 3. Dans un clip, pose une note (n'importe laquelle) là où le fill doit partir. Lance la lecture.
 4. Tourne **Densité** et **Complexité**, reclique Generate jusqu'à ce que ça te plaise, puis **Lock**.
 
 ## 3. La fenêtre
 
-Deux pages, au choix en haut à droite : **Fill** (le fill et les sons) et **Effets** (la chaîne master).
-La barre d'outils reste visible sur les deux pages.
+Trois pages, au choix en haut à droite : **Pool** (tous tes sons), **Fill** (le break et ses sons) et
+**Effets** (la chaîne master). La barre d'outils reste visible sur les trois.
 
 **Barre d'outils**
 - **Generate** : nouveau fill (nouvelle seed). **Écouter** : rejoue le fill.
 - **Mutate** : change une partie du fill, selon le réglage Mutation.
-- **Lock** : fige le fill. Generate et la grille sont bloqués.
+- **Lock** : fige le fill. Generate et l'édition du break sont bloqués.
 - **Seed** : le numéro du fill. Tape un numéro et Entrée pour retrouver exactement le même fill.
 - **< >** : historique des 50 derniers fills (annuler, refaire).
 - **Mode** :
   - « Nouveau fill à chaque note » : chaque note MIDI joue un fill neuf ;
   - « Rejouer le fill courant » : chaque note rejoue le même fill.
-- **DRAG** : maintiens et glisse vers l'arrangement. Le WAV est rendu au tempo du projet, chaîne master comprise.
-  - Case « Queue » : garde la fin de la reverb.
-  - Nom du fichier : `Patafill_<longueur>_<bpm>bpm_seed<n>.wav`, rangé dans le dossier temporaire de Windows,
-    sous-dossier Patafill.
 - **Sauver / Charger** : presets `.patafill`. La case « Avec le pool » range aussi les sons.
+
+### Page Pool
+
+Une carte par son, avec sa vraie forme d'onde :
+- clic sur la forme d'onde (ou le triangle) : écouter ; **X** : supprimer ;
+- **Tag** (Kick, Snare, Tom, Hat, Cymbale, Perc, trouvé tout seul, modifiable) et **Type** (One-shot ou Boucle) ;
+- **Poids** : la barre se glisse, probabilité d'être tiré (0 % = jamais) ; **Exclu** : jamais tiré ;
+- boucle : les ciseaux (ou double-clic sur sa forme d'onde) ouvrent l'éditeur de coupes : glisser une coupe la
+  déplace, double-clic en ajoute une, clic droit la retire, « Redécouper » recommence.
+- pastille cyan : le son joue dans le fill en cours.
+
+Ajouter des sons : glisse des WAV, AIFF, FLAC ou MP3 n'importe où sur la page (ou **Ajouter**). Une boucle est
+découpée sur ses attaques. **Vider** retire tout, **Kit usine** remet les 18 sons d'origine. Limites : 64 sons et
+60 secondes d'audio (30 s par fichier). Le pool est rangé dans le projet Live.
 
 ### Page Fill
 
-**Grille** (en haut à gauche)
-- Une ligne par type de son. Clic dans une case vide : ajoute un coup.
-- Clic sur un coup : le choisit (sa ligne s'éclaire dans le tableau des sons). Glisser vers le haut ou le bas : vélocité.
-- Double-clic : supprime le coup. Clic droit : changer de son, ratchet, écouter, retirer.
-- La ligne Accents en bas se redessine à la souris.
+**Break** (en haut) : le fill en forme d'onde, tel qu'il sonne (chaîne master comprise). Il se redessine à
+chaque réglage : tu vois l'effet d'un filtre, d'une enveloppe ou du compresseur. Au-dessus, une pastille par
+coup, dans la couleur de son son. À la souris :
+- glisser une pastille à gauche ou à droite : déplace le coup (calé sur la grille) ;
+- la lâcher sur un autre coup : les deux s'intervertissent ;
+- glisser vers le haut ou le bas (ou Alt + glisser) : vélocité ;
+- **Shift + clic** : un ratchet de plus (2, 3, 4 puis retour à 1) ; **Ctrl + clic** : un de moins ;
+- double-clic sur un coup : le retire ; double-clic dans le vide : ajoute un coup du son choisi ;
+- clic droit : changer de son, ratchet, ghost note, écouter, retirer.
 
-**Génération** (en haut à droite) : Densité, Complexité, Swing, Ratchets (probabilité), Vélocité (0 % = la
-vélocité de la note est ignorée), Mutation, Grille, Longueur, Ratchets max.
+**BOUNCE · DRAG** (dans le cadre du break) : maintiens et glisse vers l'arrangement. Le WAV est rendu au tempo
+du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb. Fichier
+`Patafill_<longueur>_<bpm>bpm_seed<n>.wav`, dans le dossier temporaire de Windows, sous-dossier Patafill.
 
-**Sons** (en bas) : une ligne par son, comme une boîte à rythmes. De gauche à droite :
-- le triangle fait écouter le son ; la miniature montre sa forme ; puis son nom ;
-- **Tag** (Kick, Snare, Tom, Hat, Cymbale, Perc, trouvé tout seul, modifiable) et **Type** (One-shot ou Boucle) ;
-- **Poids** : probabilité d'être tiré (0 % = jamais) ;
-- **Enveloppe** : la forme du volume. Glisse ses points (attaque, maintien, fin) ;
-- **Pitch**, **Filtre** (LP / HP / BP, coupure, résonance), **Transient** (attaque, corps),
-  **Env. de pitch** (quantité, durée), **Volume** ;
-- **Exclu** : le son reste mais n'est jamais tiré ; les ciseaux (boucles) ; **X** retire le son.
+**Génération** (en haut à droite) :
+- le carré : Densité (gauche-droite) et Complexité (bas-haut), à glisser ensemble ;
+- les arcs : Ratchets (probabilité), Vélocité (0 % = la vélocité de la note est ignorée), Mutation ;
+- le rail : Swing ; les cases : Grille, Longueur, Ratchet max.
+
+**Sons du fill** (en bas) : seulement les sons joués par ce fill, 8 au plus. Par son :
+- triangle : écouter ; miniature de sa forme ; **Poids** ;
+- **Enveloppe** : glisse ses points (attaque, maintien, fin) ;
+- **Filtre** : deux points à glisser, coupe-bas et coupe-haut ;
+- **Pitch**, **Volume**.
 
 Chaque réglage a une valeur de base **et une plage de hasard**, tirée à chaque génération :
 - glisser : la valeur ;
-- clic droit glissé (ou Alt + glisser) : la plage de hasard, dessinée en anneau autour du potard ;
+- clic droit glissé (ou Alt + glisser) : la plage de hasard ;
 - double-clic : valeur par défaut ; Alt + double-clic : plus de hasard ;
-- survoler un potard affiche sa valeur.
-
-Ajouter des sons : glisse des WAV, AIFF, FLAC ou MP3 sur le tableau (ou bouton Ajouter). Une boucle est
-découpée sur ses attaques, chaque tranche devient une ligne. Les ciseaux (ou un clic sur sa miniature)
-ouvrent la boucle : glisser une coupe la déplace, double-clic en ajoute une, clic droit la retire,
-« Redécouper » recommence avec la sensibilité choisie. Le compteur montre la place prise : 64 sons et
-60 secondes d'audio au plus (30 s par fichier). Le pool est rangé dans le projet Live.
+- survoler affiche la valeur.
 
 ### Page Effets
 
-La chaîne master, dans l'ordre du signal (les flèches le montrent), chaque module avec son interrupteur :
-1. Transient
-2. EQ (Graves, deux cloches, Aigus)
-3. Compresseur
-4. OTT (Mix, Force)
-5. Saturation
-6. Reverb
-7. Clipper
-8. Limiteur
+La chaîne master, dans l'ordre du signal, chaque module avec son interrupteur et son écran. Sur un écran :
+glisser une poignée, Shift pour aller fin, molette (ou Alt + glisser) pour le troisième réglage, double-clic
+pour revenir au défaut.
+1. **Transient** : un point (attaque, maintien) sur la forme d'un coup.
+2. **EQ** : quatre points sur le spectre (coupe-bas, deux cloches, coupe-haut) ; molette = largeur ou pente.
+3. **Compresseur** : la courbe ; le point du seuil (molette = genou) et celui du ratio. Sans limites de VCA.
+4. **OTT** : mêmes réglages que dans le CCB Rack ; barres par bande (cyan = remonté, rose = réduit).
+5. **Saturation** : la courbe de transfert ; le point règle le drive (molette = mix).
+6. **Reverb** : un point durée / taille ; molette = pré-délai.
+7. **Clipper** : le niveau qui arrive face au seuil (rouge au-dessus) ; cases **SOFT / HARD**.
+8. **Limiteur** : vue-mètre vertical ; descends le seuil pour pousser le niveau ; molette = plafond.
 
-Le plafond du limiteur ne dépasse jamais 0 dBFS. Mix (sec / traité) et Sortie à droite.
+À droite, **Sortie** : fader vertical avec le niveau de sortie dedans. Le plafond du limiteur ne dépasse
+jamais 0 dBFS.
 
 Tous les réglages de Génération et des Effets sont automatisables dans Live.
 

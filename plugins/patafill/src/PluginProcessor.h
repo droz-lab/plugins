@@ -99,6 +99,10 @@ public:
 
     juce::String dernierMessage;
 
+    /** Mesures de la chaine master (ecrans de la page Effets). */
+    pf::Mesures mesures;
+    double frequence() const { return sampleRateCourant; }
+
 private:
     void publierPhoto();
     void appliquerRemap (const pf::Pool::Remap& r);

@@ -24,22 +24,16 @@ struct Plage
 };
 
 /** Reglages propres a un son du pool. Unites :
-    pitch en demi-tons (largeur = ecart type de la gaussienne), coupure en Hz (alea en octaves), resonance en Q,
-    transient shaper de -1 a 1, enveloppe en ms (alea en fraction : 0,5 = +/- 50 %), enveloppe de pitch en
-    demi-tons et en ms, volume en dB. */
+    pitch en demi-tons (largeur = ecart type de la gaussienne), coupe-bas et coupe-haut en Hz (alea en octaves),
+    enveloppe en ms (alea en fraction : 0,5 = +/- 50 %), volume en dB. */
 struct ReglagesSon
 {
     Plage pitch { 0.0f, 0.0f };
-    int filtreMode = 0; // 0 passe-bas, 1 passe-haut, 2 passe-bande
-    Plage coupure { 20000.0f, 0.0f };
-    Plage reso { 0.7f, 0.0f };
-    Plage tsAttaque { 0.0f, 0.0f };
-    Plage tsMaintien { 0.0f, 0.0f };
+    Plage coupeBas { 20.0f, 0.0f };
+    Plage coupeHaut { 20000.0f, 0.0f };
     Plage envA { 0.0f, 0.0f };
     Plage envD { 4000.0f, 0.0f };
     Plage envR { 60.0f, 0.0f };
-    Plage pitchEnv { 0.0f, 0.0f };
-    Plage pitchEnvDuree { 80.0f, 0.0f };
     Plage volume { 0.0f, 0.0f };
 };
 
@@ -48,15 +42,14 @@ namespace bornes
 {
 inline constexpr float pitchMax = 12.0f, largeurMax = 12.0f;
 inline constexpr float coupureMin = 20.0f, coupureMax = 20000.0f, coupureAleaMax = 4.0f;
-inline constexpr float resoMin = 0.5f, resoMax = 10.0f;
 inline constexpr float envAMax = 200.0f, envDMin = 5.0f, envDMax = 4000.0f, envRMin = 2.0f, envRMax = 2000.0f;
-inline constexpr float pitchEnvMax = 24.0f, pitchEnvDureeMin = 5.0f, pitchEnvDureeMax = 1000.0f;
 inline constexpr float volumeMin = -48.0f, volumeMax = 12.0f;
 } // namespace bornes
 
 //==============================================================================
 // Pool vu par le generateur : seulement ce qui sert a choisir les sons.
 inline constexpr int maxSons = 64;
+inline constexpr int maxSonsFill = 8; // sons differents dans un fill genere (lisible : une lane par son)
 
 struct InfoSon
 {
@@ -87,13 +80,12 @@ struct Coup
     std::int16_t duree = 6; // duree de sa case, en tics (les ratchets s'y repartissent)
     std::uint8_t son = 0;   // index dans le pool
     std::uint8_t ratchet = 1; // 1 a 4 coups sur la case
-    std::uint8_t filtreMode = 0;
     std::uint8_t fantome = 0; // ghost note
     float velocite = 0.8f;  // 0..1, avant la courbe d'accents
 
     // Tirages
-    float pitch = 0.0f, coupure = 20000.0f, reso = 0.7f, tsA = 0.0f, tsM = 0.0f;
-    float envA = 0.0f, envD = 4000.0f, envR = 60.0f, pitchEnv = 0.0f, pitchEnvDuree = 80.0f, volumeDb = 0.0f;
+    float pitch = 0.0f, coupeBas = 20.0f, coupeHaut = 20000.0f;
+    float envA = 0.0f, envD = 4000.0f, envR = 60.0f, volumeDb = 0.0f;
 };
 
 struct Fill

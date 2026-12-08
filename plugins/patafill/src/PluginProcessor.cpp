@@ -43,6 +43,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     sampleRateCourant = sampleRate > 0.0 ? sampleRate : 48000.0;
     lecteur.prepare (sampleRateCourant);
     master.prepare (sampleRateCourant, std::max (16, samplesPerBlock));
+    master.mesurer (&mesures);
     setLatencySamples (master.latence());
 }
 

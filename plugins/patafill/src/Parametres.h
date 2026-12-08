@@ -31,15 +31,23 @@ inline constexpr const char* eqB1Gain = "eq_b1_gain";
 inline constexpr const char* eqB2Freq = "eq_b2_freq";
 inline constexpr const char* eqB2Gain = "eq_b2_gain";
 inline constexpr const char* eqCoupeHaut = "eq_coupe_haut";
+inline constexpr const char* eqB1Q = "eq_b1_q";
+inline constexpr const char* eqB2Q = "eq_b2_q";
+inline constexpr const char* eqPenteBas = "eq_pente_bas";
+inline constexpr const char* eqPenteHaut = "eq_pente_haut";
 inline constexpr const char* compOn = "comp_on";
 inline constexpr const char* compSeuil = "comp_seuil";
 inline constexpr const char* compRatio = "comp_ratio";
 inline constexpr const char* compAttaque = "comp_attaque";
 inline constexpr const char* compRelache = "comp_relache";
 inline constexpr const char* compGain = "comp_gain";
+inline constexpr const char* compGenou = "comp_genou";
 inline constexpr const char* ottOn = "ott_on";
 inline constexpr const char* ottMix = "ott_mix";
 inline constexpr const char* ottProfondeur = "ott_profondeur";
+inline constexpr const char* ottTemps = "ott_temps";
+inline constexpr const char* ottEntree = "ott_entree";
+inline constexpr const char* ottSortie = "ott_sortie";
 inline constexpr const char* satOn = "sat_on";
 inline constexpr const char* satDrive = "sat_drive";
 inline constexpr const char* satMix = "sat_mix";
@@ -47,11 +55,13 @@ inline constexpr const char* revOn = "rev_on";
 inline constexpr const char* revDuree = "rev_duree";
 inline constexpr const char* revTaille = "rev_taille";
 inline constexpr const char* revMix = "rev_mix";
+inline constexpr const char* revPredelai = "rev_predelai";
 inline constexpr const char* clipOn = "clip_on";
 inline constexpr const char* clipDrive = "clip_drive";
+inline constexpr const char* clipDur = "clip_dur";
 inline constexpr const char* limOn = "lim_on";
 inline constexpr const char* limPlafond = "lim_plafond";
-inline constexpr const char* mix = "mix";
+inline constexpr const char* limSeuil = "lim_seuil";
 inline constexpr const char* sortie = "sortie";
 } // namespace pf::ids
 
@@ -80,6 +90,7 @@ private:
     std::atomic<float>*densiteP, *complexiteP, *swingP, *grilleP, *longueurP, *ratchetP, *ratchetMaxP, *modeP, *verrouP, *veloP, *mutationP;
     std::atomic<float>*tsOnP, *tsAP, *tsMP, *eqOnP, *eqLcP, *eqB1fP, *eqB1gP, *eqB2fP, *eqB2gP, *eqHcP, *compOnP, *compSeuilP,
         *compRatioP, *compAttP, *compRelP, *compGainP, *ottOnP, *ottMixP, *ottProfP, *satOnP, *satDriveP, *satMixP, *revOnP,
-        *revDureeP, *revTailleP, *revMixP, *clipOnP, *clipDriveP, *limOnP, *limPlafondP, *mixP, *sortieP;
+        *revDureeP, *revTailleP, *revMixP, *clipOnP, *clipDriveP, *limOnP, *limPlafondP, *sortieP;
+    std::atomic<float>*eqB1qP, *eqB2qP, *eqPbP, *eqPhP, *compGenouP, *ottTempsP, *ottEntreeP, *ottSortieP, *revPreP, *clipDurP, *limSeuilP;
 };
 } // namespace pf

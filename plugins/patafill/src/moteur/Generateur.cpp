@@ -133,16 +133,14 @@ void tirerReglages (Coup& c, const ReglagesSon& r, std::uint32_t graine) noexcep
     rng.seed (graine);
     // Pitch : gaussienne centree sur la base ; la largeur est l'ecart type. Le plus souvent pres du centre.
     c.pitch = std::clamp (r.pitch.base + std::max (0.0f, r.pitch.alea) * 0.5f * gauss (rng), -b::pitchMax, b::pitchMax);
-    c.filtreMode = static_cast<std::uint8_t> (std::clamp (r.filtreMode, 0, 2));
-    c.coupure = std::clamp (r.coupure.base * std::exp2 (r.coupure.alea * rng.bi()), b::coupureMin, b::coupureMax);
-    c.reso = uniformeAutour (rng, r.reso, b::resoMin, b::resoMax);
-    c.tsA = uniformeAutour (rng, r.tsAttaque, -1.0f, 1.0f);
-    c.tsM = uniformeAutour (rng, r.tsMaintien, -1.0f, 1.0f);
+    // Coupures : en octaves autour de la base ; un filtre grand ouvert sans hasard reste grand ouvert.
+    c.coupeBas = std::clamp (r.coupeBas.base * std::exp2 (r.coupeBas.alea * rng.bi()), b::coupureMin, b::coupureMax);
+    c.coupeHaut = std::clamp (r.coupeHaut.base * std::exp2 (r.coupeHaut.alea * rng.bi()), b::coupureMin, b::coupureMax);
+    if (c.coupeHaut < c.coupeBas)
+        c.coupeHaut = c.coupeBas;
     c.envA = std::clamp (r.envA.base + r.envA.alea * b::envAMax * 0.5f * rng.bi(), 0.0f, b::envAMax);
     c.envD = proportionnel (rng, r.envD, b::envDMin, b::envDMax);
     c.envR = proportionnel (rng, r.envR, b::envRMin, b::envRMax);
-    c.pitchEnv = uniformeAutour (rng, r.pitchEnv, -b::pitchEnvMax, b::pitchEnvMax);
-    c.pitchEnvDuree = proportionnel (rng, r.pitchEnvDuree, b::pitchEnvDureeMin, b::pitchEnvDureeMax);
     c.volumeDb = uniformeAutour (rng, r.volume, b::volumeMin, b::volumeMax);
 }
 
@@ -224,6 +222,67 @@ Tag repli (Tag t, const bool dispo[nbTags]) noexcept
     return t;
 }
 
+/** Kit du fill : au plus maxSonsFill sons tirables, un par role d'abord, puis surtout toms et caisses.
+    `deja` (peut etre nul) : sons gardes d'office (ceux d'un fill qu'on mute). */
+void restreindre (InfoPool& p, droz::Rng& rng, const bool* deja) noexcept
+{
+    int nb = 0;
+    for (int i = 0; i < p.nb; ++i)
+        nb += p.sons[i].tirable ? 1 : 0;
+    if (nb <= maxSonsFill)
+        return;
+    bool garde[maxSons] {};
+    int pris = 0;
+    if (deja != nullptr)
+        for (int i = 0; i < p.nb && pris < maxSonsFill; ++i)
+            if (deja[i] && p.sons[i].tirable)
+            {
+                garde[i] = true;
+                ++pris;
+            }
+    // Tirage parmi les sons pas encore pris d'un tag (selon les poids).
+    auto prendre = [&p, &garde, &pris, &rng] (Tag t) {
+        if (pris >= maxSonsFill)
+            return;
+        InfoPool& q = p;
+        float total = 0.0f;
+        for (int i = 0; i < q.nb; ++i)
+            if (q.sons[i].tirable && ! garde[i] && q.sons[i].tag == t)
+                total += q.sons[i].poids;
+        if (total <= 0.0f)
+            return;
+        float x = rng.uni() * total;
+        for (int i = 0; i < q.nb; ++i)
+            if (q.sons[i].tirable && ! garde[i] && q.sons[i].tag == t)
+            {
+                x -= q.sons[i].poids;
+                if (x < 0.0f || i == q.nb - 1)
+                {
+                    garde[i] = true;
+                    ++pris;
+                    return;
+                }
+            }
+    };
+    auto aDeja = [&p, &garde] (Tag t) {
+        for (int i = 0; i < p.nb; ++i)
+            if (garde[i] && p.sons[i].tag == t)
+                return true;
+        return false;
+    };
+    static const Tag roles[] = { Tag::snare, Tag::kick, Tag::tom, Tag::hat, Tag::cymbale, Tag::perc };
+    for (auto t : roles)
+        if (! aDeja (t))
+            prendre (t);
+    static const Tag suite[] = { Tag::tom, Tag::snare, Tag::tom, Tag::kick, Tag::perc, Tag::hat, Tag::tom, Tag::snare };
+    for (int tour = 0; tour < 3 && pris < maxSonsFill; ++tour)
+        for (auto t : suite)
+            prendre (t);
+    for (int i = 0; i < p.nb; ++i)
+        if (! garde[i])
+            p.sons[i].tirable = false;
+}
+
 void remplirAccents (Fill& f, droz::Rng& rng, int ticsTps) noexcept
 {
     f.nbAccents = std::min (maxAccents, std::max (1, f.tics / f.caseTics));
@@ -246,10 +305,16 @@ void remplirAccents (Fill& f, droz::Rng& rng, int ticsTps) noexcept
 }
 } // namespace
 
-void generer (Fill& f, const ParamsGen& p, const InfoPool& pool, std::uint32_t seed) noexcept
+void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uint32_t seed) noexcept
 {
     droz::Rng rng;
     rng.seed (melange (seed, 0x51u));
+    InfoPool pool = poolComplet;
+    {
+        droz::Rng rk;
+        rk.seed (melange (seed, 0x8Bu));
+        restreindre (pool, rk, nullptr);
+    }
 
     const float densite = std::clamp (p.densite, 0.0f, 1.0f);
     const float complexite = std::clamp (p.complexite, 0.0f, 1.0f);
@@ -437,8 +502,18 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& pool, std::uint32_t s
     remplirAccents (f, rng, ticsTps);
 }
 
-void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const InfoPool& pool, std::uint32_t graine) noexcept
+void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const InfoPool& poolComplet, std::uint32_t graine) noexcept
 {
+    InfoPool pool = poolComplet;
+    {
+        bool deja[maxSons] {};
+        for (int i = 0; i < in.nbCoups; ++i)
+            if (in.coups[i].son < maxSons)
+                deja[in.coups[i].son] = true;
+        droz::Rng rk;
+        rk.seed (melange (in.seed ^ graine, 0x8Bu));
+        restreindre (pool, rk, deja);
+    }
     f = in;
     f.mutation = graine ? graine : 1u;
     droz::Rng rng;

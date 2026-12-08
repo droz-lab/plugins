@@ -36,17 +36,12 @@ juce::ValueTree fillEnArbre (const Fill& f)
         t.setProperty ("ratchet", c.ratchet, nullptr);
         t.setProperty ("fantome", c.fantome, nullptr);
         t.setProperty ("vel", c.velocite, nullptr);
-        t.setProperty ("filtre", c.filtreMode, nullptr);
         t.setProperty ("pitch", c.pitch, nullptr);
-        t.setProperty ("coupure", c.coupure, nullptr);
-        t.setProperty ("reso", c.reso, nullptr);
-        t.setProperty ("ts_a", c.tsA, nullptr);
-        t.setProperty ("ts_m", c.tsM, nullptr);
+        t.setProperty ("cb", c.coupeBas, nullptr);
+        t.setProperty ("ch", c.coupeHaut, nullptr);
         t.setProperty ("env_a", c.envA, nullptr);
         t.setProperty ("env_d", c.envD, nullptr);
         t.setProperty ("env_r", c.envR, nullptr);
-        t.setProperty ("penv", c.pitchEnv, nullptr);
-        t.setProperty ("penv_d", c.pitchEnvDuree, nullptr);
         t.setProperty ("vol", c.volumeDb, nullptr);
         v.appendChild (t, nullptr);
     }
@@ -82,17 +77,23 @@ bool fillDepuis (const juce::ValueTree& v, Fill& f, int nbSons)
         c.ratchet = static_cast<std::uint8_t> (std::clamp (static_cast<int> (t.getProperty ("ratchet", 1)), 1, 4));
         c.fantome = static_cast<std::uint8_t> (static_cast<int> (t.getProperty ("fantome", 0)) != 0);
         c.velocite = fini (t.getProperty ("vel", 0.8f), 0.8f, 0.0f, 1.0f);
-        c.filtreMode = static_cast<std::uint8_t> (std::clamp (static_cast<int> (t.getProperty ("filtre", 0)), 0, 2));
         c.pitch = fini (t.getProperty ("pitch", 0.0f), 0.0f, -12.0f, 12.0f);
-        c.coupure = fini (t.getProperty ("coupure", 20000.0f), 20000.0f, 20.0f, 20000.0f);
-        c.reso = fini (t.getProperty ("reso", 0.7f), 0.7f, 0.5f, 10.0f);
-        c.tsA = fini (t.getProperty ("ts_a", 0.0f), 0.0f, -1.0f, 1.0f);
-        c.tsM = fini (t.getProperty ("ts_m", 0.0f), 0.0f, -1.0f, 1.0f);
+        if (t.hasProperty ("cb") || ! t.hasProperty ("coupure"))
+        {
+            c.coupeBas = fini (t.getProperty ("cb", 20.0f), 20.0f, 20.0f, 20000.0f);
+            c.coupeHaut = fini (t.getProperty ("ch", 20000.0f), 20000.0f, 20.0f, 20000.0f);
+        }
+        else
+        {
+            // Ancien format : filtre a mode.
+            const float f = fini (t.getProperty ("coupure", 20000.0f), 20000.0f, 20.0f, 20000.0f);
+            const int mode = std::clamp (static_cast<int> (t.getProperty ("filtre", 0)), 0, 2);
+            c.coupeBas = mode == 1 ? f : (mode == 2 ? std::max (20.0f, f * 0.5f) : 20.0f);
+            c.coupeHaut = mode == 0 ? f : (mode == 2 ? std::min (20000.0f, f * 2.0f) : 20000.0f);
+        }
         c.envA = fini (t.getProperty ("env_a", 0.0f), 0.0f, 0.0f, 200.0f);
         c.envD = fini (t.getProperty ("env_d", 4000.0f), 4000.0f, 5.0f, 4000.0f);
         c.envR = fini (t.getProperty ("env_r", 60.0f), 60.0f, 2.0f, 2000.0f);
-        c.pitchEnv = fini (t.getProperty ("penv", 0.0f), 0.0f, -24.0f, 24.0f);
-        c.pitchEnvDuree = fini (t.getProperty ("penv_d", 80.0f), 80.0f, 5.0f, 1000.0f);
         c.volumeDb = fini (t.getProperty ("vol", 0.0f), 0.0f, -48.0f, 12.0f);
         n.coups[n.nbCoups++] = c;
     }
