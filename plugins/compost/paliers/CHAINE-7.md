@@ -49,9 +49,19 @@ quand le son change, FICHE.md et NOTES.md dans la meme PR, version au patch suiv
 
 ## Etapes (dans l'ordre)
 
-- **BA** (fx/compost-epuration-2) : seconde tranche de l'epuration, d'apres l'annotation de Fx sur la maquette (et
-  seulement elle) ; titres du bandeau des motifs lisibles avec sept roles ; captures avant / apres a 75, 100, 150 %, chef
-  et pupitre. Sans retour de Fx : etape sautee, notee.
+- **BA** (revise le 08/12 : le retour de Fx est arrive, `PALIER-5.md` section 8 ; la refonte est decoupee en trois
+  etapes, une PR chacune, captures avant / apres a 75, 100, 150 %, chef et pupitre, comparees a la maquette) :
+  - **BA1** (fx/compost-epuration-entete) : en-tete d'une ligne (Chef | Pupitre + bulle, Joue avec "Tous les roles",
+    Changements, Taille, Ecoute, Preferences), intitules au-dessus, curseurs a cases, menus a fleche en colonnes au-dela
+    de 10 choix, macros (page Libre, de, annuler), mode Assigner (MIDI learn : cadrer hote ou plugin, ecrire la regle),
+    tailles de texte (11 points au moins).
+  - **BA2** (fx/compost-epuration-partition) : partition (figures, hampes et ligatures, cle, armure, 4/4, fond noir ou
+    papier), code couleur des sept voix, voix seule en grand, M / S, croix a gauche, Ajouter une voix, Clip au bout de
+    la portee, notes contenues dans leur portee. Le test des 5 taches (section 8) passe avant si une personne est
+    disponible ; sinon noter qu'il reste a faire.
+  - **BA3** (fx/compost-epuration-panneaux) : ligne Morceau (Tonalite, Progression) et ligne Parties (Forme a gauche),
+    banque en panneau flottant (Presets "n / N", Part), case en panneau flottant, palette toujours depliee, bandeau des
+    sept voix crante, pupitre aligne sur le chef.
 - **BB** (fx/compost-grille-texte) : grille texte en degres (question 2). Moteur : lire et ecrire une grille ("i VI III
   VII | iv V", barres, "." et "%", chiffrage classique et moderne, emprunts "V/V", renversements), erreurs nommees
   (position, attendu) ; recette : champ `grille` equivalent a `sections[].progression` ; ligne de commande `--grille`.
@@ -82,8 +92,10 @@ quand le son change, FICHE.md et NOTES.md dans la meme PR, version au patch suiv
   FIN DE CHAINE : bilan des questions, CHAINE-8.md, fiche Regis, notification a Fx (trois lignes, dont : couper le
   veilleur).
 
-## Taches planifiees de la chaine 7
+## Taches planifiees de la chaine 7 (creees le 08/12 vers 0 h 50 depuis la conversation DROZ LAB)
 
-A creer depuis la conversation DROZ LAB quand Fx lance la chaine (comme la chaine 6 : une tache par etape, sans heure,
-et un veilleur toutes les heures qui lance la premiere etape sans PR fusionnee). Le veilleur de la chaine 6 est a couper
-d'abord.
+Deux taches, en approbation automatique : "Compost chaine 7, etape" (trig_01459FzXLAdNEHFi1AFvZh61, sans heure : elle
+prend la premiere etape sans PR fusionnee, BA1 a BH, avec verrou et garde d'ordre) et "Compost chaine 7, veilleur"
+(trig_01BrQWnB8NYYnFRbzDvwQEku, toutes les heures a la 51e minute : il declenche la tache d'etape quand la premiere
+etape sans PR fusionnee n'a pas de branche ou plus de commit depuis 4 heures ; deux reprises = notification a Fx).
+Plus de veilleur de la chaine 6 a couper : il n'existait plus. A couper par Fx a la fin de la chaine (BH le rappelle).

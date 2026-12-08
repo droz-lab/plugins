@@ -457,3 +457,12 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
 - 8 b : Ecoute a 0 % par defaut.
 - 9 a : la Sortie "4 voix" sort tous les roles poses, renommee "Tous les roles".
 - 10 b : le veilleur ne lance plus d'etape apres le dimanche 06/12 a 14 h (Paris).
+
+## Annotations de Fx sur la maquette epuree (2026-12-07 et 08, conv. et commentaires de l'artefact)
+
+- Detail complet : `paliers/PALIER-5.md`, section 8 ; il remplace les questions de la section 6 partout ou il tranche.
+- "Je trouve ca deja bien" ; il a valide les propositions de Claude en deux fois ("applique tout") : coherence des
+  menus, orange reserve, preferences, sept voix, case flottante, M / S, cle et armure, vraies progressions, pupitre
+  aligne, textes plus grands, mode Assigner MIDI, test des 5 taches, decoupage de BA en BA1 a BA3.
+- A garde : macros visibles meme non assignees, palette toujours depliee, Forme juste a gauche des parties.
+
