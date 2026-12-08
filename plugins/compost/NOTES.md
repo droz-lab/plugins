@@ -3,6 +3,12 @@
 Responsable : fx
 
 
+> 0.1.44 (08/12) : rien de neuf, la sortie de BA4 et BH ensemble. BA4 (PR 213, autre session) et BH (PR 212) sont
+> parties toutes les deux en 0.1.43 a un quart d'heure d'ecart : la sortie 0.1.43 compile BA4 seule, sans la
+> micro-tonalite. Les deux reunies passent tous les tests (Compost_routage_tests, Linux, 0 echec). Lecon dans
+> docs/PIEGES.md n'est pas ajoutee ici (fichier commun) : deux sessions sur le meme plugin doivent se verifier la version
+> de main juste avant la PR.
+>
 > Fin de la chaine 7 (08/12, Compost 0.1.43, moteur 0.36.0) : BA1 a BA3 (interface epuree), BB (grille texte), BC et
 > BD (application autonome), BE (retouches faites dans Live), BF (presets), BG (OSC), BH (micro-tonalite). Suite :
 > `paliers/CHAINE-8.md` (5 questions pour Fx, a lancer depuis la conversation DROZ LAB ; couper les deux taches de la
