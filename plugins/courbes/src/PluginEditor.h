@@ -484,6 +484,12 @@ private:
     juce::Label nomPas;
     // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.
     panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
+    // Retouches : Sortie CC dans une carte ouverte par une icone en bas a droite ; schemas de l'ecosysteme.
+    panneaux::BoutonIcone boutonSortie { panneaux::BoutonIcone::sortie };
+    panneaux::FondPanneau fondSortie;
+    panneaux::EmblemeEco emblemeEco { panneaux::EmblemeEco::ecosysteme }, emblemeCycle { panneaux::EmblemeEco::cycle },
+        emblemeVie { panneaux::EmblemeEco::vie }, emblemeDensite { panneaux::EmblemeEco::densite };
+    juce::Rectangle<int> zoneMacros, zoneGeneral;
     std::unique_ptr<panneaux::Reglages> panneauReglages;
     std::unique_ptr<panneaux::Tuto> tuto;
     void ouvrirReglages();

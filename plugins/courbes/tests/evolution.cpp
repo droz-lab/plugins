@@ -406,6 +406,15 @@ int main()
       float a = 1.0f, b = 0.0f; for (int k = 0; k < 40; ++k) { s.jouer (0.05); a = std::min (a, sortie->getValue()); b = std::max (b, sortie->getValue()); }
       verifie (b - a > 0.7f, "sorties automatisables : Sortie 1 suit la courbe 1 (" + juce::String (a, 2) + " a " + juce::String (b, 2) + ")"); }
 
+    // Retouches : 40 ensembles de depart en 5 groupes ; chacun se charge et joue sans valeur hors bornes.
+    { const auto noms = PluginProcessor::nomsEnsemblesUsine(); juce::StringArray groupes; bool ok = true;
+      for (int i = 0; i < noms.size(); ++i)
+      { groupes.addIfNotAlreadyThere (PluginProcessor::groupeEnsembleUsine (i));
+        Session s; s.p.chargerEnsembleUsine (i); s.cc[0].clear(); s.jouer (0.5);
+        ok = ok && s.p.getNbCourbes() >= 1 && s.p.getNomEnsemble() == noms[i];
+        for (int x : s.cc[0]) ok = ok && x >= 0 && x <= 127; }
+      verifie (noms.size() == 40 && groupes.size() == 5 && ok, "ensembles de depart : " + juce::String (noms.size()) + " en " + juce::String (groupes.size()) + " groupes, tous chargent"); }
+
     // v0.7.1 : un dossier VST3 ajoute a la main est fouille ; un paquet compte une fois (pas son binaire interne).
     { auto racine = juce::File::createTempFile ("vst3"); racine.createDirectory();
       auto paquet = racine.getChildFile ("Sous").getChildFile ("Essai Droz.vst3");

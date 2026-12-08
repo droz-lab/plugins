@@ -217,6 +217,7 @@ public:
     bool enregistrerEnsemble (const juce::String& nom);
     bool ouvrirEnsemble (const juce::File&);
     static juce::StringArray nomsEnsemblesUsine();
+    static juce::String groupeEnsembleUsine (int i); // v1.0 : 40 ensembles en 5 groupes
     void chargerEnsembleUsine (int i);
     juce::String getNomEnsemble() const { const juce::ScopedLock sl (verrouInterface); return nomEnsemble; }
 

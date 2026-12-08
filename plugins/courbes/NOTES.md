@@ -188,6 +188,13 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   - Verifie : tests/evolution 720/720, ctest, pluginval 10 (sans tests d'interface), captures. Pas encore dans un DAW.
   - Pourquoi 0.9 et pas 1.0 : 1.0.0 = palier pro (liste de docs/METHODE.md + essais Bitwig/Ableton par Zomban).
 
+- v0.9.1 (2026-12-08) : retouches de Zomban sur la 0.9. Parties A-D + ALL en haut (plus de tiroir Parties),
+  3 tiroirs (Forme, Evolution, Memoire), Sortie CC dans une carte (icone prise MIDI en bas a droite, bit `sortie`
+  independant des autres tiroirs), outils d'edition toujours visibles pres du Crayon, macros de la famille dans
+  leur cadre (couleur de la courbe, "MACROS · famille") a part des reglages generaux, tiroir Evolution agrandi,
+  schemas animes (EmblemeEco dans Panneaux.h) pour l'ecosysteme, Cycle, Vie, Densite. 40 ensembles de depart en
+  5 groupes (table `ensemblesDepart()`, les 7 premiers gardent leurs numeros de la 0.7).
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.

@@ -1722,16 +1722,106 @@ bool PluginProcessor::ouvrirEnsemble (const juce::File& f)
     return true;
 }
 
+// v1.0 : 40 ensembles de depart, en 5 groupes de 8. Les 7 premiers sont ceux de la 0.7 (memes numeros).
+namespace
+{
+struct CourbeDepart
+{
+    int famille = 0, membre = 0;
+    int role = 0;           // 0 Libre, 1 Unisson, 2 Suiveuse, 3 Reponse, 4 Contraire, 5 Canon, 6 Echo
+    float couplage = 50.0f;
+    int longueur = -1;      // index dans longueurs() ; -1 : par defaut
+    float tilt = 0.0f;
+    int zone = 0;           // 0 toute la courbe .. 3 dernier huitieme
+};
+
+struct EnsembleDepart
+{
+    const char* groupe;
+    const char* nom;
+    int mode = -1;          // mode d'evolution applique d'abord (-1 : aucun)
+    int eco = 0;            // 0 aucun, 1 proie-predateur, 2 ronde, 3 synchro, 4 nuee, 5 chaos doux, 6 ressort, 7 contagion, 8 tension
+    float cycle = 16.0f, vie = 50.0f, densite = 50.0f;
+    std::vector<CourbeDepart> courbes;
+};
+
+// Familles : 0 Rampes, 1 Ondes, 2 Harmoniques, 3 Pompes, 4 Enveloppes, 5 Pulsations, 6 Rebonds, 7 Marches, 8 Arpeges,
+// 9 Gates, 10 Gates euclidiens, 11 Gates nuances, 12 Hasard lisse, 13 Hasard brutal, 14 Hasard nerveux, 15 Derive,
+// 16 Organique, 17 Saccades, 18 Echantillonne, 19 Glisses acides, 20 Glitch.
+// Longueurs : 2 = 1/16, 4 = 1/8, 6 = 1/4, 8 = 1/2, 10 = 1 mesure, 12 = 2 mesures, 13 = 4, 14 = 8, 15 = 16 mesures.
+const std::vector<EnsembleDepart>& ensemblesDepart()
+{
+    static const std::vector<EnsembleDepart> liste = {
+        // Departs (les 7 de la 0.7, puis un).
+        { "Départs", "Départ neutre", -1, 0, 16, 50, 50, { { 0, 0 } } },
+        { "Départs", "Question et réponse", -1, 0, 16, 50, 50, { { 1, 0 }, { 16, 2, 3, 60 } } },
+        { "Départs", "Fixe, la fin bouge", -1, 0, 16, 50, 50, { { 7, 1, 0, 50, -1, 0, 2 } } },
+        { "Départs", "Pompe et contre-pompe", -1, 0, 16, 50, 50, { { 3, 0 }, { 3, 2, 4, 80 } } },
+        { "Départs", "Quatuor organique", -1, 0, 16, 50, 50, { { 16, 0 }, { 12, 1, 1, 40 }, { 15, 2, 4, 40 }, { 1, 5, 5, 40 } } },
+        { "Départs", "Haut et bas", -1, 0, 16, 50, 50, { { 10, 1, 0, 50, -1, 60 }, { 13, 0, 0, 50, -1, -60 } } },
+        { "Départs", "Acide en canon", -1, 0, 16, 50, 50, { { 19, 0 }, { 20, 1, 5, 50, -1, 0, 3 } } },
+        { "Départs", "Respiration lente", 0, 0, 16, 50, 50, { { 16, 3, 0, 50, 13 } } },
+        // Rythme.
+        { "Rythme", "Pompe à la noire", 0, 0, 16, 50, 50, { { 3, 1, 0, 50, 6 } } },
+        { "Rythme", "Gates croisés", 1, 0, 16, 50, 50, { { 9, 0, 0, 50, 10 }, { 10, 2, 4, 85, 10 } } },
+        { "Rythme", "Euclide à trois", 1, 0, 16, 50, 50, { { 10, 0, 0, 50, 10 }, { 10, 3, 0, 50, 10 }, { 10, 6, 0, 50, 12 } } },
+        { "Rythme", "Saccades house", 1, 0, 16, 50, 50, { { 17, 1, 0, 50, 10 }, { 3, 0, 0, 50, 6 } } },
+        { "Rythme", "Polyrythme échantillonné", 1, 0, 16, 50, 50, { { 18, 2, 0, 50, 10 }, { 18, 5, 0, 50, 11 } } },
+        { "Rythme", "Pulsations qui accélèrent", 0, 0, 16, 50, 50, { { 5, 1, 0, 50, 12 }, { 9, 4, 2, 60, 10 } } },
+        { "Rythme", "Arpège et son ombre", 7, 0, 16, 50, 50, { { 8, 0, 0, 50, 10 }, { 8, 3, 5, 75, 10 } } },
+        { "Rythme", "Gates qui répondent", 5, 0, 16, 50, 50, { { 11, 0, 0, 50, 10 }, { 11, 4, 3, 60, 10 }, { 9, 2, 3, 60, 10 } } },
+        // Lent.
+        { "Lent", "Marée", 0, 0, 16, 50, 50, { { 16, 0, 0, 50, 13 }, { 1, 2, 2, 50, 14 } } },
+        { "Lent", "Dérive nocturne", 1, 0, 16, 50, 50, { { 15, 0, 0, 50, 13 }, { 15, 4, 0, 50, 14 } } },
+        { "Lent", "Brume", 1, 4, 8, 50, 30, { { 12, 0, 0, 50, 13 }, { 12, 3, 0, 50, 13 }, { 12, 6, 0, 50, 13 } } },
+        { "Lent", "Houle", 0, 0, 16, 50, 50, { { 2, 1, 0, 50, 13 }, { 2, 5, 4, 70, 13 } } },
+        { "Lent", "Aube", 0, 8, 8, 60, 20, { { 0, 1, 0, 50, 14, 30 }, { 16, 2, 0, 50, 13 } } },
+        { "Lent", "Lente rotation", 1, 2, 12, 60, 30, { { 1, 0, 0, 50, 13 }, { 1, 3, 0, 50, 13 }, { 1, 6, 0, 50, 13 } } },
+        { "Lent", "Fonds marins", 1, 5, 16, 50, 40, { { 16, 4, 0, 50, 14 }, { 15, 2, 0, 50, 13 } } },
+        { "Lent", "Veille", 3, 0, 16, 50, 50, { { 4, 2, 0, 50, 13 }, { 16, 5, 6, 50, 14 } } },
+        // Ecosystemes : un par ecosysteme, pour l'entendre seul.
+        { "Écosystèmes", "Proie et prédateur", 1, 1, 4, 80, 50, { { 16, 0 }, { 3, 1 } } },
+        { "Écosystèmes", "Ronde à trois", 1, 2, 4, 75, 50, { { 1, 0 }, { 9, 1 }, { 12, 2 } } },
+        { "Écosystèmes", "Synchronisation", 1, 3, 6, 70, 40, { { 1, 1 }, { 1, 4 }, { 1, 6 }, { 2, 2 } } },
+        { "Écosystèmes", "Nuée", 1, 4, 4, 70, 50, { { 12, 0 }, { 12, 2 }, { 12, 4 }, { 12, 6 } } },
+        { "Écosystèmes", "Chaos doux", 1, 5, 8, 70, 50, { { 16, 0 }, { 15, 1 }, { 18, 2 } } },
+        { "Écosystèmes", "Ressort", 1, 6, 2, 80, 40, { { 7, 0 }, { 16, 1 }, { 16, 3 } } },
+        { "Écosystèmes", "Contagion", 1, 7, 4, 80, 60, { { 14, 0 }, { 11, 1 }, { 9, 2 }, { 17, 3 } } },
+        { "Écosystèmes", "Tension", 1, 8, 4, 85, 70, { { 13, 0 }, { 19, 1 } } },
+        // Acide et glitch.
+        { "Acide et glitch", "303 nerveuse", 2, 0, 16, 50, 50, { { 19, 2, 0, 50, 10 } } },
+        { "Acide et glitch", "Acide qui revient", 3, 0, 16, 50, 50, { { 19, 4, 0, 50, 10 }, { 3, 2, 0, 50, 6 } } },
+        { "Acide et glitch", "Glitch et silence", 1, 0, 16, 50, 50, { { 20, 0, 0, 50, 10 }, { 9, 5, 4, 70, 10 } } },
+        { "Acide et glitch", "Chaos contrôlé", 2, 5, 8, 50, 60, { { 13, 1, 0, 50, 10 }, { 20, 2, 0, 50, 10 } } },
+        { "Acide et glitch", "Hasard en dialogue", 5, 0, 16, 50, 50, { { 13, 0, 0, 50, 10 }, { 13, 3, 3, 60, 10 } } },
+        { "Acide et glitch", "Nerfs contagieux", 1, 7, 4, 75, 70, { { 14, 1 }, { 14, 4 }, { 17, 2 } } },
+        { "Acide et glitch", "Saccades en miroir", 6, 0, 16, 50, 50, { { 17, 0, 0, 50, 10 }, { 17, 5, 4, 90, 10 } } },
+        { "Acide et glitch", "Effondrement", 2, 8, 4, 90, 80, { { 13, 4, 0, 50, 10 }, { 19, 6, 0, 50, 10 }, { 20, 3, 0, 50, 10 } } },
+    };
+    return liste;
+}
+} // namespace
+
 juce::StringArray PluginProcessor::nomsEnsemblesUsine()
 {
-    return { juce::String::fromUTF8 ("Départ neutre"), juce::String::fromUTF8 ("Question et réponse"),
-             juce::String::fromUTF8 ("Fixe, la fin bouge"), juce::String::fromUTF8 ("Pompe et contre-pompe"),
-             juce::String::fromUTF8 ("Quatuor organique"), juce::String::fromUTF8 ("Haut et bas"),
-             juce::String::fromUTF8 ("Acide en canon") };
+    juce::StringArray noms;
+    for (const auto& e : ensemblesDepart())
+        noms.add (juce::String::fromUTF8 (e.nom));
+    return noms;
+}
+
+juce::String PluginProcessor::groupeEnsembleUsine (int i)
+{
+    const auto& l = ensemblesDepart();
+    return i >= 0 && i < static_cast<int> (l.size()) ? juce::String::fromUTF8 (l[static_cast<size_t> (i)].groupe) : juce::String();
 }
 
 void PluginProcessor::chargerEnsembleUsine (int i)
 {
+    const auto& liste = ensemblesDepart();
+    if (i < 0 || i >= static_cast<int> (liste.size()))
+        return;
+    const auto& ens = liste[static_cast<size_t> (i)];
     noterPourAnnuler();
     lireEtat (etatInitial.createCopy(), false, true);
     const auto regler = [this] (const juce::String& pid, float v)
@@ -1739,72 +1829,43 @@ void PluginProcessor::chargerEnsembleUsine (int i)
         if (auto* q = apvts.getParameter (pid))
             q->setValueNotifyingHost (q->convertTo0to1 (v));
     };
-    const auto courbe = [&] (int t, int f, int m, bool evolue)
+    const int nb = juce::jlimit (1, nombreOnglets, static_cast<int> (ens.courbes.size()));
+    nbCourbes = nb;
+    if (ens.mode >= 0)
+        appliquerModeEvolution (ens.mode);
+    for (int t = 0; t < nb; ++t)
     {
-        const auto r = courbes::membre (f, m);
-        courbes::Courbe c;
-        courbes::generer (f, r, c);
-        setCourbe (t, c, f, m, r);
-        setSeed (t, { c, f, r, {} });
+        if (i == 0)
+            break; // Depart neutre : la courbe de depart, sans rien regler
+        const auto& c = ens.courbes[static_cast<size_t> (t)];
+        const auto r = courbes::membre (c.famille, c.membre);
+        courbes::Courbe forme;
+        courbes::generer (c.famille, r, forme);
+        setCourbe (t, forme, c.famille, c.membre, r);
+        setSeed (t, { forme, c.famille, r, {} });
         visible[static_cast<size_t> (t)] = true;
-        regler (id (t, "evolution"), evolue ? 1.0f : 0.0f);
-    };
-    // Roles : 0 Libre, 1 Unisson, 2 Suiveuse, 3 Reponse, 4 Contraire, 5 Canon, 6 Echo. Reference : 0 Precedente.
-    int nb = 1;
-    switch (i)
-    {
-        case 1: // une courbe pose la question, l'autre lui repond
-            courbe (0, 1, 0, true);
-            courbe (1, 16, 2, true);
-            regler (id (1, "role"), 3.0f);
-            regler (id (1, "couplage"), 60.0f);
-            nb = 2;
-            break;
-        case 2: // le debut ne bouge pas, seule la fin varie
-            courbe (0, 7, 1, true);
-            regler (id (0, "zone"), 2.0f);
-            break;
-        case 3:
-            courbe (0, 3, 0, true);
-            courbe (1, 3, 2, true);
-            regler (id (1, "role"), 4.0f);
-            regler (id (1, "couplage"), 80.0f);
-            nb = 2;
-            break;
-        case 4:
-            courbe (0, 16, 0, true);
-            courbe (1, 12, 1, true);
-            courbe (2, 15, 2, true);
-            courbe (3, 1, 5, true);
-            regler (id (1, "role"), 1.0f);
-            regler (id (2, "role"), 4.0f);
-            regler (id (3, "role"), 5.0f);
-            for (int t = 1; t < 4; ++t)
-                regler (id (t, "couplage"), 40.0f);
-            nb = 4;
-            break;
-        case 5: // une courbe colle au plafond, l'autre au plancher
-            courbe (0, 10, 1, true);
-            courbe (1, 13, 0, true);
-            regler (id (0, "tilt"), 60.0f);
-            regler (id (1, "tilt"), -60.0f);
-            nb = 2;
-            break;
-        case 6:
-            courbe (0, 19, 0, true);
-            courbe (1, 20, 1, true);
-            regler (id (1, "role"), 5.0f);
-            regler (id (1, "zone"), 3.0f);
-            nb = 2;
-            break;
-        default:
-            break;
+        // Les 7 ensembles de la 0.7 allumaient l'evolution partout ; les autres aussi (sauf Depart neutre).
+        regler (id (t, "evolution"), i == 0 ? 0.0f : 1.0f);
+        if (ens.mode < 0 || c.role != 0)
+        {
+            regler (id (t, "role"), static_cast<float> (c.role));
+            regler (id (t, "couplage"), c.couplage);
+        }
+        if (c.longueur >= 0)
+            regler (id (t, "longueur"), static_cast<float> (c.longueur));
+        if (c.tilt != 0.0f)
+            regler (id (t, "tilt"), c.tilt);
+        if (c.zone != 0)
+            regler (id (t, "zone"), static_cast<float> (c.zone));
     }
+    regler ("eco_type", static_cast<float> (ens.eco));
+    regler ("eco_cycle", ens.cycle);
+    regler ("eco_vie", ens.vie);
+    regler ("eco_densite", ens.densite);
     for (int t = 0; t < nombreOnglets; ++t)
         regler (id (t, "mute"), 0.0f);
-    nbCourbes = nb;
     const juce::ScopedLock sl (verrouInterface);
-    nomEnsemble = nomsEnsemblesUsine()[i];
+    nomEnsemble = juce::String::fromUTF8 (ens.nom);
 }
 
 void PluginProcessor::timerCallback()

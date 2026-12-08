@@ -42,6 +42,7 @@ int main (int argc, char** argv)
     preferences::ecrire ("tuto_vu", panneau != "tuto");
     if (panneau == "forme") p.tiroirs = 1;
     if (panneau == "tous") p.tiroirs = 31;
+    if (panneau == "sortie") p.tiroirs = 6;
     regle (PluginProcessor::id (0, "min"), 15); regle (PluginProcessor::id (0, "max"), 85);
     regle (PluginProcessor::id (0, "tilt"), 50); regle (PluginProcessor::id (0, "lissage"), 60);
     juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
