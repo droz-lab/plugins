@@ -128,6 +128,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("partition_papier", partitionPapier.load(), nullptr); // etape BA2 : fond de la partition
     state.setProperty ("morceau_replie", morceauReplie.load(), nullptr); // etape BA3 : ligne Morceau repliee
     state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
+    state.setProperty ("osc_actif", oscActif.load(), nullptr);      // etape BG : la sortie OSC (coupee par defaut)
+    state.setProperty ("osc_adresse", osc.adresse(), nullptr);      // et son adresse "hote:port"
     if (nomPresetCourant.isNotEmpty()) // etape BF : le dernier preset rappele ou sauve (une vue ; sous verrouEmplacements)
         state.setProperty ("preset_nom", nomPresetCourant, nullptr);
     else
@@ -273,6 +275,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
     // Absent avant 0.0.13 : aucun port (l'option reste coupee par son parametre, absent aussi).
     portVirtuel.choisir (state.getProperty ("port_nom", {}).toString().substring (0, 200));
+    // Etape BG : absents avant 0.1.42 : OSC coupe, adresse par defaut. Une adresse illisible garde celle par defaut.
+    oscActif = static_cast<bool> (state.getProperty ("osc_actif", false));
+    if (! osc.choisir (state.getProperty ("osc_adresse", SortieOsc::adresseDefaut).toString().substring (0, 300)))
+        osc.choisir (SortieOsc::adresseDefaut);
     nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
