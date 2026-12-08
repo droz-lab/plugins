@@ -24,15 +24,15 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
     saisie.onReturnKey = [this] { valider(); };
     saisie.onEscapeKey = [this] { fermer(); };
 
-    addChildComponent (fermerBouton);
-    addChildComponent (saisie);
+    // Etape BA3 : la saisie, la duree, le motif et "x" vivent dans le panneau flottant de la case (pose par l'editeur).
+    panneau.addAndMakeVisible (fermerBouton);
+    panneau.addAndMakeVisible (saisie);
 
     // Etape Y : duree et motif de cet accord (de la case ouverte). "Comme la progression" et "comme le role" : les
     // reglages Duree et Motif du role Accords.
     // Etape AA : en crans compacts (une rangee), du plus court au plus long apres "comme le cycle".
     static_assert (compost_plugin::nbDureesCase == 5);
     dureeCase.compact = true;
-    dureeCase.libelleCompact = utf8 ("Durée");
     dureeCase.options = { "Cycle", "1/2", "1", "2", "4" };
     dureeCase.curseur.setRange (0.0, compost_plugin::nbDureesCase - 1, 1.0);
     dureeCase.curseur.setDoubleClickReturnValue (true, 0.0);
@@ -53,8 +53,25 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
                                 "croches, skank...). Il se joue depuis le début de l'accord, sur toute sa durée."));
     dureeCase.curseur.onValueChange = [this] { dureeCase.repaint(); changerCase(); };
     motifCase.onChange = [this] { changerCase(); };
-    addChildComponent (dureeCase);
-    addChildComponent (motifCase);
+    panneau.addAndMakeVisible (dureeCase);
+    panneau.addAndMakeVisible (motifCase);
+    panneau.libelles = { { utf8 ("Durée de cet accord"), &dureeCase }, { utf8 ("Motif de cet accord"), &motifCase },
+                         { utf8 ("Ou taper"), &saisie } };
+    {
+        // Une rangee : intitules au-dessus (12 points), puis les controles a la meme hauteur ; "x" au bout.
+        auto z = juce::Rectangle<int> (0, 0, largeurPanneau, hauteurPanneau).reduced (12, 8);
+        z.removeFromTop (14);
+        auto r = z.removeFromTop (m::row);
+        dureeCase.setBounds (r.removeFromLeft (176));
+        r.removeFromLeft (8);
+        motifCase.setBounds (r.removeFromLeft (168));
+        r.removeFromLeft (8);
+        saisie.setBounds (r.removeFromLeft (96));
+        r.removeFromLeft (8);
+        fermerBouton.setBounds (r.removeFromLeft (24));
+    }
+    panneau.setSize (largeurPanneau, hauteurPanneau);
+    panneau.setVisible (false);
 }
 
 void Selecteur::montrerCase()
@@ -131,6 +148,9 @@ void Selecteur::ouvrir (int i)
     fermerBouton.setVisible (i >= 0);
     dureeCase.setVisible (i >= 0);
     motifCase.setVisible (i >= 0);
+    panneau.setVisible (i >= 0); // etape BA3 : l'editeur le pose sous la case (PluginEditor::placerPanneauCase)
+    if (surPanneau != nullptr)
+        surPanneau();
     montrerCase();
     reconstruire();
     if (i >= 0 && isShowing())
@@ -433,7 +453,7 @@ void Selecteur::reconstruire()
 
 namespace
 {
-constexpr int libelleSelecteur = 104;    // colonne des libelles, a gauche des rangees
+constexpr int libelleSelecteur = 150; // etape BA3 : "Palette d'accords"    // colonne des libelles, a gauche des rangees
 constexpr int largeurCarte = 80, largeurMode = 50, largeurEmprunt = 60, hauteurCartes = 30;
 } // namespace
 
@@ -459,11 +479,9 @@ void Selecteur::resized()
 {
     auto zone = getLocalBounds().reduced (m::gap, 8);
 
-    // Premiere rangee : la case (ou la palette) et ses suggestions, une carte chacune (chiffrage et pourcentage, un
-    // filet de probabilite dessous), toujours aux memes places ; a droite, l'etat de la case.
+    // Premiere rangee : la case (ou "Palette d'accords") et ses suggestions, une carte chacune (chiffrage et pourcentage,
+    // un filet de probabilite dessous), toujours aux memes places ; a droite, l'etat de la case.
     auto haut = zone.removeFromTop (hauteurCartes);
-    fermerBouton.setBounds (haut.removeFromRight (m::row).withHeight (m::row));
-    haut.removeFromRight (m::gap);
     libelleEnTete = haut.removeFromLeft (libelleSelecteur);
     zoneEnTete = haut.removeFromLeft (suggestionsMax * (largeurCarte + 4) - 4);
     haut.removeFromLeft (m::gap);
@@ -478,27 +496,21 @@ void Selecteur::resized()
     }
     zone.removeFromTop (4);
 
-    // Deuxieme rangee : les accords du mode, puis les emprunts ; troisieme : la saisie a la main sous les accords du
-    // mode, et la suite des emprunts sous les premiers.
+    // Etape BA3 (PALIER-5.md 8, "Palette d'accords") : l'intitule de chaque groupe au-dessus de lui ("Dans la gamme",
+    // "Hors gamme"), puis deux rangees : les accords de la gamme sur la premiere, les emprunts sur les deux.
+    auto intitules = zone.removeFromTop (14);
     auto milieu = zone.removeFromTop (m::row);
     zone.removeFromTop (4);
     auto bas = zone.removeFromTop (m::row);
-    libelleMode = milieu.removeFromLeft (libelleSelecteur);
-    libelleSaisie = bas.removeFromLeft (libelleSelecteur);
-    placer (mode, milieu.removeFromLeft (7 * (largeurMode + 4)), {}, largeurMode);
-    {
-        // Etape Y : sous les accords du mode, la saisie puis la duree et le motif de cet accord.
-        auto rangee = bas.removeFromLeft (7 * (largeurMode + 4));
-        saisie.setBounds (rangee.removeFromLeft (84));
-        rangee.removeFromLeft (4);
-        dureeCase.setBounds (rangee.removeFromLeft (176)); // etape AA : crans compacts
-        rangee.removeFromLeft (4);
-        motifCase.setBounds (rangee);
-    }
+    const int lMode = 7 * (largeurMode + 4) - 4;
+    libelleMode = intitules.removeFromLeft (lMode);
+    placer (mode, milieu.removeFromLeft (lMode + 4), {}, largeurMode);
+    bas.removeFromLeft (lMode + 4);
+    intitules.removeFromLeft (m::gap + 4);
     milieu.removeFromLeft (m::gap);
     bas.removeFromLeft (m::gap);
-    libelleEmprunts = milieu.removeFromLeft (84);
-    bas.removeFromLeft (84);
+    libelleEmprunts = intitules;
+    libelleSaisie = {};
     zoneEmprunts = milieu;
     placer (ailleurs, milieu, bas, largeurEmprunt);
 }
@@ -540,14 +552,30 @@ void Selecteur::paint (juce::Graphics& g)
         g.drawText (droz::ui::upper (texte), zone, juce::Justification::centredLeft);
     };
     // Le titre de la premiere rangee : la case choisie, et dessous ce que montrent ses cartes.
-    libelle (libelleEnTete.withHeight (15), palette ? utf8 ("Accords") : utf8 ("Case ") + juce::String (caseOuverte + 1), c::text);
+    libelle (libelleEnTete.withHeight (15), palette ? utf8 ("Palette d'accords") : utf8 ("Case ") + juce::String (caseOuverte + 1), c::text);
     g.setColour (c::dim);
     g.setFont (droz::ui::body (12.0f));
-    g.drawText (palette ? utf8 ("à glisser") : utf8 ("suggestions"), libelleEnTete.withTrimmedTop (15), juce::Justification::centredLeft);
-    libelle (libelleMode, utf8 ("Du mode"), c::dim);
-    libelle (libelleEmprunts, utf8 ("Emprunts"), c::dim);
-    if (! palette)
-        libelle (libelleSaisie, utf8 ("Ou taper"), c::dim);
+    g.drawText (palette ? utf8 ("à glisser sur une case") : utf8 ("suggestions"), libelleEnTete.withTrimmedTop (15), juce::Justification::centredLeft);
+    // Etape BA3 (PALIER-5.md 8) : "Dans la gamme · La eolien" et "Hors gamme · dominantes secondaires et emprunts", en texte
+    // de 12 (le nom du groupe en clair, la precision en gris).
+    const auto intitule = [&g] (juce::Rectangle<int> zone, const juce::String& nom, const juce::String& suite)
+    {
+        const auto police = droz::ui::body (12.0f);
+        g.setFont (police);
+        g.setColour (c::text);
+        const int l = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, nom)) + 1;
+        g.drawText (nom, zone.removeFromLeft (l), juce::Justification::centredLeft, false);
+        g.setColour (c::dim);
+        g.drawText (utf8 (" · ") + suite, zone, juce::Justification::centredLeft, true);
+    };
+    {
+        const auto& noms = PluginProcessor::nomsDesNotes();
+        const int t = valeur (processor, "tonique"), gm = valeur (processor, "gamme");
+        const auto ton = (t >= 0 && t < noms.size() ? noms[t] : juce::String()) + " "
+                         + (gm >= 0 && gm < compost_plugin::nbModes ? PluginProcessor::nomsDesModes()[gm].toLowerCase() : juce::String());
+        intitule (libelleMode, utf8 ("Dans la gamme"), ton.trim());
+        intitule (libelleEmprunts, utf8 ("Hors gamme"), utf8 ("dominantes secondaires et emprunts"));
+    }
 
     g.setColour (c::dim);
     g.setFont (droz::ui::body (13.0f));

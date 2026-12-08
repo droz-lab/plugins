@@ -143,3 +143,76 @@ void Crans::mouseDoubleClick (const juce::MouseEvent&)
         surChoix();
     repaint();
 }
+
+//==============================================================================
+// Etape BA3 (PALIER-5.md 8, "Banque") : pastille de style, panneau flottant.
+int Pastille::largeurVoulue() const
+{
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (12.0f), getButtonText())) + 16;
+}
+
+void Pastille::paintButton (juce::Graphics& g, bool survole, bool)
+{
+    const auto zone = getLocalBounds().toFloat().reduced (0.5f);
+    const bool allumee = getToggleState();
+    g.setColour (allumee ? c::line : c::background);
+    g.fillRoundedRectangle (zone, zone.getHeight() * 0.5f);
+    g.setColour (survole || allumee ? c::dim : c::line);
+    g.drawRoundedRectangle (zone, zone.getHeight() * 0.5f, 1.0f);
+    const auto police = droz::ui::body (12.0f);
+    g.setFont (police);
+    g.setColour (allumee ? c::text : c::dim);
+    g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
+    if (! allumee) // eteinte : le nom barre
+    {
+        const float l = juce::GlyphArrangement::getStringWidth (police, getButtonText());
+        const float x = (static_cast<float> (getWidth()) - l) * 0.5f, y = static_cast<float> (getHeight()) * 0.5f + 0.5f;
+        g.drawLine (x - 1.0f, y, x + l + 1.0f, y, 1.0f);
+    }
+}
+
+void PanneauFlottant::paint (juce::Graphics& g)
+{
+    const auto zone = getLocalBounds().toFloat();
+    // L'ombre (deux filets sombres) puis le panneau et son filet : il passe au-dessus de la partition.
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillRoundedRectangle (zone, m::corner);
+    const auto dedans = zone.reduced (2.0f);
+    g.setColour (c::panel);
+    g.fillRoundedRectangle (dedans, m::corner);
+    g.setColour (c::dim.withAlpha (0.6f));
+    g.drawRoundedRectangle (dedans.reduced (0.5f), m::corner, 1.0f);
+    if (titre.isNotEmpty())
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::caps (12.0f));
+        g.drawText (droz::ui::upper (titre), getLocalBounds().reduced (14, 10).withHeight (14), juce::Justification::centredLeft);
+    }
+    g.setFont (droz::ui::body (12.0f));
+    g.setColour (c::dim);
+    for (const auto& [texte, x] : libelles)
+        if (x != nullptr && x->isVisible())
+            g.drawText (texte, x->getBounds().withY (x->getY() - 15).withHeight (14).expanded (20, 0), juce::Justification::centred, false);
+}
+
+int BoutonMenu::largeurVoulue() const
+{
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), getButtonText())) + 38;
+}
+
+void BoutonMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
+{
+    // Le fond et le filet de droz::ui, puis le texte a gauche et la fleche a droite (comme un menu).
+    getLookAndFeel().drawButtonBackground (g, *this, findColour (juce::TextButton::buttonColourId), survole, enfonce);
+    auto zone = getLocalBounds().reduced (8, 0);
+    const auto fleche = zone.removeFromRight (10).toFloat().withSizeKeepingCentre (8.0f, 5.0f);
+    g.setColour (c::text.withMultipliedAlpha (isEnabled() ? 1.0f : 0.35f));
+    g.setFont (droz::ui::body (13.0f));
+    g.drawText (getButtonText(), zone.withTrimmedRight (6), juce::Justification::centredLeft, true);
+    juce::Path p;
+    p.startNewSubPath (fleche.getX(), fleche.getY());
+    p.lineTo (fleche.getCentreX(), fleche.getBottom());
+    p.lineTo (fleche.getRight(), fleche.getY());
+    g.setColour (c::dim);
+    g.strokePath (p, juce::PathStrokeType (1.5f));
+}

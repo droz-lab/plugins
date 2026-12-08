@@ -203,6 +203,7 @@ public:
     std::atomic<int> plusOuverts { 0 };
     // Etape BA2 (PALIER-5.md 8, Preferences) : fond de la partition, Noir (defaut) ou Papier. Une vue, gardee dans l'etat.
     std::atomic<bool> partitionPapier { false };
+    std::atomic<bool> morceauReplie { false }; // etape BA3 : la ligne Morceau repliee (une vue, gardee dans l'etat)
     bool plusOuvert (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && (plusOuverts.load() & (1 << role)) != 0; }
     void ouvrirPlus (int role, bool ouvert) noexcept
     {

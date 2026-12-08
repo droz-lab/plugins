@@ -41,7 +41,7 @@ ListeProgressions::ListeProgressions (PluginProcessor& p) : processor (p), boite
     recherche.onTextChange = [this] { chercher (recherche.getText()); };
     recherche.onEscapeKey = [this] { recherche.clear(); chercher ({}); };
     addAndMakeVisible (recherche);
-    filtreFam.addItem (utf8 ("Toutes les familles"), 1);
+    filtreFam.addItem (utf8 ("Fonctions : toutes"), 1); // etape BA3 (PALIER-5.md 8) : ce que fait la grille
     for (int k = 0; k < compost::nbFamilles; ++k)
         filtreFam.addItem (utf8 (compost::familles()[static_cast<size_t> (k)].nom), k + 2);
     filtreFam.setTooltip (utf8 ("Entrée par famille de fonctions : montre seulement les progressions qui la portent "
@@ -171,8 +171,11 @@ void ListeProgressions::filtrer()
     filtreVu = processor.filtreStyle.load();
     filtreFamilleVu = processor.filtreFamille.load();
     montrees.clear();
+    partMax = 0.0;
     if (vue == nullptr)
         return;
+    for (const auto& l : vue->lignes) // etape BA3 : la barre de la Part, relative a la plus courante
+        partMax = juce::jmax (partMax, l.part);
     const bool filtrant = filtreVu >= 0 && vue->notee;
     const bool parFamille = filtreFamilleVu >= 0 && vue->familles;
     const bool parRecherche = ! cherches.isEmpty() && accordsAffiches.size() == vue->lignes.size();
@@ -320,30 +323,43 @@ void ListeProgressions::paintListBoxItem (int rangee, juce::Graphics& g, int lar
         g.setColour (c::line);
         g.fillRect (0, 0, largeur, hauteur);
     }
-    // Premiere ligne : rang, accords, style, part. Seconde, en petit sous les accords : les familles de fonctions.
-    auto tout = juce::Rectangle<int> (0, 0, largeur, hauteur).reduced (6, 2);
-    auto zone = tout.removeFromTop (juce::jmin (20, tout.getHeight()));
-    auto dessous = tout;
+    // Etape BA3 (PALIER-5.md 8, "Banque") : une ligne par grille, compacte : n, grille, fonctions (familles), Part avec une
+    // barre relative a la plus courante. Les colonnes suivent celles de l'en-tete (colonnes()).
+    const auto col = colonnes (largeur);
+    const auto& l = vue->lignes[static_cast<size_t> (ligne)];
     g.setFont (droz::ui::body (12.0f));
     g.setColour (joue ? c::accent : c::dim);
-    g.drawText (juce::String (ligne + 1), zone.removeFromLeft (30), juce::Justification::centredRight);
-    zone.removeFromLeft (10);
-    dessous.removeFromLeft (40);
-    g.setColour (joue ? c::accent : c::dim);
-    g.drawText (partTexte (vue->lignes[static_cast<size_t> (ligne)].part), zone.removeFromRight (54), juce::Justification::centredRight);
-    const auto e = etiquette (ligne);
-    // L'etiquette (style le plus courant et son score, ou rotation) des qu'il reste assez de place pour les accords.
-    if (e.isNotEmpty() && zone.getWidth() >= 150)
-        g.drawText (e, zone.removeFromRight (72), juce::Justification::centredRight, true);
-    g.setFont (droz::ui::body (14.0f));
-    g.setColour (joue ? c::accent : c::text);
-    g.drawText (chiffrage (ligne), zone, juce::Justification::centredLeft, true);
-    if (const auto f = famillesTexte (ligne); f.isNotEmpty() && dessous.getHeight() >= 8)
+    g.drawText (juce::String (ligne + 1), col.n.withHeight (hauteur), juce::Justification::centredRight);
+    g.drawText (partTexte (l.part), col.part.withHeight (hauteur), juce::Justification::centredRight);
+    if (partMax > 0.0)
     {
-        g.setFont (droz::ui::body (12.0f));
+        const auto barre = col.barre.withHeight (hauteur).toFloat().withSizeKeepingCentre (static_cast<float> (col.barre.getWidth()), 3.0f);
+        g.setColour (c::line);
+        g.fillRect (barre);
         g.setColour (joue ? c::accent : c::dim);
-        g.drawText (f, dessous, juce::Justification::centredLeft, true);
+        g.fillRect (barre.withWidth (barre.getWidth() * static_cast<float> (juce::jlimit (0.0, 1.0, l.part / partMax))));
     }
+    if (const auto f = famillesTexte (ligne); f.isNotEmpty())
+        g.drawText (f, col.familles.withHeight (hauteur), juce::Justification::centredLeft, true);
+    g.setFont (droz::ui::body (13.0f));
+    g.setColour (joue ? c::accent : c::text);
+    g.drawText (chiffrage (ligne), col.grille.withHeight (hauteur), juce::Justification::centredLeft, true);
+}
+
+ListeProgressions::Colonnes ListeProgressions::colonnes (int largeur)
+{
+    auto z = juce::Rectangle<int> (6, 0, juce::jmax (0, largeur - 12), 1);
+    Colonnes col;
+    col.n = z.removeFromLeft (24);
+    z.removeFromLeft (8);
+    col.part = z.removeFromRight (44);
+    z.removeFromRight (5);
+    col.barre = z.removeFromRight (30);
+    z.removeFromRight (8);
+    col.grille = z.removeFromLeft (z.getWidth() * 11 / 20);
+    z.removeFromLeft (8);
+    col.familles = z;
+    return col;
 }
 
 bool ListeProgressions::aJour() const
@@ -399,6 +415,7 @@ void ListeProgressions::resized()
     recherche.setBounds (filtres.removeFromLeft (moitie));
     filtres.removeFromLeft (m::gap / 2);
     filtreFam.setBounds (filtres);
+    zoneEntete = zone.removeFromTop (16); // etape BA3 : # Grille Fonctions Part
     zoneAide = zone.removeFromBottom (18);
     zone.removeFromBottom (4);
     boite.setBounds (zone);
@@ -427,4 +444,18 @@ void ListeProgressions::paint (juce::Graphics& g)
         aide = utf8 ("Jouée : hors de la liste (plus rare).");
     g.setColour (rare ? c::accent : c::dim);
     g.drawText (aide, zoneAide, juce::Justification::centredLeft, true);
+    // Etape BA3 : l'en-tete des colonnes, un filet dessous.
+    if (! zoneEntete.isEmpty())
+    {
+        const auto col = colonnes (boite.getWidth() - boite.getViewport()->getScrollBarThickness());
+        const auto ici = [this] (juce::Rectangle<int> r) { return r.withY (zoneEntete.getY()).withHeight (zoneEntete.getHeight()).translated (boite.getX(), 0); };
+        g.setFont (droz::ui::body (11.0f));
+        g.setColour (c::dim);
+        g.drawText ("#", ici (col.n), juce::Justification::centredRight);
+        g.drawText (utf8 ("Grille"), ici (col.grille), juce::Justification::centredLeft);
+        g.drawText (utf8 ("Fonctions"), ici (col.familles), juce::Justification::centredLeft);
+        g.drawText (utf8 ("Part"), ici (col.barre.getUnion (col.part)), juce::Justification::centredRight);
+        g.setColour (c::line);
+        g.fillRect (zoneEntete.withTop (zoneEntete.getBottom() - 1));
+    }
 }
