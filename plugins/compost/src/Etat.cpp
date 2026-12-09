@@ -127,6 +127,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("plus_ouverts", plusOuverts.load(), nullptr); // etape AB2 : "Plus" ouvert (bit r = role r)
     state.setProperty ("partition_papier", partitionPapier.load(), nullptr); // etape BA2 : fond de la partition
     state.setProperty ("morceau_replie", morceauReplie.load(), nullptr); // etape BA3 : ligne Morceau repliee
+    state.setProperty ("zoom_partition_h", zoomH.load(), nullptr); // etape CB : zoom de la partition
+    state.setProperty ("zoom_partition_v", zoomV.load(), nullptr);
     state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
     state.setProperty ("osc_actif", oscActif.load(), nullptr);      // etape BG : la sortie OSC (coupee par defaut)
     state.setProperty ("osc_adresse", osc.adresse(), nullptr);      // et son adresse "hote:port"
@@ -134,6 +136,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.setProperty ("preset_nom", nomPresetCourant, nullptr);
     else
         state.removeProperty ("preset_nom", nullptr);
+    ecrireSousPresets (state); // etape CD : cadenas, suite des parties changee, references des voix
+    if (idPrincipal.isNotEmpty()) // etape CE2 : le preset principal pose (son identifiant stable)
+        state.setProperty ("principal", idPrincipal, nullptr);
+    else
+        state.removeProperty ("principal", nullptr);
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
         state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
@@ -262,6 +269,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     plusOuverts = static_cast<int> (state.getProperty ("plus_ouverts", 0)) & ((1 << compost_plugin::nbRoles) - 1); // etape AB2 : absent = replie
     partitionPapier = static_cast<bool> (state.getProperty ("partition_papier", false)); // etape BA2 : absent ou illisible = Noir
     morceauReplie = static_cast<bool> (state.getProperty ("morceau_replie", false)); // etape BA3 : absent = depliee
+    // Etape CB : absent, illisible ou hors bornes = 1 (la partition ajustee a la fenetre).
+    const auto zoomLu = [&] (const char* nom)
+    {
+        const auto v = static_cast<double> (state.getProperty (nom, 1.0));
+        return std::isfinite (v) ? static_cast<float> (juce::jlimit (1.0, static_cast<double> (PluginProcessor::zoomMax), v)) : 1.0f;
+    };
+    zoomH = zoomLu ("zoom_partition_h");
+    zoomV = zoomLu ("zoom_partition_v");
     if (portees.load() == 0) // illisible ou retouche : jamais aucune portee (on ne pourrait plus en remettre)
         portees = (1 << compost_plugin::nbRoles) - 1;
     // Etape AN : un etat d'avant la nappe (sans "muet_nappe") n'a pas sa portee (muette plus bas, avant replaceState).
@@ -270,6 +285,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Etape AO : de meme pour le contrechant (sans "muet_contrechant").
     if (! state.getChildWithProperty ("id", "muet_contrechant").isValid())
         portees = portees.load() & ~(1 << compost_plugin::partieContrechant);
+    // Etape CF : de meme pour les FX (sans "muet_fx").
+    if (! state.getChildWithProperty ("id", "muet_fx").isValid())
+        portees = portees.load() & ~(1 << compost_plugin::partieFx);
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
@@ -280,6 +298,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! osc.choisir (state.getProperty ("osc_adresse", SortieOsc::adresseDefaut).toString().substring (0, 300)))
         osc.choisir (SortieOsc::adresseDefaut);
     nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
+    nommerPrincipal (state.getProperty ("principal", {}).toString()); // etape CE2 : absent ou inconnu = aucun
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));
@@ -307,6 +326,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         juce::ValueTree v ("PARAM");
         v.setProperty ("id", "muet_contrechant", nullptr);
+        v.setProperty ("value", 1.0, nullptr);
+        state.appendChild (v, nullptr);
+    }
+    // Etape CF : un etat d'avant les FX les garde muets et sans portee (un Set ouvert ne se met pas a jouer au canal 8).
+    if (! state.getChildWithProperty ("id", "muet_fx").isValid())
+    {
+        juce::ValueTree v ("PARAM");
+        v.setProperty ("id", "muet_fx", nullptr);
         v.setProperty ("value", 1.0, nullptr);
         state.appendChild (v, nullptr);
     }
@@ -503,12 +530,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // etat d'avant XM pose ses macros sur les reglages de la page Jeu.
     macros->lire (macrosLues);
     macros->apresChargement (macrosLues.isValid());
+    lireSousPresets (state); // etape CD : apres les reglages relus (les references en partent)
     // "role" et "partie" relus ensemble : synchroniserPartie repart de la (pas de recopie de l'un dans l'autre).
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);
     batterieVue = choix (pBatterie, 1);
     nappeVue = choix (pNappe, 1); // etape AN
     contrechantVu = choix (pContrechant, 1); // etape AO
+    fxVu = choix (pFx, 1); // etape CF
     etatRelu = true;
     // Le choix de l'etat, pour les reglages relus (son contexte), une fois les parametres en place.
     {

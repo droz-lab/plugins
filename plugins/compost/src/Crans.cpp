@@ -25,7 +25,7 @@ juce::Rectangle<float> Crans::zoneOption (int i) const
 {
     auto zone = getLocalBounds().toFloat();
     if (libelleCompact.isNotEmpty())
-        zone.removeFromLeft (juce::GlyphArrangement::getStringWidth (droz::ui::body (12.0f), libelleCompact) + 8.0f);
+        zone.removeFromLeft (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), libelleCompact) + 8.0f);
     const int n = juce::jmax (1, options.size());
     const float l = zone.getWidth() / static_cast<float> (n);
     return { zone.getX() + l * static_cast<float> (i), zone.getY(), l, zone.getHeight() };
@@ -33,10 +33,10 @@ juce::Rectangle<float> Crans::zoneOption (int i) const
 
 int Crans::largeurCompacte() const
 {
-    const auto police = droz::ui::body (12.0f);
+    const auto police = droz::ui::body (14.0f);
     float l = libelleCompact.isNotEmpty() ? juce::GlyphArrangement::getStringWidth (police, libelleCompact) + 8.0f : 0.0f;
     for (const auto& o : options)
-        l += juce::GlyphArrangement::getStringWidth (police, o) + 16.0f; // 8 points de chaque cote dans sa case
+        l += juce::GlyphArrangement::getStringWidth (police, o) + 10.0f; // etape CB : 5 points de chaque cote (8 avant, texte en 14)
     return static_cast<int> (std::ceil (l)) + 2;
 }
 
@@ -56,7 +56,7 @@ void Crans::paint (juce::Graphics& g)
     if (compact)
     {
         // Une rangee d'options (les crans eux-memes) ; le libelle devant, en gris.
-        const auto police = droz::ui::body (12.0f);
+        const auto police = droz::ui::body (14.0f);
         g.setFont (police);
         if (libelleCompact.isNotEmpty())
         {
@@ -97,7 +97,7 @@ void Crans::paint (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float> (xOption (i) - 1.0f, cy - 5.0f, 2.0f, 10.0f));
 
     // Les options sous le curseur, la courante en clair ; aucune ne deborde du composant.
-    const auto police = droz::ui::body (12.0f);
+    const auto police = droz::ui::body (14.0f);
     g.setFont (police);
     const int courante = choisie();
     for (int i = 0; i < n; ++i)
@@ -148,7 +148,7 @@ void Crans::mouseDoubleClick (const juce::MouseEvent&)
 // Etape BA3 (PALIER-5.md 8, "Banque") : pastille de style, panneau flottant.
 int Pastille::largeurVoulue() const
 {
-    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (12.0f), getButtonText())) + 16;
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), getButtonText())) + 16;
 }
 
 void Pastille::paintButton (juce::Graphics& g, bool survole, bool)
@@ -159,7 +159,7 @@ void Pastille::paintButton (juce::Graphics& g, bool survole, bool)
     g.fillRoundedRectangle (zone, zone.getHeight() * 0.5f);
     g.setColour (survole || allumee ? c::dim : c::line);
     g.drawRoundedRectangle (zone, zone.getHeight() * 0.5f, 1.0f);
-    const auto police = droz::ui::body (12.0f);
+    const auto police = droz::ui::body (14.0f);
     g.setFont (police);
     g.setColour (allumee ? c::text : c::dim);
     g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
@@ -185,10 +185,10 @@ void PanneauFlottant::paint (juce::Graphics& g)
     if (titre.isNotEmpty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (12.0f));
+        g.setFont (droz::ui::caps (13.0f));
         g.drawText (droz::ui::upper (titre), getLocalBounds().reduced (14, 10).withHeight (14), juce::Justification::centredLeft);
     }
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.setColour (c::dim);
     for (const auto& [texte, x] : libelles)
         if (x != nullptr && x->isVisible())
@@ -215,4 +215,35 @@ void BoutonMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
     p.lineTo (fleche.getRight(), fleche.getY());
     g.setColour (c::dim);
     g.strokePath (p, juce::PathStrokeType (1.5f));
+}
+
+int TitreMenu::largeurVoulue() const
+{
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::caps (15.0f), droz::ui::upper (getButtonText()))) + 22;
+}
+
+void TitreMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
+{
+    // Le titre de l'en-tete (droz::ui::drawHeader : capitales 15, couleur du texte), centre avec sa fleche ; l'accent au
+    // survol et a l'appui ; grise sur un pupitre (la banque se pose sur le chef).
+    const auto couleur = ! isEnabled() ? c::text : (survole || enfonce ? c::accent : c::text);
+    const auto texte = droz::ui::upper (getButtonText());
+    const auto police = droz::ui::caps (15.0f);
+    const int lTexte = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, texte));
+    const bool fleche = isEnabled();
+    const int lTotal = juce::jmin (getWidth(), lTexte + (fleche ? 18 : 0));
+    auto zone = getLocalBounds().withSizeKeepingCentre (lTotal, getHeight());
+    g.setColour (couleur);
+    g.setFont (police);
+    if (fleche)
+    {
+        const auto f = zone.removeFromRight (10).toFloat().withSizeKeepingCentre (8.0f, 5.0f);
+        zone.removeFromRight (8);
+        juce::Path p;
+        p.startNewSubPath (f.getX(), f.getY());
+        p.lineTo (f.getCentreX(), f.getBottom());
+        p.lineTo (f.getRight(), f.getY());
+        g.strokePath (p, juce::PathStrokeType (1.5f));
+    }
+    g.drawFittedText (texte, zone, juce::Justification::centred, 1, 0.7f);
 }

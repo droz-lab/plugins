@@ -23,6 +23,7 @@ namespace compost
 {
 namespace
 {
+constexpr int roleMessagesFx = 100; // etape CF : la piste FX porte la courbe des FX (pas un role des messages de l'etape AK)
 // Etape AE : velocite d'un accord a la case "position" (en cases, fraction comprise) selon la courbe de tension.
 int velociteCase (const Composition& c, int velocite, double position)
 {
@@ -464,7 +465,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                             + (r.roles.contrechant ? 1 : 0);                                     // etape AO
     const bool unCanal = roles && r.sorties == Sorties::unCanal;
     const int pisteBatterie = r.roles.batterie ? 1 : 0; // regle batterie-export : une piste a part, canal 10, dans tous les cas
-    mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles) + pisteBatterie)); // carte de tempo + pistes de notes
+    const int pisteFx = r.roles.fx ? 1 : 0;             // etape CF : une piste a part, canal 8, dans tous les cas
+    mot16 (o, static_cast<std::uint32_t> (1 + (unCanal ? 1 : pistes + pistesRoles) + pisteBatterie + pisteFx)); // carte de tempo + pistes de notes
     mot16 (o, ticksNoire);
 
     // Piste 1 : la carte de tempo. Nom de la sequence, mesure, tempo, a la date 0.
@@ -567,12 +569,31 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                                                    static_cast<std::uint8_t> ((m.valeur >> 7) & 0x7F) } });
         }
     };
+    // Etape CF (regles fx-*) : la courbe des FX, sur leur piste (grille des messages, comme l'etape AK).
+    const auto courbeFx = [&] (std::uint8_t canal, std::vector<Evenement>& ev)
+    {
+        const int numero = r.roles.reglagesFx.numero;
+        if (! r.roles.fx || numero <= 0)
+            return;
+        double pas = pasMessages;
+        if (std::abs (facteurMesure (r) - 1.0) > 1.0e-9)
+            pas = pasMessages / facteurMesure (r);
+        for (const auto& m : messagesFx (c.rampesFx, static_cast<double> (fin) / tpn, pas))
+        {
+            const auto tick = static_cast<std::uint32_t> (std::llround (m.date * tpn));
+            if (tick < fin)
+                ev.push_back ({ tick, 1, -1, canal, { static_cast<std::uint8_t> (0xB0 | canal), static_cast<std::uint8_t> (numero),
+                                                      static_cast<std::uint8_t> (m.valeur) } });
+        }
+    };
     const auto piste = [&] (const std::string& nom, std::uint8_t canal, const std::vector<Note>& liste, int roleMessages = -1,
                             bool bend = false)
     {
         std::vector<Evenement> ev;
         ev.push_back ({ 0, 0, 0, 0, texteMeta (0x03, nom) });
         messagesDe (roleMessages, canal, ev);
+        if (roleMessages == roleMessagesFx)
+            courbeFx (canal, ev);
         if (bend)
             bendDe (canal, liste, ev);
         for (const auto& note : liste)
@@ -643,6 +664,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             return {};
         if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
+        if (r.roles.fx && ! piste ("FX", 7, deLigne (c.fx, 0.0), roleMessagesFx)) // etape CF
+            return {};
         return o;
     }
     if (separees)
@@ -677,6 +700,7 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
             else if (so.role == "melodie") ok = piste (so.nom, canal, mono (deLigne (c.melodie, swing.melodie)), -1, true);
             else if (so.role == "batterie") ok = piste (so.nom, canal, deLigne (c.batterie, swing.batterie)); // polyphonique : un instrument par note
             else if (so.role == "contrechant") ok = piste (so.nom, canal, mono (deLigne (c.contrechant, swing.contrechant))); // etape AO
+            else if (so.role == "fx") ok = piste (so.nom, canal, deLigne (c.fx, 0.0), roleMessagesFx); // etape CF : polyphonique
             else if (so.role == "nappe") // etape AN : la voix so.voix de la nappe
             {
                 LigneRole v;
@@ -706,6 +730,8 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         if (r.roles.nappe && ! piste ("Nappe", 4, deLigne (c.nappe, swing.nappe))) // etape AN : canal 5, polyphonique
             return {};
         if (r.roles.contrechant && ! piste ("Contrechant", 5, deLigne (c.contrechant, swing.contrechant))) // etape AO : canal 6
+            return {};
+        if (r.roles.fx && ! piste ("FX", 7, deLigne (c.fx, 0.0), roleMessagesFx)) // etape CF : canal 8
             return {};
         if (r.roles.batterie && ! piste ("Batterie", 9, deLigne (c.batterie, swing.batterie)))
             return {};
@@ -1340,6 +1366,21 @@ std::string rapport (const Base& base, const Composition& c)
         t += "\nNappe : " + std::to_string (c.nappe.notes.size()) + " notes, canal 5 (regles nappe-disposition, nappe-conduite)\n";
         for (const auto& x : c.nappe.remarques)
             t += "  " + x + "\n";
+    }
+    if (r.roles.fx) // etape CF
+    {
+        const char* jeux[] { "discret", "transitions", "plein" };
+        t += "\nFX / Transitions : " + std::to_string (c.fx.notes.size()) + " frappes, canal 8, jeu "
+             + jeux[static_cast<int> (r.roles.reglagesFx.jeu)] + ", montee " + std::to_string (r.roles.reglagesFx.montee) + " mesure(s), "
+             + (r.roles.reglagesFx.numero > 0 ? "courbe sur le CC " + std::to_string (r.roles.reglagesFx.numero) : std::string ("sans courbe"))
+             + " (regles fx-passage, fx-montee, fx-impact, fx-retombee, fx-egal)\n";
+        int parNote[nbFrappesFx] {};
+        for (const auto& x : c.fx.notes)
+            if (x.hauteur >= noteImpact && x.hauteur < noteImpact + nbFrappesFx)
+                ++parNote[x.hauteur - noteImpact];
+        for (int k = 0; k < nbFrappesFx; ++k)
+            if (parNote[k] > 0)
+                t += "  " + std::string (nomFrappeFx (noteImpact + k)) + " (" + std::to_string (noteImpact + k) + ") : " + std::to_string (parNote[k]) + "\n";
     }
     if (r.roles.contrechant) // etape AO
     {

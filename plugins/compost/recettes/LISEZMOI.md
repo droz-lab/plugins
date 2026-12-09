@@ -26,6 +26,13 @@ Etape M (palier 3) : `ecoute/m-basse-*.json` (un jeu de basse chacune) et `ecout
 chacune), avec une section `roles` ; fichiers dans `ecoute/reference/`, rendus enchaines dans `ecoute/mp3/m-basse.mp3`
 et `ecoute/mp3/m-arpege.mp3` (ordre d'ecoute : `../NOTES.md`, "Etape M").
 
+## Banque principale (etape CE1)
+
+`banque/repertoire.json` : le repertoire des presets principaux (pas une recette : les tests qui lisent `recettes/` le
+sautent). `python3 -I -X utf8 ../outils/donnees/repertoire.py recettes <dossier>` en tire une recette par preset ;
+`banque/mid/` garde ce qu'elles donnent (8 mesures), `ecoute/mp3/ce1-repertoire.mp3` les enchaine. Voir
+`../paliers/CADRAGE-BANQUE.md`.
+
 ## Ecouter et lire
 
 `reference/` garde ce que le moteur en tire : `<nom>.mid`, `<nom>.musicxml` et `<nom>.rapport.txt`. Les tests les

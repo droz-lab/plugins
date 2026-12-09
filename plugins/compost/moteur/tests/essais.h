@@ -39,4 +39,5 @@ void essaisNappe (const std::filesystem::path& exemples, const std::filesystem::
 void essaisBend (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // pitch bend de la melodie, lettres de la forme
 void essaisGrille (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // grille texte en degres (etape BB)
 void essaisRetouche (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // retouches faites dans Live (etape BE)
+void essaisFx (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // FX / Transitions (etape CF)
 void essaisAccordage (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // micro-tonalite (etape BH)

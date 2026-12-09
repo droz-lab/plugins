@@ -33,7 +33,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 58; // etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 62; // etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -127,6 +127,7 @@ public:
         aucun), sans rien changer, si elle ne se lit pas. Chef seulement ; fil de message. */
     juce::String grilleTexte() const;
     bool appliquerGrille (const juce::String& texte, juce::String& erreur, int& position);
+    bool appliquerGrilleEcrite (const juce::String& texte, juce::String& erreur, int& position, bool moderne); // CE2
     /** Etape BD (CHAINE-7.md) : la recette JSON du chef (src/Recette.cpp). "recetteTexte" : celle que le chef compose
         (compost_plugin::recetteDe), avec ce tempo et cette mesure (le transport de l'application) ; vide, avec le
         message, sur un pupitre ou si elle ne s'ecrit pas. "ouvrirRecette" : la recette, lue par le moteur, devient les
@@ -186,7 +187,100 @@ public:
     juce::String identitePresetCourant() const;
     void identifierPresetCourant (const juce::String& id);
 
+    /** Etape CE2 (CHAINE-8.md, R4 ; paliers/CADRAGE-BANQUE.md) : la banque principale. Le repertoire
+        (recettes/banque/repertoire.json, embarque a part de la base) donne environ 45 presets principaux, chacun le jeu
+        coherent d'une esthetique : poids du style, tonalite, sons, duree d'un accord, motif de chaque role (meme muet),
+        roles coupes, forme et grille. Tries par cran du curseur Morceau (tempo croissant, puis l'ordre du grand menu).
+        "poserPrincipal" pose la forme, puis les reglages du morceau comme des gestes (chef seulement : ceux que le preset
+        nomme, tout autre reglage d'emplacement a son defaut), vide les autres parties, les cases, notes imposees et
+        retouches, puis pose la grille (lue en classique) sur la premiere partie : le resultat ne depend pas de ce qui
+        etait la avant. Faux, avec le message, sur un pupitre (rien ne change) ou si la grille ne se lit pas (le reste est
+        deja pose, le preset n'est pas nomme). Le preset courant est garde dans l'etat ("principal", son identifiant
+        stable). Fil de message ; rien dans processBlock. */
+    struct Principal
+    {
+        juce::String id, nom, famille, esthetique, mesure, forme, grille, note;
+        int cran = 0, tempo = 120;
+        std::vector<std::pair<juce::String, juce::String>> reglages; // identifiant du reglage, valeur en texte
+        std::vector<std::pair<juce::String, int>> poids;             // "poids_jazz", 0 a 100
+        int muets = 0;                                               // bit r : role r (ordre de idsPortees) coupe
+    };
+    struct FamillePrincipale
+    {
+        juce::String id, nom;
+    };
+    static const std::vector<Principal>& banquePrincipale();
+    static const std::vector<FamillePrincipale>& famillesPrincipales();
+    static int indicePrincipal (const juce::String& id); // -1 : inconnu
+    bool poserPrincipal (int indice, juce::String& erreur);
+    juce::String principalCourant() const; // identifiant, vide : aucun
+    void nommerPrincipal (const juce::String& id);
+    // Les reglages que gouverne un preset principal (en plus des poids et des muets), pour les tests.
+    static const char* const reglagesPrincipaux[];
+
+    /** Etape CD (CHAINE-8.md, R5, R3 et les cadenas de R4 ; src/SousPresets.cpp). Fil de message.
+        Cadenas par role : un role verrouille garde ses reglages (son motif, ses reglages propres, son muet) quand un preset
+        principal se pose. Garde dans l'etat ("cadenas", un bit par role), propre a l'instance (jamais dans un preset). */
+    bool roleVerrouille (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && ((cadenas.load() >> role) & 1) != 0; }
+    void verrouillerRole (int role, bool verrouille) noexcept;
+    /** Sous-presets des voix : la reference d'une voix est la valeur de ses reglages (reglagesDuRole) au dernier geste qui
+        l'a posee (preset principal, sous-preset rappele ou sauve, motif choisi, etat relu). Un reglage qui s'en ecarte rend
+        la voix "modifiee" : son menu dit "<nom> (modifié)" et sa case vide (la disquette) la sauve d'un clic. Changer le
+        motif de la voix reprend la reference (c'est un autre sous-preset). */
+    void prendreReference (int role, const juce::String& nom = {});
+    bool voixModifiee (int role) const;
+    juce::String nomSousPreset (int role) const;   // le sous-preset rappele, sinon le motif ("Marchante")
+    juce::String texteMenuVoix (int role) const;   // "Marchante" ou "Marchante (modifié)"
+    void suivreReferences();                       // minuterie : un motif change reprend la reference
+    static const char* const idsMotifs[compost_plugin::nbRoles]; // le reglage du menu de motifs de chaque role
+    /** Parties (R5) : ajouter ou supprimer des parties dans la forme. La suite ainsi changee vaut pour la forme du reglage
+        "forme" (une autre forme choisie l'oublie) ; une partie ajoutee reprend un emplacement de la forme (Couplet,
+        Refrain...), pas de sorte nouvelle. Gardee dans l'etat ("suite_perso"). Faux sur la Boucle, hors plage, ou s'il ne
+        resterait aucune partie. */
+    bool ajouterPartie (int apresRang, int emplacement);
+    bool supprimerPartie (int rang);
+    bool formeModifiee() const;
+    bool formeHorsBase() const;             // la suite n'est plus celle de la base (rechoisir la forme la remet)
+    juce::String nomFormeCourante() const;  // la forme rappelee (sous-preset), sinon celle de la base
+    juce::String texteMenuForme() const;    // "Couplet-refrain" ou "Couplet-refrain (modifié)"
+    /** Sous-presets utilisateur : un fichier .compost du dossier des presets, portee "forme" (presetForme) ou un role.
+        "sauverSousPreset" ecrit "<nom> (modifié)" (numerote s'il existe deja) et en fait la reference ; le menu Preset
+        de l'en-tete n'est pas renomme. */
+    static constexpr int presetForme = -3;
+    std::vector<Preset> sousPresets (int portee) const;
+    bool sauverSousPreset (int portee, juce::String& nom, juce::String& erreur);
+    bool rappelerSousPreset (const Preset& p, juce::String& erreur);
+
 private:
+    std::atomic<int> cadenas { 0 };
+    struct Reference
+    {
+        std::vector<float> valeurs; // normalisees, dans l'ordre de reglagesDuRole
+        juce::String nom;           // sous-preset rappele ou sauve ; vide : le motif
+        float motif = -1.0f;        // valeur normalisee du reglage du menu a la prise
+    };
+    // Une reference par partie (emplacement) et par role : revenir sur une partie retrouve son "(modifié)". Fil de message
+    // (et l'etat), sous verrouEmplacements.
+    std::array<std::array<Reference, compost_plugin::nbRoles>, 8> references;
+    Reference& referenceDe (int role) { return references[static_cast<size_t> (juce::jlimit (0, 7, emplacementCourant()))][static_cast<size_t> (role)]; }
+    const Reference& referenceDe (int role) const { return references[static_cast<size_t> (juce::jlimit (0, 7, emplacementCourant()))][static_cast<size_t> (role)]; }
+    std::vector<float> valeursDuRole (int role) const;
+    int emplacementReference = -1; // la partie dont les references ont ete prises (une autre partie : reprises)
+    std::vector<int> suitePerso; // sous verrouEmplacements ; vide : la suite de la base
+    int formeDeLaSuite = -1;
+    std::vector<int> suiteReference; // la suite du sous-preset de forme rappele (vide : celle de la base)
+    int formeDeReference = -1;
+    juce::String nomFormeReference;
+    std::atomic<std::uint32_t> versionSuite { 0 };
+    mutable std::uint32_t versionSuiteVue = 0;
+    std::vector<int> suiteDeBase (int numero) const;
+    void ecrireSousPresets (juce::ValueTree& state) const;
+    void lireSousPresets (const juce::ValueTree& state);
+    juce::String textePresetForme (const juce::String& nom) const;
+    bool appliquerPresetForme (const juce::XmlElement& xml, juce::String& erreur);
+
+private:
+    juce::String idPrincipal; // sous verrouEmplacements
     juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
@@ -312,6 +406,10 @@ public:
     // Etape BA2 (PALIER-5.md 8, Preferences) : fond de la partition, Noir (defaut) ou Papier. Une vue, gardee dans l'etat.
     std::atomic<bool> partitionPapier { false };
     std::atomic<bool> morceauReplie { false }; // etape BA3 : la ligne Morceau repliee (une vue, gardee dans l'etat)
+    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule, horizontal et vertical (1 = ajustee a la fenetre ; 1 a
+    // zoomMax). Une vue, gardee dans l'etat ("zoom_partition_h", "zoom_partition_v"), independante de la Taille.
+    static constexpr float zoomMax = 4.0f;
+    std::atomic<float> zoomH { 1.0f }, zoomV { 1.0f };
     bool plusOuvert (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && (plusOuverts.load() & (1 << role)) != 0; }
     void ouvrirPlus (int role, bool ouvert) noexcept
     {
@@ -373,6 +471,8 @@ public:
     // Etape AO : le contrechant joue lui aussi la force de ses notes (compost::forceContrechant, 74 ; 66 hors temps fort).
     static constexpr int roleContrechant = compost_plugin::partieContrechant;
     static constexpr int velociteContrechant = compost::forceAttaque;
+    // Etape CF : les FX jouent la force de leurs frappes telle quelle (comme la batterie).
+    static constexpr int roleFx = compost_plugin::partieFx;
     static constexpr int velociteDe (int role) noexcept
     {
         return role == roleBasse ? velociteBasse
@@ -466,6 +566,7 @@ private:
             releverPrincipal();
             synchroniserPartie();
             synchroniserRoles();
+            suivreReferences(); // etape CD
         }
         portVirtuel.suivre (pPort->load() > 0.5f);
         osc.suivre (oscActif.load());
@@ -608,7 +709,7 @@ private:
     // la prochaine note (tour du cycle, rang dans la ligne). Dates absolues = tour x longueur du cycle + date de la note.
     // Etape AA (question 9) : plusieurs lignes a la fois quand la sortie est "Tous les roles" (basse, arpege, melodie,
     // batterie), un curseur par ligne.
-    static constexpr int lignesMax = 7; // etape AF : + la ligne des ornements d'accords ; etape AN : + la nappe ; etape AO : + le contrechant
+    static constexpr int lignesMax = 8; // etape CF : + les FX ; etape AF : + la ligne des ornements d'accords ; etape AN : + la nappe ; etape AO : + le contrechant
     int lignesAJouer (int (&dest)[lignesMax]) const noexcept;
     void placerLigne (double date) noexcept;              // curseurs sur la premiere note qui commence a "date" ou apres
     void reprendreLigne (double date, int echantillon) noexcept; // + reprendreOrnements : la seule ligne des ornements (etape AF)
@@ -624,11 +725,12 @@ private:
         return ligne == compost_plugin::partieBatterie ? compost_plugin::canalBatterie
                : ligne == compost_plugin::partieNappe   ? compost_plugin::canalNappe // etape AN
                : ligne == compost_plugin::partieContrechant ? compost_plugin::canalContrechant // etape AO
+               : ligne == compost_plugin::partieFx ? compost_plugin::canalFx // etape CF
                                                         : (ligne == compost_plugin::partieOrnements ? roleAccords + 1 : ligne + 1);
     }
     static int velociteLigne (int ligne, int force) noexcept
     {
-        return ligne == compost_plugin::partieBatterie ? juce::jlimit (1, 127, force)
+        return ligne == compost_plugin::partieBatterie || ligne == compost_plugin::partieFx ? juce::jlimit (1, 127, force) // etape CF
                                                        : juce::jlimit (1, 127, velociteDe (ligne) * force / compost::forceAttaque);
     }
     // Etape AF : la velocite d'une note de ligne ; les ornements prennent aussi la nuance de leur case (courbe de tension).
@@ -652,6 +754,8 @@ private:
     bool nappeEffective = false;    // fil audio : la piste joue la nappe
     int contrechantAudio = 0;          // etape AO : dernier "contrechant" lu
     bool contrechantEffectif = false;  // fil audio : la piste joue le contrechant
+    int fxAudio = 0;                   // etape CF : dernier "fx" lu
+    bool fxEffectif = false;           // fil audio : la piste joue les FX
     std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t toursLigne[lignesMax] {};
     int indicesLigne[lignesMax] {};
@@ -693,6 +797,8 @@ private:
     double curseurMessages = 0.0;
     int dernierCC[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
     int dernierNumero[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
+    int dernierCCFx = -1, dernierNumeroFx = -1; // etape CF : la courbe des FX (repos : 0)
+    bool fxParle() const noexcept;
     float gainCanal[16] {}, gainCible[16] {};
     float coefGain = 0.01f;
     bool roleEnvoieMessages (int role) const noexcept;
@@ -749,6 +855,10 @@ private:
     std::atomic<float>* pContrechantJeu = nullptr;
     std::atomic<float>* pContrechantPlace = nullptr;
     std::atomic<float>* pContrechantContraire = nullptr;
+    std::atomic<float>* pFx = nullptr; // etape CF
+    std::atomic<float>* pFxJeu = nullptr;
+    std::atomic<float>* pFxMontee = nullptr;
+    std::atomic<float>* pFxCourbe = nullptr;
     std::atomic<float>* pBatteriePatron = nullptr;
     std::atomic<float>* pBatterieBasseKick = nullptr;
     std::atomic<float>* pBatterieRemplissage = nullptr;
@@ -767,6 +877,10 @@ private:
     mutable compost::PlanForme planVu;
     mutable int formeDuPlan = -1;
     std::atomic<int> positionSuite { -1 };
+    // Etape CF : les parties avant et apres la partie jouee dans la suite (rangs dans compost::partiesConnues, -1 :
+    // aucune), notees par le fil de message, lues par le chef (les FX se calent sur elles).
+    std::atomic<int> partieAvant { -1 }, partieApres { -1 };
+    void noterVoisines (const compost::PlanForme& plan, int position) noexcept;
     bool passageDemande = false;
     bool autreCaseVue = true;         // une case autre que la derniere vue depuis le dernier passage
     std::uint32_t adoptionsAuPassage = 0;
@@ -778,6 +892,7 @@ private:
     int batterieVue = -1; // synchroniserPartie (fil de message)
     int nappeVue = -1;    // etape AN : de meme pour "nappe"
     int contrechantVu = -1; // etape AO : de meme pour "contrechant"
+    int fxVu = -1;          // etape CF : de meme pour "fx"
     std::atomic<int> roleVu { -1 }, partieVue { -1 }; // synchroniserPartie (fil de message), -1 : a relever
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
@@ -788,7 +903,7 @@ private:
     Source source = Source::aucune;
 
     static constexpr int maxActives = 48; // 4 voix d'accord, les lignes en legato (gate jusqu'a 200 %), Tous les roles ; marge
-    static constexpr int maxVoix = 13; // etape AN : + la nappe (jusqu a 6 voix) en "Tous les roles" ; etape AO : + le contrechant
+    static constexpr int maxVoix = 16; // etape CF : + les FX (jusqu a 4 frappes ensemble) ; etape AN : + la nappe (jusqu a 6 voix) en "Tous les roles" ; etape AO : + le contrechant
     Active actives[maxActives];
 
     // Ecoute au clic : demandee par l'interface (copie fixe sous SpinLock, numero qui monte), jouee par le fil audio.

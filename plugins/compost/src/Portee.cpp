@@ -619,6 +619,7 @@ LigneJouee ligneJouee (const Table& t, int role, bool tenir, double mesureNoires
         case partieBatterie: deLaLigne (partieBatterie, 0); break;
         case partieNappe: deLaLigne (partieNappe, 1); break; // etape AN
         case partieContrechant: deLaLigne (partieContrechant, 1); break; // etape AO
+        case partieFx: deLaLigne (partieFx, 0); break; // etape CF
         default: duMotif (((1u << voixTable) - 1u) & ~1u); break; // accords : les voix du haut
     }
     std::stable_sort (l.notes.begin(), l.notes.end(), [] (const NoteJouee& a, const NoteJouee& b)
@@ -635,7 +636,7 @@ LigneJouee ligneJouee (const Table& t, int role, bool tenir, double mesureNoires
             }
     }
     l.valide = true;
-    if (role == partieBatterie)
+    if (role == partieBatterie || role == partieFx) // etape CF : les FX non plus
         return l; // pas de hauteurs : des instruments
 
     // Orthographe : celle de la table pour la melodie (NoteLigne::lettre), sinon l'accord de la case, puis la gamme.

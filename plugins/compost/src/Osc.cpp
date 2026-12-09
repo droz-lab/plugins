@@ -80,6 +80,7 @@ const char* SortieOsc::nomDuCanal (int canal) noexcept
         case 4: return "melodie";
         case 5: return "nappe";
         case 6: return "contrechant";
+        case 8: return "fx"; // etape CF
         case 10: return "batterie";
         default: return nullptr;
     }
