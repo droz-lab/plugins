@@ -1,0 +1,33 @@
+# Droz Derive
+
+Responsable : yoy
+
+## But
+
+Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (stretch, gate, crush, smear, formant, stutter, pitch/ring, filtre+disto)
+
+## Etat
+
+- v0.1.0 : le plugin JUCE est encore la copie du modele (gain). Le son se cherche dans le prototype HTML.
+- 2026-12-09 : prototype 0.1 (`prototype/`). Page jouable publiee en page Claude privee (lien dans la conversation de YoY),
+  moteur `prototype/derive-dsp.js`, rendus WAV par `prototype/rendu.js` (node, meme moteur).
+
+## Methode : prototype HTML d'abord
+
+- Le son se regle dans la page (allers-retours rapides), puis on traduit `derive-dsp.js` en C++ classe par classe.
+  Le fichier est ecrit pour ca : une classe par effet, aucune allocation dans process, aleatoire seme, memes identifiants
+  de reglages que le futur plugin.
+- Tester en local : `cd plugins/derive/prototype && python3 -m http.server`, puis http://localhost:8000.
+- Le rendu WAV du prototype servira de reference pour comparer le plugin.
+
+## Decisions et lecons
+
+- 2026-12-09 : carte polaire. L'angle choisit l'effet (8 zones a 45 degres), la distance au centre dose
+  (0 sous 0,06, plein a 0,40). Poids d'une zone = (1 - ecart angulaire / 45 degres)^0,6 : a mi-chemin de deux zones,
+  chacune joue a 66 %. Centre neutre au bit pres (verifie).
+- 2026-12-09 : Smear et Formant partagent une seule FFT (1024, pas de 256) : une seule latence a annoncer.
+- 2026-12-09 : chaque effet a un dosage k, neutre exact a k = 0. Stretch et Stutter : fondu sec/traite par k.
+  Pitch : la transposition glisse avec k, l'anneau arrive en k^2. Crush : de 16 bits / frequence de l'hote vers les
+  reglages de la zone. Disto : drive et coupure suivent k. Gate : profondeur = k.
+- Code repris : IDGems Stretch (StretchEngine, port direct sans les filtres), IDGems Gate, Stutter, PitchShift (mode
+  sans latence), Formant (enveloppe etiree), RingMod, CCB Crush (CrushProcessor, sans Wander/Mode/Gate/compensation).

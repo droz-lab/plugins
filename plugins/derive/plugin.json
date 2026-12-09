@@ -1,0 +1,9 @@
+{
+  "nom": "Droz Derive",
+  "cible": "DrozDerive",
+  "code": "Dro3",
+  "type": "effet",
+  "version": "0.1.0",
+  "auteur": "yoy",
+  "description": "Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (stretch, gate, crush, smear, formant, stutter, pitch/ring, filtre+disto)"
+}
