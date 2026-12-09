@@ -28,6 +28,7 @@ const char* nomDuRole (int partie)
         case compost_plugin::partieBatterie: return "batterie";
         case compost_plugin::partieNappe: return "nappe";
         case compost_plugin::partieContrechant: return "contrechant";
+        case compost_plugin::partieFx: return "fx"; // etape CF : jamais retouche (separerRoles l'ecarte)
         default: return "accords";
     }
 }
@@ -50,6 +51,7 @@ const char* nomAffiche (int partie)
         case compost_plugin::partieBatterie: return "Batterie";
         case compost_plugin::partieNappe: return "Nappe";
         case compost_plugin::partieContrechant: return "Contrechant";
+        case compost_plugin::partieFx: return "FX";
         default: return "Accords";
     }
 }

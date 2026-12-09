@@ -307,6 +307,8 @@ std::string roleDePiste (std::string_view nom)
             return "nappe";
         if (m == "arp" || m == "arpeggio")
             return "arpege";
+        if (m == "fx")
+            return "fx"; // etape CF : les FX ne se retouchent pas (ecartes par separerRoles)
         return roleRetouchable (m) ? m : std::string();
     };
     std::string mot;
@@ -328,7 +330,7 @@ std::string roleDePiste (std::string_view nom)
 
 std::vector<NotesDuRole> separerRoles (const Clip& clip, std::string_view parDefaut)
 {
-    static const std::array<const char*, 16> parCanal { "basse", "accords", "arpege", "melodie", "nappe", "contrechant", "", "", "",
+    static const std::array<const char*, 16> parCanal { "basse", "accords", "arpege", "melodie", "nappe", "contrechant", "", "fx", "",
                                                         "batterie", "", "", "", "", "", "" };
     std::vector<std::string> nomme (clip.pistes.size());
     for (size_t k = 0; k < clip.pistes.size(); ++k)
@@ -361,7 +363,9 @@ std::vector<NotesDuRole> separerRoles (const Clip& clip, std::string_view parDef
         if (role.empty() && canaux > 1)
             role = parCanal[static_cast<size_t> (x.canal & 15)];
         if (role.empty())
-            role = defaut;
+            role = parDefaut == "fx" ? std::string ("fx") : defaut;
+        if (role == "fx") // etape CF : une piste FX (nom, canal 8, ou le clip du pupitre FX) n'est retouchee nulle part
+            continue;
         sortie[static_cast<size_t> (rang (role))].notes.push_back (x);
     }
     sortie.erase (std::remove_if (sortie.begin(), sortie.end(), [] (const NotesDuRole& r) { return r.notes.empty(); }), sortie.end());

@@ -46,6 +46,8 @@ juce::Colour Cycle::couleurVoix (int role, bool papier)
         case compost_plugin::partieNappe: piste = 2; break;       // vert
         case compost_plugin::partieContrechant: piste = 7; break; // lavande
         case compost_plugin::partieBatterie: piste = 6; break;    // rose
+        case compost_plugin::partieFx:                            // etape CF : les huit couleurs de piste sont prises :
+            return papier ? c::dim.darker (0.9f) : c::dim.brighter (0.35f); // le gris de droz::ui (SUPPOSE, une 9e a proposer)
         default: break;
     }
     const auto couleur = droz::ui::colours::track (piste);
@@ -133,7 +135,7 @@ Cycle::Cycle (PluginProcessor& p) : processor (p)
         addChildComponent (x);
     }
     ajout.setButtonText (utf8 ("+ Ajouter une voix"));
-    ajout.setTooltip (utf8 ("Remet la portée d'un rôle retiré (Accords, Basse, Arpège, Mélodie, Batterie, Nappe, Contrechant) : il rejoue, avec ses réglages."));
+    ajout.setTooltip (utf8 ("Remet la portée d'un rôle retiré (Accords, Basse, Arpège, Mélodie, Batterie, Nappe, Contrechant, FX) : il rejoue, avec ses réglages."));
     ajout.onClick = [this]
     {
         const auto absents = rolesAbsents();
@@ -364,7 +366,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
             continue;
         }
         ++ouvertes;
-        if (role == compost_plugin::partieBatterie)
+        if (rythmique (role)) // etape CF : les FX aussi
             ++nbBatterie;
         else
         {
@@ -400,7 +402,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     const float plafond = (ouvertes <= 1 ? interligneSeule : interligneMaxi) * zV;
     g.interligne = plafond;
     for (int i = 0; i < g.n; ++i)
-        if (const auto& r = g.rangees[static_cast<size_t> (i)]; r.role != compost_plugin::partieBatterie && ! r.repliee)
+        if (const auto& r = g.rangees[static_cast<size_t> (i)]; ! rythmique (r.role) && ! r.repliee)
         {
             const auto& b = besoins[static_cast<size_t> (i)];
             const float bandes = b.lettres ? hauteurLettres : 0.0f;
@@ -418,7 +420,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
             r.zone = { g.zone.getX(), y, g.zone.getWidth(), hauteurRepliee };
             r.yDoCentral = r.zone.getCentreY();
         }
-        else if (r.role == compost_plugin::partieBatterie)
+        else if (rythmique (r.role))
         {
             // Etape BA4 : une portee de cinq lignes en notation standard. Etape CB : hampes des mains 3 ecarts au-dessus
             // de la ligne du haut, des pieds 1,5 sous la ligne du bas (3,5 et 2 avant) ; l'ecart suit la rangee (4 a 10),
@@ -1044,7 +1046,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
     if (e.position.x < g.xCasesFixe)
         return;
     // Sur une tete de note : on entend cette note seule (rien d'autre).
-    if (rangee->role != compost_plugin::partieBatterie)
+    if (! rythmique (rangee->role))
     {
         const auto mise = compost_plugin::portee::miseSeule (g.interligne, rangee->yDoCentral);
         for (const auto& n : lignes[static_cast<size_t> (rangee->role)].notes)
@@ -1073,14 +1075,20 @@ void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& ta
     // pasDePercussion), les mains hampes en haut, les pieds hampes en bas ; une tete par frappe a sa date : en croix
     // pour les cymbales et le charley (un rond pour le charley ouvert), pleine pour les peaux ; une note fantome plus
     // petite et grise.
-    batterieDessinee = 0;
-    chevauchementsBatterie = 0;
+    // Etape CF : les FX se dessinent sur la meme portee rythmique, chaque effet a la place d'un instrument
+    // (percussionDuFx) ; leurs compteurs a part.
+    const bool fx = rangee.role == compost_plugin::partieFx;
+    int& dessinees = fx ? fxDessinees : batterieDessinee;
+    int& chevauchements = fx ? chevauchementsFx : chevauchementsBatterie;
+    dessinees = 0;
+    chevauchements = 0;
     const float ecart = rangee.ecart;
-    if (table.alerteBatterie[0] != 0 || table.nbBatterie <= 0)
+    if ((! fx && (table.alerteBatterie[0] != 0 || table.nbBatterie <= 0)) || (fx && table.nbFx <= 0))
     {
         g.setColour (c::dim.withMultipliedAlpha (alpha));
         g.setFont (droz::ui::body (13.0f));
-        const auto texte = table.alerteBatterie[0] != 0 ? utf8 (table.alerteBatterie) : utf8 ("La batterie n'a aucune frappe dans ce cycle.");
+        const auto texte = fx ? utf8 ("Aucun FX dans cette partie : rien ne change avant ou après elle (ou le jeu Discret).")
+                              : table.alerteBatterie[0] != 0 ? utf8 (table.alerteBatterie) : utf8 ("La batterie n'a aucune frappe dans ce cycle.");
         g.drawFittedText (texte, juce::Rectangle<float> (geo.xCases, rangee.zone.getY(), geo.zone.getRight() - geo.xCases, rangee.zone.getHeight()).toNearestInt(),
                           juce::Justification::centred, 2);
         return;
@@ -1099,7 +1107,7 @@ void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& ta
     g.fillRect (juce::Rectangle<float> (geo.xCasesFixe - 11.0f, yHautLigne + ecart, 3.0f, 2.0f * ecart));
     // Etape AL (regle batterie-mesures) : le patron choisi est d'une autre mesure que celle de l'hote ; celui qui joue a sa
     // place, en petit, au-dessus de la portee a droite.
-    if (table.infoBatterie[0] != 0)
+    if (! fx && table.infoBatterie[0] != 0)
     {
         g.setColour (ink.faible.withMultipliedAlpha (alpha));
         g.setFont (droz::ui::body (12.0f));
@@ -1120,13 +1128,16 @@ void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& ta
         }
 
     // Les frappes, groupees par date et par voix (mains en haut, pieds en bas).
-    const auto& toutes = lignes[compost_plugin::partieBatterie].notes;
+    const auto& toutes = lignes[static_cast<size_t> (fx ? compost_plugin::partieFx : compost_plugin::partieBatterie)].notes;
     const double noiresCase = compost_plugin::noiresParCase (table, processor.vuMesureNoires.load());
     struct Frappe { float debut; int pas; int note; bool fantome; int k; };
     struct Accord { float x; bool pied; int temps; int pasMin, pasMax; std::vector<Frappe> f; };
     std::vector<Accord> accords;
-    for (const auto& note : toutes)
+    for (const auto& joue : toutes)
     {
+        auto note = joue;
+        if (fx)
+            note.hauteur = percussionDuFx (note.hauteur);
         const int pas = pasDePercussion (note.hauteur);
         if (pas == pasInconnu)
             continue;
@@ -1256,9 +1267,9 @@ void Cycle::dessinerBatterie (juce::Graphics& g, const compost_plugin::Table& ta
             const auto boite = juce::Rectangle<float> (x - rr, y - rr * 0.8f, 2.0f * rr, 1.6f * rr).reduced (0.4f);
             for (const auto& autre : boites)
                 if (autre.intersects (boite))
-                    ++chevauchementsBatterie;
+                    ++chevauchements;
             boites.push_back (boite);
-            ++batterieDessinee;
+            ++dessinees;
         }
     }
 }
@@ -1801,7 +1812,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         // Etape BA2 (PALIER-5.md 8) : les notes de chaque voix restent dans sa portee (la batterie debordait).
         juce::Graphics::ScopedSaveState garde (g);
         g.reduceClipRegion (rangee.zone.withLeft (geo.xPortees).withRight (geo.zone.getRight() + 1.0f).toNearestInt());
-        if (rangee.role == compost_plugin::partieBatterie)
+        if (rythmique (rangee.role)) // etape CF : les FX sur une portee rythmique
             dessinerBatterie (g, table, geo, rangee, caseJouee, clair, alpha);
         else
             dessinerRole (g, table, geo, rangee, clair, alpha, position);
@@ -1878,7 +1889,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         for (int i = 0; i < geo.n; ++i)
         {
             const auto& r = geo.rangees[static_cast<size_t> (i)];
-            if (r.role == compost_plugin::partieBatterie || r.repliee)
+            if (rythmique (r.role) || r.repliee)
                 continue;
             if (cible == nullptr || r.role == role)
                 cible = &r;

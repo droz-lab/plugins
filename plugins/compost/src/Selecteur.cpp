@@ -485,6 +485,21 @@ void Selecteur::reconstruire()
 namespace
 {
 // Etape CC : le nom d'une frappe General MIDI (portee de batterie, Cycle : hauteur = numero de l'instrument).
+// Etape CF : le nom d'un FX (36 a 41).
+juce::String nomDeFrappeFx (int n)
+{
+    switch (n)
+    {
+        case 36: return "Impact";
+        case 37: return utf8 ("Coup inversé");
+        case 38: return "Roulement";
+        case 39: return utf8 ("Montée");
+        case 40: return "Bruit montant";
+        case 41: return "Bruit descendant";
+        default: return juce::String (n);
+    }
+}
+
 juce::String nomDeFrappe (int n)
 {
     switch (n)
@@ -538,7 +553,7 @@ void Selecteur::refairePuces()
     roleTete = vu;
     numeroTete = processor.tableAffichee().numero;
     sorteTete = vu == compost_plugin::partieAccords || vu == compost_plugin::partieNappe ? 0
-              : (vu == compost_plugin::partieBatterie ? 2 : 1);
+              : (vu == compost_plugin::partieBatterie || vu == compost_plugin::partieFx ? 2 : 1); // etape CF : les FX en frappes
     puces.clear();
     autresPuces.setVisible (false);
     for (auto& choix : enTete)
@@ -558,7 +573,7 @@ void Selecteur::refairePuces()
         if (sorteTete == 1)
             x.texte = note.nom; // ecrit comme la portee (octaves a la francaise : La3 = 440 Hz, bemols selon le ton)
         else
-            x.texte = nomDeFrappe (hauteur) + utf8 (" ×") + juce::String (nombre);
+            x.texte = (vu == compost_plugin::partieFx ? nomDeFrappeFx (hauteur) : nomDeFrappe (hauteur)) + utf8 (" ×") + juce::String (nombre);
         x.bouton = std::make_unique<juce::TextButton>();
         x.bouton->setButtonText ({}); // le texte est dessine par-dessus (l'habillage passerait en capitales)
         x.bouton->setWantsKeyboardFocus (false);
@@ -573,8 +588,11 @@ void Selecteur::refairePuces()
         }
         else
         {
-            x.bouton->setTooltip (utf8 ("Frappes de la batterie dans cette case (General MIDI ") + juce::String (hauteur)
-                                  + utf8 (", canal 10). Pour les changer : le patron, sous le nom de la voix."));
+            x.bouton->setTooltip (vu == compost_plugin::partieFx
+                                      ? utf8 ("FX dans cette case (note ") + juce::String (hauteur)
+                                            + utf8 (", canal 8). Ils suivent la forme : le jeu, sous le nom de la voix, et les parties voisines.")
+                                      : utf8 ("Frappes de la batterie dans cette case (General MIDI ") + juce::String (hauteur)
+                                            + utf8 (", canal 10). Pour les changer : le patron, sous le nom de la voix."));
             x.bouton->setEnabled (false); // a lire : la pre-ecoute n'a pas de son de batterie
         }
         addAndMakeVisible (*x.bouton);

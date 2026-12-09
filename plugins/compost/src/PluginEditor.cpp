@@ -106,7 +106,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         joue.addItem (utf8 ("Tous les rôles"), idTousLesRoles);
         joue.setTooltip (utf8 ("Le rôle que joue cette piste : sa partie sort en MIDI, sur son canal (marque orange sur sa portée). "
                                "« Tous les rôles » : chaque rôle posé et non muet sort sur son canal (basse 1, accords 2, arpège 3, "
-                               "mélodie 4, nappe 5, contrechant 6, batterie 10), pour une seule piste qui joue tout. C'est le seul "
+                               "mélodie 4, nappe 5, contrechant 6, FX 8, batterie 10), pour une seule piste qui joue tout. C'est le seul "
                                "endroit qui le change : cliquer une portée montre seulement ses réglages. Sur un chef, un rôle sans "
                                "portée est grisé. Défaut : Accords."));
         joue.onChange = [this]
@@ -372,7 +372,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         contenu.repaint(); // la phrase a cote du curseur dit l'effet du choix courant (retour 11 du 04/12)
     };
     crans (sortie, "sortie", "Sortie",
-           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, batterie 10). Tous les "
+           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, FX 8, batterie 10). Tous les "
            "rôles : chaque rôle posé (non muet) sur son canal, ensemble, pour une seule piste qui joue tout. Défaut : Son rôle.",
            { utf8 ("Son rôle"), utf8 ("Tous les rôles") }); // etape AB2 : le nom de la question 9 (reponse a)
     curseur (ecoute, "temoin", "Écoute",
@@ -613,6 +613,23 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     curseur (contrechantContraire, "contrechant_contraire", "Contraire",
              "Combien le contrechant cherche le mouvement contraire : quand la mélodie monte, il descend, et l'inverse (les deux "
              "lignes restent indépendantes). 0 % : indifférent ; 100 % : le plus fort. Défaut : 60 %.", 44);
+    // Etape CF (regles fx-*) : les FX. Leur jeu dans le menu de la voix ; montee et courbe en facade.
+    menu (fxJeu, "fx_jeu", nullptr,
+          "Jeu des FX / Transitions, calés sur la forme : ils regardent la partie d'avant et celle d'après. Discret : un coup "
+          "inversé qui finit sur une partie plus forte (refrain, drop) et un impact grave à son entrée. Transitions : en plus, "
+          "un bruit montant sur la montée, un bruit descendant à l'entrée d'une partie plus faible (break), et un coup inversé "
+          "léger entre deux parties égales (une boucle). Plein : en plus, une montée tenue, un roulement qui double de vitesse "
+          "et un crash de bruit au drop. Frappes do1 à fa1 (36 à 41) au canal 8 : un Drum Rack d'effets. Défaut : Transitions.",
+          { { "Du plus discret au plus plein", 3 } });
+    crans (fxMontee, "fx_montee", "Montée",
+           "Longueur de la montée avant une partie plus forte, en mesures (les dernières de la partie). Une partie Montée de la "
+           "forme est une montée entière, quelle que soit sa longueur. Défaut : 4.",
+           { "1", "2", "4", "8" });
+    crans (fxCourbe, "fx_courbe", "Courbe",
+           "Le CC de la courbe des FX au canal 8 : il monte de 0 à 127 pendant la montée (le filtre s'ouvre), retombe à 0 sur "
+           "l'impact et redescend sur un bruit descendant. Aucune : pas de CC. 74 brillance (défaut), 1 modulation, 71 "
+           "timbre (pas de volume : à 0 hors des montées, il ferait taire les FX).",
+           { "Aucune", "74", "1", "71" });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -696,6 +713,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "nappe_motif", glisses[compost_plugin::partieNappe]));
     glisse (compost_plugin::partieContrechant, "Glisser : le jeu du contrechant, de Notes longues (calme) à Réponse (bavard). Double-clic : Complémentaire.");
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "contrechant_jeu", glisses[compost_plugin::partieContrechant]));
+    glisse (compost_plugin::partieFx, "Glisser : le jeu des FX, de Discret à Plein. Double-clic : Transitions."); // etape CF
+    attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "fx_jeu", glisses[compost_plugin::partieFx]));
 
     construirePreferences(); // etape CA : port MIDI, OSC, Preferences, menu Preset (plus bas)
 
@@ -724,6 +743,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "À tirer vers une piste MIDI du DAW : dépose le cycle de la nappe en clip, avec ses réglages.");
     preparerClip (clipContrechant, PluginProcessor::roleContrechant, "Clip",
                   "À tirer vers une piste MIDI du DAW : dépose le cycle du contrechant en clip, avec ses réglages.");
+    preparerClip (clipFx, PluginProcessor::roleFx, "Clip",
+                  "À tirer vers une piste MIDI du DAW (un Drum Rack d'effets) : dépose le cycle des FX en clip, frappes do1 à fa1 "
+                  "(impact 36, coup inversé 37, roulement 38, montée 39, bruit montant 40, bruit descendant 41) au canal 8, et leur "
+                  "courbe.");
     preparerClip (clipBatterie, PluginProcessor::roleBatterie, "Clip",
                   "À tirer vers une piste MIDI du DAW (un Drum Rack) : dépose le cycle de la batterie en clip, notes General MIDI "
                   "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
@@ -829,6 +852,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                        &gateAccords, &ornementType, &ornements, &batterieBasseKick, &batterieRemplissage, &batterieVitesse,
                                        &batterieSwing, &batterieFantomes, &batterieOuverture, &accordsAccents, &melodieAccents,
                                        &nappeVoix, &nappeOuverture, &nappePlace, &contrechantPlace, &contrechantContraire,
+                                       &fxMontee, &fxCourbe, // etape CF
                                        &melodieBend, &plus, &boutonCC };
         for (auto* x : propres)
             panneauVoix.addChildComponent (*x);
@@ -878,7 +902,7 @@ void PluginEditor::construirePreferences()
     // Port MIDI virtuel (etape J) : propre a l'instance.
     port.setTooltip (utf8 ("Envoie aussi la sortie de cette instance sur un port MIDI du système (sous Windows : un "
                            "bouclage de Windows MIDI Services, à créer avant). Dans Live, chaque piste de son écoute ce port "
-                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
+                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, FX 8, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
                            "n'est pas compensé et l'export hors temps réel ne passe pas par le port. Défaut : Coupé."));
     port.onChange = [this]
     {
@@ -1298,6 +1322,7 @@ MenuSousPresets& PluginEditor::menuDuRole (int role) noexcept
         case compost_plugin::partieBatterie: return batteriePatron;
         case compost_plugin::partieNappe: return nappeMotif;
         case compost_plugin::partieContrechant: return contrechantJeu;
+        case compost_plugin::partieFx: return fxJeu;
         default: return motif;
     }
 }
@@ -1312,6 +1337,7 @@ juce::Button& PluginEditor::clipDuRole (int role) noexcept
         case compost_plugin::partieBatterie: return clipBatterie;
         case compost_plugin::partieNappe: return clipNappe;
         case compost_plugin::partieContrechant: return clipContrechant;
+        case compost_plugin::partieFx: return clipFx;
         default: return clipAccords;
     }
 }

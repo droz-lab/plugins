@@ -1,0 +1,80 @@
+{
+  "recette": 1,
+  "titre": "CF couplet-refrain, FX Discret",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "rock-pop-folk",
+  "tempo": 100,
+  "graine": 20261209,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": false
+  },
+  "sections": [
+    {
+      "nom": "Couplet",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ],
+      "partie": "couplet"
+    },
+    {
+      "nom": "Refrain",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ],
+      "partie": "refrain"
+    },
+    {
+      "nom": "Couplet 2",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ],
+      "partie": "couplet"
+    },
+    {
+      "nom": "Refrain 2",
+      "mesures": 4,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ],
+      "partie": "refrain"
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "croches"
+    },
+    "batterie": {
+      "patron": "batterie-rock"
+    },
+    "fx": {
+      "jeu": "discret",
+      "montee": 1,
+      "cc": 0
+    }
+  },
+  "tension": true
+}

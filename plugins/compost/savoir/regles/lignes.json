@@ -609,6 +609,75 @@
         "licence": "CC BY-SA 4.0"
       },
       "test": "contrechant"
+    },
+    {
+      "id": "fx-passage",
+      "titre": "Passage d'une partie de la forme a la suivante (etape CF) : il se lit sur l'energie des profils des deux parties (regle forme-profil). Un ecart d'au moins 0,1 vers le haut fait une montee (couplet -> refrain, montee -> drop, break -> montee, intro -> couplet), vers le bas une retombee (drop -> break, refrain -> couplet), sinon un passage egal (une partie qui boucle sur elle-meme). Le seuil de 0,1 : SUPPOSE, a regler a l'oreille",
+      "niveau": "I",
+      "signe": "Claude, etape CF de paliers/CHAINE-8.md",
+      "test": "fx",
+      "source": {
+        "ref": "paliers/CHAINE-8.md (retour R1 de Fx du 09/12 : calees sur la forme, fin de partie, break, drop) ; energies des parties : regle forme-profil ; seuil choisi par Claude",
+        "licence": "a nous"
+      }
+    },
+    {
+      "id": "fx-montee",
+      "titre": "Montee vers une partie plus forte (etape CF) : sur les dernieres mesures de la partie (reglage Montee : 1, 2, 4 ou 8 ; une partie \"montee\" entiere), un bruit montant (Transitions) et une courbe de controle qui ouvre de 0 a 127 ; en Plein, une montee tenue et un roulement qui double de vitesse a chaque quart (noires, croches, doubles, triples), force de 50 a 115 ; huit mesures au plus",
+      "niveau": "C",
+      "signe": "Claude, etape CF de paliers/CHAINE-8.md",
+      "source": {
+        "ref": "EDMProd, \"The Ultimate Guide to Build-ups\" (lu le 09/12/2026) : \"an 8-bar build-up is usually fail safe\", 4 mesures possibles dans un morceau court ; le roulement part d'une caisse claire a chaque temps puis passe aux croches et ainsi de suite ; bruit blanc filtre en montee ; automatiser la coupure d'un filtre pour la tension",
+        "url": "https://www.edmprod.com/ultimate-guide-build-ups/",
+        "licence": "citation courte"
+      },
+      "test": "fx"
+    },
+    {
+      "id": "fx-impact",
+      "titre": "Entree d'une partie plus forte (etape CF) : un impact grave sur son premier temps (une mesure), un coup inverse qui finit pile sur ce temps (la derniere mesure de la partie d'avant) ; en Plein, un crash de bruit qui s'eteint sur quatre mesures. La courbe retombe a 0 sur l'impact",
+      "niveau": "C",
+      "signe": "Claude, etape CF de paliers/CHAINE-8.md",
+      "source": {
+        "ref": "Sweetwater InSync, \"5 Transition Effects to Spice Up Your Music\" (lu le 09/12/2026) : \"Bass Drops and Sub Hits\" en tete de la nouvelle section, effet inverse juste avant elle ; MusicRadar, \"4 ways to maximise the impact of your drop with crashes and FX\" (lu le 09/12/2026) : bruit blanc au debut du drop qui s'eteint sur quatre ou huit mesures, kick inverse place juste avant le drop pour finir sur son premier kick",
+        "url": "https://www.sweetwater.com/insync/5-transition-effects-to-spice-up-your-music/",
+        "licence": "citation courte"
+      },
+      "test": "fx"
+    },
+    {
+      "id": "fx-retombee",
+      "titre": "Entree d'une partie plus faible (etape CF, Transitions et Plein) : un bruit descendant sur ses deux premieres mesures, et la courbe qui redescend de 127 a 0 pendant ce temps",
+      "niveau": "C",
+      "signe": "Claude, etape CF de paliers/CHAINE-8.md",
+      "source": {
+        "ref": "Sweetwater InSync, \"5 Transition Effects to Spice Up Your Music\" (lu le 09/12/2026) : \"Uplifters and Downlifters\", le downlifter descend au debut d'une section",
+        "url": "https://www.sweetwater.com/insync/5-transition-effects-to-spice-up-your-music/",
+        "licence": "citation courte"
+      },
+      "test": "fx"
+    },
+    {
+      "id": "fx-egal",
+      "titre": "Passage entre deux parties d'energie egale, ou une partie qui boucle (etape CF) : en Transitions un coup inverse discret (force 72) sur la derniere mesure ; en Plein aussi un bruit montant d'une mesure et une courbe qui monte a mi-course ; rien en Discret. Choix de Claude pour qu'une Boucle seule ne reste pas muette",
+      "niveau": "I",
+      "signe": "Claude, etape CF de paliers/CHAINE-8.md",
+      "test": "fx",
+      "source": {
+        "ref": "choix de Claude (etape CF) : une Boucle seule ne reste pas muette",
+        "licence": "a nous"
+      }
+    },
+    {
+      "id": "fx-frappes",
+      "titre": "Frappes de la voix FX (etape CF) : une hauteur par effet, sur les premiers pads d'un Drum Rack (do1 = 36) : 36 Impact, 37 Coup inverse, 38 Roulement, 39 Montee, 40 Bruit montant, 41 Bruit descendant ; canal 8, portee rythmique comme la batterie ; un CC (74 brillance par defaut, comme les messages de l'etape AK) porte la courbe. Choix de Claude, pas de norme pour ces effets en General MIDI",
+      "niveau": "I",
+      "signe": "Claude, etape CF de paliers/CHAINE-8.md",
+      "test": "fx",
+      "source": {
+        "ref": "paliers/CHAINE-8.md (R1 : canal 8, portee rythmique) ; disposition des pads choisie par Claude",
+        "licence": "a nous"
+      }
     }
   ]
 }

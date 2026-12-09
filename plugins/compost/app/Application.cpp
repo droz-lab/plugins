@@ -68,7 +68,7 @@ public:
         addAndMakeVisible (mesure);
 
         sortie.setTooltip (utf8 ("Envoie chaque rôle sur un port MIDI du système, sur son canal : basse 1, accords 2, arpège 3, "
-                                 "mélodie 4, nappe 5, contrechant 6, batterie 10. Un synthé, un autre logiciel, ou un "
+                                 "mélodie 4, nappe 5, contrechant 6, FX 8, batterie 10. Un synthé, un autre logiciel, ou un "
                                  "bouclage (Windows MIDI Services, loopMIDI). Défaut : Coupée."));
         sortie.onChange = [this] { choisirSortie(); };
         addAndMakeVisible (sortie);

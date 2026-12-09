@@ -159,6 +159,7 @@ int main (int argc, char** argv)
         ++recettes;
         Recette r0 = *lu.valeur;
         r0.messages = {}; // les recettes de l'etape AK en portent : avant = sans, comme la 0.1.28
+        r0.roles.fx = false; // etape CF : la courbe des FX n'est pas un message de l'etape AK (ses recettes en portent)
         long ccAvant = 0;
         {
             const auto c = composer (base, r0);

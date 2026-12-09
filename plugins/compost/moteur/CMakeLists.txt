@@ -57,6 +57,7 @@ add_library(compost_moteur STATIC
   src/modulation.cpp
   src/critique.cpp
   src/messages.cpp
+  src/fx.cpp
   src/bend.cpp
   src/accordage.cpp
   src/grille.cpp
@@ -141,6 +142,7 @@ add_executable(compost_moteur_tests
   tests/contrechant_tests.cpp
   tests/grille_tests.cpp
   tests/retouche_tests.cpp
+  tests/fx_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
@@ -264,6 +266,12 @@ add_executable(compost_moteur_nappe_mesures tests/nappe_mesures.cpp)
 target_link_libraries(compost_moteur_nappe_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_nappe_mesures
   COMMAND compost_moteur_nappe_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
+
+# Mesures des FX / Transitions (chaine 8, etape CF ; regle 17).
+add_executable(compost_moteur_fx_mesures tests/fx_mesures.cpp)
+target_link_libraries(compost_moteur_fx_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_fx_mesures
+  COMMAND compost_moteur_fx_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" - --verifier)
 
 # Mesures du contrechant (chaine 6, etape AO ; regle 17).
 add_executable(compost_moteur_contrechant_mesures tests/contrechant_mesures.cpp)

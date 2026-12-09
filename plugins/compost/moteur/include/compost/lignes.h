@@ -273,6 +273,24 @@ struct ReglagesContrechant
 inline constexpr int forceContrechant = 74;      // sous la melodie (85) et au-dessus de la nappe (72) : SUPPOSE, a l'oreille
 inline constexpr int forceContrechantFaible = 66; // une attaque hors des temps forts (SUPPOSE)
 
+// Etape CF (regles fx-*) : la voix FX / Transitions. Des frappes calees sur la forme (fin de partie, break, drop),
+// jouees sur une portee rythmique comme la batterie : une hauteur par effet, rangees sur les premiers pads d'un Drum Rack
+// (do1 = 36), et une courbe de controle (CC) qui monte avec la montee et retombe apres. Le detail : compost/fx.h.
+enum class JeuFx
+{
+    discret,     // coup inverse avant une partie plus forte, impact a son entree ; rien d'autre
+    transitions, // et le bruit montant sur la montee, la retombee apres une partie plus forte, le coup inverse entre parties egales
+    plein        // et la montee tenue, le roulement qui double (noires, croches, doubles, triples), le crash de bruit au drop
+};
+inline constexpr int noteImpact = 36, noteInverse = 37, noteRoulement = 38, noteMontee = 39, noteBruitMontant = 40,
+                     noteBruitDescendant = 41;
+struct ReglagesFx
+{
+    JeuFx jeu = JeuFx::transitions;
+    int montee = 4;  // longueur de la montee en mesures (1, 2, 4 ou 8 ; une partie "montee" entiere en est une)
+    int numero = 74; // numero du CC de la courbe (0 : aucun ; sinon comme les messages, compost::numeroPermis)
+};
+
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.
 struct Roles
 {
@@ -288,8 +306,10 @@ struct Roles
     ReglagesNappe reglagesNappe;
     bool contrechant = false;    // etape AO
     ReglagesContrechant reglagesContrechant;
+    bool fx = false;             // etape CF
+    ReglagesFx reglagesFx;
 
-    bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie && ! nappe && ! contrechant; }
+    bool aucun() const { return ! basse && ! arpege && ! melodie && ! batterie && ! nappe && ! contrechant && ! fx; }
 };
 
 // Etape AG (regle rythme-ternaire) : le swing de chaque role a l'export, d'apres le ternaire de la piece et le swing de

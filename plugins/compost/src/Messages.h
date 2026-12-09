@@ -2,6 +2,7 @@
 
 #include "Chef.h"
 
+#include "compost/fx.h"
 #include "compost/messages.h"
 #include "compost/tension.h"
 
@@ -26,11 +27,26 @@ struct ContexteTable
     double kicks[kicksMax] {};
     double tension[casesMax] {};
     compost::ContexteMessages contexte;
+    // Etape CF : la courbe des FX de la table, en noires du cycle, et son CC (0 : aucun).
+    compost::RampeFx rampesFx[rampesFxMax] {};
+    int nbRampesFx = 0, ccFx = 0;
+    // Valeur du CC des FX (0 a 127) a la date (ramenee dans le cycle) ; 0 hors des rampes.
+    int valeurFx (double date) const noexcept
+    {
+        if (nbRampesFx <= 0 || ! (contexte.cycle > 1.0e-9) || ! std::isfinite (date))
+            return 0;
+        double x = std::fmod (date, contexte.cycle);
+        if (x < 0.0)
+            x += contexte.cycle;
+        return static_cast<int> (std::lround (127.0 * compost::niveauFx (rampesFx, nbRampesFx, x)));
+    }
 
     // "noiresCase" : la duree d'une case a la lecture ; "mesure" : la mesure de l'hote, en noires.
     void remplir (const Table& t, double noiresCase, double mesure) noexcept
     {
         contexte = {};
+        nbRampesFx = 0;
+        ccFx = t.ccFx > 0 && t.ccFx <= 119 ? t.ccFx : 0;
         const int cases = t.cases > 0 && t.cases <= casesMax ? t.cases : 0;
         if (cases == 0 || ! (noiresCase > 1.0e-6) || ! std::isfinite (noiresCase))
             return;
@@ -71,6 +87,14 @@ struct ContexteTable
         }
         contexte.kicks = n > 0 ? kicks : nullptr;
         contexte.nbKicks = n;
+        // Etape CF : les rampes des FX, des cases aux noires.
+        for (int i = 0; i < std::clamp (t.nbRampesFx, 0, rampesFxMax); ++i)
+        {
+            const auto& x = t.rampesFx[i];
+            const double d = static_cast<double> (x.debut) * noiresCase, f = static_cast<double> (x.fin) * noiresCase;
+            if (std::isfinite (d) && std::isfinite (f) && f > d && std::isfinite (x.de) && std::isfinite (x.a))
+                rampesFx[nbRampesFx++] = { d, f, std::clamp (static_cast<double> (x.de), 0.0, 1.0), std::clamp (static_cast<double> (x.a), 0.0, 1.0) };
+        }
     }
 };
 }

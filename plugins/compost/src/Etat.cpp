@@ -285,6 +285,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Etape AO : de meme pour le contrechant (sans "muet_contrechant").
     if (! state.getChildWithProperty ("id", "muet_contrechant").isValid())
         portees = portees.load() & ~(1 << compost_plugin::partieContrechant);
+    // Etape CF : de meme pour les FX (sans "muet_fx").
+    if (! state.getChildWithProperty ("id", "muet_fx").isValid())
+        portees = portees.load() & ~(1 << compost_plugin::partieFx);
     filtreStyle = juce::jlimit (-1, compost_plugin::nbStylesPeses - 1, static_cast<int> (state.getProperty ("filtre_style", -1)));
     // Absent avant 0.0.12 : toutes les familles (lecture tolerante, pas de changement de version d'etat).
     filtreFamille = compost::familleDe (state.getProperty ("filtre_famille", {}).toString().toStdString()); // inconnue : -1, toutes
@@ -323,6 +326,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         juce::ValueTree v ("PARAM");
         v.setProperty ("id", "muet_contrechant", nullptr);
+        v.setProperty ("value", 1.0, nullptr);
+        state.appendChild (v, nullptr);
+    }
+    // Etape CF : un etat d'avant les FX les garde muets et sans portee (un Set ouvert ne se met pas a jouer au canal 8).
+    if (! state.getChildWithProperty ("id", "muet_fx").isValid())
+    {
+        juce::ValueTree v ("PARAM");
+        v.setProperty ("id", "muet_fx", nullptr);
         v.setProperty ("value", 1.0, nullptr);
         state.appendChild (v, nullptr);
     }
@@ -526,6 +537,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     batterieVue = choix (pBatterie, 1);
     nappeVue = choix (pNappe, 1); // etape AN
     contrechantVu = choix (pContrechant, 1); // etape AO
+    fxVu = choix (pFx, 1); // etape CF
     etatRelu = true;
     // Le choix de l'etat, pour les reglages relus (son contexte), une fois les parametres en place.
     {
