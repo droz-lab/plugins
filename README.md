@@ -8,7 +8,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[CCB Granular](plugins/CCB/ccb-granular/FICHE.md)** | 0.1.0 | YoY | Instrument granulaire : grains, samples, warp, filtre CCB en fin de chaine. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Granular-Setup.exe) |
 | **[CCB Rack](plugins/CCB/ccb-rack/FICHE.md)** | 0.1.0 | YoY | Rack d'effets CCB (tape | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Rack-Setup.exe) |
 | **[CCB Shaper](plugins/CCB/ccb-shaper/FICHE.md)** | 0.1.0 | YoY | Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Shaper-Setup.exe) |
-| **[Compost](plugins/compost/FICHE.md)** | 0.1.45 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
+| **[Compost](plugins/compost/FICHE.md)** | 0.1.46 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
 | **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.9.0 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
