@@ -63,3 +63,4 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   a l'instant du clic, premiere repetition au temps du delai.
 - 2026-12-09 : Gate 3, libre (classe `GateLibre`), demande de YoY apres avoir aime la Gate 1. Vitesse en Hz qui glisse
   en 0,4 s, derive par bruit lisse seme, phase continue. Son ouverture est envoyee au visuel (pas devinable cote page).
+- 2026-12-09 : Gate 3 trop etroite pour YoY. Vitesse elargie de 1,2-24 Hz a 0,3-90 Hz ; fronts raccourcis aux vitesses hautes (0,15 periode, 3 ms max).

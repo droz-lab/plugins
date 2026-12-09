@@ -126,10 +126,10 @@ const REGLAGES = {
   gate: (u, b) => ({ division: cran([0.5, 0.25, 1 / 6, 0.125], b), motif: MOTIF_CODE[Math.round((u + 1) * 2)], duree: 0.5 }),
   // Gate 2 : regulier ; en tournant la vitesse, en profondeur les coups deviennent courts et secs
   gate2: (u, b) => ({ division: cran([1, 0.5, 1 / 3, 0.25, 1 / 6], u01(u)), motif: 0, duree: lin(0.6, 0.1, b) }),
-  // Gate 3 : libre (en Hz, pas au tempo). En tournant la vitesse, de 24 Hz (bourdonnement) a 1,2 Hz ; elle y glisse
+  // Gate 3 : libre (en Hz, pas au tempo). En tournant la vitesse, de 90 Hz (bourdonnement, presque une note) a 0,3 Hz ; elle y glisse
   // lentement (~0,4 s) : bouger le point fait des ralentissements et des accelerations organiques. En profondeur la
   // vitesse se met a deriver toute seule (+/- 1 octave) et les coups raccourcissent.
-  gate3: (u, b) => ({ hz: expo(24, 1.2, u01(clamp(u * 1.5, -1, 1))), derive: b, duree: lin(0.6, 0.3, b) }),
+  gate3: (u, b) => ({ hz: expo(90, 0.3, u01(clamp(u * 1.5, -1, 1))), derive: b, duree: lin(0.6, 0.3, b) }),
   // Stutter : en profondeur la tranche raccourcit (le roulement accelere), en tournant chaque repetition monte ou descend
   stutter: (u, b) => ({ tranche: cran([0.5, 0.25, 0.125, 0.0625], b), hauteur: 1.5 * u, jeu: 1, chute: 0 }),
   // Stutter 2 : en tournant la tranche, en profondeur les repetitions se hachent et s'eteignent
@@ -159,7 +159,7 @@ const DECRIRE = {
   disto: (s) => `${FORMES[Math.min(2, Math.floor(s.caractere * 3))]}, ${sg(s.drive, ' dB')}`,
   filtredisto: (s) => `${hz(s.coupure)}, ${sg(s.drive, ' dB')}`,
   crush: (s) => `${s.bits.toFixed(1)} bits, ${hz(s.rate)}`,
-  gatelibre: (s) => `${s.hz.toFixed(1)} Hz, derive ${pc(s.derive)}`,
+  gatelibre: (s) => `${s.hz < 10 ? s.hz.toFixed(1) : Math.round(s.hz)} Hz, derive ${pc(s.derive)}`,
   delai: (s) => `${s.temps < 10 ? s.temps.toFixed(1) : Math.round(s.temps)} ms${s.temps < 25 ? ' (' + hz(1000 / s.temps) + ')' : ''}, feedback ${pc(s.feedback)}`,
 };
 const decrire = (i, s) => DECRIRE[ZONES[i].type](s);
@@ -411,7 +411,7 @@ class Delai {
 
 /** Gate libre : un hachage en Hz, sans tempo. La vitesse glisse vers sa cible en ~0,4 s (on entend le hachage
     ralentir ou accelerer quand on bouge) et peut deriver seule (bruit lisse seme, +/- 1 octave). Phase continue :
-    changer la vitesse ne fait jamais sauter le motif. Fronts adoucis (3 ms) : pas de clic. */
+    changer la vitesse ne fait jamais sauter le motif. Fronts adoucis (3 ms, plus courts aux vitesses hautes pour rester net) : pas de clic. */
 class GateLibre {
   constructor(sr) { this.sr = sr; this.reset(); }
   reset() { this.ph = 0; this.v = 0; this.g = 1; this.t = 0; }
@@ -421,7 +421,7 @@ class GateLibre {
     return (a + (b - a) * u) * 2 - 1;
   }
   process(L, R, n, k, hz, derive, duree) {
-    const sr = this.sr, a = 1 - Math.exp(-1 / (0.4 * sr)), ag = Math.exp(-1 / (0.003 * sr));
+    const sr = this.sr, a = 1 - Math.exp(-1 / (0.4 * sr)), ag = Math.exp(-1 / (Math.min(0.003, 0.15 / this.v) * sr));
     if (this.v === 0) this.v = hz;
     for (let i = 0; i < n; i++) {
       this.v = Math.exp(Math.log(this.v) + a * (Math.log(hz) - Math.log(this.v)));
