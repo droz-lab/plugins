@@ -48,6 +48,20 @@ partie qui module (il dit comment on change de ton). A rendre lisible en CB : in
    semaine (vendredi 11/12).
 Mac : plus tard.
 
+## Reponses de Fx aux questions de CE1 (09/12, conversation DROZ LAB, avant la tranche 2)
+
+Elles font foi pour CE2 (`paliers/CADRAGE-BANQUE.md`, section 6) :
+
+1. Nombre de presets principaux : c) environ 45 (trois par esthetique). CE2 complete `recettes/banque/repertoire.json`
+   jusqu'a environ 45 ; un lien sans source reste marque I (choix de Claude) et le test le laisse passer s'il le dit.
+2. Ordre du curseur Morceau : b) par tempo croissant (a tempo egal : l'ordre du grand menu).
+3. Salsa : b) le patron bossa en attendant un patron de salsa (le dire dans la fiche et l'info-bulle du preset).
+4. Gamme de la psytrance et de la Goa : b) le ton mineur+ (`fx-mineur-plus`, mode perso de Fx) pour les deux.
+5. Rangement du repertoire : a) il reste dans `recettes/banque/`, embarque a part par le plugin.
+
+Lancement : la tranche 2 part la nuit du 09/12, les cinq etapes a la suite (CE2, CA, CC, CD, CF), la tache d'etape se
+relancant apres chaque fusion.
+
 ## Etapes (dans l'ordre, chacune une PR, memes regles)
 
 Ce soir (09/12), tranche 1 :
