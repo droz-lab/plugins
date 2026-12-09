@@ -162,6 +162,9 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
   add_test(NAME compost_donnees
     COMMAND "${Python3_EXECUTABLE}" -I -X utf8 "${CMAKE_CURRENT_SOURCE_DIR}/../outils/donnees/tables.py" essais)
+  # Etape CE1 (chaine 8) : chaque preset de la banque principale ne nomme que ce qui existe dans le plugin.
+  add_test(NAME compost_repertoire
+    COMMAND "${Python3_EXECUTABLE}" -I -X utf8 "${CMAKE_CURRENT_SOURCE_DIR}/../outils/donnees/repertoire.py" verifier)
 endif()
 
 # Releve pour l'oracle music21 (outils/donnees/oracle_music21.py verifier). Pas un test.
