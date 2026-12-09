@@ -94,8 +94,8 @@ public:
 
     CarteSon (PluginProcessor& p, Selection& s, VuePool& v, int i) : index (i), proc (p), selection (s), vue (v)
     {
-        for (int t = 0; t < nbTags; ++t)
-            tag.addItem (u8 (nomTag (static_cast<Tag> (t))), t + 1);
+        for (auto t : types)
+            tag.addItem (u8 (nomTag (t)), static_cast<int> (t) + 1);
         tag.setTooltip (u8 ("Tag du son : son rôle dans le fill (détecté à l'import, modifiable)."));
         tag.onChange = [this] {
             const int t = tag.getSelectedId() - 1;
@@ -140,7 +140,7 @@ public:
         };
         for (auto* comp : std::initializer_list<juce::Component*> { &tag, &genre, &exclu, &poids, &ciseaux, &suppr })
             addAndMakeVisible (comp);
-        setTooltip (u8 ("Clic sur la forme d'onde : écouter le son.\n"
+        setTooltip (u8 ("Clic sur la forme d'onde : écouter le son. La glisser : le son en WAV, à déposer dans l'arrangement.\n"
                         "Glisser un bord de l'onde : raccourcir le son (one-shot). Les petites poignées en haut : fondus d'entrée et de sortie.\n"
                         "Double-clic sur un bord ou une poignée : remise à zéro."));
         mettreAJour();
@@ -267,6 +267,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         selection.choisirSon (index);
+        exporte = false;
         geste = gesteSous (e.position);
         repaint();
         if (geste == 0 && (zoneOnde().contains (e.getPosition()) || e.y < 24))
@@ -276,7 +277,17 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (geste == 0)
+        {
+            // Glisser la forme d'onde (hors poignees) : le son en WAV, a deposer dans l'arrangement.
+            if (! exporte && zoneOnde().contains (e.getMouseDownPosition()) && e.getDistanceFromDragStart() >= 6)
+            {
+                exporte = true;
+                const auto fichier = proc.exporterSon (index);
+                if (fichier.existsAsFile())
+                    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ fichier.getFullPathName() }, false, this);
+            }
             return;
+        }
         const int ech = echDeX (e.position.x);
         const int mini = std::max (1, static_cast<int> (0.005 * sr)); // 5 ms au moins
         if (geste == 1)
@@ -427,6 +438,7 @@ private:
     int debut = 0, fin = 0, longueurSource = 0, geste = 0;
     float fonduE = 0.0f, fonduS = 0.0f;
     std::vector<float> mi, ma, coupesX;
+    bool exporte = false;
     juce::ComboBox tag, genre;
     juce::ToggleButton exclu { "Exclu" };
     BarrePoids poids;
@@ -440,11 +452,24 @@ VueOnde::VueOnde (PluginProcessor& p, Selection& s) : proc (p), selection (s)
     sensibilite.setRange (0.0, 100.0, 1.0);
     sensibilite.setValue (50.0, juce::dontSendNotification);
     sensibilite.setDoubleClickReturnValue (true, 50.0);
-    sensibilite.setTooltip (u8 ("Sensibilité de la découpe : à droite, le moindre coup devient une tranche. Double-clic : 50 %."));
+    sensibilite.setTooltip (u8 ("Sensibilité de la découpe : à droite, le moindre coup devient une tranche. Les coupes suivent en direct ; au lâcher, la boucle est redécoupée. Double-clic : 50 %."));
     redecouper.setTooltip (u8 ("Redécoupe la boucle sur ses transitoires avec cette sensibilité (remplace les coupes à la main)."));
     redecouper.onClick = [this] {
         if (index >= 0)
             proc.redecouper (index, static_cast<float> (sensibilite.getValue() * 0.01));
+    };
+    // En direct : glisser la sensibilite montre les coupes qu'elle donnerait ; au lacher, la boucle est redecoupee.
+    sensibilite.onValueChange = [this] {
+        if (index < 0 || genre != static_cast<int> (Genre::boucle))
+            return;
+        coupes = proc.coupesPour (index, static_cast<float> (sensibilite.getValue() * 0.01));
+        apercu = true;
+        repaint();
+    };
+    sensibilite.onDragEnd = [this] {
+        if (index >= 0 && apercu)
+            proc.redecouper (index, static_cast<float> (sensibilite.getValue() * 0.01));
+        apercu = false;
     };
     addAndMakeVisible (sensibilite);
     addAndMakeVisible (redecouper);
@@ -502,7 +527,7 @@ void VueOnde::rafraichir()
         nom = s.nom;
         longueur = std::max (1, s.fin - s.debut);
         genre = static_cast<int> (s.genre);
-        if (glisse < 0)
+        if (glisse < 0 && ! apercu)
             coupes = s.coupes;
         sensibilite.setValue (s.sensibilite * 100.0, juce::dontSendNotification);
     }
@@ -560,7 +585,7 @@ void VueOnde::paint (juce::Graphics& g)
         for (size_t k = 0; k < coupes.size(); ++k)
         {
             const float x = xDe (coupes[k]);
-            g.setColour (static_cast<int> (k) == glisse ? c::accent : c::dim);
+            g.setColour (static_cast<int> (k) == glisse ? c::accent : (apercu ? c::selection : c::dim));
             g.fillRect (juce::Rectangle<float> (x - 1.0f, static_cast<float> (z.getY()), 2.0f, static_cast<float> (z.getHeight())));
             g.setFont (pf::look::body (11.0f));
             g.drawText (juce::String (static_cast<int> (k) + 1), juce::Rectangle<float> (x + 3.0f, static_cast<float> (z.getY()), 24.0f, 12.0f),
@@ -570,6 +595,8 @@ void VueOnde::paint (juce::Graphics& g)
         g.setFont (pf::look::body (11.0f));
         g.drawText (u8 ("Sensibilité"), getLocalBounds().reduced (pf::look::metrics::gap).removeFromBottom (24).removeFromLeft (70),
                     juce::Justification::centredLeft);
+        g.drawText (juce::String (static_cast<int> (coupes.size())) + u8 (" coupes (les tranches identiques à plus de 95 % ne comptent qu'une fois)"),
+                    zoneOnde().withHeight (14).translated (0, -16), juce::Justification::centredRight);
     }
     else
     {
@@ -644,10 +671,12 @@ void VueOnde::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 ExplorateurUsine::ExplorateurUsine (PluginProcessor& p) : proc (p)
 {
-    int compte[nbTags] {};
+    int compte[nbTypes] {};
     for (int i = 0; i < nbSonsUsine; ++i)
     {
-        const int t = static_cast<int> (sonUsine (i).tag) % nbTags;
+        int t = 0;
+        while (t < nbTypes - 1 && types[t] != sansCymbale (sonUsine (i).tag))
+            ++t;
         colonne.push_back (t);
         rang.push_back (compte[t]++);
     }
@@ -657,14 +686,42 @@ ExplorateurUsine::ExplorateurUsine (PluginProcessor& p) : proc (p)
         proc.ajouterKitUsine();
         repaint();
     };
+    choisis.assign (static_cast<size_t> (nbSonsUsine), false);
+    ajouterChoix.setTooltip (u8 ("Ajouter au pool tous les sons sélectionnés (clic sur un nom, Maj + clic : une plage, Ctrl + clic : un de plus)."));
+    ajouterChoix.onClick = [this] {
+        int n = 0;
+        bool plein = false;
+        for (int i = 0; i < nbSonsUsine; ++i)
+            if (choisis[static_cast<size_t> (i)] && ! proc.aSonUsine (i))
+            {
+                if (proc.ajouterSonUsine (i))
+                    ++n;
+                else
+                    plein = true;
+            }
+        std::fill (choisis.begin(), choisis.end(), false);
+        majBouton();
+        if (message)
+            message (plein ? u8 ("Pool plein (128 sons au plus) : ") + juce::String (n) + u8 (" son(s) ajouté(s).")
+                           : juce::String (n) + u8 (" son(s) ajouté(s) au pool."));
+        repaint();
+    };
     addAndMakeVisible (fermer);
     addAndMakeVisible (tout);
+    addChildComponent (ajouterChoix);
+}
+
+void ExplorateurUsine::majBouton()
+{
+    const int n = static_cast<int> (std::count (choisis.begin(), choisis.end(), true));
+    ajouterChoix.setButtonText (n > 0 ? u8 ("Ajouter la sélection (") + juce::String (n) + ")" : u8 ("Ajouter la sélection"));
+    ajouterChoix.setVisible (n > 0);
 }
 
 juce::Rectangle<int> ExplorateurUsine::ligne (int i) const
 {
     const auto z = getLocalBounds().reduced (12).withTrimmedTop (56);
-    const int lc = z.getWidth() / nbTags;
+    const int lc = z.getWidth() / nbTypes;
     return { z.getX() + colonne[static_cast<size_t> (i)] * lc + 2, z.getY() + rang[static_cast<size_t> (i)] * 24, lc - 8, 22 };
 }
 
@@ -682,6 +739,8 @@ void ExplorateurUsine::resized()
     fermer.setBounds (h.removeFromRight (80));
     h.removeFromRight (8);
     tout.setBounds (h.removeFromRight (110));
+    h.removeFromRight (8);
+    ajouterChoix.setBounds (h.removeFromRight (190));
 }
 
 void ExplorateurUsine::paint (juce::Graphics& g)
@@ -696,22 +755,27 @@ void ExplorateurUsine::paint (juce::Graphics& g)
     g.drawText (u8 ("KIT D'USINE"), z.withHeight (22), juce::Justification::centredLeft);
     g.setColour (c::dim);
     g.setFont (pf::look::body (11.0f));
-    g.drawText (u8 ("triangle : écouter  ·  + : ajouter au pool  ·  coché : déjà dans le pool"), z.withHeight (22).withTrimmedLeft (110),
+    g.drawText (u8 ("clic : écouter et choisir  ·  Maj + clic : une plage  ·  Ctrl + clic : un de plus  ·  + : ajouter  ·  coché : déjà dans le pool"), z.withHeight (22).withTrimmedLeft (110),
                 juce::Justification::centredLeft);
-    const int lc = z.getWidth() / nbTags;
-    for (int t = 0; t < nbTags; ++t)
+    const int lc = z.getWidth() / nbTypes;
+    for (int t = 0; t < nbTypes; ++t)
     {
-        g.setColour (couleurTag (static_cast<Tag> (t)));
+        g.setColour (couleurTag (types[t]));
         g.setFont (pf::look::caps (9.5f));
-        g.drawText (pf::look::upper (u8 (nomTag (static_cast<Tag> (t)))), z.getX() + t * lc + 2, z.getY() + 32, lc - 8, 16, juce::Justification::centredLeft);
+        g.drawText (pf::look::upper (u8 (nomTag (types[t]))), z.getX() + t * lc + 2, z.getY() + 32, lc - 8, 16, juce::Justification::centredLeft);
     }
     for (int i = 0; i < nbSonsUsine; ++i)
     {
         const auto r = ligne (i);
         const bool la = proc.aSonUsine (i);
         const auto teinte = couleurTag (sonUsine (i).tag);
-        g.setColour (i == survol ? teinte.withAlpha (0.18f) : c::panel);
+        g.setColour (choisis[static_cast<size_t> (i)] ? c::selection.withAlpha (0.28f) : (i == survol ? teinte.withAlpha (0.18f) : c::panel));
         g.fillRoundedRectangle (r.toFloat(), 3.0f);
+        if (choisis[static_cast<size_t> (i)])
+        {
+            g.setColour (c::selection);
+            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 3.0f, 1.0f);
+        }
         auto jeu = r.toFloat().removeFromLeft (20.0f).withSizeKeepingCentre (7.0f, 9.0f);
         juce::Path tri;
         tri.addTriangle (jeu.getX(), jeu.getY(), jeu.getX(), jeu.getBottom(), jeu.getRight(), jeu.getCentreY());
@@ -763,9 +827,38 @@ void ExplorateurUsine::mouseDown (const juce::MouseEvent& e)
         else if (message)
             message (u8 (sonUsine (i).nom) + u8 (" ajouté au pool."));
         repaint();
+        return;
+    }
+    proc.ecouterUsine (i);
+    // Selection, comme dans un explorateur de fichiers.
+    if (e.mods.isShiftDown() && ancre >= 0)
+    {
+        // Plage dans la colonne (comme on la voit) ; d'une colonne a l'autre, dans l'ordre du kit.
+        const auto ci = static_cast<size_t> (i), ca = static_cast<size_t> (ancre);
+        for (int k = 0; k < nbSonsUsine; ++k)
+        {
+            const auto ck = static_cast<size_t> (k);
+            const bool dedans = colonne[ca] == colonne[ci]
+                                    ? colonne[ck] == colonne[ci] && rang[ck] >= std::min (rang[ca], rang[ci]) && rang[ck] <= std::max (rang[ca], rang[ci])
+                                    : k >= std::min (ancre, i) && k <= std::max (ancre, i);
+            if (dedans)
+                choisis[ck] = true;
+        }
+    }
+    else if (e.mods.isCommandDown() || e.mods.isCtrlDown())
+    {
+        choisis[static_cast<size_t> (i)] = ! choisis[static_cast<size_t> (i)];
+        ancre = i;
     }
     else
-        proc.ecouterUsine (i);
+    {
+        const bool seul = choisis[static_cast<size_t> (i)] && std::count (choisis.begin(), choisis.end(), true) == 1;
+        std::fill (choisis.begin(), choisis.end(), false);
+        choisis[static_cast<size_t> (i)] = ! seul;
+        ancre = i;
+    }
+    majBouton();
+    repaint();
 }
 
 //==============================================================================
@@ -805,12 +898,25 @@ VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), o
     addChildComponent (explorateur);
     explorateur.fermer.onClick = [this] { explorateur.setVisible (false); };
     explorateur.message = [this] (const juce::String& t) { if (message) message (t); };
-    for (int t = 0; t < nbTags; ++t)
+    for (auto tg : types)
     {
-        auto* b = filtres.add (new juce::ToggleButton (u8 (nomTag (static_cast<Tag> (t)))));
-        b->setToggleState (true, juce::dontSendNotification);
-        b->setTooltip (u8 ("Afficher ou masquer les sons de ce type dans la liste (ils restent dans le pool)."));
+        const int t = static_cast<int> (tg);
+        auto* b = filtres.add (new juce::ToggleButton (u8 (nomTag (tg))));
+        b->setToggleState ((proc.typesGeneration() >> t & 1) != 0, juce::dontSendNotification);
+        montre[t] = b->getToggleState();
+        b->setTooltip (u8 ("Ce type dans la génération : décoché, ses sons restent dans le pool mais aucun fill ne les tire, "
+                           "et ses cartes sont masquées. Au moins un type reste coché."));
         b->onClick = [this, t, b] {
+            auto m = proc.typesGeneration();
+            m = b->getToggleState() ? static_cast<std::uint8_t> (m | (1 << t)) : static_cast<std::uint8_t> (m & ~(1 << t));
+            if ((m & ~(1 << static_cast<int> (Tag::cymbale)) & tousLesTypes) == 0)
+            {
+                b->setToggleState (true, juce::dontSendNotification);
+                if (message)
+                    message (u8 ("Au moins un type reste coché."));
+                return;
+            }
+            proc.typesGeneration (m);
             montre[t] = b->getToggleState();
             resized();
         };
@@ -831,6 +937,13 @@ VuePool::~VuePool() = default;
 
 void VuePool::reconstruire()
 {
+    const auto m = proc.typesGeneration();
+    for (int k = 0; k < filtres.size() && k < nbTypes; ++k)
+    {
+        const int t = static_cast<int> (types[k]);
+        montre[t] = (m >> t & 1) != 0;
+        filtres[k]->setToggleState (montre[t], juce::dontSendNotification);
+    }
     cartes.clear();
     for (int i = 0; i < proc.pool().nb(); ++i)
     {

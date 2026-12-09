@@ -50,6 +50,10 @@ void remplacerSon (Fill& f, int ancien, int nouveau, const InfoPool& pool) noexc
     n'a pas change (regeneration en direct depuis le pad). */
 void garderCourbes (Fill& f, const Fill& ancien) noexcept;
 
+/** Generation locale (selection du break) : `out` = `base` dont les coups qui partent dans [debut, fin[ sont
+    remplaces par ceux de `neuf` dans la meme plage. Le cadre (longueur, grille, courbes) reste celui de `base`. */
+void fusionnerPlage (Fill& out, const Fill& base, const Fill& neuf, int debut, int fin) noexcept;
+
 /** Un son tirable pour ce tag, tire selon les poids (-1 si aucun). `u` dans [0, 1). */
 int choisirSon (const InfoPool& pool, Tag tag, float u) noexcept;
 } // namespace pf

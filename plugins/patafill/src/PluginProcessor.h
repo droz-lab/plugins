@@ -65,6 +65,9 @@ public:
     void generer (std::uint32_t seed, bool ecouter);
     void genererAuHasard (bool ecouter);
     void muter();
+    /** Generate et Mutate sur la selection du break : seuls les coups qui partent dans [debut, fin[ changent. */
+    void genererDans (int debut, int fin);
+    void muterDans (int debut, int fin);
     /** Le pad densite / complexite a bouge : meme graine, nouvelle grille ; courbes gardees ; pas d'historique. */
     void regenererEnDirect();
     /** Des du break : 0 = accents, 1 = pitch, 2 = tightness, 3 = Haas. */
@@ -93,12 +96,16 @@ public:
     void changerGenre (int index, pf::Genre g);
     void redecouper (int index, float sensibilite);
     void appliquerCoupes (int index, const std::vector<int>& coupes);
+    std::vector<int> coupesPour (int index, float sensibilite) const;
     void modifierSon (int index, const std::function<void (pf::Son&)>& f, bool retirer);
     void viderPool();
     void ajouterKitUsine();
     /** Explorateur du kit d'usine : ajouter un son, savoir s'il est la, l'ecouter sans l'ajouter. */
     bool ajouterSonUsine (int index);
     bool aSonUsine (int index) const;
+    /** Types que la generation peut tirer (cases de la page Pool, un bit par tag, gardees avec le pool). */
+    std::uint8_t typesGeneration() const;
+    void typesGeneration (std::uint8_t masque);
     void ecouterUsine (int index);
     const pf::Pool& pool() const { return modele; }
     int versionPool() const { return compteurPool.load(); }
@@ -109,6 +116,8 @@ public:
 
     // Glisser vers le DAW : rend le fill courant en WAV dans le dossier temporaire.
     juce::File rendreFichier (bool queue);
+    /** Un son du pool en WAV (sa region, ses fondus), a glisser dans l'arrangement. Fichier vide si impossible. */
+    juce::File exporterSon (int index);
     juce::AudioBuffer<float> rendreFillCourant (bool queue, double& srOut);
 
     // Etat de lecture pour l'interface

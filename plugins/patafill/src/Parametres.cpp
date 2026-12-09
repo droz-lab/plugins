@@ -50,13 +50,13 @@ Layout creerParametres()
     pourcent (l, ids::densite, "Densité", 50.0f);
     pourcent (l, ids::complexite, "Complexité", 40.0f);
     pourcent (l, ids::swing, "Swing", 0.0f);
-    liste (l, ids::grille, "Grille", { "1/8", "1/16", "1/32", "1/8T", "1/16T", "Mixte" }, 1);
+    liste (l, ids::grille, "Grille", { "1/8", "1/16", "1/32", "1/8T", "1/16T", "Mix", "Mix T" }, 1);
     liste (l, ids::longueur, "Longueur", { "1 temps", "2 temps", "1 mesure", "2 mesures" }, 2);
     pourcent (l, ids::ratchetProb, "Ratchets", 15.0f);
     liste (l, ids::ratchetMax, "Ratchets max", { "2", "3", "4" }, 2);
     liste (l, ids::mode, "Mode", { u8 ("Nouveau fill à chaque note"), u8 ("Rejouer le fill courant") }, 1);
     interrupteur (l, ids::verrou, "Lock", false);
-    pourcent (l, ids::veloSens, "Sensibilité vélocité", 100.0f);
+    pourcent (l, ids::veloSens, "Sensibilité vélocité (sans effet)", 100.0f); // garde pour les anciens etats
     pourcent (l, ids::mutation, "Intensité mutation", 40.0f);
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::sonsMax, 1 }, u8 ("Sons max"), 2, maxSonsFill, maxSonsFill));
     interrupteur (l, ids::genPitch, "Générer courbe pitch", false);
@@ -113,11 +113,13 @@ Layout creerParametres()
     reel (l, ids::limSeuil, "Limiteur seuil", -24.0f, 0.0f, 0.0f, "dB");
     reel (l, ids::sortie, "Sortie", -24.0f, 12.0f, 0.0f, "dB");
     interrupteur (l, ids::pitchOn, "Pitch on", true);
-    liste (l, ids::pitchMode, "Pitch mode", { "Frequency shifter", "Pitch shifter" }, 0);
+    liste (l, ids::pitchMode, "Pitch mode (sans effet)", { "Frequency shifter", "Pitch shifter" }, 0); // garde pour les anciens etats
     reel (l, ids::pitchFreq, "Pitch décalage", -500.0f, 500.0f, 0.0f, "Hz");
-    reel (l, ids::pitchDemi, "Pitch demi-tons", -12.0f, 12.0f, 0.0f, "st");
+    reel (l, ids::pitchDemi, "Pitch demi-tons (sans effet)", -12.0f, 12.0f, 0.0f, "st"); // garde pour les anciens etats
     pourcent (l, ids::pitchMix, "Pitch mix", 100.0f);
     pourcent (l, ids::chaos, "Chaos", 40.0f);
+    interrupteur (l, ids::tiltOn, "Tilt on", true);
+    reel (l, ids::tiltPente, "Tilt", -6.0f, 6.0f, 0.0f, "dB");
     return l;
 }
 
@@ -132,9 +134,8 @@ std::vector<TirageEffet> tirerEffets (float chaos, std::uint32_t graine)
     auto lg = [&] (float base, float octaves, float mini, float maxi) { return std::clamp (base * std::exp2 (n01 (rng) * octaves * c), mini, maxi); };
 
     std::vector<TirageEffet> t;
-    // Pitch : large. Demi-tons entiers.
+    // Frequency shifter : large.
     t.push_back ({ ids::pitchFreq, g (0.0f, 250.0f, -500.0f, 500.0f) });
-    t.push_back ({ ids::pitchDemi, std::round (g (0.0f, 7.0f, -12.0f, 12.0f)) });
     // Transient : large.
     t.push_back ({ ids::tsAttaque, g (0.0f, 70.0f, -100.0f, 100.0f) });
     t.push_back ({ ids::tsMaintien, g (0.0f, 70.0f, -100.0f, 100.0f) });
@@ -144,10 +145,14 @@ std::vector<TirageEffet> tirerEffets (float chaos, std::uint32_t graine)
     t.push_back ({ ids::compAttaque, lg (10.0f, 2.5f, 0.05f, 300.0f) });
     t.push_back ({ ids::compRelache, lg (120.0f, 2.0f, 5.0f, 3000.0f) });
     t.push_back ({ ids::compGenou, g (6.0f, 4.0f, 0.0f, 24.0f) });
-    // OTT : surtout le style et le temps, un peu d'amount.
-    t.push_back ({ ids::ottProfondeur, g (80.0f, 45.0f, 0.0f, 100.0f) });
-    t.push_back ({ ids::ottTemps, g (30.0f, 45.0f, 0.0f, 100.0f) });
-    t.push_back ({ ids::ottMix, demi (25.0f, 60.0f) });
+    // OTT : large. Le style balaie toute sa course (uniforme), le temps et l'amount presque toute la leur.
+    {
+        std::uniform_real_distribution<float> u01 (0.0f, 1.0f);
+        const float style = u01 (rng) * 100.0f;
+        t.push_back ({ ids::ottProfondeur, 80.0f + (style - 80.0f) * c });
+    }
+    t.push_back ({ ids::ottTemps, g (40.0f, 80.0f, 0.0f, 100.0f) });
+    t.push_back ({ ids::ottMix, demi (45.0f, 90.0f) });
     // Saturation : drive libre, mix a 50 %.
     t.push_back ({ ids::satDrive, demi (14.0f, 30.0f) });
     t.push_back ({ ids::satMix, 50.0f });
@@ -157,6 +162,8 @@ std::vector<TirageEffet> tirerEffets (float chaos, std::uint32_t graine)
     t.push_back ({ ids::revDuree, g (0.35f, 0.2f, 0.2f, 0.5f) });
     // Haas : un peu.
     t.push_back ({ ids::haasRetard, g (0.0f, 4.0f, -20.0f, 20.0f) });
+    // Tilt : un peu de couleur.
+    t.push_back ({ ids::tiltPente, g (0.0f, 2.5f, -6.0f, 6.0f) });
     return t;
 }
 
@@ -169,7 +176,7 @@ const std::vector<const char*>& idsEffets()
         ids::ottProfondeur, ids::ottTemps, ids::ottEntree, ids::ottSortie, ids::satOn, ids::satDrive, ids::satMix, ids::revOn,
         ids::revDuree, ids::revTaille, ids::revMix, ids::revPredelai, ids::revLargeur, ids::revAmorti, ids::haasOn, ids::haasRetard,
         ids::clipOn, ids::clipEntree, ids::clipSeuil, ids::clipGenou, ids::limOn, ids::limPlafond, ids::limSeuil, ids::sortie,
-        ids::pitchOn, ids::pitchMode, ids::pitchFreq, ids::pitchDemi, ids::pitchMix
+        ids::pitchOn, ids::pitchMode, ids::pitchFreq, ids::pitchDemi, ids::pitchMix, ids::tiltOn, ids::tiltPente
     };
     return v;
 }
@@ -251,6 +258,8 @@ LecteurParametres::LecteurParametres (juce::AudioProcessorValueTreeState& s) : s
     pitchFreqP = p (ids::pitchFreq);
     pitchDemiP = p (ids::pitchDemi);
     pitchMixP = p (ids::pitchMix);
+    tiltOnP = p (ids::tiltOn);
+    tiltPenteP = p (ids::tiltPente);
     chaosP = p (ids::chaos);
 }
 
@@ -323,7 +332,9 @@ ReglagesMaster LecteurParametres::master (Ordre ordre) const noexcept
     r.limSeuil = limSeuilP->load();
     r.sortieDb = sortieP->load();
     r.pitchOn = pitchOnP->load() > 0.5f;
-    r.pitchMode = pitchModeP->load() > 0.5f ? 1 : 0;
+    r.pitchMode = 0; // pitch shifter retire : pitch_mode est garde pour les anciens etats mais ne change plus rien
+    r.tiltOn = tiltOnP->load() > 0.5f;
+    r.tiltPente = tiltPenteP->load();
     r.pitchFreq = pitchFreqP->load();
     r.pitchDemi = pitchDemiP->load();
     r.pitchMix = pitchMixP->load() * 0.01f;

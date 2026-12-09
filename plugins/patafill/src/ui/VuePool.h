@@ -36,7 +36,7 @@ private:
     std::vector<float> mini, maxi;
     std::vector<int> coupes;
     int glisse = -1;
-    bool modifie = false;
+    bool modifie = false, apercu = false;
 
     juce::Slider sensibilite { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     juce::TextButton redecouper { u8 ("Redécouper") };
@@ -55,7 +55,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseMove (const juce::MouseEvent& e) override;
     void mouseExit (const juce::MouseEvent&) override { survol = -1; repaint(); }
-    juce::TextButton fermer { "Fermer" }, tout { "Tout ajouter" };
+    juce::TextButton fermer { "Fermer" }, tout { "Tout ajouter" }, ajouterChoix { u8 ("Ajouter la sélection") };
     std::function<void (const juce::String&)> message;
 
 private:
@@ -64,7 +64,9 @@ private:
     int sous (juce::Point<int> p) const;
     PluginProcessor& proc;
     std::vector<int> colonne, rang; // par son d'usine
-    int survol = -1;
+    std::vector<bool> choisis;      // selection (clic, Maj + clic : une plage, Ctrl + clic : un de plus)
+    int survol = -1, ancre = -1;
+    void majBouton();
 };
 
 /** Page Pool : chaque son en carte, avec sa vraie forme d'onde. Ecouter, choisir le tag, le type, le poids,

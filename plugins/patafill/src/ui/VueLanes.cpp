@@ -6,7 +6,7 @@ namespace c = pf::look::colours;
 
 namespace
 {
-constexpr int hLane = 40;
+constexpr int hLane = 34;
 const juce::String legende = juce::String::fromUTF8 ("glisser : valeur  ·  clic droit glissé (ou Alt) : hasard  ·  double-clic : défaut");
 } // namespace
 
@@ -55,7 +55,10 @@ public:
         addAndMakeVisible (filtre);
         setTooltip (u8 ("Clic : choisir ce son (double-clic sur le break pour en ajouter un coup). Clic sur le triangle : l'écouter.\n"
                         "Glisser la pastille (ou le nom) sur le break : y ajouter un coup de ce son.\n"
-                        "◀ ▶ : son précédent / suivant du même tag · dé : un autre son du pool au hasard."));
+                        "Glisser la forme d'onde : le son en WAV, à déposer dans l'arrangement.\n"
+                        "◀ ▶ : son précédent / suivant du même tag · dé : un autre son du pool au hasard (jamais un son déjà dans le fill).\n"
+                        "Suppr : retirer ce son du fill (tous ses coups ; il reste dans le pool)."));
+        setWantsKeyboardFocus (true);
         mettreAJour();
     }
 
@@ -172,14 +175,43 @@ public:
             }
         selection.choisirSon (index);
         selection.prevenir();
+        grabKeyboardFocus();
         const auto col = VueLanes::colonnes (getWidth());
         if (col.c[0].contains (e.x) || col.c[2].contains (e.x))
             proc.ecouterSon (index);
     }
 
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (k.getKeyCode() != juce::KeyPress::deleteKey && k.getKeyCode() != juce::KeyPress::backspaceKey)
+            return false;
+        if (proc.params.verrou())
+            return true;
+        // Retire le son du fill (tous ses coups), pas du pool.
+        auto f = std::make_unique<Fill> (proc.fillCourant());
+        int n = 0;
+        for (int i = 0; i < f->nbCoups; ++i)
+            if (f->coups[i].son != index)
+                f->coups[n++] = f->coups[i];
+        f->nbCoups = n;
+        selection.coup = -1;
+        proc.definirFill (*f, true);
+        selection.prevenir();
+        return true;
+    }
+
     void mouseDrag (const juce::MouseEvent& e) override
     {
         const auto col = VueLanes::colonnes (getWidth());
+        if (! glisse && col.c[2].contains (e.getMouseDownX()) && e.getDistanceFromDragStart() >= 6)
+        {
+            // Depuis la forme d'onde : le son en WAV, glisse vers l'arrangement.
+            glisse = true;
+            const auto fichier = proc.exporterSon (index);
+            if (fichier.existsAsFile())
+                juce::DragAndDropContainer::performExternalDragDropOfFiles ({ fichier.getFullPathName() }, false, this);
+            return;
+        }
         const bool depuisPastille = e.getMouseDownX() < col.c[1].getEnd();
         if (glisse || ! depuisPastille || e.getDistanceFromDragStart() < 6)
             return;
@@ -208,7 +240,8 @@ public:
             repaint();
         }
         const auto col = VueLanes::colonnes (getWidth());
-        setMouseCursor (b < 0 && e.x < col.c[1].getEnd() ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+        setMouseCursor (b < 0 && (e.x < col.c[1].getEnd() || col.c[2].contains (e.x)) ? juce::MouseCursor::DraggingHandCursor
+                                                                                     : juce::MouseCursor::NormalCursor);
     }
 
     void mouseExit (const juce::MouseEvent&) override
@@ -230,7 +263,7 @@ private:
         const int n = proc.pool().nb();
         if (index >= n || proc.params.verrou())
             return;
-        // Le de ne tire qu'un son absent du fill.
+        // Fleches et de ne tombent jamais sur un son deja dans le fill.
         std::vector<bool> dansFill (static_cast<size_t> (n), false);
         const auto& f = proc.fillCourant();
         for (int i = 0; i < f.nbCoups; ++i)
@@ -238,7 +271,7 @@ private:
                 dansFill[f.coups[i].son] = true;
         std::vector<int> candidats;
         for (int k = 0; k < n; ++k)
-            if (proc.pool().son (k).genre != Genre::boucle && (b == 2 ? ! dansFill[static_cast<size_t> (k)] || k == index : proc.pool().son (k).tag == tag))
+            if (proc.pool().son (k).genre != Genre::boucle && (! dansFill[static_cast<size_t> (k)] || k == index) && (b == 2 || proc.pool().son (k).tag == tag))
                 candidats.push_back (k);
         if (candidats.size() < 2)
             return;
@@ -366,8 +399,9 @@ void VueLanes::menuPlus()
 {
     const auto& f = proc.fillCourant();
     juce::PopupMenu menu;
-    for (int t = 0; t < nbTags; ++t)
+    for (auto tg : types)
     {
+        const int t = static_cast<int> (tg);
         juce::PopupMenu sous;
         sous.addItem (1000 + t, u8 ("Au hasard"));
         sous.addSeparator();
@@ -386,7 +420,7 @@ void VueLanes::menuPlus()
                 ++n;
             }
         }
-        menu.addSubMenu (u8 (nomTag (static_cast<Tag> (t))), sous, n > 0);
+        menu.addSubMenu (u8 (nomTag (tg)), sous, n > 0);
     }
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (plus), [this] (int choix) {
         if (choix <= 0)

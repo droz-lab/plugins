@@ -71,11 +71,15 @@ VueBreak::VueBreak (PluginProcessor& p, Selection& s) : proc (p), selection (s),
 {
     setTooltip (u8 ("Le break rendu, chaîne master comprise : chaque réglage se voit sur l'onde.\n"
                     "Glisser une pastille à gauche / droite : la déplacer ; la lâcher sur une autre : les intervertir.\n"
-                    "Ctrl (même en cours de route) : la copier · Ctrl + D : copie sur le pas libre suivant.\n"
+                    "Ctrl (même en cours de route) : la copier, elle écrase le coup visé.\n"
+                    "Tirer un rectangle sur le vide : sélectionner des pas. Suppr : effacer · Ctrl + D : dupliquer juste après · "
+                    "Ctrl + C / Ctrl + V : copier, coller sous la souris (en écrasant) · Échap : désélectionner.\n"
+                    "Avec une sélection, Generate et Mutate ne changent que la sélection.\n"
                     "Glisser en haut / bas : nombre de ratchets (1 à 4) · Maj + clic : ratchet suivant · Alt + glisser : vélocité.\n"
                     "Double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup du son choisi. Lâcher une lane ici : ajouter un de ses coups.\n"
-                    "Un seul coup par pas. En bas, par pas : accents, pitch (Maj = fin), tightness (en haut épais, en bas serré), Haas (±20 ms).\n"
-                    "Un pas à ratchet se divise en sous-pas. Double-clic sur une courbe : remise à zéro. Le dé : une courbe au hasard."));
+                    "Un seul coup par pas (Suppr : retirer le coup choisi). En bas, en marches : accents, pitch, tightness (en haut épais, "
+                    "en bas serré), Haas (±20 ms). Alt : remettre à zéro sous la souris · Maj : réglage fin.\n"
+                    "Un pas à ratchet se divise en sous-pas. Double-clic sur une courbe : toute la courbe à zéro. Le dé : une courbe au hasard."));
     setWantsKeyboardFocus (true);
 }
 
@@ -313,6 +317,25 @@ void VueBreak::draw (juce::Graphics& g, juce::Rectangle<float>, double)
         g.drawText (u8 ("Rendu du break…"), z, juce::Justification::centred);
     }
 
+    // Selection : plage de pas en bleu clair ; rectangle en cours de trace.
+    if (aSelection() && selDebut < f.tics)
+    {
+        const float x0 = xDeTic (selDebut), x1 = xDeTic (std::min (selFin, f.tics));
+        const auto r = juce::Rectangle<float> (x0, z.getY(), x1 - x0, za.getBottom() - z.getY());
+        g.setColour (c::selection.withAlpha (0.12f));
+        g.fillRect (r);
+        g.setColour (c::selection.withAlpha (0.8f));
+        g.drawRect (r, 1.2f);
+    }
+    if (geste == Geste::rectangle)
+    {
+        const auto r = juce::Rectangle<float> (rectA, rectB);
+        g.setColour (c::selection.withAlpha (0.15f));
+        g.fillRect (r);
+        g.setColour (c::selection);
+        g.drawRect (r, 1.0f);
+    }
+
     // Pastilles des coups : couleur de la lane, ratchets en tranches, velocite en opacite.
     const double tete = proc.ticLecture();
     for (int i = 0; i < f.nbCoups; ++i)
@@ -351,7 +374,12 @@ void VueBreak::draw (juce::Graphics& g, juce::Rectangle<float>, double)
             g.setColour (teinte);
             g.drawRoundedRectangle (r, 3.0f, 1.0f);
         }
-        if (i == selection.coup || i == survol)
+        if (aSelection() && cp.tic >= selDebut && cp.tic < selFin)
+        {
+            g.setColour (c::selection);
+            g.drawRoundedRectangle (r.expanded (1.5f), 3.0f, 1.6f);
+        }
+        else if (i == selection.coup || i == survol)
         {
             g.setColour (i == selection.coup ? c::text : c::text.withAlpha (0.5f));
             g.drawRoundedRectangle (r.expanded (1.5f), 3.0f, 1.3f);
@@ -464,21 +492,15 @@ void VueBreak::dessinerCourbe (juce::Graphics& g, const Fill& f, int k)
             const float y = bipolaire ? base - pos * zc.getHeight() * 0.5f : base - pos * zc.getHeight();
             g.setColour (teinte.withAlpha (s > 0 ? 0.16f : 0.26f));
             g.fillRect (juce::Rectangle<float> (x0 + 1.0f, std::min (y, base), std::max (1.0f, ws - 2.0f), std::max (1.0f, std::abs (base - y))));
-            const float xm = x0 + ws * 0.5f;
-            if (k == 3)
-            {
-                // Haas en escalier : un plateau par pas (ou sous-pas).
-                if (premier)
-                    p.startNewSubPath (x0 + 1.0f, y);
-                else
-                    p.lineTo (x0 + 1.0f, y);
-                p.lineTo (x0 + ws - 1.0f, y);
-            }
-            else if (premier)
-                p.startNewSubPath (xm, y);
+            // En marches : un plateau par pas (ou sous-pas), un point sur le bord de chaque marche.
+            if (premier)
+                p.startNewSubPath (x0, y);
             else
-                p.lineTo (xm, y);
+                p.lineTo (x0, y);
+            p.lineTo (x0 + ws, y);
             premier = false;
+            g.setColour (teinte.withAlpha (s > 0 ? 0.6f : 0.95f));
+            g.fillEllipse (juce::Rectangle<float> (s > 0 ? 3.0f : 4.0f, s > 0 ? 3.0f : 4.0f).withCentre ({ x0 + 1.5f, y }));
         }
     }
     pf::look::traitLumineux (g, p, teinte, 1.3f);
@@ -497,15 +519,29 @@ void VueBreak::editerCourbe (const juce::MouseEvent& e)
     const int n = k == 0 ? 1 : sousPas (f, i);
     const int sous = juce::jlimit (0, n - 1, static_cast<int> ((rel - static_cast<float> (i)) * static_cast<float> (n)));
     float v;
-    if (k == 0)
+    const float actuel = valeurCourbe (f, k, i, sous);
+    const float dy = e.position.y - dernierY;
+    dernierY = e.position.y;
+    if (e.mods.isAltDown())
+        v = k == 0 ? 0.8f : 0.0f; // Alt : remise a zero (accents : 0,8, comme le double-clic)
+    else if (e.mods.isShiftDown())
+    {
+        // Maj : reglage fin, relatif, sur le pas sous la souris.
+        const float etendue = k == 0 ? 1.0f : (k == 1 ? 24.0f : (k == 2 ? 2.0f : 2.0f * bornes::haasMax));
+        const float sens = k == 2 ? 1.0f : -1.0f; // tightness dessinee a l'envers
+        v = actuel + sens * dy / zc.getHeight() * etendue * 0.15f;
+        v = k == 0 ? juce::jlimit (0.05f, 1.0f, v)
+                   : (k == 1 ? juce::jlimit (-12.0f, 12.0f, std::round (v * 100.0f) / 100.0f)
+                             : (k == 2 ? juce::jlimit (-1.0f, 1.0f, v) : juce::jlimit (-bornes::haasMax, bornes::haasMax, v)));
+    }
+    else if (k == 0)
         v = juce::jlimit (0.05f, 1.0f, (zc.getBottom() - e.position.y) / zc.getHeight());
     else
     {
         const float pos = juce::jlimit (-1.0f, 1.0f, (zc.getCentreY() - e.position.y) / (zc.getHeight() * 0.5f));
         if (k == 1)
         {
-            v = posVersPitch (pos);
-            v = e.mods.isShiftDown() ? std::round (v * 10.0f) / 10.0f : std::round (v);
+            v = std::round (posVersPitch (pos));
         }
         else if (k == 2)
             v = std::abs (pos) < 0.04f ? 0.0f : -pos;
@@ -525,8 +561,14 @@ void VueBreak::editerCourbe (const juce::MouseEvent& e)
     proc.definirFill (f, false);
 }
 
+void VueBreak::mouseExit (const juce::MouseEvent&)
+{
+    sourisX = -1.0f;
+}
+
 void VueBreak::mouseMove (const juce::MouseEvent& e)
 {
+    sourisX = e.position.x;
     int d = -1;
     for (int k = 0; k < nbCourbes; ++k)
         if (boutonDe (k).expanded (2.0f).contains (e.position))
@@ -566,6 +608,7 @@ void VueBreak::mouseDown (const juce::MouseEvent& e)
         {
             geste = Geste::courbe;
             courbeEditee = k;
+            dernierY = e.position.y;
             editerCourbe (e);
             return;
         }
@@ -573,8 +616,16 @@ void VueBreak::mouseDown (const juce::MouseEvent& e)
     if (i < 0)
     {
         edition.reset();
+        // Sur le vide de l'onde : un rectangle de selection (un simple clic l'oublie).
+        if (zoneOnde().contains (e.position) && ! e.mods.isPopupMenu())
+        {
+            geste = Geste::rectangle;
+            rectA = rectB = e.position;
+        }
         return;
     }
+    if (aSelection() && ! (f.coups[i].tic >= selDebut && f.coups[i].tic < selFin))
+        oublierSelection();
     selection.coup = i;
     selection.choisirSon (f.coups[i].son);
     selection.prevenir();
@@ -604,6 +655,14 @@ void VueBreak::mouseDown (const juce::MouseEvent& e)
 
 void VueBreak::mouseDrag (const juce::MouseEvent& e)
 {
+    sourisX = e.position.x;
+    if (geste == Geste::rectangle)
+    {
+        rectB = e.position.withX (juce::jlimit (zoneOnde().getX(), xDeTic (proc.fillCourant().tics), e.position.x))
+                    .withY (juce::jlimit (zoneOnde().getY(), zoneOnde().getBottom(), e.position.y));
+        repaint();
+        return;
+    }
     if (edition == nullptr)
         return;
     if (geste == Geste::courbe)
@@ -646,20 +705,42 @@ void VueBreak::mouseDrag (const juce::MouseEvent& e)
 
 void VueBreak::mouseUp (const juce::MouseEvent& e)
 {
+    if (geste == Geste::rectangle)
+    {
+        geste = Geste::rien;
+        const auto& f = proc.fillCourant();
+        if (e.getDistanceFromDragStart() < 4 || f.tics <= 0)
+            oublierSelection();
+        else
+        {
+            // La plage : les pas que le rectangle touche.
+            const float xa = std::min (rectA.x, rectB.x), xb = std::max (rectA.x, rectB.x);
+            const auto z = zoneOnde();
+            const int pas = std::max (1, f.caseTics);
+            const double ta = (xa - z.getX()) / (z.getWidth() * 0.86f) * f.tics, tb = (xb - z.getX()) / (z.getWidth() * 0.86f) * f.tics;
+            const int d = juce::jlimit (0, f.tics, static_cast<int> (std::floor (ta / pas)) * pas);
+            const int fi = juce::jlimit (0, f.tics, static_cast<int> (std::ceil (tb / pas)) * pas);
+            definirSelection (d, std::max (fi, d + pas));
+        }
+        repaint();
+        return;
+    }
     if (edition != nullptr)
     {
         auto& f = *edition;
         if (geste == Geste::courbe || geste == Geste::velocite || geste == Geste::ratchet)
             appliquer (f, true);
-        else if (geste == Geste::deplacer && copie && coupGlisse >= 0 && ticCible != ticDepart && coupA (f, ticCible) >= 0)
+        else if (geste == Geste::deplacer && copie && coupGlisse >= 0 && ticCible != ticDepart)
         {
-            if (message)
-                message (u8 ("Ce pas a déjà un coup : un seul coup par pas."));
-        }
-        else if (geste == Geste::deplacer && copie && coupGlisse >= 0 && ticCible != ticDepart && f.nbCoups < maxCoups)
-        {
-            // Ctrl + glisser : une copie du coup a la nouvelle place, l'original reste.
+            // Ctrl + glisser : une copie du coup a la nouvelle place (elle ecrase le coup qui y etait), l'original reste.
             Coup cp = f.coups[coupGlisse];
+            const int occupant = coupA (f, ticCible, coupGlisse);
+            if (occupant >= 0)
+            {
+                for (int k = occupant; k + 1 < f.nbCoups; ++k)
+                    f.coups[k] = f.coups[k + 1];
+                --f.nbCoups;
+            }
             cp.tic = static_cast<std::int16_t> (ticCible);
             f.coups[f.nbCoups++] = cp;
             trierCoups (f);
@@ -759,28 +840,181 @@ void VueBreak::ajouterCoup (int son, int tic)
 
 bool VueBreak::keyPressed (const juce::KeyPress& k)
 {
-    if (k.getModifiers().isCommandDown() && (k.getKeyCode() == 'D' || k.getKeyCode() == 'd'))
+    const bool ctrl = k.getModifiers().isCommandDown() || k.getModifiers().isCtrlDown();
+    const int code = k.getKeyCode();
+    if (ctrl && (code == 'D' || code == 'd'))
     {
         dupliquer();
+        return true;
+    }
+    if (ctrl && (code == 'C' || code == 'c'))
+    {
+        copier();
+        return true;
+    }
+    if (ctrl && (code == 'V' || code == 'v'))
+    {
+        const auto& f = proc.fillCourant();
+        const int t = sourisX >= zoneOnde().getX() && sourisX <= xDeTic (f.tics) ? ticDeX (sourisX, f) : (aSelection() ? selFin : -1);
+        if (t >= 0)
+            coller (t);
+        return true;
+    }
+    if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
+    {
+        supprimer();
+        return true;
+    }
+    if (code == juce::KeyPress::escapeKey && aSelection())
+    {
+        oublierSelection();
         return true;
     }
     return false;
 }
 
+void VueBreak::definirSelection (int debut, int fin)
+{
+    selDebut = debut;
+    selFin = fin;
+    repaint();
+    if (selectionChangee)
+        selectionChangee();
+}
+
+void VueBreak::oublierSelection()
+{
+    if (! aSelection())
+        return;
+    definirSelection (0, 0);
+}
+
+void VueBreak::retirerPlage (Fill& f, int debut, int fin)
+{
+    int n = 0;
+    for (int i = 0; i < f.nbCoups; ++i)
+        if (f.coups[i].tic < debut || f.coups[i].tic >= fin)
+            f.coups[n++] = f.coups[i];
+    f.nbCoups = n;
+}
+
+void VueBreak::supprimer()
+{
+    if (! editable())
+        return;
+    auto f = std::make_unique<Fill> (proc.fillCourant());
+    if (aSelection())
+        retirerPlage (*f, selDebut, selFin);
+    else if (selection.coup >= 0 && selection.coup < f->nbCoups)
+    {
+        for (int k = selection.coup; k + 1 < f->nbCoups; ++k)
+            f->coups[k] = f->coups[k + 1];
+        --f->nbCoups;
+    }
+    else
+        return;
+    selection.coup = -1;
+    appliquer (*f, true);
+    selection.prevenir();
+}
+
+void VueBreak::copier()
+{
+    const auto& f = proc.fillCourant();
+    pressePapiers.clear();
+    if (aSelection())
+    {
+        for (int i = 0; i < f.nbCoups; ++i)
+            if (f.coups[i].tic >= selDebut && f.coups[i].tic < selFin)
+            {
+                auto cp = f.coups[i];
+                cp.tic = static_cast<std::int16_t> (cp.tic - selDebut);
+                pressePapiers.push_back (cp);
+            }
+        longueurCopie = selFin - selDebut;
+    }
+    else if (selection.coup >= 0 && selection.coup < f.nbCoups)
+    {
+        auto cp = f.coups[selection.coup];
+        longueurCopie = std::max (1, static_cast<int> (cp.duree));
+        cp.tic = 0;
+        pressePapiers.push_back (cp);
+    }
+    if (message)
+        message (pressePapiers.empty() ? u8 ("Rien à copier : choisis un coup ou tire une sélection.")
+                                       : juce::String (static_cast<int> (pressePapiers.size())) + u8 (" coup(s) copié(s) : Ctrl + V sous la souris."));
+}
+
+void VueBreak::coller (int t)
+{
+    if (! editable() || longueurCopie <= 0)
+        return;
+    auto f = std::make_unique<Fill> (proc.fillCourant());
+    const int fin = std::min (f->tics, t + longueurCopie);
+    retirerPlage (*f, t, fin);
+    // Un coup du fill qui commence avant la plage mais la couvre perd sa place aussi (un seul coup par pas).
+    for (const auto& c0 : pressePapiers)
+    {
+        const int occ = coupA (*f, t + c0.tic);
+        if (occ >= 0)
+        {
+            for (int k = occ; k + 1 < f->nbCoups; ++k)
+                f->coups[k] = f->coups[k + 1];
+            --f->nbCoups;
+        }
+    }
+    for (auto cp : pressePapiers)
+    {
+        cp.tic = static_cast<std::int16_t> (cp.tic + t);
+        if (cp.tic >= f->tics || f->nbCoups >= maxCoups)
+            continue;
+        f->coups[f->nbCoups++] = cp;
+    }
+    trierCoups (*f);
+    appliquer (*f, true);
+    if (pressePapiers.size() > 1 || aSelection())
+        definirSelection (t, fin);
+}
+
 void VueBreak::dupliquer()
 {
+    if (! editable())
+        return;
     const auto& actuel = proc.fillCourant();
+    if (aSelection())
+    {
+        // La selection, juste apres elle ; elle suit la copie (Ctrl + D encore : encore une fois plus loin).
+        if (selFin >= actuel.tics)
+        {
+            if (message)
+                message (u8 ("La sélection touche déjà la fin du fill."));
+            return;
+        }
+        const int longueur = selFin - selDebut, cible = selFin, tics = actuel.tics;
+        copier();
+        coller (cible);
+        definirSelection (cible, std::min (tics, cible + longueur));
+        return;
+    }
     const int i = selection.coup;
-    if (! editable() || i < 0 || i >= actuel.nbCoups || actuel.nbCoups >= maxCoups)
+    if (i < 0 || i >= actuel.nbCoups)
         return;
     auto f = std::make_unique<Fill> (actuel);
     Coup cp = f->coups[i];
-    const int t = pasLibre (*f, cp.tic + std::max<int> (1, cp.duree));
-    if (t < 0)
+    const int t = cp.tic + std::max<int> (1, cp.duree);
+    if (t >= f->tics)
     {
         if (message)
-            message (u8 ("Plus de pas libre après ce coup."));
+            message (u8 ("Plus de pas après ce coup."));
         return;
+    }
+    // Le pas suivant, meme pris : le coup qui y etait est ecrase.
+    const int occ = coupA (*f, t, i);
+    if (occ >= 0)
+    {
+        for (int k = occ; k + 1 < f->nbCoups; ++k)
+            f->coups[k] = f->coups[k + 1];
+        --f->nbCoups;
     }
     cp.tic = static_cast<std::int16_t> (t);
     f->coups[f->nbCoups++] = cp;

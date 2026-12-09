@@ -30,4 +30,17 @@ bool estBoucle (const Caracteristiques& c) noexcept;
 
 /** Tag le plus probable d'apres les caracteristiques. */
 Tag classer (const Caracteristiques& c) noexcept;
+
+/** Empreinte d'un coup pour reperer les doublons : enveloppe (dB, 40 fenetres de 5 ms) et spectre de l'attaque
+    (dB, 24 bandes de 40 Hz a 16 kHz), plus la duree. */
+struct Empreinte
+{
+    float enveloppe[40] {};
+    float spectre[24] {};
+    float duree = 0.0f;
+};
+Empreinte empreinte (const float* mono, int n, double sr);
+/** Ressemblance 0..1 : la plus faible des correlations (enveloppe, spectre), 0 si les durees different trop.
+    Au-dessus de 0,95, deux tranches sont le meme coup (decoupe d'une boucle : une seule est gardee). */
+float ressemblance (const Empreinte& a, const Empreinte& b) noexcept;
 } // namespace pf

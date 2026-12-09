@@ -79,6 +79,8 @@ inline constexpr const char* pitchFreq = "pitch_freq";
 inline constexpr const char* pitchDemi = "pitch_demi";
 inline constexpr const char* pitchMix = "pitch_mix";
 inline constexpr const char* chaos = "chaos";
+inline constexpr const char* tiltOn = "tilt_on";
+inline constexpr const char* tiltPente = "tilt_pente";
 } // namespace pf::ids
 
 namespace pf
@@ -122,7 +124,7 @@ private:
         *compRatioP, *compAttP, *compRelP, *compGainP, *ottOnP, *ottMixP, *ottProfP, *satOnP, *satDriveP, *satMixP, *revOnP,
         *revDureeP, *revTailleP, *revMixP, *clipOnP, *limOnP, *limPlafondP, *sortieP, *sonsMaxP, *entreeP;
     std::atomic<float>*eqB1qP, *eqB2qP, *eqPbP, *eqPhP, *compGenouP, *ottTempsP, *ottEntreeP, *ottSortieP, *revPreP, *limSeuilP;
-    std::atomic<float>*genPitchP, *genSerreP, *genHaasP, *pitchOnP, *pitchModeP, *pitchFreqP, *pitchDemiP, *pitchMixP, *chaosP;
+    std::atomic<float>*genPitchP, *genSerreP, *genHaasP, *pitchOnP, *pitchModeP, *pitchFreqP, *pitchDemiP, *pitchMixP, *chaosP, *tiltOnP, *tiltPenteP;
     std::atomic<float>*revLargP, *revAmortiP, *haasOnP, *haasRetP, *clipEntP, *clipSeuilP, *clipGenouP;
 };
 } // namespace pf

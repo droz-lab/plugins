@@ -10,9 +10,10 @@ namespace
 const juce::Rectangle<int> zBarre { 16, 54, 1368, 28 };
 const juce::Rectangle<int> zPage { 0, 92, 1400, 756 };
 // Page Fill (coordonnees de la page).
-const juce::Rectangle<int> zBreak { 16, 0, 1030, 372 };
-const juce::Rectangle<int> zGeneration { 1058, 0, 326, 372 };
-const juce::Rectangle<int> zLanes { 16, 384, 1368, 372 };
+// Les lanes (34 px) laissent de la place au break et a ses courbes.
+const juce::Rectangle<int> zBreak { 16, 0, 1030, 408 };
+const juce::Rectangle<int> zGeneration { 1058, 0, 326, 408 };
+const juce::Rectangle<int> zLanes { 16, 420, 1368, 336 };
 // Page Pool.
 const juce::Rectangle<int> zPool { 16, 0, 1368, 756 };
 // Page Effets : deux rangees de modules, la sortie a droite.
@@ -166,13 +167,8 @@ Contenu::Contenu (PluginProcessor& p)
     : proc (p), pool (p, selection), vueBreak (p, selection), lanes (p, selection),
       pad (p.apvts, pf::ids::densite, pf::ids::complexite, u8 ("Densité"), u8 ("Complexité"), c::accent),
       ratchets (p.apvts, pf::ids::ratchetProb, "Ratchets", u8 ("Probabilité des coups doublés, triplés ou quadruplés sur un pas."), pf::look::colours::track (1)),
-      velocite (p.apvts, pf::ids::veloSens, u8 ("Vélocité"), u8 ("Sensibilité à la vélocité de la note MIDI (0 % : ignorée)."), pf::look::colours::track (4)),
       mutation (p.apvts, pf::ids::mutation, "Mutation", u8 ("Intensité de Mutate : de légers changements à une variation franche."), pf::look::colours::track (6)),
       swing (p.apvts, pf::ids::swing, "Swing", u8 ("Recule les contretemps de la grille (rien en triolets). Se voit et s'entend sur le break."), c::jeu),
-      grille (p.apvts, pf::ids::grille, "Grille", u8 ("La subdivision des coups. Mix : plusieurs subdivisions dans le même fill."), pf::look::colours::track (3),
-              { "1/8", "1/16", "1/32", "1/8T", "1/16T", "Mix" }),
-      longueur (p.apvts, pf::ids::longueur, "Longueur", u8 ("Longueur du fill, en temps musicaux (suit la signature du projet)."), pf::look::colours::track (5),
-                { "1 t", "2 t", "1 m", "2 m" }),
       ratchetMax (p.apvts, pf::ids::ratchetMax, "Ratchet max", u8 ("Nombre maximal de coups d'un ratchet."), pf::look::colours::track (1)),
       sonsMax (p.apvts, pf::ids::sonsMax, "Sons max", u8 ("Nombre maximal de sons différents dans un fill (2 à 8)."), pf::look::colours::track (2))
 {
@@ -188,28 +184,39 @@ Contenu::Contenu (PluginProcessor& p)
     // Onglets.
     ongletPool.setTooltip (u8 ("Page Pool : tous les sons, leur forme d'onde, tag, type, poids, coupes des boucles."));
     ongletFill.setTooltip (u8 ("Page Fill : le break (forme d'onde éditable), la génération et les sons du fill."));
-    ongletEffets.setTooltip (u8 ("Page Effets : la chaîne master, dans l'ordre du signal, et la sortie."));
+    ongletEffets.setTooltip (u8 ("Page FX : la chaîne master, dans l'ordre du signal, et la sortie."));
+    ongletFill.getProperties().set ("cinzel", true);
     int n = 0;
-    for (auto* o : { &ongletPool, &ongletFill, &ongletEffets })
+    for (auto* o : { &ongletFill, &ongletPool, &ongletEffets })
     {
         o->setClickingTogglesState (true);
         o->setRadioGroupId (1);
         addAndMakeVisible (*o);
-        o->onClick = [this, n] { montrerPage (n); };
+        const int page = n == 0 ? 1 : (n == 1 ? 0 : 2);
+        o->onClick = [this, page] { montrerPage (page); };
         ++n;
     }
     ongletFill.setToggleState (true, juce::dontSendNotification);
 
     // Barre d'outils.
-    generer.setTooltip (u8 ("Génère un nouveau fill (nouvelle seed) et le pré-écoute. Désactivé quand Lock est allumé."));
+    generer.setTooltip (u8 ("Génère un nouveau fill (nouvelle seed) et le pré-écoute. Avec une sélection sur le break (bouton bleu) : "
+                            "seulement les pas sélectionnés. Désactivé quand Lock est allumé."));
     generer.onClick = [this] {
-        proc.genererAuHasard (true);
         animations.declencherGenerate();
+        if (vueBreak.aSelection())
+            proc.genererDans (vueBreak.selectionDebut(), vueBreak.selectionFin());
+        else
+            proc.genererAuHasard (true);
     };
     ecouter.setTooltip (u8 ("Pré-écoute du fill courant, sans note MIDI."));
     ecouter.onClick = [this] { proc.ecouterFill(); };
-    muter.setTooltip (u8 ("Mutate : une variante du fill courant. L'intensité se règle dans Génération."));
-    muter.onClick = [this] { proc.muter(); };
+    muter.setTooltip (u8 ("Mutate : une variante du fill courant (avec une sélection : seulement elle). L'intensité se règle dans Génération."));
+    muter.onClick = [this] {
+        if (vueBreak.aSelection())
+            proc.muterDans (vueBreak.selectionDebut(), vueBreak.selectionFin());
+        else
+            proc.muter();
+    };
     verrou.setClickingTogglesState (true);
     verrou.setTooltip (u8 ("Lock : fige le fill courant. Les notes MIDI le rejouent, Generate et l'édition sont désactivés."));
     attacheVerrou = std::make_unique<AttacheBouton> (proc.apvts, pf::ids::verrou, verrou);
@@ -266,8 +273,10 @@ Contenu::Contenu (PluginProcessor& p)
     pad.setTooltip (u8 ("Densité (gauche / droite) : de quelques coups aérés à un roulement plein.\n"
                         "Complexité (bas / haut) : variété des sons, syncopes, ghost notes, ratchets.\n"
                         "Attrape le point n'importe où. Double-clic : valeurs par défaut."));
-    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &velocite, &mutation, &swing, &grille, &longueur, &ratchetMax, &sonsMax })
+    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &mutation, &swing, &ratchetMax, &sonsMax })
         pageFill.addAndMakeVisible (comp);
+    liste (pageFill, grille, pf::ids::grille, "La subdivision des coups. Mix : croches, doubles et triples croches mêlées ; Mix T : leurs triolets.");
+    liste (pageFill, longueur, pf::ids::longueur, "Longueur du fill, en temps musicaux (suit la signature du projet).");
     {
         const std::pair<juce::ToggleButton*, const char*> gens[] = { { &genPitch, pf::ids::genPitch }, { &genSerre, pf::ids::genSerre }, { &genHaas, pf::ids::genHaas } };
         for (auto& [b, id] : gens)
@@ -296,7 +305,7 @@ Contenu::Contenu (PluginProcessor& p)
         auto& m = module ("Compresseur", pf::ids::compOn, neon::ambre, 300, std::make_unique<pf::ui::EcranComp> (ap, proc.mesures));
         arc (m, pf::ids::compAttaque, "Attaque", "Temps d'attaque : lent = les transitoires passent.");
         arc (m, pf::ids::compRelache, u8 ("Relâche").toRawUTF8(), "Temps de relâchement.");
-        arc (m, pf::ids::compGenou, "Genou", "Douceur du coude : 0 = net, 24 dB = très progressif.");
+        arc (m, pf::ids::compGenou, "Knee", "Douceur du coude : 0 = net, 24 dB = très progressif.");
         arc (m, pf::ids::compGain, "Gain", "Gain de compensation.");
     }
     {
@@ -327,14 +336,17 @@ Contenu::Contenu (PluginProcessor& p)
         auto& m = module ("Clipper", pf::ids::clipOn, neon::corail, 300, std::make_unique<pf::ui::EcranClip> (ap, proc.mesures));
         arc (m, pf::ids::clipEntree, u8 ("Entrée").toRawUTF8(), "Niveau qui entre dans le clipper : le pousser fait rogner plus (sans compensation).");
         arc (m, pf::ids::clipSeuil, "Seuil", "Niveau où le clipper rogne (aussi : la ligne de l'écran).");
-        arc (m, pf::ids::clipGenou, "Genou", "0 % : écrêtage net. 100 % : arrondi très doux (aussi : molette sur l'écran).");
+        arc (m, pf::ids::clipGenou, "Knee", "0 % : écrêtage net. 100 % : arrondi très doux (aussi : molette sur l'écran).");
     }
     {
         auto& m = module ("Pitch", pf::ids::pitchOn, neon::givre.interpolatedWith (neon::violet, 0.45f), 260,
                           std::make_unique<pf::ui::EcranHauteur> (ap));
         arc (m, pf::ids::pitchFreq, u8 ("Décalage").toRawUTF8(), "Frequency shifter : décale toutes les fréquences de -500 à +500 Hz (0 = neutre).", true);
-        arc (m, pf::ids::pitchDemi, "Demi-tons", "Pitch shifter : transpose de -12 à +12 demi-tons (0 = neutre).", true);
         arc (m, pf::ids::pitchMix, "Mix", "Dosage du signal décalé.");
+    }
+    {
+        auto& m = module ("Tilt", pf::ids::tiltOn, neon::ambre.interpolatedWith (neon::givre, 0.5f), 170, std::make_unique<pf::ui::EcranTilt> (ap));
+        arc (m, pf::ids::tiltPente, "Tilt", "Bascule du spectre autour de 800 Hz (comme dans CCB Rack) : + = plus brillant, - = plus sombre, ±6 dB.", true);
     }
     {
         auto& m = module ("Limiteur", pf::ids::limOn, neon::cyan, 200, std::make_unique<pf::ui::EcranLimiteur> (ap, proc.mesures));
@@ -351,7 +363,11 @@ Contenu::Contenu (PluginProcessor& p)
     pageEffets.addAndMakeVisible (*chaos);
     hasard.setTooltip (u8 ("Random : tire de nouveaux réglages autour du départ (largeur = Chaos). Ne touche jamais au limiteur, "
                            "au clipper ni à l'EQ ; la reverb reste discrète."));
-    hasard.onClick = [this] { proc.effetsAuHasard(); pageEffets.repaint(); };
+    hasard.onClick = [this] {
+        animations.declencherHasard();
+        proc.effetsAuHasard();
+        pageEffets.repaint();
+    };
     depart.setTooltip (u8 ("Reset : toute la page Effets revient à son état de départ, ordre des modules compris."));
     depart.onClick = [this] {
         proc.effetsAuDepart();
@@ -382,6 +398,12 @@ Contenu::Contenu (PluginProcessor& p)
         return pageFill.isVisible() ? vueBreak.getBounds().translated (pageFill.getX(), pageFill.getY()).toFloat() : juce::Rectangle<float>();
     };
     animations.centreTitre = [] { return juce::Point<float> (largeur * 0.5f, 26.0f); };
+    animations.zoneHasard = [this] {
+        return pageEffets.isVisible() ? hasard.getBounds().translated (pageEffets.getX(), pageEffets.getY()).toFloat() : juce::Rectangle<float>();
+    };
+    animations.selectionActive = [this] { return vueBreak.aSelection() && ! proc.params.verrou(); };
+    animations.repeindreTitre = [this] { repaint (largeur / 2 - 170, 0, 340, m::header); };
+    vueBreak.selectionChangee = [this] { majEtats(); };
     animations.couleurSon = [this] (int son) {
         for (size_t k = 0; k < vueBreak.lanes.size(); ++k)
             if (vueBreak.lanes[k] == son)
@@ -411,6 +433,15 @@ void Contenu::majEtats()
     seed.setEnabled (! fige);
     annuler.setEnabled (! fige && proc.positionHistorique() > 0);
     refaire.setEnabled (! fige && proc.positionHistorique() + 1 < proc.tailleHistorique());
+    // Selection sur le break : Generate et Mutate passent au bleu clair et scintillent (travail local).
+    const bool local = vueBreak.aSelection() && ! fige;
+    const float bleu = local ? 0.5f + 0.5f * std::sin (static_cast<float> (++phaseBleu) * 0.9f) : 0.0f;
+    for (auto* b : { &generer, &muter })
+        if (static_cast<float> (b->getProperties().getWithDefault ("bleu", 0.0)) != bleu)
+        {
+            b->getProperties().set ("bleu", local ? std::max (0.01f, bleu) : 0.0f);
+            b->repaint();
+        }
 }
 
 void Contenu::timerCallback()
@@ -482,7 +513,8 @@ void Contenu::paint (juce::Graphics& g)
         pf::look::drawFond (gf, { 0, 0, largeur, hauteur });
     }
     g.drawImage (fond, getLocalBounds().toFloat());
-    auto zone = pf::look::drawHeader (g, getLocalBounds(), "Patafill", JucePlugin_VersionString);
+    animations.dessinerParticules (g); // confettis derriere toute l'interface
+    auto zone = pf::look::drawHeader (g, getLocalBounds(), "Patafill", JucePlugin_VersionString, animations.pulsation());
 
     // Pied : tempo, signature, fill, message.
     const auto& f = proc.fillCourant();
@@ -517,6 +549,8 @@ void Contenu::dessinerFill (juce::Graphics& g)
     g.setColour (c::dim);
     g.setFont (pf::look::caps (9.0f));
     g.drawText ("COURBES", genPitch.getBounds().withX (zGeneration.getX() + m::gap).withWidth (62), juce::Justification::centredLeft);
+    g.drawText ("GRILLE", grille.getBounds().withX (zGeneration.getX() + m::gap).withWidth (50), juce::Justification::centredLeft);
+    g.drawText ("LONGUEUR", longueur.getBounds().withX (grille.getRight() + 12).withWidth (68), juce::Justification::centredLeft);
 }
 
 void Contenu::dessinerEffets (juce::Graphics& g)
@@ -569,11 +603,10 @@ void Contenu::resized()
     glisser.setBounds (zBreak.getRight() - 12 - 92, zBreak.getY() + 6, 92, 20);
     queue.setBounds (glisser.getX() - 8 - 70, zBreak.getY() + 6, 70, 20);
 
-    // Onglets, dans l'en-tete a droite.
-    // Ordre : Fill, Pool, Effets.
-    ongletEffets.setBounds (largeur - 16 - 60 - 80, 10, 80, 24);
-    ongletPool.setBounds (ongletEffets.getX() - 6 - 80, 10, 80, 24);
-    ongletFill.setBounds (ongletPool.getX() - 6 - 80, 10, 80, 24);
+    // Onglets, dans l'en-tete a gauche, entre le logo et le titre. Ordre : Fill, Pool, FX.
+    ongletFill.setBounds (212, 10, 80, 24);
+    ongletPool.setBounds (ongletFill.getRight() + 6, 10, 80, 24);
+    ongletEffets.setBounds (ongletPool.getRight() + 6, 10, 64, 24);
 
     // Barre d'outils.
     auto b = zBarre;
@@ -598,26 +631,26 @@ void Contenu::resized()
     boutonAnimations.setBounds (b.removeFromRight (120));
     animations.setBounds (getLocalBounds());
 
-    // Generation : pad XY a gauche, trois arcs de tailles et couleurs differentes a droite, rail du swing, segments.
+    // Generation : pad XY a gauche, deux arcs a droite, rail du swing, menus Grille et Longueur, segments.
     {
         auto g = zGeneration.reduced (m::gap);
         g.removeFromTop (18);
-        auto haut = g.removeFromTop (150);
-        pad.setBounds (haut.removeFromLeft (180));
+        auto haut = g.removeFromTop (170);
+        pad.setBounds (haut.removeFromLeft (190));
         haut.removeFromLeft (6);
-        ratchets.setBounds (haut.removeFromTop (74).withSizeKeepingCentre (74, 74));
-        auto petits = haut.withTrimmedTop (8);
-        velocite.setBounds (petits.removeFromLeft (petits.getWidth() / 2).withSizeKeepingCentre (54, 60));
-        mutation.setBounds (petits.withSizeKeepingCentre (54, 60));
-        g.removeFromTop (2);
+        ratchets.setBounds (haut.removeFromTop (84).withSizeKeepingCentre (78, 80));
+        mutation.setBounds (haut.withTrimmedTop (4).withSizeKeepingCentre (66, 74));
+        g.removeFromTop (6);
         swing.setBounds (g.removeFromTop (24));
-        g.removeFromTop (2);
-        grille.setBounds (g.removeFromTop (36));
-        g.removeFromTop (2);
-        auto bas = g.removeFromTop (36);
-        longueur.setBounds (bas.removeFromLeft (bas.getWidth() * 3 / 5));
-        bas.removeFromLeft (10);
-        ratchetMax.setBounds (bas);
+        g.removeFromTop (8);
+        auto menus = g.removeFromTop (26);
+        menus.removeFromLeft (52); // libelle GRILLE
+        grille.setBounds (menus.removeFromLeft (84));
+        menus.removeFromLeft (12);
+        menus.removeFromLeft (70); // libelle LONGUEUR
+        longueur.setBounds (menus);
+        g.removeFromTop (8);
+        ratchetMax.setBounds (g.removeFromTop (36).withTrimmedRight (110));
         g.removeFromTop (6);
         sonsMax.setBounds (g.removeFromTop (36));
         g.removeFromTop (4);

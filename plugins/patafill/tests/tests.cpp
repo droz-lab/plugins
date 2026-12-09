@@ -485,16 +485,27 @@ void testRendu (const juce::File& dossier)
         traite.clipGenou = 0.4f;
         ecrire ("courbes_pitch_tightness_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
         ecrire ("courbes_pitch_tightness_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
-        // Vague 2 : courbe Haas par pas (sec), puis frequency shifter +120 Hz, puis pitch shifter -5 demi-tons.
+        // Vague 2 : courbe Haas par pas (sec), puis frequency shifter +120 Hz.
         pf::aleaHaas (*f, 7u);
         ecrire ("vague2_haas_par_pas_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
         auto decale = neutre;
         decale.pitchFreq = 120.0f;
         ecrire ("vague2_freq_shift_120hz.wav", pf::rendreFill (*f, *photo, decale, ro));
-        decale.pitchFreq = 0.0f;
-        decale.pitchMode = 1;
-        decale.pitchDemi = -5.0f;
-        ecrire ("vague2_pitch_shift_moins5.wav", pf::rendreFill (*f, *photo, decale, ro));
+        // Vague 3 : tilt +5 dB (plus brillant) et -5 dB (plus sombre), puis un fill en Mix T (ternaire).
+        auto tilt = neutre;
+        tilt.tiltPente = 5.0f;
+        ecrire ("vague3_tilt_plus5.wav", pf::rendreFill (*f, *photo, tilt, ro));
+        tilt.tiltPente = -5.0f;
+        ecrire ("vague3_tilt_moins5.wav", pf::rendreFill (*f, *photo, tilt, ro));
+        {
+            pf::ParamsGen pt;
+            pt.densite = 0.7f;
+            pt.complexite = 0.7f;
+            pt.grille = static_cast<int> (pf::Grille::mixteT);
+            pf::generer (*f, pt, photo->info, 4242u);
+            ecrire ("vague3_mix_ternaire_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
+            ecrire ("vague3_mix_ternaire_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
+        }
         std::printf ("  rendus d'ecoute dans %s\n", dossier.getFullPathName().toRawUTF8());
     }
 }
@@ -729,12 +740,13 @@ void testMaster()
     verifie (picG == 24000 && std::abs (picD - 24480) <= 1, "Haas : retard d'un cote", juce::String (picD - picG) + " echantillons");
 
     // Ordre des modules.
-    verifie (pf::ordreValide (pf::ordreDefaut) && ! pf::ordreValide (0x0ull) && pf::ordreValide (0x801234567ull)
-                 && ! pf::ordreValide (0x01234567ull) && pf::moduleA (pf::ordreDefaut, 0) == static_cast<int> (pf::Module::hauteur),
-             "ordre des effets valide (9 modules, hauteur en tete)");
-    verifie (pf::ordreDepuisEtat (0x01234567) == 0x012345678ull && pf::ordreDepuisEtat (0x76543210) == pf::ordreDefaut
-                 && pf::ordreDepuisEtat (0x11111111) == pf::ordreDefaut,
-             "ancien ordre a 8 modules converti");
+    verifie (pf::ordreValide (pf::ordreDefaut) && ! pf::ordreValide (0x0ull) && pf::ordreValide (0x9801234567ull)
+                 && ! pf::ordreValide (0x801234567ull) && pf::moduleA (pf::ordreDefaut, 0) == static_cast<int> (pf::Module::hauteur)
+                 && pf::moduleA (pf::ordreDefaut, 7) == static_cast<int> (pf::Module::tilt),
+             "ordre des effets valide (10 modules, hauteur en tete, tilt apres la reverb)");
+    verifie (pf::ordreDepuisEtat (0x01234567) == 0x0123495678ull && pf::ordreDepuisEtat (0x76543210) == pf::ordreDefaut
+                 && pf::ordreDepuisEtat (0x765432108) == pf::ordreDefaut && pf::ordreDepuisEtat (0x11111111) == pf::ordreDefaut,
+             "anciens ordres (8 et 9 modules) convertis");
 
     // Random des effets : regles respectees, chaos 0 = rien ne bouge (hors valeurs fixes), deterministe.
     {
@@ -823,6 +835,132 @@ void testMaster()
         verifie (std::abs (f1 - 1200.0f) < 15.0f && std::abs (f2 - 2000.0f) < 60.0f, "hauteur : frequency et pitch shifter",
                  juce::String (f1, 0) + " Hz / " + juce::String (f2, 0) + " Hz");
     }
+
+    // Tilt : neutre a 0 (somme exacte), +6 dB monte les aigus et baisse les graves autour de 800 Hz.
+    {
+        auto niveau = [] (float freq, float pente, bool on = true) {
+            auto ma = std::make_unique<pf::Master>();
+            ma->prepare (48000.0, 512);
+            pf::ReglagesMaster r;
+            r.tsOn = r.eqOn = r.compOn = r.ottOn = r.satOn = r.revOn = r.haasOn = r.clipOn = r.limOn = r.pitchOn = false;
+            r.tiltPente = pente;
+            r.tiltOn = on;
+            std::vector<float> g (48000), d (48000);
+            for (int i = 0; i < 48000; ++i)
+                g[(size_t) i] = d[(size_t) i] = 0.1f * std::sin (6.2831853f * freq * static_cast<float> (i) / 48000.0f);
+            ma->process (g.data(), d.data(), 48000, r);
+            float c = 0.0f;
+            for (int i = 24000; i < 48000; ++i)
+                c = std::max (c, std::abs (g[(size_t) i]));
+            return std::make_pair (20.0f * std::log10 (c / 0.1f), g);
+        };
+        const auto sec = niveau (1000.0f, 0.0f, false), neutre0 = niveau (1000.0f, 0.0f);
+        float ecart = 0.0f;
+        for (size_t i = 0; i < sec.second.size(); ++i)
+            ecart = std::max (ecart, std::abs (sec.second[i] - neutre0.second[i]));
+        const auto neutre = std::make_pair (0.0f, ecart);
+        const auto aigu = niveau (8000.0f, 6.0f), grave = niveau (60.0f, 6.0f);
+        verifie (neutre.second < 1.0e-5f && aigu.first > 1.5f && grave.first < -2.0f, "tilt : neutre a 0, bascule a +6 dB",
+                 juce::String (neutre.second, 7) + " / aigus " + juce::String (aigu.first, 1) + " dB / graves " + juce::String (grave.first, 1) + " dB");
+    }
+}
+
+void testVague3()
+{
+    std::printf ("Vague 3\n");
+    pf::InfoPool pool;
+    pool.nb = 7;
+    for (int i = 0; i < 7; ++i)
+    {
+        pool.sons[i].tag = pf::tagSynth (i);
+        pool.sons[i].tirable = true;
+    }
+    // Mix T : seulement des cases de triolet ; Mix : seulement binaire.
+    {
+        pf::ParamsGen p;
+        p.densite = 1.0f;
+        p.complexite = 0.8f;
+        bool ternaire = true, binaire = true;
+        for (std::uint32_t seed = 1; seed <= 40; ++seed)
+        {
+            pf::Fill f;
+            p.grille = static_cast<int> (pf::Grille::mixteT);
+            pf::generer (f, p, pool, seed);
+            for (int i = 0; i < f.nbCoups; ++i)
+                ternaire = ternaire && f.coups[i].tic % 2 == 0 && 24 % f.coups[i].duree != 0 ? ternaire : ternaire && (f.coups[i].duree == 8 || f.coups[i].duree == 4 || f.coups[i].duree == 2);
+            p.grille = static_cast<int> (pf::Grille::mixte);
+            pf::generer (f, p, pool, seed);
+            for (int i = 0; i < f.nbCoups; ++i)
+                binaire = binaire && (f.coups[i].duree == 12 || f.coups[i].duree == 6 || f.coups[i].duree == 3);
+        }
+        verifie (ternaire && binaire, "grilles Mix (binaire) et Mix T (ternaire)");
+    }
+    // Types decoches : la generation ne les tire plus.
+    {
+        auto pl = pool;
+        for (int i = 0; i < pl.nb; ++i)
+            pl.sons[i].tirable = pl.sons[i].tag == pf::Tag::tom;
+        bool queToms = true;
+        int n = 0;
+        for (std::uint32_t seed = 1; seed <= 30; ++seed)
+        {
+            pf::Fill f;
+            pf::generer (f, pf::ParamsGen(), pl, seed);
+            n += f.nbCoups;
+            for (int i = 0; i < f.nbCoups; ++i)
+                queToms = queToms && pl.sons[f.coups[i].son].tag == pf::Tag::tom;
+        }
+        verifie (queToms && n > 0, "seulement Tom coche : que des toms", juce::String (n) + " coups");
+    }
+    // Generation locale : hors de la plage, rien ne bouge ; dans la plage, les coups viennent du nouveau fill.
+    {
+        pf::Fill a, b, out;
+        pf::ParamsGen p;
+        p.densite = 0.8f;
+        pf::generer (a, p, pool, 11);
+        pf::generer (b, p, pool, 977);
+        pf::fusionnerPlage (out, a, b, 24, 72);
+        bool dehors = true, dedans = true;
+        int na = 0, nOut = 0;
+        for (int i = 0; i < a.nbCoups; ++i)
+            if (a.coups[i].tic < 24 || a.coups[i].tic >= 72)
+                ++na;
+        for (int i = 0; i < out.nbCoups; ++i)
+        {
+            const auto& c = out.coups[i];
+            if (c.tic < 24 || c.tic >= 72)
+            {
+                ++nOut;
+                dehors = dehors && pf::coupA (a, c.tic) >= 0 && a.coups[pf::coupA (a, c.tic)].son == c.son;
+            }
+            else
+                dedans = dedans && pf::coupA (b, c.tic) >= 0 && b.coups[pf::coupA (b, c.tic)].son == c.son && c.tic + c.duree <= 72;
+        }
+        verifie (dehors && dedans && na == nOut, "generation locale : seule la selection change");
+    }
+    // Decoupe : les tranches identiques a plus de 95 % ne sont gardees qu'une fois.
+    {
+        const double sr = 48000.0;
+        juce::AudioBuffer<float> boucle (1, 96000);
+        boucle.clear();
+        const int positions[8] = { 0, 12000, 24000, 36000, 48000, 60000, 72000, 84000 };
+        const int sons[8] = { 0, 1, 0, 1, 0, 1, 0, 2 };
+        for (int k = 0; k < 8; ++k)
+        {
+            const auto v = pf::synthetiserSon (sons[k], sr);
+            for (size_t i = 0; i < v.size() && i < 12000; ++i)
+                boucle.addSample (0, positions[k] + static_cast<int> (i), v[i] * 0.8f);
+        }
+        pf::Pool pp;
+        pf::Pool::Remap r;
+        pp.ajouterAudio ("boucle", boucle, sr, r);
+        if (pp.nb() > 0 && pp.son (0).genre != pf::Genre::boucle)
+            pp.changerGenre (0, pf::Genre::boucle, r);
+        int tranches = 0;
+        for (int i = 0; i < pp.nb(); ++i)
+            tranches += pp.son (i).genre == pf::Genre::tranche ? 1 : 0;
+        verifie (tranches == 3, "decoupe : doublons retires (3 coups differents sur 8)", juce::String (tranches) + " tranches");
+    }
 }
 
 int main (int argc, char** argv)
@@ -836,6 +974,7 @@ int main (int argc, char** argv)
     testEtat();
     testCourbes();
     testMaster();
+    testVague3();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

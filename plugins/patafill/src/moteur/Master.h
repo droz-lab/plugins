@@ -22,45 +22,49 @@
 namespace pf
 {
 /** Modules deplacables de la chaine (le gain d'entree reste en tete, la sortie et le limiteur a la fin). */
-enum class Module : std::uint8_t { transient = 0, eq, comp, ott, sat, reverb, haas, clipper, hauteur };
-inline constexpr int nbModules = 9;
+enum class Module : std::uint8_t { transient = 0, eq, comp, ott, sat, reverb, haas, clipper, hauteur, tilt };
+inline constexpr int nbModules = 10;
 
-/** Ordre de la chaine, 4 bits par module (nibble i = module a la place i). La hauteur part en tete. */
+/** Ordre de la chaine, 4 bits par module (nibble i = module a la place i). La hauteur part en tete, le tilt suit
+    la reverb. */
 using Ordre = std::uint64_t;
-inline constexpr Ordre ordreDefaut = 0x765432108ull;
+inline constexpr Ordre ordreDefaut = 0x7695432108ull;
 inline int moduleA (Ordre ordre, int place) noexcept { return static_cast<int> ((ordre >> (4 * place)) & 0xFu); }
-/** Vrai si l'ordre contient chaque module une fois (et rien au-dela). */
-inline bool ordreValide (Ordre ordre) noexcept
+/** Vrai si l'ordre contient les `n` premiers modules une fois chacun (et rien au-dela). */
+inline bool ordreValideN (Ordre ordre, int n) noexcept
 {
     int vu = 0;
-    for (int i = 0; i < nbModules; ++i)
+    for (int i = 0; i < n; ++i)
     {
         const int m = moduleA (ordre, i);
-        if (m >= nbModules || (vu & (1 << m)) != 0)
+        if (m >= n || (vu & (1 << m)) != 0)
             return false;
         vu |= 1 << m;
     }
-    return (ordre >> (4 * nbModules)) == 0;
+    return (ordre >> (4 * n)) == 0;
 }
-/** Ordre lu dans un etat : les anciens ordres a 8 modules (sans la hauteur) recoivent la hauteur en tete. */
+inline bool ordreValide (Ordre ordre) noexcept { return ordreValideN (ordre, nbModules); }
+/** Ordre lu dans un etat. Anciens ordres : a 8 modules (sans la hauteur), la hauteur passe en tete ; a 9 (sans le
+    tilt), le tilt se place juste apres la reverb. */
 inline Ordre ordreDepuisEtat (std::int64_t v) noexcept
 {
-    const auto o = static_cast<Ordre> (v);
+    auto o = static_cast<Ordre> (v);
     if (ordreValide (o))
         return o;
-    const auto ancien = o & 0xFFFFFFFFull;
-    if ((o >> 32) == 0 && ancien != 0)
+    if (o != 0 && ordreValideN (o, 8))
+        o = (o << 4) | static_cast<Ordre> (Module::hauteur);
+    if (o != 0 && ordreValideN (o, 9))
     {
-        int vu = 0;
-        bool ok = true;
-        for (int i = 0; i < 8 && ok; ++i)
+        Ordre r = 0;
+        int place = 0;
+        for (int i = 0; i < 9; ++i)
         {
-            const int m = moduleA (ancien, i);
-            ok = m < 8 && (vu & (1 << m)) == 0;
-            vu |= 1 << m;
+            const int m = moduleA (o, i);
+            r |= static_cast<Ordre> (m) << (4 * place++);
+            if (m == static_cast<int> (Module::reverb))
+                r |= static_cast<Ordre> (Module::tilt) << (4 * place++);
         }
-        if (ok)
-            return (ancien << 4) | static_cast<Ordre> (Module::hauteur);
+        return r;
     }
     return ordreDefaut;
 }
@@ -89,8 +93,10 @@ struct ReglagesMaster
     float clipEntree = 0.0f, clipSeuil = 0.0f, clipGenou = 0.0f;
     bool limOn = true;
     float limPlafond = -0.3f, limSeuil = 0.0f;
+    bool tiltOn = true;
+    float tiltPente = 0.0f; // dB, -6..6 : > 0 plus brillant (aigus montes, graves baisses autour de 800 Hz)
     bool pitchOn = true;
-    int pitchMode = 0; // 0 : frequency shifter, 1 : pitch shifter
+    int pitchMode = 0; // toujours 0 (frequency shifter) : le pitch shifter est retire (vague 3), le parametre reste
     float pitchFreq = 0.0f, pitchDemi = 0.0f, pitchMix = 1.0f;
     float sortieDb = 0.0f;
 };
@@ -153,9 +159,10 @@ private:
     Clipper clipper;
     Haas haas;
     Hauteur hauteur;
+    Tilt tilt;
     Limiteur limiteur;
 
-    Lisse onTs, onComp, onSat, onClip, onHaas, mouilleHauteur, pitchHz, pitchDemi, tsA, tsM, compGain, satDrive, satMix, clipEntree, clipSeuil, clipGenou, entree,
+    Lisse onTs, onComp, onSat, onClip, onHaas, mouilleHauteur, pitchHz, onTilt, penteTilt, pitchDemi, tsA, tsM, compGain, satDrive, satMix, clipEntree, clipSeuil, clipGenou, entree,
         sortie, plafond, seuilLim;
     Mesures* mesures = nullptr;
     int modeHauteur = 0;

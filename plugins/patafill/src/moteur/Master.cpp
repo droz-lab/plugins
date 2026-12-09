@@ -18,6 +18,9 @@ void Master::prepare (double sampleRate, int maxBlock)
     limiteur.prepare (sr);
     haas.prepare (sr);
     hauteur.prepare (sr);
+    tilt.prepare (sr);
+    onTilt.prepare (sr, 10.0f, 1.0f);
+    penteTilt.prepare (sr, 30.0f, 0.0f);
     mouilleHauteur.prepare (sr, 30.0f, 0.0f);
     pitchHz.prepare (sr, 30.0f, 0.0f);
     pitchDemi.prepare (sr, 30.0f, 0.0f);
@@ -53,6 +56,7 @@ void Master::reset()
     clipper.reset();
     haas.reset();
     hauteur.reset();
+    tilt.reset();
     limiteur.reset();
 }
 
@@ -246,6 +250,32 @@ void Master::module (int m, float* g, float* d, int n, const ReglagesMaster& r, 
                 d[i] += on * (hd - d[i]);
             }
             break;
+
+        case Module::tilt:
+        {
+            const float cible = std::clamp (r.tiltPente, -6.0f, 6.0f);
+            if (std::abs (cible) < 1.0e-3f && std::abs (penteTilt.s.current()) < 1.0e-3f)
+            {
+                // Neutre : rien a faire, mais le passe-bas suit le signal pour repartir sans saut.
+                for (int i = 0; i < n; ++i)
+                {
+                    float hg = g[i], hd = d[i];
+                    tilt.traite (hg, hd, 0.0f);
+                    onTilt.next (r.tiltOn ? 1.0f : 0.0f);
+                }
+                break;
+            }
+            for (int i = 0; i < n; ++i)
+            {
+                const float on = onTilt.next (r.tiltOn ? 1.0f : 0.0f);
+                const float p = penteTilt.next (cible);
+                float hg = g[i], hd = d[i];
+                tilt.traite (hg, hd, p);
+                g[i] += on * (hg - g[i]);
+                d[i] += on * (hd - d[i]);
+            }
+            break;
+        }
 
         case Module::hauteur:
         {

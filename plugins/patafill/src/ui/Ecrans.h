@@ -150,11 +150,21 @@ class EcranHauteur final : public Ecran
 {
 public:
     explicit EcranHauteur (juce::AudioProcessorValueTreeState&);
-    void mouseDown (const juce::MouseEvent&) override;
 protected:
     void dessiner (juce::Graphics&, juce::Rectangle<float>) override;
 private:
     juce::Rectangle<float> zoneMode() const { return getLocalBounds().toFloat().reduced (8.0f).withHeight (16.0f); }
+};
+
+/** Tilt (comme la sortie de CCB Rack) : un trait qui pivote autour de 800 Hz, sombre a gauche, brillant a droite.
+    Glisser vers le haut = plus brillant ; Maj = fin ; double-clic = 0. */
+class EcranTilt final : public Ecran
+{
+public:
+    explicit EcranTilt (juce::AudioProcessorValueTreeState&);
+protected:
+    void dessiner (juce::Graphics&, juce::Rectangle<float>) override;
+    juce::Point<float> position (int i, juce::Rectangle<float>) const override;
 };
 
 /** Reverb : la queue (duree en largeur, taille en hauteur), predelai avant la montee. */

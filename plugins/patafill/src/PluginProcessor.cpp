@@ -147,8 +147,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             seedSuiteEtat.store (seedSuite);
             aPublier = true;
         }
-        const float sens = params.veloSens();
-        const float gainNote = 1.0f - sens + sens * msg.getFloatVelocity();
+        // La velocite de la note est ignoree : le fill part toujours a pleine force (retours de yoy, 2026-12-09).
+        constexpr float gainNote = 1.0f;
         lecteur.lancer (fillAudio, pool, b, gainNote, swing, 0);
     }
     if (pos < n)
@@ -323,6 +323,58 @@ void PluginProcessor::muter()
     auto f = std::make_unique<pf::Fill>();
     const auto graine = ++compteurMutation + static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (100000)) * 64u;
     pf::muter (*f, courant, params.mutation(), paramsGenMessage(), p->info, graine);
+    definirFill (*f, true);
+    demandeEcoute = true;
+}
+
+void PluginProcessor::genererDans (int debut, int fin)
+{
+    if (params.verrou())
+        return;
+    std::shared_ptr<const pf::DonneesPool> p;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        p = photoPubliee;
+    }
+    auto base = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *base = courant;
+    }
+    auto neuf = std::make_unique<pf::Fill>();
+    auto pg = paramsGenMessage();
+    const auto seed = static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (1000000));
+    pf::generer (*neuf, pg, p->info, seed);
+    if (neuf->tics < base->tics)
+    {
+        pg.longueur = 3; // le fill courant est plus long que le reglage : on couvre toute sa longueur
+        pf::generer (*neuf, pg, p->info, seed);
+    }
+    auto f = std::make_unique<pf::Fill>();
+    pf::fusionnerPlage (*f, *base, *neuf, debut, fin);
+    definirFill (*f, true);
+    demandeEcoute = true;
+}
+
+void PluginProcessor::muterDans (int debut, int fin)
+{
+    if (params.verrou())
+        return;
+    std::shared_ptr<const pf::DonneesPool> p;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPhoto);
+        p = photoPubliee;
+    }
+    auto base = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *base = courant;
+    }
+    auto neuf = std::make_unique<pf::Fill>();
+    const auto graine = ++compteurMutation + static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (100000)) * 64u;
+    pf::muter (*neuf, *base, params.mutation(), paramsGenMessage(), p->info, graine);
+    auto f = std::make_unique<pf::Fill>();
+    pf::fusionnerPlage (*f, *base, *neuf, debut, fin);
     definirFill (*f, true);
     demandeEcoute = true;
 }
@@ -593,6 +645,25 @@ bool PluginProcessor::aSonUsine (int index) const
     return modele.aUsine (index);
 }
 
+std::vector<int> PluginProcessor::coupesPour (int index, float sensibilite) const
+{
+    const juce::ScopedLock l (verrouModele);
+    return modele.coupesPour (index, sensibilite);
+}
+
+std::uint8_t PluginProcessor::typesGeneration() const
+{
+    const juce::ScopedLock l (verrouModele);
+    return modele.typesGen;
+}
+
+void PluginProcessor::typesGeneration (std::uint8_t masque)
+{
+    const juce::ScopedLock l (verrouModele);
+    modele.typesGen = masque & pf::tousLesTypes;
+    publierPhoto();
+}
+
 void PluginProcessor::ecouterUsine (int index)
 {
     if (index < 0 || index >= pf::nbSonsUsine)
@@ -818,6 +889,46 @@ juce::File PluginProcessor::rendreFichier (bool queue)
     fichier.deleteFile();
     juce::WavAudioFormat wav;
     if (! pf::ecrireAudio (wav, fichier.createOutputStream(), audio, sr, 24))
+        return {};
+    return fichier;
+}
+
+juce::File PluginProcessor::exporterSon (int index)
+{
+    juce::AudioBuffer<float> a;
+    double sr = 48000.0;
+    juce::String nom;
+    {
+        const juce::ScopedLock l (verrouModele);
+        if (index < 0 || index >= modele.nb())
+            return {};
+        const auto& s = modele.son (index);
+        const auto* src = modele.source (s.source);
+        if (src == nullptr || src->audio == nullptr)
+            return {};
+        const int d = std::clamp (s.debut, 0, src->audio->getNumSamples());
+        const int f = std::clamp (s.fin, d, src->audio->getNumSamples());
+        if (f - d < 2)
+            return {};
+        a.setSize (src->audio->getNumChannels(), f - d);
+        for (int c = 0; c < a.getNumChannels(); ++c)
+            a.copyFrom (c, 0, *src->audio, c, d, f - d);
+        sr = src->sr;
+        nom = s.nom;
+        // Les fondus du son, comme a la lecture.
+        const int fd = std::min (a.getNumSamples() / 2, static_cast<int> (s.fonduDebut * 0.001 * sr));
+        const int ff = std::min (a.getNumSamples() / 2, static_cast<int> (s.fonduFin * 0.001 * sr));
+        if (fd > 0)
+            a.applyGainRamp (0, fd, 0.0f, 1.0f);
+        if (ff > 0)
+            a.applyGainRamp (a.getNumSamples() - ff, ff, 1.0f, 0.0f);
+    }
+    const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Patafill");
+    dossier.createDirectory();
+    auto fichier = dossier.getChildFile ("Patafill_" + juce::File::createLegalFileName (nom).replaceCharacter (' ', '_') + ".wav");
+    fichier.deleteFile();
+    juce::WavAudioFormat wav;
+    if (! pf::ecrireAudio (wav, fichier.createOutputStream(), a, sr, 24))
         return {};
     return fichier;
 }

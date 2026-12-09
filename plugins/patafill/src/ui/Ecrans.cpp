@@ -367,10 +367,10 @@ EcranComp::EcranComp (juce::AudioProcessorValueTreeState& s, Mesures& m) : Ecran
     rat.y.nom = "Ratio";
     rat.y.versUnite = [this] (float r) { return (sortieA (0.0f, r) + 60.0f) / 60.0f; };
     rat.y.depuisUnite = [this] (float u) { return ratioPourSortie (u * 60.0f - 60.0f, brut (ids::compSeuil), brut (ids::compGenou)); };
-    rat.molette = lineaire (s.getParameter (ids::compGenou), "Genou");
+    rat.molette = lineaire (s.getParameter (ids::compGenou), "Knee");
     ajouter (rat);
     setTooltip (u8 ("Point du coude : gauche / droite = seuil. Point au bout de la courbe : haut / bas = ratio (vers le bas = "
-                    "plus de compression), molette = genou. Le point blanc glisse sur la courbe au niveau du signal ; la barre "
+                    "plus de compression), molette = knee. Le point blanc glisse sur la courbe au niveau du signal ; la barre "
                     "de droite montre la réduction de gain. Pas de limite façon VCA : du collage doux à l'écrasement."));
 }
 
@@ -696,43 +696,20 @@ EcranHauteur::EcranHauteur (juce::AudioProcessorValueTreeState& s) : Ecran (s, n
     Poignee f;
     f.x = lineaire (s.getParameter (ids::pitchFreq), u8 ("Décalage"));
     f.molette = lineaire (s.getParameter (ids::pitchMix), "Mix");
-    f.yFixe = 0.62f;
+    f.yFixe = 0.5f;
     f.etiquette = "Hz";
     ajouter (f);
-    Poignee d;
-    d.x = lineaire (s.getParameter (ids::pitchDemi), "Demi-tons");
-    d.molette = lineaire (s.getParameter (ids::pitchMix), "Mix");
-    d.yFixe = 0.22f;
-    d.etiquette = "st";
-    ajouter (d);
-    setTooltip (u8 ("Hauteur de tout le fill. Frequency shifter : décale toutes les fréquences du même nombre de Hz (inharmonique, "
-                    "métallique). Pitch shifter : transpose en demi-tons. Clic sur le nom du mode pour changer. "
-                    "Poignée haute = Hz, basse = demi-tons, molette = mix. Double-clic : 0, neutre."));
-}
-
-void EcranHauteur::mouseDown (const juce::MouseEvent& e)
-{
-    if (zoneMode().contains (e.position))
-    {
-        if (auto* p = etat.getParameter (ids::pitchMode))
-        {
-            p->beginChangeGesture();
-            p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f);
-            p->endChangeGesture();
-        }
-        repaint();
-        return;
-    }
-    Ecran::mouseDown (e);
+    prendrePartout (true);
+    setTooltip (u8 ("Frequency shifter sur tout le fill : décale toutes les fréquences du même nombre de Hz (inharmonique, "
+                    "métallique). Gauche / droite = décalage, molette = mix. Double-clic : 0, neutre."));
 }
 
 void EcranHauteur::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
 {
     grille (g, p, 4, 2);
     const bool on = brut (ids::pitchOn) > 0.5f;
-    const bool freq = brut (ids::pitchMode) < 0.5f;
-    const float hz = brut (ids::pitchFreq), st = brut (ids::pitchDemi), mix = brut (ids::pitchMix) * 0.01f;
-    // Harmoniques d'une fondamentale a 110 Hz, axe log 50 Hz..8 kHz.
+    const float hz = brut (ids::pitchFreq), mix = brut (ids::pitchMix) * 0.01f;
+    // Harmoniques d'une fondamentale a 110 Hz, axe log 50 Hz..8 kHz : elles glissent toutes du meme nombre de Hz.
     auto xDe = [&p] (float f) { return p.getX() + p.getWidth() * std::log (std::max (50.0f, f) / 50.0f) / std::log (160.0f); };
     const float bas = p.getBottom() - 4.0f;
     for (int k = 1; k <= 12; ++k)
@@ -743,7 +720,7 @@ void EcranHauteur::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
         g.setColour (c::dim.withAlpha (0.5f));
         for (float y = bas; y > bas - h; y -= 4.0f)
             g.fillRect (x0 - 0.5f, y - 2.0f, 1.0f, 2.0f);
-        const float f1 = freq ? f0 + hz : f0 * std::pow (2.0f, st / 12.0f);
+        const float f1 = f0 + hz;
         if (f1 < 50.0f || f1 > 8000.0f)
             continue;
         juce::Path l;
@@ -751,14 +728,54 @@ void EcranHauteur::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
         l.lineTo (xDe (f1), bas - h * (0.3f + 0.7f * mix));
         traitNeon (g, l, on ? accent : c::dim, 1.6f, on ? 0.5f : 0.0f);
     }
-    // Mode (cliquable) et valeur.
     g.setFont (pf::look::caps (9.0f));
     g.setColour (on ? accent : c::dim);
-    g.drawText (freq ? u8 ("◂ FREQ SHIFT ▸") : u8 ("◂ PITCH SHIFT ▸"), zoneMode(), juce::Justification::centredLeft);
+    g.drawText ("FREQ SHIFT", zoneMode(), juce::Justification::centredLeft);
     g.setColour (c::dim);
-    const juce::String v = freq ? (hz >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (hz)) + " Hz"
-                                : (st >= 0.0f ? "+" : "") + juce::String (st, 1) + " st";
-    g.drawText (v, zoneMode(), juce::Justification::centredRight);
+    g.drawText ((hz >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (hz)) + " Hz", zoneMode(), juce::Justification::centredRight);
+}
+
+//==============================================================================
+EcranTilt::EcranTilt (juce::AudioProcessorValueTreeState& s) : Ecran (s, neon::ambre.interpolatedWith (neon::givre, 0.5f))
+{
+    Poignee h;
+    h.y = lineaire (s.getParameter (ids::tiltPente), "Tilt");
+    ajouter (h);
+    prendrePartout (true);
+    setTooltip (u8 ("Tilt : bascule tout le spectre autour de 800 Hz. Glisser vers le haut = plus brillant (aigus montés, "
+                    "graves baissés), vers le bas = plus sombre. ±6 dB, Maj = fin, double-clic = 0."));
+}
+
+juce::Point<float> EcranTilt::position (int, juce::Rectangle<float> p) const
+{
+    return { p.getRight() - p.getWidth() * 0.12f, p.getCentreY() - (unite (poignees[0].y) - 0.5f) * p.getHeight() * 0.8f };
+}
+
+void EcranTilt::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
+{
+    grille (g, p, 4, 2);
+    const bool on = brut (ids::tiltOn) > 0.5f;
+    const float v = brut (ids::tiltPente), t = v / 6.0f;
+    const auto centre = p.getCentre();
+    juce::ignoreUnused (t);
+    const float demi = p.getWidth() * 0.38f;
+    // Le trait pivote autour du centre ; son bout droit est la poignee.
+    const auto b = position (0, p);
+    const juce::Point<float> a (2.0f * centre.x - b.x, 2.0f * centre.y - b.y);
+    g.setColour (c::dim.withAlpha (0.25f));
+    g.fillRect (centre.x - demi, centre.y, 2.0f * demi, 1.0f);
+    juce::Path l;
+    l.startNewSubPath (a);
+    l.lineTo (b);
+    traitNeon (g, l, on ? accent : c::dim, 1.8f, on ? 0.6f : 0.0f);
+    g.setColour (on ? accent : c::dim);
+    g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre (centre));
+    g.setFont (pf::look::caps (9.0f));
+    g.setColour (c::dim);
+    g.drawText (u8 ("GRAVES"), p.reduced (4.0f).withHeight (14.0f), juce::Justification::centredLeft);
+    g.drawText (u8 ("AIGUS"), p.reduced (4.0f).withHeight (14.0f), juce::Justification::centredRight);
+    g.setColour (std::abs (v) < 0.05f ? c::dim : accent);
+    g.drawText ((v >= 0.0f ? "+" : "") + juce::String (v, 1) + " dB", p.reduced (4.0f).withTop (p.getBottom() - 18.0f), juce::Justification::centred);
 }
 
 //==============================================================================
@@ -846,11 +863,11 @@ EcranClip::EcranClip (juce::AudioProcessorValueTreeState& s, Mesures& m) : Ecran
     seuil.y.nom = "Seuil";
     seuil.y.versUnite = [] (float db) { return (db - clipBas) / (clipHaut - clipBas); };
     seuil.y.depuisUnite = [] (float u) { return clipBas + u * (clipHaut - clipBas); };
-    seuil.molette = lineaire (s.getParameter (ids::clipGenou), "Genou");
+    seuil.molette = lineaire (s.getParameter (ids::clipGenou), "Knee");
     ajouter (seuil);
     histo.fill (-100.0f);
     setTooltip (u8 ("Clipper : le niveau du fill (après l'entrée) face au seuil ; ce qui dépasse, en rouge, est rogné. "
-                    "Haut / bas = seuil ; molette = genou (0 % : écrêtage net, 100 % : très doux, la courbe à gauche le montre)."));
+                    "Haut / bas = seuil ; molette = knee (0 % : écrêtage net, 100 % : très doux, la courbe à gauche le montre)."));
 }
 
 void EcranClip::rafraichir()

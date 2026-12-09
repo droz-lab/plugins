@@ -76,12 +76,17 @@ public:
     void redecouper (int index, float sensibilite, Remap& remap);
     /** Remplace les coupes d'une boucle (edition a la main) et refait ses tranches. */
     void appliquerCoupes (int index, std::vector<int> coupes, Remap& remap);
+    /** Coupes qu'une sensibilite donnerait, sans rien changer (apercu en direct de l'editeur de decoupe). */
+    std::vector<int> coupesPour (int index, float sensibilite) const;
 
     double secondesTotal() const;
     int nb() const { return static_cast<int> (sons.size()); }
     const Son& son (int i) const { return sons[static_cast<size_t> (i)]; }
     Son& son (int i) { return sons[static_cast<size_t> (i)]; }
     const Source* source (const juce::String& id) const;
+
+    /** Types que la generation peut tirer (un bit par tag ; les cases de la page Pool). */
+    std::uint8_t typesGen = tousLesTypes;
 
     /** Photo pour le fil audio. */
     std::shared_ptr<DonneesPool> photo() const;

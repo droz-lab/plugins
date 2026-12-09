@@ -16,7 +16,7 @@ struct SonUsine
     Tag tag;
 };
 
-inline constexpr int nbSonsUsine = 101;
+inline constexpr int nbSonsUsine = 100;
 const SonUsine& sonUsine (int index) noexcept;
 int indexUsine (const char* id) noexcept; // -1 si inconnu
 

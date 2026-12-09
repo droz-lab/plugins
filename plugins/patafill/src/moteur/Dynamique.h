@@ -193,6 +193,31 @@ private:
 
 //==============================================================================
 /** Effet Haas : retarde un cote de quelques millisecondes (retard lisse, lecture interpolee). */
+/** Tilt (comme la sortie de CCB Rack) : separation complementaire a 800 Hz par un passe-bas a un pole ; graves
+    a -pente/2, aigus a +pente/2. A 0 dB la somme rend exactement l'entree. */
+class Tilt
+{
+public:
+    void prepare (double sr)
+    {
+        coef = 1.0f - static_cast<float> (std::exp (-6.283185307179586 * 800.0 / sr));
+        reset();
+    }
+    void reset() noexcept { lp[0] = lp[1] = 0.0f; }
+    void traite (float& g, float& d, float penteDb) noexcept
+    {
+        const float gl = std::pow (10.0f, -0.025f * penteDb), gh = std::pow (10.0f, 0.025f * penteDb);
+        lp[0] += coef * (g - lp[0]);
+        lp[1] += coef * (d - lp[1]);
+        g = lp[0] * gl + (g - lp[0]) * gh;
+        d = lp[1] * gl + (d - lp[1]) * gh;
+    }
+
+private:
+    float coef = 0.1f;
+    float lp[2] {};
+};
+
 class Haas
 {
 public:

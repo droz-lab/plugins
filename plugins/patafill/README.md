@@ -33,13 +33,15 @@ Installe-le, relance Live.
 
 ## 3. La fenêtre
 
-Trois pages, au choix en haut à droite : **Fill** (le break et ses sons), **Pool** (tous tes sons) et
-**Effets** (la chaîne master). La barre d'outils reste visible sur les trois. La fenêtre s'agrandit en gardant
+Trois pages, au choix en haut à gauche, entre le logo et le titre : **Fill** (le break et ses sons), **Pool**
+(tous tes sons) et **FX** (la chaîne master). La barre d'outils reste visible sur les trois. La fenêtre s'agrandit en gardant
 ses proportions (coin en bas à droite).
 
 **Barre d'outils**
 - **Generate** : nouveau fill (nouvelle seed). **Écouter** : rejoue le fill.
 - **Mutate** : change une partie du fill, selon le réglage Mutation.
+- Avec une **sélection** sur le break, Generate et Mutate passent en bleu clair et scintillent : ils ne
+  changent que les pas sélectionnés.
 - **Lock** : fige le fill. Generate et l'édition du break sont bloqués.
 - **Seed** : le numéro du fill. Tape un numéro et Entrée pour retrouver exactement le même fill.
 - **< >** : historique des 50 derniers fills (annuler, refaire).
@@ -47,26 +49,33 @@ ses proportions (coin en bas à droite).
   - « Nouveau fill à chaque note » : chaque note MIDI joue un fill neuf ;
   - « Rejouer le fill courant » : chaque note rejoue le même fill.
 - **Sauver / Charger** : presets `.patafill`. La case « Avec le pool » range aussi les sons.
-- **Animations** : confettis aux couleurs des lanes à chaque coup, Generate qui brille (et explose au clic),
-  break vivant (la pastille jouée saute, traînée derrière la tête de lecture). Allumées par défaut ; le choix
-  est gardé avec le projet.
+- **Animations** : confettis aux couleurs des lanes à chaque coup (ils partent du titre vers les côtés, derrière
+  l'interface), titre PATAFILL qui pulse à chaque coup selon sa force, Generate et Random qui brillent (et
+  explosent au clic), break vivant (la pastille jouée saute, traînée derrière la tête de lecture). Allumées par
+  défaut ; le choix est gardé avec le projet.
+- La **vélocité** de la note MIDI est ignorée : le fill part toujours à pleine force.
 
 ### Page Pool
 
-En haut, une case par type (Kick, Snare, Tom, Hat, Cymbale, Perc, Glitch) : décoche pour masquer ces cartes
-(les sons restent dans le pool). Une carte par son, avec sa vraie forme d'onde :
-- clic sur la forme d'onde (ou le triangle) : écouter ; **X** : supprimer ;
-- **Tag** (Kick, Snare, Tom, Hat, Cymbale, Perc, trouvé tout seul, modifiable ; Glitch se choisit à la main et sort surtout quand la complexité monte) et **Type** (One-shot ou Boucle) ;
+En haut, une case par type (Kick, Snare, Tom, Hat, Perc, Glitch). Décocher un type le retire de la génération
+(seulement Tom coché : que des toms) et masque ses cartes ; ses sons restent dans le pool, et un type au moins
+reste coché. Le choix est gardé avec le pool. Une carte par son, avec sa vraie forme d'onde :
+- clic sur la forme d'onde (ou le triangle) : écouter ; la **glisser** : le son en WAV, à déposer dans
+  l'arrangement ; **X** : supprimer ;
+- **Tag** (Kick, Snare, Tom, Hat, Perc, trouvé tout seul, modifiable ; Glitch se choisit à la main et sort surtout quand la complexité monte) et **Type** (One-shot ou Boucle) ;
 - **Poids** : la barre se glisse, probabilité d'être tiré (0 % = jamais, 50 % par défaut) ; **Exclu** : jamais tiré ;
 - one-shot : glisse les bords de sa forme d'onde pour le raccourcir ; les deux petites poignées en haut règlent
   les fondus d'entrée et de sortie (double-clic : remise à zéro) ;
 - boucle : les ciseaux (ou double-clic sur sa forme d'onde) ouvrent l'éditeur de coupes : glisser une coupe la
-  déplace, double-clic en ajoute une, clic droit la retire, « Redécouper » recommence.
+  déplace, double-clic en ajoute une, clic droit la retire. Le curseur **Sensibilité** montre les coupes en
+  direct pendant que tu le glisses ; au lâcher, la boucle est redécoupée. Les tranches semblables à plus de
+  95 % (le même coup rejoué) ne sont gardées qu'une fois.
 - pastille cyan : le son joue dans le fill en cours.
 
 Ajouter des sons : glisse des WAV, AIFF, FLAC ou MP3 n'importe où sur la page (ou **Ajouter**). Une boucle est
 découpée sur ses attaques. **Vider** retire tout. **Kit usine…** ouvre l'explorateur du kit : une colonne par
-catégorie, triangle = écouter sans ajouter, + = remettre ce son dans le pool (coché s'il y est déjà), « Tout
+catégorie, clic sur un nom = l'écouter et le choisir, **Maj + clic** = une plage, **Ctrl + clic** = un de
+plus, puis « Ajouter la sélection » ; + = remettre ce seul son dans le pool (coché s'il y est déjà) ; « Tout
 ajouter » remet tout le kit. Limites : 128 sons et 120 secondes d'audio (30 s par fichier ; les sons du kit ne
 comptent pas). Le pool est rangé dans le projet Live.
 
@@ -78,21 +87,26 @@ coup, dans la couleur de son son. À la souris :
 - glisser une pastille à gauche ou à droite : déplace le coup (calé sur la grille) ;
 - la lâcher sur un autre coup : les deux s'intervertissent ;
 - glisser vers le haut ou le bas : nombre de ratchets (1 à 4) ; **Alt + glisser** : vélocité ;
-- **Ctrl** pendant le glisser (même appuyé en cours de route, un « + » apparaît) : copie le coup, l'original reste ;
-- **Ctrl + D** : copie le coup choisi sur le pas libre suivant ;
+- **Ctrl** pendant le glisser (même appuyé en cours de route, un « + » apparaît) : copie le coup, l'original
+  reste ; la copie écrase le coup qui était là ;
+- **Ctrl + D** : copie le coup choisi sur le pas suivant (en écrasant) ; **Suppr** : retire le coup choisi ;
+- **sélection** : tire un rectangle dans le vide (comme sous Windows). **Suppr** l'efface ; **Ctrl + D** la
+  duplique juste après (en écrasant ; elle suit la copie, refais Ctrl + D pour continuer) ; **Ctrl + C** puis
+  **Ctrl + V** : copie, colle au pas sous la souris (en écrasant) ; **Échap** ou un clic dans le vide : désélectionner ;
 - **Shift + clic** : un ratchet de plus (2, 3, 4 puis retour à 1) ;
-- jamais deux coups sur le même pas : un ajout, une copie ou un dépôt sur un pas déjà pris est refusé ;
+- jamais deux coups sur le même pas : un ajout ou un dépôt sur un pas pris est refusé, une copie l'écrase ;
 - double-clic sur un coup : le retire ; double-clic dans le vide : ajoute un coup du son choisi ;
 - clic droit : changer de son, ratchet, ghost note, écouter, retirer ;
 - glisser une lane (sa pastille ou son nom) sur le break : y pose un coup de ce son.
 
-Sous l'onde, quatre courbes, une valeur par pas de la grille, à redessiner à la souris :
+Sous l'onde, quatre courbes en marches, une valeur par pas de la grille, à redessiner à la souris (**Alt** :
+remise à zéro des pas survolés ; **Maj** : réglage fin) :
 - **Accents** : la force de chaque pas ;
-- **Pitch** : -12 à +12 demi-tons (plus fin autour de 0 ; Shift = au dixième) ;
+- **Pitch** : -12 à +12 demi-tons (plus fin autour de 0) ;
 - **Tightness** : en haut, coups épais (attaque douce, queue qui remonte) ; en bas, coups serrés (attaque qui
   claque, queue courte). Plate (0) par défaut ;
-- **Haas** : en escalier, -20 à +20 ms par pas : un côté part plus tard, le coup s'ouvre à gauche ou à droite.
-Un pas qui porte un ratchet se divise : une valeur par répétition. Le dé à droite de chaque courbe en tire une
+- **Haas** : -20 à +20 ms par pas : un côté part plus tard, le coup s'ouvre à gauche ou à droite.
+Un pas qui porte un ratchet se divise : une petite marche par répétition. Le dé à droite de chaque courbe en tire une
 au hasard ; double-clic sur une courbe : remise à zéro.
 
 **BOUNCE · DRAG** (dans le cadre du break) : maintiens et glisse vers l'arrangement. Le WAV est rendu au tempo
@@ -102,14 +116,17 @@ du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb
 **Génération** (en haut à droite) :
 - le carré : Densité (gauche-droite) et Complexité (bas-haut), à glisser ensemble ; le break suit tout de suite
   (même seed : monter la densité ajoute des coups sans changer ceux déjà là ; les courbes restent) ;
-- les arcs : Ratchets (probabilité), Vélocité (0 % = la vélocité de la note est ignorée), Mutation ;
-- le rail : Swing ; les cases : Grille, Longueur, Ratchet max, **Sons max** (2 à 8 sons différents par fill) ;
+- les arcs : Ratchets (probabilité), Mutation ;
+- le rail : Swing ; les menus **Grille** (1/8, 1/16, 1/32, 1/8T, 1/16T, **Mix** = croches, doubles et triples
+  mêlées, **Mix T** = leurs triolets) et **Longueur** ; les cases Ratchet max et **Sons max** (2 à 8 sons
+  différents par fill) ;
 - **Courbes** : cases Pitch, Tightness, Haas : Generate dessine aussi ces courbes (éteintes par défaut : courbes plates).
 
 **Sons du fill** (en bas) : seulement les sons joués par ce fill, 8 au plus. Par son :
-- triangle : écouter ; miniature de sa forme ; **Poids** ;
-- flèches ◀ ▶ : remplace le son par le précédent / suivant du même tag ; dé : par un autre son du pool au hasard,
+- triangle : écouter ; miniature de sa forme (la glisser : le son en WAV pour l'arrangement) ; **Poids** ;
+- flèches ◀ ▶ : remplace le son par le précédent / suivant du même tag ; dé : par un autre son du pool au hasard ;
   jamais un son déjà dans le fill ;
+- **Suppr** (lane choisie) : retire ce son du fill, tous ses coups (il reste dans le pool) ;
 - **Enveloppe** : glisse ses points (attaque, decay, fin) ; le 2e point descend aussi : niveau de maintien
   (tout en bas = forme pointue) ;
 - **Filtre** : deux points à glisser, coupe-bas et coupe-haut ;
@@ -125,36 +142,37 @@ Chaque réglage a une valeur de base **et une plage de hasard**, tirée à chaqu
 - double-clic : valeur par défaut ; Alt + double-clic : plus de hasard ;
 - survoler affiche la valeur.
 
-### Page Effets
+### Page FX
 
 La chaîne master, dans l'ordre du signal. Tout est allumé au départ mais neutre (rien ne change le son tant
 que tu ne touches à rien). Chaque module a son interrupteur, son écran et une poignée (☰) : glisse-la sur un
 autre module pour changer l'ordre (le module suit la souris ; le limiteur reste toujours le dernier). Sur un écran : glisser une poignée,
 Shift pour aller fin, molette (ou Alt + glisser) pour le troisième réglage, double-clic pour revenir au défaut.
-- **Pitch** (en tête au départ) : clic sur le nom du mode pour passer de **Frequency shifter** (décale toutes
-  les fréquences de -500 à +500 Hz : métallique, inharmonique) à **Pitch shifter** (transpose de -12 à +12
-  demi-tons). Arcs Décalage, Demi-tons, Mix. À 0, le son passe sans changement.
+- **Pitch** (en tête au départ) : **frequency shifter**, décale toutes les fréquences de -500 à +500 Hz
+  (métallique, inharmonique). Arcs Décalage et Mix. À 0, le son passe sans changement.
 - **Transient** : un point (attaque, maintien) sur la forme d'un coup.
 - **EQ** : quatre points sur le spectre (coupe-bas, deux cloches, coupe-haut) ; molette = largeur ou pente.
-- **Compresseur** : la courbe ; le point du seuil (molette = genou) et celui du ratio (1:1 au départ).
+- **Compresseur** : la courbe ; le point du seuil (molette = knee) et celui du ratio (1:1 au départ).
 - **OTT** : mêmes réglages que dans le CCB Rack (Amount à 0 au départ) ; barres par bande.
 - **Saturation** : la courbe de transfert, le point du niveau qui entre, vu-mètres IN / OUT ; le point règle le
   drive (molette = mix, 50 % au départ).
 - **Reverb** : courte, 0,2 à 1 s ; un point durée / taille ; molette = pré-délai ; arcs Largeur et Amorti.
+- **Tilt** (après la reverb au départ) : bascule tout le spectre autour de 800 Hz, comme dans le CCB Rack ;
+  glisser vers le haut = plus brillant, vers le bas = plus sombre, ±6 dB.
 - **Haas** : retarde un côté de 0 à 20 ms (à gauche : la gauche est retardée) pour élargir.
-- **Clipper** : Entrée (pousse le signal), Seuil, Genou (0 = coupe nette, plus = arrondi) ; l'écran montre le
+- **Clipper** : Entrée (pousse le signal), Seuil, Knee (0 = coupe nette, plus = arrondi) ; l'écran montre le
   niveau face au seuil.
 - **Limiteur** : vue-mètre vertical ; descends le seuil pour pousser le niveau ; molette = plafond.
 
 À droite, **Sortie** : en haut, **Entrée** (gain avant toute la chaîne), puis un fader vertical avec le niveau de sortie dedans. Le plafond du limiteur ne dépasse
 jamais 0 dBFS. En bas, **Chaos**, **Random** et **Reset** :
 - **Random** tire de nouveaux réglages autour du départ (courbe en cloche) ; **Chaos** règle l'écart (40 % au
-  départ). Jamais le limiteur, le clipper ni l'EQ ; Haas un peu ; Pitch large ; reverb discrète (mix 20 % au
-  plus, taille 50 %, 0,5 s) ; saturation : drive libre, mix 50 % ; OTT : surtout style et temps ; compresseur
-  jamais sous -15 dB, ratio 1 à 3 ;
-- **Reset** remet toute la page Effets au départ, ordre des modules compris.
+  départ). Jamais le limiteur, le clipper ni l'EQ ; Haas et Tilt un peu ; Pitch large ; reverb discrète (mix
+  20 % au plus, taille 50 %, 0,5 s) ; saturation : drive libre, mix 50 % ; OTT large (style sur toute sa
+  course, temps et amount presque toute la leur) ; compresseur jamais sous -15 dB, ratio 1 à 3 ;
+- **Reset** remet toute la page FX au départ, ordre des modules compris.
 
-Tous les réglages de Génération et des Effets sont automatisables dans Live.
+Tous les réglages de Génération et des FX sont automatisables dans Live.
 
 ## 4. Choix faits sans consigne (à valider)
 
@@ -165,7 +183,7 @@ Tous les réglages de Génération et des Effets sont automatisables dans Live.
   commun : l'outil du dépôt la signale, elle devra être admise par l'équipe avant la version 1.0.0.
 - **Limites du pool** : 128 sons, 120 s d'audio en tout, 30 s par fichier. Audio rangé en FLAC 24 bits dans l'état
   (environ moitié moins lourd qu'un WAV).
-- **Kit usine** : 101 one-shots de yoy (dont 61 ajoutés en vague 2 : kicks, hats, snares, toms, djembés, bongos, percs) ;
+- **Kit usine** : 100 one-shots de yoy (tri de la vague 3 : plus de cymbales, quelques sons retaggés ou recoupés) (dont 61 ajoutés en vague 2 : kicks, hats, snares, toms, djembés, bongos, percs) ;
   les 40 premiers : 12 faits un par un (3 toms, kick, snare, hat, 6 snares industrielles), 10 glitchs tirés de ses glitch fills et 18 extraits des 5 boucles de yoy (faites maison), choisis parmi les tranches de la
   découpe automatique : 3 kicks, 4 snares, 5 toms, 2 hats, 2 cymbales, 2 percs. Début et fin adoucis, crête à
   −1 dBFS, rangés en FLAC dans `kit/` (liste et origine : `kit/LISEZMOI.md`). Les sons du kit ne comptent pas dans

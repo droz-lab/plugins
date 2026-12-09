@@ -31,7 +31,7 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_kick_15", "Patafora Kick 6", Tag::kick }, // Patafora_Kick-7, one-shot fait par yoy
     { "kit_snare_1", "Snare 1", Tag::snare }, // Heavy_Rock_Fill_L-4_01, tranche 1
     { "kit_snare_2", "Snare 2", Tag::snare }, // Heavy_Rock_Fill_L-4_02, tranche 18
-    { "kit_snare_3", "Snare 3", Tag::snare }, // Drum_Fill_12, tranche 8
+    { "kit_snare_3", "Snare 3", Tag::snare }, // Drum_Fill_12, tranche 8, coupee avant le hat
     { "kit_snare_4", "Snare 4", Tag::snare }, // Heavy_Rock_Fill_L-4_01, tranche 9
     { "kit_snare_5", "Snare 5", Tag::snare }, // one-shot enregistre par yoy (Snare_reel_A1)
     { "kit_snare_6", "Snare indus 1", Tag::snare }, // iNDUSTRIAL_SNARE_DAMAGE-4, one-shot fait par yoy
@@ -51,7 +51,7 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_snare_20", "Snare addi 9", Tag::snare }, // Snare_addi_2026-12-08_224925, one-shot fait par yoy
     { "kit_snare_21", "Snare live", Tag::snare }, // snare_reel_2026-12-08_223844, one-shot fait par yoy
     { "kit_tom_1", "Tom 1", Tag::tom }, // Drum_Fill_Tight (2), tranche 7
-    { "kit_tom_2", "Tom 2", Tag::tom }, // Drum_Fill_Tight (2), tranche 1
+    { "kit_tom_2", "Tom 2", Tag::tom }, // Drum_Fill_Tight (2), tranche 1, fondu de fin
     { "kit_tom_3", "Tom 3", Tag::tom }, // Heavy_Rock_Fill_L-4_02, tranche 14
     { "kit_tom_4", "Tom 4", Tag::tom }, // Heavy_Rock_Fill_L-4_01, tranche 12
     { "kit_tom_5", "Tom 5", Tag::tom }, // Heavy_Rock_Fill_L-4_01, tranche 13
@@ -67,15 +67,14 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_tom_15", "Tom roll 2", Tag::tom }, // Tom_4_2026-12-08_224339, tranche 1, one-shot fait par yoy
     { "kit_tom_16", "Tom roll 3", Tag::tom }, // Tom_4_2026-12-08_224339, tranche 2, one-shot fait par yoy
     { "kit_tom_17", "Tom roll 4", Tag::tom }, // Tom_4_2026-12-08_224339, tranche 3, one-shot fait par yoy
-    { "kit_hat_1", "Hat 1", Tag::hat }, // Drum_Fill_Tight (2), tranche 8
-    { "kit_hat_2", "Hat 2", Tag::hat }, // Drum_Fill_Tight (1), tranche 3
+    { "kit_hat_1", "Snare tight 1", Tag::snare }, // Drum_Fill_Tight (2), tranche 8 (une caisse claire, pas un hat)
+    { "kit_hat_2", "Hat 2", Tag::hat }, // Drum_Fill_Tight (1), tranche 3, derniers 10 % retires
     { "kit_hat_3", "Hat 3", Tag::hat }, // one-shot enregistre par yoy (Hat_reel)
     { "kit_hat_4", "Hat live 1", Tag::hat }, // Hat_reel_2026-12-08_223250-1, one-shot fait par yoy
     { "kit_hat_5", "Hat live 2", Tag::hat }, // Hat_reel_2026-12-08_223250-2, one-shot fait par yoy
     { "kit_hat_6", "Hat live 3", Tag::hat }, // Hat_reel_2026-12-08_223250-3, one-shot fait par yoy
     { "kit_hat_7", "Hat live 4", Tag::hat }, // Hat_reel_2026-12-08_223250-4, one-shot fait par yoy
     { "kit_hat_8", "Hat live 5", Tag::hat }, // Hat_reel_2026-12-08_223250-5, one-shot fait par yoy
-    { "kit_hat_9", "Hat live 6", Tag::hat }, // Hat_reel_2026-12-08_223250-6, one-shot fait par yoy
     { "kit_hat_10", "Hat live 7", Tag::hat }, // Hat_reel_2026-12-08_223250-7, one-shot fait par yoy
     { "kit_hat_11", "Hat live 8", Tag::hat }, // Hat_reel_2026-12-08_223250-8, one-shot fait par yoy
     { "kit_hat_12", "Hat live 9", Tag::hat }, // Hat_reel_2026-12-08_223250, one-shot fait par yoy
@@ -86,10 +85,10 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_hat_17", "CCB hat 1", Tag::hat }, // CCB_Hat_2_2025-10-08_172013, one-shot fait par yoy
     { "kit_hat_18", "CCB hat 2", Tag::hat }, // CCB_Hat_2025-10-08_172013-10, one-shot fait par yoy
     { "kit_hat_19", "CCB hat 3", Tag::hat }, // CCB_Hat_2025-10-08_172014-8, one-shot fait par yoy
-    { "kit_cymbale_1", "Cymbale", Tag::cymbale }, // Drum_Fill_Tight (1), tranche 0
-    { "kit_cymbale_2", "Crash final", Tag::cymbale }, // Drum_Fill_12, tranche 13
+    { "kit_cymbale_1", "Hat tight", Tag::hat }, // Drum_Fill_Tight (1), tranche 0, premier des deux hats, fondu
+    { "kit_cymbale_2", "Snare crash", Tag::snare }, // Drum_Fill_12, tranche 13, raccourcie a 0,38 s, fondu
     { "kit_perc_1", "Perc 1", Tag::perc }, // Drum_Fill_Tight (1), tranche 1
-    { "kit_perc_2", "Perc 2", Tag::perc }, // Drum_Fill_Tight (1), tranche 7
+    { "kit_perc_2", "Snare tight 2", Tag::snare }, // Drum_Fill_Tight (1), tranche 7 (une caisse claire)
     { "kit_perc_3", "Djembe 1", Tag::perc }, // Perc_Djembe__2026-12-08_224108, tranche 0, one-shot fait par yoy
     { "kit_perc_4", "Djembe 2", Tag::perc }, // Perc_Djembe__2026-12-08_224108, tranche 1, one-shot fait par yoy
     { "kit_perc_5", "Djembe 3", Tag::perc }, // Perc_Djembe__2026-12-08_224108, tranche 2, one-shot fait par yoy
@@ -117,7 +116,7 @@ const SonUsine sons[nbSonsUsine] = {
     { "kit_glitch_10", "Glitch 10", Tag::glitch }, // Glitch_Fill_32, tranche 8
 };
 
-const Tag tagsSynth[nbSonsSynth] = { Tag::kick, Tag::snare, Tag::tom, Tag::tom, Tag::hat, Tag::cymbale, Tag::perc };
+const Tag tagsSynth[nbSonsSynth] = { Tag::kick, Tag::snare, Tag::tom, Tag::tom, Tag::hat, Tag::hat, Tag::perc };
 
 /** Sinus dont la frequence glisse de f0 a f1 (temps `glisse` en s), enveloppe exponentielle. */
 void tonal (std::vector<float>& out, double sr, double f0, double f1, double glisse, double decay, float gain)
@@ -169,6 +168,9 @@ const SonUsine& sonUsine (int index) noexcept
 
 int indexUsine (const char* id) noexcept
 {
+    // Retire du kit (doublon de Hat live 5) : les projets qui l'utilisaient prennent Hat live 5.
+    if (std::strcmp (id, "kit_hat_9") == 0)
+        id = "kit_hat_8";
     for (int i = 0; i < nbSonsUsine; ++i)
         if (std::strcmp (sons[i].id, id) == 0)
             return i;

@@ -13,19 +13,19 @@ l'etat des projets : ne pas renommer un fichier apres une sortie, en ajouter un 
 | kit_kick_3.flac | Kick 3 | kick | Drum_Fill_12 | 3 | 0.141 s |
 | kit_snare_1.flac | Snare 1 | snare | Heavy_Rock_Fill_L-4_01 | 1 | 0.3 s |
 | kit_snare_2.flac | Snare 2 | snare | Heavy_Rock_Fill_L-4_02 | 18 | 0.3 s |
-| kit_snare_3.flac | Snare 3 | snare | Drum_Fill_12 | 8 | 0.295 s |
+| kit_snare_3.flac | Snare 3 | snare | Drum_Fill_12 | 8, coupee avant le hat | 0.135 s |
 | kit_snare_4.flac | Snare 4 | snare | Heavy_Rock_Fill_L-4_01 | 9 | 0.15 s |
 | kit_tom_1.flac | Tom 1 | tom | Drum_Fill_Tight (2) | 7 | 0.124 s |
-| kit_tom_2.flac | Tom 2 | tom | Drum_Fill_Tight (2) | 1 | 0.127 s |
+| kit_tom_2.flac | Tom 2 | tom | Drum_Fill_Tight (2) | 1, fondu de fin | 0.127 s |
 | kit_tom_3.flac | Tom 3 | tom | Heavy_Rock_Fill_L-4_02 | 14 | 0.153 s |
 | kit_tom_4.flac | Tom 4 | tom | Heavy_Rock_Fill_L-4_01 | 12 | 0.15 s |
 | kit_tom_5.flac | Tom 5 | tom | Heavy_Rock_Fill_L-4_01 | 13 | 0.299 s |
-| kit_hat_1.flac | Hat 1 | hat | Drum_Fill_Tight (2) | 8 | 0.125 s |
-| kit_hat_2.flac | Hat 2 | hat | Drum_Fill_Tight (1) | 3 | 0.135 s |
-| kit_cymbale_1.flac | Cymbale | cymbale | Drum_Fill_Tight (1) | 0 | 0.75 s |
-| kit_cymbale_2.flac | Crash final | cymbale | Drum_Fill_12 | 13 | 1.148 s |
+| kit_hat_1.flac | Snare tight 1 | snare | Drum_Fill_Tight (2) | 8 | 0.125 s |
+| kit_hat_2.flac | Hat 2 | hat | Drum_Fill_Tight (1) | 3, derniers 10 % retires | 0.118 s |
+| kit_cymbale_1.flac | Hat tight | hat | Drum_Fill_Tight (1) | 0, premier hat seul, fondu | 0.46 s |
+| kit_cymbale_2.flac | Snare crash | snare | Drum_Fill_12 | 13, raccourcie, fondu | 0.38 s |
 | kit_perc_1.flac | Perc 1 | perc | Drum_Fill_Tight (1) | 1 | 0.125 s |
-| kit_perc_2.flac | Perc 2 | perc | Drum_Fill_Tight (1) | 7 | 0.125 s |
+| kit_perc_2.flac | Snare tight 2 | snare | Drum_Fill_Tight (1) | 7 | 0.125 s |
 
 One-shots enregistres par yoy (2026-12-08) : debut cale sur l'attaque, meme fin, memes fondus et meme crete que
 ci-dessus, 44,1 kHz.
@@ -87,7 +87,6 @@ fichiers "Tranche" viennent de courtes boucles de yoy decoupees sur leurs attaqu
 | kit_hat_6.flac | Hat live 3 | hat | Hat_reel_2026-12-08_223250-3 |  | 0.256 s |
 | kit_hat_7.flac | Hat live 4 | hat | Hat_reel_2026-12-08_223250-4 |  | 0.356 s |
 | kit_hat_8.flac | Hat live 5 | hat | Hat_reel_2026-12-08_223250-5 |  | 0.273 s |
-| kit_hat_9.flac | Hat live 6 | hat | Hat_reel_2026-12-08_223250-6 |  | 0.240 s |
 | kit_hat_10.flac | Hat live 7 | hat | Hat_reel_2026-12-08_223250-7 |  | 0.386 s |
 | kit_hat_11.flac | Hat live 8 | hat | Hat_reel_2026-12-08_223250-8 |  | 0.382 s |
 | kit_hat_12.flac | Hat live 9 | hat | Hat_reel_2026-12-08_223250 |  | 0.208 s |
@@ -132,3 +131,7 @@ fichiers "Tranche" viennent de courtes boucles de yoy decoupees sur leurs attaqu
 | kit_perc_15.flac | Perc shot 2 | perc | Perc_shot_2026-12-08_224249 | 1 | 0.224 s |
 | kit_perc_16.flac | Perc shot 3 | perc | Perc_shot_2026-12-08_224249 | 2 | 0.234 s |
 | kit_perc_17.flac | Perc shot 4 | perc | Perc_shot_2026-12-08_224249 | 3 | 0.227 s |
+
+Tri du 2026-12-09 (retours de yoy) : plus de categorie cymbale. Les identifiants restent (`kit_hat_1` est une
+caisse claire, `kit_cymbale_*` un hat et une caisse claire) pour ne pas casser les projets. `kit_hat_9` (Hat live 6)
+etait un doublon de Hat live 5 : retire, les projets qui l'utilisaient prennent `kit_hat_8`.

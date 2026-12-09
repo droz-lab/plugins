@@ -256,8 +256,8 @@ Tag classer (const Caracteristiques& c) noexcept
 {
     // Regles simples, dans l'ordre :
     // - graves dominants et fondamentale sous 75 Hz : grosse caisse ;
-    // - bruit tres aigu : charleston (court) ou cymbale (long) ;
-    // - bruit aigu : charleston si tres court, cymbale si tres long, sinon caisse claire ;
+    // - bruit tres aigu : charleston (plus de categorie cymbale) ;
+    // - bruit aigu : charleston si tres court ou tres long, sinon caisse claire ;
     // - bruit medium : caisse claire ; tonal grave ou medium, assez long : tom ; le reste : percussion.
     const bool bruit = c.platitude > 0.05f;
     const bool fondBasse = c.fondamentale > 0.0f && c.fondamentale < 75.0f;
@@ -266,13 +266,17 @@ Tag classer (const Caracteristiques& c) noexcept
     if (fondBasse && (c.graves > 0.35f || c.centroide < 300.0f) && (c.centroide < 900.0f || c.graves > 0.85f))
         return Tag::kick;
     if (c.centroide > 8000.0f)
-        return c.decay > 0.4f ? Tag::cymbale : Tag::hat;
+        return Tag::hat;
     if (bruit && c.centroide > 5000.0f)
-        return c.decay < 0.15f ? Tag::hat : (c.decay > 0.6f ? Tag::cymbale : Tag::snare);
+        return c.decay < 0.15f || c.decay > 0.6f ? Tag::hat : Tag::snare;
     if (bruit && c.centroide > 900.0f)
         return c.decay < 0.06f ? Tag::perc : Tag::snare;
     // Caisse claire acoustique : un corps entre 120 et 300 Hz sous un claquement brillant, un peu de timbre.
     if (c.centroide > 2500.0f && c.platitude > 0.012f && c.fondamentale >= 120.0f && c.fondamentale <= 300.0f)
+        return Tag::snare;
+    // Caisse claire courte ou tres traitee : brillante, peu de graves, et son timbre (du bruit) remonte le
+    // centroide a la fin du coup, la ou une percussion tonale s'assombrit.
+    if (c.centroide > 2150.0f && c.chute > 1.05f && c.platitude > 0.004f && c.graves < 0.32f)
         return Tag::snare;
     // Tom : tonal, grave ou medium. Une tranche courte coupe sa queue : des graves dominants suffisent alors.
     if (! bruit && c.centroide < 1500.0f && (c.decay > 0.12f || c.graves > 0.6f))
@@ -280,5 +284,84 @@ Tag classer (const Caracteristiques& c) noexcept
     if (bruit && c.decay > 0.12f)
         return Tag::snare;
     return Tag::perc;
+}
+
+Empreinte empreinte (const float* x, int n, double sr)
+{
+    Empreinte e;
+    e.duree = static_cast<float> (n / sr);
+    const int h = std::max (1, static_cast<int> (0.005 * sr));
+    for (int k = 0; k < 40; ++k)
+    {
+        double s = 0.0;
+        for (int i = k * h; i < std::min (n, (k + 1) * h); ++i)
+            s += static_cast<double> (x[i]) * x[i];
+        e.enveloppe[k] = 10.0f * std::log10 (static_cast<float> (s / h) + 1.0e-10f);
+    }
+    // Spectre de l'attaque (premieres 2048 valeurs, fenetre de Hann), Goertzel sur des frequences espacees en log.
+    const int m = std::min (n, 2048);
+    for (int b = 0; b < 24; ++b)
+    {
+        const double f = 40.0 * std::pow (400.0, b / 23.0);
+        if (f >= sr * 0.5)
+        {
+            e.spectre[b] = -100.0f;
+            continue;
+        }
+        const double w = 2.0 * 3.141592653589793 * f / sr, co = 2.0 * std::cos (w);
+        double s1 = 0.0, s2 = 0.0;
+        for (int i = 0; i < m; ++i)
+        {
+            const double fen = 0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * i / std::max (1, m - 1));
+            const double s0 = x[i] * fen + co * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        const double p = s1 * s1 + s2 * s2 - co * s1 * s2;
+        e.spectre[b] = 10.0f * std::log10 (static_cast<float> (p) + 1.0e-10f);
+    }
+    return e;
+}
+
+namespace
+{
+float correlation (const float* a, const float* b, int n) noexcept
+{
+    double ma = 0.0, mb = 0.0;
+    for (int i = 0; i < n; ++i)
+    {
+        ma += a[i];
+        mb += b[i];
+    }
+    ma /= n;
+    mb /= n;
+    double sab = 0.0, saa = 0.0, sbb = 0.0;
+    for (int i = 0; i < n; ++i)
+    {
+        sab += (a[i] - ma) * (b[i] - mb);
+        saa += (a[i] - ma) * (a[i] - ma);
+        sbb += (b[i] - mb) * (b[i] - mb);
+    }
+    if (saa < 1.0e-9 || sbb < 1.0e-9)
+        return saa < 1.0e-9 && sbb < 1.0e-9 ? 1.0f : 0.0f;
+    return static_cast<float> (sab / std::sqrt (saa * sbb));
+}
+} // namespace
+
+float ressemblance (const Empreinte& a, const Empreinte& b) noexcept
+{
+    const float d = std::min (a.duree, b.duree) / std::max (1.0e-4f, std::max (a.duree, b.duree));
+    if (d < 0.8f)
+        return 0.0f;
+    // Niveau global compris : deux coups identiques a des forces tres differentes restent deux sons.
+    float ea = -200.0f, eb = -200.0f;
+    for (int k = 0; k < 40; ++k)
+    {
+        ea = std::max (ea, a.enveloppe[k]);
+        eb = std::max (eb, b.enveloppe[k]);
+    }
+    if (std::abs (ea - eb) > 6.0f)
+        return 0.0f;
+    return std::max (0.0f, std::min (correlation (a.enveloppe, b.enveloppe, 40), correlation (a.spectre, b.spectre, 24)));
 }
 } // namespace pf

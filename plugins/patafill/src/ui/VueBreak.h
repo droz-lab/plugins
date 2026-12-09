@@ -2,13 +2,15 @@
 // (fill, reglages d'un son, effets, tempo). Chaque coup est une pastille posee sur l'onde, dans la couleur de sa
 // lane ; l'onde prend la couleur du son qui joue. On y edite le fill a la main :
 //   glisser une pastille a gauche / droite : la deplacer (sur la grille) ; la lacher sur une autre : les intervertir ;
-//   Ctrl (Cmd) pendant le glisser, meme en cours de route : la copier ("+" a cote) ; Ctrl (Cmd) + D : copie du coup
-//   choisi sur le pas libre suivant ; glisser en haut / bas : nombre de ratchets (1 a 4) ; Maj + clic : ratchet
-//   suivant ; Alt + glisser : velocite ; double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup ;
-//   clic droit : menu (son, ratchet, ghost, ecouter, retirer) ; une lane lachee sur le break y ajoute un coup.
-//   Jamais deux coups sur le meme pas : ajout, copie et depot sur un pas pris sont refuses.
-// En bas, quatre courbes par pas a redessiner (accents, pitch, tightness, Haas), avec un de chacune ; un pas qui
-// porte un ratchet se divise en autant de sous-pas.
+//   Ctrl (Cmd) pendant le glisser, meme en cours de route : la copier ("+" a cote), elle ecrase le coup vise ;
+//   glisser en haut / bas : nombre de ratchets (1 a 4) ; Maj + clic : ratchet suivant ; Alt + glisser : velocite ;
+//   double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup ; clic droit : menu ; une lane lachee
+//   sur le break y ajoute un coup. Jamais deux coups sur le meme pas.
+// Selection (rectangle tire sur le vide, comme sous Windows) : une plage de pas. Suppr la vide (ou retire le coup
+//   choisi) ; Ctrl + D la duplique juste apres (en ecrasant) ; Ctrl + C / Ctrl + V copie et colle au pas sous la
+//   souris (en ecrasant) ; Echap l'oublie. Generate et Mutate ne travaillent alors que dans la selection.
+// En bas, quatre courbes en marches (accents, pitch, tightness, Haas), avec un de chacune ; un pas qui porte un
+// ratchet se divise en autant de sous-pas. Alt : remise a zero sous la souris ; Maj : reglage fin.
 #pragma once
 
 #include "../PluginProcessor.h"
@@ -48,13 +50,24 @@ public:
     void resized() override;
 
     void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     bool keyPressed (const juce::KeyPress& k) override;
-    /** Copie le coup choisi sur le pas libre suivant (Ctrl / Cmd + D). */
+    /** Ctrl / Cmd + D : la selection juste apres elle, ou le coup choisi sur le pas suivant (en ecrasant). */
     void dupliquer();
+    void copier();
+    void coller (int tic);
+    void supprimer();
+
+    /** Selection : plage de pas [debut, fin[ (vide : fin <= debut). */
+    bool aSelection() const { return selFin > selDebut; }
+    int selectionDebut() const { return selDebut; }
+    int selectionFin() const { return selFin; }
+    void oublierSelection();
+    std::function<void()> selectionChangee;
 
     bool isInterestedInDragSource (const SourceDetails& d) override;
     void itemDragMove (const SourceDetails& d) override;
@@ -102,12 +115,19 @@ private:
 
     std::unique_ptr<Fill> edition;
     int coupGlisse = -1, survol = -1;
-    enum class Geste { rien, choix, deplacer, velocite, ratchet, courbe } geste = Geste::rien;
+    enum class Geste { rien, choix, deplacer, velocite, ratchet, courbe, rectangle } geste = Geste::rien;
+    int selDebut = 0, selFin = 0;
+    juce::Point<float> rectA, rectB;
+    std::vector<Coup> pressePapiers; // tics relatifs au debut de la copie
+    int longueurCopie = 0;
+    float sourisX = -1.0f, dernierY = 0.0f;
+    void definirSelection (int debut, int fin);
+    static void retirerPlage (Fill& f, int debut, int fin);
     float velDepart = 0.0f;
     int ratchetDepart = 1;
     int ticDepart = 0, ticCible = 0, courbeEditee = 0, ticDepot = -1, survolDe = -1;
     bool copie = false;
     static constexpr int nbCourbes = 4;
-    static constexpr float hauteurCourbe = 26.0f, ecartCourbe = 4.0f, hauteurPastille = 14.0f;
+    static constexpr float hauteurCourbe = 31.0f, ecartCourbe = 4.0f, hauteurPastille = 14.0f;
 };
 } // namespace pf::ui

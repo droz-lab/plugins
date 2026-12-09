@@ -144,6 +144,16 @@ double Pool::secondesTotal() const
     return t;
 }
 
+std::vector<int> Pool::coupesPour (int index, float sensibilite) const
+{
+    if (index < 0 || index >= nb())
+        return {};
+    const auto& s = sons[static_cast<size_t> (index)];
+    const auto m = mono (s);
+    const auto* so = source (s.source);
+    return detecterTransitoires (m.data(), static_cast<int> (m.size()), so != nullptr ? so->sr : 48000.0, sensibilite);
+}
+
 std::vector<float> Pool::mono (const Son& s) const
 {
     std::vector<float> m;
@@ -315,6 +325,9 @@ void Pool::refaireTranches (int indexBoucle, Remap&)
     coupes.erase (std::unique (coupes.begin(), coupes.end()), coupes.end());
     const int longueur = boucle.fin - boucle.debut;
     std::vector<Son> tranches;
+    std::vector<Empreinte> empreintes;
+    const auto* src = source (boucle.source);
+    const double srSrc = src != nullptr ? src->sr : 48000.0;
     for (size_t k = 0; k < coupes.size(); ++k)
     {
         const int a = std::clamp (coupes[k], 0, longueur);
@@ -330,6 +343,16 @@ void Pool::refaireTranches (int indexBoucle, Remap&)
         t.genre = Genre::tranche;
         t.debut = boucle.debut + a;
         t.fin = boucle.debut + b;
+        // Doublon (ressemblance > 95 % avec une tranche deja gardee) : une boucle rejoue souvent le meme coup.
+        const auto m = mono (t);
+        const auto e = empreinte (m.data(), static_cast<int> (m.size()), srSrc);
+        bool doublon = false;
+        for (const auto& autre : empreintes)
+            doublon = doublon || ressemblance (e, autre) > 0.95f;
+        if (doublon)
+            continue;
+        empreintes.push_back (e);
+        t.nom = boucle.nom + " " + juce::String (static_cast<int> (tranches.size()) + 1);
         analyserSon (t);
         tranches.push_back (t);
     }
@@ -400,7 +423,7 @@ std::shared_ptr<DonneesPool> Pool::photo() const
         auto& info = p->info.sons[i];
         info.tag = s.tag;
         info.poids = std::clamp (s.poids, 0.0f, 1.0f);
-        info.tirable = s.genre != Genre::boucle && ! s.exclu && s.poids > 0.0f;
+        info.tirable = s.genre != Genre::boucle && ! s.exclu && s.poids > 0.0f && (typesGen >> static_cast<int> (s.tag) & 1) != 0;
         info.hauteur = s.hauteur;
         info.reglages = s.reglages;
         const auto* src = source (s.source);
@@ -491,6 +514,7 @@ juce::ValueTree Pool::enregistrer (bool avecAudio) const
 {
     juce::ValueTree v ("POOL");
     v.setProperty ("avec_audio", avecAudio, nullptr);
+    v.setProperty ("types_gen", static_cast<int> (typesGen), nullptr);
     if (avecAudio)
         for (const auto& s : sources)
         {
@@ -529,6 +553,9 @@ juce::ValueTree Pool::enregistrer (bool avecAudio) const
 void Pool::charger (const juce::ValueTree& v, Remap& remap)
 {
     const auto avant = uids();
+    typesGen = static_cast<std::uint8_t> (static_cast<int> (v.getProperty ("types_gen", tousLesTypes)) & tousLesTypes);
+    if ((typesGen & ~(1 << static_cast<int> (Tag::cymbale)) & tousLesTypes) == 0)
+        typesGen = tousLesTypes; // aucune case : on n'enregistre pas un pool muet
     std::vector<Source> nouvellesSources;
     for (const auto& t : v)
     {
@@ -576,7 +603,7 @@ void Pool::charger (const juce::ValueTree& v, Remap& remap)
         s.genre = genreDepuis (t.getProperty ("genre").toString());
         s.debut = std::clamp (static_cast<int> (t.getProperty ("debut", 0)), 0, longueur);
         s.fin = std::clamp (static_cast<int> (t.getProperty ("fin", longueur)), s.debut, longueur);
-        s.tag = static_cast<Tag> (std::clamp (static_cast<int> (t.getProperty ("tag", 5)), 0, nbTags - 1));
+        s.tag = sansCymbale (static_cast<Tag> (std::clamp (static_cast<int> (t.getProperty ("tag", 5)), 0, nbTags - 1)));
         s.poids = std::clamp (static_cast<float> (t.getProperty ("poids", 0.5f)), 0.0f, 1.0f);
         s.exclu = static_cast<bool> (t.getProperty ("exclu", false));
         s.fonduDebut = std::clamp (static_cast<float> (t.getProperty ("fondu_debut", 0.0f)), 0.0f, 2000.0f);
@@ -610,7 +637,7 @@ void Pool::appliquerReglagesParNom (const juce::ValueTree& v)
                 s.exclu = static_cast<bool> (t.getProperty ("exclu", s.exclu));
                 s.fonduDebut = std::clamp (static_cast<float> (t.getProperty ("fondu_debut", s.fonduDebut)), 0.0f, 2000.0f);
                 s.fonduFin = std::clamp (static_cast<float> (t.getProperty ("fondu_fin", s.fonduFin)), 0.0f, 2000.0f);
-                s.tag = static_cast<Tag> (std::clamp (static_cast<int> (t.getProperty ("tag", static_cast<int> (s.tag))), 0, nbTags - 1));
+                s.tag = sansCymbale (static_cast<Tag> (std::clamp (static_cast<int> (t.getProperty ("tag", static_cast<int> (s.tag))), 0, nbTags - 1)));
             }
     }
 }

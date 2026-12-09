@@ -66,6 +66,28 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   - Poids d'un projet : les sons du kit sont gardes par leur identifiant (quelques octets) ; seul l'audio ajoute
     par l'utilisateur compte : au pire 120 s en FLAC 24 bits stereo, environ 25 a 30 Mo dans le projet.
 
+- 2026-12-09, vague 3 des retours de yoy :
+  - Kit (100 sons) : plus de categorie cymbale (valeur gardee, lue comme hat, cachee) ; Hat 1, Perc 2 et Crash
+    final deviennent des caisses claires (Snare tight 1 / 2, Snare crash, raccourcie) ; Cymbale = un seul hat
+    (Hat tight) ; Hat 2 -10 %, Snare 3 coupee avant le hat, Tom 2 fondu ; Hat live 6 (doublon) retire, ses
+    projets prennent Hat live 5. Identifiants gardes. Classement auto retouche (caisse claire courte dont le
+    centroide remonte) : 70 / 90.
+  - Moteur : cases de type de la page Pool = masque de generation (`types_gen`, garde avec le pool) ; grille
+    Mix (binaire) et Mix T (ternaire) ; velocite MIDI ignoree (`velo_sens` garde, sans effet) ; pitch shifter
+    retire (`pitch_mode`, `pitch_demi` gardes, sans effet) ; module Tilt (10 modules, pivot 800 Hz comme CCB
+    Rack, place apres la reverb ; anciens ordres a 8 et 9 modules convertis) ; Random OTT large ; Generate /
+    Mutate locaux (`fusionnerPlage`) ; decoupe sans doublons (empreinte enveloppe + spectre, > 95 %) ; apercu des
+    coupes (`coupesPour`) ; export d'un son en WAV (`exporterSon`).
+  - Interface : onglets Fill / Pool / FX a gauche (Fill en Cinzel) ; Knee ; courbes en marches, Alt = 0,
+    Maj = fin, plus hautes ; break agrandi (lanes de 34 px) ; selection rectangle (Suppr, Ctrl+D/C/V qui
+    ecrasent, Echap), Generate / Mutate bleus qui scintillent ; Ctrl+glisser et Ctrl+D ecrasent ; Grille et
+    Longueur en menus, arc Velocite retire ; lanes : Suppr retire le son du fill, fleches sans son du fill,
+    onde a glisser en WAV ; pool : cartes a glisser en WAV, explorateur avec selection Maj / Ctrl, sensibilite
+    en direct ; confettis derriere l'interface, vers les cotes, ceux qui tombent meurent vite ; titre qui pulse ;
+    Random avec halo, etincelle et onde de choc.
+  - Tests : `Patafill_tests` 0 echec (nouveaux : tilt, Mix / Mix T, masque de types, generation locale,
+    doublons de decoupe, ordres a 10 modules) ; tests communs 0 echec, 0 alerte.
+
 ## Organisation du code
 
 - `src/moteur/` : sans interface, testable.

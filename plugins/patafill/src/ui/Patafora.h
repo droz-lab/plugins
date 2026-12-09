@@ -25,6 +25,7 @@ inline const juce::Colour text { 0xffefe7cf };       // ivoire
 inline const juce::Colour dim { 0xff8d97bb };        // libelles, texte secondaire
 inline const juce::Colour accent { 0xffe3b341 };     // or : valeurs, boutons allumes, titres
 inline const juce::Colour jeu { 0xff38c6f0 };        // cyan de la spirale : ce qui joue (tete de lecture, coup joue)
+inline const juce::Colour selection { 0xff9fdcff };  // bleu clair : selection du break, Generate local
 
 /** Couleurs des tags (pastilles du pool, lignes de la grille). */
 inline juce::Colour track (int index)
@@ -172,7 +173,7 @@ inline void drawFond (juce::Graphics& g, juce::Rectangle<int> area)
 /** En-tete : spirale et "Droz Lab" a gauche, nom du plugin en or au centre (lettres soulignees d'un double
     filet, comme sur Patafora), version a droite. Renvoie la zone restante. */
 inline juce::Rectangle<int> drawHeader (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& pluginName,
-                                        const juce::String& version = {})
+                                        const juce::String& version = {}, float pulsation = 0.0f)
 {
     auto header = area.removeFromTop (metrics::header);
     const auto filet = header.removeFromBottom (1);
@@ -197,11 +198,14 @@ inline juce::Rectangle<int> drawHeader (juce::Graphics& g, juce::Rectangle<int> 
     juce::Path lettres;
     ga.createPath (lettres);
     const auto b = lettres.getBounds();
-    lettres.applyTransform (juce::AffineTransform::translation ((float) header.getCentreX() - b.getCentreX(),
-                                                                (float) header.getCentreY() - b.getCentreY() + 1.0f));
-    g.setColour (colours::accent.withAlpha (0.12f));
-    g.strokePath (lettres, juce::PathStrokeType (4.0f));
-    g.setColour (colours::accent.withAlpha (0.18f));
+    // Pulsation (0..1, a chaque coup joue, selon sa velocite) : le titre grossit un peu et s'illumine.
+    const float p = juce::jlimit (0.0f, 1.0f, pulsation);
+    lettres.applyTransform (juce::AffineTransform::translation (-b.getCentreX(), -b.getCentreY())
+                                .scaled (1.0f + 0.09f * p)
+                                .translated ((float) header.getCentreX(), (float) header.getCentreY() + 1.0f));
+    g.setColour (colours::accent.withAlpha (0.12f + 0.25f * p));
+    g.strokePath (lettres, juce::PathStrokeType (4.0f + 5.0f * p));
+    g.setColour (colours::accent.withAlpha (0.18f + 0.3f * p));
     g.fillPath (lettres);
     g.setColour (colours::accent);
     g.strokePath (lettres, juce::PathStrokeType (1.1f));
@@ -361,6 +365,14 @@ public:
         const bool on = button.getToggleState() || down;
         const float alpha = button.isEnabled() ? 1.0f : 0.35f;
         const float r = juce::jmin (metrics::corner, area.getHeight() * 0.5f);
+        // Propriete "bleu" (0..1) : bouton qui ne travaille que sur la selection du break, en bleu clair qui scintille.
+        const float bleu = static_cast<float> (button.getProperties().getWithDefault ("bleu", 0.0));
+        if (bleu > 0.0f)
+        {
+            g.setColour (colours::selection.withMultipliedAlpha (alpha * (0.55f + 0.45f * bleu)));
+            g.fillRoundedRectangle (area, r);
+            return;
+        }
         if (on)
         {
             g.setColour (colours::accent.withMultipliedAlpha (alpha));
@@ -374,12 +386,17 @@ public:
     }
 
     /** Grands boutons (24 px et plus a la taille de base) : Federo ; petits : la police de la charte. */
-    static juce::Font policeBouton (const juce::Component& b) { return b.getHeight() >= 24 ? grand (11.0f) : caps (9.5f); }
+    static juce::Font policeBouton (const juce::Component& b)
+    {
+        if (b.getProperties()["cinzel"])
+            return titre (15.0f); // l'onglet Fill, dans la police du titre
+        return b.getHeight() >= 24 ? grand (11.0f) : caps (9.5f);
+    }
     juce::Font getTextButtonFont (juce::TextButton& b, int) override { return policeBouton (b); }
 
     void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down) override
     {
-        const bool on = button.getToggleState() || down;
+        const bool on = button.getToggleState() || down || static_cast<float> (button.getProperties().getWithDefault ("bleu", 0.0)) > 0.0f;
         g.setFont (policeBouton (button));
         g.setColour ((on ? colours::background : colours::accent).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
         g.drawText (upper (button.getButtonText()), button.getLocalBounds().reduced (6, 0), juce::Justification::centred, true);

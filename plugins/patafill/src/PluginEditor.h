@@ -115,7 +115,7 @@ private:
     PluginProcessor& proc;
     pf::ui::Selection selection;
     Page pagePool, pageFill, pageEffets;
-    juce::TextButton ongletPool { "Pool" }, ongletFill { "Fill" }, ongletEffets { "Effets" };
+    juce::TextButton ongletPool { "Pool" }, ongletFill { "Fill" }, ongletEffets { "FX" };
     pf::ui::VuePool pool;
     pf::ui::VueBreak vueBreak;
     pf::ui::VueLanes lanes;
@@ -131,9 +131,10 @@ private:
 
     // Generation : formes et couleurs differentes (pad, arcs, rail, segments).
     pf::ui::PadXY pad;
-    pf::ui::Arc ratchets, velocite, mutation;
+    pf::ui::Arc ratchets, mutation;
     pf::ui::Rail swing;
-    pf::ui::Segments grille, longueur, ratchetMax, sonsMax;
+    juce::ComboBox grille, longueur;
+    pf::ui::Segments ratchetMax, sonsMax;
     juce::ToggleButton genPitch { "Pitch" }, genSerre { "Tightness" }, genHaas { "Haas" };
     std::vector<std::unique_ptr<AttacheBouton>> attachesGen;
 
@@ -157,6 +158,7 @@ private:
     std::uint64_t signatureFill = 0;
     float padVu[3] { -1.0f, -1.0f, -1.0f }; // densite, complexite, sons max : le pad regenere en direct
     std::uint32_t seedAffichee = 0xffffffffu;
+    int phaseBleu = 0;
 
     friend class PluginEditor;
 };

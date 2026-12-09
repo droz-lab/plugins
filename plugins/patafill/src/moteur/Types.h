@@ -14,6 +14,12 @@ inline const char* nomTag (Tag t) noexcept
     static const char* noms[nbTags] = { "Kick", "Snare", "Tom", "Hat", "Cymbale", "Perc", "Glitch" };
     return noms[static_cast<int> (t) % nbTags];
 }
+/** La categorie cymbale n'existe plus (tri du kit, 2026-12-09) : la valeur reste pour lire les anciens etats,
+    elle devient charleston. L'interface ne montre que les six types ci-dessous. */
+inline constexpr Tag sansCymbale (Tag t) noexcept { return t == Tag::cymbale ? Tag::hat : t; }
+inline constexpr int nbTypes = 6;
+inline constexpr Tag types[nbTypes] = { Tag::kick, Tag::snare, Tag::tom, Tag::hat, Tag::perc, Tag::glitch };
+inline constexpr std::uint8_t tousLesTypes = 0x7F; // masque des types tirables (un bit par tag)
 
 //==============================================================================
 // Une valeur de base et une plage de random (tiree a la generation, gardee dans le fill).
@@ -129,8 +135,8 @@ struct Fill
 
 //==============================================================================
 // Reglages de generation (parametres automatisables).
-enum class Grille : int { croche = 0, double_, triple, crocheT, doubleT, mixte };
-inline constexpr int nbGrilles = 6;
+enum class Grille : int { croche = 0, double_, triple, crocheT, doubleT, mixte, mixteT };
+inline constexpr int nbGrilles = 7; // mixte : binaire (1/8, 1/16, 1/32) ; mixteT : ternaire
 
 struct ParamsGen
 {

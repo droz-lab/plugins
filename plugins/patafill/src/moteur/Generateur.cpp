@@ -81,7 +81,8 @@ int pasGrille (int grille) noexcept
         case 2: return 3;  // 1/32
         case 3: return 8;  // 1/8T
         case 4: return 4;  // 1/16T
-        default: return 6; // mixte : affiche en doubles croches
+        case 6: return 4;  // mix ternaire : affiche en doubles croches de triolet
+        default: return 6; // mix binaire : affiche en doubles croches
     }
 }
 
@@ -342,9 +343,10 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
         f.pitchs[i] = f.serres[i] = f.haass[i] = 0.0f;
     f.tics = ticsFill (p.longueur, p.sigNum, p.sigDen);
     f.nbCoups = 0;
-    const bool mixte = p.grille == static_cast<int> (Grille::mixte);
+    const bool mixte = p.grille == static_cast<int> (Grille::mixte) || p.grille == static_cast<int> (Grille::mixteT);
+    const bool ternaire = p.grille == static_cast<int> (Grille::mixteT);
     f.caseTics = std::min (pasGrille (p.grille), f.tics);
-    f.uniteSwing = (p.grille == 3 || p.grille == 4) ? 0 : (p.grille == 0 ? 12 : p.grille == 2 ? 3 : 6);
+    f.uniteSwing = (p.grille == 3 || p.grille == 4 || ternaire) ? 0 : (p.grille == 0 ? 12 : p.grille == 2 ? 3 : 6);
 
     // 1. Les cases candidates.
     static constexpr int maxCases = maxTics / 3;
@@ -357,14 +359,16 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
     }
     else
     {
-        // Mixte : chaque temps choisit sa subdivision. Plus c'est complexe, plus on va vers les triolets et les triples croches.
-        static const int choix[] = { 12, 6, 4, 3, 8 };
+        // Mix : chaque temps choisit sa subdivision, binaire (croche, double, triple croche) ou ternaire (triolets de
+        // croches, de doubles, de triples). Plus c'est complexe, plus on va vers les petites valeurs.
+        static const int choixB[] = { 12, 6, 3 };
+        static const int choixT[] = { 8, 4, 2 };
+        const int* choix = ternaire ? choixT : choixB;
         for (int debut = 0; debut < f.tics && nbCases < maxCases; debut += ticsTps)
         {
-            float poids[5] = { 0.6f - 0.4f * complexite, 1.0f, 0.2f + 0.8f * complexite, 0.05f + 0.6f * complexite,
-                               0.1f + 0.4f * complexite };
+            float poids[3] = { 0.6f - 0.4f * complexite, 1.0f, 0.05f + 0.6f * complexite };
             float total = 0.0f;
-            for (int k = 0; k < 5; ++k)
+            for (int k = 0; k < 3; ++k)
             {
                 if (ticsTps % choix[k] != 0)
                     poids[k] = 0.0f;
@@ -372,7 +376,7 @@ void generer (Fill& f, const ParamsGen& p, const InfoPool& poolComplet, std::uin
             }
             float x = rng.uni() * total;
             int pas = ticsTps;
-            for (int k = 0; k < 5; ++k)
+            for (int k = 0; k < 3; ++k)
                 if ((x -= poids[k]) < 0.0f && poids[k] > 0.0f) { pas = choix[k]; break; }
             for (int tic = debut; tic < debut + ticsTps && tic + pas <= f.tics && nbCases < maxCases; tic += pas)
                 cases[nbCases++] = { tic, pas, forceMetrique (tic, ticsMesure, ticsTps) };
@@ -789,5 +793,28 @@ void garderCourbes (Fill& f, const Fill& ancien) noexcept
                 }
                 break;
             }
+}
+void fusionnerPlage (Fill& out, const Fill& base, const Fill& neuf, int debut, int fin) noexcept
+{
+    if (&out != &base)
+        out = base;
+    debut = std::max (0, debut);
+    fin = std::min (fin, base.tics);
+    int n = 0;
+    for (int i = 0; i < base.nbCoups; ++i)
+        if (base.coups[i].tic < debut || base.coups[i].tic >= fin)
+            out.coups[n++] = base.coups[i];
+    for (int i = 0; i < neuf.nbCoups && n < maxCoups; ++i)
+    {
+        const auto& c = neuf.coups[i];
+        if (c.tic < debut || c.tic >= fin)
+            continue;
+        out.coups[n] = c;
+        // La case ne deborde pas de la plage (le coup suivant, hors selection, garde la sienne).
+        out.coups[n].duree = static_cast<std::int16_t> (std::max (1, std::min (static_cast<int> (c.duree), fin - c.tic)));
+        ++n;
+    }
+    out.nbCoups = n;
+    trierCoups (out);
 }
 } // namespace pf
