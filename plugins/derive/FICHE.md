@@ -8,7 +8,7 @@ Etat : le son se cherche dans le prototype HTML (prototype/), le plugin JUCE sui
 
 ## Intention
 
-Un multi-effet de destruction joue a la main : un grand pad XY partage en 10 zones d'effets qui se fondent les unes dans les autres. Le pad contient tout : la position regle aussi chaque effet, rien a regler a cote. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
+Un multi-effet de destruction joue a la main : un grand pad XY partage en 11 zones d'effets qui se fondent les unes dans les autres. Le pad contient tout : la position regle aussi chaque effet, rien a regler a cote. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
 
 ## References d'ecoute
 
@@ -20,11 +20,11 @@ Un multi-effet de destruction joue a la main : un grand pad XY partage en 10 zon
 
 - Entree stereo (mono accepte).
 - Le point (X, Y) donne a chaque zone un dosage (0 a 1), un balayage et une profondeur : l'angle choisit l'effet, la distance fait entrer l'effet (plein a 0,20 du centre) puis le pousse vers l'extreme jusqu'au bord. Centre = son propre. Entre deux zones voisines, les deux effets jouent ensemble. Point lisse (30 ms), dosages en rampe par paquets de 32 echantillons.
-- Zones, dans le sens des aiguilles d'une montre depuis le haut : Stretch, Gate, Filtre, Stutter, Crush, Stretch 2, Disto, Gate 2, Filtre + Disto, Stutter 2. Les doubles sont regles autrement et ont d'autres voisins, donc d'autres melanges.
-- Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stutter 2 -> Stretch -> Stretch 2 -> Disto -> Filtre + Disto -> Filtre -> Crush -> Gate -> Gate 2.
+- Zones, dans le sens des aiguilles d'une montre depuis le haut : Stretch, Gate, Filtre, Delai, Stutter, Crush, Stretch 2, Disto, Gate 2, Filtre + Disto, Stutter 2. Les doubles sont regles autrement et ont d'autres voisins, donc d'autres melanges.
+- Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stutter 2 -> Stretch -> Stretch 2 -> Disto -> Filtre + Disto -> Filtre -> Delai -> Crush -> Gate -> Gate 2.
 - Mix avec le son d'origine, Sortie, puis limiteur de securite (plafond doux a 0 dBFS, aucune valeur non finie).
 - Latence : nulle.
-- Cale au tempo : Stutter, Stretch et Gate suivent la position de l'hote. Position absente : horloge interne au tempo de l'hote, sinon 120.
+- Cale au tempo : Stutter, Stretch et Gate suivent (le Delai est libre, en Hz) la position de l'hote. Position absente : horloge interne au tempo de l'hote, sinon 120.
 
 ## Reglages en facade
 
@@ -54,10 +54,11 @@ centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans l
 | Disto | drive 3 -> 40 dB | caractere : douce -> asymetrique -> repli |
 | Filtre + Disto | drive 6 -> 36 dB, resonance | coupure 150 Hz -> 6 kHz |
 | Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
+| Delai (court, libre) | feedback 30 -> 97 % : du flanger fige a la resonance qui chante | frequence 40 Hz -> 2 kHz (temps 25 -> 0,5 ms), la note de la resonance |
 
 Visuel : l'image du pad subit les memes effets, au meme dosage, dans le meme ordre et cale au tempo (Crush pixelise,
 Stretch etire une tranche figee, Stutter repete en mosaique ou en bandes, Gate clignote, Filtre floute, detoure ou ne
-garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli). Le reste de la fenetre suit plus legerement.
+garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Delai resonne en tunnel de copies emboitees). Le reste de la fenetre suit plus legerement.
 
 ## Cas limites
 
@@ -69,6 +70,7 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli). Le 
 
 ## Qualite attendue
 
+- Delai : feedback sature dans la boucle (tanh) et coupe-haut a 9 kHz : il chante sans jamais s'emballer.
 - Repliement : les deux Disto (tanh, repli) et le Crush en creent. Le crush le veut (c'est son son). Les Disto : SUPPOSE suréchantillonnage 2x dans le plugin, pas dans le prototype.
 - Charge : prototype a environ 1/14 du temps reel sur un coeur en JavaScript. Cible plugin : moins de 15 % d'un coeur.
 - Latence : nulle.
@@ -91,6 +93,6 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli). Le 
 ## Questions ouvertes
 
 - SUPPOSE : le nom Derive (dossier `derive`). A changer avant la premiere sortie si YoY veut un autre nom.
-- SUPPOSE : la carte a 10 zones et l'ordre des voisins (voir Signal). YoY a demande des doubles de Stretch, Gate, Stutter et un Filtre et une Disto separes ; Filtre + Disto est garde. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
+- SUPPOSE : la carte a 10 zones et l'ordre des voisins (voir Signal). YoY a demande des doubles de Stretch, Gate, Stutter et un Filtre et une Disto separes ; Filtre + Disto est garde. Puis un Delai court resonant, place entre Filtre et Stutter. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
 - A DECIDER (commun) : la charte interdit les degrades, or le pad en couleurs degradees est l'idee du plugin. A proposer en PR `commun:` (un pad de zones dans `droz::ui`) avant de faire l'interface JUCE.
 - SUPPOSE : niveaux non compenses entre zones (de -3,4 dB pour Gate a +3,8 dB pour Stutter sur la boucle de test). A equilibrer a l'oreille.

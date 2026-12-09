@@ -42,3 +42,7 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   Gate 2, Stutter 2 (meme effet, reglages a l'autre axe ou autre caractere, autres voisins), Filtre seul
   (passe-bas/bande/haut fondus) et Disto seule (douce, asymetrique, repli). Filtre + Disto garde. 10 zones de 36 degres.
   Les doubles partagent la teinte de leur famille.
+- 2026-12-09, prototype 0.5 : Delai court a feedback (filtre en peigne), demande de YoY. 11 zones. Frequence 40 Hz a
+  2 kHz en tournant, feedback 30 a 97 % en profondeur. Temps lisse en log (15 ms), tanh et coupe-haut dans la boucle,
+  droite decalee de 0,6 %. Mesure : 283 Hz demandes, 281 Hz entendus (autocorrelation sur bruit). Place entre Filtre
+  (resonances qui se croisent) et Stutter (roulements qui sonnent comme des notes).

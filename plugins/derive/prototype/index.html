@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Droz Derive, prototype</title>
-<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en dix zones colorees (deux stretch, deux stutter, deux gate, crush, filtre, disto, filtre et disto). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
+<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en onze zones colorees (deux stretch, deux stutter, deux gate, crush, filtre, disto, filtre et disto, delai court resonant). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE : un plugin Droz, sobre, sombre, technique ; on joue, on ne lit pas.
    IDEA : la facade d'un plugin, avec le pad XY comme surface de jeu.
-   PICTURE : le pad, grand, ses 10 zones teintees autour d'un centre propre, le point orange.
+   PICTURE : le pad, grand, ses 11 zones teintees autour d'un centre propre, le point orange.
    COLOUR and TYPE : charte Droz (fond #0E0F11, orange #FF5B1F, 8 teintes de pistes), Lexend Exa + Hanken Grotesk.
    LAYOUT : en-tete, pad a gauche et dosages a droite, transport, reglages des zones dessous ; empile sous 760px. */
 :root{color-scheme:dark;--bg:#0e0f11;--panel:#22262b;--line:#3a4047;--dim:#8e979f;--text:#eceff1;--accent:#ff5b1f}
@@ -61,7 +61,7 @@ body.drag .depot{display:grid}
 <script src="derive-visuel.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.4</span></header>
+<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.5</span></header>
 <main>
   <div class="jeu">
     <div class="padbox" id="padbox"><canvas id="pad" aria-label="Pad XY : promene le point pour glitcher le son"></canvas></div>

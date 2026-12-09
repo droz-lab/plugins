@@ -59,13 +59,14 @@ class Svf {
 }
 
 // ---------------------------------------------------------------------------------------------
-// La carte : 10 zones autour d'un centre propre. Certains effets sont la deux fois, regles autrement et places
+// La carte : 11 zones autour d'un centre propre. Certains effets sont la deux fois, regles autrement et places
 // ailleurs : ils n'ont pas les memes voisins, donc pas les memes melanges.
 // type = la classe d'effet ; teinte = indice dans les 8 couleurs de pistes de droz::ui (meme famille, meme teinte).
 const ZONES = [
   { id: 'stretch', type: 'stretch', nom: 'Stretch', teinte: 0 },
   { id: 'gate', type: 'gate', nom: 'Gate', teinte: 6 },
   { id: 'filtre', type: 'filtre', nom: 'Filtre', teinte: 1 },
+  { id: 'delai', type: 'delai', nom: 'Delai', teinte: 2 },
   { id: 'stutter', type: 'stutter', nom: 'Stutter', teinte: 7 },
   { id: 'crush', type: 'crush', nom: 'Crush', teinte: 4 },
   { id: 'stretch2', type: 'stretch', nom: 'Stretch 2', teinte: 0 },
@@ -76,7 +77,7 @@ const ZONES = [
 ];
 ZONES.forEach((z, i) => { z.angle = 90 - i * 360 / ZONES.length; });
 // Ordre de la chaine : repetitions d'abord, puis couleur du son, puis decoupe rythmique a la fin.
-const ORDRE = ['stutter', 'stutter2', 'stretch', 'stretch2', 'disto', 'filtredisto', 'filtre', 'crush', 'gate', 'gate2'];
+const ORDRE = ['stutter', 'stutter2', 'stretch', 'stretch2', 'disto', 'filtredisto', 'filtre', 'delai', 'crush', 'gate', 'gate2'];
 const Z = {}; ZONES.forEach((z, i) => { Z[z.id] = i; });
 
 // Le centre est propre. La distance au centre fait entrer l'effet (dosage), puis le pousse vers l'extreme
@@ -133,6 +134,9 @@ const REGLAGES = {
   disto: (u, b) => ({ drive: lin(3, 40, b), caractere: u01(u) }),
   // Filtre + Disto : en tournant la coupure, en profondeur le drive et la resonance
   filtredisto: (u, b) => ({ coupure: expo(150, 6000, u01(u)), drive: lin(6, 36, b), reso: b }),
+  // Delai : tres court, libre (pas cale au tempo). En tournant sa frequence (la note de la resonance),
+  // en profondeur le feedback : d'un leger flanger fige a une resonance tonale qui chante
+  delai: (u, b) => ({ freq: expo(40, 2000, u01(u)), feedback: lin(0.3, 0.97, Math.sqrt(b)) }),
   // Crush : en profondeur les bits tombent, en tournant la frequence d'echantillonnage
   crush: (u, b) => ({ bits: lin(10, 1.5, b), rate: expo(12000, 500, u01(u)) }),
 };
@@ -148,6 +152,7 @@ const DECRIRE = {
   disto: (s) => `${FORMES[Math.min(2, Math.floor(s.caractere * 3))]}, ${sg(s.drive, ' dB')}`,
   filtredisto: (s) => `${hz(s.coupure)}, ${sg(s.drive, ' dB')}`,
   crush: (s) => `${s.bits.toFixed(1)} bits, ${hz(s.rate)}`,
+  delai: (s) => `${hz(s.freq)} (${(1000 / s.freq).toFixed(1)} ms), feedback ${pc(s.feedback)}`,
 };
 const decrire = (i, s) => DECRIRE[ZONES[i].type](s);
 
@@ -366,6 +371,34 @@ class Saturation {
   }
 }
 
+/** Delai court a feedback (filtre en peigne) : la frequence donne la note de la resonance (temps = 1/f),
+    le feedback la fait sonner. Temps lisse (pas de zipper quand on balaie), sature dans la boucle (jamais
+    d'emballement), coupe-haut doux dans la boucle, droite un peu decalee pour l'ouverture stereo. */
+class Delai {
+  constructor(sr) { this.sr = sr; this.memoire = true; this.buf = new Ring(Math.ceil(sr * 0.05) + 8); this.f = [new Svf(), new Svf()]; this.reset(); }
+  reset() { this.buf.clear(); this.t = 0; this.d = 0; this.fb = 0; this.f[0].reset(); this.f[1].reset(); }
+  process(L, R, n, k, freq, feedback) {
+    const sr = this.sr, cible = clamp(sr / freq, 4, this.buf.size - 8), a = 1 - Math.exp(-1 / (0.015 * sr));
+    if (this.d === 0) this.d = cible;
+    const gh = Math.tan(PI * Math.min(9000, sr * 0.42) / sr);
+    for (let i = 0; i < n; i++) {
+      const w = k[i];
+      // le temps glisse en log (balayage sans marches), le feedback suit le dosage
+      this.d = Math.exp(Math.log(this.d) + a * (Math.log(cible) - Math.log(this.d)));
+      this.fb += a * (feedback * w - this.fb);
+      const comp = Math.sqrt(1 - this.fb * 0.95);
+      const inL = L[i], inR = R[i];
+      const dl = this.buf.read(0, this.t - this.d), dr = this.buf.read(1, this.t - this.d * 1.006);
+      const fl = this.f[0].tick(dl, gh, 1.2), fr = this.f[1].tick(dr, gh, 1.2);
+      const yl = inL + this.fb * Math.tanh(fl), yr = inR + this.fb * Math.tanh(fr);
+      this.buf.write(this.t, yl, yr);
+      const wet = Math.min(1, w * 4);
+      L[i] = inL + (yl * comp - inL) * wet; R[i] = inR + (yr * comp - inR) * wet;
+      ++this.t;
+    }
+  }
+}
+
 /** Crush : le coeur de CCB Crush (CrushProcessor.cpp) : anti-repliement dose, echantillonneur-bloqueur
     a horloge fractionnaire, quantification "mid-rise", reconstruction. k va de 16 bits / frequence de
     l'hote vers les reglages de la zone. */
@@ -432,7 +465,7 @@ class Gate {
 
 // ---------------------------------------------------------------------------------------------
 /** Le plugin entier : la chaine, la carte, le lissage, le niveau de securite. Aucune latence. */
-const CLASSES = { stretch: Stretch, stutter: Stutter, gate: Gate, filtre: Filtre, disto: Saturation, filtredisto: Disto, crush: Crush };
+const CLASSES = { stretch: Stretch, stutter: Stutter, gate: Gate, filtre: Filtre, disto: Saturation, filtredisto: Disto, crush: Crush, delai: Delai };
 class DeriveEngine {
   constructor(sr) {
     this.sr = sr;
@@ -492,6 +525,7 @@ class DeriveEngine {
         case 'disto': e.process(L, R, m, k, s.drive, s.caractere); break;
         case 'filtredisto': e.process(L, R, m, k, s.coupure, s.drive, s.reso); break;
         case 'crush': e.process(L, R, m, k, s.bits, s.rate); break;
+        case 'delai': e.process(L, R, m, k, s.freq, s.feedback); break;
       }
     }
     // mix, sortie, securite

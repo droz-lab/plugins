@@ -9,7 +9,7 @@ const D = G.Derive;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const toile = () => { const c = document.createElement('canvas'); return { c, g: c.getContext('2d') }; };
 const filtreOk = (() => { try { const g = document.createElement('canvas').getContext('2d'); g.filter = 'blur(1px)'; return g.filter === 'blur(1px)'; } catch (e) { return false; } })();
-const ORDRE = ['stutter', 'stutter2', 'stretch', 'stretch2', 'disto', 'filtredisto', 'filtre', 'crush'];
+const ORDRE = ['stutter', 'stutter2', 'stretch', 'stretch2', 'disto', 'filtredisto', 'filtre', 'delai', 'crush'];
 const idx = (id) => D.ZONES.findIndex((z) => z.id === id);
 
 class Visuel {
@@ -153,6 +153,23 @@ class Visuel {
     const j = k * s.drive / 36 * 4 * dpr;
     B.g.drawImage(this.A.c, (Math.random() - 0.5) * j, (Math.random() - 0.5) * j);
     B.g.filter = 'none';
+    this.tour();
+  }
+
+  // Delai : l'image resonne en tunnel. Copies emboitees, d'autant plus nombreuses et presentes que le
+  // feedback monte ; leur ecart suit la frequence (grave = ecart large, aigu = anneaux serres qui vibrent)
+  delai(k, s, e, ppq, t, cx, cy, dpr) {
+    if (k < 0.01) return;
+    const S = this.S, B = this.B;
+    B.g.drawImage(this.A.c, 0, 0);
+    const fb = s.feedback * k, n = Math.round(2 + 10 * fb * fb);
+    const pas = 0.03 + 0.17 * (1 - Math.log(s.freq / 40) / Math.log(50));
+    const vib = 1 + 0.004 * Math.sin(t * Math.min(60, s.freq / 8));
+    for (let i = 1; i <= n; i++) {
+      const z = Math.pow(1 - pas, i) * vib, o = S * (1 - z) / 2;
+      B.g.globalAlpha = Math.pow(fb, i * 0.7) * 0.45;
+      B.g.drawImage(this.A.c, o, o, S * z, S * z);
+    }
     this.tour();
   }
 
