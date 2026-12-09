@@ -1023,7 +1023,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
             rangee = &g.rangees[static_cast<size_t> (i)];
     if (rangee == nullptr)
         return;
-    // Sur une portee ou son nom : elle est affichee, ses reglages dans le cadre du bas, chef comme pupitre (etape AB2,
+    // Sur une portee ou son nom : elle est affichee, ses reglages dans le panneau de sa roue (etape CC), chef comme pupitre (etape AB2,
     // question 1 du 05/12, reponse a). Le role JOUE ne change jamais ici : seul le menu "joue" de l'en-tete le change.
     // Sur un pupitre, la portee affichee s'ouvre et les autres se replient (question 2). Une portee repliee : rien d'autre.
     if (isEnabled())

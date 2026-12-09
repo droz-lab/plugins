@@ -3,6 +3,31 @@
 Responsable : fx
 
 
+> Etape CC faite (09/12, chaine 8, tranche 2, Compost 0.1.48) : les voix en ligne (R8) et les suggestions discretes (R7).
+> R8 : le bandeau des motifs sous la partition disparait. Sous le nom de chaque voix, son menu de motifs (memes menus,
+> memes reglages, identifiants inchanges) et une roue ; la roue ouvre "Reglages · <voix> · <jeu>", un panneau flottant
+> sous sa ligne (au-dessus si la place manque) : curseur de motif crante, Plus, facade, avances, messages CC. Une autre
+> roue y passe, reclic ou "x" ferme ; vue seulement, pas dans l'etat. La partition passe de 362 a 506 points de haut a
+> 100 % (67 par voix sur sept). Une portee de moins de 46 points garde son nom seul (voix seule pour retrouver le menu).
+> R7 : plus de panneau sur la partition. Le selecteur passe a deux rangees (98 points) : en haut "SUGGESTIONS" de la case
+> selon la voix affichee (Accords et Nappe : 5 accords suggeres ; Basse, Arpege, Melodie, Contrechant : ses notes dans
+> la case, ecrites comme la portee, clic = l'entendre, "+N" ; Batterie : ses frappes et leur nombre), puis duree, motif,
+> saisie et "x" de la case ; dessous la palette d'accords. Relecture par un second agent (9 points) : octave des notes
+> (La4 anglo-saxon -> nom de la portee), panneau de la voix qui passait devant la banque et la grille a chaque tic,
+> tests adaptes qui ne mesuraient plus rien (AK, interface, WB : la roue s'ouvre avant de mesurer), etat de la case faux
+> pour notes et frappes, puces pas refaites aux notes communes, notes coupees sans "+N" : corriges. Laisse : le curseur
+> du panneau sans intitule (le titre dit "densite", "jeu"...). Pas de changement de son (interface seule, moteur et
+> processeur intacts) : pas de MP3. Test des 5 taches (PALIER-5.md section 8), refait par Claude en parcours (personne
+> la nuit), clics avant / apres : 1. tonalite et progression 4 / 4 ; 2. accord de la palette sur la case 2, deux fois
+> plus long 4 / 4, mais avant le panneau couvrait les notes sous la case et l'oeil allait de la case a la palette, apres
+> tout est dans le selecteur ; 3. batterie muette, melodie seule 2 / 2 ; 4. forme et refrain 3 / 3 ; 5. basse en
+> "Marchante" puis seule en grand 3 / 3, mais avant le menu etait dans le bandeau du bas (aller-retour), apres sur la
+> ligne de la basse. Reste a faire avec une vraie personne. Captures : avant `docs/captures-cc/avant-*` (0.1.47, ce sont
+> celles de CE2, identiques a CA), apres `docs/captures-cc/` (chef et pupitre a 75, 100, 150 %, reglages de la Melodie,
+> case avec accords, case avec notes). A noter : le test "liste : fx-mineur-plus, 8 cases en quatre sons" (rangG)
+> echoue seulement avec COMPOST_CAPTURE (chemin des captures, pas lance par Verdict) ; sans lien avec CC (liste non
+> touchee), pas verifie sur main. Suite : CD (presets utilisateur).
+>
 > Etape CA faite (09/12, chaine 8, tranche 2, Compost 0.1.47) : allegement, sans changement de son ni d'interface.
 > NOTES.md 71 -> 26 Ko : les etapes BA1 a BH et les resumes de la chaine 7 dans `JOURNAL-ETAPES-BA-BH.md`, ceux de la
 > chaine 6 a la fin de `JOURNAL-ETAPES-AA-AO.md`. FICHE.md 167 -> 136 Ko : l'historique des versions 0.0.3 a 0.1.21 dans

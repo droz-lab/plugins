@@ -78,6 +78,29 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
         });
     };
     addChildComponent (autresEmprunts);
+    // Etape CC : les notes de la tete qui ne tiennent pas, en menu (un choix fait entendre la note).
+    autresPuces.setTooltip (utf8 ("Les autres notes de la voix dans cette case, qui ne tiennent pas dans la rangée : un choix la fait entendre."));
+    autresPuces.setWantsKeyboardFocus (false);
+    autresPuces.setMouseClickGrabsKeyboardFocus (false);
+    autresPuces.onClick = [this]
+    {
+        juce::PopupMenu menu;
+        std::vector<int> hauteurs;
+        for (const auto& x : puces)
+            if (! x.bouton->isVisible())
+            {
+                hauteurs.push_back (x.hauteur);
+                menu.addItem (static_cast<int> (hauteurs.size()), x.texte, sorteTete == 1);
+            }
+        const int voix = roleTete == compost_plugin::partieBasse ? 0 : compost_plugin::voixTable - 1;
+        juce::Component::SafePointer<Selecteur> moi (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&autresPuces), [moi, hauteurs, voix] (int r)
+        {
+            if (moi != nullptr && r > 0 && r <= static_cast<int> (hauteurs.size()))
+                moi->processor.ecouterNote (voix, hauteurs[static_cast<size_t> (r - 1)]);
+        });
+    };
+    addChildComponent (autresPuces);
     panneau.setVisible (false); // etape CC : plus de panneau sur la partition (garde vide pour l'editeur)
 }
 
@@ -491,12 +514,19 @@ void Selecteur::suivreRole()
         return;
     const int vu = processor.roleAfficheVu();
     const auto numero = processor.tableAffichee().numero;
-    if (vu != roleTete || (sorteTete != 0 && numero != numeroTete))
+    if (vu != roleTete || (sorteTete != 0 && (numero != numeroTete || cleDesLignes() != cleTete)))
     {
         refairePuces();
         resized();
         repaint();
     }
+}
+
+juce::String Selecteur::cleDesLignes() const
+{
+    // Ce dont depend la ligne jouee d'une voix, en plus de la table : les notes communes tenues et la mesure.
+    return juce::String (valeur (processor, "communes")) + "/" + juce::String (valeur (processor, "communes_basse")) + "/"
+           + juce::String (processor.vuMesureNoires.load());
 }
 
 void Selecteur::refairePuces()
@@ -510,21 +540,23 @@ void Selecteur::refairePuces()
     sorteTete = vu == compost_plugin::partieAccords || vu == compost_plugin::partieNappe ? 0
               : (vu == compost_plugin::partieBatterie ? 2 : 1);
     puces.clear();
+    autresPuces.setVisible (false);
     for (auto& choix : enTete)
         choix.bouton->setVisible (sorteTete == 0);
     if (caseOuverte < 0 || sorteTete == 0 || notesDeCase == nullptr)
         return;
     auto notes = notesDeCase (vu, caseOuverte);
+    cleTete = cleDesLignes();
     if (sorteTete == 1)
-        std::sort (notes.begin(), notes.end());
-    const auto& noms = PluginProcessor::nomsDesNotes();
-    for (const auto& [hauteur, nombre] : notes)
+        std::sort (notes.begin(), notes.end(), [] (const NoteDeCase& a, const NoteDeCase& b) { return a.hauteur < b.hauteur; });
+    for (const auto& note : notes)
     {
+        const int hauteur = note.hauteur, nombre = note.nombre;
         Puce x;
         x.hauteur = hauteur;
         x.nombre = nombre;
         if (sorteTete == 1)
-            x.texte = noms[((hauteur % 12) + 12) % 12] + juce::String (hauteur / 12 - 1); // octaves a la francaise : La3 = 440 Hz
+            x.texte = note.nom; // ecrit comme la portee (octaves a la francaise : La3 = 440 Hz, bemols selon le ton)
         else
             x.texte = nomDeFrappe (hauteur) + utf8 (" ×") + juce::String (nombre);
         x.bouton = std::make_unique<juce::TextButton>();
@@ -615,18 +647,28 @@ void Selecteur::resized()
                 cartes.removeFromLeft (4);
             }
         }
+        // Les notes ou frappes, a la largeur de leur nom ; celles qui ne tiennent pas : "+N" au bout (un menu).
         auto place = zoneEnTete;
+        int largeurs = 0;
+        for (const auto& x : puces)
+            largeurs += juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), x.texte)) + 18 + 4;
+        if (largeurs > place.getWidth() + 4)
+            autresPuces.setBounds (place.removeFromRight (44));
+        int cachees = 0;
         for (auto& x : puces)
         {
             const int l = juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), x.texte)) + 18;
-            const bool tient = place.getWidth() >= l;
+            const bool tient = cachees == 0 && place.getWidth() >= l;
             x.bouton->setVisible (tient);
+            cachees += tient ? 0 : 1;
             if (tient)
             {
                 x.bouton->setBounds (place.removeFromLeft (l));
                 place.removeFromLeft (4);
             }
         }
+        autresPuces.setButtonText ("+" + juce::String (cachees));
+        autresPuces.setVisible (cachees > 0);
     }
 
     libelleEnTete = zone.removeFromLeft (libelleSelecteur);
@@ -737,7 +779,18 @@ void Selecteur::paint (juce::Graphics& g)
         const int vu = roleTete;
         juce::String nom = utf8 ("Case ") + juce::String (caseOuverte + 1);
         nom << (sorteTete == 0 ? utf8 (" · accords") : sorteTete == 1 ? utf8 (" · notes de ") + utf8 (nomDePortee (vu)) : utf8 (" · frappes"));
-        intitule (zoneDetail, nom, detail());
+        juce::String etat;
+        if (sorteTete == 0)
+            etat = detail();
+        else
+        {
+            etat = sorteTete == 1 ? utf8 ("clic sur une note : l'entendre seule") : utf8 ("à lire : le patron les donne");
+            if (message.isNotEmpty())
+                etat = message;
+            else if (actuel.isNotEmpty())
+                etat << utf8 (" · accord gardé : ") << afficher (actuel);
+        }
+        intitule (zoneDetail, nom, etat);
         auto l = libelleCase;
         g.setFont (droz::ui::body (13.0f));
         g.setColour (c::dim);

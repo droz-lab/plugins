@@ -2614,6 +2614,7 @@ void retoursB()
                 if (auto* x = dynamic_cast<Crans*> (enfant); x != nullptr && x->getTooltip().startsWith ("Triades"))
                     menuSons = x;
             }
+            editeur->ouvrirReglages (partieAccords, true); // etape CC : le panneau de la voix ouvert ne touche pas le selecteur
             for (auto [l, h] : { std::pair { PluginEditor::largeurDefaut, PluginEditor::hauteurDefaut },
                                  std::pair { PluginEditor::largeurMin, PluginEditor::hauteurMin } })
             {
@@ -2627,12 +2628,13 @@ void retoursB()
                 bool tout = true;
                 auto& autres = sel.boutonAutresEmprunts();
                 for (auto* enfant : sel.getChildren())
-                    tout = tout && (enfant->isVisible() || enfant == &autres || autres.isVisible());
+                    tout = tout && (enfant->isVisible() || enfant == &autres || autres.isVisible()
+                                    || (enfant == &sel.boutonAutresPuces() && sel.sorteDeTete() == 0)); // etape CC : sans notes en tete
                 const bool separes = cycle != nullptr && ! cycle->getBounds().intersects (sel.getBounds())
                                      && editeur->contenuInterne().getLocalBounds().contains (sel.getBounds()) && cycle->getHeight() >= 200;
                 // Etape WB : le selecteur est un bandeau sous la partition, le cadre du bas reste (plus de double fenetre).
                 verifier (sel.isVisible() && sel.indice() == 1 && separes && menuSons != nullptr && menuSons->isVisible()
-                              && ! sel.getBounds().intersects (editeur->cadreDesMotifs()),
+                              && ! editeur->cadreDesMotifs().isEmpty() && ! sel.getBounds().intersects (editeur->cadreDesMotifs()),
                           "interface : selecteur en bandeau sous le cycle, au-dessus du cadre des motifs, sans recouvrement", juce::String (l) + " x " + juce::String (h));
                 if (l == PluginEditor::largeurDefaut)
                     verifier (tout, "interface : a la taille par defaut, tout le selecteur tient");
@@ -5815,7 +5817,8 @@ void etapeWB()
                 auto& g = editeur->glisseDuRole (r);
                 auto& menu = editeur->menuDuRole (r);
                 niveau = niveau && menu.isVisible() && editeur->roueDuRole (r).isVisible() && editeur->clipDuRole (r).isVisible()
-                         && menu.getBounds() == editeur->zoneDuRole (r) && ! g.isShowing() && g.getTooltip().isNotEmpty() && menu.getTooltip().isNotEmpty();
+                         && menu.getBounds() == editeur->zoneDuRole (r) && g.getParentComponent() == &editeur->panneauDesReglages()
+                         && ! editeur->panneauDesReglages().isVisible() && g.getTooltip().isNotEmpty() && menu.getTooltip().isNotEmpty();
             }
             niveau = niveau && cadre.isEmpty();
             // Dans l'ordre des portees, de haut en bas.
@@ -9505,9 +9508,10 @@ void etapeAK()
             {
                 p.afficherRole (role);
                 p.ouvrirPlus (role, true);
+                editeur->ouvrirReglages (role, true); // etape CC : les reglages de la voix dans le panneau de sa roue
                 editeur->adapter();
                 const auto cadre = editeur->cadreDesMotifs();
-                const bool bouton = editeur->boutonMessages().isVisible();
+                const bool bouton = editeur->boutonMessages().isVisible() && ! cadre.isEmpty();
                 if (role == partieBatterie || role == partieNappe || role == partieContrechant) // etape AN, AO : pas de messages pour la nappe ni le contrechant
                 {
                     ok = ok && ! bouton;
@@ -9519,7 +9523,8 @@ void etapeAK()
                 const bool montres = editeur->menuCourbeCC (role).isVisible() && editeur->menuNumeroCC (role).isVisible()
                                      && editeur->curseurDucking (role).isVisible() && editeur->boutonMessages().getButtonText() == "Retour"
                                      && editeur->menuCourbeCC (role).getTooltip().isNotEmpty() && editeur->curseurDucking (role).getTooltip().isNotEmpty()
-                                     && editeur->getLocalBounds().contains (editeur->curseurDucking (role).getBoundsInParent())
+                                     && editeur->panneauDesReglages().getLocalBounds().contains (editeur->curseurDucking (role).getBoundsInParent())
+                                     && editeur->panneauDesReglages().isVisible()
                                      && editeur->cadreDesMotifs().getHeight() <= cadre.getHeight() + 60;
                 if (role == partieMelodie && capture.isNotEmpty())
                     for (const float echelle : { 0.75f, 1.0f, 1.5f })
@@ -9533,6 +9538,7 @@ void etapeAK()
                 editeur->boutonMessages().onClick();
                 editeur->adapter();
                 const bool rendus = ! editeur->menuCourbeCC (role).isVisible() && editeur->cadreDesMotifs() == cadre;
+                editeur->ouvrirReglages (role, false);
                 ok = ok && bouton && caches && montres && rendus;
                 detail << role << ":" << static_cast<int> (bouton) << static_cast<int> (caches) << static_cast<int> (montres) << static_cast<int> (rendus) << " ";
             }
@@ -13571,7 +13577,8 @@ void etapeCC()
                 detail << nomDePortee (r) << " " << b.toString() << " ; ";
             }
         }
-        const bool sansBandeau = editeur->cadreDesMotifs().isEmpty() && ! editeur->glisseDuRole (partieAccords).isShowing()
+        const bool sansBandeau = editeur->cadreDesMotifs().isEmpty() && ! editeur->panneauDesReglages().isVisible()
+                                 && editeur->glisseDuRole (partieAccords).getParentComponent() == &editeur->panneauDesReglages()
                                  && sel.getY() - zc.getBottom() <= 2 * droz::ui::metrics::gap;
         verifier (menus == 7 && fautes == 0 && sansBandeau,
                   "etape CC : le menu de motifs et la roue sous le nom de chaque voix, plus de bandeau sous la partition",

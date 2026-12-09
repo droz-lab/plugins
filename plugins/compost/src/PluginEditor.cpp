@@ -748,7 +748,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Etape CC (R7) : la tete du selecteur montre ce que la voix affichee joue dans la case (notes ou frappes).
     selecteur.notesDeCase = [this] (int role, int indice)
     {
-        std::vector<std::pair<int, int>> notes;
+        std::vector<Selecteur::NoteDeCase> notes;
         const auto& t = processor.tableAffichee();
         if (t.cases <= 0 || t.cases > compost_plugin::casesMax)
             return notes;
@@ -757,11 +757,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             const int k = juce::jlimit (0, t.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
             if (compost_plugin::caseDuCycle (t, k) != indice)
                 continue;
-            auto it = std::find_if (notes.begin(), notes.end(), [&n] (const auto& x) { return x.first == n.hauteur; });
+            auto it = std::find_if (notes.begin(), notes.end(), [&n] (const auto& x) { return x.hauteur == n.hauteur; });
             if (it != notes.end())
-                ++it->second;
+                ++it->nombre;
             else
-                notes.push_back ({ static_cast<int> (n.hauteur), 1 });
+                notes.push_back ({ static_cast<int> (n.hauteur), 1, compost_plugin::portee::nom (n.lettre, n.alteration, n.octave) });
         }
         return notes;
     };

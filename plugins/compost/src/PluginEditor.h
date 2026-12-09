@@ -250,7 +250,7 @@ public:
     (Accords, Basse, Arpege, Melodie, Batterie en portee de percussion). Chaque portee montre ce que le role joue
     vraiment sur le cycle (Portee.h, ligneJouee) : les notes a leur date, un trait pour leur duree. Le chiffrage est
     au-dessus de la premiere portee, la case jouee est en orange, un trait orange suit la lecture. Cliquer une portee
-    ou son nom l'affiche : ses reglages dans le cadre du bas (PluginProcessor::afficherRole, etape AA), chef comme pupitre ;
+    ou son nom l'affiche : ses reglages dans le panneau de sa roue, etape CC (PluginProcessor::afficherRole, etape AA), chef comme pupitre ;
     le role joue par la piste (marque orange) ne se change que par le menu "joue" de l'en-tete (etape AB2). Clic sur une case : on entend
     son accord, et sur un chef "clic" recoit l'indice dans le cycle (le selecteur s'ouvre) ; clic sur un chiffrage : la
     meme chose sans changer de role ; clic sur une note : on l'entend seule. A gauche de chaque portee : son nom, le
@@ -552,7 +552,8 @@ public:
     juce::String textePuce (int k) const { return k >= 0 && k < nbPuces() ? puces[static_cast<size_t> (k)].texte : juce::String(); }
     juce::Button* boutonPuce (int k) const { return k >= 0 && k < nbPuces() ? puces[static_cast<size_t> (k)].bouton.get() : nullptr; }
     // Les notes (ou frappes General MIDI) qu'une voix joue dans une case, avec leur nombre : donne par l'editeur (Cycle).
-    std::function<std::vector<std::pair<int, int>> (int role, int indice)> notesDeCase;
+    struct NoteDeCase { int hauteur = 0, nombre = 0; juce::String nom; }; // nom ecrit comme la portee (La3 = 440 Hz)
+    std::function<std::vector<NoteDeCase> (int role, int indice)> notesDeCase;
     void suivreRole(); // minuterie de l'editeur : la voix affichee ou la partition ont change, la tete suit
 
     // Tests et capture : ce que montre le bandeau.
@@ -627,6 +628,9 @@ private:
     std::vector<Puce> puces;
     int sorteTete = 0, roleTete = -1;
     std::uint32_t numeroTete = 0;
+    juce::String cleTete; // reglages dont depend la ligne d'une voix (notes communes, mesure)
+    juce::TextButton autresPuces; // "+N" : les notes qui ne tiennent pas dans la tete
+    juce::String cleDesLignes() const;
     void refairePuces();
     juce::Rectangle<int> libelleTete, libelleCase;
     juce::String afficher (const juce::String& classique) const; // ecriture choisie (reglage "chiffrage")
@@ -637,6 +641,7 @@ private:
     juce::TextButton autresEmprunts; // etape BA4 : "+N", les emprunts qui ne tiennent pas dans la rangee, en menu
 public:
     juce::Button& boutonAutresEmprunts() noexcept { return autresEmprunts; } // tests
+    juce::Button& boutonAutresPuces() noexcept { return autresPuces; }       // tests (etape CC)
 private:
     juce::TextEditor saisie;
     // Etape Y (PALIER-4.md 4.6) : "Duree de cet accord" et "Motif de cet accord", pour la case ouverte.
@@ -1177,7 +1182,7 @@ private:
     std::array<std::unique_ptr<juce::ShapeButton>, compost_plugin::nbRoles> roues;
     PanneauFlottant panneauVoix;
     juce::TextButton fermerVoix;
-    bool reglagesOuverts = false;
+    bool reglagesOuverts = false, voixEnAvant = false;
     void placerPanneauVoix(); // sous la ligne de la voix affichee (apres Cycle::replacer)
 public:
     juce::Button& roueDuRole (int role) noexcept { return *roues[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }

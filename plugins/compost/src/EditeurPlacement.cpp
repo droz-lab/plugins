@@ -496,7 +496,10 @@ void PluginEditor::placerPanneauVoix()
     panneauVoix.setVisible (montre);
     cadre = {};
     if (! montre)
+    {
+        voixEnAvant = false;
         return;
+    }
     const auto zc = cycle.getBounds();
     const int h = panneauVoix.getHeight(), l = panneauVoix.getWidth();
     const int x = juce::jlimit (zc.getX(), juce::jmax (zc.getX(), zc.getRight() - l), z.getX());
@@ -504,7 +507,18 @@ void PluginEditor::placerPanneauVoix()
     if (y + h > zc.getBottom())
         y = juce::jmax (zc.getY(), z.getY() - 28 - h); // au-dessus du nom
     panneauVoix.setTopLeftPosition (x, y);
-    panneauVoix.toFront (false);
+    if (! voixEnAvant)
+    {
+        // Par-dessus la partition (une fois, a l'ouverture) ; la banque, la grille, les Preferences et le Preset restent
+        // au-dessus de lui.
+        panneauVoix.toFront (false);
+        for (juce::Component* x2 : { static_cast<juce::Component*> (&banque), static_cast<juce::Component*> (&panneauGrille),
+                                     static_cast<juce::Component*> (&panneauPrefs),
+                                     static_cast<juce::Component*> (&panneauPreset) })
+            if (x2->isVisible())
+                x2->toFront (false);
+        voixEnAvant = true;
+    }
     cadre = panneauVoix.getBounds();
 }
 
