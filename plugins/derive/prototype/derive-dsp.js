@@ -118,8 +118,9 @@ const FORMES = ['Douce', 'Asymetrique', 'Repli'];
 const REGLAGES = {
   // Stretch : en profondeur le gel accelere, en tournant le grain monte
   stretch: (u, b) => ({ rate: cran([1, 0.5, 0.25, 0.125], b), grain: expo(6, 300, u01(u)) }),
-  // Stretch 2 : en profondeur le grain monte jusqu'au metal, en tournant le rythme change (triolets compris)
-  stretch2: (u, b) => ({ rate: cran([0.5, 1 / 3, 0.25, 1 / 6, 0.125], u01(u)), grain: expo(25, 500, b) }),
+  // Stretch 2 : en profondeur le grain monte (de repetitions graves a un bourdon, sans aller au metal aigu),
+  // en tournant le rythme change (triolets compris)
+  stretch2: (u, b) => ({ rate: cran([0.5, 1 / 3, 0.25, 1 / 6, 0.125], u01(u)), grain: expo(8, 140, b) }),
   // Gate : en profondeur le hachage accelere, en tournant le motif change
   gate: (u, b) => ({ division: cran([0.5, 0.25, 1 / 6, 0.125], b), motif: MOTIF_CODE[Math.round((u + 1) * 2)], duree: 0.5 }),
   // Gate 2 : regulier ; en tournant la vitesse, en profondeur les coups deviennent courts et secs

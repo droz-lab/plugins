@@ -51,3 +51,4 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   toute sa plage entre -50 % et +50 % de la zone (dosage >= 66 %), plage etendue a 0,4 - 60 ms (resonance puis echo),
   lissage du temps passe de 15 a 60 ms pour entendre la note glisser. Lecon : un reglage balaye par l'angle doit
   faire sa course dans le coeur de la zone, pas jusqu'aux bords.
+- 2026-12-09 : Stretch 2 juge "moche, trop aigu" par YoY. Grain ramene de 25-500 Hz a 8-140 Hz.
