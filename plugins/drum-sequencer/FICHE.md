@@ -1,0 +1,72 @@
+# Fiche : Droz Drum Sequencer
+
+<!--
+Signé Zomban & Opus. Le comportement de référence est le prototype web (prototype-grille.html, 0.0.63) :
+le moteur C++ en est un portage, vérifié identique par les tests (empreintes de 8 mesures par style).
+-->
+
+## Intention
+
+Une boîte à rythme générative : on choisit un style (trap, house, techno, drum & bass, rock...), elle écrit un groove complet de 12 pistes dans l'esprit du style, le joue calé sur le DAW et l'envoie en MIDI vers un drum rack. On le fait muter (dose 1 à 5, intensité visée) et on le sculpte avec quatre gestes (densité, complexité, symétrie, énergie). Il sert en compo et en live : trouver vite un groove carré mais pas ennuyeux, avec des variations et des fills toujours différents.
+
+## References d'ecoute
+
+- XO (XLN) : on prend le séquenceur 8 pistes à vélocité par pas, les mini-patterns à glisser, la clarté. On ne prend pas la carte des sons (la synthèse viendra en V2).
+- Wavgrind : on prend l'équilibre entre complexité et simplicité, le « carré mais vivant ». On ne prend pas le moteur audio.
+- XLN Life : on prend les contrôles organiques (densité, complexité, énergie). On ne prend pas le découpage d'audio.
+
+## Signal
+
+- Entrée : aucune (ni audio, ni MIDI utilisé).
+- Réglages -> moteur (grooves écrits par style, recombinés par temps, gestes, hat 2 à modes, contretemps snare/clap, anticipations du kick, dialogue entre pistes) -> deux parties A et B de 16 pas.
+- Lecture : position et tempo de l'hôte lus à chaque bloc. Forme du cycle de 4 mesures (AABA...), calques variation et fill tirés par mesure (graine propre à chaque fill joué), swing, humain et toucher du style, probabilités.
+- Sortie MIDI : un seul canal (10 par défaut), une note par piste (kick 36, snare 38, charley 42, open hat 46...), notes courtes. Rolls joués en coups rapprochés.
+- Sortie audio : stéréo, silencieuse sauf si Écoute est allumée (batterie d'esquisse, volume lissé, limiteur tanh).
+- Latence : nulle. Calé au tempo : oui, ne joue que quand l'hôte joue.
+
+## Reglages en facade
+
+Derrière : forme, var et fill par mesure, fills et leur longueur, dose de mutation et bouton Muter, humain, coupure par piste, canal MIDI, écoute et son volume, taille de la fenêtre.
+
+| id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
+|---|---|---|---|---|
+| `style` | Style | 34 styles en V1 | Trap | tout le groove est réécrit dans l'esprit du style |
+| `intensite` | Intensité | 1 à 5 | 3 | du groove nu (1) au groove chargé (5) |
+| `densite` | Densité | 0 à 100 % | 50 | les coups doux tombent d'abord ; en haut les hats se remplissent |
+| `complexite` | Complexité | 0 à 100 % | 40 | rolls, décalages, anticipations ; en bas, vraiment simple |
+| `symetrie` | Symétrie | 0 à 100 % | 60 | en haut la 2e moitié de la mesure rejoue la 1re ; en bas elle s'en écarte |
+| `energie` | Énergie | 0 à 100 % | 50 | vélocités, open hats, accents ; en bas plus d'open hat |
+| `variation` | Variation | 0 à 100 % | 50 | plus de notes ajoutées, retirées ou roulées dans les mesures Var, coups probables plus présents |
+| `swing` | Swing | 50 à 75 % | 52 | les doubles croches paires reculent (50 = droit) |
+
+## Cas limites
+
+- Silence en entree, puis reprise du son : sans objet, pas d'entrée. À l'arrêt de l'hôte, plus aucune note, un note-off par piste.
+- Niveau d'entree a 0 dBFS, reglages au maximum : sans objet pour le MIDI. L'écoute passe par un limiteur, sortie toujours finie.
+- Transport arrete, boucle, saut de position, changement de tempo : chaque coup est une fonction de la position, donc une boucle rejoue exactement la même chose ; saut ou boucle = note-off de toutes les pistes puis reprise à la position. Tempo ou position absents : rien ne joue. Tempos extrêmes (20 à 999) : aucune note bloquée.
+- Automation rapide d'un reglage : le groove est regénéré dans le bloc (sans allocation) ; changer de style envoie d'abord les note-off de l'ancien kit.
+- 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : mêmes notes au même échantillon quelle que soit la taille de bloc.
+
+## Qualite attendue
+
+- Repliement : aucun traitement non linéaire dans le chemin MIDI. L'écoute (oscillateurs simples, bruit filtré, tanh) sert à entendre le groove, pas à être enregistrée.
+- Charge : quelques dizaines de microsecondes par regénération, négligeable en lecture.
+- Latence : nulle.
+- Déterminisme : même style, mêmes réglages, même graine, même position = mêmes notes, à l'écoute comme à l'export.
+
+## Comment on verifie
+
+- `drum-sequencer_moteur` : 8 mesures identiques au prototype pour chaque style, déterminisme, gestes et intensité qui agissent, fills différents à chaque passage, mutation.
+- `drum-sequencer_plugin` : notes sur le canal 10, note-off à l'arrêt, boucle qui rejoue la même chose, mêmes notes en blocs de 64 et 512, piste coupée, tempos extrêmes, rendu WAV d'écoute (Trap et House).
+- Tests communs et pluginval niveau 5.
+- À l'oreille : dans Bitwig ou Ableton, un drum rack derrière (Ableton : MIDI From = la piste du plugin, puis le nom du plugin, pas Post FX). Boucle de 4 mesures : le groove ne bouge pas, les fills changent à chaque passage.
+
+## Hors perimetre
+
+Cette version 0.1 ne fait pas encore : la synthèse des sons (V2), l'édition des pas à la souris, les mémoires et la bascule, les courbes CC et le pitch, le glisser d'un clip MIDI vers le DAW, l'arc, l'évolution, les mesures impaires et le ternaire (styles ternaires et aksak), le style par groupe de pistes, l'import de groove, les pistes ajoutées. Tout cela existe dans le prototype et arrive par étapes.
+
+## Questions ouvertes
+
+- SUPPOSE : canal MIDI 10 par défaut (batterie General MIDI) et notes General MIDI par piste ; à valider dans le drum rack de Zomban.
+- SUPPOSE : couleurs des pistes et des calques prises dans `droz::ui` (variation en bleu, fill en violet) ; les couleurs du prototype (kicks rouges, snares orange, variation cyan, évolution ambre) demandent une PR `commun:` sur l'habillage.
+- SUPPOSE : Écoute éteinte par défaut (le plugin est d'abord une source MIDI).

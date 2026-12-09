@@ -1,0 +1,247 @@
+// Tests du moteur (C++ pur). Lances par ctest sous le nom drum-sequencer_moteur.
+#include "moteur/Generateur.h"
+
+#include <cstdio>
+#include <string>
+
+namespace
+{
+int echecs = 0;
+
+void verifier (bool ok, const char* nom, const std::string& detail = {})
+{
+    std::printf ("  %s  %s %s\n", ok ? "OK   " : "ECHEC", nom, detail.c_str());
+    if (! ok)
+        ++echecs;
+}
+
+/** Empreintes du prototype web (0.0.62, graine 77, AABA, gestes par defaut, variation 50 %, fill en mesure 4) :
+    8 mesures jouees, 12 pistes, velocite / roll de chaque pas. Le moteur C++ doit donner exactement la meme chose. */
+constexpr uint32_t empreintesPrototype[] = {
+    0x1b026384u, // Trap
+    0x3a2738c0u, // Drill UK
+    0xbb0d24e7u, // Phonk
+    0x941f5e54u, // Boom bap
+    0x741b5d9cu, // Lo-fi
+    0x43632911u, // Hip-hop
+    0x790dee7bu, // House
+    0xf7c00750u, // Deep house
+    0xbf8ff00cu, // UK garage
+    0x363318f7u, // UK bass
+    0xdd718457u, // Dance
+    0xa56aee04u, // Techno
+    0xaca63e5du, // Dub techno
+    0x3c370a78u, // Minimal
+    0xd01f527bu, // Hard techno
+    0xba799857u, // Trance
+    0x6564bdb7u, // Progressive
+    0x5b7c1babu, // Psytrance
+    0x0ba1760bu, // Psydub
+    0xb07a7500u, // Dubstep
+    0x194f1261u, // Riddim
+    0x13421413u, // Halftime
+    0x7ca9b972u, // Drum & bass
+    0x1c8d3c04u, // Liquid
+    0x35801942u, // Jungle
+    0x479c0dd4u, // Breakbeat
+    0xbf321ca0u, // Rock
+    0x7e1204bcu, // Métal
+    0x626170aeu, // Funk
+    0x78428ba0u, // Afro house
+    0xbcd3d9deu, // Amapiano
+    0xd896667fu, // Dembow
+    0x0dd964b3u, // Afrobeat
+    0x31009447u, // Reggae one drop
+};
+
+uint32_t fnv (const std::string& s)
+{
+    uint32_t h = 0x811c9dc5u;
+    for (const unsigned char c : s)
+    {
+        h ^= c;
+        h *= 0x01000193u;
+    }
+    return h;
+}
+
+std::string jouer (const dds::Reglages& r, const dds::Calques& cq, int mesures)
+{
+    dds::Motif a, b;
+    dds::generer (r, a, b);
+    const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+    std::string t;
+    for (int bar = 0; bar < mesures; ++bar)
+        for (int v = 0; v < dds::nbPistes; ++v)
+        {
+            for (int s = 0; s < 16; ++s)
+            {
+                const auto c = dds::caseJouee (r, kit, cq, a, b, bar, s, v);
+                t += c.x.on ? " " + std::to_string (c.x.vel) + "/" + std::to_string (c.x.roll) : std::string (" .");
+            }
+            t += "\n";
+        }
+    return t;
+}
+
+int compter (const dds::Motif& m)
+{
+    int n = 0;
+    for (const auto& l : m.pistes)
+        for (const auto& p : l.pas)
+            n += p.on;
+    return n;
+}
+} // namespace
+
+int main()
+{
+    std::printf ("Drum Sequencer : tests du moteur\n");
+    const int nb = dds::catalogue().nb;
+    verifier (nb == static_cast<int> (sizeof (empreintesPrototype) / sizeof (uint32_t)), "catalogue",
+              std::to_string (nb) + " styles proposes en V1");
+
+    // 1. Identique au prototype, style par style.
+    int differents = 0;
+    std::string liste;
+    for (int i = 0; i < nb && i < static_cast<int> (sizeof (empreintesPrototype) / sizeof (uint32_t)); ++i)
+    {
+        dds::Reglages r;
+        r.style = i;
+        r.graine = 77;
+        r.variation = 0.5f;
+        if (fnv (jouer (r, {}, 8)) != empreintesPrototype[i])
+        {
+            ++differents;
+            liste += std::string (dds::styleDuRang (i).nom) + " ";
+        }
+    }
+    verifier (differents == 0, "prototype", differents == 0 ? "8 mesures identiques au prototype pour chaque style" : "differents : " + liste);
+
+    // 2. Determinisme : memes reglages = meme grille.
+    {
+        dds::Reglages r;
+        r.style = 3;
+        r.graine = 4242;
+        verifier (jouer (r, {}, 4) == jouer (r, {}, 4), "determinisme", "meme graine, meme lecture");
+        dds::Reglages r2 = r;
+        r2.graine = 4243;
+        verifier (jouer (r, {}, 4) != jouer (r2, {}, 4), "graine", "une autre graine change le groove");
+    }
+
+    // 3. Chaque style a un kick et des hats ou percus ; velocites valides.
+    {
+        bool ok = true;
+        std::string pb;
+        for (int i = 0; i < nb; ++i)
+            for (uint32_t g = 1; g < 40; g += 7)
+            {
+                dds::Reglages r;
+                r.style = i;
+                r.graine = g;
+                dds::Motif a, b;
+                dds::generer (r, a, b);
+                int kick = 0, autres = 0;
+                for (int s = 0; s < 16; ++s)
+                {
+                    kick += a.pistes[0].pas[s].on;
+                    for (int v = 4; v < 12; ++v)
+                        autres += a.pistes[v].pas[s].on;
+                    for (int v = 0; v < 12; ++v)
+                    {
+                        const auto& p = a.pistes[v].pas[s];
+                        if (p.on && (p.vel < 1 || p.vel > 127 || p.roll < 1 || p.roll > 6 || p.prob > 100))
+                            ok = false;
+                    }
+                }
+                if (kick == 0 || autres == 0)
+                {
+                    ok = false;
+                    pb = dds::styleDuRang (i).nom;
+                }
+            }
+        verifier (ok, "styles", ok ? "kick, hats ou percus, valeurs valides partout" : "probleme : " + pb);
+    }
+
+    // 4. Gestes : densite haute = plus de notes que densite basse (en moyenne sur les styles).
+    {
+        long bas = 0, haut = 0;
+        for (int i = 0; i < nb; ++i)
+            for (uint32_t g = 1; g < 20; g += 3)
+            {
+                dds::Reglages r;
+                r.style = i;
+                r.graine = g;
+                dds::Motif a, b;
+                r.densite = 0.05f;
+                dds::generer (r, a, b);
+                bas += compter (a);
+                r.densite = 0.95f;
+                dds::generer (r, a, b);
+                haut += compter (a);
+            }
+        verifier (haut > bas * 1.3, "densite", std::to_string (bas) + " notes a 5 %, " + std::to_string (haut) + " a 95 %");
+    }
+
+    // 5. Intensite : le niveau 5 est plus charge que le niveau 1.
+    {
+        long n1 = 0, n5 = 0;
+        for (int i = 0; i < nb; ++i)
+        {
+            dds::Reglages r;
+            r.style = i;
+            dds::Motif a, b;
+            r.intensite = 1;
+            dds::generer (r, a, b);
+            n1 += compter (a);
+            r.intensite = 5;
+            dds::generer (r, a, b);
+            n5 += compter (a);
+        }
+        verifier (n5 > n1, "intensite", std::to_string (n1) + " notes au niveau 1, " + std::to_string (n5) + " au niveau 5");
+    }
+
+    // 6. Fills : chaque fill est un nouveau break (deux passages de la mesure 4 different le plus souvent).
+    {
+        int differents4 = 0;
+        for (int i = 0; i < nb; ++i)
+        {
+            dds::Reglages r;
+            r.style = i;
+            dds::Calques cq;
+            cq.longueurFill = 8;
+            const auto t = jouer (r, cq, 16);
+            // compare les mesures 3 et 7 (deux fills) sur toutes les pistes
+            std::string m3, m7;
+            size_t pos = 0;
+            for (int l = 0; l < 16 * 12; ++l)
+            {
+                const auto fin = t.find ('\n', pos);
+                const auto s = t.substr (pos, fin - pos);
+                if (l / 12 == 3)
+                    m3 += s;
+                if (l / 12 == 7)
+                    m7 += s;
+                pos = fin + 1;
+            }
+            differents4 += m3 != m7;
+        }
+        verifier (differents4 * 2 > nb, "fills", std::to_string (differents4) + " styles sur " + std::to_string (nb) + " : fill different au passage suivant");
+    }
+
+    // 7. Mutation : dose 1 change quelques pistes, dose 5 change la graine.
+    {
+        dds::Reglages r;
+        dds::muter (r, 1, 12345);
+        int changees = 0;
+        for (int v = 0; v < dds::nbPistes; ++v)
+            changees += r.decalage[v] != 0;
+        verifier (changees >= 1 && changees <= 2 && r.graine == 1, "mutation dose 1", std::to_string (changees) + " piste(s) changee(s)");
+        dds::Reglages r5;
+        dds::muter (r5, 5, 12345);
+        verifier (r5.graine != 1, "mutation dose 5", "nouvelle graine " + std::to_string (r5.graine));
+    }
+
+    std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
+    return echecs == 0 ? 0 : 1;
+}

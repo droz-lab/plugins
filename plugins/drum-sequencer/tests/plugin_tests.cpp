@@ -1,0 +1,273 @@
+// Tests du plugin entier (synchro hote, note-off, boucle, reproductibilite, rendu WAV d'ecoute).
+// Lances par ctest sous le nom drum-sequencer_plugin. Argument facultatif : dossier ou ecrire les WAV.
+#include "PluginProcessor.h"
+
+#include <cstdio>
+#include <map>
+#include <set>
+#include <vector>
+
+namespace
+{
+int echecs = 0;
+
+void verifier (bool ok, const char* nom, const juce::String& detail = {})
+{
+    std::printf ("  %s  %s %s\n", ok ? "OK   " : "ECHEC", nom, detail.toRawUTF8());
+    if (! ok)
+        ++echecs;
+}
+
+struct Tete final : juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setBpm (bpm);
+        info.setTimeSignature (TimeSignature { 4, 4 });
+        info.setPpqPosition (ppq);
+        info.setIsPlaying (joue);
+        return info;
+    }
+    double bpm = 120.0, ppq = 0.0;
+    bool joue = true;
+};
+
+struct Ev
+{
+    int64_t sample;
+    int canal, note, vel;
+    bool on;
+    bool operator== (const Ev& o) const { return sample == o.sample && canal == o.canal && note == o.note && vel == o.vel && on == o.on; }
+};
+
+struct Banc
+{
+    explicit Banc (int bloc = 512, double sr = 48000.0) : bloc (bloc), sr (sr)
+    {
+        plugin.reset (static_cast<PluginProcessor*> (createPluginFilter()));
+        plugin->setPlayHead (&tete);
+        plugin->setRateAndBufferSizeDetails (sr, bloc);
+        plugin->prepareToPlay (sr, bloc);
+    }
+
+    void regler (const juce::String& id, float v)
+    {
+        auto* p = plugin->apvts.getParameter (id);
+        p->setValueNotifyingHost (p->convertTo0to1 (v));
+    }
+
+    void jouer (int64_t samples, juce::AudioBuffer<float>* rendu = nullptr)
+    {
+        juce::AudioBuffer<float> audio (2, bloc);
+        juce::MidiBuffer midi;
+        for (int64_t fait = 0; fait < samples;)
+        {
+            const int n = static_cast<int> (std::min<int64_t> (bloc, samples - fait));
+            audio.setSize (2, n, false, false, true);
+            midi.clear();
+            plugin->processBlock (audio, midi);
+            if (rendu != nullptr)
+                for (int c = 0; c < 2; ++c)
+                    rendu->copyFrom (c, static_cast<int> (fait), audio, c, 0, n);
+            collecter (midi, n);
+            if (tete.joue)
+            {
+                // Comme un hote : position calculee depuis un compte d'echantillons, sans derive d'addition.
+                if (tete.ppq != dernierPpq || tete.bpm != bpmBase)
+                    ppqBase = tete.ppq, bpmBase = tete.bpm, echantillons = 0;
+                echantillons += n;
+                tete.ppq = dernierPpq = ppqBase + static_cast<double> (echantillons) * bpmBase / (sr * 60.0);
+            }
+            fait += n;
+        }
+    }
+
+    void collecter (const juce::MidiBuffer& midi, int n)
+    {
+        int dernier = -1;
+        for (const auto meta : midi)
+        {
+            const auto m = meta.getMessage();
+            if (meta.samplePosition < dernier || meta.samplePosition < 0 || meta.samplePosition >= n)
+                desordre = true;
+            dernier = meta.samplePosition;
+            if (! m.isNoteOnOrOff())
+                continue;
+            const Ev e { position + meta.samplePosition, m.getChannel(), m.getNoteNumber(), m.getVelocity(), m.isNoteOn() };
+            evs.push_back (e);
+            const auto cle = std::make_pair (e.canal, e.note);
+            if (e.on)
+            {
+                if (actives.count (cle))
+                    doubleOn = true;
+                actives.insert (cle);
+            }
+            else
+                actives.erase (cle); // un note-off de trop est sans danger (arret, saut)
+        }
+        position += n;
+    }
+
+    std::vector<Ev> onsEntre (int64_t de, int64_t a) const
+    {
+        std::vector<Ev> out;
+        for (const auto& e : evs)
+            if (e.on && e.sample >= de && e.sample < a)
+                out.push_back ({ e.sample - de, e.canal, e.note, e.vel, true });
+        return out;
+    }
+
+    int bloc;
+    double sr;
+    Tete tete;
+    std::unique_ptr<PluginProcessor> plugin;
+    std::vector<Ev> evs;
+    std::set<std::pair<int, int>> actives;
+    int64_t position = 0, echantillons = 0;
+    double ppqBase = 0.0, bpmBase = 0.0, dernierPpq = -1.0;
+    bool desordre = false, doubleOn = false;
+};
+
+void testArret()
+{
+    Banc b;
+    b.jouer (48000 * 4);
+    int ons = 0, canal10 = 0, kick = 0;
+    for (const auto& e : b.evs)
+        if (e.on)
+        {
+            ++ons;
+            canal10 += e.canal == 10;
+            kick += e.note == 36;
+        }
+    b.tete.joue = false;
+    b.jouer (512 * 4);
+    verifier (ons > 30 && canal10 == ons && kick > 0, "notes jouees", juce::String (ons) + " notes sur le canal 10, dont " + juce::String (kick) + " kicks");
+    verifier (b.actives.empty() && ! b.doubleOn, "note-off a l'arret", juce::String ((int) b.actives.size()) + " note(s) encore active(s)");
+    verifier (! b.desordre, "evenements tries et dans le bloc");
+
+    const auto premiers = b.onsEntre (0, 48000);
+    b.tete.ppq = 0.0;
+    b.tete.joue = true;
+    const auto depart = b.position;
+    b.jouer (48000);
+    verifier (b.onsEntre (depart, depart + 48000) == premiers, "relecture depuis le debut : meme sequence");
+}
+
+void testBoucle()
+{
+    Banc b (300);
+    const double fin = 8.0, spb = 48000.0 * 60.0 / 120.0;
+    std::vector<int64_t> debuts;
+    for (int passage = 0; passage < 3; ++passage)
+    {
+        b.tete.ppq = 0.0;
+        debuts.push_back (b.position);
+        b.jouer (static_cast<int64_t> (fin * spb));
+    }
+    const auto len = static_cast<int64_t> (fin * spb);
+    const auto x = b.onsEntre (debuts[0], debuts[0] + len), y = b.onsEntre (debuts[1], debuts[1] + len), z = b.onsEntre (debuts[2], debuts[2] + len);
+    b.tete.joue = false;
+    b.jouer (300);
+    verifier (x == y && y == z && ! x.empty(), "boucle : chaque passage rejoue la meme sequence", juce::String ((int) x.size()) + " notes par passage");
+    verifier (b.actives.empty() && ! b.doubleOn, "boucle : aucune note bloquee");
+}
+
+void testReproductible()
+{
+    auto rendu = [] (int bloc, int graine) {
+        Banc b (bloc);
+        b.regler ("graine", (float) graine);
+        b.regler ("style", 6.0f);
+        b.jouer (48000 * 6);
+        return b.evs;
+    };
+    const auto a = rendu (512, 77), b = rendu (512, 77), c = rendu (64, 77), d = rendu (512, 78);
+    auto ons = [] (const std::vector<Ev>& v) {
+        std::vector<Ev> o;
+        for (const auto& e : v)
+            if (e.on)
+                o.push_back (e);
+        return o;
+    };
+    verifier (ons (a) == ons (b), "meme graine, memes reglages : memes notes MIDI");
+    verifier (ons (a) == ons (c), "taille de bloc 64 ou 512 : memes notes, au meme echantillon");
+    verifier (ons (a) != ons (d), "une autre graine change le groove");
+}
+
+void testMuet()
+{
+    Banc b;
+    b.regler ("muet_1", 1.0f);
+    b.jouer (48000 * 4);
+    int kick = 0;
+    for (const auto& e : b.evs)
+        kick += e.on && e.note == 36;
+    verifier (kick == 0, "piste coupee : plus aucun kick");
+}
+
+void testTempoExtremes()
+{
+    Banc b (128);
+    b.tete.bpm = 999.0;
+    b.jouer (48000);
+    b.tete.bpm = 20.0;
+    b.jouer (48000);
+    b.tete.joue = false;
+    b.jouer (128);
+    verifier (b.actives.empty(), "tempos extremes (999 puis 20) : aucune note bloquee");
+}
+
+void rendreWav (const juce::File& dossier)
+{
+    // Rendu d'ecoute (batterie d'esquisse) : 8 mesures a 140 BPM, Trap puis House.
+    for (const auto& [rang, nom] : { std::pair<int, const char*> { 0, "trap" }, { 6, "house" } })
+    {
+        Banc b (512, 48000.0);
+        b.tete.bpm = rang == 0 ? 140.0 : 124.0;
+        b.regler ("style", (float) rang);
+        b.regler ("ecoute", 1.0f);
+        b.regler ("volume_ecoute", -6.0f);
+        const auto n = static_cast<int> (48000.0 * 32 * 60.0 / b.tete.bpm);
+        juce::AudioBuffer<float> rendu (2, n);
+        b.jouer (n, &rendu);
+        float pic = 0.0f;
+        bool fini = true;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < n; ++i)
+            {
+                pic = std::max (pic, std::abs (rendu.getSample (c, i)));
+                fini = fini && std::isfinite (rendu.getSample (c, i));
+            }
+        verifier (fini && pic > 0.05f && pic <= 1.0f, "ecoute", juce::String (nom) + juce::String::formatted (" : pic %.2f", pic));
+        if (dossier != juce::File())
+        {
+            dossier.createDirectory();
+            const auto f = dossier.getChildFile (juce::String ("drum-sequencer-") + nom + ".wav");
+            f.deleteFile();
+            juce::WavAudioFormat wav;
+            if (auto flux = f.createOutputStream())
+                if (auto w = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (flux.get(), 48000.0, 2, 24, {}, 0)))
+                {
+                    flux.release();
+                    w->writeFromAudioSampleBuffer (rendu, 0, n);
+                }
+        }
+    }
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    std::printf ("Drum Sequencer : tests du plugin\n");
+    testArret();
+    testBoucle();
+    testReproductible();
+    testMuet();
+    testTempoExtremes();
+    rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
+    std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
+    return echecs == 0 ? 0 : 1;
+}
