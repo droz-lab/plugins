@@ -12,6 +12,9 @@
 # desaccordees ; elle ne prend plus le timbre des accords.
 # Etape AO : le contrechant (canal 6) a un timbre de cor doux : harmoniques impaires, attaque moyenne (40 ms), tenu,
 # sous la melodie pour qu'on distingue les deux lignes.
+# Etape CF : les FX (canal 8, notes 36 a 41) ont chacun leur son : impact grave, coup inverse (bruit qui enfle et
+# s'arrete net), roulement (caisse claire), montee (sinus qui monte), bruit montant (bruit qui s'eclaircit et enfle),
+# bruit descendant (l'inverse). La courbe de CC des FX ne change rien au rendu (les balayages sont deja dans le son).
 # Etape BH : les messages MTS d'accordage de notes (F0 7F <dev> 08 02, ecrits par l'export avec "export.accordage" ou
 # --accordage) donnent a chaque touche sa hauteur exacte ; sans MTS, le tempere comme avant.
 import subprocess, sys, tempfile, wave
@@ -97,6 +100,35 @@ def frappe(num, vel):
     n = int(0.05 * SR); e, t = env(0.01, n)  # autre : clic
     return 0.3 * a * BRUIT[:n] * e
 
+def fxson(num, vel, duree):
+    """Un FX synthetique (canal 8, etape CF) : 36 impact, 37 coup inverse, 38 roulement, 39 montee, 40 bruit montant,
+    41 bruit descendant. Bruit seme par note : meme fichier, meme son."""
+    a = vel / 127.0
+    duree = max(0.05, duree)
+    if num == 38:
+        return 0.8 * frappe(38, vel)
+    if num == 36:                            # impact : sinus qui tombe de 90 a 32 Hz, et un souffle bref
+        n = int(1.6 * SR); t = np.arange(n) / SR
+        f = 32 + 58 * np.exp(-t / 0.08)
+        corps = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.55)
+        souffle = BRUIT[:n] * np.exp(-t / 0.06) if n <= len(BRUIT) else 0
+        return 0.75 * a * (corps + 0.35 * souffle) * np.minimum(1, t / 0.002)
+    n = int(duree * SR); t = np.arange(n) / SR; x = t / duree
+    bruit = np.random.default_rng(1000 + num).uniform(-1, 1, n)
+    sombre = np.convolve(bruit, np.ones(48) / 48, mode='same') * 4.0
+    clair = aigu(bruit) * 0.5
+    fin = np.minimum(1, (n - np.arange(n)) / (0.004 * SR))
+    if num == 37:                            # coup inverse : bruit clair qui enfle et s'arrete net sur le temps
+        return 0.35 * a * clair * (x ** 3) * fin
+    if num == 39:                            # montee : sinus de 180 a 1400 Hz, qui enfle
+        f = 180 * (1400 / 180) ** x
+        return 0.12 * a * np.sin(2 * np.pi * np.cumsum(f) / SR) * (0.2 + 0.8 * x ** 2) * fin
+    if num == 40:                            # bruit montant : du sombre au clair, qui enfle
+        return 0.3 * a * (sombre * (1 - x) + clair * x) * (0.15 + 0.85 * x ** 2) * fin
+    if num == 41:                            # bruit descendant : du clair au sombre, qui s'eteint
+        return 0.3 * a * (clair * (1 - x) + sombre * x) * (1 - x) ** 2 * np.minimum(1, t / 0.003) * fin
+    return frappe(num, vel)
+
 def rendre(chemin, tours=1):
     m = mido.MidiFile(chemin)
     ouvertes, notes, t = {}, [], 0.0
@@ -143,7 +175,7 @@ def rendre(chemin, tours=1):
     pistes = {}  # un tampon par canal : le gain des CC s'y applique
     for d, f, c, h, v in notes:
         fac = facteurs[c][int(d * SR):] if c in facteurs else None
-        x = frappe(h, v) if c == 10 else note(440.0 * 2 ** ((accord.get(h, h) - 69) / 12), f - d + 0.02, c, v, fac)
+        x = frappe(h, v) if c == 10 else fxson(h, v, f - d) if c == 8 else note(440.0 * 2 ** ((accord.get(h, h) - 69) / 12), f - d + 0.02, c, v, fac)
         i = int(d * SR)
         b = pistes.setdefault(c, np.zeros(n))
         b[i:i + len(x)] += x[:max(0, n - i)]
