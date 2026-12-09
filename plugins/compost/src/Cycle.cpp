@@ -656,6 +656,8 @@ void Cycle::actualiser()
             retraits[static_cast<size_t> (r)].setVisible (false);
             if (placerClip)
                 placerClip (r, {});
+            if (placerTitre)
+                placerTitre (r, {}, {});
             continue;
         }
         auto& son = muets[static_cast<size_t> (r)];
@@ -669,14 +671,26 @@ void Cycle::actualiser()
                                              : juce::Rectangle<int> (juce::roundToInt (g.zone.getRight()) + 6, juce::roundToInt (rangee->zone.getCentreY()) - 11,
                                                                      juce::roundToInt (largeurClip) - 6, 22));
         if (rangee == nullptr)
+        {
+            if (placerTitre)
+                placerTitre (r, {}, {});
             continue;
+        }
         // Etape BA2 (PALIER-5.md 8) : la croix a gauche du nom ; M et S a droite des noms.
-        const int cy = juce::roundToInt (rangee->zone.getCentreY());
+        // Etape CC (R8) : sur une portee assez haute, le nom monte d'une demi-ligne ; dessous, le menu de motifs de la voix
+        // et la roue de ses reglages.
+        const int cy = juce::roundToInt (yDuNom (*rangee));
         const int x0 = juce::roundToInt (rangee->zone.getX());
         const int xNoms = x0 + juce::roundToInt (largeurNoms) - 10;
         x.setBounds (x0 + 6, cy - 10, 20, 20);
         son.setBounds (xNoms - 45, cy - 10, 20, 20); // etape BA4 : M et S plus pres du nom
         solo.setBounds (xNoms - 22, cy - 10, 20, 20);
+        if (placerTitre)
+        {
+            const bool deux = ! rangee->repliee && rangee->zone.getHeight() >= hauteurDeuxLignes;
+            placerTitre (r, deux ? juce::Rectangle<int> (x0 + 6, cy + 12, xNoms - 28 - x0 - 6, 22) : juce::Rectangle<int>(),
+                         deux ? juce::Rectangle<int> (xNoms - 22, cy + 13, 20, 20) : juce::Rectangle<int>());
+        }
         solo.setToggleState (estSolo (r), juce::dontSendNotification);
     }
     const bool manque = estChef && ! vide && posees != toutesLesPortees;
@@ -691,8 +705,8 @@ juce::String Cycle::aideDeCase (int k)
 {
     const auto& table = processor.tableAffichee();
     if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
-        return utf8 ("La partition : une portée par voix, ce que chacune joue sur le cycle (figures de notes). Clic sur une portée : "
-                     "ses réglages s'affichent en bas (le rôle joué se choisit en haut, « Joue »). Sur un chef, clic sur le nom "
+        return utf8 ("La partition : une portée par voix, ce que chacune joue sur le cycle (figures de notes). Sous le nom de "
+                     "chaque voix : son menu de motifs et la roue de ses réglages (le rôle joué se choisit en haut, « Joue »). Sur un chef, clic sur le nom "
                      "d'une voix : elle seule, en grand ; reclic : tout déplier. Clic sur une case : l'entendre et choisir son "
                      "accord ; clic sur une note : l'entendre seule.");
     juce::String t;
@@ -784,10 +798,10 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
             numeroBulle = table.numero;
         }
         else if (r != nullptr && r->repliee)
-            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir et afficher ses réglages en bas "
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir (son menu de motifs et la roue de ses réglages sous son nom) "
                                                                              "(ce qu'on y change va au chef). Le rôle joué ne change pas."));
         else if (surNom)
-            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic pour afficher ses réglages en bas, sous les motifs. Le rôle "
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic pour la voir seule, en grand (reclic : tout déplier). Dessous : son menu de motifs et la roue de ses réglages. Le rôle "
                                                                              "joué par cette piste ne change pas : il se choisit en haut (« joue »)."));
         else
             setTooltip (aideDeCase (k));
@@ -1009,7 +1023,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
             rangee = &g.rangees[static_cast<size_t> (i)];
     if (rangee == nullptr)
         return;
-    // Sur une portee ou son nom : elle est affichee, ses reglages dans le cadre du bas, chef comme pupitre (etape AB2,
+    // Sur une portee ou son nom : elle est affichee, ses reglages dans le panneau de sa roue (etape CC), chef comme pupitre (etape AB2,
     // question 1 du 05/12, reponse a). Le role JOUE ne change jamais ici : seul le menu "joue" de l'en-tete le change.
     // Sur un pupitre, la portee affichee s'ouvre et les autres se replient (question 2). Une portee repliee : rien d'autre.
     if (isEnabled())
@@ -1760,11 +1774,12 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         {
             const auto voix = couleurVoix (rangee.role, papier).withMultipliedAlpha (muette ? 0.6f : 1.0f);
             const float xNom = rangee.zone.getX() + 28.0f;
+            const float yNom = yDuNom (rangee); // etape CC : le menu de motifs dessous
             g.setColour (voix);
-            g.fillEllipse (xNom, rangee.zone.getCentreY() - 3.5f, 7.0f, 7.0f);
+            g.fillEllipse (xNom, yNom - 3.5f, 7.0f, 7.0f);
             g.setColour ((rangee.role == vu || rangee.role == roleSurvole ? ink.texte : voix));
             g.setFont (droz::ui::body (rangee.repliee ? 14.0f : 15.0f).withStyle (rangee.role == vu ? juce::Font::bold : juce::Font::plain));
-            g.drawFittedText (utf8 (nomDePortee (rangee.role)), juce::Rectangle<float> (xNom + 11.0f, rangee.zone.getCentreY() - 11.0f, largeurNoms - 10.0f - 49.0f - 28.0f - 11.0f, 22.0f).toNearestInt(),
+            g.drawFittedText (utf8 (nomDePortee (rangee.role)), juce::Rectangle<float> (xNom + 11.0f, yNom - 11.0f, largeurNoms - 10.0f - 49.0f - 28.0f - 11.0f, 22.0f).toNearestInt(),
                               juce::Justification::centredLeft, 1, 0.75f); // etape BA4 : "Contrechant" tient a 164
         }
         if (i > 0)

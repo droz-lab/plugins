@@ -19,7 +19,8 @@ inline int valeur (const PluginProcessor& p, const char* id)
     return juce::roundToInt (p.apvts.getRawParameterValue (id)->load());
 }
 
-inline constexpr int suggestionsMax = 8; // en tete du selecteur
+inline constexpr int suggestionsMax = 8; // en tete du selecteur (etape BA4, panneau de la case)
+inline constexpr int suggestionsTete = 5; // etape CC : la tete du selecteur, a cote de la duree, du motif et de la saisie
 
 // Etape BA4 (notation standard de la batterie, comme la maquette) : une seule portee de cinq lignes, chaque instrument a
 // sa place d'usage (en pas : 0 = ligne du bas, 1 = premier interligne... 8 = ligne du haut). Pieds (kick, charley au

@@ -6,7 +6,7 @@ Regles et exemples : docs/METHODE.md. Le controle Verdict refuse une fiche absen
 Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
-Cette fiche decrit Compost tel qu'il est (version 0.1.47, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
+Cette fiche decrit Compost tel qu'il est (version 0.1.48, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
 harmonique, un chef qui compose avec le moteur (`moteur/`, base `savoir/`) et des pupitres qui jouent chacun un role
 de sa table, cales sur l'hote. `paliers/` et `DECISIONS.md` font foi pour la cible. Ce que chaque version a change :
 `FICHE-HISTORIQUE.md` (0.0.3 a 0.1.21), puis `NOTES.md` et les journaux `JOURNAL-ETAPES-*.md` ; le detail des tests de
@@ -205,7 +205,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | forme | Forme du morceau | numeros 0 a 31 (les 11 formes de `savoir/formes/formes.json`) | 0, Boucle | Les parties du morceau dans l'ordre (Intro, Couplet, Refrain...), qui nomment les emplacements. Le numero est celui de la forme dans la base, pas un rang de menu : une forme ajoutee ne decale rien. Menu classe de la plus courante a la plus rare, celles des styles allumes d'abord. Choisir une forme fait jouer sa premiere partie ; les emplacements gardent leur contenu. Un etat d'avant 0.1.13 : Boucle. Depuis 0.1.13 (56e reglage) |
 | enchainer | Enchainer les parties | Eteint, Allume | Eteint | Allume, chef en lecture : chaque partie joue un tour de son cycle depuis sa premiere case, puis la suivante prend la main au retour du cycle (quel que soit le Redemarrage) ; a la fin de la forme, on repart du debut. Eteint : la partie se choisit a la main ou par pad (decision du 04/12, question 5). Depuis 0.1.13 (57e reglage) |
 
-## Autres reglages (bandeau des motifs, bandeau superieur, et poids des styles derriere les etiquettes de la banque)
+## Autres reglages (menus et roue de chaque voix, bandeau superieur, et poids des styles derriere les etiquettes de la banque)
 
 | id | Nom | Plage | Defaut | Effet |
 |---|---|---|---|---|
@@ -225,13 +225,13 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | melodie_bend | Pitch bend (menu, derriere "Plus" de la Melodie puis "Regler", a cote du Ducking ; chef et pupitre) | Eteint, ±1, ±2, ±3, ±4, ±5, ±7, ±12, ±24, ±48 demi-tons | Eteint | Etape AM (0.1.31, regle `melodie-bend`). Glissade pour un synthe sans portamento : quand deux notes differentes de la melodie se touchent (ou se chevauchent avec le Glide), la seconde attaque la molette deja tournee de l'ecart (elle sonne a la hauteur de la premiere), puis la molette revient au centre en ligne droite (en demi-tons) en une double croche, la moitie de la note au plus, un message par 128e de noire au plus. L'etendue est celle de la molette du synthe : le RPN 0 l'annonce au depart (et quand elle change) ; un ecart plus grand part de l'etendue, la note arrive juste. La premiere note du cycle ne glisse pas. Remise a zero garantie : la molette revient au centre a l'arret, au saut, au contournement, molette eteinte, melodie muette ou plus jouee, et a la fin de chaque glissade. Pour un synthe mono (ou en legato) : la molette tourne tout le canal, une note encore tenue ou dans sa queue glisserait aussi (a l'arret d'une note qui finit au debut de la glissade : son note-off part avant la molette). Canal de la melodie (4) seulement ; aussi dans le clip glisse de la melodie (RPN au debut, fini au centre) ; l'Ecoute la fait entendre. Suivi par les pupitres, pas range dans les emplacements (choix fait). 99e reglage. Nom vu par l'hote : "Melodie : pitch bend" |
 | nappe | Joue la nappe | Eteint, Allume | Eteint | Etape AN (0.1.32). Allume : la piste joue la nappe (canal 5), quel que soit `partie`, comme `batterie` ; les deux s'excluent (allumer l'une eteint l'autre), un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix Nappe du device Max (100e reglage) |
 | muet_nappe | Muet nappe | Joue, Muet | Joue | Etape AN. La nappe se tait ; haut-parleur de sa portee. 101e reglage (en fin de liste, pas avec les autres muets : les rangs d'avant ne bougent pas) |
-| nappe_motif | Nappe : motif (curseur et menu de la colonne Nappe du bandeau des motifs) | Tenue, Par accord, Par mesure | Tenue | Etape AN (regle `nappe-motif`). Tenue : chaque voix tient sa note, une note commune a deux accords voisins continue sans etre rejouee. Par accord : toutes les voix repartent a chaque accord. Par mesure : a chaque barre. En reattaque, une triple croche de silence avant (choix fait). Suivi par les pupitres, hors emplacements (choix fait) |
+| nappe_motif | Nappe : motif (menu sous le nom de la voix, curseur dans le panneau de sa roue, etape CC) | Tenue, Par accord, Par mesure | Tenue | Etape AN (regle `nappe-motif`). Tenue : chaque voix tient sa note, une note commune a deux accords voisins continue sans etre rejouee. Par accord : toutes les voix repartent a chaque accord. Par mesure : a chaque barre. En reattaque, une triple croche de silence avant (choix fait). Suivi par les pupitres, hors emplacements (choix fait) |
 | nappe_voix | Voix (crans, en facade de la Nappe) | 3 a 6 | 4 | Etape AN (regle `nappe-disposition`). Tous les sons de l'accord sonnent (meme une quinte que les accords omettent) ; au-dela, repris a l'octave |
 | nappe_ouverture | Ouverture (crans, en facade de la Nappe) | Serree, Ouverte, Large | Ouverte | Etape AN. Serree : les voix dans une octave. Ouverte : drop 2 (la deuxieme voix depuis le haut descend d'une octave). Large : drop 2 + 4 (a 3 voix : la triade etalee 1-5-10). Ecart moyen mesure : 11,7 / 15,8 / 23,7 demi-tons |
 | nappe_place | Place (crans, en facade de la Nappe) | Autour, Au-dessus | Autour | Etape AN (regle `nappe-registre`). Autour : registre des accords, centre vers mi4, jamais sous sol2 (43). Au-dessus : une octave plus haut |
 | contrechant | Joue le contrechant | Eteint, Allume | Eteint | Etape AO (0.1.33). Allume : la piste joue le contrechant (canal 6), quel que soit `partie` ; `batterie`, `nappe` et `contrechant` s'excluent (allumer l'un eteint les autres), un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix Contrechant du device Max (106e reglage) |
 | muet_contrechant | Muet contrechant | Joue, Muet | Joue | Etape AO. Le contrechant se tait ; haut-parleur de sa portee. 107e reglage. Un etat d'avant le garde muet et sans portee |
-| contrechant_jeu | Contrechant : jeu (curseur et menu de la colonne Contrechant du bandeau des motifs) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (choix fait) |
+| contrechant_jeu | Contrechant : jeu (menu sous le nom de la voix, curseur dans le panneau de sa roue, etape CC) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (choix fait) |
 | contrechant_place | Place (crans, en facade du Contrechant) | Dessous, Dessus | Dessous | Etape AO (regle `contrechant-registre`). Dessous : vers une octave sous la melodie, en fond. Dessus : au-dessus d'elle (descant). Jamais de l'autre cote de la melodie a une attaque |
 | contrechant_contraire | Contraire (curseur, en facade du Contrechant) | 0 a 100 % | 60 % | Etape AO (regle `contrechant-mouvement`). Poids du mouvement contraire face a la melodie (quand elle monte, il descend). Mesure : 83 % de mouvements contraires a 60 % (34 % pour la voix haute des accords) |
 | accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.44, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
@@ -319,7 +319,9 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 Etat 0.1.43 (etapes BA1 a BA4, BB, BC, BD et BE de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
 bas, une seule fenetre : en-tete d'une ligne, macros (56 points), ligne Morceau et ligne Parties (chef), la partition sur
 toute la largeur (la banque, la grille texte et les reglages d'une case flottent par-dessus), la palette d'accords (chef,
-une rangee), le bandeau des voix et les reglages de la voix affichee. Etape BA4 (retour de Fx du 08/12 : plus dense,
+une rangee), le bandeau des voix et les reglages de la voix affichee. Etape CC (0.1.48) : le bandeau des voix disparait
+(menu de motifs et roue sous le nom de chaque voix, reglages en panneau flottant), les reglages et suggestions d'une case
+passent dans le selecteur (deux rangees) ; la partition a environ 506 points a 100 %. Etape BA4 (retour de Fx du 08/12 : plus dense,
 lisible de loin, sans chevauchement) : la partition a environ 400 points a 100 % sur un chef (280 avant), interligne
 jusqu'a 8 (12 pour une voix seule ou un pupitre).
 
@@ -395,16 +397,22 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   clic ailleurs la ferme (la partition ne bouge pas). Styles en pastilles a la largeur de leur nom (allumee : claire ;
   eteinte : grise et barree ; jamais d'orange), recherche, "Fonctions : toutes" (ex "Toutes les familles"), liste d'une
   ligne par grille : n, grille, fonctions, Part avec une barre relative a la plus courante.
-- Reglages d'une case en panneau flottant (BA3) : sous le chiffrage de la case ouverte, par-dessus la partition (Duree de
-  cet accord, Motif de cet accord, Ou taper, x) ; rien ne bouge dessous ; ferme avec la case.
+- Reglages d'une case (BA3 en panneau flottant ; etape CC, R7 de Fx : dans la rangee du haut du selecteur) : Duree de
+  cet accord, Motif de cet accord, Ou taper, x, a droite des suggestions ; plus rien ne couvre la partition ; caches avec
+  la case.
 - Palette d'accords toujours depliee (BA3) : "PALETTE D'ACCORDS" (ou "Case n" et ses suggestions), puis "Dans la gamme ·
   <tonique> <mode>" et "Hors gamme · dominantes secondaires et emprunts", chacun au-dessus de ses accords.
-- Bandeau des voix (BA3) : titre "NOM · jeu" sur une ligne (le nom de la voix finit par "..." s'il manque de place) ;
-  curseurs de motif crantes (un trait par choix) dans la couleur de la voix ; les sept menus a la meme largeur, valeur en
-  12, terminee par "..." si elle ne tient pas (nom complet dans le menu et l'aide).
+- Voix en ligne (etape CC, 0.1.48, R8 de Fx ; le bandeau des voix de BA3 disparait) : sous le nom de chaque voix (sa
+  portee ouverte d'au moins 46 points), son menu de motifs (jeu, motif, ordre, densite, patron ; les sept a la meme
+  largeur, valeur en 12 terminee par "..." si elle ne tient pas) et une roue. La roue ouvre "Reglages · <voix> · <jeu>",
+  un panneau flottant sous la ligne de la voix (au-dessus si la place manque) : le curseur de motif crante dans la
+  couleur de la voix, "Plus", les reglages en facade, puis les avances et les messages (CC). Reclic sur la roue, "x" :
+  ferme ; une autre roue y passe. La voix dont on ouvre la roue devient la voix affichee. Une vue : pas dans l'etat. Une
+  portee plus basse que 46 points (beaucoup de voix et zoom vertical, ou repliee) garde son nom seul : clic sur le nom
+  (voix seule, en grand) pour retrouver son menu et sa roue.
 - Pupitre (BA3) : le cadre de la fenetre dans la couleur de sa voix ; "PUPITRE" puis "Pupitre de <voix> · suit le chef ·
-  <tonalite>" (la voix dans sa couleur) a la place des lignes Morceau et Parties ; sa portee ouverte, sa colonne de motif
-  et ses reglages ; ni banque ni palette.
+  <tonalite>" (la voix dans sa couleur) a la place des lignes Morceau et Parties ; sa portee ouverte, avec son menu de
+  motifs et sa roue (etape CC) ; ni banque ni palette.
 
 - Partition classique (etape BA2, 0.1.35 ; `paliers/PALIER-5.md` section 8) : chaque note prend la figure de sa duree
   (ronde, blanche, noire, croche, double croche, pointees ; jusqu'a une noire d'une attaque a la suivante, l'ecart entre
@@ -512,11 +520,11 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
 - Menus (etape BA1) : un menu de plus de 10 choix s'ouvre en colonnes (une par dizaine, 6 au plus, remplies colonne par
   colonne : motifs, jeux de basse, rythmes, modes, formes) ; chaque menu garde sa fleche (droz::ui).
 - Contrechant (etape AO, 0.1.33) : sa portee juste sous celle de la Melodie (retiree par "x", remise par "+ Ajouter un
-  role") ; sa colonne dans le bandeau des motifs (Contrechant : jeu, curseur et menu, et son Clip) ; ses reglages en
+  role") ; sa colonne dans le bandeau des motifs (jusqu'a 0.1.47 ; depuis CC son menu sous son nom) ; ses reglages en
   facade : Place, Contraire ; ses voyants du critique sur sa portee. "Contrechant" dans le menu "joue" de l'en-tete. Les
   sept colonnes du bandeau des motifs sont plus etroites (six avant ; titres coupes, a reprendre avec l'epuration).
 - Nappe (etape AN, 0.1.32) : sa portee juste sous celle des Accords (retiree par "x", remise par "+ Ajouter un role") ;
-  sa colonne dans le bandeau des motifs (Nappe : motif, curseur et menu, et son Clip) ; ses reglages en facade : Voix,
+  sa colonne dans le bandeau des motifs (jusqu'a 0.1.47 ; depuis CC son menu sous son nom) ; ses reglages en facade : Voix,
   Ouverture, Place. "Nappe" dans le menu "joue" de l'en-tete. Les six colonnes du bandeau des motifs sont plus etroites
   (cinq avant).
 - Lettres de la forme (etape AM, 0.1.31 ; regle `melodie-forme-lettres`) : au-dessus de la portee de la melodie (et de
@@ -650,10 +658,15 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   comme pupitre) fait entendre son accord. Une seconde, sur la sortie MIDI et dans l'Ecoute, a l'arret comme en
   lecture, memes voix, canaux et velocites que la lecture ; une note deja jouee par la lecture n'est ni rejouee ni
   coupee ; un nouveau clic arrete l'ecoute precedente.
-- Palette d'accords (etape BA4) : une rangee de 52 points sous la partition : "Palette d'accords" a gauche, les 7
-  accords du mode puis les emprunts, chacun sous son intitule. Les suggestions d'une case (8 cartes au plus, chiffrage,
-  pourcentage, filet) et son etat passent dans le panneau flottant de la case, au-dessus de la duree, du motif et de la
-  saisie. Ce qui suit decrit l'etat d'avant pour le reste (gestes, glisser, essayer, garder) :
+- Selecteur (etape CC, 0.1.48, R7 de Fx) : deux rangees, 98 points, sous la partition. En haut "SUGGESTIONS" : sans
+  case, une phrase dit quoi faire ; avec une case, "Case n · accords | notes de <voix> | frappes" et son etat, puis selon
+  la voix affichee : Accords et Nappe, les accords suggeres par le moteur (5 cartes au plus, chiffrage, pourcentage,
+  filet) ; Basse, Arpege, Melodie, Contrechant, les notes que la voix joue dans la case, du grave a l'aigu, ecrites comme
+  la portee (octaves a la francaise, La3 = 440 Hz), clic : l'entendre seule, "+N" pour celles qui ne tiennent pas ;
+  Batterie, ses frappes et leur nombre ("Charley ×8"), a lire. A droite : Duree de cet accord, Motif de cet accord, Ou
+  taper, x. Dessous, "PALETTE D'ACCORDS" : les 7 accords du mode puis les emprunts ("+N"), chacun sous son intitule. Plus
+  aucun panneau sur la partition : la case ouverte garde son contour. Ce qui suit decrit l'etat d'avant pour le reste
+  (gestes, glisser, essayer, garder) :
 - Selecteur d'accords (0.1.12, retour 8 du 04/12) : un bandeau sous la partition et la liste, toujours la sur un chef,
   a hauteur fixe (102 points : rien ne saute quand on choisit une case). Trois rangees. La premiere : "Case n" et ses
   suggestions (8 cartes au plus, chiffrage, pourcentage et filet de probabilite), puis l'etat de la case ("Libre : VII.
@@ -886,6 +899,14 @@ jouee et curseur pose sur elle, une progression par emplacement, rendue par l'et
 d'une ligne : quatre accords a 0,6 s, rien ne pend, aucune allocation.
 
 Tests de chaque etape, de W (0.1.11) a BH (0.1.44) : `VERIFICATIONS.md` (deplace le 09/12, etape CA).
+
+Etape CC (0.1.48, `etapeCC`) : sept menus de motifs et sept roues sous les noms, dans la colonne des noms, sans toucher
+M, S, x ni la voix voisine ; plus de bandeau sous la partition ; le menu de la Basse regle `basse_jeu` ; la roue ouvre le
+panneau de la voix sous sa ligne (curseur, facade, Plus qui l'agrandit), une autre roue y passe, reclic ferme ; une case
+ouverte ne pose rien sur la partition, la tete du selecteur montre accords, notes ou frappes selon la voix affichee ;
+pupitre : menu et roue de sa voix seulement. Tests d'avant adaptes (WB, AB2, AK, BA3, interface) : ils ouvrent la roue
+avant de mesurer les reglages. Mesure : partition 506 points de haut a 100 % (environ 362 en 0.1.47), 67 par voix sur
+sept.
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
