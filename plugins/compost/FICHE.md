@@ -531,10 +531,15 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   a part de la base, reponse 5 a) pose sur le chef, comme des gestes : la forme (la premiere partie devient la partie
   jouee ; les autres parties sont videes et reprennent le preset a leur premiere visite), les poids (son style a 100 %,
   les autres a 0), tonique, mode, sons, duree d'un accord, motif des accords, jeu de basse, arpege (ordre, vitesse),
-  densite de la melodie, jeu du contrechant, motif de la nappe, patron de batterie, ternaire et groove (un reglage que le
-  preset ne nomme pas reprend son defaut), les voix coupees (muets), puis sa grille (cases imposees). Le tempo et la
+  densite de la melodie, jeu du contrechant, motif de la nappe, patron de batterie, ternaire et groove ; tout autre
+  reglage du morceau (ceux que range une partie : graine, texture, octaves de l'arpege...) reprend son defaut ; cases,
+  notes imposees et retouches sont oubliees ; les voix coupees (muets), puis sa grille, lue en classique quel que soit
+  le Chiffrage affiche (cases imposees). Le meme preset donne donc le meme morceau, quoi qu'il y ait eu avant (teste). Pas
+  d'annulation : reposer un preset efface les parties composees (cadenas en CD). Le curseur ne repose pas le preset deja
+  pose (le grand menu le peut, pour revenir a son etat de depart) ; la molette ne le tourne pas. Le tempo et la
   mesure sont conseilles (l'hote garde les siens). Garde dans l'etat (`principal`, identifiant stable "banque-..." ;
-  inconnu ou absent : aucun) ; un preset d'usine ou de l'utilisateur l'efface. 45 presets, trois par esthetique (reponse
+  inconnu ou absent : aucun) ; un preset d'usine ou de l'utilisateur "tous les roles" l'efface (un preset sauve n'emporte
+  pas le principal), un preset d'un role non ; poser un principal efface le nom du menu Preset. 45 presets, trois par esthetique (reponse
   1 c) ; salsa avec le patron bossa en attendant un patron de salsa (reponse 3 b, dit dans le repertoire) ; psytrance,
   Goa et dark psy en mineur+ (`fx-mineur-plus`, reponse 4 b). Blues en 7 accords (le cycle en tient 8 au plus : sans le
   IV de la mesure 2). Pas encore : cadenas par role (CD), "(modifie)" quand on touche un reglage apres (CD).

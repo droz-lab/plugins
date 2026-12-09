@@ -11,7 +11,12 @@ Responsable : fx
 > famille, tempo conseille) ; le curseur Presets de la ligne Morceau devient "Banque principale" (45 crans). Un preset
 > pose, comme des gestes sur le chef : la forme (les autres parties videes, elles reprennent le preset), les poids, 15
 > reglages (ceux qu'il ne nomme pas : defaut), les voix coupees, puis la grille. Garde dans l'etat (`principal`). Corrige
-> en route : la vitesse d'arpege "1/16t" ne se lisait pas (le menu dit "1/16 triolet"). Mesure : 45 / 45 poses ; entre
+> en route : la vitesse d'arpege "1/16t" ne se lisait pas (le menu dit "1/16 triolet"). Relecture par un second agent
+> (8 points) : grille lue selon le Chiffrage affiche (Moderne : autres accords), reglages et cases d'avant gardes (le
+> meme preset sonnait autrement selon l'historique), preset nomme avant la grille, molette qui posait un preset a chaque
+> cran, menu Preset qui nommait encore l'ancien, preset sauve qui emportait le principal, refus affiche pour toujours,
+> test de grille trop large : corriges et testes. Laisse : pas d'annulation d'une pose (CD), le tempo et la mesure
+> seulement conseilles. Mesure : 45 / 45 poses ; entre
 > crans voisins, style change 39 / 44, forme 40, motif 43. Ecoute : `recettes/ecoute/mp3/ce2-banque-principale.mp3`
 > (12 crans, un sur quatre, chacun a son tempo, cycle joue 2 fois : 0:00 blues lent, 1:38 metal lent, 2:07 lo-fi, 2:33
 > hip-hop, 2:56 folk, 3:17 pop rock, 3:37 blues rock, 4:27 bossa, 4:44 metal, 4:59 psytrance, 5:15 drum and bass, 5:28
