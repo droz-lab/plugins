@@ -364,7 +364,7 @@ Consigne : `paliers/CHAINE-7.md`, BF (palier 6, question 4 a). Aucune note de Fx
   progression la plus commune du style (rang 50 %) ; le curseur Presets de la ligne Morceau en donne d'autres.
 - Son : `recettes/ecoute/mp3/bf-presets-usine.mp3` (cycle par defaut puis les 12, 110 BPM, `rendre_mp3.py`) ; MIDI :
   `recettes/ecoute/bf-presets/`.
-- Tests (`etapeBF`, regle 21) : voir FICHE.md, "Comment on verifie". pluginval niveau 5 : vert (Linux). ctest : vert.
+- Tests (`etapeBF`, regle 21) : voir VERIFICATIONS.md (ex FICHE.md, "Comment on verifie"). pluginval niveau 5 : vert (Linux). ctest : vert.
 - Captures : `docs/captures-bf/` (chef au preset Jazz 75, 100, 150 % ; panneau Sauver ; nom pris -> Remplacer ; pupitre
   75, 100, 150 % et son panneau). Avant : `docs/captures-be/` (chef-apres, pupitre-apres). A cote de la maquette : elle
   n'a pas de menu Preset ; il suit la charte de l'en-tete (intitule au-dessus, bouton a fleche de droz::ui, 24 points) ;
@@ -399,7 +399,7 @@ Consigne : `paliers/CHAINE-7.md`, BG (palier 6). Aucune note de Fx ni reponse da
 - `docs/OSC.md` (adresses, branchements), `outils/osc/recepteur.py` (recepteur de test, Python seul, essaye).
 - Mesures (`etapeBG`) : 4 s a 140 BPM, chef en Tous les roles : 189 messages (10 temps, 3 accords, 174 notes = les 174
   notes MIDI, 2 transports), 0 perdu, 0 allocation dans processBlock ; paquet accord : 40 octets.
-- Tests : `etapeBG` (voir FICHE.md, "Comment on verifie") ; etapeBA1 compte 2 controles de plus dans les Preferences.
+- Tests : `etapeBG` (voir VERIFICATIONS.md (ex FICHE.md, "Comment on verifie")) ; etapeBA1 compte 2 controles de plus dans les Preferences.
   ctest vert, pluginval niveau 5 vert (Linux).
 - Captures : `docs/captures-bg/` (Preferences ouvertes, chef et pupitre a 75, 100, 150 % ; chef allume). Avant :
   `docs/captures-ba1/compost-ba1-preferences-100.png` (meme panneau sans OSC) et `docs/captures-bf/`. La maquette n'a pas

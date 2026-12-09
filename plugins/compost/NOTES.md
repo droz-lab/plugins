@@ -7,13 +7,15 @@ Responsable : fx
 > NOTES.md 71 -> 26 Ko : les etapes BA1 a BH et les resumes de la chaine 7 dans `JOURNAL-ETAPES-BA-BH.md`, ceux de la
 > chaine 6 a la fin de `JOURNAL-ETAPES-AA-AO.md`. FICHE.md 167 -> 136 Ko : l'historique des versions 0.0.3 a 0.1.21 dans
 > `FICHE-HISTORIQUE.md`, les tests de chaque etape de W a BH dans `VERIFICATIONS.md` (la fiche garde ce que fait le
-> plugin et les tests de la chaine 8). Aucune ligne perdue (verifie par script). `PluginEditor.cpp` 2968 -> 1600 lignes :
+> plugin et les tests de la chaine 8). Aucune ligne perdue (verifie par script). `PluginEditor.cpp` 2968 -> 1597 lignes :
 > la ligne Morceau, la grille, la banque et les styles dans `src/EditeurMorceau.cpp`, Preferences, Preset, OSC et
 > Assigner dans `EditeurPanneaux.cpp`, le dessin dans `EditeurPeinture.cpp`, le placement dans `EditeurPlacement.cpp` ;
 > le constructeur appelle `construirePreferences` et `construirePanneaux` (memes controles, meme ordre). Fonctions
 > deplacees telles quelles (memes lignes, verifie par script). Verifie : 16 captures (CB et CE2, chef, pupitre, 75 a
 > 150 %, grille, zoom, grand menu) identiques au pixel a celles de main, 12 MIDI de CE2 identiques a l'octet. Le reste du
-> constructeur (1000 lignes, ses aides locales menu, curseur, crans) reste a decouper plus tard. Suite : CC.
+> constructeur (1000 lignes, ses aides locales menu, curseur, crans) reste a decouper plus tard. Relecture par un second
+> agent : pur deplacement confirme (constructeur recompose = l'ancien, ligne a ligne) ; renvois des journaux vers
+> `VERIFICATIONS.md` corriges. Suite : CC.
 >
 > Etape CE2 faite (09/12, chaine 8, tranche 2, Compost 0.1.46) : la banque principale (R4) dans le plugin, avec les
 > reponses de Fx a CE1. Repertoire : 45 presets (trois par esthetique ; 23 ajoutes, liens I `claude-ce2` a juger a
