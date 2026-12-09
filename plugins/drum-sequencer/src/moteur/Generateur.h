@@ -6,7 +6,9 @@
 #include "Donnees.h"
 #include "Types.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <initializer_list>
 
