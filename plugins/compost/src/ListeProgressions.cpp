@@ -327,7 +327,7 @@ void ListeProgressions::paintListBoxItem (int rangee, juce::Graphics& g, int lar
     // barre relative a la plus courante. Les colonnes suivent celles de l'en-tete (colonnes()).
     const auto col = colonnes (largeur);
     const auto& l = vue->lignes[static_cast<size_t> (ligne)];
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.setColour (joue ? c::accent : c::dim);
     g.drawText (juce::String (ligne + 1), col.n.withHeight (hauteur), juce::Justification::centredRight);
     g.drawText (partTexte (l.part), col.part.withHeight (hauteur), juce::Justification::centredRight);
@@ -341,7 +341,7 @@ void ListeProgressions::paintListBoxItem (int rangee, juce::Graphics& g, int lar
     }
     if (const auto f = famillesTexte (ligne); f.isNotEmpty())
         g.drawText (f, col.familles.withHeight (hauteur), juce::Justification::centredLeft, true);
-    g.setFont (droz::ui::body (13.0f));
+    g.setFont (droz::ui::body (14.0f));
     g.setColour (joue ? c::accent : c::text);
     g.drawText (chiffrage (ligne), col.grille.withHeight (hauteur), juce::Justification::centredLeft, true);
 }
@@ -423,7 +423,7 @@ void ListeProgressions::resized()
 
 void ListeProgressions::paint (juce::Graphics& g)
 {
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.setColour (c::dim);
     const bool chef = valeur (processor, "mode") == 0;
     juce::String texte = info;
@@ -449,7 +449,7 @@ void ListeProgressions::paint (juce::Graphics& g)
     {
         const auto col = colonnes (boite.getWidth() - boite.getViewport()->getScrollBarThickness());
         const auto ici = [this] (juce::Rectangle<int> r) { return r.withY (zoneEntete.getY()).withHeight (zoneEntete.getHeight()).translated (boite.getX(), 0); };
-        g.setFont (droz::ui::body (11.0f));
+        g.setFont (droz::ui::body (13.0f));
         g.setColour (c::dim);
         g.drawText ("#", ici (col.n), juce::Justification::centredRight);
         g.drawText (utf8 ("Grille"), ici (col.grille), juce::Justification::centredLeft);

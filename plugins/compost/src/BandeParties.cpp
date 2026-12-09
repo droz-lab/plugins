@@ -58,7 +58,7 @@ juce::Rectangle<int> BandeParties::zoneCase (int i) const
 
 float BandeParties::largeurNaturelle (int i) const
 {
-    return juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), nomCase (i)) + 18.0f;
+    return juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), nomCase (i)) + 18.0f;
 }
 
 int BandeParties::largeurVoulue() const
@@ -126,9 +126,9 @@ void BandeParties::paint (juce::Graphics& g)
         }
         // Etape BA3 : le nom en texte de 13 (comme la maquette) ; trop large (cases serrees) : 11.
         const auto texte = nomCase (i);
-        auto police = droz::ui::body (13.0f);
+        auto police = droz::ui::body (14.0f);
         if (juce::GlyphArrangement::getStringWidth (police, texte) > zone.getWidth() - 6.0f)
-            police = droz::ui::body (11.0f);
+            police = droz::ui::body (13.0f);
         g.setFont (police);
         g.setColour (pleine ? c::background : (soeur ? c::text : c::dim));
         g.drawText (texte, zoneCase (i).reduced (3, 0), juce::Justification::centred, true);

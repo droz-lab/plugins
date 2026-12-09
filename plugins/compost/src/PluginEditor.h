@@ -69,9 +69,27 @@ public:
     }
     // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un menu marque "abrege" ecrit sa valeur en 12 et la termine par "..."
     // si elle ne tient pas (jamais ecrasee) ; la fleche reste visible. Le nom complet est dans le menu et l'aide.
+    juce::Font getPopupMenuFont() override { return droz::ui::body (14.0f); } // etape CB (P1) : 13 avant
+    juce::Font getTextButtonFont (juce::TextButton&, int) override { return droz::ui::caps (12.0f); } // etape CB (P1) : 10 avant
+    void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down) override
+    {
+        // Etape CB (P1) : comme droz::ui, en capitales 12 (10 avant) ; 11 puis 10 si le texte ne tient pas (jamais coupe).
+        const bool on = button.getToggleState() || down;
+        const auto texte = droz::ui::upper (button.getButtonText());
+        const auto zone = button.getLocalBounds().reduced (5, 0);
+        auto police = droz::ui::caps (12.0f);
+        for (float t : { 11.0f, 10.0f })
+            if (juce::GlyphArrangement::getStringWidth (police, texte) > static_cast<float> (zone.getWidth()))
+                police = droz::ui::caps (t);
+        g.setFont (police);
+        g.setColour ((on ? droz::ui::colours::background : droz::ui::colours::text).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
+        g.drawText (texte, zone, juce::Justification::centred, true);
+    }
+    juce::Font getLabelFont (juce::Label&) override { return droz::ui::body (14.0f); } // etape CB (P1) : 13 avant
     juce::Font getComboBoxFont (juce::ComboBox& box) override
     {
-        return box.getProperties().contains ("abrege") ? droz::ui::body (12.0f) : droz::ui::LookAndFeel::getComboBoxFont (box);
+        // Etape CB (P1 de Fx) : menus en 14 (13 avant), 13 pour un menu abrege (12 avant).
+        return box.getProperties().contains ("abrege") ? droz::ui::body (13.0f) : droz::ui::body (14.0f);
     }
     // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un curseur de motif marque "voix" (sa couleur, en ARGB) est cranté :
     // un petit trait par choix sous la piste, la part parcourue et la poignee dans la couleur de la voix (plus d'orange :
@@ -377,7 +395,7 @@ public:
     int hampesDessinees = 0, ligaturesDessinees = 0, pointsDessines = 0;
     int chevauchementsBatterie = 0; // etape BA4 : frappes d'une meme voix dont les tetes se touchent (tests : 0)
     static constexpr float largeurNoms = 164.0f, // etape BA4 : 164 (176 avant), M et S de 18
-                            hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
+                            hauteurChiffrages = 36.0f, hauteurAjout = 28.0f; // etape CB (R6) : 30 avant
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
     static constexpr float interligneMaxi = 8.0f;  // etape BA4 : plafond de l'interligne (6 avant)
     static constexpr float interligneSeule = 12.0f; // etape BA4 : plafond d'une voix seule (pupitre, voix seule du chef)
@@ -821,7 +839,7 @@ public:
     juce::String phraseConduite() const; // la phrase sous "Conduite des voix" (retour 11 du 04/12)
     void poserAccord (int indice, const juce::String& chiffrage); // un accord glisse sur une case : garde, case choisie
     Crans& cransRedemarrage() noexcept { return redemarrage; }
-    Crans& cransTaille() noexcept { return taille; } // etape BA1 : 100 | 125 | 150 | 200 en cases (le coin regle le reste)
+    juce::ComboBox& menuTaille() noexcept { return taille; } // etape CB (R2) : menu 50 a 200 % (le coin regle le reste)
     Crans& cransMode() noexcept { return mode; }
     // Etape BA1 : les Preferences (roue de l'en-tete) et le mode Assigner (PALIER-5.md 8).
     juce::Button& boutonPreferences() noexcept { return preferences; }
@@ -922,9 +940,10 @@ public:
     static constexpr float echelleMin = 0.5f, echelleMax = 2.0f; // etape W (retour 1 du 04/12) : dezoom sous 100 %
     static constexpr int largeurDefaut = largeurBase, hauteurDefaut = hauteurBase;
     static constexpr int largeurMin = 550, hauteurMin = 440; // echelleMin
-    static constexpr int nbPaliers = 6;
-    static constexpr float paliers[nbPaliers] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
-    static constexpr int premierPalierCase = 2, nbPaliersCases = 4; // etape BA1 : les cases 100, 125, 150, 200 %
+    // Etape CB (R2 de Fx) : un menu de huit paliers, dont quatre sous 100 % (id = rang + 1).
+    static constexpr int nbPaliers = 8;
+    static constexpr float paliers[nbPaliers] = { 0.5f, 0.67f, 0.75f, 0.85f, 1.0f, 1.25f, 1.5f, 2.0f };
+    static constexpr int palierCent = 4;
     float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
     void choisirEchelle (float e);
     void releverTaille(); // le menu Taille montre le palier courant, ou la taille reglee au coin
@@ -956,7 +975,7 @@ private:
     int joueVu = -1, porteesJoueVues = -1;
     // Etape AB2 (PALIER-5.md 3.2) : "Plus" ouvre les reglages avances du role affiche, sur une rangee sous les autres.
     juce::TextButton plus;
-    Crans taille; // etape BA1 : en cases, 100 a 200 % ; le coin regle entre les paliers (50 a 200 %)
+    juce::ComboBox taille; // etape CB (R2) : un menu, 50 a 200 % ; le coin regle entre les paliers
     juce::Rectangle<int> zoneEtat, zoneCasque;
     // Etape BA1 : en-tete d'une ligne. La roue des Preferences (Port MIDI, Chiffrage, Critique, Croches, Groove, le mode
     // Assigner), un panneau flottant ; la bulle du nombre de pupitres sur "Pupitre".

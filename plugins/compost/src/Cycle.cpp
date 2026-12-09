@@ -1690,8 +1690,8 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 
         auto titre = b.withHeight (hauteurChiffrages);
         g.setColour (jouee ? c::accent : ink.texte);
-        g.setFont (droz::ui::body (17.0f));
-        g.drawFittedText (affiche (table, k), titre.toNearestInt().reduced (12, 0).withTrimmedTop (4), juce::Justification::centred, 1);
+        g.setFont (droz::ui::body (21.0f).boldened()); // etape CB (R6 de Fx) : 17 avant, plus gros et gras
+        g.drawFittedText (affiche (table, k), titre.toNearestInt().reduced (12, 0).withTrimmedTop (4), juce::Justification::centred, 1, 0.8f);
         if (imposee) // accord garde : un carre plein ("c'est regle ici")
         {
             g.setColour (c::accent);
