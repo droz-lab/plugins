@@ -52,3 +52,8 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   lissage du temps passe de 15 a 60 ms pour entendre la note glisser. Lecon : un reglage balaye par l'angle doit
   faire sa course dans le coeur de la zone, pas jusqu'aux bords.
 - 2026-12-09 : Stretch 2 juge "moche, trop aigu" par YoY. Grain ramene de 25-500 Hz a 8-140 Hz.
+- 2026-12-09, prototype 0.6 : YoY rejette le degrade arc-en-ciel ("bisounours"). Pad noir, une geometrie par zone
+  (`peindreFond`, `MOTIFS` dans `derive-visuel.js`), fractale de polygones au centre (`matiere`) : cotes selon la
+  zone dominante, torsion selon X, souffle selon le niveau. Plus de teintes de pistes : gris + orange. Ca rapproche
+  le pad de la charte Droz (fond sombre, orange seule couleur vive) ; restent hors charte les degrades et filtres
+  des effets visuels. Piege rencontre : une boucle "r += p, p *= 0,93" ne finit jamais (la somme converge) : borner p.

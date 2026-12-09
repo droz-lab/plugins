@@ -56,6 +56,10 @@ centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans l
 | Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
 | Delai (court, libre) | feedback 30 -> 95 % : du flanger fige a la resonance ou aux echos qui chantent | temps 0,4 ms (resonance aigue) -> 60 ms (echo court), sur tout le coeur de la zone ; le temps glisse en ~60 ms, la note glisse avec |
 
+Pad : fond noir, chaque zone a sa geometrie en traits fins (rayons, arcs, damier, anneaux, cercles, tunnel de triangles,
+tapis et triangle de Sierpinski, trame, dents de scie, spirale), une fractale de polygones qui tourne au tempo au centre,
+l'onde enroulee en anneau orange. Pas de couleurs : gris et l'orange Droz pour ce qui joue.
+
 Visuel : l'image du pad subit les memes effets, au meme dosage, dans le meme ordre et cale au tempo (Crush pixelise,
 Stretch etire une tranche figee, Stutter repete en mosaique ou en bandes, Gate clignote, Filtre floute, detoure ou ne
 garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Delai resonne en tunnel de copies emboitees). Le reste de la fenetre suit plus legerement.

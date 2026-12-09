@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Droz Derive, prototype</title>
-<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en onze zones colorees (deux stretch, deux stutter, deux gate, crush, filtre, disto, filtre et disto, delai court resonant). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
+<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en onze zones geometriques sur fond noir (deux stretch, deux stutter, deux gate, crush, filtre, disto, filtre et disto, delai court resonant). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE : un plugin Droz, sobre, sombre, technique ; on joue, on ne lit pas.
    IDEA : la facade d'un plugin, avec le pad XY comme surface de jeu.
-   PICTURE : le pad, grand, ses 11 zones teintees autour d'un centre propre, le point orange.
+   PICTURE : le pad, noir, chaque zone sa geometrie (fractales, tunnels, trames), une fractale qui tourne au centre, l'orange pour ce qui joue.
    COLOUR and TYPE : charte Droz (fond #0E0F11, orange #FF5B1F, 8 teintes de pistes), Lexend Exa + Hanken Grotesk.
    LAYOUT : en-tete, pad a gauche et dosages a droite, transport, reglages des zones dessous ; empile sous 760px. */
 :root{color-scheme:dark;--bg:#0e0f11;--panel:#22262b;--line:#3a4047;--dim:#8e979f;--text:#eceff1;--accent:#ff5b1f}
@@ -23,7 +23,7 @@ header .nom{font:400 15px "Lexend Exa";letter-spacing:.08em}
 header .ver{color:var(--dim);font-size:11px}
 main{max-width:1180px;margin:0 auto;padding:16px}
 .jeu{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
-.padbox{position:relative;width:100%;aspect-ratio:1;max-height:calc(100vh - 150px);max-width:calc(100vh - 150px);margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;overflow:hidden;background:var(--panel)}
+.padbox{position:relative;width:100%;aspect-ratio:1;border:1px solid var(--line);max-height:calc(100vh - 150px);max-width:calc(100vh - 150px);margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;overflow:hidden;background:var(--panel)}
 .padbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
 .cote{display:flex;flex-direction:column;gap:12px;will-change:filter,opacity,transform}
 header{will-change:filter,opacity,transform}
@@ -32,7 +32,9 @@ header{will-change:filter,opacity,transform}
 .dos{display:grid;grid-template-columns:10px 1fr 34px;align-items:center;column-gap:8px;font-size:13px;min-height:22px}
 .dos em{grid-column:2/-1;font-style:normal;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dos.off em{opacity:.45}
-.dos i{width:8px;height:8px;border-radius:50%}
+.dos i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dos:not(.off) i{background:var(--accent)}
+.dos .barre b{background:var(--accent)}
 .dos .barre{grid-column:1/-1;height:2px;background:var(--line);margin:4px 0 8px 18px;position:relative}
 .dos .barre b{position:absolute;left:0;top:0;bottom:0;width:0}
 .dos span:last-child{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -61,7 +63,7 @@ body.drag .depot{display:grid}
 <script src="derive-visuel.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.5</span></header>
+<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.6</span></header>
 <main>
   <div class="jeu">
     <div class="padbox" id="padbox"><canvas id="pad" aria-label="Pad XY : promene le point pour glitcher le son"></canvas></div>
@@ -89,8 +91,7 @@ body.drag .depot{display:grid}
 <script>
 {
 const D = window.Derive;
-const PISTES = ['#ff5b1f', '#4fb8e8', '#9ccf63', '#e8c547', '#b48cf2', '#45c9ad', '#f27ba3', '#9aa8f5'];
-const NZ = D.ZONES.length, TEINTES = D.ZONES.map((z) => PISTES[z.teinte]);
+const NZ = D.ZONES.length;
 const $ = (id) => document.getElementById(id);
 const P = {}; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
 
@@ -225,7 +226,7 @@ function controle(d) {
 ['maintien', 'retour', 'mix', 'sortie'].forEach((id) => $('globaux').appendChild(controle(def(id))));
 D.ZONES.forEach((z, i) => {
   const r = document.createElement('div'); r.className = 'dos';
-  r.innerHTML = '<i style="background:' + TEINTES[i] + '"></i><span></span><span>0</span><em></em><div class="barre"><b style="background:' + TEINTES[i] + '"></b></div>';
+  r.innerHTML = '<i></i><span></span><span>0</span><em></em><div class="barre"><b></b></div>';
   r.children[1].textContent = z.nom;
   $('dosages').appendChild(r);
 });
@@ -236,26 +237,10 @@ const cv = $('pad'), g = cv.getContext('2d');
 const V = window.DeriveVisuel, vis = new V.Visuel(), cote = document.querySelector('.cote'), entete = document.querySelector('header');
 let fond = null, taille = 0, appui = false, retour = null;
 const trace = [];
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const RGB = TEINTES.map(hex);
 
-function peindreFond(px) {
-  const n = 180, img = new ImageData(n, n), w = new Float32Array(NZ);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    D.poids((i + 0.5) / n, 1 - (j + 0.5) / n, w);
-    let s = 0, r = 0, gg = 0, b = 0;
-    for (let z = 0; z < NZ; z++) { s += w[z]; r += RGB[z][0] * w[z]; gg += RGB[z][1] * w[z]; b += RGB[z][2] * w[z]; }
-    const a = Math.min(1, s) * 0.55, o = (j * n + i) * 4;
-    img.data[o] = 34 + ((s ? r / s : 0) - 34) * a; img.data[o + 1] = 38 + ((s ? gg / s : 0) - 38) * a; img.data[o + 2] = 43 + ((s ? b / s : 0) - 43) * a; img.data[o + 3] = 255;
-  }
-  const c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').putImageData(img, 0, 0);
-  const big = document.createElement('canvas'); big.width = big.height = px;
-  const bg = big.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(c, 0, 0, px, px);
-  return big;
-}
 function redim() {
   const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), px = Math.round(r.width * dpr);
-  if (px > 0 && px !== taille) { taille = px; cv.width = cv.height = px; fond = peindreFond(px); }
+  if (px > 0 && px !== taille) { taille = px; cv.width = cv.height = px; fond = V.peindreFond(px, dpr); }
 }
 const ro = new ResizeObserver(redim); ro.observe(cv);
 
@@ -300,7 +285,7 @@ function dessiner(t) {
   D.ZONES.forEach((z, i) => {
     const a = z.angle * Math.PI / 180, r = 0.31;
     const x = (0.5 + r * Math.cos(a)) * S, y = (0.5 - r * Math.sin(a)) * S;
-    g.fillStyle = k[i] > 0.02 ? '#eceff1' : 'rgba(236,239,241,.75)';
+    g.fillStyle = k[i] > 0.3 ? '#ff5b1f' : k[i] > 0.02 ? '#eceff1' : 'rgba(236,239,241,.6)';
     g.fillText(z.nom.toUpperCase(), x, y);
   });
   g.fillStyle = 'rgba(236,239,241,.55)'; g.fillText('PROPRE', S / 2, S / 2 + 0.085 * S);
