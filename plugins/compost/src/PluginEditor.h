@@ -266,6 +266,16 @@ public:
     juce::Button& boutonAnnuler() noexcept { return annuler; }
     /** Etape BE : le bouton des retouches (annuler la derniere, ou rendre les lignes composees). */
     juce::Button& boutonRetouche() noexcept { return retouche; }
+    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule (pas de la fenetre). "-", "+" et "Ajuster" en haut a
+    // gauche ; Ctrl + molette zoome autour du pointeur (Maj : horizontal seul ; Alt : vertical seul) ; la molette seule
+    // fait defiler les portees, Maj + molette les mesures. Garde dans l'etat (PluginProcessor::zoomH, zoomV).
+    void zoomer (float facteurH, float facteurV, juce::Point<float> autour);
+    void ajusterZoom();
+    void defiler (float dx, float dy);
+    float defilementH() const noexcept { return defilH; }
+    float defilementV() const noexcept { return defilV; }
+    juce::Button& boutonZoom (int k) noexcept { return k <= 0 ? zoomMoins : (k == 1 ? zoomPlus : zoomAjuster); }
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     /** Etape BE : un message dans la rangee des chiffrages (ce qu'une retouche a fait, ou son refus). */
     void annoncer (const juce::String& texte, bool refus);
     /** Ce que fait le lacher d'une prise (tests) : impose la cible, ou rend le refus. */
@@ -313,7 +323,9 @@ public:
         juce::Rectangle<float> chiffrages; // la rangee des chiffrages, au-dessus de la premiere portee
         float interligne = 6.0f;
         float xPortees = 0.0f;  // debut des lignes (apres les noms)
-        float xCases = 0.0f;    // debut de la premiere case (apres cles et armature)
+        float xCases = 0.0f;    // debut de la premiere case (apres cles et armature ; etape CB : moins le defilement)
+        float xCasesFixe = 0.0f; // etape CB : debut des cases sans defilement (les notes sont coupees a gauche de ce trait)
+        juce::Rectangle<float> portees; // etape CB : la zone visible des portees (sous les chiffrages)
         float largeurCase = 0.0f;
         // Etape Y : debut et nombre de cases de l'accord de chaque case (lus une fois dans la table de la geometrie).
         std::array<std::int8_t, compost_plugin::casesMax> debutAccord {}, casesAccord {};
@@ -441,6 +453,9 @@ private:
     int seule = -1;
     juce::TextButton ajout;
     juce::TextButton annuler; // etape Z
+    juce::TextButton zoomMoins, zoomPlus, zoomAjuster; // etape CB (R10) : zoom de la partition
+    float defilH = 0.0f, defilV = 0.0f; // etape CB : defilement des mesures (points), borne par la geometrie
+    float zoomHVu = -1.0f, zoomVVu = -1.0f, defilHVu = -1.0f, defilVVu = -1.0f;
     juce::TextButton retouche; // etape BE
     Prise prise;
     double messageJusqua = 0.0;
