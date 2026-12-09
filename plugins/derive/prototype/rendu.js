@@ -92,6 +92,6 @@ const balade = rendre(src, 32, (t) => {
   return [0.5 + rr * Math.cos(a), 0.5 + rr * Math.sin(a)];
 });
 rapport.push(`balade (32 s)   crete ${balade.crete.toFixed(2)}, non finis ${balade.nan}`);
-ecrireWav(path.join(dossier, '09-balade.wav'), balade.L, balade.R, src.sr);
+ecrireWav(path.join(dossier, '99-balade.wav'), balade.L, balade.R, src.sr);
 
 console.log(rapport.join('\n'));
