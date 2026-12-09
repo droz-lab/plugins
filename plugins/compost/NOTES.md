@@ -6,10 +6,13 @@ Responsable : fx
 > Etape CE1 faite (09/12, chaine 8, sans code de plugin, version inchangee 0.1.44) : repertoire de la banque principale.
 > `recettes/banque/repertoire.json` : 22 presets principaux (15 esthetiques demandees + 7 variantes : country, jazz
 > valse, salsa, trap, dub, techno roulante, goa), 5 familles, cran du curseur Morceau, chaque role nomme (meme muet),
-> 78 liens sources (22 P mesures, 39 C conventions lues et datees, 17 I choix de Claude). Grilles tirees du catalogue du
+> 94 liens sources (22 P mesures, 46 C conventions lues et datees, 26 I choix de Claude). Grilles tirees du catalogue du
 > moteur 0.36.0 (4 premieres progressions par style, releve du 09/12). Test ctest `compost_repertoire`
 > (`outils/donnees/repertoire.py verifier`) : chaque reglage, motif, patron, mode, forme et poids existe dans le plugin,
-> lu dans `src/` et `savoir/` ; trois fautes inserees a la main sont bien refusees. Son : 
+> lu dans `src/` et `savoir/`, tempos dans leur plage, poids, et aucun lien plus sur que sa source ; six fautes
+> inserees a la main sont refusees. Relecture par un second agent (14 points) : comptes, liens mal attribues, grilles du
+> blues (12 mesures) et de la psytrance, Alberti en double, country sans train : corriges. Version inchangee : aucun
+> code embarque, rien a sortir. Son :
 > `recettes/ecoute/mp3/ce1-repertoire.mp3` (8 mesures par preset, minutage dans le cadrage, section 7) ; MIDI :
 > `recettes/banque/mid/`. Cadrage et 5 questions : `paliers/CADRAGE-BANQUE.md`. Suite : CB (zoom de la partition).
 > Pas fait : la forme dans le rendu, les FX (CF), une table de style propre a la psytrance et a la techno.

@@ -1204,9 +1204,9 @@ DECISIONS.md).
 
 19. Banque principale (CE1, R4) : repertoire de 22 presets principaux pret (`recettes/banque/repertoire.json`, cadrage
    `paliers/CADRAGE-BANQUE.md`), pas encore dans le plugin (CE2). SUPPOSE : a) 22 presets (15 esthetiques et 7
-   variantes), curseur Morceau en parcours par parente, salsa sans batterie, psytrance en phrygien et Goa en phrygien
-   dominant, repertoire garde dans `recettes/banque/` ; b) les autres options de la section 6 du cadrage. Posee dans la
-   boucle (09/12).
+   variantes ; sinon 15, ou 45), curseur Morceau en parcours par parente (sinon par tempo, ou par familles), salsa sans
+   batterie (sinon bossa, ou un patron cascara en CE2), psytrance en phrygien et Goa en phrygien dominant (sinon ton
+   mineur+, ou eolien), repertoire garde dans `recettes/banque/` (sinon dans `savoir/`). Posee dans la boucle (09/12).
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).
