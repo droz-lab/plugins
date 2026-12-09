@@ -216,3 +216,34 @@ void BoutonMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
     g.setColour (c::dim);
     g.strokePath (p, juce::PathStrokeType (1.5f));
 }
+
+int TitreMenu::largeurVoulue() const
+{
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::caps (15.0f), droz::ui::upper (getButtonText()))) + 22;
+}
+
+void TitreMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
+{
+    // Le titre de l'en-tete (droz::ui::drawHeader : capitales 15, couleur du texte), centre avec sa fleche ; l'accent au
+    // survol et a l'appui ; grise sur un pupitre (la banque se pose sur le chef).
+    const auto couleur = ! isEnabled() ? c::text : (survole || enfonce ? c::accent : c::text);
+    const auto texte = droz::ui::upper (getButtonText());
+    const auto police = droz::ui::caps (15.0f);
+    const int lTexte = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, texte));
+    const bool fleche = isEnabled();
+    const int lTotal = juce::jmin (getWidth(), lTexte + (fleche ? 18 : 0));
+    auto zone = getLocalBounds().withSizeKeepingCentre (lTotal, getHeight());
+    g.setColour (couleur);
+    g.setFont (police);
+    if (fleche)
+    {
+        const auto f = zone.removeFromRight (10).toFloat().withSizeKeepingCentre (8.0f, 5.0f);
+        zone.removeFromRight (8);
+        juce::Path p;
+        p.startNewSubPath (f.getX(), f.getY());
+        p.lineTo (f.getCentreX(), f.getBottom());
+        p.lineTo (f.getRight(), f.getY());
+        g.strokePath (p, juce::PathStrokeType (1.5f));
+    }
+    g.drawFittedText (texte, zone, juce::Justification::centred, 1, 0.7f);
+}

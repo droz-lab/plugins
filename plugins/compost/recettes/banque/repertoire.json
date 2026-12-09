@@ -1,6 +1,6 @@
 {
  "repertoire": 1,
- "titre": "Repertoire de la banque principale (etape CE1, chaine 8). Voir paliers/CADRAGE-BANQUE.md.",
+ "titre": "Repertoire de la banque principale (etapes CE1 et CE2, chaine 8). Voir paliers/CADRAGE-BANQUE.md.",
  "ecrit_le": "2026-12-09",
  "niveaux": {
   "P": "prouve : mesure dans un corpus ou une etude (tables de la base, catalogue du moteur, Raveform, Agres)",
@@ -82,6 +82,11 @@
    "ref": "Choix de Claude a l'etape CE1 (2026-12-09), sans source lue : SUPPOSE, a juger a l'oreille par Fx",
    "url": "paliers/CADRAGE-BANQUE.md",
    "niveau": "I"
+  },
+  "claude-ce2": {
+   "ref": "Choix de Claude a l'etape CE2 (09/12), sans source lue : a juger a l'oreille par Fx (SUPPOSE)",
+   "url": "paliers/CADRAGE-BANQUE.md",
+   "niveau": "I"
   }
  },
  "familles": [
@@ -99,39 +104,194 @@
   },
   {
    "id": "caraibes-latin",
-   "nom": "Caraibes et Amerique latine"
+   "nom": "Caraïbes et Amérique latine"
   },
   {
    "id": "electronique",
-   "nom": "Electronique"
+   "nom": "Électronique"
   }
  ],
  "presets": [
   {
-   "id": "banque-classique",
-   "nom": "Classique",
-   "famille": "savant",
+   "id": "banque-blues-lent",
+   "nom": "Blues lent (12/8)",
+   "famille": "afro-americain",
    "cran": 1,
+   "esthetique": "Blues",
+   "tempo": 60,
+   "plage_tempo": null,
+   "mesure": "12/8",
+   "forme": "forme-blues",
+   "grille": "I7 | . | . | . | IV | . | I7 | . | V7 | IV | I7 | V7",
+   "reglages": {
+    "poids": {
+     "poids_blues": 100
+    },
+    "tonique": "Mi",
+    "gamme": "mixolydien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-cloche-12-8",
+    "basse_jeu": "Marchante",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-blues-douze-huit"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "patron de blues lent en 12/8",
+     "niveau": "C",
+     "source": "patrons"
+    },
+    {
+     "quoi": "12 mesures (meme grille que le blues)",
+     "niveau": "I",
+     "source": "formes"
+    },
+    {
+     "quoi": "tempo 60, mi, basse marchante",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-jazz-ballade",
+   "nom": "Ballade jazz",
+   "famille": "afro-americain",
+   "cran": 2,
+   "esthetique": "Jazz",
+   "tempo": 66,
+   "plage_tempo": [
+    60,
+    200
+   ],
+   "mesure": "4/4",
+   "forme": "forme-aaba",
+   "grille": "I | vi7 | ii7 | V7",
+   "reglages": {
+    "poids": {
+     "poids_jazz": 100
+    },
+    "tonique": "Do",
+    "gamme": "ionien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-blanches",
+    "basse_jeu": "Tenue",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-jazz",
+    "ternaire": "Ternaires"
+   },
+   "muets": [
+    "arpege"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "I vi7 ii7 V7 (turnaround) : rang 3 du catalogue jazz (13,1 %, releve CE1)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "jazz 60-200",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "do majeur, accords en blanches, nappe tenue, balais : batterie jazz",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-soul-ballade",
+   "nom": "Soul (6/8)",
+   "famille": "afro-americain",
+   "cran": 3,
+   "esthetique": "Soul et funk",
+   "tempo": 66,
+   "plage_tempo": null,
+   "mesure": "6/8",
+   "forme": "forme-couplet-refrain-pont",
+   "grille": "I | vi7 | IV | V7",
+   "reglages": {
+    "poids": {
+     "poids_soul_funk": 100
+    },
+    "tonique": "Do",
+    "gamme": "ionien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-ternaire",
+    "basse_jeu": "Tenue",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-six-huit"
+   },
+   "muets": [
+    "arpege"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "patron 6/8",
+     "niveau": "C",
+     "source": "patrons"
+    },
+    {
+     "quoi": "forme couplet-refrain-pont de la soul",
+     "niveau": "C",
+     "source": "formes"
+    },
+    {
+     "quoi": "I vi7 IV V7, do majeur, tempo 66",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-classique-prelude",
+   "nom": "Prélude (arpèges)",
+   "famille": "savant",
+   "cran": 4,
    "esthetique": "Classique",
-   "tempo": 100,
+   "tempo": 70,
    "plage_tempo": null,
    "mesure": "4/4",
-   "forme": "forme-rondo",
-   "grille": "i | iv | i | V",
+   "forme": "forme-strophique",
+   "grille": "I | ii7 | V7 | I",
    "reglages": {
     "poids": {
      "poids_classique": 100
     },
-    "tonique": "Ré",
-    "gamme": "mineur-harmonique",
+    "tonique": "Do",
+    "gamme": "ionien",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-alberti",
+    "motif": "motif-arpege-montant",
     "basse_jeu": "Tenue",
-    "arpege_ordre": "Alberti",
-    "arpege_vitesse": "1/8",
-    "melodie_densite": "Noires",
-    "contrechant_jeu": "Complémentaire",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Blanches",
+    "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple"
    },
@@ -140,323 +300,361 @@
     "nappe",
     "arpege"
    ],
-   "fx": "aucun (pas de transitions de production dans ce repertoire)",
+   "fx": "aucun",
    "liens": [
     {
-     "quoi": "grille i iv i V : rang 3 du catalogue classique (6,2 %), le rang 1 est i V i V (56,6 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "Alberti pour la main gauche, basse tenue",
+     "quoi": "accords arpeges en montant (jeu de clavier)",
      "niveau": "C",
      "source": "jeux"
     },
     {
-     "quoi": "rondo ABACA",
-     "niveau": "C",
-     "source": "formes"
-    },
-    {
-     "quoi": "re mineur harmonique et Alberti : comme le preset d'usine Classique",
+     "quoi": "grille I ii7 V7 I, tempo 70, melodie en blanches",
      "niveau": "I",
-     "source": "usine"
-    },
-    {
-     "quoi": "100 a la noire, batterie, nappe et arpege coupes (l'Alberti est deja aux accords)",
-     "niveau": "I",
-     "source": "claude-ce1"
+     "source": "claude-ce2"
     }
    ]
   },
   {
-   "id": "banque-folk",
-   "nom": "Folk",
+   "id": "banque-metal-lent",
+   "nom": "Metal lent (doom)",
    "famille": "guitares",
-   "cran": 2,
-   "esthetique": "Folk et country",
-   "tempo": 100,
-   "plage_tempo": [
-    70,
-    160
-   ],
+   "cran": 5,
+   "esthetique": "Metal",
+   "tempo": 70,
+   "plage_tempo": null,
    "mesure": "4/4",
-   "forme": "forme-strophique",
-   "grille": "I | IV | I | V",
+   "forme": "forme-couplet-refrain",
+   "grille": "i | i | VI | V",
    "reglages": {
     "poids": {
-     "poids_folk": 100
+     "poids_metal": 100
     },
-    "tonique": "Sol",
-    "gamme": "ionien",
+    "tonique": "Ré",
+    "gamme": "mineur-harmonique",
     "sons": "Triades",
-    "duree_accord": "1 mesure",
-    "motif": "motif-folk",
-    "basse_jeu": "Fondamentale-quinte",
+    "duree_accord": "2 mesures",
+    "motif": "motif-blanches",
+    "basse_jeu": "Tenue",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/8",
-    "melodie_densite": "Noires",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple"
    },
    "muets": [
-    "nappe",
     "arpege"
    ],
-   "fx": "aucun",
+   "fx": "impact a chaque partie",
    "liens": [
     {
-     "quoi": "grille I IV I V : rang 1 du catalogue folk (30,5 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "strophique (AAA) : folk, blues, rock-pop-folk",
-     "niveau": "C",
-     "source": "formes"
-    },
-    {
-     "quoi": "basse fondamentale-quinte (alternate bass)",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "plage de tempo : country 70-160",
-     "niveau": "C",
-     "source": "orphiq"
+     "quoi": "ré mineur harmonique, V majeur, accords en blanches, tempo 70",
+     "niveau": "I",
+     "source": "claude-ce2"
     }
    ]
   },
   {
-   "id": "banque-country",
-   "nom": "Country (train)",
-   "famille": "guitares",
-   "cran": 3,
-   "esthetique": "Folk et country",
-   "tempo": 120,
-   "plage_tempo": [
-    70,
-    160
-   ],
+   "id": "banque-ambient",
+   "nom": "Ambient",
+   "famille": "electronique",
+   "cran": 6,
+   "esthetique": "Chillout et Downtempo",
+   "tempo": 70,
+   "plage_tempo": null,
    "mesure": "4/4",
-   "forme": "forme-couplet-refrain",
-   "grille": "I | V | I | IV",
+   "forme": "forme-boucle",
+   "grille": "I | I | II | II",
    "reglages": {
     "poids": {
-     "poids_folk": 100
+     "poids_electro": 100
     },
-    "tonique": "Sol",
-    "gamme": "ionien",
-    "sons": "Triades",
-    "duree_accord": "1 mesure",
-    "motif": "motif-train",
-    "basse_jeu": "Fondamentale-quinte",
-    "arpege_ordre": "Montant",
+    "tonique": "Fa",
+    "gamme": "lydien",
+    "sons": "Quatre sons",
+    "duree_accord": "4 mesures",
+    "motif": "motif-plaque",
+    "basse_jeu": "Tenue",
+    "arpege_ordre": "Montant-descendant",
     "arpege_vitesse": "1/8",
-    "melodie_densite": "Croches",
-    "contrechant_jeu": "Réponse",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "melodie_densite": "Rondes",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Par mesure",
+    "batterie_patron": "batterie-house-simple"
    },
    "muets": [
-    "nappe",
-    "arpege"
+    "batterie",
+    "accords"
    ],
-   "fx": "aucun",
+   "fx": "balayages lents",
    "liens": [
     {
-     "quoi": "motif train (country)",
+     "quoi": "downtempo proche de l'ambient",
      "niveau": "C",
-     "source": "jeux"
+     "source": "downtempo"
     },
     {
-     "quoi": "basse fondamentale-quinte (alternate bass)",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "grille I V I IV : rang 3 du catalogue folk (21,6 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "plage de tempo : country 70-160",
-     "niveau": "C",
-     "source": "orphiq"
-    },
-    {
-     "quoi": "tempo 120, couplet-refrain, contrechant en reponse",
+     "quoi": "fa lydien, I II, nappe par mesure, sans batterie",
      "niveau": "I",
-     "source": "claude-ce1"
+     "source": "claude-ce2"
     }
    ]
   },
   {
-   "id": "banque-pop-rock",
-   "nom": "Pop rock",
+   "id": "banque-pop-ballade",
+   "nom": "Ballade pop",
    "famille": "guitares",
-   "cran": 4,
+   "cran": 7,
    "esthetique": "Pop rock",
-   "tempo": 110,
-   "plage_tempo": [
-    80,
-    160
-   ],
+   "tempo": 72,
+   "plage_tempo": null,
    "mesure": "4/4",
-   "forme": "forme-couplet-refrain",
-   "grille": "I | I | IV | V",
+   "forme": "forme-pre-refrain",
+   "grille": "I | V | vi | IV",
    "reglages": {
     "poids": {
      "poids_pop_rock": 100
     },
-    "tonique": "Do",
+    "tonique": "Ré",
     "gamme": "ionien",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-croches",
-    "basse_jeu": "Croches",
+    "motif": "motif-noires",
+    "basse_jeu": "Tenue",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/8",
     "melodie_densite": "Noires",
-    "contrechant_jeu": "Complémentaire",
+    "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple"
    },
-   "muets": [
-    "arpege"
-   ],
-   "fx": "idee pour CF : une montee de bruit sur la derniere mesure avant le refrain, un impact au premier temps du refrain",
+   "muets": [],
+   "fx": "montee avant le refrain",
    "liens": [
     {
-     "quoi": "grille I I IV V : rang 1 du catalogue pop rock (Rock Corpus + Billboard, 9,0 %)",
-     "niveau": "P",
-     "source": "catalogue"
+     "quoi": "grille I V vi IV, sans releve du catalogue",
+     "niveau": "I",
+     "source": "claude-ce2"
     },
     {
-     "quoi": "couplet-refrain : 84 % des tubes (le pont manque plus souvent qu'il n'est la)",
-     "niveau": "C",
-     "source": "formes"
-    },
-    {
-     "quoi": "croches a la basse (heavy eighths) avec la batterie rock simple",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "plage de tempo : rock 80-160",
+     "quoi": "rock 80-160 (ballade en dessous)",
      "niveau": "C",
      "source": "orphiq"
+    },
+    {
+     "quoi": "pre-refrain, accords en noires, arpege en croches",
+     "niveau": "I",
+     "source": "claude-ce2"
     }
    ]
   },
   {
-   "id": "banque-punk",
-   "nom": "Punk",
-   "famille": "guitares",
-   "cran": 5,
-   "esthetique": "Punk",
-   "tempo": 175,
+   "id": "banque-reggae",
+   "nom": "Reggae (one drop)",
+   "famille": "caraibes-latin",
+   "cran": 8,
+   "esthetique": "Reggae",
+   "tempo": 75,
    "plage_tempo": [
-    160,
-    200
+    60,
+    90
    ],
    "mesure": "4/4",
    "forme": "forme-couplet-refrain",
-   "grille": "I | V | I | IV",
+   "grille": "i | i | iv | iv",
    "reglages": {
     "poids": {
-     "poids_punk": 100
+     "poids_reggae": 100
     },
-    "tonique": "Mi",
-    "gamme": "ionien",
+    "tonique": "Sol",
+    "gamme": "eolien",
     "sons": "Triades",
-    "duree_accord": "1 mesure",
-    "motif": "motif-croches-rock",
-    "basse_jeu": "Croches",
+    "duree_accord": "2 mesures",
+    "motif": "motif-skank-reggae",
+    "basse_jeu": "Reggae",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/8",
-    "melodie_densite": "Croches",
+    "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-one-drop"
    },
    "muets": [
     "arpege",
-    "nappe",
+    "nappe"
+   ],
+   "fx": "idee pour CF : echo (delai) sur le dernier skank de chaque partie",
+   "liens": [
+    {
+     "quoi": "grille i iv : rang 1 du catalogue reggae (47,7 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "skank sur 2 et 4, basse qui laisse le 1 vide, one drop",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "tempo reggae 60-90",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "forme couplet-refrain",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
+   "id": "banque-lofi",
+   "nom": "Lo-fi hip-hop",
+   "famille": "afro-americain",
+   "cran": 9,
+   "esthetique": "Hip-hop",
+   "tempo": 80,
+   "plage_tempo": [
+    70,
+    100
+   ],
+   "mesure": "4/4",
+   "forme": "forme-boucle",
+   "grille": "ii7 | V7 | I | vi7",
+   "reglages": {
+    "poids": {
+     "poids_hip_hop": 100
+    },
+    "tonique": "Ré",
+    "gamme": "ionien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-blanches",
+    "basse_jeu": "Hip-hop",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Blanches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-boom-bap",
+    "groove": "MPC 66 %"
+   },
+   "muets": [
+    "arpege",
     "contrechant"
    ],
    "fx": "aucun",
    "liens": [
     {
-     "quoi": "grille I V I IV : rang 1 du catalogue punk (Chordonomicon, 16,7 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "croches palm mute toutes vers le bas (Ramones), basse en croches",
-     "niveau": "C",
-     "source": "jeux"
-    },
-    {
-     "quoi": "tempo punk 160-200",
+     "quoi": "hip-hop 70-100",
      "niveau": "C",
      "source": "orphiq"
     },
     {
-     "quoi": "forme couplet-refrain, roles coupes (arpege, nappe, contrechant)",
+     "quoi": "ii7 V7 I vi7 en quatre sons, groove MPC 66 %",
      "niveau": "I",
-     "source": "claude-ce1"
+     "source": "claude-ce2"
     }
    ]
   },
   {
-   "id": "banque-metal",
-   "nom": "Metal",
-   "famille": "guitares",
-   "cran": 6,
-   "esthetique": "Metal",
-   "tempo": 140,
-   "plage_tempo": null,
+   "id": "banque-dub",
+   "nom": "Dub (steppers)",
+   "famille": "caraibes-latin",
+   "cran": 10,
+   "esthetique": "Reggae",
+   "tempo": 80,
+   "plage_tempo": [
+    60,
+    90
+   ],
    "mesure": "4/4",
-   "forme": "forme-couplet-refrain",
+   "forme": "forme-boucle",
    "grille": "i | i | VI | VI",
    "reglages": {
     "poids": {
-     "poids_metal": 100
+     "poids_reggae": 100
     },
-    "tonique": "Mi",
-    "gamme": "phrygien",
+    "tonique": "Sol",
+    "gamme": "eolien",
     "sons": "Triades",
     "duree_accord": "2 mesures",
-    "motif": "motif-gallop",
-    "basse_jeu": "Galop",
+    "motif": "motif-bubble",
+    "basse_jeu": "Dub",
     "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/16",
-    "melodie_densite": "Croches",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-steppers"
    },
    "muets": [
-    "arpege"
+    "arpege",
+    "contrechant"
    ],
-   "fx": "idee pour CF : impact sur le premier temps de chaque partie",
+   "fx": "idee pour CF : envois de delai et de reverb en coupures (le dub est une table de mixage)",
    "liens": [
     {
-     "quoi": "grille i VI : rang 1 du catalogue metal en phrygien (i VI i VI, 34,0 %)",
+     "quoi": "grille i VI : rang 2 du catalogue reggae (8,9 %)",
      "niveau": "P",
      "source": "catalogue"
     },
     {
-     "quoi": "galop (une croche, deux doubles) aux accords et a la basse",
+     "quoi": "steppers (kick a chaque temps), bubble d'orgue, basse dub mise en avant",
      "niveau": "C",
-     "source": "jeux"
+     "source": "patrons"
     },
     {
-     "quoi": "tempo 140 et forme couplet-refrain : aucune source lue pour le metal",
+     "quoi": "dub 60-90",
+     "niveau": "C",
+     "source": "ableton"
+    }
+   ]
+  },
+  {
+   "id": "banque-trip-hop",
+   "nom": "Trip-hop",
+   "famille": "electronique",
+   "cran": 11,
+   "esthetique": "Chillout et Downtempo",
+   "tempo": 85,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-boucle",
+   "grille": "i | i | VI | VII",
+   "reglages": {
+    "poids": {
+     "poids_hip_hop": 100
+    },
+    "tonique": "Do",
+    "gamme": "eolien",
+    "sons": "Quatre sons",
+    "duree_accord": "2 mesures",
+    "motif": "motif-blanches",
+    "basse_jeu": "Tenue",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Blanches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-boom-bap-simple",
+    "groove": "MPC 62 %"
+   },
+   "muets": [
+    "arpege",
+    "contrechant"
+   ],
+   "fx": "echos sur la caisse claire",
+   "liens": [
+    {
+     "quoi": "trip hop = hip-hop et electronique lents ; downtempo vers 90",
+     "niveau": "C",
+     "source": "downtempo"
+    },
+    {
+     "quoi": "table hip-hop, do mineur, tempo 85",
      "niveau": "I",
-     "source": "claude-ce1"
+     "source": "claude-ce2"
     }
    ]
   },
@@ -464,13 +662,13 @@
    "id": "banque-blues",
    "nom": "Blues",
    "famille": "afro-americain",
-   "cran": 7,
+   "cran": 12,
    "esthetique": "Blues",
    "tempo": 90,
    "plage_tempo": null,
    "mesure": "4/4",
    "forme": "forme-blues",
-   "grille": "I7 | IV | I7 | I7 | IV | IV | I7 | I7 | V7 | IV | I7 | V7",
+   "grille": "I7 | . | . | . | IV | . | I7 | . | V7 | IV | I7 | V7",
    "reglages": {
     "poids": {
      "poids_blues": 100
@@ -514,309 +712,11 @@
      "quoi": "tempo 90, contrechant en reponse (appel et reponse)",
      "niveau": "I",
      "source": "claude-ce1"
-    }
-   ]
-  },
-  {
-   "id": "banque-jazz",
-   "nom": "Jazz",
-   "famille": "afro-americain",
-   "cran": 8,
-   "esthetique": "Jazz",
-   "tempo": 140,
-   "plage_tempo": [
-    60,
-    200
-   ],
-   "mesure": "4/4",
-   "forme": "forme-aaba",
-   "grille": "I | vi7 | ii7 | V7",
-   "reglages": {
-    "poids": {
-     "poids_jazz": 100
-    },
-    "tonique": "Fa",
-    "gamme": "ionien",
-    "sons": "Quatre sons",
-    "duree_accord": "1 mesure",
-    "motif": "motif-charleston",
-    "basse_jeu": "Marchante",
-    "basse_approche": "Corpus jazz",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/8t",
-    "melodie_densite": "Croches",
-    "contrechant_jeu": "Réponse",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-jazz",
-    "ternaire": "Ternaires"
-   },
-   "muets": [
-    "arpege",
-    "nappe"
-   ],
-   "fx": "aucun",
-   "liens": [
-    {
-     "quoi": "grille I vi7 ii7 V7 (turnaround) : rang 3 du catalogue jazz (13,1 %, score jazz 8,6)",
-     "niveau": "P",
-     "source": "catalogue"
     },
     {
-     "quoi": "walking bass avec approches du corpus FiloBass",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "Charleston aux accords",
-     "niveau": "C",
-     "source": "jeux"
-    },
-    {
-     "quoi": "AABA de 32 mesures",
-     "niveau": "C",
-     "source": "formes"
-    },
-    {
-     "quoi": "ride swing (patron jazz)",
-     "niveau": "C",
-     "source": "patrons"
-    }
-   ]
-  },
-  {
-   "id": "banque-jazz-valse",
-   "nom": "Jazz valse",
-   "famille": "afro-americain",
-   "cran": 9,
-   "esthetique": "Jazz",
-   "tempo": 150,
-   "plage_tempo": [
-    60,
-    200
-   ],
-   "mesure": "3/4",
-   "forme": "forme-theme-solos",
-   "grille": "I | vi7 | ii7 | V7",
-   "reglages": {
-    "poids": {
-     "poids_jazz": 100
-    },
-    "tonique": "Si",
-    "gamme": "ionien",
-    "sons": "Quatre sons",
-    "duree_accord": "1 mesure",
-    "motif": "motif-valse-jazz",
-    "basse_jeu": "Tenue",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/8",
-    "melodie_densite": "Croches",
-    "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-valse",
-    "ternaire": "Ternaires"
-   },
-   "muets": [
-    "arpege",
-    "nappe"
-   ],
-   "fx": "aucun",
-   "liens": [
-    {
-     "quoi": "valse jazz (Bluesette) aux accords",
-     "niveau": "C",
-     "source": "jeux"
-    },
-    {
-     "quoi": "theme, solos, theme",
+     "quoi": "sans le IV de la mesure 2 (quick change) : le cycle du plugin a 8 accords au plus",
      "niveau": "I",
-     "source": "formes"
-    },
-    {
-     "quoi": "si majeur, basse tenue a la blanche pointee",
-     "niveau": "I",
-     "source": "claude-ce1"
-    },
-    {
-     "quoi": "tempo 150",
-     "niveau": "I",
-     "source": "claude-ce1"
-    }
-   ]
-  },
-  {
-   "id": "banque-bossa",
-   "nom": "Bossa nova",
-   "famille": "caraibes-latin",
-   "cran": 10,
-   "esthetique": "Latin et Bresil",
-   "tempo": 130,
-   "plage_tempo": null,
-   "mesure": "4/4",
-   "forme": "forme-aaba",
-   "grille": "I | vi7 | ii7 | V7",
-   "reglages": {
-    "poids": {
-     "poids_latin": 100
-    },
-    "tonique": "Ré",
-    "gamme": "ionien",
-    "sons": "Quatre sons",
-    "duree_accord": "1 mesure",
-    "motif": "motif-bossa",
-    "basse_jeu": "Bossa",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/8",
-    "melodie_densite": "Croches",
-    "contrechant_jeu": "Complémentaire",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-bossa"
-   },
-   "muets": [
-    "arpege",
-    "nappe"
-   ],
-   "fx": "aucun",
-   "liens": [
-    {
-     "quoi": "guitare bossa aux accords",
-     "niveau": "C",
-     "source": "jeux"
-    },
-    {
-     "quoi": "basse bossa : fondamentale au 1, quinte ensuite",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "batterie bossa nova",
-     "niveau": "C",
-     "source": "patrons"
-    },
-    {
-     "quoi": "grille I vi7 ii7 V7 : rang 3 en jazz, score latin et bresil 2,2 (deuxieme style)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "tempo 130, forme AABA (formes.json ne la donne pas au latin)",
-     "niveau": "I",
-     "source": "claude-ce1"
-    }
-   ]
-  },
-  {
-   "id": "banque-salsa",
-   "nom": "Son et salsa (montuno)",
-   "famille": "caraibes-latin",
-   "cran": 11,
-   "esthetique": "Latin et Bresil",
-   "tempo": 180,
-   "plage_tempo": null,
-   "mesure": "4/4",
-   "forme": "forme-couplet-refrain-pont",
-   "grille": "i7 | v7 | i7 | v7",
-   "reglages": {
-    "poids": {
-     "poids_latin": 100
-    },
-    "tonique": "Ré",
-    "gamme": "eolien",
-    "sons": "Quatre sons",
-    "duree_accord": "1 mesure",
-    "motif": "motif-montuno",
-    "basse_jeu": "Tumbao",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/8",
-    "melodie_densite": "Croches",
-    "contrechant_jeu": "Complémentaire",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-bossa"
-   },
-   "muets": [
-    "arpege",
-    "nappe",
-    "batterie"
-   ],
-   "fx": "aucun",
-   "liens": [
-    {
-     "quoi": "grille i7 v7 : rang 2 du catalogue latin en eolien (17,0 %, score latin 6,4)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "montuno cale sur la clave 2-3 et tumbao a la basse (deux contretemps du tresillo)",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "batterie coupee : aucun patron de son ou de salsa dans la base (question 3)",
-     "niveau": "I",
-     "source": "claude-ce1"
-    },
-    {
-     "quoi": "tempo 180 et forme couplet-refrain-pont : aucune source lue",
-     "niveau": "I",
-     "source": "claude-ce1"
-    }
-   ]
-  },
-  {
-   "id": "banque-soul-funk",
-   "nom": "Soul et funk",
-   "famille": "afro-americain",
-   "cran": 12,
-   "esthetique": "Soul et funk",
-   "tempo": 100,
-   "plage_tempo": [
-    90,
-    110
-   ],
-   "mesure": "4/4",
-   "forme": "forme-couplet-refrain-pont",
-   "grille": "i7 | IV7 | i7 | IV7",
-   "reglages": {
-    "poids": {
-     "poids_soul_funk": 100
-    },
-    "tonique": "Mi",
-    "gamme": "dorien",
-    "sons": "Quatre sons",
-    "duree_accord": "1 mesure",
-    "motif": "motif-funk",
-    "basse_jeu": "Funk",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/16",
-    "melodie_densite": "Croches",
-    "contrechant_jeu": "Complémentaire",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-funk",
-    "groove": "MPC 58 %"
-   },
-   "muets": [
-    "arpege"
-   ],
-   "fx": "aucun",
-   "liens": [
-    {
-     "quoi": "grille i7 IV7 (vamp dorien) : rang 1 du catalogue soul et funk en dorien (25,9 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "guitare funk en doubles etouffees, basse 'on the one' et octaves fantomes, batterie funk",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "tempo funk 90-110",
-     "niveau": "C",
-     "source": "orphiq"
-    },
-    {
-     "quoi": "groove MPC 58 % : comme le preset d'usine Soul et funk",
-     "niveau": "I",
-     "source": "usine"
+     "source": "claude-ce2"
     }
    ]
   },
@@ -881,181 +781,10 @@
    ]
   },
   {
-   "id": "banque-trap",
-   "nom": "Trap",
-   "famille": "afro-americain",
-   "cran": 14,
-   "esthetique": "Hip-hop",
-   "tempo": 140,
-   "plage_tempo": [
-    130,
-    150
-   ],
-   "mesure": "4/4",
-   "forme": "forme-couplet-refrain",
-   "grille": "i7 | i7 | iv7 | iv7",
-   "reglages": {
-    "poids": {
-     "poids_hip_hop": 100
-    },
-    "tonique": "Do#",
-    "gamme": "eolien",
-    "sons": "Quatre sons",
-    "duree_accord": "2 mesures",
-    "motif": "motif-plaque",
-    "basse_jeu": "Hip-hop",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/16t",
-    "melodie_densite": "Noires",
-    "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-trap-simple"
-   },
-   "muets": [
-    "contrechant"
-   ],
-   "fx": "idee pour CF : roulement de charleys et descente de 808 avant le refrain",
-   "liens": [
-    {
-     "quoi": "grille i7 iv7 : rang 1 du catalogue hip-hop (31,6 %, score hip-hop 6,2)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "tempo trap 130-150",
-     "niveau": "C",
-     "source": "orphiq"
-    },
-    {
-     "quoi": "trap : le 808 avec le kick (jeu de basse Hip-hop)",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "arpege en triolets de doubles (charleys de trap) aux notes de l'accord, forme couplet-refrain",
-     "niveau": "I",
-     "source": "claude-ce1"
-    }
-   ]
-  },
-  {
-   "id": "banque-reggae",
-   "nom": "Reggae (one drop)",
-   "famille": "caraibes-latin",
-   "cran": 15,
-   "esthetique": "Reggae",
-   "tempo": 75,
-   "plage_tempo": [
-    60,
-    90
-   ],
-   "mesure": "4/4",
-   "forme": "forme-couplet-refrain",
-   "grille": "i | i | iv | iv",
-   "reglages": {
-    "poids": {
-     "poids_reggae": 100
-    },
-    "tonique": "Sol",
-    "gamme": "eolien",
-    "sons": "Triades",
-    "duree_accord": "2 mesures",
-    "motif": "motif-skank-reggae",
-    "basse_jeu": "Reggae",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/8",
-    "melodie_densite": "Noires",
-    "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-one-drop"
-   },
-   "muets": [
-    "arpege",
-    "nappe"
-   ],
-   "fx": "idee pour CF : echo (delai) sur le dernier skank de chaque partie",
-   "liens": [
-    {
-     "quoi": "grille i iv : rang 1 du catalogue reggae (47,7 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "skank sur 2 et 4, basse qui laisse le 1 vide, one drop",
-     "niveau": "C",
-     "source": "basse"
-    },
-    {
-     "quoi": "tempo reggae 60-90",
-     "niveau": "C",
-     "source": "orphiq"
-    },
-    {
-     "quoi": "forme couplet-refrain",
-     "niveau": "I",
-     "source": "claude-ce1"
-    }
-   ]
-  },
-  {
-   "id": "banque-dub",
-   "nom": "Dub (steppers)",
-   "famille": "caraibes-latin",
-   "cran": 16,
-   "esthetique": "Reggae",
-   "tempo": 80,
-   "plage_tempo": [
-    60,
-    90
-   ],
-   "mesure": "4/4",
-   "forme": "forme-boucle",
-   "grille": "i | i | VI | VI",
-   "reglages": {
-    "poids": {
-     "poids_reggae": 100
-    },
-    "tonique": "Sol",
-    "gamme": "eolien",
-    "sons": "Triades",
-    "duree_accord": "2 mesures",
-    "motif": "motif-bubble",
-    "basse_jeu": "Dub",
-    "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/8",
-    "melodie_densite": "Blanches",
-    "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-steppers"
-   },
-   "muets": [
-    "arpege",
-    "contrechant"
-   ],
-   "fx": "idee pour CF : envois de delai et de reverb en coupures (le dub est une table de mixage)",
-   "liens": [
-    {
-     "quoi": "grille i VI : rang 2 du catalogue reggae (8,9 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
-     "quoi": "steppers (kick a chaque temps), bubble d'orgue, basse dub mise en avant",
-     "niveau": "C",
-     "source": "patrons"
-    },
-    {
-     "quoi": "dub 60-90",
-     "niveau": "C",
-     "source": "ableton"
-    }
-   ]
-  },
-  {
    "id": "banque-chillout",
    "nom": "Chillout et downtempo",
    "famille": "electronique",
-   "cran": 17,
+   "cran": 14,
    "esthetique": "Chillout et Downtempo",
    "tempo": 90,
    "plage_tempo": null,
@@ -1103,10 +832,715 @@
    ]
   },
   {
+   "id": "banque-reggaeton",
+   "nom": "Reggaeton",
+   "famille": "caraibes-latin",
+   "cran": 15,
+   "esthetique": "Latin et Bresil",
+   "tempo": 95,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "i | VI | III | VII",
+   "reglages": {
+    "poids": {
+     "poids_latin": 100
+    },
+    "tonique": "Do#",
+    "gamme": "eolien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-dembow",
+    "basse_jeu": "Pulsée",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-dembow"
+   },
+   "muets": [
+    "contrechant"
+   ],
+   "fx": "montee avant le refrain",
+   "liens": [
+    {
+     "quoi": "dembow aux accords et a la batterie",
+     "niveau": "C",
+     "source": "patrons"
+    },
+    {
+     "quoi": "i VI III VII, do# mineur, tempo 95",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-classique",
+   "nom": "Classique",
+   "famille": "savant",
+   "cran": 16,
+   "esthetique": "Classique",
+   "tempo": 100,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-rondo",
+   "grille": "i | iv | i | V",
+   "reglages": {
+    "poids": {
+     "poids_classique": 100
+    },
+    "tonique": "Ré",
+    "gamme": "mineur-harmonique",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-alberti",
+    "basse_jeu": "Tenue",
+    "arpege_ordre": "Alberti",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock-simple"
+   },
+   "muets": [
+    "batterie",
+    "nappe",
+    "arpege"
+   ],
+   "fx": "aucun (pas de transitions de production dans ce repertoire)",
+   "liens": [
+    {
+     "quoi": "grille i iv i V : rang 3 du catalogue classique (6,2 %), le rang 1 est i V i V (56,6 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "Alberti pour la main gauche, basse tenue",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "rondo ABACA",
+     "niveau": "C",
+     "source": "formes"
+    },
+    {
+     "quoi": "re mineur harmonique et Alberti : comme le preset d'usine Classique",
+     "niveau": "I",
+     "source": "usine"
+    },
+    {
+     "quoi": "100 a la noire, batterie, nappe et arpege coupes (l'Alberti est deja aux accords)",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
+   "id": "banque-folk",
+   "nom": "Folk",
+   "famille": "guitares",
+   "cran": 17,
+   "esthetique": "Folk et country",
+   "tempo": 100,
+   "plage_tempo": [
+    70,
+    160
+   ],
+   "mesure": "4/4",
+   "forme": "forme-strophique",
+   "grille": "I | IV | I | V",
+   "reglages": {
+    "poids": {
+     "poids_folk": 100
+    },
+    "tonique": "Sol",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-folk",
+    "basse_jeu": "Fondamentale-quinte",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock-simple"
+   },
+   "muets": [
+    "nappe",
+    "arpege"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "grille I IV I V : rang 1 du catalogue folk (30,5 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "strophique (AAA) : folk, blues, rock-pop-folk",
+     "niveau": "C",
+     "source": "formes"
+    },
+    {
+     "quoi": "basse fondamentale-quinte (alternate bass)",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "plage de tempo : country 70-160",
+     "niveau": "C",
+     "source": "orphiq"
+    }
+   ]
+  },
+  {
+   "id": "banque-metal-six-huit",
+   "nom": "Metal (6/8)",
+   "famille": "guitares",
+   "cran": 18,
+   "esthetique": "Metal",
+   "tempo": 100,
+   "plage_tempo": null,
+   "mesure": "6/8",
+   "forme": "forme-couplet-refrain",
+   "grille": "i | VII | VI | VII",
+   "reglages": {
+    "poids": {
+     "poids_metal": 100
+    },
+    "tonique": "Mi",
+    "gamme": "eolien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-croches",
+    "basse_jeu": "Croches",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-six-huit-roulee"
+   },
+   "muets": [
+    "arpege"
+   ],
+   "fx": "impact au refrain",
+   "liens": [
+    {
+     "quoi": "patron 6/8 roule",
+     "niveau": "C",
+     "source": "patrons"
+    },
+    {
+     "quoi": "i VII VI VII en mi mineur, tempo 100",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-soul-funk",
+   "nom": "Soul et funk",
+   "famille": "afro-americain",
+   "cran": 19,
+   "esthetique": "Soul et funk",
+   "tempo": 100,
+   "plage_tempo": [
+    90,
+    110
+   ],
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain-pont",
+   "grille": "i7 | IV7 | i7 | IV7",
+   "reglages": {
+    "poids": {
+     "poids_soul_funk": 100
+    },
+    "tonique": "Mi",
+    "gamme": "dorien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-funk",
+    "basse_jeu": "Funk",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-funk",
+    "groove": "MPC 58 %"
+   },
+   "muets": [
+    "arpege"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "grille i7 IV7 (vamp dorien) : rang 1 du catalogue soul et funk en dorien (25,9 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "guitare funk en doubles etouffees, basse 'on the one' et octaves fantomes, batterie funk",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "tempo funk 90-110",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "groove MPC 58 % : comme le preset d'usine Soul et funk",
+     "niveau": "I",
+     "source": "usine"
+    }
+   ]
+  },
+  {
+   "id": "banque-country-boom-chicka",
+   "nom": "Country (boom-chicka)",
+   "famille": "guitares",
+   "cran": 20,
+   "esthetique": "Folk et country",
+   "tempo": 110,
+   "plage_tempo": [
+    70,
+    160
+   ],
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "I | IV | V | I",
+   "reglages": {
+    "poids": {
+     "poids_folk": 100
+    },
+    "tonique": "La",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-boom-chicka",
+    "basse_jeu": "Fondamentale-quinte",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock-simple"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "boom-chicka a la guitare, basse fondamentale-quinte",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "country 70-160",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "grille I IV V I, la majeur",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-pop-rock",
+   "nom": "Pop rock",
+   "famille": "guitares",
+   "cran": 21,
+   "esthetique": "Pop rock",
+   "tempo": 110,
+   "plage_tempo": [
+    80,
+    160
+   ],
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "I | I | IV | V",
+   "reglages": {
+    "poids": {
+     "poids_pop_rock": 100
+    },
+    "tonique": "Do",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-croches",
+    "basse_jeu": "Croches",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock-simple"
+   },
+   "muets": [
+    "arpege"
+   ],
+   "fx": "idee pour CF : une montee de bruit sur la derniere mesure avant le refrain, un impact au premier temps du refrain",
+   "liens": [
+    {
+     "quoi": "grille I I IV V : rang 1 du catalogue pop rock (Rock Corpus + Billboard, 9,0 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "couplet-refrain : 84 % des tubes (le pont manque plus souvent qu'il n'est la)",
+     "niveau": "C",
+     "source": "formes"
+    },
+    {
+     "quoi": "croches a la basse (heavy eighths) avec la batterie rock simple",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "plage de tempo : rock 80-160",
+     "niveau": "C",
+     "source": "orphiq"
+    }
+   ]
+  },
+  {
+   "id": "banque-afrobeat",
+   "nom": "Afrobeat",
+   "famille": "afro-americain",
+   "cran": 22,
+   "esthetique": "Soul et funk",
+   "tempo": 110,
+   "plage_tempo": [
+    90,
+    110
+   ],
+   "mesure": "4/4",
+   "forme": "forme-boucle",
+   "grille": "i7 | i7 | IV7 | IV7",
+   "reglages": {
+    "poids": {
+     "poids_soul_funk": 100
+    },
+    "tonique": "Mi",
+    "gamme": "dorien",
+    "sons": "Quatre sons",
+    "duree_accord": "2 mesures",
+    "motif": "motif-funk",
+    "basse_jeu": "Afrobeat",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-funk",
+    "groove": "MPC 58 %"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "basse afrobeat",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "funk 90-110",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "dorien i7 IV7 en boucle, guitare funk, batterie funk faute de patron afrobeat",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-pop-synthe",
+   "nom": "Pop synthé",
+   "famille": "guitares",
+   "cran": 23,
+   "esthetique": "Pop rock",
+   "tempo": 118,
+   "plage_tempo": [
+    80,
+    160
+   ],
+   "mesure": "4/4",
+   "forme": "forme-pre-refrain",
+   "grille": "i | VI | III | VII",
+   "reglages": {
+    "poids": {
+     "poids_pop_rock": 100
+    },
+    "tonique": "La",
+    "gamme": "eolien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-doubles",
+    "basse_jeu": "Pulsée",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock"
+   },
+   "muets": [],
+   "fx": "montee et impact au refrain",
+   "liens": [
+    {
+     "quoi": "i VI III VII : rang 3 du catalogue electro (8,3 %), pris ici pour la pop",
+     "niveau": "I",
+     "source": "claude-ce2"
+    },
+    {
+     "quoi": "rock 80-160",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "accords en doubles, basse pulsee, arpege 1/16",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-country",
+   "nom": "Country (train)",
+   "famille": "guitares",
+   "cran": 24,
+   "esthetique": "Folk et country",
+   "tempo": 120,
+   "plage_tempo": [
+    70,
+    160
+   ],
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "I | V | I | IV",
+   "reglages": {
+    "poids": {
+     "poids_folk": 100
+    },
+    "tonique": "Sol",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-train",
+    "basse_jeu": "Fondamentale-quinte",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock-simple"
+   },
+   "muets": [
+    "nappe",
+    "arpege"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "motif train (country)",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "basse fondamentale-quinte (alternate bass)",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "grille I V I IV : rang 3 du catalogue folk (21,6 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "plage de tempo : country 70-160",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "tempo 120, couplet-refrain, contrechant en reponse",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
+   "id": "banque-blues-rock",
+   "nom": "Blues rock",
+   "famille": "afro-americain",
+   "cran": 25,
+   "esthetique": "Blues",
+   "tempo": 120,
+   "plage_tempo": [
+    80,
+    160
+   ],
+   "mesure": "4/4",
+   "forme": "forme-blues",
+   "grille": "I7 | . | . | . | IV | . | I7 | . | V7 | IV | I7 | V7",
+   "reglages": {
+    "poids": {
+     "poids_blues": 100
+    },
+    "tonique": "Mi",
+    "gamme": "mixolydien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-croches-rock",
+    "basse_jeu": "Fondamentale-quinte-octave",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "rock 80-160",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "12 mesures en croches droites, basse fondamentale-quinte-octave",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-deep-house",
+   "nom": "Deep house",
+   "famille": "electronique",
+   "cran": 26,
+   "esthetique": "Electro",
+   "tempo": 120,
+   "plage_tempo": [
+    120,
+    130
+   ],
+   "mesure": "4/4",
+   "forme": "forme-electro",
+   "grille": "i7 | i7 | iv7 | iv7",
+   "reglages": {
+    "poids": {
+     "poids_electro": 100
+    },
+    "tonique": "Fa",
+    "gamme": "dorien",
+    "sons": "Quatre sons",
+    "duree_accord": "2 mesures",
+    "motif": "motif-house",
+    "basse_jeu": "Contretemps",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-house"
+   },
+   "muets": [
+    "contrechant",
+    "arpege"
+   ],
+   "fx": "montee avant chaque drop",
+   "liens": [
+    {
+     "quoi": "house 120-130",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "ordre des parties de l'EDM",
+     "niveau": "P",
+     "source": "raveform"
+    },
+    {
+     "quoi": "dorien en quatre sons, accords house",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-dub-techno",
+   "nom": "Dub techno",
+   "famille": "electronique",
+   "cran": 27,
+   "esthetique": "Techno",
+   "tempo": 122,
+   "plage_tempo": [
+    120,
+    140
+   ],
+   "mesure": "4/4",
+   "forme": "forme-boucle",
+   "grille": "i7 | i7 | i7 | i7",
+   "reglages": {
+    "poids": {
+     "poids_electro": 100
+    },
+    "tonique": "Do",
+    "gamme": "eolien",
+    "sons": "Quatre sons",
+    "duree_accord": "4 mesures",
+    "motif": "motif-ghost",
+    "basse_jeu": "Pédale",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-techno-simple"
+   },
+   "muets": [
+    "melodie",
+    "contrechant",
+    "arpege"
+   ],
+   "fx": "echos d'accords",
+   "liens": [
+    {
+     "quoi": "techno et trance 120-140",
+     "niveau": "C",
+     "source": "ableton"
+    },
+    {
+     "quoi": "un accord mineur 7 tenu, accords fantomes, basse pedale",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
    "id": "banque-house",
    "nom": "Electro (house)",
    "famille": "electronique",
-   "cran": 18,
+   "cran": 28,
    "esthetique": "Electro",
    "tempo": 124,
    "plage_tempo": [
@@ -1171,10 +1605,71 @@
    ]
   },
   {
+   "id": "banque-bossa",
+   "nom": "Bossa nova",
+   "famille": "caraibes-latin",
+   "cran": 29,
+   "esthetique": "Latin et Bresil",
+   "tempo": 130,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-aaba",
+   "grille": "I | vi7 | ii7 | V7",
+   "reglages": {
+    "poids": {
+     "poids_latin": 100
+    },
+    "tonique": "Ré",
+    "gamme": "ionien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-bossa",
+    "basse_jeu": "Bossa",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-bossa"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "guitare bossa aux accords",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "basse bossa : fondamentale au 1, quinte ensuite",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "batterie bossa nova",
+     "niveau": "C",
+     "source": "patrons"
+    },
+    {
+     "quoi": "grille I vi7 ii7 V7 : rang 3 en jazz, score latin et bresil 2,2 (deuxieme style)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "tempo 130, forme AABA (formes.json ne la donne pas au latin)",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
    "id": "banque-techno",
    "nom": "Techno",
    "famille": "electronique",
-   "cran": 19,
+   "cran": 30,
    "esthetique": "Techno",
    "tempo": 130,
    "plage_tempo": [
@@ -1233,7 +1728,7 @@
    "id": "banque-techno-roulante",
    "nom": "Techno roulante",
    "famille": "electronique",
-   "cran": 20,
+   "cran": 31,
    "esthetique": "Techno",
    "tempo": 134,
    "plage_tempo": [
@@ -1293,7 +1788,7 @@
    "id": "banque-goa",
    "nom": "Goa",
    "famille": "electronique",
-   "cran": 21,
+   "cran": 32,
    "esthetique": "Psytrance et Goa",
    "tempo": 135,
    "plage_tempo": [
@@ -1302,13 +1797,13 @@
    ],
    "mesure": "4/4",
    "forme": "forme-electro",
-   "grille": "I | I | II | II",
+   "grille": "i | i | V | V",
    "reglages": {
     "poids": {
      "poids_electro": 100
     },
     "tonique": "Mi",
-    "gamme": "phrygien-dominant",
+    "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "2 mesures",
     "motif": "motif-plaque",
@@ -1326,19 +1821,9 @@
    "fx": "montee longue avant le retour du kick apres le break du milieu ; balayages dans les deux sens",
    "liens": [
     {
-     "quoi": "Goa en phrygien et phrygien majeur (phrygien dominant)",
-     "niveau": "C",
-     "source": "charles"
-    },
-    {
      "quoi": "Goa vers 130-136 BPM",
      "niveau": "C",
      "source": "ledesma"
-    },
-    {
-     "quoi": "grille I II (tonique majeure du phrygien dominant) : derivee du rang 1 du catalogue electro en phrygien (i II, 71,3 %), non mesuree en phrygien dominant (11,2 bits apres I : tres rare dans la table electro)",
-     "niveau": "I",
-     "source": "catalogue"
     },
     {
      "quoi": "basse roulante en doubles (avant le KBBB de la psytrance), arpege lead montant-descendant",
@@ -1349,6 +1834,231 @@
      "quoi": "batterie techno simple (kick a chaque noire)",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "ton mineur+ de Fx (reponse 4 b du 09/12), grille i i V V",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-metal",
+   "nom": "Metal",
+   "famille": "guitares",
+   "cran": 33,
+   "esthetique": "Metal",
+   "tempo": 140,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "i | i | VI | VI",
+   "reglages": {
+    "poids": {
+     "poids_metal": 100
+    },
+    "tonique": "Mi",
+    "gamme": "phrygien",
+    "sons": "Triades",
+    "duree_accord": "2 mesures",
+    "motif": "motif-gallop",
+    "basse_jeu": "Galop",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock"
+   },
+   "muets": [
+    "arpege"
+   ],
+   "fx": "idee pour CF : impact sur le premier temps de chaque partie",
+   "liens": [
+    {
+     "quoi": "grille i VI : rang 1 du catalogue metal en phrygien (i VI i VI, 34,0 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "galop (une croche, deux doubles) aux accords et a la basse",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "tempo 140 et forme couplet-refrain : aucune source lue pour le metal",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
+   "id": "banque-jazz",
+   "nom": "Jazz",
+   "famille": "afro-americain",
+   "cran": 34,
+   "esthetique": "Jazz",
+   "tempo": 140,
+   "plage_tempo": [
+    60,
+    200
+   ],
+   "mesure": "4/4",
+   "forme": "forme-aaba",
+   "grille": "I | vi7 | ii7 | V7",
+   "reglages": {
+    "poids": {
+     "poids_jazz": 100
+    },
+    "tonique": "Fa",
+    "gamme": "ionien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-charleston",
+    "basse_jeu": "Marchante",
+    "basse_approche": "Corpus jazz",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8t",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-jazz",
+    "ternaire": "Ternaires"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "grille I vi7 ii7 V7 (turnaround) : rang 3 du catalogue jazz (13,1 %, score jazz 8,6)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "walking bass avec approches du corpus FiloBass",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "Charleston aux accords",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "AABA de 32 mesures",
+     "niveau": "C",
+     "source": "formes"
+    },
+    {
+     "quoi": "ride swing (patron jazz)",
+     "niveau": "C",
+     "source": "patrons"
+    }
+   ]
+  },
+  {
+   "id": "banque-trap",
+   "nom": "Trap",
+   "famille": "afro-americain",
+   "cran": 35,
+   "esthetique": "Hip-hop",
+   "tempo": 140,
+   "plage_tempo": [
+    130,
+    150
+   ],
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "i7 | i7 | iv7 | iv7",
+   "reglages": {
+    "poids": {
+     "poids_hip_hop": 100
+    },
+    "tonique": "Do#",
+    "gamme": "eolien",
+    "sons": "Quatre sons",
+    "duree_accord": "2 mesures",
+    "motif": "motif-plaque",
+    "basse_jeu": "Hip-hop",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16t",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-trap-simple"
+   },
+   "muets": [
+    "contrechant"
+   ],
+   "fx": "idee pour CF : roulement de charleys et descente de 808 avant le refrain",
+   "liens": [
+    {
+     "quoi": "grille i7 iv7 : rang 1 du catalogue hip-hop (31,6 %, score hip-hop 6,2)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "tempo trap 130-150",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "trap : le 808 avec le kick (jeu de basse Hip-hop)",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "arpege en triolets de doubles (charleys de trap) aux notes de l'accord, forme couplet-refrain",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
+   "id": "banque-ska",
+   "nom": "Ska",
+   "famille": "caraibes-latin",
+   "cran": 36,
+   "esthetique": "Reggae",
+   "tempo": 140,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "I | vi | IV | V",
+   "reglages": {
+    "poids": {
+     "poids_reggae": 100
+    },
+    "tonique": "Sol",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-skank-ska",
+    "basse_jeu": "Marchante",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Réponse",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock-simple"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "skank ska aux accords (contretemps a chaque croche)",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "sol majeur, basse marchante, tempo 140, batterie rock simple faute de patron ska",
+     "niveau": "I",
+     "source": "claude-ce2"
     }
    ]
   },
@@ -1356,7 +2066,7 @@
    "id": "banque-psytrance",
    "nom": "Psytrance",
    "famille": "electronique",
-   "cran": 22,
+   "cran": 37,
    "esthetique": "Psytrance et Goa",
    "tempo": 145,
    "plage_tempo": [
@@ -1365,13 +2075,13 @@
    ],
    "mesure": "4/4",
    "forme": "forme-electro",
-   "grille": "i | i | II | II",
+   "grille": "i | i | VI | VII",
    "reglages": {
     "poids": {
      "poids_electro": 100
     },
     "tonique": "Fa#",
-    "gamme": "phrygien",
+    "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "2 mesures",
     "motif": "motif-plaque",
@@ -1405,11 +2115,6 @@
      "source": "djpool"
     },
     {
-     "quoi": "grille i II : rang 1 du catalogue electro en phrygien (i II i II, 71,3 %)",
-     "niveau": "P",
-     "source": "catalogue"
-    },
-    {
      "quoi": "un break vers le milieu du morceau",
      "niveau": "P",
      "source": "raveform"
@@ -1418,6 +2123,456 @@
      "quoi": "batterie techno simple, accords et contrechant coupes",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "ton mineur+ de Fx (reponse 4 b du 09/12), grille i i VI VII",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-jazz-valse",
+   "nom": "Jazz valse",
+   "famille": "afro-americain",
+   "cran": 38,
+   "esthetique": "Jazz",
+   "tempo": 150,
+   "plage_tempo": [
+    60,
+    200
+   ],
+   "mesure": "3/4",
+   "forme": "forme-theme-solos",
+   "grille": "I | vi7 | ii7 | V7",
+   "reglages": {
+    "poids": {
+     "poids_jazz": 100
+    },
+    "tonique": "Si",
+    "gamme": "ionien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-valse-jazz",
+    "basse_jeu": "Tenue",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-valse",
+    "ternaire": "Ternaires"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "valse jazz (Bluesette) aux accords",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "theme, solos, theme",
+     "niveau": "I",
+     "source": "formes"
+    },
+    {
+     "quoi": "si majeur, basse tenue a la blanche pointee",
+     "niveau": "I",
+     "source": "claude-ce1"
+    },
+    {
+     "quoi": "tempo 150",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
+   "id": "banque-dark-psy",
+   "nom": "Dark psy",
+   "famille": "electronique",
+   "cran": 39,
+   "esthetique": "Psytrance et Goa",
+   "tempo": 150,
+   "plage_tempo": [
+    138,
+    150
+   ],
+   "mesure": "4/4",
+   "forme": "forme-electro",
+   "grille": "i | i | i | VI",
+   "reglages": {
+    "poids": {
+     "poids_electro": 100
+    },
+    "tonique": "Do#",
+    "gamme": "fx-mineur-plus",
+    "sons": "Triades",
+    "duree_accord": "2 mesures",
+    "motif": "motif-plaque",
+    "basse_jeu": "Psytrance",
+    "arpege_ordre": "Pivot aigu",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-techno-simple"
+   },
+   "muets": [
+    "accords",
+    "contrechant",
+    "nappe",
+    "melodie"
+   ],
+   "fx": "balayage de bruit toutes les 8 mesures",
+   "liens": [
+    {
+     "quoi": "kick a chaque noire, basse KBBB",
+     "niveau": "C",
+     "source": "charles"
+    },
+    {
+     "quoi": "psytrance 138-150+",
+     "niveau": "C",
+     "source": "djpool"
+    },
+    {
+     "quoi": "ton mineur+ de Fx (reponse 4 du 09/12)",
+     "niveau": "I",
+     "source": "claude-ce2"
+    },
+    {
+     "quoi": "do#, arpege pivot aigu, harmonie quasi statique",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-classique-valse",
+   "nom": "Valse",
+   "famille": "savant",
+   "cran": 40,
+   "esthetique": "Classique",
+   "tempo": 160,
+   "plage_tempo": null,
+   "mesure": "3/4",
+   "forme": "forme-rondo",
+   "grille": "I | V7 | V7 | I",
+   "reglages": {
+    "poids": {
+     "poids_classique": 100
+    },
+    "tonique": "Sol",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-valse",
+    "basse_jeu": "Tenue",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-valse"
+   },
+   "muets": [
+    "batterie",
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "valse aux accords (basse sur le temps, accord sur 2 et 3)",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "I V7 : tonique et dominante en alternance",
+     "niveau": "I",
+     "source": "claude-ce2"
+    },
+    {
+     "quoi": "tempo 160 a la noire, rondo, sol majeur",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-drum-and-bass",
+   "nom": "Drum and bass",
+   "famille": "electronique",
+   "cran": 41,
+   "esthetique": "Electro",
+   "tempo": 174,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-electro",
+   "grille": "i | i | VI | VII",
+   "reglages": {
+    "poids": {
+     "poids_electro": 100
+    },
+    "tonique": "Ré",
+    "gamme": "eolien",
+    "sons": "Triades",
+    "duree_accord": "2 mesures",
+    "motif": "motif-blanches",
+    "basse_jeu": "Drum and bass",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/16",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-dnb"
+   },
+   "muets": [
+    "contrechant",
+    "arpege"
+   ],
+   "fx": "montee et impact au drop",
+   "liens": [
+    {
+     "quoi": "patron drum and bass",
+     "niveau": "C",
+     "source": "patrons"
+    },
+    {
+     "quoi": "basse drum and bass",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "ordre des parties de l'EDM",
+     "niveau": "P",
+     "source": "raveform"
+    },
+    {
+     "quoi": "tempo 174, re mineur",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-punk",
+   "nom": "Punk",
+   "famille": "guitares",
+   "cran": 42,
+   "esthetique": "Punk",
+   "tempo": 175,
+   "plage_tempo": [
+    160,
+    200
+   ],
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "I | V | I | IV",
+   "reglages": {
+    "poids": {
+     "poids_punk": 100
+    },
+    "tonique": "Mi",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-croches-rock",
+    "basse_jeu": "Croches",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock"
+   },
+   "muets": [
+    "arpege",
+    "nappe",
+    "contrechant"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "grille I V I IV : rang 1 du catalogue punk (Chordonomicon, 16,7 %)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "croches palm mute toutes vers le bas (Ramones), basse en croches",
+     "niveau": "C",
+     "source": "jeux"
+    },
+    {
+     "quoi": "tempo punk 160-200",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "forme couplet-refrain, roles coupes (arpege, nappe, contrechant)",
+     "niveau": "I",
+     "source": "claude-ce1"
+    }
+   ]
+  },
+  {
+   "id": "banque-pop-punk",
+   "nom": "Pop punk",
+   "famille": "guitares",
+   "cran": 43,
+   "esthetique": "Punk",
+   "tempo": 180,
+   "plage_tempo": [
+    160,
+    200
+   ],
+   "mesure": "4/4",
+   "forme": "forme-pre-refrain",
+   "grille": "I | V | vi | IV",
+   "reglages": {
+    "poids": {
+     "poids_punk": 100
+    },
+    "tonique": "Ré",
+    "gamme": "ionien",
+    "sons": "Triades",
+    "duree_accord": "1 mesure",
+    "motif": "motif-croches",
+    "basse_jeu": "Croches",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "punk 160-200",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "I V vi IV en croches, basse en croches",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ]
+  },
+  {
+   "id": "banque-salsa",
+   "nom": "Son et salsa (montuno)",
+   "famille": "caraibes-latin",
+   "cran": 44,
+   "esthetique": "Latin et Bresil",
+   "tempo": 180,
+   "plage_tempo": null,
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain-pont",
+   "grille": "i7 | v7 | i7 | v7",
+   "reglages": {
+    "poids": {
+     "poids_latin": 100
+    },
+    "tonique": "Ré",
+    "gamme": "eolien",
+    "sons": "Quatre sons",
+    "duree_accord": "1 mesure",
+    "motif": "motif-montuno",
+    "basse_jeu": "Tumbao",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Croches",
+    "contrechant_jeu": "Complémentaire",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-bossa"
+   },
+   "muets": [
+    "arpege",
+    "nappe"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "grille i7 v7 : rang 2 du catalogue latin en eolien (17,0 %, score latin 6,4)",
+     "niveau": "P",
+     "source": "catalogue"
+    },
+    {
+     "quoi": "montuno cale sur la clave 2-3 et tumbao a la basse (deux contretemps du tresillo)",
+     "niveau": "C",
+     "source": "basse"
+    },
+    {
+     "quoi": "tempo 180 et forme couplet-refrain-pont : aucune source lue",
+     "niveau": "I",
+     "source": "claude-ce1"
+    },
+    {
+     "quoi": "patron bossa en attendant un patron de salsa (reponse 3 b de Fx)",
+     "niveau": "I",
+     "source": "claude-ce2"
+    }
+   ],
+   "note": "Batterie : le patron bossa en attendant un patron de salsa (choix de Fx, 09/12)."
+  },
+  {
+   "id": "banque-punk-hardcore",
+   "nom": "Hardcore",
+   "famille": "guitares",
+   "cran": 45,
+   "esthetique": "Punk",
+   "tempo": 200,
+   "plage_tempo": [
+    160,
+    200
+   ],
+   "mesure": "4/4",
+   "forme": "forme-couplet-refrain",
+   "grille": "i | VI | VII | i",
+   "reglages": {
+    "poids": {
+     "poids_punk": 100
+    },
+    "tonique": "Mi",
+    "gamme": "eolien",
+    "sons": "Triades",
+    "duree_accord": "1/2 mesure",
+    "motif": "motif-croches-rock",
+    "basse_jeu": "Croches",
+    "arpege_ordre": "Montant",
+    "arpege_vitesse": "1/8",
+    "melodie_densite": "Noires",
+    "contrechant_jeu": "Notes longues",
+    "nappe_motif": "Tenue",
+    "batterie_patron": "batterie-rock"
+   },
+   "muets": [
+    "arpege",
+    "nappe",
+    "contrechant"
+   ],
+   "fx": "aucun",
+   "liens": [
+    {
+     "quoi": "punk 160-200",
+     "niveau": "C",
+     "source": "orphiq"
+    },
+    {
+     "quoi": "mi mineur, un accord par demi-mesure",
+     "niveau": "I",
+     "source": "claude-ce2"
     }
    ]
   }

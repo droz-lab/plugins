@@ -186,7 +186,37 @@ public:
     juce::String identitePresetCourant() const;
     void identifierPresetCourant (const juce::String& id);
 
+    /** Etape CE2 (CHAINE-8.md, R4 ; paliers/CADRAGE-BANQUE.md) : la banque principale. Le repertoire
+        (recettes/banque/repertoire.json, embarque a part de la base) donne environ 45 presets principaux, chacun le jeu
+        coherent d'une esthetique : poids du style, tonalite, sons, duree d'un accord, motif de chaque role (meme muet),
+        roles coupes, forme et grille. Tries par cran du curseur Morceau (tempo croissant, puis l'ordre du grand menu).
+        "poserPrincipal" les pose comme des gestes (chef seulement), la forme, puis la grille sur la premiere partie ;
+        un reglage que le preset ne nomme pas parmi ceux qu'il gouverne reprend son defaut. Faux, avec le message, sur un
+        pupitre ou si la grille ne se lit pas. Le preset courant est garde dans l'etat ("principal", son identifiant
+        stable). Fil de message ; rien dans processBlock. */
+    struct Principal
+    {
+        juce::String id, nom, famille, esthetique, mesure, forme, grille, note;
+        int cran = 0, tempo = 120;
+        std::vector<std::pair<juce::String, juce::String>> reglages; // identifiant du reglage, valeur en texte
+        std::vector<std::pair<juce::String, int>> poids;             // "poids_jazz", 0 a 100
+        int muets = 0;                                               // bit r : role r (ordre de idsPortees) coupe
+    };
+    struct FamillePrincipale
+    {
+        juce::String id, nom;
+    };
+    static const std::vector<Principal>& banquePrincipale();
+    static const std::vector<FamillePrincipale>& famillesPrincipales();
+    static int indicePrincipal (const juce::String& id); // -1 : inconnu
+    bool poserPrincipal (int indice, juce::String& erreur);
+    juce::String principalCourant() const; // identifiant, vide : aucun
+    void nommerPrincipal (const juce::String& id);
+    // Les reglages que gouverne un preset principal (en plus des poids et des muets), pour les tests.
+    static const char* const reglagesPrincipaux[];
+
 private:
+    juce::String idPrincipal; // sous verrouEmplacements
     juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
