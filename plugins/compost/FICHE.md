@@ -6,7 +6,7 @@ Regles et exemples : docs/METHODE.md. Le controle Verdict refuse une fiche absen
 Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
-Cette fiche decrit Compost tel qu'il est (version 0.1.48, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
+Cette fiche decrit Compost tel qu'il est (version 0.1.49, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
 harmonique, un chef qui compose avec le moteur (`moteur/`, base `savoir/`) et des pupitres qui jouent chacun un role
 de sa table, cales sur l'hote. `paliers/` et `DECISIONS.md` font foi pour la cible. Ce que chaque version a change :
 `FICHE-HISTORIQUE.md` (0.0.3 a 0.1.21), puis `NOTES.md` et les journaux `JOURNAL-ETAPES-*.md` ; le detail des tests de
@@ -410,6 +410,34 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   ferme ; une autre roue y passe. La voix dont on ouvre la roue devient la voix affichee. Une vue : pas dans l'etat. Une
   portee plus basse que 46 points (beaucoup de voix et zoom vertical, ou repliee) garde son nom seul : clic sur le nom
   (voix seule, en grand) pour retrouver son menu et sa roue.
+- Presets utilisateur et cadenas (etape CD, 0.1.49 ; `paliers/CHAINE-8.md` R5, R3 et les cadenas de R4 ;
+  `src/SousPresets.cpp`, `src/EditeurSousPresets.cpp`) :
+  - Cadenas : au bout du menu de motifs de chaque voix (chef seulement), un cadenas (ouvert gris, ferme clair). Ferme :
+    quand un preset de la banque principale se pose, la voix garde son motif, ses reglages propres (ceux de sa roue) et
+    son muet ; le reste du preset se pose. Garde dans l'etat ("cadenas", un bit par role), propre a l'instance (jamais
+    dans un preset "tous", rappeler un preset ne le change pas). Etat abime : rien de verrouille. Limite : la grille du
+    preset et l'oubli des durees et motifs par case valent meme si les Accords sont verrouilles.
+  - "(modifié)" : chaque voix a une reference (ses reglages au dernier geste qui l'a posee : preset principal, motif
+    choisi, sous-preset rappele ou sauve, premiere visite d'une partie ; une reference par partie). Un reglage propre qui
+    s'en ecarte : son menu dit "<nom> (modifié)" (nom = le sous-preset rappele, sinon le motif). Changer de motif (menu,
+    curseur, macro, automation) reprend la reference. Un pupitre n'est jamais "modifie" (il recopie le chef). References
+    gardees dans l'etat (`REFERENCES`).
+  - Sous-presets : sous les motifs de chaque menu de voix, "Mes reglages de <voix>" (les presets de ce role, ceux du menu
+    Preset de l'etape BF : memes fichiers .compost dans Documents/Droz/Compost/Presets) puis la case vide a la disquette :
+    grisee "Case vide (rien de modifié)", active "Sauver « <nom> (modifié) »" : un clic ecrit le fichier
+    "<nom> (modifié)" (numerote " 2", " 3"... s'il existe : jamais rien d'ecrase) et en fait la reference. Un clic sur un
+    sous-preset le rappelle (gestes ; le menu Preset de l'en-tete garde son nom). Meme chose dans le menu de la Forme
+    ("Mes formes", portee "forme" : la forme par son identifiant stable et la suite de ses parties ; absente du menu
+    Preset, ignoree par une version d'avant). Rechoisir la forme dans la liste remet sa suite de la base.
+  - Parties (R5) : le bouton "±" juste apres les cases de la ligne Parties ouvre "Ajouter apres « <partie jouee> »" (les
+    parties de la forme : Couplet, Refrain... ; pas de sorte nouvelle) et "Supprimer « <partie jouee> »" (il en reste
+    toujours une ; la suivante devient la partie jouee ; les reglages de l'emplacement restent ranges). La forme devient
+    "<forme> (modifié)". La suite changee vaut pour sa forme (une autre forme l'oublie), gardee dans l'etat
+    (`suite_perso`, relue en verifiant chaque partie). Rien sur la Boucle (8 parties fixes).
+  - Macros, page Motifs (R3, 5e page, a la fin : les etats d'avant gardent leurs numeros) : Melodie, Contrechant, Arpege,
+    Accords, Nappe, Basse, Batterie (l'ordre de la partition), chacune le curseur de motif de sa voix, du plus simple au
+    plus dense comme ce curseur (Accords, Basse, Batterie : par l'echelle des motifs, cible marquee "echelle" dans
+    l'etat ; aussi en rendu hors temps reel) ; la 8e libre. Une page inconnue (version plus recente) : la page Libre.
 - Pupitre (BA3) : le cadre de la fenetre dans la couleur de sa voix ; "PUPITRE" puis "Pupitre de <voix> · suit le chef ·
   <tonalite>" (la voix dans sa couleur) a la place des lignes Morceau et Parties ; sa portee ouverte, avec son menu de
   motifs et sa roue (etape CC) ; ni banque ni palette.
@@ -907,6 +935,14 @@ ouverte ne pose rien sur la partition, la tete du selecteur montre accords, note
 pupitre : menu et roue de sa voix seulement. Tests d'avant adaptes (WB, AB2, AK, BA3, interface) : ils ouvrent la roue
 avant de mesurer les reglages. Mesure : partition 506 points de haut a 100 % (environ 362 en 0.1.47), 67 par voix sur
 sept.
+
+Etape CD (0.1.49, `etapeCD`) : cadenas (la basse verrouillee garde jeu, approche et muet sur 12 poses, les accords
+changent 10 fois ; etat ; pas dans un preset "tous") ; "(modifié)" (un reglage propre, pas un autre motif ; par partie ;
+jamais sur un pupitre) ; sous-preset de voix sauve, numerote, rappele tel quel, le menu Preset garde son nom ; parties
+ajoutees et supprimees, forme "(modifié)", sous-preset de forme et etat (allers-retours), jamais moins d'une partie,
+rien sur la Boucle ; etat d'avant CD et etat abime ; page Motifs dans l'ordre de l'echelle (21 pas, du premier au
+dernier motif) et son etat ; interface : 7 cadenas sans toucher les menus, case vide grisee puis active, sous-presets
+listes, bouton "±" a droite des cases ; pupitre sans cadenas. Test XM adapte (page hors plage : Libre).
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 

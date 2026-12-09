@@ -3,6 +3,24 @@
 Responsable : fx
 
 
+> Etape CD faite (09/12, chaine 8, tranche 2, Compost 0.1.49) : presets utilisateur (R5), page Motifs (R3), cadenas (R4).
+> Cadenas au bout du menu de chaque voix (chef) : un role verrouille garde motif, reglages propres et muet quand un preset
+> principal se pose ; dans l'etat, pas dans un preset. "(modifié)" : chaque voix a une reference par partie ; un reglage
+> propre qui s'en ecarte fait dire "<nom> (modifié)" au menu ; un autre motif la reprend ; pupitre jamais. Sous les
+> motifs : "Mes reglages de <voix>" (les presets de role de BF, memes fichiers) et la case vide a la disquette qui sauve
+> "<nom> (modifié)" (numerote, rien d'ecrase). Pareil pour la Forme ("Mes formes", portee "forme", hors menu Preset). Bouton
+> "±" apres les cases des parties : ajouter apres la partie jouee (une des parties de la forme), supprimer la partie
+> jouee ; suite gardee dans l'etat ; rien sur la Boucle. Page de macros "Motifs" (5e) : un curseur de motif par voix,
+> dans l'ordre simple -> dense (echelle). Relecture par un second agent (9 points) : menus qui ne se rouvraient plus
+> (hidePopup oublie), menus hors habillage, "(modifié)" perdu a chaque changement de partie (references par partie),
+> faux "(modifié)" sur un pupitre, cadenas abime qui verrouillait tout, rechoisir la forme ne la remettait pas, nom long
+> qui bloquait la numerotation, versionSuite non atomique, test du cadenas vide : corriges. Laisse : la grille du preset
+> et l'oubli des motifs par case meme si les Accords sont verrouilles ; rechoisir le meme motif ne remet pas une voix
+> modifiee ; un sous-preset "X (modifié)" retouche dit "X (modifié) (modifié)". Pas de changement du son par defaut (une
+> pose de preset ou une forme changee a la main seulement) : pas de MP3. Captures : avant `docs/captures-cd/avant-*`
+> (0.1.48, celles de CC), apres `docs/captures-cd/compost-cd-*` (chef et pupitre a 75, 100, 150 % ; chef : Basse
+> verrouillee, Arpege sauve, forme avec une Intro ajoutee). pluginval niveau 5 : vert. Suite : CF (FX / Transitions).
+>
 > Etape CC faite (09/12, chaine 8, tranche 2, Compost 0.1.48) : les voix en ligne (R8) et les suggestions discretes (R7).
 > R8 : le bandeau des motifs sous la partition disparait. Sous le nom de chaque voix, son menu de motifs (memes menus,
 > memes reglages, identifiants inchanges) et une roue ; la roue ouvre "Reglages · <voix> · <jeu>", un panneau flottant
