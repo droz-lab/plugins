@@ -135,11 +135,11 @@ const REGLAGES = {
   // Stutter 2 : en tournant la tranche, en profondeur les repetitions se hachent et s'eteignent
   stutter2: (u, b) => ({ tranche: cran([1, 0.5, 1 / 3, 0.25, 1 / 6], u01(u)), hauteur: -1.5 * b, jeu: lin(1, 0.35, b), chute: lin(0, 0.45, b) }),
   // Filtre : en tournant passe-bas -> passe-bande -> passe-haut, en profondeur il se ferme et resonne
-  filtre: (u, b) => ({ forme: u, ferme: b, reso: lin(0.2, 0.92, b) }),
+  filtre: (u, b) => ({ forme: u, ferme: b, reso: 0.15 + 0.5 * b * b }),
   // Disto : en profondeur le drive, en tournant le caractere : douce -> asymetrique -> repli (wavefolder)
-  disto: (u, b) => ({ drive: lin(3, 40, b), caractere: u01(u) }),
+  disto: (u, b) => ({ drive: lin(2, 26, b), caractere: u01(u) }),
   // Filtre + Disto : en tournant la coupure, en profondeur le drive et la resonance
-  filtredisto: (u, b) => ({ coupure: expo(150, 6000, u01(u)), drive: lin(6, 36, b), reso: b }),
+  filtredisto: (u, b) => ({ coupure: expo(150, 6000, u01(u)), drive: lin(3, 22, b), reso: 0.6 * b * b }),
   // Delai : court, libre (pas cale au tempo). En tournant le temps, sur tout le coeur de la zone (pas seulement
   // ses bords, ou l'effet est faible) : 0,4 ms (resonance aigue) -> 60 ms (echo court) ; le temps glisse, donc la
   // note glisse. En profondeur le feedback : d'un flanger fige a une resonance ou des echos qui chantent.
@@ -276,30 +276,57 @@ class Stretch {
   }
 }
 
-/** Stutter : port de IDGems Stutter (capture une tranche et la repete), relance calee au tempo. */
+/** Stutter : d'apres IDGems Stutter (capture une tranche et la repete), relance calee au tempo. Sans clic :
+    - les reglages (tranche, hauteur, jeu, chute) sont figes a la capture : rien ne change au milieu d'une repetition ;
+    - chaque repetition entre en fondu PENDANT que la precedente continue (lecture au-dela de sa fin) : pas de trou ;
+    - la premiere repetition se fond avec le son direct qui continue, la relance se fond de la boucle vers le direct ;
+    - les silences voulus (jeu < 1) s'ouvrent et se ferment en fondu. */
 class Stutter {
-  constructor(sr) { this.sr = sr; this.memoire = true; this.buf = new Ring(Math.ceil(sr * 6)); this.reset(); }
-  reset() { this.buf.clear(); this.t = 0; this.since = 0; this.trigPos = 0; this.lastIdx = null; this.need = true; }
+  constructor(sr) {
+    this.sr = sr; this.memoire = true; this.buf = new Ring(Math.ceil(sr * 6));
+    const v = () => ({ trig: 0, since: 0, slice: 0, h: 0, jeu: 1, chute: 0, actif: false });
+    this.cur = v(); this.old = v(); this.reset();
+  }
+  reset() { this.buf.clear(); this.t = 0; this.lastIdx = null; this.cur.actif = false; this.old.actif = false; this.xo = 0; }
+  /** Une repetition (rep >= 1) lue a la position local (peut depasser la tranche : sa suite). rep 0 = le direct. */
+  voix(st, c, rep, local, fade) {
+    if (rep === 0) return this.buf.read(c, st.trig + local);
+    const lu = local * Math.pow(2, st.h * rep / 12), amp = Math.pow(1 - st.chute, rep - 1);
+    let g = 1;
+    if (st.jeu < 1) { const joue = st.slice * st.jeu; g = clamp((joue + fade - local) / fade, 0, 1); }
+    return g === 0 ? 0 : amp * g * this.buf.read(c, st.trig + lu);
+  }
+  lire(st, c, fade) {
+    if (!st.actif || st.since < st.slice) return this.buf.at(c, st.trig + st.since); // le direct
+    const rep = Math.floor(st.since / st.slice), local = st.since - rep * st.slice;
+    let v = this.voix(st, c, rep, local, fade);
+    if (local < fade) { // fondu croise avec la repetition precedente, qui continue
+      const w = Math.sin(0.5 * PI * local / fade);
+      v = v * w * w + this.voix(st, c, rep - 1, st.slice + local, fade) * (1 - w * w);
+    }
+    return v;
+  }
   process(L, R, n, beatPos, spb, k, divBeats, relanceBeats, hauteur, jeu, chute) {
-    const slice = clamp(divBeats * spb, 32, this.buf.size * 0.4);
-    const fade = Math.min(96 * (this.sr / 48000), slice * 0.25);
+    const fade = Math.max(16, Math.round(0.005 * this.sr));
+    const relance = Math.max(relanceBeats, divBeats * 2);
     for (let i = 0; i < n; i++) {
-      const idx = Math.floor((beatPos + i / spb) / relanceBeats);
-      if (idx !== this.lastIdx) { this.lastIdx = idx; this.need = true; }
       const inL = L[i], inR = R[i];
       this.buf.write(this.t, inL, inR);
-      if (this.need) { this.need = false; this.since = 0; this.trigPos = this.t; }
-      let l = inL, r = inR;
-      if (this.since >= slice) {
-        const rep = Math.floor(this.since / slice), local = this.since % slice;
-        const ratio = Math.pow(2, hauteur * rep / 12), lu = (local * ratio) % slice;
-        const joue = slice * jeu;
-        let env = local > joue ? 0 : Math.max(0, Math.min(1, local / fade, (joue - local) / fade));
-        env *= Math.pow(1 - chute, rep - 1);
-        l = env * this.buf.read(0, this.trigPos + lu);
-        r = env * this.buf.read(1, this.trigPos + lu);
+      const idx = Math.floor((beatPos + i / spb) / relance);
+      if (idx !== this.lastIdx) {
+        this.lastIdx = idx;
+        if (this.cur.actif) { const o = this.old; Object.assign(o, this.cur); this.xo = fade; }
+        Object.assign(this.cur, { trig: this.t, since: 0, slice: clamp(divBeats * spb, 4 * fade, this.buf.size * 0.2), h: hauteur, jeu, chute, actif: true });
       }
-      if (this.since < (1 << 30)) ++this.since;
+      const f = Math.min(fade, this.cur.slice * 0.25);
+      let l = this.lire(this.cur, 0, f), r = this.lire(this.cur, 1, f);
+      if (this.xo > 0) { // relance : l'ancienne boucle s'efface sous le nouveau direct
+        const w = Math.sin(0.5 * PI * (1 - this.xo / fade)), fo = Math.min(fade, this.old.slice * 0.25);
+        l = l * w * w + this.lire(this.old, 0, fo) * (1 - w * w);
+        r = r * w * w + this.lire(this.old, 1, fo) * (1 - w * w);
+        this.old.since++; this.xo--;
+      }
+      if (this.cur.since < (1 << 30)) this.cur.since++;
       const w = k[i];
       L[i] = inL + (l - inL) * w; R[i] = inR + (r - inR) * w;
       ++this.t;
@@ -316,7 +343,7 @@ class Disto {
     for (let i = 0; i < n; i++) {
       const w = k[i];
       const fc = Math.exp(Math.log(fmax) + (Math.log(Math.min(coupure, fmax)) - Math.log(fmax)) * w);
-      const g = Math.tan(PI * fc / sr), kk = 1 / (0.7071 + 4.5 * w * reso);
+      const g = Math.tan(PI * fc / sr), kk = 1 / (0.7071 + 3 * w * reso);
       const gain = dbToGain(w * driveDb), bias = 0.25 * w, comp = 1 / Math.sqrt(gain);
       const off = Math.tanh(bias);
       for (let c = 0; c < 2; c++) {
@@ -344,12 +371,12 @@ class Filtre {
       // coupure : chaque forme a son chemin, melange en log selon la forme
       const fl = expo(fmax, 150, f), fh = expo(20, 5000, f), fb = expo(1200, 700, f);
       const fc = Math.exp(wl * Math.log(fl) + wh * Math.log(fh) + wb * Math.log(fb));
-      const g = Math.tan(PI * Math.min(fc, fmax) / sr), kk = 1 / (0.7071 + 9 * w * reso * reso);
+      const g = Math.tan(PI * Math.min(fc, fmax) / sr), kk = 1 / (0.7071 + 5 * w * reso * reso);
       const wet = smooth01(w * 3);
       for (let c = 0; c < 2; c++) {
         const x = c === 0 ? L[i] : R[i], sv = this.f[c];
         sv.tick(x, g, kk);
-        const y = wl * sv.lp + wh * sv.hp + wb * sv.bp * (1 + 2 * reso);
+        const y = wl * sv.lp + wh * sv.hp + wb * sv.bp * (1 + reso);
         const v = x + (y - x) * wet;
         if (c === 0) L[i] = v; else R[i] = v;
       }
@@ -582,12 +609,12 @@ class DeriveEngine {
     }
     this.t += m; this.ppq += m / spb;
   }
-  /** Limiteur de securite : rien de non fini, plafond doux a 0 dBFS. */
+  /** Limiteur de securite : rien de non fini, plafond doux a 0 dBFS (n'agit qu'au-dessus de -0,7 dBFS). */
   static securite(x) {
     if (!Number.isFinite(x)) return 0;
     const ax = Math.abs(x);
-    if (ax <= 0.8) return x;
-    return Math.sign(x) * (0.8 + 0.2 * Math.tanh((ax - 0.8) / 0.2));
+    if (ax <= 0.92) return x;
+    return Math.sign(x) * (0.92 + 0.08 * Math.tanh((ax - 0.92) / 0.08));
   }
 }
 

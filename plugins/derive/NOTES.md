@@ -64,3 +64,11 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
 - 2026-12-09 : Gate 3, libre (classe `GateLibre`), demande de YoY apres avoir aime la Gate 1. Vitesse en Hz qui glisse
   en 0,4 s, derive par bruit lisse seme, phase continue. Son ouverture est envoyee au visuel (pas devinable cote page).
 - 2026-12-09 : Gate 3 trop etroite pour YoY. Vitesse elargie de 1,2-24 Hz a 0,3-90 Hz ; fronts raccourcis aux vitesses hautes (0,15 periode, 3 ms max).
+- 2026-12-09, prototype 0.7.3 : clics du Stutter signales par YoY. Mesure (`clics.js`) : 16 clics a point fixe,
+  jusqu'a 30x le pas d'un sinus. Trois causes : passage direct -> 1re repetition sans fondu (l'enveloppe repartait de 0),
+  relance qui coupait net la boucle, tranche changee au milieu d'une repetition. Corrige : reglages figes a la capture,
+  chaque repetition entre en fondu (5 ms) pendant que la precedente continue, relance en fondu croise, relance au moins
+  2 tranches. Apres : 0 clic a point fixe partout. Les sauts mesures au Stretch et au Delai venaient du Stutter voisin.
+- 2026-12-09 : "trop de saturation, filtre trop resonant passe la moitie" (YoY). Filtre : Q max 8 -> 2,8 et en b^2
+  (Q 1 a mi-course). Filtre + Disto : Q 5 -> 2,5, drive 36 -> 22 dB. Disto : 40 -> 26 dB. Limiteur : genou 0,8 -> 0,92.
+  Le Filtre ressort maintenant a -6 dB sur la boucle de test : a surveiller.

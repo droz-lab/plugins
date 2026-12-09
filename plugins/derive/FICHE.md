@@ -22,7 +22,7 @@ Un multi-effet de destruction joue a la main : un grand pad XY partage en 12 zon
 - Le point (X, Y) donne a chaque zone un dosage (0 a 1), un balayage et une profondeur : l'angle choisit l'effet, la distance fait entrer l'effet (plein a 0,20 du centre) puis le pousse vers l'extreme jusqu'au bord. Centre = son propre. Entre deux zones voisines, les deux effets jouent ensemble. Point lisse (30 ms), dosages en rampe par paquets de 32 echantillons.
 - Zones, dans le sens des aiguilles d'une montre depuis le haut : Stretch, Gate, Filtre, Delai, Stutter, Crush, Gate 3, Stretch 2, Disto, Gate 2, Filtre + Disto, Stutter 2. Les doubles sont regles autrement et ont d'autres voisins, donc d'autres melanges.
 - Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stutter 2 -> Stretch -> Stretch 2 -> Disto -> Filtre + Disto -> Filtre -> Delai -> Crush -> Gate -> Gate 2 -> Gate 3.
-- Mix avec le son d'origine, Sortie, puis limiteur de securite (plafond doux a 0 dBFS, aucune valeur non finie).
+- Mix avec le son d'origine, Sortie, puis limiteur de securite (plafond doux a 0 dBFS, n'agit qu'au-dessus de -0,7 dBFS, aucune valeur non finie).
 - Latence : nulle.
 - Cale au tempo : Stutter, Stretch et Gate suivent (le Delai et la Gate 3 sont libres, en Hz) la position de l'hote. Position absente : horloge interne au tempo de l'hote, sinon 120.
 
@@ -51,9 +51,9 @@ centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans l
 | Gate 2 (regulier) | coups de 60 % -> 10 % du pas, secs | division 1/4 -> 1/16T |
 | Stutter | tranche 1/8 -> 1/64 (le roulement accelere) | hauteur par repetition -1,5 -> +1,5 dt |
 | Stutter 2 | repetitions hachees (jouees 100 -> 35 %), qui s'eteignent et descendent | tranche 1/4 -> 1/16T |
-| Filtre | se ferme et resonne | passe-bas -> passe-bande -> passe-haut |
-| Disto | drive 3 -> 40 dB | caractere : douce -> asymetrique -> repli |
-| Filtre + Disto | drive 6 -> 36 dB, resonance | coupure 150 Hz -> 6 kHz |
+| Filtre | se ferme ; resonance moderee qui ne monte qu'au bord (Q 1 a mi-course, 2,8 au bord) | passe-bas -> passe-bande -> passe-haut |
+| Disto | drive 2 -> 26 dB | caractere : douce -> asymetrique -> repli |
+| Filtre + Disto | drive 3 -> 22 dB, resonance moderee (Q 2,5 au bord) | coupure 150 Hz -> 6 kHz |
 | Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
 | Delai (court, libre) | feedback 30 -> 95 % : du flanger fige a la resonance ou aux echos qui chantent | temps 0,4 ms (resonance aigue) -> 60 ms (echo court), sur tout le coeur de la zone ; le temps glisse en ~60 ms, la note glisse avec |
 
@@ -84,6 +84,7 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Dela
 
 ## Comment on verifie
 
+- `node plugins/derive/prototype/clics.js` : un sinus traverse chaque zone, point fixe puis balaye ; compte les sauts plus grands que 4 fois ceux du sinus. Attendu : 0 en point fixe hors Crush et Disto (dont les marches et fronts raides sont le son).
 - `node plugins/derive/prototype/rendu.js <dossier> [boucle.wav]` : rend le son sec, chaque zone au plein et une balade en spirale de 32 s, et verifie que le centre est neutre et qu'aucune valeur non finie ne sort.
 - A l'oreille, dans le prototype : balade lente d'une zone a sa voisine, pas de saut ni de clic. Retour au centre : son propre.
 - Plugin : tests communs, pluginval, et les memes rendus compares a ceux du prototype.
