@@ -100,7 +100,6 @@ fusion automatique, notes de Fx lues en AVANT TOUT, mesures avant / apres, relec
 suivant, aller-retour teste pour tout format de sortie, rien qui demande un compte ou un service en ligne). Ajout :
 24. Avant la PR, verifier la version de `main` (deux sessions ont deja sorti la meme 0.1.43, voir NOTES.md, 0.1.44).
 
-Taches planifiees : la tache "Compost chaine 7, etape" (trig_01459FzXLAdNEHFi1AFvZh61) est reprise et renommee
-"Compost chaine 8, etape" (meme fonctionnement : sans heure, elle prend la premiere etape sans PR fusionnee, verrou,
-garde d'ordre, se relance apres chaque fusion) ; le veilleur de la chaine 7 est supprime, pas de veilleur pour la
-tranche 1 (chaine courte, quota bas : une etape qui s'arrete reprend a la tranche 2).
+Taches planifiees : celles de la chaine 7 sont coupees le 09/12 (veilleur supprime, tache d'etape desactivee). La
+tache de la chaine 8 (sans heure, premiere etape sans PR fusionnee, verrou, garde d'ordre, relance apres chaque fusion,
+pas de veilleur pour la tranche 1) attend le feu vert explicite de Fx dans la conversation DROZ LAB.
