@@ -8,21 +8,22 @@ Etat : le son se cherche dans le prototype HTML (prototype/), le plugin JUCE sui
 
 ## Intention
 
-Un multi-effet de destruction joue a la main : un grand pad XY partage en 8 zones d'effets qui se fondent les unes dans les autres. Le pad contient tout : la position regle aussi chaque effet, rien a regler a cote. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
+Un multi-effet de destruction joue a la main : un grand pad XY partage en 10 zones d'effets qui se fondent les unes dans les autres. Le pad contient tout : la position regle aussi chaque effet, rien a regler a cote. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
 
 ## References d'ecoute
 
-- Infiltrator : la palette (stretch, smear, crush, gate, stutter), la cible de caractere. On ne prend ni ses sequenceurs ni ses presets : ici tout se joue au pad.
-- IDGems et IDGems Stretch (YoY) : le code des effets et leur son, repris tels quels (stretch, gate, stutter, pitch, formant, ring).
+- Infiltrator : la palette (stretch, crush, gate, stutter), la cible de caractere. On ne prend ni ses sequenceurs ni ses presets : ici tout se joue au pad.
+- IDGems et IDGems Stretch (YoY) : le code des effets et leur son, repris tels quels (stretch, gate, stutter).
 - CCB Crush (YoY) : le crush, repris de `CrushProcessor`.
 
 ## Signal
 
 - Entree stereo (mono accepte).
 - Le point (X, Y) donne a chaque zone un dosage (0 a 1), un balayage et une profondeur : l'angle choisit l'effet, la distance fait entrer l'effet (plein a 0,20 du centre) puis le pousse vers l'extreme jusqu'au bord. Centre = son propre. Entre deux zones voisines, les deux effets jouent ensemble. Point lisse (30 ms), dosages en rampe par paquets de 32 echantillons.
-- Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stretch -> Pitch / Ring -> Spectral (Smear + Formant, une seule FFT) -> Filtre + Disto -> Crush -> Gate.
-- Mix avec le son d'origine (retarde de la latence), Sortie, puis limiteur de securite (plafond doux a 0 dBFS, aucune valeur non finie).
-- Latence : 1024 echantillons (la FFT du Spectral), constante, annoncee a l'hote.
+- Zones, dans le sens des aiguilles d'une montre depuis le haut : Stretch, Gate, Filtre, Stutter, Crush, Stretch 2, Disto, Gate 2, Filtre + Disto, Stutter 2. Les doubles sont regles autrement et ont d'autres voisins, donc d'autres melanges.
+- Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stutter 2 -> Stretch -> Stretch 2 -> Disto -> Filtre + Disto -> Filtre -> Crush -> Gate -> Gate 2.
+- Mix avec le son d'origine, Sortie, puis limiteur de securite (plafond doux a 0 dBFS, aucune valeur non finie).
+- Latence : nulle.
 - Cale au tempo : Stutter, Stretch et Gate suivent la position de l'hote. Position absente : horloge interne au tempo de l'hote, sinon 120.
 
 ## Reglages en facade
@@ -44,17 +45,19 @@ centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans l
 | Zone | Profondeur (on s'eloigne du centre) | Balayage (on tourne dans la zone) |
 |---|---|---|
 | Stretch | pas de capture 1/4 -> 1/32 | grain 6 Hz (repetitions) -> 300 Hz (note metallique) |
-| Smear | longueur 60 -> 99,5 % | diffusion 0 -> 100 % |
-| Formant | mouvement 0 -> 8 Hz (effet qui parle) | decalage -12 -> +12 dt |
-| Pitch / Ring | anneau 30 Hz -> 1,5 kHz, de plus en plus present | transposition -24 -> +24 dt |
-| Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
-| Filtre + Disto | drive 6 -> 36 dB, resonance | coupure 150 Hz -> 6 kHz |
+| Stretch 2 | grain 25 Hz -> 500 Hz | pas de capture 1/8, 1/8T, 1/16, 1/16T, 1/32 |
 | Gate | division 1/8 -> 1/32 | motif : hasard, 7/16, regulier, 5/8, 3/8 |
+| Gate 2 (regulier) | coups de 60 % -> 10 % du pas, secs | division 1/4 -> 1/16T |
 | Stutter | tranche 1/8 -> 1/64 (le roulement accelere) | hauteur par repetition -1,5 -> +1,5 dt |
+| Stutter 2 | repetitions hachees (jouees 100 -> 35 %), qui s'eteignent et descendent | tranche 1/4 -> 1/16T |
+| Filtre | se ferme et resonne | passe-bas -> passe-bande -> passe-haut |
+| Disto | drive 3 -> 40 dB | caractere : douce -> asymetrique -> repli |
+| Filtre + Disto | drive 6 -> 36 dB, resonance | coupure 150 Hz -> 6 kHz |
+| Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
 
-Visuel : l'image du pad subit les memes effets, au meme dosage et cale au tempo (Crush pixelise, Stretch etire une
-tranche figee, Stutter repete en mosaique, Gate clignote, Smear laisse des trainees, Formant ondule, Pitch zoome et
-teinte, Ring raye, Disto sature et floute). Le reste de la fenetre suit plus legerement.
+Visuel : l'image du pad subit les memes effets, au meme dosage, dans le meme ordre et cale au tempo (Crush pixelise,
+Stretch etire une tranche figee, Stutter repete en mosaique ou en bandes, Gate clignote, Filtre floute, detoure ou ne
+garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli). Le reste de la fenetre suit plus legerement.
 
 ## Cas limites
 
@@ -66,10 +69,10 @@ teinte, Ring raye, Disto sature et floute). Le reste de la fenetre suit plus leg
 
 ## Qualite attendue
 
-- Repliement : la Disto (tanh) et le Crush en creent. Le crush le veut (c'est son son). La Disto : SUPPOSE suréchantillonnage 2x dans le plugin, pas dans le prototype.
+- Repliement : les deux Disto (tanh, repli) et le Crush en creent. Le crush le veut (c'est son son). Les Disto : SUPPOSE suréchantillonnage 2x dans le plugin, pas dans le prototype.
 - Charge : prototype a environ 1/14 du temps reel sur un coeur en JavaScript. Cible plugin : moins de 15 % d'un coeur.
-- Latence : 1024 echantillons, constante.
-- Position neutre (point au centre) : le son ressort identique au bit pres a 6e-8, retarde de la latence (verifie par `prototype/rendu.js`).
+- Latence : nulle.
+- Position neutre (point au centre) : le son ressort identique au bit pres (verifie par `prototype/rendu.js`).
 - Deterministe : aleatoire seme (hasard du gate, diffusion du smear).
 
 ## Comment on verifie
@@ -88,7 +91,6 @@ teinte, Ring raye, Disto sature et floute). Le reste de la fenetre suit plus leg
 ## Questions ouvertes
 
 - SUPPOSE : le nom Derive (dossier `derive`). A changer avant la premiere sortie si YoY veut un autre nom.
-- SUPPOSE : la carte : Stretch en haut, puis dans le sens des aiguilles Smear, Formant, Pitch / Ring, Crush, Filtre + Disto, Gate, Stutter. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
-- SUPPOSE : le Smear est un lissage spectral dans le temps (une FFT), pas une reverbe.
+- SUPPOSE : la carte a 10 zones et l'ordre des voisins (voir Signal). YoY a demande des doubles de Stretch, Gate, Stutter et un Filtre et une Disto separes ; Filtre + Disto est garde. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
 - A DECIDER (commun) : la charte interdit les degrades, or le pad en couleurs degradees est l'idee du plugin. A proposer en PR `commun:` (un pad de zones dans `droz::ui`) avant de faire l'interface JUCE.
-- SUPPOSE : niveaux non compenses entre zones (stutter +4 dB, smear -5 dB, disto +6 dB sur la boucle de test). A equilibrer a l'oreille.
+- SUPPOSE : niveaux non compenses entre zones (de -3,4 dB pour Gate a +3,8 dB pour Stutter sur la boucle de test). A equilibrer a l'oreille.

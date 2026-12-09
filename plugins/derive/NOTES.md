@@ -37,3 +37,8 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   par crans : on les entend au pas suivant, pas de clic.
 - 2026-12-09, prototype 0.3 : visuel qui subit les effets (`derive-visuel.js`), a la demande de YoY. A porter dans
   le plugin comme `droz::ui::Visual`. Il utilise des degrades et des filtres : a proposer en PR `commun:`.
+- 2026-12-09, prototype 0.4 : YoY retire Pitch / Ring, Formant et Smear ("marchent pas tres bien"). Abandonnes :
+  le code est dans l'historique git (commit 9480626). Plus de FFT, donc plus de latence. A la place : Stretch 2,
+  Gate 2, Stutter 2 (meme effet, reglages a l'autre axe ou autre caractere, autres voisins), Filtre seul
+  (passe-bas/bande/haut fondus) et Disto seule (douce, asymetrique, repli). Filtre + Disto garde. 10 zones de 36 degres.
+  Les doubles partagent la teinte de leur famille.
