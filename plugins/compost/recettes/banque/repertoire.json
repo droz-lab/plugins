@@ -344,7 +344,7 @@
     {
       "id": "banque-goa", "nom": "Goa", "famille": "electronique", "cran": 21, "esthetique": "Psytrance et Goa",
       "tempo": 135, "plage_tempo": [130, 136], "mesure": "4/4", "forme": "forme-electro",
-      "grille": "i | i | II | II",
+      "grille": "I | I | II | II",
       "reglages": { "poids": { "poids_electro": 100 }, "tonique": "Mi", "gamme": "phrygien-dominant", "sons": "Triades", "duree_accord": "2 mesures",
         "motif": "motif-plaque", "basse_jeu": "Roulante", "arpege_ordre": "Montant-descendant", "arpege_vitesse": "1/16", "melodie_densite": "Croches",
         "contrechant_jeu": "Réponse", "nappe_motif": "Tenue", "batterie_patron": "batterie-techno-simple" },
@@ -353,7 +353,7 @@
       "liens": [
         { "quoi": "Goa en phrygien et phrygien majeur (phrygien dominant)", "niveau": "C", "source": "charles" },
         { "quoi": "Goa vers 130-136 BPM", "niveau": "C", "source": "ledesma" },
-        { "quoi": "grille i II : rang 1 du catalogue electro en phrygien (71,3 %, score electro 3,3)", "niveau": "P", "source": "catalogue" },
+        { "quoi": "grille I II (tonique majeure du phrygien dominant) : derivee du rang 1 du catalogue electro en phrygien (i II, 71,3 %), non mesuree en phrygien dominant (11,2 bits apres I : tres rare dans la table electro)", "niveau": "I", "source": "catalogue" },
         { "quoi": "basse roulante en doubles (avant le KBBB de la psytrance), arpege lead montant-descendant", "niveau": "I", "source": "usine" }
       ]
     },
