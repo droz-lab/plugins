@@ -14400,6 +14400,9 @@ void etapeCF()
         pupitre.regler ("mode", 1.0f);
         pupitre.plugin->choisirRole (partieFx);
         pupitre.plugin->synchroniserPartie();
+        b.secondes (0.5); // le chef publie sa table, le pupitre la prend
+        pupitre.secondes (0.5);
+        pupitre.plugin->rafraichirTableAffichee();
         std::unique_ptr<juce::AudioProcessorEditor> ed2 (pupitre.plugin->createEditorAndMakeActive());
         if (auto* e2 = dynamic_cast<PluginEditor*> (ed2.get()); e2 != nullptr && capture.isNotEmpty())
             for (const float k : { 0.75f, 1.0f, 1.5f })

@@ -3,6 +3,30 @@
 Responsable : fx
 
 
+> Etape CF faite (09/12, chaine 8, tranche 2, Compost 0.1.50, moteur 0.37.0) : 8e voix FX / Transitions (R1), fin de la
+> chaine 8. Frappes au canal 8 sur les premiers pads d'un Drum Rack (36 Impact, 37 Coup inverse, 38 Roulement, 39 Montee,
+> 40 Bruit montant, 41 Bruit descendant) et une courbe (CC 74 par defaut). Calees sur la forme : chaque partie regarde
+> celle d'avant et d'apres dans la suite (`noterVoisines`), l'ecart d'energie de leurs profils dit montee, retombee ou
+> egal (seuil 0,1). Jeux Discret, Transitions (defaut), Plein ; Montee 1 / 2 / 4 / 8 mesures (une partie Montee entiere) ;
+> Courbe Aucune / 74 / 1 / 71. Moteur : `compost/fx.h`, `roles.fx` des recettes, piste FX et courbe a l'export, rapport ;
+> regles `fx-*` (sources EDMProd, Sweetwater, MusicRadar lues le 09/12). Plugin : role exclusif comme batterie, nappe,
+> contrechant (`fx` au 113e reglage, device Max refait), portee rythmique sous la batterie, menu des jeux, facade Montee
+> et Courbe, selecteur, page de macros Motifs (8e macro), clip (frappes et courbe), etat d'avant : muets et sans portee.
+> Banque principale : `fx_jeu` pose par les 45 presets ; 18 jouent des FX (house, techno, psytrance, goa, drum and bass
+> en Plein ; pop, reggaeton, trap, ambient, chillout, deep house, dark psy... en Transitions ; metal en Discret), les
+> autres les coupent (liens I `claude-cf`). Relecture par un second agent (7 points) : clip FX glisse sur le chef lu
+> comme accords (ecarte maintenant), CC 7 / 11 qui faisaient taire les FX (retires du menu), roulement trop long en 9/4
+> (512 notes), coupure en Instantane avec des FX muets (corrigee), saut de la courbe a 127 au break (part de 64) :
+> corriges. Laisses (fiche, question 20) : energie de la partie jouee prise au reglage, de ses voisines au profil ; ni
+> swing ni groove sur les FX ; meme partie deux fois de suite enchainee en Instantane et Tous les roles. Mesures
+> (`recettes/ecoute/mesures-cf.md`, 11 formes, 28 montees, 22 retombees, 24 egaux) : montees et entrees fortes marquees
+> 0 % -> 100 % ; retombees 0 % -> 100 % (Transitions, Plein) ; courbe juste 100 % ; au plus 125 frappes par partie
+> (Plein). Ecoute : `recettes/ecoute/mp3/cf-fx-transitions.mp3` (0:00 electro sans FX, 1:11 Transitions montee 2, 2:23
+> Plein montee 4, 3:34 couplet-refrain Discret, 4:17 couplet-refrain Transitions montee 1). Captures : avant
+> `docs/captures-cf/avant-*` (0.1.49, celles de CD), apres `docs/captures-cf/compost-cf-*` (chef en forme electro sur la
+> Montee, pupitre FX, 75 / 100 / 150 %). pluginval niveau 5 : vert. Tests : moteur "fx", `compost_moteur_fx_mesures`,
+> routage `etapeCF` ; adaptes W, AA, AK, BH, CC, CD, messages. Fin de la chaine 8.
+>
 > Etape CD faite (09/12, chaine 8, tranche 2, Compost 0.1.49) : presets utilisateur (R5), page Motifs (R3), cadenas (R4).
 > Cadenas au bout du menu de chaque voix (chef) : un role verrouille garde motif, reglages propres et muet quand un preset
 > principal se pose ; dans l'etat, pas dans un preset. "(modifié)" : chaque voix a une reference par partie ; un reglage
