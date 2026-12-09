@@ -114,19 +114,31 @@ inline juce::Path flecheRetour()
 
 inline juce::Path roue()
 {
+    // Etape CB (R2 de Fx) : une roue crantee pleine (8 dents, un trou au centre) ; l'ancien dessin rappelait un soleil.
     juce::Path p;
-    p.addEllipse (5.4f, 5.4f, 5.2f, 5.2f);
-    for (int k = 0; k < 8; ++k)
+    constexpr int dents = 8;
+    constexpr float rDent = 7.6f, rPied = 5.6f, c = 8.0f;
+    const float pas = juce::MathConstants<float>::twoPi / static_cast<float> (dents);
+    for (int k = 0; k < dents; ++k)
     {
-        const float a = static_cast<float> (k) * juce::MathConstants<float>::pi / 4.0f;
-        p.startNewSubPath (8.0f + 4.2f * std::cos (a), 8.0f + 4.2f * std::sin (a));
-        p.lineTo (8.0f + 6.6f * std::cos (a), 8.0f + 6.6f * std::sin (a));
+        const float a = static_cast<float> (k) * pas;
+        const float angles[4] = { a - 0.30f * pas, a - 0.18f * pas, a + 0.18f * pas, a + 0.30f * pas };
+        const float rayons[4] = { rPied, rDent, rDent, rPied };
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = c + rayons[i] * std::sin (angles[i]), y = c - rayons[i] * std::cos (angles[i]);
+            if (k == 0 && i == 0)
+                p.startNewSubPath (x, y);
+            else
+                p.lineTo (x, y);
+        }
     }
-    juce::Path trait;
-    juce::PathStrokeType (1.4f).createStrokedPath (trait, p);
-    trait.addRectangle (0.0f, 0.0f, 0.01f, 0.01f); // garde la boite 0..16 (la forme est mise a l'echelle de son bouton)
-    trait.addRectangle (15.99f, 15.99f, 0.01f, 0.01f);
-    return trait;
+    p.closeSubPath();
+    p.addEllipse (c - 2.4f, c - 2.4f, 4.8f, 4.8f);
+    p.setUsingNonZeroWinding (false); // le trou du centre
+    p.addRectangle (0.0f, 0.0f, 0.01f, 0.01f); // garde la boite 0..16 (la forme est mise a l'echelle de son bouton)
+    p.addRectangle (15.99f, 15.99f, 0.01f, 0.01f);
+    return p;
 }
 
 // Part du style en pourcentage, virgule decimale : "3,1 %", "0,04 %", "< 0,01 %".

@@ -174,15 +174,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "Les pupitres suivent le chef. Défaut : Direct (un morceau d'avant la 0.1.11 garde Mesure).",
            { utf8 ("Direct"), utf8 ("Mesure"), utf8 ("Cycle") }); // etape BA1 : ex-"Redemarrage" (PALIER-5.md 8)
     {
-        // Taille (etape BA1, PALIER-5.md 8) : des cases 100, 125, 150, 200 % ; le coin regle entre les paliers (50 a 200 %).
+        // Taille (etape CB, R2 de Fx) : un menu, 50, 67, 75, 85, 100, 125, 150, 200 % ; le coin regle entre les paliers.
         // Une vue, pas un reglage de l'hote : la taille est gardee dans l'etat (editorWidth, editorHeight).
-        for (int k = 0; k < nbPaliersCases; ++k)
-            taille.options.add (juce::String (juce::roundToInt (paliers[premierPalierCase + k] * 100.0f)));
-        taille.curseur.setRange (0.0, nbPaliersCases - 1, 1.0);
-        taille.curseur.setDoubleClickReturnValue (true, 0.0); // double-clic : 100 %
-        taille.setTooltip (utf8 ("Taille de la fenêtre en % : 100, 125, 150 ou 200. Le coin en bas à droite règle entre les paliers, "
-                                 "de 50 à 200 % ; la taille est gardée avec le morceau. Double-clic : 100 %."));
-        taille.surChoix = [this] { choisirEchelle (paliers[premierPalierCase + taille.choisie()]); };
+        for (int k = 0; k < nbPaliers; ++k)
+            taille.addItem (juce::String (juce::roundToInt (paliers[k] * 100.0f)) + " %", k + 1);
+        taille.setTooltip (utf8 ("Taille de la fenêtre : 50 à 200 %. Le coin en bas à droite règle entre les paliers ; la taille "
+                                 "est gardée avec le morceau. Le zoom de la partition seule : - / + / Ajuster en haut à gauche "
+                                 "de la partition, ou Ctrl + molette."));
+        taille.onChange = [this]
+        {
+            if (const int id = taille.getSelectedId(); id >= 1 && id <= nbPaliers)
+                choisirEchelle (paliers[id - 1]);
+        };
         ici.addAndMakeVisible (taille);
         libelles.push_back ({ utf8 ("Taille %"), &taille, {} });
     }
@@ -944,6 +947,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
 
     // Etape BA2 (PALIER-5.md 8) : le Clip de chaque voix au bout de sa portee, ouverte ou repliee.
+    cycle.surVue = [this] { if (selecteur.panneauCase().isVisible()) placerPanneauCase(); }; // etape CB
     cycle.placerClip = [this] (int role, juce::Rectangle<int> zone)
     {
         auto& clip = clipDuRole (role);
@@ -1000,18 +1004,30 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 montrerRefusGrille();
             }
         };
-        ici.addChildComponent (grilleTexte);
+        // Etape CB (question 2 de Fx, reponse b) : la grille dans un panneau flottant, comme les Preferences.
+        panneauGrille.titre = utf8 ("Grille du cycle");
+        panneauGrille.dessus = [this] (juce::Graphics& g)
+        {
+            if (grilleRefus.isVisible())
+                return;
+            g.setColour (c::dim);
+            g.setFont (droz::ui::body (13.0f));
+            g.drawFittedText (utf8 ("Une barre | sépare les mesures. Entrée : poser la grille ; Échap : revenir au cycle joué."),
+                              aideGrille, juce::Justification::centredLeft, 1, 0.85f);
+        };
+        panneauGrille.addChildComponent (grilleTexte);
+        ici.addChildComponent (panneauGrille);
         boutonGrille.setButtonText (utf8 ("Grille"));
         boutonGrille.setTooltip (utf8 ("La grille du cycle en texte (i VI | III VII | iv | V) : l'ouvrir pour la lire, la copier ou "
                                        "taper une autre grille. Entrée la pose, Échap la referme."));
         boutonGrille.onClick = [this] { ouvrirGrille (! grilleOuverte); };
         ici.addChildComponent (boutonGrille);
-        grilleRefus.setFont (droz::ui::body (12.0f));
+        grilleRefus.setFont (droz::ui::body (13.0f));
         grilleRefus.setColour (juce::Label::textColourId, c::text);
         grilleRefus.setColour (juce::Label::backgroundColourId, c::panel);
         grilleRefus.setMinimumHorizontalScale (0.8f);
         grilleRefus.setJustificationType (juce::Justification::centredLeft);
-        ici.addChildComponent (grilleRefus);
+        panneauGrille.addChildComponent (grilleRefus);
     }
     ici.addChildComponent (selecteur.panneauCase());
     selecteur.surPanneau = [this] { placerPanneauCase(); };
@@ -1245,7 +1261,7 @@ void PluginEditor::ouvrirGrille (bool ouvrir)
 void PluginEditor::montrerRefusGrille()
 {
     grilleRefus.setText (grilleMessage.isNotEmpty() ? utf8 ("Grille refusée : ") + grilleMessage : juce::String(), juce::dontSendNotification);
-    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty());
+    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty()); // etape CB : par-dessus l'aide du panneau
     // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat.
     boutonGrille.setButtonText (grilleOuverte ? utf8 ("Fermer") : utf8 ("Grille"));
 }
@@ -1617,8 +1633,32 @@ void PluginEditor::releverTonalite()
     tonique.setEnabled (! voisin);
     gamme.setEnabled (! voisin);
     tonalite.setEnabled (! principale);
-    passage.setEnabled (compost_plugin::partieModule (r));
-    juce::String texte = utf8 (principale ? "Tonalité : cette partie donne le ton principal" : "Tonalité de cette partie");
+    const bool module = compost_plugin::partieModule (r);
+    passage.setEnabled (module);
+    // Etape CB (question de Fx du 09/12) : grises par choix, pas en attente. L'etat se lit sur le controle (intitule et
+    // info-bulle) : la partie principale donne le ton ; le Passage ne sert qu'a une partie qui change de ton.
+    const auto bulleTonalite = principale ? utf8 ("Grisée exprès : la partie principale (la première de la forme) donne le ton du "
+                                                  "morceau, réglé par la Tonique et le Mode. Choisissez une autre partie pour lui "
+                                                  "donner un ton voisin.")
+                                          : utf8 ("Tonalité de la partie jouée : Réglée (la Tonique et le Mode) ou un ton voisin du "
+                                                  "ton principal (dominante, relatif, homonyme, un demi-ton ou un ton au-dessus). "
+                                                  "Défaut : Réglée.");
+    if (tonalite.getTooltip() != bulleTonalite)
+        tonalite.setTooltip (bulleTonalite);
+    const auto bullePassage = module ? utf8 ("Comment la partie entre dans son ton et en sort : Pivot, Dominante secondaire ou "
+                                             "Directe. Défaut : Pivot.")
+                                     : utf8 ("Grisé exprès : le Passage ne sert qu'à une partie qui change de ton. Donnez-lui "
+                                             "d'abord une Tonalité voisine.");
+    if (passage.getTooltip() != bullePassage)
+        passage.setTooltip (bullePassage);
+    const auto textePassage = utf8 (module ? "Passage" : "Passage (sans)");
+    for (auto& l : libelles)
+        if (l.controle == &passage && l.texte != textePassage)
+        {
+            l.texte = textePassage;
+            repaint();
+        }
+    juce::String texte = utf8 (principale ? "Tonalité : partie principale, elle donne le ton" : "Tonalité de cette partie");
     if (voisin && r.tonique >= 0 && r.tonique < 12 && r.gamme >= 0 && r.gamme < compost_plugin::nbModes)
         texte << " : " << PluginProcessor::nomsDesNotes()[r.tonique] << " " << PluginProcessor::nomsDesModes()[r.gamme].toLowerCase();
     if (texte == derniereTonalite)
@@ -1713,19 +1753,20 @@ void PluginEditor::paint (juce::Graphics& g)
 
 void PluginEditor::releverTaille()
 {
-    // Les cases de Taille montrent le palier courant ; une taille reglee au coin entre deux paliers n'en allume aucune.
+    // Le menu Taille montre le palier courant ; une taille reglee au coin entre deux paliers : son pourcentage, sans choix.
     int palier = -1;
-    for (int k = 0; k < nbPaliersCases; ++k)
-        if (std::abs (echelle() - paliers[premierPalierCase + k]) < 0.01f)
+    for (int k = 0; k < nbPaliers; ++k)
+        if (std::abs (echelle() - paliers[k]) < 0.006f)
             palier = k;
-    const bool sans = palier < 0;
-    if (! sans && taille.choisie() != palier)
-        taille.curseur.setValue (palier, juce::dontSendNotification);
-    if (sans != taille.sansChoix || palier != tailleVue)
+    const int pourcent = juce::roundToInt (echelle() * 100.0f);
+    const int vu = palier >= 0 ? palier : 1000 + pourcent;
+    if (vu != tailleVue)
     {
-        taille.sansChoix = sans;
-        tailleVue = palier;
-        taille.repaint();
+        tailleVue = vu;
+        if (palier >= 0)
+            taille.setSelectedId (palier + 1, juce::dontSendNotification);
+        else
+            taille.setText (juce::String (pourcent) + " %", juce::dontSendNotification);
     }
 }
 
@@ -1738,9 +1779,9 @@ void PluginEditor::PanneauPrefs::paint (juce::Graphics& g)
     g.setColour (c::line);
     g.drawRoundedRectangle (z.reduced (0.5f), 3.0f, 1.0f);
     g.setColour (c::dim);
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.drawText (titre, getLocalBounds().reduced (12, 8).removeFromTop (16), juce::Justification::centredLeft, true);
-    g.setFont (droz::ui::body (11.0f));
+    g.setFont (droz::ui::body (13.0f));
     for (const auto& l : libelles)
         if (l.second->isVisible())
             g.drawText (l.first, l.second->getBounds().withY (l.second->getY() - 15).withHeight (14), juce::Justification::centred, true);
@@ -2010,7 +2051,7 @@ void PluginEditor::suivrePreset()
 void PluginEditor::MessagePreset::paint (juce::Graphics& g)
 {
     g.setColour (droz::ui::colours::text);
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.drawFittedText (texte, getLocalBounds(), juce::Justification::centredLeft, 2, 1.0f);
 }
 
@@ -2131,7 +2172,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         static const char* const titres[compost_plugin::nbRoles] = { "Basse : jeu", "Accords : motif", "Arp\xc3\xa8ge : ordre",
                                                                      "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron", "Nappe : motif",
                                                                      "Contrechant : jeu" };
-        g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
+        g.setFont (droz::ui::caps (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
         for (int r = 0; r < compost_plugin::nbRoles; ++r)
         {
             const auto z = zonesRoles[static_cast<size_t> (r)];
@@ -2149,10 +2190,10 @@ void PluginEditor::peindre (juce::Graphics& g)
             const auto nom = droz::ui::upper (titre.upToFirstOccurrenceOf (" : ", false, false));
             const auto suite = utf8 (" · ") + titre.fromFirstOccurrenceOf (" : ", false, false);
             auto zt = z.withTrimmedLeft (9);
-            const auto policeSuite = droz::ui::body (12.0f);
+            const auto policeSuite = droz::ui::body (13.0f);
             const int lSuite = juce::roundToInt (juce::GlyphArrangement::getStringWidth (policeSuite, suite)) + 2;
-            const int lNom = juce::jmin (zt.getWidth() - lSuite, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::caps (12.0f), nom)) + 2);
-            g.setFont (droz::ui::caps (12.0f));
+            const int lNom = juce::jmin (zt.getWidth() - lSuite, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::caps (13.0f), nom)) + 2);
+            g.setFont (droz::ui::caps (13.0f));
             g.setColour (Cycle::couleurVoix (r).withMultipliedAlpha (r == partie ? 1.0f : 0.75f));
             g.drawText (nom, zt.removeFromLeft (juce::jmax (0, lNom)), juce::Justification::centredLeft, true);
             g.setFont (policeSuite);
@@ -2162,13 +2203,13 @@ void PluginEditor::peindre (juce::Graphics& g)
         if (! zoneTitreRole.isEmpty()) // etape AB2 : le nom du role affiche au-dessus de "Plus"
         {
             g.setColour (c::text);
-            g.setFont (droz::ui::caps (12.0f));
+            g.setFont (droz::ui::caps (13.0f));
             g.drawText (droz::ui::upper (utf8 (nomDePortee (partie))), zoneTitreRole, juce::Justification::centredLeft);
         }
         if (! zonePhrase.isEmpty()) // ce que fait la conduite des voix choisie, en clair (retour 11 de Fx du 04/12)
         {
             g.setColour (c::dim);
-            g.setFont (droz::ui::body (12.0f));
+            g.setFont (droz::ui::body (13.0f));
             g.drawFittedText (phraseConduite(), zonePhrase, juce::Justification::centredLeft, 3);
         }
     }
@@ -2194,25 +2235,25 @@ void PluginEditor::peindre (juce::Graphics& g)
         }
         g.setColour (c::dim);
         g.strokePath (fleche, juce::PathStrokeType (1.5f));
-        g.setFont (droz::ui::caps (12.0f));
+        g.setFont (droz::ui::caps (13.0f));
         g.drawText ("MORCEAU", z.withTrimmedLeft (4), juce::Justification::centredLeft, false);
         if (! zoneResume.isEmpty())
         {
             g.setColour (c::text);
-            g.setFont (droz::ui::body (13.0f));
+            g.setFont (droz::ui::body (14.0f));
             g.drawText (resumeMorceau(), zoneResume, juce::Justification::centredLeft, true);
         }
     }
     if (! zoneParties.isEmpty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (12.0f));
+        g.setFont (droz::ui::caps (13.0f));
         g.drawText ("PARTIES", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
     }
     if (! zoneTextePresets.isEmpty() && presets.isVisible())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (12.0f));
+        g.setFont (droz::ui::body (13.0f));
         g.drawText (textePresets(), zoneTextePresets, juce::Justification::centredLeft, true);
     }
 
@@ -2220,7 +2261,7 @@ void PluginEditor::peindre (juce::Graphics& g)
     if (! zoneBulle.isEmpty()) // etape BC : pas de bulle dans l'application autonome
     {
         const auto texte = juce::String (nombrePupitres());
-        const auto police = droz::ui::body (11.0f);
+        const auto police = droz::ui::body (13.0f);
         const float l = juce::jmax (16.0f, juce::GlyphArrangement::getStringWidth (police, texte) + 8.0f);
         const auto bulle = juce::Rectangle<float> (static_cast<float> (zoneBulle.getRight()) - l, static_cast<float> (zoneBulle.getY()), l, 16.0f);
         g.setColour (c::text);
@@ -2242,10 +2283,10 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.setColour (c::accent);
         g.fillRect (zoneAssigner.withTop (zoneAssigner.getBottom() - 1));
         auto z = zoneAssigner.withTrimmedLeft (m::margin).withRight (assignerFini.getX() - m::gap);
-        g.setFont (droz::ui::caps (12.0f));
+        g.setFont (droz::ui::caps (13.0f));
         g.drawText ("ASSIGNER", z.removeFromLeft (96), juce::Justification::centredLeft);
         g.setColour (c::text);
-        g.setFont (droz::ui::body (13.0f));
+        g.setFont (droz::ui::body (14.0f));
         g.drawFittedText (texteAssigner(), z, juce::Justification::centredLeft, 1, 0.8f);
     }
 
@@ -2271,7 +2312,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.drawRect (juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), 2);
         auto z = zoneTitrePupitre;
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (12.0f));
+        g.setFont (droz::ui::caps (13.0f));
         g.drawText ("PUPITRE", z.removeFromLeft (88).withTrimmedLeft (18), juce::Justification::centredLeft, false);
         z.removeFromLeft (m::gap);
         const auto police = droz::ui::body (14.0f);
@@ -2466,8 +2507,7 @@ void PluginEditor::placer()
                 l.zone = juce::Rectangle<int> (d - lEcoute, yLibelle, lEcoute, hLibelle);
         zoneCasque = { d - lEcoute, yControle, 16, m::row };
         d -= lEcoute + m::gap;
-        taille.compact = true;
-        const int lTaille = taille.largeurCompacte();
+        const int lTaille = 76; // etape CB : un menu ("125 %" et sa fleche)
         poserEnTete (taille, { d - lTaille, 0, lTaille, 0 });
         d -= lTaille + m::gap;
         redemarrage.compact = true;
@@ -2528,7 +2568,7 @@ void PluginEditor::placer()
         }
         // Tonalite : la tonique et le mode cote a cote sous un seul intitule.
         {
-            const int lGamme = juce::jlimit (150, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), gamme.getText())) + 44);
+            const int lGamme = juce::jlimit (150, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), gamme.getText())) + 44);
             auto z = ligne.removeFromLeft (64 + 6 + lGamme);
             ligne.removeFromLeft (m::gap + 4);
             libelleDe (&tonique) = z.removeFromTop (14);
@@ -2562,7 +2602,7 @@ void PluginEditor::placer()
         auto parts = area.removeFromTop (hL);
         zoneParties = parts.removeFromLeft (lTitre).withTrimmedTop (14);
         parts.removeFromLeft (m::gap);
-        const int lForme = juce::jlimit (120, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), forme.getText())) + 44);
+        const int lForme = juce::jlimit (120, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), forme.getText())) + 44);
         colonne (parts, lForme, &forme);
         auto droite = parts.removeFromRight (90);
         parts.removeFromRight (m::gap);
@@ -2744,17 +2784,23 @@ void PluginEditor::placer()
     boutonGrille.setVisible (chef);
     if (chef)
     {
-        // En haut de la colonne des Clip (libre a la rangee des chiffrages) : le coin gauche porte deja "Annuler la note"
-        // et "Rendre les lignes" (Cycle).
-        boutonGrille.setBounds (area.getRight() - 64, area.getY() + 5, 58, 22);
-        const int x0 = area.getX() + juce::roundToInt (Cycle::largeurNoms);
-        const int x1 = boutonGrille.getX() - 8;
-        auto rangee = juce::Rectangle<int> (x0, area.getY() + 3, juce::jmax (0, x1 - x0), 26);
-        grilleTexte.setBounds (rangee.removeFromLeft (juce::jmin (rangee.getWidth(), 440)));
-        rangee.removeFromLeft (8);
-        grilleRefus.setBounds (rangee);
+        // En haut de la colonne des Clip (libre a la rangee des chiffrages) : le coin gauche porte deja le zoom, "Annuler la
+        // note" et "Rendre les lignes" (Cycle). Etape CB : le panneau flottant s'ouvre dessous, cale a droite ; les
+        // chiffrages restent lisibles et cliquables.
+        boutonGrille.setBounds (area.getRight() - 68, area.getY() + 5, 64, 24);
+        const int lP = juce::jmin (600, area.getWidth() - 2 * m::gap);
+        panneauGrille.setBounds (boutonGrille.getRight() - lP, boutonGrille.getBottom() + 4, lP, 116);
+        auto dedans = panneauGrille.getLocalBounds().reduced (14, 10);
+        dedans.removeFromTop (22); // le titre
+        grilleTexte.setBounds (dedans.removeFromTop (30));
+        dedans.removeFromTop (6);
+        aideGrille = dedans.removeFromTop (20);
+        grilleRefus.setBounds (aideGrille);
     }
     grilleTexte.setVisible (chef && grilleOuverte);
+    panneauGrille.setVisible (chef && grilleOuverte);
+    if (panneauGrille.isVisible())
+        panneauGrille.toFront (false);
     montrerRefusGrille();
     // Etape BA3 (PALIER-5.md 8, "Banque") : la banque flottante, a droite par-dessus la partition, sur toute sa hauteur :
     // le titre, les styles en pastilles (a la largeur de leur nom), puis la liste (recherche, fonctions, une ligne par

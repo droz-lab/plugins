@@ -1,6 +1,7 @@
 // Tests du plugin entier, lances par ctest (compost_routage) : ce que l'essai dans Live suppose deja acquis.
 #include <cstdlib>
 #include "PluginEditor.h"
+#include "EditeurCommun.h" // etape CB : la roue des Preferences
 #include "compost/ternaire.h"
 #include "compost/navigateur.h"
 #include "PluginProcessor.h"
@@ -5354,10 +5355,11 @@ void etapeW()
             const auto t = p.tableVue();
             // En-tete (etape BA1) : Changements a trois cases, Taille en cases 100 a 200 % (100 allume), ecoute, tout dans
             // l'en-tete d'une ligne.
-            const auto& tc = editeur->cransTaille();
+            // Etape CB (R2) : Taille en menu, 50 a 200 % (100 choisi).
+            auto& tc = editeur->menuTaille();
             const bool bandeau = editeur->cransRedemarrage().options.size() == 3 && editeur->cransRedemarrage().isVisible()
-                                 && tc.options.size() == PluginEditor::nbPaliersCases && tc.options[0] == "100" && tc.options[3] == "200"
-                                 && tc.choisie() == 0 && ! tc.sansChoix && tc.isVisible() && editeur->curseurEcoute().isVisible()
+                                 && tc.getNumItems() == PluginEditor::nbPaliers && tc.getItemText (0) == "50 %" && tc.getItemText (7) == "200 %"
+                                 && tc.getSelectedId() == PluginEditor::palierCent + 1 && tc.isVisible() && editeur->curseurEcoute().isVisible()
                                  && editeur->cransRedemarrage().getBottom() <= droz::ui::metrics::header && tc.getBottom() <= droz::ui::metrics::header
                                  && editeur->curseurEcoute().getBottom() <= droz::ui::metrics::header;
             // Cinq portees, chacune avec ses notes ; les boutons dans leur rangee.
@@ -5456,7 +5458,7 @@ void etapeW()
             editeur->choisirEchelle (0.5f);
             editeur->releverTaille();
             const bool petite = ed->getWidth() == PluginEditor::largeurMin && ed->getHeight() == PluginEditor::hauteurMin
-                                && editeur->contenuInterne().getWidth() == PluginEditor::largeurBase && editeur->cransTaille().sansChoix;
+                                && editeur->contenuInterne().getWidth() == PluginEditor::largeurBase && editeur->menuTaille().getSelectedId() == 1;
             editeur->choisirEchelle (1.5f);
             editeur->adapter();
             ecrire (*ed, "compost-w-chef-150.png", 1.0f);
@@ -10585,9 +10587,9 @@ void etapeBA1()
     {
         auto& mode = editeur->cransMode();
         auto& ch = editeur->cransRedemarrage();
-        auto& ta = editeur->cransTaille();
+        auto& ta = editeur->menuTaille(); // etape CB (R2) : un menu
         juce::Component* enTete[] = { &mode, &editeur->menuJoue(), &ch, &ta, &editeur->curseurEcoute(), &editeur->boutonPreferences() };
-        bool ok = mode.compact && ch.compact && ta.compact && ch.options[0] == "Direct" && mode.options.size() == 2;
+        bool ok = mode.compact && ch.compact && ch.options[0] == "Direct" && mode.options.size() == 2;
         for (auto* x : enTete)
             ok = ok && x->isVisible() && x->getBottom() <= haut && x->getHeight() == droz::ui::metrics::row && x->getY() == enTete[0]->getY();
         ok = ok && mode.getRight() < editeur->menuJoue().getX() && editeur->menuJoue().getRight() < PluginEditor::largeurBase / 2 - 50
@@ -10595,7 +10597,8 @@ void etapeBA1()
              && editeur->curseurEcoute().getRight() < editeur->boutonPreferences().getX()
              && editeur->bandeMacros().getY() < haut + 2 * droz::ui::metrics::margin && editeur->bandeMacros().getHeight() == BandeMacros::hauteur;
         // Les options tiennent dans leurs cases (aucune coupee).
-        ok = ok && mode.getWidth() >= mode.largeurCompacte() && ch.getWidth() >= ch.largeurCompacte() && ta.getWidth() >= ta.largeurCompacte();
+        ok = ok && mode.getWidth() >= mode.largeurCompacte() && ch.getWidth() >= ch.largeurCompacte()
+             && ta.getWidth() >= juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), "200 %")) + 20;
         verifier (ok, "etape BA1 : en-tete d'une ligne (Instance, Joue ; Changements, Taille, Ecoute, Preferences), meme hauteur, cases entieres");
     }
 
@@ -10680,18 +10683,24 @@ void etapeBA1()
     {
         editeur->choisirEchelle (0.75f);
         editeur->releverTaille();
-        bool ok = editeur->cransTaille().sansChoix;
+        // Etape CB (R2) : un menu de huit paliers (75 % en est un) ; entre deux paliers, le pourcentage sans choix.
+        bool ok = editeur->menuTaille().getSelectedId() == 3;
         ecrire (*ed, "compost-ba1-chef-75.png", 1.0f);
+        editeur->choisirEchelle (0.8f);
+        editeur->releverTaille();
+        ok = ok && editeur->menuTaille().getSelectedId() == 0 && editeur->menuTaille().getText() == "80 %";
         editeur->choisirEchelle (1.0f);
         editeur->releverTaille();
-        ok = ok && ! editeur->cransTaille().sansChoix && editeur->cransTaille().choisie() == 0;
+        ok = ok && editeur->menuTaille().getSelectedId() == PluginEditor::palierCent + 1;
         ecrire (*ed, "compost-ba1-chef-100.png", 2.0f);
         editeur->choisirEchelle (1.5f);
         editeur->releverTaille();
-        ok = ok && editeur->cransTaille().choisie() == 2;
+        ok = ok && editeur->menuTaille().getSelectedId() == 7;
         ecrire (*ed, "compost-ba1-chef-150.png", 1.0f);
+        editeur->menuTaille().setSelectedId (2, juce::sendNotificationSync); // 67 % par le menu
+        ok = ok && std::abs (editeur->echelle() - 0.67f) < 0.01f;
         editeur->choisirEchelle (1.0f);
-        verifier (ok, "etape BA1 : Taille en cases (100 a 200 %), aucune allumee entre deux paliers");
+        verifier (ok, "etape CB : Taille en menu (50, 67, 75, 85, 100, 125, 150, 200 %), le pourcentage entre deux paliers");
     }
     p.editorBeingDeleted (ed.get());
     ed.reset();
@@ -10846,7 +10855,7 @@ void etapeBA2()
         ecrire (*ed, "compost-ba2-chef-100.png", 2.0f);
         // Etape BA4 : batterie en notation standard, aucune tete qui en touche une autre ; mesures de la partition.
         const auto* rb = geo.rangeeDe (partieBatterie);
-        verifier (rb != nullptr && cycle.batterieDessinee > 0 && cycle.chevauchementsBatterie == 0 && rb->ecart >= 6.0f,
+        verifier (rb != nullptr && cycle.batterieDessinee > 0 && cycle.chevauchementsBatterie == 0 && rb->ecart >= geo.interligne, // etape CB : a la hauteur des autres voix (6 avant)
                   "etape BA4 : batterie en notation standard, sans chevauchement",
                   juce::String (cycle.batterieDessinee) + " frappes, " + juce::String (cycle.chevauchementsBatterie) + " chevauchements");
         std::printf ("  MESURE etape BA4 : partition %d px, interligne %.2f, case %.0f px, batterie %.1f\n", cycle.getHeight(),
@@ -11240,9 +11249,13 @@ void etapeBB()
               "etape BA4 : grille fermee par defaut, son bouton au coin de la partition");
     editeur->boutonDeLaGrille().onClick();
     editeur->suivreGrille();
-    verifier (champ.isVisible() && partition.contains (champ.getBounds()) && champ.getY() - partition.getY() < 12
+    // Etape CB (question 2 b) : le champ dans un panneau flottant sous le bouton, dans la partition, devant elle ; les
+    // chiffrages restent libres.
+    const auto& pg = editeur->panneauDeLaGrille();
+    verifier (champ.isVisible() && pg.isVisible() && champ.getParentComponent() == &pg && partition.contains (pg.getBounds())
+                  && pg.getY() >= editeur->boutonDeLaGrille().getBottom() && pg.getY() - partition.getY() >= 30
                   && champ.getText() == p.grilleTexte(),
-              "etape BB : champ de la grille sur la rangee des chiffrages, rempli par le cycle", champ.getBounds().toString() + " " + champ.getText());
+              "etape CB : grille en panneau flottant sous son bouton, remplie par le cycle", pg.getBounds().toString() + " " + champ.getText());
     ecrire (*ed, "compost-bb-chef-100.png", 2.0f);
     {
         // Entree sur la grille telle qu'elle joue : rien n'est pose (une case libre le reste).
@@ -12926,6 +12939,226 @@ void etapeBH()
     }
 }
 
+
+// Etape CB (CHAINE-8.md, R10, P1, P3, R2, R6, R9, question 2 b) : zoom de la partition seule, voix a la meme hauteur,
+// plus aucun nom de note sur une portee, Taille en menu, roue crantee, chiffrages plus gros, grille flottante, Tonalite
+// et Passage lisibles. Captures chef et pupitre a 75, 100 et 150 % ; mesures.
+void etapeCB()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    const auto dessiner = [] (juce::Component& c) { juce::ignoreUnused (c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f)); };
+
+    // Le zoom est garde dans l'etat ; absent, illisible ou hors bornes : 1.
+    {
+        PluginProcessor a;
+        a.zoomH = 2.5f;
+        a.zoomV = 1.5f;
+        juce::MemoryBlock bloc;
+        a.getStateInformation (bloc);
+        PluginProcessor b;
+        b.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        PluginProcessor c;
+        verifier (std::abs (b.zoomH.load() - 2.5f) < 1.0e-4f && std::abs (b.zoomV.load() - 1.5f) < 1.0e-4f && c.zoomH.load() == 1.0f
+                      && c.zoomV.load() == 1.0f,
+                  "etape CB : zoom de la partition garde dans l'etat, 1 par defaut");
+    }
+
+    auto chef = std::make_unique<Banc>();
+    auto& p = *chef->plugin;
+    p.chef().attendre (20000);
+    for (int i = 0; i < 20; ++i)
+    {
+        chef->bloc();
+        p.synchroniserRoles();
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape CB : editeur");
+        return;
+    }
+    editeur->adapter();
+    auto& cycle = editeur->cycleInterne();
+    dessiner (*ed);
+    const auto t = p.tableVue();
+
+    // R9 : toutes les voix ouvertes a la meme hauteur, batterie comprise, sans chevauchement de tetes. P3 : aucune bande de
+    // noms de notes.
+    {
+        const auto geo = cycle.geometrie (t);
+        bool ok = geo.n == nbRoles && cycle.chevauchementsBatterie == 0 && cycle.batterieDessinee > 0;
+        juce::String hauteurs;
+        for (int i = 0; i < geo.n; ++i)
+        {
+            const auto& r = geo.rangees[static_cast<size_t> (i)];
+            ok = ok && ! r.noms && std::abs (r.zone.getHeight() - geo.rangees[0].zone.getHeight()) < 0.5f;
+            hauteurs << r.role << " " << juce::String (r.zone.getHeight(), 1) << " ; ";
+        }
+        verifier (ok, "etape CB : sept voix a la meme hauteur (batterie comprise, sans chevauchement), aucun nom de note", hauteurs);
+        const auto* rb = geo.rangeeDe (partieBatterie);
+        std::printf ("  MESURE etape CB : partition %d px, rangee %.1f px (x %d), interligne %.2f, batterie %.2f, case %.0f px, chiffrages %.0f px\n",
+                     cycle.getHeight(), static_cast<double> (geo.rangees[0].zone.getHeight()), geo.n, static_cast<double> (geo.interligne),
+                     rb != nullptr ? static_cast<double> (rb->ecart) : 0.0, static_cast<double> (geo.largeurCase),
+                     static_cast<double> (Cycle::hauteurChiffrages));
+        // Une portee peu dense (une note par case) n'a pas non plus de noms : la geometrie ne les pose jamais.
+        cycle.montrerSeule (partieBasse);
+        const auto seule = cycle.geometrie (t);
+        bool aucun = true;
+        for (int i = 0; i < seule.n; ++i)
+            aucun = aucun && ! seule.rangees[static_cast<size_t> (i)].noms;
+        cycle.montrerSeule (partieBasse);
+        verifier (aucun, "etape CB : aucun nom de note, meme sur une voix seule peu dense");
+    }
+
+    // R10 : zoom de la partition seule. "+" grandit les mesures et les portees (la fenetre ne change pas), la molette fait
+    // defiler, le defilement est borne, sous les cles aucune case ; "Ajuster" revient a 1.
+    {
+        const auto avant = cycle.geometrie (t);
+        const int largeurFenetre = ed->getWidth();
+        bool ok = ! cycle.boutonZoom (0).isEnabled() && cycle.boutonZoom (1).isEnabled() && ! cycle.boutonZoom (2).isEnabled()
+                  && cycle.boutonZoom (0).isVisible();
+        cycle.boutonZoom (1).onClick();
+        cycle.boutonZoom (1).onClick();
+        const auto apres = cycle.geometrie (t);
+        ok = ok && ed->getWidth() == largeurFenetre && std::abs (p.zoomH.load() - 1.5625f) < 1.0e-3f
+             && apres.largeurCase > avant.largeurCase * 1.5f && apres.rangees[0].zone.getHeight() > avant.rangees[0].zone.getHeight() * 1.5f
+             && cycle.boutonZoom (0).isEnabled() && cycle.boutonZoom (2).isEnabled();
+        dessiner (*ed);
+        ok = ok && cycle.chevauchementsBatterie == 0;
+        ecrire (*ed, "compost-cb-zoom-156.png", 2.0f);
+        // Molette seule : les portees ; Maj + molette : les mesures ; au bout, ca s'arrete.
+        const auto molette = [&] (float dy, juce::ModifierKeys mods)
+        {
+            const auto point = cycle.getLocalBounds().getCentre().toFloat();
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), point, mods, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                      &cycle, &cycle, juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 1, false);
+            juce::MouseWheelDetails w {};
+            w.deltaY = dy;
+            cycle.mouseWheelMove (e, w);
+        };
+        for (int i = 0; i < 40; ++i)
+            molette (-1.0f, juce::ModifierKeys());
+        const auto basV = cycle.geometrie (t);
+        ok = ok && cycle.defilementV() > 0.0f && basV.rangees[static_cast<size_t> (basV.n - 1)].zone.getBottom() <= basV.portees.getBottom() + 0.5f
+             && basV.rangees[static_cast<size_t> (basV.n - 1)].zone.getBottom() >= basV.portees.getBottom() - 0.5f;
+        for (int i = 0; i < 40; ++i)
+            molette (-1.0f, juce::ModifierKeys (juce::ModifierKeys::shiftModifier));
+        const auto finH = cycle.geometrie (t);
+        ok = ok && cycle.defilementH() > 0.0f
+             && std::abs (finH.xCases + finH.largeurCase * static_cast<float> (t.cases) - finH.zone.getRight()) < 0.5f;
+        // Sous les cles, aucune case (meme si une case a defile dessous).
+        ok = ok && cycle.caseSous ({ finH.xCasesFixe - 6.0f, finH.chiffrages.getCentreY() }) < 0;
+        dessiner (*ed);
+        ecrire (*ed, "compost-cb-zoom-defile.png", 2.0f);
+        // Ctrl + molette : zoom ; Ctrl + Maj : les mesures seules.
+        const float v0 = p.zoomV.load();
+        molette (1.0f, juce::ModifierKeys (juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier));
+        ok = ok && p.zoomH.load() > 1.6f && std::abs (p.zoomV.load() - v0) < 1.0e-4f;
+        for (int i = 0; i < 40; ++i)
+            cycle.boutonZoom (1).onClick();
+        ok = ok && std::abs (p.zoomH.load() - PluginProcessor::zoomMax) < 1.0e-4f && ! cycle.boutonZoom (1).isEnabled();
+        cycle.boutonZoom (2).onClick();
+        const auto ajuste = cycle.geometrie (t);
+        ok = ok && p.zoomH.load() == 1.0f && p.zoomV.load() == 1.0f && cycle.defilementH() == 0.0f && cycle.defilementV() == 0.0f
+             && std::abs (ajuste.largeurCase - avant.largeurCase) < 0.01f;
+        verifier (ok, "etape CB : zoom de la partition (+, -, Ajuster, Ctrl + molette), defilement borne, fenetre inchangee",
+                  juce::String (p.zoomH.load()) + " " + juce::String (cycle.defilementH()) + " " + juce::String (cycle.defilementV()));
+    }
+
+    // R2 : la roue crantee (un trou au centre : le milieu n'est pas plein). R6 : chiffrages en 21 sur 36.
+    {
+        const auto r = compost_editeur::roue();
+        verifier (! r.contains (8.0f, 8.0f) && r.contains (8.0f, 8.0f - 4.0f) && Cycle::hauteurChiffrages >= 34.0f,
+                  "etape CB : roue crantee des Preferences (trou au centre), rangee des chiffrages agrandie");
+    }
+
+    // Tonalite et Passage : grises exprès, et le controle le dit (info-bulle).
+    {
+        editeur->adapter();
+        editeur->releverTonaliteTests();
+        const auto bulle = editeur->menuTonalitePartie().getTooltip();
+        const auto bulleP = editeur->menuPassagePartie().getTooltip();
+        verifier (! editeur->menuTonalitePartie().isEnabled() && bulle.contains ("principale") && ! editeur->menuPassagePartie().isEnabled()
+                      && bulleP.contains (juce::String::fromUTF8 ("change de ton")),
+                  "etape CB : Tonalite et Passage grises sur la partie principale, l'info-bulle dit pourquoi", bulle + " / " + bulleP);
+    }
+
+    // Mesures (P1) : polices des menus, boutons, intitules ; part de fond sans rien a 100 %.
+    {
+        LookCompost look;
+        juce::ComboBox cb;
+        juce::TextButton tb;
+        const float menu = look.getComboBoxFont (cb).getHeight(), bouton = look.getTextButtonFont (tb, 24).getHeight();
+        editeur->choisirEchelle (1.0f);
+        editeur->adapter();
+        const auto img = editeur->contenuInterne().createComponentSnapshot (editeur->contenuInterne().getLocalBounds(), true, 1.0f);
+        juce::int64 fond = 0, total = 0;
+        for (int y = 0; y < img.getHeight(); y += 2)
+            for (int x = 0; x < img.getWidth(); x += 2)
+            {
+                const auto px = img.getPixelAt (x, y);
+                ++total;
+                if (std::abs (px.getRed() - droz::ui::colours::background.getRed()) <= 3 && std::abs (px.getGreen() - droz::ui::colours::background.getGreen()) <= 3
+                    && std::abs (px.getBlue() - droz::ui::colours::background.getBlue()) <= 3)
+                    ++fond;
+            }
+        std::printf ("  MESURE etape CB : menus %.0f pt, boutons %.0f pt (capitales), fond nu %.1f %% de la page a 100 %%\n",
+                     static_cast<double> (menu), static_cast<double> (bouton), 100.0 * static_cast<double> (fond) / static_cast<double> (juce::jmax<juce::int64> (1, total)));
+        verifier (menu >= 14.0f && bouton >= 12.0f, "etape CB : menus en 14, boutons en capitales 12");
+    }
+
+    // Captures du chef a 75, 100, 150 % ; la grille ouverte.
+    for (const float k : { 0.75f, 1.0f, 1.5f })
+    {
+        editeur->choisirEchelle (k);
+        editeur->adapter();
+        ecrire (*ed, k < 0.9f ? "compost-cb-chef-75.png" : (k < 1.2f ? "compost-cb-chef-100.png" : "compost-cb-chef-150.png"), k < 1.2f ? 2.0f : 1.0f);
+    }
+    editeur->choisirEchelle (1.0f);
+    editeur->ouvrirGrille (true);
+    editeur->adapter();
+    ecrire (*ed, "compost-cb-grille.png", 2.0f);
+    editeur->ouvrirGrille (false);
+    p.editorBeingDeleted (ed.get());
+    ed.reset();
+
+    // Le pupitre a 75, 100, 150 %.
+    Banc pupitre;
+    pupitre.regler ("mode", 1.0f);
+    pupitre.regler ("partie", static_cast<float> (partieBasse));
+    for (int i = 0; i < 20; ++i)
+    {
+        chef->bloc();
+        pupitre.bloc();
+        p.synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+    if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+    {
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e->choisirEchelle (k);
+            e->adapter();
+            ecrire (*edP, k < 0.9f ? "compost-cb-pupitre-75.png" : (k < 1.2f ? "compost-cb-pupitre-100.png" : "compost-cb-pupitre-150.png"), k < 1.2f ? 2.0f : 1.0f);
+        }
+        verifier (e->cycleInterne().boutonZoom (1).isVisible(), "etape CB : le zoom aussi sur un pupitre");
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -12990,6 +13223,7 @@ int main()
     lancer ("etapeBF", etapeBF);
     lancer ("etapeBG", etapeBG);
     lancer ("etapeBH", etapeBH);
+    lancer ("etapeCB", etapeCB);
 
     {
         Banc b;

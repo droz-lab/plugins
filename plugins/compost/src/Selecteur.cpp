@@ -20,7 +20,7 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
                              "bVII = VII abaissé ; en moderne, bVII = sol majeur en la mineur. L'autre écriture sert si celle-ci ne se lit "
                              "pas. Entrée : le garder à la case."));
     saisie.setTextToShowWhenEmpty (utf8 ("chiffrage"), c::dim);
-    saisie.setFont (droz::ui::body (13.0f));
+    saisie.setFont (droz::ui::body (14.0f));
     saisie.onReturnKey = [this] { valider(); };
     saisie.onEscapeKey = [this] { fermer(); };
 
@@ -585,7 +585,7 @@ void Selecteur::paint (juce::Graphics& g)
 
     // Le titre, sur deux lignes a gauche de la rangee (etape BA4).
     g.setColour (c::text);
-    g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
+    g.setFont (droz::ui::caps (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
     g.drawText (droz::ui::upper (utf8 ("Palette")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withHeight (16),
                 juce::Justification::centredLeft);
     g.drawText (droz::ui::upper (utf8 ("d'accords")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withTrimmedTop (16),
@@ -594,7 +594,7 @@ void Selecteur::paint (juce::Graphics& g)
     // de 12 (le nom du groupe en clair, la precision en gris).
     const auto intitule = [&g] (juce::Rectangle<int> zone, const juce::String& nom, const juce::String& suite)
     {
-        const auto police = droz::ui::body (12.0f);
+        const auto police = droz::ui::body (13.0f);
         g.setFont (police);
         g.setColour (c::text);
         const int l = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, nom)) + 1;
@@ -614,7 +614,7 @@ void Selecteur::paint (juce::Graphics& g)
     if (ailleurs.empty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (13.0f));
+        g.setFont (droz::ui::body (14.0f));
         g.drawText (utf8 ("Aucun emprunt pour cette gamme."), zoneEmprunts, juce::Justification::centredLeft);
     }
 }
@@ -623,10 +623,10 @@ void Selecteur::dessinerPanneau (juce::Graphics& g)
 {
     // Etape BA4 : dans le panneau de la case, le titre des suggestions, leurs filets, puis l'etat de la case en bas.
     g.setColour (c::dim);
-    g.setFont (droz::ui::caps (12.0f));
+    g.setFont (droz::ui::caps (13.0f));
     g.drawText (droz::ui::upper (utf8 ("Case ") + juce::String (caseOuverte + 1) + utf8 (" · suggestions")),
                 zoneEnTete.withY (zoneEnTete.getY() - 15).withHeight (14), juce::Justification::centredLeft);
-    g.setFont (droz::ui::body (13.0f));
+    g.setFont (droz::ui::body (14.0f));
     if (enTete.empty() && ! recues && annonce)
         g.drawText (utf8 ("Le moteur classe les accords de cette case..."), zoneEnTete, juce::Justification::centredLeft);
     else if (recues && ! suggestions.erreur.empty())
@@ -643,7 +643,7 @@ void Selecteur::dessinerPanneau (juce::Graphics& g)
         g.fillRect (piste.withWidth (piste.getWidth() * (float) juce::jlimit (0.0, 1.0, choix.probabilite)));
     }
     g.setColour (message.isNotEmpty() ? c::text : c::dim);
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.drawFittedText (detail(), zoneDetail, juce::Justification::centredLeft, 1, 0.8f);
     for (const auto& choix : enTete)
         if (choix.bouton->isVisible())
@@ -660,7 +660,7 @@ void Selecteur::ecrireChoix (juce::Graphics& g, const Choix& choix) const
     if (choix.probabilite >= 0.0)
     {
         g.setColour ((b.getToggleState() ? c::background : c::dim).withMultipliedAlpha (alpha));
-        g.setFont (droz::ui::body (12.0f));
+        g.setFont (droz::ui::body (13.0f));
         g.drawText (pourcent (choix.probabilite), zone.removeFromRight (32), juce::Justification::centredRight);
     }
     g.setColour ((b.getToggleState() ? c::background : c::text).withMultipliedAlpha (alpha));

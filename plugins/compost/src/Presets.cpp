@@ -147,7 +147,8 @@ const char* const PluginProcessor::idsPortees[compost_plugin::nbRoles] = { "bass
 // "tous", jamais ecrits dedans.
 const char* const PluginProcessor::proprietesInstance[] = { "largeur", "hauteur", "port_nom", "plus_ouverts", "partition_papier",
                                                             "morceau_replie", "filtre_style", "filtre_famille", "preset_nom",
-                                                            "osc_actif", "osc_adresse", nullptr }; // etape BG : + l'OSC
+                                                            "osc_actif", "osc_adresse", "zoom_partition_h", "zoom_partition_v",
+                                                            nullptr }; // etape BG : + l'OSC ; etape CB : + le zoom
 const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant",
                                                           "micro_sortie", // etape BH : la sortie suit le synthe de la piste
                                                           "sortie", "temoin", "port_virtuel", nullptr };

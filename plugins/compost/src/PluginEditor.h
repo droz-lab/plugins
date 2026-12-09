@@ -69,9 +69,27 @@ public:
     }
     // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un menu marque "abrege" ecrit sa valeur en 12 et la termine par "..."
     // si elle ne tient pas (jamais ecrasee) ; la fleche reste visible. Le nom complet est dans le menu et l'aide.
+    juce::Font getPopupMenuFont() override { return droz::ui::body (14.0f); } // etape CB (P1) : 13 avant
+    juce::Font getTextButtonFont (juce::TextButton&, int) override { return droz::ui::caps (12.0f); } // etape CB (P1) : 10 avant
+    void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down) override
+    {
+        // Etape CB (P1) : comme droz::ui, en capitales 12 (10 avant) ; 11 puis 10 si le texte ne tient pas (jamais coupe).
+        const bool on = button.getToggleState() || down;
+        const auto texte = droz::ui::upper (button.getButtonText());
+        const auto zone = button.getLocalBounds().reduced (5, 0);
+        auto police = droz::ui::caps (12.0f);
+        for (float t : { 11.0f, 10.0f })
+            if (juce::GlyphArrangement::getStringWidth (police, texte) > static_cast<float> (zone.getWidth()))
+                police = droz::ui::caps (t);
+        g.setFont (police);
+        g.setColour ((on ? droz::ui::colours::background : droz::ui::colours::text).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
+        g.drawText (texte, zone, juce::Justification::centred, true);
+    }
+    juce::Font getLabelFont (juce::Label&) override { return droz::ui::body (14.0f); } // etape CB (P1) : 13 avant
     juce::Font getComboBoxFont (juce::ComboBox& box) override
     {
-        return box.getProperties().contains ("abrege") ? droz::ui::body (12.0f) : droz::ui::LookAndFeel::getComboBoxFont (box);
+        // Etape CB (P1 de Fx) : menus en 14 (13 avant), 13 pour un menu abrege (12 avant).
+        return box.getProperties().contains ("abrege") ? droz::ui::body (13.0f) : droz::ui::body (14.0f);
     }
     // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un curseur de motif marque "voix" (sa couleur, en ARGB) est cranté :
     // un petit trait par choix sous la piste, la part parcourue et la poignee dans la couleur de la voix (plus d'orange :
@@ -266,6 +284,17 @@ public:
     juce::Button& boutonAnnuler() noexcept { return annuler; }
     /** Etape BE : le bouton des retouches (annuler la derniere, ou rendre les lignes composees). */
     juce::Button& boutonRetouche() noexcept { return retouche; }
+    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule (pas de la fenetre). "-", "+" et "Ajuster" en haut a
+    // gauche ; Ctrl + molette zoome autour du pointeur (Maj : horizontal seul ; Alt : vertical seul) ; la molette seule
+    // fait defiler les portees, Maj + molette les mesures. Garde dans l'etat (PluginProcessor::zoomH, zoomV).
+    void zoomer (float facteurH, float facteurV, juce::Point<float> autour);
+    void ajusterZoom();
+    void defiler (float dx, float dy);
+    float defilementH() const noexcept { return defilH; }
+    float defilementV() const noexcept { return defilV; }
+    juce::Button& boutonZoom (int k) noexcept { return k <= 0 ? zoomMoins : (k == 1 ? zoomPlus : zoomAjuster); }
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    std::function<void()> surVue; // etape CB : le zoom ou le defilement a change (le panneau de la case suit)
     /** Etape BE : un message dans la rangee des chiffrages (ce qu'une retouche a fait, ou son refus). */
     void annoncer (const juce::String& texte, bool refus);
     /** Ce que fait le lacher d'une prise (tests) : impose la cible, ou rend le refus. */
@@ -313,7 +342,9 @@ public:
         juce::Rectangle<float> chiffrages; // la rangee des chiffrages, au-dessus de la premiere portee
         float interligne = 6.0f;
         float xPortees = 0.0f;  // debut des lignes (apres les noms)
-        float xCases = 0.0f;    // debut de la premiere case (apres cles et armature)
+        float xCases = 0.0f;    // debut de la premiere case (apres cles et armature ; etape CB : moins le defilement)
+        float xCasesFixe = 0.0f; // etape CB : debut des cases sans defilement (les notes sont coupees a gauche de ce trait)
+        juce::Rectangle<float> portees; // etape CB : la zone visible des portees (sous les chiffrages)
         float largeurCase = 0.0f;
         // Etape Y : debut et nombre de cases de l'accord de chaque case (lus une fois dans la table de la geometrie).
         std::array<std::int8_t, compost_plugin::casesMax> debutAccord {}, casesAccord {};
@@ -365,10 +396,10 @@ public:
     int hampesDessinees = 0, ligaturesDessinees = 0, pointsDessines = 0;
     int chevauchementsBatterie = 0; // etape BA4 : frappes d'une meme voix dont les tetes se touchent (tests : 0)
     static constexpr float largeurNoms = 164.0f, // etape BA4 : 164 (176 avant), M et S de 18
-                            hauteurChiffrages = 30.0f, hauteurAjout = 28.0f;
+                            hauteurChiffrages = 36.0f, hauteurAjout = 28.0f; // etape CB (R6) : 30 avant
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
     static constexpr float interligneMaxi = 8.0f;  // etape BA4 : plafond de l'interligne (6 avant)
-    static constexpr float interligneSeule = 12.0f; // etape BA4 : plafond d'une voix seule (pupitre, voix seule du chef)
+    static constexpr float interligneSeule = 16.0f; // etape CB (P1) : plafond d'une voix seule (12 avant ; pupitre, voix seule du chef)
 
     /** Place les boutons des portees (haut-parleur, x, +) et les montre selon les portees posees, chef ou pupitre.
         Appele par la minuterie de l'editeur, au changement de taille, et par les tests. */
@@ -441,6 +472,9 @@ private:
     int seule = -1;
     juce::TextButton ajout;
     juce::TextButton annuler; // etape Z
+    juce::TextButton zoomMoins, zoomPlus, zoomAjuster; // etape CB (R10) : zoom de la partition
+    float defilH = 0.0f, defilV = 0.0f; // etape CB : defilement des mesures (points), borne par la geometrie
+    float zoomHVu = -1.0f, zoomVVu = -1.0f, defilHVu = -1.0f, defilVVu = -1.0f;
     juce::TextButton retouche; // etape BE
     Prise prise;
     double messageJusqua = 0.0;
@@ -806,7 +840,7 @@ public:
     juce::String phraseConduite() const; // la phrase sous "Conduite des voix" (retour 11 du 04/12)
     void poserAccord (int indice, const juce::String& chiffrage); // un accord glisse sur une case : garde, case choisie
     Crans& cransRedemarrage() noexcept { return redemarrage; }
-    Crans& cransTaille() noexcept { return taille; } // etape BA1 : 100 | 125 | 150 | 200 en cases (le coin regle le reste)
+    juce::ComboBox& menuTaille() noexcept { return taille; } // etape CB (R2) : menu 50 a 200 % (le coin regle le reste)
     Crans& cransMode() noexcept { return mode; }
     // Etape BA1 : les Preferences (roue de l'en-tete) et le mode Assigner (PALIER-5.md 8).
     juce::Button& boutonPreferences() noexcept { return preferences; }
@@ -866,6 +900,10 @@ public:
     juce::Button& boutonEnchainer() noexcept { return enchainer; }
     juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
     juce::ComboBox& menuTonique() noexcept { return tonique; }
+    // Etape CB (tests) : la tonalite et le passage de la partie, leur etat relu.
+    juce::ComboBox& menuTonalitePartie() noexcept { return tonalite; }
+    juce::ComboBox& menuPassagePartie() noexcept { return passage; }
+    void releverTonaliteTests() { releverTonalite(); }
     juce::ComboBox& menuGamme() noexcept { return gamme; }
     juce::Rectangle<int> cadreDeLaBanque() const noexcept { return cadreListe; }
     // Etape BA3 (PALIER-5.md 8) : ligne Morceau (Tonalite, Progression, Presets, de ; repliable) et ligne Parties (Forme a
@@ -907,9 +945,10 @@ public:
     static constexpr float echelleMin = 0.5f, echelleMax = 2.0f; // etape W (retour 1 du 04/12) : dezoom sous 100 %
     static constexpr int largeurDefaut = largeurBase, hauteurDefaut = hauteurBase;
     static constexpr int largeurMin = 550, hauteurMin = 440; // echelleMin
-    static constexpr int nbPaliers = 6;
-    static constexpr float paliers[nbPaliers] = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
-    static constexpr int premierPalierCase = 2, nbPaliersCases = 4; // etape BA1 : les cases 100, 125, 150, 200 %
+    // Etape CB (R2 de Fx) : un menu de huit paliers, dont quatre sous 100 % (id = rang + 1).
+    static constexpr int nbPaliers = 8;
+    static constexpr float paliers[nbPaliers] = { 0.5f, 0.67f, 0.75f, 0.85f, 1.0f, 1.25f, 1.5f, 2.0f };
+    static constexpr int palierCent = 4;
     float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
     void choisirEchelle (float e);
     void releverTaille(); // le menu Taille montre le palier courant, ou la taille reglee au coin
@@ -941,7 +980,7 @@ private:
     int joueVu = -1, porteesJoueVues = -1;
     // Etape AB2 (PALIER-5.md 3.2) : "Plus" ouvre les reglages avances du role affiche, sur une rangee sous les autres.
     juce::TextButton plus;
-    Crans taille; // etape BA1 : en cases, 100 a 200 % ; le coin regle entre les paliers (50 a 200 %)
+    juce::ComboBox taille; // etape CB (R2) : un menu, 50 a 200 % ; le coin regle entre les paliers
     juce::Rectangle<int> zoneEtat, zoneCasque;
     // Etape BA1 : en-tete d'une ligne. La roue des Preferences (Port MIDI, Chiffrage, Critique, Croches, Groove, le mode
     // Assigner), un panneau flottant ; la bulle du nombre de pupitres sur "Pupitre".
@@ -1058,6 +1097,11 @@ private:
     // coin de la partition, ouvre le champ par-dessus la rangee des chiffrages (Echap ou le bouton le referme).
     juce::TextButton boutonGrille;
     juce::Label grilleRefus;
+    PanneauFlottant panneauGrille; // etape CB : la grille en panneau flottant (question 2 b de Fx)
+    juce::Rectangle<int> aideGrille;  // la ligne d'aide du panneau (le refus la couvre)
+public:
+    juce::Component& panneauDeLaGrille() noexcept { return panneauGrille; }
+private:
     bool grilleOuverte = false;
     void montrerRefusGrille();
     void releverGrille();

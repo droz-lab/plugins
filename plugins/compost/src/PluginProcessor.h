@@ -312,6 +312,10 @@ public:
     // Etape BA2 (PALIER-5.md 8, Preferences) : fond de la partition, Noir (defaut) ou Papier. Une vue, gardee dans l'etat.
     std::atomic<bool> partitionPapier { false };
     std::atomic<bool> morceauReplie { false }; // etape BA3 : la ligne Morceau repliee (une vue, gardee dans l'etat)
+    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule, horizontal et vertical (1 = ajustee a la fenetre ; 1 a
+    // zoomMax). Une vue, gardee dans l'etat ("zoom_partition_h", "zoom_partition_v"), independante de la Taille.
+    static constexpr float zoomMax = 4.0f;
+    std::atomic<float> zoomH { 1.0f }, zoomV { 1.0f };
     bool plusOuvert (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && (plusOuverts.load() & (1 << role)) != 0; }
     void ouvrirPlus (int role, bool ouvert) noexcept
     {
