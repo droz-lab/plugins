@@ -134,9 +134,10 @@ const REGLAGES = {
   disto: (u, b) => ({ drive: lin(3, 40, b), caractere: u01(u) }),
   // Filtre + Disto : en tournant la coupure, en profondeur le drive et la resonance
   filtredisto: (u, b) => ({ coupure: expo(150, 6000, u01(u)), drive: lin(6, 36, b), reso: b }),
-  // Delai : tres court, libre (pas cale au tempo). En tournant sa frequence (la note de la resonance),
-  // en profondeur le feedback : d'un leger flanger fige a une resonance tonale qui chante
-  delai: (u, b) => ({ freq: expo(40, 2000, u01(u)), feedback: lin(0.3, 0.97, Math.sqrt(b)) }),
+  // Delai : court, libre (pas cale au tempo). En tournant le temps, sur tout le coeur de la zone (pas seulement
+  // ses bords, ou l'effet est faible) : 0,4 ms (resonance aigue) -> 60 ms (echo court) ; le temps glisse, donc la
+  // note glisse. En profondeur le feedback : d'un flanger fige a une resonance ou des echos qui chantent.
+  delai: (u, b) => ({ temps: expo(0.4, 60, u01(clamp(u * 1.8, -1, 1))), feedback: lin(0.3, 0.95, Math.sqrt(b)) }),
   // Crush : en profondeur les bits tombent, en tournant la frequence d'echantillonnage
   crush: (u, b) => ({ bits: lin(10, 1.5, b), rate: expo(12000, 500, u01(u)) }),
 };
@@ -152,7 +153,7 @@ const DECRIRE = {
   disto: (s) => `${FORMES[Math.min(2, Math.floor(s.caractere * 3))]}, ${sg(s.drive, ' dB')}`,
   filtredisto: (s) => `${hz(s.coupure)}, ${sg(s.drive, ' dB')}`,
   crush: (s) => `${s.bits.toFixed(1)} bits, ${hz(s.rate)}`,
-  delai: (s) => `${hz(s.freq)} (${(1000 / s.freq).toFixed(1)} ms), feedback ${pc(s.feedback)}`,
+  delai: (s) => `${s.temps < 10 ? s.temps.toFixed(1) : Math.round(s.temps)} ms${s.temps < 25 ? ' (' + hz(1000 / s.temps) + ')' : ''}, feedback ${pc(s.feedback)}`,
 };
 const decrire = (i, s) => DECRIRE[ZONES[i].type](s);
 
@@ -371,14 +372,14 @@ class Saturation {
   }
 }
 
-/** Delai court a feedback (filtre en peigne) : la frequence donne la note de la resonance (temps = 1/f),
-    le feedback la fait sonner. Temps lisse (pas de zipper quand on balaie), sature dans la boucle (jamais
+/** Delai court a feedback : sous ~25 ms c'est un filtre en peigne (note = 1/temps), au-dessus des echos.
+    Temps lisse sur ~60 ms : quand on le change, le son glisse comme une bande (la note monte ou descend), sature dans la boucle (jamais
     d'emballement), coupe-haut doux dans la boucle, droite un peu decalee pour l'ouverture stereo. */
 class Delai {
-  constructor(sr) { this.sr = sr; this.memoire = true; this.buf = new Ring(Math.ceil(sr * 0.05) + 8); this.f = [new Svf(), new Svf()]; this.reset(); }
+  constructor(sr) { this.sr = sr; this.memoire = true; this.buf = new Ring(Math.ceil(sr * 0.1) + 8); this.f = [new Svf(), new Svf()]; this.reset(); }
   reset() { this.buf.clear(); this.t = 0; this.d = 0; this.fb = 0; this.f[0].reset(); this.f[1].reset(); }
-  process(L, R, n, k, freq, feedback) {
-    const sr = this.sr, cible = clamp(sr / freq, 4, this.buf.size - 8), a = 1 - Math.exp(-1 / (0.015 * sr));
+  process(L, R, n, k, tempsMs, feedback) {
+    const sr = this.sr, cible = clamp(tempsMs * 0.001 * sr, 4, this.buf.size - 8), a = 1 - Math.exp(-1 / (0.060 * sr));
     if (this.d === 0) this.d = cible;
     const gh = Math.tan(PI * Math.min(9000, sr * 0.42) / sr);
     for (let i = 0; i < n; i++) {
@@ -525,7 +526,7 @@ class DeriveEngine {
         case 'disto': e.process(L, R, m, k, s.drive, s.caractere); break;
         case 'filtredisto': e.process(L, R, m, k, s.coupure, s.drive, s.reso); break;
         case 'crush': e.process(L, R, m, k, s.bits, s.rate); break;
-        case 'delai': e.process(L, R, m, k, s.freq, s.feedback); break;
+        case 'delai': e.process(L, R, m, k, s.temps, s.feedback); break;
       }
     }
     // mix, sortie, securite

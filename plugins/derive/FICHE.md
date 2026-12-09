@@ -54,7 +54,7 @@ centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans l
 | Disto | drive 3 -> 40 dB | caractere : douce -> asymetrique -> repli |
 | Filtre + Disto | drive 6 -> 36 dB, resonance | coupure 150 Hz -> 6 kHz |
 | Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
-| Delai (court, libre) | feedback 30 -> 97 % : du flanger fige a la resonance qui chante | frequence 40 Hz -> 2 kHz (temps 25 -> 0,5 ms), la note de la resonance |
+| Delai (court, libre) | feedback 30 -> 95 % : du flanger fige a la resonance ou aux echos qui chantent | temps 0,4 ms (resonance aigue) -> 60 ms (echo court), sur tout le coeur de la zone ; le temps glisse en ~60 ms, la note glisse avec |
 
 Visuel : l'image du pad subit les memes effets, au meme dosage, dans le meme ordre et cale au tempo (Crush pixelise,
 Stretch etire une tranche figee, Stutter repete en mosaique ou en bandes, Gate clignote, Filtre floute, detoure ou ne

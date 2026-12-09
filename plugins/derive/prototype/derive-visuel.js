@@ -157,14 +157,14 @@ class Visuel {
   }
 
   // Delai : l'image resonne en tunnel. Copies emboitees, d'autant plus nombreuses et presentes que le
-  // feedback monte ; leur ecart suit la frequence (grave = ecart large, aigu = anneaux serres qui vibrent)
+  // feedback monte ; leur ecart suit le temps (long = ecart large, court = anneaux serres qui vibrent)
   delai(k, s, e, ppq, t, cx, cy, dpr) {
     if (k < 0.01) return;
     const S = this.S, B = this.B;
     B.g.drawImage(this.A.c, 0, 0);
     const fb = s.feedback * k, n = Math.round(2 + 10 * fb * fb);
-    const pas = 0.03 + 0.17 * (1 - Math.log(s.freq / 40) / Math.log(50));
-    const vib = 1 + 0.004 * Math.sin(t * Math.min(60, s.freq / 8));
+    const pas = 0.02 + 0.2 * Math.log(s.temps / 0.4) / Math.log(150);
+    const vib = 1 + 0.004 * Math.sin(t * Math.min(60, 125 / s.temps));
     for (let i = 1; i <= n; i++) {
       const z = Math.pow(1 - pas, i) * vib, o = S * (1 - z) / 2;
       B.g.globalAlpha = Math.pow(fb, i * 0.7) * 0.45;

@@ -46,3 +46,8 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   2 kHz en tournant, feedback 30 a 97 % en profondeur. Temps lisse en log (15 ms), tanh et coupe-haut dans la boucle,
   droite decalee de 0,6 %. Mesure : 283 Hz demandes, 281 Hz entendus (autocorrelation sur bruit). Place entre Filtre
   (resonances qui se croisent) et Stutter (roulements qui sonnent comme des notes).
+- 2026-12-09, prototype 0.5.1 : retour de YoY, "il garde la meme note". Cause : le balayage couvrait tout l'angle de
+  la zone, donc les notes extremes tombaient sur ses bords, la ou le dosage est faible. Corrige : le temps parcourt
+  toute sa plage entre -50 % et +50 % de la zone (dosage >= 66 %), plage etendue a 0,4 - 60 ms (resonance puis echo),
+  lissage du temps passe de 15 a 60 ms pour entendre la note glisser. Lecon : un reglage balaye par l'angle doit
+  faire sa course dans le coeur de la zone, pas jusqu'aux bords.
