@@ -108,7 +108,7 @@ ResultatFx composerFx (const ContexteFx& c, const ReglagesFx& r)
                 ++res.retombees;
                 const double f = debut + std::min (2.0 * mes, longueur);
                 frappe (l, debut, f, noteBruitDescendant, 96, "fx-retombee : bruit descendant a l'entree d'une partie plus faible");
-                res.rampes.push_back ({ debut, f, 1.0, 0.0 });
+                res.rampes.push_back ({ debut, f, 0.5, 0.0 }); // de mi-course : la partie d'avant a fini a 0
             }
         }
 

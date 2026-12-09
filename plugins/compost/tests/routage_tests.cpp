@@ -5068,9 +5068,10 @@ void etapeW()
         relu.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
         relu.synchroniserEmplacement(); // l'emplacement courant est rappele
         relu.synchroniserEmplacement();
-        verifier (retires == 11 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse)
+        verifier (retires == 12 && valeur (relu, "redemarrage") == PluginProcessor::redemarrageMesure && ! relu.muet (partieBasse) // etape CF : + muet_fx
                       && relu.porteesVues() == ((1 << nbRoles) - 1 & ~(1 << partieNappe) & ~(1 << partieContrechant) & ~(1 << partieFx)) && relu.muet (partieNappe) // etape AN
                       && relu.muet (partieContrechant) // etape AO
+                      && relu.muet (partieFx) // etape CF
                       && valeur (relu, "batterie_patron") == 1,
                   "etape W : etat 0.1.10 rouvert : redemarrage Mesure, rien de muet, toutes les portees (la nappe, venue apres, muette et retiree), patron de batterie garde",
                   juce::String (retires) + " " + juce::String (valeur (relu, "batterie_patron")) + " " + juce::String (relu.porteesVues()) + " "
@@ -5445,7 +5446,7 @@ void etapeW()
             const bool remise = cycle.porteesDessinees == nbRoles && ! p.muet (partieArpege) && ! cycle.boutonAjouter().isVisible()
                                 && p.apvts.getRawParameterValue ("arpege_gate")->load() == gate;
             // La derniere portee ne se retire pas ; retirer celle du role de la piste fait passer la piste a la premiere qui reste.
-            for (const int r : { partieNappe, partieContrechant, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe ; AO : + le contrechant
+            for (const int r : { partieNappe, partieContrechant, partieFx, partieBasse, partieArpege, partieMelodie, partieBatterie }) // etape AN : + la nappe ; AO : + le contrechant ; CF : + les FX
                 cycle.retirer (r);
             cycle.retirer (partieAccords);
             const bool derniere = p.porteesVues() == (1 << partieAccords) && ! cycle.boutonRetirer (partieAccords).isVisible();
@@ -5456,6 +5457,7 @@ void etapeW()
             const bool passe = p.roleDeLaPiste() == partieMelodie; // etape BA2 : la premiere qui reste, par registre
             cycle.ajouter (partieNappe);
             cycle.ajouter (partieContrechant);
+            cycle.ajouter (partieFx); // etape CF
             cycle.ajouter (partieAccords);
             p.choisirRole (partieAccords);
             p.synchroniserPartie();
@@ -7688,8 +7690,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.36.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.36.0 (etape BH)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.37.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.37.0 (etape CF)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -9512,7 +9514,7 @@ void etapeAK()
                 editeur->adapter();
                 const auto cadre = editeur->cadreDesMotifs();
                 const bool bouton = editeur->boutonMessages().isVisible() && ! cadre.isEmpty();
-                if (role == partieBatterie || role == partieNappe || role == partieContrechant) // etape AN, AO : pas de messages pour la nappe ni le contrechant
+                if (role == partieBatterie || role == partieNappe || role == partieContrechant || role == partieFx) // etape AN, AO : pas de messages pour la nappe ni le contrechant ; CF : les FX ont leur courbe
                 {
                     ok = ok && ! bouton;
                     continue;
@@ -12705,7 +12707,8 @@ void etapeBH()
             instance = instance || std::string (PluginProcessor::reglagesInstance[k]) == "accordage";
             sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
         }
-        const bool forme = a != nullptr && m != nullptr && params.size() >= 2 && params[params.size() - 2] == a && params[params.size() - 1] == m
+        // Etape CF : les cinq reglages des FX viennent apres eux.
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 7 && params[params.size() - 7] == a && params[params.size() - 6] == m
                            && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
         if (a != nullptr && m != nullptr)
         {
@@ -13580,7 +13583,7 @@ void etapeCC()
         const bool sansBandeau = editeur->cadreDesMotifs().isEmpty() && ! editeur->panneauDesReglages().isVisible()
                                  && editeur->glisseDuRole (partieAccords).getParentComponent() == &editeur->panneauDesReglages()
                                  && sel.getY() - zc.getBottom() <= 2 * droz::ui::metrics::gap;
-        verifier (menus == 7 && fautes == 0 && sansBandeau,
+        verifier (menus == nbRoles && fautes == 0 && sansBandeau, // etape CF : huit voix
                   "etape CC : le menu de motifs et la roue sous le nom de chaque voix, plus de bandeau sous la partition",
                   juce::String (menus) + " menus, " + juce::String (fautes) + " fautes " + detail);
         std::printf ("  MESURE etape CC : partition %d points de haut a 100 %% (362 en 0.1.47), selecteur %d (52 + le panneau de la case "
@@ -13926,7 +13929,7 @@ void etapeCD()
         for (const auto& x : page.macros)
             for (const auto& c : x.cibles)
                 ids.add (c.id);
-        bool ok = page.nom == "Motifs" && ids.size() == 7 && ids.contains ("motif") && ids.contains ("batterie_patron")
+        bool ok = page.nom == "Motifs" && ids.size() == 8 && ids.contains ("fx_jeu") && ids.contains ("motif") // etape CF : + les FX (8e) && ids.contains ("batterie_patron")
                   && ids.contains ("basse_jeu") && ids.contains ("contrechant_jeu") && ids.contains ("nappe_motif")
                   && ids.contains ("melodie_densite") && ids.contains ("arpege_ordre");
         // La macro des accords (4e) parcourt l'echelle des motifs : 0 = le premier, 1 = le dernier, et chaque pas dans
@@ -14123,7 +14126,7 @@ void etapeCF()
     };
     int formeElectro = -1;
     for (int k = 0; k <= PluginProcessor::formeMax && formeElectro < 0; ++k)
-        if (const auto* f = compost::formeDeNumero (baseEmbarquee(), k); f != nullptr && f->id == "forme-electro")
+        if (const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), k); f != nullptr && f->id == "forme-electro")
             formeElectro = k;
     // Les reglages : en fin de liste, "fx" au 113e (le device Max parle par rang), suivis par les pupitres, hors des
     // emplacements, sauves et relus.
@@ -14214,7 +14217,7 @@ void etapeCF()
     // inverse sur la derniere mesure, une rampe ; drop apres une montee : impact au premier temps ; sans voisine : rien ;
     // une boucle seule : un coup inverse discret.
     {
-        const auto& base = baseEmbarquee();
+        const auto& base = compost_plugin::baseEmbarquee();
         Reglages r;
         r.accords = 4;
         r.partie = rangPartie ("montee");

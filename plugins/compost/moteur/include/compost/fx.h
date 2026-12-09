@@ -18,7 +18,7 @@
 //   suivante), 38 Roulement (double de vitesse a chaque quart de la montee), 39 Montee (tenue toute la montee),
 //   40 Bruit montant (toute la montee), 41 Bruit descendant (retombee, ou crash de bruit apres l'impact).
 // La courbe (un CC, 74 par defaut) monte de 0 a 127 pendant chaque montee (en x^2 : le filtre s'ouvre surtout a la fin),
-// tombe a 0 sur l'impact, et redescend de 127 a 0 pendant une retombee. Hors de ces rampes : 0.
+// tombe a 0 sur l'impact, et redescend de 64 a 0 pendant une retombee. Hors de ces rampes : 0.
 // Rien n'est tire au hasard : meme forme, meme sortie.
 namespace compost
 {

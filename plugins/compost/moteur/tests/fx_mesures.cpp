@@ -146,8 +146,8 @@ int main (int argc, char** argv)
     md += "| Mesure | Avant | Discret | Transitions | Plein |\n|---|---|---|---|---|\n";
     md += "| Passages : montees / retombees / egaux | " + std::to_string (c[1].montees) + " / " + std::to_string (c[1].retombees) + " / "
           + std::to_string (c[1].egaux) + " | idem | idem | idem |\n";
-    const auto ligne = [&] (const std::string& quoi, auto f) {
-        md += "| " + quoi + " | 0 %";
+    const auto ligne = [&] (const std::string& quoi, auto f, const std::string& avant = "0 %") {
+        md += "| " + quoi + " | " + avant;
         for (int j = 0; j < 3; ++j)
             md += " | " + f (c[j]);
         md += " |\n";
@@ -155,12 +155,12 @@ int main (int argc, char** argv)
     ligne ("Montees marquees (coup inverse qui finit sur le temps fort suivant)", [&] (const Compte& x) { return pc (x.monteesMarquees, x.montees); });
     ligne ("Entrees plus fortes marquees (impact sur le premier temps)", [&] (const Compte& x) { return pc (x.impacts, x.montees); });
     ligne ("Retombees marquees (bruit descendant sur le premier temps)", [&] (const Compte& x) { return pc (x.retombeesMarquees, x.retombees); });
-    ligne ("Courbe qui monte jusqu'au sommet pendant la montee", [&] (const Compte& x) { return pc (x.courbeMonte, x.montees); });
-    ligne ("Courbe revenue a 0 sur l'impact", [&] (const Compte& x) { return pc (x.courbeZero, x.montees); });
-    ligne ("Frappes par partie (au plus)", [&] (const Compte& x) { return std::to_string (x.frappesMax); });
-    ligne ("Frappes ensemble (au plus)", [&] (const Compte& x) { return std::to_string (x.ensembleMax); });
-    ligne ("Deterministe", [&] (const Compte& x) { return std::string (x.deterministe ? "oui" : "NON"); });
-    md += "\nEn Discret, la courbe n'est pas posee (aucune rampe) : ses deux lignes ne la mesurent pas.\n";
+    ligne ("Courbe qui monte jusqu'au sommet pendant la montee", [&] (const Compte& x) { return x.courbeMonte == 0 && &x == &c[0] ? std::string ("-") : pc (x.courbeMonte, x.montees); });
+    ligne ("Courbe revenue a 0 sur l'impact", [&] (const Compte& x) { return &x == &c[0] ? std::string ("-") : pc (x.courbeZero, x.montees); });
+    ligne ("Frappes par partie (au plus)", [&] (const Compte& x) { return std::to_string (x.frappesMax); }, "0");
+    ligne ("Frappes ensemble (au plus)", [&] (const Compte& x) { return std::to_string (x.ensembleMax); }, "0");
+    ligne ("Deterministe", [&] (const Compte& x) { return std::string (x.deterministe ? "oui" : "NON"); }, "-");
+    md += "\nEn Discret, la courbe n'est pas posee (aucune rampe) : "-".\n";
     if (std::string (argv[2]) == "-")
         std::fputs (md.c_str(), stdout);
     else

@@ -232,12 +232,12 @@ constexpr int partieFx = 7, nbRoles = 8;
 constexpr int partieOrnements = 8;
 constexpr int canalBatterie = 10, canalNappe = 5, canalContrechant = 6, canalFx = 8;
 // Etape CF (regles fx-*) : les reglages des FX, rangs des menus = valeurs du moteur (compost::JeuFx) ; Montee : 1, 2, 4,
-// 8 mesures (rang 0 a 3) ; Courbe : Aucune, puis les numeros de CC proposes (compost::numerosProposes, 74 en tete).
-constexpr int nbJeuxFx = 3, jeuFxDefaut = 1, nbMonteesFx = 4, monteeFxDefaut = 2, nbCourbesFx = 6, courbeFxDefaut = 1;
+// 8 mesures (rang 0 a 3) ; Courbe : Aucune, 74 brillance, 1 modulation, 71 timbre.
+constexpr int nbJeuxFx = 3, jeuFxDefaut = 1, nbMonteesFx = 4, monteeFxDefaut = 2, nbCourbesFx = 4, courbeFxDefaut = 1;
 inline int mesuresDeMonteeFx (int rang) noexcept { return 1 << std::clamp (rang, 0, nbMonteesFx - 1); }
 inline int numeroDeCourbeFx (int rang) noexcept
 {
-    constexpr int numeros[nbCourbesFx] { 0, 74, 1, 11, 7, 71 };
+    constexpr int numeros[nbCourbesFx] { 0, 74, 1, 71 }; // pas 7 ni 11 : a 0 hors des montees, ils feraient taire les FX
     return numeros[std::clamp (rang, 0, nbCourbesFx - 1)];
 }
 // Etape AO (regles contrechant-*) : les reglages du contrechant, rangs des menus = valeurs du moteur
@@ -483,8 +483,9 @@ constexpr int notesLigneMax = 1024;
 // Etape AO : le contrechant attaque au plus une fois par temps (32 mesures de 4/4 : 128) ; 512 laisse de la marge sans
 // grossir la table copiee sur la pile.
 constexpr int notesContrechantMax = 512;
-// Etape CF : les FX d'un cycle (une partie) : au plus 120 coups de roulement (8 mesures) et une dizaine de frappes.
-constexpr int notesFxMax = 256, rampesFxMax = 8;
+// Etape CF : les FX d'un cycle (une partie) : 30 coups de roulement par noire de mesure sur 8 mesures (12/8 etire : 480 au
+// plus) et une dizaine de frappes.
+constexpr int notesFxMax = 512, rampesFxMax = 8;
 // Une rampe de la courbe des FX (compost::RampeFx), dates en cases comme les lignes.
 struct RampeTable
 {

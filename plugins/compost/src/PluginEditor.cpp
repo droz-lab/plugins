@@ -627,9 +627,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            { "1", "2", "4", "8" });
     crans (fxCourbe, "fx_courbe", "Courbe",
            "Le CC de la courbe des FX au canal 8 : il monte de 0 à 127 pendant la montée (le filtre s'ouvre), retombe à 0 sur "
-           "l'impact et redescend sur un bruit descendant. Aucune : pas de CC. 74 brillance (défaut), 1 modulation, 11 "
-           "expression, 7 volume, 71 timbre.",
-           { "Aucune", "74", "1", "11", "7", "71" });
+           "l'impact et redescend sur un bruit descendant. Aucune : pas de CC. 74 brillance (défaut), 1 modulation, 71 "
+           "timbre (pas de volume : à 0 hors des montées, il ferait taire les FX).",
+           { "Aucune", "74", "1", "71" });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",

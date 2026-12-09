@@ -706,8 +706,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::StringArray { "1 mesure", "2 mesures", "4 mesures", "8 mesures" }, compost_plugin::monteeFxDefaut));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "fx_courbe", 1 }, "FX : courbe",
-        juce::StringArray { "Aucune", juce::String::fromUTF8 ("CC 74 brillance"), "CC 1 modulation", "CC 11 expression", "CC 7 volume",
-                            "CC 71 timbre" },
+        juce::StringArray { "Aucune", juce::String::fromUTF8 ("CC 74 brillance"), "CC 1 modulation", "CC 71 timbre" },
         compost_plugin::courbeFxDefaut));
 
     return layout;
@@ -1520,7 +1519,8 @@ void PluginProcessor::synchroniserForme()
         position = trouvee;
     }
     positionSuite = position;
-    noterVoisines (plan, position); // etape CF
+    if (! passageDemande)
+        noterVoisines (plan, position); // etape CF (pendant un passage : celles de la partie qui attend son tour)
 
     // Enchainer (chef, en lecture, forme de plus d'une partie) : pendant la derniere case du cycle joue, la partie
     // suivante devient la partie jouee ; le chef la compose tout de suite et ses tables portent "auCycle" : le fil audio
@@ -1545,10 +1545,10 @@ void PluginProcessor::synchroniserForme()
         chef().auCycle = true;
         const int suivante = (juce::jmax (0, position) + 1) % n;
         positionSuite = suivante;
-        noterVoisines (plan, suivante); // etape CF : avant que le chef compose la partie suivante
         const int emplacement = plan.suite[static_cast<size_t> (suivante)];
         if (emplacement != courantEmp)
         {
+            noterVoisines (plan, suivante); // etape CF : avant que le chef compose la partie suivante
             if (auto* param = apvts.getParameter ("emplacement"))
             {
                 param->beginChangeGesture();
@@ -3437,7 +3437,8 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
     if (joueTout)
         return memeBasse() && memesAccords() && memeLigne (compost_plugin::partieArpege) && memeLigne (compost_plugin::partieMelodie)
                && memeLigne (compost_plugin::partieBatterie) && memeLigne (compost_plugin::partieNappe)
-               && memeLigne (compost_plugin::partieContrechant) && memeLigne (compost_plugin::partieFx);
+               && memeLigne (compost_plugin::partieContrechant)
+               && (muetAudio (roleFx) || memeLigne (compost_plugin::partieFx)); // etape CF : des FX muets ne coupent rien
     switch (roleJoue)
     {
         case roleBasse: return memeBasse();

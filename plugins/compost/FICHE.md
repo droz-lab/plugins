@@ -201,8 +201,8 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   premieres mesures d'une partie plus faible, un coup inverse leger (force 72) entre deux parties egales. Plein : en plus,
   une montee tenue, un roulement qui double de vitesse a chaque quart de la montee (noires, croches, doubles, triples ;
   force de 50 a 115, huit mesures au plus) et un crash de bruit de quatre mesures apres l'impact. Courbe (CC 74 par defaut,
-  reglage Courbe : Aucune, 74, 1, 11, 7, 71) : 0 hors des rampes, de 0 a 127 pendant une montee (en x^2), 0 sur l'impact,
-  de 127 a 0 pendant un bruit descendant ; grille d'un 32e de noire comme les messages (etape AK) ; revient a 0 a l'arret.
+  reglage Courbe : Aucune, 74, 1, 71 ; pas de volume, qui ferait taire les FX hors des montees) : 0 hors des rampes, de 0 a 127 pendant une montee (en x^2), 0 sur l'impact,
+  de 64 a 0 pendant un bruit descendant ; grille d'un 32e de noire comme les messages (etape AK) ; revient a 0 a l'arret.
   Forces telles quelles (pas de nuance par la tension ni de swing). Toujours calculees : une piste FX (reglage `fx`, menu
   "joue" ou device Max) ou "Tous les roles" les joue. Export (ligne de commande, `"fx": { "jeu", "montee", "cc" }` dans
   `roles`, sur les sections de la recette et leur `partie`) : une piste FX au canal 8 avec sa courbe ; rapport. Mesures
@@ -256,7 +256,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | muet_fx | Muet FX | Joue, Muet | Joue | Etape CF. Les FX se taisent (et leur courbe revient a 0) ; haut-parleur de leur portee. Un etat d'avant les garde muets et sans portee |
 | fx_jeu | FX : jeu (menu sous le nom de la voix, curseur dans le panneau de sa roue) | Discret, Transitions, Plein | Transitions | Etape CF (regles `fx-montee`, `fx-impact`, `fx-retombee`, `fx-egal`). Pose par la banque principale (18 presets sur 45 jouent des FX, les autres les coupent). Suivi par les pupitres, hors emplacements |
 | fx_montee | Montee (crans, en facade des FX) | 1, 2, 4, 8 mesures | 4 | Etape CF (regle `fx-montee`). Longueur de la montee avant une partie plus forte ; une partie Montee de la forme en est une entiere |
-| fx_courbe | Courbe (crans, en facade des FX) | Aucune, 74, 1, 11, 7, 71 | 74 | Etape CF. Le CC de la courbe des FX au canal 8 (Aucune : pas de CC) |
+| fx_courbe | Courbe (crans, en facade des FX) | Aucune, 74, 1, 71 | 74 | Etape CF. Le CC de la courbe des FX au canal 8 (Aucune : pas de CC) |
 | accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.44, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
 | micro_sortie | Sortie micro-tonale (Preferences, chef et pupitre) | MPE, Molette par canal | MPE | Etape BH. Sans effet en Tempere. MPE : une note par canal membre (2 a 16) et sa molette (+/-48). Molette par canal : canal du role, molette +/-2 ; juste pour une ligne, les notes tenues ensemble au plus pres. Propre a l'instance, jamais dans un preset. Dernier reglage |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
@@ -1072,7 +1072,10 @@ DECISIONS.md).
    Pas encore : echos et envois de delai, coupures (tout sauf la batterie avant le refrain), descente de 808, balayage
    toutes les 8 mesures dans une longue partie (idees du champ `fx` du repertoire : les presets concernes laissent les FX
    muets). Sur une instance neuve, les FX sont poses et sonores en "Tous les roles" comme la nappe et le contrechant
-   (question 4). Pas de partie MusicXML ni de retouche glissee pour les FX.
+   (question 4). Pas de partie MusicXML ni de retouche glissee pour les FX (un clip FX glisse sur le chef est ecarte).
+   La partie jouee prend l'energie de son reglage, ses voisines celle de leur profil (SUPPOSE). Ni swing ni groove sur
+   les FX (le roulement reste droit). Forme enchainee, meme partie deux fois de suite (refrain, refrain), Instantane et
+   "Tous les roles" : les FX de la seconde changent a son entree (une coupure si les FX jouent).
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).

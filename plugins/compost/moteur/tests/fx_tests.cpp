@@ -105,7 +105,7 @@ void essaisFx (const std::filesystem::path&, const std::filesystem::path& savoir
         verifier (niveauFx (rp, nb, 63.99) > 0.99, "fx : courbe au sommet juste avant le drop");
         verifier (niveauFx (rp, nb, 64.0) == 0.0, "fx : courbe a 0 sur l'impact");
         verifier (niveauFx (rp, nb, 40.0) < niveauFx (rp, nb, 56.0), "fx : la courbe monte pendant la montee");
-        verifier (niveauFx (rp, nb, 96.0) > 0.99 && niveauFx (rp, nb, 103.9) < 0.01, "fx : la courbe retombe sur deux mesures au break");
+        verifier (std::abs (niveauFx (rp, nb, 96.0) - 0.5) < 1.0e-9 && niveauFx (rp, nb, 103.9) < 0.01, "fx : la courbe retombe sur deux mesures au break, de mi-course");
         const auto m = messagesFx (f.rampes, 224.0);
         bool monotone = true;
         for (size_t i = 1; i < m.size(); ++i)
