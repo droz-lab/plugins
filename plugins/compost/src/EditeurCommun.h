@@ -142,6 +142,34 @@ inline juce::Path roue()
     return p;
 }
 
+// Etape CD (R4) : le cadenas d'une voix, ferme (verrouillee) ou ouvert, en traits pleins (ShapeButton), boite 0..16.
+inline juce::Path cadenas (bool ferme)
+{
+    juce::Path p;
+    p.addRoundedRectangle (3.0f, 7.5f, 10.0f, 7.5f, 1.2f);
+    juce::Path anse;
+    if (ferme)
+    {
+        anse.startNewSubPath (5.2f, 7.5f);
+        anse.lineTo (5.2f, 5.0f);
+        anse.addCentredArc (8.0f, 5.0f, 2.8f, 2.8f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, false);
+        anse.lineTo (10.8f, 7.5f);
+    }
+    else
+    {
+        anse.startNewSubPath (10.8f, 7.5f);
+        anse.lineTo (10.8f, 4.0f);
+        anse.addCentredArc (13.2f, 4.0f, 2.4f, 2.4f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, false);
+        anse.lineTo (15.6f, 5.5f);
+    }
+    juce::Path trait;
+    juce::PathStrokeType (1.6f).createStrokedPath (trait, anse);
+    p.addPath (trait);
+    p.addRectangle (0.0f, 0.0f, 0.01f, 0.01f); // garde la boite 0..16
+    p.addRectangle (15.99f, 15.99f, 0.01f, 0.01f);
+    return p;
+}
+
 // Part du style en pourcentage, virgule decimale : "3,1 %", "0,04 %", "< 0,01 %".
 inline juce::String partTexte (double p)
 {

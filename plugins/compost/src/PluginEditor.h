@@ -129,6 +129,23 @@ public:
     }
 };
 
+/** Etape CD (CHAINE-8.md, R5) : un menu de sous-presets (motifs d'une voix, forme du morceau). Ses articles sont ceux du
+    reglage (un id par valeur, comme avant) ; "completer" ajoute dessous, a l'ouverture, les sous-presets de l'utilisateur
+    et la case vide marquee d'une disquette (ids a partir de idExtras, jamais dans la liste du ComboBox : les attaches
+    gardent leurs ids). "choisirExtra" recoit l'id d'un de ces articles. Le texte montre peut etre un nom hors liste
+    ("Marchante (modifié)") : aucun article n'est alors coche. */
+class MenuSousPresets final : public juce::ComboBox
+{
+public:
+    static constexpr int idExtras = 20000;
+    std::function<void (juce::PopupMenu&)> completer;
+    std::function<void (int)> choisirExtra;
+    juce::PopupMenu menuComplet() const; // le menu tel qu'il s'ouvre (tests)
+    void showPopup() override;
+    // La disquette (une case vide) : un petit dessin, dans la couleur du texte.
+    static std::unique_ptr<juce::Drawable> disquette();
+};
+
 /** Le contenu de la fenetre, dessine a la taille de base et mis a l'echelle par l'editeur (retour 1 de Fx). */
 class Contenu final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -871,7 +888,15 @@ public:
     juce::Component& menuVitesse() noexcept { return arpegeVitesse; } // etape AA : un reglage de l'Arpege (tests)
     // Bandeau des motifs (etape WB) : le curseur et le menu du role (tests et capture).
     juce::Slider& glisseDuRole (int role) noexcept { return glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
-    juce::ComboBox& menuDuRole (int role) noexcept;
+    MenuSousPresets& menuDuRole (int role) noexcept;
+    // Etape CD (tests) : le cadenas de chaque voix, les boutons des parties, le texte des menus de sous-presets.
+    juce::Button& cadenasDuRole (int role) noexcept { return *cadenasRoles[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
+    juce::Button& boutonParties() noexcept { return ajoutPartie; }
+    juce::PopupMenu menuAjoutPartie() const; // "Ajouter après ..." : id = emplacement + 1 ; "Supprimer ..." : idSupprimer
+    static constexpr int idSupprimerPartie = 100;
+    void choisirDansMenuParties (int id);
+    void releverSousPresets();               // textes des menus ("(modifié)"), cadenas, boutons des parties
+    void construireSousPresets();            // etape CD : appele par le constructeur
     juce::Button& clipDuRole (int role) noexcept;
     // Etape AB2 : le role JOUE, menu de l'en-tete a droite du titre (question 1 du 05/12) ; "Plus" du role affiche.
     juce::ComboBox& menuJoue() noexcept { return joue; }
@@ -899,7 +924,7 @@ public:
     // Etape X : forme du morceau, etiquettes de style de la banque.
     BandeParties& bandeParties() noexcept { return parties; }
     BandeMacros& bandeMacros() noexcept { return macros; } // etape XM
-    juce::ComboBox& menuForme() noexcept { return forme; }
+    MenuSousPresets& menuForme() noexcept { return forme; }
     // Etape AF (tests) : le type d'ornement et la quantite.
     juce::ComboBox& menuOrnement() noexcept { return ornementType; }
     juce::Slider& curseurOrnements() noexcept { return ornements; }
@@ -1109,7 +1134,7 @@ public:
 private:
     // Forme du morceau (etape X) : menu des formes (id = numero + 1, classees de la plus courante a la plus rare, celles
     // des styles allumes d'abord), bande des parties, Enchainer.
-    juce::ComboBox forme;
+    MenuSousPresets forme; // etape CD : + les formes de l'utilisateur et la disquette
     std::unique_ptr<juce::ParameterAttachment> attacheForme;
     juce::String formesVues;     // ordre du menu montre (styles allumes)
     juce::String poidsDesFormes; // poids pour lesquels il a ete classe
@@ -1180,6 +1205,13 @@ private:
     // motifs (menuDuRole) et une roue ; la roue ouvre les reglages propres de la voix (son curseur de motif, les reglages en
     // facade, "Plus") dans un panneau flottant sous sa ligne. Une vue : pas dans l'etat.
     std::array<std::unique_ptr<juce::ShapeButton>, compost_plugin::nbRoles> roues;
+    std::array<std::unique_ptr<juce::ShapeButton>, compost_plugin::nbRoles> cadenasRoles; // etape CD (R4) : chef seulement
+    juce::TextButton ajoutPartie; // etape CD (R5) : "±", ajouter ou supprimer une partie de la forme
+    void completerMenuVoix (int role, juce::PopupMenu& menu);
+    void completerMenuForme (juce::PopupMenu& menu);
+    void choisirExtraVoix (int role, int id);
+    void choisirExtraForme (int id);
+    std::vector<PluginProcessor::Preset> sousPresetsVus; // ceux du dernier menu ouvert (id - idExtras - 1)
     PanneauFlottant panneauVoix;
     juce::TextButton fermerVoix;
     bool reglagesOuverts = false, voixEnAvant = false;
@@ -1191,7 +1223,8 @@ public:
     juce::Component& panneauDesReglages() noexcept { return panneauVoix; }
 private:
     juce::Rectangle<int> zoneTitreRole, zonePhrase;
-    juce::ComboBox accords, motif;
+    juce::ComboBox accords;
+    MenuSousPresets motif; // etape CD
     Crans sons, texture, sortie, chiffrage, critique, communes, communesBasse; // critique : etape AJ
     Crans duree; // etape AA : crans 1/2, 1, 2, 4 mesures (reglage reordonne, etat 10)
     Crans rythme; // etape AD : rythme harmonique (comme le style, un accord par case, accelere vers la cadence)
@@ -1204,12 +1237,14 @@ private:
     juce::ComboBox ornementType;
     juce::Slider ornements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Roles (etape N) : sur un pupitre, seuls ceux de son role (etape R).
-    juce::ComboBox basseJeu, basseApproche, arpegeOrdre, arpegeVitesse;
+    MenuSousPresets basseJeu, arpegeOrdre; // etape CD
+    juce::ComboBox basseApproche, arpegeVitesse;
     std::unique_ptr<juce::ParameterAttachment> attacheBasseJeu; // etape YB : menu par familles (ordreDesJeuxBasse), id = rang + 1
     Crans arpegeOctaves, arpegeRedemarrage;
     juce::Slider arpegeGate { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Melodie (etape P).
-    juce::ComboBox melodieDensite, melodieAmbitus;
+    MenuSousPresets melodieDensite; // etape CD
+    juce::ComboBox melodieAmbitus;
     Crans melodiePhrase; // etape AA : crans (longueur de la phrase en mesures)
     juce::Slider melodieOrnements { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Etape ZM (retour 15 de Fx du 04/12) : forme de la phrase, notes de passage, silences, notes liees, glide.
@@ -1218,14 +1253,14 @@ private:
     juce::Slider melodieSilences { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     Crans melodieLiees, melodieGlide;
     // Batterie (etape V) : une rangee sous celle de la melodie.
-    juce::ComboBox batteriePatron;
+    MenuSousPresets batteriePatron; // etape CD
     std::unique_ptr<juce::ParameterAttachment> attachePatron; // menu par styles (ordreDesPatrons), id = rang + 1
     Crans batterieBasseKick, batterieRemplissage, batterieVitesse; // vitesse : etape YB
     // Etape AN : la nappe. Le motif (menu sous le curseur de la colonne), puis voix, ouverture et place en facade.
-    juce::ComboBox nappeMotif;
+    MenuSousPresets nappeMotif; // etape CD
     Crans nappeVoix, nappeOuverture, nappePlace;
     // Etape AO : le contrechant. Le jeu (menu sous le curseur de la colonne), puis place et contraire en facade.
-    juce::ComboBox contrechantJeu;
+    MenuSousPresets contrechantJeu; // etape CD
     Crans contrechantPlace;
     juce::Slider contrechantContraire { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     // Etape AG (question 6 b du 05/12) : swing, force des fantomes et ouverture du charley de la batterie ; le ternaire de
