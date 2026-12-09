@@ -100,7 +100,7 @@ W".
   choisit la case, dit l'erreur). Un lacher ne libere jamais une case.
 - "Conduite des voix" : nom garde ; la phrase du choix courant est ecrite a cote du curseur (`phraseConduite`),
   l'info-bulle dit les deux. Autres noms proposes a Fx : question 20.
-- Tests : `etapeWB` (voir FICHE.md, "Comment on verifie") ; le banc remet les reglages des 0.1.x
+- Tests : `etapeWB` (voir VERIFICATIONS.md (ex FICHE.md, "Comment on verifie")) ; le banc remet les reglages des 0.1.x
   (`reglagesDAvantWB`), les tests d'avant decrivent ces versions. Le glisser a la souris lui-meme n'est pas teste (pas
   de souris sous xvfb) : la cible, le depot et la pose le sont. A essayer par Fx dans Live : glisser un accord du
   bandeau sur une case, a 100 % et a une autre taille (la carte suit-elle bien la souris ?).
@@ -162,7 +162,7 @@ W".
   reglage `gamme`) puis la partition (354 points de haut contre environ 290 en 0.1.12) ; a droite la banque (360 de
   large, de la forme au selecteur). `tailleDepart` : une taille au rapport 1100/780 garde son echelle ; tolerance du
   rapport portee a 0,02 (le test commun agrandit de 60 x 40 et attend la meme taille au rechargement).
-- Tests : `etapeX` (voir FICHE.md, "Comment on verifie"). Mis a jour : tailles (880), nombre de reglages (`>= 55` dans W
+- Tests : `etapeX` (voir VERIFICATIONS.md (ex FICHE.md, "Comment on verifie")). Mis a jour : tailles (880), nombre de reglages (`>= 55` dans W
   et WB, 57 dans X). Le rendu MP3 de l'Ecoute vient du test d'Enchainer (`COMPOST_CAPTURE`).
 - Relecture par un second agent (lecture seule), corrections faites : une partie commence a sa premiere case quand les
   cycles n'ont pas la meme longueur (`origine` ; le test essaie 2, 3 et 4 cases) ; drapeau baisse a l'adoption et pas a
@@ -253,7 +253,7 @@ W".
 - Interface : menus "Duree" et "Motif" de cet accord dans le bandeau du selecteur (sous les accords du mode, a cote de
   la saisie) ; coin creux sur le chiffrage d'une case qui differe ; boite d'un accord sur toutes ses cases ; Duree des
   accords en menu, curseur Gate dans les autres reglages des Accords.
-- Tests : `etapeY` (FICHE.md, "Comment on verifie") ; les tests d'avant remettent 1 mesure (`reglagesDAvantY`).
+- Tests : `etapeY` (VERIFICATIONS.md (ex FICHE.md, "Comment on verifie")) ; les tests d'avant remettent 1 mesure (`reglagesDAvantY`).
 - Relecture par un second agent (lecture seule), corrections faites : sections de la grille decoupee (la melodie se
   taisait a 4 mesures avec une case de 2), table prise au milieu d'un accord (l'ancien accord sonnait sous le nouveau),
   portee bornee a 2 mesures, boite recalculee sur une copie de table a chaque case. Laisse : a 4 mesures dans une mesure

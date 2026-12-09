@@ -1018,6 +1018,8 @@ private:
     // Etape CE2 (CHAINE-8.md, R4) : la banque principale, ouverte par le titre (grand menu classe par familles) et
     // parcourue par le curseur Morceau (un cran par preset principal, tempo croissant).
     TitreMenu titre;
+    void construirePreferences(); // etape CA : morceaux du constructeur (src/PluginEditor.cpp)
+    void construirePanneaux();
     juce::PopupMenu menuBanquePrincipale() const;
     void choisirPrincipal (int indice);
     juce::String messagePrincipal; // le refus du dernier preset principal (vide : aucun)
