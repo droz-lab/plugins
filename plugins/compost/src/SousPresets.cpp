@@ -68,16 +68,17 @@ void PluginProcessor::prendreReference (int role, const juce::String& nom)
     if (auto* p = apvts.getParameter (idsMotifs[role]))
         r.motif = p->getValue();
     const juce::ScopedLock v (verrouEmplacements);
-    references[static_cast<size_t> (role)] = std::move (r);
+    referenceDe (role) = std::move (r);
 }
 
 bool PluginProcessor::voixModifiee (int role) const
 {
-    if (role < 0 || role >= compost_plugin::nbRoles)
+    // Un pupitre recopie les reglages des roles du chef : ce n'est jamais "modifie" chez lui (on sauve depuis le chef).
+    if (role < 0 || role >= compost_plugin::nbRoles || choix (pMode, 1) != 0)
         return false;
     const auto maintenant = valeursDuRole (role);
     const juce::ScopedLock v (verrouEmplacements);
-    const auto& ref = references[static_cast<size_t> (role)].valeurs;
+    const auto& ref = referenceDe (role).valeurs;
     if (ref.size() != maintenant.size())
         return false;
     for (size_t k = 0; k < ref.size(); ++k)
@@ -92,7 +93,7 @@ juce::String PluginProcessor::nomSousPreset (int role) const
         return {};
     {
         const juce::ScopedLock v (verrouEmplacements);
-        if (const auto& n = references[static_cast<size_t> (role)].nom; n.isNotEmpty())
+        if (const auto& n = referenceDe (role).nom; n.isNotEmpty())
             return n;
     }
     if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (apvts.getParameter (idsMotifs[role])))
@@ -103,22 +104,27 @@ juce::String PluginProcessor::nomSousPreset (int role) const
 juce::String PluginProcessor::texteMenuVoix (int role) const
 {
     const auto nom = nomSousPreset (role);
-    return voixModifiee (role) && ! nom.endsWith (suffixeModifie) ? nom + suffixeModifie : nom;
+    return voixModifiee (role) ? nom + suffixeModifie : nom;
 }
 
 void PluginProcessor::suivreReferences()
 {
     if (chargement.load())
         return;
-    // Une autre partie jouee : ses reglages sont les siens, les references repartent d'eux (rien n'est "modifie").
-    // (Une partie encore inconnue, avant la premiere synchronisation ou juste apres un etat relu : rien n'est repris.)
+    // Une autre partie jouee : elle a ses propres references (prises a sa premiere visite).
     if (const int e = emplacementCourant(); e != emplacementReference)
     {
-        const bool autre = emplacementReference >= 0 && e >= 0;
         emplacementReference = e;
-        if (autre)
-            for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        {
+            bool vide;
+            {
+                const juce::ScopedLock v (verrouEmplacements);
+                vide = referenceDe (r).valeurs.empty();
+            }
+            if (vide)
                 prendreReference (r);
+        }
     }
     // Un motif change (menu, curseur, macro, automation) : c'est un autre sous-preset, il devient la reference.
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
@@ -127,7 +133,7 @@ void PluginProcessor::suivreReferences()
             float vu;
             {
                 const juce::ScopedLock v (verrouEmplacements);
-                vu = references[static_cast<size_t> (r)].motif;
+                vu = referenceDe (r).motif;
             }
             if (std::abs (p->getValue() - vu) > 1.0e-6f)
                 prendreReference (r);
@@ -216,6 +222,11 @@ bool PluginProcessor::formeModifiee() const
     return planDeForme().suite != ref;
 }
 
+bool PluginProcessor::formeHorsBase() const
+{
+    return ! formeEnBoucle() && planDeForme().suite != suiteDeBase (juce::roundToInt (pForme->load()));
+}
+
 juce::String PluginProcessor::nomFormeCourante() const
 {
     const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
@@ -230,7 +241,7 @@ juce::String PluginProcessor::nomFormeCourante() const
 juce::String PluginProcessor::texteMenuForme() const
 {
     const auto nom = nomFormeCourante();
-    return formeModifiee() && ! nom.endsWith (suffixeModifie) ? nom + suffixeModifie : nom;
+    return formeModifiee() ? nom + suffixeModifie : nom;
 }
 
 void PluginProcessor::ecrireSousPresets (juce::ValueTree& state) const
@@ -252,12 +263,17 @@ void PluginProcessor::ecrireSousPresets (juce::ValueTree& state) const
     }
     state.removeChild (state.getChildWithName ("REFERENCES"), nullptr);
     juce::ValueTree refs ("REFERENCES");
+    for (int e = 0; e < 8; ++e)
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
     {
-        const auto& x = references[static_cast<size_t> (r)];
+        const auto& x = references[static_cast<size_t> (e)][static_cast<size_t> (r)];
+        if (x.valeurs.empty())
+            continue;
         juce::ValueTree voix ("VOIX");
+        voix.setProperty ("partie", e, nullptr);
         voix.setProperty ("role", idsPortees[r], nullptr);
         voix.setProperty ("nom", x.nom, nullptr);
+        voix.setProperty ("motif", x.motif, nullptr);
         juce::StringArray t;
         for (const float f : x.valeurs)
             t.add (juce::String (f, 6));
@@ -271,7 +287,10 @@ void PluginProcessor::lireSousPresets (const juce::ValueTree& state)
 {
     // Lecture tolerante : absent (etat d'avant CD) ou illisible = rien de verrouille, suite de la base, references prises
     // sur les reglages relus (rien de "modifie").
-    cadenas = juce::jlimit (0, (1 << compost_plugin::nbRoles) - 1, static_cast<int> (state.getProperty ("cadenas", 0)));
+    {
+        const int lu = static_cast<int> (state.getProperty ("cadenas", 0));
+        cadenas = lu >= 0 && lu < (1 << compost_plugin::nbRoles) ? lu : 0; // hors plage (abime) : rien de verrouille
+    }
     {
         const juce::ScopedLock v (verrouEmplacements);
         suitePerso = depuisTexte (state.getProperty ("suite_perso", {}).toString(), 32);
@@ -286,11 +305,22 @@ void PluginProcessor::lireSousPresets (const juce::ValueTree& state)
         ++versionSuite;
     }
     const auto refs = state.getChildWithName ("REFERENCES");
-    for (int r = 0; r < compost_plugin::nbRoles; ++r)
     {
-        prendreReference (r);
-        const auto voix = refs.getChildWithProperty ("role", idsPortees[r]);
-        if (! voix.isValid())
+        const juce::ScopedLock v (verrouEmplacements);
+        for (auto& partie : references)
+            for (auto& x : partie)
+                x = {};
+    }
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        prendreReference (r); // la partie relue : ses reglages (une reference lue plus bas la remplace)
+    for (const auto& voix : refs)
+    {
+        int r = -1;
+        for (int k = 0; k < compost_plugin::nbRoles; ++k)
+            if (voix.getProperty ("role", {}).toString() == idsPortees[k])
+                r = k;
+        const int e = static_cast<int> (voix.getProperty ("partie", juce::jlimit (0, 7, emplacementCourant())));
+        if (r < 0 || e < 0 || e >= 8 || ! voix.hasType ("VOIX"))
             continue;
         std::vector<float> lues;
         bool ok = true;
@@ -300,11 +330,14 @@ void PluginProcessor::lireSousPresets (const juce::ValueTree& state)
             ok = ok && std::isfinite (x) && x >= 0.0 && x <= 1.0;
             lues.push_back (static_cast<float> (x));
         }
+        if (! ok || lues.size() != valeursDuRole (r).size()) // un reglage ajoute depuis : la reference du moment reste
+            continue;
         const juce::ScopedLock v (verrouEmplacements);
-        auto& ref = references[static_cast<size_t> (r)];
-        if (ok && lues.size() == ref.valeurs.size()) // un reglage ajoute depuis : la reference reste celle du moment
-            ref.valeurs = lues;
+        auto& ref = references[static_cast<size_t> (e)][static_cast<size_t> (r)];
+        ref.valeurs = lues;
         ref.nom = voix.getProperty ("nom", {}).toString().substring (0, 120);
+        const auto m = voix.getProperty ("motif", -1.0);
+        ref.motif = static_cast<double> (m) >= 0.0 && static_cast<double> (m) <= 1.0 ? static_cast<float> (static_cast<double> (m)) : ref.motif;
     }
     emplacementReference = -1; // la partie relue sera notee a la premiere minuterie, sans reprise
 }

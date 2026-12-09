@@ -240,6 +240,7 @@ public:
     bool ajouterPartie (int apresRang, int emplacement);
     bool supprimerPartie (int rang);
     bool formeModifiee() const;
+    bool formeHorsBase() const;             // la suite n'est plus celle de la base (rechoisir la forme la remet)
     juce::String nomFormeCourante() const;  // la forme rappelee (sous-preset), sinon celle de la base
     juce::String texteMenuForme() const;    // "Couplet-refrain" ou "Couplet-refrain (modifié)"
     /** Sous-presets utilisateur : un fichier .compost du dossier des presets, portee "forme" (presetForme) ou un role.
@@ -258,7 +259,11 @@ private:
         juce::String nom;           // sous-preset rappele ou sauve ; vide : le motif
         float motif = -1.0f;        // valeur normalisee du reglage du menu a la prise
     };
-    std::array<Reference, compost_plugin::nbRoles> references; // fil de message (et l'etat, sous verrouEmplacements)
+    // Une reference par partie (emplacement) et par role : revenir sur une partie retrouve son "(modifié)". Fil de message
+    // (et l'etat), sous verrouEmplacements.
+    std::array<std::array<Reference, compost_plugin::nbRoles>, 8> references;
+    Reference& referenceDe (int role) { return references[static_cast<size_t> (juce::jlimit (0, 7, emplacementCourant()))][static_cast<size_t> (role)]; }
+    const Reference& referenceDe (int role) const { return references[static_cast<size_t> (juce::jlimit (0, 7, emplacementCourant()))][static_cast<size_t> (role)]; }
     std::vector<float> valeursDuRole (int role) const;
     int emplacementReference = -1; // la partie dont les references ont ete prises (une autre partie : reprises)
     std::vector<int> suitePerso; // sous verrouEmplacements ; vide : la suite de la base
@@ -266,7 +271,7 @@ private:
     std::vector<int> suiteReference; // la suite du sous-preset de forme rappele (vide : celle de la base)
     int formeDeReference = -1;
     juce::String nomFormeReference;
-    std::uint32_t versionSuite = 0;
+    std::atomic<std::uint32_t> versionSuite { 0 };
     mutable std::uint32_t versionSuiteVue = 0;
     std::vector<int> suiteDeBase (int numero) const;
     void ecrireSousPresets (juce::ValueTree& state) const;

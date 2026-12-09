@@ -13778,6 +13778,27 @@ void etapeCD()
         poser (p, "arpege_ordre", 2.0f);
         p.suivreReferences();
         ok = ok && ! p.voixModifiee (partieArpege) && ! p.texteMenuVoix (partieArpege).endsWith (suffixe);
+        // Relecture CD : chaque partie a ses references ; revenir sur une partie retrouve son "(modifié)" ; un pupitre jamais.
+        int numero = -1;
+        for (int k = 1; k <= PluginProcessor::formeMax && numero < 0; ++k)
+            if (const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), k); f != nullptr && compost::planForme (*f).emplacements.size() >= 3)
+                numero = k;
+        p.choisirForme (numero);
+        p.suivreReferences();
+        poser (p, "arpege_octaves", 4.0f);
+        p.suivreReferences();
+        const bool avant = p.voixModifiee (partieArpege);
+        int autre = 1;
+        while (autre < static_cast<int> (p.planDeForme().suite.size()) && p.planDeForme().suite[static_cast<size_t> (autre)] == p.planDeForme().suite[0])
+            ++autre;
+        p.choisirPartie (autre);
+        p.suivreReferences();
+        const bool ailleurs = p.voixModifiee (partieArpege);
+        p.choisirPartie (0);
+        p.suivreReferences();
+        ok = ok && avant && ! ailleurs && p.voixModifiee (partieArpege);
+        poser (p, "mode", 1.0f);
+        ok = ok && ! p.voixModifiee (partieArpege);
         verifier (ok, "etape CD : une voix modifiee dit \"(modifié)\" ; un autre motif la remet a zero", nom);
     }
 
@@ -13890,7 +13911,7 @@ void etapeCD()
         bool indices = true;
         for (const int x : plan.suite)
             indices = indices && x >= 0 && x < static_cast<int> (plan.emplacements.size());
-        ok = ok && masque (s2) >= 0 && indices && ! s2.voixModifiee (partieAccords);
+        ok = ok && masque (s2) == 0 && indices && ! s2.voixModifiee (partieAccords);
         verifier (ok, "etape CD : etat d'avant CD et etat abime (lecture tolerante)");
     }
 

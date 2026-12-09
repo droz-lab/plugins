@@ -718,7 +718,7 @@ bool PluginProcessor::sauverSousPreset (int portee, juce::String& nom, juce::Str
     auto base = forme ? nomFormeCourante() : nomSousPreset (portee);
     if (const int i = base.indexOf (suffixe); i > 0)
         base = base.substring (0, i);
-    base = base.trim();
+    base = base.trim().substring (0, 60); // le nom du fichier tient (80 au plus) avec " (modifié) 99"
     if (base.isEmpty())
         base = forme ? utf8 ("Forme") : nomDeLaPortee (portee);
     const auto dossier = dossierPresets();

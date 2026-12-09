@@ -1332,7 +1332,7 @@ const compost::PlanForme& PluginProcessor::planDeForme() const
     const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
     if (numero != formeDuPlan || versionSuite != versionSuiteVue)
     {
-        versionSuiteVue = versionSuite;
+        versionSuiteVue = versionSuite.load();
         const auto& base = compost_plugin::baseEmbarquee();
         const auto* f = compost::formeDeNumero (base, numero);
         if (f == nullptr)

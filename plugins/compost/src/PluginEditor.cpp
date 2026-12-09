@@ -262,7 +262,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     forme.onChange = [this]
     {
         // Etape CD : la meme forme rechoisie quand elle est modifiee la remet comme dans la base.
-        if (const int id = forme.getSelectedId(); id > 0 && (id - 1 != valeur (processor, "forme") || processor.formeModifiee()))
+        if (const int id = forme.getSelectedId(); id > 0 && (id - 1 != valeur (processor, "forme") || processor.formeHorsBase()))
         {
             processor.choisirForme (id - 1);
             parties.actualiser();

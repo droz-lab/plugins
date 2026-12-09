@@ -39,10 +39,14 @@ void MenuSousPresets::showPopup()
         options = juce::PopupMenu::Options().withTargetComponent (this);
     const int n = LookCompost::colonnesPour (articles);
     options = options.withMinimumNumColumns (n).withMaximumNumColumns (n);
+    menu.setLookAndFeel (&getLookAndFeel());
     juce::Component::SafePointer<MenuSousPresets> moi (this);
     menu.showMenuAsync (options, [moi] (int r)
     {
-        if (moi == nullptr || r == 0)
+        if (moi == nullptr)
+            return;
+        moi->hidePopup(); // comme juce::ComboBox : le menu se rouvre ensuite (relecture CD)
+        if (r == 0)
             return;
         if (r >= idExtras)
         {
@@ -108,7 +112,9 @@ void PluginEditor::construireSousPresets()
     ajoutPartie.onClick = [this]
     {
         juce::Component::SafePointer<PluginEditor> moi (this);
-        menuAjoutPartie().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ajoutPartie), [moi] (int r)
+        auto menu = menuAjoutPartie();
+        menu.setLookAndFeel (&getLookAndFeel());
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ajoutPartie), [moi] (int r)
         {
             if (moi != nullptr && r > 0)
                 moi->choisirDansMenuParties (r);
