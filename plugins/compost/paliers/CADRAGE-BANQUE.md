@@ -120,7 +120,8 @@ house, techno, goa et psytrance (Raveform, P pour la forme ; le son des FX est I
 
 ## 6. Questions pour Fx
 
-Recommandee en premier. Aussi posees dans la boucle (Telegram).
+Recommandee en premier. Aussi posees dans la boucle (Telegram). Reponses de Fx du 09/12 : 1 c, 2 b, 3 b, 4 b, 5 a
+(detail dans `CHAINE-8.md`, elles font foi pour CE2).
 
 1. Combien de presets principaux ?
    a. les 22 (15 esthetiques et 7 variantes) (recommande)

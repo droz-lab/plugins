@@ -8507,7 +8507,19 @@ void etapeAF()
                 b.regler ("rythme_harmonique", 1.0f);
                 b.regler ("accords_ornement", static_cast<float> (type));
                 b.regler ("accords_ornements", 1.0f);
+                // Transport arrete d'abord : les blocs voient les reglages et la composition qu'ils demandent finit avant la
+                // lecture (sous Windows, une composition demandee au premier bloc arrivait pendant la lecture et changeait
+                // le clip joue : 65 notes au lieu de 75, par moments).
+                b.tete.lecture = false;
+                for (int i = 0; i < 4; ++i)
+                    b.bloc();
                 b.plugin->chef().attendre (20000);
+                b.bloc();
+                b.plugin->chef().attendre (20000);
+                b.evenements.clear();
+                b.total = 0;
+                b.position = 0;
+                b.tete.lecture = true;
                 const auto t = b.plugin->chef().derniere();
                 const double mesure = 4.0;
                 const double cycle = t.cases * noiresParCase (t, mesure);
