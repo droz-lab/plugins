@@ -10697,7 +10697,7 @@ void etapeBA1()
         editeur->releverTaille();
         ok = ok && editeur->menuTaille().getSelectedId() == 7;
         ecrire (*ed, "compost-ba1-chef-150.png", 1.0f);
-        editeur->menuTaille().setSelectedId (2); // 67 % par le menu
+        editeur->menuTaille().setSelectedId (2, juce::sendNotificationSync); // 67 % par le menu
         ok = ok && std::abs (editeur->echelle() - 0.67f) < 0.01f;
         editeur->choisirEchelle (1.0f);
         verifier (ok, "etape CB : Taille en menu (50, 67, 75, 85, 100, 125, 150, 200 %), le pourcentage entre deux paliers");
@@ -10855,7 +10855,7 @@ void etapeBA2()
         ecrire (*ed, "compost-ba2-chef-100.png", 2.0f);
         // Etape BA4 : batterie en notation standard, aucune tete qui en touche une autre ; mesures de la partition.
         const auto* rb = geo.rangeeDe (partieBatterie);
-        verifier (rb != nullptr && cycle.batterieDessinee > 0 && cycle.chevauchementsBatterie == 0 && rb->ecart >= 6.0f,
+        verifier (rb != nullptr && cycle.batterieDessinee > 0 && cycle.chevauchementsBatterie == 0 && rb->ecart >= geo.interligne, // etape CB : a la hauteur des autres voix (6 avant)
                   "etape BA4 : batterie en notation standard, sans chevauchement",
                   juce::String (cycle.batterieDessinee) + " frappes, " + juce::String (cycle.chevauchementsBatterie) + " chevauchements");
         std::printf ("  MESURE etape BA4 : partition %d px, interligne %.2f, case %.0f px, batterie %.1f\n", cycle.getHeight(),

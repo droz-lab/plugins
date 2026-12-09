@@ -1650,7 +1650,7 @@ void PluginEditor::releverTonalite()
                                              "d'abord une Tonalité voisine.");
     if (passage.getTooltip() != bullePassage)
         passage.setTooltip (bullePassage);
-    const auto textePassage = utf8 (module ? "Passage" : "Passage : sans changement de ton");
+    const auto textePassage = utf8 (module ? "Passage" : "Passage (sans)");
     for (auto& l : libelles)
         if (l.controle == &passage && l.texte != textePassage)
         {
