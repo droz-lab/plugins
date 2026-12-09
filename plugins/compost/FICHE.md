@@ -6,7 +6,7 @@ Regles et exemples : docs/METHODE.md. Le controle Verdict refuse une fiche absen
 Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
-Cette fiche decrit Compost tel qu'il est (version 0.1.49, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
+Cette fiche decrit Compost tel qu'il est (version 0.1.50, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
 harmonique, un chef qui compose avec le moteur (`moteur/`, base `savoir/`) et des pupitres qui jouent chacun un role
 de sa table, cales sur l'hote. `paliers/` et `DECISIONS.md` font foi pour la cible. Ce que chaque version a change :
 `FICHE-HISTORIQUE.md` (0.0.3 a 0.1.21), puis `NOTES.md` et les journaux `JOURNAL-ETAPES-*.md` ; le detail des tests de
@@ -189,6 +189,24 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   ou en "Tous les roles". Export (ligne de commande, `"contrechant": { "jeu", "place", "contraire" }` dans `roles`) : une
   piste Contrechant au canal 6 ; pas de partie MusicXML ni de messages de controle (choix fait). Mesures avant / apres :
   `recettes/ecoute/mesures-ao.md`.
+- FX / Transitions (etape CF, 0.1.50, moteur 0.37.0, R1 de Fx du 09/12 ; regles `fx-passage`, `fx-montee`, `fx-impact`,
+  `fx-retombee`, `fx-egal`, `fx-frappes`) : huitieme role, canal 8, des frappes calees sur la forme. Chaque partie regarde
+  celle d'avant et celle d'apres dans la suite de la forme (la forme repart du debut apres la derniere ; la Boucle est sa
+  propre voisine) ; l'ecart d'energie de leurs profils (regle `forme-profil`, seuil 0,1) dit le passage : montee vers une
+  partie plus forte (couplet -> refrain, montee -> drop, break -> montee), retombee vers une plus faible (drop -> break),
+  sinon egal. Frappes, une hauteur par effet (premiers pads d'un Drum Rack) : 36 Impact, 37 Coup inverse, 38 Roulement,
+  39 Montee, 40 Bruit montant, 41 Bruit descendant. Jeu Discret : coup inverse sur la derniere mesure avant une partie
+  plus forte (il finit sur son premier temps) et impact a son entree. Transitions (defaut) : en plus, un bruit montant sur
+  les dernieres mesures (reglage Montee : 1, 2, 4, 8 ; une partie Montee entiere), un bruit descendant sur les deux
+  premieres mesures d'une partie plus faible, un coup inverse leger (force 72) entre deux parties egales. Plein : en plus,
+  une montee tenue, un roulement qui double de vitesse a chaque quart de la montee (noires, croches, doubles, triples ;
+  force de 50 a 115, huit mesures au plus) et un crash de bruit de quatre mesures apres l'impact. Courbe (CC 74 par defaut,
+  reglage Courbe : Aucune, 74, 1, 11, 7, 71) : 0 hors des rampes, de 0 a 127 pendant une montee (en x^2), 0 sur l'impact,
+  de 127 a 0 pendant un bruit descendant ; grille d'un 32e de noire comme les messages (etape AK) ; revient a 0 a l'arret.
+  Forces telles quelles (pas de nuance par la tension ni de swing). Toujours calculees : une piste FX (reglage `fx`, menu
+  "joue" ou device Max) ou "Tous les roles" les joue. Export (ligne de commande, `"fx": { "jeu", "montee", "cc" }` dans
+  `roles`, sur les sections de la recette et leur `partie`) : une piste FX au canal 8 avec sa courbe ; rapport. Mesures
+  avant / apres : `recettes/ecoute/mesures-cf.md`.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -234,6 +252,11 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | contrechant_jeu | Contrechant : jeu (menu sous le nom de la voix, curseur dans le panneau de sa roue, etape CC) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (choix fait) |
 | contrechant_place | Place (crans, en facade du Contrechant) | Dessous, Dessus | Dessous | Etape AO (regle `contrechant-registre`). Dessous : vers une octave sous la melodie, en fond. Dessus : au-dessus d'elle (descant). Jamais de l'autre cote de la melodie a une attaque |
 | contrechant_contraire | Contraire (curseur, en facade du Contrechant) | 0 a 100 % | 60 % | Etape AO (regle `contrechant-mouvement`). Poids du mouvement contraire face a la melodie (quand elle monte, il descend). Mesure : 83 % de mouvements contraires a 60 % (34 % pour la voix haute des accords) |
+| fx | Joue les FX | Eteint, Allume | Eteint | Etape CF (0.1.50). Allume : la piste joue les FX (canal 8), quel que soit `partie` ; `batterie`, `nappe`, `contrechant` et `fx` s'excluent, un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix FX du device Max (113e reglage). En fin de liste |
+| muet_fx | Muet FX | Joue, Muet | Joue | Etape CF. Les FX se taisent (et leur courbe revient a 0) ; haut-parleur de leur portee. Un etat d'avant les garde muets et sans portee |
+| fx_jeu | FX : jeu (menu sous le nom de la voix, curseur dans le panneau de sa roue) | Discret, Transitions, Plein | Transitions | Etape CF (regles `fx-montee`, `fx-impact`, `fx-retombee`, `fx-egal`). Pose par la banque principale (18 presets sur 45 jouent des FX, les autres les coupent). Suivi par les pupitres, hors emplacements |
+| fx_montee | Montee (crans, en facade des FX) | 1, 2, 4, 8 mesures | 4 | Etape CF (regle `fx-montee`). Longueur de la montee avant une partie plus forte ; une partie Montee de la forme en est une entiere |
+| fx_courbe | Courbe (crans, en facade des FX) | Aucune, 74, 1, 11, 7, 71 | 74 | Etape CF. Le CC de la courbe des FX au canal 8 (Aucune : pas de CC) |
 | accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.44, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
 | micro_sortie | Sortie micro-tonale (Preferences, chef et pupitre) | MPE, Molette par canal | MPE | Etape BH. Sans effet en Tempere. MPE : une note par canal membre (2 a 16) et sa molette (+/-48). Molette par canal : canal du role, molette +/-2 ; juste pour une ligne, les notes tenues ensemble au plus pres. Propre a l'instance, jamais dans un preset. Dernier reglage |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
@@ -450,9 +473,10 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   place garde la date (les notes restent a leur moment). Fond Noir par defaut, Papier en option (Preferences,
   "Partition" ; garde dans l'etat, `partition_papier`). Les notes de chaque voix restent dans sa rangee (decoupe).
 - Voix (etape BA2) : ordre par registre, l'aigu en haut (Melodie, Contrechant, Arpege, Accords, Nappe, Basse, puis
-  Batterie), le meme pour les portees, le bandeau des voix et le menu Joue. Une couleur par voix, la meme partout (point
+  Batterie, puis FX depuis CF), le meme pour les portees, le bandeau des voix et le menu Joue. Une couleur par voix, la meme partout (point
   et nom de la portee, notes, titre de sa colonne de motif) : Accords bleu ciel, Basse violet, Arpege turquoise, Melodie
-  jaune, Nappe vert, Contrechant lavande, Batterie rose (couleurs de pistes de droz::ui ; plus sombres sur papier).
+  jaune, Nappe vert, Contrechant lavande, Batterie rose (couleurs de pistes de droz::ui ; plus sombres sur papier) ; FX
+  gris (le gris de droz::ui : les huit couleurs de pistes sont prises).
   Devant chaque nom : la croix qui retire la voix (chef) ; apres : M (muet, plein orange quand muet) et S (solo : elle
   seule sonne, les autres voix posees passent en muet ; reclic : toutes rejouent). "+ Ajouter une voix" sous la derniere.
   Le bouton Clip au bout de chaque portee (ouverte ou repliee), plus dans le bandeau des voix. Sur un chef, clic sur le
@@ -547,6 +571,11 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   et ses options dessous (reglages des roles trop etroits, repris en BA3). Les intitules sont centres au-dessus partout.
 - Menus (etape BA1) : un menu de plus de 10 choix s'ouvre en colonnes (une par dizaine, 6 au plus, remplies colonne par
   colonne : motifs, jeux de basse, rythmes, modes, formes) ; chaque menu garde sa fleche (droz::ui).
+- FX (etape CF, 0.1.50) : leur portee sous la Batterie, la meme portee rythmique (cinq lignes, cle de batterie), chaque
+  effet a la place d'un instrument : Impact au kick (hampe en bas), Roulement a la caisse claire, Bruit descendant au tom
+  aigu, Montee a la ride, Bruit montant au charley ouvert (un rond), Coup inverse au crash ; une partie sans FX le dit
+  sur sa portee. Menu des trois jeux sous le nom ; en facade du panneau de sa roue : Montee, Courbe. Le selecteur montre
+  les FX de la case comme des frappes. "FX" dans le menu "joue", la page de macros Motifs (8e macro) et le device Max.
 - Contrechant (etape AO, 0.1.33) : sa portee juste sous celle de la Melodie (retiree par "x", remise par "+ Ajouter un
   role") ; sa colonne dans le bandeau des motifs (jusqu'a 0.1.47 ; depuis CC son menu sous son nom) ; ses reglages en
   facade : Place, Contraire ; ses voyants du critique sur sa portee. "Contrechant" dans le menu "joue" de l'en-tete. Les
@@ -946,6 +975,18 @@ listes, bouton "±" a droite des cases ; pupitre sans cadenas. Test XM adapte (p
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
 
+Etape CF (0.1.50, `etapeCF`, tests moteur "fx" et `compost_moteur_fx_mesures`) : passages lus sur l'energie ; forme
+electro (4 montees, 2 retombees, 4 impacts) ; impact au premier temps de chaque drop, coup inverse qui finit dessus,
+partie Montee entiere, montee bornee a sa partie ; courbe a 0 hors montee, au sommet juste avant le drop, 0 sur
+l'impact, qui retombe au break ; Plein (roulement 4 / 8 / 16 / 32 par quart, force qui monte, montee tenue, crash de
+bruit) ; Discret (inverses et impacts seuls, sans courbe) ; Boucle seule ; fin du morceau ; recette `roles.fx` (lue,
+refusee hors bornes, export canal 8 notes et CC, rapport, cc 0 sans courbe) ; deterministe. Plugin : cinq reglages en fin
+de liste (fx au 113e), suivis, hors emplacements, etat (et etat d'avant : muets, sans portee), quatre roles exclusifs,
+table calee sur les voisines, canal 8 seul et CC 74 qui monte, blocs de 512 et 97, aucune note pendue, courbe a 0 a
+l'arret, aucune allocation, Tous les roles et muet, clip (frappes et courbe), portee sous la batterie sans chevauchement,
+device Max. Mesures (toutes les formes de la base) : `recettes/ecoute/mesures-cf.md`. Ecoute :
+`recettes/ecoute/mp3/cf-fx-transitions.mp3`.
+
 Etape CE2 (0.1.46, `etapeCE2`, test moteur `compost_repertoire`) : 45 presets principaux embarques, 15 esthetiques
 (trois au moins chacune), crans 1 a 45 par tempo croissant, identifiants uniques, 5 familles ; chacun se pose sur un chef
 (reglages gouvernes, poids, muets, forme, grille relue) ; salsa avec le patron bossa et la batterie jouee ; psytrance,
@@ -1025,6 +1066,13 @@ DECISIONS.md).
    b) les 23 presets ajoutes en CE2 (liens I `claude-ce2` : tonalites, grilles, tempos sans source) a juger a l'oreille ;
    c) le blues en 7 accords, sans le IV de la mesure 2 (cycle de 8 cases au plus) ; d) afrobeat avec la batterie funk,
    ska avec la batterie rock simple (aucun patron propre dans la base).
+
+20. FX / Transitions (CF, R1) : SUPPOSE : a) passages lus sur l'energie des profils des parties (seuil 0,1), frappes 36
+   a 41 pour un Drum Rack d'effets, CC 74 par defaut, Transitions par defaut, couleur grise ; b) a regler a l'oreille.
+   Pas encore : echos et envois de delai, coupures (tout sauf la batterie avant le refrain), descente de 808, balayage
+   toutes les 8 mesures dans une longue partie (idees du champ `fx` du repertoire : les presets concernes laissent les FX
+   muets). Sur une instance neuve, les FX sont poses et sonores en "Tous les roles" comme la nappe et le contrechant
+   (question 4). Pas de partie MusicXML ni de retouche glissee pour les FX.
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).
