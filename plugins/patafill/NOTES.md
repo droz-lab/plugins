@@ -125,6 +125,9 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
     `fichierPreset` garde dans l'etat du projet, jamais dans un preset (le depot est public : pas de chemin
     perso dans un fichier partage) ; precedent / suivant compare le fichier, plus le nom.
   - Interface : ? et disquette dans l'en-tete, a droite du de ; explorateur du kit sans colonne Misc.
+  - Piege Windows : un `PluginProcessor` pese plusieurs centaines de Ko (4 fills, lecteur) ; six sur la pile des
+    tests (fonctions inlinees dans main) depassaient le 1 Mo de pile de Windows (SegFault seulement la-bas). Les
+    tests les creent sur le tas ; verifie en local avec `ulimit -s 1024`.
   - Pieges : sous Linux, `PropertiesFile` range `Droz/Patafill/patafill.settings` dans `~/Droz/...`, pas dans
     `~/.config` (captures : la visite s'affichait). La capture du menu des presets ne marche pas hors ecran.
   - Tests : `Patafill_tests` 0 echec (nouveaux : accents des ratchets, Misc, sons max 1, de sur selection,

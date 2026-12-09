@@ -508,7 +508,8 @@ void testRendu (const juce::File& dossier)
         // Vague 5 : chaque preset d'usine, tel que le plugin le joue (chaine master du preset), et un fill a
         // ratchets dont les repetitions ont leurs accents (decrescendo) contre le meme fill sans.
         {
-            PluginProcessor pp;
+            auto ppTas = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows (1 Mo) est trop petite
+            auto& pp = *ppTas;
             const auto noms = PluginProcessor::presetsUsine();
             for (int i = 1; i < noms.size(); ++i)
                 if (pp.chargerPresetUsine (i))
@@ -571,7 +572,8 @@ void testEtat()
 {
     std::printf ("Etat du projet\n");
     // Un son ajoute (pas d'usine) revient apres sauvegarde / rechargement, audio compris (FLAC 24 bits).
-    PluginProcessor a;
+    auto aTas = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows (1 Mo) est trop petite
+    auto& a = *aTas;
     juce::AudioBuffer<float> son (2, 4800);
     for (int i = 0; i < 4800; ++i)
     {
@@ -591,7 +593,8 @@ void testEtat()
     juce::MemoryBlock etat;
     a.getStateInformation (etat);
 
-    PluginProcessor b;
+    auto bTas = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows (1 Mo) est trop petite
+    auto& b = *bTas;
     b.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
     bool memeAudio = false;
     if (b.pool().nb() == nb)
@@ -608,7 +611,8 @@ void testEtat()
     // Preset sans pool : les reglages vont aux sons de meme nom, le pool ne change pas.
     const auto preset = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("patafill_test.patafill");
     a.sauverPreset (preset, false);
-    PluginProcessor c;
+    auto cTas = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows (1 Mo) est trop petite
+    auto& c = *cTas;
     const int nbAvant = c.pool().nb();
     verifie (c.chargerPreset (preset) && c.pool().nb() == nbAvant, "preset sans pool : le pool reste");
     preset.deleteFile();
@@ -831,7 +835,8 @@ void testMaster()
         verifie (regles && memes && pitch0 == 0.0f, "Random effets : regles, chaos 0 neutre, deterministe");
     }
     {
-        PluginProcessor pp;
+        auto ppTas = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows (1 Mo) est trop petite
+        auto& pp = *ppTas;
         pp.definirOrdreEffets (0x801234567ull);
         pp.effetsAuHasard();
         pp.effetsAuDepart();
@@ -1256,7 +1261,8 @@ void testVague5()
 
     // De d'une courbe avec une selection : seuls les pas selectionnes changent.
     {
-        PluginProcessor pp;
+        auto ppTas = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows (1 Mo) est trop petite
+        auto& pp = *ppTas;
         auto f = std::make_unique<pf::Fill> (pp.fillCourant());
         for (int i = 0; i < f->nbAccents; ++i)
             f->accents[i] = 0.5f;
@@ -1281,7 +1287,8 @@ void testVague5()
         const auto noms = PluginProcessor::presetsUsine();
         juce::StringArray categories;
         bool lus = noms.size() > 1;
-        PluginProcessor pp;
+        auto ppTas = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows (1 Mo) est trop petite
+        auto& pp = *ppTas;
         for (int i = 1; i < noms.size(); ++i)
         {
             categories.addIfNotAlreadyThere (PluginProcessor::categorieUsine (i));
