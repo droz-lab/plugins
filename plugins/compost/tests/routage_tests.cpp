@@ -11048,7 +11048,7 @@ void etapeBA3()
         for (int i = 0; i < editeur->bandeParties().nbCases(); ++i) // chaque case a au moins la largeur de son nom
             ok = ok && editeur->bandeParties().zoneCase (i).getWidth() + 1 >= juce::roundToInt (editeur->bandeParties().largeurNaturelle (i));
         verifier (ok, "etape BA3 : ligne Morceau (tonalite, progression, presets, de) puis ligne Parties (forme a gauche, cases entieres, Enchainer), partition pleine largeur",
-                  prog.toString() + " / " + parts.toString() + " / " + zone (cycle).toString());
+                  prog.toString() + " / " + parts.toString() + " v" + juce::String (editeur->bandeParties().largeurVoulue()) + " / " + zone (cycle).toString());
         ecrire (*ed, "compost-ba3-chef-100.png", 2.0f);
     }
 
@@ -13710,6 +13710,380 @@ void etapeCC()
     }
 }
 
+// Etape CD (CHAINE-8.md : R5, R3 et les cadenas de R4) : cadenas par role, voix et forme "(modifié)", sous-presets
+// utilisateur (case vide a la disquette), parties ajoutees ou supprimees, page Motifs des macros. Allers-retours.
+void etapeCD()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto norme = [] (PluginProcessor& p, const char* id) { return p.apvts.getParameter (id)->getValue(); };
+    const auto poser = [] (PluginProcessor& p, const char* id, float v)
+    {
+        auto* x = p.apvts.getParameter (id);
+        x->beginChangeGesture();
+        x->setValueNotifyingHost (x->convertTo0to1 (v));
+        x->endChangeGesture();
+    };
+    const auto suffixe = juce::String::fromUTF8 (" (modifié)");
+    const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("compost-cd-" + juce::String (juce::Random::getSystemRandom().nextInt (1000000)));
+    dossier.deleteRecursively();
+
+    // 1. Cadenas : un role verrouille garde motif, reglages propres et muet quand un preset principal se pose ; les autres
+    // changent. Garde dans l'etat, propre a l'instance (pas dans un preset de tous les roles).
+    {
+        Banc banc;
+        auto& p = *banc.plugin;
+        p.chef().attendre (20000);
+        p.verrouillerRole (partieBasse, true);
+        poser (p, "basse_jeu", 3.0f);
+        poser (p, "basse_approche", 1.0f);
+        poser (p, "muet_basse", 1.0f);
+        const float jeu = norme (p, "basse_jeu"), approche = norme (p, "basse_approche");
+        int gardes = 0, poses = 0, accordsChanges = 0;
+        float motifAvant = norme (p, "motif");
+        const int n = static_cast<int> (PluginProcessor::banquePrincipale().size());
+        for (int k = 0; k < n; k += 4)
+        {
+            juce::String e;
+            if (! p.poserPrincipal (k, e))
+                continue;
+            ++poses;
+            gardes += norme (p, "basse_jeu") == jeu && norme (p, "basse_approche") == approche && norme (p, "muet_basse") > 0.5f ? 1 : 0;
+            accordsChanges += norme (p, "motif") != motifAvant ? 1 : 0;
+            motifAvant = norme (p, "motif");
+        }
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+        juce::String e;
+        const auto tous = p.textePreset ("t", PluginProcessor::presetTous, e);
+        verifier (poses >= 10 && gardes == poses && accordsChanges >= 5 && q.roleVerrouille (partieBasse) && ! q.roleVerrouille (partieAccords)
+                      && ! tous.contains ("cadenas="),
+                  "etape CD : cadenas, la basse verrouillee garde son jeu, son approche et son muet ; les accords changent ; gardes dans l'etat, pas dans un preset",
+                  juce::String (gardes) + " / " + juce::String (poses) + ", accords " + juce::String (accordsChanges));
+    }
+
+    // 2. "(modifié)" : un reglage propre de la voix s'ecarte de sa reference ; changer de motif reprend la reference.
+    {
+        Banc banc;
+        auto& p = *banc.plugin;
+        for (int r = 0; r < nbRoles; ++r)
+            p.prendreReference (r);
+        const auto nom = p.texteMenuVoix (partieArpege);
+        bool ok = ! p.voixModifiee (partieArpege) && ! nom.endsWith (suffixe);
+        poser (p, "arpege_octaves", 3.0f);
+        p.suivreReferences();
+        ok = ok && p.voixModifiee (partieArpege) && p.texteMenuVoix (partieArpege) == nom + suffixe && ! p.voixModifiee (partieBasse);
+        poser (p, "arpege_ordre", 2.0f);
+        p.suivreReferences();
+        ok = ok && ! p.voixModifiee (partieArpege) && ! p.texteMenuVoix (partieArpege).endsWith (suffixe);
+        verifier (ok, "etape CD : une voix modifiee dit \"(modifié)\" ; un autre motif la remet a zero", nom);
+    }
+
+    // 3. Sous-presets d'une voix : la case vide sauve "<nom> (modifié)" (numerote ensuite), le rappel remet les reglages, le
+    // menu Preset de l'en-tete garde son nom. Aller-retour par fichier.
+    {
+        Banc banc;
+        auto& p = *banc.plugin;
+        p.choisirDossierPresets (dossier);
+        for (int r = 0; r < nbRoles; ++r)
+            p.prendreReference (r);
+        p.nommerPresetCourant ("Mon morceau");
+        poser (p, "arpege_octaves", 3.0f);
+        poser (p, "arpege_gate", 40.0f);
+        const float oct = norme (p, "arpege_octaves"), gate = norme (p, "arpege_gate");
+        juce::String nom, e, nom2;
+        bool ok = p.sauverSousPreset (partieArpege, nom, e) && nom.endsWith (suffixe) && ! p.voixModifiee (partieArpege)
+                  && p.texteMenuVoix (partieArpege) == nom;
+        poser (p, "arpege_octaves", 1.0f);
+        poser (p, "arpege_gate", 80.0f);
+        ok = ok && p.voixModifiee (partieArpege) && p.sauverSousPreset (partieArpege, nom2, e) && nom2 == nom + " 2";
+        const auto liste = p.sousPresets (partieArpege);
+        ok = ok && liste.size() == 2 && p.sousPresets (partieBasse).empty() && p.sousPresets (PluginProcessor::presetForme).empty();
+        const PluginProcessor::Preset* premier = nullptr;
+        for (const auto& x : liste)
+            if (x.nom == nom)
+                premier = &x;
+        ok = ok && premier != nullptr && p.rappelerSousPreset (*premier, e) && std::abs (norme (p, "arpege_octaves") - oct) < 1.0e-5f
+             && std::abs (norme (p, "arpege_gate") - gate) < 1.0e-5f && ! p.voixModifiee (partieArpege)
+             && p.texteMenuVoix (partieArpege) == nom && p.presetCourant() == "Mon morceau";
+        // Le menu Preset de l'en-tete les liste dans les presets de l'arpege (les memes fichiers que l'etape BF).
+        int dansMenu = 0;
+        for (const auto& x : p.presetsUtilisateur())
+            dansMenu += x.portee == partieArpege ? 1 : 0;
+        verifier (ok && dansMenu == 2, "etape CD : sous-preset d'une voix, sauve d'un clic \"(modifié)\", numerote, rappele tel quel",
+                  nom + " / " + nom2 + " " + e);
+    }
+
+    // 4. Parties : ajouter, supprimer, "(modifié)", sous-preset de forme (aller-retour), pas sur la Boucle ; etat.
+    {
+        Banc banc;
+        auto& p = *banc.plugin;
+        p.chef().attendre (20000);
+        p.choisirDossierPresets (dossier);
+        int numero = -1;
+        for (int k = 1; k <= PluginProcessor::formeMax && numero < 0; ++k)
+            if (const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), k); f != nullptr && compost::planForme (*f).suite.size() >= 4
+                && compost::planForme (*f).emplacements.size() >= 3)
+                numero = k;
+        p.choisirForme (0);
+        bool ok = ! p.ajouterPartie (0, 0) && ! p.formeModifiee(); // la Boucle
+        p.choisirForme (numero);
+        const auto base = p.planDeForme().suite;
+        const auto nomBase = p.texteMenuForme();
+        ok = ok && ! p.formeModifiee() && p.ajouterPartie (0, 2) && p.planDeForme().suite.size() == base.size() + 1
+             && p.planDeForme().suite[1] == 2 && p.formeModifiee() && p.texteMenuForme() == nomBase + suffixe;
+        ok = ok && p.supprimerPartie (static_cast<int> (p.planDeForme().suite.size()) - 1) && p.supprimerPartie (0)
+             && p.planDeForme().suite.size() == base.size() - 1;
+        const auto perso = p.planDeForme().suite;
+        juce::String nom, e;
+        ok = ok && p.sauverSousPreset (PluginProcessor::presetForme, nom, e) && ! p.formeModifiee() && p.texteMenuForme() == nom;
+        // Etat : la suite changee et son nom reviennent.
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+        ok = ok && q.planDeForme().suite == perso && q.texteMenuForme() == nom && ! q.formeModifiee();
+        // Une autre forme oublie la suite ; le sous-preset la remet.
+        p.choisirForme (numero == 1 ? 2 : 1);
+        p.choisirForme (numero);
+        ok = ok && p.planDeForme().suite == base;
+        const auto formes = p.sousPresets (PluginProcessor::presetForme);
+        ok = ok && formes.size() == 1 && p.rappelerSousPreset (formes.front(), e) && p.planDeForme().suite == perso
+             && p.texteMenuForme() == nom && juce::roundToInt (p.apvts.getRawParameterValue ("forme")->load()) == numero;
+        // Il ne reste jamais moins d'une partie.
+        while (p.planDeForme().suite.size() > 1)
+            p.supprimerPartie (0);
+        ok = ok && ! p.supprimerPartie (0);
+        verifier (ok, "etape CD : parties ajoutees et supprimees, forme \"(modifié)\", sous-preset de forme et etat (allers-retours)",
+                  nomBase + " -> " + nom + " " + e);
+    }
+
+    // 5. Lecture tolerante : un etat d'avant CD (rien), un etat abime (suite illisible, cadenas hors plage).
+    {
+        PluginProcessor p;
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize()));
+        auto arbre = juce::ValueTree::fromXml (*xml);
+        for (const char* id : { "cadenas", "suite_perso", "suite_forme", "suite_ref", "suite_ref_forme", "suite_ref_nom" })
+            arbre.removeProperty (id, nullptr);
+        arbre.removeChild (arbre.getChildWithName ("REFERENCES"), nullptr);
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), vieux);
+        PluginProcessor q;
+        q.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        const auto masque = [] (PluginProcessor& x) { int v = 0; for (int r = 0; r < nbRoles; ++r) v |= x.roleVerrouille (r) ? 1 << r : 0; return v; };
+        bool ok = masque (q) == 0 && ! q.formeModifiee() && ! q.voixModifiee (partieAccords);
+        arbre.setProperty ("cadenas", 99999, nullptr);
+        arbre.setProperty ("suite_perso", "x,99,-3", nullptr);
+        arbre.setProperty ("suite_forme", 2, nullptr);
+        auto refs = juce::ValueTree ("REFERENCES");
+        refs.appendChild (juce::ValueTree ("VOIX").setProperty ("role", "accords", nullptr).setProperty ("valeurs", "nan,7", nullptr), nullptr);
+        arbre.appendChild (refs, nullptr);
+        juce::MemoryBlock blesse;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), blesse);
+        PluginProcessor s2;
+        s2.setStateInformation (blesse.getData(), static_cast<int> (blesse.getSize()));
+        const auto plan = s2.planDeForme();
+        bool indices = true;
+        for (const int x : plan.suite)
+            indices = indices && x >= 0 && x < static_cast<int> (plan.emplacements.size());
+        ok = ok && masque (s2) >= 0 && indices && ! s2.voixModifiee (partieAccords);
+        verifier (ok, "etape CD : etat d'avant CD et etat abime (lecture tolerante)");
+    }
+
+    // 6. Page Motifs des macros (R3) : sept macros, une par voix, dans l'ordre de leur curseur (du plus simple au plus dense).
+    {
+        Banc banc;
+        auto& p = *banc.plugin;
+        auto& m = p.lesMacros();
+        m.choisirPage (Macros::pageMotifs);
+        const auto& page = m.pageVue (Macros::pageMotifs);
+        juce::StringArray ids;
+        for (const auto& x : page.macros)
+            for (const auto& c : x.cibles)
+                ids.add (c.id);
+        bool ok = page.nom == "Motifs" && ids.size() == 7 && ids.contains ("motif") && ids.contains ("batterie_patron")
+                  && ids.contains ("basse_jeu") && ids.contains ("contrechant_jeu") && ids.contains ("nappe_motif")
+                  && ids.contains ("melodie_densite") && ids.contains ("arpege_ordre");
+        // La macro des accords (4e) parcourt l'echelle des motifs : 0 = le premier, 1 = le dernier, et chaque pas dans
+        // l'ordre de l'echelle.
+        const auto echelle = echelleDesMotifs (compost_plugin::baseEmbarquee());
+        auto* macro4 = p.apvts.getParameter ("macro_4");
+        std::vector<int> vus;
+        for (int k = 0; k <= 20; ++k)
+        {
+            macro4->beginChangeGesture();
+            macro4->setValueNotifyingHost (static_cast<float> (k) / 20.0f);
+            macro4->endChangeGesture();
+            m.suivre();
+            vus.push_back (juce::roundToInt (p.apvts.getParameter ("motif")->convertFrom0to1 (norme (p, "motif"))));
+        }
+        int dernier = -1;
+        bool monotone = true;
+        for (const int v : vus)
+        {
+            const auto it = std::find (echelle.begin(), echelle.end(), v);
+            const int pos = it == echelle.end() ? -1 : static_cast<int> (it - echelle.begin());
+            monotone = monotone && pos >= dernier;
+            dernier = pos;
+        }
+        ok = ok && ! echelle.empty() && vus.front() == echelle.front() && vus.back() == echelle.back() && monotone;
+        // Etat : la page et l'echelle des cibles gardees.
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+        ok = ok && q.lesMacros().page() == Macros::pageMotifs && q.lesMacros().macro (3).cibles.size() == 1
+             && q.lesMacros().macro (3).cibles[0].echelle;
+        verifier (ok, "etape CD : page Motifs des macros, un curseur de motif par voix, dans l'ordre de l'echelle ; etat",
+                  juce::String (static_cast<int> (echelle.size())) + " motifs");
+    }
+
+    // 7. Interface : cadenas au bout du menu de chaque voix (chef), case vide a la disquette dans chaque menu (active
+    // seulement si modifie), les sous-presets listes, le bouton des parties a droite des cases ; pupitre sans cadenas.
+    {
+        auto chef = std::make_unique<Banc>();
+        auto& p = *chef->plugin;
+        p.chef().attendre (20000);
+        for (int i = 0; i < 20; ++i)
+        {
+            chef->bloc();
+            p.synchroniserRoles();
+        }
+        p.rafraichirTableAffichee();
+        p.choisirDossierPresets (dossier);
+        for (int r = 0; r < nbRoles; ++r)
+            p.prendreReference (r);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        if (editeur == nullptr)
+        {
+            verifier (false, "etape CD : editeur");
+            return;
+        }
+        editeur->choisirEchelle (1.0f);
+        editeur->adapter();
+        editeur->cycleInterne().actualiser();
+        editeur->releverSousPresets();
+        juce::String trace;
+        int cadenas = 0, fautes = 0;
+        for (int r = 0; r < nbRoles; ++r)
+        {
+            auto& menu = editeur->menuDuRole (r);
+            auto& cad = editeur->cadenasDuRole (r);
+            if (! menu.isVisible())
+                continue;
+            cadenas += cad.isVisible() ? 1 : 0;
+            fautes += cad.getBounds().intersects (menu.getBounds()) || cad.getWidth() < 16 ? 1 : 0;
+        }
+        const auto chercher = [] (const juce::PopupMenu& menu, int id, bool& actif)
+        {
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                if (it.getItem().itemID == id)
+                {
+                    actif = it.getItem().isEnabled;
+                    return true;
+                }
+            return false;
+        };
+        bool actif = true;
+        bool ok = cadenas >= 5 && fautes == 0;
+        trace << (ok ? "1" : "0");
+        ok = ok && chercher (editeur->menuDuRole (partieArpege).menuComplet(), MenuSousPresets::idExtras, actif) && ! actif;
+        trace << (ok ? "1" : "0");
+        poser (p, "arpege_octaves", 3.0f);
+        editeur->releverSousPresets();
+        ok = ok && chercher (editeur->menuDuRole (partieArpege).menuComplet(), MenuSousPresets::idExtras, actif) && actif
+             && editeur->menuDuRole (partieArpege).getText().endsWith (suffixe);
+        trace << (ok ? "1" : "0");
+        // La disquette sauve ; le sous-preset apparait dans le menu (les deux de la section 3 aussi : meme dossier).
+        juce::String nom, e;
+        p.sauverSousPreset (partieArpege, nom, e);
+        editeur->releverSousPresets();
+        int articles = 0;
+        const auto menuArpege = editeur->menuDuRole (partieArpege).menuComplet();
+        for (juce::PopupMenu::MenuItemIterator it (menuArpege, true); it.next();)
+            articles += it.getItem().itemID > MenuSousPresets::idExtras ? 1 : 0;
+        ok = ok && articles == 3 && editeur->menuDuRole (partieArpege).getText() == nom;
+        trace << (ok ? "1" : "0");
+        // Le cadenas se ferme d'un clic.
+        editeur->cadenasDuRole (partieBasse).onClick();
+        ok = ok && p.roleVerrouille (partieBasse) && editeur->cadenasDuRole (partieBasse).getToggleState();
+        trace << (ok ? "1" : "0");
+        // Le bouton des parties, sur une forme a plusieurs parties : a droite des cases ; son menu ajoute apres la partie jouee.
+        int numero = 1;
+        for (int k = 1; k <= PluginProcessor::formeMax; ++k)
+            if (const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), k); f != nullptr && compost::planForme (*f).suite.size() >= 4)
+            {
+                numero = k;
+                break;
+            }
+        p.choisirForme (numero);
+        editeur->releverSousPresets();
+        editeur->adapter();
+        const auto zb = editeur->boutonParties().getBoundsInParent(), zp = editeur->bandeParties().getBoundsInParent();
+        const int avant = static_cast<int> (p.planDeForme().suite.size());
+        editeur->choisirDansMenuParties (1);
+        editeur->releverSousPresets();
+        ok = ok && editeur->boutonParties().isVisible() && zb.getX() >= zp.getRight() && zb.getY() == zp.getY()
+             && static_cast<int> (p.planDeForme().suite.size()) == avant + 1 && editeur->menuForme().getText().endsWith (suffixe);
+        trace << (ok ? "1" : "0");
+        bool formeActive = false;
+        ok = ok && chercher (editeur->menuForme().menuComplet(), MenuSousPresets::idExtras, formeActive) && formeActive;
+        trace << (ok ? "1" : "0");
+        if (capture.isNotEmpty())
+        {
+            for (const float t : { 0.75f, 1.0f, 1.5f })
+            {
+                editeur->choisirEchelle (t);
+                editeur->adapter();
+                editeur->releverSousPresets();
+                const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+                auto f = juce::File (capture).getChildFile ("compost-cd-chef-" + juce::String (juce::roundToInt (t * 100)) + ".png");
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            }
+            editeur->choisirEchelle (1.0f);
+            editeur->adapter();
+        }
+        verifier (ok, "etape CD : interface, cadenas (chef), case vide a la disquette (active si modifie), sous-presets listes, bouton des parties",
+                  juce::String (cadenas) + " cadenas, " + juce::String (fautes) + " fautes " + trace);
+        ed.reset();
+
+        // Pupitre : pas de cadenas.
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        std::unique_ptr<juce::AudioProcessorEditor> ed2 (pupitre.plugin->createEditorAndMakeActive());
+        auto* e2 = dynamic_cast<PluginEditor*> (ed2.get());
+        int vus = 0;
+        if (e2 != nullptr)
+        {
+            e2->adapter();
+            e2->cycleInterne().actualiser();
+            e2->releverSousPresets();
+            for (int r = 0; r < nbRoles; ++r)
+                vus += e2->cadenasDuRole (r).isVisible() ? 1 : 0;
+            if (capture.isNotEmpty())
+                for (const float t : { 0.75f, 1.0f, 1.5f })
+                {
+                    e2->choisirEchelle (t);
+                    e2->adapter();
+                    const auto img = ed2->createComponentSnapshot (ed2->getLocalBounds(), true, 1.0f);
+                    auto f = juce::File (capture).getChildFile ("compost-cd-pupitre-" + juce::String (juce::roundToInt (t * 100)) + ".png");
+                    f.deleteFile();
+                    juce::FileOutputStream out (f);
+                    juce::PNGImageFormat().writeImageToStream (img, out);
+                }
+        }
+        verifier (e2 != nullptr && vus == 0, "etape CD : pupitre, aucun cadenas");
+    }
+    dossier.deleteRecursively();
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -13777,6 +14151,7 @@ int main()
     lancer ("etapeCB", etapeCB);
     lancer ("etapeCE2", etapeCE2);
     lancer ("etapeCC", etapeCC);
+    lancer ("etapeCD", etapeCD);
 
     {
         Banc b;

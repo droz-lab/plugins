@@ -611,7 +611,11 @@ void Macros::lire (const juce::ValueTree& arbre)
         const auto x = static_cast<double> (v);
         return std::isfinite (x) ? juce::jlimit (0.0f, 1.0f, static_cast<float> (x)) : defaut;
     };
-    pageCourante = juce::jlimit (0, nbPages - 1, static_cast<int> (arbre.getProperty ("page", 0)));
+    // Etape CD : une page inconnue (au-dela des pages, version plus recente) : la page Libre, comme avant la page Motifs.
+    if (const int lue = static_cast<int> (arbre.getProperty ("page", 0)); lue >= nbPages)
+        pageCourante = pageLibre;
+    else
+        pageCourante = juce::jmax (0, lue);
     tirage = static_cast<std::uint32_t> (juce::jlimit<juce::int64> (0, 1000000000, static_cast<juce::int64> (arbre.getProperty ("tirage", 0))));
     for (int k = 0; k < nbPages && k < arbre.getNumChildren(); ++k)
     {

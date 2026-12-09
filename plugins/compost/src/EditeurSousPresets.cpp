@@ -100,42 +100,21 @@ void PluginEditor::construireSousPresets()
     forme.completer = [this] (juce::PopupMenu& m) { completerMenuForme (m); };
     forme.choisirExtra = [this] (int id) { choisirExtraForme (id); };
 
-    ajoutPartie.setTooltip (utf8 ("Ajoute une partie à la forme, juste après la partie jouée : un menu propose les parties de "
-                                  "la forme (Couplet, Refrain...). La forme devient « (modifié) » ; son menu la sauve dans sa "
-                                  "case vide (la disquette). Pas sur la Boucle."));
+    ajoutPartie.setButtonText (utf8 ("±"));
+    ajoutPartie.setTooltip (utf8 ("Ajouter ou supprimer une partie de la forme. Ajouter : juste après la partie jouée, une des "
+                                  "parties de la forme (Couplet, Refrain...). Supprimer : la partie jouée (il en reste toujours "
+                                  "une ; ses réglages restent rangés). La forme devient « (modifié) » : son menu la sauve dans "
+                                  "sa case vide (la disquette). Pas sur la Boucle."));
     ajoutPartie.onClick = [this]
     {
         juce::Component::SafePointer<PluginEditor> moi (this);
         menuAjoutPartie().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ajoutPartie), [moi] (int r)
         {
-            if (moi == nullptr || r <= 0)
-                return;
-            const int rang = moi->processor.partieDansLaForme();
-            const int n = static_cast<int> (moi->processor.planDeForme().suite.size());
-            if (moi->processor.ajouterPartie (rang >= 0 ? rang : n - 1, r - 1))
-            {
-                moi->parties.actualiser();
-                moi->releverSousPresets();
-                moi->placer();
-            }
+            if (moi != nullptr && r > 0)
+                moi->choisirDansMenuParties (r);
         });
     };
-    retraitPartie.setButtonText (utf8 ("−"));
-    retraitPartie.setTooltip (utf8 ("Supprime la partie jouée de la forme (il en reste toujours une) ; la suivante devient la "
-                                    "partie jouée. Ses réglages restent rangés : une partie du même nom les retrouve. La forme "
-                                    "devient « (modifié) ». Pas sur la Boucle."));
-    retraitPartie.onClick = [this]
-    {
-        const int rang = processor.partieDansLaForme();
-        if (processor.supprimerPartie (rang >= 0 ? rang : static_cast<int> (processor.planDeForme().suite.size()) - 1))
-        {
-            parties.actualiser();
-            releverSousPresets();
-            placer();
-        }
-    };
     contenu.addAndMakeVisible (ajoutPartie);
-    contenu.addAndMakeVisible (retraitPartie);
 }
 
 juce::PopupMenu PluginEditor::menuAjoutPartie() const
@@ -147,10 +126,27 @@ juce::PopupMenu PluginEditor::menuAjoutPartie() const
     const auto nomApres = apres >= 0 && apres < static_cast<int> (plan.suite.size())
                               ? compost_plugin::accentuer (plan.emplacements[static_cast<size_t> (plan.suite[static_cast<size_t> (apres)])])
                               : juce::String();
+    const bool boucle = processor.formeEnBoucle();
     menu.addSectionHeader (utf8 ("Ajouter après « ") + nomApres + utf8 (" »"));
     for (size_t e = 0; e < plan.emplacements.size(); ++e)
-        menu.addItem (static_cast<int> (e) + 1, compost_plugin::accentuer (plan.emplacements[e]), ! processor.formeEnBoucle());
+        menu.addItem (static_cast<int> (e) + 1, compost_plugin::accentuer (plan.emplacements[e]), ! boucle);
+    menu.addSeparator();
+    menu.addItem (idSupprimerPartie, utf8 ("Supprimer « ") + nomApres + utf8 (" » (la partie jouée)"), ! boucle && plan.suite.size() > 1);
     return menu;
+}
+
+void PluginEditor::choisirDansMenuParties (int id)
+{
+    const int rang = processor.partieDansLaForme();
+    const int n = static_cast<int> (processor.planDeForme().suite.size());
+    const int ici = rang >= 0 ? rang : n - 1;
+    const bool fait = id == idSupprimerPartie ? processor.supprimerPartie (ici) : processor.ajouterPartie (ici, id - 1);
+    if (fait)
+    {
+        parties.actualiser();
+        releverSousPresets();
+        placer();
+    }
 }
 
 void PluginEditor::completerMenuVoix (int role, juce::PopupMenu& menu)
@@ -240,5 +236,4 @@ void PluginEditor::releverSousPresets()
     }
     const bool boucle = processor.formeEnBoucle();
     ajoutPartie.setEnabled (chef && ! boucle);
-    retraitPartie.setEnabled (chef && ! boucle && processor.planDeForme().suite.size() > 1);
 }

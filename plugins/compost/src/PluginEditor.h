@@ -891,9 +891,10 @@ public:
     MenuSousPresets& menuDuRole (int role) noexcept;
     // Etape CD (tests) : le cadenas de chaque voix, les boutons des parties, le texte des menus de sous-presets.
     juce::Button& cadenasDuRole (int role) noexcept { return *cadenasRoles[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
-    juce::Button& boutonAjouterPartie() noexcept { return ajoutPartie; }
-    juce::Button& boutonSupprimerPartie() noexcept { return retraitPartie; }
-    juce::PopupMenu menuAjoutPartie() const; // "Ajouter après ..." : id = emplacement + 1
+    juce::Button& boutonParties() noexcept { return ajoutPartie; }
+    juce::PopupMenu menuAjoutPartie() const; // "Ajouter après ..." : id = emplacement + 1 ; "Supprimer ..." : idSupprimer
+    static constexpr int idSupprimerPartie = 100;
+    void choisirDansMenuParties (int id);
     void releverSousPresets();               // textes des menus ("(modifié)"), cadenas, boutons des parties
     void construireSousPresets();            // etape CD : appele par le constructeur
     juce::Button& clipDuRole (int role) noexcept;
@@ -923,7 +924,7 @@ public:
     // Etape X : forme du morceau, etiquettes de style de la banque.
     BandeParties& bandeParties() noexcept { return parties; }
     BandeMacros& bandeMacros() noexcept { return macros; } // etape XM
-    juce::ComboBox& menuForme() noexcept { return forme; }
+    MenuSousPresets& menuForme() noexcept { return forme; }
     // Etape AF (tests) : le type d'ornement et la quantite.
     juce::ComboBox& menuOrnement() noexcept { return ornementType; }
     juce::Slider& curseurOrnements() noexcept { return ornements; }
@@ -1205,7 +1206,7 @@ private:
     // facade, "Plus") dans un panneau flottant sous sa ligne. Une vue : pas dans l'etat.
     std::array<std::unique_ptr<juce::ShapeButton>, compost_plugin::nbRoles> roues;
     std::array<std::unique_ptr<juce::ShapeButton>, compost_plugin::nbRoles> cadenasRoles; // etape CD (R4) : chef seulement
-    juce::TextButton ajoutPartie { "+" }, retraitPartie; // etape CD (R5) : ajouter, supprimer une partie de la forme
+    juce::TextButton ajoutPartie; // etape CD (R5) : "±", ajouter ou supprimer une partie de la forme
     void completerMenuVoix (int role, juce::PopupMenu& menu);
     void completerMenuForme (juce::PopupMenu& menu);
     void choisirExtraVoix (int role, int id);

@@ -73,7 +73,7 @@ void PluginEditor::placer()
     // (forme, parties, energie, Enchainer) sur un chef deplie ; la banque, flottante, dans son panneau.
     const bool deplie = chef && ! processor.morceauReplie.load();
     juce::Component* duChef[] = { &tonique, &gamme, &de, &forme, &parties, &enchainer, &energie, &tonalite, &passage, &progression, &presets,
-                                  &ajoutPartie, &retraitPartie }; // etape CD : + ajouter, supprimer une partie
+                                  &ajoutPartie }; // etape CD : + ajouter, supprimer une partie
     for (auto* x : duChef)
         x->setVisible (deplie);
     liste.setVisible (chef);
@@ -265,7 +265,7 @@ void PluginEditor::placer()
         parts.removeFromLeft (m::gap);
         const int lForme = juce::jlimit (120, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), forme.getText())) + 44);
         colonne (parts, lForme, &forme);
-        auto droite = parts.removeFromRight (90);
+        auto droite = parts.removeFromRight (84); // etape CD : 90 avant (la place du bouton des parties)
         parts.removeFromRight (m::gap);
         enchainer.setBounds (droite.withTrimmedTop (14).withHeight (m::row));
         // Etape AE : l'energie de la partie, en cases, entre les parties et Enchainer.
@@ -274,15 +274,11 @@ void PluginEditor::placer()
         parts.removeFromRight (m::gap);
         libelleDe (&energie) = zoneEnergie.removeFromTop (14);
         energie.setBounds (zoneEnergie.removeFromTop (m::row));
-        // Etape CD (R5) : "+" et "-" juste apres les cases des parties.
+        // Etape CD (R5) : le bouton des parties ("±" : ajouter, supprimer) juste apres les cases.
         auto zoneCases = parts.withTrimmedTop (14).withHeight (m::row);
-        auto boutons = zoneCases.removeFromRight (2 * m::row + 4);
-        zoneCases.removeFromRight (4);
+        zoneCases.removeFromRight (m::row + 4);
         parties.setBounds (zoneCases.withWidth (juce::jmin (zoneCases.getWidth(), parties.largeurVoulue())));
-        boutons.setX (parties.getRight() + 6);
-        ajoutPartie.setBounds (boutons.removeFromLeft (m::row));
-        boutons.removeFromLeft (4);
-        retraitPartie.setBounds (boutons.removeFromLeft (m::row));
+        ajoutPartie.setBounds (parties.getRight() + 4, zoneCases.getY(), m::row, m::row);
         zoneTitrePupitre = {};
     }
     else
