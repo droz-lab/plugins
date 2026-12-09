@@ -4,6 +4,7 @@
 // Petits boutons dessines : cle a molette, aide, emplacement de la chaine (double-clic = ouvrir le plugin).
 
 #include "Preferences.h"
+#include "Ecosysteme.h"
 #include <droz/ui.h>
 #include <functional>
 
@@ -275,6 +276,101 @@ public:
 
 private:
     Sorte sorte;
+};
+
+/** Crayon / selection : deux icones dessinees, celle de l'outil actif s'allume (allume = crayon). */
+class BoutonCrayon final : public juce::TextButton
+{
+public:
+    void paintButton (juce::Graphics& g, bool survol, bool appui) override
+    {
+        auto r = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (droz::ui::colours::panel.darker (appui ? 0.2f : 0.0f));
+        g.fillRoundedRectangle (r, droz::ui::metrics::corner);
+        g.setColour (survol ? droz::ui::colours::accent : droz::ui::colours::line);
+        g.drawRoundedRectangle (r, droz::ui::metrics::corner, 1.0f);
+        const bool crayon = getToggleState();
+        auto gauche = r.removeFromLeft (r.getWidth() * 0.5f), droite = r;
+        // Case active : fond orange.
+        g.setColour (droz::ui::colours::accent);
+        g.fillRoundedRectangle ((crayon ? droite : gauche).reduced (2.0f), droz::ui::metrics::corner);
+        const auto encre = [crayon] (bool pourCrayon) { return pourCrayon == crayon ? droz::ui::colours::background : droz::ui::colours::text; };
+        const float s = juce::jmin (gauche.getHeight(), gauche.getWidth()) * 0.62f / 24.0f;
+        // Fleche de selection.
+        {
+            const auto p = juce::Drawable::parseSVGPath ("M5 3l13 8-6 1.5L9 19z");
+            g.setColour (encre (false));
+            g.fillPath (p, juce::AffineTransform::translation (-11.5f, -11.0f).scaled (s).translated (gauche.getCentreX(), gauche.getCentreY()));
+        }
+        // Crayon.
+        {
+            const auto p = juce::Drawable::parseSVGPath ("M4 20l1.2-4.8L15.8 4.6a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.8 18.8zM14 6.4l3.6 3.6");
+            g.setColour (encre (true));
+            g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                          juce::AffineTransform::translation (-12.0f, -12.0f).scaled (s).translated (droite.getCentreX(), droite.getCentreY()));
+        }
+    }
+};
+
+/** Bouton de tiroir avec un petit dessin anime : Forme (une onde qui change de forme), Evolution (une lignee qui
+    se ramifie), Memoire (une boucle qui revient). */
+class BoutonTiroir final : public juce::TextButton
+{
+public:
+    int sorte = 0; // 0 forme, 2 evolution, 3 memoire (meme numeros que les tiroirs)
+    double temps = 0.0;
+    void paintButton (juce::Graphics& g, bool survol, bool appui) override
+    {
+        juce::TextButton::paintButton (g, survol, appui);
+        const bool on = getToggleState();
+        const auto couleur = on ? droz::ui::colours::background : droz::ui::colours::accent;
+        auto zone = getLocalBounds().toFloat().reduced (10.0f, 6.0f).removeFromLeft (34.0f);
+        const float t = static_cast<float> (temps), cx = zone.getCentreX(), cy = zone.getCentreY(), w = zone.getWidth(), h = zone.getHeight();
+        constexpr float pi = juce::MathConstants<float>::pi;
+        g.setColour (couleur);
+        juce::Path p;
+        if (sorte == 0)
+        {
+            const float m = 0.5f + 0.5f * std::sin (t * 1.3f); // du sinus vers le carre
+            for (int k = 0; k <= 24; ++k)
+            {
+                const float u = static_cast<float> (k) / 24.0f;
+                const float sn = std::sin (u * 2.0f * pi);
+                const float y = cy - h * 0.4f * (sn * (1.0f - m) + (sn >= 0.0f ? 1.0f : -1.0f) * m);
+                k == 0 ? p.startNewSubPath (zone.getX() + w * u, y) : p.lineTo (zone.getX() + w * u, y);
+            }
+            g.strokePath (p, juce::PathStrokeType (1.4f));
+        }
+        else if (sorte == 2)
+        {
+            // Une lignee : un tronc puis des branches qui poussent l'une apres l'autre.
+            const float pousse = std::fmod (t * 0.6f, 1.0f);
+            const juce::Point<float> base (zone.getX(), cy);
+            const juce::Point<float> noeud (zone.getX() + w * 0.4f, cy);
+            p.startNewSubPath (base);
+            p.lineTo (noeud);
+            const float bouts[3] = { -0.42f, 0.0f, 0.42f };
+            for (int k = 0; k < 3; ++k)
+            {
+                const float f = juce::jlimit (0.0f, 1.0f, pousse * 3.0f - static_cast<float> (k) * 0.6f);
+                const juce::Point<float> fin (noeud.x + w * 0.6f * f, cy + h * bouts[k] * f);
+                p.startNewSubPath (noeud);
+                p.lineTo (fin);
+                if (f > 0.99f)
+                    g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (fin));
+            }
+            g.strokePath (p, juce::PathStrokeType (1.4f));
+        }
+        else
+        {
+            // Une boucle et un point qui revient a son point de depart.
+            const float rayon = h * 0.38f;
+            p.addCentredArc (cx, cy, rayon, rayon, 0.0f, 0.3f, 2.0f * pi - 0.3f, true);
+            g.strokePath (p, juce::PathStrokeType (1.4f));
+            const float a = t * 2.0f;
+            g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ cx + rayon * std::sin (a), cy - rayon * std::cos (a) }));
+        }
+    }
 };
 
 /** Bouton Map : plein orange, bien visible ; clair quand il attend un reglage. */
@@ -679,5 +775,143 @@ private:
     int numero = 0;
     juce::Rectangle<int> carte;
     juce::TextButton passer, suivante;
+};
+//==============================================================================
+/** Fiches des ecosystemes : les 8, chacune avec son schema anime, son origine et ce qu'elle fait au signal. */
+class Fiches final : public juce::Component, private juce::Timer
+{
+public:
+    std::function<void()> onFermer;
+    std::function<void (int)> onChoisir; // choisir cet ecosysteme pour le projet
+
+    explicit Fiches (int depart)
+    {
+        setWantsKeyboardFocus (true);
+        choisi = juce::jlimit (1, courbes::ecosysteme::nombre - 1, depart);
+        for (int k = 1; k < courbes::ecosysteme::nombre; ++k)
+        {
+            auto* b = boutons.add (new juce::TextButton (T (courbes::ecosysteme::nom (k))));
+            b->setClickingTogglesState (false);
+            b->onClick = [this, k] { choisir (k); };
+            addAndMakeVisible (b);
+            auto* e = emblemes.add (new EmblemeEco (EmblemeEco::ecosysteme));
+            e->type = k;
+            addAndMakeVisible (e);
+        }
+        grand.type = choisi;
+        addAndMakeVisible (grand);
+        fermer.setButtonText (T ("Fermer"));
+        fermer.onClick = [this] { if (onFermer) onFermer(); };
+        addAndMakeVisible (fermer);
+        appliquer.setButtonText (T ("Utiliser cet écosystème"));
+        appliquer.onClick = [this] { if (onChoisir) onChoisir (choisi); };
+        addAndMakeVisible (appliquer);
+        choisir (choisi);
+        startTimerHz (30);
+    }
+
+    void choisir (int k)
+    {
+        choisi = k;
+        grand.type = k;
+        for (int i = 0; i < boutons.size(); ++i)
+            boutons[i]->setToggleState (i + 1 == k, juce::dontSendNotification);
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (droz::ui::colours::background.withAlpha (0.85f));
+        g.setColour (droz::ui::colours::background);
+        g.fillRoundedRectangle (carte.toFloat(), droz::ui::metrics::corner);
+        g.setColour (droz::ui::colours::accent);
+        g.drawRoundedRectangle (carte.toFloat(), droz::ui::metrics::corner, 1.0f);
+        droz::ui::drawPanel (g, liste);
+        droz::ui::drawPanel (g, texte);
+        auto r = texte.reduced (24, 18);
+        r.removeFromTop (grand.getHeight() + 14);
+        g.setColour (droz::ui::colours::accent);
+        g.setFont (droz::ui::caps (11.0f));
+        g.drawText (T ("FICHE ÉCOSYSTÈME · 0") + juce::String (choisi) + " / 0" + juce::String (courbes::ecosysteme::nombre - 1), r.removeFromTop (18),
+                    juce::Justification::centredLeft);
+        g.setColour (droz::ui::colours::text);
+        g.setFont (droz::ui::body (24.0f).boldened());
+        g.drawText (T (courbes::ecosysteme::nom (choisi)), r.removeFromTop (34), juce::Justification::centredLeft);
+        g.setColour (droz::ui::colours::dim);
+        g.setFont (droz::ui::body (14.0f));
+        g.drawFittedText (T (courbes::ecosysteme::aide (choisi)), r.removeFromTop (40), juce::Justification::topLeft, 2, 1.0f);
+        r.removeFromTop (8);
+        // Les lignes "// x : y" : la cle en orange, le texte en clair.
+        juce::StringArray lignes;
+        lignes.addLines (T (courbes::ecosysteme::fiche (choisi)));
+        for (const auto& l : lignes)
+        {
+            const int deuxPoints = l.indexOf (":");
+            const auto cle = deuxPoints > 0 ? l.substring (0, deuxPoints + 1) : juce::String();
+            const auto suite = deuxPoints > 0 ? l.substring (deuxPoints + 1).trim() : l;
+            juce::AttributedString a;
+            a.setWordWrap (juce::AttributedString::byWord);
+            a.append (cle + " ", droz::ui::caps (11.0f), droz::ui::colours::accent);
+            a.append (suite, droz::ui::body (15.0f), droz::ui::colours::text);
+            juce::TextLayout tl;
+            tl.createLayout (a, static_cast<float> (r.getWidth()));
+            const int hauteur = static_cast<int> (std::ceil (tl.getHeight())) + 10;
+            tl.draw (g, r.removeFromTop (hauteur).toFloat());
+        }
+    }
+
+    void resized() override
+    {
+        carte = getLocalBounds().withSizeKeepingCentre (juce::jmin (1160, getWidth() - 40), juce::jmin (640, getHeight() - 40));
+        auto r = carte.reduced (20, 16);
+        auto bas = r.removeFromBottom (32);
+        fermer.setBounds (bas.removeFromRight (110));
+        bas.removeFromRight (8);
+        appliquer.setBounds (bas.removeFromRight (230));
+        r.removeFromBottom (12);
+        liste = r.removeFromLeft (300);
+        r.removeFromLeft (14);
+        texte = r;
+        auto l = liste.reduced (10, 10);
+        const int h = l.getHeight() / juce::jmax (1, boutons.size());
+        for (int i = 0; i < boutons.size(); ++i)
+        {
+            auto ligne = l.removeFromTop (h).reduced (0, 3);
+            emblemes[i]->setBounds (ligne.removeFromLeft (70));
+            ligne.removeFromLeft (8);
+            boutons[i]->setBounds (ligne);
+        }
+        grand.setBounds (texte.reduced (24, 18).removeFromTop (110).removeFromLeft (220));
+    }
+
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (k == juce::KeyPress::escapeKey && onFermer)
+        {
+            onFermer();
+            return true;
+        }
+        return false;
+    }
+
+private:
+    void timerCallback() override
+    {
+        const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        for (auto* e : emblemes)
+        {
+            e->temps = t;
+            e->repaint();
+        }
+        grand.temps = t;
+        grand.repaint();
+    }
+
+    int choisi = 1;
+    juce::Rectangle<int> carte, liste, texte;
+    juce::OwnedArray<juce::TextButton> boutons;
+    juce::OwnedArray<EmblemeEco> emblemes;
+    EmblemeEco grand { EmblemeEco::ecosysteme };
+    juce::TextButton fermer, appliquer;
 };
 } // namespace panneaux

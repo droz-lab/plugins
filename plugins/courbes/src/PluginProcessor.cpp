@@ -1137,9 +1137,21 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 if (! module[static_cast<size_t> (t)])
                     continue;
-                if (auto* q = chaine.parametre (cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed),
-                                                cibleParametre[static_cast<size_t> (t)].load (std::memory_order_relaxed)))
-                    q->setValue (juce::jlimit (0.0f, 1.0f, valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (k)]));
+                // 0.9.1 : valeur toujours finie et dans 0..1, et envoyee seulement quand elle change
+                // (moins d'appels au plugin heberge : plantage signale avec Tension + synthes Arturia).
+                float valeur = valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (k)];
+                valeur = std::isfinite (valeur) ? juce::jlimit (0.0f, 1.0f, valeur) : 0.0f;
+                const int emplacement = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed);
+                const int parametre = cibleParametre[static_cast<size_t> (t)].load (std::memory_order_relaxed);
+                const int cle = emplacement * 100000 + parametre;
+                if (cle == cleEnvoyee[static_cast<size_t> (t)] && std::abs (valeur - derniereEnvoyee[static_cast<size_t> (t)]) < 1.0e-5f)
+                    continue;
+                if (auto* q = chaine.parametre (emplacement, parametre))
+                {
+                    q->setValue (valeur);
+                    derniereEnvoyee[static_cast<size_t> (t)] = valeur;
+                    cleEnvoyee[static_cast<size_t> (t)] = cle;
+                }
             }
             chaine.traiter (buffer, debut, n, midiEntree, positionBloc, sr);
         }

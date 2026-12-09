@@ -359,6 +359,8 @@ private:
     std::array<std::atomic<int>, nombreOnglets> cibleEmplacement {}, cibleParametre {};
     std::array<juce::String, nombreOnglets> nomsCibles; // sous verrouInterface
     std::array<std::array<float, 1024>, nombreOnglets> valeursTranche {}; // valeur au debut de chaque tranche de la chaine
+    std::array<float, nombreOnglets> derniereEnvoyee { -1, -1, -1, -1, -1, -1, -1, -1 }; // derniere valeur donnee au plugin heberge
+    std::array<int, nombreOnglets> cleEnvoyee { -1, -1, -1, -1, -1, -1, -1, -1 };      // a quel reglage (emplacement, parametre)
     std::array<bool, nombreOnglets> module {};
     juce::MidiBuffer midiEntree;
     struct FileTrace

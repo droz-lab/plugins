@@ -194,6 +194,11 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   leur cadre (couleur de la courbe, "MACROS · famille") a part des reglages generaux, tiroir Evolution agrandi,
   schemas animes (EmblemeEco dans Panneaux.h) pour l'ecosysteme, Cycle, Vie, Densite. 40 ensembles de depart en
   5 groupes (table `ensemblesDepart()`, les 7 premiers gardent leurs numeros de la 0.7).
+  Puis (retours du soir) : macros dans la ligne des familles, bouton Fleche/Crayon dessine, ALL MUTE/SOLO/EVOL
+  pleins quand tout est allume, tiroirs animes (BoutonTiroir), panneau "Fiches" des 8 ecosystemes.
+  Plantage signale (Tension, cycle 1, Pigments / Acid V, Bitwig) : non reproduit ici (ASan + UBSan, 8 ecosystemes,
+  cycle 1). Garde-fous : ecosysteme sans NaN, valeur envoyee au plugin heberge finie, bornee, et seulement si elle
+  change (moins d'appels setValue). A confirmer par Zomban.
 
 ## A faire / idees
 

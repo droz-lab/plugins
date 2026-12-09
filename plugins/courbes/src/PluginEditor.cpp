@@ -1227,7 +1227,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     boutonRetablir.setTooltip (T ("Refaire ce qui a été annulé (Ctrl+Maj+Z)."));
     boutonRetablir.onClick = [this] { retablir(); };
     addAndMakeVisible (boutonRetablir);
-    preparerBascule (boutonCrayon, T ("Crayon"), T ("Dessine la courbe à main levée. Les points sont ensuite simplifiés automatiquement."));
+    preparerBascule (boutonCrayon, T ("Crayon"), T ("Flèche : sélectionner et déplacer les points. Crayon : dessiner la courbe à main levée "
+                                                    "(les points sont ensuite simplifiés). Un clic passe de l'un à l'autre."));
     boutonCrayon.onClick = [this] { vue.setCrayon (boutonCrayon.getToggleState()); };
     preparerBouton (boutonInverser, T ("Inverser"), T ("Retourne la courbe de haut en bas."),
                     [this] { transformer ([] (courbes::Courbe& c) { courbes::inverser (c); return true; }); });
@@ -1547,13 +1548,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                                      "elle tient ses valeurs par paliers au lieu de glisser. 0 % : seule l'amplitude bouge."), 58);
     ecoDensite.attache = std::make_unique<AttacheSlider> (processor.apvts, "eco_densite", ecoDensite.slider);
     ecoDensite.slider.setDoubleClickReturnValue (true, 50.0);
-    preparerBouton (boutonEcoAide, "?", T ("Fiche complète de l'écosystème choisi : d'où il vient, ce qu'il imite, ce qu'il fait au signal."),
-                    [this]
-                    {
-                        const int k = juce::roundToInt (processor.apvts.getRawParameterValue ("eco_type")->load());
-                        montrerAide (boutonEcoAide, k == 0 ? T ("Choisis un écosystème dans la liste : sa fiche s'affiche ici.")
-                                                          : T (courbes::ecosysteme::nom (k)) + "\n\n" + T (courbes::ecosysteme::fiche (k)));
-                    });
+    preparerBouton (boutonEcoAide, T ("Fiches"), T ("Les fiches des 8 écosystèmes : d'où ils viennent, ce qu'ils imitent, ce qu'ils font au signal."),
+                    [this] { ouvrirFiches(); });
     preparerNom (nomPas, {});
     nomPas.setColour (juce::Label::textColourId, palette::texteDoux);
     nomPas.setJustificationType (juce::Justification::centredRight);
@@ -1588,6 +1584,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                     ouvrirTiroir (static_cast<Tiroir> (i)); // un seul tiroir a la fois
             };
             b.setName (T (nomsTiroirs[i]));
+            b.sorte = i;
             addAndMakeVisible (b);
         }
     }
@@ -2132,6 +2129,10 @@ void PluginEditor::majTous()
     toutMute.setBarre (! mute);
     toutSolo.setBarre (! solo);
     toutEvol.setBarre (! evol);
+    // Retouches : allume (plein) quand toutes les courbes le sont, comme M, S et E sur les onglets.
+    toutMute.setToggleState (mute, juce::dontSendNotification);
+    toutSolo.setToggleState (solo, juce::dontSendNotification);
+    toutEvol.setToggleState (evol, juce::dontSendNotification);
 }
 
 void PluginEditor::majParties()
@@ -2422,6 +2423,32 @@ void PluginEditor::ouvrirReglages()
     resized();
     panneauReglages->toFront (true);
     panneauReglages->grabKeyboardFocus();
+}
+
+void PluginEditor::ouvrirFiches()
+{
+    const int k = juce::roundToInt (processor.apvts.getRawParameterValue ("eco_type")->load());
+    fiches = std::make_unique<panneaux::Fiches> (k > 0 ? k : 1);
+    const auto fermer = [this]
+    {
+        juce::MessageManager::callAsync ([moi = juce::Component::SafePointer<PluginEditor> (this)]
+                                         {
+                                             if (moi != nullptr)
+                                                 moi->fiches.reset();
+                                         });
+    };
+    fiches->onFermer = fermer;
+    fiches->onChoisir = [this, fermer] (int type)
+    {
+        if (auto* q = processor.apvts.getParameter ("eco_type"))
+            q->setValueNotifyingHost (q->convertTo0to1 (static_cast<float> (type)));
+        message (T ("Écosystème : ") + T (courbes::ecosysteme::nom (type)) + T (". Il agit sur les courbes dont E est allumé."));
+        fermer();
+    };
+    fiches->setLookAndFeel (&style);
+    addAndMakeVisible (*fiches);
+    resized();
+    fiches->grabKeyboardFocus();
 }
 
 juce::Rectangle<int> PluginEditor::zoneTuto (int etape) const
@@ -2743,6 +2770,12 @@ void PluginEditor::timerCallback()
             e->temps = temps;
             e->repaint();
         }
+        for (auto& b : boutonsTiroirs)
+            if (b.isVisible())
+            {
+                b.temps = temps;
+                b.repaint();
+            }
     }
     majTous();
     majParties(); // partie en cours (automation comprise), parties pleines, nom de l'ensemble
@@ -2883,14 +2916,21 @@ void PluginEditor::paint (juce::Graphics& g)
     {
         // Les 4 macros appartiennent a la famille : cadre a la couleur de la courbe, nom de la famille en titre.
         const auto couleur = palette::onglet (onglet);
-        g.setColour (palette::fond);
+        g.setColour (palette::panneau);
         g.fillRoundedRectangle (zoneMacros.toFloat(), droz::ui::metrics::corner);
         g.setColour (couleur);
         g.drawRoundedRectangle (zoneMacros.toFloat().reduced (0.5f), droz::ui::metrics::corner, 1.2f);
-        g.setFont (droz::ui::caps (10.0f));
-        g.drawText (T ("MACROS · ") + T (courbes::nomFamille (famille)).toUpperCase(), zoneMacros.reduced (12, 8).removeFromTop (16),
-                    juce::Justification::centredLeft);
+        auto titre = zoneMacros.reduced (12, 4).removeFromLeft (92);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText (T ("MACROS"), titre.removeFromTop (titre.getHeight() / 2), juce::Justification::bottomLeft);
+        g.setColour (palette::texte);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawFittedText (T (courbes::nomFamille (famille)).toUpperCase(), titre, juce::Justification::topLeft, 1, 0.7f);
+    }
+    if (! zoneGeneral.isEmpty())
+    {
         g.setColour (palette::texteDoux);
+        g.setFont (droz::ui::caps (10.0f));
         g.drawText (T ("GÉNÉRAL · TOUTES LES FAMILLES"), zoneGeneral.reduced (12, 8).removeFromTop (16), juce::Justification::centredLeft);
     }
 }
@@ -3411,7 +3451,7 @@ void PluginEditor::resized()
         reglette (emblemeCycle, ecoCycle, 220, 40);
         reglette (emblemeVie, ecoVie, 200, 30);
         reglette (emblemeDensite, ecoDensite, 230, 58);
-        boutonEcoAide.setBounds (ligne.removeFromLeft (28).withSizeKeepingCentre (28, 26));
+        boutonEcoAide.setBounds (ligne.removeFromLeft (76).withSizeKeepingCentre (76, 26));
         ligne.removeFromLeft (12);
         auto fin = ligne.removeFromRight (200);
         iterations.setBounds (fin.removeFromRight (56).withSizeKeepingCentre (56, 26));
@@ -3424,30 +3464,30 @@ void PluginEditor::resized()
     generations.setBounds (zoneVisuel);
     area.removeFromTop (8);
 
-    // Famille de la courbe affichee, nombre de pas, export.
+    // Famille de la courbe affichee et ses 4 macros (toujours visibles, dans un cadre a la couleur de la courbe).
     {
-        auto haut = area.removeFromTop (32);
-        familles.setBounds (haut.removeFromLeft (180).reduced (0, 2));
-        haut.removeFromLeft (6);
-        precedent.setBounds (haut.removeFromLeft (30).reduced (0, 2));
-        haut.removeFromLeft (4);
-        suivant.setBounds (haut.removeFromLeft (30).reduced (0, 2));
-        haut.removeFromLeft (8);
-        autreFamille.setBounds (haut.removeFromLeft (112).reduced (0, 2));
-        boutonExporter.setBounds (haut.removeFromRight (170).reduced (0, 2));
-        haut.removeFromRight (12);
-        boutonGenerer.setBounds (haut.removeFromRight (92).reduced (0, 2));
-        haut.removeFromRight (6);
-        relancer.setBounds (haut.removeFromRight (84).reduced (0, 2));
-        haut.removeFromRight (6);
-        mesCourbes.setBounds (haut.removeFromRight (104).reduced (0, 2));
-        haut.removeFromRight (8);
-        nomPas.setBounds (haut.removeFromRight (70));
-        haut.removeFromLeft (10);
-        nomMembre.setBounds (haut);
+        auto haut = area.removeFromTop (40);
+        auto f = haut.withSizeKeepingCentre (haut.getWidth(), 32);
+        familles.setBounds (f.removeFromLeft (180).reduced (0, 2));
+        f.removeFromLeft (6);
+        precedent.setBounds (f.removeFromLeft (30).reduced (0, 2));
+        f.removeFromLeft (4);
+        suivant.setBounds (f.removeFromLeft (30).reduced (0, 2));
+        f.removeFromLeft (8);
+        autreFamille.setBounds (f.removeFromLeft (112).reduced (0, 2));
+        f.removeFromLeft (8);
+        nomPas.setBounds (f.removeFromLeft (64));
+        nomPas.setJustificationType (juce::Justification::centredLeft);
+        haut.removeFromLeft (f.getX() - haut.getX());
+        zoneMacros = haut;
+        auto m = zoneMacros.reduced (8, 4);
+        m.removeFromLeft (96); // "MACROS · famille", dessine dans paint()
+        const int w = m.getWidth() / courbes::nombreReglages;
+        for (auto& r : reglagesFamille)
+            placer (r, m.removeFromLeft (w).withTrimmedRight (14).withSizeKeepingCentre (w - 14, 24), true, 84);
     }
     area.removeFromTop (6);
-    // Outils d'edition, toujours visibles, a cote du crayon.
+    // Outils d'edition, toujours visibles, a cote du crayon ; a droite : formes, generer, export.
     {
         auto ligne = area.removeFromTop (28);
         boutonCrayon.setBounds (ligne.removeFromLeft (84));
@@ -3458,6 +3498,16 @@ void PluginEditor::resized()
             b->setBounds (ligne.removeFromLeft (b == &boutonDoubler || b == &boutonMoitie ? 40 : 84));
             ligne.removeFromLeft (b == &boutonRetourner || b == &boutonMoitie ? 12 : 4);
         }
+        boutonExporter.setBounds (ligne.removeFromRight (170));
+        ligne.removeFromRight (12);
+        boutonGenerer.setBounds (ligne.removeFromRight (92));
+        ligne.removeFromRight (6);
+        relancer.setBounds (ligne.removeFromRight (84));
+        ligne.removeFromRight (6);
+        mesCourbes.setBounds (ligne.removeFromRight (104));
+        ligne.removeFromRight (8);
+        nomMembre.setBounds (ligne);
+        nomMembre.setJustificationType (juce::Justification::centredRight);
     }
     area.removeFromTop (6);
 
@@ -3468,11 +3518,6 @@ void PluginEditor::resized()
         std::vector<juce::Component*> forme { &nomLongueur, &ternaire, &longueur, &nomGrille, &grille, &grilleTernaire, &boutonAimant,
                                               &swing.nom, &swing.slider, &decalage.nom, &decalage.slider, &minimum.nom, &minimum.slider,
                                               &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider };
-        for (auto& r : reglagesFamille)
-        {
-            forme.push_back (&r.nom);
-            forme.push_back (&r.slider);
-        }
         for (auto* c : forme)
             c->setVisible (tForme);
         for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto })
@@ -3505,7 +3550,7 @@ void PluginEditor::resized()
         for (const auto i : { Tiroir::sortie, Tiroir::parties })
             boutonsTiroirs[static_cast<size_t> (i)].setVisible (false);
     }
-    const int hauteurForme = 176, hauteurEvo = 214, hauteurMem = 96;
+    const int hauteurForme = 140, hauteurEvo = 214, hauteurMem = 96;
     const int contenu = (tForme ? hauteurForme + 6 : 0) + (tEvo ? hauteurEvo + 6 : 0) + (tMem ? hauteurMem + 6 : 0);
     auto bas = area.removeFromBottom (32 + contenu);
     {
@@ -3522,7 +3567,7 @@ void PluginEditor::resized()
         bas.removeFromTop (2);
     }
     zoneEvolution = bas; // panneau dessine derriere le contenu des tiroirs
-    zoneMacros = zoneGeneral = {};
+    zoneGeneral = {};
     const auto prochain = [&bas] (int hauteur)
     {
         bas.removeFromTop (6);
@@ -3530,21 +3575,11 @@ void PluginEditor::resized()
     };
     if (tForme)
     {
-        // Gauche : les 4 macros de la famille choisie, dans leur propre cadre. Droite : les reglages generaux.
+        // Les reglages generaux (les macros de la famille sont en haut, a cote de la famille).
         auto z = prochain (hauteurForme).reduced (10, 8);
-        zoneMacros = z.removeFromLeft (z.getWidth() * 36 / 100);
-        z.removeFromLeft (14);
         zoneGeneral = z;
-        auto m = zoneMacros.reduced (12, 8);
-        m.removeFromTop (22); // titre "MACROS · famille", dessine dans paint()
-        const int hm = (m.getHeight() - 8) / 2, wm = (m.getWidth() - 20) / 2;
-        for (int k = 0; k < courbes::nombreReglages; ++k)
-        {
-            const auto cellule = juce::Rectangle<int> (m.getX() + (k % 2) * (wm + 20), m.getY() + (k / 2) * (hm + 8), wm, hm);
-            placer (reglagesFamille[static_cast<size_t> (k)], cellule.withSizeKeepingCentre (wm, 40), false, 0);
-        }
         auto gz = zoneGeneral.reduced (12, 8);
-        gz.removeFromTop (22); // titre "GÉNÉRAL"
+        gz.removeFromTop (22); // titre "GENERAL"
         auto ligne = gz.removeFromTop (42);
         auto gauche = ligne.removeFromLeft (ligne.getWidth() * 42 / 100);
         nomLongueur.setBounds (gauche.removeFromTop (16));
@@ -3708,6 +3743,11 @@ void PluginEditor::resized()
     {
         panneauReglages->setBounds (logique);
         panneauReglages->toFront (false);
+    }
+    if (fiches != nullptr)
+    {
+        fiches->setBounds (logique);
+        fiches->toFront (false);
     }
     const auto echelle = juce::AffineTransform::scale (zoom);
     for (auto* c : getChildren())

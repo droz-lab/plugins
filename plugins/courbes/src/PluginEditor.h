@@ -285,6 +285,7 @@ public:
     /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
     void rafraichir() { timerCallback(); }
     void ouvrirPanneau (bool reglages) { reglages ? ouvrirReglages() : lancerTuto(); } // apercu (tests)
+    void apercuFiches() { ouvrirFiches(); }
 
     // v0.6 : glisser un .vst3 ou un .vstpreset sur Courbes.
     bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
@@ -375,7 +376,8 @@ private:
 
     // Outils.
     BoutonFleche boutonAnnuler { false }, boutonRetablir { true };
-    juce::TextButton boutonCrayon, boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
+    panneaux::BoutonCrayon boutonCrayon;
+    juce::TextButton boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
         boutonCopier, boutonColler;
     // v0.7 : tout muter, tout en solo, toute l'evolution (barres quand ce n'est pas le cas partout).
     BoutonTous toutMute, toutSolo, toutEvol;
@@ -476,7 +478,7 @@ private:
     static constexpr int nombreTiroirs = 5;
     bool tiroirOuvert (Tiroir i) const noexcept { return (processor.tiroirs.load() >> static_cast<int> (i)) & 1; }
     void ouvrirTiroir (Tiroir i, bool ouvert = true);
-    std::array<juce::TextButton, nombreTiroirs> boutonsTiroirs;
+    std::array<panneaux::BoutonTiroir, nombreTiroirs> boutonsTiroirs;
     void majTiroirs();
     BoutonExport boutonExporter;
     juce::TextButton sortiesAuto, boutonEcoAide;
@@ -492,6 +494,8 @@ private:
     juce::Rectangle<int> zoneMacros, zoneGeneral;
     std::unique_ptr<panneaux::Reglages> panneauReglages;
     std::unique_ptr<panneaux::Tuto> tuto;
+    std::unique_ptr<panneaux::Fiches> fiches;
+    void ouvrirFiches();
     void ouvrirReglages();
     void lancerTuto();
     void suivreTuto();

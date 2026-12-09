@@ -57,6 +57,7 @@ int main (int argc, char** argv)
     }
     ed->rafraichir();
     if (panneau == "reglages") ed->ouvrirPanneau (true);
+    if (panneau == "fiches") ed->apercuFiches();
     const float echelle = argc > 2 ? juce::String (argv[2]).getFloatValue() : 1.0f;
     if (getenv ("BENCH") != nullptr)
     { const double t0 = juce::Time::getMillisecondCounterHiRes();
