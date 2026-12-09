@@ -266,7 +266,7 @@ void Ecran::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDet
         a.p->setValueNotifyingHost (a.p->convertTo0to1 (juce::jlimit (r.start, r.end, v + (sens > 0.0f ? 1.0f : -1.0f))));
     }
     else
-        fixer (a, unite (a) + sens * (e.mods.isShiftDown() ? 0.03f : 0.12f));
+        fixer (a, unite (a) + sens * vitesseMolette * (e.mods.isShiftDown() ? 0.03f : 0.12f));
     a.p->endChangeGesture();
     survol = i;
     repaint();
@@ -443,6 +443,7 @@ void EcranComp::dessinerPoignees (juce::Graphics& g, juce::Rectangle<float> p)
 EcranEq::EcranEq (juce::AudioProcessorValueTreeState& s, Mesures& m, std::function<double()> frequence)
     : Ecran (s, neon::givre), spectre ([&m] (float* d, int n) { return m.spectre.read (d, n); }, std::move (frequence))
 {
+    vitesseMolette = 4.0f; // retours de yoy : il fallait trop tourner la molette pour changer le Q
     Poignee lc;
     lc.x = log (s.getParameter (ids::eqCoupeBas), fLo, fHi, "Coupe-bas");
     lc.etiquette = "LC";
@@ -939,7 +940,7 @@ void EcranClip::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
     traitNeon (g, ligne, on ? accent : c::dim, 1.4f, 0.8f);
     g.setColour (c::dim);
     g.setFont (pf::look::caps (9.0f));
-    g.drawText ("GENOU " + juce::String (juce::roundToInt (genou * 100.0f)) + " %", h.withHeight (16.0f).reduced (4.0f, 0.0f),
+    g.drawText ("KNEE " + juce::String (juce::roundToInt (genou * 100.0f)) + " %", h.withHeight (16.0f).reduced (4.0f, 0.0f),
                 juce::Justification::centredRight);
 }
 

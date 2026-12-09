@@ -87,6 +87,8 @@ public:
 
     /** Types que la generation peut tirer (un bit par tag ; les cases de la page Pool). */
     std::uint8_t typesGen = tousLesTypes;
+    /** Temoin Fade All de la page Pool : derniers fondus donnes a tous les sons (ms). */
+    float fadeTousDebut = 0.0f, fadeTousFin = 0.0f;
 
     /** Photo pour le fil audio. */
     std::shared_ptr<DonneesPool> photo() const;

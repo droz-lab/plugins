@@ -69,7 +69,9 @@ public:
     void genererDans (int debut, int fin);
     void muterDans (int debut, int fin);
     /** Le pad densite / complexite a bouge : meme graine, nouvelle grille ; courbes gardees ; pas d'historique. */
-    void regenererEnDirect();
+    void regenererEnDirect (int debut = -1, int fin = -1);
+    /** Boutons reset des courbes : 0 = accents (80 %), 1 = pitch, 2 = tightness, 3 = Haas (a 0). */
+    void resetCourbe (int quelle);
     /** Des du break : 0 = accents, 1 = pitch, 2 = tightness, 3 = Haas. */
     void aleaCourbe (int quelle);
     /** Page Effets : Random (gaussien autour du depart, largeur = Chaos) et Reset (tout au depart, ordre compris). */
@@ -98,6 +100,8 @@ public:
     void appliquerCoupes (int index, const std::vector<int>& coupes);
     std::vector<int> coupesPour (int index, float sensibilite) const;
     void modifierSon (int index, const std::function<void (pf::Son&)>& f, bool retirer);
+    /** Fade All : le meme fondu d'entree et de sortie (ms) pour tous les sons du pool. */
+    void fondusPourTous (float entreeMs, float sortieMs);
     void viderPool();
     void ajouterKitUsine();
     /** Explorateur du kit d'usine : ajouter un son, savoir s'il est la, l'ecouter sans l'ajouter. */
@@ -110,9 +114,18 @@ public:
     const pf::Pool& pool() const { return modele; }
     int versionPool() const { return compteurPool.load(); }
 
-    // Presets
-    bool sauverPreset (const juce::File& f, bool avecPool);
+    // Presets (un preset rappelle tout : sons du pool, break, generation, FX).
+    bool sauverPreset (const juce::File& f, bool avecPool = true);
     bool chargerPreset (const juce::File& f);
+    /** Dossier des presets de l'utilisateur (Droz/Patafill/Presets dans ses donnees d'application). */
+    static juce::File dossierPresets();
+    /** Presets de l'utilisateur, tries par nom. */
+    static juce::Array<juce::File> presetsUtilisateur();
+    /** Presets d'usine compiles dans le plugin (fichiers .patafill du dossier presets), par nom ; le premier est toujours « Init ». */
+    static juce::StringArray presetsUsine();
+    bool chargerPresetUsine (int index);
+    /** Nom du preset charge ou sauve en dernier (vide : aucun). Fil des messages. */
+    juce::String nomPreset;
 
     // Glisser vers le DAW : rend le fill courant en WAV dans le dossier temporaire.
     juce::File rendreFichier (bool queue);
@@ -146,6 +159,7 @@ private:
     void envoyerAuFilAudio (const pf::Fill& f);
     pf::ParamsGen paramsGenMessage() const;
     void pousserHistorique (const pf::Fill& f);
+    void genererCouvrant (pf::Fill& neuf, const pf::InfoPool& info, std::uint32_t seed, int ticsBase) const;
 
     juce::ValueTree etatComplet (bool avecAudio);
     void chargerEtat (const juce::ValueTree& racine, bool depuisPreset);
@@ -181,6 +195,7 @@ private:
     std::atomic<int> demandeSon { -1 };
     std::atomic<double> tic { -1.0 }, bpm { 120.0 };
     std::atomic<int> sigNum { 4 }, sigDen { 4 };
+    bool notesTenues[128] {}; // fil audio : notes tenues (Gate)
     std::atomic<pf::Ordre> ordre { pf::ordreDefaut };
     // Apercu du kit d'usine : audio charge une fois (jamais libere avant le processeur), pointeur passe sous SpinLock.
     std::vector<std::unique_ptr<juce::AudioBuffer<float>>> cacheApercu;

@@ -10,6 +10,8 @@
 #include "moteur/Generateur.h"
 #include "moteur/Master.h"
 #include "moteur/KitUsine.h"
+#include "moteur/Lecteur.h"
+#include "moteur/Rendu.h"
 #include "moteur/Rendu.h"
 
 #include <cstdio>
@@ -485,12 +487,9 @@ void testRendu (const juce::File& dossier)
         traite.clipGenou = 0.4f;
         ecrire ("courbes_pitch_tightness_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
         ecrire ("courbes_pitch_tightness_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
-        // Vague 2 : courbe Haas par pas (sec), puis frequency shifter +120 Hz.
+        // Vague 2 : courbe Haas par pas (sec).
         pf::aleaHaas (*f, 7u);
         ecrire ("vague2_haas_par_pas_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
-        auto decale = neutre;
-        decale.pitchFreq = 120.0f;
-        ecrire ("vague2_freq_shift_120hz.wav", pf::rendreFill (*f, *photo, decale, ro));
         // Vague 3 : tilt +5 dB (plus brillant) et -5 dB (plus sombre), puis un fill en Mix T (ternaire).
         auto tilt = neutre;
         tilt.tiltPente = 5.0f;
@@ -505,6 +504,36 @@ void testRendu (const juce::File& dossier)
             pf::generer (*f, pt, photo->info, 4242u);
             ecrire ("vague3_mix_ternaire_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
             ecrire ("vague3_mix_ternaire_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
+        }
+        // Vague 4 : un fill de 4 mesures (sec, traite), le pitch du kit (-5 et +7 demi-tons), mono contre poly.
+        {
+            pf::ParamsGen p4;
+            p4.densite = 0.55f;
+            p4.complexite = 0.6f;
+            p4.longueur = 4;
+            pf::generer (*f, p4, photo->info, 2026u);
+            ecrire ("vague4_4mesures_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
+            ecrire ("vague4_4mesures_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
+            p4.longueur = 3;
+            pf::generer (*f, p4, photo->info, 2026u);
+            auto rp = ro;
+            rp.pitchKit = -5.0f;
+            ecrire ("vague4_pitch_kit_moins5.wav", pf::rendreFill (*f, *photo, neutre, rp));
+            rp.pitchKit = 7.0f;
+            ecrire ("vague4_pitch_kit_plus7.wav", pf::rendreFill (*f, *photo, neutre, rp));
+            // Mono : kicks et toms serres, les queues ne s'empilent plus.
+            auto info = photo->info;
+            for (int i = 0; i < info.nb; ++i)
+                info.sons[i].tirable = info.sons[i].tirable && (info.sons[i].tag == pf::Tag::kick || info.sons[i].tag == pf::Tag::tom);
+            pf::ParamsGen pm;
+            pm.densite = 0.9f;
+            pm.complexite = 0.5f;
+            pm.longueur = 3;
+            pf::generer (*f, pm, info, 77u);
+            ecrire ("vague4_poly.wav", pf::rendreFill (*f, *photo, neutre, ro));
+            auto rm = ro;
+            rm.mono = true;
+            ecrire ("vague4_mono.wav", pf::rendreFill (*f, *photo, neutre, rm));
         }
         std::printf ("  rendus d'ecoute dans %s\n", dossier.getFullPathName().toRawUTF8());
     }
@@ -755,7 +784,8 @@ void testMaster()
             for (const auto& t : pf::tirerEffets (1.0f, gr))
             {
                 const juce::String id (t.id);
-                regles = regles && std::isfinite (t.valeur) && ! id.startsWith ("lim") && ! id.startsWith ("clip") && ! id.startsWith ("eq");
+                regles = regles && std::isfinite (t.valeur) && ! id.startsWith ("lim") && ! id.startsWith ("clip") && ! id.startsWith ("eq")
+                         && ! id.startsWith ("tilt") && ! id.startsWith ("pitch"); // tilt et pitch hors de Random (vague 4)
                 if (id == pf::ids::compSeuil) regles = regles && t.valeur >= -15.0f;
                 if (id == pf::ids::compRatio) regles = regles && t.valeur >= 1.0f && t.valeur <= 3.0f;
                 if (id == pf::ids::revMix) regles = regles && t.valeur <= 20.0f;
@@ -769,7 +799,7 @@ void testMaster()
             memes = a1[i].valeur == a2[i].valeur;
         float pitch0 = 1.0f;
         for (const auto& t : pf::tirerEffets (0.0f, 5u))
-            if (juce::String (t.id) == pf::ids::pitchFreq)
+            if (juce::String (t.id) == pf::ids::tsAttaque)
                 pitch0 = t.valeur;
         verifie (regles && memes && pitch0 == 0.0f, "Random effets : regles, chaos 0 neutre, deterministe");
     }
@@ -963,6 +993,131 @@ void testVague3()
     }
 }
 
+//==============================================================================
+// Vague 4 : 4 mesures, Gate, Mono, edition pendant la lecture, pitch du kit.
+void testVague4()
+{
+    std::printf ("Vague 4\n");
+    pf::Pool pool;
+    const auto photo = poolUsine (pool);
+    const double sr = 48000.0;
+    {
+        pf::ParamsGen pg;
+        pg.longueur = 4;
+        pg.densite = 0.7f;
+        auto f = std::make_unique<pf::Fill>();
+        pf::generer (*f, pg, photo->info, 7u);
+        int fin = 0;
+        for (int i = 0; i < f->nbCoups; ++i)
+            fin = std::max (fin, static_cast<int> (f->coups[i].tic));
+        verifie (f->tics == 384 && fin >= 288 && f->nbAccents == 64, "longueur 4 mesures (4/4)", juce::String (f->tics) + " tics, dernier coup " + juce::String (fin));
+    }
+    // Le son le plus long du kit (decay ouvert) : sert de note tenue.
+    int long_ = 0;
+    for (int i = 0; i < photo->info.nb; ++i)
+        if (photo->audio[i].fin - photo->audio[i].debut > photo->audio[long_].fin - photo->audio[long_].debut)
+            long_ = i;
+    auto fillDe = [long_] (std::initializer_list<int> tics) {
+        auto f = std::make_unique<pf::Fill>();
+        f->tics = 96;
+        f->caseTics = 6;
+        f->nbAccents = 16;
+        for (int i = 0; i < 16; ++i)
+            f->accents[i] = 1.0f;
+        for (int t : tics)
+        {
+            auto& c = f->coups[f->nbCoups++];
+            c.tic = static_cast<std::int16_t> (t);
+            c.duree = 6;
+            c.son = static_cast<std::uint8_t> (long_);
+        }
+        return f;
+    };
+    std::vector<float> g (48000), d (48000);
+    auto joue = [&] (pf::Lecteur& l, int n) {
+        std::fill (g.begin(), g.end(), 0.0f);
+        std::fill (d.begin(), d.end(), 0.0f);
+        float crete = 0.0f;
+        for (int pos = 0; pos < n; pos += 256)
+        {
+            const int k = std::min (256, n - pos);
+            l.process (g.data(), d.data(), k, *photo);
+            for (int i = 0; i < k; ++i)
+                crete = std::max (crete, std::abs (g[static_cast<size_t> (i)]));
+            std::fill (g.begin(), g.begin() + k, 0.0f);
+            std::fill (d.begin(), d.begin() + k, 0.0f);
+        }
+        return crete;
+    };
+    {
+        auto l = std::make_unique<pf::Lecteur>();
+        l->prepare (sr);
+        auto f = fillDe ({ 0, 24, 48 });
+        l->lancer (*f, *photo, 120.0, 1.0f, 0.0f, 0);
+        const float avant = joue (*l, 4800);
+        l->arreter (0);
+        joue (*l, 480);
+        const float apres = joue (*l, 4800);
+        verifie (avant > 0.01f && apres == 0.0f && ! l->joue(), "Gate : la note relachee arrete le fill (5 ms)",
+                 juce::String (avant, 3) + " puis " + juce::String (apres, 6));
+    }
+    {
+        auto f = fillDe ({ 0, 3 }); // tic 3 = 62,5 ms a 120 BPM
+        int voix[2] {};
+        for (int m = 0; m < 2; ++m)
+        {
+            auto l = std::make_unique<pf::Lecteur>();
+            l->prepare (sr);
+            l->definirMono (m == 1);
+            l->lancer (*f, *photo, 120.0, 1.0f, 0.0f, 0);
+            joue (*l, 4800); // 100 ms : le deuxieme coup (62,5 ms) est parti depuis plus de 12 ms
+            voix[m] = l->voixActives();
+        }
+        verifie (voix[0] == 2 && voix[1] == 1, "Mono : un coup eteint le precedent", juce::String (voix[0]) + " voix / mono " + juce::String (voix[1]));
+    }
+    {
+        // Pendant la lecture, un coup ajoute plus loin est joue ; le fill inchange ne rejoue rien.
+        int voix[3] {};
+        for (int cas = 0; cas < 3; ++cas)
+        {
+            auto l = std::make_unique<pf::Lecteur>();
+            l->prepare (sr);
+            auto f = fillDe ({ 0 });
+            l->lancer (*f, *photo, 120.0, 1.0f, 0.0f, 0);
+            joue (*l, 12000); // 0,25 s
+            if (cas == 1)
+                l->mettreAJour (*fillDe ({ 0, 15 })); // tic 15 = 0,3125 s
+            if (cas == 2)
+                l->mettreAJour (*f);
+            joue (*l, 7200); // jusqu'a 0,4 s : le coup du tic 15 est parti
+            voix[cas] = l->voixActives();
+        }
+        verifie (voix[1] == voix[0] + 1 && voix[2] == voix[0], "edition pendant la lecture : entendue tout de suite",
+                 juce::String (voix[0]) + " / " + juce::String (voix[1]) + " / " + juce::String (voix[2]));
+    }
+    {
+        // Pitch du kit : +12 demi-tons, le son dure deux fois moins.
+        auto f = fillDe ({ 0 });
+        pf::ReglagesMaster neutre;
+        int durees[2] {};
+        for (int k = 0; k < 2; ++k)
+        {
+            pf::OptionsRendu o;
+            o.sr = sr;
+            o.pitchKit = k == 0 ? 0.0f : 12.0f;
+            const auto a = pf::rendreFill (*f, *photo, neutre, o);
+            for (int i = a.getNumSamples() - 1; i >= 0; --i)
+                if (std::abs (a.getSample (0, i)) > 1.0e-4f)
+                {
+                    durees[k] = i;
+                    break;
+                }
+        }
+        const double r = static_cast<double> (durees[1]) / std::max (1, durees[0]);
+        verifie (r > 0.4 && r < 0.65, "Pitch du kit : +12 demi-tons = son deux fois plus court", juce::String (r, 2));
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -975,6 +1130,7 @@ int main (int argc, char** argv)
     testCourbes();
     testMaster();
     testVague3();
+    testVague4();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

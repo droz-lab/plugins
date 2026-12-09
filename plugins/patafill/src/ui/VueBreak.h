@@ -86,6 +86,7 @@ private:
     juce::Rectangle<float> zoneCourbes() const;
     juce::Rectangle<float> zoneCourbe (int k) const;
     juce::Rectangle<float> boutonDe (int k) const;
+    juce::Rectangle<float> boutonReset (int k) const { return boutonDe (k).translated (24.0f, 0.0f); }
     /** Nombre de sous-pas du pas `i` (le plus grand ratchet qui y part) ; 1 sans ratchet. */
     int sousPas (const Fill& f, int i) const;
     float valeurCourbe (const Fill& f, int k, int i, int sous) const;
@@ -119,7 +120,13 @@ private:
     int selDebut = 0, selFin = 0;
     juce::Point<float> rectA, rectB;
     std::vector<Coup> pressePapiers; // tics relatifs au debut de la copie
-    int longueurCopie = 0;
+    struct PasCopie
+    {
+        int dTic = 0; // debut du pas, relatif au debut de la copie
+        float accent = 0.8f, pitch = 0.0f, serre = 0.0f, haas = 0.0f;
+    };
+    std::vector<PasCopie> pressePapiersCourbes; // les courbes voyagent avec les coups (Ctrl + C / V, Ctrl + D)
+    int longueurCopie = 0, selDebutCopie = 0;
     float sourisX = -1.0f, dernierY = 0.0f;
     void definirSelection (int debut, int fin);
     static void retirerPlage (Fill& f, int debut, int fin);

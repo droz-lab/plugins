@@ -515,6 +515,8 @@ juce::ValueTree Pool::enregistrer (bool avecAudio) const
     juce::ValueTree v ("POOL");
     v.setProperty ("avec_audio", avecAudio, nullptr);
     v.setProperty ("types_gen", static_cast<int> (typesGen), nullptr);
+    v.setProperty ("fade_tous_in", fadeTousDebut, nullptr);
+    v.setProperty ("fade_tous_out", fadeTousFin, nullptr);
     if (avecAudio)
         for (const auto& s : sources)
         {
@@ -554,6 +556,8 @@ void Pool::charger (const juce::ValueTree& v, Remap& remap)
 {
     const auto avant = uids();
     typesGen = static_cast<std::uint8_t> (static_cast<int> (v.getProperty ("types_gen", tousLesTypes)) & tousLesTypes);
+    fadeTousDebut = std::clamp (static_cast<float> (v.getProperty ("fade_tous_in", 0.0f)), 0.0f, 50.0f);
+    fadeTousFin = std::clamp (static_cast<float> (v.getProperty ("fade_tous_out", 0.0f)), 0.0f, 200.0f);
     if ((typesGen & ~(1 << static_cast<int> (Tag::cymbale)) & tousLesTypes) == 0)
         typesGen = tousLesTypes; // aucune case : on n'enregistre pas un pool muet
     std::vector<Source> nouvellesSources;

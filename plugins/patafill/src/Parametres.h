@@ -81,6 +81,10 @@ inline constexpr const char* pitchMix = "pitch_mix";
 inline constexpr const char* chaos = "chaos";
 inline constexpr const char* tiltOn = "tilt_on";
 inline constexpr const char* tiltPente = "tilt_pente";
+// Lecture (vague 4)
+inline constexpr const char* pitchKit = "pitch_kit";
+inline constexpr const char* gate = "gate";
+inline constexpr const char* mono = "mono";
 } // namespace pf::ids
 
 namespace pf
@@ -115,6 +119,10 @@ public:
     bool reverbAllumee() const noexcept { return revOnP->load() > 0.5f; }
     float reverbDuree() const noexcept { return revDureeP->load(); }
     float chaos() const noexcept { return chaosP->load() * 0.01f; }
+    /** Pitch de tout le kit, en demi-tons (a la source, pris a chaque coup). */
+    float pitchKit() const noexcept { return pitchKitP->load(); }
+    bool gate() const noexcept { return gateP->load() > 0.5f; }
+    bool mono() const noexcept { return monoP->load() > 0.5f; }
 
 private:
     std::atomic<float>* p (const char* id) const;
@@ -124,7 +132,7 @@ private:
         *compRatioP, *compAttP, *compRelP, *compGainP, *ottOnP, *ottMixP, *ottProfP, *satOnP, *satDriveP, *satMixP, *revOnP,
         *revDureeP, *revTailleP, *revMixP, *clipOnP, *limOnP, *limPlafondP, *sortieP, *sonsMaxP, *entreeP;
     std::atomic<float>*eqB1qP, *eqB2qP, *eqPbP, *eqPhP, *compGenouP, *ottTempsP, *ottEntreeP, *ottSortieP, *revPreP, *limSeuilP;
-    std::atomic<float>*genPitchP, *genSerreP, *genHaasP, *pitchOnP, *pitchModeP, *pitchFreqP, *pitchDemiP, *pitchMixP, *chaosP, *tiltOnP, *tiltPenteP;
+    std::atomic<float>*genPitchP, *genSerreP, *genHaasP, *pitchOnP, *pitchModeP, *pitchFreqP, *pitchDemiP, *pitchMixP, *chaosP, *tiltOnP, *tiltPenteP, *pitchKitP, *gateP, *monoP;
     std::atomic<float>*revLargP, *revAmortiP, *haasOnP, *haasRetP, *clipEntP, *clipSeuilP, *clipGenouP;
 };
 } // namespace pf

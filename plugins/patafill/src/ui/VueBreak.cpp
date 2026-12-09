@@ -461,9 +461,27 @@ void VueBreak::dessinerCourbe (juce::Graphics& g, const Fill& f, int k)
     g.setColour (survolDe == k ? teinte.withAlpha (0.25f) : c::background.withAlpha (0.4f));
     g.fillRoundedRectangle (de.expanded (2.0f), 3.0f);
     dessinerDe (g, de, survolDe == k ? c::text : teinte);
+    {
+        // Reset : fleche en cercle (la courbe revient a plat).
+        const auto rs = boutonReset (k);
+        const bool sur = survolDe == k + 10;
+        g.setColour (sur ? teinte.withAlpha (0.25f) : c::background.withAlpha (0.4f));
+        g.fillRoundedRectangle (rs.expanded (2.0f), 3.0f);
+        const auto ce = rs.getCentre();
+        const float r = rs.getWidth() * 0.32f;
+        juce::Path arc;
+        arc.addCentredArc (ce.x, ce.y, r, r, 0.0f, 0.5f, 5.6f, true);
+        g.setColour (sur ? c::text : teinte);
+        g.strokePath (arc, juce::PathStrokeType (1.3f));
+        const juce::Point<float> bout (ce.x + r * std::sin (0.5f), ce.y - r * std::cos (0.5f));
+        juce::Path tete;
+        tete.addTriangle (bout.translated (-3.2f, -2.4f), bout.translated (1.6f, -3.0f), bout.translated (0.4f, 2.2f));
+        g.fillPath (tete);
+    }
+    const float xTexte = boutonReset (k).getRight() + 6.0f;
     g.setColour (c::dim);
     g.setFont (pf::look::caps (8.0f));
-    g.drawText (nomsCourbes[k], juce::Rectangle<float> (de.getRight() + 6.0f, zc.getY(), zc.getRight() - de.getRight() - 6.0f, zc.getHeight()),
+    g.drawText (nomsCourbes[k], juce::Rectangle<float> (xTexte, zc.getY(), zc.getRight() - xTexte, zc.getHeight()),
                 juce::Justification::centredLeft, false);
     if (f.nbAccents <= 0)
         return;
@@ -571,8 +589,12 @@ void VueBreak::mouseMove (const juce::MouseEvent& e)
     sourisX = e.position.x;
     int d = -1;
     for (int k = 0; k < nbCourbes; ++k)
+    {
         if (boutonDe (k).expanded (2.0f).contains (e.position))
             d = k;
+        if (boutonReset (k).expanded (2.0f).contains (e.position))
+            d = k + 10;
+    }
     if (d != survolDe)
     {
         survolDe = d;
@@ -594,6 +616,7 @@ void VueBreak::mouseDown (const juce::MouseEvent& e)
         return;
     grabKeyboardFocus();
     for (int k = 0; k < nbCourbes; ++k)
+    {
         if (boutonDe (k).expanded (2.0f).contains (e.position))
         {
             proc.aleaCourbe (k);
@@ -601,6 +624,14 @@ void VueBreak::mouseDown (const juce::MouseEvent& e)
                 fillModifie();
             return;
         }
+        if (boutonReset (k).expanded (2.0f).contains (e.position))
+        {
+            proc.resetCourbe (k);
+            if (fillModifie)
+                fillModifie();
+            return;
+        }
+    }
     edition = std::make_unique<Fill> (proc.fillCourant());
     auto& f = *edition;
     for (int k = 0; k < nbCourbes; ++k)
@@ -937,8 +968,21 @@ void VueBreak::copier()
     {
         auto cp = f.coups[selection.coup];
         longueurCopie = std::max (1, static_cast<int> (cp.duree));
+        selDebutCopie = cp.tic;
         cp.tic = 0;
         pressePapiers.push_back (cp);
+    }
+    // Les valeurs des courbes des pas copies partent avec les coups.
+    pressePapiersCourbes.clear();
+    {
+        const int debut = aSelection() ? selDebut : selDebutCopie;
+        if (! pressePapiers.empty() && f.caseTics > 0)
+            for (int i = 0; i < f.nbAccents; ++i)
+            {
+                const int t = i * f.caseTics;
+                if (t >= debut && t < debut + longueurCopie)
+                    pressePapiersCourbes.push_back ({ t - debut, f.accents[i], f.pitchs[i], f.serres[i], f.haass[i] });
+            }
     }
     if (message)
         message (pressePapiers.empty() ? u8 ("Rien à copier : choisis un coup ou tire une sélection.")
@@ -969,6 +1013,19 @@ void VueBreak::coller (int t)
         if (cp.tic >= f->tics || f->nbCoups >= maxCoups)
             continue;
         f->coups[f->nbCoups++] = cp;
+    }
+    for (const auto& pc : pressePapiersCourbes)
+    {
+        const int tc = t + pc.dTic;
+        if (tc >= f->tics || f->caseTics <= 0)
+            continue;
+        const int i = tc / f->caseTics;
+        if (i < 0 || i >= f->nbAccents)
+            continue;
+        f->accents[i] = pc.accent;
+        f->pitchs[i] = pc.pitch;
+        f->serres[i] = pc.serre;
+        f->haass[i] = pc.haas;
     }
     trierCoups (*f);
     appliquer (*f, true);
@@ -1008,6 +1065,19 @@ void VueBreak::dupliquer()
             message (u8 ("Plus de pas après ce coup."));
         return;
     }
+    // Les courbes du pas suivent la copie.
+    if (f->caseTics > 0)
+        for (int d = 0; d < std::max<int> (1, cp.duree); d += f->caseTics)
+        {
+            const int src = (cp.tic + d) / f->caseTics, dst = (t + d) / f->caseTics;
+            if (src >= 0 && src < f->nbAccents && dst >= 0 && dst < f->nbAccents)
+            {
+                f->accents[dst] = f->accents[src];
+                f->pitchs[dst] = f->pitchs[src];
+                f->serres[dst] = f->serres[src];
+                f->haass[dst] = f->haass[src];
+            }
+        }
     // Le pas suivant, meme pris : le coup qui y etait est ecrase.
     const int occ = coupA (*f, t, i);
     if (occ >= 0)

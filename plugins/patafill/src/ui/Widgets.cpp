@@ -186,6 +186,20 @@ void PadXY::paint (juce::Graphics& g)
     g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (p));
     g.setColour (teinte);
     g.drawEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (p), 2.0f);
+    // Fleches dorees discretes : vers la droite la densite, vers le haut la complexite.
+    {
+        const auto or_ = c::accent.withAlpha (0.55f);
+        juce::Path fx, fy;
+        const float yb = z.getBottom() + 5.0f, xg = z.getX() - 5.0f;
+        fx.addArrow ({ z.getRight() - 34.0f, yb, z.getRight(), yb }, 1.0f, 5.0f, 5.0f);
+        fy.addArrow ({ xg, z.getY() + 34.0f, xg, z.getY() }, 1.0f, 5.0f, 5.0f);
+        g.setColour (or_.withMultipliedAlpha (0.35f));
+        g.strokePath (fx, juce::PathStrokeType (2.5f));
+        g.strokePath (fy, juce::PathStrokeType (2.5f));
+        g.setColour (or_);
+        g.fillPath (fx);
+        g.fillPath (fy);
+    }
     // Axes et valeurs.
     g.setFont (pf::look::caps (8.5f));
     g.setColour (c::dim);

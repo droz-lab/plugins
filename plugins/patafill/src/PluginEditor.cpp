@@ -20,7 +20,7 @@ const juce::Rectangle<int> zPool { 16, 0, 1368, 756 };
 const juce::Rectangle<int> zEffets { 16, 0, 1218, 756 };
 const juce::Rectangle<int> zFader { 1250, 0, 134, 756 };
 
-const char* nomsLongueur[] = { "1 temps", "2 temps", "1 mesure", "2 mesures" };
+const char* nomsLongueur[] = { "1 temps", "2 temps", "1 mesure", "2 mesures", "4 mesures" };
 namespace neon = pf::ui::neon;
 } // namespace
 
@@ -169,8 +169,8 @@ Contenu::Contenu (PluginProcessor& p)
       ratchets (p.apvts, pf::ids::ratchetProb, "Ratchets", u8 ("Probabilité des coups doublés, triplés ou quadruplés sur un pas."), pf::look::colours::track (1)),
       mutation (p.apvts, pf::ids::mutation, "Mutation", u8 ("Intensité de Mutate : de légers changements à une variation franche."), pf::look::colours::track (6)),
       swing (p.apvts, pf::ids::swing, "Swing", u8 ("Recule les contretemps de la grille (rien en triolets). Se voit et s'entend sur le break."), c::jeu),
-      ratchetMax (p.apvts, pf::ids::ratchetMax, "Ratchet max", u8 ("Nombre maximal de coups d'un ratchet."), pf::look::colours::track (1)),
-      sonsMax (p.apvts, pf::ids::sonsMax, "Sons max", u8 ("Nombre maximal de sons différents dans un fill (2 à 8)."), pf::look::colours::track (2))
+      pitchKit (p.apvts, pf::ids::pitchKit, "Pitch", u8 ("Pitch de tout le kit, à la source (comme un sampler : plus aigu = plus court), "
+                                                      "en demi-tons. Shift : réglage fin."), c::accent, true)
 {
     addAndMakeVisible (pageFill);
     addChildComponent (pagePool);
@@ -238,32 +238,18 @@ Contenu::Contenu (PluginProcessor& p)
     queue.setTooltip (u8 ("Bounce : garder la queue de reverb et la fin des sons, ou couper pile à la fin du fill."));
     queue.onClick = [this] { glisser.queue = queue.getToggleState(); };
     glisser.message = [this] (const juce::String& t) { montrer (t); };
-    avecPool.setTooltip (u8 ("Inclure le pool (audio compris) dans le preset. Sinon : réglages seulement, appliqués aux sons de même nom."));
-    sauver.setTooltip (u8 ("Sauver un preset (réglages de génération, par son et chaîne master)."));
-    sauver.onClick = [this] {
-        choix = std::make_unique<juce::FileChooser> (u8 ("Sauver un preset Patafill"), juce::File(), "*.patafill");
-        choix->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                            [this] (const juce::FileChooser& fc) {
-                                auto f = fc.getResult();
-                                if (f == juce::File())
-                                    return;
-                                f = f.withFileExtension ("patafill");
-                                montrer (proc.sauverPreset (f, avecPool.getToggleState()) ? u8 ("Preset sauvé : ") + f.getFileName()
-                                                                                           : u8 ("Impossible d'écrire ") + f.getFullPathName());
-                            });
-    };
-    charger.setTooltip (u8 ("Charger un preset Patafill."));
-    charger.onClick = [this] {
-        choix = std::make_unique<juce::FileChooser> (u8 ("Charger un preset Patafill"), juce::File(), "*.patafill");
-        choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc) {
-            const auto f = fc.getResult();
-            if (f == juce::File())
-                return;
-            montrer (proc.chargerPreset (f) ? u8 ("Preset chargé : ") + f.getFileName() : u8 ("Preset illisible : ") + f.getFileName());
-            versionPool = -1;
-        });
-    };
-    for (auto* comp : std::initializer_list<juce::Component*> { &generer, &ecouter, &muter, &verrou, &seed, &annuler, &refaire, &avecPool, &sauver, &charger })
+    // Gestionnaire de presets, en haut a droite.
+    presetNom.setTooltip (u8 ("Preset courant. Clic : la liste (usine et les tiens), Enregistrer, Ouvrir un fichier, le dossier des presets. "
+                              "Un preset rappelle tout : sons du pool, break, génération, FX."));
+    presetNom.onClick = [this] { menuPresets(); };
+    presetPrec.setTooltip (u8 ("Preset précédent."));
+    presetPrec.onClick = [this] { presetVoisin (-1); };
+    presetSuiv.setTooltip (u8 ("Preset suivant."));
+    presetSuiv.onClick = [this] { presetVoisin (1); };
+    presetDe.setTooltip (u8 ("Un preset au hasard (usine et les tiens)."));
+    presetDe.onClick = [this] { presetAuHasard(); };
+    for (auto* comp : std::initializer_list<juce::Component*> { &generer, &ecouter, &muter, &verrou, &seed, &annuler, &refaire, &presetPrec,
+                                                                &presetNom, &presetSuiv, &presetDe })
         addAndMakeVisible (comp);
     // Bounce, dans le cadre du break.
     pageFill.addAndMakeVisible (glisser);
@@ -273,8 +259,16 @@ Contenu::Contenu (PluginProcessor& p)
     pad.setTooltip (u8 ("Densité (gauche / droite) : de quelques coups aérés à un roulement plein.\n"
                         "Complexité (bas / haut) : variété des sons, syncopes, ghost notes, ratchets.\n"
                         "Attrape le point n'importe où. Double-clic : valeurs par défaut."));
-    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &mutation, &swing, &ratchetMax, &sonsMax })
+    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &ratchets, &mutation, &swing, &pitchKit })
         pageFill.addAndMakeVisible (comp);
+    pitchKit.bouton.entiers = true;
+    pitchKit.bouton.setVelocityModeParameters (0.25, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
+    liste (pageFill, ratchetMax, pf::ids::ratchetMax, "Nombre maximal de coups d'un ratchet.");
+    for (int k = 2; k <= pf::maxSonsFill; ++k)
+        sonsMax.addItem (juce::String (k), k - 1);
+    sonsMax.setTooltip (u8 ("Nombre maximal de sons différents dans un fill (2 à 8)."));
+    attachesListes.push_back (std::make_unique<AttacheListe> (proc.apvts, pf::ids::sonsMax, sonsMax));
+    pageFill.addAndMakeVisible (sonsMax);
     liste (pageFill, grille, pf::ids::grille, "La subdivision des coups. Mix : croches, doubles et triples croches mêlées ; Mix T : leurs triolets.");
     liste (pageFill, longueur, pf::ids::longueur, "Longueur du fill, en temps musicaux (suit la signature du projet).");
     {
@@ -341,8 +335,10 @@ Contenu::Contenu (PluginProcessor& p)
     {
         auto& m = module ("Pitch", pf::ids::pitchOn, neon::givre.interpolatedWith (neon::violet, 0.45f), 260,
                           std::make_unique<pf::ui::EcranHauteur> (ap));
-        arc (m, pf::ids::pitchFreq, u8 ("Décalage").toRawUTF8(), "Frequency shifter : décale toutes les fréquences de -500 à +500 Hz (0 = neutre).", true);
-        arc (m, pf::ids::pitchMix, "Mix", "Dosage du signal décalé.");
+        // Frequency shifter retire (vague 4) : le module garde sa place dans l'ordre mais n'est plus montre.
+        // Le pitch se regle maintenant a la source, sur tout le kit (page Fill).
+        for (juce::Component* comp : { (juce::Component*) m.poignee.get(), (juce::Component*) m.marche.get(), (juce::Component*) m.ecran.get() })
+            comp->setVisible (false);
     }
     {
         auto& m = module ("Tilt", pf::ids::tiltOn, neon::ambre.interpolatedWith (neon::givre, 0.5f), 170, std::make_unique<pf::ui::EcranTilt> (ap));
@@ -402,7 +398,10 @@ Contenu::Contenu (PluginProcessor& p)
         return pageEffets.isVisible() ? hasard.getBounds().translated (pageEffets.getX(), pageEffets.getY()).toFloat() : juce::Rectangle<float>();
     };
     animations.selectionActive = [this] { return vueBreak.aSelection() && ! proc.params.verrou(); };
-    animations.repeindreTitre = [this] { repaint (largeur / 2 - 170, 0, 340, m::header); };
+    animations.repeindreTitre = [this] {
+        repaint (largeur / 2 - 170, 0, 340, m::header);
+        repaint (0, 0, 80, m::header); // la spirale pulse avec le titre
+    };
     vueBreak.selectionChangee = [this] { majEtats(); };
     animations.couleurSon = [this] (int son) {
         for (size_t k = 0; k < vueBreak.lanes.size(); ++k)
@@ -412,6 +411,13 @@ Contenu::Contenu (PluginProcessor& p)
     };
     addAndMakeVisible (animations);
     animations.toFront (false);
+
+    aide.setTooltip (u8 ("Visite guidée : les fonctions principales de Patafill en quelques bulles."));
+    aide.onClick = [this] { visite.demarrer(); };
+    addAndMakeVisible (aide);
+    preparerVisite();
+    addChildComponent (visite);
+    visiteAFaire = pf::ui::Visite::premiereFois();
 
     startTimerHz (30);
 }
@@ -446,6 +452,11 @@ void Contenu::majEtats()
 
 void Contenu::timerCallback()
 {
+    if (visiteAFaire && isVisible())
+    {
+        visiteAFaire = false;
+        visite.demarrer();
+    }
     // Pad densite / complexite (et sons max) : le break suit en direct, meme graine, courbes gardees.
     {
         const float v[3] = { proc.apvts.getRawParameterValue (pf::ids::densite)->load(), proc.apvts.getRawParameterValue (pf::ids::complexite)->load(),
@@ -454,7 +465,13 @@ void Contenu::timerCallback()
         const bool change = ! std::equal (std::begin (v), std::end (v), std::begin (padVu));
         std::copy (std::begin (v), std::end (v), std::begin (padVu));
         if (change && ! premier && proc.fillCourant().nbCoups > 0)
-            proc.regenererEnDirect();
+        {
+            // Avec une selection sur le break, le pad ne change que la plage selectionnee.
+            if (vueBreak.aSelection())
+                proc.regenererEnDirect (vueBreak.selectionDebut(), vueBreak.selectionFin());
+            else
+                proc.regenererEnDirect();
+        }
     }
     const bool nouveau = proc.recevoirDuFilAudio();
     const bool poolChange = proc.versionPool() != versionPool;
@@ -493,6 +510,11 @@ void Contenu::timerCallback()
             seed.setText (juce::String (static_cast<int> (f.seed)), false);
     }
     majEtats();
+    {
+        const auto nom = proc.nomPreset.isEmpty() ? juce::String ("Init") : proc.nomPreset;
+        if (presetNom.getButtonText() != nom)
+            presetNom.setButtonText (nom);
+    }
     if (++messageAge == 180) // 6 s
         message.clear();
     if (messageAge % 3 == 0)
@@ -518,7 +540,7 @@ void Contenu::paint (juce::Graphics& g)
 
     // Pied : tempo, signature, fill, message.
     const auto& f = proc.fillCourant();
-    const int l = std::clamp (static_cast<int> (proc.apvts.getRawParameterValue (pf::ids::longueur)->load()), 0, 3);
+    const int l = std::clamp (static_cast<int> (proc.apvts.getRawParameterValue (pf::ids::longueur)->load()), 0, 4);
     juce::String pied = juce::String (proc.bpmHote(), 1).replace (".", ",") + " BPM  " + u8 ("·  ") + juce::String (proc.signatureNum()) + "/"
                         + juce::String (proc.signatureDen()) + u8 ("  ·  fill ") + u8 (nomsLongueur[l]) + ", " + juce::String (f.nbCoups)
                         + u8 (" coups, seed ") + juce::String (static_cast<int> (f.seed)) + (f.mutation != 0 ? u8 (" (mutée)") : juce::String());
@@ -549,8 +571,9 @@ void Contenu::dessinerFill (juce::Graphics& g)
     g.setColour (c::dim);
     g.setFont (pf::look::caps (9.0f));
     g.drawText ("COURBES", genPitch.getBounds().withX (zGeneration.getX() + m::gap).withWidth (62), juce::Justification::centredLeft);
-    g.drawText ("GRILLE", grille.getBounds().withX (zGeneration.getX() + m::gap).withWidth (50), juce::Justification::centredLeft);
-    g.drawText ("LONGUEUR", longueur.getBounds().withX (grille.getRight() + 12).withWidth (68), juce::Justification::centredLeft);
+    for (auto [cb, nom] : { std::pair<juce::ComboBox*, const char*> { &grille, "GRILLE" }, { &longueur, "LONGUEUR" },
+                            { &ratchetMax, "RATCHET MAX" }, { &sonsMax, "SONS MAX" } })
+        g.drawText (nom, cb->getBounds().translated (0, -14).withHeight (13), juce::Justification::bottomLeft);
 }
 
 void Contenu::dessinerEffets (juce::Graphics& g)
@@ -558,6 +581,8 @@ void Contenu::dessinerEffets (juce::Graphics& g)
     for (size_t i = 0; i < modules.size(); ++i)
     {
         const auto& mo = *modules[i];
+        if (mo.zone.isEmpty())
+            continue; // module retire (frequency shifter)
         const auto r = mo.zone.toFloat();
         g.setColour (c::panel);
         g.fillRoundedRectangle (r, m::corner);
@@ -622,13 +647,21 @@ void Contenu::resized()
     place (annuler, 28, 4);
     place (refaire, 28, 64);
     place (mode, 224);
-    charger.setBounds (b.removeFromRight (80));
-    b.removeFromRight (8);
-    sauver.setBounds (b.removeFromRight (80));
-    b.removeFromRight (8);
-    avecPool.setBounds (b.removeFromRight (120));
-    b.removeFromRight (12);
+    aide.setBounds (b.removeFromRight (28));
+    b.removeFromRight (10);
     boutonAnimations.setBounds (b.removeFromRight (120));
+    visite.setBounds (getLocalBounds());
+    // Presets : symetriques des onglets (qui vont de 212 a 446), de 954 a 1188.
+    {
+        juce::Rectangle<int> h (largeur - 446, 10, 446 - 212, 24);
+        presetPrec.setBounds (h.removeFromLeft (26));
+        h.removeFromLeft (4);
+        presetDe.setBounds (h.removeFromRight (26));
+        h.removeFromRight (6);
+        presetSuiv.setBounds (h.removeFromRight (26));
+        h.removeFromRight (4);
+        presetNom.setBounds (h);
+    }
     animations.setBounds (getLocalBounds());
 
     // Generation : pad XY a gauche, deux arcs a droite, rail du swing, menus Grille et Longueur, segments.
@@ -643,17 +676,21 @@ void Contenu::resized()
         g.removeFromTop (6);
         swing.setBounds (g.removeFromTop (24));
         g.removeFromTop (8);
-        auto menus = g.removeFromTop (26);
-        menus.removeFromLeft (52); // libelle GRILLE
-        grille.setBounds (menus.removeFromLeft (84));
-        menus.removeFromLeft (12);
-        menus.removeFromLeft (70); // libelle LONGUEUR
-        longueur.setBounds (menus);
-        g.removeFromTop (8);
-        ratchetMax.setBounds (g.removeFromTop (36).withTrimmedRight (110));
-        g.removeFromTop (6);
-        sonsMax.setBounds (g.removeFromTop (36));
-        g.removeFromTop (4);
+        // Menus en 2 x 2 (libelle au-dessus), le potard Pitch du kit a droite.
+        auto bloc = g.removeFromTop (84);
+        pitchKit.setBounds (bloc.removeFromRight (78).withSizeKeepingCentre (74, 80));
+        bloc.removeFromRight (6);
+        const int lm = (bloc.getWidth() - 10) / 2;
+        auto r1 = bloc.removeFromTop (40).withTrimmedTop (14);
+        grille.setBounds (r1.removeFromLeft (lm));
+        r1.removeFromLeft (10);
+        longueur.setBounds (r1);
+        bloc.removeFromTop (4);
+        auto r2 = bloc.removeFromTop (40).withTrimmedTop (14);
+        ratchetMax.setBounds (r2.removeFromLeft (lm));
+        r2.removeFromLeft (10);
+        sonsMax.setBounds (r2);
+        g.removeFromTop (12);
         auto opts = g.removeFromTop (22);
         opts.removeFromLeft (64); // libelle "COURBES"
         const int lo = opts.getWidth() / 3;
@@ -680,7 +717,15 @@ void Contenu::placerModules()
     std::vector<Module*> suite;
     const auto o = proc.ordreEffets();
     for (int i = 0; i < pf::nbModules; ++i)
-        suite.push_back (modules[static_cast<size_t> (pf::moduleA (o, i))].get());
+    {
+        const int id = pf::moduleA (o, i);
+        if (id == static_cast<int> (pf::Module::hauteur))
+        {
+            modules[static_cast<size_t> (id)]->zone = {}; // frequency shifter retire : plus montre
+            continue;
+        }
+        suite.push_back (modules[static_cast<size_t> (id)].get());
+    }
     suite.push_back (modules.back().get());
 
     constexpr int fleche = 16;
@@ -745,6 +790,169 @@ void Contenu::placerModules()
     hasard.setBounds (basCol.removeFromTop (26));
     basCol.removeFromTop (6);
     depart.setBounds (basCol.removeFromTop (26));
+}
+
+//==============================================================================
+void Contenu::preparerVisite()
+{
+    visite.montrerPage = [this] (int p) {
+        ongletPool.setToggleState (p == 0, juce::dontSendNotification);
+        ongletFill.setToggleState (p == 1, juce::dontSendNotification);
+        ongletEffets.setToggleState (p == 2, juce::dontSendNotification);
+        montrerPage (p);
+    };
+    auto dansPage = [] (juce::Rectangle<int> r) { return r.translated (zPage.getX(), zPage.getY()); };
+    const int hCourbes = 4 * 31 + 3 * 4;
+    const auto zCourbes = juce::Rectangle<int> (zBreak.getX() + 10, zBreak.getBottom() - 8 - hCourbes, zBreak.getWidth() - 20, hCourbes);
+    const auto zOnde = juce::Rectangle<int> (zBreak.getX(), zBreak.getY(), zBreak.getWidth(), zCourbes.getY() - zBreak.getY() - 4);
+    visite.etapes = {
+        { 1, {}, u8 ("Bienvenue dans Patafill"),
+          u8 ("Patafill invente des fills de batterie à partir de ton pool de sons. Une note MIDI joue le fill, calé au tempo du projet. "
+              "Generate en tire un nouveau, Mutate en fait une variante. Voici l'essentiel en quelques bulles.") },
+        { 1, [=] { return dansPage (zOnde); }, u8 ("Le break"),
+          u8 ("La forme d'onde, c'est le fill rendu, effets compris. Chaque pastille est un coup : glisse-la pour la déplacer, "
+              "vers le haut pour des ratchets, Alt + glisser pour la vélocité, double-clic pour retirer ou ajouter, clic droit pour le menu. "
+              "Ctrl + glisser la copie.") },
+        { 1, [=] { return dansPage (zOnde); }, u8 ("Retoucher juste un passage"),
+          u8 ("Tire un rectangle dans le vide : la sélection devient bleue. Generate, Mutate et le pad ne changent alors que ce passage, "
+              "le reste du fill ne bouge pas. Ctrl + C / Ctrl + V pour copier-coller (sous la souris), Ctrl + D pour dupliquer juste après, "
+              "Suppr pour vider. Échap oublie la sélection.") },
+        { 1, [=] { return dansPage (zCourbes); }, u8 ("Les courbes"),
+          u8 ("Accents, pitch, tightness et Haas, pas par pas : dessine à la souris. Alt remet à zéro sous la souris, Shift règle finement. "
+              "Le dé en tire une au hasard, la flèche ronde la remet à plat. Ça s'entend tout de suite, même pendant la lecture.") },
+        { 1, [=] { return dansPage (zGeneration); }, u8 ("La génération"),
+          u8 ("Le pad : densité vers la droite, complexité vers le haut ; le break suit en direct. À côté : ratchets, mutation, swing, "
+              "le pitch de tout le kit, la grille et la longueur (jusqu'à 4 mesures, pour des boucles mélodiques).") },
+        { 1, [=] { return dansPage (zLanes); }, u8 ("Les sons du fill"),
+          u8 ("Une lane par son. Flèches : un autre son du même type ; dé : un autre son du pool. Règle son pitch, son filtre, son enveloppe. "
+              "Glisse sa forme d'onde dans Live pour récupérer le son en WAV, ou sa pastille dans le break pour poser un coup.") },
+        { 1, [=] { return dansPage (glisser.getBounds().expanded (4)); }, u8 ("Bounce · Drag"),
+          u8 ("Glisse ce bouton dans l'arrangement de Live : le fill arrive en WAV, au tempo du projet, effets compris.") },
+        { 0, [=] { return dansPage (zPool); }, u8 ("Le pool : tes sons"),
+          u8 ("Glisse tes propres WAV, AIFF, FLAC ou MP3 n'importe où sur cette page : les one-shots sont triés par type, les boucles "
+              "sont découpées. Les cases en haut choisissent les types que la génération tire (Ctrl + clic : un seul). "
+              "Fade All met le même fondu à tous les sons, Mono empêche les sons de se chevaucher.") },
+        { 2, [=] { return dansPage (zEffets.getUnion (zFader)); }, u8 ("Les effets"),
+          u8 ("La chaîne master, dans l'ordre du signal. Attrape les points des écrans, déplace un module par sa poignée. "
+              "Random tire des réglages autour du départ (largeur : Chaos), Reset revient au départ.") },
+        { 1, [=] { return presetPrec.getBounds().getUnion (presetDe.getBounds()); }, u8 ("Les presets"),
+          u8 ("Un preset rappelle tout : sons du pool, break, génération et effets. Clique le nom pour la liste et Enregistrer, "
+              "les flèches pour passer au suivant, le dé pour un preset au hasard. Le bouton ? rejoue cette visite.") },
+    };
+}
+
+std::vector<Contenu::EntreePreset> Contenu::listePresets() const
+{
+    std::vector<EntreePreset> l;
+    const auto usine = PluginProcessor::presetsUsine();
+    for (int i = 0; i < usine.size(); ++i)
+        l.push_back ({ usine[i], i, {} });
+    for (const auto& f : PluginProcessor::presetsUtilisateur())
+        l.push_back ({ f.getFileNameWithoutExtension(), -1, f });
+    return l;
+}
+
+void Contenu::chargerEntree (const EntreePreset& e)
+{
+    const bool ok = e.usine >= 0 ? proc.chargerPresetUsine (e.usine) : proc.chargerPreset (e.fichier);
+    montrer (ok ? u8 ("Preset chargé : ") + e.nom : u8 ("Preset illisible : ") + e.nom);
+    apresPreset();
+}
+
+void Contenu::apresPreset()
+{
+    versionPool = -1;
+    padVu[0] = -1.0f; // le pad ne regenere pas le fill du preset
+    vueBreak.oublierSelection();
+    placerModules();
+    repaint();
+}
+
+void Contenu::presetVoisin (int sens)
+{
+    const auto l = listePresets();
+    if (l.empty())
+        return;
+    int i = -1;
+    for (size_t k = 0; k < l.size(); ++k)
+        if (l[k].nom == proc.nomPreset)
+            i = static_cast<int> (k);
+    const int n = static_cast<int> (l.size());
+    i = i < 0 ? (sens > 0 ? 0 : n - 1) : (i + sens + n) % n;
+    chargerEntree (l[static_cast<size_t> (i)]);
+}
+
+void Contenu::presetAuHasard()
+{
+    const auto l = listePresets();
+    if (l.size() < 2)
+    {
+        if (! l.empty())
+            chargerEntree (l.front());
+        return;
+    }
+    int i = 0;
+    do
+        i = juce::Random::getSystemRandom().nextInt (static_cast<int> (l.size()));
+    while (l[static_cast<size_t> (i)].nom == proc.nomPreset);
+    chargerEntree (l[static_cast<size_t> (i)]);
+}
+
+void Contenu::menuPresets()
+{
+    const auto l = listePresets();
+    juce::PopupMenu menu;
+    menu.addSectionHeader (u8 ("Usine"));
+    bool titreUtilisateur = false;
+    for (size_t k = 0; k < l.size(); ++k)
+    {
+        if (l[k].usine < 0 && ! titreUtilisateur)
+        {
+            menu.addSectionHeader (u8 ("Mes presets"));
+            titreUtilisateur = true;
+        }
+        menu.addItem (static_cast<int> (k) + 100, l[k].nom, true, l[k].nom == proc.nomPreset);
+    }
+    menu.addSeparator();
+    menu.addItem (1, u8 ("Enregistrer…"));
+    menu.addItem (2, u8 ("Ouvrir un fichier…"));
+    menu.addItem (3, u8 ("Ouvrir le dossier des presets"));
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (presetNom), [this, l] (int choixMenu) {
+        if (choixMenu >= 100 && choixMenu - 100 < static_cast<int> (l.size()))
+            chargerEntree (l[static_cast<size_t> (choixMenu - 100)]);
+        else if (choixMenu == 1)
+        {
+            const auto dossier = PluginProcessor::dossierPresets();
+            dossier.createDirectory();
+            const auto nom = proc.nomPreset.isEmpty() || proc.nomPreset == "Init" ? juce::String ("Mon preset") : proc.nomPreset;
+            choix = std::make_unique<juce::FileChooser> (u8 ("Enregistrer un preset Patafill"), dossier.getChildFile (nom + ".patafill"), "*.patafill");
+            choix->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                                [this] (const juce::FileChooser& fc) {
+                                    auto f = fc.getResult();
+                                    if (f == juce::File())
+                                        return;
+                                    f = f.withFileExtension ("patafill");
+                                    montrer (proc.sauverPreset (f) ? u8 ("Preset enregistré : ") + f.getFileName()
+                                                                   : u8 ("Impossible d'écrire ") + f.getFullPathName());
+                                });
+        }
+        else if (choixMenu == 2)
+        {
+            choix = std::make_unique<juce::FileChooser> (u8 ("Ouvrir un preset Patafill"), PluginProcessor::dossierPresets(), "*.patafill");
+            choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                [this] (const juce::FileChooser& fc) {
+                                    const auto f = fc.getResult();
+                                    if (f != juce::File())
+                                        chargerEntree ({ f.getFileNameWithoutExtension(), -1, f });
+                                });
+        }
+        else if (choixMenu == 3)
+        {
+            const auto dossier = PluginProcessor::dossierPresets();
+            dossier.createDirectory();
+            dossier.startAsProcess();
+        }
+    });
 }
 
 //==============================================================================

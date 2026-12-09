@@ -26,8 +26,15 @@ public:
     public:
         Bouton() : juce::Slider (RotaryHorizontalVerticalDrag, NoTextBox) {}
         void paint (juce::Graphics& g) override;
+        /** Valeurs entieres (pitch du kit en demi-tons) ; Shift tenu = reglage fin, sans arrondi. */
+        double snapValue (double v, DragMode m) override
+        {
+            if (entiers && m != notDragging && ! juce::ModifierKeys::currentModifiers.isShiftDown())
+                return std::round (v);
+            return v;
+        }
         juce::Colour teinte;
-        bool bipolaire = false;
+        bool bipolaire = false, entiers = false;
     };
     Bouton bouton;
 

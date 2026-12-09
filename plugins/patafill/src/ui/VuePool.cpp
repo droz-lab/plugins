@@ -905,10 +905,21 @@ VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), o
         b->setToggleState ((proc.typesGeneration() >> t & 1) != 0, juce::dontSendNotification);
         montre[t] = b->getToggleState();
         b->setTooltip (u8 ("Ce type dans la génération : décoché, ses sons restent dans le pool mais aucun fill ne les tire, "
-                           "et ses cartes sont masquées. Au moins un type reste coché."));
+                           "et ses cartes sont masquées. Au moins un type reste coché.\nCtrl, Shift ou Alt + clic : ce type seul."));
         b->onClick = [this, t, b] {
             auto m = proc.typesGeneration();
             m = b->getToggleState() ? static_cast<std::uint8_t> (m | (1 << t)) : static_cast<std::uint8_t> (m & ~(1 << t));
+            // Ctrl, Shift ou Alt + clic : ce type seul (les autres se decochent).
+            const auto mods = juce::ModifierKeys::currentModifiers;
+            if (mods.isCtrlDown() || mods.isCommandDown() || mods.isShiftDown() || mods.isAltDown())
+            {
+                m = static_cast<std::uint8_t> (1 << t);
+                proc.typesGeneration (m);
+                reconstruire();
+                if (message)
+                    message (u8 ("Seulement : ") + u8 (nomTag (static_cast<Tag> (t))));
+                return;
+            }
             if ((m & ~(1 << static_cast<int> (Tag::cymbale)) & tousLesTypes) == 0)
             {
                 b->setToggleState (true, juce::dontSendNotification);
@@ -925,6 +936,12 @@ VuePool::VuePool (PluginProcessor& p, Selection& s) : proc (p), selection (s), o
     addAndMakeVisible (ajouter);
     addAndMakeVisible (vider);
     addAndMakeVisible (usine);
+    mono.setTooltip (u8 ("Mono : un coup coupe le son précédent (aucun chevauchement : les basses de deux kicks ne s'empilent pas). "
+                         "Le son coupé s'éteint en fondu court, sans clic. Pratique pour les boucles mélodiques."));
+    attacheMono = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, ids::mono, mono);
+    addAndMakeVisible (mono);
+    fondus.message = [this] (const juce::String& t) { if (message) message (t); };
+    addAndMakeVisible (fondus);
     selection.ecouteurs.push_back ([this] {
         for (auto& l : cartes)
             l->repaint();
@@ -956,6 +973,7 @@ void VuePool::reconstruire()
 
 void VuePool::rafraichir()
 {
+    fondus.rafraichir();
     if (static_cast<int> (cartes.size()) == proc.pool().nb())
         for (auto& l : cartes)
             l->mettreAJour();
@@ -997,6 +1015,112 @@ void VuePool::montrerSon (int index)
         defilement.setViewPosition (0, r.getBottom() - h);
 }
 
+//==============================================================================
+TemoinFondus::TemoinFondus (PluginProcessor& p) : proc (p)
+{
+    setTooltip (u8 ("Fade All : glisse la poignée de gauche (fondu d'entrée, jusqu'à 50 ms) ou de droite (fondu de sortie, "
+                    "jusqu'à 200 ms) : au lâcher, tous les sons du pool prennent ces fondus. Contre les clics des tranches "
+                    "mélodiques. Double-clic : aucun fondu."));
+    setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+    rafraichir();
+}
+
+void TemoinFondus::rafraichir()
+{
+    if (prise >= 0)
+        return;
+    entree = proc.pool().fadeTousDebut;
+    sortie = proc.pool().fadeTousFin;
+    repaint();
+}
+
+void TemoinFondus::paint (juce::Graphics& g)
+{
+    const auto z = zone();
+    g.setColour (c::accent);
+    g.setFont (pf::look::grand (11.0f));
+    g.drawText ("FADE ALL", getLocalBounds().withWidth (64).withTrimmedBottom (16), juce::Justification::centredLeft);
+    g.setColour (c::dim);
+    g.setFont (pf::look::body (10.0f));
+    g.drawText ("In " + juce::String (juce::roundToInt (entree)) + " ms", getLocalBounds().withWidth (64).withTrimmedTop (22).withHeight (13),
+                juce::Justification::centredLeft);
+    g.drawText ("Out " + juce::String (juce::roundToInt (sortie)) + " ms", getLocalBounds().withWidth (64).withTrimmedTop (35).withHeight (13),
+                juce::Justification::centredLeft);
+    g.setColour (c::background.withAlpha (0.6f));
+    g.fillRoundedRectangle (z, 4.0f);
+    // Fausse forme d'onde : une attaque et une longue chute, avec ses fondus appliques.
+    const float xe = xEntree(), xs = xSortie();
+    juce::Path onde;
+    const int n = static_cast<int> (z.getWidth());
+    const float cy = z.getCentreY(), h = z.getHeight() * 0.42f;
+    juce::Random r (7);
+    for (int i = 0; i <= n; ++i)
+    {
+        const float x = z.getX() + static_cast<float> (i);
+        const float u = static_cast<float> (i) / static_cast<float> (n);
+        // Une note qui sonne puis s'eteint : oscillation lente sous une enveloppe qui chute.
+        float a = (0.12f + 0.88f * std::exp (-3.2f * u)) * (0.55f + 0.45f * std::abs (std::sin (u * 70.0f))) * (0.92f + 0.08f * r.nextFloat());
+        if (x < xe)
+            a *= (x - z.getX()) / std::max (1.0f, xe - z.getX());
+        if (x > xs)
+            a *= (z.getRight() - x) / std::max (1.0f, z.getRight() - xs);
+        onde.addRectangle (x, cy - a * h, 1.0f, std::max (0.5f, 2.0f * a * h));
+    }
+    g.setColour (c::jeu.withAlpha (0.55f));
+    g.fillPath (onde);
+    // Lignes de fondu et poignees.
+    g.setColour (c::accent.withAlpha (0.8f));
+    g.drawLine (z.getX(), z.getBottom(), xe, z.getY(), 1.2f);
+    g.drawLine (xs, z.getY(), z.getRight(), z.getBottom(), 1.2f);
+    for (float x : { xe, xs })
+    {
+        g.setColour (c::accent);
+        g.fillEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre ({ x, z.getY() + 1.0f }));
+    }
+    g.setColour (c::line);
+    g.drawRoundedRectangle (z, 4.0f, 1.0f);
+}
+
+void TemoinFondus::mouseDown (const juce::MouseEvent& e)
+{
+    prise = std::abs (e.position.x - xEntree()) <= std::abs (e.position.x - xSortie()) ? 0 : 1;
+    mouseDrag (e);
+}
+
+void TemoinFondus::mouseDrag (const juce::MouseEvent& e)
+{
+    const auto z = zone();
+    if (prise == 0)
+        entree = juce::jlimit (0.0f, 50.0f, (e.position.x - z.getX()) / (z.getWidth() * 0.3f) * 50.0f);
+    else if (prise == 1)
+        sortie = juce::jlimit (0.0f, 200.0f, (z.getRight() - e.position.x) / (z.getWidth() * 0.6f) * 200.0f);
+    repaint();
+}
+
+void TemoinFondus::mouseUp (const juce::MouseEvent&)
+{
+    if (prise >= 0)
+        appliquer();
+    prise = -1;
+}
+
+void TemoinFondus::mouseDoubleClick (const juce::MouseEvent&)
+{
+    entree = sortie = 0.0f;
+    appliquer();
+}
+
+void TemoinFondus::appliquer()
+{
+    entree = std::round (entree);
+    sortie = std::round (sortie);
+    proc.fondusPourTous (entree, sortie);
+    if (message)
+        message (u8 ("Fade All : tous les sons ont un fondu d'entrée de ") + juce::String (juce::roundToInt (entree)) + u8 (" ms et de sortie de ")
+                 + juce::String (juce::roundToInt (sortie)) + " ms.");
+    repaint();
+}
+
 void VuePool::paint (juce::Graphics& g)
 {
     pf::look::drawPanel (g, getLocalBounds(), "Pool");
@@ -1022,14 +1146,19 @@ void VuePool::paint (juce::Graphics& g)
 void VuePool::resized()
 {
     auto inner = getLocalBounds().reduced (pf::look::metrics::gap);
-    auto haut = inner.removeFromTop (18);
-    usine.setBounds (haut.removeFromRight (96).withHeight (18));
-    haut.removeFromRight (6);
-    vider.setBounds (haut.removeFromRight (60).withHeight (18));
-    haut.removeFromRight (6);
-    ajouter.setBounds (haut.removeFromRight (76).withHeight (18));
+    // Boutons en haut a droite, ecrits gros (Federo) : on les voit en arrivant sur la page.
+    auto haut = inner.removeFromTop (26);
+    usine.setBounds (haut.removeFromRight (128));
+    haut.removeFromRight (8);
+    vider.setBounds (haut.removeFromRight (84));
+    haut.removeFromRight (8);
+    ajouter.setBounds (haut.removeFromRight (104));
     inner.removeFromTop (8);
-    auto cases = inner.removeFromTop (22);
+    auto rangee = inner.removeFromTop (52);
+    fondus.setBounds (rangee.removeFromRight (360));
+    rangee.removeFromRight (16);
+    mono.setBounds (rangee.removeFromRight (80).withSizeKeepingCentre (80, 22));
+    auto cases = rangee.withSizeKeepingCentre (rangee.getWidth(), 22);
     for (auto* b : filtres)
     {
         b->setBounds (cases.removeFromLeft (104));

@@ -33,6 +33,10 @@ struct Voix
     bool hp = false, lp = false;
     droz::FiltreSVF svfHp, svfLp;
     std::uint64_t ordre = 0;
+    int son = -1;
+    // Extinction (Gate, Mono) : a partir de l'echantillon `arretA` du bloc courant, fondu en cosinus de `dureeArret`.
+    int arretA = -1;
+    float phaseArret = 0.0f, pasArret = 0.0f;
 };
 
 class Lecteur
@@ -46,6 +50,17 @@ public:
 
     /** Demarre `fill` a l'echantillon `decalage` du prochain process. Les voix en cours finissent leur son. */
     void lancer (const Fill& fill, const DonneesPool& pool, double bpm, float gainNote, float swing, int decalage) noexcept;
+
+    /** Le fill a change pendant la lecture (edition, courbes) : les evenements sont recalcules, la tete de lecture
+        reste ou elle est. Rien si aucun fill n'est en cours. */
+    void mettreAJour (const Fill& fill) noexcept;
+
+    /** Gate : arrete le fill a l'echantillon `decalage` du prochain process, les voix s'eteignent en 5 ms. */
+    void arreter (int decalage) noexcept;
+
+    /** Pitch de tout le kit (demi-tons), pris a chaque nouveau coup. Mono : un coup eteint les voix en cours. */
+    void definirPitchKit (float demiTons) noexcept { pitchKit = demiTons; }
+    void definirMono (bool m) noexcept { mono = m; }
 
     /** Pre-ecoute d'un son avec ses reglages de base. */
     void ecouter (int son, const DonneesPool& pool, int decalage) noexcept;
@@ -74,6 +89,8 @@ private:
     void demarrerVoix (const Coup& c, float gain, int decalage, const DonneesPool& pool, float pitchPlus = 0.0f, float serre = 0.0f,
                        float haasPlus = 0.0f) noexcept;
     void rendreVoix (Voix& v, float* g, float* d, int n) noexcept;
+    void construireEvts() noexcept;
+    void eteindre (Voix& v, int a, float secondes) noexcept;
 
     double sr = 48000.0;
     Fill fill;
@@ -82,6 +99,9 @@ private:
     std::int64_t horloge = 0, longueurEch = 0;
     double echParTic = 1000.0;
     bool enFill = false;
+    float gainLance = 1.0f, swingLance = 0.0f, pitchKit = 0.0f;
+    bool mono = false;
+    int arretDemande = -1;
     Voix voix[nbVoix];
     std::uint64_t compteur = 0;
 };

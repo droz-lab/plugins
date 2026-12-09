@@ -87,6 +87,25 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
     Random avec halo, etincelle et onde de choc.
   - Tests : `Patafill_tests` 0 echec (nouveaux : tilt, Mix / Mix T, masque de types, generation locale,
     doublons de decoupe, ordres a 10 modules) ; tests communs 0 echec, 0 alerte.
+- 2026-12-09, vague 4 des retours de yoy :
+  - Moteur : `pitch_kit` (pitch de tout le kit a la source, -12..12 demi-tons, pris a chaque coup) remplace le
+    frequency shifter (module `hauteur` garde dans l'ordre pour les anciens projets, jamais actif, cache ; ids
+    `pitch_on pitch_freq pitch_mix` gardes, sans effet) ; `gate` (allume : note relachee = fill arrete, voix
+    eteintes en 5 ms ; notes tenues suivies dans le fil audio) ; `mono` (un coup eteint les voix en cours,
+    fondu en cosinus de 3 a 12 ms selon la hauteur du son) ; longueur 4 mesures (maxTics 32 noires, 384 coups,
+    256 pas) ; `Lecteur::mettreAJour` : le fill modifie pendant la lecture est entendu tout de suite (evenements
+    recalcules, tete de lecture gardee) ; pad XY sur la selection (`regenererEnDirect (debut, fin)`) ; reset
+    des courbes ; Fade All (`fondusPourTous`, garde dans le pool) ; tilt et pitch hors de Random.
+  - Presets : gestionnaire en haut a droite (< nom > de) ; un preset rappelle tout (pool compris, sons d'usine
+    par reference : fichier leger) ; dossier utilisateur Droz/Patafill/Presets ; presets d'usine = fichiers de
+    `presets/` compiles (aucun pour l'instant, « Init » toujours en tete) ; nom du preset garde dans le projet.
+  - Interface : visite guidee (10 bulles, premiere ouverture, bouton ? ; vue = reglages utilisateur
+    `Droz/Patafill/patafill.settings`) ; Fill en gras ; spirale qui pulse avec le titre ; etoiles plus visibles ;
+    fleches dorees du pad ; potard Pitch ; Ratchet max et Sons max en menus ; molette de l'EQ x4 ; copies du
+    break avec les courbes ; boutons reset des courbes ; pool : gros boutons, Mono, Fade All, solo d'un type
+    (Ctrl / Shift / Alt + clic) ; « GENOU » restant de l'ecran du clipper -> KNEE.
+  - Tests : `Patafill_tests` 0 echec (nouveaux : 4 mesures, Gate, Mono, edition pendant la lecture, pitch du
+    kit) ; tests communs 0 echec, 0 alerte.
 
 ## Organisation du code
 

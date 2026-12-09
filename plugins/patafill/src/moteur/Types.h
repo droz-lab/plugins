@@ -78,9 +78,9 @@ struct InfoPool
 //==============================================================================
 // Temps musical : 24 tics par noire (multiple de 2, 3, 4, 6 et 8 : croches, triolets, triples croches).
 inline constexpr int ticsParNoire = 24;
-inline constexpr int maxTics = 16 * ticsParNoire; // 16 noires au plus (2 mesures de 8/4)
-inline constexpr int maxCoups = 192;
-inline constexpr int maxAccents = 128;
+inline constexpr int maxTics = 32 * ticsParNoire; // 32 noires au plus (4 mesures de 8/4)
+inline constexpr int maxCoups = 384;
+inline constexpr int maxAccents = 256;
 
 /** Un coup du fill, avec les valeurs tirees a la generation (un fill rejoue sonne toujours pareil). */
 struct Coup
@@ -143,7 +143,7 @@ struct ParamsGen
     float densite = 0.5f;
     float complexite = 0.4f;
     int grille = 1;
-    int longueur = 2; // 0 = 1 temps, 1 = 2 temps, 2 = 1 mesure, 3 = 2 mesures
+    int longueur = 2; // 0 = 1 temps, 1 = 2 temps, 2 = 1 mesure, 3 = 2 mesures, 4 = 4 mesures
     float ratchetProb = 0.15f;
     int ratchetMax = 4;
     int sonsMax = maxSonsFill;

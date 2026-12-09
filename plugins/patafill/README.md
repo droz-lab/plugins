@@ -31,6 +31,9 @@ Installe-le, relance Live.
 3. Dans un clip, pose une note (n'importe laquelle) là où le fill doit partir. Lance la lecture.
 4. Tourne **Densité** et **Complexité**, reclique Generate jusqu'à ce que ça te plaise, puis **Lock**.
 
+À la première ouverture, une **visite guidée** montre l'essentiel en dix bulles (Suivant, Précédent, Passer la
+visite, ou les flèches du clavier). Le bouton **?** en haut à droite de la barre la rejoue.
+
 ## 3. La fenêtre
 
 Trois pages, au choix en haut à gauche, entre le logo et le titre : **Fill** (le break et ses sons), **Pool**
@@ -48,18 +51,34 @@ ses proportions (coin en bas à droite).
 - **Mode** :
   - « Nouveau fill à chaque note » : chaque note MIDI joue un fill neuf ;
   - « Rejouer le fill courant » : chaque note rejoue le même fill.
-- **Sauver / Charger** : presets `.patafill`. La case « Avec le pool » range aussi les sons.
+- **Presets** (en haut à droite, en face des onglets) : **< >** passent au preset précédent / suivant, le nom
+  ouvre la liste (presets d'usine, puis les tiens), **Enregistrer…**, **Ouvrir un fichier…** et **Ouvrir le
+  dossier des presets** ; le **dé** charge un preset au hasard. Un preset rappelle tout : les sons du pool, le
+  break, la génération et les FX. « Init » remet tout au départ avec le kit d'usine. Tes presets vont dans
+  `Droz/Patafill/Presets`, dans les données d'application de ton compte (sous Windows :
+  `%APPDATA%\Droz\Patafill\Presets`).
 - **Animations** : confettis aux couleurs des lanes à chaque coup (ils partent du titre vers les côtés, derrière
   l'interface), titre PATAFILL qui pulse à chaque coup selon sa force, Generate et Random qui brillent (et
   explosent au clic), break vivant (la pastille jouée saute, traînée derrière la tête de lecture). Allumées par
   défaut ; le choix est gardé avec le projet.
 - La **vélocité** de la note MIDI est ignorée : le fill part toujours à pleine force.
+- **Gate** (allumé) : quand tu relâches la note, le fill s'arrête (les sons s'éteignent en 5 ms, sans clic).
+  Éteint (automatisation « Gate » dans Live), le fill va jusqu'au bout.
+- Tout ce que tu changes sur le break pendant qu'il joue (coups, courbes) s'entend tout de suite.
 
 ### Page Pool
 
 En haut, une case par type (Kick, Snare, Tom, Hat, Perc, Glitch). Décocher un type le retire de la génération
 (seulement Tom coché : que des toms) et masque ses cartes ; ses sons restent dans le pool, et un type au moins
-reste coché. Le choix est gardé avec le pool. Une carte par son, avec sa vraie forme d'onde :
+reste coché. **Ctrl, Shift ou Alt + clic** sur un type : lui seul reste coché. Le choix est gardé avec le pool.
+
+À côté : **Mono** (éteint au départ) : un coup coupe le son précédent, rien ne se chevauche (deux kicks
+n'empilent plus leurs basses) ; le son coupé s'éteint en fondu court (3 ms, jusqu'à 12 ms pour un son grave),
+sans clic. Puis **Fade All** : une fausse forme d'onde avec deux poignées ; glisse celle de gauche (fondu
+d'entrée, jusqu'à 50 ms) ou de droite (fondu de sortie, jusqu'à 200 ms) : au lâcher, tous les sons du pool
+prennent ces fondus. Pratique contre les clics des tranches mélodiques. Double-clic : aucun fondu.
+
+Une carte par son, avec sa vraie forme d'onde :
 - clic sur la forme d'onde (ou le triangle) : écouter ; la **glisser** : le son en WAV, à déposer dans
   l'arrangement ; **X** : supprimer ;
 - **Tag** (Kick, Snare, Tom, Hat, Perc, trouvé tout seul, modifiable ; Glitch se choisit à la main et sort surtout quand la complexité monte) et **Type** (One-shot ou Boucle) ;
@@ -92,7 +111,9 @@ coup, dans la couleur de son son. À la souris :
 - **Ctrl + D** : copie le coup choisi sur le pas suivant (en écrasant) ; **Suppr** : retire le coup choisi ;
 - **sélection** : tire un rectangle dans le vide (comme sous Windows). **Suppr** l'efface ; **Ctrl + D** la
   duplique juste après (en écrasant ; elle suit la copie, refais Ctrl + D pour continuer) ; **Ctrl + C** puis
-  **Ctrl + V** : copie, colle au pas sous la souris (en écrasant) ; **Échap** ou un clic dans le vide : désélectionner ;
+  **Ctrl + V** : copie, colle au pas sous la souris (en écrasant) ; les copies emportent aussi les valeurs des
+  courbes de ces pas. Generate, Mutate **et le carré Densité / Complexité** ne changent alors que la sélection.
+  **Échap** ou un clic dans le vide : désélectionner ;
 - **Shift + clic** : un ratchet de plus (2, 3, 4 puis retour à 1) ;
 - jamais deux coups sur le même pas : un ajout ou un dépôt sur un pas pris est refusé, une copie l'écrase ;
 - double-clic sur un coup : le retire ; double-clic dans le vide : ajoute un coup du son choisi ;
@@ -107,7 +128,7 @@ remise à zéro des pas survolés ; **Maj** : réglage fin) :
   claque, queue courte). Plate (0) par défaut ;
 - **Haas** : -20 à +20 ms par pas : un côté part plus tard, le coup s'ouvre à gauche ou à droite.
 Un pas qui porte un ratchet se divise : une petite marche par répétition. Le dé à droite de chaque courbe en tire une
-au hasard ; double-clic sur une courbe : remise à zéro.
+au hasard ; la flèche ronde à côté la remet à plat (pitch, tightness, Haas à 0, accents à 80 %).
 
 **BOUNCE · DRAG** (dans le cadre du break) : maintiens et glisse vers l'arrangement. Le WAV est rendu au tempo
 du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb. Fichier
@@ -115,11 +136,14 @@ du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb
 
 **Génération** (en haut à droite) :
 - le carré : Densité (gauche-droite) et Complexité (bas-haut), à glisser ensemble ; le break suit tout de suite
-  (même seed : monter la densité ajoute des coups sans changer ceux déjà là ; les courbes restent) ;
+  (même seed : monter la densité ajoute des coups sans changer ceux déjà là ; les courbes restent ; avec une
+  sélection, seule la sélection change). Petites flèches dorées : densité vers la droite, complexité vers le haut ;
 - les arcs : Ratchets (probabilité), Mutation ;
 - le rail : Swing ; les menus **Grille** (1/8, 1/16, 1/32, 1/8T, 1/16T, **Mix** = croches, doubles et triples
-  mêlées, **Mix T** = leurs triolets) et **Longueur** ; les cases Ratchet max et **Sons max** (2 à 8 sons
-  différents par fill) ;
+  mêlées, **Mix T** = leurs triolets), **Longueur** (jusqu'à **4 mesures**, pour des boucles mélodiques),
+  **Ratchet max** et **Sons max** (2 à 8 sons différents par fill) ;
+- le potard **Pitch** : tout le kit monte ou descend, à la source, comme un sampler (plus aigu = plus court),
+  par demi-tons ; Shift en glissant : réglage fin ;
 - **Courbes** : cases Pitch, Tightness, Haas : Generate dessine aussi ces courbes (éteintes par défaut : courbes plates).
 
 **Sons du fill** (en bas) : seulement les sons joués par ce fill, 8 au plus. Par son :
@@ -148,10 +172,9 @@ La chaîne master, dans l'ordre du signal. Tout est allumé au départ mais neut
 que tu ne touches à rien). Chaque module a son interrupteur, son écran et une poignée (☰) : glisse-la sur un
 autre module pour changer l'ordre (le module suit la souris ; le limiteur reste toujours le dernier). Sur un écran : glisser une poignée,
 Shift pour aller fin, molette (ou Alt + glisser) pour le troisième réglage, double-clic pour revenir au défaut.
-- **Pitch** (en tête au départ) : **frequency shifter**, décale toutes les fréquences de -500 à +500 Hz
-  (métallique, inharmonique). Arcs Décalage et Mix. À 0, le son passe sans changement.
 - **Transient** : un point (attaque, maintien) sur la forme d'un coup.
-- **EQ** : quatre points sur le spectre (coupe-bas, deux cloches, coupe-haut) ; molette = largeur ou pente.
+- **EQ** : quatre points sur le spectre (coupe-bas, deux cloches, coupe-haut) ; molette = largeur ou pente
+  (rapide : quelques crans suffisent).
 - **Compresseur** : la courbe ; le point du seuil (molette = knee) et celui du ratio (1:1 au départ).
 - **OTT** : mêmes réglages que dans le CCB Rack (Amount à 0 au départ) ; barres par bande.
 - **Saturation** : la courbe de transfert, le point du niveau qui entre, vu-mètres IN / OUT ; le point règle le
@@ -167,7 +190,7 @@ Shift pour aller fin, molette (ou Alt + glisser) pour le troisième réglage, do
 À droite, **Sortie** : en haut, **Entrée** (gain avant toute la chaîne), puis un fader vertical avec le niveau de sortie dedans. Le plafond du limiteur ne dépasse
 jamais 0 dBFS. En bas, **Chaos**, **Random** et **Reset** :
 - **Random** tire de nouveaux réglages autour du départ (courbe en cloche) ; **Chaos** règle l'écart (40 % au
-  départ). Jamais le limiteur, le clipper ni l'EQ ; Haas et Tilt un peu ; Pitch large ; reverb discrète (mix
+  départ). Jamais le limiteur, le clipper, l'EQ ni le Tilt ; Haas un peu ; reverb discrète (mix
   20 % au plus, taille 50 %, 0,5 s) ; saturation : drive libre, mix 50 % ; OTT large (style sur toute sa
   course, temps et amount presque toute la leur) ; compresseur jamais sous -15 dB, ratio 1 à 3 ;
 - **Reset** remet toute la page FX au départ, ordre des modules compris.

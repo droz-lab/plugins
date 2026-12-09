@@ -160,9 +160,15 @@ inline void drawFond (juce::Graphics& g, juce::Rectangle<int> area)
         const float x = r.getX() + alea.nextFloat() * r.getWidth();
         const float y = r.getY() + alea.nextFloat() * r.getHeight();
         const float e = alea.nextFloat();
-        const float taille = e > 0.985f ? 2.2f : (e > 0.9f ? 1.4f : 0.9f);
+        // Etoiles bien visibles (retours de yoy, vague 4) : plus grosses, plus claires, les plus grandes avec un halo.
+        const float taille = e > 0.985f ? 2.8f : (e > 0.9f ? 1.8f : 1.2f);
         const auto couleur = (alea.nextFloat() > 0.8f ? colours::accent : juce::Colour (0xffdfe6ff))
-                                 .withAlpha (0.15f + 0.6f * alea.nextFloat() * alea.nextFloat());
+                                 .withAlpha (0.3f + 0.65f * alea.nextFloat());
+        if (taille > 1.5f)
+        {
+            g.setColour (couleur.withMultipliedAlpha (0.18f));
+            g.fillEllipse (x - taille * 1.5f, y - taille * 1.5f, taille * 3.0f, taille * 3.0f);
+        }
         g.setColour (couleur);
         g.fillEllipse (x - taille * 0.5f, y - taille * 0.5f, taille, taille);
     }
@@ -181,7 +187,10 @@ inline juce::Rectangle<int> drawHeader (juce::Graphics& g, juce::Rectangle<int> 
 
     auto gauche = inner.removeFromLeft (180);
     const auto zs = gauche.removeFromLeft (34).toFloat();
-    traitLumineux (g, spirale (zs.getCentre(), 15.0f, 7.0f, 3.0f), colours::jeu, 1.2f);
+    // La spirale pulse avec le titre : elle grandit un peu et s'illumine a chaque coup.
+    const float ps = juce::jlimit (0.0f, 1.0f, pulsation);
+    traitLumineux (g, spirale (zs.getCentre(), 15.0f * (1.0f + 0.22f * ps), 7.0f * (1.0f + 0.22f * ps), 3.0f),
+                   colours::jeu.interpolatedWith (colours::text, 0.35f * ps), 1.2f + 0.9f * ps);
     // Logo Droz de la charte, teinte ivoire (jamais d'orange ici).
     const auto image = droz::ui::logo();
     if (image.isValid())
@@ -399,6 +408,18 @@ public:
         const bool on = button.getToggleState() || down || static_cast<float> (button.getProperties().getWithDefault ("bleu", 0.0)) > 0.0f;
         g.setFont (policeBouton (button));
         g.setColour ((on ? colours::background : colours::accent).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
+        if (button.getProperties()["cinzel"])
+        {
+            // Onglet Fill : Cinzel en gras (lettres remplies et cernees, la police n'a pas de graisse grasse).
+            juce::GlyphArrangement ga;
+            ga.addFittedText (policeBouton (button), upper (button.getButtonText()), 0.0f, 0.0f, (float) button.getWidth(),
+                              (float) button.getHeight(), juce::Justification::centred, 1);
+            juce::Path p;
+            ga.createPath (p);
+            g.fillPath (p);
+            g.strokePath (p, juce::PathStrokeType (0.9f));
+            return;
+        }
         g.drawText (upper (button.getButtonText()), button.getLocalBounds().reduced (6, 0), juce::Justification::centred, true);
     }
 

@@ -7,6 +7,8 @@
 #include "moteur/Generateur.h"
 #include "moteur/Rendu.h"
 
+#include <PatafillDonnees.h>
+
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et convertir l'ancien dans chargerEtat.
@@ -43,6 +45,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     sampleRateCourant = sampleRate > 0.0 ? sampleRate : 48000.0;
     lecteur.prepare (sampleRateCourant);
+    std::fill (std::begin (notesTenues), std::end (notesTenues), false);
     master.prepare (sampleRateCourant, std::max (16, samplesPerBlock));
     master.mesurer (&mesures);
     setLatencySamples (master.latence());
@@ -107,6 +110,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 fillAudio = fillDemande;
                 demandeNouvelle = false;
+                lecteur.mettreAJour (fillAudio); // edition pendant la lecture : on l'entend tout de suite
             }
         }
         else
@@ -118,6 +122,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     float* g = buffer.getWritePointer (0);
     float* d = buffer.getWritePointer (1);
     const float swing = params.swing();
+    lecteur.definirPitchKit (params.pitchKit());
+    lecteur.definirMono (params.mono());
 
     if (! demandeEnAttente && demandeEcoute.exchange (false))
         lecteur.lancer (fillAudio, pool, b, 1.0f, swing, 0);
@@ -129,8 +135,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (const auto meta : midi)
     {
         const auto msg = meta.getMessage();
+        if (msg.isNoteOff() || msg.isAllNotesOff() || msg.isAllSoundOff())
+        {
+            // Gate : le fill s'arrete quand plus aucune note n'est tenue.
+            if (msg.isNoteOff())
+                notesTenues[msg.getNoteNumber() & 127] = false;
+            else
+                std::fill (std::begin (notesTenues), std::end (notesTenues), false);
+            if (params.gate() && std::none_of (std::begin (notesTenues), std::end (notesTenues), [] (bool x) { return x; }))
+            {
+                const int t = std::clamp (meta.samplePosition, 0, n - 1);
+                if (t > pos)
+                {
+                    lecteur.process (g + pos, d + pos, t - pos, pool);
+                    pos = t;
+                }
+                lecteur.arreter (0);
+            }
+            continue;
+        }
         if (! msg.isNoteOn())
             continue;
+        notesTenues[msg.getNoteNumber() & 127] = true;
         const int t = std::clamp (meta.samplePosition, 0, n - 1);
         if (t > pos)
         {
@@ -342,14 +368,8 @@ void PluginProcessor::genererDans (int debut, int fin)
         *base = courant;
     }
     auto neuf = std::make_unique<pf::Fill>();
-    auto pg = paramsGenMessage();
     const auto seed = static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (1000000));
-    pf::generer (*neuf, pg, p->info, seed);
-    if (neuf->tics < base->tics)
-    {
-        pg.longueur = 3; // le fill courant est plus long que le reglage : on couvre toute sa longueur
-        pf::generer (*neuf, pg, p->info, seed);
-    }
+    genererCouvrant (*neuf, p->info, seed, base->tics);
     auto f = std::make_unique<pf::Fill>();
     pf::fusionnerPlage (*f, *base, *neuf, debut, fin);
     definirFill (*f, true);
@@ -379,7 +399,19 @@ void PluginProcessor::muterDans (int debut, int fin)
     demandeEcoute = true;
 }
 
-void PluginProcessor::regenererEnDirect()
+void PluginProcessor::genererCouvrant (pf::Fill& neuf, const pf::InfoPool& info, std::uint32_t seed, int ticsBase) const
+{
+    auto pg = paramsGenMessage();
+    pf::generer (neuf, pg, info, seed);
+    // Le fill courant est plus long que le reglage : on allonge jusqu'a couvrir toute sa longueur.
+    while (neuf.tics < ticsBase && pg.longueur < 4)
+    {
+        pg.longueur = std::max (pg.longueur + 1, 3);
+        pf::generer (neuf, pg, info, seed);
+    }
+}
+
+void PluginProcessor::regenererEnDirect (int debut, int fin)
 {
     if (params.verrou())
         return;
@@ -394,9 +426,51 @@ void PluginProcessor::regenererEnDirect()
         *ancien = courant;
     }
     auto f = std::make_unique<pf::Fill>();
-    pf::generer (*f, paramsGenMessage(), p->info, ancien->seed);
-    pf::garderCourbes (*f, *ancien);
+    if (debut >= 0 && fin > debut)
+    {
+        // Selection sur le break : seule la plage change, le reste du fill (et ses courbes) ne bouge pas.
+        auto neuf = std::make_unique<pf::Fill>();
+        genererCouvrant (*neuf, p->info, ancien->seed, ancien->tics);
+        pf::fusionnerPlage (*f, *ancien, *neuf, debut, fin);
+    }
+    else
+    {
+        pf::generer (*f, paramsGenMessage(), p->info, ancien->seed);
+        pf::garderCourbes (*f, *ancien);
+    }
     definirFill (*f, false);
+}
+
+void PluginProcessor::resetCourbe (int quelle)
+{
+    auto f = std::make_unique<pf::Fill>();
+    {
+        const juce::ScopedLock l (verrouCourant);
+        *f = courant;
+    }
+    for (int i = 0; i < pf::maxAccents; ++i)
+    {
+        if (quelle == 0)
+            f->accents[i] = 0.8f;
+        else if (quelle == 1)
+            f->pitchs[i] = 0.0f;
+        else if (quelle == 2)
+            f->serres[i] = 0.0f;
+        else
+            f->haass[i] = 0.0f;
+    }
+    // Les repetitions des ratchets suivent la courbe remise a plat.
+    for (int i = 0; i < f->nbCoups; ++i)
+        for (int k = 0; k < 4; ++k)
+        {
+            if (quelle == 1)
+                f->coups[i].pitchRatchet[k] = 0.0f;
+            else if (quelle == 2)
+                f->coups[i].serreRatchet[k] = 0.0f;
+            else if (quelle == 3)
+                f->coups[i].haasRatchet[k] = 0.0f;
+        }
+    definirFill (*f, true);
 }
 
 void PluginProcessor::aleaCourbe (int quelle)
@@ -720,6 +794,20 @@ void PluginProcessor::appliquerCoupes (int index, const std::vector<int>& coupes
     appliquerRemap (r);
 }
 
+void PluginProcessor::fondusPourTous (float entreeMs, float sortieMs)
+{
+    const juce::ScopedLock l (verrouModele);
+    modele.fadeTousDebut = std::clamp (entreeMs, 0.0f, 50.0f);
+    modele.fadeTousFin = std::clamp (sortieMs, 0.0f, 200.0f);
+    for (int i = 0; i < modele.nb(); ++i)
+    {
+        auto& s = modele.son (i);
+        s.fonduDebut = modele.fadeTousDebut;
+        s.fonduFin = modele.fadeTousFin;
+    }
+    publierPhoto();
+}
+
 void PluginProcessor::modifierSon (int index, const std::function<void (pf::Son&)>& f, bool retirer)
 {
     pf::ReglagesSon reglages;
@@ -757,6 +845,7 @@ juce::ValueTree PluginProcessor::etatComplet (bool avecAudio)
     racine.appendChild (apvts.copyState(), nullptr);
     {
         const juce::ScopedLock l (verrouModele);
+        racine.setProperty ("nom_preset", nomPreset, nullptr);
         racine.appendChild (modele.enregistrer (avecAudio), nullptr);
     }
     {
@@ -791,6 +880,8 @@ void PluginProcessor::chargerEtat (const juce::ValueTree& racine, bool depuisPre
         const auto s = static_cast<juce::int64> (racine.getProperty ("seed_suite", 1));
         seedSuiteEtat = static_cast<std::uint32_t> (s);
         seedSuiteDemandee = std::max<std::uint32_t> (1u, static_cast<std::uint32_t> (s));
+        const juce::ScopedLock l (verrouModele);
+        nomPreset = racine.getProperty ("nom_preset", "").toString();
     }
 
     {
@@ -833,7 +924,11 @@ bool PluginProcessor::sauverPreset (const juce::File& fichier, bool avecPool)
     auto racine = etatComplet (avecPool);
     racine.setProperty ("preset", true, nullptr);
     if (auto xml = racine.createXml())
-        return xml->writeTo (fichier);
+        if (xml->writeTo (fichier))
+        {
+            nomPreset = fichier.getFileNameWithoutExtension();
+            return true;
+        }
     return false;
 }
 
@@ -843,6 +938,91 @@ bool PluginProcessor::chargerPreset (const juce::File& fichier)
     if (xml == nullptr || ! xml->hasTagName ("PATAFILL"))
         return false;
     chargerEtat (juce::ValueTree::fromXml (*xml), true);
+    nomPreset = fichier.getFileNameWithoutExtension();
+    return true;
+}
+
+juce::File PluginProcessor::dossierPresets()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Droz").getChildFile ("Patafill").getChildFile ("Presets");
+}
+
+juce::Array<juce::File> PluginProcessor::presetsUtilisateur()
+{
+    auto l = dossierPresets().findChildFiles (juce::File::findFiles, false, "*.patafill");
+    std::sort (l.begin(), l.end(), [] (const juce::File& a, const juce::File& b) {
+        return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0;
+    });
+    return l;
+}
+
+namespace
+{
+/** Ressources compilees qui sont des presets d'usine, triees par nom de fichier. */
+std::vector<std::pair<juce::String, const char*>> ressourcesPresets()
+{
+    std::vector<std::pair<juce::String, const char*>> v;
+    for (int i = 0; i < PatafillDonnees::namedResourceListSize; ++i)
+    {
+        const juce::String f = PatafillDonnees::getNamedResourceOriginalFilename (PatafillDonnees::namedResourceList[i]);
+        if (f.endsWithIgnoreCase (".patafill"))
+            v.emplace_back (f.upToLastOccurrenceOf (".", false, false), PatafillDonnees::namedResourceList[i]);
+    }
+    std::sort (v.begin(), v.end(), [] (const auto& a, const auto& b) { return a.first.compareNatural (b.first) < 0; });
+    return v;
+}
+
+juce::String nomLisible (const juce::String& fichier)
+{
+    // "01-Tom roll" -> "Tom roll" : le numero sert seulement a l'ordre.
+    auto n = fichier.trimCharactersAtStart ("0123456789").trimCharactersAtStart ("-_ ");
+    return n.isEmpty() ? fichier : n;
+}
+} // namespace
+
+juce::StringArray PluginProcessor::presetsUsine()
+{
+    juce::StringArray noms { "Init" };
+    for (const auto& r : ressourcesPresets())
+        noms.add (nomLisible (r.first));
+    return noms;
+}
+
+bool PluginProcessor::chargerPresetUsine (int index)
+{
+    if (index <= 0)
+    {
+        // Init : tous les reglages au depart, kit d'usine, premier fill (seed 1).
+        for (auto* prm : getParameters())
+            prm->setValueNotifyingHost (prm->getDefaultValue());
+        ordre.store (pf::ordreDefaut);
+        pf::Pool::Remap r;
+        {
+            const juce::ScopedLock l (verrouModele);
+            modele.vider (r);
+            modele.ajouterUsine();
+            modele.fadeTousDebut = modele.fadeTousFin = 0.0f;
+            modele.typesGen = pf::tousLesTypes;
+            publierPhoto();
+        }
+        auto f = std::make_unique<pf::Fill>();
+        pf::generer (*f, paramsGenMessage(), photoPubliee->info, 1u);
+        definirFill (*f, true);
+        nomPreset = "Init";
+        return true;
+    }
+    const auto res = ressourcesPresets();
+    if (index - 1 >= static_cast<int> (res.size()))
+        return false;
+    int taille = 0;
+    const char* data = PatafillDonnees::getNamedResource (res[static_cast<size_t> (index - 1)].second, taille);
+    if (data == nullptr || taille <= 0)
+        return false;
+    const auto xml = juce::XmlDocument::parse (juce::String::fromUTF8 (data, taille));
+    if (xml == nullptr || ! xml->hasTagName ("PATAFILL"))
+        return false;
+    chargerEtat (juce::ValueTree::fromXml (*xml), true);
+    nomPreset = nomLisible (res[static_cast<size_t> (index - 1)].first);
     return true;
 }
 
@@ -864,6 +1044,8 @@ juce::AudioBuffer<float> PluginProcessor::rendreFillCourant (bool queue, double&
     o.bpm = bpm.load();
     o.swing = params.swing();
     o.queue = queue;
+    o.pitchKit = params.pitchKit();
+    o.mono = params.mono();
     srOut = o.sr;
     return pf::rendreFill (*f, *p, params.master (ordre.load()), o);
 }
@@ -872,8 +1054,8 @@ juce::File PluginProcessor::rendreFichier (bool queue)
 {
     double sr = 48000.0;
     const auto audio = rendreFillCourant (queue, sr);
-    static const char* longueurs[] = { "1temps", "2temps", "1mesure", "2mesures" };
-    const int l = std::clamp (params.generation().longueur, 0, 3);
+    static const char* longueurs[] = { "1temps", "2temps", "1mesure", "2mesures", "4mesures" };
+    const int l = std::clamp (params.generation().longueur, 0, 4);
     pf::Fill f;
     {
         const juce::ScopedLock v (verrouCourant);

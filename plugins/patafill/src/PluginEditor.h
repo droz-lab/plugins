@@ -6,6 +6,7 @@
 #include "ui/VueBreak.h"
 #include "ui/VueLanes.h"
 #include "ui/VuePool.h"
+#include "ui/Visite.h"
 #include "ui/Widgets.h"
 
 #include "ui/Patafora.h"
@@ -39,7 +40,7 @@ public:
     std::function<void (juce::Point<int>)> glisse, lache;
     void paint (juce::Graphics& g) override
     {
-        g.setColour (juce::Colours::white.withAlpha (isMouseOverOrDragging() ? 0.8f : 0.35f));
+        g.setColour (pf::look::colours::text.withAlpha (isMouseOverOrDragging() ? 0.8f : 0.35f));
         const auto r = getLocalBounds().toFloat().reduced (4.0f, 6.0f);
         for (int i = 0; i < 3; ++i)
             g.fillRect (r.getX(), r.getY() + static_cast<float> (i) * r.getHeight() * 0.5f - 0.5f, r.getWidth(), 1.2f);
@@ -53,6 +54,20 @@ public:
     {
         if (lache && e.mouseWasDraggedSinceMouseDown())
             lache (e.getEventRelativeTo (getParentComponent()).getPosition());
+    }
+};
+
+/** Petit de (preset au hasard). */
+class BoutonDe final : public juce::Button
+{
+public:
+    BoutonDe() : juce::Button ("De") {}
+    void paintButton (juce::Graphics& g, bool survol, bool bas) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (3.0f);
+        g.setColour (pf::look::colours::accent.withAlpha (survol || bas ? 0.25f : 0.0f));
+        g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f);
+        pf::ui::dessinerDe (g, r, survol ? pf::look::colours::text : pf::look::colours::accent);
     }
 };
 
@@ -111,6 +126,19 @@ private:
     pf::ui::Arc& arc (Module& m, const char* id, const char* nom, const char* aide, bool bipolaire = false);
     void majEtats();
     void montrer (const juce::String& m);
+    // Presets : liste (usine puis utilisateur), menu, precedent / suivant, au hasard.
+    struct EntreePreset
+    {
+        juce::String nom;
+        int usine = -1; // index d'usine, sinon fichier
+        juce::File fichier;
+    };
+    std::vector<EntreePreset> listePresets() const;
+    void chargerEntree (const EntreePreset& e);
+    void menuPresets();
+    void presetVoisin (int sens);
+    void presetAuHasard();
+    void apresPreset();
 
     PluginProcessor& proc;
     pf::ui::Selection selection;
@@ -121,8 +149,16 @@ private:
     pf::ui::VueLanes lanes;
 
     juce::TextButton generer { "Generate" }, ecouter { pf::ui::u8 ("Écouter") }, muter { "Mutate" }, verrou { "Lock" };
-    juce::TextButton annuler { "<" }, refaire { ">" }, sauver { "Sauver" }, charger { "Charger" };
-    juce::ToggleButton queue { "Queue" }, avecPool { "Avec le pool" }, boutonAnimations { "Animations" };
+    juce::TextButton annuler { "<" }, refaire { ">" };
+    juce::ToggleButton queue { "Queue" }, boutonAnimations { "Animations" };
+    // Gestionnaire de presets, en haut a droite (symetrique des onglets).
+    juce::TextButton presetPrec { "<" }, presetSuiv { ">" }, presetNom { "Init" };
+    BoutonDe presetDe;
+    // Visite guidee (premiere ouverture, puis le bouton ?).
+    pf::ui::Visite visite;
+    juce::TextButton aide { "?" };
+    bool visiteAFaire = false;
+    void preparerVisite();
     juce::TextEditor seed;
     juce::ComboBox mode;
     BoutonGlisser glisser { proc };
@@ -133,8 +169,8 @@ private:
     pf::ui::PadXY pad;
     pf::ui::Arc ratchets, mutation;
     pf::ui::Rail swing;
-    juce::ComboBox grille, longueur;
-    pf::ui::Segments ratchetMax, sonsMax;
+    juce::ComboBox grille, longueur, ratchetMax, sonsMax;
+    pf::ui::Arc pitchKit;
     juce::ToggleButton genPitch { "Pitch" }, genSerre { "Tightness" }, genHaas { "Haas" };
     std::vector<std::unique_ptr<AttacheBouton>> attachesGen;
 

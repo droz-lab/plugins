@@ -66,7 +66,7 @@ int ticsFill (int longueur, int sigNum, int sigDen) noexcept
 {
     const int num = std::clamp (sigNum, 1, 16);
     const int tps = ticsTemps (sigDen);
-    int temps = longueur <= 0 ? 1 : longueur == 1 ? 2 : longueur == 2 ? num : 2 * num;
+    int temps = longueur <= 0 ? 1 : longueur == 1 ? 2 : longueur == 2 ? num : longueur == 3 ? 2 * num : 4 * num;
     while (temps > 1 && temps * tps > maxTics)
         --temps;
     return temps * tps;

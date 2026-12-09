@@ -56,6 +56,7 @@ public:
     juce::Colour accent;
 
 protected:
+    float vitesseMolette = 1.0f; // EQ : 4 (le Q change vite a la molette)
     virtual juce::Rectangle<float> zoneTrace() const { return getLocalBounds().toFloat().reduced (8.0f); }
     virtual void dessiner (juce::Graphics&, juce::Rectangle<float>) = 0;
     virtual void dessinerPoignees (juce::Graphics&, juce::Rectangle<float>);

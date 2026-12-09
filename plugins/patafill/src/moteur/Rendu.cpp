@@ -16,6 +16,8 @@ juce::AudioBuffer<float> rendreFill (const Fill& fill, const DonneesPool& pool, 
     master->prepare (o.sr, bloc);
     const int latence = master->latence();
 
+    lecteur->definirPitchKit (o.pitchKit);
+    lecteur->definirMono (o.mono);
     lecteur->lancer (fill, pool, o.bpm, 1.0f, o.swing, 0);
     const auto longueur = static_cast<int> (lecteur->dureeFill());
     const int maxQueue = static_cast<int> (10.0 * o.sr);

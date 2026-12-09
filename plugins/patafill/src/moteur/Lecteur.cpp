@@ -32,11 +32,31 @@ void Lecteur::lancer (const Fill& f, const DonneesPool& pool, double bpm, float 
     bpm = std::clamp (bpm, 20.0, 999.0);
     echParTic = sr * 60.0 / bpm / static_cast<double> (ticsParNoire);
     horloge = -static_cast<std::int64_t> (std::max (0, decalage));
-    longueurEch = static_cast<std::int64_t> (std::ceil (fill.tics * echParTic));
     enFill = true;
-    nbEvts = prochain = 0;
-    const float sw = std::clamp (swing, 0.0f, 1.0f);
+    arretDemande = -1;
+    gainLance = gainNote;
+    swingLance = std::clamp (swing, 0.0f, 1.0f);
+    construireEvts();
+    prochain = 0;
+}
 
+void Lecteur::mettreAJour (const Fill& f) noexcept
+{
+    if (! enFill)
+        return;
+    fill = f;
+    construireEvts();
+    // Les evenements deja passes ne rejouent pas ; ceux qui restent suivent le nouveau fill.
+    prochain = 0;
+    while (prochain < nbEvts && evts[prochain].t < horloge)
+        ++prochain;
+}
+
+void Lecteur::construireEvts() noexcept
+{
+    longueurEch = static_cast<std::int64_t> (std::ceil (fill.tics * echParTic));
+    nbEvts = 0;
+    const float sw = swingLance;
     for (int i = 0; i < fill.nbCoups && nbEvts < maxEvts; ++i)
     {
         const auto& c = fill.coups[i];
@@ -45,7 +65,7 @@ void Lecteur::lancer (const Fill& f, const DonneesPool& pool, double bpm, float 
         if (u > 0 && c.tic % (2 * u) == u)
             decal = static_cast<double> (sw) * u * 0.5; // 100 % : le contretemps recule d'une demi-unite (3 pour 1)
         const int r = std::clamp (static_cast<int> (c.ratchet), 1, 4);
-        const float base = dbEnGain (c.volumeDb) * c.velocite * fill.accentA (c.tic) * gainNote;
+        const float base = dbEnGain (c.volumeDb) * c.velocite * fill.accentA (c.tic) * gainLance;
         for (int k = 0; k < r && nbEvts < maxEvts; ++k)
         {
             const double tic = c.tic + decal + static_cast<double> (k) * c.duree / r;
@@ -71,6 +91,24 @@ void Lecteur::lancer (const Fill& f, const DonneesPool& pool, double bpm, float 
         }
         evts[j + 1] = e;
     }
+}
+
+void Lecteur::arreter (int decalage) noexcept
+{
+    arretDemande = std::max (0, decalage);
+}
+
+void Lecteur::eteindre (Voix& v, int a, float secondes) noexcept
+{
+    const float pas = 1.0f / std::max (1.0f, secondes * static_cast<float> (sr));
+    if (v.arretA >= 0)
+    {
+        v.pasArret = std::max (v.pasArret, pas); // deja en extinction : on garde la plus rapide
+        return;
+    }
+    v.arretA = std::max (0, a);
+    v.phaseArret = 0.0f;
+    v.pasArret = pas;
 }
 
 void Lecteur::ecouter (int son, const DonneesPool& pool, int decalage) noexcept
@@ -101,6 +139,17 @@ void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const Donne
     if (a.g == nullptr || a.fin <= a.debut + 4)
         return;
 
+    // Mono : le coup eteint les sons en cours (fondu de 3 ms, jusqu'a 12 ms pour un son grave : pas de clic sur la
+    // basse, et les basses de deux kicks ne s'empilent pas).
+    if (mono)
+        for (auto& x : voix)
+            if (x.active)
+            {
+                const float h = x.son >= 0 && x.son < pool.info.nb ? pool.info.sons[x.son].hauteur : 1000.0f;
+                const float t = std::clamp (std::log2 (std::max (h, 1.0f) / 200.0f) / std::log2 (10.0f), 0.0f, 1.0f);
+                eteindre (x, decalage, 0.012f - 0.009f * t);
+            }
+
     // Voix libre, sinon la plus ancienne.
     Voix* v = nullptr;
     for (auto& x : voix)
@@ -115,12 +164,14 @@ void Lecteur::demarrerVoix (const Coup& c, float gain, int decalage, const Donne
 
     v->active = true;
     v->ordre = ++compteur;
+    v->son = c.son;
+    v->arretA = -1;
     v->g = a.g;
     v->d = a.d != nullptr ? a.d : a.g;
     v->debut = a.debut;
     v->fin = a.fin;
     v->pos = a.debut;
-    v->pas = std::exp2 (static_cast<double> (std::clamp (c.pitch + pitchPlus, -36.0f, 36.0f)) / 12.0) * a.sr / sr;
+    v->pas = std::exp2 (static_cast<double> (std::clamp (c.pitch + pitchPlus + pitchKit, -36.0f, 36.0f)) / 12.0) * a.sr / sr;
     v->fondu = std::max ({ 1.0, 0.003 * a.sr, static_cast<double> (a.fonduFin) });
     v->fonduDebut = static_cast<double> (std::max (0, a.fonduDebut));
 
@@ -278,7 +329,18 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
             }
             v.eA *= v.cA;
         }
-        const float a = env * v.gain * ts;
+        float a = env * v.gain * ts;
+        if (v.arretA >= 0 && i >= v.arretA)
+        {
+            // Extinction en cosinus (Gate, Mono) : douce au debut et a la fin, aucun clic.
+            v.phaseArret += v.pasArret;
+            if (v.phaseArret >= 1.0f)
+            {
+                v.active = false;
+                return;
+            }
+            a *= 0.5f + 0.5f * std::cos (3.14159265f * v.phaseArret);
+        }
         g[i] += sg * a;
         d[i] += sd * a;
 
@@ -290,6 +352,8 @@ void Lecteur::rendreVoix (Voix& v, float* g, float* d, int n) noexcept
             return;
         }
     }
+    if (v.arretA > 0)
+        v.arretA = 0; // l'extinction continue des le debut du bloc suivant
     v.svfHp.assainir();
     v.svfLp.assainir();
 }
@@ -298,6 +362,23 @@ void Lecteur::process (float* g, float* d, int n, const DonneesPool& pool) noexc
 {
     if (n <= 0)
         return;
+    if (arretDemande >= 0)
+    {
+        // Gate : plus aucun coup apres l'arret, les voix en cours s'eteignent en 5 ms.
+        const int a = std::min (arretDemande, n - 1);
+        if (enFill)
+            while (prochain < nbEvts && evts[prochain].t < horloge + a)
+            {
+                const auto& e = evts[prochain];
+                demarrerVoix (fill.coups[e.coup], e.gain, static_cast<int> (std::max<std::int64_t> (0, e.t - horloge)), pool, e.pitch, e.serre, e.haas);
+                ++prochain;
+            }
+        enFill = false;
+        for (auto& v : voix)
+            if (v.active)
+                eteindre (v, std::max (a, v.retard), 0.005f);
+        arretDemande = -1;
+    }
     if (enFill)
     {
         // Evenements de ce bloc, a l'echantillon pres.
