@@ -3,6 +3,14 @@
 Responsable : fx
 
 
+> Etape CB faite (09/12, chaine 8, Compost 0.1.45, fin de la tranche 1) : zoom de la partition (R10) et compacite.
+> Zoom de la partition seule : "-", "+", "Ajuster" en haut a gauche, Ctrl + molette (Maj : mesures seules, Alt : hauteur
+> seule), 100 a 400 %, molette pour defiler (Maj : les mesures), garde dans l'etat. Voix toutes a la meme hauteur (R9),
+> batterie aux hampes raccourcies, 0 chevauchement. Plus aucun nom de note sur une portee (P3). Taille en menu 50 a 200 %
+> et roue crantee (R2). Chiffrages en 21 gras (R6). Menus 14, intitules 13, boutons capitales 12 (P1). Grille en panneau
+> flottant (question 2 b). Tonalite et Passage disent pourquoi ils sont grises. Detail : section "Etape CB" en fin de
+> fichier. Captures : `docs/captures-cb/`. Tranche 2 (CE2, CA, CC, CD, CF) : a lancer par Fx depuis DROZ LAB.
+>
 > Etape CE1 faite (09/12, chaine 8, sans code de plugin, version inchangee 0.1.44) : repertoire de la banque principale.
 > `recettes/banque/repertoire.json` : 22 presets principaux (15 esthetiques demandees + 7 variantes : country, jazz
 > valse, salsa, trap, dub, techno roulante, goa), 5 familles, cran du curseur Morceau, chaque role nomme (meme muet),
@@ -143,6 +151,8 @@ Le nom n'est pas tranche (Compost, Conductor ou autre). `code` (Com1) et `cible`
 - v0.1.33 (2026-12-06) : etape AO de la chaine 6, la derniere (role Contrechant, moteur 0.33.0). Fin de la chaine 6.
 - v0.1.41 (2026-12-08) : etape BF de la chaine 7 (presets : sauver, rappeler, renommer, tous les roles ou un role,
   12 presets d'usine par style). Detail en fin de fichier.
+- v0.1.45 (2026-12-09) : etape CB de la chaine 8 (zoom de la partition, voix a la meme hauteur, plus de noms de notes,
+  Taille en menu, roue crantee, textes plus gros, grille flottante). Detail en fin de fichier.
 - v0.1.43 (2026-12-08) : etape BA4 (retour de Fx du 08/12 : plus dense, lisible de loin, sans chevauchement ; batterie
   en notation standard). Detail en fin de fichier.
 - v0.1.42 (2026-12-08) : etape BG de la chaine 7 (sortie OSC vers VJ et lumiere : transport, temps, accords avec
@@ -682,4 +692,54 @@ grille BB). Objectif donne : interface compacte et bien equilibree, lisible de l
   `docs/captures-bg/`, capture de Fx dans la conversation.
 - Test qui echoue en local seulement (deja avant ce changement, sans lien avec l'interface) : "liste : fx-mineur-plus ...
   la jouee reperee" (attente de 20 s sous xvfb) ; a surveiller sur Actions.
+
+## Etape CB : zoom de la partition et compacite (2026-12-09, 0.1.45, chaine 8)
+
+Retours de Fx du 09/12 (CHAINE-8.md) : R10 (zoom, priorite), P1, P3, R2, R6, R9, question 2 b (Grille), Tonalite et
+Passage grises.
+
+- Zoom (R10, `Cycle::zoomer`, `defiler`, `mouseWheelMove`) : la geometrie se fait sur une hauteur virtuelle (vue x zoom
+  vertical, plafonds compris) et des cases de largeur x zoom horizontal ; `xCasesFixe` garde le debut des mesures (cles,
+  armure et chiffre de mesure restent, comptes a l'interligne sans zoom) et `portees` la zone visible sous les
+  chiffrages ; tout ce qui est dessine ou clique hors de la vue est coupe ou ignore (cases, prises de note, voyants,
+  roles). Le panneau de la case suit (surVue). Etat : `zoom_partition_h`, `zoom_partition_v` (proprietes d'instance, hors
+  presets). Le defilement n'est pas garde.
+- R9 : toutes les rangees ouvertes a la meme hauteur, interligne commun (le plus petit qui fait tenir chaque voix).
+  Batterie : 8,5 ecarts (9,5 avant), hampes des mains 2 (2,5), pieds 1,5 sous la ligne du bas (2).
+- P3 : la bande des noms de notes ne se pose plus (`Besoin::noms` toujours faux) ; test.
+- R2 : Taille = ComboBox (ids 1 a 8 ; entre deux paliers, le pourcentage en texte) ; `roue()` dessine une roue crantee
+  pleine trouee (test : centre vide).
+- R6 : chiffrages en body 21 gras (17), rangee 36 (30). P1 : LookCompost : menus et listes 14, libelles 14, boutons en
+  capitales 12 (10, droz::ui) avec repli 11 puis 10 ; polices 11-12 -> 13 dans l'editeur, Crans en 14 (marges 5 au lieu
+  de 8 pour que la ligne Parties tienne). Voix seule et pupitre : plafond d'interligne 16 (12).
+- Grille (question 2 b) : `panneauGrille` (PanneauFlottant) sous le bouton, champ, aide, refus ; plus rien sur les
+  chiffrages.
+- Tonalite et Passage : info-bulle et intitule selon l'etat (partie principale ; partie sans changement de ton).
+
+Mesures (a 100 %, chef, sept voix ; `etapeCB` et `etapeBA2` imprimees, `fond nu` = pixels du fond de la page sur la
+capture) :
+
+| | avant (0.1.44) | apres (0.1.45) |
+|---|---|---|
+| partition | 402 px | 402 px |
+| hauteur des portees | inegale (batterie la plus haute, 84 a 103) | 50,3 px chacune, batterie comprise |
+| interligne commun | 4,04 | 4,27 |
+| ecart de la batterie | 8,0 | 5,0 (a la taille des autres voix) |
+| chiffrages du haut | 17 | 21 gras |
+| menus / listes | 13 | 14 |
+| intitules | 11-12 | 13 |
+| boutons (capitales) | 10 | 12 |
+| fond nu, chef | 55,3 % | 54,8 % |
+| fond nu, pupitre | 61,4 % | 60,9 % (avant le plafond de voix seule a 16) |
+
+- Relecture par un second agent (9 points). Corriges : clics, double-clics et prises de note sous les cles ou hors de la
+  vue quand on a defile ; boite d'une case plus basse que la vue ; voyants hors vue ; panneau de la case qui ne suivait
+  pas le zoom ; zoom vertical qui elargissait les cles ; molette avalee sur un axe sans zoom. Laisse : "Annuler la note"
+  et la retouche, a droite du zoom, mordent sur le premier chiffrage quand ils sont la (deja le cas de la retouche avant).
+- Limites : le fond nu baisse peu (P1 pas fini : la place vide est surtout dans la partition et sous les reglages du
+  bas, que CC doit refaire en mettant les menus sur la ligne de chaque voix) ; les sept portees a 4,27 d'interligne
+  restent petites a 100 % : le zoom vertical est fait pour ca.
+- Captures : avant `docs/captures-cb/avant-*` (0.1.44), apres `docs/captures-cb/` (chef et pupitre a 75, 100, 150 % ;
+  zoom 156 % ; zoom defile ; grille). Tests : `etapeCB` ; BA1, BA2 (seuil de la batterie), BB (grille flottante) mis a
+  jour. pluginval niveau 5 vert en local (Linux).
 

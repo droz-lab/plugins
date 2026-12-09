@@ -399,7 +399,7 @@ public:
                             hauteurChiffrages = 36.0f, hauteurAjout = 28.0f; // etape CB (R6) : 30 avant
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
     static constexpr float interligneMaxi = 8.0f;  // etape BA4 : plafond de l'interligne (6 avant)
-    static constexpr float interligneSeule = 12.0f; // etape BA4 : plafond d'une voix seule (pupitre, voix seule du chef)
+    static constexpr float interligneSeule = 16.0f; // etape CB (P1) : plafond d'une voix seule (12 avant ; pupitre, voix seule du chef)
 
     /** Place les boutons des portees (haut-parleur, x, +) et les montre selon les portees posees, chef ou pupitre.
         Appele par la minuterie de l'editeur, au changement de taille, et par les tests. */

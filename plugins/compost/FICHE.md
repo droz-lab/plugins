@@ -453,9 +453,9 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   du plugin, accord illisible, cycle hors de 2 a 8) : rien ne change, le message nomme le champ ou le caractere.
   Enregistrer une recette : les durees et motifs propres a une case n'y sont pas (message ; la grille .txt garde les
   durees) ; une recette qui ne se relirait pas (2 accords par mesure en 3/4, ternaire en 6/8) n'est pas ecrite.
-- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : chef seulement. Etape BA4 : le bouton "Grille" au coin haut
-  gauche de la partition ouvre le champ par-dessus la rangee des chiffrages (le bouton devient "Fermer", Echap le
-  referme aussi) ; un refus s'ecrit a droite du champ. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
+- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : chef seulement. Etape CB (0.1.45, question 2 b de Fx) : le
+  bouton "Grille" en haut a droite de la partition ouvre un panneau flottant dessous (titre, champ, une ligne d'aide ; le
+  bouton devient "Fermer", Echap le referme aussi) ; les chiffrages restent visibles ; un refus remplace la ligne d'aide. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
   mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
   changement (case, de, banque, duree) tant qu'on n'y tape pas. Entree : la grille devient le cycle (2 a 8 accords,
   chacun de 1/2, 1, 2 ou 4 mesures ; "." tient l'accord d'avant, "%" repete la mesure, "?" laisse la case libre ; chaque
@@ -515,9 +515,9 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   disparait. Logo Droz a gauche et COMPOST au centre (charte, `drawHeader`, sans la version) ; a gauche du titre
   "Instance" (Chef | Pupitre en cases, avec une bulle blanche du nombre de pupitres relies au chef, chef comme pupitre)
   et "Joue" (menu : les roles, puis "Tous les roles", qui est le reglage `sortie` : plus de controle Sortie a part) ; a
-  droite "Changements" (Direct | Mesure | Cycle, le reglage `redemarrage`), "Taille %" (100 | 125 | 150 | 200 ; le coin
-  regle de 50 a 200 %, aucune case allumee entre deux paliers), "Ecoute" (casque et petit curseur, la valeur en bulle),
-  puis la roue des Preferences. Lecture, tempo et pupitres vus ne sont plus dans l'en-tete (Live les montre ; le pied
+  droite "Changements" (Direct | Mesure | Cycle, le reglage `redemarrage`), "Taille %" (etape CB : un menu 50, 67, 75, 85,
+  100, 125, 150, 200 % ; le coin regle entre les paliers, le menu montre alors le pourcentage), "Ecoute" (casque et petit curseur, la valeur en bulle),
+  puis la roue crantee des Preferences (etape CB : pleine, 8 dents ; elle rappelait un soleil). Lecture, tempo et pupitres vus ne sont plus dans l'en-tete (Live les montre ; le pied
   garde l'etat). Intitules en Hanken 11, centres au-dessus de leur controle ; tous les controles de 24 points.
 - Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, entre "Joue" (150 points) et le titre,
   le menu "Preset" (bouton au nom du dernier preset rappele ou sauve, "Aucun" sinon ; le nom est garde avec le morceau).
@@ -608,10 +608,27 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   (68 avant), lignes a 10 points d'ecart au plus serre.
 - Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 880 (780 avant 0.1.13 : la forme, la
   tonalite et la banque prennent leur place sans tasser la partition) et mise a l'echelle de la fenetre,
-  rapport fixe. Taille dans l'en-tete (0.1.34) : cases 100, 125, 150, 200 % ; coin en bas a droite entre 50 % et 200 %
-  (aucune case allumee entre deux paliers). Taille gardee dans l'etat ; une taille gardee par les 0.1.6 a 0.1.12 (1100 x 780)
+  rapport fixe. Taille dans l'en-tete (0.1.45, etape CB) : menu 50, 67, 75, 85, 100, 125, 150, 200 % ; coin en bas a droite
+  entre 50 % et 200 % (le menu dit alors le pourcentage). Taille gardee dans l'etat ; une taille gardee par les 0.1.6 a 0.1.12 (1100 x 780)
   garde son echelle ; une taille d'avant 0.1.6 (autre rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes en capitales 11, noms des notes
   13, noms des portees 15, chiffrages 17 ; le pied et les boutons viennent de droz::ui, 10 et 11 ; depuis 0.1.20 : libelles en Hanken 12, titres en capitales 12).
+  Etape CB (0.1.45, P1 de Fx) : menus, cases et listes en Hanken 14, intitules en 13 (capitales 13), boutons en capitales 12
+  (11 puis 10 si le texte ne tient pas, jamais coupe), chiffrages du haut en 21 gras sur une rangee de 36 ; plus aucun
+  nom de note sur une portee (P3 : le survol et le selecteur les donnent).
+- Zoom de la partition (etape CB, 0.1.45, R10 de Fx) : la partition seule, independant de la Taille. "-", "+" (x 1,25) et
+  "Ajuster" en haut a gauche de la partition (chef et pupitre) ; Ctrl + molette zoome autour du pointeur (Ctrl + Maj : les
+  mesures seules, Ctrl + Alt : la hauteur seule) ; de 100 % a 400 % dans chaque sens. Zoome, la molette fait defiler les
+  portees (sous la rangee des chiffrages, qui reste) et Maj + molette les mesures (sous les cles, l'armure et le chiffre
+  de mesure, qui restent) ; le defilement est borne ; une voix sortie de la vue cache ses boutons ; rien n'est cliquable
+  hors de la vue. Garde dans l'etat (`zoom_partition_h`, `zoom_partition_v` ; absent ou illisible : 100 %), pas dans les
+  presets (une vue de l'instance). Le defilement n'est pas garde.
+- Hauteur des voix (etape CB, R9 de Fx) : toutes les voix ouvertes a la meme hauteur, batterie comprise ; un interligne
+  commun, le plus grand qui laisse tenir chaque voix (plafond 8, 12 pour une voix seule) ; batterie : hampes des mains
+  2 interlignes (2,5 avant), place reservee 3 au-dessus et 1,5 dessous (3,5 et 2 avant), ecart de 4 a 10 sans depasser
+  2,5 interlignes des autres voix ; test : 0 chevauchement de tetes.
+- Tonalite et Passage de la partie (etape CB, question de Fx du 09/12) : grises expres, et le controle le dit. Tonalite
+  grisee sur la partie principale (intitule "Tonalite : partie principale, elle donne le ton", info-bulle : choisir une
+  autre partie) ; Passage grise tant que la partie ne change pas de ton (intitule "Passage (sans)", info-bulle).
 - Bandeau des macros (0.1.14, retour 3 du 04/12 ; `src/Macros.h` ; etape BA1, 0.1.34), sur un chef comme sur un
   pupitre, 76 points de haut, ouvert par defaut : a gauche "MACROS" avec sa fleche (clic : replie en une ligne de 30
   points, "nom valeur" de chaque macro ; reclic : deplie ; vue non gardee dans l'etat) et le menu des pages (Jeu, Rythme,
