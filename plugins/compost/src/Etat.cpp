@@ -136,6 +136,10 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.setProperty ("preset_nom", nomPresetCourant, nullptr);
     else
         state.removeProperty ("preset_nom", nullptr);
+    if (idPrincipal.isNotEmpty()) // etape CE2 : le preset principal pose (son identifiant stable)
+        state.setProperty ("principal", idPrincipal, nullptr);
+    else
+        state.removeProperty ("principal", nullptr);
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
         state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
@@ -290,6 +294,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! osc.choisir (state.getProperty ("osc_adresse", SortieOsc::adresseDefaut).toString().substring (0, 300)))
         osc.choisir (SortieOsc::adresseDefaut);
     nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
+    nommerPrincipal (state.getProperty ("principal", {}).toString()); // etape CE2 : absent ou inconnu = aucun
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));

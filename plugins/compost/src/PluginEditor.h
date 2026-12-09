@@ -223,6 +223,17 @@ public:
     int largeurVoulue() const;
 };
 
+/** Etape CE2 (CHAINE-8.md, R4) : le titre au centre de l'en-tete, en capitales comme celui de droz::ui::drawHeader, suivi
+    d'une petite fleche : il nomme le preset principal pose ("COMPOST" sans preset) et ouvre la banque principale. Sans
+    fond ; survole : en couleur d'accent. Le texte se resserre s'il est trop long pour sa place. */
+class TitreMenu final : public juce::Button
+{
+public:
+    TitreMenu() : juce::Button ("titre") {}
+    void paintButton (juce::Graphics&, bool survole, bool enfonce) override;
+    int largeurVoulue() const;
+};
+
 /** Etape BA3 : un panneau flottant (banque de progressions, reglages d'une case) : fond de panneau, filet et ombre ; il
     passe par-dessus la partition sans rien deplacer. Son titre facultatif en capitales, en haut a gauche. */
 class PanneauFlottant final : public juce::Component
@@ -910,7 +921,7 @@ public:
     // gauche, cases a la largeur de leur nom, Energie, Enchainer) ; la banque en panneau flottant, ouverte par Progression.
     juce::Button& boutonProgression() noexcept { return progression; }
     juce::Slider& curseurPresets() noexcept { return presets; }
-    juce::String textePresets() const; // "5 / 294"
+    juce::String textePresets() const; // etape CE2 : "12 / 45 Bossa nova" (le preset principal pose)
     void releverPresets();
     bool releverProgression(); // vrai si la grille du bouton a change
     juce::Component& panneauBanque() noexcept { return banque; }
@@ -1004,6 +1015,13 @@ private:
     // Etape BF (CHAINE-7.md, presets) : le menu Preset de l'en-tete (usine, les presets de l'utilisateur, Sauver, Renommer,
     // le dossier) et le panneau flottant Sauver / Renommer (nom, portee : tous les roles ou le role affiche ; message).
     BoutonMenu boutonPreset;
+    // Etape CE2 (CHAINE-8.md, R4) : la banque principale, ouverte par le titre (grand menu classe par familles) et
+    // parcourue par le curseur Morceau (un cran par preset principal, tempo croissant).
+    TitreMenu titre;
+    juce::PopupMenu menuBanquePrincipale() const;
+    void choisirPrincipal (int indice);
+    juce::String messagePrincipal; // le refus du dernier preset principal (vide : aucun)
+    juce::String principalVu;      // le preset principal vu au dernier releve
     PanneauFlottant panneauPreset;
     juce::TextEditor nomPreset;
     Crans porteePreset;
@@ -1025,6 +1043,9 @@ public:
     Crans& cransFondPartition() noexcept { return fondPartition; }
     // Etape BF : pour les tests et les captures.
     BoutonMenu& boutonPresets() noexcept { return boutonPreset; }
+    TitreMenu& boutonTitre() noexcept { return titre; }                 // etape CE2
+    juce::PopupMenu menuBanquePrincipaleTests() const { return menuBanquePrincipale(); }
+    void choisirPrincipalTests (int indice) { choisirPrincipal (indice); }
     juce::Component& panneauPresets() noexcept { return panneauPreset; }
     juce::TextEditor& champNomPreset() noexcept { return nomPreset; }
     Crans& cransPorteePreset() noexcept { return porteePreset; }

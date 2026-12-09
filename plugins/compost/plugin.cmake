@@ -60,6 +60,13 @@ juce_add_binary_data(${cible}_notation NAMESPACE CompostNotation HEADER_NAME Com
 set_target_properties(${cible}_notation PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
 target_link_libraries(${cible} PRIVATE ${cible}_notation)
 
+# Etape CE2 (CHAINE-8.md, R4 ; reponse 5 a de Fx) : le repertoire de la banque principale reste dans recettes/banque/ et
+# s'embarque a part de la base (src/Banque.cpp le lit ; le chargeur de savoir/ n'en sait rien).
+juce_add_binary_data(${cible}_banque NAMESPACE CompostBanque HEADER_NAME CompostBanque.h
+  SOURCES "${dir}/recettes/banque/repertoire.json")
+set_target_properties(${cible}_banque PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
+target_link_libraries(${cible} PRIVATE ${cible}_banque)
+
 # Etape BC (CHAINE-7.md, question 1 a) : l'application autonome. Pas le format Standalone de JUCE (il demanderait de
 # changer DROZ_FORMATS pour tous les plugins, et ajoute JucePlugin_Build_Standalone au code du VST3) : une application
 # JUCE a nous, liee au meme code que le plugin (comme <cible>_outil), qui ouvre la meme fenetre et y ajoute le transport.

@@ -140,6 +140,17 @@ int porteeDe (const juce::String& t)
 }
 } // namespace
 
+// Etape CE2 : la meme lecture d'une valeur en texte pour la banque principale (src/Banque.cpp).
+// La vitesse de l'arpege s'y ecrit comme dans la base ("1/16t"), le menu dit "1/16 triolet".
+bool valeurReglageTexte (juce::RangedAudioParameter& p, const char* id, const char* texte, float& v)
+{
+    if (std::string (id) == "arpege_vitesse")
+        for (int k = 0; k < compost_plugin::nbVitessesArpege; ++k)
+            if (std::string (texte) == compost_plugin::vitessesArpege[k])
+                return (v = static_cast<float> (k)), true;
+    return valeurUsine (p, id, texte, v);
+}
+
 const char* const PluginProcessor::idsPortees[compost_plugin::nbRoles] = { "basse", "accords", "arpege", "melodie",
                                                                            "batterie", "nappe", "contrechant" };
 
@@ -260,6 +271,7 @@ juce::String PluginProcessor::textePreset (const juce::String& nom, int portee, 
         for (int k = 0; reglagesInstance[k] != nullptr; ++k)
             if (auto* e = etat->getChildByAttribute ("id", reglagesInstance[k]))
                 etat->removeChildElement (e, true);
+        etat->removeAttribute ("principal"); // etape CE2 : un preset sauve est le sien, pas un preset principal
         racine.addChildElement (etat.release());
     }
     else if (portee >= 0 && portee < compost_plugin::nbRoles)

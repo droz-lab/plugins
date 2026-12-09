@@ -11045,22 +11045,12 @@ void etapeBA3()
         ecrire (*ed, "compost-ba3-chef-100.png", 2.0f);
     }
 
-    // Presets : un cran par progression de la banque ; choisir le cran 3 joue la 3e ligne.
+    // Presets : etape CE2, le curseur devient la banque principale (un cran par preset principal) ; detail dans etapeCE2.
     {
         auto& pre = editeur->curseurPresets();
-        bool ok = juce::roundToInt (pre.getMaximum()) == liste.nbLignes() && liste.nbLignes() > 10 && editeur->textePresets().contains (" / ");
-        pre.setValue (3.0, juce::sendNotificationSync);
-        for (int i = 0; i < 40; ++i)
-        {
-            chef->bloc();
-            p.chef().attendre (20000);
-            liste.relever();
-            if (liste.ligneJouee() == 2)
-                break;
-        }
-        editeur->releverPresets();
-        ok = ok && liste.ligneJouee() == 2 && editeur->textePresets().startsWith ("3 / ");
-        verifier (ok, "etape BA3 : Presets en crans, un par progression de la banque (\"n / N\")", editeur->textePresets());
+        verifier (juce::roundToInt (pre.getMaximum()) == static_cast<int> (PluginProcessor::banquePrincipale().size())
+                      && editeur->textePresets().contains (" / "),
+                  "etape BA3 : Presets en crans (etape CE2 : un par preset principal, \"n / N\")", editeur->textePresets());
     }
 
     // La banque en panneau flottant : ouverte par Progression, par-dessus la partition, styles en pastilles, liste d'une
@@ -13171,6 +13161,345 @@ void etapeCB()
     }
 }
 
+// Etape CE2 (CHAINE-8.md, R4 ; reponses de Fx a CE1) : la banque principale. Environ 45 presets (trois par esthetique),
+// crans par tempo croissant ; chacun se pose (reglages gouvernes, poids, muets, forme, grille) ; salsa avec le patron
+// bossa, psytrance et Goa en mineur+ ; garde dans l'etat ; refuse sur un pupitre ; titre et curseur Morceau dans
+// l'editeur ; mesures ; MP3 et captures si COMPOST_CAPTURE.
+bool valeurReglageTexte (juce::RangedAudioParameter& p, const char* id, const char* texte, float& v);
+
+void etapeCE2()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto lire = [] (PluginProcessor& p, const juce::String& id)
+    {
+        auto* x = p.apvts.getParameter (id);
+        return x != nullptr ? x->convertFrom0to1 (x->getValue()) : -1.0f;
+    };
+    const auto& b = PluginProcessor::banquePrincipale();
+    const int n = static_cast<int> (b.size());
+
+    // 1. Le repertoire embarque : 40 a 50 presets, 15 esthetiques, au moins trois chacune, crans 1..N par tempo croissant.
+    {
+        std::map<juce::String, int> esth;
+        juce::StringArray ids;
+        bool ordre = true;
+        for (int k = 0; k < n; ++k)
+        {
+            const auto& x = b[static_cast<size_t> (k)];
+            esth[x.esthetique]++;
+            ordre = ordre && x.cran == k + 1 && (k == 0 || b[static_cast<size_t> (k - 1)].tempo <= x.tempo);
+            ids.addIfNotAlreadyThere (x.id);
+        }
+        int moins = 0;
+        for (const auto& e : esth)
+            moins += e.second < 3 ? 1 : 0;
+        verifier (n >= 40 && n <= 50 && esth.size() == 15 && moins == 0 && ids.size() == n && ordre
+                      && PluginProcessor::famillesPrincipales().size() == 5,
+                  "etape CE2 : environ 45 presets principaux, 15 esthetiques (trois au moins), crans par tempo croissant",
+                  juce::String (n) + " presets, " + juce::String (static_cast<int> (esth.size())) + " esthetiques");
+    }
+
+    // 2. Chaque preset se pose : reglages gouvernes, poids, muets, forme et grille ; mesures entre crans voisins.
+    {
+        Banc banc;
+        auto& p = *banc.plugin;
+        p.chef().attendre (20000);
+        int poses = 0, styleChange = 0, formeChange = 0, motifChange = 0;
+        float formeAvant = -1.0f, motifAvant = -1.0f;
+        juce::String stylesAvant, fautes;
+        for (int k = 0; k < n; ++k)
+        {
+            const auto& x = b[static_cast<size_t> (k)];
+            juce::String e;
+            const bool pose = p.poserPrincipal (k, e);
+            bool ok = pose && p.principalCourant() == x.id;
+            if (! ok)
+                e << (pose ? "nom " : "refus ");
+            for (int r = 0; PluginProcessor::reglagesPrincipaux[r] != nullptr; ++r)
+            {
+                const juce::String id (PluginProcessor::reglagesPrincipaux[r]);
+                auto* q = p.apvts.getParameter (id);
+                float attendu = q->convertFrom0to1 (q->getDefaultValue());
+                for (const auto& g : x.reglages)
+                    if (g.first == id)
+                        if (! valeurReglageTexte (*q, id.toRawUTF8(), g.second.toRawUTF8(), attendu))
+                        {
+                            ok = false;
+                            e << "lecture " << id << " ";
+                        }
+                if (std::abs (lire (p, id) - attendu) >= 1.0e-3f)
+                {
+                    ok = false;
+                    e << id << " ";
+                }
+            }
+            juce::String styles;
+            for (int w = 0; w < nbStylesPeses; ++w)
+            {
+                int attendu = 0;
+                for (const auto& g : x.poids)
+                    if (g.first == idsPoids[w])
+                        attendu = g.second;
+                if (std::abs (lire (p, idsPoids[w]) * 100.0f - static_cast<float> (attendu)) >= 0.6f)
+                {
+                    ok = false;
+                    e << idsPoids[w] << " ";
+                }
+                if (attendu > 0)
+                    styles << idsPoids[w];
+            }
+            for (int r = 0; r < nbRoles; ++r)
+                ok = ok && (lire (p, juce::String ("muet_") + PluginProcessor::idsPortees[r]) > 0.5f) == (((x.muets >> r) & 1) != 0);
+            p.chef().attendre (20000);
+            p.rafraichirTableAffichee();
+            const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), juce::roundToInt (lire (p, "forme")));
+            const auto sansBlancs = [] (juce::String t) { return t.removeCharacters (" \t\r\n"); };
+            if (f == nullptr || x.forme != juce::String (f->id))
+            {
+                ok = false;
+                e << "forme ";
+            }
+            if (sansBlancs (p.grilleTexte()) != sansBlancs (x.grille))
+            {
+                ok = false;
+                e << "grille [" << p.grilleTexte() << "] ";
+            }
+            if (! ok)
+                fautes << x.id << " (" << e << ") ";
+            poses += ok ? 1 : 0;
+            if (k > 0)
+            {
+                styleChange += styles != stylesAvant ? 1 : 0;
+                formeChange += lire (p, "forme") != formeAvant ? 1 : 0;
+                motifChange += lire (p, "motif") != motifAvant ? 1 : 0;
+            }
+            stylesAvant = styles;
+            formeAvant = lire (p, "forme");
+            motifAvant = lire (p, "motif");
+        }
+        verifier (poses == n, "etape CE2 : chaque preset principal se pose (reglages, poids, muets, forme, grille)", fautes);
+
+        // Relecture CE2 : la grille se lit en classique meme si l'affichage est en Moderne.
+        {
+            if (auto* c = p.apvts.getParameter ("chiffrage"))
+                c->setValueNotifyingHost (c->convertTo0to1 (1.0f));
+            int justes = 0;
+            for (int k = 0; k < n; ++k)
+            {
+                juce::String e;
+                const bool pose = p.poserPrincipal (k, e);
+                if (auto* c = p.apvts.getParameter ("chiffrage"))
+                    c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+                p.chef().attendre (20000);
+                p.rafraichirTableAffichee();
+                justes += pose && p.grilleTexte().removeCharacters (" ") == b[static_cast<size_t> (k)].grille.removeCharacters (" ") ? 1 : 0;
+                if (auto* c = p.apvts.getParameter ("chiffrage"))
+                    c->setValueNotifyingHost (c->convertTo0to1 (1.0f));
+            }
+            if (auto* c = p.apvts.getParameter ("chiffrage"))
+                c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+            verifier (justes == n, "etape CE2 : grilles lues en classique, Chiffrage moderne ou non", juce::String (justes) + " / " + juce::String (n));
+        }
+
+        // Relecture CE2 : le meme preset donne le meme morceau, quoi qu'il y ait eu avant (autre preset, graine, octaves,
+        // case imposee).
+        {
+            const int k = PluginProcessor::indicePrincipal ("banque-bossa");
+            PluginProcessor neuf, use;
+            juce::String e1, e2, e3;
+            neuf.poserPrincipal (k, e1);
+            use.poserPrincipal (PluginProcessor::indicePrincipal ("banque-techno"), e2);
+            for (const auto& r : { std::pair<const char*, float> { "graine", 77.0f }, { "arpege_octaves", 3.0f }, { "texture", 2.0f } })
+                if (auto* q = use.apvts.getParameter (r.first))
+                    q->setValueNotifyingHost (q->convertTo0to1 (r.second));
+            use.reglerCase (1, 0, 5);
+            use.poserPrincipal (k, e3);
+            juce::String ecarts;
+            for (int i = 0; i < PluginProcessor::nbReglagesEmplacement; ++i)
+                if (std::abs (lire (neuf, PluginProcessor::idsEmplacement[i]) - lire (use, PluginProcessor::idsEmplacement[i])) > 1.0e-4f)
+                    ecarts << PluginProcessor::idsEmplacement[i] << " ";
+            const bool memesCases = neuf.parCasesCourantes() == use.parCasesCourantes();
+            for (auto* q : { &neuf, &use })
+            {
+                q->chef().attendre (20000);
+                q->rafraichirTableAffichee();
+            }
+            verifier (ecarts.isEmpty() && memesCases && neuf.grilleTexte() == use.grilleTexte() && neuf.grilleTexte().isNotEmpty(),
+                      "etape CE2 : un preset principal donne le meme morceau quel que soit l'etat d'avant", ecarts);
+        }
+        std::printf ("  MESURE etape CE2 : %d / %d presets poses ; entre deux crans voisins (%d) : style change %d, forme %d, motif "
+                     "d'accords %d\n", poses, n, n - 1, styleChange, formeChange, motifChange);
+
+        // Reponses de Fx : salsa avec le patron bossa (batterie jouee), psytrance et Goa en mineur+.
+        const auto patron = [&] () { return juce::String (patronsDuPlugin[juce::roundToInt (lire (p, "batterie_patron"))]); };
+        juce::String m;
+        bool ok = p.poserPrincipal (PluginProcessor::indicePrincipal ("banque-salsa"), m) && patron() == "batterie-bossa"
+                  && lire (p, "muet_batterie") < 0.5f;
+        verifier (ok, "etape CE2 : salsa avec le patron bossa en attendant un patron de salsa (reponse 3 b)", m);
+        ok = true;
+        for (const char* id : { "banque-psytrance", "banque-goa", "banque-dark-psy" })
+            ok = ok && p.poserPrincipal (PluginProcessor::indicePrincipal (id), m)
+                 && juce::roundToInt (lire (p, "gamme")) == rangDuMode ("fx-mineur-plus");
+        verifier (ok, "etape CE2 : psytrance et Goa en mineur+ (reponse 4 b)", m);
+
+        // Garde dans l'etat ; un identifiant inconnu se relit sans preset ; un preset d'usine efface le principal.
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        auto xml = PluginProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        xml->setAttribute ("principal", "banque-inconnue");
+        juce::MemoryBlock faux;
+        PluginProcessor::copyXmlToBinary (*xml, faux);
+        PluginProcessor r;
+        r.setStateInformation (faux.getData(), static_cast<int> (faux.getSize()));
+        ok = q.principalCourant() == p.principalCourant() && p.principalCourant().isNotEmpty() && r.principalCourant().isEmpty();
+        ok = ok && p.rappelerPreset (PluginProcessor::presetsUsine().front(), m) && p.principalCourant().isEmpty();
+        verifier (ok, "etape CE2 : preset principal garde dans l'etat, inconnu ou preset d'usine : aucun", q.principalCourant());
+    }
+
+    // 3. Sur un pupitre : refuse, rien ne change.
+    {
+        PluginProcessor pu;
+        if (auto* x = pu.apvts.getParameter ("mode"))
+            x->setValueNotifyingHost (x->convertTo0to1 (1.0f));
+        juce::String m;
+        const float avant = lire (pu, "motif");
+        verifier (! pu.poserPrincipal (0, m) && m.isNotEmpty() && lire (pu, "motif") == avant && pu.principalCourant().isEmpty(),
+                  "etape CE2 : la banque principale se pose sur le chef seulement", m);
+    }
+
+    // 4. L'editeur : le titre ouvre le grand menu (une colonne par famille, un article par preset, le courant coche) ; le
+    // curseur Morceau a un cran par preset, le cran vise pose le preset ; le titre le nomme.
+    auto chef = std::make_unique<Banc>();
+    auto& p = *chef->plugin;
+    p.chef().attendre (20000);
+    for (int i = 0; i < 20; ++i)
+    {
+        chef->bloc();
+        p.synchroniserRoles();
+    }
+    const auto ecrire = [&] (juce::Component& c, const juce::String& nom, float echelleImage)
+    {
+        if (capture.isEmpty())
+            return;
+        const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, echelleImage);
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    };
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape CE2 : editeur");
+        return;
+    }
+    editeur->adapter();
+    {
+        auto menu = editeur->menuBanquePrincipaleTests();
+        int articles = 0, entetes = 0, colonnes = 0;
+        for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+        {
+            const auto& item = it.getItem();
+            articles += item.itemID > 0 ? 1 : 0;
+            entetes += item.isSectionHeader ? 1 : 0;
+            colonnes += item.shouldBreakAfter ? 1 : 0;
+        }
+        editeur->releverPresets();
+        bool ok = articles == n && entetes == 5 && colonnes == 4 && editeur->boutonTitre().getButtonText() == "Compost"
+                  && editeur->textePresets().startsWith (juce::String::fromUTF8 ("– / "))
+                  && juce::roundToInt (editeur->curseurPresets().getMaximum()) == n;
+        verifier (ok, "etape CE2 : grand menu (5 familles en colonnes, un article par preset), curseur a un cran par preset",
+                  juce::String (articles) + " articles, " + juce::String (entetes) + " familles, " + juce::String (colonnes) + " sauts");
+        editeur->curseurPresets().setValue (12.0, juce::sendNotificationSync);
+        editeur->releverPresets();
+        ok = p.principalCourant() == b[11].id && editeur->boutonTitre().getButtonText() == b[11].nom
+             && editeur->textePresets().startsWith ("12 / ");
+        editeur->choisirPrincipalTests (PluginProcessor::indicePrincipal ("banque-psytrance"));
+        editeur->releverPresets();
+        const int kPsy = PluginProcessor::indicePrincipal ("banque-psytrance");
+        ok = ok && juce::roundToInt (editeur->curseurPresets().getValue()) == kPsy + 1 && editeur->boutonTitre().getButtonText() == "Psytrance";
+        bool coche = false;
+        auto menu2 = editeur->menuBanquePrincipaleTests();
+        for (juce::PopupMenu::MenuItemIterator it (menu2); it.next();)
+            coche = coche || (it.getItem().isTicked && it.getItem().itemID == kPsy + 1);
+        verifier (ok && coche, "etape CE2 : le curseur pose le preset du cran ; le titre et le menu nomment le preset pose",
+                  editeur->textePresets());
+        // Le titre tient au centre de l'en-tete, sans toucher le menu Preset ni Changements.
+        const auto t = editeur->boutonTitre().getBounds();
+        verifier (t.getCentreX() == PluginEditor::largeurBase / 2 && t.getRight() < editeur->getWidth()
+                      && ! t.intersects (editeur->boutonPresets().getBounds()),
+                  "etape CE2 : titre au centre de l'en-tete", t.toString());
+    }
+    // Captures : chef a 75, 100, 150 % avec un preset pose ; le grand menu ouvert ; pupitre.
+    p.chef().attendre (20000);
+    p.rafraichirTableAffichee();
+    for (const float k : { 0.75f, 1.0f, 1.5f })
+    {
+        editeur->choisirEchelle (k);
+        editeur->adapter();
+        editeur->suivreGrille();
+        editeur->cycleInterne().actualiser();
+        ecrire (*ed, k < 0.9f ? "compost-ce2-chef-75.png" : (k < 1.2f ? "compost-ce2-chef-100.png" : "compost-ce2-chef-150.png"), k < 1.2f ? 2.0f : 1.0f);
+    }
+    editeur->choisirEchelle (1.0f);
+    editeur->adapter();
+    if (capture.isNotEmpty())
+    {
+        // Le grand menu : sa fenetre est un composant du bureau, capturee a part.
+        editeur->boutonTitre().onClick();
+        for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+            if (auto* c = juce::Desktop::getInstance().getComponent (i); c != nullptr && c != ed.get() && c->isShowing())
+                ecrire (*c, "compost-ce2-grand-menu.png", 2.0f);
+        juce::PopupMenu::dismissAllActiveMenus();
+    }
+    // MP3 : le meme passage (la premiere partie de la forme) sur plusieurs crans, au tempo conseille de chacun.
+    if (capture.isNotEmpty())
+    {
+        int rang = 0;
+        for (int k = 0; k < n; k += 4)
+        {
+            const auto& x = b[static_cast<size_t> (k)];
+            juce::String e;
+            p.poserPrincipal (k, e);
+            p.chef().attendre (20000);
+            p.ecrireCycle (juce::File (capture).getChildFile (juce::String ("ce2-") + juce::String (++rang).paddedLeft ('0', 2) + "-"
+                                                              + x.id.fromFirstOccurrenceOf ("banque-", false, false) + ".mid"),
+                           static_cast<double> (x.tempo), e);
+        }
+    }
+    p.editorBeingDeleted (ed.get());
+    ed.reset();
+
+    Banc pupitre;
+    pupitre.regler ("mode", 1.0f);
+    pupitre.regler ("partie", static_cast<float> (partieBasse));
+    for (int i = 0; i < 20; ++i)
+    {
+        chef->bloc();
+        pupitre.bloc();
+        p.synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> edP (pupitre.plugin->createEditorAndMakeActive());
+    if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
+    {
+        e->releverPresets();
+        verifier (! e->boutonTitre().isEnabled() && e->boutonTitre().getButtonText() == "Compost",
+                  "etape CE2 : sur un pupitre, le titre reste COMPOST, sans menu");
+        for (const float k : { 0.75f, 1.0f, 1.5f })
+        {
+            e->choisirEchelle (k);
+            e->adapter();
+            ecrire (*edP, k < 0.9f ? "compost-ce2-pupitre-75.png" : (k < 1.2f ? "compost-ce2-pupitre-100.png" : "compost-ce2-pupitre-150.png"), k < 1.2f ? 2.0f : 1.0f);
+        }
+        pupitre.plugin->editorBeingDeleted (edP.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -13236,6 +13565,7 @@ int main()
     lancer ("etapeBG", etapeBG);
     lancer ("etapeBH", etapeBH);
     lancer ("etapeCB", etapeCB);
+    lancer ("etapeCE2", etapeCE2);
 
     {
         Banc b;

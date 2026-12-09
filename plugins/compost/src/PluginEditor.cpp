@@ -866,6 +866,25 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         };
         ici.addAndMakeVisible (boutonPreset);
         libelles.push_back ({ utf8 ("Preset"), &boutonPreset, {} });
+        // Etape CE2 (CHAINE-8.md, R4) : le titre au centre ouvre la banque principale en grand menu, classe par familles.
+        titre.setButtonText ("Compost");
+        titre.setTooltip (utf8 ("Banque principale : environ 45 presets, trois par esthétique, classés par familles (du plus lent au "
+                                "plus rapide, tempo conseillé à droite). Un preset principal pose d'un coup le motif de chaque voix, "
+                                "les voix coupées, le style, la tonalité, la forme et la grille, qui vont ensemble. Le curseur "
+                                "« Banque principale » (ligne Morceau) les parcourt cran par cran. Sur le chef."));
+        titre.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        titre.onClick = [this]
+        {
+            auto menu = menuBanquePrincipale();
+            menu.setLookAndFeel (&getLookAndFeel());
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&titre),
+                                [garde = juce::Component::SafePointer<PluginEditor> (this)] (int id)
+                                {
+                                    if (garde != nullptr && id > 0)
+                                        garde->choisirPrincipal (id - 1);
+                                });
+        };
+        ici.addAndMakeVisible (titre);
         nomPreset.setFont (droz::ui::body (14.0f));
         nomPreset.setColour (juce::TextEditor::backgroundColourId, c::background);
         nomPreset.setColour (juce::TextEditor::outlineColourId, c::line);
@@ -1038,12 +1057,17 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         progression.onClick = [this] { ouvrirBanque (! banque.isVisible()); };
         ici.addAndMakeVisible (progression);
         libelles.push_back ({ utf8 ("Progression"), &progression, {} });
-        presets.setRange (1.0, 2.0, 1.0);
+        // Etape CE2 (CHAINE-8.md, R4) : le curseur Presets devient la banque principale, un cran par preset principal,
+        // du plus lent au plus rapide (reponse 2 b de Fx) ; lacher le curseur pose le preset (tous les roles).
+        presets.setRange (1.0, juce::jmax (2.0, static_cast<double> (PluginProcessor::banquePrincipale().size())), 1.0);
         presets.setSliderSnapsToMousePosition (true);
-        presets.setTooltip (utf8 ("Presets : un cran par progression de la banque, de la plus courante (à gauche) à la plus rare. "
-                                  "Glisser ou cliquer en choisit une (comme recliquer sa ligne dans la banque) ; le dé en tire une "
-                                  "voisine. L'hôte garde le réglage « Commune → Rare ». Double-clic : la plus courante."));
-        presets.setDoubleClickReturnValue (true, 1.0); // double-clic : la plus courante
+        presets.setTooltip (utf8 ("Banque principale : un cran par preset principal, du tempo le plus lent (à gauche) au plus "
+                                  "rapide. Chaque cran change de style : il pose d'un coup le motif de chaque voix, les voix coupées, "
+                                  "la tonalité, la forme et la grille, qui vont ensemble. Le tempo est conseillé (l'hôte garde le "
+                                  "sien). Clic sur le titre, en haut au centre : tous les presets, classés par familles. "
+                                  "Double-clic : le premier."));
+        presets.setDoubleClickReturnValue (true, 1.0); // double-clic : le premier cran
+        presets.setScrollWheelEnabled (false); // relecture CE2 : un tour de molette ne pose pas un preset entier
         presets.onDragStart = [this] { presetsDeLUtilisateur = true; };
         presets.onDragEnd = [this]
         {
@@ -1057,7 +1081,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             contenu.repaint (zoneTextePresets);
         };
         ici.addAndMakeVisible (presets);
-        libelles.push_back ({ utf8 ("Presets"), &presets, {} });
+        libelles.push_back ({ utf8 ("Banque principale"), &presets, {} });
         fermeur.surClicBanque = [this] (const juce::MouseEvent& e)
         {
             auto* x = e.eventComponent;
@@ -1216,11 +1240,14 @@ void PluginEditor::nouvelleGraine()
 // Etape BA3 (PALIER-5.md 8) ----------------------------------------------------------------------------------------
 juce::String PluginEditor::textePresets() const
 {
-    const int n = liste.nbLignes();
-    if (n <= 0)
-        return utf8 ("– / –");
-    const int jouee = liste.ligneJouee();
-    return (jouee >= 0 ? juce::String (jouee + 1) : utf8 ("rare")) + " / " + juce::String (n);
+    // Etape CE2 : le cran du preset principal pose et son nom ("12 / 45 Bossa nova") ; aucun : "– / 45".
+    if (messagePrincipal.isNotEmpty())
+        return messagePrincipal;
+    const auto& b = PluginProcessor::banquePrincipale();
+    const int k = PluginProcessor::indicePrincipal (processor.principalCourant());
+    if (k < 0)
+        return utf8 ("– / ") + juce::String (static_cast<int> (b.size()));
+    return juce::String (k + 1) + " / " + juce::String (static_cast<int> (b.size())) + " " + b[static_cast<size_t> (k)].nom;
 }
 
 bool PluginEditor::releverProgression()
@@ -1308,18 +1335,31 @@ void PluginEditor::poserGrilleTexte()
 
 void PluginEditor::releverPresets()
 {
-    // Le curseur suit la banque (une progression par cran) et la ligne jouee ; rien pendant que l'utilisateur le tient.
+    // Etape CE2 : le curseur suit le preset principal pose (rien pendant que l'utilisateur le tient) ; le titre le nomme.
+    const bool chef = valeur (processor, "mode") == 0;
+    const auto id = processor.principalCourant();
+    if (id != principalVu) // un autre preset (ou aucun) : le refus d'avant ne se montre plus
+    {
+        principalVu = id;
+        if (id.isNotEmpty())
+            messagePrincipal.clear();
+    }
+    const int k = PluginProcessor::indicePrincipal (id);
+    const auto nom = chef && k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : juce::String ("Compost");
+    if (titre.getButtonText() != nom)
+    {
+        titre.setButtonText (nom);
+        placer();
+        contenu.repaint (titre.getBounds().expanded (40, 20));
+    }
+    titre.setEnabled (chef);
     if (presetsDeLUtilisateur || presets.isMouseButtonDown())
         return;
-    const int n = liste.nbLignes();
-    const int jouee = liste.ligneJouee();
-    presets.setEnabled (n > 1);
-    if (n > 1 && presets.getMaximum() != static_cast<double> (n))
-        presets.setRange (1.0, static_cast<double> (n), 1.0);
-    if (n > 1)
+    presets.setEnabled (PluginProcessor::banquePrincipale().size() > 1);
+    if (k >= 0 && juce::roundToInt (presets.getValue()) != k + 1)
     {
-        presetsDeLUtilisateur = true; // ce n'est pas un geste : pas de choix
-        presets.setValue (jouee >= 0 ? static_cast<double> (jouee + 1) : static_cast<double> (n), juce::dontSendNotification);
+        presetsDeLUtilisateur = true; // ce n'est pas un geste : rien a poser
+        presets.setValue (static_cast<double> (k + 1), juce::dontSendNotification);
         presetsDeLUtilisateur = false;
     }
     const auto texte = textePresets();
@@ -1332,20 +1372,56 @@ void PluginEditor::releverPresets()
 
 void PluginEditor::choisirPreset()
 {
+    // Etape CE2 : le cran vise devient le preset principal (clic, glisser lache, molette, clavier, double-clic).
     const int k = juce::roundToInt (presets.getValue()) - 1;
-    if (k >= 0 && k < liste.nbLignes() && k != liste.ligneJouee())
-    {
-        // Viser une progression (clic, glisser, molette, clavier) : la graine revient a 0, comme Commune -> Rare.
-        if (valeur (processor, "graine") != 0)
-            if (auto* param = processor.apvts.getParameter ("graine"))
-            {
-                param->beginChangeGesture();
-                param->setValueNotifyingHost (0.0f);
-                param->endChangeGesture();
-            }
-        liste.choisir (k);
-    }
+    if (k != PluginProcessor::indicePrincipal (processor.principalCourant()))
+        choisirPrincipal (k);
     releverPresets();
+}
+
+void PluginEditor::choisirPrincipal (int indice)
+{
+    juce::String erreur;
+    messagePrincipal = processor.poserPrincipal (indice, erreur) ? juce::String() : erreur;
+    if (messagePrincipal.isNotEmpty())
+        processor.nommerPrincipal ({}); // un preset a moitie pose n'est pas nomme
+    releverPresets();
+    contenu.repaint();
+}
+
+juce::PopupMenu PluginEditor::menuBanquePrincipale() const
+{
+    // Etape CE2 (R4) : le grand menu, une colonne par famille (l'ordre du cadrage), les presets du plus lent au plus
+    // rapide, avec leur tempo conseille ; le preset pose est coche. Identifiants : 1 + indice dans la banque.
+    juce::PopupMenu menu;
+    const auto& b = PluginProcessor::banquePrincipale();
+    const auto courant = processor.principalCourant();
+    bool premiere = true;
+    for (const auto& f : PluginProcessor::famillesPrincipales())
+    {
+        std::vector<size_t> rangs;
+        for (size_t k = 0; k < b.size(); ++k)
+            if (b[k].famille == f.id)
+                rangs.push_back (k);
+        if (rangs.empty())
+            continue;
+        if (! premiere)
+            menu.addColumnBreak();
+        premiere = false;
+        menu.addSectionHeader (f.nom);
+        for (const auto k : rangs) // deja dans l'ordre des crans : tempo croissant
+        {
+            const auto& x = b[k];
+            auto texte = x.nom + "   " + juce::String (x.tempo);
+            if (x.mesure != "4/4")
+                texte << " · " << x.mesure;
+            juce::PopupMenu::Item item (texte);
+            item.itemID = 1 + static_cast<int> (k);
+            item.isTicked = x.id == courant;
+            menu.addItem (item);
+        }
+    }
+    return menu;
 }
 
 void PluginEditor::ouvrirBanque (bool ouvrir)
@@ -2160,7 +2236,7 @@ void PluginEditor::peindre (juce::Graphics& g)
 {
     g.fillAll (c::background);
     // Etape BA1 : la version passe dans le titre des Preferences (la droite de l'en-tete porte la roue).
-    auto area = droz::ui::drawHeader (g, juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), "Compost");
+    auto area = droz::ui::drawHeader (g, juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), {}); // etape CE2 : le titre est un bouton
     droz::ui::drawFooter (g, area, dernierEtat);
 
     const bool chef = valeur (processor, "mode") == 0;
@@ -2486,12 +2562,15 @@ void PluginEditor::placer()
             zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
             x += lMode + 18;
         }
-        poserEnTete (joue, { x, 0, 150, 0 }); // etape BF : 150 (168 avant) pour faire place au menu Preset
+        poserEnTete (joue, { x, 0, 136, 0 }); // etape BF : 150 (168 avant) pour faire place au menu Preset ; CE2 : 136, au titre
         zoneJoue = {};
-        // Etape BF : le menu Preset entre "Joue" et le titre (COMPOST, centre : il commence vers largeurBase / 2 - 37).
+        // Etape BF : le menu Preset entre "Joue" et le titre (centre). Etape CE2 : le titre est le bouton de la banque
+        // principale, 200 de large au centre (le nom du preset pose ; il se resserre au-dela).
+        constexpr int demiTitre = 100;
+        poserEnTete (titre, { largeurBase / 2 - demiTitre, 0, 2 * demiTitre, 0 });
         {
-            const int xPreset = x + 150 + 16;
-            const int finPreset = largeurBase / 2 - 37 - 12;
+            const int xPreset = x + 136 + 16;
+            const int finPreset = largeurBase / 2 - demiTitre - 12;
             const int lPreset = juce::jlimit (80, juce::jmax (80, finPreset - xPreset), boutonPreset.largeurVoulue());
             poserEnTete (boutonPreset, { xPreset, 0, lPreset, 0 });
         }
@@ -2581,7 +2660,7 @@ void PluginEditor::placer()
         // Progression : la grille en cours (ouvre la banque), les Presets en crans "n / N", le de.
         {
             // La place qui reste borne le bouton (son texte finit alors par "...") : Presets, son texte et le de restent.
-            constexpr int fixe = 8 + 96 + 6 + 60 + 6 + m::row;
+            constexpr int fixe = 8 + 120 + 6 + 170 + 6 + m::row; // etape CE2 : 45 crans, "12 / 45 Bossa nova"
             const int lProg = juce::jmax (0, juce::jmin (ligne.getWidth() - fixe, juce::jlimit (120, 260, progression.largeurVoulue())));
             auto z = ligne.removeFromLeft (lProg + fixe);
             libelleDe (&progression) = z.withHeight (14).withWidth (lProg);
@@ -2589,11 +2668,11 @@ void PluginEditor::placer()
             auto r = z.removeFromTop (m::row);
             progression.setBounds (r.removeFromLeft (lProg));
             r.removeFromLeft (8);
-            auto zp = r.removeFromLeft (96);
+            auto zp = r.removeFromLeft (120);
             presets.setBounds (zp);
-            libelleDe (&presets) = zp.withY (zp.getY() - 14).withHeight (14).expanded (20, 0).withWidth (96 + 40);
+            libelleDe (&presets) = zp.withY (zp.getY() - 14).withHeight (14).expanded (20, 0).withWidth (120 + 60);
             r.removeFromLeft (6);
-            zoneTextePresets = r.removeFromLeft (60);
+            zoneTextePresets = r.removeFromLeft (170);
             r.removeFromLeft (6);
             de.setBounds (r.removeFromLeft (m::row).reduced (1));
         }

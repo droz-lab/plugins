@@ -289,7 +289,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | partie | Role | Basse, Accords, Arpege, Melodie | Accords | La partie que joue la piste. Accords : les trois voix du haut (canal 2). Basse : la voix grave, ou la ligne du jeu de basse (canal 1). Arpege : les notes des voix du haut une a une (canal 3). Melodie : la ligne chantee composee sur les accords (canal 4, depuis 0.1.5). Depuis 0.1.3 (33e reglage, que vise le device Max). Batterie, Nappe et Contrechant se jouent par leurs reglages `batterie`, `nappe` et `contrechant` (hors de `partie`) |
 | tonique | Tonique | Do a Si | La | Transpose la progression du chef (ecriture la plus simple : sib majeur, pas la# majeur ; a egalite, en dieses : fa# majeur, re# mineur) ; sans effet sur un pupitre |
 | gamme | Gamme | les 25 modes de la base | Eolien | Change la couleur : les accords sont ceux du mode. Menu (0.1.6, retour 3) : "Modes diatoniques" du plus sombre au plus lumineux (Locrien, Phrygien, Eolien, Dorien, Mixolydien, Ionien, Lydien), puis Fx mineur+, pentatoniques, mineur harmonique et ses modes, mineur melodique et ses modes, chaque famille dans le meme sens (ecart au majeur, puis tierce mineure d'abord, PALIER-4.md section 5), sous des intitules (valeurs du reglage inchangees) |
-| rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10). Depuis 0.1.36 sans curseur en facade : le curseur Presets de la ligne Morceau le pose (un cran par progression) |
+| rang | Commune -> Rare | 0 a 100 % (pas de 0,001 %) | 50 % | Ou chercher la progression, en masse cumulee du style (regle `catalogue-rang`) : la liste des progressions mise bout a bout, chacune sur une longueur egale a sa part ; 0 : la plus commune, 50 % : la progression mediane du style mesure, au-dela de la liste : la queue (les rares). Remplace Surprise (0.0.10). Depuis 0.1.36 sans curseur en facade (le curseur Presets de la ligne Morceau le posait, un cran par progression, jusqu'a 0.1.45 ; depuis CE2 il parcourt la banque principale) |
 | emplacement | Emplacement (la partie jouee) | 1 a 8 | 1 | La partie jouee de la forme : chaque partie est un emplacement (sa progression, ses reglages du chef, ses cases saisies) ; deux parties de meme nom partagent le leur. Choisie par un clic sur la bande des parties ou par pad (automatisable et mappable dans Live). Forme Boucle : les 8 emplacements, comme avant 0.1.13 |
 | forme | Forme du morceau | numeros 0 a 31 (les 11 formes de `savoir/formes/formes.json`) | 0, Boucle | Les parties du morceau dans l'ordre (Intro, Couplet, Refrain...), qui nomment les emplacements. Le numero est celui de la forme dans la base, pas un rang de menu : une forme ajoutee ne decale rien. Menu classe de la plus courante a la plus rare, celles des styles allumes d'abord. Choisir une forme fait jouer sa premiere partie ; les emplacements gardent leur contenu. Un etat d'avant 0.1.13 : Boucle. Depuis 0.1.13 (56e reglage) |
 | enchainer | Enchainer les parties | Eteint, Allume | Eteint | Allume, chef en lecture : chaque partie joue un tour de son cycle depuis sa premiere case, puis la suivante prend la main au retour du cycle (quel que soit le Redemarrage) ; a la fin de la forme, on repart du debut. Eteint : la partie se choisit a la main ou par pad (decision du 04/12, question 5). Depuis 0.1.13 (57e reglage) |
@@ -474,9 +474,9 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
 - Ligne MORCEAU (etape BA3, 0.1.36) : titre a gauche avec une fleche ; un clic le replie en une ligne (resume : tonalite,
   grille, forme, partie jouee ; garde dans l'etat, `morceau_replie`, absent = deplie). Deplie : Tonalite (tonique et mode
   sous un seul intitule), Progression (bouton a la largeur de la grille jouee, fleche vers le bas : ouvre la banque),
-  Presets (curseur, un cran par progression de la banque, "n / N" a cote ; choisir le cran n joue la n-ieme ligne, comme
-  la recliquer ; remet la graine a 0 ; double-clic : la plus courante ; le reglage `rang` de l'hote reste, sans curseur),
-  le de ; a droite, la tonalite de la partie et son Passage (etape AI). Chaque intitule au-dessus de son controle.
+  Banque principale (etape CE2, 0.1.46 : le curseur Presets de BA3 change de role ; un cran par preset principal, "n / N
+  nom" a cote, voir "Banque principale" plus bas ; la progression se choisit dans la banque des progressions, le reglage
+  `rang` de l'hote reste, sans curseur), le de ; a droite, la tonalite de la partie et son Passage (etape AI). Chaque intitule au-dessus de son controle.
 - Ligne PARTIES (BA3) : titre a gauche, la Forme juste a gauche des cases de parties, chaque case a la largeur de son nom
   (texte de 13 ; si toutes ne tiennent pas, elles se partagent la place au prorata et passent en 11), Energie de cette
   partie en cases, Enchainer a droite.
@@ -512,14 +512,38 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   nom d'une voix (ou une voix repliee) : elle seule, en grand, les autres repliees ; une autre : y passer ; reclic : tout
   deplier (vue, pas gardee). Interligne de 6 points au plus : les signes ne grandissent pas avec la place.
 - En-tete d'une ligne (etape BA1, 0.1.34 ; `paliers/PALIER-5.md` section 8, annotations de Fx) : le second bandeau
-  disparait. Logo Droz a gauche et COMPOST au centre (charte, `drawHeader`, sans la version) ; a gauche du titre
+  disparait. Logo Droz a gauche et COMPOST au centre (charte, `drawHeader`, sans la version ; etape CE2 : le titre est le
+  bouton de la banque principale, meme police) ; a gauche du titre
   "Instance" (Chef | Pupitre en cases, avec une bulle blanche du nombre de pupitres relies au chef, chef comme pupitre)
   et "Joue" (menu : les roles, puis "Tous les roles", qui est le reglage `sortie` : plus de controle Sortie a part) ; a
   droite "Changements" (Direct | Mesure | Cycle, le reglage `redemarrage`), "Taille %" (etape CB : un menu 50, 67, 75, 85,
   100, 125, 150, 200 % ; le coin regle entre les paliers, le menu montre alors le pourcentage), "Ecoute" (casque et petit curseur, la valeur en bulle),
   puis la roue crantee des Preferences (etape CB : pleine, 8 dents ; elle rappelait un soleil). Lecture, tempo et pupitres vus ne sont plus dans l'en-tete (Live les montre ; le pied
   garde l'etat). Intitules en Hanken 11, centres au-dessus de leur controle ; tous les controles de 24 points.
-- Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, entre "Joue" (150 points) et le titre,
+- Banque principale (etape CE2, 0.1.46 ; `paliers/CHAINE-8.md` R4, `paliers/CADRAGE-BANQUE.md`) : le titre au centre de
+  l'en-tete (capitales 15, 200 points de large, une petite fleche ; il se resserre jusqu'a 70 % pour un nom long) nomme le
+  preset principal pose ("COMPOST" sans preset, et toujours sur un pupitre, sans menu). Un clic ouvre le grand menu : une
+  colonne par famille (Savant ; Chanson et guitares ; Blues, jazz, soul, hip-hop ; Caraibes et Amerique latine ;
+  Electronique), les presets du plus lent au plus rapide avec leur tempo conseille (et la mesure si ce n'est pas 4/4), le
+  preset pose coche. Le curseur "Banque principale" de la ligne Morceau les parcourt : 45 crans, par tempo croissant (a
+  tempo egal : l'ordre du grand menu ; reponse 2 b de Fx), double-clic : le premier ; le cran se pose quand on lache le
+  curseur (clavier, molette : tout de suite). Un preset principal (repertoire `recettes/banque/repertoire.json`, embarque
+  a part de la base, reponse 5 a) pose sur le chef, comme des gestes : la forme (la premiere partie devient la partie
+  jouee ; les autres parties sont videes et reprennent le preset a leur premiere visite), les poids (son style a 100 %,
+  les autres a 0), tonique, mode, sons, duree d'un accord, motif des accords, jeu de basse, arpege (ordre, vitesse),
+  densite de la melodie, jeu du contrechant, motif de la nappe, patron de batterie, ternaire et groove ; tout autre
+  reglage du morceau (ceux que range une partie : graine, texture, octaves de l'arpege...) reprend son defaut ; cases,
+  notes imposees et retouches sont oubliees ; les voix coupees (muets), puis sa grille, lue en classique quel que soit
+  le Chiffrage affiche (cases imposees). Le meme preset donne donc le meme morceau, quoi qu'il y ait eu avant (teste). Pas
+  d'annulation : reposer un preset efface les parties composees (cadenas en CD). Le curseur ne repose pas le preset deja
+  pose (le grand menu le peut, pour revenir a son etat de depart) ; la molette ne le tourne pas. Le tempo et la
+  mesure sont conseilles (l'hote garde les siens). Garde dans l'etat (`principal`, identifiant stable "banque-..." ;
+  inconnu ou absent : aucun) ; un preset d'usine ou de l'utilisateur "tous les roles" l'efface (un preset sauve n'emporte
+  pas le principal), un preset d'un role non ; poser un principal efface le nom du menu Preset. 45 presets, trois par esthetique (reponse
+  1 c) ; salsa avec le patron bossa en attendant un patron de salsa (reponse 3 b, dit dans le repertoire) ; psytrance,
+  Goa et dark psy en mineur+ (`fx-mineur-plus`, reponse 4 b). Blues en 7 accords (le cycle en tient 8 au plus : sans le
+  IV de la mesure 2). Pas encore : cadenas par role (CD), "(modifie)" quand on touche un reglage apres (CD).
+- Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, entre "Joue" (150 points, 136 depuis CE2) et le titre,
   le menu "Preset" (bouton au nom du dernier preset rappele ou sauve, "Aucun" sinon ; le nom est garde avec le morceau).
   Le menu : "Usine" (sous-menu "Un par style" : Pop rock, Jazz, Blues, Latin et Bresil, Folk et country, Soul et funk,
   Classique, Electro, Hip-hop, Reggae, Metal, Punk, un par etiquette de style de la banque), "Mes presets" (les fichiers
@@ -1128,6 +1152,14 @@ Mesure (151 recettes d'ecoute, ecart moyen au pur des tierces majeures / mineure
 15,6 / 2,0 cents ; 19 pas 7,6 / 0,2 / 7,2 ; 31 pas 1,0 / 6,0 / 5,2 ; juste 0,2 / 3,0 / 3,6 (16,6 % des quintes a plus de
 10 cents : le ii). Ecoute : `recettes/ecoute/mp3/bh-accordages.mp3`.
 
+Etape CE2 (0.1.46, `etapeCE2`, test moteur `compost_repertoire`) : 45 presets principaux embarques, 15 esthetiques
+(trois au moins chacune), crans 1 a 45 par tempo croissant, identifiants uniques, 5 familles ; chacun se pose sur un chef
+(reglages gouvernes, poids, muets, forme, grille relue) ; salsa avec le patron bossa et la batterie jouee ; psytrance,
+Goa et dark psy en mineur+ ; garde dans l'etat (identifiant inconnu : aucun ; un preset d'usine l'efface) ; refuse sur un
+pupitre ; grand menu (5 colonnes, 45 articles, le pose coche) ; le curseur pose le preset du cran ; titre au centre, sans
+toucher le menu Preset ; pupitre : COMPOST sans menu. Mesure : 45 / 45 poses ; entre deux crans voisins (44 paires),
+le style change 39 fois, la forme 40, le motif d'accords 43. Ecoute : `recettes/ecoute/mp3/ce2-banque-principale.mp3`.
+
 Etape BF (0.1.41, `etapeBF`, regle 21) : douze presets d'usine aux identifiants stables, chaque reglage nomme se lit ;
 preset de tous les roles sauve, reglages et cases changes, rappele : memes reglages, memes cases, meme table ; le fichier
 ne garde ni Chef/Pupitre, ni la sortie, ni la taille, et le rappel ne les change pas ; texte sauve, relu, resauve :
@@ -1219,11 +1251,12 @@ DECISIONS.md).
    19 ou 31 pas (tierces neutres, septiemes naturelles) demande un systeme a lui (format 2 : une alteration de 2 pas) :
    chaine 8 si Fx le veut.
 
-19. Banque principale (CE1, R4) : repertoire de 22 presets principaux pret (`recettes/banque/repertoire.json`, cadrage
-   `paliers/CADRAGE-BANQUE.md`), pas encore dans le plugin (CE2). SUPPOSE : a) 22 presets (15 esthetiques et 7
-   variantes ; sinon 15, ou 45), curseur Morceau en parcours par parente (sinon par tempo, ou par familles), salsa sans
-   batterie (sinon bossa, ou un patron cascara en CE2), psytrance en phrygien et Goa en phrygien dominant (sinon ton
-   mineur+, ou eolien), repertoire garde dans `recettes/banque/` (sinon dans `savoir/`). Posee dans la boucle (09/12).
+19. Banque principale (CE1, CE2, R4) : tranchee par Fx le 09/12 (45 presets, crans par tempo, bossa pour la salsa,
+   mineur+ pour psytrance et Goa, repertoire dans `recettes/banque/`) ; dans le plugin depuis 0.1.46. SUPPOSE (CE2) :
+   a) un preset principal pose aussi la forme et la grille, et vide les autres parties (elles reprennent le preset) ;
+   b) les 23 presets ajoutes en CE2 (liens I `claude-ce2` : tonalites, grilles, tempos sans source) a juger a l'oreille ;
+   c) le blues en 7 accords, sans le IV de la mesure 2 (cycle de 8 cases au plus) ; d) afrobeat avec la batterie funk,
+   ska avec la batterie rock simple (aucun patron propre dans la base).
 
 A verifier (pas une question) : le partage d'etat entre instances, verifie dans Live 12.4.16 sous Windows le 01/12, l'est
 aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" : chantier a ouvrir).
