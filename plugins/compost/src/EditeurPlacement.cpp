@@ -72,7 +72,8 @@ void PluginEditor::placer()
     // Etape BA3 : la ligne Morceau (tonalite, progression, presets, de, ton et passage de la partie) et la ligne Parties
     // (forme, parties, energie, Enchainer) sur un chef deplie ; la banque, flottante, dans son panneau.
     const bool deplie = chef && ! processor.morceauReplie.load();
-    juce::Component* duChef[] = { &tonique, &gamme, &de, &forme, &parties, &enchainer, &energie, &tonalite, &passage, &progression, &presets };
+    juce::Component* duChef[] = { &tonique, &gamme, &de, &forme, &parties, &enchainer, &energie, &tonalite, &passage, &progression, &presets,
+                                  &ajoutPartie, &retraitPartie }; // etape CD : + ajouter, supprimer une partie
     for (auto* x : duChef)
         x->setVisible (deplie);
     liste.setVisible (chef);
@@ -273,7 +274,15 @@ void PluginEditor::placer()
         parts.removeFromRight (m::gap);
         libelleDe (&energie) = zoneEnergie.removeFromTop (14);
         energie.setBounds (zoneEnergie.removeFromTop (m::row));
-        parties.setBounds (parts.withTrimmedTop (14).withHeight (m::row).withWidth (juce::jmin (parts.getWidth(), parties.largeurVoulue())));
+        // Etape CD (R5) : "+" et "-" juste apres les cases des parties.
+        auto zoneCases = parts.withTrimmedTop (14).withHeight (m::row);
+        auto boutons = zoneCases.removeFromRight (2 * m::row + 4);
+        zoneCases.removeFromRight (4);
+        parties.setBounds (zoneCases.withWidth (juce::jmin (zoneCases.getWidth(), parties.largeurVoulue())));
+        boutons.setX (parties.getRight() + 6);
+        ajoutPartie.setBounds (boutons.removeFromLeft (m::row));
+        boutons.removeFromLeft (4);
+        retraitPartie.setBounds (boutons.removeFromLeft (m::row));
         zoneTitrePupitre = {};
     }
     else

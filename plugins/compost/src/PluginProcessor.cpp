@@ -251,6 +251,25 @@ PluginProcessor::PluginProcessor()
         identifiant,
         [this] (const compost_plugin::Choix& vu, const compost_plugin::Choix& nouveau) { return retenirChoix (vu, nouveau); });
     macros = std::make_unique<compost_plugin::Macros> (*this);
+    // Etape CD (R3) : les echelles des curseurs de motif (du plus simple au plus dense), pour la page Motifs des macros.
+    {
+        const auto& base = compost_plugin::baseEmbarquee();
+        const auto definir = [this] (const char* id, const std::vector<int>& rangs)
+        {
+            if (auto* p = apvts.getParameter (id))
+            {
+                std::vector<float> v;
+                for (const int r : rangs)
+                    v.push_back (p->convertTo0to1 (static_cast<float> (r)));
+                macros->definirEchelle (id, v);
+            }
+        };
+        definir ("motif", compost_plugin::echelleDesMotifs (base));
+        definir ("batterie_patron", compost_plugin::echelleDesPatrons (base));
+        definir ("basse_jeu", compost_plugin::echelleDesJeuxBasse());
+    }
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        prendreReference (r); // etape CD : une instance neuve n'a rien de modifie
     startTimerHz (20);
 }
 
@@ -1311,8 +1330,9 @@ void PluginProcessor::synchroniserEmplacement()
 const compost::PlanForme& PluginProcessor::planDeForme() const
 {
     const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
-    if (numero != formeDuPlan)
+    if (numero != formeDuPlan || versionSuite != versionSuiteVue)
     {
+        versionSuiteVue = versionSuite;
         const auto& base = compost_plugin::baseEmbarquee();
         const auto* f = compost::formeDeNumero (base, numero);
         if (f == nullptr)
@@ -1326,6 +1346,18 @@ const compost::PlanForme& PluginProcessor::planDeForme() const
                 planVu.parties.push_back ("boucle");
             }
             planVu.suite = { 0 };
+        }
+        // Etape CD (R5) : la suite changee a la main (parties ajoutees ou supprimees), pour sa forme seulement.
+        {
+            const juce::ScopedLock v (verrouEmplacements);
+            if (formeDeLaSuite == numero && ! suitePerso.empty() && ! planVu.parties.empty() && planVu.parties.front() != "boucle")
+            {
+                bool valide = true;
+                for (const int e : suitePerso)
+                    valide = valide && e >= 0 && e < static_cast<int> (planVu.emplacements.size());
+                if (valide)
+                    planVu.suite = suitePerso;
+            }
         }
         formeDuPlan = numero;
     }
@@ -1368,6 +1400,16 @@ void PluginProcessor::choisirPartie (int rang)
 
 void PluginProcessor::choisirForme (int numero)
 {
+    {
+        // Etape CD : une forme choisie (menu, preset principal) repart de sa suite de la base.
+        const juce::ScopedLock v (verrouEmplacements);
+        suitePerso.clear();
+        formeDeLaSuite = -1;
+        suiteReference.clear();
+        formeDeReference = -1;
+        nomFormeReference.clear();
+        ++versionSuite;
+    }
     if (auto* param = apvts.getParameter ("forme"))
     {
         param->beginChangeGesture();

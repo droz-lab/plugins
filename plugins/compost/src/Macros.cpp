@@ -49,6 +49,15 @@ PageMacros Macros::pageParDefaut (int page)
                          une (nullptr, { { "melodie_silences" } }),
                          une ("Mouvement", { { "melodie_densite" }, { "arpege_vitesse" } }) };
             break;
+        case pageMotifs:
+            // Etape CD (R3 de Fx) : le curseur de motif de chaque voix, dans l'ordre de la partition, chacun dans l'ordre
+            // de son curseur (du plus simple au plus dense). La 8e reste libre.
+            p.nom = "Motifs";
+            p.macros = { une ("Mélodie", { { "melodie_densite" } }), une ("Contrechant", { { "contrechant_jeu" } }),
+                         une ("Arpège", { { "arpege_ordre" } }), une ("Accords", { { "motif", 0.0f, 1.0f, true } }),
+                         une ("Nappe", { { "nappe_motif" } }), une ("Basse", { { "basse_jeu", 0.0f, 1.0f, true } }),
+                         une ("Batterie", { { "batterie_patron", 0.0f, 1.0f, true } }), une (nullptr, {}) };
+            break;
         default:
             p.nom = "Libre";
             break;
@@ -90,6 +99,58 @@ Macros::~Macros()
 {
     for (auto* p : processor.getParameters())
         p->removeListener (this);
+}
+
+void Macros::definirEchelle (const juce::String& id, const std::vector<float>& normalisees)
+{
+    if (nbEchelles >= static_cast<int> (echelles.size()) || normalisees.empty() || echelleDe (id) >= 0)
+        return;
+    auto& e = echelles[static_cast<size_t> (nbEchelles)];
+    e.id = id;
+    e.n = juce::jmin (static_cast<int> (normalisees.size()), static_cast<int> (e.valeurs.size()));
+    for (int k = 0; k < e.n; ++k)
+        e.valeurs[static_cast<size_t> (k)] = juce::jlimit (0.0f, 1.0f, normalisees[static_cast<size_t> (k)]);
+    ++nbEchelles;
+    publierPlan();
+    for (int k = 0; k < nb; ++k)
+        recaler (k);
+}
+
+int Macros::echelleDe (const juce::String& id) const noexcept
+{
+    for (int k = 0; k < nbEchelles; ++k)
+        if (echelles[static_cast<size_t> (k)].id == id)
+            return k;
+    return -1;
+}
+
+float Macros::parEchelle (const Echelle& e, float x) noexcept
+{
+    if (e.n <= 0)
+        return x;
+    const int i = juce::jlimit (0, e.n - 1, juce::roundToInt (juce::jlimit (0.0f, 1.0f, x) * static_cast<float> (e.n - 1)));
+    return e.valeurs[static_cast<size_t> (i)];
+}
+
+float Macros::versReglage (const CibleMacro& c, float x) const noexcept
+{
+    const int e = c.echelle ? echelleDe (c.id) : -1;
+    return e >= 0 ? parEchelle (echelles[static_cast<size_t> (e)], x) : x;
+}
+
+float Macros::depuisReglage (const CibleMacro& c, float v) const noexcept
+{
+    const int k = c.echelle ? echelleDe (c.id) : -1;
+    if (k < 0)
+        return v;
+    const auto& e = echelles[static_cast<size_t> (k)];
+    if (e.n <= 1)
+        return 0.0f;
+    int meilleur = 0;
+    for (int i = 1; i < e.n; ++i)
+        if (std::abs (e.valeurs[static_cast<size_t> (i)] - v) < std::abs (e.valeurs[static_cast<size_t> (meilleur)] - v))
+            meilleur = i;
+    return static_cast<float> (meilleur) / static_cast<float> (e.n - 1);
 }
 
 bool Macros::estMacro (int index) const noexcept
@@ -183,7 +244,7 @@ void Macros::recaler (int k)
     if (auto* p = parametre (c.id))
     {
         const float ecart = c.max - c.min;
-        const float v = std::abs (ecart) < 1.0e-6f ? valeurMacro (k) : (p->getValue() - c.min) / ecart;
+        const float v = std::abs (ecart) < 1.0e-6f ? valeurMacro (k) : (depuisReglage (c, p->getValue()) - c.min) / ecart;
         poserMacro (k, v);
     }
 }
@@ -225,7 +286,7 @@ void Macros::appliquer (int k, float v)
 {
     for (const auto& c : macro (k).cibles)
         if (auto* p = parametre (c.id); p != nullptr && ! tenuParHote (c.id))
-            ecrireCible (*p, c.min + v * (c.max - c.min));
+            ecrireCible (*p, versReglage (c, c.min + v * (c.max - c.min)));
 }
 
 void Macros::publierPlan()
@@ -237,16 +298,18 @@ void Macros::publierPlan()
         {
             auto& pc = plan[static_cast<size_t> (k)][static_cast<size_t> (c)];
             const int rang = c < static_cast<int> (cibles.size()) ? rangDe (cibles[static_cast<size_t> (c)].id) : -1;
+            const int ech = rang >= 0 && cibles[static_cast<size_t> (c)].echelle ? echelleDe (cibles[static_cast<size_t> (c)].id) : -1;
             // Le rang d'abord invalide, puis la plage, puis le rang : le fil audio ne lit jamais un rang avec la plage
             // d'une autre cible (il saute une cible en cours d'ecriture).
             if (pc.rang.load() == rang && rang >= 0 && pc.min.load() == cibles[static_cast<size_t> (c)].min
-                && pc.max.load() == cibles[static_cast<size_t> (c)].max)
+                && pc.max.load() == cibles[static_cast<size_t> (c)].max && pc.echelle.load() == ech)
                 continue;
             pc.rang.store (-1);
             if (rang >= 0)
             {
                 pc.min.store (cibles[static_cast<size_t> (c)].min);
                 pc.max.store (cibles[static_cast<size_t> (c)].max);
+                pc.echelle.store (ech);
             }
             pc.rang.store (rang);
         }
@@ -273,7 +336,9 @@ void Macros::suivreHorsTempsReel() noexcept
             if (p == nullptr)
                 continue;
             const float mini = pc.min.load(), maxi = pc.max.load();
-            const float normalisee = juce::jlimit (0.0f, 1.0f, mini + v * (maxi - mini));
+            float normalisee = juce::jlimit (0.0f, 1.0f, mini + v * (maxi - mini));
+            if (const int e = pc.echelle.load(); e >= 0 && e < static_cast<int> (echelles.size()))
+                normalisee = parEchelle (echelles[static_cast<size_t> (e)], normalisee); // etape CD
             const float voulue = p->convertTo0to1 (p->convertFrom0to1 (normalisee)); // le pas du reglage, comme ecrireCible
             if (std::abs (p->getValue() - voulue) < 1.0e-6f)
                 continue;
@@ -519,6 +584,8 @@ juce::ValueTree Macros::ecrire() const
                 ci.setProperty ("id", c.id, nullptr);
                 ci.setProperty ("min", c.min, nullptr);
                 ci.setProperty ("max", c.max, nullptr);
+                if (c.echelle)
+                    ci.setProperty ("echelle", true, nullptr); // etape CD (absent : faux)
                 ma.appendChild (ci, nullptr);
             }
             pa.appendChild (ma, nullptr);
@@ -570,7 +637,8 @@ void Macros::lire (const juce::ValueTree& arbre)
                     estUneMacro = estUneMacro || id == x;
                 if (parametre (id) == nullptr || estUneMacro) // reglage inconnu (version plus recente) : ignore
                     continue;
-                m.cibles.push_back ({ id, lu (ci.getProperty ("min", 0.0), 0.0f), lu (ci.getProperty ("max", 1.0), 1.0f) });
+                m.cibles.push_back ({ id, lu (ci.getProperty ("min", 0.0), 0.0f), lu (ci.getProperty ("max", 1.0), 1.0f),
+                                      static_cast<bool> (ci.getProperty ("echelle", false)) });
             }
         }
     }

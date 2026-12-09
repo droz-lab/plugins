@@ -8,6 +8,8 @@
 
 #include <compost/formes.h>
 
+#include <cmath>
+
 bool valeurReglageTexte (juce::RangedAudioParameter& p, const char* id, const char* texte, float& v); // src/Presets.cpp
 
 namespace
@@ -131,6 +133,26 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
         return false;
     }
     const auto& x = b[static_cast<size_t> (indice)];
+    // Etape CD (R4, cadenas) : un role verrouille garde ses reglages (motif, reglages propres, muet). Releves avant tout
+    // (la forme peut rappeler une autre partie), remis a la fin.
+    std::vector<std::pair<juce::String, float>> gardes;
+    juce::StringArray verrouilles;
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        if (roleVerrouille (r))
+        {
+            int rangs[reglagesParRoleMax];
+            const int n = reglagesDuRole (r, rangs);
+            juce::StringArray ids;
+            for (int k = 0; k < n; ++k)
+                ids.add (idsRoles[rangs[k]]);
+            ids.add (idsMuets[r]);
+            for (const auto& id : ids)
+                if (auto* p = apvts.getParameter (id))
+                {
+                    gardes.emplace_back (id, p->getValue());
+                    verrouilles.add (id);
+                }
+        }
     // La forme (numero stable de la base) d'abord : elle choisit la premiere partie (son emplacement). Puis les autres
     // parties sont videes : chacune reprendra, a sa premiere visite, les reglages et la grille du preset (un preset
     // principal vaut pour tout le morceau).
@@ -183,12 +205,19 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
         poses.addIfNotAlreadyThere (reglagesPrincipaux[k]);
     poses.removeString ("accords"); // la grille le pose
     for (const auto& id : poses)
-        if (auto* p = apvts.getParameter (id))
+        if (auto* p = apvts.getParameter (id); p != nullptr && ! verrouilles.contains (id))
             geste (*p, valeurDe (*p, id));
-    // Les roles coupes, les autres rendus.
+    // Les roles coupes, les autres rendus (sauf un role verrouille).
     for (int k = 0; k < compost_plugin::nbRoles; ++k)
-        if (auto* p = apvts.getParameter (juce::String ("muet_") + idsPortees[k]))
+        if (auto* p = apvts.getParameter (juce::String ("muet_") + idsPortees[k]); p != nullptr && ! roleVerrouille (k))
             geste (*p, (x.muets >> k) & 1 ? 1.0f : 0.0f);
+    for (const auto& g : gardes) // etape CD : les roles verrouilles, tels qu'avant
+        if (auto* p = apvts.getParameter (g.first); p != nullptr && std::abs (p->getValue() - g.second) > 1.0e-6f)
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (g.second);
+            p->endChangeGesture();
+        }
     if (x.grille.isNotEmpty())
     {
         int position = 0;
@@ -201,6 +230,9 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
         }
     }
     synchroniserEmplacement(); // l'emplacement de la partie jouee garde le preset
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        if (! roleVerrouille (r))
+            prendreReference (r); // etape CD : la voix posee n'est pas "modifiee" (un role verrouille garde la sienne)
     {
         const juce::ScopedLock v (verrouEmplacements);
         idPrincipal = x.id;

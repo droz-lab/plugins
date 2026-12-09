@@ -26,6 +26,10 @@ struct CibleMacro
     juce::String id;  // identifiant du reglage
     float min = 0.0f; // valeurs normalisees (0 a 1) du reglage aux deux bouts de la macro
     float max = 1.0f;
+    // Etape CD (R3) : la macro parcourt le reglage dans l'ordre de son echelle (du plus simple au plus dense, comme le
+    // curseur de motif de la voix), pas dans l'ordre de ses valeurs. Seulement pour un reglage qui a une echelle
+    // (definirEchelle) ; sinon sans effet.
+    bool echelle = false;
 };
 
 struct Macro
@@ -44,7 +48,9 @@ class Macros final : private juce::AudioProcessorParameter::Listener
 {
 public:
     static constexpr int nb = 8;         // macros par page (et reglages de l'hote)
-    static constexpr int nbPages = 4;    // Jeu, Rythme, Melodie, Libre (SUPPOSE : quatre pages fixes)
+    static constexpr int nbPages = 5;    // Jeu, Rythme, Melodie, Libre, Motifs (etape CD : la 5e, a la fin : les etats
+                                         // d'avant gardent le numero de leurs pages)
+    static constexpr int pageMotifs = 4; // etape CD (R3) : un curseur de motif par voix
     static constexpr int pageLibre = 3;  // etape BA1 : la page d'une instance neuve
     static constexpr int ciblesMax = 6;  // reglages par macro
     static constexpr juce::uint32 tenueHote = 2000; // ms : un reglage change par l'hote reste a l'hote
@@ -60,6 +66,12 @@ public:
     int page() const noexcept { return pageCourante; }
     const PageMacros& pageVue (int k) const { return pages[static_cast<size_t> (juce::jlimit (0, nbPages - 1, k))]; }
     const Macro& macro (int k) const { return pages[static_cast<size_t> (pageCourante)].macros[static_cast<size_t> (juce::jlimit (0, nb - 1, k))]; }
+    /** Etape CD : l'echelle d'un reglage (ses valeurs normalisees, dans l'ordre ou une cible "echelle" les parcourt).
+        Appele une fois, a la construction (avant le fil audio) ; 4 echelles de 256 valeurs au plus. */
+    void definirEchelle (const juce::String& id, const std::vector<float>& normalisees);
+    float versReglage (const CibleMacro& c, float x) const noexcept;    // position 0..1 -> valeur normalisee du reglage
+    float depuisReglage (const CibleMacro& c, float v) const noexcept;  // l'inverse (la position la plus proche)
+
     /** Change de page : les macros se posent sur la valeur actuelle de leur premier reglage (rien ne saute). */
     void choisirPage (int page);
     /** Remet la page courante comme a sa creation (et recale les macros). */
@@ -142,7 +154,18 @@ private:
     {
         std::atomic<int> rang { -1 };
         std::atomic<float> min { 0.0f }, max { 1.0f };
+        std::atomic<int> echelle { -1 }; // etape CD : rang dans echelles, -1 : aucune
     };
+    struct Echelle
+    {
+        juce::String id;
+        int n = 0;
+        std::array<float, 256> valeurs {};
+    };
+    std::array<Echelle, 4> echelles {}; // ecrites a la construction seulement (lues par le fil audio)
+    int nbEchelles = 0;
+    int echelleDe (const juce::String& id) const noexcept;
+    static float parEchelle (const Echelle& e, float x) noexcept;
     std::array<std::array<PlanCible, ciblesMax>, nb> plan;
     void publierPlan(); // fil de message
 

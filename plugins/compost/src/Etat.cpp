@@ -136,6 +136,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.setProperty ("preset_nom", nomPresetCourant, nullptr);
     else
         state.removeProperty ("preset_nom", nullptr);
+    ecrireSousPresets (state); // etape CD : cadenas, suite des parties changee, references des voix
     if (idPrincipal.isNotEmpty()) // etape CE2 : le preset principal pose (son identifiant stable)
         state.setProperty ("principal", idPrincipal, nullptr);
     else
@@ -518,6 +519,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // etat d'avant XM pose ses macros sur les reglages de la page Jeu.
     macros->lire (macrosLues);
     macros->apresChargement (macrosLues.isValid());
+    lireSousPresets (state); // etape CD : apres les reglages relus (les references en partent)
     // "role" et "partie" relus ensemble : synchroniserPartie repart de la (pas de recopie de l'un dans l'autre).
     roleVu = choix (pRole, 1);
     partieVue = choix (pPartie, compost_plugin::nbParties - 1);

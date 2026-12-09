@@ -218,6 +218,62 @@ public:
     // Les reglages que gouverne un preset principal (en plus des poids et des muets), pour les tests.
     static const char* const reglagesPrincipaux[];
 
+    /** Etape CD (CHAINE-8.md, R5, R3 et les cadenas de R4 ; src/SousPresets.cpp). Fil de message.
+        Cadenas par role : un role verrouille garde ses reglages (son motif, ses reglages propres, son muet) quand un preset
+        principal se pose. Garde dans l'etat ("cadenas", un bit par role), propre a l'instance (jamais dans un preset). */
+    bool roleVerrouille (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && ((cadenas.load() >> role) & 1) != 0; }
+    void verrouillerRole (int role, bool verrouille) noexcept;
+    /** Sous-presets des voix : la reference d'une voix est la valeur de ses reglages (reglagesDuRole) au dernier geste qui
+        l'a posee (preset principal, sous-preset rappele ou sauve, motif choisi, etat relu). Un reglage qui s'en ecarte rend
+        la voix "modifiee" : son menu dit "<nom> (modifié)" et sa case vide (la disquette) la sauve d'un clic. Changer le
+        motif de la voix reprend la reference (c'est un autre sous-preset). */
+    void prendreReference (int role, const juce::String& nom = {});
+    bool voixModifiee (int role) const;
+    juce::String nomSousPreset (int role) const;   // le sous-preset rappele, sinon le motif ("Marchante")
+    juce::String texteMenuVoix (int role) const;   // "Marchante" ou "Marchante (modifié)"
+    void suivreReferences();                       // minuterie : un motif change reprend la reference
+    static const char* const idsMotifs[compost_plugin::nbRoles]; // le reglage du menu de motifs de chaque role
+    /** Parties (R5) : ajouter ou supprimer des parties dans la forme. La suite ainsi changee vaut pour la forme du reglage
+        "forme" (une autre forme choisie l'oublie) ; une partie ajoutee reprend un emplacement de la forme (Couplet,
+        Refrain...), pas de sorte nouvelle. Gardee dans l'etat ("suite_perso"). Faux sur la Boucle, hors plage, ou s'il ne
+        resterait aucune partie. */
+    bool ajouterPartie (int apresRang, int emplacement);
+    bool supprimerPartie (int rang);
+    bool formeModifiee() const;
+    juce::String nomFormeCourante() const;  // la forme rappelee (sous-preset), sinon celle de la base
+    juce::String texteMenuForme() const;    // "Couplet-refrain" ou "Couplet-refrain (modifié)"
+    /** Sous-presets utilisateur : un fichier .compost du dossier des presets, portee "forme" (presetForme) ou un role.
+        "sauverSousPreset" ecrit "<nom> (modifié)" (numerote s'il existe deja) et en fait la reference ; le menu Preset
+        de l'en-tete n'est pas renomme. */
+    static constexpr int presetForme = -3;
+    std::vector<Preset> sousPresets (int portee) const;
+    bool sauverSousPreset (int portee, juce::String& nom, juce::String& erreur);
+    bool rappelerSousPreset (const Preset& p, juce::String& erreur);
+
+private:
+    std::atomic<int> cadenas { 0 };
+    struct Reference
+    {
+        std::vector<float> valeurs; // normalisees, dans l'ordre de reglagesDuRole
+        juce::String nom;           // sous-preset rappele ou sauve ; vide : le motif
+        float motif = -1.0f;        // valeur normalisee du reglage du menu a la prise
+    };
+    std::array<Reference, compost_plugin::nbRoles> references; // fil de message (et l'etat, sous verrouEmplacements)
+    std::vector<float> valeursDuRole (int role) const;
+    int emplacementReference = -1; // la partie dont les references ont ete prises (une autre partie : reprises)
+    std::vector<int> suitePerso; // sous verrouEmplacements ; vide : la suite de la base
+    int formeDeLaSuite = -1;
+    std::vector<int> suiteReference; // la suite du sous-preset de forme rappele (vide : celle de la base)
+    int formeDeReference = -1;
+    juce::String nomFormeReference;
+    std::uint32_t versionSuite = 0;
+    mutable std::uint32_t versionSuiteVue = 0;
+    std::vector<int> suiteDeBase (int numero) const;
+    void ecrireSousPresets (juce::ValueTree& state) const;
+    void lireSousPresets (const juce::ValueTree& state);
+    juce::String textePresetForme (const juce::String& nom) const;
+    bool appliquerPresetForme (const juce::XmlElement& xml, juce::String& erreur);
+
 private:
     juce::String idPrincipal; // sous verrouEmplacements
     juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
@@ -503,6 +559,7 @@ private:
             releverPrincipal();
             synchroniserPartie();
             synchroniserRoles();
+            suivreReferences(); // etape CD
         }
         portVirtuel.suivre (pPort->load() > 0.5f);
         osc.suivre (oscActif.load());

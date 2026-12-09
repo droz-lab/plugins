@@ -261,7 +261,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         *p.apvts.getParameter ("forme"), [this] (float v) { forme.setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification); });
     forme.onChange = [this]
     {
-        if (const int id = forme.getSelectedId(); id > 0 && id - 1 != valeur (processor, "forme"))
+        // Etape CD : la meme forme rechoisie quand elle est modifiee la remet comme dans la base.
+        if (const int id = forme.getSelectedId(); id > 0 && (id - 1 != valeur (processor, "forme") || processor.formeModifiee()))
         {
             processor.choisirForme (id - 1);
             parties.actualiser();
@@ -766,6 +767,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         return notes;
     };
     construirePanneaux(); // etape CA : grille texte, banque des progressions, panneau de la case (plus bas)
+    construireSousPresets(); // etape CD : sous-presets des voix et de la forme, cadenas, parties
     selecteur.ouvrir (-1);
     cycle.depot = [this] (int indice, const juce::String& chiffrage)
     {
@@ -798,6 +800,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         const bool montre = ! zoneMenu.isEmpty();
         boite.setVisible (montre);
         roue.setVisible (montre);
+        // Etape CD (R4) : le cadenas de la voix au bout de son menu, sur un chef (la banque principale s'y pose).
+        auto& cad = cadenasDuRole (role);
+        const bool cadenasVu = montre && valeur (processor, "mode") == 0;
+        cad.setVisible (cadenasVu);
+        if (cadenasVu)
+        {
+            cad.setBounds (zoneMenu.removeFromRight (20).withSizeKeepingCentre (18, 18) + cycle.getPosition());
+            zoneMenu.removeFromRight (4);
+        }
         zonesRoles[static_cast<size_t> (role)] = montre ? zoneMenu + cycle.getPosition() : juce::Rectangle<int>();
         if (montre)
         {
@@ -1277,7 +1288,7 @@ void PluginEditor::poserAccord (int indice, const juce::String& chiffrage)
         selecteur.dire (erreur);
 }
 
-juce::ComboBox& PluginEditor::menuDuRole (int role) noexcept
+MenuSousPresets& PluginEditor::menuDuRole (int role) noexcept
 {
     switch (role)
     {
@@ -1538,8 +1549,8 @@ void PluginEditor::timerCallback()
             resumeVu = r;
             contenu.repaint (zoneResume);
         }
-    if (forme.getSelectedId() != valeur (processor, "forme") + 1)
-        forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
+    // Etape CD : le menu de la forme et ceux des voix disent "(modifié)" (et le nom du sous-preset rappele).
+    releverSousPresets();
     releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
     releverOsc(); // etape BG : etat relu, preset, autre instance de la meme fenetre
 
