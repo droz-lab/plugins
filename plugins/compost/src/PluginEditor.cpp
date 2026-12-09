@@ -24,10 +24,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     contenu.clic = [this] (juce::Point<int> position)
     {
         ouvrirPreferences (false); // etape BA1 : un clic ailleurs referme le panneau des Preferences
-        // Le nom d'un role, dans le bandeau des motifs : ses reglages s'affichent (comme un clic sur sa portee, etape AA).
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-            if (zonesRoles[static_cast<size_t> (r)].contains (position))
-                processor.afficherRole (r);
         if (zoneMorceau.contains (position) && valeur (processor, "mode") == 0) // etape BA3 : MORCEAU replie ou deplie
             replierMorceau (! processor.morceauReplie.load());
     };
@@ -35,10 +31,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     contenu.aide = [this] (juce::Point<int> position)
     {
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-            if (zonesRoles[static_cast<size_t> (r)].contains (position))
-                return utf8 ("Clic : les réglages de ") + utf8 (nomDuRole (r)) + utf8 (" s'affichent dessous. Le rôle joué par cette piste "
-                             "(marque orange) se choisit en haut, « joue ».");
         if (zoneMorceau.contains (position) && valeur (processor, "mode") == 0)
             return processor.morceauReplie.load() ? utf8 ("Clic : déplie le morceau (tonalité, progression, forme et parties).")
                                                   : utf8 ("Clic : replie le morceau en une ligne (la partition gagne la place).");
@@ -314,7 +306,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     banque.addAndMakeVisible (liste); // etape BA3 : la banque flottante (ajoutee au contenu apres la partition)
     banque.titre = utf8 ("Progressions");
     ici.addAndMakeVisible (cycle);
-    cycle.setTooltip (utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle. Clic sur une portée ou son nom : ses réglages s'affichent en bas (le rôle joué ne change pas : il se choisit en haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
+    cycle.setTooltip (utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle. Sous le nom de chaque voix : son menu de motifs et la roue de ses réglages (le rôle joué ne change pas : il se choisit en haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
     cycle.clic = [this] (int i) { ouvrirSelecteur (i); };
 
     // Bandeau du bas : les motifs de chaque role, puis les autres reglages du role choisi.
@@ -658,7 +650,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         // Etape BA3 : cranté, dans la couleur de la voix (LookCompost::drawLinearSlider) ; son menu abrege par "...".
         g.getProperties().set ("voix", static_cast<juce::int64> (Cycle::couleurVoix (role).getARGB()));
         menuDuRole (role).getProperties().set ("abrege", true);
-        ici.addAndMakeVisible (g);
     };
     const auto glisseParEchelle = [&] (int role, const char* id, const std::vector<int>& echelle,
                                        std::unique_ptr<juce::ParameterAttachment>& attache)
@@ -737,7 +728,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
 
     // Etape BA2 (PALIER-5.md 8) : le Clip de chaque voix au bout de sa portee, ouverte ou repliee.
-    cycle.surVue = [this] { if (selecteur.panneauCase().isVisible()) placerPanneauCase(); }; // etape CB
+    cycle.surVue = [this] { placerPanneauVoix(); }; // etape CB ; etape CC : le panneau de la voix suit sa ligne
     cycle.placerClip = [this] (int role, juce::Rectangle<int> zone)
     {
         auto& clip = clipDuRole (role);
@@ -754,6 +745,26 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         cycle.ouverte = -1;
         contenu.repaint();
     };
+    // Etape CC (R7) : la tete du selecteur montre ce que la voix affichee joue dans la case (notes ou frappes).
+    selecteur.notesDeCase = [this] (int role, int indice)
+    {
+        std::vector<std::pair<int, int>> notes;
+        const auto& t = processor.tableAffichee();
+        if (t.cases <= 0 || t.cases > compost_plugin::casesMax)
+            return notes;
+        for (const auto& n : cycle.ligne (role, t).notes)
+        {
+            const int k = juce::jlimit (0, t.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
+            if (compost_plugin::caseDuCycle (t, k) != indice)
+                continue;
+            auto it = std::find_if (notes.begin(), notes.end(), [&n] (const auto& x) { return x.first == n.hauteur; });
+            if (it != notes.end())
+                ++it->second;
+            else
+                notes.push_back ({ static_cast<int> (n.hauteur), 1 });
+        }
+        return notes;
+    };
     construirePanneaux(); // etape CA : grille texte, banque des progressions, panneau de la case (plus bas)
     selecteur.ouvrir (-1);
     cycle.depot = [this] (int indice, const juce::String& chiffrage)
@@ -766,6 +777,67 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 moi->poserAccord (indice, chiffrage);
         });
     };
+
+    // Etape CC (R8 de Fx) : le titre de chaque voix porte son menu de motifs et la roue de ses reglages ; les reglages
+    // propres de la voix (curseur de motif, facade, "Plus", messages) passent dans un panneau flottant sous sa ligne. Le
+    // bandeau des motifs sous la partition disparait.
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+    {
+        auto& roue = roues[static_cast<size_t> (r)];
+        roue = std::make_unique<juce::ShapeButton> ("reglages", c::dim, c::text, c::text);
+        roue->setShape (compost_editeur::roue(), false, true, false);
+        roue->setTooltip (utf8 ("Réglages de ") + utf8 (nomDePortee (r)) + utf8 (" : son curseur de motif et ses réglages propres, dans un "
+                                                                                 "panneau sous sa ligne. Reclic : le fermer."));
+        roue->onClick = [this, r] { ouvrirReglages (r, ! reglagesOuvertsPour (r)); };
+        ici.addChildComponent (*roue);
+    }
+    cycle.placerTitre = [this] (int role, juce::Rectangle<int> zoneMenu, juce::Rectangle<int> zoneRoue)
+    {
+        auto& boite = menuDuRole (role);
+        auto& roue = *roues[static_cast<size_t> (role)];
+        const bool montre = ! zoneMenu.isEmpty();
+        boite.setVisible (montre);
+        roue.setVisible (montre);
+        zonesRoles[static_cast<size_t> (role)] = montre ? zoneMenu + cycle.getPosition() : juce::Rectangle<int>();
+        if (montre)
+        {
+            boite.setBounds (zoneMenu + cycle.getPosition());
+            roue.setBounds (zoneRoue + cycle.getPosition());
+        }
+    };
+    {
+        fermerVoix.setButtonText ("x");
+        fermerVoix.setTooltip (utf8 ("Ferme les réglages de la voix (rien ne change)."));
+        fermerVoix.onClick = [this] { ouvrirReglages (processor.roleAfficheVu(), false); };
+        panneauVoix.addAndMakeVisible (fermerVoix);
+        for (auto& g : glisses)
+            panneauVoix.addChildComponent (g);
+        juce::Component* propres[] = { &texture, &communes, &communesBasse, &basseApproche, &arpegeVitesse, &arpegeOctaves, &arpegeGate,
+                                       &arpegeRedemarrage, &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme,
+                                       &melodiePassage, &melodieSilences, &melodieLiees, &melodieGlide, &accords, &sons, &duree, &rythme,
+                                       &gateAccords, &ornementType, &ornements, &batterieBasseKick, &batterieRemplissage, &batterieVitesse,
+                                       &batterieSwing, &batterieFantomes, &batterieOuverture, &accordsAccents, &melodieAccents,
+                                       &nappeVoix, &nappeOuverture, &nappePlace, &contrechantPlace, &contrechantContraire,
+                                       &melodieBend, &plus, &boutonCC };
+        for (auto* x : propres)
+            panneauVoix.addChildComponent (*x);
+        for (int r = 0; r < compost_plugin::rolesMessages; ++r)
+        {
+            panneauVoix.addChildComponent (ccCourbe[static_cast<size_t> (r)]);
+            panneauVoix.addChildComponent (ccNumero[static_cast<size_t> (r)]);
+            panneauVoix.addChildComponent (ccDucking[static_cast<size_t> (r)]);
+        }
+        panneauVoix.dessus = [this] (juce::Graphics& g)
+        {
+            if (! zonePhrase.isEmpty()) // ce que fait la conduite des voix choisie, en clair (retour 11 de Fx du 04/12)
+            {
+                g.setColour (c::dim);
+                g.setFont (droz::ui::body (13.0f));
+                g.drawFittedText (phraseConduite(), zonePhrase, juce::Justification::centredLeft, 3);
+            }
+        };
+        ici.addChildComponent (panneauVoix);
+    }
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
@@ -1440,6 +1512,9 @@ void PluginEditor::timerCallback()
     macros.actualiser();
     releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
+    if (reglagesOuverts)
+        placerPanneauVoix(); // etape CC : le panneau suit la ligne de sa voix
+    selecteur.suivreRole(); // etape CC : la tete du selecteur suit la voix affichee
 
     if (valeur (processor, "mode") != dernierMode || processor.roleAfficheVu() != dernierePartie
         || processor.plusOuverts.load() != dernierPlus)

@@ -240,33 +240,10 @@ juce::String PluginEditor::resumeMorceau() const
 
 void PluginEditor::placerPanneauCase()
 {
-    // Sous le chiffrage de la case ouverte, aligne sur elle, sans sortir de la partition (rien ne bouge dessous).
-    auto& panneau = selecteur.panneauCase();
-    const int i = selecteur.indice();
-    if (i < 0 || valeur (processor, "mode") != 0)
-    {
-        panneau.setVisible (false);
-        enAvant = false;
-        return;
-    }
-    auto zone = cycle.zoneChiffrageDe (i);
-    if (zone.isEmpty())
-        zone = { 0, 0, cycle.getWidth(), 30 };
-    zone += cycle.getPosition();
-    const auto partition = cycle.getBounds();
-    const int x = juce::jlimit (partition.getX(), juce::jmax (partition.getX(), partition.getRight() - panneau.getWidth()), zone.getX());
-    panneau.setTopLeftPosition (x, zone.getBottom() + 2);
-    if (! panneau.isVisible() || ! enAvant)
-    {
-        // Par-dessus la partition (une fois, a l'ouverture) ; la banque et les Preferences restent au-dessus de lui.
-        panneau.setVisible (true);
-        panneau.toFront (false);
-        if (banque.isVisible())
-            banque.toFront (false);
-        if (panneauPrefs.isVisible())
-            panneauPrefs.toFront (false);
-        enAvant = true;
-    }
+    // Etape CC (R7 de Fx) : plus de panneau sur la partition. Les suggestions, la duree, le motif et la saisie de la case
+    // ouverte sont dans la rangee du haut du selecteur ; la case garde son contour (Cycle). Aucune note n'est cachee.
+    selecteur.panneauCase().setVisible (false);
+    enAvant = false;
 }
 
 void PluginEditor::basculerStyle (int k)

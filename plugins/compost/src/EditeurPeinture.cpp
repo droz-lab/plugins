@@ -17,54 +17,9 @@ void PluginEditor::peindre (juce::Graphics& g)
 
     const bool chef = valeur (processor, "mode") == 0;
     const int partie = processor.roleAfficheVu(); // etape AA : les reglages de la portee affichee
-    {
-        // Le bandeau du bas, reserve aux motifs (etape WB) : le nom de chaque role au-dessus de son curseur, celui de la
-        // piste en clair avec sa marque orange ("c'est regle ici", comme sa portee) ; puis les autres reglages du role.
-        droz::ui::drawPanel (g, cadre);
-        static const char* const titres[compost_plugin::nbRoles] = { "Basse : jeu", "Accords : motif", "Arp\xc3\xa8ge : ordre",
-                                                                     "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron", "Nappe : motif",
-                                                                     "Contrechant : jeu" };
-        g.setFont (droz::ui::caps (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-        {
-            const auto z = zonesRoles[static_cast<size_t> (r)];
-            if (z.isEmpty())
-                continue;
-            if (r == processor.roleDeLaPiste()) // la marque orange : le role JOUE, comme sur sa portee (etape AA)
-            {
-                g.setColour (c::accent);
-                g.fillRect (z.withWidth (3));
-            }
-            // Etape BA2 : le titre dans la couleur de la voix (la meme que sa portee), plus pale si elle n'est pas affichee.
-            // Etape BA3 (PALIER-5.md 8) : "NOM · jeu" sur une ligne ; s'il manque de place, le nom de la voix finit par "...",
-            // jamais ce qu'on regle.
-            const auto titre = utf8 (titres[r]);
-            const auto nom = droz::ui::upper (titre.upToFirstOccurrenceOf (" : ", false, false));
-            const auto suite = utf8 (" · ") + titre.fromFirstOccurrenceOf (" : ", false, false);
-            auto zt = z.withTrimmedLeft (9);
-            const auto policeSuite = droz::ui::body (13.0f);
-            const int lSuite = juce::roundToInt (juce::GlyphArrangement::getStringWidth (policeSuite, suite)) + 2;
-            const int lNom = juce::jmin (zt.getWidth() - lSuite, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::caps (13.0f), nom)) + 2);
-            g.setFont (droz::ui::caps (13.0f));
-            g.setColour (Cycle::couleurVoix (r).withMultipliedAlpha (r == partie ? 1.0f : 0.75f));
-            g.drawText (nom, zt.removeFromLeft (juce::jmax (0, lNom)), juce::Justification::centredLeft, true);
-            g.setFont (policeSuite);
-            g.setColour (c::dim);
-            g.drawText (suite, zt, juce::Justification::centredLeft, false);
-        }
-        if (! zoneTitreRole.isEmpty()) // etape AB2 : le nom du role affiche au-dessus de "Plus"
-        {
-            g.setColour (c::text);
-            g.setFont (droz::ui::caps (13.0f));
-            g.drawText (droz::ui::upper (utf8 (nomDePortee (partie))), zoneTitreRole, juce::Justification::centredLeft);
-        }
-        if (! zonePhrase.isEmpty()) // ce que fait la conduite des voix choisie, en clair (retour 11 de Fx du 04/12)
-        {
-            g.setColour (c::dim);
-            g.setFont (droz::ui::body (13.0f));
-            g.drawFittedText (phraseConduite(), zonePhrase, juce::Justification::centredLeft, 3);
-        }
-    }
+    // Etape CC (R8 de Fx) : plus de bandeau des motifs : chaque voix porte son menu et sa roue sous son nom (Cycle), ses
+    // reglages dans un panneau flottant (panneauVoix, qui dessine ses intitules et la phrase de la conduite).
+    juce::ignoreUnused (partie);
     // Etape BA3 (PALIER-5.md 8) : les titres MORCEAU (fleche : replier, deplier) et PARTIES dans leur colonne ; replie, le
     // resume du morceau sur la meme ligne ; le texte des Presets ("n / N") a droite de son curseur.
     if (! zoneMorceau.isEmpty())

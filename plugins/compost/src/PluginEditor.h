@@ -402,6 +402,15 @@ public:
     // Etape BA2 : le bouton Clip de chaque voix, au bout de sa portee (l'editeur le place, il est a lui) : la zone dans le
     // Cycle, vide si la voix n'a pas de portee.
     std::function<void (int role, juce::Rectangle<int>)> placerClip;
+    // Etape CC (R8 de Fx) : le titre de chaque voix porte son menu de motifs et la roue de ses reglages, sur une seconde
+    // ligne sous le nom (l'editeur les place, ils sont a lui) : les zones dans le Cycle, vides si la voix n'a pas la place
+    // (portee repliee, hors de la vue, trop basse).
+    std::function<void (int role, juce::Rectangle<int> menu, juce::Rectangle<int> roue)> placerTitre;
+    static constexpr float hauteurDeuxLignes = 46.0f; // une portee plus basse garde le nom seul
+    float yDuNom (const Rangee& r) const noexcept
+    {
+        return ! r.repliee && r.zone.getHeight() >= hauteurDeuxLignes ? r.zone.getCentreY() - 12.0f : r.zone.getCentreY();
+    }
     static constexpr float largeurClip = 48.0f;
     // Etape BA2 : figures dessinees au dernier dessin (tests) : hampes, ligatures, crochets, points.
     int hampesDessinees = 0, ligaturesDessinees = 0, pointsDessines = 0;
@@ -529,16 +538,22 @@ public:
     bool relever();
     bool suggestionsRecues() const noexcept { return recues; }
 
-    // Hauteur du bandeau, fixe. Etape BA4 (densite de la maquette) : une seule rangee, le titre a gauche, les intitules
-    // des deux groupes au-dessus de leurs accords (dans la gamme, hors gamme) ; les suggestions d'une case passent dans
-    // son panneau flottant, avec la duree, le motif et la saisie. 52 (110 avant).
-    static constexpr int hauteur = 52;
-    // Etape BA3 (PALIER-5.md 8) : les reglages de la case ouverte (duree, motif, saisie, fermer) dans un panneau flottant
-    // que l'editeur pose sous la case, par-dessus la partition : rien ne bouge dessous. Visible tant qu'une case est ouverte.
+    // Hauteur du bandeau, fixe. Etape CC (R7 de Fx) : deux rangees. En haut, les suggestions de la case ouverte selon la
+    // voix affichee (accords pour les Accords et la Nappe, notes pour les voix chantantes et la basse, frappes pour la
+    // batterie), puis a droite la duree, le motif et la saisie de la case ; dessous, la palette d'accords (dans la gamme,
+    // hors gamme). Plus rien ne flotte sur la partition. 98 (52 avant, avec un panneau sur la partition).
+    static constexpr int hauteur = 98;
+    // Etape CC : le panneau flottant de la case n'existe plus (garde vide et cache pour l'editeur et les tests).
     PanneauFlottant& panneauCase() noexcept { return panneau; }
-    // Etape BA4 : trois rangees, les suggestions (cartes et filet de probabilite), les reglages de la case, son etat.
-    static constexpr int largeurPanneau = 12 + 8 * 84 - 4 + 12 /* suggestionsMax cartes */, hauteurPanneau = 8 + 14 + 26 + 8 + 14 + 24 + 4 + 16 + 8;
     int hauteurVoulue (int) const { return hauteur; }
+    // Etape CC : ce que la rangee du haut montre, selon la voix affichee : 0 accords, 1 notes, 2 frappes.
+    int sorteDeTete() const noexcept { return sorteTete; }
+    int nbPuces() const noexcept { return static_cast<int> (puces.size()); }
+    juce::String textePuce (int k) const { return k >= 0 && k < nbPuces() ? puces[static_cast<size_t> (k)].texte : juce::String(); }
+    juce::Button* boutonPuce (int k) const { return k >= 0 && k < nbPuces() ? puces[static_cast<size_t> (k)].bouton.get() : nullptr; }
+    // Les notes (ou frappes General MIDI) qu'une voix joue dans une case, avec leur nombre : donne par l'editeur (Cycle).
+    std::function<std::vector<std::pair<int, int>> (int role, int indice)> notesDeCase;
+    void suivreRole(); // minuterie de l'editeur : la voix affichee ou la partition ont change, la tete suit
 
     // Tests et capture : ce que montre le bandeau.
     int nbSuggestions() const noexcept { return static_cast<int> (enTete.size()); }
@@ -602,6 +617,18 @@ private:
     juce::String message;
 
     std::vector<Choix> enTete, mode, ailleurs;
+    // Etape CC : la tete d'une voix qui n'est pas d'accords : ses notes (clic : l'entendre) ou ses frappes dans la case.
+    struct Puce
+    {
+        std::unique_ptr<juce::TextButton> bouton;
+        int hauteur = 0, nombre = 0;
+        juce::String texte;
+    };
+    std::vector<Puce> puces;
+    int sorteTete = 0, roleTete = -1;
+    std::uint32_t numeroTete = 0;
+    void refairePuces();
+    juce::Rectangle<int> libelleTete, libelleCase;
     juce::String afficher (const juce::String& classique) const; // ecriture choisie (reglage "chiffrage")
     int modeAffiche = -1; // ecriture des boutons en place (reglage "chiffrage") : refaits quand elle change
 
@@ -622,7 +649,6 @@ public:
     juce::ComboBox& menuMotif() noexcept { return motifCase; }
 private:
 
-    void dessinerPanneau (juce::Graphics&);                    // etape BA4 : les suggestions dans le panneau de la case
     void ecrireChoix (juce::Graphics&, const Choix&) const;    // le chiffrage d'un bouton, par-dessus
     juce::Rectangle<int> zoneEnTete, zoneDetail, zoneEmprunts;
     juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts, libelleSaisie;
@@ -1144,7 +1170,21 @@ private:
     std::array<juce::Slider, compost_plugin::nbRoles> glisses; // indice = role
     std::vector<int> echelleMotifs, echellePatrons, echelleJeuxBasse; // position du curseur -> rang (du simple au dense)
     std::unique_ptr<juce::ParameterAttachment> attacheGlisseMotif, attacheGlissePatron, attacheGlisseBasse;
-    std::array<juce::Rectangle<int>, compost_plugin::nbRoles> zonesRoles {}; // le nom de chaque role (clic : le choisir)
+    std::array<juce::Rectangle<int>, compost_plugin::nbRoles> zonesRoles {}; // etape CC : le menu de motifs de chaque voix (contenu)
+    // Etape CC (R8 de Fx) : le bandeau des motifs sous la partition disparait. Le titre de chaque voix porte son menu de
+    // motifs (menuDuRole) et une roue ; la roue ouvre les reglages propres de la voix (son curseur de motif, les reglages en
+    // facade, "Plus") dans un panneau flottant sous sa ligne. Une vue : pas dans l'etat.
+    std::array<std::unique_ptr<juce::ShapeButton>, compost_plugin::nbRoles> roues;
+    PanneauFlottant panneauVoix;
+    juce::TextButton fermerVoix;
+    bool reglagesOuverts = false;
+    void placerPanneauVoix(); // sous la ligne de la voix affichee (apres Cycle::replacer)
+public:
+    juce::Button& roueDuRole (int role) noexcept { return *roues[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
+    void ouvrirReglages (int role, bool ouvrir); // la roue : la voix affichee, son panneau
+    bool reglagesOuvertsPour (int role) const noexcept { return reglagesOuverts && processor.roleAfficheVu() == role && panneauVoix.isVisible(); }
+    juce::Component& panneauDesReglages() noexcept { return panneauVoix; }
+private:
     juce::Rectangle<int> zoneTitreRole, zonePhrase;
     juce::ComboBox accords, motif;
     Crans sons, texture, sortie, chiffrage, critique, communes, communesBasse; // critique : etape AJ

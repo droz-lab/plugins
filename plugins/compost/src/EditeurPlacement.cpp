@@ -82,14 +82,15 @@ void PluginEditor::placer()
         banque.setVisible (false);
     rang.setVisible (false); // etape BA3 : remplace par Presets (le reglage reste pour l'hote)
     graine.setVisible (false);
-    juce::Component* cadreTout[] = { &motif, &texture, &communes, &communesBasse, &basseJeu, &basseApproche, &arpegeOrdre,
-                                     &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
+    // Etape CC : les menus de motifs des voix (menuDuRole) sont places et montres par Cycle::placerTitre.
+    juce::Component* cadreTout[] = { &texture, &communes, &communesBasse, &basseApproche,
+                                     &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage,
                                      &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme, &melodiePassage,
-                                     &melodieSilences, &melodieLiees, &melodieGlide, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
+                                     &melodieSilences, &melodieLiees, &melodieGlide, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batterieBasseKick,
                                      &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
                                      &accordsAccents, &melodieAccents, &groove,
-                                     &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace, // etape AN
-                                     &contrechantJeu, &contrechantPlace, &contrechantContraire }; // etape AO ; etape BA2 : les Clip suivent les portees
+                                     &nappeVoix, &nappeOuverture, &nappePlace, // etape AN
+                                     &contrechantPlace, &contrechantContraire }; // etape AO ; etape BA2 : les Clip suivent les portees
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     boutonCC.setVisible (false);
@@ -102,8 +103,6 @@ void PluginEditor::placer()
     melodieBend.setVisible (false); // etape AM
     for (auto& g : glisses)
         g.setVisible (false);
-    for (auto& z : zonesRoles)
-        z = {};
     zoneTitreRole = {};
     zonePhrase = {};
     selecteur.setVisible (chef);
@@ -281,26 +280,9 @@ void PluginEditor::placer()
         zoneTitrePupitre = area.removeFromTop (m::row + 4);
     area.removeFromTop (m::gap);
 
-    // Le bandeau du bas, reserve aux motifs (etape WB, retours 9 et 10 de Fx du 04/12). Une colonne par role, dans
-    // l'ordre des portees : son nom et son clip a tirer, son curseur de motif, le menu qui dit le motif. Chef : les cinq
-    // roles au meme niveau, et dessous les reglages du role affiche (etape AB2 : grille et "Plus"). Pupitre : la colonne
-    // du role affiche seule, le meme bandeau de reglages dessous.
-    constexpr int hNom = 16, hGlisse = 20, hMotif = hNom + 2 + hGlisse + 2 + m::row; // 64
-    const auto colonneMotif = [&] (juce::Rectangle<int> col, int role)
-    {
-        auto nom = col.removeFromTop (hNom);
-        // Etape BA2 (PALIER-5.md 8) : le bouton Clip n'est plus ici, il est au bout de la portee (Cycle::placerClip).
-        zonesRoles[static_cast<size_t> (role)] = nom;
-        col.removeFromTop (2);
-        auto& g = glisses[static_cast<size_t> (role)];
-        g.setBounds (col.removeFromTop (hGlisse));
-        g.setVisible (true);
-        col.removeFromTop (2);
-        auto& menuRole = menuDuRole (role);
-        menuRole.setBounds (col.removeFromTop (m::row));
-        menuRole.setVisible (true);
-    };
-
+    // Etape CC (R8 de Fx) : plus de bandeau des motifs sous la partition. Le menu de motifs de chaque voix est sous son
+    // nom (Cycle::placerTitre) ; ses reglages propres (curseur de motif, facade, "Plus") dans le panneau flottant que sa roue
+    // ouvre, pose sous sa ligne (placerPanneauVoix). La partition prend la place du bandeau.
     // Etape AB2 (PALIER-5.md 3.2 et 3.4) : les reglages du role affiche sur la grille des cinq colonnes des roles, chacune
     // coupee en deux demi-colonnes. La premiere demi-colonne porte le nom du role et "Plus" ; les reglages en facade
     // suivent (quatre au plus) ; "Plus" ouvre une rangee dessous avec les reglages avances, sur les memes lignes
@@ -375,6 +357,14 @@ void PluginEditor::placer()
     const bool memeRangee = demisDe (facade) + demisDe (avances) <= 9;
     if (plusOuvert && memeRangee)
         facade.insert (facade.end(), avances.begin(), avances.end());
+    const auto texteDe = [this] (juce::Component* controle)
+    {
+        for (const auto& l : libelles)
+            if (l.controle == controle)
+                return l.texte;
+        return juce::String();
+    };
+    panneauVoix.libelles.clear();
     const auto rangeeDeReglages = [&] (int x0, int y, const std::vector<Place>& places)
     {
         int k = 1; // apres la demi-colonne du nom
@@ -388,7 +378,8 @@ void PluginEditor::placer()
                 zonePhrase = { x, y + 14, largeur, Crans::hauteur };
                 continue;
             }
-            libelleDe (place.controle) = { x, y, largeur, 14 };
+            libelleDe (place.controle) = {}; // etape CC : l'intitule est dessine par le panneau de la voix
+            panneauVoix.libelles.push_back ({ texteDe (place.controle), place.controle });
             ajuster (place.controle, largeur);
             place.controle->setBounds (x, y + 14, largeur, hauteurDe (place.controle));
             place.controle->setVisible (true);
@@ -403,32 +394,28 @@ void PluginEditor::placer()
         rangeesAvances.back().push_back (place);
     }
     const int hReglages = hC + (plusOuvert && ! memeRangee ? static_cast<int> (rangeesAvances.size()) * (8 + hC) : 0);
-    cadre = area.removeFromBottom (8 + hMotif + 8 + hReglages + 8);
     {
-        auto interieur = cadre.reduced (m::gap, 8);
-        const int x0 = interieur.getX();
-        auto rangee = interieur.removeFromTop (hMotif);
-        if (chef)
-            for (const int role : Cycle::ordre)
-            {
-                colonneMotif (rangee.removeFromLeft (largeurColonne), role);
-                rangee.removeFromLeft (m::gap);
-            }
-        else
-            colonneMotif (rangee.removeFromLeft (largeurColonne), partie); // pupitre : le motif du role affiche
-        interieur.removeFromTop (8);
-        const int y = interieur.getY();
-        zoneTitreRole = { x0, y, demi, 14 };
+        // Etape CC : le panneau de la voix, en coordonnees du panneau. En haut : le titre (dessine par le panneau), le
+        // curseur de motif de la voix et "x" ; dessous la rangee des reglages ("Plus" dans la premiere demi-colonne), puis
+        // les reglages avances.
+        constexpr int x0 = 14, yRangee = 38;
+        const int largeur = xDemi (x0, 10) - m::gap + 14;
+        panneauVoix.setSize (largeur, yRangee + hReglages + 10);
+        panneauVoix.titre = utf8 ("Réglages · ") + utf8 (nomDePortee (partie));
+        fermerVoix.setBounds (largeur - 14 - 24, 8, 24, 24);
+        auto& g = glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, partie))];
+        g.setBounds (xDemi (x0, 3), 10, fermerVoix.getX() - 12 - xDemi (x0, 3), 20);
+        g.setVisible (true);
+        zoneTitreRole = {};
         plus.setVisible (! avances.empty());
         plus.setButtonText (plusOuvert ? utf8 ("Moins") : utf8 ("Plus"));
         // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat (Plus / Moins).
-        plus.setBounds (x0, y + 14, juce::jmin (demi, 72), m::row);
-        rangeeDeReglages (x0, y, facade);
+        plus.setBounds (x0, yRangee + 14, juce::jmin (demi, 72), m::row);
+        rangeeDeReglages (x0, yRangee, facade);
         if (plusOuvert && ! memeRangee)
             for (size_t k = 0; k < rangeesAvances.size(); ++k)
-                rangeeDeReglages (x0, y + static_cast<int> (k + 1) * (hC + 8), rangeesAvances[k]);
+                rangeeDeReglages (x0, yRangee + static_cast<int> (k + 1) * (hC + 8), rangeesAvances[k]);
     }
-    area.removeFromBottom (m::gap);
 
     // Le selecteur d'accords : un bandeau sous la partition, a hauteur fixe, toujours la sur un chef (rien ne saute
     // quand on choisit une case). Rien ne se recouvre.
@@ -492,5 +479,37 @@ void PluginEditor::placer()
         cadreListe = {};
 
     cycle.replacer(); // etape BA2 : les boutons Clip suivent les portees, meme si la partition n'a que bouge
+    placerPanneauVoix(); // etape CC : sous la ligne de la voix affichee (apres les titres des voix)
     placerPanneauCase(); // etape BA3 : sous la case ouverte
+}
+
+void PluginEditor::placerPanneauVoix()
+{
+    // Etape CC (R8) : sous la ligne de la voix affichee, cale sur son menu de motifs ; au-dessus si la place manque dessous.
+    // Ferme, ou voix sans titre (repliee, hors de la vue) : cache.
+    const int partie = juce::jlimit (0, compost_plugin::nbRoles - 1, processor.roleAfficheVu());
+    const auto z = zonesRoles[static_cast<size_t> (partie)];
+    const bool montre = reglagesOuverts && ! z.isEmpty();
+    panneauVoix.setVisible (montre);
+    cadre = {};
+    if (! montre)
+        return;
+    const auto zc = cycle.getBounds();
+    const int h = panneauVoix.getHeight(), l = panneauVoix.getWidth();
+    const int x = juce::jlimit (zc.getX(), juce::jmax (zc.getX(), zc.getRight() - l), z.getX());
+    int y = z.getBottom() + 4;
+    if (y + h > zc.getBottom())
+        y = juce::jmax (zc.getY(), z.getY() - 28 - h); // au-dessus du nom
+    panneauVoix.setTopLeftPosition (x, y);
+    panneauVoix.toFront (false);
+    cadre = panneauVoix.getBounds();
+}
+
+void PluginEditor::ouvrirReglages (int role, bool ouvrir)
+{
+    if (ouvrir)
+        processor.afficherRole (juce::jlimit (0, compost_plugin::nbRoles - 1, role));
+    reglagesOuverts = ouvrir;
+    placer();
+    contenu.repaint();
 }
