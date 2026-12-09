@@ -9,12 +9,14 @@ const chemins = {
 };
 const larg = 2 * Math.PI / D.ZONES.length;
 const filtre = process.argv[2];
+// la compensation de volume monte le sinus jusqu'a +12 dB : on la coupe pour mesurer les effets eux-memes
+const compense = process.argv.includes('--compense');
 for (const z of D.ZONES) {
   if (filtre && !z.id.startsWith(filtre)) continue;
   const a = z.angle * Math.PI / 180, res = [];
   for (const [nom, ch] of Object.entries(chemins)) {
     const chemin = ch(a, larg / 2), e = new D.DeriveEngine(sr);
-    e.setTempo(120); let [x, y] = chemin(0); e.set('x', x); e.set('y', y); e.reset();
+    e.setTempo(120); e.compense = compense; let [x, y] = chemin(0); e.set('x', x); e.set('y', y); e.reset();
     const B = 128, il = new Float32Array(B), ol = new Float32Array(B), or = new Float32Array(B);
     let prev = 0, clics = 0, pire = 0;
     for (let s = 0; s < n; s += B) {

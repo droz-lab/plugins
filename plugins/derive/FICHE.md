@@ -22,13 +22,14 @@ Un multi-effet de destruction joue a la main : un grand pad XY partage en 12 zon
 - Le point (X, Y) donne a chaque zone un dosage (0 a 1), un balayage et une profondeur : l'angle choisit l'effet, la distance fait entrer l'effet (plein a 0,20 du centre) puis le pousse vers l'extreme jusqu'au bord. Centre = son propre. Entre deux zones voisines, les deux effets jouent ensemble. Point lisse (30 ms), dosages en rampe par paquets de 32 echantillons.
 - Zones, dans le sens des aiguilles d'une montre depuis le haut : Stretch, Gate, Filtre, Delai, Stutter, Crush, Gate 3, Stretch 2, Disto, Gate 2, Filtre + Disto, Stutter 2. Les doubles sont regles autrement et ont d'autres voisins, donc d'autres melanges.
 - Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stutter 2 -> Stretch -> Stretch 2 -> Disto -> Filtre + Disto -> Filtre -> Delai -> Crush -> Gate -> Gate 2 -> Gate 3.
+- Compensation de volume : une zone ressort au niveau du son d'origine (moyennes lentes sur 0,4 s, correction de -12 a +12 dB, baisse en 50 ms, remonte en 250 ms). Les gates ne sont compensees qu'a moitie, pour que le trou s'entende. Au centre, aucune correction.
 - Mix avec le son d'origine, Sortie, puis limiteur de securite (plafond doux a 0 dBFS, n'agit qu'au-dessus de -0,7 dBFS, aucune valeur non finie).
 - Latence : nulle.
 - Cale au tempo : Stutter, Stretch et Gate suivent (le Delai et la Gate 3 sont libres, en Hz) la position de l'hote. Position absente : horloge interne au tempo de l'hote, sinon 120.
 
 ## Reglages en facade
 
-Aucun reglage d'effet a cote du pad : tout le son est dans le pad. La facade se limite a ces 6 reglages.
+Aucun reglage d'effet a cote du pad : tout le son est dans le pad. La facade se limite a ces 6 reglages. X et Y sont deux parametres separes, tous deux automatisables dans le DAW : le trajet du point s'ecrit comme deux courbes d'automation (demande de YoY).
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -84,7 +85,7 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Dela
 
 ## Comment on verifie
 
-- `node plugins/derive/prototype/clics.js` : un sinus traverse chaque zone, point fixe puis balaye ; compte les sauts plus grands que 4 fois ceux du sinus. Attendu : 0 en point fixe hors Crush et Disto (dont les marches et fronts raides sont le son).
+- `node plugins/derive/prototype/clics.js` : un sinus traverse chaque zone, point fixe puis balaye ; compte les sauts plus grands que 4 fois ceux du sinus. Sans `--compense` (la compensation monterait le sinus et fausserait la mesure). Attendu : 0 en point fixe hors Crush et Disto (dont les marches et fronts raides sont le son).
 - `node plugins/derive/prototype/rendu.js <dossier> [boucle.wav]` : rend le son sec, chaque zone au plein et une balade en spirale de 32 s, et verifie que le centre est neutre et qu'aucune valeur non finie ne sort.
 - A l'oreille, dans le prototype : balade lente d'une zone a sa voisine, pas de saut ni de clic. Retour au centre : son propre.
 - Plugin : tests communs, pluginval, et les memes rendus compares a ceux du prototype.
@@ -101,4 +102,4 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Dela
 - SUPPOSE : le nom Derive (dossier `derive`). A changer avant la premiere sortie si YoY veut un autre nom.
 - SUPPOSE : la carte a 10 zones et l'ordre des voisins (voir Signal). YoY a demande des doubles de Stretch, Gate, Stutter et un Filtre et une Disto separes ; Filtre + Disto est garde. Puis un Delai court resonant, place entre Filtre et Stutter. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
 - A DECIDER (commun) : la charte interdit les degrades, or le pad en couleurs degradees est l'idee du plugin. A proposer en PR `commun:` (un pad de zones dans `droz::ui`) avant de faire l'interface JUCE.
-- SUPPOSE : niveaux non compenses entre zones (de -3,4 dB pour Gate a +3,8 dB pour Stutter sur la boucle de test). A equilibrer a l'oreille.
+- SUPPOSE : gates compensees a moitie seulement. Sur la boucle de test, toutes les zones sortent entre -1,9 et 0 dB du son d'origine.

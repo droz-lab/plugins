@@ -546,12 +546,14 @@ class DeriveEngine {
     this.bl = new Float32Array(this.SUB); this.br = new Float32Array(this.SUB);
     this.dl = new Float32Array(this.SUB); this.dr = new Float32Array(this.SUB);
     this.bpm = 120;
+    this.compense = true; // compensation de volume (coupee seulement par clics.js)
     this.reset();
   }
   reset() {
     this.fx.forEach((e) => e.reset());
     this.t = 0; this.ppq = 0;
     this.xs = this.p.x; this.ys = this.p.y; this.kPrev.fill(0); this.mixS = this.p.mix; this.outS = dbToGain(this.p.sortie);
+    this.msSec = 0; this.msFx = 0; this.compDb = 0;
   }
   set(id, v) { if (id in this.p) this.p[id] = v; }
   setTempo(bpm) { this.bpm = clamp(bpm, 20, 999); }
@@ -597,6 +599,28 @@ class DeriveEngine {
         case 'gatelibre': e.process(L, R, m, k, s.hz, s.derive, s.duree); break;
       }
     }
+    // volume : la zone ressort au niveau du son d'origine (moyennes lentes, ~0,4 s)
+    let eSec = 0, eFx = 0, kTot = 0, kGate = 0;
+    for (let i = 0; i < m; i++) {
+      eSec += this.dl[i] * this.dl[i] + this.dr[i] * this.dr[i];
+      eFx += L[i] * L[i] + R[i] * R[i];
+    }
+    for (let z = 0; z < ZONES.length; z++) {
+      kTot += this.kPrev[z];
+      if (ZONES[z].type === 'gate' || ZONES[z].type === 'gatelibre') kGate += this.kPrev[z];
+    }
+    const av = 1 - Math.exp(-m / (0.4 * sr));
+    this.msSec += (eSec / m - this.msSec) * av; this.msFx += (eFx / m - this.msFx) * av;
+    let cible = 0;
+    if (kTot > 1e-4 && this.msSec > 2e-7 && this.msFx > 1e-9) {
+      // les gates ne sont compensees qu'a moitie : le trou doit s'entendre
+      const part = 1 - 0.5 * kGate / kTot;
+      cible = clamp(10 * Math.log10(this.msSec / this.msFx), -12, 12) * part * Math.min(1, kTot);
+    } else if (this.msSec <= 2e-7) cible = this.compDb; // silence : on garde le gain
+    if (!this.compense) cible = 0;
+    const ac = 1 - Math.exp(-m / ((cible < this.compDb ? 0.05 : 0.25) * sr)); // baisse vite, monte doucement
+    const c0 = dbToGain(this.compDb); this.compDb += (cible - this.compDb) * ac; const c1 = dbToGain(this.compDb);
+    for (let i = 0; i < m; i++) { const c = c0 + (c1 - c0) * (i + 1) / m; L[i] *= c; R[i] *= c; }
     // mix, sortie, securite
     const am = 1 - Math.exp(-m / (0.020 * sr));
     const mix0 = this.mixS, out0 = this.outS;

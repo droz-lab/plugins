@@ -72,3 +72,9 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
 - 2026-12-09 : "trop de saturation, filtre trop resonant passe la moitie" (YoY). Filtre : Q max 8 -> 2,8 et en b^2
   (Q 1 a mi-course). Filtre + Disto : Q 5 -> 2,5, drive 36 -> 22 dB. Disto : 40 -> 26 dB. Limiteur : genou 0,8 -> 0,92.
   Le Filtre ressort maintenant a -6 dB sur la boucle de test : a surveiller.
+- 2026-12-09, prototype 0.8 : volumes egalises (demande YoY, "essentiel"). Compensation automatique plutot que gains
+  fixes par zone : le niveau change beaucoup avec la profondeur (drive, resonance, gates), un gain fixe ne tient pas.
+  Moyenne lente du son d'origine et du son traite, la difference corrige le son traite (+-12 dB). Gates a moitie.
+  Avant : -6,3 a +3,1 dB selon la zone ; apres : -1,9 a 0 dB. Le limiteur ne touche que 55 echantillons sur 8 s au Filtre.
+  YoY ne veut pas des autres idees proposees (deux doigts, trajets enregistres, instantanes...) : garder tel quel.
+  Seule exigence : X et Y automatisables separement dans le DAW (deja le cas : deux parametres).
