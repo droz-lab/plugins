@@ -32,6 +32,7 @@ Problemes :
 - P1. Interface pas encore assez compacte : boutons et texte encore trop petits, trop de vide.
 - P2. Bouton Grille : fonctionnement a revoir (question 2).
 - P3. Le nom des notes en texte s'affiche sur la portee de la Nappe.
+- R10 (09/12, 1 h 01, priorite) : une fonction de zoom sur la partition.
 
 Question de Fx : Tonalite et Passage grises, c'est pour plus tard ? Reponse (code, `releverTonalite`) : non, c'est voulu.
 Tonalite est grisee sur la partie principale (c'est elle qui donne le ton du morceau) ; Passage n'est actif que sur une
@@ -63,7 +64,9 @@ Ce soir (09/12), tranche 1 :
     forme de facon progressive), et les questions a choix pour Fx ;
   - test : chaque preset principal ne nomme que des motifs qui existent dans le plugin ; les rendre en MP3 (un extrait
     par esthetique) pour juger a l'oreille.
-- **CB** (fx/compost-compacite) : P1, P3, R2, R6, R9, la Grille en panneau flottant (question 2 b) et la lisibilite de
+- **CB** (fx/compost-compacite) : R10 en premier (zoom de la partition seule, independant de la Taille de la fenetre :
+  molette avec Ctrl et boutons - / + / ajuster, horizontal et vertical, garde dans l'etat ; les mesures defilent quand
+  la partition depasse), puis P1, P3, R2, R6, R9, la Grille en panneau flottant (question 2 b) et la lisibilite de
   Tonalite et Passage. Mesures avant / apres : taille des textes et des boutons, part de vide, hauteur de chaque portee.
   Cible : intitules 13 au moins, menus et boutons 14, chiffrages du haut 18 ; Taille = menu 50, 67, 75, 85, 100, 125,
   150, 200 % ; toutes les portees de meme hauteur, batterie comprise (hampes raccourcies, test de non-chevauchement
@@ -100,6 +103,8 @@ fusion automatique, notes de Fx lues en AVANT TOUT, mesures avant / apres, relec
 suivant, aller-retour teste pour tout format de sortie, rien qui demande un compte ou un service en ligne). Ajout :
 24. Avant la PR, verifier la version de `main` (deux sessions ont deja sorti la meme 0.1.43, voir NOTES.md, 0.1.44).
 
-Taches planifiees : celles de la chaine 7 sont coupees le 09/12 (veilleur supprime, tache d'etape desactivee). La
-tache de la chaine 8 (sans heure, premiere etape sans PR fusionnee, verrou, garde d'ordre, relance apres chaque fusion,
-pas de veilleur pour la tranche 1) attend le feu vert explicite de Fx dans la conversation DROZ LAB.
+Taches planifiees : celles de la chaine 7 sont coupees le 09/12 (veilleur supprime). La tache d'etape est reprise et
+renommee "Compost chaine 8, etape" (trig_01459FzXLAdNEHFi1AFvZh61) sur le feu vert de Fx du 09/12 a 1 h 01 ("lance la
+chaine 8 avec tous les droits d'ecriture dans le depot et de creation, modification, execution des taches planifiees") :
+sans heure, premiere etape sans PR fusionnee, verrou, garde d'ordre, relance apres chaque fusion ; pas de veilleur pour
+la tranche 1.
