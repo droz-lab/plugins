@@ -8,7 +8,7 @@ Etat : le son se cherche dans le prototype HTML (prototype/), le plugin JUCE sui
 
 ## Intention
 
-Un multi-effet de destruction joue a la main : un grand pad XY partage en 8 zones d'effets qui se fondent les unes dans les autres. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
+Un multi-effet de destruction joue a la main : un grand pad XY partage en 8 zones d'effets qui se fondent les unes dans les autres. Le pad contient tout : la position regle aussi chaque effet, rien a regler a cote. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
 
 ## References d'ecoute
 
@@ -19,7 +19,7 @@ Un multi-effet de destruction joue a la main : un grand pad XY partage en 8 zone
 ## Signal
 
 - Entree stereo (mono accepte).
-- Le point (X, Y) donne un dosage de 0 a 1 a chaque zone : l'angle autour du centre choisit l'effet, la distance au centre dose. Centre = son propre. Entre deux zones voisines, les deux effets jouent ensemble. Point lisse (30 ms), dosages en rampe par paquets de 32 echantillons.
+- Le point (X, Y) donne a chaque zone un dosage (0 a 1), un balayage et une profondeur : l'angle choisit l'effet, la distance fait entrer l'effet (plein a 0,20 du centre) puis le pousse vers l'extreme jusqu'au bord. Centre = son propre. Entre deux zones voisines, les deux effets jouent ensemble. Point lisse (30 ms), dosages en rampe par paquets de 32 echantillons.
 - Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stretch -> Pitch / Ring -> Spectral (Smear + Formant, une seule FFT) -> Filtre + Disto -> Crush -> Gate.
 - Mix avec le son d'origine (retarde de la latence), Sortie, puis limiteur de securite (plafond doux a 0 dBFS, aucune valeur non finie).
 - Latence : 1024 echantillons (la FFT du Spectral), constante, annoncee a l'hote.
@@ -27,37 +27,34 @@ Un multi-effet de destruction joue a la main : un grand pad XY partage en 8 zone
 
 ## Reglages en facade
 
-Page 1, la facade. Page 2 et 3 : les deux reglages de chaque zone (16 en tout), ce que fait l'effet au plein de sa zone.
+Aucun reglage d'effet a cote du pad : tout le son est dans le pad. La facade se limite a ces 6 reglages.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
-| `x` | X | 0 a 1 | 0,5 | le point se deplace a gauche ou a droite sur le pad : on change d'effet ou de dosage |
+| `x` | X | 0 a 1 | 0,5 | le point se deplace a gauche ou a droite sur le pad : on change d'effet, de dosage et de reglage |
 | `y` | Y | 0 a 1 | 0,5 | le point se deplace en haut ou en bas sur le pad |
 | `maintien` | Maintien | Eteint / Allume | Allume | allume : le point reste ou on le lache. Eteint : il revient au centre, le son redevient propre |
 | `retour` | Retour | 20 a 2000 ms | 250 ms | la vitesse du retour au centre (Maintien eteint) : sec ou en glissade |
 | `mix` | Mix | 0 a 100 % | 100 % | a 0 le son d'origine, a 100 le son traite seul |
 | `sortie` | Sortie | -24 a +12 dB | 0 dB | le niveau final |
 
-Reglages des zones (pages 2 et 3) :
+Ce que le point regle dans chaque zone (pas des parametres de l'hote : ils decoulent de X et Y). Profondeur : du bord du
+centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans le sens des aiguilles d'une montre.
 
-| id | Zone | Plage | Defaut | Au plein de la zone |
-|---|---|---|---|---|
-| `stretch_rate` | Stretch | 1/32 a 1/1, triolets | 1/16 | tous les combien un nouveau grain est capture |
-| `stretch_grain` | Stretch | 1 a 500 Hz | 40 Hz | hauteur du gel : bas = repetitions, haut = note metallique |
-| `smear_longueur` | Smear | 50 a 99,5 % | 96 % | combien le son bave dans le temps |
-| `smear_diffusion` | Smear | 0 a 100 % | 40 % | phases brouillees : plus flou, plus nuage |
-| `formant_decalage` | Formant | -12 a +12 dt | +7 dt | voyelles deplacees, note gardee |
-| `formant_mouvement` | Formant | 0 a 8 Hz | 1,5 Hz | les formants ondulent (+/- 5 dt) : effet qui parle |
-| `pitch_demitons` | Pitch / Ring | -24 a +24 dt | -12 dt | transposition ; elle glisse avec le dosage |
-| `pitch_ring` | Pitch / Ring | 20 a 2000 Hz | 220 Hz | frequence de l'anneau, qui arrive dans la seconde moitie de la zone |
-| `crush_bits` | Crush | 1 a 16 bits | 4 bits | resolution |
-| `crush_rate` | Crush | 200 Hz a 22 kHz | 3 kHz | frequence d'echantillonnage |
-| `disto_coupure` | Filtre + Disto | 80 Hz a 8 kHz | 600 Hz | ou le passe-bas resonant se ferme |
-| `disto_drive` | Filtre + Disto | 0 a 36 dB | 24 dB | saturation asymetrique |
-| `gate_division` | Gate | 1/32 a 1/1 | 1/16 | vitesse du hachage |
-| `gate_motif` | Gate | Plein, 3/8, 5/8, 7/16, Hasard | 5 sur 8 | quels pas laissent passer le son |
-| `stutter_division` | Stutter | 1/32 a 1/1 | 1/16 | longueur du bout repete |
-| `stutter_relance` | Stutter | 1/4, 1/2, 1 mesure, 2 mesures | 1/4 | tous les combien un nouveau bout est capture |
+| Zone | Profondeur (on s'eloigne du centre) | Balayage (on tourne dans la zone) |
+|---|---|---|
+| Stretch | pas de capture 1/4 -> 1/32 | grain 6 Hz (repetitions) -> 300 Hz (note metallique) |
+| Smear | longueur 60 -> 99,5 % | diffusion 0 -> 100 % |
+| Formant | mouvement 0 -> 8 Hz (effet qui parle) | decalage -12 -> +12 dt |
+| Pitch / Ring | anneau 30 Hz -> 1,5 kHz, de plus en plus present | transposition -24 -> +24 dt |
+| Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
+| Filtre + Disto | drive 6 -> 36 dB, resonance | coupure 150 Hz -> 6 kHz |
+| Gate | division 1/8 -> 1/32 | motif : hasard, 7/16, regulier, 5/8, 3/8 |
+| Stutter | tranche 1/8 -> 1/64 (le roulement accelere) | hauteur par repetition -1,5 -> +1,5 dt |
+
+Visuel : l'image du pad subit les memes effets, au meme dosage et cale au tempo (Crush pixelise, Stretch etire une
+tranche figee, Stutter repete en mosaique, Gate clignote, Smear laisse des trainees, Formant ondule, Pitch zoome et
+teinte, Ring raye, Disto sature et floute). Le reste de la fenetre suit plus legerement.
 
 ## Cas limites
 
@@ -86,6 +83,7 @@ Reglages des zones (pages 2 et 3) :
 - Pas de sequenceur, de LFO ni de modulation du point : on joue a la main (ou par automation de X et Y).
 - Zones fixes : on ne les deplace pas, on ne les redimensionne pas.
 - Pas de tirage au hasard, pas de presets dans cette version.
+- Pas de reglages d'effet hors du pad (decision de YoY, 2026-12-09).
 
 ## Questions ouvertes
 

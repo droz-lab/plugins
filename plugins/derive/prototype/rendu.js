@@ -76,8 +76,12 @@ rapport.push(`centre (propre) : ecart max au son d'origine ${ecart.toExponential
 ecrireWav(path.join(dossier, '00-sec.wav'), sec.L, sec.R, src.sr);
 
 D.ZONES.forEach((z, i) => {
-  const a = z.angle * Math.PI / 180, x = 0.5 + 0.45 * Math.cos(a), y = 0.5 + 0.45 * Math.sin(a);
-  const r = rendre(src, duree, () => [x, y]);
+  // dans la zone : on part du centre vers le bord (profondeur), puis on balaie la zone d'un bord a l'autre
+  const r = rendre(src, duree, (t) => {
+    const a0 = z.angle * Math.PI / 180;
+    if (t < 0.5) { const rr = 0.08 + 0.42 * t * 2; return [0.5 + rr * Math.cos(a0), 0.5 + rr * Math.sin(a0)]; }
+    const a = a0 + (Math.PI / 6) * (1 - 4 * (t - 0.5)); return [0.5 + 0.45 * Math.cos(a), 0.5 + 0.45 * Math.sin(a)];
+  });
   rapport.push(`${z.nom.padEnd(15)} niveau ${(20 * Math.log10(rms(r.L) / rms(sec.L))).toFixed(1).padStart(5)} dB, crete ${r.crete.toFixed(2)}, non finis ${r.nan}`);
   ecrireWav(path.join(dossier, `${String(i + 1).padStart(2, '0')}-${z.id}.wav`), r.L, r.R, src.sr);
 });

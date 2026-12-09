@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Droz Derive, prototype</title>
-<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en huit zones colorees (stretch, smear, formant, pitch et ring, crush, filtre et disto, gate, stutter). On promene un point sur le pad et le son se transforme en continu, sur une boucle de test ou un fichier audio depose. Interface sombre facon plugin audio.">
+<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en huit zones colorees (stretch, smear, formant, pitch et ring, crush, filtre et disto, gate, stutter). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -25,12 +25,15 @@ main{max-width:1180px;margin:0 auto;padding:16px}
 .jeu{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 .padbox{position:relative;width:100%;aspect-ratio:1;max-height:calc(100vh - 150px);max-width:calc(100vh - 150px);margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;overflow:hidden;background:var(--panel)}
 .padbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
-.cote{display:flex;flex-direction:column;gap:12px}
+.cote{display:flex;flex-direction:column;gap:12px;will-change:filter,opacity,transform}
+header{will-change:filter,opacity,transform}
 .cadre{background:var(--panel);border-radius:3px;padding:12px}
 .cadre h2{margin:0 0 10px;font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.dos{display:grid;grid-template-columns:10px 1fr 40px;align-items:center;gap:8px;font-size:13px;height:22px}
+.dos{display:grid;grid-template-columns:10px 1fr 34px;align-items:center;column-gap:8px;font-size:13px;min-height:22px}
+.dos em{grid-column:2/-1;font-style:normal;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dos.off em{opacity:.45}
 .dos i{width:8px;height:8px;border-radius:50%}
-.dos .barre{grid-column:1/-1;height:2px;background:var(--line);margin:-4px 0 2px 18px;position:relative}
+.dos .barre{grid-column:1/-1;height:2px;background:var(--line);margin:4px 0 8px 18px;position:relative}
 .dos .barre b{position:absolute;left:0;top:0;bottom:0;width:0}
 .dos span:last-child{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
 .rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -48,9 +51,6 @@ input[type=range]::-moz-range-track{height:2px;background:var(--line)}
 input[type=range]::-moz-range-progress{height:2px;background:var(--accent)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--text);margin-top:-5px}
 input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
-.zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:16px}
-.zone h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:400 10px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase}
-.zone h3 i{width:8px;height:8px;border-radius:50%}
 .aide{color:var(--dim);font-size:13px;margin:8px 0 0}
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px;border-top:1px solid var(--line);padding:6px 16px;margin-top:16px}
 .depot{position:fixed;inset:0;display:none;place-items:center;background:#0e0f11cc;font:600 14px "Lexend Exa";letter-spacing:.1em;z-index:9}
@@ -58,9 +58,10 @@ body.drag .depot{display:grid}
 @media(max-width:760px){.jeu{grid-template-columns:minmax(0,1fr)}.padbox{max-width:none;max-height:none}main{padding:12px}}
 </style>
 <script src="derive-dsp.js"></script>
+<script src="derive-visuel.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.1</span></header>
+<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.3</span></header>
 <main>
   <div class="jeu">
     <div class="padbox" id="padbox"><canvas id="pad" aria-label="Pad XY : promene le point pour glitcher le son"></canvas></div>
@@ -76,15 +77,14 @@ body.drag .depot{display:grid}
           <label class="rang" title="Tempo des effets cales (gate, stutter, stretch)"><input type="number" id="bpm" min="40" max="300" value="120" inputmode="numeric"><span class="caps" style="font-size:9px;color:var(--dim)">BPM</span></label>
         </div>
         <input type="file" id="fichier" accept="audio/*" hidden>
-        <p class="aide" id="etat">Appuie sur Lecture, puis promene le point sur le pad. Tu peux aussi deposer un fichier audio sur la page.</p>
+        <p class="aide" id="etat">Appuie sur Lecture, puis promene le point : tout le son est dans le pad. Tu peux aussi deposer un fichier audio sur la page.</p>
       </div>
       <div class="cadre" id="globaux"><h2>Facade</h2></div>
-      <div class="cadre"><h2>Dosage des zones</h2><div id="dosages"></div></div>
+      <div class="cadre"><h2>Ce que fait chaque zone</h2><div id="dosages"></div></div>
     </div>
   </div>
-  <div class="zones" id="zones"></div>
 </main>
-<footer><span id="pied">Centre : son propre. Plus tu t'eloignes, plus l'effet de la zone est fort. Entre deux zones, elles se melangent.</span><span>Double-clic sur un reglage : valeur par defaut</span></footer>
+<footer><span id="pied">Centre : son propre. En t'eloignant du centre, l'effet entre puis devient extreme. En tournant dans une zone, tu balaies son autre reglage. Entre deux zones, elles se melangent.</span><span>Double-clic sur un reglage : valeur par defaut</span></footer>
 <div class="depot">DEPOSE TON SON</div>
 <script>
 {
@@ -95,7 +95,8 @@ const P = {}; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
 
 // --- audio ---------------------------------------------------------------------------------
 let ctx = null, node = null, srcNode = null, buffer = null, fichierBuf = null, enJeu = false, moteurLocal = null;
-const k = new Float32Array(8);
+const k = new Float32Array(8), desc = new Array(8).fill('');
+let analyseur = null, onde = null, ppqBase = 0, tBase = 0;
 
 function envoyer(id, v) {
   P[id] = v;
@@ -109,7 +110,7 @@ async function preparer() {
   try {
     await ctx.audioWorklet.addModule('derive-dsp.js');
     node = new AudioWorkletNode(ctx, 'derive', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
-    node.port.onmessage = (e) => { for (let i = 0; i < 8; i++) k[i] = e.data.k[i]; };
+    node.port.onmessage = (e) => { for (let i = 0; i < 8; i++) { k[i] = e.data.k[i]; desc[i] = e.data.d[i]; } ppqBase = e.data.ppq; tBase = performance.now(); };
   } catch (err) {
     // repli : meme moteur sur le fil principal
     moteurLocal = new D.DeriveEngine(ctx.sampleRate);
@@ -117,11 +118,12 @@ async function preparer() {
     node.onaudioprocess = (e) => {
       const i = e.inputBuffer, o = e.outputBuffer;
       moteurLocal.process(i.getChannelData(0), i.getChannelData(1), o.getChannelData(0), o.getChannelData(1), o.length);
-      k.set(moteurLocal.dosages());
+      k.set(moteurLocal.dosages()); ppqBase = moteurLocal.ppq; tBase = performance.now(); moteurLocal.reglages().forEach((r, i) => { desc[i] = D.DECRIRE[D.ZONES[i].id](r); });
     };
     $('etat').textContent = 'Mode de secours (AudioWorklet indisponible) : le son peut craquer si la page est chargee.';
   }
   node.connect(ctx.destination);
+  analyseur = ctx.createAnalyser(); analyseur.fftSize = 2048; onde = new Float32Array(2048); node.connect(analyseur);
   Object.entries(P).forEach(([id, v]) => envoyer(id, v));
   tempo();
 }
@@ -221,20 +223,16 @@ function controle(d) {
 }
 ['maintien', 'retour', 'mix', 'sortie'].forEach((id) => $('globaux').appendChild(controle(def(id))));
 D.ZONES.forEach((z, i) => {
-  const c = document.createElement('div'); c.className = 'cadre zone';
-  c.innerHTML = '<h3><i style="background:' + TEINTES[i] + '"></i></h3>';
-  c.querySelector('h3').append(z.nom);
-  D.PARAMS.filter((d) => d.zone === z.id).forEach((d) => c.appendChild(controle(d)));
-  $('zones').appendChild(c);
   const r = document.createElement('div'); r.className = 'dos';
-  r.innerHTML = '<i style="background:' + TEINTES[i] + '"></i><span></span><span>0</span><div class="barre"><b style="background:' + TEINTES[i] + '"></b></div>';
+  r.innerHTML = '<i style="background:' + TEINTES[i] + '"></i><span></span><span>0</span><em></em><div class="barre"><b style="background:' + TEINTES[i] + '"></b></div>';
   r.children[1].textContent = z.nom;
   $('dosages').appendChild(r);
 });
-const barres = [...document.querySelectorAll('#dosages .dos')].map((r) => ({ b: r.querySelector('b'), t: r.children[2] }));
+const barres = [...document.querySelectorAll('#dosages .dos')].map((r) => ({ r, b: r.querySelector('b'), t: r.children[2], d: r.querySelector('em') }));
 
 // --- pad -----------------------------------------------------------------------------------
 const cv = $('pad'), g = cv.getContext('2d');
+const V = window.DeriveVisuel, vis = new V.Visuel(), cote = document.querySelector('.cote'), entete = document.querySelector('header');
 let fond = null, taille = 0, appui = false, retour = null;
 const trace = [];
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -282,11 +280,21 @@ function dessiner(t) {
   }
   if (!fond) return requestAnimationFrame(dessiner);
   const S = taille, dpr = S / cv.getBoundingClientRect().width || 1;
-  g.drawImage(fond, 0, 0);
+  // l'image subit les effets (derive-visuel.js)
+  const bpm = Math.min(300, Math.max(40, Number($('bpm').value) || 120));
+  const ppq = enJeu ? ppqBase + (t - tBase) / 1000 * bpm / 60 : t / 1000 * bpm / 60;
+  const uu = new Float32Array(8), kk = new Float32Array(8), bb = D.carte(P.x, P.y, kk, uu);
+  const regl = D.ZONES.map((z, i) => D.REGLAGES[z.id](uu[i], bb));
+  if (enJeu && analyseur) analyseur.getFloatTimeDomainData(onde);
+  vis.taille(S);
+  const ouvert = vis.rendre(g, fond, enJeu ? onde : null, k, regl, ppq, t / 1000, P.x, dpr);
+  V.pageSuit(cote, k, regl, ouvert); V.pageSuit(entete, k, regl, ouvert);
   // reperes : centre propre, cercle du plein, rayons entre zones
-  g.lineWidth = 1 * dpr; g.strokeStyle = 'rgba(236,239,241,.18)';
+  g.lineWidth = 1 * dpr; g.strokeStyle = 'rgba(236,239,241,.22)';
   g.beginPath(); g.arc(S / 2, S / 2, 0.06 * S, 0, 2 * Math.PI); g.stroke();
-  g.setLineDash([3 * dpr, 5 * dpr]); g.beginPath(); g.arc(S / 2, S / 2, 0.40 * S, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+  g.setLineDash([3 * dpr, 5 * dpr]);
+  [0.20, 0.35, 0.50].forEach((rr) => { g.beginPath(); g.arc(S / 2, S / 2, rr * S, 0, 2 * Math.PI); g.stroke(); });
+  g.setLineDash([]);
   g.font = 400 + ' ' + Math.round(Math.max(9, S / 52)) + 'px "Lexend Exa", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   D.ZONES.forEach((z, i) => {
     const a = z.angle * Math.PI / 180, r = 0.30;
@@ -304,8 +312,15 @@ function dessiner(t) {
   g.beginPath(); g.arc(X, Y, (10 + 14 * tot) * dpr, 0, 2 * Math.PI); g.stroke();
   g.fillStyle = '#ff5b1f'; g.beginPath(); g.arc(X, Y, 5 * dpr, 0, 2 * Math.PI); g.fill();
   // dosages
-  for (let i = 0; i < 8; i++) { barres[i].b.style.width = (k[i] * 100).toFixed(1) + '%'; barres[i].t.textContent = Math.round(k[i] * 100); }
-  if (!enJeu) { const w = new Float32Array(8); D.poids(P.x, P.y, w); k.set(w); }
+  if (!enJeu) {
+    const w = new Float32Array(8), u = new Float32Array(8), b = D.carte(P.x, P.y, w, u); k.set(w);
+    D.ZONES.forEach((z, i) => { desc[i] = D.DECRIRE[z.id](D.REGLAGES[z.id](u[i], b)); });
+  }
+  for (let i = 0; i < 8; i++) {
+    const B = barres[i]; B.b.style.width = (k[i] * 100).toFixed(1) + '%'; B.t.textContent = Math.round(k[i] * 100);
+    if (B.d.textContent !== desc[i]) B.d.textContent = desc[i];
+    B.r.classList.toggle('off', k[i] < 0.01);
+  }
   requestAnimationFrame(dessiner);
 }
 requestAnimationFrame(dessiner);

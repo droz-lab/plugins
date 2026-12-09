@@ -96,28 +96,61 @@ const ZONES = [
   { id: 'stutter', nom: 'Stutter', angle: 135 },
 ];
 const Z = {}; ZONES.forEach((z, i) => { Z[z.id] = i; });
-const CENTRE_PROPRE = 0.06, PLEIN = 0.40, LARGEUR = PI / 4, MELANGE = 0.6;
+// Le centre est propre. La distance au centre fait entrer l'effet (dosage), puis le pousse vers l'extreme
+// (profondeur). L'angle a l'interieur d'une zone balaie son second reglage. Tout le son est dans le pad.
+const CENTRE_PROPRE = 0.06, ENTREE = 0.20, PROF_DEBUT = 0.10, PROF_FIN = 0.50, LARGEUR = PI / 4, MELANGE = 0.6;
 
-/** Dosage de chaque zone (0..1) au point (x, y), x vers la droite, y vers le haut, 0..1. */
-function poids(x, y, out) {
+/** Pour le point (x, y) (0..1, y vers le haut) : dosage k, balayage u (-1..1, sens horaire)
+    de chaque zone, et profondeur b (0..1) commune. */
+function carte(x, y, k, u) {
   const dx = x - 0.5, dy = y - 0.5, r = Math.sqrt(dx * dx + dy * dy);
-  const radial = smooth01((r - CENTRE_PROPRE) / (PLEIN - CENTRE_PROPRE));
+  const dose = smooth01((r - CENTRE_PROPRE) / (ENTREE - CENTRE_PROPRE));
   const th = Math.atan2(dy, dx);
   for (let i = 0; i < ZONES.length; i++) {
     let d = th - ZONES[i].angle * PI / 180;
-    d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
-    const a = Math.max(0, 1 - d / LARGEUR);
-    out[i] = a > 0 ? Math.pow(a, MELANGE) * radial : 0;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const a = Math.max(0, 1 - Math.abs(d) / LARGEUR);
+    k[i] = a > 0 ? Math.pow(a, MELANGE) * dose : 0;
+    if (u) u[i] = clamp(-d / LARGEUR, -1, 1);
   }
-  return out;
+  return clamp((r - PROF_DEBUT) / (PROF_FIN - PROF_DEBUT), 0, 1);
 }
+/** Ancien nom, garde pour l'affichage : les dosages seuls. */
+function poids(x, y, out) { carte(x, y, out, null); return out; }
 
-const DIVISIONS = [
-  ['1/32', 0.125], ['1/16T', 1 / 6], ['1/16', 0.25], ['1/8T', 1 / 3], ['1/8', 0.5],
-  ['1/4T', 2 / 3], ['1/4', 1], ['1/2', 2], ['1/1', 4],
-];
-const MOTIFS = ['Plein', '3 sur 8', '5 sur 8', '7 sur 16', 'Hasard'];
-const RELANCES = [['1/4', 1], ['1/2', 2], ['1 mesure', 4], ['2 mesures', 8]];
+const lin = (a, b, t) => a + (b - a) * t;
+const expo = (a, b, t) => a * Math.pow(b / a, t);
+const u01 = (u) => (u + 1) * 0.5;
+const cran = (liste, t) => liste[Math.min(liste.length - 1, Math.floor(clamp(t, 0, 1) * liste.length))];
+
+const DIV_NOMS = { 4: '1/1', 2: '1/2', 1: '1/4', 0.5: '1/8', 0.25: '1/16', 0.125: '1/32', 0.0625: '1/64' };
+const MOTIFS = ['Hasard', '7 sur 16', 'Regulier', '5 sur 8', '3 sur 8'];
+const MOTIF_CODE = [4, 3, 0, 2, 1];
+
+/** Ce que fait chaque zone selon u (balayage dans la zone) et b (profondeur). Valeurs en clair,
+    plus un texte court pour l'affichage. Ce seront les reglages internes du plugin. */
+const REGLAGES = {
+  stretch: (u, b) => ({ grain: expo(6, 300, u01(u)), rate: cran([1, 0.5, 0.25, 0.125], b) }),
+  smear: (u, b) => ({ longueur: lin(0.6, 0.995, Math.sqrt(b)), diffusion: u01(u) }),
+  formant: (u, b) => ({ decalage: 12 * u, mouvement: lin(0, 8, b * b) }),
+  pitch: (u, b) => ({ demitons: 24 * u, ring: expo(30, 1500, b), anneau: b }),
+  crush: (u, b) => ({ bits: lin(10, 1.5, b), rate: expo(12000, 500, u01(u)) }),
+  disto: (u, b) => ({ coupure: expo(150, 6000, u01(u)), drive: lin(6, 36, b), reso: b }),
+  gate: (u, b) => ({ division: cran([0.5, 0.25, 1 / 6, 0.125], b), motif: MOTIF_CODE[Math.round((u + 1) * 2)] }),
+  stutter: (u, b) => ({ tranche: cran([0.5, 0.25, 0.125, 0.0625], b), hauteur: 1.5 * u }),
+};
+const hz = (v) => (v >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : Math.round(v) + ' Hz');
+const sg = (v, unite) => (v > 0 ? '+' : '') + v.toFixed(1) + unite;
+const DECRIRE = {
+  stretch: (s) => `${DIV_NOMS[s.rate]}, grain ${hz(s.grain)}`,
+  smear: (s) => `${Math.round(s.longueur * 100)} %, diffusion ${Math.round(s.diffusion * 100)} %`,
+  formant: (s) => `${sg(s.decalage, ' dt')}, ${s.mouvement.toFixed(1)} Hz`,
+  pitch: (s) => `${sg(s.demitons, ' dt')}, ring ${hz(s.ring)}`,
+  crush: (s) => `${s.bits.toFixed(1)} bits, ${hz(s.rate)}`,
+  disto: (s) => `${hz(s.coupure)}, ${sg(s.drive, ' dB')}`,
+  gate: (s) => `${s.division === 1 / 6 ? '1/16T' : DIV_NOMS[s.division]}, ${MOTIFS[MOTIF_CODE.indexOf(s.motif)]}`,
+  stutter: (s) => `${DIV_NOMS[s.tranche]}, ${sg(s.hauteur, ' dt')} par repet.`,
+};
 
 // Identifiants : ce seront ceux du plugin, stables a vie apres une sortie.
 const PARAMS = [
@@ -127,22 +160,6 @@ const PARAMS = [
   { id: 'retour', nom: 'Retour', min: 20, max: 2000, def: 250, unite: 'ms', log: true, aide: 'Temps du retour au centre quand Maintien est eteint' },
   { id: 'mix', nom: 'Mix', min: 0, max: 1, def: 1, unite: '%', aide: 'Son d origine contre son traite' },
   { id: 'sortie', nom: 'Sortie', min: -24, max: 12, def: 0, unite: 'dB', aide: 'Niveau de sortie' },
-  { id: 'stretch_rate', zone: 'stretch', nom: 'Rate', choix: DIVISIONS.map((d) => d[0]), def: 2, aide: 'Tous les combien on capture un nouveau grain' },
-  { id: 'stretch_grain', zone: 'stretch', nom: 'Grain', min: 1, max: 500, def: 40, unite: 'Hz', log: true, aide: 'Hauteur du gel : bas = repetitions, haut = note metallique' },
-  { id: 'smear_longueur', zone: 'smear', nom: 'Longueur', min: 0.5, max: 0.995, def: 0.96, unite: '%', aide: 'Combien le son bave dans le temps' },
-  { id: 'smear_diffusion', zone: 'smear', nom: 'Diffusion', min: 0, max: 1, def: 0.4, unite: '%', aide: 'Brouille les phases : plus flou, plus nuage' },
-  { id: 'formant_decalage', zone: 'formant', nom: 'Decalage', min: -12, max: 12, def: 7, unite: 'dt', aide: 'Deplace les voyelles sans changer la note' },
-  { id: 'formant_mouvement', zone: 'formant', nom: 'Mouvement', min: 0, max: 8, def: 1.5, unite: 'Hz', aide: 'Les formants ondulent : effet qui parle' },
-  { id: 'pitch_demitons', zone: 'pitch', nom: 'Demi-tons', min: -24, max: 24, def: -12, unite: 'dt', aide: 'Transposition au plein de la zone' },
-  { id: 'pitch_ring', zone: 'pitch', nom: 'Ring', min: 20, max: 2000, def: 220, unite: 'Hz', log: true, aide: 'Frequence du modulateur en anneau (metallique)' },
-  { id: 'crush_bits', zone: 'crush', nom: 'Bits', min: 1, max: 16, def: 4, unite: 'bits', aide: 'Resolution au plein de la zone' },
-  { id: 'crush_rate', zone: 'crush', nom: 'Rate', min: 200, max: 22000, def: 3000, unite: 'Hz', log: true, aide: 'Frequence d echantillonnage au plein de la zone' },
-  { id: 'disto_coupure', zone: 'disto', nom: 'Coupure', min: 80, max: 8000, def: 600, unite: 'Hz', log: true, aide: 'Ou le filtre se ferme au plein de la zone' },
-  { id: 'disto_drive', zone: 'disto', nom: 'Drive', min: 0, max: 36, def: 24, unite: 'dB', aide: 'Saturation au plein de la zone' },
-  { id: 'gate_division', zone: 'gate', nom: 'Division', choix: DIVISIONS.map((d) => d[0]), def: 2, aide: 'Vitesse du hachage' },
-  { id: 'gate_motif', zone: 'gate', nom: 'Motif', choix: MOTIFS, def: 2, aide: 'Quels pas laissent passer le son' },
-  { id: 'stutter_division', zone: 'stutter', nom: 'Tranche', choix: DIVISIONS.map((d) => d[0]), def: 2, aide: 'Longueur du bout repete' },
-  { id: 'stutter_relance', zone: 'stutter', nom: 'Relance', choix: RELANCES.map((d) => d[0]), def: 0, aide: 'Tous les combien on capture un nouveau bout' },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -251,7 +268,7 @@ class Stretch {
 class Stutter {
   constructor(sr) { this.sr = sr; this.buf = new Ring(Math.ceil(sr * 6)); this.reset(); }
   reset() { this.buf.clear(); this.t = 0; this.since = 0; this.trigPos = 0; this.lastIdx = null; this.need = true; }
-  process(L, R, n, beatPos, spb, k, divBeats, relanceBeats) {
+  process(L, R, n, beatPos, spb, k, divBeats, relanceBeats, hauteur) {
     const slice = clamp(divBeats * spb, 32, this.buf.size * 0.4);
     const fade = Math.min(96 * (this.sr / 48000), slice * 0.25);
     for (let i = 0; i < n; i++) {
@@ -262,10 +279,11 @@ class Stutter {
       if (this.need) { this.need = false; this.since = 0; this.trigPos = this.t; }
       let l = inL, r = inR;
       if (this.since >= slice) {
-        const local = this.since % slice;
+        const rep = Math.floor(this.since / slice), local = this.since % slice;
+        const ratio = Math.pow(2, hauteur * rep / 12), lu = (local * ratio) % slice;
         const env = Math.max(0, Math.min(1, local / fade, (slice - local) / fade));
-        l = env * this.buf.read(0, this.trigPos + local);
-        r = env * this.buf.read(1, this.trigPos + local);
+        l = env * this.buf.read(0, this.trigPos + lu);
+        r = env * this.buf.read(1, this.trigPos + lu);
       }
       if (this.since < (1 << 30)) ++this.since;
       const w = k[i];
@@ -280,7 +298,7 @@ class Stutter {
 class PitchRing {
   constructor(sr) { this.sr = sr; this.buf = new Ring(Math.ceil(sr)); this.reset(); }
   reset() { this.buf.clear(); this.t = 0; this.gph = 0; this.rph = 0; }
-  process(L, R, n, k, semis, ringHz) {
+  process(L, R, n, k, semis, ringHz, anneau) {
     const win = 0.045 * this.sr, rinc = ringHz / this.sr;
     for (let i = 0; i < n; i++) {
       const w = k[i];
@@ -293,8 +311,8 @@ class PitchRing {
       let l = this.buf.read(0, this.t - da) * wa * wa + this.buf.read(0, this.t - db) * wb * wb;
       let r = this.buf.read(1, this.t - da) * wa * wa + this.buf.read(1, this.t - db) * wb * wb;
       this.gph += inc; this.gph -= Math.floor(this.gph);
-      // anneau : sinus, dose par k^2 (d'abord la hauteur, puis le metal)
-      const m = Math.sin(TAU * this.rph), kr = w * w;
+      // anneau : sinus, dose par la profondeur (pres du centre la hauteur, au bord le metal)
+      const m = Math.sin(TAU * this.rph), kr = w * anneau;
       this.rph += rinc; if (this.rph >= 1) this.rph -= 1;
       l += (l * m - l) * kr; r += (r * m - r) * kr;
       // pres du neutre on garde le son direct (les deux tetes font un leger peigne)
@@ -397,12 +415,12 @@ class Spectral {
 class Disto {
   constructor(sr) { this.sr = sr; this.f = [new Svf(), new Svf()]; this.reset(); }
   reset() { this.f[0].reset(); this.f[1].reset(); }
-  process(L, R, n, k, coupure, driveDb) {
+  process(L, R, n, k, coupure, driveDb, reso) {
     const sr = this.sr, fmax = Math.min(20000, sr * 0.45);
     for (let i = 0; i < n; i++) {
       const w = k[i];
       const fc = Math.exp(Math.log(fmax) + (Math.log(Math.min(coupure, fmax)) - Math.log(fmax)) * w);
-      const g = Math.tan(PI * fc / sr), kk = 1 / (0.7071 + 3.2 * w * w);
+      const g = Math.tan(PI * fc / sr), kk = 1 / (0.7071 + 4.5 * w * reso);
       const gain = dbToGain(w * driveDb), bias = 0.25 * w, comp = 1 / Math.sqrt(gain);
       const off = Math.tanh(bias);
       for (let c = 0; c < 2; c++) {
@@ -494,6 +512,7 @@ class DeriveEngine {
     this.SUB = 32;
     this.k = ZONES.map(() => new Float32Array(this.SUB));
     this.kPrev = new Float32Array(ZONES.length); this.kTarget = new Float32Array(ZONES.length);
+    this.u = new Float32Array(ZONES.length); this.s = ZONES.map((z) => REGLAGES[z.id](0, 0));
     this.bl = new Float32Array(this.SUB); this.br = new Float32Array(this.SUB);
     this.bpm = 120;
     this.reset();
@@ -507,6 +526,8 @@ class DeriveEngine {
   setTempo(bpm) { this.bpm = clamp(bpm, 20, 999); }
   /** Dosages actuels (pour l'affichage). */
   dosages() { return this.kPrev; }
+  /** Reglages actuels de chaque zone (pour l'affichage). */
+  reglages() { return this.s; }
 
   process(inL, inR, outL, outR, n) {
     for (let s = 0; s < n; s += this.SUB) this.chunk(inL, inR, outL, outR, s, Math.min(this.SUB, n - s));
@@ -517,7 +538,8 @@ class DeriveEngine {
     // lissage du point (~30 ms) puis rampe lineaire des dosages sur le sous-bloc
     const a = 1 - Math.exp(-m / (0.030 * sr));
     this.xs += (p.x - this.xs) * a; this.ys += (p.y - this.ys) * a;
-    poids(this.xs, this.ys, this.kTarget);
+    const b = carte(this.xs, this.ys, this.kTarget, this.u);
+    for (let z = 0; z < ZONES.length; z++) this.s[z] = REGLAGES[ZONES[z].id](this.u[z], b);
     for (let z = 0; z < ZONES.length; z++) {
       const k0 = this.kPrev[z], k1 = this.kTarget[z], arr = this.k[z];
       for (let i = 0; i < m; i++) arr[i] = k0 + (k1 - k0) * (i + 1) / m;
@@ -528,15 +550,17 @@ class DeriveEngine {
       this.dry.write(this.t + i, L[i], R[i]);
     }
     const K = this.k, beat = this.ppq;
-    this.stutter.process(L, R, m, beat, spb, K[Z.stutter], DIVISIONS[p.stutter_division][1], RELANCES[p.stutter_relance][1]);
-    this.stretch.process(L, R, m, beat, spb, K[Z.stretch], DIVISIONS[p.stretch_rate][1], p.stretch_grain);
-    this.pitch.process(L, R, m, K[Z.pitch], p.pitch_demitons, p.pitch_ring);
-    this.spectral.process(L, R, m, K[Z.smear], K[Z.formant], p.smear_longueur, p.smear_diffusion, p.formant_decalage, p.formant_mouvement);
+    const S = this.s, st = S[Z.stutter], sx = S[Z.stretch], pi = S[Z.pitch], sm = S[Z.smear], fo = S[Z.formant];
+    this.stutter.process(L, R, m, beat, spb, K[Z.stutter], st.tranche, 1, st.hauteur);
+    this.stretch.process(L, R, m, beat, spb, K[Z.stretch], sx.rate, sx.grain);
+    this.pitch.process(L, R, m, K[Z.pitch], pi.demitons, pi.ring, pi.anneau);
+    this.spectral.process(L, R, m, K[Z.smear], K[Z.formant], sm.longueur, sm.diffusion, fo.decalage, fo.mouvement);
     // apres le spectral, tout est en retard de N : le tempo des effets suivants aussi
     const beatLate = beat - this.latency / spb;
-    this.disto.process(L, R, m, K[Z.disto], p.disto_coupure, p.disto_drive);
-    this.crush.process(L, R, m, K[Z.crush], p.crush_bits, p.crush_rate);
-    this.gate.process(L, R, m, beatLate, spb, K[Z.gate], DIVISIONS[p.gate_division][1], p.gate_motif);
+    const di = S[Z.disto], cr = S[Z.crush], ga = S[Z.gate];
+    this.disto.process(L, R, m, K[Z.disto], di.coupure, di.drive, di.reso);
+    this.crush.process(L, R, m, K[Z.crush], cr.bits, cr.rate);
+    this.gate.process(L, R, m, beatLate, spb, K[Z.gate], ga.division, ga.motif);
     // mix (son d'origine retarde de la latence), sortie, securite
     const am = 1 - Math.exp(-m / (0.020 * sr));
     const mix0 = this.mixS, out0 = this.outS;
@@ -604,7 +628,7 @@ function boucleTest(sr, bpm, mesures) {
   return { L, R };
 }
 
-const api = { DeriveEngine, ZONES, PARAMS, DIVISIONS, MOTIFS, RELANCES, poids, boucleTest };
+const api = { DeriveEngine, Gate, ZONES, PARAMS, REGLAGES, DECRIRE, carte, poids, boucleTest };
 G.Derive = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
@@ -629,7 +653,7 @@ if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor !== 
       const l = inp && inp[0] ? inp[0] : this.silence, r = inp && inp[1] ? inp[1] : l;
       this.e.process(l, r, out[0], out[1] || out[0], n);
       this.meter += n;
-      if (this.meter >= sampleRate / 30) { this.meter = 0; this.port.postMessage({ k: Array.from(this.e.dosages()), ppq: this.e.ppq }); }
+      if (this.meter >= sampleRate / 30) { this.meter = 0; this.port.postMessage({ k: Array.from(this.e.dosages()), d: ZONES.map((z, i) => DECRIRE[z.id](this.e.reglages()[i])), ppq: this.e.ppq }); }
       return true;
     }
   }

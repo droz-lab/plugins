@@ -31,3 +31,9 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   reglages de la zone. Disto : drive et coupure suivent k. Gate : profondeur = k.
 - Code repris : IDGems Stretch (StretchEngine, port direct sans les filtres), IDGems Gate, Stutter, PitchShift (mode
   sans latence), Formant (enveloppe etiree), RingMod, CCB Crush (CrushProcessor, sans Wander/Mode/Gate/compensation).
+- 2026-12-09, prototype 0.2 : demande de YoY, "un pad XY ultime qui contient tout". Les 16 reglages de zones
+  disparaissent : la profondeur (distance au centre) pousse l'effet vers l'extreme, le balayage (angle dans la zone)
+  regle son second parametre. Table dans `REGLAGES` de `derive-dsp.js`. Les choix discrets (division, motif) changent
+  par crans : on les entend au pas suivant, pas de clic.
+- 2026-12-09, prototype 0.3 : visuel qui subit les effets (`derive-visuel.js`), a la demande de YoY. A porter dans
+  le plugin comme `droz::ui::Visual`. Il utilise des degrades et des filtres : a proposer en PR `commun:`.
