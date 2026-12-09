@@ -355,7 +355,7 @@ void Selecteur::reconstruire()
         if (! erreur)
             for (const auto& s : suggestions.accords)
             {
-                if (static_cast<int> (enTete.size()) >= suggestionsMax)
+                if (static_cast<int> (enTete.size()) >= suggestionsTete) // etape CC : celles qui tiennent dans la tete
                     break;
                 juce::String aide;
                 aide << utf8 ("Probabilité à cette case dans le style : ") << pourcent (s.probabilite)

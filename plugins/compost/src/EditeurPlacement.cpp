@@ -401,10 +401,11 @@ void PluginEditor::placer()
         constexpr int x0 = 14, yRangee = 38;
         const int largeur = xDemi (x0, 10) - m::gap + 14;
         panneauVoix.setSize (largeur, yRangee + hReglages + 10);
-        panneauVoix.titre = utf8 ("Réglages · ") + utf8 (nomDePortee (partie));
+        static const char* const quoi[compost_plugin::nbRoles] = { "jeu", "motif", "ordre", "densit\xc3\xa9", "patron", "motif", "jeu" };
+        panneauVoix.titre = utf8 ("Réglages · ") + utf8 (nomDePortee (partie)) + utf8 (" · ") + utf8 (quoi[juce::jlimit (0, compost_plugin::nbRoles - 1, partie)]);
         fermerVoix.setBounds (largeur - 14 - 24, 8, 24, 24);
         auto& g = glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, partie))];
-        g.setBounds (xDemi (x0, 3), 10, fermerVoix.getX() - 12 - xDemi (x0, 3), 20);
+        g.setBounds (xDemi (x0, 4), 10, fermerVoix.getX() - 12 - xDemi (x0, 4), 20);
         g.setVisible (true);
         zoneTitreRole = {};
         plus.setVisible (! avances.empty());
@@ -486,10 +487,12 @@ void PluginEditor::placer()
 void PluginEditor::placerPanneauVoix()
 {
     // Etape CC (R8) : sous la ligne de la voix affichee, cale sur son menu de motifs ; au-dessus si la place manque dessous.
-    // Ferme, ou voix sans titre (repliee, hors de la vue) : cache.
+    // Ferme : cache. Une voix sans titre visible (partition vide, sortie de la vue par le zoom) : en haut de la partition.
     const int partie = juce::jlimit (0, compost_plugin::nbRoles - 1, processor.roleAfficheVu());
-    const auto z = zonesRoles[static_cast<size_t> (partie)];
-    const bool montre = reglagesOuverts && ! z.isEmpty();
+    auto z = zonesRoles[static_cast<size_t> (partie)];
+    if (z.isEmpty())
+        z = { cycle.getX() + 6, cycle.getY() + juce::roundToInt (Cycle::hauteurChiffrages) - 26, 100, 22 };
+    const bool montre = reglagesOuverts;
     panneauVoix.setVisible (montre);
     cadre = {};
     if (! montre)
