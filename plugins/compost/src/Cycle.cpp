@@ -212,6 +212,8 @@ void Cycle::zoomer (float facteurH, float facteurV, juce::Point<float> autour)
     processor.zoomV = v1;
     actualiser();
     repaint();
+    if (surVue)
+        surVue();
 }
 
 void Cycle::ajusterZoom()
@@ -221,6 +223,8 @@ void Cycle::ajusterZoom()
     defilH = defilV = 0.0f;
     actualiser();
     repaint();
+    if (surVue)
+        surVue();
 }
 
 void Cycle::defiler (float dx, float dy)
@@ -229,6 +233,8 @@ void Cycle::defiler (float dx, float dy)
     defilV += dy;
     actualiser(); // la geometrie borne le defilement
     repaint();
+    if (surVue)
+        surVue();
 }
 
 void Cycle::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
@@ -247,7 +253,13 @@ void Cycle::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDet
         return;
     }
     const float pas = 120.0f * d;
-    if (e.mods.isShiftDown() || std::abs (w.deltaX) > std::abs (w.deltaY))
+    const bool horizontal = e.mods.isShiftDown() || std::abs (w.deltaX) > std::abs (w.deltaY);
+    if ((horizontal ? processor.zoomH.load() : processor.zoomV.load()) <= 1.0001f)
+    {
+        Component::mouseWheelMove (e, w); // cet axe n'a rien a faire defiler
+        return;
+    }
+    if (horizontal)
         defiler (-pas, 0.0f);
     else
         defiler (0.0f, -pas);
@@ -432,7 +444,9 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     g.xPortees = g.zone.getX() + largeurNoms;
     // Etape BA4 : la batterie n'ecrit plus le nom de ses lignes (notation standard) ; sa cle tient dans 22.
     // Etape BA2 : le chiffre de mesure apres la cle et l'armure.
-    g.xCasesFixe = g.xPortees + juce::jmax (pt::largeurDebut (quintes, g.interligne), nbBatterie > 0 ? 22.0f : 0.0f) + pt::largeurMesure (g.interligne);
+    // Etape CB : la place des cles se compte a l'interligne sans zoom (le zoom vertical ne mange pas la largeur des mesures).
+    const float interligneCles = juce::jmin (g.interligne / zV, interligneMaxi);
+    g.xCasesFixe = g.xPortees + juce::jmax (pt::largeurDebut (quintes, interligneCles), nbBatterie > 0 ? 22.0f : 0.0f) + pt::largeurMesure (interligneCles);
     // Etape CB (R10) : les mesures s'etirent du zoom horizontal et defilent sous les cles (qui restent).
     const float largeurVue = juce::jmax (1.0f, g.zone.getRight() - g.xCasesFixe);
     defilH = juce::jlimit (0.0f, largeurVue * (zH - 1.0f), defilH);
@@ -453,7 +467,8 @@ juce::Rectangle<float> Cycle::boite (int k, const Geometrie& g) const
     const bool dedans = k >= 0 && k < compost_plugin::casesMax;
     const int debut = dedans ? g.debutAccord[static_cast<size_t> (k)] : k;
     const int n = dedans ? juce::jmax (1, static_cast<int> (g.casesAccord[static_cast<size_t> (k)])) : 1;
-    const float bas = g.n > 0 ? g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() : g.zone.getBottom();
+    // Etape CB : jamais sous le bas de la vue (zoom vertical).
+    const float bas = g.n > 0 ? juce::jmin (g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom(), g.portees.getBottom()) : g.zone.getBottom();
     return juce::Rectangle<float> (g.xCases + g.largeurCase * static_cast<float> (debut), g.chiffrages.getY(), g.largeurCase * static_cast<float> (n),
                                    bas - g.chiffrages.getY())
         .reduced (2.0f, 0.0f);
@@ -501,7 +516,13 @@ juce::Rectangle<int> Cycle::zoneChiffrageDe (int indice)
     const auto g = geometrie (table);
     for (int k = 0; k < table.cases; ++k)
         if (compost_plugin::caseDuCycle (table, k) == indice)
-            return boite (k, g).withHeight (hauteurChiffrages).getSmallestIntegerContainer();
+        {
+            // Etape CB : une case sortie de la vue (zoom) n'a pas de zone : le panneau se pose au debut des mesures.
+            const auto b = boite (k, g).withHeight (hauteurChiffrages);
+            const auto vue = b.getIntersection (b.withLeft (g.xCasesFixe).withRight (g.zone.getRight()));
+            return (vue.isEmpty() ? b.withX (g.xCasesFixe).withWidth (juce::jmin (b.getWidth(), g.zone.getRight() - g.xCasesFixe)) : vue)
+                .getSmallestIntegerContainer();
+        }
     return {};
 }
 
@@ -512,7 +533,7 @@ int Cycle::roleSous (juce::Point<float> position) const
         return -1;
     const auto g = const_cast<Cycle*> (this)->geometrie (table);
     for (int i = 0; i < g.n; ++i)
-        if (g.rangees[static_cast<size_t> (i)].zone.contains (position))
+        if (g.rangees[static_cast<size_t> (i)].zone.contains (position) && g.portees.contains (position)) // etape CB
             return g.rangees[static_cast<size_t> (i)].role;
     return -1;
 }
@@ -860,7 +881,7 @@ void Cycle::mouseDown (const juce::MouseEvent& e)
         return;
     const auto g = geometrie (table);
     const auto* rangee = g.rangeeDe (compost_plugin::partieAccords);
-    if (rangee == nullptr || ! rangee->zone.contains (e.position) || e.position.x < g.xCases)
+    if (rangee == nullptr || ! rangee->zone.contains (e.position) || ! g.portees.contains (e.position) || e.position.x < g.xCasesFixe)
         return;
     const auto mise = compost_plugin::portee::miseSeule (g.interligne, rangee->yDoCentral);
     // De la fin vers le debut : a deux tetes l'une sur l'autre, celle dessinee par-dessus. Une tete fusionnee (unisson)
@@ -915,7 +936,7 @@ void Cycle::mouseDoubleClick (const juce::MouseEvent& e)
     const auto g = geometrie (table);
     // Etape AB2 : le double-clic sur le nom d'une portee ne change plus le role joue (seul le menu "joue" de l'en-tete
     // le change, question 1 du 05/12) ; il reste celui qui libere une note imposee.
-    if (e.position.x < g.xCases || ! chef())
+    if (e.position.x < g.xCasesFixe || ! g.portees.contains (e.position) || ! chef())
         return;
     const auto* rangee = g.rangeeDe (compost_plugin::partieAccords);
     if (rangee == nullptr || ! rangee->zone.contains (e.position))
@@ -965,7 +986,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
     const auto g = geometrie (table);
     int k = -1;
     for (int i = 0; i < table.cases; ++i)
-        if (boite (i, g).contains (e.position))
+        if (e.position.x >= g.xCasesFixe - 2.0f && boite (i, g).contains (e.position)) // etape CB : rien sous les cles
             k = i;
     const auto ouvrir = [&]
     {
@@ -984,7 +1005,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
     }
     const Rangee* rangee = nullptr;
     for (int i = 0; i < g.n; ++i)
-        if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position))
+        if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position) && g.portees.contains (e.position)) // etape CB : visible
             rangee = &g.rangees[static_cast<size_t> (i)];
     if (rangee == nullptr)
         return;
@@ -1006,7 +1027,7 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
         repaint();
         return;
     }
-    if (e.position.x < g.xCases)
+    if (e.position.x < g.xCasesFixe)
         return;
     // Sur une tete de note : on entend cette note seule (rien d'autre).
     if (rangee->role != compost_plugin::partieBatterie)
@@ -1550,7 +1571,7 @@ juce::Rectangle<float> Cycle::boiteVoyant (const Geometrie& g, const Rangee& r, 
 
 int Cycle::voyantSous (const compost_plugin::Table& t, const Geometrie& g, juce::Point<float> position) const
 {
-    if (! critiqueVisible())
+    if (! critiqueVisible() || position.x < g.xCasesFixe || ! g.portees.contains (position)) // etape CB : hors de la vue, rien
         return -1;
     for (int i = 0; i < juce::jlimit (0, compost_plugin::remarquesMax, t.nbRemarques); ++i)
     {
@@ -1709,7 +1730,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         }
     }
 
-    g.restoreState(); // fin des cases (gardeCases ne restaure plus rien)
+    g.restoreState(); // fin des cases ; gardeCases restaurera l'etat pose juste dessous
     g.saveState();
     if (geo.n == 0)
         return;

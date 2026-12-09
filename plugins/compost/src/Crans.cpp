@@ -36,7 +36,7 @@ int Crans::largeurCompacte() const
     const auto police = droz::ui::body (14.0f);
     float l = libelleCompact.isNotEmpty() ? juce::GlyphArrangement::getStringWidth (police, libelleCompact) + 8.0f : 0.0f;
     for (const auto& o : options)
-        l += juce::GlyphArrangement::getStringWidth (police, o) + 16.0f; // 8 points de chaque cote dans sa case
+        l += juce::GlyphArrangement::getStringWidth (police, o) + 10.0f; // etape CB : 5 points de chaque cote (8 avant, texte en 14)
     return static_cast<int> (std::ceil (l)) + 2;
 }
 

@@ -294,6 +294,7 @@ public:
     float defilementV() const noexcept { return defilV; }
     juce::Button& boutonZoom (int k) noexcept { return k <= 0 ? zoomMoins : (k == 1 ? zoomPlus : zoomAjuster); }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    std::function<void()> surVue; // etape CB : le zoom ou le defilement a change (le panneau de la case suit)
     /** Etape BE : un message dans la rangee des chiffrages (ce qu'une retouche a fait, ou son refus). */
     void annoncer (const juce::String& texte, bool refus);
     /** Ce que fait le lacher d'une prise (tests) : impose la cible, ou rend le refus. */

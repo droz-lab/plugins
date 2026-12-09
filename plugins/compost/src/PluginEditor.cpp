@@ -947,6 +947,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                   "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
 
     // Etape BA2 (PALIER-5.md 8) : le Clip de chaque voix au bout de sa portee, ouverte ou repliee.
+    cycle.surVue = [this] { if (selecteur.panneauCase().isVisible()) placerPanneauCase(); }; // etape CB
     cycle.placerClip = [this] (int role, juce::Rectangle<int> zone)
     {
         auto& clip = clipDuRole (role);
