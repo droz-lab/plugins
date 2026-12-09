@@ -899,6 +899,10 @@ public:
     juce::Button& boutonEnchainer() noexcept { return enchainer; }
     juce::Button& etiquetteStyle (int k) noexcept { return etiquettes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbStylesPeses - 1, k))]; }
     juce::ComboBox& menuTonique() noexcept { return tonique; }
+    // Etape CB (tests) : la tonalite et le passage de la partie, leur etat relu.
+    juce::ComboBox& menuTonalitePartie() noexcept { return tonalite; }
+    juce::ComboBox& menuPassagePartie() noexcept { return passage; }
+    void releverTonaliteTests() { releverTonalite(); }
     juce::ComboBox& menuGamme() noexcept { return gamme; }
     juce::Rectangle<int> cadreDeLaBanque() const noexcept { return cadreListe; }
     // Etape BA3 (PALIER-5.md 8) : ligne Morceau (Tonalite, Progression, Presets, de ; repliable) et ligne Parties (Forme a
@@ -1092,6 +1096,11 @@ private:
     // coin de la partition, ouvre le champ par-dessus la rangee des chiffrages (Echap ou le bouton le referme).
     juce::TextButton boutonGrille;
     juce::Label grilleRefus;
+    PanneauFlottant panneauGrille; // etape CB : la grille en panneau flottant (question 2 b de Fx)
+    juce::Rectangle<int> aideGrille;  // la ligne d'aide du panneau (le refus la couvre)
+public:
+    juce::Component& panneauDeLaGrille() noexcept { return panneauGrille; }
+private:
     bool grilleOuverte = false;
     void montrerRefusGrille();
     void releverGrille();

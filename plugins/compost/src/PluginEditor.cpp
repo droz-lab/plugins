@@ -1003,7 +1003,19 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 montrerRefusGrille();
             }
         };
-        ici.addChildComponent (grilleTexte);
+        // Etape CB (question 2 de Fx, reponse b) : la grille dans un panneau flottant, comme les Preferences.
+        panneauGrille.titre = utf8 ("Grille du cycle");
+        panneauGrille.dessus = [this] (juce::Graphics& g)
+        {
+            if (grilleRefus.isVisible())
+                return;
+            g.setColour (c::dim);
+            g.setFont (droz::ui::body (13.0f));
+            g.drawFittedText (utf8 ("Une barre | sépare les mesures. Entrée : poser la grille ; Échap : revenir au cycle joué."),
+                              aideGrille, juce::Justification::centredLeft, 1, 0.85f);
+        };
+        panneauGrille.addChildComponent (grilleTexte);
+        ici.addChildComponent (panneauGrille);
         boutonGrille.setButtonText (utf8 ("Grille"));
         boutonGrille.setTooltip (utf8 ("La grille du cycle en texte (i VI | III VII | iv | V) : l'ouvrir pour la lire, la copier ou "
                                        "taper une autre grille. Entrée la pose, Échap la referme."));
@@ -1014,7 +1026,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         grilleRefus.setColour (juce::Label::backgroundColourId, c::panel);
         grilleRefus.setMinimumHorizontalScale (0.8f);
         grilleRefus.setJustificationType (juce::Justification::centredLeft);
-        ici.addChildComponent (grilleRefus);
+        panneauGrille.addChildComponent (grilleRefus);
     }
     ici.addChildComponent (selecteur.panneauCase());
     selecteur.surPanneau = [this] { placerPanneauCase(); };
@@ -1248,7 +1260,7 @@ void PluginEditor::ouvrirGrille (bool ouvrir)
 void PluginEditor::montrerRefusGrille()
 {
     grilleRefus.setText (grilleMessage.isNotEmpty() ? utf8 ("Grille refusée : ") + grilleMessage : juce::String(), juce::dontSendNotification);
-    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty());
+    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty()); // etape CB : par-dessus l'aide du panneau
     // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat.
     boutonGrille.setButtonText (grilleOuverte ? utf8 ("Fermer") : utf8 ("Grille"));
 }
@@ -2771,17 +2783,23 @@ void PluginEditor::placer()
     boutonGrille.setVisible (chef);
     if (chef)
     {
-        // En haut de la colonne des Clip (libre a la rangee des chiffrages) : le coin gauche porte deja "Annuler la note"
-        // et "Rendre les lignes" (Cycle).
-        boutonGrille.setBounds (area.getRight() - 64, area.getY() + 5, 58, 22);
-        const int x0 = area.getX() + juce::roundToInt (Cycle::largeurNoms);
-        const int x1 = boutonGrille.getX() - 8;
-        auto rangee = juce::Rectangle<int> (x0, area.getY() + 3, juce::jmax (0, x1 - x0), 26);
-        grilleTexte.setBounds (rangee.removeFromLeft (juce::jmin (rangee.getWidth(), 440)));
-        rangee.removeFromLeft (8);
-        grilleRefus.setBounds (rangee);
+        // En haut de la colonne des Clip (libre a la rangee des chiffrages) : le coin gauche porte deja le zoom, "Annuler la
+        // note" et "Rendre les lignes" (Cycle). Etape CB : le panneau flottant s'ouvre dessous, cale a droite ; les
+        // chiffrages restent lisibles et cliquables.
+        boutonGrille.setBounds (area.getRight() - 68, area.getY() + 5, 64, 24);
+        const int lP = juce::jmin (600, area.getWidth() - 2 * m::gap);
+        panneauGrille.setBounds (boutonGrille.getRight() - lP, boutonGrille.getBottom() + 4, lP, 116);
+        auto dedans = panneauGrille.getLocalBounds().reduced (14, 10);
+        dedans.removeFromTop (22); // le titre
+        grilleTexte.setBounds (dedans.removeFromTop (30));
+        dedans.removeFromTop (6);
+        aideGrille = dedans.removeFromTop (20);
+        grilleRefus.setBounds (aideGrille);
     }
     grilleTexte.setVisible (chef && grilleOuverte);
+    panneauGrille.setVisible (chef && grilleOuverte);
+    if (panneauGrille.isVisible())
+        panneauGrille.toFront (false);
     montrerRefusGrille();
     // Etape BA3 (PALIER-5.md 8, "Banque") : la banque flottante, a droite par-dessus la partition, sur toute sa hauteur :
     // le titre, les styles en pastilles (a la largeur de leur nom), puis la liste (recherche, fonctions, une ligne par

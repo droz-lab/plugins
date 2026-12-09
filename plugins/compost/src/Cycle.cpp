@@ -741,12 +741,12 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
     {
         const auto g = geometrie (table);
         for (int i = 0; i < table.cases; ++i)
-            if (boite (i, g).contains (e.position))
+            if (e.position.x >= g.xCasesFixe - 2.0f && boite (i, g).contains (e.position)) // etape CB : sous les cles, aucune
                 k = i;
         for (int i = 0; i < g.n; ++i)
-            if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position))
+            if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position) && g.portees.contains (e.position))
                 role = g.rangees[static_cast<size_t> (i)].role;
-        surNom = role >= 0 && e.position.x < g.xCases;
+        surNom = role >= 0 && e.position.x < g.xCasesFixe;
     }
     const bool valide = table.cases > 0 && table.cases <= compost_plugin::casesMax;
     const auto geo = valide ? geometrie (table) : Geometrie {};

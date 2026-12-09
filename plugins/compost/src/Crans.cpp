@@ -188,7 +188,7 @@ void PanneauFlottant::paint (juce::Graphics& g)
         g.setFont (droz::ui::caps (13.0f));
         g.drawText (droz::ui::upper (titre), getLocalBounds().reduced (14, 10).withHeight (14), juce::Justification::centredLeft);
     }
-    g.setFont (droz::ui::body (14.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.setColour (c::dim);
     for (const auto& [texte, x] : libelles)
         if (x != nullptr && x->isVisible())
