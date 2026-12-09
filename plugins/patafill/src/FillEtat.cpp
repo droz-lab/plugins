@@ -64,6 +64,7 @@ juce::ValueTree fillEnArbre (const Fill& f)
         t.setProperty ("pitch_r", liste (c.pitchRatchet, 4), nullptr);
         t.setProperty ("serre_r", liste (c.serreRatchet, 4), nullptr);
         t.setProperty ("haas_r", liste (c.haasRatchet, 4), nullptr);
+        t.setProperty ("accent_r", liste (c.accentRatchet, 4), nullptr);
         t.setProperty ("env_s", c.envS, nullptr);
         t.setProperty ("haas", c.haas, nullptr);
         v.appendChild (t, nullptr);
@@ -124,6 +125,7 @@ bool fillDepuis (const juce::ValueTree& v, Fill& f, int nbSons)
         lireListe (t.getProperty ("pitch_r"), c.pitchRatchet, 4, -12.0f, 12.0f);
         lireListe (t.getProperty ("serre_r"), c.serreRatchet, 4, -1.0f, 1.0f);
         lireListe (t.getProperty ("haas_r"), c.haasRatchet, 4, -bornes::haasMax, bornes::haasMax);
+        lireListe (t.getProperty ("accent_r"), c.accentRatchet, 4, -1.0f, 1.0f); // absent : -1, suit le pas
         c.envS = fini (t.getProperty ("env_s", 1.0f), 1.0f, 0.0f, 1.0f);
         c.haas = fini (t.getProperty ("haas", 0.0f), 0.0f, -bornes::haasMax, bornes::haasMax);
         n.coups[n.nbCoups++] = c;

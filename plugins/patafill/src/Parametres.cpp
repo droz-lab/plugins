@@ -58,7 +58,7 @@ Layout creerParametres()
     interrupteur (l, ids::verrou, "Lock", false);
     pourcent (l, ids::veloSens, "Sensibilité vélocité (sans effet)", 100.0f); // garde pour les anciens etats
     pourcent (l, ids::mutation, "Intensité mutation", 40.0f);
-    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::sonsMax, 1 }, u8 ("Sons max"), 2, maxSonsFill, maxSonsFill));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::sonsMax, 1 }, u8 ("Sons max"), 1, maxSonsFill, maxSonsFill));
     interrupteur (l, ids::genPitch, "Générer courbe pitch", false);
     interrupteur (l, ids::genSerre, "Générer courbe serré", false);
     interrupteur (l, ids::genHaas, "Générer courbe Haas", false);
@@ -275,7 +275,7 @@ ParamsGen LecteurParametres::generation() const noexcept
     g.longueur = static_cast<int> (longueurP->load());
     g.ratchetProb = ratchetP->load() * 0.01f;
     g.ratchetMax = 2 + static_cast<int> (ratchetMaxP->load());
-    g.sonsMax = std::clamp (static_cast<int> (std::lround (sonsMaxP->load())), 2, maxSonsFill);
+    g.sonsMax = std::clamp (static_cast<int> (std::lround (sonsMaxP->load())), 1, maxSonsFill);
     g.genPitch = genPitchP->load() > 0.5f;
     g.genSerre = genSerreP->load() > 0.5f;
     g.genHaas = genHaasP->load() > 0.5f;

@@ -263,7 +263,8 @@ private:
         const int n = proc.pool().nb();
         if (index >= n || proc.params.verrou())
             return;
-        // Fleches et de ne tombent jamais sur un son deja dans le fill.
+        // Fleches et de ne tombent jamais sur un son deja dans le fill, et seulement sur ce que Generate peut
+        // tirer (types coches dans le pool, sons non exclus).
         std::vector<bool> dansFill (static_cast<size_t> (n), false);
         const auto& f = proc.fillCourant();
         for (int i = 0; i < f.nbCoups; ++i)
@@ -271,7 +272,7 @@ private:
                 dansFill[f.coups[i].son] = true;
         std::vector<int> candidats;
         for (int k = 0; k < n; ++k)
-            if (proc.pool().son (k).genre != Genre::boucle && (! dansFill[static_cast<size_t> (k)] || k == index) && (b == 2 || proc.pool().son (k).tag == tag))
+            if ((k == index || (proc.sonTirable (k) && ! dansFill[static_cast<size_t> (k)])) && (b == 2 || proc.pool().son (k).tag == tag))
                 candidats.push_back (k);
         if (candidats.size() < 2)
             return;

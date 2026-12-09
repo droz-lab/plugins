@@ -76,8 +76,11 @@ glisser en WAV dans l'arrangement.
 
 Disposition : trois pages, dans l'ordre Fill, Pool, FX, onglets a gauche entre le logo Droz et le titre (Fill ecrit
 dans la police du titre, en gras) ; la barre (Generate, Lock, seed...) reste sur toutes. En haut a droite, symetrique
-des onglets : gestionnaire de presets (fleches precedent / suivant, nom du preset ; clic = menu : presets d'usine,
-presets de l'utilisateur, Enregistrer, Ouvrir un fichier, Ouvrir le dossier). Un preset rappelle tout : sons du pool,
+des onglets : gestionnaire de presets (fleches precedent / suivant, nom du preset, de = preset au hasard,
+disquette = enregistrer d'un clic, puis le bouton ? de la visite ; clic sur le nom = menu en dossiers : presets
+d'usine par categorie Drum Fill, Perc Loop, Top Drum, puis ceux de l'utilisateur avec ses sous-dossiers ;
+Enregistrer, Nouveau dossier, Ouvrir un fichier, Ouvrir le dossier). La disquette ecrase le preset de
+l'utilisateur en cours ; Init ou un preset d'usine ne sont jamais ecrases : elle demande un nom. Un preset rappelle tout : sons du pool,
 break, generation, FX (fichier .patafill, dossier Droz/Patafill/Presets des donnees de l'utilisateur).
 Fenetre redimensionnable en gardant ses proportions. En-tete : spirale et logo Droz (charte, sans l'orange), titre
 PATAFILL et spirale qui pulsent a chaque coup selon sa velocite. Etoiles du fond bien visibles. Le mot "genou" n'apparait pas : Knee. Polices : Cinzel Decorative pour le titre, Federo pour les grands boutons et titres de panneaux, polices
@@ -88,8 +91,8 @@ s'eteignent vite ; Random des FX a le meme habillage que GENERATE (etincelle, on
 poussiere d'or et balayage lumineux du nouveau break ; sur le break, la pastille jouee fait un « pop » et l'onde
 s'allume derriere la tete de lecture.
 
-- Pool : en haut, une case par type de son (afficher / masquer les kicks, snares... et les retirer de la
-  generation ; Ctrl, Shift ou Alt + clic = ce type seul), l'interrupteur Mono, le temoin Fade All (une fausse forme
+- Pool : en haut, une case par type de son (Kick, Snare, Tom, Hat, Perc, Glitch, Misc : afficher / masquer et
+  retirer de la generation ; Ctrl, Shift ou Alt + clic = ce type seul), l'interrupteur Mono, le temoin Fade All (une fausse forme
   d'onde avec ses deux poignees de fondu : les glisser donne le meme fondu d'entree / de sortie a tous les sons ;
   contre les clics des tranches melodiques) et l'explorateur du kit d'usine (ecouter et rajouter un son d'usine, par categorie ; Shift+clic
   selectionne une suite, Ctrl+clic un de plus, « Ajouter » les met tous). Une carte se glisse dans l'arrangement
@@ -111,11 +114,12 @@ s'allume derriere la tete de lecture.
   duplique juste apres, Ctrl + C / Ctrl + V la copie et la colle au pas sous la souris (en ecrasant) ; tant qu'une
   selection existe, GENERATE (bleu clair qui vacille) et Mutate ne regenerent que la plage selectionnee.
   Les copies (Ctrl + C / V, Ctrl + D) emportent aussi les valeurs des courbes des pas copies.
-  Sous la forme d'onde : courbes accents, pitch, tightness et Haas, chacune avec son de et son bouton reset (pitch,
-  tightness, Haas a 0, accents a 80 %) ; Alt + glisser = remise a
+  Sous la forme d'onde : courbes accents, pitch, tightness et Haas, chacune avec son de (seulement les pas
+  selectionnes s'il y a une selection) et son bouton reset (pitch, tightness, Haas a 0, accents a 80 %) ; un pas
+  a ratchet se divise en un sous-pas par repetition sur les quatre courbes, accents compris ; Alt + glisser = remise a
   0 des pas survoles, Shift = reglage fin.
   Lanes : fleches gauche / droite = autre son du meme tag, de = autre son du pool, jamais un son deja dans le
-  fill ; Suppr sur la lane choisie = retirer ce son du fill (tous ses coups) ; glisser sa forme d'onde depose le son
+  fill, et seulement un son que Generate peut tirer (type coche dans le pool, non exclu, poids > 0) ; Suppr sur la lane choisie = retirer ce son du fill (tous ses coups) ; glisser sa forme d'onde depose le son
   en WAV dans l'arrangement ;
   glisser une lane (sa pastille de couleur) dans le break pose un coup de ce son ; sous les lanes, un « + » par
   categorie (kick, snare, tom, hat, perc...) ajoute au fill un son de ce type, pose sur le premier pas libre.
@@ -130,7 +134,7 @@ Autres reglages (automatisables aussi) :
 
 - Generation : `mode` (rejouer le fill courant, par defaut / nouveau fill a chaque note), `verrou` (Lock),
   `velo_sens` (garde pour les anciens projets, sans effet : la velocite est ignoree), `ratchet_max` (2, 3 ou 4, menu),
-  `sons_max` (2 a 8, menu, 8 : combien de sons differents un fill peut prendre dans le pool), `mutation` (intensite de Mutate), `gen_pitch`
+  `sons_max` (1 a 8, menu, 8 : combien de sons differents un fill peut prendre dans le pool), `mutation` (intensite de Mutate), `gen_pitch`
   `gen_serre` `gen_haas` (la generation tire aussi la courbe de pitch / tightness / Haas ; eteints par defaut).
 - Master (page FX) : `entree` (gain avant toute la chaine, -24 a +24 dB, 0 dB), `ts_on ts_attaque ts_maintien`, `eq_on eq_coupe_bas eq_pente_bas eq_b1_freq eq_b1_gain
   eq_b1_q eq_b2_freq eq_b2_gain eq_b2_q eq_coupe_haut eq_pente_haut`, `comp_on comp_seuil comp_ratio comp_attaque
@@ -166,6 +170,9 @@ Autres reglages (automatisables aussi) :
 - Pool a l'ouverture : kit d'usine de one-shots de yoy (sa propre banque : kicks, snares dont 6 industrielles
   raccourcies, toms, hats, percs, glitch ; plus de categorie cymbale : l'analyse range ces sons en hat), compiles dans le plugin (`kit/`, detail dans kit/LISEZMOI.md).
   Le pool accepte 128 sons et 120 s d'audio (30 s par fichier) ; le kit y tient en entier.
+- Tag Misc : un son importe qui ne sonne pas comme une batterie (tonal et tenu : note, nappe, accord) ; l'analyse
+  le propose, on peut aussi le choisir a la main ; dans le fill il joue le role d'une percussion. Le kit
+  d'usine n'en a pas.
 - Tag Glitch (choisi a la main, jamais propose par l'analyse) : absent des fills a complexite 0, de plus en plus
   present quand elle monte.
   Tous les samples exclus : silence, rien ne plante.
@@ -200,6 +207,15 @@ Autres reglages (automatisables aussi) :
 - Format AU, CLAP, Mac teste (VST3 Windows d'abord).
 
 ## Questions ouvertes
+
+- DECIDE (yoy, 2026-12-09) : vague 5 : Misc joue le role d'une percussion ; presets d'usine de yoy ranges en
+  categories Drum Fill, Top Drum, Perc Loop ; l'utilisateur fait ses dossiers dans le browser ; « 1m » = une
+  mesure, « 2t » = deux temps.
+- SUPPOSE : la disquette ecrase sans question un preset de l'utilisateur ; sur Init ou un preset d'usine, elle
+  demande un nom (Enregistrer sous).
+- SUPPOSE : Hat loop 2t va dans Top Drum (charleston), Drum Fill snare 2t dans Drum Fill.
+- SUPPOSE : le de des accents donne aussi une force a chaque repetition d'un ratchet (crescendo, decrescendo ou
+  hasard) ; un ancien fill garde des repetitions qui suivent leur pas.
 
 - DECIDE (yoy, 2026-12-09) : vague 4 : Pitch du kit par demi-tons entiers (Shift = fin) ; un preset rappelle aussi les
   sons du pool ; frequency shifter retire ; tilt hors de Random ; Gate par defaut.

@@ -79,7 +79,8 @@ VueBreak::VueBreak (PluginProcessor& p, Selection& s) : proc (p), selection (s),
                     "Double-clic sur une pastille : la retirer ; ailleurs : ajouter un coup du son choisi. Lâcher une lane ici : ajouter un de ses coups.\n"
                     "Un seul coup par pas (Suppr : retirer le coup choisi). En bas, en marches : accents, pitch, tightness (en haut épais, "
                     "en bas serré), Haas (±20 ms). Alt : remettre à zéro sous la souris · Maj : réglage fin.\n"
-                    "Un pas à ratchet se divise en sous-pas. Double-clic sur une courbe : toute la courbe à zéro. Le dé : une courbe au hasard."));
+                    "Un pas à ratchet se divise en sous-pas, sur toutes les courbes (accents compris). Double-clic sur une courbe : toute la courbe à zéro. "
+                    "Le dé : une courbe au hasard (seulement la sélection s'il y en a une)."));
     setWantsKeyboardFocus (true);
 }
 
@@ -123,12 +124,17 @@ int VueBreak::sousPas (const Fill& f, int i) const
 
 float VueBreak::valeurCourbe (const Fill& f, int k, int i, int sous) const
 {
-    if (k == 0)
-        return f.accents[i];
     if (sous > 0)
         for (int j = 0; j < f.nbCoups; ++j)
             if (f.pasA (f.coups[j].tic) == i && f.coups[j].ratchet > sous)
-                return k == 1 ? f.coups[j].pitchRatchet[sous] : (k == 2 ? f.coups[j].serreRatchet[sous] : f.coups[j].haasRatchet[sous]);
+            {
+                const auto& cp = f.coups[j];
+                if (k == 0)
+                    return cp.accentRatchet[sous] < 0.0f ? f.accents[i] : cp.accentRatchet[sous];
+                return k == 1 ? cp.pitchRatchet[sous] : (k == 2 ? cp.serreRatchet[sous] : cp.haasRatchet[sous]);
+            }
+    if (k == 0)
+        return f.accents[i];
     return k == 1 ? f.pitchs[i] : (k == 2 ? f.serres[i] : f.haass[i]);
 }
 
@@ -218,6 +224,8 @@ void VueBreak::surveiller (int versionPool)
         {
             meleF (f.coups[i].pitchRatchet[k]);
             meleF (f.coups[i].serreRatchet[k]);
+            meleF (f.coups[i].haasRatchet[k]);
+            meleF (f.coups[i].accentRatchet[k]);
         }
     for (auto* prm : proc.getParameters())
         meleF (prm->getValue());
@@ -499,7 +507,7 @@ void VueBreak::dessinerCourbe (juce::Graphics& g, const Fill& f, int k)
     bool premier = true;
     for (int i = 0; i < f.nbAccents; ++i)
     {
-        const int n = k == 0 ? 1 : sousPas (f, i);
+        const int n = sousPas (f, i);
         const float ws = w / static_cast<float> (n);
         for (int s = 0; s < n; ++s)
         {
@@ -534,7 +542,7 @@ void VueBreak::editerCourbe (const juce::MouseEvent& e)
     const float xFin = xDeTic (f.tics);
     const float rel = juce::jlimit (0.0f, 0.99999f, (e.position.x - zc.getX()) / (xFin - zc.getX())) * static_cast<float> (f.nbAccents);
     const int i = juce::jlimit (0, f.nbAccents - 1, static_cast<int> (rel));
-    const int n = k == 0 ? 1 : sousPas (f, i);
+    const int n = sousPas (f, i);
     const int sous = juce::jlimit (0, n - 1, static_cast<int> ((rel - static_cast<float> (i)) * static_cast<float> (n)));
     float v;
     const float actuel = valeurCourbe (f, k, i, sous);
@@ -567,8 +575,8 @@ void VueBreak::editerCourbe (const juce::MouseEvent& e)
             v = std::abs (pos) < 0.04f ? 0.0f : std::round (pos * bornes::haasMax * 2.0f) * 0.5f; // pas de 0,5 ms
     }
     auto courbe = [k] (Fill& ff) { return k == 1 ? ff.pitchs : (k == 2 ? ff.serres : ff.haass); };
-    auto ratchets = [k] (Coup& cp) { return k == 1 ? cp.pitchRatchet : (k == 2 ? cp.serreRatchet : cp.haasRatchet); };
-    if (k == 0)
+    auto ratchets = [k] (Coup& cp) { return k == 0 ? cp.accentRatchet : (k == 1 ? cp.pitchRatchet : (k == 2 ? cp.serreRatchet : cp.haasRatchet)); };
+    if (k == 0 && sous == 0)
         f.accents[i] = v;
     else if (sous == 0)
         courbe (f)[i] = v;
@@ -619,7 +627,11 @@ void VueBreak::mouseDown (const juce::MouseEvent& e)
     {
         if (boutonDe (k).expanded (2.0f).contains (e.position))
         {
-            proc.aleaCourbe (k);
+            // Une selection : le de ne tire que ses pas.
+            if (aSelection())
+                proc.aleaCourbe (k, selDebut, selFin);
+            else
+                proc.aleaCourbe (k);
             if (fillModifie)
                 fillModifie();
             return;
@@ -817,9 +829,11 @@ void VueBreak::mouseDoubleClick (const juce::MouseEvent& e)
             // Remise a zero de toute la courbe (accents : 0,8).
             for (int i = 0; i < f->nbAccents; ++i)
                 (k == 0 ? f->accents : (k == 1 ? f->pitchs : (k == 2 ? f->serres : f->haass)))[i] = k == 0 ? 0.8f : 0.0f;
-            if (k > 0)
-                for (int j = 0; j < f->nbCoups; ++j)
-                    for (int r = 0; r < 4; ++r)
+            for (int j = 0; j < f->nbCoups; ++j)
+                for (int r = 0; r < 4; ++r)
+                    if (k == 0)
+                        f->coups[j].accentRatchet[r] = -1.0f; // les repetitions suivent de nouveau leur pas
+                    else
                         (k == 1 ? f->coups[j].pitchRatchet : (k == 2 ? f->coups[j].serreRatchet : f->coups[j].haasRatchet))[r] = 0.0f;
             appliquer (*f, true);
             return;

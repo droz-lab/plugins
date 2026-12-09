@@ -463,7 +463,9 @@ void PluginProcessor::resetCourbe (int quelle)
     for (int i = 0; i < f->nbCoups; ++i)
         for (int k = 0; k < 4; ++k)
         {
-            if (quelle == 1)
+            if (quelle == 0)
+                f->coups[i].accentRatchet[k] = -1.0f;
+            else if (quelle == 1)
                 f->coups[i].pitchRatchet[k] = 0.0f;
             else if (quelle == 2)
                 f->coups[i].serreRatchet[k] = 0.0f;
@@ -473,13 +475,14 @@ void PluginProcessor::resetCourbe (int quelle)
     definirFill (*f, true);
 }
 
-void PluginProcessor::aleaCourbe (int quelle)
+void PluginProcessor::aleaCourbe (int quelle, int debut, int fin)
 {
     auto f = std::make_unique<pf::Fill>();
     {
         const juce::ScopedLock l (verrouCourant);
         *f = courant;
     }
+    auto avant = std::make_unique<pf::Fill> (*f);
     const auto graine = static_cast<std::uint32_t> (juce::Random::getSystemRandom().nextInt (0x7fffffff));
     if (quelle == 0)
         pf::aleaAccents (*f, sigDen.load(), graine);
@@ -489,7 +492,31 @@ void PluginProcessor::aleaCourbe (int quelle)
         pf::aleaSerres (*f, graine);
     else
         pf::aleaHaas (*f, graine);
+    if (fin > debut)
+    {
+        // Selection : les pas hors de la plage reprennent leur valeur, avec les repetitions de leurs ratchets.
+        auto dedans = [debut, fin] (int tic) { return tic >= debut && tic < fin; };
+        for (int i = 0; i < f->nbAccents; ++i)
+            if (! dedans (i * std::max (1, f->caseTics)))
+            {
+                f->accents[i] = avant->accents[i];
+                f->pitchs[i] = avant->pitchs[i];
+                f->serres[i] = avant->serres[i];
+                f->haass[i] = avant->haass[i];
+            }
+        for (int i = 0; i < f->nbCoups; ++i)
+            if (! dedans (f->coups[i].tic))
+                f->coups[i] = avant->coups[i];
+    }
     definirFill (*f, true);
+}
+
+bool PluginProcessor::sonTirable (int k) const
+{
+    if (k < 0 || k >= pool().nb())
+        return false;
+    const auto& s = pool().son (k);
+    return s.genre != pf::Genre::boucle && ! s.exclu && s.poids > 0.0f && (typesGeneration() >> static_cast<int> (s.tag) & 1) != 0;
 }
 
 int PluginProcessor::sonAuHasard (int tag) const
@@ -500,7 +527,7 @@ int PluginProcessor::sonAuHasard (int tag) const
     for (int k = 0; k < pool().nb(); ++k)
     {
         const auto& s = pool().son (k);
-        if (s.genre == pf::Genre::boucle || static_cast<int> (s.tag) != tag)
+        if (! sonTirable (k) || static_cast<int> (s.tag) != tag)
             continue;
         bool dans = false;
         for (int i = 0; i < f.nbCoups && ! dans; ++i)
@@ -857,7 +884,9 @@ juce::ValueTree PluginProcessor::etatComplet (bool avecAudio)
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = etatComplet (true).createXml())
+    auto racine = etatComplet (true);
+    racine.setProperty ("fichier_preset", fichierPreset.getFullPathName(), nullptr);
+    if (auto xml = racine.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
@@ -882,6 +911,8 @@ void PluginProcessor::chargerEtat (const juce::ValueTree& racine, bool depuisPre
         seedSuiteDemandee = std::max<std::uint32_t> (1u, static_cast<std::uint32_t> (s));
         const juce::ScopedLock l (verrouModele);
         nomPreset = racine.getProperty ("nom_preset", "").toString();
+        const auto chemin = racine.getProperty ("fichier_preset", "").toString();
+        fichierPreset = juce::File::isAbsolutePath (chemin) ? juce::File (chemin) : juce::File();
     }
 
     {
@@ -927,6 +958,7 @@ bool PluginProcessor::sauverPreset (const juce::File& fichier, bool avecPool)
         if (xml->writeTo (fichier))
         {
             nomPreset = fichier.getFileNameWithoutExtension();
+            fichierPreset = fichier;
             return true;
         }
     return false;
@@ -939,6 +971,7 @@ bool PluginProcessor::chargerPreset (const juce::File& fichier)
         return false;
     chargerEtat (juce::ValueTree::fromXml (*xml), true);
     nomPreset = fichier.getFileNameWithoutExtension();
+    fichierPreset = fichier;
     return true;
 }
 
@@ -949,26 +982,55 @@ juce::File PluginProcessor::dossierPresets()
 
 juce::Array<juce::File> PluginProcessor::presetsUtilisateur()
 {
-    auto l = dossierPresets().findChildFiles (juce::File::findFiles, false, "*.patafill");
-    std::sort (l.begin(), l.end(), [] (const juce::File& a, const juce::File& b) {
-        return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0;
+    const auto racine = dossierPresets();
+    auto l = racine.findChildFiles (juce::File::findFiles, true, "*.patafill");
+    std::sort (l.begin(), l.end(), [&racine] (const juce::File& a, const juce::File& b) {
+        // Les presets a la racine d'abord, puis dossier par dossier.
+        const auto ra = a.getRelativePathFrom (racine), rb = b.getRelativePathFrom (racine);
+        const bool da = a.getParentDirectory() != racine, db = b.getParentDirectory() != racine;
+        if (da != db)
+            return ! da;
+        return ra.compareNatural (rb) < 0;
     });
     return l;
 }
 
 namespace
 {
-/** Ressources compilees qui sont des presets d'usine, triees par nom de fichier. */
-std::vector<std::pair<juce::String, const char*>> ressourcesPresets()
+struct RessourcePreset
 {
-    std::vector<std::pair<juce::String, const char*>> v;
+    juce::String nom;       // nom du fichier, sans extension
+    juce::String categorie; // dossier dans presets/ (vide : a la racine)
+    const char* ressource = nullptr;
+};
+
+/** Ressources compilees qui sont des presets d'usine, triees par categorie puis par nom de fichier.
+    La categorie vient de l'index ecrit a la compilation (une ligne « dossier/fichier.patafill » par preset). */
+std::vector<RessourcePreset> ressourcesPresets()
+{
+    juce::StringPairArray categories;
+    {
+        int taille = 0;
+        if (const char* d = PatafillDonnees::getNamedResource ("index_presets_txt", taille); d != nullptr && taille > 0)
+            for (auto ligne : juce::StringArray::fromLines (juce::String::fromUTF8 (d, taille)))
+                if (ligne.trim().isNotEmpty())
+                {
+                    ligne = ligne.trim().replaceCharacter ('\\', '/');
+                    categories.set (ligne.fromLastOccurrenceOf ("/", false, false), ligne.upToLastOccurrenceOf ("/", false, false));
+                }
+    }
+    std::vector<RessourcePreset> v;
     for (int i = 0; i < PatafillDonnees::namedResourceListSize; ++i)
     {
         const juce::String f = PatafillDonnees::getNamedResourceOriginalFilename (PatafillDonnees::namedResourceList[i]);
         if (f.endsWithIgnoreCase (".patafill"))
-            v.emplace_back (f.upToLastOccurrenceOf (".", false, false), PatafillDonnees::namedResourceList[i]);
+            v.push_back ({ f.upToLastOccurrenceOf (".", false, false), categories[f], PatafillDonnees::namedResourceList[i] });
     }
-    std::sort (v.begin(), v.end(), [] (const auto& a, const auto& b) { return a.first.compareNatural (b.first) < 0; });
+    std::sort (v.begin(), v.end(), [] (const auto& a, const auto& b) {
+        if (a.categorie != b.categorie)
+            return a.categorie.compareNatural (b.categorie) < 0;
+        return a.nom.compareNatural (b.nom) < 0;
+    });
     return v;
 }
 
@@ -984,8 +1046,14 @@ juce::StringArray PluginProcessor::presetsUsine()
 {
     juce::StringArray noms { "Init" };
     for (const auto& r : ressourcesPresets())
-        noms.add (nomLisible (r.first));
+        noms.add (nomLisible (r.nom));
     return noms;
+}
+
+juce::String PluginProcessor::categorieUsine (int index)
+{
+    const auto res = ressourcesPresets();
+    return index >= 1 && index - 1 < static_cast<int> (res.size()) ? res[static_cast<size_t> (index - 1)].categorie : juce::String();
 }
 
 bool PluginProcessor::chargerPresetUsine (int index)
@@ -1009,20 +1077,22 @@ bool PluginProcessor::chargerPresetUsine (int index)
         pf::generer (*f, paramsGenMessage(), photoPubliee->info, 1u);
         definirFill (*f, true);
         nomPreset = "Init";
+        fichierPreset = juce::File();
         return true;
     }
     const auto res = ressourcesPresets();
     if (index - 1 >= static_cast<int> (res.size()))
         return false;
     int taille = 0;
-    const char* data = PatafillDonnees::getNamedResource (res[static_cast<size_t> (index - 1)].second, taille);
+    const char* data = PatafillDonnees::getNamedResource (res[static_cast<size_t> (index - 1)].ressource, taille);
     if (data == nullptr || taille <= 0)
         return false;
     const auto xml = juce::XmlDocument::parse (juce::String::fromUTF8 (data, taille));
     if (xml == nullptr || ! xml->hasTagName ("PATAFILL"))
         return false;
     chargerEtat (juce::ValueTree::fromXml (*xml), true);
-    nomPreset = nomLisible (res[static_cast<size_t> (index - 1)].first);
+    nomPreset = nomLisible (res[static_cast<size_t> (index - 1)].nom);
+    fichierPreset = juce::File();
     return true;
 }
 

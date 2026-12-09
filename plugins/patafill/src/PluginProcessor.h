@@ -73,7 +73,8 @@ public:
     /** Boutons reset des courbes : 0 = accents (80 %), 1 = pitch, 2 = tightness, 3 = Haas (a 0). */
     void resetCourbe (int quelle);
     /** Des du break : 0 = accents, 1 = pitch, 2 = tightness, 3 = Haas. */
-    void aleaCourbe (int quelle);
+    /** De d'une courbe : tire la courbe entiere, ou seulement les pas de [debut, fin) (en tics) si fin > debut. */
+    void aleaCourbe (int quelle, int debut = 0, int fin = 0);
     /** Page Effets : Random (gaussien autour du depart, largeur = Chaos) et Reset (tout au depart, ordre compris). */
     void effetsAuHasard();
     void effetsAuDepart();
@@ -81,6 +82,8 @@ public:
     juce::String ajouterSonAuFill (int son);
     /** Un son du tag `tag` absent du fill, tire selon les poids ; -1 s'il n'y en a pas. */
     int sonAuHasard (int tag) const;
+    /** Le son k peut-il sortir d'un Generate : one-shot ou tranche, non exclu, poids > 0, son type coche dans le pool. */
+    bool sonTirable (int k) const;
     /** Lanes : le son `ancien` est remplace par `nouveau` dans tout le fill. */
     void remplacerSon (int ancien, int nouveau);
     void ecouterFill();
@@ -119,13 +122,19 @@ public:
     bool chargerPreset (const juce::File& f);
     /** Dossier des presets de l'utilisateur (Droz/Patafill/Presets dans ses donnees d'application). */
     static juce::File dossierPresets();
-    /** Presets de l'utilisateur, tries par nom. */
+    /** Presets de l'utilisateur, sous-dossiers compris, tries par chemin. */
     static juce::Array<juce::File> presetsUtilisateur();
-    /** Presets d'usine compiles dans le plugin (fichiers .patafill du dossier presets), par nom ; le premier est toujours « Init ». */
+    /** Presets d'usine compiles dans le plugin (fichiers .patafill du dossier presets), par categorie puis par nom ;
+        le premier est toujours « Init ». */
     static juce::StringArray presetsUsine();
+    /** Categorie (dossier) du preset d'usine i, vide pour Init. */
+    static juce::String categorieUsine (int index);
     bool chargerPresetUsine (int index);
     /** Nom du preset charge ou sauve en dernier (vide : aucun). Fil des messages. */
     juce::String nomPreset;
+    /** Fichier du preset de l'utilisateur charge ou sauve en dernier (vide : preset d'usine ou aucun) : la
+        disquette l'ecrase directement. Garde dans l'etat du projet, jamais dans un preset. */
+    juce::File fichierPreset;
 
     // Glisser vers le DAW : rend le fill courant en WAV dans le dossier temporaire.
     juce::File rendreFichier (bool queue);

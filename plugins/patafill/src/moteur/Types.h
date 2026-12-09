@@ -7,19 +7,24 @@ namespace pf
 {
 //==============================================================================
 // Tags : le role d'un son dans le fill.
-enum class Tag : std::uint8_t { kick = 0, snare, tom, hat, cymbale, perc, glitch };
-inline constexpr int nbTags = 7;
+// Misc (vague 5) : un son importe que l'analyse ne reconnait pas comme batterie (melodique, tenu, tonal).
+// Ajoute en dernier : les valeurs des autres tags ne bougent pas (etats et presets deja enregistres).
+enum class Tag : std::uint8_t { kick = 0, snare, tom, hat, cymbale, perc, glitch, misc };
+inline constexpr int nbTags = 8;
+inline constexpr int nbTagsMoteur = 7; // le generateur ne voit jamais Misc : il joue le role d'une percussion
 inline const char* nomTag (Tag t) noexcept
 {
-    static const char* noms[nbTags] = { "Kick", "Snare", "Tom", "Hat", "Cymbale", "Perc", "Glitch" };
+    static const char* noms[nbTags] = { "Kick", "Snare", "Tom", "Hat", "Cymbale", "Perc", "Glitch", "Misc" };
     return noms[static_cast<int> (t) % nbTags];
 }
 /** La categorie cymbale n'existe plus (tri du kit, 2026-12-09) : la valeur reste pour lire les anciens etats,
     elle devient charleston. L'interface ne montre que les six types ci-dessous. */
 inline constexpr Tag sansCymbale (Tag t) noexcept { return t == Tag::cymbale ? Tag::hat : t; }
-inline constexpr int nbTypes = 6;
-inline constexpr Tag types[nbTypes] = { Tag::kick, Tag::snare, Tag::tom, Tag::hat, Tag::perc, Tag::glitch };
-inline constexpr std::uint8_t tousLesTypes = 0x7F; // masque des types tirables (un bit par tag)
+inline constexpr int nbTypes = 7;
+inline constexpr Tag types[nbTypes] = { Tag::kick, Tag::snare, Tag::tom, Tag::hat, Tag::perc, Tag::glitch, Tag::misc };
+inline constexpr std::uint8_t tousLesTypes = 0xFF; // masque des types tirables (un bit par tag)
+/** Role d'un son pour le generateur : Misc joue comme une percussion. */
+inline constexpr Tag roleMoteur (Tag t) noexcept { return t == Tag::misc ? Tag::perc : t; }
 
 //==============================================================================
 // Une valeur de base et une plage de random (tiree a la generation, gardee dans le fill).
@@ -95,6 +100,8 @@ struct Coup
     float pitchRatchet[4] {};
     float serreRatchet[4] {};
     float haasRatchet[4] {}; // ms
+    // Accent des repetitions 2 a 4 (0..1) ; negatif = suit l'accent du pas (fills d'avant la vague 5).
+    float accentRatchet[4] { -1.0f, -1.0f, -1.0f, -1.0f };
 
     // Tirages
     float pitch = 0.0f, coupeBas = 20.0f, coupeHaut = 20000.0f;
@@ -131,6 +138,11 @@ struct Fill
     float haasDe (const Coup& c, int k) const noexcept { return k == 0 ? haass[pasA (c.tic)] : c.haasRatchet[k & 3]; }
 
     float accentA (int tic) const noexcept { return nbAccents <= 0 ? 1.0f : accents[pasA (tic)]; }
+    /** Accent de la repetition k (0..3) du coup c : la premiere suit le pas, les suivantes ont le leur. */
+    float accentDe (const Coup& c, int k) const noexcept
+    {
+        return k == 0 || c.accentRatchet[k & 3] < 0.0f ? accentA (c.tic) : c.accentRatchet[k & 3];
+    }
 };
 
 //==============================================================================

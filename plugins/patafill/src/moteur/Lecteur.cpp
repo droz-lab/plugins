@@ -65,14 +65,14 @@ void Lecteur::construireEvts() noexcept
         if (u > 0 && c.tic % (2 * u) == u)
             decal = static_cast<double> (sw) * u * 0.5; // 100 % : le contretemps recule d'une demi-unite (3 pour 1)
         const int r = std::clamp (static_cast<int> (c.ratchet), 1, 4);
-        const float base = dbEnGain (c.volumeDb) * c.velocite * fill.accentA (c.tic) * gainLance;
+        const float base = dbEnGain (c.volumeDb) * c.velocite * gainLance;
         for (int k = 0; k < r && nbEvts < maxEvts; ++k)
         {
             const double tic = c.tic + decal + static_cast<double> (k) * c.duree / r;
             Evt e;
             e.t = static_cast<std::int64_t> (std::llround (tic * echParTic));
             e.coup = i;
-            e.gain = base * (k == 0 ? 1.0f : std::pow (0.88f, static_cast<float> (k)));
+            e.gain = base * fill.accentDe (c, k) * (k == 0 ? 1.0f : std::pow (0.88f, static_cast<float> (k)));
             e.pitch = fill.pitchDe (c, k);
             e.serre = fill.serreDe (c, k);
             e.haas = fill.haasDe (c, k);

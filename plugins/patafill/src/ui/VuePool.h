@@ -135,7 +135,7 @@ private:
     ExplorateurUsine explorateur;
     // Cases par type : afficher / masquer les cartes d'un tag.
     juce::OwnedArray<juce::ToggleButton> filtres;
-    bool montre[nbTags] { true, true, true, true, true, true, true };
+    bool montre[nbTags] { true, true, true, true, true, true, true, true };
     std::unique_ptr<juce::FileChooser> choix;
     bool survol = false;
 };

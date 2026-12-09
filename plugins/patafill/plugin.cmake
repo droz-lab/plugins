@@ -14,11 +14,21 @@ target_include_directories(${cible} PRIVATE "${patafill_ccb}")
 
 # Donnees compilees dans le plugin : kit d'usine (one-shots tires des boucles de yoy, kit/LISEZMOI.md) et
 # polices de l'habillage Patafora (SIL OFL, polices/).
-# Presets d'usine (presets/*.patafill, faits par yoy avec le kit d'usine) : proposes dans le menu des presets.
+# Presets d'usine (presets/<categorie>/*.patafill, faits par yoy avec le kit d'usine) : proposes dans le menu des
+# presets, ranges par dossier. Les donnees compilees ne gardent que le nom du fichier : un index (dossier/fichier,
+# une ligne par preset) garde la categorie.
 file(GLOB patafill_kit CONFIGURE_DEPENDS "${dir}/kit/*.flac")
-file(GLOB patafill_presets CONFIGURE_DEPENDS "${dir}/presets/*.patafill")
+file(GLOB_RECURSE patafill_presets CONFIGURE_DEPENDS "${dir}/presets/*.patafill")
+list(SORT patafill_presets)
+set(patafill_index "")
+foreach(f IN LISTS patafill_presets)
+  file(RELATIVE_PATH r "${dir}/presets" "${f}")
+  string(APPEND patafill_index "${r}\n")
+endforeach()
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/patafill_presets/index_presets.txt" CONTENT "${patafill_index}" @ONLY)
 juce_add_binary_data(patafill_donnees NAMESPACE PatafillDonnees HEADER_NAME PatafillDonnees.h
-  SOURCES ${patafill_kit} ${patafill_presets} "${dir}/polices/CinzelDecorative-Regular.ttf" "${dir}/polices/Federo-Regular.ttf")
+  SOURCES ${patafill_kit} ${patafill_presets} "${CMAKE_CURRENT_BINARY_DIR}/patafill_presets/index_presets.txt"
+  "${dir}/polices/CinzelDecorative-Regular.ttf" "${dir}/polices/Federo-Regular.ttf")
 set_target_properties(patafill_donnees PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
 target_link_libraries(${cible} PRIVATE patafill_donnees)
 

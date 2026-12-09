@@ -220,6 +220,7 @@ Tag repli (Tag t, const bool dispo[nbTags]) noexcept
         { Tag::cymbale, Tag::hat, Tag::perc, Tag::snare, Tag::tom, Tag::kick, Tag::glitch },
         { Tag::perc, Tag::hat, Tag::glitch, Tag::snare, Tag::tom, Tag::kick, Tag::cymbale },
         { Tag::glitch, Tag::perc, Tag::hat, Tag::snare, Tag::tom, Tag::kick, Tag::cymbale },
+        { Tag::perc, Tag::hat, Tag::glitch, Tag::snare, Tag::tom, Tag::kick, Tag::cymbale }, // misc : jamais vu ici
     };
     for (auto c : ordre[static_cast<int> (t)])
         if (dispo[static_cast<int> (c)])
@@ -584,7 +585,7 @@ void muter (Fill& f, const Fill& in, float intensite, const ParamsGen& p, const 
         if (rng.uni() < 0.35f * k)
         {
             const Tag tag = pool.sons[c.son].tag;
-            const Tag nouveau = (rng.uni() < 0.5f * k) ? repli (static_cast<Tag> (rng.range (nbTags)), dispo) : tag;
+            const Tag nouveau = (rng.uni() < 0.5f * k) ? repli (static_cast<Tag> (rng.range (nbTagsMoteur)), dispo) : tag;
             const int s = choisirSon (pool, nouveau == Tag::cymbale ? tag : nouveau, rng.uni());
             if (s >= 0)
                 c.son = static_cast<std::uint8_t> (s);
@@ -647,6 +648,19 @@ void aleaAccents (Fill& f, int sigDen, std::uint32_t graine) noexcept
     const float bruit = 0.1f + 0.25f * rng.uni();
     for (int i = 0; i < f.nbAccents; ++i)
         f.accents[i] = std::clamp (f.accents[i] + bruit * rng.bi(), 0.05f, 1.0f);
+    // Ratchets (vague 5) : chaque repetition a son accent, en crescendo, en decrescendo ou au hasard.
+    for (int i = 0; i < f.nbCoups; ++i)
+    {
+        auto& c = f.coups[i];
+        const float base = f.accents[f.pasA (c.tic)];
+        const int forme = rng.range (3);
+        for (int k = 1; k < 4; ++k)
+        {
+            const float x = static_cast<float> (k);
+            const float v = forme == 0 ? base - 0.18f * x : (forme == 1 ? base * (0.55f + 0.15f * x) : base + bruit * 1.5f * rng.bi());
+            c.accentRatchet[k] = std::clamp (v, 0.05f, 1.0f);
+        }
+    }
 }
 
 void aleaPitchs (Fill& f, std::uint32_t graine) noexcept
@@ -790,6 +804,7 @@ void garderCourbes (Fill& f, const Fill& ancien) noexcept
                     f.coups[i].pitchRatchet[k] = ancien.coups[j].pitchRatchet[k];
                     f.coups[i].serreRatchet[k] = ancien.coups[j].serreRatchet[k];
                     f.coups[i].haasRatchet[k] = ancien.coups[j].haasRatchet[k];
+                    f.coups[i].accentRatchet[k] = ancien.coups[j].accentRatchet[k];
                 }
                 break;
             }

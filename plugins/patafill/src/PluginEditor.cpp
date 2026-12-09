@@ -239,7 +239,7 @@ Contenu::Contenu (PluginProcessor& p)
     queue.onClick = [this] { glisser.queue = queue.getToggleState(); };
     glisser.message = [this] (const juce::String& t) { montrer (t); };
     // Gestionnaire de presets, en haut a droite.
-    presetNom.setTooltip (u8 ("Preset courant. Clic : la liste (usine et les tiens), Enregistrer, Ouvrir un fichier, le dossier des presets. "
+    presetNom.setTooltip (u8 ("Preset courant. Clic : la liste par dossiers (usine et les tiens), Enregistrer, Nouveau dossier, Ouvrir un fichier, le dossier des presets. "
                               "Un preset rappelle tout : sons du pool, break, génération, FX."));
     presetNom.onClick = [this] { menuPresets(); };
     presetPrec.setTooltip (u8 ("Preset précédent."));
@@ -248,8 +248,10 @@ Contenu::Contenu (PluginProcessor& p)
     presetSuiv.onClick = [this] { presetVoisin (1); };
     presetDe.setTooltip (u8 ("Un preset au hasard (usine et les tiens)."));
     presetDe.onClick = [this] { presetAuHasard(); };
+    presetSauver.setTooltip (u8 ("Enregistrer le preset : écrase le tien s'il en est un, sinon demande un nom (un preset d'usine n'est jamais écrasé)."));
+    presetSauver.onClick = [this] { enregistrerVite(); };
     for (auto* comp : std::initializer_list<juce::Component*> { &generer, &ecouter, &muter, &verrou, &seed, &annuler, &refaire, &presetPrec,
-                                                                &presetNom, &presetSuiv, &presetDe })
+                                                                &presetNom, &presetSuiv, &presetDe, &presetSauver })
         addAndMakeVisible (comp);
     // Bounce, dans le cadre du break.
     pageFill.addAndMakeVisible (glisser);
@@ -264,9 +266,9 @@ Contenu::Contenu (PluginProcessor& p)
     pitchKit.bouton.entiers = true;
     pitchKit.bouton.setVelocityModeParameters (0.25, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
     liste (pageFill, ratchetMax, pf::ids::ratchetMax, "Nombre maximal de coups d'un ratchet.");
-    for (int k = 2; k <= pf::maxSonsFill; ++k)
-        sonsMax.addItem (juce::String (k), k - 1);
-    sonsMax.setTooltip (u8 ("Nombre maximal de sons différents dans un fill (2 à 8)."));
+    for (int k = 1; k <= pf::maxSonsFill; ++k)
+        sonsMax.addItem (juce::String (k), k);
+    sonsMax.setTooltip (u8 ("Nombre maximal de sons différents dans un fill (1 à 8 ; 1 : un seul son, roulement ou boucle d'un son)."));
     attachesListes.push_back (std::make_unique<AttacheListe> (proc.apvts, pf::ids::sonsMax, sonsMax));
     pageFill.addAndMakeVisible (sonsMax);
     liste (pageFill, grille, pf::ids::grille, "La subdivision des coups. Mix : croches, doubles et triples croches mêlées ; Mix T : leurs triolets.");
@@ -647,8 +649,6 @@ void Contenu::resized()
     place (annuler, 28, 4);
     place (refaire, 28, 64);
     place (mode, 224);
-    aide.setBounds (b.removeFromRight (28));
-    b.removeFromRight (10);
     boutonAnimations.setBounds (b.removeFromRight (120));
     visite.setBounds (getLocalBounds());
     // Presets : symetriques des onglets (qui vont de 212 a 446), de 954 a 1188.
@@ -658,6 +658,9 @@ void Contenu::resized()
         h.removeFromLeft (4);
         presetDe.setBounds (h.removeFromRight (26));
         h.removeFromRight (6);
+        // Disquette et ? juste apres le de, dans l'en-tete.
+        presetSauver.setBounds (presetDe.getRight() + 6, h.getY(), 26, 24);
+        aide.setBounds (presetSauver.getRight() + 10, h.getY(), 26, 24);
         presetSuiv.setBounds (h.removeFromRight (26));
         h.removeFromRight (4);
         presetNom.setBounds (h);
@@ -835,9 +838,10 @@ void Contenu::preparerVisite()
         { 2, [=] { return dansPage (zEffets.getUnion (zFader)); }, u8 ("Les effets"),
           u8 ("La chaîne master, dans l'ordre du signal. Attrape les points des écrans, déplace un module par sa poignée. "
               "Random tire des réglages autour du départ (largeur : Chaos), Reset revient au départ.") },
-        { 1, [=] { return presetPrec.getBounds().getUnion (presetDe.getBounds()); }, u8 ("Les presets"),
-          u8 ("Un preset rappelle tout : sons du pool, break, génération et effets. Clique le nom pour la liste et Enregistrer, "
-              "les flèches pour passer au suivant, le dé pour un preset au hasard. Le bouton ? rejoue cette visite.") },
+        { 1, [=] { return presetPrec.getBounds().getUnion (aide.getBounds()); }, u8 ("Les presets"),
+          u8 ("Un preset rappelle tout : sons du pool, break, génération et effets. Clique le nom pour la liste (rangée en dossiers), "
+              "les flèches pour passer au suivant, le dé pour un preset au hasard, la disquette pour enregistrer. "
+              "Le bouton ? rejoue cette visite.") },
     };
 }
 
@@ -846,10 +850,22 @@ std::vector<Contenu::EntreePreset> Contenu::listePresets() const
     std::vector<EntreePreset> l;
     const auto usine = PluginProcessor::presetsUsine();
     for (int i = 0; i < usine.size(); ++i)
-        l.push_back ({ usine[i], i, {} });
+        l.push_back ({ usine[i], i, {}, PluginProcessor::categorieUsine (i) });
+    const auto racine = PluginProcessor::dossierPresets();
     for (const auto& f : PluginProcessor::presetsUtilisateur())
-        l.push_back ({ f.getFileNameWithoutExtension(), -1, f });
+    {
+        const auto parent = f.getParentDirectory();
+        l.push_back ({ f.getFileNameWithoutExtension(), -1, f,
+                       parent == racine ? juce::String() : parent.getRelativePathFrom (racine).replaceCharacter ('\\', '/') });
+    }
     return l;
+}
+
+bool Contenu::estCourant (const EntreePreset& e) const
+{
+    if (e.usine < 0)
+        return e.fichier == proc.fichierPreset;
+    return proc.fichierPreset == juce::File() && e.nom == proc.nomPreset;
 }
 
 void Contenu::chargerEntree (const EntreePreset& e)
@@ -875,7 +891,7 @@ void Contenu::presetVoisin (int sens)
         return;
     int i = -1;
     for (size_t k = 0; k < l.size(); ++k)
-        if (l[k].nom == proc.nomPreset)
+        if (estCourant (l[k]))
             i = static_cast<int> (k);
     const int n = static_cast<int> (l.size());
     i = i < 0 ? (sens > 0 ? 0 : n - 1) : (i + sens + n) % n;
@@ -894,48 +910,148 @@ void Contenu::presetAuHasard()
     int i = 0;
     do
         i = juce::Random::getSystemRandom().nextInt (static_cast<int> (l.size()));
-    while (l[static_cast<size_t> (i)].nom == proc.nomPreset);
+    while (estCourant (l[static_cast<size_t> (i)]));
     chargerEntree (l[static_cast<size_t> (i)]);
 }
+
+void Contenu::enregistrerSous()
+{
+    const auto racine = PluginProcessor::dossierPresets();
+    racine.createDirectory();
+    // Dans le dossier du preset courant s'il est a l'utilisateur, sinon a la racine des presets.
+    const auto dossier = proc.fichierPreset.isAChildOf (racine) ? proc.fichierPreset.getParentDirectory() : racine;
+    const auto nom = proc.nomPreset.isEmpty() || proc.fichierPreset == juce::File() ? juce::String ("Mon preset") : proc.nomPreset;
+    choix = std::make_unique<juce::FileChooser> (u8 ("Enregistrer un preset Patafill"), dossier.getChildFile (nom + ".patafill"), "*.patafill");
+    choix->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                        [this] (const juce::FileChooser& fc) {
+                            auto f = fc.getResult();
+                            if (f == juce::File())
+                                return;
+                            f = f.withFileExtension ("patafill");
+                            montrer (proc.sauverPreset (f) ? u8 ("Preset enregistré : ") + f.getFileNameWithoutExtension()
+                                                           : u8 ("Impossible d'écrire ") + f.getFullPathName());
+                            repaint();
+                        });
+}
+
+void Contenu::enregistrerVite()
+{
+    // La disquette : un preset de l'utilisateur est ecrase sans question ; Init, un preset d'usine ou un preset
+    // disparu demandent un nom.
+    if (proc.fichierPreset != juce::File() && proc.fichierPreset.existsAsFile())
+    {
+        const auto f = proc.fichierPreset;
+        montrer (proc.sauverPreset (f) ? u8 ("Preset enregistré : ") + f.getFileNameWithoutExtension()
+                                       : u8 ("Impossible d'écrire ") + f.getFullPathName());
+        return;
+    }
+    enregistrerSous();
+}
+
+void Contenu::nouveauDossier()
+{
+    auto* fenetre = new juce::AlertWindow (u8 ("Nouveau dossier de presets"),
+                                           u8 ("Nom du dossier (dans tes presets). Pour un sous-dossier : Batteries/Rock."),
+                                           juce::MessageBoxIconType::NoIcon, this);
+    fenetre->addTextEditor ("nom", "", u8 ("Nom"));
+    fenetre->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    fenetre->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    fenetre->enterModalState (true, juce::ModalCallbackFunction::create ([this, fenetre] (int r) {
+                                  if (r != 1)
+                                      return;
+                                  juce::String chemin;
+                                  for (const auto& morceau : juce::StringArray::fromTokens (fenetre->getTextEditorContents ("nom"), "/\\", ""))
+                                  {
+                                      const auto propre = juce::File::createLegalFileName (morceau.trim());
+                                      if (propre.isNotEmpty() && propre != "." && propre != "..")
+                                          chemin += (chemin.isEmpty() ? "" : "/") + propre;
+                                  }
+                                  if (chemin.isEmpty())
+                                      return;
+                                  const auto d = PluginProcessor::dossierPresets().getChildFile (chemin);
+                                  montrer (d.createDirectory() ? u8 ("Dossier créé : ") + chemin + u8 (". Enregistre un preset dedans (Enregistrer…).")
+                                                               : u8 ("Impossible de créer ") + d.getFullPathName());
+                              }),
+                              true);
+}
+
+namespace
+{
+/** Menu a sous-menus : les entrees a la racine, puis un sous-menu par dossier (recursif). */
+void remplirArbre (juce::PopupMenu& menu, const std::vector<std::pair<juce::String, int>>& entrees,
+                   const std::function<void (juce::PopupMenu&, int)>& ajouter)
+{
+    juce::StringArray dossiers;
+    for (const auto& [chemin, i] : entrees)
+        if (chemin.isNotEmpty())
+            dossiers.addIfNotAlreadyThere (chemin.upToFirstOccurrenceOf ("/", false, false));
+    for (const auto& d : dossiers)
+    {
+        std::vector<std::pair<juce::String, int>> dedans;
+        for (const auto& [chemin, i] : entrees)
+            if (chemin.upToFirstOccurrenceOf ("/", false, false) == d)
+                dedans.emplace_back (chemin.containsChar ('/') ? chemin.fromFirstOccurrenceOf ("/", false, false) : juce::String(), i);
+        juce::PopupMenu sous;
+        remplirArbre (sous, dedans, ajouter);
+        menu.addSubMenu (d, sous);
+    }
+    for (const auto& [chemin, i] : entrees)
+        if (chemin.isEmpty())
+            ajouter (menu, i);
+}
+} // namespace
 
 void Contenu::menuPresets()
 {
     const auto l = listePresets();
     juce::PopupMenu menu;
-    menu.addSectionHeader (u8 ("Usine"));
-    bool titreUtilisateur = false;
+    auto ajouter = [this, &l] (juce::PopupMenu& m, int k) {
+        m.addItem (k + 100, l[static_cast<size_t> (k)].nom, true, estCourant (l[static_cast<size_t> (k)]));
+    };
+    std::vector<std::pair<juce::String, int>> usine, miens;
     for (size_t k = 0; k < l.size(); ++k)
+        (l[k].usine >= 0 ? usine : miens).emplace_back (l[k].dossier, static_cast<int> (k));
+    menu.addSectionHeader (u8 ("Usine"));
+    // Init en tete, puis une categorie par dossier (Drum Fill, Perc Loop, Top Drum...).
+    for (const auto& [chemin, k] : usine)
+        if (l[static_cast<size_t> (k)].usine == 0)
+            ajouter (menu, k);
+    usine.erase (std::remove_if (usine.begin(), usine.end(), [&l] (const auto& e) { return l[static_cast<size_t> (e.second)].usine == 0; }), usine.end());
+    remplirArbre (menu, usine, ajouter);
+    menu.addSectionHeader (u8 ("Mes presets"));
+    // Les dossiers de l'utilisateur, meme vides, pour qu'un dossier cree se voie tout de suite.
     {
-        if (l[k].usine < 0 && ! titreUtilisateur)
+        const auto racine = PluginProcessor::dossierPresets();
+        for (const auto& d : racine.findChildFiles (juce::File::findDirectories, true))
         {
-            menu.addSectionHeader (u8 ("Mes presets"));
-            titreUtilisateur = true;
+            const auto chemin = d.getRelativePathFrom (racine).replaceCharacter ('\\', '/');
+            bool vide = true;
+            for (const auto& e : miens)
+                vide = vide && ! (e.first == chemin || e.first.startsWith (chemin + "/"));
+            if (vide)
+                miens.emplace_back (chemin + "/", -1);
         }
-        menu.addItem (static_cast<int> (k) + 100, l[k].nom, true, l[k].nom == proc.nomPreset);
     }
+    remplirArbre (menu, miens, [&ajouter] (juce::PopupMenu& m, int k) {
+        if (k >= 0)
+            ajouter (m, k);
+        else
+            m.addItem (-1, u8 ("(vide)"), false);
+    });
+    if (miens.empty())
+        menu.addItem (-2, u8 ("(aucun : la disquette ou Enregistrer…)"), false);
     menu.addSeparator();
     menu.addItem (1, u8 ("Enregistrer…"));
+    menu.addItem (4, u8 ("Nouveau dossier…"));
     menu.addItem (2, u8 ("Ouvrir un fichier…"));
     menu.addItem (3, u8 ("Ouvrir le dossier des presets"));
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (presetNom), [this, l] (int choixMenu) {
         if (choixMenu >= 100 && choixMenu - 100 < static_cast<int> (l.size()))
             chargerEntree (l[static_cast<size_t> (choixMenu - 100)]);
         else if (choixMenu == 1)
-        {
-            const auto dossier = PluginProcessor::dossierPresets();
-            dossier.createDirectory();
-            const auto nom = proc.nomPreset.isEmpty() || proc.nomPreset == "Init" ? juce::String ("Mon preset") : proc.nomPreset;
-            choix = std::make_unique<juce::FileChooser> (u8 ("Enregistrer un preset Patafill"), dossier.getChildFile (nom + ".patafill"), "*.patafill");
-            choix->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                [this] (const juce::FileChooser& fc) {
-                                    auto f = fc.getResult();
-                                    if (f == juce::File())
-                                        return;
-                                    f = f.withFileExtension ("patafill");
-                                    montrer (proc.sauverPreset (f) ? u8 ("Preset enregistré : ") + f.getFileName()
-                                                                   : u8 ("Impossible d'écrire ") + f.getFullPathName());
-                                });
-        }
+            enregistrerSous();
+        else if (choixMenu == 4)
+            nouveauDossier();
         else if (choixMenu == 2)
         {
             choix = std::make_unique<juce::FileChooser> (u8 ("Ouvrir un preset Patafill"), PluginProcessor::dossierPresets(), "*.patafill");
@@ -943,7 +1059,7 @@ void Contenu::menuPresets()
                                 [this] (const juce::FileChooser& fc) {
                                     const auto f = fc.getResult();
                                     if (f != juce::File())
-                                        chargerEntree ({ f.getFileNameWithoutExtension(), -1, f });
+                                        chargerEntree ({ f.getFileNameWithoutExtension(), -1, f, {} });
                                 });
         }
         else if (choixMenu == 3)

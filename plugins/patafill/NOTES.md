@@ -106,6 +106,30 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
     (Ctrl / Shift / Alt + clic) ; « GENOU » restant de l'ecran du clipper -> KNEE.
   - Tests : `Patafill_tests` 0 echec (nouveaux : 4 mesures, Gate, Mono, edition pendant la lecture, pitch du
     kit) ; tests communs 0 echec, 0 alerte.
+- 2026-12-09, vague 5 des retours de yoy :
+  - Moteur : accents par repetition de ratchet (`Coup::accentRatchet`, -1 = suit le pas, pour les fills
+    d'avant ; `Fill::accentDe` ; etat `accent_r`) ; le de des accents tire aussi ces accents (crescendo,
+    decrescendo ou hasard) ; de d'une courbe limite a la selection (`aleaCourbe (k, debut, fin)` : tire tout,
+    puis remet les pas et les coups hors plage) ; sons max 1 (parametre 1..8, la plage normalisee change :
+    acceptable en 0.x) ; tag `Misc` ajoute en dernier (valeurs des autres tags inchangees), case cochee pour
+    les anciens etats (`types_misc` absent) ; le generateur ne voit jamais Misc (`roleMoteur` : perc), tables
+    a 7 tags gardees (`nbTagsMoteur`) pour que les mutations restent identiques ; analyse : tonal (platitude
+    < 0,02) et tenu (decay > 0,9 s), ou tonal aigu (> 300 Hz) qui dure (decay > 0,6 s) = Misc ; une premiere
+    regle a 0,35 s rangeait Snare addi 5 en Misc, resserree.
+  - Lanes : fleches et de ne tirent que les sons tirables (`sonTirable` : type coche, non exclu, poids > 0) ;
+    le « Au hasard » du + aussi.
+  - Presets : 11 presets d'usine de yoy (Drum Fill x9, Top Drum : Hat loop 2t, Perc Loop : Perc Loop 1m),
+    dans `presets/<categorie>/` ; cmake ecrit `index_presets.txt` (dossier/fichier) compile avec eux ; menu
+    en sous-menus (usine par categorie, puis les dossiers de l'utilisateur, recursifs, vides compris) ;
+    « Nouveau dossier… » ; disquette (ecrase le preset de l'utilisateur, sinon Enregistrer sous) ;
+    `fichierPreset` garde dans l'etat du projet, jamais dans un preset (le depot est public : pas de chemin
+    perso dans un fichier partage) ; precedent / suivant compare le fichier, plus le nom.
+  - Interface : ? et disquette dans l'en-tete, a droite du de ; explorateur du kit sans colonne Misc.
+  - Pieges : sous Linux, `PropertiesFile` range `Droz/Patafill/patafill.settings` dans `~/Droz/...`, pas dans
+    `~/.config` (captures : la visite s'affichait). La capture du menu des presets ne marche pas hors ecran.
+  - Tests : `Patafill_tests` 0 echec (nouveaux : accents des ratchets, Misc, sons max 1, de sur selection,
+    presets d'usine) ; tests communs 0 echec, 0 alerte. Rendus : chaque preset d'usine, ratchets avec et sans
+    decrescendo.
 
 ## Organisation du code
 

@@ -505,6 +505,33 @@ void testRendu (const juce::File& dossier)
             ecrire ("vague3_mix_ternaire_sec.wav", pf::rendreFill (*f, *photo, neutre, ro));
             ecrire ("vague3_mix_ternaire_traite.wav", pf::rendreFill (*f, *photo, traite, ro));
         }
+        // Vague 5 : chaque preset d'usine, tel que le plugin le joue (chaine master du preset), et un fill a
+        // ratchets dont les repetitions ont leurs accents (decrescendo) contre le meme fill sans.
+        {
+            PluginProcessor pp;
+            const auto noms = PluginProcessor::presetsUsine();
+            for (int i = 1; i < noms.size(); ++i)
+                if (pp.chargerPresetUsine (i))
+                {
+                    double srp = 48000.0;
+                    const auto x = pp.rendreFillCourant (true, srp);
+                    juce::WavAudioFormat wav;
+                    auto fichier = dossier.getChildFile ("vague5_preset_" + noms[i].replaceCharacter (' ', '_') + ".wav");
+                    fichier.deleteFile();
+                    pf::ecrireAudio (wav, fichier.createOutputStream(), x, srp, 24);
+                }
+            pf::ParamsGen p5;
+            p5.densite = 0.5f;
+            p5.complexite = 0.7f;
+            p5.ratchetProb = 1.0f;
+            pf::generer (*f, p5, photo->info, 55u);
+            ecrire ("vague5_ratchets_accent_du_pas.wav", pf::rendreFill (*f, *photo, neutre, ro));
+            for (int i = 0; i < f->nbCoups; ++i)
+                for (int k = 1; k < 4; ++k)
+                    f->coups[i].accentRatchet[k] = std::max (0.05f, f->accentA (f->coups[i].tic) * (1.0f - 0.3f * static_cast<float> (k)));
+            ecrire ("vague5_ratchets_decrescendo.wav", pf::rendreFill (*f, *photo, neutre, ro));
+        }
+
         // Vague 4 : un fill de 4 mesures (sec, traite), le pitch du kit (-5 et +7 demi-tons), mono contre poly.
         {
             pf::ParamsGen p4;
@@ -1118,6 +1145,153 @@ void testVague4()
     }
 }
 
+//==============================================================================
+void testVague5()
+{
+    std::printf ("Vague 5\n");
+    const double sr = 48000.0;
+    pf::Pool pool;
+    const auto photo = poolUsine (pool);
+
+    // Accents des ratchets : la deuxieme repetition a son propre accent ; absent (-1), elle suit le pas.
+    {
+        int court = 0;
+        for (int i = 0; i < photo->info.nb; ++i)
+            if (photo->audio[i].fin - photo->audio[i].debut < photo->audio[court].fin - photo->audio[court].debut)
+                court = i;
+        float crete[2] {};
+        for (int cas = 0; cas < 2; ++cas)
+        {
+            auto f = std::make_unique<pf::Fill>();
+            f->tics = 96;
+            f->caseTics = 24;
+            f->nbAccents = 4;
+            for (int i = 0; i < 4; ++i)
+                f->accents[i] = 1.0f;
+            auto& c = f->coups[f->nbCoups++];
+            c.tic = 0;
+            c.duree = 24; // repetition au tic 12 = 250 ms a 120 BPM
+            c.ratchet = 2;
+            c.son = static_cast<std::uint8_t> (court);
+            c.accentRatchet[1] = cas == 0 ? -1.0f : 0.25f;
+            auto l = std::make_unique<pf::Lecteur>();
+            l->prepare (sr);
+            l->definirMono (true); // la repetition coupe la premiere : on mesure la seconde seule
+            l->lancer (*f, *photo, 120.0, 1.0f, 0.0f, 0);
+            std::vector<float> g (256), d (256);
+            for (int pos = 0; pos < 24000; pos += 256)
+            {
+                std::fill (g.begin(), g.end(), 0.0f);
+                std::fill (d.begin(), d.end(), 0.0f);
+                l->process (g.data(), d.data(), 256, *photo);
+                if (pos >= 12000 + 960) // 20 ms apres la repetition : le fondu Mono du premier coup est fini
+                    for (float x : g)
+                        crete[cas] = std::max (crete[cas], std::abs (x));
+            }
+        }
+        const float rapport = crete[0] > 0.0f ? crete[1] / crete[0] : 0.0f;
+        auto f = std::make_unique<pf::Fill>();
+        f->nbAccents = 1;
+        f->accents[0] = 0.7f;
+        f->coups[0].ratchet = 3;
+        f->coups[0].accentRatchet[2] = 0.3f;
+        f->nbCoups = 1;
+        auto g = std::make_unique<pf::Fill>();
+        pf::fillDepuis (pf::fillEnArbre (*f), *g, 128);
+        verifie (rapport > 0.2f && rapport < 0.3f && std::abs (g->accentDe (g->coups[0], 1) - 0.7f) < 1.0e-5f
+                     && std::abs (g->accentDe (g->coups[0], 2) - 0.3f) < 1.0e-5f,
+                 "accents des ratchets : une valeur par repetition, gardee dans l'etat", juce::String (rapport, 2));
+    }
+
+    // Misc : une note tenue n'est pas une batterie ; elle joue le role d'une percussion.
+    {
+        const int n = static_cast<int> (1.5 * sr);
+        juce::AudioBuffer<float> note (1, n);
+        for (int i = 0; i < n; ++i)
+        {
+            const float t = static_cast<float> (i) / static_cast<float> (sr);
+            note.setSample (0, i, 0.5f * std::exp (-1.2f * t) * std::sin (6.2831853f * 440.0f * t) * std::min (1.0f, t * 200.0f));
+        }
+        const auto tag = pf::classer (pf::analyser (note.getReadPointer (0), n, sr));
+        pf::Pool p;
+        pf::Pool::Remap r;
+        p.ajouterAudio ("note", note, sr, r);
+        const bool misc = p.nb() >= 1 && p.son (0).tag == pf::Tag::misc;
+        p.typesGen = static_cast<std::uint8_t> (1 << static_cast<int> (pf::Tag::misc));
+        auto ph = p.photo();
+        pf::ParamsGen pg;
+        pg.densite = 0.8f;
+        auto f = std::make_unique<pf::Fill>();
+        pf::generer (*f, pg, ph->info, 3u);
+        bool queMisc = f->nbCoups > 0;
+        for (int i = 0; i < f->nbCoups; ++i)
+            queMisc = queMisc && p.son (f->coups[i].son).tag == pf::Tag::misc;
+        // Etat d'avant Misc : la case Misc part cochee.
+        auto v = p.enregistrer (false);
+        v.removeProperty ("types_misc", nullptr);
+        v.setProperty ("types_gen", 0x7F, nullptr);
+        pf::Pool q;
+        q.charger (v, r);
+        verifie (tag == pf::Tag::misc && misc && queMisc && (q.typesGen >> static_cast<int> (pf::Tag::misc) & 1) != 0,
+                 "Misc : note tenue reconnue, jouee comme une percussion, case cochee pour les anciens etats",
+                 juce::String (pf::nomTag (tag)) + ", " + juce::String (f->nbCoups) + " coups");
+    }
+
+    // Sons max 1 : un seul son dans le fill.
+    {
+        pf::ParamsGen pg;
+        pg.sonsMax = 1;
+        pg.densite = 0.8f;
+        pg.complexite = 1.0f;
+        bool un = true;
+        for (std::uint32_t seed = 1; seed < 20; ++seed)
+        {
+            auto f = std::make_unique<pf::Fill>();
+            pf::generer (*f, pg, photo->info, seed);
+            for (int i = 0; i < f->nbCoups; ++i)
+                un = un && f->coups[i].son == f->coups[0].son;
+        }
+        verifie (un, "Sons max 1 : un seul son par fill (19 graines)");
+    }
+
+    // De d'une courbe avec une selection : seuls les pas selectionnes changent.
+    {
+        PluginProcessor pp;
+        auto f = std::make_unique<pf::Fill> (pp.fillCourant());
+        for (int i = 0; i < f->nbAccents; ++i)
+            f->accents[i] = 0.5f;
+        pp.definirFill (*f, false);
+        const int pas = std::max (1, f->caseTics), debut = 4 * pas, fin = 8 * pas;
+        pp.aleaCourbe (0, debut, fin);
+        const auto& a = pp.fillCourant();
+        bool horsIntact = a.nbAccents > 8, dedansChange = false;
+        for (int i = 0; i < a.nbAccents; ++i)
+        {
+            const bool dedans = i * pas >= debut && i * pas < fin;
+            if (dedans)
+                dedansChange = dedansChange || std::abs (a.accents[i] - 0.5f) > 1.0e-4f;
+            else
+                horsIntact = horsIntact && std::abs (a.accents[i] - 0.5f) < 1.0e-6f;
+        }
+        verifie (horsIntact && dedansChange, "de d'une courbe : seulement la selection");
+    }
+
+    // Presets d'usine : ranges par dossier, tous lisibles.
+    {
+        const auto noms = PluginProcessor::presetsUsine();
+        juce::StringArray categories;
+        bool lus = noms.size() > 1;
+        PluginProcessor pp;
+        for (int i = 1; i < noms.size(); ++i)
+        {
+            categories.addIfNotAlreadyThere (PluginProcessor::categorieUsine (i));
+            lus = lus && pp.chargerPresetUsine (i) && pp.nomPreset == noms[i] && pp.fichierPreset == juce::File();
+        }
+        verifie (lus && categories.contains ("Drum Fill") && categories.contains ("Top Drum") && categories.contains ("Perc Loop"),
+                 "presets d'usine : lisibles, ranges en dossiers", juce::String (noms.size() - 1) + " presets, " + categories.joinIntoString (" / "));
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -1131,6 +1305,7 @@ int main (int argc, char** argv)
     testMaster();
     testVague3();
     testVague4();
+    testVague5();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

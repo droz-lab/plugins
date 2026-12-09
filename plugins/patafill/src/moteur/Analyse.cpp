@@ -261,6 +261,13 @@ Tag classer (const Caracteristiques& c) noexcept
     // - bruit medium : caisse claire ; tonal grave ou medium, assez long : tom ; le reste : percussion.
     const bool bruit = c.platitude > 0.05f;
     const bool fondBasse = c.fondamentale > 0.0f && c.fondamentale < 75.0f;
+    // Misc (vague 5) : ce qui ne sonne pas comme une batterie. Un son tonal et tenu (note, nappe, accord) ou une
+    // note tonale aigue qui dure : un tom ne tient pas une seconde, une percussion tonale aigue est breve.
+    const bool tonal = c.platitude < 0.02f;
+    if (tonal && ! fondBasse && c.decay > 0.9f)
+        return Tag::misc;
+    if (tonal && c.fondamentale > 300.0f && c.decay > 0.6f && c.duree > 0.6f && c.centroide < 5000.0f)
+        return Tag::misc;
     // Grosse caisse : graves dominants. Une grosse caisse enregistree garde souvent un clic (ou une charleston
     // jouee en meme temps) qui monte le centroide : des graves tres dominants suffisent alors.
     if (fondBasse && (c.graves > 0.35f || c.centroide < 300.0f) && (c.centroide < 900.0f || c.graves > 0.85f))

@@ -71,6 +71,34 @@ public:
     }
 };
 
+/** Disquette : enregistrer le preset courant d'un clic. */
+class BoutonDisquette final : public juce::Button
+{
+public:
+    BoutonDisquette() : juce::Button ("Enregistrer") {}
+    void paintButton (juce::Graphics& g, bool survol, bool bas) override
+    {
+        g.setColour (pf::look::colours::accent.withAlpha (survol || bas ? 0.25f : 0.0f));
+        g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f);
+        const auto col = survol ? pf::look::colours::text : pf::look::colours::accent;
+        auto r = getLocalBounds().toFloat().reduced (5.0f);
+        r = r.withSizeKeepingCentre (std::min (r.getWidth(), r.getHeight()), std::min (r.getWidth(), r.getHeight()));
+        const float u = r.getWidth();
+        juce::Path corps; // coin haut droit coupe
+        corps.startNewSubPath (r.getX(), r.getY());
+        corps.lineTo (r.getRight() - 0.22f * u, r.getY());
+        corps.lineTo (r.getRight(), r.getY() + 0.22f * u);
+        corps.lineTo (r.getRight(), r.getBottom());
+        corps.lineTo (r.getX(), r.getBottom());
+        corps.closeSubPath();
+        g.setColour (col);
+        g.strokePath (corps, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
+        // Volet metallique en haut, etiquette en bas.
+        g.fillRect (juce::Rectangle<float> (r.getX() + 0.22f * u, r.getY(), 0.46f * u, 0.3f * u));
+        g.drawRoundedRectangle (juce::Rectangle<float> (r.getX() + 0.16f * u, r.getY() + 0.52f * u, 0.68f * u, 0.48f * u), 1.0f, 1.2f);
+    }
+};
+
 /** Une page de la fenetre (Pool, Fill, Effets) : transparente, elle dessine ses cadres par-dessus le ciel etoile. */
 class Page final : public juce::Component
 {
@@ -132,8 +160,13 @@ private:
         juce::String nom;
         int usine = -1; // index d'usine, sinon fichier
         juce::File fichier;
+        juce::String dossier; // categorie d'usine ou sous-dossier de l'utilisateur ("A/B"), vide a la racine
     };
     std::vector<EntreePreset> listePresets() const;
+    bool estCourant (const EntreePreset& e) const;
+    void enregistrerSous();
+    void enregistrerVite();
+    void nouveauDossier();
     void chargerEntree (const EntreePreset& e);
     void menuPresets();
     void presetVoisin (int sens);
@@ -154,6 +187,7 @@ private:
     // Gestionnaire de presets, en haut a droite (symetrique des onglets).
     juce::TextButton presetPrec { "<" }, presetSuiv { ">" }, presetNom { "Init" };
     BoutonDe presetDe;
+    BoutonDisquette presetSauver;
     // Visite guidee (premiere ouverture, puis le bouton ?).
     pf::ui::Visite visite;
     juce::TextButton aide { "?" };

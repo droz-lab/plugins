@@ -35,7 +35,8 @@ ReglagesSon reglagesDeDepart (Tag t)
         case Tag::kick:
         case Tag::glitch: r.pitch.alea = 0.5f; break;
         case Tag::cymbale:
-        case Tag::perc: break;
+        case Tag::perc:
+        case Tag::misc: break;
     }
     return r;
 }
@@ -421,7 +422,7 @@ std::shared_ptr<DonneesPool> Pool::photo() const
     {
         const auto& s = sons[static_cast<size_t> (i)];
         auto& info = p->info.sons[i];
-        info.tag = s.tag;
+        info.tag = roleMoteur (s.tag);
         info.poids = std::clamp (s.poids, 0.0f, 1.0f);
         info.tirable = s.genre != Genre::boucle && ! s.exclu && s.poids > 0.0f && (typesGen >> static_cast<int> (s.tag) & 1) != 0;
         info.hauteur = s.hauteur;
@@ -515,6 +516,7 @@ juce::ValueTree Pool::enregistrer (bool avecAudio) const
     juce::ValueTree v ("POOL");
     v.setProperty ("avec_audio", avecAudio, nullptr);
     v.setProperty ("types_gen", static_cast<int> (typesGen), nullptr);
+    v.setProperty ("types_misc", (typesGen >> static_cast<int> (Tag::misc) & 1) != 0, nullptr);
     v.setProperty ("fade_tous_in", fadeTousDebut, nullptr);
     v.setProperty ("fade_tous_out", fadeTousFin, nullptr);
     if (avecAudio)
@@ -556,6 +558,9 @@ void Pool::charger (const juce::ValueTree& v, Remap& remap)
 {
     const auto avant = uids();
     typesGen = static_cast<std::uint8_t> (static_cast<int> (v.getProperty ("types_gen", tousLesTypes)) & tousLesTypes);
+    // Etat d'avant Misc (vague 5) : la case n'existait pas, elle part cochee.
+    if (! v.hasProperty ("types_misc") || static_cast<bool> (v.getProperty ("types_misc")))
+        typesGen = static_cast<std::uint8_t> (typesGen | (1 << static_cast<int> (Tag::misc)));
     fadeTousDebut = std::clamp (static_cast<float> (v.getProperty ("fade_tous_in", 0.0f)), 0.0f, 50.0f);
     fadeTousFin = std::clamp (static_cast<float> (v.getProperty ("fade_tous_out", 0.0f)), 0.0f, 200.0f);
     if ((typesGen & ~(1 << static_cast<int> (Tag::cymbale)) & tousLesTypes) == 0)

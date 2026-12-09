@@ -668,14 +668,17 @@ void VueOnde::mouseDoubleClick (const juce::MouseEvent& e)
 }
 
 //==============================================================================
+// Le kit d'usine n'a pas de son Misc : une colonne par type, sauf Misc (le dernier).
+constexpr int colonnesUsine = nbTypes - 1;
+
 //==============================================================================
 ExplorateurUsine::ExplorateurUsine (PluginProcessor& p) : proc (p)
 {
-    int compte[nbTypes] {};
+    int compte[colonnesUsine] {};
     for (int i = 0; i < nbSonsUsine; ++i)
     {
         int t = 0;
-        while (t < nbTypes - 1 && types[t] != sansCymbale (sonUsine (i).tag))
+        while (t < colonnesUsine - 1 && types[t] != sansCymbale (sonUsine (i).tag))
             ++t;
         colonne.push_back (t);
         rang.push_back (compte[t]++);
@@ -721,7 +724,7 @@ void ExplorateurUsine::majBouton()
 juce::Rectangle<int> ExplorateurUsine::ligne (int i) const
 {
     const auto z = getLocalBounds().reduced (12).withTrimmedTop (56);
-    const int lc = z.getWidth() / nbTypes;
+    const int lc = z.getWidth() / colonnesUsine;
     return { z.getX() + colonne[static_cast<size_t> (i)] * lc + 2, z.getY() + rang[static_cast<size_t> (i)] * 24, lc - 8, 22 };
 }
 
@@ -757,8 +760,8 @@ void ExplorateurUsine::paint (juce::Graphics& g)
     g.setFont (pf::look::body (11.0f));
     g.drawText (u8 ("clic : écouter et choisir  ·  Maj + clic : une plage  ·  Ctrl + clic : un de plus  ·  + : ajouter  ·  coché : déjà dans le pool"), z.withHeight (22).withTrimmedLeft (110),
                 juce::Justification::centredLeft);
-    const int lc = z.getWidth() / nbTypes;
-    for (int t = 0; t < nbTypes; ++t)
+    const int lc = z.getWidth() / colonnesUsine;
+    for (int t = 0; t < colonnesUsine; ++t)
     {
         g.setColour (couleurTag (types[t]));
         g.setFont (pf::look::caps (9.5f));

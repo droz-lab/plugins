@@ -32,7 +32,7 @@ Installe-le, relance Live.
 4. Tourne **Densité** et **Complexité**, reclique Generate jusqu'à ce que ça te plaise, puis **Lock**.
 
 À la première ouverture, une **visite guidée** montre l'essentiel en dix bulles (Suivant, Précédent, Passer la
-visite, ou les flèches du clavier). Le bouton **?** en haut à droite de la barre la rejoue.
+visite, ou les flèches du clavier). Le bouton **?** tout en haut à droite, à côté des presets, la rejoue.
 
 ## 3. La fenêtre
 
@@ -52,11 +52,15 @@ ses proportions (coin en bas à droite).
   - « Nouveau fill à chaque note » : chaque note MIDI joue un fill neuf ;
   - « Rejouer le fill courant » : chaque note rejoue le même fill.
 - **Presets** (en haut à droite, en face des onglets) : **< >** passent au preset précédent / suivant, le nom
-  ouvre la liste (presets d'usine, puis les tiens), **Enregistrer…**, **Ouvrir un fichier…** et **Ouvrir le
-  dossier des presets** ; le **dé** charge un preset au hasard. Un preset rappelle tout : les sons du pool, le
+  ouvre la liste rangée en dossiers : presets d'usine (Init, puis **Drum Fill**, **Perc Loop**, **Top Drum**),
+  puis les tiens, avec tes sous-dossiers ; en bas **Enregistrer…**, **Nouveau dossier…** (un nom, ou
+  `Batteries/Rock` pour un sous-dossier), **Ouvrir un fichier…** et **Ouvrir le dossier des presets** ; le **dé**
+  charge un preset au hasard ; la **disquette** enregistre d'un clic : elle écrase ton preset en cours, et pour
+  Init ou un preset d'usine (jamais écrasés) elle demande un nom. Un preset rappelle tout : les sons du pool, le
   break, la génération et les FX. « Init » remet tout au départ avec le kit d'usine. Tes presets vont dans
   `Droz/Patafill/Presets`, dans les données d'application de ton compte (sous Windows :
-  `%APPDATA%\Droz\Patafill\Presets`).
+  `%APPDATA%\Droz\Patafill\Presets`) ; tu peux y ranger tes propres dossiers, ils apparaissent dans la liste.
+  Dans les noms d'usine, « 1m » = une mesure, « 2t » = deux temps.
 - **Animations** : confettis aux couleurs des lanes à chaque coup (ils partent du titre vers les côtés, derrière
   l'interface), titre PATAFILL qui pulse à chaque coup selon sa force, Generate et Random qui brillent (et
   explosent au clic), break vivant (la pastille jouée saute, traînée derrière la tête de lecture). Allumées par
@@ -68,7 +72,7 @@ ses proportions (coin en bas à droite).
 
 ### Page Pool
 
-En haut, une case par type (Kick, Snare, Tom, Hat, Perc, Glitch). Décocher un type le retire de la génération
+En haut, une case par type (Kick, Snare, Tom, Hat, Perc, Glitch, Misc). Décocher un type le retire de la génération
 (seulement Tom coché : que des toms) et masque ses cartes ; ses sons restent dans le pool, et un type au moins
 reste coché. **Ctrl, Shift ou Alt + clic** sur un type : lui seul reste coché. Le choix est gardé avec le pool.
 
@@ -81,7 +85,9 @@ prennent ces fondus. Pratique contre les clics des tranches mélodiques. Double-
 Une carte par son, avec sa vraie forme d'onde :
 - clic sur la forme d'onde (ou le triangle) : écouter ; la **glisser** : le son en WAV, à déposer dans
   l'arrangement ; **X** : supprimer ;
-- **Tag** (Kick, Snare, Tom, Hat, Perc, trouvé tout seul, modifiable ; Glitch se choisit à la main et sort surtout quand la complexité monte) et **Type** (One-shot ou Boucle) ;
+- **Tag** (Kick, Snare, Tom, Hat, Perc, trouvé tout seul, modifiable ; Glitch se choisit à la main et sort surtout quand la complexité monte ;
+  **Misc** : ce qui ne sonne pas comme une batterie, une note, une nappe, un son tonal et tenu ; l'analyse l'y range
+  toute seule, et un son Misc joue le rôle d'une percussion dans le fill) et **Type** (One-shot ou Boucle) ;
 - **Poids** : la barre se glisse, probabilité d'être tiré (0 % = jamais, 50 % par défaut) ; **Exclu** : jamais tiré ;
 - one-shot : glisse les bords de sa forme d'onde pour le raccourcir ; les deux petites poignées en haut règlent
   les fondus d'entrée et de sortie (double-clic : remise à zéro) ;
@@ -127,8 +133,10 @@ remise à zéro des pas survolés ; **Maj** : réglage fin) :
 - **Tightness** : en haut, coups épais (attaque douce, queue qui remonte) ; en bas, coups serrés (attaque qui
   claque, queue courte). Plate (0) par défaut ;
 - **Haas** : -20 à +20 ms par pas : un côté part plus tard, le coup s'ouvre à gauche ou à droite.
-Un pas qui porte un ratchet se divise : une petite marche par répétition. Le dé à droite de chaque courbe en tire une
-au hasard ; la flèche ronde à côté la remet à plat (pitch, tightness, Haas à 0, accents à 80 %).
+Un pas qui porte un ratchet se divise : une petite marche par répétition, sur les quatre courbes (accents compris :
+chaque coup d'un ratchet a sa force, pour un roulement en crescendo ou en decrescendo). Le dé à droite de chaque
+courbe en tire une au hasard (avec une sélection : seulement les pas sélectionnés) ; la flèche ronde à côté la
+remet à plat (pitch, tightness, Haas à 0, accents à 80 %).
 
 **BOUNCE · DRAG** (dans le cadre du break) : maintiens et glisse vers l'arrangement. Le WAV est rendu au tempo
 du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb. Fichier
@@ -141,7 +149,7 @@ du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb
 - les arcs : Ratchets (probabilité), Mutation ;
 - le rail : Swing ; les menus **Grille** (1/8, 1/16, 1/32, 1/8T, 1/16T, **Mix** = croches, doubles et triples
   mêlées, **Mix T** = leurs triolets), **Longueur** (jusqu'à **4 mesures**, pour des boucles mélodiques),
-  **Ratchet max** et **Sons max** (2 à 8 sons différents par fill) ;
+  **Ratchet max** et **Sons max** (1 à 8 sons différents par fill ; 1 : un seul son, pour un roulement ou une boucle mélodique) ;
 - le potard **Pitch** : tout le kit monte ou descend, à la source, comme un sampler (plus aigu = plus court),
   par demi-tons ; Shift en glissant : réglage fin ;
 - **Courbes** : cases Pitch, Tightness, Haas : Generate dessine aussi ces courbes (éteintes par défaut : courbes plates).
@@ -149,7 +157,8 @@ du projet, chaîne master comprise. Case « Queue » : garde la fin de la reverb
 **Sons du fill** (en bas) : seulement les sons joués par ce fill, 8 au plus. Par son :
 - triangle : écouter ; miniature de sa forme (la glisser : le son en WAV pour l'arrangement) ; **Poids** ;
 - flèches ◀ ▶ : remplace le son par le précédent / suivant du même tag ; dé : par un autre son du pool au hasard ;
-  jamais un son déjà dans le fill ;
+  jamais un son déjà dans le fill, et seulement ce que Generate peut tirer (types cochés dans le pool, sons non
+  exclus, poids au-dessus de 0 : seulement Tom coché, le dé ne donne que des toms) ;
 - **Suppr** (lane choisie) : retire ce son du fill, tous ses coups (il reste dans le pool) ;
 - **Enveloppe** : glisse ses points (attaque, decay, fin) ; le 2e point descend aussi : niveau de maintien
   (tout en bas = forme pointue) ;
@@ -234,6 +243,9 @@ Tous les réglages de Génération et des FX sont automatisables dans Live.
   - les tags automatiques ;
   - le rendu hors ligne (fini, sous le plafond, identique d'un rendu à l'autre, longueur exacte sans queue) ;
   - l'état du projet (pool et fill retrouvés) ;
+  - vague 5 : accents propres à chaque répétition d'un ratchet (gardés dans l'état), Misc (note tenue reconnue,
+    jouée comme une percussion, case cochée pour les anciens projets), Sons max 1, dé d'une courbe limité à la
+    sélection, presets d'usine lisibles et rangés en dossiers ;
   - vague 2 : Haas par coup, maintien d'enveloppe, un seul coup par pas, options de courbes, module Pitch
     (neutre à 0, décale bien), ordre des effets à 9 modules (anciens projets convertis), Random et Reset.
 - `Patafill_outil test` lance les tests communs du dépôt : silence, état, clics, interface, temps réel,
