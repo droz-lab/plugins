@@ -33,7 +33,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 58; // etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 62; // etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -471,6 +471,8 @@ public:
     // Etape AO : le contrechant joue lui aussi la force de ses notes (compost::forceContrechant, 74 ; 66 hors temps fort).
     static constexpr int roleContrechant = compost_plugin::partieContrechant;
     static constexpr int velociteContrechant = compost::forceAttaque;
+    // Etape CF : les FX jouent la force de leurs frappes telle quelle (comme la batterie).
+    static constexpr int roleFx = compost_plugin::partieFx;
     static constexpr int velociteDe (int role) noexcept
     {
         return role == roleBasse ? velociteBasse
@@ -707,7 +709,7 @@ private:
     // la prochaine note (tour du cycle, rang dans la ligne). Dates absolues = tour x longueur du cycle + date de la note.
     // Etape AA (question 9) : plusieurs lignes a la fois quand la sortie est "Tous les roles" (basse, arpege, melodie,
     // batterie), un curseur par ligne.
-    static constexpr int lignesMax = 7; // etape AF : + la ligne des ornements d'accords ; etape AN : + la nappe ; etape AO : + le contrechant
+    static constexpr int lignesMax = 8; // etape CF : + les FX ; etape AF : + la ligne des ornements d'accords ; etape AN : + la nappe ; etape AO : + le contrechant
     int lignesAJouer (int (&dest)[lignesMax]) const noexcept;
     void placerLigne (double date) noexcept;              // curseurs sur la premiere note qui commence a "date" ou apres
     void reprendreLigne (double date, int echantillon) noexcept; // + reprendreOrnements : la seule ligne des ornements (etape AF)
@@ -723,11 +725,12 @@ private:
         return ligne == compost_plugin::partieBatterie ? compost_plugin::canalBatterie
                : ligne == compost_plugin::partieNappe   ? compost_plugin::canalNappe // etape AN
                : ligne == compost_plugin::partieContrechant ? compost_plugin::canalContrechant // etape AO
+               : ligne == compost_plugin::partieFx ? compost_plugin::canalFx // etape CF
                                                         : (ligne == compost_plugin::partieOrnements ? roleAccords + 1 : ligne + 1);
     }
     static int velociteLigne (int ligne, int force) noexcept
     {
-        return ligne == compost_plugin::partieBatterie ? juce::jlimit (1, 127, force)
+        return ligne == compost_plugin::partieBatterie || ligne == compost_plugin::partieFx ? juce::jlimit (1, 127, force) // etape CF
                                                        : juce::jlimit (1, 127, velociteDe (ligne) * force / compost::forceAttaque);
     }
     // Etape AF : la velocite d'une note de ligne ; les ornements prennent aussi la nuance de leur case (courbe de tension).
@@ -751,6 +754,8 @@ private:
     bool nappeEffective = false;    // fil audio : la piste joue la nappe
     int contrechantAudio = 0;          // etape AO : dernier "contrechant" lu
     bool contrechantEffectif = false;  // fil audio : la piste joue le contrechant
+    int fxAudio = 0;                   // etape CF : dernier "fx" lu
+    bool fxEffectif = false;           // fil audio : la piste joue les FX
     std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t toursLigne[lignesMax] {};
     int indicesLigne[lignesMax] {};
@@ -792,6 +797,8 @@ private:
     double curseurMessages = 0.0;
     int dernierCC[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
     int dernierNumero[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
+    int dernierCCFx = -1, dernierNumeroFx = -1; // etape CF : la courbe des FX (repos : 0)
+    bool fxParle() const noexcept;
     float gainCanal[16] {}, gainCible[16] {};
     float coefGain = 0.01f;
     bool roleEnvoieMessages (int role) const noexcept;
@@ -848,6 +855,10 @@ private:
     std::atomic<float>* pContrechantJeu = nullptr;
     std::atomic<float>* pContrechantPlace = nullptr;
     std::atomic<float>* pContrechantContraire = nullptr;
+    std::atomic<float>* pFx = nullptr; // etape CF
+    std::atomic<float>* pFxJeu = nullptr;
+    std::atomic<float>* pFxMontee = nullptr;
+    std::atomic<float>* pFxCourbe = nullptr;
     std::atomic<float>* pBatteriePatron = nullptr;
     std::atomic<float>* pBatterieBasseKick = nullptr;
     std::atomic<float>* pBatterieRemplissage = nullptr;
@@ -866,6 +877,10 @@ private:
     mutable compost::PlanForme planVu;
     mutable int formeDuPlan = -1;
     std::atomic<int> positionSuite { -1 };
+    // Etape CF : les parties avant et apres la partie jouee dans la suite (rangs dans compost::partiesConnues, -1 :
+    // aucune), notees par le fil de message, lues par le chef (les FX se calent sur elles).
+    std::atomic<int> partieAvant { -1 }, partieApres { -1 };
+    void noterVoisines (const compost::PlanForme& plan, int position) noexcept;
     bool passageDemande = false;
     bool autreCaseVue = true;         // une case autre que la derniere vue depuis le dernier passage
     std::uint32_t adoptionsAuPassage = 0;
@@ -877,6 +892,7 @@ private:
     int batterieVue = -1; // synchroniserPartie (fil de message)
     int nappeVue = -1;    // etape AN : de meme pour "nappe"
     int contrechantVu = -1; // etape AO : de meme pour "contrechant"
+    int fxVu = -1;          // etape CF : de meme pour "fx"
     std::atomic<int> roleVu { -1 }, partieVue { -1 }; // synchroniserPartie (fil de message), -1 : a relever
 
     std::unique_ptr<compost_plugin::Chef> compositeur;
@@ -887,7 +903,7 @@ private:
     Source source = Source::aucune;
 
     static constexpr int maxActives = 48; // 4 voix d'accord, les lignes en legato (gate jusqu'a 200 %), Tous les roles ; marge
-    static constexpr int maxVoix = 13; // etape AN : + la nappe (jusqu a 6 voix) en "Tous les roles" ; etape AO : + le contrechant
+    static constexpr int maxVoix = 16; // etape CF : + les FX (jusqu a 4 frappes ensemble) ; etape AN : + la nappe (jusqu a 6 voix) en "Tous les roles" ; etape AO : + le contrechant
     Active actives[maxActives];
 
     // Ecoute au clic : demandee par l'interface (copie fixe sous SpinLock, numero qui monte), jouee par le fil audio.

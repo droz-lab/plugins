@@ -87,6 +87,10 @@
    "ref": "Choix de Claude a l'etape CE2 (09/12), sans source lue : a juger a l'oreille par Fx (SUPPOSE)",
    "url": "paliers/CADRAGE-BANQUE.md",
    "niveau": "I"
+  },
+  "claude-cf": {
+   "ref": "Claude, etape CF (chaine 8) : la voix FX de chaque preset, tiree de son champ fx (ecrit a CE1) ; ce que la voix ne sait pas encore faire (echos, coupures, envois) la laisse muette",
+   "niveau": "I"
   }
  },
  "familles": [
@@ -138,11 +142,13 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-blues-douze-huit"
+    "batterie_patron": "batterie-blues-douze-huit",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -165,6 +171,11 @@
      "quoi": "sans le IV de la mesure 2 (quick change) : le cycle du plugin a 8 accords au plus",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -198,10 +209,12 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-jazz",
-    "ternaire": "Ternaires"
+    "ternaire": "Ternaires",
+    "fx_jeu": "Discret"
    },
    "muets": [
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -219,6 +232,11 @@
      "quoi": "do majeur, accords en blanches, nappe tenue, balais : batterie jazz",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -248,10 +266,12 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-six-huit"
+    "batterie_patron": "batterie-six-huit",
+    "fx_jeu": "Discret"
    },
    "muets": [
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -269,6 +289,11 @@
      "quoi": "I vi7 IV V7, do majeur, tempo 66",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -298,12 +323,14 @@
     "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "batterie",
     "nappe",
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -316,6 +343,11 @@
      "quoi": "grille I ii7 V7 I, tempo 70, melodie en blanches",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -345,7 +377,8 @@
     "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege"
@@ -356,6 +389,11 @@
      "quoi": "ré mineur harmonique, V majeur, accords en blanches, tempo 70",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Discret (champ fx : impact a chaque partie)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -385,7 +423,8 @@
     "melodie_densite": "Rondes",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Par mesure",
-    "batterie_patron": "batterie-house-simple"
+    "batterie_patron": "batterie-house-simple",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "batterie",
@@ -402,6 +441,11 @@
      "quoi": "fa lydien, I II, nappe par mesure, sans batterie",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : balayages lents)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -431,7 +475,8 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Transitions"
    },
    "muets": [],
    "fx": "montee avant le refrain",
@@ -450,6 +495,11 @@
      "quoi": "pre-refrain, accords en noires, arpege en croches",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : montee avant le refrain)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -482,11 +532,13 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-one-drop"
+    "batterie_patron": "batterie-one-drop",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "idee pour CF : echo (delai) sur le dernier skank de chaque partie",
    "liens": [
@@ -509,6 +561,11 @@
      "quoi": "forme couplet-refrain",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX muets : pas encore dans la voix FX (idee pour CF : echo (delai) sur le dernier skank de chaque p)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -542,11 +599,13 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap",
-    "groove": "MPC 66 %"
+    "groove": "MPC 66 %",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "contrechant"
+    "contrechant",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -559,6 +618,11 @@
      "quoi": "ii7 V7 I vi7 en quatre sons, groove MPC 66 %",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -591,11 +655,13 @@
     "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-steppers"
+    "batterie_patron": "batterie-steppers",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "contrechant"
+    "contrechant",
+    "fx"
    ],
    "fx": "idee pour CF : envois de delai et de reverb en coupures (le dub est une table de mixage)",
    "liens": [
@@ -613,6 +679,11 @@
      "quoi": "dub 60-90",
      "niveau": "C",
      "source": "ableton"
+    },
+    {
+     "quoi": "FX muets : pas encore dans la voix FX (idee pour CF : envois de delai et de reverb en coupures (le )",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -643,11 +714,13 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap-simple",
-    "groove": "MPC 62 %"
+    "groove": "MPC 62 %",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "contrechant"
+    "contrechant",
+    "fx"
    ],
    "fx": "echos sur la caisse claire",
    "liens": [
@@ -660,6 +733,11 @@
      "quoi": "table hip-hop, do mineur, tempo 85",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : pas encore dans la voix FX (echos sur la caisse claire)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -690,11 +768,13 @@
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-shuffle",
-    "ternaire": "Ternaires"
+    "ternaire": "Ternaires",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -722,6 +802,11 @@
      "quoi": "sans le IV de la mesure 2 (quick change) : le cycle du plugin a 8 accords au plus",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -755,11 +840,13 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap-simple",
-    "groove": "MPC 62 %"
+    "groove": "MPC 62 %",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "contrechant"
+    "contrechant",
+    "fx"
    ],
    "fx": "idee pour CF : coupure de tout sauf la batterie une mesure avant le refrain (drop de la basse)",
    "liens": [
@@ -782,6 +869,11 @@
      "quoi": "groove MPC 62 % (comme le preset d'usine Hip-hop), forme couplet-refrain",
      "niveau": "I",
      "source": "usine"
+    },
+    {
+     "quoi": "FX muets : pas encore dans la voix FX (idee pour CF : coupure de tout sauf la batterie une mesure a)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -812,7 +904,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap-simple",
-    "groove": "MPC 58 %"
+    "groove": "MPC 58 %",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "accords"
@@ -833,6 +926,11 @@
      "quoi": "nappe tenue a la place des accords, arpege lent, melodie en blanches",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : idee pour CF : balayage de bruit lent toutes les 8 mesures, pas d'impa)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -862,7 +960,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-dembow"
+    "batterie_patron": "batterie-dembow",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "contrechant"
@@ -878,6 +977,11 @@
      "quoi": "i VI III VII, do# mineur, tempo 95",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : montee avant le refrain)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -907,12 +1011,14 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "batterie",
     "nappe",
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "aucun (pas de transitions de production dans ce repertoire)",
    "liens": [
@@ -940,6 +1046,11 @@
      "quoi": "100 a la noire, batterie, nappe et arpege coupes (l'Alberti est deja aux accords)",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -972,11 +1083,13 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "nappe",
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -999,6 +1112,11 @@
      "quoi": "plage de tempo : country 70-160",
      "niveau": "C",
      "source": "orphiq"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1028,7 +1146,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-six-huit-roulee"
+    "batterie_patron": "batterie-six-huit-roulee",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege"
@@ -1044,6 +1163,11 @@
      "quoi": "i VII VI VII en mi mineur, tempo 100",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Discret (champ fx : impact au refrain)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1077,10 +1201,12 @@
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-funk",
-    "groove": "MPC 58 %"
+    "groove": "MPC 58 %",
+    "fx_jeu": "Discret"
    },
    "muets": [
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -1103,6 +1229,11 @@
      "quoi": "groove MPC 58 % : comme le preset d'usine Soul et funk",
      "niveau": "I",
      "source": "usine"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1135,11 +1266,13 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -1157,6 +1290,11 @@
      "quoi": "grille I IV V I, la majeur",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1189,7 +1327,8 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "arpege"
@@ -1215,6 +1354,11 @@
      "quoi": "plage de tempo : rock 80-160",
      "niveau": "C",
      "source": "orphiq"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : idee pour CF : une montee de bruit sur la derniere mesure avant le ref)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1248,11 +1392,13 @@
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-funk",
-    "groove": "MPC 58 %"
+    "groove": "MPC 58 %",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -1270,6 +1416,11 @@
      "quoi": "dorien i7 IV7 en boucle, guitare funk, batterie funk faute de patron afrobeat",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1302,7 +1453,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-rock",
+    "fx_jeu": "Transitions"
    },
    "muets": [],
    "fx": "montee et impact au refrain",
@@ -1321,6 +1473,11 @@
      "quoi": "accords en doubles, basse pulsee, arpege 1/16",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : montee et impact au refrain)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1353,11 +1510,13 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "nappe",
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -1385,6 +1544,11 @@
      "quoi": "tempo 120, couplet-refrain, contrechant en reponse",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1417,11 +1581,13 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-rock",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -1439,6 +1605,11 @@
      "quoi": "sans le IV de la mesure 2 (quick change) : le cycle du plugin a 8 accords au plus",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1471,7 +1642,8 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-house"
+    "batterie_patron": "batterie-house",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "contrechant",
@@ -1493,6 +1665,11 @@
      "quoi": "dorien en quatre sons, accords house",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : montee avant chaque drop)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1525,12 +1702,14 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-techno-simple"
+    "batterie_patron": "batterie-techno-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "melodie",
     "contrechant",
-    "arpege"
+    "arpege",
+    "fx"
    ],
    "fx": "echos d'accords",
    "liens": [
@@ -1543,6 +1722,11 @@
      "quoi": "un accord mineur 7 tenu, accords fantomes, basse pedale",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : pas encore dans la voix FX (echos d'accords)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1575,7 +1759,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-house-simple"
+    "batterie_patron": "batterie-house-simple",
+    "fx_jeu": "Plein"
    },
    "muets": [
     "contrechant"
@@ -1611,6 +1796,11 @@
      "quoi": "basse en contretemps, entre les kicks",
      "niveau": "C",
      "source": "basse"
+    },
+    {
+     "quoi": "FX en Plein (champ fx : montee (bruit blanc qui s'ouvre, 8 ou 16 mesures) avant chaque drop, i)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1640,11 +1830,13 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-bossa"
+    "batterie_patron": "batterie-bossa",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -1672,6 +1864,11 @@
      "quoi": "tempo 130, forme AABA (formes.json ne la donne pas au latin)",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1704,7 +1901,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-techno-simple"
+    "batterie_patron": "batterie-techno-simple",
+    "fx_jeu": "Plein"
    },
    "muets": [
     "melodie",
@@ -1731,6 +1929,11 @@
      "quoi": "pas de melodie, accords en coups etouffes",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX en Plein (champ fx : montee et impact comme en house, plus courts ; balayage de filtre sur )",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1763,7 +1966,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-techno-roulante"
+    "batterie_patron": "batterie-techno-roulante",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "melodie",
@@ -1791,6 +1995,11 @@
      "quoi": "forme boucle : une seule partie qui se rejoue",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : balayage de filtre continu, aucun impact)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1823,7 +2032,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-techno-simple"
+    "batterie_patron": "batterie-techno-simple",
+    "fx_jeu": "Plein"
    },
    "muets": [
     "accords"
@@ -1849,6 +2059,11 @@
      "quoi": "ton mineur+ de Fx (reponse 4 b du 09/12), grille i i V V",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Plein (champ fx : montee longue avant le retour du kick apres le break du milieu ; balay)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1878,7 +2093,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-rock",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege"
@@ -1899,6 +2115,11 @@
      "quoi": "tempo 140 et forme couplet-refrain : aucune source lue pour le metal",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX en Discret (champ fx : idee pour CF : impact sur le premier temps de chaque partie)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1933,11 +2154,13 @@
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-jazz",
-    "ternaire": "Ternaires"
+    "ternaire": "Ternaires",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -1965,6 +2188,11 @@
      "quoi": "ride swing (patron jazz)",
      "niveau": "C",
      "source": "patrons"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -1997,7 +2225,8 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-trap-simple"
+    "batterie_patron": "batterie-trap-simple",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "contrechant"
@@ -2023,6 +2252,11 @@
      "quoi": "arpege en triolets de doubles (charleys de trap) aux notes de l'accord, forme couplet-refrain",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : idee pour CF : roulement de charleys et descente de 808 avant le refra)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2052,11 +2286,13 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock-simple"
+    "batterie_patron": "batterie-rock-simple",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -2069,6 +2305,11 @@
      "quoi": "sol majeur, basse marchante, tempo 140, batterie rock simple faute de patron ska",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2101,7 +2342,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-techno-simple"
+    "batterie_patron": "batterie-techno-simple",
+    "fx_jeu": "Plein"
    },
    "muets": [
     "accords",
@@ -2138,6 +2380,11 @@
      "quoi": "ton mineur+ de Fx (reponse 4 b du 09/12), grille i i VI VII",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Plein (champ fx : montee et impact au retour du kick, balayage de bruit toutes les 8 mes)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2171,11 +2418,13 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-valse",
-    "ternaire": "Ternaires"
+    "ternaire": "Ternaires",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -2198,6 +2447,11 @@
      "quoi": "tempo 150",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2230,7 +2484,8 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-techno-simple"
+    "batterie_patron": "batterie-techno-simple",
+    "fx_jeu": "Transitions"
    },
    "muets": [
     "accords",
@@ -2259,6 +2514,11 @@
      "quoi": "do#, arpege pivot aigu, harmonie quasi statique",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Transitions (champ fx : balayage de bruit toutes les 8 mesures)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2288,12 +2548,14 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-valse"
+    "batterie_patron": "batterie-valse",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "batterie",
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -2311,6 +2573,11 @@
      "quoi": "tempo 160 a la noire, rondo, sol majeur",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2340,7 +2607,8 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-dnb"
+    "batterie_patron": "batterie-dnb",
+    "fx_jeu": "Plein"
    },
    "muets": [
     "contrechant",
@@ -2367,6 +2635,11 @@
      "quoi": "tempo 174, re mineur",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX en Plein (champ fx : montee et impact au drop)",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2399,12 +2672,14 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-rock",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
     "nappe",
-    "contrechant"
+    "contrechant",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -2427,6 +2702,11 @@
      "quoi": "forme couplet-refrain, roles coupes (arpege, nappe, contrechant)",
      "niveau": "I",
      "source": "claude-ce1"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2459,11 +2739,13 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-rock",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -2476,6 +2758,11 @@
      "quoi": "I V vi IV en croches, basse en croches",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   },
@@ -2505,11 +2792,13 @@
     "melodie_densite": "Croches",
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-bossa"
+    "batterie_patron": "batterie-bossa",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
-    "nappe"
+    "nappe",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -2532,6 +2821,11 @@
      "quoi": "patron bossa en attendant un patron de salsa (reponse 3 b de Fx)",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ],
    "note": "Batterie : le patron bossa en attendant un patron de salsa (choix de Fx, 09/12)."
@@ -2565,12 +2859,14 @@
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
-    "batterie_patron": "batterie-rock"
+    "batterie_patron": "batterie-rock",
+    "fx_jeu": "Discret"
    },
    "muets": [
     "arpege",
     "nappe",
-    "contrechant"
+    "contrechant",
+    "fx"
    ],
    "fx": "aucun",
    "liens": [
@@ -2583,6 +2879,11 @@
      "quoi": "mi mineur, un accord par demi-mesure",
      "niveau": "I",
      "source": "claude-ce2"
+    },
+    {
+     "quoi": "FX muets : rien a faire ici",
+     "niveau": "I",
+     "source": "claude-cf"
     }
    ]
   }

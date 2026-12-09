@@ -45,6 +45,23 @@ inline int pasDePercussion (int note) noexcept
         default: return pasInconnu;
     }
 }
+// Etape CF : la voix FX sur la portee rythmique, chaque effet a la place d'un instrument : Impact au kick (pied),
+// Roulement a la caisse claire, Bruit descendant au tom aigu, Montee a la ride, Bruit montant au charley ouvert (un rond),
+// Coup inverse au crash (au-dessus).
+inline int percussionDuFx (int note) noexcept
+{
+    switch (note)
+    {
+        case 36: return 36; // Impact
+        case 37: return 57; // Coup inverse
+        case 38: return 38; // Roulement
+        case 39: return 51; // Montee
+        case 40: return 46; // Bruit montant
+        case 41: return 50; // Bruit descendant
+        default: return -1;
+    }
+}
+inline bool rythmique (int role) noexcept { return role == compost_plugin::partieBatterie || role == compost_plugin::partieFx; }
 inline bool auPied (int note) noexcept { return note == 35 || note == 36 || note == 44; }
 inline bool teteEnCroix (int note) noexcept { return note == 42 || note == 44 || note == 49 || note == 57 || note == 51 || note == 59; }
 
@@ -58,6 +75,7 @@ inline const char* nomDuRole (int partie)
         case compost_plugin::partieBatterie: return "la batterie";
         case compost_plugin::partieNappe: return "la nappe";
         case compost_plugin::partieContrechant: return "le contrechant";
+        case compost_plugin::partieFx: return "les FX";
         default: return "les accords";
     }
 }
@@ -79,6 +97,7 @@ inline const char* nomDePortee (int role)
         case compost_plugin::partieBatterie: return "Batterie";
         case compost_plugin::partieNappe: return "Nappe";
         case compost_plugin::partieContrechant: return "Contrechant";
+        case compost_plugin::partieFx: return "FX";
         default: return "Accords";
     }
 }

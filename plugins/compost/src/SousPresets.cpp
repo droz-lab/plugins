@@ -32,9 +32,9 @@ std::vector<int> depuisTexte (const juce::String& t, int max)
 } // namespace
 
 // Le reglage du menu de motifs de chaque role (ordre des roles : basse, accords, arpege, melodie, batterie, nappe,
-// contrechant). Chacun est dans reglagesDuRole de son role.
+// contrechant, fx). Chacun est dans reglagesDuRole de son role.
 const char* const PluginProcessor::idsMotifs[compost_plugin::nbRoles] = { "basse_jeu", "motif", "arpege_ordre", "melodie_densite",
-                                                                          "batterie_patron", "nappe_motif", "contrechant_jeu" };
+                                                                          "batterie_patron", "nappe_motif", "contrechant_jeu", "fx_jeu" };
 
 void PluginProcessor::verrouillerRole (int role, bool verrouille) noexcept
 {

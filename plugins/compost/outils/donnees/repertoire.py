@@ -16,10 +16,10 @@ REPERTOIRE = os.path.join(COMPOST, "recettes", "banque", "repertoire.json")
 
 ESTHETIQUES = ["Pop rock", "Jazz", "Blues", "Latin et Bresil", "Folk et country", "Soul et funk", "Classique", "Electro",
                "Hip-hop", "Reggae", "Metal", "Punk", "Psytrance et Goa", "Techno", "Chillout et Downtempo"]
-ROLES = ["basse", "accords", "arpege", "melodie", "batterie", "nappe", "contrechant"]
+ROLES = ["basse", "accords", "arpege", "melodie", "batterie", "nappe", "contrechant", "fx"]  # etape CF : + fx
 RANG = {"I": 0, "C": 1, "P": 2}  # un lien ne peut pas etre plus sur que sa source
 CHOIX = ["tonique", "sons", "duree_accord", "basse_jeu", "basse_approche", "arpege_ordre", "melodie_densite",
-         "contrechant_jeu", "nappe_motif", "ternaire", "groove"]
+         "contrechant_jeu", "nappe_motif", "ternaire", "groove", "fx_jeu"]
 
 
 def lire(chemin):
@@ -119,7 +119,7 @@ def verifier():
             elif v not in p[cle]:
                 erreurs.append(n + " : " + cle + " = " + v + " n'existe pas dans le plugin")
         for c in ["poids", "tonique", "gamme", "sons", "duree_accord", "motif", "basse_jeu", "arpege_ordre", "arpege_vitesse",
-                  "melodie_densite", "contrechant_jeu", "nappe_motif", "batterie_patron"]:
+                  "melodie_densite", "contrechant_jeu", "nappe_motif", "batterie_patron", "fx_jeu"]:
             if c not in g:
                 erreurs.append(n + " : le preset ne pose pas " + c + " (tout role doit etre nomme)")
         for m in x["muets"]:

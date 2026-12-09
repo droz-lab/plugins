@@ -91,7 +91,8 @@ void PluginEditor::placer()
                                      &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
                                      &accordsAccents, &melodieAccents, &groove,
                                      &nappeVoix, &nappeOuverture, &nappePlace, // etape AN
-                                     &contrechantPlace, &contrechantContraire }; // etape AO ; etape BA2 : les Clip suivent les portees
+                                     &contrechantPlace, &contrechantContraire, // etape AO
+                                     &fxMontee, &fxCourbe }; // etape CF ; etape BA2 : les Clip suivent les portees
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     boutonCC.setVisible (false);
@@ -321,6 +322,9 @@ void PluginEditor::placer()
             break;
         case compost_plugin::partieContrechant: // etape AO
             facade = { { &contrechantPlace, 2 }, { &contrechantContraire, 2 } };
+            break;
+        case compost_plugin::partieFx: // etape CF
+            facade = { { &fxMontee, 2 }, { &fxCourbe, 3 } };
             break;
         default:
             // Accords : sur un chef le cycle (nombre d'accords, duree, sons), puis la conduite des voix et sa phrase ; le

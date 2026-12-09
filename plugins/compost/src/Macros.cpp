@@ -51,12 +51,12 @@ PageMacros Macros::pageParDefaut (int page)
             break;
         case pageMotifs:
             // Etape CD (R3 de Fx) : le curseur de motif de chaque voix, dans l'ordre de la partition, chacun dans l'ordre
-            // de son curseur (du plus simple au plus dense). La 8e reste libre.
+            // de son curseur (du plus simple au plus dense). Etape CF : la 8e, les FX.
             p.nom = "Motifs";
             p.macros = { une ("Mélodie", { { "melodie_densite" } }), une ("Contrechant", { { "contrechant_jeu" } }),
                          une ("Arpège", { { "arpege_ordre" } }), une ("Accords", { { "motif", 0.0f, 1.0f, true } }),
                          une ("Nappe", { { "nappe_motif" } }), une ("Basse", { { "basse_jeu", 0.0f, 1.0f, true } }),
-                         une ("Batterie", { { "batterie_patron", 0.0f, 1.0f, true } }), une (nullptr, {}) };
+                         une ("Batterie", { { "batterie_patron", 0.0f, 1.0f, true } }), une ("FX", { { "fx_jeu" } }) }; // etape CF : la 8e
             break;
         default:
             p.nom = "Libre";

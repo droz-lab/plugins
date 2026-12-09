@@ -397,7 +397,7 @@ public:
     static constexpr int ordre[compost_plugin::nbRoles] = { compost_plugin::partieMelodie, compost_plugin::partieContrechant,
                                                             compost_plugin::partieArpege, compost_plugin::partieAccords,
                                                             compost_plugin::partieNappe, compost_plugin::partieBasse,
-                                                            compost_plugin::partieBatterie };
+                                                            compost_plugin::partieBatterie, compost_plugin::partieFx }; // etape CF : les FX sous la batterie
     /** Etape BA2 : la couleur de chaque voix, la meme partout (portee, notes, nom, colonne de motif). Couleurs de pistes de
         droz::ui (colours::track) ; sur papier, la meme teinte assombrie pour se lire sur le clair. */
     static juce::Colour couleurVoix (int role, bool papier = false);
@@ -454,6 +454,7 @@ public:
     // portee a hauteurs (par role), portees dessinees.
     int entrantesDessinees = 0;
     int batterieDessinee = 0;
+    int fxDessinees = 0, chevauchementsFx = 0; // etape CF
     int lettresDessinees = 0; // etape AM : reperes de la forme ecrits au-dessus de la melodie
     std::array<int, compost_plugin::nbRoles> notesDessinees {};
     int porteesDessinees = 0;
@@ -959,6 +960,12 @@ public:
         return *x[juce::jlimit (0, 3, k)];
     }
     // Etape AO (tests) : les reglages du contrechant (0 jeu, 1 place, 2 contraire).
+    // Etape CF (tests) : les reglages des FX (0 jeu, 1 montee, 2 courbe).
+    juce::Component& reglageFx (int k) noexcept
+    {
+        juce::Component* x[] = { &fxJeu, &fxMontee, &fxCourbe };
+        return *x[juce::jlimit (0, 2, k)];
+    }
     juce::Component& reglageContrechant (int k) noexcept
     {
         juce::Component* x[] = { &contrechantJeu, &contrechantPlace, &contrechantContraire };
@@ -1263,6 +1270,9 @@ private:
     MenuSousPresets contrechantJeu; // etape CD
     Crans contrechantPlace;
     juce::Slider contrechantContraire { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    // Etape CF : les FX. Le jeu (menu de la voix), puis montee et courbe en facade.
+    MenuSousPresets fxJeu;
+    Crans fxMontee, fxCourbe;
     // Etape AG (question 6 b du 05/12) : swing, force des fantomes et ouverture du charley de la batterie ; le ternaire de
     // toute la piste (question 25 a) dans le bandeau superieur d'un chef.
     juce::Slider batterieSwing { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
@@ -1336,7 +1346,7 @@ private:
     void releverPorts (bool relire);
     std::unique_ptr<juce::ParameterAttachment> attacheMotif; // Motif : menu par groupes (ordreDesMotifs), id = rang + 1
     juce::Slider ecoute { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // ex-"Temoin" (retour 14)
-    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie, clipBatterie, clipNappe, clipContrechant; // un fichier MIDI par role
+    BoutonClip clipBasse, clipAccords, clipArpege, clipMelodie, clipBatterie, clipNappe, clipContrechant, clipFx; // un fichier MIDI par role
 
     using AttacheMenu = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using AttacheCurseur = juce::AudioProcessorValueTreeState::SliderAttachment;

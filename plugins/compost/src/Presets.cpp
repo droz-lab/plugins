@@ -159,7 +159,7 @@ bool valeurReglageTexte (juce::RangedAudioParameter& p, const char* id, const ch
 }
 
 const char* const PluginProcessor::idsPortees[compost_plugin::nbRoles] = { "basse", "accords", "arpege", "melodie",
-                                                                           "batterie", "nappe", "contrechant" };
+                                                                           "batterie", "nappe", "contrechant", "fx" };
 
 // Ce qui tient a l'instance (la piste, la fenetre, l'hote), pas au morceau : gardes tels quels au rappel d'un preset
 // "tous", jamais ecrits dedans.
@@ -168,7 +168,7 @@ const char* const PluginProcessor::proprietesInstance[] = { "largeur", "hauteur"
                                                             "osc_actif", "osc_adresse", "zoom_partition_h", "zoom_partition_v",
                                                             "cadenas", // etape CD : les cadenas des roles
                                                             nullptr }; // etape BG : + l'OSC ; etape CB : + le zoom
-const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant",
+const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant", "fx",
                                                           "micro_sortie", // etape BH : la sortie suit le synthe de la piste
                                                           "sortie", "temoin", "port_virtuel", nullptr };
 

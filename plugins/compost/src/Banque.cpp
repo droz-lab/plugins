@@ -92,7 +92,7 @@ void geste (juce::RangedAudioParameter& p, float valeur)
 const char* const PluginProcessor::reglagesPrincipaux[] = { "tonique", "gamme", "sons", "duree_accord", "motif", "basse_jeu",
                                                             "basse_approche", "arpege_ordre", "arpege_vitesse",
                                                             "melodie_densite", "contrechant_jeu", "nappe_motif",
-                                                            "batterie_patron", "ternaire", "groove", nullptr };
+                                                            "batterie_patron", "ternaire", "groove", "fx_jeu", nullptr }; // etape CF : + fx_jeu
 
 const std::vector<PluginProcessor::Principal>& PluginProcessor::banquePrincipale() { return repertoire().presets; }
 
