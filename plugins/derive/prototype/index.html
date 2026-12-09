@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Droz Derive, prototype</title>
-<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en onze zones geometriques sur fond noir (deux stretch, deux stutter, deux gate, crush, filtre, disto, filtre et disto, delai court resonant). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
+<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en douze zones geometriques sur fond noir (deux stretch, deux stutter, deux gate, crush, filtre, disto, filtre et disto, delai court resonant). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -63,7 +63,7 @@ body.drag .depot{display:grid}
 <script src="derive-visuel.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.6</span></header>
+<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.7</span></header>
 <main>
   <div class="jeu">
     <div class="padbox" id="padbox"><canvas id="pad" aria-label="Pad XY : promene le point pour glitcher le son"></canvas></div>
@@ -112,7 +112,7 @@ async function preparer() {
   try {
     await ctx.audioWorklet.addModule('derive-dsp.js');
     node = new AudioWorkletNode(ctx, 'derive', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
-    node.port.onmessage = (e) => { for (let i = 0; i < NZ; i++) { k[i] = e.data.k[i]; desc[i] = e.data.d[i]; } ppqBase = e.data.ppq; tBase = performance.now(); };
+    node.port.onmessage = (e) => { for (let i = 0; i < NZ; i++) { k[i] = e.data.k[i]; desc[i] = e.data.d[i]; } ppqBase = e.data.ppq; tBase = performance.now(); vis.g3 = e.data.g3; };
   } catch (err) {
     // repli : meme moteur sur le fil principal
     moteurLocal = new D.DeriveEngine(ctx.sampleRate);
@@ -120,7 +120,7 @@ async function preparer() {
     node.onaudioprocess = (e) => {
       const i = e.inputBuffer, o = e.outputBuffer;
       moteurLocal.process(i.getChannelData(0), i.getChannelData(1), o.getChannelData(0), o.getChannelData(1), o.length);
-      k.set(moteurLocal.dosages()); ppqBase = moteurLocal.ppq; tBase = performance.now(); moteurLocal.reglages().forEach((r, i) => { desc[i] = D.decrire(i, r); });
+      k.set(moteurLocal.dosages()); vis.g3 = moteurLocal.gate3(); ppqBase = moteurLocal.ppq; tBase = performance.now(); moteurLocal.reglages().forEach((r, i) => { desc[i] = D.decrire(i, r); });
     };
     $('etat').textContent = 'Mode de secours (AudioWorklet indisponible) : le son peut craquer si la page est chargee.';
   }

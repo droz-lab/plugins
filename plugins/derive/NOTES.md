@@ -57,3 +57,9 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   zone dominante, torsion selon X, souffle selon le niveau. Plus de teintes de pistes : gris + orange. Ca rapproche
   le pad de la charte Droz (fond sombre, orange seule couleur vive) ; restent hors charte les degrades et filtres
   des effets visuels. Piege rencontre : une boucle "r += p, p *= 0,93" ne finit jamais (la somme converge) : borner p.
+- 2026-12-09, prototype 0.7 : YoY entendait le Delai phaser avec le sec. Verifie : la sortie etait "entree + retour"
+  (peigne a feedback classique), donc contenait le son direct meme a 100 % wet. Corrige : la boucle recoit
+  entree + retour, la sortie n'est que le signal retarde ; wet a 100 % des 17 % de dosage. Verifie au clic : 0 en sortie
+  a l'instant du clic, premiere repetition au temps du delai.
+- 2026-12-09 : Gate 3, libre (classe `GateLibre`), demande de YoY apres avoir aime la Gate 1. Vitesse en Hz qui glisse
+  en 0,4 s, derive par bruit lisse seme, phase continue. Son ouverture est envoyee au visuel (pas devinable cote page).

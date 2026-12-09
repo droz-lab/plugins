@@ -70,6 +70,13 @@ const MOTIFS = {
       for (let r = S * 0.08, p = S * 0.05; r < S * 0.75; r += p * 2, p = Math.max(p * 0.9, S * 0.004)) { g.beginPath(); g.arc(C, C, r, a - larg, a + larg); g.arc(C, C, r + p, a + larg, a - larg, true); g.closePath(); g.fill(); }
     }
   },
+  gatelibre(g, S, C) { // anneaux ondules qui se croisent : un moire, rien n'est aligne sur une grille
+    for (let r0 = S * 0.1; r0 < S * 0.75; r0 += S * 0.022) {
+      g.beginPath();
+      for (let j = 0; j <= 180; j++) { const b = j / 180 * 2 * Math.PI, r = r0 * (1 + 0.06 * Math.sin(b * 7 + r0 / S * 40)); const x = C + Math.cos(b) * r, y = C + Math.sin(b) * r; j ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    }
+  },
   filtre(g, S, C, a, larg, zx, zy) { // cercles autour du coeur de la zone, qui se resserrent : une resonance
     for (let r = S * 0.25, k = 0; r > 1; r *= 0.86, k++) { g.beginPath(); g.arc(zx, zy, r, 0, 2 * Math.PI); g.stroke(); }
   },
@@ -183,6 +190,11 @@ class Visuel {
     let noir = 0, ouvert = 1;
     for (const id of ['gate', 'gate2']) {
       const i = idx(id), o = Visuel.gateOuvert(s[i], ppq);
+      noir = 1 - (1 - noir) * (1 - k[i] * (1 - o) * 0.92);
+      ouvert = Math.min(ouvert, 1 - k[i] * (1 - o));
+    }
+    { // Gate 3 : libre, son ouverture vient du moteur
+      const i = idx('gate3'), o = this.g3 === undefined ? 1 : this.g3;
       noir = 1 - (1 - noir) * (1 - k[i] * (1 - o) * 0.92);
       ouvert = Math.min(ouvert, 1 - k[i] * (1 - o));
     }

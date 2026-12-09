@@ -59,7 +59,7 @@ class Svf {
 }
 
 // ---------------------------------------------------------------------------------------------
-// La carte : 11 zones autour d'un centre propre. Certains effets sont la deux fois, regles autrement et places
+// La carte : 12 zones autour d'un centre propre. Certains effets sont la deux fois, regles autrement et places
 // ailleurs : ils n'ont pas les memes voisins, donc pas les memes melanges.
 // type = la classe d'effet ; teinte = indice dans les 8 couleurs de pistes de droz::ui (meme famille, meme teinte).
 const ZONES = [
@@ -69,6 +69,7 @@ const ZONES = [
   { id: 'delai', type: 'delai', nom: 'Delai', teinte: 2 },
   { id: 'stutter', type: 'stutter', nom: 'Stutter', teinte: 7 },
   { id: 'crush', type: 'crush', nom: 'Crush', teinte: 4 },
+  { id: 'gate3', type: 'gatelibre', nom: 'Gate 3', teinte: 6 },
   { id: 'stretch2', type: 'stretch', nom: 'Stretch 2', teinte: 0 },
   { id: 'disto', type: 'disto', nom: 'Disto', teinte: 3 },
   { id: 'gate2', type: 'gate', nom: 'Gate 2', teinte: 6 },
@@ -77,7 +78,7 @@ const ZONES = [
 ];
 ZONES.forEach((z, i) => { z.angle = 90 - i * 360 / ZONES.length; });
 // Ordre de la chaine : repetitions d'abord, puis couleur du son, puis decoupe rythmique a la fin.
-const ORDRE = ['stutter', 'stutter2', 'stretch', 'stretch2', 'disto', 'filtredisto', 'filtre', 'delai', 'crush', 'gate', 'gate2'];
+const ORDRE = ['stutter', 'stutter2', 'stretch', 'stretch2', 'disto', 'filtredisto', 'filtre', 'delai', 'crush', 'gate', 'gate2', 'gate3'];
 const Z = {}; ZONES.forEach((z, i) => { Z[z.id] = i; });
 
 // Le centre est propre. La distance au centre fait entrer l'effet (dosage), puis le pousse vers l'extreme
@@ -125,6 +126,10 @@ const REGLAGES = {
   gate: (u, b) => ({ division: cran([0.5, 0.25, 1 / 6, 0.125], b), motif: MOTIF_CODE[Math.round((u + 1) * 2)], duree: 0.5 }),
   // Gate 2 : regulier ; en tournant la vitesse, en profondeur les coups deviennent courts et secs
   gate2: (u, b) => ({ division: cran([1, 0.5, 1 / 3, 0.25, 1 / 6], u01(u)), motif: 0, duree: lin(0.6, 0.1, b) }),
+  // Gate 3 : libre (en Hz, pas au tempo). En tournant la vitesse, de 24 Hz (bourdonnement) a 1,2 Hz ; elle y glisse
+  // lentement (~0,4 s) : bouger le point fait des ralentissements et des accelerations organiques. En profondeur la
+  // vitesse se met a deriver toute seule (+/- 1 octave) et les coups raccourcissent.
+  gate3: (u, b) => ({ hz: expo(24, 1.2, u01(clamp(u * 1.5, -1, 1))), derive: b, duree: lin(0.6, 0.3, b) }),
   // Stutter : en profondeur la tranche raccourcit (le roulement accelere), en tournant chaque repetition monte ou descend
   stutter: (u, b) => ({ tranche: cran([0.5, 0.25, 0.125, 0.0625], b), hauteur: 1.5 * u, jeu: 1, chute: 0 }),
   // Stutter 2 : en tournant la tranche, en profondeur les repetitions se hachent et s'eteignent
@@ -154,6 +159,7 @@ const DECRIRE = {
   disto: (s) => `${FORMES[Math.min(2, Math.floor(s.caractere * 3))]}, ${sg(s.drive, ' dB')}`,
   filtredisto: (s) => `${hz(s.coupure)}, ${sg(s.drive, ' dB')}`,
   crush: (s) => `${s.bits.toFixed(1)} bits, ${hz(s.rate)}`,
+  gatelibre: (s) => `${s.hz.toFixed(1)} Hz, derive ${pc(s.derive)}`,
   delai: (s) => `${s.temps < 10 ? s.temps.toFixed(1) : Math.round(s.temps)} ms${s.temps < 25 ? ' (' + hz(1000 / s.temps) + ')' : ''}, feedback ${pc(s.feedback)}`,
 };
 const decrire = (i, s) => DECRIRE[ZONES[i].type](s);
@@ -388,17 +394,48 @@ class Delai {
       // le temps glisse en log (balayage sans marches), le feedback suit le dosage
       this.d = Math.exp(Math.log(this.d) + a * (Math.log(cible) - Math.log(this.d)));
       this.fb += a * (feedback * w - this.fb);
-      const comp = Math.sqrt(1 - this.fb * 0.95);
+      const comp = 0.5 + 0.5 * Math.sqrt(1 - this.fb * 0.95);
       const inL = L[i], inR = R[i];
       const dl = this.buf.read(0, this.t - this.d), dr = this.buf.read(1, this.t - this.d * 1.006);
       const fl = this.f[0].tick(dl, gh, 1.2), fr = this.f[1].tick(dr, gh, 1.2);
-      const yl = inL + this.fb * Math.tanh(fl), yr = inR + this.fb * Math.tanh(fr);
-      this.buf.write(this.t, yl, yr);
-      const wet = Math.min(1, w * 4);
-      L[i] = inL + (yl * comp - inL) * wet; R[i] = inR + (yr * comp - inR) * wet;
+      // la boucle recoit l'entree + le retour ; la SORTIE n'est que le signal retarde (100 % wet) :
+      // plus de son direct dedans, donc plus de phasing avec le sec
+      const sl = Math.tanh(fl), sr2 = Math.tanh(fr);
+      this.buf.write(this.t, inL + this.fb * sl, inR + this.fb * sr2);
+      const wet = smooth01(w * 6); // 100 % des qu'on entre dans la zone (dosage 17 %)
+      L[i] = inL + (sl * comp - inL) * wet; R[i] = inR + (sr2 * comp - inR) * wet;
       ++this.t;
     }
   }
+}
+
+/** Gate libre : un hachage en Hz, sans tempo. La vitesse glisse vers sa cible en ~0,4 s (on entend le hachage
+    ralentir ou accelerer quand on bouge) et peut deriver seule (bruit lisse seme, +/- 1 octave). Phase continue :
+    changer la vitesse ne fait jamais sauter le motif. Fronts adoucis (3 ms) : pas de clic. */
+class GateLibre {
+  constructor(sr) { this.sr = sr; this.reset(); }
+  reset() { this.ph = 0; this.v = 0; this.g = 1; this.t = 0; }
+  static bruit(x) { // bruit de valeur lisse, deterministe, -1..1
+    const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+    const a = hash01(Math.imul(i, 747796405) + 12345), b = hash01(Math.imul(i + 1, 747796405) + 12345);
+    return (a + (b - a) * u) * 2 - 1;
+  }
+  process(L, R, n, k, hz, derive, duree) {
+    const sr = this.sr, a = 1 - Math.exp(-1 / (0.4 * sr)), ag = Math.exp(-1 / (0.003 * sr));
+    if (this.v === 0) this.v = hz;
+    for (let i = 0; i < n; i++) {
+      this.v = Math.exp(Math.log(this.v) + a * (Math.log(hz) - Math.log(this.v)));
+      const d = Math.pow(2, derive * GateLibre.bruit(this.t / sr * 0.6));
+      this.ph += this.v * d / sr; if (this.ph >= 1) this.ph -= Math.floor(this.ph);
+      const target = this.ph < duree ? 1 : 0;
+      this.g = target + (this.g - target) * ag;
+      const gain = 1 - k[i] * (1 - this.g);
+      L[i] *= gain; R[i] *= gain;
+      ++this.t;
+    }
+  }
+  /** Ouverture actuelle (pour le visuel). */
+  ouverture() { return this.g; }
 }
 
 /** Crush : le coeur de CCB Crush (CrushProcessor.cpp) : anti-repliement dose, echantillonneur-bloqueur
@@ -467,7 +504,7 @@ class Gate {
 
 // ---------------------------------------------------------------------------------------------
 /** Le plugin entier : la chaine, la carte, le lissage, le niveau de securite. Aucune latence. */
-const CLASSES = { stretch: Stretch, stutter: Stutter, gate: Gate, filtre: Filtre, disto: Saturation, filtredisto: Disto, crush: Crush, delai: Delai };
+const CLASSES = { stretch: Stretch, stutter: Stutter, gate: Gate, filtre: Filtre, disto: Saturation, filtredisto: Disto, crush: Crush, delai: Delai, gatelibre: GateLibre };
 class DeriveEngine {
   constructor(sr) {
     this.sr = sr;
@@ -495,6 +532,8 @@ class DeriveEngine {
   dosages() { return this.kPrev; }
   /** Reglages actuels de chaque zone (pour l'affichage). */
   reglages() { return this.s; }
+  /** Ouverture de la Gate 3 (libre, le visuel ne peut pas la deviner). */
+  gate3() { return this.fx[Z.gate3].ouverture(); }
 
   process(inL, inR, outL, outR, n) {
     for (let s = 0; s < n; s += this.SUB) this.chunk(inL, inR, outL, outR, s, Math.min(this.SUB, n - s));
@@ -528,6 +567,7 @@ class DeriveEngine {
         case 'filtredisto': e.process(L, R, m, k, s.coupure, s.drive, s.reso); break;
         case 'crush': e.process(L, R, m, k, s.bits, s.rate); break;
         case 'delai': e.process(L, R, m, k, s.temps, s.feedback); break;
+        case 'gatelibre': e.process(L, R, m, k, s.hz, s.derive, s.duree); break;
       }
     }
     // mix, sortie, securite
@@ -621,7 +661,7 @@ if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor !== 
       const l = inp && inp[0] ? inp[0] : this.silence, r = inp && inp[1] ? inp[1] : l;
       this.e.process(l, r, out[0], out[1] || out[0], n);
       this.meter += n;
-      if (this.meter >= sampleRate / 30) { this.meter = 0; this.port.postMessage({ k: Array.from(this.e.dosages()), d: ZONES.map((z, i) => decrire(i, this.e.reglages()[i])), ppq: this.e.ppq }); }
+      if (this.meter >= sampleRate / 30) { this.meter = 0; this.port.postMessage({ k: Array.from(this.e.dosages()), d: ZONES.map((z, i) => decrire(i, this.e.reglages()[i])), ppq: this.e.ppq, g3: this.e.gate3() }); }
       return true;
     }
   }

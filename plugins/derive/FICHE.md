@@ -8,7 +8,7 @@ Etat : le son se cherche dans le prototype HTML (prototype/), le plugin JUCE sui
 
 ## Intention
 
-Un multi-effet de destruction joue a la main : un grand pad XY partage en 11 zones d'effets qui se fondent les unes dans les autres. Le pad contient tout : la position regle aussi chaque effet, rien a regler a cote. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
+Un multi-effet de destruction joue a la main : un grand pad XY partage en 12 zones d'effets qui se fondent les unes dans les autres. Le pad contient tout : la position regle aussi chaque effet, rien a regler a cote. On promene un point dessus et le son glitche en continu, d'un traitement a l'autre, sans saut. Le genre de son d'Infiltrator, mais sous les doigts, en compo comme en live.
 
 ## References d'ecoute
 
@@ -20,11 +20,11 @@ Un multi-effet de destruction joue a la main : un grand pad XY partage en 11 zon
 
 - Entree stereo (mono accepte).
 - Le point (X, Y) donne a chaque zone un dosage (0 a 1), un balayage et une profondeur : l'angle choisit l'effet, la distance fait entrer l'effet (plein a 0,20 du centre) puis le pousse vers l'extreme jusqu'au bord. Centre = son propre. Entre deux zones voisines, les deux effets jouent ensemble. Point lisse (30 ms), dosages en rampe par paquets de 32 echantillons.
-- Zones, dans le sens des aiguilles d'une montre depuis le haut : Stretch, Gate, Filtre, Delai, Stutter, Crush, Stretch 2, Disto, Gate 2, Filtre + Disto, Stutter 2. Les doubles sont regles autrement et ont d'autres voisins, donc d'autres melanges.
-- Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stutter 2 -> Stretch -> Stretch 2 -> Disto -> Filtre + Disto -> Filtre -> Delai -> Crush -> Gate -> Gate 2.
+- Zones, dans le sens des aiguilles d'une montre depuis le haut : Stretch, Gate, Filtre, Delai, Stutter, Crush, Gate 3, Stretch 2, Disto, Gate 2, Filtre + Disto, Stutter 2. Les doubles sont regles autrement et ont d'autres voisins, donc d'autres melanges.
+- Chaine, dans cet ordre, chaque effet neutre a dosage 0 : Stutter -> Stutter 2 -> Stretch -> Stretch 2 -> Disto -> Filtre + Disto -> Filtre -> Delai -> Crush -> Gate -> Gate 2 -> Gate 3.
 - Mix avec le son d'origine, Sortie, puis limiteur de securite (plafond doux a 0 dBFS, aucune valeur non finie).
 - Latence : nulle.
-- Cale au tempo : Stutter, Stretch et Gate suivent (le Delai est libre, en Hz) la position de l'hote. Position absente : horloge interne au tempo de l'hote, sinon 120.
+- Cale au tempo : Stutter, Stretch et Gate suivent (le Delai et la Gate 3 sont libres, en Hz) la position de l'hote. Position absente : horloge interne au tempo de l'hote, sinon 120.
 
 ## Reglages en facade
 
@@ -47,6 +47,7 @@ centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans l
 | Stretch | pas de capture 1/4 -> 1/32 | grain 6 Hz (repetitions) -> 300 Hz (note metallique) |
 | Stretch 2 | grain 8 Hz -> 140 Hz (repetitions graves -> bourdon) | pas de capture 1/8, 1/8T, 1/16, 1/16T, 1/32 |
 | Gate | division 1/8 -> 1/32 | motif : hasard, 7/16, regulier, 5/8, 3/8 |
+| Gate 3 (libre, en Hz) | la vitesse derive seule (+/- 1 octave), coups plus courts | vitesse 24 Hz -> 1,2 Hz, atteinte en glissant (~0,4 s) : ralentissements organiques |
 | Gate 2 (regulier) | coups de 60 % -> 10 % du pas, secs | division 1/4 -> 1/16T |
 | Stutter | tranche 1/8 -> 1/64 (le roulement accelere) | hauteur par repetition -1,5 -> +1,5 dt |
 | Stutter 2 | repetitions hachees (jouees 100 -> 35 %), qui s'eteignent et descendent | tranche 1/4 -> 1/16T |
@@ -74,7 +75,7 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Dela
 
 ## Qualite attendue
 
-- Delai : feedback sature dans la boucle (tanh) et coupe-haut a 9 kHz : il chante sans jamais s'emballer.
+- Delai : 100 % wet des 17 % de dosage, la sortie ne contient que le signal retarde (pas de phasing avec le sec). Feedback sature dans la boucle (tanh) et coupe-haut a 9 kHz : il chante sans jamais s'emballer.
 - Repliement : les deux Disto (tanh, repli) et le Crush en creent. Le crush le veut (c'est son son). Les Disto : SUPPOSE suréchantillonnage 2x dans le plugin, pas dans le prototype.
 - Charge : prototype a environ 1/14 du temps reel sur un coeur en JavaScript. Cible plugin : moins de 15 % d'un coeur.
 - Latence : nulle.
