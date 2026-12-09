@@ -146,43 +146,54 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
             if (k != courant)
                 emplacements[k].rempli = false;
     }
-    // Les reglages gouvernes : la valeur du preset, sinon le defaut.
+    // Les cases, notes imposees, retouches et la progression choisie d'avant : oubliees (relecture CE2 : sans cela, le
+    // meme preset sonnait autrement selon ce qui etait pose avant).
+    {
+        const juce::SpinLock::ScopedLockType v (verrouCases);
+        saisies = {};
+        parCases = {};
+        retouches = {};
+        historiqueNotes.clear();
+        choisie = {};
+    }
+    oublierAnnulationRetouche();
+    // Les reglages du morceau (ceux que range un emplacement) : la valeur du preset s'il la nomme, sinon le defaut.
+    const auto valeurDe = [&x] (juce::RangedAudioParameter& p, const juce::String& id)
+    {
+        float v = p.convertFrom0to1 (p.getDefaultValue());
+        for (const auto& w : x.poids)
+            if (w.first == id)
+                return static_cast<float> (w.second) / 100.0f;
+        for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+            if (id == compost_plugin::idsPoids[k])
+                return 0.0f; // un style que le preset ne nomme pas : eteint
+        for (const auto& r : x.reglages)
+            if (r.first == id)
+            {
+                float lu = v;
+                if (valeurReglageTexte (p, r.first.toRawUTF8(), r.second.toRawUTF8(), lu))
+                    v = lu;
+            }
+        return v;
+    };
+    juce::StringArray poses;
+    for (int k = 0; k < nbReglagesEmplacement; ++k)
+        poses.addIfNotAlreadyThere (idsEmplacement[k]);
     for (int k = 0; reglagesPrincipaux[k] != nullptr; ++k)
-        if (auto* p = apvts.getParameter (reglagesPrincipaux[k]))
-        {
-            float v = p->convertFrom0to1 (p->getDefaultValue());
-            for (const auto& r : x.reglages)
-                if (r.first == reglagesPrincipaux[k])
-                {
-                    float lu = v;
-                    if (valeurReglageTexte (*p, reglagesPrincipaux[k], r.second.toRawUTF8(), lu))
-                        v = lu;
-                }
-            geste (*p, v);
-        }
-    // Les poids : ceux du preset, les autres styles a 0.
-    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-        if (auto* p = apvts.getParameter (compost_plugin::idsPoids[k]))
-        {
-            float v = 0.0f;
-            for (const auto& w : x.poids)
-                if (w.first == compost_plugin::idsPoids[k])
-                    v = static_cast<float> (w.second) / 100.0f;
-            geste (*p, v);
-        }
+        poses.addIfNotAlreadyThere (reglagesPrincipaux[k]);
+    poses.removeString ("accords"); // la grille le pose
+    for (const auto& id : poses)
+        if (auto* p = apvts.getParameter (id))
+            geste (*p, valeurDe (*p, id));
     // Les roles coupes, les autres rendus.
     for (int k = 0; k < compost_plugin::nbRoles; ++k)
         if (auto* p = apvts.getParameter (juce::String ("muet_") + idsPortees[k]))
             geste (*p, (x.muets >> k) & 1 ? 1.0f : 0.0f);
-    {
-        const juce::ScopedLock v (verrouEmplacements);
-        idPrincipal = x.id;
-    }
     if (x.grille.isNotEmpty())
     {
         int position = 0;
         juce::String e;
-        if (! appliquerGrille (x.grille, e, position))
+        if (! appliquerGrilleEcrite (x.grille, e, position, false))
         {
             erreur = x.nom + " : " + e;
             synchroniserEmplacement();
@@ -190,6 +201,11 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
         }
     }
     synchroniserEmplacement(); // l'emplacement de la partie jouee garde le preset
+    {
+        const juce::ScopedLock v (verrouEmplacements);
+        idPrincipal = x.id;
+    }
+    nommerPresetCourant ({}); // le menu Preset ne nomme plus un preset d'avant
     erreur.clear();
     return true;
 }

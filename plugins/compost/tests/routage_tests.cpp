@@ -13242,10 +13242,16 @@ void etapeCE2()
             p.chef().attendre (20000);
             p.rafraichirTableAffichee();
             const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), juce::roundToInt (lire (p, "forme")));
-            if (f == nullptr || x.forme != juce::String (f->id) || p.grilleTexte().isEmpty())
+            const auto sansBlancs = [] (juce::String t) { return t.removeCharacters (" \t\r\n"); };
+            if (f == nullptr || x.forme != juce::String (f->id))
             {
                 ok = false;
-                e << "forme ou grille ";
+                e << "forme ";
+            }
+            if (sansBlancs (p.grilleTexte()) != sansBlancs (x.grille))
+            {
+                ok = false;
+                e << "grille [" << p.grilleTexte() << "] ";
             }
             if (! ok)
                 fautes << x.id << " (" << e << ") ";
@@ -13261,6 +13267,55 @@ void etapeCE2()
             motifAvant = lire (p, "motif");
         }
         verifier (poses == n, "etape CE2 : chaque preset principal se pose (reglages, poids, muets, forme, grille)", fautes);
+
+        // Relecture CE2 : la grille se lit en classique meme si l'affichage est en Moderne.
+        {
+            if (auto* c = p.apvts.getParameter ("chiffrage"))
+                c->setValueNotifyingHost (c->convertTo0to1 (1.0f));
+            int justes = 0;
+            for (int k = 0; k < n; ++k)
+            {
+                juce::String e;
+                const bool pose = p.poserPrincipal (k, e);
+                if (auto* c = p.apvts.getParameter ("chiffrage"))
+                    c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+                p.chef().attendre (20000);
+                p.rafraichirTableAffichee();
+                justes += pose && p.grilleTexte().removeCharacters (" ") == b[static_cast<size_t> (k)].grille.removeCharacters (" ") ? 1 : 0;
+                if (auto* c = p.apvts.getParameter ("chiffrage"))
+                    c->setValueNotifyingHost (c->convertTo0to1 (1.0f));
+            }
+            if (auto* c = p.apvts.getParameter ("chiffrage"))
+                c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+            verifier (justes == n, "etape CE2 : grilles lues en classique, Chiffrage moderne ou non", juce::String (justes) + " / " + juce::String (n));
+        }
+
+        // Relecture CE2 : le meme preset donne le meme morceau, quoi qu'il y ait eu avant (autre preset, graine, octaves,
+        // case imposee).
+        {
+            const int k = PluginProcessor::indicePrincipal ("banque-bossa");
+            PluginProcessor neuf, use;
+            juce::String e1, e2, e3;
+            neuf.poserPrincipal (k, e1);
+            use.poserPrincipal (PluginProcessor::indicePrincipal ("banque-techno"), e2);
+            for (const auto& r : { std::pair<const char*, float> { "graine", 77.0f }, { "arpege_octaves", 3.0f }, { "texture", 2.0f } })
+                if (auto* q = use.apvts.getParameter (r.first))
+                    q->setValueNotifyingHost (q->convertTo0to1 (r.second));
+            use.reglerCase (1, 0, 5);
+            use.poserPrincipal (k, e3);
+            juce::String ecarts;
+            for (int i = 0; i < PluginProcessor::nbReglagesEmplacement; ++i)
+                if (std::abs (lire (neuf, PluginProcessor::idsEmplacement[i]) - lire (use, PluginProcessor::idsEmplacement[i])) > 1.0e-4f)
+                    ecarts << PluginProcessor::idsEmplacement[i] << " ";
+            const bool memesCases = neuf.parCasesCourantes() == use.parCasesCourantes();
+            for (auto* q : { &neuf, &use })
+            {
+                q->chef().attendre (20000);
+                q->rafraichirTableAffichee();
+            }
+            verifier (ecarts.isEmpty() && memesCases && neuf.grilleTexte() == use.grilleTexte() && neuf.grilleTexte().isNotEmpty(),
+                      "etape CE2 : un preset principal donne le meme morceau quel que soit l'etat d'avant", ecarts);
+        }
         std::printf ("  MESURE etape CE2 : %d / %d presets poses ; entre deux crans voisins (%d) : style change %d, forme %d, motif "
                      "d'accords %d\n", poses, n, n - 1, styleChange, formeChange, motifChange);
 

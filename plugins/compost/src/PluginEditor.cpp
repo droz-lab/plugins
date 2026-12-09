@@ -1067,6 +1067,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                   "sien). Clic sur le titre, en haut au centre : tous les presets, classés par familles. "
                                   "Double-clic : le premier."));
         presets.setDoubleClickReturnValue (true, 1.0); // double-clic : le premier cran
+        presets.setScrollWheelEnabled (false); // relecture CE2 : un tour de molette ne pose pas un preset entier
         presets.onDragStart = [this] { presetsDeLUtilisateur = true; };
         presets.onDragEnd = [this]
         {
@@ -1336,7 +1337,14 @@ void PluginEditor::releverPresets()
 {
     // Etape CE2 : le curseur suit le preset principal pose (rien pendant que l'utilisateur le tient) ; le titre le nomme.
     const bool chef = valeur (processor, "mode") == 0;
-    const int k = PluginProcessor::indicePrincipal (processor.principalCourant());
+    const auto id = processor.principalCourant();
+    if (id != principalVu) // un autre preset (ou aucun) : le refus d'avant ne se montre plus
+    {
+        principalVu = id;
+        if (id.isNotEmpty())
+            messagePrincipal.clear();
+    }
+    const int k = PluginProcessor::indicePrincipal (id);
     const auto nom = chef && k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : juce::String ("Compost");
     if (titre.getButtonText() != nom)
     {

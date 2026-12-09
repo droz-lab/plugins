@@ -271,6 +271,7 @@ juce::String PluginProcessor::textePreset (const juce::String& nom, int portee, 
         for (int k = 0; reglagesInstance[k] != nullptr; ++k)
             if (auto* e = etat->getChildByAttribute ("id", reglagesInstance[k]))
                 etat->removeChildElement (e, true);
+        etat->removeAttribute ("principal"); // etape CE2 : un preset sauve est le sien, pas un preset principal
         racine.addChildElement (etat.release());
     }
     else if (portee >= 0 && portee < compost_plugin::nbRoles)

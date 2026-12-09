@@ -122,7 +122,7 @@
    "plage_tempo": null,
    "mesure": "12/8",
    "forme": "forme-blues",
-   "grille": "I7 | . | . | . | IV | . | I7 | . | V7 | IV | I7 | V7",
+   "grille": "I7 | % | % | % | IV | % | I7 | % | V7 | IV | I7 | V7",
    "reglages": {
     "poids": {
      "poids_blues": 100
@@ -158,6 +158,11 @@
     },
     {
      "quoi": "tempo 60, mi, basse marchante",
+     "niveau": "I",
+     "source": "claude-ce2"
+    },
+    {
+     "quoi": "sans le IV de la mesure 2 (quick change) : le cycle du plugin a 8 accords au plus",
      "niveau": "I",
      "source": "claude-ce2"
     }
@@ -668,7 +673,7 @@
    "plage_tempo": null,
    "mesure": "4/4",
    "forme": "forme-blues",
-   "grille": "I7 | . | . | . | IV | . | I7 | . | V7 | IV | I7 | V7",
+   "grille": "I7 | % | % | % | IV | % | I7 | % | V7 | IV | I7 | V7",
    "reglages": {
     "poids": {
      "poids_blues": 100
@@ -1396,7 +1401,7 @@
    ],
    "mesure": "4/4",
    "forme": "forme-blues",
-   "grille": "I7 | . | . | . | IV | . | I7 | . | V7 | IV | I7 | V7",
+   "grille": "I7 | % | % | % | IV | % | I7 | % | V7 | IV | I7 | V7",
    "reglages": {
     "poids": {
      "poids_blues": 100
@@ -1427,6 +1432,11 @@
     },
     {
      "quoi": "12 mesures en croches droites, basse fondamentale-quinte-octave",
+     "niveau": "I",
+     "source": "claude-ce2"
+    },
+    {
+     "quoi": "sans le IV de la mesure 2 (quick change) : le cycle du plugin a 8 accords au plus",
      "niveau": "I",
      "source": "claude-ce2"
     }

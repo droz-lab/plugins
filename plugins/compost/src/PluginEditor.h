@@ -1021,6 +1021,7 @@ private:
     juce::PopupMenu menuBanquePrincipale() const;
     void choisirPrincipal (int indice);
     juce::String messagePrincipal; // le refus du dernier preset principal (vide : aucun)
+    juce::String principalVu;      // le preset principal vu au dernier releve
     PanneauFlottant panneauPreset;
     juce::TextEditor nomPreset;
     Crans porteePreset;

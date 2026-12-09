@@ -127,6 +127,7 @@ public:
         aucun), sans rien changer, si elle ne se lit pas. Chef seulement ; fil de message. */
     juce::String grilleTexte() const;
     bool appliquerGrille (const juce::String& texte, juce::String& erreur, int& position);
+    bool appliquerGrilleEcrite (const juce::String& texte, juce::String& erreur, int& position, bool moderne); // CE2
     /** Etape BD (CHAINE-7.md) : la recette JSON du chef (src/Recette.cpp). "recetteTexte" : celle que le chef compose
         (compost_plugin::recetteDe), avec ce tempo et cette mesure (le transport de l'application) ; vide, avec le
         message, sur un pupitre ou si elle ne s'ecrit pas. "ouvrirRecette" : la recette, lue par le moteur, devient les
@@ -190,9 +191,11 @@ public:
         (recettes/banque/repertoire.json, embarque a part de la base) donne environ 45 presets principaux, chacun le jeu
         coherent d'une esthetique : poids du style, tonalite, sons, duree d'un accord, motif de chaque role (meme muet),
         roles coupes, forme et grille. Tries par cran du curseur Morceau (tempo croissant, puis l'ordre du grand menu).
-        "poserPrincipal" les pose comme des gestes (chef seulement), la forme, puis la grille sur la premiere partie ;
-        un reglage que le preset ne nomme pas parmi ceux qu'il gouverne reprend son defaut. Faux, avec le message, sur un
-        pupitre ou si la grille ne se lit pas. Le preset courant est garde dans l'etat ("principal", son identifiant
+        "poserPrincipal" pose la forme, puis les reglages du morceau comme des gestes (chef seulement : ceux que le preset
+        nomme, tout autre reglage d'emplacement a son defaut), vide les autres parties, les cases, notes imposees et
+        retouches, puis pose la grille (lue en classique) sur la premiere partie : le resultat ne depend pas de ce qui
+        etait la avant. Faux, avec le message, sur un pupitre (rien ne change) ou si la grille ne se lit pas (le reste est
+        deja pose, le preset n'est pas nomme). Le preset courant est garde dans l'etat ("principal", son identifiant
         stable). Fil de message ; rien dans processBlock. */
     struct Principal
     {

@@ -29,7 +29,7 @@ def preset(id_, nom, famille, esth, tempo, mesure, forme, grille, poids, ton, ga
 I = "claude-ce2"
 # Le blues en 7 accords (I7 sur 4 mesures, IV 2, I7 2, puis V7 IV I7 V7) : le cycle du plugin en tient 8 au plus, sans le
 # IV de la deuxieme mesure (quick change).
-BLUES = "I7 | . | . | . | IV | . | I7 | . | V7 | IV | I7 | V7"
+BLUES = "I7 | % | % | % | IV | % | I7 | % | V7 | IV | I7 | V7"  # "%" : la mesure d'avant (ecriture du plugin)
 NOUVEAUX = [
     # Classique
     preset("banque-classique-valse", "Valse", "savant", "Classique", 160, "3/4", "forme-rondo", "I | V7 | V7 | I",
@@ -191,6 +191,7 @@ def main():
                                    "niveau": "I", "source": I})
         if x["forme"] == "forme-blues" and x["grille"] != BLUES:
             x["grille"] = BLUES
+        if x["forme"] == "forme-blues" and not any("quick change" in l["quoi"] for l in x["liens"]):
             x["liens"].append({"quoi": "sans le IV de la mesure 2 (quick change) : le cycle du plugin a 8 accords au plus",
                                "niveau": "I", "source": I})
         if x["id"] in ("banque-goa", "banque-psytrance"):  # reponse 4 b de Fx

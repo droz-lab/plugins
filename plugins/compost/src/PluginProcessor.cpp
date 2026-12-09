@@ -1075,6 +1075,12 @@ juce::String PluginProcessor::grilleTexte() const
 
 bool PluginProcessor::appliquerGrille (const juce::String& texte, juce::String& erreur, int& position)
 {
+    return appliquerGrilleEcrite (texte, erreur, position, choix (pChiffrage, 1) == 1);
+}
+
+// Etape CE2 : la banque principale lit ses grilles en classique, quel que soit l'affichage choisi (Chiffrage).
+bool PluginProcessor::appliquerGrilleEcrite (const juce::String& texte, juce::String& erreur, int& position, bool moderne)
+{
     position = 0;
     compost_plugin::Reglages r;
     if (! reglagesDuChef (r))
@@ -1082,7 +1088,7 @@ bool PluginProcessor::appliquerGrille (const juce::String& texte, juce::String& 
         erreur = juce::String::fromUTF8 ("la grille s'écrit sur le chef");
         return false;
     }
-    const auto c = compost_plugin::lireGrilleCycle (compost_plugin::baseEmbarquee(), r, texte.toStdString(), choix (pChiffrage, 1) == 1);
+    const auto c = compost_plugin::lireGrilleCycle (compost_plugin::baseEmbarquee(), r, texte.toStdString(), moderne);
     if (! c)
     {
         erreur = juce::String::fromUTF8 (c.erreur.c_str());
