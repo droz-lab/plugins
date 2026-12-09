@@ -17,6 +17,7 @@ REPERTOIRE = os.path.join(COMPOST, "recettes", "banque", "repertoire.json")
 ESTHETIQUES = ["Pop rock", "Jazz", "Blues", "Latin et Bresil", "Folk et country", "Soul et funk", "Classique", "Electro",
                "Hip-hop", "Reggae", "Metal", "Punk", "Psytrance et Goa", "Techno", "Chillout et Downtempo"]
 ROLES = ["basse", "accords", "arpege", "melodie", "batterie", "nappe", "contrechant"]
+RANG = {"I": 0, "C": 1, "P": 2}  # un lien ne peut pas etre plus sur que sa source
 CHOIX = ["tonique", "sons", "duree_accord", "basse_jeu", "basse_approche", "arpege_ordre", "melodie_densite",
          "contrechant_jeu", "nappe_motif", "ternaire", "groove"]
 
@@ -27,7 +28,8 @@ def lire(chemin):
 
 
 def sans_commentaires(code):
-    return re.sub(r"//[^\n]*", "", code)
+    # Les "//" dans une chaine ne sont pas des commentaires.
+    return re.sub(r'("(?:\\.|[^"\\\n])*")|//[^\n]*', lambda m: m.group(1) or "", code)
 
 
 def tableau(code, nom):
@@ -84,6 +86,7 @@ def verifier():
     sources = r["sources"]
     familles = {f["id"] for f in r["familles"]}
     vus, crans, esth = set(), [], set()
+    comptes = {"P": 0, "C": 0, "I": 0}
     for s in sources.values():
         if s.get("niveau") not in ("P", "C", "I"):
             erreurs.append("source sans niveau P, C ou I : " + s.get("ref", "?")[:40])
@@ -100,10 +103,15 @@ def verifier():
             erreurs.append(n + " : forme absente de la base " + x["forme"])
         if not (20 <= x["tempo"] <= 400):
             erreurs.append(n + " : tempo hors bornes")
+        pl = x.get("plage_tempo")
+        if pl and not (pl[0] <= x["tempo"] <= pl[1]):
+            erreurs.append(n + " : tempo hors de sa plage sourcee")
         g = x["reglages"]
         for cle, v in g.items():
             if cle == "poids":
-                for w in v:
+                for w, val in v.items():
+                    if not (0 <= val <= 100):
+                        erreurs.append(n + " : poids hors de 0 a 100 " + w)
                     if w not in p["poids"]:
                         erreurs.append(n + " : poids de style inconnu " + w)
             elif cle not in p:
@@ -122,6 +130,9 @@ def verifier():
         for l in x["liens"]:
             if l["niveau"] not in ("P", "C", "I") or l["source"] not in sources:
                 erreurs.append(n + " : lien sans niveau ou source inconnue (" + l["quoi"][:30] + ")")
+            elif RANG[l["niveau"]] > RANG[sources[l["source"]]["niveau"]]:
+                erreurs.append(n + " : lien plus sur que sa source (" + l["quoi"][:30] + ")")
+            comptes[l["niveau"]] += 1
     if sorted(crans) != list(range(1, len(crans) + 1)):
         erreurs.append("crans du curseur Morceau : pas de 1 a N sans trou")
     for e in ESTHETIQUES:
@@ -129,8 +140,9 @@ def verifier():
             erreurs.append("esthetique absente : " + e)
     for e in erreurs:
         print("ERREUR " + e)
-    print("repertoire : %d presets, %d esthetiques, %d liens, %d erreurs" % (
-        len(r["presets"]), len(esth), sum(len(x["liens"]) for x in r["presets"]), len(erreurs)))
+    print("repertoire : %d presets, %d esthetiques, %d liens (%d P, %d C, %d I), %d erreurs" % (
+        len(r["presets"]), len(esth), sum(len(x["liens"]) for x in r["presets"]), comptes["P"], comptes["C"], comptes["I"],
+        len(erreurs)))
     return 1 if erreurs else 0
 
 
@@ -150,7 +162,7 @@ STYLES = {"poids_pop_rock": "rock-pop-folk", "poids_jazz": "style-jazz", "poids_
 
 
 def recette(x):
-    # Ce que le plugin poserait, ecrit en recette : une section qui repete la grille sur 8 mesures. La forme n'est pas
+    # Ce que le plugin poserait, ecrit en recette : une section qui repete la grille sur 8 mesures (12 pour le blues). La forme n'est pas
     # rendue (une recette n'a pas de forme du plugin) ; les roles muets sont absents (les accords, eux, sont toujours
     # exportes : le rendu les retire, canal 2).
     g = x["reglages"]
@@ -176,7 +188,7 @@ def recette(x):
         "styles": {STYLES[k]: v / 100 for k, v in g["poids"].items()}, "tempo": x["tempo"], "graine": 20261209,
         "mesure": x["mesure"],
         "harmonie": {"sons": 4 if g["sons"] == "Quatre sons" else 3, "motif": g["motif"]},
-        "sections": [{"nom": "A", "mesures": 8, "grille": x["grille"]}],
+        "sections": [{"nom": "A", "mesures": max(8, x["grille"].count("|") + 1), "grille": x["grille"]}],
         "roles": roles,
     }
     if g.get("ternaire") == "Ternaires":
