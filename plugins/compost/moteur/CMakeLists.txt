@@ -57,6 +57,7 @@ add_library(compost_moteur STATIC
   src/modulation.cpp
   src/critique.cpp
   src/messages.cpp
+  src/fx.cpp
   src/bend.cpp
   src/accordage.cpp
   src/grille.cpp
@@ -141,6 +142,7 @@ add_executable(compost_moteur_tests
   tests/contrechant_tests.cpp
   tests/grille_tests.cpp
   tests/retouche_tests.cpp
+  tests/fx_tests.cpp
   tests/essais.h)
 target_link_libraries(compost_moteur_tests PRIVATE compost::moteur)
 target_include_directories(compost_moteur_tests SYSTEM PRIVATE "${choc_SOURCE_DIR}")
