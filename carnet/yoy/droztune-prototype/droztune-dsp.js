@@ -317,6 +317,43 @@ function suivreNiveau(entree, sorties, fs) {
   return sorties;
 }
 
+// ---------- 4c. harmonies ----------
+// Intervalles en degres de la gamme : une tierce suit la gamme (majeure ou mineure selon la note).
+// Gammes a 7 notes : la gamme elle-meme. Pentatoniques et chromatique : la gamme a 7 notes parente.
+const INTERVALLES = [
+  { degre: -7, nom: 'Octave dessous' }, { degre: -5, nom: 'Sixte dessous' }, { degre: -4, nom: 'Quinte dessous' },
+  { degre: -3, nom: 'Quarte dessous' }, { degre: -2, nom: 'Tierce dessous' }, { degre: 0, nom: 'Unisson (doublage)' },
+  { degre: 2, nom: 'Tierce' }, { degre: 3, nom: 'Quarte' }, { degre: 4, nom: 'Quinte' }, { degre: 5, nom: 'Sixte' }, { degre: 7, nom: 'Octave' },
+];
+function masqueHarmonie(p) {
+  const m = masqueGamme(p);
+  if (m.filter(Boolean).length === 7) return m;
+  const parent = p.gamme === 'pentaMin' || p.gamme === 'mineur' || p.gamme === 'mineurH' ? 'mineur' : 'majeur';
+  return masqueGamme({ gamme: parent, tonique: p.tonique });
+}
+function noteHarmonie(note, degre, dans) {
+  let q = note, n = Math.abs(degre); const s = Math.sign(degre);
+  if (!dans[((q % 12) + 12) % 12]) { // note hors de la gamme parente : on part de la plus proche en dessous
+    while (!dans[((q % 12) + 12) % 12]) q--;
+  }
+  while (n > 0) { q += s; if (dans[((q % 12) + 12) % 12]) n--; }
+  return q + (note - Math.round(note));
+}
+// Derive lente et deterministe (somme de sinus a frequences non liees), entre -1 et 1
+function derive(t, graine) { return (Math.sin(2 * Math.PI * (0.31 + 0.07 * graine) * t + graine * 1.7) + 0.6 * Math.sin(2 * Math.PI * (0.53 + 0.05 * graine) * t + graine * 2.9)) / 1.6; }
+// Courbe de correction d'une voix d'harmonie : correction principale + ecart d'intervalle + derive "humaine"
+function courbeHarmonie(an, cr, p, h, graine) {
+  const nT = cr.corr.length, dt = an.hop / an.fs, dans = masqueHarmonie(p), transpo = p.transpo || 0;
+  const out = new Float32Array(nT), a = Math.exp(-dt / 0.012), hum = Math.max(0, h.humain || 0) / 100;
+  let ecart = 0, ecartL = 0, init = false;
+  for (let k = 0; k < nT; k++) {
+    if (cr.cible[k]) { const note = cr.cible[k] - transpo; ecart = noteHarmonie(note, h.degre | 0, dans) - note; if (!init) { ecartL = ecart; init = true; } }
+    ecartL = a * ecartL + (1 - a) * ecart;
+    out[k] = cr.corr[k] + ecartL + hum * 0.1 * derive(k * dt, graine);   // jusqu'a +-10 cents
+  }
+  return out;
+}
+
 // ---------- 5. securite de sortie ----------
 function limiter(canaux) {
   for (const x of canaux) for (let i = 0; i < x.length; i++) {
@@ -357,7 +394,13 @@ function preparer(canaux, fs) {
 function rendre(prep, p) {
   const cr = corriger(prep.an, p);
   const out = limiter(suivreNiveau(prep.canaux, psola(prep.canaux, prep.fs, prep.mk, cr.corr, prep.an.hop, p.formant || 0), prep.fs));
-  return { canaux: out, courbe: cr };
+  // harmonies : voix mono, avant mixage (volume, pan, filtre, EQ, reverbe se font a l'ecoute)
+  const harmonies = (p.harmonies || []).map((h, i) => {
+    if (!h || !h.on) return null;
+    const c = courbeHarmonie(prep.an, cr, p, h, i + 1);
+    return limiter(suivreNiveau([prep.mono], psola([prep.mono], prep.fs, prep.mk, c, prep.an.hop, h.formant || 0), prep.fs))[0];
+  });
+  return { canaux: out, courbe: cr, harmonies };
 }
 
 // ---------- WAV ----------
@@ -372,7 +415,7 @@ function wav(canaux, fs) {
   return buf;
 }
 
-const api = { suivreNiveau, masqueGamme, NOTES, NOTES_FR, GAMMES, PARAMS, midiDeHz, hzDeMidi, nomNote, analyser, marquer, corriger, psola, limiter, devinerTonalite, preparer, rendre, wav };
+const api = { INTERVALLES, masqueHarmonie, noteHarmonie, courbeHarmonie, suivreNiveau, masqueGamme, NOTES, NOTES_FR, GAMMES, PARAMS, midiDeHz, hzDeMidi, nomNote, analyser, marquer, corriger, psola, limiter, devinerTonalite, preparer, rendre, wav };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.DrozTune = api;
 })(typeof self !== 'undefined' ? self : this);
 
@@ -389,7 +432,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && s
         self.postMessage({ type: 'pret', hop: prep.an.hop, f0: prep.an.f0, rms: prep.an.rms, tonalite: ton });
       } else if (m.type === 'rendre' && prep) {
         const r = D.rendre(prep, m.params);
-        self.postMessage({ type: 'rendu', id: m.id, canaux: r.canaux, sortie: r.courbe.sortie, cible: r.courbe.cible }, r.canaux.map((c) => c.buffer));
+        const hs = r.harmonies.filter(Boolean);
+        self.postMessage({ type: 'rendu', id: m.id, canaux: r.canaux, harmonies: r.harmonies, sortie: r.courbe.sortie, cible: r.courbe.cible }, r.canaux.concat(hs).map((c) => c.buffer));
       }
     } catch (err) { self.postMessage({ type: 'erreur', message: String(err && err.message || err) }); }
   };

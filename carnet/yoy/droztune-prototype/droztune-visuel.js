@@ -1,138 +1,86 @@
-// DrozTune : le visuel. Meme charte que Derive : fond noir, geometries en traits fins, fractale qui tourne
-// au centre, orange pour ce qui joue.
-// La roue : les 12 notes en couronne (Do en haut, sens horaire), chaque secteur sa geometrie, allumee si la
-// note est dans la gamme. Une spirale des octaves y trace la voix : blanc = la voix d'origine, orange = la voix
-// corrigee. Au centre, la fractale a autant de cotes que la gamme a de notes ; elle se tord quand la voix est
-// fausse et s'aligne en etoile nette quand elle est juste.
-// La frise : la hauteur dans le temps, lignes des notes de la gamme, blanc = origine, orange = sortie.
-// Ce fichier decrit le visuel du futur plugin (classe Visual de droz::ui).
+// DrozTune : dessins de la facade (futur droz::ui::Visual et composants du plugin).
+// Ton de Derive : fond noir, traits fins, geometrie discrete ; orange = ce qui joue. Couleurs de pistes de la charte
+// pour distinguer les voix d'harmonie (un trait, un point), jamais en fond.
 (function (G) {
 'use strict';
 const D = G.DrozTune;
-const TRAIT = 'rgba(236,239,241,', ORANGE = 'rgba(255,91,31,';
-const angleNote = (pc) => -Math.PI / 2 + pc * Math.PI / 6;   // angle ecran
+const C = { bg: '#0e0f11', fond: '#0a0b0d', panel: '#22262b', line: '#3a4047', dim: '#8e979f', text: '#eceff1', accent: '#ff5b1f' };
+const PISTES = ['#ff5b1f', '#4fb8e8', '#9ccf63', '#e8c547'];
+const TRAIT = 'rgba(236,239,241,';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const alpha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };
 
 // ---------------------------------------------------------------------------------------------
-// Fond de la roue (repeint quand la gamme change)
-const MOTIFS = [
-  (g, S, C, a, l) => { for (let k = -20; k <= 20; k++) { const b = a + k * l / 40; g.beginPath(); g.moveTo(C + Math.cos(b) * S * 0.09, C + Math.sin(b) * S * 0.09); g.lineTo(C + Math.cos(b) * S, C + Math.sin(b) * S); g.stroke(); } },
-  (g, S, C, a, l) => { for (let r = S * 0.09, p = S * 0.03; r < S * 0.75; r += p, p = Math.max(p * 0.92, S * 0.004)) { g.beginPath(); g.arc(C, C, r, a - l, a + l); g.stroke(); } },
-  (g, S, C, a, l, zx, zy) => { for (let r = S * 0.2; r > 1; r *= 0.85) { g.beginPath(); g.arc(zx, zy, r, 0, 2 * Math.PI); g.stroke(); } },
-  (g, S, C, a, l, zx, zy) => { for (let k = 0, r = S * 0.24; k < 24 && r > 1; k++, r *= 0.87) { g.beginPath(); for (let j = 0; j <= 3; j++) { const b = a + k * 0.23 + j * 2 * Math.PI / 3; const x = zx + Math.cos(b) * r, y = zy + Math.sin(b) * r; j ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } },
-  (g, S, C, a, l, zx, zy) => { for (let bras = 0; bras < 5; bras++) { g.beginPath(); for (let j = 0; j < 400; j++) { const th = j * 0.05, r = S * 0.004 * Math.exp(0.2 * th); if (r > S * 0.25) break; const b = th + bras * 2 * Math.PI / 5; const x = zx + Math.cos(b) * r, y = zy + Math.sin(b) * r; j ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } },
-  (g, S, C, a, l) => { for (let r0 = S * 0.1; r0 < S * 0.75; r0 += S * 0.03) { g.beginPath(); for (let j = 0; j <= 40; j++) { const b = a - l + j * l * 2 / 40, r = r0 * (1 + 0.05 * Math.sin(j * 1.2 + r0 / S * 30)); const x = C + Math.cos(b) * r, y = C + Math.sin(b) * r; j ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } },
-];
-
-function peindreRoue(px, dpr, tonique, gamme) {
-  const c = document.createElement('canvas'); c.width = c.height = px;
-  const g = c.getContext('2d'), S = px, C = S / 2, l = Math.PI / 12, lw = Math.max(1, dpr);
-  const deg = (D.GAMMES[gamme] || D.GAMMES.chromatique).deg, dans = new Array(12).fill(false);
-  deg.forEach((d) => { dans[(d + tonique) % 12] = true; });
-  g.fillStyle = '#0a0b0d'; g.fillRect(0, 0, S, S);
-  for (let pc = 0; pc < 12; pc++) {
-    const a = angleNote(pc);
-    g.save(); g.beginPath(); g.moveTo(C, C); g.arc(C, C, S, a - l, a + l); g.closePath(); g.clip();
-    g.lineWidth = lw; g.strokeStyle = TRAIT + (dans[pc] ? (pc === tonique ? '.24)' : '.15)') : '.045)');
-    MOTIFS[pc % MOTIFS.length](g, S, C, a, l, C + Math.cos(a) * S * 0.3, C + Math.sin(a) * S * 0.3);
-    g.restore();
-  }
-  g.strokeStyle = TRAIT + '.2)'; g.lineWidth = lw;
-  for (let pc = 0; pc < 12; pc++) { const a = angleNote(pc) + l; g.beginPath(); g.moveTo(C + Math.cos(a) * S * 0.07, C + Math.sin(a) * S * 0.07); g.lineTo(C + Math.cos(a) * S, C + Math.sin(a) * S); g.stroke(); }
-  let r = g.createRadialGradient(C, C, 0, C, C, S * 0.2);
-  r.addColorStop(0, 'rgba(10,11,13,1)'); r.addColorStop(0.5, 'rgba(10,11,13,.95)'); r.addColorStop(1, 'rgba(10,11,13,0)');
-  g.fillStyle = r; g.fillRect(0, 0, S, S);
-  r = g.createRadialGradient(C, C, S * 0.44, C, C, S * 0.75);
-  r.addColorStop(0, 'rgba(10,11,13,0)'); r.addColorStop(1, 'rgba(10,11,13,.85)');
-  g.fillStyle = r; g.fillRect(0, 0, S, S);
-  return { c, dans };
-}
-
-// position sur la spirale : angle = note, rayon = octave (dans la tessiture du fichier)
-function surSpirale(m, S, bas, haut) {
-  const u = clamp((m - bas) / Math.max(1, haut - bas), 0, 1), r = S * (0.17 + 0.25 * u), a = angleNote(((m % 12) + 12) % 12);
-  return [S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r];
-}
-
-/** etat = { S, dpr, t, fond, dans, tonique, nDeg, bas, haut, brut: [midi...], sortie: [midi...] (traine, la plus recente en dernier),
-            ecart (demi-tons, voix - note), niveau, cible (midi ou null), joue, traite } */
-function rendreRoue(g, e) {
-  const S = e.S, C = S / 2, dpr = e.dpr;
-  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(e.fond, 0, 0);
-  // fractale : cotes = notes de la gamme ; torsion = justesse
-  const faux = clamp(Math.abs(e.ecart || 0) * 2, 0, 1), cotes = Math.max(3, e.nDeg);
-  const rot = (e.cible != null ? angleNote(((Math.round(e.cible) % 12) + 12) % 12) + Math.PI / 2 : 0) + e.t * 0.08;
-  const torsion = 0.03 + faux * 0.45 * Math.sin(e.t * 1.3), souffle = 1 + e.niveau * 1.5;
+// Jauge de correction : arc de -50 a +50 cents. Aiguille blanche = ecart de la voix a la note ; arc orange = la
+// correction appliquee. Au centre, la note visee en grand. En fond, une geometrie fine qui tourne lentement :
+// polygones emboites a autant de cotes que la gamme a de notes ; ils se resserrent quand la voix est juste.
+function rendreJauge(g, W, H, dpr, e) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.64, R = Math.min(W * 0.42, H * 0.56);
+  // geometrie de fond
+  const n = Math.max(3, e.nDeg), faux = clamp(Math.abs(e.ecart) / 50, 0, 1);
   g.lineWidth = Math.max(1, dpr);
-  for (let j = 0; j < 30; j++) {
-    const r = S * 0.155 * Math.pow(0.9, j) * souffle;
-    if (r < 2) break;
-    g.strokeStyle = j % 3 === 0 && e.joue ? ORANGE + (0.15 + 0.55 * (1 - faux) * (1 - j / 30)).toFixed(3) + ')' : TRAIT + (0.06 + 0.12 * (1 - j / 30)).toFixed(3) + ')';
+  for (let j = 0; j < 14; j++) {
+    const r = R * 0.95 * Math.pow(0.86 + 0.05 * faux, j);
+    g.strokeStyle = TRAIT + (0.035 + 0.05 * (1 - j / 14)).toFixed(3) + ')';
     g.beginPath();
-    for (let q = 0; q <= cotes; q++) { const b = rot * (j % 2 ? -1 : 1) + j * torsion + q * 2 * Math.PI / cotes; const x = C + Math.cos(b) * r, y = C + Math.sin(b) * r; q ? g.lineTo(x, y) : g.moveTo(x, y); }
+    for (let q = 0; q <= n; q++) { const b = e.t * 0.05 * (j % 2 ? -1 : 1) + j * (0.04 + 0.25 * faux) + q * 2 * Math.PI / n; const x = cx + Math.cos(b) * r, y = cy + Math.sin(b) * r; q ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke();
   }
-  // guide de la spirale
-  g.strokeStyle = TRAIT + '.14)'; g.lineWidth = Math.max(1, dpr); g.setLineDash([2 * dpr, 4 * dpr]); g.beginPath();
-  for (let m = e.bas, i = 0; m <= e.haut; m += 0.1, i++) { const [x, y] = surSpirale(m, S, e.bas, e.haut); i ? g.lineTo(x, y) : g.moveTo(x, y); }
-  g.stroke(); g.setLineDash([]);
-  // noms des notes
-  g.font = '400 ' + Math.round(Math.max(10, S / 44)) + 'px "Lexend Exa", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const pcCible = e.cible != null ? ((Math.round(e.cible) % 12) + 12) % 12 : -1;
-  for (let pc = 0; pc < 12; pc++) {
-    const a = angleNote(pc), x = C + Math.cos(a) * S * 0.455, y = C + Math.sin(a) * S * 0.455;
-    g.fillStyle = pc === pcCible && e.joue ? '#ff5b1f' : e.dans[pc] ? '#eceff1' : 'rgba(142,151,159,.45)';
-    g.fillText(D.NOTES_FR[pc].toUpperCase(), x, y);
+  // graduations
+  const a0 = Math.PI * 1.15, a1 = Math.PI * 1.85, ang = (ct) => a0 + (clamp(ct, -50, 50) + 50) / 100 * (a1 - a0);
+  g.strokeStyle = C.line; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(cx, cy, R, a0, a1); g.stroke();
+  for (let ct = -50; ct <= 50; ct += 5) {
+    const a = ang(ct), l = ct % 25 === 0 ? 14 : ct % 10 === 0 ? 9 : 5;
+    g.strokeStyle = ct === 0 ? TRAIT + '.9)' : TRAIT + (ct % 25 === 0 ? '.5)' : '.22)'); g.lineWidth = Math.max(1, dpr);
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 6 * dpr), cy + Math.sin(a) * (R - 6 * dpr)); g.lineTo(cx + Math.cos(a) * (R - (6 + l) * dpr), cy + Math.sin(a) * (R - (6 + l) * dpr)); g.stroke();
   }
-  // traines
-  const traine = (pts, coul, larg) => {
-    g.lineWidth = larg * dpr; let prev = null;
-    for (let i = 0; i < pts.length; i++) {
-      const m = pts[i];
-      if (!m) { prev = null; continue; }
-      const p = surSpirale(m, S, e.bas, e.haut);
-      if (prev && Math.abs(pts[i - 1] - m) < 3) { g.strokeStyle = coul + (0.08 + 0.8 * i / pts.length).toFixed(3) + ')'; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(p[0], p[1]); g.stroke(); }
-      prev = p;
-    }
-  };
-  traine(e.brut, TRAIT, 1.5);
-  traine(e.sortie, ORANGE, 2);
-  const b = e.brut[e.brut.length - 1], s = e.sortie[e.sortie.length - 1];
-  if (b && s) {
-    const pb = surSpirale(b, S, e.bas, e.haut), ps = surSpirale(s, S, e.bas, e.haut);
-    g.strokeStyle = TRAIT + '.5)'; g.lineWidth = Math.max(1, dpr); g.setLineDash([3 * dpr, 3 * dpr]);
-    g.beginPath(); g.moveTo(pb[0], pb[1]); g.lineTo(ps[0], ps[1]); g.stroke(); g.setLineDash([]);
-    g.fillStyle = e.traite ? 'rgba(236,239,241,.7)' : '#eceff1'; g.beginPath(); g.arc(pb[0], pb[1], (e.traite ? 3.5 : 5.5) * dpr, 0, 2 * Math.PI); g.fill();
-    g.fillStyle = '#ff5b1f'; g.beginPath(); g.arc(ps[0], ps[1], (e.traite ? 6 : 3.5) * dpr, 0, 2 * Math.PI); g.fill();
-    if (e.traite) { g.strokeStyle = '#ff5b1f'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(ps[0], ps[1], (10 + 20 * e.niveau) * dpr, 0, 2 * Math.PI); g.stroke(); }
+  g.font = '400 ' + Math.round(10 * dpr) + 'px "Hanken Grotesk", sans-serif'; g.fillStyle = C.dim; g.textAlign = 'center'; g.textBaseline = 'middle';
+  [[-50, '-50'], [0, '0'], [50, '+50']].forEach(([ct, s]) => { const a = ang(ct); g.fillText(s, cx + Math.cos(a) * (R + 14 * dpr), cy + Math.sin(a) * (R + 14 * dpr)); });
+  if (e.actif) {
+    // correction : arc orange de 0 a la correction
+    const c = clamp(e.correction, -50, 50);
+    g.strokeStyle = C.accent; g.lineWidth = 4 * dpr; g.lineCap = 'butt';
+    g.beginPath(); c >= 0 ? g.arc(cx, cy, R, ang(0), ang(c)) : g.arc(cx, cy, R, ang(c), ang(0)); g.stroke();
+    // aiguille : ecart de la voix
+    const a = ang(e.ecart);
+    g.strokeStyle = C.text; g.lineWidth = 2 * dpr; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.5, cy + Math.sin(a) * R * 0.5); g.lineTo(cx + Math.cos(a) * (R - 4 * dpr), cy + Math.sin(a) * (R - 4 * dpr)); g.stroke();
+    g.lineCap = 'butt';
   }
+  // note
+  g.fillStyle = e.actif ? C.text : C.dim; g.font = '400 ' + Math.round(Math.min(46, R * 0.34) * dpr / dpr) + 'px "Lexend Exa", sans-serif';
+  g.fillText(e.note || '-', cx, cy - R * 0.12);
+  g.font = '400 ' + Math.round(11 * dpr) + 'px "Lexend Exa", sans-serif'; g.fillStyle = C.dim;
+  g.fillText(e.actif ? 'VOIX ' + (e.ecart > 0 ? '+' : '') + Math.round(e.ecart) + ' CT   CORRECTION ' + (e.correction > 0 ? '+' : '') + Math.round(e.correction) + ' CT' : 'EN ATTENTE DE VOIX', cx, cy + R * 0.2);
 }
 
 // ---------------------------------------------------------------------------------------------
-// La frise : hauteur dans le temps. d = { hop, fs, brut: Float32Array midi (0 = rien), sortie, rms, duree, dans, tonique }
-// vue = { t0, t1 } secondes ; pos = tete de lecture (s). Renvoie la zone de l'apercu (pour les clics).
+// Frise : hauteur dans le temps. d = { hop, fs, brut, sortie, harm: [Float32Array|null x3], rms, duree, dans, tonique, bas, haut }
 function rendreFrise(g, W, H, dpr, d, vue, pos) {
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = '#0a0b0d'; g.fillRect(0, 0, W, H);
-  const hA = Math.round(30 * dpr), hP = H - hA - 6 * dpr, gauche = Math.round(44 * dpr);
-  if (!d) return { hA, hP };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  const hA = Math.round(26 * dpr), hP = H - hA - 4 * dpr, gauche = Math.round(40 * dpr);
+  if (!d) {
+    g.fillStyle = C.dim; g.font = '400 ' + Math.round(13 * dpr) + 'px "Hanken Grotesk", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('Depose une prise de voix seche sur la page, ou appuie sur Fichier.', W / 2, H / 2);
+    return { hA, hP, gauche };
+  }
   const tX = (t) => gauche + (t - vue.t0) / (vue.t1 - vue.t0) * (W - gauche);
-  // tessiture visible
   let lo = 200, hi = -200;
   const k0 = Math.max(0, Math.floor(vue.t0 * d.fs / d.hop)), k1 = Math.min(d.brut.length - 1, Math.ceil(vue.t1 * d.fs / d.hop));
-  for (let k = k0; k <= k1; k++) { const m = d.brut[k]; if (m) { lo = Math.min(lo, m, d.sortie[k] || m); hi = Math.max(hi, m, d.sortie[k] || m); } }
+  const courbes = [d.brut, d.sortie].concat(d.harm.filter(Boolean));
+  for (let k = k0; k <= k1; k++) for (const a of courbes) { const m = a[k]; if (m) { lo = Math.min(lo, m); hi = Math.max(hi, m); } }
   if (lo > hi) { lo = d.bas; hi = d.haut; }
-  lo = Math.floor(lo) - 2; hi = Math.ceil(hi) + 2; if (hi - lo < 8) { const c = (hi + lo) / 2; lo = Math.floor(c - 4); hi = Math.ceil(c + 4); }
-  const marge = 10 * dpr, mY = (m) => hP - marge - (m - lo) / (hi - lo) * (hP - 2 * marge);
+  lo = Math.floor(lo) - 1; hi = Math.ceil(hi) + 1; if (hi - lo < 8) { const c = (hi + lo) / 2; lo = Math.floor(c - 4); hi = Math.ceil(c + 4); }
+  const marge = 8 * dpr, mY = (m) => hP - marge - (m - lo) / (hi - lo) * (hP - 2 * marge);
   g.font = '400 ' + Math.round(10 * dpr) + 'px "Hanken Grotesk", sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
-  const pas = Math.max(1, Math.ceil(12 * dpr / (hP / (hi - lo))));
+  const pas = Math.max(1, Math.ceil(12 * dpr / ((hP - 2 * marge) / (hi - lo))));
   for (let m = lo; m <= hi; m++) {
     const pc = ((m % 12) + 12) % 12, y = Math.round(mY(m)) + 0.5;
-    g.strokeStyle = d.dans[pc] ? TRAIT + (pc === d.tonique ? '.28)' : '.16)') : TRAIT + '.05)'; g.lineWidth = 1;
+    g.strokeStyle = d.dans[pc] ? TRAIT + (pc === d.tonique ? '.26)' : '.13)') : TRAIT + '.04)'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(gauche, y); g.lineTo(W, y); g.stroke();
-    if (d.dans[pc] && (m - lo) % pas === 0) { g.fillStyle = pc === d.tonique ? '#eceff1' : '#8e979f'; g.fillText(D.nomNote(m), gauche - 6 * dpr, y); }
+    if (d.dans[pc] && (m - lo) % pas === 0) { g.fillStyle = pc === d.tonique ? C.text : C.dim; g.fillText(D.nomNote(m), gauche - 6 * dpr, y); }
   }
-  // courbes
   const courbe = (arr, coul, lw) => {
     g.strokeStyle = coul; g.lineWidth = lw * dpr; g.lineJoin = 'round'; g.beginPath(); let on = false, prev = 0;
     const step = Math.max(1, Math.floor((k1 - k0) / (W - gauche)));
@@ -144,22 +92,89 @@ function rendreFrise(g, W, H, dpr, d, vue, pos) {
     }
     g.stroke();
   };
-  courbe(d.brut, TRAIT + '.7)', 1.5);
-  courbe(d.sortie, '#ff5b1f', 2);
-  // tete de lecture
+  d.harm.forEach((a, i) => { if (a) courbe(a, alpha(PISTES[i + 1], 0.85), 1.5); });
+  courbe(d.brut, TRAIT + '.6)', 1.5);
+  courbe(d.sortie, C.accent, 2);
   const xp = tX(pos);
-  if (xp >= gauche) { g.strokeStyle = '#ff5b1f'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(xp, 0); g.lineTo(xp, hP); g.stroke(); }
-  // apercu de tout le fichier : enveloppe, fenetre visible, tete
+  if (xp >= gauche) { g.strokeStyle = C.accent; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(xp, 0); g.lineTo(xp, hP); g.stroke(); }
   const yA = H - hA;
   g.fillStyle = '#16181b'; g.fillRect(0, yA, W, hA);
-  g.fillStyle = TRAIT + '.35)';
+  g.fillStyle = TRAIT + '.32)';
   const n = d.rms.length; let mx = 1e-9; for (let k = 0; k < n; k++) mx = Math.max(mx, d.rms[k]);
   for (let x = 0; x < W; x += Math.max(1, dpr)) { const k = Math.floor(x / W * n), h = Math.sqrt(d.rms[k] / mx) * (hA - 6 * dpr); g.fillRect(x, yA + (hA - h) / 2, Math.max(1, dpr), h); }
   g.strokeStyle = TRAIT + '.6)'; g.lineWidth = Math.max(1, dpr);
   g.strokeRect(vue.t0 / d.duree * W + 0.5, yA + 0.5, Math.max(2, (vue.t1 - vue.t0) / d.duree * W) - 1, hA - 1);
-  g.fillStyle = '#ff5b1f'; g.fillRect(pos / d.duree * W - dpr, yA, 2 * dpr, hA);
+  g.fillStyle = C.accent; g.fillRect(pos / d.duree * W - dpr, yA, 2 * dpr, hA);
   return { hA, hP, gauche };
 }
 
-G.DrozTuneVisuel = { peindreRoue, rendreRoue, rendreFrise, surSpirale };
+// ---------------------------------------------------------------------------------------------
+// Filtre de voix en miniature (repris de LaneFilterMini, CCB Granular) : coupe-bas et coupe-haut 24 dB/oct, deux
+// noeuds a tirer horizontalement, double-clic = grand ouvert. Courbe ecrasee sur ~36 dB.
+const fX = (hz, W, dpr) => 4 * dpr + (W - 8 * dpr) * Math.log(clamp(hz, 20, 20000) / 20) / Math.log(1000);
+const fHz = (x, W, dpr) => 20 * Math.pow(1000, clamp((x - 4 * dpr) / (W - 8 * dpr), 0, 1));
+function rendreFiltre(g, W, H, dpr, lo, hi, coul, survol) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  const top = 6 * dpr, bas = H - 3 * dpr;
+  g.beginPath();
+  for (let x = 2 * dpr; x <= W - 2 * dpr; x += dpr) {
+    const f = fHz(x, W, dpr), rl = f / Math.max(1, lo), rh = Math.max(1, hi) / f;
+    const db = -10 * Math.log10(1 + Math.pow(rl, -8)) - 10 * Math.log10(1 + Math.pow(rh, -8));
+    const y = clamp(top + (-db / 36) * (bas - top), top, bas);
+    x === 2 * dpr ? g.moveTo(x, y) : g.lineTo(x, y);
+  }
+  g.strokeStyle = coul; g.lineWidth = 1.5 * dpr; g.stroke();
+  g.lineTo(W - 2 * dpr, bas); g.lineTo(2 * dpr, bas); g.closePath(); g.fillStyle = alpha(coul.startsWith('#') ? coul : '#ff5b1f', 0.1); g.fill();
+  [lo, hi].forEach((hz, i) => {
+    const x = fX(hz, W, dpr);
+    g.beginPath(); g.arc(x, top + 2 * dpr, 4 * dpr, 0, 2 * Math.PI);
+    g.fillStyle = survol === i ? coul : C.fond; g.fill(); g.strokeStyle = coul; g.lineWidth = 1.2 * dpr; g.stroke();
+  });
+  if (survol >= 0) {
+    const hz = survol ? hi : lo, s = (survol ? 'HC ' : 'LC ') + (hz >= 1000 ? (hz / 1000).toFixed(hz >= 10000 ? 0 : 1) + ' kHz' : Math.round(hz) + ' Hz');
+    g.font = '400 ' + Math.round(10 * dpr) + 'px "Hanken Grotesk", sans-serif'; g.fillStyle = C.text; g.textBaseline = 'bottom';
+    g.textAlign = survol ? 'left' : 'right'; g.fillText(s, survol ? 6 * dpr : W - 6 * dpr, H - 2 * dpr);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// EQ 4 bandes : spectre de la voix (apres filtre et EQ) en fond, courbe de reponse, 4 noeuds (x = frequence,
+// y = gain -18..+18 dB). reponse : Float32Array de gains lineaires sur les frequences 'freqs'.
+const eqY = (db, H, dpr) => H / 2 - db / 18 * (H / 2 - 10 * dpr);
+function rendreEQ(g, W, H, dpr, spectre, sr, freqs, reponse, bandes, coul, survol) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  g.lineWidth = 1;
+  [100, 1000, 10000].forEach((f) => { const x = Math.round(fX(f, W, dpr)) + 0.5; g.strokeStyle = TRAIT + '.08)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); });
+  [-12, -6, 0, 6, 12].forEach((db) => { const y = Math.round(eqY(db, H, dpr)) + 0.5; g.strokeStyle = TRAIT + (db ? '.06)' : '.16)'); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); });
+  g.font = '400 ' + Math.round(9 * dpr) + 'px "Hanken Grotesk", sans-serif'; g.fillStyle = C.dim; g.textBaseline = 'top'; g.textAlign = 'left';
+  [[100, '100'], [1000, '1k'], [10000, '10k']].forEach(([f, s]) => g.fillText(s, fX(f, W, dpr) + 3 * dpr, H - 12 * dpr));
+  if (spectre) { // spectre en dB (-100..-10) -> hauteur
+    g.beginPath(); const n = spectre.length;
+    for (let x = 0; x <= W; x += 2 * dpr) {
+      const f = fHz(x, W, dpr), b = clamp(Math.round(f / (sr / 2) * n), 1, n - 1), db = spectre[b];
+      const y = H - clamp((db + 100) / 90, 0, 1) * H * 0.9;
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fillStyle = TRAIT + '.07)'; g.fill();
+  }
+  if (reponse) {
+    g.beginPath();
+    for (let i = 0; i < freqs.length; i++) { const x = fX(freqs[i], W, dpr), y = eqY(20 * Math.log10(Math.max(1e-6, reponse[i])), H, dpr); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = coul; g.lineWidth = 2 * dpr; g.stroke();
+  }
+  bandes.forEach((b, i) => {
+    const x = fX(b.f, W, dpr), y = eqY(b.g, H, dpr);
+    g.beginPath(); g.arc(x, y, 5 * dpr, 0, 2 * Math.PI); g.fillStyle = survol === i ? coul : C.fond; g.fill();
+    g.strokeStyle = coul; g.lineWidth = 1.5 * dpr; g.stroke();
+    g.fillStyle = survol === i ? C.fond : C.text; g.font = '600 ' + Math.round(8 * dpr) + 'px "Lexend Exa", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(i + 1), x, y + 0.5 * dpr);
+  });
+  if (survol >= 0) {
+    const b = bandes[survol];
+    g.font = '400 ' + Math.round(10 * dpr) + 'px "Hanken Grotesk", sans-serif'; g.fillStyle = C.text; g.textAlign = 'right'; g.textBaseline = 'top';
+    g.fillText((b.f >= 1000 ? (b.f / 1000).toFixed(1) + ' kHz' : Math.round(b.f) + ' Hz') + '  ' + (b.g > 0 ? '+' : '') + b.g.toFixed(1) + ' dB' + (b.type === 'peaking' ? '  Q ' + b.q.toFixed(1) : ''), W - 6 * dpr, 5 * dpr);
+  }
+}
+
+G.DrozTuneVisuel = { C, PISTES, alpha, rendreJauge, rendreFrise, rendreFiltre, rendreEQ, fX, fHz, eqY };
 })(window);
