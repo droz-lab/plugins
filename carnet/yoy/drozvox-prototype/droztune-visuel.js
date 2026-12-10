@@ -5,7 +5,7 @@
 'use strict';
 const D = G.DrozTune;
 const C = { bg: '#0e0f11', fond: '#0a0b0d', panel: '#22262b', line: '#3a4047', dim: '#8e979f', text: '#eceff1', accent: '#ff5b1f' };
-const PISTES = ['#ff5b1f', '#4fb8e8', '#9ccf63', '#e8c547'];
+const PISTES = ['#ff5b1f', '#4fb8e8', '#9ccf63', '#e8c547', '#b48cf2', '#45c9ad', '#f27ba3', '#9aa8f5'];   // colours::track de droz::ui
 const TRAIT = 'rgba(236,239,241,';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const alpha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };

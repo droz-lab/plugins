@@ -1,5 +1,5 @@
 // Banc des modules Comp, Multibande et Doubleur de DrozVox. node banc/dyn.js [rendus]
-const { Comp, Multibande, Doubleur, mbStaticGainDb } = require('../drozvox-dyn.js');
+const { Comp, Multibande, Doubleur, bandeGainDb, BANDE_MB } = require('../drozvox-dyn.js');
 const voix3 = require('./voix3.js');
 const D = require('../droztune-dsp.js');
 const fsys = require('fs');
@@ -29,6 +29,11 @@ console.log('== COMP');
   verif(ecart(traiter(Comp, FS, { on: false }, V, V2)[0], V) === 0, 'module eteint : sortie = entree, a l\'echantillon');
   verif(dB(ecart(traiter(Comp, FS, { etages: E }, V, V2)[0], V)) < -120, 'trois etages eteints : sortie = entree');
   verif(dB(ecart(traiter(Comp, FS, { mix: 0 }, V, V2)[0], V)) < -100, 'Mix 0 : sortie = entree');
+  verif(dB(ecart(traiter(Comp, FS, { entree: 6, etages: E }, V, V2)[0], V.map((v) => v * Math.pow(10, 6 / 20)))) < -100, 'Entree +6 dB, etages eteints : la voix monte de 6 dB, rien d\'autre');
+  { const s1 = sinus(FS, 1000, 0.1, 1.5), et = [{ type: 'vca', seuil: -20, ratio: 4, vitesse: 0.5 }, { type: 'eteint' }, { type: 'eteint' }];
+    const gr = (e) => { const [y] = traiter(Comp, FS, { entree: e, etages: et }, s1); return dB(pk(s1, FS, 1.5 * FS)) + e - dB(pk(y, FS, 1.5 * FS)); };
+    verif(gr(12) - gr(0) > 7, 'Entree +12 dB attaque plus l\'etage : reduction ' + gr(0).toFixed(1) + ' -> ' + gr(12).toFixed(1) + ' dB'); }
+  verif(new Comp(FS).r.auto === false, 'gain auto eteint par defaut');
   const s = sinus(FS, 1000, 0.5, 1.5);   // -6 dBFS
   for (const [t, ratio, att] of [['vca', 4, 10.5], ['fet', 4, 10.5], ['opto', 3, 9.5]]) {
     const [y] = traiter(Comp, FS, { auto: false, etages: [{ type: t, seuil: -20, ratio, vitesse: 0.5 }, { type: 'eteint' }, { type: 'eteint' }] }, s);
@@ -65,29 +70,48 @@ console.log('== COMP');
 }
 
 console.log('== MULTIBANDE');
-{ verif(ecart(traiter(Multibande, FS, { on: false }, V, V2)[0], V) === 0, 'module eteint : sortie = entree');
-  // Quantite 0 et gains 0 : somme des bandes plate (passe-tout), quelles que soient les coupures
-  for (const [b, h] of [[120, 2500], [60, 800], [400, 6000]]) {
-    const imp = new Float32Array(8192); imp[0] = 1; const [y] = traiter(Multibande, FS, { quantite: 0, bas: b, haut: h }, imp);
-    let mx = -99, mn = 99; for (let k = 2; k < 4000; k += 7) { let re = 0, im = 0; for (let i = 0; i < 8192; i++) { const a = 2 * Math.PI * k * i / 8192; re += y[i] * Math.cos(a); im -= y[i] * Math.sin(a); } const g = dB(Math.hypot(re, im)); mx = Math.max(mx, g); mn = Math.min(mn, g); }
-    verif(mx - mn < 0.05, 'Quantite 0, coupures ' + b + ' / ' + h + ' Hz : reponse plate a ' + (mx - mn).toFixed(3) + ' dB');
+{ const BM = (o) => Object.assign({}, BANDE_MB, o), plat = (n) => Array.from({ length: n }, () => BM({ seuil: 0, ratio: 1, ratioHaut: 1, maxHaut: 0 }));
+  verif(ecart(traiter(Multibande, FS, { on: false }, V, V2)[0], V) === 0, 'module eteint : sortie = entree');
+  // sans compression : somme des bandes plate (passe-tout), quels que soient le nombre de bandes et les coupures
+  const repImp = (reg) => { const imp = new Float32Array(8192); imp[0] = 1; const [y] = traiter(Multibande, FS, reg, imp); let mx = -99, mn = 99; for (let k = 2; k < 4000; k += 7) { let re = 0, im = 0; for (let i = 0; i < 8192; i++) { const a = 2 * Math.PI * k * i / 8192; re += y[i] * Math.cos(a); im -= y[i] * Math.sin(a); } const g = dB(Math.hypot(re, im)); mx = Math.max(mx, g); mn = Math.min(mn, g); } return mx - mn; };
+  for (const c of [[], [800], [120, 2500], [60, 800, 6000], [90, 400, 1800, 7000]]) {
+    const e = repImp({ quantite: 0, coupures: c, bandes: plat(c.length + 1) }); verif(e < 0.05, (c.length + 1) + ' bande(s), coupures ' + (c.join(' / ') || '-') + ' Hz : reponse plate a ' + e.toFixed(3) + ' dB');
   }
-  // courbe statique : celle de CCB Rack (valeurs relues dans MultibandProcessor.cpp a la main)
-  // classique : seuil -18, 3:1, genou 8 -> a -14 dB, -2,667 dB de reduction + 0,39 x 2,667 de compensation = -1,627
-  verif(Math.abs(mbStaticGainDb(-14, 0) - (-1.627)) < 0.01, 'courbe statique classique a -14 dB : ' + mbStaticGainDb(-14, 0).toFixed(2) + ' dB');
-  verif(mbStaticGainDb(-60, 1) > 10 && mbStaticGainDb(-6, 1) < -10, 'Style OTT : remonte le faible (' + mbStaticGainDb(-60, 1).toFixed(1) + ' dB a -60), ecrase le fort (' + mbStaticGainDb(-6, 1).toFixed(1) + ' dB a -6)');
+  verif(repImp({ quantite: 100, coupures: [120, 2500], bandes: plat(3) }) < 0.05, 'seuils a 0 dB, ratios 1:1 : plate aussi avec Quantite 100');
+  // courbe statique par bande : vers le bas au-dessus du seuil, vers le haut sous le seuil haut
+  const b0 = BM({ seuil: -20, ratio: 4, seuilHaut: -50, ratioHaut: 2, maxHaut: 12 });
+  verif(Math.abs(bandeGainDb(-8, b0) + 9) < 0.01, 'courbe : 12 dB au-dessus du seuil a 4:1 = ' + bandeGainDb(-8, b0).toFixed(2) + ' dB (theorie -9)');
+  verif(Math.abs(bandeGainDb(-60, b0) - 5) < 0.01, 'courbe : 10 dB sous le seuil haut a 2:1 = +' + bandeGainDb(-60, b0).toFixed(2) + ' dB (theorie +5)');
+  verif(Math.abs(bandeGainDb(-35, b0)) < 1e-9, 'courbe : entre les deux seuils, rien (' + bandeGainDb(-35, b0).toFixed(2) + ' dB)');
+  verif(bandeGainDb(-80, b0) <= 12 && bandeGainDb(-100, b0) === 0, 'courbe : remontee bornee a Max (' + bandeGainDb(-80, b0).toFixed(1) + ' dB a -80), nulle dans le silence');
+  // une bande seule : sinus dans le medium, compression vers le bas puis vers le haut
+  const s = sinus(FS, 1000, 0.5, 1.5), gS = (reg, x) => { const [y] = traiter(Multibande, FS, reg, x); return dB(rms(y, FS, 1.5 * FS)) - dB(rms(x, FS, 1.5 * FS)); };
+  const reg3 = (o) => ({ coupures: [200, 5000], bandes: [BM({ seuil: 0, ratio: 1, ratioHaut: 1 }), BM(o), BM({ seuil: 0, ratio: 1, ratioHaut: 1 })] });
+  const gd = gS(reg3({ seuil: -20, ratio: 4, ratioHaut: 1 }), s); verif(gd < -8 && gd > -13, 'medium, sinus -9 dB RMS, seuil -20, 4:1 : ' + gd.toFixed(1) + ' dB');
+  const faible = sinus(FS, 1000, 0.003, 1.5), gu = gS(reg3({ seuil: 0, ratio: 1, seuilHaut: -30, ratioHaut: 3, maxHaut: 12 }), faible);
+  verif(gu > 5 && gu <= 12.1, 'medium, sinus faible (-53 dB), seuil haut -30, 3:1 vers le haut : +' + gu.toFixed(1) + ' dB (borne 12)');
+  const gx = gS(reg3({ seuil: -20, ratio: 8 }), sinus(FS, 60, 0.5, 1.5)); verif(Math.abs(gx) < 0.3, 'sinus grave fort : la bande medium ne le touche pas (' + gx.toFixed(2) + ' dB)');
+  const gh = gS({ quantite: 0, coupures: [200, 5000], bandes: [BM(), BM({ gain: 6 }), BM()] }, s); verif(Math.abs(gh - 6) < 0.3, 'hauteur de la bande medium +6 dB : ' + gh.toFixed(2) + ' dB sur un sinus a 1 kHz');
+  const so = gS({ quantite: 0, coupures: [200, 5000], bandes: [BM({ solo: true }), BM(), BM()] }, s); verif(so < -30, 'solo sur le grave : le medium se tait (' + so.toFixed(1) + ' dB)');
   const [yd] = traiter(Multibande, FS, {}, V, V2);
   const ec = (y) => dB(rms(y, 0.1 * FS, 0.7 * FS)) - dB(rms(y, 0.85 * FS, 1.4 * FS));
   verif(ec(yd) < ec(V) - 1, 'reglage par defaut : ecart forte / douce ' + ec(V).toFixed(1) + ' -> ' + ec(yd).toFixed(1) + ' dB');
-  const [yg] = traiter(Multibande, FS, { quantite: 0, gains: [0, 0, 6] }, V); const hi = (y) => { let z = y; for (let k = 0; k < 2; k++) { const w = 2 * Math.PI * 4000 / FS, al = Math.sin(w) / 1.414, c = Math.cos(w), a0 = 1 + al, b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0; const o = new Float32Array(z.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < z.length; i++) { const v = b0 * z[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = z[i]; y2 = y1; y1 = v; o[i] = v; } z = o; } return dB(rms(z)) - dB(rms(y)); };
-  verif(hi(yg) - hi(V) > 2, 'gain d\'aigu +6 dB : la voix s\'eclaircit (' + (hi(yg) - hi(V)).toFixed(1) + ' dB au-dessus de 4 kHz, part du total)');
   verif(dB(ecart(traiter(Multibande, FS, {}, new Float32Array(FS))[0], new Float32Array(FS))) < -200, 'silence : sortie nulle (pas de remontee du silence)');
   verif(ecart(traiter(Multibande, FS, {}, V, V2, (k) => [1, 7, 64, 333, 1024, 2, 129][k % 7])[0], yd) < 1e-6, 'blocs irreguliers : meme sortie (a 1e-6)');
+  // ancien etat (0.6) : bas / haut / gains
+  const vieux = new Multibande(FS); vieux.regler({ bas: 150, haut: 3000, gains: [1, 2, 3] }); verif(vieux.r.coupures.join() === '150,3000' && vieux.r.bandes.map((b) => b.gain).join() === '1,2,3', 'ancien format (bas, haut, gains) relu');
+  // ajout / retrait de bandes en pleine note : pas de clic
+  const t = sinus(FS, 440, 0.3, 1.2);
+  const [yt] = traiter(Multibande, FS, { quantite: 0 }, t, null, null, (m, i) => { if (i === 128 * 100) m.regler({ coupures: [120, 600, 2500], bandes: plat(4) }); if (i === 128 * 250) m.regler({ coupures: [], bandes: plat(1) }); });
+  let sa = 0; for (let i = 2000; i < yt.length; i++) sa = Math.max(sa, Math.abs(yt[i] - yt[i - 1])); const pente = 2 * Math.PI * 440 / FS * 0.3;
+  verif(sa < pente * 1.6, 'ajout puis retrait de bandes sur une note tenue : pas de clic (saut ' + sa.toFixed(4) + ', pente ' + pente.toFixed(4) + ')');
   let s3 = 9; const r3 = () => { s3 = (s3 * 16807) % 2147483647; return s3 / 2147483647; };
-  const [ya, ya1] = traiter(Multibande, FS, {}, V, V2, null, (m, i) => { if ((i >> 7) % 2) return; m.regler({ on: r3() > 0.1, quantite: 100 * r3(), style: 100 * r3(), vitesse: 100 * r3(), entree: -24 + 48 * r3(), sortie: -24 + 48 * r3(), bas: 40 + 960 * r3(), haut: 500 + 19000 * r3(), gains: [-12 + 24 * r3(), -12 + 24 * r3(), -12 + 24 * r3()] }); });
-  verif(finies(ya, ya1), 'automation au hasard (coupures comprises) : valeurs finies, crete ' + dB(pk(ya)).toFixed(1) + ' dBFS');
-  const big = V.map((v) => v * 10); verif(finies(...traiter(Multibande, FS, { style: 100, quantite: 100, entree: 24 }, big).slice(0, 2)), 'OTT a fond, entree +24 dB sur +14 dBFS : valeurs finies');
-  const t0 = process.hrtime.bigint(); traiter(Multibande, FS, {}, V, V2); console.log('   cout : ' + (Number(process.hrtime.bigint() - t0) / 1e9 / (V.length / FS) * 100).toFixed(1) + ' % d\'un coeur');
+  const [ya, ya1] = traiter(Multibande, FS, {}, V, V2, null, (m, i) => { if ((i >> 7) % 2) return; const n = 1 + Math.floor(r3() * 5); m.regler({ on: r3() > 0.1, quantite: 100 * r3(), entree: -24 + 48 * r3(), sortie: -24 + 48 * r3(), coupures: Array.from({ length: n - 1 }, () => 30 + 20000 * r3()), bandes: Array.from({ length: n }, () => BM({ gain: -24 + 48 * r3(), seuil: -80 * r3(), ratio: 1 + 30 * r3(), seuilHaut: -80 * r3(), ratioHaut: 1 + 10 * r3(), maxHaut: 24 * r3(), vitesse: 100 * r3(), solo: r3() > 0.9 })) }); });
+  verif(finies(ya, ya1), 'automation au hasard (nombre de bandes, coupures, tout) : valeurs finies, crete ' + dB(pk(ya)).toFixed(1) + ' dBFS');
+  const big = V.map((v) => v * 10); verif(finies(...traiter(Multibande, FS, { entree: 24, bandes: [0, 1, 2].map(() => BM({ ratioHaut: 10, maxHaut: 24, seuilHaut: 0 })) }, big).slice(0, 2)), 'remontee a fond, entree +24 dB sur +14 dBFS : valeurs finies');
+  for (const fs of [44100, 96000]) { const e = (() => { const imp = new Float32Array(8192); imp[0] = 1; const [y] = traiter(Multibande, fs, { quantite: 0, coupures: [100, 1000, 8000], bandes: plat(4) }, imp); let mx = -99, mn = 99; for (let k = 2; k < 3000; k += 11) { let re = 0, im = 0; for (let i = 0; i < 8192; i++) { const a = 2 * Math.PI * k * i / 8192; re += y[i] * Math.cos(a); im -= y[i] * Math.sin(a); } const g = dB(Math.hypot(re, im)); mx = Math.max(mx, g); mn = Math.min(mn, g); } return mx - mn; })(); verif(e < 0.05, fs + ' Hz, 4 bandes : plate a ' + e.toFixed(3) + ' dB'); }
+  const reg5 = { coupures: [100, 400, 1800, 7000], bandes: [0, 1, 2, 3, 4].map(() => BM()) };
+  const t0 = process.hrtime.bigint(); traiter(Multibande, FS, reg5, V, V2); console.log('   cout : ' + (Number(process.hrtime.bigint() - t0) / 1e9 / (V.length / FS) * 100).toFixed(1) + ' % d\'un coeur (5 bandes)');
 }
 
 console.log('== DOUBLEUR');
@@ -123,7 +147,7 @@ if (process.argv[2] === 'rendus') {
   w('dyn-1-sec.wav', [V]);
   w('dyn-2-comp-defaut.wav', traiter(Comp, FS, {}, V).slice(0, 2));
   w('dyn-3-multibande-defaut.wav', traiter(Multibande, FS, {}, V).slice(0, 2));
-  w('dyn-4-multibande-ott.wav', traiter(Multibande, FS, { style: 100, quantite: 60 }, V).slice(0, 2));
+  w('dyn-4-multibande-haut-bas.wav', traiter(Multibande, FS, { bandes: [0, 1, 2].map(() => Object.assign({}, BANDE_MB, { seuilHaut: -35, ratioHaut: 3, maxHaut: 12, seuil: -26, ratio: 6 })) }, V).slice(0, 2));
   w('dyn-5-doubleur-defaut.wav', traiter(Doubleur, FS, {}, V).slice(0, 2));
   console.log('rendus dans ' + O);
 }

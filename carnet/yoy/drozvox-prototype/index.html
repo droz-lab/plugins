@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DrozVox, prototype</title>
-<meta name="claude:search" content="Prototype jouable de DrozVox, un vocal strip pour la voix : une vue d'ensemble des modules qu'on allume et ouvre page par page. Autotune avec harmonies et reverbe hall, de-esser spectral, compression a trois etages (opto, VCA, FET, clipper) aux seuils glisses sur la forme d'onde, multibande facon OTT et doubleur stereo. Interface sombre de plugin audio avec potards, spectres et ecoute sec / traite.">
+<meta name="claude:search" content="Prototype jouable de DrozVox, un vocal strip pour la voix : autotune, EQ dynamique a points facon Pro-Q, de-esser spectral, compression a trois etages, multibande a bandes deplacables avec compression vers le haut et vers le bas, doubleur, quatre voix d'harmonie placees dans la stereo et une reverbe hall avec ses envois. Interface sombre de plugin audio, une tuile et un logo par module.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -53,7 +53,7 @@ button:focus-visible,select:focus-visible,.pot:focus-visible,.fader:focus-visibl
 .pot svg{width:54px;height:54px;display:block}
 .pot output,.fader output{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .pot.grand{width:96px}.pot.grand svg{width:72px;height:72px}
-.harmonies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.harmonies{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
 .tranche{border:1px solid var(--line);border-radius:3px;padding:10px;display:flex;flex-direction:column;gap:8px;background:#1c1f23}
 .tranche.off .corps{opacity:.35}
 .tranche .tete{margin:0;flex-wrap:nowrap}
@@ -61,7 +61,7 @@ button:focus-visible,select:focus-visible,.pot:focus-visible,.fader:focus-visibl
 .tranche .tete span{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .corps{display:flex;flex-direction:column;gap:8px}
 .mixe{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
-.tranche .pots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 0;justify-items:center}
+.tranche .pots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 0;justify-items:center}
 .tranche .pot{width:66px}.tranche .pot svg{width:44px;height:44px}.tranche .pot output{font-size:11px}
 .fader{width:56px;display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;padding:2px 0;border-left:1px solid var(--line)}
 .fader svg{width:40px;flex:1;min-height:96px;display:block}
@@ -79,10 +79,12 @@ button:focus-visible,select:focus-visible,.pot:focus-visible,.fader:focus-visibl
 .vue{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;row-gap:8px}
 .vue .fl{display:flex;align-items:center;color:var(--line);padding:0 4px;font-size:12px}
 .vue .sep{width:1px;background:var(--line);margin:0 12px}
-.mod{position:relative;min-width:118px;flex:1;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:3px;background:transparent;cursor:pointer;text-align:left;text-transform:none;letter-spacing:0;font:inherit;min-height:58px;color:var(--text)}
+.mod{position:relative;min-width:104px;flex:1;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:3px;background:transparent;cursor:pointer;text-align:left;text-transform:none;letter-spacing:0;font:inherit;min-height:58px;color:var(--text)}
 .mod.ouvert{border-color:var(--accent)}
 .mod .h{display:flex;align-items:center;gap:8px}
-.mod .n{font:600 10px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mod .r{display:flex;align-items:center;gap:6px}.mod .r .i{flex:1}
+.mod .n{font:600 10px "Lexend Exa";letter-spacing:.04em;text-transform:uppercase;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mod .ic{width:20px;height:20px;flex:none;color:var(--dim);display:block}.mod.on .ic{color:var(--text)}.mod.off .ic{opacity:.45}
 .mod .pw{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);flex:none;padding:0;min-height:0}
 .mod.on .pw{background:var(--accent);border-color:var(--accent)}
 .mod .i{font-size:11px;color:var(--dim);height:14px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
@@ -103,10 +105,23 @@ button:focus-visible,select:focus-visible,.pot:focus-visible,.fader:focus-visibl
 .dsEcran{position:relative;height:260px;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--fond);touch-action:none;margin-bottom:10px}
 .dsEcran canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 @media(max-width:760px){.mod .n{letter-spacing:.02em;font-size:9px}.vue .fl,.vue .sep{display:none}.vue{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mod{min-width:0;padding:6px 8px}.dsEcran{height:220px}}
+.scene{height:200px;cursor:default}
+.panneau{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start}
+.panneau .bloc{display:flex;flex-direction:column;gap:6px;min-width:0}
+.panneau .tete{margin:0;gap:8px;flex-wrap:wrap}.panneau .tete i{width:8px;height:8px;border-radius:50%;flex:none}
+.panneau .seg button,.panneau .tete button{min-height:28px;padding:0 8px;font-size:9px}
+.panneau .vide{color:var(--dim);font-size:12px;padding:8px 0}
+.global{margin-left:auto;border-left:1px solid var(--line);padding-left:12px}
+.transfert{position:relative;width:150px;height:118px;border:1px solid var(--line);border-radius:3px;background:var(--fond);flex:none}
+.transfert canvas{position:absolute;inset:0;width:100%;height:100%}
+.envois{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.envois .fader{border-left:none;border:1px solid var(--line);background:#1c1f23;width:72px;padding:6px 0;height:170px}
+@media(max-width:760px){.global{margin-left:0;border-left:none;padding-left:0}}
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px;border-top:1px solid var(--line);padding:6px 16px;margin-top:4px}
 .depot{position:fixed;inset:0;display:none;place-items:center;background:#0e0f11cc;font:600 14px "Lexend Exa";letter-spacing:.1em;z-index:9}
 body.drag .depot{display:grid}
-@media(max-width:1060px){.harmonies{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1060px){.harmonies{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.harmonies{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.ecran{grid-template-columns:minmax(0,1fr);height:auto}.ecran>div{height:200px}main{padding:10px}.clavier{gap:2px}.clavier button{min-height:36px;font-size:8px;letter-spacing:0}.pot{width:68px}.rvEcran{height:180px}}
 </style>
 <script src="droztune-dsp.js"></script>
@@ -114,9 +129,10 @@ body.drag .depot{display:grid}
 <script src="droztune-reverb.js"></script>
 <script src="drozvox-deesser.js"></script>
 <script src="drozvox-dyn.js"></script>
+<script src="drozvox-eq.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">VOX</span><span class="ver">prototype 0.6.0</span></header>
+<header><span class="logo">DROZ</span><span class="nom">VOX</span><span class="ver">prototype 0.7.0</span></header>
 <main>
   <div class="barre">
     <button id="fichierBtn" title="Choisir une prise de voix seche (wav, mp3, aiff...)">Fichier</button>
@@ -142,6 +158,13 @@ body.drag .depot{display:grid}
     <div class="pots" id="potsCorr"></div>
   </section>
   </div>
+  <div class="page" data-page="eq">
+  <section class="cadre">
+    <div class="tete"><h2>EQ dynamique</h2><span class="esp"></span><span class="note">double-clic dans le vide : nouvelle bande</span></div>
+    <div class="dsEcran" id="eqBox" tabindex="0" title="EQ : double-clic dans le vide = nouvelle bande (cloche ; coupe-bas tout a gauche, coupe-haut tout a droite). Glisser un point = frequence et gain (Maj = fin). Molette sur un point = largeur (Q). Double-clic sur un point = l'allumer / l'eteindre. Alt + clic ou touche Suppr = le retirer. Bande dynamique : glisser l'anneau = la Plage. Fond : spectre avant (gris) et apres (blanc)."><canvas id="eqCv"></canvas></div>
+    <div class="panneau" id="eqPan"></div>
+  </section>
+  </div>
   <div class="page" data-page="deesser">
   <section class="cadre">
     <div class="tete"><h2>De-esser</h2><span class="esp"></span>
@@ -155,7 +178,7 @@ body.drag .depot{display:grid}
   <div class="page" data-page="comp">
   <section class="cadre">
     <div class="tete"><h2>Compression</h2><span class="esp"></span>
-      <button id="cpAuto" title="Gain auto : chaque etage rend le niveau qu'il retire (estimation de CCB Comp). Eteint : seul Sortie compte.">Gain auto</button></div>
+      <button id="cpAuto" title="Gain auto : chaque etage rend le niveau qu'il retire (estimation de CCB Comp). Eteint par defaut : seuls Entree et Sortie comptent.">Gain auto</button></div>
     <div class="dsEcran ecranCp" id="cpBox" title="Forme d'onde de la lead : blanc = entree, orange = sortie. Chaque trait de couleur est le seuil d'un etage : glisse-le haut / bas (Maj = fin, double-clic = defaut). En bas, la reduction de chaque etage."><canvas id="cpCv"></canvas></div>
     <div class="etages" id="etages"></div>
     <div class="pots" id="potsCp"></div>
@@ -163,9 +186,9 @@ body.drag .depot{display:grid}
   </div>
   <div class="page" data-page="multi">
   <section class="cadre">
-    <div class="tete"><h2>Multibande</h2><span class="esp"></span><span class="note">base OTT du CCB Rack</span></div>
-    <div class="dsEcran" id="mbBox" title="Spectre de la lead apres le multibande. Traits pointilles = coupures entre grave, medium et aigu : glisse-les (Maj = fin, double-clic = defaut). Barres : ce que fait chaque bande en direct (vers le haut = remontee, vers le bas = compression)."><canvas id="mbCv"></canvas></div>
-    <div class="pots" id="potsMb"></div>
+    <div class="tete"><h2>Multibande</h2><span class="esp"></span><span class="note">compression vers le bas et vers le haut, bande par bande</span></div>
+    <div class="dsEcran" id="mbBox" tabindex="0" title="Multibande : glisser une bande haut / bas = sa hauteur (gain) ; glisser un losange = la coupure (Maj = fin). Clic = choisir la bande (ses reglages en dessous). Double-clic dans une bande = la couper en deux (5 au plus) ; double-clic sur un losange = retirer la coupure. Couleur pleine = ce que la compression fait en direct."><canvas id="mbCv"></canvas></div>
+    <div class="panneau" id="mbPan"></div>
   </section>
   </div>
   <div class="page" data-page="doubleur">
@@ -178,15 +201,22 @@ body.drag .depot{display:grid}
   <div class="page" data-page="harmonies">
   <section class="cadre">
     <div class="tete"><h2>Harmonies</h2><span class="esp"></span>
+      <button id="seules" title="Harmonies seules : la lead se tait (et son envoi en reverbe), on n'entend que les voix d'harmonie. Aussi dans le WAV traite.">Harmonies seules</button></div>
+    <div class="dsEcran scene" id="scBox" title="Placement : chaque tete est une voix. Glisser de gauche a droite = sa place dans la stereo ; de haut en bas = son volume (en haut = plus fort). Double-clic = place et volume par defaut. La lead (orange) reste au centre."><canvas id="scCv"></canvas></div>
+    <div class="harmonies" id="harmonies"></div>
+  </section>
+  </div>
+  <div class="page" data-page="reverb">
+  <section class="cadre">
+    <div class="tete"><h2>Reverbe</h2><span class="esp"></span><span class="note">hall de CCB Reverb</span>
       <div class="seg" title="Pre pan : une reverbe commune, au centre. Post pan : chaque voix a sa reverbe, placee avec elle (une voix a droite sonne a droite avec sa reverbe) : image plus large.">
-        <button id="prePan">Pre pan</button><button id="postPan">Post pan</button></div>
-      <button id="revBtn" title="Ouvrir la reverbe des harmonies (hall de CCB Reverb, tous ses reglages)">Reverbe &#9662;</button>
-    </div>
-    <div class="rev" id="rev" hidden>
+        <button id="prePan">Pre pan</button><button id="postPan">Post pan</button></div></div>
+    <div class="rev" id="rev">
       <div class="rvEcran" id="rvEcranBox" title="Focus : seule la bande eclairee alimente la reverbe. Poignees = coupe-bas / coupe-haut (glisser, Maj = fin, double-clic = defaut). Glisser dans la bande : la deplacer entiere."><canvas id="rvEcran"></canvas></div>
       <div class="secs" id="rvSecs"></div>
     </div>
-    <div class="harmonies" id="harmonies"></div>
+    <div class="tete"><h2>Envois</h2><span class="esp"></span><span class="note">ce qu'on envoie dans la reverbe</span></div>
+    <div class="envois" id="envois"></div>
   </section>
   </div>
 </main>
@@ -194,7 +224,7 @@ body.drag .depot{display:grid}
 <div class="depot">DEPOSE TA VOIX</div>
 <script>
 {
-const D = window.DrozTune, V = window.DrozTuneVisuel, RV = window.DrozReverbe, DE = window.DrozVoxDeEsser, DY = window.DrozVoxDyn;
+const D = window.DrozTune, V = window.DrozTuneVisuel, RV = window.DrozReverbe, DE = window.DrozVoxDeEsser, DY = window.DrozVoxDyn, EQM = window.DrozVoxEq;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const dB = (g) => Math.pow(10, g / 20);
@@ -203,18 +233,19 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // --- etat -----------------------------------------------------------------------------------
 const P = { tonique: 0, gamme: 'majeur', notes: null }; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
 const eqDefaut = () => [{ type: 'lowshelf', f: 160, g: 0, q: 0.7 }, { type: 'peaking', f: 600, g: 0, q: 1 }, { type: 'peaking', f: 2800, g: 0, q: 1 }, { type: 'highshelf', f: 9000, g: 0, q: 0.7 }];
-const PAN0 = [-0.4, 0.4, 0], RETARD = [0.014, 0.022, 0.03], DEG0 = [2, 4, -7];
-const hDefaut = (i) => ({ on: false, degre: DEG0[i], formant: 0, humain: 40, volume: -6, pan: PAN0[i], recul: 30, lc: 120, hc: 12000, eqOuvert: false, eq: eqDefaut() });
-const H = [0, 1, 2].map(hDefaut);
+const NH = 4, PAN0 = [-0.4, 0.4, 0, -0.7], VOL0 = [-6, -6, -6, -9], RETARD = [0.014, 0.022, 0.03, 0.018], DEG0 = [2, 4, -7, 7];
+const hDefaut = (i) => ({ on: false, degre: DEG0[i], formant: 0, humain: 40, volume: VOL0[i], pan: PAN0[i], recul: 30, lc: 120, hc: 12000, eqOuvert: false, eq: eqDefaut() });
+const H = [0, 1, 2, 3].map(hDefaut);   // 4 voix d'harmonie
 // reverbe : reglages de CCB Reverb (memes noms, memes bornes) ; Decay et Focus bas adaptes aux voix
 const REV0 = Object.assign({}, RV.REGLAGES, { decay: 1.6, size: 0.5, focusLowHz: 150, focusHighHz: 12000 });
-const R = { postPan: false, ouvert: false, reg: Object.assign({}, REV0) };
+const R = { postPan: false, lead: 0, reg: Object.assign({}, REV0) };   // lead = envoi de la lead dans la reverbe (%)
 // DrozVox : modules allumes, page ouverte, reglages du de-esser
-const M = { page: 'tune', tune: true, deesser: true, comp: true, multi: true, doubleur: false, harmonies: true };
+const M = { page: 'tune', tune: true, eq: true, deesser: true, comp: true, multi: false, doubleur: false, harmonies: true, reverb: true, seules: false };
 const DS = Object.assign({}, DE.REGLAGES); delete DS.on;
 const CP = JSON.parse(JSON.stringify(DY.COMP0)); delete CP.on;          // comp multi-etages
-const MB = JSON.parse(JSON.stringify(DY.MB0)); delete MB.on;            // multibande
-const DB = Object.assign({}, DY.DB0); delete DB.on; DB.reverb = 0;      // doubleur + envoi de la lead dans la reverbe
+const MB = JSON.parse(JSON.stringify(DY.MB0)); delete MB.on;            // multibande (1 a 5 bandes)
+const EQ = { sortie: 0, bandes: new Array(EQM.MAXB).fill(null) };          // EQ dynamique : 12 emplacements, null = libre
+const DB = Object.assign({}, DY.DB0); delete DB.on;                     // doubleur
 try {
   const s = JSON.parse(localStorage.getItem('drozvox.v1') || localStorage.getItem('droztune.v4') || localStorage.getItem('droztune.v3') || 'null');
   if (s && s.M) for (const k in M) if (typeof s.M[k] === typeof M[k]) M[k] = s.M[k];
@@ -222,14 +253,28 @@ try {
   DS.delta = false;
   const copie = (src, dst) => { if (!src) return; for (const k in dst) if (k in src && typeof src[k] === typeof dst[k] && !Array.isArray(dst[k])) dst[k] = src[k]; };
   if (s && s.CP) { copie(s.CP, CP); if (Array.isArray(s.CP.etages)) s.CP.etages.slice(0, 3).forEach((e, i) => copie(e, CP.etages[i])); }
-  if (s && s.MB) { copie(s.MB, MB); if (Array.isArray(s.MB.gains) && s.MB.gains.length === 3) MB.gains = s.MB.gains.map((g) => (typeof g === 'number' ? g : 0)); }
-  if (s && s.DB) copie(s.DB, DB);
+  if (s && s.MB) {
+    copie(s.MB, MB);
+    if (Array.isArray(s.MB.bandes) && s.MB.bandes.length >= 1) MB.bandes = s.MB.bandes.slice(0, DY.MBMAX).map((b) => { const o = Object.assign({}, DY.BANDE_MB); copie(b, o); return o; });
+    if (Array.isArray(s.MB.coupures)) MB.coupures = s.MB.coupures.filter((f) => typeof f === 'number').slice(0, MB.bandes.length - 1);
+    if (typeof s.MB.bas === 'number' && !Array.isArray(s.MB.coupures)) MB.coupures = [s.MB.bas, s.MB.haut];   // 0.6 : bas, haut, gains
+    if (Array.isArray(s.MB.gains) && !Array.isArray(s.MB.bandes)) s.MB.gains.slice(0, 3).forEach((g, b) => { if (typeof g === 'number') MB.bandes[b].gain = g; });
+    while (MB.coupures.length < MB.bandes.length - 1) MB.coupures.push(Math.min(16000, (MB.coupures[MB.coupures.length - 1] || 100) * 3));
+  }
+  if (s && s.EQ) { if (typeof s.EQ.sortie === 'number') EQ.sortie = s.EQ.sortie; if (Array.isArray(s.EQ.bandes)) s.EQ.bandes.slice(0, EQM.MAXB).forEach((b, k) => { if (!b) return; const o = Object.assign({}, EQM.BANDE0); copie(b, o); if (EQM.TYPES_EQ.includes(o.type)) EQ.bandes[k] = o; }); }
+  if (s && s.DB) { copie(s.DB, DB); if (typeof s.DB.reverb === 'number') R.lead = s.DB.reverb; }   // 0.6 : l'envoi de la lead etait dans le doubleur
   if (s && s.P) for (const k in P) if (k in s.P && (typeof s.P[k] === typeof P[k] || k === 'notes')) P[k] = s.P[k];
   if (P.notes && !(Array.isArray(P.notes) && P.notes.length === 12)) P.notes = null;
-  if (s && Array.isArray(s.H)) s.H.slice(0, 3).forEach((h, i) => { for (const k in H[i]) if (h && k in h && typeof h[k] === typeof H[i][k]) H[i][k] = h[k]; if (!Array.isArray(H[i].eq) || H[i].eq.length !== 4) H[i].eq = eqDefaut(); });
-  if (s && s.R && s.R.reg) { for (const k in R.reg) if (typeof s.R.reg[k] === typeof R.reg[k]) R.reg[k] = s.R.reg[k]; R.postPan = !!s.R.postPan; R.ouvert = !!s.R.ouvert; }
+  if (s && Array.isArray(s.H)) s.H.slice(0, NH).forEach((h, i) => { for (const k in H[i]) if (h && k in h && typeof h[k] === typeof H[i][k]) H[i][k] = h[k]; if (!Array.isArray(H[i].eq) || H[i].eq.length !== 4) H[i].eq = eqDefaut(); });
+  if (s && s.R && s.R.reg) { for (const k in R.reg) if (typeof s.R.reg[k] === typeof R.reg[k]) R.reg[k] = s.R.reg[k]; R.postPan = !!s.R.postPan; if (typeof s.R.lead === 'number') R.lead = s.R.lead; }
+  if (s && !(s.version_etat >= 7)) { M.multi = false; CP.auto = false; M.reverb = true; M.seules = false; }   // 0.7 : multibande eteint et gain auto coupe par defaut
+  if (!['tune', 'eq', 'deesser', 'comp', 'multi', 'doubleur', 'harmonies', 'reverb'].includes(M.page)) M.page = 'tune';
 } catch (e) {}
-const garder = () => { try { localStorage.setItem('drozvox.v1', JSON.stringify({ version_etat: 6, P, H, R, M, DS, CP, MB, DB })); } catch (e) {} };
+const garder = () => { try { localStorage.setItem('drozvox.v1', JSON.stringify({ version_etat: 7, P, H, R, M, DS, CP, MB, DB, EQ })); } catch (e) {} };
+
+const MODULES = {};   // par module : maj() remet sa page a jour
+const tailles = new Map();   // taille en pixels de chaque ecran (canvas), suivie
+const suivre = (c) => new ResizeObserver(() => { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = Math.max(1, Math.round(r.width * d)); c.height = Math.max(1, Math.round(r.height * d)); tailles.set(c, d); }).observe(c);
 
 // --- calcul en arriere-plan -------------------------------------------------------------------
 let worker = null, prepLocal = null;
@@ -255,17 +300,18 @@ if (worker) worker.onmessage = (e) => {
   else if (m.type === 'erreur') { if (attente.erreur) attente.erreur(new Error(m.message)); $('etat').textContent = 'Erreur de calcul : ' + m.message; }
 };
 
-// --- audio : sec | traite = lead (Tune -> De-esser) + 3 tranches d'harmonie + reverbe hall -------------------------
-// lead : voix corrigee (ou seche si Tune eteint) -> de-esser (latence fixe, compensee sur le sec et les harmonies) -> bus
-// harmonies : tranches + reverbe -> busH (coupe si module eteint ou pendant l'ecoute des S) -> bus
-// tranche : retard humain -> coupe-bas + coupe-haut (24 dB/oct) -> EQ 4 bandes -> analyse -> volume -> pan -> bus
-//                                                                            \-> envoi (Reverb) -> reverbe (entree de la voix)
-let ctx = null, gSec, gTraite, bus, busH, revRet, delSec, deesNode = null, leadIn = null, dsMes = null, cpMes = null, mbMes = null, dbMes = null, revNode = null, chaines = [], revMes = { wet: 0, freeze: 0 };
-let bufSec = null, bufMain = null, bufH = [null, null, null], sources = [], srcSec = null;
+// --- audio : sec | traite = lead + 4 voix d'harmonie + reverbe (module a part, avec ses envois) ------------------------
+// lead : voix corrigee (ou seche si Tune eteint) -> EQ -> de-esser (latence fixe, compensee sur le sec et les harmonies)
+//        -> comp -> multibande -> doubleur -> sortie (coupee en "Harmonies seules") -> bus ; envoi -> reverbe (entree 4)
+// harmonies : tranches -> busH (coupe si module eteint ou pendant l'ecoute des S) -> bus ; envoi de chaque voix -> reverbe
+// tranche : retard humain -> coupe-bas + coupe-haut (24 dB/oct) -> EQ 4 bandes -> analyse -> volume -> pan -> busH
+//                                                                            \-> envoi (mixeur de la page Reverbe)
+let ctx = null, gSec, gTraite, bus, busH, revRet, delSec, deesNode = null, leadIn = null, dsMes = null, cpMes = null, mbMes = null, dbMes = null, eqMes = null, revNode = null, chaines = [], revMes = { wet: 0, freeze: 0 };
+let bufSec = null, bufMain = null, bufH = [null, null, null, null], sources = [], srcSec = null;
 let enJeu = false, t0Ctx = 0, t0Pos = 0, posArret = 0, traite = true, nomFichier = 'voix';
 let donnees = null;
 const RETOUR = 0.32;  // niveau de retour : meme energie de reverbe que la 0.3 a Reverb egal (mesure)
-const optionsReverbe = () => ({ reglages: Object.assign({}, R.reg), postPan: R.postPan, pans: H.map((h) => h.pan) });
+const optionsReverbe = () => ({ reglages: Object.assign({}, R.reg), postPan: R.postPan, pans: H.map((h) => h.pan).concat([0]) });
 const LIM_RETARD = 0.006;   // le compresseur WebAudio regarde 6 ms en avance : le traite sort 6 ms plus tard (mesure)
 function limiteur(c) {   // securite de sortie : rien ne depasse -1 dBFS quand voix et harmonies s'additionnent
   const l = c.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 2; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.12;
@@ -277,33 +323,43 @@ const optionsDeEsser = (exporter) => Object.assign({}, DS, { on: M.deesser, delt
 const optionsComp = () => Object.assign(JSON.parse(JSON.stringify(CP)), { on: M.comp });
 const optionsMulti = () => Object.assign(JSON.parse(JSON.stringify(MB)), { on: M.multi });
 const optionsDoub = () => Object.assign({}, DB, { on: M.doubleur });
-// lead : de-esser -> comp -> multibande -> doubleur -> sortie (+ envoi reverbe). Rend { entree, lat, nodes } ;
+const optionsEq = () => ({ on: M.eq, sortie: EQ.sortie, bandes: EQ.bandes });
+const leadAudible = () => !(M.seules && M.harmonies);
+const envoiLead = () => (M.reverb ? R.lead / 100 * 0.9 : 0);
+// lead : EQ -> de-esser -> comp -> multibande -> doubleur -> sortie (+ envoi reverbe). Rend { entree, lat, ... } ;
 // repli sans traitement si le navigateur refuse les worklets.
 async function creerLead(c, dest, rev, exporter) {
-  const sortie = c.createGain(), envoi = c.createGain(); sortie.connect(dest); sortie.connect(envoi); envoi.gain.value = DB.reverb / 100 * 0.9; if (rev) envoi.connect(rev, 0, 3);
+  const sortie = c.createGain(), envoi = c.createGain(); sortie.gain.value = leadAudible() ? 1 : 0; sortie.connect(dest); sortie.connect(envoi); envoi.gain.value = envoiLead(); if (rev) envoi.connect(rev, 0, 4);
   const opts = { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' };
   try {
-    await c.audioWorklet.addModule('drozvox-deesser.js'); await c.audioWorklet.addModule('drozvox-dyn.js');
+    await c.audioWorklet.addModule('drozvox-eq.js'); await c.audioWorklet.addModule('drozvox-deesser.js'); await c.audioWorklet.addModule('drozvox-dyn.js');
+    const eq = new AudioWorkletNode(c, 'drozvox-eq', Object.assign({ processorOptions: optionsEq() }, opts));
     const ds = new AudioWorkletNode(c, 'drozvox-deesser', Object.assign({ processorOptions: optionsDeEsser(exporter) }, opts));
     const cp = new AudioWorkletNode(c, 'drozvox-comp', Object.assign({ processorOptions: optionsComp() }, opts));
     const mb = new AudioWorkletNode(c, 'drozvox-multibande', Object.assign({ processorOptions: optionsMulti() }, opts));
     const db = new AudioWorkletNode(c, 'drozvox-doubleur', Object.assign({ processorOptions: optionsDoub() }, opts));
-    const an = exporter ? null : c.createAnalyser(); if (an) { an.fftSize = 4096; an.smoothingTimeConstant = 0.75; mb.connect(an); }
-    ds.connect(cp); cp.connect(mb); mb.connect(db); db.connect(sortie);
-    return { entree: ds, lat: latence(c), ds, cp, mb, db, an, envoi };
-  } catch (e) { console.warn('chaine de la lead indisponible', e); return { entree: sortie, lat: 0, envoi }; }
+    let an = null, anEq0 = null, anEq1 = null, entree = eq;
+    if (!exporter) {   // analyses pour les ecrans : avant / apres l'EQ, apres le multibande
+      an = c.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = 0.75; mb.connect(an);
+      anEq0 = c.createAnalyser(); anEq1 = c.createAnalyser(); [anEq0, anEq1].forEach((a) => { a.fftSize = 4096; a.smoothingTimeConstant = 0.8; });
+      entree = c.createGain(); entree.connect(eq); entree.connect(anEq0); eq.connect(anEq1);
+    }
+    eq.connect(ds); ds.connect(cp); cp.connect(mb); mb.connect(db); db.connect(sortie);
+    return { entree, lat: latence(c), eq, ds, cp, mb, db, an, anEq0, anEq1, envoi, sortie };
+  } catch (e) { console.warn('chaine de la lead indisponible', e); return { entree: sortie, lat: 0, envoi, sortie }; }
 }
 let lead = {};
 const majBusH = () => {
   if (!busH) return; const t = ctx.currentTime, ecouteS = DS.delta && M.deesser;
-  busH.gain.setTargetAtTime(M.harmonies && !ecouteS ? 1 : 0, t, 0.01); revRet.gain.setTargetAtTime(ecouteS ? 0 : 1, t, 0.01);
-  if (lead.envoi) lead.envoi.gain.setTargetAtTime(DB.reverb / 100 * 0.9, t, 0.02);
+  busH.gain.setTargetAtTime(M.harmonies && !ecouteS ? 1 : 0, t, 0.01); revRet.gain.setTargetAtTime(ecouteS || !M.reverb ? 0 : 1, t, 0.01);
+  if (lead.envoi) lead.envoi.gain.setTargetAtTime(envoiLead(), t, 0.02);
+  if (lead.sortie) lead.sortie.gain.setTargetAtTime(leadAudible() ? 1 : 0, t, 0.01);
   chaines.forEach((ch, i) => reglerChaine(ch, H[i], ctx, false));
 };
 async function creerReverbe(c, dest) {
   try {
     await c.audioWorklet.addModule('droztune-reverb.js');
-    const n = new AudioWorkletNode(c, 'droz-reverbe', { numberOfInputs: 4, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: optionsReverbe() });
+    const n = new AudioWorkletNode(c, 'droz-reverbe', { numberOfInputs: 5, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: optionsReverbe() });
     const g = c.createGain(); g.gain.value = RETOUR; n.connect(g); g.connect(dest);
     return n;
   } catch (e) { console.warn('reverbe indisponible', e); return null; }
@@ -317,7 +373,7 @@ function creerChaine(c, i, dest, rev, lat) {
   const suite = [ch.delay, ...ch.hp, ...ch.lp, ...ch.eq, ch.an];
   for (let k = 0; k < suite.length - 1; k++) suite[k].connect(suite[k + 1]);
   ch.an.connect(ch.vol); ch.vol.connect(ch.pan); ch.pan.connect(dest);
-  ch.an.connect(ch.send); if (rev) ch.send.connect(rev, 0, i);
+  ch.vol.connect(ch.send); if (rev) ch.send.connect(rev, 0, i);   // envoi apres le volume (post-fader), avant le pan (Post pan le fait)
   ch.entree = ch.delay;
   return ch;
 }
@@ -330,9 +386,8 @@ function reglerChaine(ch, h, c, instant) {
   ch.hp.forEach((f) => set(f.frequency, freqLC(h)));
   ch.lp.forEach((f) => set(f.frequency, freqHC(h, c.sampleRate)));
   h.eq.forEach((b, k) => { ch.eq[k].type = b.type; set(ch.eq[k].frequency, b.f); set(ch.eq[k].gain, b.g); set(ch.eq[k].Q, b.q); });
-  const r = h.recul / 100;
-  set(ch.vol.gain, h.on ? dB(h.volume) * (1 - 0.45 * r) : 0);     // reculer : moins de son direct...
-  set(ch.send.gain, h.on && M.harmonies ? dB(h.volume) * r * 0.9 : 0);              // ...et plus de reverbe
+  set(ch.vol.gain, h.on ? dB(h.volume) : 0);
+  set(ch.send.gain, h.on && M.harmonies && M.reverb ? h.recul / 100 * 0.9 : 0);   // envoi (page Reverbe)
   set(ch.pan.pan, h.pan);
 }
 let preparation = null;
@@ -347,12 +402,13 @@ function preparerAudio() {
     return creerLead(ctx, bus, revNode, false);
   }).then((d) => {
     lead = d; leadIn = d.entree; deesNode = d.ds || null;
+    if (d.eq) d.eq.port.onmessage = (e) => { eqMes = e.data; };
     if (d.ds) d.ds.port.onmessage = (e) => { dsMes = e.data; };
     if (d.cp) d.cp.port.onmessage = (e) => { cpMes = e.data; recevoirComp(e.data); };
     if (d.mb) d.mb.port.onmessage = (e) => { mbMes = e.data; };
     if (d.db) d.db.port.onmessage = (e) => { dbMes = e.data; };
     delSec = ctx.createDelay(0.2); delSec.delayTime.value = d.lat + LIM_RETARD; delSec.connect(gSec);   // sec cale sur le traite
-    chaines = [0, 1, 2].map((i) => creerChaine(ctx, i, busH, revNode, d.lat));
+    chaines = H.map((h, i) => creerChaine(ctx, i, busH, revNode, d.lat));
     chaines.forEach((ch, i) => reglerChaine(ch, H[i], ctx, true));
     majBusH();
   });
@@ -362,7 +418,8 @@ const envoyerReverbe = () => { garder(); if (revNode) revNode.port.postMessage(o
 const envoyerDeEsser = () => { garder(); if (deesNode) deesNode.port.postMessage(optionsDeEsser(false)); majBusH(); };
 const envoyerComp = () => { garder(); if (lead.cp) lead.cp.port.postMessage(optionsComp()); };
 const envoyerMulti = () => { garder(); if (lead.mb) lead.mb.port.postMessage(optionsMulti()); };
-const envoyerDoub = () => { garder(); if (lead.db) lead.db.port.postMessage(optionsDoub()); majBusH(); };
+const envoyerDoub = () => { garder(); if (lead.db) lead.db.port.postMessage(optionsDoub()); };
+const envoyerEq = () => { garder(); if (lead.eq) lead.eq.port.postMessage(optionsEq()); };
 const position = () => { if (!enJeu || !bufSec) return posArret; return Math.max(0, ctx.currentTime - t0Ctx + t0Pos) % bufSec.duration; };
 function lancer(buf, dest, quand, offset, fondu) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; s.connect(g); g.connect(dest);
@@ -420,11 +477,11 @@ async function charger(f) {
     for (let c = 0; c < nc; c++) canaux.push(buf.getChannelData(c).slice());
     $('etat').textContent = 'Analyse de la voix (' + buf.duration.toFixed(1) + ' s)...';
     const an = await analyser(canaux, buf.sampleRate);
-    bufSec = buf; bufMain = null; bufH = [null, null, null]; nomFichier = f.name.replace(/\.[^.]+$/, '') || 'voix'; posArret = 0;
+    bufSec = buf; bufMain = null; bufH = H.map(() => null); nomFichier = f.name.replace(/\.[^.]+$/, '') || 'voix'; posArret = 0;
     const brut = new Float32Array(an.f0.length); let bas = 200, haut = -200, nv = 0;
     for (let k = 0; k < brut.length; k++) if (an.f0[k]) { brut[k] = D.midiDeHz(an.f0[k]); bas = Math.min(bas, brut[k]); haut = Math.max(haut, brut[k]); nv++; }
     if (!nv) { bas = 48; haut = 72; }
-    donnees = { hop: an.hop, fs: buf.sampleRate, brut, sortie: new Float32Array(brut.length), cible: new Float32Array(brut.length), harm: [null, null, null], rms: an.rms, duree: buf.duration, bas: Math.floor(bas) - 1, haut: Math.ceil(haut) + 1, tonalite: an.tonalite };
+    donnees = { hop: an.hop, fs: buf.sampleRate, brut, sortie: new Float32Array(brut.length), cible: new Float32Array(brut.length), harm: H.map(() => null), rms: an.rms, duree: buf.duration, bas: Math.floor(bas) - 1, haut: Math.ceil(haut) + 1, tonalite: an.tonalite };
     $('play').disabled = false; $('deviner').disabled = false;
     $('etat').textContent = nv ? f.name + note + ' : ' + buf.duration.toFixed(1) + ' s, voix entendue sur ' + Math.round(nv / brut.length * 100) + ' % du temps. Tonalite probable : ' + D.NOTES_FR[an.tonalite.tonique] + ' ' + D.GAMMES[an.tonalite.gamme].nom.toLowerCase() + ' (bouton Deviner).'
       : f.name + ' : aucune voix tenue trouvee. Il faut une voix seule, sans musique derriere.';
@@ -450,7 +507,7 @@ async function rendre() {
   try { r = await calculer(paramsMoteur()); } finally { enCours = false; }
   const canaux = bufSec.numberOfChannels > r.canaux.length ? [r.canaux[0], r.canaux[0]] : r.canaux;
   bufMain = versBuffer(canaux);
-  bufH = (r.harmonies || []).slice(0, 3).map((h) => (h ? versBuffer([h]) : null)); while (bufH.length < 3) bufH.push(null);
+  bufH = (r.harmonies || []).slice(0, NH).map((h) => (h ? versBuffer([h]) : null)); while (bufH.length < NH) bufH.push(null);
   donnees.sortie = r.sortie; donnees.cible = r.cible; majCourbesHarmonie();
   echanger();
   $('wavSec').disabled = $('wavTraite').disabled = false;
@@ -550,7 +607,7 @@ Object.entries(D.GAMMES).forEach(([k, g]) => { const o = el('option', null, g.no
 { const o = el('option', null, 'Personnalisee'); o.value = 'perso'; o.hidden = true; $('gamme').appendChild(o); }
 const touches = D.NOTES_FR.map((n, pc) => {
   const b = el('button', null, n); b.title = n + ' : clique pour l\'autoriser ou l\'interdire dans la gamme';
-  const pts = [1, 2, 3].map((i) => { const p = el('i'); p.style.background = V.PISTES[i]; p.style.left = 'calc(50% + ' + ((i - 2) * 7 - 2.5) + 'px)'; b.appendChild(p); return p; });
+  const pts = [1, 2, 3, 4].map((i) => { const p = el('i'); p.style.background = V.PISTES[i]; p.style.left = 'calc(50% + ' + ((i - 2.5) * 6 - 2.5) + 'px)'; b.appendChild(p); return p; });
   b.onclick = () => { const m = D.masqueGamme(P).slice(); m[pc] = !m[pc]; if (!m.some(Boolean)) return; P.notes = m; majGamme(); relancer(); };
   $('clavier').appendChild(b); return { b, pts };
 });
@@ -610,11 +667,11 @@ const tranches = H.map((h, i) => {
     { id: 'degre', nom: 'Degre', min: -14, max: 14, def: DEG0[i], pas: 1, aide: 'Intervalle en degres de la gamme, de deux octaves en dessous a deux octaves au-dessus. +2 = tierce (majeure ou mineure selon la note chantee), +4 = quinte, -7 = octave en dessous.', fmt: fmtDeg, moteur: true },
     { id: 'formant', nom: 'Formant', min: -12, max: 12, def: 0, pas: 1, pasFin: 0.01, aide: 'Timbre de cette voix sans changer sa note : negatif = plus grave et sombre, positif = plus clair. Maj : entre les demi-tons.', fmt: fmtDt, moteur: true },
     { id: 'humain', nom: 'Humain', min: 0, max: 100, def: 40, pas: 1, aide: 'Leger decalage de temps (jusqu\'a ' + Math.round(RETARD[i] * 1000) + ' ms) et de justesse (jusqu\'a 10 cents, lent) : sonne comme un vrai choriste.', fmt: (v) => Math.round(v) + ' %', moteur: true },
-    { id: 'pan', nom: 'Pan', min: -1, max: 1, def: PAN0[i], pas: 0.01, aide: 'Place gauche / droite. En Post pan, la reverbe de la voix la suit.', fmt: fmtPan, rev: true },
-    { id: 'recul', nom: 'Reverb', min: 0, max: 100, def: 30, pas: 1, aide: 'Envoi de la voix dans la reverbe : plus de reverbe et un peu moins de son direct, la voix recule dans la piece.', fmt: (v) => Math.round(v) + ' %' },
+    { id: 'pan', nom: 'Pan', min: -1, max: 1, def: PAN0[i], pas: 0.01, aide: 'Place gauche / droite (aussi a la souris sur le placement, au-dessus). En Post pan, la reverbe de la voix la suit.', fmt: fmtPan, rev: true },
   ];
-  defs.forEach((d) => pots.appendChild(potard(Object.assign({ coul }, d), () => h[d.id], (v) => { h[d.id] = v; if (d.id === 'degre') { majNom(); majCourbesHarmonie(); } if (d.moteur) relancer(); mixer(i); if (d.rev) envoyerReverbe(); })));
-  const fad = fader({ nom: 'Volume', min: -36, max: 6, def: -6, pas: 0.5, coul, aide: 'Volume de cette voix (fader).', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' }, () => h.volume, (v) => { h.volume = v; mixer(i); });
+  const potsT = [];
+  defs.forEach((d) => pots.appendChild(potsT[potsT.push(potard(Object.assign({ coul }, d), () => h[d.id], (v) => { h[d.id] = v; if (d.id === 'degre') { majNom(); majCourbesHarmonie(); } if (d.moteur) relancer(); mixer(i); if (d.rev) envoyerReverbe(); })) - 1]));
+  const fad = fader({ nom: 'Volume', min: -36, max: 6, def: VOL0[i], pas: 0.5, coul, aide: 'Volume de cette voix (fader).', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' }, () => h.volume, (v) => { h.volume = v; mixer(i); });
   mixe.append(pots, fad); corps.appendChild(mixe);
   const vign = el('div', 'vign'); vign.title = 'Filtre et EQ de la voix : la courbe complete. Clique pour ouvrir l\'egaliseur.';
   const cv = el('canvas'); vign.appendChild(cv); corps.appendChild(vign);
@@ -623,7 +680,7 @@ const tranches = H.map((h, i) => {
   t.appendChild(corps); $('harmonies').appendChild(t);
   majNom();
   on.onclick = () => { h.on = !h.on; on.classList.toggle('on', h.on); t.classList.toggle('off', !h.on); majCourbesHarmonie(); relancer(); mixer(i); };
-  const T = { i, h, coul, cv, ce, survolV: false, survolE: -1, glisseE: -1 };
+  const T = { i, h, coul, cv, ce, survolV: false, survolE: -1, glisseE: -1, majPlace: () => { potsT[3].maj(); fad.maj(); }, on };
   vign.addEventListener('click', () => { h.eqOuvert = !h.eqOuvert; eqBox.hidden = !h.eqOuvert; garder(); });
   vign.addEventListener('pointerenter', () => { T.survolV = true; }); vign.addEventListener('pointerleave', () => { T.survolV = false; });
   // EQ : 2 filtres (losanges) + 4 bandes
@@ -652,14 +709,61 @@ const tranches = H.map((h, i) => {
   return T;
 });
 
+// --- module Harmonies : placement stereo (x = pan, y = volume) et "harmonies seules" ------------------------------
+const cS = $('scCv'), gS = cS.getContext('2d'); let survolS = -1, glisseS = -1;
+const scGeo = (W, H, d) => { const m = 34 * d; return { x: (p) => W / 2 + p * (W / 2 - m), y: (v) => 22 * d + (6 - v) / 42 * (H - 48 * d), p: (x) => clamp((x - W / 2) / (W / 2 - m), -1, 1), v: (y) => clamp(6 - (y - 22 * d) / (H - 48 * d) * 42, -36, 6) }; };
+function teteCanvas(g, x, y, r, col, plein, alpha) {
+  g.globalAlpha = alpha; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1.8 * r / 8;
+  g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); plein ? g.fill() : g.stroke();
+  g.beginPath(); g.moveTo(x - r * 1.9, y + r * 3.4); g.bezierCurveTo(x - r * 1.9, y + r * 1.6, x - r, y + r * 1.25, x, y + r * 1.25); g.bezierCurveTo(x + r, y + r * 1.25, x + r * 1.9, y + r * 1.6, x + r * 1.9, y + r * 3.4); g.stroke();
+  g.globalAlpha = 1;
+}
+function rendreScene() {
+  const W = cS.width, Hh = cS.height, d = tailles.get(cS) || 1; if (W < 2) return;
+  const g = gS, C = V.C, T = 'rgba(236,239,241,', S = scGeo(W, Hh, d);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, Hh);
+  // repere : arc de scene, centre, gauche / droite, lignes de volume
+  g.strokeStyle = T + '.06)'; g.lineWidth = 1; [0, -12, -24].forEach((v) => { const y = Math.round(S.y(v)) + 0.5; g.beginPath(); g.moveTo(S.x(-1), y); g.lineTo(S.x(1), y); g.stroke(); texte(g, (v > 0 ? '+' : '') + v + ' dB', 6 * d, y, d, 9, C.dim, 'left', 'middle'); });
+  g.strokeStyle = T + '.12)'; g.beginPath(); g.moveTo(W / 2 + 0.5, 8 * d); g.lineTo(W / 2 + 0.5, Hh - 20 * d); g.stroke();
+  [-1, -0.5, 0.5, 1].forEach((p) => { const x = Math.round(S.x(p)) + 0.5; g.strokeStyle = T + '.05)'; g.beginPath(); g.moveTo(x, 8 * d); g.lineTo(x, Hh - 20 * d); g.stroke(); });
+  texte(g, 'G', S.x(-1), Hh - 6 * d, d, 9, C.dim, 'center', 'bottom', true); texte(g, 'D', S.x(1), Hh - 6 * d, d, 9, C.dim, 'center', 'bottom', true); texte(g, 'CENTRE', W / 2, Hh - 6 * d, d, 9, C.dim, 'center', 'bottom', true);
+  // lead au centre (fixe)
+  const leadOn = leadAudible(); g.beginPath(); g.moveTo(W / 2 - 6 * d, 4 * d); g.lineTo(W / 2 + 6 * d, 4 * d); g.lineTo(W / 2, 12 * d); g.closePath(); g.fillStyle = leadOn ? C.accent : C.line; g.fill();
+  texte(g, leadOn ? 'LEAD' : 'LEAD COUPEE', W / 2 + 10 * d, 8 * d, d, 8, leadOn ? C.accent : C.dim, 'left', 'middle', true);
+  // voix : une tete par voix, niveau en direct = halo
+  H.forEach((h, i) => {
+    const x = S.x(h.pan), y = S.y(h.volume) - 8 * d, col = V.PISTES[i + 1], on = h.on && M.harmonies, act = survolS === i || glisseS === i;
+    let niv = 0; if (on && enJeu && chaines[i] && bufH[i]) { const a = chaines[i].an, buf = rendreScene.buf || (rendreScene.buf = new Float32Array(2048)); a.getFloatTimeDomainData(buf); let m = 0; for (let k = 0; k < buf.length; k += 4) m = Math.max(m, Math.abs(buf[k])); niv = clamp((20 * Math.log10(m + 1e-6) + 40) / 40, 0, 1) * dB(h.volume); }
+    if (niv > 0.02) { g.beginPath(); g.arc(x, y + 6 * d, (14 + 16 * niv) * d, 0, 2 * Math.PI); g.fillStyle = col; g.globalAlpha = 0.12 + 0.2 * niv; g.fill(); g.globalAlpha = 1; }
+    teteCanvas(g, x, y, (act ? 7.5 : 6.5) * d, col, on, on ? 1 : 0.45);
+    texte(g, (i + 1) + ' ' + fmtDeg(h.degre), x, y + 26 * d, d, 9, on ? C.text : C.dim, 'center', 'top');
+    if (act) texte(g, fmtPan(h.pan) + ' · ' + fmtDb(h.volume), x, y - 12 * d, d, 10, C.text, 'center', 'bottom');
+  });
+  if (!M.harmonies) texte(g, 'module eteint', W - 6 * d, 6 * d, d, 10, C.dim, 'right');
+}
+const procheS = ([x, y]) => { const d = tailles.get(cS) || 1, S = scGeo(cS.width, cS.height, d); let best = -1, bd = 22 * d; H.forEach((h, i) => { const dd = Math.hypot(x - S.x(h.pan), y - (S.y(h.volume) + 2 * d)); if (dd < bd) { bd = dd; best = i; } }); return best; };
+let pS0 = null;
+cS.addEventListener('pointermove', (e) => {
+  const p = ecranXY(cS, e), d = tailles.get(cS) || 1, S = scGeo(cS.width, cS.height, d), fin = e.shiftKey ? 0.2 : 1;
+  if (glisseS >= 0) { const h = H[glisseS], i = glisseS;
+    h.pan = Math.round(S.p(S.x(pS0.pan) + (p[0] - pS0.x) * fin) * 100) / 100; h.volume = Math.round(S.v(S.y(pS0.vol) + (p[1] - pS0.y) * fin) * 2) / 2;
+    mixer(i); envoyerReverbe(); tranches[i].majPlace(); }
+  else { survolS = procheS(p); cS.style.cursor = survolS >= 0 ? 'grab' : 'default'; }
+});
+cS.addEventListener('pointerleave', () => { if (glisseS < 0) survolS = -1; });
+cS.addEventListener('pointerdown', (e) => { const p = ecranXY(cS, e), k = procheS(p); if (k < 0) return; cS.setPointerCapture(e.pointerId); e.preventDefault(); glisseS = survolS = k; pS0 = { x: p[0], y: p[1], pan: H[k].pan, vol: H[k].volume }; cS.style.cursor = 'grabbing'; });
+const finS = () => { glisseS = -1; }; cS.addEventListener('pointerup', finS); cS.addEventListener('pointercancel', finS);
+cS.addEventListener('dblclick', (e) => { const k = procheS(ecranXY(cS, e)); if (k < 0) return; H[k].pan = PAN0[k]; H[k].volume = VOL0[k]; mixer(k); envoyerReverbe(); tranches[k].majPlace(); });
+const majSeules = () => { $('seules').classList.toggle('on', M.seules); };
+$('seules').onclick = () => { M.seules = !M.seules; majSeules(); garder(); majBusH(); };
+MODULES.harmonies = { maj: () => { majSeules(); tranches.forEach((T) => T.majPlace()); cadreModule('harmonies', M.harmonies); } };
+
 // --- module Harmonies : reverbe (CCB Reverb) -----------------------------------------------------------
 const majPan = () => { $('prePan').classList.toggle('on', !R.postPan); $('postPan').classList.toggle('on', R.postPan); };
-$('prePan').title = 'Pre pan : une reverbe commune, centree, pour les trois voix.';
+$('prePan').title = 'Pre pan : une reverbe commune, centree, pour toutes les voix.';
 $('postPan').title = 'Post pan : chaque voix a sa reverbe, placee avec son pan : une voix a droite sonne a droite avec sa reverbe.';
 $('prePan').onclick = () => { R.postPan = false; majPan(); envoyerReverbe(); };
 $('postPan').onclick = () => { R.postPan = true; majPan(); envoyerReverbe(); };
-const majRevOuvert = () => { $('rev').hidden = !R.ouvert; $('revBtn').classList.toggle('on', R.ouvert); $('revBtn').innerHTML = 'Reverbe ' + (R.ouvert ? '&#9652;' : '&#9662;'); };
-$('revBtn').onclick = () => { R.ouvert = !R.ouvert; majRevOuvert(); garder(); };
 const fmtS = (s) => (s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(s < 10 ? 2 : 1) + ' s');
 const fmtMs = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(2) + ' s' : ms < 10 ? ms.toFixed(1) + ' ms' : Math.round(ms) + ' ms');
 const pct = (v) => Math.round(v * 100) + ' %';
@@ -687,7 +791,7 @@ const REV_SECTIONS = [
     { id: 'duckReleaseMs', nom: 'Release', min: 50, max: 2000, courbe: 'log', pas: 1, fmt: fmtMs, aide: 'Vitesse a laquelle la reverbe revient apres le chant (50 ms a 2 s).' },
   ]],
   ['Sortie', [
-    { id: 'outputDb', nom: 'Retour', min: -24, max: 12, pas: 0.1, fmt: (v) => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' dB', aide: 'Niveau de retour de la reverbe (-24 a +12 dB). Le dosage par voix se fait avec son potard Reverb.' },
+    { id: 'outputDb', nom: 'Retour', min: -24, max: 12, pas: 0.1, fmt: (v) => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' dB', aide: 'Niveau de retour de la reverbe (-24 a +12 dB). Le dosage par voix se fait avec les envois, en dessous.' },
   ]],
 ];
 const potsRev = [];
@@ -736,45 +840,210 @@ cR.addEventListener('pointerdown', (e) => { const p = xyR(e); glisseR = toucheR(
 const finR = () => { glisseR = -1; }; cR.addEventListener('pointerup', finR); cR.addEventListener('pointercancel', finR);
 cR.addEventListener('pointerleave', () => { if (glisseR < 0) survolR = -1; });
 cR.addEventListener('dblclick', (e) => { const h = toucheR(xyR(e)); if (h === 0 || h === 2) R.reg.focusLowHz = REV0.focusLowHz; if (h === 1 || h === 2) R.reg.focusHighHz = REV0.focusHighHz; potsRev.forEach((k) => k.maj()); envoyerReverbe(); });
-majPan(); majRevOuvert();
+majPan();
+// envois : ce qu'on envoie dans la reverbe (lead + 4 voix), faders post-volume
+const ENV_AIDE = 'Envoi dans la reverbe (0 a 100 %). Glisser haut / bas, double-clic = defaut.';
+const fadEnv = [fader({ nom: 'Lead', min: 0, max: 100, def: 0, pas: 1, coul: V.C.accent, aide: 'Envoi de la lead (et de ses copies du doubleur) dans la reverbe. ' + ENV_AIDE, fmt: (v) => Math.round(v) + ' %' }, () => R.lead, (v) => { R.lead = v; garder(); majBusH(); })]
+  .concat(H.map((h, i) => fader({ nom: 'Voix ' + (i + 1), min: 0, max: 100, def: 30, pas: 1, coul: V.PISTES[i + 1], aide: 'Envoi de la voix d\'harmonie ' + (i + 1) + ' dans la reverbe (apres son volume). ' + ENV_AIDE, fmt: (v) => Math.round(v) + ' %' }, () => h.recul, (v) => { h.recul = v; mixer(i); })));
+fadEnv.forEach((f) => $('envois').appendChild(f));
+MODULES.reverb = { maj: () => { fadEnv.forEach((f, k) => { f.maj(); if (k) f.style.opacity = H[k - 1].on && M.harmonies ? '' : '.45'; }); potsRev.forEach((k) => k.maj()); cadreModule('reverb', M.reverb); } };
 
 // --- vue d'ensemble : une tuile par module, dans l'ordre du signal ----------------------------------------
-// clic sur la tuile = ouvrir sa page ; rond = allumer / eteindre. Modules a venir : grises.
+// clic sur la tuile = ouvrir sa page ; rond = allumer / eteindre. Chaque module a son logo (trait fin, couleur du texte).
+const tete = (x, y, r, attrs) => '<g ' + (attrs || '') + '><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/><path d="M' + (x - r * 1.9) + ' ' + (y + r * 3.6) + 'c0-' + (r * 1.6) + ' ' + (r * 0.9) + '-' + (r * 2.3) + ' ' + (r * 1.9) + '-' + (r * 2.3) + 's' + (r * 1.9) + ' ' + (r * 0.7) + ' ' + (r * 1.9) + ' ' + (r * 2.3) + '"/></g>';
+const LOGOS = {
+  tune: '<path d="M9 17.5V5.5l10-2.5v12"/><path d="M9 9l10-2.5"/><ellipse cx="6.6" cy="17.6" rx="2.6" ry="2.1"/><ellipse cx="16.6" cy="15.1" rx="2.6" ry="2.1"/>',
+  eq: '<path d="M2 16h3.5c2 0 2.6-8.5 5-8.5s2.9 8.5 5 8.5c1.6 0 2-2.6 3.6-2.6H22"/><circle cx="10.5" cy="7.5" r="1.7" fill="currentColor"/><circle cx="18.6" cy="13.4" r="1.4"/>',
+  deesser: '<path d="M2.5 12c2.6-3.8 5.3-5.3 7.2-4.4.9.4 1.6.4 2.6 0 1.9-.9 4.6.6 7.2 4.4-2.6 3.6-5.6 5.6-9.5 5.6S5.1 15.6 2.5 12z"/><path d="M2.5 12c3.2 1.3 6.3 1.9 9.5 1.9s6.3-.6 9.5-1.9"/>',
+  comp: '<path d="M4 3v17h17"/><path d="M4 20l8-8 9-3.5" /><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 13.5V20" stroke-dasharray="1.5 2"/>',
+  multi: '<path d="M2 19h20"/><path d="M2.5 19c1.2-6 2.4-8 3.6-8s2.4 2 3.4 8"/><path d="M8.5 19c1.4-10 2.6-13 3.5-13s2.1 3 3.5 13"/><path d="M14.5 19c1.2-5 2.4-6.5 3.5-6.5s2.3 1.5 3.5 6.5"/>',
+  doubleur: tete(4.6, 8.8, 2.1, 'opacity=".5"') + tete(19.4, 8.8, 2.1, 'opacity=".5"') + tete(12, 7.2, 2.6) + '<path d="M1.5 4.2l2 1M22.5 4.2l-2 1" opacity=".5"/>',
+  harmonies: [[4.2, 10.4, 1.9, 1], [9.4, 7.2, 1.9, 2], [14.6, 9, 1.9, 3], [19.8, 6.4, 1.9, 4]].map(([x, y, r, k]) => tete(x, y, r, 'stroke="' + V.PISTES[k] + '"')).join(''),
+  reverb: '<circle cx="4.5" cy="12" r="1.8" fill="currentColor"/><path d="M8.5 8.2a5.5 5.5 0 0 1 0 7.6"/><path d="M12 5.2a9.6 9.6 0 0 1 0 13.6" opacity=".7"/><path d="M15.5 2.5a13.4 13.4 0 0 1 0 19" opacity=".45"/><path d="M19 1a16 16 0 0 1 0 22" opacity=".25"/>',
+};
+const logo = (id) => { const sv = svgEl('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'ic', 'aria-hidden': 'true' }); sv.innerHTML = LOGOS[id]; return sv; };
 const MODS = [
   { id: 'tune', nom: 'Tune', aide: 'Correction de justesse (autotune). Eteint : la lead passe sans correction (les harmonies restent).' },
+  { id: 'eq', nom: 'EQ', aide: 'EQ dynamique a points (ergonomie de Pro-Q) : jusqu\'a 12 bandes, chacune peut bouger avec la voix.' },
   { id: 'deesser', nom: 'De-esser', aide: 'Calme les S : une EQ dynamique bornee qui trouve seule les sifflantes.' },
-  { id: 'comp', nom: 'Comp', aide: 'Compression multi-etages : trois etages (Opto, VCA, FET, Clipper), seuils reglables sur la forme d\'onde.' },
-  { id: 'multi', nom: 'Multibande', aide: 'Compression multibande (base OTT du CCB Rack) : grave, medium, aigu, vers le bas et vers le haut.' },
-  { id: 'doubleur', nom: 'Doubleur', aide: 'Double la lead (jamais les harmonies) : deux copies desaccordees et decalees, a gauche et a droite. Porte aussi l\'envoi de la lead dans la reverbe.' },
-  { id: 'harmonies', nom: 'Harmonies', branche: true, aide: 'Trois voix d\'harmonie prises sur la lead accordee, avec leur reverbe.' },
+  { id: 'comp', nom: 'Comp', aide: 'Compression multi-etages : gain d\'entree, trois etages (Opto, VCA, FET, Clipper), seuils reglables sur la forme d\'onde.' },
+  { id: 'multi', nom: 'Multibande', aide: 'Compression multibande (facon Pro-MB) : 1 a 5 bandes a attraper dans le graphe, vers le bas et vers le haut. Eteint par defaut.' },
+  { id: 'doubleur', nom: 'Doubleur', aide: 'Double la lead (jamais les harmonies) : deux copies desaccordees et decalees, a gauche et a droite.' },
+  { id: 'harmonies', nom: 'Harmonies', branche: true, aide: 'Quatre voix d\'harmonie prises sur la lead accordee, placees dans la stereo. Option : harmonies seules.' },
+  { id: 'reverb', nom: 'Reverbe', aide: 'Reverbe hall (CCB Reverb) commune, avec ses envois : lead et voix 1 a 4.' },
 ];
 const tuiles = {};
 MODS.forEach((m, k) => {
   if (m.branche) $('vue').appendChild(el('span', 'sep'));
   else if (k) { const f = el('span', 'fl', '›'); f.setAttribute('aria-hidden', 'true'); $('vue').appendChild(f); }
-  const t = el('div', 'mod' + (m.avenir ? ' avenir' : '')); t.title = m.aide; t.setAttribute('role', 'button'); t.tabIndex = m.avenir ? -1 : 0;
-  const h = el('div', 'h'), n = el('span', 'n', m.nom), i = el('div', 'i', m.avenir ? 'à venir' : '');
-  h.appendChild(n);
-  if (!m.avenir) {
-    const pw = el('button', 'pw'); pw.title = 'Allumer / eteindre ' + m.nom; pw.setAttribute('aria-label', 'Allumer ou eteindre ' + m.nom);
-    pw.onclick = (e) => { e.stopPropagation(); basculer(m.id); }; h.appendChild(pw);
-    t.onclick = () => ouvrir(m.id); t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(m.id); } };
-  }
-  t.append(h, i); $('vue').appendChild(t); tuiles[m.id] = { t, i };
+  const t = el('div', 'mod'); t.title = m.aide; t.setAttribute('role', 'button'); t.tabIndex = 0; t.dataset.mod = m.id;
+  const h = el('div', 'h'), n = el('span', 'n', m.nom), i = el('div', 'i', '');
+  h.append(logo(m.id), n);
+  const r = el('div', 'r'), pw = el('button', 'pw'); r.append(i, pw); pw.title = 'Allumer / eteindre ' + m.nom; pw.setAttribute('aria-label', 'Allumer ou eteindre ' + m.nom);
+  pw.onclick = (e) => { e.stopPropagation(); basculer(m.id); };
+  t.onclick = () => ouvrir(m.id); t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(m.id); } };
+  t.append(h, r); $('vue').appendChild(t); tuiles[m.id] = { t, i };
 });
 function majTuiles() { for (const id in tuiles) { if (!(id in M)) continue; const T = tuiles[id]; T.t.classList.toggle('on', !!M[id]); T.t.classList.toggle('off', !M[id]); T.t.classList.toggle('ouvert', M.page === id); } }
-function ouvrir(id) { M.page = id; document.querySelectorAll('.page').forEach((p) => { p.hidden = p.dataset.page !== id; }); majTuiles(); garder(); }
+function ouvrir(id) { M.page = id; document.querySelectorAll('.page').forEach((p) => { p.hidden = p.dataset.page !== id; }); majTuiles(); garder(); if (MODULES[id]) MODULES[id].maj(); }
 function basculer(id) {
   M[id] = !M[id]; majTuiles(); garder();
   if (id === 'tune') echanger();
+  if (id === 'eq') envoyerEq();
   if (id === 'deesser') { envoyerDeEsser(); majDs(); }
-  if (id === 'harmonies') majBusH();
+  if (id === 'harmonies' || id === 'reverb') majBusH();
   if (id === 'comp') envoyerComp();
   if (id === 'multi') envoyerMulti();
   if (id === 'doubleur') envoyerDoub();
   if (MODULES[id]) MODULES[id].maj();
+  if (id === 'harmonies' && MODULES.reverb) MODULES.reverb.maj();
 }
-const MODULES = {};
+
+// --- module EQ dynamique (ergonomie de Pro-Q, habillage Droz) ------------------------------------------------------
+// points : double-clic dans le vide = creer ; glisser = frequence / gain ; molette = Q ; double-clic = allumer / eteindre ;
+// Alt + clic ou Suppr = retirer. Bande dynamique : un anneau marque gain + Plage (a glisser), un point plein suit le gain en direct.
+const NOMS_EQ = { cloche: 'Cloche', plateauBas: 'Plateau bas', plateauHaut: 'Plateau haut', coupeBas: 'Coupe-bas', coupeHaut: 'Coupe-haut', coupeBande: 'Coupe-bande' };
+const AIDE_EQ = { cloche: 'Cloche : monte ou creuse autour de la frequence.', plateauBas: 'Plateau bas : monte ou baisse tout le grave sous la frequence.', plateauHaut: 'Plateau haut : monte ou baisse tout l\'aigu au-dessus de la frequence.', coupeBas: 'Coupe-bas : retire le grave sous la frequence.', coupeHaut: 'Coupe-haut : retire l\'aigu au-dessus de la frequence.', coupeBande: 'Coupe-bande : creuse une bande etroite (sifflement, resonance).' };
+const coulEq = (k) => V.PISTES[(k % 7) + 1];
+const aGain = (b) => !!EQM.DYNAMIQUE[b.type], estCoupe = (b) => b.type === 'coupeBas' || b.type === 'coupeHaut';
+let selEq = EQ.bandes.findIndex(Boolean), survolEq = null, glisseEq = null, potsEq = [];
+const eqGeo = (H, d) => { const hS = H - 16 * d, mid = hS / 2; return { hS, mid, pxDb: (hS / 2 - 12 * d) / 18 }; };
+const srEq = () => (ctx ? ctx.sampleRate : 48000);
+function panneauEq() {
+  const P0 = $('eqPan'); P0.innerHTML = '';
+  const bl = el('div', 'bloc'); bl.style.flex = '1';
+  const B = selEq >= 0 ? EQ.bandes[selEq] : null;
+  if (!B) bl.appendChild(el('div', 'vide', EQ.bandes.some(Boolean) ? 'Clique un point pour le regler. Double-clic dans le vide : nouvelle bande.' : 'Aucune bande. Double-clic dans le graphe pour en creer une (une cloche ; tout a gauche un coupe-bas, tout a droite un coupe-haut).'));
+  else {
+    const k = selEq, col = coulEq(k), tt = el('div', 'tete'), pa = el('i'); pa.style.background = col;
+    const bOn = el('button', B.on ? 'on' : '', 'Active'); bOn.title = 'Allumer / eteindre la bande (aussi : double-clic sur son point).'; bOn.onclick = () => { B.on = !B.on; envoyerEq(); panneauEq(); };
+    const seg = el('div', 'seg'); EQM.TYPES_EQ.forEach((t) => { const b = el('button', B.type === t ? 'on' : '', NOMS_EQ[t]); b.title = AIDE_EQ[t]; b.onclick = () => { B.type = t; if (estCoupe(B)) { B.q = 0.71; B.dyn = false; } envoyerEq(); panneauEq(); }; seg.appendChild(b); });
+    tt.append(pa, el('h2', null, 'Bande ' + (k + 1)), bOn, seg);
+    if (estCoupe(B)) { const sp = el('div', 'seg'); [12, 24, 48].forEach((v) => { const b = el('button', B.pente === v ? 'on' : '', v + ' dB'); b.title = 'Pente du filtre : ' + v + ' dB par octave.'; b.onclick = () => { B.pente = v; envoyerEq(); panneauEq(); }; sp.appendChild(b); }); tt.appendChild(sp); }
+    if (aGain(B)) { const bD = el('button', B.dyn ? 'on' : '', 'Dynamique'); bD.title = 'Bande dynamique : son gain bouge avec le niveau de la voix dans sa bande (au-dessus du Seuil, il va vers gain + Plage). En l\'allumant, le Seuil se cale 6 dB sous le niveau du moment.';
+      bD.onclick = () => { B.dyn = !B.dyn; if (B.dyn && eqMes && enJeu && eqMes.niveau[k] > -90) B.seuil = Math.round(clamp(eqMes.niveau[k] - 6, -80, 0)); envoyerEq(); panneauEq(); }; tt.appendChild(bD); }
+    const bX = el('button', null, 'Retirer'); bX.title = 'Retirer la bande (aussi : Alt + clic sur son point, ou Suppr).'; bX.onclick = () => retirerEq(k);
+    tt.append(el('span', 'esp'), bX);
+    const ligne = el('div', 'pots');
+    const defs = [
+      { id: 'f', nom: 'Freq', min: 10, max: 22000, def: 1000, courbe: 'log', pas: 1, fmt: fmtHz, aide: 'Frequence de la bande (aussi en glissant son point de cote).' },
+      aGain(B) && { id: 'g', nom: 'Gain', min: -30, max: 30, def: 0, pas: 0.1, fmt: fmtDb, aide: 'Gain fixe de la bande (aussi en glissant son point haut / bas).' },
+      { id: 'q', nom: estCoupe(B) ? 'Resonance' : 'Q', min: 0.1, max: 40, def: estCoupe(B) ? 0.71 : 1, courbe: 'log', pas: 0.01, fmt: (v) => v.toFixed(2), aide: estCoupe(B) ? 'Bosse a la coupure : 0,71 = plat (Butterworth), plus haut = resonance.' : 'Largeur : petit = large, grand = etroit (aussi a la molette sur le point).' },
+      aGain(B) && B.dyn && { id: 'plage', nom: 'Plage', min: -24, max: 24, def: -6, pas: 0.5, fmt: fmtDb, aide: 'Jusqu\'ou le gain bouge quand la voix depasse le Seuil : negatif = la bande se creuse, positif = elle monte (aussi en glissant l\'anneau).' },
+      aGain(B) && B.dyn && { id: 'seuil', nom: 'Seuil', min: -80, max: 0, def: -30, pas: 0.5, fmt: fmtDb, aide: 'Niveau de la voix dans la bande a partir duquel le gain bouge (2:1 au-dessus, genou doux).' },
+    ].filter(Boolean);
+    potsEq = defs.map((d) => potard(Object.assign({ coul: col }, d), () => EQ.bandes[selEq][d.id], (v) => { EQ.bandes[selEq][d.id] = v; envoyerEq(); }));
+    potsEq.forEach((q) => ligne.appendChild(q)); if (!B.on) ligne.style.opacity = '.45';
+    bl.append(tt, ligne);
+  }
+  const gl = el('div', 'bloc global'), tg = el('div', 'tete'); tg.appendChild(el('h2', null, 'Global'));
+  const pS = potard({ nom: 'Sortie', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau de sortie de l\'EQ.' }, () => EQ.sortie, (v) => { EQ.sortie = v; envoyerEq(); });
+  const lg = el('div', 'pots'); lg.appendChild(pS); gl.append(tg, lg); P0.append(bl, gl);
+}
+function retirerEq(k) { EQ.bandes[k] = null; if (selEq === k) selEq = -1; envoyerEq(); panneauEq(); }
+function creerEq(f, g) {
+  const k = EQ.bandes.indexOf(null); if (k < 0) { $('etat').textContent = 'EQ : 12 bandes au plus.'; return; }
+  const type = f < 40 ? 'coupeBas' : f > 15000 ? 'coupeHaut' : 'cloche';
+  EQ.bandes[k] = Object.assign({}, EQM.BANDE0, { type, f: Math.round(f), g: type === 'cloche' ? Math.round(g * 2) / 2 : 0, q: type === 'cloche' ? 1 : 0.71, pente: 24 });
+  selEq = k; envoyerEq(); panneauEq();
+}
+MODULES.eq = { maj: () => { panneauEq(); cadreModule('eq', M.eq); } };
+const cE = $('eqCv'), gE = cE.getContext('2d'); let specE0 = null, specE1 = null;
+function spectreEq(g, a, buf, W, hS, d, style, remplir) {
+  if (!buf || buf.length !== a.frequencyBinCount) buf = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(buf);
+  const n = buf.length, sr = ctx.sampleRate; g.beginPath();
+  for (let x = 0; x <= W; x += 2 * d) { const f = dsF(x, W, d), b = clamp(Math.round(f / (sr / 2) * n), 1, n - 1), y = hS - clamp((buf[b] + 110) / 100, 0, 1) * hS * 0.92; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = style; g.lineWidth = 1.2 * d; g.stroke(); if (remplir) { g.lineTo(W, hS); g.lineTo(0, hS); g.closePath(); g.fillStyle = remplir; g.fill(); }
+  return buf;
+}
+const posEq = (b, k, W, G, d) => ({ x: dsX(b.f, W, d), y: aGain(b) ? G.mid - clamp(b.g, -18, 18) * G.pxDb : G.mid });
+const anneauEq = (b, G) => G.mid - clamp(b.g + b.plage, -18, 18) * G.pxDb;
+function rendreEq() {
+  const W = cE.width, H = cE.height, d = tailles.get(cE) || 1; if (W < 2) return;
+  const g = gE, C = V.C, T = 'rgba(236,239,241,', G = eqGeo(H, d), hS = G.hS, sr = srEq(), yDb = (db) => G.mid - clamp(db, -18, 18) * G.pxDb;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  [100, 1000, 10000].forEach((f) => { const x = Math.round(dsX(f, W, d)) + 0.5; g.strokeStyle = T + '.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); });
+  [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']].forEach(([f, s]) => texte(g, s, dsX(f, W, d) + 3 * d, hS + 2 * d, d, 9, C.dim));
+  [12, 6, -6, -12].forEach((db) => { const y = Math.round(yDb(db)) + 0.5; g.strokeStyle = T + '.05)'; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); texte(g, (db > 0 ? '+' : '') + db, W - 4 * d, y - 2 * d, d, 9, C.dim, 'right', 'bottom'); });
+  g.strokeStyle = T + '.14)'; g.beginPath(); g.moveTo(0, G.mid + 0.5); g.lineTo(W, G.mid + 0.5); g.stroke();
+  if (lead.anEq0 && enJeu) { specE0 = spectreEq(g, lead.anEq0, specE0, W, hS, d, T + '.14)', T + '.03)'); if (M.eq) specE1 = spectreEq(g, lead.anEq1, specE1, W, hS, d, T + '.4)', null); }
+  const NP = Math.ceil(W / (2 * d)) + 1, fx = new Float64Array(NP); for (let i = 0; i < NP; i++) fx[i] = dsF(i * 2 * d, W, d);
+  const tot = new Float64Array(NP), vif = new Float64Array(NP), vivant = eqMes && enJeu && M.eq;
+  EQ.bandes.forEach((b, k) => {
+    if (!b) return; const col = coulEq(k), sel = k === selEq, sur = survolEq && survolEq.k === k;
+    const rb = new Float64Array(NP); for (let i = 0; i < NP; i++) rb[i] = 20 * Math.log10(Math.max(1e-6, EQM.reponse(b, fx[i], sr)));
+    if (b.on) for (let i = 0; i < NP; i++) tot[i] += rb[i];
+    const gv = vivant && b.on && aGain(b) ? eqMes.gain[k] : null;
+    if (b.on) for (let i = 0; i < NP; i++) vif[i] += gv == null ? rb[i] : 20 * Math.log10(Math.max(1e-6, EQM.reponse(b, fx[i], sr, gv)));
+    // zone de la bande (choisie / survolee), et zone dynamique (du gain fixe a gain + Plage)
+    if (b.on && aGain(b) && b.dyn) {
+      g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(rb[i])); for (let i = NP - 1; i >= 0; i--) g.lineTo(i * 2 * d, yDb(20 * Math.log10(Math.max(1e-6, EQM.reponse(b, fx[i], sr, b.g + b.plage))))); g.closePath();
+      g.fillStyle = col; g.globalAlpha = sel ? 0.22 : 0.12; g.fill(); g.globalAlpha = 1;
+    }
+    if (sel || sur) { g.beginPath(); g.moveTo(0, G.mid); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(rb[i])); g.lineTo(W, G.mid); g.closePath(); g.fillStyle = col; g.globalAlpha = b.on ? 0.14 : 0.06; g.fill(); g.globalAlpha = 1;
+      g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(rb[i])); g.strokeStyle = col; g.globalAlpha = b.on ? 0.8 : 0.35; g.lineWidth = 1 * d; g.stroke(); g.globalAlpha = 1; }
+  });
+  // courbe totale (fixe) et, en lecture, la courbe qui bouge avec la voix
+  g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(tot[i])); g.strokeStyle = M.eq ? (vivant ? T + '.45)' : C.text) : C.dim; g.lineWidth = (vivant ? 1.5 : 2) * d; g.stroke();
+  if (vivant && EQ.bandes.some((b) => b && b.on && b.dyn)) { g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(vif[i])); g.strokeStyle = C.accent; g.lineWidth = 2 * d; g.stroke(); }
+  // points
+  EQ.bandes.forEach((b, k) => {
+    if (!b) return; const col = coulEq(k), sel = k === selEq, sur = survolEq && survolEq.k === k, P = posEq(b, k, W, G, d), r = (sel || sur ? 8 : 6.5) * d;
+    if (aGain(b) && b.dyn) {
+      const ya = anneauEq(b, G), ra = survolEq && survolEq.k === k && survolEq.anneau ? 7 : 5.5;
+      g.strokeStyle = col; g.lineWidth = 1 * d; g.setLineDash([2 * d, 2 * d]); g.beginPath(); g.moveTo(P.x, P.y); g.lineTo(P.x, ya); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(P.x, ya, ra * d, 0, 2 * Math.PI); g.lineWidth = 2 * d; g.stroke();
+      if (vivant && b.on) { g.beginPath(); g.arc(P.x, yDb(eqMes.gain[k]), 3 * d, 0, 2 * Math.PI); g.fillStyle = C.text; g.fill(); }
+    }
+    g.beginPath(); g.arc(P.x, P.y, r, 0, 2 * Math.PI); g.fillStyle = b.on ? col : C.fond; g.fill(); g.strokeStyle = sel ? C.text : col; g.lineWidth = (sel ? 2 : 1.5) * d; g.stroke();
+    texte(g, String(k + 1), P.x, P.y + 0.5 * d, d, 8, b.on ? C.fond : col, 'center', 'middle', true);
+  });
+  // etiquette du point survole / glisse
+  const ie = glisseEq ? glisseEq.k : survolEq ? survolEq.k : -1;
+  if (ie >= 0 && EQ.bandes[ie]) {
+    const b = EQ.bandes[ie], P = posEq(b, ie, W, G, d), t = NOMS_EQ[b.type] + '  ' + fmtHz(b.f) + (aGain(b) ? '  ' + fmtDb(b.g) : '') + '  Q ' + b.q.toFixed(2) + (estCoupe(b) ? '  ' + b.pente + ' dB/oct' : '') + (aGain(b) && b.dyn ? '  plage ' + fmtDb(b.plage) : '');
+    g.font = '400 ' + Math.round(10 * d) + 'px "Hanken Grotesk", sans-serif'; const tw = g.measureText(t).width + 12 * d, bx = clamp(P.x - tw / 2, 2 * d, W - tw - 2 * d), by = P.y > 40 * d ? P.y - 32 * d : P.y + 14 * d;
+    g.fillStyle = C.panel; g.fillRect(bx, by, tw, 18 * d); g.strokeStyle = coulEq(ie); g.lineWidth = 1; g.strokeRect(bx + 0.5, by + 0.5, tw - 1, 18 * d - 1);
+    texte(g, t, bx + 6 * d, by + 9 * d, d, 10, C.text, 'left', 'middle');
+  }
+  if (!M.eq) texte(g, 'module eteint', 6 * d, 6 * d, d, 10, C.dim);
+  else if (!EQ.bandes.some(Boolean)) texte(g, 'double-clic : nouvelle bande', W / 2, G.mid - 18 * d, d, 11, C.dim, 'center', 'middle');
+}
+function procheEq([x, y]) {
+  const d = tailles.get(cE) || 1, W = cE.width, G = eqGeo(cE.height, d); let best = null, bd = 13 * d;
+  EQ.bandes.forEach((b, k) => { if (!b) return; const P = posEq(b, k, W, G, d), dd = Math.hypot(x - P.x, y - P.y); if (dd < bd) { bd = dd; best = { k, anneau: false }; }
+    if (aGain(b) && b.dyn) { const da = Math.hypot(x - P.x, y - anneauEq(b, G)); if (da < bd) { bd = da; best = { k, anneau: true }; } } });
+  return best;
+}
+let pE0 = null;
+cE.addEventListener('pointermove', (e) => {
+  const p = ecranXY(cE, e), d = tailles.get(cE) || 1, W = cE.width, G = eqGeo(cE.height, d), fin = e.shiftKey ? 0.2 : 1;
+  if (glisseEq) {
+    const b = EQ.bandes[glisseEq.k]; if (!b) return; const dx = (p[0] - pE0.x) * fin, dy = (p[1] - pE0.y) * fin;
+    if (glisseEq.anneau) b.plage = Math.round(clamp(pE0.plage - dy / G.pxDb, -24, 24) * 2) / 2;
+    else { b.f = Math.round(clamp(dsF(dsX(pE0.f, W, d) + dx, W, d), 10, 22000)); if (aGain(b)) b.g = Math.round(clamp(pE0.g - dy / G.pxDb, -30, 30) * 10) / 10; }
+    potsEq.forEach((q) => q.maj()); envoyerEq();
+  } else { survolEq = procheEq(p); cE.style.cursor = survolEq ? (survolEq.anneau ? 'ns-resize' : 'move') : 'crosshair'; }
+});
+cE.addEventListener('pointerleave', () => { if (!glisseEq) survolEq = null; });
+cE.addEventListener('pointerdown', (e) => {
+  const p = ecranXY(cE, e), h = procheEq(p); $('eqBox').focus();
+  if (!h) { if (selEq >= 0) { selEq = -1; panneauEq(); } return; }
+  if (e.altKey) { retirerEq(h.k); return; }
+  cE.setPointerCapture(e.pointerId); e.preventDefault(); glisseEq = h; const b = EQ.bandes[h.k]; pE0 = { x: p[0], y: p[1], f: b.f, g: b.g, plage: b.plage };
+  if (selEq !== h.k) { selEq = h.k; panneauEq(); }
+});
+const finEq = () => { glisseEq = null; }; cE.addEventListener('pointerup', finEq); cE.addEventListener('pointercancel', finEq);
+cE.addEventListener('dblclick', (e) => {
+  const p = ecranXY(cE, e), h = procheEq(p), d = tailles.get(cE) || 1, G = eqGeo(cE.height, d);
+  if (h) { const b = EQ.bandes[h.k]; b.on = !b.on; envoyerEq(); panneauEq(); return; }
+  creerEq(dsF(p[0], cE.width, d), clamp((G.mid - p[1]) / G.pxDb, -18, 18));
+});
+cE.addEventListener('wheel', (e) => {
+  const h = procheEq(ecranXY(cE, e)), k = h ? h.k : selEq; if (k < 0 || !EQ.bandes[k]) return; e.preventDefault();
+  const b = EQ.bandes[k]; b.q = +clamp(b.q * Math.pow(e.shiftKey ? 1.03 : 1.12, e.deltaY < 0 ? 1 : -1), 0.1, 40).toFixed(3); potsEq.forEach((q) => q.maj()); envoyerEq();
+}, { passive: false });
+$('eqBox').addEventListener('keydown', (e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && selEq >= 0 && EQ.bandes[selEq]) { e.preventDefault(); retirerEq(selEq); } });
 
 // --- module De-esser ---------------------------------------------------------------------------------------
 const fmtHz = (v) => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2).replace(/\.?0+$/, '') + ' kHz' : Math.round(v) + ' Hz');
@@ -867,10 +1136,17 @@ function majInfos(t, note) {   // petits indicateurs des tuiles
   const r = M.deesser && enJeu && dsMes ? dsMes.red : 0; tuiles.deesser.i.innerHTML = ''; if (!M.deesser) tuiles.deesser.i.textContent = 'eteint';
   else { const b = el('b'); b.style.width = Math.round(clamp(r / 12, 0, 1) * 70) + 'px'; tuiles.deesser.i.append(b, document.createTextNode(r > 0.1 ? '−' + r.toFixed(1) + ' dB' : '')); }
   const ci = tuiles.comp.i; ci.innerHTML = ''; if (!M.comp) ci.textContent = 'eteint'; else { const gr = cpMes && enJeu ? cpMes.gr.reduce((x, y) => x + y, 0) : 0, b = el('b'); b.style.width = Math.round(clamp(gr / 15, 0, 1) * 70) + 'px'; ci.append(b, document.createTextNode(gr > 0.1 ? '−' + gr.toFixed(1) + ' dB' : CP.etages.filter((e) => e.type !== 'eteint').map((e) => NOMS_T[e.type]).join(' › '))); }
-  const mi = tuiles.multi.i; mi.innerHTML = ''; if (!M.multi) mi.textContent = 'eteint'; else [0, 1, 2].forEach((k) => { const gn = mbMes && enJeu ? mbMes.gain[k] : 0, b = el('b'); b.style.width = Math.max(3, Math.round(clamp(Math.abs(gn) / 12, 0, 1) * 22)) + 'px'; b.style.background = V.PISTES[k + 1]; b.style.opacity = gn < 0 ? '1' : '.5'; mi.appendChild(b); });
-  tuiles.doubleur.i.textContent = M.doubleur ? '±' + DB.desaccord.toFixed(0) + ' ct · ' + Math.round(DB.ecart) + ' ms' : (DB.reverb ? 'eteint · reverb ' + Math.round(DB.reverb) + ' %' : 'eteint');
-  const hi = tuiles.harmonies.i; if (hi.dataset.e !== String(H.map((h) => h.on)) + M.harmonies) { hi.dataset.e = String(H.map((h) => h.on)) + M.harmonies; hi.innerHTML = '';
-    if (!M.harmonies) hi.textContent = 'eteint'; else { let k = 0; H.forEach((h, i) => { if (!h.on) return; k++; const p = el('i'); p.style.background = V.PISTES[i + 1]; hi.appendChild(p); }); if (!k) hi.textContent = 'aucune voix'; } }
+  const mi = tuiles.multi.i; mi.innerHTML = ''; if (!M.multi) mi.textContent = 'eteint'; else MB.bandes.forEach((x, k) => { const gn = mbMes && enJeu && mbMes.gain.length === MB.bandes.length ? mbMes.gain[k] : 0, b = el('b'); b.style.width = Math.max(3, Math.round(clamp(Math.abs(gn) / 12, 0, 1) * 18)) + 'px'; b.style.background = V.PISTES[k + 1]; b.style.opacity = gn < 0 ? '1' : '.5'; mi.appendChild(b); });
+  tuiles.doubleur.i.textContent = M.doubleur ? '±' + DB.desaccord.toFixed(0) + ' ct · ' + Math.round(DB.ecart) + ' ms' : 'eteint';
+  const hi = tuiles.harmonies.i, cle = String(H.map((h) => h.on)) + M.harmonies + M.seules; if (hi.dataset.e !== cle) { hi.dataset.e = cle; hi.innerHTML = '';
+    if (!M.harmonies) hi.textContent = 'eteint'; else { let k = 0; H.forEach((h, i) => { if (!h.on) return; k++; const p = el('i'); p.style.background = V.PISTES[i + 1]; hi.appendChild(p); }); if (!k) hi.textContent = 'aucune voix'; else if (M.seules) hi.appendChild(document.createTextNode(' seules')); } }
+  const ei = tuiles.eq.i, nb = EQ.bandes.filter((b) => b && b.on).length; ei.innerHTML = '';
+  if (!M.eq) ei.textContent = 'eteint'; else if (!nb) ei.textContent = 'aucune bande'; else {
+    ei.appendChild(document.createTextNode(nb + (nb > 1 ? ' bandes' : ' bande')));
+    const dy = eqMes && enJeu ? EQ.bandes.reduce((m, b, k) => (b && b.on && b.dyn ? Math.max(m, Math.abs(eqMes.dyn[k] || 0)) : m), 0) : 0;
+    if (dy > 0.1) { const bb = el('b'); bb.style.width = Math.round(clamp(dy / 12, 0, 1) * 40) + 'px'; ei.appendChild(bb); }
+  }
+  tuiles.reverb.i.textContent = M.reverb ? fmtS(R.reg.decay) + (R.reg.freeze ? ' · gel' : '') : 'eteint';
 }
 // --- outils communs des ecrans de modules -------------------------------------------------------------------
 const ecranXY = (cv, e) => { const r = cv.getBoundingClientRect(), d = tailles.get(cv) || 1; return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
@@ -905,6 +1181,7 @@ const etagesUI = CP.etages.map((e, k) => {
   return U;
 });
 const potsCp = [
+  potard({ nom: 'Entree', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Gain d\'entree du compresseur : plus fort = les trois etages travaillent plus (les seuils ne bougent pas). Agit aussi sur la part seche du Mix.' }, () => CP.entree, (v) => { CP.entree = v; envoyerComp(); }),
   potard({ nom: 'Mix', min: 0, max: 100, def: 100, pas: 1, fmt: (v) => Math.round(v) + ' %', aide: 'Compression parallele : part de la voix compressee melangee a la voix d\'origine.' }, () => CP.mix, (v) => { CP.mix = v; envoyerComp(); }),
   potard({ nom: 'Sortie', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau de sortie du module.' }, () => CP.sortie, (v) => { CP.sortie = v; envoyerComp(); }),
 ];
@@ -961,62 +1238,155 @@ cC.addEventListener('pointerdown', (e) => { const p = ecranXY(cC, e), k = proche
 const finC = () => { glisseC = -1; }; cC.addEventListener('pointerup', finC); cC.addEventListener('pointercancel', finC);
 cC.addEventListener('dblclick', (e) => { const k = procheC(ecranXY(cC, e)); if (k < 0) return; CP.etages[k].seuil = CP.etages[k].type === 'clip' ? -3 : SEUIL0[k] === -3 ? -20 : SEUIL0[k]; envoyerComp(); });
 
-// --- module Multibande ------------------------------------------------------------------------------------------
+// --- module Multibande (facon Pro-MB) ----------------------------------------------------------------------------
+// graphe : une zone par bande (coupures = losanges a glisser), hauteur = gain de la bande (glisser haut / bas),
+// couleur pleine = ce que la compression fait en direct ; courbe blanche = la reponse totale.
 const fmtPct = (v) => Math.round(v) + ' %';
-const MBD = [
-  { id: 'quantite', nom: 'Quantite', min: 0, max: 100, def: 30, pas: 1, fmt: fmtPct, aide: 'Dosage de l\'effet sur les trois bandes. 0 = la voix passe telle quelle.' },
-  { id: 'style', nom: 'Style', min: 0, max: 100, def: 35, pas: 1, fmt: (v) => (v < 5 ? 'classique' : v > 95 ? 'OTT' : Math.round(v) + ' % OTT'), aide: 'A gauche : multibande classique (3:1, doux). A droite : facon OTT (tout est ecrase et les details faibles remontent).' },
-  { id: 'vitesse', nom: 'Vitesse', min: 0, max: 100, def: 40, pas: 1, fmt: (v) => Math.round(v) + ' %', aide: '0 = tres rapide (attaque 0,3 ms), 100 = lent (relache 600 ms).' },
+let selMb = Math.min(1, MB.bandes.length - 1);
+const MBB = [
+  { id: 'seuil', nom: 'Seuil', min: -60, max: 0, def: DY.BANDE_MB.seuil, pas: 0.5, fmt: fmtDb, aide: 'Compression vers le bas : au-dessus de ce niveau, la bande est baissee.' },
+  { id: 'ratio', nom: 'Ratio', min: 1, max: 20, def: DY.BANDE_MB.ratio, courbe: 'log', pas: 0.1, fmt: (v) => v.toFixed(1) + ':1', aide: 'Force de la compression vers le bas (1:1 = rien).' },
+  { id: 'seuilHaut', nom: 'Seuil ↑', min: -80, max: 0, def: DY.BANDE_MB.seuilHaut, pas: 0.5, fmt: fmtDb, aide: 'Compression vers le haut : sous ce niveau, la bande est remontee (les details faibles ressortent).' },
+  { id: 'ratioHaut', nom: 'Ratio ↑', min: 1, max: 10, def: DY.BANDE_MB.ratioHaut, courbe: 'log', pas: 0.05, fmt: (v) => v.toFixed(2) + ':1', aide: 'Force de la remontee (1:1 = rien).' },
+  { id: 'maxHaut', nom: 'Max ↑', min: 0, max: 24, def: DY.BANDE_MB.maxHaut, pas: 0.5, fmt: (v) => '+' + v.toFixed(1) + ' dB', aide: 'Remontee maximale : le souffle et les silences ne montent jamais plus que ca (et rien sous -80 dB).' },
+  { id: 'vitesse', nom: 'Vitesse', min: 0, max: 100, def: DY.BANDE_MB.vitesse, pas: 1, fmt: fmtPct, aide: '0 = tres rapide (attaque 0,3 ms), 100 = lent (retour 600 ms).' },
+  { id: 'gain', nom: 'Gain', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Hauteur de la bande, apres sa compression. Aussi en glissant la bande dans le graphe.' },
+];
+const MBG = [
   { id: 'entree', nom: 'Entree', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau envoye dans le multibande : plus fort = il travaille plus.' },
+  { id: 'quantite', nom: 'Quantite', min: 0, max: 100, def: 100, pas: 1, fmt: fmtPct, aide: 'Dosage de la compression (haut et bas) sur toutes les bandes. Les gains de bande restent.' },
   { id: 'sortie', nom: 'Sortie', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau de sortie du module.' },
 ];
-const BANDES = ['Grave', 'Medium', 'Aigu'];
-const potsMb = MBD.map((d) => potard(d, () => MB[d.id], (v) => { MB[d.id] = v; envoyerMulti(); }));
-BANDES.forEach((n, b) => potsMb.push(potard({ coul: V.PISTES[b + 1], nom: n, min: -12, max: 12, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Gain fixe de la bande ' + n.toLowerCase() + ', apres sa compression.' }, () => MB.gains[b], (v) => { MB.gains[b] = v; envoyerMulti(); })));
-potsMb.forEach((p) => $('potsMb').appendChild(p));
-MODULES.multi = { maj: () => { potsMb.forEach((p) => p.maj()); cadreModule('multi', M.multi); } };
+const coulMb = (k) => V.PISTES[(k % 7) + 1];
+const bordsMb = () => [20].concat(MB.coupures.slice(0, MB.bandes.length - 1), [20000]);
+const nomBandeMb = (k) => { const b = bordsMb(); return fmtHz(b[k]) + ' – ' + fmtHz(b[k + 1]); };
+let potsMbB = [], potsMbG = [], cT = null;
+function panneauMb() {
+  const P0 = $('mbPan'); P0.innerHTML = ''; selMb = clamp(selMb, 0, MB.bandes.length - 1);
+  const B = MB.bandes[selMb], k = selMb, col = coulMb(k);
+  const bl = el('div', 'bloc'), tt = el('div', 'tete'), pa = el('i'); pa.style.background = col;
+  const titre = el('h2', null, 'Bande ' + (k + 1) + ' · ' + nomBandeMb(k));
+  const bOn = el('button', B.on ? 'on' : '', 'Active'), bSolo = el('button', B.solo ? 'on' : '', 'Solo'), bX = el('button', null, 'Retirer');
+  bOn.title = 'Allumer / contourner la bande (contournee : ni compression ni gain).'; bSolo.title = 'Ecouter cette bande seule (plusieurs solos possibles).'; bX.title = 'Retirer la bande : elle se fond dans sa voisine (touche Suppr dans le graphe).';
+  bOn.onclick = () => { B.on = !B.on; envoyerMulti(); panneauMb(); }; bSolo.onclick = () => { B.solo = !B.solo; envoyerMulti(); panneauMb(); };
+  bX.disabled = MB.bandes.length < 2; bX.onclick = () => retirerBandeMb(k);
+  tt.append(pa, titre, el('span', 'esp'), bOn, bSolo, bX);
+  const ligne = el('div', 'pots'); ligne.style.alignItems = 'center';
+  potsMbB = MBB.map((d) => potard(Object.assign({ coul: col }, d), () => MB.bandes[selMb][d.id], (v) => { MB.bandes[selMb][d.id] = v; envoyerMulti(); }));
+  const tr = el('div', 'transfert'); tr.title = 'Courbe de la bande : niveau d\'entree (de gauche a droite) et de sortie (de bas en haut). Le point = la bande en ce moment.'; cT = el('canvas'); tr.appendChild(cT); suivre(cT);
+  potsMbB.slice(0, 5).forEach((p) => ligne.appendChild(p)); ligne.appendChild(tr); potsMbB.slice(5).forEach((p) => ligne.appendChild(p));
+  if (!B.on) ligne.style.opacity = '.45';
+  bl.append(tt, ligne);
+  const gl = el('div', 'bloc global'), tg = el('div', 'tete'), lg = el('div', 'pots'); tg.appendChild(el('h2', null, 'Global'));
+  potsMbG = MBG.map((d) => potard(d, () => MB[d.id], (v) => { MB[d.id] = v; envoyerMulti(); })); potsMbG.forEach((p) => lg.appendChild(p)); gl.append(tg, lg);
+  P0.append(bl, gl);
+}
+function retirerBandeMb(k) {
+  if (MB.bandes.length < 2) return;
+  const c = Math.min(k, MB.coupures.length - 1);   // la bande se fond dans sa voisine : on retire sa coupure
+  MB.coupures.splice(c, 1); MB.bandes.splice(k, 1); selMb = Math.min(k, MB.bandes.length - 1);
+  envoyerMulti(); panneauMb();
+}
+function couperBandeMb(k, f) {
+  if (MB.bandes.length >= DY.MBMAX) return false;
+  const b = bordsMb(); if (f < b[k] * 1.3 || f > b[k + 1] / 1.3) return false;
+  MB.coupures.splice(k, 0, Math.round(f)); MB.bandes.splice(k + 1, 0, Object.assign({}, MB.bandes[k], { solo: false }));
+  selMb = k + 1; envoyerMulti(); panneauMb(); return true;
+}
+MODULES.multi = { maj: () => { panneauMb(); cadreModule('multi', M.multi); } };
 const cM = $('mbCv'), gM = cM.getContext('2d'); let specM = null, survolM = null, glisseM = null;
+const mbGeo = (H, d) => { const hS = H - 16 * d, mid = hS * 0.5; return { hS, mid, pxDb: hS * 0.42 / 24 }; };
+const w4 = (f, fc) => { const r = Math.pow(f / fc, 4); return [1 / (1 + r), r / (1 + r)]; };   // |LP| et |HP| d'un LR4 (en phase)
+function totalMb(f, gains) {   // reponse totale : somme des bandes ponderees par les LR4 (exacte pour des LR4 compenses)
+  const c = MB.coupures.slice(0, gains.length - 1); let t = 0;
+  for (let b = 0; b < gains.length; b++) { let w = 1; if (b > 0) w *= w4(f, c[b - 1])[1]; if (b < gains.length - 1) w *= w4(f, c[b])[0]; t += w * gains[b]; }
+  return t;
+}
 function rendreMb() {
   const W = cM.width, H = cM.height, d = tailles.get(cM) || 1; if (W < 2) return;
-  const g = gM, C = V.C, T = 'rgba(236,239,241,', Wv = W, hS = H - 16 * d;
+  const g = gM, C = V.C, T = 'rgba(236,239,241,', G = mbGeo(H, d), hS = G.hS, yG = (db) => G.mid - clamp(db, -24, 24) * G.pxDb;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
-  [100, 1000, 10000].forEach((f) => { const x = Math.round(dsX(f, Wv, d)) + 0.5; g.strokeStyle = T + '.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); });
-  [[100, '100'], [1000, '1k'], [10000, '10k']].forEach(([f, s]) => texte(g, s, dsX(f, Wv, d) + 3 * d, hS + 2 * d, d, 9, C.dim));
+  [100, 1000, 10000].forEach((f) => { const x = Math.round(dsX(f, W, d)) + 0.5; g.strokeStyle = T + '.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); });
+  [[100, '100'], [1000, '1k'], [10000, '10k']].forEach(([f, s]) => texte(g, s, dsX(f, W, d) + 3 * d, hS + 2 * d, d, 9, C.dim));
+  [12, -12].forEach((db) => { const y = Math.round(yG(db)) + 0.5; g.strokeStyle = T + '.05)'; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); texte(g, (db > 0 ? '+' : '') + db, W - 4 * d, y - 2 * d, d, 9, C.dim, 'right', 'bottom'); });
   if (lead.an && enJeu && M.multi) {
     const a = lead.an; if (!specM || specM.length !== a.frequencyBinCount) specM = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(specM);
     const n = specM.length, sr = ctx.sampleRate; g.beginPath();
-    for (let x = 0; x <= Wv; x += 2 * d) { const f = dsF(x, Wv, d), b = clamp(Math.round(f / (sr / 2) * n), 1, n - 1), y = hS - clamp((specM[b] + 110) / 100, 0, 1) * hS * 0.92; x ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.strokeStyle = T + '.4)'; g.lineWidth = 1.5 * d; g.stroke(); g.lineTo(Wv, hS); g.lineTo(0, hS); g.closePath(); g.fillStyle = T + '.06)'; g.fill();
+    for (let x = 0; x <= W; x += 2 * d) { const f = dsF(x, W, d), b = clamp(Math.round(f / (sr / 2) * n), 1, n - 1), y = hS - clamp((specM[b] + 110) / 100, 0, 1) * hS * 0.92; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = T + '.25)'; g.lineWidth = 1.5 * d; g.stroke(); g.lineTo(W, hS); g.lineTo(0, hS); g.closePath(); g.fillStyle = T + '.04)'; g.fill();
   }
-  const xb = dsX(MB.bas, Wv, d), xh = dsX(MB.haut, Wv, d), bords = [[dsX(20, Wv, d), xb], [xb, xh], [xh, dsX(20000, Wv, d)]], mid = hS * 0.5, pxDb = hS * 0.4 / 18;
-  g.strokeStyle = T + '.14)'; g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(Wv, mid + 0.5); g.stroke();
-  bords.forEach(([a, b], k) => {
-    const col = V.PISTES[k + 1], gn = mbMes && enJeu && M.multi ? mbMes.gain[k] : 0, w = Math.min(46 * d, (b - a) * 0.4), cx = (a + b) / 2;
-    g.fillStyle = col; g.globalAlpha = 0.85; const h = clamp(gn, -18, 18) * pxDb; g.fillRect(cx - w / 2, gn >= 0 ? mid - h : mid, w, Math.abs(h)); g.globalAlpha = 1;
-    texte(g, upper(BANDES[k]), cx, 8 * d, d, 9, col, 'center', 'top', true);
-    texte(g, (gn > 0.05 ? '+' : gn < -0.05 ? '−' : '') + Math.abs(gn).toFixed(1) + ' dB', cx, 22 * d, d, 11, Math.abs(gn) > 0.05 ? C.text : C.dim, 'center', 'top');
-    if (MB.gains[k]) texte(g, 'gain ' + fmtDb(MB.gains[k]), cx, hS - 14 * d, d, 9, C.dim, 'center', 'top');
+  const nb = MB.bandes.length, bo = bordsMb(), vivant = mbMes && enJeu && M.multi && mbMes.gain.length === nb, solo = MB.bandes.some((b) => b.solo);
+  g.strokeStyle = T + '.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, G.mid + 0.5); g.lineTo(W, G.mid + 0.5); g.stroke();
+  MB.bandes.forEach((B, k) => {
+    const xa = k ? dsX(bo[k], W, d) : 0, xb = k < nb - 1 ? dsX(bo[k + 1], W, d) : W, col = coulMb(k), sel = k === selMb, sur = survolM === k || (glisseM && glisseM.b === k);
+    const muet = !B.on || (solo && !B.solo);
+    g.globalAlpha = muet ? 0.35 : 1;
+    g.fillStyle = col; g.globalAlpha *= sel ? 0.16 : sur ? 0.11 : 0.06; g.fillRect(xa, 0, xb - xa, hS); g.globalAlpha = muet ? 0.35 : 1;
+    const yg = yG(B.on ? B.gain : 0), dy = vivant && B.on ? mbMes.gain[k] : 0, cx = (xa + xb) / 2, w = (xb - xa) - 8 * d;
+    // en direct : de la hauteur de la bande vers la hauteur + compression (bas = baisse, haut = remontee)
+    if (Math.abs(dy) > 0.05) { const y1 = yG((B.on ? B.gain : 0) + dy); g.fillStyle = col; g.globalAlpha *= 0.55; g.fillRect(xa + 4 * d, Math.min(yg, y1), w, Math.abs(y1 - yg)); g.globalAlpha = muet ? 0.35 : 1; }
+    g.strokeStyle = col; g.lineWidth = (sel || sur ? 2.5 : 1.5) * d; g.beginPath(); g.moveTo(xa + 4 * d, yg); g.lineTo(xb - 4 * d, yg); g.stroke();
+    if (sel || sur) { g.fillStyle = col; g.fillRect(cx - 10 * d, yg - 2.5 * d, 20 * d, 5 * d); }
+    texte(g, String(k + 1) + (B.solo ? ' S' : '') + (!B.on ? ' ×' : ''), xa + 6 * d, 6 * d, d, 9, sel ? C.text : col, 'left', 'top', true);
+    const info = (B.gain ? 'gain ' + fmtDb(B.gain) : '') + (Math.abs(dy) > 0.05 ? (B.gain ? ' · ' : '') + (dy > 0 ? '↑ +' : '↓ −') + Math.abs(dy).toFixed(1) : '');
+    if (info && xb - xa > 60 * d) texte(g, info, xa + 6 * d, 20 * d, d, 10, sel ? C.text : C.dim, 'left', 'top');
+    g.globalAlpha = 1;
   });
-  [['bas', xb], ['haut', xh]].forEach(([k, x]) => {
-    const on = survolM === k || glisseM === k; g.strokeStyle = on ? C.text : T + '.45)'; g.lineWidth = (on ? 1.5 : 1) * d; g.setLineDash([3 * d, 3 * d]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); g.setLineDash([]);
-    const y = hS * 0.78, r = (on ? 7 : 6) * d; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fillStyle = on ? C.text : C.fond; g.fill(); g.strokeStyle = C.text; g.lineWidth = 1.5 * d; g.stroke();
-    if (on) texte(g, fmtHz(MB[k]), x + 10 * d, y, d, 10, C.text, 'left', 'middle');
+  // reponse totale (hauteurs + compression en direct)
+  const gains = MB.bandes.map((B, k) => (!B.on ? 1 : dB(B.gain + (vivant ? mbMes.gain[k] : 0))) * (solo && !B.solo ? 0 : 1));
+  g.beginPath(); for (let x = 0; x <= W; x += 2 * d) { const y = yG(20 * Math.log10(Math.max(1e-4, totalMb(dsF(x, W, d), gains)))); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = M.multi ? C.text : C.dim; g.lineWidth = 1.5 * d; g.stroke();
+  // coupures
+  MB.coupures.slice(0, nb - 1).forEach((f, k) => {
+    const x = dsX(f, W, d), on = survolM === 'c' + k || (glisseM && glisseM.c === k); g.strokeStyle = on ? C.text : T + '.45)'; g.lineWidth = (on ? 1.5 : 1) * d; g.setLineDash([3 * d, 3 * d]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); g.setLineDash([]);
+    const y = hS * 0.88, r = (on ? 7 : 6) * d; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fillStyle = on ? C.text : C.fond; g.fill(); g.strokeStyle = C.text; g.lineWidth = 1.5 * d; g.stroke();
+    if (on) texte(g, fmtHz(f), x + 10 * d, y, d, 10, C.text, 'left', 'middle');
   });
-  if (!M.multi) texte(g, 'module eteint', 6 * d, hS - 14 * d, d, 10, C.dim);
+  if (!M.multi) texte(g, 'module eteint : allume-le avec le rond de sa tuile', 6 * d, hS - 14 * d, d, 10, C.dim);
+  else if (nb < DY.MBMAX) texte(g, 'double-clic : couper une bande', W - 6 * d, hS - 14 * d, d, 9, C.dim, 'right');
+  rendreTransfert();
 }
-const LIM_MB = { bas: [40, 1000, 120], haut: [500, 16000, 2500] };
-const procheM = ([x]) => { const d = tailles.get(cM) || 1, xb = dsX(MB.bas, cM.width, d), xh = dsX(MB.haut, cM.width, d), db = Math.abs(x - xb), dh = Math.abs(x - xh); return Math.min(db, dh) > 20 * d ? null : db <= dh ? 'bas' : 'haut'; };
-let x0M = 0, f0M = 0;
+function rendreTransfert() {   // courbe de la bande choisie : entree -80..0 dB -> sortie
+  if (!cT || !cT.isConnected || cT.width < 2) return;
+  const g = cT.getContext('2d'), W = cT.width, H = cT.height, d = tailles.get(cT) || 1, C = V.C, B = MB.bandes[selMb]; if (!B) return;
+  const X = (db) => 4 * d + (db + 80) / 80 * (W - 8 * d), Y = (db) => H - 4 * d - (db + 80) / 80 * (H - 8 * d);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(236,239,241,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(-80), Y(-80)); g.lineTo(X(0), Y(0)); g.stroke();
+  [['seuil', C.accent], ['seuilHaut', V.PISTES[1]]].forEach(([k, c]) => { const x = X(B[k]); g.strokeStyle = c; g.globalAlpha = 0.5; g.setLineDash([2 * d, 3 * d]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; });
+  const q = MB.quantite / 100; g.beginPath(); for (let L = -80; L <= 0; L += 1) { const y = Y(L + q * DY.bandeGainDb(L, B)); L > -80 ? g.lineTo(X(L), y) : g.moveTo(X(L), y); }
+  g.strokeStyle = coulMb(selMb); g.lineWidth = 2 * d; g.stroke();
+  if (mbMes && enJeu && M.multi && mbMes.niveau.length === MB.bandes.length) { const L = clamp(mbMes.niveau[selMb], -80, 0); g.beginPath(); g.arc(X(L), Y(L + mbMes.gain[selMb]), 3.5 * d, 0, 2 * Math.PI); g.fillStyle = C.text; g.fill(); }
+  texte(g, 'entree', W - 4 * d, H - 4 * d, d, 8, C.dim, 'right', 'bottom');
+}
+const procheM = ([x]) => {
+  const d = tailles.get(cM) || 1, W = cM.width, nb = MB.bandes.length;
+  for (let k = 0; k < nb - 1; k++) if (Math.abs(x - dsX(MB.coupures[k], W, d)) < 10 * d) return 'c' + k;
+  const f = dsF(x, W, d), bo = bordsMb(); for (let k = 0; k < nb; k++) if (k === nb - 1 || f < bo[k + 1]) return k;
+  return nb - 1;
+};
+let x0M = 0, y0M = 0, v0M = 0;
 cM.addEventListener('pointermove', (e) => {
-  const p = ecranXY(cM, e), d = tailles.get(cM) || 1;
-  if (glisseM) { const L = LIM_MB[glisseM], f = dsF(dsX(f0M, cM.width, d) + (p[0] - x0M) * (e.shiftKey ? 0.2 : 1), cM.width, d);
-    MB[glisseM] = Math.round(clamp(f, L[0], L[1])); if (MB.haut < MB.bas * 2) { if (glisseM === 'bas') MB.bas = Math.round(MB.haut / 2); else MB.haut = MB.bas * 2; } envoyerMulti(); }
-  else { survolM = procheM(p); cM.style.cursor = survolM ? 'ew-resize' : 'default'; }
+  const p = ecranXY(cM, e), d = tailles.get(cM) || 1, fin = e.shiftKey ? 0.2 : 1;
+  if (glisseM) {
+    if (glisseM.c != null) { const k = glisseM.c, bo = bordsMb(), lo = k ? bo[k] * 1.26 : 30, hi = k < MB.bandes.length - 2 ? bo[k + 2] / 1.26 : 16000;
+      MB.coupures[k] = Math.round(clamp(dsF(dsX(v0M, cM.width, d) + (p[0] - x0M) * fin, cM.width, d), lo, hi)); }
+    else { const B = MB.bandes[glisseM.b], G = mbGeo(cM.height, d); B.gain = Math.round(clamp(v0M - (p[1] - y0M) * fin / G.pxDb, -24, 24) * 2) / 2; potsMbB.forEach((q) => q.maj()); }
+    envoyerMulti();
+  } else { survolM = procheM(p); cM.style.cursor = typeof survolM === 'string' ? 'ew-resize' : 'ns-resize'; }
 });
 cM.addEventListener('pointerleave', () => { if (!glisseM) survolM = null; });
-cM.addEventListener('pointerdown', (e) => { const p = ecranXY(cM, e), k = procheM(p); if (!k) return; cM.setPointerCapture(e.pointerId); e.preventDefault(); glisseM = survolM = k; x0M = p[0]; f0M = MB[k]; });
-const finM = () => { glisseM = null; }; cM.addEventListener('pointerup', finM); cM.addEventListener('pointercancel', finM);
-cM.addEventListener('dblclick', (e) => { const k = procheM(ecranXY(cM, e)); if (!k) return; MB[k] = LIM_MB[k][2]; envoyerMulti(); });
+cM.addEventListener('pointerdown', (e) => {
+  const p = ecranXY(cM, e), k = procheM(p); cM.setPointerCapture(e.pointerId); e.preventDefault(); cM.focus(); x0M = p[0]; y0M = p[1];
+  if (typeof k === 'string') { const c = +k.slice(1); glisseM = { c }; v0M = MB.coupures[c]; }
+  else { glisseM = { b: k }; v0M = MB.bandes[k].gain; if (k !== selMb) { selMb = k; panneauMb(); } }
+});
+const finM = () => { if (glisseM && glisseM.c != null) panneauMb(); glisseM = null; }; cM.addEventListener('pointerup', finM); cM.addEventListener('pointercancel', finM);
+cM.addEventListener('dblclick', (e) => {
+  const p = ecranXY(cM, e), k = procheM(p), d = tailles.get(cM) || 1;
+  if (typeof k === 'string') { const c = +k.slice(1); MB.coupures.splice(c, 1); MB.bandes.splice(c + 1, 1); selMb = c; envoyerMulti(); panneauMb(); }
+  else couperBandeMb(k, dsF(p[0], cM.width, d));
+});
+cM.addEventListener('keydown', (e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && MB.bandes.length > 1) { e.preventDefault(); retirerBandeMb(selMb); } });
 
 // --- module Doubleur (+ envoi de la lead dans la reverbe) -------------------------------------------------------
 const DBD = [
@@ -1025,11 +1395,10 @@ const DBD = [
   { id: 'ecart', nom: 'Ecart', min: 5, max: 60, def: 18, pas: 0.5, fmt: (v) => v.toFixed(1) + ' ms', aide: 'Retard des copies : court = une voix plus epaisse, long = deux chanteurs.' },
   { id: 'desaccord', nom: 'Desaccord', min: 0, max: 40, def: 9, pas: 0.5, fmt: (v) => '±' + v.toFixed(1) + ' ct', aide: 'Une copie un peu plus haute, l\'autre un peu plus basse (en cents).' },
   { id: 'variation', nom: 'Variation', min: 0, max: 100, def: 40, pas: 1, fmt: fmtPct, aide: 'Derive lente du retard, de la justesse et du niveau de chaque copie : sonne comme une vraie seconde prise.' },
-  { id: 'reverb', nom: 'Reverb', min: 0, max: 100, def: 0, pas: 1, fmt: fmtPct, aide: 'Envoi de la lead (et de ses copies) dans la reverbe commune. Ses reglages sont dans la page Harmonies.' },
 ];
 const potsDb = DBD.map((d) => potard(d, () => DB[d.id], (v) => { DB[d.id] = v; envoyerDoub(); }));
 potsDb.forEach((p) => $('potsDb').appendChild(p));
-MODULES.doubleur = { maj: () => { potsDb.forEach((p) => p.maj()); cadreModule('doubleur', M.doubleur || DB.reverb > 0); } };
+MODULES.doubleur = { maj: () => { potsDb.forEach((p) => p.maj()); cadreModule('doubleur', M.doubleur); } };
 const cB = $('dbCv'), gB = cB.getContext('2d'), traceB = [];
 function rendreDb() {
   const W = cB.width, H = cB.height, d = tailles.get(cB) || 1; if (W < 2) return;
@@ -1051,7 +1420,7 @@ function rendreDb() {
       texte(g, (s < 0 ? '+' : '−') + DB.desaccord.toFixed(1) + ' ct', x, y + 8 * d, d, 9, C.dim, 'center', 'top'); });
   }
   g.beginPath(); g.arc(cx, cy - R * 0.25, 4 * d, 0, 2 * Math.PI); g.fillStyle = C.text; g.fill(); texte(g, 'LEAD', cx + 8 * d, cy - R * 0.25, d, 9, C.dim, 'left', 'middle', true);
-  texte(g, (M.doubleur ? 'copies ' + fmtDb(DB.volume) + ', ecart ' + DB.ecart.toFixed(1) + ' ms' : 'doubleur eteint') + (DB.reverb ? ' · reverb ' + Math.round(DB.reverb) + ' %' : ''), 6 * d, H - 6 * d, d, 10, C.dim, 'left', 'bottom');
+  texte(g, M.doubleur ? 'copies ' + fmtDb(DB.volume) + ', ecart ' + DB.ecart.toFixed(1) + ' ms' : 'doubleur eteint', 6 * d, H - 6 * d, d, 10, C.dim, 'left', 'bottom');
 }
 
 majTuiles(); majDs(); for (const k in MODULES) MODULES[k].maj(); ouvrir(M.page);
@@ -1068,10 +1437,10 @@ async function mixHorsLigne() {
   // meme chaine que l'ecoute, rendue hors temps reel, avec la queue de reverbe
   // le de-esser retarde tout de N echantillons : on rend N de plus et on les retire au debut (WAV cale sur le sec)
   const sr = bufSec.sampleRate, N = DE.tailleFFT(sr), n = bufSec.length + N + Math.floor(LIM_RETARD * sr) + Math.round((Math.min(R.reg.decay, 8) * 1.2 + 0.3) * sr), oc = new OfflineAudioContext(2, n, sr);
-  const b2 = oc.createGain(), bH = oc.createGain(), lim = limiteur(oc); b2.connect(lim.entree); lim.sortie.connect(oc.destination); bH.connect(b2); bH.gain.value = M.harmonies ? 1 : 0;
-  const rev = await creerReverbe(oc, b2);
+  const b2 = oc.createGain(), bH = oc.createGain(), bR = oc.createGain(), lim = limiteur(oc); b2.connect(lim.entree); lim.sortie.connect(oc.destination); bH.connect(b2); bH.gain.value = M.harmonies ? 1 : 0; bR.connect(b2); bR.gain.value = M.reverb ? 1 : 0;
+  const rev = await creerReverbe(oc, bR);
   const ds = await creerLead(oc, b2, rev, true);
-  const cs = [0, 1, 2].map((i) => creerChaine(oc, i, bH, rev, ds.lat)); cs.forEach((ch, i) => reglerChaine(ch, H[i], oc, true));
+  const cs = H.map((h, i) => creerChaine(oc, i, bH, rev, ds.lat)); cs.forEach((ch, i) => reglerChaine(ch, H[i], oc, true));
   const jouer = (buf, dest) => {   // fondu de 10 ms en fin de prise : la queue de reverbe part d'un arret doux
     const s = oc.createBufferSource(), g = oc.createGain(), fin = buf.duration; s.buffer = buf; s.connect(g); g.connect(dest);
     g.gain.setValueAtTime(1, Math.max(0, fin - 0.01)); g.gain.linearRampToValueAtTime(0, fin); s.start(0);
@@ -1084,13 +1453,11 @@ async function mixHorsLigne() {
 }
 $('wavSec').onclick = () => bufSec && sauver(canauxDe(bufSec), bufSec.sampleRate, 'sec');
 $('wavTraite').onclick = async () => { if (!bufMain) return; $('etat').textContent = 'Rendu du WAV traite...'; const c = await mixHorsLigne(); $('etat').textContent = 'WAV traite pret.'; sauver(c, bufSec.sampleRate, 'drozvox'); };
-window.__droztune = { mixHorsLigne, H, P, R, M, DS, envoyerReverbe, envoyerDeEsser, ouvrir: (p) => ouvrir(p), etat: () => ({ enJeu, bufMain: !!bufMain, bufH: bufH.map(Boolean), reverbe: !!revNode, deesser: !!deesNode, mes: revMes, ds: dsMes }) };   // pour les tests
+window.__droztune = { mixHorsLigne, H, P, R, M, DS, EQ, MB, CP, envoyerReverbe, envoyerDeEsser, envoyerEq, envoyerMulti, majBusH, panneauEq, panneauMb, basculer, ouvrir: (p) => ouvrir(p), etat: () => ({ enJeu, bufMain: !!bufMain, bufH: bufH.map(Boolean), reverbe: !!revNode, deesser: !!deesNode, mes: revMes, ds: dsMes, eq: eqMes, mb: mbMes, lead: !!lead.eq }) };   // pour les tests
 
 // --- dessin --------------------------------------------------------------------------------------
 const cJ = $('jauge'), gJ = cJ.getContext('2d'), cF = $('frise'), gF = cF.getContext('2d');
-const tailles = new Map();
-const suivre = (c) => new ResizeObserver(() => { const r = c.getBoundingClientRect(), d = dprDe(); c.width = Math.max(1, Math.round(r.width * d)); c.height = Math.max(1, Math.round(r.height * d)); tailles.set(c, d); }).observe(c);
-[cJ, cF, cR, cD, cC, cM, cB].forEach(suivre); tranches.forEach((T) => { suivre(T.cv); suivre(T.ce); });
+[cJ, cF, cR, cD, cC, cM, cB, cE, cS].forEach(suivre); tranches.forEach((T) => { suivre(T.cv); suivre(T.ce); });
 const FEN = 6; let zones = null;
 function vue(pos) { if (!donnees) return { t0: 0, t1: FEN }; const d = Math.min(FEN, donnees.duree), t0 = Math.max(0, Math.min(donnees.duree - d, pos - d * 0.35)); return { t0, t1: t0 + d }; }
 cF.addEventListener('pointerdown', (e) => {
@@ -1118,11 +1485,13 @@ function image(t) {
   zones = V.rendreFrise(gF, cF.width, cF.height, tailles.get(cF) || 1, donnees && Object.assign({}, donnees, { dans: D.masqueGamme(P), tonique: P.tonique }), vue(pos), pos);
   majClavier(jouant ? vise : -1, jouant ? harmPc : null);
   majInfos(t, jouant ? note : '');
+  if (M.page === 'eq') rendreEq();
+  if (M.page === 'harmonies') rendreScene();
   if (M.page === 'deesser') rendreDs(t);
   if (M.page === 'comp') rendreCp();
   if (M.page === 'multi') rendreMb();
   if (M.page === 'doubleur') rendreDb();
-  tranches.forEach((T) => {
+  if (M.page === 'harmonies') tranches.forEach((T) => {
     const coul = T.h.on ? T.coul : V.C.dim;
     if (T.cv.width < 2) return;
     const rep = reponseVoix(T);
@@ -1132,7 +1501,7 @@ function image(t) {
     if (ctx && enJeu && T.h.on && bufH[T.i] && chaines[T.i]) { const a = chaines[T.i].an; if (!spec || spec.length !== a.frequencyBinCount) spec = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(spec); s = spec; }
     V.rendreEQ(T.ce.getContext('2d'), T.ce.width, T.ce.height, tailles.get(T.ce) || 1, s, ctx ? ctx.sampleRate : 44100, freqs, rep, pointsEQ(T.h), coul, T.glisseE >= 0 ? T.glisseE : T.survolE);
   });
-  if (R.ouvert && cR.width > 2) {
+  if (M.page === 'reverb' && cR.width > 2) {
     const e = { lo: R.reg.focusLowHz, hi: R.reg.focusHighHz, decay: R.reg.decay, size: R.reg.size, pre: R.reg.predelayMs, width: R.reg.width, vintage: !!R.reg.character,
                 wet: enJeu ? revMes.wet || 0 : 0, freeze: R.reg.freeze ? 1 : (revMes.freeze || 0), reponse: repFocus };
     brume.avancer(dt, e);

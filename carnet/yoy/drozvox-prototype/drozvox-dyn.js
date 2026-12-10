@@ -2,9 +2,10 @@
 // - Comp : compression multi-etages facon Nectar 5, 3 etages en serie, type au choix par etage :
 //   Opto / VCA / FET = dynamiques portees de CCB Comp (plugins/CCB/ccb-rack/shared/dsp/CompModels.cpp), sans la
 //   coloration ni la saturation (propre, pas de repliement) ; Clipper = ecretage doux avec antiderivee (ADAA 1er ordre).
-//   Gain auto par etage (estimation de CCB Comp), Mix parallele, Sortie. Latence nulle.
-// - Multibande : portage fidele du multibande de CCB Rack (MultibandProcessor.cpp, 3 bandes LR4, compression vers le
-//   bas et vers le haut, Style classique -> OTT), plus : coupures reglables et gain par bande. Latence nulle.
+//   Gain d'entree (attaque les etages), gain auto par etage (estimation de CCB Comp, eteint par defaut), Mix parallele,
+//   Sortie. Latence nulle.
+// - Multibande : facon Pro-MB, 1 a 5 bandes LR4, par bande compression vers le bas et vers le haut, gain ; moteur
+//   d'enveloppes de CCB Rack (MultibandProcessor.cpp). Latence nulle.
 // - Doubleur : deux copies de la lead, desaccordees (+/- cents, decaleur a deux tetes croisees), decalees (ms), placees
 //   a gauche et a droite, avec une derive lente semee (Variation). Les harmonies n'y passent jamais. Latence nulle.
 // Aucune allocation dans bloc(). Reglages lisses. Valeurs non finies remplacees par 0.
@@ -34,7 +35,7 @@ class HP {   // passe-haut RBJ 2e ordre, 2 canaux (filtre de detection)
 // COMP
 const TYPES = ['eteint', 'opto', 'vca', 'fet', 'clip'];
 const COMP0 = {
-  on: true, mix: 100, sortie: 0, auto: true,
+  on: true, entree: 0, mix: 100, sortie: 0, auto: false,
   etages: [{ type: 'opto', seuil: -18, ratio: 2.5, vitesse: 0.5 }, { type: 'fet', seuil: -10, ratio: 4, vitesse: 0.35 }, { type: 'clip', seuil: -3, ratio: 0.5, vitesse: 0.5 }],
 };
 class Etage {
@@ -114,27 +115,27 @@ class Comp {
     this.fs = fs; this.r = JSON.parse(JSON.stringify(COMP0));
     this.et = [0, 1, 2].map(() => new Etage(fs));
     this.aL = alphaFor(0.02, fs);   // lissage des reglages, 20 ms
-    this.sm = this.et.map(() => ({ seuil: 0, ratio: 1, mk: 0, on: 0 })); this.mix = 1; this.sortie = 1; this.on = 1;
+    this.sm = this.et.map(() => ({ seuil: 0, ratio: 1, mk: 0, on: 0 })); this.mix = 1; this.sortie = 1; this.entree = 1; this.on = 1;
     this.chunk = 256; this.cK = 0; this.cIn = 0; this.cOut = 0; this.cG = [0, 0, 0];
     this.hist = new Float32Array(5 * 32); this.nh = 0;   // jusqu'a 32 morceaux entre deux mesures
     this.appliquer(true);
   }
   regler(r) {
-    for (const k of ['on', 'mix', 'sortie', 'auto']) if (k in r && typeof r[k] === typeof COMP0[k]) this.r[k] = r[k];
+    for (const k of ['on', 'entree', 'mix', 'sortie', 'auto']) if (k in r && typeof r[k] === typeof COMP0[k]) this.r[k] = r[k];
     if (Array.isArray(r.etages)) r.etages.slice(0, 3).forEach((e, i) => { for (const k in COMP0.etages[i]) if (e && k in e && typeof e[k] === typeof COMP0.etages[i][k]) this.r.etages[i][k] = e[k]; });
     this.appliquer(false);
   }
   appliquer(immediat) {
     this.r.etages.forEach((e, i) => { const E = this.et[i]; const t = TYPES.includes(e.type) ? e.type : 'eteint'; if (t !== 'eteint') E.changer(t); E.temps(clamp(e.vitesse, 0, 1)); E.cibleOn = t === 'eteint' ? 0 : 1; });
-    if (immediat) { this.on = this.r.on ? 1 : 0; this.mix = this.r.mix / 100; this.sortie = dbToGain(this.r.sortie); this.et.forEach((E, i) => { const e = this.r.etages[i], s = this.sm[i]; s.seuil = e.seuil; s.ratio = e.ratio; s.on = E.cibleOn; E.regClip(dbToGain(e.seuil), e.ratio); }); }
+    if (immediat) { this.entree = dbToGain(clamp(this.r.entree, -24, 24)); this.on = this.r.on ? 1 : 0; this.mix = this.r.mix / 100; this.sortie = dbToGain(this.r.sortie); this.et.forEach((E, i) => { const e = this.r.etages[i], s = this.sm[i]; s.seuil = e.seuil; s.ratio = e.ratio; s.on = E.cibleOn; E.regClip(dbToGain(e.seuil), e.ratio); }); }
   }
   bloc(ins, outs, n) {
     const r = this.r, a = this.aL, aOn = alphaFor(0.005, this.fs);
-    const vOn = r.on ? 1 : 0, vMix = clamp(r.mix, 0, 100) / 100, vOut = dbToGain(clamp(r.sortie, -24, 24));
+    const vIn = dbToGain(clamp(r.entree, -24, 24)), vOn = r.on ? 1 : 0, vMix = clamp(r.mix, 0, 100) / 100, vOut = dbToGain(clamp(r.sortie, -24, 24));
     const L = ins[0], R = ins[1] || ins[0];
     for (let i = 0; i < n; i++) {
-      this.on += aOn * (vOn - this.on); this.mix += a * (vMix - this.mix); this.sortie += a * (vOut - this.sortie);
-      const x0 = L[i], x1 = R[i]; let y0 = x0, y1 = x1;
+      this.on += aOn * (vOn - this.on); this.entree += a * (vIn - this.entree); this.mix += a * (vMix - this.mix); this.sortie += a * (vOut - this.sortie);
+      const x0 = L[i], x1 = R[i], e0 = x0 * this.entree, e1 = x1 * this.entree; let y0 = e0, y1 = e1;   // gain d'entree : attaque plus ou moins les etages
       for (let k = 0; k < 3; k++) {
         const E = this.et[k], e = r.etages[k], s = this.sm[k];
         s.on += aOn * (E.cibleOn - s.on); s.seuil += a * (clamp(e.seuil, -60, 0) - s.seuil); s.ratio += a * (e.ratio - s.ratio);
@@ -145,7 +146,7 @@ class Comp {
         const m = dbToGain(s.mk);
         y0 += s.on * (E.y0 * m - y0); y1 += s.on * (E.y1 * m - y1);
       }
-      const w0 = x0 + this.mix * (y0 - x0), w1 = x1 + this.mix * (y1 - x1);
+      const w0 = e0 + this.mix * (y0 - e0), w1 = e1 + this.mix * (y1 - e1);
       let o0 = x0 + this.on * (w0 * this.sortie - x0), o1 = x1 + this.on * (w1 * this.sortie - x1);
       if (!Number.isFinite(o0)) o0 = 0; if (!Number.isFinite(o1)) o1 = 0;
       outs[0][i] = o0; if (outs[1]) outs[1][i] = o1;
@@ -163,15 +164,22 @@ class Comp {
 
 // ------------------------------------------------------------------------------------------------------------
 // MULTIBANDE (CCB Rack)
-const MB0 = { on: true, quantite: 30, style: 35, vitesse: 40, entree: 0, sortie: 0, bas: 120, haut: 2500, gains: [0, 0, 0] };
+// facon Pro-MB : 1 a 5 bandes (coupures LR4 a glisser), et par bande une compression vers le bas (Seuil, Ratio) ET vers
+// le haut (Seuil haut, Ratio haut, Max), Vitesse, Gain (la "hauteur" de la bande). Moteur : celui de CCB Rack
+// (enveloppe lente + enveloppe rapide, la plus basse des deux courbes gagne, remontee coupee sous -80 dB).
+const BANDE_MB = { gain: 0, seuil: -24, ratio: 3, seuilHaut: -45, ratioHaut: 1.5, maxHaut: 6, vitesse: 40, on: true, solo: false };
+const MB0 = { on: true, entree: 0, sortie: 0, quantite: 100, coupures: [120, 2500], bandes: [0, 1, 2].map(() => Object.assign({}, BANDE_MB)) };
+const MBMAX = 5;
 class Tpt {
   constructor() { this.ic1 = [0, 0]; this.ic2 = [0, 0]; this.m0 = 1; this.m1 = 0; this.m2 = 0; }
   freq(fs, f, q) { const fc = clamp(f, 5, 0.49 * fs); this.g = Math.tan(Math.PI * fc / fs); this.k = 1 / Math.max(0.05, q); this.a1 = 1 / (1 + this.g * (this.g + this.k)); this.a2 = this.g * this.a1; this.a3 = this.g * this.a2; }
   lp(fs, f, q) { this.freq(fs, f, q); this.m0 = 0; this.m1 = 0; this.m2 = 1; }
   hp(fs, f, q) { this.freq(fs, f, q); this.m0 = 1; this.m1 = -this.k; this.m2 = -1; }
+  ap(fs, f, q) { this.freq(fs, f, q); this.m0 = 1; this.m1 = -2 * this.k; this.m2 = 0; }
   run(x, c) { const v3 = x - this.ic2[c], v1 = this.a1 * this.ic1[c] + this.a2 * v3, v2 = this.ic2[c] + this.a2 * this.ic1[c] + this.a3 * v3; this.ic1[c] = 2 * v1 - this.ic1[c]; this.ic2[c] = 2 * v2 - this.ic2[c]; return this.m0 * x + this.m1 * v1 + this.m2 * v2; }
+  vider() { this.ic1[0] = this.ic1[1] = this.ic2[0] = this.ic2[1] = 0; }
 }
-function mbStaticGainDb(L, s) {   // identique a MultibandProcessor::staticGainDb
+function mbStaticGainDb(L, s) {   // identique a MultibandProcessor::staticGainDb (CCB Rack), garde pour reference
   s = clamp(s, 0, 1);
   const thr = lerp(-18, -30, s), ratio = lerp(3, 30, s * s), knee = lerp(8, 2, s), slope = 1 - 1 / ratio;
   const downAt = (level) => { const over = level - thr; if (2 * over >= knee) return -slope * over; if (2 * over > -knee) { const t = over + 0.5 * knee; return -slope * t * t / (2 * knee); } return 0; };
@@ -179,77 +187,114 @@ function mbStaticGainDb(L, s) {   // identique a MultibandProcessor::staticGainD
   let up = Math.min(maxUp, Math.max(0, (thrUp - L) * (1 - 1 / upRatio))); up *= clamp((L + 90) / 20, 0, 1);
   return downAt(L) + up + 0.39 * -downAt(-14);
 }
+// courbe statique d'une bande : gain (dB) selon le niveau L (dB) ; vers le bas au-dessus de Seuil, vers le haut sous Seuil haut
+function bandeGainDb(L, b) {
+  const down = -kneeCurve(L - clamp(b.seuil, -80, 0), 1 - 1 / Math.max(1, b.ratio), 6);
+  let up = Math.min(clamp(b.maxHaut, 0, 24), kneeCurve(clamp(b.seuilHaut, -80, 0) - L, 1 - 1 / Math.max(1, b.ratioHaut), 6));
+  up *= clamp((L + 90) / 15, 0, 1);   // rien ne remonte le silence (bruit de fond)
+  return down + up;
+}
+// coupures LR4 en arbre : bande 0 = LP(c0), bande k = LP(ck) de HP(c(k-1)) ; chaque bande passe ensuite par les
+// passe-tout LR4 (= passe-tout du 2e ordre, Q 0,71) des coupures suivantes : la somme des bandes est un passe-tout (plate).
 class Multibande {
   constructor(fs) {
     this.fs = fs; this.r = JSON.parse(JSON.stringify(MB0));
     const mk = () => [new Tpt(), new Tpt()];
-    this.lp1 = mk(); this.hp1 = mk(); this.lp2 = mk(); this.hp2 = mk(); this.apL = mk(); this.apH = mk();
-    this.env = [-100, -100, -100]; this.fastEnv = [-100, -100, -100]; this.gainDb = [0, 0, 0]; this.meter = [0, 0, 0]; this.lvl = [-100, -100, -100];
-    this.fBas = this.r.bas; this.fHaut = this.r.haut; this.filtres();
-    this.s = { quantite: this.r.quantite / 100, style: this.r.style / 100, entree: 1, sortie: 1, on: 1, gb: [1, 1, 1] };
-    this.aS = 1 - Math.exp(-1 / (0.02 * fs));   // reglages : 20 ms (CCB : rampes de 50 ms)
+    this.lp = Array.from({ length: MBMAX - 1 }, mk); this.hp = Array.from({ length: MBMAX - 1 }, mk);
+    this.ap = Array.from({ length: MBMAX }, () => Array.from({ length: MBMAX - 1 }, () => new Tpt()));   // ap[bande][coupure]
+    this.n = 3; this.cible = 3; this.fondu = 1; this.pasF = 1 / (0.005 * fs);   // changement du nombre de bandes : fondu de 5 ms vers le sec
+    this.fc = new Float64Array(MBMAX - 1); this.env = new Float64Array(MBMAX).fill(-100); this.fastEnv = new Float64Array(MBMAX).fill(-100);
+    this.gainDb = new Float64Array(MBMAX); this.meter = new Float64Array(MBMAX); this.lvl = new Float64Array(MBMAX).fill(-100);
+    this.bs = new Float64Array(MBMAX * 2); this.gb = new Float64Array(MBMAX).fill(1); this.act = new Float64Array(MBMAX).fill(1);
+    this.s = { quantite: 1, entree: 1, sortie: 1, on: 1 };
+    this.att = new Float64Array(MBMAX); this.rel = new Float64Array(MBMAX);
+    this.aS = alphaFor(0.02, fs); this.kc = 0;
+    this.appliquer(true);
+  }
+  coupures() {   // coupures demandees : triees, bornees, au moins 1/3 d'octave d'ecart
+    const r = this.r, n = clamp(r.bandes.length, 1, MBMAX), out = [];
+    for (let k = 0; k < n - 1; k++) { let f = clamp(+r.coupures[k] || 1000, 30, 0.4 * this.fs); if (k) f = Math.max(f, out[k - 1] * 1.26); out.push(Math.min(f, 0.4 * this.fs)); }
+    return out;
   }
   filtres() {
-    const fs = this.fs, q = Math.SQRT1_2, b = this.fBas, h = this.fHaut;
-    for (let s = 0; s < 2; s++) { this.lp1[s].lp(fs, b, q); this.hp1[s].hp(fs, b, q); this.lp2[s].lp(fs, h, q); this.hp2[s].hp(fs, h, q); this.apL[s].lp(fs, h, q); this.apH[s].hp(fs, h, q); }
+    const fs = this.fs, q = Math.SQRT1_2;
+    for (let k = 0; k < this.n - 1; k++) { const f = this.fc[k]; for (let s = 0; s < 2; s++) { this.lp[k][s].lp(fs, f, q); this.hp[k][s].hp(fs, f, q); } for (let b = 0; b < MBMAX; b++) this.ap[b][k].ap(fs, f, q); }
+  }
+  topologie() {   // nouveau nombre de bandes : etats remis a zero (on est au sec, sous le fondu)
+    this.n = this.cible; this.rb = this.r.bandes; const c = this.coupures();
+    for (let k = 0; k < this.n - 1; k++) this.fc[k] = c[k];
+    for (const a of [this.lp, this.hp]) for (const p of a) for (const t of p) t.vider();
+    for (const a of this.ap) for (const t of a) t.vider();
+    this.env.fill(-100); this.fastEnv.fill(-100); this.gainDb.fill(0); this.filtres();
+  }
+  temps() {   // Vitesse de chaque bande : attaque 0,3 - 25 ms, retour 25 - 600 ms (CCB Rack)
+    for (let b = 0; b < this.n; b++) { const B = this.rb[b]; if (!B) continue; const t = clamp(B.vitesse, 0, 100) / 100;
+      this.att[b] = 1 - Math.exp(-1000 / (lerp(0.3, 25, t * t) * this.fs)); this.rel[b] = 1 - Math.exp(-1000 / (lerp(25, 600, t) * this.fs)); }
   }
   regler(r) {
-    for (const k in MB0) if (k in r && k !== 'gains' && typeof r[k] === typeof MB0[k]) this.r[k] = r[k];
-    if (Array.isArray(r.gains)) for (let b = 0; b < 3; b++) if (typeof r.gains[b] === 'number') this.r.gains[b] = r.gains[b];
+    if (!r) return;
+    for (const k of ['on', 'entree', 'sortie', 'quantite']) if (k in r && typeof r[k] === typeof MB0[k]) this.r[k] = r[k];
+    if (Array.isArray(r.bandes) && r.bandes.length >= 1) this.r.bandes = r.bandes.slice(0, MBMAX).map((x) => { const o = Object.assign({}, BANDE_MB); if (x) for (const k in BANDE_MB) if (typeof x[k] === typeof BANDE_MB[k]) o[k] = x[k]; return o; });
+    if (Array.isArray(r.coupures)) this.r.coupures = r.coupures.slice(0, MBMAX - 1).map((f) => (typeof f === 'number' && Number.isFinite(f) ? f : 1000));
+    // ancien format (0.6) : bas / haut / gains[3]
+    if (typeof r.bas === 'number' && typeof r.haut === 'number' && !Array.isArray(r.coupures)) this.r.coupures = [r.bas, r.haut];
+    if (Array.isArray(r.gains) && !Array.isArray(r.bandes)) r.gains.slice(0, 3).forEach((g, b) => { if (this.r.bandes[b] && typeof g === 'number') this.r.bandes[b].gain = g; });
+    this.cible = clamp(this.r.bandes.length, 1, MBMAX);
+    if (this.cible === this.n) this.rb = this.r.bandes;   // meme nombre de bandes : reglages pris tout de suite ; sinon apres le fondu
   }
   appliquer() {   // reglages connus des le depart (export, essais) : pas de glissement au demarrage
     const r = this.r, S = this.s;
-    this.fBas = clamp(r.bas, 40, 1000); this.fHaut = clamp(Math.max(r.haut, this.fBas * 2), 500, 0.4 * this.fs); this.filtres();
-    S.quantite = clamp(r.quantite, 0, 100) / 100; S.style = clamp(r.style, 0, 100) / 100; S.entree = dbToGain(clamp(r.entree, -24, 24)); S.sortie = dbToGain(clamp(r.sortie, -24, 24)); S.on = r.on ? 1 : 0;
-    for (let b = 0; b < 3; b++) S.gb[b] = dbToGain(clamp(r.gains[b], -12, 12));
+    this.cible = clamp(r.bandes.length, 1, MBMAX); this.topologie(); this.fondu = 1; this.temps();
+    S.quantite = clamp(r.quantite, 0, 100) / 100; S.entree = dbToGain(clamp(r.entree, -24, 24)); S.sortie = dbToGain(clamp(r.sortie, -24, 24)); S.on = r.on ? 1 : 0;
+    const solo = r.bandes.some((b) => b.solo);
+    for (let b = 0; b < this.n; b++) { const B = r.bandes[b]; this.gb[b] = dbToGain(clamp(B.gain, -24, 24)); this.act[b] = solo ? (B.solo ? 1 : 0) : 1; }
   }
   bloc(ins, outs, n) {
     const r = this.r, fs = this.fs, S = this.s, aS = this.aS, aOn = alphaFor(0.005, fs);
     const L = ins[0], R = ins[1] || ins[0];
-    const bas = clamp(r.bas, 40, 1000), haut = clamp(Math.max(r.haut, bas * 2), 500, 0.4 * fs);
-    for (let st = 0; st < n; st += 32) {
-      const m = Math.min(32, n - st);
-      // coupures : glissent en log (TPT : stable quand la frequence bouge)
-      const kb = 1 - Math.exp(-32 / (0.03 * fs));
-      this.fBas *= Math.pow(bas / this.fBas, kb); this.fHaut *= Math.pow(haut / this.fHaut, kb); this.filtres();
-      S.style += (1 - Math.pow(1 - aS, m)) * (clamp(r.style, 0, 100) / 100 - S.style);
-      const style = S.style, time = clamp(r.vitesse, 0, 100) / 100, speed = lerp(1, 0.5, style);
-      const attMs = lerp(0.3, 25, time * time) * speed, relMs = lerp(25, 600, time) * speed;
-      const att = 1 - Math.exp(-1000 / (attMs * fs)), rel = 1 - Math.exp(-1000 / (relMs * fs)), fastFall = 60 / (0.02 * fs);
-      const tQ = clamp(r.quantite, 0, 100) / 100, tIn = dbToGain(clamp(r.entree, -24, 24)), tOut = dbToGain(clamp(r.sortie, -24, 24)), tOn = r.on ? 1 : 0;
-      for (let i = st; i < st + m; i++) {
-        S.entree += aS * (tIn - S.entree); S.sortie += aS * (tOut - S.sortie); S.quantite += aS * (tQ - S.quantite); S.on += aOn * (tOn - S.on);
-        for (let b = 0; b < 3; b++) S.gb[b] += aS * (dbToGain(clamp(r.gains[b], -12, 12)) - S.gb[b]);
-        const x0 = L[i], x1 = R[i]; let y0 = 0, y1 = 0;
-        let b00, b01, b10, b11, b20, b21;
-        for (let c = 0; c < 2; c++) {
-          const inp = (c ? x1 : x0) * S.entree;
-          const low = this.lp1[1].run(this.lp1[0].run(inp, c), c), rest = this.hp1[1].run(this.hp1[0].run(inp, c), c);
-          const mid = this.lp2[1].run(this.lp2[0].run(rest, c), c), high = this.hp2[1].run(this.hp2[0].run(rest, c), c);
-          const lowAp = this.apL[1].run(this.apL[0].run(low, c), c) + this.apH[1].run(this.apH[0].run(low, c), c);
-          if (c) { b01 = lowAp; b11 = mid; b21 = high; } else { b00 = lowAp; b10 = mid; b20 = high; }
-        }
-        const bandes = [[b00, b01], [b10, b11], [b20, b21]];
-        for (let b = 0; b < 3; b++) {
-          const lvl = gainToDb(Math.max(Math.abs(bandes[b][0]), Math.abs(bandes[b][1])));
-          this.env[b] += (lvl > this.env[b] ? att : rel) * (lvl - this.env[b]);
-          this.fastEnv[b] = lvl > this.fastEnv[b] ? lvl : this.fastEnv[b] - fastFall;
-          const target = Math.min(mbStaticGainDb(this.env[b], style), mbStaticGainDb(this.fastEnv[b], style));
-          this.gainDb[b] += 0.02 * (target - this.gainDb[b]);
-          const g = dbToGain(this.gainDb[b] * S.quantite) * S.gb[b];
-          y0 += bandes[b][0] * g; y1 += bandes[b][1] * g;
-          this.meter[b] = this.gainDb[b] * S.quantite; this.lvl[b] = this.env[b];
-        }
-        let o0 = y0 * S.sortie * S.on + x0 * (1 - S.on), o1 = y1 * S.sortie * S.on + x1 * (1 - S.on);
-        if (!Number.isFinite(o0)) o0 = 0; if (!Number.isFinite(o1)) o1 = 0;
-        outs[0][i] = o0; if (outs[1]) outs[1][i] = o1;
+    const tQ = clamp(r.quantite, 0, 100) / 100, tIn = dbToGain(clamp(r.entree, -24, 24)), tOut = dbToGain(clamp(r.sortie, -24, 24)), tOn = r.on ? 1 : 0;
+    const fastFall = 60 / (0.02 * fs);
+    for (let i = 0; i < n; i++) {
+      if (--this.kc <= 0) {   // tous les 32 echantillons : coupures qui glissent en log (TPT : stable quand elles bougent)
+        this.kc = 32;
+        if (this.cible === this.n) { const c = this.coupures(), kb = 1 - Math.exp(-32 / (0.03 * fs)); for (let k = 0; k < this.n - 1; k++) this.fc[k] *= Math.pow(c[k] / this.fc[k], kb); this.filtres(); }
+        this.temps();
       }
+      // fondu vers le sec quand le nombre de bandes change, puis retour
+      if (this.cible !== this.n) { this.fondu -= this.pasF; if (this.fondu <= 0) { this.fondu = 0; this.topologie(); } }
+      else if (this.fondu < 1) this.fondu = Math.min(1, this.fondu + this.pasF);
+      S.entree += aS * (tIn - S.entree); S.sortie += aS * (tOut - S.sortie); S.quantite += aS * (tQ - S.quantite); S.on += aOn * (tOn - S.on);
+      const x0 = L[i], x1 = R[i], N = this.n, bs = this.bs, rb = this.rb, solo = rb.some((b) => b.solo);
+      for (let c = 0; c < 2; c++) {
+        let rest = (c ? x1 : x0) * S.entree;
+        for (let k = 0; k < N - 1; k++) { const lpk = this.lp[k], hpk = this.hp[k]; bs[k * 2 + c] = lpk[1].run(lpk[0].run(rest, c), c); rest = hpk[1].run(hpk[0].run(rest, c), c); }
+        bs[(N - 1) * 2 + c] = rest;
+        for (let b = 0; b < N - 2; b++) { let v = bs[b * 2 + c]; for (let k = b + 1; k < N - 1; k++) v = this.ap[b][k].run(v, c); bs[b * 2 + c] = v; }
+      }
+      let y0 = 0, y1 = 0;
+      for (let b = 0; b < N; b++) {
+        const B = rb[b], v0 = bs[b * 2], v1 = bs[b * 2 + 1];
+        const lvl = gainToDb(Math.max(Math.abs(v0), Math.abs(v1)));
+        this.env[b] += (lvl > this.env[b] ? this.att[b] : this.rel[b]) * (lvl - this.env[b]);
+        this.fastEnv[b] = lvl > this.fastEnv[b] ? lvl : this.fastEnv[b] - fastFall;
+        const target = B.on ? Math.min(bandeGainDb(this.env[b], B), bandeGainDb(this.fastEnv[b], B)) : 0;
+        this.gainDb[b] += 0.02 * (target - this.gainDb[b]);
+        this.gb[b] += aS * ((B.on ? dbToGain(clamp(B.gain, -24, 24)) : 1) - this.gb[b]);
+        this.act[b] += aS * ((solo ? (B.solo ? 1 : 0) : 1) - this.act[b]);
+        const g = dbToGain(this.gainDb[b] * S.quantite) * this.gb[b] * this.act[b];
+        y0 += v0 * g; y1 += v1 * g;
+        this.meter[b] = this.gainDb[b] * S.quantite; this.lvl[b] = this.env[b];
+      }
+      const w = S.on * this.fondu;
+      let o0 = y0 * S.sortie * w + x0 * (1 - w), o1 = y1 * S.sortie * w + x1 * (1 - w);
+      if (!Number.isFinite(o0)) o0 = 0; if (!Number.isFinite(o1)) o1 = 0;
+      outs[0][i] = o0; if (outs[1]) outs[1][i] = o1;
     }
-    for (const arr of [this.lp1, this.hp1, this.lp2, this.hp2, this.apL, this.apH]) for (const t of arr) for (let c = 0; c < 2; c++) {
+    for (const arr of [this.lp, this.hp, this.ap]) for (const p of arr) for (const t of p) for (let c = 0; c < 2; c++) {
       if (!Number.isFinite(t.ic1[c]) || Math.abs(t.ic1[c]) < 1e-20) t.ic1[c] = 0; if (!Number.isFinite(t.ic2[c]) || Math.abs(t.ic2[c]) < 1e-20) t.ic2[c] = 0; }
-    for (let b = 0; b < 3; b++) { if (!Number.isFinite(this.env[b])) this.env[b] = -100; if (!Number.isFinite(this.fastEnv[b])) this.fastEnv[b] = -100; if (!Number.isFinite(this.gainDb[b])) this.gainDb[b] = 0; }
+    for (let b = 0; b < MBMAX; b++) { if (!Number.isFinite(this.env[b])) this.env[b] = -100; if (!Number.isFinite(this.fastEnv[b])) this.fastEnv[b] = -100; if (!Number.isFinite(this.gainDb[b])) this.gainDb[b] = 0; }
   }
-  mesures() { return { gain: this.meter.slice(), niveau: this.lvl.slice(), bas: this.fBas, haut: this.fHaut }; }
+  mesures() { return { gain: Array.from(this.meter.subarray(0, this.n)), niveau: Array.from(this.lvl.subarray(0, this.n)), coupures: Array.from(this.fc.subarray(0, this.n - 1)) }; }
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -314,7 +359,7 @@ class Doubleur {
   mesures() { const m = { lisa: Array.from(this.lisa.subarray(0, this.nl)), voix: this.mesV.slice(), derive: this.t.map((T) => [T.drA, T.drB]) }; this.nl = 0; this.mesV[0] = this.mesV[1] = 0; return m; }
 }
 
-const api = { Comp, Multibande, Doubleur, COMP0, MB0, DB0, TYPES, mbStaticGainDb };
+const api = { Comp, Multibande, Doubleur, COMP0, MB0, DB0, TYPES, mbStaticGainDb, bandeGainDb, BANDE_MB, MBMAX };
 if (typeof registerProcessor === 'function') {
   const fabrique = (Classe) => class extends AudioWorkletProcessor {
     constructor(options) {

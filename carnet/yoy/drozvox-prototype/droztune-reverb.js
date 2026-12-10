@@ -323,11 +323,12 @@ class Reverbe {
 // Reponse (dB) du Focus (Butterworth 12 dB/oct passe-haut x passe-bas), pour l'ecran
 function focusResponseDb(f, lo, hi) { const a = Math.pow(f / Math.max(1, lo), 4), b = Math.pow(f / Math.max(1, hi), 4); return 10 * Math.log10(Math.max(1e-12, (a / (1 + a)) * (1 / (1 + b)))); }
 
-// Banc a 3 entrees (une par voix d'harmonie) : PRE PAN = une reverbe commune, POST PAN = une reverbe par voix
+const NV = 5;   // entrees : 4 harmonies + la lead
+// Banc a 5 entrees (4 voix d'harmonie + la lead) : PRE PAN = une reverbe commune, POST PAN = une reverbe par voix
 class BancReverbe {
-  constructor(sr) { this.sr = sr; this.rev = [new Reverbe(sr), new Reverbe(sr), new Reverbe(sr), new Reverbe(sr)]; this.postPan = false; this.pans = [0, 0, 0, 0]; this.gp = [[1, 1], [1, 1], [1, 1], [1, 1]]; this.tmpL = new Float32Array(128); this.tmpR = new Float32Array(128); }
-  regler(s) { if ('postPan' in s) { if (!!s.postPan !== this.postPan) { this.postPan = !!s.postPan; } } if (s.pans) { this.pans = s.pans.slice(0, 3); this.pans[3] = 0; } if (s.reglages) for (const r of this.rev) r.regler(s.reglages); }
-  // entrees : [[L, R] x 4] (3 harmonies + la lead de DrozVox, au centre) ; sortie [L, R]
+  constructor(sr) { this.sr = sr; this.rev = Array.from({ length: NV }, () => new Reverbe(sr)); this.postPan = false; this.pans = new Array(NV).fill(0); this.gp = Array.from({ length: NV }, () => [1, 1]); this.tmpL = new Float32Array(128); this.tmpR = new Float32Array(128); }
+  regler(s) { if ('postPan' in s) { if (!!s.postPan !== this.postPan) { this.postPan = !!s.postPan; } } if (s.pans) for (let v = 0; v < NV; v++) this.pans[v] = typeof s.pans[v] === 'number' ? s.pans[v] : 0; if (s.reglages) for (const r of this.rev) r.regler(s.reglages); }
+  // entrees : [[L, R] x 5] (4 harmonies + la lead de DrozVox) ; sortie [L, R]
   bloc(entrees, outL, outR, n) {
     outL.fill(0, 0, n); outR.fill(0, 0, n);
     if (this.tmpL.length < n) { this.tmpL = new Float32Array(n); this.tmpR = new Float32Array(n); }
@@ -336,14 +337,14 @@ class BancReverbe {
       for (const e of entrees) if (e) for (let i = 0; i < n; i++) { L[i] += e[0][i]; R[i] += e[1][i]; }
       this.rev[0].bloc(L, R, outL, outR, n, 1, 1);
     } else {
-      for (let v = 0; v < 4; v++) {
+      for (let v = 0; v < NV; v++) {
         const e = entrees[v]; if (!e) continue;
         const p = clamp(this.pans[v], -1, 1), g = this.gp[v], gl = p > 0 ? 1 - p : 1, gr = p < 0 ? 1 + p : 1;   // balance : la reverbe suit le pan de sa voix
         this.rev[v].bloc(e[0], e[1], outL, outR, n, gl, gr); g[0] = gl; g[1] = gr;
       }
     }
   }
-  mesures() { const r = this.postPan ? this.rev.slice(0, 4) : [this.rev[0]]; return { wet: Math.max(...r.map((x) => x.wetPeak)), freeze: r[0].freeze }; }
+  mesures() { const r = this.postPan ? this.rev : [this.rev[0]]; return { wet: Math.max(...r.map((x) => x.wetPeak)), freeze: r[0].freeze }; }
 }
 
 const api = { HallEngine, Reverbe, BancReverbe, REGLAGES, focusResponseDb };
@@ -358,7 +359,7 @@ if (typeof registerProcessor === 'function') {
     }
     process(inputs, outputs) {
       const out = outputs[0], n = out[0].length, ent = [];
-      for (let v = 0; v < 4; v++) { const x = inputs[v]; if (x && x.length) ent.push([x[0], x[1] || x[0]]); else ent.push(null); }
+      for (let v = 0; v < NV; v++) { const x = inputs[v]; if (x && x.length) ent.push([x[0], x[1] || x[0]]); else ent.push(null); }
       this.banc.bloc(ent, out[0], out[1] || out[0], n);
       if ((this.compte += n) >= 1536) { this.compte = 0; this.port.postMessage(this.banc.mesures()); }
       return true;
