@@ -338,16 +338,42 @@ public:
     explicit PanneauPreferences (PluginProcessor&);
     void paint (juce::Graphics&) override;
     void resized() override;
-    std::function<void()> fermer;
+    std::function<void()> fermer, revoirVisite;
 
 private:
     PluginProcessor& processor;
-    Bouton fermerB, ecoute;
+    Bouton fermerB, ecoute, visiteB;
     juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Slider volume { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> canalAttachment, volumeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ecouteAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauPreferences)
+};
+
+/** Visite guidee (tuto du prototype) : 5 etapes, une bulle sous la zone eclairee. Seule la bulle prend la souris. */
+class Visite final : public juce::Component
+{
+public:
+    struct Etape
+    {
+        juce::Rectangle<int> cible;
+        juce::String titre, texte;
+        std::function<void()> avant;
+    };
+    Visite();
+    void demarrer (std::vector<Etape> e);
+    std::function<void()> fini;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    bool hitTest (int x, int y) override { return bulle().contains (x, y); }
+
+private:
+    void aller (int i);
+    juce::Rectangle<int> bulle() const;
+    std::vector<Etape> etapes;
+    int etape = -1;
+    Bouton passer, suivant;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Visite)
 };
 
 /** Petit bouton icone (annuler / retablir). */
@@ -427,6 +453,13 @@ private:
 
     Bouton exportB, patternsB, ajouterPisteB;
     void menuPatterns();
+    Visite visite;
+    void lancerVisite();
+    static juce::File fichierVisite();
+    /** Message passager dans le pied de page (8 s). */
+    void message (const juce::String& t);
+    juce::String messageTexte;
+    juce::uint32 messageDebut = 0;
     void demanderNom (const juce::String& titre, std::function<void (juce::String)> fait);
     std::unique_ptr<juce::AlertWindow> fenetreNom;
     std::array<Bouton, 3> vitesses;

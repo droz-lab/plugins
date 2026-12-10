@@ -123,6 +123,11 @@ public:
     void enregistrerPattern (const juce::String& nom); // meme nom : remplace
     bool chargerPattern (int i);
     void supprimerPattern (int i);
+    /** Nouveau pattern : grille vide (pistes non verrouillees, A et B), a dessiner. */
+    void grilleVide();
+    /** Completer (completeGrid du prototype) : lit la grille, prend le style le plus proche, garde les pistes dessinees,
+        regenere les autres, B reprend les pistes de A, tire forme, variations et fills. Rend "Style (lu a 72 %)" ou "" si la grille est vide. */
+    juce::String completer();
     bool piste_muette (int v) const;
     void basculerMuet (int v);
     /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
@@ -223,11 +228,16 @@ public:
     struct Memoire
     {
         bool pleine = false;
-        dds::Instantane contenu;
+        std::unique_ptr<dds::Instantane> contenu; // alloue au premier rangement (26 banques x 16 : on ne reserve que le necessaire)
         juce::String nom;  // par defaut : le style au moment du rangement
         int couleur = 0;   // rang dans la palette des memoires
     };
-    static constexpr int nbBanques = 4, nbMemoires = 16 * nbBanques; // banques A a D, 16 pads chacune
+    static constexpr int nbBanques = 26, nbMemoires = 16 * nbBanques; // banques A a Z, 16 pads chacune
+    std::atomic<int> banquesVisibles { 4 };                            // A a D au depart, bouton + jusqu'a Z
+    void ajouterBanque();
+    /** Retire une banque vide (les suivantes remontent). */
+    bool retirerBanque (int b);
+    bool banqueVide (int b) const noexcept;
     static constexpr int nbCouleursMemoire = 12;
     void renommerMemoire (int i, const juce::String& nom);
     void colorerMemoire (int i, int couleur);

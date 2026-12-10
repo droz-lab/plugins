@@ -429,6 +429,7 @@ public:
         euclidePercus();
         respiration();
         extremes();
+        conditions();
         ouvertFerme();
         accentsHats();
         hauteurs();
@@ -1051,6 +1052,41 @@ private:
                 }
             }
             fin (v);
+        }
+    }
+
+    // conditions de declenchement sur les coups non essentiels : le motif respire sur 2 ou 4 mesures, de facon previsible
+    void conditions() noexcept
+    {
+        static constexpr int W[] = { 3, 3, 1, 1, 1, 3, 1, 2, 2 }; // CDW du prototype (somme 17)
+        for (int v : { 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 })
+        {
+            if (verrou (v) || st.timeline[v])
+                continue;
+            Pas* ln = L (v);
+            const int len = lenV (v);
+            int nb = 0;
+            for (int s = 0; s < len; ++s)
+                nb += ln[s].on ? 1 : 0;
+            const bool pul = nb >= 8;
+            for (int s = 0; s < len; ++s)
+            {
+                Pas& x = ln[s];
+                if (! x.on || x.cd != 0 || ! libre (v, s) || x.prob < 100 || poidsMetrique (s, N) <= 2)
+                    continue;
+                const bool doux = x.vel < (pul ? 45 : 90) || (pul && x.roll > 1);
+                if (! doux || hash (seed, v, s, isB ? 752 : 751) >= std::max (0.0, c - 0.2) * 0.5)
+                    continue;
+                double t = 17.0 * hash (seed, v, s, 753);
+                int i = 0;
+                for (; i < 8; ++i)
+                {
+                    t -= W[i];
+                    if (t < 0)
+                        break;
+                }
+                x.cd = static_cast<uint8_t> (i + 1);
+            }
         }
     }
 

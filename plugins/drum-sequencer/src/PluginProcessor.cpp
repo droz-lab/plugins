@@ -1257,6 +1257,193 @@ bool PluginProcessor::chargerPattern (int i)
     return true;
 }
 
+void PluginProcessor::grilleVide()
+{
+    pousserAnnulation();
+    for (int v = 0; v < dds::nbActives (&editionsUI); ++v)
+        if (! editionsUI.verrou[v])
+            for (int ab = 0; ab < 2; ++ab)
+                for (int s = 0; s < dds::maxPas; ++s)
+                {
+                    editionsUI.def[ab][v][s] = 1;
+                    editionsUI.pas[ab][v][s] = dds::Pas {};
+                }
+    publierEditions();
+    memoireActive = -1;
+}
+
+namespace
+{
+// feat() du prototype : ce qui caracterise une grille (kick, backbeat, hats, rolls, ghosts, percus)
+struct Traits
+{
+    double kn = 0, kf = 0, ks = 0, b4 = 0, b8 = 0, hn = 0, hr = 0, ho = 0, gs = 0, pc = 0;
+};
+
+Traits traits (const dds::Motif& G, int N)
+{
+    const auto at = [&] (int v, int s) -> const dds::Pas* { return G.pistes[v].pas[s].on ? &G.pistes[v].pas[s] : nullptr; };
+    const auto compte = [&] (int v) {
+        int n = 0;
+        for (int s = 0; s < N; ++s)
+            n += at (v, s) != nullptr;
+        return n;
+    };
+    Traits f;
+    int kh = 0, kImpair = 0;
+    for (int s = 0; s < N; ++s)
+        if (at (0, s) != nullptr)
+        {
+            ++kh;
+            kImpair += s % 2;
+        }
+    bool bb[dds::maxPas] {};
+    for (int v : { 2, 8, 9, 10, 11 })
+        for (int s = 0; s < N; ++s)
+            if (const auto* x = at (v, s); x != nullptr && x->vel >= 85 && x->prob >= 100)
+                bb[s] = true;
+    int h = 0, hRoll = 0;
+    for (int v : { 4, 5, 7 })
+        for (int s = 0; s < N; ++s)
+            if (const auto* x = at (v, s))
+            {
+                ++h;
+                hRoll += x->roll > 1;
+            }
+    // q = N / 4 : un indice non entier (mesures impaires) ne tombe sur aucun pas, comme en JS
+    const bool qe = N % 4 == 0;
+    const int q = N / 4;
+    f.kn = kh / 4.0;
+    f.kf = qe && at (0, 0) && at (0, q) && at (0, 2 * q) && at (0, 3 * q) ? 1 : 0;
+    f.ks = kImpair / double (std::max (1, kh));
+    f.b4 = qe && bb[q] && bb[3 * q] ? 1 : 0;
+    f.b8 = qe && bb[2 * q] && ! bb[q] ? 1 : 0;
+    f.hn = h / double (N);
+    f.hr = hRoll / double (std::max (1, h));
+    f.ho = compte (6) / 4.0;
+    f.gs = compte (3) / 4.0;
+    f.pc = (compte (8) + compte (9) + compte (10) + compte (11)) / double (N);
+    return f;
+}
+} // namespace
+
+juce::String PluginProcessor::completer()
+{
+    const auto r0 = reglages();
+    const int N = r0.pas;
+    static dds::Motif a, b;
+    dds::generer (r0, a, b, &editionsUI);
+    const auto dessine = [&] (std::initializer_list<int> vs) {
+        for (int v : vs)
+            for (int ab = 0; ab < 2; ++ab)
+                for (int s = 0; s < dds::maxPas; ++s)
+                    if ((ab == 0 ? a : b).pistes[v].pas[s].on)
+                        return true;
+        return false;
+    };
+    if (! dessine ({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }))
+        return {};
+    // poids FW ; une famille de pistes vide ne compte pas
+    double W[10] = { 1, 2, 1.6, 2, 2.6, 1.4, 1.6, 0.8, 0.6, 0.5 };
+    if (! dessine ({ 4, 5, 6, 7 }))
+        W[5] = W[6] = W[7] = 0;
+    if (! dessine ({ 8, 9, 10, 11 }))
+        W[9] = 0;
+    if (! dessine ({ 1, 3 }))
+        W[8] = 0;
+    const auto vec = [] (const Traits& t) { return std::array<double, 10> { t.kn, t.kf, t.ks, t.b4, t.b8, t.hn, t.hr, t.ho, t.gs, t.pc }; };
+    const auto f = vec (traits (a, N));
+    // refs() : 3 graines par style de la meme mesure, gestes au milieu, sans editions
+    static std::vector<std::pair<int, std::array<double, 10>>> refs;
+    static int refsN = -1;
+    if (refsN != N)
+    {
+        refs.clear();
+        for (int i = 0; i < dds::catalogue().nb; ++i)
+        {
+            const int m = dds::styleDuRang (i).pas > 0 ? dds::styleDuRang (i).pas : 16;
+            if (m != N)
+                continue;
+            for (int sd : { 101, 202, 303 })
+            {
+                dds::Reglages r;
+                r.style = i;
+                r.graine = static_cast<uint32_t> (sd);
+                r.pas = N;
+                static dds::Motif o;
+                dds::genererPartie (r, false, nullptr, o);
+                refs.push_back ({ i, vec (traits (o, N)) });
+            }
+        }
+        refsN = N;
+    }
+    int meilleur = r0.style;
+    double dMin = 1.0e9;
+    for (const auto& [i, rf] : refs)
+    {
+        double d = 0;
+        for (int k = 0; k < 10; ++k)
+            d += W[k] * std::abs (f[(size_t) k] - rf[(size_t) k]);
+        if (d < dMin)
+        {
+            dMin = d;
+            meilleur = i;
+        }
+    }
+    pousserAnnulation();
+    auto& rnd = juce::Random::getSystemRandom();
+    const auto regle = [this] (const char* id, float valeur) {
+        auto* p = apvts.getParameter (id);
+        p->setValueNotifyingHost (p->convertTo0to1 (valeur));
+    };
+    {
+        const juce::ScopedValueSetter<bool> sv (enApplication, true); // le style change sans effacer la grille
+        regle ("style", static_cast<float> (meilleur));
+    }
+    for (auto& g : editionsUI.styleGroupe)
+        g = 0;
+    // pistes dessinees gardees telles quelles, les autres repartent du style ; B reprend les pistes de A
+    for (int v = 0; v < dds::nbPistes; ++v)
+    {
+        if (editionsUI.verrou[v])
+            continue;
+        bool notes[2] = { false, false };
+        for (int ab = 0; ab < 2; ++ab)
+            for (int s = 0; s < dds::maxPas; ++s)
+                notes[ab] = notes[ab] || (editionsUI.def[ab][v][s] != 0 && editionsUI.pas[ab][v][s].on);
+        if (! notes[0] && ! notes[1])
+            for (int ab = 0; ab < 2; ++ab)
+                for (int s = 0; s < dds::maxPas; ++s)
+                    editionsUI.def[ab][v][s] = 0;
+        else if (notes[0] && ! notes[1])
+            for (int s = 0; s < dds::maxPas; ++s)
+            {
+                editionsUI.def[1][v][s] = editionsUI.def[0][v][s];
+                editionsUI.pas[1][v][s] = editionsUI.pas[0][v][s];
+            }
+    }
+    // forme avec B, variations et fills tires (VM, FM du prototype)
+    const int forme = static_cast<int> (apvts.getRawParameterValue ("forme")->load());
+    if (forme == 4) // AAAA
+        regle ("forme", static_cast<float> (std::array<int, 3> { 0, 2, 1 }[(size_t) rnd.nextInt (3)])); // AABA, ABAB, AAAB
+    static constexpr int VM[5][4] = { { 0, 0, 1, 0 }, { 0, 1, 0, 0 }, { 0, 1, 1, 0 }, { 1, 0, 1, 0 }, { 0, 0, 0, 0 } };
+    static constexpr int FM[4][4] = { { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 1, 0, 1 }, { 0, 0, 1, 1 } };
+    const int vm = rnd.nextInt (5), fm = rnd.nextInt (4);
+    for (int i = 0; i < 4; ++i)
+    {
+        regle (("var_" + juce::String (i + 1)).toRawUTF8(), static_cast<float> (VM[vm][i]));
+        regle (("fill_" + juce::String (i + 1)).toRawUTF8(), static_cast<float> (FM[fm][i]));
+    }
+    regle ("longueur_fill", static_cast<float> (std::array<int, 4> { 0, 0, 1, 2 }[(size_t) rnd.nextInt (4)]));
+    regle ("type_fill", 0.0f);
+    editionsUI.fillVerrou = 0;
+    regle ("variation", static_cast<float> (std::round ((0.35 + 0.4 * rnd.nextDouble()) * 100.0)));
+    publierEditions();
+    memoireActive = -1;
+    const int pct = juce::roundToInt (100.0 * std::exp (-dMin / 2.5));
+    return ddsui::nomsStyles()[meilleur] + juce::String::fromUTF8 (" (lu à ") + juce::String (pct) + " %)";
+}
+
 void PluginProcessor::supprimerPattern (int i)
 {
     auto x = lireXml ("mes-patterns.xml", "PATTERNS");
@@ -1278,8 +1465,37 @@ void PluginProcessor::rangerMemoire (int i)
         m.couleur = (i % 16) % nbCouleursMemoire;
     }
     m.pleine = true;
-    m.contenu = instantane();
+    if (m.contenu == nullptr)
+        m.contenu = std::make_unique<dds::Instantane>();
+    *m.contenu = instantane();
     memoireActive = i;
+}
+
+void PluginProcessor::ajouterBanque()
+{
+    banquesVisibles = std::min (nbBanques, banquesVisibles.load() + 1);
+}
+
+bool PluginProcessor::banqueVide (int b) const noexcept
+{
+    for (int i = 0; i < 16; ++i)
+        if (memoires[(size_t) (b * 16 + i)].pleine)
+            return false;
+    return true;
+}
+
+bool PluginProcessor::retirerBanque (int b)
+{
+    const int n = banquesVisibles.load();
+    if (n <= 1 || b < 0 || b >= n || ! banqueVide (b))
+        return false;
+    for (int i = b * 16; i < (n - 1) * 16; ++i)
+        std::swap (memoires[(size_t) i], memoires[(size_t) (i + 16)]);
+    for (auto* a : { &memoireActive, &memoireEnAttente })
+        if (const int m = a->load(); m >= (b + 1) * 16)
+            *a = m - 16;
+    banquesVisibles = n - 1;
+    return true;
 }
 
 void PluginProcessor::renommerMemoire (int i, const juce::String& nom)
@@ -1312,14 +1528,14 @@ void PluginProcessor::rappelerMemoire (int i)
     if (! hostPlaying.load())
     {
         pousserAnnulation();
-        appliquer (memoires[(size_t) i].contenu);
+        appliquer (*memoires[(size_t) i].contenu);
         memoireActive = i;
         memoireEnAttente = -1;
         return;
     }
     {
         const juce::SpinLock::ScopedLockType l (verrouPartage);
-        attentePartagee = memoires[(size_t) i].contenu;
+        attentePartagee = *memoires[(size_t) i].contenu;
     }
     memoireEnAttente = i;
     versionAttente.fetch_add (1, std::memory_order_release);
@@ -1448,6 +1664,38 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         }
         if (! x.on)
             continue;
+        if (x.cd != 0)
+        {
+            // conditions par pas (Elektron) : 1:2 ... 4:4 selon la mesure, FILL / !FILL selon le fill de la mesure,
+            // PRE = comme la derniere condition evaluee sur la piste (on la retrouve en remontant, rendu deterministe)
+            const auto fb = [&] (int b) { return partieForcee < 0 && fillsOn && J.cq.fill[((b % 4) + 4) % 4]; };
+            const auto passe = [] (int cd, int b, bool f) {
+                static constexpr int den[] = { 2, 2, 4, 4, 4, 4 }, num[] = { 1, 2, 1, 2, 3, 4 };
+                if (cd >= 1 && cd <= 6)
+                    return b % den[cd - 1] == num[cd - 1] - 1;
+                return cd == 7 ? f : (cd == 8 ? ! f : true);
+            };
+            bool ok = true;
+            if (x.cd == 9)
+            {
+                const int lenP = dds::longueurPiste (R, v);
+                for (int64_t t = n - 1; t >= std::max<int64_t> (0, n - 4 * N); --t)
+                {
+                    const int bt = static_cast<int> (t / N), st2 = static_cast<int> (t % N);
+                    const dds::Pas y = partieForcee >= 0 ? (partieForcee == 1 ? J.b : J.a).pistes[v].pas[t % lenP]
+                                                         : dds::caseJouee (R, K, J.cq, *motifA, *motifB, bt, st2, v, libre, fillsOn && libre).x;
+                    if (y.on && y.cd != 0 && y.cd != 9)
+                    {
+                        ok = passe (y.cd, bt, fb (bt));
+                        break;
+                    }
+                }
+            }
+            else
+                ok = passe (x.cd, bar, fb (bar));
+            if (! ok)
+                continue;
+        }
         if (x.prob < 100 && dds::hash (static_cast<int64_t> (R.graine), cle, v * 64 + s, 31) >= x.prob / 100.0 * (x.ajout ? 1.0 : va))
             continue;
         const double vel0 = dds::borne ((x.vel * gv + (dds::hash (static_cast<int64_t> (R.graine), n, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
@@ -2007,13 +2255,14 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         {
             juce::ValueTree m ("MEMOIRE");
             m.setProperty ("rang", i, nullptr);
-            m.setProperty ("contenu", juce::MemoryBlock (&memoires[(size_t) i].contenu, sizeof (dds::Instantane)).toBase64Encoding(), nullptr);
+            m.setProperty ("contenu", juce::MemoryBlock (memoires[(size_t) i].contenu.get(), sizeof (dds::Instantane)).toBase64Encoding(), nullptr);
             m.setProperty ("nom", memoires[(size_t) i].nom, nullptr);
             m.setProperty ("couleur", memoires[(size_t) i].couleur, nullptr);
             mems.appendChild (m, nullptr);
         }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     state.appendChild (mems, nullptr);
+    state.setProperty ("banques", banquesVisibles.load(), nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -2059,13 +2308,24 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         const int i = m.getProperty ("rang", -1);
         juce::MemoryBlock mb;
-        if (i >= 0 && i < nbMemoires && mb.fromBase64Encoding (m.getProperty ("contenu").toString())
-            && dds::lireInstantane (mb.getData(), mb.getSize(), memoires[(size_t) i].contenu))
+        if (i < 0 || i >= nbMemoires)
+            continue;
+        if (memoires[(size_t) i].contenu == nullptr)
+            memoires[(size_t) i].contenu = std::make_unique<dds::Instantane>();
+        if (mb.fromBase64Encoding (m.getProperty ("contenu").toString())
+            && dds::lireInstantane (mb.getData(), mb.getSize(), *memoires[(size_t) i].contenu))
         {
             memoires[(size_t) i].pleine = true;
             memoires[(size_t) i].nom = m.getProperty ("nom", "").toString();
             memoires[(size_t) i].couleur = juce::jlimit (0, nbCouleursMemoire - 1, static_cast<int> (m.getProperty ("couleur", i % nbCouleursMemoire)));
         }
+    }
+    {
+        int nb = juce::jlimit (1, nbBanques, static_cast<int> (state.getProperty ("banques", 4)));
+        for (int i = 0; i < nbMemoires; ++i) // une memoire au-dela : sa banque reste visible
+            if (memoires[(size_t) i].pleine)
+                nb = std::max (nb, i / 16 + 1);
+        banquesVisibles = nb;
     }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     annulations.clear();

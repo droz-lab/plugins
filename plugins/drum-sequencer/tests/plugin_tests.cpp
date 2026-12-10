@@ -671,6 +671,82 @@ void testPistesAjoutees()
               "pistes ajoutees : retirer remonte les suivantes");
 }
 
+void testBanques()
+{
+    // Banques au-dela de D : rangees, gardees dans l'etat, une banque vide se retire et les suivantes remontent.
+    Banc b;
+    for (int k = 0; k < 4; ++k)
+        b.plugin->ajouterBanque();
+    verifier (b.plugin->banquesVisibles.load() == 8, "banques : jusqu'a H");
+    b.plugin->rangerMemoire (7 * 16 + 3);
+    juce::MemoryBlock etat;
+    b.plugin->getStateInformation (etat);
+    Banc c;
+    c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (c.plugin->banquesVisibles.load() == 8 && c.plugin->memoire (7 * 16 + 3).pleine, "banques : gardees dans l'etat");
+    verifier (! c.plugin->retirerBanque (7) && c.plugin->retirerBanque (5), "banques : seule une banque vide se retire");
+    verifier (c.plugin->banquesVisibles.load() == 7 && c.plugin->memoire (6 * 16 + 3).pleine && ! c.plugin->memoire (7 * 16 + 3).pleine,
+              "banques : les suivantes remontent");
+    c.plugin->rappelerMemoire (6 * 16 + 3);
+    verifier (c.plugin->memoireActive.load() == 6 * 16 + 3, "banques : la memoire deplacee se rappelle");
+}
+
+void testConditions()
+{
+    // Conditions par pas sur une piste ajoutee : 1:2, PRE (suit la condition d'avant), FILL (mesure a fill, la 4e par defaut).
+    const int64_t mesure = 96000;
+    Banc b;
+    b.plugin->ajouterPiste();
+    auto x = dds::note (100);
+    x.cd = 1; // 1:2
+    b.plugin->ecrirePas (0, 12, 0, x);
+    b.plugin->ecrirePas (1, 12, 0, x);
+    x.cd = 9; // PRE
+    b.plugin->ecrirePas (0, 12, 4, x);
+    b.plugin->ecrirePas (1, 12, 4, x);
+    x.cd = 7; // FILL
+    b.plugin->ecrirePas (0, 12, 15, x);
+    b.plugin->ecrirePas (1, 12, 15, x);
+    b.plugin->synchroniser();
+    b.jouer (mesure * 4);
+    std::vector<int> pas;
+    for (const auto& e : b.onsEntre (0, 4 * mesure))
+        if (e.note == 60)
+            pas.push_back (static_cast<int> (e.sample / (mesure / 16)));
+    verifier (pas == std::vector<int> { 0, 4, 32, 36, 63 }, "conditions : 1:2 et PRE sur les mesures 1 et 3, FILL sur la mesure 4");
+    PluginProcessor::OptionsExport o;
+    o.piste = 12;
+    verifier (b.plugin->notesExport (o).size() == 5, "conditions : l'export suit les memes conditions");
+}
+
+void testCompleter()
+{
+    // Grille vide + un beat dessine (kick 4 temps, clap 2 et 4) : Completer garde les pistes dessinees et remplit les autres.
+    Banc b;
+    b.plugin->grilleVide();
+    verifier (b.plugin->completer().isEmpty(), "completer : grille vide, rien a lire");
+    for (int s : { 0, 4, 8, 12 })
+        b.plugin->ecrirePas (0, 0, s, dds::note (110));
+    for (int s : { 4, 12 })
+        b.plugin->ecrirePas (0, 2, s, dds::note (110));
+    const auto lu = b.plugin->completer();
+    verifier (lu.isNotEmpty(), ("completer : style lu (" + std::string (lu.toRawUTF8()) + ")").c_str());
+    const auto& ed = b.plugin->editions();
+    bool kickGarde = true, kickB = true;
+    for (int s = 0; s < 16; ++s)
+    {
+        kickGarde = kickGarde && ed.def[0][0][s] == 1 && ed.pas[0][0][s].on == (s % 4 == 0);
+        kickB = kickB && ed.def[1][0][s] == 1 && ed.pas[1][0][s].on == (s % 4 == 0);
+    }
+    verifier (kickGarde && kickB, "completer : le kick dessine est garde, et recopie dans B");
+    dds::Motif a, bb;
+    dds::generer (b.plugin->reglages(), a, bb, &ed);
+    int hats = 0;
+    for (int s = 0; s < 16; ++s)
+        hats += a.pistes[4].pas[s].on;
+    verifier (hats > 0, "completer : les hats sont generes");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -691,6 +767,9 @@ int main (int argc, char** argv)
     testCourbes();
     testBibliotheque();
     testPistesAjoutees();
+    testBanques();
+    testConditions();
+    testCompleter();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
