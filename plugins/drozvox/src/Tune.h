@@ -23,7 +23,8 @@ constexpr int nbVoixTune = nbHarmonies + 1; // 0 = lead
 struct ReglagesTune
 {
     bool on = true;
-    int tonique = 0, gamme = 1;
+    int tonique = 0, gamme = 1; // gamme 6 = personnalisee : les notes de 'notes'
+    std::array<bool, 12> notes { true, false, true, false, true, true, false, true, false, true, false, true };
     double vitesse = 40, vibrato = 70, force = 100, tolerance = 0, formant = 0, transpo = 0;
 };
 
@@ -52,9 +53,25 @@ inline std::array<bool, 12> masqueGamme (int gamme, int tonique)
     return d;
 }
 
-inline std::array<bool, 12> masqueHarmonie (int gamme, int tonique)
+constexpr int gammePerso = 6;
+
+// Notes autorisees : la gamme choisie, ou les notes cochees au clavier (gamme personnalisee).
+inline std::array<bool, 12> masque (const ReglagesTune& p)
 {
-    auto m = masqueGamme (gamme, tonique);
+    if (p.gamme == gammePerso)
+    {
+        for (bool b : p.notes)
+            if (b)
+                return p.notes;
+        return masqueGamme (0, p.tonique);
+    }
+    return masqueGamme (p.gamme, p.tonique);
+}
+
+inline std::array<bool, 12> masqueHarmonie (const ReglagesTune& p)
+{
+    const int gamme = p.gamme, tonique = p.tonique;
+    auto m = masque (p);
     int n = 0;
     for (bool b : m)
         n += b ? 1 : 0;
@@ -146,6 +163,7 @@ public:
         mA.fill (0);
         mB.fill (0);
         mC.fill (0);
+        rmsT.fill (0);
         segDebut.fill (0);
         cible.fill (0);
         for (auto& c : courbe)
@@ -220,7 +238,8 @@ public:
     }
 
     // Affichage : hauteur detectee et hauteur de sortie (demi-tons MIDI, 0 = pas de voix), par trame.
-    std::array<std::atomic<float>, nbTrames> affDet {}, affSortie {}, affCible {};
+    std::array<std::atomic<float>, nbTrames> affDet {}, affSortie {}, affCible {}, affNiv {};
+    std::array<std::array<std::atomic<float>, nbTrames>, nbHarmonies> affHarm {};
     std::atomic<int64_t> affFin { -1 };
     double dureeTrame() const { return dt; }
 
@@ -280,6 +299,7 @@ private:
             ++cnt;
         }
         const double rms = cnt ? std::sqrt (e / cnt) : 0.0;
+        rmsT[(size_t) idx (k)] = rms;
         const double seuilRms = std::max (1.0e-4, crete * 0.01);
         const int64_t cd = c / D - (W >> 1);
         if (rms < seuilRms || cd < 0 || c - Wf / 2 < 0)
@@ -466,7 +486,7 @@ private:
     // 3. courbe de correction (demi-tons), une valeur par trame. Port fidele de corriger() du prototype.
     void corriger (int64_t k, const ReglagesTune& p)
     {
-        const auto dans = masqueGamme (p.gamme, p.tonique);
+        const auto dans = masque (p);
         auto plusProche = [&] (double m) {
             const int b = (int) std::lround (m);
             int best = b;
@@ -618,6 +638,7 @@ private:
         affDet[(size_t) idx (k)].store ((float) det, std::memory_order_relaxed);
         affSortie[(size_t) idx (k)].store ((float) sortie, std::memory_order_relaxed);
         affCible[(size_t) idx (k)].store ((float) cib, std::memory_order_relaxed);
+        affNiv[(size_t) idx (k)].store ((float) rmsT[(size_t) idx (k)], std::memory_order_relaxed);
         affFin.store (k, std::memory_order_release);
     }
 
@@ -629,7 +650,7 @@ private:
 
     void courbesHarmonies (int64_t k, const ReglagesTune& p, const ReglagesHarmonie* rh)
     {
-        const auto dans = masqueHarmonie (p.gamme, p.tonique);
+        const auto dans = masqueHarmonie (p);
         const double a = std::exp (-dt / 0.012);
         const int ik = idx (k);
         const double base = p.on ? courbe[0][(size_t) ik] : 0.0;
@@ -649,6 +670,9 @@ private:
             H.ecartL = a * H.ecartL + (1 - a) * H.ecart;
             const double hum = std::max (0.0, rh[v].humain) / 100.0;
             courbe[(size_t) v + 1][(size_t) ik] = base + H.ecartL + hum * 0.1 * derive ((double) k * dt, v + 1);
+            const double det = mC[(size_t) ik];
+            affHarm[(size_t) v][(size_t) ik].store (det > 0 ? (float) (det + courbe[(size_t) v + 1][(size_t) ik]) : 0.0f,
+                                                    std::memory_order_relaxed);
         }
     }
 
@@ -793,7 +817,7 @@ private:
     Biquad bqMarque, bqDec[2];
     double crete = 0;
 
-    std::array<double, nbTrames> f0raw {}, mA {}, mB {}, mC {}, cible {};
+    std::array<double, nbTrames> f0raw {}, mA {}, mB {}, mC {}, cible {}, rmsT {};
     std::array<int64_t, nbTrames> segDebut {};
     std::array<std::array<double, nbTrames>, nbVoixTune> courbe {};
     int64_t jDmax = -1, jCmax = -1, dernierVoiseB = -1;

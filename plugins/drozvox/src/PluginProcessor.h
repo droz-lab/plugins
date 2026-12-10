@@ -5,6 +5,7 @@
 #include "DeEsser.h"
 #include "Dyn.h"
 #include "Eq.h"
+#include "Mesures.h"
 #include "Reverbe.h"
 #include "Tune.h"
 
@@ -16,6 +17,7 @@ struct ParamsVox
     std::atomic<float>* sortie = nullptr;
     // tune
     std::atomic<float>*tuneOn {}, *tonique {}, *gamme {}, *vitesse {}, *vibrato {}, *force {}, *tolerance {}, *formant {}, *transpo {};
+    std::array<std::atomic<float>*, 12> notes {};
     // eq
     std::atomic<float>*eqOn {}, *eqSortie {};
     struct BandeEq
@@ -33,13 +35,13 @@ struct ParamsVox
     };
     std::array<EtageCp, 3> cp {};
     // multibande
-    std::atomic<float>*mbOn {}, *mbEntree {}, *mbSortie {}, *mbQuantite {}, *mbBandes {};
-    std::array<std::atomic<float>*, vox::mbMax - 1> mbCoupure {};
+    std::atomic<float>*mbOn {}, *mbEntree {}, *mbSortie {}, *mbQuantite {};
+    std::array<std::atomic<float>*, 2> mbCoupure {};
     struct BandeMb
     {
         std::atomic<float>*gain {}, *seuil {}, *ratio {}, *seuilh {}, *ratioh {}, *maxh {}, *vitesse {}, *on {}, *solo {};
     };
-    std::array<BandeMb, vox::mbMax> mb {};
+    std::array<BandeMb, 3> mb {};
     // doubleur
     std::atomic<float>*dbOn {}, *dbVolume {}, *dbLargeur {}, *dbEcart {}, *dbDesaccord {}, *dbVariation {};
     // harmonies
@@ -47,12 +49,19 @@ struct ParamsVox
     struct Voix
     {
         std::atomic<float>*on {}, *degre {}, *formant {}, *humain {}, *volume {}, *pan {}, *lc {}, *hc {}, *envoi {};
+        struct BandeEqVoix
+        {
+            std::atomic<float>*f {}, *g {}, *q {};
+        };
+        std::array<BandeEqVoix, 4> eq {};
     };
     std::array<Voix, vox::nbHarmonies> h {};
     // reverbe
     std::atomic<float>*rvOn {}, *rvDecay {}, *rvTaille {}, *rvPredelai {}, *rvDiffusion {}, *rvAmorti {}, *rvGraves {}, *rvPremieres {},
         *rvProfondeur {}, *rvVitMod {}, *rvFocusBas {}, *rvFocusHaut {}, *rvLargeur {}, *rvRetour {}, *rvLead {};
 };
+
+constexpr int nbMb = 3; // multibande : trois bandes, fixes
 
 class PluginProcessor final : public juce::AudioProcessor
 {
@@ -87,18 +96,24 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre et page ouverte : gardees dans l'etat du plugin.
-    std::atomic<int> editorWidth { 980 }, editorHeight { 640 }, page { 0 };
+    std::atomic<int> editorWidth { 1180 }, editorHeight { 820 }, page { 0 };
 
     // Mesures pour l'interface (ecrites par le fil audio, lues par l'interface).
     vox::Tune tune;
     std::array<std::atomic<float>, vox::nbBandesEq> mesEq {};
     std::array<std::atomic<float>, 3> mesComp {};
-    std::array<std::atomic<float>, vox::mbMax> mesMb {};
+    std::array<std::atomic<float>, nbMb> mesMb {}, mesMbNiv {};
+    std::array<std::array<std::atomic<float>, 2>, 2> mesDerive {};
+    vox::Sonde sEqAvant, sEqApres, sMb, sDbG, sDbD;
+    std::array<vox::Sonde, vox::nbHarmonies> sVoix;
+    vox::HistoComp histoComp;
     std::array<std::atomic<float>, vox::nbHarmonies> mesVoix {};
     std::atomic<float> mesDeEsser { 0 }, mesEntree { 0 }, mesSortie { 0 }, mesReverbe { 0 }, mesLimiteur { 0 };
     std::atomic<double> frequence { 48000.0 };
 
-    static const juce::StringArray& nomsIntervalles();
+    // "+2 3ce" (court) ou "tierce au-dessus" (long)
+    static juce::String nomDegre (int degre, bool court);
+    const vox::DeEsser& lireDeEsser() const { return deesser; }
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -111,6 +126,7 @@ private:
 
     vox::ReglagesTune rTune;
     std::array<vox::ReglagesHarmonie, vox::nbHarmonies> rHarm {};
+    std::array<std::array<vox::ReglageEqVoix, 4>, vox::nbHarmonies> rEqVoix {};
     vox::ReglagesEq rEq;
     vox::ReglagesDeEsser rDs;
     vox::ReglagesComp rCp;
@@ -130,6 +146,7 @@ private:
     {
         vox::Anneau ret;
         vox::Svf hp[2], lp[2];
+        vox::EqVoix eq;
         double retard = 0, vol = 0, pan = 0, envoi = 0, lc = 120, hc = 12000, crete = 0;
     };
     std::array<Tranche, vox::nbHarmonies> tranches {};

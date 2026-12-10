@@ -10,7 +10,8 @@ constexpr double retourReverbe = 0.32;                           // meme energie
 constexpr double retardHumain[vox::nbHarmonies] = { 0.014, 0.022, 0.03, 0.018 }; // s, a Humain 100 %
 constexpr float pan0[vox::nbHarmonies] = { -0.4f, 0.4f, 0.0f, -0.7f };
 constexpr float vol0[vox::nbHarmonies] = { -6.0f, -6.0f, -6.0f, -9.0f };
-constexpr int degre0[vox::nbHarmonies] = { 6, 8, 0, 10 }; // index dans intervalles : tierce, quinte, octave dessous, octave
+constexpr int degre0[vox::nbHarmonies] = { 2, 4, -7, 7 }; // en degres de la gamme : tierce, quinte, octave dessous, octave
+constexpr float eqVoixF0[4] = { 160, 600, 2800, 9000 }, eqVoixQ0[4] = { 0.7f, 1, 1, 0.7f };
 const char* lettres[vox::nbHarmonies] = { "a", "b", "c", "d" };
 const char* lettresMaj[vox::nbHarmonies] = { "A", "B", "C", "D" };
 constexpr float eqFreq0[vox::nbBandesEq] = { 80, 200, 500, 1000, 2500, 5000, 8000, 12000 };
@@ -49,12 +50,17 @@ void liste (Layout& l, const juce::String& id, const juce::String& nom, const ju
 }
 } // namespace
 
-const juce::StringArray& PluginProcessor::nomsIntervalles()
+juce::String PluginProcessor::nomDegre (int degre, bool court)
 {
-    static const juce::StringArray noms { u8 ("Octave dessous"), u8 ("Sixte dessous"), u8 ("Quinte dessous"), u8 ("Quarte dessous"),
-                                          u8 ("Tierce dessous"), u8 ("Unisson"), u8 ("Tierce"), u8 ("Quarte"), u8 ("Quinte"),
-                                          u8 ("Sixte"), u8 ("Octave") };
-    return noms;
+    static const char* noms[15] = { "unisson", "seconde", "tierce", "quarte", "quinte", "sixte", "septième", "octave", "neuvième",
+                                    "dixième", "onzième", "douzième", "treizième", "quatorzième", "deux octaves" };
+    static const char* courts[15] = { "unis.", "2de", "3ce", "4te", "5te", "6te", "7e", "8ve", "9e", "10e", "11e", "12e", "13e", "14e", "2 oct" };
+    const int n = std::min (14, std::abs (degre));
+    if (court)
+        return juce::String (degre > 0 ? "+" : (degre < 0 ? "-" : "")) + juce::String (n) + " " + u8 (courts[n]);
+    if (degre == 0)
+        return u8 ("unisson");
+    return u8 (noms[n]) + (degre > 0 ? u8 (" au-dessus") : u8 (" en dessous"));
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -66,7 +72,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // Tune
     interrupteur (l, "tune_on", u8 ("Tune"), true);
     liste (l, "tune_tonique", u8 ("Tonique"), { "Do", "Do#", u8 ("Ré"), "Mib", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "Sib", "Si" }, 0);
-    liste (l, "tune_gamme", u8 ("Gamme"), { u8 ("Chromatique"), u8 ("Majeur"), u8 ("Mineur"), u8 ("Mineur harmonique"), u8 ("Penta majeure"), u8 ("Penta mineure") }, 1);
+    liste (l, "tune_gamme", u8 ("Gamme"), { u8 ("Chromatique"), u8 ("Majeur"), u8 ("Mineur"), u8 ("Mineur harmonique"), u8 ("Penta majeure"), u8 ("Penta mineure"), u8 ("Personnalisée") }, 1);
+    {
+        static const char* noms[12] = { "Do", "Do#", "Ré", "Mib", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "Sib", "Si" };
+        const bool majeur[12] = { true, false, true, false, true, true, false, true, false, true, false, true };
+        for (int n = 0; n < 12; ++n)
+            interrupteur (l, "tune_n" + juce::String (n), u8 ("Note ") + u8 (noms[n]), majeur[n]);
+    }
     flottant (l, "tune_vitesse", u8 ("Vitesse"), 0, 400, 40, "ms", 80);
     flottant (l, "tune_vibrato", u8 ("Vibrato"), 0, 100, 70, "%");
     flottant (l, "tune_force", u8 ("Force"), 0, 100, 100, "%");
@@ -124,11 +136,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     flottant (l, "mb_entree", u8 ("Multibande entrée"), -24, 24, 0, "dB");
     flottant (l, "mb_sortie", u8 ("Multibande sortie"), -24, 24, 0, "dB");
     flottant (l, "mb_quantite", u8 ("Multibande quantité"), 0, 100, 100, "%");
-    liste (l, "mb_bandes", u8 ("Multibande bandes"), { u8 ("1 bande"), u8 ("2 bandes"), u8 ("3 bandes"), u8 ("4 bandes"), u8 ("5 bandes") }, 2);
-    const float coup0[vox::mbMax - 1] = { 120, 2500, 6000, 10000 };
-    for (int k = 0; k < vox::mbMax - 1; ++k)
+    const float coup0[nbMb - 1] = { 120, 2500 };
+    for (int k = 0; k < nbMb - 1; ++k)
         flottant (l, "mb_coup" + juce::String (k + 1), u8 ("Coupure ") + juce::String (k + 1), 30, 16000, coup0[k], "Hz", 1000);
-    for (int b = 0; b < vox::mbMax; ++b)
+    for (int b = 0; b < nbMb; ++b)
     {
         const juce::String p = "mb" + juce::String (b + 1) + "_", n = "Bande " + juce::String (b + 1) + " ";
         flottant (l, p + "gain", n + "gain", -24, 24, 0, "dB");
@@ -157,7 +168,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     {
         const juce::String p = juce::String ("h") + lettres[v] + "_", n = juce::String ("Voix ") + lettresMaj[v] + " ";
         interrupteur (l, p + "on", n + u8 ("allumée"), false);
-        liste (l, p + "degre", n + "intervalle", nomsIntervalles(), degre0[v]);
+        l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { p + "degre", 1 }, n + u8 ("degré"), -14, 14, degre0[v],
+                                                          juce::AudioParameterIntAttributes().withStringFromValueFunction (
+                                                              [] (int d, int) { return PluginProcessor::nomDegre (d, true); })));
         flottant (l, p + "formant", n + "formant", -12, 12, 0, "dt");
         flottant (l, p + "humain", n + "humain", 0, 100, 40, "%");
         flottant (l, p + "volume", n + "volume", -48, 6, vol0[v], "dB", -12);
@@ -165,6 +178,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         flottant (l, p + "lc", n + "coupe-bas", 20, 2000, 120, "Hz", 200);
         flottant (l, p + "hc", n + "coupe-haut", 1000, 20000, 12000, "Hz", 6000);
         flottant (l, p + "envoi", n + u8 ("envoi réverbe"), 0, 100, 30, "%");
+        for (int b = 0; b < 4; ++b)
+        {
+            const juce::String q = p + "eq" + juce::String (b + 1) + "_", m = n + "EQ " + juce::String (b + 1) + " ";
+            flottant (l, q + "freq", m + u8 ("fréquence"), 20, 20000, eqVoixF0[b], "Hz", 1000);
+            flottant (l, q + "gain", m + "gain", -18, 18, 0, "dB");
+            flottant (l, q + "q", m + "Q", 0.3f, 8, eqVoixQ0[b], "", 1.5f);
+        }
     }
 
     // Reverbe
@@ -207,6 +227,8 @@ PluginProcessor::PluginProcessor()
     P.tolerance = v ("tune_tolerance");
     P.formant = v ("tune_formant");
     P.transpo = v ("tune_transpo");
+    for (int n = 0; n < 12; ++n)
+        P.notes[(size_t) n] = v ("tune_n" + juce::String (n));
     P.eqOn = v ("eq_on");
     P.eqSortie = v ("eq_sortie");
     for (int i = 0; i < vox::nbBandesEq; ++i)
@@ -248,10 +270,9 @@ PluginProcessor::PluginProcessor()
     P.mbEntree = v ("mb_entree");
     P.mbSortie = v ("mb_sortie");
     P.mbQuantite = v ("mb_quantite");
-    P.mbBandes = v ("mb_bandes");
-    for (int k = 0; k < vox::mbMax - 1; ++k)
+    for (int k = 0; k < nbMb - 1; ++k)
         P.mbCoupure[(size_t) k] = v ("mb_coup" + juce::String (k + 1));
-    for (int b = 0; b < vox::mbMax; ++b)
+    for (int b = 0; b < nbMb; ++b)
     {
         const juce::String p = "mb" + juce::String (b + 1) + "_";
         auto& m = P.mb[(size_t) b];
@@ -286,6 +307,11 @@ PluginProcessor::PluginProcessor()
         h.lc = v (p + "lc");
         h.hc = v (p + "hc");
         h.envoi = v (p + "envoi");
+        for (int b = 0; b < 4; ++b)
+        {
+            const juce::String q = p + "eq" + juce::String (b + 1) + "_";
+            h.eq[(size_t) b] = { v (q + "freq"), v (q + "gain"), v (q + "q") };
+        }
     }
     P.rvOn = v ("rv_on");
     P.rvDecay = v ("rv_decay");
@@ -318,7 +344,9 @@ void PluginProcessor::lireReglages()
 
     rTune.on = b (P.tuneOn);
     rTune.tonique = juce::jlimit (0, 11, i (P.tonique));
-    rTune.gamme = juce::jlimit (0, 5, i (P.gamme));
+    rTune.gamme = juce::jlimit (0, vox::gammePerso, i (P.gamme));
+    for (size_t n = 0; n < 12; ++n)
+        rTune.notes[n] = b (P.notes[n]);
     rTune.vitesse = f (P.vitesse);
     rTune.vibrato = f (P.vibrato);
     rTune.force = f (P.force);
@@ -369,10 +397,10 @@ void PluginProcessor::lireReglages()
     rMb.entree = f (P.mbEntree);
     rMb.sortie = f (P.mbSortie);
     rMb.quantite = f (P.mbQuantite);
-    rMb.bandes = juce::jlimit (1, vox::mbMax, i (P.mbBandes) + 1);
-    for (size_t k = 0; k < (size_t) vox::mbMax - 1; ++k)
+    rMb.bandes = nbMb;
+    for (size_t k = 0; k < (size_t) nbMb - 1; ++k)
         rMb.coupures[k] = f (P.mbCoupure[k]);
-    for (size_t k = 0; k < (size_t) vox::mbMax; ++k)
+    for (size_t k = 0; k < (size_t) nbMb; ++k)
     {
         const auto& s = P.mb[k];
         auto& d = rMb.b[k];
@@ -396,7 +424,9 @@ void PluginProcessor::lireReglages()
 
     for (size_t k = 0; k < (size_t) vox::nbHarmonies; ++k)
     {
-        rHarm[k].degre = vox::intervalles[juce::jlimit (0, 10, i (P.h[k].degre))];
+        rHarm[k].degre = juce::jlimit (-14, 14, i (P.h[k].degre));
+        for (size_t q = 0; q < 4; ++q)
+            rEqVoix[k][q] = { f (P.h[k].eq[q].f), f (P.h[k].eq[q].g), f (P.h[k].eq[q].q) };
         rHarm[k].formant = f (P.h[k].formant);
         rHarm[k].humain = f (P.h[k].humain);
     }
@@ -445,6 +475,7 @@ void PluginProcessor::preparerModules()
         t.pan = h.pan->load();
         t.envoi = h.envoi->load() / 100.0 * 0.9;
         t.crete = 0;
+        t.eq.preparer (fs, rEqVoix[v]);
     }
     ecrit = 0;
     compteur = 0;
@@ -539,11 +570,18 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
         // lead : EQ -> de-esser -> comp -> multibande -> doubleur
         double l0 = lead, l1 = lead;
+        sEqAvant.ecrire ((float) lead);
         eq.pas (l0, l1, rEq);
+        sEqApres.ecrire ((float) (0.5 * (l0 + l1)));
         deesser.pas (l0, l1, rDs);
+        const double avantComp = std::max (std::abs (l0), std::abs (l1));
         comp.pas (l0, l1, rCp);
+        histoComp.pas (avantComp, std::max (std::abs (l0), std::abs (l1)), comp.reduction (0), comp.reduction (1), comp.reduction (2));
         multi.pas (l0, l1, rMb);
+        sMb.ecrire ((float) (0.5 * (l0 + l1)));
         doubleur.pas (l0, l1, rDb);
+        sDbG.ecrire ((float) l0);
+        sDbD.ecrire ((float) l1);
 
         leadAudible += aRapide * (cibleLead - leadAudible);
         busH += aRapide * (cibleBusH - busH);
@@ -585,6 +623,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 continue;
             double y = t.ret.lire ((double) ecrit - t.retard);
             y = t.lp[1].run (t.lp[0].run (t.hp[1].run (t.hp[0].run (y, 0), 0), 0), 0);
+            sVoix[v].ecrire ((float) y);
+            y = t.eq.pas (y, rEqVoix[v]);
             y = vox::fini (y) * t.vol;
             t.crete = std::max (t.crete, std::abs (y));
             const double gl = std::cos ((t.pan + 1) * 0.25 * vox::pi), gr = std::sin ((t.pan + 1) * 0.25 * vox::pi);
@@ -637,8 +677,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         mesEq[k].store ((float) eq.gainEffectif ((int) k), std::memory_order_relaxed);
     for (size_t k = 0; k < 3; ++k)
         mesComp[k].store ((float) comp.reduction ((int) k), std::memory_order_relaxed);
-    for (size_t k = 0; k < (size_t) vox::mbMax; ++k)
+    for (size_t k = 0; k < (size_t) nbMb; ++k)
+    {
         mesMb[k].store ((float) multi.gainBande ((int) k), std::memory_order_relaxed);
+        mesMbNiv[k].store ((float) multi.niveauBande ((int) k), std::memory_order_relaxed);
+    }
+    for (int v = 0; v < 2; ++v)
+    {
+        mesDerive[(size_t) v][0].store ((float) doubleur.deriveA (v), std::memory_order_relaxed);
+        mesDerive[(size_t) v][1].store ((float) doubleur.deriveB (v), std::memory_order_relaxed);
+    }
     for (size_t v = 0; v < (size_t) vox::nbHarmonies; ++v)
     {
         mesVoix[v].store ((float) tranches[v].crete, std::memory_order_relaxed);
@@ -679,8 +727,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     auto state = juce::ValueTree::fromXml (*xml);
     // version_etat 1 : format de depart, rien a convertir.
-    editorWidth = juce::jlimit (720, 2000, static_cast<int> (state.getProperty ("largeur", 980)));
-    editorHeight = juce::jlimit (480, 1400, static_cast<int> (state.getProperty ("hauteur", 640)));
+    editorWidth = juce::jlimit (1060, 2200, static_cast<int> (state.getProperty ("largeur", 1180)));
+    editorHeight = juce::jlimit (760, 1500, static_cast<int> (state.getProperty ("hauteur", 820)));
     page = juce::jlimit (0, 7, static_cast<int> (state.getProperty ("page", 0)));
     apvts.replaceState (state);
 }

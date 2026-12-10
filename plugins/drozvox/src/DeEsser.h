@@ -6,6 +6,8 @@
 
 #include "Outils.h"
 
+#include <atomic>
+
 namespace vox
 {
 struct ReglagesDeEsser
@@ -131,6 +133,13 @@ public:
         derBas = derHaut = -1;
         majPoids (r);
         redMax = 0;
+        for (int p = 0; p < nbAff; ++p)
+        {
+            const double f = 20.0 * std::pow (1000.0, (double) p / (nbAff - 1));
+            affK[(size_t) p] = clamp ((int) std::lround (f / binHz), 1, K - 1);
+            affE[(size_t) p].store (-120.0f);
+            affR[(size_t) p].store (0.0f);
+        }
     }
 
     int latence() const { return N; }
@@ -171,6 +180,11 @@ public:
     }
 
     double reduction() const { return redMax; }
+
+    // Pour l'ecran : spectre de la voix (dB) et baisse (dB) sur nbAff points de 20 Hz a 20 kHz (log), plafond (dB).
+    static constexpr int nbAff = 160;
+    std::array<std::atomic<float>, nbAff> affE {}, affR {};
+    std::atomic<float> affPlafond { -200.0f };
     // Reduction (dB) a la frequence f, pour l'ecran (lecture sans verrou : une valeur approchee suffit).
     double reductionA (double f) const
     {
@@ -283,6 +297,14 @@ private:
             rm = std::max (rm, v);
         }
         redMax = rm;
+        const double normN = 10 * std::log10 (N / 2.0);
+        for (int p = 0; p < nbAff; ++p)
+        {
+            const int k = affK[(size_t) p];
+            affE[(size_t) p].store ((float) (10 * std::log10 (p2l[(size_t) k] + 1e-30) - normN), std::memory_order_relaxed);
+            affR[(size_t) p].store ((float) red[(size_t) k], std::memory_order_relaxed);
+        }
+        affPlafond.store ((float) (plafond - normN), std::memory_order_relaxed);
         const double g = 0.5 / N;
         for (int c = 0; c < 2; ++c)
         {
@@ -307,6 +329,7 @@ private:
     double fs = 48000, binHz = 46.875, aAtt = 0, aRel = 0, aTen = 0, corps = 0, plancher = 0, mixOn = 1, mixDelta = 0, aF = 0,
            derBas = -1, derHaut = -1, redMax = 0;
     int N = 1024, hop = 256, K = 513, fifoL = 768, pRet = 0, rover = 768, k0 = 3, k1 = 53;
+    std::array<int, nbAff> affK {};
     FFT fft;
     std::vector<double> win, inF[2], outF[2], accu[2], re[2], im[2], ret[2], p2, p2l, red, tmp, gain, poids;
 };

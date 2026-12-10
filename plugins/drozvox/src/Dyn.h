@@ -462,6 +462,7 @@ public:
 
     int bandes() const { return nb; }
     double gainBande (int b) const { return mesure[b]; }
+    double niveauBande (int b) const { return env[b]; }
 
 private:
     void coupures (const ReglagesMb& r, double* out) const
@@ -633,6 +634,10 @@ public:
         x0 = fini (x0 + vv * (gC * dl + gX * dr));
         x1 = fini (x1 + vv * (gC * dr + gX * dl));
     }
+
+    // derive lente de chaque copie (retard, justesse), entre -1 et 1, pour l'ecran
+    double deriveA (int v) const { return t[v].drA; }
+    double deriveB (int v) const { return t[v].drB; }
 
 private:
     struct Tete

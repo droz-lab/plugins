@@ -26,9 +26,9 @@ correction discrete a l'effet robot) et c'est lui qui fabrique les quatre voix d
 - 2. EQ dynamique : 8 bandes (cloche, plateaux, coupes 12/24/48 dB/oct, coupe-bande), filtres SVF, bande dynamique 2:1 bornee par la Plage, detecteur sur l'entree.
 - 3. De-esser spectral : STFT 21 ms, la bande Bas-Haut est baissee frequence par frequence quand elle depasse le corps de la voix + Seuil, jusqu'a Reduction. Large : une baisse unique. Delta : on entend ce qui est retire.
 - 4. Comp : gain d'entree, trois etages en serie (Opto, VCA, FET de CCB Comp, ou Clipper sans repliement), gain auto (eteint par defaut), Mix parallele, Sortie.
-- 5. Multibande : 1 a 5 bandes Linkwitz-Riley (somme plate), par bande compression vers le bas et vers le haut, gain, solo. Eteint par defaut.
+- 5. Multibande : 3 bandes Linkwitz-Riley (somme plate), par bande compression vers le bas et vers le haut, gain, solo. Eteint par defaut.
 - 6. Doubleur : deux copies desaccordees, decalees et ouvertes en stereo, derive lente semee. Eteint par defaut.
-- Harmonies : 4 voix (A a D) fabriquees par le Tune sur la meme analyse, intervalle en degres de la gamme, Formant, Humain (retard et derive), coupe-bas / coupe-haut, Volume, Pan. Elles ne passent pas dans la chaine de la lead.
+- Harmonies : 4 voix (A a D) fabriquees par le Tune sur la meme analyse, intervalle en degres de la gamme (deux octaves dessous a deux octaves dessus), Formant, Humain (retard et derive), coupe-bas / coupe-haut 24 dB/oct, EQ 4 bandes (plateau bas, deux cloches, plateau haut), Volume, Pan. Elles ne passent pas dans la chaine de la lead.
 - Reverbe : moteur hall de CCB, une reverbe commune, envois de la lead et de chaque voix (apres le volume, avant le pan).
 - Sortie : lead + harmonies + retour de reverbe, Sortie, puis limiteur de securite (rien au-dessus de -1 dBFS, aucune valeur non finie).
 - Latence annoncee : environ 204 ms a 48 kHz (Tune ~183 ms : analyse en avance, nettoyage, anticipation de 30 ms, grains ; De-esser 21 ms). Fixe, que les modules soient allumes ou non : le DAW la compense a la lecture.
@@ -36,12 +36,12 @@ correction discrete a l'effet robot) et c'est lui qui fabrique les quatre voix d
 
 ## Reglages en facade
 
-La page Tune (premiere page). Les autres modules ont chacun leur page, decrite plus bas.
+La page Tune (premiere page) : jauge de correction (geometrie tournante, aiguille = ecart, arc orange = correction), frise de hauteur (voix, correction, harmonies), clavier des 12 notes, presets Invisible / Pop / Robot. Les autres modules ont chacun leur page, decrite plus bas.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
 | `tune_tonique` | Tonique | Do a Si | Do | la note de base de la gamme : les notes visees changent |
-| `tune_gamme` | Gamme | Chromatique, Majeur, Mineur, Mineur harm., Penta maj., Penta min. | Majeur | les notes autorisees |
+| `tune_gamme` | Gamme | Chromatique, Majeur, Mineur, Mineur harm., Penta maj., Penta min., Personnalisee | Majeur | les notes autorisees |
 | `tune_vitesse` | Vitesse | 0 a 400 ms | 40 ms | 0 = effet robot (marches nettes), 40 a 120 = correction pop, au-dela = discret |
 | `tune_vibrato` | Vibrato | 0 a 100 % | 70 % | part du vibrato d'origine gardee : 0 = voix figee sur la note |
 | `tune_force` | Force | 0 a 100 % | 100 % | quantite de correction : 50 = moitie du chemin vers la note |
@@ -53,14 +53,16 @@ La page Tune (premiere page). Les autres modules ont chacun leur page, decrite p
 
 Une page par module, chacune avec son interrupteur (`tune_on`, `eq_on`, `ds_on`, `cp_on`, `mb_on`, `db_on`, `harm_on`, `rv_on`) dans la rangee des tuiles.
 
-- EQ : `eq_sortie`, et pour chaque bande `eqN_on`, `eqN_type`, `eqN_freq` (10 Hz a 20 kHz), `eqN_gain` (-30 a +30 dB), `eqN_q` (0,1 a 40), `eqN_pente` (12/24/48), `eqN_dyn`, `eqN_plage` (-24 a +24 dB), `eqN_seuil` (-80 a 0 dB), N = 1 a 8. Points a glisser dans le graphe (molette = Q).
-- De-esser : `ds_bas`, `ds_haut` (1 a 20 kHz, defaut 4,5 / 12 kHz), `ds_seuil` (-40 a +10 dB, defaut -12), `ds_reduction` (0 a 24 dB, defaut 8), `ds_large`, `ds_delta`.
-- Comp : `cp_entree` (-24 a +24 dB), `cp_mix` (0 a 100 %), `cp_sortie`, `cp_auto` ; par etage `cpN_type` (Eteint, Opto, VCA, FET, Clipper), `cpN_seuil` (-60 a 0 dB), `cpN_ratio` (1 a 20 ; Clipper : durete), `cpN_vitesse` (0 a 100 %), N = 1 a 3. Defaut : Opto -18 dB 2,5:1, FET -10 dB 4:1, Clipper -3 dB.
-- Multibande : `mb_bandes` (1 a 5, defaut 3), `mb_coupN` (N = 1 a 4), `mb_entree`, `mb_sortie`, `mb_quantite` ; par bande `mbN_gain`, `mbN_seuil`, `mbN_ratio`, `mbN_seuilh`, `mbN_ratioh`, `mbN_maxh`, `mbN_vitesse`, `mbN_on`, `mbN_solo`, N = 1 a 5.
-- Doubleur : `db_volume` (-36 a 0 dB), `db_largeur`, `db_ecart` (5 a 60 ms), `db_desaccord` (0 a 40 ct), `db_variation`.
-- Harmonies : `harm_seules` (harmonies seules : la lead se tait) ; par voix X = a, b, c, d : `hX_on`, `hX_degre` (octave dessous a octave), `hX_formant`, `hX_humain`, `hX_volume`, `hX_pan`, `hX_lc`, `hX_hc`. Placement graphique : glisser une tete = pan (gauche / droite) et volume (haut / bas).
-- Reverbe : `rv_decay` (0,2 a 20 s, defaut 1,6), `rv_taille`, `rv_predelai`, `rv_diffusion`, `rv_amorti`, `rv_graves`, `rv_largeur`, `rv_retour` ; reglages fins `rv_premieres`, `rv_profondeur`, `rv_vitmod`, `rv_focusbas`, `rv_focushaut` ; mixeur d'envois `rv_lead` et `hX_envoi`.
-- Global : `sortie` (-24 a +12 dB), dans le pied de la fenetre.
+- Tune, clavier : `tune_n0` (Do) a `tune_n11` (Si), oui / non, defaut Do majeur. Gamme Personnalisee : les notes cochees ; un clic sur une note du clavier passe la gamme en Personnalisee.
+
+- EQ : `eq_sortie`, et pour chaque bande `eqN_on`, `eqN_type`, `eqN_freq` (10 Hz a 20 kHz), `eqN_gain` (-30 a +30 dB), `eqN_q` (0,1 a 40), `eqN_pente` (12/24/48), `eqN_dyn`, `eqN_plage` (-24 a +24 dB), `eqN_seuil` (-80 a 0 dB), N = 1 a 8. Tout se regle dans le graphe, sur le spectre avant (gris) et apres (blanc) : double-clic dans le vide = nouvelle bande (sous 40 Hz un coupe-bas, au-dessus de 15 kHz un coupe-haut, sinon une cloche), glisser un point = frequence et gain (Maj = fin), molette = Q, anneau = Plage, double-clic sur un point / Alt + clic / Suppr = retirer.
+- De-esser : `ds_bas`, `ds_haut` (1 a 20 kHz, defaut 4,5 / 12 kHz), `ds_seuil` (-40 a +10 dB, defaut -12), `ds_reduction` (0 a 24 dB, defaut 8), `ds_large`, `ds_delta`. Ecran : spectre, bande eclairee aux bords a glisser, plafond, baisse par frequence, jauge et historique des S.
+- Comp : `cp_entree` (-24 a +24 dB), `cp_mix` (0 a 100 %), `cp_sortie`, `cp_auto` ; par etage `cpN_type` (Eteint, Opto, VCA, FET, Clipper), `cpN_seuil` (-60 a 0 dB), `cpN_ratio` (1 a 20 ; Clipper : durete), `cpN_vitesse` (0 a 100 %), N = 1 a 3. Defaut : Opto -18 dB 2,5:1, FET -10 dB 4:1, Clipper -3 dB. Ecran : forme d'onde entree (blanc) / sortie (orange), un seuil par etage a glisser dans la forme d'onde, reduction de chaque etage en dessous.
+- Multibande : 3 bandes fixes. `mb_coup1`, `mb_coup2` (120 Hz, 2,5 kHz), `mb_entree`, `mb_sortie`, `mb_quantite` ; par bande `mbN_gain`, `mbN_seuil`, `mbN_ratio`, `mbN_seuilh`, `mbN_ratioh`, `mbN_maxh`, `mbN_vitesse`, `mbN_on`, `mbN_solo`, N = 1 a 3. Dans le graphe, sur le spectre : glisser une bande = son gain, trait plein = seuil de compression, pointille = seuil de remontee (glisser ; molette = ratio), losanges = coupures. Potards : Remontee max, Vitesse, et le global.
+- Doubleur : `db_volume` (-36 a 0 dB), `db_largeur`, `db_ecart` (5 a 60 ms), `db_desaccord` (0 a 40 ct), `db_variation`. Ecran : image stereo en losange, les deux copies en points orange.
+- Harmonies : bouton HARMONIES SEULES `harm_seules` (la lead se tait) ; par voix X = a, b, c, d, toujours visibles en quatre tranches : `hX_on`, `hX_degre` (-14 a +14 degres), `hX_formant`, `hX_humain`, `hX_pan`, fader `hX_volume`, et l'EQ qui s'ouvre d'un clic sur la vignette : `hX_lc`, `hX_hc` (losanges), `hX_eqB_freq`, `hX_eqB_gain` (-18 a +18 dB), `hX_eqB_q`, B = 1 a 4. Placement graphique : glisser une tete = pan (gauche / droite) et volume (haut / bas).
+- Reverbe : `rv_decay` (0,2 a 20 s, defaut 1,6), `rv_taille`, `rv_predelai`, `rv_diffusion`, `rv_amorti`, `rv_graves`, `rv_largeur`, `rv_retour`, `rv_premieres`, `rv_profondeur`, `rv_vitmod` ; Focus `rv_focusbas`, `rv_focushaut` reglé a l'ecran (poignees LOW / HIGH, glisser dans la bande = la deplacer, brume de la queue derriere) ; mixeur d'envois en faders `rv_lead` et `hX_envoi`.
+- Global : `sortie` (-24 a +12 dB), a droite des tuiles.
 
 ## Cas limites
 
@@ -86,9 +88,8 @@ Une page par module, chacune avec son interrupteur (`tune_on`, `eq_on`, `ds_on`,
 
 ## Hors perimetre
 
-- Pas d'EQ 4 bandes par voix d'harmonie (le prototype l'avait) : coupe-bas / coupe-haut seulement.
 - Reverbe : pas de mode Post pan (une reverbe par voix), pas de caractere Vintage, pas de Freeze ni de ducking.
-- Pas de gamme libre note par note, pas de detection automatique de la tonalite, pas d'edition de notes.
+- Pas de detection automatique de la tonalite, pas d'edition de notes.
 - Pas de mode faible latence pour chanter au casque.
 - Mac et Linux : non vises pour cette version (Windows seulement, demande de yoy). Le code reste portable.
 
@@ -97,5 +98,6 @@ Une page par module, chacune avec son interrupteur (`tune_on`, `eq_on`, `ds_on`,
 - SUPPOSE : Windows seulement en VST3 ; on ne lance pas la compilation Mac.
 - SUPPOSE : une latence fixe d'environ 204 ms est acceptable (mix, pas d'enregistrement au casque).
 - SUPPOSE : 8 bandes d'EQ (le prototype en avait 12) suffisent.
-- SUPPOSE : l'EQ 4 bandes par voix d'harmonie, le mode Post pan, le Vintage et le Freeze de la reverbe attendent une version suivante.
+- SUPPOSE : le mode Post pan, le Vintage, le Freeze et le ducking de la reverbe attendent une version suivante.
+- SUPPOSE : dans l'EQ, une bande eteinte est une place libre : double-clic sur un point la retire (pas d'etat "eteinte mais gardee").
 - SUPPOSE : Clipper du comp, sa durete se regle avec `cpN_ratio` (1 = doux, 20 = dur).
