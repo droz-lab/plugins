@@ -223,6 +223,35 @@ inline constexpr ListeFamille HACC[] = {
     { "Trance / Psy", acTrance, 2 }, { "Bass music", acBass, 3 },  { "Downtempo", acDef, 2 }, { "", acDef, 2 },
 };
 
+// Hauteur (0.8) : gammes, part de rolls de hats qui glissent (PGL), part de percus melodiques (PMEL), par famille.
+inline constexpr int GAMMES[6][12] = { { 0, 3, 5, 7, 10 }, { 0, 2, 3, 5, 7, 8, 10 }, { 0, 2, 4, 5, 7, 9, 11 },
+                                       { 0, 1, 3, 5, 7, 8, 10 }, { 0, 2, 4, 7, 9 }, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } };
+inline constexpr int NB_GAMME[6] = { 5, 7, 7, 7, 5, 12 };
+struct ValeurFamille
+{
+    const char* famille;
+    double v;
+};
+inline constexpr ValeurFamille PGL[] = { { "Trap / Drill", 0.75 }, { "Bass music", 0.35 }, { "Hip-hop", 0.25 } };
+inline constexpr ValeurFamille PMEL[] = { { "Trap / Drill", 0.35 }, { "Downtempo", 0.45 }, { "Afro / Amapiano", 0.85 }, { "House / Garage", 0.45 },
+                                          { "Techno", 0.35 },       { "Syncopes", 0.6 },   { "Bass music", 0.3 },        { "Hip-hop", 0.25 },
+                                          { "Trance / Psy", 0.3 },  { "Funk / Soul", 0.3 }, { "Doum-tek", 0.4 } };
+template <size_t N>
+inline double valeurFamille (const ValeurFamille (&t)[N], const char* f, double defaut) noexcept
+{
+    for (const auto& x : t)
+        if (std::strcmp (x.famille, f) == 0)
+            return x.v;
+    return defaut;
+}
+/** deg() du prototype : k-ieme degre de la gamme (negatif = en dessous). */
+inline int degre (int k, int gamme) noexcept
+{
+    const int g = gamme < 0 || gamme > 5 ? 0 : gamme, n = NB_GAMME[g];
+    const int o = static_cast<int> (std::floor (k / double (n))), r = ((k % n) + n) % n;
+    return GAMMES[g][r] + 12 * o;
+}
+
 // Types de fill par famille (FTY).
 inline constexpr const char* fRock[] = { "toms", "toms", "unisson", "caisse", "break" };
 inline constexpr const char* fFunk[] = { "toms", "caisse", "coupure", "break" };
@@ -368,6 +397,7 @@ public:
         extremes();
         ouvertFerme();
         accentsHats();
+        hauteurs();
         dialogue();
     }
 
@@ -1042,6 +1072,68 @@ private:
         }
     }
 
+    static bool sonEst (const char* son, std::initializer_list<const char*> noms) noexcept
+    {
+        for (auto* n : noms)
+            if (son != nullptr && std::strcmp (son, n) == 0)
+                return true;
+        return false;
+    }
+
+    // pitchPass du prototype : rolls de hats qui glissent, percus melodiques en question-reponse dans la gamme
+    void hauteurs() noexcept
+    {
+        const char* f = st.famille;
+        const bool afro = std::strstr (st.nom, "Afro") != nullptr || std::strstr (st.nom, "Amapiano") != nullptr;
+        const double pg = detail::valeurFamille (detail::PGL, f, 0.0) * (0.4 + c);
+        static constexpr int sauts[] = { 2, 3, 5, 7, 12 };
+        for (int v : { 4, 5 })
+        {
+            if (verrou (v))
+                continue;
+            Pas* ln = L (v);
+            for (int s = 0; s < lenV (v); ++s)
+            {
+                auto& x = ln[s];
+                if (! x.on || ! libre (v, s) || x.roll < 2)
+                    continue;
+                if (hash (seed, v, s, isB ? 931 : 930) < pg)
+                {
+                    const bool up = hash (seed, v, s, 932) < 0.65;
+                    x.gl = static_cast<int8_t> ((up ? 1 : -1) * sauts[entier (hash (seed, v, s, 933) * (c > 0.6 ? 5 : 3))]);
+                }
+            }
+        }
+        const double pm = (afro ? 0.9 : detail::valeurFamille (detail::PMEL, f, 0.12)) * (0.5 + 0.6 * c);
+        for (int v = 8; v < 12; ++v)
+        {
+            const char* sn = kit.son[v];
+            if (verrou (v) || st.timeline[v] || sonEst (sn, { "clap", "crash", "shk", "cab", "tamb" }))
+                continue;
+            Pas* ln = L (v);
+            int H[maxPas], nh = 0;
+            const int fin = std::min (lenV (v), N);
+            for (int s = 0; s < fin; ++s)
+                if (ln[s].on && libre (v, s))
+                    H[nh++] = s;
+            if (nh < 2 || hash (seed, v, 940) >= pm)
+                continue;
+            const int lo = sonEst (sn, { "tom", "conga" }) ? -2 : 0;
+            int m[3];
+            for (int k = 0; k < 3; ++k)
+                m[k] = entier (hash (seed, v, k, 941) * 4) + lo;
+            const double half = N / 2.0;
+            for (int k = 0; k < nh; ++k)
+            {
+                const int s = H[k];
+                const int q = s < half ? m[k % 3]
+                                       : (s == H[nh - 1] ? (hash (seed, v, 942) < 0.5 ? 0 : 2) : m[(k + 1) % 3] + (hash (seed, v, 943) < 0.5 ? 1 : -1));
+                ln[s].pt = static_cast<int8_t> (detail::degre (q, R.gamme));
+                ln[s].aPt = true;
+            }
+        }
+    }
+
     // dialogue entre les pistes : la caisse respire, appel-reponse des charleys, percus apres le kick
     void dialogue() noexcept
     {
@@ -1559,7 +1651,22 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
             }
             out.origine = Origine::variation;
         }
+        // variation de hauteur : percus deja melodiques ou rolls de hats (glisse), dans la gamme
+        const char* sn = kit.son[v];
+        const bool exclu = sn != nullptr && (std::strcmp (sn, "clap") == 0 || std::strcmp (sn, "crash") == 0 || std::strcmp (sn, "shk") == 0);
+        if (out.x.on && ! exclu && ((v >= 8 && out.x.aPt) || (v < 8 && out.x.roll > 1)) && hash (VS, bc, v, s, 64) < vari * 0.45)
+        {
+            const double h = hash (VS, bc, v, s, 65);
+            static constexpr int G[] = { 3, 5, 7 }, P[] = { -5, -3, -2, 2, 3, 5, 7 };
+            if (v < 8)
+                out.x.gl = static_cast<int8_t> ((h < 0.5 ? -1 : 1) * G[entier (h * 6) % 3]);
+            else
+                out.x.pt = static_cast<int8_t> (out.x.pt + P[entier (h * 7)]);
+            out.origine = Origine::variation;
+        }
     }
+    if (! out.x.on && ! b0.on)
+        out.origine = Origine::base; // rien avant, rien apres : pas un calque (k == '' du prototype)
     return out;
 }
 

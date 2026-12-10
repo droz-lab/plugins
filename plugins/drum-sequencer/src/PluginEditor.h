@@ -8,7 +8,7 @@
 #include <memory>
 
 /** Ce qu'un glisser vertical regle sur une note (comme « Glisser » dans le prototype). */
-enum class ModeGlisser { vel, prob, ecart, roll };
+enum class ModeGlisser { vel, prob, ecart, roll, pitch, glisse };
 
 /** La grille : en-tetes des pistes (couleur, nom, M, cadenas) et 12 pistes x 16 pas de la mesure affichee,
     avec ses calques (variation, fill) et la tete de lecture. Rendu calque sur le prototype.
@@ -33,6 +33,7 @@ public:
     int mesureAffichee = 0; // 0..3 dans le cycle
     bool suivre = true, voirVariations = true, voirFills = true;
     ModeGlisser mode = ModeGlisser::vel;
+    bool modePitch = false; // bouton Pitch : glisser regle la hauteur (Alt : le roll glisse)
     int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
     std::function<void (int)> surGlisserPiste; // glisser le nom d'une piste : son clip MIDI vers le DAW
@@ -204,7 +205,7 @@ public:
 private:
     PluginProcessor& processor;
     std::unique_ptr<juce::FileChooser> chooser;
-    Bouton variations, fills, fermerB, tempoDaw, tempoStyle;
+    Bouton variations, fills, courbesB, fermerB, tempoDaw, tempoStyle;
     std::array<Bouton, 3> cycles;
     PluginProcessor::OptionsExport base;
     TuileExport tout { processor, chooser }, partieA { processor, chooser }, partieB { processor, chooser };
@@ -270,6 +271,57 @@ private:
     juce::String message;
     juce::Random alea;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauJeu)
+};
+
+/** Courbes CC (comme le prototype) : chacune parle a une piste ou a un groupe ; generees avec le style, ou dessinees au crayon. */
+class PanneauCourbes final : public juce::Component
+{
+public:
+    explicit PanneauCourbes (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void maj(); // appele par le minuteur : reconstruit si les courbes ou le pattern ont change
+
+    static constexpr int maxAffichees = 4;
+
+private:
+    struct Carte final : public juce::Component, public juce::SettableTooltipClient
+    {
+        Carte (PanneauCourbes& p, int i);
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        void majControles();
+        juce::Rectangle<float> zoneTrace() const;
+        juce::Rectangle<int> zoneNombre() const;
+        void peindre (int k, float v);
+
+        PanneauCourbes& panneau;
+        int i;
+        juce::ComboBox cible, param, forme;
+        BoutonIcone verrou { BoutonIcone::cadenas }, de { BoutonIcone::de }, croix { BoutonIcone::croix };
+        Bouton on;
+        // crayon
+        bool dessine = false, ligne = false, parTemps = false, surNombre = false;
+        int k0 = 0, lk = 0, nombreDepart = 0;
+        float v0 = 0, lv = 0;
+        dds::Courbe enCours, base;
+    };
+
+    void calculer();
+    PluginProcessor& processor;
+    std::vector<std::unique_ptr<Carte>> cartes;
+    Bouton ajouter;
+    // valeurs affichees : 4 mesures (comme drawCurve du prototype), calculees quand le pattern change
+    int valeurs[dds::Courbes::max][4 * dds::maxPas] {};
+    int N = 16, bt = 4, nbVu = -1;
+    uint32_t versionVue = 0;
+    dds::Reglages rVu {};
+    dds::Kit kit;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauCourbes)
 };
 
 /** Preferences (engrenage) : sortie MIDI et son d'ecoute. */
@@ -344,6 +396,9 @@ private:
 
     std::array<Bouton, 4> modes;
     Bouton copierB, effacerB, suivreB, calqueVar, calqueFill;
+    Bouton pitchB;
+    juce::ComboBox gammeBox;
+    std::unique_ptr<ComboAttachment> gammeAttachment;
     Grille grille;
     Voyants voyants { grille };
 
@@ -359,6 +414,7 @@ private:
     BoutonIcone deForme { BoutonIcone::de }, deMontee { BoutonIcone::de };
 
     PanneauJeu jeu { processor };
+    PanneauCourbes courbesPanneau { processor };
     BoutonIcone prefsB { BoutonIcone::engrenage };
     PanneauPreferences panneauPrefs { processor };
 

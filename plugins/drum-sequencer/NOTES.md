@@ -26,6 +26,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.7.0 (2026-12-10, Zomban : « les mesures impaires globales et par piste ») : paramètre `mesure` (4/4, 12/8 et 6/8 ternaires, 5/4, 7/8, 9/8, 5/8 ; N du prototype 16/12/6/20/14/18/10), pas de 1/3 de noire en ternaire (pas de swing), longueur par piste 2-32 (l.len du prototype, engrenage) : lecture `(mesure*N+pas) % len`. Moteur porté tel quel (cch/PI pour lire les motifs 16 pas en N, W12, xover par blocs de 3, hat 2, contretemps…), identique au prototype sur 64 réglages (8 styles x 8 configurations, `empreintesMesures`). Éditions passent à 32 pas (maxPas) : ancien format converti (Editions06). Bascule en ppq (temps = 1, mesure = N pas, cycle = 4 mesures). Export avec signature rythmique. Calques var/fill dessinés seulement si la piste a la longueur de la mesure.
 
+0.8.0 (2026-12-10, liste « tout le reste », point 3 + une partie du 4) : hauteur portée du prototype (pitchPass : PGL/PMEL par famille, gammes GAM, deg ; variation de hauteur dans caseJouee, hash 64/65), identique sur 64 réglages (`empreintesHauteur`). Pas gagne aPt / pt / gl / cd ; Editions passe aux dimensions finales (16 pistes réservées, 32 pas) + réglages de piste (note, sortiePitch, ccPitch, ampPitch, solo, evolue, réserve) + Courbes ; anciens formats 0.2-0.7 convertis (Pas07, Editions06, Editions07). Courbes CC (moteur/Courbes.h : CPAR, newCC, CCP, genCC, ccVal, pCurve), identiques sur 30 réglages (`empreintesCourbes`). caseJouee : origine = base quand rien avant ni après (k == '' du prototype), sinon « souffle » divergeait. Lecture : CC des courbes envoyés quand la valeur change (dernierCC remis à -1 après un saut) ; export : même calcul, test lecture = export. Mutation des courbes : graine tirée (le prototype utilise Math.random). Panneau Courbes limité à 4 cartes (le prototype en permet 6 ; la place manque).
+
 ## Décisions
 
 - Génération dans le fil audio quand un réglage change : le moteur n'alloue rien (tableaux fixes), quelques dizaines de µs. Pas de verrou.
@@ -38,6 +40,6 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 1. Fait en 0.2-0.3 : édition, verrous, mémoires (banques, noms, couleurs), bascule, pads XY. Reste : solo, dés par piste, réglages par piste (engrenage), conditions.
 3. Fait en 0.5 : glisser un clip MIDI (cycle, partie, piste) vers le DAW.
 4. Fait en 0.4 : arc.
-5. Courbes CC et pitch (hats trap, percus mélodiques).
+5. Fait en 0.8 : courbes CC et pitch.
 6. Fait en 0.7 : ternaire, mesures impaires, longueur par piste.
 7. V2 : synthèse intégrée (boîte à rythme complète).

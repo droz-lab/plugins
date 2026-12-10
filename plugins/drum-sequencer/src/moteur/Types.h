@@ -7,6 +7,7 @@ namespace dds
 {
 constexpr int nbPistes = 12;   // kick, ghost kick, snare, ghost snare, 4 hats, 4 percus
 constexpr int maxPas = 32;     // pas par mesure au plus
+constexpr int maxPistes = 16;  // 12 pistes du kit + pistes ajoutees (place reservee dans les editions)
 
 namespace donnees
 {
@@ -84,6 +85,30 @@ struct Pas
     uint8_t dg = 6;      // force ecrite dans la cellule (1..9), sert aux gestes
     bool deplace = false;
     bool ajout = false;  // note ajoutee par un calque (variation)
+    // 0.8
+    bool aPt = false;    // hauteur donnee (x.pt != null du prototype, meme a 0)
+    int8_t pt = 0;       // hauteur en demi-tons
+    int8_t gl = 0;       // roll qui glisse : demi-tons entre le premier et le dernier coup
+    uint8_t cd = 0;      // condition (0 = aucune, voir CONDITIONS)
+};
+
+/** Pas des versions 0.2 a 0.7 (sans hauteur ni condition). */
+struct Pas07
+{
+    bool on = false;
+    uint8_t vel = 100, prob = 100, ecart = 4, roll = 1, span = 1, dg = 6;
+    bool deplace = false, ajout = false;
+    Pas07& operator= (const Pas& p) noexcept
+    {
+        on = p.on; vel = p.vel; prob = p.prob; ecart = p.ecart; roll = p.roll; span = p.span; dg = p.dg; deplace = p.deplace; ajout = p.ajout;
+        return *this;
+    }
+    operator Pas() const noexcept
+    {
+        Pas p;
+        p.on = on; p.vel = vel; p.prob = prob; p.ecart = ecart; p.roll = roll; p.span = span; p.dg = dg; p.deplace = deplace; p.ajout = ajout;
+        return p;
+    }
 };
 
 struct Ligne
@@ -97,15 +122,38 @@ struct Motif
     Ligne pistes[nbPistes];
 };
 
-/** Ce que la personne a ecrit a la main, et les pistes verrouillees.
-    def = 1 : le pas a ete ecrit (pas[..].on == false : efface a la main). Le generateur respecte ces pas
-    (comme "edits" et "locked" dans le prototype) ; une piste verrouillee garde sa copie figee. */
-struct Editions
+/** Une courbe CC (0.8, newCC du prototype) : parle a une piste ou a un groupe. */
+struct Courbe
+{
+    uint8_t on = 1, verrou = 0;
+    uint8_t par = 0;    // 0 Pitch, 1 Filtre, 2 Decay, 3 Volume, 4 Pan, 5 Effet, 6 CC libre
+    uint8_t cible = 0;  // 0..5 groupes (kick+snare, kicks, snares, hats, percus, tout) ; 16 + v : la piste v
+    uint8_t cc = 0;     // numero de CC (Pitch : aucun)
+    uint8_t forme = 0;  // 0 rampe, 1 LFO, 2 pas, 3 accents, 4 souffle, 5 dessin
+    uint8_t lo = 0, hi = 127;
+    uint8_t rng = 12;   // Pitch : amplitude en demi-tons
+    uint8_t nbPts = 0;  // dessin : points sur le cycle (4 mesures)
+    uint8_t reserve[2] {};
+    double per = 1.0, k = 1.0, ph = 0.0;
+    int32_t sd = 1;
+    float pts[4 * maxPas] {};
+};
+
+struct Courbes
+{
+    static constexpr int max = 6;
+    int32_t nb = 0;
+    int32_t pretes = 0; // 1 une fois generees (les etats plus anciens en recoivent au chargement)
+    Courbe c[max];
+};
+
+/** Editions de la version 0.7 (12 pistes, pas sans hauteur) : relues puis converties. */
+struct Editions07
 {
     uint8_t def[2][nbPistes][maxPas] {};
-    Pas pas[2][nbPistes][maxPas] {};
+    Pas07 pas[2][nbPistes][maxPas] {};
     bool verrou[nbPistes] {};
-    Pas fige[2][nbPistes][maxPas] {};
+    Pas07 fige[2][nbPistes][maxPas] {};
     // 0.6 : ajoute a la fin (les etats plus anciens se relisent, ces champs gardent leur valeur par defaut)
     int32_t fillVerrou = 0; // break garde : graine + type
     int32_t fillSd = 0;
@@ -121,13 +169,47 @@ struct Editions
     int32_t longueur[nbPistes] {};
 };
 
+/** Ce que la personne a ecrit a la main, et les pistes verrouillees.
+    def = 1 : le pas a ete ecrit (pas[..].on == false : efface a la main). Le generateur respecte ces pas
+    (comme "edits" et "locked" dans le prototype) ; une piste verrouillee garde sa copie figee. */
+struct Editions
+{
+    uint8_t def[2][maxPistes][maxPas] {};
+    Pas pas[2][maxPistes][maxPas] {};
+    bool verrou[maxPistes] {};
+    Pas fige[2][maxPistes][maxPas] {};
+    // 0.6 : ajoute a la fin (les etats plus anciens se relisent, ces champs gardent leur valeur par defaut)
+    int32_t fillVerrou = 0; // break garde : graine + type
+    int32_t fillSd = 0;
+    int32_t fillTy = 0;
+    int32_t varVerrou = -1; // cycle dont les variations sont gardees
+    int32_t groove = 0;     // groove importe d'un clip .mid
+    int32_t grooveNotes = 0;
+    float grooveVel[16] {}; // ecart de velocite par double-croche (0 = inchange)
+    float grooveDecal[16] {}; // avance / retard en fraction de pas
+    float grooveDose = 1.0f;
+    char grooveNom[48] {};
+    // 0.7 : longueur de chaque piste en pas (0 = la mesure), polymetrie
+    int32_t longueur[maxPistes] {};
+    // 0.8 : reglages de piste (engrenage). 0 = valeur par defaut.
+    uint8_t note[maxPistes] {};        // note MIDI de la piste (0 = celle du kit)
+    uint8_t sortiePitch[maxPistes] {}; // 0 = notes (la hauteur change la note), 1 = CC (note fixe, un CC porte la hauteur)
+    uint8_t ccPitch[maxPistes] {};     // CC de hauteur (0 = 102 + piste)
+    uint8_t ampPitch[maxPistes] {};    // demi-tons pour CC 0..127 (0 = 12)
+    uint8_t solo[maxPistes] {};
+    uint8_t evolue[maxPistes] {};      // la piste evolue a chaque cycle
+    uint8_t reserve[maxPistes * 5] {};
+    Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
+};
+
+
 /** Editions des versions 0.2 a 0.6 (16 pas par piste) : relues puis converties. */
 struct Editions06
 {
     uint8_t def[2][nbPistes][16] {};
-    Pas pas[2][nbPistes][16] {};
+    Pas07 pas[2][nbPistes][16] {};
     bool verrou[nbPistes] {};
-    Pas fige[2][nbPistes][16] {};
+    Pas07 fige[2][nbPistes][16] {};
     // 0.6 : ajoute a la fin (les etats plus anciens se relisent, ces champs gardent leur valeur par defaut)
     int32_t fillVerrou = 0; // break garde : graine + type
     int32_t fillSd = 0;
@@ -154,18 +236,20 @@ struct Reglages
     double dialogue = 0.4; // 0.6 : dialogue entre les pistes (0 = aucun)
     int pas = 16;          // 0.7 : pas par mesure (16 = 4/4, 12 = 12/8, 6 = 6/8, 20 = 5/4, 14 = 7/8, 18 = 9/8, 10 = 5/8)
     int longueur[nbPistes] {}; // longueur de chaque piste en pas (0 = la mesure) : polymetrie
+    int gamme = 0;         // 0.8 : gamme des percus melodiques (GAM du prototype)
     int forme = 0;         // 0 AABA, 1 AAAB, 2 ABAB, 3 AABB, 4 AAAA
     uint32_t graine = 1;
     int decalage[nbPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
 };
 
-/** Editions 0.2-0.6 -> actuelles (les 16 pas en tete de chaque piste). */
-inline void convertir (const Editions06& a, Editions& b) noexcept
+/** Editions 0.2-0.7 -> actuelles. */
+template <typename Ancien>
+inline void convertirCommun (const Ancien& a, Editions& b, int nbPasAncien) noexcept
 {
     b = Editions {};
     for (int ab = 0; ab < 2; ++ab)
         for (int v = 0; v < nbPistes; ++v)
-            for (int s = 0; s < 16; ++s)
+            for (int s = 0; s < nbPasAncien; ++s)
             {
                 b.def[ab][v][s] = a.def[ab][v][s];
                 b.pas[ab][v][s] = a.pas[ab][v][s];
@@ -187,6 +271,15 @@ inline void convertir (const Editions06& a, Editions& b) noexcept
     b.grooveDose = a.grooveDose;
     for (int i = 0; i < 48; ++i)
         b.grooveNom[i] = a.grooveNom[i];
+}
+
+inline void convertir (const Editions06& a, Editions& b) noexcept { convertirCommun (a, b, 16); }
+
+inline void convertir (const Editions07& a, Editions& b) noexcept
+{
+    convertirCommun (a, b, maxPas);
+    for (int v = 0; v < nbPistes; ++v)
+        b.longueur[v] = a.longueur[v];
 }
 
 inline const char* formeTexte (int f) noexcept

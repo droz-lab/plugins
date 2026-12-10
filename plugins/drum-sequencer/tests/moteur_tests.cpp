@@ -1,5 +1,5 @@
 // Tests du moteur (C++ pur). Lances par ctest sous le nom drum-sequencer_moteur.
-#include "moteur/Generateur.h"
+#include "moteur/Courbes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -100,6 +100,10 @@ constexpr uint32_t empreintesArc[] = {
 constexpr uint32_t empreintesJeu[] = { 0xc1a13d6du, 0x4a696c06u, 0x72a854c8u, 0xec2306f5u, 0xe20aa7dcu, 0x01479ecfu, 0xabed4cc8u, 0x1c0d09a5u, 0x07095fb0u, 0x43086161u, 0xa463be6eu, 0x5536ddddu, 0x871c4d9au, 0x654758feu, 0xd9675ec2u, 0x99875889u, 0x307b1bf4u, 0x52c18c0au, 0xb58eb010u, 0x767af01fu, 0x68417601u, 0x8844becbu, 0xdbac2698u, 0x5766822bu, 0x1929bb58u, 0x86c4b066u, 0x1d49686au, 0x2d4af72cu, 0xf024060cu, 0xa65cae8cu, 0x2b454f60u, 0x2452ee5fu, 0xf5ddd693u, 0xa510ced4u, 0xd2255e5du, 0xa15bebd9u };
 
 constexpr uint32_t empreintesMesures[] = { 0x4cfa1073u, 0x8e220e87u, 0x93a8ec12u, 0x2f23aebdu, 0xc23c04f8u, 0xd3b210d0u, 0x94d61b26u, 0x30e6a76bu, 0x47db9ee4u, 0xf05a4d1au, 0xa8d0a61eu, 0xe8cba5a7u, 0xa95200fcu, 0x53be6025u, 0x0617f54au, 0x80c03c4au, 0x01aa073cu, 0xe61c92edu, 0xb5a3c362u, 0x5a9fa824u, 0xeb009746u, 0x9a5f9134u, 0x8fe9c2b4u, 0x51f9d3abu, 0xf45b69e5u, 0x653de5b6u, 0x0f2e2583u, 0x26b1007au, 0xc533f3ceu, 0xf5644db8u, 0x4a0dd209u, 0xcddc06aeu, 0x4fc258a7u, 0x1445bcd4u, 0x778419e5u, 0x014c5c5du, 0xa837d3feu, 0x595dc9e0u, 0xd22c35a1u, 0x4c725ec8u, 0x32f2394bu, 0xf27eb8cdu, 0x10b3e739u, 0x35969b85u, 0x9c05ca08u, 0x0ea3ca4bu, 0x2beb663eu, 0x5c0c22b9u, 0x1f9cbc00u, 0xebbf2a64u, 0x81a4519du, 0x88ab5834u, 0xb744387au, 0x74db92dfu, 0xeffd5fd8u, 0x4c26aaf8u, 0xbf73cc92u, 0xb1a67193u, 0x3f04a5f4u, 0xc445d257u, 0x4e3ef40eu, 0x3df27d8eu, 0x91eacb9bu, 0xc0b6bad7u };
+
+constexpr uint32_t empreintesHauteur[] = { 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xaaba52fcu, 0xf9462664u, 0xb90b551au, 0x23eefeffu, 0xc651e2e0u, 0x8d0572f3u, 0x31c9a689u, 0x8d0572f3u, 0x0d9657c9u, 0xab7c62e8u, 0x1333e501u, 0x461cae49u, 0x7d18a987u, 0x3ae34c0bu, 0xf4a52de8u, 0x8a36c32eu, 0xa7b5b311u, 0xeb73014bu, 0xf9170715u, 0x302253ffu, 0xf36bd5f6u, 0x3566f8feu, 0xfc566ed5u, 0x3566f8feu, 0xa5878df0u, 0xb54a9acbu, 0x4fc4ebb7u, 0x171462c3u, 0xe7c84d07u, 0xc33484e5u, 0x4ab4101fu, 0xc33484e5u, 0xecb740fbu, 0xdf5aa683u, 0x3edcae17u, 0xd5975283u, 0x2296c6fau, 0x06fe35cau, 0x5bd2e90bu, 0x06fe35cau, 0xfa2e4429u, 0x00c2e66bu, 0xbf282812u, 0x21fc53cau, 0xf26f54ecu, 0x58d5f41bu, 0x393fe61bu, 0xf83b3369u, 0x3523f7a9u, 0xb0ccce4du, 0x114faa79u, 0xe2c7bc8au, 0xe82605ccu, 0x770c0cb1u, 0x2b2544bfu, 0x25287696u, 0xaee82699u, 0x77930734u, 0x35e8517eu, 0xb1a0850eu };
+
+constexpr uint32_t empreintesCourbes[] = { 0x987640d0u, 0x5f598513u, 0xb8bf4c4du, 0xc0911c64u, 0x78321623u, 0x91a483fbu, 0xa6430f8du, 0x4edec671u, 0x32a2855du, 0xc3c216f6u, 0xda6088a8u, 0x3c868d85u, 0x9d15d188u, 0x7a42380fu, 0xc97c7aacu, 0x0adde408u, 0x8b26561bu, 0x040a7c7bu, 0x6ae8dd5du, 0x01b6153eu, 0x106e5cc2u, 0xac245c2bu, 0x4c2f6fddu, 0x285b5476u, 0x561119bfu, 0xc642cdd3u, 0x11813e7bu, 0x941139a5u, 0x8aae34a5u, 0x424cd40fu };
 
 std::string jouerArc (const dds::Reglages& r, const dds::Calques& cq, int mesures)
 {
@@ -376,6 +380,103 @@ int main()
                 faux += fnv (t) != empreintesMesures[k];
             }
         verifier (faux == 0, "mesures impaires, ternaire et polymetrie identiques au prototype", std::to_string (64 - faux) + " reglages sur 64");
+    }
+
+    // 5c. Hauteur (0.8) : rolls de hats qui glissent, percus melodiques dans la gamme, variations de hauteur.
+    {
+        const char* styles[] = { "Trap", "Drill UK", "Afro house", "Amapiano", "Deep house", "Dubstep", "Techno", "Downtempo" };
+        const int Ns[] = { 16, 16, 16, 16, 12, 16, 16, 14 }, GM[] = { 0, 1, 2, 3, 4, 5, 1, 0 };
+        int faux = 0, k = 0, hauteurs = 0;
+        for (const char* nom : styles)
+            for (int cfg = 0; cfg < 8; ++cfg, ++k)
+            {
+                dds::Reglages r;
+                for (int i = 0; i < nb; ++i)
+                    if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+                        r.style = i;
+                r.graine = 77;
+                r.pas = Ns[cfg];
+                r.gamme = GM[cfg];
+                if (cfg == 5)
+                    r.complexite = 0.85;
+                if (cfg == 6)
+                    r.complexite = 0.1;
+                dds::Calques cq;
+                dds::Motif a, b;
+                dds::generer (r, a, b);
+                const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+                std::string t;
+                for (int bar = 0; bar < 8; ++bar)
+                    for (int v = 0; v < dds::nbPistes; ++v)
+                    {
+                        for (int s = 0; s < r.pas; ++s)
+                        {
+                            const auto c = dds::caseJouee (r, kit, cq, a, b, bar, s, v);
+                            hauteurs += c.x.on && (c.x.aPt || c.x.gl != 0);
+                            t += c.x.on ? " " + std::to_string (c.x.vel) + "/" + std::to_string (c.x.roll) + (c.x.span > 1 ? "s" : "")
+                                              + (c.x.aPt ? "^" + std::to_string (c.x.pt) : "") + (c.x.gl != 0 ? "~" + std::to_string (c.x.gl) : "")
+                                        : std::string (" .");
+                        }
+                        t += "\n";
+                    }
+                faux += fnv (t) != empreintesHauteur[k];
+            }
+        verifier (faux == 0 && hauteurs > 100, "hauteurs (glisses, percus melodiques, gammes) identiques au prototype",
+                  std::to_string (64 - faux) + " reglages sur 64, " + std::to_string (hauteurs) + " notes avec hauteur");
+    }
+
+    // 5d. Courbes CC (0.8) : presets du style, valeurs pas a pas et pitch des pistes identiques au prototype.
+    {
+        const char* styles[] = { "Trap", "Drill UK", "Afro house", "House", "Techno", "Dubstep", "Rock", "Downtempo", "Boom bap", "Psytrance" };
+        const char* P[] = { "Pitch", "Filtre", "Decay", "Volume", "Pan", "Effet", "CC" };
+        const char* G[] = { "g:ks", "g:kicks", "g:snares", "g:hats", "g:perc", "g:all" };
+        const char* F[] = { "rampe", "lfo", "pas", "accents", "souffle", "dessin" };
+        int faux = 0, k = 0;
+        for (const char* nom : styles)
+            for (int cfg = 0; cfg < 3; ++cfg, ++k)
+            {
+                dds::Reglages r;
+                for (int i = 0; i < nb; ++i)
+                    if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+                        r.style = i;
+                r.graine = 77;
+                r.pas = cfg == 2 ? 12 : 16;
+                r.forme = cfg == 1 ? 2 : 0;
+                dds::Calques cq;
+                cq.longueurFill = cfg == 2 ? 16 : 4;
+                dds::Motif a, b;
+                dds::generer (r, a, b);
+                const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+                dds::Courbes cs;
+                cs.nb = dds::courbes::generer (dds::styleDuRang (r.style), 1234 + cfg * 7, cs.c);
+                std::string t;
+                for (int i = 0; i < cs.nb; ++i)
+                {
+                    const auto& c = cs.c[i];
+                    if (i)
+                        t += ";";
+                    t += std::string (P[c.par]) + "," + G[c.cible] + "," + F[c.forme] + "," + std::to_string (c.lo) + "," + std::to_string (c.hi) + ","
+                         + std::to_string (c.rng) + "," + std::to_string (c.cc);
+                }
+                t += "\n";
+                for (int bar = 0; bar < 8; ++bar)
+                {
+                    for (int i = 0; i < cs.nb; ++i)
+                    {
+                        for (int s = 0; s < r.pas; ++s)
+                            t += " " + std::to_string (dds::courbes::valeur (cs.c[i], r, kit, cq, a, b, bar, s, true));
+                        t += "\n";
+                    }
+                    for (int v = 0; v < 12; ++v)
+                    {
+                        for (int s = 0; s < r.pas; ++s)
+                            t += " " + std::to_string (dds::courbes::pitchDe (cs, r, kit, cq, a, b, bar, s, v, true));
+                        t += "\n";
+                    }
+                }
+                faux += fnv (t) != empreintesCourbes[k];
+            }
+        verifier (faux == 0, "courbes CC (presets, valeurs, pitch) identiques au prototype", std::to_string (30 - faux) + " reglages sur 30");
     }
 
     // 6. Fills : chaque fill est un nouveau break (deux passages de la mesure 4 different le plus souvent).

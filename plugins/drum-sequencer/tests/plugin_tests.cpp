@@ -94,6 +94,8 @@ struct Banc
             if (meta.samplePosition < dernier || meta.samplePosition < 0 || meta.samplePosition >= n)
                 desordre = true;
             dernier = meta.samplePosition;
+            if (m.isController())
+                ccs.push_back ({ position + meta.samplePosition, m.getControllerNumber() });
             if (! m.isNoteOnOrOff())
                 continue;
             const Ev e { position + meta.samplePosition, m.getChannel(), m.getNoteNumber(), m.getVelocity(), m.isNoteOn() };
@@ -123,6 +125,7 @@ struct Banc
     int bloc;
     double sr;
     Tete tete;
+    std::vector<std::pair<int64_t, int>> ccs; // CC recus (echantillon, numero)
     std::unique_ptr<PluginProcessor> plugin;
     std::vector<Ev> evs;
     std::set<std::pair<int, int>> actives;
@@ -244,6 +247,9 @@ void testEdition()
 {
     // Effacer tous les kicks a la main (A et B), puis annuler : ils reviennent.
     Banc b, ref;
+    for (auto* x : { &b, &ref }) // sans courbes de pitch : la note 36 n'est que le kick
+        while (x->plugin->courbes().nb > 0)
+            x->plugin->supprimerCourbe (0);
     const int64_t cycle = 48000 * 8; // 4 mesures a 120 BPM
     ref.jouer (4 * cycle);
     b.jouer (cycle);
@@ -259,7 +265,7 @@ void testEdition()
     verifier (notesDe (b.onsEntre (2 * cycle, 3 * cycle), 36) == notesDe (ref.onsEntre (2 * cycle, 3 * cycle), 36), "annuler : les kicks reviennent, identiques");
     b.plugin->retablir();
     b.jouer (cycle);
-    verifier (notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).empty(), "retablir : de nouveau effaces");
+    verifier (notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).empty(), "retablir : de nouveau effaces", juce::String ((int) notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).size()) + " kicks a " + juce::String (notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).empty() ? -1.0 : (double) notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36)[0].sample / 24000.0) + " noires, annulations " + juce::String (b.plugin->peutRetablir() ? 1 : 0));
 }
 
 void testVerrou()
@@ -467,6 +473,113 @@ void rendreWav (const juce::File& dossier)
 }
 } // namespace
 
+int rangStyle (const char* nom)
+{
+    for (int i = 0; i < dds::catalogue().nb; ++i)
+        if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+            return i;
+    return 0;
+}
+
+void testHauteur()
+{
+    using C = PluginProcessor::ChampPiste;
+    // Notes : la hauteur decale la note ; l'export rejoue la lecture.
+    {
+        Banc b;
+        b.regler ("style", (float) rangStyle ("Afro house"));
+        b.regler ("complexite", 80.0f);
+        b.plugin->hostBpm = 120.0;
+        PluginProcessor::OptionsExport o;
+        const auto notes = b.plugin->notesExport (o);
+        const auto kit = dds::kitDu (dds::styleDuRang (rangStyle ("Afro house")));
+        int decalees = 0;
+        for (const auto& n : notes)
+            decalees += n.note != kit.note[n.piste];
+        verifier (decalees > 0, "hauteur : percus melodiques sur d'autres notes", juce::String (decalees) + " notes decalees");
+
+        // CC : la note reste celle du pad, un CC porte la hauteur juste avant
+        for (int v = 8; v < 12; ++v)
+            b.plugin->reglerPiste (v, C::sortiePitch, 1);
+        b.plugin->reglerPiste (10, C::ccPitch, 20);
+        const auto n2 = b.plugin->notesExport (o);
+        int fixes = 0, avecCC = 0, total = 0;
+        for (const auto& n : n2)
+            if (n.piste >= 8)
+            {
+                ++total;
+                fixes += n.note == kit.note[n.piste];
+                avecCC += n.cc >= 0;
+            }
+        b.tete.bpm = 120.0;
+        const auto fenetre = static_cast<int64_t> (b.plugin->longueurExport (o) * 24000.0 + 0.5);
+        b.jouer (fenetre);
+        int ccJoues = 0;
+        for (const auto& c : b.ccs) // CC de hauteur seulement (pas ceux des courbes)
+            ccJoues += c.first < fenetre && (c.second == 20 || c.second == 110 || c.second == 111 || c.second == 113);
+        verifier (fixes == total && avecCC > 0 && ccJoues == avecCC, "hauteur en CC : note fixe + CC avant la note",
+                  juce::String (avecCC) + " CC exportes, " + juce::String (ccJoues) + " joues");
+    }
+    // Solo : seules les pistes en solo jouent ; le clip d'une piste reste complet.
+    {
+        Banc b;
+        b.regler ("style", 6.0f);
+        b.plugin->reglerPiste (0, C::solo, 1);
+        PluginProcessor::OptionsExport o;
+        bool queKick = true;
+        const auto notes = b.plugin->notesExport (o);
+        for (const auto& n : notes)
+            queKick = queKick && n.piste == 0;
+        o.piste = 4;
+        verifier (queKick && ! notes.empty() && ! b.plugin->notesExport (o).empty(), "solo : les autres pistes se taisent");
+    }
+    // Etat 0.7 (12 pistes, pas sans hauteur) relu et converti.
+    {
+        dds::Instantane x;
+        for (int i = 0; i < dds::nbValeurs07; ++i)
+            x.val[i] = 0.0f;
+        juce::MemoryBlock mb;
+        mb.append (x.val, sizeof (float) * dds::nbValeurs07);
+        mb.append (x.decalage, sizeof (x.decalage));
+        auto e07 = std::make_unique<dds::Editions07>();
+        e07->def[1][9][20] = 1;
+        e07->pas[1][9][20] = dds::note (66);
+        e07->longueur[5] = 12;
+        mb.append (e07.get(), sizeof (dds::Editions07));
+        dds::Instantane y;
+        const bool ok = dds::lireInstantane (mb.getData(), mb.getSize(), y);
+        verifier (ok && y.ed.def[1][9][20] == 1 && y.ed.pas[1][9][20].vel == 66 && ! y.ed.pas[1][9][20].aPt && y.ed.longueur[5] == 12
+                      && y.val[dds::vGamme] == 0.0f,
+                  "memoire 0.7 relue (pas sans hauteur convertis)");
+    }
+}
+
+void testCourbes()
+{
+    // Les courbes CC du style partent en lecture comme dans l'export (meme pas, memes valeurs).
+    for (const char* style : { "Trap", "Techno", "Afro house" })
+    {
+        Banc b;
+        b.regler ("style", (float) rangStyle (style));
+        b.plugin->choisirStyle (rangStyle (style));
+        b.plugin->hostBpm = 120.0;
+        b.tete.bpm = 120.0;
+        PluginProcessor::OptionsExport o;
+        const auto ex = b.plugin->ccExport (o);
+        const auto fenetre = static_cast<int64_t> (b.plugin->longueurExport (o) * 24000.0 + 0.5);
+        b.jouer (fenetre);
+        std::vector<std::pair<int64_t, int>> joues;
+        for (const auto& c : b.ccs)
+            if (c.first < fenetre)
+                joues.push_back (c);
+        bool pareil = ! ex.empty() && ex.size() == joues.size();
+        for (size_t i = 0; pareil && i < ex.size(); ++i)
+            pareil = std::abs (static_cast<double> (joues[i].first) - ex[i].debut * 24000.0) <= 1.0 && joues[i].second == ex[i].cc;
+        verifier (pareil && b.plugin->courbes().nb >= 2, (juce::String ("courbes CC : lecture = export (") + style + ")").toRawUTF8(),
+                  juce::String ((int) ex.size()) + " CC exportes, " + juce::String ((int) joues.size()) + " joues");
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -483,6 +596,8 @@ int main (int argc, char** argv)
     testExport();
     testGroove();
     testAnciensEtats();
+    testHauteur();
+    testCourbes();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

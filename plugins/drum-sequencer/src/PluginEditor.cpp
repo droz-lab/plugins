@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "moteur/Courbes.h"
 
 namespace colours = droz::ui::colours;
 namespace metrics = droz::ui::metrics;
@@ -24,7 +25,7 @@ namespace pal
 {
 const juce::Colour cell { 0xff1a1d21 }, cellQ { 0xff202429 }, cellLine { 0xff24282e }, survol { 0xff4a5058 };
 const juce::Colour bouton { 0xff2c3137 }, boutonOn { 0xff4a525b }, boutonOnLine { 0xffc9ced3 };
-const juce::Colour variation { 0xff3fc1d9 }, fill { 0xffb07cf2 }, evolution { 0xffffa43a };
+const juce::Colour variation { 0xff3fc1d9 }, fill { 0xffb07cf2 }, evolution { 0xffffa43a }, pitch { 0xff9be7c4 };
 const juce::Colour padPlein { 0xff30353b }, marche { 0xff2b3036 }, sombre { 0xff5c646c };
 const juce::Colour pistes[dds::nbPistes] = {
     juce::Colour (0xfff2262e), juce::Colour (0xffb01e25), juce::Colour (0xffff7a1a), juce::Colour (0xffc45a12),
@@ -174,24 +175,71 @@ juce::Rectangle<int> Grille::boutonReglages (juce::Rectangle<int> zone, int v) c
 
 void Grille::menuPiste (int v)
 {
-    // engrenage : reglages de la piste (longueur = polymetrie)
-    juce::PopupMenu m, lg;
+    // engrenage : reglages de la piste (longueur = polymetrie, note, sortie de la hauteur, solo)
+    using C = PluginProcessor::ChampPiste;
+    juce::PopupMenu m, lg, no, so, cc, amp;
     const int actuelle = processor.longueurPiste (v), N = vu.pas;
     lg.addItem (1000, fr ("La mesure (") + juce::String (N) + fr (" pas)"), true, actuelle == 0);
     for (int n : { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 21, 24, 28, 32 })
         if (n != N)
             lg.addItem (1000 + n, juce::String (n) + " pas", true, actuelle == n);
+
+    const auto nomNote = [] (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3) + " (" + juce::String (n) + ")"; };
+    const int note = processor.reglagePiste (v, C::note);
+    no.addItem (2000, fr ("Celle du kit : ") + nomNote (kit.note[v]), true, note == 0);
+    for (int o = 0; o < 11; ++o)
+    {
+        juce::PopupMenu oc;
+        for (int n = o * 12; n < juce::jmin (128, o * 12 + 12); ++n)
+            oc.addItem (2000 + juce::jmax (1, n), nomNote (n), n > 0, note == n);
+        no.addSubMenu (fr ("Octave ") + juce::String (o - 2), oc, true, nullptr, note >= o * 12 && note < o * 12 + 12);
+    }
+
+    const int sortie = processor.reglagePiste (v, C::sortiePitch);
+    so.addItem (3000, fr ("Notes : la hauteur change la note (sampler, Simpler)"), true, sortie == 0);
+    so.addItem (3001, fr ("CC : note fixe (pad de drum rack), un CC porte la hauteur (64 = 0)"), true, sortie == 1);
+    const int numCC = processor.reglagePiste (v, C::ccPitch);
+    cc.addItem (4000, fr ("Par défaut : CC ") + juce::String (102 + (v % 16)), true, numCC == 0);
+    for (int b = 0; b < 8; ++b)
+    {
+        juce::PopupMenu bloc;
+        for (int n = b * 16; n < b * 16 + 16; ++n)
+            bloc.addItem (4000 + juce::jmax (1, n), "CC " + juce::String (n), n > 0, numCC == n);
+        cc.addSubMenu ("CC " + juce::String (b * 16) + "-" + juce::String (b * 16 + 15), bloc);
+    }
+    const int a = processor.reglagePiste (v, C::ampPitch);
+    for (int n : { 2, 5, 7, 12, 24 })
+        amp.addItem (5000 + n, fr ("±") + juce::String (n) + fr (" demi-tons"), true, (a == 0 ? 12 : a) == n);
+
     m.addSectionHeader (ddsui::nomPiste (kit, v));
     m.addSubMenu (fr ("Longueur (polymétrie)"), lg);
+    m.addSubMenu (fr ("Note MIDI"), no);
+    m.addSeparator();
+    m.addSubMenu (fr ("Sortie de la hauteur"), so);
+    m.addSubMenu (fr ("CC de hauteur"), cc, sortie == 1);
+    m.addSubMenu (fr ("Plage du CC de hauteur"), amp, sortie == 1);
+    m.addSeparator();
+    m.addItem (6000, "Solo", true, processor.reglagePiste (v, C::solo) != 0);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
                          localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v))),
                      [this, v] (int r) {
-                         if (r >= 1000)
-                         {
+                         using C2 = PluginProcessor::ChampPiste;
+                         if (r >= 6000)
+                             processor.reglerPiste (v, C2::solo, processor.reglagePiste (v, C2::solo) ? 0 : 1);
+                         else if (r >= 5000)
+                             processor.reglerPiste (v, C2::ampPitch, r - 5000);
+                         else if (r >= 4000)
+                             processor.reglerPiste (v, C2::ccPitch, r - 4000);
+                         else if (r >= 3000)
+                             processor.reglerPiste (v, C2::sortiePitch, r - 3000);
+                         else if (r >= 2000)
+                             processor.reglerPiste (v, C2::note, r - 2000);
+                         else if (r >= 1000)
                              processor.reglerLongueur (v, r - 1000);
-                             calculer();
-                             repaint();
-                         }
+                         else
+                             return;
+                         calculer();
+                         repaint();
                      });
 }
 
@@ -221,9 +269,9 @@ juce::String Grille::getTooltip()
     for (int v = 0; v < dds::nbPistes; ++v)
     {
         if (boutonMuet (zone, v).contains (p))
-            return fr ("Couper la piste (rien n'est envoyé en MIDI).");
+            return fr ("Couper la piste (rien n'est envoyé en MIDI). Alt + clic ou clic droit : solo (les autres pistes se taisent).");
         if (boutonReglages (zone, v).contains (p))
-            return fr ("Réglages de la piste : longueur (polymétrie : la piste tourne sur son propre nombre de pas).");
+            return fr ("Réglages de la piste : longueur (polymétrie), note MIDI, sortie de la hauteur (notes ou CC), solo.");
         if (boutonDe (zone, v).contains (p))
             return fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
         if (ligne (zone, v).withWidth (largeurNoms - 122).contains (p))
@@ -269,6 +317,14 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     const auto zone = getLocalBounds().reduced (1);
     for (int v = 0; v < dds::nbPistes; ++v)
     {
+        if (boutonMuet (zone, v).contains (e.getPosition()) && (e.mods.isAltDown() || e.mods.isPopupMenu()))
+        {
+            using C = PluginProcessor::ChampPiste; // Alt + clic (ou clic droit) : solo
+            processor.reglerPiste (v, C::solo, processor.reglagePiste (v, C::solo) ? 0 : 1);
+            calculer();
+            repaint();
+            return;
+        }
         if (boutonMuet (zone, v).contains (e.getPosition()))
         {
             regler (processor, ("muet_" + juce::String (v + 1)).toRawUTF8(), processor.piste_muette (v) ? 0.0f : 1.0f);
@@ -317,7 +373,13 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     gv = v;
     gs = s;
     bouge = false;
-    modeGeste = e.mods.isShiftDown() ? ModeGlisser::prob : (e.mods.isAltDown() ? ModeGlisser::ecart : mode);
+    const bool ctrl = e.mods.isCommandDown() || e.mods.isCtrlDown();
+    modeGeste = ctrl && e.mods.isAltDown() ? ModeGlisser::pitch
+                : modePitch                 ? (e.mods.isAltDown() ? ModeGlisser::glisse : ModeGlisser::pitch)
+                : e.mods.isShiftDown()      ? ModeGlisser::prob
+                : e.mods.isAltDown()        ? ModeGlisser::ecart
+                                            : mode;
+    const bool enHauteur = modeGeste == ModeGlisser::pitch || modeGeste == ModeGlisser::glisse;
     std::fill (std::begin (visite), std::end (visite), false);
     visite[s] = true;
     processor.debutGeste();
@@ -330,7 +392,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         ajout = false;
         geste = Geste::peindre; // glisser = effacer la ligne
     }
-    else if (e.mods.isCommandDown() || e.mods.isCtrlDown())
+    else if (ctrl && ! enHauteur)
     {
         dds::Pas x = cur.on ? cur : nouvelle();
         x.roll = static_cast<uint8_t> (cur.on ? rolls[(rangRoll (cur.roll) + 1) % 6] : 2);
@@ -340,7 +402,9 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     else if (cur.on)
     {
         geste = Geste::ajuster;
-        valeurDepart = modeGeste == ModeGlisser::prob ? cur.prob
+        valeurDepart = modeGeste == ModeGlisser::prob    ? cur.prob
+                       : modeGeste == ModeGlisser::pitch  ? cur.pt
+                       : modeGeste == ModeGlisser::glisse ? cur.gl
                        : modeGeste == ModeGlisser::ecart ? cur.ecart
                        : modeGeste == ModeGlisser::roll ? rangRoll (cur.roll)
                                                         : cur.vel;
@@ -398,6 +462,15 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
                     memProb = x.prob;
                     break;
                 case ModeGlisser::ecart: x.ecart = static_cast<uint8_t> (juce::jlimit (0, 48, valeurDepart + dy / 3)); break;
+                case ModeGlisser::pitch: // -12 a +12 demi-tons
+                    x.pt = static_cast<int8_t> (juce::jlimit (-12, 12, valeurDepart + dy / 5));
+                    x.aPt = x.pt != 0;
+                    break;
+                case ModeGlisser::glisse: // le roll monte ou descend
+                    x.gl = static_cast<int8_t> (juce::jlimit (-12, 12, valeurDepart + dy / 5));
+                    if (x.roll < 2)
+                        x.roll = 3;
+                    break;
                 case ModeGlisser::roll:
                     x.roll = static_cast<uint8_t> (rolls[juce::jlimit (0, 5, valeurDepart + dy / 14)]);
                     break;
@@ -429,7 +502,17 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
 
 void Grille::mouseUp (const juce::MouseEvent&)
 {
-    if (geste == Geste::ajuster && ! bouge)
+    if (geste == Geste::ajuster && ! bouge && (modeGeste == ModeGlisser::pitch || modeGeste == ModeGlisser::glisse))
+    {
+        dds::Pas x = base (partieGeste, gv, gs); // mode Pitch : un simple clic remet la hauteur a 0
+        x.pt = 0;
+        x.gl = 0;
+        x.aPt = false;
+        processor.ecrirePas (partieGeste, gv, gs, x);
+        calculer();
+        repaint();
+    }
+    else if (geste == Geste::ajuster && ! bouge)
     {
         processor.ecrirePas (partieGeste, gv, gs, dds::Pas {}); // simple clic sur une note : on l'enleve
         calculer();
@@ -505,10 +588,11 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.setFont (droz::ui::body (12.0f));
         g.drawText (ddsui::nomPiste (kit, v), l.getX() + 16, l.getY(), largeurNoms - 16 - 122, l.getHeight(), juce::Justification::centredLeft, true);
         const auto bm = boutonMuet (zone, v).toFloat(), bv = boutonVerrou (zone, v).toFloat();
-        fondBouton (g, bm, muet, bm.contains (souris.toFloat()));
-        g.setColour (muet ? juce::Colours::white : colours::dim);
+        const bool solo = processor.reglagePiste (v, PluginProcessor::ChampPiste::solo) != 0;
+        fondBouton (g, bm, muet || solo, bm.contains (souris.toFloat()));
+        g.setColour (solo ? colours::accent : (muet ? juce::Colours::white : colours::dim));
         g.setFont (droz::ui::caps (9.5f));
-        g.drawText ("M", bm, juce::Justification::centred);
+        g.drawText (solo ? "S" : "M", bm, juce::Justification::centred);
         fondBouton (g, bv, verrou, bv.contains (souris.toFloat()));
         {
             // engrenage, avec la longueur quand elle differe de la mesure
@@ -643,6 +727,24 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
                     g.drawLine (cx - 4.5f, yb - lo, cx + 4.5f, yb - lo, 1.0f);
                     g.drawLine (cx, yb - hi, cx, yb - lo, 1.0f);
                 }
+            }
+
+            // hauteur : etiquette "+3" (pas) et fleche du roll qui glisse, menthe ou couleur du calque
+            const auto& xp = calque ? cs.x : b0;
+            if (xp.on && (xp.pt != 0 || xp.gl != 0) && c.getWidth() > 14.0f)
+            {
+                juce::String t;
+                if (xp.pt != 0)
+                    t << (xp.pt > 0 ? "+" : "") << (int) xp.pt;
+                if (xp.gl != 0)
+                    t << juce::String::fromUTF8 (xp.gl > 0 ? "\xe2\x86\x97" : "\xe2\x86\x98") << std::abs ((int) xp.gl);
+                g.setFont (droz::ui::caps (9.0f));
+                const float w = juce::jmin (c.getWidth() - 2.0f, (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), t) + 4.0f);
+                const juce::Rectangle<float> et (c.getX() + 1.0f, c.getY() + 1.0f, w, 11.0f);
+                g.setColour (juce::Colour (0xe60e0f11).withMultipliedAlpha (alphaPiste));
+                g.fillRoundedRectangle (et, 2.0f);
+                g.setColour ((calque ? colCalque : pal::pitch).withMultipliedAlpha (alphaPiste));
+                g.drawText (t, et, juce::Justification::centred, false);
             }
 
             if (tete)
@@ -1148,7 +1250,9 @@ PanneauExport::PanneauExport (PluginProcessor& p) : processor (p)
     fills.setButtonText ("Fills");
     variations.setTooltip (fr ("Exporter les variations des mesures « Var »."));
     fills.setTooltip (fr ("Exporter les fills (et la fin d'arc)."));
-    for (auto* b : { &variations, &fills })
+    courbesB.setButtonText ("Courbes");
+    courbesB.setTooltip (fr ("Exporter les courbes CC dans le clip du cycle (pas dans les parties ni les pistes seules)."));
+    for (auto* b : { &variations, &fills, &courbesB })
     {
         b->setClickingTogglesState (true);
         b->setToggleState (true, juce::dontSendNotification);
@@ -1201,6 +1305,7 @@ void PanneauExport::rafraichir()
             base.cycles = nb[i];
     base.variations = variations.getToggleState();
     base.fills = fills.getToggleState();
+    base.courbes = courbesB.getToggleState();
     base.tempoDuStyle = tempoStyle.getToggleState();
     const auto r = processor.reglages();
     const auto kit = dds::kitDu (dds::styleDuRang (r.style));
@@ -1268,6 +1373,7 @@ void PanneauExport::resized()
     fermerB.setBounds (getWidth() - 36, 8, 24, 22);
     variations.setBounds (14, 40, 92, metrics::row);
     fills.setBounds (110, 40, 60, metrics::row);
+    courbesB.setBounds (174, 40, 80, metrics::row);
     for (int i = 0; i < 3; ++i)
         cycles[(size_t) i].setBounds (262 + i * 34, 40, 30, metrics::row);
     tempoDaw.setBounds (170, 8, 44, 22);
@@ -1584,6 +1690,410 @@ void PanneauJeu::resized()
 }
 
 //==============================================================================
+//==============================================================================
+namespace
+{
+const juce::Colour couleursCourbes[4] = { juce::Colour (0xff4fb3ff), juce::Colour (0xff7bd88f), juce::Colour (0xfff2c14e), juce::Colour (0xffe07be0) };
+}
+
+PanneauCourbes::PanneauCourbes (PluginProcessor& p) : processor (p)
+{
+    ajouter.setButtonText (fr ("+ Ajouter"));
+    ajouter.setTooltip (fr ("Ajouter une courbe (au plus 4) : elle parle à une piste ou à un groupe."));
+    ajouter.onClick = [this] {
+        processor.ajouterCourbe();
+        maj();
+    };
+    addAndMakeVisible (ajouter);
+    for (int i = 0; i < maxAffichees; ++i)
+    {
+        cartes.push_back (std::make_unique<Carte> (*this, i));
+        addChildComponent (*cartes.back());
+    }
+    maj();
+}
+
+void PanneauCourbes::calculer()
+{
+    const auto r = processor.reglages();
+    const auto& ed = processor.editions();
+    const auto cq = processor.calques();
+    const bool fillsOn = processor.apvts.getRawParameterValue ("fills")->load() > 0.5f;
+    auto a = std::make_unique<dds::Motif>(), b = std::make_unique<dds::Motif>();
+    dds::generer (r, *a, *b, &ed);
+    kit = dds::kitDu (dds::styleDuRang (r.style));
+    N = r.pas;
+    bt = dds::pasParTemps (N);
+    const auto& cs = ed.courbes;
+    for (int i = 0; i < std::min (cs.nb, dds::Courbes::max); ++i)
+        for (int k = 0; k < 4 * N; ++k)
+            valeurs[i][k] = dds::courbes::valeur (cs.c[i], r, kit, cq, *a, *b, 4 + k / N, k % N, fillsOn);
+    rVu = r;
+    versionVue = processor.versionEditionsUI();
+}
+
+void PanneauCourbes::maj()
+{
+    const auto r = processor.reglages();
+    if (versionVue == processor.versionEditionsUI() && std::memcmp (&r, &rVu, sizeof (r)) == 0 && nbVu == processor.courbes().nb)
+        return;
+    calculer();
+    nbVu = processor.courbes().nb;
+    for (int i = 0; i < maxAffichees; ++i)
+    {
+        cartes[(size_t) i]->setVisible (i < nbVu);
+        if (i < nbVu)
+            cartes[(size_t) i]->majControles();
+    }
+    ajouter.setVisible (nbVu < maxAffichees);
+    repaint();
+}
+
+void PanneauCourbes::paint (juce::Graphics& g)
+{
+    cadre (g, getLocalBounds(), "Courbes");
+    g.setColour (colours::dim);
+    g.setFont (droz::ui::body (11.0f));
+    g.drawText (fr ("générées avec le groove selon le style (forme, fills, silences, accents), ou dessinées au crayon. Sortie : des CC, et des notes transposées pour le pitch."),
+                84, 6, getWidth() - 84 - 96, 16, juce::Justification::centredLeft, true);
+    if (nbVu == 0)
+    {
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (fr ("Aucune courbe. « + Ajouter » en crée une."), getLocalBounds().withTrimmedTop (30), juce::Justification::centred);
+    }
+}
+
+void PanneauCourbes::resized()
+{
+    ajouter.setBounds (getWidth() - 12 - 84, 4, 84, 20);
+    const int w = (getWidth() - 24 - 12) / 2, h = (getHeight() - 30 - 8 - 6) / 2;
+    for (int i = 0; i < maxAffichees; ++i)
+        cartes[(size_t) i]->setBounds (12 + (i % 2) * (w + 12), 30 + (i / 2) * (h + 6), w, h);
+}
+
+PanneauCourbes::Carte::Carte (PanneauCourbes& p, int indice) : panneau (p), i (indice)
+{
+    using namespace dds::courbes;
+    for (int k = 0; k < nbParams; ++k)
+        param.addItem (fr (NOMS_PARAM[k]), k + 1);
+    for (int k = 0; k < nbFormes; ++k)
+        forme.addItem (fr (NOMS_FORME[k]), k + 1);
+    cible.setTooltip (fr ("À qui parle la courbe : une piste, ou un groupe de pistes."));
+    param.setTooltip (fr ("Ce que la courbe règle. Pitch : les notes sont transposées (ou le CC de hauteur de la piste). Les autres : un CC."));
+    forme.setTooltip (fr ("Forme : rampe sur le cycle, LFO, pas par temps, suit les accents, souffle (monte dans les fills et les silences), ou dessin au crayon."));
+    verrou.setTooltip (fr ("Verrouiller : la mutation et le changement de style gardent cette courbe."));
+    de.setTooltip (fr ("Nouvelle courbe au dé (même piste, même paramètre)."));
+    croix.setTooltip (fr ("Supprimer la courbe."));
+    on.setButtonText ("On");
+    on.setTooltip (fr ("Allumer ou éteindre la courbe (éteinte : rien n'est envoyé)."));
+    on.setClickingTogglesState (true);
+    setTooltip (fr ("Crayon : glisser sur la courbe pour la dessiner. Maj : une ligne droite. Alt : une valeur par temps."));
+    for (auto* cb : { &cible, &param, &forme })
+        addAndMakeVisible (*cb);
+    for (juce::Button* b : { (juce::Button*) &verrou, (juce::Button*) &de, (juce::Button*) &croix, (juce::Button*) &on })
+        addAndMakeVisible (*b);
+
+    const auto courbe = [this] { return panneau.processor.courbes().c[i]; };
+    cible.onChange = [this, courbe] {
+        auto c = courbe();
+        const int id = cible.getSelectedId();
+        if (id <= 0 || id - 1 == c.cible)
+            return;
+        c.cible = static_cast<uint8_t> (id - 1);
+        panneau.processor.modifierCourbe (i, c);
+        panneau.maj();
+    };
+    param.onChange = [this, courbe] {
+        auto c = courbe();
+        const int id = param.getSelectedId();
+        if (id <= 0 || id - 1 == c.par)
+            return;
+        // newCC du prototype : nouveau parametre, meme graine ; le dessin reste un dessin
+        auto n = dds::courbes::nouvelle (static_cast<uint8_t> (id - 1), c.cible, c.sd, c.forme == dds::courbes::dessin ? -1 : c.forme);
+        if (c.forme == dds::courbes::dessin)
+        {
+            n.forme = dds::courbes::dessin;
+            n.nbPts = c.nbPts;
+            std::copy (std::begin (c.pts), std::end (c.pts), std::begin (n.pts));
+        }
+        n.on = c.on;
+        n.verrou = c.verrou;
+        panneau.processor.modifierCourbe (i, n);
+        panneau.maj();
+    };
+    forme.onChange = [this, courbe] {
+        auto c = courbe();
+        const int id = forme.getSelectedId();
+        if (id <= 0 || id - 1 == c.forme)
+            return;
+        if (id - 1 == dds::courbes::dessin && c.nbPts == 0)
+        {
+            panneau.processor.debutGeste();
+            panneau.processor.dessinerCourbe (i);
+        }
+        else
+        {
+            c.forme = static_cast<uint8_t> (id - 1);
+            panneau.processor.modifierCourbe (i, c);
+        }
+        panneau.maj();
+    };
+    verrou.onClick = [this, courbe] {
+        auto c = courbe();
+        c.verrou = c.verrou ? 0 : 1;
+        panneau.processor.modifierCourbe (i, c);
+        panneau.maj();
+    };
+    on.onClick = [this, courbe] {
+        auto c = courbe();
+        c.on = on.getToggleState() ? 1 : 0;
+        panneau.processor.modifierCourbe (i, c);
+        panneau.maj();
+    };
+    de.onClick = [this] {
+        panneau.processor.courbeAuDe (i);
+        panneau.maj();
+    };
+    croix.onClick = [this] {
+        panneau.processor.supprimerCourbe (i);
+        panneau.maj();
+    };
+}
+
+void PanneauCourbes::Carte::majControles()
+{
+    using namespace dds::courbes;
+    const auto& c = panneau.processor.courbes().c[i];
+    cible.clear (juce::dontSendNotification);
+    cible.addSectionHeading (fr ("Groupes"));
+    for (int k = 0; k < nbGroupes; ++k)
+        cible.addItem (fr (NOMS_GROUPE[k]), k + 1);
+    cible.addSectionHeading (fr ("Pistes"));
+    for (int v = 0; v < dds::nbPistes; ++v)
+        cible.addItem (ddsui::nomPiste (panneau.kit, v), ciblePiste + v + 1);
+    cible.setSelectedId (c.cible + 1, juce::dontSendNotification);
+    param.setSelectedId (c.par + 1, juce::dontSendNotification);
+    forme.setSelectedId (c.forme + 1, juce::dontSendNotification);
+    verrou.setToggleState (c.verrou != 0, juce::dontSendNotification);
+    on.setToggleState (c.on != 0, juce::dontSendNotification);
+    repaint();
+}
+
+juce::Rectangle<float> PanneauCourbes::Carte::zoneTrace() const
+{
+    return juce::Rectangle<float> (0.0f, 26.0f, (float) getWidth() - 56.0f, (float) getHeight() - 26.0f);
+}
+
+juce::Rectangle<int> PanneauCourbes::Carte::zoneNombre() const { return { getWidth() - 50, 0, 50, 22 }; }
+
+void PanneauCourbes::Carte::resized()
+{
+    const int w = getWidth();
+    const int wc = (w - 14 - 50 - 12) / 3;
+    cible.setBounds (14, 0, wc + 10, 22);
+    param.setBounds (14 + wc + 14, 0, wc - 8, 22);
+    forme.setBounds (14 + 2 * wc + 10, 0, w - 50 - 4 - (14 + 2 * wc + 10), 22);
+    const int x = w - 52, y = 26, h = getHeight() - 26;
+    verrou.setBounds (x, y, 24, h / 2 - 1);
+    on.setBounds (x + 26, y, 26, h / 2 - 1);
+    de.setBounds (x, y + h / 2 + 1, 24, h / 2 - 1);
+    croix.setBounds (x + 26, y + h / 2 + 1, 26, h / 2 - 1);
+}
+
+void PanneauCourbes::Carte::paint (juce::Graphics& g)
+{
+    const auto& c = panneau.processor.courbes().c[i];
+    const auto col = couleursCourbes[i % 4];
+    g.setColour (col);
+    g.fillRoundedRectangle (0.0f, 7.0f, 8.0f, 8.0f, 2.0f);
+
+    // nombre : CC (les autres) ou amplitude en demi-tons (pitch)
+    {
+        const auto z = zoneNombre().toFloat();
+        fondBouton (g, z, false, isMouseOver() && z.contains (getMouseXYRelative().toFloat()));
+        g.setColour (colours::text);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (c.par == dds::courbes::pitch ? fr ("±") + juce::String ((int) c.rng) : "CC " + juce::String ((int) c.cc), z, juce::Justification::centred);
+    }
+
+    const auto t = zoneTrace();
+    g.setColour (pal::cell);
+    g.fillRoundedRectangle (t, 4.0f);
+    const int N = panneau.N, T = 4 * N;
+    g.setColour (juce::Colour (0xff1e2126));
+    for (int k = 1; k < T; ++k)
+        if (k % panneau.bt == 0 && k % N != 0)
+            g.fillRect (t.getX() + std::round (k / (float) T * t.getWidth()), t.getY(), 1.0f, t.getHeight());
+    g.setColour (juce::Colour (0xff2e333a));
+    for (int b = 1; b < 4; ++b)
+        g.fillRect (t.getX() + std::round (b / 4.0f * t.getWidth()), t.getY(), 2.0f, t.getHeight());
+    if (c.par == dds::courbes::pitch)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.13f));
+        g.fillRect (t.getX(), t.getCentreY(), t.getWidth(), 1.0f);
+    }
+    juce::Path p;
+    const auto yDe = [&] (int v) { return t.getBottom() - 4.0f - (t.getHeight() - 8.0f) * v / 127.0f; };
+    for (int k = 0; k < T; ++k)
+    {
+        const float y = yDe (dessine ? juce::roundToInt (127.0f * enCours.pts[juce::jmin<int> (k, enCours.nbPts - 1)]) : panneau.valeurs[i][k]);
+        const float x0 = t.getX() + k / (float) T * t.getWidth(), x1 = t.getX() + (k + 1) / (float) T * t.getWidth();
+        if (k == 0)
+            p.startNewSubPath (x0, y);
+        else
+            p.lineTo (x0, y);
+        p.lineTo (x1, y);
+    }
+    const float alpha = c.on ? 1.0f : 0.35f;
+    auto rempli = p;
+    rempli.lineTo (t.getRight(), t.getBottom());
+    rempli.lineTo (t.getX(), t.getBottom());
+    rempli.closeSubPath();
+    g.setColour (col.withAlpha (0.12f * alpha));
+    g.fillPath (rempli);
+    g.setColour (col.withAlpha (alpha));
+    g.strokePath (p, juce::PathStrokeType (2.0f));
+}
+
+void PanneauCourbes::Carte::peindre (int k, float v)
+{
+    // ccPaint du prototype : trait continu, ligne droite (Maj) ou une valeur par temps (Alt)
+    auto* P = enCours.pts;
+    const int bt = panneau.bt;
+    if (ligne)
+    {
+        std::copy (std::begin (base.pts), std::end (base.pts), P);
+        const int a = std::min (k0, k), b = std::max (k0, k);
+        for (int j = a; j <= b; ++j)
+        {
+            const float f = b == a ? 1.0f : (j - k0) / (float) (k - k0 != 0 ? k - k0 : 1);
+            P[j] = v0 + (v - v0) * juce::jlimit (0.0f, 1.0f, f);
+        }
+    }
+    else
+    {
+        const int a = std::min (lk, k), b = std::max (lk, k);
+        for (int j = a; j <= b; ++j)
+        {
+            const float f = b == a ? 1.0f : (j - lk) / (float) (k - lk);
+            const float val = lv + (v - lv) * f;
+            if (parTemps)
+                for (int q = (j / bt) * bt; q < (j / bt) * bt + bt && q < enCours.nbPts; ++q)
+                    P[q] = val;
+            else
+                P[j] = val;
+        }
+    }
+    lk = k;
+    lv = v;
+    panneau.processor.modifierCourbe (i, enCours, false);
+    repaint();
+}
+
+void PanneauCourbes::Carte::mouseDown (const juce::MouseEvent& e)
+{
+    if (zoneNombre().contains (e.getPosition()))
+    {
+        const auto& c = panneau.processor.courbes().c[i];
+        surNombre = true;
+        nombreDepart = c.par == dds::courbes::pitch ? c.rng : c.cc;
+        panneau.processor.debutGeste();
+        if (e.getNumberOfClicks() >= 2) // double-clic : valeur par defaut
+        {
+            auto n = c;
+            if (c.par == dds::courbes::pitch)
+                n.rng = 12;
+            else
+                n.cc = static_cast<uint8_t> (dds::courbes::CPAR[c.par].cc);
+            panneau.processor.modifierCourbe (i, n, false);
+            panneau.maj();
+            surNombre = false;
+        }
+        return;
+    }
+    const auto t = zoneTrace();
+    if (! t.contains (e.position))
+        return;
+    const int N = panneau.N, T = 4 * N;
+    panneau.processor.debutGeste();
+    auto c = panneau.processor.courbes().c[i];
+    if (c.forme != dds::courbes::dessin || c.nbPts != T)
+    {
+        if (c.forme == dds::courbes::dessin && c.nbPts > 0)
+        {
+            float pts[4 * dds::maxPas];
+            for (int k = 0; k < T; ++k)
+                pts[k] = c.pts[std::min<int> (c.nbPts - 1, k * c.nbPts / T)];
+            std::copy (pts, pts + T, c.pts);
+            c.nbPts = static_cast<uint8_t> (T);
+        }
+        else
+        {
+            for (int k = 0; k < T; ++k)
+                c.pts[k] = panneau.valeurs[i][k] / 127.0f;
+            c.nbPts = static_cast<uint8_t> (T);
+        }
+        c.forme = dds::courbes::dessin;
+    }
+    enCours = base = c;
+    dessine = true;
+    ligne = e.mods.isShiftDown();
+    parTemps = e.mods.isAltDown();
+    const int k = juce::jlimit (0, T - 1, (int) std::floor ((e.position.x - t.getX()) / t.getWidth() * T));
+    const float v = juce::jlimit (0.0f, 1.0f, 1.0f - (e.position.y - t.getY() - 2.0f) / (t.getHeight() - 4.0f));
+    k0 = lk = k;
+    v0 = lv = v;
+    forme.setSelectedId (dds::courbes::dessin + 1, juce::dontSendNotification);
+    peindre (k, v);
+}
+
+void PanneauCourbes::Carte::mouseDrag (const juce::MouseEvent& e)
+{
+    if (surNombre)
+    {
+        auto c = panneau.processor.courbes().c[i];
+        const int d = -e.getDistanceFromDragStartY() / 4;
+        if (c.par == dds::courbes::pitch)
+            c.rng = static_cast<uint8_t> (juce::jlimit (1, 24, nombreDepart + d));
+        else
+            c.cc = static_cast<uint8_t> (juce::jlimit (0, 127, nombreDepart + d));
+        panneau.processor.modifierCourbe (i, c, false);
+        repaint();
+        return;
+    }
+    if (! dessine)
+        return;
+    const auto t = zoneTrace();
+    const int T = 4 * panneau.N;
+    const int k = juce::jlimit (0, T - 1, (int) std::floor ((e.position.x - t.getX()) / t.getWidth() * T));
+    const float v = juce::jlimit (0.0f, 1.0f, 1.0f - (e.position.y - t.getY() - 2.0f) / (t.getHeight() - 4.0f));
+    peindre (k, v);
+}
+
+void PanneauCourbes::Carte::mouseUp (const juce::MouseEvent&)
+{
+    surNombre = false;
+    if (dessine)
+    {
+        dessine = false;
+        panneau.maj();
+    }
+}
+
+void PanneauCourbes::Carte::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (! zoneNombre().contains (e.getPosition()) || w.deltaY == 0.0f)
+        return;
+    auto c = panneau.processor.courbes().c[i];
+    const int d = w.deltaY > 0 ? 1 : -1;
+    if (c.par == dds::courbes::pitch)
+        c.rng = static_cast<uint8_t> (juce::jlimit (1, 24, c.rng + d));
+    else
+        c.cc = static_cast<uint8_t> (juce::jlimit (0, 127, c.cc + d));
+    panneau.processor.modifierCourbe (i, c);
+    repaint();
+}
+
 PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
 {
     auto& apvts = processor.apvts;
@@ -1755,6 +2265,20 @@ Contenu::Contenu (PluginProcessor& p)
     }
     modes[0].setToggleState (true, juce::dontSendNotification);
 
+    pitchB.setButtonText ("Pitch");
+    pitchB.fondOn = pal::pitch.withAlpha (0.25f);
+    pitchB.bordOn = pal::pitch;
+    pitchB.texteOn = pal::pitch;
+    pitchB.setClickingTogglesState (true);
+    pitchB.setTooltip (fr ("Mode Pitch : glisser une note vers le haut ou le bas règle sa hauteur (−12 à +12 demi-tons). "
+                           "Alt + glisser sur un roll : le roll glisse (monte ou descend). Sans ce mode : Ctrl + Alt + glisser. "
+                           "Un simple clic sur une note remet son pitch à 0."));
+    pitchB.onClick = [this] { grille.modePitch = pitchB.getToggleState(); };
+    addAndMakeVisible (pitchB);
+    gammeBox.addItemList ({ "Penta mineure", "Mineure", "Majeure", "Phrygien", "Penta majeure", "Chromatique" }, 1);
+    gammeBox.setTooltip (fr ("Gamme des percus mélodiques et des variations de hauteur générées."));
+    addAndMakeVisible (gammeBox);
+
     copierB.setTooltip (fr ("Copie l'autre partie dans celle qu'on édite (pistes non verrouillées) : point de départ d'une variante."));
     copierB.onClick = [this] {
         processor.copierPartie (grille.partieVue() == 0 ? 1 : 0);
@@ -1828,6 +2352,7 @@ Contenu::Contenu (PluginProcessor& p)
                          "Pastille : couleur. Double-clic ou clic droit : renommer, menu."));
     addAndMakeVisible (pads);
     addChildComponent (jeu);
+    addAndMakeVisible (courbesPanneau);
 
     // gestes
     forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus symétrique. Double-clic : milieu."));
@@ -1862,6 +2387,7 @@ Contenu::Contenu (PluginProcessor& p)
     mesureBox.setTooltip (fr ("Mesure : 4/4, mesures ternaires (12/8, 6/8 : le temps est divisé en 3, triolets) ou impaires (5/4, 7/8, 9/8, 5/8). "
                               "Les styles en 4/4 sont convertis. Chaque piste peut aussi avoir sa propre longueur (engrenage)."));
     mesureAttachment = std::make_unique<ComboAttachment> (processor.apvts, "mesure", mesureBox);
+    gammeAttachment = std::make_unique<ComboAttachment> (processor.apvts, "gamme", gammeBox);
     addAndMakeVisible (mesureBox);
     prefsB.setTooltip (fr ("Préférences : sortie MIDI (canal) et son d'écoute."));
     prefsB.onClick = [this] {
@@ -1950,7 +2476,7 @@ void Contenu::majBoutons()
     arcProfondeurBox.setEnabled (arc > 0);
     annulerB.setEnabled (processor.peutAnnuler());
     retablirB.setEnabled (processor.peutRetablir());
-    const juce::String texteCopie = grille.partieVue() == 0 ? fr ("Copier B → A") : fr ("Copier A → B");
+    const juce::String texteCopie = grille.partieVue() == 0 ? fr ("B → A") : fr ("A → B");
     if (copierB.getButtonText() != texteCopie)
         copierB.setButtonText (texteCopie);
 }
@@ -1977,6 +2503,7 @@ void Contenu::timerCallback()
     majBoutons();
     if (jeu.isVisible())
         jeu.maj();
+    courbesPanneau.maj();
     dose.repaint();
     intensite.repaint();
     forme.repaint();
@@ -2214,18 +2741,22 @@ void Contenu::resized()
         int x = gaucheX + 58;
         for (int i = 0; i < 4; ++i)
         {
-            const int w = i == 2 ? 58 : 50;
+            const int w = i == 2 ? 54 : (i == 1 ? 48 : 44);
             modes[(size_t) i].setBounds (x, barreY, w, metrics::row);
             x += w + 2;
         }
-        copierB.setBounds (x + 10, barreY, 116, metrics::row);
-        effacerB.setBounds (x + 130, barreY, 70, metrics::row);
-        voyants.setBounds (gaucheX + 500, barreY, 160, metrics::row);
-        suivreB.setBounds (gaucheX + gaucheW - 92, barreY, 92, metrics::row);
+        pitchB.setBounds (x + 4, barreY, 50, metrics::row);
+        x += 62;
+        copierB.setBounds (x, barreY, 56, metrics::row);
+        effacerB.setBounds (x + 60, barreY, 64, metrics::row);
+        gammeBox.setBounds (x + 130, barreY, 104, metrics::row);
+        voyants.setBounds (x + 240, barreY, 132, metrics::row);
+        suivreB.setBounds (gaucheX + gaucheW - 64, barreY, 64, metrics::row);
     }
     grille.setBounds (zoneGrille);
     calqueVar.setBounds (gaucheX, zoneGrille.getBottom() + 6, 84, 22);
     calqueFill.setBounds (gaucheX + 88, zoneGrille.getBottom() + 6, 60, 22);
+    courbesPanneau.setBounds (gaucheX, zoneGrille.getBottom() + 36, gaucheW, zoneGestes.getBottom() - zoneGrille.getBottom() - 36);
 
 
     const int mx = zoneMutation.getX() + 12;

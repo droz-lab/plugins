@@ -19,10 +19,12 @@ enum Valeur : int
     vArc = vMuet1 + nbPistes, vArcForme, vArcProfondeur, // 0.4 : ajoutes a la fin (les memoires 0.2-0.3 se relisent)
     vDialogue, vTypeFill, vVarChangent,                    // 0.6
     vMesure,                                               // 0.7
+    vGamme,                                                // 0.8
     nbValeurs,
     nbValeurs03 = vArc,     // nombre de valeurs avant la 0.4
     nbValeurs05 = vDialogue, // nombre de valeurs avant la 0.6
-    nbValeurs06 = vMesure    // nombre de valeurs avant la 0.7
+    nbValeurs06 = vMesure,   // nombre de valeurs avant la 0.7
+    nbValeurs07 = vGamme     // nombre de valeurs avant la 0.8
 };
 
 /** Mesures proposees : pas par mesure (4/4, 12/8, 6/8, 5/4, 7/8, 9/8, 5/8). Ternaire : un pas = un tiers de noire. */
@@ -40,6 +42,7 @@ struct Instantane
 
 Reglages reglagesDe (const float* val, const int32_t* decalage, const Editions* ed = nullptr) noexcept;
 /** Relit un instantane range par une version plus ancienne (taille differente) ; false si illisible. */
+void preparerCourbes (Editions& ed, float style) noexcept;
 bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept;
 Calques calquesDe (const float* val) noexcept;
 /** Ajoute aux calques ce qui est garde dans les editions (break verrouille, variations gardees). */
@@ -142,11 +145,19 @@ public:
         int partie = -1;        // 0 = A, 1 = B : une mesure de la partie, sans calques ; -1 = le cycle
         int piste = -1;         // une seule piste, ou -1 = toutes
         bool tempoDuStyle = false; // tempo du clip : celui du DAW (false) ou le milieu du tempo usuel du style
+        bool courbes = true;       // courbes CC dans le clip (le cycle entier seulement)
     };
+    struct CCExport
+    {
+        double debut; // en noires
+        int cc, val;
+    };
+    std::vector<CCExport> ccExport (const OptionsExport&) const;
     struct NoteExport
     {
         double debut, fin; // en noires depuis le debut du clip
         int piste, note, vel;
+        int cc = -1, ccv = 0; // CC de hauteur envoye juste avant la note (sortie pitch = CC)
     };
     std::vector<NoteExport> notesExport (const OptionsExport&) const;
     double longueurExport (const OptionsExport& o) const { return mesurePpq() * (o.partie >= 0 ? 1.0 : 4.0 * o.cycles) / facteurExport (o); }
@@ -156,6 +167,18 @@ public:
     /** Longueur d'une piste (0 = la mesure) et changement (fil de l'interface, une etape d'annulation). */
     int longueurPiste (int v) const noexcept { return editionsUI.longueur[v]; }
     void reglerLongueur (int v, int pas);
+    /** Courbes CC (0.8) : lues par l'interface, modifiees ici (annulables). */
+    const dds::Courbes& courbes() const noexcept { return editionsUI.courbes; }
+    void modifierCourbe (int i, const dds::Courbe& c, bool nouvelleAnnulation = true);
+    void ajouterCourbe();
+    void supprimerCourbe (int i);
+    void courbeAuDe (int i);
+    /** La courbe passe en dessin : ses valeurs actuelles sur le cycle deviennent des points (ccSample du prototype). */
+    void dessinerCourbe (int i);
+    /** Reglages de piste (engrenage) : note MIDI, sortie de la hauteur, solo. */
+    enum class ChampPiste { note, sortiePitch, ccPitch, ampPitch, solo, evolue };
+    void reglerPiste (int v, ChampPiste champ, int valeur);
+    int reglagePiste (int v, ChampPiste champ) const;
     /** Vitesse ×½ / ×1 / ×2 (half-time, double-time) : le motif avance plus lentement ou plus vite que le DAW. */
     double vitesse() const noexcept;
     double tempoExport (const OptionsExport& o) const;
@@ -214,7 +237,7 @@ private:
     void publierEditions();
     void pousserAnnulation();
     void rendreEcoute (juce::AudioBuffer<float>& buffer);
-    void declencher (int piste, float vel, const char* son, float energie);
+    void declencher (int piste, float vel, const char* son, float energie, int pt = 0);
 
     // Fil de l'interface
     dds::Editions editionsUI {};
@@ -281,6 +304,10 @@ private:
     /** Les coups d'un pas (comme a la lecture), pour la lecture et pour l'export. emit (piste, debut, fin, note, vel). */
     template <typename Emettre>
     static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit) noexcept;
+    /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
+    template <typename EmettreCC>
+    static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit) noexcept;
+    int dernierCC[128] {};
 
     struct Ev
     {
@@ -290,6 +317,7 @@ private:
         int vel; // 0 = note-off
         const char* son;
         float energie;
+        int cc = -1, ccv = 0, pt = 0;
     };
     static constexpr int maxEv = 2048;
     std::array<Ev, maxEv> evs {};

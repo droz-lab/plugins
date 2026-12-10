@@ -3,7 +3,7 @@
   "cible": "DrozDrumSequencer",
   "code": "Dro4",
   "type": "instrument",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "auteur": "zomban",
   "description": "Boite a rythme generative : un sequenceur de batterie qui invente des grooves par style (trap, house, techno, rock...), les fait muter et evoluer, et les envoie en MIDI vers un drum rack. Signe Zomban & Opus."
 }
