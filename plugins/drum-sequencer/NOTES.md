@@ -24,6 +24,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.6.0 (2026-12-10, Zomban : « tous les paramètres de Jeu du prototype ») : Dialogue réglable (était fixé à 40 %), type de fill (fillTypeRaw : auto, type qui tourne trié par énergie FE, type fixe), break verrouillé (fd / S.flock : graine + type gardés dans les éditions) et historique ◀ (16 breaks, tenu par l'interface à partir de la mesure du dernier fill signalée par le fil audio), variations Changent / Fixes et cadenas (vsd : on garde le numéro de cycle), groove importé (grooveFrom : vélocité et écart moyens par double-croche, dose ; remplace le swing). Identique au prototype sur 36 réglages (6 styles x 6, `empreintesJeu`). Éditions et mémoires des versions 0.2-0.5 relues (champs ajoutés à la fin, valeurs par défaut). Canal et Écoute passent dans ⚙ Préférences. Pas encore : Évolution (par cycle, globale et par piste).
 
+0.7.0 (2026-12-10, Zomban : « les mesures impaires globales et par piste ») : paramètre `mesure` (4/4, 12/8 et 6/8 ternaires, 5/4, 7/8, 9/8, 5/8 ; N du prototype 16/12/6/20/14/18/10), pas de 1/3 de noire en ternaire (pas de swing), longueur par piste 2-32 (l.len du prototype, engrenage) : lecture `(mesure*N+pas) % len`. Moteur porté tel quel (cch/PI pour lire les motifs 16 pas en N, W12, xover par blocs de 3, hat 2, contretemps…), identique au prototype sur 64 réglages (8 styles x 8 configurations, `empreintesMesures`). Éditions passent à 32 pas (maxPas) : ancien format converti (Editions06). Bascule en ppq (temps = 1, mesure = N pas, cycle = 4 mesures). Export avec signature rythmique. Calques var/fill dessinés seulement si la piste a la longueur de la mesure.
+
 ## Décisions
 
 - Génération dans le fil audio quand un réglage change : le moteur n'alloue rien (tableaux fixes), quelques dizaines de µs. Pas de verrou.
@@ -37,5 +39,5 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 3. Fait en 0.5 : glisser un clip MIDI (cycle, partie, piste) vers le DAW.
 4. Fait en 0.4 : arc.
 5. Courbes CC et pitch (hats trap, percus mélodiques).
-6. Ternaire et mesures impaires.
+6. Fait en 0.7 : ternaire, mesures impaires, longueur par piste.
 7. V2 : synthèse intégrée (boîte à rythme complète).

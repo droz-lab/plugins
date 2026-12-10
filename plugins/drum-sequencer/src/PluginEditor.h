@@ -28,7 +28,7 @@ public:
     juce::String getTooltip() override;
 
     static juce::Rectangle<int> ligne (juce::Rectangle<int> zone, int v);
-    static constexpr int largeurNoms = 200, hauteurLigne = 27, espaceGroupe = 18;
+    static constexpr int largeurNoms = 236, hauteurLigne = 27, espaceGroupe = 18;
 
     int mesureAffichee = 0; // 0..3 dans le cycle
     bool suivre = true, voirVariations = true, voirFills = true;
@@ -43,10 +43,15 @@ public:
 private:
     void calculer();
     juce::Rectangle<float> rectCase (juce::Rectangle<int> zone, int v, int s) const;
+    /** Colonnes affichees : la mesure, ou plus si une piste est plus longue (polymetrie). */
+    int colonnes() const noexcept;
+    int longueur (int v) const noexcept { return dds::longueurPiste (vu, v); }
     bool caseSous (juce::Point<int> p, int& v, int& s) const;
     juce::Rectangle<int> boutonMuet (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonVerrou (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
+    juce::Rectangle<int> boutonReglages (juce::Rectangle<int> zone, int v) const;
+    void menuPiste (int v);
     const dds::Pas& base (int partie, int v, int s) const { return (partie == 1 ? b : a).pistes[v].pas[s]; }
     void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
 
@@ -63,7 +68,7 @@ private:
     ModeGlisser modeGeste = ModeGlisser::vel;
     int gv = -1, gs = -1, partieGeste = 0, valeurDepart = 100, yDepart = 0;
     bool bouge = false, ajout = true;
-    bool visite[16] {};
+    bool visite[dds::maxPas] {};
     int survolV = -1, survolS = -1;
     int pisteTiree = -1;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Grille)
@@ -327,8 +332,8 @@ private:
     PluginProcessor& processor;
     droz::ui::LookAndFeel look;
 
-    juce::ComboBox styleBox, formeBox, tailleBox;
-    std::unique_ptr<ComboAttachment> styleAttachment, formeAttachment;
+    juce::ComboBox styleBox, formeBox, tailleBox, mesureBox;
+    std::unique_ptr<ComboAttachment> styleAttachment, formeAttachment, mesureAttachment;
     Icone annulerB { false }, retablirB { true };
 
     std::array<Bouton, 4> varBoutons, fillBoutons;

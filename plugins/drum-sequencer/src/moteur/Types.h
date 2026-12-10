@@ -102,6 +102,28 @@ struct Motif
     (comme "edits" et "locked" dans le prototype) ; une piste verrouillee garde sa copie figee. */
 struct Editions
 {
+    uint8_t def[2][nbPistes][maxPas] {};
+    Pas pas[2][nbPistes][maxPas] {};
+    bool verrou[nbPistes] {};
+    Pas fige[2][nbPistes][maxPas] {};
+    // 0.6 : ajoute a la fin (les etats plus anciens se relisent, ces champs gardent leur valeur par defaut)
+    int32_t fillVerrou = 0; // break garde : graine + type
+    int32_t fillSd = 0;
+    int32_t fillTy = 0;
+    int32_t varVerrou = -1; // cycle dont les variations sont gardees
+    int32_t groove = 0;     // groove importe d'un clip .mid
+    int32_t grooveNotes = 0;
+    float grooveVel[16] {}; // ecart de velocite par double-croche (0 = inchange)
+    float grooveDecal[16] {}; // avance / retard en fraction de pas
+    float grooveDose = 1.0f;
+    char grooveNom[48] {};
+    // 0.7 : longueur de chaque piste en pas (0 = la mesure), polymetrie
+    int32_t longueur[nbPistes] {};
+};
+
+/** Editions des versions 0.2 a 0.6 (16 pas par piste) : relues puis converties. */
+struct Editions06
+{
     uint8_t def[2][nbPistes][16] {};
     Pas pas[2][nbPistes][16] {};
     bool verrou[nbPistes] {};
@@ -130,10 +152,42 @@ struct Reglages
     double energie = 0.5;
     double variation = 0.5;
     double dialogue = 0.4; // 0.6 : dialogue entre les pistes (0 = aucun)
+    int pas = 16;          // 0.7 : pas par mesure (16 = 4/4, 12 = 12/8, 6 = 6/8, 20 = 5/4, 14 = 7/8, 18 = 9/8, 10 = 5/8)
+    int longueur[nbPistes] {}; // longueur de chaque piste en pas (0 = la mesure) : polymetrie
     int forme = 0;         // 0 AABA, 1 AAAB, 2 ABAB, 3 AABB, 4 AAAA
     uint32_t graine = 1;
     int decalage[nbPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
 };
+
+/** Editions 0.2-0.6 -> actuelles (les 16 pas en tete de chaque piste). */
+inline void convertir (const Editions06& a, Editions& b) noexcept
+{
+    b = Editions {};
+    for (int ab = 0; ab < 2; ++ab)
+        for (int v = 0; v < nbPistes; ++v)
+            for (int s = 0; s < 16; ++s)
+            {
+                b.def[ab][v][s] = a.def[ab][v][s];
+                b.pas[ab][v][s] = a.pas[ab][v][s];
+                b.fige[ab][v][s] = a.fige[ab][v][s];
+            }
+    for (int v = 0; v < nbPistes; ++v)
+        b.verrou[v] = a.verrou[v];
+    b.fillVerrou = a.fillVerrou;
+    b.fillSd = a.fillSd;
+    b.fillTy = a.fillTy;
+    b.varVerrou = a.varVerrou;
+    b.groove = a.groove;
+    b.grooveNotes = a.grooveNotes;
+    for (int s = 0; s < 16; ++s)
+    {
+        b.grooveVel[s] = a.grooveVel[s];
+        b.grooveDecal[s] = a.grooveDecal[s];
+    }
+    b.grooveDose = a.grooveDose;
+    for (int i = 0; i < 48; ++i)
+        b.grooveNom[i] = a.grooveNom[i];
+}
 
 inline const char* formeTexte (int f) noexcept
 {

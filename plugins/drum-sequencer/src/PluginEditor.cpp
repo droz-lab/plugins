@@ -136,9 +136,19 @@ juce::Rectangle<float> Grille::rectCase (juce::Rectangle<int> zone, int v, int s
 {
     const auto l = ligne (zone, v);
     const int x0 = zone.getX() + largeurNoms, largeur = zone.getRight() - 6 - x0;
-    const float pasW = (largeur - 3 * 6.0f) / 16.0f;
-    const float x = x0 + s * pasW + (s / 4) * 6.0f;
+    const int cols = colonnes(), bt = dds::pasParTemps (vu.pas);
+    const int espaces = (cols - 1) / bt; // un petit espace entre les temps
+    const float pasW = (largeur - espaces * 6.0f) / cols;
+    const float x = x0 + s * pasW + (s / bt) * 6.0f;
     return { x + 2.0f, l.getY() + 2.0f, pasW - 4.0f, l.getHeight() - 4.0f };
+}
+
+int Grille::colonnes() const noexcept
+{
+    int c = vu.pas;
+    for (int v = 0; v < dds::nbPistes; ++v)
+        c = std::max (c, longueur (v));
+    return juce::jlimit (2, dds::maxPas, c);
 }
 
 juce::Rectangle<int> Grille::boutonVerrou (juce::Rectangle<int> zone, int v) const
@@ -157,6 +167,34 @@ juce::Rectangle<int> Grille::boutonDe (juce::Rectangle<int> zone, int v) const
     return boutonVerrou (zone, v).translated (-56, 0);
 }
 
+juce::Rectangle<int> Grille::boutonReglages (juce::Rectangle<int> zone, int v) const
+{
+    return boutonVerrou (zone, v).translated (-84, 0);
+}
+
+void Grille::menuPiste (int v)
+{
+    // engrenage : reglages de la piste (longueur = polymetrie)
+    juce::PopupMenu m, lg;
+    const int actuelle = processor.longueurPiste (v), N = vu.pas;
+    lg.addItem (1000, fr ("La mesure (") + juce::String (N) + fr (" pas)"), true, actuelle == 0);
+    for (int n : { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 21, 24, 28, 32 })
+        if (n != N)
+            lg.addItem (1000 + n, juce::String (n) + " pas", true, actuelle == n);
+    m.addSectionHeader (ddsui::nomPiste (kit, v));
+    m.addSubMenu (fr ("Longueur (polymétrie)"), lg);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
+                         localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v))),
+                     [this, v] (int r) {
+                         if (r >= 1000)
+                         {
+                             processor.reglerLongueur (v, r - 1000);
+                             calculer();
+                             repaint();
+                         }
+                     });
+}
+
 bool Grille::caseSous (juce::Point<int> p, int& v, int& s) const
 {
     const auto zone = getLocalBounds().reduced (1);
@@ -165,7 +203,7 @@ bool Grille::caseSous (juce::Point<int> p, int& v, int& s) const
         const auto l = ligne (zone, vv);
         if (p.y < l.getY() || p.y >= l.getBottom())
             continue;
-        for (int ss = 0; ss < 16; ++ss)
+        for (int ss = 0; ss < longueur (vv); ++ss)
             if (rectCase (zone, vv, ss).expanded (3.0f, 2.0f).contains (p.toFloat()))
             {
                 v = vv;
@@ -184,9 +222,11 @@ juce::String Grille::getTooltip()
     {
         if (boutonMuet (zone, v).contains (p))
             return fr ("Couper la piste (rien n'est envoyé en MIDI).");
+        if (boutonReglages (zone, v).contains (p))
+            return fr ("Réglages de la piste : longueur (polymétrie : la piste tourne sur son propre nombre de pas).");
         if (boutonDe (zone, v).contains (p))
             return fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
-        if (ligne (zone, v).withWidth (largeurNoms - 94).contains (p))
+        if (ligne (zone, v).withWidth (largeurNoms - 122).contains (p))
             return fr ("Glisser le nom de la piste dans le DAW : son clip MIDI (le cycle, avec variations et fills).");
         if (boutonVerrou (zone, v).contains (p))
             return fr ("Verrouiller : la piste garde exactement ce qu'elle joue. Mutation, style, variations et fills ne la touchent plus.");
@@ -235,6 +275,11 @@ void Grille::mouseDown (const juce::MouseEvent& e)
             repaint();
             return;
         }
+        if (boutonReglages (zone, v).contains (e.getPosition()))
+        {
+            menuPiste (v);
+            return;
+        }
         if (boutonDe (zone, v).contains (e.getPosition()))
         {
             processor.tirerPiste (v);
@@ -253,7 +298,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
 
     pisteTiree = -1;
     for (int pv = 0; pv < dds::nbPistes; ++pv)
-        if (ligne (zone, pv).withWidth (largeurNoms - 94).contains (e.getPosition()))
+        if (ligne (zone, pv).withWidth (largeurNoms - 122).contains (e.getPosition()))
             pisteTiree = pv; // glisser le nom : le clip de la piste
     if (pisteTiree >= 0)
         return;
@@ -327,7 +372,7 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
         return;
     const auto zone = getLocalBounds().reduced (1);
     int s = -1;
-    for (int ss = 0; ss < 16; ++ss)
+    for (int ss = 0; ss < longueur (gv); ++ss)
     {
         const auto c = rectCase (zone, gv, ss).expanded (3.0f, 0.0f);
         if (e.position.x >= c.getX() && e.position.x < c.getRight())
@@ -458,13 +503,39 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.fillRoundedRectangle ((float) l.getX() + 6, (float) l.getCentreY() - 9.0f, 3.0f, 18.0f, 1.5f);
         g.setColour (muet ? colours::dim : colours::text);
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (ddsui::nomPiste (kit, v), l.getX() + 16, l.getY(), largeurNoms - 16 - 94, l.getHeight(), juce::Justification::centredLeft, true);
+        g.drawText (ddsui::nomPiste (kit, v), l.getX() + 16, l.getY(), largeurNoms - 16 - 122, l.getHeight(), juce::Justification::centredLeft, true);
         const auto bm = boutonMuet (zone, v).toFloat(), bv = boutonVerrou (zone, v).toFloat();
         fondBouton (g, bm, muet, bm.contains (souris.toFloat()));
         g.setColour (muet ? juce::Colours::white : colours::dim);
         g.setFont (droz::ui::caps (9.5f));
         g.drawText ("M", bm, juce::Justification::centred);
         fondBouton (g, bv, verrou, bv.contains (souris.toFloat()));
+        {
+            // engrenage, avec la longueur quand elle differe de la mesure
+            const auto br = boutonReglages (zone, v).toFloat();
+            const bool poly = processor.longueurPiste (v) != 0;
+            fondBouton (g, br, poly, br.contains (souris.toFloat()));
+            if (poly)
+            {
+                g.setColour (juce::Colours::white);
+                g.setFont (droz::ui::caps (9.0f));
+                g.drawText (juce::String (processor.longueurPiste (v)), br, juce::Justification::centred);
+            }
+            else
+            {
+                juce::Path p;
+                for (int i = 0; i < 8; ++i)
+                {
+                    p.addRectangle (-1.2f, -5.5f, 2.4f, 2.6f);
+                    p.applyTransform (juce::AffineTransform::rotation (juce::MathConstants<float>::twoPi / 8.0f));
+                }
+                p.addEllipse (-3.8f, -3.8f, 7.6f, 7.6f);
+                g.setColour (colours::dim);
+                g.fillPath (p, juce::AffineTransform::translation (br.getCentre()));
+                g.setColour (colours::panel);
+                g.fillEllipse (br.getCentreX() - 1.6f, br.getCentreY() - 1.6f, 3.2f, 3.2f);
+            }
+        }
         if (! verrou)
         {
             const auto bd = boutonDe (zone, v).toFloat();
@@ -480,22 +551,35 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         dessinerCadenas (g, bv.withSizeKeepingCentre (12.0f, 12.0f), verrou, verrou ? juce::Colours::white : colours::dim);
 
         const float alphaPiste = muet ? 0.35f : 1.0f;
-        for (int s = 0; s < 16; ++s)
+        const int N = r.pas, bt = dds::pasParTemps (N), lenP = longueur (v), cols = colonnes();
+        for (int s = 0; s < cols; ++s)
         {
             const auto c = rectCase (zone, v, s);
-            g.setColour ((s / 4) % 2 == 1 ? pal::cellQ : pal::cell);
+            if (s >= lenP)
+            {
+                // au-dela de la longueur de la piste : rien (la piste reboucle plus tot)
+                g.setColour (pal::cell.withAlpha (0.35f));
+                g.fillRoundedRectangle (c, 4.0f);
+                continue;
+            }
+            g.setColour (s >= N ? pal::cellQ.brighter (0.06f) : ((s / bt) % 2 == 1 ? pal::cellQ : pal::cell));
             g.fillRoundedRectangle (c, 4.0f);
             const bool survole = v == survolV && s == survolS && ! verrou;
-            g.setColour (survole ? pal::survol : pal::cellLine);
+            g.setColour (survole ? pal::survol : (s >= N ? pal::bouton : pal::cellLine));
             g.drawRoundedRectangle (c.reduced (0.5f), 4.0f, 1.0f);
 
-            const auto cs = dds::caseJouee (r, kit, cq, *A, *B, bar, s, v, ! verrou, fillsOn && ! verrou);
+            // calques (variations, fills) : sur les pistes a la longueur de la mesure ; les autres montrent leur motif
+            const bool aMesure = lenP == N;
             const int partie = dds::partieDe (r.forme, ((bar % 4) + 4) % 4) == 'B' ? 1 : 0;
             const auto& b0 = (partie == 1 ? *B : *A).pistes[v].pas[s];
+            dds::Case cs { b0, dds::Origine::base };
+            if (aMesure)
+                cs = dds::caseJouee (r, kit, cq, *A, *B, bar, s, v, ! verrou, fillsOn && ! verrou);
             const bool calque = cs.origine != dds::Origine::base
                                 && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
             const auto colCalque = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
-            const bool tete = memeMesure && s == pj;
+            const bool tete = aMesure ? (memeMesure && s == pj)
+                                      : (joue && mj >= 0 && pj >= 0 && s == static_cast<int> ((static_cast<int64_t> (mj) * N + pj) % lenP));
 
             if (! calque)
             {
@@ -1020,7 +1104,7 @@ void TuileExport::paint (juce::Graphics& g)
             rangs.push_back (n.piste);
     std::sort (rangs.begin(), rangs.end());
     const double L = processor.longueurExport (options);
-    const int mesures = juce::roundToInt (L / 4.0);
+    const int mesures = juce::jmax (1, juce::roundToInt (L * processor.vitesse() / processor.mesurePpq()));
     g.setColour (juce::Colour (0xff262a30));
     for (int b = 1; b < mesures; ++b)
         g.fillRect (zone.getX() + zone.getWidth() * b / mesures, zone.getY(), 1.0f, zone.getHeight());
@@ -1774,6 +1858,11 @@ Contenu::Contenu (PluginProcessor& p)
             changerTaille (P[i]);
     };
     addAndMakeVisible (tailleBox);
+    mesureBox.addItemList ({ "4/4", "12/8 ternaire", "6/8 ternaire", "5/4", "7/8", "9/8", "5/8" }, 1);
+    mesureBox.setTooltip (fr ("Mesure : 4/4, mesures ternaires (12/8, 6/8 : le temps est divisé en 3, triolets) ou impaires (5/4, 7/8, 9/8, 5/8). "
+                              "Les styles en 4/4 sont convertis. Chaque piste peut aussi avoir sa propre longueur (engrenage)."));
+    mesureAttachment = std::make_unique<ComboAttachment> (processor.apvts, "mesure", mesureBox);
+    addAndMakeVisible (mesureBox);
     prefsB.setTooltip (fr ("Préférences : sortie MIDI (canal) et son d'écoute."));
     prefsB.onClick = [this] {
         panneauPrefs.setVisible (! panneauPrefs.isVisible());
@@ -2095,6 +2184,7 @@ void Contenu::resized()
     annulerB.setBounds (gaucheX + 338, 56, 30, metrics::row);
     retablirB.setBounds (gaucheX + 372, 56, 30, metrics::row);
     tailleBox.setBounds (W - 16 - 76, 56, 76, metrics::row);
+    mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
     panneauPrefs.setBounds (W - 16 - 320, 86, 320, 150);

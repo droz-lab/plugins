@@ -99,6 +99,8 @@ constexpr uint32_t empreintesArc[] = {
 
 constexpr uint32_t empreintesJeu[] = { 0xc1a13d6du, 0x4a696c06u, 0x72a854c8u, 0xec2306f5u, 0xe20aa7dcu, 0x01479ecfu, 0xabed4cc8u, 0x1c0d09a5u, 0x07095fb0u, 0x43086161u, 0xa463be6eu, 0x5536ddddu, 0x871c4d9au, 0x654758feu, 0xd9675ec2u, 0x99875889u, 0x307b1bf4u, 0x52c18c0au, 0xb58eb010u, 0x767af01fu, 0x68417601u, 0x8844becbu, 0xdbac2698u, 0x5766822bu, 0x1929bb58u, 0x86c4b066u, 0x1d49686au, 0x2d4af72cu, 0xf024060cu, 0xa65cae8cu, 0x2b454f60u, 0x2452ee5fu, 0xf5ddd693u, 0xa510ced4u, 0xd2255e5du, 0xa15bebd9u };
 
+constexpr uint32_t empreintesMesures[] = { 0x4cfa1073u, 0x8e220e87u, 0x93a8ec12u, 0x2f23aebdu, 0xc23c04f8u, 0xd3b210d0u, 0x94d61b26u, 0x30e6a76bu, 0x47db9ee4u, 0xf05a4d1au, 0xa8d0a61eu, 0xe8cba5a7u, 0xa95200fcu, 0x53be6025u, 0x0617f54au, 0x80c03c4au, 0x01aa073cu, 0xe61c92edu, 0xb5a3c362u, 0x5a9fa824u, 0xeb009746u, 0x9a5f9134u, 0x8fe9c2b4u, 0x51f9d3abu, 0xf45b69e5u, 0x653de5b6u, 0x0f2e2583u, 0x26b1007au, 0xc533f3ceu, 0xf5644db8u, 0x4a0dd209u, 0xcddc06aeu, 0x4fc258a7u, 0x1445bcd4u, 0x778419e5u, 0x014c5c5du, 0xa837d3feu, 0x595dc9e0u, 0xd22c35a1u, 0x4c725ec8u, 0x32f2394bu, 0xf27eb8cdu, 0x10b3e739u, 0x35969b85u, 0x9c05ca08u, 0x0ea3ca4bu, 0x2beb663eu, 0x5c0c22b9u, 0x1f9cbc00u, 0xebbf2a64u, 0x81a4519du, 0x88ab5834u, 0xb744387au, 0x74db92dfu, 0xeffd5fd8u, 0x4c26aaf8u, 0xbf73cc92u, 0xb1a67193u, 0x3f04a5f4u, 0xc445d257u, 0x4e3ef40eu, 0x3df27d8eu, 0x91eacb9bu, 0xc0b6bad7u };
+
 std::string jouerArc (const dds::Reglages& r, const dds::Calques& cq, int mesures)
 {
     dds::Motif a, b;
@@ -326,6 +328,54 @@ int main()
                 faux += fnv (jouerArc (r, cq, 12)) != empreintesJeu[k];
             }
         verifier (faux == 0, "onglet Jeu identique au prototype", std::to_string (36 - faux) + " reglages sur 36");
+    }
+
+    // Mesures impaires, ternaire et polymetrie : identiques au prototype.
+    {
+        const char* styles[] = { "Trap", "House", "Techno", "Rock", "Dubstep", "Drum & bass", "Boom bap", "Afro house" };
+        static constexpr int Ns[] = { 12, 6, 20, 14, 18, 10, 16, 16 };
+        int faux = 0, k = 0;
+        for (const char* nom : styles)
+            for (int cfg = 0; cfg < 8; ++cfg, ++k)
+            {
+                dds::Reglages r;
+                for (int i = 0; i < nb; ++i)
+                    if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+                        r.style = i;
+                r.graine = 77;
+                r.pas = Ns[cfg];
+                dds::Calques cq;
+                if (cfg == 6)
+                {
+                    r.longueur[5] = 12;
+                    r.longueur[9] = 6;
+                    r.longueur[10] = 10;
+                    r.longueur[11] = 14;
+                }
+                if (cfg == 7)
+                {
+                    r.longueur[4] = 8;
+                    r.longueur[8] = 24;
+                    r.longueur[2] = 32;
+                    cq.longueurFill = 16;
+                }
+                dds::Motif a, b;
+                dds::generer (r, a, b);
+                const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+                std::string t;
+                for (int bar = 0; bar < 8; ++bar)
+                    for (int v = 0; v < dds::nbPistes; ++v)
+                    {
+                        for (int s = 0; s < r.pas; ++s)
+                        {
+                            const auto c = dds::caseJouee (r, kit, cq, a, b, bar, s, v);
+                            t += c.x.on ? " " + std::to_string (c.x.vel) + "/" + std::to_string (c.x.roll) + (c.x.span > 1 ? "s" : "") : std::string (" .");
+                        }
+                        t += "\n";
+                    }
+                faux += fnv (t) != empreintesMesures[k];
+            }
+        verifier (faux == 0, "mesures impaires, ternaire et polymetrie identiques au prototype", std::to_string (64 - faux) + " reglages sur 64");
     }
 
     // 6. Fills : chaque fill est un nouveau break (deux passages de la mesure 4 different le plus souvent).

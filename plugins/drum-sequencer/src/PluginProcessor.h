@@ -18,10 +18,17 @@ enum Valeur : int
     vFills, vLongueurFill, vVar1, vFill1 = vVar1 + 4, vMuet1 = vFill1 + 4,
     vArc = vMuet1 + nbPistes, vArcForme, vArcProfondeur, // 0.4 : ajoutes a la fin (les memoires 0.2-0.3 se relisent)
     vDialogue, vTypeFill, vVarChangent,                    // 0.6
+    vMesure,                                               // 0.7
     nbValeurs,
     nbValeurs03 = vArc,     // nombre de valeurs avant la 0.4
-    nbValeurs05 = vDialogue // nombre de valeurs avant la 0.6
+    nbValeurs05 = vDialogue, // nombre de valeurs avant la 0.6
+    nbValeurs06 = vMesure    // nombre de valeurs avant la 0.7
 };
+
+/** Mesures proposees : pas par mesure (4/4, 12/8, 6/8, 5/4, 7/8, 9/8, 5/8). Ternaire : un pas = un tiers de noire. */
+inline constexpr int pasDesMesures[] = { 16, 12, 6, 20, 14, 18, 10 };
+inline int pasDeMesure (float val) noexcept { return pasDesMesures[val < 0.0f ? 0 : (val > 6.0f ? 6 : static_cast<int> (val))]; }
+inline double dureePas (int N) noexcept { return ternaire (N) ? 1.0 / 3.0 : 0.25; }
 
 /** Un pattern complet : valeurs des parametres, mutations par piste, pas ecrits a la main et verrous. */
 struct Instantane
@@ -31,7 +38,7 @@ struct Instantane
     Editions ed {};
 };
 
-Reglages reglagesDe (const float* val, const int32_t* decalage) noexcept;
+Reglages reglagesDe (const float* val, const int32_t* decalage, const Editions* ed = nullptr) noexcept;
 /** Relit un instantane range par une version plus ancienne (taille differente) ; false si illisible. */
 bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept;
 Calques calquesDe (const float* val) noexcept;
@@ -142,7 +149,13 @@ public:
         int piste, note, vel;
     };
     std::vector<NoteExport> notesExport (const OptionsExport&) const;
-    double longueurExport (const OptionsExport& o) const { return (o.partie >= 0 ? 4.0 : 16.0 * o.cycles) / facteurExport (o); }
+    double longueurExport (const OptionsExport& o) const { return mesurePpq() * (o.partie >= 0 ? 1.0 : 4.0 * o.cycles) / facteurExport (o); }
+    /** Pas par mesure et duree d'une mesure en noires (4/4 : 16 pas, 4 noires ; 12/8 : 12 triolets, 4 noires ; 7/8 : 14 pas, 3,5 noires). */
+    int pasParMesure() const noexcept { return dds::pasDeMesure (apvts.getRawParameterValue ("mesure")->load()); }
+    double mesurePpq() const noexcept { return pasParMesure() * dds::dureePas (pasParMesure()); }
+    /** Longueur d'une piste (0 = la mesure) et changement (fil de l'interface, une etape d'annulation). */
+    int longueurPiste (int v) const noexcept { return editionsUI.longueur[v]; }
+    void reglerLongueur (int v, int pas);
     /** Vitesse ×½ / ×1 / ×2 (half-time, double-time) : le motif avance plus lentement ou plus vite que le DAW. */
     double vitesse() const noexcept;
     double tempoExport (const OptionsExport& o) const;
@@ -231,6 +244,8 @@ private:
         dds::Kit kit;
         dds::Motif a, b;
         dds::CacheArc arc; // motifs deplaces par l'arc, calcules a la demande
+        int N = 16;        // pas par mesure
+        double p = 0.25;   // duree d'un pas en noires
         void calculer() noexcept;
     };
     std::array<Jeu, 3> jeux;
@@ -238,7 +253,7 @@ private:
     Jeu* avant = &jeux[1];
     Jeu* prochain = &jeux[2];
     bool avantActif = false, prochainActif = false, forcage = false;
-    int64_t nBascule = 0;
+    double ppqBascule = 0.0; // position de la bascule (en noires du motif)
     int memoireProchaine = -1;
     uint32_t versionEditionsLue = 0, versionAttenteLue = 0;
     float valParams[dds::nbValeurs] {};

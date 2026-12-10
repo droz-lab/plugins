@@ -40,11 +40,17 @@ inline double borne (double x, double a, double b) noexcept { return x < a ? a :
 inline uint8_t vel127 (double x) noexcept { return static_cast<uint8_t> (arrondi (borne (x, 1.0, 127.0))); }
 inline int entier (double x) noexcept { return static_cast<int> (std::floor (x)); }
 
-/** Hierarchie metrique (Longuet-Higgins et Lee) sur 16 pas : 0 = le plus fort. */
-inline int poidsMetrique (int s) noexcept
+/** Mesures ternaires (12/8, 6/8) : temps divise en 3. */
+inline bool ternaire (int N) noexcept { return N == 12 || N == 6; }
+/** BT du prototype : pas par temps. */
+inline int pasParTemps (int N) noexcept { return ternaire (N) ? 3 : 4; }
+
+/** Hierarchie metrique (Longuet-Higgins et Lee) : 0 = le plus fort (MW du prototype, W12 en ternaire). */
+inline int poidsMetrique (int s, int N = 16) noexcept
 {
     static constexpr int W16[16] = { 0, 4, 3, 4, 2, 4, 3, 4, 1, 4, 3, 4, 2, 4, 3, 4 };
-    return W16[((s % 16) + 16) % 16];
+    static constexpr int W12[12] = { 0, 3, 3, 2, 3, 3, 1, 3, 3, 2, 3, 3 };
+    return ternaire (N) ? W12[((s % 12) + 12) % 12] : W16[((s % 16) + 16) % 16];
 }
 
 /** Rythme euclidien (Toussaint) : k coups sur n pas, rotation r. */
@@ -67,6 +73,48 @@ inline char caractere (const char* str, int s) noexcept
 {
     const int L = static_cast<int> (std::strlen (str));
     return L > 0 ? str[s % L] : '.';
+}
+
+/** cch du prototype : une cellule de 16 pas lue en N pas (ternaire : 4 doubles-croches -> 3 croches de triolet). */
+inline char cch (const char* str, int s, int N) noexcept
+{
+    const int L = static_cast<int> (std::strlen (str));
+    if (L == 0)
+        return '.';
+    if (L == N)
+        return s < L ? str[s] : '.';
+    if (L == 16 && ternaire (N))
+    {
+        const int t = s % N, i = (t / 3) % 4, j = t % 3;
+        if (j < 2)
+            return str[4 * i + j];
+        return str[4 * i + 2] != '.' ? str[4 * i + 2] : str[4 * i + 3];
+    }
+    return str[s % L];
+}
+
+/** PI du prototype (kick et caisse) : comme cch, mais un coup ('x') sur la 3e ou 4e double-croche tombe sur la 3e croche. */
+inline char pi (const char* str, int s, int N) noexcept
+{
+    const int L = static_cast<int> (std::strlen (str));
+    if (L == 0)
+        return '.';
+    if (L == N)
+        return str[s % N];
+    if (L == 16 && ternaire (N))
+    {
+        const int t = s % N, i = t / 3, j = t % 3;
+        if (j < 2)
+            return str[4 * i + j];
+        const char c = str[4 * i + 2], d = str[4 * i + 3];
+        if (c == 'x' || d == 'x')
+            return 'x';
+        if (c == '.')
+            return d;
+        const int a = (c >= '0' && c <= '9') ? c - '0' : 0, b = (d >= '0' && d <= '9') ? d - '0' : 0;
+        return static_cast<char> ('0' + std::max (a, b));
+    }
+    return str[s % L];
 }
 
 inline Pas note (double vel, uint8_t prob = 100, uint8_t ecart = 4, uint8_t roll = 1) noexcept
@@ -288,6 +336,8 @@ public:
         c = isB ? std::fmin (1.0, r.complexite + fB[f][1]) : r.complexite;
         ec = 0.5;
         seed = static_cast<int64_t> (r.graine);
+        N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16;
+        bt = pasParTemps (N);
     }
 
     void generer (Motif& out) noexcept
@@ -329,11 +379,16 @@ private:
     const Editions* ed = nullptr;
     double d = 0.5, c = 0.4, e = 0.5, sym = 0.6, ec = 0.5;
     int64_t seed = 1;
-    static constexpr int N = 16;
+    int N = 16, bt = 4;
     Motif* o = nullptr;
     bool Kh[maxPas] {}, Sh[maxPas] {};
 
     Pas* L (int v) noexcept { return o->pistes[v].pas; }
+    /** Longueur de la piste (polymetrie) : la mesure par defaut. */
+    int lenV (int v) const noexcept { return (R.longueur[v] >= 2 && R.longueur[v] <= maxPas) ? R.longueur[v] : N; }
+    /** out[v][s] du prototype : rien au-dela de la longueur de la piste. */
+    bool on (int v, int s) noexcept { return s >= 0 && s < lenV (v) && L (v)[s].on; }
+    const Pas* at (int v, int s) noexcept { return on (v, s) ? &L (v)[s] : nullptr; }
     bool verrou (int v) const noexcept { return ed != nullptr && ed->verrou[v]; }
     /** Pas libre : ni piste verrouillee, ni pas ecrit a la main (les passes ne le touchent pas). */
     bool libre (int v, int s) const noexcept { return ed == nullptr || (! ed->verrou[v] && ed->def[isB ? 1 : 0][v][s] == 0); }
@@ -344,10 +399,11 @@ private:
             return;
         const int ab = isB ? 1 : 0;
         Pas* lane = L (v);
+        const int len = lenV (v);
         if (ed->verrou[v])
-            for (int s = 0; s < N; ++s)
+            for (int s = 0; s < len; ++s)
                 lane[s] = ed->fige[ab][v][s];
-        for (int s = 0; s < N; ++s)
+        for (int s = 0; s < len; ++s)
             if (ed->def[ab][v][s] != 0)
                 lane[s] = ed->pas[ab][v][s];
     }
@@ -404,9 +460,9 @@ private:
         }
         if (nf < 2)
             return;
-        const int B = 4, nb = (Lm + B - 1) / B, hb = nb >> 1;
-        int dec[16];
-        for (int b = 0; b < nb && b < 16; ++b)
+        const int B = (Lm % 3 == 0 && Lm != 16) ? 3 : 4, nb = (Lm + B - 1) / B, hb = nb >> 1;
+        int dec[maxPas];
+        for (int b = 0; b < nb && b < maxPas; ++b)
         {
             int pick = -1;
             if (b >= hb && hb > 0 && hash (sd, v, b, 531) < sym * 0.8)
@@ -451,7 +507,7 @@ private:
             }
             if (isH && x.span <= 1 && x.roll == 1 && dg <= 6 && hash (sd, v, s, 612) < c * (pulse && ! RL ? 0.05 : 0.22) * (isB ? 1.3 : 1.0))
                 x.roll = hash (sd, v, s, 613) < 0.7 ? 2 : 3;
-            if (isP && ! pulse && dg < 7 && s % 8 != 4 && poidsMetrique (s) <= 3 && hash (sd, v, s, 614) < c * 0.25)
+            if (isP && ! pulse && dg < 7 && s % 8 != 4 && poidsMetrique (s, len) <= 3 && hash (sd, v, s, 614) < c * 0.25)
             {
                 const int t = s - 1;
                 if (t >= 0 && ! lane[t].on && ! (t >= 1 && lane[t - 1].on && lane[t - 1].span > 1))
@@ -528,7 +584,7 @@ private:
         {
             if (saute[s])
                 continue;
-            Pas x = lireNote (caractere (str, s), V (v), e);
+            Pas x = lireNote (cch (str, s, N), V (v), e);
             if (! x.on)
                 continue;
             if (x.vel < 50 && d < 0.3 && x.prob == 100)
@@ -541,7 +597,7 @@ private:
             for (int s = 0; s < len; ++s)
                 if (! lane[s].on && ! saute[s] && hash (sd, v, s, 503) < c * 0.55 * (isB ? 1.3 : 1.0) * (0.4 + d))
                 {
-                    Pas x = lireNote (caractere (orn, s), V (v), e);
+                    Pas x = lireNote (cch (orn, s, N), V (v), e);
                     if (! x.on)
                         continue;
                     x.prob = static_cast<uint8_t> (std::max (60, x.prob - 20));
@@ -563,7 +619,7 @@ private:
     void piste (int v) noexcept
     {
         Pas* lane = L (v);
-        const int len = N;
+        const int len = lenV (v);
         const int64_t sd = sdPiste (v);
         const int hN = N >> 1;
         const auto Rr = [&] (int s, int k) {
@@ -594,7 +650,7 @@ private:
             }
             for (int s = 0; s < len; ++s)
             {
-                if (caractere (kp, s) == 'x')
+                if (pi (kp, s, N) == 'x')
                     lane[s] = note (V (v) * (0.85 + 0.2 * e) + (s % 4 == 0 ? 6 : 0));
                 else if (v == 0 && ! (c < 0.85)
                          && (st.quatre ? (s % 4 == 3 && c > 0.6 && Rr (s, 1) < (c - 0.6) * 0.25 * d)
@@ -650,7 +706,7 @@ private:
         Pas* sn = L (2);
         Pas* cl = L (ci);
         int P[maxPas], np = 0;
-        for (int s = 0; s < N; ++s)
+        for (int s = 0; s < std::min (lenV (2), lenV (ci)); ++s)
             if ((sn[s].on && sn[s].prob >= 100 && sn[s].vel >= 88) || (cl[s].on && cl[s].vel >= 95))
                 P[np++] = s;
         if (np == 0)
@@ -675,7 +731,8 @@ private:
         Pas* l5 = L (5);
         const Pas* h1 = L (4);
         const Pas* oh = L (6);
-        const int len = N, Vh = V (5), ab = isB ? 1 : 0;
+        const int len = lenV (5), Vh = V (5), ab = isB ? 1 : 0;
+        const int lh1 = lenV (4), loh = lenV (6);
         bool any = false;
         for (int s = 0; s < len; ++s)
             any = any || l5[s].on;
@@ -689,21 +746,21 @@ private:
         const char* mode = M.liste[entier (hash (seed, ab, 722) * M.nb)];
         const auto Rh = [&] (int s, int k) { return hash (seed, ab + 2, s, k); };
         const auto at = [&] (int s, double vf, int pr = 100, int roll = 1) {
-            if (s >= 0 && s < len && ! oh[s].on && ! l5[s].on)
+            if (s >= 0 && s < len && ! oh[s % loh].on && ! l5[s].on)
                 l5[s] = note (Vh * vf * (0.8 + 0.4 * e), static_cast<uint8_t> (pr), 6, static_cast<uint8_t> (roll));
         };
         const auto is = [&] (const char* m) { return std::strcmp (mode, m) == 0; };
         if (is ("contre"))
             for (int s = 0; s < len; ++s)
             {
-                if (! h1[s].on && Rh (s, 1) < 0.25 + 0.6 * d)
+                if (! h1[s % lh1].on && Rh (s, 1) < 0.25 + 0.6 * d)
                     at (s, 0.45 + 0.15 * Rh (s, 2), Rh (s, 3) < c ? 75 : 100);
             }
         if (is ("echo"))
         {
             const int sh = 1 + entier (Rh (0, 4) * 3);
             for (int s = 0; s < len; ++s)
-                if (h1[s].on && Rh (s, 5) < 0.4 + 0.5 * d)
+                if (h1[s % lh1].on && Rh (s, 5) < 0.4 + 0.5 * d)
                     at ((s + sh) % len, 0.5);
         }
         if (is ("poly3") || is ("poly5"))
@@ -714,18 +771,22 @@ private:
         }
         if (is ("rafale"))
         {
-            static constexpr int P[] = { 3, 7, 11, 15 };
+            static constexpr int P4[] = { 3, 7, 11, 15 }, P3[] = { 2, 5, 8, 11 };
             static constexpr int RO[] = { 2, 3, 4 };
-            for (int s : P)
+            for (int s : (bt == 3 ? P3 : P4))
                 if (Rh (s, 7) < 0.3 + 0.6 * c)
                     at (s, 0.6, 100, RO[entier (Rh (s, 8) * 3)]);
         }
         if (is ("accent"))
         {
-            static constexpr int C[] = { 1, 3, 5, 6, 9, 10, 11, 13, 14 };
+            static constexpr int C0[] = { 1, 3, 5, 6, 9, 10, 11, 13, 14 };
+            int C[9], nc = 0;
+            for (int q : C0)
+                if (q < len)
+                    C[nc++] = q;
             const int n = 2 + entier (d * 4);
-            for (int j = 0; j < n; ++j)
-                at (C[entier (Rh (j, 9) * 9)], 0.85);
+            for (int j = 0; j < n && nc > 0; ++j)
+                at (C[entier (Rh (j, 9) * nc)], 0.85);
         }
         if (is ("nappe"))
         {
@@ -735,12 +796,12 @@ private:
         }
         if (is ("lineaire"))
             for (int s = 0; s < len; ++s)
-                if (! (L (0)[s].on || L (2)[s].on || h1[s].on || L (3)[s].on) && Rh (s, 13) < 0.35 + 0.45 * d)
+                if (! (on (0, s % N) || on (2, s % N) || h1[s % lh1].on || on (3, s % N)) && Rh (s, 13) < 0.35 + 0.45 * d)
                     at (s, s % 2 ? 0.45 : 0.6);
         if (is ("eucl"))
         {
             static constexpr int K[] = { 5, 7, 9 };
-            const int n = 16, k = K[entier (Rh (0, 14) * 3)] % n, rot = entier (Rh (0, 15) * n);
+            const int n = len % 3 == 0 ? 12 : 16, k = K[entier (Rh (0, 14) * 3)] % n, rot = entier (Rh (0, 15) * n);
             for (int s = 0; s < len; ++s)
                 if (euclide (k, n, rot, s % n))
                     at (s, s % 4 == 0 ? 0.8 : 0.55);
@@ -749,7 +810,7 @@ private:
         {
             const int hl = len >> 1;
             for (int s = 0; s < hl; ++s)
-                if (h1[s].on)
+                if (h1[s % lh1].on)
                     at (s + hl + (Rh (s, 12) < 0.4 ? 1 : 0), 0.6);
         }
     }
@@ -757,19 +818,18 @@ private:
     // kick : anticipations (Sioros et Guedes) ; complexite basse = on desyncope
     void anticipations() noexcept
     {
-        if (st.quatre || st.kickFixe)
+        if (st.quatre || st.kickFixe || N != 16)
             return;
         Pas* k = L (0);
-        const Pas* sn = L (2);
-        const int len = N, na = arrondi (c * c * 2.5 + (isB ? 0.4 : 0.0));
+        const int len = lenV (0), na = arrondi (c * c * 2.5 + (isB ? 0.4 : 0.0));
         int done = 0;
         for (int j = 0; j < 12 && done < na; ++j)
         {
             const int s = 1 + entier (hash (seed, j, 761 + (isB ? 1 : 0)) * (len - 1));
-            if (! k[s].on || poidsMetrique (s) > 3 || (s % 4 == 0 && s % 8 == 0))
+            if (! k[s].on || poidsMetrique (s, N) > 3 || (s % 4 == 0 && s % 8 == 0))
                 continue;
             const int t = s - (hash (seed, j, 762) < 0.6 ? 1 : 2);
-            if (t < 1 || poidsMetrique (t) <= poidsMetrique (s) || k[t].on || (t + 1 < s && k[t + 1].on) || (sn[t].on && sn[t].prob >= 100))
+            if (t < 1 || poidsMetrique (t, N) <= poidsMetrique (s, N) || k[t].on || (t + 1 < s && k[t + 1].on) || (on (2, t) && L (2)[t].prob >= 100))
                 continue;
             k[t] = k[s];
             k[s] = Pas {};
@@ -777,7 +837,7 @@ private:
         }
         if (c < 0.25)
             for (int s = 1; s < len - 1; ++s)
-                if (k[s].on && poidsMetrique (s) == 4 && ! k[s + 1].on && ! (sn[s + 1].on && sn[s + 1].prob >= 100) && hash (seed, s, 763) < 0.5)
+                if (k[s].on && poidsMetrique (s, N) == 4 && ! k[s + 1].on && ! (on (2, s + 1) && L (2)[s + 1].prob >= 100) && hash (seed, s, 763) < 0.5)
                 {
                     k[s + 1] = k[s];
                     k[s] = Pas {};
@@ -795,21 +855,23 @@ private:
             Pas* ln = L (v);
             if (verrou (v) || st.timeline[v] || c < 0.3 || hash (seed, v, 771 + (isB ? 1 : 0)) >= 0.15 + 0.25 * c)
                 continue;
-            const int len = N;
+            const int len = lenV (v);
             int nh = 0;
             for (int s = 0; s < len; ++s)
                 nh += ln[s].on;
-            if (nh < 2 || nh >= len / 2)
+            if (nh < 2 || nh >= len / 2.0)
                 continue;
-            const int n = 16;
-            int kk = 3;
-            for (int q : { 5, 7 })
-                if (std::abs (q - nh) < std::abs (kk - nh))
+            const int n = len % 3 == 0 ? 12 : (len >= 16 ? 16 : len);
+            int kk = -1;
+            for (int q : { 3, 5, 7 })
+                if (q < n / 2.0 + 1 && (kk < 0 || std::abs (q - nh) < std::abs (kk - nh)))
                     kk = q;
+            if (kk < 0)
+                continue;
             const int rot = entier (hash (seed, v, 772) * n);
             for (int s = 0; s < len; ++s)
             {
-                if (euclide (kk, n, rot, s % n) && ! (L (0)[s].on && L (0)[s].prob >= 100 && v == 11))
+                if (euclide (kk, n, rot, s % n) && ! (on (0, s) && L (0)[s].prob >= 100 && v == 11))
                     ln[s] = note (V (v) * (s % 4 == 0 ? 0.9 : 0.7) * (0.85 + 0.3 * e), 100, 6);
                 else
                     ln[s] = Pas {};
@@ -824,15 +886,17 @@ private:
         if (c < 0.25)
             return;
         const Pas* sn = L (2);
+        const int lsn = lenV (2);
         for (int v : { 4, 5, 8, 10, 11 })
         {
             if (st.timeline[v] || verrou (v))
                 continue;
             Pas* ln = L (v);
-            for (int s = 1; s < N; ++s)
+            const int len = lenV (v);
+            for (int s = 1; s < len; ++s)
             {
-                const int nx = (s + 1) % N;
-                const bool acc = (sn[nx].on && sn[nx].vel >= 88) || nx == 0;
+                const int nx = (s + 1) % len;
+                const bool acc = (sn[nx % lsn].on && sn[nx % lsn].vel >= 88) || nx == 0;
                 if (acc && ln[s].on && libre (v, s) && ln[s].vel < 100 && hash (seed, v, s, isB ? 821 : 820) < 0.18 + 0.3 * c * (1 - sym * 0.5))
                     ln[s] = Pas {};
             }
@@ -842,12 +906,12 @@ private:
     // extremes des gestes : en bout de course, l'effet doit etre franc
     void extremes() noexcept
     {
-        const int len = N;
         for (int v = 0; v < nbPistes; ++v)
         {
             if (verrou (v))
                 continue;
             Pas* ln = L (v);
+            const int len = lenV (v);
             const bool tl = st.timeline[v];
             const auto free = [&] (int s) { return libre (v, s); };
             if (c < 0.2)
@@ -864,19 +928,17 @@ private:
                             ln[s] = Pas {};
                 if (v >= 8 && ! tl && c < 0.1)
                     for (int s = 0; s < len; ++s)
-                        if (ln[s].on && free (s) && poidsMetrique (s) >= 4 && ln[s].vel < 100)
+                        if (ln[s].on && free (s) && poidsMetrique (s, N) >= 4 && ln[s].vel < 100)
                             ln[s] = Pas {};
             }
             if (v == 0 && c < 0.12 && ! st.quatre && ! st.kickFixe)
             {
-                const Pas* sn = L (2);
-                const Pas* cl = kit.clap >= 0 ? L (kit.clap) : nullptr;
                 for (int s = 1; s < len; ++s)
                 {
                     int nbk = 0;
                     for (int q = 0; q < len; ++q)
                         nbk += ln[q].on;
-                    if (ln[s].on && free (s) && (poidsMetrique (s) >= 4 || (sn[s].on && sn[s].vel >= 80) || (cl != nullptr && cl[s].on && cl[s].vel >= 60)) && nbk > 2)
+                    if (ln[s].on && free (s) && (poidsMetrique (s, N) >= 4 || (on (2, s) && L (2)[s].vel >= 80) || (kit.clap >= 0 && on (kit.clap, s) && L (kit.clap)[s].vel >= 60)) && nbk > 2)
                         ln[s] = Pas {};
                 }
             }
@@ -884,7 +946,7 @@ private:
             {
                 const int lim = d < 0.12 ? 2 : 3;
                 for (int s = 0; s < len; ++s)
-                    if (ln[s].on && free (s) && poidsMetrique (s) > lim && ! (v >= 8 && ln[s].vel >= 105))
+                    if (ln[s].on && free (s) && poidsMetrique (s, N) > lim && ! (v >= 8 && ln[s].vel >= 105))
                         ln[s] = Pas {};
             }
             if (d < 0.12 && v >= 8 && ! tl)
@@ -901,14 +963,14 @@ private:
                     n += ln[s].on;
                 if (n >= 4)
                     for (int s = 0; s < len; ++s)
-                        if (! ln[s].on && free (s) && ! L (6)[s].on && hash (seed, v, s, 781) < (d - 0.85) * 5)
+                        if (! ln[s].on && free (s) && ! L (6)[s % lenV (6)].on && hash (seed, v, s, 781) < (d - 0.85) * 5)
                             ln[s] = note (V (v) * 0.42, 100, 6);
             }
             if (e < 0.15 && v == 6)
                 for (int s = 0; s < len; ++s)
                     if (free (s))
                         ln[s] = Pas {};
-            if (sym >= 0.9 && ! tl && ! (v == 0 && st.quatre) && v != 2 && v != kit.clap)
+            if (sym >= 0.9 && len >= 8 && ! tl && ! (v == 0 && st.quatre) && v != 2 && v != kit.clap)
             {
                 const int hl = len >> 1;
                 for (int s = hl; s < len; ++s)
@@ -917,9 +979,9 @@ private:
                         continue;
                     const Pas y = ln[s - hl];
                     const Pas x = ln[s];
-                    if (v == 0 && y.on && ((L (2)[s].on && L (2)[s].vel >= 80) || (kit.clap >= 0 && L (kit.clap)[s].on && L (kit.clap)[s].vel >= 60)))
+                    if (v == 0 && y.on && ((on (2, s) && L (2)[s].vel >= 80) || (kit.clap >= 0 && on (kit.clap, s) && L (kit.clap)[s].vel >= 60)))
                         continue;
-                    if (! y.on && x.on && (x.vel >= 85 || poidsMetrique (s) <= 1))
+                    if (! y.on && x.on && (x.vel >= 85 || poidsMetrique (s, N) <= 1))
                         continue;
                     ln[s] = y;
                 }
@@ -936,8 +998,8 @@ private:
             if (verrou (v))
                 continue;
             Pas* ln = L (v);
-            for (int s = 0; s < N; ++s)
-                if (ln[s].on && L (6)[s].on && ln[s].span <= 1)
+            for (int s = 0; s < lenV (v); ++s)
+                if (ln[s].on && L (6)[s % lenV (6)].on && ln[s].span <= 1)
                     ln[s] = Pas {};
             fin (v);
         }
@@ -951,28 +1013,29 @@ private:
             if (verrou (v))
                 continue;
             Pas* ln = L (v);
+            const int len = lenV (v);
             int n = 0;
-            for (int s = 0; s < N; ++s)
+            for (int s = 0; s < len; ++s)
                 n += ln[s].on;
             if (n < 6)
                 continue;
             const auto& A = detail::chercher (detail::HACC, st);
             const char* m = A.liste[entier (hash (seed, v, isB ? 1 : 0, 741) * A.nb)];
             const double k = (0.5 + e) * 0.5, ph = hash (seed, v, 742) * 6;
-            for (int s = 0; s < N; ++s)
+            for (int s = 0; s < len; ++s)
             {
                 if (! ln[s].on)
                     continue;
-                const int p = s % 16;
+                const int p = s % (bt * 4), p16 = p % 16;
                 double f;
                 if (std::strcmp (m, "temps") == 0)
-                    f = p % 4 == 0 ? 1 : -0.5;
+                    f = p % bt == 0 ? 1 : -0.5;
                 else if (std::strcmp (m, "contre") == 0)
-                    f = p % 4 == 2 ? 1 : -0.4;
+                    f = p % bt == 2 ? 1 : -0.4;
                 else if (std::strcmp (m, "332") == 0)
-                    f = (p == 0 || p == 3 || p == 6 || p == 8 || p == 11 || p == 14) ? 1 : -0.5;
+                    f = (p16 == 0 || p16 == 3 || p16 == 6 || p16 == 8 || p16 == 11 || p16 == 14) ? 1 : -0.5;
                 else
-                    f = std::sin (p / 16.0 * 3.141592653589793 * 2 + ph);
+                    f = std::sin (p / double (bt * 4) * 3.141592653589793 * 2 + ph);
                 ln[s].vel = vel127 (ln[s].vel * (1 + 0.3 * k * f));
             }
             fin (v);
@@ -985,8 +1048,8 @@ private:
         const double D = R.dialogue;
         if (D <= 0)
             return;
-        const auto ok = [&] (int v, int s) { return s < N && ! st.timeline[v] && libre (v, s); };
-        const auto at = [&] (int v, int s) -> Pas* { return s < N && L (v)[s].on ? &L (v)[s] : nullptr; };
+        const auto ok = [&] (int v, int s) { return s < lenV (v) && ! st.timeline[v] && libre (v, s); };
+        const auto at = [&] (int v, int s) -> Pas* { return on (v, s) ? &L (v)[s] : nullptr; };
         const auto hit = [&] (int v, int s) { const Pas* x = at (v, s); return x != nullptr && x->prob >= 90; };
         const int64_t ab = isB ? 2 : 1;
         for (int s = 0; s < N; ++s)
@@ -1009,7 +1072,7 @@ private:
                     for (int k = 1; k <= 3; ++k)
                     {
                         const int t = s + k;
-                        if (t < N && at (v, t) == nullptr && ! hit (0, t) && ok (v, t))
+                        if (t < lenV (v) && at (v, t) == nullptr && ! hit (0, t) && ok (v, t))
                         {
                             L (v)[t] = *x;
                             L (v)[t].vel = vel127 (x->vel * 0.9);
@@ -1025,7 +1088,13 @@ private:
 };
 
 /** Formes ABAB et AAAB : la premiere moitie de B reprend A (B = une reponse, pas un autre morceau). */
-inline void fusionForme (int forme, const Motif& a, Motif& b, const Editions* ed = nullptr) noexcept
+inline int longueurPiste (const Reglages& r, int v) noexcept
+{
+    const int N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16;
+    return (r.longueur[v] >= 2 && r.longueur[v] <= maxPas) ? r.longueur[v] : N;
+}
+
+inline void fusionForme (const Reglages& r, int forme, const Motif& a, Motif& b, const Editions* ed = nullptr) noexcept
 {
     if (forme != 1 && forme != 2)
         return;
@@ -1033,7 +1102,7 @@ inline void fusionForme (int forme, const Motif& a, Motif& b, const Editions* ed
     {
         if (ed != nullptr && ed->verrou[v])
             continue;
-        for (int s = 0; s < 8; ++s)
+        for (int s = 0; s < (longueurPiste (r, v) >> 1); ++s)
             if (ed == nullptr || ed->def[1][v][s] == 0)
                 b.pistes[v].pas[s] = a.pistes[v].pas[s];
     }
@@ -1044,7 +1113,7 @@ inline void generer (const Reglages& r, Motif& a, Motif& b, const Editions* ed =
 {
     Generateur (r, false, ed).generer (a);
     Generateur (r, true, ed).generer (b);
-    fusionForme (r.forme, a, b, ed);
+    fusionForme (r, r.forme, a, b, ed);
 }
 
 /** Une partie (A ou B) pour chaque mesure du cycle de 4. */
@@ -1221,7 +1290,7 @@ namespace detail
 /** fillX du prototype. Retour : 0 = ne touche pas, 1 = remplace par `out` (vide = silence). */
 inline int fillX (const Reglages& r, const Kit& kit, const DescFill& D, int v, int s, double fr, int FL, const Pas& x, Pas& out) noexcept
 {
-    constexpr int N = 16, bt = 4;
+    const int N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16, bt = pasParTemps (N);
     const int64_t sd = D.sd;
     const char* ty = NOMS_FILL[D.ty];
     const auto R = [&] (int k) { return hash (sd, k); };
@@ -1399,13 +1468,16 @@ inline int fillX (const Reglages& r, const Kit& kit, const DescFill& D, int v, i
 inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, const Motif& a, const Motif& b, int bar, int s, int v,
                        bool variations = true, bool fills = true) noexcept
 {
-    constexpr int N = 16, bt = 4;
+    const int N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16, bt = pasParTemps (N);
     const int bc = ((bar % 4) + 4) % 4;
     const Motif& G = partieDe (r.forme, bc) == 'B' ? b : a;
-    const Pas b0 = G.pistes[v].pas[s % N];
+    // polymetrie : la piste tourne sur sa propre longueur (i = n % len du prototype)
+    const int lenP = longueurPiste (r, v);
+    const int64_t n = static_cast<int64_t> (bar) * N + s;
+    const Pas b0 = G.pistes[v].pas[n % lenP];
     Case out { b0, Origine::base };
     // fin d'arc : fill deux fois plus long (et sur 2 mesures quand le fill fait deja la mesure)
-    const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);
+    const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);  // mesure, demi-mesure (N >> 1), un temps
     const bool ae = cq.arc > 0 && bar % cq.arc == cq.arc - 1;
     const bool ap = cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
     const int FL = ae ? std::min (N, FL0 * 2) : (ap ? N : FL0);
@@ -1456,7 +1528,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         const double vari = r.variation;
         const auto& lane = G.pistes[v].pas;
         bool laneVide = true;
-        for (int q = 0; q < N; ++q)
+        for (int q = 0; q < lenP; ++q)
             laneVide = laneVide && ! lane[q].on;
         const bool crash = std::strcmp (kit.son[v], "crash") == 0, clap = std::strcmp (kit.son[v], "clap") == 0;
         if (! out.x.on && ! laneVide && ! crash && hash (VS, bc, v, s, 55) < vari * (v < 8 ? 0.3 : 0.2))
@@ -1468,7 +1540,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         }
         if (out.x.on && hash (VS, bc, 808) < vari * 1.6)
         {
-            const int gb = entier (hash (VS, bc, 809) * (N / bt));
+            const int gb = entier (hash (VS, bc, 809) * (N / double (bt)));
             if (s / bt == gb && ! clap && (v < 8 || hash (VS, bc, v, 810) < 0.7))
             {
                 out.x = Pas {};

@@ -297,11 +297,14 @@ void testArc()
 void testExport()
 {
     // L'export MIDI rejoue exactement ce qui joue : memes notes, memes velocites, au meme moment.
-    for (const int cas : { 0, 1, 2 })
+    for (const int cas : { 0, 1, 2, 3, 4 })
     {
         const bool arc = cas == 1;
         Banc b;
         b.regler ("style", 6.0f);
+        b.regler ("mesure", cas == 3 ? 1.0f : (cas == 4 ? 4.0f : 0.0f)); // 12/8 ternaire, 7/8
+        if (cas == 4)
+            b.plugin->reglerLongueur (5, 12); // polymetrie : hat 2 sur 12 pas
         b.regler ("arc", arc ? 1.0f : 0.0f);
         b.regler ("vitesse", cas == 2 ? 2.0f : 1.0f); // double-time
         b.tete.bpm = 120.0;
@@ -321,7 +324,9 @@ void testExport()
             const auto& x = notes[i];
             pareil = std::abs (static_cast<double> (e.sample) - x.debut * 24000.0) <= 1.0 && e.vel == x.vel && e.note == x.note;
         }
-        verifier (pareil, cas == 2 ? "export MIDI = lecture (double-time)" : (arc ? "export MIDI = lecture (avec arc)" : "export MIDI = lecture"),
+        static const char* const noms[] = { "export MIDI = lecture", "export MIDI = lecture (avec arc)", "export MIDI = lecture (double-time)",
+                                            "export MIDI = lecture (12/8 ternaire)", "export MIDI = lecture (7/8, hat 2 sur 12 pas)" };
+        verifier (pareil, noms[cas],
                   juce::String ((int) notes.size()) + " notes exportees, " + juce::String ((int) joues.size()) + " jouees");
         juce::MidiFile f;
         juce::MemoryInputStream flux (b.plugin->midiExport (o), true);
@@ -388,11 +393,14 @@ void testAnciensEtats()
     juce::MemoryBlock mb;
     mb.append (x.val, sizeof (float) * dds::nbValeurs05);
     mb.append (x.decalage, sizeof (x.decalage));
-    mb.append (&x.ed, offsetof (dds::Editions, fillVerrou));
+    dds::Editions06 e06;
+    e06.def[0][4][3] = 1;
+    e06.pas[0][4][3] = dds::note (77);
+    mb.append (&e06, offsetof (dds::Editions06, fillVerrou));
     dds::Instantane y;
     const bool ok = dds::lireInstantane (mb.getData(), mb.getSize(), y);
     verifier (ok && y.val[dds::vArc] == static_cast<float> (dds::vArc + 1) && y.val[dds::vDialogue] == 40.0f && y.val[dds::vVarChangent] == 1.0f
-                  && y.ed.varVerrou == -1 && y.ed.groove == 0,
+                  && y.ed.varVerrou == -1 && y.ed.groove == 0 && y.val[dds::vMesure] == 0.0f && y.ed.def[0][4][3] == 1 && y.ed.pas[0][4][3].vel == 77,
               "memoire 0.5 relue (reglages 0.6 par defaut)");
 }
 
