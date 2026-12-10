@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fractaliseur, prototype</title>
+<meta name="claude:search" content="Prototype jouable d'un générateur de risers fractals : un son de départ passe dans une chaîne d'étages (ping-pong, réverb longue, spirale, écho à bande, résonateur, nuage granulaire). Chaque étage retourne le rendu précédent, ajoute une queue, le retourne et l'emboîte, jusqu'à une montée qui s'emballe. Bouton dés pour tirer une chaîne au hasard, graine reproductible, export WAV. Interface sombre façon plugin audio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE : un plugin Droz, sobre, sombre, technique ; on joue, on ne lit pas.
+   IDEA : la facade d'un plugin, avec la chaine d'etages comme un rack de bounces empiles.
+   PICTURE : la forme d'onde du riser final, chaque etage souligne de sa couleur, la tete de lecture orange.
+   COLOUR and TYPE : charte Droz (fond #0E0F11, orange #FF5B1F, teintes de pistes pour les etages), Lexend Exa + Hanken Grotesk.
+   LAYOUT : en-tete, visuel pleine largeur, transport, cartes d'etages en grille ; une colonne sous 700px. */
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#22262b;--line:#3a4047;--dim:#8e979f;--text:#eceff1;--accent:#ff5b1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 16px;border-bottom:1px solid var(--line)}
+header .logo{font:600 15px "Lexend Exa";letter-spacing:.12em}
+header .nom{font:400 15px "Lexend Exa";letter-spacing:.08em}
+header .ver{color:var(--dim);font-size:11px}
+main{max-width:1240px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.vis{position:relative;height:clamp(180px,28vh,260px);background:var(--panel);border-radius:3px;overflow:hidden;cursor:pointer}
+.vis canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vis .vide{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:13px;pointer-events:none}
+.cadre{background:var(--panel);border-radius:3px;padding:12px}
+.cadre h2{margin:0 0 8px;font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.transport{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input[type=number]{font:600 10px "Lexend Exa";letter-spacing:.06em;text-transform:uppercase;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:3px;height:36px;padding:0 12px;cursor:pointer}
+input[type=number]{font:400 14px "Hanken Grotesk";width:96px;text-transform:none;cursor:text;letter-spacing:0}
+select{font:400 13px "Hanken Grotesk";text-transform:none;letter-spacing:0;background:var(--bg)}
+button.on{background:var(--accent);border-color:var(--accent);color:#0e0f11}
+button.petit{height:28px;padding:0 8px;font-size:9px}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ctl{display:grid;grid-template-columns:76px 1fr 64px;align-items:center;gap:8px;min-height:30px}
+.ctl label{font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(var(--accent),var(--accent)) 0/var(--v,50%) 100% no-repeat,var(--line)}
+input[type=range]::-moz-range-track{height:2px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:2px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--text);margin-top:-5px}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
+.etages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
+.etage{background:var(--panel);border-radius:3px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.etage.off>*:not(.tete){opacity:.35}
+.tete{display:flex;align-items:center;gap:8px}
+.tete .num{display:flex;align-items:center;gap:6px;font:600 10px "Lexend Exa";letter-spacing:.08em;white-space:nowrap}
+.tete .num i{width:10px;height:10px;border-radius:50%}
+.tete select{flex:1;height:32px}
+.outils{display:flex;flex-wrap:wrap;gap:6px}
+.ajout{min-height:120px;border:1px dashed var(--line);background:transparent;color:var(--dim);font-size:10px;height:auto}
+.aide{color:var(--dim);font-size:13px;margin:0}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px;border-top:1px solid var(--line);padding:6px 16px;margin-top:8px}
+.depot{position:fixed;inset:0;display:none;place-items:center;background:#0e0f11cc;font:600 14px "Lexend Exa";letter-spacing:.1em;z-index:9}
+body.drag .depot{display:grid}
+.note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.note.vu{opacity:1}
+@media(max-width:700px){main{padding:12px}.ctl{grid-template-columns:70px 1fr 58px}}
+@media(prefers-reduced-motion:reduce){.note{transition:none}}
+</style>
+</head>
+<body>
+<header><span class="logo">DROZ</span><span class="nom">FRACTALISEUR</span><span class="ver">prototype 0.1</span></header>
+<main>
+  <div class="vis" id="vis" title="Cliquer pour lire à partir de cet endroit"><canvas id="cv"></canvas><div class="vide" id="vide">Calcul…</div></div>
+
+  <section class="transport">
+    <div class="cadre">
+      <h2>Écoute</h2>
+      <div class="rang">
+        <button id="lire" title="Lire le riser (barre d'espace)">Lecture</button>
+        <button id="boucle" title="Rejouer en boucle">Boucle</button>
+        <button id="exporter" title="Enregistrer le riser en WAV (24 bits)">Exporter WAV</button>
+      </div>
+      <div class="ctl" style="margin-top:8px"><label for="tempo">Tempo</label><input type="range" id="tempo" min="60" max="200" step="1" title="Tempo du morceau : sert à caler la fin sur la mesure"><output id="tempoV"></output></div>
+      <div class="rang"><button id="caler" title="Ajoute du silence au début pour que le riser fasse un nombre entier de mesures : posé sur une mesure, il finit pile sur le drop">Caler sur la mesure</button></div>
+    </div>
+    <div class="cadre">
+      <h2>Source</h2>
+      <div class="rang">
+        <select id="source" title="Son de départ">
+          <option value="coup">Coup (caisse claire)</option><option value="accord">Accord</option><option value="voix">Voix « a »</option><option value="pluck">Corde pincée</option><option value="fichier" disabled>Mon son</option>
+        </select>
+        <button id="charger" title="Charger un son (ou le glisser sur la page)">Charger</button>
+        <input type="file" id="fichier" accept="audio/*" hidden>
+      </div>
+      <div class="ctl" style="margin-top:8px"><label for="srcDur">Durée</label><input type="range" id="srcDur" min="0.05" max="8" step="0.01" title="Longueur prise au début du son"><output id="srcDurV"></output></div>
+      <p class="aide" id="srcInfo"></p>
+    </div>
+    <div class="cadre">
+      <h2>Chaîne</h2>
+      <div class="rang">
+        <button id="des" title="Tire une chaîne entière au hasard (nouvelle graine)">Dés</button>
+        <label class="aide" for="graine">Graine</label><input type="number" id="graine" min="1" max="999999" title="Même graine, même chaîne, même son">
+        <button id="tirer" class="petit" title="Tire la chaîne de cette graine">Tirer</button>
+        <button id="defaut" class="petit" title="Revient à la recette de départ (ping-pong, réverb, bande)">Départ</button>
+      </div>
+      <div class="ctl" style="margin-top:8px"><label for="maxLen">Max</label><input type="range" id="maxLen" min="4" max="30" step="0.5" title="Longueur maximum : au-delà, on garde la fin"><output id="maxLenV"></output></div>
+      <div class="ctl"><label for="floor">Queue</label><input type="range" id="floor" min="25" max="70" step="1" title="Jusqu'où on garde la queue de chaque effet, sous son pic : plus bas = appels plus longs"><output id="floorV"></output></div>
+      <div class="rang">
+        <select id="favoris" title="Recettes gardées"><option value="">Favoris…</option></select>
+        <button id="garder" class="petit" title="Garde cette recette dans ce navigateur">Garder</button>
+        <button id="copier" class="petit" title="Copie la recette (texte) pour me l'envoyer">Copier</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="etages" id="etages"></section>
+</main>
+<footer><span id="etat">Prêt</span><span>Clic sur la forme d'onde : lire d'ici · double-clic sur un réglage : valeur par défaut · glisser un son sur la page</span></footer>
+<div class="depot">DÉPOSER LE SON</div>
+<div class="note" id="note" role="status"></div>
+
+<script src="fractal-dsp.js"></script>
+<script>
+{
+const D = drozFractalDSP(), SR = D.SR;
+const PISTES = ['#ff5b1f', '#4fb8e8', '#9ccf63', '#e8c547', '#b48cf2', '#45c9ad', '#f27ba3', '#9aa8f5'];
+const couleur = k => k < 0 ? '#8e979f' : PISTES[(k + 1) % 8];
+const NOTES = ['Do', 'Do#', 'Ré', 'Ré#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+const ACC = ['Unisson', 'Quinte', 'Octave', 'Mineur', 'Majeur', 'Empilé'];
+const $ = id => document.getElementById(id);
+const CLE = 'fractaliseur.etat.v1', CLEF = 'fractaliseur.favoris.v1';
+
+// ---------- etat ----------
+function etatDepart () { return { v: 1, src: 'coup', srcDur: 2, tempo: 128, caler: 1, maxLen: 16, floor: 45, seed: 1, stages: D.defaultRecipe() }; }
+let E = etatDepart();
+try { const s = JSON.parse(localStorage.getItem(CLE)); if (s && s.v === 1 && Array.isArray(s.stages)) E = Object.assign(etatDepart(), s); } catch (e) {}
+if (E.src === 'fichier') E.src = 'coup';
+let fichierBuf = null, fichierNom = '';
+function sauver () { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch (e) {} }
+
+// ---------- affichage des valeurs ----------
+function fmt (q, v) {
+  const u = q[6];
+  if (u === 'note') return NOTES[v % 12] + (Math.floor(v / 12) - 2);
+  if (u === 'accord') return ACC[Math.round(v)] || '';
+  if (u === 'oui') return v >= 0.5 ? 'Oui' : 'Non';
+  if (u === 'Hz') return v >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : Math.round(v) + ' Hz';
+  if (u === 'dt') return (v > 0 ? '+' : '') + Math.round(v) + ' dt';
+  if (u === 's') return v.toFixed(v < 10 ? 2 : 1) + ' s';
+  if (u === '×') return '×' + v.toFixed(2);
+  if (u === 'ms') return Math.round(v) + ' ms';
+  if (u === '') return String(Math.round(v));
+  return Math.round(v) + ' ' + u;
+}
+// curseur : 0..1000 en interne, loi log si besoin
+const versCurseur = (q, v) => q[7] ? 1000 * Math.log(v / q[2]) / Math.log(q[3] / q[2]) : 1000 * (v - q[2]) / (q[3] - q[2]);
+const deCurseur = (q, c) => { let v = q[7] ? q[2] * Math.pow(q[3] / q[2], c / 1000) : q[2] + (q[3] - q[2]) * c / 1000; v = Math.round(v / q[5]) * q[5]; return +Math.min(q[3], Math.max(q[2], v)).toFixed(3); };
+const remplir = el => el.style.setProperty('--v', (100 * (el.value - el.min) / (el.max - el.min)) + '%');
+
+function curseur (q, val, change) {
+  const w = document.createElement('div'); w.className = 'ctl';
+  const id = 'c' + Math.random().toString(36).slice(2, 8);
+  w.innerHTML = `<label for="${id}"></label><input type="range" id="${id}" min="0" max="1000" step="1"><output></output>`;
+  const lab = w.querySelector('label'), inp = w.querySelector('input'), out = w.querySelector('output');
+  lab.textContent = q[1]; inp.title = q[8] + ' Double-clic : ' + fmt(q, q[4]) + '.';
+  const pose = v => { inp.value = versCurseur(q, v); out.textContent = fmt(q, v); remplir(inp); };
+  pose(val);
+  inp.addEventListener('input', () => { const v = deCurseur(q, +inp.value); out.textContent = fmt(q, v); remplir(inp); change(v); });
+  inp.addEventListener('dblclick', () => { pose(q[4]); change(q[4]); });
+  return w;
+}
+const COMMUN = [
+  ['dry', 'Sec', 0, 100, 0, 1, '%', 0, "Garde le son de l'étage d'avant dans le rendu de cet étage."],
+  ['wet', 'Effet', 0, 100, 100, 1, '%', 0, "Niveau de l'effet (sa queue)."],
+  ['gain', 'Niveau', -24, 12, 0, 0.5, 'dB', 0, 'Niveau de ce que cet étage ajoute.'],
+  ['overlap', 'Emboîte', 0, 500, 0, 1, 'ms', 0, "Chevauchement avec l'étage d'avant (À la suite, Avant)."]];
+
+// ---------- cartes d'etages ----------
+function dessinerEtages () {
+  const box = $('etages'); box.innerHTML = '';
+  E.stages.forEach((st, k) => {
+    const c = document.createElement('div'); c.className = 'etage' + (st.on ? '' : ' off');
+    const t = document.createElement('div'); t.className = 'tete';
+    t.innerHTML = `<span class="num"><i></i>ÉTAGE ${k + 1}</span><select title="Effet à queue de cet étage"></select><button class="petit" title="Allumer / éteindre cet étage">${st.on ? 'On' : 'Off'}</button>`;
+    t.querySelector('i').style.background = couleur(k);
+    const sel = t.querySelector('select');
+    for (const id in D.SPEC) { const o = document.createElement('option'); o.value = id; o.textContent = D.SPEC[id].nom; sel.appendChild(o); }
+    sel.value = st.type;
+    sel.onchange = () => { const n = D.stageDefaults(sel.value); st.type = sel.value; st.p = n.p; maj(true); };
+    const bOn = t.querySelector('button'); if (st.on) bOn.classList.add('on');
+    bOn.onclick = () => { st.on = st.on ? 0 : 1; maj(true); };
+    c.appendChild(t);
+
+    const sens = document.createElement('div'); sens.className = 'outils';
+    const tog = (lib, cle, tip) => { const b = document.createElement('button'); b.className = 'petit' + (st[cle] ? ' on' : ''); b.textContent = lib; b.title = tip; b.onclick = () => { st[cle] = st[cle] ? 0 : 1; maj(true); }; return b; };
+    sens.append(tog('Retourner avant', 'pre', "Retourne le son avant l'effet"), tog('Retourner après', 'post', "Retourne le rendu après l'effet : la queue devient un appel"));
+    const pl = document.createElement('select'); pl.title = "Où le rendu de cet étage se place par rapport à ce qui existe"; pl.style.height = '28px';
+    for (const id in D.PLACES) { const o = document.createElement('option'); o.value = id; o.textContent = D.PLACES[id]; pl.appendChild(o); }
+    pl.value = st.place; pl.onchange = () => { st.place = pl.value; maj(); };
+    sens.appendChild(pl); c.appendChild(sens);
+
+    for (const q of D.SPEC[st.type].p) c.appendChild(curseur(q, st.p[q[0]], v => { st.p[q[0]] = v; maj(); }));
+    for (const q of COMMUN) c.appendChild(curseur(q, st[q[0]], v => { st[q[0]] = v; maj(); }));
+
+    const out = document.createElement('div'); out.className = 'outils';
+    const bt = (lib, tip, fn, off) => { const b = document.createElement('button'); b.className = 'petit'; b.textContent = lib; b.title = tip; b.disabled = !!off; b.onclick = fn; return b; };
+    out.append(
+      bt('Écouter ici', "Écoute la chaîne jusqu'à cet étage", () => ecouterEtage(k), !st.on),
+      bt('Dés', 'Tire seulement les réglages de cet étage', () => desEtage(k)),
+      bt('↑', 'Monter', () => { [E.stages[k - 1], E.stages[k]] = [E.stages[k], E.stages[k - 1]]; maj(true); }, k === 0),
+      bt('↓', 'Descendre', () => { [E.stages[k + 1], E.stages[k]] = [E.stages[k], E.stages[k + 1]]; maj(true); }, k === E.stages.length - 1),
+      bt('Copier', 'Duplique cet étage', () => { E.stages.splice(k + 1, 0, JSON.parse(JSON.stringify(st))); maj(true); }, E.stages.length >= 8),
+      bt('Retirer', 'Supprime cet étage', () => { E.stages.splice(k, 1); maj(true); }, E.stages.length <= 1));
+    c.appendChild(out);
+    box.appendChild(c);
+  });
+  if (E.stages.length < 8) {
+    const a = document.createElement('button'); a.className = 'ajout'; a.textContent = '+ Étage (réverb longue)'; a.title = 'Ajoute un étage à la fin de la chaîne';
+    a.onclick = () => { const s = D.stageDefaults('reverb'); E.stages.push(s); maj(true); };
+    box.appendChild(a);
+  }
+}
+function desEtage (k) {
+  const r = D.rng((Date.now() ^ (k * 7919)) >>> 0), st = E.stages[k];
+  for (const q of D.SPEC[st.type].p) { const u = 0.15 + r() * 0.7; st.p[q[0]] = deCurseur(q, q[7] ? 1000 * u : 1000 * u); }
+  maj(true);
+}
+
+// ---------- reglages globaux ----------
+function globaux () {
+  const lie = (id, cle, f) => { const el = $(id), o = $(id + 'V'); el.value = E[cle]; remplir(el); o.textContent = f(E[cle]);
+    el.oninput = () => { E[cle] = +el.value; o.textContent = f(E[cle]); remplir(el); maj(); };
+    el.ondblclick = () => { E[cle] = etatDepart()[cle]; el.value = E[cle]; o.textContent = f(E[cle]); remplir(el); maj(); }; };
+  lie('tempo', 'tempo', v => v + ' bpm'); lie('srcDur', 'srcDur', v => v.toFixed(2) + ' s');
+  lie('maxLen', 'maxLen', v => v + ' s'); lie('floor', 'floor', v => '−' + v + ' dB');
+  $('caler').classList.toggle('on', !!E.caler); $('graine').value = E.seed; $('source').value = E.src;
+}
+$('caler').onclick = () => { E.caler = E.caler ? 0 : 1; $('caler').classList.toggle('on', !!E.caler); preparerLecture(); dessinerPics(); sauver(); };
+$('source').onchange = () => { E.src = $('source').value; maj(); };
+$('des').onclick = () => { E.seed = 1 + Math.floor(Math.random() * 999999); $('graine').value = E.seed; E.stages = D.randomRecipe(E.seed); maj(true); };
+$('tirer').onclick = () => { E.seed = Math.max(1, Math.round(+$('graine').value) || 1); E.stages = D.randomRecipe(E.seed); maj(true); };
+$('graine').onchange = () => { E.seed = Math.max(1, Math.round(+$('graine').value) || 1); maj(); };
+$('defaut').onclick = () => { E.stages = D.defaultRecipe(); maj(true); };
+
+// ---------- favoris, copie ----------
+let favoris = []; try { favoris = JSON.parse(localStorage.getItem(CLEF)) || []; } catch (e) {}
+function dessinerFavoris () {
+  const s = $('favoris'); s.innerHTML = '<option value="">Favoris…</option>';
+  favoris.forEach((f, i) => { const o = document.createElement('option'); o.value = i; o.textContent = f.nom; s.appendChild(o); });
+}
+$('garder').onclick = () => {
+  const nom = 'Recette ' + (favoris.length + 1) + ' · ' + E.stages.filter(s => s.on).map(s => D.SPEC[s.type].nom).join(' › ');
+  favoris.push({ nom, stages: JSON.parse(JSON.stringify(E.stages)), seed: E.seed, floor: E.floor, maxLen: E.maxLen });
+  try { localStorage.setItem(CLEF, JSON.stringify(favoris)); } catch (e) {}
+  dessinerFavoris(); dire('Gardée : ' + nom);
+};
+$('favoris').onchange = () => { const f = favoris[+$('favoris').value]; if (!f) return; Object.assign(E, JSON.parse(JSON.stringify(f))); delete E.nom; globaux(); maj(true); };
+$('copier').onclick = async () => {
+  const txt = JSON.stringify({ fractaliseur: 1, seed: E.seed, floor: E.floor, maxLen: E.maxLen, stages: E.stages });
+  try { await navigator.clipboard.writeText(txt); dire('Recette copiée : colle-la à Claude'); }
+  catch (e) { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); dire('Recette copiée'); } catch (e2) { dire('Copie refusée par le navigateur'); } t.remove(); }
+};
+let noteT = 0; function dire (t) { const n = $('note'); n.textContent = t; n.classList.add('vu'); clearTimeout(noteT); noteT = setTimeout(() => n.classList.remove('vu'), 2200); }
+
+// ---------- calcul (Worker) ----------
+const wsrc = '(' + drozFractalDSP.toString() + ')';
+const worker = new Worker(URL.createObjectURL(new Blob([`const D=${wsrc}();self.onmessage=e=>{const t0=Date.now();const r=D.render(e.data.rec);const tr=[r.out.L.buffer,r.out.R.buffer];r.snaps.forEach(s=>{if(s)tr.push(s.L.buffer,s.R.buffer)});self.postMessage({id:e.data.id,out:r.out,segs:r.segs,snaps:r.snaps,ms:Date.now()-t0},tr)};`], { type: 'text/javascript' })));
+let demande = 0, recu = 0, R = null, minuteur = 0;
+function sourceActuelle () {
+  const full = E.src === 'fichier' && fichierBuf ? fichierBuf : D.testSound(E.src);
+  const n = Math.min(full.L.length, Math.max(64, Math.round(E.srcDur * SR)));
+  const o = { L: full.L.slice(0, n), R: full.R.slice(0, n) }, f = Math.min(441, n >> 1);
+  for (let i = 0; i < f; i++) { const g = i / f; o.L[n - 1 - i] *= g; o.R[n - 1 - i] *= g; }
+  return o;
+}
+function maj (reconstruire) {
+  if (reconstruire) dessinerEtages();
+  sauver(); clearTimeout(minuteur);
+  minuteur = setTimeout(() => {
+    demande++; $('etat').textContent = 'Calcul…';
+    worker.postMessage({ id: demande, rec: { source: sourceActuelle(), stages: E.stages, seed: E.seed, maxLen: E.maxLen, floor: E.floor } });
+  }, 120);
+}
+worker.onmessage = e => {
+  if (e.data.id < recu) return; recu = e.data.id;
+  R = e.data; $('vide').style.display = 'none';
+  preparerLecture(); dessinerPics();
+  const d = R.out.L.length / SR, m = d / (240 / E.tempo);
+  $('etat').textContent = `Riser ${d.toFixed(2)} s · ${m.toFixed(2)} mesures à ${E.tempo} bpm · calcul ${R.ms} ms`;
+};
+
+// ---------- lecture ----------
+let ctx = null, srcNode = null, lecture = null, bufLecture = null, pad = 0, enBoucle = false;
+function audio () { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); return ctx; }
+function preparerLecture () {
+  if (!R) return;
+  const n = R.out.L.length, bar = 240 / E.tempo * SR;
+  pad = E.caler ? Math.round(Math.ceil(n / bar - 1e-6) * bar) - n : 0;
+  if (!ctx) return;
+  bufLecture = ctx.createBuffer(2, n + pad, SR);
+  bufLecture.copyToChannel(R.out.L, 0, pad); bufLecture.copyToChannel(R.out.R, 1, pad);
+  if (lecture && lecture.k === undefined) jouer(bufLecture, position(), true);
+}
+function position () { if (!lecture) return 0; const t = (ctx.currentTime - lecture.t0); return lecture.loop ? t % lecture.dur : t; }
+function stop () { if (srcNode) { srcNode.onended = null; try { srcNode.stop(); } catch (e) {} srcNode = null; } lecture = null; $('lire').classList.remove('on'); $('lire').textContent = 'Lecture'; }
+function jouer (b, depuis, garde, k) {
+  const c = audio(); if (srcNode) { srcNode.onended = null; try { srcNode.stop(); } catch (e) {} }
+  depuis = Math.max(0, Math.min(depuis || 0, b.duration - 0.01));
+  srcNode = c.createBufferSource(); srcNode.buffer = b; srcNode.connect(c.destination);
+  const loop = k === undefined && enBoucle; srcNode.loop = loop;
+  srcNode.start(0, depuis);
+  lecture = { t0: c.currentTime - depuis, dur: b.duration, loop, k };
+  srcNode.onended = () => stop();
+  $('lire').classList.add('on'); $('lire').textContent = 'Arrêt';
+}
+$('lire').onclick = () => { if (lecture) { stop(); return; } audio().resume(); preparerLecture(); if (bufLecture) jouer(bufLecture, 0); };
+$('boucle').onclick = () => { enBoucle = !enBoucle; $('boucle').classList.toggle('on', enBoucle); if (lecture && lecture.k === undefined) jouer(bufLecture, position()); };
+document.addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); $('lire').click(); } });
+function ecouterEtage (k) {
+  if (!R || !R.snaps[k]) return; const c = audio(); c.resume();
+  const s = R.snaps[k], b = c.createBuffer(2, s.L.length, SR); b.copyToChannel(s.L, 0); b.copyToChannel(s.R, 1);
+  jouer(b, 0, false, k);
+}
+$('vis').onclick = e => {
+  if (!R) return; audio().resume(); preparerLecture();
+  const r = $('vis').getBoundingClientRect(); jouer(bufLecture, (e.clientX - r.left) / r.width * bufLecture.duration);
+};
+
+// ---------- visuel ----------
+const cv = $('cv'), g = cv.getContext('2d'); let pics = null;
+function dessinerPics () {
+  if (!R) return; const W = cv.clientWidth, n = R.out.L.length + pad, p = new Float32Array(W * 2);
+  for (let x = 0; x < W; x++) {
+    let lo = 0, hi = 0; const a = Math.floor(x * n / W) - pad, b = Math.floor((x + 1) * n / W) - pad;
+    for (let i = Math.max(0, a); i < Math.min(R.out.L.length, b); i++) { const v = (R.out.L[i] + R.out.R[i]) * 0.5; if (v < lo) lo = v; if (v > hi) hi = v; }
+    p[x * 2] = lo; p[x * 2 + 1] = hi;
+  }
+  pics = p;
+}
+function dessiner () {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dessinerPics(); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (!R || !pics || pics.length !== W * 2) { requestAnimationFrame(dessiner); return; }
+  const n = R.out.L.length + pad, bar = 240 / E.tempo * SR, haut = H - 34, mid = haut / 2 + 8;
+  // mesures, calees depuis la fin (le drop)
+  g.font = '400 9px "Lexend Exa"'; g.fillStyle = '#8e979f';
+  for (let i = 0, b = n; b >= -1; b -= bar, i++) {
+    const x = b / n * W; g.fillStyle = '#3a4047'; g.fillRect(Math.round(x) - (i === 0 ? 2 : 0), 0, i === 0 ? 2 : 1, haut + 8);
+    if (i > 0 && x > 18) { g.fillStyle = '#8e979f'; g.fillText('−' + i, x + 3, 12); }
+  }
+  g.fillStyle = '#eceff1'; g.fillText('DROP', W - 34, 12);
+  // forme d'onde
+  g.fillStyle = 'rgba(236,239,241,.85)';
+  const ech = v => Math.sign(v) * Math.sqrt(Math.abs(v)); // echelle douce : les appels discrets restent visibles
+  for (let x = 0; x < W; x++) { const lo = ech(pics[x * 2]), hi = ech(pics[x * 2 + 1]); const y1 = mid - hi * haut * 0.46, y2 = mid - lo * haut * 0.46; g.fillRect(x, y1, 1, Math.max(1, y2 - y1)); }
+  // etages : un trait de couleur par etage sous la forme d'onde
+  const rows = E.stages.length + 1, rh = Math.min(4, 24 / rows);
+  for (const s of R.segs) {
+    const row = s.k + 1, y = H - 26 + row * (rh + 1), x1 = (s.s + pad) / n * W, x2 = (s.e + pad) / n * W;
+    g.fillStyle = couleur(s.k); g.fillRect(x1, y, Math.max(1, x2 - x1), rh);
+  }
+  // tete de lecture
+  if (lecture && lecture.k === undefined) { const x = position() / lecture.dur * W; g.fillStyle = '#ff5b1f'; g.fillRect(x - 1, 0, 2, H); }
+  requestAnimationFrame(dessiner);
+}
+requestAnimationFrame(dessiner);
+
+// ---------- son a soi ----------
+async function charger (file) {
+  try {
+    const c = audio(), ab = await file.arrayBuffer(), dec = await c.decodeAudioData(ab);
+    const oc = new OfflineAudioContext(2, Math.ceil(dec.duration * SR), SR), s = oc.createBufferSource();
+    s.buffer = dec; s.connect(oc.destination); s.start(); const r = await oc.startRendering();
+    fichierBuf = { L: r.getChannelData(0).slice(), R: r.getChannelData(1).slice() }; fichierNom = file.name;
+    const o = $('source').querySelector('[value=fichier]'); o.disabled = false; o.textContent = file.name.slice(0, 28);
+    E.src = 'fichier'; $('source').value = 'fichier';
+    E.srcDur = Math.min(8, +r.duration.toFixed(2)); $('srcDur').value = E.srcDur; $('srcDurV').textContent = E.srcDur.toFixed(2) + ' s'; remplir($('srcDur'));
+    $('srcInfo').textContent = file.name + ' · ' + r.duration.toFixed(2) + ' s'; maj();
+  } catch (e) { dire('Son illisible : essaie un WAV ou un MP3'); }
+}
+$('charger').onclick = () => $('fichier').click();
+$('fichier').onchange = () => { if ($('fichier').files[0]) charger($('fichier').files[0]); };
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) charger(f); });
+
+// ---------- export WAV (zip dans un artifact, WAV direct en local) ----------
+function wav24 (L, Rr, padN) {
+  const n = L.length + padN, o = new DataView(new ArrayBuffer(44 + n * 6)), w = (p, s) => { for (let i = 0; i < s.length; i++) o.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); o.setUint32(4, 36 + n * 6, true); w(8, 'WAVEfmt '); o.setUint32(16, 16, true); o.setUint16(20, 1, true); o.setUint16(22, 2, true);
+  o.setUint32(24, SR, true); o.setUint32(28, SR * 6, true); o.setUint16(32, 6, true); o.setUint16(34, 24, true); w(36, 'data'); o.setUint32(40, n * 6, true);
+  for (let i = 0; i < L.length; i++) for (const [c, a] of [[0, L], [1, Rr]]) {
+    const v = Math.round(Math.max(-1, Math.min(1, a[i])) * 8388607), p = 44 + (i + padN) * 6 + c * 3;
+    o.setUint8(p, v & 255); o.setUint8(p + 1, (v >> 8) & 255); o.setUint8(p + 2, (v >> 16) & 255);
+  }
+  return new Uint8Array(o.buffer);
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+function zip1 (nom, data) {
+  let crc = 0xFFFFFFFF; for (let i = 0; i < data.length; i++) crc = CRC[(crc ^ data[i]) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+  const nb = new TextEncoder().encode(nom), lh = new DataView(new ArrayBuffer(30)), cd = new DataView(new ArrayBuffer(46)), en = new DataView(new ArrayBuffer(22));
+  lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nb.length, true);
+  cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint32(16, crc, true); cd.setUint32(20, data.length, true); cd.setUint32(24, data.length, true); cd.setUint16(28, nb.length, true);
+  const off = 30 + nb.length + data.length;
+  en.setUint32(0, 0x06054b50, true); en.setUint16(8, 1, true); en.setUint16(10, 1, true); en.setUint32(12, 46 + nb.length, true); en.setUint32(16, off, true);
+  return new Blob([lh, nb, data, cd, nb, en]);
+}
+$('exporter').onclick = async () => {
+  if (!R) return;
+  const nom = `fractal-${E.seed}-${E.tempo}bpm`, data = wav24(R.out.L, R.out.R, pad);
+  const cl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+  if (cl) {
+    try { await cl.save({ filename: nom + '.zip', data: zip1(nom + '.wav', data) }); dire('WAV enregistré (dans un zip)'); }
+    catch (e) { dire(e && e.code === 'declined' ? 'Enregistrement annulé' : 'Export impossible ici : ouvre la page en local'); }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'audio/wav' })); a.download = nom + '.wav'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+
+addEventListener('resize', dessinerPics);
+globaux(); dessinerFavoris(); maj(true);
+}
+</script>
+</body>
+</html>
