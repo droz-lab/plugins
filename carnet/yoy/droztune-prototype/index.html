@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DrozTune, prototype</title>
-<meta name="claude:search" content="Prototype jouable d'un autotune (correcteur de justesse vocale) avec harmoniseur : on depose une prise de voix, on regle la correction (vitesse, vibrato, force, tolerance, formant, transposition) et jusqu'a trois voix d'harmonie en degres de la gamme, chacune avec formant, volume, panoramique, decalage humain, reverbe, filtre et egaliseur 4 bandes avec spectre. Jauge de correction, clavier de gamme et frise de hauteur. Interface sombre et geometrique facon plugin audio.">
+<meta name="claude:search" content="Prototype jouable d'un autotune (correcteur de justesse vocale) avec harmoniseur : on depose une prise de voix, on regle la correction (vitesse, vibrato, force, tolerance, formant, transposition) et jusqu'a trois voix d'harmonie en degres de la gamme, chacune avec formant, fader de volume, panoramique, decalage humain, envoi de reverbe, filtre et egaliseur 4 bandes avec spectre. Reverbe hall complete (portage de CCB Reverb) en pre ou post pan. Jauge de correction, clavier de gamme et frise de hauteur. Interface sombre et geometrique facon plugin audio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE : un plugin Droz, sobre, sombre, technique ; on ecoute et on regle, on ne lit pas.
-   IDEA : la facade d'un autotune de studio : jauge de correction, clavier de gamme, rangee de potards, tranches d'harmonie.
-   PICTURE : la jauge en arc et la frise de hauteur cote a cote, geometrie fine et discrete en fond (ton de Derive).
+   IDEA : la facade d'un autotune de studio : jauge de correction, clavier de gamme, rangee de potards, tranches d'harmonie
+   facon table de mixage (faders), reverbe hall qui se deplie.
+   PICTURE : la jauge en arc et la frise de hauteur cote a cote ; l'ecran de reverbe (bande Focus et brume).
    COLOUR and TYPE : charte Droz (fond #0E0F11, orange #FF5B1F pour ce qui joue, couleurs de pistes pour les 3 voix), Lexend Exa + Hanken Grotesk.
-   LAYOUT : en-tete, barre d'ecoute, ecran, clavier, module Correction, module Harmonies en 3 tranches ; tout empile sur telephone. */
+   LAYOUT : en-tete, barre d'ecoute, ecran, clavier, module Correction, module Harmonies (reverbe + 3 tranches) ; tout empile sur telephone. */
 :root{color-scheme:dark;--bg:#0e0f11;--panel:#22262b;--line:#3a4047;--dim:#8e979f;--text:#eceff1;--accent:#ff5b1f;--fond:#0a0b0d}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -27,12 +28,12 @@ button,select{font:600 10px "Lexend Exa";letter-spacing:.06em;text-transform:upp
 select{font:400 14px "Hanken Grotesk";text-transform:none;letter-spacing:0;background:var(--bg)}
 button.on{background:var(--accent);border-color:var(--accent);color:#0e0f11}
 button:disabled{opacity:.35;cursor:default}
-button:focus-visible,select:focus-visible,.pot:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.ab{display:inline-grid;grid-template-columns:1fr 1fr}
-.ab button{border-radius:3px 0 0 3px}.ab button+button{border-radius:0 3px 3px 0;border-left:0}
+button:focus-visible,select:focus-visible,.pot:focus-visible,.fader:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:inline-grid;grid-auto-flow:column}
+.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:3px 0 0 3px;margin-left:0}.seg button:last-child{border-radius:0 3px 3px 0}
 .ecran{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;height:250px}
 .ecran>div{position:relative;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--fond)}
-.ecran canvas,.mini canvas,.eq canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ecran canvas,.vign canvas,.eq canvas,.rvEcran canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #friseBox{cursor:pointer;touch-action:none}
 .clavier{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
 .clavier button{min-height:40px;padding:0;font-size:10px;position:relative;border-radius:3px;color:var(--dim)}
@@ -41,46 +42,55 @@ button:focus-visible,select:focus-visible,.pot:focus-visible,canvas:focus-visibl
 .clavier button i{position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;display:none}
 .clavier button i.v{display:block}
 .cadre{background:var(--panel);border-radius:3px;padding:12px}
-.cadre h2{margin:0;font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.cadre h2,.sec h3{margin:0;font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .tete{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;min-height:30px}
 .tete .esp{flex:1}
 .tete button{min-height:30px;padding:0 10px;font-size:9px}
 .pots{display:flex;flex-wrap:wrap;gap:4px 6px}
 .pot{width:74px;display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;padding:2px 0}
-.pot label{font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;pointer-events:none}
+.pot label,.fader label{font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;pointer-events:none}
 .pot svg{width:54px;height:54px;display:block}
-.pot output{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.pot output,.fader output{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .pot.grand{width:96px}.pot.grand svg{width:72px;height:72px}
 .harmonies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
 .tranche{border:1px solid var(--line);border-radius:3px;padding:10px;display:flex;flex-direction:column;gap:8px;background:#1c1f23}
 .tranche.off .corps{opacity:.35}
 .tranche .tete{margin:0;flex-wrap:nowrap}
 .tranche .tete i{width:8px;height:8px;border-radius:50%;flex:none}
-.tranche select{flex:1;min-height:32px;font-size:13px}
+.tranche .tete span{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .corps{display:flex;flex-direction:column;gap:8px}
-.tranche .pots{justify-content:space-between}
-.tranche .pot{width:58px}.tranche .pot svg{width:44px;height:44px}
-.mini{position:relative;height:40px;border-radius:3px;overflow:hidden;cursor:ew-resize;touch-action:none;flex:1}
-.eq{position:relative;height:150px;border-radius:3px;overflow:hidden;cursor:pointer;touch-action:none}
-.ligne{display:flex;gap:8px;align-items:center}
-.ligne span{font:400 9px "Lexend Exa";letter-spacing:.08em;color:var(--dim)}
-.ligne button{min-height:28px;padding:0 10px;font-size:9px}
+.mixe{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
+.tranche .pots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 0;justify-items:center}
+.tranche .pot{width:66px}.tranche .pot svg{width:44px;height:44px}.tranche .pot output{font-size:11px}
+.fader{width:56px;display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;padding:2px 0;border-left:1px solid var(--line)}
+.fader svg{width:40px;flex:1;min-height:96px;display:block}
+.vign{position:relative;height:42px;border-radius:3px;overflow:hidden;cursor:pointer}
+.eq{position:relative;height:160px;border-radius:3px;overflow:hidden;cursor:pointer;touch-action:none}
+.rev{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;border:1px solid var(--line);border-radius:3px;padding:10px;background:#1c1f23}
+.rvEcran{position:relative;height:210px;border-radius:3px;overflow:hidden;touch-action:none;cursor:default}
+.secs{display:flex;flex-wrap:wrap;gap:10px}
+.sec{border-left:1px solid var(--line);padding:0 0 0 8px;display:flex;flex-direction:column;gap:4px}
+.sec .pots{gap:2px 0}
+.sec .pot{width:74px}.sec .pot svg{width:44px;height:44px}.sec .pot output{font-size:11px}
+.sec .ligne{display:flex;gap:6px;align-items:center;padding:4px 0}
+.sec .ligne button{min-height:28px;font-size:9px;padding:0 8px}
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px;border-top:1px solid var(--line);padding:6px 16px;margin-top:4px}
 .depot{position:fixed;inset:0;display:none;place-items:center;background:#0e0f11cc;font:600 14px "Lexend Exa";letter-spacing:.1em;z-index:9}
 body.drag .depot{display:grid}
-@media(max-width:980px){.harmonies{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){.ecran{grid-template-columns:minmax(0,1fr);height:auto}.ecran>div{height:200px}main{padding:10px}.clavier{gap:2px}.clavier button{min-height:36px;font-size:8px;letter-spacing:0}.pot{width:68px}}
+@media(max-width:1060px){.harmonies{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.ecran{grid-template-columns:minmax(0,1fr);height:auto}.ecran>div{height:200px}main{padding:10px}.clavier{gap:2px}.clavier button{min-height:36px;font-size:8px;letter-spacing:0}.pot{width:68px}.rvEcran{height:180px}}
 </style>
 <script src="droztune-dsp.js"></script>
 <script src="droztune-visuel.js"></script>
+<script src="droztune-reverb.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">TUNE</span><span class="ver">prototype 0.3</span></header>
+<header><span class="logo">DROZ</span><span class="nom">TUNE</span><span class="ver">prototype 0.4</span></header>
 <main>
   <div class="barre">
     <button id="fichierBtn" title="Choisir une prise de voix seche (wav, mp3, aiff...)">Fichier</button>
     <button id="play" title="Lancer ou arreter (barre d'espace)" disabled>Lecture</button>
-    <div class="ab"><button id="bSec" title="Entendre la voix d'origine (touche A)">Sec</button><button id="bTraite" class="on" title="Entendre la voix traitee : correction et harmonies (touche A)">Traite</button></div>
+    <div class="seg"><button id="bSec" title="Entendre la voix d'origine (touche A)">Sec</button><button id="bTraite" class="on" title="Entendre la voix traitee : correction et harmonies (touche A)">Traite</button></div>
     <select id="tonique" title="Tonique de la gamme"></select>
     <select id="gamme" title="Notes autorisees : la voix est ramenee sur la plus proche"></select>
     <button id="deviner" title="Trouver la tonalite d'apres les notes chantees" disabled>Deviner</button>
@@ -95,38 +105,49 @@ body.drag .depot{display:grid}
   </div>
   <div class="clavier" id="clavier" title="Notes de la gamme : clique une note pour l'autoriser ou l'interdire"></div>
   <section class="cadre">
-    <div class="tete"><h2>Correction</h2><span class="esp"></span><span id="presets" class="ligne"></span></div>
+    <div class="tete"><h2>Correction</h2><span class="esp"></span><span id="presets" class="seg"></span></div>
     <div class="pots" id="potsCorr"></div>
   </section>
   <section class="cadre">
-    <div class="tete"><h2>Harmonies</h2><span class="esp"></span><span class="ligne" id="potsRev"></span></div>
+    <div class="tete"><h2>Harmonies</h2><span class="esp"></span>
+      <div class="seg" title="Pre pan : une reverbe commune, au centre. Post pan : chaque voix a sa reverbe, placee avec elle (une voix a droite sonne a droite avec sa reverbe) : image plus large.">
+        <button id="prePan">Pre pan</button><button id="postPan">Post pan</button></div>
+      <button id="revBtn" title="Ouvrir la reverbe des harmonies (hall de CCB Reverb, tous ses reglages)">Reverbe &#9662;</button>
+    </div>
+    <div class="rev" id="rev" hidden>
+      <div class="rvEcran" id="rvEcranBox" title="Focus : seule la bande eclairee alimente la reverbe. Poignees = coupe-bas / coupe-haut (glisser, Maj = fin, double-clic = defaut). Glisser dans la bande : la deplacer entiere."><canvas id="rvEcran"></canvas></div>
+      <div class="secs" id="rvSecs"></div>
+    </div>
     <div class="harmonies" id="harmonies"></div>
   </section>
 </main>
-<footer><span id="etat">Depose une prise de voix seche (voix seule, sans musique) pour commencer.</span><span>Potards : glisser haut/bas, molette, double-clic = defaut, Maj = fin. Espace : lecture. A : sec / traite.</span></footer>
+<footer><span id="etat">Depose une prise de voix seche (voix seule, sans musique) pour commencer.</span><span>Potards et faders : glisser haut/bas, molette, double-clic = defaut, Maj = fin (Formant : entre les demi-tons). Espace : lecture. A : sec / traite.</span></footer>
 <div class="depot">DEPOSE TA VOIX</div>
 <script>
 {
-const D = window.DrozTune, V = window.DrozTuneVisuel;
+const D = window.DrozTune, V = window.DrozTuneVisuel, RV = window.DrozReverbe;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const dB = (g) => Math.pow(10, g / 20);
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // --- etat -----------------------------------------------------------------------------------
 const P = { tonique: 0, gamme: 'majeur', notes: null }; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
 const eqDefaut = () => [{ type: 'lowshelf', f: 160, g: 0, q: 0.7 }, { type: 'peaking', f: 600, g: 0, q: 1 }, { type: 'peaking', f: 2800, g: 0, q: 1 }, { type: 'highshelf', f: 9000, g: 0, q: 0.7 }];
-const PAN0 = [-0.4, 0.4, 0], RETARD = [0.014, 0.022, 0.03];
-const hDefaut = (degre, pan) => ({ on: false, degre, formant: 0, humain: 40, volume: -6, pan, recul: 30, lc: 120, hc: 12000, eqOuvert: false, eq: eqDefaut() });
-const H = [hDefaut(2, PAN0[0]), hDefaut(4, PAN0[1]), hDefaut(-7, PAN0[2])];
-const R = { taille: 1.4 };
+const PAN0 = [-0.4, 0.4, 0], RETARD = [0.014, 0.022, 0.03], DEG0 = [2, 4, -7];
+const hDefaut = (i) => ({ on: false, degre: DEG0[i], formant: 0, humain: 40, volume: -6, pan: PAN0[i], recul: 30, lc: 120, hc: 12000, eqOuvert: false, eq: eqDefaut() });
+const H = [0, 1, 2].map(hDefaut);
+// reverbe : reglages de CCB Reverb (memes noms, memes bornes) ; Decay et Focus bas adaptes aux voix
+const REV0 = Object.assign({}, RV.REGLAGES, { decay: 1.6, size: 0.5, focusLowHz: 150, focusHighHz: 12000 });
+const R = { postPan: false, ouvert: false, reg: Object.assign({}, REV0) };
 try {
-  const s = JSON.parse(localStorage.getItem('droztune.v3') || 'null') || { P: JSON.parse(localStorage.getItem('droztune.reglages') || 'null') };
+  const s = JSON.parse(localStorage.getItem('droztune.v4') || localStorage.getItem('droztune.v3') || 'null');
   if (s && s.P) for (const k in P) if (k in s.P && (typeof s.P[k] === typeof P[k] || k === 'notes')) P[k] = s.P[k];
   if (P.notes && !(Array.isArray(P.notes) && P.notes.length === 12)) P.notes = null;
   if (s && Array.isArray(s.H)) s.H.slice(0, 3).forEach((h, i) => { for (const k in H[i]) if (h && k in h && typeof h[k] === typeof H[i][k]) H[i][k] = h[k]; if (!Array.isArray(H[i].eq) || H[i].eq.length !== 4) H[i].eq = eqDefaut(); });
-  if (s && s.R && typeof s.R.taille === 'number') R.taille = s.R.taille;
+  if (s && s.R && s.R.reg) { for (const k in R.reg) if (typeof s.R.reg[k] === typeof R.reg[k]) R.reg[k] = s.R.reg[k]; R.postPan = !!s.R.postPan; R.ouvert = !!s.R.ouvert; }
 } catch (e) {}
-const garder = () => { try { localStorage.setItem('droztune.v3', JSON.stringify({ P, H, R })); } catch (e) {} };
+const garder = () => { try { localStorage.setItem('droztune.v4', JSON.stringify({ version_etat: 4, P, H, R })); } catch (e) {} };
 
 // --- calcul en arriere-plan -------------------------------------------------------------------
 let worker = null, prepLocal = null;
@@ -152,67 +173,70 @@ if (worker) worker.onmessage = (e) => {
   else if (m.type === 'erreur') { if (attente.erreur) attente.erreur(new Error(m.message)); $('etat').textContent = 'Erreur de calcul : ' + m.message; }
 };
 
-// --- audio : sec | traite = voix corrigee + 3 tranches d'harmonie + reverbe commune --------------------
-let ctx = null, gSec, gTraite, bus, revConv, chaines = [];
+// --- audio : sec | traite = voix corrigee + 3 tranches d'harmonie + reverbe hall -------------------------
+// tranche : retard humain -> coupe-bas + coupe-haut (24 dB/oct) -> EQ 4 bandes -> analyse -> volume -> pan -> bus
+//                                                                            \-> envoi (Recul) -> reverbe (entree de la voix)
+let ctx = null, gSec, gTraite, bus, revNode = null, chaines = [], revMes = { wet: 0, freeze: 0 };
 let bufSec = null, bufMain = null, bufH = [null, null, null], sources = [], srcSec = null;
 let enJeu = false, t0Ctx = 0, t0Pos = 0, posArret = 0, traite = true, nomFichier = 'voix';
 let donnees = null;
-
-function reponseImpulsionnelle(c, taille) {
-  // piece : pre-delai, premieres reflexions, queue en bruit qui decroit et s'assombrit (semee : meme rendu a chaque fois)
-  const sr = c.sampleRate, n = Math.round((taille + 0.15) * sr), ir = c.createBuffer(2, n, sr);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = ir.getChannelData(ch); let s = 12345 + ch * 777, y = 0;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 * 2 - 1; };
-    const pre = Math.round(0.012 * sr);
-    [0.013, 0.019, 0.027, 0.034, 0.041, 0.052].forEach((t, i) => { const k = pre + Math.round((t + ch * 0.0017 * (i % 3)) * sr); if (k < n) d[k] += (0.5 - i * 0.06) * (i % 2 ? -1 : 1); });
-    for (let i = pre; i < n; i++) {
-      const t = (i - pre) / sr, env = Math.exp(-6.9 * t / taille), a = 0.12 + 0.75 * Math.exp(-t / (taille * 0.35));
-      y += a * (rnd() - y); d[i] += y * env * 0.35;
-    }
-  }
-  return ir;
+const RETOUR = 0.32;  // niveau de retour : meme energie de reverbe que la 0.3 a Recul egal (mesure)
+const optionsReverbe = () => ({ reglages: Object.assign({}, R.reg), postPan: R.postPan, pans: H.map((h) => h.pan) });
+function limiteur(c) {   // securite de sortie : rien ne depasse -1 dBFS quand voix et harmonies s'additionnent
+  const l = c.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 2; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.12;
+  const comp = c.createGain(); comp.gain.value = 0.854; l.connect(comp);   // le compresseur WebAudio ajoute +1.37 dB de rattrapage (mesure) : on le retire
+  return { entree: l, sortie: comp };
 }
-function creerChaine(c, i, dest, revIn) {
+async function creerReverbe(c, dest) {
+  try {
+    await c.audioWorklet.addModule('droztune-reverb.js');
+    const n = new AudioWorkletNode(c, 'droz-reverbe', { numberOfInputs: 3, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: optionsReverbe() });
+    const g = c.createGain(); g.gain.value = RETOUR; n.connect(g); g.connect(dest);
+    return n;
+  } catch (e) { console.warn('reverbe indisponible', e); return null; }
+}
+function creerChaine(c, i, dest, rev) {
   const ch = { i, delay: c.createDelay(0.1), hp: [c.createBiquadFilter(), c.createBiquadFilter()], lp: [c.createBiquadFilter(), c.createBiquadFilter()],
                eq: [0, 1, 2, 3].map(() => c.createBiquadFilter()), an: c.createAnalyser(), vol: c.createGain(), pan: c.createStereoPanner(), send: c.createGain() };
-  ch.hp.forEach((f, k) => { f.type = 'highpass'; f.Q.value = k ? 1.307 : 0.541; });   // Butterworth 4e ordre : 24 dB/oct
-  ch.lp.forEach((f, k) => { f.type = 'lowpass'; f.Q.value = k ? 1.307 : 0.541; });
+  ch.hp.forEach((f, k) => { f.type = 'highpass'; f.Q.value = QB[k]; });   // Butterworth 4e ordre : 24 dB/oct
+  ch.lp.forEach((f, k) => { f.type = 'lowpass'; f.Q.value = QB[k]; });
   ch.an.fftSize = 4096; ch.an.smoothingTimeConstant = 0.8;
   const suite = [ch.delay, ...ch.hp, ...ch.lp, ...ch.eq, ch.an];
   for (let k = 0; k < suite.length - 1; k++) suite[k].connect(suite[k + 1]);
   ch.an.connect(ch.vol); ch.vol.connect(ch.pan); ch.pan.connect(dest);
-  ch.an.connect(ch.send); ch.send.connect(revIn);
+  ch.an.connect(ch.send); if (rev) ch.send.connect(rev, 0, i);
   ch.entree = ch.delay;
   return ch;
 }
+// Web Audio lit le Q des passe-haut/passe-bas en dB : Butterworth Q 0,541 et 1,307 = -5,34 dB et +2,33 dB
+const QB = [20 * Math.log10(0.5412), 20 * Math.log10(1.3066)];
+const freqLC = (h) => (h.lc <= 20.5 ? 10 : h.lc), freqHC = (h, sr) => Math.min(sr / 2 - 100, h.hc >= 19999 ? 22000 : h.hc);
 function reglerChaine(ch, h, c, instant) {
   const t = c.currentTime, set = (p, v) => (instant ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, 0.02));
   set(ch.delay.delayTime, h.humain / 100 * RETARD[ch.i]);
-  ch.hp.forEach((f) => set(f.frequency, Math.max(10, h.lc)));
-  ch.lp.forEach((f) => set(f.frequency, Math.min(c.sampleRate / 2 - 100, h.hc)));
+  ch.hp.forEach((f) => set(f.frequency, freqLC(h)));
+  ch.lp.forEach((f) => set(f.frequency, freqHC(h, c.sampleRate)));
   h.eq.forEach((b, k) => { ch.eq[k].type = b.type; set(ch.eq[k].frequency, b.f); set(ch.eq[k].gain, b.g); set(ch.eq[k].Q, b.q); });
   const r = h.recul / 100;
   set(ch.vol.gain, h.on ? dB(h.volume) * (1 - 0.45 * r) : 0);     // reculer : moins de son direct...
   set(ch.send.gain, h.on ? dB(h.volume) * r * 0.9 : 0);              // ...et plus de reverbe
   set(ch.pan.pan, h.pan);
 }
-function limiteur(c) {   // securite de sortie : rien ne depasse -1 dBFS quand voix et harmonies s'additionnent
-  const l = c.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 2; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.12;
-  const comp = c.createGain(); comp.gain.value = 0.854; l.connect(comp);   // le compresseur WebAudio ajoute +1.37 dB de rattrapage (mesure) : on le retire
-  return { entree: l, sortie: comp };
-}
+let preparation = null;
 function preparerAudio() {
-  if (ctx) return;
+  if (preparation) return preparation;
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   gSec = ctx.createGain(); gTraite = ctx.createGain(); bus = ctx.createGain();
   const lim = limiteur(ctx); gSec.connect(ctx.destination); gTraite.connect(ctx.destination); bus.connect(lim.entree); lim.sortie.connect(gTraite);
-  revConv = ctx.createConvolver(); revConv.normalize = true; revConv.buffer = reponseImpulsionnelle(ctx, R.taille);
-  const ro = ctx.createGain(); ro.gain.value = 0.9; revConv.connect(ro); ro.connect(bus);
-  chaines = [0, 1, 2].map((i) => creerChaine(ctx, i, bus, revConv));
-  chaines.forEach((ch, i) => reglerChaine(ch, H[i], ctx, true));
   gSec.gain.value = traite ? 0 : 1; gTraite.gain.value = traite ? 1 : 0;
+  preparation = creerReverbe(ctx, bus).then((n) => {
+    revNode = n; if (n) n.port.onmessage = (e) => { revMes = e.data; };
+    chaines = [0, 1, 2].map((i) => creerChaine(ctx, i, bus, revNode));
+    chaines.forEach((ch, i) => reglerChaine(ch, H[i], ctx, true));
+  });
+  return preparation;
 }
+const envoyerReverbe = () => { garder(); if (revNode) revNode.port.postMessage(optionsReverbe()); };
 const position = () => { if (!enJeu || !bufSec) return posArret; return Math.max(0, ctx.currentTime - t0Ctx + t0Pos) % bufSec.duration; };
 function lancer(buf, dest, quand, offset, fondu) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; s.connect(g); g.connect(dest);
@@ -241,9 +265,9 @@ function ab(v) {
   if (!ctx) return; const t = ctx.currentTime; gSec.gain.setTargetAtTime(v ? 0 : 1, t, 0.008); gTraite.gain.setTargetAtTime(v ? 1 : 0, t, 0.008);
 }
 $('bSec').onclick = () => ab(false); $('bTraite').onclick = () => ab(true);
-$('play').onclick = async () => { try { preparerAudio(); await ctx.resume(); if (!bufSec) return; enJeu ? arreter() : demarrer(posArret); } catch (e) { $('etat').textContent = 'Le navigateur refuse le son : ' + e.message; } };
+$('play').onclick = async () => { try { await preparerAudio(); await ctx.resume(); if (!bufSec) return; enJeu ? arreter() : demarrer(posArret); } catch (e) { $('etat').textContent = 'Le navigateur refuse le son : ' + e.message; } };
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || (e.target.classList && e.target.classList.contains('pot'))) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || (e.target.classList && (e.target.classList.contains('pot') || e.target.classList.contains('fader')))) return;
   if (e.code === 'Space' && bufSec) { e.preventDefault(); $('play').click(); }
   if (e.key === 'a' || e.key === 'A') ab(!traite);
 });
@@ -257,7 +281,7 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.re
 const MAX = 300;
 async function charger(f) {
   try {
-    preparerAudio(); ctx.resume();
+    await preparerAudio(); ctx.resume();
     if (enJeu) arreter();
     $('etat').textContent = 'Lecture du fichier...';
     let buf = await ctx.decodeAudioData(await f.arrayBuffer()), note = '';
@@ -316,40 +340,79 @@ function majCourbesHarmonie() {
 }
 let minuteur = 0;
 const relancer = () => { garder(); clearTimeout(minuteur); minuteur = setTimeout(rendre, 60); };
-const mixer = (i) => { garder(); if (ctx) reglerChaine(chaines[i], H[i], ctx, false); };
+const mixer = (i) => { garder(); if (ctx && chaines[i]) reglerChaine(chaines[i], H[i], ctx, false); };
 
-// --- potard (meme dessin que droz::ui::Knob : arc fin, valeur orange, trait blanc) --------------------------
+// --- potard et fader (dessin de droz::ui : arc fin, valeur orange, trait blanc ; fader : piste, valeur, trait) ---------
+// d : { nom, min, max, def, pas, pasFin (Maj), courbe : 'log' | exposant, fmt, aide }
 const NS = 'http://www.w3.org/2000/svg';
 function arc(cx, cy, r, a0, a1) { const p = (a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return 'M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + 'A' + r + ' ' + r + ' 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2); }
 function svgEl(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function echelle(d) {
+  const norm = (v) => (d.courbe === 'log' ? Math.log(v / d.min) / Math.log(d.max / d.min) : typeof d.courbe === 'number' ? Math.pow((v - d.min) / (d.max - d.min), 1 / d.courbe) : (v - d.min) / (d.max - d.min));
+  const denorm = (t, fin) => {
+    t = clamp(t, 0, 1);
+    let v = d.courbe === 'log' ? d.min * Math.pow(d.max / d.min, t) : typeof d.courbe === 'number' ? d.min + Math.pow(t, d.courbe) * (d.max - d.min) : d.min + t * (d.max - d.min);
+    const pas = fin && d.pasFin ? d.pasFin : d.pas; if (pas) v = Math.round(v / pas) * pas;
+    return +clamp(v, d.min, d.max).toFixed(4);
+  };
+  return { norm: (v) => clamp(norm(v), 0, 1), denorm };
+}
+function interagir(box, d, get, regler, sens) {
+  const { norm, denorm } = echelle(d);
+  let y0 = 0, t0 = 0, glisse = false;
+  box.addEventListener('pointerdown', (e) => { box.setPointerCapture(e.pointerId); y0 = e.clientY; t0 = norm(get()); glisse = true; e.preventDefault(); box.focus(); });
+  box.addEventListener('pointermove', (e) => { if (glisse) regler(denorm(t0 + (y0 - e.clientY) / (e.shiftKey ? 5 * sens : sens), e.shiftKey)); });
+  const fin = () => { glisse = false; }; box.addEventListener('pointerup', fin); box.addEventListener('pointercancel', fin);
+  box.addEventListener('dblclick', () => regler(d.def));
+  box.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const pas = e.shiftKey && d.pasFin ? d.pasFin * 5 : d.pas;
+    if (pas && !d.courbe) regler(denorm(norm(clamp(get() - Math.sign(e.deltaY) * pas, d.min, d.max)), e.shiftKey));
+    else regler(denorm(norm(get()) - Math.sign(e.deltaY) * (e.shiftKey ? 0.005 : 0.03), e.shiftKey));
+  }, { passive: false });
+  box.addEventListener('keydown', (e) => {
+    const st = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (st) {
+      e.preventDefault();
+      const pas = e.shiftKey && d.pasFin ? d.pasFin : d.pas;
+      if (pas && !d.courbe) regler(denorm(norm(clamp(get() + st * pas, d.min, d.max)), e.shiftKey)); else regler(denorm(norm(get()) + st * 0.01, e.shiftKey));
+    }
+    if (e.key === 'Home' || e.key === 'Delete') { e.preventDefault(); regler(d.def); }
+  });
+  return norm;
+}
 function potard(d, get, set, grand) {
   const box = el('div', 'pot' + (grand ? ' grand' : '')); box.tabIndex = 0; box.title = d.aide; box.setAttribute('role', 'slider'); box.setAttribute('aria-label', d.nom);
   const lab = el('label', null, d.nom), svg = svgEl('svg', { viewBox: '0 0 54 54' }), out = el('output');
   const trait = { fill: 'none', 'stroke-width': 2, 'stroke-linecap': 'round' };
   const A0 = -0.75 * Math.PI, A1 = 0.75 * Math.PI, cx = 27, cy = 27, r = 21;
-  const piste = svgEl('path', Object.assign({ stroke: '#3a4047', d: arc(cx, cy, r, A0, A1) }, trait)), val = svgEl('path', Object.assign({ stroke: '#ff5b1f' }, trait)), rep = svgEl('line', Object.assign({ stroke: '#eceff1' }, trait));
+  const piste = svgEl('path', Object.assign({ stroke: '#3a4047', d: arc(cx, cy, r, A0, A1) }, trait)), val = svgEl('path', Object.assign({ stroke: d.coul || '#ff5b1f' }, trait)), rep = svgEl('line', Object.assign({ stroke: '#eceff1' }, trait));
   svg.append(piste, val, rep); box.append(lab, svg, out);
-  const norm = (v) => (v - d.min) / (d.max - d.min);
-  const denorm = (t) => { t = Math.min(1, Math.max(0, t)); let v = d.min + t * (d.max - d.min); if (d.pas) v = Math.round(v / d.pas) * d.pas; return +v.toFixed(4); };
-  const bip = d.min < 0 && d.max > 0;
+  const bip = d.min < 0 && d.max > 0 && !d.courbe;
+  let norm;
   const maj = () => {
     const v = get(), a = A0 + norm(v) * (A1 - A0), a0 = bip ? A0 + norm(0) * (A1 - A0) : A0;
     val.setAttribute('d', Math.abs(a - a0) < 0.01 ? '' : arc(cx, cy, r, Math.min(a, a0), Math.max(a, a0)));
     rep.setAttribute('x1', cx + r * 0.45 * Math.sin(a)); rep.setAttribute('y1', cy - r * 0.45 * Math.cos(a)); rep.setAttribute('x2', cx + (r - 5) * Math.sin(a)); rep.setAttribute('y2', cy - (r - 5) * Math.cos(a));
     out.textContent = d.fmt ? d.fmt(v) : v; box.setAttribute('aria-valuenow', v); box.setAttribute('aria-valuetext', out.textContent);
   };
-  const regler = (v) => { if (v === get()) return; set(v); maj(); };
-  let y0 = 0, t0 = 0, glisse = false;
-  box.addEventListener('pointerdown', (e) => { box.setPointerCapture(e.pointerId); y0 = e.clientY; t0 = norm(get()); glisse = true; e.preventDefault(); box.focus(); });
-  box.addEventListener('pointermove', (e) => { if (glisse) regler(denorm(t0 + (y0 - e.clientY) / (e.shiftKey ? 900 : 180))); });
-  const fin = () => { glisse = false; }; box.addEventListener('pointerup', fin); box.addEventListener('pointercancel', fin);
-  box.addEventListener('dblclick', () => regler(d.def));
-  box.addEventListener('wheel', (e) => { e.preventDefault(); const pasMin = d.pas ? d.pas / (d.max - d.min) : 0.005; regler(denorm(norm(get()) - Math.sign(e.deltaY) * Math.max(pasMin, e.shiftKey ? 0.005 : 0.03))); }, { passive: false });
-  box.addEventListener('keydown', (e) => {
-    const st = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
-    if (st) { e.preventDefault(); regler(denorm(norm(get()) + st * Math.max(d.pas ? d.pas / (d.max - d.min) : 0, 0.01))); }
-    if (e.key === 'Home' || e.key === 'Delete') { e.preventDefault(); regler(d.def); }
-  });
+  norm = interagir(box, d, get, (v) => { if (v === get()) return; set(v); maj(); }, 180);
+  maj(); box.maj = maj; return box;
+}
+function fader(d, get, set) {
+  const box = el('div', 'fader'); box.tabIndex = 0; box.title = d.aide; box.setAttribute('role', 'slider'); box.setAttribute('aria-label', d.nom); box.setAttribute('aria-orientation', 'vertical');
+  const lab = el('label', null, d.nom), svg = svgEl('svg', { viewBox: '0 0 40 100', preserveAspectRatio: 'none' }), out = el('output');
+  const piste = svgEl('rect', { x: 19, y: 4, width: 2, height: 92, fill: '#3a4047' }), val = svgEl('rect', { x: 19, width: 2, fill: d.coul || '#ff5b1f' }),
+        zero = svgEl('rect', { x: 28, width: 5, height: 1, fill: '#8e979f' }), rep = svgEl('rect', { x: 13, width: 14, height: 2, fill: '#eceff1' });
+  svg.append(piste, zero, val, rep); box.append(lab, svg, out);
+  let norm;
+  const yDe = (t) => 96 - t * 92;
+  const maj = () => {
+    const v = get(), y = yDe(norm(v));
+    val.setAttribute('y', y); val.setAttribute('height', Math.max(0, 96 - y)); rep.setAttribute('y', y - 1); zero.setAttribute('y', yDe(norm(0)));
+    out.textContent = d.fmt ? d.fmt(v) : v; box.setAttribute('aria-valuenow', v); box.setAttribute('aria-valuetext', out.textContent);
+  };
+  norm = interagir(box, d, get, (v) => { if (v === get()) return; set(v); maj(); }, 120);
   maj(); box.maj = maj; return box;
 }
 
@@ -375,9 +438,13 @@ $('gamme').onchange = () => { if ($('gamme').value === 'perso') return; P.gamme 
 $('deviner').onclick = () => { if (!donnees) return; const t = donnees.tonalite; P.tonique = t.tonique; P.gamme = t.gamme; P.notes = null; majGamme(); relancer(); };
 
 // --- module Correction ----------------------------------------------------------------------------
-const fmtDt = (v) => (v > 0 ? '+' : '') + v + ' dt';
-const FMT = { vitesse: (v) => (v === 0 ? 'robot' : Math.round(v) + ' ms'), vibrato: (v) => Math.round(v) + ' %', force: (v) => Math.round(v) + ' %', tolerance: (v) => Math.round(v) + ' ct', formant: fmtDt, transpo: fmtDt };
-const potsCorr = D.PARAMS.map((d) => potard(Object.assign({}, d, { fmt: FMT[d.id], pas: 1 }), () => P[d.id], (v) => { P[d.id] = v; relancer(); }, d.id === 'vitesse'));
+const fmtDt = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + (Number.isInteger(v) ? Math.abs(v) : Math.abs(v).toFixed(2)) + ' dt';
+const COR = {
+  vitesse: { courbe: 2.74, pas: 1, fmt: (v) => (v === 0 ? 'robot' : Math.round(v) + ' ms') },   // log : mi-course = 60 ms
+  vibrato: { pas: 1, fmt: (v) => Math.round(v) + ' %' }, force: { pas: 1, fmt: (v) => Math.round(v) + ' %' }, tolerance: { pas: 1, fmt: (v) => Math.round(v) + ' ct' },
+  formant: { pas: 1, pasFin: 0.01, fmt: fmtDt, aideFin: ' Maj : entre les demi-tons (au centieme).' }, transpo: { pas: 1, fmt: fmtDt },
+};
+const potsCorr = D.PARAMS.map((d) => { const x = COR[d.id] || {}; return potard(Object.assign({}, d, x, { aide: d.aide + (x.aideFin || '') }), () => P[d.id], (v) => { P[d.id] = v; relancer(); }, d.id === 'vitesse'); });
 potsCorr.forEach((p) => $('potsCorr').appendChild(p));
 [{ nom: 'Invisible', aide: 'Correction discrete, vibrato intact', v: { vitesse: 180, vibrato: 100, force: 80, tolerance: 15 } },
  { nom: 'Pop', aide: 'Voix pop moderne, juste et propre', v: { vitesse: 40, vibrato: 70, force: 100, tolerance: 0 } },
@@ -385,65 +452,163 @@ potsCorr.forEach((p) => $('potsCorr').appendChild(p));
   const b = el('button', null, p.nom); b.title = p.aide; b.onclick = () => { Object.assign(P, p.v); potsCorr.forEach((k) => k.maj()); relancer(); }; $('presets').appendChild(b);
 });
 
-// --- module Harmonies --------------------------------------------------------------------------------
-let minRev = 0;
-const potRev = potard({ nom: 'Reverbe', min: 0.3, max: 3, def: 1.4, pas: 0.1, aide: 'Taille de la piece commune aux trois voix (duree de la reverbe). Le Recul de chaque voix y envoie plus ou moins.', fmt: (v) => v.toFixed(1) + ' s' },
-  () => R.taille, (v) => { R.taille = v; garder(); clearTimeout(minRev); minRev = setTimeout(() => { if (ctx) revConv.buffer = reponseImpulsionnelle(ctx, R.taille); }, 150); });
-$('potsRev').appendChild(potRev);
+// --- module Harmonies : tranches ------------------------------------------------------------------------
+const NOMS_DEG = ['unisson', 'seconde', 'tierce', 'quarte', 'quinte', 'sixte', 'septième', 'octave', 'neuvième', 'dixième', 'onzième', 'douzième', 'treizième', 'quatorzième', 'deux octaves'];
+const nomDegre = (v) => (v === 0 ? 'unisson' : NOMS_DEG[Math.abs(v)] + (v > 0 ? ' au-dessus' : ' en dessous'));
+const COURT = ['unis.', '2de', '3ce', '4te', '5te', '6te', '7e', '8ve', '9e', '10e', '11e', '12e', '13e', '14e', '2 oct'];
+const fmtDeg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' ' + COURT[Math.abs(v)];
 const fmtPan = (v) => (Math.abs(v) < 0.02 ? 'C' : (v < 0 ? 'G ' : 'D ') + Math.round(Math.abs(v) * 100));
 const dprDe = () => Math.min(2, devicePixelRatio || 1);
+const NF = 160, freqs = new Float32Array(NF).map((_, k) => 20 * Math.pow(1000, k / (NF - 1))), ph = new Float32Array(NF), tmp = new Float32Array(NF);
+let ocRep = null;
+const pointsEQ = (h) => [{ type: 'lc', f: h.lc, g: 0 }, ...h.eq, { type: 'hc', f: h.hc, g: 0 }];
+function reponseVoix(T) {   // courbe complete de la tranche (filtres + EQ), via les memes filtres que l'audio
+  const c = ctx || (ocRep = ocRep || new OfflineAudioContext(1, 128, 44100)), h = T.h;
+  if (!T.f || T.fc !== c) { T.f = Array.from({ length: 8 }, () => c.createBiquadFilter()); T.fc = c; T.rep = new Float32Array(NF); }
+  const f = T.f; T.rep.fill(1);
+  const regle = (k, type, fr, q, g) => { f[k].type = type; f[k].frequency.value = fr; f[k].Q.value = q; f[k].gain.value = g || 0; f[k].getFrequencyResponse(freqs, tmp, ph); for (let j = 0; j < NF; j++) T.rep[j] *= tmp[j]; };
+  regle(0, 'highpass', freqLC(h), QB[0]); regle(1, 'highpass', freqLC(h), QB[1]); regle(2, 'lowpass', freqHC(h, c.sampleRate), QB[0]); regle(3, 'lowpass', freqHC(h, c.sampleRate), QB[1]);
+  h.eq.forEach((b, k) => regle(4 + k, b.type, b.f, b.q, b.g));
+  return T.rep;
+}
 const tranches = H.map((h, i) => {
   const t = el('div', 'tranche' + (h.on ? '' : ' off')), coul = V.PISTES[i + 1];
-  const tete = el('div', 'tete'), on = el('button', h.on ? 'on' : '', 'Voix ' + (i + 1)), pastille = el('i'); pastille.style.background = coul;
-  on.title = 'Allumer ou eteindre cette voix d\'harmonie';
-  const sel = el('select'); sel.title = 'Intervalle en degres de la gamme : une tierce reste dans la gamme (majeure ou mineure selon la note chantee)';
-  D.INTERVALLES.forEach((x) => { const o = el('option', null, x.nom); o.value = x.degre; sel.appendChild(o); }); sel.value = h.degre;
-  tete.append(pastille, on, sel); t.appendChild(tete);
-  const corps = el('div', 'corps'), pots = el('div', 'pots');
+  const tete = el('div', 'tete'), on = el('button', h.on ? 'on' : '', 'Voix ' + (i + 1)), pastille = el('i'), nomI = el('span');
+  pastille.style.background = coul; on.title = 'Allumer ou eteindre cette voix d\'harmonie';
+  tete.append(pastille, on, nomI); t.appendChild(tete);
+  const corps = el('div', 'corps'), mixe = el('div', 'mixe'), pots = el('div', 'pots');
+  const majNom = () => { nomI.textContent = nomDegre(h.degre); };
   const defs = [
-    { id: 'formant', nom: 'Formant', min: -12, max: 12, def: 0, pas: 1, aide: 'Timbre de cette voix sans changer sa note : negatif = plus grave et sombre, positif = plus clair.', fmt: fmtDt, moteur: true },
+    { id: 'degre', nom: 'Degre', min: -14, max: 14, def: DEG0[i], pas: 1, aide: 'Intervalle en degres de la gamme, de deux octaves en dessous a deux octaves au-dessus. +2 = tierce (majeure ou mineure selon la note chantee), +4 = quinte, -7 = octave en dessous.', fmt: fmtDeg, moteur: true },
+    { id: 'formant', nom: 'Formant', min: -12, max: 12, def: 0, pas: 1, pasFin: 0.01, aide: 'Timbre de cette voix sans changer sa note : negatif = plus grave et sombre, positif = plus clair. Maj : entre les demi-tons.', fmt: fmtDt, moteur: true },
     { id: 'humain', nom: 'Humain', min: 0, max: 100, def: 40, pas: 1, aide: 'Leger decalage de temps (jusqu\'a ' + Math.round(RETARD[i] * 1000) + ' ms) et de justesse (jusqu\'a 10 cents, lent) : sonne comme un vrai choriste.', fmt: (v) => Math.round(v) + ' %', moteur: true },
-    { id: 'volume', nom: 'Volume', min: -36, max: 6, def: -6, pas: 0.5, aide: 'Volume de cette voix.', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' },
-    { id: 'pan', nom: 'Pan', min: -1, max: 1, def: PAN0[i], pas: 0.01, aide: 'Place gauche / droite.', fmt: fmtPan },
+    { id: 'pan', nom: 'Pan', min: -1, max: 1, def: PAN0[i], pas: 0.01, aide: 'Place gauche / droite. En Post pan, la reverbe de la voix la suit.', fmt: fmtPan, rev: true },
     { id: 'recul', nom: 'Recul', min: 0, max: 100, def: 30, pas: 1, aide: 'Recule la voix dans la piece : plus de reverbe, moins de son direct.', fmt: (v) => Math.round(v) + ' %' },
   ];
-  defs.forEach((d) => pots.appendChild(potard(d, () => h[d.id], (v) => { h[d.id] = v; if (d.moteur) relancer(); mixer(i); })));
-  corps.appendChild(pots);
-  const fl = el('div', 'ligne'); fl.appendChild(el('span', null, 'FILTRE'));
-  const mini = el('div', 'mini'); mini.title = 'Filtre de la voix : tire le noeud de gauche (coupe-bas) ou de droite (coupe-haut). Double-clic : grand ouvert.';
-  const cm = el('canvas'); mini.appendChild(cm); fl.appendChild(mini);
-  const eqBtn = el('button', h.eqOuvert ? 'on' : '', 'EQ'); eqBtn.title = 'Deplier l\'egaliseur 4 bandes de cette voix'; fl.appendChild(eqBtn);
-  corps.appendChild(fl);
-  const eqBox = el('div', 'eq'); eqBox.hidden = !h.eqOuvert; eqBox.title = 'EQ 4 bandes : tire un point (frequence, gain), molette sur un point = largeur, double-clic sur un point = remise a plat. Fond : spectre de la voix pendant la lecture.';
+  defs.forEach((d) => pots.appendChild(potard(Object.assign({ coul }, d), () => h[d.id], (v) => { h[d.id] = v; if (d.id === 'degre') { majNom(); majCourbesHarmonie(); } if (d.moteur) relancer(); mixer(i); if (d.rev) envoyerReverbe(); })));
+  const fad = fader({ nom: 'Volume', min: -36, max: 6, def: -6, pas: 0.5, coul, aide: 'Volume de cette voix (fader).', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' }, () => h.volume, (v) => { h.volume = v; mixer(i); });
+  mixe.append(pots, fad); corps.appendChild(mixe);
+  const vign = el('div', 'vign'); vign.title = 'Filtre et EQ de la voix : la courbe complete. Clique pour ouvrir l\'egaliseur.';
+  const cv = el('canvas'); vign.appendChild(cv); corps.appendChild(vign);
+  const eqBox = el('div', 'eq'); eqBox.hidden = !h.eqOuvert; eqBox.title = 'Filtre et EQ : losanges = coupe-bas / coupe-haut (24 dB/oct, glisser de cote) ; points 1 a 4 = bandes (frequence, gain), molette = largeur. Double-clic = remise a plat. Fond : spectre de la voix.';
   const ce = el('canvas'); eqBox.appendChild(ce); corps.appendChild(eqBox);
   t.appendChild(corps); $('harmonies').appendChild(t);
+  majNom();
   on.onclick = () => { h.on = !h.on; on.classList.toggle('on', h.on); t.classList.toggle('off', !h.on); majCourbesHarmonie(); relancer(); mixer(i); };
-  sel.onchange = () => { h.degre = Number(sel.value); majCourbesHarmonie(); relancer(); };
-  eqBtn.onclick = () => { h.eqOuvert = !h.eqOuvert; eqBtn.classList.toggle('on', h.eqOuvert); eqBox.hidden = !h.eqOuvert; garder(); };
-  const T = { i, h, coul, cm, ce, survolF: -1, glisseF: -1, survolE: -1, glisseE: -1 };
-  // filtre : deux noeuds sur un axe log
-  const xF = (e) => (e.clientX - cm.getBoundingClientRect().left) * dprDe();
-  const noeudF = (x) => { const d = dprDe(), lx = V.fX(h.lc, cm.width, d), hx = V.fX(h.hc, cm.width, d); return Math.abs(x - lx) <= Math.abs(x - hx) ? 0 : 1; };
-  cm.addEventListener('pointermove', (e) => { const x = xF(e); if (T.glisseF >= 0) { const hz = Math.round(V.fHz(x, cm.width, dprDe())); if (T.glisseF === 0) h.lc = Math.min(hz, h.hc / 1.5); else h.hc = Math.max(hz, h.lc * 1.5); mixer(i); } else T.survolF = noeudF(x); });
-  cm.addEventListener('pointerleave', () => { if (T.glisseF < 0) T.survolF = -1; });
-  cm.addEventListener('pointerdown', (e) => { cm.setPointerCapture(e.pointerId); e.preventDefault(); T.glisseF = T.survolF = noeudF(xF(e)); });
-  const finF = () => { T.glisseF = -1; }; cm.addEventListener('pointerup', finF); cm.addEventListener('pointercancel', finF);
-  cm.addEventListener('dblclick', () => { h.lc = 20; h.hc = 20000; mixer(i); });
-  // EQ : quatre points frequence / gain
+  const T = { i, h, coul, cv, ce, survolV: false, survolE: -1, glisseE: -1 };
+  vign.addEventListener('click', () => { h.eqOuvert = !h.eqOuvert; eqBox.hidden = !h.eqOuvert; garder(); });
+  vign.addEventListener('pointerenter', () => { T.survolV = true; }); vign.addEventListener('pointerleave', () => { T.survolV = false; });
+  // EQ : 2 filtres (losanges) + 4 bandes
   const xyE = (e) => { const r = ce.getBoundingClientRect(), d = dprDe(); return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
-  const noeudE = ([x, y]) => { let best = -1, bd = 22 * dprDe(); h.eq.forEach((b, k) => { const dd = Math.hypot(x - V.fX(b.f, ce.width, dprDe()), y - V.eqY(b.g, ce.height, dprDe())); if (dd < bd) { bd = dd; best = k; } }); return best; };
+  const noeudE = ([x, y]) => {
+    const d = dprDe(), pts = pointsEQ(h); let best = -1, bd = 22 * d;
+    pts.forEach((b, k) => { const nx = V.fX(b.f, ce.width, d), filtre = k === 0 || k === 5, dd = filtre ? Math.min(Math.hypot(x - nx, y - V.eqY(-3, ce.height, d)), Math.abs(x - nx) < 7 * d ? Math.abs(x - nx) : 1e9) : Math.hypot(x - nx, y - V.eqY(b.g, ce.height, d)); if (dd < bd) { bd = dd; best = k; } });
+    return best;
+  };
+  let x0E = 0, f0E = 0;
   ce.addEventListener('pointermove', (e) => {
-    const p = xyE(e);
-    if (T.glisseE >= 0) { const b = h.eq[T.glisseE], d = dprDe(); b.f = Math.round(V.fHz(p[0], ce.width, d)); b.g = Math.round(Math.max(-18, Math.min(18, (ce.height / 2 - p[1]) / (ce.height / 2 - 10 * d) * 18)) * 2) / 2; mixer(i); }
-    else T.survolE = noeudE(p);
+    const p = xyE(e), d = dprDe();
+    if (T.glisseE >= 0) {
+      const k = T.glisseE, fin = e.shiftKey ? 0.2 : 1, f = V.fHz(V.fX(f0E, ce.width, d) + (p[0] - x0E) * fin, ce.width, d);
+      if (k === 0) h.lc = Math.round(clamp(f, 20, h.hc / 1.25));
+      else if (k === 5) h.hc = Math.round(clamp(f, h.lc * 1.25, 20000));
+      else { const b = h.eq[k - 1]; b.f = Math.round(f); b.g = Math.round(clamp((ce.height / 2 - p[1]) / (ce.height / 2 - 10 * d) * 18, -18, 18) * 2) / 2; }
+      mixer(i);
+    } else T.survolE = noeudE(p);
   });
   ce.addEventListener('pointerleave', () => { if (T.glisseE < 0) T.survolE = -1; });
-  ce.addEventListener('pointerdown', (e) => { ce.setPointerCapture(e.pointerId); e.preventDefault(); T.glisseE = T.survolE = noeudE(xyE(e)); });
+  ce.addEventListener('pointerdown', (e) => { ce.setPointerCapture(e.pointerId); e.preventDefault(); const p = xyE(e); T.glisseE = T.survolE = noeudE(p); x0E = p[0]; f0E = T.glisseE >= 0 ? pointsEQ(h)[T.glisseE].f : 0; });
   const finE = () => { T.glisseE = -1; }; ce.addEventListener('pointerup', finE); ce.addEventListener('pointercancel', finE);
-  ce.addEventListener('dblclick', (e) => { const k = noeudE(xyE(e)); if (k >= 0) { h.eq[k].g = 0; h.eq[k].q = eqDefaut()[k].q; mixer(i); } });
-  ce.addEventListener('wheel', (e) => { const k = noeudE(xyE(e)); if (k < 0) return; e.preventDefault(); h.eq[k].q = Math.max(0.3, Math.min(8, h.eq[k].q * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); mixer(i); }, { passive: false });
+  ce.addEventListener('dblclick', (e) => { const k = noeudE(xyE(e)); if (k === 0) h.lc = 20; else if (k === 5) h.hc = 20000; else if (k > 0) { h.eq[k - 1].g = 0; h.eq[k - 1].q = eqDefaut()[k - 1].q; } mixer(i); });
+  ce.addEventListener('wheel', (e) => { const k = noeudE(xyE(e)); if (k < 1 || k > 4) return; e.preventDefault(); const b = h.eq[k - 1]; b.q = clamp(b.q * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.3, 8); mixer(i); }, { passive: false });
   return T;
 });
+
+// --- module Harmonies : reverbe (CCB Reverb) -----------------------------------------------------------
+const majPan = () => { $('prePan').classList.toggle('on', !R.postPan); $('postPan').classList.toggle('on', R.postPan); };
+$('prePan').title = 'Pre pan : une reverbe commune, centree, pour les trois voix.';
+$('postPan').title = 'Post pan : chaque voix a sa reverbe, placee avec son pan : une voix a droite sonne a droite avec sa reverbe.';
+$('prePan').onclick = () => { R.postPan = false; majPan(); envoyerReverbe(); };
+$('postPan').onclick = () => { R.postPan = true; majPan(); envoyerReverbe(); };
+const majRevOuvert = () => { $('rev').hidden = !R.ouvert; $('revBtn').classList.toggle('on', R.ouvert); $('revBtn').innerHTML = 'Reverbe ' + (R.ouvert ? '&#9652;' : '&#9662;'); };
+$('revBtn').onclick = () => { R.ouvert = !R.ouvert; majRevOuvert(); garder(); };
+const fmtS = (s) => (s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(s < 10 ? 2 : 1) + ' s');
+const fmtMs = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(2) + ' s' : ms < 10 ? ms.toFixed(1) + ' ms' : Math.round(ms) + ' ms');
+const pct = (v) => Math.round(v * 100) + ' %';
+const REV_SECTIONS = [
+  ['Espace', [
+    { id: 'decay', nom: 'Decay', min: 0.2, max: 20, courbe: 'log', pas: 0.01, fmt: fmtS, aide: 'Temps de reverberation (RT60) : 0,2 a 20 s.' },
+    { id: 'size', nom: 'Size', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'Taille de la salle : longueur des lignes et des premieres reflexions. Change sans clic (glissement doux).' },
+    { id: 'predelayMs', nom: 'Pre-delay', min: 0, max: 500, courbe: 2.32, pas: 0.1, fmt: fmtMs, aide: 'Silence avant la reverbe (0 a 500 ms) : garde l\'attaque de la voix nette.' },
+    { id: 'diffusion', nom: 'Diffusion', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'Densite de l\'attaque de la reverbe : 0 % = echos distincts, 100 % = brume immediate.' },
+    { id: 'erLevelDb', nom: 'ER Level', min: -60, max: 0, pas: 0.1, fmt: (v) => (v <= -59.95 ? '-inf' : v.toFixed(1) + ' dB'), aide: 'Niveau des premieres reflexions de la salle (a fond a gauche : coupees).' },
+  ]],
+  ['Tonalite', [
+    { id: 'focusLowHz', nom: 'Focus Lo', min: 20, max: 2000, courbe: 'log', pas: 0.1, fmt: V.hzTexte, aide: 'Coupe-bas sur l\'entree de la reverbe (12 dB/oct) : le grave reste sec. Aussi reglable a l\'ecran.' },
+    { id: 'focusHighHz', nom: 'Focus Hi', min: 1000, max: 20000, courbe: 'log', pas: 1, fmt: V.hzTexte, aide: 'Coupe-haut sur l\'entree de la reverbe (12 dB/oct). Aussi reglable a l\'ecran.' },
+    { id: 'dampingHz', nom: 'Damping', min: 1000, max: 20000, courbe: 'log', pas: 1, fmt: V.hzTexte, aide: 'Au-dessus de cette frequence, les aigus de la queue s\'eteignent plus vite : une salle plus douce.' },
+    { id: 'bassMult', nom: 'Bass Mult', min: 0.5, max: 2, courbe: 'log', pas: 0.01, fmt: (v) => v.toFixed(2) + 'x', aide: 'Multiplie le decay dans le grave (sous ~220 Hz) : 0,5x = grave court et propre, 2x = grave qui gronde.' },
+  ]],
+  ['Mouvement', [
+    { id: 'modDepth', nom: 'Depth', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'Profondeur de la modulation des lignes : la queue chorusse doucement et perd son cote metallique.' },
+    { id: 'modRate', nom: 'Rate', min: 0.05, max: 5, courbe: 'log', pas: 0.01, fmt: (v) => v.toFixed(2) + ' Hz', aide: 'Vitesse de la modulation (0,05 a 5 Hz), avec une part aleatoire.' },
+    { id: 'width', nom: 'Width', min: 0, max: 1.5, pas: 0.001, fmt: pct, aide: 'Largeur de la reverbe : 0 % = mono, 100 % = naturel, 150 % = elargie.' },
+  ]],
+  ['Dynamique', [
+    { id: 'duckAmount', nom: 'Duck', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'La reverbe s\'efface quand les voix chantent et s\'epanouit dans les silences.' },
+    { id: 'duckReleaseMs', nom: 'Release', min: 50, max: 2000, courbe: 'log', pas: 1, fmt: fmtMs, aide: 'Vitesse a laquelle la reverbe revient apres le chant (50 ms a 2 s).' },
+  ]],
+  ['Sortie', [
+    { id: 'outputDb', nom: 'Retour', min: -24, max: 12, pas: 0.1, fmt: (v) => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' dB', aide: 'Niveau de retour de la reverbe (-24 a +12 dB). Le dosage par voix se fait avec son Recul.' },
+  ]],
+];
+const potsRev = [];
+REV_SECTIONS.forEach(([nom, defs]) => {
+  const sec = el('div', 'sec'); sec.appendChild(el('h3', null, nom));
+  const pots = el('div', 'pots');
+  defs.forEach((d) => { const k = potard(Object.assign({ def: REV0[d.id] }, d), () => R.reg[d.id], (v) => { R.reg[d.id] = v; envoyerReverbe(); }); potsRev.push(k); pots.appendChild(k); });
+  sec.appendChild(pots);
+  if (nom === 'Tonalite') {
+    const l = el('div', 'ligne seg'), bM = el('button', null, 'Modern'), bV = el('button', null, 'Vintage');
+    bM.title = 'Modern : pleine bande, lisse.'; bV.title = 'Vintage : esprit des premieres reverbes numeriques (moteur a 24 kHz, grain, bande limitee, modulation plus marquee). Passage en fondu, la queue repart a zero.';
+    const maj = () => { bM.classList.toggle('on', !R.reg.character); bV.classList.toggle('on', !!R.reg.character); };
+    bM.onclick = () => { R.reg.character = 0; maj(); envoyerReverbe(); }; bV.onclick = () => { R.reg.character = 1; maj(); envoyerReverbe(); };
+    maj(); l.append(bM, bV); sec.appendChild(l);
+  }
+  if (nom === 'Dynamique') {
+    const l = el('div', 'ligne'), bF = el('button', R.reg.freeze ? 'on' : '', 'Freeze');
+    bF.title = 'Fige la queue (elle tient indefiniment, l\'entree est coupee). Fondu doux a l\'entree et a la sortie.';
+    bF.onclick = () => { R.reg.freeze = !R.reg.freeze; bF.classList.toggle('on', R.reg.freeze); envoyerReverbe(); };
+    l.appendChild(bF); sec.appendChild(l);
+  }
+  $('rvSecs').appendChild(sec);
+});
+// ecran : poignees Focus
+const cR = $('rvEcran'), brume = V.creerBrume();
+let survolR = -1, glisseR = -1, x0R = 0, lo0R = 0, hi0R = 0;
+const zR = () => V.zoneReverbe(cR.width, cR.height, dprDe());
+const xyR = (e) => { const r = cR.getBoundingClientRect(), d = dprDe(); return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
+function toucheR([x, y]) {
+  const z = zR(), d = dprDe(), xl = V.rvX(z, R.reg.focusLowHz), xh = V.rvX(z, R.reg.focusHighHz), yh = V.rvY(z, -3);
+  const dl = Math.hypot(x - xl, y - yh), dh = Math.hypot(x - xh, y - yh);
+  if (dl < 16 * d || dh < 16 * d) return dl <= dh ? 0 : 1;
+  if (y >= z.y && y <= z.y + z.h) { if (Math.abs(x - xl) < 7 * d) return 0; if (Math.abs(x - xh) < 7 * d) return 1; if (x > xl && x < xh) return 2; }
+  return -1;
+}
+cR.addEventListener('pointermove', (e) => {
+  const p = xyR(e);
+  if (glisseR < 0) { survolR = toucheR(p); cR.style.cursor = survolR === 2 ? 'grab' : survolR >= 0 ? 'ew-resize' : 'default'; return; }
+  const z = zR(), dx = (p[0] - x0R) * (e.shiftKey ? 0.2 : 1);
+  if (glisseR === 0) R.reg.focusLowHz = +clamp(V.rvF(z, V.rvX(z, lo0R) + dx), 20, Math.min(2000, R.reg.focusHighHz / 1.25)).toFixed(1);
+  else if (glisseR === 1) R.reg.focusHighHz = Math.round(clamp(V.rvF(z, V.rvX(z, hi0R) + dx), Math.max(1000, R.reg.focusLowHz * 1.25), 20000));
+  else { let k = Math.pow(1000, dx / Math.max(1, z.w)); k = clamp(k, Math.max(20 / lo0R, 1000 / hi0R), Math.min(2000 / lo0R, 20000 / hi0R)); R.reg.focusLowHz = +(lo0R * k).toFixed(1); R.reg.focusHighHz = Math.round(hi0R * k); }
+  potsRev.forEach((k) => k.maj()); envoyerReverbe();
+});
+cR.addEventListener('pointerdown', (e) => { const p = xyR(e); glisseR = toucheR(p); if (glisseR < 0) return; cR.setPointerCapture(e.pointerId); e.preventDefault(); x0R = p[0]; lo0R = R.reg.focusLowHz; hi0R = R.reg.focusHighHz; });
+const finR = () => { glisseR = -1; }; cR.addEventListener('pointerup', finR); cR.addEventListener('pointercancel', finR);
+cR.addEventListener('pointerleave', () => { if (glisseR < 0) survolR = -1; });
+cR.addEventListener('dblclick', (e) => { const h = toucheR(xyR(e)); if (h === 0 || h === 2) R.reg.focusLowHz = REV0.focusLowHz; if (h === 1 || h === 2) R.reg.focusHighHz = REV0.focusHighHz; potsRev.forEach((k) => k.maj()); envoyerReverbe(); });
+majPan(); majRevOuvert();
 
 // --- rendus WAV (capacite "downloads") ---------------------------------------------------------------
 let telecharger = null;
@@ -455,16 +620,15 @@ async function sauver(canaux, sr, suffixe) {
 const canauxDe = (b) => { const c = []; for (let k = 0; k < b.numberOfChannels; k++) c.push(b.getChannelData(k)); return c; };
 async function mixHorsLigne() {
   // meme chaine que l'ecoute, rendue hors temps reel, avec la queue de reverbe
-  const sr = bufSec.sampleRate, n = bufSec.length + Math.round((R.taille + 0.2) * sr), oc = new OfflineAudioContext(2, n, sr);
+  const sr = bufSec.sampleRate, n = bufSec.length + Math.round((Math.min(R.reg.decay, 8) * 1.2 + 0.3) * sr), oc = new OfflineAudioContext(2, n, sr);
   const b2 = oc.createGain(), lim = limiteur(oc); b2.connect(lim.entree); lim.sortie.connect(oc.destination);
-  const conv = oc.createConvolver(); conv.normalize = true; conv.buffer = reponseImpulsionnelle(oc, R.taille);
-  const ro = oc.createGain(); ro.gain.value = 0.9; conv.connect(ro); ro.connect(b2);
-  const cs = [0, 1, 2].map((i) => creerChaine(oc, i, b2, conv)); cs.forEach((ch, i) => reglerChaine(ch, H[i], oc, true));
+  const rev = await creerReverbe(oc, b2);
+  const cs = [0, 1, 2].map((i) => creerChaine(oc, i, b2, rev)); cs.forEach((ch, i) => reglerChaine(ch, H[i], oc, true));
   const jouer = (buf, dest) => {   // fondu de 10 ms en fin de prise : la queue de reverbe part d'un arret doux
     const s = oc.createBufferSource(), g = oc.createGain(), fin = buf.duration; s.buffer = buf; s.connect(g); g.connect(dest);
     g.gain.setValueAtTime(1, Math.max(0, fin - 0.01)); g.gain.linearRampToValueAtTime(0, fin); s.start(0);
   };
-  jouer(bufMain, b2); bufH.forEach((b, i) => { if (b) jouer(b, cs[i].entree); });
+  if (!mixHorsLigne.sansVoix) jouer(bufMain, b2); bufH.forEach((b, i) => { if (b) jouer(b, cs[i].entree); });
   const c = canauxDe(await oc.startRendering());
   let pk = 0; for (const x of c) for (let k = 0; k < x.length; k++) pk = Math.max(pk, Math.abs(x[k]));
   if (pk > 0.98) for (const x of c) for (let k = 0; k < x.length; k++) x[k] *= 0.98 / pk;   // pas d'ecretage dans le fichier
@@ -472,13 +636,13 @@ async function mixHorsLigne() {
 }
 $('wavSec').onclick = () => bufSec && sauver(canauxDe(bufSec), bufSec.sampleRate, 'sec');
 $('wavTraite').onclick = async () => { if (!bufMain) return; $('etat').textContent = 'Rendu du WAV traite...'; const c = await mixHorsLigne(); $('etat').textContent = 'WAV traite pret.'; sauver(c, bufSec.sampleRate, 'droztune'); };
-window.__droztune = { mixHorsLigne, H, P, R, etat: () => ({ enJeu, bufMain: !!bufMain, bufH: bufH.map(Boolean) }) };   // pour les tests
+window.__droztune = { mixHorsLigne, H, P, R, envoyerReverbe, etat: () => ({ enJeu, bufMain: !!bufMain, bufH: bufH.map(Boolean), reverbe: !!revNode, mes: revMes }) };   // pour les tests
 
 // --- dessin --------------------------------------------------------------------------------------
 const cJ = $('jauge'), gJ = cJ.getContext('2d'), cF = $('frise'), gF = cF.getContext('2d');
 const tailles = new Map();
 const suivre = (c) => new ResizeObserver(() => { const r = c.getBoundingClientRect(), d = dprDe(); c.width = Math.max(1, Math.round(r.width * d)); c.height = Math.max(1, Math.round(r.height * d)); tailles.set(c, d); }).observe(c);
-[cJ, cF].forEach(suivre); tranches.forEach((T) => { suivre(T.cm); suivre(T.ce); });
+[cJ, cF, cR].forEach(suivre); tranches.forEach((T) => { suivre(T.cv); suivre(T.ce); });
 const FEN = 6; let zones = null;
 function vue(pos) { if (!donnees) return { t0: 0, t1: FEN }; const d = Math.min(FEN, donnees.duree), t0 = Math.max(0, Math.min(donnees.duree - d, pos - d * 0.35)); return { t0, t1: t0 + d }; }
 cF.addEventListener('pointerdown', (e) => {
@@ -487,9 +651,10 @@ cF.addEventListener('pointerdown', (e) => {
   if (zones && y > cF.height - zones.hA) aller((x / cF.width) * donnees.duree);
   else { const g = zones ? zones.gauche : 0; aller(v.t0 + Math.max(0, (x - g) / (cF.width - g)) * (v.t1 - v.t0)); }
 });
-const NF = 160, freqs = new Float32Array(NF).map((_, k) => 20 * Math.pow(1000, k / (NF - 1))), repEQ = new Float32Array(NF), ph = new Float32Array(NF), tmp = new Float32Array(NF);
-let spec = null, ocRep = null;
+let spec = null, tPrec = 0;
+const repFocus = (f) => RV.focusResponseDb(f, R.reg.focusLowHz, R.reg.focusHighHz);
 function image(t) {
+  const dt = Math.min(0.1, (t - tPrec) / 1000 || 0.016); tPrec = t;
   const pos = position(), tr = P.transpo || 0;
   let actif = false, ecart = 0, corr = 0, note = '', vise = -1, harmPc = null;
   if (donnees) {
@@ -505,16 +670,21 @@ function image(t) {
   zones = V.rendreFrise(gF, cF.width, cF.height, tailles.get(cF) || 1, donnees && Object.assign({}, donnees, { dans: D.masqueGamme(P), tonique: P.tonique }), vue(pos), pos);
   majClavier(jouant ? vise : -1, jouant ? harmPc : null);
   tranches.forEach((T) => {
-    if (T.cm.width > 1) V.rendreFiltre(T.cm.getContext('2d'), T.cm.width, T.cm.height, tailles.get(T.cm) || 1, T.h.lc, T.h.hc, T.h.on ? T.coul : V.C.dim, T.glisseF >= 0 ? T.glisseF : T.survolF);
+    const coul = T.h.on ? T.coul : V.C.dim;
+    if (T.cv.width < 2) return;
+    const rep = reponseVoix(T);
+    V.rendreVignette(T.cv.getContext('2d'), T.cv.width, T.cv.height, tailles.get(T.cv) || 1, freqs, rep, coul, T.survolV, T.h.eqOuvert);
     if (!T.h.eqOuvert || T.ce.width < 2) return;
     let s = null;
-    if (ctx && enJeu && T.h.on && bufH[T.i]) { const a = chaines[T.i].an; if (!spec || spec.length !== a.frequencyBinCount) spec = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(spec); s = spec; }
-    const c = ctx || (ocRep = ocRep || new OfflineAudioContext(1, 128, 44100));
-    if (!T.f || T.fc !== c) { T.f = [0, 1, 2, 3].map(() => c.createBiquadFilter()); T.fc = c; }
-    repEQ.fill(1);
-    T.h.eq.forEach((b, k) => { const f = T.f[k]; f.type = b.type; f.frequency.value = b.f; f.gain.value = b.g; f.Q.value = b.q; f.getFrequencyResponse(freqs, tmp, ph); for (let j = 0; j < NF; j++) repEQ[j] *= tmp[j]; });
-    V.rendreEQ(T.ce.getContext('2d'), T.ce.width, T.ce.height, tailles.get(T.ce) || 1, s, c.sampleRate, freqs, repEQ, T.h.eq, T.h.on ? T.coul : V.C.dim, T.glisseE >= 0 ? T.glisseE : T.survolE);
+    if (ctx && enJeu && T.h.on && bufH[T.i] && chaines[T.i]) { const a = chaines[T.i].an; if (!spec || spec.length !== a.frequencyBinCount) spec = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(spec); s = spec; }
+    V.rendreEQ(T.ce.getContext('2d'), T.ce.width, T.ce.height, tailles.get(T.ce) || 1, s, ctx ? ctx.sampleRate : 44100, freqs, rep, pointsEQ(T.h), coul, T.glisseE >= 0 ? T.glisseE : T.survolE);
   });
+  if (R.ouvert && cR.width > 2) {
+    const e = { lo: R.reg.focusLowHz, hi: R.reg.focusHighHz, decay: R.reg.decay, size: R.reg.size, pre: R.reg.predelayMs, width: R.reg.width, vintage: !!R.reg.character,
+                wet: enJeu ? revMes.wet || 0 : 0, freeze: R.reg.freeze ? 1 : (revMes.freeze || 0), reponse: repFocus };
+    brume.avancer(dt, e);
+    V.rendreReverbe(cR.getContext('2d'), cR.width, cR.height, dprDe(), e, brume, glisseR >= 0 ? glisseR : survolR);
+  }
   requestAnimationFrame(image);
 }
 majGamme();

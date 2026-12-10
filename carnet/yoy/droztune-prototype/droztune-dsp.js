@@ -121,6 +121,15 @@ function analyser(mono, fs, opts) {
     m[k] = Math.abs(x - med) > 2 ? med : x;
   }
   const ilot = Math.round(0.03 * fs / hop);           // voise de moins de 30 ms : bruit
+  // morceau de moins de 30 ms separe du reste par un saut impossible (plus de 3 demi-tons d'une trame a l'autre) :
+  // erreur de lecture (souvent une octave et demie trop bas en tout debut de trait rapide), on l'ecarte
+  for (let k = 0; k < nT;) {
+    if (!m[k]) { k++; continue; }
+    let j = k + 1; while (j < nT && m[j] && Math.abs(m[j] - m[j - 1]) <= 3) j++;
+    const saut = (j < nT && m[j]) || (k > 0 && m[k - 1]);
+    if (saut && j - k < ilot) for (let q = k; q < j; q++) m[q] = 0;
+    k = j;
+  }
   for (let k = 0; k < nT;) {
     if (!m[k]) { k++; continue; }
     let j = k; while (j < nT && m[j]) j++;
@@ -212,7 +221,9 @@ function corriger(an, p) {
   const corr = new Float32Array(nT), cible = new Float32Array(nT), sortie = new Float32Array(nT);
   const aTrans = Math.exp(-dt / (Math.min(vit, 0.06) / 3));   // apres un changement de note : l'ancienne correction s'efface vite
   const attenteMin = Math.round(0.03 / dt);
-  let c = 0, c1 = 0, c2 = 0, d1 = 0, d2 = 0, note = 0, w = 1, attente = 0, silence = 1e9;
+  const nStable = Math.max(2, Math.round(0.04 / dt)), hist = new Float32Array(nStable);   // 40 dernieres ms de la voix
+  let nh = 0;
+  let c = 0, c1 = 0, c2 = 0, d1 = 0, d2 = 0, note = 0, w = 1, attente = 0, silence = 1e9, sens = 0, mPrec = 0;
   for (let k = 0; k < nT; k++) {
     const f = an.f0[k];
     if (!f) {
@@ -221,14 +232,16 @@ function corriger(an, p) {
     }
     const m = midiDeHz(f);
     let depart = false;
-    if (silence > trouCourt) { c1 = c2 = d1 = d2 = m; note = plusProche(m); w = 0; attente = 0; depart = true; }
+    if (silence > trouCourt) { c1 = c2 = d1 = d2 = m; note = plusProche(m); w = 0; attente = 0; depart = true; nh = 0; }
+    if (silence > 0) nh = 0;
     silence = 0;
+    hist[nh % nStable] = m; nh++;
     c1 = aC * c1 + (1 - aC) * m; c2 = aC * c2 + (1 - aC) * c1;
     d1 = aD * d1 + (1 - aD) * m; d2 = aD * d2 + (1 - aD) * d1;
     // changement de note : la candidate doit etre la plus proche pendant 30 ms (les notes traversees par une
     // glissade ne sont pas visees, un vibrato large ne fait pas basculer), ou franchement plus proche tout de suite
     // voix loin de la note visee (saut, reprise apres une glissade) : on vise directement la bonne note
-    if (Math.abs(m - note) > 1.1) { d1 = d2 = m; const n2 = plusProche(m); if (n2 !== note) { note = n2; c1 = c2 = m; w = 0; attente = 0; } }
+    if (Math.abs(m - note) > 1.1) { d1 = d2 = m; const n2 = plusProche(m); if (n2 !== note) { sens = Math.sign(n2 - note); note = n2; c1 = c2 = m; w = 0; attente = 0; } }
     const cand = plusProche(d2);
     if (cand !== note) {
       const avance = Math.abs(d2 - note) - Math.abs(d2 - cand);   // de combien la candidate est plus proche
@@ -236,8 +249,15 @@ function corriger(an, p) {
       // le centre (sans vibrato) doit etre d'accord, sinon il faut que la voix y reste longtemps : un vibrato large
       // qui franchit la frontiere ne fait pas sauter la note
       const centreDAccord = Math.abs(c2 - cand) < Math.abs(c2 - note);
-      if ((attente >= attenteMin && centreDAccord) || attente >= 3 * attenteMin || avance > 0.5 || Math.abs(d2 - note) > 1.5) { note = cand; c1 = c2 = m; w = 0; attente = 0; }
+      // ...ou la voix est posee : un vibrato bouge toujours (plus de 20 ct en 40 ms), une note tenue non. Dans un trait
+      // rapide, un demi-ton arrive un peu bas ne doit pas attendre le centre lent (90 ms) : c'etait l'accroc.
+      let posee = false;
+      if (nh >= nStable) { let lo = 1e9, hi = -1e9; for (let j = 0; j < nStable; j++) { lo = Math.min(lo, hist[j]); hi = Math.max(hi, hist[j]); } posee = hi - lo < 0.1 && Math.abs(m - cand) < Math.abs(m - note) - 0.1; }
+      if ((attente >= attenteMin && centreDAccord) || (posee && attente >= 2) || attente >= 3 * attenteMin || avance > 0.5 || Math.abs(d2 - note) > 1.5) { sens = Math.sign(cand - note); note = cand; c1 = c2 = m; w = 0; attente = 0; }
     } else attente = 0;
+    // fin de transition : tant que la voix continue d'aller vers la nouvelle note, le centre la suit (sinon la fin
+    // de la montee est prise pour du vibrato et la note arrive 10 ct trop haut)
+    if (w < 1 && sens && (m - mPrec) * sens > 0.004) { c1 = c2 = m; } else if (w >= 1) sens = 0;
     w = Math.min(1, w + dt / 0.15);
     const ws = w * w * (3 - 2 * w);
     const V = Math.max(-0.8, Math.min(0.8, m - c2));           // vibrato estime, borne
@@ -245,7 +265,19 @@ function corriger(an, p) {
     if (tol > 0) { const a = Math.abs(e); e = a <= tol ? 0 : Math.sign(e) * (a - tol) * (a < 2 * tol ? (a - tol) / tol : 1); }
     e = Math.max(-2, Math.min(2, e * force));  // borne : une erreur de detection ne fait pas de cri
     const aR = w < 1 ? Math.min(aRet, aTrans + (aRet - aTrans) * ws) : aRet;
-    c = depart ? e : aR * c + (1 - aR) * e;                   // debut de phrase : juste tout de suite
+    // changement de note en attente de confirmation : la correction reste ou elle est (tirer vers l'ancienne note
+    // pendant que la voix monte vers la nouvelle faisait un recul)
+    // detection rapide (sans le retard du lissage) : la voix a passe la moitie du chemin vers une autre note
+    const cRapide = plusProche(m), enRoute = cRapide !== note && Math.abs(m - note) - Math.abs(m - cRapide) > 0.06;
+    // gel selon la vitesse : nul en robot (tenir la note jusqu'a la bascule EST l'effet marche), entier des 30 ms
+    const gel = !depart && (attente > 0 || enRoute) ? clamp01((vit - 0.01) / 0.02) : 0;
+    c = depart ? e : gel * c + (1 - gel) * (aR * c + (1 - aR) * e);   // debut de phrase : juste tout de suite
+    // pendant le gel, la sortie ne passe pas au-dela de la note vers laquelle la voix se dirige
+    if (gel > 0 && enRoute) { const eR = force * (cRapide - m); c = cRapide > note ? Math.min(c, Math.max(0, eR)) : Math.max(c, Math.min(0, eR)); }
+    // arrivee sur une note (attaque par en dessous, fin de montee) : tant que la voix va vers la note, la sortie ne
+    // la depasse pas (sinon elle passe au-dessus puis redescend : petit crochet)
+    if (w < 1 && !depart) { const v = (m - mPrec) / dt; if (Math.abs(v) > 2 && Math.sign(v) === Math.sign(note - m)) c = v > 0 ? Math.min(c, Math.max(0, e)) : Math.max(c, Math.min(0, e)); }
+    mPrec = m;
     corr[k] = c + transpo; cible[k] = note + transpo; sortie[k] = m + c + transpo;
   }
   return { corr, cible, sortie };
