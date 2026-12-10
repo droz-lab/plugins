@@ -85,7 +85,7 @@ body.drag .depot{display:grid}
 <script src="droztune-reverb.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">TUNE</span><span class="ver">prototype 0.4</span></header>
+<header><span class="logo">DROZ</span><span class="nom">TUNE</span><span class="ver">prototype 0.4.1</span></header>
 <main>
   <div class="barre">
     <button id="fichierBtn" title="Choisir une prise de voix seche (wav, mp3, aiff...)">Fichier</button>
@@ -175,12 +175,12 @@ if (worker) worker.onmessage = (e) => {
 
 // --- audio : sec | traite = voix corrigee + 3 tranches d'harmonie + reverbe hall -------------------------
 // tranche : retard humain -> coupe-bas + coupe-haut (24 dB/oct) -> EQ 4 bandes -> analyse -> volume -> pan -> bus
-//                                                                            \-> envoi (Recul) -> reverbe (entree de la voix)
+//                                                                            \-> envoi (Reverb) -> reverbe (entree de la voix)
 let ctx = null, gSec, gTraite, bus, revNode = null, chaines = [], revMes = { wet: 0, freeze: 0 };
 let bufSec = null, bufMain = null, bufH = [null, null, null], sources = [], srcSec = null;
 let enJeu = false, t0Ctx = 0, t0Pos = 0, posArret = 0, traite = true, nomFichier = 'voix';
 let donnees = null;
-const RETOUR = 0.32;  // niveau de retour : meme energie de reverbe que la 0.3 a Recul egal (mesure)
+const RETOUR = 0.32;  // niveau de retour : meme energie de reverbe que la 0.3 a Reverb egal (mesure)
 const optionsReverbe = () => ({ reglages: Object.assign({}, R.reg), postPan: R.postPan, pans: H.map((h) => h.pan) });
 function limiteur(c) {   // securite de sortie : rien ne depasse -1 dBFS quand voix et harmonies s'additionnent
   const l = c.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 2; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.12;
@@ -483,7 +483,7 @@ const tranches = H.map((h, i) => {
     { id: 'formant', nom: 'Formant', min: -12, max: 12, def: 0, pas: 1, pasFin: 0.01, aide: 'Timbre de cette voix sans changer sa note : negatif = plus grave et sombre, positif = plus clair. Maj : entre les demi-tons.', fmt: fmtDt, moteur: true },
     { id: 'humain', nom: 'Humain', min: 0, max: 100, def: 40, pas: 1, aide: 'Leger decalage de temps (jusqu\'a ' + Math.round(RETARD[i] * 1000) + ' ms) et de justesse (jusqu\'a 10 cents, lent) : sonne comme un vrai choriste.', fmt: (v) => Math.round(v) + ' %', moteur: true },
     { id: 'pan', nom: 'Pan', min: -1, max: 1, def: PAN0[i], pas: 0.01, aide: 'Place gauche / droite. En Post pan, la reverbe de la voix la suit.', fmt: fmtPan, rev: true },
-    { id: 'recul', nom: 'Recul', min: 0, max: 100, def: 30, pas: 1, aide: 'Recule la voix dans la piece : plus de reverbe, moins de son direct.', fmt: (v) => Math.round(v) + ' %' },
+    { id: 'recul', nom: 'Reverb', min: 0, max: 100, def: 30, pas: 1, aide: 'Envoi de la voix dans la reverbe : plus de reverbe et un peu moins de son direct, la voix recule dans la piece.', fmt: (v) => Math.round(v) + ' %' },
   ];
   defs.forEach((d) => pots.appendChild(potard(Object.assign({ coul }, d), () => h[d.id], (v) => { h[d.id] = v; if (d.id === 'degre') { majNom(); majCourbesHarmonie(); } if (d.moteur) relancer(); mixer(i); if (d.rev) envoyerReverbe(); })));
   const fad = fader({ nom: 'Volume', min: -36, max: 6, def: -6, pas: 0.5, coul, aide: 'Volume de cette voix (fader).', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' }, () => h.volume, (v) => { h.volume = v; mixer(i); });
@@ -559,7 +559,7 @@ const REV_SECTIONS = [
     { id: 'duckReleaseMs', nom: 'Release', min: 50, max: 2000, courbe: 'log', pas: 1, fmt: fmtMs, aide: 'Vitesse a laquelle la reverbe revient apres le chant (50 ms a 2 s).' },
   ]],
   ['Sortie', [
-    { id: 'outputDb', nom: 'Retour', min: -24, max: 12, pas: 0.1, fmt: (v) => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' dB', aide: 'Niveau de retour de la reverbe (-24 a +12 dB). Le dosage par voix se fait avec son Recul.' },
+    { id: 'outputDb', nom: 'Retour', min: -24, max: 12, pas: 0.1, fmt: (v) => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' dB', aide: 'Niveau de retour de la reverbe (-24 a +12 dB). Le dosage par voix se fait avec son potard Reverb.' },
   ]],
 ];
 const potsRev = [];

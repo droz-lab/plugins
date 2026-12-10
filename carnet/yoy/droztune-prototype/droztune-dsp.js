@@ -223,6 +223,7 @@ function corriger(an, p) {
   const attenteMin = Math.round(0.03 / dt);
   const nStable = Math.max(2, Math.round(0.04 / dt)), hist = new Float32Array(nStable);   // 40 dernieres ms de la voix
   let nh = 0;
+  const nVit = Math.min(nStable - 1, Math.max(1, Math.round(0.012 / dt))), nAvance = Math.max(1, Math.round(0.03 / dt));   // vitesse sur 12 ms ; anticipation 30 ms
   let c = 0, c1 = 0, c2 = 0, d1 = 0, d2 = 0, note = 0, w = 1, attente = 0, silence = 1e9, sens = 0, mPrec = 0;
   for (let k = 0; k < nT; k++) {
     const f = an.f0[k];
@@ -268,12 +269,17 @@ function corriger(an, p) {
     // changement de note en attente de confirmation : la correction reste ou elle est (tirer vers l'ancienne note
     // pendant que la voix monte vers la nouvelle faisait un recul)
     // detection rapide (sans le retard du lissage) : la voix a passe la moitie du chemin vers une autre note
-    const cRapide = plusProche(m), enRoute = cRapide !== note && Math.abs(m - note) - Math.abs(m - cRapide) > 0.06;
+    // ...et anticipee : on regarde ou est la voix 30 ms plus tard (analyse en avance ; dans le plugin = 30 ms de
+    // latence). Si elle file vers une autre note, la correction ne la retient pas au passage d'une note de la gamme
+    // (palier de 40 ms puis depart : l'accroc de la montee a 1,6 s du fichier de yoy). Si elle se pose, rien ne change.
+    let mV = m;
+    if (k + nAvance < nT && an.f0[k + nAvance]) { const mF = midiDeHz(an.f0[k + nAvance]), v = nh > nVit ? (m - hist[(nh - 1 - nVit) % nStable]) / (nVit * dt) : 0; if (Math.abs(mF - m) > 0.4 && (mF - m) * v > 0 && Math.abs(v) > 10) mV = mF; }
+    const cRapide = plusProche(mV), enRoute = cRapide !== note && Math.abs(mV - note) - Math.abs(mV - cRapide) > 0.06;
     // gel selon la vitesse : nul en robot (tenir la note jusqu'a la bascule EST l'effet marche), entier des 30 ms
     const gel = !depart && (attente > 0 || enRoute) ? clamp01((vit - 0.01) / 0.02) : 0;
     c = depart ? e : gel * c + (1 - gel) * (aR * c + (1 - aR) * e);   // debut de phrase : juste tout de suite
     // pendant le gel, la sortie ne passe pas au-dela de la note vers laquelle la voix se dirige
-    if (gel > 0 && enRoute) { const eR = force * (cRapide - m); c = cRapide > note ? Math.min(c, Math.max(0, eR)) : Math.max(c, Math.min(0, eR)); }
+    if (gel > 0 && enRoute) { const eR = force * (cRapide - m); c = cRapide > note ? Math.min(c, eR) : Math.max(c, eR); }
     // arrivee sur une note (attaque par en dessous, fin de montee) : tant que la voix va vers la note, la sortie ne
     // la depasse pas (sinon elle passe au-dessus puis redescend : petit crochet)
     if (w < 1 && !depart) { const v = (m - mPrec) / dt; if (Math.abs(v) > 2 && Math.sign(v) === Math.sign(note - m)) c = v > 0 ? Math.min(c, Math.max(0, e)) : Math.max(c, Math.min(0, e)); }
