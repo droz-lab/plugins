@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrozVox, prototype</title>
+<meta name="claude:search" content="Prototype jouable de DrozVox, un vocal strip pour la voix : autotune, EQ dynamique a points facon Pro-Q, de-esser spectral, compression a trois etages, multibande a bandes deplacables avec compression vers le haut et vers le bas, doubleur, quatre voix d'harmonie placees dans la stereo et une reverbe hall avec ses envois. Interface sombre de plugin audio, une tuile et un logo par module.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE : un plugin Droz, sobre, sombre, technique ; on ecoute et on regle, on ne lit pas.
+   IDEA : la facade d'un autotune de studio : jauge de correction, clavier de gamme, rangee de potards, tranches d'harmonie
+   facon table de mixage (faders), reverbe hall qui se deplie.
+   PICTURE : la jauge en arc et la frise de hauteur cote a cote ; l'ecran de reverbe (bande Focus et brume).
+   COLOUR and TYPE : charte Droz (fond #0E0F11, orange #FF5B1F pour ce qui joue, couleurs de pistes pour les 3 voix), Lexend Exa + Hanken Grotesk.
+   LAYOUT : en-tete, barre d'ecoute, vue d'ensemble (une tuile par module, allumer / ouvrir), puis la page du module :
+   Tune (ecran, clavier, Correction), De-esser (spectre, bande, baisse), Harmonies (reverbe + 3 tranches). Tout empile sur telephone. */
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#22262b;--line:#3a4047;--dim:#8e979f;--text:#eceff1;--accent:#ff5b1f;--fond:#0a0b0d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;border-bottom:1px solid var(--line)}
+header .logo{font:600 15px "Lexend Exa";letter-spacing:.12em}
+header .nom{font:400 15px "Lexend Exa";letter-spacing:.08em;flex:1}
+header .ver{color:var(--dim);font-size:11px}
+main{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.barre{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.barre .esp{flex:1}
+button,select{font:600 10px "Lexend Exa";letter-spacing:.06em;text-transform:uppercase;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:3px;min-height:36px;padding:0 12px;cursor:pointer}
+select{font:400 14px "Hanken Grotesk";text-transform:none;letter-spacing:0;background:var(--bg)}
+button.on{background:var(--accent);border-color:var(--accent);color:#0e0f11}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,select:focus-visible,.pot:focus-visible,.fader:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:inline-grid;grid-auto-flow:column}
+.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:3px 0 0 3px;margin-left:0}.seg button:last-child{border-radius:0 3px 3px 0}
+.ecran{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;height:250px}
+.ecran>div{position:relative;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--fond)}
+.ecran canvas,.vign canvas,.eq canvas,.rvEcran canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#friseBox{cursor:pointer;touch-action:none}
+.clavier{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.clavier button{min-height:40px;padding:0;font-size:10px;position:relative;border-radius:3px;color:var(--dim)}
+.clavier button.dans{background:var(--panel);color:var(--text);border-color:var(--panel)}
+.clavier button.vise{border-color:var(--accent);color:var(--accent)}
+.clavier button i{position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;display:none}
+.clavier button i.v{display:block}
+.cadre{background:var(--panel);border-radius:3px;padding:12px}
+.cadre h2,.sec h3{margin:0;font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tete{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;min-height:30px}
+.tete .esp{flex:1}
+.tete button{min-height:30px;padding:0 10px;font-size:9px}
+.pots{display:flex;flex-wrap:wrap;gap:4px 6px}
+.pot{width:74px;display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;padding:2px 0}
+.pot label,.fader label{font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;pointer-events:none}
+.pot svg{width:54px;height:54px;display:block}
+.pot output,.fader output{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.pot.grand{width:96px}.pot.grand svg{width:72px;height:72px}
+.harmonies{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.tranche{border:1px solid var(--line);border-radius:3px;padding:10px;display:flex;flex-direction:column;gap:8px;background:#1c1f23}
+.tranche.off .corps{opacity:.35}
+.tranche .tete{margin:0;flex-wrap:nowrap}
+.tranche .tete i{width:8px;height:8px;border-radius:50%;flex:none}
+.tranche .tete span{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.corps{display:flex;flex-direction:column;gap:8px}
+.mixe{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
+.tranche .pots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 0;justify-items:center}
+.tranche .pot{width:66px}.tranche .pot svg{width:44px;height:44px}.tranche .pot output{font-size:11px}
+.fader{width:56px;display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;padding:2px 0;border-left:1px solid var(--line)}
+.fader svg{width:40px;flex:1;min-height:96px;display:block}
+.vign{position:relative;height:42px;border-radius:3px;overflow:hidden;cursor:pointer}
+.eq{position:relative;height:160px;border-radius:3px;overflow:hidden;cursor:pointer;touch-action:none}
+.rev{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;border:1px solid var(--line);border-radius:3px;padding:10px;background:#1c1f23}
+.rvEcran{position:relative;height:210px;border-radius:3px;overflow:hidden;touch-action:none;cursor:default}
+.secs{display:flex;flex-wrap:wrap;gap:10px}
+.sec{border-left:1px solid var(--line);padding:0 0 0 8px;display:flex;flex-direction:column;gap:4px}
+.sec .pots{gap:2px 0}
+.sec .pot{width:74px}.sec .pot svg{width:44px;height:44px}.sec .pot output{font-size:11px}
+.sec .ligne{display:flex;gap:6px;align-items:center;padding:4px 0}
+.sec .ligne button{min-height:28px;font-size:9px;padding:0 8px}
+/* vue d'ensemble : une tuile par module, dans l'ordre du signal */
+.vue{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;row-gap:8px}
+.vue .fl{display:flex;align-items:center;color:var(--line);padding:0 4px;font-size:12px}
+.vue .sep{width:1px;background:var(--line);margin:0 12px}
+.mod{position:relative;min-width:104px;flex:1;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:3px;background:transparent;cursor:pointer;text-align:left;text-transform:none;letter-spacing:0;font:inherit;min-height:58px;color:var(--text)}
+.mod.ouvert{border-color:var(--accent)}
+.mod .h{display:flex;align-items:center;gap:8px}
+.mod .r{display:flex;align-items:center;gap:6px}.mod .r .i{flex:1}
+.mod .n{font:600 10px "Lexend Exa";letter-spacing:.04em;text-transform:uppercase;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mod .ic{width:20px;height:20px;flex:none;color:var(--dim);display:block}.mod.on .ic{color:var(--text)}.mod.off .ic{opacity:.45}
+.mod .pw{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);flex:none;padding:0;min-height:0}
+.mod.on .pw{background:var(--accent);border-color:var(--accent)}
+.mod .i{font-size:11px;color:var(--dim);height:14px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
+.mod .i b{display:block;height:4px;background:var(--accent);border-radius:1px}
+.mod .i i{width:6px;height:6px;border-radius:50%;display:block}
+.mod.off .n,.mod.off .i{opacity:.45}
+.mod.avenir{cursor:default;border-style:dashed}.mod.avenir .n,.mod.avenir .i{opacity:.35}
+.page[hidden]{display:none!important}
+.etages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.etage{border:1px solid var(--line);border-radius:3px;padding:8px;display:flex;flex-direction:column;gap:6px;background:#1c1f23}
+.etage .tete{margin:0;min-height:0;gap:8px}.etage .tete i{width:8px;height:8px;border-radius:50%;flex:none}
+.etage .seg button{min-height:28px;padding:0 7px;font-size:9px}
+.etage .pots{justify-content:space-around}.etage .pot{width:70px}.etage .pot svg{width:44px;height:44px}
+.etage.off .pots{opacity:.35}
+.note{color:var(--dim);font-size:11px}
+@media(max-width:860px){.etages{grid-template-columns:minmax(0,1fr)}}
+.page{display:flex;flex-direction:column;gap:12px}
+.dsEcran{position:relative;height:260px;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--fond);touch-action:none;margin-bottom:10px}
+.dsEcran canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media(max-width:760px){.mod .n{letter-spacing:.02em;font-size:9px}.vue .fl,.vue .sep{display:none}.vue{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mod{min-width:0;padding:6px 8px}.dsEcran{height:220px}}
+.scene{height:200px;cursor:default}
+.panneau{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start}
+.panneau .bloc{display:flex;flex-direction:column;gap:6px;min-width:0}
+.panneau .tete{margin:0;gap:8px;flex-wrap:wrap}.panneau .tete i{width:8px;height:8px;border-radius:50%;flex:none}
+.panneau .seg button,.panneau .tete button{min-height:28px;padding:0 8px;font-size:9px}
+.panneau .vide{color:var(--dim);font-size:12px;padding:8px 0}
+.global{margin-left:auto;border-left:1px solid var(--line);padding-left:12px}
+.transfert{position:relative;width:150px;height:118px;border:1px solid var(--line);border-radius:3px;background:var(--fond);flex:none}
+.transfert canvas{position:absolute;inset:0;width:100%;height:100%}
+.envois{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.envois .fader{border-left:none;border:1px solid var(--line);background:#1c1f23;width:72px;padding:6px 0;height:170px}
+@media(max-width:760px){.global{margin-left:0;border-left:none;padding-left:0}}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px;border-top:1px solid var(--line);padding:6px 16px;margin-top:4px}
+.depot{position:fixed;inset:0;display:none;place-items:center;background:#0e0f11cc;font:600 14px "Lexend Exa";letter-spacing:.1em;z-index:9}
+body.drag .depot{display:grid}
+@media(max-width:1060px){.harmonies{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.harmonies{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.ecran{grid-template-columns:minmax(0,1fr);height:auto}.ecran>div{height:200px}main{padding:10px}.clavier{gap:2px}.clavier button{min-height:36px;font-size:8px;letter-spacing:0}.pot{width:68px}.rvEcran{height:180px}}
+</style>
+<script src="droztune-dsp.js"></script>
+<script src="droztune-visuel.js"></script>
+<script src="droztune-reverb.js"></script>
+<script src="drozvox-deesser.js"></script>
+<script src="drozvox-dyn.js"></script>
+<script src="drozvox-eq.js"></script>
+</head>
+<body>
+<header><span class="logo">DROZ</span><span class="nom">VOX</span><span class="ver">prototype 0.7.1</span></header>
+<main>
+  <div class="barre">
+    <button id="fichierBtn" title="Choisir une prise de voix seche (wav, mp3, aiff...)">Fichier</button>
+    <button id="play" title="Lancer ou arreter (barre d'espace)" disabled>Lecture</button>
+    <div class="seg"><button id="bSec" title="Entendre la voix d'origine (touche A)">Sec</button><button id="bTraite" class="on" title="Entendre la voix traitee : correction et harmonies (touche A)">Traite</button></div>
+    <select id="tonique" title="Tonique de la gamme"></select>
+    <select id="gamme" title="Notes autorisees : la voix est ramenee sur la plus proche"></select>
+    <button id="deviner" title="Trouver la tonalite d'apres les notes chantees" disabled>Deviner</button>
+    <span class="esp"></span>
+    <button id="wavSec" disabled hidden title="Telecharger la voix d'origine en WAV">WAV sec</button>
+    <button id="wavTraite" disabled hidden title="Telecharger la voix traitee en WAV (correction, harmonies et reverbe), reglages actuels">WAV traite</button>
+  </div>
+  <input type="file" id="fichier" accept="audio/*" hidden>
+  <nav class="vue" id="vue" aria-label="Modules de DrozVox, dans l'ordre du signal"></nav>
+  <div class="page" data-page="tune">
+  <div class="ecran">
+    <div><canvas id="jauge" aria-label="Jauge : ecart de la voix et correction appliquee, en cents"></canvas></div>
+    <div id="friseBox"><canvas id="frise" aria-label="Frise : hauteur de la voix dans le temps, d'origine et corrigee, et voix d'harmonie"></canvas></div>
+  </div>
+  <div class="clavier" id="clavier" title="Notes de la gamme : clique une note pour l'autoriser ou l'interdire"></div>
+  <section class="cadre">
+    <div class="tete"><h2>Correction</h2><span class="esp"></span><span id="presets" class="seg"></span></div>
+    <div class="pots" id="potsCorr"></div>
+  </section>
+  </div>
+  <div class="page" data-page="eq">
+  <section class="cadre">
+    <div class="tete"><h2>EQ dynamique</h2><span class="esp"></span><span class="note">double-clic dans le vide : nouvelle bande</span></div>
+    <div class="dsEcran" id="eqBox" tabindex="0" title="EQ : double-clic dans le vide = nouvelle bande (cloche ; coupe-bas tout a gauche, coupe-haut tout a droite). Glisser un point = frequence et gain (Maj = fin). Molette sur un point = largeur (Q). Double-clic sur un point = l'allumer / l'eteindre. Alt + clic ou touche Suppr = le retirer. Bande dynamique : glisser l'anneau = la Plage. Fond : spectre avant (gris) et apres (blanc)."><canvas id="eqCv"></canvas></div>
+    <div class="panneau" id="eqPan"></div>
+  </section>
+  </div>
+  <div class="page" data-page="deesser">
+  <section class="cadre">
+    <div class="tete"><h2>De-esser</h2><span class="esp"></span>
+      <div class="seg" title="Spectral : chaque frequence de la bande est baissee selon ce qu'elle depasse (le plus precis). Large : une seule baisse pour toute la bande (plus classique)."><button id="dsSpec">Spectral</button><button id="dsLarge">Large</button></div>
+      <button id="dsDelta" title="Ecouter seulement ce que le de-esser retire (les S). Les harmonies se taisent pendant l'ecoute.">Ecoute S</button>
+    </div>
+    <div class="dsEcran" id="dsBox" title="Spectre de la voix. Bande eclairee = la ou le de-esser agit : glisse ses bords (Maj = fin, double-clic = defaut). Trait pointille = le plafond : il suit le niveau de la voix. Orange = la baisse, frequence par frequence ; en bas, les S trouves dans le temps."><canvas id="dsCv"></canvas></div>
+    <div class="pots" id="potsDs"></div>
+  </section>
+  </div>
+  <div class="page" data-page="comp">
+  <section class="cadre">
+    <div class="tete"><h2>Compression</h2><span class="esp"></span>
+      <button id="cpAuto" title="Gain auto : chaque etage rend le niveau qu'il retire (estimation de CCB Comp). Eteint par defaut : seuls Entree et Sortie comptent.">Gain auto</button></div>
+    <div class="dsEcran ecranCp" id="cpBox" title="Forme d'onde de la lead : blanc = entree, orange = sortie. Chaque trait de couleur est le seuil d'un etage : glisse-le haut / bas (Maj = fin, double-clic = defaut). En bas, la reduction de chaque etage."><canvas id="cpCv"></canvas></div>
+    <div class="etages" id="etages"></div>
+    <div class="pots" id="potsCp"></div>
+  </section>
+  </div>
+  <div class="page" data-page="multi">
+  <section class="cadre">
+    <div class="tete"><h2>Multibande</h2><span class="esp"></span><span class="note">compression vers le bas et vers le haut, bande par bande</span></div>
+    <div class="dsEcran" id="mbBox" tabindex="0" title="Multibande : glisser une bande haut / bas = sa hauteur (gain) ; glisser un losange = la coupure (Maj = fin). Clic = choisir la bande (ses reglages en dessous). Double-clic dans une bande = la couper en deux (5 au plus) ; double-clic sur un losange = retirer la coupure. Couleur pleine = ce que la compression fait en direct."><canvas id="mbCv"></canvas></div>
+    <div class="panneau" id="mbPan"></div>
+  </section>
+  </div>
+  <div class="page" data-page="doubleur">
+  <section class="cadre">
+    <div class="tete"><h2>Doubleur</h2><span class="esp"></span><span class="note">lead seulement</span></div>
+    <div class="dsEcran" id="dbBox" title="Image stereo de la lead : la trace montre la largeur (verticale = mono, etalee = large). Les deux points sont les copies : leur place suit Largeur, leur mouvement suit Variation."><canvas id="dbCv"></canvas></div>
+    <div class="pots" id="potsDb"></div>
+  </section>
+  </div>
+  <div class="page" data-page="harmonies">
+  <section class="cadre">
+    <div class="tete"><h2>Harmonies</h2><span class="esp"></span>
+      <button id="seules" title="Harmonies seules : la lead se tait (et son envoi en reverbe), on n'entend que les voix d'harmonie. Aussi dans le WAV traite.">Harmonies seules</button></div>
+    <div class="dsEcran scene" id="scBox" title="Placement : chaque tete est une voix. Glisser de gauche a droite = sa place dans la stereo ; de haut en bas = son volume (en haut = plus fort). Double-clic = place et volume par defaut. La lead (orange) reste au centre."><canvas id="scCv"></canvas></div>
+    <div class="harmonies" id="harmonies"></div>
+  </section>
+  </div>
+  <div class="page" data-page="reverb">
+  <section class="cadre">
+    <div class="tete"><h2>Reverbe</h2><span class="esp"></span><span class="note">hall de CCB Reverb</span>
+      <div class="seg" title="Pre pan : une reverbe commune, au centre. Post pan : chaque voix a sa reverbe, placee avec elle (une voix a droite sonne a droite avec sa reverbe) : image plus large.">
+        <button id="prePan">Pre pan</button><button id="postPan">Post pan</button></div></div>
+    <div class="rev" id="rev">
+      <div class="rvEcran" id="rvEcranBox" title="Focus : seule la bande eclairee alimente la reverbe. Poignees = coupe-bas / coupe-haut (glisser, Maj = fin, double-clic = defaut). Glisser dans la bande : la deplacer entiere."><canvas id="rvEcran"></canvas></div>
+      <div class="secs" id="rvSecs"></div>
+    </div>
+    <div class="tete"><h2>Envois</h2><span class="esp"></span><span class="note">ce qu'on envoie dans la reverbe</span></div>
+    <div class="envois" id="envois"></div>
+  </section>
+  </div>
+</main>
+<footer><span id="etat">Depose une prise de voix seche (voix seule, sans musique) pour commencer.</span><span>Potards et faders : glisser haut/bas, molette, double-clic = defaut, Maj = fin (Formant : entre les demi-tons). Espace : lecture. A : sec / traite.</span></footer>
+<div class="depot">DEPOSE TA VOIX</div>
+<script>
+{
+const D = window.DrozTune, V = window.DrozTuneVisuel, RV = window.DrozReverbe, DE = window.DrozVoxDeEsser, DY = window.DrozVoxDyn, EQM = window.DrozVoxEq;
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const dB = (g) => Math.pow(10, g / 20);
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+
+// --- etat -----------------------------------------------------------------------------------
+const P = { tonique: 0, gamme: 'majeur', notes: null }; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
+const eqDefaut = () => [{ type: 'lowshelf', f: 160, g: 0, q: 0.7 }, { type: 'peaking', f: 600, g: 0, q: 1 }, { type: 'peaking', f: 2800, g: 0, q: 1 }, { type: 'highshelf', f: 9000, g: 0, q: 0.7 }];
+const LETTRES = ['A', 'B', 'C', 'D'];   // voix d'harmonie nommees par lettre (les intervalles sont deja en chiffres)
+const NH = 4, PAN0 = [-0.4, 0.4, 0, -0.7], VOL0 = [-6, -6, -6, -9], RETARD = [0.014, 0.022, 0.03, 0.018], DEG0 = [2, 4, -7, 7];
+const hDefaut = (i) => ({ on: false, degre: DEG0[i], formant: 0, humain: 40, volume: VOL0[i], pan: PAN0[i], recul: 30, lc: 120, hc: 12000, eqOuvert: false, eq: eqDefaut() });
+const H = [0, 1, 2, 3].map(hDefaut);   // 4 voix d'harmonie
+// reverbe : reglages de CCB Reverb (memes noms, memes bornes) ; Decay et Focus bas adaptes aux voix
+const REV0 = Object.assign({}, RV.REGLAGES, { decay: 1.6, size: 0.5, focusLowHz: 150, focusHighHz: 12000 });
+const R = { postPan: false, lead: 0, reg: Object.assign({}, REV0) };   // lead = envoi de la lead dans la reverbe (%)
+// DrozVox : modules allumes, page ouverte, reglages du de-esser
+const M = { page: 'tune', tune: true, eq: true, deesser: true, comp: true, multi: false, doubleur: false, harmonies: true, reverb: true, seules: false };
+const DS = Object.assign({}, DE.REGLAGES); delete DS.on;
+const CP = JSON.parse(JSON.stringify(DY.COMP0)); delete CP.on;          // comp multi-etages
+const MB = JSON.parse(JSON.stringify(DY.MB0)); delete MB.on;            // multibande (1 a 5 bandes)
+const EQ = { sortie: 0, bandes: new Array(EQM.MAXB).fill(null) };          // EQ dynamique : 12 emplacements, null = libre
+const DB = Object.assign({}, DY.DB0); delete DB.on;                     // doubleur
+try {
+  const s = JSON.parse(localStorage.getItem('drozvox.v1') || localStorage.getItem('droztune.v4') || localStorage.getItem('droztune.v3') || 'null');
+  if (s && s.M) for (const k in M) if (typeof s.M[k] === typeof M[k]) M[k] = s.M[k];
+  if (s && s.DS) for (const k in DS) if (typeof s.DS[k] === typeof DS[k]) DS[k] = s.DS[k];
+  DS.delta = false;
+  const copie = (src, dst) => { if (!src) return; for (const k in dst) if (k in src && typeof src[k] === typeof dst[k] && !Array.isArray(dst[k])) dst[k] = src[k]; };
+  if (s && s.CP) { copie(s.CP, CP); if (Array.isArray(s.CP.etages)) s.CP.etages.slice(0, 3).forEach((e, i) => copie(e, CP.etages[i])); }
+  if (s && s.MB) {
+    copie(s.MB, MB);
+    if (Array.isArray(s.MB.bandes) && s.MB.bandes.length >= 1) MB.bandes = s.MB.bandes.slice(0, DY.MBMAX).map((b) => { const o = Object.assign({}, DY.BANDE_MB); copie(b, o); return o; });
+    if (Array.isArray(s.MB.coupures)) MB.coupures = s.MB.coupures.filter((f) => typeof f === 'number').slice(0, MB.bandes.length - 1);
+    if (typeof s.MB.bas === 'number' && !Array.isArray(s.MB.coupures)) MB.coupures = [s.MB.bas, s.MB.haut];   // 0.6 : bas, haut, gains
+    if (Array.isArray(s.MB.gains) && !Array.isArray(s.MB.bandes)) s.MB.gains.slice(0, 3).forEach((g, b) => { if (typeof g === 'number') MB.bandes[b].gain = g; });
+    while (MB.coupures.length < MB.bandes.length - 1) MB.coupures.push(Math.min(16000, (MB.coupures[MB.coupures.length - 1] || 100) * 3));
+  }
+  if (s && s.EQ) { if (typeof s.EQ.sortie === 'number') EQ.sortie = s.EQ.sortie; if (Array.isArray(s.EQ.bandes)) s.EQ.bandes.slice(0, EQM.MAXB).forEach((b, k) => { if (!b) return; const o = Object.assign({}, EQM.BANDE0); copie(b, o); if (EQM.TYPES_EQ.includes(o.type)) EQ.bandes[k] = o; }); }
+  if (s && s.DB) { copie(s.DB, DB); if (typeof s.DB.reverb === 'number') R.lead = s.DB.reverb; }   // 0.6 : l'envoi de la lead etait dans le doubleur
+  if (s && s.P) for (const k in P) if (k in s.P && (typeof s.P[k] === typeof P[k] || k === 'notes')) P[k] = s.P[k];
+  if (P.notes && !(Array.isArray(P.notes) && P.notes.length === 12)) P.notes = null;
+  if (s && Array.isArray(s.H)) s.H.slice(0, NH).forEach((h, i) => { for (const k in H[i]) if (h && k in h && typeof h[k] === typeof H[i][k]) H[i][k] = h[k]; if (!Array.isArray(H[i].eq) || H[i].eq.length !== 4) H[i].eq = eqDefaut(); });
+  if (s && s.R && s.R.reg) { for (const k in R.reg) if (typeof s.R.reg[k] === typeof R.reg[k]) R.reg[k] = s.R.reg[k]; R.postPan = !!s.R.postPan; if (typeof s.R.lead === 'number') R.lead = s.R.lead; }
+  if (s && !(s.version_etat >= 7)) { M.multi = false; CP.auto = false; M.reverb = true; M.seules = false; }   // 0.7 : multibande eteint et gain auto coupe par defaut
+  if (!['tune', 'eq', 'deesser', 'comp', 'multi', 'doubleur', 'harmonies', 'reverb'].includes(M.page)) M.page = 'tune';
+} catch (e) {}
+const garder = () => { try { localStorage.setItem('drozvox.v1', JSON.stringify({ version_etat: 7, P, H, R, M, DS, CP, MB, DB, EQ })); } catch (e) {} };
+
+const MODULES = {};   // par module : maj() remet sa page a jour
+const tailles = new Map();   // taille en pixels de chaque ecran (canvas), suivie
+const suivre = (c) => new ResizeObserver(() => { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = Math.max(1, Math.round(r.width * d)); c.height = Math.max(1, Math.round(r.height * d)); tailles.set(c, d); }).observe(c);
+
+// --- calcul en arriere-plan -------------------------------------------------------------------
+let worker = null, prepLocal = null;
+try { worker = new Worker('droztune-dsp.js'); worker.onerror = () => { worker = null; }; } catch (e) { worker = null; }
+const attente = {}; let idRendu = 0;
+function analyser(canaux, fs) {
+  return new Promise((ok, ko) => {
+    if (worker) { attente.pret = ok; attente.erreur = ko; worker.postMessage({ type: 'charger', canaux, fs }); }
+    else setTimeout(() => { try { prepLocal = D.preparer(canaux, fs); ok({ hop: prepLocal.an.hop, f0: prepLocal.an.f0, rms: prepLocal.an.rms, tonalite: D.devinerTonalite(prepLocal.an) }); } catch (e) { ko(e); } }, 30);
+  });
+}
+function calculer(params) {
+  const id = ++idRendu;
+  return new Promise((ok) => {
+    if (worker) { attente[id] = ok; worker.postMessage({ type: 'rendre', id, params }); }
+    else { const r = D.rendre(prepLocal, params); ok({ id, canaux: r.canaux, harmonies: r.harmonies, sortie: r.courbe.sortie, cible: r.courbe.cible }); }
+  });
+}
+if (worker) worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === 'pret' && attente.pret) { attente.pret(m); attente.pret = null; }
+  else if (m.type === 'rendu' && attente[m.id]) { attente[m.id](m); delete attente[m.id]; }
+  else if (m.type === 'erreur') { if (attente.erreur) attente.erreur(new Error(m.message)); $('etat').textContent = 'Erreur de calcul : ' + m.message; }
+};
+
+// --- audio : sec | traite = lead + 4 voix d'harmonie + reverbe (module a part, avec ses envois) ------------------------
+// lead : voix corrigee (ou seche si Tune eteint) -> EQ -> de-esser (latence fixe, compensee sur le sec et les harmonies)
+//        -> comp -> multibande -> doubleur -> sortie (coupee en "Harmonies seules") -> bus ; envoi -> reverbe (entree 4)
+// harmonies : tranches -> busH (coupe si module eteint ou pendant l'ecoute des S) -> bus ; envoi de chaque voix -> reverbe
+// tranche : retard humain -> coupe-bas + coupe-haut (24 dB/oct) -> EQ 4 bandes -> analyse -> volume -> pan -> busH
+//                                                                            \-> envoi (mixeur de la page Reverbe)
+let ctx = null, gSec, gTraite, bus, busH, revRet, delSec, deesNode = null, leadIn = null, dsMes = null, cpMes = null, mbMes = null, dbMes = null, eqMes = null, revNode = null, chaines = [], revMes = { wet: 0, freeze: 0 };
+let bufSec = null, bufMain = null, bufH = [null, null, null, null], sources = [], srcSec = null;
+let enJeu = false, t0Ctx = 0, t0Pos = 0, posArret = 0, traite = true, nomFichier = 'voix';
+let donnees = null;
+const RETOUR = 0.32;  // niveau de retour : meme energie de reverbe que la 0.3 a Reverb egal (mesure)
+const optionsReverbe = () => ({ reglages: Object.assign({}, R.reg), postPan: R.postPan, pans: H.map((h) => h.pan).concat([0]) });
+const LIM_RETARD = 0.006;   // le compresseur WebAudio regarde 6 ms en avance : le traite sort 6 ms plus tard (mesure)
+function limiteur(c) {   // securite de sortie : rien ne depasse -1 dBFS quand voix et harmonies s'additionnent
+  const l = c.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 2; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.12;
+  const comp = c.createGain(); comp.gain.value = 0.854; l.connect(comp);   // le compresseur WebAudio ajoute +1.37 dB de rattrapage (mesure) : on le retire
+  return { entree: l, sortie: comp };
+}
+const latence = (c) => DE.tailleFFT(c.sampleRate) / c.sampleRate;   // de-esser : N echantillons, module allume ou non
+const optionsDeEsser = (exporter) => Object.assign({}, DS, { on: M.deesser, delta: exporter ? false : DS.delta });
+const optionsComp = () => Object.assign(JSON.parse(JSON.stringify(CP)), { on: M.comp });
+const optionsMulti = () => Object.assign(JSON.parse(JSON.stringify(MB)), { on: M.multi });
+const optionsDoub = () => Object.assign({}, DB, { on: M.doubleur });
+const optionsEq = () => ({ on: M.eq, sortie: EQ.sortie, bandes: EQ.bandes });
+const leadAudible = () => !(M.seules && M.harmonies);
+const envoiLead = () => (M.reverb ? R.lead / 100 * 0.9 : 0);
+// lead : EQ -> de-esser -> comp -> multibande -> doubleur -> sortie (+ envoi reverbe). Rend { entree, lat, ... } ;
+// repli sans traitement si le navigateur refuse les worklets.
+async function creerLead(c, dest, rev, exporter) {
+  const sortie = c.createGain(), envoi = c.createGain(); sortie.gain.value = leadAudible() ? 1 : 0; sortie.connect(dest); sortie.connect(envoi); envoi.gain.value = envoiLead(); if (rev) envoi.connect(rev, 0, 4);
+  const opts = { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' };
+  try {
+    await c.audioWorklet.addModule('drozvox-eq.js'); await c.audioWorklet.addModule('drozvox-deesser.js'); await c.audioWorklet.addModule('drozvox-dyn.js');
+    const eq = new AudioWorkletNode(c, 'drozvox-eq', Object.assign({ processorOptions: optionsEq() }, opts));
+    const ds = new AudioWorkletNode(c, 'drozvox-deesser', Object.assign({ processorOptions: optionsDeEsser(exporter) }, opts));
+    const cp = new AudioWorkletNode(c, 'drozvox-comp', Object.assign({ processorOptions: optionsComp() }, opts));
+    const mb = new AudioWorkletNode(c, 'drozvox-multibande', Object.assign({ processorOptions: optionsMulti() }, opts));
+    const db = new AudioWorkletNode(c, 'drozvox-doubleur', Object.assign({ processorOptions: optionsDoub() }, opts));
+    let an = null, anEq0 = null, anEq1 = null, entree = eq;
+    if (!exporter) {   // analyses pour les ecrans : avant / apres l'EQ, apres le multibande
+      an = c.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = 0.75; mb.connect(an);
+      anEq0 = c.createAnalyser(); anEq1 = c.createAnalyser(); [anEq0, anEq1].forEach((a) => { a.fftSize = 4096; a.smoothingTimeConstant = 0.8; });
+      entree = c.createGain(); entree.connect(eq); entree.connect(anEq0); eq.connect(anEq1);
+    }
+    eq.connect(ds); ds.connect(cp); cp.connect(mb); mb.connect(db); db.connect(sortie);
+    return { entree, lat: latence(c), eq, ds, cp, mb, db, an, anEq0, anEq1, envoi, sortie };
+  } catch (e) { console.warn('chaine de la lead indisponible', e); return { entree: sortie, lat: 0, envoi, sortie }; }
+}
+let lead = {};
+const majBusH = () => {
+  if (!busH) return; const t = ctx.currentTime, ecouteS = DS.delta && M.deesser;
+  busH.gain.setTargetAtTime(M.harmonies && !ecouteS ? 1 : 0, t, 0.01); revRet.gain.setTargetAtTime(ecouteS || !M.reverb ? 0 : 1, t, 0.01);
+  if (lead.envoi) lead.envoi.gain.setTargetAtTime(envoiLead(), t, 0.02);
+  if (lead.sortie) lead.sortie.gain.setTargetAtTime(leadAudible() ? 1 : 0, t, 0.01);
+  chaines.forEach((ch, i) => reglerChaine(ch, H[i], ctx, false));
+};
+async function creerReverbe(c, dest) {
+  try {
+    await c.audioWorklet.addModule('droztune-reverb.js');
+    const n = new AudioWorkletNode(c, 'droz-reverbe', { numberOfInputs: 5, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: optionsReverbe() });
+    const g = c.createGain(); g.gain.value = RETOUR; n.connect(g); g.connect(dest);
+    return n;
+  } catch (e) { console.warn('reverbe indisponible', e); return null; }
+}
+function creerChaine(c, i, dest, rev, lat) {
+  const ch = { i, lat: lat || 0, delay: c.createDelay(0.2), hp: [c.createBiquadFilter(), c.createBiquadFilter()], lp: [c.createBiquadFilter(), c.createBiquadFilter()],
+               eq: [0, 1, 2, 3].map(() => c.createBiquadFilter()), an: c.createAnalyser(), vol: c.createGain(), pan: c.createStereoPanner(), send: c.createGain() };
+  ch.hp.forEach((f, k) => { f.type = 'highpass'; f.Q.value = QB[k]; });   // Butterworth 4e ordre : 24 dB/oct
+  ch.lp.forEach((f, k) => { f.type = 'lowpass'; f.Q.value = QB[k]; });
+  ch.an.fftSize = 4096; ch.an.smoothingTimeConstant = 0.8;
+  const suite = [ch.delay, ...ch.hp, ...ch.lp, ...ch.eq, ch.an];
+  for (let k = 0; k < suite.length - 1; k++) suite[k].connect(suite[k + 1]);
+  ch.an.connect(ch.vol); ch.vol.connect(ch.pan); ch.pan.connect(dest);
+  ch.vol.connect(ch.send); if (rev) ch.send.connect(rev, 0, i);   // envoi apres le volume (post-fader), avant le pan (Post pan le fait)
+  ch.entree = ch.delay;
+  return ch;
+}
+// Web Audio lit le Q des passe-haut/passe-bas en dB : Butterworth Q 0,541 et 1,307 = -5,34 dB et +2,33 dB
+const QB = [20 * Math.log10(0.5412), 20 * Math.log10(1.3066)];
+const freqLC = (h) => (h.lc <= 20.5 ? 10 : h.lc), freqHC = (h, sr) => Math.min(sr / 2 - 100, h.hc >= 19999 ? 22000 : h.hc);
+function reglerChaine(ch, h, c, instant) {
+  const t = c.currentTime, set = (p, v) => (instant ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, 0.02));
+  set(ch.delay.delayTime, h.humain / 100 * RETARD[ch.i] + ch.lat);   // + latence du de-esser : harmonies calees sur la lead
+  ch.hp.forEach((f) => set(f.frequency, freqLC(h)));
+  ch.lp.forEach((f) => set(f.frequency, freqHC(h, c.sampleRate)));
+  h.eq.forEach((b, k) => { ch.eq[k].type = b.type; set(ch.eq[k].frequency, b.f); set(ch.eq[k].gain, b.g); set(ch.eq[k].Q, b.q); });
+  set(ch.vol.gain, h.on ? dB(h.volume) : 0);
+  set(ch.send.gain, h.on && M.harmonies && M.reverb ? h.recul / 100 * 0.9 : 0);   // envoi (page Reverbe)
+  set(ch.pan.pan, h.pan);
+}
+let preparation = null;
+function preparerAudio() {
+  if (preparation) return preparation;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  gSec = ctx.createGain(); gTraite = ctx.createGain(); bus = ctx.createGain(); busH = ctx.createGain(); busH.connect(bus); revRet = ctx.createGain(); revRet.connect(bus);
+  const lim = limiteur(ctx); gSec.connect(ctx.destination); gTraite.connect(ctx.destination); bus.connect(lim.entree); lim.sortie.connect(gTraite);
+  gSec.gain.value = traite ? 0 : 1; gTraite.gain.value = traite ? 1 : 0;
+  preparation = creerReverbe(ctx, revRet).then((n) => {
+    revNode = n; if (n) n.port.onmessage = (e) => { revMes = e.data; };
+    return creerLead(ctx, bus, revNode, false);
+  }).then((d) => {
+    lead = d; leadIn = d.entree; deesNode = d.ds || null;
+    if (d.eq) d.eq.port.onmessage = (e) => { eqMes = e.data; };
+    if (d.ds) d.ds.port.onmessage = (e) => { dsMes = e.data; };
+    if (d.cp) d.cp.port.onmessage = (e) => { cpMes = e.data; recevoirComp(e.data); };
+    if (d.mb) d.mb.port.onmessage = (e) => { mbMes = e.data; };
+    if (d.db) d.db.port.onmessage = (e) => { dbMes = e.data; };
+    delSec = ctx.createDelay(0.2); delSec.delayTime.value = d.lat + LIM_RETARD; delSec.connect(gSec);   // sec cale sur le traite
+    chaines = H.map((h, i) => creerChaine(ctx, i, busH, revNode, d.lat));
+    chaines.forEach((ch, i) => reglerChaine(ch, H[i], ctx, true));
+    majBusH();
+  });
+  return preparation;
+}
+const envoyerReverbe = () => { garder(); if (revNode) revNode.port.postMessage(optionsReverbe()); };
+const envoyerDeEsser = () => { garder(); if (deesNode) deesNode.port.postMessage(optionsDeEsser(false)); majBusH(); };
+const envoyerComp = () => { garder(); if (lead.cp) lead.cp.port.postMessage(optionsComp()); };
+const envoyerMulti = () => { garder(); if (lead.mb) lead.mb.port.postMessage(optionsMulti()); };
+const envoyerDoub = () => { garder(); if (lead.db) lead.db.port.postMessage(optionsDoub()); };
+const envoyerEq = () => { garder(); if (lead.eq) lead.eq.port.postMessage(optionsEq()); };
+const position = () => { if (!enJeu || !bufSec) return posArret; return Math.max(0, ctx.currentTime - t0Ctx + t0Pos) % bufSec.duration; };
+function lancer(buf, dest, quand, offset, fondu) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; s.connect(g); g.connect(dest);
+  if (fondu) { g.gain.setValueAtTime(0, quand); g.gain.linearRampToValueAtTime(1, quand + 0.02); }
+  s.start(quand, offset % buf.duration); return { s, g };
+}
+function couper(src, quand) { src.g.gain.setValueAtTime(1, quand); src.g.gain.linearRampToValueAtTime(0, quand + 0.02); src.s.stop(quand + 0.03); }
+function lancerTraite(quand, offset, fondu) {
+  const l = [], lead = M.tune ? bufMain : bufSec; if (lead && leadIn) l.push(lancer(lead, leadIn, quand, offset, fondu));
+  bufH.forEach((b, i) => { if (b) l.push(lancer(b, chaines[i].entree, quand, offset, fondu)); });
+  return l;
+}
+function demarrer(offset) {
+  arreterSources();
+  const quand = ctx.currentTime + 0.03;
+  srcSec = lancer(bufSec, delSec, quand, offset, false);
+  sources = lancerTraite(quand, offset, false);
+  t0Ctx = quand; t0Pos = offset; enJeu = true;
+  $('play').classList.add('on'); $('play').textContent = 'Stop';
+}
+function arreterSources() { [srcSec, ...sources].forEach((x) => { if (x) try { x.s.stop(); } catch (e) {} }); srcSec = null; sources = []; }
+function arreter() { posArret = position(); arreterSources(); enJeu = false; $('play').classList.remove('on'); $('play').textContent = 'Lecture'; }
+function aller(t) { t = Math.max(0, Math.min(bufSec.duration - 0.01, t)); if (enJeu) demarrer(t); else posArret = t; }
+function ab(v) {
+  traite = v; $('bTraite').classList.toggle('on', v); $('bSec').classList.toggle('on', !v);
+  if (!ctx) return; const t = ctx.currentTime; gSec.gain.setTargetAtTime(v ? 0 : 1, t, 0.008); gTraite.gain.setTargetAtTime(v ? 1 : 0, t, 0.008);
+}
+$('bSec').onclick = () => ab(false); $('bTraite').onclick = () => ab(true);
+$('play').onclick = async () => { try { await preparerAudio(); await ctx.resume(); if (!bufSec) return; enJeu ? arreter() : demarrer(posArret); } catch (e) { $('etat').textContent = 'Le navigateur refuse le son : ' + e.message; } };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || (e.target.classList && (e.target.classList.contains('pot') || e.target.classList.contains('fader')))) return;
+  if (e.code === 'Space' && bufSec) { e.preventDefault(); $('play').click(); }
+  if (e.key === 'a' || e.key === 'A') ab(!traite);
+});
+
+// --- fichier --------------------------------------------------------------------------------
+$('fichierBtn').onclick = () => $('fichier').click();
+$('fichier').onchange = (e) => e.target.files[0] && charger(e.target.files[0]);
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drag'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) charger(f); });
+const MAX = 300;
+async function charger(f) {
+  try {
+    await preparerAudio(); ctx.resume();
+    if (enJeu) arreter();
+    $('etat').textContent = 'Lecture du fichier...';
+    let buf = await ctx.decodeAudioData(await f.arrayBuffer()), note = '';
+    if (buf.duration > MAX) {
+      const n = Math.floor(MAX * buf.sampleRate), b = ctx.createBuffer(buf.numberOfChannels, n, buf.sampleRate);
+      for (let c = 0; c < buf.numberOfChannels; c++) b.copyToChannel(buf.getChannelData(c).subarray(0, n), c);
+      buf = b; note = ' (coupe a 5 min)';
+    }
+    const nc = Math.min(2, buf.numberOfChannels), canaux = [];
+    for (let c = 0; c < nc; c++) canaux.push(buf.getChannelData(c).slice());
+    $('etat').textContent = 'Analyse de la voix (' + buf.duration.toFixed(1) + ' s)...';
+    const an = await analyser(canaux, buf.sampleRate);
+    bufSec = buf; bufMain = null; bufH = H.map(() => null); nomFichier = f.name.replace(/\.[^.]+$/, '') || 'voix'; posArret = 0;
+    const brut = new Float32Array(an.f0.length); let bas = 200, haut = -200, nv = 0;
+    for (let k = 0; k < brut.length; k++) if (an.f0[k]) { brut[k] = D.midiDeHz(an.f0[k]); bas = Math.min(bas, brut[k]); haut = Math.max(haut, brut[k]); nv++; }
+    if (!nv) { bas = 48; haut = 72; }
+    donnees = { hop: an.hop, fs: buf.sampleRate, brut, sortie: new Float32Array(brut.length), cible: new Float32Array(brut.length), harm: H.map(() => null), rms: an.rms, duree: buf.duration, bas: Math.floor(bas) - 1, haut: Math.ceil(haut) + 1, tonalite: an.tonalite };
+    $('play').disabled = false; $('deviner').disabled = false;
+    $('etat').textContent = nv ? f.name + note + ' : ' + buf.duration.toFixed(1) + ' s, voix entendue sur ' + Math.round(nv / brut.length * 100) + ' % du temps. Tonalite probable : ' + D.NOTES_FR[an.tonalite.tonique] + ' ' + D.GAMMES[an.tonalite.gamme].nom.toLowerCase() + ' (bouton Deviner).'
+      : f.name + ' : aucune voix tenue trouvee. Il faut une voix seule, sans musique derriere.';
+    await rendre();
+    demarrer(0);
+  } catch (e) { $('etat').textContent = 'Fichier illisible : ' + e.message; }
+}
+
+// --- rendu : a chaque reglage qui touche la hauteur -------------------------------------------------
+const paramsMoteur = () => Object.assign({}, P, { harmonies: H.map((h) => ({ on: h.on, degre: h.degre, formant: h.formant, humain: h.humain })) });
+let enCours = false, encore = false;
+function echanger() {   // echange en fondu croise de 20 ms, cale sur la meme position
+  if (!enJeu) return;
+  const quand = ctx.currentTime + 0.02, off = Math.max(0, quand - t0Ctx + t0Pos) % bufSec.duration;
+  sources.forEach((s) => couper(s, quand)); sources = lancerTraite(quand, off, true);
+}
+function versBuffer(canaux) { const b = ctx.createBuffer(canaux.length, canaux[0].length, bufSec.sampleRate); canaux.forEach((c, i) => b.copyToChannel(c, i)); return b; }
+async function rendre() {
+  if (!donnees) return;
+  if (enCours) { encore = true; return; }
+  enCours = true;
+  let r;
+  try { r = await calculer(paramsMoteur()); } finally { enCours = false; }
+  const canaux = bufSec.numberOfChannels > r.canaux.length ? [r.canaux[0], r.canaux[0]] : r.canaux;
+  bufMain = versBuffer(canaux);
+  bufH = (r.harmonies || []).slice(0, NH).map((h) => (h ? versBuffer([h]) : null)); while (bufH.length < NH) bufH.push(null);
+  donnees.sortie = r.sortie; donnees.cible = r.cible; majCourbesHarmonie();
+  echanger();
+  $('wavSec').disabled = $('wavTraite').disabled = false;
+  if (encore) { encore = false; rendre(); }
+}
+function majCourbesHarmonie() {
+  if (!donnees) return;
+  const dans = D.masqueHarmonie(P), tr = P.transpo || 0;
+  donnees.harm = H.map((h) => {
+    if (!h.on) return null;
+    const a = new Float32Array(donnees.sortie.length);
+    for (let k = 0; k < a.length; k++) if (donnees.sortie[k] && donnees.cible[k]) { const n = Math.round(donnees.cible[k] - tr); a[k] = donnees.sortie[k] + D.noteHarmonie(n, h.degre, dans) - n; }
+    return a;
+  });
+}
+let minuteur = 0;
+const relancer = () => { garder(); clearTimeout(minuteur); minuteur = setTimeout(rendre, 60); };
+const mixer = (i) => { garder(); if (ctx && chaines[i]) reglerChaine(chaines[i], H[i], ctx, false); };
+
+// --- potard et fader (dessin de droz::ui : arc fin, valeur orange, trait blanc ; fader : piste, valeur, trait) ---------
+// d : { nom, min, max, def, pas, pasFin (Maj), courbe : 'log' | exposant, fmt, aide }
+const NS = 'http://www.w3.org/2000/svg';
+function arc(cx, cy, r, a0, a1) { const p = (a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return 'M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + 'A' + r + ' ' + r + ' 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2); }
+function svgEl(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function echelle(d) {
+  const norm = (v) => (d.courbe === 'log' ? Math.log(v / d.min) / Math.log(d.max / d.min) : typeof d.courbe === 'number' ? Math.pow((v - d.min) / (d.max - d.min), 1 / d.courbe) : (v - d.min) / (d.max - d.min));
+  const denorm = (t, fin) => {
+    t = clamp(t, 0, 1);
+    let v = d.courbe === 'log' ? d.min * Math.pow(d.max / d.min, t) : typeof d.courbe === 'number' ? d.min + Math.pow(t, d.courbe) * (d.max - d.min) : d.min + t * (d.max - d.min);
+    const pas = fin && d.pasFin ? d.pasFin : d.pas; if (pas) v = Math.round(v / pas) * pas;
+    return +clamp(v, d.min, d.max).toFixed(4);
+  };
+  return { norm: (v) => clamp(norm(v), 0, 1), denorm };
+}
+function interagir(box, d, get, regler, sens) {
+  const { norm, denorm } = echelle(d);
+  let y0 = 0, t0 = 0, glisse = false;
+  box.addEventListener('pointerdown', (e) => { box.setPointerCapture(e.pointerId); y0 = e.clientY; t0 = norm(get()); glisse = true; e.preventDefault(); box.focus(); });
+  box.addEventListener('pointermove', (e) => { if (glisse) regler(denorm(t0 + (y0 - e.clientY) / (e.shiftKey ? 5 * sens : sens), e.shiftKey)); });
+  const fin = () => { glisse = false; }; box.addEventListener('pointerup', fin); box.addEventListener('pointercancel', fin);
+  box.addEventListener('dblclick', () => regler(d.def));
+  box.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const pas = e.shiftKey && d.pasFin ? d.pasFin * 5 : d.pas;
+    if (pas && !d.courbe) regler(denorm(norm(clamp(get() - Math.sign(e.deltaY) * pas, d.min, d.max)), e.shiftKey));
+    else regler(denorm(norm(get()) - Math.sign(e.deltaY) * (e.shiftKey ? 0.005 : 0.03), e.shiftKey));
+  }, { passive: false });
+  box.addEventListener('keydown', (e) => {
+    const st = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (st) {
+      e.preventDefault();
+      const pas = e.shiftKey && d.pasFin ? d.pasFin : d.pas;
+      if (pas && !d.courbe) regler(denorm(norm(clamp(get() + st * pas, d.min, d.max)), e.shiftKey)); else regler(denorm(norm(get()) + st * 0.01, e.shiftKey));
+    }
+    if (e.key === 'Home' || e.key === 'Delete') { e.preventDefault(); regler(d.def); }
+  });
+  return norm;
+}
+function potard(d, get, set, grand) {
+  const box = el('div', 'pot' + (grand ? ' grand' : '')); box.tabIndex = 0; box.title = d.aide; box.setAttribute('role', 'slider'); box.setAttribute('aria-label', d.nom);
+  const lab = el('label', null, d.nom), svg = svgEl('svg', { viewBox: '0 0 54 54' }), out = el('output');
+  const trait = { fill: 'none', 'stroke-width': 2, 'stroke-linecap': 'round' };
+  const A0 = -0.75 * Math.PI, A1 = 0.75 * Math.PI, cx = 27, cy = 27, r = 21;
+  const piste = svgEl('path', Object.assign({ stroke: '#3a4047', d: arc(cx, cy, r, A0, A1) }, trait)), val = svgEl('path', Object.assign({ stroke: d.coul || '#ff5b1f' }, trait)), rep = svgEl('line', Object.assign({ stroke: '#eceff1' }, trait));
+  svg.append(piste, val, rep); box.append(lab, svg, out);
+  const bip = d.min < 0 && d.max > 0 && !d.courbe;
+  let norm;
+  const maj = () => {
+    const v = get(), a = A0 + norm(v) * (A1 - A0), a0 = bip ? A0 + norm(0) * (A1 - A0) : A0;
+    val.setAttribute('d', Math.abs(a - a0) < 0.01 ? '' : arc(cx, cy, r, Math.min(a, a0), Math.max(a, a0)));
+    rep.setAttribute('x1', cx + r * 0.45 * Math.sin(a)); rep.setAttribute('y1', cy - r * 0.45 * Math.cos(a)); rep.setAttribute('x2', cx + (r - 5) * Math.sin(a)); rep.setAttribute('y2', cy - (r - 5) * Math.cos(a));
+    out.textContent = d.fmt ? d.fmt(v) : v; box.setAttribute('aria-valuenow', v); box.setAttribute('aria-valuetext', out.textContent);
+  };
+  norm = interagir(box, d, get, (v) => { if (v === get()) return; set(v); maj(); }, 180);
+  maj(); box.maj = maj; return box;
+}
+function fader(d, get, set) {
+  const box = el('div', 'fader'); box.tabIndex = 0; box.title = d.aide; box.setAttribute('role', 'slider'); box.setAttribute('aria-label', d.nom); box.setAttribute('aria-orientation', 'vertical');
+  const lab = el('label', null, d.nom), svg = svgEl('svg', { viewBox: '0 0 40 100', preserveAspectRatio: 'none' }), out = el('output');
+  const piste = svgEl('rect', { x: 19, y: 4, width: 2, height: 92, fill: '#3a4047' }), val = svgEl('rect', { x: 19, width: 2, fill: d.coul || '#ff5b1f' }),
+        zero = svgEl('rect', { x: 28, width: 5, height: 1, fill: '#8e979f' }), rep = svgEl('rect', { x: 13, width: 14, height: 2, fill: '#eceff1' });
+  svg.append(piste, zero, val, rep); box.append(lab, svg, out);
+  let norm;
+  const yDe = (t) => 96 - t * 92;
+  const maj = () => {
+    const v = get(), y = yDe(norm(v));
+    val.setAttribute('y', y); val.setAttribute('height', Math.max(0, 96 - y)); rep.setAttribute('y', y - 1); zero.setAttribute('y', yDe(norm(0)));
+    out.textContent = d.fmt ? d.fmt(v) : v; box.setAttribute('aria-valuenow', v); box.setAttribute('aria-valuetext', out.textContent);
+  };
+  norm = interagir(box, d, get, (v) => { if (v === get()) return; set(v); maj(); }, 120);
+  maj(); box.maj = maj; return box;
+}
+
+// --- gamme et clavier ---------------------------------------------------------------------------
+D.NOTES_FR.forEach((n, i) => { const o = el('option', null, n); o.value = i; $('tonique').appendChild(o); });
+Object.entries(D.GAMMES).forEach(([k, g]) => { const o = el('option', null, g.nom); o.value = k; $('gamme').appendChild(o); });
+{ const o = el('option', null, 'Personnalisee'); o.value = 'perso'; o.hidden = true; $('gamme').appendChild(o); }
+const touches = D.NOTES_FR.map((n, pc) => {
+  const b = el('button', null, n); b.title = n + ' : clique pour l\'autoriser ou l\'interdire dans la gamme';
+  const pts = [1, 2, 3, 4].map((i) => { const p = el('i'); p.style.background = V.PISTES[i]; p.style.left = 'calc(50% + ' + ((i - 2.5) * 6 - 2.5) + 'px)'; b.appendChild(p); return p; });
+  b.onclick = () => { const m = D.masqueGamme(P).slice(); m[pc] = !m[pc]; if (!m.some(Boolean)) return; P.notes = m; majGamme(); relancer(); };
+  $('clavier').appendChild(b); return { b, pts };
+});
+let clavierEtat = '';
+function majClavier(vise, harm) {
+  const m = D.masqueGamme(P), cle = m.join() + '|' + vise + '|' + (harm || []).join();
+  if (cle === clavierEtat) return; clavierEtat = cle;
+  touches.forEach((t, pc) => { t.b.classList.toggle('dans', !!m[pc]); t.b.classList.toggle('vise', vise === pc); t.pts.forEach((p, i) => p.classList.toggle('v', !!harm && harm[i] === pc)); });
+}
+function majGamme() { $('tonique').value = P.tonique; $('gamme').value = P.notes ? 'perso' : P.gamme; clavierEtat = ''; majClavier(-1, null); majCourbesHarmonie(); }
+$('tonique').onchange = () => { P.tonique = Number($('tonique').value); P.notes = null; majGamme(); relancer(); };
+$('gamme').onchange = () => { if ($('gamme').value === 'perso') return; P.gamme = $('gamme').value; P.notes = null; majGamme(); relancer(); };
+$('deviner').onclick = () => { if (!donnees) return; const t = donnees.tonalite; P.tonique = t.tonique; P.gamme = t.gamme; P.notes = null; majGamme(); relancer(); };
+
+// --- module Correction ----------------------------------------------------------------------------
+const fmtDt = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + (Number.isInteger(v) ? Math.abs(v) : Math.abs(v).toFixed(2)) + ' dt';
+const COR = {
+  vitesse: { courbe: 2.74, pas: 1, fmt: (v) => (v === 0 ? 'robot' : Math.round(v) + ' ms') },   // log : mi-course = 60 ms
+  vibrato: { pas: 1, fmt: (v) => Math.round(v) + ' %' }, force: { pas: 1, fmt: (v) => Math.round(v) + ' %' }, tolerance: { pas: 1, fmt: (v) => Math.round(v) + ' ct' },
+  formant: { pas: 1, pasFin: 0.01, fmt: fmtDt, aideFin: ' Maj : entre les demi-tons (au centieme).' }, transpo: { pas: 1, fmt: fmtDt },
+};
+const potsCorr = D.PARAMS.map((d) => { const x = COR[d.id] || {}; return potard(Object.assign({}, d, x, { aide: d.aide + (x.aideFin || '') }), () => P[d.id], (v) => { P[d.id] = v; relancer(); }, d.id === 'vitesse'); });
+potsCorr.forEach((p) => $('potsCorr').appendChild(p));
+[{ nom: 'Invisible', aide: 'Correction discrete, vibrato intact', v: { vitesse: 180, vibrato: 100, force: 80, tolerance: 15 } },
+ { nom: 'Pop', aide: 'Voix pop moderne, juste et propre', v: { vitesse: 40, vibrato: 70, force: 100, tolerance: 0 } },
+ { nom: 'Robot', aide: 'Effet marque : marches nettes entre les notes', v: { vitesse: 0, vibrato: 0, force: 100, tolerance: 0 } }].forEach((p) => {
+  const b = el('button', null, p.nom); b.title = p.aide; b.onclick = () => { Object.assign(P, p.v); potsCorr.forEach((k) => k.maj()); relancer(); }; $('presets').appendChild(b);
+});
+
+// --- module Harmonies : tranches ------------------------------------------------------------------------
+const NOMS_DEG = ['unisson', 'seconde', 'tierce', 'quarte', 'quinte', 'sixte', 'septième', 'octave', 'neuvième', 'dixième', 'onzième', 'douzième', 'treizième', 'quatorzième', 'deux octaves'];
+const nomDegre = (v) => (v === 0 ? 'unisson' : NOMS_DEG[Math.abs(v)] + (v > 0 ? ' au-dessus' : ' en dessous'));
+const COURT = ['unis.', '2de', '3ce', '4te', '5te', '6te', '7e', '8ve', '9e', '10e', '11e', '12e', '13e', '14e', '2 oct'];
+const fmtDeg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' ' + COURT[Math.abs(v)];
+const fmtPan = (v) => (Math.abs(v) < 0.02 ? 'C' : (v < 0 ? 'G ' : 'D ') + Math.round(Math.abs(v) * 100));
+const dprDe = () => Math.min(2, devicePixelRatio || 1);
+const NF = 160, freqs = new Float32Array(NF).map((_, k) => 20 * Math.pow(1000, k / (NF - 1))), ph = new Float32Array(NF), tmp = new Float32Array(NF);
+let ocRep = null;
+const pointsEQ = (h) => [{ type: 'lc', f: h.lc, g: 0 }, ...h.eq, { type: 'hc', f: h.hc, g: 0 }];
+function reponseVoix(T) {   // courbe complete de la tranche (filtres + EQ), via les memes filtres que l'audio
+  const c = ctx || (ocRep = ocRep || new OfflineAudioContext(1, 128, 44100)), h = T.h;
+  if (!T.f || T.fc !== c) { T.f = Array.from({ length: 8 }, () => c.createBiquadFilter()); T.fc = c; T.rep = new Float32Array(NF); }
+  const f = T.f; T.rep.fill(1);
+  const regle = (k, type, fr, q, g) => { f[k].type = type; f[k].frequency.value = fr; f[k].Q.value = q; f[k].gain.value = g || 0; f[k].getFrequencyResponse(freqs, tmp, ph); for (let j = 0; j < NF; j++) T.rep[j] *= tmp[j]; };
+  regle(0, 'highpass', freqLC(h), QB[0]); regle(1, 'highpass', freqLC(h), QB[1]); regle(2, 'lowpass', freqHC(h, c.sampleRate), QB[0]); regle(3, 'lowpass', freqHC(h, c.sampleRate), QB[1]);
+  h.eq.forEach((b, k) => regle(4 + k, b.type, b.f, b.q, b.g));
+  return T.rep;
+}
+const tranches = H.map((h, i) => {
+  const t = el('div', 'tranche' + (h.on ? '' : ' off')), coul = V.PISTES[i + 1];
+  const tete = el('div', 'tete'), on = el('button', h.on ? 'on' : '', 'Voix ' + LETTRES[i]), pastille = el('i'), nomI = el('span');
+  pastille.style.background = coul; on.title = 'Allumer ou eteindre cette voix d\'harmonie';
+  tete.append(pastille, on, nomI); t.appendChild(tete);
+  const corps = el('div', 'corps'), mixe = el('div', 'mixe'), pots = el('div', 'pots');
+  const majNom = () => { nomI.textContent = nomDegre(h.degre); };
+  const defs = [
+    { id: 'degre', nom: 'Degre', min: -14, max: 14, def: DEG0[i], pas: 1, aide: 'Intervalle en degres de la gamme, de deux octaves en dessous a deux octaves au-dessus. +2 = tierce (majeure ou mineure selon la note chantee), +4 = quinte, -7 = octave en dessous.', fmt: fmtDeg, moteur: true },
+    { id: 'formant', nom: 'Formant', min: -12, max: 12, def: 0, pas: 1, pasFin: 0.01, aide: 'Timbre de cette voix sans changer sa note : negatif = plus grave et sombre, positif = plus clair. Maj : entre les demi-tons.', fmt: fmtDt, moteur: true },
+    { id: 'humain', nom: 'Humain', min: 0, max: 100, def: 40, pas: 1, aide: 'Leger decalage de temps (jusqu\'a ' + Math.round(RETARD[i] * 1000) + ' ms) et de justesse (jusqu\'a 10 cents, lent) : sonne comme un vrai choriste.', fmt: (v) => Math.round(v) + ' %', moteur: true },
+    { id: 'pan', nom: 'Pan', min: -1, max: 1, def: PAN0[i], pas: 0.01, aide: 'Place gauche / droite (aussi a la souris sur le placement, au-dessus). En Post pan, la reverbe de la voix la suit.', fmt: fmtPan, rev: true },
+  ];
+  const potsT = [];
+  defs.forEach((d) => pots.appendChild(potsT[potsT.push(potard(Object.assign({ coul }, d), () => h[d.id], (v) => { h[d.id] = v; if (d.id === 'degre') { majNom(); majCourbesHarmonie(); } if (d.moteur) relancer(); mixer(i); if (d.rev) envoyerReverbe(); })) - 1]));
+  const fad = fader({ nom: 'Volume', min: -36, max: 6, def: VOL0[i], pas: 0.5, coul, aide: 'Volume de cette voix (fader).', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' }, () => h.volume, (v) => { h.volume = v; mixer(i); });
+  mixe.append(pots, fad); corps.appendChild(mixe);
+  const vign = el('div', 'vign'); vign.title = 'Filtre et EQ de la voix : la courbe complete. Clique pour ouvrir l\'egaliseur.';
+  const cv = el('canvas'); vign.appendChild(cv); corps.appendChild(vign);
+  const eqBox = el('div', 'eq'); eqBox.hidden = !h.eqOuvert; eqBox.title = 'Filtre et EQ : losanges = coupe-bas / coupe-haut (24 dB/oct, glisser de cote) ; points 1 a 4 = bandes (frequence, gain), molette = largeur. Double-clic = remise a plat. Fond : spectre de la voix.';
+  const ce = el('canvas'); eqBox.appendChild(ce); corps.appendChild(eqBox);
+  t.appendChild(corps); $('harmonies').appendChild(t);
+  majNom();
+  on.onclick = () => { h.on = !h.on; on.classList.toggle('on', h.on); t.classList.toggle('off', !h.on); majCourbesHarmonie(); relancer(); mixer(i); };
+  const T = { i, h, coul, cv, ce, survolV: false, survolE: -1, glisseE: -1, majPlace: () => { potsT[3].maj(); fad.maj(); }, on };
+  vign.addEventListener('click', () => { h.eqOuvert = !h.eqOuvert; eqBox.hidden = !h.eqOuvert; garder(); });
+  vign.addEventListener('pointerenter', () => { T.survolV = true; }); vign.addEventListener('pointerleave', () => { T.survolV = false; });
+  // EQ : 2 filtres (losanges) + 4 bandes
+  const xyE = (e) => { const r = ce.getBoundingClientRect(), d = dprDe(); return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
+  const noeudE = ([x, y]) => {
+    const d = dprDe(), pts = pointsEQ(h); let best = -1, bd = 22 * d;
+    pts.forEach((b, k) => { const nx = V.fX(b.f, ce.width, d), filtre = k === 0 || k === 5, dd = filtre ? Math.min(Math.hypot(x - nx, y - V.eqY(-3, ce.height, d)), Math.abs(x - nx) < 7 * d ? Math.abs(x - nx) : 1e9) : Math.hypot(x - nx, y - V.eqY(b.g, ce.height, d)); if (dd < bd) { bd = dd; best = k; } });
+    return best;
+  };
+  let x0E = 0, f0E = 0;
+  ce.addEventListener('pointermove', (e) => {
+    const p = xyE(e), d = dprDe();
+    if (T.glisseE >= 0) {
+      const k = T.glisseE, fin = e.shiftKey ? 0.2 : 1, f = V.fHz(V.fX(f0E, ce.width, d) + (p[0] - x0E) * fin, ce.width, d);
+      if (k === 0) h.lc = Math.round(clamp(f, 20, h.hc / 1.25));
+      else if (k === 5) h.hc = Math.round(clamp(f, h.lc * 1.25, 20000));
+      else { const b = h.eq[k - 1]; b.f = Math.round(f); b.g = Math.round(clamp((ce.height / 2 - p[1]) / (ce.height / 2 - 10 * d) * 18, -18, 18) * 2) / 2; }
+      mixer(i);
+    } else T.survolE = noeudE(p);
+  });
+  ce.addEventListener('pointerleave', () => { if (T.glisseE < 0) T.survolE = -1; });
+  ce.addEventListener('pointerdown', (e) => { ce.setPointerCapture(e.pointerId); e.preventDefault(); const p = xyE(e); T.glisseE = T.survolE = noeudE(p); x0E = p[0]; f0E = T.glisseE >= 0 ? pointsEQ(h)[T.glisseE].f : 0; });
+  const finE = () => { T.glisseE = -1; }; ce.addEventListener('pointerup', finE); ce.addEventListener('pointercancel', finE);
+  ce.addEventListener('dblclick', (e) => { const k = noeudE(xyE(e)); if (k === 0) h.lc = 20; else if (k === 5) h.hc = 20000; else if (k > 0) { h.eq[k - 1].g = 0; h.eq[k - 1].q = eqDefaut()[k - 1].q; } mixer(i); });
+  ce.addEventListener('wheel', (e) => { const k = noeudE(xyE(e)); if (k < 1 || k > 4) return; e.preventDefault(); const b = h.eq[k - 1]; b.q = clamp(b.q * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.3, 8); mixer(i); }, { passive: false });
+  return T;
+});
+
+// --- module Harmonies : placement stereo (x = pan, y = volume) et "harmonies seules" ------------------------------
+const cS = $('scCv'), gS = cS.getContext('2d'); let survolS = -1, glisseS = -1;
+const scGeo = (W, H, d) => { const m = 34 * d; return { x: (p) => W / 2 + p * (W / 2 - m), y: (v) => 22 * d + (6 - v) / 42 * (H - 48 * d), p: (x) => clamp((x - W / 2) / (W / 2 - m), -1, 1), v: (y) => clamp(6 - (y - 22 * d) / (H - 48 * d) * 42, -36, 6) }; };
+function teteCanvas(g, x, y, r, col, plein, alpha) {
+  g.globalAlpha = alpha; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1.8 * r / 8;
+  g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); plein ? g.fill() : g.stroke();
+  g.beginPath(); g.moveTo(x - r * 1.9, y + r * 3.4); g.bezierCurveTo(x - r * 1.9, y + r * 1.6, x - r, y + r * 1.25, x, y + r * 1.25); g.bezierCurveTo(x + r, y + r * 1.25, x + r * 1.9, y + r * 1.6, x + r * 1.9, y + r * 3.4); g.stroke();
+  g.globalAlpha = 1;
+}
+function rendreScene() {
+  const W = cS.width, Hh = cS.height, d = tailles.get(cS) || 1; if (W < 2) return;
+  const g = gS, C = V.C, T = 'rgba(236,239,241,', S = scGeo(W, Hh, d);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, Hh);
+  // repere : arc de scene, centre, gauche / droite, lignes de volume
+  g.strokeStyle = T + '.06)'; g.lineWidth = 1; [0, -12, -24].forEach((v) => { const y = Math.round(S.y(v)) + 0.5; g.beginPath(); g.moveTo(S.x(-1), y); g.lineTo(S.x(1), y); g.stroke(); texte(g, (v > 0 ? '+' : '') + v + ' dB', 6 * d, y, d, 9, C.dim, 'left', 'middle'); });
+  g.strokeStyle = T + '.12)'; g.beginPath(); g.moveTo(W / 2 + 0.5, 8 * d); g.lineTo(W / 2 + 0.5, Hh - 20 * d); g.stroke();
+  [-1, -0.5, 0.5, 1].forEach((p) => { const x = Math.round(S.x(p)) + 0.5; g.strokeStyle = T + '.05)'; g.beginPath(); g.moveTo(x, 8 * d); g.lineTo(x, Hh - 20 * d); g.stroke(); });
+  texte(g, 'G', S.x(-1), Hh - 6 * d, d, 9, C.dim, 'center', 'bottom', true); texte(g, 'D', S.x(1), Hh - 6 * d, d, 9, C.dim, 'center', 'bottom', true); texte(g, 'CENTRE', W / 2, Hh - 6 * d, d, 9, C.dim, 'center', 'bottom', true);
+  // lead au centre (fixe)
+  const leadOn = leadAudible(); g.beginPath(); g.moveTo(W / 2 - 6 * d, 4 * d); g.lineTo(W / 2 + 6 * d, 4 * d); g.lineTo(W / 2, 12 * d); g.closePath(); g.fillStyle = leadOn ? C.accent : C.line; g.fill();
+  texte(g, leadOn ? 'LEAD' : 'LEAD COUPEE', W / 2 + 10 * d, 8 * d, d, 8, leadOn ? C.accent : C.dim, 'left', 'middle', true);
+  // voix : une tete par voix, niveau en direct = halo
+  H.forEach((h, i) => {
+    const x = S.x(h.pan), y = S.y(h.volume) - 8 * d, col = V.PISTES[i + 1], on = h.on && M.harmonies, act = survolS === i || glisseS === i;
+    let niv = 0; if (on && enJeu && chaines[i] && bufH[i]) { const a = chaines[i].an, buf = rendreScene.buf || (rendreScene.buf = new Float32Array(2048)); a.getFloatTimeDomainData(buf); let m = 0; for (let k = 0; k < buf.length; k += 4) m = Math.max(m, Math.abs(buf[k])); niv = clamp((20 * Math.log10(m + 1e-6) + 40) / 40, 0, 1) * dB(h.volume); }
+    if (niv > 0.02) { g.beginPath(); g.arc(x, y + 6 * d, (14 + 16 * niv) * d, 0, 2 * Math.PI); g.fillStyle = col; g.globalAlpha = 0.12 + 0.2 * niv; g.fill(); g.globalAlpha = 1; }
+    teteCanvas(g, x, y, (act ? 7.5 : 6.5) * d, col, on, on ? 1 : 0.45);
+    texte(g, LETTRES[i] + '  ' + fmtDeg(h.degre), x, y + 26 * d, d, 9, on ? C.text : C.dim, 'center', 'top');
+    if (act) texte(g, fmtPan(h.pan) + ' · ' + fmtDb(h.volume), x, y - 12 * d, d, 10, C.text, 'center', 'bottom');
+  });
+  if (!M.harmonies) texte(g, 'module eteint', W - 6 * d, 6 * d, d, 10, C.dim, 'right');
+}
+const procheS = ([x, y]) => { const d = tailles.get(cS) || 1, S = scGeo(cS.width, cS.height, d); let best = -1, bd = 22 * d; H.forEach((h, i) => { const dd = Math.hypot(x - S.x(h.pan), y - (S.y(h.volume) + 2 * d)); if (dd < bd) { bd = dd; best = i; } }); return best; };
+let pS0 = null;
+cS.addEventListener('pointermove', (e) => {
+  const p = ecranXY(cS, e), d = tailles.get(cS) || 1, S = scGeo(cS.width, cS.height, d), fin = e.shiftKey ? 0.2 : 1;
+  if (glisseS >= 0) { const h = H[glisseS], i = glisseS;
+    h.pan = Math.round(S.p(S.x(pS0.pan) + (p[0] - pS0.x) * fin) * 100) / 100; h.volume = Math.round(S.v(S.y(pS0.vol) + (p[1] - pS0.y) * fin) * 2) / 2;
+    mixer(i); envoyerReverbe(); tranches[i].majPlace(); }
+  else { survolS = procheS(p); cS.style.cursor = survolS >= 0 ? 'grab' : 'default'; }
+});
+cS.addEventListener('pointerleave', () => { if (glisseS < 0) survolS = -1; });
+cS.addEventListener('pointerdown', (e) => { const p = ecranXY(cS, e), k = procheS(p); if (k < 0) return; cS.setPointerCapture(e.pointerId); e.preventDefault(); glisseS = survolS = k; pS0 = { x: p[0], y: p[1], pan: H[k].pan, vol: H[k].volume }; cS.style.cursor = 'grabbing'; });
+const finS = () => { glisseS = -1; }; cS.addEventListener('pointerup', finS); cS.addEventListener('pointercancel', finS);
+cS.addEventListener('dblclick', (e) => { const k = procheS(ecranXY(cS, e)); if (k < 0) return; H[k].pan = PAN0[k]; H[k].volume = VOL0[k]; mixer(k); envoyerReverbe(); tranches[k].majPlace(); });
+const majSeules = () => { $('seules').classList.toggle('on', M.seules); };
+$('seules').onclick = () => { M.seules = !M.seules; majSeules(); garder(); majBusH(); };
+MODULES.harmonies = { maj: () => { majSeules(); tranches.forEach((T) => T.majPlace()); cadreModule('harmonies', M.harmonies); } };
+
+// --- module Harmonies : reverbe (CCB Reverb) -----------------------------------------------------------
+const majPan = () => { $('prePan').classList.toggle('on', !R.postPan); $('postPan').classList.toggle('on', R.postPan); };
+$('prePan').title = 'Pre pan : une reverbe commune, centree, pour toutes les voix.';
+$('postPan').title = 'Post pan : chaque voix a sa reverbe, placee avec son pan : une voix a droite sonne a droite avec sa reverbe.';
+$('prePan').onclick = () => { R.postPan = false; majPan(); envoyerReverbe(); };
+$('postPan').onclick = () => { R.postPan = true; majPan(); envoyerReverbe(); };
+const fmtS = (s) => (s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(s < 10 ? 2 : 1) + ' s');
+const fmtMs = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(2) + ' s' : ms < 10 ? ms.toFixed(1) + ' ms' : Math.round(ms) + ' ms');
+const pct = (v) => Math.round(v * 100) + ' %';
+const REV_SECTIONS = [
+  ['Espace', [
+    { id: 'decay', nom: 'Decay', min: 0.2, max: 20, courbe: 'log', pas: 0.01, fmt: fmtS, aide: 'Temps de reverberation (RT60) : 0,2 a 20 s.' },
+    { id: 'size', nom: 'Size', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'Taille de la salle : longueur des lignes et des premieres reflexions. Change sans clic (glissement doux).' },
+    { id: 'predelayMs', nom: 'Pre-delay', min: 0, max: 500, courbe: 2.32, pas: 0.1, fmt: fmtMs, aide: 'Silence avant la reverbe (0 a 500 ms) : garde l\'attaque de la voix nette.' },
+    { id: 'diffusion', nom: 'Diffusion', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'Densite de l\'attaque de la reverbe : 0 % = echos distincts, 100 % = brume immediate.' },
+    { id: 'erLevelDb', nom: 'ER Level', min: -60, max: 0, pas: 0.1, fmt: (v) => (v <= -59.95 ? '-inf' : v.toFixed(1) + ' dB'), aide: 'Niveau des premieres reflexions de la salle (a fond a gauche : coupees).' },
+  ]],
+  ['Tonalite', [
+    { id: 'focusLowHz', nom: 'Focus Lo', min: 20, max: 2000, courbe: 'log', pas: 0.1, fmt: V.hzTexte, aide: 'Coupe-bas sur l\'entree de la reverbe (12 dB/oct) : le grave reste sec. Aussi reglable a l\'ecran.' },
+    { id: 'focusHighHz', nom: 'Focus Hi', min: 1000, max: 20000, courbe: 'log', pas: 1, fmt: V.hzTexte, aide: 'Coupe-haut sur l\'entree de la reverbe (12 dB/oct). Aussi reglable a l\'ecran.' },
+    { id: 'dampingHz', nom: 'Damping', min: 1000, max: 20000, courbe: 'log', pas: 1, fmt: V.hzTexte, aide: 'Au-dessus de cette frequence, les aigus de la queue s\'eteignent plus vite : une salle plus douce.' },
+    { id: 'bassMult', nom: 'Bass Mult', min: 0.5, max: 2, courbe: 'log', pas: 0.01, fmt: (v) => v.toFixed(2) + 'x', aide: 'Multiplie le decay dans le grave (sous ~220 Hz) : 0,5x = grave court et propre, 2x = grave qui gronde.' },
+  ]],
+  ['Mouvement', [
+    { id: 'modDepth', nom: 'Depth', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'Profondeur de la modulation des lignes : la queue chorusse doucement et perd son cote metallique.' },
+    { id: 'modRate', nom: 'Rate', min: 0.05, max: 5, courbe: 'log', pas: 0.01, fmt: (v) => v.toFixed(2) + ' Hz', aide: 'Vitesse de la modulation (0,05 a 5 Hz), avec une part aleatoire.' },
+    { id: 'width', nom: 'Width', min: 0, max: 1.5, pas: 0.001, fmt: pct, aide: 'Largeur de la reverbe : 0 % = mono, 100 % = naturel, 150 % = elargie.' },
+  ]],
+  ['Dynamique', [
+    { id: 'duckAmount', nom: 'Duck', min: 0, max: 1, pas: 0.001, fmt: pct, aide: 'La reverbe s\'efface quand les voix chantent et s\'epanouit dans les silences.' },
+    { id: 'duckReleaseMs', nom: 'Release', min: 50, max: 2000, courbe: 'log', pas: 1, fmt: fmtMs, aide: 'Vitesse a laquelle la reverbe revient apres le chant (50 ms a 2 s).' },
+  ]],
+  ['Sortie', [
+    { id: 'outputDb', nom: 'Retour', min: -24, max: 12, pas: 0.1, fmt: (v) => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' dB', aide: 'Niveau de retour de la reverbe (-24 a +12 dB). Le dosage par voix se fait avec les envois, en dessous.' },
+  ]],
+];
+const potsRev = [];
+REV_SECTIONS.forEach(([nom, defs]) => {
+  const sec = el('div', 'sec'); sec.appendChild(el('h3', null, nom));
+  const pots = el('div', 'pots');
+  defs.forEach((d) => { const k = potard(Object.assign({ def: REV0[d.id] }, d), () => R.reg[d.id], (v) => { R.reg[d.id] = v; envoyerReverbe(); }); potsRev.push(k); pots.appendChild(k); });
+  sec.appendChild(pots);
+  if (nom === 'Tonalite') {
+    const l = el('div', 'ligne seg'), bM = el('button', null, 'Modern'), bV = el('button', null, 'Vintage');
+    bM.title = 'Modern : pleine bande, lisse.'; bV.title = 'Vintage : esprit des premieres reverbes numeriques (moteur a 24 kHz, grain, bande limitee, modulation plus marquee). Passage en fondu, la queue repart a zero.';
+    const maj = () => { bM.classList.toggle('on', !R.reg.character); bV.classList.toggle('on', !!R.reg.character); };
+    bM.onclick = () => { R.reg.character = 0; maj(); envoyerReverbe(); }; bV.onclick = () => { R.reg.character = 1; maj(); envoyerReverbe(); };
+    maj(); l.append(bM, bV); sec.appendChild(l);
+  }
+  if (nom === 'Dynamique') {
+    const l = el('div', 'ligne'), bF = el('button', R.reg.freeze ? 'on' : '', 'Freeze');
+    bF.title = 'Fige la queue (elle tient indefiniment, l\'entree est coupee). Fondu doux a l\'entree et a la sortie.';
+    bF.onclick = () => { R.reg.freeze = !R.reg.freeze; bF.classList.toggle('on', R.reg.freeze); envoyerReverbe(); };
+    l.appendChild(bF); sec.appendChild(l);
+  }
+  $('rvSecs').appendChild(sec);
+});
+// ecran : poignees Focus
+const cR = $('rvEcran'), brume = V.creerBrume();
+let survolR = -1, glisseR = -1, x0R = 0, lo0R = 0, hi0R = 0;
+const zR = () => V.zoneReverbe(cR.width, cR.height, dprDe());
+const xyR = (e) => { const r = cR.getBoundingClientRect(), d = dprDe(); return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
+function toucheR([x, y]) {
+  const z = zR(), d = dprDe(), xl = V.rvX(z, R.reg.focusLowHz), xh = V.rvX(z, R.reg.focusHighHz), yh = V.rvY(z, -3);
+  const dl = Math.hypot(x - xl, y - yh), dh = Math.hypot(x - xh, y - yh);
+  if (dl < 16 * d || dh < 16 * d) return dl <= dh ? 0 : 1;
+  if (y >= z.y && y <= z.y + z.h) { if (Math.abs(x - xl) < 7 * d) return 0; if (Math.abs(x - xh) < 7 * d) return 1; if (x > xl && x < xh) return 2; }
+  return -1;
+}
+cR.addEventListener('pointermove', (e) => {
+  const p = xyR(e);
+  if (glisseR < 0) { survolR = toucheR(p); cR.style.cursor = survolR === 2 ? 'grab' : survolR >= 0 ? 'ew-resize' : 'default'; return; }
+  const z = zR(), dx = (p[0] - x0R) * (e.shiftKey ? 0.2 : 1);
+  if (glisseR === 0) R.reg.focusLowHz = +clamp(V.rvF(z, V.rvX(z, lo0R) + dx), 20, Math.min(2000, R.reg.focusHighHz / 1.25)).toFixed(1);
+  else if (glisseR === 1) R.reg.focusHighHz = Math.round(clamp(V.rvF(z, V.rvX(z, hi0R) + dx), Math.max(1000, R.reg.focusLowHz * 1.25), 20000));
+  else { let k = Math.pow(1000, dx / Math.max(1, z.w)); k = clamp(k, Math.max(20 / lo0R, 1000 / hi0R), Math.min(2000 / lo0R, 20000 / hi0R)); R.reg.focusLowHz = +(lo0R * k).toFixed(1); R.reg.focusHighHz = Math.round(hi0R * k); }
+  potsRev.forEach((k) => k.maj()); envoyerReverbe();
+});
+cR.addEventListener('pointerdown', (e) => { const p = xyR(e); glisseR = toucheR(p); if (glisseR < 0) return; cR.setPointerCapture(e.pointerId); e.preventDefault(); x0R = p[0]; lo0R = R.reg.focusLowHz; hi0R = R.reg.focusHighHz; });
+const finR = () => { glisseR = -1; }; cR.addEventListener('pointerup', finR); cR.addEventListener('pointercancel', finR);
+cR.addEventListener('pointerleave', () => { if (glisseR < 0) survolR = -1; });
+cR.addEventListener('dblclick', (e) => { const h = toucheR(xyR(e)); if (h === 0 || h === 2) R.reg.focusLowHz = REV0.focusLowHz; if (h === 1 || h === 2) R.reg.focusHighHz = REV0.focusHighHz; potsRev.forEach((k) => k.maj()); envoyerReverbe(); });
+majPan();
+// envois : ce qu'on envoie dans la reverbe (lead + 4 voix), faders post-volume
+const ENV_AIDE = 'Envoi dans la reverbe (0 a 100 %). Glisser haut / bas, double-clic = defaut.';
+const fadEnv = [fader({ nom: 'Lead', min: 0, max: 100, def: 0, pas: 1, coul: V.C.accent, aide: 'Envoi de la lead (et de ses copies du doubleur) dans la reverbe. ' + ENV_AIDE, fmt: (v) => Math.round(v) + ' %' }, () => R.lead, (v) => { R.lead = v; garder(); majBusH(); })]
+  .concat(H.map((h, i) => fader({ nom: 'Voix ' + LETTRES[i], min: 0, max: 100, def: 30, pas: 1, coul: V.PISTES[i + 1], aide: 'Envoi de la voix d\'harmonie ' + LETTRES[i] + ' dans la reverbe (apres son volume). ' + ENV_AIDE, fmt: (v) => Math.round(v) + ' %' }, () => h.recul, (v) => { h.recul = v; mixer(i); })));
+fadEnv.forEach((f) => $('envois').appendChild(f));
+MODULES.reverb = { maj: () => { fadEnv.forEach((f, k) => { f.maj(); if (k) f.style.opacity = H[k - 1].on && M.harmonies ? '' : '.45'; }); potsRev.forEach((k) => k.maj()); cadreModule('reverb', M.reverb); } };
+
+// --- vue d'ensemble : une tuile par module, dans l'ordre du signal ----------------------------------------
+// clic sur la tuile = ouvrir sa page ; rond = allumer / eteindre. Chaque module a son logo (trait fin, couleur du texte).
+const tete = (x, y, r, attrs) => '<g ' + (attrs || '') + '><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/><path d="M' + (x - r * 1.9) + ' ' + (y + r * 3.6) + 'c0-' + (r * 1.6) + ' ' + (r * 0.9) + '-' + (r * 2.3) + ' ' + (r * 1.9) + '-' + (r * 2.3) + 's' + (r * 1.9) + ' ' + (r * 0.7) + ' ' + (r * 1.9) + ' ' + (r * 2.3) + '"/></g>';
+const LOGOS = {
+  tune: '<path d="M9 17.5V5.5l10-2.5v12"/><path d="M9 9l10-2.5"/><ellipse cx="6.6" cy="17.6" rx="2.6" ry="2.1"/><ellipse cx="16.6" cy="15.1" rx="2.6" ry="2.1"/>',
+  eq: '<path d="M2 16h3.5c2 0 2.6-8.5 5-8.5s2.9 8.5 5 8.5c1.6 0 2-2.6 3.6-2.6H22"/><circle cx="10.5" cy="7.5" r="1.7" fill="currentColor"/><circle cx="18.6" cy="13.4" r="1.4"/>',
+  deesser: '<path d="M2.5 12c2.6-3.8 5.3-5.3 7.2-4.4.9.4 1.6.4 2.6 0 1.9-.9 4.6.6 7.2 4.4-2.6 3.6-5.6 5.6-9.5 5.6S5.1 15.6 2.5 12z"/><path d="M2.5 12c3.2 1.3 6.3 1.9 9.5 1.9s6.3-.6 9.5-1.9"/>',
+  comp: '<path d="M4 3v17h17"/><path d="M4 20l8-8 9-3.5" /><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 13.5V20" stroke-dasharray="1.5 2"/>',
+  multi: '<path d="M2 19h20"/><path d="M2.5 19c1.2-6 2.4-8 3.6-8s2.4 2 3.4 8"/><path d="M8.5 19c1.4-10 2.6-13 3.5-13s2.1 3 3.5 13"/><path d="M14.5 19c1.2-5 2.4-6.5 3.5-6.5s2.3 1.5 3.5 6.5"/>',
+  doubleur: tete(4.6, 8.8, 2.1, 'opacity=".5"') + tete(19.4, 8.8, 2.1, 'opacity=".5"') + tete(12, 7.2, 2.6) + '<path d="M1.5 4.2l2 1M22.5 4.2l-2 1" opacity=".5"/>',
+  harmonies: [[4.2, 10.4, 1.9, 1], [9.4, 7.2, 1.9, 2], [14.6, 9, 1.9, 3], [19.8, 6.4, 1.9, 4]].map(([x, y, r, k]) => tete(x, y, r, 'stroke="' + V.PISTES[k] + '"')).join(''),
+  reverb: '<circle cx="4.5" cy="12" r="1.8" fill="currentColor"/><path d="M8.5 8.2a5.5 5.5 0 0 1 0 7.6"/><path d="M12 5.2a9.6 9.6 0 0 1 0 13.6" opacity=".7"/><path d="M15.5 2.5a13.4 13.4 0 0 1 0 19" opacity=".45"/><path d="M19 1a16 16 0 0 1 0 22" opacity=".25"/>',
+};
+const logo = (id) => { const sv = svgEl('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'ic', 'aria-hidden': 'true' }); sv.innerHTML = LOGOS[id]; return sv; };
+const MODS = [
+  { id: 'tune', nom: 'Tune', aide: 'Correction de justesse (autotune). Eteint : la lead passe sans correction (les harmonies restent).' },
+  { id: 'eq', nom: 'EQ', aide: 'EQ dynamique a points (ergonomie de Pro-Q) : jusqu\'a 12 bandes, chacune peut bouger avec la voix.' },
+  { id: 'deesser', nom: 'De-esser', aide: 'Calme les S : une EQ dynamique bornee qui trouve seule les sifflantes.' },
+  { id: 'comp', nom: 'Comp', aide: 'Compression multi-etages : gain d\'entree, trois etages (Opto, VCA, FET, Clipper), seuils reglables sur la forme d\'onde.' },
+  { id: 'multi', nom: 'Multibande', aide: 'Compression multibande (facon Pro-MB) : 1 a 5 bandes a attraper dans le graphe, vers le bas et vers le haut. Eteint par defaut.' },
+  { id: 'doubleur', nom: 'Doubleur', aide: 'Double la lead (jamais les harmonies) : deux copies desaccordees et decalees, a gauche et a droite.' },
+  { id: 'harmonies', nom: 'Harmonies', branche: true, aide: 'Quatre voix d\'harmonie prises sur la lead accordee, placees dans la stereo. Option : harmonies seules.' },
+  { id: 'reverb', nom: 'Reverbe', aide: 'Reverbe hall (CCB Reverb) commune, avec ses envois : lead et voix A a D.' },
+];
+const tuiles = {};
+MODS.forEach((m, k) => {
+  if (m.branche) $('vue').appendChild(el('span', 'sep'));
+  else if (k) { const f = el('span', 'fl', '›'); f.setAttribute('aria-hidden', 'true'); $('vue').appendChild(f); }
+  const t = el('div', 'mod'); t.title = m.aide; t.setAttribute('role', 'button'); t.tabIndex = 0; t.dataset.mod = m.id;
+  const h = el('div', 'h'), n = el('span', 'n', m.nom), i = el('div', 'i', '');
+  h.append(logo(m.id), n);
+  const r = el('div', 'r'), pw = el('button', 'pw'); r.append(i, pw); pw.title = 'Allumer / eteindre ' + m.nom; pw.setAttribute('aria-label', 'Allumer ou eteindre ' + m.nom);
+  pw.onclick = (e) => { e.stopPropagation(); basculer(m.id); };
+  t.onclick = () => ouvrir(m.id); t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(m.id); } };
+  t.append(h, r); $('vue').appendChild(t); tuiles[m.id] = { t, i };
+});
+function majTuiles() { for (const id in tuiles) { if (!(id in M)) continue; const T = tuiles[id]; T.t.classList.toggle('on', !!M[id]); T.t.classList.toggle('off', !M[id]); T.t.classList.toggle('ouvert', M.page === id); } }
+function ouvrir(id) { M.page = id; document.querySelectorAll('.page').forEach((p) => { p.hidden = p.dataset.page !== id; }); majTuiles(); garder(); if (MODULES[id]) MODULES[id].maj(); }
+function basculer(id) {
+  M[id] = !M[id]; majTuiles(); garder();
+  if (id === 'tune') echanger();
+  if (id === 'eq') envoyerEq();
+  if (id === 'deesser') { envoyerDeEsser(); majDs(); }
+  if (id === 'harmonies' || id === 'reverb') majBusH();
+  if (id === 'comp') envoyerComp();
+  if (id === 'multi') envoyerMulti();
+  if (id === 'doubleur') envoyerDoub();
+  if (MODULES[id]) MODULES[id].maj();
+  if (id === 'harmonies' && MODULES.reverb) MODULES.reverb.maj();
+}
+
+// --- module EQ dynamique (ergonomie de Pro-Q, habillage Droz) ------------------------------------------------------
+// points : double-clic dans le vide = creer ; glisser = frequence / gain ; molette = Q ; double-clic = allumer / eteindre ;
+// Alt + clic ou Suppr = retirer. Bande dynamique : un anneau marque gain + Plage (a glisser), un point plein suit le gain en direct.
+const NOMS_EQ = { cloche: 'Cloche', plateauBas: 'Plateau bas', plateauHaut: 'Plateau haut', coupeBas: 'Coupe-bas', coupeHaut: 'Coupe-haut', coupeBande: 'Coupe-bande' };
+const AIDE_EQ = { cloche: 'Cloche : monte ou creuse autour de la frequence.', plateauBas: 'Plateau bas : monte ou baisse tout le grave sous la frequence.', plateauHaut: 'Plateau haut : monte ou baisse tout l\'aigu au-dessus de la frequence.', coupeBas: 'Coupe-bas : retire le grave sous la frequence.', coupeHaut: 'Coupe-haut : retire l\'aigu au-dessus de la frequence.', coupeBande: 'Coupe-bande : creuse une bande etroite (sifflement, resonance).' };
+const coulEq = (k) => V.PISTES[(k % 7) + 1];
+const aGain = (b) => !!EQM.DYNAMIQUE[b.type], estCoupe = (b) => b.type === 'coupeBas' || b.type === 'coupeHaut';
+let selEq = EQ.bandes.findIndex(Boolean), survolEq = null, glisseEq = null, potsEq = [];
+const eqGeo = (H, d) => { const hS = H - 16 * d, mid = hS / 2; return { hS, mid, pxDb: (hS / 2 - 12 * d) / 18 }; };
+const srEq = () => (ctx ? ctx.sampleRate : 48000);
+function panneauEq() {
+  const P0 = $('eqPan'); P0.innerHTML = '';
+  const bl = el('div', 'bloc'); bl.style.flex = '1';
+  const B = selEq >= 0 ? EQ.bandes[selEq] : null;
+  if (!B) bl.appendChild(el('div', 'vide', EQ.bandes.some(Boolean) ? 'Clique un point pour le regler. Double-clic dans le vide : nouvelle bande.' : 'Aucune bande. Double-clic dans le graphe pour en creer une (une cloche ; tout a gauche un coupe-bas, tout a droite un coupe-haut).'));
+  else {
+    const k = selEq, col = coulEq(k), tt = el('div', 'tete'), pa = el('i'); pa.style.background = col;
+    const bOn = el('button', B.on ? 'on' : '', 'Active'); bOn.title = 'Allumer / eteindre la bande (aussi : double-clic sur son point).'; bOn.onclick = () => { B.on = !B.on; envoyerEq(); panneauEq(); };
+    const seg = el('div', 'seg'); EQM.TYPES_EQ.forEach((t) => { const b = el('button', B.type === t ? 'on' : '', NOMS_EQ[t]); b.title = AIDE_EQ[t]; b.onclick = () => { B.type = t; if (estCoupe(B)) { B.q = 0.71; B.dyn = false; } envoyerEq(); panneauEq(); }; seg.appendChild(b); });
+    tt.append(pa, el('h2', null, 'Bande ' + (k + 1)), bOn, seg);
+    if (estCoupe(B)) { const sp = el('div', 'seg'); [12, 24, 48].forEach((v) => { const b = el('button', B.pente === v ? 'on' : '', v + ' dB'); b.title = 'Pente du filtre : ' + v + ' dB par octave.'; b.onclick = () => { B.pente = v; envoyerEq(); panneauEq(); }; sp.appendChild(b); }); tt.appendChild(sp); }
+    if (aGain(B)) { const bD = el('button', B.dyn ? 'on' : '', 'Dynamique'); bD.title = 'Bande dynamique : son gain bouge avec le niveau de la voix dans sa bande (au-dessus du Seuil, il va vers gain + Plage). En l\'allumant, le Seuil se cale 6 dB sous le niveau du moment.';
+      bD.onclick = () => { B.dyn = !B.dyn; if (B.dyn && eqMes && enJeu && eqMes.niveau[k] > -90) B.seuil = Math.round(clamp(eqMes.niveau[k] - 6, -80, 0)); envoyerEq(); panneauEq(); }; tt.appendChild(bD); }
+    const bX = el('button', null, 'Retirer'); bX.title = 'Retirer la bande (aussi : Alt + clic sur son point, ou Suppr).'; bX.onclick = () => retirerEq(k);
+    tt.append(el('span', 'esp'), bX);
+    const ligne = el('div', 'pots');
+    const defs = [
+      { id: 'f', nom: 'Freq', min: 10, max: 22000, def: 1000, courbe: 'log', pas: 1, fmt: fmtHz, aide: 'Frequence de la bande (aussi en glissant son point de cote).' },
+      aGain(B) && { id: 'g', nom: 'Gain', min: -30, max: 30, def: 0, pas: 0.1, fmt: fmtDb, aide: 'Gain fixe de la bande (aussi en glissant son point haut / bas).' },
+      { id: 'q', nom: estCoupe(B) ? 'Resonance' : 'Q', min: 0.1, max: 40, def: estCoupe(B) ? 0.71 : 1, courbe: 'log', pas: 0.01, fmt: (v) => v.toFixed(2), aide: estCoupe(B) ? 'Bosse a la coupure : 0,71 = plat (Butterworth), plus haut = resonance.' : 'Largeur : petit = large, grand = etroit (aussi a la molette sur le point).' },
+      aGain(B) && B.dyn && { id: 'plage', nom: 'Plage', min: -24, max: 24, def: -6, pas: 0.5, fmt: fmtDb, aide: 'Jusqu\'ou le gain bouge quand la voix depasse le Seuil : negatif = la bande se creuse, positif = elle monte (aussi en glissant l\'anneau).' },
+      aGain(B) && B.dyn && { id: 'seuil', nom: 'Seuil', min: -80, max: 0, def: -30, pas: 0.5, fmt: fmtDb, aide: 'Niveau de la voix dans la bande a partir duquel le gain bouge (2:1 au-dessus, genou doux).' },
+    ].filter(Boolean);
+    potsEq = defs.map((d) => potard(Object.assign({ coul: col }, d), () => EQ.bandes[selEq][d.id], (v) => { EQ.bandes[selEq][d.id] = v; envoyerEq(); }));
+    potsEq.forEach((q) => ligne.appendChild(q)); if (!B.on) ligne.style.opacity = '.45';
+    bl.append(tt, ligne);
+  }
+  const gl = el('div', 'bloc global'), tg = el('div', 'tete'); tg.appendChild(el('h2', null, 'Global'));
+  const pS = potard({ nom: 'Sortie', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau de sortie de l\'EQ.' }, () => EQ.sortie, (v) => { EQ.sortie = v; envoyerEq(); });
+  const lg = el('div', 'pots'); lg.appendChild(pS); gl.append(tg, lg); P0.append(bl, gl);
+}
+function retirerEq(k) { EQ.bandes[k] = null; if (selEq === k) selEq = -1; envoyerEq(); panneauEq(); }
+function creerEq(f, g) {
+  const k = EQ.bandes.indexOf(null); if (k < 0) { $('etat').textContent = 'EQ : 12 bandes au plus.'; return; }
+  const type = f < 40 ? 'coupeBas' : f > 15000 ? 'coupeHaut' : 'cloche';
+  EQ.bandes[k] = Object.assign({}, EQM.BANDE0, { type, f: Math.round(f), g: type === 'cloche' ? Math.round(g * 2) / 2 : 0, q: type === 'cloche' ? 1 : 0.71, pente: 24 });
+  selEq = k; envoyerEq(); panneauEq();
+}
+MODULES.eq = { maj: () => { panneauEq(); cadreModule('eq', M.eq); } };
+const cE = $('eqCv'), gE = cE.getContext('2d'); let specE0 = null, specE1 = null;
+function spectreEq(g, a, buf, W, hS, d, style, remplir) {
+  if (!buf || buf.length !== a.frequencyBinCount) buf = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(buf);
+  const n = buf.length, sr = ctx.sampleRate; g.beginPath();
+  for (let x = 0; x <= W; x += 2 * d) { const f = dsF(x, W, d), b = clamp(Math.round(f / (sr / 2) * n), 1, n - 1), y = hS - clamp((buf[b] + 110) / 100, 0, 1) * hS * 0.92; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = style; g.lineWidth = 1.2 * d; g.stroke(); if (remplir) { g.lineTo(W, hS); g.lineTo(0, hS); g.closePath(); g.fillStyle = remplir; g.fill(); }
+  return buf;
+}
+const posEq = (b, k, W, G, d) => ({ x: dsX(b.f, W, d), y: aGain(b) ? G.mid - clamp(b.g, -18, 18) * G.pxDb : G.mid });
+const anneauEq = (b, G) => G.mid - clamp(b.g + b.plage, -18, 18) * G.pxDb;
+function rendreEq() {
+  const W = cE.width, H = cE.height, d = tailles.get(cE) || 1; if (W < 2) return;
+  const g = gE, C = V.C, T = 'rgba(236,239,241,', G = eqGeo(H, d), hS = G.hS, sr = srEq(), yDb = (db) => G.mid - clamp(db, -18, 18) * G.pxDb;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  [100, 1000, 10000].forEach((f) => { const x = Math.round(dsX(f, W, d)) + 0.5; g.strokeStyle = T + '.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); });
+  [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']].forEach(([f, s]) => texte(g, s, dsX(f, W, d) + 3 * d, hS + 2 * d, d, 9, C.dim));
+  [12, 6, -6, -12].forEach((db) => { const y = Math.round(yDb(db)) + 0.5; g.strokeStyle = T + '.05)'; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); texte(g, (db > 0 ? '+' : '') + db, W - 4 * d, y - 2 * d, d, 9, C.dim, 'right', 'bottom'); });
+  g.strokeStyle = T + '.14)'; g.beginPath(); g.moveTo(0, G.mid + 0.5); g.lineTo(W, G.mid + 0.5); g.stroke();
+  if (lead.anEq0 && enJeu) { specE0 = spectreEq(g, lead.anEq0, specE0, W, hS, d, T + '.14)', T + '.03)'); if (M.eq) specE1 = spectreEq(g, lead.anEq1, specE1, W, hS, d, T + '.4)', null); }
+  const NP = Math.ceil(W / (2 * d)) + 1, fx = new Float64Array(NP); for (let i = 0; i < NP; i++) fx[i] = dsF(i * 2 * d, W, d);
+  const tot = new Float64Array(NP), vif = new Float64Array(NP), vivant = eqMes && enJeu && M.eq;
+  EQ.bandes.forEach((b, k) => {
+    if (!b) return; const col = coulEq(k), sel = k === selEq, sur = survolEq && survolEq.k === k;
+    const rb = new Float64Array(NP); for (let i = 0; i < NP; i++) rb[i] = 20 * Math.log10(Math.max(1e-6, EQM.reponse(b, fx[i], sr)));
+    if (b.on) for (let i = 0; i < NP; i++) tot[i] += rb[i];
+    const gv = vivant && b.on && aGain(b) ? eqMes.gain[k] : null;
+    if (b.on) for (let i = 0; i < NP; i++) vif[i] += gv == null ? rb[i] : 20 * Math.log10(Math.max(1e-6, EQM.reponse(b, fx[i], sr, gv)));
+    // zone de la bande (choisie / survolee), et zone dynamique (du gain fixe a gain + Plage)
+    if (b.on && aGain(b) && b.dyn) {
+      g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(rb[i])); for (let i = NP - 1; i >= 0; i--) g.lineTo(i * 2 * d, yDb(20 * Math.log10(Math.max(1e-6, EQM.reponse(b, fx[i], sr, b.g + b.plage))))); g.closePath();
+      g.fillStyle = col; g.globalAlpha = sel ? 0.22 : 0.12; g.fill(); g.globalAlpha = 1;
+    }
+    if (sel || sur) { g.beginPath(); g.moveTo(0, G.mid); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(rb[i])); g.lineTo(W, G.mid); g.closePath(); g.fillStyle = col; g.globalAlpha = b.on ? 0.14 : 0.06; g.fill(); g.globalAlpha = 1;
+      g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(rb[i])); g.strokeStyle = col; g.globalAlpha = b.on ? 0.8 : 0.35; g.lineWidth = 1 * d; g.stroke(); g.globalAlpha = 1; }
+  });
+  // courbe totale (fixe) et, en lecture, la courbe qui bouge avec la voix
+  g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(tot[i])); g.strokeStyle = M.eq ? (vivant ? T + '.45)' : C.text) : C.dim; g.lineWidth = (vivant ? 1.5 : 2) * d; g.stroke();
+  if (vivant && EQ.bandes.some((b) => b && b.on && b.dyn)) { g.beginPath(); for (let i = 0; i < NP; i++) g.lineTo(i * 2 * d, yDb(vif[i])); g.strokeStyle = C.accent; g.lineWidth = 2 * d; g.stroke(); }
+  // points
+  EQ.bandes.forEach((b, k) => {
+    if (!b) return; const col = coulEq(k), sel = k === selEq, sur = survolEq && survolEq.k === k, P = posEq(b, k, W, G, d), r = (sel || sur ? 8 : 6.5) * d;
+    if (aGain(b) && b.dyn) {
+      const ya = anneauEq(b, G), ra = survolEq && survolEq.k === k && survolEq.anneau ? 7 : 5.5;
+      g.strokeStyle = col; g.lineWidth = 1 * d; g.setLineDash([2 * d, 2 * d]); g.beginPath(); g.moveTo(P.x, P.y); g.lineTo(P.x, ya); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(P.x, ya, ra * d, 0, 2 * Math.PI); g.lineWidth = 2 * d; g.stroke();
+      if (vivant && b.on) { g.beginPath(); g.arc(P.x, yDb(eqMes.gain[k]), 3 * d, 0, 2 * Math.PI); g.fillStyle = C.text; g.fill(); }
+    }
+    g.beginPath(); g.arc(P.x, P.y, r, 0, 2 * Math.PI); g.fillStyle = b.on ? col : C.fond; g.fill(); g.strokeStyle = sel ? C.text : col; g.lineWidth = (sel ? 2 : 1.5) * d; g.stroke();
+    texte(g, String(k + 1), P.x, P.y + 0.5 * d, d, 8, b.on ? C.fond : col, 'center', 'middle', true);
+  });
+  // etiquette du point survole / glisse
+  const ie = glisseEq ? glisseEq.k : survolEq ? survolEq.k : -1;
+  if (ie >= 0 && EQ.bandes[ie]) {
+    const b = EQ.bandes[ie], P = posEq(b, ie, W, G, d), t = NOMS_EQ[b.type] + '  ' + fmtHz(b.f) + (aGain(b) ? '  ' + fmtDb(b.g) : '') + '  Q ' + b.q.toFixed(2) + (estCoupe(b) ? '  ' + b.pente + ' dB/oct' : '') + (aGain(b) && b.dyn ? '  plage ' + fmtDb(b.plage) : '');
+    g.font = '400 ' + Math.round(10 * d) + 'px "Hanken Grotesk", sans-serif'; const tw = g.measureText(t).width + 12 * d, bx = clamp(P.x - tw / 2, 2 * d, W - tw - 2 * d), by = P.y > 40 * d ? P.y - 32 * d : P.y + 14 * d;
+    g.fillStyle = C.panel; g.fillRect(bx, by, tw, 18 * d); g.strokeStyle = coulEq(ie); g.lineWidth = 1; g.strokeRect(bx + 0.5, by + 0.5, tw - 1, 18 * d - 1);
+    texte(g, t, bx + 6 * d, by + 9 * d, d, 10, C.text, 'left', 'middle');
+  }
+  if (!M.eq) texte(g, 'module eteint', 6 * d, 6 * d, d, 10, C.dim);
+  else if (!EQ.bandes.some(Boolean)) texte(g, 'double-clic : nouvelle bande', W / 2, G.mid - 18 * d, d, 11, C.dim, 'center', 'middle');
+}
+function procheEq([x, y]) {
+  const d = tailles.get(cE) || 1, W = cE.width, G = eqGeo(cE.height, d); let best = null, bd = 13 * d;
+  EQ.bandes.forEach((b, k) => { if (!b) return; const P = posEq(b, k, W, G, d), dd = Math.hypot(x - P.x, y - P.y); if (dd < bd) { bd = dd; best = { k, anneau: false }; }
+    if (aGain(b) && b.dyn) { const da = Math.hypot(x - P.x, y - anneauEq(b, G)); if (da < bd) { bd = da; best = { k, anneau: true }; } } });
+  return best;
+}
+let pE0 = null;
+cE.addEventListener('pointermove', (e) => {
+  const p = ecranXY(cE, e), d = tailles.get(cE) || 1, W = cE.width, G = eqGeo(cE.height, d), fin = e.shiftKey ? 0.2 : 1;
+  if (glisseEq) {
+    const b = EQ.bandes[glisseEq.k]; if (!b) return; const dx = (p[0] - pE0.x) * fin, dy = (p[1] - pE0.y) * fin;
+    if (glisseEq.anneau) b.plage = Math.round(clamp(pE0.plage - dy / G.pxDb, -24, 24) * 2) / 2;
+    else { b.f = Math.round(clamp(dsF(dsX(pE0.f, W, d) + dx, W, d), 10, 22000)); if (aGain(b)) b.g = Math.round(clamp(pE0.g - dy / G.pxDb, -30, 30) * 10) / 10; }
+    potsEq.forEach((q) => q.maj()); envoyerEq();
+  } else { survolEq = procheEq(p); cE.style.cursor = survolEq ? (survolEq.anneau ? 'ns-resize' : 'move') : 'crosshair'; }
+});
+cE.addEventListener('pointerleave', () => { if (!glisseEq) survolEq = null; });
+cE.addEventListener('pointerdown', (e) => {
+  const p = ecranXY(cE, e), h = procheEq(p); $('eqBox').focus();
+  if (!h) { if (selEq >= 0) { selEq = -1; panneauEq(); } return; }
+  if (e.altKey) { retirerEq(h.k); return; }
+  cE.setPointerCapture(e.pointerId); e.preventDefault(); glisseEq = h; const b = EQ.bandes[h.k]; pE0 = { x: p[0], y: p[1], f: b.f, g: b.g, plage: b.plage };
+  if (selEq !== h.k) { selEq = h.k; panneauEq(); }
+});
+const finEq = () => { glisseEq = null; }; cE.addEventListener('pointerup', finEq); cE.addEventListener('pointercancel', finEq);
+cE.addEventListener('dblclick', (e) => {
+  const p = ecranXY(cE, e), h = procheEq(p), d = tailles.get(cE) || 1, G = eqGeo(cE.height, d);
+  if (h) { const b = EQ.bandes[h.k]; b.on = !b.on; envoyerEq(); panneauEq(); return; }
+  creerEq(dsF(p[0], cE.width, d), clamp((G.mid - p[1]) / G.pxDb, -18, 18));
+});
+cE.addEventListener('wheel', (e) => {
+  const h = procheEq(ecranXY(cE, e)), k = h ? h.k : selEq; if (k < 0 || !EQ.bandes[k]) return; e.preventDefault();
+  const b = EQ.bandes[k]; b.q = +clamp(b.q * Math.pow(e.shiftKey ? 1.03 : 1.12, e.deltaY < 0 ? 1 : -1), 0.1, 40).toFixed(3); potsEq.forEach((q) => q.maj()); envoyerEq();
+}, { passive: false });
+$('eqBox').addEventListener('keydown', (e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && selEq >= 0 && EQ.bandes[selEq]) { e.preventDefault(); retirerEq(selEq); } });
+
+// --- module De-esser ---------------------------------------------------------------------------------------
+const fmtHz = (v) => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2).replace(/\.?0+$/, '') + ' kHz' : Math.round(v) + ' Hz');
+const fmtDb = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB';
+const DSD = [
+  { id: 'bas', nom: 'Bas', min: 2000, max: 12000, def: 4500, courbe: 'log', pas: 10, fmt: fmtHz, aide: 'Bord bas de la bande surveillee. Plus bas : attrape aussi les "ch" et les "j" ; trop bas : la voix perd de sa presence.' },
+  { id: 'haut', nom: 'Haut', min: 5000, max: 20000, def: 12000, courbe: 'log', pas: 10, fmt: fmtHz, aide: 'Bord haut de la bande. Plus bas : laisse l\'air de la voix intact.' },
+  { id: 'seuil', nom: 'Seuil', min: -40, max: 0, def: -12, pas: 0.5, fmt: fmtDb, aide: 'Plafond des S par rapport au corps de la voix (suivi tout seul, quel que soit le niveau de la prise). Plus bas : plus de S attrapes, et plus fort.' },
+  { id: 'reduction', nom: 'Reduction', min: 0, max: 24, def: 8, pas: 0.5, fmt: (v) => '−' + v.toFixed(1) + ' dB', aide: 'Baisse maximale. Au-dela de 10 dB, les S peuvent sonner zozotes : ecouter avec Ecoute S.' },
+];
+const potsDs = DSD.map((d) => potard(d, () => DS[d.id], (v) => { DS[d.id] = v; envoyerDeEsser(); }));
+potsDs.forEach((p) => $('potsDs').appendChild(p));
+function majDs() {
+  $('dsSpec').classList.toggle('on', !DS.large); $('dsLarge').classList.toggle('on', DS.large); $('dsDelta').classList.toggle('on', DS.delta);
+  potsDs.forEach((p) => p.maj()); document.querySelector('[data-page=deesser] .cadre').style.opacity = M.deesser ? '' : '.55';
+}
+$('dsSpec').onclick = () => { DS.large = false; majDs(); envoyerDeEsser(); };
+$('dsLarge').onclick = () => { DS.large = true; majDs(); envoyerDeEsser(); };
+$('dsDelta').onclick = () => { DS.delta = !DS.delta; majDs(); envoyerDeEsser(); };
+// ecran : spectre, bande (bords a glisser), plafond, baisse ; en bas, historique des S
+const cD = $('dsCv'), gD = cD.getContext('2d'), HIST = 160, hist = new Float32Array(HIST); let histK = 0, histT = 0, crete = 0, creteT = 0, survolD = null, glisseD = null;
+const dsX = (f, W, d) => 6 * d + Math.log(f / 20) / Math.log(1000) * (W - 12 * d), dsF = (x, W, d) => 20 * Math.pow(1000, clamp((x - 6 * d) / (W - 12 * d), 0, 1));
+const DB_H = 10, DB_B = -100;
+function rendreDs(t) {
+  const W = cD.width, Hh = cD.height, d = tailles.get(cD) || 1; if (W < 2) return;
+  const g = gD, C = V.C, T = 'rgba(236,239,241,', bas = 40 * d, hS = Hh - bas, mW = 30 * d, Wv = W - mW;
+  const yDb = (v) => clamp((DB_H - v) / (DB_H - DB_B), 0, 1) * (hS - 14 * d) + 4 * d;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, Hh); g.lineWidth = 1;
+  [100, 1000, 10000].forEach((f) => { const x = Math.round(dsX(f, Wv, d)) + 0.5; g.strokeStyle = T + '.08)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); });
+  g.font = '400 ' + Math.round(9 * d) + 'px "Hanken Grotesk", sans-serif'; g.fillStyle = C.dim; g.textBaseline = 'top'; g.textAlign = 'left';
+  [[100, '100'], [1000, '1k'], [10000, '10k']].forEach(([f, s]) => g.fillText(s, dsX(f, Wv, d) + 3 * d, hS - 13 * d));
+  const actif = M.deesser && enJeu && dsMes, m = dsMes;
+  // bande
+  const xb = dsX(Math.min(DS.bas, DS.haut), Wv, d), xh = dsX(Math.max(DS.bas, DS.haut), Wv, d);
+  g.fillStyle = 'rgba(255,91,31,' + (M.deesser ? 0.07 : 0.03) + ')'; g.fillRect(xb, 0, xh - xb, hS);
+  // spectre
+  if (m && enJeu) {
+    const n = m.e.length; g.beginPath();
+    for (let p = 0; p < n; p++) { const f = 20 * Math.pow(1000, p / (n - 1)), x = dsX(f, Wv, d), y = yDb(m.e[p]); p ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = T + '.45)'; g.lineWidth = 1.5 * d; g.stroke();
+    g.lineTo(dsX(20000, Wv, d), hS); g.lineTo(dsX(20, Wv, d), hS); g.closePath(); g.fillStyle = T + '.06)'; g.fill();
+    // plafond (suit la voix)
+    if (M.deesser) { const y = yDb(m.plafond); g.setLineDash([4 * d, 4 * d]); g.strokeStyle = T + '.55)'; g.lineWidth = 1 * d; g.beginPath(); g.moveTo(xb, y); g.lineTo(xh, y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = C.dim; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('plafond', xh - 4 * d, y - 2 * d); }
+    // baisse, accrochee en haut : 24 dB = 40 % de la hauteur
+    if (actif) {
+      g.beginPath(); g.moveTo(xb, 0);
+      for (let p = 0; p < n; p++) { const f = 20 * Math.pow(1000, p / (n - 1)); if (f < Math.min(DS.bas, DS.haut) || f > Math.max(DS.bas, DS.haut)) continue; g.lineTo(dsX(f, Wv, d), m.r[p] / 24 * 0.4 * hS); }
+      g.lineTo(xh, 0); g.closePath(); g.fillStyle = 'rgba(255,91,31,.22)'; g.fill(); g.strokeStyle = C.accent; g.lineWidth = 2 * d; g.stroke();
+    }
+  }
+  // bords de la bande : traits pointilles + losanges
+  [['bas', xb], ['haut', xh]].forEach(([k, x]) => {
+    const on = survolD === k || glisseD === k, y = hS * 0.62, r = (on ? 7 : 6) * d;
+    g.strokeStyle = 'rgba(255,91,31,' + (on ? 0.6 : 0.3) + ')'; g.lineWidth = 1 * d; g.setLineDash([3 * d, 3 * d]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fillStyle = on ? C.accent : C.fond; g.fill(); g.strokeStyle = C.accent; g.lineWidth = 1.5 * d; g.stroke();
+    g.fillStyle = on ? C.text : C.dim; g.font = '600 ' + Math.round(8 * d) + 'px "Lexend Exa", sans-serif'; g.textAlign = k === 'bas' ? 'right' : 'left'; g.textBaseline = 'middle';
+    g.fillText(on ? fmtHz(DS[k]) : k.toUpperCase(), x + (k === 'bas' ? -10 : 10) * d, y);
+  });
+  // jauge de baisse a droite
+  const red = actif ? m.red : 0; if (t - creteT > 1200 || red > crete) { crete = red; creteT = t; }
+  g.fillStyle = C.line; g.fillRect(W - 18 * d, 4 * d, 4 * d, hS - 18 * d);
+  const hR = clamp(red / 24, 0, 1) * (hS - 18 * d); g.fillStyle = C.accent; g.fillRect(W - 18 * d, 4 * d, 4 * d, hR);
+  const yC = 4 * d + clamp(crete / 24, 0, 1) * (hS - 18 * d); g.fillStyle = C.text; g.fillRect(W - 21 * d, yC, 10 * d, 1.5 * d);
+  g.fillStyle = crete > 0.05 ? C.text : C.dim; g.font = '400 ' + Math.round(10 * d) + 'px "Hanken Grotesk", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+  g.fillText(crete > 0.05 ? '−' + crete.toFixed(1) : '0', W - 16 * d, hS - 12 * d);
+  // historique : une barre par mesure (~30 par seconde), les S en orange
+  if (t - histT > 33) { histT = t; hist[histK] = red; histK = (histK + 1) % HIST; }
+  g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(0, hS + 0.5); g.lineTo(W, hS + 0.5); g.stroke();
+  const bw = W / HIST;
+  for (let k = 0; k < HIST; k++) { const v = hist[(histK + k) % HIST]; if (v < 0.1) continue; const h = clamp(v / 12, 0, 1) * (bas - 10 * d); g.fillStyle = 'rgba(255,91,31,' + (0.35 + 0.65 * clamp(v / 8, 0, 1)) + ')'; g.fillRect(k * bw, hS + 5 * d, Math.max(1, bw - 1 * d), h); }
+  g.fillStyle = C.dim; g.font = '400 ' + Math.round(9 * d) + 'px "Hanken Grotesk", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'bottom';
+  g.fillText(!M.deesser ? 'module eteint' : DS.delta ? 'ecoute de ce qui est retire' : 'S trouves', 6 * d, Hh - 4 * d);
+}
+const xyD = (e) => { const r = cD.getBoundingClientRect(), d = tailles.get(cD) || 1; return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
+const procheD = ([x]) => { const d = tailles.get(cD) || 1, Wv = cD.width - 30 * d, xb = dsX(DS.bas, Wv, d), xh = dsX(DS.haut, Wv, d), db = Math.abs(x - xb), dh = Math.abs(x - xh); return Math.min(db, dh) > 24 * d ? null : db <= dh ? 'bas' : 'haut'; };
+let x0D = 0, f0D = 0;
+cD.addEventListener('pointermove', (e) => {
+  const p = xyD(e), d = tailles.get(cD) || 1, Wv = cD.width - 30 * d;
+  if (glisseD) { const fin = e.shiftKey ? 0.2 : 1, f = dsF(dsX(f0D, Wv, d) + (p[0] - x0D) * fin, Wv, d), def = DSD.find((q) => q.id === glisseD);
+    DS[glisseD] = Math.round(clamp(f, def.min, def.max) / 10) * 10; potsDs.forEach((k) => k.maj()); envoyerDeEsser(); }
+  else survolD = procheD(p);
+});
+cD.addEventListener('pointerleave', () => { if (!glisseD) survolD = null; });
+cD.addEventListener('pointerdown', (e) => { const p = xyD(e), k = procheD(p); if (!k) return; cD.setPointerCapture(e.pointerId); e.preventDefault(); glisseD = survolD = k; x0D = p[0]; f0D = DS[k]; });
+const finD = () => { glisseD = null; }; cD.addEventListener('pointerup', finD); cD.addEventListener('pointercancel', finD);
+cD.addEventListener('dblclick', (e) => { const k = procheD(xyD(e)); if (!k) return; DS[k] = DSD.find((q) => q.id === k).def; potsDs.forEach((p) => p.maj()); envoyerDeEsser(); });
+function majInfos(t, note) {   // petits indicateurs des tuiles
+  tuiles.tune.i.textContent = M.tune ? (note || '—') : 'sans correction';
+  const r = M.deesser && enJeu && dsMes ? dsMes.red : 0; tuiles.deesser.i.innerHTML = ''; if (!M.deesser) tuiles.deesser.i.textContent = 'eteint';
+  else { const b = el('b'); b.style.width = Math.round(clamp(r / 12, 0, 1) * 70) + 'px'; tuiles.deesser.i.append(b, document.createTextNode(r > 0.1 ? '−' + r.toFixed(1) + ' dB' : '')); }
+  const ci = tuiles.comp.i; ci.innerHTML = ''; if (!M.comp) ci.textContent = 'eteint'; else { const gr = cpMes && enJeu ? cpMes.gr.reduce((x, y) => x + y, 0) : 0, b = el('b'); b.style.width = Math.round(clamp(gr / 15, 0, 1) * 70) + 'px'; ci.append(b, document.createTextNode(gr > 0.1 ? '−' + gr.toFixed(1) + ' dB' : CP.etages.filter((e) => e.type !== 'eteint').map((e) => NOMS_T[e.type]).join(' › '))); }
+  const mi = tuiles.multi.i; mi.innerHTML = ''; if (!M.multi) mi.textContent = 'eteint'; else MB.bandes.forEach((x, k) => { const gn = mbMes && enJeu && mbMes.gain.length === MB.bandes.length ? mbMes.gain[k] : 0, b = el('b'); b.style.width = Math.max(3, Math.round(clamp(Math.abs(gn) / 12, 0, 1) * 18)) + 'px'; b.style.background = V.PISTES[k + 1]; b.style.opacity = gn < 0 ? '1' : '.5'; mi.appendChild(b); });
+  tuiles.doubleur.i.textContent = M.doubleur ? '±' + DB.desaccord.toFixed(0) + ' ct · ' + Math.round(DB.ecart) + ' ms' : 'eteint';
+  const hi = tuiles.harmonies.i, cle = String(H.map((h) => h.on)) + M.harmonies + M.seules; if (hi.dataset.e !== cle) { hi.dataset.e = cle; hi.innerHTML = '';
+    if (!M.harmonies) hi.textContent = 'eteint'; else { let k = 0; H.forEach((h, i) => { if (!h.on) return; k++; const p = el('i'); p.style.background = V.PISTES[i + 1]; hi.appendChild(p); }); if (!k) hi.textContent = 'aucune voix'; else if (M.seules) hi.appendChild(document.createTextNode(' seules')); } }
+  const ei = tuiles.eq.i, nb = EQ.bandes.filter((b) => b && b.on).length; ei.innerHTML = '';
+  if (!M.eq) ei.textContent = 'eteint'; else if (!nb) ei.textContent = 'aucune bande'; else {
+    ei.appendChild(document.createTextNode(nb + (nb > 1 ? ' bandes' : ' bande')));
+    const dy = eqMes && enJeu ? EQ.bandes.reduce((m, b, k) => (b && b.on && b.dyn ? Math.max(m, Math.abs(eqMes.dyn[k] || 0)) : m), 0) : 0;
+    if (dy > 0.1) { const bb = el('b'); bb.style.width = Math.round(clamp(dy / 12, 0, 1) * 40) + 'px'; ei.appendChild(bb); }
+  }
+  tuiles.reverb.i.textContent = M.reverb ? fmtS(R.reg.decay) + (R.reg.freeze ? ' · gel' : '') : 'eteint';
+}
+// --- outils communs des ecrans de modules -------------------------------------------------------------------
+const ecranXY = (cv, e) => { const r = cv.getBoundingClientRect(), d = tailles.get(cv) || 1; return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
+const cadreModule = (id, on) => { const c = document.querySelector('[data-page=' + id + '] .cadre'); if (c) c.style.opacity = on ? '' : '.55'; };
+const texte = (g, t, x, y, d, taille, coul, align, base, caps) => { g.font = (caps ? '600 ' : '400 ') + Math.round(taille * d) + 'px ' + (caps ? '"Lexend Exa"' : '"Hanken Grotesk"') + ', sans-serif'; g.fillStyle = coul; g.textAlign = align || 'left'; g.textBaseline = base || 'top'; g.fillText(t, x, y); };
+
+// --- module Comp : 3 etages, seuils sur la forme d'onde ---------------------------------------------------------
+const NOMS_T = { eteint: '—', opto: 'Opto', vca: 'VCA', fet: 'FET', clip: 'Clip' };
+const AIDE_T = { eteint: 'Etage eteint.', opto: 'Opto (esprit LA-2A) : lent et doux, la cellule se souvient ; lisse une voix sans qu\'on l\'entende.', vca: 'VCA (esprit SSL / dbx) : precis et neutre, tient le niveau.', fet: 'FET (esprit 1176) : tres rapide, attrape les attaques, plus de mordant.', clip: 'Clipper : ecretage doux des pointes qui depassent le seuil, sans temps de reaction.' };
+const COUL_ET = [V.PISTES[1], V.PISTES[2], V.PISTES[3]], SEUIL0 = DY.COMP0.etages.map((e) => e.seuil);
+const HISTC = 640, histC = new Float32Array(HISTC * 5); let histCk = 0;
+function recevoirComp(m) { const a = m.morceaux; for (let o = 0; o + 5 <= a.length; o += 5) { histC.set(a.slice(o, o + 5), histCk * 5); histCk = (histCk + 1) % HISTC; } }
+const upper = (t) => droitUpper(t);
+function droitUpper(t) { return String(t).toUpperCase(); }
+const etagesUI = CP.etages.map((e, k) => {
+  const box = el('div', 'etage'), tete = el('div', 'tete'), pastille = el('i'), nom = el('h2', null, 'Etage ' + (k + 1)), seg = el('div', 'seg'), pots = el('div', 'pots');
+  pastille.style.background = COUL_ET[k]; tete.append(pastille, nom, el('span', 'esp'), seg); box.append(tete, pots); $('etages').appendChild(box);
+  const U = { btn: {}, cur: null, pR: null };
+  DY.TYPES.forEach((t) => { const b = el('button', null, NOMS_T[t]); b.title = AIDE_T[t]; b.onclick = () => {
+    if (t === 'clip' && e.type !== 'clip') { e.ratio = 0.5; e.seuil = -3; } else if (t !== 'clip' && e.type === 'clip') { e.ratio = 3; e.seuil = -20; }
+    e.type = t; U.maj(); envoyerComp(); }; seg.appendChild(b); U.btn[t] = b; });
+  const dR = { coul: COUL_ET[k], nom: 'Ratio', min: 1, max: 20, def: 3, courbe: 'log', pas: 0.1, fmt: (v) => v.toFixed(1) + ':1', aide: 'Force de la compression au-dela du seuil. Opto : plafonne a ~4:1, comme l\'original.' };
+  const dD = { coul: COUL_ET[k], nom: 'Durete', min: 0, max: 0.95, def: 0.5, pas: 0.01, fmt: (v) => Math.round(v * 100) + ' %', aide: 'Clipper : 0 = arrondi des le debut, 95 % = presque un mur au seuil.' };
+  U.pV = potard({ coul: COUL_ET[k], nom: 'Vitesse', min: 0, max: 1, def: DY.COMP0.etages[k].vitesse, pas: 0.01, fmt: (v) => (v < 0.34 ? 'rapide ' : v > 0.66 ? 'lent ' : '') + Math.round(v * 100) + ' %', aide: 'Attaque et relache ensemble, dans les plages du modele : a gauche tres rapide, a droite lent et coulant.' }, () => e.vitesse, (v) => { e.vitesse = v; envoyerComp(); });
+  pots.appendChild(U.pV);
+  U.maj = () => {   // le potard Ratio devient Durete pour le clipper : on le refait avec son echelle
+    const clip = e.type === 'clip', d = clip ? dD : dR;
+    if (U.cur !== d) { const nv = potard(d, () => e.ratio, (v) => { e.ratio = v; envoyerComp(); }); if (U.pR) pots.replaceChild(nv, U.pR); else pots.insertBefore(nv, U.pV); U.pR = nv; U.cur = d; }
+    box.classList.toggle('off', e.type === 'eteint'); for (const t in U.btn) U.btn[t].classList.toggle('on', e.type === t);
+    U.pV.style.opacity = clip ? '.35' : ''; U.pR.maj(); U.pV.maj();
+  };
+  return U;
+});
+const potsCp = [
+  potard({ nom: 'Entree', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Gain d\'entree du compresseur : plus fort = les trois etages travaillent plus (les seuils ne bougent pas). Agit aussi sur la part seche du Mix.' }, () => CP.entree, (v) => { CP.entree = v; envoyerComp(); }),
+  potard({ nom: 'Mix', min: 0, max: 100, def: 100, pas: 1, fmt: (v) => Math.round(v) + ' %', aide: 'Compression parallele : part de la voix compressee melangee a la voix d\'origine.' }, () => CP.mix, (v) => { CP.mix = v; envoyerComp(); }),
+  potard({ nom: 'Sortie', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau de sortie du module.' }, () => CP.sortie, (v) => { CP.sortie = v; envoyerComp(); }),
+];
+potsCp.forEach((p) => $('potsCp').appendChild(p));
+$('cpAuto').onclick = () => { CP.auto = !CP.auto; MODULES.comp.maj(); envoyerComp(); };
+MODULES.comp = { maj: () => { etagesUI.forEach((U) => U.maj()); potsCp.forEach((p) => p.maj()); $('cpAuto').classList.toggle('on', CP.auto); cadreModule('comp', M.comp); } };
+// ecran : forme d'onde en dB (centre = -48 dB, bords = 0 dBFS), seuils, reduction par etage
+const cC = $('cpCv'), gC = cC.getContext('2d'); let survolC = -1, glisseC = -1;
+const cpGeo = (H, d) => { const bas = 44 * d, h = H - bas - 8 * d, mid = 4 * d + h / 2; return { bas, h, mid, yDb: (db, sgn) => mid - sgn * clamp((db + 48) / 48, 0, 1) * (h / 2 - 2 * d) }; };
+function rendreCp() {
+  const W = cC.width, H = cC.height, d = tailles.get(cC) || 1; if (W < 2) return;
+  const g = gC, C = V.C, T = 'rgba(236,239,241,', G = cpGeo(H, d), Wv = W - 70 * d;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  [-6, -12, -24, -36].forEach((db) => [1, -1].forEach((s) => { const y = Math.round(G.yDb(db, s)) + 0.5; g.strokeStyle = T + '.05)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y); g.lineTo(Wv, y); g.stroke(); }));
+  [-6, -12, -24, -36].forEach((db) => texte(g, String(db), Wv + 4 * d, G.yDb(db, 1), d, 9, C.dim, 'left', 'middle'));
+  g.strokeStyle = T + '.12)'; g.beginPath(); g.moveTo(0, G.mid + 0.5); g.lineTo(Wv, G.mid + 0.5); g.stroke();
+  // colonnes : entree (blanc) et sortie (orange), plus recentes a droite
+  const cw = Wv / HISTC; const dbOf = (v) => 20 * Math.log10(v + 1e-9);
+  for (let j = 0; j < HISTC; j++) {
+    const o = ((histCk + j) % HISTC) * 5, xi = histC[o], xo = histC[o + 1]; if (xi <= 0 && xo <= 0) continue;
+    const x = j * cw, yi = G.yDb(dbOf(xi), 1), yo = G.yDb(dbOf(xo), 1);
+    g.fillStyle = T + '.22)'; g.fillRect(x, yi, Math.max(1, cw), 2 * (G.mid - yi));
+    g.fillStyle = 'rgba(255,91,31,.75)'; g.fillRect(x, yo, Math.max(1, cw), 2 * (G.mid - yo));
+  }
+  // seuils
+  CP.etages.forEach((e, k) => {
+    if (e.type === 'eteint') return; const on = survolC === k || glisseC === k, col = COUL_ET[k];
+    [1, -1].forEach((s) => { const y = G.yDb(e.seuil, s); g.strokeStyle = col; g.globalAlpha = on ? 1 : 0.75; g.lineWidth = (on ? 2 : 1.5) * d; g.setLineDash(e.type === 'clip' ? [] : [6 * d, 4 * d]); g.beginPath(); g.moveTo(0, y); g.lineTo(Wv, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; });
+    const y = G.yDb(e.seuil, 1); g.fillStyle = C.fond; g.fillRect(Wv - 132 * d, y - 8 * d, 132 * d, 15 * d);
+    texte(g, (k + 1) + ' ' + upper(NOMS_T[e.type]) + '  ' + (e.seuil > 0 ? '+' : '') + e.seuil.toFixed(1) + ' dB', Wv - 8 * d, y, d, 9, on ? C.text : col, 'right', 'middle', true);
+  });
+  // reduction par etage (3 lignes en bas)
+  const lh = (G.bas - 12 * d) / 3, y0 = H - G.bas + 6 * d;
+  g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(0, H - G.bas + 0.5); g.lineTo(W, H - G.bas + 0.5); g.stroke();
+  CP.etages.forEach((e, k) => {
+    const y = y0 + k * lh; texte(g, String(k + 1), 4 * d, y + lh / 2, d, 9, COUL_ET[k], 'left', 'middle', true); if (e.type === 'eteint') return;
+    g.fillStyle = COUL_ET[k];
+    for (let j = 0; j < HISTC; j++) { const v = histC[((histCk + j) % HISTC) * 5 + 2 + k]; if (v < 0.1) continue; g.globalAlpha = 0.35 + 0.65 * clamp(v / 12, 0, 1); g.fillRect(16 * d + j * (Wv - 16 * d) / HISTC, y + 2 * d, Math.max(1, (Wv - 16 * d) / HISTC), clamp(v / 12, 0.08, 1) * (lh - 4 * d)); }
+    g.globalAlpha = 1; const gr = cpMes && enJeu && M.comp ? cpMes.gr[k] : 0;
+    texte(g, gr > 0.05 ? '−' + gr.toFixed(1) + ' dB' : '0 dB', W - 6 * d, y + lh / 2, d, 10, gr > 0.05 ? C.text : C.dim, 'right', 'middle');
+  });
+  if (!M.comp) texte(g, 'module eteint', 6 * d, 6 * d, d, 10, C.dim);
+}
+const procheC = ([x, y]) => { const d = tailles.get(cC) || 1, G = cpGeo(cC.height, d); let best = -1, bd = 12 * d; CP.etages.forEach((e, k) => { if (e.type === 'eteint') return; for (const s of [1, -1]) { const dd = Math.abs(y - G.yDb(e.seuil, s)); if (dd < bd) { bd = dd; best = k; } } }); return best; };
+let y0C = 0, s0C = 0, sgnC = 1;
+cC.addEventListener('pointermove', (e) => {
+  const p = ecranXY(cC, e), d = tailles.get(cC) || 1, G = cpGeo(cC.height, d);
+  if (glisseC >= 0) { const et = CP.etages[glisseC], dy = (p[1] - y0C) * (e.shiftKey ? 0.2 : 1), dbPx = 48 / (G.h / 2 - 2 * d);
+    et.seuil = Math.round(clamp(s0C - sgnC * dy * dbPx, -48, 0) * 2) / 2; envoyerComp(); }
+  else { survolC = procheC(p); cC.style.cursor = survolC >= 0 ? 'ns-resize' : 'default'; }
+});
+cC.addEventListener('pointerleave', () => { if (glisseC < 0) survolC = -1; });
+cC.addEventListener('pointerdown', (e) => { const p = ecranXY(cC, e), k = procheC(p); if (k < 0) return; cC.setPointerCapture(e.pointerId); e.preventDefault(); glisseC = survolC = k; y0C = p[1]; s0C = CP.etages[k].seuil; sgnC = p[1] < cpGeo(cC.height, tailles.get(cC) || 1).mid ? 1 : -1; });
+const finC = () => { glisseC = -1; }; cC.addEventListener('pointerup', finC); cC.addEventListener('pointercancel', finC);
+cC.addEventListener('dblclick', (e) => { const k = procheC(ecranXY(cC, e)); if (k < 0) return; CP.etages[k].seuil = CP.etages[k].type === 'clip' ? -3 : SEUIL0[k] === -3 ? -20 : SEUIL0[k]; envoyerComp(); });
+
+// --- module Multibande (facon Pro-MB) ----------------------------------------------------------------------------
+// graphe : une zone par bande (coupures = losanges a glisser), hauteur = gain de la bande (glisser haut / bas),
+// couleur pleine = ce que la compression fait en direct ; courbe blanche = la reponse totale.
+const fmtPct = (v) => Math.round(v) + ' %';
+let selMb = Math.min(1, MB.bandes.length - 1);
+const MBB = [
+  { id: 'seuil', nom: 'Seuil', min: -60, max: 0, def: DY.BANDE_MB.seuil, pas: 0.5, fmt: fmtDb, aide: 'Compression vers le bas : au-dessus de ce niveau, la bande est baissee.' },
+  { id: 'ratio', nom: 'Ratio', min: 1, max: 20, def: DY.BANDE_MB.ratio, courbe: 'log', pas: 0.1, fmt: (v) => v.toFixed(1) + ':1', aide: 'Force de la compression vers le bas (1:1 = rien).' },
+  { id: 'seuilHaut', nom: 'Seuil ↑', min: -80, max: 0, def: DY.BANDE_MB.seuilHaut, pas: 0.5, fmt: fmtDb, aide: 'Compression vers le haut : sous ce niveau, la bande est remontee (les details faibles ressortent).' },
+  { id: 'ratioHaut', nom: 'Ratio ↑', min: 1, max: 10, def: DY.BANDE_MB.ratioHaut, courbe: 'log', pas: 0.05, fmt: (v) => v.toFixed(2) + ':1', aide: 'Force de la remontee (1:1 = rien).' },
+  { id: 'maxHaut', nom: 'Max ↑', min: 0, max: 24, def: DY.BANDE_MB.maxHaut, pas: 0.5, fmt: (v) => '+' + v.toFixed(1) + ' dB', aide: 'Remontee maximale : le souffle et les silences ne montent jamais plus que ca (et rien sous -80 dB).' },
+  { id: 'vitesse', nom: 'Vitesse', min: 0, max: 100, def: DY.BANDE_MB.vitesse, pas: 1, fmt: fmtPct, aide: '0 = tres rapide (attaque 0,3 ms), 100 = lent (retour 600 ms).' },
+  { id: 'gain', nom: 'Gain', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Hauteur de la bande, apres sa compression. Aussi en glissant la bande dans le graphe.' },
+];
+const MBG = [
+  { id: 'entree', nom: 'Entree', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau envoye dans le multibande : plus fort = il travaille plus.' },
+  { id: 'quantite', nom: 'Quantite', min: 0, max: 100, def: 100, pas: 1, fmt: fmtPct, aide: 'Dosage de la compression (haut et bas) sur toutes les bandes. Les gains de bande restent.' },
+  { id: 'sortie', nom: 'Sortie', min: -24, max: 24, def: 0, pas: 0.5, fmt: fmtDb, aide: 'Niveau de sortie du module.' },
+];
+const coulMb = (k) => V.PISTES[(k % 7) + 1];
+const bordsMb = () => [20].concat(MB.coupures.slice(0, MB.bandes.length - 1), [20000]);
+const nomBandeMb = (k) => { const b = bordsMb(); return fmtHz(b[k]) + ' – ' + fmtHz(b[k + 1]); };
+let potsMbB = [], potsMbG = [], cT = null;
+function panneauMb() {
+  const P0 = $('mbPan'); P0.innerHTML = ''; selMb = clamp(selMb, 0, MB.bandes.length - 1);
+  const B = MB.bandes[selMb], k = selMb, col = coulMb(k);
+  const bl = el('div', 'bloc'), tt = el('div', 'tete'), pa = el('i'); pa.style.background = col;
+  const titre = el('h2', null, 'Bande ' + (k + 1) + ' · ' + nomBandeMb(k));
+  const bOn = el('button', B.on ? 'on' : '', 'Active'), bSolo = el('button', B.solo ? 'on' : '', 'Solo'), bX = el('button', null, 'Retirer');
+  bOn.title = 'Allumer / contourner la bande (contournee : ni compression ni gain).'; bSolo.title = 'Ecouter cette bande seule (plusieurs solos possibles).'; bX.title = 'Retirer la bande : elle se fond dans sa voisine (touche Suppr dans le graphe).';
+  bOn.onclick = () => { B.on = !B.on; envoyerMulti(); panneauMb(); }; bSolo.onclick = () => { B.solo = !B.solo; envoyerMulti(); panneauMb(); };
+  bX.disabled = MB.bandes.length < 2; bX.onclick = () => retirerBandeMb(k);
+  tt.append(pa, titre, el('span', 'esp'), bOn, bSolo, bX);
+  const ligne = el('div', 'pots'); ligne.style.alignItems = 'center';
+  potsMbB = MBB.map((d) => potard(Object.assign({ coul: col }, d), () => MB.bandes[selMb][d.id], (v) => { MB.bandes[selMb][d.id] = v; envoyerMulti(); }));
+  const tr = el('div', 'transfert'); tr.title = 'Courbe de la bande : niveau d\'entree (de gauche a droite) et de sortie (de bas en haut). Le point = la bande en ce moment.'; cT = el('canvas'); tr.appendChild(cT); suivre(cT);
+  potsMbB.slice(0, 5).forEach((p) => ligne.appendChild(p)); ligne.appendChild(tr); potsMbB.slice(5).forEach((p) => ligne.appendChild(p));
+  if (!B.on) ligne.style.opacity = '.45';
+  bl.append(tt, ligne);
+  const gl = el('div', 'bloc global'), tg = el('div', 'tete'), lg = el('div', 'pots'); tg.appendChild(el('h2', null, 'Global'));
+  potsMbG = MBG.map((d) => potard(d, () => MB[d.id], (v) => { MB[d.id] = v; envoyerMulti(); })); potsMbG.forEach((p) => lg.appendChild(p)); gl.append(tg, lg);
+  P0.append(bl, gl);
+}
+function retirerBandeMb(k) {
+  if (MB.bandes.length < 2) return;
+  const c = Math.min(k, MB.coupures.length - 1);   // la bande se fond dans sa voisine : on retire sa coupure
+  MB.coupures.splice(c, 1); MB.bandes.splice(k, 1); selMb = Math.min(k, MB.bandes.length - 1);
+  envoyerMulti(); panneauMb();
+}
+function couperBandeMb(k, f) {
+  if (MB.bandes.length >= DY.MBMAX) return false;
+  const b = bordsMb(); if (f < b[k] * 1.3 || f > b[k + 1] / 1.3) return false;
+  MB.coupures.splice(k, 0, Math.round(f)); MB.bandes.splice(k + 1, 0, Object.assign({}, MB.bandes[k], { solo: false }));
+  selMb = k + 1; envoyerMulti(); panneauMb(); return true;
+}
+MODULES.multi = { maj: () => { panneauMb(); cadreModule('multi', M.multi); } };
+const cM = $('mbCv'), gM = cM.getContext('2d'); let specM = null, survolM = null, glisseM = null;
+const mbGeo = (H, d) => { const hS = H - 16 * d, mid = hS * 0.5; return { hS, mid, pxDb: hS * 0.42 / 24 }; };
+const w4 = (f, fc) => { const r = Math.pow(f / fc, 4); return [1 / (1 + r), r / (1 + r)]; };   // |LP| et |HP| d'un LR4 (en phase)
+function totalMb(f, gains) {   // reponse totale : somme des bandes ponderees par les LR4 (exacte pour des LR4 compenses)
+  const c = MB.coupures.slice(0, gains.length - 1); let t = 0;
+  for (let b = 0; b < gains.length; b++) { let w = 1; if (b > 0) w *= w4(f, c[b - 1])[1]; if (b < gains.length - 1) w *= w4(f, c[b])[0]; t += w * gains[b]; }
+  return t;
+}
+function rendreMb() {
+  const W = cM.width, H = cM.height, d = tailles.get(cM) || 1; if (W < 2) return;
+  const g = gM, C = V.C, T = 'rgba(236,239,241,', G = mbGeo(H, d), hS = G.hS, yG = (db) => G.mid - clamp(db, -24, 24) * G.pxDb;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  [100, 1000, 10000].forEach((f) => { const x = Math.round(dsX(f, W, d)) + 0.5; g.strokeStyle = T + '.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); });
+  [[100, '100'], [1000, '1k'], [10000, '10k']].forEach(([f, s]) => texte(g, s, dsX(f, W, d) + 3 * d, hS + 2 * d, d, 9, C.dim));
+  [12, -12].forEach((db) => { const y = Math.round(yG(db)) + 0.5; g.strokeStyle = T + '.05)'; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); texte(g, (db > 0 ? '+' : '') + db, W - 4 * d, y - 2 * d, d, 9, C.dim, 'right', 'bottom'); });
+  if (lead.an && enJeu && M.multi) {
+    const a = lead.an; if (!specM || specM.length !== a.frequencyBinCount) specM = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(specM);
+    const n = specM.length, sr = ctx.sampleRate; g.beginPath();
+    for (let x = 0; x <= W; x += 2 * d) { const f = dsF(x, W, d), b = clamp(Math.round(f / (sr / 2) * n), 1, n - 1), y = hS - clamp((specM[b] + 110) / 100, 0, 1) * hS * 0.92; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = T + '.25)'; g.lineWidth = 1.5 * d; g.stroke(); g.lineTo(W, hS); g.lineTo(0, hS); g.closePath(); g.fillStyle = T + '.04)'; g.fill();
+  }
+  const nb = MB.bandes.length, bo = bordsMb(), vivant = mbMes && enJeu && M.multi && mbMes.gain.length === nb, solo = MB.bandes.some((b) => b.solo);
+  g.strokeStyle = T + '.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, G.mid + 0.5); g.lineTo(W, G.mid + 0.5); g.stroke();
+  MB.bandes.forEach((B, k) => {
+    const xa = k ? dsX(bo[k], W, d) : 0, xb = k < nb - 1 ? dsX(bo[k + 1], W, d) : W, col = coulMb(k), sel = k === selMb, sur = survolM === k || (glisseM && glisseM.b === k);
+    const muet = !B.on || (solo && !B.solo);
+    g.globalAlpha = muet ? 0.35 : 1;
+    g.fillStyle = col; g.globalAlpha *= sel ? 0.16 : sur ? 0.11 : 0.06; g.fillRect(xa, 0, xb - xa, hS); g.globalAlpha = muet ? 0.35 : 1;
+    const yg = yG(B.on ? B.gain : 0), dy = vivant && B.on ? mbMes.gain[k] : 0, cx = (xa + xb) / 2, w = (xb - xa) - 8 * d;
+    // en direct : de la hauteur de la bande vers la hauteur + compression (bas = baisse, haut = remontee)
+    if (Math.abs(dy) > 0.05) { const y1 = yG((B.on ? B.gain : 0) + dy); g.fillStyle = col; g.globalAlpha *= 0.55; g.fillRect(xa + 4 * d, Math.min(yg, y1), w, Math.abs(y1 - yg)); g.globalAlpha = muet ? 0.35 : 1; }
+    g.strokeStyle = col; g.lineWidth = (sel || sur ? 2.5 : 1.5) * d; g.beginPath(); g.moveTo(xa + 4 * d, yg); g.lineTo(xb - 4 * d, yg); g.stroke();
+    if (sel || sur) { g.fillStyle = col; g.fillRect(cx - 10 * d, yg - 2.5 * d, 20 * d, 5 * d); }
+    texte(g, String(k + 1) + (B.solo ? ' S' : '') + (!B.on ? ' ×' : ''), xa + 6 * d, 6 * d, d, 9, sel ? C.text : col, 'left', 'top', true);
+    const info = (B.gain ? 'gain ' + fmtDb(B.gain) : '') + (Math.abs(dy) > 0.05 ? (B.gain ? ' · ' : '') + (dy > 0 ? '↑ +' : '↓ −') + Math.abs(dy).toFixed(1) : '');
+    if (info && xb - xa > 60 * d) texte(g, info, xa + 6 * d, 20 * d, d, 10, sel ? C.text : C.dim, 'left', 'top');
+    g.globalAlpha = 1;
+  });
+  // reponse totale (hauteurs + compression en direct)
+  const gains = MB.bandes.map((B, k) => (!B.on ? 1 : dB(B.gain + (vivant ? mbMes.gain[k] : 0))) * (solo && !B.solo ? 0 : 1));
+  g.beginPath(); for (let x = 0; x <= W; x += 2 * d) { const y = yG(20 * Math.log10(Math.max(1e-4, totalMb(dsF(x, W, d), gains)))); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = M.multi ? C.text : C.dim; g.lineWidth = 1.5 * d; g.stroke();
+  // coupures
+  MB.coupures.slice(0, nb - 1).forEach((f, k) => {
+    const x = dsX(f, W, d), on = survolM === 'c' + k || (glisseM && glisseM.c === k); g.strokeStyle = on ? C.text : T + '.45)'; g.lineWidth = (on ? 1.5 : 1) * d; g.setLineDash([3 * d, 3 * d]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hS); g.stroke(); g.setLineDash([]);
+    const y = hS * 0.88, r = (on ? 7 : 6) * d; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fillStyle = on ? C.text : C.fond; g.fill(); g.strokeStyle = C.text; g.lineWidth = 1.5 * d; g.stroke();
+    if (on) texte(g, fmtHz(f), x + 10 * d, y, d, 10, C.text, 'left', 'middle');
+  });
+  if (!M.multi) texte(g, 'module eteint : allume-le avec le rond de sa tuile', 6 * d, hS - 14 * d, d, 10, C.dim);
+  else if (nb < DY.MBMAX) texte(g, 'double-clic : couper une bande', W - 6 * d, hS - 14 * d, d, 9, C.dim, 'right');
+  rendreTransfert();
+}
+function rendreTransfert() {   // courbe de la bande choisie : entree -80..0 dB -> sortie
+  if (!cT || !cT.isConnected || cT.width < 2) return;
+  const g = cT.getContext('2d'), W = cT.width, H = cT.height, d = tailles.get(cT) || 1, C = V.C, B = MB.bandes[selMb]; if (!B) return;
+  const X = (db) => 4 * d + (db + 80) / 80 * (W - 8 * d), Y = (db) => H - 4 * d - (db + 80) / 80 * (H - 8 * d);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(236,239,241,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(-80), Y(-80)); g.lineTo(X(0), Y(0)); g.stroke();
+  [['seuil', C.accent], ['seuilHaut', V.PISTES[1]]].forEach(([k, c]) => { const x = X(B[k]); g.strokeStyle = c; g.globalAlpha = 0.5; g.setLineDash([2 * d, 3 * d]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; });
+  const q = MB.quantite / 100; g.beginPath(); for (let L = -80; L <= 0; L += 1) { const y = Y(L + q * DY.bandeGainDb(L, B)); L > -80 ? g.lineTo(X(L), y) : g.moveTo(X(L), y); }
+  g.strokeStyle = coulMb(selMb); g.lineWidth = 2 * d; g.stroke();
+  if (mbMes && enJeu && M.multi && mbMes.niveau.length === MB.bandes.length) { const L = clamp(mbMes.niveau[selMb], -80, 0); g.beginPath(); g.arc(X(L), Y(L + mbMes.gain[selMb]), 3.5 * d, 0, 2 * Math.PI); g.fillStyle = C.text; g.fill(); }
+  texte(g, 'entree', W - 4 * d, H - 4 * d, d, 8, C.dim, 'right', 'bottom');
+}
+const procheM = ([x]) => {
+  const d = tailles.get(cM) || 1, W = cM.width, nb = MB.bandes.length;
+  for (let k = 0; k < nb - 1; k++) if (Math.abs(x - dsX(MB.coupures[k], W, d)) < 10 * d) return 'c' + k;
+  const f = dsF(x, W, d), bo = bordsMb(); for (let k = 0; k < nb; k++) if (k === nb - 1 || f < bo[k + 1]) return k;
+  return nb - 1;
+};
+let x0M = 0, y0M = 0, v0M = 0;
+cM.addEventListener('pointermove', (e) => {
+  const p = ecranXY(cM, e), d = tailles.get(cM) || 1, fin = e.shiftKey ? 0.2 : 1;
+  if (glisseM) {
+    if (glisseM.c != null) { const k = glisseM.c, bo = bordsMb(), lo = k ? bo[k] * 1.26 : 30, hi = k < MB.bandes.length - 2 ? bo[k + 2] / 1.26 : 16000;
+      MB.coupures[k] = Math.round(clamp(dsF(dsX(v0M, cM.width, d) + (p[0] - x0M) * fin, cM.width, d), lo, hi)); }
+    else { const B = MB.bandes[glisseM.b], G = mbGeo(cM.height, d); B.gain = Math.round(clamp(v0M - (p[1] - y0M) * fin / G.pxDb, -24, 24) * 2) / 2; potsMbB.forEach((q) => q.maj()); }
+    envoyerMulti();
+  } else { survolM = procheM(p); cM.style.cursor = typeof survolM === 'string' ? 'ew-resize' : 'ns-resize'; }
+});
+cM.addEventListener('pointerleave', () => { if (!glisseM) survolM = null; });
+cM.addEventListener('pointerdown', (e) => {
+  const p = ecranXY(cM, e), k = procheM(p); cM.setPointerCapture(e.pointerId); e.preventDefault(); cM.focus(); x0M = p[0]; y0M = p[1];
+  if (typeof k === 'string') { const c = +k.slice(1); glisseM = { c }; v0M = MB.coupures[c]; }
+  else { glisseM = { b: k }; v0M = MB.bandes[k].gain; if (k !== selMb) { selMb = k; panneauMb(); } }
+});
+const finM = () => { if (glisseM && glisseM.c != null) panneauMb(); glisseM = null; }; cM.addEventListener('pointerup', finM); cM.addEventListener('pointercancel', finM);
+cM.addEventListener('dblclick', (e) => {
+  const p = ecranXY(cM, e), k = procheM(p), d = tailles.get(cM) || 1;
+  if (typeof k === 'string') { const c = +k.slice(1); MB.coupures.splice(c, 1); MB.bandes.splice(c + 1, 1); selMb = c; envoyerMulti(); panneauMb(); }
+  else couperBandeMb(k, dsF(p[0], cM.width, d));
+});
+cM.addEventListener('keydown', (e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && MB.bandes.length > 1) { e.preventDefault(); retirerBandeMb(selMb); } });
+
+// --- module Doubleur (+ envoi de la lead dans la reverbe) -------------------------------------------------------
+const DBD = [
+  { id: 'volume', nom: 'Volume', min: -36, max: 0, def: -9, pas: 0.5, fmt: fmtDb, aide: 'Niveau des deux copies par rapport a la lead.' },
+  { id: 'largeur', nom: 'Largeur', min: 0, max: 100, def: 80, pas: 1, fmt: fmtPct, aide: '0 = copies au centre (epaissit), 100 = une copie a fond a gauche, l\'autre a droite.' },
+  { id: 'ecart', nom: 'Ecart', min: 5, max: 60, def: 18, pas: 0.5, fmt: (v) => v.toFixed(1) + ' ms', aide: 'Retard des copies : court = une voix plus epaisse, long = deux chanteurs.' },
+  { id: 'desaccord', nom: 'Desaccord', min: 0, max: 40, def: 9, pas: 0.5, fmt: (v) => '±' + v.toFixed(1) + ' ct', aide: 'Une copie un peu plus haute, l\'autre un peu plus basse (en cents).' },
+  { id: 'variation', nom: 'Variation', min: 0, max: 100, def: 40, pas: 1, fmt: fmtPct, aide: 'Derive lente du retard, de la justesse et du niveau de chaque copie : sonne comme une vraie seconde prise.' },
+];
+const potsDb = DBD.map((d) => potard(d, () => DB[d.id], (v) => { DB[d.id] = v; envoyerDoub(); }));
+potsDb.forEach((p) => $('potsDb').appendChild(p));
+MODULES.doubleur = { maj: () => { potsDb.forEach((p) => p.maj()); cadreModule('doubleur', M.doubleur); } };
+const cB = $('dbCv'), gB = cB.getContext('2d'), traceB = [];
+function rendreDb() {
+  const W = cB.width, H = cB.height, d = tailles.get(cB) || 1; if (W < 2) return;
+  const g = gB, C = V.C, T = 'rgba(236,239,241,', cx = W / 2, cy = H / 2, R = Math.min(W * 0.42, H * 0.44);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.fond; g.fillRect(0, 0, W, H);
+  // repere : losange (M/S), diagonales G et D
+  g.strokeStyle = T + '.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, cy - R); g.lineTo(cx + R, cy); g.lineTo(cx, cy + R); g.lineTo(cx - R, cy); g.closePath(); g.stroke();
+  g.beginPath(); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.moveTo(cx - R * 0.7, cy - R * 0.7); g.lineTo(cx + R * 0.7, cy + R * 0.7); g.moveTo(cx + R * 0.7, cy - R * 0.7); g.lineTo(cx - R * 0.7, cy + R * 0.7); g.stroke();
+  texte(g, 'G', cx - R * 0.72, cy - R * 0.72, d, 9, C.dim, 'right', 'bottom', true); texte(g, 'D', cx + R * 0.72, cy - R * 0.72, d, 9, C.dim, 'left', 'bottom', true); texte(g, 'MONO', cx, cy - R - 4 * d, d, 9, C.dim, 'center', 'bottom', true);
+  // trace : mid vers le haut, side sur le cote
+  if (dbMes && enJeu) { traceB.push(dbMes.lisa); while (traceB.length > 4) traceB.shift(); dbMes = Object.assign({}, dbMes, { lisa: [] }); }
+  let pkL = 1e-4; for (const t of traceB) for (const v of t) pkL = Math.max(pkL, Math.abs(v)); const sc = R * 0.9 / Math.max(0.05, pkL);
+  traceB.forEach((t, j) => { g.strokeStyle = 'rgba(255,91,31,' + (0.15 + 0.2 * j) + ')'; g.lineWidth = 1 * d; g.beginPath(); for (let i = 0; i + 1 < t.length; i += 2) { const l = t[i], r = t[i + 1], x = cx + (r - l) * 0.7071 * sc, y = cy - (l + r) * 0.7071 * sc; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); });
+  // les deux copies : place selon Largeur, mouvement selon la derive
+  if (M.doubleur) {
+    const der = dbMes && dbMes.derive ? dbMes.derive : [[0, 0], [0, 0]], larg = DB.largeur / 100, vol = dB(DB.volume);
+    [-1, 1].forEach((s, v) => { const a = s * larg * Math.PI / 4 + 0.08 * der[v][1] * DB.variation / 100, r = R * (0.45 + 0.35 * Math.sqrt(vol)) * (1 + 0.15 * der[v][0] * DB.variation / 100);
+      const x = cx + Math.sin(a) * r, y = cy - Math.cos(a) * r; g.beginPath(); g.arc(x, y, 5 * d, 0, 2 * Math.PI); g.fillStyle = C.accent; g.fill();
+      texte(g, (s < 0 ? '+' : '−') + DB.desaccord.toFixed(1) + ' ct', x, y + 8 * d, d, 9, C.dim, 'center', 'top'); });
+  }
+  g.beginPath(); g.arc(cx, cy - R * 0.25, 4 * d, 0, 2 * Math.PI); g.fillStyle = C.text; g.fill(); texte(g, 'LEAD', cx + 8 * d, cy - R * 0.25, d, 9, C.dim, 'left', 'middle', true);
+  texte(g, M.doubleur ? 'copies ' + fmtDb(DB.volume) + ', ecart ' + DB.ecart.toFixed(1) + ' ms' : 'doubleur eteint', 6 * d, H - 6 * d, d, 10, C.dim, 'left', 'bottom');
+}
+
+majTuiles(); majDs(); for (const k in MODULES) MODULES[k].maj(); ouvrir(M.page);
+
+// --- rendus WAV (capacite "downloads") ---------------------------------------------------------------
+let telecharger = null;
+(async () => { try { if (window.claude && window.claude.use) telecharger = await window.claude.use('downloads'); } catch (e) {} if (telecharger) $('wavSec').hidden = $('wavTraite').hidden = false; })();
+async function sauver(canaux, sr, suffixe) {
+  try { await telecharger.save({ filename: nomFichier + '-' + suffixe + '.wav', data: new Blob([D.wav(canaux, sr)], { type: 'audio/wav' }) }); }
+  catch (e) { $('etat').textContent = 'Telechargement refuse ou impossible.'; }
+}
+const canauxDe = (b) => { const c = []; for (let k = 0; k < b.numberOfChannels; k++) c.push(b.getChannelData(k)); return c; };
+async function mixHorsLigne() {
+  // meme chaine que l'ecoute, rendue hors temps reel, avec la queue de reverbe
+  // le de-esser retarde tout de N echantillons : on rend N de plus et on les retire au debut (WAV cale sur le sec)
+  const sr = bufSec.sampleRate, N = DE.tailleFFT(sr), n = bufSec.length + N + Math.floor(LIM_RETARD * sr) + Math.round((Math.min(R.reg.decay, 8) * 1.2 + 0.3) * sr), oc = new OfflineAudioContext(2, n, sr);
+  const b2 = oc.createGain(), bH = oc.createGain(), bR = oc.createGain(), lim = limiteur(oc); b2.connect(lim.entree); lim.sortie.connect(oc.destination); bH.connect(b2); bH.gain.value = M.harmonies ? 1 : 0; bR.connect(b2); bR.gain.value = M.reverb ? 1 : 0;
+  const rev = await creerReverbe(oc, bR);
+  const ds = await creerLead(oc, b2, rev, true);
+  const cs = H.map((h, i) => creerChaine(oc, i, bH, rev, ds.lat)); cs.forEach((ch, i) => reglerChaine(ch, H[i], oc, true));
+  const jouer = (buf, dest) => {   // fondu de 10 ms en fin de prise : la queue de reverbe part d'un arret doux
+    const s = oc.createBufferSource(), g = oc.createGain(), fin = buf.duration; s.buffer = buf; s.connect(g); g.connect(dest);
+    g.gain.setValueAtTime(1, Math.max(0, fin - 0.01)); g.gain.linearRampToValueAtTime(0, fin); s.start(0);
+  };
+  if (!mixHorsLigne.sansVoix) jouer(M.tune ? bufMain : bufSec, ds.entree); bufH.forEach((b, i) => { if (b) jouer(b, cs[i].entree); });
+  const dec = (ds.lat ? N : 0) + Math.floor(LIM_RETARD * sr), c = canauxDe(await oc.startRendering()).map((x) => x.slice(dec));
+  let pk = 0; for (const x of c) for (let k = 0; k < x.length; k++) pk = Math.max(pk, Math.abs(x[k]));
+  if (pk > 0.98) for (const x of c) for (let k = 0; k < x.length; k++) x[k] *= 0.98 / pk;   // pas d'ecretage dans le fichier
+  return c;
+}
+$('wavSec').onclick = () => bufSec && sauver(canauxDe(bufSec), bufSec.sampleRate, 'sec');
+$('wavTraite').onclick = async () => { if (!bufMain) return; $('etat').textContent = 'Rendu du WAV traite...'; const c = await mixHorsLigne(); $('etat').textContent = 'WAV traite pret.'; sauver(c, bufSec.sampleRate, 'drozvox'); };
+window.__droztune = { mixHorsLigne, H, P, R, M, DS, EQ, MB, CP, envoyerReverbe, envoyerDeEsser, envoyerEq, envoyerMulti, majBusH, panneauEq, panneauMb, basculer, ouvrir: (p) => ouvrir(p), etat: () => ({ enJeu, bufMain: !!bufMain, bufH: bufH.map(Boolean), reverbe: !!revNode, deesser: !!deesNode, mes: revMes, ds: dsMes, eq: eqMes, mb: mbMes, lead: !!lead.eq }) };   // pour les tests
+
+// --- dessin --------------------------------------------------------------------------------------
+const cJ = $('jauge'), gJ = cJ.getContext('2d'), cF = $('frise'), gF = cF.getContext('2d');
+[cJ, cF, cR, cD, cC, cM, cB, cE, cS].forEach(suivre); tranches.forEach((T) => { suivre(T.cv); suivre(T.ce); });
+const FEN = 6; let zones = null;
+function vue(pos) { if (!donnees) return { t0: 0, t1: FEN }; const d = Math.min(FEN, donnees.duree), t0 = Math.max(0, Math.min(donnees.duree - d, pos - d * 0.35)); return { t0, t1: t0 + d }; }
+cF.addEventListener('pointerdown', (e) => {
+  if (!donnees || !bufSec) return;
+  const r = cF.getBoundingClientRect(), d = tailles.get(cF) || 1, x = (e.clientX - r.left) * d, y = (e.clientY - r.top) * d, v = vue(position());
+  if (zones && y > cF.height - zones.hA) aller((x / cF.width) * donnees.duree);
+  else { const g = zones ? zones.gauche : 0; aller(v.t0 + Math.max(0, (x - g) / (cF.width - g)) * (v.t1 - v.t0)); }
+});
+let spec = null, tPrec = 0;
+const repFocus = (f) => RV.focusResponseDb(f, R.reg.focusLowHz, R.reg.focusHighHz);
+function image(t) {
+  const dt = Math.min(0.1, (t - tPrec) / 1000 || 0.016); tPrec = t;
+  const pos = position(), tr = P.transpo || 0;
+  let actif = false, ecart = 0, corr = 0, note = '', vise = -1, harmPc = null;
+  if (donnees) {
+    const k = Math.max(0, Math.min(donnees.brut.length - 1, Math.round(pos * donnees.fs / donnees.hop))), m = donnees.brut[k], c = donnees.cible[k];
+    if (m && c) {
+      actif = true; const base = c - tr; ecart = (m - base) * 100; corr = (donnees.sortie[k] - tr - m) * 100; note = D.nomNote(Math.round(c));
+      vise = ((Math.round(base) % 12) + 12) % 12;
+      const dans = D.masqueHarmonie(P); harmPc = H.map((h) => (h.on ? ((D.noteHarmonie(Math.round(base), h.degre, dans) % 12) + 12) % 12 : null));
+    }
+  }
+  const jouant = actif && enJeu;
+  V.rendreJauge(gJ, cJ.width, cJ.height, tailles.get(cJ) || 1, { t: t / 1000, actif: jouant, ecart, correction: corr, note: jouant ? note : '', nDeg: D.masqueGamme(P).filter(Boolean).length });
+  zones = V.rendreFrise(gF, cF.width, cF.height, tailles.get(cF) || 1, donnees && Object.assign({}, donnees, { dans: D.masqueGamme(P), tonique: P.tonique }), vue(pos), pos);
+  majClavier(jouant ? vise : -1, jouant ? harmPc : null);
+  majInfos(t, jouant ? note : '');
+  if (M.page === 'eq') rendreEq();
+  if (M.page === 'harmonies') rendreScene();
+  if (M.page === 'deesser') rendreDs(t);
+  if (M.page === 'comp') rendreCp();
+  if (M.page === 'multi') rendreMb();
+  if (M.page === 'doubleur') rendreDb();
+  if (M.page === 'harmonies') tranches.forEach((T) => {
+    const coul = T.h.on ? T.coul : V.C.dim;
+    if (T.cv.width < 2) return;
+    const rep = reponseVoix(T);
+    V.rendreVignette(T.cv.getContext('2d'), T.cv.width, T.cv.height, tailles.get(T.cv) || 1, freqs, rep, coul, T.survolV, T.h.eqOuvert);
+    if (!T.h.eqOuvert || T.ce.width < 2) return;
+    let s = null;
+    if (ctx && enJeu && T.h.on && bufH[T.i] && chaines[T.i]) { const a = chaines[T.i].an; if (!spec || spec.length !== a.frequencyBinCount) spec = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(spec); s = spec; }
+    V.rendreEQ(T.ce.getContext('2d'), T.ce.width, T.ce.height, tailles.get(T.ce) || 1, s, ctx ? ctx.sampleRate : 44100, freqs, rep, pointsEQ(T.h), coul, T.glisseE >= 0 ? T.glisseE : T.survolE);
+  });
+  if (M.page === 'reverb' && cR.width > 2) {
+    const e = { lo: R.reg.focusLowHz, hi: R.reg.focusHighHz, decay: R.reg.decay, size: R.reg.size, pre: R.reg.predelayMs, width: R.reg.width, vintage: !!R.reg.character,
+                wet: enJeu ? revMes.wet || 0 : 0, freeze: R.reg.freeze ? 1 : (revMes.freeze || 0), reponse: repFocus };
+    brume.avancer(dt, e);
+    V.rendreReverbe(cR.getContext('2d'), cR.width, cR.height, dprDe(), e, brume, glisseR >= 0 ? glisseR : survolR);
+  }
+  requestAnimationFrame(image);
+}
+majGamme();
+requestAnimationFrame(image);
+}
+</script>
+</body>
+</html>
